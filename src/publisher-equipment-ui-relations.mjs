@@ -8,7 +8,7 @@ const controls=new Map(Object.entries({
  'Home all Robot Axes':'所有機器人軸歸原點','Offline for Maintenance':'離線維護',
  'Start Chamber pump down':'開始腔室抽真空','Put Online for Process':'切換為製程上線',
  'Online for Process':'製程上線','Put Offline for Maintenance':'切換為離線維護',
- 'System':'系統','Control System':'系統控制','Monitor Facilities':'設施監視','Chamber Service':'腔室服務',
+ 'System':'系統','Control System':'系統控制','Monitor Facilities':'設施監視','Monitor Remote Panel':'遠端監視面板','Chamber Service':'腔室服務',
  'Job Definition':'工作定義','Modify Job':'修改工作','Accept':'接受','Apply':'套用','Exit':'離開',
  'Add':'新增','Next':'下一個','New':'新增','Copy':'複製','Read 1':'讀取',
  'Specify':'指定','1-Run Test':'執行測試','6-Test Manager':'測試管理員','2-Sensor Module Commands':'感測器模組指令',

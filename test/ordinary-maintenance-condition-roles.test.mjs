@@ -26,3 +26,14 @@ test('actual completed chamber scrub action accepts after-completion Chinese wit
  assert.equal(conditionScreen(s,t),true);
  for(const bad of [t.replace('完成','尚未完成'),t.replace('刷洗後','刷洗前'),t.replace('HDP','PVD')])assert.equal(conditionScreen(s,bad),false);
 });
+
+test('a navigation verification question before an open authored if retains both distinct roles',()=>{
+ const source='6.6.6 You can check if this step is working by going to Wafer and Monitor Handler. If';
+ const target='6.6.6 可以進入 晶圓（Wafer） → 搬送監視（Monitor Handler） 確認此步驟是否正常。如果';
+ const adjacent={source:'this step is working, numbers on each axis should be changing. When done, Completed Manual Home all Loader Axes will be displayed. Click on top banner to confirm.',target:'此步驟正常，各軸的數字應持續變動。完成時顯示 Completed Manual Home all Loader Axes（所有裝載器軸手動回原點已完成）。點選上方橫幅確認。'};
+ assert.equal(conditionScreen(source,target),false);
+ assert.equal(conditionScreen(source,target,adjacent),true);
+ assert.equal(conditionScreen(source,target,{...adjacent,source:'this step is not working.'}),false);
+ assert.equal(conditionScreen(source,target.replace('可以進入','可前往').replace('確認此步驟是否正常','檢查這個步驟是否正常運作').replace('如果','若'),adjacent),true);
+ for(const bad of [target.replace('是否正常','不正常'),target.replace('如果',''),target.replace('Monitor Handler','Control Handler'),target.replace('進入','離開'),target.replace('是否正常','如果正常')])assert.equal(conditionScreen(source,bad,adjacent),false);
+});

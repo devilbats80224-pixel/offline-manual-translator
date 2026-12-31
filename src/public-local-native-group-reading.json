@@ -896,6 +896,60 @@
         "7. ScrubBELT® 研磨帶組裝：找到 ScrubBELT® 內側的紅色識別標記，並插入",
         "ScrubWRIGHT™ 尖端。拉伸 ScrubBELT®，直至緊密套合於 ScrubWRIGHT™。"
       ]
+    },
+    {
+      "id": "current-raised-celsius-5-14",
+      "edition": "5b3e3c74885d505247a36a98916158e555458e61ebc71aae0d40313e8023fbe7",
+      "page": 5,
+      "ordinals": [
+        14,
+        15,
+        16,
+        17
+      ],
+      "sourceSHA": [
+        "b6cf710fcd8ce50fae92c61fc9fe5e60a185aaee9128a2869ed45dfbaa25aa5e",
+        "65c74c15a686187bb6bbf9958f494fc6b80068034a659a9ad44991b08c58f2d2",
+        "266c5d16bd2f3189c33feda85dcb266daa7aba37a16f794b23edf3e6db31be7d",
+        "82572ba304d24123a6f392fbfdd7a31c8b9329aa0a75b71932c6e9f851a0bf87"
+      ],
+      "source": [
+        "6.5.4 Make sure that the TEOS temperature is 38",
+        "o",
+        "C. Go to System, Monitor Remote",
+        "Panel and Chamber A. The TEOS level should be close to 100%."
+      ],
+      "targetLines": [
+        "6.5.4 確認 TEOS 溫度為 38°C。進入系統（System）→ 遠端監視面板（Monitor Remote Panel）與腔室 A（Chamber A）。TEOS 液位應接近 100%。"
+      ],
+      "layout": "grouped-paragraph",
+      "priorTargetSHA": [
+        "e4fada735b8bf29b86d736e617e8f269390dbbb45f710aefeb965ea18c562664",
+        "65c74c15a686187bb6bbf9958f494fc6b80068034a659a9ad44991b08c58f2d2",
+        "0e66e2d47d3fc12321f0ceb5a5f74faa4d46f972e3b52249db11ab3938afedef",
+        "8f9bb6135cb5ad3420334cc44d8ee08dca21fdae53da3101c14cf4aed342fa18"
+      ],
+      "priorTargets": [
+        "6.5.4 確認 TEOS 溫度為 38",
+        "o",
+        "C。進入系統（System）→ 遠端監視",
+        "面板（Monitor Remote Panel）與腔室 A。TEOS 液位應接近 100%。"
+      ],
+      "raisedCelsius": {
+        "temperature": "38",
+        "actualFragmentTargets": [
+          "6.5.4 確認 TEOS 溫度為 38",
+          "°",
+          "C。進入系統（System）→ 遠端監視",
+          "面板（Monitor Remote Panel）與腔室 A。TEOS 液位應接近 100%。"
+        ],
+        "actualFragmentTargetSHA": [
+          "e4fada735b8bf29b86d736e617e8f269390dbbb45f710aefeb965ea18c562664",
+          "1ee6c7edad9ee3b7ce8c5acfd82e52ab6afad2c5178539e7ce49760567494905",
+          "0e66e2d47d3fc12321f0ceb5a5f74faa4d46f972e3b52249db11ab3938afedef",
+          "8f9bb6135cb5ad3420334cc44d8ee08dca21fdae53da3101c14cf4aed342fa18"
+        ]
+      }
     }
-  ]
+]
 }

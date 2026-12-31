@@ -1,3 +1,4 @@
+import {publisherEquipmentUiAuthoredTerm} from './publisher-equipment-ui-relations.mjs';
 import {nativeRaisedDegreeGroups} from './native-raised-degree-groups.mjs';
 // Private visual-only evidence for an actual current complete supplemental
 // reading. The logical target belongs to the entire group, never a fragment.
@@ -115,6 +116,24 @@ function exactRaisedCelsiusStylePlan(source,target,roles){
  if(temperature&&!red.length&&roles.every(r=>r.ink==='#000000')&&same(bold.map(r=>normal(r.text)),[temperature,'o','C','='])){
   const literals=[temperature+'°C','='];if(literals.some(x=>target.indexOf(x)<0||target.indexOf(x)!==target.lastIndexOf(x)))return null;
   const styles=literals.map(x=>{const start=target.indexOf(x);return Object.freeze({start,end:start+x.length,...baseStyle,bold:true});});if(styles[0].end>styles[1].start)return null;return Object.freeze({baseStyle,styles:Object.freeze(styles)});
+ }
+
+ // A raised temperature can share a physical line with a navigation
+ // sentence. Its actual bold menu name may wrap across native lines;
+ // coalesce contiguous authored runs rather than forcing one run per label.
+ const nav=source.match(/\bo C\.\s+Go to ([^.!?]+)\./u);
+ if(nav&&!red.length&&roles.every(r=>r.ink==='#000000')){
+  const labels=nav[1].split(/,\s+|\s+and\s+/u),blocks=[];let active='';
+  for(const r of roles){if(r.bold){active+=r.text;}else if(active){blocks.push(normal(active));active='';}}if(active)blocks.push(normal(active));
+  if(!same(labels.map(normal),blocks))return null;
+  const styles=[];
+  for(const literal of labels){
+   const term=publisherEquipmentUiAuthoredTerm(literal);if(!term)return null;
+   const label=term.gloss+'（'+literal+'）',offset=target.indexOf(label);
+   if(offset<0||offset!==target.lastIndexOf(label)||styles.some(s=>s.end>offset))return null;
+   styles.push(Object.freeze({start:offset,end:offset+label.length,...baseStyle,bold:true}));
+  }
+  return Object.freeze({baseStyle,styles:Object.freeze(styles)});
  }
 
  if(bold.length===1&&!red.length&&roles.every(r=>r.ink==='#000000')&&bold[0].text.trim()==='Burn'&&/^5\.1\.4 Burn [–-]/u.test(source)&&target.startsWith('5.1.4 燙傷風險：')){start=target.indexOf('燙傷');end=start+'燙傷風險'.length;style={...baseStyle,bold:true};}

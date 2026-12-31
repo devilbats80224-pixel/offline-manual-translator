@@ -324,7 +324,12 @@ export async function prepareNativeLocalMultilinePreview({unit,committedTarget=u
  const made=[],note=p=>{try{onStage?.("local-multiline-"+p);}catch{}},hold=p=>{note(p+"-held");return null;};try{
   note("begin");
   const orig=unit?.orig;let translated=committedTarget,boxes=unit?.boxes;
-  if(!current()||page.rotate!==0||!source||!/^[a-f0-9]{64}$/u.test(edition)||typeof orig!=='string'||typeof translated!=='string'||orig===translated||!/[\p{Script=Han}]/u.test(translated)||!Array.isArray(boxes)||boxes.length<1||boxes.length>(ordinaryVisual?24:6)||boxes.some(b=>b.noOverlay||!b.text||!Number.isFinite(b.h)||b.h<6||!ordinaryVisual&&b.h>20)||boxes.map(b=>b.text).join(' ')!==orig||!printedNumericInvariant(orig,translated).exact||translationIssues(orig,translated,context.maintenanceContext).length||!admitsDomainSentence(orig,translated,context)||!conditionScreen(orig,translated)||!exactBrandOrder(orig,translated)||!acceptsApprovedEtchText(orig,translated)||!acceptsApprovedBrandText(orig,translated,context))return hold("semantic");
+  // Reuse the actual adjacent native owner's current translation. An open
+  // conditional may not claim a separate inquiry without its valid tail.
+  const next=Number.isSafeInteger(sourceOrdinal)&&sourceSection?.units?.[sourceOrdinal]===unit?sourceSection.units[sourceOrdinal+1]:null;
+  const adjacent=next?.orig===next?.text&&typeof next?.tr==='string'?{source:next.orig,target:next.tr}:null;
+
+  if(!current()||page.rotate!==0||!source||!/^[a-f0-9]{64}$/u.test(edition)||typeof orig!=='string'||typeof translated!=='string'||orig===translated||!/[\p{Script=Han}]/u.test(translated)||!Array.isArray(boxes)||boxes.length<1||boxes.length>(ordinaryVisual?24:6)||boxes.some(b=>b.noOverlay||!b.text||!Number.isFinite(b.h)||b.h<6||!ordinaryVisual&&b.h>20)||boxes.map(b=>b.text).join(' ')!==orig||!printedNumericInvariant(orig,translated).exact||translationIssues(orig,translated,context.maintenanceContext).length||!admitsDomainSentence(orig,translated,context)||!conditionScreen(orig,translated,adjacent)||!exactBrandOrder(orig,translated)||!acceptsApprovedEtchText(orig,translated)||!acceptsApprovedBrandText(orig,translated,context))return hold("semantic");
   // Ordinary complete uniform authored-color text, not heading, table,
   // diagram, overlapping original glyphs or arbitrary colored authored art.
   if(before===target.canvas||before.width!==target.canvas.width||before.height!==target.canvas.height||viewport.scale>1.8||viewport.rotation!==0)return hold("viewport");

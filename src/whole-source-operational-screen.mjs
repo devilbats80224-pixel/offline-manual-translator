@@ -256,6 +256,21 @@ function printedPumpStatusInquiry(source,target){
  return m[2]==='On'?positive&&!negative?1:-1:negative&&!positive?1:-1;
 }
 
+// A numbered navigation inquiry may end in the first word of a
+// following real if-clause. Preserve the actual UI labels and the pending
+// conditional connector; the next native owner remains separately checked.
+function navigationStepVerificationInquiry(source,target,adjacent){
+ const m=source.match(/^(?:\d+(?:\.\d+)+[.)]?\s+)?(?:You can |Please )?check if (?:this step|the operation) is working by going to (Wafer) and (Monitor Handler)\.(?:\s+(If))?$/u);
+ if(!m)return 0;
+ const tail=target.match(/[。.]\s*(如果|若|假如|倘若)\s*$/u);
+ if(m[3]&&(!adjacent||!/^this step is working, numbers on each axis should be changing\./u.test(adjacent.source??'')||!/(?:此|這)(?:個)?步驟正常[，,]各軸[^。；]*數字[^。；]*(?:變動|變化)/u.test(adjacent.target??'')||!conditionScreen(adjacent.source,adjacent.target)))return 0;
+ if(Boolean(tail)!==Boolean(m[3])||target.split(m[1]).length!==2||target.split(m[2]).length!==2||target.indexOf(m[1])>=target.indexOf(m[2])||
+    (target.match(/是否/gu)??[]).length!==1||!/(?:進入|前往|開啟|切換至)/u.test(target)||!/(?:確認|檢查|查核|查看)/u.test(target)||
+    !/(?:步驟|操作)[^。；]{0,20}是否(?:正常(?:運作)?|有效|運作)/u.test(target)||/不正常|無法|未運作|離開/u.test(target)||
+    !printedNumericInvariant(source,target).exact||!exactBrandOrder(source,target))return -1;
+ return 1;
+}
+
 function completedUiWhenCondition(source,target){
  try{
   if(!/\bwhen\s+(?:(?:you|the\s+operator)\s+(?:are|is)\s+)?finished\b/iu.test(source)||!/(?:完成|結束)後/u.test(target)||source.length>2400||target.length>4800||typeof Intl.Segmenter!=='function')return 0;
@@ -469,7 +484,7 @@ function exactNaturalOperationalRoles(source,target){
  /最大沉積(?:厚度)?(?:為|是)\s*\d+(?:\.\d+)?\s*(?:um|μm|µm)[。.]\s*沉積(?:厚度)?超過\s*\d+(?:\.\d+)?\s*(?:um|μm|µm)\s*時[，,]\s*每沉積\s*\d+(?:\.\d+)?\s*(?:um|μm|µm)\s*(?:必須|須)取出晶圓並清潔腔室/u,'after',()=>printedNumericInvariant(source,target).exact);
  return result;
 }
-export function conditionScreen(source,target){
+export function conditionScreen(source,target,adjacent=null){
  // Preserve the complete printed destination; a different URL path is
  // not a wording variation. For an instructional-video link, preserve the
  // requested viewing action and purpose, without fixing a single phrase.
@@ -507,7 +522,8 @@ export function conditionScreen(source,target){
  if(markerWidthPresent&&!markerWidth)return false;
  const necessaryWidth=Math.max(markerWidth,exactOptionalIfAliasCount(source,target));
  const pumpInquiry=printedPumpStatusInquiry(source,target);if(pumpInquiry<0)return false;
- const inquiryIf=Math.max(verificationQuestionIfCount(source,target),pumpInquiry)+operationalChoiceIfCount(source,target);
+ const navigationInquiry=navigationStepVerificationInquiry(source,target,adjacent);if(navigationInquiry<0)return false;
+ const inquiryIf=Math.max(verificationQuestionIfCount(source,target),pumpInquiry,navigationInquiry)+operationalChoiceIfCount(source,target);
  const otherExact=JSON.stringify(directionRoles(source,false))===JSON.stringify(directionRoles(target,true))&&conditions.every(([en,zh],i)=>[...source.matchAll(en)].length-(i===conditions.length-1?preference+orientation.count+absentBarcode:0)-(i===6?Math.max(completedWhen,natural.temporal,exactNatural.temporal):0)<=[...target.matchAll(zh)].length+(i===0?exactSequentialBeforeCount(source,target)+exactNatural.before:i===1?exactNatural.after:i===2?exactNegativeUntilBeforeCount(source,target):i===5?necessaryWidth+inquiryIf+natural.conditional+exactNatural.conditional:0))&&
  !(/\bbefore\b/iu.test(source)&&!/\bafter\b/iu.test(source)&&/之後|以後/u.test(target))&&
  !(/\bafter\b/iu.test(source)&&!/\bbefore\b/iu.test(source)&&/之前|以前/u.test(target));

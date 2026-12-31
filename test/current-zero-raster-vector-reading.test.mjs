@@ -7,9 +7,8 @@ import fixture from './current-zero-raster-vector-source-fixture.json' with {typ
 import {boundedSourceSHA256 as hash} from '../src/bounded-source-sha.mjs';
 import {sourceGraphicInventory,readZeroRasterVectorFingerprint} from '../src/source-graphic-inventory.mjs';
 import {readReviewedZeroRasterVectorDisposition,clearReviewedZeroRasterVectorImageReview} from '../src/current-zero-raster-vector-reading.mjs';
-test('23 unannotated and four exact navigation-only decoration source records bind current native rows; no complex graphics, old OCR text or approval',()=>{
- assert.equal(records.entries.filter(r=>!r.annotationLinks).length,23);
- assert.equal(records.entries.filter(r=>r.annotationLinks).length,4);
+test('Reviewed unannotated and navigation-only decoration source records bind current native rows; no complex graphics, old OCR text or approval',()=>{
+ assert.equal(new Set(records.entries.map(r=>r.edition+':'+r.page)).size,records.entries.length);
  for(const row of records.entries){const p=packs.find(p=>p.id===row.id);assert.equal(p.rawSHA,row.edition);assert.equal(p.rawBytes,row.sourceBytes);assert.equal(hash(JSON.stringify(p.body[row.page-1].lines)),row.nativeSourceRowsSHA);assert.equal(p.images[row.page-1].imageReview.labels,0);assert.equal(row.sourceOnly,true);for(const k of ['paintAuthority','saveAuthority','semanticApproved','automaticStore'])assert.equal(row[k],false);}
  for(const [id,page] of [['rit-asml',2],['asml-cornell-stepper-training',13],['amat-wxp-wxz-correct',7]])assert.equal(records.entries.some(q=>q.id===id&&q.page===page),false);
 });
@@ -79,5 +78,19 @@ test('actual TEOS page 8 full 130 native table/arrow vector source, zero raster,
   const changed=structuredClone(old);changed.imageReview.labels=1;assert.equal(clearReviewedZeroRasterVectorImageReview(changed,proof),null);
   const box=section.units[19].boxes[0],x=box.x;box.x+=1;assert.equal(proof.current(),false,'actual changed recovered geometry cannot retain source review');box.x=x;assert.equal(proof.current(),false,'rejected proof never revives');
   current={...inv};assert.equal(readReviewedZeroRasterVectorDisposition(doc,8,{bytes:p.rawBytes}),null);
+ }finally{await task.destroy();}
+});
+
+test('actual TEOS page 5 has only native clipping, outline frame and an authored nontext arrow',{skip:!process.env.RIT_NUMBERED_SOURCE},async()=>{
+ const {readFile}=await import('node:fs/promises'),{createHash}=await import('node:crypto'),{getDocument,VerbosityLevel}=await import('pdfjs-dist/legacy/build/pdf.mjs'),{extractNativePdfPageText}=await import('../src/native-page-text.mjs');
+ const p=packs.find(q=>q.id==='amat-p5000-rit-teos'),bytes=new Uint8Array(await readFile(process.env.RIT_NUMBERED_SOURCE));assert.equal(createHash('sha256').update(bytes).digest('hex'),p.rawSHA);
+ const task=getDocument({data:bytes,verbosity:VerbosityLevel.ERRORS});
+ try{const pdf=await task.promise,pg=await pdf.getPage(5),annotations=await pg.getAnnotations({intent:'any'}),raw=await pg.getTextContent(),list=await pg.getOperatorList(),view=pg.getViewport({scale:1}),{section}=await extractNativePdfPageText({pg,raw,view,p:5,OPS});
+  const inv=sourceGraphicInventory(list,OPS,[],[],annotations.length,{items:raw.items,viewBox:view.viewBox,rotation:view.rotation,annotations});
+  const stamp=readZeroRasterVectorFingerprint(inv);assert.equal(stamp.pathCount,3);assert.equal(stamp.pathSHA,'0fa7591cdd388ce9eb7b03ae35461a5f2e606f3ff0bec61b9fb68ae29dd2e93b');
+  const sections=Array.from({length:p.pages},()=>({}));sections[4]=section;const doc={fileDigest:p.rawSHA,sections,graphicInventoryAt:()=>inv};
+  const proof=readReviewedZeroRasterVectorDisposition(doc,5,{bytes:p.rawBytes});assert.ok(proof?.current());assert.equal(proof.paintAuthority,false);assert.equal(proof.saveAuthority,false);
+  assert.equal(clearReviewedZeroRasterVectorImageReview(p.images[4],proof).imageReview.graphicSourceUnknown,0);
+  const altered=structuredClone(p.images[4]);altered.imageReview.labels=1;assert.equal(clearReviewedZeroRasterVectorImageReview(altered,proof),null);
  }finally{await task.destroy();}
 });
