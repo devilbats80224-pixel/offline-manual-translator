@@ -1,3 +1,4 @@
+import {loadExactBrowserBundle} from './exact-browser-bundle.mjs';
 import assert from 'node:assert/strict';
 import {resolve} from 'node:path';
 import {build} from 'esbuild';
@@ -71,7 +72,7 @@ const browser=await chromium.launch({executablePath:process.env.CHROME_PATH||und
 try{
   const ctx=await browser.newContext({serviceWorkers:'block'});
   await ctx.route(/^https?:/u,r=>r.abort());
-  const p=await ctx.newPage();await p.addScriptTag({content:out.outputFiles[0].text});
+  const p=await ctx.newPage();await loadExactBrowserBundle(p,out.outputFiles[0].contents);
   const accepted=await p.evaluate(()=>window.whitePrefixCase(18));
   const refused=await p.evaluate(()=>window.whitePrefixCase(1));
   for(const entry of [accepted,refused])assert.equal(entry.deliberateEdgeChanges,1,'detect one changed white chart-border pixel');

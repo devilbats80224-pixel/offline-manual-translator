@@ -1,3 +1,4 @@
+import {loadExactBrowserBundle} from './exact-browser-bundle.mjs';
 import assert from 'node:assert/strict';
 import {build} from 'esbuild';
 import {chromium} from '@playwright/test';
@@ -60,7 +61,7 @@ const out=await build({stdin:{contents:code,resolveDir:process.cwd()},bundle:tru
 const browser=await chromium.launch({executablePath:process.env.CHROME_PATH||undefined});
 try{
  const ctx=await browser.newContext({serviceWorkers:'block'});await ctx.route(/^https?:/u,r=>r.abort());
- const p=await ctx.newPage();await p.addScriptTag({content:out.outputFiles[0].text});
+ const p=await ctx.newPage();await loadExactBrowserBundle(p,out.outputFiles[0].contents);
  const result=await p.evaluate(()=>window.checkSkuKnockout());
  for(const [i,row] of result.entries())for(const k of ['preview','reopen']){
   assert.equal(row[k].art,0,JSON.stringify(result));

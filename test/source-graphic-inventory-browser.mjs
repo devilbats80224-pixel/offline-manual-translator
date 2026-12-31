@@ -1,3 +1,4 @@
+import {loadExactBrowserBundle} from './exact-browser-bundle.mjs';
 import assert from 'node:assert/strict';
 import {build} from 'esbuild';
 import {chromium} from '@playwright/test';
@@ -90,9 +91,8 @@ const out=await build({stdin:{contents:code,resolveDir:resolve('.')},bundle:true
 const browser=await chromium.launch({executablePath:process.env.CHROME_PATH||undefined});
 try{
  const context=await browser.newContext({serviceWorkers:'block'});
- const syntheticOrigin='http://127.0.0.1/source-crop-proof';
- await context.route(/^https?:/u,r=>r.request().url()===syntheticOrigin?r.fulfill({status:200,contentType:'text/html',body:'<!doctype html><title>Source crop proof</title>'}):r.abort());
- const page=await context.newPage();await page.goto(syntheticOrigin);await page.addScriptTag({content:out.outputFiles[0].text});
+ await context.route(/^https?:/u,r=>r.abort());
+ const page=await context.newPage();await loadExactBrowserBundle(page,out.outputFiles[0].contents);
  const crop=await page.evaluate(()=>window.proveOriginalCrop());
  assert.equal(crop.calls,2);assert.equal(crop.resampledMatches,false,'old interpolation cannot establish original source pixels');assert.equal(crop.directMatches,true,'actual source crop must equal separately rendered original pixels');
  assert.deepEqual(crop.labels,[{readingOnly:true,uncertain:true,bound:false}]);

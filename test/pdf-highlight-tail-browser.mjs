@@ -1,3 +1,4 @@
+import {loadExactBrowserBundle} from './exact-browser-bundle.mjs';
 import assert from 'node:assert/strict';
 import {dirname,resolve} from 'node:path';
 import {readFile} from 'node:fs/promises';
@@ -60,7 +61,7 @@ const browser=await (ios?webkit:chromium).launch(ios?{}:{executablePath:process.
 try{
  const ctx=await browser.newContext({...ios?devices['iPhone 13']:label==='android-chromium'?devices['Pixel 7']:{},serviceWorkers:'block'});
  await ctx.route(/^https?:/u,r=>r.abort());
- const p=await ctx.newPage();await p.addScriptTag({content:out.outputFiles[0].text});
+ const p=await ctx.newPage();await loadExactBrowserBundle(p,out.outputFiles[0].contents);
  const found=await p.evaluate(()=>window.checkHighlight());
  for(const output of ['preview','export']){
   assert.ok(found[output].removedYellow>80,output+' must shorten yellow past translated glyphs: '+JSON.stringify(found));

@@ -1,3 +1,4 @@
+import {loadExactBrowserBundle} from './exact-browser-bundle.mjs';
 // Hosted Chromium diagnostic on three already observed exact source rows.
 // Renders stay in the isolated page; emit only finite typed counts/status.
 // No app state, output PDF, translation model, paint or owner authority.
@@ -109,7 +110,7 @@ try{
  const out=await build({stdin:{contents:code,resolveDir:path.resolve('.')},bundle:true,write:false,format:'iife',platform:'browser',loader:{'.wasm':'binary'},define:{'import.meta.url':'location.href'},target:'chrome138'});
  browser=await chromium.launch();const context=await browser.newContext({serviceWorkers:'block'});let external=0;
  await context.route(/^https?:/u,r=>{external++;return r.abort();});
- const page=await context.newPage();await page.addScriptTag({content:out.outputFiles[0].text});
+ const page=await context.newPage();await loadExactBrowserBundle(page,out.outputFiles[0].contents);
  const result=await page.evaluate(({input,rows,geometry})=>window.yaleAlphaProbe(input,rows,geometry),{input:Array.from(bytes),rows:cases,geometry});
  assert.equal(result.length,3);assert.equal(external,0);
  assert.ok(result.every(r=>r.sourceBound&&r.selectedSourceBound===true&&r.genericStyleInkRecovered===true&&r.sourceShowCount===1&&r.sourceOnly&&r.paintAuthority===false&&r.hostAdmitted===false&&r.acceptance===false));
