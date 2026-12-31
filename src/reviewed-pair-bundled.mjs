@@ -1214,7 +1214,9 @@ async function approvedCompleteOccurrence(r,doc,unit,{terms}={}){
   // page digest while this exact original occurrence, context and authored
   // raw line anchor remain unchanged. Reprove the archived page on the
   // parser-owned raw legacy graph, never on caller-supplied metadata.
-  if(!multiline)return null;
+  // The exact neighboring context already matched the registered review.
+  // Both single- and multi-line unchanged owners can recover the prior
+  // page grouping through the same parser-owned, full raw-line proof.
   const map=readNativeSeedLegacyOwnerMap(section),i=r.ordinal-1,mapped=map?.map([i]);
   if(!map?.current()||mapped?.length!==1||mapped[0]!==i||map.legacy.units[i]?.orig!==unit.orig||await contextualPageDigest(map.legacy)!==priorPageSHA||!map.current()||!current())return null;
   sourcePageCurrent=()=>map.current()&&map.map([i])?.[0]===i&&map.legacy.units[i]?.orig===unit.orig;

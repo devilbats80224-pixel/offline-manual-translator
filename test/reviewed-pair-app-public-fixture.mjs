@@ -288,6 +288,13 @@ export async function verifyReviewedPairAppPublicFixture(root,{occurrenceOnly=fa
      assert.equal(proveCurrentClosedLabelAlias(r,{...doc,fileDigest:'f'.repeat(64)},u,receipt.contextSHA),null);
      assert.equal(proveCurrentClosedLabelAlias(r,doc,u,'0'.repeat(64)),null);
     }
+    if(r.edition.startsWith('6b257c08507a149d')&&r.page===3&&r.ordinal===11&&r.state==='approved-complete'){
+     assert.equal(receipt.contextSHA,r.contextSHA);assert.equal(H(receipt.text),r.targetSHA);assert.ok(receipt.current());
+     const {readNativeSeedLegacyOwnerMap}=await import('../src/native-page-text.mjs');const {contextualPageDigest}=await import('../src/private-contextual-reviewed-batch.mjs');const {approvedCompletePageSHA}=await import('../src/reviewed-pair-approved-complete-pins.mjs');
+     const map=readNativeSeedLegacyOwnerMap(doc.sections[page-1]);assert.ok(map?.current());assert.deepEqual(map.map([10]),[10]);assert.equal(await contextualPageDigest(map.legacy),approvedCompletePageSHA(r));assert.notEqual(await contextualPageDigest(doc.sections[page-1]),approvedCompletePageSHA(r));
+     const cloned={...doc,sections:doc.sections.map(s=>({...s,units:s.units.map(v=>({...v,boxes:v.boxes.map(b=>({...b}))}))}))};const clonedSection=cloned.sections[page-1],clonedUnit=clonedSection.units[10];
+     const rejected=await prepareContextBatchPage(index,{...args,doc:cloned,units:clonedSection.units,context:{...context,nativeDocumentRef:cloned,nativeSectionRef:clonedSection,nativePageUnits:clonedSection.units}});assert.equal(rejected.has(clonedUnit),false);
+    }
     const currentTargetSHA=currentReviewedLexicalTargetSHA(r),expectedTargetSHA=currentTargetSHA??r.targetSHA;
     if(r.page===1&&r.role==='vacuum-chamber-noun'&&['fc1db5e63dbbd88707c247779d1a218aec441c8764069e7e9646553e3f3d0e1f','40328dda117a2b4d8c16b962d95bfd19b814cace4ca0a4451d2b436721e4d00bb'].includes(r.edition)){assert.notEqual(receipt.contextSHA,r.contextSHA);assert.equal(receipt.text,'真空腔室：');}
     const draft=contextBatchDraft(receipt,u);assert.equal(H(draft.a.text),expectedTargetSHA);
