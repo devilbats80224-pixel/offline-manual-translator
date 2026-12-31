@@ -1,3 +1,4 @@
+import {currentPreviewHasLinkedImageReading} from './public-image-reading-current-preview.mjs';
 import {readOrdinaryCurrentUrlArchive,acceptCurrentUrlPair,findCurrentUrlPair,currentUrlPlacementComplete,verifyOrdinaryUrlMountedFrame,verifyOrdinaryUrlArchiveOutput} from './public-url-current-archive-proof.mjs';
 import {installPublisherInferenceWitness} from './publisher-inference-witness.mjs';
 import {oxsOrdinaryArchiveLane,readCurrentOxsArchive,verifyOxsArchivePairs,verifyOxsMountedFrame,verifyOxsArchiveOutput} from './oxs-current-archive-proof.mjs';
@@ -615,9 +616,11 @@ async function verifyPreview(view,hostContext){
   // both old dark ink to be removed and new dark ink to appear, not whiteout.
   const painted=pixels.slice(native.length+protectedRegions.length).filter(n=>n.changed>=10&&n.removed>=2&&n.added>=2).length;
   if(painted!==compact.length){const i=pixels.slice(native.length+protectedRegions.length).findIndex(n=>!(n.changed>=10&&n.removed>=2&&n.added>=2));firstVisualFailure={case:'compact-preview-ink',page,regionIndex:i,sourceBox:compact[i],pixelBox:compactPixels[i],expected:{changed:10,removed:2,added:2},actual:pixels[native.length+protectedRegions.length+i]};throw Error('compact original control preview not visibly replaced');}compactPreviewRows+=painted;
-  if(isRaster){const note=await view.locator('#pdf-compare-note').textContent();
+  if(isRaster){
+   const stage=await view.locator('#pdf-compare-stage').evaluate(e=>({...e.dataset}));
+   const pairs=(await pagePairs(view,'#ocr-results'))[page];
    for(const c of imageClaims.filter(q=>q.page===page)){
-    if(!note?.includes(c.source)||!note.includes(c.compactPaint?.text??c.target)){firstVisualFailure={case:'linked-reading-note',page,sourceSHA:H(c.source),targetSHA:H(c.compactPaint?.text??c.target)};throw Error('linked visible control note missing');}linkedReadingNotes++;
+    if(!currentPreviewHasLinkedImageReading({page,stage,pairs,claim:c})){firstVisualFailure={case:'linked-current-image-reading',page,sourceSHA:H(c.source),targetSHA:H(c.target)};throw Error('current page linked image reading missing');}linkedReadingNotes++;
    }}
 
  }
