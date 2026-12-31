@@ -1,3 +1,7 @@
+import {ordinaryExactGraphicFragmentCoverage} from '../src/exact-graphic-fragment-intake.mjs';
+import {nativeItemOwnershipForPage} from '../src/native-item-ownership.mjs';
+import {boundedSourceSHA256 as sourceHash} from '../src/bounded-source-sha.mjs';
+import {hasCurrentReviewedCameraLiteralReading} from '../src/retrospective-photo-reading.mjs';
 import test from 'node:test';import assert from 'node:assert/strict';import {readFile} from 'node:fs/promises';
 import * as visual from '../src/ordinary-visual-completion.mjs';
 import {printedNumericInvariant,printedLiteralPolicy} from '../src/printed-literal-policy.mjs';
@@ -16,9 +20,9 @@ const fixture=(p=1)=>{
 };
 test('actual source instrumentation: separate legacy callers classify twice, combined inspection once with identical numeric/figure/row observations',async()=>{
  const src=await readFile(new URL('../src/ordinary-visual-completion.mjs',import.meta.url),'utf8'),a=src.indexOf('const visualNorm='),b=src.indexOf('export function ordinaryVisualStageEvidence',a);assert.ok(a>=0&&b>a);let count=0;
- const signature='function ordinaryVisualBlockStatus(frame,body,image,nativeSection,terms=null){';assert.ok(src.includes(signature));
+ const signature=src.match(/function ordinaryVisualBlockStatus\([^\n]*\)\{/u)?.[0];assert.ok(signature);
  const code=src.slice(a,b).replace(/\bexport (?=function)/gu,'').replace(signature,signature+'count();');
- const mod=new Function('printedNumericInvariant','printedLiteralPolicy','translationIssues','maintenanceContext','approvedBrandTerm','acceptsApprovedBrandText','conditionScreen','readVerifiedInstalledVisualArchive','currentNativeRaisedCelsiusLiteral','projectRequiredTerminology','hasCurrentBundledPrintedImageLiteral','hasCurrentBundledInlineControlReading','count',code+'\nreturn {ordinaryVisualPageComplete,ordinaryVisualPageEvidence,inspect:typeof inspectOrdinaryVisualPage==="function"?inspectOrdinaryVisualPage:null};')(printedNumericInvariant,printedLiteralPolicy,translationIssues,maintenanceContext,approvedBrandTerm,acceptsApprovedBrandText,conditionScreen,readVerifiedInstalledVisualArchive,currentNativeRaisedCelsiusLiteral,projectRequiredTerminology,hasCurrentBundledPrintedImageLiteral,hasCurrentBundledInlineControlReading,()=>count++);
+ const mod=new Function('printedNumericInvariant','printedLiteralPolicy','translationIssues','maintenanceContext','approvedBrandTerm','acceptsApprovedBrandText','conditionScreen','readVerifiedInstalledVisualArchive','currentNativeRaisedCelsiusLiteral','projectRequiredTerminology','hasCurrentBundledPrintedImageLiteral','hasCurrentBundledInlineControlReading','ordinaryExactGraphicFragmentCoverage','nativeItemOwnershipForPage','sourceHash','hasCurrentReviewedCameraLiteralReading','count',code+'\nreturn {ordinaryVisualPageComplete,ordinaryVisualPageEvidence,inspect:typeof inspectOrdinaryVisualPage==="function"?inspectOrdinaryVisualPage:null};')(printedNumericInvariant,printedLiteralPolicy,translationIssues,maintenanceContext,approvedBrandTerm,acceptsApprovedBrandText,conditionScreen,readVerifiedInstalledVisualArchive,currentNativeRaisedCelsiusLiteral,projectRequiredTerminology,hasCurrentBundledPrintedImageLiteral,hasCurrentBundledInlineControlReading,ordinaryExactGraphicFragmentCoverage,nativeItemOwnershipForPage,sourceHash,hasCurrentReviewedCameraLiteralReading,()=>count++);
  const a1=fixture(),expected=mod.ordinaryVisualPageEvidence(a1.page,a1.frame,a1.body,a1.image,a1.elapsedMs,a1.stages);assert.equal(mod.ordinaryVisualPageComplete(a1.frame,a1.body,a1.image),true);assert.equal(count,2);
  assert.equal(typeof mod.inspect,'function','combined single observation needed rather than two full classifications');count=0;
  const observed=mod.inspect(a1);assert.equal(observed.complete,true);assert.deepEqual(observed.evidence,expected);assert.equal(count,1);
