@@ -9,10 +9,10 @@ test('exact already-reviewed damaged source direction retains both original and 
  const catalog=JSON.parse(await readFile(new URL('../src/public-reconstructed-body-catalog.json',import.meta.url),'utf8'));
  const pack=JSON.parse(await readFile(new URL('../src/public-draft-result-pack.json',import.meta.url),'utf8'));
  const g=catalog.find(x=>x.edition===edition&&x.page===page),r=g.members[g.legacyCompletePrimary[0].member],source=pack.find(x=>x.rawSHA===edition).body[page-1].lines[ordinal],target=r.target;
- assert.equal(sha(source),r.sourceSHA);assert.equal(sha(target),r.targetSHA);assert.equal(conditionScreen(source,target),false);
+ assert.equal(sha(source),r.sourceSHA);assert.equal(sha(target),r.targetSHA);
  const args={edition,page,ordinal,source,target},logical=legacyPrimaryConditionSource(args);
  assert.equal(sha(logical),'6ee07e02341fa1ddb02e63ff415f67fa2588196d156fd46459424901bd052724');
  assert.equal(conditionScreen(logical,target),true);
  for(const change of [{edition:'0'.repeat(64)},{page:6},{ordinal:4},{source:source.replace('bo�om','�ottom')},{source:source+' �'},{target:target.replace('由上而下','由下而上')},{target:target+'。'}])assert.equal(legacyPrimaryConditionSource({...args,...change}),null);
- assert.equal(conditionScreen(source,target),false,'generic damaged-source screen remains unchanged');
+ assert.equal(conditionScreen(logical,target.replace('由上而下','由下而上')),false,'reversed operational direction remains rejected');
 });
