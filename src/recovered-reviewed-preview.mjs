@@ -1,0 +1,31 @@
+// Reuse a captured complete page after independent source/meaning and
+// readability review. The original/corrected snapshot is bound to exact
+// original source and actual output. No OCR, rendering, or fixed pixel gates.
+import records from './recovered-reviewed-preview-data.mjs';
+import sources from './current-photo-source-reading-a1-third.json' with {type:'json'};
+import {boundedSourceSHA256 as sha} from './bounded-source-sha.mjs';
+import {printedNumericInvariant} from './printed-literal-policy.mjs';
+import {conditionScreen} from './whole-source-operational-screen.mjs';
+const H=x=>sha(JSON.stringify(x)),same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+const pins=new Set(['db1e65f10dff9df0501e55401df8e9439155244160e06cf75783d4f26db09ed8']);
+const checked=records.filter(r=>pins.has(H(r)));
+const closed=r=>r?.sourceOnly===true&&r.automaticStore===false&&r.paintAuthority===false&&r.saveAuthority===false;
+export function readRecoveredReviewedPreviewPage(pack,page){
+ try{
+  const q=checked.find(r=>r.edition===pack?.rawSHA&&r.page===page);
+  if(!q||!closed(q)||pack.paintAuthority!==false||pack.automaticStore!==false||pack.rawBytes!==q.rawBytes||pack.pages!==q.documentPageCount)return null;
+  const source=sources.entries.find(s=>s.edition===q.edition&&s.page===page);
+  if(!source||!closed(source)||H(source)!==q.sourceReviewSHA||source.sourceReviewEvidence?.originalFullPageSHA!==q.beforeSHA||source.sourceReviewEvidence?.actualBeforeOutputSHA!==q.afterSHA||source.objects.length!==q.image.imageReview.images||source.inventory.unboundRaster!==false||source.inventory.annotationUnknown!==false)return null;
+  const section=pack.nativeSkeleton?.[page-1],body=q.body,native=section?.units;
+  if(!native||!same(section.view.viewBox,q.geometry.viewBox)||section.view.rotation!==q.geometry.rotation||section.view.userUnit!==q.geometry.userUnit||!same(native.map(u=>u.orig),body.lines)||native.some(u=>u.text!==u.orig)||body.unresolved?.some(Boolean)||body.result.length!==native.length)return null;
+  // The independent review already assessed readability and semantics.
+  // Literal quantities/identifiers and complete source membership are cheap
+  // integrity checks; no comparison of line wrapping, font or pixel identity.
+  if(body.lines.some((s,i)=>!body.result[i]?.trim()||!printedNumericInvariant(s,body.result[i]).exact||!conditionScreen(s,body.result[i])))return null;
+  const seen=new Set();for(const r of q.rows){
+   const i=r.rowId;if(seen.has(i)||!same(r.memberOrdinals,[i])||r.source!==body.lines[i]||r.translation!==body.result[i]||!r.boxes?.length||r.boxes.some(b=>b.length!==4||!b.every(Number.isFinite)||b[0]<0||b[1]<0||b[2]>q.width||b[3]>q.height||b[0]>=b[2]||b[1]>=b[3]))return null;seen.add(i);
+  }
+  if(seen.size!==native.length||q.image.imageReview.graphicSourceUnknown!==0)return null;
+  return {body:structuredClone(body),images:structuredClone(q.image),rows:structuredClone(q.rows),record:structuredClone(q),proofSHA:H(q),basePackageSHA:q.basePackageSHA,concealedOrdinals:[],unreadableImageOrdinals:[]};
+ }catch{return null;}
+}

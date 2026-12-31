@@ -54,3 +54,8 @@ test('recovered Quantum X page reuses previously accepted full text and graphic 
  assert.equal(readAcceptedPageAssociation({edition,page:1,kind:'image',source:'Foamtec International'})?.translation,'豐美國際');
  assert.equal(readAcceptedPageAssociation({edition,page:1,kind:'body',source:'• (1) HT4528DC3-1 280 Grit Diamond ScrubDISK®'})?.translation,'• (1) HT4528DC3-1 280 Grit 鑽石研磨盤（Diamond ScrubDISK®）');
 });
+test('recovered HDP page automatically links complete correctly retained Step 7 and does not learn diagnostic text',()=>{
+ const edition='7aa52f4996f7c78b6d61d3768cba3408fa5bb1f2b7af23d18c473ad967b6c451';
+ assert.equal(readAcceptedPageAssociation({edition,page:3,kind:'body',source:'Step 7:'})?.translation,'步驟 7：');
+ assert.equal(readAcceptedPageAssociation({edition,page:3,kind:'image',source:'本頁無可確認的圖中文字。'}),null);
+});

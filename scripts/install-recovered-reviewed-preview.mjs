@@ -1,0 +1,16 @@
+// Install existing complete previews without a new OCR/render. The file
+// inputs are only the exact original and translated captured frame bytes.
+import assert from 'node:assert/strict';import {readFile} from 'node:fs/promises';import {createHash} from 'node:crypto';import {join} from 'node:path';
+import records from '../src/recovered-reviewed-preview-data.mjs';
+import packs from '../src/public-draft-result-pack.json' with {type:'json'};
+import {readRetainedSearchablePage} from '../src/retained-searchable-archive.mjs';
+import {createBundledCompletedVisualFrameRecord,validateCompletedVisualFrameRecord} from '../src/reviewed-results-pack.mjs';
+import {readSourcePreviewShards,writeSourcePreviewShards} from './source-preview-shards.mjs';
+const H=b=>createHash('sha256').update(b).digest('hex'),dir=process.argv[2];assert(dir);
+const edition=process.argv.slice(3).find(x=>/^[a-f0-9]{64}$/.test(x));const selected=records.filter(r=>!edition||r.edition===edition);assert(selected.length);const additions=[];
+for(const r of selected){const p=packs.find(p=>p.rawSHA===r.edition),q=readRetainedSearchablePage(p,r.page);assert(q);
+ const before=await readFile(join(dir,r.beforeSHA+'.png')),after=await readFile(join(dir,r.afterSHA+'.png'));assert.equal(H(before),r.beforeSHA);assert.equal(H(after),r.afterSHA);
+ const f=await createBundledCompletedVisualFrameRecord({pack:p,page:r.page,body:q.body,image:q.images,geometry:r.geometry,before:new Uint8Array(before),after:new Uint8Array(after),width:r.width,height:r.height,rows:q.rows,layout:[],overflow:[],captureRecipe:q.proofSHA,packageSHA:r.basePackageSHA,retainedSearchableProofSHA:q.proofSHA});assert(f);
+ const v=validateCompletedVisualFrameRecord(f,p);assert(v&&v.rows?.length===q.rows.length&&v.sourcePhotoOnly);assert.equal(H(v.before),r.beforeSHA);assert.equal(H(v.after),r.afterSHA);additions.push(f);console.log(p.id,r.page,'existing completed frame ready',f.afterSHA);
+}
+if(process.argv.includes('--install')){const prior=await readSourcePreviewShards();for(const f of additions)assert(!prior.some(x=>x.edition===f.edition&&x.page===f.page&&x.schema===f.schema),'existing frame conflicts');await writeSourcePreviewShards({sourceRows:[...prior,...additions]});}
