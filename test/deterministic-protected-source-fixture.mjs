@@ -1,4 +1,4 @@
-import {acceptsProtectedReading} from './deterministic-protected-meaning.mjs';
+import {acceptsProtectedReading,resolveProtectedSourceOrdinal} from './deterministic-protected-meaning.mjs';
 import {verifyDeterministicNativeAssociations} from './deterministic-native-association-fixture.mjs';
 // Exact current original-source regressions. No manual text or target is
 // published; the existing renderer must reproduce the pinned complete reading.
@@ -35,8 +35,9 @@ export async function verifyDeterministicProtectedSourceFixture(root){
   const bytes=await readFile(path);assert.equal(H(bytes),m.sha256);assert.equal(bytes.length,m.bytes);
   const task=getDocument({data:new Uint8Array(bytes),isEvalSupported:false,disableFontFace:true,useSystemFonts:false,verbosity:VerbosityLevel.ERRORS});
   try{
-   const pdf=await task.promise,selected=cases.filter(r=>r[0]===id),sections=[];
+   const pdf=await task.promise,historical=cases.filter(r=>r[0]===id),sections=[];
    for(let page=1;page<=pdf.numPages;page++){const pg=await pdf.getPage(page),raw=await pg.getTextContent(),{section}=await extractNativePdfPageText({pg,raw,view:pg.getViewport({scale:1}),p:page,OPS});sections.push(section);}
+   const selected=historical.map(r=>{const ordinal=resolveProtectedSourceOrdinal(sections[r[1]-1]?.units.map(u=>u.text),r[3]);assert.ok(ordinal,id+':'+r[1]+' unique current source owner');return [r[0],r[1],ordinal,r[3],r[4]];});
    for(const page of new Set(selected.map(r=>r[1]))){
     const section=sections[page-1],lines=section.units.map(u=>u.text),owner=nativeItemOwnershipForPage(section);assert.ok(owner);
     const terms=parseGlossary(defaultTerms('fab')),opts={nativePageLines:lines,sourcePage:page,documentDigest:m.sha256,maintenanceContext:maintenanceContext(lines),documentMaintenanceContext:true};
