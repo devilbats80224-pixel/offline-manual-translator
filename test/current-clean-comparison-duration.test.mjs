@@ -12,5 +12,5 @@ test('actual paired cleaning-photo labels distinguish clean vs generic temporal 
  const b=body('foamtec-20',1);assert.equal(projectRequiredTerminology('BEFORE','之前',{userKeys:new Set(['before'])},{nativePageLines:b.lines}),'之前');
 });
 test('printed ScotchBrite cleaning duration role can retain the already faithful current source target without model, lower bound and mark unchanged',()=>{
- const b=body('foamtec-24',1),i=17,s=b.lines[i],target=b.result[i];assert.ok(readPrintedScotchDuration(s));assert.equal(readApprovedDomainRelation(s,b.lines),target);assert.ok(printedNumericInvariant(s,target).exact);assert.notEqual(readApprovedDomainRelation(s.replace('DI water','tap water'),b.lines),target);assert.notEqual(readApprovedDomainRelation(s.replace('1+','1'),b.lines),target);
+ const b=body('foamtec-24',1),i=17,s=b.lines[i],target=b.result[i];assert.equal(readPrintedScotchDuration(s),target);assert.equal(readApprovedDomainRelation(s,b.lines),target);assert.ok(printedNumericInvariant(s,target).exact);assert.notEqual(readApprovedDomainRelation(s.replace('DI water','tap water'),b.lines),target);assert.notEqual(readApprovedDomainRelation(s.replace('1+','1'),b.lines),target);
 });

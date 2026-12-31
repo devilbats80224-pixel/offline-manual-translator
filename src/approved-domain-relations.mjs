@@ -126,7 +126,7 @@ export function readApprovedDomainRelation(source,lines,context={}){
  const t=norm(source),ctx=rowContext(t,lines);
  const comparison=readPublisherCleanComparisonRole(source,lines);if(comparison!==null)return comparison;
  const duration=source.trim().match(/^(\d{1,3})\+\s+hours? using (ScotchBrite®?)\s*&\s*DI water$/iu);
- if(duration&&ctx?.prev==='Old Procedure:'&&/^Recovery time:/u.test(ctx.next??'')&&readPrintedScotchDuration(source)!==null)return '耗時 '+duration[1]+' 小時以上，使用 '+duration[2]+' 研磨布和去離子水清潔。';
+ if(duration&&ctx?.prev==='Old Procedure:'&&/^Recovery time:/u.test(ctx.next??'')&&readPrintedScotchDuration(source)!==null)return readPrintedScotchDuration(source);
 
  const domeBelt=readCompletedDomeBeltPreparation(t);if(domeBelt!==null)return domeBelt;
  const complete=readPublisherClosedMaintenanceProcedure(source);if(complete!==null)return complete;

@@ -8,7 +8,7 @@ export function readVerifiedDiskUnloadRelation(source){
 }
 export function readPrintedScotchDuration(source){
  const m=typeof source==='string'&&source.match(/^(\d{1,3}\+)\s+hours? using (ScotchBrite®?)\s*&\s*DI water$/iu);
- const brand=m&&approvedBrandTerm(m[2]);return brand?'耗時 '+m[1]+' 小時，使用 '+brand+' 和去離子水清潔。':null;
+ const brand=m&&approvedBrandTerm(m[2]);return brand?'耗時 '+m[1].slice(0,-1)+' 小時以上，使用 '+m[2]+' 研磨布和去離子水清潔。':null;
 }
 function readTypedDiskUnload(t){
  const direct=readVerifiedDiskUnloadRelation(t.replace(/[.]$/u,''));if(direct)return direct;
