@@ -524,6 +524,10 @@ function descriptiveProseRoles(source,target){
   if(/僅在透明層厚度(?:超過|大於)[^，。；]+[，、]?\s*或基材本身透明(?:之)?時/u.test(target))conditional+=2;
   else invalid=true;
  }
+ if(/\bdo not expect scrubpad and sponge to appear loaded with deposition\b/iu.test(source)){
+  if(/研磨墊及海綿看起來(?:未必|不一定)會附著大量沉積物/u.test(target)&&/仍(?:務必|應|須)[^。；]{0,40}清除[^。；]{0,45}沉積物/u.test(target))preference++;
+  else invalid=true;
+ }
  if(/\bdo not want to send any other wafers through the system\b/iu.test(source)){
   if(/不(?:希望|想(?:要)?)其他晶圓(?:進入|通過|送入)系統/u.test(target))preference++;
   else invalid=true;
