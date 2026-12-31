@@ -66,3 +66,12 @@ test('two independently completed restored caption pages link their original exa
   assert.equal(readAcceptedPageAssociation({edition,page:4,kind:'body',source:source.replace(String(n),String(n+2))}),null);
  }
 });
+
+test('two existing archived pages retain contextual historical description and joined caption, never isolated fragments',()=>{
+ const tel='288d7fb5a12303647d36b8100f719010ce415eb258279bc975275d7723ef76b3',foam='91eb5db343ef5edb6a86c3f819850d2d954cc346af6355730a68e53f92c68cb4';
+ const check=(edition,page,source,translation)=>{assert.equal(readAcceptedPageAssociation({edition,page,kind:'body-group',source})?.translation,translation);assert.equal(readAcceptedPageAssociation({edition,page:page+1,kind:'body-group',source}),null);};
+ check(tel,1,'Never clean before Tool Recovery: Extended recovery time out','以往未曾清潔；機台復機：復機時間過長');
+ assert.equal(readAcceptedPageAssociation({edition:tel,page:1,kind:'body',source:'Never clean before Tool Recovery:'}),null);
+ check(foam,7,'Fig 15: Using clean dry N2, blow out moisture from tight corners and edges of chamber','圖 15：使用潔淨乾燥的 N2，吹除腔室狹窄角落及邊緣的水分。');
+ assert.equal(readAcceptedPageAssociation({edition:foam,page:7,kind:'body-group',source:'Fig 15:'}),null);
+});
