@@ -10,7 +10,7 @@ import {boundedSourceSHA256 as sha} from './bounded-source-sha.mjs';
 import {printedNumericInvariant} from './printed-literal-policy.mjs';
 import {conditionScreen} from './whole-source-operational-screen.mjs';
 const H=x=>sha(JSON.stringify(x)),same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
-const pins=new Set(['db1e65f10dff9df0501e55401df8e9439155244160e06cf75783d4f26db09ed8','23e1661b73de9e89fcd6ba8d1ac99c276da7e0f25cebc13c4fec6c0961cf00a5','a4749459ec3146ebc5c549aaf6024b720989bdcdb09f6b06c3d559dccbfecd16','16b2bf051ddf2401b03b2c85c38e67360c22e20fc84eb806c177252069464920',"5fc5a2e08f3f2cb7758c806c5ea4514c077e7eb55ce6b989bc6475d73fcf1352","1b2d064abafa4f9c354d2e8a8ddbc5e8f551bfb3627928731d68f06d827ab59c","5c537be8857dca27f2c6bd17ef52fdbb7a104c661a88d23f6c776392187dca24","a03033be9bf0d64004312bfa0990de11de85d231fd250aba24bae34fadacd808","610153b4ee457682a39b2e656f906a361fe62d50a9b44b7f36405e4a63e98792","d828fa8282d049df95d724e4e3ea4409c4149e643491804e12c782319adf4df9","1f38af10c0020c10cf099ca3c6ade6e15350aa753fd82f3be05512e995cecc7c","d20a5a3f8ab6e266a211a515f7aa8ce85332043819c62e81cc6c5f9779fe9c00","d64ffedcbc7ae086526b96ecfc1a2b80a05687f795dca9fb38e02e0e40fd3f51"]);
+const pins=new Set(['db1e65f10dff9df0501e55401df8e9439155244160e06cf75783d4f26db09ed8','23e1661b73de9e89fcd6ba8d1ac99c276da7e0f25cebc13c4fec6c0961cf00a5','a4749459ec3146ebc5c549aaf6024b720989bdcdb09f6b06c3d559dccbfecd16','16b2bf051ddf2401b03b2c85c38e67360c22e20fc84eb806c177252069464920',"5fc5a2e08f3f2cb7758c806c5ea4514c077e7eb55ce6b989bc6475d73fcf1352","1b2d064abafa4f9c354d2e8a8ddbc5e8f551bfb3627928731d68f06d827ab59c","5c537be8857dca27f2c6bd17ef52fdbb7a104c661a88d23f6c776392187dca24","a03033be9bf0d64004312bfa0990de11de85d231fd250aba24bae34fadacd808","610153b4ee457682a39b2e656f906a361fe62d50a9b44b7f36405e4a63e98792","d828fa8282d049df95d724e4e3ea4409c4149e643491804e12c782319adf4df9","1f38af10c0020c10cf099ca3c6ade6e15350aa753fd82f3be05512e995cecc7c","d20a5a3f8ab6e266a211a515f7aa8ce85332043819c62e81cc6c5f9779fe9c00","d64ffedcbc7ae086526b96ecfc1a2b80a05687f795dca9fb38e02e0e40fd3f51","1cf441dc429b86575dd818f1ae44be74e41c4784fd50b9f03bbce34e1e17d93e"]);
 const checked=records.filter(r=>pins.has(H(r)));
 const closed=r=>r?.sourceOnly===true&&r.automaticStore===false&&r.paintAuthority===false&&r.saveAuthority===false;
 export function readRecoveredReviewedPreviewPage(pack,page){
@@ -18,9 +18,9 @@ export function readRecoveredReviewedPreviewPage(pack,page){
   const q=checked.find(r=>r.edition===pack?.rawSHA&&r.page===page);
   if(!q||!closed(q)||pack.paintAuthority!==false||pack.automaticStore!==false||pack.rawBytes!==q.rawBytes||pack.pages!==q.documentPageCount)return null;
   const isVector=q.graphics?.kind==='native-vector-table'&&q.photoOnly===false;
-  const local=q.localCorrection;
+  const local=q.localCorrection,clipped=q.clippedSourceReview;
   const source=local?.sourceKind==='native-text'?local.nativeSource:isVector?vectorSource:[...sources.entries,...priorSources.entries,...firstSources.entries].find(s=>s.edition===q.edition&&s.page===page);
-  if(!source||source.edition!==q.edition||source.page!==page||!closed(source)||H(source)!==q.sourceReviewSHA||source.sourceBytes!==q.rawBytes||source.pageCount!==q.documentPageCount||(!local||source.view!==undefined)&&!same(source.view,q.geometry.viewBox)||source.rotation!==q.geometry.rotation||source.semanticApproved!==false)return null;
+  if(!source||source.edition!==q.edition||source.page!==page||!closed(source)||H(source)!==q.sourceReviewSHA||source.sourceBytes!==q.rawBytes||source.pageCount!==q.documentPageCount||(!(local||clipped)||source.view!==undefined)&&!same(source.view,q.geometry.viewBox)||source.rotation!==q.geometry.rotation||source.semanticApproved!==false)return null;
   if(local){
    const validSHA=x=>typeof x==='string'&&/^[0-9a-f]{64}$/u.test(x),p=local.proof;
    if(local.schema!=='exact-reviewed-owner-local-frame-repair-v1'||!p||p.edition!==q.edition||p.page!==page||p.beforeSHA!==q.beforeSHA||p.afterSHA!==q.afterSHA||p.actualCaptureSHA!==q.actualCaptureSHA||!validSHA(p.priorAfterSHA)||p.priorAfterSHA===p.afterSHA||p.pixelsOutsideOwnersChanged!==0||!(p.changedPixels>0)||!Array.isArray(p.changes)||!p.changes.length||!validSHA(q.independentReviewSHA)||q.image.imageReview.labels!==0||q.image.imageReview.graphicSourceUnknown!==0)return null;
@@ -34,6 +34,12 @@ export function readRecoveredReviewedPreviewPage(pack,page){
    const photos=(source.objects??[]).map(o=>[Math.floor(o.box[0]*q.width/q.geometry.viewBox[2]),Math.floor(q.height-o.box[3]*q.height/q.geometry.viewBox[3]),Math.ceil(o.box[2]*q.width/q.geometry.viewBox[2]),Math.ceil(q.height-o.box[1]*q.height/q.geometry.viewBox[3])]);
    const ordinals=new Set(),regions=[];
    for(const c of p.changes){const r=q.rows.find(x=>x.rowId===c.ordinal);if(ordinals.has(c.ordinal)||!r||c.source!==q.body.lines[c.ordinal]||c.target!==q.body.result[c.ordinal]||!same(r.boxes,c.boxes)||r.translation!==c.target||!within(c.region,[0,0,q.width,q.height])||!c.boxes.length||c.boxes.some(b=>!within(b,c.region))||photos.some(b=>overlap(b,c.region))||regions.some(b=>overlap(b,c.region)))return null;ordinals.add(c.ordinal);regions.push(c.region);}
+  }else if(clipped){
+   // A visibly clipped letter remnant is not an independent sentence. Bind
+   // its actual source owner and adjacent complete caption, keep the
+   // original remnant untouched and do not create a searchable target.
+   const c=clipped,o=c.observation,i=o?.ordinal,h=x=>typeof x==='string'&&/^[a-f0-9]{64}$/u.test(x);
+   if(c.schema!=='exact-clipped-native-caption-fragment-v1'||!o||o.edition!==q.edition||o.page!==page||!same(o.view,q.geometry.viewBox)||!same(o.sourceUnits,q.body.lines)||o.source!==q.body.lines[i]||q.body.result[i]!==o.source||!o.sourceItems?.some(r=>r.s===o.source)||!(o.clipOperatorCount>0)||o.sourceOnly!==true||o.automaticStore!==false||o.paintAuthority!==false||o.saveAuthority!==false||!same(o.sourceBoxes,pack.nativeSkeleton[page-1].units[i].boxes.map(b=>[b.x,b.y,b.w,b.h]))||c.captionOrdinal!==i-1||c.captionSource!==q.body.lines[i-1]||c.captionTarget!==q.body.result[i-1]||!q.rows.some(r=>r.rowId===i-1&&r.translation===c.captionTarget)||c.beforeSHA!==q.beforeSHA||c.afterSHA!==q.afterSHA||!h(c.sourceCropSHA)||c.sourceCropSHA!==c.targetCropSHA||c.visibleIndependentText!==false||c.searchAuthority!==false||source.objects?.length!==q.image.imageReview.images||source.inventory?.annotationUnknown!==false||source.inventory?.unboundRaster!==false||q.photoOnly!==true)return null;
   }else if(isVector){
    // No raster/OCR claim. A real native source proof and an independently
    // reviewed exact existing table bitmap must both be present.
@@ -48,7 +54,7 @@ export function readRecoveredReviewedPreviewPage(pack,page){
   const seen=new Set();for(const r of q.rows){
    const i=r.rowId;if(seen.has(i)||!same(r.memberOrdinals,[i])||r.source!==body.lines[i]||r.translation!==body.result[i]||!r.boxes?.length||r.boxes.some(b=>b.length!==4||!b.every(Number.isFinite)||b[0]<0||b[1]<0||b[2]>q.width||b[3]>q.height||b[0]>=b[2]||b[1]>=b[3]))return null;seen.add(i);
   }
-  if(seen.size!==native.length||q.image.imageReview.graphicSourceUnknown!==0)return null;
-  return {body:structuredClone(body),images:structuredClone(q.image),rows:structuredClone(q.rows),record:structuredClone(q),proofSHA:H(q),basePackageSHA:q.basePackageSHA,concealedOrdinals:[],unreadableImageOrdinals:[]};
+  const concealedOrdinals=clipped?[clipped.observation.ordinal]:[];if(concealedOrdinals.some(i=>seen.has(i))||seen.size+concealedOrdinals.length!==native.length||q.image.imageReview.graphicSourceUnknown!==0)return null;
+  return {body:structuredClone(body),images:structuredClone(q.image),rows:structuredClone(q.rows),record:structuredClone(q),proofSHA:H(q),basePackageSHA:q.basePackageSHA,concealedOrdinals,unreadableImageOrdinals:[]};
  }catch{return null;}
 }
