@@ -34,9 +34,9 @@ export function closedWhiteCaptionRegion({original,host,width:W,height:H,boxes,f
 // The same source-owner transaction for ordinary unboxed paragraphs.
  // Only actual unchanged original white backing with disjoint native source
  // membership. A verified blue printed part number may keep its ink colour.
-export function whiteBodyOwnerRegion({original,host,width:W,height:H,boxes,foreign=[],source,target,extend=false}={}){
+export function whiteBodyOwnerRegion({original,host,width:W,height:H,boxes,foreign=[],source,target,extend=false,explicitRegion=null}={}){
  if(!Number.isSafeInteger(W)||!Number.isSafeInteger(H)||original?.length!==W*H*4||host?.length!==W*H*4||!Array.isArray(boxes)||!boxes.length||!boxes.every(valid)||!foreign.every(valid)||typeof source!=='string'||typeof target!=='string')return null;
- const region=[Math.floor(Math.min(...boxes.map(q=>q[0])))-2,Math.floor(Math.min(...boxes.map(q=>q[1])))-2,Math.ceil(Math.max(...boxes.map(q=>q[2])))+2,Math.ceil(Math.max(...boxes.map(q=>q[3])))+2];
+ const region=explicitRegion?[...explicitRegion]:[Math.floor(Math.min(...boxes.map(q=>q[0])))-2,Math.floor(Math.min(...boxes.map(q=>q[1])))-2,Math.ceil(Math.max(...boxes.map(q=>q[2])))+2,Math.ceil(Math.max(...boxes.map(q=>q[3])))+2];
  if(!valid(region)||region[0]<0||region[1]<0||region[2]>W||region[3]>H||foreign.some(q=>overlaps(q,region)))return null;
  if(extend){let right=region[2];while(right<W&&!foreign.some(q=>overlaps(q,[right,region[1],right+1,region[3]]))){let blank=true;for(let y=region[1];y<region[3];y++){const i=(y*W+right)*4;if([0,1,2].some(j=>original[i+j]<246||host[i+j]<246)||original[i+3]!==255||host[i+3]!==255){blank=false;break;}}if(!blank)break;right++;}region[2]=Math.max(region[2],right-2);}
  const allCodes=[...new Set(source.match(/\bHT[0-9][A-Z0-9-]+\b/gu)??[])],codes=allCodes.filter(q=>target.includes(q));if(codes.length!==allCodes.length)return null;
@@ -52,6 +52,26 @@ export function whiteBodyOwnerRegion({original,host,width:W,height:H,boxes,forei
  // The backing must really be a white body area, not a photo/coloured band.
  if(!ink||white<=ink)return null;
  const fullBlue=blue>ink-blue;if(blue&&!fullBlue&&!codes.length)return null;const mode=fullBlue?[...bluePalette].sort((a,b)=>b[1]-a[1])[0][0].split(',').map(Number):null;return mode?{region,blueCodes:[],inkColor:mode,bold:/^NOTE:|^[A-Z][A-Z0-9 ,().®™–—-]+$/u.test(source)}:{region,blueCodes:blue?codes:[],bold:/^\d+\.\d+\s+(?:Start Program|Shutdown)$/iu.test(source)};
+}
+// A native extraction's conservative owner rectangle can touch a nearby
+// already-painted line. Restrict the new text to the actual disjoint white
+// area and clear only the unchanged source glyph components connected to it
+// outside that area. Never repaint the neighboring translated line.
+export function trimmedWhiteBodyOwnerRegion({original,host,width:W,height:H,boxes,foreign=[],source,target,extend=false}={}){
+ if(!Number.isSafeInteger(W)||!Number.isSafeInteger(H)||original?.length!==W*H*4||host?.length!==W*H*4||!boxes?.length||!boxes.every(valid)||!foreign.every(valid))return null;
+ const full=[Math.floor(Math.min(...boxes.map(q=>q[0])))-2,Math.floor(Math.min(...boxes.map(q=>q[1])))-2,Math.ceil(Math.max(...boxes.map(q=>q[2])))+2,Math.ceil(Math.max(...boxes.map(q=>q[3])))+2];
+ if(!valid(full)||full[0]<0||full[1]<0||full[2]>W||full[3]>H)return null;
+ let top=full[1],bottom=full[3];for(const q of foreign){if(!overlaps(q,full))continue;if(q[1]<=full[1]&&q[3]<full[3])top=Math.max(top,Math.ceil(q[3]));else if(q[3]>=full[3]&&q[1]>full[1])bottom=Math.min(bottom,Math.floor(q[1]));else return null;}
+ if(top===full[1]&&bottom===full[3]||top>=bottom)return null;
+ const base=whiteBodyOwnerRegion({original,host,width:W,height:H,boxes,foreign,source,target,extend,explicitRegion:[full[0],top,full[2],bottom]});if(!base)return null;
+ const [l,t,r,b]=[full[0],full[1],base.region[2],full[3]],w=r-l,h=b-t,background=new Uint8ClampedArray(w*h*4),seen=new Uint8Array(w*h),queue=[];
+ const inMain=(x,y)=>x>=base.region[0]&&x<base.region[2]&&y>=top&&y<bottom;
+ const belongs=(x,y)=>boxes.some(q=>x>=q[0]-2&&x<q[2]+2&&y>=q[1]-2&&y<q[3]+2);
+ const protectedAt=(x,y)=>foreign.some(q=>x>=q[0]&&x<q[2]&&y>=q[1]&&y<q[3]);
+ const ink=(x,y)=>{if(x<l||x>=r||y<t||y>=b||!belongs(x,y))return false;const z=(y*W+x)*4;return Math.min(original[z],original[z+1],original[z+2])<246&&[0,1,2,3].every(j=>original[z+j]===host[z+j]);};
+ for(let y=t;y<b;y++)for(let x=l;x<r;x++){const k=((y-t)*w+x-l)*4,i=(y*W+x)*4;background.set(host.subarray(i,i+4),k);if(inMain(x,y)){background.set([255,255,255,255],k);if((y===top||y===bottom-1)&&ink(x,y)){seen[k/4]=1;queue.push([x,y]);}}}
+ for(let k=0;k<queue.length;k++){const [x,y]=queue[k];for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){if(!dx&&!dy)continue;const X=x+dx,Y=y+dy;if(inMain(X,Y)||!ink(X,Y))continue;const i=(Y-t)*w+X-l;if(seen[i])continue;if(protectedAt(X,Y))return null;seen[i]=1;queue.push([X,Y]);background.set([255,255,255,255],i*4);}}
+ return {...base,region:[l,t,r,b],paintArea:base.region,background};
 }
 // Authored coloured section bands are not text-size restrictions. On the
 // unchanged actual source, identify the real full horizontal fill and clear
@@ -97,7 +117,7 @@ export function prepareClosedWhiteCaption({before,host,boxes,foreign=[],translat
  try{
   if(typeof translation!=='string'||!/\p{Script=Han}/u.test(translation)||parts&&(!Array.isArray(parts)||parts.length<2||parts.some(t=>typeof t!=='string'||!t.trim())||parts.join(' ')!==translation)||!current?.()||!before||!host)return null;
   const W=before.width,H=before.height;if(host.canvas.width!==W||host.canvas.height!==H)return null;
-  const original=before.getContext('2d').getImageData(0,0,W,H),prior=host.getImageData(0,0,W,H),proof=unboxed?(whiteBodyOwnerRegion({original:original.data,host:prior.data,width:W,height:H,boxes,foreign,source,target:translation,extend})??highlightedBodyOwnerRegion({original:original.data,host:prior.data,width:W,height:H,boxes,foreign,source,target:translation})):null,region=unboxed?proof?.region:closedWhiteCaptionRegion({original:original.data,host:prior.data,width:W,height:H,boxes,foreign});
+  const original=before.getContext('2d').getImageData(0,0,W,H),prior=host.getImageData(0,0,W,H),proof=unboxed?(whiteBodyOwnerRegion({original:original.data,host:prior.data,width:W,height:H,boxes,foreign,source,target:translation,extend})??trimmedWhiteBodyOwnerRegion({original:original.data,host:prior.data,width:W,height:H,boxes,foreign,source,target:translation,extend})??highlightedBodyOwnerRegion({original:original.data,host:prior.data,width:W,height:H,boxes,foreign,source,target:translation})):null,region=unboxed?proof?.region:closedWhiteCaptionRegion({original:original.data,host:prior.data,width:W,height:H,boxes,foreign});
   if(!region)return null;
   const [x,y,x1,y1]=region,w=x1-x,h=y1-y,canvas=createCanvas(w,h),ctx=canvas.getContext('2d');
   const natural=Math.max(1,Math.floor(Math.min(...boxes.map(q=>q[3]-q[1]))*.86));

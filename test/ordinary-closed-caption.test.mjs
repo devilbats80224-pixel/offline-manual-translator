@@ -66,3 +66,11 @@ test('adjacent authored caption fragments are joined only when the first source 
  assert.equal(closedCaptionFragmentParts({...a,source:'Fig 4: Loaded-up sponge',target:'圖 4：沾滿沉積物的海綿。'},b),null);
  assert.equal(closedCaptionFragmentParts(a,{source:'Step 7: Clean the chamber',target:'步驟 7：清潔腔室'}),null);
 });
+test('a clipped native box touching a previous translated row preserves neighbor and removes only connected own glyph',async()=>{
+ const {trimmedWhiteBodyOwnerRegion}=await import('../src/ordinary-closed-caption.mjs'),{pixels,dot}=scene();pixels.fill(255);
+ for(let y=16;y<26;y++)for(let x=18;x<65;x++)if((x+y)%4===0)dot(x,y,0,0,0);
+ dot(64,13,0,0,0);dot(64,14,0,0,0);dot(64,15,0,0,0);dot(64,16,0,0,0);
+ const host=pixels.slice();for(let x=18;x<45;x++)host.set([0,0,0,255],(13*W+x)*4);
+ const p=trimmedWhiteBodyOwnerRegion({original:pixels,host,width:W,height:H,boxes:[[16,12,67,27]],foreign:[[16,8,50,15]],source:'Keep the pad moist.',target:'保持研磨墊微濕。'});
+ assert.ok(p);assert.equal(p.paintArea[1],15);const [l,t,r]=p.region,w=r-l;assert.deepEqual([...p.background.slice(((13-t)*w+20-l)*4,((13-t)*w+20-l)*4+4)],[0,0,0,255]);assert.deepEqual([...p.background.slice(((13-t)*w+64-l)*4,((13-t)*w+64-l)*4+4)],[255,255,255,255]);
+});
