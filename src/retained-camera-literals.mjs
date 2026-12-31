@@ -14,7 +14,7 @@ export function readExactRetainedCameraLiterals({q,oldImage}={}){
   if(q.cameraLiteralOriginal.length&&(oldImage.lines.length!==q.cameraLiteralOriginal.length||oldImage.lines.some((s,i)=>s!==oldImage.result[i])))return null;
   // When no text was detected, preserve the original established
   // image reading placeholder and only accept actual reviewed photo owners.
-  if(!q.cameraLiteralOriginal.length&&(oldImage.lines.length!==1||oldImage.lines[0]!=='本頁無可確認的圖中文字。'||oldImage.result[0]!=='已沿用既有辨識，未確認的圖形來源保留原圖。'))return null;
+  if(!q.cameraLiteralOriginal.length&&(oldImage.lines.length!==1||oldImage.lines[0]!=='本頁無可確認的圖中文字。'||!['已沿用既有辨識，未確認的圖形來源保留原圖。','已核對原照片可辨內容，保留原圖。'].includes(oldImage.result[0])))return null;
   const owners=new Map();
   for(const r of q.sourcePhotoReview){
    if(!keys(r,['xref','assetSHA','rawAssetSHA','disposition'])||!int(r.xref)||r.xref<1||owners.has(r.xref)||!hex(r.assetSHA)||!hex(r.rawAssetSHA)||r.disposition!=='actual-photo-with-only-camera-literal-or-no-readable-text')return null;
