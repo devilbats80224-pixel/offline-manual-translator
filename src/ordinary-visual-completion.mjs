@@ -1,5 +1,5 @@
 import {readComparisonFigureCaption} from './supply-labels.mjs';
-import {readPublisherWaferProcessRunPair,readPublisherEquipmentUiRelation} from './publisher-equipment-ui-relations.mjs';
+import {readPublisherWaferProcessRunPair,readPublisherEquipmentUiRelation,sourceBoundPublisherSplitReading} from './publisher-equipment-ui-relations.mjs';
 import {isOrdinaryAdjacentArtworkStage} from './ordinary-adjacent-wordmark-visual.mjs';
 import {currentNativeRaisedCelsiusLiteral,nativeRaisedDegreeGroups} from './native-raised-degree-groups.mjs';
 import {readVerifiedInstalledVisualArchive} from './reviewed-results-pack.mjs';
@@ -148,10 +148,7 @@ function ordinaryVisualBlockStatus(frame,body,image,nativeSection,terms=null,req
   if(!Number.isSafeInteger(i)||!Array.isArray(lines)||lines[i]!==source||!Array.isArray(results)||results[i]!==target||
      !(/\bWhen complete it$/iu.test(source)&&/^will indicate\b/iu.test(lines[i+1]??'')||/\bcheck if\b[^.!?]*[.!?]\s*If$/iu.test(source)&&/^this step is working\b/iu.test(lines[i+1]??''))||
      !coverage.matched.get(i)||!coverage.matched.get(i+1)||body.unresolved?.[i]||body.unresolved?.[i+1])return false;
-  const context={prev:lines[i-1],next:lines[i+1]},expected=readPublisherEquipmentUiRelation(source,context),
-        tail=readPublisherEquipmentUiRelation(lines[i+1],{prev:source,next:lines[i+2]});
-  return typeof expected==='string'&&typeof tail==='string'&&visualNorm(target)===visualNorm(expected)&&
-    visualNorm(results[i+1])===visualNorm(tail)&&conditionScreen(lines[i+1],results[i+1]);
+  return sourceBoundPublisherSplitReading(lines,results,i,n=>coverage.matched.has(n)&&!body.unresolved?.[n])&&conditionScreen(lines[i+1],results[i+1]);
  };
  // An unchanged English instruction is not a translation. Only the existing
  // exact printed role policy (or a reviewed standalone brand) may retain it.

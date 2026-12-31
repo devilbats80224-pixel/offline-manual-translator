@@ -81,10 +81,10 @@ test('changed source, partial member override, or previously resolved reading do
  const resolved=pack.body.map((p,i)=>i===page-1?{...p,unresolved:p.unresolved.map((v,k)=>k===b?false:v)}:p);assert.equal(projectRetainedDraftAlignment({edition:g.edition,body:resolved})[page-1].result[a],body.result[a]);
 });
 
-test('all 487 legacy unresolved rows have exact retained reading coverage, counted separately from physical placement',async()=>{
+test('legacy unresolved rows preserve exact historical reading evidence, distinguish current source rebind from rendered or held pages',async()=>{
  const {readRetainedReadingCoverage,readRetainedSourceAlignment,projectRetainedDraftAlignment}=await import('../src/retained-reading-alignment.mjs'),{readEarlyBundledDraft}=await import('../src/reviewed-results-pack.mjs');
  const {readRetainedSearchablePage}=await import('../src/retained-searchable-archive.mjs'),{readRetainedOxsCombinedPage}=await import('../src/retained-oxs-combined-archive.mjs');
- let legacy=0,members=0,literal=0,needsReview=0,readingComplete=0,groups=0;const completed=[],captions=[],projectedArchiveMembers=[];let projectedArchiveGroups=0;
+ let legacy=0,members=0,literal=0,needsReview=0,readingComplete=0,groups=0;const completed=[],captions=[],projectedArchiveMembers=[],pendingCurrentSource=[];let projectedArchiveGroups=0;
  for(const pack of packs){
   const retained=readEarlyBundledDraft({sha:pack.rawSHA,bytes:pack.rawBytes,recipe:pack.recipe});assert.ok(retained,pack.id);
   const out=retained.body,coverage=readRetainedReadingCoverage({edition:pack.rawSHA,body:out});
@@ -95,6 +95,12 @@ test('all 487 legacy unresolved rows have exact retained reading coverage, count
   for(const x of missing){const page=x.section,i=x.unit-1,variant=readExactAuthoredTailVariant(pack,page),q=readRetainedSearchablePage(pack,page)??readRetainedOxsCombinedPage(pack,page);
    if(!q&&variant&&variant.body.lines[i]!==pack.body[page-1].lines[i]&&pack.body[page-1].unresolved[i]===true&&variant.body.unresolved[i]===false){
     assert.equal(readApprovedDomainRelation(variant.body.lines[i],variant.body.lines),variant.body.result[i]);assert.equal(out[page-1].result[i],variant.body.result[i]);assert.equal(out[page-1].unresolved[i],false);assert.equal(variant.paintAuthority,false);assert.equal(variant.saveAuthority,false);assert.ok(!retained.completedFramePages.includes(page));continue;
+   }
+   if(!q&&variant&&variant.body.lines[i]===pack.body[page-1].lines[i]&&pack.body[page-1].unresolved[i]===true&&variant.body.unresolved[i]===true){
+    // Current page's independently authenticated source geometry changed.
+    // Retain historical evidence; a still-unbound current owner is not a completed page.
+    assert.equal(out[page-1].lines[i],variant.body.lines[i]);assert.equal(out[page-1].result[i],variant.body.result[i]);assert.equal(out[page-1].unresolved[i],true);
+    assert.equal(variant.paintAuthority,false);assert.equal(variant.saveAuthority,false);assert.ok(!retained.completedFramePages.includes(page));pendingCurrentSource.push({edition:pack.rawSHA,page,ordinal:i});continue;
    }
    assert.ok(q&&retained.completedFramePages.includes(page)&&pack.body[page-1].unresolved?.[i]===true&&out[page-1].unresolved?.[i]===false&&q.body.lines[i]===(readExactAuthoredTailVariant(pack,page)?.body.lines[i]??pack.body[page-1].lines[i])&&q.body.result[i]===out[page-1].result[i]&&(q.rows??q.searchRows??[]).some(r=>(r.memberOrdinals??[r.rowId]).includes(i)),pack.id+':'+page+':'+i+' independently exact current archive projection');}
   assert.ok(baseline.groups>=coverage.groups);projectedArchiveMembers.push(...missing);projectedArchiveGroups+=baseline.groups-coverage.groups;
@@ -114,6 +120,7 @@ test('all 487 legacy unresolved rows have exact retained reading coverage, count
  assert.equal(legacy,485-newlyClosed.length);assert.equal(members,legacy-projectedArchiveMembers.length);assert.equal(groups,269-newlyClosed.length-projectedArchiveGroups);
  assert.equal(legacy+completed.length+newlyClosed.length,487);assert.equal(groups+completed.length+newlyClosed.length+projectedArchiveGroups,271);
  assert.equal(literal+needsReview+readingComplete,members);assert.ok(literal>0&&needsReview>0&&readingComplete>0);
+ for(const held of pendingCurrentSource){const p=packs.find(x=>x.rawSHA===held.edition),r=readEarlyBundledDraft({sha:p.rawSHA,bytes:p.rawBytes,recipe:p.recipe});assert.equal(r.body[held.page-1].unresolved[held.ordinal],true);assert.ok(!r.completedFramePages.includes(held.page));}
 });
 
 test('exact current recovered full readings clear only stale provisional reading review without changing raw unresolved or native authority',async()=>{

@@ -180,3 +180,13 @@ export function readPublisherClosedFigureCaption(source){
  if(attached)return '圖 '+attached[1]+'、'+attached[2]+'：'+attached[3]+' 握柄已裝上 '+attached[4]+' Diamond ScrubTIP®（鑽石研磨頭）。';
  return null;
 }
+
+// Two separately visible native rows form one source-bound operational condition.
+// The caller must authenticate both physical owners; a detached prefix is not proof.
+export function sourceBoundPublisherSplitReading(lines,results,i,ownerPresent){
+ if(!Array.isArray(lines)||!Array.isArray(results)||!Number.isSafeInteger(i)||i<0||typeof ownerPresent!=='function'||!ownerPresent(i)||!ownerPresent(i+1))return false;
+ const first=lines[i],next=lines[i+1];if(typeof first!=='string'||typeof next!=='string'||!(/\bWhen complete it$/iu.test(first)&&/^will indicate\b/iu.test(next)||/\bcheck if\b[^.!?]*[.!?]\s*If$/iu.test(first)&&/^this step is working\b/iu.test(next)))return false;
+ const a=readPublisherEquipmentUiRelation(first,{prev:lines[i-1],next}),b=readPublisherEquipmentUiRelation(next,{prev:first,next:lines[i+2]});
+ const norm=x=>String(x??'').normalize('NFC').replace(/\s+/gu,'');
+ return typeof a==='string'&&typeof b==='string'&&norm(results[i])===norm(a)&&norm(results[i+1])===norm(b);
+}

@@ -16,9 +16,15 @@ test('negative equipment restrictions and jobless tests retain real role rather 
  ['8.1.1 This is a quick test that is done without a job. A mask is optional and can be','8.1.1 這是不使用作業即可執行的快速測試。光罩為選用項目，可以','8.1.1 這是必須先建立作業才可執行的快速測試。光罩為選用項目，可以']]){
  assert(conditionScreen(s,t));assert(!conditionScreen(s,bad));}
 });
-test('actual loadlock check inquiry and completed pumpdown translate natural fragment roles',()=>{
- assert(conditionScreen('6.6.6 You can check if this step is working by going to Wafer and Monitor Handler. If','6.6.6 可以進入 晶圓（Wafer） → 搬送監視（Monitor Handler） 確認此步驟是否正常。如果'));
- assert(!conditionScreen('6.6.6 You can check if this step is working by going to Wafer and Monitor Handler. If','6.6.6 可以進入 晶圓（Wafer） → 搬送監視（Monitor Handler）。如果'));
- assert(conditionScreen('6.8.4 Select Start Chamber pump down. Chamber will pump down. When complete it','6.8.4 選取 開始腔室抽真空（Start Chamber pump down）。腔室開始抽真空。完成後，'));
- assert(!conditionScreen('6.8.4 Select Start Chamber pump down. Chamber will pump down. When complete it','6.8.4 選取 開始腔室抽真空（Start Chamber pump down）。腔室開始抽真空。完成前，'));
+test('actual split loadlock inquiry and completed pumpdown require both authenticated visible owners',async()=>{
+ const {sourceBoundPublisherSplitReading}=await import('../src/publisher-equipment-ui-relations.mjs');
+ const cases=[
+ ['6.6.6 You can check if this step is working by going to Wafer and Monitor Handler. If','this step is working, numbers on each axis should be changing. When done, Completed Manual Home all Loader Axes will be displayed. Click on top banner to confirm.','6.6.6 可以進入 晶圓（Wafer） → 搬送監視（Monitor Handler） 確認此步驟是否正常。如果','此步驟正常，各軸的數字應持續變動。完成時顯示 Completed Manual Home all Loader Axes（所有裝載器軸手動回原點已完成）。點選上方橫幅確認。'],
+ ['6.8.4 Select Start Chamber pump down. Chamber will pump down. When complete it','will indicate Ch A has completed pumpdown service program. Click on border at top to confirm.','6.8.4 選取 開始腔室抽真空（Start Chamber pump down）。腔室開始抽真空。完成後，','畫面顯示 Ch A has completed pumpdown service program（A 腔室已完成抽真空服務程序）。點選上方邊框確認。']];
+ for(const [source,tail,target,tailTarget] of cases){
+  assert(sourceBoundPublisherSplitReading([source,tail],[target,tailTarget],0,()=>true));
+  assert(!sourceBoundPublisherSplitReading([source,tail],[target,tailTarget],0,i=>i===0));
+  assert(!sourceBoundPublisherSplitReading([source,'foreign'],[target,tailTarget],0,()=>true));
+  assert(!sourceBoundPublisherSplitReading([source,tail],[target,tailTarget+' 未完成'],0,()=>true));
+ }
 });

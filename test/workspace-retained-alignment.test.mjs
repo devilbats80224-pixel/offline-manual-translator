@@ -9,8 +9,15 @@ test('eight actual source-only retained ordinary readings can export and reopen 
  const ids=['uic-kla-p7','yale-kla-p7','kla-tencor-utah','kla-arizona-p15','foamtec-33','tel-unity-drm','amat-p5000-arizona-pecvd','foamtec-25'];
  for(const id of ids){
   const p=packs.find(x=>x.id===id),r=readEarlyBundledDraft({sha:p.rawSHA,bytes:p.rawBytes,recipe:p.recipe}),body=r.body;
-  const c=readRetainedReadingCoverage({edition:p.rawSHA,body});assert.ok(c.members>0,id);
-  assert.throws(()=>readReceipt(body),/段落對不上/u);
+  const c=readRetainedReadingCoverage({edition:p.rawSHA,body});
+  if(c.members>0)assert.throws(()=>readReceipt(body),/段落對不上/u);
+  else {
+   // New exact source-owned completed snapshots can legitimately retire prior
+   // provisional alignments; exporting the remaining plain data must work.
+   assert.ok(p.body.some(x=>x.unresolved?.some(Boolean)),id);
+   for(const [i,row] of p.body.entries())if(row.unresolved?.some(Boolean)){assert.ok(r.completedFramePages.includes(i+1),id+':'+(i+1));assert.ok(!body[i].unresolved.some(Boolean));}
+   assert.doesNotThrow(()=>readReceipt(body));assert.ok(!body.some(x=>Object.hasOwn(x,'retainedReadingAlignment')));
+  }
   // Byte-accurate header/reading round trip; synthetic one-byte file only
   // here, never interpreted or asserted as the canonical source PDF.
   const source=new File([new Uint8Array([7])],'source.pdf',{type:'application/pdf'});
@@ -20,8 +27,9 @@ test('eight actual source-only retained ordinary readings can export and reopen 
   for(let i=0;i<body.length;i++){assert.deepEqual(saved[i].lines,body[i].lines);assert.deepEqual(saved[i].result,body[i].result);assert.deepEqual(saved[i].unresolved,body[i].unresolved);}
   assert.deepEqual(packRepeat(body,r.images).body,plain.map(({lines,...x})=>x));
   assert.equal(new Uint8Array(await restored.jobs[0].file.arrayBuffer())[0],7);
-  const forged=structuredClone(body),q=forged.find(x=>x.retainedReadingAlignment);q.retainedReadingAlignment.groups[0].sourceSHA='0'.repeat(64);
-  assert.throws(()=>exportBodyReceipt(forged),/閱讀來源不符/u);
+  const forged=structuredClone(body),q=forged.find(x=>x.retainedReadingAlignment);
+  if(q){q.retainedReadingAlignment.groups[0].sourceSHA='0'.repeat(64);assert.throws(()=>exportBodyReceipt(forged),/閱讀來源不符/u);}
+  else assert.equal(c.members,0);
  }
 });
 

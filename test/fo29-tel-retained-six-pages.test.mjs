@@ -11,7 +11,10 @@ test('six real Fo29/TEL retained pages use exact actual body and graphic ink bou
   const p=packs.find(x=>x.id===id),prior=JSON.stringify([p.body,p.images]),r=readEarlyBundledDraft({sha:p.rawSHA,bytes:p.rawBytes,recipe:p.recipe});assert.ok(r);
   for(let page=1;page<=p.pages;page++){
    const q=readRetainedSearchablePage(p,page);
-   if(!pages.includes(page)){assert.equal(q,null);continue;}
+   if(!pages.includes(page)){
+    if(q){const f=frames.find(a=>a.edition===p.rawSHA&&a.page===page&&a.retainedSearchableProofSHA===q.proofSHA);assert.ok(f&&retainedSearchableFrameMatches(f,p));assert.ok(validateCompletedVisualFrameRecord(f,p));const v=await readBundledCompletedVisualFrame(r,page,{current:()=>true});assert.ok(v?.current());assert.equal(v.saveAuthority,false);assert.equal(v.paintAuthority,false);}
+    continue;
+   }
    const f=frames.find(a=>a.edition===p.rawSHA&&a.page===page&&a.retainedSearchableProofSHA===q?.proofSHA);assert.ok(q&&f);assert.ok(retainedSearchableFrameMatches(f,p));assert.ok(validateCompletedVisualFrameRecord(f,p));
    const v=await readBundledCompletedVisualFrame(r,page,{current:()=>true});assert.ok(v?.current());assert.equal(v.saveAuthority,false);assert.equal(v.paintAuthority,false);assert.equal(v.automaticStore,false);assert.equal(v.saveVerified,false);
    assert.equal(H(v.before),q.record.beforeSHA);assert.equal(H(v.after),q.record.afterSHA);

@@ -5,7 +5,7 @@ import * as source from '../src/ordinary-reviewed-group-source-plan.mjs';
 import {retainedPreviewPagePlan} from '../src/ordinary-retained-preview-plan.mjs';
 test('exact Fo18 p5 targeted resume must not preflight unrelated p1 or release full native Save',()=>{
  const p=packs.find(x=>x.id==='foamtec-18'),prior=readEarlyBundledDraft({sha:p.rawSHA,bytes:p.rawBytes,recipe:p.recipe});
- assert.ok(prior);assert.deepEqual(prior.completedFramePages,[2,3]);
+ assert.ok(prior);assert.deepEqual(prior.completedFramePages,[2,3,5]);assert.equal(prior.paintAuthority,false);assert.equal(prior.automaticStore,false);
  const pending=new Set(source.pendingOrdinaryReconstructedPrimaryPages({doc:{fileDigest:p.rawSHA,sections:p.nativeSkeleton,lazyNativeGeometry:true},prior,archiveCurrent:page=>prior.completedFramePages.includes(page)}));
  assert.deepEqual([...pending],[1],'actual current installed source group p1, not requested p5');
  const resume=pages=>retainedPreviewPagePlan({sha:p.rawSHA,bytes:p.rawBytes,documentPages:p.pages,pages,verifyOrigin:()=>true});
