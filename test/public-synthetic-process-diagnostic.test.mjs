@@ -41,3 +41,15 @@ test('actual synthetic scope revocation uses the internal profile change handler
  assert.match(section,/#public-synthetic-full'\)\.click\(\)[\s\S]*#public-synthetic-frame'\)\.count\(\),0[\s\S]*prompts,5/u);
  assert.doesNotMatch(section,/dispatchEvent|evaluate\(.*disabled/u);
 });
+
+test('paired browser records exact setup phase and only bounded exception categories',async()=>{
+ const {classifySyntheticPairFailure}=await import('./public-synthetic-process-diagnostic.mjs');
+ const browser=await readFile(new URL('./public-synthetic-semantic-paired-browser.mjs',import.meta.url),'utf8');
+ const parent=await readFile(new URL('./run-public-synthetic-semantic-paired.mjs',import.meta.url),'utf8');
+ assert.equal(classifySyntheticPairFailure({name:'TimeoutError',message:'private path'}),'timeout');
+ assert.equal(classifySyntheticPairFailure({name:'Error',message:'Target page, context or browser has been closed: private path'}),'browser-closed');
+ assert.equal(classifySyntheticPairFailure({name:'TypeError',message:'private'}),'type-error');
+ assert.equal(classifySyntheticPairFailure({name:'unknown private detail'}),'other');
+ for(const phase of ['actual-launch-context','actual-launch-routes','actual-launch-init','actual-launch-page','actual-launch-navigation'])assert.ok(browser.includes("stage='"+phase+"'"));
+ assert.match(parent,/pairFailureKinds\.has\(o\.failureKind\)/u);
+});

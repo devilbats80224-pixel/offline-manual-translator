@@ -10,3 +10,16 @@ export function classifySyntheticStartupLine(line){
  if(/^TypeError:/u.test(line))return 'startup-type-failed';
  return null;
 }
+
+// Typed first-failure diagnosis after Chromium actually starts. The message
+// is inspected only in memory; no path, raw text or stack is returned.
+export const pairFailureKinds=new Set(['timeout','browser-closed','navigation-failed','assertion','type-error','reference-error','other']);
+export function classifySyntheticPairFailure(e){
+ if(e?.name==='TimeoutError')return 'timeout';
+ if(typeof e?.message==='string'&&/Target page, context or browser has been closed|Browser context closed/u.test(e.message))return 'browser-closed';
+ if(typeof e?.message==='string'&&/net::ERR_|Navigation failed/u.test(e.message))return 'navigation-failed';
+ if(e?.name==='AssertionError')return 'assertion';
+ if(e?.name==='TypeError')return 'type-error';
+ if(e?.name==='ReferenceError')return 'reference-error';
+ return 'other';
+}
