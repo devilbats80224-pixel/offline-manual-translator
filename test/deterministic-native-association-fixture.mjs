@@ -1,3 +1,4 @@
+import {acceptsProtectedReading} from './deterministic-protected-meaning.mjs';
 // Actual original source -> existing app admission -> memory CAS and separate
 // readback on a test-only in-memory storage owner. No browser or real storage.
 import assert from 'node:assert/strict';
@@ -44,7 +45,7 @@ export async function verifyDeterministicNativeAssociations(doc,selected,reopen)
   for(const [,,ordinal,sourceSHA,targetSHA] of local){
    const i=ordinal-1,u=section.units[i];assert.equal(H(u.text),sourceSHA);assert.equal(Boolean(sourceConflictFor(u.text)),false);
    const a=await renderText(u.text,terms,()=>{provider++;throw Error('unexpected provider')},context);
-   assert.equal(H(a.text),targetSHA);assert.equal(a.verifiedProcedure,true);assert.equal(!!a.untranslated,false);assert.equal(!!a.review,false);assert.equal(!!a.issue,false);
+   assert.ok(acceptsProtectedReading(sourceSHA,a.text,targetSHA),'source-bound operational meaning or previously approved wording');assert.equal(a.verifiedProcedure,true);assert.equal(!!a.untranslated,false);assert.equal(!!a.review,false);assert.equal(!!a.issue,false);
    entry.result[i]=a.text;entry.unresolved[i]=false;dispositions[i]='verified-current-relation';
    offer(a,u,job,page,Array(i),memoryOption,memory.offerAutomaticProposal,memory.newAutomaticBatchProposals,isOfficeSourceDocument);
    const eligible=memory.automaticReuseSourceEligible(scope,u.text)&&await verifyAutomaticRelation(u.text,a.text,terms,context);

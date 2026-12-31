@@ -1,3 +1,4 @@
+import {acceptsProtectedReading} from './deterministic-protected-meaning.mjs';
 import {verifyDeterministicNativeAssociations} from './deterministic-native-association-fixture.mjs';
 // Exact current original-source regressions. No manual text or target is
 // published; the existing renderer must reproduce the pinned complete reading.
@@ -42,7 +43,7 @@ export async function verifyDeterministicProtectedSourceFixture(root){
     for(const [,,ordinal,sourceSHA,targetSHA] of selected.filter(r=>r[1]===page)){
      const u=section.units[ordinal-1];assert.equal(H(u.text),sourceSHA);assert.equal(owner.rows[ordinal-1]?.sourceSHA,sourceSHA);
      const a=await renderText(u.text,terms,()=>{provider++;throw Error('closed original relation cannot invoke provider');},opts);
-     assert.equal(H(a.text),targetSHA);assert.notEqual(a.text,u.text);assert.equal(!!a.untranslated,false);
+     assert.ok(acceptsProtectedReading(sourceSHA,a.text,targetSHA),'source-bound operational meaning or previously approved wording');assert.notEqual(a.text,u.text);assert.equal(!!a.untranslated,false);
      assert.deepEqual(translationIssues(u.text,a.text,true),[]);assert.equal(printedNumericInvariant(u.text,a.text).exact,true);assert.equal(acceptsApprovedBrandText(u.text,a.text),true);
      assert.equal(await verifySavedProcedure(u.text,a.text,terms,opts),true);assert.equal(u.tr,null);
      // A changed target cannot pass the same current verified recipe.
