@@ -14,3 +14,14 @@ test('Fo03 p5 original packaging background and native callout do not create inv
  assert.equal(readRetrospectiveReviewedPhotoDisposition({...doc,fileDigest:'0'.repeat(64)},5,{bytes:e.sourceBytes}),null);
  named[0].operatorIndex++;assert.equal(readRetrospectiveReviewedPhotoDisposition(doc,5,{bytes:e.sourceBytes}),null);assert.equal(p.current(),false);
 });
+
+test('two actual reference pages preserve their source photo packaging and retain independent native captions',()=>{
+ for(const [id,page,refs] of [['foamtec-03',3,[9,10]],['foamtec-23',2,[4,5,6,7]]]){
+  const e=catalog.entries.find(r=>r.id===id&&r.page===page);assert.ok(e,id+':'+page);assert.deepEqual(e.objects.map(o=>o.xref),refs);
+  const inventory={...e.inventory},raster=e.objects.map(o=>o.box.slice()),named=e.objects.map(o=>({operatorIndex:o.operatorIndex,width:o.width,height:o.height,anchor:o.box.slice()}));
+  const doc={fileDigest:e.edition,graphicInventoryAt:()=>inventory,rasterAt:()=>raster,namedRasterOwnersAt:()=>named};const p=readRetrospectiveReviewedPhotoDisposition(doc,page,{bytes:e.sourceBytes});
+  assert.ok(p?.current());assert.equal(p.reviewedCount,refs.length);assert.equal(p.paintAuthority,false);assert.equal(p.saveAuthority,false);
+  assert.equal(readRetrospectiveReviewedPhotoDisposition({...doc,graphicInventoryAt:()=>({...inventory,rasterCount:refs.length+1})},page,{bytes:e.sourceBytes}),null);
+  named[0].width++;assert.equal(p.current(),false);
+ }
+});
