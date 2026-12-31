@@ -281,6 +281,7 @@ export async function verifyReviewedPairAppPublicFixture(root,{occurrenceOnly=fa
      assert.notEqual(receipt.contextSHA,r.contextSHA);assert.equal(H(receipt.text),r.targetSHA);assert.ok(receipt.current());assert.equal(receipt.automaticStore,false);assert.equal(receipt.paintAuthority,false);
     }
     const currentTargetSHA=currentReviewedLexicalTargetSHA(r),expectedTargetSHA=currentTargetSHA??r.targetSHA;
+    if(r.page===1&&r.role==='vacuum-chamber-noun'&&['fc1db5e63dbbd88707c247779d1a218aec441c8764069e7e9646553e3f3d0e1f','40328dda117a2b4d8c16b962d95bfd19b814cace4ca0a4451d2b436721e4d00bb'].includes(r.edition)){assert.notEqual(receipt.contextSHA,r.contextSHA);assert.equal(receipt.text,'真空腔室：');}
     const draft=contextBatchDraft(receipt,u);assert.equal(H(draft.a.text),expectedTargetSHA);
     if(currentTargetSHA){
      assert.equal(receipt.targetSHA,currentTargetSHA);assert.equal(receipt.priorTargetSHA,r.targetSHA);assert.notEqual(receipt.reviewEvidenceSHA,r.reviewEvidenceSHA);assert.ok(receipt.current());

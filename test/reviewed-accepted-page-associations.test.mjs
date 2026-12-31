@@ -48,3 +48,9 @@ test('whole merged sentence associations retain the joined source, not its first
  }
  assert(count>0);console.log({actualWholeGroupMatches:count});
 });
+test('recovered Quantum X page reuses previously accepted full text and graphic labels',()=>{
+ const edition='9cc7212b1dedfa326e8af25b61a2944b3e675587e27ac4bf5da8cdf9694a41ac';
+ assert.equal(readAcceptedPageAssociation({edition,page:1,kind:'body',source:'IMPLANT AMAT QUANTUM®* X'})?.translation,'離子植入設備 AMAT QUANTUM®* X');
+ assert.equal(readAcceptedPageAssociation({edition,page:1,kind:'image',source:'Foamtec International'})?.translation,'豐美國際');
+ assert.equal(readAcceptedPageAssociation({edition,page:1,kind:'body',source:'• (1) HT4528DC3-1 280 Grit Diamond ScrubDISK®'})?.translation,'• (1) HT4528DC3-1 280 Grit 鑽石研磨盤（Diamond ScrubDISK®）');
+});
