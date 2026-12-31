@@ -5749,7 +5749,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
         // This adds no model, OCR, or whole-page rendering.
         if(direct&&!explicitSave&&artworkControl.nativeOrdinaryVisualDraftOverlay===true&&nativeRegion&&canvasViewport?.rotation===0&&sourcePlaneInputCurrent()&&target?.canvas===directCanvases[1]){
           const current=()=>pendingCurrent()&&!artwork.stopped()&&sourcePlaneInputCurrent()&&target?.canvas===directCanvases[1];
-          const raw=await readOriginalRaw(),owners=nativeItemOwnershipForPage(s);
+          const owners=nativeItemOwnershipForPage(s),raw=owners?.unboundNonblankItemCount>0?await readOriginalRaw():null;
           if(current()){
             const literalRetention=preserveUntranslatedSourceTiles({units:s.units,rows:nativeRegion.rows,rawItems:raw?.items,owners,physical,before:directCanvases[0],target,protectedBoxes:retainedPreviewHardBoxes(),current});
             if(literalRetention.restored)adaptiveNote('ordinary-source-literal-retained');
