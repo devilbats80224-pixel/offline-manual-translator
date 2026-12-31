@@ -16,7 +16,7 @@ function index(){
   if(!hex(p.sourceSHA)||!hex(p.targetSHA)||typeof p.translation!=='string'||pairs.has(k))throw Error('Duplicate or invalid accepted pair');
   pairs.set(k,p);
   for(const o of p.origins){
-   if(!hex(o.edition)||!hex(o.evidenceSHA)||!Number.isSafeInteger(o.page)||o.page<1||!['body','image'].includes(o.kind))throw Error('Invalid source origin');
+   if(!hex(o.edition)||!hex(o.evidenceSHA)||!Number.isSafeInteger(o.page)||o.page<1||!['body','body-group','image'].includes(o.kind))throw Error('Invalid source origin');
    const k=pageKey(o.edition,o.page)+':'+o.kind+':'+p.sourceSHA, list=origins.get(k)??[];
    if(list.some(x=>x.p===p))throw Error('Duplicate source origin');
    list.push({p,o});origins.set(k,list);

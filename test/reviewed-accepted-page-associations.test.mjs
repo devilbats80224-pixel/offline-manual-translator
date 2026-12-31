@@ -32,3 +32,19 @@ test('accepted image texts resolve only the exact source edition, page and role;
  }
  assert(bound>0);console.log({actualImageSourceMatches:bound});
 });
+test('whole merged sentence associations retain the joined source, not its first visual line',async()=>{
+ const {readRetainedSearchablePage}=await import('../src/retained-searchable-archive.mjs');
+ const {readOrdinaryArchiveProjectedGroups}=await import('../src/ordinary-archive-body.mjs');
+ const m=pack.pairs.flatMap(p=>p.origins.filter(o=>o.kind==='body-group').map(o=>({p,o})));
+ let count=0;
+ for(const {p,o} of m){
+  const doc=manuals.find(x=>x.rawSHA===o.edition),r=readRetainedSearchablePage(doc,o.page);if(!r)continue;
+  for(const g of readOrdinaryArchiveProjectedGroups(r.body)??[]){
+   if(g.sourceSHA!==p.sourceSHA||g.targetSHA!==p.targetSHA)continue;
+   const source=g.ordinals.map(i=>r.body.lines[i]).join(' ');
+   assert.equal(readAcceptedPageAssociation({edition:o.edition,page:o.page,kind:'body-group',source}).translation,g.target);
+   assert.equal(readAcceptedPageAssociation({edition:o.edition,page:o.page,kind:'body-group',source:r.body.lines[g.ordinals[0]]}),null);count++;
+  }
+ }
+ assert(count>0);console.log({actualWholeGroupMatches:count});
+});
