@@ -121,7 +121,7 @@ import {chamberContexts,detectDocumentChamber,resolveChamberComponentDraft,resol
 import {defaultTerms} from './glossary.mjs';
 import {openOCR} from './ocr-engine.mjs';
 import {prefetchImagePages,chooseBatchImagePrefetchOwner,scanImageGroups,createImageWorkController,imagePageWorkCost,sourceImageWorkload,sourceImageRecognitionWorkload,createImageRecognitionCounter,createDocumentOCRSession,createImagePipelineTiming,createOrderedImageCommitBuffer} from './image-prefetch.mjs';
-import {readBundledEmbeddedImageDraftPage,bindBundledEmbeddedImagePreview,projectKnownAdjacentWordmarkReading,projectKnownAdjacentProductReading} from './public-embedded-image-draft-reading.mjs';
+import {readBundledEmbeddedImageDraftPage,bindBundledEmbeddedImagePreview,projectKnownAdjacentWordmarkReading,projectKnownAdjacentProductReading,projectReviewedCoverGraphicSource} from './public-embedded-image-draft-reading.mjs';
 import {readCurrentInlineControlBodyReadings,bindCurrentInlineControlBodyReadings} from './inline-control-native-reading.mjs';
 import {noConfirmedImageText,clearNativeDecorationOnlyImageReview,keepImageReading,imageReviewReport,imageReviewNotice,imagePlacementDecision} from './image-review.mjs';
 import {readVectorGraphicOwner,readVectorGraphicSourceReason} from './graphic-vector-ocr-owner.mjs';
@@ -4370,7 +4370,8 @@ async function restoreBundledDraftReading(j,prior,{explicitNativeAll=false,works
   if(!valid())return null;
   const currentSection=changed.size?{...section,result,unresolved,review:true,labelBoxes:section.labelBoxes?.filter(q=>!changed.has(q.i)),imageReview:{...section.imageReview,unplaced:(section.imageReview?.unplaced??0)+changed.size,untranslated:unresolved.filter(Boolean).length}}:section;
   const projected=projectKnownAdjacentWordmarkReading({doc,page:i+1,bytes:j.file.size,section:currentSection,current:valid});
-  return projectKnownAdjacentProductReading({doc,page:i+1,bytes:j.file.size,section:projected,current:valid});
+  const product=projectKnownAdjacentProductReading({doc,page:i+1,bytes:j.file.size,section:projected,current:valid});
+  return projectReviewedCoverGraphicSource({doc,page:i+1,bytes:j.file.size,section:product,current:valid});
  }));
  if(!valid())return held('source-revision-changed');if(!specialPlan.current()||serializeAutomaticMemory(storedMemory)!==memoryBytes||images.length!==doc.sections.length||images.some(x=>!x))return held('image-current');
  for(const p of plans)if(p.primary.length&&!commitPublicPrimaryBodyReadings(p.technical,p.primary))return held('primary-source');

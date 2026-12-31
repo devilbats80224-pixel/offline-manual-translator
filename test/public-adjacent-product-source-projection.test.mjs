@@ -32,7 +32,7 @@ test('actual Fo23 independently observed package headings supplement only the pr
 });
 test('actual source route projects product after verified wordmark and checks current reading before protected adjacent paint',async()=>{
  const {readFile}=await import('node:fs/promises');const app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8'),layout=await readFile(new URL('../src/layout.mjs',import.meta.url),'utf8');
- assert.match(app,/const projected=projectKnownAdjacentWordmarkReading\(.*?\);\s*return projectKnownAdjacentProductReading\(/u);const at=layout.indexOf('const product=await prepareOrdinaryAdjacentProductVisual'),end=layout.indexOf('reviewed-adjacent-product-label',at),part=layout.slice(at,end);assert.ok(at>=0&&end>at);assert.match(part,/nativeRegion\.protectedPaint\.map/u);assert.match(part,/completeCurrentReading&&product\.commit\(\)&&product\.current\(\)/u);
+ assert.match(app,/const projected=projectKnownAdjacentWordmarkReading\(.*?\);\s*const product=projectKnownAdjacentProductReading\(.*?\);\s*return projectReviewedCoverGraphicSource\(/u);const at=layout.indexOf('const product=await prepareOrdinaryAdjacentProductVisual'),end=layout.indexOf('reviewed-adjacent-product-label',at),part=layout.slice(at,end);assert.ok(at>=0&&end>at);assert.match(part,/nativeRegion\.protectedPaint\.map/u);assert.match(part,/completeCurrentReading&&product\.commit\(\)&&product\.current\(\)/u);
 });
 
 test('three independently visible original package owners supplement old OCR without closing residual source uncertainty',()=>{

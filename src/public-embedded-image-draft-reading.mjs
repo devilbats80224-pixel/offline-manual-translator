@@ -1,4 +1,5 @@
 import catalogue from './public-embedded-image-draft-catalog.json' with {type:'json'};
+import coverSourceReview from './current-reviewed-cover-graphic-source.json' with {type:'json'};
 import {verifiedCanonicalPublicSourceOrigin} from './verified-public-query.mjs';
 import {adjacentProductLabelReading} from './reviewed-adjacent-product-label.mjs';
 import {adjacentWordmarkRows} from './reviewed-adjacent-wordmark.mjs';
@@ -296,6 +297,39 @@ export function projectKnownAdjacentProductReading({doc,page,bytes,section,curre
   for(const [k,row] of record.rows.entries()){lines[j+k]=row.source;result[j+k]=row.translation;}
   const output={...section,lines,result};
   if(projected)adjacentProjectionOrdinals.set(output,{...projected,lines:lines.slice()});
+  return output;
+ }catch{return section;}
+}
+
+// One independent reading of each original cover's full source roster.
+// Equipment images stay original; exact independently read logo/product
+// owners account for every readable label. This resolves source coverage
+// only, never placement, target correctness, Save, or archive acceptance.
+export function projectReviewedCoverGraphicSource({doc,page,bytes,section,current}={}){
+ try{
+  if(coverSourceReview.schema!=='exact-known-logo-and-product-cover-original-source-v1'||!current?.()||!section||section.imageAnchor||section.labelBoxes?.length||section.publicImageSourceReadings?.length||section.publicImageOcrObservations?.length)return section;
+  const review=section.imageReview,prior=readBundledEmbeddedImageDraftPage({doc,page,bytes,current,allowUnmatched:true}),r=lookup(doc?.fileDigest,page),e=coverSourceReview.entries.find(q=>q.edition===doc?.fileDigest&&q.page===page);
+  const named=doc?.namedRasterOwnersAt?.(page),raster=doc?.rasterAt?.(page),inv=doc?.graphicInventoryAt?.(page),native=doc?.sections?.[page-1];
+  if(!e||!r||!prior?.current()||e.sourceOnly!==true||e.paintAuthority!==false||e.saveAuthority!==false||e.semanticApproved!==false||e.automaticStore!==false||e.sourceBytes!==bytes||e.pageCount!==doc.sections.length||e.rotation!==native?.view?.rotation||!inv||Object.entries(e.inventory).some(([k,v])=>inv[k]!==v)||inv.annotation!==false||inv.annotationUnknown!==false||inv.unboundRaster!==false||inv.rasterCount!==e.owners.length||!Array.isArray(named)||named.length!==e.owners.length||!Array.isArray(raster)||raster.length!==e.owners.length||!review||review.images!==e.owners.length||review.graphicSourceUnknown!==1||review.uncertain!==0||review.untranslated!==0)return section;
+  const ve=e.vectorReview,roles=new Set(['rectangle-outline-fill-or-clip','divider-or-underline','rounded-photo-border']);
+  if(!isSHA(ve?.sourcePathSHA)||!Number.isSafeInteger(ve?.count)||ve.count<1||!ve.roles||Object.entries(ve.roles).some(([k,v])=>!roles.has(k)||!Number.isSafeInteger(v)||v<1)||Object.values(ve.roles).reduce((a,b)=>a+b,0)!==ve.count||!e.sourceEvidence||Object.keys(e.sourceEvidence).sort().join(',')!=='existingTranslatedFrameSHA,originalFrameSHA,priorReceiptSHA'||!Object.values(e.sourceEvidence).every(isSHA))return section;
+  const used=new Set(),boxes=new Set(),keys=new Set(),logo=[],product=[];
+  for(const o of e.owners){
+   if(!isSHA(o.rgbaSHA)||!isSHA(o.rawAssetSHA)||!isSHA(o.originalRGBSHA)||o.opaque!==true||o.nonOpaquePixels!==0||![o.width,o.height,o.operatorIndex].every(Number.isSafeInteger)||o.width<1||o.height<1)return section;
+   const key='rgba:'+o.width+'x'+o.height+':'+o.rgbaSHA;
+   const owner=r.sourceOwners.find(x=>x.operatorIndex===o.operatorIndex&&x.key===key&&sameBox(x.box,o.box));
+   const extra=r.additionalWordmarkSource,additional=extra?.operatorIndex===o.operatorIndex&&extra.key===key&&sameBox(extra.box,o.box)&&extra.sourceBytes===bytes;
+   if(!owner&&!additional||keys.has(o.operatorIndex))return section;keys.add(o.operatorIndex);
+   const n=named.findIndex((x,i)=>!used.has(i)&&x.operatorIndex===o.operatorIndex&&x.width===o.width&&x.height===o.height&&sameBox(x.anchor,o.box)),b=raster.findIndex((x,i)=>!boxes.has(i)&&sameBox(x,o.box));if(n<0||b<0)return section;used.add(n);boxes.add(b);
+   if(o.role==='wordmark'){if(!knownLogoOwners.has(key)&&!additional)return section;logo.push(...adjacentWordmarkRows);}
+   else if(o.role==='product'){const reading=adjacentProductLabelReading(key);if(!reading?.rows?.length)return section;product.push(...reading.rows);}
+   else if(o.role!=='equipment-photo-preserve-no-independent-readable-text'||!owner||knownLogoOwners.has(key)||adjacentProductLabelReading(key))return section;
+  }
+  if(r.unmatched!==(r.additionalWordmarkSource?1:0)||r.sourceOwners.length+(r.additionalWordmarkSource?1:0)!==e.owners.length||logo.length!==adjacentWordmarkRows.length)return section;
+  const rows=[...logo,...product],same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+  if(!same(rows.map(x=>[x.source,x.translation]),e.expectedLabels)||review.labels!==rows.length||!same(section.lines,rows.map(x=>x.source))||!Array.isArray(section.result)||section.result.length!==rows.length||!Array.isArray(section.unresolved)||section.unresolved.length!==rows.length||section.unresolved.some(x=>x!==false)||!prior.current()||!current()||doc.sections[page-1]!==native||doc.graphicInventoryAt(page)!==inv||doc.namedRasterOwnersAt(page)!==named||doc.rasterAt(page)!==raster)return section;
+  const output={...section,imageReview:{...review,graphicSourceUnknown:0}};
+  const projection=adjacentProjectionOrdinals.get(section);if(projection)adjacentProjectionOrdinals.set(output,projection);
   return output;
  }catch{return section;}
 }

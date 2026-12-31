@@ -2033,7 +2033,9 @@ jobs:
       - name: Exact reviewed photo source owners and visible body holds
         if: matrix.lane == 'raster-foam25-ordinary'
         timeout-minutes: 3
-        run: node test/retrospective-photo-source-fo28-remaining.mjs fixed-public-fixtures/fixtures
+        run: |
+          node test/retrospective-photo-source-fo28-remaining.mjs fixed-public-fixtures/fixtures
+          node test/current-reviewed-cover-graphic-source-fixture.mjs fixed-public-fixtures/fixtures
       - name: Actual numbered run-in heading and shared ordinary clean plane
         if: matrix.lane == 'native-atomic-primary-ordinary'
         timeout-minutes: 3
