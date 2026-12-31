@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import packs from '../src/public-draft-result-pack.json' with {type:'json'};
 import {publicTrailingUrlRows} from '../src/public-trailing-url-host-intent.mjs';
-import {acceptCurrentUrlPair,findCurrentUrlPair} from './public-url-current-archive-proof.mjs';
+import {acceptCurrentUrlPair,findCurrentUrlPair,currentUrlPlacementComplete} from './public-url-current-archive-proof.mjs';
 const source='View “How to” instructional videos on http://www.foamtecintlwcc.com/flash/';
 const url='http://www.foamtecintlwcc.com/flash/';
 test('current real URL reading checks original link and instruction meaning on both modes, not the old translated fingerprint or row wording',()=>{
@@ -42,4 +42,10 @@ test('native intent authenticates the current valid target hash and rejects wron
  const wrong=structuredClone(plan.rows);wrong[0].localized=wrong[0].current='不要觀看操作教學影片：'+url;wrong[0].targetSHA=h(wrong[0].current);assert.equal(await verifyPublicTrailingUrlWireText(edition,wrong),false);
  const shift={orig:'reflowed previous row',text:'reflowed previous row',tr:'前段',boxes:[{x:5,y:5,w:100,h:8}]};units.unshift(shift);const shifted=await preparePublicTrailingUrlHostIntent({edition,section,sections});assert.ok(shifted);assert.equal(shifted.rows[0].rowIndex,rows[0].rowIndex+1);assert.equal(await verifyPublicTrailingUrlWireText(edition,shifted.rows),true);units.shift();
  units[rows[0].rowIndex].tr=wrong[0].current;assert.equal(plan.current(),false);assert.equal(await preparePublicTrailingUrlHostIntent({edition,section,sections}),null);
+});
+
+test('current placed text accepts natural reflow independent of pixel, size or old renderer; missing and held source fails',()=>{
+ const pairs=[{index:4},{index:9}],e={page:2,rendered:true,partial:false,bodySearchCovered:[4,9],bodyUnresolved:[],bodyTranslationMissing:[],bodyPlacementMissing:[],bodyReadingHeld:[]};
+ assert.equal(currentUrlPlacementComplete({...e,changedPixels:0,renderer:'adaptive',width:1234},pairs),true);
+ for(const change of [{rendered:false},{partial:true},{page:1},{bodySearchCovered:[4]},{bodyUnresolved:[9]},{bodyPlacementMissing:[4]},{bodyReadingHeld:[9]},{bodyTranslationMissing:[4]}])assert.equal(currentUrlPlacementComplete({...e,...change},pairs),false);
 });

@@ -41,6 +41,15 @@ export function findCurrentUrlPair({edition,row,body}){
  const candidates=body.source.flatMap((source,index)=>typeof source==='string'&&H(source)===row.sourceSHA?[{index,source,target:body.target[index]}]:[]);
  return candidates.length===1&&acceptCurrentUrlPair({edition,row,...candidates[0]})?candidates[0]:null;
 }
+// Actual current page render evidence, not a minimum count of changed
+// pixels. A translated source must have a complete, placed current reading
+// and must not still be unresolved, missing or held.
+export function currentUrlPlacementComplete(e,pairs){
+ if(e?.page!==2||e.rendered!==true||e.partial!==false||!Array.isArray(pairs)||!pairs.length||!Array.isArray(e.bodySearchCovered))return false;
+ const indices=pairs.map(p=>p?.index);if(!indices.every(Number.isSafeInteger)||new Set(indices).size!==indices.length)return false;
+ const held=['bodyUnresolved','bodyTranslationMissing','bodyPlacementMissing','bodyReadingHeld'];if(!held.every(k=>Array.isArray(e[k])))return false;
+ return indices.every(i=>e.bodySearchCovered.includes(i)&&held.every(k=>!e[k].includes(i)));
+}
 async function protectedPhotoProof(archive,original,target){
  const p=issued.get(archive),{f}=archive;need(p?.proof.current()&&f.current(),'current ordinary archive photo receipt');
  for(const photo of p.q.record.photos){
