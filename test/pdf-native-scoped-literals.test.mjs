@@ -26,9 +26,9 @@ test('figure ID, grit, liquid and volume are role-bound and cannot be matched by
   assert.equal(readScopedNativePlan({kind:'caption',source,localized:change}),null);
  }
  const bath='Fig 6: 360 grit diamond ScrubPAD® and UltraSOLV® sponge in 1 liter DI water';
- const translated='圖 6：1 公升去離子水中的 360 號鑽石研磨墊（ScrubPAD®）和無塵清潔海綿（UltraSOLV®）。';
+ const translated='圖 6：1 公升去離子水中的 360 Grit 鑽石研磨墊（ScrubPAD®）和無塵清潔海綿（UltraSOLV®）。';
  assert.ok(readScopedNativePlan({kind:'caption',source:bath,localized:translated}));
- for(const change of [translated.replace('1 公升','2 公升'),translated.replace('去離子水','自來水'),translated.replace('1 公升','1 毫升')]){
+ for(const change of [translated.replace('360 Grit','360 號'),translated.replace('1 公升','2 公升'),translated.replace('去離子水','自來水'),translated.replace('1 公升','1 毫升')]){
   assert.equal(readScopedNativePlan({kind:'caption',source:bath,localized:change}),null);
  }
 });

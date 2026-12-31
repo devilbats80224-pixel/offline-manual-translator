@@ -1,3 +1,4 @@
+import {readEarlyBundledDraft} from '../src/reviewed-results-pack.mjs';
 import test from 'node:test';import assert from 'node:assert/strict';
 import pack from '../src/public-draft-result-pack.json' with {type:'json'};
 import source from './fixtures/scoped-publisher-source-owner.json' with {type:'json'};
@@ -6,7 +7,7 @@ import {recordNativeItemOwnership,bindNativeItemOwnershipDocument} from '../src/
 import {captureScopedSaveSourceIntent,planScopedSavePages} from '../src/pdf-native-scoped-layout.mjs';
 import {scopedNativeApprovedReading} from '../src/pdf-native-scoped-literals.mjs';
 function fixture(f){
- const p=pack.find(q=>q.rawSHA===f.edition),body=projectRetainedDraftAlignment({edition:p.rawSHA,body:p.body});
+ const p=pack.find(q=>q.rawSHA===f.edition),body=readEarlyBundledDraft({sha:p.rawSHA,bytes:p.rawBytes,recipe:p.recipe}).body;
  const sections=structuredClone(p.nativeSkeleton);
  for(const [i,s] of sections.entries())for(const [k,u] of s.units.entries())u.tr=body[i].result[k]===u.orig||body[i].unresolved?.[k]?null:body[i].result[k];
  const section=sections[f.page-1],items=f.selectedOriginalRawItems.map(x=>structuredClone(x.raw)),raw={items},mapping=new Map(f.selectedOriginalRawItems.map((x,i)=>[x.originalIndex,i])),lines=new Map();

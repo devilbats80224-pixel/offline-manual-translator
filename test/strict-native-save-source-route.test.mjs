@@ -1,3 +1,5 @@
+import {readEarlyBundledDraft,readBundledNativeSkeleton} from '../src/reviewed-results-pack.mjs';
+import {projectRequiredTerminology} from '../src/required-chamber-terminology.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
@@ -63,7 +65,7 @@ test('real retained URL cohort admits page 2 actual exact candidate only, never 
  const packs=JSON.parse(await readFile(new URL('../src/public-draft-result-pack.json',import.meta.url),'utf8'));
  const rows=packs.filter(p=>publicTrailingUrlRows(p.rawSHA));assert.equal(rows.length,13);
  for(const p of rows){
-  const body=projectRetainedDraftAlignment({edition:p.rawSHA,body:p.body}),sections=p.nativeSkeleton.map((s,i)=>({...s,units:s.units.map((u,k)=>({...u,tr:body[i].result[k]===u.orig||body[i].unresolved?.[k]?null:body[i].result[k]}))}));
+  const args={sha:p.rawSHA,bytes:p.rawBytes,recipe:p.recipe},prior=readEarlyBundledDraft(args),body=prior.body,skeleton=await readBundledNativeSkeleton(prior.lazySource,args),sections=skeleton.sections.map((s,i)=>({...s,units:s.units.map((u,k)=>({...u,tr:body[i].result[k]===u.orig||body[i].unresolved?.[k]?null:projectRequiredTerminology(u.orig,body[i].result[k],null,{nativePageLines:body[i].lines})}))}));
   const doc=harness({edition:p.rawSHA,allSections:sections,overrides:{hasPublicTrailingUrlPage,preparePublicTrailingUrlHostIntent}});
   assert.equal(await doc.hasCurrentStrictNativeSaveRoute({...operation,page:1}),false,p.id);
   assert.equal(await doc.hasCurrentStrictNativeSaveRoute({...operation,page:2}),true,p.id);
