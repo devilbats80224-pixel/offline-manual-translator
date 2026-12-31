@@ -1,3 +1,4 @@
+import {preserveUntranslatedSourceTiles} from './ordinary-source-literal-retention.mjs';
 import {hasReviewedVisiblePhotoCaption,prepareReviewedVisiblePhotoCaption} from './reviewed-visible-photo-caption.mjs';
 import {hasOrdinaryDirectFlatLabels,prepareOrdinaryDirectFlatLabels} from './ordinary-direct-flat-label-visual.mjs';
 import {prepareOrdinaryAdjacentWordmarkVisual,prepareOrdinaryAdjacentProductVisual,isOrdinaryAdjacentArtworkStage} from './ordinary-adjacent-wordmark-visual.mjs';
@@ -5740,6 +5741,18 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
           if(caption?.current()&&caption.commit()&&caption.current()){
             nativeRegion.protectedPaint.push(caption.captionBox);const q=caption.captionBox,p1=canvasViewport.convertToPdfPoint(q[0],q[3]),p2=canvasViewport.convertToPdfPoint(q[2],q[1]),box=[p1[0],p1[1],p2[0],p2[1]];
             layout.push({page:s.p,state:'image-caption',kind:'reviewed-visible-photo-adjacent-caption',source:caption.source,translation:caption.target,box,previewOnly:true,saveVerified:false});adaptivePreviewGuards.push(caption.current);
+          }
+        }
+        // The ordinary compositor may have wiped an untouched source tile
+        // while cleaning a nearby text owner. Preserve only disjoint original
+        // material using the existing original canvas and current source IR.
+        // This adds no model, OCR, or whole-page rendering.
+        if(direct&&!explicitSave&&artworkControl.nativeOrdinaryVisualDraftOverlay===true&&nativeRegion&&canvasViewport?.rotation===0&&sourcePlaneInputCurrent()&&target?.canvas===directCanvases[1]){
+          const current=()=>pendingCurrent()&&!artwork.stopped()&&sourcePlaneInputCurrent()&&target?.canvas===directCanvases[1];
+          const raw=await readOriginalRaw(),owners=nativeItemOwnershipForPage(s);
+          if(current()){
+            const literalRetention=preserveUntranslatedSourceTiles({units:s.units,rows:nativeRegion.rows,rawItems:raw?.items,owners,physical,before:directCanvases[0],target,protectedBoxes:retainedPreviewHardBoxes(),current});
+            if(literalRetention.restored)adaptiveNote('ordinary-source-literal-retained');
           }
         }
         }finally{const sourceTerminal=ordinarySharedAdaptiveSource?await closeAdaptivePreviewSourceSession(ordinarySharedAdaptiveSource):true;if(ordinaryHostClean)ordinaryHostClean.width=ordinaryHostClean.height=0;disposeOrdinarySourcePlanes?.();graphicOwnerReuse?.close();sourcePlaneReuse?.close();if(!uploadBytes||!retainedAdaptiveUploadPage({directLease:directOriginalLease,source:uploadBytes,edition:uploadedEdition,page:originalPage,section:s}))originalPage.cleanup();if(sourceTerminal===false||ordinaryRetainedSceneCurrent&&!ordinaryRetainedSceneCurrent()){adaptiveNote('ordinary-final-source-held');return staleProcedure;}}
