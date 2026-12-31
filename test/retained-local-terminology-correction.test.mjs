@@ -8,7 +8,7 @@ import {readEarlyBundledDraft,readBundledCompletedVisualFrame,validateCompletedV
 import {readOrdinaryArchiveProjectedGroups,cloneCurrentOrdinaryArchiveProjectionWithSingletonEdits} from '../src/ordinary-archive-body.mjs';
 const H=x=>createHash('sha256').update(x).digest('hex');
 test('12 exact existing archive pages reuse actual locally corrected Grit/IPA target instead of old image, with immutable old source and no product/native authority',async()=>{
- const original=corrections.filter(c=>!(c.edition===packs.find(x=>x.id==='foamtec-21').rawSHA&&c.page===6));
+ const original=corrections.filter(c=>!((c.edition===packs.find(x=>x.id==='foamtec-21').rawSHA&&c.page===6)||(c.edition===packs.find(x=>x.id==='foamtec-14').rawSHA&&c.page===8)));
  let rows=0;for(const c of original){const p=packs.find(x=>x.rawSHA===c.edition),saved=JSON.stringify(p.body),q=readRetainedSearchablePage(p,c.page);assert.ok(q,p.id+':'+c.page);assert.equal(q.record.priorArchiveProofSHA,c.priorArchiveProofSHA);assert.equal(q.record.afterSHA,c.afterSHA);assert.equal(q.record.localTerminologyCorrection.productMountedAfterCorrection,false);assert.equal(q.record.localTerminologyCorrection.exteriorChanged,0);assert.equal(q.record.localTerminologyCorrection.foreignChanged,0);
  const f=frames.find(x=>x.edition===c.edition&&x.page===c.page&&x.complete);assert.ok(validateCompletedVisualFrameRecord(f,p));assert.ok(readRetainedSearchableFrameProof(f,p));assert.equal(f.beforeSHA,c.priorBeforeSHA);assert.notEqual(f.afterSHA,c.priorAfterSHA);
  const prior=readEarlyBundledDraft({sha:p.rawSHA,bytes:p.rawBytes,recipe:p.recipe});let current=true;const v=await readBundledCompletedVisualFrame(prior,c.page,{current:()=>current});assert.ok(v?.current());assert.equal(H(v.after),c.afterSHA);assert.equal(v.paintAuthority,false);assert.equal(v.saveAuthority,false);assert.equal(v.automaticStore,false);
@@ -16,7 +16,7 @@ test('12 exact existing archive pages reuse actual locally corrected Grit/IPA ta
  const stale=structuredClone(p);stale.body[c.page-1].lines[c.rows[0].ordinal]+=' changed';assert.equal(readRetainedSearchablePage(stale,c.page),null);assert.equal(validateCompletedVisualFrameRecord({...f,afterSHA:c.priorAfterSHA},p),null);assert.equal(validateCompletedVisualFrameRecord({...f,retainedSearchableProofSHA:c.priorArchiveProofSHA},p),null);
  current=false;assert.equal(v.current(),false);assert.equal(JSON.stringify(p.body),saved);
  }
- assert.equal(original.length,12);assert.equal(corrections.length,13);assert.equal(rows,16);
+ assert.equal(original.length,12);assert.equal(corrections.length,14);assert.equal(rows,16);
 });
 
 test('Fo21 historical p6 exact disjoint grade singleton correction preserves the existing private Important Note group',async()=>{
@@ -27,4 +27,10 @@ test('Fo21 historical p6 exact disjoint grade singleton correction preserves the
  assert.equal(cloneCurrentOrdinaryArchiveProjectionWithSingletonEdits(q.body,[{ordinal:13,source:'wrong',oldTarget:q.body.result[13],target:'替換'}]),null);
  const prior=readEarlyBundledDraft({sha:p.rawSHA,bytes:p.rawBytes,recipe:p.recipe});let live=true;const f=await readBundledCompletedVisualFrame(prior,6,{current:()=>live});assert.ok(f?.current());assert.equal(H(f.before),c.priorBeforeSHA);assert.equal(H(f.after),c.afterSHA);assert.deepEqual(f.bodyRows.find(r=>r.rowId===10).memberOrdinals,[10,11]);assert.equal(f.bodyRows.find(r=>r.rowId===13).translation,c.rows[0].target);assert.equal(f.paintAuthority,false);assert.equal(f.saveAuthority,false);
  const stale=structuredClone(p);stale.body[5].lines[13]+=' changed';assert.equal(readRetainedSearchablePage(stale,6),null);live=false;assert.equal(f.current(),false);assert.equal(JSON.stringify(p.body),raw);
+});
+test('actual TxZ ESC Before caption keeps full grouped procedure and preserved original photos in cold archive reuse',async()=>{
+ const p=packs.find(x=>x.id==='foamtec-14'),page=8,c=corrections.find(x=>x.edition===p.rawSHA&&x.page===page),q=readRetainedSearchablePage(p,page),prior=readEarlyBundledDraft({sha:p.rawSHA,bytes:p.rawBytes,recipe:p.recipe});
+ assert.equal(q.body.result[17],'清潔前');assert.equal(q.body.result[18],'清潔後');assert.equal(q.record.afterSHA,c.afterSHA);assert.equal(c.totalChanged,487);assert.deepEqual(readOrdinaryArchiveProjectedGroups(q.body)[0].ordinals,[7,8]);assert.equal(q.record.graphics.length,2);assert.equal(q.record.photos.length,4);
+ const f=await readBundledCompletedVisualFrame(prior,page,{current:()=>true});assert.ok(f?.current());assert.equal(H(f.after),c.afterSHA);assert.equal(f.bodyRows.find(x=>x.rowId===17).translation,'清潔前');
+ const stale=structuredClone(p);stale.body[7].lines[17]='Befor';assert.equal(readRetainedSearchablePage(stale,page),null);
 });

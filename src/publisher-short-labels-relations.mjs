@@ -138,6 +138,10 @@ export function readPublisherCleanComparisonRole(source,lines){
  const rows=lines.map(x=>x.trim().replace(/\s+/gu,' ')),t=source.trim().replace(/\s+/gu,' ');
  const hits=rows.flatMap((x,i)=>x===t?[i]:[]);if(hits.length!==1)return null;const at=hits[0];
  if(t==='PROCESSED INDUCED RESIDUE'&&rows[at-1]==='Vacuum Chamber Process Residue:'&&rows[at+1]==='Vacuum Chamber Components:')return '製程產生的殘留物';
+ // The actual TxZ ESC comparison has a damaged native After ligature.
+ // Admit Before only when the unique paired caption and the publisher's
+ // wet-clean/ESC procedure and method comparison all coexist on this page.
+ if(t==='Before'&&rows[at+1]==='A�er'&&rows[at+2]==='Current Method'&&rows[at+3]==='Foamtec HPM Method'&&rows.filter(x=>x==='A�er').length===1&&rows.some(x=>/^to Wet Clean AMAT PVD TxZ Chamber$/u.test(x))&&rows.some(x=>/^4\.5 ESC Cleaning\(Con.nued\): Once the Electrosta.c Chuck \(ESC\) has been thoroughly$/u.test(x)))return '清潔前';
  if(!/^(?:before|after)$/iu.test(t))return null;
  const allBefore=rows.flatMap((x,i)=>/^before$/iu.test(x)?[i]:[]),allAfter=rows.flatMap((x,i)=>/^after$/iu.test(x)?[i]:[]);
  if(allBefore.length!==1||allAfter.length!==1||Math.abs(allBefore[0]-allAfter[0])!==1)return null;
