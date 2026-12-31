@@ -78,6 +78,13 @@ export function highlightedBodyOwnerRegion({original,host,width:W,height:H,boxes
  }}
  if(!ink)return null;return {region,paintArea,background,bold:true,blueCodes:[]};
 }
+// An incomplete native caption and its immediately following printed
+// consumable name may belong to one actual outline. The caller still has
+// to prove both source owners share the closed white caption.
+export function closedCaptionFragmentParts(first,second){
+ if(!/^Fig(?:ure)?\.?\s*\d+[a-z]?\s*:\s*(?:Loaded-up|Unloaded|Loaded with deposition|Free of deposition)\s*$/iu.test(first?.source??'')||!/^圖\s*\d+[a-z]?\s*[：:]\s*.+的$/u.test(first?.target??'')||!/^(?:UltraSOLV[®™]? (?:Sponge|Swab)|MiraWIPEs?[®™]?|(?:Diamond )?ScrubPADs?[®™]?)$/iu.test(second?.source??'')||!/\p{Script=Han}/u.test(second?.target??''))return null;
+ return [first.target,second.target];
+}
 const family='"PingFang TC","Microsoft JhengHei","Noto Sans CJK TC",sans-serif';
 function wrap(text,width,measure){
  const parts=text.match(/[A-Za-z0-9®™*–—-]+(?:[./%][A-Za-z0-9]+)*|[^A-Za-z0-9®™*–—-]/gu)??[],tokens=[];
@@ -86,9 +93,9 @@ function wrap(text,width,measure){
  for(const t of tokens){if(line.trim()&&measure(line+t)>width){rows.push(line.trim());line=t.trimStart();}else line+=t;}
  if(line.trim())rows.push(line.trim());return rows;
 }
-export function prepareClosedWhiteCaption({before,host,boxes,foreign=[],translation,source,unboxed=false,extend=false,createCanvas,current}={}){
+export function prepareClosedWhiteCaption({before,host,boxes,foreign=[],translation,source,parts=null,unboxed=false,extend=false,createCanvas,current}={}){
  try{
-  if(typeof translation!=='string'||!/\p{Script=Han}/u.test(translation)||!current?.()||!before||!host)return null;
+  if(typeof translation!=='string'||!/\p{Script=Han}/u.test(translation)||parts&&(!Array.isArray(parts)||parts.length<2||parts.some(t=>typeof t!=='string'||!t.trim())||parts.join(' ')!==translation)||!current?.()||!before||!host)return null;
   const W=before.width,H=before.height;if(host.canvas.width!==W||host.canvas.height!==H)return null;
   const original=before.getContext('2d').getImageData(0,0,W,H),prior=host.getImageData(0,0,W,H),proof=unboxed?(whiteBodyOwnerRegion({original:original.data,host:prior.data,width:W,height:H,boxes,foreign,source,target:translation,extend})??highlightedBodyOwnerRegion({original:original.data,host:prior.data,width:W,height:H,boxes,foreign,source,target:translation})):null,region=unboxed?proof?.region:closedWhiteCaptionRegion({original:original.data,host:prior.data,width:W,height:H,boxes,foreign});
   if(!region)return null;
@@ -96,10 +103,10 @@ export function prepareClosedWhiteCaption({before,host,boxes,foreign=[],translat
   const natural=Math.max(1,Math.floor(Math.min(...boxes.map(q=>q[3]-q[1]))*.86));
   let plan=null;const padding=Math.max(2,Math.round(natural*.18)),area=proof?.paintArea??region,aw=area[2]-area[0],ah=area[3]-area[1],offsetX=area[0]-x,offsetY=area[1]-y,fontStyle=proof?.bold?'bold ':'';
   for(let size=natural;size>=1;size--){
-   ctx.font=fontStyle+size+'px '+family;const lines=wrap(translation,aw-2*padding,s=>ctx.measureText(s).width);
+   ctx.font=fontStyle+size+'px '+family;const groups=(parts??[translation]).map(t=>wrap(t,aw-2*padding,s=>ctx.measureText(s).width)),lines=groups.flat();
    if(!lines.length||lines.some(s=>ctx.measureText(s).width>aw-2*padding))continue;
    const ms=lines.map(s=>ctx.measureText(s)),asc=Math.max(...ms.map(m=>m.actualBoundingBoxAscent||size)),desc=Math.max(...ms.map(m=>m.actualBoundingBoxDescent||0)),step=Math.ceil(asc+desc+Math.max(1,size*.13));
-   if(asc+desc+(lines.length-1)*step<=ah-2*padding){plan={size,lines,asc,desc,step};break;}
+   if(asc+desc+(lines.length-1)*step<=ah-2*padding){plan={size,lines,asc,desc,step,partLineCounts:groups.map(g=>g.length)};break;}
   }
   if(!plan||!current())return null;
   if(proof?.background){const bg=ctx.createImageData(w,h);bg.data.set(proof.background);ctx.putImageData(bg,0,0);}else{ctx.fillStyle='white';ctx.fillRect(0,0,w,h);}ctx.fillStyle=proof?.inkColor?'rgb('+proof.inkColor.join(',')+')':'black';ctx.font=fontStyle+plan.size+'px '+family;ctx.textBaseline='alphabetic';
@@ -107,6 +114,6 @@ export function prepareClosedWhiteCaption({before,host,boxes,foreign=[],translat
   const data=ctx.getImageData(0,0,w,h),backup=host.getImageData(x,y,w,h);
   // Every change is in the proven caption interior; actual red border and
   // all neighboring source artwork are never written to.
-  return {region,boxes:placed,imageData:data,x,y,plan,commit:()=>{if(!current())return false;const check=host.getImageData(x,y,w,h).data;if(check.some((v,i)=>v!==backup.data[i]))return false;host.putImageData(data,x,y);if(!current()){host.putImageData(backup,x,y);return false;}return true;},rollback:()=>host.putImageData(backup,x,y)};
+  let at=0;const partBoxes=plan.partLineCounts.map(n=>{const b=placed.slice(at,at+n);at+=n;return b;});return {region,boxes:placed,partBoxes,imageData:data,x,y,plan,commit:()=>{if(!current())return false;const check=host.getImageData(x,y,w,h).data;if(check.some((v,i)=>v!==backup.data[i]))return false;host.putImageData(data,x,y);if(!current()){host.putImageData(backup,x,y);return false;}return true;},rollback:()=>host.putImageData(backup,x,y)};
  }catch{return null;}
 }

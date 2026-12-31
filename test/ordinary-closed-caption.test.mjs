@@ -59,3 +59,10 @@ test('a true pastel heading band allows natural reflow while protecting the full
  const changed=pixels.slice();changed.set([0,0,0,255],(20*W+80)*4);
  assert.equal(highlightedBodyOwnerRegion({original:pixels,host:changed,width:W,height:H,boxes,foreign:[],source:'7. Scan Procedures',target:'7. 掃描程序'}),null);
 });
+test('adjacent authored caption fragments are joined only when the first source reading is incomplete',async()=>{
+ const {closedCaptionFragmentParts}=await import('../src/ordinary-closed-caption.mjs');
+ const a={source:'Fig 4: Loaded-up',target:'圖 4：已沾附沉積物的'},b={source:'UltraSOLV® Sponge',target:'無塵清潔海綿（UltraSOLV® Sponge）'};
+ assert.deepEqual(closedCaptionFragmentParts(a,b),[a.target,b.target]);
+ assert.equal(closedCaptionFragmentParts({...a,source:'Fig 4: Loaded-up sponge',target:'圖 4：沾滿沉積物的海綿。'},b),null);
+ assert.equal(closedCaptionFragmentParts(a,{source:'Step 7: Clean the chamber',target:'步驟 7：清潔腔室'}),null);
+});

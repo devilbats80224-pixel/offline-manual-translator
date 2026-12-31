@@ -1,4 +1,4 @@
-import {prepareClosedWhiteCaption} from './ordinary-closed-caption.mjs';
+import {prepareClosedWhiteCaption,closedCaptionFragmentParts} from './ordinary-closed-caption.mjs';
 import {preserveUntranslatedSourceTiles} from './ordinary-source-literal-retention.mjs';
 import {hasReviewedVisiblePhotoCaption,prepareReviewedVisiblePhotoCaption} from './reviewed-visible-photo-caption.mjs';
 import {hasOrdinaryDirectFlatLabels,prepareOrdinaryDirectFlatLabels} from './ordinary-direct-flat-label-visual.mjs';
@@ -5462,6 +5462,29 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
             // the page or matching English line widths.
             if(ordinaryLocalVisual&&!lateLocalLedger&&!exactOwnerLedger){
               const owner=nativeRegion.rows[rowId],unboxed=!/^Fig(?:ure)?\.?\s*\d/iu.test(source);
+              const following=(localCover.localMultilineRows??[]).find(r=>r.ordinal===rowId+1&&r.current()&&s.units[r.ordinal]===r.unit&&r.unit.tr===r.target&&!nativeRegion.placements.some(p=>p.rowId===r.ordinal));
+              const parts=following&&closedCaptionFragmentParts({source,target:translation},following);
+              if(parts&&owner?.source===source){
+                const ids=[rowId,following.ordinal],second=nativeRegion.rows[following.ordinal],groupLive=()=>live()&&following.current()&&s.units[following.ordinal]===following.unit&&!nativeRegion.placements.some(p=>ids.includes(p.rowId));
+                const foreign=nativeRegion.rows.filter(r=>!ids.includes(r.rowId)).flatMap(r=>r.boxes??[]).concat(nativeRegion.placements.flatMap(r=>r.boxes??[]));
+                const group=second?.source===following.source&&prepareClosedWhiteCaption({before,host,boxes:[...owner.boxes,...second.boxes],foreign,translation:parts.join(' '),parts,createCanvas:(w,h)=>Object.assign(document.createElement('canvas'),{width:w,height:h}),current:groupLive});
+                if(group?.commit()){
+                  if(!groupLive()||!retainedPreviewProtectedCurrent()||(priorPending&&!adaptivePreviewGuards.every(check=>check())))group.rollback();
+                  else{
+                    const [x,y,x1,y1]=group.region,a=canvasViewport.convertToPdfPoint(x,y),b=canvasViewport.convertToPdfPoint(x1,y1),bounds=[Math.min(a[0],b[0]),Math.min(a[1],b[1]),Math.max(a[0],b[0]),Math.max(a[1],b[1])];
+                    stampedRegions.push(bounds);directStampReceipts.set(bounds,{painted:group.boxes,box:group.region});
+                    for(const [i,r]of [{ordinal:rowId,source,target:translation},following].entries()){
+                      nativeRegion.placements.push({rowId:r.ordinal,source:r.source,translation:r.target,boxes:group.partBoxes[i],previewOnly:true,saveVerified:false});
+                      for(let j=overflow.length-1;j>=0;j--)if(overflow[j].page===s.p&&overflow[j].source===r.source&&(!overflow[j].translation||overflow[j].translation===r.target)&&!overflow[j].previewOnly)overflow.splice(j,1);
+                      for(let j=layout.length-1;j>=0;j--)if(layout[j].page===s.p&&layout[j].kind==='native-ordinary-current-source-pending'&&layout[j].source===r.source&&layout[j].translation===r.target)layout.splice(j,1);
+                      const record={page:s.p,kind:'native-ordinary-closed-caption-preview',state:'preview-only',source:r.source,translation:r.target,previewOnly:true,saveVerified:false,reason:'相鄰圖說來源共同原位排版，每段文字仍對應原本來源。'};
+                      layout.push(record);overflow.push({...record,state:'unsupported-layout',kind:'native-ordinary-fast-save-pending'});
+                    }
+                    ordinaryCoverPainted=true;adaptiveNote('local-multiline-committed');return true;
+                  }
+                }
+              }
+
               const foreign=nativeRegion.rows.filter(r=>r.rowId!==rowId).flatMap(r=>r.boxes??[]).concat(nativeRegion.placements.flatMap(r=>r.boxes??[]));
               const closed=owner?.source===source&&prepareClosedWhiteCaption({before,host,boxes:owner.boxes,foreign,translation,source,unboxed,createCanvas:(w,h)=>Object.assign(document.createElement('canvas'),{width:w,height:h}),current:live});
               if(closed&&closed.commit()){
