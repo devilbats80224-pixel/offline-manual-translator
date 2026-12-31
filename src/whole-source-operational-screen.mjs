@@ -517,7 +517,7 @@ function exactNaturalOperationalRoles(source,target){
 // Ordinary descriptive capability and natural condition clauses are not
 // imperative prohibitions. Match the stated limit and corresponding object.
 function descriptiveProseRoles(source,target){
- let polarity=0,conditional=0,preference=0,invalid=false;
+ let polarity=0,conditional=0,temporal=0,preference=0,invalid=false;
  const role=(en,zh)=>{if(en.test(source)){if(zh.test(target))polarity++;else invalid=true;}};
  role(/\bno true curves were possible\b/iu,/(?:無法|不能|無法實現|不能形成)(?:形成|製作|產生|實現)?真正(?:的)?曲線/u);
  role(/\btoo large to determine the final values\b/iu,/(?:太大|過大)[^。；]{0,24}(?:無法|不能)(?:確定|決定|判定)最終(?:數)?值/u);
@@ -551,7 +551,15 @@ function descriptiveProseRoles(source,target){
    if(/(?:直到|直至)[^。；]{0,75}(?:無法再|再也無法)(?:擦下|去除|清除)沉積物/u.test(target))polarity++;
   }else invalid=true;
  }
- return {polarity,conditional,preference,invalid};
+ if(/\bcheck if this step is working by going to Wafer and Monitor Handler\b/iu.test(source)){
+  if(/Wafer[^。；]*Monitor Handler[^。；]*確認此步驟是否正常/u.test(target))conditional++;
+  else invalid=true;
+ }
+ if(/\bChamber will pump down\. When complete it\b/iu.test(source)){
+  if(/腔室(?:開始)?抽真空[。；]完成後/u.test(target))temporal++;
+  else invalid=true;
+ }
+ return {polarity,conditional,temporal,preference,invalid};
 }
 export function conditionScreen(source,target,adjacent=null){
  // Preserve the complete printed destination; a different URL path is
@@ -595,7 +603,7 @@ export function conditionScreen(source,target,adjacent=null){
  const pumpInquiry=printedPumpStatusInquiry(source,target);if(pumpInquiry<0)return false;
  const navigationInquiry=navigationStepVerificationInquiry(source,target,adjacent);if(navigationInquiry<0)return false;
  const inquiryIf=Math.max(verificationQuestionIfCount(source,target),pumpInquiry,navigationInquiry)+operationalChoiceIfCount(source,target);
- const otherExact=JSON.stringify(directionRoles(source,false))===JSON.stringify(directionRoles(target,true))&&conditions.every(([en,zh],i)=>[...source.matchAll(en)].length-(i===conditions.length-1?preference+orientation.count+absentBarcode+prose.preference:0)-(i===6?Math.max(completedWhen,natural.temporal,exactNatural.temporal):0)<=[...target.matchAll(zh)].length+(i===0?exactSequentialBeforeCount(source,target)+exactNatural.before:i===1?exactNatural.after:i===2?exactNegativeUntilBeforeCount(source,target):i===5?necessaryWidth+inquiryIf+natural.conditional+exactNatural.conditional+prose.conditional:0))&&
+ const otherExact=JSON.stringify(directionRoles(source,false))===JSON.stringify(directionRoles(target,true))&&conditions.every(([en,zh],i)=>[...source.matchAll(en)].length-(i===conditions.length-1?preference+orientation.count+absentBarcode+prose.preference:0)-(i===6?Math.max(completedWhen,natural.temporal,exactNatural.temporal,prose.temporal):0)<=[...target.matchAll(zh)].length+(i===0?exactSequentialBeforeCount(source,target)+exactNatural.before:i===1?exactNatural.after:i===2?exactNegativeUntilBeforeCount(source,target):i===5?necessaryWidth+inquiryIf+natural.conditional+exactNatural.conditional+prose.conditional:0))&&
  !(/\bbefore\b/iu.test(source)&&!/\bafter\b/iu.test(source)&&/之後|以後/u.test(target))&&
  !(/\bafter\b/iu.test(source)&&!/\bbefore\b/iu.test(source)&&/之前|以前/u.test(target));
  if(!otherExact)return false;

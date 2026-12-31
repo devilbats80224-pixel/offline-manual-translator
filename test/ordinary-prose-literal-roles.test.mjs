@@ -16,3 +16,9 @@ test('negative equipment restrictions and jobless tests retain real role rather 
  ['8.1.1 This is a quick test that is done without a job. A mask is optional and can be','8.1.1 這是不使用作業即可執行的快速測試。光罩為選用項目，可以','8.1.1 這是必須先建立作業才可執行的快速測試。光罩為選用項目，可以']]){
  assert(conditionScreen(s,t));assert(!conditionScreen(s,bad));}
 });
+test('actual loadlock check inquiry and completed pumpdown translate natural fragment roles',()=>{
+ assert(conditionScreen('6.6.6 You can check if this step is working by going to Wafer and Monitor Handler. If','6.6.6 可以進入 晶圓（Wafer） → 搬送監視（Monitor Handler） 確認此步驟是否正常。如果'));
+ assert(!conditionScreen('6.6.6 You can check if this step is working by going to Wafer and Monitor Handler. If','6.6.6 可以進入 晶圓（Wafer） → 搬送監視（Monitor Handler）。如果'));
+ assert(conditionScreen('6.8.4 Select Start Chamber pump down. Chamber will pump down. When complete it','6.8.4 選取 開始腔室抽真空（Start Chamber pump down）。腔室開始抽真空。完成後，'));
+ assert(!conditionScreen('6.8.4 Select Start Chamber pump down. Chamber will pump down. When complete it','6.8.4 選取 開始腔室抽真空（Start Chamber pump down）。腔室開始抽真空。完成前，'));
+});
