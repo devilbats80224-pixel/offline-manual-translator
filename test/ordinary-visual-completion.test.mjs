@@ -123,3 +123,13 @@ test('current retained technical abbreviation is not a missing translation or a 
  // A different chemical or lost number is not an abbreviation variation.
  for(const bad of [target.replace('IPA','丙酮'),target.replace('25','26')]){const b={...body,result:[bad]},f={...frame,rows:[{...frame.rows[0],translation:bad}]};assert.ok(inspectOrdinaryVisualPage({page:1,frame:f,body:b,image,terms}).evidence.bodyReadingHeld.length||ordinaryRequiredBodyRepairPlan({body:b,terms}).length);}
 });
+
+test('a source-qualified required whole caption with already translated fragments cannot pass as complete without the actual grouped target',async()=>{
+ const {inspectOrdinaryVisualPage}=await import('../src/ordinary-visual-completion.mjs');
+ const body={lines:['Fig 13: Dampen HT4754 UltraSOLV® Sponge in DI','water'],result:['圖 13：用去離子水沾濕 HT4754 UltraSOLV® 無塵清潔海綿。','水'],unresolved:[false,false]},image={lines:[],result:[]};
+ const target='圖 13：以去離子水沾濕 HT4754 UltraSOLV® 無塵清潔海綿。',g={ordinals:[0,1],source:body.lines.join(' '),target,requiredWholeReading:true,current:()=>true};
+ const frame={page:1,current:()=>true,overflow:[],layout:[],rows:body.lines.map((source,i)=>({rowId:i,source,translation:body.result[i],boxes:[[1,i*20+1,20,i*20+20]]}))};
+ const held=inspectOrdinaryVisualPage({page:1,frame,body,image,requiredWholeGroups:[g]});assert.equal(held.complete,false);assert.deepEqual(held.evidence.bodyRequiredReadingCorrections,[0,1]);
+ const placed={...frame,rows:[{rowId:0,source:g.source,translation:target,memberOrdinals:[0,1],boxes:[[1,1,40,40]]}]};
+ assert.deepEqual(inspectOrdinaryVisualPage({page:1,frame:placed,body:{...body,result:[target,'']},image,requiredWholeGroups:[g]}).evidence.bodyRequiredReadingCorrections,[]);
+});

@@ -16,7 +16,7 @@ import {printedNumericInvariant} from './printed-literal-policy.mjs';
 import {readOrdinaryReviewedRetainedGroupClaims,isOrdinaryReviewedRetainedGroupClaim} from './ordinary-reviewed-retained-group.mjs';
 const termSnapshot=terms=>terms instanceof Map?JSON.stringify([[...terms],[...terms.userKeys??[]]]):null;
 const sourceHasUserKey=(source,terms)=>terms?.userKeys instanceof Set&&[...terms.userKeys].some(k=>typeof k==='string'&&k.trim()&&source.toLowerCase().includes(k.trim().toLowerCase()));
-const localAuthority=new WeakMap();
+const localAuthority=new WeakMap(),issuedCompleteGroupSets=new WeakMap();
 // Only the actual private raised native o, adjoining numeral and C source
 // proof permits Celsius normalization for QA. Keep the raw source literal.
 function raisedCelsiusWitness(g,section,owners){
@@ -51,7 +51,7 @@ function currentLocalCompleteSupplementGroups({doc,section,body,terms,current,bl
    let valid=true;
    const live=()=>{try{return valid=valid&&current()===true&&local.current()&&(!degree||degree.current())&&doc.sections[section.p-1]===section&&doc.fileDigest===g.edition&&termSnapshot(terms)===stamp&&!sourceHasUserKey(whole,terms)&&ids.every((n,i)=>section.units[n]===units[i]&&!blocked(units[i])&&body.lines[n]===sources[i]&&same([body.result[n],body.unresolved[n],units[i].tr],values[i])&&receipts[i].current());}catch{return valid=false;}};
    if(!live())continue;
-   const out=Object.freeze({ordinals:ids,source:whole,target,current:live,localVisualOnly:true});localAuthority.set(out,Object.freeze({memberships:receipts,owners,layout:g.layout,targetLines:local.targetLines,sourceLiteralWitness:g.sourceLiteralWitness??null,qaSource:degree?.qaSource,current:live}));groups.push(out);
+   const out=Object.freeze({ordinals:ids,source:whole,target,current:live,localVisualOnly:true,requiredWholeReading:g.requiredWholeReading===true});localAuthority.set(out,Object.freeze({memberships:receipts,owners,layout:g.layout,targetLines:local.targetLines,sourceLiteralWitness:g.sourceLiteralWitness??null,qaSource:degree?.qaSource,current:live}));groups.push(out);
   }
   return Object.freeze(groups);
  }catch{return [];}
@@ -70,7 +70,7 @@ export function currentOrdinaryCompleteSupplementGroups({doc,section,body,terms,
    if(typeof target!=='string'||!target||!/\p{Script=Han}/u.test(target))continue;
    let valid=true;const live=()=>{try{return valid=valid&&current()===true&&g.current()&&(!prior||prior.current())&&doc.sections[section.p-1]===section&&ordinals.every((n,i)=>section.units[n]===units[i]&&!blocked(units[i])&&body.lines[n]===sources[i]&&same([body.result[n],body.unresolved[n],units[i].tr],values[i]));}catch{return valid=false;}};
    if(live())out.push(Object.freeze({ordinals,source:g.source,target,current:live}));
-  }return Object.freeze([...out,...currentLocalCompleteSupplementGroups({doc,section,body,terms,current,blocked,installedGroups:allInstalled})]);
+  }const groups=Object.freeze([...out,...currentLocalCompleteSupplementGroups({doc,section,body,terms,current,blocked,installedGroups:allInstalled})]);issuedCompleteGroupSets.set(groups,{doc,section,body});return groups;
  }catch{return [];}
 }
 // The actual numbered assembly title is bold, step number and prose are
@@ -259,8 +259,10 @@ export function readOrdinaryCompleteSupplementSource(token){const r=receipts.get
 
 // Exact whole group is counted only after its actual captured source/target
 // ledger; raw body and durable learning remain untouched.
-export function captureOrdinarySupplementVisualBody({doc,section,body,terms,rows,current}={}){
- try{const groups=currentOrdinaryCompleteSupplementGroups({doc,section,body,terms,current}),used=new Set(),picked=[],result=body.result.slice(),unresolved=body.unresolved.slice();
+export function captureOrdinarySupplementVisualBody({doc,section,body,terms,rows,current,preparedGroups}={}){
+ try{
+ const prepared=issuedCompleteGroupSets.get(preparedGroups),groups=prepared?.doc===doc&&prepared.section===section&&prepared.body===body&&current()&&preparedGroups.every(g=>g.current())?preparedGroups:currentOrdinaryCompleteSupplementGroups({doc,section,body,terms,current});
+ const used=new Set(),picked=[],result=body.result.slice(),unresolved=body.unresolved.slice();
  for(const g of groups){const hit=rows.filter(r=>r.source===g.source&&r.translation===g.target&&same(r.memberOrdinals,g.ordinals)&&r.boxes?.length);if(hit.length!==1||g.ordinals.some(n=>used.has(n)))continue;g.ordinals.forEach((n,i)=>{used.add(n);result[n]=i?'':g.target;unresolved[n]=false;});picked.push(g);}
  if(!picked.length)return null;const effective={...body,result,unresolved};let valid=true;const live=()=>{try{return valid=valid&&current()===true&&picked.every(g=>g.current());}catch{return valid=false;}};return live()?Object.freeze({effective,current:live,groups:Object.freeze(picked)}):null;
  }catch{return null;}

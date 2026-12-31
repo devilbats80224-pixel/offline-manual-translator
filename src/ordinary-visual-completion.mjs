@@ -247,8 +247,8 @@ function captureVisualInspectionCurrent(page,frame,body,image){
 // observation (and keep their original frame/body/image/source identity).
 // No supplied "complete" flag or caller receipt participates in the result;
 // the ordinary status and genuine private archive path remain unchanged.
-export function inspectOrdinaryVisualPage({page,frame,body,image,nativeSection,elapsedMs,stages=[],retainedReading=[],terms=null,requiredOverride=()=>false}={}){
- const seal=captureVisualInspectionCurrent(page,frame,body,image),current=seal??(()=>false);
+export function inspectOrdinaryVisualPage({page,frame,body,image,nativeSection,elapsedMs,stages=[],retainedReading=[],terms=null,requiredOverride=()=>false,requiredWholeGroups=[]}={}){
+ const required=Array.isArray(requiredWholeGroups)?requiredWholeGroups.filter(g=>g?.requiredWholeReading===true):[],seal=captureVisualInspectionCurrent(page,frame,body,image),current=()=>!!seal?.()&&required.every(g=>g.current()===true);
  try{
   if(frame?.archiveReceipt&&seal&&frame.partial!==true&&Array.isArray(frame.rows)&&Array.isArray(frame.overflow)){
    const archive=readVerifiedInstalledVisualArchive(frame.archiveReceipt,{page,body,image});
@@ -257,7 +257,16 @@ export function inspectOrdinaryVisualPage({page,frame,body,image,nativeSection,e
     return Object.freeze({evidence:{...archive.evidence,elapsedMs:Number.isFinite(elapsedMs)?Math.max(0,Math.round(elapsedMs)):null},complete:live(),current:live});
    }
   }
-  const blocks=ordinaryVisualBlockStatus(frame,body,image,nativeSection,terms,requiredOverride),evidence=visualEvidenceFromBlocks(page,frame,body,image,elapsedMs,Array.isArray(stages)?stages:[],retainedReading,blocks);
+  const blocks=ordinaryVisualBlockStatus(frame,body,image,nativeSection,terms,requiredOverride);
+  // The real whole-caption association was already selected on this page.
+  // A renderer that falls back to independently translated fragments must
+  // not certify the duplicated or incomplete meaning as a complete page.
+  for(const g of required){
+   if(!g.current()||!Array.isArray(g.ordinals)||g.source!==g.ordinals.map(n=>body.lines[n]).join(' '))continue;
+   const rows=(frame?.rows??[]).filter(r=>r.source===g.source&&r.translation===g.target&&JSON.stringify(r.memberOrdinals)===JSON.stringify(g.ordinals)&&physicalBoxes(r.boxes));
+   if(rows.length!==1){blocks.bodyReadingHeld=[...new Set([...blocks.bodyReadingHeld,...g.ordinals])];blocks.bodyRequiredReadingCorrections=[...new Set([...blocks.bodyRequiredReadingCorrections,...g.ordinals])];}
+  }
+  const evidence=visualEvidenceFromBlocks(page,frame,body,image,elapsedMs,Array.isArray(stages)?stages:[],retainedReading,blocks);
   const valid=current(),complete=valid&&frame.partial!==true&&Array.isArray(frame.rows)&&Array.isArray(frame.overflow)&&completeVisualBlocks(blocks);
   return Object.freeze({evidence,complete,current});
  }catch{
