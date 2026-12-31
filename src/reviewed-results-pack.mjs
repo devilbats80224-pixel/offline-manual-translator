@@ -520,7 +520,7 @@ export function validateCompletedVisualFrameRecord(f,p,{body,image,geometry,allo
   if(!bodyStamp||!imageStamp||retained&&(completedVisualFrameReadingStamp(retained.body)!==bodyStamp||completedVisualFrameReadingStamp(retained.images,{image:true})!==imageStamp))return null;
   const before=decodeCompletedPng(f.before,f.width,f.height),after=decodeCompletedPng(f.after,f.width,f.height),rows=completedFrameRows(f,savedBody,retained?.concealedOrdinals),metadata=completedFrameMetadata(f);
   if(!before||!after||rows===false||!metadata||(savedBody.lines.some((source,i)=>source!==savedBody.result[i])||savedImage.lines.some((source,i)=>source!==savedImage.result[i]))&&sameBytes(before,after))return null;
-  return {bodyStamp,imageStamp,before,after,rows,geometry:storedGeometry,concealedOrdinals:retained?.concealedOrdinals?.slice()??[],sourcePhotoOnly:retained?.record?.photoOnly===true,sourceVectorOnly:retained?.record?.graphics?.kind==='native-vector-table'&&retained?.record?.photoOnly===false,inlineCoveredImageOrdinals:retained?.inlineCoveredImageOrdinals?.slice()??[],unreadableImageOrdinals:retained?.unreadableImageOrdinals?.slice()??[],...metadata};
+  return {bodyStamp,imageStamp,before,after,rows,geometry:storedGeometry,concealedOrdinals:retained?.concealedOrdinals?.slice()??[],sourcePhotoOnly:retained?.record?.photoOnly===true,sourceVectorOnly:['native-vector-table','native-vector-text'].includes(retained?.record?.graphics?.kind)&&retained?.record?.photoOnly===false,inlineCoveredImageOrdinals:retained?.inlineCoveredImageOrdinals?.slice()??[],unreadableImageOrdinals:retained?.unreadableImageOrdinals?.slice()??[],...metadata};
  }catch{return null;}
 }
 // Publisher helper: exact current complete capture records use one schema

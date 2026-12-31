@@ -3,13 +3,14 @@
 // original source and actual output. No OCR, rendering, or fixed pixel gates.
 import records from './recovered-reviewed-preview-data.mjs';
 import sources from './current-photo-source-reading-a1-third.json' with {type:'json'};
+import firstSources from './current-photo-source-reading-a1.json' with {type:'json'};
 import priorSources from './current-photo-source-reading-a1-second.json' with {type:'json'};
 import vectorSource from './recovered-vector-source-review.json' with {type:'json'};
 import {boundedSourceSHA256 as sha} from './bounded-source-sha.mjs';
 import {printedNumericInvariant} from './printed-literal-policy.mjs';
 import {conditionScreen} from './whole-source-operational-screen.mjs';
 const H=x=>sha(JSON.stringify(x)),same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
-const pins=new Set(['db1e65f10dff9df0501e55401df8e9439155244160e06cf75783d4f26db09ed8','23e1661b73de9e89fcd6ba8d1ac99c276da7e0f25cebc13c4fec6c0961cf00a5','a4749459ec3146ebc5c549aaf6024b720989bdcdb09f6b06c3d559dccbfecd16','16b2bf051ddf2401b03b2c85c38e67360c22e20fc84eb806c177252069464920',"5fc5a2e08f3f2cb7758c806c5ea4514c077e7eb55ce6b989bc6475d73fcf1352","1b2d064abafa4f9c354d2e8a8ddbc5e8f551bfb3627928731d68f06d827ab59c","5c537be8857dca27f2c6bd17ef52fdbb7a104c661a88d23f6c776392187dca24","a03033be9bf0d64004312bfa0990de11de85d231fd250aba24bae34fadacd808"]);
+const pins=new Set(['db1e65f10dff9df0501e55401df8e9439155244160e06cf75783d4f26db09ed8','23e1661b73de9e89fcd6ba8d1ac99c276da7e0f25cebc13c4fec6c0961cf00a5','a4749459ec3146ebc5c549aaf6024b720989bdcdb09f6b06c3d559dccbfecd16','16b2bf051ddf2401b03b2c85c38e67360c22e20fc84eb806c177252069464920',"5fc5a2e08f3f2cb7758c806c5ea4514c077e7eb55ce6b989bc6475d73fcf1352","1b2d064abafa4f9c354d2e8a8ddbc5e8f551bfb3627928731d68f06d827ab59c","5c537be8857dca27f2c6bd17ef52fdbb7a104c661a88d23f6c776392187dca24","a03033be9bf0d64004312bfa0990de11de85d231fd250aba24bae34fadacd808","610153b4ee457682a39b2e656f906a361fe62d50a9b44b7f36405e4a63e98792","d828fa8282d049df95d724e4e3ea4409c4149e643491804e12c782319adf4df9","1f38af10c0020c10cf099ca3c6ade6e15350aa753fd82f3be05512e995cecc7c"]);
 const checked=records.filter(r=>pins.has(H(r)));
 const closed=r=>r?.sourceOnly===true&&r.automaticStore===false&&r.paintAuthority===false&&r.saveAuthority===false;
 export function readRecoveredReviewedPreviewPage(pack,page){
@@ -17,9 +18,23 @@ export function readRecoveredReviewedPreviewPage(pack,page){
   const q=checked.find(r=>r.edition===pack?.rawSHA&&r.page===page);
   if(!q||!closed(q)||pack.paintAuthority!==false||pack.automaticStore!==false||pack.rawBytes!==q.rawBytes||pack.pages!==q.documentPageCount)return null;
   const isVector=q.graphics?.kind==='native-vector-table'&&q.photoOnly===false;
-  const source=isVector?vectorSource:[...sources.entries,...priorSources.entries].find(s=>s.edition===q.edition&&s.page===page);
-  if(!source||source.edition!==q.edition||source.page!==page||!closed(source)||H(source)!==q.sourceReviewSHA||source.sourceBytes!==q.rawBytes||source.pageCount!==q.documentPageCount||!same(source.view,q.geometry.viewBox)||source.rotation!==q.geometry.rotation||source.semanticApproved!==false)return null;
-  if(isVector){
+  const local=q.localCorrection;
+  const source=local?.sourceKind==='native-text'?local.nativeSource:isVector?vectorSource:[...sources.entries,...priorSources.entries,...firstSources.entries].find(s=>s.edition===q.edition&&s.page===page);
+  if(!source||source.edition!==q.edition||source.page!==page||!closed(source)||H(source)!==q.sourceReviewSHA||source.sourceBytes!==q.rawBytes||source.pageCount!==q.documentPageCount||(!local||source.view!==undefined)&&!same(source.view,q.geometry.viewBox)||source.rotation!==q.geometry.rotation||source.semanticApproved!==false)return null;
+  if(local){
+   const validSHA=x=>typeof x==='string'&&/^[0-9a-f]{64}$/u.test(x),p=local.proof;
+   if(local.schema!=='exact-reviewed-owner-local-frame-repair-v1'||!p||p.edition!==q.edition||p.page!==page||p.beforeSHA!==q.beforeSHA||p.afterSHA!==q.afterSHA||p.actualCaptureSHA!==q.actualCaptureSHA||!validSHA(p.priorAfterSHA)||p.priorAfterSHA===p.afterSHA||p.pixelsOutsideOwnersChanged!==0||!(p.changedPixels>0)||!Array.isArray(p.changes)||!p.changes.length||!validSHA(q.independentReviewSHA)||q.image.imageReview.labels!==0||q.image.imageReview.graphicSourceUnknown!==0)return null;
+   const within=(b,r)=>Array.isArray(b)&&b.length===4&&b.every(Number.isFinite)&&b[0]>=r[0]&&b[1]>=r[1]&&b[2]<=r[2]&&b[3]<=r[3]&&b[0]<b[2]&&b[1]<b[3];
+   const overlap=(a,b)=>a[0]<b[2]&&b[0]<a[2]&&a[1]<b[3]&&b[1]<a[3];
+   if(local.sourceKind==='native-text'){
+    if(source.schema!=='actual-native-text-local-repair-source-only-v1'||q.photoOnly!==false||q.graphics?.kind!=='native-vector-text'||q.image.imageReview.images!==0||!same(source.sourceUnits,q.body.lines)||!(source.operators?.showText>0)||Object.keys(source.operators).some(k=>/paint.*image/i.test(k))||source.sourceOwners?.length!==q.body.lines.length||source.sourceOwners.some((o,i)=>o.sourceSHA!==sha(q.body.lines[i])))return null;
+   } else if(local.sourceKind==='native-photo'){
+    if(q.photoOnly!==true||source.objects?.length!==q.image.imageReview.images||source.inventory?.annotationUnknown!==false||source.inventory?.unboundRaster!==false)return null;
+   }else return null;
+   const photos=(source.objects??[]).map(o=>[Math.floor(o.box[0]*q.width/q.geometry.viewBox[2]),Math.floor(q.height-o.box[3]*q.height/q.geometry.viewBox[3]),Math.ceil(o.box[2]*q.width/q.geometry.viewBox[2]),Math.ceil(q.height-o.box[1]*q.height/q.geometry.viewBox[3])]);
+   const ordinals=new Set(),regions=[];
+   for(const c of p.changes){const r=q.rows.find(x=>x.rowId===c.ordinal);if(ordinals.has(c.ordinal)||!r||c.source!==q.body.lines[c.ordinal]||c.target!==q.body.result[c.ordinal]||!same(r.boxes,c.boxes)||r.translation!==c.target||!within(c.region,[0,0,q.width,q.height])||!c.boxes.length||c.boxes.some(b=>!within(b,c.region))||photos.some(b=>overlap(b,c.region))||regions.some(b=>overlap(b,c.region)))return null;ordinals.add(c.ordinal);regions.push(c.region);}
+  }else if(isVector){
    // No raster/OCR claim. A real native source proof and an independently
    // reviewed exact existing table bitmap must both be present.
    if(source.schema!=='actual-native-revision-table-source-only-v1'||source.originalFullPageSHA!==q.beforeSHA||source.actualBeforeOutputSHA!==q.afterSHA||!same(source.sourceUnits,q.body.lines)||!(source.operators?.constructPath>0)||!(source.operators?.showText>0)||Object.keys(source.operators??{}).some(k=>/paint.*image/i.test(k))||source.sourceOwners?.length!==q.body.lines.length||source.sourceOwners.some((o,i)=>o.sourceSHA!==sha(q.body.lines[i]))||q.image.imageReview.images!==0||q.image.imageReview.labels!==0)return null;

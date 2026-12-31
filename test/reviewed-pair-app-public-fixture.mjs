@@ -155,7 +155,7 @@ export async function verifyReviewedPairAppPublicFixture(root,{occurrenceOnly=fa
  const commitStart=app.indexOf('          const pairCommit=associationToken'),commitEnd=app.indexOf('          if(draft.sourceFilenameFooter)',commitStart),rowStart=app.indexOf('           const committedPair=disposition==='),rowEnd=app.indexOf('\n          }',rowStart);
  assert.ok(commitStart>0&&commitEnd>commitStart&&rowStart>commitEnd&&rowEnd>rowStart);
  const commitPair=new Function('associationToken','syntheticPublic','reviewedPairReceipt','associationDoc','u','a','evidence','beginReviewedPairCommit','placed','associationRows','disposition','reviewedConflictAssociation','beginReviewedConflictAssociationCommit',
-  app.slice(commitStart,commitEnd)+'if(placed){u.put(a.text);pairPlaced=true;}'+app.slice(rowStart,rowEnd));
+  'const priorSeedReceipt=null;'+app.slice(commitStart,commitEnd)+'if(placed){u.put(a.text);pairPlaced=true;}'+app.slice(rowStart,rowEnd));
  let committedContextRows=0,oldPlacementHeld=0,commitNegatives=0,fallbackCommitObserved=0,reloadedLookup=0,durableContextRows=0,durableContextDocuments=0,durableContextPages=0,durableSameCallbackNegative=0,durableCrossCallbackNegative=0,durablePostPutNegative=0;
  const newEvidence=new Set(['8a2dd9720cf6662450b0b39cda6f1e70be944d013356c28760f9b13c9ab44aae','7e039ad183e378946c5d3e1c219284d57a6f09bfe64e0f12da7636d4de5c34da']);
  let historicalContextualBackfill=0,legacyOwnerMapped=0,legacyOwnerHeld=0,currentMappedAssociationHits=0,currentMappedAssociationHeld=0;
