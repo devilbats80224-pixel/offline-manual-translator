@@ -4,12 +4,13 @@ import {createHash} from 'node:crypto';
 import {resolve,join,dirname} from 'node:path';
 import {pathToFileURL} from 'node:url';
 
+import {splitSharedFrames,writeSharedFrames,sharedFrameRoot,checkPagesSize} from './shared-frame-assets.mjs';
 import {launchHtml,stripLaunchHtml,writeLaunchAssets} from './pages-launch-icons.mjs';
 
-function offlineSopBundle(html,mode,{verifiedHostPreview=false}={}){
+function offlineSopBundle(html,mode,{verifiedHostPreview=false,sharedRoot=null}={}){
  let count=0, roots=0;
  const bridge=html.replace(/<html(?=\s)/u,()=>{roots++;return '<html data-sop-'+mode+'-bridge="v1"'+(mode==='full'?' data-sop-region-bridge="verified-v1"':'')+(mode==='full'&&verifiedHostPreview?' data-sop-native-host-preview="verified-v1"':'');})
-  .replace(/connect-src [^;"<>]+;/u,()=>{count++;return 'connect-src blob: data:;';});
+  .replace(/connect-src [^;"<>]+;/u,()=>{count++;return 'connect-src blob: data:'+(sharedRoot?' '+sharedRoot:'')+';';});
  if(count!==1||roots!==1||!bridge.slice(0,2000).includes('Content-Security-Policy'))throw Error('Local-only SOP policy not applied');
  return bridge;
 }
@@ -17,27 +18,32 @@ function offlineSopBundle(html,mode,{verifiedHostPreview=false}={}){
 export const localSopBundle=html=>offlineSopBundle(html,'pdf');
 export const localFullSopBundle=(html,options)=>offlineSopBundle(html,'full',options);
 
-export async function stagePages(bundle,dest,commit){
+export async function stagePages(bundle,dest,commit,{assetRoot=sharedFrameRoot}={}){
  if(!/^[a-f0-9]{40}$/u.test(commit??''))throw Error('Expected exact Pages commit SHA');
  const source=await lstat(bundle);
- if(!source.isFile()||source.size<=0||source.size>250*1024*1024)throw Error('Expected a regular, bounded full HTML bundle');
+ if(!source.isFile()||source.size<=0)throw Error('Expected a regular full HTML bundle');
  const session=join(dirname(bundle),'sop-contextual-session-v1.mjs'),module=await lstat(session);
- if(!module.isFile()||module.size<1||module.size>2*1024*1024)throw Error('Expected a regular bounded shared contextual protocol module');
+ if(!module.isFile()||module.size<1)throw Error('Expected a regular shared contextual protocol module');
  const sessionBytes=await readFile(session);
  await mkdir(dest);
  const index=join(dest,'index.html');
  const original=await readFile(bundle,'utf8');
  // Preserve the established local-only SOP validation before inspecting new root-only metadata.
- const bridge=localSopBundle(original),root=launchHtml(original);
- if(stripLaunchHtml(root)!==original)throw Error('Root launch metadata changed tested runtime');
- await writeFile(index,root,{flag:'wx'});await writeLaunchAssets(dest);
+ const split=splitSharedFrames(original,{assetRoot}),runtime=split.html;
+ const bridge=offlineSopBundle(runtime,'pdf',{sharedRoot:split.assetRoot}),root=launchHtml(runtime);
+ if(stripLaunchHtml(root)!==runtime)throw Error('Root launch metadata changed tested runtime');
+ const full=offlineSopBundle(runtime,'full',{verifiedHostPreview:true,sharedRoot:split.assetRoot});
+ // GitHub Pages has a real 1 GB site limit; count the actual staged product bytes once.
+ const size=Buffer.byteLength(root)+Buffer.byteLength(bridge)+Buffer.byteLength(full)+sessionBytes.length+Object.values(split.assets??{}).reduce((n,v)=>n+v.bytes,0);
+ if(size>1_000_000_000)throw Error('Actual shared Pages runtime exceeds GitHub Pages 1 GB limit: '+size);
+ await writeFile(index,root,{flag:'wx'});await writeLaunchAssets(dest);await writeSharedFrames(dest,split);
  const hash=createHash('sha256');
  for await(const chunk of createReadStream(index))hash.update(chunk);
  await writeFile(join(dest,'sop-pdf.html'),bridge,{flag:'wx'});
- const full=localFullSopBundle(original,{verifiedHostPreview:true});
  await writeFile(join(dest,'sop-full.html'),full,{flag:'wx'});
  await writeFile(join(dest,'sop-contextual-session-v1.mjs'),sessionBytes,{flag:'wx'});
- await writeFile(join(dest,'build.json'),JSON.stringify({commit,index_sha256:hash.digest('hex'),sop_pdf_sha256:createHash('sha256').update(bridge).digest('hex'),sop_full_sha256:createHash('sha256').update(full).digest('hex'),sop_contextual_session_sha256:createHash('sha256').update(sessionBytes).digest('hex')})+'\n',{flag:'wx'});
+ await writeFile(join(dest,'build.json'),JSON.stringify({commit,index_sha256:hash.digest('hex'),sop_pdf_sha256:createHash('sha256').update(bridge).digest('hex'),sop_full_sha256:createHash('sha256').update(full).digest('hex'),sop_contextual_session_sha256:createHash('sha256').update(sessionBytes).digest('hex'),...(split.assets?{shared_frame_assets:split.assets}:{})})+'\n',{flag:'wx'});
+ await checkPagesSize(dest);
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(resolve(process.argv[1])).href){
  await stagePages(resolve('dist/維修手冊_離線翻譯.html'),resolve(process.argv[2]??'pages-output'),process.env.GITHUB_SHA);

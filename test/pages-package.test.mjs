@@ -4,6 +4,7 @@ import {mkdir,mkdtemp,writeFile,readFile,readdir,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {execFileSync} from 'node:child_process';
+import {gzipSync} from 'node:zlib';
 import {createHash} from 'node:crypto';
 import {launchFiles,launchHead,stripLaunchHtml,assertLaunchBytes,launchHtml,launchCompatibleCaptureRuntime} from '../scripts/pages-launch-icons.mjs';
 import {stagePages} from '../scripts/stage-pages.mjs';
@@ -108,4 +109,19 @@ test('protected guide-only acceptance stages the root before both package and br
  assert.match(docs,/Stage the exact guide and actual candidate package[\s\S]*stagePinnedTranslatorGuideRoot[\s\S]*expectedRuntime:p[\s\S]*stageIllustratedGuide\("sop-check"\)[\s\S]*node --test[^\n]*illustrated-sop-package.test.mjs[\s\S]*SOP_RUNTIME_STAGE: sop-check[\s\S]*SOP_PACKAGE_ROOT: sop-check\/sop/u);
  const testSource=await readFile(new URL('./illustrated-sop-package.test.mjs',import.meta.url),'utf8');
  assert.match(testSource,/SOP_RUNTIME_STAGE[\s\S]*await link\(join\(process.env.SOP_RUNTIME_STAGE,'index.html'\)[\s\S]*compatible=await guideRuntimeForOutput\(dir\)[\s\S]*guideContents\(undefined,\{expectedRuntime:compatible\}\)[\s\S]*stageIllustratedGuide\(dir\)/u);
+});
+
+test('website stages each immutable known frame payload exactly once while offline source retains inline tags',async()=>{
+ const dir=await mkdtemp(join(tmpdir(),'paperflow-shared-frames-'));
+ try{
+  const edition='a'.repeat(64),packed=gzipSync('retained exact fixture'),payload=packed.toString('base64'),hash=createHash('sha256').update(packed).digest('hex'),tag='<script type="application/octet-stream" data-core-frame-edition="'+edition+'">'+payload+'</script>';
+  const bundle=join(dir,'offline.html'),out=join(dir,'site'),html='<!doctype html><html lang="zh-Hant"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; img-src blob: data:; connect-src blob: https://example.test/;"><title>test</title>'+tag;
+  await writeFile(bundle,html);await writeFile(join(dir,'sop-contextual-session-v1.mjs'),'export {}');
+  await stagePages(bundle,out,'a'.repeat(40));
+  const manifest=JSON.parse(await readFile(join(out,'build.json'),'utf8')),name=edition+'-'+hash+'.bin';
+  assert.deepEqual(manifest.shared_frame_assets,{[name]:{sha256:hash,bytes:packed.length}});
+  assert.deepEqual(await readFile(join(out,'assets/core-frames',name)),packed);
+  for(const n of ['index.html','sop-pdf.html','sop-full.html']){const b=await readFile(join(out,n),'utf8');assert.ok(!b.includes(tag));assert.match(b,/paperflow-shared-frames/u);assert.match(b,/https:\/\/devilbats80224-pixel.github.io\/offline-manual-translator\/assets\/core-frames\//u);}
+  assert.equal(await readFile(bundle,'utf8'),html);
+ }finally{await rm(dir,{recursive:true,force:true});}
 });

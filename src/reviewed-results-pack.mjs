@@ -353,6 +353,14 @@ import installedDraftFrames from './public-draft-first-preview.mjs';
 // Direct source tests import the original JSON array; the product build
 // supplies one memoized independent decoder per exact original edition.
 const installedFrameLists=new Map(),privateInstalledFrames=new WeakSet();
+// A request is never derived from an upload name, a query URL or a user
+// supplied digest: the local file bytes and canonical public identity agree.
+export async function preloadCanonicalInstalledDraftFrames({sha,bytes,recipe}={}){
+ if(typeof installedDraftFrames?.preload!=='function')return false;
+ const candidates=installedDraftPacks.filter(p=>p.rawSHA===sha&&p.rawBytes===bytes&&p.recipe===recipe&&matchesCanonicalPublicRawOrigin(p,verifiedCanonicalPublicSourceOrigin(sha,bytes,p.pages),p.pages));
+ if(candidates.length!==1)return false;
+ const ok=await installedDraftFrames.preload(sha);if(ok&&installedFrameLists.get(sha)?.length===0)installedFrameLists.delete(sha);return ok;
+}
 function readInstalledDraftFrames(edition){
  if(!installedFrameLists.has(edition)){
   const raw=typeof installedDraftFrames==='function'?installedDraftFrames(edition):installedDraftFrames;

@@ -1962,6 +1962,12 @@ jobs:
           set -euo pipefail
           node scripts/verify-dist.mjs
           node test/fo13-cold-completed-archive-browser.mjs fixed-public-fixtures 'dist/維修手冊_離線翻譯.html'
+      - name: Verify shared Pages frame exact known-source loading and SOP privacy on desktop/mobile
+        if: matrix.lane == 'native-fo13-ordinary'
+        timeout-minutes: 3
+        run: |
+          set -euo pipefail
+          node test/shared-frame-pages-browser.mjs fixed-public-fixtures
       - name: Actual simultaneous multi-file translation, isolated same-name sources and independent download
         if: matrix.lane == 'native-fo13-ordinary'
         timeout-minutes: 8
@@ -2265,6 +2271,7 @@ jobs:
           test "${PAGE_URL%/}" = "$base"
           expected="$(jq -r .index_sha256 pages-output/build.json)"
           bridge="$(jq -r .sop_pdf_sha256 pages-output/build.json)"
+          full="$(jq -r .sop_full_sha256 pages-output/build.json)"
           contextual="$(jq -r .sop_contextual_session_sha256 pages-output/build.json)"
           for delay in 0 3 8 15; do
             sleep "$delay"
@@ -2274,10 +2281,13 @@ jobs:
               test "$(sha256sum "$RUNNER_TEMP/paperflow-index.html" | cut -d' ' -f1)" = "$expected" &&
               curl --fail --silent --show-error --max-time 120 "$base/sop-pdf.html?v=$GITHUB_SHA" > "$RUNNER_TEMP/paperflow-sop.html" &&
               test "$(sha256sum "$RUNNER_TEMP/paperflow-sop.html" | cut -d' ' -f1)" = "$bridge" &&
+              curl --fail --silent --show-error --max-time 120 "$base/sop-full.html?v=$GITHUB_SHA" > "$RUNNER_TEMP/paperflow-sop-full.html" &&
+              test "$(sha256sum "$RUNNER_TEMP/paperflow-sop-full.html" | cut -d' ' -f1)" = "$full" &&
               curl --fail --silent --show-error --max-time 30 "$base/sop-contextual-session-v1.mjs?v=$GITHUB_SHA" > "$RUNNER_TEMP/paperflow-contextual.mjs" &&
               test "$(sha256sum "$RUNNER_TEMP/paperflow-contextual.mjs" | cut -d' ' -f1)" = "$contextual" &&
               node scripts/stage-illustrated-sop.mjs --readback pages-output "$base" &&
-              node --input-type=module -e 'import {verifyLiveLaunchAssets} from "./scripts/pages-launch-icons.mjs"; await verifyLiveLaunchAssets(process.argv[1]);' "$base"; then
+              node --input-type=module -e 'import {verifyLiveLaunchAssets} from "./scripts/pages-launch-icons.mjs"; await verifyLiveLaunchAssets(process.argv[1]);' "$base" &&
+              node --input-type=module -e 'import {readFile} from "node:fs/promises";import {verifyLiveSharedFrames} from "./scripts/shared-frame-assets.mjs";await verifyLiveSharedFrames(process.argv[1],JSON.parse(await readFile("pages-output/build.json","utf8")));' "$base"; then
               printf 'GitHub Pages served the same HTML that passed all required browser checks.\n' >> "$GITHUB_STEP_SUMMARY"
               exit 0
             fi
@@ -2369,7 +2379,8 @@ jobs:
             sleep "$delay"
             if curl -fsS --max-time 30 "$base/guide-build.json?v=$GITHUB_SHA" | cmp -s - pages-output/guide-build.json &&
                node scripts/stage-illustrated-sop.mjs --readback pages-output "$base" &&
-              node --input-type=module -e 'import {verifyLiveLaunchAssets} from "./scripts/pages-launch-icons.mjs"; await verifyLiveLaunchAssets(process.argv[1]);' "$base"; then
+              node --input-type=module -e 'import {verifyLiveLaunchAssets} from "./scripts/pages-launch-icons.mjs"; await verifyLiveLaunchAssets(process.argv[1]);' "$base" &&
+              node --input-type=module -e 'import {readFile} from "node:fs/promises";import {verifyLiveSharedFrames} from "./scripts/shared-frame-assets.mjs";await verifyLiveSharedFrames(process.argv[1],JSON.parse(await readFile("pages-output/build.json","utf8")));' "$base"; then
               for file in index.html sop-pdf.html sop-full.html sop-contextual-session-v1.mjs; do
                 expected="$(sha256sum "pages-output/$file" | cut -d' ' -f1)"
                 actual="$(curl -fsS --max-time 180 "$base/$file?v=$GITHUB_SHA" | sha256sum | cut -d' ' -f1)"

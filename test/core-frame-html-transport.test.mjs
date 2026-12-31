@@ -1,6 +1,6 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {createHash} from 'node:crypto';
+import {createHash,webcrypto} from 'node:crypto';
 import {build} from 'esbuild';
 import {runInNewContext} from 'node:vm';
 import path from 'node:path';
@@ -31,7 +31,7 @@ test('actual light executable manifest ships selected edition data once, inert a
  // Original direct transport necessarily contains every encoded literal.
  // The new actual emitted executable contains zero such payload text.
  const old=coreFrameModuleContents(rows);assert.ok(old.includes(tags[a])&&old.includes(tags[b]));
- assert.ok(!code.includes(tags[a])&&!code.includes(tags[b]));assert.ok(code.length<4000);
+ assert.ok(!code.includes(tags[a])&&!code.includes(tags[b]));assert.ok(code.length<tags[a].length,'executable contains manifest/loader not the encoded snapshot');
  for(const v of Object.values(tags)){assert.equal(html.split(v).length,2);assert.ok(html.indexOf(v)<html.indexOf('globalThis.appBoot'));}
  assert.ok(html.startsWith('<html><body>prefix'));assert.ok(html.endsWith('<script>globalThis.appBoot=true;</script>tail'));
  await assert.rejects(transport.writeTags(async()=>{}),/already written/);
@@ -56,4 +56,16 @@ test('missing, duplicate, replaced or changed selected inert payload refuses bef
  const old=context(await compile(coreFrameModuleContents(rows)),{});assert.deepEqual(canon(old.ctx.read(a)),[rows[0],rows[2]]);assert.deepEqual(old.queries,[]);
  const captured=[];await writeCoreHtmlAppPrefix({prefix:'old<script>@@APP@@</script>',app:'test',transport:null,write:async s=>captured.push(s)});assert.deepEqual(captured,['old<script>test</script>']);
  await assert.rejects(writeCoreHtmlAppPrefix({prefix:'missing marker',app:'test',transport:createCoreFrameHtmlTransport(),write:async()=>{}}),/anchor changed/);
+});
+test('shared transport requests only exact manifest edition, checks all chunks and never retries verified memo',async()=>{
+ const {code,tags}=await fixture(),x=context(await compile(code),{}),requests=[],root='https://devilbats80224-pixel.github.io/offline-manual-translator/assets/core-frames/';
+ x.ctx.document.querySelector=s=>s==='meta[name="paperflow-shared-frames"]'?{content:root}:null;
+ x.ctx.location={origin:'https://devilbats80224-pixel.github.io',protocol:'https:',hostname:'devilbats80224-pixel.github.io'};
+ x.ctx.crypto=webcrypto;let text=Buffer.from(tags[a],'base64');x.ctx.fetch=async(url,options)=>{requests.push({url,options});return {ok:true,url,body:new ReadableStream({start(c){c.enqueue(new Uint8Array(text));c.close();}})};};
+ assert.equal(await x.ctx.read.preload(unknown),false);assert.deepEqual(requests,[]);
+ text=Buffer.from(tags[a],'base64');text[0]^=1;assert.equal(await x.ctx.read.preload(a),false);assert.deepEqual(canon(x.ctx.read(a)),[]);
+ text=Buffer.from(tags[a],'base64');assert.equal(await x.ctx.read.preload(a),true);assert.deepEqual(canon(x.ctx.read(a)),[rows[0],rows[2]]);
+ assert.equal(await x.ctx.read.preload(a),true);assert.equal(requests.length,2);
+ assert.equal(requests[1].url,root+a+'-'+createHash('sha256').update(Buffer.from(tags[a],'base64')).digest('hex')+'.bin');assert.equal(requests[1].options.method,'GET');assert.equal(requests[1].options.credentials,'omit');assert.equal(requests[1].options.redirect,'error');assert.equal(requests[1].options.referrerPolicy,'no-referrer');
+ const y=context(await compile(code),{});y.ctx.document.querySelector=()=>({content:'https://example.test/'});y.ctx.location=x.ctx.location;y.ctx.fetch=()=>{throw Error('must not request arbitrary root');};assert.equal(await y.ctx.read.preload(a),false);
 });

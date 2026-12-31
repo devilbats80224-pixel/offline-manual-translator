@@ -1,3 +1,4 @@
+import {checkPagesSize} from './shared-frame-assets.mjs';
 import {currentGuideNames,minimalGuideNames,nativePickerGuideNames,guideNamesForManifest,guideHistoricalScenes,validateCurrentUtilityManifest,verifyGuideScreenshot} from './current-utility-guide-manifest.mjs';
 import {assertStaticSop} from './static-sop-policy.mjs';
 import {retinaNames,validateRetinaGuideManifest,verifiedPriorCaptureRuntime} from './retina-guide-manifest.mjs';
@@ -134,7 +135,7 @@ export async function stageIllustratedGuide(output,{source=join(root,'illustrate
  const target=join(output,'sop');await mkdir(target);await mkdir(join(target,'images'));
  for(const [name,b] of files){await writeFile(join(output,name),b,{flag:'wx'});if(!(await readFile(join(output,name))).equals(b))throw Error('Guide package readback mismatch');}
  const next={...old,illustrated_sop:Object.fromEntries([...files].map(([name,data])=>[name,H(data)]))};
- await writeFile(join(output,'build.json'),JSON.stringify(next)+'\n');
+ await writeFile(join(output,'build.json'),JSON.stringify(next)+'\n');await checkPagesSize(output);
  return next.illustrated_sop;
 }
 export async function verifyIllustratedGuideReadback(output,base,{fetcher=fetch}={}){

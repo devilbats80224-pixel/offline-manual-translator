@@ -75,3 +75,10 @@ test('docs acceptance stages only the exact official root and matching launch as
   await assert.rejects(stagePinnedTranslatorGuideRoot({dest:join(d,'race'),expectedRuntime:pin,fetcher:fetcher('',true)}),/changed during/);
  }finally{await rm(d,{recursive:true,force:true});}
 });
+test('guide-only full staging retains shared public frame payload and refuses changed bytes',async()=>{
+ const dir=await mkdtemp(join(process.cwd(),'.pinned-shared-frame-')),payload='ZXhhY3Q=',sha=H(payload),name='a'.repeat(64)+'-'+sha+'.bin',pin={...m,shared_frame_assets:{[name]:{sha256:sha,bytes:payload.length}}};
+ const read=bad=>async(url)=>{const path=url.split('/').at(-1);const body=path==='build.json'?JSON.stringify(pin):path===name?(bad?'mismatch':payload):paths[path];const r=new Response(body);Object.defineProperty(r,'url',{value:url});return r;};
+ try{const dest=join(dir,'full');const q=await stagePinnedTranslatorRuntime({dest,expectedRuntime:pin,fetcher:read(false)});assert.equal(await readFile(join(dest,'assets/core-frames',name),'utf8'),payload);assert.deepEqual(q.runtime,pin);assert.ok(q.assetNames.includes('assets/core-frames/'+name));
+  await assert.rejects(stagePinnedTranslatorRuntime({dest:join(dir,'bad'),expectedRuntime:pin,fetcher:read(true)}),/Shared frame/);
+ }finally{await rm(dir,{recursive:true,force:true});}
+});

@@ -2,7 +2,6 @@ import {createHash} from 'node:crypto';
 import {encodeLiteReadingCatalogue} from './lite-catalog-pack.mjs';
 const editionID=/^[a-f0-9]{64}$/u;
 const chunkSize=65536;
-const maxEncoded=120_000_000;
 const sha=x=>createHash('sha256').update(x).digest('hex');
 const imports='import {gunzipSync,strFromU8} from "fflate";import {decodeCoreCatalogueBytes} from "./src/core-catalogue-decode.mjs";';
 // Owned by this build only; the executable module never contains the inert
@@ -16,10 +15,10 @@ export function createCoreFrameHtmlTransport(){
    const manifest=Object.create(null);
    for(const [edition,text] of encoded){
     const count=counts.get(edition);
-    if(!editionID.test(edition)||typeof text!=='string'||!text.length||text.length>maxEncoded||!Number.isSafeInteger(count)||count<1)throw Error('Invalid exact core frame edition transport');
+    if(!editionID.test(edition)||typeof text!=='string'||!text.length||!Number.isSafeInteger(count)||count<1)throw Error('Invalid exact core frame edition transport');
     const chunks=[];
     for(let i=0;i<text.length;i+=chunkSize){const chunk=text.slice(i,i+chunkSize);if(!/^[A-Za-z0-9+/=]+$/u.test(chunk))throw Error('Non-base64 core frame payload');chunks.push(sha(chunk));}
-    manifest[edition]={length:text.length,count,chunks};
+    const packed=Buffer.from(text,'base64');manifest[edition]={length:text.length,count,chunks,packedBytes:packed.length,packedSHA:sha(packed)};
    }
    state=new Map(encoded);
    return manifest;
@@ -54,8 +53,9 @@ export function coreFrameModuleContents(frames,htmlFrameTransport){
   // edition tag is touched. A successful cached immutable copy is never
   // replaced by a later DOM edit. Failed/missing input never enters memo.
   'function freezeTree(v){if(v&&typeof v==="object"){for(const x of Object.values(v))freezeTree(x);Object.freeze(v);}return v;}'+
-  'function selected(edition){try{const m=manifest[edition],tags=document.querySelectorAll(\'script[type="application/octet-stream"][data-core-frame-edition="\'+edition+\'"]\');if(tags.length!==1)return empty;const text=tags[0].textContent;if(typeof text!=="string"||text.length!==m.length)return empty;for(let i=0;i<m.chunks.length;i++){const chunk=text.slice(i*'+chunkSize+',Math.min(text.length,(i+1)*'+chunkSize+'));if(boundedSourceSHA256(chunk)!==m.chunks[i])return empty;}const rows=JSON.parse(strFromU8(gunzipSync(decodeCoreCatalogueBytes(text))));if(!Array.isArray(rows)||rows.length!==m.count||rows.some(x=>x?.edition!==edition))return empty;return freezeTree(rows);}catch{return empty;}}'+
-  'export default function readInstalledFrames(edition){if(edition===undefined){if(all)return all;const rows=order.map(([e,i])=>readInstalledFrames(e)[i]);return rows.every(Boolean)?all=Object.freeze(rows):empty;}if(typeof edition!=="string"||!Object.hasOwn(manifest,edition))return empty;if(memo.has(edition))return memo.get(edition);const rows=selected(edition);if(rows!==empty)memo.set(edition,rows);return rows;}';
+  'function selected(edition){try{const m=manifest[edition],tags=document.querySelectorAll(\'script[type="application/octet-stream"][data-core-frame-edition="\'+edition+\'"]\');if(tags.length!==1)return empty;return decodeSelected(edition,tags[0].textContent);}catch{return empty;}}function decodeSelected(edition,text){try{const m=manifest[edition];if(typeof text!=="string"||text.length!==m.length)return empty;for(let i=0;i<m.chunks.length;i++){const chunk=text.slice(i*'+chunkSize+',Math.min(text.length,(i+1)*'+chunkSize+'));if(boundedSourceSHA256(chunk)!==m.chunks[i])return empty;}return decodeRows(edition,decodeCoreCatalogueBytes(text));}catch{return empty;}}function decodeRows(edition,bytes){try{const rows=JSON.parse(strFromU8(gunzipSync(bytes))),m=manifest[edition];if(!Array.isArray(rows)||rows.length!==m.count||rows.some(x=>x?.edition!==edition))return empty;return freezeTree(rows);}catch{return empty;}}'+
+  'export default function readInstalledFrames(edition){if(edition===undefined){if(all)return all;const rows=order.map(([e,i])=>readInstalledFrames(e)[i]);return rows.every(Boolean)?all=Object.freeze(rows):empty;}if(typeof edition!=="string"||!Object.hasOwn(manifest,edition))return empty;if(memo.has(edition))return memo.get(edition);const rows=selected(edition);if(rows!==empty)memo.set(edition,rows);return rows;}'+
+  'const pending=new Map();Object.defineProperty(readInstalledFrames,"preload",{value:async function(edition){if(typeof edition!=="string"||!Object.hasOwn(manifest,edition))return false;if(memo.has(edition))return true;const meta=document.querySelector?.(\'meta[name="paperflow-shared-frames"]\');if(!meta)return false;const root=meta.content,official="https://devilbats80224-pixel.github.io/offline-manual-translator/assets/core-frames/",local=location.origin+"/offline-manual-translator/assets/core-frames/";if(root!==official&&!(location.protocol==="http:"&&location.hostname==="127.0.0.1"&&root===local)||!root.startsWith(location.origin+"/"))return false;if(pending.has(edition))return pending.get(edition);const job=(async()=>{try{const m=manifest[edition],url=root+edition+"-"+m.packedSHA+".bin",resp=await fetch(url,{method:"GET",credentials:"omit",redirect:"error",cache:"force-cache",referrerPolicy:"no-referrer"});if(!resp.ok||resp.redirected||resp.url!==url||!resp.body)return false;const reader=resp.body.getReader(),bytes=new Uint8Array(m.packedBytes);let n=0;try{for(;;){const {done,value}=await reader.read();if(done)break;if(n+value.length>bytes.length)return false;bytes.set(value,n);n+=value.length;}}finally{await reader.cancel().catch(()=>{});}if(n!==bytes.length)return false;const h=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",bytes)),x=>x.toString(16).padStart(2,"0")).join("");if(h!==m.packedSHA)return false;const rows=decodeRows(edition,bytes);if(rows===empty)return false;memo.set(edition,rows);return true;}catch{return false;}})();pending.set(edition,job);try{return await job;}finally{pending.delete(edition);}}});';
 }
 // Preserve the app script location relative to all legacy asset sections.
 // The inert edition tags are physically present before the app executes.
