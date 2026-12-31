@@ -226,12 +226,21 @@ function numberedEquipmentListQualification(source,target){
  if(!b||a[1]!==b[1]||a[2]!==b[2])return {source,target,match:false};
  return {source:source.replace(/Wafer\s*\/\s*Sample/iu,'Wafer Sample'),target:target.replace(/Wafer\s*\/\s*Sample|晶圓\s*[／/]\s*樣品/iu,m=>m.replace(/[／/]/u,' ')),match:true};
 }
+// A manufacturer reference title designates a specific PAS model suffix,
+// not an engineering unit. Preserve its explicit slash and full model value.
+function referenceStepperModelQualification(source,target){
+ const en=/\bPAS (5500) Steppers up to and including \/(300) Stepper Introduction\b/u,zh=/PAS (5500) 步進式曝光機入門[（(]涵蓋至 \/(300) 型，含該型[）)]/u;
+ const a=source.match(en);if(!a)return {source,target,match:true};const b=target===source?target.match(en):target.match(zh);
+ if(!b||a[1]!==b[1]||a[2]!==b[2])return {source,target,match:false};
+ const m='PAS '+a[1]+' model '+a[2]+' model';
+ return {source:source.replace(a[0],m),target:target.replace(b[0],m),match:true};
+}
 export function printedNumericInvariant(source,target){
- const figure=figureRangeQualification(source,target),equipment=numberedEquipmentListQualification(figure.source,figure.target),lexical=lexicalNumericQualification(equipment.source,equipment.target),left=protectedNumbers(lexical.source),right=protectedNumbers(lexical.target);
+ const figure=figureRangeQualification(source,target),equipment=numberedEquipmentListQualification(figure.source,figure.target),reference=referenceStepperModelQualification(equipment.source,equipment.target),lexical=lexicalNumericQualification(reference.source,reference.target),left=protectedNumbers(lexical.source),right=protectedNumbers(lexical.target);
  const inchRoles=inchDimensionRoles(source),inchDimensionsMatch=!inchRoles.length||same(inchRoles,inchDimensionRoles(target));
  const witness=({identifiers,quantities})=>Object.freeze({identifiers,values:Object.freeze(printedNumericTokens(stripCompoundExponents(quantities))),operators:Object.freeze(operators(quantities)),measurements:Object.freeze(measurements(quantities)),unitPairs:Object.freeze(explicitNumberUnitPairs(quantities))});
  const expected=witness(left),actual=witness(right);
- const rawOrderMatch=same(printedNumericTokens(lexical.source),printedNumericTokens(lexical.target))&&lexical.match&&figure.match&&equipment.match&&inchDimensionsMatch;
+ const rawOrderMatch=same(printedNumericTokens(lexical.source),printedNumericTokens(lexical.target))&&lexical.match&&figure.match&&equipment.match&&reference.match&&inchDimensionsMatch;
  // Keep the established independently checked thickness/part draft gate
  // and its raw-order warning. A similar but incomplete role must not gain
  // ordinary clear-reading admission via the new identifier separation.
@@ -254,5 +263,5 @@ export function printedNumericInvariant(source,target){
  // Letter-coded matrix coordinates such as A1 A2 are not amperes.
  const literalMatrixRow=/^[+-]?\d+(?:\.\d+)?(?:\s+[A-Z][0-9]+){2,}$/u.test(source.trim())&&source.trim()===target.trim();
  const unresolvedUnitRole=!literalMatrixRow&&[...expected.unitPairs,...actual.unitPairs].some(([,unit])=>unit==='gallon'||unit==='barrel'||unit==='fluid-ounce'||unit==='unresolved-compound');
- return Object.freeze({expected,actual,identifiersMatch,valuesMatch,operatorsMatch,measurementsMatch,unitPairsMatch,abrasiveGradesMatch,rawOrderMatch,roleOrderReview,unresolvedUnitRole,inchDimensionsMatch,exact:figure.match&&equipment.match&&inchDimensionsMatch&&lexical.match&&abrasiveGradesMatch&&identifiersMatch&&valuesMatch&&operatorsMatch&&measurementsMatch&&unitPairsMatch&&!roleOrderReview&&!unresolvedUnitRole});
+ return Object.freeze({expected,actual,identifiersMatch,valuesMatch,operatorsMatch,measurementsMatch,unitPairsMatch,abrasiveGradesMatch,rawOrderMatch,roleOrderReview,unresolvedUnitRole,inchDimensionsMatch,exact:figure.match&&equipment.match&&reference.match&&inchDimensionsMatch&&lexical.match&&abrasiveGradesMatch&&identifiersMatch&&valuesMatch&&operatorsMatch&&measurementsMatch&&unitPairsMatch&&!roleOrderReview&&!unresolvedUnitRole});
 }
