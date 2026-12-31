@@ -1,3 +1,4 @@
+import {createOrdinaryVisualBoundaryCheck} from '../src/ordinary-visual-boundary.mjs';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
@@ -31,7 +32,7 @@ test('real ordinary export orchestration does one current source audit and never
   async export(){calls.push('native-export');throw Error('wrong native dispatch');}};
  const j={doc,bundledDraftRevision:'same',reviewedPackCheck:'draft',imageSections:[{lines:[],result:[]},{lines:[],result:[]}],repairs:[]};
  const frame={page:2,current:()=>true},archive={page:1,current:()=>true,reusedArchive:true};
- const deps={currentOrdinarySaveRoute,__LITE__:false,fullSopOffline:false,corrections:[],running:null,halt:null,cancelled:false,nativeSelectionEpoch:1,
+ const deps={currentOrdinarySaveRoute,createOrdinaryVisualBoundaryCheck,ordinaryArchiveReadOptions:()=>({terms:new Map(),blocked:()=>false}),__LITE__:false,fullSopOffline:false,corrections:[],running:null,halt:null,cancelled:false,nativeSelectionEpoch:1,
   StaleRenderGenerationError:class extends Error{},reservePdfPreviewForSave:()=>({ready:async()=>true,current:()=>true,release(){}}),currentDocumentExport:(_j,_g,fn)=>fn(()=>true),
   prepareReviewedDamagedExportCover:()=>null,prepareOrdinaryAdaptivePreviewCover:()=>null,coverageRevision:()=>[],matchMedia:()=>({matches:false}),navigator:{hardwareConcurrency:8,deviceMemory:8},document:{createElement:()=>({})},
   $:id=>id==='pdf-compare-stage'?stage:id==='pdf-compare-page'?{value:'2'}:control,
@@ -78,11 +79,11 @@ test('actual Save page timing keeps only bounded closed events and never arbitra
 test('exact current paired reservation native source page cannot be replaced by cached visual draft during mixed Save',async()=>{
  const app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8'),a=app.indexOf('async function ordinaryNativePagePlan('),b=app.indexOf('function visualDraftPageTiming(',a);assert.ok(a>=0&&b>a);
  const {currentOrdinarySaveRoute,mixedVisualDraftPages,mixedNativeOutputIncompletePages}=await import('../src/mixed-visual-draft-route.mjs');
- const nativePlan=new Function('currentOrdinarySaveRoute',app.slice(a,b)+'return ordinaryNativePagePlan;')(currentOrdinarySaveRoute);
+ const nativePlan=new Function('currentOrdinarySaveRoute','createOrdinaryVisualBoundaryCheck',app.slice(a,b)+'return ordinaryNativePagePlan;')(currentOrdinarySaveRoute,createOrdinaryVisualBoundaryCheck);
  const row=(page,extra={})=>({page,hasStrictIntent:false,allCurrentTranslatedRowsCovered:false,sourceOnly:true,paintAuthority:false,intents:[],...extra});
  const exact=row(1,{hasStrictIntent:true,intents:['paired-reservation-emphasis'],nativeOnlySourceRows:[{kind:'paired-reservation-emphasis',ordinals:[21]}],coveredRows:[{ordinal:21,source:'exact-source',target:'exact-target'}]}),plain=row(2);
  const j={imageSections:[{lines:[],result:[]},{lines:[],result:[]}]};let live=true;
- const make=pages=>({j,doc:{hasCurrentStrictNativeSaveRoute:async()=>({pages})},current:()=>live,selectedPage:2,knownDraft:true,hasCurrentFrame:true,protectedSourcePages:[]});
+ const make=pages=>{const doc={hasCurrentStrictNativeSaveRoute:async()=>({pages})};j.doc=doc;return {j,doc,current:()=>live,selectedPage:2,knownDraft:true,hasCurrentFrame:true,protectedSourcePages:[]};};
  const plan=await nativePlan(make([exact,plain]));assert.equal(plan.route,'native');assert.deepEqual(plan.protectedSourcePages,[1]);
  assert.deepEqual(mixedVisualDraftPages({pageCount:2,layout:[],overflow:[1,2].map(page=>({page,source:'x',translation:'中文'})),known:true,cachedPages:[1,2],protectedSourcePages:plan.protectedSourcePages}),[2]);
  assert.deepEqual(mixedNativeOutputIncompletePages({nativeText:[1,2].map(page=>({page,text:''})),body:[[1],[2]].map(()=>[{source:'x',target:'中文'}]),images:[[],[]],layout:[],protectedSourcePages:plan.protectedSourcePages}),[2]);
@@ -99,4 +100,39 @@ test('exact current paired reservation native source page cannot be replaced by 
  assert.match(exportCode,/protectedSourcePages=planned\.protectedSourcePages/u);
  assert.match(exportCode,/!protectedSourcePages\.includes\(mountedDraft\.page\)/u);
  assert.match(exportCode,/mixedCached\.has\(page\)\|\|protectedSourcePages\.includes\(page\)/u);
+});
+
+test('mixed ordinary Save fills only genuinely missing non-native frames before strict export and reports held ordinary pages without rerendering them',async()=>{
+ const app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8'),a=app.indexOf('const mixedCached=new Map()'),b=app.indexOf("observe('native-export-entered')",a);assert.ok(a>=0&&b>a);
+ const s=app.slice(a,b);assert.match(s,/const ordinaryPages=planned&&knownVisualDraft&&strictRoute\?doc.sections.map\(s=>s.p\).filter\(p=>!planned.reuseProtectedPages.includes\(p\)\)/u);
+ assert.match(s,/missingOrdinaryPages=ordinaryPages.filter\(p=>!mixedCached.has\(p\)\)/u);
+ assert.match(s,/pages:missingOrdinaryPages,allowPartial:true/u);
+ assert.match(s,/ordinaryPages.filter\(p=>!mixedReuse\?\.pages.includes\(p\)\)/u);
+ assert.match(s,/throw Error\(/u);
+});
+test('mixed Save declines a known held ordinary page before native export and only renders previously missing ordinary pages',async()=>{
+ const app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8'),a=app.indexOf('async function ordinaryNativePagePlan('),b=app.indexOf('let sopWarmComparison',a);
+ const {currentOrdinarySaveRoute}=await import('../src/mixed-visual-draft-route.mjs');
+ const stage={dataset:{page:'2',ready:'true',imagesReady:'true',updating:'false'}},control={dataset:{}},calls=[];
+ const audit=(page,strict)=>({page,hasStrictIntent:strict,allCurrentTranslatedRowsCovered:false,sourceOnly:true,paintAuthority:false});
+ const doc={fileDigest:'a'.repeat(64),sections:[{p:1},{p:2},{p:3}],renderComparison:true,async hasCurrentStrictNativeSaveRoute(){return {pages:[audit(1,false),audit(2,true),audit(3,false)]}},async export(){calls.push('native-export');throw Error('must not rerender held page in native export');}};
+ const j={doc,sections:[{},{},{}],imageSections:[{lines:[],result:[]},{lines:[],result:[]},{lines:[],result:[]}],repairs:[],bundledDraftRevision:'same',reviewedPackCheck:'draft'};
+ const f1={page:1,current:()=>true},f2={page:2,current:()=>true};
+ const deps={currentOrdinarySaveRoute,createOrdinaryVisualBoundaryCheck,ordinaryArchiveReadOptions:()=>({terms:new Map(),blocked:()=>false}),nativeSplitClipReadings:new WeakMap(),syntheticPublic:false,__LITE__:false,fullSopOffline:false,corrections:[],running:null,halt:null,cancelled:false,nativeSelectionEpoch:1,StaleRenderGenerationError:class extends Error{},reservePdfPreviewForSave:()=>({ready:async()=>true,current:()=>true,release(){}}),currentDocumentExport:(_j,_g,fn)=>fn(()=>true),prepareReviewedDamagedExportCover:()=>null,prepareOrdinaryAdaptivePreviewCover:()=>null,coverageRevision:()=>[],matchMedia:()=>({matches:false}),navigator:{hardwareConcurrency:8,deviceMemory:8},document:{createElement:()=>({})},$:id=>id==='pdf-compare-stage'?stage:id==='pdf-compare-page'?{value:'2'}:control,
+ capturePdfVisualDraftFrameForSave:async({page,reuseOnly})=>{calls.push((reuseOnly?'reuse:':'render:')+page);return page===2?f2:page===1?f1:null;},captureBundledVisualDraftFrameForSave:async({page})=>{calls.push('archive:'+page);return null;},
+ collectVisualDraftFramesInOrder:async({pages,render,current})=>{assert.deepEqual(pages,[3]);await render(3,null,current);return null;},
+ captureOrdinaryMixedNativeReuse:({frames,protectedSourcePages})=>{assert.ok(frames.includes(f1));assert.deepEqual(protectedSourcePages,[2]);return {pages:[1]};}};
+ const run=new Function(...Object.keys(deps),app.slice(a,b)+'return exportResult;')(...Object.values(deps));
+ await assert.rejects(run(j,{doc},()=>true),/第 3 頁.*不再重跑/);
+ assert.deepEqual(calls.filter(x=>x.startsWith('render:')),['render:3']);assert.ok(!calls.includes('native-export'));
+});
+test('native source route audit does not rescan the whole current document for every row in one synchronous phase',async()=>{
+ const app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8'),a=app.indexOf('async function ordinaryNativePagePlan('),b=app.indexOf('// Closed, bounded page timing',a);
+ const {currentOrdinarySaveRoute}=await import('../src/mixed-visual-draft-route.mjs'),{createOrdinaryVisualBoundaryCheck}=await import('../src/ordinary-visual-boundary.mjs');
+ const run=new Function('currentOrdinarySaveRoute','createOrdinaryVisualBoundaryCheck',app.slice(a,b)+'return ordinaryNativePagePlan;')(currentOrdinarySaveRoute,createOrdinaryVisualBoundaryCheck);
+ let checks=0,valid=true;const j={imageSections:[{lines:[],result:[]}]},doc={async hasCurrentStrictNativeSaveRoute({current}){
+  for(let i=0;i<200;i++)assert.equal(current(),true);await Promise.resolve();for(let i=0;i<200;i++)assert.equal(current(),true);return {pages:[{page:1,hasStrictIntent:false,allCurrentTranslatedRowsCovered:false,sourceOnly:true,paintAuthority:false}]};
+ }};j.doc=doc;
+ const result=await run({j,doc,current:()=>{checks++;return valid;},knownDraft:true});assert.equal(result.route,'visual');assert.ok(checks<10,'400 raw owner probes must not perform 400 full document checks');
+ doc.hasCurrentStrictNativeSaveRoute=async({current})=>{assert.ok(current());await Promise.resolve();valid=false;assert.equal(current(),false);return {pages:[]}};assert.equal(await run({j,doc,current:()=>valid,knownDraft:true}),null);
 });

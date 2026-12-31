@@ -10,7 +10,7 @@ import {captureCurrentLocalMultilineReadings} from './pdf-local-multiline-previe
 import {retainedDraftOverridePlan,captureRetainedDamagedSourceDraftPlan} from './retained-draft-local-overrides.mjs';
 import {prepareBundledHistoricalDraftPage} from './public-historical-draft-reading.mjs';
 import {createAdaptivePageWorkController,nativePageWorkCost} from './bounded-page-work.mjs';
-import {runSharedOrdinaryVisualCompletion,inspectOrdinaryVisualPage,ordinaryVisualPartialEvidence,ordinaryVisualStageEvidence,appendOrdinaryVisualStageEvidence,ordinaryRequiredBodyRepairPlan,applyOrdinaryRequiredBodyRepairs,currentRequiredReadingEquivalent} from './ordinary-visual-completion.mjs';
+import {runSharedOrdinaryVisualCompletion,inspectOrdinaryVisualPage,ordinaryVisualPartialEvidence,ordinaryVisualStageEvidence,appendOrdinaryVisualStageEvidence,ordinaryRequiredBodyRepairPlan,applyOrdinaryRequiredBodyRepairs,currentRequiredReadingEquivalent,createOrdinaryVisualBoundaryCheck} from './ordinary-visual-completion.mjs';
 import {resolveOrdinaryArchiveMountRoute,canMountCompletedArchiveBeforeNativeHydration} from './ordinary-archive-mount-route.mjs';
 import {createCurrentOrdinaryArchiveReader,commitCurrentOrdinaryArchiveFrame} from './ordinary-current-archive-reader.mjs';
 import {ordinaryVisualTerminalSummary,ordinaryEarlyMaterializationHold,earlyArchiveSourceHoldReason,restoreEarlyArchiveOnCurrentParser,createCanonicalPublisherCapture} from './ordinary-terminal-page-capture.mjs';
@@ -3290,8 +3290,10 @@ async function currentSourceProtectedPages(j,current){
 }
 async function ordinaryNativePagePlan({j,doc,current,damagedCover,signal,selectedPage,knownDraft,hasCurrentFrame,protectedSourcePages=[]}){
  if(typeof doc.hasCurrentStrictNativeSaveRoute!=='function'||typeof current!=='function'||!current())return null;
- const audit=await doc.hasCurrentStrictNativeSaveRoute({audit:true,current,damagedCover,signal});
- if(!current()||signal?.aborted||!Array.isArray(audit?.pages)||!Array.isArray(protectedSourcePages))return null;
+ const boundary=createOrdinaryVisualBoundaryCheck({cheap:()=>j.doc===doc&&!signal?.aborted,exact:current});
+ if(!boundary?.terminal())return null;
+ const audit=await doc.hasCurrentStrictNativeSaveRoute({audit:true,current:boundary.current,damagedCover,signal});
+ if(!boundary.terminal()||signal?.aborted||!Array.isArray(audit?.pages)||!Array.isArray(protectedSourcePages))return null;
  const images=j.imageSections.map(entry=>entry.lines.some((source,k)=>entry.unresolved?.[k]!==true&&/[A-Za-z]/u.test(source)&&/\p{Script=Han}/u.test(entry.result[k]??'')&&entry.result[k]!==source));
  // Preserve exact source-bound native carrier intents for the existing
  // strict route, never infer a native page from unrelated covered rows.
@@ -3440,7 +3442,28 @@ async function exportResult(j,generation,writeCurrent=()=>generation?.current(),
         if(frame?.current())mixedCached.set(page,frame);
       }
     }
+    // Mixed export does not make ordinary pages native again just because
+    // one original owner truly needs native preservation. Reuse current
+    // pages; fill only missing ordinary pages through the same fast
+    // completion renderer. A known held page must never be tried again by
+    // the unrelated full-document native lane.
+    const ordinaryPages=planned&&knownVisualDraft&&strictRoute?doc.sections.map(s=>s.p).filter(p=>!planned.reuseProtectedPages.includes(p)):[];
+    const missingOrdinaryPages=ordinaryPages.filter(p=>!mixedCached.has(p));
+    if(missingOrdinaryPages.length){
+      observe('visual-draft-frame-collection-entered');
+      const surface=matchMedia('(max-width: 767px)').matches?'mobile':'normal',maximumWorkers=surface==='normal'&&navigator.hardwareConcurrency>=4&&(navigator.deviceMemory??4)>=4?2:1;
+      const collected=await collectVisualDraftFramesInOrder({pageCount:doc.sections.length,pages:missingOrdinaryPages,allowPartial:true,maximumWorkers,current:mixedLive,
+        reuse:()=>null,render:(page,worker,workCurrent)=>capturePdfVisualDraftFrameForSave({job:j,page,reservation,allocate:mixedAllocate,figureRevision:()=>coverageRevision(j),worker,workCurrent,workerObserve:observePageTiming,nativeOrdinaryVisualDraftOverlay:true,...retainedPageInputs(page),cover:prepareOrdinaryAdaptivePreviewCover(j,page,surface),damagedCover:prepareReviewedDamagedExportCover(j,page)}),
+        openWorker:typeof doc.openVisualDraftPageWorker==='function'?workCurrent=>doc.openVisualDraftPageWorker({current:workCurrent}):undefined});
+      if(!mixedLive())throw new StaleRenderGenerationError();
+      for(const f of collected?.frames??[])if(f.current())mixedCached.set(f.page,f);
+    }
     const mixedReuse=!fullSopOffline&&!__LITE__&&planned&&mixedCached.size?captureOrdinaryMixedNativeReuse({job:j,reservation,frames:[...mixedCached.values()],protectedSourcePages:planned.reuseProtectedPages,current:mixedLive}):null;
+    const ordinaryHeldPages=ordinaryPages.filter(p=>!mixedReuse?.pages.includes(p));
+    if(ordinaryHeldPages.length){
+      observe('visual-draft-frame-held');
+      throw Error('第 '+ordinaryHeldPages.join('、')+' 頁原位譯文或圖形來源尚未完整確認；保留目前結果，不再重跑原位排版。');
+    }
     observe('native-export-entered');
     let nullStage=null;const nullStages=new Set(['native-export-null-atomic-current','native-export-null-bom-current','native-export-null-composite-current','native-export-null-display-current','native-export-null-fallback-empty','native-export-null-fallback-stale','native-export-null-fit-current','native-export-null-initial-current','native-export-null-kla-current','native-export-null-legacy-current','native-export-null-pending-current','native-export-null-pending-stale','native-export-null-retry-stale','native-export-null-scoped-current','native-export-null-tel-current','native-export-null-url-current']);
     const genericStages=new Set(['generic-plan-entered','generic-vector-source','generic-document-bind','generic-stamp-page','generic-stamp-owner-bind-held','generic-stamp-legacy-paint-held','generic-stamp-source-raster','generic-stamp-source-raster-held','generic-stamp-fit-held','generic-stamp-group-held','generic-stamp-tile-shape-held','generic-stamp-tile-proof-held','generic-stamp-collector-stage-held','generic-stamp-owner-finish-held','generic-stamp-protected-overlap-held','generic-stamp-exception-held','generic-finalize-entered','generic-collector-freeze','generic-source-prepare','generic-materialize','generic-physical-verify','generic-ledger-seal','generic-join-entered','native-export-fallback-entered']);
