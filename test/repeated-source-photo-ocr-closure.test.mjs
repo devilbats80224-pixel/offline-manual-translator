@@ -5,3 +5,9 @@ test('four exact prior-reviewed original photo pages reject composite native OCR
  const bad=structuredClone(p);bad.images[page-1].lines[0]='foreign';assert.equal(readRecoveredReviewedPreviewPage(bad,page),null);
  }
 });
+test('exact source photo and existing native captions close two metal-etch pages without duplicate OCR',async()=>{
+ for(const[page,n,sha]of [[2,5,'dbf57619cb1a24ea78eb17b62f529d27146179a510486e642df9b8b82aba5d17'],[4,5,'2ce2a8acf4bba6d6adda8dd8ab166facdd8eb16a5bf2064bfcc5214861b928ad']]){
+ const p=packs.find(x=>x.id==='foamtec-35'),q=readRecoveredReviewedPreviewPage(p,page);assert.ok(q);assert.ok(p.images[page-1].imageReview.untranslated>0);assert.equal(q.images.imageReview.labels,0);assert.equal(q.images.imageReview.untranslated,0);assert.equal(q.images.publicImageOcrObservations,undefined);assert.equal(q.record.cameraLiteralClosure.photos.length,n);assert.ok(q.record.cameraLiteralClosure.photos.every(x=>x.changedPixels===0));const prior=readEarlyBundledDraft({sha:p.rawSHA,bytes:p.rawBytes,recipe:p.recipe}),body=prior.body[page-1],image=prior.images[page-1],f=await readBundledCompletedVisualFrame(prior,page,{body,image,geometry:p.nativeSkeleton[page-1].view,current:()=>true});assert.ok(f?.current());assert.equal(f.afterSHA,sha);assert.ok(readVerifiedInstalledVisualArchive(f,{page,body,image}));assert.equal(f.graphicRows.length,0);
+ const bad=structuredClone(p);bad.images[page-1].lines[0]='foreign';assert.equal(readRecoveredReviewedPreviewPage(bad,page),null);
+ }
+});
