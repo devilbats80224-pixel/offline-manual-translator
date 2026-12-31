@@ -3,7 +3,8 @@ import {ordinaryVisualBodyCoverage,inspectOrdinaryVisualPage} from './ordinary-v
 import {createOrdinaryVisualBoundaryCheck} from './ordinary-visual-boundary.mjs';
 import {readOrdinaryArchiveBody} from './ordinary-archive-body.mjs';
 import {equalReviewedFixedBytes} from './native-reviewed-fixed-bytes.mjs';
-import {readBundledCompletedVisualFrame} from './reviewed-results-pack.mjs';
+import {readBundledCompletedVisualFrame,captureVisualDraftLayoutMetadata} from './reviewed-results-pack.mjs';
+export {captureVisualDraftLayoutMetadata} from './reviewed-results-pack.mjs';
 import {renderUnitRevision} from './render-unit-revision.mjs';
 import {readGraphicDraftPreview} from './graphic-draft-preview.mjs';
 import {claimNativeGraphicDisplayFrame} from './native-vector-optical-protection.mjs';
@@ -971,7 +972,7 @@ async function snapshotCurrentVisualDraftFrame({frame,regionSeal,section,body,ed
   if(ordinaryOriginal&&!afterReuse)ordinaryOriginal.after={pixels:new Uint8ClampedArray(afterPixels),png:png.slice(),sha:pngSHA};
   const box=view.viewBox,width=box[2]-box[0],height=box[3]-box[1];
   if(!Number.isFinite(width)||!Number.isFinite(height)||width<=0||height<=0)return null;
-  const seal=png.slice(),originalSeal=originalPNG.slice(),metadata=xs=>Object.freeze((Array.isArray(xs)?xs:[]).map(x=>Object.freeze(Object.fromEntries(['page','kind','state','source','translation','reason','previewOnly','saveVerified'].filter(k=>['string','number','boolean'].includes(typeof x?.[k])).map(k=>[k,x[k]]).concat(['sourceBox','box'].flatMap(k=>Array.isArray(x?.[k])&&x[k].length===4&&x[k].every(Number.isFinite)?[[k,Object.freeze(x[k].slice())]]:[]))))));
+  const seal=png.slice(),originalSeal=originalPNG.slice(),metadata=captureVisualDraftLayoutMetadata;
   // The immutable PNG and row geometry are already captured from the real
   // current frame. Subsequent page work need not hold its large detached
   // canvas; the input generation and byte seal, not a disposed canvas,

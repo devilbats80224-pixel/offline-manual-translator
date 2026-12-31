@@ -470,12 +470,27 @@ function completedFrameRows(f,body,concealedOrdinals=[]){
  // for preview, but never supplies cold direct export row custody.
  return body.lines.every((_,i)=>members.has(i)||concealedOrdinals.includes(i))&&!concealedOrdinals.some(i=>members.has(i))?out:null;
 }
-const metadataKeys=new Set(['page','kind','state','source','translation','reason','previewOnly','saveVerified']);
+// One metadata contract for live snapshots, archive storage and readback.
+// It preserves proved source ownership, not Save or paint authorization.
+const layoutScalarKeys=['page','kind','state','source','translation','reason','previewOnly','saveVerified','blocker','sourceFragmentOnly','sourceRowOrdinal','fragmentIndex','sourceControlRole','tightMask','previewDraft','sourceMaskPixels','semanticApproved'];
+const layoutGeometryKeys=['sourceBox','box','anchor'],metadataKeys=new Set([...layoutScalarKeys,...layoutGeometryKeys]);
+const layoutRect=r=>Array.isArray(r)&&r.length===4&&r.every(Number.isFinite);
+export function captureVisualDraftLayoutMetadata(xs){
+ return Object.freeze((Array.isArray(xs)?xs:[]).map(x=>Object.freeze(Object.fromEntries(layoutScalarKeys.filter(k=>['string','number','boolean'].includes(typeof x?.[k])&&(typeof x[k]!=='number'||Number.isFinite(x[k]))).map(k=>[k,x[k]]).concat(layoutGeometryKeys.flatMap(k=>layoutRect(x?.[k])?[[k,Object.freeze(x[k].slice())]]:[]))))));
+}
+export function validateCompletedVisualLayoutMetadata(layout,page){
+ if(!Array.isArray(layout)||layout.length>8000)return null;
+ for(const r of layout){
+  if(!r||typeof r!=='object'||Array.isArray(r)||Reflect.ownKeys(r).some(k=>!metadataKeys.has(k)||!Object.hasOwn(Object.getOwnPropertyDescriptor(r,k)??{},'value')||(layoutGeometryKeys.includes(k)?!layoutRect(r[k]):!['string','number','boolean'].includes(typeof r[k])||typeof r[k]==='string'&&r[k].length>100000||typeof r[k]==='number'&&!Number.isFinite(r[k])))||r.page!==undefined&&r.page!==page||r.saveVerified===true||typeof r.state==='string'&&/(?:held|unplaced|overflow|untranslated|not-run)/iu.test(r.state))return null;
+  if(['sourceRowOrdinal','fragmentIndex','sourceMaskPixels'].some(k=>r[k]!==undefined&&(!Number.isSafeInteger(r[k])||r[k]<0)))return null;
+  if(r.sourceFragmentOnly===true&&(r.state!=='ocr-image-text-replaced'||r.tightMask!==true||r.previewDraft!==true||r.semanticApproved!==false||r.saveVerified!==false||!Number.isSafeInteger(r.sourceRowOrdinal)||!Number.isSafeInteger(r.fragmentIndex)||!Number.isSafeInteger(r.sourceMaskPixels)||r.sourceMaskPixels<=0||!layoutGeometryKeys.every(k=>layoutRect(r[k])&&r[k][0]<r[k][2]&&r[k][1]<r[k][3])||r.blocker!==undefined))return null;
+ }
+ return captureVisualDraftLayoutMetadata(layout);
+}
 function completedFrameMetadata(f){
  if(f.overflow!==undefined&&(!Array.isArray(f.overflow)||f.overflow.length>0))return null;
- const layout=f.layout??[];
- if(!Array.isArray(layout)||layout.length>8000||layout.some(r=>!r||Reflect.ownKeys(r).some(k=>!metadataKeys.has(k)||!['string','number','boolean'].includes(typeof r[k])||typeof r[k]==='string'&&r[k].length>100000)||r.page!==undefined&&r.page!==f.page||r.saveVerified===true||typeof r.state==='string'&&/(?:held|unplaced|overflow|untranslated|not-run)/iu.test(r.state)))return null;
- return {layout:layout.map(r=>({...r})),overflow:[]};
+ const layout=validateCompletedVisualLayoutMetadata(f.layout??[],f.page);
+ return layout?{layout,overflow:[]}:null;
 }
 // Shared source-only validator. It may inspect caller fixtures for unit
 // tests/publishing, but only the private installed reader can mint a receipt.

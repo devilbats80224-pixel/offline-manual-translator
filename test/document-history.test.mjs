@@ -326,7 +326,8 @@ test('completed visual pages live in one exact history row, preserve only unchan
  const x=doc(2,{status:'draft',body:[1,2].map(p=>({label:'PDF 第 '+p+' 頁',lines:['Source '+p],result:['譯文 '+p]})),images:[1,2].map(p=>({label:'PDF 第 '+p+' 頁 · 圖片辨識待校（無）',lines:[],result:[],imageReview:{images:0,labels:0,uncertain:0,untranslated:0}}))});
  const nativeSkeleton=x.body.map((r,i)=>({p:i+1,label:r.label,view:geometry,units:r.lines.map(text=>({orig:text,text,boxes:[]}))}));
  const pack={rawSHA:x.fileDigest,rawBytes:1024,recipe:x.recipe,pages:2,body:x.body,images:x.images,nativeSkeleton,nativeSkeletonSHA:sha(JSON.stringify(nativeSkeleton))};
- const captures=await Promise.all([1,2].map(page=>createBundledCompletedVisualFrameRecord({pack,page,geometry,width:1,height:1,before:png(255),after:png(130+page),rows:[{rowId:0,source:x.body[page-1].lines[0],translation:x.body[page-1].result[0],memberOrdinals:[0],boxes:[[0,0,1,1]]}],captureRecipe:x.recipe,packageSHA:null,localCapture:true})));
+ const placedFragment={page:2,state:'ocr-image-text-replaced',source:'Accept',translation:'確認',sourceFragmentOnly:true,sourceRowOrdinal:0,fragmentIndex:0,sourceBox:[0,0,0.2,0.2],anchor:[0,0,1,1],box:[0,0,0.5,0.3],tightMask:true,previewDraft:true,sourceMaskPixels:1,semanticApproved:false,saveVerified:false};
+ const captures=await Promise.all([1,2].map(page=>createBundledCompletedVisualFrameRecord({pack,page,geometry,width:1,height:1,before:png(255),after:png(130+page),layout:page===2?[placedFragment]:[],rows:[{rowId:0,source:x.body[page-1].lines[0],translation:x.body[page-1].result[0],memberOrdinals:[0],boxes:[[0,0,1,1]]}],captureRecipe:x.recipe,packageSHA:null,localCapture:true})));
  assert.ok(captures.every(Boolean));
  let storage=store(),h=storage.open(),{generation}=await h.snapshot();
  let valid=true;

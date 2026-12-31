@@ -165,3 +165,9 @@ test('six installed real Fo13 page snapshots compose once per current page, pres
   all[0].png[10]^=1;assert.equal(await composeCurrentVisualDraftPdf({...args,frames:all}),null);all[0].png[10]^=1;assert.equal(all[0].current(),false);
  }finally{reservation.release();}
 });
+
+test('complete visual archive keeps source-owner metadata from the captured frame, not native Save authority',async()=>{
+ const label={page,state:'ocr-image-text-replaced',source:'Accept',translation:'確認',sourceFragmentOnly:true,sourceRowOrdinal:1,fragmentIndex:0,sourceControlRole:'enabled-toolbar-control',sourceBox:[1,1,3,2],anchor:[0,0,10,8],box:[1,1,5,2],tightMask:true,previewDraft:true,sourceMaskPixels:3,semanticApproved:false,saveVerified:false};
+ const local=await createBundledCompletedVisualFrameRecord({...args,layout:[label]});assert.ok(local,'the source-only layout snapshot may be retained');assert.deepEqual(validateCompletedVisualFrameRecord(local,p).layout,[label]);assert.equal(local.paintAuthority,false);assert.equal(local.saveAuthority,false);
+ for(const bad of [{...label,saveVerified:true},{...label,semanticApproved:true},{...label,anchor:[1,2,3]},{...label,sourceRowOrdinal:-1},{...label,sourceMaskPixels:0},{...label,state:'image-caption-unplaced'}])assert.equal(await createBundledCompletedVisualFrameRecord({...args,layout:[bad]}),null);
+});

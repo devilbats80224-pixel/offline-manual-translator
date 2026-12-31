@@ -2,7 +2,7 @@ import {projectOrdinaryArchiveBody,readOrdinaryArchiveBodyForStore,readOrdinaryA
 import {historyAssociationEvidence,historyAssociationTargetsMatch,liveWholeHistoryEvidenceCurrent} from './translation-time-association.mjs';
 import {packRepeat,inflateRepeat,repeatKey} from './repeat-cache.mjs';
 import {readReceipt} from './workspace.mjs';
-import {completedVisualFrameGeometry,completedVisualFrameReadingStamp,validateCompletedVisualFrameRecord} from './reviewed-results-pack.mjs';
+import {completedVisualFrameGeometry,completedVisualFrameReadingStamp,validateCompletedVisualFrameRecord,validateCompletedVisualLayoutMetadata} from './reviewed-results-pack.mjs';
 import {boundedSourceSHA256} from './bounded-source-sha.mjs';
 import {repairNotes} from './region-repair.mjs';
 export const documentHistoryName='paperflow-document-history-v1',legacyDocumentHistoryKey=repeatKey;
@@ -126,7 +126,7 @@ function archiveRecordMetadata(record,row,projection){
   seen.add(r.rowId);r.memberOrdinals.forEach(i=>ordinals.add(i));
  }
  if(readOrdinaryArchiveProjectedGroups(body)?.some(g=>!(record.rows??[]).some(r=>r.rowId===g.ordinals[0]&&ordinaryArchiveFrameRowMatches(body,r)&&JSON.stringify(r.memberOrdinals)===JSON.stringify(g.ordinals))))return false;
- for(const r of record.layout??[])if(!r||Reflect.ownKeys(r).some(k=>!['page','kind','state','source','translation','reason','previewOnly','saveVerified'].includes(k)||!['string','number','boolean'].includes(typeof r[k]))||r.page!==undefined&&r.page!==record.page||r.saveVerified===true)return false;
+ if(!validateCompletedVisualLayoutMetadata(record.layout??[],record.page))return false;
  return true;
 }
 // Portable restore transports exact sparse archives but never trusts them
