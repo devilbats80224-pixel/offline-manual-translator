@@ -25,7 +25,7 @@ const operationalPolarity=(s,zh)=>[...s.matchAll(zh?
  /\b(?:do\s+not|never|must\s+not|shall\s+not|should\s+not|need\s+not|no\s+need\s+to|not\s+able\s+to|cannot|can['’]t)\b/giu)].length;
 const directionRoles=(s,zh)=>{
  const re=zh? /逆時針|順時針|向左|往左|向右|往右|向內|往內|向外|往外|(?:由|從|自)上(?:往|而|到|至|向)下|向上|往上|向下|往下|(?:由|從|自)後(?:往|而|向|到|至)前/gu:
- /\b(?:counter[ -]?clockwise|anti[ -]?clockwise|clockwise|(?:move|turn|slide|push|pull)\s+(?:to\s+the\s+)?(?:left|right)|inwards?|outwards?|upwards?|downwards?|top[- ]\s*(?:to[- ]\s*(?:bottom|bo�om|down)|down)|back[- ](?:to[- ])?front|(?:slide\s+(?:[A-Za-z0-9-]+[®™]?\s+){1,5}down\s+into|scrub\s+down\s+into|work(?:ing)?\s+from\s+(?:the\s+)?highest\s+point\s+down)|(?:lift(?:ing)?|lower(?:ing)?|tilt(?:ing)?|turn(?:ing)?|rotat(?:e|ing)|mov(?:e|ing)|scroll(?:ing)?)\s+(?:the\s+)?(?:[A-Za-z]+\s+){0,3}(?:straight\s+)?(?:up|down))\b/giu;
+ /\b(?:counter[ -]?clockwise|anti[ -]?clockwise|clockwise|(?:move|turn|slide|push|pull)\s+(?:to\s+the\s+)?(?:left|right)|inwards?|outwards?|upwards?|downwards?|top[- ]\s*(?:to[- ]\s*(?:bottom|bo�om|down)|down)|back[- ](?:to[- ])?front|(?:slide\s+(?:[A-Za-z0-9-]+[®™]?\s+){1,5}down\s+into|scrub\s+down\s+into|work(?:ing)?\s+from\s+(?:the\s+)?highest\s+point\s+down)|(?:lift(?:ing)?(?!\s+ring\s+wipe[- ]down\b)|lower(?:ing)?|tilt(?:ing)?|turn(?:ing)?|rotat(?:e|ing)|mov(?:e|ing)|scroll(?:ing)?)\s+(?:the\s+)?(?:[A-Za-z]+\s+){0,3}(?:straight\s+)?(?:up|down))\b/giu;
  return Array.from(s.matchAll(re),m=>{
  const x=m[0].toLowerCase();
  if(/逆時針|counter|anti/u.test(x))return 'ccw';if(/順時針|clockwise/u.test(x))return 'cw';
@@ -165,8 +165,8 @@ function completedWhenAfterCondition(source,target){
 const noLongerAbility=/\b(?:no\s+longer\s+(?:is|are|was|were)\s+able\s+to|(?:is|are|was|were)\s+no\s+longer\s+able\s+to)\b/giu;
 function noLongerAbilityRole(source,target){
  const sourceHits=[...source.matchAll(noLongerAbility)];if(!sourceHits.length)return 0;
- const explicit=/(?:再也(?:無法|未能|不能)|(?:無法|未能|不能)再|已(?:經)?(?:無法|未能|不能))/gu;
- const targetHits=[...target.matchAll(/(?:再也(?:無法|未能|不能)|(?:無法|未能|不能)再|已(?:經)?(?:無法|未能|不能)|無法|未能|不能)/gu)];
+ const explicit=/(?:再也(?:無法|未能|不能)|(?:無法|未能|不能)再|已(?:經)?(?:無法|未能|不能)|不再)/gu;
+ const targetHits=[...target.matchAll(/(?:再也(?:無法|未能|不能)|(?:無法|未能|不能)再|已(?:經)?(?:無法|未能|不能)|無法|未能|不能|不再)/gu)];
  if(targetHits.length!==sourceHits.length)return -1;
  for(const [i,hit]of sourceHits.entries()){
   const t=targetHits[i],sourcePrefix=source.slice(0,hit.index),targetPrefix=target.slice(0,t.index);
@@ -181,7 +181,10 @@ function noLongerAbilityRole(source,target){
   const fromChamber=/^\s*remove\b[^.;!?]*\bfrom\s+(?:the\s+)?chamber\b/iu.test(sourceTail);
   const directRemoval=/^[ \t]*(?:去除|清除|移除|除去)/u;
   const chamberRemoval=/^[ \t]*(?:從腔室(?:內|中)?[ \t]*(?:去除|清除|移除|除去)|(?:去除|清除|移除|除去)[ \t]*腔室(?:內|中|的))/u;
-  if(fromChamber?!chamberRemoval.test(targetTail):!directRemoval.test(targetTail))return -1;
+  const wipeRemoval=/^[ \t]*(?:從腔室(?:內|中)?[ \t]*)?(?:擦下|擦除|擦掉)/u;
+  const explicitWipe=/\b(?:wi(?:pe|ping|pes)|MiraWIPE)\b/iu.test(sourcePrefix)&&/^\s*remove\s+process\s+film\b/iu.test(sourceTail);
+  if(t[0]==='不再'&&!(beforeUntil&&explicitWipe&&fromChamber))return -1;
+  if(fromChamber?!chamberRemoval.test(targetTail)&&!(explicitWipe&&/^\s*從腔室/u.test(targetTail)&&wipeRemoval.test(targetTail)):!directRemoval.test(targetTail)&&!(explicitWipe&&wipeRemoval.test(targetTail)))return -1;
  }
  return sourceHits.length;
 }
@@ -371,8 +374,18 @@ function naturalMaintenanceConditions(source,target){
  // Completion and just-before closure are two roles, never alternatives.
  pair(/^when entire buffer PM is completed and just before the buffer lid is closed,/iu,
  /^(?:Buffer|緩衝腔)\s*(?:全部|整個|完整)\s*(?:PM|保養)\s*完成後[，,]\s*在?(?:關閉|蓋上)\s*(?:Buffer|緩衝腔)\s*(?:上蓋|蓋板)前[，,]/u,'temporal',/(?:關閉|蓋上)\s*(?:Buffer|緩衝腔)\s*(?:上蓋|蓋板)(?:之?後|以後)|尚未完成/u);
+ // The moisture requirement prohibits dripping, not all wetting.
+ const moisture=/\bensure (?:the )?items are only lightly dampened and not dripping with DI water\b/iu;
+ if(moisture.test(source)){
+  const match=target.match(/(?:只|僅)(?:要|需)?(?:微濕|稍微沾濕)[，,；]?\s*(?:不得|不可|勿|不要|切勿)滴(?:去離子)?水/u);
+  if(!match)result.invalid=true;else result.polarity+=operationalPolarity(match[0],true);
+ }
+ // A relative clause restricts optional additional parts to those already
+ // processed in the existing procedure, not all parts.
+ pair(/\badditional parts if normally scrubbed using your current procedure\b/iu,
+ /(?:現行|既有|目前的)程序(?:通常|平常)(?:也)?(?:會|須|需)?刷洗的其他(?:零件|部件)/u,'conditional',/任何其他(?:零件|部件)|全部其他(?:零件|部件)/u);
  // A key point not to let wet deposition dry is a prohibition in Chinese.
- pair(/\b(?:key point is to not let|do not let) the wet deposition dry onto the chamber wall\b/iu,
+ pair(/\b(?:key point is (?:to not|not to) let|do not let) the wet deposition dry onto the chamber wall\b/iu,
  /(?:不得|不可|不要|切勿)讓(?:濕潤的|還濕的|未乾的)沉積物乾(?:在|附著於)腔室(?:內)?壁/u,'polarity',/(?:允許|可以)(?:讓)?濕潤的沉積物乾/u);
  // do not let was already counted by the generic polarity scanner.
  if(/\bdo not let the wet deposition dry onto the chamber wall\b/iu.test(source)&&/(?:不得|不可|不要|切勿)讓(?:濕潤的|還濕的|未乾的)沉積物乾/u.test(target))result.polarity--;
@@ -477,6 +490,14 @@ function exactNaturalOperationalRoles(source,target){
   if(excluded.length!==1){result.invalid=true;return result;}
   result.polarity+=1;
  }
+ // The condition of a component never previously removed and cleaned
+ // is preserved by 從未; demanding an extra 前 would change natural wording.
+ paired(/\bif (?:the )?lift ring has not been removed and cleaned before\b/iu,
+ /(?:若|如果|倘若)升降環(?:（Lift Ring）|\s*\(Lift Ring\))?(?:從未|未曾|尚未)拆下(?:並|再)?清潔/u,'before');
+ // A completed scrub on the same named lift ring is a prerequisite, not
+ // simultaneous handling. Do not give temporal credit to 完成前.
+ paired(/^when scrub of (?:the )?lift ring is complete,\s*[^,]/iu,
+ /^升降環(?:（Lift Ring）|\s*\(Lift Ring\))?刷洗(?:完畢|完成)後[，,]/u,'temporal');
  // Repeated deposition every measured 1um is a temporal trigger, not an
  // inclusive maximum or one isolated cleaning. Whole numeric invariants
  // separately retain strict comparison and every repeated quantity.
@@ -505,9 +526,10 @@ export function conditionScreen(source,target,adjacent=null){
  // polarity count and require the corresponding inability wording only
  // when this exact English role is present; other sources retain old rules.
  const ceased=noLongerAbilityRole(source,target);if(ceased<0)return false;
- const fit=[...source.matchAll(physicalFitInability)].length,inability=[...source.matchAll(/\bnot\s+able\s+to\b/giu)].length+ceased,aliases=inability+fit?[...target.matchAll(/未能|不能/gu)].length:0;
+ const ceasedIdioms=ceased?[...target.matchAll(/不再(?=[ \t]*(?:從腔室(?:內|中)?[ \t]*)?(?:擦下|擦除|擦掉|去除|清除|移除|除去))/gu)].length:0;
+ const fit=[...source.matchAll(physicalFitInability)].length,inability=[...source.matchAll(/\bnot\s+able\s+to\b/giu)].length+ceased,aliases=(inability+fit?[...target.matchAll(/未能|不能/gu)].length:0)+ceasedIdioms;
  if(fit&&[...target.matchAll(/(?:無法|未能|不能)[ \t]*(?:進入|穿過|放入|置入|裝入|嵌入)/gu)].length<fit)return false;
- if(inability+fit&&[...target.matchAll(/無法|未能|不能/gu)].length<inability+fit)return false;
+ if(inability+fit&&[...target.matchAll(/無法|未能|不能/gu)].length+ceasedIdioms<inability+fit)return false;
  const preference=conditionalNoVariationPreference(source,target),absentBarcode=conditionalAbsentPrintedBarcode(source,target);if(preference<0||absentBarcode<0)return false;
  const noConditioning=exactNoRecoveryConditioning(source,target);if(noConditioning<0)return false;
  const eliminatedUse=exactEliminatedMaterialUse(source,target);if(eliminatedUse<0)return false;
