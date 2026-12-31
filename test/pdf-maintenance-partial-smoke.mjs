@@ -50,10 +50,12 @@ try {
  await expect(p.locator('#results')).toContainText('用去離子水沖洗遮罩。');
  await p.waitForFunction(()=>!!JSON.parse(localStorage.getItem('paperflow.private-repeat.v1')||'{}').rows?.find(r=>r.pageProof?.keys?.length===4),null,{timeout:15000});
  await p.locator('#pdf-compare-page').selectOption('4');await ready();
- const exportInk=async pageNumber=>{
+ let exportCall=0;const exportInk=async pageNumber=>{
+  const call=++exportCall;
   const event=p.waitForEvent('download',{timeout:25000});
   await p.locator('#save').click();
-  const pdf=await PDFDocument.load(await readFile(await (await event).path()));
+  const download=await event.catch(async error=>{const state=await p.evaluate(()=>({stage:document.querySelector('#save')?.dataset.exportStage,failure:document.querySelector('#save')?.dataset.exportFailure,status:document.querySelector('#status')?.textContent,heldPages:JSON.parse(document.querySelector('#count')?.dataset.ordinaryVisualPageEvidence??'[]').filter(x=>x.bodyUnresolved?.length||x.bodyTranslationMissing?.length||x.bodyReadingHeld?.length||x.imageReviewHeld).map(x=>({page:x.page,bodyUnresolved:x.bodyUnresolved,bodyTranslationMissing:x.bodyTranslationMissing,bodyReadingHeld:x.bodyReadingHeld,imageReviewHeld:x.imageReviewHeld}))}));console.error('Exact Save attempt '+call+' (requested page '+pageNumber+'): '+JSON.stringify(state));throw error;});
+  const pdf=await PDFDocument.load(await readFile(await download.path()));
   const nodes=pdf.getPage(pageNumber-1).node.Resources().lookupMaybe(PDFName.of('XObject'),PDFDict);
   return (nodes?.entries()??[]).map(([,ref])=>createHash('sha256').update(pdf.context.lookup(ref).getContents()).digest('hex'));
  };
