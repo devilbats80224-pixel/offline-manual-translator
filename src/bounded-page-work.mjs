@@ -6,15 +6,15 @@ const DEFAULT_COST=Object.freeze({bytes:64*MiB,work:1,known:false,decodedBytes:0
 const safePositive=n=>Number.isFinite(n)&&n>0;
 const safeCost=c=>c&&safePositive(c.bytes)&&safePositive(c.work)&&typeof c.known==='boolean'?c:DEFAULT_COST;
 const maxNativeWidth=6;
-function resourceLimits({pages,bytes,cores,memory,maxWidth=maxNativeWidth,capacityKind='page'}={}){
+function resourceLimits({pages,bytes,cores,memory,maxWidth,capacityKind='page'}={}){
  const vector=capacityKind==='owner-vector',shared=capacityKind==='shared-visual'||capacityKind==='document'; // one serialized model transport, not additional model workers
- const valid=Number.isSafeInteger(pages)&&pages>=1&&safePositive(bytes),cap=Number.isSafeInteger(maxWidth)&&maxWidth>=1?Math.min(vector?8:maxNativeWidth,maxWidth):1;
- const known=safePositive(memory),cpu=Number.isFinite(cores)?Math.max(1,Math.floor(cores/(vector?1:2))):1;
+ const valid=Number.isSafeInteger(pages)&&pages>=1&&safePositive(bytes),nativeCap=shared?Infinity:vector?8:maxNativeWidth,cap=maxWidth===undefined?nativeCap:Number.isSafeInteger(maxWidth)&&maxWidth>=1?Math.min(nativeCap,maxWidth):1;
+ const known=safePositive(memory),cpu=Number.isFinite(cores)?Math.max(1,Math.floor(cores/(vector||shared?1:2))):1;
  // Reserve source/parser copies on the same device, but do not classify an
  // entire PDF as the per-page active working set. Actual page costs below
  // account for text, boxes and potential decoded raster resources.
  const reserve=valid?bytes*3:Infinity,budget=known?Math.max(0,memory*GiB*(capacityKind==='document'?.10:.12)-reserve):Math.max(0,192*MiB-reserve);
- const ceiling=valid&&cpu>=2&&(!known||memory>=4)?Math.max(1,Math.min(pages,cap,cpu,known?(vector?8:maxNativeWidth):shared?Math.min(maxNativeWidth,Math.floor(budget/(48*MiB))):2)):1;
+ const ceiling=valid&&cpu>=2&&(!known||memory>=4)?Math.max(1,Math.min(pages,cap,cpu,known?nativeCap:shared?Math.floor(budget/(48*MiB)):2)):1;
  return {known,budget,ceiling};
 }
 export function chooseNativePagePreparationWidth(options={}){
@@ -59,7 +59,9 @@ const loopDelay=async()=>{const start=clock();await new Promise(r=>setTimeout(r,
 const abortError=()=>new DOMException('已暫停','AbortError');
 export function createAdaptivePageWorkController(options={}){
  const {known,budget,ceiling}=resourceLimits(options),signal=options.signal,now=options.now??clock,sample=options.sampleLoopDelay??loopDelay,pressure=options.readPressure??readBrowserPagePressure;
- let width=known?Math.min(2,chooseNativePagePreparationWidth(options)):1,good=0,cooldown=0,baseline=null,stopped=false;
+ const shared=options.capacityKind==='shared-visual'||options.capacityKind==='document';
+ const initial=shared?Math.max(1,Math.floor((Number.isFinite(options.cores)?options.cores:1)/2)):2;
+ let width=known?Math.min(initial,chooseNativePagePreparationWidth(options)):1,good=0,cooldown=0,baseline=null,stopped=false;
  const stop=()=>{stopped=true;width=1;good=0;};
  const current=()=>{if(stopped||signal?.aborted){stop();return false;}return true;};
  const pressured=()=>{try{return pressure()===true;}catch{return true;}};

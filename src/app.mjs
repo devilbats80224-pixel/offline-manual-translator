@@ -1002,7 +1002,7 @@ async function drainSharedOrdinaryVisualCompletion(){
  const live=()=>sharedOrdinaryVisualRun===run&&!controller.signal.aborted&&!cancelled&&(!loading||ordinaryMultiFileAdmission)&&activeNativeUiRenderTicket===null&&!pdfPreviewSaveReserved();
  const prepared=new Map(),preparing=new Map(),failed=new Set();
  run.promise=(async()=>{
-  const resources=createAdaptivePageWorkController({pages:jobs.reduce((n,j)=>n+(j.doc?.sections?.length??j.earlyDraft?.prior.body.length??0),0),bytes:jobs.reduce((n,j)=>n+j.file.size,0),cores:navigator.hardwareConcurrency,memory:navigator.deviceMemory,maxWidth:6,capacityKind:'shared-visual',signal:controller.signal});
+  const resources=createAdaptivePageWorkController({pages:jobs.reduce((n,j)=>n+(j.doc?.sections?.length??j.earlyDraft?.prior.body.length??0),0),bytes:jobs.reduce((n,j)=>n+j.file.size,0),cores:navigator.hardwareConcurrency,memory:navigator.deviceMemory,capacityKind:'shared-visual',signal:controller.signal});
   const admit=()=>{
    if(run.pauseForSave)return;
    for(const [j,e] of prepared)if(!e.stable()){if(e.q.run===run)e.q.run=null;prepared.delete(j);}
@@ -5883,7 +5883,9 @@ async function translateJobs(selection=jobs,{focusPage=0,bodyFigurePrefetch=null
       const focus=focusPage?sopFocusPageSpan(focusPage,j.doc.sections.length):null;
       if(focusPage&&(!focus||!fullSopOffline||selection.length!==1))throw Error('不適用指定頁處理');
       const stopAt=focus?.stop??(one?Math.min(j.sections.length+1,j.doc.sections.length):j.doc.sections.length);
-      const resourceOptions={pages:stopAt-(focus?.start??j.sections.length),bytes:j.file.size,cores:navigator.hardwareConcurrency,memory:navigator.deviceMemory,maxWidth:multi?1:undefined,signal};
+      const documentSlots=multi?Math.max(1,Math.min(pending.length,documentWorkWidth(documentResourceOptions(pending)))):1;
+      const availableCores=Math.max(1,Math.floor((navigator.hardwareConcurrency??1)/documentSlots)),availableMemory=Number.isFinite(navigator.deviceMemory)?navigator.deviceMemory/documentSlots:undefined;
+      const resourceOptions={pages:stopAt-(focus?.start??j.sections.length),bytes:j.file.size,cores:availableCores,memory:availableMemory,capacityKind:'document',signal};
       const relationScheduler=createAdaptivePageWorkController(resourceOptions),bodyScheduler=createAdaptivePageWorkController(resourceOptions),costCache=new Map();
       // Scheduling reservation from actual native page/figure metadata only.
       // Device type never selects the page width; local model-worker custody

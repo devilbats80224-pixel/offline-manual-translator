@@ -8,7 +8,7 @@ export function documentWorkWidth({cores,memory,bytes=0,readPressure=readBrowser
  let pressure=true;try{pressure=readPressure()===true;}catch{}if(pressure)return 1;
  const known=Number.isFinite(memory)&&memory>0,budget=(known?memory*GiB*.10:192*MiB)-bytes*3;
  if(known&&memory<4)return 1;
- return Math.max(1,Math.min(6,Math.floor(cores/2),Math.floor(budget/(64*MiB))));
+ return Math.max(1,Math.min(Math.floor(cores),Math.floor(budget/(64*MiB))));
 }
 const estimateDocument=d=>{
  const file=d?.file??d,size=Number(file?.size)||0,base=32*MiB+size*3;

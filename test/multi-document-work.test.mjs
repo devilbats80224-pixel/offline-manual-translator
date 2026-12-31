@@ -2,11 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {runDocumentWork,createSharedModelDispatch} from '../src/multi-document-work.mjs';
 const defer=()=>{let resolve;const promise=new Promise(r=>resolve=r);return {promise,resolve};};
-test('two distinct documents genuinely overlap, settle independently, and respect memory pressure',async()=>{
+test('three distinct documents use available capacity, settle independently, and respect memory pressure',async()=>{
  const a=defer(),b=defer(),started=[],ended=[];
  const docs=[{size:1024,type:'pdf'},{size:1024,type:'docx'},{size:1024,type:'txt'}];
  const run=runDocumentWork(docs,{cores:8,memory:8,bytes:3*1024,readPressure:()=>false,sampleLoopDelay:async()=>0,work:async(d,i)=>{started.push(i);if(i===0)await a.promise;if(i===1)await b.promise;ended.push(i);return d.type;}});
- await new Promise(r=>setTimeout(r,0));assert.deepEqual(started,[0,1]);b.resolve();await new Promise(r=>setTimeout(r,0));assert.deepEqual(ended,[1,2]);a.resolve();assert.deepEqual(await run,['pdf','docx','txt']);
+ await new Promise(r=>setTimeout(r,0));assert.deepEqual(started,[0,1,2]);assert.deepEqual(ended,[2]);b.resolve();await new Promise(r=>setTimeout(r,0));assert.deepEqual(ended,[2,1]);a.resolve();assert.deepEqual(await run,['pdf','docx','txt']);
  let active=0,max=0;await runDocumentWork(docs,{cores:8,memory:8,bytes:3072,readPressure:()=>true,work:async()=>{max=Math.max(max,++active);await Promise.resolve();active--;}});assert.equal(max,1);
 });
 test('shared model transport never overlaps and failures cannot bleed into a later document',async()=>{

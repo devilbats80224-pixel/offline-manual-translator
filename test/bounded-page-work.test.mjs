@@ -39,3 +39,9 @@ test('adaptive source extraction publishes the selected first ready page without
  const c=createAdaptivePageWorkController({pages:3,bytes:4e6,cores:8,memory:8,readPressure:()=>false,sampleLoopDelay:async()=>0});let release;const held=new Promise(r=>release=r),opened=[];const iterator=boundedOrderedPageWork({first:1,last:3,controller:c,costAt:()=>light,prepare:async p=>{opened.push(p);if(p===2)await held;return p;}});
  try{const ready=await iterator.next();assert.equal(ready.value.page,1);assert.deepEqual(opened,[1,2]);release();assert.equal((await iterator.next()).value.page,2);assert.equal((await iterator.next()).value.page,3);assert.equal((await iterator.next()).done,true);}finally{release();await iterator.return();}
 });
+test('shared page and document queues start from available device resources rather than fixed two slots',async()=>{
+ const base={pages:100,bytes:20e6,cores:10,memory:8,readPressure:()=>false,sampleLoopDelay:async()=>0};
+ for(const capacityKind of ['shared-visual','document']){const c=createAdaptivePageWorkController({...base,capacityKind});const count=c.available({first:0,last:99,costAt:()=>light});assert.ok(count>=5);assert.ok(c.snapshot().ceiling>=count);const reduced=createAdaptivePageWorkController({...base,capacityKind,readPressure:()=>true});assert.ok(reduced.available({first:0,last:99,costAt:()=>light})<count);}
+ const unknown=createAdaptivePageWorkController({...base,capacityKind:'shared-visual',memory:undefined});assert.equal(unknown.available({first:0,last:99,costAt:()=>light}),1);
+ const powerful=createAdaptivePageWorkController({...base,capacityKind:'shared-visual',cores:24,memory:32});assert.ok(powerful.snapshot().ceiling>6);assert.ok(powerful.available({first:0,last:99,costAt:()=>light})>6);
+});
