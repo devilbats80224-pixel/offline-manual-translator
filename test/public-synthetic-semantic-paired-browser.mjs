@@ -1,3 +1,4 @@
+import {navigateToFixtureReady} from './fixture-ready-navigation.mjs';
 import {classifySyntheticPairFailure} from './public-synthetic-process-diagnostic.mjs';
 import {openUtility,setTestWorkflowProfile} from './open-advanced.mjs';
 // Actual built public candidate, invented fixture only. No owner DB, real
@@ -41,7 +42,7 @@ try{
  });
  stage='actual-launch-page';const p=ctx.pages()[0]??await ctx.newPage();ctx.on('close',()=>record('context-close'));p.on('close',()=>record('page-close'));p.on('crash',()=>record('page-crash'));p.on('pageerror',e=>record('page-error-'+(['TypeError','ReferenceError','SyntaxError','Error','DOMException'].includes(e.name)?e.name:'other')));
  p.on('console',m=>{const x=m.text();if(/^PUBLIC_SYNTHETIC_TRACE (?:parent|child) (?:send|receive) sop:(?:public-synthetic-(?:ready|intent|proof|scope|bitmap|accepted|output|output-current)|full-open):v1$/u.test(x))record(x);else if(m.type()==='error')record('console-error');});
- stage='actual-launch-navigation';await p.goto(origin+'/sop-browser/');let prompts=0;const promptTypes=[];p.on('dialog',async d=>{const m=d.message();assert(m.includes('Invented'));prompts++;promptTypes.push(m.includes('native-intent')?'intent':m.includes('reviewer-scope')?'scope':'fixture');await d.accept();});
+ stage='actual-launch-navigation';await navigateToFixtureReady(p,origin+'/sop-browser/',()=>Boolean(document.getElementById('public-synthetic-full')&&document.getElementById('file')));let prompts=0;const promptTypes=[];p.on('dialog',async d=>{const m=d.message();assert(m.includes('Invented'));prompts++;promptTypes.push(m.includes('native-intent')?'intent':m.includes('reviewer-scope')?'scope':'fixture');await d.accept();});
  stage='actual-foreign-rejected';await p.locator('#file').setInputFiles({name:'invented-foreign.pdf',mimeType:'application/pdf',buffer:await make(true)});
  await p.waitForFunction(()=>document.getElementById('status').textContent.includes('Synthetic fixture held'),null,{timeout:20000});assert.equal(prompts,0);assert.ok(await p.locator('#go').isDisabled());const remove=p.getByRole('button',{name:'移除 invented-foreign.pdf'});await remove.click();
  stage='actual-parent-intake';await p.locator('#file').setInputFiles({name:'invented-public-fixture.pdf',mimeType:'application/pdf',buffer:bytes});const go=p.locator('#go');await go.waitFor({state:'visible',timeout:20000});assert.ok(await go.isEnabled());await go.click();

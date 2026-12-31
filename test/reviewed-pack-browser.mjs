@@ -1,3 +1,4 @@
+import {navigateToFixtureReady} from './fixture-ready-navigation.mjs';
 import {openUtility,setTestWorkflowState} from './open-advanced.mjs';
 import {contextualSeedCount,verifyContextualBackfillBoot} from './contextual-backfill-browser-proof.mjs';
 import assert from 'node:assert/strict';
@@ -109,8 +110,7 @@ try {
   const b=await (shared?shared.acquire(name,open):open());
   try{
    const producerContext=await b.newContext({serviceWorkers:'block'});
-   const producer=await producerContext.newPage();await producer.goto(url+'probe');
-   await producer.waitForFunction(()=>Boolean(window.inspectFixture));
+   const producer=await producerContext.newPage();await navigateToFixtureReady(producer,url+'probe',()=>Boolean(window.inspectFixture));
    const proof=await producer.evaluate(({bytes,allowOcr})=>window.inspectFixture(bytes,allowOcr),{bytes:[...orig],allowOcr:fullOcr});await producerContext.close();
    const fixed=protectedMode||partialMode||conflictMode?proof:atlasMode?atlasReference:rasterPack?{...reference,visual:[reference.visual[0],'d3debbb428c09218b2fcdaf99e84ca4d64fe979e165a8721332513c561086a3e']}:reference;
    assert.deepEqual(proof,fixed,name+' must use the same fixed pack');
