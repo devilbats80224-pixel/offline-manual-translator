@@ -23,3 +23,13 @@ test('cool-ring caption is corrected in real archive while the cropped badge and
  assert.ok(f?.current());assert.equal(f.afterSHA,'09841bf5dd2a038bc2bc69f793f6db8d71fa2827ea9f95b328fc2bf90616121f');assert.ok(readVerifiedInstalledVisualArchive(f,{page,body,image}));
  const bad=structuredClone(p);bad.images[page-1].lines[1]='300';assert.equal(readRecoveredReviewedPreviewPage(bad,page),null);
 });
+test('equipment identifier in chamber model field preserves exact original model spelling',()=>{
+ const [s,t,ctx]=fixture('foamtec-29',1,9);
+ assert.equal(projectRequiredTerminology(s,t,null,ctx),'LAM 9400');
+ assert.equal(projectRequiredTerminology(s,t,{userKeys:new Set(['LAM'])},ctx),t);
+});
+test('LAM cover keeps both actual FEB dates and original model, without creating a translated date or losing any logo reading',async()=>{
+ const p=packs.find(x=>x.id==='foamtec-29'),page=1,q=readRecoveredReviewedPreviewPage(p,page);assert.ok(q);assert.equal(q.body.result[9],'LAM 9400');assert.equal(q.body.result[23],'微粒減少－表現改善');assert.equal(q.images.imageReview.labels,3);assert.deepEqual(q.record.retainedGraphicCamera.marks.map(m=>m.literal),['FEB 28 2007','FEB 28 2007']);assert.ok(q.record.retainedGraphicCamera.marks.every(m=>m.sourceStampRGBASHA===m.afterStampRGBASHA&&m.sourcePhotoRGBASHA===m.afterPhotoRGBASHA));assert.ok(!q.images.lines.some(x=>/FEG|FEB/u.test(x)));
+ const prior=readEarlyBundledDraft({sha:p.rawSHA,bytes:p.rawBytes,recipe:p.recipe}),body=prior.body[page-1],image=prior.images[page-1],f=await readBundledCompletedVisualFrame(prior,page,{body,image,geometry:p.nativeSkeleton[page-1].view,current:()=>true});assert.ok(f?.current());assert.equal(f.afterSHA,'afa703e00f6a43a7a4545604c370a81ae306217915799223c63b82abc430a2e0');assert.ok(readVerifiedInstalledVisualArchive(f,{page,body,image}));assert.equal(f.graphicRows.length,3);
+ const bad=structuredClone(p);bad.images[0].lines[0]='FEB 28 2008';assert.equal(readRecoveredReviewedPreviewPage(bad,1),null);
+});
