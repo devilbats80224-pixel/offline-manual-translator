@@ -1,3 +1,4 @@
+import {readCompletedDomeBeltPreparation} from './cleaning-context.mjs';
 import {readPrintedScotchDuration} from './native-typed-role-source.mjs';
 import {readReviewedSupplierMaintenanceRole} from './reviewed-supplier-maintenance-roles.mjs';
 import {readRetainedIncompletePrintedSource} from './retained-incomplete-printed-source.mjs';
@@ -127,6 +128,7 @@ export function readApprovedDomainRelation(source,lines,context={}){
  const duration=source.trim().match(/^(\d{1,3})\+\s+hours? using (ScotchBrite®?)\s*&\s*DI water$/iu);
  if(duration&&ctx?.prev==='Old Procedure:'&&/^Recovery time:/u.test(ctx.next??'')&&readPrintedScotchDuration(source)!==null)return '耗時 '+duration[1]+' 小時以上，使用 '+duration[2]+' 研磨布和去離子水清潔。';
 
+ const domeBelt=readCompletedDomeBeltPreparation(t);if(domeBelt!==null)return domeBelt;
  const complete=readPublisherClosedMaintenanceProcedure(source);if(complete!==null)return complete;
  if(/^SiC scrubbing pads and wipes$/u.test(source.trim()))return '碳化矽（SiC）研磨墊及擦拭布';
  const supplier=readReviewedSupplierMaintenanceRole(source,lines);if(supplier!==null)return supplier;

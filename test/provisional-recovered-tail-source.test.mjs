@@ -48,3 +48,17 @@ test('real PDF.js caption extraction owns one DI-water source after genuine rais
   const legacy=readNativeRecoveredLegacyOwnerMap(raw,section);assert.ok(legacy?.current());assert.equal(legacy.map([i]),null);assert.deepEqual(legacy.map([0]),[0]);
  }finally{await task.destroy();}
 });
+
+test('adjacent figure continuation survives a raised trademark without losing reference numbers',async()=>{
+ const {isPdfAuthoredLeadingFigureTail}=await import('../src/pdf-grouping.mjs');
+ const before={text:'ScrubBELT® and place onto FTPEN-1. Lightly dampen with DI water (See Fig 10',x:108,y:429.48,h:13.5,w:432.0492,styleRuns:[{fontName:'body',y:429.48,text:'-1. Lightly dampen with DI water (See Fig 10'}]};
+ const tail={text:'& 11)',x:108,y:414.96,h:12,w:29.5476,styleRuns:[{fontName:'body',y:414.96,text:'& 11)'}]};
+ assert.equal(isPdfAuthoredLeadingFigureTail(before,tail,{sourceAdjacent:true}),true);
+ for(const wrong of [{...tail,x:250},{...tail,y:390},{...tail,styleRuns:[{fontName:'other',y:414.96}]},{...tail,text:'& 11) extra'}]) assert.equal(isPdfAuthoredLeadingFigureTail(before,wrong,{sourceAdjacent:true}),false);
+ assert.equal(isPdfAuthoredLeadingFigureTail(before,tail,{sourceAdjacent:false}),false);
+ const {renderCleaningProcedure}=await import('../src/cleaning-context.mjs');
+ const source='When completed with HDP Dome Scrub, take HT4536DW 360 Grit Diamond ScrubBELT® and place onto FTPEN-1. Lightly dampen with DI water (See Fig 10 & 11)';
+ const expected='完成 HDP 圓頂刷洗後，取 HT4536DW 360 Grit 鑽石研磨帶（Diamond ScrubBELT®），裝到 FTPEN-1 上。以去離子水稍微潤濕（見圖 10、11）。';
+ assert.equal(renderCleaningProcedure(source),expected);assert.equal(readApprovedDomainRelation(source,['Step 12:',source]),expected);
+ assert.equal(readApprovedDomainRelation(source.replace('DI water','unknown fluid'),[]),null);
+});

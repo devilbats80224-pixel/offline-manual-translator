@@ -57,7 +57,14 @@ export const isPdfLeadingFigureTail=text=>typeof text==='string'&&/^&\s*\d+[a-z]
 const sameAuthoredTailFont=(prior,run)=>typeof prior?.styleRuns?.at(-1)?.fontName==='string'&&prior.styleRuns.at(-1).fontName&&Array.isArray(run?.styleRuns)&&run.styleRuns.length>0&&run.styleRuns.every(r=>r.fontName===prior.styleRuns.at(-1).fontName);
 export function isPdfAuthoredLeadingFigureTail(prior,run,{sourceAdjacent=false}={}){
  if(!sourceAdjacent||!isPdfLeadingFigureTail(run?.text)||!/\(\s*(?:see|refer\s+to)\s+fig(?:ure)?s?\.?\s+\d+[a-z]?(?:\s*(?:,|&|and)\s*\d+[a-z]?)*\s*$/iu.test(prior?.text??'')||!sameAuthoredTailFont(prior,run)||![prior.x,prior.y,prior.h,prior.w,run.x,run.y,run.h,run.w].every(Number.isFinite))return false;
- const dy=prior.y-run.y;return prior.h>=8&&prior.h<=18&&Math.abs(prior.x-run.x)<=.8&&Math.abs(prior.h-run.h)<=.5&&dy>=prior.h*.9&&dy<=prior.h*1.35&&run.w>0&&run.w<=Math.min(prior.w*.35,prior.h*10);
+ // A raised trademark expands the previous line envelope, not the
+ // normal text baseline. The following authored reference is the same
+ // font and paragraph; use the actual baseline rather than reject it
+ // solely because the enclosing font-height differs.
+ const normal=Math.abs(prior.h-run.h)<=.5;
+ const raised=/[®™℠]/u.test(prior.text)&&prior.h>run.h&&prior.styleRuns.at(-1)?.y===prior.y&&run.styleRuns[0]?.y===run.y;
+ const h=raised?run.h:prior.h,dy=prior.y-run.y;
+ return h>0&&(normal||raised)&&Math.abs(prior.x-run.x)<=.8&&dy>=h*.9&&dy<=h*1.35&&run.w>0;
 }
 // This exact caption grammar has a printed raised ® in the prior line;
 // its line envelope is taller than the same-font baseline continuation.

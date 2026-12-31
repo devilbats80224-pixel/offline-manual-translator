@@ -64,6 +64,15 @@ export function renderDiWaterPlacement(source){
  return (step?step+' ':'')+'將 '+spongeName+'和 '+grade+' '+padName+'放進裝有'+(approx?'約':'')+' '+quantity+' 去離子水的容器。'+(figure?'見圖 '+figure+'。':'');
 }
 
+export function readCompletedDomeBeltPreparation(input){
+ if(typeof input!=='string')return null;
+ // A complete authored reference may wrap to a short final native line.
+ // Keep every source figure number and exact printed part number.
+ const domeBelt=input.match(/^when completed with HDP Dome Scrub, take (HT4536DW?(?:-1)?) (\d+ grit) (Diamond ScrubBELT[®™]?) and place onto (FTPEN-1)\. Lightly dampen with DI water \(See Fig(?:ure)?s?\.? (\d+(?:\s*(?:,|&|and)\s*\d+)*)\)\.?$/iu);
+ if(domeBelt)return '完成 HDP 圓頂刷洗後，取 '+domeBelt[1]+' '+domeBelt[2].replace(/grit/iu,'Grit')+' 鑽石研磨帶（'+domeBelt[3]+'），裝到 '+domeBelt[4]+' 上。以去離子水稍微潤濕（見圖 '+domeBelt[5].match(/\d+/g).join('、')+'）。';
+
+ return null;
+}
 export function renderCleaningProcedure(input){
  const diWaterPlacement=renderDiWaterPlacement(input);
  if(diWaterPlacement)return diWaterPlacement;
@@ -187,6 +196,8 @@ export function renderCleaningProcedure(input){
  }
  const loose=input.match(/^after vacuuming the chamber, wipe it with (?:a |the )?lightly dampened (UltraSOLV[®™]?) sponge to remove loose (particles|residue)$/iu);
  if(loose)return '先把腔室吸塵，再用微濕的 '+loose[1]+' 海綿墊擦拭，清掉鬆脫的'+(/^particles$/iu.test(loose[2])?'微粒':'殘留物')+'。';
+
+ const domeBelt=readCompletedDomeBeltPreparation(input);if(domeBelt!==null)return domeBelt;
 
  // The two printed 360-grit belt SKUs are distinct; never normalize the W.
  const attachBelt=input.match(/^put (HT4536DW?-1) (360 grit Diamond ScrubBELT[®™]?) onto (?:the )?(FTPEN-1) (ScrubWRIGHT[®™]? Pen),? and (?:proceed to )?scrub the edges and tight corners throughout (?:the )?(Degas Chamber)$/iu);
