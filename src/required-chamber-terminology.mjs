@@ -282,6 +282,9 @@ export function projectRequiredOrdinarySourceNouns(source,target,terms=null){
  return out;
 }
 export function projectRequiredTerminology(source,target,terms=null,readingOptions={}){
+ // The actual AMAT WXP Buffer maintenance region is an equipment assembly,
+ // not a person's surname. Qualify the complete printed heading with source.
+ if(source==='BUFFER REGION'&&typeof target==='string'&&!/(?:緩衝|Buffer).*區域/iu.test(target)&&Array.isArray(readingOptions.nativePageLines)&&readingOptions.nativePageLines.some(x=>/^AMAT WXP BUFFER ANNUAL PM PROCEDURE/iu.test(x))&&readingOptions.nativePageLines.some(x=>/throughout buffer region/iu.test(x))&&![terms?.userKeys,terms?.conflicts].some(set=>set instanceof Set&&[...set].some(k=>typeof k==='string'&&/buffer|region/iu.test(k))))return '緩衝模組區域';
  // Complete original maintenance heading, not a generic corner synonym.
  if(typeof source==='string'&&typeof target==='string'&&/^TIGHT CORNERS, EDGES & O[’']RING GROOVES:$/iu.test(source)&&!( /(?:狹窄|難以觸及|狹小)/u.test(target)&&/邊緣/u.test(target)&&/O\s*形環.*(?:溝|槽)/iu.test(target))&&![terms?.userKeys,terms?.conflicts].some(set=>set instanceof Set&&[...set].some(k=>typeof k==='string'&&/corners|edges|o.?ring|grooves/iu.test(k))))return '狹窄角落、邊緣及 O 形環溝槽：';
  // These complete equipment component labels already have independently
