@@ -3,19 +3,20 @@
 // original source and actual output. No OCR, rendering, or fixed pixel gates.
 import records from './recovered-reviewed-preview-data.mjs';
 import sources from './current-photo-source-reading-a1-third.json' with {type:'json'};
+import priorSources from './current-photo-source-reading-a1-second.json' with {type:'json'};
 import {boundedSourceSHA256 as sha} from './bounded-source-sha.mjs';
 import {printedNumericInvariant} from './printed-literal-policy.mjs';
 import {conditionScreen} from './whole-source-operational-screen.mjs';
 const H=x=>sha(JSON.stringify(x)),same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
-const pins=new Set(['db1e65f10dff9df0501e55401df8e9439155244160e06cf75783d4f26db09ed8']);
+const pins=new Set(['db1e65f10dff9df0501e55401df8e9439155244160e06cf75783d4f26db09ed8','23e1661b73de9e89fcd6ba8d1ac99c276da7e0f25cebc13c4fec6c0961cf00a5','a4749459ec3146ebc5c549aaf6024b720989bdcdb09f6b06c3d559dccbfecd16']);
 const checked=records.filter(r=>pins.has(H(r)));
 const closed=r=>r?.sourceOnly===true&&r.automaticStore===false&&r.paintAuthority===false&&r.saveAuthority===false;
 export function readRecoveredReviewedPreviewPage(pack,page){
  try{
   const q=checked.find(r=>r.edition===pack?.rawSHA&&r.page===page);
   if(!q||!closed(q)||pack.paintAuthority!==false||pack.automaticStore!==false||pack.rawBytes!==q.rawBytes||pack.pages!==q.documentPageCount)return null;
-  const source=sources.entries.find(s=>s.edition===q.edition&&s.page===page);
-  if(!source||!closed(source)||H(source)!==q.sourceReviewSHA||source.sourceReviewEvidence?.originalFullPageSHA!==q.beforeSHA||source.sourceReviewEvidence?.actualBeforeOutputSHA!==q.afterSHA||source.objects.length!==q.image.imageReview.images||source.inventory.unboundRaster!==false||source.inventory.annotationUnknown!==false)return null;
+  const source=[...sources.entries,...priorSources.entries].find(s=>s.edition===q.edition&&s.page===page);
+  if(!source||!closed(source)||H(source)!==q.sourceReviewSHA||source.sourceBytes!==q.rawBytes||source.pageCount!==q.documentPageCount||!same(source.view,q.geometry.viewBox)||source.rotation!==q.geometry.rotation||source.semanticApproved!==false||(source.sourceReviewEvidence?(source.sourceReviewEvidence.originalFullPageSHA!==q.beforeSHA||source.sourceReviewEvidence.actualBeforeOutputSHA!==q.afterSHA):!(/^[a-f0-9]{64}$/u.test(q.terminalReceiptSHA??'')&&/^[a-f0-9]{64}$/u.test(q.independentReviewSHA??'')))||source.objects.length!==q.image.imageReview.images||source.inventory.unboundRaster!==false||source.inventory.annotationUnknown!==false)return null;
   const section=pack.nativeSkeleton?.[page-1],body=q.body,native=section?.units;
   if(!native||!same(section.view.viewBox,q.geometry.viewBox)||section.view.rotation!==q.geometry.rotation||section.view.userUnit!==q.geometry.userUnit||!same(native.map(u=>u.orig),body.lines)||native.some(u=>u.text!==u.orig)||body.unresolved?.some(Boolean)||body.result.length!==native.length)return null;
   // The independent review already assessed readability and semantics.

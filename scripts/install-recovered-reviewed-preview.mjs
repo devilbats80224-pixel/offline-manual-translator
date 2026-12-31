@@ -7,7 +7,7 @@ import {readRetainedSearchablePage} from '../src/retained-searchable-archive.mjs
 import {createBundledCompletedVisualFrameRecord,validateCompletedVisualFrameRecord} from '../src/reviewed-results-pack.mjs';
 import {readSourcePreviewShards,writeSourcePreviewShards} from './source-preview-shards.mjs';
 const H=b=>createHash('sha256').update(b).digest('hex'),dir=process.argv[2];assert(dir);
-const edition=process.argv.slice(3).find(x=>/^[a-f0-9]{64}$/.test(x));const selected=records.filter(r=>!edition||r.edition===edition);assert(selected.length);const additions=[];
+const editions=process.argv.slice(3).filter(x=>/^[a-f0-9]{64}$/.test(x));const selected=records.filter(r=>!editions.length||editions.includes(r.edition));assert(selected.length);const additions=[];
 for(const r of selected){const p=packs.find(p=>p.rawSHA===r.edition),q=readRetainedSearchablePage(p,r.page);assert(q);
  const before=await readFile(join(dir,r.beforeSHA+'.png')),after=await readFile(join(dir,r.afterSHA+'.png'));assert.equal(H(before),r.beforeSHA);assert.equal(H(after),r.afterSHA);
  const f=await createBundledCompletedVisualFrameRecord({pack:p,page:r.page,body:q.body,image:q.images,geometry:r.geometry,before:new Uint8Array(before),after:new Uint8Array(after),width:r.width,height:r.height,rows:q.rows,layout:[],overflow:[],captureRecipe:q.proofSHA,packageSHA:r.basePackageSHA,retainedSearchableProofSHA:q.proofSHA});assert(f);

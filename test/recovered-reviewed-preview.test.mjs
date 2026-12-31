@@ -22,3 +22,8 @@ test('cold bundled actual archive loads the same saved PNG and all selectable ro
  const proof=readVerifiedInstalledVisualArchive(f,{page:3,body,image});assert.ok(proof?.current());assert.equal(proof.bodyMembers.length,body.lines.length);
  live=false;assert.equal(f.current(),false);assert.equal(proof.current(),false);
 });
+test('both concurrently completed stale-caption pages reopen from the saved actual frames, not the old unresolved receipt',async()=>{
+ const {readEarlyBundledDraft,readBundledCompletedVisualFrame,readVerifiedInstalledVisualArchive}=await import('../src/reviewed-results-pack.mjs');
+ const cases=[['foamtec-10',7,'2290c4a42f2678c47bd578bbb88b31853bb26873476cd20d9d537fa2130b0e2d'],['foamtec-20',8,'7a95d1766f5d8828b12d18afb83350f537d1c0763d850d46eefb8fb386a178b5']];
+ const checked=await Promise.all(cases.map(async([id,figure,expected])=>{const p=packs.find(x=>x.id===id),prior=readEarlyBundledDraft({sha:p.rawSHA,bytes:p.rawBytes,recipe:p.recipe});assert.ok(prior.completedFramePages.includes(4));const body=prior.body[3],image=prior.images[3],frame=await readBundledCompletedVisualFrame(prior,4,{body,image,geometry:p.nativeSkeleton[3].view,current:()=>true});assert.ok(frame?.current());assert.equal(frame.afterSHA,expected);assert.equal(frame.saveAuthority,false);assert.equal(frame.bodyRows.find(r=>r.source==='Fig '+figure+': Pull & twist ScrubDISK® across UltraSOLV® Sponge').translation,'圖 '+figure+'：在 UltraSOLV® 無塵清潔海綿表面拉動並轉動 ScrubDISK® 研磨盤。');assert.ok(readVerifiedInstalledVisualArchive(frame,{page:4,body,image})?.current());return id;}));assert.equal(checked.length,2);
+});
