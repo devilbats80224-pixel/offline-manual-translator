@@ -1,4 +1,4 @@
-import {readPublisherWaferProcessRunPair} from './publisher-equipment-ui-relations.mjs';
+import {readPublisherWaferProcessRunPair,readPublisherEquipmentUiRelation} from './publisher-equipment-ui-relations.mjs';
 import {isOrdinaryAdjacentArtworkStage} from './ordinary-adjacent-wordmark-visual.mjs';
 import {currentNativeRaisedCelsiusLiteral,nativeRaisedDegreeGroups} from './native-raised-degree-groups.mjs';
 import {readVerifiedInstalledVisualArchive} from './reviewed-results-pack.mjs';
@@ -124,6 +124,21 @@ function ordinaryVisualBlockStatus(frame,body,image,nativeSection,terms=null,req
  const coverage=ordinaryVisualBodyCoverage(frame?.rows,body),layout=Array.isArray(frame?.layout)?frame.layout:[],overflow=Array.isArray(frame?.overflow)?frame.overflow:[],bodyMissing=[],bodyPlaced=[],bodyUnknown=[],bodyReadingHeld=[],bodyRequiredReadingCorrections=[],imageMissing=[],imageUnknown=[],imageReadingHeld=[],imageRequiredReadingCorrections=[];
  const maintenance=Array.isArray(body?.lines)&&maintenanceContext(body.lines);
  const nativeRole=i=>({maintenanceContext:maintenance,nativePageLines:body?.lines,documentDigest:frame?.sourceSHA,sourcePage:frame?.page,sourceOrdinal:i,...(nativeSection&&Number.isSafeInteger(frame?.page)&&nativeSection.p===frame.page?{nativePageUnits:nativeSection.units,nativePageRotation:nativeSection.view?.rotation,nativePageView:nativeSection.view,nativeSectionRef:nativeSection}:{})});
+ // A completed-result condition can straddle independently visible source
+ // rows. Reuse the existing reviewed equipment UI relations, rather than
+ // declaring one incomplete English fragment untranslated. Both actual
+ // owners and the already source-bound reading must be present; this is
+ // an additional accepted condition equivalence, not a target string gate.
+ const reviewedSplitCompletion=(source,target,role)=>{
+  const i=role.sourceOrdinal,lines=body?.lines,results=body?.result;
+  if(!Number.isSafeInteger(i)||!Array.isArray(lines)||lines[i]!==source||!Array.isArray(results)||results[i]!==target||
+     !/\bWhen complete it$/iu.test(source)||!/^will indicate\b/iu.test(lines[i+1]??'')||
+     !coverage.matched.get(i)||!coverage.matched.get(i+1)||body.unresolved?.[i]||body.unresolved?.[i+1])return false;
+  const context={prev:lines[i-1],next:lines[i+1]},expected=readPublisherEquipmentUiRelation(source,context),
+        tail=readPublisherEquipmentUiRelation(lines[i+1],{prev:source,next:lines[i+2]});
+  return typeof expected==='string'&&typeof tail==='string'&&visualNorm(target)===visualNorm(expected)&&
+    visualNorm(results[i+1])===visualNorm(tail)&&conditionScreen(lines[i+1],results[i+1]);
+ };
  // An unchanged English instruction is not a translation. Only the existing
  // exact printed role policy (or a reviewed standalone brand) may retain it.
  // An independently readable image cannot borrow a native table row's role.
@@ -143,7 +158,7 @@ function ordinaryVisualBlockStatus(frame,body,image,nativeSection,terms=null,req
   }
   if(/[A-Za-z]/u.test(source)&&!/\p{Script=Han}/u.test(target))return true;
   const w=printedNumericInvariant(source,target);
-  return !w.identifiersMatch||!w.valuesMatch||!w.operatorsMatch||!w.unitPairsMatch||!w.measurementsMatch||!conditionScreen(source,target)||translationIssues(source,target,maintenance).length>0;
+  return !w.identifiersMatch||!w.valuesMatch||!w.operatorsMatch||!w.unitPairsMatch||!w.measurementsMatch||(!conditionScreen(source,target)&&!reviewedSplitCompletion(source,target,role))||translationIssues(source,target,maintenance).length>0;
  };
  // The current approved source-qualified correction is checked once per
  // actual visible logical owner, not per English line. Do not require one

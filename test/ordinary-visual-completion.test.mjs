@@ -1,4 +1,4 @@
-import test from 'node:test';import assert from 'node:assert/strict';import {runOrdinaryVisualCompletion,ordinaryVisualPageComplete} from '../src/ordinary-visual-completion.mjs';import {createAdaptivePageWorkController} from '../src/bounded-page-work.mjs';
+import test from 'node:test';import assert from 'node:assert/strict';import {runOrdinaryVisualCompletion,ordinaryVisualPageComplete,inspectOrdinaryVisualPage} from '../src/ordinary-visual-completion.mjs';import {createAdaptivePageWorkController} from '../src/bounded-page-work.mjs';
 const c={bytes:8*1024*1024,work:1,known:true,decodedBytes:0};
 test('ordinary pages complete independently and reuse the resource-derived window, no download required',async()=>{
  const control=createAdaptivePageWorkController({pages:4,bytes:1000,cores:12,memory:8,maxWidth:2,readPressure:()=>false,sampleLoopDelay:async()=>0});let active=0,peak=0;const published=[];
@@ -193,4 +193,25 @@ test('actual equipment safety page corrects recipe and physical covers in their 
  const plan=ordinaryRequiredBodyRepairPlan({body,terms});assert.deepEqual(plan.map(p=>p.ordinal),[1,2]);assert.match(plan[0].target,/護蓋.*就位/u);assert.doesNotMatch(plan[1].target,/食譜/u);assert.match(plan[1].target,/配方.*系統/u);
  const blocked=ordinaryRequiredBodyRepairPlan({body,terms,blocked:(s,i)=>i===2});assert.deepEqual(blocked.map(p=>p.ordinal),[1]);
  assert.equal(body.result[2],result[2]);
+});
+
+test('a known split equipment completion condition is validated using both current visible source owners, not an isolated English line',()=>{
+ const first='6.8.4 Select Start Chamber pump down. Chamber will pump down. When complete it';
+ const second='will indicate Ch A has completed pumpdown service program. Click on border at top to confirm.';
+ const a='6.8.4 選取 開始腔室抽真空（Start Chamber pump down）。腔室開始抽真空。完成後，';
+ const b='畫面顯示 Ch A has completed pumpdown service program（A 腔室已完成抽真空服務程序）。點選上方邊框確認。';
+ const run=(lines=[first,second],result=[a,b],omitTail=false)=>{
+  const body={lines,result,unresolved:[false,false]},image={lines:[],result:[],unresolved:[]};
+  const frame={page:1,sourceSHA:'a'.repeat(64),current:()=>true,rows:lines.map((source,rowId)=>({rowId,source,translation:result[rowId],boxes:[[0,12*rowId,10,12*rowId+10]]})).slice(0,omitTail?1:2),layout:[],overflow:[]};
+  return inspectOrdinaryVisualPage({page:1,frame,body,image});
+ };
+ assert.equal(run().complete,true);
+ assert.deepEqual(run().evidence.bodyReadingHeld,[]);
+ for(const r of [
+  run([first,second],[a.replace('完成後','完成前'),b]),
+  run([first,second],[a.replace('Start Chamber pump down','Start Chamber purge'),b]),
+  run([first,second],[a,b.replace('已完成','未完成')]),
+  run([first,'will indicate another program.'],[a,b]),
+  run([first,second],[a,b],true)
+ ])assert.equal(r.complete,false);
 });
