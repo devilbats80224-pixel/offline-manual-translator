@@ -49,3 +49,12 @@ test('current placed text accepts natural reflow independent of pixel, size or o
  assert.equal(currentUrlPlacementComplete({...e,changedPixels:0,renderer:'adaptive',width:1234},pairs),true);
  for(const change of [{rendered:false},{partial:true},{page:1},{bodySearchCovered:[4]},{bodyUnresolved:[9]},{bodyPlacementMissing:[4]},{bodyReadingHeld:[9]},{bodyTranslationMissing:[4]}])assert.equal(currentUrlPlacementComplete({...e,...change},pairs),false);
 });
+
+test('SOP direct current mounted owner is equivalent placement evidence, not necessarily the old native intent/queue route',async()=>{
+ const {currentUrlMountedPlacementComplete}=await import('./public-url-current-archive-proof.mjs');
+ const edition='a'.repeat(64),p={index:4,source,target:'觀看操作教學影片：'+url},hash=s=>createHash('sha256').update(s).digest('hex');
+ const r={ordinal:4,sourceSha:hash(p.source),targetSha:hash(p.target),changedPixels:1,sourceLines:1,targetLines:3};
+ const receipt={schema:'current-preview-frame-v1',edition,page:2,current:true,width:932,height:1200,adaptive:{schema:'adaptive-owner-preview-placement-v1',edition,page:2,rows:[r]}};
+ assert.equal(currentUrlMountedPlacementComplete(receipt,[p],edition),true);
+ for(const wrong of [{...receipt,page:1},{...receipt,edition:'b'.repeat(64)},{...receipt,current:false},{...receipt,adaptive:{...receipt.adaptive,rows:[]}},{...receipt,adaptive:{...receipt.adaptive,rows:[{...r,targetSha:'c'.repeat(64)}]}},{...receipt,adaptive:{...receipt.adaptive,rows:[r,r]}}])assert.equal(currentUrlMountedPlacementComplete(wrong,[p],edition),false);
+});

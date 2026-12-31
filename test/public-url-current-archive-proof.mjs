@@ -50,6 +50,15 @@ export function currentUrlPlacementComplete(e,pairs){
  const held=['bodyUnresolved','bodyTranslationMissing','bodyPlacementMissing','bodyReadingHeld'];if(!held.every(k=>Array.isArray(e[k])))return false;
  return indices.every(i=>e.bodySearchCovered.includes(i)&&held.every(k=>!e[k].includes(i)));
 }
+// SOP/direct native previews need not have the ordinary background queue
+// or an old trailing-URL-specific worker intent. Accept the real current
+// mounted owner observation after independent source/target reading checks.
+export function currentUrlMountedPlacementComplete(receipt,pairs,edition){
+ const a=receipt?.adaptive;
+ if(receipt?.schema!=='current-preview-frame-v1'||receipt.edition!==edition||receipt.page!==2||receipt.current!==true||
+    a?.schema!=='adaptive-owner-preview-placement-v1'||a.edition!==edition||a.page!==2||!Array.isArray(a.rows)||!Array.isArray(pairs)||!pairs.length)return false;
+ return pairs.every(p=>Number.isSafeInteger(p?.index)&&typeof p.source==='string'&&typeof p.target==='string'&&a.rows.filter(r=>r.ordinal===p.index&&r.sourceSha===H(p.source)&&r.targetSha===H(p.target)).length===1);
+}
 async function protectedPhotoProof(archive,original,target){
  const p=issued.get(archive),{f}=archive;need(p?.proof.current()&&f.current(),'current ordinary archive photo receipt');
  for(const photo of p.q.record.photos){

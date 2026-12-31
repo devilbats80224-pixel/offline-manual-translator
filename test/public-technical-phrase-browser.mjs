@@ -1,5 +1,5 @@
 import {currentPreviewHasLinkedImageReading} from './public-image-reading-current-preview.mjs';
-import {readOrdinaryCurrentUrlArchive,acceptCurrentUrlPair,findCurrentUrlPair,currentUrlPlacementComplete,verifyOrdinaryUrlMountedFrame,verifyOrdinaryUrlArchiveOutput} from './public-url-current-archive-proof.mjs';
+import {readOrdinaryCurrentUrlArchive,acceptCurrentUrlPair,findCurrentUrlPair,currentUrlPlacementComplete,currentUrlMountedPlacementComplete,verifyOrdinaryUrlMountedFrame,verifyOrdinaryUrlArchiveOutput} from './public-url-current-archive-proof.mjs';
 import {installPublisherInferenceWitness} from './publisher-inference-witness.mjs';
 import {oxsOrdinaryArchiveLane,readCurrentOxsArchive,verifyOxsArchivePairs,verifyOxsMountedFrame,verifyOxsArchiveOutput} from './oxs-current-archive-proof.mjs';
 import {installPreviewSchedulingTrace,recordPreviewSchedulingConsole,previewSchedulingPhases as fixedPreviewPhases} from './preview-scheduling-witness.mjs';
@@ -681,7 +681,15 @@ async function verifyUrlPreview(view){
   const evidence=await view.evaluate(()=>{try{return JSON.parse(document.getElementById('count')?.dataset.ordinaryVisualPageEvidence??'[]').find(e=>e.page===2)??null;}catch{return null;}});
   const nativeProof=typed?.stage==='worker-verified'&&typed.placed===geo.rows.length&&!typed.fallback;
   const currentProof=currentUrlPlacementComplete(evidence,currentUrlPairs);
-  need(nativeProof||currentProof,'current URL/step not fully placed in actual preview');
+  // Read the already mounted current owner receipt only if the preferred
+  // native intent and ordinary queue did not supply the result. No extra
+  // render, source parse or required pixel/line/width comparison.
+  let directProof=false;
+  if(!nativeProof&&!currentProof){
+   const observation=await view.locator('#pdf-compare-stage').evaluate(e=>{e.dispatchEvent(new Event('paperflow-preview-frame-observe'));try{return JSON.parse(e.dataset.previewFrameObservation??'null');}catch{return null;}});
+   directProof=currentUrlMountedPlacementComplete(observation,currentUrlPairs,row.sha256);
+  }
+  need(nativeProof||currentProof||directProof,'current URL/step not fully placed in actual preview');
   urlHostPreview=geo.rows.length;protectedPreviewRows++;
   previewRowsChanged+=geo.rows.length;
  }catch(e){
