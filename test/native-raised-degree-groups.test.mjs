@@ -81,3 +81,17 @@ test('actual-shaped separate numeral only inherits adjacent exact same-owner tem
  for(const mutate of [r=>r[0].str='Change the machine identifier to',r=>r[0].hasEOL=true,r=>r[0].transform[5]-=2,r=>r[0].width=100,r=>r[4].str='F']){const bad=structuredClone(raw);mutate(bad.items);assert.deepEqual(nativeRaisedDegreeGroups(await extract(bad)),[]);}
  raw.items[0].str='Changed source';assert.deepEqual(nativeRaisedDegreeGroups(section),[]);
 });
+
+test('complete grouped Chinese Celsius reading is not held because original glyph extraction was separate',async()=>{
+ const raw=input(),section=await extract(raw),lines=section.units.map(u=>u.text),{ordinaryVisualPageComplete}=await import('../src/ordinary-visual-completion.mjs');
+ const target='將浴槽溫度維持在 65°C。',image={lines:[],result:[],unresolved:[]};
+ const body={lines,result:[target,'',''],unresolved:[false,false,false]};
+ const frame=t=>({page:1,rows:[{rowId:0,source:lines.join(' '),translation:t,memberOrdinals:[0,1,2],boxes:[[10,10,150,30]]}],layout:[],overflow:[],current:()=>true});
+ assert.equal(ordinaryVisualPageComplete(frame(target),body,image,section),true);
+ for(const wrong of ['將浴槽溫度維持在 66°C。','將浴槽溫度維持在 65°F。','將浴槽溫度維持在 65。']){
+  assert.equal(ordinaryVisualPageComplete(frame(wrong),{...body,result:[wrong,'','']},image,section),false);
+ }
+ assert.equal(ordinaryVisualPageComplete(frame(target),body,image,{...section}),false,'foreign source must not acquire the original glyph role');
+ raw.items[1].transform[5]=80;
+ assert.equal(ordinaryVisualPageComplete(frame(target),body,image,section),false,'stale typographic source cannot normalize the degree');
+});

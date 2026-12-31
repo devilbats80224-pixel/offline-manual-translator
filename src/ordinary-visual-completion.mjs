@@ -1,6 +1,6 @@
 import {readPublisherWaferProcessRunPair} from './publisher-equipment-ui-relations.mjs';
 import {isOrdinaryAdjacentArtworkStage} from './ordinary-adjacent-wordmark-visual.mjs';
-import {currentNativeRaisedCelsiusLiteral} from './native-raised-degree-groups.mjs';
+import {currentNativeRaisedCelsiusLiteral,nativeRaisedDegreeGroups} from './native-raised-degree-groups.mjs';
 import {readVerifiedInstalledVisualArchive} from './reviewed-results-pack.mjs';
 import {printedNumericInvariant,printedLiteralPolicy} from './printed-literal-policy.mjs';
 import {translationIssues,maintenanceContext} from './translation-quality.mjs';
@@ -150,6 +150,27 @@ function ordinaryVisualBlockStatus(frame,body,image,nativeSection,terms=null,req
  // preferred phrasing; the projector only alters a demonstrated current
  // terminology or printed-role mismatch. Current user terms are respected.
  const approvedCurrent=(source,target,originals=[source])=>{try{return originals.some(s=>requiredOverride(s)===true)||!(terms instanceof Map)||typeof source!=='string'||typeof target!=='string'||currentRequiredReadingEquivalent(source,target,projectRequiredTerminology(source,target,terms,{nativePageLines:body?.lines??[],retainHeldReading:true}),terms);}catch{return false;}};
+ // A current captured logical owner may already contain all physical
+ // fragments of a Celsius expression. Use the existing native glyph role
+ // once for the entire page, without re-parsing or requiring separate Chinese
+ // text for the three original runs. Preserve the raw source rows and all
+ // ordinary numeric/meaning checks; no detached Roman letter is normalized.
+ let degreeGroups;
+ const ownerSourceForQuality=owner=>{
+  const members=owner.memberOrdinals;
+  if(!Array.isArray(members)||members.length<3||!owner.source.includes(' o C')||!nativeSection)return owner.source;
+  if(degreeGroups===undefined){
+   degreeGroups=nativeSection.units?.length===body.lines.length&&nativeSection.units.every((u,i)=>u.orig===body.lines[i]&&u.text===body.lines[i])?nativeRaisedDegreeGroups(nativeSection):[];
+  }
+  const parts=members.map(n=>body.lines[n]),used=new Set();let changed=false;
+  for(const g of degreeGroups){
+   if(g.role!=='raised-celsius-unit'||g.memberOrdinals.length!==3)continue;
+   const at=members.indexOf(g.memberOrdinals[0]);
+   if(at<0||!g.memberOrdinals.every((n,i)=>members[at+i]===n&&!used.has(n))||!parts[at].endsWith(g.temperature)||parts[at+1]!=='o'||!/^C(?:$|[.,;:!?\s])/u.test(parts[at+2]))continue;
+   parts[at]+='°'+parts[at+2];parts[at+1]=parts[at+2]='';g.memberOrdinals.forEach(n=>used.add(n));changed=true;
+  }
+  return changed?parts.filter(Boolean).join(' '):owner.source;
+ };
  const ownerReadings=new Map();
  const aligned=s=>Array.isArray(s?.lines)&&Array.isArray(s?.result)&&s.lines.length===s.result.length;
  const isUnknown=(s,i)=>s.unresolved?.[i]===true&&/[A-Za-z]/u.test(s.lines[i]??'');
@@ -158,7 +179,7 @@ function ordinaryVisualBlockStatus(frame,body,image,nativeSection,terms=null,req
   const target=body.result[i];if(isUnknown(body,i)){bodyUnknown.push(i);continue;}
   if(!visualNorm(source))continue;
   const owner=coverage.matched.get(i),translated=visualNorm(source)!==visualNorm(target)&&/\p{Script=Han}/u.test(target??'');
-  if(owner){if(!ownerReadings.has(owner))ownerReadings.set(owner,{required:approvedCurrent(owner.source,owner.translation,(owner.memberOrdinals??[owner.rowId]).map(n=>body.lines[n])),held:readingHeld(owner.source,owner.translation,(owner.memberOrdinals??[owner.rowId]).length===1&&owner.source===source?nativeRole(i):{})});const q=ownerReadings.get(owner);if(!q.required)bodyRequiredReadingCorrections.push(i);if(q.held||!q.required){bodyReadingHeld.push(i);continue;}if(visualNorm(owner.source)!==visualNorm(owner.translation)&&/\p{Script=Han}/u.test(owner.translation))bodyPlaced.push(i);continue;}
+  if(owner){if(!ownerReadings.has(owner)){const qaSource=ownerSourceForQuality(owner);ownerReadings.set(owner,{required:approvedCurrent(qaSource,owner.translation,(owner.memberOrdinals??[owner.rowId]).map(n=>body.lines[n])),held:readingHeld(qaSource,owner.translation,(owner.memberOrdinals??[owner.rowId]).length===1&&owner.source===source?nativeRole(i):{})});}const q=ownerReadings.get(owner);if(!q.required)bodyRequiredReadingCorrections.push(i);if(q.held||!q.required){bodyReadingHeld.push(i);continue;}if(visualNorm(owner.source)!==visualNorm(owner.translation)&&/\p{Script=Han}/u.test(owner.translation))bodyPlaced.push(i);continue;}
   if(frame?.hiddenBodyOrdinals?.includes(i))continue;
   const required=approvedCurrent(source,target);if(!required)bodyRequiredReadingCorrections.push(i);if(!required||readingHeld(source,target,nativeRole(i))){bodyReadingHeld.push(i);continue;}
   if(translated&&body.lines.filter((s,k)=>s===source&&body.result[k]===target).length===1&&pending(source,target)){bodyPlaced.push(i);continue;}

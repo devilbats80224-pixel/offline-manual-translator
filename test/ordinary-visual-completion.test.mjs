@@ -184,3 +184,13 @@ test('unchanged standalone original part number is not missing translation or a 
  assert.equal(ordinaryVisualPageComplete({...frame,rows:[]},body,image),false);
  assert.equal(ordinaryVisualPageComplete(frame,{...body,unresolved:[true]},image),false);
 });
+
+test('actual equipment safety page corrects recipe and physical covers in their original rows only',async()=>{
+ const {ordinaryRequiredBodyRepairPlan}=await import('../src/ordinary-visual-completion.mjs');
+ const lines=['5.1.5 Electrical – A variety of electrical and RF hazards exist inside the tool. Please','operate with all covers in place.','5.2.4 Unapproved Recipes - Unapproved recipes could cause damage to the system.','Use a recipe for soup.'];
+ const result=['5.1.5 電氣－機台內部存在多種電氣及 RF 射頻危害。請','操作時需完成所有保障。','5.2.4 未經核准的食譜 - 未經核准的食譜可能會對系統造成損壞。','使用湯的食譜。'];
+ const body={lines,result,unresolved:[false,false,false,false]},terms=new Map();
+ const plan=ordinaryRequiredBodyRepairPlan({body,terms});assert.deepEqual(plan.map(p=>p.ordinal),[1,2]);assert.match(plan[0].target,/護蓋.*就位/u);assert.doesNotMatch(plan[1].target,/食譜/u);assert.match(plan[1].target,/配方.*系統/u);
+ const blocked=ordinaryRequiredBodyRepairPlan({body,terms,blocked:(s,i)=>i===2});assert.deepEqual(blocked.map(p=>p.ordinal),[1]);
+ assert.equal(body.result[2],result[2]);
+});

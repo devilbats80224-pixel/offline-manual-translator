@@ -220,6 +220,12 @@ export function projectRequiredOrdinarySourceNouns(source,target,terms=null){
  if(typeof source!=='string'||typeof target!=='string'||source===target||!/\p{Script=Han}/u.test(target))return target;
  const override=rx=>terms?.userKeys instanceof Set&&[...terms.userKeys].some(k=>typeof k==='string'&&rx.test(k));
  let out=naturalTypedDegreeAngle(source,naturalTypedHours(source,target,terms),terms);
+ // Correct only the known food-sense collision in equipment instructions,
+ // not a cooking recipe, source-specific user override or unrelated text.
+ if(!override(/\brecipes?\b/iu)&&translationIssues(source,out,false).includes('process-recipe-food-sense'))out=out.replace(/食譜|食谱/gu,'配方');
+ // In the original electrical/RF caution the physical covers must be in
+ // position; a generic promise of protection is not that instruction.
+ if(/^operate with all covers in place[.]?$/iu.test(source.trim())&&!override(/\b(?:covers?|operate)\b/iu)&&out==='操作時需完成所有保障。')out='確認所有護蓋均已就位後再操作。';
  // A physical maintenance figure already names its translated component.
  // Remove only the redundant English spelling of the same generic part;
  // never a menu/control label, manufacturer/model, brand or user term.

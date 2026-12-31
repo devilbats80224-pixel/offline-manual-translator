@@ -70,7 +70,7 @@ export function translationIssues(source,candidate,fromPage=false){
  const out=unrelatedDomainSenseIssues(source,candidate);
  // In a machine/process instruction a recipe is a parameter recipe,
  // never food. Do not classify a cooking source as a technical defect.
- if(/\brecipes?\b/iu.test(source)&&/(?:食譜|食谱)/u.test(candidate)&&!/(?:\b(?:cook|cooking|bake|baking|food|soup|cake|ingredient|culinary)\b)/iu.test(source)&&(fromPage===true||/\b(?:wafer|process|chamber|equipment|tool|scan|etch|measurement|deposition|run)\b/iu.test(source)))out.push('process-recipe-food-sense');
+ if(/\brecipes?\b/iu.test(source)&&/(?:食譜|食谱)/u.test(candidate)&&!/(?:\b(?:cook|cooking|bake|baking|food|soup|cake|ingredient|culinary)\b)/iu.test(source)&&(fromPage===true||/\b(?:wafer|process|chamber|equipment|tool|scan|etch|measurement|deposition|run)\b/iu.test(source)||/\b(?:damage|damages|damaging|damaged)\b[^.!?]{0,48}\b(?:the\s+)?system\b/iu.test(source)))out.push('process-recipe-food-sense');
  // A printed pin position is directional, not the generic ability to
  // extend and retract. Preserve a legitimate bidirectional source.
  if(/\b(?:sealing ring|guide) pins?\b/iu.test(source)){
