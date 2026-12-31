@@ -4,6 +4,7 @@ import test from "node:test";import assert from "node:assert/strict";import {pri
 test('PAS 5500 reference title model /300 is not a physical compound unit',()=>{
  const a='Batch Control PAS 5500 Training Module Reticle Design Manual PAS 5500 User Guide PAS 5500 Job Definition PAS Global Alignment Strategies PAS 5500 Steppers up to and including /300 Stepper Introduction',b='PAS 5500 批次控制訓練模組；光罩設計手冊；PAS 5500 使用者指南；PAS 5500 作業定義；PAS 全域對準策略；PAS 5500 步進式曝光機入門（涵蓋至 /300 型，含該型）。';
  assert.equal(printedNumericInvariant(a,b).exact,true);
+ const historical='批次控制、PAS 5500 訓練模組、光罩設計手冊、PAS 5500 使用者指南、PAS 5500 作業定義、PAS 全域對準策略、PAS 5500 步進曝光機（含至 /300）、步進曝光機介紹。';assert.equal(printedNumericInvariant(a,historical).exact,true);assert.equal(printedNumericInvariant(a,historical.replace('/300','/301')).exact,false);
  for(const v of [b.replace('/300','/301'),b.replace('/300','300'),b.replace('/300 型','/300 mm')])assert.equal(printedNumericInvariant(a,v).exact,false);
 });
 import packs from '../src/public-draft-result-pack.json' with{type:'json'};

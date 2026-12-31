@@ -233,9 +233,9 @@ function numberedEquipmentListQualification(source,target){
 // A manufacturer reference title designates a specific PAS model suffix,
 // not an engineering unit. Preserve its explicit slash and full model value.
 function referenceStepperModelQualification(source,target){
- const en=/\bPAS (5500) Steppers up to and including \/(300) Stepper Introduction\b/u,zh=/PAS (5500) 步進式曝光機入門[（(]涵蓋至 \/(300) 型，含該型[）)]/u;
+ const en=/\bPAS (5500) Steppers up to and including \/(300) Stepper Introduction\b/u,zh=/PAS (5500) (?:步進式曝光機入門[（(]涵蓋至 \/(300) 型，含該型[）)]|步進曝光機[（(]含至 \/(300)[）)]、步進曝光機介紹)/u;
  const a=source.match(en);if(!a)return {source,target,match:true};const b=target===source?target.match(en):target.match(zh);
- if(!b||a[1]!==b[1]||a[2]!==b[2])return {source,target,match:false};
+ if(!b||a[1]!==b[1]||a[2]!==(b[2]??b[3]))return {source,target,match:false};
  const m='PAS '+a[1]+' model '+a[2]+' model';
  return {source:source.replace(a[0],m),target:target.replace(b[0],m),match:true};
 }
