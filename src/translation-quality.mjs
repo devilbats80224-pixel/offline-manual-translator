@@ -20,6 +20,9 @@ const figureTokens=x=>[...stripCompoundExponents(x).normalize('NFKC').replace(/(
  .replace(/(?<![A-Za-z0-9])(\d+(?:\.\d+)?)(?=(?:nm|mm|cm|µm|um|bar|kPa|MPa|sccm|W|kV|V|mA|Hz)\b)/gu,'$1 ')
  // Printed compact abrasive grade before the exact named diamond tool.
  .replace(/(?<![A-Za-z0-9])(\d{2,4})(?=Grit\s+Diamond\s+Scrub(?:TIP|PAD|DISK|BELT)\b)/giu,'$1 ')
+ // A printed multiplier range has two numeric endpoints, not an
+ // alphanumeric part identifier. Chinese may spell the same factor 倍.
+ .replace(/(?<![A-Za-z0-9.])([0-9]+(?:\.[0-9]+)?)\s*[xX×]\s*(?:to|through|[-–—])\s*([0-9]+(?:\.[0-9]+)?)\s*[xX×](?![A-Za-z0-9])/giu,'$1 to $2')
  .matchAll(/(?<![A-Za-z0-9])[-+−]?(?:\d+(?:\.\d+)?|\.\d+)(?:[Ee][-+−]?\d+)?(?![A-Za-z0-9])/gu)]
  .map(v=>v[0].toLowerCase().replace('−','-'));
 const figures=x=>figureTokens(x).sort().join('|');

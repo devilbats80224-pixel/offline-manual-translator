@@ -241,3 +241,12 @@ test('original DI/IPA abbreviation is valid in complete retained chemical proced
   for(const bad of [t.replace('DI/IPA','DI/丙酮'),t.replace('DI/IPA','DI/IPAX')])assert.equal(currentRequiredReadingEquivalent(s,bad,bad),false);
  }
 });
+
+test('an actual printed maintenance multiplier range retains both endpoints even when phrased as 倍',async()=>{
+ const {translationIssues}=await import('../src/translation-quality.mjs');
+ const {printedNumericInvariant}=await import('../src/printed-literal-policy.mjs');
+ const s='Interval: ABLE TO EXTEND CHAMBER PM OUT 1.5X to 2X CURRENT INTERVAL',t='保養週期：可延長至目前的 1.5～2 倍。';
+ assert.equal(printedNumericInvariant(s,t).exact,true);
+ assert.equal(translationIssues(s,t,true).includes('number-mismatch'),false);
+ for(const bad of ['保養週期：可延長至目前的 1.5～3 倍。','保養週期：可延長至目前的 2 倍。'])assert.equal(translationIssues(s,bad,true).includes('number-mismatch'),true);
+});
