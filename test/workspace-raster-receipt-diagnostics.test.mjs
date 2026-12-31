@@ -68,3 +68,14 @@ test('required browser download fails immediately on actual terminal workspace h
  await assert.rejects(api.run(),e=>e.name==='WorkspaceSaveHeld');
  assert.ok(waited);assert.match(source.slice(a,b),/setTimeout\(.*120000\)/u);assert.equal(listeners.size,0);assert.equal(api.failure().clicked,true);assert.equal(api.failure().received,false);assert.equal(api.failure().after.workspaceStage,'error');
 });
+
+test('ordinary PDF Save explicit handler refusal immediately ends required browser wait and keeps the actionable cause',async()=>{
+ const source=await readFile(new URL('./public-technical-phrase-browser.mjs',import.meta.url),'utf8'),a=source.indexOf('async function downloaded('),b=source.indexOf('async function sourceRegions(',a);
+ const boundedTimeout=(fn,ms)=>setTimeout(fn,ms===120000?200:ms);
+ const make=new Function('page','view','actionState','need','readFile','setTimeout',`let firstActionFailure=null;${source.slice(a,b)};return {run:()=>downloaded(page,view,'#save'),failure:()=>firstActionFailure};`);
+ let clicked=false,checked=false;const listeners=new Map(),page={on:(k,v)=>listeners.set(k,v),off:(k,v)=>{assert.equal(listeners.get(k),v);listeners.delete(k);}};
+ const view={locator:()=>({click:async()=>{clicked=true;}}),evaluate:async()=>{assert.ok(clicked);checked=true;return true;}};
+ const api=make(page,view,async()=>({saveFailure:clicked?'exception':undefined}),()=>{},()=>assert.fail('no download'),boundedTimeout);
+ await assert.rejects(api.run(),e=>e.name==='PdfSaveHeld');
+ assert.ok(checked);assert.equal(listeners.size,0);assert.equal(api.failure().after.saveFailure,'exception');assert.equal(api.failure().received,false);
+});

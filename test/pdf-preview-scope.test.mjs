@@ -988,3 +988,22 @@ test('actual Save collector does not block complete verified frames on an option
  const out=await Promise.race([collectVisualDraftFramesInOrder({pageCount:3,current:()=>true,reuse:p=>p===2?frame(p):null,render:async p=>{calls.push('render'+p);return frame(p);},onFrame:async f=>{calls.push('history'+f.page);await history.promise;},waitOnFrame:false}),new Promise(r=>setTimeout(()=>r('blocked'),50))]);
  history.resolve();assert.notEqual(out,'blocked');assert.deepEqual(out.frames.map(f=>f.page),[1,2,3]);assert.deepEqual(calls.filter(x=>x.startsWith('render')),['render1','render3']);
 });
+
+test('ordinary Save missing page uses the same retained source inputs and captures the final frame before the renderer lease retires',async()=>{
+ const scope=await import('../src/pdf-preview-scope.mjs'),{createCanvas}=await import('@napi-rs/canvas');
+ const create=()=>{const c=createCanvas(12,10);c.toBlob=cb=>cb(new Blob([c.toBuffer('image/png')],{type:'image/png'}));return c;};
+ const unit={orig:'Wear PPE',text:'Wear PPE',tr:'戴防護具',boxes:[{x:0,y:1,w:10,h:2,text:'Wear PPE'}]};
+ const section={p:1,view:{viewBox:[0,0,12,10],rotation:0},units:[unit]},body={lines:[unit.orig],result:[unit.tr]},doc={fileDigest:'a'.repeat(64),sections:[section],renderComparison(){}},job={doc,sections:[body],imageSections:[],repairs:[],glossary:'g'};
+ const lease=scope.reservePdfPreviewForSave(job,{current:()=>true},()=>true);assert.ok(lease);assert.equal(await lease.ready(),true);
+ const terms=new Map(),split=[{ordinal:0,token:{}}],blocked=u=>u!==unit;let calls=0,physical=true,delivered=false;
+ const worker={async exportPage(page,notes,repairs,canvases,control){
+  calls++;assert.equal(control.nativeRetainedOrdinaryBody,job.sections);assert.equal(control.nativeRetainedOrdinaryTerms,terms);assert.equal(control.nativeRetainedOrdinarySplitReadings,split);assert.equal(control.nativeRetainedOrdinaryBlocked(page,0),false);
+  for(const c of canvases){const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,12,10);}let g=canvases[1].getContext('2d');g.fillStyle='#000';g.fillRect(1,1,3,2);
+  const pdf={direct:true,blob:null,nativeRegion:{page,width:12,height:10,rows:[{rowId:0,source:unit.orig,boxes:[[0,0,10,4]]}],placements:[{rowId:0,source:unit.orig,translation:unit.tr,boxes:[[0,0,10,4]]}]},layout:[],overflow:[],nativeOrdinaryAdaptiveCurrent:()=>physical};
+  delivered=await control.nativeOrdinaryFinalFrame(pdf);physical=false;return pdf;
+ }};
+ try{
+  const saved=await scope.capturePdfVisualDraftFrameForSave({job,page:1,reservation:lease,allocate:()=>[create(),create()],figureRevision:()=>['g'],nativeOrdinaryVisualDraftOverlay:true,worker,retainedOrdinaryBlocked:blocked,retainedOrdinaryTerms:terms,retainedOrdinarySplitReadings:split});
+  assert.equal(calls,1);assert.equal(delivered,true);assert.ok(saved?.current());assert.equal(saved.rows[0].translation,'戴防護具');assert.equal(saved.saveVerified,false);
+ }finally{lease.release();}
+});

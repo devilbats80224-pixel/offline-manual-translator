@@ -287,6 +287,7 @@ async function actionState(view,id){
    try{const q=JSON.parse(el.dataset.workspaceSaveFailure??'null');if(q&&['text-limit','sections','section-shape','image-anchor','image-boxes','unresolved','public-image-source','native-label','native-step','image-observation','retained-reading','image-review','job-count','file-size','workspace-size','unknown'].includes(q.code)&&['body','image','unknown'].includes(q.area)&&[q.page,q.job].every(n=>n===null||Number.isSafeInteger(n)&&n>=1))state.workspaceFailure={code:q.code,area:q.area,page:q.page,job:q.job};}catch{}
   }
   if(selector==='#save'){
+   const f=el.dataset.exportFailure;if(['exception','stale'].includes(f))state.saveFailure=f;
    const v=el.dataset.exportStage;if(['preview-reservation-held','preview-reservation-acquired','preview-drain-wait','preview-drain-current-held','preview-drained','native-export-entered','native-export-returned','native-export-invalid-held','native-export-rejected-held','visual-draft-frame-collection-entered','visual-draft-compose-held','visual-draft-current','visual-draft-frame-held','download-issued'].includes(v))state.saveStage=v;
    try{const q=JSON.parse(el.dataset.visualDraftPageTiming??'null');if(Array.isArray(q)&&q.length<=100){const layouts=['ui-layout-enter','ui-layout-host-admitted','ui-layout-legacy-start','ui-layout-legacy-end','ui-layout-admission-end','ui-layout-compose-start','ui-layout-original-ready','ui-layout-ordinary-start','ui-layout-ordinary-end','ui-layout-compose-end','ui-layout-damaged-prepare-start','ui-layout-damaged-prepare-end','ui-layout-damaged-merge-start','ui-layout-damaged-merge-end'];state.saveTiming=q.filter(r=>r&&Number.isSafeInteger(r.page)&&r.page>0&&r.page<=400&&Number.isSafeInteger(r.elapsed)&&r.elapsed>=0&&r.elapsed<=600000&&(['capture-start','capture-end','compose-start','compose-end','archive-reused','history-reused','preview-reused'].includes(r.phase)||r.phase==='layout-stage'&&layouts.includes(r.stage))).slice(-24).map(r=>({page:r.page,elapsed:r.elapsed,phase:r.phase,...(r.phase==='layout-stage'?{stage:r.stage}:{})}));}}catch{}
   }
@@ -309,10 +310,13 @@ async function downloaded(page,view,id){
   // the download event's full deadline. Pending successful downloads
   // retain the original 120s limit and all readback checks. The losing
   // observer and actual event listeners are always retired in finally.
-  const result=id==='#workspace-save'?Promise.race([download,click.then(async()=>{
+  const result=['#workspace-save','#save'].includes(id)?Promise.race([download,click.then(async()=>{
    while(!stop&&!received){
-    if(await view.evaluate(()=>['error','held-synthetic','held-loading','held-running','held-batch','held-empty','held-stale'].includes(document.getElementById('workspace-save')?.dataset.workspaceSaveStage))){
-     if(stop||received)return download;const e=Error('workspace download held in handler');e.name='WorkspaceSaveHeld';throw e;
+    if(await view.evaluate(selector=>{
+     if(selector==='#save')return ['exception','stale'].includes(document.getElementById('save')?.dataset.exportFailure);
+     return ['error','held-synthetic','held-loading','held-running','held-batch','held-empty','held-stale'].includes(document.getElementById('workspace-save')?.dataset.workspaceSaveStage);
+    },id)){
+     if(stop||received)return download;const e=Error(id==='#save'?'PDF download held in handler':'workspace download held in handler');e.name=id==='#save'?'PdfSaveHeld':'WorkspaceSaveHeld';throw e;
     }
     if(!stop&&!received)await new Promise(resolve=>{pollWake=resolve;pollTimer=setTimeout(resolve,100);});
    }
