@@ -20,3 +20,18 @@ export function validateReviewedAdjacentGraphicInsertion({q,source,cat,pack,phot
   return true;
  }catch{return false;}
 }
+
+// Existing original camera time and clipped date marks are physical
+// metadata, not operating instructions or learned OCR strings.
+export function validateRecoveredPreservedPhotoMetadata({q,source,photos,regions}){
+ try{
+  const g=q.localGraphicReview,owners=g.preservedPhotoOwners,marks=g.preservedCameraTimes,e=source.sourceReviewEvidence;
+  if(!Array.isArray(owners)||owners.length!==source.objects.length||e.preservedPhotoOwnersSHA!==H(owners)||!Array.isArray(marks)||!marks.length||e.preservedCameraTimeSHA!==H(marks))return false;
+  for(const [i,x]of owners.entries()){const o=source.objects[i];if(x.xref!==o.xref||x.assetSHA!==o.rgbaSHA||x.rawAssetSHA!==o.rawAssetSHA||!same(x.framePhotoBox,photos[i])||!hex(x.sourcePhotoRGBASHA)||x.sourcePhotoRGBASHA!==x.afterPhotoRGBASHA||regions.some(b=>overlap(b,x.framePhotoBox)))return false;}
+  const seen=new Set();
+  for(const m of marks){const axis=source.objects.find(o=>o.xref===m.xref),photo=owners.find(o=>o.xref===m.xref);
+   if(!axis||!photo||seen.has(m.xref)||m.assetSHA!==axis.rgbaSHA||m.rawAssetSHA!==axis.rawAssetSHA||!within(m.sourceAssetBox,[0,0,axis.width,axis.height])||!hex(m.sourceAssetCropSHA)||!same(m.framePhotoBox,photo.framePhotoBox)||m.sourcePhotoRGBASHA!==photo.sourcePhotoRGBASHA||m.afterPhotoRGBASHA!==photo.afterPhotoRGBASHA||! /^(?:[1-9]|1[0-2]):[0-5]\d(?:AM|PM)$/u.test(m.literal)||! /^\d{1,2}$/u.test(m.visibleDateFragment)||m.disposition!=='camera-time-and-cropped-date-kept-verbatim-not-operation'||m.automaticStore!==false||q.graphics.some(x=>x.ownerXref===m.xref))return false;seen.add(m.xref);
+  }
+  return true;
+ }catch{return false;}
+}
