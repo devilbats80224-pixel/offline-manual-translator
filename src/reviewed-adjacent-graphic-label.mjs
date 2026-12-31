@@ -1,0 +1,22 @@
+// Independently observed source-photo labels. Match the exact original image,
+// its page/occurrence and pre-existing reading; never infer cropped letters,
+// erase photos, or apply a label from a different source owner.
+import pins from './reviewed-adjacent-graphic-label-pins.json' with {type:'json'};
+import {boundedSourceSHA256 as sha} from './bounded-source-sha.mjs';
+const H=x=>sha(JSON.stringify(x)),same=(a,b)=>JSON.stringify(a)===JSON.stringify(b),hex=x=>typeof x==='string'&&/^[a-f0-9]{64}$/u.test(x);
+const within=(b,r)=>Array.isArray(b)&&b.length===4&&b.every(Number.isFinite)&&b[0]>=r[0]&&b[1]>=r[1]&&b[2]<=r[2]&&b[3]<=r[3]&&b[0]<b[2]&&b[1]<b[3];
+const overlap=(a,b)=>a[0]<b[2]&&b[0]<a[2]&&a[1]<b[3]&&b[1]<a[3];
+export function validateReviewedAdjacentGraphicInsertion({q,source,cat,pack,photos,regions}){
+ try{
+  const g=q.localGraphicReview,p=q.localCorrection.proof,w=g.insertedGraphic,pin=pins.find(x=>x.edition===q.edition&&x.page===q.page),owner=source.objects.find(o=>o.xref===w?.ownerXref);
+  if(!w||!pin||!owner||!cat||w.ownerXref!==pin.ownerXref||w.sourceLabelPinSHA!==H(pin)||source.sourceReviewEvidence?.insertedGraphicSHA!==H(w)||w.ownerKey!==`rgba:${owner.width}x${owner.height}:${owner.rgbaSHA}`||!cat.sourceOwners.some(o=>o.key===w.ownerKey&&o.operatorIndex===owner.operatorIndex&&same(o.box,owner.box))||pin.assetSHA!==owner.rgbaSHA||pin.rawAssetSHA!==owner.rawAssetSHA||w.priorImageReadingSHA!==pin.oldImageSHA||w.priorImageReadingSHA!==H(pack.images?.[q.page-1])||w.preservedOwners?.length!==source.objects.length||!same(q.graphics.map(x=>({source:x.source,target:x.target,sourceAssetBox:x.sourceAssetBox,sourceAssetCropSHA:x.sourceAssetCropSHA,partial:x.partial})),pin.rows)||g.inkReviewSHA!==H({rows:q.graphics,preservedOwners:w.preservedOwners})||p.graphicRegions?.length!==pin.rows.length)return false;
+  for(const [i,x]of w.preservedOwners.entries()){const o=source.objects[i];if(x.xref!==o.xref||x.assetSHA!==o.rgbaSHA||x.rawAssetSHA!==o.rawAssetSHA||x.sourcePhotoRGBASHA!==x.afterPhotoRGBASHA||!hex(x.sourcePhotoRGBASHA)||!same(x.framePhotoBox,photos[i])||regions.some(b=>overlap(b,x.framePhotoBox)))return false;}
+  for(const [i,row]of q.graphics.entries()){
+   const r=p.graphicRegions[i];if(row.ownerXref!==owner.xref||row.ownerRGBA!==owner.rgbaSHA||!within(row.sourceAssetBox,[0,0,owner.width,owner.height])||!hex(row.sourceAssetCropSHA)||row.partial&&(!row.source.includes('…')||!pin.nativeMeaning.length)||r.source!==row.source||r.target!==row.target||r.ownerXref!==row.ownerXref||r.ownerRGBA!==row.ownerRGBA||!same(r.sourceAssetBox,row.sourceAssetBox)||r.partial!==row.partial||!same(row.boxes,[r.region])||!within(row.inkBounds,r.region))return false;
+  }
+  // A cropped label is translated only in its already confirmed equipment
+  // context, without promoting an invented spelling to a reusable sentence.
+  if(pin.nativeMeaning.some(v=>!Number.isInteger(v.ordinal)||sha(q.body.lines[v.ordinal])!==v.sourceSHA||sha(q.body.result[v.ordinal])!==v.targetSHA))return false;
+  return true;
+ }catch{return false;}
+}
