@@ -10,7 +10,7 @@ import {captureCurrentLocalMultilineReadings} from './pdf-local-multiline-previe
 import {retainedDraftOverridePlan,captureRetainedDamagedSourceDraftPlan} from './retained-draft-local-overrides.mjs';
 import {prepareBundledHistoricalDraftPage} from './public-historical-draft-reading.mjs';
 import {createAdaptivePageWorkController,nativePageWorkCost} from './bounded-page-work.mjs';
-import {runSharedOrdinaryVisualCompletion,inspectOrdinaryVisualPage,ordinaryVisualPartialEvidence,ordinaryVisualStageEvidence,appendOrdinaryVisualStageEvidence,ordinaryRequiredBodyRepairPlan,applyOrdinaryRequiredBodyRepairs} from './ordinary-visual-completion.mjs';
+import {runSharedOrdinaryVisualCompletion,inspectOrdinaryVisualPage,ordinaryVisualPartialEvidence,ordinaryVisualStageEvidence,appendOrdinaryVisualStageEvidence,ordinaryRequiredBodyRepairPlan,applyOrdinaryRequiredBodyRepairs,currentRequiredReadingEquivalent} from './ordinary-visual-completion.mjs';
 import {resolveOrdinaryArchiveMountRoute,canMountCompletedArchiveBeforeNativeHydration} from './ordinary-archive-mount-route.mjs';
 import {createCurrentOrdinaryArchiveReader,commitCurrentOrdinaryArchiveFrame} from './ordinary-current-archive-reader.mjs';
 import {ordinaryVisualTerminalSummary,ordinaryEarlyMaterializationHold,earlyArchiveSourceHoldReason,restoreEarlyArchiveOnCurrentParser,createCanonicalPublisherCapture} from './ordinary-terminal-page-capture.mjs';
@@ -111,7 +111,7 @@ import {revalidateReviewedPdfPage,captureReviewedMemorySource,reviewedMemoryOver
 import {readPublicReconstructedPrimaryGroups,readReviewedCompleteNativeGroup,readReviewedCompleteNativeSingleton,readReviewedCrossPageCurrent,publicReviewedCrossPageSourcePages,publicReviewedNativeGroupPages,publicReconstructedBodyPages,hasCurrentClosedNativeWholeRecipe} from './public-reconstructed-body-reading.mjs';
 import {preparePublicTechnicalPhrasePage,publicTechnicalPhraseReading,bindPublicSplitClipPrimaryReadings,commitPublicPrimaryBodyReadings,readPublicPrimaryBodyReading} from './public-technical-phrases.mjs';
 import {hasPublicTechnicalImagePage,exactPublicTechnicalImageClaim,recoverPublicTechnicalImageLabel,publicTechnicalImageTarget,revalidatePublicTechnicalImageSection,reconcilePublicTechnicalImageAfterFresh,holdPublicTechnicalImageSection} from './public-technical-image.mjs';
-import {applyReviewedResult,applyPartialReviewedResult,readBundledDraftResult,readEarlyBundledDraft,retainedInstalledImageReading,retainedInstalledBodySource,readBundledFigureReadingDisposition,readVerifiedInstalledVisualArchive,readCurrentSourceDerivedArchiveRestorePage,readCurrentSourceDerivedArchiveWorkspace,readCurrentPartialSourceDerivedArchiveWorkspace} from './reviewed-results-pack.mjs';
+import {applyReviewedResult,applyPartialReviewedResult,readBundledDraftResult,readEarlyBundledDraft,retainedInstalledImageReading,retainedInstalledBodySource,readBundledFigureReadingDisposition,readVerifiedInstalledVisualArchive,readCurrentSourceDerivedArchiveRestorePage,readCurrentSourceDerivedArchiveUnchangedRows,readCurrentSourceDerivedArchiveWorkspace,readCurrentPartialSourceDerivedArchiveWorkspace} from './reviewed-results-pack.mjs';
 import {reviewedGraphicScope} from './source-graphic-inventory.mjs';
 import {reviewedFigurePlan,reviewedWordmarkPageMaySkipScan,exactReviewedRawPhotoProof,dedupeReviewedWordmarkPaint} from './reviewed-figure-scope.mjs';
 import {prepareReviewedPreviewAtlas,readSiteAtlas,validateAtlasImages,paintAtlasImages} from './reviewed-preview-atlas.mjs';
@@ -4121,6 +4121,7 @@ async function restoreBundledDraftReading(j,prior,{explicitNativeAll=false,works
   }});
   const stage=[],primary=[];let kept=0,caution=row.caution;
   const result=[...row.result],unresolved=row.unresolved?[...row.unresolved]:row.lines.map(()=>false);
+  const untouchedArchive=!fullSopOffline&&!explicitNativeAll?readCurrentSourceDerivedArchiveUnchangedRows({prior,documentSHA:doc.fileDigest,section:s,bodyOverrides:overrides.body[i],imageOverrides:overrides.images[i],blocked:source=>blocked(source)||reviewedMemoryOverridePresent(activePrivateEntriesFor(j),scope,exactScope,source),current:valid}):null;
   const missingExcluded=retainedMissingReadingExclusions({edition:doc.fileDigest,page:s.p,row:prior.body[i]}),missingOrdinals=unresolved.flatMap((flag,k)=>flag&&!missingExcluded.has(k)?[k]:[]),missingOwners=missingOrdinals.length?captureNativeItemOwnershipRowsForDocument(doc,s.p,missingOrdinals):null;
   const deterministicExcluded=retainedDeterministicReadingExclusions({edition:doc.fileDigest,page:s.p,row:prior.body[i]});
   let deterministicOwners;
@@ -4179,6 +4180,13 @@ async function restoreBundledDraftReading(j,prior,{explicitNativeAll=false,works
    const directReviewed=special?.text??(relation!==null?projectRequiredTerminology(u.text,canonicalMiraWipeReading(u.text,relation),termMap):null),seed=directReviewed===null?seeds.get(u):null;
    const rawReviewed=directReviewed??(seed?.current()===true?seed.text:null);
    const currentReviewed=typeof rawReviewed==='string'?projectRequiredTerminology(u.text,rawReviewed,termMap,{retainHeldReading:true}):null;
+   // A correction elsewhere invalidates the old full image, not these
+   // independently approved current readings. Reuse the untouched source
+   // owner directly; do not re-run the saved-procedure translator for it.
+   const previous=!special?.primaryOnly&&untouchedArchive?.read(k,u.text,result[k]);
+   if(previous&&currentRequiredReadingEquivalent(u.text,previous.target,currentReviewed??projectRequiredTerminology(u.text,previous.target,termMap,{nativePageLines:context.nativePageLines,retainHeldReading:true}),termMap)&&printedNumericInvariant(u.text,previous.target).exact&&conditionScreen(u.text,previous.target)&&!translationIssues(u.text,previous.target,context.maintenanceContext).length&&!guardDomainSenseDraft(u.text,{text:previous.target}).issue){
+    result[k]=previous.target;unresolved[k]=false;if(previous.target!==u.text)stage.push({u,text:previous.target});continue;
+   }
    // Preserve the reviewed source authority, while the current displayed
    // reading obeys the user's approved generic noun/company names. Do
    // not mutate historical review bytes or claim their old physical ink.

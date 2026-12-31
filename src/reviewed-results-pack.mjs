@@ -579,6 +579,26 @@ export function readCurrentSourceDerivedArchiveRestorePage({prior,documentSHA,se
   return live()?Object.freeze({body,image,current:live}):null;
  }catch{return null;}
 }
+// A scoped text/figure edit invalidates the old full frame but does not
+// invalidate unrelated, independently verified reading owners. Issue a
+// reading-only witness for the unchanged native singleton; never reuse an
+// old painted frame or mint native/store authority for a modified page.
+export function readCurrentSourceDerivedArchiveUnchangedRows({prior,documentSHA,section,bodyOverrides,imageOverrides,blocked,current}={}){
+ try{
+  const stored=prior?.body?.[section?.p-1],images=prior?.images?.[section?.p-1];
+  if(!stored||!images||typeof blocked!=='function'||!Array.isArray(bodyOverrides)||bodyOverrides.length!==stored.lines.length||!Array.isArray(imageOverrides)||imageOverrides.length!==images.lines.length)return null;
+  if(!bodyOverrides.some(Boolean)&&!imageOverrides.some(Boolean)&&![...stored.lines,...images.lines].some(blocked))return null;
+  const proof=readCurrentSourceDerivedArchiveRestorePage({prior,documentSHA,section,bodyOverrides:stored.lines.map(()=>null),imageOverrides:images.lines.map(()=>null),blocked:()=>false,current});
+  if(!proof?.current())return null;const members=new Set((readOrdinaryArchiveProjectedGroups(proof.body)??[]).flatMap(g=>g.ordinals));
+  const live=()=>proof.current()===true&&current()===true;
+  const read=(ordinal,source,target)=>{try{
+   if(!live()||!Number.isSafeInteger(ordinal)||ordinal<0||members.has(ordinal)||bodyOverrides[ordinal]||blocked(source)||proof.body.lines[ordinal]!==source||proof.body.result[ordinal]!==target||proof.body.unresolved?.[ordinal]===true||typeof target!=='string'||!target.trim())return null;
+   return Object.freeze({ordinal,source,target,sourceOnly:true,paintAuthority:false,saveAuthority:false,automaticStore:false});
+  }catch{return null;}};
+  return Object.freeze({current:live,read});
+ }catch{return null;}
+}
+
 // A portable workspace cannot serialize private archive projection markers.
  // Reissue the current exact installed reading only when every stored page
  // matches its independently authenticated current source-derived archive.
