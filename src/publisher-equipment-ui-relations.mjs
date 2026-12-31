@@ -17,6 +17,8 @@ const controls=new Map(Object.entries({
  'Destination for Move':'移動目的地','Cleaning Process':'清潔製程','Wafer Process':'晶圓製程',
  'Process Data':'製程資料','Main Menu':'主選單','Unlock':'解鎖','Utilities':'工具程式',
 }));
+// Reuse the actual shared interface vocabulary, not a second hand-written list.
+export const publisherEquipmentUiChamberLabels=Object.freeze([...controls.keys()].filter(x=>/\bChamber\b/u.test(x)));
 const label=x=>controls.has(x)?controls.get(x)+'（'+x+'）':null;
 // A complete already-known authored UI label keeps its approved current
 // target role; equipment terms here are only consumed after the entire

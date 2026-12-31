@@ -144,3 +144,13 @@ test('actual equipment navigation retains the printed English menu label inside 
 
  }
 });
+
+
+test('every actual source-known chamber control in an operation clause keeps its printed literal',()=>{
+ const cases=[
+ ['6.6.2 Select Abort Load Chamber operation and confirm.','6.6.2 選取 中止裝載腔室操作（Abort Load 腔室 operation） 並確認。','6.6.2 選取 中止裝載腔室操作（Abort Load Chamber operation） 並確認。'],
+ ['Load Chamber Idle and select Start Load Chamber Pump Down.','進入 裝載腔室閒置（Load 腔室 Idle） 並選取 開始裝載腔室抽真空（Start Load 腔室 Pump Down）。','進入 裝載腔室閒置（Load Chamber Idle） 並選取 開始裝載腔室抽真空（Start Load Chamber Pump Down）。']
+ ];
+ for(const [s,t,want] of cases){assert.equal(project(s,t,terms,{retainHeldReading:true}),want);assert.equal(project(s,want,terms,{retainHeldReading:true}),want);}
+ assert.notEqual(project('Inspect the Load Chamber Idle label.',cases[1][1],terms,{retainHeldReading:true}),cases[1][2]);
+});
