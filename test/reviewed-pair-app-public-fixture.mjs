@@ -277,8 +277,8 @@ export async function verifyReviewedPairAppPublicFixture(root,{occurrenceOnly=fa
     // The current Fo35 logical grouping does not change the independently
     // re-proved closed header/operation label source or meaning. A current
     // context receipt must be distinct from its historical context hash.
-    if(r.edition==='fc1db5e63dbbd88707c247779d1a218aec441c8764069e7e9646553e3f3d0e1f'&&r.page===1&&[6,14].includes(r.ordinal)&&r.state==='typed-label-verified'){
-     assert.notEqual(receipt.contextSHA,r.contextSHA);assert.equal(H(receipt.text),r.targetSHA);assert.ok(receipt.current());assert.equal(receipt.automaticStore,false);assert.equal(receipt.paintAuthority,false);
+    if(r.edition==='fc1db5e63dbbd88707c247779d1a218aec441c8764069e7e9646553e3f3d0e1f'&&r.page===1&&[6,14,19].includes(r.ordinal)&&r.state==='typed-label-verified'){
+     assert.notEqual(receipt.contextSHA,r.contextSHA);assert.equal(H(receipt.text),r.targetSHA);assert.ok(receipt.current());assert.equal(receipt.automaticStore,false);assert.equal(receipt.paintAuthority,false);if(r.ordinal===19){assert.equal(u.orig,'Time:');assert.match(receipt.text,/^時間\s*[:：]$/u);const {reproveContextBatchRelation}=await import('../src/reviewed-pair-app-bridge.mjs');assert.equal(await reproveContextBatchRelation(u.orig,r.targetSHA,terms,{...context,nativePageLines:['Time:']},r),null);}
     }
     const currentTargetSHA=currentReviewedLexicalTargetSHA(r),expectedTargetSHA=currentTargetSHA??r.targetSHA;
     if(r.page===1&&r.role==='vacuum-chamber-noun'&&['fc1db5e63dbbd88707c247779d1a218aec441c8764069e7e9646553e3f3d0e1f','40328dda117a2b4d8c16b962d95bfd19b814cace4ca0a4451d2b436721e4d00bb'].includes(r.edition)){assert.notEqual(receipt.contextSHA,r.contextSHA);assert.equal(receipt.text,'真空腔室：');}

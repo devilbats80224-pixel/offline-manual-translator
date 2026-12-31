@@ -75,3 +75,11 @@ test('two existing archived pages retain contextual historical description and j
  check(foam,7,'Fig 15: Using clean dry N2, blow out moisture from tight corners and edges of chamber','圖 15：使用潔淨乾燥的 N2，吹除腔室狹窄角落及邊緣的水分。');
  assert.equal(readAcceptedPageAssociation({edition:foam,page:7,kind:'body-group',source:'Fig 15:'}),null);
 });
+
+test('current reusable archive retains original grit specification and same-material reference without inventing additional brands',()=>{
+ const f21='009de74c2d94476e98ae357461c258600b53cdc404b2430caf2502e713240f73',f07='47ebfb3224f0748255fbe6187fd5daa26be55b5535c892d8fcaee0adb8b9abef';
+ const g='• (1) HT179080D-1 800 Grit Diamond ScrubTIP®',hit=readAcceptedPageAssociation({edition:f21,page:1,kind:'body',source:g});
+ assert.match(hit.translation,/HT179080D-1 800 Grit/u);assert.match(hit.translation,/鑽石研磨頭/u);assert.equal(readAcceptedPageAssociation({edition:f21,page:1,kind:'body',source:g.replace('800','180')}),null);
+ const step=manuals.find(x=>x.rawSHA===f07).body[15].lines.find(x=>x.startsWith('Place an IPA saturated MiraWIPE® underneath'));
+ const ref=readAcceptedPageAssociation({edition:f07,page:16,kind:'body',source:step});assert.match(ref.translation,/MiraWIPE® 高纖無塵布/u);assert.match(ref.translation,/HT4536DW-1/u);assert.match(ref.translation,/FTPEN-1 在高纖無塵布上方/u);assert.equal(ref.automaticStore,false);
+});
