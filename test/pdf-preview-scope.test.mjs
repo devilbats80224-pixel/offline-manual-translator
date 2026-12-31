@@ -982,3 +982,9 @@ test('selected ordinary direct frame retains actual temporary source lease custo
   }finally{await session.close();}
  }
 });
+
+test('actual Save collector does not block complete verified frames on an optional history write',async()=>{
+ const {collectVisualDraftFramesInOrder}=await import('../src/pdf-preview-scope.mjs'),history=Promise.withResolvers(),calls=[];const frame=page=>({page,current:()=>true});
+ const out=await Promise.race([collectVisualDraftFramesInOrder({pageCount:3,current:()=>true,reuse:p=>p===2?frame(p):null,render:async p=>{calls.push('render'+p);return frame(p);},onFrame:async f=>{calls.push('history'+f.page);await history.promise;},waitOnFrame:false}),new Promise(r=>setTimeout(()=>r('blocked'),50))]);
+ history.resolve();assert.notEqual(out,'blocked');assert.deepEqual(out.frames.map(f=>f.page),[1,2,3]);assert.deepEqual(calls.filter(x=>x.startsWith('render')),['render1','render3']);
+});

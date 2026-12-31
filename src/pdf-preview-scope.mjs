@@ -1268,17 +1268,22 @@ export async function capturePdfVisualDraftFrameForSave({job,page,reservation,al
 // Only missing pages are dispatched, on bounded independent worker leases.
 // This function is scheduling only; the authenticated collector and source
 // renderer still validate each page, and no partial draft may be delivered.
-export async function collectVisualDraftFramesInOrder({pageCount,reuse,render,openWorker,maximumWorkers=1,current,pages=null,allowPartial=false,onFrame,priorityPages=[]}={}){
+export async function collectVisualDraftFramesInOrder({pageCount,reuse,render,openWorker,maximumWorkers=1,current,pages=null,allowPartial=false,onFrame,waitOnFrame=true,priorityPages=[]}={}){
  if(!Number.isSafeInteger(pageCount)||pageCount<1||pageCount>24||typeof reuse!=='function'||typeof render!=='function'||typeof current!=='function')return null;
  const selected=pages===null?Array.from({length:pageCount},(_,i)=>i+1):pages.slice();
  if(!selected.length||selected.some((p,i)=>!Number.isSafeInteger(p)||p<1||p>pageCount||(i>0&&p<=selected[i-1]))||allowPartial&&pages===null)return null;
- const frames=new Array(pageCount),missing=[],workers=[];let stopped=false,index=0;
+ const frames=new Array(pageCount),missing=[],workers=[];let stopped=false,index=0,publication=Promise.resolve();
  const live=()=>{try{return !stopped&&current()===true;}catch{return false;}};
+ // Optional local-history persistence is not part of actual frame validity
+ // or Save. Queue in order, never duplicate IO for already archived frames,
+ // and never allow a stale frame to publish. Other collectors can still
+ // require durable publication before they report a page complete.
+ const publish=f=>{if(typeof onFrame!=='function')return; if(waitOnFrame)return onFrame(f);publication=publication.then(()=>live()&&f.current()?onFrame(f):undefined).catch(()=>undefined);};
  const close=async()=>Promise.allSettled(workers.map(w=>Promise.resolve().then(()=>w.close())));
  try{
   for(const p of selected){
    if(!live())return null;const f=await reuse(p,live);
-   if(f?.page===p&&f.current()===true){frames[p-1]=f;await onFrame?.(f);}else missing.push(p);
+   if(f?.page===p&&f.current()===true){frames[p-1]=f;await publish(f);}else missing.push(p);
   }
   if(!live())return null;
   // Independent ordinary page candidates start together, before a
@@ -1301,7 +1306,7 @@ export async function collectVisualDraftFramesInOrder({pageCount,reuse,render,op
     const p=missing[index++],f=await render(p,worker,live);
     if(!live()){stopped=true;return;}
     if(!f||f.page!==p||!f.current()){if(allowPartial)continue;stopped=true;return;}
-    frames[p-1]=f;await onFrame?.(f);
+    frames[p-1]=f;await publish(f);
    }
   };
   if(missing.length){const settled=await Promise.allSettled((workers.length?workers:[null]).map(worker=>loop(worker).catch(()=>{stopped=true;})));if(settled.some(s=>s.status!=='fulfilled'))stopped=true;}
