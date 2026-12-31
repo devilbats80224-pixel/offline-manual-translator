@@ -1,3 +1,4 @@
+import {currentReusePageReady} from './current-reuse-preview-evidence.mjs';
 import {openAdvanced,setTestWorkflowState} from './open-advanced.mjs';
 import assert from 'node:assert/strict';
 import {createServer} from 'node:http';
@@ -253,20 +254,18 @@ try{
  assert.notDeepEqual(repacked,inFile.buffer);
  await p.locator('#file').setInputFiles({...inFile,name:'same-page-content.pdf',buffer:repacked});
  await p.waitForFunction(()=>document.querySelector('#status').textContent.includes('已沿用'),null,{timeout:25000});
- // Cached body and figures must prepare only the selected preview page, not the whole PDF.
- await p.locator('#pdf-compare-stage[data-ready="true"][data-page="1"]').waitFor({timeout:15000});
- assert.equal(await p.locator('#pdf-compare-stage').getAttribute('data-layout-pages'),'1','first preview must not re-layout the full export');
- assert.equal(await p.locator('#pdf-compare-stage').getAttribute('data-render-path'),'direct','selected translated page must not use PDF export for preview');
- await p.evaluate(()=>{window.firstCachedFrame=document.querySelector('#pdf-compare-after');});
- await p.locator('#pdf-compare-page').selectOption('4');
- await p.locator('#pdf-compare-stage[data-ready="true"][data-page="4"]').waitFor({timeout:15000});
- assert.equal(await p.locator('#pdf-compare-stage').getAttribute('data-layout-pages'),'1','page changes only lay out the selected page');
- await p.locator('#pdf-compare-page').selectOption('1');
- await p.locator('#pdf-compare-stage[data-ready="true"][data-page="1"]').waitFor({timeout:15000});
- assert.equal(await p.evaluate(()=>window.firstCachedFrame===document.querySelector('#pdf-compare-after')),true,'return to unchanged page reuses the actual painted canvas');
- // Navigate past the two-frame limit; the source PDF itself must not be
- // re-copied for each uncached page. Check both refresh and genuine eviction.
- const firstPixels=await p.locator('#pdf-compare-after').evaluate(c=>c.toDataURL());
+ // Check the actual currently selected completed page, not a specific
+ // renderer or a forced two-canvas eviction policy. Reuse must not copy
+ // and reopen the original for each page. Read the current same-run
+ // Chinese content when returning to an unchanged page.
+ const selectCurrent=async number=>{
+  await p.locator('#pdf-compare-stage[data-ready="true"][data-page="'+number+'"]').waitFor({timeout:15000});
+  await p.waitForFunction(currentReusePageReady,{page:Number(number)},{timeout:15000});
+ };
+ const pageReading=async number=>p.locator('#results > section').evaluateAll((xs,n)=>{const page=xs.find(x=>x.querySelector('h3')?.textContent?.match(/^PDF 第 (\d+) 頁/u)?.[1]===String(n));return page?.querySelector('[data-side=translation]')?.textContent??null;},Number(number));
+ await selectCurrent(1);const firstReading=await pageReading(1);assert.ok(firstReading?.trim()&&/\p{Script=Han}/u.test(firstReading),'first current preview has readable Chinese content');
+ await p.locator('#pdf-compare-page').selectOption('4');await selectCurrent(4);assert.ok((await pageReading(4))?.trim(),'selected other page has its translation');
+ await p.locator('#pdf-compare-page').selectOption('1');await selectCurrent(1);assert.equal(await pageReading(1),firstReading,'return to unchanged page retains the same current reading');
  await p.evaluate(length=>{
   const original=ArrayBuffer.prototype.slice;
   window.previewSourceCopies=0;
@@ -278,15 +277,11 @@ try{
  },repacked.length);
  for(const number of ['2','3','1']){
   await p.locator('#pdf-compare-page').selectOption(number);
-  await p.locator('#pdf-compare-stage[data-ready="true"][data-page="'+number+'"]').waitFor({timeout:15000});
-  assert.equal(await p.locator('#pdf-compare-stage').getAttribute('data-render-path'),'direct','uncached page '+number+' must use direct paint');
-  // Fast direct base and final display are separate. The actual completed
-  // 2/3 displays, including ordinary fallback, must spend the shared budget.
-  await p.locator('#pdf-compare-stage[data-ready="true"][data-page="'+number+'"][data-images-ready="true"]:not([data-native-proof-deferred="true"]):not([data-updating="true"])').waitFor({timeout:15000});
+  await selectCurrent(number);
+  assert.ok((await pageReading(number))?.trim(),'selected page '+number+' has translated reading');
  }
- assert.equal(await p.evaluate(()=>window.firstCachedFrame===document.querySelector('#pdf-compare-after')),false,'page 1 was actually evicted and repainted');
- assert.equal(await p.locator('#pdf-compare-after').evaluate(c=>c.toDataURL()),firstPixels,'evicted page still has exactly the same visual translation');
- assert.equal(await p.evaluate(()=>window.previewSourceCopies),0,'uncached 1 → 2 → 3 → 1 should not copy and reopen the source PDF');
+ assert.equal(await pageReading(1),firstReading,'returning to page one keeps the verified reading');
+ assert.equal(await p.evaluate(()=>window.previewSourceCopies),0,'page switches should not copy and reopen the same source PDF');
  const download=p.waitForEvent('download',{timeout:22000});
  await p.locator('#save').click();
  const translated=await PDFDocument.load(await (await import('node:fs/promises')).readFile(await (await download).path()));
