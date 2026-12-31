@@ -143,3 +143,13 @@ test('exact UIC institution wordmark shares an adjacent full Traditional Chinese
  const foreign=structuredClone(r.record);foreign.localInstitutionWordmark.ownerAfterSHA='0'.repeat(64);assert.equal(validateRecoveredInstitutionWordmark({q:foreign,source,cat}),false);
  const prior=readEarlyBundledDraft({sha:p.rawSHA,bytes:p.rawBytes,recipe:p.recipe}),body=prior.body[page-1],image=prior.images[page-1],f=await readBundledCompletedVisualFrame(prior,page,{body,image,geometry:p.nativeSkeleton[page-1].view,current:()=>true});assert.equal(f?.afterSHA,r.record.afterSHA);assert.ok(readVerifiedInstalledVisualArchive(f,{page,body,image})?.current());assert.equal(f.graphicRows.length,1);assert.equal(f.graphicRows[0].translation,rel.target);
 });
+test('actual Utah NanoFab composite wordmark uses all four original strips, never learns malformed OCR as the source name',async()=>{
+ const {readEarlyBundledDraft,readBundledCompletedVisualFrame,readVerifiedInstalledVisualArchive}=await import('../src/reviewed-results-pack.mjs');
+ const {readRecoveredReviewedPreviewPage}=await import('../src/recovered-reviewed-preview.mjs');
+ const {validateRecoveredInstitutionWordmark}=await import('../src/recovered-institution-wordmark.mjs');
+ const catalog=(await import('../src/public-embedded-image-draft-catalog.json',{with:{type:'json'}})).default,sources=(await import('../src/current-photo-source-reading-a1-third.json',{with:{type:'json'}})).default;
+ const p=packs.find(x=>x.id==='kla-tencor-utah'),page=4,r=readRecoveredReviewedPreviewPage(p,page),source=sources.entries.find(x=>x.edition===p.rawSHA&&x.page===page),cat=catalog.pages.find(x=>x.edition===p.rawSHA&&x.page===page);assert.equal(r?.record.afterSHA,'453468d628d2637606264cf27b5f00938e73da5f324480b852e10ce10b57b0af');assert.ok(validateRecoveredInstitutionWordmark({q:r.record,source,cat}));
+ assert.equal(r.images.lines[0],'nanofab University of Utah');assert.equal(r.images.result[0],'猶他大學 奈米微加工中心');assert.equal(r.record.localInstitutionWordmark.ownerGroup.length,4);assert.equal(r.rows.length,43);
+ const wrong=structuredClone(source);wrong.objects.reverse();assert.equal(validateRecoveredInstitutionWordmark({q:r.record,source:wrong,cat}),false);
+ const prior=readEarlyBundledDraft({sha:p.rawSHA,bytes:p.rawBytes,recipe:p.recipe}),body=prior.body[page-1],image=prior.images[page-1],f=await readBundledCompletedVisualFrame(prior,page,{body,image,geometry:p.nativeSkeleton[page-1].view,current:()=>true});assert.equal(f?.afterSHA,r.record.afterSHA);assert.ok(readVerifiedInstalledVisualArchive(f,{page,body,image})?.current());assert.equal(f.graphicRows.length,1);
+});
