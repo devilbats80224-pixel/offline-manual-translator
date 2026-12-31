@@ -347,6 +347,8 @@ function exactEliminatedMaterialUse(source,target){
  const en=source.match(/^(?:[•●]\s*)?([A-Za-z][A-Za-z0-9 ®™-]{1,80})\s*[–—-]\s*eliminates? the use of (Scotch[-‑– ]?Brite[®™]?) and\/or ceramic scrap(?:p)?ers? to remove slurry build[ -]?up from ([A-Z][A-Z0-9-]*) equipment[.]?$/iu);
  if(!en)return 0;
  const zh=target.match(/^(?:[•●]\s*)?(.+?)\s*[：:–—-]\s*(無須(?:再)?使用|無需(?:再)?使用|不必(?:再)?使用|省去(?:再)?使用)\s*(Scotch[-‑– ]?Brite[®™]?)\s*(?:菜瓜布|研磨布|研磨百潔布)?\s*(?:及|和|與)[／/](?:或)\s*陶瓷刮刀[，,]\s*(?:即可|便可|就能)(?:去除|清除|移除)\s*([A-Z][A-Z0-9-]*)\s*設備(?:上|中)(?:累積的|堆積的)(?:研磨液|研漿)(?:殘留物|殘留)[。.]?$/u);
+ const actionFirst=target.match(/^(?:[•●]\s*)?(.+?)\s*[：:]\s*(?:清除|移除|去除)\s*([A-Z][A-Z0-9-]*)\s*設備(?:的|上|中)(?:累積的|堆積的)?(?:研磨液|研漿)(?:沉積物|殘留物|殘留)[，,]\s*(?:不再需要使用|不必再使用|無須再使用|無需再使用)\s*(Scotch[-‑– ]?Brite[®™]?)\s*(?:菜瓜布|研磨布|研磨百潔布)?\s*(?:及|和|與)[／/]或\s*陶瓷刮刀[。.]?$/u);
+ if(actionFirst&&actionFirst[1].includes(en[1].trim())&&actionFirst[2]===en[3]&&approvedBrandTerm(actionFirst[3])===approvedBrandTerm(en[2])&&printedNumericInvariant(source,target).exact&&exactBrandOrder(source,target))return operationalPolarity(target,true);
  if(!zh||!zh[1].startsWith(en[1])||approvedBrandTerm(en[2])!==approvedBrandTerm(zh[3])||zh[4]!==en[3]||!printedNumericInvariant(source,target).exact||!exactBrandOrder(source,target))return -1;
  return zh[2].startsWith('省去')?0:1;
 }
