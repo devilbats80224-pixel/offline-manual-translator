@@ -215,3 +215,17 @@ test('a known split equipment completion condition is validated using both curre
   run([first,second],[a,b],true)
  ])assert.equal(r.complete,false);
 });
+
+test('the known conditional UI check split across two current owners does not turn an indirect question into a missing second if',()=>{
+ const first='6.6.6 You can check if this step is working by going to Wafer and Monitor Handler. If';
+ const tail='this step is working, numbers on each axis should be changing. When done, Completed Manual Home all Loader Axes will be displayed. Click on top banner to confirm.';
+ const a='6.6.6 可以進入 晶圓（Wafer） → 搬送監視（Monitor Handler） 確認此步驟是否正常。如果';
+ const b='此步驟正常，各軸的數字應持續變動。完成時顯示 Completed Manual Home all Loader Axes（所有裝載器軸手動回原點已完成）。點選上方橫幅確認。';
+ const run=(s=[first,tail],t=[a,b])=>{
+  const body={lines:s,result:t,unresolved:[false,false]},image={lines:[],result:[],unresolved:[]};
+  return inspectOrdinaryVisualPage({page:1,frame:{page:1,sourceSHA:'a'.repeat(64),current:()=>true,rows:s.map((source,rowId)=>({rowId,source,translation:t[rowId],boxes:[[0,12*rowId,10,12*rowId+10]]})),layout:[],overflow:[]},body,image});
+ };
+ assert.equal(run().complete,true);
+ assert.equal(run([first,tail],[a.replace('是否正常','不正常'),b]).complete,false);
+ assert.equal(run([first,'this step is not working.'],[a,b]).complete,false);
+});

@@ -131,7 +131,8 @@ test('actual Fo09 deterministic ordinary reading must not create or retain ident
 test('actual equipment navigation retains the printed English menu label inside its Chinese explanation',()=>{
  const cases=[
   ['6.9.2 Go to Chamber A (on top of the screen), Chamber Service and view the lamps temperature. The left number is the set point and the fight number is readout.','6.9.2 進入腔室 A（畫面上方）與 腔室服務（腔室 Service），查看燈管溫度。左側數字為設定值，右側數字為讀值。','腔室 Service','Chamber Service'],
-  ['6.11.2 Select System, Control System. Under Chamber Process Program Selection and','6.11.2 選取 系統（System） → 系統控制（Control System）。在腔室製程程式選擇（腔室 Process Program Selection）與','腔室 Process Program Selection','Chamber Process Program Selection']
+  ['6.11.2 Select System, Control System. Under Chamber Process Program Selection and','6.11.2 選取 系統（System） → 系統控制（Control System）。在腔室製程程式選擇（腔室 Process Program Selection）與','腔室 Process Program Selection','Chamber Process Program Selection'],
+  ['6.7.2 Go to Service, Vacuum Service, Loadlock Chamber and check if Pump On.','6.7.2 進入 維修服務（Service） → 真空服務（Vacuum Service） → 裝載鎖腔室（Loadlock 腔室），確認是否顯示幫浦開啟（Pump On）。','Loadlock 腔室','Loadlock Chamber']
  ];
  for(const [s,t,old,label] of cases){
   const expected=t.replace(old,label);

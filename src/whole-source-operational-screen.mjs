@@ -240,6 +240,22 @@ function verificationQuestionIfCount(source,target){
  }catch{return 0;}
 }
 
+// Navigation to a named equipment screen followed by a status inquiry
+// ("check if Pump On") is not a conditional instruction. The literal
+// displayed state and Chinese operational polarity must both agree.
+function printedPumpStatusInquiry(source,target){
+ const m=source.match(/^(?:\d+(?:\.\d+)+[.)]?\s+)?Go to\s+[^.!?]{1,240}\s+and check if (Pump (On|Off))[.]?$/u);
+ if(!m)return 0;
+ if(target.split(m[1]).length!==2||(target.match(/是否/gu)??[]).length!==1||/如果|倘若|假如/u.test(target)||
+    !printedNumericInvariant(source,target).exact||!exactBrandOrder(source,target))return -1;
+ const at=target.indexOf(m[1]),boundary=target.slice(0,at).search(/(?:確認|檢查|查看|查核)\s*是否/u);
+ if(boundary<0||!/進入|前往|切換至|開啟/u.test(target.slice(0,boundary)))return -1;
+ const clause=target.slice(boundary,at);
+ if(!/(?:幫浦|泵)/u.test(clause)||/未|不|沒有|無法/u.test(clause))return -1;
+ const positive=/(?:開啟|啟動|運轉|開著)/u.test(clause),negative=/(?:關閉|停止|停機)/u.test(clause);
+ return m[2]==='On'?positive&&!negative?1:-1:negative&&!positive?1:-1;
+}
+
 function completedUiWhenCondition(source,target){
  try{
   if(!/\bwhen\s+(?:(?:you|the\s+operator)\s+(?:are|is)\s+)?finished\b/iu.test(source)||!/(?:完成|結束)後/u.test(target)||source.length>2400||target.length>4800||typeof Intl.Segmenter!=='function')return 0;
@@ -490,7 +506,8 @@ export function conditionScreen(source,target){
  const markerWidthPresent=/\b(?:width\s+of\s+(?:the\s+)?(?:bar|marker|line)\b[^.;!?]{0,100}\bif\s+necessary\b|if\s+necessary\b[^.;!?]{0,100}\bwidth\s+of\s+(?:the\s+)?(?:bar|marker|line)\b)/iu.test(source);
  if(markerWidthPresent&&!markerWidth)return false;
  const necessaryWidth=Math.max(markerWidth,exactOptionalIfAliasCount(source,target));
- const inquiryIf=verificationQuestionIfCount(source,target)+operationalChoiceIfCount(source,target);
+ const pumpInquiry=printedPumpStatusInquiry(source,target);if(pumpInquiry<0)return false;
+ const inquiryIf=Math.max(verificationQuestionIfCount(source,target),pumpInquiry)+operationalChoiceIfCount(source,target);
  const otherExact=JSON.stringify(directionRoles(source,false))===JSON.stringify(directionRoles(target,true))&&conditions.every(([en,zh],i)=>[...source.matchAll(en)].length-(i===conditions.length-1?preference+orientation.count+absentBarcode:0)-(i===6?Math.max(completedWhen,natural.temporal,exactNatural.temporal):0)<=[...target.matchAll(zh)].length+(i===0?exactSequentialBeforeCount(source,target)+exactNatural.before:i===1?exactNatural.after:i===2?exactNegativeUntilBeforeCount(source,target):i===5?necessaryWidth+inquiryIf+natural.conditional+exactNatural.conditional:0))&&
  !(/\bbefore\b/iu.test(source)&&!/\bafter\b/iu.test(source)&&/之後|以後/u.test(target))&&
  !(/\bafter\b/iu.test(source)&&!/\bbefore\b/iu.test(source)&&/之前|以前/u.test(target));

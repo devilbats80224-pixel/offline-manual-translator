@@ -12,3 +12,10 @@ test('natural actual maintenance conditions preserve condition, action, completi
  ['foamtec-26',5,7,'不得讓濕潤的沉積物乾','允許濕潤的沉積物乾']
  ]){const [s,t]=actual(id,p,i);assert.equal(conditionScreen(s,t),true,id+':'+i);assert.notEqual(t.replace(old,bad),t);assert.equal(conditionScreen(s,t.replace(old,bad)),false,id+':'+i+' wrong operation');}
 });
+
+test('navigation confirmation of a printed screen status is an inquiry, not a conditional instruction',()=>{
+ const source='6.7.2 Go to Service, Vacuum Service, Loadlock Chamber and check if Pump On.';
+ const target='6.7.2 進入 維修服務（Service） → 真空服務（Vacuum Service） → 裝載鎖腔室（Loadlock Chamber），確認是否顯示幫浦開啟（Pump On）。';
+ assert.equal(conditionScreen(source,target),true);
+ for(const bad of [target.replace('Pump On','Pump Off'),target.replace('幫浦開啟','幫浦關閉'),target.replace('確認是否','如果'),target.replace('進入','離開')])assert.equal(conditionScreen(source,bad),false);
+});

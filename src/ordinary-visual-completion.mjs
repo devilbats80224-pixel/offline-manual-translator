@@ -132,7 +132,7 @@ function ordinaryVisualBlockStatus(frame,body,image,nativeSection,terms=null,req
  const reviewedSplitCompletion=(source,target,role)=>{
   const i=role.sourceOrdinal,lines=body?.lines,results=body?.result;
   if(!Number.isSafeInteger(i)||!Array.isArray(lines)||lines[i]!==source||!Array.isArray(results)||results[i]!==target||
-     !/\bWhen complete it$/iu.test(source)||!/^will indicate\b/iu.test(lines[i+1]??'')||
+     !(/\bWhen complete it$/iu.test(source)&&/^will indicate\b/iu.test(lines[i+1]??'')||/\bcheck if\b[^.!?]*[.!?]\s*If$/iu.test(source)&&/^this step is working\b/iu.test(lines[i+1]??''))||
      !coverage.matched.get(i)||!coverage.matched.get(i+1)||body.unresolved?.[i]||body.unresolved?.[i+1])return false;
   const context={prev:lines[i-1],next:lines[i+1]},expected=readPublisherEquipmentUiRelation(source,context),
         tail=readPublisherEquipmentUiRelation(lines[i+1],{prev:source,next:lines[i+2]});
