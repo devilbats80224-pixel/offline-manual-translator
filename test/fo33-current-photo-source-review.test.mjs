@@ -19,3 +19,10 @@ test('Fo33 page 8 actual original and mounted photo sources are independently ch
  assert.equal(readRetrospectiveReviewedPhotoDisposition(doc,5,{bytes:e.sourceBytes}),null,'page 5 caption continuity is not silently admitted by the page 8 record');
  named[0].operatorIndex++;assert.equal(readRetrospectiveReviewedPhotoDisposition(doc,8,{bytes:e.sourceBytes}),null);
 });
+
+test('Fo33 page 5 separately reviewed five original photo owners do not reuse page 8 authority after caption repair',async()=>{
+ const e=photo.entries.find(x=>x.id==='foamtec-33'&&x.page===5);assert.ok(e);assert.equal(e.objects.length,5);assert.deepEqual(e.semanticHeldBodyOrdinals,[]);
+ const inv={annotation:false,annotationUnknown:false,unboundRaster:false,rasterCount:e.objects.length},raster=e.objects.map(o=>o.box.slice()),named=e.objects.map(o=>({operatorIndex:o.operatorIndex,width:o.width,height:o.height,anchor:o.box.slice()}));
+ const doc={fileDigest:e.edition,graphicInventoryAt:()=>inv,rasterAt:()=>raster,namedRasterOwnersAt:()=>named},proof=readRetrospectiveReviewedPhotoDisposition(doc,5,{bytes:e.sourceBytes});assert.ok(proof);assert.equal(proof.reviewedCount,5);assert.equal(proof.semanticApproved,false);assert.equal(proof.paintAuthority,false);assert.equal(proof.saveAuthority,false);
+ assert.equal(readRetrospectiveReviewedPhotoDisposition(doc,8,{bytes:e.sourceBytes}),null);
+});
