@@ -10,6 +10,7 @@ import {createHash} from 'node:crypto';
 import {execFileSync} from 'node:child_process';
 import {resolve,join} from 'node:path';
 import {launchFiles,assertLaunchBytes} from '../scripts/pages-launch-icons.mjs';
+import {stagedSharedPaths,serveStagedShared} from './hosted-shared-assets.mjs';
 import {stagePages} from '../scripts/stage-pages.mjs';
 import {chromium} from '@playwright/test';
 import {PDFDocument,PDFName,PDFRawStream,StandardFonts} from 'pdf-lib';
@@ -21,12 +22,11 @@ const tmp=await phase.during('package-temp',()=>mkdtemp(resolve('dist/.hosted-')
 let server, ctx;
 try{
 const output=join(tmp,'pages');
-await phase.during('package-stage',()=>stagePages(resolve('dist/維修手冊_離線翻譯.html'),output,productSHA));
-const full=join(output,'index.html'), bytes=(await stat(full)).size;
+const full=join(output,'index.html');let bytes,sharedPaths=new Map(),sharedRuntime=false;
 const paths=[],launchPaths=new Set(launchFiles.map(n=>'/offline-manual-translator/'+n));
-for(const n of launchFiles)assertLaunchBytes(n,await readFile(join(output,n)));
 server=createServer((req,res)=>{
   paths.push({method:req.method,path:req.url});
+  if(serveStagedShared(sharedPaths,output,req,res))return;
   if(req.method==='GET'&&launchPaths.has(req.url)){const n=req.url.split('/').at(-1);res.writeHead(200,{'Content-Type':n.endsWith('.png')?'image/png':'application/manifest+json'});createReadStream(join(output,n)).pipe(res);return;}
   if(req.method!=='GET'||req.url!=='/offline-manual-translator/'){
     res.writeHead(404).end();return;
@@ -40,6 +40,9 @@ await phase.during('loopback-listen',()=>{
  return listening;
 });
 const url='http://127.0.0.1:'+server.address().port+'/offline-manual-translator/';
+await phase.during('package-stage',()=>stagePages(resolve('dist/維修手冊_離線翻譯.html'),output,productSHA,{assetRoot:url+'assets/core-frames/'}));
+bytes=(await stat(full)).size;const staged=JSON.parse(await readFile(join(output,'build.json'),'utf8'));sharedPaths=stagedSharedPaths(staged);sharedRuntime=!!staged.shared_runtime_assets;
+for(const n of launchFiles)assertLaunchBytes(n,await readFile(join(output,n)));
 const unexpected=[],errors=[],profile=join(tmp,'isolated-profile');
 const reopen=async()=>{
  if(ctx)await phase.during('chrome-close-for-restart',()=>ctx.close());
@@ -48,7 +51,7 @@ const reopen=async()=>{
  await ctx.route(/^https?:/u,r=>{
    const req=r.request();
    if(req.method()==='GET'&&req.url()===url&&req.isNavigationRequest())return r.continue();
-   if(req.method()==='GET'&&launchPaths.has(new URL(req.url()).pathname)&&new URL(req.url()).origin===new URL(url).origin&&!new URL(req.url()).search)return r.continue();
+   if(req.method()==='GET'&&(launchPaths.has(new URL(req.url()).pathname)||sharedPaths.has(new URL(req.url()).pathname))&&new URL(req.url()).origin===new URL(url).origin&&!new URL(req.url()).search)return r.continue();
    unexpected.push(req.method()+' '+new URL(req.url()).origin);return r.abort();
  });
  const page=ctx.pages()[0]??await ctx.newPage();
@@ -70,7 +73,7 @@ const clearRepeat=async page=>{
  },previous);
 };
 const select=async(page,name,input)=>{
- await ctx.setOffline(true);
+ await ctx.setOffline(!sharedRuntime);
  await page.locator('#file').setInputFiles({name,mimeType:'application/pdf',buffer:Buffer.from(input)});
  await page.waitForFunction(()=>document.querySelector('.doc-tab')?.dataset.stage==='ready'||document.querySelector('#status').dataset.bad==='true',null,{timeout:90000});
  assert.equal(await page.locator('.doc-tab').getAttribute('data-stage'),'ready',await page.locator('#status').textContent());

@@ -741,8 +741,8 @@ jobs:
           {
             node test/native-worker-normal-package-browser.mjs ios-webkit &&
             node test/sop-page-focus-browser.mjs ios-webkit --native-worker --native-legacy-negative &&
-            node scripts/stage-pages.mjs native-pdf-verified-pages &&
-            PAPERFLOW_TEST_HTML=native-pdf-verified-pages/sop-full.html node test/sop-page-focus-browser.mjs ios-webkit --native-worker
+            PAPERFLOW_STAGE_TEST_PORT=18761 node scripts/stage-pages.mjs native-pdf-verified-pages &&
+            PAPERFLOW_STAGE_TEST_PORT=18761 PAPERFLOW_TEST_HTML=native-pdf-verified-pages/sop-full.html node test/sop-page-focus-browser.mjs ios-webkit --native-worker
           } 2>&1 | tee native-pdf-mobile.log
       - name: Verify exact reviewed local context in standalone Save and both SOP receivers on WebKit
         id: mobile_contextual_pack
@@ -1548,8 +1548,8 @@ jobs:
           {
             node test/native-worker-normal-package-browser.mjs ios-webkit &&
             node test/sop-page-focus-browser.mjs ios-webkit --native-worker --native-legacy-negative &&
-            node scripts/stage-pages.mjs native-pdf-verified-pages &&
-            PAPERFLOW_TEST_HTML=native-pdf-verified-pages/sop-full.html node test/sop-page-focus-browser.mjs ios-webkit --native-worker
+            PAPERFLOW_STAGE_TEST_PORT=18761 node scripts/stage-pages.mjs native-pdf-verified-pages &&
+            PAPERFLOW_STAGE_TEST_PORT=18761 PAPERFLOW_TEST_HTML=native-pdf-verified-pages/sop-full.html node test/sop-page-focus-browser.mjs ios-webkit --native-worker
           } 2>&1 | tee native-pdf-mobile.log
       - name: Verify exact reviewed local context in standalone Save and both SOP receivers on WebKit
         id: mobile_contextual_pack

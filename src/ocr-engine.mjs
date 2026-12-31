@@ -1,3 +1,4 @@
+import {hasHostedSharedRuntime,loadHostedAssetGroup} from './hosted-shared-runtime.mjs';
 const decode=s=>Uint8Array.fromBase64?Uint8Array.fromBase64(s):Uint8Array.from(atob(s),x=>x.charCodeAt(0));
 const asset=name=>{
  const n=document.querySelector('script[data-ocr="'+name+'"]');
@@ -30,6 +31,7 @@ async function acquireWorkerPackage(){
  try{return {...await slot.ready,release};}catch(error){release();throw error;}
 }
 export async function openOCR(){
+ if(hasHostedSharedRuntime())await loadHostedAssetGroup('ocr');
  if(!globalThis.Tesseract?.createWorker)throw Error('這一版未附離線圖片辨識');
  const {root,blob,release}=await acquireWorkerPackage();
  try{

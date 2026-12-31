@@ -7857,7 +7857,7 @@ if(!fullSopOffline){
   }
  });
 }else $('settings-open').hidden=true;
-status(__LITE__?'選擇文件後將使用裝置端翻譯。':'選擇文件後自動開始；本檔已內嵌語言模型，不用連網下載。');redraw();
+status(__LITE__?'選擇文件後將使用裝置端翻譯。':document.querySelector('meta[name="paperflow-shared-runtime"]')?'選擇文件後自動開始；需要時載入公共本機翻譯資源，原稿不離裝置。':'選擇文件後自動開始；本檔已內嵌語言模型，不用連網下載。');redraw();
 
 const surprise=$('title-surprise'),surpriseTrigger=$('title-surprise-trigger'),surpriseImage=$('title-surprise-image');
 surpriseTrigger.onclick=()=>{

@@ -1,6 +1,7 @@
 import {createHash} from 'node:crypto';
 import {mkdir,writeFile,readdir,lstat} from 'node:fs/promises';
 import {join} from 'node:path';
+import {validSharedRuntimeAssets} from './shared-runtime-assets.mjs';
 export const sharedFrameRoot='https://devilbats80224-pixel.github.io/offline-manual-translator/assets/core-frames/';
 export const sharedFrameName=/^[a-f0-9]{64}-[a-f0-9]{64}\.bin$/u;
 const hash=x=>createHash('sha256').update(x).digest('hex');
@@ -31,12 +32,12 @@ export async function checkPagesSize(dest){
  await visit(dest);if(bytes>1_000_000_000)throw Error('Actual staged site exceeds GitHub Pages 1 GB limit: '+bytes);return bytes;
 }
 export async function verifyLiveSharedFrames(base,manifest,{fetcher=fetch}={}){
- if(!manifest.shared_frame_assets)return;
- if(!validSharedFrameAssets(manifest.shared_frame_assets)||base!=='https://devilbats80224-pixel.github.io/offline-manual-translator')throw Error('Invalid official shared frame identity');
+ if(!manifest.shared_frame_assets&&!manifest.shared_runtime_assets)return;
+ if(manifest.shared_frame_assets&&!validSharedFrameAssets(manifest.shared_frame_assets)||manifest.shared_runtime_assets&&!validSharedRuntimeAssets(manifest.shared_runtime_assets)||base!=='https://devilbats80224-pixel.github.io/offline-manual-translator')throw Error('Invalid official shared frame identity');
  const url=base+'/build.json',response=await fetcher(url,{redirect:'error',cache:'no-store',signal:AbortSignal.timeout(30000)});
  if(!response.ok||response.redirected||response.url!==url||!response.body)throw Error('Shared frame live manifest unavailable');
  const parts=[];let size=0;for await(const b of response.body){size+=b.length;if(size>1_000_000_000)throw Error('Shared frame live manifest unbounded');parts.push(b);}
- const live=JSON.parse(Buffer.concat(parts).toString());if(live.commit!==manifest.commit||JSON.stringify(live.shared_frame_assets)!==JSON.stringify(manifest.shared_frame_assets))throw Error('Shared frame live manifest mismatch');
- const queue=Object.entries(manifest.shared_frame_assets);let index=0;
- await Promise.all(Array.from({length:Math.min(4,queue.length)},async()=>{while(index<queue.length){const [name,pin]=queue[index++],url=base+'/assets/core-frames/'+name,r=await fetcher(url,{redirect:'error',cache:'no-store',signal:AbortSignal.timeout(120000)});if(!r.ok||r.redirected||r.url!==url||!r.body)throw Error('Shared frame readback failed '+name);const h=createHash('sha256');let n=0;for await(const b of r.body){n+=b.length;if(n>pin.bytes)throw Error('Shared frame size mismatch '+name);h.update(b);}if(n!==pin.bytes||h.digest('hex')!==pin.sha256)throw Error('Shared frame SHA mismatch '+name);}}));
+ const live=JSON.parse(Buffer.concat(parts).toString());if(live.commit!==manifest.commit||JSON.stringify(live.shared_frame_assets)!==JSON.stringify(manifest.shared_frame_assets)||JSON.stringify(live.shared_runtime_assets)!==JSON.stringify(manifest.shared_runtime_assets))throw Error('Shared frame live manifest mismatch');
+ const queue=[...Object.entries(manifest.shared_frame_assets??{}).map(([n,v])=>['core-frames/'+n,v]),...Object.entries(manifest.shared_runtime_assets??{}).map(([n,v])=>['runtime/'+n,v])];let index=0;
+ await Promise.all(Array.from({length:Math.min(4,queue.length)},async()=>{while(index<queue.length){const [name,pin]=queue[index++],url=base+'/assets/'+name,r=await fetcher(url,{redirect:'error',cache:'no-store',signal:AbortSignal.timeout(120000)});if(!r.ok||r.redirected||r.url!==url||!r.body)throw Error('Shared frame readback failed '+name);const h=createHash('sha256');let n=0;for await(const b of r.body){n+=b.length;if(n>pin.bytes)throw Error('Shared frame size mismatch '+name);h.update(b);}if(n!==pin.bytes||h.digest('hex')!==pin.sha256)throw Error('Shared frame SHA mismatch '+name);}}));
 }

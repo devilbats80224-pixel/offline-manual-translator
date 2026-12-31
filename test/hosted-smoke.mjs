@@ -10,6 +10,7 @@ import {once} from 'node:events';
 import {createHash} from 'node:crypto';
 import {resolve,join} from 'node:path';
 import {launchFiles,assertLaunchBytes} from '../scripts/pages-launch-icons.mjs';
+import {stagedSharedPaths,serveStagedShared} from './hosted-shared-assets.mjs';
 import {stagePages} from '../scripts/stage-pages.mjs';
 import {chromium} from '@playwright/test';
 import {PDFDocument,PDFName,PDFRawStream,StandardFonts} from 'pdf-lib';
@@ -19,12 +20,11 @@ const tmp=await phase.during('package-temp',()=>mkdtemp(resolve('dist/.hosted-')
 let server, ctx;
 try{
 const output=join(tmp,'pages');
-await phase.during('package-stage',()=>stagePages(resolve('dist/維修手冊_離線翻譯.html'),output,process.env.GITHUB_SHA??'0'.repeat(40)));
-const full=join(output,'index.html'), bytes=(await stat(full)).size;
+const full=join(output,'index.html');let bytes,sharedPaths=new Map(),sharedRuntime=false;
 const paths=[],launchPaths=new Set(launchFiles.map(n=>'/offline-manual-translator/'+n));
-for(const n of launchFiles)assertLaunchBytes(n,await readFile(join(output,n)));
 server=createServer((req,res)=>{
   paths.push({method:req.method,path:req.url});
+  if(serveStagedShared(sharedPaths,output,req,res))return;
   if(req.method==='GET'&&launchPaths.has(req.url)){const n=req.url.split('/').at(-1);res.writeHead(200,{'Content-Type':n.endsWith('.png')?'image/png':'application/manifest+json'});createReadStream(join(output,n)).pipe(res);return;}
   if(req.method!=='GET'||req.url!=='/offline-manual-translator/'){
     res.writeHead(404).end();return;
@@ -38,6 +38,9 @@ await phase.during('loopback-listen',()=>{
  return listening;
 });
 const url='http://127.0.0.1:'+server.address().port+'/offline-manual-translator/';
+await phase.during('package-stage',()=>stagePages(resolve('dist/維修手冊_離線翻譯.html'),output,process.env.GITHUB_SHA??'0'.repeat(40),{assetRoot:url+'assets/core-frames/'}));
+bytes=(await stat(full)).size;const staged=JSON.parse(await readFile(join(output,'build.json'),'utf8'));sharedPaths=stagedSharedPaths(staged);sharedRuntime=!!staged.shared_runtime_assets;
+for(const n of launchFiles)assertLaunchBytes(n,await readFile(join(output,n)));
 const unexpected=[],errors=[],profile=join(tmp,'isolated-profile');
 const reopen=async()=>{
  if(ctx)await phase.during('chrome-close-for-restart',()=>ctx.close());
@@ -46,7 +49,7 @@ const reopen=async()=>{
  await ctx.route(/^https?:/u,r=>{
    const req=r.request();
    if(req.method()==='GET'&&req.url()===url&&req.isNavigationRequest())return r.continue();
-   if(req.method()==='GET'&&launchPaths.has(new URL(req.url()).pathname)&&new URL(req.url()).origin===new URL(url).origin&&!new URL(req.url()).search)return r.continue();
+   if(req.method()==='GET'&&(launchPaths.has(new URL(req.url()).pathname)||sharedPaths.has(new URL(req.url()).pathname))&&new URL(req.url()).origin===new URL(url).origin&&!new URL(req.url()).search)return r.continue();
    unexpected.push(req.method()+' '+new URL(req.url()).origin);return r.abort();
  });
  const page=ctx.pages()[0]??await ctx.newPage();
@@ -76,7 +79,7 @@ const clearRepeat=async page=>{
  },previous);
 };
 const select=async(page,name,input)=>{
- await ctx.setOffline(true);
+ await ctx.setOffline(!sharedRuntime);
  await page.locator('#file').setInputFiles({name,mimeType:'application/pdf',buffer:Buffer.from(input)});
  await page.waitForFunction(()=>document.querySelector('.doc-tab')?.dataset.stage==='ready'||document.querySelector('#status').dataset.bad==='true',null,{timeout:90000});
  assert.equal(await page.locator('.doc-tab').getAttribute('data-stage'),'ready',await page.locator('#status').textContent());
@@ -306,7 +309,7 @@ const select=async(page,name,input)=>{
 
  const again=await reopen();
  assert.equal(await again.locator('#repeat-enabled').isChecked(),true);
- await ctx.setOffline(true);
+ await ctx.setOffline(!sharedRuntime);
  await again.locator('#file').setInputFiles({name:'renamed-same-original.pdf',mimeType:'application/pdf',buffer:Buffer.from(input)});
  await again.waitForFunction(()=>document.getElementById('status').textContent.includes('已沿用這份原檔'),null,{timeout:9000});
  assert.ok(await again.locator('#prep').isEnabled(),'No attempt to initialize the language model for identical bytes');
@@ -323,7 +326,7 @@ const select=async(page,name,input)=>{
  // Ordinary restart automatically re-enables same-file reuse.
  phase.checkpoint('durable-history-restore');
  const restoreComplete=async p=>{
-  await ctx.setOffline(true);
+  await ctx.setOffline(!sharedRuntime);
   await p.locator('#workspace-open').setInputFiles({name:'complete.paperflow',mimeType:'application/octet-stream',buffer:completeSnapshot});
   await p.waitForFunction(()=>document.querySelector('#status').textContent.includes('已讀回'),null,{timeout:15000});
  };
@@ -337,7 +340,7 @@ const select=async(page,name,input)=>{
  partial.jobs[0].imageSections=[];
  const partialHeader=Buffer.from(JSON.stringify(partial)),partialLength=Buffer.alloc(4);
  partialLength.writeUInt32BE(partialHeader.length);
- await ctx.setOffline(true);
+ await ctx.setOffline(!sharedRuntime);
  await page.locator('#workspace-open').setInputFiles({name:'partial.paperflow',mimeType:'application/octet-stream',
    buffer:Buffer.concat([partialLength,partialHeader,completeSnapshot.subarray(4+originalHeaderSize)])});
  await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('已讀回'),null,{timeout:15000});
@@ -349,7 +352,7 @@ const select=async(page,name,input)=>{
  assert.equal(imported.rows[0].value.body.length,1);
  assert.equal(imported.rows[0].value.images.length,1);
  page=await reopen();
- await ctx.setOffline(true);
+ await ctx.setOffline(!sharedRuntime);
  await page.locator('#file').setInputFiles({name:'raw-original-after-snapshot.pdf',mimeType:'application/pdf',buffer:Buffer.from(input)});
  await page.waitForFunction(()=>document.getElementById('status').textContent.includes('已沿用這份原檔'),null,{timeout:9000});
  assert.match(await page.locator('#ocr-results').textContent(),/DEGAS HEATER/iu);
@@ -378,7 +381,7 @@ const select=async(page,name,input)=>{
  };
  const openOCRWorkspace=async(name,rejected)=>{
   if(await page.locator('.doc-tab').count())page.once('dialog',d=>d.accept());
-  await ctx.setOffline(true);
+  await ctx.setOffline(!sharedRuntime);
   await page.locator('#workspace-open').setInputFiles({name:'ocr-review.paperflow',mimeType:'application/octet-stream',buffer:makeOCRWorkspace(name,rejected)});
   await page.waitForFunction(label=>document.querySelector('.doc-tab')?.textContent.includes(label)&&document.querySelector('#status').textContent.includes('已讀回'),name,{timeout:15000});
  };
@@ -422,7 +425,7 @@ const select=async(page,name,input)=>{
   assert.match(await chamberContext.innerText(),role,name);
   assert.match(await page.locator('#results').innerText(),expected,name);
  }
- assert.deepEqual(paths.filter(p=>!launchPaths.has(p.path)),Array.from({length:9},()=>({method:'GET',path:'/offline-manual-translator/'})));
+ assert.deepEqual(paths.filter(p=>!launchPaths.has(p.path)&&!sharedPaths.has(p.path)),Array.from({length:9},()=>({method:'GET',path:'/offline-manual-translator/'})));
  assert.deepEqual(unexpected,[],'No file, model, telemetry or OCR requests after importing a document');
  assert.deepEqual(errors,[]);
  console.log(process.platform+' hosted subpath: approved pairs only by default; browser restart and explicit off; offline OCR, preview, download, opt-in reopen and clear passed');
@@ -430,8 +433,9 @@ const select=async(page,name,input)=>{
  // Exercise the locally packaged full receiver in the already-required
  // hosted browser gate. The stage route is never tested against a stub.
  const {execFileSync}=await import('node:child_process');
+ const sharedPort=server.address().port;const closing=once(server,'close');server.close();server.closeAllConnections();await closing;server=null;
  await phase.during('sop-roi-child',()=>execFileSync(process.execPath,
-   ['test/sop-full-roi-browser.mjs',output],{stdio:'inherit',env:process.env}));
+   ['test/sop-full-roi-browser.mjs',output],{stdio:'inherit',env:{...process.env,PAPERFLOW_SHARED_TEST_PORT:String(sharedPort)}}));
 }finally{
  await phase.during('parent-cleanup',async()=>{
   try{await ctx?.close();}finally{

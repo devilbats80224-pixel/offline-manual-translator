@@ -82,3 +82,10 @@ test('guide-only full staging retains shared public frame payload and refuses ch
   await assert.rejects(stagePinnedTranslatorRuntime({dest:join(dir,'bad'),expectedRuntime:pin,fetcher:read(true)}),/Shared frame/);
  }finally{await rm(dir,{recursive:true,force:true});}
 });
+test('common runtime guide-only publication retains exact executable and lazy binary once',async()=>{
+ const dir=await mkdtemp(join(process.cwd(),'.pinned-shared-runtime-')),script='document.write("public");',binary=Buffer.from([1,2,3]),files={[H(script)+'.js']:script,[H(binary)+'.bin']:binary},pin={...m,shared_runtime_assets:Object.fromEntries(Object.entries(files).map(([n,v])=>[n,{sha256:H(v),bytes:Buffer.byteLength(v)}]))};
+ const fetcher=async(url)=>{const name=url.split('/').at(-1),body=name==='build.json'?JSON.stringify(pin):files[name]??paths[name],r=new Response(body);Object.defineProperty(r,'url',{value:url});return r;};
+ try{const full=join(dir,'full'),result=await stagePinnedTranslatorRuntime({dest:full,expectedRuntime:pin,fetcher});assert.deepEqual(result.runtime,pin);for(const [n,v] of Object.entries(files))assert.deepEqual(await readFile(join(full,'assets/runtime',n)),Buffer.from(v));
+ const guide=join(dir,'guide');await stagePinnedTranslatorGuideRoot({dest:guide,expectedRuntime:pin,fetcher});assert.equal(await readFile(join(guide,'assets/runtime',H(script)+'.js'),'utf8'),script);await assert.rejects(readFile(join(guide,'assets/runtime',H(binary)+'.bin')),/ENOENT/);
+ }finally{await rm(dir,{recursive:true,force:true});}
+});

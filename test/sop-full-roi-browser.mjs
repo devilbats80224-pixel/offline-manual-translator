@@ -2,10 +2,12 @@ import {chromium} from '@playwright/test';
 import {PDFDocument,StandardFonts} from 'pdf-lib';
 import assert from 'node:assert/strict';
 import {createReadStream} from 'node:fs';
-import {stat} from 'node:fs/promises';
+import {stagedSharedPaths,serveStagedShared} from './hosted-shared-assets.mjs';
+import {stat,readFile} from 'node:fs/promises';
 import {createServer} from 'node:http';
 import {resolve} from 'node:path';
 const root=resolve(process.argv[2]??'pages-output'),asset=resolve(root,'sop-full.html');
+const sharedPaths=stagedSharedPaths(JSON.parse(await readFile(resolve(root,'build.json'),'utf8')));
 const parent=`<!doctype html><title>Synthetic SOP</title><script>
  let child, count=0;
  addEventListener('message', e=>{
@@ -18,13 +20,14 @@ const parent=`<!doctype html><title>Synthetic SOP</title><script>
  </script><body></body>`;
 const server=createServer(async(req,res)=>{
  const url=new URL(req.url,'http://127.0.0.1');
+ if(serveStagedShared(sharedPaths,root,req,res))return;
  if(req.method!=='GET')return res.writeHead(405).end();
  if(url.pathname==='/sop-browser/')return res.writeHead(200,{'content-type':'text/html; charset=utf-8'}).end(parent);
  if(url.pathname!=='/offline-manual-translator/sop-full.html')return res.writeHead(404).end();
  const size=(await stat(asset)).size;
  res.writeHead(200,{'content-type':'text/html; charset=utf-8','content-length':size});createReadStream(asset).pipe(res);
 });
-await new Promise(ok=>server.listen(0,'127.0.0.1',ok));
+await new Promise(ok=>server.listen(Number(process.env.PAPERFLOW_SHARED_TEST_PORT)||0,'127.0.0.1',ok));
 const base='http://127.0.0.1:'+server.address().port;
 let browser;
 try{
@@ -33,7 +36,7 @@ try{
  const network=[],errors=[];
  await context.route(/^https?:/u,r=>{
   const u=new URL(r.request().url());
-  if(r.request().method()==='GET'&&u.origin===base&&['/sop-browser/','/offline-manual-translator/sop-full.html'].includes(u.pathname))return r.continue();
+  if(r.request().method()==='GET'&&u.origin===base&&(['/sop-browser/','/offline-manual-translator/sop-full.html'].includes(u.pathname)||sharedPaths.has(u.pathname)))return r.continue();
   network.push([r.request().method(),u.origin,u.pathname]);return r.abort();
  });
  await context.addInitScript(()=>{
