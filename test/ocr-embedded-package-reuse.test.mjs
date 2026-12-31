@@ -3,7 +3,7 @@ import {openOCR} from '../src/ocr-engine.mjs';
 test('concurrent local OCR workers share one immutable package while modes and lifecycle stay independent',async()=>{
  let reads=0,created=0,revoked=0,terminated=0;const modes=[],urls=[],oldDocument=globalThis.document,oldEngine=globalThis.Tesseract,oldCreate=URL.createObjectURL,oldRevoke=URL.revokeObjectURL;
  const fixture=gzipSync('local fake OCR code').toString('base64');
- globalThis.document={querySelector(){reads++;return {textContent:fixture};}};
+ globalThis.document={querySelector(selector){if(selector==='meta[name="paperflow-shared-runtime"]')return null;assert.match(selector,/^script\[data-ocr="(?:eng\.gz|core\.js|worker\.js)"\]$/u);reads++;return {textContent:fixture};}};
  URL.createObjectURL=blob=>{assert.ok(blob.size>0);return 'blob:fixture/'+(++created);};
  URL.revokeObjectURL=()=>{revoked++;};
  globalThis.Tesseract={async createWorker(_,__,opts){const id=urls.length;urls.push(opts.workerPath);return {async setParameters(p){modes.push([id,p.tessedit_pageseg_mode]);},async recognize(){return {data:{blocks:[]}};},async terminate(){terminated++;}};}};

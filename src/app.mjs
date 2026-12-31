@@ -6887,6 +6887,7 @@ async function startExplicitFullSopReading(event){
   const doc=j.doc,file=j.file;loading=true;cancelled=false;setButtons();let reused=false;
   try{
    await preloadCanonicalInstalledDraftFrames({sha:doc.fileDigest,bytes:file.size,recipe:document.querySelector('meta[name="paperflow-build"]')?.content});
+   if(j!==current||j.doc!==doc||j.file!==file||!jobs.includes(j)||cancelled)return;
    const prior=readBundledDraftResult({source:doc.publicManual,origin:readOrdinaryPublicLayoutOrigin(doc,file),
     sections:doc.sections,recipe:document.querySelector('meta[name="paperflow-build"]')?.content});
    if(!prior)j.bundledDraftCheck='edition-or-recipe';
