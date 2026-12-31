@@ -4,7 +4,7 @@ import {contextualSeedCount,verifyContextualBackfillBoot} from './contextual-bac
 import assert from 'node:assert/strict';
 import {createServer} from 'node:http';
 import {once} from 'node:events';
-import {readFile} from 'node:fs/promises';
+import {readFile,open as openFile} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 import path from 'node:path';
 import {build} from 'esbuild';
@@ -13,6 +13,9 @@ import {chromium,webkit,devices} from '@playwright/test';
 import {reviewedResultUnitKey} from '../src/reviewed-results-pack.mjs';
 import {atlasDigest} from '../src/reviewed-preview-atlas.mjs';
 import {activeReviewedBrowserPool,compileReviewedFixture,bindReviewedFixture} from './reviewed-browser-pool.mjs';
+import {coreDraftCataloguePlugin} from '../scripts/core-draft-catalog-pack.mjs';
+import {createCoreFrameHtmlTransport} from '../scripts/core-frame-html-transport.mjs';
+import {splitSharedFrames} from '../scripts/shared-frame-assets.mjs';
 
 const partialMode=process.env.PARTIAL_PACK_MODE==='1';
 const fullOcr=partialMode&&process.env.PARTIAL_PACK_FULL_MODE==='1';
@@ -50,7 +53,17 @@ const packagedOcr=fullOcr?await readPackagedOcr():'';
 const lite={name:'lite',setup(b){b.onResolve({filter:/^\.\/engine\.mjs$/},()=>({path:path.resolve('src/engine-lite.mjs')}));}};
 const def={__LITE__:JSON.stringify(!fullOcr),'import.meta.url':'location.href'};
 const config={bundle:true,minify:true,write:false,platform:'browser',define:def,format:'iife',loader:{'.wasm':'binary'}};
-let probe=await compileReviewedFixture('probe',async ()=>(await build({...config,stdin:{contents:`
+// Same lazy core archive as the checked artifact, not the raw 209 MB
+// source shards embedded as executable JavaScript in every fixture. The
+// pool owns the archive once; page navigations fetch only selected data.
+const sharedCore=await compileReviewedFixture('shared-core-archive',async()=>{
+ const file=await openFile(process.env.PAPERFLOW_TEST_HTML??'dist/維修手冊_離線翻譯.html','r');let recipe;
+ try{const buf=Buffer.alloc(4096),read=await file.read(buf,0,buf.length,0);recipe=/name="paperflow-build" content="([a-f0-9]{64})"/u.exec(buf.toString('utf8',0,read.bytesRead))?.[1];}finally{await file.close();}
+ assert.ok(recipe,'exact checked bundle recipe required');
+ const transport=createCoreFrameHtmlTransport(),plugin=coreDraftCataloguePlugin({recipe,htmlFrameTransport:transport});let ready;
+ return {plugin,assets:()=>ready??=(async()=>{const tags=[];await transport.writeTags(async s=>tags.push(s));const staged=splitSharedFrames('<meta http-equiv="Content-Security-Policy" content="connect-src blob:;">'+tags.join(''));assert.ok(staged.assets);return new Map([...staged.entries.values()].map(e=>['/offline-manual-translator/assets/core-frames/'+e.name,e.payload]));})()};
+});
+let probe=await compileReviewedFixture('probe',async ()=>(await build({...config,plugins:[sharedCore.plugin],stdin:{contents:`
 import {openLayout} from './layout.mjs';
 import {reviewedPdfPageProof} from './reviewed-pdf-page-proof.mjs';
 import {pdfjs} from './read.mjs';
@@ -70,7 +83,11 @@ window.inspectFixture=async (data,allowOcr)=>{
  return {key:await publicPdfIdentity(pages),visual:await reviewedPdfPageProof(source),lines:j.sections.map(s=>s.units.map(u=>u.text)),
   ...(allowOcr===true?{graphics:j.sections.map(s=>j.graphicInventoryAt(s.p))}:{})};
 };`,resolveDir:path.resolve('src'),loader:'js'}})).outputFiles[0].text);
-let app='';
+const sharedFrames=await sharedCore.assets();
+let app='',appEntry='';
+const integrity=s=>'sha256-'+createHash('sha256').update(s).digest('base64');
+let frameGets=0;
+
 const reference={
  key:'ed88d69fa15708ff931dc92cd843e218b92282d16b84a906ae689ccf0655518f',
  visual:['7c2b466c5d3f8b32346c7ecc4fabd5bacba87ec903c35e1456e00e230d1023f1','ac17263d2b26754ffba017a901ba6ed8974811956593649fe6485580445000c4'],
@@ -79,11 +96,15 @@ const reference={
 const server=createServer((req,res)=>{
  if(req.method!=='GET')return res.writeHead(405).end();
  if(atlasMode&&req.url===atlasPath)return res.writeHead(200,{'content-type':'application/octet-stream'}).end(atlasBytes);
- if(req.url==='/probe')return res.writeHead(200,{'content-type':'text/html; charset=utf-8'}).end('<script>'+guard(probe)+'</script>');
+ if(req.url==='/probe')return res.writeHead(200,{'content-type':'text/html; charset=utf-8'}).end('<meta name="paperflow-shared-frames" content="'+sharedRoot+'"><script src="/probe.js" integrity="'+integrity(probe)+'"></script>');
+ if(req.url==='/probe.js')return res.writeHead(200,{'content-type':'text/javascript; charset=utf-8'}).end(probe);
+ if(req.url==='/fixture-app.js')return res.writeHead(200,{'content-type':'text/javascript; charset=utf-8'}).end(appEntry);
+ if(sharedFrames.has(req.url)){frameGets++;return res.writeHead(200,{'content-type':'application/octet-stream'}).end(sharedFrames.get(req.url));}
  if(req.url==='/')return res.writeHead(200,{'content-type':'text/html; charset=utf-8'}).end(app);
  res.writeHead(404).end();
 });
 server.listen(0,'127.0.0.1');await once(server,'listening');const url='http://127.0.0.1:'+server.address().port+'/';
+const sharedRoot=url+'offline-manual-translator/assets/core-frames/';
 async function make(editedText=false,editedFigure=false){
  const d=await PDFDocument.create(), f=await d.embedFont(StandardFonts.Helvetica);
  for(let i=0;i<nPages;i++){
@@ -111,7 +132,7 @@ try {
   try{
    const producerContext=await b.newContext({serviceWorkers:'block'});
    const producer=await producerContext.newPage();await navigateToFixtureReady(producer,url+'probe',()=>Boolean(window.inspectFixture));
-   const proof=await producer.evaluate(({bytes,allowOcr})=>window.inspectFixture(bytes,allowOcr),{bytes:[...orig],allowOcr:fullOcr});await producerContext.close();
+   const proof=await producer.evaluate(({bytes,allowOcr})=>window.inspectFixture(bytes,allowOcr),{bytes:[...orig],allowOcr:fullOcr});await producerContext.close();assert.equal(frameGets,0,"invented probe never requests unrelated original page frames");
    const fixed=protectedMode||partialMode||conflictMode?proof:atlasMode?atlasReference:rasterPack?{...reference,visual:[reference.visual[0],'d3debbb428c09218b2fcdaf99e84ca4d64fe979e165a8721332513c561086a3e']}:reference;
    assert.deepEqual(proof,fixed,name+' must use the same fixed pack');
    const id={id:'test-build-only',kind:'PDF',count:nPages,key:fixed.key,title:'自製測試'};
@@ -148,16 +169,20 @@ try {
     builder.onLoad({filter:/reviewed-preview-atlas\.mjs$/},async ({path})=>({loader:'js',contents:(await readFile(path,'utf8')).replace('Object.freeze([])','Object.freeze('+binding('ATLAS')+')')}));
     builder.onLoad({filter:/reviewed-results-pack\.mjs$/},async ({path})=>({loader:'js',contents:(await readFile(path,'utf8')).replace('Object.freeze([])','Object.freeze('+binding('RESULT')+')')}));
    }};
-   const template=await compileReviewedFixture(fullOcr?'full-app':'lite-app',async ()=>(await build({...config,entryPoints:['src/app.mjs'],plugins:fullOcr?[fixtures]:[lite,fixtures]})).outputFiles[0].text);
+   const template=await compileReviewedFixture(fullOcr?'full-app':'lite-app',async ()=>(await build({...config,entryPoints:['src/app.mjs'],plugins:fullOcr?[fixtures,sharedCore.plugin]:[lite,fixtures,sharedCore.plugin]})).outputFiles[0].text);
    const entry=bindReviewedFixture(template,[[binding('IDENTITY'),id],[binding('ATLAS'),atlasMode?[atlas]:[]],[binding('RESULT'),[pack]]]);
-   app=html.replace('@@APP@@',()=>guard(entry)).replace('@@ASSETS@@',()=>packagedOcr);
+   appEntry=entry;
+   app=html.replace('<script>@@APP@@</script>',()=>'<script src="/fixture-app.js" integrity="'+integrity(entry)+'"></script>').replace('@@ASSETS@@',()=>packagedOcr)
+    .replace("script-src 'unsafe-inline'","script-src 'self' 'unsafe-inline'")
+    .replace('connect-src blob:','connect-src blob: '+sharedRoot)
+    .replace('<meta name="paperflow-build"', '<meta name="paperflow-shared-frames" content="'+sharedRoot+'"><meta name="paperflow-build"');
    if(atlasMode)app=app.replace('https://devilbats80224-pixel.github.io/offline-manual-translator/assets/reviewed-atlas/',url+'assets/reviewed-atlas/');
    const results=[];
    for(const [label,payload,reused] of [['fresh-rename',orig,true],['fresh-resave',resaved,true],['changed-number',changedText,false],['changed-diagram',changedDiagram,false]]){
     if(fullOcr&&reused)continue;
     const cx=await b.newContext({...ios?devices['iPhone 13']:name==='android-chromium'?devices['Pixel 7']:{},serviceWorkers:'block'});
     let network=0,workers=0,atlasGets=0;
-    await cx.route(/^https?:/u,r=>{if(r.request().url()===url&&r.request().isNavigationRequest())return r.continue();if(atlasMode&&r.request().url()===new URL(atlasPath,url).href&&r.request().method()==='GET'){atlasGets++;return r.continue();}network++;return r.abort();});
+    await cx.route(/^https?:/u,r=>{if(r.request().url()===url&&r.request().isNavigationRequest()||r.request().url()===url+'fixture-app.js'&&!r.request().isNavigationRequest())return r.continue();if(atlasMode&&r.request().url()===new URL(atlasPath,url).href&&r.request().method()==='GET'){atlasGets++;return r.continue();}network++;return r.abort();});
     const seedsLegacy=(reused&&label==='fresh-rename')||(partialMode&&label==='changed-number');
     if(seedsLegacy)await cx.addInitScript(entries=>localStorage.setItem('paperflow.private-corrections.v1',JSON.stringify({schema:'paperflow-corrections-v1',items:entries})),[
      {scope:'fab',source:'Inspect the chamber with a lamp.',translation:'用照明燈檢查腔室。'},

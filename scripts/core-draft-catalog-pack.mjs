@@ -59,7 +59,7 @@ export function bindCoreDraftRecipe({packs,frames,manifest,recipe}){
 export function coreDraftCataloguePlugin({recipe,htmlFrameTransport}={}){
  if(htmlFrameTransport&&!recipe)throw Error('Exact recipe required for inert core frame transport');
  const allowed=new Set([...coreDraftCatalogues,...(recipe?[framePath]:[])].map(p=>path.resolve(p)));
- let bound;
+ let bound,frameModule;
  const current=()=>bound??=Promise.all([readFile(resultPath,'utf8').then(JSON.parse),readSourcePreviewShards(),readFile('src/public-manual-source-manifest.json','utf8').then(JSON.parse)]).then(([packs,frames,manifest])=>bindCoreDraftRecipe({packs,frames,manifest,recipe}));
  return {name:'core-lossless-draft-reading-catalogue',setup(api){
   api.onResolve({filter:/^\.\/retained-archive-build-binding\.mjs$/},args=>recipe&&path.resolve(args.resolveDir,args.path)===path.resolve('src/retained-archive-build-binding.mjs')?{path:'retained-archive-build-binding',namespace:'retained-archive-build-binding'}:undefined);
@@ -75,8 +75,10 @@ export function coreDraftCataloguePlugin({recipe,htmlFrameTransport}={}){
    // raw edition. Diagnostic enumeration preserves exact original order
    // without a second encoded copy; product readers always supply edition.
    if(isFrame){
-    const frames=(await current()).frames;
-    return {loader:'js',resolveDir:path.resolve('.'),contents:coreFrameModuleContents(frames,htmlFrameTransport)};
+    // One source manifest and one archive transport per shared build.
+    // Multiple entry bundles must not serialize the same original frames again.
+    frameModule??=current().then(({frames})=>coreFrameModuleContents(frames,htmlFrameTransport));
+    return {loader:'js',resolveDir:path.resolve('.'),contents:await frameModule};
    }
    const raw=recipe&&isResult?JSON.stringify((await current()).packs):await readFile(args.path,'utf8');
    const encoded=encodeLiteReadingCatalogue(raw);

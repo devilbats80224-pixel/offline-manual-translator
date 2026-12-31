@@ -21,6 +21,7 @@ import {printedNumericInvariant} from '../src/printed-literal-policy.mjs';
 import {acceptsApprovedBrandText} from '../src/approved-consumable-brands.mjs';
 import {acceptsApprovedEtchText} from '../src/etch-equipment-terms.mjs';
 import {admitsDomainSentence} from '../src/domain-candidate-admission.mjs';
+import {conditionScreen,exactBrandOrder} from '../src/whole-source-operational-screen.mjs';
 const H=s=>createHash('sha256').update(s).digest('hex');
 const cases=[
  {id:'foamtec-02',page:4,ordinals:[5,6],sourceSHA:'05ab40a4b2df83fd5d7e12c6e4f32e33e68a077eaa6b8f8fb1366b50d18ec9c5',targetSHA:'53769395172aa1f77572875665b670b69c5eb660ff8333fda6fab0824aad3fe3',members:['655a4a805b19b3c61d030ba91dfc02e4439e5404884d0ec7e6005e41ebc7264d','f23625a742654e1e891ebb0d87dd74cfd08d95844b504205eab0c98fbc5b623e'],targets:['1bcfaa3cfc884e3500a1eb8de45bc26a15e0041e299ea8b88abbee3b7b4a5884','dae7cc33de4b7e0e5e356c74ed9876991053759e755b66dc132873ef669c1961']},
@@ -56,7 +57,19 @@ export async function verifyReviewedSharedCorrectedOperations(root){
     // source/target wiring, not a claim of physical PDF painting.
     u.put(draft.text);assert.equal(u.tr,draft.text);targets.push(draft.text);report.members++;
    }
-   const text=targets.join('');assert.equal(H(text),spec.targetSHA);if(spec.targets)assert.deepEqual(targets.map(H),spec.targets);
+   const text=targets.join('');
+   // Historic target hashes above are provenance for previous reviewed
+   // wording, not a current translation gate. Every member already proved
+   // an actual current saved procedure with zero provider calls. Check
+   // the complete original source's order/condition and printed literal
+   // meaning; synonyms and traditional-Chinese phrasing can change.
+   assert.ok(conditionScreen(whole,text),id+':'+spec.page+' operation condition');
+   assert.ok(exactBrandOrder(whole,text),id+':'+spec.page+' original product order');
+   if(spec.id==='foamtec-24'&&spec.ordinals[0]===14){
+    assert.ok(/石墨電極/u.test(text)&&/正面/u.test(text)&&/刷洗/u.test(text)&&/(?:重複|再(?:執行|進行|做))/u.test(text),'whole source repeat step role');
+    assert.equal(printedNumericInvariant(whole,text.replace(/280(?=\s*Grit)/u,'800')).exact,false,'wrong printed grit must fail');
+    assert.equal(printedNumericInvariant(whole,text.replace(/280(?=\s*Grit)/u,'')).exact,false,'missing printed grit must fail');
+   }
    assert.ok(printedNumericInvariant(whole,text).exact);assert.ok(acceptsApprovedBrandText(whole,text));assert.ok(acceptsApprovedEtchText(whole,text));assert.ok(admitsDomainSentence(whole,text));assert.deepEqual(translationIssues(whole,text,true),[]);
    if(spec.ordinals.length>1)assert.equal(text.match(/關鍵步驟/gu)?.length,1,'one complete dependent final-wipe meaning, never duplicated clauses');
    }

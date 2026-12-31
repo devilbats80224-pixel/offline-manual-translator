@@ -375,6 +375,18 @@ export function appendOrdinaryVisualStageEvidence(stages,entry){
  stages.push(entry);
 }
 
+// Eligibility is a page property, not whole-document completion. A source
+// page, its committed body and (when needed) its own figure result must all
+// exist. Later pages may continue translating while the current page is
+// independently mounted/checked under the existing resource window.
+export function ordinaryCommittedPageReady(job,page){
+ try{
+  if(!Number.isSafeInteger(page)||page<1||job?.doc?.sections?.[page-1]?.p!==page||!job.sections?.[page-1])return false;
+  if(job.imageSections?.[page-1])return true;
+  return !job.autoOcr&&!job.doc.illustratedPages?.length&&!job.publicTechnicalImagePending?.has(page);
+ }catch{return false;}
+}
+
 // A single resource window across documents, not a per-document multiplier.
 // Each dispatch observes newly ready documents; use selected priority for the
 // initial slot, then prefer a document not already using a lane.

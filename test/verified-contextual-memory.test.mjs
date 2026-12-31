@@ -138,7 +138,7 @@ test('actual app incremental collection, durable retry, reopen and cross-documen
    await active.api.collectCommittedContextualPage(active.job,active.x.entry,1,active.x.token,active.x.revision);await active.api.flushCommittedContextualPages(active.job);assert.equal(writes,1);assert.equal(active.api.memory().length,2);assert.equal(active.api.memory().find(x=>x.key===foreignRow.key)?.translation,foreignRow.translation);assert.equal(pendingVerifiedAssociationCount(storage),0);
   }else{assert.equal((await lookupVerifiedContextualMemory(active.api.memory(),next.input))?.text,target);Object.defineProperty(next.input.terms,'userKeys',{value:new Set(['mirawipes'])});assert.equal(await lookupVerifiedContextualMemory(active.api.memory(),next.input),null);}
  }
- assert.match(app,/showQueue\(\);setButtons\(\);offerProgressivePreview\(j\);\s*if\(associationToken\)\{await collectCommittedContextualPage\(j,entry,s\.p,associationToken,associationRevision\);if\(!multi&&!reusesAhead\.size\)await flushCommittedContextualPages\(j\);\}/u);
+ assert.match(app,/showQueue\(\);setButtons\(\);offerProgressivePreview\(j\);\s*if\(associationToken\)\{await collectCommittedContextualPage\(j,entry,s\.p,associationToken,associationRevision\);await flushCommittedContextualPages\(j\);\}/u);
 });
 
 test('reopened exact existing generic semantic target does not mint a second contextual key',async()=>{

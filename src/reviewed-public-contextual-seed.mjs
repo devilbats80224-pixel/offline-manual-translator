@@ -2,6 +2,7 @@
 // file and not private owner-approved corrections. No raw source, geometry,
 // neighbors, reviewer notes or images are included in the packaged seed.
 import pack from './reviewed-public-contextual-seed.json' with {type:'json'};
+import {acceptedReviewedContextualSeedsForPage} from './reviewed-accepted-page-associations.mjs';
 import {verifyReviewedContextualSeedPageBindings} from './private-contextual-reviewed-batch.mjs';
 import {captureNativeItemOwnershipRowsForDocument} from './native-item-ownership.mjs';
 import {ownPageSourceContextCurrent,sealedOwnPageSourceContextCurrent} from './upload-coverage.mjs';
@@ -65,7 +66,7 @@ function capturePriorSeedTargetLeases(units){
 // ordinary translation candidates. This returns no paint or Save authority.
 export async function readReviewedPublicContextualSeedPage({doc,section,scope,profile,terms,context,sourceProof,revision,readRevision,current,blocked,committedCurrent=null}={}){
  const out=new Map();try{
-  const edition=doc?.fileDigest,page=section?.p,rows=compiled()?.get?.(edition+':'+page);
+  const edition=doc?.fileDigest,page=section?.p,oldRows=compiled()?.get?.(edition+':'+page)??[],oldSources=new Set(oldRows.map(r=>r.unitSha)),rows=[...oldRows,...acceptedReviewedContextualSeedsForPage(edition,page).filter(r=>!oldSources.has(r.unitSha))];
   if(!rows?.length||!verifiedPublicSource(edition)||!doc.renderComparison||doc.scannedPages?.includes(page)||scope!==profile+':document-'+edition||typeof current!=='function'||typeof readRevision!=='function'||typeof blocked!=='function')return out;
   const units=section.units,refs=units.slice(),source=units.map(u=>u.orig),view=section.view,targets=capturePriorSeedTargetLeases(units);targets.observe();
   const expected=Array.isArray(revision)?revision.slice():null;if(!expected||!ownPageSourceContextCurrent(sourceProof,doc,page,expected)||!sealedOwnPageSourceContextCurrent(sourceProof,doc,page,expected))return out;

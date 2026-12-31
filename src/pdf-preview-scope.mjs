@@ -1065,7 +1065,7 @@ export async function captureBackgroundPdfVisualPage({job,page,allocate,figureRe
  const abort=()=>laneOperation?laneOperation.controller.abort():lease?.controller.abort();
  try{
   const doc=job?.doc,section=doc?.sections?.[page-1],body=job?.sections?.[page-1],edition=doc?.fileDigest;
-  if(!doc||doc.sections.length>24||job.reviewedAtlas||!Number.isSafeInteger(page)||page<1||section?.p!==page||!section.view?.viewBox||!body||!(/^[a-f0-9]{64}$/u.test(edition??''))||current()!==true||pageCurrent()!==true)return null;
+  if(!doc||job.reviewedAtlas||!Number.isSafeInteger(page)||page<1||section?.p!==page||!section.view?.viewBox||!body||!(/^[a-f0-9]{64}$/u.test(edition??''))||current()!==true||pageCurrent()!==true)return null;
   const existing=readBackgroundPdfVisualPage(job,page,{expectedCover});if(existing)return existing;
   const reader=previewVisualFigureReader(job,page,figureRevision),figure=reader.figure(job,page),generation=capturePdfPageRenderGeneration(job,page,undefined,{figureRevision,visualReader:reader});
   let valid=true;const stable=()=>{try{return valid=valid&&job.doc===doc&&doc.fileDigest===edition&&doc.sections[page-1]===section&&job.sections[page-1]===body&&generation?.current()===true&&pageCurrent()===true;}catch{return valid=false;}};
