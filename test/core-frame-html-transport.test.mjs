@@ -41,7 +41,7 @@ test('actual light executable manifest ships selected edition data once, inert a
  const first=x.ctx.read(a);assert.deepEqual(canon(first),[rows[0],rows[2]]);assert.equal(first,x.ctx.read(a));assert.ok(Object.isFrozen(first)&&Object.isFrozen(first[0])&&Object.isFrozen(first[0].rows[0]));assert.deepEqual(x.reads,[a]);assert.deepEqual(x.decodes,[tags[a].length]);
  assert.deepEqual(canon(x.ctx.read(b)),[rows[1]]);assert.deepEqual(x.reads,[a,b]);assert.deepEqual(x.decodes,[tags[a].length,tags[b].length]);assert.deepEqual(canon(x.ctx.read()),rows);
  const buildSource=await readFile('build.mjs','utf8'),pluginSource=await readFile('scripts/core-draft-catalog-pack.mjs','utf8');
- assert.match(buildSource,/!lite&&!syntheticPublic\?createCoreFrameHtmlTransport\(\):null/u);
+ assert.match(buildSource,/!lite\?createCoreFrameHtmlTransport\(\):null/u);
  assert.match(buildSource,/coreDraftCataloguePlugin\(\{recipe,htmlFrameTransport\}\)/u);
  assert.match(pluginSource,/coreFrameModuleContents\(frames,htmlFrameTransport\)/u);
  assert.ok(buildSource.indexOf('await writeCoreHtmlAppPrefix')<buildSource.indexOf('data-native-pdf-worker'));

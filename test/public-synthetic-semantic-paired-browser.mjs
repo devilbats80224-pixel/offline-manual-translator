@@ -15,12 +15,35 @@ import {getDocument} from 'pdfjs-dist/legacy/build/pdf.mjs';
 import {bytes,edition,examples,draft,config} from './public-synthetic-semantic-fixture.mjs';
 import {make} from './contextual-pack-synthetic-fixture.mjs';
 import {localFullSopBundle} from '../scripts/stage-pages.mjs';
+import {splitSharedFrames} from '../scripts/shared-frame-assets.mjs';
+import {splitSharedRuntime} from '../scripts/shared-runtime-assets.mjs';
 import {verifyDisplayNativeAfterPaint} from '../src/pdf-native-display-replacement.mjs';
 const html=await readFile('dist/public-synthetic-semantic-pair/維修手冊_離線翻譯.html','utf8');
 assert(html.includes(edition)&&html.includes(config.batchSHA)&&html.includes('data-native-pdf-worker'));assert.equal(html.split("frame-src 'self';").length,2);
-const childHTML=localFullSopBundle(html.replace("frame-src 'self';","frame-src 'none';"));assert(childHTML.includes('connect-src blob: data:;'));
-const routes=new Map([['/sop-browser/',html],['/offline-manual-translator/sop-full.html',childHTML]]);
-const server=createServer((q,r)=>{const pathname=new URL(q.url,'http://127.0.0.1').pathname,body=routes.get(pathname);if(!body){r.writeHead(404);r.end();return;}const role=pathname==='/sop-browser/'?'parent':'child';record(role+'-http-request');r.on('finish',()=>record(role+'-http-response-finished'));r.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Content-Length':Buffer.byteLength(body),'Cache-Control':'no-store'});r.end(body);});server.listen(0,'127.0.0.1');await once(server,'listening');const origin='http://127.0.0.1:'+server.address().port;
+// The deployed parent and SOP child already share the same content-addressed
+// runtime. Exercise that real route rather than transferring two copies of
+// the full offline archive. Only exact local staged assets are permitted.
+const routes=new Map(),assets=new Map();
+const server=createServer((q,r)=>{const pathname=new URL(q.url,'http://127.0.0.1').pathname,body=routes.get(pathname),asset=assets.get(pathname);if(body===undefined&&!asset){r.writeHead(404);r.end();return;}if(asset){r.writeHead(200,{'Content-Type':asset.mime,'Content-Length':asset.bytes.length,'Cache-Control':'public,max-age=31536000,immutable'});r.end(asset.bytes);return;}const role=pathname==='/sop-browser/'?'parent':'child';record(role+'-http-request');r.on('finish',()=>record(role+'-http-response-finished'));r.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Content-Length':Buffer.byteLength(body),'Cache-Control':'no-store'});r.end(body);});
+server.listen(0,'127.0.0.1');await once(server,'listening');const origin='http://127.0.0.1:'+server.address().port;
+const root=origin+'/offline-manual-translator/assets/',frames=splitSharedFrames(html,{assetRoot:root+'core-frames/'}),runtime=splitSharedRuntime(frames.html,{assetRoot:root+'runtime/'});
+assert(frames.assets&&runtime.assets,'real shared package transport');
+for(const {name,payload} of frames.entries.values())assets.set('/offline-manual-translator/assets/core-frames/'+name,{bytes:payload,mime:'application/octet-stream'});
+for(const {name,value} of runtime.entries.values())assets.set('/offline-manual-translator/assets/runtime/'+name,{bytes:value,mime:name.endsWith('.js')?'text/javascript; charset=utf-8':'application/octet-stream'});
+const sharedRoot=[frames.assetRoot,runtime.assetRoot].join(' ');
+const childHTML=localFullSopBundle(runtime.html.replace("frame-src 'self';","frame-src 'none';"),{sharedRoot});
+assert(childHTML.includes('connect-src blob: data: '+sharedRoot+';'));
+routes.set('/sop-browser/',runtime.html);routes.set('/offline-manual-translator/sop-full.html',childHTML);
+// No duplicate embedded archive in either navigation response; both must
+// retain the exact same content-addressed executable URLs and integrity.
+for(const body of routes.values()){
+ assert(!body.includes('data-core-frame-edition="')&&!body.includes('data-translation-worker>'));
+}
+const executableLinks=body=>[...body.matchAll(/<script referrerpolicy="no-referrer" src="([^"]+)" integrity="([^"]+)"><\/script>/gu)].map(m=>[m[1],m[2]]);
+const parentLinks=executableLinks(runtime.html),childLinks=executableLinks(childHTML);
+assert(parentLinks.length>0);assert.deepEqual(childLinks,parentLinks);
+for(const [url] of parentLinks)assert(assets.has(new URL(url).pathname));
+
 const scratch=await mkdtemp(path.join(process.cwd(),'public-semantic-browser-'));let ctx,stage='launch';const outside=[],trace=[],models=[];const record=x=>{if(trace.length<128)trace.push(x);};
 const scopes=draft.entries.flatMap(e=>e.association.boxes.map(([x,y,w,h])=>[x-1,y-h*.24-1,x+w+1,y+h+1]));
 const open=data=>getDocument({data:new Uint8Array(data),standardFontDataUrl:fileURLToPath(new URL('../node_modules/pdfjs-dist/standard_fonts/',import.meta.url)),disableFontFace:true,isEvalSupported:false,useSystemFonts:true});
@@ -30,7 +53,7 @@ async function closeCompareIfOpen(view){if(!await view.locator('#pdf-compare').i
 async function inspectCompare(locator){const before=locator.locator('#pdf-compare-before'),after=locator.locator('#pdf-compare-after');await locator.locator('#pdf-compare-stage[data-ready="true"][data-page="1"]').waitFor({state:'visible',timeout:30000});await after.waitFor({state:'visible',timeout:30000});await locator.locator('#pdf-compare-note').filter({hasText:'原位待核對'}).waitFor({timeout:30000});return before.evaluate((a,{scopes,w,h})=>{const b=document.getElementById('pdf-compare-after');if(!a.width||!a.height||a.width!==b.width||a.height!==b.height)return false;for(const [l,bot,r,top] of scopes){const x=Math.floor(l*a.width/w),y=Math.floor((h-top)*a.height/h),R=Math.ceil(r*a.width/w),B=Math.ceil((h-bot)*a.height/h);const aa=a.getContext('2d').getImageData(x,y,R-x,B-y).data,bb=b.getContext('2d').getImageData(x,y,R-x,B-y).data;if(aa.some((v,i)=>v!==bb[i]))return false;}return true;},{scopes,w:900,h:540});}
 try{
  stage='actual-launch-context';ctx=await chromium.launchPersistentContext(scratch,{headless:true,acceptDownloads:true,downloadsPath:scratch,serviceWorkers:'block',args:['--disable-background-networking','--disable-component-update','--disable-sync']});
- stage='actual-launch-routes';await ctx.route(/^https?:/u,r=>{const u=new URL(r.request().url());return r.request().isNavigationRequest()&&u.origin===origin&&routes.has(u.pathname)?r.continue():(outside.push(true),r.abort());});await ctx.routeWebSocket('**/*',async s=>{outside.push(true);await s.close();});
+ stage='actual-launch-routes';await ctx.route(/^https?:/u,r=>{const u=new URL(r.request().url());return u.origin===origin&&(r.request().isNavigationRequest()&&routes.has(u.pathname)||!r.request().isNavigationRequest()&&assets.has(u.pathname))?r.continue():(outside.push(true),r.abort());});await ctx.routeWebSocket('**/*',async s=>{outside.push(true);await s.close();});
  stage='actual-launch-init';await ctx.addInitScript(()=>{
   const known=new Set(['sop:public-synthetic-ready:v1','sop:full-open:v1','sop:public-synthetic-intent:v1','sop:public-synthetic-proof:v1','sop:public-synthetic-scope:v1','sop:public-synthetic-bitmap:v1','sop:public-synthetic-accepted:v1','sop:public-synthetic-output:v1','sop:public-synthetic-output-current:v1']);
   const role=location.pathname==='/offline-manual-translator/sop-full.html'?'child':'parent';if(role==='child')window.parent.postMessage({type:'sop:full-ready:v1',nonce:'0'.repeat(32),ownerContextual:'session-document-pack-v1'},location.origin);let count=0;const note=(dir,d)=>{if(count<40&&known.has(d?.type)){count++;console.debug('PUBLIC_SYNTHETIC_TRACE '+role+' '+dir+' '+d.type);}};

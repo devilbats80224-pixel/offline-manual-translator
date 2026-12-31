@@ -179,7 +179,7 @@ const recipe=createHash('sha256').update(JSON.stringify(['paperflow-cache-policy
  lock,ocrAssets,nativeSerif,semanticFiles,canonicalFragmentDecoderSHA,portions,publicTechnicalPack,publicReconstructedBodyPack,reviewedCompleteNativePack,contextualBackfillPack,nativeFilenameFooterPack,historicalDraftCatalogueSHA,exactNaerApproved,layout.slice(officeStart,officePreview),layout.slice(presentationStart,presentationPreview),layout.slice(nativeStart,b),layout.slice(entryStart,entryEnd),JSON.parse(await readFile('package-lock.json','utf8')).packages['node_modules/pdfjs-dist'].version])).digest('hex');
 const auditedLegacyRecipe=mozilla?createHash('sha256').update('mozilla-candidate-no-legacy-migration').digest('hex'):'65de91de3839b62286b6d6a82ed22a72fbd465e458588b619cfc15ed3914d4f5'; // Freezes the specifically audited full v2 migration scope.
 shell=shell.replace('@@REPEAT_BUILD@@',recipe).replace('@@REPEAT_LEGACY@@',auditedLegacyRecipe);
-const htmlFrameTransport=!lite&&!syntheticPublic?createCoreFrameHtmlTransport():null;
+const htmlFrameTransport=!lite?createCoreFrameHtmlTransport():null;
 if(htmlFrameTransport)plugins[0]=coreDraftCataloguePlugin({recipe,htmlFrameTransport});
 const out=await build({entryPoints:['src/app.mjs'],bundle:true,write:false,minify:true,format:'iife',platform:'browser',loader:{'.wasm':'binary'},plugins,define:{__MOZILLA_ENGINE__:JSON.stringify(mozilla),__LITE__:JSON.stringify(lite),__NATIVE_PDF_WORKER_VERSION__:JSON.stringify(nativeWorkerVersion),__NATIVE_PDF_OPAQUE_REVIEW__:JSON.stringify(nativeOpaqueReview),__ANCHOR_ENGINE__:JSON.stringify(anchorStamp),'import.meta.url':'location.href'},target:'chrome138',legalComments:'inline'});
 await mkdir(outDir,{recursive:true});
