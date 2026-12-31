@@ -92,6 +92,10 @@ export function printedLiteralPolicy(source,{maintenanceContext=false,nativePage
  if(!role&&verifiedPublicFilenameFooterLiteral(source,{documentDigest,sourcePage,sourceOrdinal,nativePageLines,nativePageUnits,nativePageRotation,nativePageView,nativeSectionRef}))role='verified-public-filename-footer';
  if(!role&&verifiedNativeChamberSuffixLiteral(source,{sourcePage,sourceOrdinal,nativePageLines,nativePageUnits,nativePageRotation,nativePageView,nativeSectionRef}))role='verified-native-chamber-letter-suffix';
  if(!role&&unscopedPrintedSymbol(source)){role='unscoped-symbol';approved=false;}
+ // A complete standalone structured printed code needs no language change.
+ // This is exact literal coverage only: it confers no product identity,
+ // operation, source proof, or permission to learn a translation.
+ if(!role&&/^[A-Z]{2,8}-[0-9]{3,}(?:-[A-Z0-9]+){0,2}$/u.test(t)&&printedEngineeringLiteralRanges(t).length===0)role='standalone-structured-identifier';
  if(!role&&pureNumber.test(t))role='printed-number';
  if(!role&&Array.isArray(nativePageLines)&&readPublisherLiteralTable(source,nativePageLines)===source)role='verified-table-role';
  if(!role&&isStandalonePrintedNotation(source)){

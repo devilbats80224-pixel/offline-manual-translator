@@ -140,7 +140,7 @@ test('real app partial-proof route keeps a vector edit local, but current source
  assert.equal(await pending,null);
 });
 
-test('changed-document partial pages rerender only current deterministic source readings and keep bare IDs held',async()=>{
+test('changed-document partial pages rerender only current deterministic source readings and preserve bare IDs as exact printed literals',async()=>{
  const {repeatPageProofs,findRepeatPages,revalidateChangedRepeatBody}=await import('../src/repeat-cache.mjs');
  const {parseGlossary,preserveInstruction,verifySavedProcedure}=await import('../src/core.mjs');
  const {defaultTerms}=await import('../src/glossary.mjs');
@@ -174,7 +174,7 @@ test('changed-document partial pages rerender only current deterministic source 
     assert.deepEqual(hit.result.slice(2),[foreign,foreign]);assert.equal(hit.review,true);
     assert.equal(preserveInstruction(axis),true);
     assert.equal(await verifySavedProcedure(axis,foreign,terms,context),false,'foreign axis is a reading hold, not paint permission');
-   }else if(i===2){assert.deepEqual(hit.result,['AB-12345']);assert.deepEqual(hit.unresolved,[true]);}
+   }else if(i===2){assert.deepEqual(hit.result,['AB-12345']);assert.deepEqual(hit.unresolved,[false]);}
   }
  }
  const s=source[3],ctx={nativePageLines:s.units.map(u=>u.text),maintenanceContext:true,documentMaintenanceContext:true};

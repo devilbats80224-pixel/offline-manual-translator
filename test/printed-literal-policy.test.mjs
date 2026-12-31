@@ -13,3 +13,9 @@ test('actual RIT model references complete page can reuse the exact native vecto
  const prior=readEarlyBundledDraft({sha:p.rawSHA,bytes:p.rawBytes,recipe:p.recipe}),body=prior.body[0],image=prior.images[0],f=await readBundledCompletedVisualFrame(prior,1,{body,image,geometry:p.nativeSkeleton[0].view,current:()=>true});assert.ok(f?.current());assert.equal(f.afterSHA,'1cd25ad5fa33e645f0b2a05d9fdf31a7cb7fafbdd5e5bc6c28359b5d72f8124c');assert.ok(readVerifiedInstalledVisualArchive(f,{page,body,image}));
  const bad=structuredClone(p);bad.nativeSkeleton[0].units[13].orig='Other model';assert.equal(readRecoveredReviewedPreviewPage(bad,page),null);
 });
+import {printedLiteralPolicy} from '../src/printed-literal-policy.mjs';
+test('standalone structured source identifier is complete when preserved verbatim without claiming identity or translating',()=>{
+ for(const s of ['AB-12345','CD-67890','XX-54321-A']){const p=printedLiteralPolicy(s);assert.equal(p.role,'standalone-structured-identifier');assert.equal(p.preserve,true);assert.equal(p.approved,true);assert.equal(printedNumericInvariant(s,s).exact,true);}
+ for(const s of ['DANGER','AB-12','AB-12345 open cover','AB-12345 mm','A'])assert.notEqual(printedLiteralPolicy(s).role,'standalone-structured-identifier');
+ assert.equal(printedNumericInvariant('AB-12345','AB-12346').exact,false);
+});

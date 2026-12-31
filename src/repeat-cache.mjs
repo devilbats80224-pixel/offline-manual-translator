@@ -253,9 +253,8 @@ export function findRepeatPages(raw,proof){
 // Its cached body is only a candidate. Revalidate every row against the
 // actual current document context; no model, generic fallback, or learning.
 // If any row lacks current deterministic evidence, use ordinary translation
-// for the complete page. Only a tightly formatted identifier left as its own
-// original source is a reading hold (never an approved translation or paint).
-const bareHeldIdentifier=source=>/^[A-Z]{2,8}-[0-9]{3,}(?:-[A-Z0-9]+){0,2}$/u.test(source);
+// for the complete page. A tightly formatted standalone printed code uses
+// the same exact literal coverage policy as a fresh source reading.
 export async function revalidateChangedRepeatBody({section,cached,terms,context,current,hasConflict}={}){
  if(!current?.()||typeof hasConflict!=='function'||!validNativeSource(section,true)||
   !denseOwnDataArray(cached?.lines)||!denseOwnDataArray(cached?.result)||cached.lines.length!==section.units.length||
@@ -270,9 +269,6 @@ export async function revalidateChangedRepeatBody({section,cached,terms,context,
    const foreign=relation===null?renderUnscopedRobotAxisHomeDraft(source,context):null;
    if(foreign){result.push(foreign.text);unresolved.push(false);foreignReview.push(i);continue;}
    if(relation!==null&&relation!==candidate)return null;
-   if(source===candidate&&bareHeldIdentifier(source)){
-    result.push(source);unresolved.push(true);continue;
-   }
    const literal=printedLiteralPolicy(source,{...context,sourceOrdinal:i,nativePageUnits:section.units,nativePageRotation:section.view?.rotation,nativePageView:section.view});
    if(['verified-institution-header','verified-public-filename-footer'].includes(literal.role)&&source!==candidate)return null;
    if(source===candidate&&literal.preserve){
