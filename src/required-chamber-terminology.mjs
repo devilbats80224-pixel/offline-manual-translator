@@ -282,6 +282,8 @@ export function projectRequiredOrdinarySourceNouns(source,target,terms=null){
  return out;
 }
 export function projectRequiredTerminology(source,target,terms=null,readingOptions={}){
+ // Complete original maintenance heading, not a generic corner synonym.
+ if(typeof source==='string'&&typeof target==='string'&&/^TIGHT CORNERS, EDGES & O[’']RING GROOVES:$/iu.test(source)&&!( /(?:狹窄|難以觸及|狹小)/u.test(target)&&/邊緣/u.test(target)&&/O\s*形環.*(?:溝|槽)/iu.test(target))&&![terms?.userKeys,terms?.conflicts].some(set=>set instanceof Set&&[...set].some(k=>typeof k==='string'&&/corners|edges|o.?ring|grooves/iu.test(k))))return '狹窄角落、邊緣及 O 形環溝槽：';
  // These complete equipment component labels already have independently
  // reviewed corpus terminology. Reuse the source meaning, not the stale
  // model output, and keep valid alternative Chinese wording untouched.

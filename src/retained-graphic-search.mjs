@@ -11,6 +11,7 @@ const valid=proof.schema==='exact-retained-graphic-search-v1'&&proof.sourceOnly=
 const hex=x=>typeof x==='string'&&/^[a-f0-9]{64}$/u.test(x);
 const box=b=>Array.isArray(b)&&b.length===4&&b.every(Number.isSafeInteger)&&b[0]>=0&&b[1]>=0&&b[2]>b[0]&&b[3]>b[1];
 const contains=(a,b)=>a[0]<=b[0]&&a[1]<=b[1]&&a[2]>=b[2]&&a[3]>=b[3];
+const sameRows=(a,b)=>Array.isArray(a)&&Array.isArray(b)&&a.length===b.length&&a.every((x,i)=>{const y=b[i];return x.rowId===y.rowId&&x.source===y.source&&x.translation===y.translation&&JSON.stringify(x.memberOrdinals)===JSON.stringify(y.memberOrdinals)&&JSON.stringify(x.boxes)===JSON.stringify(y.boxes);});
 const intersects=(a,b)=>a[0]<b[2]&&b[0]<a[2]&&a[1]<b[3]&&b[1]<a[3];
 export function readRetainedGraphicSearchRows({pack,frame,image,bodyRows,sourceDerivedProofSHA}={}){
  try{
@@ -40,7 +41,11 @@ export function readRetainedGraphicSearchRows({pack,frame,image,bodyRows,sourceD
   const matches=proof.records.filter(r=>r.edition===frame.edition&&r.page===frame.page);
   if(matches.length!==1)return [];
   const r=matches[0],bounds=[0,0,frame.width,frame.height],regions=r.regions??[r.region];
-  if(r.sourceCaptureSHA!==pack.captureSHA||r.beforeSHA!==frame.beforeSHA||r.afterSHA!==frame.afterSHA||r.captureRecipe!==frame.captureRecipe||r.packageSHA!==frame.packageSHA||r.imageSHA!==frame.imageSHA||r.sourceProofSHA!==sourceDerivedProofSHA||!(r.priorWhite===true||r.priorWhite===false&&r.localGraphicCustody===true)||!Array.isArray(regions)||!regions.length||regions.some(b=>!box(b)||!contains(bounds,b))||r.rows.length!==image.lines?.length||r.rows.length!==image.result?.length||image.unresolved?.some(Boolean))return [];
+  // Existing independently verified graphic rows survive a strictly
+  // disjoint, source-pinned terminology repair of body text.
+  const inherited=readRetainedSearchablePage(pack,frame.page),correction=inherited?.record.localTerminologyCorrection;
+  const inheritedGraphics=correction&&inherited.proofSHA===sourceDerivedProofSHA&&frame.retainedSearchableProofSHA===inherited.proofSHA&&frame.captureRecipe===inherited.proofSHA&&inherited.record.priorArchiveProofSHA===r.sourceProofSHA&&correction.priorArchiveProofSHA===r.sourceProofSHA&&correction.priorAfterSHA===r.afterSHA&&correction.priorBeforeSHA===r.beforeSHA&&correction.afterSHA===frame.afterSHA&&inherited.record.afterSHA===frame.afterSHA&&sameRows(inherited.rows,bodyRows)&&correction.exteriorChanged===0&&correction.foreignChanged===0&&correction.rows?.every(x=>box(x.localRect)&&regions.every(g=>!intersects(x.localRect,g)))&&inherited.record.graphics?.length===r.rows.length&&r.rows.every((g,i)=>{const h=inherited.record.graphics[i];return h?.source===g.source&&h.target===g.target&&JSON.stringify(h.boxes)===JSON.stringify(g.boxes)&&JSON.stringify(h.changedInkPixels)===JSON.stringify(g.changedInkPixels)&&JSON.stringify(h.afterCropRGBASHA)===JSON.stringify(g.afterCropRGBASHA);});
+  if(r.sourceCaptureSHA!==pack.captureSHA||r.beforeSHA!==frame.beforeSHA||(!inheritedGraphics&&(r.afterSHA!==frame.afterSHA||r.captureRecipe!==frame.captureRecipe||r.sourceProofSHA!==sourceDerivedProofSHA))||r.packageSHA!==frame.packageSHA||r.imageSHA!==frame.imageSHA||!(r.priorWhite===true||r.priorWhite===false&&r.localGraphicCustody===true)||!Array.isArray(regions)||!regions.length||regions.some(b=>!box(b)||!contains(bounds,b))||r.rows.length!==image.lines?.length||r.rows.length!==image.result?.length||image.unresolved?.some(Boolean))return [];
   const sourceDerived=r.localGraphicCustody===true?readRetainedSearchablePage(pack,frame.page):null;
   if(r.localGraphicCustody===true&&(!sourceDerived||sourceDerived.proofSHA!==sourceDerivedProofSHA||!Array.isArray(sourceDerived.record.graphics)))return [];
   const occupied=bodyRows.flatMap(r=>r.boxes),out=[];
