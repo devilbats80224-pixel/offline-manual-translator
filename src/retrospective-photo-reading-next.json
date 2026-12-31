@@ -691,6 +691,65 @@
           "actualInteriorChangedPixels": 0
         }
       ]
+    },
+    {
+      "id": "foamtec-33",
+      "page": 8,
+      "edition": "59d42b5af1b75860e635233d988bef6182cba92b07302a07b9a68f3d7009244a",
+      "sourceBytes": 776523,
+      "pageCount": 13,
+      "view": [
+        0,
+        0,
+        612,
+        792
+      ],
+      "rotation": 0,
+      "originalPNGSHA": "e38a5ee4172ae5011fdbf23b862c9475491148fb83119e3ebd24ef0acd29dfc0",
+      "actualOutputPNGSHA": "e4d98d31ed8de7f3e4df4fdcdfb8e2eff08cb7733a5b48421e6ed0dc120d144d",
+      "sourceOnly": true,
+      "semanticApproved": false,
+      "paintAuthority": false,
+      "saveAuthority": false,
+      "semanticHeldBodyOrdinals": [],
+      "objects": [
+        {
+          "operatorIndex": 427,
+          "ref": "47R",
+          "width": 566,
+          "height": 394,
+          "box": [
+            116.88,
+            496.56,
+            328.08,
+            654.96
+          ],
+          "rgbaSHA": "f4303b446ecc2acefb04d6f803a9a076b8e35279200a1f4d13e82277200e0500",
+          "opaque": true,
+          "nonOpaquePixels": 0,
+          "disposition": "equipment-photo-distant-unreadable-background-preserve",
+          "actualInteriorComparedPixels": 74025,
+          "actualInteriorChangedPixels": 0
+        },
+        {
+          "operatorIndex": 522,
+          "ref": "48R",
+          "width": 294,
+          "height": 236,
+          "box": [
+            328.08,
+            72.66,
+            521.28,
+            238.26
+          ],
+          "rgbaSHA": "68445745ef10565a24137b7638ec6d45363aea66bea0aae2698b03a8e7df3113",
+          "opaque": true,
+          "nonOpaquePixels": 0,
+          "disposition": "equipment-photo-distant-unreadable-background-preserve",
+          "actualInteriorComparedPixels": 70602,
+          "actualInteriorChangedPixels": 0
+        }
+      ]
     }
   ]
 }
