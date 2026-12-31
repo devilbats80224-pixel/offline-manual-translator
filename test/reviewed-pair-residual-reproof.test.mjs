@@ -176,19 +176,19 @@ test('all exact historical verified grade relations reuse the current printed gr
  const {currentReviewedLexicalTargetSHA}=await import('../src/reviewed-current-lexical-target.mjs');
  const {repairPrintedAbrasiveGrades}=await import('../src/printed-abrasive-grade.mjs');
  const {default:packs}=await import('../src/public-draft-result-pack.json',{with:{type:'json'}});
- const {renderText,parseGlossary,verifyAutomaticRelation}=await import('../src/core.mjs');
+ const {renderText,parseGlossary,verifyAutomaticRelation,verifySavedProcedure}=await import('../src/core.mjs');
  const {defaultTerms}=await import('../src/glossary.mjs');
  const byEdition=new Map(packs.map(p=>[p.rawSHA,p]));let checked=0;
  for(const pin of bundledReviewedPairSourcePins()){
-  if(pin.state!=='verified-relation')continue;
+  if(!['verified-relation','context-verified-relation'].includes(pin.state))continue;
   const body=byEdition.get(pin.edition)?.body?.[pin.page-1],s=body?.lines?.[pin.ordinal-1],old=body?.result?.[pin.ordinal-1];
   if(typeof s!=='string'||typeof old!=='string'||H(s)!==pin.sourceSHA||H(old)!==pin.targetSHA)continue;
   const target=repairPrintedAbrasiveGrades(s,old);if(target===old)continue;
   const terms=parseGlossary(defaultTerms(pin.profile)),ctx={profile:pin.profile,documentScope:pin.scope,maintenanceContext:true,nativePageLines:body.lines};
   let provider=0;const result=await renderText(s,terms,()=>{provider++;throw Error('no new translation');},ctx);
-  assert.equal(provider,0);assert.equal(result.text,target);assert.equal(await verifyAutomaticRelation(s,target,terms,ctx),true);
+  assert.equal(provider,0);assert.equal(result.text,target);assert.equal(await (pin.state==='verified-relation'?verifyAutomaticRelation:verifySavedProcedure)(s,target,terms,ctx),true);
   assert.equal(currentReviewedLexicalTargetSHA(pin),H(target));assert.equal(currentReviewedLexicalTargetSHA({...pin,sourceSHA:H('different')}),null);
   assert.equal(currentReviewedLexicalTargetSHA({...pin,targetSHA:H(target)}),null);checked++;
  }
- assert.equal(checked,3);
+ assert.equal(checked,5);
 });
