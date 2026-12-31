@@ -16,3 +16,15 @@ test('scheduler leaves the in-flight result valid and never dispatches the remai
  const run=runSharedOrdinaryVisualCompletion({controller,current:()=>true,selected:()=>job,work:()=>paused?[]:items.filter(x=>!finished.includes(x.page)),maximumActive:()=>1,waitForChange:()=>waiting,waitWhenEmpty:()=>null,capture:async x=>{started.push(x.page);await new Promise(r=>release=r);return {page:x.page,current:()=>true};},onPage:async(x,f)=>{assert.ok(f?.current());finished.push(x.page);}});
  while(!release)await Promise.resolve();paused=true;release();await run;assert.deepEqual(started,[1]);assert.deepEqual(finished,[1]);
 });
+
+test('Save joins the current document background translation before pausing admission; terminal pages are not redispatched',async()=>{
+ const src=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8'),start=src.indexOf('async function waitForSelectedOrdinarySavePages('),end=src.indexOf('async function stopOrdinaryVisualCompletion(',start);
+ assert.ok(start>=0&&end>start);
+ let release,done=false,updates=0,run;const doc={sections:[{p:1},{p:2},{p:3}]},job={doc},q={doc,generation:{current:()=>true},attempted:new Set([1])};
+ const progress=()=>new Promise(r=>{release=r;});run={waitSaveProgress:progress,promise:new Promise(()=>{})};
+ const state=new WeakMap([[job,q]]),join=new Function('ordinaryVisualCompletionStates','getRun','retainedPreviewCount','currentJob','status',src.slice(start,end).replaceAll('sharedOrdinaryVisualRun','getRun()').replaceAll('current===j','currentJob()===j')+'return waitForSelectedOrdinarySavePages;')(state,()=>run,()=>3,()=>job,()=>{updates++});
+ const waiting=join(job).then(v=>{done=v;});await Promise.resolve();assert.equal(done,false);assert.equal(run.pauseForSave,undefined);
+ q.attempted.add(2);release();await Promise.resolve();await Promise.resolve();assert.equal(done,false);
+ q.attempted.add(3);release();await waiting;assert.equal(done,true);assert.equal(run.pauseForSave,undefined);
+ assert.match(src,/await waitForSelectedOrdinarySavePages\(selectedOrdinaryJob\)/u);
+});

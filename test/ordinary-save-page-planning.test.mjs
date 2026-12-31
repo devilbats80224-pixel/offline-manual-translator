@@ -105,7 +105,7 @@ test('exact current paired reservation native source page cannot be replaced by 
 test('mixed ordinary Save fills only genuinely missing non-native frames before strict export and reports held ordinary pages without rerendering them',async()=>{
  const app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8'),a=app.indexOf('const mixedCached=new Map()'),b=app.indexOf("observe('native-export-entered')",a);assert.ok(a>=0&&b>a);
  const s=app.slice(a,b);assert.match(s,/const ordinaryPages=planned&&knownVisualDraft&&strictRoute\?doc.sections.map\(s=>s.p\).filter\(p=>!planned.reuseProtectedPages.includes\(p\)\)/u);
- assert.match(s,/missingOrdinaryPages=ordinaryPages.filter\(p=>!mixedCached.has\(p\)\)/u);
+ assert.match(s,/missingOrdinaryPages=ordinaryPages.filter\(p=>!mixedCached.has\(p\)&&!currentHeldPage\(p\)\)/u);
  assert.match(s,/pages:missingOrdinaryPages,allowPartial:true/u);
  assert.match(s,/ordinaryPages.filter\(p=>!mixedReuse\?\.pages.includes\(p\)\)/u);
  assert.match(s,/throw Error\(/u);
@@ -165,4 +165,14 @@ test('Save reuses a completed current in-memory page before reopening its previe
  frame.partial=true;assert.equal(read(1,()=>true),null);frame.partial=false;
  frame.sourceSHA='other-source';assert.equal(read(1,()=>true),null);
 
+});
+
+test('Save does not re-run an ordinary page already terminal-held in the identical current translation generation',async()=>{
+ const app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8'),s=app.slice(app.indexOf('async function exportResult('),app.indexOf('let sopWarmComparison',app.indexOf('async function exportResult(')));
+ const start=s.indexOf('const currentHeldPage='),end=s.indexOf('let mountedDraft=',start);
+ assert.ok(start>=0&&end>start);const doc={},j={doc},states=new WeakMap();let live=true;
+ const q={doc,generation:{current:()=>live},attempted:new Set([2,3]),complete:new Set([3])};states.set(j,q);
+ const read=new Function('j','doc','ordinaryVisualCompletionStates',s.slice(start,end)+'return currentHeldPage;')(j,doc,states);
+ assert.equal(read(1),false);assert.equal(read(2),true);assert.equal(read(3),false);live=false;assert.equal(read(2),false);
+ assert.match(s,/missingOrdinaryPages=ordinaryPages.filter\(p=>!mixedCached.has\(p\)&&!currentHeldPage\(p\)\)/u);
 });
