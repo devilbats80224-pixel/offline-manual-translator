@@ -515,7 +515,7 @@ function exactNaturalOperationalRoles(source,target){
 // Ordinary descriptive capability and natural condition clauses are not
 // imperative prohibitions. Match the stated limit and corresponding object.
 function descriptiveProseRoles(source,target){
- let polarity=0,conditional=0,invalid=false;
+ let polarity=0,conditional=0,preference=0,invalid=false;
  const role=(en,zh)=>{if(en.test(source)){if(zh.test(target))polarity++;else invalid=true;}};
  role(/\bno true curves were possible\b/iu,/(?:無法|不能|無法實現|不能形成)(?:形成|製作|產生|實現)?真正(?:的)?曲線/u);
  role(/\btoo large to determine the final values\b/iu,/(?:太大|過大)[^。；]{0,24}(?:無法|不能)(?:確定|決定|判定)最終(?:數)?值/u);
@@ -524,7 +524,16 @@ function descriptiveProseRoles(source,target){
   if(/僅在透明層厚度(?:超過|大於)[^，。；]+[，、]?\s*或基材本身透明(?:之)?時/u.test(target))conditional+=2;
   else invalid=true;
  }
- return {polarity,conditional,invalid};
+ if(/\bdo not want to send any other wafers through the system\b/iu.test(source)){
+  if(/不(?:希望|想(?:要)?)其他晶圓(?:進入|通過|送入)系統/u.test(target))preference++;
+  else invalid=true;
+ }
+ if(/\buntil all MiraWIPES® no longer remove any more deposition\b/iu.test(source)){
+  if(/(?:直到|直至)[^。；]{0,75}(?:無法再|再也無法|不再)(?:擦下|去除|清除)沉積物/u.test(target)){
+   if(/(?:直到|直至)[^。；]{0,75}(?:無法再|再也無法)(?:擦下|去除|清除)沉積物/u.test(target))polarity++;
+  }else invalid=true;
+ }
+ return {polarity,conditional,preference,invalid};
 }
 export function conditionScreen(source,target,adjacent=null){
  // Preserve the complete printed destination; a different URL path is
@@ -556,7 +565,7 @@ export function conditionScreen(source,target,adjacent=null){
  const eliminatedUse=exactEliminatedMaterialUse(source,target);if(eliminatedUse<0)return false;
  const natural=naturalMaintenanceConditions(source,target),exactNatural=exactNaturalOperationalRoles(source,target),orientation=automaticOrientationOptionalRole(source,target),inactive=inactiveEquipmentCondition(source,target),unreachable=passiveReachability(source,target);if(natural.invalid||exactNatural.invalid||orientation.count<0||inactive<0||unreachable<0)return false;
  const prose=descriptiveProseRoles(source,target);if(prose.invalid)return false;
- const sourceCount=operationalPolarity(source,false)+prose.polarity+fit+ceased-preference-absentBarcode+noConditioning+eliminatedUse+natural.polarity+inactive+unreachable+exactNatural.polarity,targetCount=operationalPolarity(target,true)+aliases+orientation.alias;
+ const sourceCount=operationalPolarity(source,false)+prose.polarity-prose.preference+fit+ceased-preference-absentBarcode+noConditioning+eliminatedUse+natural.polarity+inactive+unreachable+exactNatural.polarity,targetCount=operationalPolarity(target,true)+aliases+orientation.alias;
  const completedWhen=Math.max(completedWhenAfterCondition(source,target)+completedUiWhenCondition(source,target),exactCompletedOperationPrefix(source,target))+exactParallelTwistPull(source,target);
  const markerWidth=necessaryMarkerWidthCondition(source,target);
  // The exact marker-width role was already separately specified. A generic
@@ -568,7 +577,7 @@ export function conditionScreen(source,target,adjacent=null){
  const pumpInquiry=printedPumpStatusInquiry(source,target);if(pumpInquiry<0)return false;
  const navigationInquiry=navigationStepVerificationInquiry(source,target,adjacent);if(navigationInquiry<0)return false;
  const inquiryIf=Math.max(verificationQuestionIfCount(source,target),pumpInquiry,navigationInquiry)+operationalChoiceIfCount(source,target);
- const otherExact=JSON.stringify(directionRoles(source,false))===JSON.stringify(directionRoles(target,true))&&conditions.every(([en,zh],i)=>[...source.matchAll(en)].length-(i===conditions.length-1?preference+orientation.count+absentBarcode:0)-(i===6?Math.max(completedWhen,natural.temporal,exactNatural.temporal):0)<=[...target.matchAll(zh)].length+(i===0?exactSequentialBeforeCount(source,target)+exactNatural.before:i===1?exactNatural.after:i===2?exactNegativeUntilBeforeCount(source,target):i===5?necessaryWidth+inquiryIf+natural.conditional+exactNatural.conditional+prose.conditional:0))&&
+ const otherExact=JSON.stringify(directionRoles(source,false))===JSON.stringify(directionRoles(target,true))&&conditions.every(([en,zh],i)=>[...source.matchAll(en)].length-(i===conditions.length-1?preference+orientation.count+absentBarcode+prose.preference:0)-(i===6?Math.max(completedWhen,natural.temporal,exactNatural.temporal):0)<=[...target.matchAll(zh)].length+(i===0?exactSequentialBeforeCount(source,target)+exactNatural.before:i===1?exactNatural.after:i===2?exactNegativeUntilBeforeCount(source,target):i===5?necessaryWidth+inquiryIf+natural.conditional+exactNatural.conditional+prose.conditional:0))&&
  !(/\bbefore\b/iu.test(source)&&!/\bafter\b/iu.test(source)&&/之後|以後/u.test(target))&&
  !(/\bafter\b/iu.test(source)&&!/\bbefore\b/iu.test(source)&&/之前|以前/u.test(target));
  if(!otherExact)return false;
