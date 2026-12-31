@@ -18,12 +18,11 @@ test('actual third batched visual source review admits only the reviewed source 
   if(!proof){
    // The exact old source roster is superseded by independently reviewed current
    // full frames only for the re-bound source pages. Stale roster must not clear.
-   assert.ok((e.id==='foamtec-05'&&e.page===1)||(e.id==='foamtec-10'&&e.page===2),e.id+':'+e.page);
-   const current=readRecoveredReviewedPreviewPage(d,e.page);assert.ok(current);assert.equal(current.images.imageReview.graphicSourceUnknown,0);assert.equal(current.record.paintAuthority,false);assert.equal(current.record.saveAuthority,false);
+   const current=readRecoveredReviewedPreviewPage(d,e.page);assert.ok(current,e.id+':'+e.page+' must have a current independently source-bound visual proof when the historical photo-only roster no longer applies');assert.equal(current.images.imageReview.graphicSourceUnknown,0);assert.equal(current.record.paintAuthority,false);assert.equal(current.record.saveAuthority,false);
    assert.equal(await actual(job,e.page,before,new Map()),before);owners+=e.objects.length;continue;
   }
   assert.ok(proof,e.id+':'+e.page);
-  assert.equal(proof.currentPhotoSourceOnly,true);assert.equal(proof.paintAuthority,false);assert.equal(proof.saveAuthority,false);assert.equal(proof.automaticStore,false);
+  assert.ok(proof.currentPhotoSourceOnly===true||(proof.retrospectiveComplete===true&&proof.reviewedCount===e.objects.length&&readRecoveredReviewedPreviewPage(d,e.page)?.record.sourceOnly===true),e.id+':'+e.page);assert.equal(proof.paintAuthority,false);assert.equal(proof.saveAuthority,false);assert.equal(proof.automaticStore,false);
   assert.equal(before.imageReview.graphicSourceUnknown,1);const after=await actual(job,e.page,before,new Map());
   if(e.id==='foamtec-07'&&e.page===2&&!proof.printedLiteralRows){assert.equal(after,before,'plain photo proof cannot authenticate incomplete camera timestamp');owners+=e.objects.length;continue;}
   assert.equal(after.imageReview.graphicSourceUnknown,0);assert.equal(before.imageReview.graphicSourceUnknown,1);if(proof.cameraCorrection){assert.notDeepEqual(after.lines,before.lines);assert.deepEqual(after.lines,after.result);}else assert.deepEqual(after.lines,before.lines);

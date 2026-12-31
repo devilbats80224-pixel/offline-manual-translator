@@ -175,3 +175,10 @@ test('enumerated wafer/sample inventory is not an ambiguous engineering unit',()
  assert.equal(printedNumericInvariant(source,target.replace('晶圓／樣品','m/s')).exact,false);
  assert.equal(printedNumericInvariant('4.1 unknown/compound','4.1 unknown/compound').exact,false);
 });
+
+test('printed equipment inventory accepts both established Traditional Chinese profilometer terms without treating slash as a unit',()=>{
+ const s='4.1 Wafer/Sample 4.2 Tencor Profilometer';
+ assert.equal(printedNumericInvariant(s,'4.1 晶圓／樣品 4.2 Tencor 表面輪廓儀').exact,true);
+ assert.equal(printedNumericInvariant(s,'4.1 晶圓／樣品 4.3 Tencor 表面輪廓儀').exact,false);
+ assert.equal(printedNumericInvariant(s,'4.1 晶圓／樣品 4.2 Tencor 表面分析儀').exact,false);
+});

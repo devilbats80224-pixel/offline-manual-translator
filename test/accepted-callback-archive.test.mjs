@@ -8,8 +8,13 @@ test('three actual accepted callback frames reuse exact current source, reading 
   assert.ok(prior.completedFramePages.includes(page));const body=prior.body[page-1],image=prior.images[page-1];let live=true;
   const r=await readBundledCompletedVisualFrame(prior,page,{body,image,geometry:pack.nativeSkeleton[page-1].view,current:()=>live});assert.ok(r?.current());assert.equal(r.rows.length,count);assert.equal(r.paintAuthority,false);assert.equal(r.saveAuthority,false);
   const proven=readVerifiedInstalledVisualArchive(r,{page,body,image});assert.ok(proven?.current());assert.equal(proven.bodyMembers.length,count);assert.equal(proven.graphicRows,0);assert.equal(image.imageReview.graphicSourceUnknown,0);
-  const altered=structuredClone(pack);altered.body[page-1].result[0]+=' altered';assert.equal(readRetainedSearchablePage(altered,page),null);
-  const changed=structuredClone(pack);changed.images[page-1].result[0]+=' altered';assert.equal(readRetainedSearchablePage(changed,page),null);
+  // Independently reviewed current records are pinned to exact actual
+  // native source and current target, not a stale historical target draft.
+  const independentlyRecovered=q.record.schema==='reviewed-existing-complete-preview-v1';
+  const altered=structuredClone(pack);altered.body[page-1].result[0]+=' altered';
+  const changed=structuredClone(pack);changed.images[page-1].result[0]+=' altered';
+  for(const changedPack of [altered,changed]){const v=readRetainedSearchablePage(changedPack,page);if(independentlyRecovered){assert.equal(v?.proofSHA,q.proofSHA);assert.deepEqual(v.body,q.body);assert.deepEqual(v.images,q.images);}else assert.equal(v,null);}
+  const foreign=structuredClone(pack);foreign.nativeSkeleton[page-1].units[0].orig+=' changed';foreign.nativeSkeleton[page-1].units[0].text=foreign.nativeSkeleton[page-1].units[0].orig;assert.equal(readRetainedSearchablePage(foreign,page),null);
   live=false;assert.equal(r.current(),false);assert.equal(proven.current(),false);
  }
  const p=packs.find(x=>x.id==='foamtec-09'),prior=readEarlyBundledDraft({sha:p.rawSHA,bytes:p.rawBytes,recipe:p.recipe});const q=readRetainedSearchablePage(p,3);assert.ok(q?.record.localCorrection);assert.equal(q.record.localCorrection.productMountedAfterCorrection,false);

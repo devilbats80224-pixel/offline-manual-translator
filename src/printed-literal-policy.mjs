@@ -221,7 +221,7 @@ export function repairPrintedInchDimension(source,target){
 // Two printed numbered equipment entries joined by native extraction:
 // wafer/sample is the item label, not a dimensional unit or division.
 function numberedEquipmentListQualification(source,target){
- const en=/^\s*(\d+\.\d+)\s+Wafer\s*\/\s*Sample\s+(\d+\.\d+)\s+Tencor Profilometer\s*$/iu,zh=/^\s*(\d+\.\d+)\s+晶圓\s*[／/]\s*樣品\s+(\d+\.\d+)\s+Tencor\s*(?:Profilometer\s*)?[（(]?輪廓儀[）)]?\s*$/iu;
+ const en=/^\s*(\d+\.\d+)\s+Wafer\s*\/\s*Sample\s+(\d+\.\d+)\s+Tencor Profilometer\s*$/iu,zh=/^\s*(\d+\.\d+)\s+晶圓\s*[／/]\s*樣品\s+(\d+\.\d+)\s+Tencor\s*(?:Profilometer\s*)?[（(]?(?:表面)?輪廓儀[）)]?\s*$/iu;
  const a=source.match(en);if(!a)return {source,target,match:true};const b=target===source?target.match(en):target.match(zh);
  if(!b||a[1]!==b[1]||a[2]!==b[2])return {source,target,match:false};
  return {source:source.replace(/Wafer\s*\/\s*Sample/iu,'Wafer Sample'),target:target.replace(/Wafer\s*\/\s*Sample|晶圓\s*[／/]\s*樣品/iu,m=>m.replace(/[／/]/u,' ')),match:true};
