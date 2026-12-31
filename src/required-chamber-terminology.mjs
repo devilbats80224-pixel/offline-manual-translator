@@ -7,7 +7,7 @@ import {currentExactRetainedOperationalSource,projectCurrentExactRetainedOperati
 // Deterministic user-approved lexical projection of a *current* reading.
 // Historical target bytes/receipts are not changed. No source replacement,
 // model inference, authority over identifiers or arbitrary English rewriting.
-import {printedNumericInvariant} from './printed-literal-policy.mjs';
+import {printedNumericInvariant,repairPrintedInchDimension} from './printed-literal-policy.mjs';
 import {translationIssues} from './translation-quality.mjs';
 import {admitsDomainSentence} from './domain-candidate-admission.mjs';
 import {readNativeDowntimeObjectiveModel} from './native-contextual-heading.mjs';
@@ -316,6 +316,8 @@ export function projectRequiredTerminology(source,target,terms=null,readingOptio
  const corrected=projectCurrentExactRetainedOperationalCorrection(source,target,terms);
  let fixed=corrected;const grade=repairPrintedAbrasiveGrades(source,corrected);
  if(grade!==corrected){const before=printedNumericInvariant(source,corrected),after=printedNumericInvariant(source,grade);if(after.abrasiveGradesMatch&&['identifiersMatch','valuesMatch','operatorsMatch','measurementsMatch','unitPairsMatch'].every(k=>!before[k]||after[k])&&!translationIssues(source,grade,true).some(x=>!translationIssues(source,corrected,true).includes(x)))fixed=grade;}
+ const dimensions=repairPrintedInchDimension(source,fixed);
+ if(dimensions!==fixed&&printedNumericInvariant(source,dimensions).exact&&conditionScreen(source,dimensions)&&exactBrandOrder(source,dimensions)&&!translationIssues(source,dimensions,true).some(x=>!translationIssues(source,fixed,true).includes(x)))fixed=dimensions;
  const nouns=projectRequiredOrdinarySourceNouns(source,fixed,terms);
  if(nouns!==fixed&&printedNumericInvariant(source,nouns).exact&&!translationIssues(source,nouns,true).some(x=>!translationIssues(source,fixed,true).includes(x)))fixed=nouns;
  const supplierOverride=terms?.userKeys instanceof Set&&[...terms.userKeys].some(k=>typeof k==='string'&&/\b(?:FoamTec|supplier|Diamond Grit|ScrubPAD|UltraSOLV|PM Kit)\b/iu.test(k));

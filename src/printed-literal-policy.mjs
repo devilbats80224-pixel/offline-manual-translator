@@ -195,11 +195,35 @@ function measuredAbrasiveBathCaptionOrder(source,target,expected,actual){
  const b=target.match(/^圖\s*(\d+)([a-z]?)\s*[：:]\s*(\d+(?:\.\d+)?)\s*公升\s*去離子水(?:中|內)(?:的)?\s*(\d+(?:\.\d+)?)\s*Grit\s*鑽石[^。！？]{1,180}[。.]?$/iu);
  return !!a&&!!b&&a[1]===b[1]&&a[2].toLowerCase()===b[2].toLowerCase()&&a[3]===b[4]&&a[4]===b[3]&&same(expected.values,[a[1],a[3],a[4]])&&same(actual.values,[b[1],b[3],b[4]])&&same(expected.unitPairs,actual.unitPairs)&&!expected.operators.length&&!actual.operators.length;
 }
+// Here a range separator identifies an inclusive set of figure numbers,
+// never a signed measurement. Only the explicit original figure-caption
+// prefix can confer this equivalent role; endpoints and order stay exact.
+function figureRangeQualification(source,target){
+ const en=/^(\s*Fig(?:ure)?s?\.?\s*)(\d+)(\s*[-–—~～]\s*)(\d+)(?=\s*[:：])/iu;
+ const zh=/^(\s*圖\s*)(\d+)(\s*(?:[-–—~～]|至)\s*)(\d+)(?=\s*[:：])/u;
+ const a=source.match(en);if(!a)return {source,target,match:true};
+ const b=target===source?target.match(en):target.match(zh);
+ if(!b||a[2]!==b[2]||a[4]!==b[4])return {source,target,match:false};
+ const normalized=(text,m)=>m[1]+m[2]+' '+m[4]+text.slice(m[0].length);
+ return {source:normalized(source,a),target:normalized(target,b),match:true};
+}
+const inchDimensions=()=>/(?<![A-Za-z0-9.])(\d+(?:\.\d+)?)\s*[”″"]\s*[x×]\s*(\d+(?:\.\d+)?)\s*[”″"](?![A-Za-z0-9])/giu;
+const inchDimensionRoles=text=>[...text.matchAll(inchDimensions())].map(m=>[m[1],m[2]]);
+// Restore a source's exact printed dimensional specification only where
+// the Chinese draft already describes the identical two-axis inch value.
+export function repairPrintedInchDimension(source,target){
+ if(typeof source!=='string'||typeof target!=='string')return target;
+ const raw=[...source.matchAll(inchDimensions())];if(raw.length!==1||inchDimensionRoles(target).length)return target;
+ const candidates=[...target.matchAll(/(?<![A-Za-z0-9.])(\d+(?:\.\d+)?)\s*[x×]\s*(\d+(?:\.\d+)?)\s*(?:英吋|英寸)(?![A-Za-z0-9])/giu)];
+ if(candidates.length!==1||candidates[0][1]!==raw[0][1]||candidates[0][2]!==raw[0][2])return target;
+ const m=candidates[0];return target.slice(0,m.index)+raw[0][0]+target.slice(m.index+m[0].length);
+}
 export function printedNumericInvariant(source,target){
- const lexical=lexicalNumericQualification(source,target),left=protectedNumbers(lexical.source),right=protectedNumbers(lexical.target);
+ const figure=figureRangeQualification(source,target),lexical=lexicalNumericQualification(figure.source,figure.target),left=protectedNumbers(lexical.source),right=protectedNumbers(lexical.target);
+ const inchRoles=inchDimensionRoles(source),inchDimensionsMatch=!inchRoles.length||same(inchRoles,inchDimensionRoles(target));
  const witness=({identifiers,quantities})=>Object.freeze({identifiers,values:Object.freeze(printedNumericTokens(stripCompoundExponents(quantities))),operators:Object.freeze(operators(quantities)),measurements:Object.freeze(measurements(quantities)),unitPairs:Object.freeze(explicitNumberUnitPairs(quantities))});
  const expected=witness(left),actual=witness(right);
- const rawOrderMatch=same(printedNumericTokens(lexical.source),printedNumericTokens(lexical.target))&&lexical.match;
+ const rawOrderMatch=same(printedNumericTokens(lexical.source),printedNumericTokens(lexical.target))&&lexical.match&&figure.match&&inchDimensionsMatch;
  // Keep the established independently checked thickness/part draft gate
  // and its raw-order warning. A similar but incomplete role must not gain
  // ordinary clear-reading admission via the new identifier separation.
@@ -220,5 +244,5 @@ export function printedNumericInvariant(source,target){
  // an independent source role establishes the standard. Keep them visible
  // for review; no generic translation or silent conversion earns acceptance.
  const unresolvedUnitRole=[...expected.unitPairs,...actual.unitPairs].some(([,unit])=>unit==='gallon'||unit==='barrel'||unit==='fluid-ounce'||unit==='unresolved-compound');
- return Object.freeze({expected,actual,identifiersMatch,valuesMatch,operatorsMatch,measurementsMatch,unitPairsMatch,abrasiveGradesMatch,rawOrderMatch,roleOrderReview,unresolvedUnitRole,exact:lexical.match&&abrasiveGradesMatch&&identifiersMatch&&valuesMatch&&operatorsMatch&&measurementsMatch&&unitPairsMatch&&!roleOrderReview&&!unresolvedUnitRole});
+ return Object.freeze({expected,actual,identifiersMatch,valuesMatch,operatorsMatch,measurementsMatch,unitPairsMatch,abrasiveGradesMatch,rawOrderMatch,roleOrderReview,unresolvedUnitRole,inchDimensionsMatch,exact:figure.match&&inchDimensionsMatch&&lexical.match&&abrasiveGradesMatch&&identifiersMatch&&valuesMatch&&operatorsMatch&&measurementsMatch&&unitPairsMatch&&!roleOrderReview&&!unresolvedUnitRole});
 }
