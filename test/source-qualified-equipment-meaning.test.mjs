@@ -1,0 +1,25 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import packs from '../src/public-draft-result-pack.json' with {type:'json'};
+import {projectRequiredTerminology} from '../src/required-chamber-terminology.mjs';
+const fixture=(id,page,ordinal)=>{const p=packs.find(x=>x.id===id),b=p.body[page-1];return [b.lines[ordinal],b.result[ordinal],{nativePageLines:p.nativeSkeleton[page-1].units.map(x=>x.orig)}]};
+test('maintenance meaning follows the actual source rather than unrelated literal senses',()=>{
+ for(const [id,p,n,want] of [['foamtec-07',14,10,'圖 45：擦拭整個冷卻環'],['foamtec-29',1,23,'微粒減少－表現改善'],['tel-lithius-pm',1,6,'消除纖維異常並降低揮發性有機化合物（VOC）濃度']]){
+ const [s,t,context]=fixture(id,p,n);
+ assert.equal(projectRequiredTerminology(s,t,null,context),want,s);
+ assert.equal(projectRequiredTerminology(s,want,null,context),want);
+ assert.equal(projectRequiredTerminology(s,t,{userKeys:new Set([n===10?'cool ring':n===23?'particles':'VOC'])},context),t);
+ }
+});
+import {readRecoveredReviewedPreviewPage} from '../src/recovered-reviewed-preview.mjs';
+import {readEarlyBundledDraft,readBundledCompletedVisualFrame,readVerifiedInstalledVisualArchive} from '../src/reviewed-results-pack.mjs';
+test('cool-ring caption is corrected in real archive while the cropped badge and original numbers stay on the untouched photo',async()=>{
+ const p=packs.find(x=>x.id==='foamtec-07'),page=14,q=readRecoveredReviewedPreviewPage(p,page);assert.ok(q);
+ assert.equal(q.body.result[10],'圖 45：擦拭整個冷卻環');
+ assert.deepEqual(q.record.retainedPartialIdentifier.retainedLiterals,['…NDOR','299']);
+ assert.equal(q.images.imageReview.labels,0);
+ assert.ok(q.record.cameraLiteralClosure.photos.every(x=>x.changedPixels===0));
+ const prior=readEarlyBundledDraft({sha:p.rawSHA,bytes:p.rawBytes,recipe:p.recipe}),body=prior.body[page-1],image=prior.images[page-1],f=await readBundledCompletedVisualFrame(prior,page,{body,image,geometry:p.nativeSkeleton[page-1].view,current:()=>true});
+ assert.ok(f?.current());assert.equal(f.afterSHA,'09841bf5dd2a038bc2bc69f793f6db8d71fa2827ea9f95b328fc2bf90616121f');assert.ok(readVerifiedInstalledVisualArchive(f,{page,body,image}));
+ const bad=structuredClone(p);bad.images[page-1].lines[1]='300';assert.equal(readRecoveredReviewedPreviewPage(bad,page),null);
+});
