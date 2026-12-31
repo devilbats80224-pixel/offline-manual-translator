@@ -6,6 +6,7 @@ import {proveCurrentReviewedLexicalTarget} from './reviewed-current-lexical-targ
 import {verifiedPriorTargetOccurrence} from './reviewed-pair-reviewed-target-fallback.mjs';
 import {bundledApprovedCompletePins,approvedCompletePageSHA,approvedCompleteMultilineProof} from './reviewed-pair-approved-complete-pins.mjs';
 import {contextualPageDigest} from './private-contextual-reviewed-batch.mjs';
+import {readNativeSeedLegacyOwnerMap} from './native-page-text.mjs';
 import {boundedSourceSHA256} from './bounded-source-sha.mjs';
 import {nativeItemOwnershipForPage,nativeOwnedMultilineAnchorForDocument} from './native-item-ownership.mjs';
 import {buildReviewedPairIndex,readReviewedPairCandidateForExactIndex} from './reviewed-pair-index.mjs';
@@ -1202,11 +1203,22 @@ async function approvedCompleteOccurrence(r,doc,unit,{terms}={}){
  const multiline=approvedCompleteMultilineProof(r),lexical=multiline?exactMultilineTermPolicy(unit.orig,terms,multiline):null;
  if(multiline&&(!lexical||multiline.anchorSHA!==r.nativeAnchorSHA))return null;
  const section=doc.sections[r.page-1],owner=nativeItemOwnershipForPage(section)?.rows[r.ordinal-1],stamp=JSON.stringify(owner);
- let valid=true;const current=()=>{if(!valid)return false;try{valid=doc.fileDigest===r.edition&&doc.sections[r.page-1]===section&&section.units[r.ordinal-1]===unit&&
-  JSON.stringify(nativeItemOwnershipForPage(section)?.rows[r.ordinal-1])===stamp&&(!multiline||lexical()&&nativeOwnedMultilineAnchorForDocument(doc,r.page,r.ordinal-1)===multiline.anchorSHA);}catch{valid=false;}return valid;};
- if(!approvedCompletePageSHA(r)||unit.orig!==unit.text||owner?.sourceSHA!==r.sourceSHA||owner.role!=='native-extraction-source-items-only'||!current()||
-   await contextualPageDigest(section)!==approvedCompletePageSHA(r)||!current())return null;
- return current;
+ let valid=true,sourcePageCurrent=()=>true;const current=()=>{if(!valid)return false;try{valid=doc.fileDigest===r.edition&&doc.sections[r.page-1]===section&&section.units[r.ordinal-1]===unit&&
+  JSON.stringify(nativeItemOwnershipForPage(section)?.rows[r.ordinal-1])===stamp&&sourcePageCurrent()&&(!multiline||lexical()&&nativeOwnedMultilineAnchorForDocument(doc,r.page,r.ordinal-1)===multiline.anchorSHA);}catch{valid=false;}return valid;};
+ const priorPageSHA=approvedCompletePageSHA(r);
+ if(!priorPageSHA||unit.orig!==unit.text||owner?.sourceSHA!==r.sourceSHA||owner.role!=='native-extraction-source-items-only'||!current())return null;
+ const pageSHA=await contextualPageDigest(section);if(!current())return null;
+ if(pageSHA!==priorPageSHA){
+  // A different unrelated source owner's grouping may change the logical
+  // page digest while this exact original occurrence, context and authored
+  // raw line anchor remain unchanged. Reprove the archived page on the
+  // parser-owned raw legacy graph, never on caller-supplied metadata.
+  if(!multiline)return null;
+  const map=readNativeSeedLegacyOwnerMap(section),i=r.ordinal-1,mapped=map?.map([i]);
+  if(!map?.current()||mapped?.length!==1||mapped[0]!==i||map.legacy.units[i]?.orig!==unit.orig||await contextualPageDigest(map.legacy)!==priorPageSHA||!map.current()||!current())return null;
+  sourcePageCurrent=()=>map.current()&&map.map([i])?.[0]===i&&map.legacy.units[i]?.orig===unit.orig;
+ }
+ return current()?current:null;
 }
 let index;
 export function bundledReviewedPairIndex(){
