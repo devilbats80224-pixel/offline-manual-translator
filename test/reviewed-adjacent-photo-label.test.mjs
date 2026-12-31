@@ -2,9 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import packs from '../src/public-draft-result-pack.json' with {type:'json'};
 import {readRecoveredReviewedPreviewPage} from '../src/recovered-reviewed-preview.mjs';
-const fixtures=[['foamtec-05',2,['Scotchbrite® 清潔用品','ScrubPAD 研磨墊']],['foamtec-06',2,['去離子水']],['foamtec-33',6,['重設（Reset）']]];
+const fixtures=[['foamtec-05',2,['Scotchbrite® 清潔用品','ScrubPAD 研磨墊']],['foamtec-06',2,['去離子水']],['foamtec-33',6,['重設（Reset）']],['foamtec-34',2,['FoamTIP 泡棉棉棒']]];
 for(const [id,page,want] of fixtures)test(id+': original photo label receives adjacent readable translation',()=>{
- const p=packs.find(v=>v.id===id),q=readRecoveredReviewedPreviewPage(p,page);assert.ok(q);assert.deepEqual(q.images.result,want);assert.equal(q.images.imageReview.unplaced,0);assert.equal(q.images.imageReview.graphicSourceUnknown,0);assert.equal(q.record.localCorrection.proof.changes.length,0);
+ const p=packs.find(v=>v.id===id),q=readRecoveredReviewedPreviewPage(p,page);assert.ok(q);assert.deepEqual(q.images.result,want);assert.equal(q.images.imageReview.unplaced,0);assert.equal(q.images.imageReview.graphicSourceUnknown,0);assert.equal(q.record.localCorrection.proof.changes.length,id==='foamtec-34'?1:0);if(id==='foamtec-34'){const row=q.rows.find(r=>r.rowId===19);assert.match(row.translation,/不再去除沉積物/u);assert.equal(row.boxes.length,2);assert.equal(q.record.localCorrection.proof.changes[0].ordinal,19);}
  assert.ok(q.record.localGraphicReview.insertedGraphic.preservedOwners.every(x=>x.sourcePhotoRGBASHA===x.afterPhotoRGBASHA));assert.ok(q.record.graphics.every(x=>x.insertedFromBlank&&x.priorCropSHA===x.originalCropSHA&&x.afterCropSHA!==x.priorCropSHA));
  const bad=structuredClone(p);bad.images[page-1].lines[0]='unrelated source image';assert.equal(readRecoveredReviewedPreviewPage(bad,page),null);
  if(id==='foamtec-06'){assert.equal(q.record.graphics[0].partial,true);assert.match(q.record.graphics[0].source,/…/u);}

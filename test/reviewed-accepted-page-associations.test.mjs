@@ -98,3 +98,10 @@ test('new split source caption and Step 11 are indexed as joined owner groups, n
  const b=readAcceptedPageAssociation({edition:f20,page:5,kind:'body-group',source:'Fig 10: 360 Grit Diamond ScrubPAD cleaning back of ESC'});assert.match(b?.translation??'',/360 Grit.*ESC 背面/u);
  assert.equal(readAcceptedPageAssociation({edition:f18,page:5,kind:'body',source:'addition I'}),null);assert.equal(readAcceptedPageAssociation({edition:f20,page:5,kind:'body',source:'ScrubPAD cleaning back of ESC'}),null);
 });
+test('source-bound caption and recovered photo label link the full reading, not an isolated door fragment',()=>{
+ const edition='cdbbb2b056c4b96c6743f881d3f8bfde0c1ede949a8d6f70f1948b507b293178',page=2;
+ assert.equal(readAcceptedPageAssociation({edition,page,kind:'body-group',source:'Fig 1a: Slit valve door'})?.translation,'圖 1a：狹縫閥門');
+ assert.equal(readAcceptedPageAssociation({edition,page,kind:'body',source:'door'}),null);
+ assert.equal(readAcceptedPageAssociation({edition,page,kind:'image',source:'FoamTIP Swab'})?.translation,'FoamTIP 泡棉棉棒');
+ assert.equal(readAcceptedPageAssociation({edition,page:3,kind:'image',source:'FoamTIP Swab'}),null);
+});
