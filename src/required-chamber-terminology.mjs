@@ -290,6 +290,7 @@ export function projectRequiredTerminology(source,target,terms=null,readingOptio
   const lines=readingOptions.nativePageLines,unmodified=rx=>![terms?.userKeys,terms?.conflicts].some(set=>set instanceof Set&&[...set].some(k=>typeof k==='string'&&rx.test(k)));
   const cool=source.match(/^Fig(?:ure)?\s+(\d+): Wiping down entire cool ring[.]?$/iu);
   let repaired=null;
+  if(/^Tool(?: Parts)?:$/iu.test(source)&&/^工具(?:零件)?[：:]$/u.test(target)&&lines.some(x=>/^Surface Build-up:/iu.test(x))&&lines.some(x=>/^Tool Parts:/iu.test(x))&&lines.some(x=>/TEL LITHIUS CLEANTRACK/iu.test(x))&&unmodified(/\btool\b/iu))return /parts/iu.test(source)?'機台零件：':'機台：';
   if(/^LAM \d{3,5}$/iu.test(source)&&/蘭姆|兰姆/u.test(target)&&lines.some(x=>/^Vacuum Chamber:/iu.test(x))&&lines.some(x=>x.startsWith(source+' ')&&/ETCH|CHAMBER/iu.test(x))&&unmodified(/\blam\b/iu))return source;
   if(cool&&/酷炫|戒指/u.test(target)&&lines.some(x=>/DEGAS CHAMBER PM PROCEDURE/iu.test(x))&&lines.some(x=>/complete cool ring wipe down/iu.test(x))&&unmodified(/cool|ring|wipe/iu))repaired='圖 '+cool[1]+'：擦拭整個冷卻環';
   if(/^REDUCED PARTICLES\s*[–—-]\s*IMPROVED PERFORMANCE$/iu.test(source)&&target==='下等分點 – 性時性'&&lines.some(x=>/POLY ETCH CHAMBER/iu.test(x))&&lines.some(x=>/PARTICLE PERFORMANCE VERY POOR/iu.test(x))&&unmodified(/particles?|performance/iu))repaired='微粒減少－表現改善';

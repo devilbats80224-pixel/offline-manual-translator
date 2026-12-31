@@ -38,3 +38,14 @@ test('an already visible e-chuck caption spanning three actual source rows is re
  const prior=readEarlyBundledDraft({sha:p.rawSHA,bytes:p.rawBytes,recipe:p.recipe}),body=prior.body[page-1],image=prior.images[page-1],f=await readBundledCompletedVisualFrame(prior,page,{body,image,geometry:p.nativeSkeleton[page-1].view,current:()=>true});assert.ok(f?.current());assert.equal(f.afterSHA,'93446d8a02aea42f39e709f5b75aefea5bdefc49fc22f945a214dd1a180c7c03');assert.ok(readVerifiedInstalledVisualArchive(f,{page,body,image}));
  const bad=structuredClone(p);bad.nativeSkeleton[page-1].units[16].orig='screw';assert.equal(readRecoveredReviewedPreviewPage(bad,page),null);
 });
+test('machine summary fields describe the equipment, not hand tools',()=>{
+ for(const [n,want]of [[9,'機台：'],[13,'機台零件：']]){
+ const [s,t,ctx]=fixture('tel-lithius-pm',1,n);assert.equal(projectRequiredTerminology(s,t,null,ctx),want);
+ }
+});
+test('source-bound Lithius cover wordmark receives three adjacent readings without altering the original logo or equipment photos',async()=>{
+ const p=packs.find(x=>x.id==='tel-lithius-pm'),page=1,q=readRecoveredReviewedPreviewPage(p,page);assert.ok(q);assert.equal(q.body.result[9],'機台：');assert.equal(q.body.result[13],'機台零件：');assert.match(q.body.result[6],/VOC.*濃度/);
+ assert.equal(q.record.localGraphicReview.schema,'actual-source-bound-adjacent-wordmark-insert-v1');assert.equal(q.images.imageReview.labels,3);assert.equal(q.record.graphics.length,3);assert.ok(q.record.graphics.every(r=>r.insertedFromBlank&&r.originalCropSHA===r.priorCropSHA&&r.priorCropSHA!==r.afterCropSHA));assert.ok(q.record.localGraphicReview.insertedWordmark.preservedOwners.every(o=>o.sourcePhotoRGBASHA===o.afterPhotoRGBASHA));
+ const prior=readEarlyBundledDraft({sha:p.rawSHA,bytes:p.rawBytes,recipe:p.recipe}),body=prior.body[page-1],image=prior.images[page-1],f=await readBundledCompletedVisualFrame(prior,page,{body,image,geometry:p.nativeSkeleton[page-1].view,current:()=>true});assert.ok(f?.current());assert.equal(f.afterSHA,'f8e3a343e8596c3be93c0909d4ff703a95bdb0806ee38f5db80b833575e9aebf');assert.ok(readVerifiedInstalledVisualArchive(f,{page,body,image}));assert.equal(f.graphicRows.length,3);
+ const bad=structuredClone(p);bad.images[0].lines[0]='other logo';assert.equal(readRecoveredReviewedPreviewPage(bad,1),null);
+});
