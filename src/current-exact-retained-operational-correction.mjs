@@ -2,6 +2,7 @@
 // target remains immutable evidence. No generalized translation, lookup,
 // private model admission, paint, semantic approval or native Save authority.
 import {printedNumericInvariant} from './printed-literal-policy.mjs';
+import {repairPrintedAbrasiveGrades} from './printed-abrasive-grade.mjs';
 import {translationIssues} from './translation-quality.mjs';
 import {admitsDomainSentence} from './domain-candidate-admission.mjs';
 import {conditionScreen,exactBrandOrder} from './whole-source-operational-screen.mjs';
@@ -82,7 +83,7 @@ const exactRetrospective=new Map([
  ['Actuate pendulum valve stepper motor to retract guide pins (See Fig 27)',['啟動鐘擺閥步進馬達以伸縮導引針（見圖 27）。','啟動擺動式閥門步進馬達，將導引銷縮回（見圖 27）。',/\b(?:pendulum valve|stepper motor|retract|guide pins?)\b/iu]],
  ['Fig 27: Pendulum valve guide pins retracted',['圖 27：鐘擺閥導引針已伸縮','圖 27：擺動式閥門導引銷已縮回。',/\b(?:pendulum valve|retract(?:ed)?|guide pins?)\b/iu]]
 ]);
-export function currentExactRetainedOperationalSource(source){return typeof source==='string'&&(recovery.test(source)||repeatedChamber.test(source)||repeatedBelt.test(source)||etchSource.test(source)||exactRetrospective.has(source));}
+export function currentExactRetainedOperationalSource(source){return typeof source==='string'&&(recovery.test(source)||repeatedChamber.test(source)||repeatedBelt.test(source)||etchSource.test(source)||exactRetrospective.has(source)||/\bGrit\b/iu.test(source));}
 function custom(terms,re){return terms?.userKeys instanceof Set&&[...terms.userKeys].some(k=>typeof k==='string'&&re.test(k));}
 export function projectCurrentExactRetainedOperationalCorrection(source,target,terms=null){
  if(typeof source!=='string'||typeof target!=='string')return target;
@@ -98,6 +99,10 @@ export function projectCurrentExactRetainedOperationalCorrection(source,target,t
   const [_,sku,brand]=belt,old='未使用的研磨帶部位。';
   if(target.includes(sku)&&target.split(brand).length===2&&target.split(old).length===2)next=target.replace(old,'未使用的 '+brand+' 研磨帶部位。');
  }else if(etchSource.test(source)&&!/\bChamber\b/iu.test(target)&&!custom(terms,/\betch(?:ing)?\s+(?:tool|equipment|machine)s?\b/iu)&&[...source.matchAll(/\bETCH tool\b/giu)].length===1&&target.split('蝕刻機台').length===2&&approvedEtchEquipmentTerm('ETCH tool')==='蝕刻設備')next=target.replace('蝕刻機台','蝕刻設備');
+ // Use the existing source-bound grade repair for captured historical
+ // technical text, retaining the exact numeric grade and product identity.
+ // Not a new translation of the sentence or another source-reading pass.
+ if(next===target&&/\bGrit\b/iu.test(source)&&!custom(terms,/\b(?:grit|abrasive|ScrubPAD|ScrubBELT)\b/iu))next=repairPrintedAbrasiveGrades(source,target);
  if(next===target)return target;
  const oldIssues=new Set(translationIssues(source,target,true));
  if(!printedNumericInvariant(source,next).exact||!admitsDomainSentence(source,next)||!exactBrandOrder(source,next)||!conditionScreen(source,next)||translationIssues(source,next,true).some(i=>!oldIssues.has(i)))return target;
