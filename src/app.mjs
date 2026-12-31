@@ -39,7 +39,7 @@ import {readReviewedPublicContextualSeedPage,beginReviewedPublicSeedCommit} from
 import {beginReviewedPairCommit} from './reviewed-pair-index.mjs';
 import {bundledReviewedPairIndex,matchesBundledApprovedCompleteNativeProse} from './reviewed-pair-bundled.mjs';
 import {captureOrdinaryVisualQueueGeneration,captureDocumentRenderGeneration,publishLazyPreparedDraftRows,currentDocumentExport,capturePageRenderGeneration,captureReviewedFigureInput,captureDerivedFigure,retainReviewedFigure,bindCommittedRenderFrame,committedRenderFrameGeneration,committedRenderFrameCurrent,combineMountedPageRenderGenerations,effectiveFigureInput,stagedFigurePreviewCurrent,retainStagedFigurePreview,clearStagedFigurePreviews,requireCurrentRenderGeneration,StaleRenderGenerationError} from './current-render-generation.mjs';
-import {publicTrailingUrlDiagnostic} from './public-trailing-url-host-intent.mjs';
+import {publicTrailingUrlDiagnostic,projectEarlyTrailingUrlBody} from './public-trailing-url-host-intent.mjs';
 import {fo13NativeEdition,publicFo13Diagnostic} from './public-fo13-native-binding.mjs';
 import {hasReviewedNativeOcrPage,readOriginalNativeOcrReading,replaceFreshNativeOcrSection} from './reviewed-native-ocr-reading.mjs';
 import {verifiedInstitutionHeaderLiteral,printedNumericInvariant,printedLiteralPolicy} from './printed-literal-policy.mjs';
@@ -4387,7 +4387,7 @@ function ordinaryInitialAdmissionResources(){
 }
 function scheduleUnselectedPartialArchives(){
  if(ordinaryArchivePreparationScheduled||loading&&!ordinaryMultiFileAdmission||cancelled)return;
- const eligible=j=>!j.doc&&!j.opening&&!j.error&&j.earlyDraft?.current()&&!j.earlyDraft.pending&&!j.earlyDraft.backgroundHeld&&!ordinaryArchivePreparationJobs.has(j)&&(j!==current||j.earlyDraft.initialPresentationCommitted||j.earlyDraft.initialArchiveUnavailable)&& (j.retainedPreviewPlan||j.ordinaryExactFigureReadiness?.blocked(j.imageSections)||j.earlyDraft.prior.completedFramePages?.length!==j.earlyDraft.prior.body.length||j.earlyDraft.initialArchiveUnavailable);
+ const eligible=j=>!j.doc&&!j.opening&&!j.error&&j.earlyDraft?.current()&&!j.earlyDraft.pending&&!j.earlyDraft.backgroundHeld&&!ordinaryArchivePreparationJobs.has(j)&&(j!==current||j.earlyDraft.initialPresentationCommitted||j.earlyDraft.initialArchiveUnavailable)&& (j.retainedPreviewPlan||j.earlyDraft.readingBody&&j.earlyDraft.readingBody!==j.earlyDraft.prior.body||j.ordinaryExactFigureReadiness?.blocked(j.imageSections)||j.earlyDraft.prior.completedFramePages?.length!==j.earlyDraft.prior.body.length||j.earlyDraft.initialArchiveUnavailable);
  const slots=()=>{
   const ceiling=Math.min(documentWorkWidth(documentResourceOptions(jobs)),ordinarySharedVisualCeiling??Infinity);
   return ordinaryArchivePreparationSlots({ceiling,archiveActive:ordinaryArchivePreparationJobs.size,admissionActive:ordinaryInitialReadOwners.size,bodyActive:bodyWorkOwners.size,visualActive:ordinaryVisualActiveResources.count,sourceActive:ordinaryVisualPreparationActive.size,readyVisual:jobs.some(j=>ordinaryVisualCompletionEligible(j)&&(ordinaryVisualCompletionStates.get(j)?.attempted.size??0)<retainedPreviewCount(j,j.doc))});
@@ -4409,7 +4409,7 @@ async function materializeEarlyDraft(j,page=1,{openPreview=true,preserveCurrentP
  entry.materializing=true;
  entry.pending=(async()=>{if(!background){loading=true;setButtons();status('正在讀取原稿位置…');}try{
   await addOne(j.file,[],'',[],'',[],true,page,null,{job:j,rawUpload:entry.rawUpload,lazySource:entry.current()?entry.prior.lazySource:null,quiet:background,exactArchive:background?entry:null});
-  if(!j.doc||j.error){if(background&&j.earlyDraft===entry){entry.backgroundHeld=true;entry.materializationHold=earlyArchiveSourceHoldReason(j.bundledDraftCheck);j.bundledDraftCheck=entry.materializationHold;entry.materializing=false;delete entry.pending;j.error=null;j.doc=null;j.sections=entry.prior.body;j.imageSections=entry.prior.images;}else status(j.error??'原稿位置無法讀取。',true);return false;}
+  if(!j.doc||j.error){if(background&&j.earlyDraft===entry){entry.backgroundHeld=true;entry.materializationHold=earlyArchiveSourceHoldReason(j.bundledDraftCheck);j.bundledDraftCheck=entry.materializationHold;entry.materializing=false;delete entry.pending;j.error=null;j.doc=null;j.sections=entry.readingBody??entry.prior.body;j.imageSections=entry.prior.images;}else status(j.error??'原稿位置無法讀取。',true);return false;}
   if(background&&entry.current())j.ordinaryAutomaticArchivePrior=j.bundledDraftPrior??j.lazyDraftPrior;
   const keep=preserveCurrentPreview&&current===j&&earlyDraftPreviewJob===j&&$('pdf-compare-stage').dataset.ready==='true'&&$('pdf-compare-stage').dataset.page===String(page);
   delete j.earlyDraft;if(earlyDraftPreviewJob===j){earlyDraftPreviewJob=null;delete $('pdf-compare-stage').dataset.earlyDraft;}
@@ -4430,7 +4430,7 @@ async function addOne(file,receipt=[],glossary='',imageSections=[],imageGlossary
      const raw=await prepareDeferredPdfUpload(file);rawUpload=raw?.token??null;
      if(j.retainedPreviewPlan&&(raw?.sha!==j.retainedPreviewPlan.sha||raw.bytes!==j.retainedPreviewPlan.bytes))throw Error('原稿與指定續做頁的來源不符。');
      const prior=raw&&readEarlyBundledDraft({sha:raw.sha,bytes:raw.bytes,recipe:document.querySelector('meta[name="paperflow-build"]')?.content});
-     if(prior){if(j.retainedPreviewPlan&&prior.body.length!==j.retainedPreviewPlan.documentPages)throw Error('原稿頁數不符。');const sourceFile=file,revision=prior.revision;const current=()=>j.file===sourceFile&&$('profile').value==='auto'&&$('terms').value===defaultTerms('auto')&&!corrections.length&&(!memoryOption.checkbox.checked||hasOnlyBundledVerifiedContextualMemory(automaticMemory))&&document.querySelector('meta[name="paperflow-build"]')?.content===revision;j.earlyDraft={prior,rawUpload,current};j.ordinaryExactFigureReadiness=createOrdinaryExactPublicFigureReadiness({edition:raw.sha,prior,current});j.sections=prior.body;j.imageSections=prior.images;j.repairs=[];j.reviewedPackCheck='draft-early';return j;}
+     if(prior){if(j.retainedPreviewPlan&&prior.body.length!==j.retainedPreviewPlan.documentPages)throw Error('原稿頁數不符。');const sourceFile=file,revision=prior.revision;const current=()=>j.file===sourceFile&&$('profile').value==='auto'&&$('terms').value===defaultTerms('auto')&&!corrections.length&&(!memoryOption.checkbox.checked||hasOnlyBundledVerifiedContextualMemory(automaticMemory))&&document.querySelector('meta[name="paperflow-build"]')?.content===revision;const readingBody=projectEarlyTrailingUrlBody(raw.sha,prior.body);j.earlyDraft={prior,rawUpload,current,readingBody};j.ordinaryExactFigureReadiness=createOrdinaryExactPublicFigureReadiness({edition:raw.sha,prior,current});j.sections=readingBody;j.imageSections=prior.images;j.repairs=[];j.reviewedPackCheck='draft-early';return j;}
     }
     if(!resume&&j.retainedPreviewPlan)throw Error('指定續做頁需有同版既有草稿；請使用一般翻譯流程。');
     if(historyStore)try{const h=await historyStore.snapshot();j.historyLegacyBlocked=h.legacyBlocked;j.historyGeneration=h.generation;}catch{}

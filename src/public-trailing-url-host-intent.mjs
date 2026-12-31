@@ -1,3 +1,4 @@
+import {projectRequiredTerminology} from './required-chamber-terminology.mjs';
 import {readMixedTrailingUrlPixelFailure} from './pdf-native-mixed-url-contract.mjs';
 import {conditionScreen} from './whole-source-operational-screen.mjs';
 import {printedNumericInvariant} from './printed-literal-policy.mjs';
@@ -52,6 +53,20 @@ export function currentTrailingUrlReading(kind,source,target){
 export function publicTrailingUrlRows(edition){
  const a=editions.get(edition);
  return a?Object.freeze(a.map((rowIndex,i)=>Object.freeze({rowIndex,kind:i?'display':'trailing-url-prefix',sourceSHA:i?ordinarySource:prefixSource,targetSHA:i?ordinaryTarget:prefixTarget}))):null;
+}
+// The exact installed default reading can still contain a superseded
+// source-qualified lexical decision. Project that single owner for display
+// before native hydration; the original archive receipt remains untouched.
+export function projectEarlyTrailingUrlBody(edition,body){
+ const role=publicTrailingUrlRows(edition)?.find(r=>r.kind==='trailing-url-prefix'),row=body?.[1];
+ if(!role||!Array.isArray(body)||!Array.isArray(row?.lines)||!Array.isArray(row?.result)||row.lines.length!==row.result.length)return body;
+ const matches=row.lines.flatMap((source,i)=>typeof source==='string'&&boundedSourceSHA256(source)===role.sourceSHA?[i]:[]);
+ if(matches.length!==1)return body;
+ const i=matches[0],source=row.lines[i],target=row.result[i];
+ if(row.unresolved?.[i]||typeof target!=='string'||currentTrailingUrlReading(role.kind,source,target))return body;
+ const next=projectRequiredTerminology(source,target);
+ if(next===target||!currentTrailingUrlReading(role.kind,source,next))return body;
+ const result=row.result.slice();result[i]=next;const output=body.slice();output[1]={...row,result};return output;
 }
 export function hasPublicTrailingUrlPage(edition,section){return editions.has(edition)&&data(section,'p')===2&&data(data(section,'view'),'rotation')===0;}
 function graph(section){
