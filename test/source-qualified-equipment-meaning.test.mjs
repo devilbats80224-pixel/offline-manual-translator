@@ -49,3 +49,13 @@ test('source-bound Lithius cover wordmark receives three adjacent readings witho
  const prior=readEarlyBundledDraft({sha:p.rawSHA,bytes:p.rawBytes,recipe:p.recipe}),body=prior.body[page-1],image=prior.images[page-1],f=await readBundledCompletedVisualFrame(prior,page,{body,image,geometry:p.nativeSkeleton[page-1].view,current:()=>true});assert.ok(f?.current());assert.equal(f.afterSHA,'f8e3a343e8596c3be93c0909d4ff703a95bdb0806ee38f5db80b833575e9aebf');assert.ok(readVerifiedInstalledVisualArchive(f,{page,body,image}));assert.equal(f.graphicRows.length,3);
  const bad=structuredClone(p);bad.images[0].lines[0]='other logo';assert.equal(readRecoveredReviewedPreviewPage(bad,1),null);
 });
+import {validateRetainedCameraFragments} from '../src/retained-camera-literals.mjs';
+import cameraSources from '../src/current-photo-source-reading-a1-third.json' with {type:'json'};
+test('Fo29 partial actual camera stamps do not become operating text; native row and crowded caption remain readable',async()=>{
+ const p=packs.find(x=>x.id==='foamtec-29'),page=9,actual=readRecoveredReviewedPreviewPage(p,page);assert.ok(actual);
+ const q=actual.record,source=cameraSources.entries.find(v=>v.edition===q.edition&&v.page===page),camera=q.cameraLiteralClosure,args={q,source,oldImage:p.images[page-1],camera};
+ assert.equal(validateRetainedCameraFragments(args),true);assert.deepEqual(actual.images.lines,['MAR 1 2007']);assert.equal(q.retainedCameraFragments.fragments.length,3);assert.ok(q.retainedCameraFragments.fragments.every(x=>x.automaticStore===false));assert.ok(q.localCorrection.proof.changes.some(x=>x.ordinal===7)&&q.localCorrection.proof.changes.some(x=>x.ordinal===11));assert.equal(q.localCorrection.proof.pixelsOutsideOwnersChanged,0);
+ for(const mutate of [v=>v.fragments[0].visibleDateFragment='RESET',v=>v.fragments[0].ocrFragment='X',v=>v.fragments[0].assetSHA='f'.repeat(64),v=>v.fragments[0].afterStampRGBASHA='f'.repeat(64)]){const bad=structuredClone(q);mutate(bad.retainedCameraFragments);assert.equal(validateRetainedCameraFragments({...args,q:bad}),false);}
+ const changed=structuredClone(p);changed.images[page-1].lines[1]='RESET';assert.equal(readRecoveredReviewedPreviewPage(changed,page),null);
+ const prior=readEarlyBundledDraft({sha:p.rawSHA,bytes:p.rawBytes,recipe:p.recipe}),body=prior.body[page-1],image=prior.images[page-1],f=await readBundledCompletedVisualFrame(prior,page,{body,image,geometry:p.nativeSkeleton[page-1].view,current:()=>true});assert.ok(f?.current());assert.equal(f.afterSHA,'1a2baa42a9cdb4fb69e69768a7b6e569c379d80e900919f8d56e25fbe3193172');assert.ok(readVerifiedInstalledVisualArchive(f,{page,body,image}));assert.equal(f.graphicRows.length,0);
+});

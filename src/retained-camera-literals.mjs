@@ -32,3 +32,23 @@ export function readExactRetainedCameraLiterals({q,oldImage}={}){
   return out;
  }catch{return null;}
 }
+
+// A clipped camera mark is source artwork, not a word to translate. The
+// pinned raw/visible image proof accounts for the old OCR fragment exactly;
+// only the complete independently visible date remains in the reading.
+export function validateRetainedCameraFragments({q,source,oldImage,camera}={}){
+ try{
+  const r=q?.retainedCameraFragments,hash=x=>sha(JSON.stringify(x));
+  if(!r||r.schema!=='actual-original-clipped-camera-stamps-v1'||r.automaticStore!==false||r.paintAuthority!==false||r.saveAuthority!==false||source.sourceReviewEvidence?.retainedCameraFragmentsSHA!==hash(r)||r.priorImageReadingSHA!==hash(oldImage)||!Array.isArray(r.fragments)||!r.fragments.length||oldImage.lines.length!==oldImage.result.length||oldImage.lines.some((v,i)=>v!==oldImage.result[i])||oldImage.unresolved.some(Boolean))return false;
+  const seen=new Set(),covered=new Set(camera.cameraLiteralOriginal.map(m=>m.ordinal));
+  if(camera.cameraLiteralOriginal.some(m=>m.source!==oldImage.lines[m.ordinal]))return false;
+  for(const v of r.fragments){
+   const o=source.objects.find(x=>x.xref===v.xref),p=camera.photos.find(x=>x.xref===v.xref);
+   if(!o||!p||seen.has(v.xref)||v.assetSHA!==o.rgbaSHA||v.rawAssetSHA!==o.rawAssetSHA||v.automaticStore!==false||v.disposition!=='original-clipped-camera-date-not-independent-label'||!(/^(?:JAN|FEB|MAR|APR|MAY|JUN|JUL|AUG|SEP|OCT|NOV|DEC)(?: (?:0?[1-9]|[12]\d|3[01])(?: \d{1,3})?)?…$/u.test(v.visibleDateFragment))||!box(v.stampAssetBox)||!contains([0,0,o.width,o.height],v.stampAssetBox)||!hex(v.stampAssetCropSHA)||!box(v.sourceStampPixelBox)||!contains(p.interiorPixelBox,v.sourceStampPixelBox)||!hex(v.sourceStampRGBASHA)||v.sourceStampRGBASHA!==v.afterStampRGBASHA||v.sourceCropRGBASHA!==p.sourceCropRGBASHA||v.afterCropRGBASHA!==p.afterCropRGBASHA||p.changedPixels!==0)return false;
+   seen.add(v.xref);
+   if(v.ocrOrdinal!==null){if(!int(v.ocrOrdinal)||covered.has(v.ocrOrdinal)||oldImage.lines[v.ocrOrdinal]!==v.ocrFragment||typeof v.ocrFragment!=='string'||!v.ocrFragment||!v.visibleDateFragment.slice(0,-1).includes(v.ocrFragment))return false;covered.add(v.ocrOrdinal);}
+   else if(v.ocrFragment!==null)return false;
+  }
+  return covered.size===oldImage.lines.length&&oldImage.imageReview.labels===oldImage.lines.length&&covered.size===q.image.imageReview.labels+r.fragments.filter(v=>v.ocrOrdinal!==null).length;
+ }catch{return false;}
+}
