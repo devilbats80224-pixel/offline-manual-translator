@@ -66,19 +66,28 @@ try{
   await p.waitForFunction(()=>document.querySelector('#count').textContent==='正文 1 / 1'||document.querySelector('#status').dataset.bad==='true',null,{timeout:65000});assert.equal(await p.locator('#count').textContent(),'正文 1 / 1',await p.locator('#status').textContent());
   await p.locator('#pdf-compare-stage[data-ready="true"]').waitFor({timeout:20000});
   const pixels=await p.evaluate(()=>['pdf-compare-before','pdf-compare-after'].map(id=>document.getElementById(id).toDataURL()));
-  const event=p.waitForEvent('download',{timeout:25000});
+  const accepted=['valid','legacy-off'].includes(mode),event=p.waitForEvent('download',{timeout:25000}).then(download=>({download}),cause=>({cause}));
   await p.locator('#save').click();
-  const download=await event.catch(async cause=>{
+  const held=p.waitForFunction(()=>document.querySelector('#save')?.dataset.exportStage==='visual-draft-frame-held'&&document.querySelector('#status')?.dataset.bad==='true',null,{timeout:25000}).then(()=>({held:true}),cause=>({cause}));
+  const outcome=await Promise.race([event,held]);
+  if(!outcome.download){
    const state=await p.locator('#save').evaluate(e=>{
     const closed=x=>typeof x==='string'&&/^[a-z0-9-]{1,90}$/u.test(x)?x:null;
-    return {stage:closed(e.dataset.exportStage),failure:closed(e.dataset.exportFailure),disabled:e.disabled,previewReady:document.querySelector('#pdf-compare-stage')?.dataset.ready==='true',bad:document.querySelector('#status')?.dataset.bad==='true'};
+    const result={stage:closed(e.dataset.exportStage),failure:closed(e.dataset.exportFailure),disabled:e.disabled,previewReady:document.querySelector('#pdf-compare-stage')?.dataset.ready==='true',bad:document.querySelector('#status')?.dataset.bad==='true'};
+    try{const evidence=JSON.parse(document.getElementById('count')?.dataset.ordinaryVisualPageEvidence??'null'),fields=['bodyTranslationMissing','bodyReadingHeld','bodyRequiredReadingCorrections','imageReadingHeld','imageRequiredReadingCorrections','bodyUnresolved','imageUnresolved','bodyPlacementMissing','imagePlacementMissing'];if(Array.isArray(evidence))result.pageHolds=evidence.map(e=>({page:e.page,rendered:e.rendered===true,partial:e.partial===true,imagesHeld:e.imageReviewHeld===true,counts:Object.fromEntries(fields.filter(k=>Array.isArray(e[k])&&e[k].length).map(k=>[k,e[k].length]))}));}catch{}
+    return result;
    });
-   throw Error('Public sentence actual Save download missing: '+JSON.stringify({mode,profile,...state}),{cause});
-  });
-  const pdf=await PDFDocument.load(await readFile(await download.path()));
-  const overlays=pdf.getPage(0).node.Resources().lookupMaybe(PDFName.of('XObject'),PDFDict)?.entries().length??0;
-  assert.equal(pixels[0]!==pixels[1],['valid','legacy-off'].includes(mode),mode);
-  assert.equal(overlays,['valid','legacy-off'].includes(mode)?1:0,mode);
+   // A refusal has no qualified translated rows. It need not manufacture
+   // a 'translation' download of an unchanged original to pass CI. The
+   // actual held status must identify missing/unresolved content; accepted
+   // sentences still require a real downloaded preview with its overlay.
+   if(accepted||!outcome.held||!state.pageHolds?.some(e=>e.counts.bodyTranslationMissing>0&&e.counts.bodyUnresolved>0))throw Error('Public sentence actual Save download missing: '+JSON.stringify({mode,profile,...state}),{cause:outcome.cause});
+  }else{
+   const pdf=await PDFDocument.load(await readFile(await outcome.download.path()));
+   const overlays=pdf.getPage(0).node.Resources().lookupMaybe(PDFName.of('XObject'),PDFDict)?.entries().length??0;
+   assert.equal(overlays,accepted?1:0,mode);
+  }
+  assert.equal(pixels[0]!==pixels[1],accepted,mode);
   assert.equal(calls,['changed','opt-out'].includes(mode)?0:1,mode);
   if(['valid','legacy-off'].includes(mode))await expect(p.locator('#results')).toContainText(expected);
   await ctx.close();
