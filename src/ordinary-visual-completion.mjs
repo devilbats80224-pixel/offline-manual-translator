@@ -1,3 +1,4 @@
+import {readComparisonFigureCaption} from './supply-labels.mjs';
 import {readPublisherWaferProcessRunPair,readPublisherEquipmentUiRelation} from './publisher-equipment-ui-relations.mjs';
 import {isOrdinaryAdjacentArtworkStage} from './ordinary-adjacent-wordmark-visual.mjs';
 import {currentNativeRaisedCelsiusLiteral,nativeRaisedDegreeGroups} from './native-raised-degree-groups.mjs';
@@ -81,7 +82,19 @@ export function ordinaryRequiredBodyRepairPlan({body,terms,blocked=()=>false}={}
    if(!printedNumericInvariant(full,pair.join('')).exact||translationIssues(full,pair.join(''),true).length||!conditionScreen(full,pair.join('')))continue;
    const atomicGroup=Object.freeze([i,i+1]);for(const [part,n] of atomicGroup.entries()){grouped.add(n);changes.push(Object.freeze({ordinal:n,source:body.lines[n],oldTarget:body.result[n],target:pair[part],atomicGroup}));}
   }
-  for(const [ordinal,source] of body.lines.entries()){if(grouped.has(ordinal))continue;const oldTarget=body.result[ordinal];if(body.unresolved[ordinal]!==false||typeof source!=='string'||typeof oldTarget!=='string'||!/\p{Script=Han}/u.test(oldTarget))continue;
+  for(const [ordinal,source] of body.lines.entries()){if(grouped.has(ordinal))continue;const oldTarget=body.result[ordinal];if(typeof source!=='string'||typeof oldTarget!=='string'||!/\p{Script=Han}/u.test(oldTarget))continue;
+   if(body.unresolved[ordinal]===true){
+    // A prior hold is not a missing translation when a currently known,
+    // complete printed figure caption already reproduces that exact target.
+    // Never clear unknown prose, a conflicting/custom term or an unplaced row
+    // by this check; the normal current page placement still follows.
+    const m=source.match(/^Fig(?:ure)?\.?\s+(\d+[a-z]?)\s*:\s*(.+)$/iu);
+    const caption=m&&readComparisonFigureCaption(m[2]),target=caption&&'圖 '+m[1]+'：'+caption;
+    const relevant=set=>set instanceof Set&&[...set].some(k=>typeof k==='string'&&k.trim()&&source.toLowerCase().includes(k.trim().toLowerCase()));
+    if(target&&target===oldTarget&&!blocked(source,ordinal)&&!relevant(terms.userKeys)&&!relevant(terms.conflicts)&&printedNumericInvariant(source,target).exact&&conditionScreen(source,target)&&!translationIssues(source,target,true).length)changes.push(Object.freeze({ordinal,source,oldTarget,target,oldUnresolved:true}));
+    continue;
+   }
+   if(body.unresolved[ordinal]!==false)continue;
    const target=projectRequiredTerminology(source,oldTarget,terms,{nativePageLines:body.lines,retainHeldReading:true});if(typeof target!=='string'||currentRequiredReadingEquivalent(source,oldTarget,target,terms)||!/\p{Script=Han}/u.test(target)||blocked(source,ordinal)||!printedNumericInvariant(source,target).exact||!conditionScreen(source,target)||translationIssues(source,target,true).some(i=>!translationIssues(source,oldTarget,true).includes(i)))continue;changes.push(Object.freeze({ordinal,source,oldTarget,target}));
   }return changes;
  }catch{return [];}
@@ -93,10 +106,10 @@ export function ordinaryRequiredBodyRepairPlan({body,terms,blocked=()=>false}={}
 export function applyOrdinaryRequiredBodyRepairs({body,section,terms,current,blocked=()=>false}={}){
  try{if(typeof current!=='function'||!current()||!section||!Array.isArray(section.units)||section.units.length!==body?.lines?.length)return [];
   const plan=ordinaryRequiredBodyRepairPlan({body,terms,blocked});if(!plan.length)return [];const owners=nativeItemOwnershipForPage(section);if(!owners)return [];
-  const committed=[],handled=new Set(),prepare=r=>{const i=r.ordinal,u=section.units[i],owner=owners.rows[i],value=u?.tr;if(!current()||blocked(r.source,i)||owner?.role!=='native-extraction-source-items-only'||owner.sourceSHA!==sourceHash(r.source)||!owner.indices.length||u.orig!==r.source||u.text!==r.source||!u.boxes?.length||u.boxes.some(b=>b.noOverlay)||body.lines[i]!==r.source||body.result[i]!==r.oldTarget||body.unresolved[i]!==false||Object.getOwnPropertyDescriptor(body.result,String(i))?.writable!==true||value!=null&&value!==r.oldTarget&&value!==r.target)return null;
-   const nativeChange=value===r.oldTarget&&Object.getOwnPropertyDescriptor(u,'tr')?.writable===true;if(value===r.oldTarget&&!nativeChange)return null;
+  const committed=[],handled=new Set(),prepare=r=>{const i=r.ordinal,u=section.units[i],owner=owners.rows[i],value=u?.tr;if(!current()||blocked(r.source,i)||owner?.role!=='native-extraction-source-items-only'||owner.sourceSHA!==sourceHash(r.source)||!owner.indices.length||u.orig!==r.source||u.text!==r.source||!u.boxes?.length||u.boxes.some(b=>b.noOverlay)||body.lines[i]!==r.source||body.result[i]!==r.oldTarget||body.unresolved[i]!==Boolean(r.oldUnresolved)||r.oldUnresolved&&Object.getOwnPropertyDescriptor(body.unresolved,String(i))?.writable!==true||Object.getOwnPropertyDescriptor(body.result,String(i))?.writable!==true||value!=null&&value!==r.oldTarget&&value!==r.target)return null;
+   const nativeChange=(value===r.oldTarget||r.oldUnresolved&&value==null)&&Object.getOwnPropertyDescriptor(u,'tr')?.writable===true;if((value===r.oldTarget||r.oldUnresolved&&value==null)&&!nativeChange)return null;
    return {r,i,u,owner,nativeChange};};
-  const apply=({r,i,u,owner,nativeChange})=>{body.result[i]=r.target;if(nativeChange)u.tr=r.target;committed.push(Object.freeze({ordinal:i,sourceSHA:owner.sourceSHA,targetSHA:sourceHash(r.target)}));};
+  const apply=({r,i,u,owner,nativeChange})=>{body.result[i]=r.target;if(r.oldUnresolved)body.unresolved[i]=false;if(nativeChange)u.tr=r.target;committed.push(Object.freeze({ordinal:i,sourceSHA:owner.sourceSHA,targetSHA:sourceHash(r.target)}));};
   for(const r of plan){
    if(handled.has(r.ordinal))continue;
    if(r.atomicGroup){const rows=r.atomicGroup.map(n=>plan.find(x=>x.ordinal===n&&x.atomicGroup===r.atomicGroup));r.atomicGroup.forEach(n=>handled.add(n));if(rows.some(x=>!x))continue;

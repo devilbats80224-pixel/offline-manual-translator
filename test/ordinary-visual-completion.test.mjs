@@ -267,3 +267,13 @@ test('a complete current preview with a native-Save-only historical marker is no
  assert.equal(inspectOrdinaryVisualPage({page:1,frame,body,image}).evidence.counts.holds,0);
  for(const f of [{...frame,rows:[]},{...frame,layout:[]},{...frame,overflow:[{...frame.overflow[0],kind:'real-unsupported-layout'}]},{...frame,rows:[{...row,translation:'使用 HT1733 料件，距離 15 mm。'}]}])assert.equal(ordinaryVisualPageComplete(f,body,image),false);
 });
+test('prior unresolved flag must not block two exact complete current verified comparison captions',async()=>{
+ const {ordinaryRequiredBodyRepairPlan}=await import('../src/ordinary-visual-completion.mjs');
+ const lines=['Fig 7: Pull & twist ScrubDISK® across UltraSOLV® Sponge','Fig 8: Pull & twist ScrubDISK® across UltraSOLV® Sponge','Unrecognized fragment'];
+ const result=['圖 7：在 UltraSOLV® 無塵清潔海綿表面拉動並轉動 ScrubDISK® 研磨盤。','圖 8：在 UltraSOLV® 無塵清潔海綿表面拉動並轉動 ScrubDISK® 研磨盤。','未辨識片段'];
+ const body={lines,result,unresolved:[true,true,true]},terms=new Map();
+ const plan=ordinaryRequiredBodyRepairPlan({body,terms});assert.deepEqual(plan.map(r=>[r.ordinal,r.oldUnresolved,r.target]),[[0,true,result[0]],[1,true,result[1]]]);
+ assert.deepEqual(ordinaryRequiredBodyRepairPlan({body,terms,blocked:(_s,i)=>i===0}).map(r=>r.ordinal),[1]);
+ const bad={...body,result:['圖 7：任意錯譯',result[1],result[2]]};assert.deepEqual(ordinaryRequiredBodyRepairPlan({body:bad,terms}).map(r=>r.ordinal),[1]);
+ terms.userKeys=new Set(['ScrubDISK']); assert.deepEqual(ordinaryRequiredBodyRepairPlan({body,terms}),[]);
+});
