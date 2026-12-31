@@ -1,3 +1,4 @@
+import {hasHostedSharedRuntime,ensureHostedNativeAsset} from './hosted-shared-runtime.mjs';
 import manifest from './native-reviewed-serif-fonts.json' with {type:'json'};
 import registry from './reviewed-complete-native-source-groups.json' with {type:'json'};
 import {resolveReviewedSerifScope,reviewedSerifCurrentTargetRoute} from './native-reviewed-serif-scope.mjs';
@@ -63,6 +64,9 @@ export async function acquireReviewedNativeSerifFonts({emphases,current,signal}=
  try{
   if(!scopeValid||!doc?.fonts||!Array.isArray(emphases)||!emphases.length||emphases.length>4||typeof current!=='function'||signal?.aborted||reserved.has(doc))return null;
   emphases=Object.freeze(emphases.slice());if(new Set(emphases).size!==emphases.length||!emphases.every(approved))return null;
+  if(hasHostedSharedRuntime()&&!doc.querySelectorAll(selector).length){
+   if(!await ensureHostedNativeAsset('native-fonts')||signal?.aborted||current()!==true||reserved.has(doc))return null;
+  }
   assets=projectNodes(doc);if(!assets)return null;
   reserved.add(doc);holding=true;observer=new MutationObserver(records=>{if(changed(records))valid=false;});
   observer.observe(doc.documentElement,{subtree:true,childList:true,characterData:true,attributes:true});

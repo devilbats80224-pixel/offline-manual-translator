@@ -1,3 +1,4 @@
+import {hasHostedSharedRuntime,ensureHostedNativeAsset} from './hosted-shared-runtime.mjs';
 import {allowParallelNativeOwnership,nativeOwnershipChildReady} from './pdf-native-ownership-parallel.mjs';
 import {createNativePdfWorkerClient,nativePreviewWorkerStartFailed,reportReviewedSingletonWorkerStage} from './pdf-native-worker-boundary.mjs';
 
@@ -116,17 +117,31 @@ export function embeddedNativePdfWorker(version,{opaqueMobileReview=false}={}){
     set onmessage(fn){worker.onmessage=fn;},set onerror(fn){forwardError=fn;worker.onerror=fn;},set onmessageerror(fn){worker.onmessageerror=fn;}};
   }
  });
- const review=input=>{
-  if(!eligible(input)){worker.discardPrepared();reportReviewedSingletonWorkerStage(input,'worker-unavailable');return null;}
+ const missingHosted=()=>hasHostedSharedRuntime()&&!document.querySelector('script[data-native-pdf-worker]');
+ const unavailable=input=>{worker.discardPrepared();reportReviewedSingletonWorkerStage(input,'worker-unavailable');return null;};
+ const run=input=>{
+  if(!eligible(input)||input.signal?.aborted)return unavailable(input);
   const opaque=!input.scopedPage&&opaqueMobileReview===true&&ios();
   return worker({...input,renderMode:opaque?'opaque':'standard',fractionalPreview:opaque&&input.fractionalPreview===true});
  };
- review.rebindCompleteGroupSource=(input,selectionCurrent)=>{if(!eligible({scopedPage:true})){worker.discardPrepared();return null;}return worker.rebindCompleteGroupSource(input,selectionCurrent);};
+ const review=input=>{
+  if(!eligible(input)||input.signal?.aborted)return unavailable(input);
+  return missingHosted()?ensureHostedNativeAsset('native-pdf').then(ok=>ok?run(input):unavailable(input),()=>unavailable(input)):run(input);
+ };
+ review.rebindCompleteGroupSource=(input,selectionCurrent)=>{
+  const rebind=()=>{if(!eligible({scopedPage:true})||input.signal?.aborted||selectionCurrent?.()===false){worker.discardPrepared();return null;}return worker.rebindCompleteGroupSource(input,selectionCurrent);};
+  if(!eligible({scopedPage:true})||input.signal?.aborted||selectionCurrent?.()===false)return null;
+  return missingHosted()?ensureHostedNativeAsset('native-pdf').then(ok=>ok?rebind():null,()=>null):rebind();
+ };
  if(!mobile()){
   const discard=()=>worker.discardPrepared();
   globalThis.addEventListener('pagehide',discard);
   document.addEventListener('visibilitychange',()=>{if(document.visibilityState!=='visible')discard();});
-  review.prepare=renew=>document.visibilityState==='visible'&&eligible()&&worker.prepare(renew);
+  review.prepare=renew=>{
+   if(document.visibilityState!=='visible'||!eligible())return false;
+   if(missingHosted()){void ensureHostedNativeAsset('native-pdf').catch(()=>{});return false;}
+   return worker.prepare(renew);
+  };
   review.discardPrepared=discard;
  }
  return review;

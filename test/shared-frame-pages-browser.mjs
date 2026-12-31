@@ -4,6 +4,8 @@ import {readFile,stat,mkdtemp,rm} from 'node:fs/promises';
 import {createReadStream} from 'node:fs';
 import {createServer} from 'node:http';
 import {resolve,join} from 'node:path';
+import {pathToFileURL} from 'node:url';
+import {exerciseHostedNativeLazy} from './hosted-native-lazy-browser.mjs';
 import {chromium,webkit} from '@playwright/test';
 import {PDFDocument,StandardFonts} from 'pdf-lib';
 import {stagePages} from '../scripts/stage-pages.mjs';
@@ -27,11 +29,13 @@ try{
  await stagePages(resolve('dist/維修手冊_離線翻譯.html'),out,'a'.repeat(40),{assetRoot:base+prefix+'assets/core-frames/'});
  manifest=JSON.parse(await readFile(join(out,'build.json'),'utf8'));const expected=Object.keys(manifest.shared_frame_assets).find(n=>n.startsWith(edition+'-'));assert.ok(expected);
  const engine=process.env.SHARED_FRAME_ENGINE==='webkit'?webkit:chromium;browser=await engine.launch(engine===chromium&&process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{});
- for(const mobile of [false,true]){
+ for(const mobile of process.argv.includes('--native-only')?[]:[false,true]){
   const context=await browser.newContext({viewport:mobile?{width:390,height:844}:{width:1200,height:900},isMobile:mobile,hasTouch:mobile,serviceWorkers:'block'}),outward=[];
   try{
    await context.route(/^https?:/u,r=>{const req=r.request();if(req.method()==='GET'&&req.url().startsWith(base+'/'))return r.continue();outward.push(req.method()+' '+new URL(req.url()).origin);return r.abort();});
-   const page=await context.newPage();requests=[];runtimeRequests=[];await page.goto(base+prefix,{waitUntil:'load',timeout:120000});assert.deepEqual(requests,[]);assert.equal(runtimeRequests.filter(n=>n.endsWith('.js')).length,2);assert.equal(runtimeRequests.filter(n=>n.endsWith('.bin')).length,0);
+   const page=await context.newPage();requests=[];runtimeRequests=[];const start=performance.now();await page.goto(base+prefix,{waitUntil:'load',timeout:120000});assert.equal(await page.locator('script[data-native-pdf-worker],script[data-native-serif-font]').count(),0,'native PDF assets must not be resident in a fresh homepage');assert.deepEqual(requests,[]);assert.equal(runtimeRequests.filter(n=>n.endsWith('.js')).length,2);assert.equal(runtimeRequests.filter(n=>n.endsWith('.bin')).length,0);
+   await page.locator('#relation-open').click();await page.locator('#relation-panel').waitFor({state:'visible'});await page.locator('#relation-search').fill('Wafer');assert.match(await page.locator('#relation-list').textContent(),/wafer/iu);await page.locator('#utility-close').click();
+   const startupMs=Math.round(performance.now()-start);console.log(JSON.stringify({mobile,startupMs,startupRuntimeBytes:runtimeRequests.reduce((sum,n)=>sum+manifest.shared_runtime_assets[n].bytes,0),startupNativeAssets:0}));
    const toggle=async(v,id,value)=>v.locator(id).evaluate((e,value)=>{e.checked=value;e.dispatchEvent(new Event('change'));},value);
    await toggle(page,'#public-auto',false);await toggle(page,'#public-sentence-enable',false);await toggle(page,'#auto-start',false);
    await page.locator('#file').setInputFiles({name:'synthetic-other.pdf',mimeType:'application/pdf',buffer:unknown});await page.waitForFunction(()=>!document.getElementById('go').disabled,null,{timeout:30000});assert.deepEqual(requests,[],'unknown upload must not request any shared data');
@@ -41,10 +45,11 @@ try{
    await page.locator('#file').setInputFiles({name:'renamed-known-public.pdf',mimeType:'application/pdf',buffer:source});
    await page.waitForFunction(()=>document.querySelector('#results > section')&&document.getElementById('pdf-compare-open')?.disabled===false,null,{timeout:90000});assert.deepEqual(requests,[expected],'exact known edition fetches only its pinned shared bytes once');assert.equal(await page.locator('#status').evaluate(e=>e.dataset.bad==='true'),false);
    assert.deepEqual(outward,[]);
-   assert.equal(runtimeRequests.filter(n=>n.endsWith('.bin')).length,0,'known snapshot path does not fetch model/OCR');console.log(JSON.stringify({mobile,rootKnownRequests:requests.length,unknownRequests:0,edition,assetBytes:manifest.shared_frame_assets[expected].bytes}));
+   assert.equal(runtimeRequests.filter(n=>n.endsWith('.bin')).length,0,'known snapshot path does not fetch model/OCR or native ownership assets');console.log(JSON.stringify({mobile,rootKnownRequests:requests.length,unknownRequests:0,edition,assetBytes:manifest.shared_frame_assets[expected].bytes}));
    // The two SOP entries start with no shared traffic. For a full-document
    // authenticated handoff, only explicit Go may obtain that same asset.
    requests=[];await page.goto(base+'/sop-browser/');await page.evaluate(bytes=>{window.qaTerminal=null;const f=document.createElement('iframe');f.src='/offline-manual-translator/sop-full.html';let sent=false;addEventListener('message',e=>{if(sent||e.source!==f.contentWindow||e.origin!==location.origin||e.data?.type!=='sop:full-ready:v1')return;sent=true;const c=new MessageChannel(),id='0123456789abcdef0123456789abcdef';window.qaPort=c.port1;c.port1.onmessage=({data})=>{if(data?.id===id&&['sop:full-accepted:v1','sop:full-error:v1'].includes(data.type))window.qaTerminal=data.type;};c.port1.start();f.contentWindow.postMessage({type:'sop:full-open:v1',id,nonce:e.data.nonce,page:1,file:new File([new Uint8Array(bytes)],'renamed-known.pdf',{type:'application/pdf'})},location.origin,[c.port2]);});document.body.append(f);},[...source]);await page.waitForFunction(()=>window.qaTerminal!==null,null,{timeout:90000});assert.equal(await page.evaluate(()=>window.qaTerminal),'sop:full-accepted:v1');assert.deepEqual(requests,[]);const view=page.frames().find(x=>x.url()===base+prefix+'sop-full.html');assert.ok(view);await view.locator('#go').click();await view.waitForFunction(()=>document.querySelector('#results > section')||document.getElementById('status')?.dataset.bad==='true',null,{timeout:90000});assert.equal(await view.locator('#status').evaluate(e=>e.dataset.bad==='true'),false);assert.deepEqual(requests,[expected]);assert.deepEqual(outward,[]);console.log(JSON.stringify({mobile,sopExplicitGo:requests.length,sopBeforeGo:0}));
   }finally{await context.close();}
  }
+ if(engine===chromium)await exerciseHostedNativeLazy({browser,url:base+prefix,base,manifest,runtimeRequests:()=>runtimeRequests,resetRequests:()=>{runtimeRequests=[];},offlineUrl:pathToFileURL(resolve('dist/維修手冊_離線翻譯.html')).href});
 }finally{await browser?.close();server.closeAllConnections();await new Promise(r=>server.close(r));await rm(tmp,{recursive:true,force:true});}

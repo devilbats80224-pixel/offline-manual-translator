@@ -1,3 +1,4 @@
+import {hasHostedSharedRuntime,ensureHostedNativeAsset} from './hosted-shared-runtime.mjs';
 import {reviewedImageOwnerClaimLimit,reviewedImageOwnerClaims} from './public-technical-image-claim.mjs';
 import {exactReviewedImageOwnerClaim} from './reviewed-image-owner-canonical.mjs';
 import {reviewedCompositedSourceClaims,exactReviewedCompositedClaim,verifiedCompositedWitness} from './public-composited-source-reader.mjs';
@@ -5,8 +6,10 @@ import {reviewedCompositedSourceClaims,exactReviewedCompositedClaim,verifiedComp
 // realm, never the already initialized renderer or the user's OCR worker.
 export async function readReviewedImageOwnersInFreshWorker(source,edition,{signal,shouldStop}={}){
  const opaqueClaims=reviewedImageOwnerClaims(edition),compositedClaims=reviewedCompositedSourceClaims(edition),claims=[...opaqueClaims,...compositedClaims],version=typeof __NATIVE_PDF_WORKER_VERSION__==='string'?__NATIVE_PDF_WORKER_VERSION__:'';
+ if(!claims.length||opaqueClaims.length>reviewedImageOwnerClaimLimit(edition)||compositedClaims.length>3||!version||!(source instanceof Uint8Array)||!source.length||source.length>60*1024*1024||typeof Worker!=='function'||typeof MessageChannel!=='function'||signal?.aborted||shouldStop?.())return [];
+ if(hasHostedSharedRuntime()&&!globalThis.document?.querySelector('script[data-native-pdf-worker]'))try{if(!await ensureHostedNativeAsset('native-pdf'))return [];}catch{return [];}
  const item=globalThis.document?.querySelector('script[data-native-pdf-worker]');
- if(!claims.length||opaqueClaims.length>reviewedImageOwnerClaimLimit(edition)||compositedClaims.length>3||!version||item?.dataset.nativePdfWorker!==version||!item.textContent||!(source instanceof Uint8Array)||!source.length||source.length>60*1024*1024||typeof Worker!=='function'||typeof MessageChannel!=='function'||signal?.aborted||shouldStop?.())return [];
+ if(item?.dataset.nativePdfWorker!==version||!item.textContent||signal?.aborted||shouldStop?.())return [];
  const url=URL.createObjectURL(new Blob([item.textContent],{type:'text/javascript'}));
  let worker,pair;
  try{

@@ -1,4 +1,5 @@
 import {createHash} from 'node:crypto';
+import {gzipSync} from 'node:zlib';
 import {mkdir,writeFile} from 'node:fs/promises';
 import {join} from 'node:path';
 export const sharedRuntimeRoot='https://devilbats80224-pixel.github.io/offline-manual-translator/assets/runtime/';
@@ -13,24 +14,30 @@ export function splitSharedRuntime(html,{assetRoot=sharedRuntimeRoot}={}){
  const boundary=html.indexOf('</template>',html.indexOf('<template id="title-surprise-data">'))+11;
  const appStart=html.indexOf('<script>',boundary),appEnd=html.indexOf('</script>',appStart),end=html.lastIndexOf('</html>');
  if(boundary<11||appStart<boundary||appEnd<appStart||end<appEnd)throw Error('Exact common application shell anchor missing');
- const entries=new Map(),groups={translation:[],ocr:[]};
+ const entries=new Map(),groups={translation:[],ocr:[],'native-pdf':[],'native-fonts':[]};
  const add=(bytes,ext)=>{const value=Buffer.isBuffer(bytes)?bytes:Buffer.from(bytes),sha256=H(value),name=sha256+'.'+ext;if(!value.length)throw Error('Empty common runtime asset');if(!entries.has(name))entries.set(name,{name,sha256,bytes:value.length,value});return {name,sha256,bytes:value.length};};
  const app=add(html.slice(appStart+8,appEnd),'js');
  const tail=html.slice(appEnd+9,end),prefix='<script type="application/octet-stream" ',close='</script>';let pos=0,parts=[];
  for(;;){const start=tail.indexOf(prefix,pos);if(start<0){parts.push(tail.slice(pos));break;}parts.push(tail.slice(pos,start));const open=tail.indexOf('>',start),finish=tail.indexOf(close,open+1);if(open<0||finish<0)throw Error('Unterminated common runtime data');
   const attrs=tail.slice(start+prefix.length,open),text=tail.slice(open+1,finish);let group=null,record=null;
+  const worker=/^data-native-pdf-worker="([a-f0-9]{64})"$/u.exec(attrs),font=/^data-native-serif-font="(Regular|Bold)" data-native-serif-version="(reviewed-native-serif-v1)" data-native-serif-scope="([a-f0-9]{64})" data-native-serif-alias="([^"]+)" data-native-serif-weight="(400|700)" data-native-serif-sha="([a-f0-9]{64})" data-native-serif-bytes="([1-9][0-9]*)"$/u.exec(attrs);
   const resource=/^data-resource="([a-z0-9./_-]+)"(?: data-resource-index="(\d+)" data-resource-bytes="(\d+)")?$/u.exec(attrs),ocr=/^data-ocr="(worker\.js|core\.js|eng\.gz|NOTICE\.txt)"$/u.exec(attrs);
   if(resource){group='translation';record={kind:'base64',attrs:{'data-resource':resource[1],...(resource[2]!==undefined?{'data-resource-index':resource[2],'data-resource-bytes':resource[3]}:{})}};}
   else if(attrs==='data-translation-worker'){group='translation';record={kind:'utf8',attrs:{'data-translation-worker':''}};}
   else if(ocr){group='ocr';record={kind:'base64',attrs:{'data-ocr':ocr[1]}};}
-  if(group){const bytes=record.kind==='utf8'?Buffer.from(text):Buffer.from(text,'base64');if(record.kind==='base64'&&bytes.toString('base64')!==text)throw Error('Invalid exact common model/ OCR data');groups[group].push({...record,...add(bytes,'bin')});}
+  else if(worker){group='native-pdf';record={kind:'gzip-utf8',attrs:{'data-native-pdf-worker':worker[1]}};}
+  else if(font){group='native-fonts';record={kind:'base64',attrs:Object.fromEntries(['font','version','scope','alias','weight','sha','bytes'].map((key,i)=>['data-native-serif-'+key,font[i+1]]))};}
+  if(group){const source=record.kind==='gzip-utf8'?Buffer.from(text):null,bytes=source?gzipSync(source,{level:6}):record.kind==='utf8'?Buffer.from(text):Buffer.from(text,'base64');if(record.kind==='base64'&&bytes.toString('base64')!==text)throw Error('Invalid exact common model/ OCR data');if(font&&(H(bytes)!==font[6]||bytes.length!==Number(font[7])))throw Error('Invalid exact native font data');groups[group].push({...record,...(source?{decodedBytes:source.length,decodedSHA:H(source)}:{}),...add(bytes,'bin')});}
   else parts.push(tail.slice(start,finish+close.length));
   pos=finish+close.length;
  }
  if(!groups.translation.some(x=>'data-translation-worker'in x.attrs)||!groups.translation.some(x=>'data-resource'in x.attrs)||groups.ocr.length<3)throw Error('Incomplete full runtime asset classes');
+ if(groups['native-pdf'].length>1||groups['native-fonts'].length&&groups['native-fonts'].map(r=>r.attrs['data-native-serif-font']).join(',')!=='Regular,Bold')throw Error('Invalid native asset groups');
+ for(const g of ['native-pdf','native-fonts'])if(!groups[g].length)delete groups[g];
  const remainder=parts.join('').replace('<template data-translation-assets-ready></template>','').replace('<template data-ocr-assets-ready></template>','');
  // Same parser ordering as the standalone: app first, then the immutable
- // native worker/fonts/license and OCR frontend. No model data at boot.
+ // OCR frontend and license. PDF ownership worker/font data remain lazy,
+ // as do translation and OCR model data.
  const boot=add('document.write('+JSON.stringify(remainder)+');','js');
  const script=x=>'<script referrerpolicy="no-referrer" src="'+assetRoot+x.name+'" integrity="sha256-'+Buffer.from(x.sha256,'hex').toString('base64')+'"></script>';
  const meta='<meta name="paperflow-shared-runtime" content="'+assetRoot+'"><script type="application/json" id="paperflow-runtime-manifest">'+JSON.stringify(groups)+'</script>';
