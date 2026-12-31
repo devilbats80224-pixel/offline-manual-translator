@@ -19,3 +19,10 @@ test('navigation confirmation of a printed screen status is an inquiry, not a co
  assert.equal(conditionScreen(source,target),true);
  for(const bad of [target.replace('Pump On','Pump Off'),target.replace('幫浦開啟','幫浦關閉'),target.replace('確認是否','如果'),target.replace('進入','離開')])assert.equal(conditionScreen(source,bad),false);
 });
+
+test('actual completed chamber scrub action accepts after-completion Chinese without requiring an extra when word',()=>{
+ const s='When completed with HDP Dome Scrub, take HT4536DW 360 Grit Diamond ScrubBELT® and place onto FTPEN-1. Lightly dampen with DI water (See Fig 10';
+ const t='完成 HDP Dome 刷洗後，取 HT4536DW 360 Grit 鑽石研磨帶（Diamond ScrubBELT®），並裝到 FTPEN-1 上。以去離子水（DI water）稍微潤濕（見圖 10）。';
+ assert.equal(conditionScreen(s,t),true);
+ for(const bad of [t.replace('完成','尚未完成'),t.replace('刷洗後','刷洗前'),t.replace('HDP','PVD')])assert.equal(conditionScreen(s,bad),false);
+});

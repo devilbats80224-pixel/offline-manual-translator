@@ -119,7 +119,7 @@ function completedWhenAfterCondition(source,target){
    [/\bturbo\s+pump\b/iu,/渦輪(?:分子)?(?:泵|幫浦)/u],
    [/\broughing\s+up\b/iu,/粗化/u],
    [/\bcleaning\b/iu,/清潔/u],
-   [/\bscrubbing\b/iu,/刷洗/u],
+   [/\bscrub(?:bing)?\b/iu,/刷洗/u],
    [/\b(?:inspection|inspecting)\b/iu,/檢查/u],
    [/\bdeposition\b/iu,/沉積物/u],
    [/\bassembly\b/iu,/(?:組件|組裝件)/u],
@@ -131,8 +131,8 @@ function completedWhenAfterCondition(source,target){
    const b=right[i],en=a.match(/^when\s+([^,]{3,240}),\s*\S/iu),zh=b.match(/^([^，,。；]{2,180}後)[，,]\s*\S/u);
    if(!en||!zh||[...a.matchAll(/\b(?:when|while)\b/giu)].length!==1||/(?:當|之時|時|期間|同時)/u.test(b))continue;
    const condition=en[1],translated=zh[1];
-   const finished=condition.match(/^finished\s+with\s+([^,]+)$/iu);
-   const explicitAction=/\b(?:roughing\s+up|cleaning|scrubbing|inspection|inspecting)\b/iu.test(condition);
+   const finished=condition.match(/^(?:finished|completed)\s+with\s+([^,]+)$/iu);
+   const explicitAction=/\b(?:roughing\s+up|cleaning|scrub(?:bing)?|inspection|inspecting)\b/iu.test(condition);
    // A bare finished-with object does not state cleaning, calibration or
    // another action. Require the matching neutral object-work completion,
    // unless the actual source itself names the completion action.
