@@ -127,3 +127,19 @@ test('actual Fo09 deterministic ordinary reading must not create or retain ident
  ['Inspect the chamber.','檢查「腔室（腔室）」。'],
  ])assert.equal(project(s,t,terms),t,s);
 });
+
+test('actual equipment navigation retains the printed English menu label inside its Chinese explanation',()=>{
+ const cases=[
+  ['6.9.2 Go to Chamber A (on top of the screen), Chamber Service and view the lamps temperature. The left number is the set point and the fight number is readout.','6.9.2 進入腔室 A（畫面上方）與 腔室服務（腔室 Service），查看燈管溫度。左側數字為設定值，右側數字為讀值。','腔室 Service','Chamber Service'],
+  ['6.11.2 Select System, Control System. Under Chamber Process Program Selection and','6.11.2 選取 系統（System） → 系統控制（Control System）。在腔室製程程式選擇（腔室 Process Program Selection）與','腔室 Process Program Selection','Chamber Process Program Selection']
+ ];
+ for(const [s,t,old,label] of cases){
+  const expected=t.replace(old,label);
+  assert.equal(project(s,t,terms,{nativePageLines:cases.map(x=>x[0]),retainHeldReading:true}),expected);
+  assert.equal(project(s,expected,terms,{nativePageLines:cases.map(x=>x[0]),retainHeldReading:true}),expected);
+  const generic=s.replace(/Go to|Select/,'Inspect');
+  assert.notEqual(project(generic,t,terms,{nativePageLines:[generic],retainHeldReading:true}),expected,'non-navigation prose does not acquire a printed menu title');
+  assert.notEqual(project(s,t.replace(old,'Other Control'),terms,{nativePageLines:[s],retainHeldReading:true}),expected,'different target is not replaced by an inferred menu title');
+
+ }
+});

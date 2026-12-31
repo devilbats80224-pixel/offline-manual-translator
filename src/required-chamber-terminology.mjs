@@ -27,15 +27,21 @@ function printedChamberControls(source){
  if(typeof source!=='string'||source.length>1200)return [];
  // This actual continued instruction names an explicit menu, not a
  // physical chamber. The earlier row contains the numbered action.
+ // A named control can appear after a parenthetic device position or
+ // in the next sentence of the same navigation instruction. Preserve the
+ // actual printed menu literal, not a partially translated label.
+ const navigation=/^(?:\d+(?:\.\d+)+\s+)?(?:Go to|Select)\b/u.test(source);
+ const menuLabels=navigation?['Chamber Service','Chamber Process Program Selection'].filter(n=>ranges(source,n).length===1):[];
  const continued=source.match(/^top, go to Chamber [A-D] and (Chamber Service), click on the temperature next to Lamps and select Set to Standby[.]$/u);
  if(continued)return [continued[1]];
- const m=source.match(/^(?:\d+(?:\.\d+)+\s+)?(Go to|Select)\s+([^.!?;]{1,140})(?=[.!?;]|$)/u);if(!m)return [];
- return m[2].split(/,\s*|\s+and check\b/u).map(x=>x.trim()).filter(x=>/^[A-Z][A-Za-z0-9 -]{2,69}$/u.test(x)&&/\bChamber\b/u.test(x)&&!/^Chamber [A-Z0-9]/u.test(x)&&!/^the\b/iu.test(x)&&source.indexOf(x)===source.lastIndexOf(x));
+ const m=source.match(/^(?:\d+(?:\.\d+)+\s+)?(Go to|Select)\s+([^.!?;]{1,140})(?=[.!?;]|$)/u);if(!m)return menuLabels;
+ return [...new Set([...menuLabels,...m[2].split(/,\s*|\s+and check\b/u).map(x=>x.trim()).filter(x=>/^[A-Z][A-Za-z0-9 -]{2,69}$/u.test(x)&&/\bChamber\b/u.test(x)&&!/^Chamber [A-Z0-9]/u.test(x)&&!/^the\b/iu.test(x)&&source.indexOf(x)===source.lastIndexOf(x))])];
 }
 function controlReadingRange(target,control){
  for(const p of [control,control.replace(/\bChamber\b/u,'腔室')])for(const [a,b] of ranges(target,p)){
   if(ranges(target,p).length!==1)continue;
-  if(control==='Start Chamber pump down'&&/開始腔室抽真空[（(]$/u.test(target.slice(0,a))&&/^[）)]/u.test(target.slice(b)))return {a,b,text:control};
+  if(control==='Chamber Process Program Selection'&&/[\p{Script=Han}]{2,24}[（(]$/u.test(target.slice(0,a))&&/^[）)]/u.test(target.slice(b)))return {a,b,text:control};
+  if(control==='Start Chamber pump down' &&/開始腔室抽真空[（(]$/u.test(target.slice(0,a))&&/^[）)]/u.test(target.slice(b)))return {a,b,text:control};
   if(/^(?:」|”|")?[（(][^）)\r\n]{0,40}腔室[^）)\r\n]{0,40}[）)]/u.test(target.slice(b))||control==='Chamber Service'&&/腔室服務[（(]$/u.test(target.slice(0,a))&&/^[）)]/u.test(target.slice(b)))return {a,b,text:control};
  }
  return null;
