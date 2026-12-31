@@ -1006,7 +1006,7 @@ async function drainSharedOrdinaryVisualCompletion(){
   const admit=()=>{
    if(run.pauseForSave)return;
    for(const [j,e] of prepared)if(!e.stable()){if(e.q.run===run)e.q.run=null;prepared.delete(j);}
-   const ceiling=resources.snapshot().ceiling;ordinarySharedVisualCeiling=ceiling;const otherPreparations=Math.max(0,ordinaryVisualPreparationActive.size-preparing.size),slots=Math.max(0,Math.min(2,ceiling-bodyWorkOwners.size-ordinaryVisualActiveResources.count-otherPreparations-ordinaryArchivePreparationJobs.size-ordinaryInitialReadOwners.size));
+   const {ceiling,width}=resources.snapshot();ordinarySharedVisualCeiling=ceiling;const otherPreparations=Math.max(0,ordinaryVisualPreparationActive.size-preparing.size),slots=Math.max(0,width-bodyWorkOwners.size-ordinaryVisualActiveResources.count-otherPreparations-ordinaryArchivePreparationJobs.size-ordinaryInitialReadOwners.size);
    for(const j of jobs.filter(ordinaryVisualCompletionEligible).sort((a,b)=>Number(b===current)-Number(a===current))){
     if(!live()||preparing.size>=slots||prepared.has(j)||failed.has(j)||preparing.has(j))continue;
     let task;task=prepareSharedOrdinaryVisualJob(j,run).then(entry=>{if(live()&&entry)prepared.set(j,entry);else if(live())failed.add(j);},()=>{if(live())failed.add(j);}).finally(()=>{if(preparing.get(j)===task)preparing.delete(j);run.notify();if(sharedOrdinaryVisualRun!==run&&jobs.includes(j))scheduleOrdinaryVisualCompletion(j);});preparing.set(j,task);

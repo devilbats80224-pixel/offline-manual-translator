@@ -1007,3 +1007,9 @@ test('ordinary Save missing page uses the same retained source inputs and captur
   assert.equal(calls,1);assert.equal(delivered,true);assert.ok(saved?.current());assert.equal(saved.rows[0].translation,'戴防護具');assert.equal(saved.saveVerified,false);
  }finally{lease.release();}
 });
+test('resource-selected shared background pool admits more than six lanes without hard-coded page or device caps',async()=>{
+ const scope=await import('../src/pdf-preview-scope.mjs');
+ const batch=scope.beginBackgroundPdfVisualBatch({jobCurrent:()=>true,current:()=>true,maximumWorkers:10});assert.ok(batch);assert.equal(scope.backgroundPdfVisualBatchCurrent(batch),true);await scope.finishBackgroundPdfVisualBatch(batch);
+ const job={doc:{sections:Array.from({length:40},()=>({}))}};
+ const single=scope.beginBackgroundPdfVisualBatch({job,current:()=>true,maximumWorkers:5});assert.ok(single);await scope.finishBackgroundPdfVisualBatch(single);
+});

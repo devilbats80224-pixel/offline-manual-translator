@@ -1018,7 +1018,7 @@ async function retireBackgroundVisualBatch(r){
 }
 export function beginBackgroundPdfVisualBatch({job=null,jobCurrent=null,current,signal,maximumWorkers=1}={}){
  try{
-  if((job?(!job.doc||job.doc.sections?.length>24):typeof jobCurrent!=='function')||typeof current!=='function'||current()!==true||signal?.aborted||backgroundVisualPageWork||backgroundVerification||activePreviewExports.size||savePreviewReservation||!Number.isSafeInteger(maximumWorkers)||maximumWorkers<1||maximumWorkers>(job?2:6))return null;
+  if((job?(!job.doc||!Array.isArray(job.doc.sections)||job.doc.sections.length<1):typeof jobCurrent!=='function')||typeof current!=='function'||current()!==true||signal?.aborted||backgroundVisualPageWork||backgroundVerification||activePreviewExports.size||savePreviewReservation||!Number.isSafeInteger(maximumWorkers)||maximumWorkers<1||(job&&maximumWorkers>job.doc.sections.length))return null;
   const token=Object.freeze({}),r={job,doc:job?.doc,jobCurrent,controller:new AbortController(),signal,lanes:Array.from({length:maximumWorkers},()=>({worker:null,page:null,job:null,doc:null,operation:null})),closing:false};
   r.done=new Promise(resolve=>{r.finish=resolve;});r.current=()=>{try{return backgroundVisualPageWork===r&&!r.closing&&!r.controller.signal.aborted&&!savePreviewReservation&&!activePreviewExports.size&&(!job||job.doc===r.doc)&&current()===true;}catch{return false;}};
   r.admits=j=>{try{return r.job?r.job===j&&j.doc===r.doc:jobCurrent(j)===true;}catch{return false;}};
