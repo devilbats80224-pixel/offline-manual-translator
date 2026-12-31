@@ -9,6 +9,7 @@ test('exact current ordinary archive routes only exact OXS, correct safety note 
  const a=await readCurrentOxsArchive({sha:p.rawSHA,bytes:p.rawBytes,pages:p.pages});
  const pairs=rows=>Object.fromEntries(rows.map((r,i)=>[i+1,{source:r.lines,target:r.result}]));
  assert.equal(verifyOxsArchivePairs(pairs(a.body),a.body,'body'),73);assert.equal(verifyOxsArchivePairs(pairs(a.images),a.images,'image'),19);
+ const current=pairs(a.images);current[3]={...current[3],target:current[3].target.slice()};current[3].target[3]='設備已能源隔離上鎖（EQUIPMENT LOCKED OUT）';assert.equal(verifyOxsArchivePairs(current,a.images,'image'),19);
  const old=pairs(a.images);old[3]={...old[3],target:old[3].target.slice()};old[3].target[3]='設備已上鎖';
  assert.throws(()=>verifyOxsArchivePairs(old,a.images,'image'),/exact archive current reading/);
  const f=a.frames[2].f,actual={before:Buffer.from(f.before).toString('base64'),after:Buffer.from(f.after).toString('base64')};

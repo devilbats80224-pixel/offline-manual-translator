@@ -29,5 +29,5 @@ test('eight actual locally repaired source-bound TEL Lithius pages reuse retaine
   bodyCount+=count;graphicCount+=graphics;sourceCount+=q.record.sourceMemberCount;
  }
  assert.deepEqual([bodyCount,graphicCount,sourceCount],[111,2,114]);assert.equal(JSON.stringify([p.body,p.images]),old);
- assert.equal(readRetainedSearchablePage(p,1),null);assert.equal(readRetainedSearchablePage({...p,rawBytes:p.rawBytes+1},2),null);
+ const cover=readRetainedSearchablePage(p,1);assert.ok(cover?.record.localGraphicReview?.schema==='actual-source-bound-adjacent-wordmark-insert-v1');assert.equal(cover.images.imageReview.labels,3);assert.equal(cover.body.result[9],'機台：');assert.equal(readRetainedSearchablePage({...p,rawBytes:p.rawBytes+1},2),null);
 });

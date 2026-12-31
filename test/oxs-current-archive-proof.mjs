@@ -6,6 +6,7 @@ import {getDocument,VerbosityLevel} from 'pdfjs-dist/legacy/build/pdf.mjs';
 import packs from '../src/public-draft-result-pack.json' with {type:'json'};
 import {readEarlyBundledDraft,readBundledCompletedVisualFrame} from '../src/reviewed-results-pack.mjs';
 import {readRetainedOxsCombinedPage} from '../src/retained-oxs-combined-archive.mjs';
+import {publicCompositedSourceGroups} from '../src/public-composited-source-claims.mjs';
 const H=x=>createHash('sha256').update(x).digest('hex'),N=PDFName.of;
 const norm=x=>String(x??'').replace(/\s+/gu,'').normalize('NFC');
 const need=(ok,code,details={})=>{if(!ok){const e=Error(code);e.archiveFailure={code,...details};throw e;}};
@@ -19,9 +20,22 @@ export async function readCurrentOxsArchive({sha,bytes,pages}){
  need(frames[2].q.images.result.filter(t=>H(t)==='fdfdfc7361f8bb19b732ab4f8bc76ca2f07b957591e65e596c2e50f66459f37c').length===1,'current revised safety note');
  return {frames,body:r.body,images:r.images};
 }
+// The independently source-qualified composited label and retained archive
+// differ only in whether the original printed words are appended or the
+// Chinese wording is explicitly introduced as the original label. Both
+// preserve the full energy-isolation status. This never changes the physical
+// frame or the independent searchable-PDF verification below.
+function sameOxsArchiveReading(source,actual,expected,kind,page){
+ if(actual===expected)return true;
+ if(kind!=='image'||typeof actual!=='string'||typeof expected!=='string')return false;
+ const claims=publicCompositedSourceGroups.filter(g=>g.edition===edition&&g.page===page).flatMap(g=>g.claims).filter(c=>c.source===source&&c.sourceSHA===H(source)&&c.targetSHA===H(c.target));
+ if(claims.length!==1||actual!==claims[0].target)return false;
+ const suffix='（'+source+'）';
+ return actual.endsWith(suffix)&&expected==='原標籤：'+actual.slice(0,-suffix.length);
+}
 export function verifyOxsArchivePairs(actual,expected,kind){
  need(Object.keys(actual).length===expected.length,'exact archive reading page count',{kind,actual:Object.keys(actual).length,expected:expected.length});let count=0;
- for(const [i,r] of expected.entries()){const a=actual[i+1];need(a?.source.length===r.lines.length&&a?.target.length===r.result.length,'exact archive pair shape',{kind,page:i+1});for(let j=0;j<r.lines.length;j++){need(a.source[j]===r.lines[j]&&a.target[j]===r.result[j],'exact archive current reading',{kind,page:i+1,index:j,expectedSourceSHA:H(r.lines[j]),actualSourceSHA:H(a.source[j]??''),expectedTargetSHA:H(r.result[j]),actualTargetSHA:H(a.target[j]??'')});count++;}}
+ for(const [i,r] of expected.entries()){const a=actual[i+1];need(a?.source.length===r.lines.length&&a?.target.length===r.result.length,'exact archive pair shape',{kind,page:i+1});for(let j=0;j<r.lines.length;j++){need(a.source[j]===r.lines[j]&&sameOxsArchiveReading(a.source[j],a.target[j],r.result[j],kind,i+1),'exact archive current reading',{kind,page:i+1,index:j,expectedSourceSHA:H(r.lines[j]),actualSourceSHA:H(a.source[j]??''),expectedTargetSHA:H(r.result[j]),actualTargetSHA:H(a.target[j]??'')});count++;}}
  return count;
 }
 export async function pngPixels(bytes,w,h){const image=await loadImage(bytes);need(image.width===w&&image.height===h,'exact PNG dimensions');const canvas=createCanvas(w,h),g=canvas.getContext('2d');g.drawImage(image,0,0);return g.getImageData(0,0,w,h).data;}
