@@ -26,3 +26,14 @@ test('existing exact reconstructed native whole groups include actual Fo10 two-m
  assert.equal(readOrdinaryReviewedRetainedGroupClaims({...args,installedGroups:[{ordinals:[7]}]}).length,0);
  section.units[7].orig=section.units[7].text='Wrong fragment';assert.equal(group.current(),false);
 });
+
+test('actual Fo33 split captions use the complete figure meaning once despite each old fragment appearing translated',()=>{
+ const p=packs.find(x=>x.id==='foamtec-33'),page=5,raw=p.body[page-1],section={p:page,units:raw.lines.map(orig=>({orig,text:orig}))},doc={fileDigest:p.rawSHA,sections:Array.from({length:p.pages},(_,i)=>i+1===page?section:{p:i+1})},body={...raw,result:raw.result.slice(),unresolved:raw.unresolved.slice()},terms=parseGlossary(glossarySeed),args={doc,section,body,terms,current:()=>true};
+ const groups=readOrdinaryReviewedRetainedGroupClaims(args);assert.deepEqual(groups.map(g=>g.ordinals),[[10,11],[13,14,15]]);
+ assert.match(groups[0].targetLines[0],/去離子水.*沾濕|沾濕.*去離子水/u);
+ assert.equal((groups[0].targetLines[0].match(/水/gu)??[]).length,1);
+ assert.match(groups[1].targetLines[0],/FT831.*裝上.*280Grit.*Diamond ScrubTIP®/u);
+ for(const g of groups)assert.equal(printedNumericInvariant(g.source.join(' '),g.targetLines[0]).exact,true);
+ body.result[10]='使用者已校正';assert.equal(groups[0].current(),false);assert.equal(readOrdinaryReviewedRetainedGroupClaims(args).some(g=>g.ordinals[0]===10),false);
+ section.units[15].orig=section.units[15].text='detached';assert.equal(groups[1].current(),false);
+});

@@ -151,3 +151,16 @@ export function readPublisherClosedMaintenanceProcedure(source){
  if(recipe)return prefix+'如果需要，編輯所需配方的時間。選取程式（Program）、製程程式（Process Programs），從清單中選取配方並變更步驟 '+recipe[1]+' 的時間。';
  return null;
 }
+
+
+// Whole figure captions with the printed figure number, material, part
+// number and attachment state. Only complete grammatical source roles
+// are recognized; an isolated "water" or "attached" is not a new caption.
+export function readPublisherClosedFigureCaption(source){
+ if(typeof source!=='string')return null;
+ const wet=source.match(/^Fig (\d+): Dampen (HT\d+[A-Z]?) UltraSOLV® Sponge in DI water$/u);
+ if(wet)return '圖 '+wet[1]+'：以去離子水沾濕 '+wet[2]+' UltraSOLV® 無塵清潔海綿。';
+ const attached=source.match(/^Fig (\d+) & (\d+): (FT\d+) handle w\/(\d+Grit) Diamond ScrubTIP® attached$/u);
+ if(attached)return '圖 '+attached[1]+'、'+attached[2]+'：'+attached[3]+' 握柄已裝上 '+attached[4]+' Diamond ScrubTIP®（鑽石研磨頭）。';
+ return null;
+}
