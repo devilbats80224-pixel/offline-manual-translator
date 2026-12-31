@@ -32,7 +32,9 @@ try {
  await expect(p.locator('#count')).toHaveText('正文 1 / 1',{timeout:50000});
  await expect(p.locator('#results')).toContainText('當已鬆動的沉積物開始堆積在腔室壁時');
  await expect(p.locator('#results')).toContainText('重做步驟 4～9，刷洗腔室內壁總成其餘區域。');
- await expect(p.locator('#results')).toContainText('清除 360 號鑽石研磨墊（Diamond ScrubPAD）上的沉積物。');
+ // Preserve the original printed abrasive grade, not an outdated translated unit.
+ await expect(p.locator('#results')).toContainText('清除 360 Grit 鑽石研磨墊（Diamond ScrubPAD）上的沉積物。');
+ await expect(p.locator('#results')).toContainText('真空腔室預防保養流程：');
  await p.locator('#pdf-compare-stage[data-ready="true"][data-page="1"]').waitFor({timeout:15000});
  const visual=await p.evaluate((startY)=>{
   const images=['#pdf-compare-before','#pdf-compare-after'].map(x=>{

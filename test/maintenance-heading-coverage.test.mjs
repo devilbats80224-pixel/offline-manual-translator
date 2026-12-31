@@ -126,3 +126,8 @@ test('complete preventive maintenance heading has no untranslated procedure suff
  const result=await renderText(source,new Map(),()=>assert.fail('unexpected model call'),{nativePageLines:[source],maintenanceContext:true});
  assert.equal(result.text,'預防保養流程');assert.equal(hasUntranslatedMaintenanceHeading(source,result.text),false);
 });
+test('complete generic chamber PM heading does not leave untranslated procedure words',async()=>{
+ const {readMaintenanceHeading}=await import('../src/maintenance-headings.mjs');
+ for(const [source,target]of [['VACUUM CHAMBER PM PROCEDURE:','真空腔室預防保養流程：'],['Process Chamber PM Procedure (CONT’D):','製程腔室預防保養流程（續）：']])assert.equal(readMaintenanceHeading(source),target);
+ assert.equal(readMaintenanceHeading('VACUUM CHAMBER PM PROCEDURE after venting'),null);
+});

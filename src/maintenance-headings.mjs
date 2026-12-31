@@ -50,6 +50,12 @@ const trailer=match=>(match[2]?'（續）':'')+(match[3]?'：':'');
 export function readMaintenanceHeading(raw){
  const text=headingText(raw);
  if(/^preventive maintenance procedure:?$/iu.test(text))return '預防保養流程'+(text.endsWith(':')?'：':'');
+ // The full maintenance title may name a known chamber without a vendor
+ // or model. No equipment identity is inferred, and the whole PM procedure
+ // heading is translated in the ordinary native route.
+ const generic=text.match(/^(.+?) PM PROCEDURE(?:\s*\((CONT[’']?D)\))?\s*(:)?$/iu);
+ if(generic&&areas.has(generic[1].toLowerCase()))return areas.get(generic[1].toLowerCase())+'預防保養流程'+trailer(generic);
+
  // Full native titles only. Keep source model spelling/trademark and
  // continuation distinct from a new action or an arbitrary equipment name.
  const intact=raw.trim().replace(/\s+/gu,' ');
