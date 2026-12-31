@@ -53,6 +53,36 @@ export function whiteBodyOwnerRegion({original,host,width:W,height:H,boxes,forei
  if(!ink||white<=ink)return null;
  const fullBlue=blue>ink-blue;if(blue&&!fullBlue&&!codes.length)return null;const mode=fullBlue?[...bluePalette].sort((a,b)=>b[1]-a[1])[0][0].split(',').map(Number):null;return mode?{region,blueCodes:[],inkColor:mode,bold:/^NOTE:|^[A-Z][A-Z0-9 ,().®™–—-]+$/u.test(source)}:{region,blueCodes:blue?codes:[],bold:/^\d+\.\d+\s+(?:Start Program|Shutdown)$/iu.test(source)};
 }
+// Adjacent native owners can share a reading band without requiring their
+// old translated pixels to equal the original. The complete original and
+// current ink are each bound to their own member boxes; a foreign row,
+// separate drawing or photo is still never cleared by this transaction.
+export function whiteBodyGroupOwnerRegion({original,host,width:W,height:H,sourceBoxes,currentBoxes,foreign=[],source,target}={}){
+ if(!Number.isSafeInteger(W)||!Number.isSafeInteger(H)||W<1||H<1||original?.length!==W*H*4||host?.length!==W*H*4||!sourceBoxes?.length||!currentBoxes?.length||!sourceBoxes.every(valid)||!currentBoxes.every(valid)||!foreign.every(valid)||typeof source!=='string'||typeof target!=='string')return null;
+ const boxes=[...sourceBoxes,...currentBoxes],region=[Math.floor(Math.min(...boxes.map(b=>b[0])))-3,Math.floor(Math.min(...boxes.map(b=>b[1])))-3,Math.ceil(Math.max(...boxes.map(b=>b[2])))+3,Math.ceil(Math.max(...boxes.map(b=>b[3])))+3];
+ if(region[0]<0||region[1]<0||region[2]>W||region[3]>H||foreign.some(b=>overlaps(b,region)))return null;
+ const codes=[...new Set(source.match(/\bHT[0-9][A-Z0-9-]+\b/gu)??[])];if(codes.some(c=>!target.includes(c)))return null;
+ let originalInk=0,currentInk=0,sourceBlue=0;
+ const inside=(boxes,x,y)=>boxes.some(b=>x>=b[0]-3&&x<b[2]+3&&y>=b[1]-3&&y<b[3]+3);
+ const inkKind=(data,i)=>{const [r,g,b,a]=data.subarray(i,i+4);if(a!==255)return -1;if(Math.min(r,g,b)>=246)return 0;if(Math.max(r,g,b)-Math.min(r,g,b)<=12)return 1;if(b>=g&&g>r)return 2;return -1;};
+ // Native rectangles are measured from a font baseline, so an actual
+ // descender may cross their edge. Admit connected glyph ink, not detached
+ // marks and not a numerical pixel-distance acceptance criterion.
+ const [left,top,right,bottom]=region,rw=right-left,rh=bottom-top;
+ for(const [data,owners,isSource] of [[original,sourceBoxes,true],[host,currentBoxes,false]]){
+  const ink=new Uint8Array(rw*rh),seen=new Uint8Array(rw*rh),queue=[];
+  for(let y=top;y<bottom;y++)for(let x=left;x<right;x++){
+   const a=inkKind(data,(y*W+x)*4),k=(y-top)*rw+x-left;if(a<0)return null;if(!a)continue;ink[k]=a;
+   if(isSource){originalInk++;if(a===2)sourceBlue++;}else currentInk++;
+   if(inside(owners,x,y)){seen[k]=1;queue.push(k);}
+  }
+  for(let i=0;i<queue.length;i++){const k=queue[i],x=k%rw,y=Math.floor(k/rw);
+   for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){const xx=x+dx,yy=y+dy;if(xx<0||xx>=rw||yy<0||yy>=rh)continue;const n=yy*rw+xx;if(ink[n]&&!seen[n]){seen[n]=1;queue.push(n);}}}
+  if(ink.some((a,i)=>a&&!seen[i]))return null;
+ }
+ if(!originalInk||!currentInk||sourceBlue&&!codes.length)return null;
+ return {region,blueCodes:sourceBlue?codes:[],bold:false};
+}
 // A native extraction's conservative owner rectangle can touch a nearby
 // already-painted line. Restrict the new text to the actual disjoint white
 // area and clear only the unchanged source glyph components connected to it
@@ -113,11 +143,11 @@ function wrap(text,width,measure){
  for(const t of tokens){if(line.trim()&&measure(line+t)>width){rows.push(line.trim());line=t.trimStart();}else line+=t;}
  if(line.trim())rows.push(line.trim());return rows;
 }
-export function prepareClosedWhiteCaption({before,host,boxes,foreign=[],translation,source,parts=null,unboxed=false,extend=false,createCanvas,current}={}){
+export function prepareClosedWhiteCaption({before,host,boxes,foreign=[],translation,source,parts=null,unboxed=false,extend=false,sourceGroup=null,createCanvas,current}={}){
  try{
   if(typeof translation!=='string'||!/\p{Script=Han}/u.test(translation)||parts&&(!Array.isArray(parts)||parts.length<2||parts.some(t=>typeof t!=='string'||!t.trim())||parts.join(' ')!==translation)||!current?.()||!before||!host)return null;
   const W=before.width,H=before.height;if(host.canvas.width!==W||host.canvas.height!==H)return null;
-  const original=before.getContext('2d').getImageData(0,0,W,H),prior=host.getImageData(0,0,W,H),proof=unboxed?(whiteBodyOwnerRegion({original:original.data,host:prior.data,width:W,height:H,boxes,foreign,source,target:translation,extend})??trimmedWhiteBodyOwnerRegion({original:original.data,host:prior.data,width:W,height:H,boxes,foreign,source,target:translation,extend})??highlightedBodyOwnerRegion({original:original.data,host:prior.data,width:W,height:H,boxes,foreign,source,target:translation})):null,region=unboxed?proof?.region:closedWhiteCaptionRegion({original:original.data,host:prior.data,width:W,height:H,boxes,foreign});
+  const original=before.getContext('2d').getImageData(0,0,W,H),prior=host.getImageData(0,0,W,H),proof=unboxed?(sourceGroup?whiteBodyGroupOwnerRegion({original:original.data,host:prior.data,width:W,height:H,sourceBoxes:sourceGroup.sourceBoxes,currentBoxes:sourceGroup.currentBoxes,foreign,source,target:translation}):whiteBodyOwnerRegion({original:original.data,host:prior.data,width:W,height:H,boxes,foreign,source,target:translation,extend})??trimmedWhiteBodyOwnerRegion({original:original.data,host:prior.data,width:W,height:H,boxes,foreign,source,target:translation,extend})??highlightedBodyOwnerRegion({original:original.data,host:prior.data,width:W,height:H,boxes,foreign,source,target:translation})):null,region=unboxed?proof?.region:closedWhiteCaptionRegion({original:original.data,host:prior.data,width:W,height:H,boxes,foreign});
   if(!region)return null;
   const [x,y,x1,y1]=region,w=x1-x,h=y1-y,canvas=createCanvas(w,h),ctx=canvas.getContext('2d');
   const natural=Math.max(1,Math.floor(Math.min(...boxes.map(q=>q[3]-q[1]))*.86));

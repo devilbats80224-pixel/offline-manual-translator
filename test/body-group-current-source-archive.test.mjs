@@ -1,0 +1,9 @@
+import test from 'node:test';import assert from 'node:assert/strict';import packs from '../src/public-draft-result-pack.json' with {type:'json'};import {readRecoveredReviewedPreviewPage} from '../src/recovered-reviewed-preview.mjs';import {readEarlyBundledDraft,readBundledCompletedVisualFrame,readVerifiedInstalledVisualArchive} from '../src/reviewed-results-pack.mjs';
+test('adjacent native maintenance paragraphs reflow together without leaving the earlier English or replacing the original photos',async()=>{
+ for(const [id,page,n,hash]of [['tel-unity-drm',2,5,'e26d43879271c1f77e90df754c151ab02cfd4669ac0bb0339e692264c2bfc300'],['tel-lithius-pm',16,3,'6a3e6d67d2f84211c713e019066bce900109965224bb78994d21df6191d3a2da']]){
+ const p=packs.find(x=>x.id===id),q=readRecoveredReviewedPreviewPage(p,page);assert.ok(q);const g=q.record.localCorrection.proof.groupChanges[0];assert.ok(g.memberOrdinals.length>=2);assert.equal(q.record.localCorrection.proof.pixelsOutsideOwnersChanged,0);assert.equal(q.record.cameraLiteralClosure.photos.length,n);assert.ok(q.record.cameraLiteralClosure.photos.every(x=>x.changedPixels===0));
+ assert.ok(/[一-鿿]/u.test(q.body.result[8]));if(page===16)assert.equal(q.body.result[9]+q.body.result[10],'確實清潔機台外部很重要，以避免污染物擴散到整個廠區。');
+ const prior=readEarlyBundledDraft({sha:p.rawSHA,bytes:p.rawBytes,recipe:p.recipe}),body=prior.body[page-1],image=prior.images[page-1],f=await readBundledCompletedVisualFrame(prior,page,{body,image,geometry:p.nativeSkeleton[page-1].view,current:()=>true});assert.ok(f?.current());assert.equal(f.afterSHA,hash);assert.ok(readVerifiedInstalledVisualArchive(f,{page,body,image}));assert.equal(f.graphicRows.length,0);
+ const bad=structuredClone(p);bad.nativeSkeleton[page-1].units[8].boxes[0].x+=1;assert.equal(readRecoveredReviewedPreviewPage(bad,page),null);
+ }
+});

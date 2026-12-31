@@ -74,3 +74,15 @@ test('a clipped native box touching a previous translated row preserves neighbor
  const p=trimmedWhiteBodyOwnerRegion({original:pixels,host,width:W,height:H,boxes:[[16,12,67,27]],foreign:[[16,8,50,15]],source:'Keep the pad moist.',target:'保持研磨墊微濕。'});
  assert.ok(p);assert.equal(p.paintArea[1],15);const [l,t,r]=p.region,w=r-l;assert.deepEqual([...p.background.slice(((13-t)*w+20-l)*4,((13-t)*w+20-l)*4+4)],[0,0,0,255]);assert.deepEqual([...p.background.slice(((13-t)*w+64-l)*4,((13-t)*w+64-l)*4+4)],[255,255,255,255]);
 });
+test('adjoining native paragraph owners may reflow together after one neighbor has already been translated',async()=>{
+ const {whiteBodyGroupOwnerRegion}=await import('../src/ordinary-closed-caption.mjs');
+ const original=new Uint8ClampedArray(W*H*4).fill(255),host=original.slice();
+ for(let y=15;y<22;y++)for(let x=20;x<70;x++)if((x+y)%3===0)original.set([0,0,0,255],(y*W+x)*4);
+ for(let y=26;y<33;y++)for(let x=20;x<65;x++)if((x+y)%3===0)original.set([0,0,0,255],(y*W+x)*4);
+ host.set(original);
+ for(let y=26;y<33;y++)for(let x=20;x<65;x++)host.set(x<45&&(x+y)%2===0?[0,0,0,255]:[255,255,255,255],(y*W+x)*4);
+ const args={original,host,width:W,height:H,sourceBoxes:[[19,14,71,23],[19,25,66,34]],currentBoxes:[[19,14,71,23],[19,25,46,34]],foreign:[[10,40,80,55]],source:'Cover the component. Wipe afterward.',target:'覆蓋零件。 完成後擦拭。'};
+ assert.ok(whiteBodyGroupOwnerRegion(args));
+ const withForeign=host.slice();withForeign.set([255,0,0,255],(28*W+60)*4);assert.equal(whiteBodyGroupOwnerRegion({...args,host:withForeign}),null);const detached=host.slice();detached.set([0,0,0,255],(28*W+60)*4);assert.equal(whiteBodyGroupOwnerRegion({...args,host:detached}),null);
+ assert.equal(whiteBodyGroupOwnerRegion({...args,foreign:[[40,19,45,25]]}),null);
+});
