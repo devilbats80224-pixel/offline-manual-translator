@@ -168,3 +168,10 @@ test('the two printed inch dimensions stay bound to their source units',async()=
  for(const change of ['4 × 4','4 × 4 mm','4” x 5”','4” x 4'])assert.equal(printedNumericInvariant(s,projected.replace('4” x 4”',change)).exact,false);
  assert.equal(projectRequiredTerminology(s,t.replace('4 × 4','4 × 5')),t.replace('4 × 4','4 × 5'));
 });
+test('enumerated wafer/sample inventory is not an ambiguous engineering unit',()=>{
+ const source='4.1 Wafer/Sample 4.2 Tencor Profilometer',target='4.1 晶圓／樣品　4.2 Tencor 輪廓儀';
+ assert.equal(printedNumericInvariant(source,target).exact,true);
+ assert.equal(printedNumericInvariant(source,target.replace('4.2','4.3')).exact,false);
+ assert.equal(printedNumericInvariant(source,target.replace('晶圓／樣品','m/s')).exact,false);
+ assert.equal(printedNumericInvariant('4.1 unknown/compound','4.1 unknown/compound').exact,false);
+});

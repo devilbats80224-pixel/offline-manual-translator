@@ -218,12 +218,20 @@ export function repairPrintedInchDimension(source,target){
  if(candidates.length!==1||candidates[0][1]!==raw[0][1]||candidates[0][2]!==raw[0][2])return target;
  const m=candidates[0];return target.slice(0,m.index)+raw[0][0]+target.slice(m.index+m[0].length);
 }
+// Two printed numbered equipment entries joined by native extraction:
+// wafer/sample is the item label, not a dimensional unit or division.
+function numberedEquipmentListQualification(source,target){
+ const en=/^\s*(\d+\.\d+)\s+Wafer\s*\/\s*Sample\s+(\d+\.\d+)\s+Tencor Profilometer\s*$/iu,zh=/^\s*(\d+\.\d+)\s+晶圓\s*[／/]\s*樣品\s+(\d+\.\d+)\s+Tencor\s*(?:Profilometer\s*)?[（(]?輪廓儀[）)]?\s*$/iu;
+ const a=source.match(en);if(!a)return {source,target,match:true};const b=target===source?target.match(en):target.match(zh);
+ if(!b||a[1]!==b[1]||a[2]!==b[2])return {source,target,match:false};
+ return {source:source.replace(/Wafer\s*\/\s*Sample/iu,'Wafer Sample'),target:target.replace(/Wafer\s*\/\s*Sample|晶圓\s*[／/]\s*樣品/iu,m=>m.replace(/[／/]/u,' ')),match:true};
+}
 export function printedNumericInvariant(source,target){
- const figure=figureRangeQualification(source,target),lexical=lexicalNumericQualification(figure.source,figure.target),left=protectedNumbers(lexical.source),right=protectedNumbers(lexical.target);
+ const figure=figureRangeQualification(source,target),equipment=numberedEquipmentListQualification(figure.source,figure.target),lexical=lexicalNumericQualification(equipment.source,equipment.target),left=protectedNumbers(lexical.source),right=protectedNumbers(lexical.target);
  const inchRoles=inchDimensionRoles(source),inchDimensionsMatch=!inchRoles.length||same(inchRoles,inchDimensionRoles(target));
  const witness=({identifiers,quantities})=>Object.freeze({identifiers,values:Object.freeze(printedNumericTokens(stripCompoundExponents(quantities))),operators:Object.freeze(operators(quantities)),measurements:Object.freeze(measurements(quantities)),unitPairs:Object.freeze(explicitNumberUnitPairs(quantities))});
  const expected=witness(left),actual=witness(right);
- const rawOrderMatch=same(printedNumericTokens(lexical.source),printedNumericTokens(lexical.target))&&lexical.match&&figure.match&&inchDimensionsMatch;
+ const rawOrderMatch=same(printedNumericTokens(lexical.source),printedNumericTokens(lexical.target))&&lexical.match&&figure.match&&equipment.match&&inchDimensionsMatch;
  // Keep the established independently checked thickness/part draft gate
  // and its raw-order warning. A similar but incomplete role must not gain
  // ordinary clear-reading admission via the new identifier separation.
@@ -246,5 +254,5 @@ export function printedNumericInvariant(source,target){
  // Letter-coded matrix coordinates such as A1 A2 are not amperes.
  const literalMatrixRow=/^[+-]?\d+(?:\.\d+)?(?:\s+[A-Z][0-9]+){2,}$/u.test(source.trim())&&source.trim()===target.trim();
  const unresolvedUnitRole=!literalMatrixRow&&[...expected.unitPairs,...actual.unitPairs].some(([,unit])=>unit==='gallon'||unit==='barrel'||unit==='fluid-ounce'||unit==='unresolved-compound');
- return Object.freeze({expected,actual,identifiersMatch,valuesMatch,operatorsMatch,measurementsMatch,unitPairsMatch,abrasiveGradesMatch,rawOrderMatch,roleOrderReview,unresolvedUnitRole,inchDimensionsMatch,exact:figure.match&&inchDimensionsMatch&&lexical.match&&abrasiveGradesMatch&&identifiersMatch&&valuesMatch&&operatorsMatch&&measurementsMatch&&unitPairsMatch&&!roleOrderReview&&!unresolvedUnitRole});
+ return Object.freeze({expected,actual,identifiersMatch,valuesMatch,operatorsMatch,measurementsMatch,unitPairsMatch,abrasiveGradesMatch,rawOrderMatch,roleOrderReview,unresolvedUnitRole,inchDimensionsMatch,exact:figure.match&&equipment.match&&inchDimensionsMatch&&lexical.match&&abrasiveGradesMatch&&identifiersMatch&&valuesMatch&&operatorsMatch&&measurementsMatch&&unitPairsMatch&&!roleOrderReview&&!unresolvedUnitRole});
 }

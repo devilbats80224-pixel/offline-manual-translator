@@ -1231,3 +1231,13 @@ test('current maintenance caption removes unneeded stale part ambiguities withou
  assert.equal(projectRequiredTerminology(b,'圖 55～58：在工作台上擦洗除氣腔室升降環（除氣腔室 lift ring）',fab),'圖 55～58：在工作台上擦洗除氣腔室升降環');
  const valid='圖 54：把除氣加熱器的升降環置於防護工作台。';assert.equal(projectRequiredTerminology(a,valid,fab),valid);
 });
+test('profilometer UI context corrects recipe, level, start program and shutdown source roles',async()=>{
+ const {projectRequiredTerminology}=await import('../src/required-chamber-terminology.mjs');
+ const ctx={nativePageLines:['4.1 Wafer/Sample 4.2 Tencor Profilometer','6.2 Set up a Scan Recipe','6.2.1 Go to the Recipe Editor window.']};
+ const lv={nativePageLines:['The stylus will lower, and the scan will begin.','7.2.2 Move the line cursors to two different points that are known to be level.','7.4.2 Remove the sample and close the window.']};
+ assert.equal(projectRequiredTerminology('You can open an existing recipe from the menu or create a new recipe.','您可以從選單中開啟現有的食譜,或製作新食譜。',fab,ctx),'可從選單開啟現有配方，或建立新配方。');
+ assert.equal(projectRequiredTerminology('6.1 Start Program','6.1 開始計畫',fab,ctx),'6.1 啟動程式');
+ assert.equal(projectRequiredTerminology('7.2.3 Click the Level button again to level the results.','7.2.3 再次點擊「等級按鈕」,即可取得結果。',fab,lv),'7.2.3 再次點選 Level（整平）按鈕，將量測結果整平。');
+ assert.equal(projectRequiredTerminology('7.4 Shutdown','7.4 停擺',fab,lv),'7.4 結束操作');
+ assert.equal(projectRequiredTerminology('You can open an existing recipe from the menu or create a new recipe.','您可以從選單中開啟現有的食譜,或製作新食譜。',fab,{nativePageLines:['Cooking and food recipes']}),'您可以從選單中開啟現有的食譜,或製作新食譜。');
+});

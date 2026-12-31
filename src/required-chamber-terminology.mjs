@@ -301,6 +301,25 @@ export function projectRequiredTerminology(source,target,terms=null,readingOptio
   const label=source.trim().toLowerCase(),role=label==='man load'?{key:/\b(?:man load|load|unload)\b/iu,ok:/手動.*(?:裝載|卸載|裝卸|載入)/u,value:'手動裝卸'}:label==='profile type'?{key:/\b(?:profile type|profile)\b/iu,ok:/(?:輪廓|剖面|截面).*(?:類型|種類|型態)/u,value:'輪廓類型'}:null;
   if(role&&!role.ok.test(target)&&![terms?.userKeys,terms?.conflicts].some(set=>set instanceof Set&&[...set].some(k=>typeof k==='string'&&role.key.test(k)))&&printedNumericInvariant(source,role.value).exact&&conditionScreen(source,role.value)&&!translationIssues(source,role.value,true).some(x=>!translationIssues(source,target,true).includes(x)))return role.value;
  }
+ // A source-confirmed profilometer page supplies the technical role for
+ // ordinary words. Do not change unrelated restaurant/menu or power states.
+ if(typeof source==='string'&&typeof target==='string'&&Array.isArray(readingOptions.nativePageLines)){
+  const lines=readingOptions.nativePageLines;
+  const profiler=lines.some(x=>/\b(?:Tencor Profilometer|KLA[-– ]Tencor profiler|Recipe Editor|Scan Recipe|stylus will lower)\b/iu.test(x));
+  const noOverride=rx=>![terms?.userKeys,terms?.conflicts].some(set=>set instanceof Set&&[...set].some(k=>typeof k==='string'&&rx.test(k)));
+  let next=null;
+  if(profiler){
+   if(/^You can open an existing recipe from the menu or create a new recipe[.]?$/iu.test(source)&&/食譜|食谱/u.test(target)&&noOverride(/\brecipe\b/iu))next='可從選單開啟現有配方，或建立新配方。';
+   const start=source.match(/^(\d+(?:\.\d+)*)\s+Start Program$/iu);
+   if(start&&/計畫|計劃/u.test(target)&&noOverride(/\bprogram\b/iu))next=start[1]+' 啟動程式';
+   const level=source.match(/^(\d+(?:\.\d+)*)\s+Click the Level button again to level the results[.]?$/iu);
+   if(level&&/等級|等级|取得結果/u.test(target)&&noOverride(/\blevel\b/iu))next=level[1]+' 再次點選 Level（整平）按鈕，將量測結果整平。';
+   const stop=source.match(/^(\d+(?:\.\d+)*)\s+Shutdown$/iu);
+   if(stop&&/停擺|停摆|關機/u.test(target)&&lines.some(x=>/\bremove the sample and close the window\b/iu.test(x))&&noOverride(/\bshutdown\b/iu))next=stop[1]+' 結束操作';
+   if(/^\d+(?:\.\d+)*\s+Follow all Nanofab safety procedures[.]?$/iu.test(source)&&/奈米法克/u.test(target)&&lines.some(x=>/\bNano Micro Fabrication Center\b/iu.test(x))&&noOverride(/\bnanofab\b/iu))next=source.match(/^\d+(?:\.\d+)*/u)[0]+' 遵循奈米微加工中心的所有安全程序。';
+  }
+  if(next&&printedNumericInvariant(source,next).exact&&conditionScreen(source,next)&&exactBrandOrder(source,next)&&!translationIssues(source,next,true).some(x=>!translationIssues(source,target,true).includes(x)))return next;
+ }
  const comparison=readPublisherCleanComparisonRole(source,readingOptions.nativePageLines);
  if(comparison&&((source==='PROCESSED INDUCED RESIDUE'&&target==='加工性驅動的駐肃邃')||(/^before$/iu.test(source)&&target==='之前')||(/^after$/iu.test(source)&&target==='之後'))&&!([terms?.userKeys,terms?.conflicts].some(set=>set instanceof Set&&[...set].some(k=>typeof k==='string'&&/\b(?:before|after|residue|processed|induced)\b/iu.test(k)))))return comparison;
 

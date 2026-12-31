@@ -35,3 +35,27 @@ test('current unboxed body paragraph can reflow in source-owned white area witho
  assert.deepEqual(make()?.region,[14,12,69,28]);
  dot(40,20,255,0,0);assert.equal(make(),null);
 });
+test('anti-aliased light blue ink on exact printed part number is not a geometric rejection',async()=>{
+ const {whiteBodyOwnerRegion}=await import('../src/ordinary-closed-caption.mjs'),{pixels,dot}=scene();pixels.fill(255);
+ for(let y=15;y<25;y++)for(let x=17;x<66;x++)if((x+y)%4===0)dot(x,y,x<29?0:0,x<29?90:0,x<29?170:0);
+ dot(17,15,237,245,251);dot(18,15,238,245,251);
+ const p=whiteBodyOwnerRegion({original:pixels,host:pixels,width:W,height:H,boxes,foreign:[],source:'Use HT4536D pad.',target:'使用 HT4536D 研磨墊。'});
+ assert.ok(p);assert.deepEqual(p.blueCodes,['HT4536D']);
+ assert.equal(whiteBodyOwnerRegion({original:pixels,host:pixels,width:W,height:H,boxes,foreign:[],source:'Use HT4536D pad.',target:'使用其他研磨墊。'}),null);
+ dot(18,15,251,245,238);assert.equal(whiteBodyOwnerRegion({original:pixels,host:pixels,width:W,height:H,boxes,foreign:[],source:'Use HT4536D pad.',target:'使用 HT4536D 研磨墊。'}),null);
+});
+test('source-owned entirely blue warning retains original emphasis without requiring a part number',async()=>{
+ const {whiteBodyOwnerRegion}=await import('../src/ordinary-closed-caption.mjs'),{pixels,dot}=scene();pixels.fill(255);
+ for(let y=15;y<25;y++)for(let x=17;x<66;x++)if((x+y)%4===0)dot(x,y,0,112,192);
+ const r=whiteBodyOwnerRegion({original:pixels,host:pixels,width:W,height:H,boxes,foreign:[],source:'NOTE:',target:'備註：'});
+ assert.ok(r);assert.deepEqual(r.inkColor,[0,112,192]);assert.equal(r.bold,true);
+});
+test('a true pastel heading band allows natural reflow while protecting the full source background',async()=>{
+ const {highlightedBodyOwnerRegion}=await import('../src/ordinary-closed-caption.mjs'),{pixels,dot}=scene();pixels.fill(255);
+ for(let y=15;y<=24;y++)for(let x=16;x<=88;x++)dot(x,y,178,161,199);
+ for(let y=17;y<=25;y++)for(let x=17;x<60;x++)if((x+y)%4===0)dot(x,y,0,0,0);
+ const q=highlightedBodyOwnerRegion({original:pixels,host:pixels,width:W,height:H,boxes,foreign:[],source:'7. Scan Procedures',target:'7. 掃描程序'});
+ assert.ok(q);assert.deepEqual(q.region,[16,12,89,28]);assert.deepEqual(q.paintArea,[16,15,89,25]);
+ const changed=pixels.slice();changed.set([0,0,0,255],(20*W+80)*4);
+ assert.equal(highlightedBodyOwnerRegion({original:pixels,host:changed,width:W,height:H,boxes,foreign:[],source:'7. Scan Procedures',target:'7. 掃描程序'}),null);
+});

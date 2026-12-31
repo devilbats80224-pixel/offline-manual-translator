@@ -101,3 +101,8 @@ test('five actual caption and white-body pages reuse exact corrected frames, pre
  const changed=structuredClone(p);changed.nativeSkeleton[page-1].units[ids[0]].orig+=' changed';assert.equal(readRetainedSearchablePage(changed,page),null);
  }));
 });
+test('actual complete coloured captions, linked part number and profilometer sections reopen current frames',async()=>{
+ const {readEarlyBundledDraft,readBundledCompletedVisualFrame,readVerifiedInstalledVisualArchive}=await import('../src/reviewed-results-pack.mjs');
+ const cases=[['foamtec-08',10,'da76fc61b2914f5aee1d35544f291f74807844b526c0e523a6c8260cd0ca6b3d',4,/HT4536D.*鑽石研磨墊/],['foamtec-03',4,'baa30ba702780215d18efde6d09045ca6cc04f848ea8b3c54c8f792df225ce83',9,/重要步驟/],['kla-arizona-p15',3,'d6abd020a112a7075173460ab7fd5bee7bca3ce957ec09e4dac65e660e77877f',36,/現有配方.*建立新配方/],['kla-arizona-p15',5,'7944bc5e0c311c692e540ae4c212c8ffd3cd47965d733c5914c36c134cc169e3',15,/Level（整平）.*量測結果整平/]];
+ await Promise.all(cases.map(async([id,page,sha,i,witness])=>{const p=packs.find(x=>x.id===id),r=readRetainedSearchablePage(p,page),prior=readEarlyBundledDraft({sha:p.rawSHA,bytes:p.rawBytes,recipe:p.recipe}),body=prior.body[page-1],image=prior.images[page-1];assert.ok(r);assert.match(body.result[i],witness);assert.ok(prior.completedFramePages.includes(page));assert.equal(r.record.localCorrection.proof.pixelsOutsideOwnersChanged,0);const f=await readBundledCompletedVisualFrame(prior,page,{body,image,geometry:p.nativeSkeleton[page-1].view,current:()=>true});assert.equal(f?.afterSHA,sha);assert.ok(readVerifiedInstalledVisualArchive(f,{page,body,image})?.current());assert.equal(f.saveAuthority,false);}));
+});
