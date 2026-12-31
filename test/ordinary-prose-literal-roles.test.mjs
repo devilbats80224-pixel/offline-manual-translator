@@ -28,3 +28,8 @@ test('actual split loadlock inquiry and completed pumpdown require both authenti
   assert(!sourceBoundPublisherSplitReading([source,tail],[target,tailTarget+' 未完成'],0,()=>true));
  }
 });
+test('descriptive dose-step limit accepts 不足以確定 without treating it as an instruction or unrelated prohibition',async()=>{
+ const {default:groups}=await import('../src/reviewed-complete-native-source-groups.json',{with:{type:'json'}}),{default:packs}=await import('../src/public-draft-result-pack.json',{with:{type:'json'}}),p=packs.find(x=>x.id==='asml-cornell-stepper-training'),source=p.nativeSkeleton[11].units[5].orig,record=groups.pages.find(x=>x.edition===p.rawSHA&&x.page===12).groups.find(x=>x.sourceSHA.startsWith('23f12ecf')),target=record.target;
+ assert.match(source,/too large to determine the final values/);assert.match(target,/過大，不足以確定最終數值/);assert(conditionScreen(source,target));assert(conditionScreen(source,target.replace('不足以確定','無法確定')));assert(conditionScreen(source,target.replace('不足以確定','不能確定')));
+ assert(!conditionScreen(source,target.replace('不足以確定','足以確定')));
+});

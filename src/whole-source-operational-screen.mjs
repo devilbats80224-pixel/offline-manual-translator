@@ -520,7 +520,14 @@ function descriptiveProseRoles(source,target){
  let polarity=0,conditional=0,preference=0,invalid=false;
  const role=(en,zh)=>{if(en.test(source)){if(zh.test(target))polarity++;else invalid=true;}};
  role(/\bno true curves were possible\b/iu,/(?:無法|不能|無法實現|不能形成)(?:形成|製作|產生|實現)?真正(?:的)?曲線/u);
- role(/\btoo large to determine the final values\b/iu,/(?:太大|過大)[^。；]{0,24}(?:無法|不能)(?:確定|決定|判定)最終(?:數)?值/u);
+ if(/\btoo large to determine the final values\b/iu.test(source)){
+  // This is the measurement-resolution limit, not an imperative. Natural
+  // Chinese may say the step is insufficient to determine the value rather
+  // than 'cannot determine'. Count only an actual operational polarity if
+  // that equivalent target wording itself carries one.
+  const limitation=target.match(/(?:太大|過大)[^。；]{0,24}(?:無法|不能|不足以)(?:確定|決定|判定)最終(?:數)?值/u);
+  if(limitation)polarity+=operationalPolarity(limitation[0],true);else invalid=true;
+ }
  if(/\bparticularly if there is surface roughness\b/iu.test(source)&&/尤其(?:是)?表面粗糙(?:之)?時/u.test(target))conditional++;
  if(/\bonly (?:be used )?if there is a transparent layer more than [\d.]+μm thick, or if the substrate itself is transparent\b/iu.test(source)){
   if(/僅在透明層厚度(?:超過|大於)[^，。；]+[，、]?\s*或基材本身透明(?:之)?時/u.test(target))conditional+=2;
