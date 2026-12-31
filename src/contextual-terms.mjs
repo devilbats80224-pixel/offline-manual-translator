@@ -8,7 +8,7 @@ const rules=[
       &&/\b(?:coat(?:ed|ing)?|paint(?:ed|ing)?|spray(?:ed|ing)?|overspray|adhesive|primer|solvent)\b/iu.test(source);
    if(appliedMask)return '遮蔽';
    const protective=/\b(?:wear|don|put on|wearing)\s+(?:(?:your|a|the)\s+)?mask\b|\b(?:surgical mask|protective mask|respiratory protection|face covering)\b/iu.test(source);
-   const optical=/\b(?:lithograph(?:y|ic)|exposure (?:dose|field|tool|system)|reticle|CIC\s+controller|mask holder|mask vacuum|mask clamp|photoresist|mask aligners?)\b/iu.test(source)||/\b(?:inspect|check|align)\s+(?:the\s+)?mask\s+before\s+exposure[.!]?\s*$/iu.test(source)||/\bmask\b[^.;!?]{0,80}\b(?:wafer|held in place by (?:the )?vacuum|held by vacuum|chrome side)\b|\bwafer\b[^.;!?]{0,70}\b(?:contact with|align(?:ed)? (?:to|with))\s+(?:the\s+)?mask\b/iu.test(source);
+   const optical=/\b(?:lithograph(?:y|ic)|exposure (?:dose|field|tool|system)|reticle|CIC\s+controller|mask holder|mask vacuum|mask clamp|photoresist|mask aligners?)\b/iu.test(source)||/\b(?:inspect|check|align)\s+(?:the\s+)?mask\s+before\s+exposure[.!]?\s*$/iu.test(source)||/\bmask\b[^.;!?]{0,80}\b(?:wafer|held in place by (?:the )?vacuum|held by vacuum|held down by vacuum|chrome side)\b|\bwafer\b[^.;!?]{0,70}\b(?:contact with|align(?:ed)? (?:to|with))\s+(?:the\s+)?mask\b/iu.test(source);
    // In an optical alignment clause, CAD data for each mask layer plus
    // actual alignment marks is positive lithography evidence, not PPE.
    const opticalLayer=/\bCAD data\b/iu.test(source)&&/\b(?:each|the) mask layer\b/iu.test(source)&&/\b(?:marks?|alignment)\b/iu.test(source)&&!/\b(?:image|bit|hard|etch|layer|solder|shadow) mask\b/iu.test(source);
@@ -33,8 +33,8 @@ const rules=[
   }},
  // Exact source-bearing controls, never substitute a different device/action.
  {term:'leaf spring',match:/\bleaf spring\b/giu,decide:s=>/\b(?:mask holder|mask clamp|mask edge|reticle clamp)\b/iu.test(s)?'彈片':null},
- {term:'enter key',match:/\benter key\b/giu,decide:s=>{const m=s.match(/\b(?:press|hit|tap)\s+(?:the\s+)?(enter) key\b/iu);return m?m[1]+' 鍵':null;}},
- {term:'enter',match:/\benter\b/giu,decide:s=>{const m=s.match(/\b(?:press|hit|tap)\s+(?:the\s+)?(enter)\b(?!\s+key\b)/iu);return m?m[1]+' 鍵':null;}},
+ {term:'enter key',match:/\benter key\b/giu,decide:s=>{const m=s.match(/\b(?:press(?:ing)?|hit(?:ting)?|tap(?:ping)?)\s+(?:the\s+)?(enter) key\b/iu);return m?m[1]+' 鍵':null;}},
+ {term:'enter',match:/\benter\b/giu,decide:s=>{const m=s.match(/\b(?:press(?:ing)?|hit(?:ting)?|tap(?:ping)?)\s+(?:the\s+)?(enter)\b(?!\s+key\b)/iu);return m?m[1]+' 鍵':null;}},
  {term:'lamp test',match:/\blamp test\b/giu,decide:s=>{const m=s.match(/\b(?:press|click|select|push)\s+(?:the\s+)?["“]?((?:lamp test))["”]?\b/iu);return m&&/\b(?:power|lamp|CH1|CIC)\b/iu.test(s)?'光源測試（'+m[1]+'）':null;}},
  {term:'switch mask vacuum on',match:/\bswitch mask vacuum on\b/giu,decide:()=> '開啟光罩真空吸附'},
  {term:'switch mask vacuum off',match:/\bswitch mask vacuum off\b/giu,decide:()=> '關閉光罩真空吸附'},
@@ -48,6 +48,8 @@ const rules=[
  {term:'turn off the power',match:/\bturn off the power\b/giu,decide:()=> '關閉電源'},
  {term:'turn on the power',match:/\bturn on the power\b/giu,decide:()=> '開啟電源'},
  {term:'held in place by the vacuum',match:/\bheld in place by the vacuum\b/giu,decide:s=>/\b(?:mask|reticle|wafer|holder|workpiece)\b/iu.test(s)?'由真空吸附固定':null},
+ {term:'held down by vacuum',match:/\bheld down by vacuum\b/giu,decide:s=>/\b(?:mask|reticle|wafer|holder|workpiece)\b/iu.test(s)?'由真空吸附固定':null},
+ {term:'turn light power supply on',match:/\bturn light power supply on\b/giu,decide:()=> '開啟燈源電源供應器'},
  {term:'held by vacuum',match:/\bheld by vacuum\b/giu,decide:s=>/\b(?:mask|reticle|wafer|holder|workpiece)\b/iu.test(s)?'由真空吸附固定':null},
  {term:'clamped into place',match:/\bclamped into place\b/giu,decide:()=> '夾緊定位'},
  {term:'power reading',match:/\bpower reading\b/giu,decide:s=>/\b(?:lamp|light source|CH1|power supply|meter|reading)\b/iu.test(s)?'功率讀值':null},

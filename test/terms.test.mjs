@@ -1209,3 +1209,12 @@ test('optical positioning and supply-status phrases keep real orientation and in
  assert.equal(contextualTerms('The mask is held in place by the vacuum.',new Map()).get('held in place by the vacuum'),'由真空吸附固定');
  assert.equal(contextualTerms('The object is between pins.',new Map()).has('between pins'),false);
 });
+test('actual optical vacuum and pressing-key wording retain source meanings, not unrelated uses',async()=>{
+ const {contextualTerms}=await import('../src/contextual-terms.mjs');
+ const a=contextualTerms('Double check to see if the mask is held down by vacuum.',new Map());
+ assert.equal(a.get('mask'),'光罩');assert.equal(a.get('held down by vacuum'),'由真空吸附固定');
+ assert.equal(contextualTerms('Toggle the mask vacuum on by pressing the ENTER key.',new Map()).get('enter key'),'ENTER 鍵');
+ assert.equal(contextualTerms('Turn light power supply on:',new Map()).get('turn light power supply on'),'開啟燈源電源供應器');
+ assert.equal(contextualTerms('The sheet is held down by vacuum.',new Map()).has('mask'),false);
+ assert.equal(contextualTerms('Enter the desired value.',new Map()).has('enter'),false);
+});
