@@ -27,3 +27,11 @@ test('not a closed rectangular caption: no fallback',()=>{
  const {pixels,dot}=scene();for(let x=10;x<=80;x++)dot(x,51,255,255,255);
  assert.equal(closedWhiteCaptionRegion({original:pixels,host:pixels,width:W,height:H,boxes,foreign:[]}),null);
 });
+test('current unboxed body paragraph can reflow in source-owned white area without line or pixel matching',async()=>{
+ const {whiteBodyOwnerRegion}=await import('../src/ordinary-closed-caption.mjs'),{pixels,dot}=scene();
+ // Separate blank-page native body, no artwork.
+ pixels.fill(255);for(let y=15;y<25;y++)for(let x=17;x<66;x++)if((x+y)%4===0)dot(x,y,0,0,0);
+ const make=()=>whiteBodyOwnerRegion({original:pixels,host:pixels,width:W,height:H,boxes,foreign:[],source:'Clean the source component.',target:'清潔來源零件。'});
+ assert.deepEqual(make()?.region,[14,12,69,28]);
+ dot(40,20,255,0,0);assert.equal(make(),null);
+});

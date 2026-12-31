@@ -31,6 +31,27 @@ export function closedWhiteCaptionRegion({original,host,width:W,height:H,boxes,f
  }
  return ink?region:null;
 }
+// The same source-owner transaction for ordinary unboxed paragraphs.
+ // Only actual unchanged original white backing with disjoint native source
+ // membership. A verified blue printed part number may keep its ink colour.
+export function whiteBodyOwnerRegion({original,host,width:W,height:H,boxes,foreign=[],source,target}={}){
+ if(!Number.isSafeInteger(W)||!Number.isSafeInteger(H)||original?.length!==W*H*4||host?.length!==W*H*4||!Array.isArray(boxes)||!boxes.length||!boxes.every(valid)||!foreign.every(valid)||typeof source!=='string'||typeof target!=='string')return null;
+ const region=[Math.floor(Math.min(...boxes.map(q=>q[0])))-2,Math.floor(Math.min(...boxes.map(q=>q[1])))-2,Math.ceil(Math.max(...boxes.map(q=>q[2])))+2,Math.ceil(Math.max(...boxes.map(q=>q[3])))+2];
+ if(!valid(region)||region[0]<0||region[1]<0||region[2]>W||region[3]>H||foreign.some(q=>overlaps(q,region)))return null;
+ const codes=[...new Set(source.match(/\bHT[0-9][A-Z0-9-]+\b/gu)??[])].filter(q=>target.includes(q));
+ let ink=0,blue=0,white=0;
+ for(let y=region[1];y<region[3];y++)for(let x=region[0];x<region[2];x++){
+  const i=(y*W+x)*4,r=original[i],g=original[i+1],b=original[i+2];
+  if(original[i+3]!==255||[0,1,2,3].some(j=>original[i+j]!==host[i+j]))return null;
+  if(Math.min(r,g,b)>=246){white++;continue;}
+  if(!boxes.some(q=>x>=q[0]-2&&x<q[2]+2&&y>=q[1]-2&&y<q[3]+2))return null;
+  if(Math.max(r,g,b)-Math.min(r,g,b)>12){if(!codes.length||b<r+15||g<r+8)return null;blue++;}
+  ink++;
+ }
+ // The backing must really be a white body area, not a photo/coloured band.
+ if(!ink||white<=ink)return null;
+ return {region,blueCodes:blue?codes:[]};
+}
 const family='"PingFang TC","Microsoft JhengHei","Noto Sans CJK TC",sans-serif';
 function wrap(text,width,measure){
  const parts=text.match(/[A-Za-z0-9®™*–—-]+(?:[./%][A-Za-z0-9]+)*|[^A-Za-z0-9®™*–—-]/gu)??[],tokens=[];
@@ -39,11 +60,11 @@ function wrap(text,width,measure){
  for(const t of tokens){if(line.trim()&&measure(line+t)>width){rows.push(line.trim());line=t.trimStart();}else line+=t;}
  if(line.trim())rows.push(line.trim());return rows;
 }
-export function prepareClosedWhiteCaption({before,host,boxes,foreign=[],translation,createCanvas,current}={}){
+export function prepareClosedWhiteCaption({before,host,boxes,foreign=[],translation,source,unboxed=false,createCanvas,current}={}){
  try{
   if(typeof translation!=='string'||!/\p{Script=Han}/u.test(translation)||!current?.()||!before||!host)return null;
   const W=before.width,H=before.height;if(host.canvas.width!==W||host.canvas.height!==H)return null;
-  const original=before.getContext('2d').getImageData(0,0,W,H),prior=host.getImageData(0,0,W,H),region=closedWhiteCaptionRegion({original:original.data,host:prior.data,width:W,height:H,boxes,foreign});
+  const original=before.getContext('2d').getImageData(0,0,W,H),prior=host.getImageData(0,0,W,H),proof=unboxed?whiteBodyOwnerRegion({original:original.data,host:prior.data,width:W,height:H,boxes,foreign,source,target:translation}):null,region=unboxed?proof?.region:closedWhiteCaptionRegion({original:original.data,host:prior.data,width:W,height:H,boxes,foreign});
   if(!region)return null;
   const [x,y,x1,y1]=region,w=x1-x,h=y1-y,canvas=createCanvas(w,h),ctx=canvas.getContext('2d');
   const natural=Math.max(1,Math.floor(Math.min(...boxes.map(q=>q[3]-q[1]))*.86));
@@ -56,7 +77,7 @@ export function prepareClosedWhiteCaption({before,host,boxes,foreign=[],translat
   }
   if(!plan||!current())return null;
   ctx.fillStyle='white';ctx.fillRect(0,0,w,h);ctx.fillStyle='black';ctx.font=plan.size+'px '+family;ctx.textBaseline='alphabetic';
-  const placed=[];for(const [i,line]of plan.lines.entries()){const baseline=padding+plan.asc+i*plan.step,metric=ctx.measureText(line);ctx.fillText(line,padding,baseline);placed.push([x+padding,y+baseline-(metric.actualBoundingBoxAscent||plan.asc),x+padding+metric.width,y+baseline+(metric.actualBoundingBoxDescent||plan.desc)]);}
+  const placed=[];for(const [i,line]of plan.lines.entries()){const baseline=padding+plan.asc+i*plan.step,metric=ctx.measureText(line);if(proof?.blueCodes?.length){let xx=padding,rest=line;const re=new RegExp('('+proof.blueCodes.join('|')+')','g');for(const seg of rest.split(re)){if(!seg)continue;ctx.fillStyle=proof.blueCodes.includes(seg)?'#0069a7':'black';ctx.fillText(seg,xx,baseline);xx+=ctx.measureText(seg).width;}}else ctx.fillText(line,padding,baseline);placed.push([x+padding,y+baseline-(metric.actualBoundingBoxAscent||plan.asc),x+padding+metric.width,y+baseline+(metric.actualBoundingBoxDescent||plan.desc)]);}
   const data=ctx.getImageData(0,0,w,h),backup=host.getImageData(x,y,w,h);
   // Every change is in the proven caption interior; actual red border and
   // all neighboring source artwork are never written to.

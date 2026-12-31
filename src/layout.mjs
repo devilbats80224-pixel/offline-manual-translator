@@ -5460,10 +5460,10 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
             // raster lane rejects its neighboring artwork. Use the actual
             // source-owned white caption interior once, without replaying
             // the page or matching English line widths.
-            if(ordinaryLocalVisual&&!lateLocalLedger&&!exactOwnerLedger&&/^Fig(?:ure)?\.?\s*\d/iu.test(source)){
-              const owner=nativeRegion.rows[rowId];
+            if(ordinaryLocalVisual&&!lateLocalLedger&&!exactOwnerLedger){
+              const owner=nativeRegion.rows[rowId],unboxed=!/^Fig(?:ure)?\.?\s*\d/iu.test(source);
               const foreign=nativeRegion.rows.filter(r=>r.rowId!==rowId).flatMap(r=>r.boxes??[]).concat(nativeRegion.placements.flatMap(r=>r.boxes??[]));
-              const closed=owner?.source===source&&prepareClosedWhiteCaption({before,host,boxes:owner.boxes,foreign,translation,createCanvas:(w,h)=>Object.assign(document.createElement('canvas'),{width:w,height:h}),current:live});
+              const closed=owner?.source===source&&prepareClosedWhiteCaption({before,host,boxes:owner.boxes,foreign,translation,source,unboxed,createCanvas:(w,h)=>Object.assign(document.createElement('canvas'),{width:w,height:h}),current:live});
               if(closed&&closed.commit()){
                 if(!live()||!retainedPreviewProtectedCurrent()||(priorPending&&!adaptivePreviewGuards.every(check=>check())))closed.rollback();
                 else{
@@ -5472,7 +5472,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
                   nativeRegion.placements.push({rowId,source,translation,boxes:closed.boxes,previewOnly:true,saveVerified:false});
                   for(let i=overflow.length-1;i>=0;i--)if(overflow[i]===priorPending||overflow[i].page===s.p&&overflow[i].source===source&&(!overflow[i].translation||overflow[i].translation===translation)&&!overflow[i].previewOnly)overflow.splice(i,1);
                   if(priorPending){const i=layout.indexOf(priorPending);if(i>=0)layout.splice(i,1);}
-                  const record={page:s.p,kind:'native-ordinary-closed-caption-preview',state:'preview-only',source,translation,previewOnly:true,saveVerified:false,reason:'完整譯文已於原圖說框內自然排版，原圖、紅框及箭頭不變。'};
+                  const record={page:s.p,kind:unboxed?'native-ordinary-white-body-preview':'native-ordinary-closed-caption-preview',state:'preview-only',source,translation,previewOnly:true,saveVerified:false,reason:unboxed?'完整譯文已在原有白色正文空間自然排版。':'完整譯文已於原圖說框內自然排版，原圖、紅框及箭頭不變。'};
                   layout.push(record);overflow.push({...record,state:'unsupported-layout',kind:'native-ordinary-fast-save-pending'});
                   ordinaryCoverPainted=true;adaptiveNote('local-multiline-committed');return true;
                 }
