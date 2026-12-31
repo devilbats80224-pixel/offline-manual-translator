@@ -438,15 +438,15 @@ function completedFrameHeader(f,p,{allowLocalCapture=false}={}){
  if(f?.retainedSearchProofSHA!==undefined&&!combined)return false;
  if(combined){proof=readRetainedOxsCombinedFrameProof(f,p);if(!proof)return false;}
  if(hasExactAuthoredTailVariant(p?.rawSHA,f?.page)&&(!searchable||combined||f.localCapture===true||!proof?.effectiveSourceVariant||!['exact-current-authored-outline-local-archive-v1','exact-current-authored-tail-local-archive-v1','exact-current-authored-tail-accepted-local-archive-v1','actual-current-authored-source-callback-archive-v1'].includes(proof.record?.effectiveTailArchive?.kind)))return false;
- const valid=!!f&&!!p&&digest.test(p.rawSHA??'')&&digest.test(p.recipe??'')&&Number.isSafeInteger(p.rawBytes)&&p.rawBytes>0&&Reflect.ownKeys(f).every(k=>completedFrameKeys.has(k))&&f.schema===completedSchema&&f.edition===p.rawSHA&&f.rawBytes===p.rawBytes&&f.recipe===p.recipe&&Number.isSafeInteger(f.page)&&f.page>=1&&f.page<=p.pages&&f.complete===true&&f.sourceOnly===true&&f.paintAuthority===false&&f.saveAuthority===false&&f.automaticStore===false&&(f.placementIncomplete===undefined||f.placementIncomplete===false)&&[f.bodySHA,f.imageSHA,f.beforeSHA,f.afterSHA,f.captureRecipe,f.beforeCaptureSHA,f.afterCaptureSHA].every(x=>digest.test(x??''))&&(f.localCapture===true?allowLocalCapture===true&&f.packageSHA===null:(f.localCapture===undefined||f.localCapture===false)&&digest.test(f.packageSHA??''))&&Number.isSafeInteger(f.width)&&Number.isSafeInteger(f.height)&&f.width>0&&f.height>0&&f.width*f.height<=12e6&&typeof f.before==='string'&&typeof f.after==='string'&&f.before.length+f.after.length<5e6;
+ const valid=!!f&&!!p&&digest.test(p.rawSHA??'')&&digest.test(p.recipe??'')&&Number.isSafeInteger(p.rawBytes)&&p.rawBytes>0&&Reflect.ownKeys(f).every(k=>completedFrameKeys.has(k))&&f.schema===completedSchema&&f.edition===p.rawSHA&&f.rawBytes===p.rawBytes&&f.recipe===p.recipe&&Number.isSafeInteger(f.page)&&f.page>=1&&f.page<=p.pages&&f.complete===true&&f.sourceOnly===true&&f.paintAuthority===false&&f.saveAuthority===false&&f.automaticStore===false&&(f.placementIncomplete===undefined||f.placementIncomplete===false)&&[f.bodySHA,f.imageSHA,f.beforeSHA,f.afterSHA,f.captureRecipe,f.beforeCaptureSHA,f.afterCaptureSHA].every(x=>digest.test(x??''))&&(f.localCapture===true?allowLocalCapture===true&&f.packageSHA===null:(f.localCapture===undefined||f.localCapture===false)&&digest.test(f.packageSHA??''))&&Number.isSafeInteger(f.width)&&Number.isSafeInteger(f.height)&&f.width>0&&f.height>0&&f.width<=0x7fffffff&&f.height<=0x7fffffff&&Number.isSafeInteger(f.width*f.height*4)&&typeof f.before==='string'&&typeof f.after==='string';
  if(installed)privateFrameChecks.set(f,{pack:p,valid,proof:valid?immutableSourceDerivedProof(proof):null});
  return valid;
 }
 function decodeCompletedPng(s,w,h){
  try{
-  if(typeof s!=='string'||s.length<44||s.length>5e6||s.length%4!==0)return null;
+  if(typeof s!=='string'||s.length<44||s.length%4!==0)return null;
   const binary=atob(s);if(btoa(binary)!==s)return null;
-  const bytes=Uint8Array.from(binary,c=>c.charCodeAt(0)),v=new DataView(bytes.buffer);
+  const bytes=new Uint8Array(binary.length);for(let i=0;i<bytes.length;i++)bytes[i]=binary.charCodeAt(i);const v=new DataView(bytes.buffer);
   if(bytes.length<33||![137,80,78,71,13,10,26,10].every((n,i)=>bytes[i]===n)||v.getUint32(8)!==13||[73,72,68,82].some((n,i)=>bytes[i+12]!==n)||v.getUint32(16)!==w||v.getUint32(20)!==h)return null;
   let offset=8,idat=false,end=false;
   while(offset+12<=bytes.length){
@@ -527,7 +527,7 @@ export function validateCompletedVisualFrameRecord(f,p,{body,image,geometry,allo
 // and shared digest algorithm. This is not a runtime or native authority.
 export async function createBundledCompletedVisualFrameRecord({pack,page,body,image,geometry,before,after,width,height,rows,layout,overflow,captureRecipe,packageSHA,beforeCaptureSHA,afterCaptureSHA,localCapture=false,retainedCombinedProofSHA,retainedSearchableProofSHA,retainedSearchProofSHA}={}){
  try{
-  if(!(before instanceof Uint8Array)||!(after instanceof Uint8Array)||before.length+after.length>3750000||!pack||!Number.isSafeInteger(page)||page<1||page>pack.pages)return null;
+  if(!(before instanceof Uint8Array)||!(after instanceof Uint8Array)||!pack||!Number.isSafeInteger(page)||page<1||page>pack.pages)return null;
   if(!digest.test(pack.nativeSkeletonSHA??'')||await nativeSkeletonDigest(pack)!==pack.nativeSkeletonSHA)return null;
   const b=before.slice(),a=after.slice(),encode=x=>{let s='';for(let i=0;i<x.length;i+=0x4000)s+=String.fromCharCode(...x.subarray(i,i+0x4000));return btoa(s);};
   const groupBody=localCapture===true&&readOrdinaryArchiveProjectedGroups(pack.body?.[page-1])?pack.body[page-1]:null;
@@ -732,7 +732,7 @@ export function readEarlyBundledDraft({sha,bytes,recipe,packs=installedDraftPack
  // current; preserve the old artifact and start current reading-only.
  const firstReadingChanged=p.draftAmendmentProvenance?.rows.some(r=>r.page===1)===true||p.sourceVisualReviewAmendment?.pages?.some(r=>r.page===1)===true||p.sourceVisualPartialReadingAmendment?.pages?.some(r=>r.page===1)===true||p.sourceWordmarkCaptionReview?.page===1;
  if(frames===undefined)frames=readInstalledDraftFrames(sha);
- const candidates=firstReadingChanged?[]:frames.filter(f=>f.schema==='public-draft-first-preview-v1'&&f.edition===sha&&f.recipe===recipe&&f.paintAuthority===false&&f.saveAuthority===false&&Number.isSafeInteger(f.width)&&Number.isSafeInteger(f.height)&&f.width>0&&f.height>0&&f.width*f.height<=12e6&&digest.test(f.beforeSHA)&&digest.test(f.afterSHA)&&typeof f.before==='string'&&typeof f.after==='string'&&f.before.length+f.after.length<5e6);
+ const candidates=firstReadingChanged?[]:frames.filter(f=>f.schema==='public-draft-first-preview-v1'&&f.edition===sha&&f.recipe===recipe&&f.paintAuthority===false&&f.saveAuthority===false&&Number.isSafeInteger(f.width)&&Number.isSafeInteger(f.height)&&f.width>0&&f.height>0&&f.width<=0x7fffffff&&f.height<=0x7fffffff&&Number.isSafeInteger(f.width*f.height*4)&&digest.test(f.beforeSHA)&&digest.test(f.afterSHA)&&typeof f.before==='string'&&typeof f.after==='string');
  if(candidates.length>1||candidates.length===0&&!frames.some(f=>completedFrameHeader(f,p)&&f.page===1)&&!(p.allowReadingOnly===true&&p.nativeSkeletonRole==='source-metadata-only-no-native-ownership'&&digest.test(p.nativeSkeletonSHA)&&p.nativeSkeleton?.length===p.pages))return null;
  try{const body=editableInstalledReceipt(p,'body'),images=editableInstalledReceipt(p,'images');if(body.length!==p.pages||images.length!==p.pages)return null;const lazySource=Object.freeze({});bundledNativeSkeletons.set(lazySource,p);return installedReadingResult({body:projectRetainedDraftAlignment({edition:sha,body}),images,revision:p.recipe,frame:candidates[0]?structuredClone(candidates[0]):null,lazySource,distribution:'draft',automaticStore:false,paintAuthority:false},p,packs,frames);}catch{return null;}
 }

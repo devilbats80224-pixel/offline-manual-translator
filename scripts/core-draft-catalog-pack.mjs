@@ -44,9 +44,9 @@ export function bindCoreDraftRecipe({packs,frames,manifest,recipe}){
    if(f.retainedCombinedProofSHA!==undefined||f.retainedSearchableProofSHA!==undefined)archiveOrigins[p.rawSHA]=p.recipe;
    return {...f,recipe};
   }
-  need(p&&f.recipe===p.recipe&&f.schema==='public-draft-first-preview-v1'&&f.paintAuthority===false&&f.saveAuthority===false&&digest.test(f.captureRecipe)&&digest.test(f.packageSHA)&&digest.test(f.beforeCaptureSHA)&&digest.test(f.afterCaptureSHA)&&Number.isSafeInteger(f.width)&&Number.isSafeInteger(f.height)&&f.width>0&&f.height>0&&f.width*f.height<=12e6,'frame edition or authority');
+  need(p&&f.recipe===p.recipe&&f.schema==='public-draft-first-preview-v1'&&f.paintAuthority===false&&f.saveAuthority===false&&digest.test(f.captureRecipe)&&digest.test(f.packageSHA)&&digest.test(f.beforeCaptureSHA)&&digest.test(f.afterCaptureSHA)&&Number.isSafeInteger(f.width)&&Number.isSafeInteger(f.height)&&f.width>0&&f.height>0&&f.width<=0x7fffffff&&f.height<=0x7fffffff&&Number.isSafeInteger(f.width*f.height*4),'frame edition or authority');
   for(const kind of ['before','after']){
-   need(typeof f[kind]==='string'&&f[kind].length<5e6&&digest.test(f[kind+'SHA']),'frame format');
+   need(typeof f[kind]==='string'&&digest.test(f[kind+'SHA']),'frame format');
    const bytes=Buffer.from(f[kind],'base64');
    need(bytes.toString('base64')===f[kind]&&hash(bytes)===f[kind+'SHA']&&bytes.length>=24&&bytes.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10]))&&bytes.readUInt32BE(16)===f.width&&bytes.readUInt32BE(20)===f.height,'frame exact retained PNG');
   }

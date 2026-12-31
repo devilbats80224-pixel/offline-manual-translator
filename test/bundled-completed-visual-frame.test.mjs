@@ -9,7 +9,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {deflateSync} from 'node:zlib';
-import {createHash} from 'node:crypto';
+import {createHash,randomBytes} from 'node:crypto';
 import packs from '../src/public-draft-result-pack.json' with {type:'json'};
 import frames from '../src/public-draft-first-preview.mjs';
 import manifest from '../src/public-manual-source-manifest.json' with {type:'json'};
@@ -25,16 +25,35 @@ const body=projectRetainedDraftAlignment({edition:p.rawSHA,body:readReceipt(p.bo
 // Tiny test-only synthetic PNGs, never claimed as an actual capture or
 // published in the installed archive. The runtime implementation must
 // independently verify PNG structure/hash and exact source/target custody.
-function png(color){
+function png(color,w=17,h=22){
  const table=Uint32Array.from({length:256},(_,i)=>{for(let j=0;j<8;j++)i=i&1?0xedb88320^(i>>>1):i>>>1;return i>>>0;});
  function chunk(kind,bytes){const n=Buffer.alloc(4),type=Buffer.from(kind),b=Buffer.concat([type,bytes]),end=Buffer.alloc(4);let c=0xffffffff;for(const x of b)c=table[(c^x)&255]^(c>>>8);n.writeUInt32BE(bytes.length);end.writeUInt32BE((c^0xffffffff)>>>0);return Buffer.concat([n,b,end]);}
- const w=17,h=22,head=Buffer.alloc(13);head.writeUInt32BE(w,0);head.writeUInt32BE(h,4);head[8]=8;head[9]=2;
- const pixels=Buffer.alloc(h*(w*3+1),color);for(let i=0;i<h;i++)pixels[i*(w*3+1)]=0;
+ const head=Buffer.alloc(13);head.writeUInt32BE(w,0);head.writeUInt32BE(h,4);head[8]=8;head[9]=2;
+ const pixels=color===null?randomBytes(h*(w*3+1)):Buffer.alloc(h*(w*3+1),color);for(let i=0;i<h;i++)pixels[i*(w*3+1)]=0;
  return new Uint8Array(Buffer.concat([Buffer.from([137,80,78,71,13,10,26,10]),chunk('IHDR',head),chunk('IDAT',deflateSync(pixels)),chunk('IEND',Buffer.alloc(0))]));
 }
 const args={pack:p,page,body,image,geometry,before:png(255),after:png(200),width:17,height:22,captureRecipe:p.recipe,packageSHA};
 const record=await createBundledCompletedVisualFrameRecord(args);
 assert.ok(record);
+test('complete lossless photos are admitted by source and PNG integrity, not an arbitrary encoded file-size limit',async()=>{
+ const width=1024,height=1324,before=png(null,width,height),after=png(null,width,height);
+ assert.ok(before.length+after.length>3750000);
+ const f=await createBundledCompletedVisualFrameRecord({...args,before,after,width,height});
+ assert.ok(f,'valid larger lossless frame');
+ const decoded=validateCompletedVisualFrameRecord(f,p);
+ assert.ok(decoded);assert.equal(H(decoded.before),H(before));assert.equal(H(decoded.after),H(after));
+ const bound=bindCoreDraftRecipe({packs,frames:[...frames,f],manifest,recipe:'a'.repeat(64)});
+ assert.equal(bound.frames.at(-1).afterSHA,f.afterSHA);
+ const wrong={...f,after:f.after.slice(0,-4)+'AAAA'};
+ assert.equal(validateCompletedVisualFrameRecord(wrong,p),null);
+});
+test('valid high-resolution snapshot is not rejected by a fixed pixel count',async()=>{
+ const width=3100,height=4011,before=png(255,width,height),after=png(200,width,height);
+ assert.ok(width*height>12e6);
+ const f=await createBundledCompletedVisualFrameRecord({...args,before,after,width,height});
+ assert.ok(f);assert.equal(H(validateCompletedVisualFrameRecord(f,p).after),H(after));
+ assert.equal(validateCompletedVisualFrameRecord({...f,width:width+1},p),null);
+});
 test('sparse real archived v1 remains reading only; new v2 same-page source/target/geometry and PNG record validates in formal recipe pack',()=>{
  const prior=readEarlyBundledDraft({sha:p.rawSHA,bytes:p.rawBytes,recipe:p.recipe});
  assert.ok(prior);assert.equal(prior.completedFramePages,undefined);
