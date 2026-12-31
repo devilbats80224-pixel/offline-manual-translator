@@ -124,3 +124,12 @@ test('actual HDP dome page preserves both photos, all source members and 1/4 inc
  const body=prior.body[page-1],image=prior.images[page-1];const f=await readBundledCompletedVisualFrame(prior,page,{body,image,geometry:p.nativeSkeleton[page-1].view,current:()=>true});assert.equal(f?.afterSHA,'f19f69ab070ba520a53500a74270bb55e1c2ce8d748fa6d757f8b5544e07c365');assert.ok(readVerifiedInstalledVisualArchive(f,{page,body,image})?.current());assert.equal(r.record.photoOnly,true);
  const different=structuredClone(p);different.nativeSkeleton[page-1].units[10].orig+=' changed';assert.equal(readRetainedSearchablePage(different,page),null);
 });
+test('source-owned camera dates remain literal while all ten native captions are restored on the exact Endura page',async()=>{
+ const {readEarlyBundledDraft,readBundledCompletedVisualFrame,readVerifiedInstalledVisualArchive}=await import('../src/reviewed-results-pack.mjs');
+ const {readRecoveredReviewedPreviewPage}=await import('../src/recovered-reviewed-preview.mjs');
+ const {readExactRetainedCameraLiterals}=await import('../src/retained-camera-literals.mjs');
+ const p=packs.find(x=>x.id==='foamtec-07'),page=4,r=readRecoveredReviewedPreviewPage(p,page),prior=readEarlyBundledDraft({sha:p.rawSHA,bytes:p.rawBytes,recipe:p.recipe});
+ assert.equal(r?.record?.afterSHA,'bb0ec82223c430ba6d8e48479b93936f15f0a59d2c7e0d0f1fefb33630d08ebd');assert.equal(r.rows.length,11);assert.equal(r.record.localCorrection.proof.changes.length,10);assert.deepEqual(r.images.lines,r.images.result);assert.deepEqual(r.images.result,['2007/0…','2007/05/28 16:19','2007/05/28 16:19']);
+ const q={...r.record.cameraLiteralClosure,retrospectiveProofSHA:r.record.sourceReviewSHA};assert.equal(readExactRetainedCameraLiterals({q,oldImage:r.images})?.length,3);const modified=structuredClone(q);modified.cameraLiteralOriginal[0].afterStampRGBASHA='0'.repeat(64);assert.equal(readExactRetainedCameraLiterals({q:modified,oldImage:r.images}),null);
+ const body=prior.body[page-1],image=prior.images[page-1],f=await readBundledCompletedVisualFrame(prior,page,{body,image,geometry:p.nativeSkeleton[page-1].view,current:()=>true});assert.equal(f?.afterSHA,r.record.afterSHA);assert.ok(readVerifiedInstalledVisualArchive(f,{page,body,image})?.current());assert.equal(f.graphicRows.length,0);
+});
