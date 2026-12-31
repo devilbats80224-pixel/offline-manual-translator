@@ -21,3 +21,7 @@ for(const edition of cases)test('exact current archive admits only genuine ordin
  const proof=await verifyOrdinaryUrlMountedFrame(archive,{before:Buffer.from(f.before).toString('base64'),after:Buffer.from(f.after).toString('base64')});
  assert.equal(proof.rows,f.rows.length);assert.ok(proof.protectedRows>0);
 });
+test('Fo32 current authored groups relocate Step 3; exact archive proof does not use its old ordinal',async()=>{
+ const p=packs.find(x=>x.id==='foamtec-32'),a=await readOrdinaryCurrentUrlArchive({sha:p.rawSHA,bytes:p.rawBytes,pages:p.pages,ordinary:true});assert.ok(a);const known=publicTrailingUrlRows(p.rawSHA);assert.equal(known[1].rowIndex,13);assert.equal(a.body.lines[9],'Step 3:');assert.equal(a.body.result[9],'步驟 3：');assert.ok(a.f.bodyRows.some(r=>r.rowId===9&&r.source==='Step 3:'&&r.translation==='步驟 3：'));
+ const actual={before:Buffer.from(a.f.before).toString('base64'),after:Buffer.from(a.f.after).toString('base64')};const proof=await verifyOrdinaryUrlMountedFrame(a,actual);assert.equal(proof.rows,a.f.rows.length);assert.equal(proof.protectedRows,1);
+});

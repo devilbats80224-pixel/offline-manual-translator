@@ -16,14 +16,15 @@ export async function readOrdinaryCurrentUrlArchive({sha,bytes,pages,ordinary}){
  const pack=packs.find(p=>p.rawSHA===sha),known=publicTrailingUrlRows(sha);
  if(!known||pack?.rawBytes!==bytes||pack.pages!==pages)return null;
  const q=readRetainedSearchablePage(pack,2);if(!q)return null;
- const first=known[0],source=q.body.lines[first.rowIndex],target=q.body.result[first.rowIndex];
- if(H(source)!==first.sourceSHA||!currentTrailingUrlReading(first.kind,source,target))return null;
+ const bodyReading={source:q.body.lines,target:q.body.result},pairs=known.map(row=>findCurrentUrlPair({edition:sha,row,body:bodyReading}));
+ if(pairs.some(x=>!x)||new Set(pairs.map(x=>x.index)).size!==pairs.length)return null;
+ const {source,target}=pairs[0];
  const a=readEarlyBundledDraft({sha,bytes,recipe:pack.recipe});
  need(a?.completedFramePages.includes(2),'ordinary current URL archive page missing');
  const body=a.body[1],image=a.images[1],f=await readBundledCompletedVisualFrame(a,2,{current:()=>true,body,image});
  const proof=f&&readVerifiedInstalledVisualArchive(f,{page:2,body,image});
  need(proof?.current()&&proof.edition===sha&&f.current()&&f.sourceOnly===true&&f.saveAuthority===false&&f.paintAuthority===false&&f.automaticStore===false&&f.saveVerified===false&&H(f.before)===q.record.beforeSHA&&H(f.after)===q.record.afterSHA,'ordinary authenticated URL archive');
- need(known.every(r=>H(body.lines[r.rowIndex])===r.sourceSHA&&f.bodyRows.filter(v=>v.rowId===r.rowIndex&&v.memberOrdinals?.length===1&&v.source===body.lines[r.rowIndex]&&v.translation===body.result[r.rowIndex]&&v.boxes.length>0).length===1&&currentTrailingUrlReading(r.kind,body.lines[r.rowIndex],body.result[r.rowIndex])),'ordinary current URL and companion row proof');
+ need(pairs.every(({index,source,target},i)=>body.lines[index]===source&&body.result[index]===target&&H(source)===known[i].sourceSHA&&f.bodyRows.filter(v=>v.rowId===index&&v.memberOrdinals?.length===1&&v.source===source&&v.translation===target&&v.boxes.length>0).length===1&&currentTrailingUrlReading(known[i].kind,source,target)),'ordinary current URL and companion row proof');
  const receipt=Object.freeze({f,body,image});
  issued.set(receipt,{sha,pages,q,proof,source,target});return receipt;
 }
