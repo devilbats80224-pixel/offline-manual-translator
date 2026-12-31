@@ -133,7 +133,13 @@ function ordinaryVisualBlockStatus(frame,body,image,nativeSection,terms=null,req
   if(visualNorm(source)===visualNorm(target)){
    if(!/[A-Za-z]/u.test(source))return false;
    if(source.trim()!==target.trim())return true;
-   return !printedLiteralPolicy(source,role).approved&&!(approvedBrandTerm(source.trim())&&acceptsApprovedBrandText(source,target));
+   const literal=printedLiteralPolicy(source,role);
+   // An opaque standalone part number is not an English instruction. Its
+   // matching current native body row must remain printed verbatim; proving
+   // the manufacturer's identity is unrelated to completing the translation.
+   // This does not approve an identity, learn a term or excuse a missing row.
+   if(literal.role==='part-number-form'&&literal.preserve&&Number.isSafeInteger(role.sourceOrdinal)&&role.nativePageLines?.[role.sourceOrdinal]===source)return false;
+   return !literal.approved&&!(approvedBrandTerm(source.trim())&&acceptsApprovedBrandText(source,target));
   }
   if(/[A-Za-z]/u.test(source)&&!/\p{Script=Han}/u.test(target))return true;
   const w=printedNumericInvariant(source,target);

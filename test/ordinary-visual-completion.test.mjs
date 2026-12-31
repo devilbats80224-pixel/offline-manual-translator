@@ -173,3 +173,14 @@ test('actual remaining Fo22 caption and Fo33 sealing ring direction share source
  assert.ok(translationIssues(f33.lines[n],f33.result[n],true).includes('pin-direction-reversal'));const r=ordinaryRequiredBodyRepairPlan({body:f33,terms}).find(x=>x.ordinal===n);assert.match(r.target,/密封環銷.*縮回/u);
  assert.ok(!translationIssues('The guide pin is retracted.','導引銷已縮回。',true).includes('pin-direction-reversal'));
 });
+
+test('unchanged standalone original part number is not missing translation or a reason to block Save',()=>{
+ const body={lines:['HT123456'],result:['HT123456'],unresolved:[false]},image={lines:[],result:[],unresolved:[]},frame={page:1,current:()=>true,rows:[{rowId:0,source:body.lines[0],translation:body.result[0],boxes:[[0,0,1,1]]}],overflow:[],layout:[]};
+ assert.equal(ordinaryVisualPageComplete(frame,body,image),true);
+ for(const s of ['HT123457','HT123456 must be cleaned']){
+  const altered={...body,lines:[s]},r={...frame,rows:[{...frame.rows[0],source:s}]};
+  assert.equal(ordinaryVisualPageComplete(r,altered,image),false);
+ }
+ assert.equal(ordinaryVisualPageComplete({...frame,rows:[]},body,image),false);
+ assert.equal(ordinaryVisualPageComplete(frame,{...body,unresolved:[true]},image),false);
+});
