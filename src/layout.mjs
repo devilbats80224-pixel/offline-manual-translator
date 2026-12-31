@@ -5747,12 +5747,12 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
         // while cleaning a nearby text owner. Preserve only disjoint original
         // material using the existing original canvas and current source IR.
         // This adds no model, OCR, or whole-page rendering.
-        if(direct&&!explicitSave&&artworkControl.nativeOrdinaryVisualDraftOverlay===true&&nativeRegion&&canvasViewport?.rotation===0&&sourcePlaneInputCurrent()&&target?.canvas===directCanvases[1]){
-          const current=()=>pendingCurrent()&&!artwork.stopped()&&sourcePlaneInputCurrent()&&target?.canvas===directCanvases[1];
+        if(direct&&!explicitSave&&artworkControl.nativeOrdinaryVisualDraftOverlay===true&&nativeRegion&&canvasViewport?.rotation===0&&target?.canvas===directCanvases[1]){
+          const current=()=>pendingCurrent()&&!artwork.stopped()&&target?.canvas===directCanvases[1]&&nativeRegion.page===s.p&&sections[s.p-1]===s&&originalPage.pageNumber===s.p;
           const owners=nativeItemOwnershipForPage(s),raw=owners?.unboundNonblankItemCount>0?await readOriginalRaw():null;
           if(current()){
-            const literalRetention=preserveUntranslatedSourceTiles({units:s.units,rows:nativeRegion.rows,rawItems:raw?.items,owners,physical,before:directCanvases[0],target,protectedBoxes:retainedPreviewHardBoxes(),current});
-            if(literalRetention.restored)adaptiveNote('ordinary-source-literal-retained');
+            const literalRetention=preserveUntranslatedSourceTiles({units:s.units,rows:nativeRegion.rows,rawItems:raw?.items,owners,physical,before:directCanvases[0],target,protectedBoxes:[...nativeRegion.placements.flatMap(p=>p.boxes??[]),...nativeRegion.protectedPaint],current});
+            if(literalRetention.restored||literalRetention.held)layout.push({page:s.p,kind:'ordinary-source-literal-retention',state:'diagnostic',restored:literalRetention.restored,overlapHeld:literalRetention.held});
           }
         }
         }finally{const sourceTerminal=ordinarySharedAdaptiveSource?await closeAdaptivePreviewSourceSession(ordinarySharedAdaptiveSource):true;if(ordinaryHostClean)ordinaryHostClean.width=ordinaryHostClean.height=0;disposeOrdinarySourcePlanes?.();graphicOwnerReuse?.close();sourcePlaneReuse?.close();if(!uploadBytes||!retainedAdaptiveUploadPage({directLease:directOriginalLease,source:uploadBytes,edition:uploadedEdition,page:originalPage,section:s}))originalPage.cleanup();if(sourceTerminal===false||ordinaryRetainedSceneCurrent&&!ordinaryRetainedSceneCurrent()){adaptiveNote('ordinary-final-source-held');return staleProcedure;}}
