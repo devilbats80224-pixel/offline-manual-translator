@@ -295,6 +295,7 @@ export function projectRequiredTerminology(source,target,terms=null,readingOptio
   if(cool&&/酷炫|戒指/u.test(target)&&lines.some(x=>/DEGAS CHAMBER PM PROCEDURE/iu.test(x))&&lines.some(x=>/complete cool ring wipe down/iu.test(x))&&unmodified(/cool|ring|wipe/iu))repaired='圖 '+cool[1]+'：擦拭整個冷卻環';
   if(/^REDUCED PARTICLES\s*[–—-]\s*IMPROVED PERFORMANCE$/iu.test(source)&&target==='下等分點 – 性時性'&&lines.some(x=>/POLY ETCH CHAMBER/iu.test(x))&&lines.some(x=>/PARTICLE PERFORMANCE VERY POOR/iu.test(x))&&unmodified(/particles?|performance/iu))repaired='微粒減少－表現改善';
   if(/^\*\*ELIMINATE FIBER EXCURSIONS & REDUCE VOC LEVELS\*\*$/iu.test(source)&&/音量|消除超細/u.test(target)&&lines.some(x=>/TEL LITHIUS CLEANTRACK/iu.test(x))&&lines.some(x=>/Lint Fiber Excursions/iu.test(x))&&unmodified(/fiber|excursion|voc|levels?/iu))repaired='消除纖維異常並降低揮發性有機化合物（VOC）濃度';
+  if(/^BUFFER LID & BUFFER REGION$/iu.test(source)&&!/(?:緩衝|Buffer).*上蓋.*(?:緩衝|Buffer).*區域/iu.test(target)&&lines.some(x=>/^AMAT WXP BUFFER$/iu.test(x))&&lines.some(x=>/^Vacuum Chamber Components:$/iu.test(x))&&unmodified(/buffer|lid|region/iu))repaired='緩衝模組上蓋與緩衝模組區域';
   if(repaired&&printedNumericInvariant(source,repaired).exact&&conditionScreen(source,repaired)&&!translationIssues(source,repaired,true).some(x=>!translationIssues(source,target,true).includes(x)))return repaired;
  }
 

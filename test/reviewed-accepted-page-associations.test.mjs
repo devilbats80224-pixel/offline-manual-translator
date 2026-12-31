@@ -105,3 +105,10 @@ test('source-bound caption and recovered photo label link the full reading, not 
  assert.equal(readAcceptedPageAssociation({edition,page,kind:'image',source:'FoamTIP Swab'})?.translation,'FoamTIP 泡棉棉棒');
  assert.equal(readAcceptedPageAssociation({edition,page:3,kind:'image',source:'FoamTIP Swab'}),null);
 });
+test('WXP cover memorizes corrected component and entire old/new material comparison, not split phrases',()=>{
+ const edition='8fa2fec27191a146a9feb853a75358577f2d98c53d8b8761e81326b3e7785869',page=1,p=manuals.find(v=>v.rawSHA===edition);
+ assert.equal(readAcceptedPageAssociation({edition,page,kind:'body',source:'BUFFER LID & BUFFER REGION'})?.translation,'緩衝模組上蓋與緩衝模組區域');
+ const source=p.body[0].lines.slice(16,19).join(' '),hit=readAcceptedPageAssociation({edition,page,source,kind:'body-group'});
+ assert.match(hit?.translation??'',/雙氧水（不建議使用）.*\n鑽石研磨墊.*MiraWIPES® 高纖無塵布/u);
+ assert.equal(readAcceptedPageAssociation({edition,page,source:p.body[0].lines[17],kind:'body'}),null);
+});

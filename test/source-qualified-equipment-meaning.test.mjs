@@ -70,3 +70,16 @@ test('Unity cover reuses separately catalogued actual logo and restores missing 
  const prior=readEarlyBundledDraft({sha:p.rawSHA,bytes:p.rawBytes,recipe:p.recipe}),body=prior.body[page-1],image=prior.images[page-1],f=await readBundledCompletedVisualFrame(prior,page,{body,image,geometry:p.nativeSkeleton[page-1].view,current:()=>true});assert.ok(f?.current());assert.equal(f.afterSHA,'8d130900861f682b07efe425fa2606de5151d7fe4b0e36250b5d96a6f2d8e2d4');assert.ok(readVerifiedInstalledVisualArchive(f,{page,body,image}));assert.equal(f.graphicRows.length,3);
  const bad=structuredClone(p);bad.images[page-1].lines[0]='other artwork';assert.equal(readRecoveredReviewedPreviewPage(bad,page),null);
 });
+test('WXP cover resolves both physical buffer components, not a proper name or geographical region',()=>{
+ const [s,t,context]=fixture('foamtec-19',1,13),want='緩衝模組上蓋與緩衝模組區域';
+ assert.equal(projectRequiredTerminology(s,t,null,context),want);
+ assert.equal(projectRequiredTerminology(s,'Buffer 上蓋及緩衝區域',null,context),'Buffer 上蓋及緩衝區域');
+ assert.equal(projectRequiredTerminology(s,t,null,{nativePageLines:[s,'Person name']}),t);
+ assert.equal(projectRequiredTerminology(s,t,{userKeys:new Set(['buffer'])},context),t);
+});
+test('WXP original cover retains photo and red safety note while correcting the component and readable old/new comparison',async()=>{
+ const p=packs.find(x=>x.id==='foamtec-19'),page=1,q=readRecoveredReviewedPreviewPage(p,page);assert.ok(q);
+ assert.equal(q.body.result[13],'緩衝模組上蓋與緩衝模組區域');assert.match(q.body.result[20],/H2O2.*高壓電弧.*PPE.*危險化學煙霧.*財物損害/u);assert.equal(q.rows.find(r=>r.rowId===20).boxes.length,4);assert.equal(q.record.localCorrection.proof.groupChanges[0].memberOrdinals.length,3);
+ assert.match(q.body.result[25],/HT5790S-25.*高纖無塵布/u);assert.ok(q.record.graphics.every(v=>v.priorCropSHA===v.afterCropSHA&&v.priorCropSHA!==v.originalCropSHA));assert.equal(q.record.localCorrection.proof.pixelsOutsideOwnersChanged,0);
+ const prior=readEarlyBundledDraft({sha:p.rawSHA,bytes:p.rawBytes,recipe:p.recipe}),body=prior.body[page-1],image=prior.images[page-1],f=await readBundledCompletedVisualFrame(prior,page,{body,image,geometry:p.nativeSkeleton[page-1].view,current:()=>true});assert.ok(f?.current());assert.equal(f.afterSHA,'1af8dd109dd49a866a0e140eab9819a9236d8c0262a4a3d0ce4980ec6c8c6203');assert.ok(readVerifiedInstalledVisualArchive(f,{page,body,image}));assert.equal(f.graphicRows.length,3);
+});
