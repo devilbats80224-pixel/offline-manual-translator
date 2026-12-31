@@ -9,12 +9,13 @@ const memberSHA=o=>o&&boundedSourceSHA256(JSON.stringify([o.ordinal,o.sourceSHA,
 const aliases=new Map(pack.aliases.map(a=>[key({...a,contextSHA:a.priorContextSHA},a.contextSHA),Object.freeze(a)]));
 export function proveCurrentClosedLabelAlias(record,doc,unit,contextSHA){
  try{
-  if(record?.state!=='typed-label-verified'||doc?.fileDigest!==record.edition)return null;
+  const sectionHeading=record?.state==='typed-role-verified'&&record.role==='document-section-heading';
+  if(record?.state!=='typed-label-verified'&&!sectionHeading||doc?.fileDigest!==record.edition)return null;
   const alias=aliases.get(key(record,contextSHA));
-  if(!alias||!['sourceSHA','targetSHA','sourceNativeSHA','sourceGeometrySHA','nativeAnchorSHA'].every(k=>alias[k]===record[k]))return null;
+  if(!alias||sectionHeading&&(alias.state!==record.state||alias.role!==record.role||typeof alias.ownerGeometrySHA!=='string')||!sectionHeading&&alias.state!==undefined||!['sourceSHA','targetSHA','sourceNativeSHA','sourceGeometrySHA','nativeAnchorSHA'].every(k=>alias[k]===record[k]))return null;
   const section=doc.sections[record.page-1],owner=nativeItemOwnershipForPage(section)?.rows[record.ordinal-1];
-  if(!owner||owner.role!=='native-extraction-source-items-only'||owner.sourceSHA!==record.sourceSHA||memberSHA(owner)!==alias.ownerMemberSHA)return null;
-  let live=true;const current=()=>{try{return live=live&&doc.fileDigest===record.edition&&doc.sections[record.page-1]===section&&section.units[record.ordinal-1]===unit&&unit.orig===unit.text&&boundedSourceSHA256(unit.orig)===record.sourceSHA&&memberSHA(nativeItemOwnershipForPage(section)?.rows[record.ordinal-1])===alias.ownerMemberSHA;}catch{return live=false;}};
+  if(!owner||owner.role!=='native-extraction-source-items-only'||owner.sourceSHA!==record.sourceSHA||memberSHA(owner)!==alias.ownerMemberSHA||sectionHeading&&owner.geometrySHA!==alias.ownerGeometrySHA)return null;
+  let live=true;const current=()=>{try{return live=live&&doc.fileDigest===record.edition&&doc.sections[record.page-1]===section&&section.units[record.ordinal-1]===unit&&unit.orig===unit.text&&boundedSourceSHA256(unit.orig)===record.sourceSHA&&memberSHA(nativeItemOwnershipForPage(section)?.rows[record.ordinal-1])===alias.ownerMemberSHA&&(!sectionHeading||nativeItemOwnershipForPage(section)?.rows[record.ordinal-1]?.geometrySHA===alias.ownerGeometrySHA);}catch{return live=false;}};
   return current()?Object.freeze({contextSHA,reviewEvidenceSHA:boundedSourceSHA256(JSON.stringify([record.reviewEvidenceSHA,alias])),current,automaticStore:false,paintAuthority:false}):null;
  }catch{return null;}
 }

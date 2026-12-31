@@ -280,6 +280,14 @@ export async function verifyReviewedPairAppPublicFixture(root,{occurrenceOnly=fa
     if(r.edition==='fc1db5e63dbbd88707c247779d1a218aec441c8764069e7e9646553e3f3d0e1f'&&r.page===1&&[6,14,19].includes(r.ordinal)&&r.state==='typed-label-verified'){
      assert.notEqual(receipt.contextSHA,r.contextSHA);assert.equal(H(receipt.text),r.targetSHA);assert.ok(receipt.current());assert.equal(receipt.automaticStore,false);assert.equal(receipt.paintAuthority,false);if(r.ordinal===19){assert.equal(u.orig,'Time:');assert.match(receipt.text,/^時間\s*[:：]$/u);const {reproveContextBatchRelation}=await import('../src/reviewed-pair-app-bridge.mjs');assert.equal(await reproveContextBatchRelation(u.orig,r.targetSHA,terms,{...context,nativePageLines:['Time:']},r),null);}
     }
+    if(r.edition==='6b257c08507a149d252142216543f372a3c835b7af2f9fb9fba6625834a596e7'&&r.page===3&&r.ordinal===6&&r.role==='document-section-heading'){
+     const {proveCurrentClosedLabelAlias}=await import('../src/reviewed-current-closed-label-alias.mjs');
+     assert.equal(u.orig,'4.0 Cleaning Process');assert.equal(receipt.text,'4.0 清潔流程');assert.notEqual(receipt.contextSHA,r.contextSHA);
+     const proof=proveCurrentClosedLabelAlias(r,doc,u,receipt.contextSHA);assert.ok(proof?.current());assert.equal(proof.automaticStore,false);
+     assert.equal(proveCurrentClosedLabelAlias({...r,role:'complete-native-prose'},doc,u,receipt.contextSHA),null);
+     assert.equal(proveCurrentClosedLabelAlias(r,{...doc,fileDigest:'f'.repeat(64)},u,receipt.contextSHA),null);
+     assert.equal(proveCurrentClosedLabelAlias(r,doc,u,'0'.repeat(64)),null);
+    }
     const currentTargetSHA=currentReviewedLexicalTargetSHA(r),expectedTargetSHA=currentTargetSHA??r.targetSHA;
     if(r.page===1&&r.role==='vacuum-chamber-noun'&&['fc1db5e63dbbd88707c247779d1a218aec441c8764069e7e9646553e3f3d0e1f','40328dda117a2b4d8c16b962d95bfd19b814cace4ca0a4451d2b436721e4d00bb'].includes(r.edition)){assert.notEqual(receipt.contextSHA,r.contextSHA);assert.equal(receipt.text,'真空腔室：');}
     const draft=contextBatchDraft(receipt,u);assert.equal(H(draft.a.text),expectedTargetSHA);
