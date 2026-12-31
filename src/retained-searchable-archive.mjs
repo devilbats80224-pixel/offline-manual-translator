@@ -253,8 +253,20 @@ function readHistoricalRetainedSearchablePage(pack,page){
   return {body,images,rows,proofSHA:h(q),record:q,basePackageSHA:p.basePackageSHA};
  }catch{return null;}
 }
+function rebindRetainedSingletonOutline(pack,page,prior){
+ const r=visibleOutlineRebinds.find(x=>x.edition===pack?.rawSHA&&x.page===page&&h(x)==='b6872b512108abf934e7acf2f2106e09fb9df8d75201d156aaf359119930c2a5');
+ if(!r)return prior;
+ try{
+  const v=readExactAuthoredTailVariant(pack,page),i=r.ordinal,row=prior?.rows?.find(x=>x.rowId===i),b=r.prefixBox;
+  if(!prior||!v||prior.effectiveSourceVariant||r.schema!=='exact-retained-visible-outline-prefix-rebind-v1'||r.sourceOnly!==true||r.automaticStore!==false||r.paintAuthority!==false||r.saveAuthority!==false||prior.proofSHA!==r.oldProofSHA||prior.record.beforeSHA!==r.beforeSHA||prior.record.afterSHA!==r.afterSHA||h(pack.nativeSkeleton[page-1])!==r.historicalNativeSHA||h(v.section)!==r.effectiveNativeSHA||h(v.body)!==r.effectiveBodySHA||!hex(r.originalPrefixCropSHA)||r.originalPrefixCropSHA!==r.targetPrefixCropSHA||!r.retainedOriginalInk||!(r.inkPixels>0)||!box(b)||b[2]>prior.record.width||b[3]>prior.record.height||prior.rows.some(x=>!same(x.memberOrdinals,[x.rowId])||x.boxes.some(a=>a[0]<b[2]&&b[0]<a[2]&&a[1]<b[3]&&b[1]<a[3]))||prior.record.photos?.length||!row||row.source!==r.oldSource||row.translation!==r.oldTarget||prior.body.lines[i]!==r.oldSource||prior.body.result[i]!==r.oldTarget||r.source!==r.prefix+' '+r.oldSource||r.target!==r.prefix+' '+r.oldTarget||v.body.lines[i]!==r.source||v.body.lines.some((s,j)=>j!==i&&s!==prior.body.lines[j])||!printedNumericInvariant(r.source,r.target).exact||!conditionScreen(r.source,r.target))return null;
+  const body=structuredClone(prior.body);body.lines[i]=r.source;body.result[i]=r.target;
+  const rows=prior.rows.map(x=>x.rowId===i?{...x,source:r.source,translation:r.target,boxes:[b,...x.boxes]}:x);
+  const record={...prior.record,retainedOutlineRebind:r,effectiveTailArchive:{kind:'exact-current-authored-outline-local-archive-v1',effectiveBodySHA:r.effectiveBodySHA,effectiveNativeSHA:r.effectiveNativeSHA,historicalNativeSHA:r.historicalNativeSHA}};
+  return {...prior,body,rows,record,proofSHA:h(record),effectiveSourceVariant:v.section};
+ }catch{return null;}
+}
 export function readRetainedSearchablePage(pack,page){
- return applyInheritedLocalTerminologyCorrection(pack,page,readHistoricalRetainedSearchablePage(pack,page));
+ return rebindRetainedSingletonOutline(pack,page,applyInheritedLocalTerminologyCorrection(pack,page,readHistoricalRetainedSearchablePage(pack,page)));
 }
 export function readRetainedSearchableFrameProof(frame,pack){
  try{
