@@ -45,3 +45,14 @@ test('numbered authored emphasis maps only complete unique current control roles
  assert.equal(projectNumberedProcedureAuthoredStyles({source,target,runs:runs.map((x,i)=>i===2?{...x,text:'Servic'}:x)}),null);
  assert.equal(readOrdinaryNumberedProcedureSpans({source,target,roleProof:{roles:runs,current:()=>true}}),null);
 });
+
+test('word-wrapped verification uses the actual adjacent condition and preserves both printed bold control names',()=>{
+ const source='6.6.6 You can check if this step is working by going to Wafer and Monitor Handler. If',target='6.6.6 可以進入 晶圓（Wafer） → 搬送監視（Monitor Handler） 確認此步驟是否正常。如果';
+ const adjacent={source:'this step is working, numbers on each axis should be changing. When done, Completed Manual Home all Loader Axes will be displayed. Click on top banner to confirm.',target:'此步驟正常，各軸的數字應持續變動。完成時顯示 Completed Manual Home all Loader Axes（所有裝載器軸手動回原點已完成）。點選上方橫幅確認。'};
+ const r=(text,bold=false)=>({text,bold,italic:false,ink:'#000000'}),runs=[r('6.6.6 You can check if this step is working by going to '),r('Wafer',true),r(' and '),r('Monitor Handler',true),r('. If')];
+ const plan=projectNumberedProcedureAuthoredStyles({source,target,runs,adjacent});
+ assert.ok(plan);assert.deepEqual(plan.spans.map(v=>target.slice(v.start,v.end)),['晶圓（Wafer）','搬送監視（Monitor Handler）']);
+ assert.equal(projectNumberedProcedureAuthoredStyles({source,target,runs}),null);
+ assert.equal(projectNumberedProcedureAuthoredStyles({source,target,runs,adjacent:{...adjacent,source:'this step is not working.'}}),null);
+ assert.equal(projectNumberedProcedureAuthoredStyles({source,target:target.replace('Monitor Handler','Control Handler'),runs,adjacent}),null);
+});

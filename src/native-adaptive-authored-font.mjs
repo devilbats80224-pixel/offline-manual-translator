@@ -436,7 +436,7 @@ export function readOrdinaryExactRunInHeadingSpans({source,target,roleProof}={})
 // The current whole approved relation proves every translated word before
 // an independently selected authored bold run can claim its unique target
 // span. No arbitrary font reconstruction or generic native authority.
-export function projectNumberedProcedureAuthoredStyles({source,target,runs}={}){
+export function projectNumberedProcedureAuthoredStyles({source,target,runs,adjacent=null}={}){
  try{
   if(typeof source!=='string'||typeof target!=='string'||source.length>3000||target.length>3000||
      !Array.isArray(runs)||!runs.length||runs.some(r=>r.ink!=='#000000'||r.italic!==false||typeof r.bold!=='boolean'||typeof r.text!=='string')||
@@ -444,7 +444,8 @@ export function projectNumberedProcedureAuthoredStyles({source,target,runs}={}){
   const number=source.match(/^(\d+(?:\.\d+)+|\d+[.)])\s+/u);
   if(!number||!target.startsWith(number[1]+' '))return null;
   const reading=readPublisherEquipmentUiRelation(source,{});
-  if(!reading||projectRequiredTerminology(source,reading)!==target)return null;
+  const split=adjacent&&conditionScreen(source,target,adjacent)&&readPublisherEquipmentUiRelation(source,{next:adjacent.source})===target&&readPublisherEquipmentUiRelation(adjacent.source,{prev:source})===adjacent.target;
+  if((!reading||projectRequiredTerminology(source,reading)!==target)&&!split)return null;
   const joined=runs.map(r=>r.text).join(''),bold=runs.flatMap(r=>Array.from({length:r.text.length},()=>r.bold));let at=0,start=-1,end=-1;const ranges=[];
   for(let i=0;i<source.length;i++){
    if(/\s/u.test(source[i]))continue;
@@ -478,10 +479,10 @@ export function projectNumberedProcedureAuthoredStyles({source,target,runs}={}){
   return Object.freeze({baseStyle:Object.freeze({bold:false,italic:false,ink:'#000000'}),spans:Object.freeze(spans)});
  }catch{return null;}
 }
-export function readOrdinaryNumberedProcedureSpans({source,target,roleProof}={}){
+export function readOrdinaryNumberedProcedureSpans({source,target,roleProof,adjacent=null}={}){
  try{
   if(!ordinaryAuthoredInkProofs.has(roleProof)||!roleProof.current())return null;
-  const plan=projectNumberedProcedureAuthoredStyles({source,target,runs:roleProof.roles});
+  const plan=projectNumberedProcedureAuthoredStyles({source,target,runs:roleProof.roles,adjacent});
   return plan&&roleProof.current()?Object.freeze({...plan,current:roleProof.current,sourceOnly:true,visualDraftOnly:true,paintAuthority:false,saveAuthority:false}):null;
  }catch{return null;}
 }

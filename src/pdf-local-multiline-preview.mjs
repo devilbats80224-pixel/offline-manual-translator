@@ -403,7 +403,7 @@ export async function prepareNativeLocalMultilinePreview({unit,committedTarget=u
    const m=marks[0],indices=m.showIndices??[m.showIndex],rs=indices.map(id=>ordinaryRoleProof.roles.find(r=>r.index===id));
    return rs.length>0&&rs.every(r=>r?.bold===true&&r.ink==='#000000')&&rs.map(r=>r.text).join('')===figureIdentifier&&m.sourceSpanSHA===boundedSourceSHA256(figureIdentifier)&&m.sourceOnly===true&&m.paintAuthority===false;
   })();
-  const numbered=marks.length===0&&ordinaryRoleProof&&readOrdinaryNumberedProcedureSpans({source:orig,target:translated,roleProof:ordinaryRoleProof});
+  const numbered=marks.length===0&&ordinaryRoleProof&&readOrdinaryNumberedProcedureSpans({source:orig,target:translated,roleProof:ordinaryRoleProof,adjacent});
   const exactMixed=numbered||(ordinaryRoleProof&&(marks.length===0||markedFigure)&&readOrdinaryExactSkuInkSpans({source:orig,target:translated,roleProof:ordinaryRoleProof}));
   const flexible=!exactMixed&&!trailingUrl&&ordinaryScene&&membership?.current()&&ordinaryRoleProof&&readOrdinaryFlexibleAuthoredSpans({source:orig,target:translated,roleProof:ordinaryRoleProof});
   const mixed=exactMixed||flexible;
