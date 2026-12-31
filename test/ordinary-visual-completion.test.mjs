@@ -150,3 +150,26 @@ test('a successfully repaired current page never treats a skipped history read a
  let reads=0;const frame={current:()=>true};assert.equal(await run(2,{read:async()=>{reads++;return frame}},5,()=>true),'continue-paint');assert.equal(reads,0);
  assert.equal(await run(0,{read:async()=>{reads++;return frame}},5,()=>true),frame);assert.equal(reads,1);
 });
+
+test('the actual TEOS7 split wafer-process run instruction cannot approve food recipe meaning and is corrected together',async()=>{
+ const {ordinaryRequiredBodyRepairPlan}=await import('../src/ordinary-visual-completion.mjs'),{parseGlossary,glossarySeed}=await import('../src/core.mjs'),{translationIssues}=await import('../src/translation-quality.mjs'),{readPublisherEquipmentUiRelation,readPublisherClosedMaintenanceProcedure}=await import('../src/publisher-equipment-ui-relations.mjs'),{default:packs}=await import('../src/public-draft-result-pack.json',{with:{type:'json'}});
+ const raw=packs.find(p=>p.id==='amat-p5000-rit-teos').body[6],i=raw.lines.findIndex(s=>s.includes('6.11.8 Select System and Control System. Under Wafer Process'));assert.ok(i>=0);
+ const first=raw.lines[i],second=raw.lines[i+1],old=['6.11.8 選擇系統與控制系統。在 晶圓 進程下,選擇「在您旁邊執行」。','執行此流程的食譜。等待流程完成。'];
+ const body={...raw,result:raw.result.slice(),unresolved:raw.unresolved.slice()};body.result[i]=old[0];body.result[i+1]=old[1];body.unresolved[i]=body.unresolved[i+1]=false;
+ assert.ok(translationIssues(second,old[1],true).includes('process-recipe-food-sense'));
+ assert.ok(!translationIssues('Use a recipe for soup.', '使用湯的食譜。').includes('process-recipe-food-sense'));
+ const plan=ordinaryRequiredBodyRepairPlan({body,terms:parseGlossary(glossarySeed)}).filter(r=>r.ordinal===i||r.ordinal===i+1);
+ assert.deepEqual(plan.map(r=>r.ordinal),[i,i+1]);assert.ok(plan.every(r=>r.atomicGroup?.join()===String([i,i+1])));
+ assert.match(plan.map(r=>r.target).join(''),/晶圓製程.*配方.*執行.*等待製程完成/u);
+ assert.equal(readPublisherEquipmentUiRelation(first,{next:second}),plan[0].target);assert.equal(readPublisherEquipmentUiRelation(second,{prev:first}),plan[1].target);
+ assert.equal(readPublisherClosedMaintenanceProcedure(first+' '+second),plan.map(r=>r.target).join(''));
+});
+
+test('actual remaining Fo22 caption and Fo33 sealing ring direction share source-qualified repairs, not whole-page retranslations',async()=>{
+ const {ordinaryRequiredBodyRepairPlan}=await import('../src/ordinary-visual-completion.mjs'),{parseGlossary,glossarySeed}=await import('../src/core.mjs'),{translationIssues}=await import('../src/translation-quality.mjs'),{default:packs}=await import('../src/public-draft-result-pack.json',{with:{type:'json'}}),terms=parseGlossary(glossarySeed);
+ const f22=packs.find(p=>p.id==='foamtec-22').body[1],i=f22.lines.indexOf('Fig 2: Standard fab wipes soaked with DI');assert.ok(i>=0);
+ const pair=ordinaryRequiredBodyRepairPlan({body:f22,terms}).filter(x=>x.ordinal===i||x.ordinal===i+1);assert.deepEqual(pair.map(x=>x.ordinal),[i,i+1]);assert.match(pair.map(x=>x.target).join(''),/廠內標準擦拭布.*去離子水浸濕/u);
+ const f33=packs.find(p=>p.id==='foamtec-33').body[1],n=f33.lines.indexOf('Fig 3: Sealing ring pin retracted');assert.ok(n>=0);
+ assert.ok(translationIssues(f33.lines[n],f33.result[n],true).includes('pin-direction-reversal'));const r=ordinaryRequiredBodyRepairPlan({body:f33,terms}).find(x=>x.ordinal===n);assert.match(r.target,/密封環銷.*縮回/u);
+ assert.ok(!translationIssues('The guide pin is retracted.','導引銷已縮回。',true).includes('pin-direction-reversal'));
+});

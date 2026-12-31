@@ -1,3 +1,4 @@
+import {readPublisherWaferProcessRunPair} from './publisher-equipment-ui-relations.mjs';
 import {isOrdinaryAdjacentArtworkStage} from './ordinary-adjacent-wordmark-visual.mjs';
 import {currentNativeRaisedCelsiusLiteral} from './native-raised-degree-groups.mjs';
 import {readVerifiedInstalledVisualArchive} from './reviewed-results-pack.mjs';
@@ -62,12 +63,22 @@ export function ordinaryRequiredBodyRepairPlan({body,terms,blocked=()=>false}={}
   // retained in the first owner's reading; actual visual reflow remains
   // free to choose line breaks and preserve the native authored link.
   for(const [i,source] of body.lines.entries()){
-   const m=typeof source==='string'&&source.match(/^Fig (\d+): Dampen (HT\d+[A-Z]?) UltraSOLV® Sponge in DI$/u);
-   if(!m||body.lines[i+1]!=='water'||body.unresolved[i]!==false||body.unresolved[i+1]!==false||body.result[i]!=='圖 '+m[1]+'：用去離子水沾濕 '+m[2]+' UltraSOLV® 無塵清潔海綿。'||body.result[i+1]!=='水'||blocked(source,i)||blocked('water',i+1))continue;
-   const full=source+' water',target=['圖 '+m[1]+'：將 '+m[2]+' UltraSOLV® 無塵清潔海綿以去離子','水沾濕。'];
+   const m=typeof source==='string'&&source.match(/^Fig (\d+): Dampen (HT\d+[A-Z]?) UltraSOLV® Sponge in DI$/u),wipes=typeof source==='string'&&source.match(/^Fig (\d+): Standard fab wipes soaked with DI$/u);
+   const old=m?'圖 '+m[1]+'：用去離子水沾濕 '+m[2]+' UltraSOLV® 無塵清潔海綿。':wipes?'圖 '+wipes[1]+'：以去離子水浸濕的廠內標準擦拭布。':null;
+   if(!old||body.lines[i+1]!=='water'||body.unresolved[i]!==false||body.unresolved[i+1]!==false||body.result[i]!==old||body.result[i+1]!=='水'||blocked(source,i)||blocked('water',i+1))continue;
+   const full=source+' water',target=m?['圖 '+m[1]+'：將 '+m[2]+' UltraSOLV® 無塵清潔海綿以去離子','水沾濕。']:['圖 '+wipes[1]+'：廠內標準擦拭布以去離子','水浸濕。'];
    if(terms.userKeys instanceof Set&&[...terms.userKeys].some(k=>typeof k==='string'&&k.trim()&&full.toLowerCase().includes(k.trim().toLowerCase())))continue;
    if(!printedNumericInvariant(full,target.join('')).exact||translationIssues(full,target.join(''),true).length||!conditionScreen(full,target.join('')))continue;
    const atomicGroup=Object.freeze([i,i+1]);for(const [part,n] of atomicGroup.entries()){grouped.add(n);changes.push(Object.freeze({ordinal:n,source:body.lines[n],oldTarget:body.result[n],target:target[part],atomicGroup}));}
+  }
+  for(const [i,source] of body.lines.entries()){
+   if(grouped.has(i)||grouped.has(i+1)||body.unresolved[i]!==false||body.unresolved[i+1]!==false)continue;
+   const tail=body.lines[i+1],pair=readPublisherWaferProcessRunPair(source,tail);
+   if(!pair||typeof body.result[i]!=='string'||typeof body.result[i+1]!=='string'||!translationIssues(tail,body.result[i+1],true).includes('process-recipe-food-sense')||blocked(source,i)||blocked(tail,i+1))continue;
+   const full=source+' '+tail;
+   if(terms.userKeys instanceof Set&&[...terms.userKeys].some(k=>typeof k==='string'&&k.trim()&&full.toLowerCase().includes(k.trim().toLowerCase())))continue;
+   if(!printedNumericInvariant(full,pair.join('')).exact||translationIssues(full,pair.join(''),true).length||!conditionScreen(full,pair.join('')))continue;
+   const atomicGroup=Object.freeze([i,i+1]);for(const [part,n] of atomicGroup.entries()){grouped.add(n);changes.push(Object.freeze({ordinal:n,source:body.lines[n],oldTarget:body.result[n],target:pair[part],atomicGroup}));}
   }
   for(const [ordinal,source] of body.lines.entries()){if(grouped.has(ordinal))continue;const oldTarget=body.result[ordinal];if(body.unresolved[ordinal]!==false||typeof source!=='string'||typeof oldTarget!=='string'||!/\p{Script=Han}/u.test(oldTarget))continue;
    const target=projectRequiredTerminology(source,oldTarget,terms,{nativePageLines:body.lines,retainHeldReading:true});if(typeof target!=='string'||currentRequiredReadingEquivalent(source,oldTarget,target,terms)||!/\p{Script=Han}/u.test(target)||blocked(source,ordinal)||!printedNumericInvariant(source,target).exact||!conditionScreen(source,target)||translationIssues(source,target,true).some(i=>!translationIssues(source,oldTarget,true).includes(i)))continue;changes.push(Object.freeze({ordinal,source,oldTarget,target}));

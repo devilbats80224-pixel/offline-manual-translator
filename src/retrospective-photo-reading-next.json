@@ -863,6 +863,158 @@
           "actualInteriorChangedPixels": 0
         }
       ]
+    },
+    {
+      "id": "foamtec-33",
+      "page": 2,
+      "edition": "59d42b5af1b75860e635233d988bef6182cba92b07302a07b9a68f3d7009244a",
+      "sourceBytes": 776523,
+      "pageCount": 13,
+      "view": [
+        0,
+        0,
+        612,
+        792
+      ],
+      "rotation": 0,
+      "originalPNGSHA": "113d5a8d2567b329d13d0ea89aa41cc1f05e4135256e0fd1ab994cfb4db21f27",
+      "actualOutputPNGSHA": "33653e7632974b1bbb3f819767fc5a131acd1c35029701f0eb9193b4e368f2f5",
+      "objects": [
+        {
+          "operatorIndex": 357,
+          "ref": "5R",
+          "width": 417,
+          "height": 70,
+          "box": [
+            40.62,
+            205.5,
+            240.829,
+            238.62
+          ],
+          "rgbaSHA": "125176b1fd1b4747746daae2f7f56ea1f5a211b08b2e5ac6a2f95aa8a2ff605a",
+          "opaque": true,
+          "nonOpaquePixels": 0,
+          "disposition": "equipment-photo-distant-unreadable-background-preserve",
+          "actualInteriorComparedPixels": 13365,
+          "actualInteriorChangedPixels": 0
+        },
+        {
+          "operatorIndex": 362,
+          "ref": "6R",
+          "width": 417,
+          "height": 70,
+          "box": [
+            40.62,
+            172.38,
+            240.829,
+            205.5
+          ],
+          "rgbaSHA": "fe9c47cd681e30e89471f8de90a84845c8914a2b8fe16cce0d264167ab018c07",
+          "opaque": true,
+          "nonOpaquePixels": 0,
+          "disposition": "equipment-photo-distant-unreadable-background-preserve",
+          "actualInteriorComparedPixels": 13068,
+          "actualInteriorChangedPixels": 0
+        },
+        {
+          "operatorIndex": 367,
+          "ref": "7R",
+          "width": 417,
+          "height": 70,
+          "box": [
+            40.62,
+            139.26,
+            240.829,
+            172.38
+          ],
+          "rgbaSHA": "911a847f1c05b6732ec81daa2afabecade1fc4d6cf1498b3f92d0d2bf9bf678f",
+          "opaque": true,
+          "nonOpaquePixels": 0,
+          "disposition": "equipment-photo-distant-unreadable-background-preserve",
+          "actualInteriorComparedPixels": 13068,
+          "actualInteriorChangedPixels": 0
+        },
+        {
+          "operatorIndex": 372,
+          "ref": "8R",
+          "width": 417,
+          "height": 70,
+          "box": [
+            40.62,
+            106.14,
+            240.829,
+            139.26
+          ],
+          "rgbaSHA": "07660b0cf08bcb08e0d83aaad5d474e3681bb5020c0e58534f3f4dc19d8595fe",
+          "opaque": true,
+          "nonOpaquePixels": 0,
+          "disposition": "equipment-photo-distant-unreadable-background-preserve",
+          "actualInteriorComparedPixels": 13068,
+          "actualInteriorChangedPixels": 0
+        },
+        {
+          "operatorIndex": 377,
+          "ref": "9R",
+          "width": 417,
+          "height": 69,
+          "box": [
+            40.62,
+            73.02,
+            240.829,
+            106.13999999999999
+          ],
+          "rgbaSHA": "9a8b82ac02b0fbe624eff2168f7870e3fa4245175269c343bde1f8cc2adf54df",
+          "opaque": true,
+          "nonOpaquePixels": 0,
+          "disposition": "equipment-photo-distant-unreadable-background-preserve",
+          "actualInteriorComparedPixels": 13068,
+          "actualInteriorChangedPixels": 0
+        },
+        {
+          "operatorIndex": 461,
+          "ref": "10R",
+          "width": 316,
+          "height": 352,
+          "box": [
+            372.48,
+            73.02,
+            573.3,
+            238.62
+          ],
+          "rgbaSHA": "160f8c348fe25ac0486c69cab642921f3c277b60d9e9c7cdb1a9ec82cf80a12c",
+          "opaque": true,
+          "nonOpaquePixels": 0,
+          "disposition": "equipment-photo-distant-unreadable-background-preserve",
+          "actualInteriorComparedPixels": 73010,
+          "actualInteriorChangedPixels": 0
+        },
+        {
+          "operatorIndex": 511,
+          "ref": "4R",
+          "width": 640,
+          "height": 480,
+          "box": [
+            290.7,
+            333.42,
+            506.88,
+            499.02
+          ],
+          "rgbaSHA": "42ec7fdc01146b6f71208cf2cbed28c7c190620c8c08e992faf41ef09c8cb83d",
+          "opaque": true,
+          "nonOpaquePixels": 0,
+          "disposition": "equipment-photo-distant-unreadable-background-preserve",
+          "actualInteriorComparedPixels": 78890,
+          "actualInteriorChangedPixels": 0
+        }
+      ],
+      "sourceOnly": true,
+      "semanticApproved": false,
+      "paintAuthority": false,
+      "saveAuthority": false,
+      "semanticHeldBodyOrdinals": [
+        10,
+        18
+      ]
     }
   ]
 }

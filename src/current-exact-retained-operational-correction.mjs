@@ -14,6 +14,10 @@ const etchSource=/\b(?:remove\b[^.;!?]{1,160}\bChamber\s+from|placing\s+back\s+i
 // pages. The fragmented emphasis rows stay exact and preserve their joint meaning;
 // the step/caption use the same unambiguous retract, not extend/retract.
 const exactRetrospective=new Map([
+ ['Fig 3: Sealing ring pin retracted',['圖 3：密封環針伸縮','圖 3：密封環銷已縮回。',/\b(?:sealing ring|pin|retract)\b/iu]],
+ ['Fig 2: Sealing ring pin extended',['圖 2：密封環針延伸','圖 2：密封環銷已伸出。',/\b(?:sealing ring|pin|extend)\b/iu]],
+ ['Must perform Foamtec International’s LAM Metal ETCH Chamber Cleaning Technique to ensure the Metal ETCH Chamber does not contaminate the VAT valve',['必須採用 Foamtec International 的 LAM 金屬蝕刻腔室清潔技術，以確保金屬蝕刻腔室不會污染 VAT 閥門。','必須採用豐美國際（Foamtec International）的 LAM 金屬蝕刻腔室清潔技術，以確保金屬蝕刻腔室不會污染 VAT 閥門。',/\b(?:Foamtec|chamber)\b/iu]],
+
  ["Using 100% IPA (DI water optional), dampen the HT5790S MiraWIPES® and perform a THOROUGH AND EFFECTIVELY WIPEDOWN of the HDP Chamber",["使用 100% IPA（也可選用去離子水）沾濕 HT5790S MiraWIPES® 高纖無塵布，徹底且有效地擦拭 HDP 腔室。","使用 100% 異丙醇（IPA）（也可選用去離子水）沾濕 HT5790S MiraWIPES® 高纖無塵布，徹底且有效地擦拭 HDP 腔室。",/\b(?:IPA|chamber|MiraWIPES|wipe)\b/iu]],
  ["Ensure to wipe down all o-ring grooves, pump ports, slit valves and spare parts placed back into the HDP Chamber using additional HT5790S MiraWIPES®",["務必使用額外的 HT5790S MiraWIPES® 高纖無塵布，擦拭 HDP Chamber 內所有 O-ring 溝槽、抽氣口及狹縫閥，以及所有放回 Chamber 的備用零件。","務必使用額外的 HT5790S MiraWIPES® 高纖無塵布，擦拭 HDP 腔室內所有 O-ring 溝槽、抽氣口及狹縫閥，以及所有放回腔室的備用零件。",/\b(?:chamber|MiraWIPES|wipe|O-ring)\b/iu]],
  ["Plastic bag inside basket",["裡面的塑膠袋","籃子內的塑膠袋",/\b(?:plastic bag|basket)\b/iu]],

@@ -63,7 +63,17 @@ export function readReticleUnloadUiWhole(lines,index){
  if(heading!=='Loading the Reticles'||!m||lines.filter(x=>x===source).length!==1||!nextReticleStep(m[1],following))return null;
  return m[1]+' 若要從機台取出光罩匣，從畫面上方選取'+label(m[2])+'，'+reticleExchange(m[3],m[4],m[5]);
 }
+// Keep the source's complete operation and its parameter-recipe relation
+// together, including when the English sentence spans two native owners.
+export function readPublisherWaferProcessRunPair(first,second){
+ const m=typeof first==='string'&&first.match(/^(\d+(?:\.\d+)+) Select System and Control System\. Under Wafer Process select Run next to your$/u);
+ if(!m||second!=='recipe to run the process. Wait for the process to complete.')return null;
+ return Object.freeze([m[1]+' 選取系統（System）與系統控制（Control System）。在晶圓製程（Wafer Process）中，','選取你的配方旁的執行（Run），開始製程。等待製程完成。']);
+}
 export function readPublisherEquipmentUiRelation(t,ctx){
+ const recipeRun=readPublisherWaferProcessRunPair(t,ctx?.next);if(recipeRun)return recipeRun[0];
+ const recipeRunTail=readPublisherWaferProcessRunPair(ctx?.prev,t);if(recipeRunTail)return recipeRunTail[1];
+
  if(ctx){
   const shutdown=t.match(/^(\d+(?:\.\d+)+) Shutdown$/u);
   if(shutdown&&ctx.next?.startsWith(shutdown[1]+'.1 Go to Service, Vacuum Service'))return shutdown[1]+' 停機';
@@ -140,6 +150,8 @@ export function readPublisherEquipmentUiRelation(t,ctx){
 // never resolve an incomplete clause or a competing menu label as a whole.
 export function readPublisherClosedMaintenanceProcedure(source){
  if(typeof source!=='string')return null;
+ const split=source.match(/^(.+ next to your) (recipe to run the process\. Wait for the process to complete\.)$/u);
+ if(split){const pair=readPublisherWaferProcessRunPair(split[1],split[2]);if(pair)return pair.join('');}
  const m=source.trim().match(/^(\d+(?:\.\d+)+)\s+(.+)$/u);if(!m)return null;
  const [_,step,t]=m,prefix=step+' ';
  if(/^Contamination - Process only clean wafers in the system\. No photoresist, gold or copper\. If you are not sure about a wafer please ask a staff member\.$/u.test(t))return prefix+'污染：在系統中僅能處理乾淨的晶圓。禁止光阻、金或銅。若不確定晶圓狀況，請詢問工作人員。';
@@ -160,6 +172,8 @@ export function readPublisherClosedFigureCaption(source){
  if(typeof source!=='string')return null;
  const wet=source.match(/^Fig (\d+): Dampen (HT\d+[A-Z]?) UltraSOLV® Sponge in DI water$/u);
  if(wet)return '圖 '+wet[1]+'：以去離子水沾濕 '+wet[2]+' UltraSOLV® 無塵清潔海綿。';
+ const wipes=source.match(/^Fig (\d+): Standard fab wipes soaked with DI water$/u);
+ if(wipes)return '圖 '+wipes[1]+'：廠內標準擦拭布以去離子水浸濕。';
  const attached=source.match(/^Fig (\d+) & (\d+): (FT\d+) handle w\/(\d+Grit) Diamond ScrubTIP® attached$/u);
  if(attached)return '圖 '+attached[1]+'、'+attached[2]+'：'+attached[3]+' 握柄已裝上 '+attached[4]+' Diamond ScrubTIP®（鑽石研磨頭）。';
  return null;
