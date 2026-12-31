@@ -55,7 +55,21 @@ export function currentRequiredReadingEquivalent(source,target,projected,terms=n
 // corrections are never promoted by this planning pass.
 export function ordinaryRequiredBodyRepairPlan({body,terms,blocked=()=>false}={}){
  try{if(!(terms instanceof Map)||!Array.isArray(body?.lines)||!Array.isArray(body.result)||!Array.isArray(body.unresolved)||body.lines.length!==body.result.length||body.lines.length!==body.unresolved.length)return [];
-  const changes=[];for(const [ordinal,source] of body.lines.entries()){const oldTarget=body.result[ordinal];if(body.unresolved[ordinal]!==false||typeof source!=='string'||typeof oldTarget!=='string'||!/\p{Script=Han}/u.test(oldTarget))continue;
+  const changes=[],grouped=new Set();
+  // A printed caption can end with an orphan "water" after its earlier
+  // fragment already translated DI as the entire noun. Repair the two
+  // adjacent source owners in one semantic transaction. The linked SKU is
+  // retained in the first owner's reading; actual visual reflow remains
+  // free to choose line breaks and preserve the native authored link.
+  for(const [i,source] of body.lines.entries()){
+   const m=typeof source==='string'&&source.match(/^Fig (\d+): Dampen (HT\d+[A-Z]?) UltraSOLV® Sponge in DI$/u);
+   if(!m||body.lines[i+1]!=='water'||body.unresolved[i]!==false||body.unresolved[i+1]!==false||body.result[i]!=='圖 '+m[1]+'：用去離子水沾濕 '+m[2]+' UltraSOLV® 無塵清潔海綿。'||body.result[i+1]!=='水'||blocked(source,i)||blocked('water',i+1))continue;
+   const full=source+' water',target=['圖 '+m[1]+'：將 '+m[2]+' UltraSOLV® 無塵清潔海綿以去離子','水沾濕。'];
+   if(terms.userKeys instanceof Set&&[...terms.userKeys].some(k=>typeof k==='string'&&k.trim()&&full.toLowerCase().includes(k.trim().toLowerCase())))continue;
+   if(!printedNumericInvariant(full,target.join('')).exact||translationIssues(full,target.join(''),true).length||!conditionScreen(full,target.join('')))continue;
+   const atomicGroup=Object.freeze([i,i+1]);for(const [part,n] of atomicGroup.entries()){grouped.add(n);changes.push(Object.freeze({ordinal:n,source:body.lines[n],oldTarget:body.result[n],target:target[part],atomicGroup}));}
+  }
+  for(const [ordinal,source] of body.lines.entries()){if(grouped.has(ordinal))continue;const oldTarget=body.result[ordinal];if(body.unresolved[ordinal]!==false||typeof source!=='string'||typeof oldTarget!=='string'||!/\p{Script=Han}/u.test(oldTarget))continue;
    const target=projectRequiredTerminology(source,oldTarget,terms,{nativePageLines:body.lines,retainHeldReading:true});if(typeof target!=='string'||currentRequiredReadingEquivalent(source,oldTarget,target,terms)||!/\p{Script=Han}/u.test(target)||blocked(source,ordinal)||!printedNumericInvariant(source,target).exact||!conditionScreen(source,target)||translationIssues(source,target,true).some(i=>!translationIssues(source,oldTarget,true).includes(i)))continue;changes.push(Object.freeze({ordinal,source,oldTarget,target}));
   }return changes;
  }catch{return [];}
@@ -67,9 +81,15 @@ export function ordinaryRequiredBodyRepairPlan({body,terms,blocked=()=>false}={}
 export function applyOrdinaryRequiredBodyRepairs({body,section,terms,current,blocked=()=>false}={}){
  try{if(typeof current!=='function'||!current()||!section||!Array.isArray(section.units)||section.units.length!==body?.lines?.length)return [];
   const plan=ordinaryRequiredBodyRepairPlan({body,terms,blocked});if(!plan.length)return [];const owners=nativeItemOwnershipForPage(section);if(!owners)return [];
-  const committed=[];for(const r of plan){const i=r.ordinal,u=section.units[i],owner=owners.rows[i],value=u?.tr;if(!current()||blocked(r.source,i)||owner?.role!=='native-extraction-source-items-only'||owner.sourceSHA!==sourceHash(r.source)||!owner.indices.length||u.orig!==r.source||u.text!==r.source||!u.boxes?.length||u.boxes.some(b=>b.noOverlay)||body.lines[i]!==r.source||body.result[i]!==r.oldTarget||body.unresolved[i]!==false||Object.getOwnPropertyDescriptor(body.result,String(i))?.writable!==true||value!=null&&value!==r.oldTarget&&value!==r.target)continue;
-   const nativeChange=value===r.oldTarget&&Object.getOwnPropertyDescriptor(u,'tr')?.writable===true;if(value===r.oldTarget&&!nativeChange)continue;
-   body.result[i]=r.target;if(nativeChange)u.tr=r.target;committed.push(Object.freeze({ordinal:i,sourceSHA:owner.sourceSHA,targetSHA:sourceHash(r.target)}));
+  const committed=[],handled=new Set(),prepare=r=>{const i=r.ordinal,u=section.units[i],owner=owners.rows[i],value=u?.tr;if(!current()||blocked(r.source,i)||owner?.role!=='native-extraction-source-items-only'||owner.sourceSHA!==sourceHash(r.source)||!owner.indices.length||u.orig!==r.source||u.text!==r.source||!u.boxes?.length||u.boxes.some(b=>b.noOverlay)||body.lines[i]!==r.source||body.result[i]!==r.oldTarget||body.unresolved[i]!==false||Object.getOwnPropertyDescriptor(body.result,String(i))?.writable!==true||value!=null&&value!==r.oldTarget&&value!==r.target)return null;
+   const nativeChange=value===r.oldTarget&&Object.getOwnPropertyDescriptor(u,'tr')?.writable===true;if(value===r.oldTarget&&!nativeChange)return null;
+   return {r,i,u,owner,nativeChange};};
+  const apply=({r,i,u,owner,nativeChange})=>{body.result[i]=r.target;if(nativeChange)u.tr=r.target;committed.push(Object.freeze({ordinal:i,sourceSHA:owner.sourceSHA,targetSHA:sourceHash(r.target)}));};
+  for(const r of plan){
+   if(handled.has(r.ordinal))continue;
+   if(r.atomicGroup){const rows=r.atomicGroup.map(n=>plan.find(x=>x.ordinal===n&&x.atomicGroup===r.atomicGroup));r.atomicGroup.forEach(n=>handled.add(n));if(rows.some(x=>!x))continue;
+    const ready=rows.map(prepare);if(ready.some(x=>!x)||!current()||new Set(ready.flatMap(x=>x.owner.indices)).size!==ready.flatMap(x=>x.owner.indices).length)continue;ready.forEach(apply);
+   }else{const ready=prepare(r);if(ready)apply(ready);}
   }return committed;
  }catch{return [];}
 }

@@ -133,3 +133,13 @@ test('a source-qualified required whole caption with already translated fragment
  const placed={...frame,rows:[{rowId:0,source:g.source,translation:target,memberOrdinals:[0,1],boxes:[[1,1,40,40]]}]};
  assert.deepEqual(inspectOrdinaryVisualPage({page:1,frame:placed,body:{...body,result:[target,'']},image,requiredWholeGroups:[g]}).evidence.bodyRequiredReadingCorrections,[]);
 });
+
+test('a linked caption split at DI water replaces both old duplicate fragments as one source-bound reading, without changing printed model or neighboring rows',async()=>{
+ const {ordinaryRequiredBodyRepairPlan}=await import('../src/ordinary-visual-completion.mjs'),{parseGlossary,glossarySeed}=await import('../src/core.mjs'),{default:packs}=await import('../src/public-draft-result-pack.json',{with:{type:'json'}});
+ const raw=packs.find(p=>p.id==='foamtec-33').body[4],body={...raw,result:raw.result.slice(),unresolved:raw.unresolved.slice()},terms=parseGlossary(glossarySeed);
+ const plan=ordinaryRequiredBodyRepairPlan({body,terms}),pair=plan.filter(r=>r.ordinal===10||r.ordinal===11);assert.deepEqual(pair.map(r=>r.ordinal),[10,11]);assert.ok(pair.every(r=>r.atomicGroup?.join()==='10,11'));
+ const whole=pair.map(r=>r.target).join('');assert.match(whole,/圖 13.*HT4754.*UltraSOLV®.*去離子水沾濕/u);assert.equal((whole.match(/去離子水/gu)??[]).length,1);
+ assert.equal(ordinaryRequiredBodyRepairPlan({body,terms,blocked:(_s,i)=>i===11}).some(r=>r.atomicGroup),false);
+ const changed={...body,result:body.result.slice()};changed.result[11]='使用者指定';assert.equal(ordinaryRequiredBodyRepairPlan({body:changed,terms}).some(r=>r.atomicGroup),false);
+ assert.equal(body.result[10],raw.result[10]);assert.equal(body.result[11],raw.result[11]);
+});
