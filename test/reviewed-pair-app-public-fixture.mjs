@@ -327,7 +327,7 @@ export async function verifyReviewedPairAppPublicFixture(root,{occurrenceOnly=fa
       assert.equal(receipt.current(),false);newApprovedNegatives++;
       // The original live proof is sticky-revoked after observed source drift;
       // a fresh exact current occurrence (same source, no prior cache) can reprove.
-      const renewed=await prepareContextBatchPage(index,args);assert.ok(renewed.get(u)?.current());assert.equal(H(renewed.get(u).text),r.targetSHA);receipts.set(u,renewed.get(u));
+      const renewed=await prepareContextBatchPage(index,args);assert.ok(renewed.get(u)?.current(),'restored source relation must reprove '+r.edition.slice(0,8)+':'+r.page+':'+r.ordinal+':'+r.state);assert.equal(H(renewed.get(u).text),r.targetSHA);receipts.set(u,renewed.get(u));
      }
      if(approvedCompleteHits<=2){
       const placed=approvedCompleteHits===1,oldTr=u.tr;let running=true,policy=true;

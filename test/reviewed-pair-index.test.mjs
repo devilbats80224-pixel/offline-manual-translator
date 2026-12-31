@@ -160,7 +160,7 @@ test('one exact native source artifact retains independent current targets, poli
  for(let i=0;i<100;i++)assert.equal(second.current(),true);
  assert.deepEqual([sourceCaptures,geometryCaptures,scopeReads,profileReads,oldCurrentReads],[1,1,1,1,1]);
  firstLive=false;assert.equal(first.current(),false);assert.equal(second.current(),true);firstLive=true;assert.equal(first.current(),false);
- const original=d.sections[0].units[0].text;d.sections[0].units[0].text='drift';assert.equal(second.current(),false);d.sections[0].units[0].text=original;assert.equal(second.current(),false);assert.equal(capture(d,{current:()=>true}),null);
+ const original=d.sections[0].units[0].text;d.sections[0].units[0].text='drift';assert.equal(second.current(),false);assert.equal(capture(d,{current:()=>true}),null);d.sections[0].units[0].text=original;assert.equal(second.current(),false);const renewed=capture(d,{current:()=>true});assert.ok(renewed?.current());assert.equal(second.current(),false);assert.equal(documents.get(renewed).hashes,documents.get(second).hashes);d.sections[0].units[1]={...u};assert.equal(renewed.current(),false);assert.equal(capture(d,{current:()=>true}),null);d.sections[0].units[1]=u;const again=capture(d,{current:()=>true});assert.ok(again?.current());assert.equal(renewed.current(),false);assert.equal(second.current(),false);
  const foreign=make();assert.ok(capture(foreign,{current:()=>true}));assert.equal(sourceCaptures,2);
  const unsupported=make();const renderer=unsupported.renderComparison;delete unsupported.renderComparison;Object.setPrototypeOf(unsupported,{renderComparison:renderer});assert.ok(capture(unsupported,{current:()=>true}));assert.ok(capture(unsupported,{current:()=>true}));assert.equal(sourceCaptures,4);
 });

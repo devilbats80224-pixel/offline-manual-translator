@@ -117,7 +117,17 @@ export async function reviewedStructuralRoleSHA({role:sourceRole,sourceSHA}={}){
 // Per-lookup policy and actual mutable target rows remain separate.
 function reviewedPairSourceSnapshot(document){
  try{
-  const prior=reviewedSourceSnapshots.get(document);if(prior)return prior.sourceLive()?prior:null;
+  const prior=reviewedSourceSnapshots.get(document);
+  if(prior){
+   if(prior.sourceLive())return prior;
+   // Revoked receipts remain permanently revoked. A fresh receipt is
+   // permitted only after the *entire original sealed graph* (same exact
+   // objects, fields, order and geometry) matches again. No new snapshot of
+   // changed content is admitted, and no source hashes are recomputed.
+   if(!prior.originalSourceCurrent())return null;
+   let valid=true;const sourceLive=()=>valid=valid&&prior.originalSourceCurrent();
+   const renewed={...prior,sourceLive};reviewedSourceSnapshots.set(document,renewed);return renewed;
+  }
   const sections=document.sections,renderer=document.renderComparison,edition=document.fileDigest,scope=detectAutomaticMemoryScope(sections),sourceCurrent=captureAutomaticSourceGraph(document,scope);
   if(!sourceCurrent?.()||!dense(sections,400)||!sections.length||sections.some((s,i)=>s?.p!==i+1||!dense(s.units,1500)))return null;
   const geometry=captureImageCoverageContext(document,1,[],captureDocumentSourceContext(document));if(!geometry)return null;
@@ -127,16 +137,17 @@ function reviewedPairSourceSnapshot(document){
   // original source text, page/unit order and geometry. The named/null
   // scope/profile are deterministic functions of that same source graph.
   const shared=ownRenderer()&&sealedOwnPageSourceContextCurrent(geometry,document,1,[]);
-  let valid=true;const sourceLive=()=>{if(!valid)return false;try{
-   return valid=shared?ownRenderer()&&sealedOwnPageSourceContextCurrent(geometry,document,1,[]):Boolean(sourceCurrent()&&pageSourceContextCurrent(geometry,document,1,[]));
-  }catch{return valid=false;}};
+  const originalSourceCurrent=()=>{try{
+   return shared?ownRenderer()&&sealedOwnPageSourceContextCurrent(geometry,document,1,[]):Boolean(sourceCurrent()&&pageSourceContextCurrent(geometry,document,1,[]));
+  }catch{return false;}};
+  let valid=true;const sourceLive=()=>valid=valid&&originalSourceCurrent();
   const profile=detectDocumentProfile(sections),sourceRows=[],byUnit=new Map();
   for(const s of sections)for(const [i,u] of s.units.entries()){
    if(byUnit.has(u)||typeof u.orig!=='string'||u.orig!==u.text)return null;
    const entry=Object.freeze({unit:u,page:s.p,ordinal:i+1,source:u.orig});byUnit.set(u,sourceRows.length);sourceRows.push(entry);
   }
   if(sourceRows.length>30000)return null;
-  const result={document,edition,profile,scope,sourceRows:Object.freeze(sourceRows),byUnit,hashes:new Map(),pageHashes:new Map(),pageLines:Object.freeze(sections.map(s=>Object.freeze(s.units.map(u=>u.orig)))),pageCount:sections.length,sourceLive};if(!sourceLive())return null;
+  const result={document,edition,profile,scope,sourceRows:Object.freeze(sourceRows),byUnit,hashes:new Map(),pageHashes:new Map(),pageLines:Object.freeze(sections.map(s=>Object.freeze(s.units.map(u=>u.orig)))),pageCount:sections.length,sourceLive,originalSourceCurrent};if(!sourceLive())return null;
   if(shared)reviewedSourceSnapshots.set(document,result);return result;
  }catch{return null;}
 }
