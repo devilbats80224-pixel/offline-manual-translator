@@ -72,7 +72,7 @@ test('actual ordinary source preparation is selected-page incremental, dedupes s
  const prep=async(j,p,opts)=>{calls.push([j,p,opts.all]);if(j===aJob&&p===1)await gate.promise;j.lazyPreparedPages.add(p);return true;};
  const run=new Function('ordinaryVisualSourcePreparations','ordinaryVisualPreparationActive','sharedOrdinaryVisualRun','prepareLazyDraftPage','$',src.slice(a,b)+'return ensureOrdinaryVisualSource;')(new WeakMap(),new Set(),null,prep,()=>({querySelectorAll:()=>[]}));
  const a1=run(aJob,aDoc,1),duplicate=run(aJob,aDoc,1),a2=run(aJob,aDoc,2),b1=run(bJob,bDoc,1);await b1;assert.deepEqual(calls,[[aJob,1,false],[bJob,1,false]]);gate.resolve();assert.equal(await a1,true);assert.equal(await duplicate,true);assert.equal(await a2,true);assert.deepEqual(calls,[[aJob,1,false],[bJob,1,false],[aJob,2,false]]);assert.equal(await run(aJob,aDoc,1),true);assert.equal(calls.length,3);
- assert.match(src,/const old=!repairedCurrent&&await history\?\.read\(page\);if\(old\?\.current\(\)&&workCurrent\(\)\)return old;\s*if\(!await ensureOrdinaryVisualSource\(j,doc,page\)/u);
+ assert.match(src,/const old=!repairedCurrent&&await history\?\.read\(page\);if\(old\?\.current\(\)&&workCurrent\(\)\)return old;\s*if\(!sourcePrepared&&!await ensureOrdinaryVisualSource\(j,doc,page\)/u);
  assert.match(src,/if\(ordinaryRequiredBodyRepairPlan\(\{body:j.sections\[page-1\].*?\}\)\.length\)\{[\s\S]*?applyOrdinaryRequiredBodyRepairs[\s\S]*?if\(!repairedCurrent&&archive\?\.completedFramePages/u);
 });
 

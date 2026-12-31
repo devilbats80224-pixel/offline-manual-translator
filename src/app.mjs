@@ -1024,18 +1024,22 @@ async function drainSharedOrdinaryVisualCompletion(){
     // current paint/history lease. Unchanged prior pages take the old fast
     // archive path without parsing or re-rendering. Hydration may itself
     // install the exact current correction, so recheck only this page.
-    let repairedCurrent=0;const preflightTerms=termsFor(j),preflightScope=memoryScopeFor(j),preflightExact=fileCorrectionScope(scopeFor(j),doc.fileDigest),blockedRequired=(source,i)=>sourceConflictFor(source,j.docConsumables,preflightTerms)||findScopedCorrection(corrections,preflightScope,source)!==null||findScopedCorrection(corrections,preflightExact,source)!==null||reviewedMemoryOverridePresent(activePrivateEntriesFor(j),preflightScope,preflightExact,source);
+    let repairedCurrent=0,sourcePrepared=false;const preflightStarted=performance.now(),preflightStages=[];stageEvidence.set(page,preflightStages);const preflightNote=stage=>preflightStages.push({stage,elapsedMs:Math.round(performance.now()-preflightStarted)});const preflightTerms=termsFor(j),preflightScope=memoryScopeFor(j),preflightExact=fileCorrectionScope(scopeFor(j),doc.fileDigest),blockedRequired=(source,i)=>sourceConflictFor(source,j.docConsumables,preflightTerms)||findScopedCorrection(corrections,preflightScope,source)!==null||findScopedCorrection(corrections,preflightExact,source)!==null||reviewedMemoryOverridePresent(activePrivateEntriesFor(j),preflightScope,preflightExact,source);
     if(ordinaryRequiredBodyRepairPlan({body:j.sections[page-1],terms:preflightTerms,blocked:blockedRequired}).length){
-     if(!await ensureOrdinaryVisualSource(j,doc,page)||!live()||!workCurrent())return null;
+     preflightNote('preflight-source-entered');
+     sourcePrepared=await ensureOrdinaryVisualSource(j,doc,page);
+     if(!sourcePrepared||!live()||!workCurrent()){preflightNote('preflight-source-held');return null;}
+     preflightNote('preflight-source-ready');
      repairedCurrent=applyOrdinaryRequiredBodyRepairs({body:j.sections[page-1],section:doc.sections[page-1],terms:preflightTerms,blocked:blockedRequired,current:()=>live()&&workCurrent()}).length;
+     preflightNote(repairedCurrent?'ordinary-current-reading-repaired':'preflight-owner-unchanged');
     }
     if(!repairedCurrent&&archive?.completedFramePages?.includes(page)){
      const f=await currentOrdinaryArchiveReader.read(j,page,{current:()=>live()&&workCurrent()});
      if(f?.current()&&workCurrent())return f;
     }
     const old=!repairedCurrent&&await history?.read(page);if(old?.current()&&workCurrent())return old;
-    if(!await ensureOrdinaryVisualSource(j,doc,page)||!live()||!workCurrent())return null;
-    const pageStart=performance.now(),stages=repairedCurrent?[{stage:'ordinary-current-reading-repaired',elapsedMs:0}]:[];stageEvidence.set(page,stages);let lastPublished=-Infinity;
+    if(!sourcePrepared&&!await ensureOrdinaryVisualSource(j,doc,page)||!live()||!workCurrent()){preflightNote('preflight-source-held');return null;}
+    const pageStart=preflightStarted,stages=preflightStages;let lastPublished=-Infinity;
     const observe=entry=>{if(!entry)return;appendOrdinaryVisualStageEvidence(stages,entry);if(entry.elapsedMs-lastPublished>=500||entry.stage.endsWith('-end')){lastPublished=entry.elapsedMs;const tab=[...$('queue').querySelectorAll('.doc-tab')].find(b=>b.dataset.job===j.id);if(tab)tab.dataset.visualActivePhase=JSON.stringify({page,...entry});}};
     observe({stage:'owner-cover-start',elapsedMs:0});const cover=prepareOrdinaryAdaptivePreviewCover(j,page,surface);if(cover?.supplementalGroups)item.entry.preparedGroups.set(page,cover.supplementalGroups);observe({stage:'owner-cover-end',elapsedMs:Math.round(performance.now()-pageStart)});
     const damagedCover=prepareReviewedDamagedExportCover(j,page);observe({stage:'damaged-cover-end',elapsedMs:Math.round(performance.now()-pageStart)});

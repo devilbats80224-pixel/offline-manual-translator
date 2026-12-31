@@ -34,3 +34,8 @@ test('instrumented current source: repeated partial progress never examines sema
  const partial=app.slice(start,end);assert.match(partial,/ordinaryVisualPartialEvidence\(/);assert.doesNotMatch(partial,/captureOrdinaryVisualReadingBody|captureOrdinarySupplementVisualBody|readCurrentRetainedOrdinaryGroups|ordinaryVisualPageEvidence\(|q\.complete\.add|publicTechnicalImagePending/);
  const final=app.slice(app.indexOf('},onPage:async(item,frame',end),app.indexOf('},current:',app.indexOf('},onPage:async(item,frame',end))>0?app.indexOf('},current:',app.indexOf('},onPage:async(item,frame',end)):undefined);assert.match(final,/inspectOrdinaryVisualPage\(/);
 });
+
+test('the changed-source preflight joins existing source preparation once and keeps the actual first held phase',async()=>{
+ const app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8'),a=app.indexOf('let repairedCurrent=0'),b=app.indexOf('observe({stage:',a);assert.ok(a>=0&&b>a);
+ const source=app.slice(a,b);assert.match(source,/sourcePrepared=false/u);assert.match(source,/sourcePrepared=await ensureOrdinaryVisualSource\(j,doc,page\)/u);assert.match(source,/!sourcePrepared&&!await ensureOrdinaryVisualSource\(j,doc,page\)/u);assert.match(source,/preflight-source-held/u);
+});
