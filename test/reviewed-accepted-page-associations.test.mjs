@@ -112,3 +112,9 @@ test('WXP cover memorizes corrected component and entire old/new material compar
  assert.match(hit?.translation??'',/雙氧水（不建議使用）.*\n鑽石研磨墊.*MiraWIPES® 高纖無塵布/u);
  assert.equal(readAcceptedPageAssociation({edition,page,source:p.body[0].lines[17],kind:'body'}),null);
 });
+test('source-proved thermal range is memorized as a complete original group, never OCR letter or bottle false reading',()=>{
+ const edition='c044b568e506cb860df010c9dc283fcc44587e9f0a73510e56ed851748ec69fe',page=2;
+ assert.equal(readAcceptedPageAssociation({edition,page,kind:'body-group',source:'Reduce ETCH Chamber heater settings to 35 to 40 degrees C o'})?.translation,'將蝕刻腔室加熱器設定降至 35 至 40 °C。');
+ assert.equal(readAcceptedPageAssociation({edition,page,kind:'body',source:'o'}),null);
+ assert.equal(readAcceptedPageAssociation({edition,page,kind:'image',source:'Tyvek logo'}),null);
+});
