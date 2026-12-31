@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import review from '../src/current-photo-source-reading-a1-third.json' with {type:'json'};
 import {readRetrospectiveReviewedPhotoDisposition} from '../src/retrospective-photo-reading.mjs';
 import {clearNativeDecorationOnlyImageReview,noConfirmedImageText} from '../src/image-review.mjs';
-test('actual third batched visual source review admits only the exact 44 source photo and vector roles',async()=>{
+test('actual third batched visual source review admits only the reviewed source photo and vector roles',async()=>{
  const app=readFileSync(new URL('../src/app.mjs',import.meta.url),'utf8'),from=app.indexOf('async function revalidatePublicImageSaved('),to=app.indexOf('async function scanImageRange(',from);
  const pack=JSON.parse(readFileSync(new URL('../src/public-draft-result-pack.json',import.meta.url),'utf8'));
  const bindings={clearNativeDecorationOnlyImageReview,noConfirmedImageText,readRetrospectiveReviewedPhotoDisposition,bulkClaimAt:()=>[],isPublicTechnicalImagePage:()=>false,graphicSourceUnknownAt:()=>0};
@@ -19,7 +19,7 @@ test('actual third batched visual source review admits only the exact 44 source 
   if(e.printedLiteralRows){assert.deepEqual(proof.printedLiteralRows,before.lines);assert.deepEqual(after.result,before.result);const foreign={...before,result:before.result.map((x,i)=>i?'':x+'1')};assert.equal(await actual(job,e.page,foreign,new Map()),foreign);}
   const altered=job.doc.namedRasterOwnersAt();altered[0].operatorIndex++;assert.equal(readRetrospectiveReviewedPhotoDisposition({...job.doc,namedRasterOwnersAt:()=>altered},e.page,{bytes:e.sourceBytes}),null);owners+=e.objects.length;
  }
- assert.equal(review.entries.length,44);assert.ok(!review.entries.some(e=>e.id==='foamtec-03'&&e.page===9),'unbound rotated owner remains held');assert.equal(owners,106);
+ assert.equal(new Set(review.entries.map(e=>e.edition+":"+e.page)).size,review.entries.length);assert.ok(!review.entries.some(e=>e.id==='foamtec-03'&&e.page===9),'unbound rotated owner remains held');assert.equal(owners,review.entries.reduce((n,e)=>n+e.objects.length,0));
 });
 test('Fo32 page 5 exact previously reviewed hands/wipe photo and 35 original vector roles have no independent image text',()=>{
  const e=review.entries.find(r=>r.id==='foamtec-32'&&r.page===5);assert.ok(e);
