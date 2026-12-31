@@ -92,5 +92,6 @@ test('actual TEOS page 5 has only native clipping, outline frame and an authored
   const proof=readReviewedZeroRasterVectorDisposition(doc,5,{bytes:p.rawBytes});assert.ok(proof?.current());assert.equal(proof.paintAuthority,false);assert.equal(proof.saveAuthority,false);
   assert.equal(clearReviewedZeroRasterVectorImageReview(p.images[4],proof).imageReview.graphicSourceUnknown,0);
   const altered=structuredClone(p.images[4]);altered.imageReview.labels=1;assert.equal(clearReviewedZeroRasterVectorImageReview(altered,proof),null);
+  const stale={...section,units:section.units.map(u=>({...u}))};stale.units[0].orig+=' stale';stale.units[0].text=stale.units[0].orig;sections[4]=stale;assert.equal(proof.current(),false);assert.equal(readReviewedZeroRasterVectorDisposition(doc,5,{bytes:p.rawBytes}),null);
  }finally{await task.destroy();}
 });
