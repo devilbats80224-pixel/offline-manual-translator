@@ -136,3 +136,10 @@ test('native source route audit does not rescan the whole current document for e
  const result=await run({j,doc,current:()=>{checks++;return valid;},knownDraft:true});assert.equal(result.route,'visual');assert.ok(checks<10,'400 raw owner probes must not perform 400 full document checks');
  doc.hasCurrentStrictNativeSaveRoute=async({current})=>{assert.ok(current());await Promise.resolve();valid=false;assert.equal(current(),false);return {pages:[]}};assert.equal(await run({j,doc,current:()=>valid,knownDraft:true}),null);
 });
+test('ordinary Save never creates or rewrites a history document before exporting the current PDF',async()=>{
+ const app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8'),a=app.indexOf('let visualHistory=null;',app.indexOf('async function exportResult(')),b=app.indexOf('const handoff=',a);assert.ok(a>=0&&b>a);
+ const section=app.slice(a,b);
+ assert.doesNotMatch(section,/await saveHistory\(/u,'optional history creation must not be on Save critical path');
+ assert.match(section,/j.historyVisualPages>0/u,'only existing stored visual history is worth a read');
+ assert.match(section,/ordinaryVisualCompletionStates.get\(j\)/u,'reuse already prepared background history');
+});

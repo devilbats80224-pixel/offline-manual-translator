@@ -963,7 +963,7 @@ async function prepareSharedOrdinaryVisualJob(j,run){
   }
 
  if(!live())return null;
- q.run=run;return {j,doc,q,stable,live,history,archive:j.bundledDraftPrior??j.lazyDraftPrior,stageEvidence:new Map()};
+ q.run=run;q.visualHistory=history;return {j,doc,q,stable,live,history,archive:j.bundledDraftPrior??j.lazyDraftPrior,stageEvidence:new Map()};
 }
 async function drainSharedOrdinaryVisualCompletion(){
  if(ordinarySaveHandoffPending||sharedOrdinaryVisualRun||activeNativeUiRenderTicket!==null||pdfPreviewSaveReserved())return;
@@ -3353,17 +3353,20 @@ async function exportResult(j,generation,writeCurrent=()=>generation?.current(),
     let visualHistory=null;
     const historyPageStages=[],observeHistoryPage=(page,stage)=>{try{if(Number.isSafeInteger(page)&&page>=1&&page<=doc.sections.length&&typeof stage==='string'&&/^[a-z-]{1,30}$/u.test(stage)&&historyPageStages.length<24){historyPageStages.push({page,stage});$('save').dataset.visualPageHistory=JSON.stringify(historyPageStages);}}catch{}};
     if(visualCandidate&&typeof historyStore!=='undefined'&&historyStore?.readVisualPage&&historyStore?.saveVisualPage&&historyOption.checkbox.checked&&!syntheticPublic){
-      const identity=await historyIdentity(j);
-      if(identity&&draftCurrent()){
-        let existing=await historyStore.get(identity);
-        // Cold public reading can reach Save before the original source is
-        // hydrated into history. Publish the existing current reading once
-        // before the first completed page transaction, never revive deletion.
-        if(!existing.record&&!existing.deleted&&existing.generation===j.historyGeneration&&draftCurrent()){await saveHistory(j);existing=await historyStore.get(identity);}
-        if(existing.record&&existing.generation===j.historyGeneration&&draftCurrent()){
-          const {createVisualPageHistory}=await import('./visual-page-history.mjs');
-          visualHistory=createVisualPageHistory({job:j,store:historyStore,identity,generation:j.historyGeneration,current:draftCurrent,pageCurrent:page=>capturePdfPageRenderGeneration(j,page,undefined,{figureRevision:()=>coverageRevision(j)})?.current,observe:observeHistoryPage,
-            readBodyForPage:(page,body)=>captureOrdinaryArchiveBody({doc:j.doc,page,body,readings:nativeParagraphReadings.get(body)??[],current:draftCurrent,...archiveOptions})});
+      // The currently prepared history reader is already source-bound.
+      // Creating, hashing, or rewriting a history document before a Save
+      // cannot aid the PDF: new history belongs to the post-download path.
+      const q=ordinaryVisualCompletionStates.get(j);
+      if(q?.doc===doc&&q.generation?.current())visualHistory=q.visualHistory??null;
+      if(!visualHistory&&j.historyVisualPages>0){
+        const identity=await historyIdentity(j);
+        if(identity&&draftCurrent()){
+          const existing=await historyStore.get(identity);
+          if(existing.record&&existing.generation===j.historyGeneration&&draftCurrent()){
+            const {createVisualPageHistory}=await import('./visual-page-history.mjs');
+            visualHistory=createVisualPageHistory({job:j,store:historyStore,identity,generation:j.historyGeneration,current:draftCurrent,pageCurrent:page=>capturePdfPageRenderGeneration(j,page,undefined,{figureRevision:()=>coverageRevision(j)})?.current,observe:observeHistoryPage,
+              readBodyForPage:(page,body)=>captureOrdinaryArchiveBody({doc:j.doc,page,body,readings:nativeParagraphReadings.get(body)??[],current:draftCurrent,...archiveOptions})});
+          }
         }
       }
     }
