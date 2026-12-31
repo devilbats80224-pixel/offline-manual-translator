@@ -3375,6 +3375,16 @@ async function exportResult(j,generation,writeCurrent=()=>generation?.current(),
 
     observe('save-mounted-frame-entered');
     const handoff=knownVisualDraft&&draftHandoff?claimLazyVisualDraftHandoff(draftHandoff,j,reservation):null;
+    // The background renderer has already certified this exact current page.
+    // Read its immutable final frame directly, not the original archive or
+    // renderer again. A native/protected page still uses its native route.
+    const currentCompletedFrame=(page,workCurrent)=>{
+      try{
+        const q=typeof ordinaryVisualCompletionStates==='undefined'?null:ordinaryVisualCompletionStates.get(j),f=q?.frames.get(page);
+        if(q?.doc!==doc||!q.generation?.current()||!q.complete.has(page)||!f||f.page!==page||f.sourceSHA!==doc.fileDigest||f.partial===true||f.sourceOnly!==true||f.saveVerified!==false||!workCurrent()||!f.current())return null;
+        return f;
+      }catch{return null;}
+    };
     let mountedDraft=null,selectedPage=null;
     if(visualCandidate){
       const stage=$('pdf-compare-stage'),page=Number(stage.dataset.page),surface=matchMedia('(max-width: 767px)').matches?'mobile':'normal',epoch=nativeSelectionEpoch;
@@ -3407,7 +3417,7 @@ async function exportResult(j,generation,writeCurrent=()=>generation?.current(),
       const capture=(page,extra)=>capturePdfVisualDraftFrameForSave({job:j,page,reservation,allocate,figureRevision:()=>coverageRevision(j),handoff,nativeOrdinaryVisualDraftOverlay:true,...(extra.reuseOnly?{}:retainedPageInputs(page)),...(extra.reuseOnly?{expectedCover:prepareOrdinaryAdaptivePreviewCover(j,page,surface)}:{}),...extra});
       const collected=await collectVisualDraftFramesInOrder({pageCount:doc.sections.length,maximumWorkers,priorityPages:planned?.parallelFirst??[],current:()=>current()&&reservation.current(),waitOnFrame:false,
         reuse:async(page,workCurrent)=>{
-          const preview=mountedDraft?.page===page&&workCurrent()&&mountedDraft.current()?mountedDraft:await capture(page,{reuseOnly:true,workCurrent,workerObserve});
+          const preview=currentCompletedFrame(page,workCurrent)??(mountedDraft?.page===page&&workCurrent()&&mountedDraft.current()?mountedDraft:await capture(page,{reuseOnly:true,workCurrent,workerObserve}));
           if(preview){observePageTiming({page,phase:'preview-reused'});return preview;}
           const history=await visualHistory?.read(page);if(history){observePageTiming({page,phase:'history-reused'});return history;}
           const archive=await captureBundledVisualDraftFrameForSave({job:j,page,reservation,figureRevision:()=>coverageRevision(j),workCurrent,protectedSourcePages,readBodyForPage:(page,body)=>captureOrdinaryArchiveBody({doc,page,body,readings:nativeParagraphReadings.get(body)??[],current:workCurrent,...archiveOptions})});
@@ -3446,7 +3456,7 @@ async function exportResult(j,generation,writeCurrent=()=>generation?.current(),
       if(knownVisualDraft)for(const page of doc.sections.map(s=>s.p)){
         if(mixedCached.has(page)||protectedSourcePages.includes(page))continue;
         if(!mixedLive())throw new StaleRenderGenerationError();
-        const frame=await capturePdfVisualDraftFrameForSave({job:j,page,reservation,allocate:mixedAllocate,figureRevision:()=>coverageRevision(j),handoff,reuseOnly:true,expectedCover:prepareOrdinaryAdaptivePreviewCover(j,page,matchMedia('(max-width: 767px)').matches?'mobile':'normal'),nativeOrdinaryVisualDraftOverlay:true,workCurrent:mixedLive})??await captureBundledVisualDraftFrameForSave({job:j,page,reservation,figureRevision:()=>coverageRevision(j),workCurrent:mixedLive,protectedSourcePages,readBodyForPage:(page,body)=>captureOrdinaryArchiveBody({doc,page,body,readings:nativeParagraphReadings.get(body)??[],current:mixedLive,...ordinaryArchiveReadOptions(j)})});
+        const frame=currentCompletedFrame(page,mixedLive)??await capturePdfVisualDraftFrameForSave({job:j,page,reservation,allocate:mixedAllocate,figureRevision:()=>coverageRevision(j),handoff,reuseOnly:true,expectedCover:prepareOrdinaryAdaptivePreviewCover(j,page,matchMedia('(max-width: 767px)').matches?'mobile':'normal'),nativeOrdinaryVisualDraftOverlay:true,workCurrent:mixedLive})??await captureBundledVisualDraftFrameForSave({job:j,page,reservation,figureRevision:()=>coverageRevision(j),workCurrent:mixedLive,protectedSourcePages,readBodyForPage:(page,body)=>captureOrdinaryArchiveBody({doc,page,body,readings:nativeParagraphReadings.get(body)??[],current:mixedLive,...ordinaryArchiveReadOptions(j)})});
         if(frame?.current())mixedCached.set(page,frame);
       }
     }

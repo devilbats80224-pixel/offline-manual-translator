@@ -143,3 +143,26 @@ test('ordinary Save never creates or rewrites a history document before exportin
  assert.match(section,/j.historyVisualPages>0/u,'only existing stored visual history is worth a read');
  assert.match(section,/ordinaryVisualCompletionStates.get\(j\)/u,'reuse already prepared background history');
 });
+
+test('Save reuses a completed current in-memory page before reopening its preview or stored archive',async()=>{
+ const app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8');
+ const exportCode=app.slice(app.indexOf('async function exportResult('),app.indexOf('let sopWarmComparison',app.indexOf('async function exportResult(')));
+ assert.match(exportCode,/const currentCompletedFrame=\(page,workCurrent\)=>/u);
+ assert.match(exportCode,/const preview=currentCompletedFrame\(page,workCurrent\)\?\?/u);
+ assert.match(exportCode,/const frame=currentCompletedFrame\(page,mixedLive\)\?\?/u);
+ const start=exportCode.indexOf('const currentCompletedFrame='),end=exportCode.indexOf('let mountedDraft=',start);
+ const doc={fileDigest:'source'},job={doc},states=new WeakMap();let live=true,pageCurrent=true;
+ const frame={page:1,sourceSHA:'source',sourceOnly:true,saveVerified:false,current:()=>pageCurrent};
+ const q={doc,generation:{current:()=>live},complete:new Set([1]),frames:new Map([[1,frame]])};
+ states.set(job,q);
+ const read=new Function('j','doc','ordinaryVisualCompletionStates',exportCode.slice(start,end)+'return currentCompletedFrame;')(job,doc,states);
+ assert.equal(read(1,()=>true),frame);
+ assert.equal(read(2,()=>true),null);
+ assert.equal(read(1,()=>false),null);
+ pageCurrent=false;assert.equal(read(1,()=>true),null);pageCurrent=true;
+ live=false;assert.equal(read(1,()=>true),null);live=true;
+ q.complete.clear();assert.equal(read(1,()=>true),null);q.complete.add(1);
+ frame.partial=true;assert.equal(read(1,()=>true),null);frame.partial=false;
+ frame.sourceSHA='other-source';assert.equal(read(1,()=>true),null);
+
+});
