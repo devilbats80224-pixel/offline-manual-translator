@@ -258,3 +258,12 @@ test('actual six retained maintenance conditions preserve meaning without demand
  const negative=[['不可滴水','可以滴水'],['不再從腔室擦下','仍能從腔室擦下'],['從未拆下清潔','已拆下清潔'],['刷洗完畢後','刷洗完成前'],['不得讓濕潤的沉積物乾','可以讓濕潤的沉積物乾'],['現行程序通常也會刷洗的其他零件','任何其他零件']];
  for(const [i,[id,ordinal,source,target]] of cases.entries()){assert.equal(conditionScreen(source,target),true,id+':'+ordinal);const [from,to]=negative[i];assert.ok(target.includes(from));assert.equal(conditionScreen(source,target.replace(from,to)),false,id+' opposite/lost condition');}
 });
+test('a complete current preview with a native-Save-only historical marker is not an untranslated or placement hold',()=>{
+ const source='Use part HT1732 at 15 mm.',target='使用 HT1732 料件，距離 15 mm。',body={lines:[source],result:[target],unresolved:[false]},image={lines:[],result:[]};
+ const record={page:1,source,translation:target,previewOnly:true,saveVerified:false};
+ const row={rowId:0,memberOrdinals:[0],source,translation:target,boxes:[[10,10,90,24]]};
+ const frame={page:1,current:()=>true,rows:[row],layout:[{...record,state:'preview-only',kind:'native-ordinary-white-paragraph-preview'}],overflow:[{...record,state:'unsupported-layout',kind:'native-ordinary-fast-save-pending'}]};
+ assert.equal(ordinaryVisualPageComplete(frame,body,image),true);
+ assert.equal(inspectOrdinaryVisualPage({page:1,frame,body,image}).evidence.counts.holds,0);
+ for(const f of [{...frame,rows:[]},{...frame,layout:[]},{...frame,overflow:[{...frame.overflow[0],kind:'real-unsupported-layout'}]},{...frame,rows:[{...row,translation:'使用 HT1733 料件，距離 15 mm。'}]}])assert.equal(ordinaryVisualPageComplete(f,body,image),false);
+});

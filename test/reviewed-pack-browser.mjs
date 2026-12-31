@@ -1,3 +1,4 @@
+import {reviewedFixtureLocalRequest} from './reviewed-fixture-local-request.mjs';
 import {navigateToFixtureReady} from './fixture-ready-navigation.mjs';
 import {openUtility,setTestWorkflowState} from './open-advanced.mjs';
 import {contextualSeedCount,verifyContextualBackfillBoot} from './contextual-backfill-browser-proof.mjs';
@@ -182,7 +183,7 @@ try {
     if(fullOcr&&reused)continue;
     const cx=await b.newContext({...ios?devices['iPhone 13']:name==='android-chromium'?devices['Pixel 7']:{},serviceWorkers:'block'});
     let network=0,workers=0,atlasGets=0;
-    await cx.route(/^https?:/u,r=>{if(r.request().url()===url&&r.request().isNavigationRequest()||r.request().url()===url+'fixture-app.js'&&!r.request().isNavigationRequest())return r.continue();if(atlasMode&&r.request().url()===new URL(atlasPath,url).href&&r.request().method()==='GET'){atlasGets++;return r.continue();}network++;return r.abort();});
+    await cx.route(/^https?:/u,r=>{if(reviewedFixtureLocalRequest(r.request(),url))return r.continue();if(atlasMode&&r.request().url()===new URL(atlasPath,url).href&&r.request().method()==='GET'){atlasGets++;return r.continue();}network++;return r.abort();});
     const seedsLegacy=(reused&&label==='fresh-rename')||(partialMode&&label==='changed-number');
     if(seedsLegacy)await cx.addInitScript(entries=>localStorage.setItem('paperflow.private-corrections.v1',JSON.stringify({schema:'paperflow-corrections-v1',items:entries})),[
      {scope:'fab',source:'Inspect the chamber with a lamp.',translation:'用照明燈檢查腔室。'},
@@ -301,7 +302,7 @@ try {
    }
    if(protectedMode){
     const local=await b.newContext({...ios?devices['iPhone 13']:name==='android-chromium'?devices['Pixel 7']:{},serviceWorkers:'block'});
-    await local.route(/^https?:/u,r=>r.request().url()===url&&r.request().isNavigationRequest()?r.continue():r.abort());
+    await local.route(/^https?:/u,r=>reviewedFixtureLocalRequest(r.request(),url)?r.continue():r.abort());
     // Prove actual UI readiness instead of bypassing the disabled file input.
     await local.addInitScript(()=>{
      const open=IDBFactory.prototype.open;let delayed=false;
@@ -316,7 +317,7 @@ try {
       return req;
      };
     });
-    const page=await local.newPage();await page.goto(url);
+    const page=await local.newPage();await navigateToFixtureReady(page,url,()=>document.querySelector('#memory-import')?.onchange instanceof Function);
     const scope='fab:document-'+createHash('sha256').update(orig).digest('hex');
     const correction={scope,source:'Do not proceed until the access cover is installed.',translation:'外蓋還沒裝好前，不可繼續。'};
     await page.waitForFunction(()=>document.querySelector('#memory-import')?.disabled===false,null,{timeout:10000}).catch(async cause=>{

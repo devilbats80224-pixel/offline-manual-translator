@@ -5521,7 +5521,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
                 for(let i=overflow.length-1;i>=0;i--)if(overflow[i].page===s.p&&overflow[i].source===p.source&&(!overflow[i].translation||overflow[i].translation===p.translation)&&!overflow[i].previewOnly)overflow.splice(i,1);
                 const record={page:s.p,source:p.source,translation:p.translation,previewOnly:true,saveVerified:false,reason:'預覽已在原位顯示中文；PDF 原生文字匯出尚未驗證。'};
                 layout.push({...record,state:'preview-only',kind:'native-ordinary-detached-label-preview-only'});
-                overflow.push({...record,state:'unsupported-layout',kind:'native-ordinary-fast-save-pending'});
+                // Actual preview committed; native Save remains separately unverified in layout metadata.
               }
             }
           }
@@ -5604,7 +5604,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
                   const stale=q=>q.page===s.p&&q.source===row.source&&(!q.translation||q.translation===row.translation)&&!q.previewOnly&&['unsupported-layout','overflow','style-unresolved','unresolved'].includes(q.state);
                   for(const a of [layout,overflow])for(let i=a.length-1;i>=0;i--)if(stale(a[i]))a.splice(i,1);
                   const record={page:s.p,source:row.source,translation:row.translation,previewOnly:true,saveVerified:false,reason:'完整譯文已在原位顯示；PDF 原位匯出尚未驗證。'};
-                  layout.push({...record,state:'preview-only',kind:'native-ordinary-white-paragraph-preview'});overflow.push({...record,state:'unsupported-layout',kind:'native-ordinary-fast-save-pending'});
+                  layout.push({...record,state:'preview-only',kind:'native-ordinary-white-paragraph-preview'});
                 }
                 // Do not recursively capture the array of guards in its
                 // own current callback. The private crop stays current across
@@ -5640,7 +5640,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
            // independently reviewed special work keeps its existing gates.
            const fastRows=adaptiveCover.rows.filter(r=>r.ordinaryDraftOwner&&!separatedFooterRows.has(r.ordinal)&&!r.group&&!r.recoveredRunIn&&!r.reviewedCompletePair&&!alreadyPlaced(r));
            const ordinaryArgs=rows=>({doc:sourceOwnerDocument,section:s,rows,terms:adaptiveCover.terms,sourceSession,before:directCanvases[0],after:directCanvases[1],viewport:canvasViewport,protectedBoxes:retainedPreviewHardBoxes(),allowExactAuthoredLiteral:artworkControl.nativeOrdinaryVisualDraftOverlay===true&&!explicitSave,createCanvas:(w,h)=>Object.assign(document.createElement('canvas'),{width:w,height:h}),OPS:pdfjs.OPS,current:()=>pendingCurrent()&&!artwork.stopped()&&(ordinaryAdaptiveOperation?ordinaryAdaptiveOperation.current():adaptiveCover.current()===true),postCommit:retainedPreviewProtectedCurrent,signal:artworkControl.signal,onStage:adaptiveNote});
-           const acceptOrdinary=(fast,kind)=>{if(!fast?.current())return false;for(const row of fast.placements){nativeRegion.placements.push({...row});const record={page:s.p,source:row.source,translation:row.translation,previewOnly:true,saveVerified:false,reason:'預覽已在原位顯示中文；PDF 原位匯出尚未驗證。'};layout.push({...record,state:'preview-only',kind});overflow.push({...record,state:'unsupported-layout',kind:'native-ordinary-fast-save-pending'});}ordinaryCoverPainted=true;adaptivePreviewGuards.push(fast.current);adaptiveNote('ordinary-fast-layout-current');return true;};
+           const acceptOrdinary=(fast,kind)=>{if(!fast?.current())return false;for(const row of fast.placements){nativeRegion.placements.push({...row});const record={page:s.p,source:row.source,translation:row.translation,previewOnly:true,saveVerified:false,reason:'預覽已在原位顯示中文；PDF 原位匯出尚未驗證。'};layout.push({...record,state:'preview-only',kind});}ordinaryCoverPainted=true;adaptivePreviewGuards.push(fast.current);adaptiveNote('ordinary-fast-layout-current');return true;};
            let batchPlaced=false;
            if(sourceSession&&fastRows.length){
              // Each ordinary cohort retains its own exact local ownership and

@@ -237,7 +237,17 @@ function ordinaryVisualBlockStatus(frame,body,image,nativeSection,terms=null,req
  }
  const review=image?.imageReview,reviewHeld=!!review&&(review.uncertain>0||review.untranslated>0||review.graphicSourceUnknown>0);
  const resolvedFragmentWhole=r=>r?.page===frame?.page&&r.state==='image-caption-unplaced'&&r.sourceFragmentOnly!==true&&!r.blocker&&!r.sourceBox&&[...fragmentGroups].filter(([,q])=>q.placed&&q.source===r.source&&q.target===r.translation&&approvedCurrent(q.source,q.target)&&(!r.anchor||physicalBoxes([r.anchor])&&r.anchor.every((v,i)=>Math.abs(v-q.anchor[i])<=1e-6))).length===1;
- const holds=overflow.filter(r=>!resolvedFragmentWhole(r)&&(r.state!=='search-pending'||!pending(r.source,r.translation)));
+ // Old preview-only markers described a different export method, not a
+ // missing translation. Resolve only a genuinely placed, unique current
+ // source/target reading with the actual preview commit. Never certify native Save.
+ const resolvedNativeSaveOnly=r=>{
+  if(r?.page!==frame?.page||r.kind!=='native-ordinary-fast-save-pending'||r.state!=='unsupported-layout'||r.previewOnly!==true||r.saveVerified!==false)return false;
+  const members=body?.lines?.flatMap((s,i)=>s===r.source&&body.result[i]===r.translation?[i]:[])??[];
+  if(members.length!==1)return false;const i=members[0],owner=coverage.matched.get(i);
+  if(!owner||owner.source!==r.source||owner.translation!==r.translation||bodyReadingHeld.includes(i)||!physicalBoxes(owner.boxes))return false;
+  return layout.filter(x=>x.page===r.page&&x.source===r.source&&x.translation===r.translation&&x.state==='preview-only'&&x.previewOnly===true&&x.saveVerified===false&&String(x.kind).startsWith('native-ordinary-')).length===1;
+ };
+ const holds=overflow.filter(r=>!resolvedFragmentWhole(r)&&!resolvedNativeSaveOnly(r)&&(r.state!=='search-pending'||!pending(r.source,r.translation)));
  return {aligned:aligned(body)&&aligned(image),bodyMissing,bodyPlaced,bodyUnknown,bodyReadingHeld,bodyRequiredReadingCorrections,imageMissing,imageUnknown,imageReadingHeld,imageRequiredReadingCorrections,coverage,reviewHeld,holds};
 }
 const completeVisualBlocks=b=>b.aligned&&!b.reviewHeld&&!b.holds.length&&!b.bodyMissing.length&&!b.bodyUnknown.length&&!b.bodyReadingHeld.length&&!b.imageMissing.length&&!b.imageUnknown.length&&!b.imageReadingHeld.length;
@@ -260,7 +270,7 @@ function visualEvidenceFromBlocks(page,frame,body,image,elapsedMs,stages,retaine
  const unknown=(section)=>Array.isArray(section?.lines)?section.lines.flatMap((s,i)=>section.unresolved?.[i]===true&&/[A-Za-z]/u.test(s)?[i]:[]):[];
  const match=(section,r)=>{if(!Array.isArray(section?.lines)||typeof r?.source!=='string')return [];return section.lines.flatMap((s,i)=>s===r.source&&section.result?.[i]===r.translation?[i]:[]);};
  const state=r=>['search-pending','output-reading-pending','unsupported-layout','image-overlap','style-unresolved','unresolved','image-caption-unplaced','native-paper-safety-unplaced'].includes(r?.state)?r.state:'other';
- const holdCount=Array.isArray(frame?.overflow)?frame.overflow.length:0,holds=Array.isArray(frame?.overflow)?frame.overflow.slice(0,256).map(r=>({state:state(r),body:match(body,r).slice(0,256),image:match(image,r).slice(0,256)})):[];
+ const holdCount=blocks.holds.length,holds=blocks.holds.slice(0,256).map(r=>({state:state(r),body:match(body,r).slice(0,256),image:match(image,r).slice(0,256)}));
  const bodyUnknown=Array.isArray(body?.result)&&body.lines?.length===body.result.length?blocks.bodyUnknown:unknown(body),imageUnknown=Array.isArray(image?.result)&&image.lines?.length===image.result.length?blocks.imageUnknown:unknown(image),covered=[...blocks.coverage.search].sort((a,b)=>a-b),placed=blocks.bodyPlaced;
  const retained=Array.isArray(retainedReading)?retainedReading.filter(g=>g?.current?.()===true&&g.page===page&&Array.isArray(g.indices)&&g.indices.every(i=>bodyUnknown.includes(i))):[],known=new Set(),review=new Set(),literal=new Set(),placement=new Set();
  for(const g of retained){const set=g.disposition==='reading-complete'?known:g.disposition==='reading-needs-review'?review:g.disposition==='literal'?literal:null;if(!set)continue;for(const i of g.indices){set.add(i);if(!blocks.coverage.matched.get(i))placement.add(i);}}
