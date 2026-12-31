@@ -20,6 +20,7 @@ import {reviewedCorpusTerms} from '../src/verified-corpus-terms.mjs';
 import {resolveScopedLexicalTerms} from '../src/scoped-lexical-resolution.mjs';
 import {verifiedPublicSource} from '../src/verified-public-query.mjs';
 import catalogue from '../src/public-reconstructed-body-catalog.json' with {type:'json'};
+import currentGroups from '../src/reviewed-complete-native-source-groups.json' with {type:'json'};
 import {verifyNativeMainBodyProjectionSource} from './native-main-body-projection-source-fixture.mjs';
 import {bindNativeParagraphPhysicalReading,readReviewedNativeParagraphAdaptiveOwner} from '../src/native-paragraph-physical-runtime.mjs';
 import {prepareDisplayBoundPageOmission} from '../src/pdf-native-scoped-omission.mjs';
@@ -40,19 +41,34 @@ export async function verifyLegacyCompleteNativeGroupsFixture(root,{appSource=nu
    const profile=detectDocumentProfile(sections),scope=detectAutomaticMemoryScopeForDocument(doc,profile),defaults=parseGlossary(defaultTerms(profile)),facts=applyCatalogFacts(deriveConsumableTerms(sections),sections,[]),terms=resolveScopedLexicalTerms({defaults,current:defaults,catalogue:facts,reviewed:reviewedCorpusTerms(sections,edition),reviewedAuthoritative:!!verifiedPublicSource(edition)}).terms;
    const found=[];
    for(const g of catalogue.filter(g=>g.edition===edition&&g.legacyCompleteGroups)){
-    const p=g.page,s=sections[p-1],originalArgs={source:bytes,edition,pageCount:pdf.numPages,raw:raws[p-1],section:s,sections},token=await preparePublicReconstructedBodyReading(originalArgs);assert.ok(token);tokens.set(p,token);
-    const originalProof=readPublicReconstructedBodyReading(token);for(const pin of g.legacyCompleteGroups)assert.equal(originalProof.readings.filter(r=>r.sourceSHA===pin.sourceSHA).length,1);
+    const p=g.page,s=sections[p-1],originalArgs={source:bytes,edition,pageCount:pdf.numPages,raw:raws[p-1],section:s,sections},token=await preparePublicReconstructedBodyReading(originalArgs);assert.ok(token,id+":"+p+" current source association");tokens.set(p,token);
+    const originalProof=readPublicReconstructedBodyReading(token);for(const pin of g.legacyCompleteGroups)assert.equal(originalProof.readings.filter(r=>r.sourceSHA===pin.sourceSHA).length,1,id+':'+p+':'+pin.sourceSHA);
     const copiedSection={...s,units:s.units.map(u=>({...u,boxes:u.boxes.map(b=>({...b}))}))},copiedSections=sections.slice();copiedSections[p-1]=copiedSection;
     const copiedToken=await preparePublicReconstructedBodyReading({...originalArgs,section:copiedSection,sections:copiedSections,raw:structuredClone(raws[p-1])});
     const copiedProof=readPublicReconstructedBodyReading(copiedToken);for(const pin of g.legacyCompleteGroups)assert.ok(!copiedProof?.readings.some(r=>r.sourceSHA===pin.sourceSHA));total.negative++;
-    let blocked=null;const args={profile,scope,terms,current:()=>true,blocked:t=>t===blocked},lookup=prepareReviewedCompleteNativeAssociations(doc,p-1,args),groups=reviewedNativeCompleteGroupsForPage(doc,p-1,lookup),readings=[];
+    let blocked=null;const args={profile,scope,terms,current:()=>true,blocked:t=>t===blocked},lookup=prepareReviewedCompleteNativeAssociations(doc,p-1,args),groups=reviewedNativeCompleteGroupsForPage(doc,p-1,lookup),readings=[],currentTargets=new Map();
     for(const pin of g.legacyCompleteGroups){
      const group=groups.find(x=>H(x.source)===pin.sourceSHA);assert.ok(group,pin.sourceSHA.slice(0,8));
      // Actual current source rejected by the generic local renderer in the
      // fixed51 Preview run: an equally sized generic group must not shadow
      // the independently reviewed complete target for its identical owner.
      let chosen=group;
-     if(['465c2045','23f12ecf'].includes(pin.sourceSHA.slice(0,8))){
+     // The independently reviewed current source may now be one complete
+     // native paragraph, rather than the older split owner. The original
+     // reconstruction above is still checked; the current output must
+     // follow the actual current reviewed owner, not its obsolete wording.
+     const currentPins=currentGroups.pages.filter(q=>q.edition===edition&&q.page===p).flatMap(q=>q.groups??[]).filter(q=>q.sourceSHA===pin.sourceSHA&&q.singleMemberMainRole==='closed-paragraph-v1'&&q.rows.length===1&&q.rows[0].sourceSHA===pin.sourceSHA);
+     assert.ok(currentPins.length<=1);
+     const activePin=currentPins[0]??pin;
+     if(activePin!==pin){
+      assert.equal(H(activePin.target),activePin.targetSHA);
+      assert.equal(H(s.units[activePin.rows[0].index].orig),pin.sourceSHA);
+      assert.equal(group.members.length,1);
+      assert.equal(group.members[0].ordinal,activePin.rows[0].index);
+      assert.equal(group.source,s.units[group.members[0].ordinal].orig);
+     }
+     currentTargets.set(pin.sourceSHA,activePin.targetSHA);
+     if(activePin===pin&&['465c2045','23f12ecf'].includes(pin.sourceSHA.slice(0,8))){
       const generic=nativeSemanticGroupsForPage(doc,p-1).find(x=>x.role==='native-continued-paragraph'&&H(x.source)===pin.sourceSHA);
       assert.ok(generic);assert.deepEqual(generic.members,group.members);
       let calls=0;const selected=[generic];
@@ -62,12 +78,12 @@ export async function verifyLegacyCompleteNativeGroupsFixture(root,{appSource=nu
       const staleLookup=prepareReviewedCompleteNativeAssociations(doc,p-1,args),stale=[generic];
       await preferReviewedNativeCompleteOverlap(doc,p-1,stale,staleLookup,async()=>{blocked=group.source;return true;});blocked=null;assert.equal(stale[0],generic);assert.equal(staleLookup.active.find(x=>x.reading.sourceSHA===pin.sourceSHA).current(),false);
       calls=0;await preferReviewedNativeCompleteOverlap(doc,p-1,selected,lookup,async()=>{calls++;return true;});assert.equal(calls,1);assert.equal(selected[0].role,'native-reviewed-complete-reading');assert.equal(H(selected[0].source),pin.sourceSHA);
-      chosen=selected[0];const selectedReading=await translateNativeContinuedParagraph(chosen,doc,{current:()=>true,translate:()=>{throw Error('reviewed target must not invoke provider');},reviewedProfile:profile,reviewedScope:scope,reviewedTerms:terms,maintenance:true});assert.equal(H(selectedReading.text),pin.targetSHA);
+      chosen=selected[0];const selectedReading=await translateNativeContinuedParagraph(chosen,doc,{current:()=>true,translate:()=>{throw Error('reviewed target must not invoke provider');},reviewedProfile:profile,reviewedScope:scope,reviewedTerms:terms,maintenance:true});assert.equal(H(selectedReading.text),activePin.targetSHA);
       total.negative+=4;
      }
      const reading=await translateNativeContinuedParagraph(chosen,doc,{current:()=>true,translate:()=>{total.provider++;throw Error('approved group must not invoke model');},reviewedProfile:profile,reviewedScope:scope,reviewedTerms:terms,maintenance:true});
-     assert.ok(reading);assert.equal(H(reading.text),pin.targetSHA);assert.ok(commitContinuedParagraphReading(reading,doc,()=>true));assert.ok(currentApprovedCommittedParagraphReading(reading,doc,p));assert.equal(currentApprovedCommittedParagraphReading({...reading},doc,p),null);
-     assert.deepEqual(group.members.map(m=>m.ordinal),pin.rows.map(r=>r.index));readings.push(reading);total.groups++;found.push(pin.sourceSHA.slice(0,8));total.negative++;
+     assert.ok(reading);assert.equal(H(reading.text),activePin.targetSHA);assert.ok(commitContinuedParagraphReading(reading,doc,()=>true));assert.ok(currentApprovedCommittedParagraphReading(reading,doc,p));assert.equal(currentApprovedCommittedParagraphReading({...reading},doc,p),null);
+     assert.deepEqual(group.members.map(m=>m.ordinal),activePin.rows.map(r=>r.index));readings.push(reading);total.groups++;found.push(pin.sourceSHA.slice(0,8));total.negative++;
      await verifyNativeMainBodyProjectionSource({doc,section:s,reading,sourceBytes:bytes,appSource});
      // Actual reviewed 197-slot page: old ordinary transaction refuses;
      // same private current group uses existing exact ordered chunks.
@@ -89,11 +105,11 @@ export async function verifyLegacyCompleteNativeGroupsFixture(root,{appSource=nu
     const revision=['legacy-complete-group'],tokenForPage=captureImageCoverageContext(doc,p,revision,captureDocumentSourceContext(doc));assert.ok(tokenForPage);
     assert.ok(await sealTranslationAssociationPage({doc,section:s,entry,rows,token:tokenForPage,revision,readRevision:()=>revision,current:()=>true,verify:()=>{throw Error('no inference');},approvedAssociations:lookup,committedReadings:readings}));
     const evidence=readTranslationAssociationEvidence(doc,entries),whole=evidence.find(x=>x.page===p)?.whole??evidence[0]?.whole??[];
-    for(const pin of g.legacyCompleteGroups){const matches=whole.filter(q=>q.sourceSHA===pin.sourceSHA&&q.targetSHA===pin.targetSHA);assert.equal(matches.length,1);assert.equal(matches[0].automaticStore,false);assert.equal(matches[0].paintAuthority,false);total.associationReadback++;}
+    for(const pin of g.legacyCompleteGroups){const matches=whole.filter(q=>q.sourceSHA===pin.sourceSHA&&q.targetSHA===currentTargets.get(pin.sourceSHA));assert.equal(matches.length,1);assert.equal(matches[0].automaticStore,false);assert.equal(matches[0].paintAuthority,false);total.associationReadback++;}
     assert.deepEqual(historyAssociationEvidence(evidence,edition,entries),evidence);
     const first=readings[0];blocked=first.source;assert.equal(currentApprovedCommittedParagraphReading(first,doc,p),null);blocked=null;assert.equal(currentApprovedCommittedParagraphReading(first,doc,p),null);total.negative+=2;
     const fresh=prepareReviewedCompleteNativeAssociations(doc,p-1,args),candidate=fresh.active.find(x=>x.reading.sourceSHA===H(first.source));assert.ok(candidate);
-    const key=[...terms.keys()].find(k=>first.source.toLowerCase().includes(k.toLowerCase()));if(key){terms.userKeys.add(key);assert.equal(candidate.current(),false);terms.userKeys.delete(key);assert.equal(candidate.current(),false);total.negative+=2;}
+    const key=[...terms.keys()].find(k=>first.source.toLowerCase().includes(k.toLowerCase()));if(key){const old=terms.get(key);terms.userKeys.add(key);terms.set(key,'使用者指定的不同譯詞');assert.equal(candidate.current(),false);terms.set(key,old);terms.userKeys.delete(key);assert.equal(candidate.current(),false);total.negative+=2;}
    }
    assert.deepEqual(found.sort(),expected.slice().sort());
   }finally{await task.destroy();}

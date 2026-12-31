@@ -3007,6 +3007,21 @@
         {
           "rows": [
             {
+              "index": 2,
+              "sourceSHA": "465c20450a8c89963b4e1fe31596bd59ad583b3196414c5ddcca8989d7457fdf",
+              "ownerSHA": "62b36e3643fb5928f45679d598d8888177ddc561773b8c4c8f84e3ac814c003a"
+            }
+          ],
+          "sourceSHA": "465c20450a8c89963b4e1fe31596bd59ad583b3196414c5ddcca8989d7457fdf",
+          "targetSHA": "cce0cfce794ea4d8004c8c976bbfdb90a4abaffde1b5fd53cdfaeecaba0b700c",
+          "target": "理想情況是在晶圓上放置相距 63.5mm 的兩個 GCA Key 標記，以便同時觀察兩個標記，使手動光學對準較容易。使用小片基板時做不到這一點，但仍可進行對準。操作人員須在兩個標記之間交替調整，直到完成對準。任何對準程序均建議先用兩個標記確定旋轉角度，再只用右側標記調整 X 與 Y 對準。系統僅採用右側 Key 標記的對準資訊。左側顯微鏡只能校正晶圓旋轉，不適用於 X 軸對準。",
+          "previousSHA": "c32f108c02dbace62d4eb5f48baa6d8060eaa6aaf998d33aa5dc08344c7909f9",
+          "nextSHA": "11f6c2d7494a948590c781e8e91f34bc17a2dd4a4a1c8a8c57688b097c96d460",
+          "singleMemberMainRole": "closed-paragraph-v1"
+        },
+        {
+          "rows": [
+            {
               "index": 5,
               "sourceSHA": "c0454f54ecbff1c451fa03c6741aad770966751f45d3f1003dbfa5400d8edae4",
               "ownerSHA": "2427142c82a11aa21c59d94c795707da7f44c8c3ad347ddc76f07da9f6d56525"
@@ -3583,6 +3598,56 @@
           "previousSHA": "71b0138734ccb1bb4a5e57c7bfad282f86f01bb124dde2e89c1c5c15efb3f592",
           "nextSHA": "e8b0454e61ca83b58f15b49b6a47bb24cd9f37d1d3cf92aa31806712876c5e94",
           "singleMemberMainRole": "reviewed-typed-label-v1"
+        }
+      ]
+    },
+    {
+      "edition": "9c0cd91bef50a834fa9d6a4d501840527ef10d81ce1041571d9ec88535e9c784",
+      "page": 6,
+      "pageCount": 7,
+      "rotation": 0,
+      "rawCount": 90,
+      "rawSHA": "3cd0092e8fedbc216f9fa729b872ab3b48dbb3ab4112c91b0f0646a21a1bd54a",
+      "nativeSHA": "8a99af84198c868fb732bc7f90871ebd728780af8b6df87c90cf5cf2428b35cc",
+      "fontPartitionSHA": "82c35efe252f5ce7d51b8fed98e655d7a114a5eb6064e027d46695b8fae2ed06",
+      "groups": [
+        {
+          "rows": [
+            {
+              "index": 5,
+              "sourceSHA": "f6bb651f6c4052bf75bd3343a3edafdb71dff7ce062c4032654b60f81d584796",
+              "ownerSHA": "95fd4a98811513677aab72da458614a6032334fc85f8f48d72b913952b308fd6"
+            },
+            {
+              "index": 6,
+              "sourceSHA": "0f4168490e38b8447e11ba4bd656aa11b925bd22af30bac464bc153fdb608501",
+              "ownerSHA": "32bdf8f678b4e1d01b5dfe1000a622d0e564e6d7899d2fad7341ac55e48a1f03"
+            }
+          ],
+          "sourceSHA": "ab3c88c8ea3a7e5ff292056de7f3ed77372cdf5a2c4d9e31da7c0cc538c51487",
+          "targetSHA": "cdb8caf039bbdf9fa908213ee51b20d30dcad32ccea2c9ea9777cf1b2799f070",
+          "target": "完成整個蝕刻腔室的刷洗後，將容器內的去離子水（DI water）更換為新的去離子水。",
+          "previousSHA": "1824051a0010e8c7e99386eb9526e6830181fb2f9d83c5d5fb74a28f5d787973",
+          "nextSHA": "32fd326a50893dd2da102146ed0f4ae9b023446ca80a8d0cec121a562f3c976e"
+        },
+        {
+          "rows": [
+            {
+              "index": 11,
+              "sourceSHA": "0ff6c02a6a212082505544faf7687999a51b35f3b04a3684cc9344a27c6b9c7a",
+              "ownerSHA": "dcd4e97bbe4632d92cf9dae1270188415b9a5a6915ffe8b4096d762aadd1a24d"
+            },
+            {
+              "index": 12,
+              "sourceSHA": "dfd71ac7687ebfec82faeaf0480842fa9f5f69041834d52f04742af2e8dabb21",
+              "ownerSHA": "02266b3e19bf97d32503b2dc7dbbd628a2d3eac2b326e76a78bad803d3a6d58d"
+            }
+          ],
+          "sourceSHA": "2d4431cf9f3e8576d22203080b19da32415509be799269d703a6c730f9a45376",
+          "targetSHA": "489bdd8f1c712674b2d84d963885b0d003b67728b5348786c9dc0cd503b9ed6e",
+          "target": "由於 LAM 蝕刻腔室是對微粒非常敏感的區域，務必完整遵循 FOAMTEC INTERNATIONAL 的最終擦拭程序，以最大化機台復機效益。",
+          "previousSHA": "d7bdf2251ffd45813a715ccb7041eb588b9eda6b8ebd83cecdedaf1ac3f5745a",
+          "nextSHA": "1c298bcd53ada50f2c09be24d86071ddb4d57193de3f062241fc7165c0e40915"
         }
       ]
     }

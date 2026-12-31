@@ -49,7 +49,7 @@ export function readReviewedNativeParagraphAdaptiveOwner(token,doc){
   const approvedRole=role==='native-continued-paragraph'&&approval?.priorReviewedParagraphRole==='reviewed-native-paragraph-v1'?'reviewed-native-paragraph-v1':
    role==='native-reviewed-complete-reading'&&approval&&complete?.current()&&complete.text===approval.text&&!complete.joinedNativeAliasRole?'native-reviewed-complete-reading':null;
   const ordinals=reading.members.map(m=>m.ordinal);
-  if(!approvedRole||!approval?.current()||ordinals.length<2||ordinals.length>4||ordinals.some((n,i)=>!Number.isSafeInteger(n)||n<0||reading.members[i].page!==page||i&&n!==ordinals[i-1]+1)||!exact(approval.ordinals,ordinals)||approval.source!==reading.source||approval.text!==reading.text||!nativeParagraphPhysicalReadingCurrent(token))return null;
+  if(!approvedRole||!approval?.current()||ordinals.length<1||ordinals.length===1&&(approvedRole!=='native-reviewed-complete-reading'||complete?.singleMemberMainRole!=='closed-paragraph-v1')||ordinals.length>4||ordinals.some((n,i)=>!Number.isSafeInteger(n)||n<0||reading.members[i].page!==page||i&&n!==ordinals[i-1]+1)||!exact(approval.ordinals,ordinals)||approval.source!==reading.source||approval.text!==reading.text||!nativeParagraphPhysicalReadingCurrent(token))return null;
   const source=approval.source,target=approval.text,sourceSHA=boundedSourceSHA256(source),targetSHA=boundedSourceSHA256(target);
   if(!sourceSHA||!targetSHA)return null;
   let valid=true;const current=()=>{try{return valid=valid&&nativeParagraphPhysicalReadingCurrent(token)&&approval.current()===true&&nativeParagraphPhysicalReadingCurrent(token)&&reading.source===source&&reading.text===target;}catch{return valid=false;}};
