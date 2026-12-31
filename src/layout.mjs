@@ -1589,7 +1589,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
       // Independent direct page renderers are admitted only for the exact
       // immutable uploaded source, already hydrated page metadata and the
       // current ordinary draft operation. No new text extraction or model.
-      if(this!==result||!uploadBytes||!uploadDirect||uploadHost||uploadLite||this.fileDigest!==uploadedEdition||uploadedEdition!==inventoryEdition||!(page===null?allDirectGeometryCurrent():directVisualPageCurrent(page))||typeof current!=='function'||current()!==true||visualDraftLanes.size>=2)return null;
+      if(this!==result||!uploadBytes||!uploadDirect||uploadHost||uploadLite||this.fileDigest!==uploadedEdition||uploadedEdition!==inventoryEdition||!(page===null?allDirectGeometryCurrent():directVisualPageCurrent(page))||typeof current!=='function'||current()!==true||visualDraftLanes.size>=createAdaptivePageWorkController({pages:sections.length,bytes:documentBuffer.byteLength,cores:globalThis.navigator?.hardwareConcurrency,memory:globalThis.navigator?.deviceMemory,capacityKind:'shared-visual'}).snapshot().ceiling)return null;
       let valid=true,busy=false;
       const live=()=>{try{return valid=valid&&current()===true&&result.fileDigest===uploadedEdition&&result.sections===sections&&(!lane.page||directVisualPageCurrent(lane.page));}catch{return valid=false;}};
       const session=uploadDirect; // the exact already hydrated original parser

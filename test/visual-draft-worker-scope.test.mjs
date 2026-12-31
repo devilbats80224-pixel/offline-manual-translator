@@ -14,7 +14,7 @@ test('actual direct layout worker borrows the exact hydrated source parser and k
  const {readFile}=await import('node:fs/promises'),s=await readFile(new URL('../src/layout.mjs',import.meta.url),'utf8');
  const start=s.indexOf('openVisualDraftPageWorker({current,page=null}'),stop=s.indexOf('nativeNormalPreviewRevision(',start);assert.ok(start>0&&stop>start);
  const route=s.slice(start,stop);
- assert.match(route,/visualDraftLanes\.size>=2/u);assert.match(route,/const session=uploadDirect/u);assert.doesNotMatch(route,/pdfDirectSourceSession\(/u);assert.match(route,/other!==lane&&other.page===page/u);
+ assert.match(route,/visualDraftLanes\.size>=createAdaptivePageWorkController\(/u);assert.doesNotMatch(route,/visualDraftLanes\.size>=2/u);assert.match(route,/const session=uploadDirect/u);assert.doesNotMatch(route,/pdfDirectSourceSession\(/u);assert.match(route,/other!==lane&&other.page===page/u);
  assert.match(route,/sourcePlanes=createPreviewSourcePlaneCache\(\),graphicOwners=createNativeGraphicOwnerReuse\(\)/u);
  assert.match(route,/acquireVisualDraftAdmission\(live\)/u);assert.match(route,/result\.export\(notes,repairs,page,canvases,\{\.\.\.control,nativeVisualDraftLane:token\}\)/u);
  assert.match(s,/visualLane\.parallel=true;visualLane\.admission\.release\(\)/u);

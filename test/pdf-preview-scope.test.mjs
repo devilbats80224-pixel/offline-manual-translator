@@ -1013,3 +1013,13 @@ test('resource-selected shared background pool admits more than six lanes withou
  const job={doc:{sections:Array.from({length:40},()=>({}))}};
  const single=scope.beginBackgroundPdfVisualBatch({job,current:()=>true,maximumWorkers:5});assert.ok(single);await scope.finishBackgroundPdfVisualBatch(single);
 });
+
+test('resource-selected save collector handles a 30-page document with five concurrent missing pages, reusing all other frames',async()=>{
+ const {collectVisualDraftFramesInOrder}=await import('../src/pdf-preview-scope.mjs');
+ let active=0,peak=0,closed=0,reuses=0;const created=[],frame=page=>({page,current:()=>true});
+ const result=await collectVisualDraftFramesInOrder({pageCount:30,maximumWorkers:5,current:()=>true,
+  reuse:async p=>{reuses++;return p<=25?frame(p):null;},
+  openWorker:()=>({exportPage(){},close(){closed++;}}),
+  render:async p=>{created.push(p);peak=Math.max(peak,++active);await new Promise(r=>setTimeout(r,8));active--;return frame(p);}});
+ assert.equal(reuses,30);assert.equal(peak,5);assert.equal(closed,5);assert.deepEqual(created,[26,27,28,29,30]);assert.deepEqual(result.frames.map(f=>f.page),Array.from({length:30},(_,i)=>i+1));
+});

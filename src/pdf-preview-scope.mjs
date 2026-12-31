@@ -1281,7 +1281,7 @@ export async function capturePdfVisualDraftFrameForSave({job,page,reservation,al
 // This function is scheduling only; the authenticated collector and source
 // renderer still validate each page, and no partial draft may be delivered.
 export async function collectVisualDraftFramesInOrder({pageCount,reuse,render,openWorker,maximumWorkers=1,current,pages=null,allowPartial=false,onFrame,waitOnFrame=true,priorityPages=[]}={}){
- if(!Number.isSafeInteger(pageCount)||pageCount<1||pageCount>24||typeof reuse!=='function'||typeof render!=='function'||typeof current!=='function')return null;
+ if(!Number.isSafeInteger(pageCount)||pageCount<1||!Number.isSafeInteger(maximumWorkers)||maximumWorkers<1||typeof reuse!=='function'||typeof render!=='function'||typeof current!=='function')return null;
  const selected=pages===null?Array.from({length:pageCount},(_,i)=>i+1):pages.slice();
  if(!selected.length||selected.some((p,i)=>!Number.isSafeInteger(p)||p<1||p>pageCount||(i>0&&p<=selected[i-1]))||allowPartial&&pages===null)return null;
  const frames=new Array(pageCount),missing=[],workers=[];let stopped=false,index=0,publication=Promise.resolve();
@@ -1304,7 +1304,7 @@ export async function collectVisualDraftFramesInOrder({pageCount,reuse,render,op
   // actual concurrency, never this scheduling hint.
   if(!Array.isArray(priorityPages)||priorityPages.some(p=>!Number.isSafeInteger(p)||p<1||p>pageCount)||new Set(priorityPages).size!==priorityPages.length)return null;
   const preferred=new Set(priorityPages);missing.sort((a,b)=>Number(preferred.has(b))-Number(preferred.has(a))||a-b);
-  const limit=Math.min(missing.length,maximumWorkers===2?2:1);
+  const limit=Math.min(missing.length,maximumWorkers);
   if(limit&&typeof openWorker==='function'){
    for(let i=0;i<limit;i++){
     if(!live())return null;
