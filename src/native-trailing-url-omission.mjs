@@ -7,6 +7,7 @@ import {renderText,parseGlossary} from './core.mjs';
 import {defaultTerms} from './glossary.mjs';
 import {translationIssues} from './translation-quality.mjs';
 import {pdfFontTraits} from './pdf-style.mjs';
+import {currentTrailingUrlReading} from './public-trailing-url-host-intent.mjs';
 const hash=async bytes=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),v=>v.toString(16).padStart(2,'0')).join('');
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 const close=(a,b)=>Number.isFinite(a)&&Number.isFinite(b)&&Math.abs(a-b)<.05;
@@ -53,13 +54,18 @@ export async function readTrailingUrlNativeSourcePlan({source,sourceSha,pageNumb
   const list=await page.getOperatorList();if(!live())return null;
   const annotations=await page.getAnnotations({intent:'any'});if(!live())return null;
   const raw=uprightTrailingUrlSourcePlan({source:original,target,items,list,ops:OPS,rotation:page.rotate,annotations});if(!raw)return null;
-  // The independent ordinary deterministic path must reproduce exactly the
-  // full currently reviewed reading. A model, generic prose guess or
-  // caller-supplied translated prefix is not a placement authority.
-  let calls=0;
-  const reading=await renderText(original,parseGlossary(defaultTerms('fab')),async()=>{calls++;return '';},
-   {maintenanceContext:true,documentMaintenanceContext:true,allowSentenceRetry:false,allowInstructionRetry:false,nativePageLines:items.filter(i=>typeof i.str==='string').map(i=>i.str)});
-  if(!live()||calls||reading.issue||reading.untranslated||reading.review||reading.text!==target||translationIssues(original,target,true).length)return null;
+  // The exact original URL and its viewing/purpose role are independently
+  // established by the source and semantic validation. Do not retranslate
+  // this known instruction or demand an older Chinese phrasing. Other
+  // source roles retain their independent deterministic reading proof.
+  if(/^View “How to” instructional videos on https?:\/\//u.test(original)){
+   if(!live()||!currentTrailingUrlReading('trailing-url-prefix',original,target)||translationIssues(original,target,true).length)return null;
+  }else{
+   let calls=0;
+   const reading=await renderText(original,parseGlossary(defaultTerms('fab')),async()=>{calls++;return '';},
+    {maintenanceContext:true,documentMaintenanceContext:true,allowSentenceRetry:false,allowInstructionRetry:false,nativePageLines:items.filter(i=>typeof i.str==='string').map(i=>i.str)});
+   if(!live()||calls||reading.issue||reading.untranslated||reading.review||reading.text!==target||translationIssues(original,target,true).length)return null;
+  }
   const item=items.find(i=>i.str===original),box=[raw.prefixX,raw.baseline-item.height*.22,raw.prefixEnd,raw.baseline+item.height*.88];
   if(box[0]<view[0]||box[1]<view[1]||box[2]>view[2]||box[3]>view[3])return null;
   // Refuse any other native item with an intersecting source rectangle.

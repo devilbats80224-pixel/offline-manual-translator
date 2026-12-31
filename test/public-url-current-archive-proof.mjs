@@ -3,7 +3,7 @@ import {createHash} from 'node:crypto';
 import {PDFDocument,PDFName,PDFDict,PDFRawStream,decodePDFRawStream} from 'pdf-lib';
 import {getDocument,VerbosityLevel} from 'pdfjs-dist/legacy/build/pdf.mjs';
 import packs from '../src/public-draft-result-pack.json' with {type:'json'};
-import {publicTrailingUrlRows} from '../src/public-trailing-url-host-intent.mjs';
+import {publicTrailingUrlRows, currentTrailingUrlReading} from '../src/public-trailing-url-host-intent.mjs';
 import {readEarlyBundledDraft,readBundledCompletedVisualFrame,readVerifiedInstalledVisualArchive} from '../src/reviewed-results-pack.mjs';
 import {readRetainedSearchablePage} from '../src/retained-searchable-archive.mjs';
 import {pngPixels,rgbaDiff,verifyExactSearchCarrier} from './oxs-current-archive-proof.mjs';
@@ -11,32 +11,35 @@ const H=x=>createHash('sha256').update(x).digest('hex'),N=PDFName.of;
 const need=(ok,code)=>{if(!ok){const e=Error(code);e.archiveFailure={code,page:2};throw e;}};
 const norm=x=>String(x??'').replace(/\s+/gu,'').normalize('NFC');
 const issued=new WeakMap();
-function exactAlternative(source,target){
- const m=/^View “How to” instructional videos on (https?:\/\/[^\s]+)$/u.exec(source);
- return !!m&&target==='操作教學影片：'+m[1];
-}
 export async function readOrdinaryCurrentUrlArchive({sha,bytes,pages,ordinary}){
  if(!ordinary)return null;
  const pack=packs.find(p=>p.rawSHA===sha),known=publicTrailingUrlRows(sha);
  if(!known||pack?.rawBytes!==bytes||pack.pages!==pages)return null;
  const q=readRetainedSearchablePage(pack,2);if(!q)return null;
  const first=known[0],source=q.body.lines[first.rowIndex],target=q.body.result[first.rowIndex];
- if(H(source)!==first.sourceSHA||H(target)===first.targetSHA||!exactAlternative(source,target))return null;
+ if(H(source)!==first.sourceSHA||!currentTrailingUrlReading(first.kind,source,target))return null;
  const a=readEarlyBundledDraft({sha,bytes,recipe:pack.recipe});
  need(a?.completedFramePages.includes(2),'ordinary current URL archive page missing');
  const body=a.body[1],image=a.images[1],f=await readBundledCompletedVisualFrame(a,2,{current:()=>true,body,image});
  const proof=f&&readVerifiedInstalledVisualArchive(f,{page:2,body,image});
  need(proof?.current()&&proof.edition===sha&&f.current()&&f.sourceOnly===true&&f.saveAuthority===false&&f.paintAuthority===false&&f.automaticStore===false&&f.saveVerified===false&&H(f.before)===q.record.beforeSHA&&H(f.after)===q.record.afterSHA,'ordinary authenticated URL archive');
- need(known.every(r=>H(body.lines[r.rowIndex])===r.sourceSHA&&f.bodyRows.filter(v=>v.rowId===r.rowIndex&&v.memberOrdinals?.length===1&&v.source===body.lines[r.rowIndex]&&v.translation===body.result[r.rowIndex]&&v.boxes.length>0).length===1&&(r.kind==='trailing-url-prefix'?exactAlternative(body.lines[r.rowIndex],body.result[r.rowIndex]):H(body.result[r.rowIndex])===r.targetSHA)),'ordinary current URL and companion row proof');
+ need(known.every(r=>H(body.lines[r.rowIndex])===r.sourceSHA&&f.bodyRows.filter(v=>v.rowId===r.rowIndex&&v.memberOrdinals?.length===1&&v.source===body.lines[r.rowIndex]&&v.translation===body.result[r.rowIndex]&&v.boxes.length>0).length===1&&currentTrailingUrlReading(r.kind,body.lines[r.rowIndex],body.result[r.rowIndex])),'ordinary current URL and companion row proof');
  const receipt=Object.freeze({f,body,image});
  issued.set(receipt,{sha,pages,q,proof,source,target});return receipt;
 }
-export function acceptCurrentUrlPair({archive,edition,row,source,target,ordinary}){
- const r=publicTrailingUrlRows(edition)?.find(r=>r.rowIndex===row?.rowIndex&&r.kind===row.kind&&r.sourceSHA===row.sourceSHA&&r.targetSHA===row.targetSHA);
- if(!r||typeof source!=='string'||typeof target!=='string'||H(source)!==r.sourceSHA)return false;
- if(H(target)===r.targetSHA)return true;
- const p=issued.get(archive);
- return ordinary===true&&r.kind==='trailing-url-prefix'&&p?.sha===edition&&p.proof.current()&&archive.f.current()&&source===p.source&&target===p.target&&exactAlternative(source,target);
+// Reading acceptance is independent from the archive's physical custody.
+// The original source descriptor must be authentic; the current translation
+// may be phrased naturally. Frame reuse/Save still require their own proof.
+export function acceptCurrentUrlPair({edition,row,source,target}){
+ const r=publicTrailingUrlRows(edition)?.find(r=>r.rowIndex===row?.rowIndex&&r.kind===row.kind&&r.sourceSHA===row.sourceSHA);
+ return !!r&&typeof source==='string'&&typeof target==='string'&&H(source)===r.sourceSHA&&currentTrailingUrlReading(r.kind,source,target);
+}
+// The old ordinal is only a fixture locator. Translation does not require
+// the same number of source or target rows after a legitimate reflow.
+export function findCurrentUrlPair({edition,row,body}){
+ if(!Array.isArray(body?.source)||!Array.isArray(body?.target))return null;
+ const candidates=body.source.flatMap((source,index)=>typeof source==='string'&&H(source)===row.sourceSHA?[{index,source,target:body.target[index]}]:[]);
+ return candidates.length===1&&acceptCurrentUrlPair({edition,row,...candidates[0]})?candidates[0]:null;
 }
 async function protectedPhotoProof(archive,original,target){
  const p=issued.get(archive),{f}=archive;need(p?.proof.current()&&f.current(),'current ordinary archive photo receipt');

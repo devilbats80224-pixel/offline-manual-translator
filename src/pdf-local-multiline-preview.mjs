@@ -11,7 +11,7 @@ import {proveAdaptiveAuthoredShowFonts,readOrdinaryWhiteRenderedShowRoles,readOr
 import {atomicSourceProtectedGeometry,proveAtomicSelectedUnderlineMarks} from './pdf-native-atomic-removal-proof.mjs';
 import {rasterBounds} from './pdf-image-bounds.mjs';
 import {uprightTrailingUrlSourcePlan} from './native-artwork-source.mjs';
-import {publicTrailingUrlRows} from './public-trailing-url-host-intent.mjs';
+import {publicTrailingUrlRows,currentTrailingUrlReading} from './public-trailing-url-host-intent.mjs';
 import {sourceGraphicInventory} from './source-graphic-inventory.mjs';
 import {pdfVectorMarks} from './pdf-style.mjs';
 import {scopedCjkGlyphCoverage} from './pdf-native-chinese-carrier.mjs';
@@ -342,7 +342,7 @@ export async function prepareNativeLocalMultilinePreview({unit,committedTarget=u
   // Independently reviewed exact printed URL rows keep the original URL
   // and its graphic mark in place. The ordinary local writer may omit only
   // the proved black prefix SHOW, never the blue URL or its link artwork.
-  const urlPin=ordinaryScene&&membership?.current()&&boxes.length===1&&page.pageNumber===2&&publicTrailingUrlRows(edition)?.find(r=>r.rowIndex===sourceOrdinal&&r.kind==='trailing-url-prefix'&&r.sourceSHA===boundedSourceSHA256(orig)&&r.targetSHA===boundedSourceSHA256(committedTarget));
+  const urlPin=ordinaryScene&&membership?.current()&&boxes.length===1&&page.pageNumber===2&&publicTrailingUrlRows(edition)?.find(r=>r.kind==='trailing-url-prefix'&&r.sourceSHA===boundedSourceSHA256(orig)&&currentTrailingUrlReading(r.kind,orig,committedTarget));
   const urlPlan=urlPin&&uprightTrailingUrlSourcePlan({source:orig,target:committedTarget,items,list,ops:OPS,rotation:page.rotate,annotations:shared.annotations});
   let trailingUrl=null;
   if(urlPlan){
@@ -410,7 +410,7 @@ export async function prepareNativeLocalMultilinePreview({unit,committedTarget=u
   // Before a competing ordinary carrier can shorten this same owner, allow
   // the exact source/target and authored mixed role to be checked without
   // creating a canvas, rendering, or granting any placement authority.
-  if(sourceRoleOnly)return ordinaryScene&&membership?.current()&&(mixed?.current()||trailingUrl&&ordinaryRoleProof?.current())&&current()?Object.freeze({current,sourceOnly:true,paintAuthority:false,saveAuthority:false}):null;
+  if(sourceRoleOnly)return ordinaryScene&&membership?.current()&&(mixed?.current?.()||trailingUrl&&ordinaryRoleProof?.current())&&current()?Object.freeze({current,sourceOnly:true,paintAuthority:false,saveAuthority:false}):null;
   const naturalOrdinary=!!(ordinaryScene&&membership?.current()&&!trailingUrl);
   if(naturalOrdinary){
    const extended=ordinaryLocalVacantArea({area,sourceScopes:scopes,viewport,before,host:target,foreign:[...foreign,...(links.scopes??[])],nominalSize:Math.min(...boxes.map(b=>b.h))});

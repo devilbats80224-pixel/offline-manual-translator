@@ -12,8 +12,10 @@ for(const edition of cases)test('exact current archive admits only genuine ordin
  assert.equal(H(source),r.sourceSHA);assert.notEqual(H(target),r.targetSHA,'old canonical target check rejects actual source-bound natural reading');
  const pair={archive,edition,row:r,source,target,ordinary:true};
  assert.equal(acceptCurrentUrlPair(pair),true);
- for(const altered of [{ordinary:false},{archive:{...archive}},{edition:cases.find(x=>x!==edition)},{source:source+'x'},{target:target.replace('/flash/','/wrong/')},{target:target.slice(target.indexOf('http'))},{target:target+'文字'}])assert.equal(acceptCurrentUrlPair({...pair,...altered}),false);
- assert.equal(acceptCurrentUrlPair({...pair,ordinary:false,target:'Foamtec '+target}),true);
+ for(const altered of [{edition:'0'.repeat(64)},{source:source+'x'},{target:target.replace('/flash/','/wrong/')},{target:target.slice(target.indexOf('http'))},{target:target+'文字'}])assert.equal(acceptCurrentUrlPair({...pair,...altered}),false);
+ assert.equal(acceptCurrentUrlPair({...pair,ordinary:false}),true,'reading is not native export authority');
+ await assert.rejects(verifyOrdinaryUrlMountedFrame({...archive},{before:Buffer.from(f.before).toString('base64'),after:Buffer.from(f.after).toString('base64')}),'a copied archive still cannot authorize physical reuse');
+ assert.equal(acceptCurrentUrlPair({...pair,ordinary:false,target:'Foamtec '+target}),false);
  assert.equal(await readOrdinaryCurrentUrlArchive({...args,ordinary:false}),null);
  assert.equal(await readOrdinaryCurrentUrlArchive({...args,bytes:args.bytes+1}),null);
  const proof=await verifyOrdinaryUrlMountedFrame(archive,{before:Buffer.from(f.before).toString('base64'),after:Buffer.from(f.after).toString('base64')});

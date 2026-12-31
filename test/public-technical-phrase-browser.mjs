@@ -1,4 +1,4 @@
-import {readOrdinaryCurrentUrlArchive,acceptCurrentUrlPair,verifyOrdinaryUrlMountedFrame,verifyOrdinaryUrlArchiveOutput} from './public-url-current-archive-proof.mjs';
+import {readOrdinaryCurrentUrlArchive,acceptCurrentUrlPair,findCurrentUrlPair,verifyOrdinaryUrlMountedFrame,verifyOrdinaryUrlArchiveOutput} from './public-url-current-archive-proof.mjs';
 import {installPublisherInferenceWitness} from './publisher-inference-witness.mjs';
 import {oxsOrdinaryArchiveLane,readCurrentOxsArchive,verifyOxsArchivePairs,verifyOxsMountedFrame,verifyOxsArchiveOutput} from './oxs-current-archive-proof.mjs';
 import {installPreviewSchedulingTrace,recordPreviewSchedulingConsole,previewSchedulingPhases as fixedPreviewPhases} from './preview-scheduling-witness.mjs';
@@ -152,6 +152,7 @@ async function waitForExactReading(view){
  }
 }
 function readingNeed(ok,detail){if(!ok){firstReadingFailure??=detail;throw Error(detail.case);}}
+let currentUrlPairs=null;
 async function verifyBody(view){
  const body=await pagePairs(view,'#results');readingNeed(Object.keys(body).length===row.pages,{case:'body-page-count',expected:row.pages,actual:Object.keys(body).length});
  if(oxsArchive)return verifyOxsArchivePairs(body,oxsArchive.body,'body');
@@ -163,9 +164,10 @@ async function verifyBody(view){
    {case:'MIT-paired-precondition-current-body',page:1,index:i,actualSourceSHA:H(p?.source?.[i]??''),actualTargetSHA:H(p?.target?.[i]??'')});matched++;
  }
 
- if(isUrl){const p=body[2];for(const r of publicTrailingUrlRows(row.sha256)){
-  readingNeed(p&&acceptCurrentUrlPair({archive:urlArchive,edition:row.sha256,row:r,source:p.source[r.rowIndex],target:p.target[r.rowIndex],ordinary:!isSop}),{case:'url-current-body',page:2,index:r.rowIndex});matched++;
- }}if(isTelComposite){
+ if(isUrl){const p=body[2],pairs=[];for(const r of publicTrailingUrlRows(row.sha256)){
+  const current=p&&findCurrentUrlPair({edition:row.sha256,row:r,body:p});
+  readingNeed(current,{case:'url-current-body',page:2,sourceSHA:r.sourceSHA});pairs.push(current);matched++;
+ }currentUrlPairs=pairs;}if(isTelComposite){
    const p=body[1];readingNeed(p?.source.length===p?.target.length&&H(p.source[13]??'')===telCanonical.sourceSHA&&H(p.target[13]??'')===telCanonical.targetSHA,
     {case:'tel-composite-canonical-source-target',page:1,index:13,expectedSourceSHA:telCanonical.sourceSHA,actualSourceSHA:H(p?.source?.[13]??''),expectedTargetSHA:telCanonical.targetSHA,actualTargetSHA:H(p?.target?.[13]??'')});matched++;
   }for(const group of groups){const p=body[group.page];readingNeed(p&&p.source.length===p.target.length,{case:'body-pair-count',page:group.page,expected:p?.source.length??null,actual:p?.target.length??null});
@@ -641,11 +643,9 @@ async function urlSourceInfo(){
    directViewports=[1.5,1].filter(scale=>scale<=maxScale).map(scale=>p.getViewport({scale}));
   const {section}=await extractNativePdfPageText({pg:p,raw,view,p:2,OPS});originals=[];
   for(const r of publicTrailingUrlRows(row.sha256)){
-   const u=section.units[r.rowIndex];if(!u||H(u.text)!==r.sourceSHA||u.boxes.length!==1){firstVisualFailure={case:'source-native'};throw Error('URL original source identity');}
-   let calls=0;const q=await renderText(u.text,parseGlossary(defaultTerms('fab')),async()=>{calls++;throw Error('unexpected provider');},
-    {maintenanceContext:true,documentMaintenanceContext:true,allowSentenceRetry:false,allowInstructionRetry:false,nativePageLines:raw.items.filter(i=>typeof i.str==='string').map(i=>i.str)});
-   if(calls||q.issue||q.review||q.untranslated||H(q.text)!==r.targetSHA){firstVisualFailure={case:'source-reading'};throw Error('URL exact canonical source relation');}
-   const b=u.boxes[0];originals.push({kind:r.kind,original:u.text,target:q.text,box:[b.x,b.y-b.h*.22,b.x+b.w,b.y+b.h*.88]});
+   const units=section.units.filter(u=>H(u.text)===r.sourceSHA),u=units[0];if(units.length!==1||u.boxes.length!==1){firstVisualFailure={case:'source-native'};throw Error('URL original source identity');}
+   const live=currentUrlPairs?.find(q=>H(q.source)===r.sourceSHA);if(!live||!acceptCurrentUrlPair({edition:row.sha256,row:r,source:u.text,target:live.target})){firstVisualFailure={case:'source-reading'};throw Error('URL current source meaning');}
+   const b=u.boxes[0];originals.push({kind:r.kind,original:u.text,target:live.target,box:[b.x,b.y-b.h*.22,b.x+b.w,b.y+b.h*.88]});
   }
  }finally{await task.destroy();}
  const p=originals[0],read=await readTrailingUrlNativeSourcePlan({source:new Uint8Array(input),sourceSha:row.sha256,pageNumber:2,original:p.original,target:p.target,open,OPS});

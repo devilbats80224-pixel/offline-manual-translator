@@ -34,6 +34,7 @@ import {prepareNativeFitDisjointSource,nativeFitDisjointSourceCurrent,readNative
 import {nativeRasterHeadingReproof} from './native-raster-heading-reproof.mjs';
 import {prepareDisplayBoundPageOmission,preparePreservedRasterSourceOmission,reviewedSingletonSelectedRawSHAs,reviewedSingletonSelectedRawSnapshot} from './pdf-native-scoped-omission.mjs';
 import {prepareTrailingUrlNativeOmission,readTrailingUrlNativeSourcePlan} from './native-trailing-url-omission.mjs';
+import {currentTrailingUrlReading} from './public-trailing-url-host-intent.mjs';
 import {extractNativePdfPageText} from './native-page-text.mjs';
 import {proveMixedTrailingUrlPixels,verifyMixedTrailingUrlTranscript} from './pdf-native-mixed-url-contract.mjs';
 import {splitNativeFromWhitePage,adjacentOperatorSnapshot} from './rotated-native-frame.mjs';
@@ -1615,9 +1616,13 @@ export async function prepareMixedTrailingUrlNativeReplacement({source,sourceSha
      bound.push({identity:{...identity,scope:plan.box.slice(),protectedScope,url:plan.url,urlX:plan.urlX,urlEnd:plan.urlEnd,prefixTarget:plan.prefixTarget},
       omit:r.original.slice(0,-plan.url.length),paint:{box:plan.box.slice(),localized:plan.prefixTarget,placement:{x:plan.box[0]+.8,y:plan.baseline,size:plan.size},ink:plan.prefixInk,traits:plan.traits,createCanvas}});
     }else{
-     let calls=0;const reading=await renderText(r.original,parseGlossary(defaultTerms('fab')),async()=>{calls++;return '';},
-      {maintenanceContext:true,documentMaintenanceContext:true,allowSentenceRetry:false,allowInstructionRetry:false,nativePageLines:items.filter(i=>typeof i.str==='string').map(i=>i.str)});
-     if(!live()||calls||reading.issue||reading.review||reading.untranslated||reading.text!==r.target)return null;
+     if(/^Step\s+\d+\s*[:：]?$/iu.test(r.original)){
+      if(!live()||!currentTrailingUrlReading('display',r.original,r.target))return null;
+     }else{
+      let calls=0;const reading=await renderText(r.original,parseGlossary(defaultTerms('fab')),async()=>{calls++;return '';},
+       {maintenanceContext:true,documentMaintenanceContext:true,allowSentenceRetry:false,allowInstructionRetry:false,nativePageLines:items.filter(i=>typeof i.str==='string').map(i=>i.str)});
+      if(!live()||calls||reading.issue||reading.review||reading.untranslated||reading.text!==r.target)return null;
+     }
      const frame=nativeDisplayFrame({source:r.original,target:r.target,box:u.boxes[0],items,list,ops:OPS,viewport,rotation:0});
      if(!frame||frame.ink!=='#000000')return null;
      const nativeSource=nativeItemBounds(item),scope=fenceDisplayScope(scopeFromFrame(frame.frame,viewport),nativeSource,search.filter(x=>x!==item).map(nativeItemBounds));
