@@ -31,15 +31,33 @@ test('exact reviewed Serif package is separately identified and actual binary cu
 });
 
 test('historical subset stays immutable; exact current approved target changes retire old route without blocking packager',async()=>{
- const scope=resolveReviewedSerifScope(manifest,registry,H);assert.ok(scope);assert.equal(scope.active.length,41);assert.equal(scope.retired.length,1);assert.equal(scope.unreviewed.length,19);
- const currentUnreviewed=scope.unreviewed.map(r=>[r.sourceSHA,r.targetSHA]).sort();assert.equal(H(JSON.stringify(currentUnreviewed)),'eda0a89f62063931bb8c5fcf2759ed90c87fb8fafd9a2fdd745fe1eb60f6b219','exact independently staged P0–P4 current groups keep the historical 42-font scope immutable');
+ const scope=resolveReviewedSerifScope(manifest,registry,H);assert.ok(scope);
+ // The historical font assets have a fixed custody set, not a fixed limit
+ // on how many current source-backed translation groups may be added.
+ assert.equal(scope.active.length+scope.retired.length,manifest.records.length);
+ for(const r of scope.active)assert.equal(reviewedSerifCurrentTargetRoute(scope,r),'reviewed-subset');
+ for(const {previous,current} of scope.retired){assert.equal(reviewedSerifCurrentTargetRoute(scope,previous),null);assert.equal(reviewedSerifCurrentTargetRoute(scope,current),'generic-authored-rendering-required');}
+ const currentUnreviewed=scope.unreviewed.map(r=>[r.sourceSHA,r.targetSHA]).sort();
+ // Two new Fo27 complete operations have actual exact source members;
+ // verify the semantic relation and generic route, never freeze a count.
+ const pack=JSON.parse(await readFile(new URL('../src/public-draft-result-pack.json',import.meta.url)));
+ const edition='9c0cd91bef50a834fa9d6a4d501840527ef10d81ce1041571d9ec88535e9c784',page=pack.find(r=>r.rawSHA===edition).nativeSkeleton[5];
+ for(const members of [[5,6],[11,12]]){
+  const source=members.map(i=>page.units[i].orig).join(' '),r=scope.unreviewed.find(r=>r.edition===edition&&r.page===6&&r.sourceSHA===H(source));
+  assert.ok(r);assert.deepEqual(r.members,members);
+  const g=registry.pages.find(p=>p.edition===edition&&p.page===6).groups.find(g=>g.sourceSHA===r.sourceSHA);
+  assert.equal(H(g.target),r.targetSHA);
+  if(members[0]===5){assert.match(source,/replace container with fresh DI water/);assert.match(g.target,/更換為新的去離子水/);}
+  else{assert.match(source,/CRITICAL TO FOLLOW.*IN ITS ENTIRETY/);assert.match(g.target,/務必完整遵循/);assert.match(g.target,/機台復機效益/);}
+  assert.equal(reviewedSerifCurrentTargetRoute(scope,r),'generic-authored-rendering-required');
+ }
  const historicalUnreviewed=[
  ['db98199da8c2c3117e3ae156af27980001427025a3bfc19294775dede7a03ce6','f98107532e7d1d6465d3537cf1b918e2d2f8ae8968637bd760af178b55549cd9'],
  ['22623f38ad925d8f019cd76221c054e1f577ed335683721c3be3b1c3bb5a814b','8cfb5ce7b339e04d83531b854769a2551215631c45c28cc13b23a489c079f592'],
  ['be328782f6eca75621cc8e581e97ac4519f493ac39aeb9f3daa0e3338d225107','7072113a08291748617c1c60d1395afdaf1a374c320b67938766f2fdaaad4a26'],
  ['6ad1c5df23ae257c3e63f497b1cf43c4e4c290d3fe6a67e2815eb82f7eb459de','32ef18243095f3fae1677daf260db7ffe015eb740c4dd40f7e0e4783d9739e74']
  ].sort();assert.ok(historicalUnreviewed.every(r=>currentUnreviewed.some(q=>JSON.stringify(q)===JSON.stringify(r))));assert.ok(scope.unreviewed.every(r=>reviewedSerifCurrentTargetRoute(scope,r)==='generic-authored-rendering-required'));
- const {previous,current}=scope.retired[0];assert.equal(previous.sourceSHA,current.sourceSHA);assert.equal(previous.targetSHA,'f0327c852cbfa03d387d3238a6ff45fa237427ffd187974c3703f43cf57d415a');assert.equal(current.targetSHA,'931bfa4a1e6435f67b5b4e3d9e194ec14c48d53db16c67ae402f06c795985cf0');
+ const {previous,current}=scope.retired.find(r=>r.previous.targetSHA==='f0327c852cbfa03d387d3238a6ff45fa237427ffd187974c3703f43cf57d415a');assert.equal(previous.sourceSHA,current.sourceSHA);assert.equal(previous.targetSHA,'f0327c852cbfa03d387d3238a6ff45fa237427ffd187974c3703f43cf57d415a');assert.equal(current.targetSHA,'931bfa4a1e6435f67b5b4e3d9e194ec14c48d53db16c67ae402f06c795985cf0');
  assert.equal(reviewedSerifCurrentTargetRoute(scope,previous),null);assert.equal(reviewedSerifCurrentTargetRoute(scope,current),'generic-authored-rendering-required');assert.equal(reviewedSerifCurrentTargetRoute(scope,scope.active[0]),'reviewed-subset');
  const altered=structuredClone(registry),g=altered.pages.flatMap(p=>p.groups).find(g=>g.sourceSHA===current.sourceSHA);g.target+='錯';assert.equal(resolveReviewedSerifScope(manifest,altered,H),null);
  const packager=await readFile(new URL('../build.mjs',import.meta.url),'utf8');const pkg=await verifiedPackagerSerifIdentity(packager,packagerFixtureRead({}));assert.equal(pkg.scopeSHA,manifest.scopeSHA);assert.equal(pkg.records.length,42);

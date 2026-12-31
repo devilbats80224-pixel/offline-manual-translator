@@ -274,6 +274,12 @@ export async function verifyReviewedPairAppPublicFixture(root,{occurrenceOnly=fa
     const receipt=receipts.get(u);
     if(r.state==='source-only'){assert.equal(receipt,undefined);held++;continue;}
     assert.ok(receipt,'active native relation must hit '+r.edition.slice(0,8)+':'+r.page+':'+r.ordinal+':'+r.state);
+    // The current Fo35 logical grouping does not change the independently
+    // re-proved closed header/operation label source or meaning. A current
+    // context receipt must be distinct from its historical context hash.
+    if(r.edition==='fc1db5e63dbbd88707c247779d1a218aec441c8764069e7e9646553e3f3d0e1f'&&r.page===1&&[6,14].includes(r.ordinal)&&r.state==='typed-label-verified'){
+     assert.notEqual(receipt.contextSHA,r.contextSHA);assert.equal(H(receipt.text),r.targetSHA);assert.ok(receipt.current());assert.equal(receipt.automaticStore,false);assert.equal(receipt.paintAuthority,false);
+    }
     const currentTargetSHA=currentReviewedLexicalTargetSHA(r),expectedTargetSHA=currentTargetSHA??r.targetSHA;
     const draft=contextBatchDraft(receipt,u);assert.equal(H(draft.a.text),expectedTargetSHA);
     if(currentTargetSHA){

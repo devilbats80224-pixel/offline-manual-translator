@@ -1,3 +1,4 @@
+import {proveCurrentClosedLabelAlias} from './reviewed-current-closed-label-alias.mjs';
 // Exact-context translation associations. The bundled/reviewer provenance
 // adapter is intentionally separate from the index: typed QA observations,
 // imports, fuzzy matches and source-only readings never certify themselves.
@@ -61,7 +62,7 @@ async function checkedRecord(input,verifyReview){
  if(await verifyReview(r)!==r.state)return null;
  return r;
 }
-export async function buildReviewedPairIndex(records,{verifyReview,verifyApprovedOccurrence,verifyApprovedFallback,verifyCurrentLexicalTarget}={}){
+export async function buildReviewedPairIndex(records,{verifyReview,verifyApprovedOccurrence,verifyApprovedFallback,verifyCurrentLexicalTarget,verifyClosedLabelAlias}={}){
  try{
   if(!dense(records,20000)||typeof verifyReview!=='function')return null;
   const byContext=new Map(),bySource=new Map(),byOccurrence=new Map();
@@ -85,7 +86,7 @@ export async function buildReviewedPairIndex(records,{verifyReview,verifyApprove
   // A physical source witness cannot furnish two distinct contexts/targets.
   for(const rows of byOccurrence.values())if(new Set(rows.map(r=>JSON.stringify([contextKey(r),r.targetSHA]))).size>1)for(const r of rows)conflicts.add(contextKey(r));
   const token=Object.freeze({records:admitted,held,sourceKeys:bySource.size,contextKeys:byContext.size,conflicts:conflicts.size,automaticStore:false,paintAuthority:false});
-  if(!snapshot.current())return null;indexes.set(token,{byContext,bySource,conflicts,verifyReview,verifyApprovedOccurrence,verifyApprovedFallback,verifyCurrentLexicalTarget:verifyCurrentLexicalTarget===proveCurrentReviewedLexicalTarget?verifyCurrentLexicalTarget:null});return token;
+  if(!snapshot.current())return null;indexes.set(token,{byContext,bySource,conflicts,verifyReview,verifyApprovedOccurrence,verifyApprovedFallback,verifyCurrentLexicalTarget:verifyCurrentLexicalTarget===proveCurrentReviewedLexicalTarget?verifyCurrentLexicalTarget:null,verifyClosedLabelAlias:verifyClosedLabelAlias===proveCurrentClosedLabelAlias?verifyClosedLabelAlias:null});return token;
  }catch{return null;}
 }
 
@@ -238,7 +239,7 @@ export async function lookupReviewedPairs(index,document,units,{verifyRelation,t
    const i=d.byUnit.get(unit);if(!Number.isInteger(i))return null;
    const entry=d.flat[i];if(entry.unit.tr!==entry.target)continue;
    const sourceSHA=await hashSource(d,i);if(!requestCurrent())return null;if(!sourceSHA||!ix.bySource.has(sourceSHA)){note(entry,sourceSHA?'no-catalogue':'source-ineligible');continue;}
-   const alternatives=ix.bySource.get(sourceSHA),matched=[],keysSeen=new Set(),contexts=new Map();let conflict=false,contextMatched=false,occurrenceConsidered=false;
+   const alternatives=ix.bySource.get(sourceSHA),matched=[],keysSeen=new Set(),contexts=new Map(),currentAliases=new Map();let conflict=false,contextMatched=false,occurrenceConsidered=false;
    const physical=r=>r.state==='approved-complete'&&ix.verifyApprovedOccurrence?r.edition===document.edition&&r.page===entry.page&&r.ordinal===entry.ordinal:!reviewedContextualLabelRoles.includes(r.role)||r.scope!==null||r.edition===document.edition&&r.page===entry.page&&r.ordinal===entry.ordinal;
    for(const r of alternatives){
     if(!physical(r))continue;occurrenceConsidered=true;
@@ -247,13 +248,17 @@ export async function lookupReviewedPairs(index,document,units,{verifyRelation,t
     const signature=JSON.stringify([r.profile,r.scope,r.role,local(r),structural(r)]);
     let contextSHA=contexts.get(signature);
     if(contextSHA===undefined){contextSHA=await contextFor(d,i,sourceSHA,r);if(!requestCurrent()||!d.live())return null;contexts.set(signature,contextSHA);}
-    if(contextSHA!==r.contextSHA)continue;contextMatched=true;
+    if(contextSHA!==r.contextSHA){
+     const alias=approved(r)&&r.state==='typed-label-verified'&&r.edition===document.edition&&r.page===entry.page&&r.ordinal===entry.ordinal&&ix.verifyClosedLabelAlias?.(r,d.document,unit,contextSHA);
+     if(alias&&alias.current()&&alias.contextSHA===contextSHA&&!ix.conflicts.has(contextKey(r))){contextMatched=true;matched.push(r);currentAliases.set(r,alias);}
+     continue;
+    }contextMatched=true;
     const k=contextKey(r);if(keysSeen.has(k))continue;keysSeen.add(k);
     if(ix.conflicts.has(k)){conflict=true;break;}matched.push(...(ix.byContext.get(k)??[]).filter(r=>physical(r)&&approved(r)));
    }
    if(conflict||new Set(matched.map(r=>r.targetSHA)).size>1){note(entry,'exact-conflict');continue;}
    const r=matched[0];if(!r){note(entry,!occurrenceConsidered?'occurrence-held':contextMatched?'review-held':'context-mismatch');continue;}let selected=r;const verified=await ix.verifyReview(r);if(!requestCurrent()||!d.live())return null;if(verified!==r.state){note(entry,'review-held');continue;}
-   let occurrenceCurrent=null,occurrenceSourceCurrent=null;
+   const selectedAlias=currentAliases.get(r);let occurrenceCurrent=selectedAlias?.current??null,occurrenceSourceCurrent=selectedAlias?.current??null;
    if(r.state==='approved-complete'&&ix.verifyApprovedOccurrence){
     occurrenceCurrent=await ix.verifyApprovedOccurrence(r,d.document,unit,{terms});
     if(!requestCurrent()||!d.live())return null;
@@ -294,7 +299,7 @@ export async function lookupReviewedPairs(index,document,units,{verifyRelation,t
    let valid=true;
    const current=()=>{if(!valid)return false;try{return valid=Boolean(requestCurrent()&&d.live()&&unit.tr===entry.target&&(!occurrenceCurrent||occurrenceCurrent()));}catch{return valid=false;}};
    if(!current())continue;
-   const receipt=Object.freeze({unit,text:target,sourceSHA,targetSHA,contextSHA:selected.contextSHA,reviewEvidenceSHA:successor?.reviewEvidenceSHA??selected.reviewEvidenceSHA,...(successor?{priorTargetSHA:successor.priorTargetSHA}:{}),state:disposition,...(disposition!==selected.state?{reviewedFallback:true}:{}),sourceOnly:false,automaticStore:false,paintAuthority:false,current});
+   const receipt=Object.freeze({unit,text:target,sourceSHA,targetSHA,contextSHA:selectedAlias?.contextSHA??selected.contextSHA,reviewEvidenceSHA:successor?.reviewEvidenceSHA??selectedAlias?.reviewEvidenceSHA??selected.reviewEvidenceSHA,...(successor?{priorTargetSHA:successor.priorTargetSHA}:{}),state:disposition,...(disposition!==selected.state?{reviewedFallback:true}:{}),sourceOnly:false,automaticStore:false,paintAuthority:false,current});
    let explicitPhysicalPolicy=null;if(disposition==='approved-complete'&&typeof verifyFallbackPolicy==='function')try{const policy=verifyFallbackPolicy(entry.source,unit,selected);if(typeof policy==='function'&&policy()===true)explicitPhysicalPolicy=policy;}catch{/* old lookup authority unchanged */}
    pairReceipts.set(receipt,{index,d,entry,target,requestCurrent,occurrenceSourceCurrent,physicalTermsRef:terms,explicitPhysicalPolicy,physicalTermsCurrent:disposition==='approved-complete'?physicalPairTermsCurrent(terms,entry.source):null,used:false});
    outputs.push(receipt);note(entry,'eligible-unfinalized');
