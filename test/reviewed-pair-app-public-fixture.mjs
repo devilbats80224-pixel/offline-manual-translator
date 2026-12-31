@@ -280,7 +280,7 @@ export async function verifyReviewedPairAppPublicFixture(root,{occurrenceOnly=fa
      assert.equal(receipt.targetSHA,currentTargetSHA);assert.equal(receipt.priorTargetSHA,r.targetSHA);assert.notEqual(receipt.reviewEvidenceSHA,r.reviewEvidenceSHA);assert.ok(receipt.current());
      const native=occurrenceNative.get(page);assert.equal(native.native,r.sourceNativeSHA);assert.equal(native.geometry,r.sourceGeometrySHA);assert.equal(exactSourceAnchor(native.items,u.orig),r.nativeAnchorSHA);
      const foreign={...doc,fileDigest:'e'.repeat(64)};const rejected=await prepareContextBatchPage(index,{...args,doc:foreign,units:[u],context:{...context,documentDigest:foreign.fileDigest,nativeDocumentRef:foreign}});assert.equal(rejected.has(u),false);
-     const override=new Map(terms);override.userKeys=new Set([r.role==='wafer-workpiece-noun'?'wafer':'chamber']);override.set([...override.userKeys][0],'其他');assert.equal((await prepareContextBatchPage(index,{...args,units:[u],terms:override})).has(u),false);
+     const override=new Map(terms);override.userKeys=new Set([r.role==='wafer-workpiece-noun'?'wafer':/\bGrit\b/iu.test(u.orig)?'grit':'chamber']);override.set([...override.userKeys][0],'其他');assert.equal((await prepareContextBatchPage(index,{...args,units:[u],terms:override})).has(u),false);
     }
     assert.equal(draft.a.pageBoundRecovery,true);assert.equal(receipt.automaticStore,false);assert.equal(receipt.paintAuthority,false);hits++;
     if(bulk.has(r)){

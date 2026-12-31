@@ -8,7 +8,16 @@ import {captureCurrentScopedNativeRaw} from './native-item-ownership.mjs';
 import {projectRequiredTerminology} from './required-chamber-terminology.mjs';
 const J=x=>H(JSON.stringify(x)),equipment=new Map(bundledEquipmentNounSourcePins.map(r=>[J(r),r.role==='vacuum-chamber-noun'?'06432d62595695c0fda3c501190df5349f816c66154b6f8cebfccd33fa53ab0d':'46bfeddd02d4ef249aa6fc166b63995ffcfe3d7f65d7c55b2bad09bb50e6dc55']));
 const fo27='f994c7d40733543271b9891ebb746d5ffe49330b6f59925608280d6a550cdb56',fo27Current='46a2bbb75442bc0eb0b41cda62e91ca231b6a8329b4b014fee30b0d5f992655f';
-export function currentReviewedLexicalTargetSHA(record){try{const k=J(record);return equipment.get(k)??(k===fo27?fo27Current:null);}catch{return null;}}
+// All existing verified native relations whose actual current deterministic
+// reading differs from their historical source-bound target ONLY by the
+// shared printed abrasive grade normalization. No new inference or page
+// approvals: each retained record still uses its actual native source proof.
+const printedGrades=new Map([
+ ['43be46e035af133e7a8543ac671deb649d4d039b220e0ccbba2b0b8bddec9d8b','744f9ed806744fba3a4d10b601fd8871c2ec7678644b43bbceddf9effc876cb8'],
+ ['516f11b6c0b513f50a132428335434bd75d728f605a22c340033aaf1ce1e024b','e23a25bca4df432e131480a669fa39befe2ec6e8b7e1b20f424397134fda6e17'],
+ ['9a7f3680c15800a5061cd2e2724756ce17d365ac8d5c637e8c6e20c5b6e9b194','6353b1892c3d5c3e5febb09c5c468090a6a5a56843b8b0902900f16949ada141']
+]);
+export function currentReviewedLexicalTargetSHA(record){try{const k=J(record);return equipment.get(k)??printedGrades.get(k)??(k===fo27?fo27Current:null);}catch{return null;}}
 const norm=x=>x.normalize('NFC').replace(/\s+/gu,' ').trim();
 function rawNativeItems(raw,view){return raw.filter(i=>typeof i.str==='string'&&i.str.trim()).map(i=>{const x=i.transform[4],y=i.transform[5],w=i.width,h=i.height,points=[[x,y],[x+w,y],[x,y+h],[x+w,y+h]].map(([a,b])=>view.convertToViewportPoint(a,b));return {text:i.str,x,y,w,h,pixelBox:[Math.min(...points.map(q=>q[0])),Math.min(...points.map(q=>q[1])),Math.max(...points.map(q=>q[0])),Math.max(...points.map(q=>q[1]))],upright:Math.abs(i.transform[1])<.02&&Math.abs(i.transform[2])<.02&&i.transform[0]>0&&i.transform[3]>0};});}
 function exactAnchor(items,source){

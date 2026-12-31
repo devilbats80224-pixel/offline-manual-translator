@@ -171,3 +171,24 @@ test('finite current lexical successors keep immutable historical target and req
  for(const pin of pins){const target=pin.role==='vacuum-chamber-noun'?'真空腔室：':'晶圓';assert.equal(currentReviewedLexicalTargetSHA(pin),H(target));assert.notEqual(pin.targetSHA,H(target));assert.equal(currentReviewedLexicalTargetSHA({...pin,targetSHA:H(target)}),null);assert.equal(currentReviewedLexicalTargetSHA({...pin,edition:'a'.repeat(64)}),null);const source=pin.role==='vacuum-chamber-noun'?'Vacuum Chamber:':'Wafer',unit={orig:source,text:source},section={p:pin.page,units:Array.from({length:pin.ordinal},(_,i)=>i===pin.ordinal-1?unit:{}),view:{clone(){return {scale:2}},viewBox:[0,0,612,792],rotation:0}},doc={fileDigest:pin.edition,sections:Array.from({length:pin.page},(_,i)=>i===pin.page-1?section:{p:i+1,units:[]})};assert.equal(await proveCurrentReviewedLexicalTarget(pin,doc,unit,target,new Map()),null);}
  const fo27=bundledReviewedPairSourcePins().find(p=>p.edition.startsWith('9c0cd91')&&p.page===5&&p.ordinal===8);assert.equal(fo27.targetSHA,'651c02fc94906643f77815d95b4e20380424a3e7ee293ce38cfd9f2f0fec591f');assert.equal(currentReviewedLexicalTargetSHA(fo27),'46a2bbb75442bc0eb0b41cda62e91ca231b6a8329b4b014fee30b0d5f992655f');assert.equal(currentReviewedLexicalTargetSHA({...fo27,ordinal:9}),null);
 });
+
+test('all exact historical verified grade relations reuse the current printed grade without weakening provenance',async()=>{
+ const {currentReviewedLexicalTargetSHA}=await import('../src/reviewed-current-lexical-target.mjs');
+ const {repairPrintedAbrasiveGrades}=await import('../src/printed-abrasive-grade.mjs');
+ const {default:packs}=await import('../src/public-draft-result-pack.json',{with:{type:'json'}});
+ const {renderText,parseGlossary,verifyAutomaticRelation}=await import('../src/core.mjs');
+ const {defaultTerms}=await import('../src/glossary.mjs');
+ const byEdition=new Map(packs.map(p=>[p.rawSHA,p]));let checked=0;
+ for(const pin of bundledReviewedPairSourcePins()){
+  if(pin.state!=='verified-relation')continue;
+  const body=byEdition.get(pin.edition)?.body?.[pin.page-1],s=body?.lines?.[pin.ordinal-1],old=body?.result?.[pin.ordinal-1];
+  if(typeof s!=='string'||typeof old!=='string'||H(s)!==pin.sourceSHA||H(old)!==pin.targetSHA)continue;
+  const target=repairPrintedAbrasiveGrades(s,old);if(target===old)continue;
+  const terms=parseGlossary(defaultTerms(pin.profile)),ctx={profile:pin.profile,documentScope:pin.scope,maintenanceContext:true,nativePageLines:body.lines};
+  let provider=0;const result=await renderText(s,terms,()=>{provider++;throw Error('no new translation');},ctx);
+  assert.equal(provider,0);assert.equal(result.text,target);assert.equal(await verifyAutomaticRelation(s,target,terms,ctx),true);
+  assert.equal(currentReviewedLexicalTargetSHA(pin),H(target));assert.equal(currentReviewedLexicalTargetSHA({...pin,sourceSHA:H('different')}),null);
+  assert.equal(currentReviewedLexicalTargetSHA({...pin,targetSHA:H(target)}),null);checked++;
+ }
+ assert.equal(checked,3);
+});
