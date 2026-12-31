@@ -2,7 +2,6 @@
 // target remains immutable evidence. No generalized translation, lookup,
 // private model admission, paint, semantic approval or native Save authority.
 import {printedNumericInvariant} from './printed-literal-policy.mjs';
-import {repairPrintedAbrasiveGrades} from './printed-abrasive-grade.mjs';
 import {translationIssues} from './translation-quality.mjs';
 import {admitsDomainSentence} from './domain-candidate-admission.mjs';
 import {conditionScreen,exactBrandOrder} from './whole-source-operational-screen.mjs';
@@ -15,6 +14,7 @@ const etchSource=/\b(?:remove\b[^.;!?]{1,160}\bChamber\s+from|placing\s+back\s+i
 // pages. The fragmented emphasis rows stay exact and preserve their joint meaning;
 // the step/caption use the same unambiguous retract, not extend/retract.
 const exactRetrospective=new Map([
+ ['When entire chamber scrub is completed with 360 Grit Diamond ScrubPAD, moisten 1350 Grit Diamond ScrubPAD',['使用 360 號 Diamond ScrubPAD 鑽石研磨墊完成整個腔室的刷洗後，沾濕 1350 號 Diamond ScrubPAD 鑽石研磨墊。','使用 360 Grit Diamond ScrubPAD 鑽石研磨墊完成整個腔室的刷洗後，沾濕 1350 Grit Diamond ScrubPAD 鑽石研磨墊。',/\b(?:grit|abrasive|ScrubPAD)\b/iu]],
  ['Fig 3: Sealing ring pin retracted',['圖 3：密封環針伸縮','圖 3：密封環銷已縮回。',/\b(?:sealing ring|pin|retract)\b/iu]],
  ['Fig 2: Sealing ring pin extended',['圖 2：密封環針延伸','圖 2：密封環銷已伸出。',/\b(?:sealing ring|pin|extend)\b/iu]],
  ['Must perform Foamtec International’s LAM Metal ETCH Chamber Cleaning Technique to ensure the Metal ETCH Chamber does not contaminate the VAT valve',['必須採用 Foamtec International 的 LAM 金屬蝕刻腔室清潔技術，以確保金屬蝕刻腔室不會污染 VAT 閥門。','必須採用豐美國際（Foamtec International）的 LAM 金屬蝕刻腔室清潔技術，以確保金屬蝕刻腔室不會污染 VAT 閥門。',/\b(?:Foamtec|chamber)\b/iu]],
@@ -83,7 +83,7 @@ const exactRetrospective=new Map([
  ['Actuate pendulum valve stepper motor to retract guide pins (See Fig 27)',['啟動鐘擺閥步進馬達以伸縮導引針（見圖 27）。','啟動擺動式閥門步進馬達，將導引銷縮回（見圖 27）。',/\b(?:pendulum valve|stepper motor|retract|guide pins?)\b/iu]],
  ['Fig 27: Pendulum valve guide pins retracted',['圖 27：鐘擺閥導引針已伸縮','圖 27：擺動式閥門導引銷已縮回。',/\b(?:pendulum valve|retract(?:ed)?|guide pins?)\b/iu]]
 ]);
-export function currentExactRetainedOperationalSource(source){return typeof source==='string'&&(recovery.test(source)||repeatedChamber.test(source)||repeatedBelt.test(source)||etchSource.test(source)||exactRetrospective.has(source)||/\bGrit\b/iu.test(source));}
+export function currentExactRetainedOperationalSource(source){return typeof source==='string'&&(recovery.test(source)||repeatedChamber.test(source)||repeatedBelt.test(source)||etchSource.test(source)||exactRetrospective.has(source));}
 function custom(terms,re){return terms?.userKeys instanceof Set&&[...terms.userKeys].some(k=>typeof k==='string'&&re.test(k));}
 export function projectCurrentExactRetainedOperationalCorrection(source,target,terms=null){
  if(typeof source!=='string'||typeof target!=='string')return target;
@@ -99,10 +99,9 @@ export function projectCurrentExactRetainedOperationalCorrection(source,target,t
   const [_,sku,brand]=belt,old='未使用的研磨帶部位。';
   if(target.includes(sku)&&target.split(brand).length===2&&target.split(old).length===2)next=target.replace(old,'未使用的 '+brand+' 研磨帶部位。');
  }else if(etchSource.test(source)&&!/\bChamber\b/iu.test(target)&&!custom(terms,/\betch(?:ing)?\s+(?:tool|equipment|machine)s?\b/iu)&&[...source.matchAll(/\bETCH tool\b/giu)].length===1&&target.split('蝕刻機台').length===2&&approvedEtchEquipmentTerm('ETCH tool')==='蝕刻設備')next=target.replace('蝕刻機台','蝕刻設備');
- // Use the existing source-bound grade repair for captured historical
- // technical text, retaining the exact numeric grade and product identity.
- // Not a new translation of the sentence or another source-reading pass.
- if(next===target&&/\bGrit\b/iu.test(source)&&!custom(terms,/\b(?:grit|abrasive|ScrubPAD|ScrubBELT)\b/iu))next=repairPrintedAbrasiveGrades(source,target);
+ // Generic printed-grade normalization belongs in the shared terminology
+ // projector. This exact-recovery route must not rewrite a different source
+ // or independently edited target as if the prior captured pair matched.
  if(next===target)return target;
  const oldIssues=new Set(translationIssues(source,target,true));
  if(!printedNumericInvariant(source,next).exact||!admitsDomainSentence(source,next)||!exactBrandOrder(source,next)||!conditionScreen(source,next)||translationIssues(source,next,true).some(i=>!oldIssues.has(i)))return target;

@@ -12,9 +12,10 @@ test('unchanged readable English body and figure label cannot count as translate
  const r=inspect([['Clean the chamber before reinstalling the cover.','Clean the chamber before reinstalling the cover.'],['Inspect the cover.','檢查蓋板。']],[['Press the Start button.','Press the Start button.'],['Label','標籤']]);
  assert.equal(r.complete,false);assert.deepEqual(r.evidence.bodyReadingHeld,[0]);assert.deepEqual(r.evidence.imageReadingHeld,[0]);assert.deepEqual(r.evidence.bodyPlaced,[1]);assert.deepEqual(r.evidence.imagePlacementMissing,[]);
 });
-test('authored standalone URL, known model, named brand, numeric notation retain exact source, not a similar unscoped code',()=>{
+test('authored standalone URL, known model, named brand, numeric notation and exact source-owned standalone part number retain original text',()=>{
  const p=['www.foamtecintlwcc.com','Endura®','Scotch-Brite®','15 mm'].map(s=>[s,s]);const r=inspect(p,p);assert.equal(r.complete,true);assert.deepEqual(r.evidence.bodyReadingHeld,[]);assert.deepEqual(r.evidence.imageReadingHeld,[]);
- const unknown=inspect([['HT9999','HT9999']],[['Open the valve','Open the valve']]);assert.equal(unknown.complete,false);assert.deepEqual(unknown.evidence.bodyReadingHeld,[0]);assert.deepEqual(unknown.evidence.imageReadingHeld,[0]);
+ const unknown=inspect([['HT9999','HT9999']],[['Open the valve','Open the valve']]);assert.equal(unknown.complete,false);assert.deepEqual(unknown.evidence.bodyReadingHeld,[]);assert.deepEqual(unknown.evidence.imageReadingHeld,[0]);
+ assert.deepEqual(inspect([['HT9999','HT9998']]).evidence.bodyReadingHeld,[0]);
 });
 test('domain reversal or an untranslated English clause holds just the affected current source row',()=>{
  const r=inspect([['Inspect the VAT valve.','檢查增值稅閥。'],['Clean the chamber before reinstalling the cover.','清潔腔室 Clean the chamber before reinstalling the cover.'],['Clean the chamber.','清理腔室。']],[['Inspect the VAT valve.','檢查增值稅閥。']]);
