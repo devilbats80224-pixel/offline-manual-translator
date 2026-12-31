@@ -2,7 +2,7 @@ import test from 'node:test';import assert from 'node:assert/strict';import {rea
 import {readEarlyBundledDraft} from '../src/reviewed-results-pack.mjs';
 import pack from '../src/public-draft-result-pack.json' with {type:'json'};
 import {publicTechnicalImageClaims} from '../src/public-technical-image-claim.mjs';import {publicImageReadingCatalog} from '../src/public-technical-image-reading-catalog.mjs';
-const fixtures=[['yale-kla-p7',5,'FOCUS','對焦（FOCUS）'],['kla-tencor-utah',5,'Help','說明（Help）'],['amat-p5000-rit-teos',4,'Hot Box Reset Button','熱箱重設按鈕（Hot Box Reset Button）'],['foamtec-33',6,'Reset','重設（Reset）']];
+const fixtures=[['yale-kla-p7',5,'FOCUS','對焦（FOCUS）'],['kla-tencor-utah',5,'Help','說明（Help）'],['amat-p5000-rit-teos',4,'Hot Box Reset Button','熱箱重設按鈕（Hot Box Reset Button）']];
 const claims=(edition,page)=>[...publicTechnicalImageClaims,...publicImageReadingCatalog].filter(c=>c.edition===edition&&c.page===page);
 const fixture=([id,page,source,target])=>{const p=pack.find(x=>x.id===id),prior=readEarlyBundledDraft({sha:p.rawSHA,bytes:p.rawBytes,recipe:p.recipe});assert.ok(prior);return {p,prior,page,source,target};};
 const markerOutput=(prior,edition,page)=>{const image=structuredClone(prior.images[page-1]);image.publicImageSourceReadings=[];for(const c of claims(edition,page)){let i=image.lines.indexOf(c.source);if(i<0){i=image.lines.length;image.lines.push(c.source);image.result.push(c.target);image.unresolved.push(false);}else{image.result[i]=c.target;image.unresolved[i]=false;}image.publicImageSourceReadings.push({i,owner:c.rgbaSHA,box:c.sourceReadingBox.slice()});}return image;};
@@ -15,6 +15,14 @@ test('real exact early installed UI claim rows are stale until actual source-bou
   // Never reuse a mutated source/target after proof, or an obsolete lexical/file revision.
   restored.result[restored.lines.indexOf(source)]='另一譯文';assert.equal(state.retained(page,restored),null);assert.equal(state.needs(page),true);live=false;assert.equal(state.active(prior),false);assert.equal(state.retained(page,restored),null);
  }
+});
+test('reviewed Foamtec Reset reading is already current, but an absent or wrong reading still requires source revalidation',async()=>{
+ const {createOrdinaryExactPublicFigureReadiness}=await import('../src/ordinary-exact-public-figure-readiness.mjs');
+ const {p,prior,page,source,target}=fixture(['foamtec-33',6,'Reset','重設（Reset）']);
+ const old=prior.images[page-1];assert.equal(old.lines.filter((s,i)=>s===source&&old.result[i]===target&&old.unresolved[i]===false).length,1);
+ assert.equal(createOrdinaryExactPublicFigureReadiness({edition:p.rawSHA,prior,current:()=>true}),null);
+ for(const bad of ['未核對','重新啟動']){const stale=structuredClone(prior);stale.images[page-1].result[old.lines.indexOf(source)]=bad;
+ const state=createOrdinaryExactPublicFigureReadiness({edition:p.rawSHA,prior:stale,current:()=>true});assert.ok(state.needs(page));assert.ok(state.blocked(stale.images));assert.equal(state.remember(page,stale.images[page-1]),false);}
 });
 test('ordinary early source path does not publish stale exact reading as Save-ready or force body hydration',async()=>{
  const src=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8');
