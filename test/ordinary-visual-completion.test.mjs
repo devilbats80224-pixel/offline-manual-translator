@@ -113,3 +113,13 @@ test('shared current-source check understands profilometer controls, not unrelat
  Object.defineProperty(terms,'userKeys',{value:new Set(['profile type','man load'])});
  assert.deepEqual(ordinaryRequiredBodyRepairPlan({body,terms}),[]);
 });
+
+test('current retained technical abbreviation is not a missing translation or a reason to repaint its otherwise complete owner',async()=>{
+ const {ordinaryRequiredBodyRepairPlan,inspectOrdinaryVisualPage}=await import('../src/ordinary-visual-completion.mjs');
+ const source='Apply IPA to MiraWIPE® and effectively wipe out stepper motor seals (See Fig 25)',target='以 IPA 沾濕 MiraWIPE® 高纖無塵布，確實擦拭步進馬達密封件（見圖 25）。';
+ const body={lines:[source],result:[target],unresolved:[false]},frame={page:1,current:()=>true,rows:[{rowId:0,source,translation:target,boxes:[[1,1,20,20]]}],layout:[],overflow:[]},image={lines:[],result:[],unresolved:[]},terms=new Map();
+ assert.deepEqual(ordinaryRequiredBodyRepairPlan({body,terms}),[]);
+ const q=inspectOrdinaryVisualPage({page:1,frame,body,image,terms});assert.deepEqual(q.evidence.bodyRequiredReadingCorrections,[]);assert.deepEqual(q.evidence.bodyReadingHeld,[]);
+ // A different chemical or lost number is not an abbreviation variation.
+ for(const bad of [target.replace('IPA','丙酮'),target.replace('25','26')]){const b={...body,result:[bad]},f={...frame,rows:[{...frame.rows[0],translation:bad}]};assert.ok(inspectOrdinaryVisualPage({page:1,frame:f,body:b,image,terms}).evidence.bodyReadingHeld.length||ordinaryRequiredBodyRepairPlan({body:b,terms}).length);}
+});

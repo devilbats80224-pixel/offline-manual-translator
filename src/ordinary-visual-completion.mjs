@@ -37,12 +37,26 @@ export async function runOrdinaryVisualCompletion({pages,controller,costAt,captu
 }
 // Plan once before painting a page. This is an already approved source-
 // qualified projector, not a new provider or a target text equality rule.
+// Current wording is allowed to retain the original standard chemical
+// abbreviation IPA in otherwise complete Traditional Chinese. A preferred
+// expansion for new translations is not proof that an accepted frame is
+// wrong. Only the exact abbreviation/expansion may be equivalent; all other
+// differences still require their own source evidence.
+const ipaSource=s=>typeof s==='string'&&/\bIPA\b/u.test(s)&&!/\bIPA\s+(?:SE|series)\b/iu.test(s)&&/\b(?:wip(?:e|es|er|ers|ing|ed)|dampen(?:ed|ing)?|moisten(?:ed|ing)?|saturat(?:e|ed|ing)|scrub(?:bing)?|solvent|rinse|clean(?:ing|ed)?|alcohol|DI water)\b|\b100\s*%\s*IPA\b/iu.test(s);
+const ipaTarget=s=>typeof s==='string'&&/(?:異丙醇|異丙基醇|2-丙醇|(?<![A-Za-z0-9_./-])IPA(?![A-Za-z0-9_./-]))/u.test(s);
+export function currentRequiredReadingEquivalent(source,target,projected,terms=null){
+ if(typeof source!=='string'||typeof target!=='string'||typeof projected!=='string')return false;
+ const ipa=ipaSource(source);if(ipa&&!ipaTarget(target))return false;
+ if(visualNorm(target)===visualNorm(projected))return true;
+ if(!ipa||[terms?.userKeys,terms?.conflicts].some(set=>set instanceof Set&&[...set].some(k=>typeof k==='string'&&/\bIPA\b|isopropyl alcohol/iu.test(k))))return false;
+ return /\p{Script=Han}/u.test(target)&&/異丙醇（IPA）/u.test(projected)&&visualNorm(projected.replace(/異丙醇（IPA）/gu,'IPA'))===visualNorm(target)&&printedNumericInvariant(source,target).exact&&conditionScreen(source,target);
+}
 // No source parse is needed for unchanged pages. Unknown and explicit local
 // corrections are never promoted by this planning pass.
 export function ordinaryRequiredBodyRepairPlan({body,terms,blocked=()=>false}={}){
  try{if(!(terms instanceof Map)||!Array.isArray(body?.lines)||!Array.isArray(body.result)||!Array.isArray(body.unresolved)||body.lines.length!==body.result.length||body.lines.length!==body.unresolved.length)return [];
   const changes=[];for(const [ordinal,source] of body.lines.entries()){const oldTarget=body.result[ordinal];if(body.unresolved[ordinal]!==false||typeof source!=='string'||typeof oldTarget!=='string'||!/\p{Script=Han}/u.test(oldTarget))continue;
-   const target=projectRequiredTerminology(source,oldTarget,terms,{nativePageLines:body.lines,retainHeldReading:true});if(typeof target!=='string'||target===oldTarget||!/\p{Script=Han}/u.test(target)||blocked(source,ordinal)||!printedNumericInvariant(source,target).exact||!conditionScreen(source,target)||translationIssues(source,target,true).some(i=>!translationIssues(source,oldTarget,true).includes(i)))continue;changes.push(Object.freeze({ordinal,source,oldTarget,target}));
+   const target=projectRequiredTerminology(source,oldTarget,terms,{nativePageLines:body.lines,retainHeldReading:true});if(typeof target!=='string'||currentRequiredReadingEquivalent(source,oldTarget,target,terms)||!/\p{Script=Han}/u.test(target)||blocked(source,ordinal)||!printedNumericInvariant(source,target).exact||!conditionScreen(source,target)||translationIssues(source,target,true).some(i=>!translationIssues(source,oldTarget,true).includes(i)))continue;changes.push(Object.freeze({ordinal,source,oldTarget,target}));
   }return changes;
  }catch{return [];}
 }
@@ -98,7 +112,7 @@ function ordinaryVisualBlockStatus(frame,body,image,nativeSection,terms=null,req
  // actual visible logical owner, not per English line. Do not require one
  // preferred phrasing; the projector only alters a demonstrated current
  // terminology or printed-role mismatch. Current user terms are respected.
- const approvedCurrent=(source,target,originals=[source])=>{try{return originals.some(s=>requiredOverride(s)===true)||!(terms instanceof Map)||typeof source!=='string'||typeof target!=='string'||visualNorm(projectRequiredTerminology(source,target,terms,{nativePageLines:body?.lines??[],retainHeldReading:true}))===visualNorm(target);}catch{return false;}};
+ const approvedCurrent=(source,target,originals=[source])=>{try{return originals.some(s=>requiredOverride(s)===true)||!(terms instanceof Map)||typeof source!=='string'||typeof target!=='string'||currentRequiredReadingEquivalent(source,target,projectRequiredTerminology(source,target,terms,{nativePageLines:body?.lines??[],retainHeldReading:true}),terms);}catch{return false;}};
  const ownerReadings=new Map();
  const aligned=s=>Array.isArray(s?.lines)&&Array.isArray(s?.result)&&s.lines.length===s.result.length;
  const isUnknown=(s,i)=>s.unresolved?.[i]===true&&/[A-Za-z]/u.test(s.lines[i]??'');
