@@ -12,3 +12,9 @@ test('reject changed photo/stamp, foreign asset, source/target changes, incomple
 });
 
 test('a genuine-looking source hash of an unrelated numerical fraction is still not a camera date/time',()=>{const a=fixture(4),r=a.q.cameraLiteralOriginal[0],v='1/2',h=createHash('sha256').update(v).digest('hex');r.source=v;r.sourceSHA=h;r.resultSHA=h;a.oldImage.lines[0]=v;a.oldImage.result[0]=v;assert.equal(readExactRetainedCameraLiterals(a),null);});
+
+test('source-bound photographed month-label camera date is a literal, not a missed translation',()=>{
+ const bind=(v)=>{const a=fixture(4),r=a.q.cameraLiteralOriginal[0],h=createHash('sha256').update(v).digest('hex');r.source=v;r.sourceSHA=h;r.resultSHA=h;a.oldImage.lines[0]=v;a.oldImage.result[0]=v;return a;};
+ assert.ok(readExactRetainedCameraLiterals(bind('FEB 28 2007')));
+ for(const v of ['FEG 28 2007','FER 28 2007','FEB 28 2007Ś','FEB 32 2007','FEB 00 2007','FEB 28 200'])assert.equal(readExactRetainedCameraLiterals(bind(v)),null);
+});
