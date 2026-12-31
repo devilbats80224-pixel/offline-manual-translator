@@ -229,3 +229,15 @@ test('the known conditional UI check split across two current owners does not tu
  assert.equal(run([first,tail],[a.replace('是否正常','不正常'),b]).complete,false);
  assert.equal(run([first,'this step is not working.'],[a,b]).complete,false);
 });
+
+test('original DI/IPA abbreviation is valid in complete retained chemical procedure; wrong chemical is not',async()=>{
+ const {currentRequiredReadingEquivalent}=await import('../src/ordinary-visual-completion.mjs');
+ const {default:packs}=await import('../src/public-draft-result-pack.json',{with:{type:'json'}});
+ const {readRetainedSearchablePage}=await import('../src/retained-searchable-archive.mjs');
+ const p=packs.find(p=>p.id==='foamtec-09'),{body}=readRetainedSearchablePage(p,2);
+ for(const i of [3,4,6]){
+  const s=body.lines[i],t=body.result[i];assert.ok(s.includes('DI/IPA')&&t.includes('DI/IPA'));
+  assert.equal(currentRequiredReadingEquivalent(s,t,t),true);
+  for(const bad of [t.replace('DI/IPA','DI/丙酮'),t.replace('DI/IPA','DI/IPAX')])assert.equal(currentRequiredReadingEquivalent(s,bad,bad),false);
+ }
+});
