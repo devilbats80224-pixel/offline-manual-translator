@@ -3344,12 +3344,14 @@ async function exportResult(j,generation,writeCurrent=()=>generation?.current(),
     // original-position draft export. Neither supplies native Save authority.
     // Strict authenticated SOP and reviewed raster/atlas routes remain native.
     const visualCandidate=/^[a-f0-9]{64}$/u.test(doc.fileDigest??'')&&doc.sections.length>0&&doc.sections.length<=24&&!__LITE__&&!fullSopOffline&&!j.reviewedAtlas;
+    observe('save-source-bind-entered');
     const strictDamagedCover=visualCandidate?prepareReviewedDamagedExportCover(j):null;
     const knownVisualDraft=!!(visualCandidate&&(j.bundledDraftRevision&&j.reviewedPackCheck==='draft'||j.historyVisualPages>0));
     const draftCurrent=()=>current()&&reservation.current(),signal=running===j?halt?.signal:undefined;
     const archiveOptions=visualCandidate?ordinaryArchiveReadOptions(j):null;
     const retainedPageInputs=page=>({retainedOrdinaryBlocked:archiveOptions?.blocked,retainedOrdinaryTerms:archiveOptions?.terms,retainedOrdinarySplitReadings:nativeSplitClipReadings.get(j.sections[page-1])??[]});
     const observePageTiming=visualDraftPageTiming(doc.sections.length,value=>{if(draftCurrent())$('save').dataset.visualDraftPageTiming=value;});
+    observe('save-history-reuse-entered');
     let visualHistory=null;
     const historyPageStages=[],observeHistoryPage=(page,stage)=>{try{if(Number.isSafeInteger(page)&&page>=1&&page<=doc.sections.length&&typeof stage==='string'&&/^[a-z-]{1,30}$/u.test(stage)&&historyPageStages.length<24){historyPageStages.push({page,stage});$('save').dataset.visualPageHistory=JSON.stringify(historyPageStages);}}catch{}};
     if(visualCandidate&&typeof historyStore!=='undefined'&&historyStore?.readVisualPage&&historyStore?.saveVisualPage&&historyOption.checkbox.checked&&!syntheticPublic){
@@ -3371,6 +3373,7 @@ async function exportResult(j,generation,writeCurrent=()=>generation?.current(),
       }
     }
 
+    observe('save-mounted-frame-entered');
     const handoff=knownVisualDraft&&draftHandoff?claimLazyVisualDraftHandoff(draftHandoff,j,reservation):null;
     let mountedDraft=null,selectedPage=null;
     if(visualCandidate){
@@ -3383,7 +3386,9 @@ async function exportResult(j,generation,writeCurrent=()=>generation?.current(),
           await captureMountedGraphicVisualDraftForSave({job:j,page,before:$('pdf-compare-before'),after:$('pdf-compare-after'),epoch,surface,current:mountedCurrent,reservation,figureRevision:()=>coverageRevision(j)});
       }
     }
+    observe('save-source-role-entered');
     let protectedSourcePages=visualCandidate&&j.imageSections.some(entry=>entry.publicImageSourceReadings?.length)?await currentSourceProtectedPages(j,draftCurrent):[];
+    observe('save-native-plan-entered');
     let planned=null;
     if(visualCandidate&&(knownVisualDraft||mountedDraft?.current()))planned=await ordinaryNativePagePlan({j,doc,current:draftCurrent,damagedCover:strictDamagedCover,signal,selectedPage,knownDraft:knownVisualDraft,hasCurrentFrame:selectedPage!==null||mountedDraft?.current()===true,protectedSourcePages});
     if(planned)protectedSourcePages=planned.protectedSourcePages;
