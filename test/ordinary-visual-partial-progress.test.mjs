@@ -1,3 +1,10 @@
+import {ordinaryExactGraphicFragmentCoverage} from '../src/exact-graphic-fragment-intake.mjs';
+import {nativeItemOwnershipForPage} from '../src/native-item-ownership.mjs';
+import {boundedSourceSHA256 as sourceHash} from '../src/bounded-source-sha.mjs';
+import {currentNativeRaisedCelsiusLiteral} from '../src/native-raised-degree-groups.mjs';
+import {projectRequiredTerminology} from '../src/required-chamber-terminology.mjs';
+import {hasCurrentBundledPrintedImageLiteral,hasCurrentBundledInlineControlReading} from '../src/public-embedded-image-draft-reading.mjs';
+import {hasCurrentReviewedCameraLiteralReading} from '../src/retrospective-photo-reading.mjs';
 import test from 'node:test';import assert from 'node:assert/strict';import {readFile} from 'node:fs/promises';
 import * as visual from '../src/ordinary-visual-completion.mjs';
 import {printedNumericInvariant,printedLiteralPolicy} from '../src/printed-literal-policy.mjs';
@@ -17,7 +24,7 @@ test('partial snapshot reports only genuine bounded capture metadata, never fina
 });
 test('instrumented current source: repeated partial progress never examines semantic owners or numeric/figure coverage; terminal inspect still does exactly once',async()=>{
  const code=await readFile(new URL('../src/ordinary-visual-completion.mjs',import.meta.url),'utf8'),a=code.indexOf('const visualNorm='),b=code.indexOf('export function ordinaryVisualStageEvidence',a);let full=0;
- const api=new Function('printedNumericInvariant','printedLiteralPolicy','translationIssues','maintenanceContext','approvedBrandTerm','acceptsApprovedBrandText','conditionScreen','readVerifiedInstalledVisualArchive','observeFull',code.slice(a,b).replace(/\bexport (?=function)/gu,'').replace('function ordinaryVisualBlockStatus(frame,body,image,nativeSection){','function ordinaryVisualBlockStatus(frame,body,image,nativeSection){observeFull();')+'\nreturn {partial:ordinaryVisualPartialEvidence,final:inspectOrdinaryVisualPage};')(printedNumericInvariant,printedLiteralPolicy,translationIssues,maintenanceContext,approvedBrandTerm,acceptsApprovedBrandText,conditionScreen,readVerifiedInstalledVisualArchive,()=>full++);
+ const api=new Function('printedNumericInvariant','printedLiteralPolicy','translationIssues','maintenanceContext','approvedBrandTerm','acceptsApprovedBrandText','conditionScreen','readVerifiedInstalledVisualArchive','ordinaryExactGraphicFragmentCoverage','nativeItemOwnershipForPage','sourceHash','currentNativeRaisedCelsiusLiteral','projectRequiredTerminology','hasCurrentBundledPrintedImageLiteral','hasCurrentBundledInlineControlReading','hasCurrentReviewedCameraLiteralReading','observeFull',code.slice(a,b).replace(/\bexport (?=function)/gu,'').replace(/function ordinaryVisualBlockStatus\([^\n]*\)\{/u,match=>match+'observeFull();')+'\nreturn {partial:ordinaryVisualPartialEvidence,final:inspectOrdinaryVisualPage};')(printedNumericInvariant,printedLiteralPolicy,translationIssues,maintenanceContext,approvedBrandTerm,acceptsApprovedBrandText,conditionScreen,readVerifiedInstalledVisualArchive,ordinaryExactGraphicFragmentCoverage,nativeItemOwnershipForPage,sourceHash,currentNativeRaisedCelsiusLiteral,projectRequiredTerminology,hasCurrentBundledPrintedImageLiteral,hasCurrentBundledInlineControlReading,hasCurrentReviewedCameraLiteralReading,()=>full++);
  const x=make();const trap={get source(){throw Error('partial must not read source');},get translation(){throw Error('partial must not read target');}};x.frame.rows=[trap];x.frame.layout=[trap];x.frame.overflow=[trap];
  for(let i=0;i<3;i++){assert.ok(api.partial(x.p,x.frame,x.edition,i));}assert.equal(full,0);
  const body={lines:['Use 15 mm.'],result:['使用 15 mm。'],unresolved:[false]},image={lines:[],result:[],unresolved:[]},frame={...x.frame,partial:false,rows:[{rowId:0,source:body.lines[0],translation:body.result[0],boxes:[[0,0,10,10]]}],layout:[],overflow:[]};

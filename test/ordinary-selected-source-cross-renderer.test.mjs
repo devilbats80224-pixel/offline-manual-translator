@@ -39,12 +39,12 @@ test('production selected-source binding branch copies no exterior AA and refuse
  const {readFile}=await import('node:fs/promises'),src=await readFile(new URL('../src/ordinary-selected-clean-crop.mjs',import.meta.url),'utf8'),start=src.indexOf('let next=g.getImageData'),end=src.indexOf('const stamp=new Uint8ClampedArray(next)',start);assert.ok(start>=0&&end>start);
  const run=async(legit=true,protectedSource=false)=>{
   const a=fixture(),w=a.width,h=a.height,L=0,T=0,old=a.original,rows=[{scope:a.rows[0].scope,bounds:a.rows[0].supports,shows:[10]}],flat=[10],supports=a.rows[0].supports,protectedPixels=protectedSource?[...a.protectedPixels,[2,1,3,2]]:a.protectedPixels;
-  let pixels=a.clean.slice(),writes=0;const g={getImageData:()=>({data:pixels.slice()}),createImageData:()=>({data:new Uint8ClampedArray(pixels.length)}),putImageData:v=>{writes++;pixels=v.data.slice();}};
-  const runSource=new Function('g','old','w','h','L','T','supports','protectedPixels','rows','flat','native','project','exactSelectedSourceDelta','reconcileRetainedSelectedSourceCrop','readOrdinaryWhiteRenderedShowRoles','source','section','a','OPS','edition','sourceSession','live','hold','note','eq','return (async()=>{'+src.slice(start,end)+'return {changed,next};})()');
-  const value=await runSource(g,old,w,h,L,T,supports,protectedPixels,rows,flat,[],v=>v,visual.exactSelectedSourceDelta,visual.reconcileRetainedSelectedSourceCrop,async()=>legit?{roles:[{index:10,ink:'#0050a0'}],current:()=>true}:null,{}, {p:1},{page:{},list:{},terminal:()=>true},{},'a'.repeat(64),{},()=>true,v=>({held:v}),()=>{},(a,b)=>a.length===b.length&&a.every((v,i)=>v===b[i]));
-  return {a,value,writes};
+  let pixels=a.clean.slice(),writes=0,localAttempts=0;const g={getImageData:()=>({data:pixels.slice()}),createImageData:()=>({data:new Uint8ClampedArray(pixels.length)}),putImageData:v=>{writes++;pixels=v.data.slice();}};
+  const runSource=new Function('g','old','w','h','L','T','supports','protectedPixels','rows','flat','native','project','exactSelectedSourceDelta','reconcileRetainedSelectedSourceCrop','readOrdinaryWhiteRenderedShowRoles','source','section','a','OPS','edition','sourceSession','live','hold','note','eq','createCanvas','return (async()=>{'+src.slice(start,end)+'return {changed,next};})()');
+  const value=await runSource(g,old,w,h,L,T,supports,protectedPixels,rows,flat,[],v=>v,visual.exactSelectedSourceDelta,visual.reconcileRetainedSelectedSourceCrop,async()=>legit?{roles:[{index:10,ink:'#0050a0'}],current:()=>true}:null,{}, {p:1},{page:{},list:{},terminal:()=>true},{},'a'.repeat(64),{},()=>true,v=>({held:v}),()=>{},(a,b)=>a.length===b.length&&a.every((v,i)=>v===b[i]),()=>{localAttempts++;return null;});
+  return {a,value,writes,localAttempts};
  };
- const good=await run();assert.equal(good.value.changed,2);assert.equal(good.writes,1);assert.deepEqual(good.a.read(good.value.next,7,2),good.a.read(good.a.original,7,2));
+ const good=await run();assert.equal(good.value.changed,2);assert.equal(good.writes,1);assert.equal(good.localAttempts,0);assert.deepEqual(good.a.read(good.value.next,7,2),good.a.read(good.a.original,7,2));
  for(const bad of [await run(false),await run(true,true)]){assert.equal(bad.value.held,'foreign-pixel');assert.equal(bad.writes,0);}
 });
 test('production exact-recovered intact branch picks genuine current wording before old pin and holds non-admitted changed target',async()=>{
