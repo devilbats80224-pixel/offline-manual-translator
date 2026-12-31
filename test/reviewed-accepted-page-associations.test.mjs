@@ -3,6 +3,7 @@ import {createHash} from 'node:crypto';
 import pack from '../src/reviewed-accepted-page-associations.json' with {type:'json'};
 import manuals from '../src/public-draft-result-pack.json' with {type:'json'};
 import {readAcceptedPageAssociation,acceptedReviewedContextualSeedsForPage} from '../src/reviewed-accepted-page-associations.mjs';
+import {readExactAuthoredTailVariant} from '../src/exact-authored-tail-variant.mjs';
 import {verifyReviewedContextualSeedPageBindings} from '../src/private-contextual-reviewed-batch.mjs';
 const H=s=>createHash('sha256').update(s).digest('hex');
 test('accepted pairs are globally deduplicated, origins unique, exact native current sources rebind in batch',async()=>{
@@ -14,8 +15,16 @@ test('accepted pairs are globally deduplicated, origins unique, exact native cur
  for(const s of pack.seeds){const k=s.edition+':'+s.page;pages.set(k,s);}
  let bound=0;
  for(const {edition,page} of pages.values()){
-  const sections=manuals.find(p=>p.rawSHA===edition).nativeSkeleton,section=sections[page-1],rows=acceptedReviewedContextualSeedsForPage(edition,page);
-  const bindings=await verifyReviewedContextualSeedPageBindings(rows,{doc:{fileDigest:edition,sections},section});
+  const manual=manuals.find(p=>p.rawSHA===edition),historical=manual.nativeSkeleton,rows=acceptedReviewedContextualSeedsForPage(edition,page),variant=readExactAuthoredTailVariant(manual,page);
+  const oldBindings=await verifyReviewedContextualSeedPageBindings(rows,{doc:{fileDigest:edition,sections:historical},section:historical[page-1]});
+  // A newly verified split source must bind against its true current
+  // owners, not the historical joined heading geometry.
+  let bindings=oldBindings;
+  if(variant&&oldBindings.size!==rows.length){
+   assert.equal(oldBindings.size,0);
+   const sections=historical.map((s,i)=>i===page-1?variant.section:s);
+   bindings=await verifyReviewedContextualSeedPageBindings(rows,{doc:{fileDigest:edition,sections},section:variant.section});
+  }
   assert.equal(bindings.size,rows.length);bound+=bindings.size;
   for(const [u,r] of bindings){const q=readAcceptedPageAssociation({edition,page,kind:'body',source:u.orig});assert.equal(q?.translation,r.translation);assert.equal(q.paintAuthority,false);assert.equal(readAcceptedPageAssociation({edition,page,kind:'body',source:u.orig+' changed'}),null);}
  }
