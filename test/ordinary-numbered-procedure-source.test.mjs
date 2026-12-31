@@ -19,14 +19,14 @@ test('actual RIT numbered procedures: exact bold UI roles pass source-only ordin
  const a=await acquireAdaptivePreviewSourcePage(session,{doc,source,page:6,edition});assert.ok(a?.current());const section=doc.sections[5],v=page.getViewport({scale:1.515});
  const expected=[
  [9,'6.8.2 Go to Service, Vacuum Service','6.8.2 進入 維修服務（Service） → 真空服務（Vacuum Service）。'],
- [18,'6.9.2 Go to Chamber A (on top of the screen), Chamber Service and view the lamps temperature. The left number is the set point and the fight number is readout.','6.9.2 進入腔室 A（畫面上方）與 腔室服務（腔室 Service），查看燈管溫度。左側數字為設定值，右側數字為讀值。'],
+ [18,'6.9.2 Go to Chamber A (on top of the screen), Chamber Service and view the lamps temperature. The left number is the set point and the fight number is readout.','6.9.2 進入腔室 A（畫面上方）與 腔室服務（Chamber Service），查看燈管溫度。左側數字為設定值，右側數字為讀值。'],
  [25,'6.10.1 Go to Service, Vacuum Service','6.10.1 進入 維修服務（Service） → 真空服務（Vacuum Service）。'],
  [27,'6.10.3 Select Put Online for Process.','6.10.3 選取 切換為製程上線（Put Online for Process）。']];
  const outcomes=[];
  for(const [ordinal,sourceText,target] of expected){const unit=section.units[ordinal];assert.equal(unit.orig,sourceText);assert.equal(projectRequiredTerminology(sourceText,readPublisherEquipmentUiRelation(sourceText,{})),target);
  let live=true;const stages=[];const check=(ordinaryVisual,committedTarget=target,sourceOrdinal=ordinal)=>prepareNativeLocalMultilinePreview({unit,committedTarget,ordinaryVisual,sourceRoleOnly:true,source,sourceSession:session,sourceDocument:doc,sourceSection:section,sourceOrdinal,edition,page,list:a.list,OPS,before:{width:928,height:1200},target:{canvas:{width:928,height:1200}},viewport:v,current:()=>live,onStage:s=>stages.push(s),createCanvas:()=>assert.fail('source-only role proof must never render')});
  const proof=await check(true);outcomes.push({ordinal,current:!!proof?.current(),stages:stages.slice()});
- if(proof){assert.equal(proof.paintAuthority,false);assert.equal(proof.saveAuthority,false);assert.equal(await check(false),null);assert.equal(await check(true,target.replace('。','嗎？')),null);assert.equal(await check(true,target,ordinal-1),null);live=false;assert.equal(proof.current(),false);}
+ if(proof){if(sourceText.includes('Chamber Service'))assert.equal(projectRequiredTerminology(sourceText,target.replace('Chamber Service','腔室 Service')),target);assert.equal(proof.paintAuthority,false);assert.equal(proof.saveAuthority,false);assert.equal(await check(false),null);assert.equal(await check(true,target.replace('。','嗎？')),null);assert.equal(await check(true,target,ordinal-1),null);live=false;assert.equal(proof.current(),false);}
  }
  assert.deepEqual(outcomes.map(r=>r.current),[true,true,true,true],JSON.stringify(outcomes));
  }finally{await closeAdaptivePreviewSourceSession(session);}});
