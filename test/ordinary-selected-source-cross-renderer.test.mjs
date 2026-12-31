@@ -61,7 +61,7 @@ test('production exact-recovered intact branch picks genuine current wording bef
 });
 
 test('production recovered-group fallback preserves previous neighboring host paint and refuses overwritten selected source',async()=>{
- const {readFile}=await import('node:fs/promises'),src=await readFile(new URL('../src/ordinary-recovered-group-preview.mjs',import.meta.url),'utf8'),start=src.indexOf('const cleaned=g.getImageData'),end=src.indexOf('const layer=make()',start);assert.ok(start>=0&&end>start);
+ const {readFile}=await import('node:fs/promises'),src=await readFile(new URL('../src/ordinary-recovered-group-preview.mjs',import.meta.url),'utf8'),start=src.indexOf('const cleaned=g.getImageData'),end=src.indexOf('let plan,members,counts,output,inkAt;',start);assert.ok(start>=0&&end>start);
  const run=async(changedSource=false)=>{
   const a=fixture(),w=a.width,h=a.height,L=0,T=0,original={data:a.original},prior={data:a.original.slice()},base=prior.data.slice(),supports=a.rows[0].supports,hard=a.protectedPixels;
   a.at(prior.data,7,2,[77,88,99,255]);if(changedSource)a.at(prior.data,2,1,[200,100,50,255]);base.set(prior.data);

@@ -331,9 +331,13 @@ export async function prepareNativeLocalMultilinePreview({unit,committedTarget=u
   const shared=sourceSession?await acquireAdaptivePreviewSourcePage(sourceSession,{source,page:page.pageNumber,edition}):null;
   const retainedSource=!!shared&&shared.page===page&&shared.list===list&&shared.current();
   const ordinaryScene=ordinaryVisual===true&&retainedSource?currentOrdinaryVisualOperatorScene(shared,{page,list}):null;
+  // Source-only probes cannot publish a legacy role. No reason to parse a
+  // separate document or raw text when the shared ordinary scene is absent.
+  if(sourceRoleOnly&&!ordinaryScene)return hold("source-role-scene");
   const raw=retainedSource?shared.raw:await page.getTextContent(),items=raw.items,trace=ordinaryScene?captureOrdinaryVisualLogicalSourceTranscript(page,list,OPS,ordinaryScene):captureBoundedNativeLogicalOmissionTranscript(page,list,OPS);
   if(!trace||trace.modes.length||!current())return hold("trace");
   const membership=sourceDocument?.fileDigest===edition?resolveLocalNativeLineMembership({doc:sourceDocument,section:sourceSection,ordinal:sourceOrdinal,unit,raw}):null;
+  if(sourceRoleOnly&&!membership?.current())return hold("source-role-membership");
   if(membership){const callerCurrent=current;current=()=>callerCurrent()&&membership.current();}
   // A larger ordinary heading is admissible only from the genuine current
   // source scene and exact raw owner; the same strict native height limit
@@ -398,6 +402,9 @@ export async function prepareNativeLocalMultilinePreview({unit,committedTarget=u
   const exactMixed=numbered||(ordinaryRoleProof&&(marks.length===0||markedFigure)&&readOrdinaryExactSkuInkSpans({source:orig,target:translated,roleProof:ordinaryRoleProof}));
   const flexible=!exactMixed&&!trailingUrl&&ordinaryScene&&membership?.current()&&ordinaryRoleProof&&readOrdinaryFlexibleAuthoredSpans({source:orig,target:translated,roleProof:ordinaryRoleProof});
   const mixed=exactMixed||flexible;
+  // The terminal source-only predicate admits mixed/URL roles exclusively.
+  // Do not invoke the strict PDF/font parser when that predicate is impossible.
+  if(sourceRoleOnly&&!mixed&&!trailingUrl)return hold("source-role-unadmitted");
   const authored=mixed||trailingUrl?ordinaryRoleProof:await proveAdaptiveAuthoredShowFonts({source,sourceSha:edition,pageNumber:page.pageNumber,page,list,OPS,indices:ids,adaptiveDecorationResources:raster.length>0,sourceSession:retainedSource?sourceSession:null,current});
   const role=mixed?mixed.baseStyle:authored?.roles?.[0];
   if(!role||!authored||authored.roles.length!==ids.length||authored.roles.some((r,i)=>r.index!==ids[i]||!mixed&&(r.ink!==role.ink||r.bold!==role.bold||r.italic!==role.italic))||!mixed&&!['#000000','#ff0000','#0000ff'].includes(role.ink)||!current())return hold('authored-roles');
