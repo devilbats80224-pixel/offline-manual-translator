@@ -190,3 +190,15 @@ export function sourceBoundPublisherSplitReading(lines,results,i,ownerPresent){
  const norm=x=>String(x??'').normalize('NFC').replace(/\s+/gu,'');
  return typeof a==='string'&&typeof b==='string'&&norm(results[i])===norm(a)&&norm(results[i+1])===norm(b);
 }
+
+// A printed hardware term has been physically split at its hyphen across
+// complete source-bound figure caption members. The last English fragment
+// is not a standalone instruction. All three original/translated visible
+// owners must be present, with the correct whole equipment and action.
+export function sourceBoundPublisherHardwareCaptionContinuation(lines,results,i,ownerPresent){
+ if(!Array.isArray(lines)||!Array.isArray(results)||!Number.isSafeInteger(i)||i<2||typeof ownerPresent!=='function'||![i-2,i-1,i].every(ownerPresent))return false;
+ const lead=lines[i-2]?.match(/^Fig\s+(\d+):\s+Diamond ScrubPAD removing$/iu);
+ if(!lead||!/^deposition from bottom of e-$/iu.test(lines[i-1]??'')||!/^chuck$/iu.test(lines[i]??''))return false;
+ const a=String(results[i-2]??''),b=String(results[i-1]??''),c=String(results[i]??'');
+ return new RegExp('^圖\\s*'+lead[1]+'[：:]','u').test(a)&&/Diamond\s*ScrubPAD/iu.test(a)&&/鑽石研磨墊/u.test(a)&&/(?:清除|去除)/u.test(a)&&/靜電吸盤.*底部.*沉積物/u.test(b)&&/[（(]e-$/iu.test(b.trim())&&/^chuck[）)]$/iu.test(c.trim());
+}

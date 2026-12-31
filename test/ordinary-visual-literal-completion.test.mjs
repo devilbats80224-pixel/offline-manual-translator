@@ -45,3 +45,9 @@ test('independently verified original printed product and institution image lite
   active=false;assert.ok(expected.every(i=>evidence().imageReadingHeld.includes(i)));
  }
 });
+test('printed e-chuck split across three real caption fragments is one complete reading, not untranslated prose',()=>{
+ const pairs=[['Fig 11: Diamond ScrubPAD removing','圖 11：Diamond ScrubPAD 鑽石研磨墊清除'],['deposition from bottom of e-','靜電吸盤底部的沉積物（e-'],['chuck','chuck）']];
+ assert.deepEqual(inspect(pairs).evidence.bodyReadingHeld,[]);
+ assert.ok(inspect([pairs[2]]).evidence.bodyReadingHeld.includes(0));
+ assert.ok(inspect([pairs[0],['deposition from bottom of e-','腔室的沉積物（e-'],pairs[2]]).evidence.bodyReadingHeld.includes(2));
+});

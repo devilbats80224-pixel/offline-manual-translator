@@ -33,3 +33,8 @@ test('LAM cover keeps both actual FEB dates and original model, without creating
  const prior=readEarlyBundledDraft({sha:p.rawSHA,bytes:p.rawBytes,recipe:p.recipe}),body=prior.body[page-1],image=prior.images[page-1],f=await readBundledCompletedVisualFrame(prior,page,{body,image,geometry:p.nativeSkeleton[page-1].view,current:()=>true});assert.ok(f?.current());assert.equal(f.afterSHA,'afa703e00f6a43a7a4545604c370a81ae306217915799223c63b82abc430a2e0');assert.ok(readVerifiedInstalledVisualArchive(f,{page,body,image}));assert.equal(f.graphicRows.length,3);
  const bad=structuredClone(p);bad.images[0].lines[0]='FEB 28 2008';assert.equal(readRecoveredReviewedPreviewPage(bad,1),null);
 });
+test('an already visible e-chuck caption spanning three actual source rows is reused without redrawing or teaching a detached fragment',async()=>{
+ const p=packs.find(x=>x.id==='foamtec-26'),page=5,q=readRecoveredReviewedPreviewPage(p,page);assert.ok(q);assert.deepEqual(q.record.splitCaptionClosure.members,[14,15,16]);assert.ok(q.record.cameraLiteralClosure.photos.every(x=>x.changedPixels===0));
+ const prior=readEarlyBundledDraft({sha:p.rawSHA,bytes:p.rawBytes,recipe:p.recipe}),body=prior.body[page-1],image=prior.images[page-1],f=await readBundledCompletedVisualFrame(prior,page,{body,image,geometry:p.nativeSkeleton[page-1].view,current:()=>true});assert.ok(f?.current());assert.equal(f.afterSHA,'93446d8a02aea42f39e709f5b75aefea5bdefc49fc22f945a214dd1a180c7c03');assert.ok(readVerifiedInstalledVisualArchive(f,{page,body,image}));
+ const bad=structuredClone(p);bad.nativeSkeleton[page-1].units[16].orig='screw';assert.equal(readRecoveredReviewedPreviewPage(bad,page),null);
+});

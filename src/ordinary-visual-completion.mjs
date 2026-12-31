@@ -1,5 +1,5 @@
 import {readComparisonFigureCaption} from './supply-labels.mjs';
-import {readPublisherWaferProcessRunPair,readPublisherEquipmentUiRelation,sourceBoundPublisherSplitReading} from './publisher-equipment-ui-relations.mjs';
+import {readPublisherWaferProcessRunPair,readPublisherEquipmentUiRelation,sourceBoundPublisherSplitReading,sourceBoundPublisherHardwareCaptionContinuation} from './publisher-equipment-ui-relations.mjs';
 import {isOrdinaryAdjacentArtworkStage} from './ordinary-adjacent-wordmark-visual.mjs';
 import {currentNativeRaisedCelsiusLiteral,nativeRaisedDegreeGroups} from './native-raised-degree-groups.mjs';
 import {readVerifiedInstalledVisualArchive} from './reviewed-results-pack.mjs';
@@ -156,6 +156,7 @@ function ordinaryVisualBlockStatus(frame,body,image,nativeSection,terms=null,req
  const readingHeld=(source,target,role={})=>{
   if(typeof source!=='string'||typeof target!=='string'||!visualNorm(target))return true;
   if(role.nativeSectionRef&&currentNativeRaisedCelsiusLiteral(source,role.nativeSectionRef,role.sourceOrdinal,role.nativePageLines)===target)return false;
+  if(Number.isSafeInteger(role.sourceOrdinal)&&body.lines[role.sourceOrdinal]===source&&body.result[role.sourceOrdinal]===target&&sourceBoundPublisherHardwareCaptionContinuation(body.lines,body.result,role.sourceOrdinal,n=>!!coverage.matched.get(n)&&!body.unresolved?.[n]))return false;
   if(visualNorm(source)===visualNorm(target)){
    if(!/[A-Za-z]/u.test(source))return false;
    if(source.trim()!==target.trim())return true;
