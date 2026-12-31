@@ -3,7 +3,7 @@
 import {spawn} from 'node:child_process';
 import {createInterface} from 'node:readline';
 import assert from 'node:assert/strict';
-import {classifySyntheticStartupLine,pairFailureKinds} from './public-synthetic-process-diagnostic.mjs';
+import {classifySyntheticStartupLine,pairFailureKinds,filterSyntheticPairTrace} from './public-synthetic-process-diagnostic.mjs';
 const child=spawn(process.execPath,['test/public-synthetic-semantic-paired-browser.mjs'],{env:{...process.env,DEBUG:'pw:browser',FORCE_COLOR:'0'},stdio:['ignore','pipe','pipe']});
 const launched=[],exits=[],typed=[];let startupError=null;
 for(const stream of [child.stdout,child.stderr])createInterface({input:stream}).on('line',line=>{
@@ -15,7 +15,7 @@ for(const stream of [child.stdout,child.stderr])createInterface({input:stream}).
  try{const o=JSON.parse(line);if(typeof o.stage==='string'&&/^(?:actual-[a-z-]+|launch)$/u.test(o.stage)&&typed.length<2){
   const out={stage:o.stage};for(const k of ['parentBody','parentNativeSave','focusBitmap','fullBitmap','childBody','childNativeSave','scopePrompts','storage','network','modelRequests'])if(Number.isSafeInteger(o[k])&&o[k]>=0&&o[k]<=10)out[k]=o[k];
   if(o.production===false)out.production=false;for(const k of ['foreignRefused','oldReadyIgnored','childDropRefused'])if(o[k]===true)out[k]=true;if(o.actual==='failed'){out.actual='failed';if(pairFailureKinds.has(o.failureKind))out.failureKind=o.failureKind;}
-  if(Array.isArray(o.trace))out.trace=o.trace.filter(x=>typeof x==='string'&&x.length<=120&&/^(?:PUBLIC_SYNTHETIC_TRACE (?:parent|child) (?:send|receive) sop:(?:public-synthetic-[a-z-]+|full-open):v1|context-close|page-close|page-crash|console-error|page-error-[A-Za-z]+)$/u.test(x)).slice(0,128);
+  if(Array.isArray(o.trace))out.trace=filterSyntheticPairTrace(o.trace);
   typed.push(out);
  }}catch{}
 });

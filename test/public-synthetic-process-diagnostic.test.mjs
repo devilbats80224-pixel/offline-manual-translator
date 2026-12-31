@@ -53,3 +53,10 @@ test('paired browser records exact setup phase and only bounded exception catego
  for(const phase of ['actual-launch-context','actual-launch-routes','actual-launch-init','actual-launch-page','actual-launch-navigation'])assert.ok(browser.includes("stage='"+phase+"'"));
  assert.match(parent,/pairFailureKinds\.has\(o\.failureKind\)/u);
 });
+
+test('typed HTTP startup phases survive the parent receipt without arbitrary log content',async()=>{
+ const {filterSyntheticPairTrace}=await import('./public-synthetic-process-diagnostic.mjs');
+ const phases=['parent-http-request','parent-http-response-finished','response-committed','callable-ready','child-http-request','child-http-response-finished'];
+ assert.equal(typeof filterSyntheticPairTrace,'function');
+ assert.deepEqual(filterSyntheticPairTrace([...phases,'private URL http://localhost/token','parent-http-request-private']),phases);
+});

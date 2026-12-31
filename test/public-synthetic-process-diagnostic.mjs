@@ -23,3 +23,9 @@ export function classifySyntheticPairFailure(e){
  if(e?.name==='ReferenceError')return 'reference-error';
  return 'other';
 }
+
+// All values are fixed protocol or lifecycle enums, never URLs or messages.
+export function filterSyntheticPairTrace(trace){
+ if(!Array.isArray(trace))return [];
+ return trace.filter(x=>typeof x==='string'&&x.length<=120&&/^(?:PUBLIC_SYNTHETIC_TRACE (?:parent|child) (?:send|receive) sop:(?:public-synthetic-[a-z-]+|full-open):v1|context-close|page-close|page-crash|console-error|page-error-[A-Za-z]+|(?:parent|child)-http-(?:request|response-finished)|response-committed|callable-ready)$/u.test(x)).slice(0,128);
+}
