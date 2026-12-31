@@ -83,3 +83,9 @@ test('current reusable archive retains original grit specification and same-mate
  const step=manuals.find(x=>x.rawSHA===f07).body[15].lines.find(x=>x.startsWith('Place an IPA saturated MiraWIPE® underneath'));
  const ref=readAcceptedPageAssociation({edition:f07,page:16,kind:'body',source:step});assert.match(ref.translation,/MiraWIPE® 高纖無塵布/u);assert.match(ref.translation,/HT4536DW-1/u);assert.match(ref.translation,/FTPEN-1 在高纖無塵布上方/u);assert.equal(ref.automaticStore,false);
 });
+test('new split source caption and Step 11 are indexed as joined owner groups, never the broken standalone source fragments',()=>{
+ const f18='5964baa3d9536310530967c455013af7833e6d3edd608b4b9112623cdd044931',f20='d91b449cd105527989b10349ce1ebc5486de0777a5581ad6c44d63d6eb163286';
+ const a=readAcceptedPageAssociation({edition:f18,page:5,kind:'body-group',source:'Ensure to wipe down all spare parts placed back into the TxZ® Chamber using addition I al PA dampened HT5790S MiraWIPES®'});assert.match(a?.translation??'',/備用零件.*IPA.*HT5790S/u);
+ const b=readAcceptedPageAssociation({edition:f20,page:5,kind:'body-group',source:'Fig 10: 360 Grit Diamond ScrubPAD cleaning back of ESC'});assert.match(b?.translation??'',/360 Grit.*ESC 背面/u);
+ assert.equal(readAcceptedPageAssociation({edition:f18,page:5,kind:'body',source:'addition I'}),null);assert.equal(readAcceptedPageAssociation({edition:f20,page:5,kind:'body',source:'ScrubPAD cleaning back of ESC'}),null);
+});
