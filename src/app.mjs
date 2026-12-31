@@ -1037,11 +1037,11 @@ async function drainSharedOrdinaryVisualCompletion(){
      const f=await currentOrdinaryArchiveReader.read(j,page,{current:()=>live()&&workCurrent()});
      if(f?.current()&&workCurrent())return f;
     }
-    const old=!repairedCurrent&&await history?.read(page);if(old?.current()&&workCurrent())return old;
+    const old=repairedCurrent?null:await history?.read(page);if(old?.current()&&workCurrent())return old;
     if(!sourcePrepared&&!await ensureOrdinaryVisualSource(j,doc,page)||!live()||!workCurrent()){preflightNote('preflight-source-held');return null;}
     const pageStart=preflightStarted,stages=preflightStages;let lastPublished=-Infinity;
     const observe=entry=>{if(!entry)return;appendOrdinaryVisualStageEvidence(stages,entry);if(entry.elapsedMs-lastPublished>=500||entry.stage.endsWith('-end')){lastPublished=entry.elapsedMs;const tab=[...$('queue').querySelectorAll('.doc-tab')].find(b=>b.dataset.job===j.id);if(tab)tab.dataset.visualActivePhase=JSON.stringify({page,...entry});}};
-    observe({stage:'owner-cover-start',elapsedMs:0});const cover=prepareOrdinaryAdaptivePreviewCover(j,page,surface);if(cover?.supplementalGroups)item.entry.preparedGroups.set(page,cover.supplementalGroups);observe({stage:'owner-cover-end',elapsedMs:Math.round(performance.now()-pageStart)});
+    observe({stage:'owner-cover-start',elapsedMs:Math.round(performance.now()-pageStart)});const cover=prepareOrdinaryAdaptivePreviewCover(j,page,surface);if(cover?.supplementalGroups)item.entry.preparedGroups.set(page,cover.supplementalGroups);observe({stage:'owner-cover-end',elapsedMs:Math.round(performance.now()-pageStart)});
     const damagedCover=prepareReviewedDamagedExportCover(j,page);observe({stage:'damaged-cover-end',elapsedMs:Math.round(performance.now()-pageStart)});
     return captureBackgroundPdfVisualPage({job:j,page,allocate:()=>[document.createElement('canvas'),document.createElement('canvas')],figureRevision:()=>coverageRevision(j),cover,damagedCover,retainedOrdinaryBlocked:ordinaryArchiveReadOptions(j).blocked,retainedOrdinaryTerms:termsFor(j),retainedOrdinarySplitReadings:nativeSplitClipReadings.get(j.sections[page-1])??[],current:()=>live()&&workCurrent(),pageCurrent:stable,signal:controller.signal,batchToken,onProgress:async frame=>{if(!live()||frame?.partial!==true||!Array.isArray(frame.rows))return;const old=q.frames.get(page);if(old&&(!old.partial||old.rows.length>=frame.rows.length))return;
       const evidence=ordinaryVisualPartialEvidence(page,frame,doc.fileDigest,performance.now()-pageStart,stages);if(!evidence)return;
