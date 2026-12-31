@@ -1,3 +1,4 @@
+import {prepareClosedWhiteCaption} from './ordinary-closed-caption.mjs';
 import {preserveUntranslatedSourceTiles} from './ordinary-source-literal-retention.mjs';
 import {hasReviewedVisiblePhotoCaption,prepareReviewedVisiblePhotoCaption} from './reviewed-visible-photo-caption.mjs';
 import {hasOrdinaryDirectFlatLabels,prepareOrdinaryDirectFlatLabels} from './ordinary-direct-flat-label-visual.mjs';
@@ -5454,6 +5455,29 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
             if(lateLocalLedger&&nativeRegion.rows[rowId]?.boxes?.some(a=>ownerFootprints.some(b=>a[0]<b[2]&&b[0]<a[2]&&a[1]<b[3]&&b[1]<a[3]))){adaptiveNote('local-multiline-prior-overlap-held');return false;}
             const host=directCanvases[1].getContext('2d'),before=directCanvases[0];
             ordinaryAttempt([rowId]);if(backgroundOrdinaryVisual)adaptiveNote('ordinary-owner-'+rowId+'-local-attempted');
+            // A red-outline figure caption may have an already correct full
+            // reading yet remain in English because the legacy source-omit
+            // raster lane rejects its neighboring artwork. Use the actual
+            // source-owned white caption interior once, without replaying
+            // the page or matching English line widths.
+            if(ordinaryLocalVisual&&!lateLocalLedger&&!exactOwnerLedger&&/^Fig(?:ure)?\.?\s*\d/iu.test(source)){
+              const owner=nativeRegion.rows[rowId];
+              const foreign=nativeRegion.rows.filter(r=>r.rowId!==rowId).flatMap(r=>r.boxes??[]).concat(nativeRegion.placements.flatMap(r=>r.boxes??[]));
+              const closed=owner?.source===source&&prepareClosedWhiteCaption({before,host,boxes:owner.boxes,foreign,translation,createCanvas:(w,h)=>Object.assign(document.createElement('canvas'),{width:w,height:h}),current:live});
+              if(closed&&closed.commit()){
+                if(!live()||!retainedPreviewProtectedCurrent()||(priorPending&&!adaptivePreviewGuards.every(check=>check())))closed.rollback();
+                else{
+                  const [x,y,x1,y1]=closed.region,a=canvasViewport.convertToPdfPoint(x,y),b=canvasViewport.convertToPdfPoint(x1,y1),bounds=[Math.min(a[0],b[0]),Math.min(a[1],b[1]),Math.max(a[0],b[0]),Math.max(a[1],b[1])];
+                  stampedRegions.push(bounds);directStampReceipts.set(bounds,{painted:closed.boxes,box:closed.region});
+                  nativeRegion.placements.push({rowId,source,translation,boxes:closed.boxes,previewOnly:true,saveVerified:false});
+                  for(let i=overflow.length-1;i>=0;i--)if(overflow[i]===priorPending||overflow[i].page===s.p&&overflow[i].source===source&&(!overflow[i].translation||overflow[i].translation===translation)&&!overflow[i].previewOnly)overflow.splice(i,1);
+                  if(priorPending){const i=layout.indexOf(priorPending);if(i>=0)layout.splice(i,1);}
+                  const record={page:s.p,kind:'native-ordinary-closed-caption-preview',state:'preview-only',source,translation,previewOnly:true,saveVerified:false,reason:'完整譯文已於原圖說框內自然排版，原圖、紅框及箭頭不變。'};
+                  layout.push(record);overflow.push({...record,state:'unsupported-layout',kind:'native-ordinary-fast-save-pending'});
+                  ordinaryCoverPainted=true;adaptiveNote('local-multiline-committed');return true;
+                }
+              }
+            }
             const prepared=await prepareNativeLocalMultilinePreview({unit,committedTarget:translation,ordinaryVisual:ordinaryLocalVisual,ordinaryCleanToken:ordinaryHostCleanProof?.token,source:sourceBytes,sourceSession,sourceDocument:sourceOwnerDocument,sourceSection:s,sourceOrdinal:rowId,edition:exactEdition,page:originalPage,list:opList,OPS:pdfjs.OPS,before,target:host,viewport:canvasViewport,current:live,onStage:adaptiveNote,createCanvas:(w,h)=>Object.assign(document.createElement('canvas'),{width:w,height:h})});
             if(!prepared||!prepared.current()||!live())return false;
             const tiles=prepared.boxes,hard=retainedPreviewHardBoxes();

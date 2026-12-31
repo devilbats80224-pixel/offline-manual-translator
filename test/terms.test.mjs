@@ -1218,3 +1218,16 @@ test('actual optical vacuum and pressing-key wording retain source meanings, not
  assert.equal(contextualTerms('The sheet is held down by vacuum.',new Map()).has('mask'),false);
  assert.equal(contextualTerms('Enter the desired value.',new Map()).has('enter'),false);
 });
+test('degas lift-ring figure roles use established terms and preserve actual placement or scrubbing',async()=>{
+ const {readComparisonFigureCaption}=await import('../src/supply-labels.mjs');
+ assert.equal(readComparisonFigureCaption('Degas Heater lift ring placed onto protective workstation'),'除氣加熱器（Degas Heater）的升降環放在防護工作台上。');
+ assert.equal(readComparisonFigureCaption('Scrubbing Degas Chamber lift ring on workstation'),'在工作台上擦洗除氣腔室升降環。');
+ assert.equal(readComparisonFigureCaption('Scrubbing another machine lift ring on workstation'),null);
+});
+test('current maintenance caption removes unneeded stale part ambiguities without forcing a valid synonym',async()=>{
+ const {projectRequiredTerminology}=await import('../src/required-chamber-terminology.mjs');
+ const a='Fig 54: Degas Heater lift ring placed onto protective workstation',b='Fig 55 - 58: Scrubbing Degas Chamber lift ring on workstation';
+ assert.match(projectRequiredTerminology(a,'圖 54：Degas Heater 的升降環放在防護工作台上。',fab),/除氣加熱器/);
+ assert.equal(projectRequiredTerminology(b,'圖 55～58：在工作台上擦洗除氣腔室升降環（除氣腔室 lift ring）',fab),'圖 55～58：在工作台上擦洗除氣腔室升降環');
+ const valid='圖 54：把除氣加熱器的升降環置於防護工作台。';assert.equal(projectRequiredTerminology(a,valid,fab),valid);
+});

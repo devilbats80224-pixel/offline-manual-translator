@@ -499,6 +499,9 @@ function readDampGradedPadCaption(t){
 
 export function readComparisonFigureCaption(raw){
  const t=raw.trim().replace(/[.]$/u,'').replace(/\s+/gu,' ');
+ // Complete maintenance image roles, not generic new instructions.
+ if(/^Degas Heater lift ring placed onto protective workstation$/iu.test(t))return '除氣加熱器（Degas Heater）的升降環放在防護工作台上。';
+ if(/^Scrubbing Degas Chamber lift ring on workstation$/iu.test(t))return '在工作台上擦洗除氣腔室升降環。';
  // Report what the follow-up wipe picked up; do not turn this image
  // description into a recommendation or a claim about quantity.
  const observedParticles=t.match(/^particles picked up using (HT\d{4,8}[A-Z]{0,3}(?:-\d+)?) (MiraWIPEs?[®™]?) after completely wiping with current fab wiper$/iu);

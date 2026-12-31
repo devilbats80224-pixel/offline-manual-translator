@@ -242,6 +242,8 @@ export function projectRequiredOrdinarySourceNouns(source,target,terms=null){
  // Remove only the redundant English spelling of the same generic part;
  // never a menu/control label, manufacturer/model, brand or user term.
  if(/^Fig(?:ure)?\.?\s/iu.test(source)&&!/\b(?:click|select|press|menu|button)\b/iu.test(source)){
+  if(/\bDegas Heater lift ring\b/iu.test(source)&&!override(/\bdegas heater\b/iu)&&!/除氣加熱器/u.test(out))out=out.replace(/\bDegas Heater\b/iu,'除氣加熱器（Degas Heater）');
+  if(/\bDegas Chamber lift ring\b/iu.test(source)&&!override(/\b(?:degas chamber|lift ring)\b/iu))out=out.replace(/(除氣腔室升降環)\s*[（(]除氣腔室\s+lift ring[）)]/giu,'$1');
   for(const [en,zh] of [['slit valve','狹縫閥'],['degas chamber','除氣腔室'],['vacuum chamber','真空腔室'],['process chamber','製程腔室'],['buffer chamber','緩衝腔室'],['transfer chamber','傳送腔室'],['preclean chamber','預清洗腔室']]){
    const exact=new RegExp('(?<![A-Za-z0-9_./-])'+en+'(?![A-Za-z0-9_./-]|[®™])','iu');
    if(!exact.test(source)||override(new RegExp(en,'iu')))continue;
