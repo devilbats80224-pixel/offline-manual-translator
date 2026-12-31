@@ -215,6 +215,12 @@ export function pdfEmphasisPlan(runs,translation,{singleLine=false,source,editio
  const exactSlotNegation=slot&&clean.filter(r=>r.text.trim()==='NOT').length===1&&
    translation==='圖 '+slot[1]+'：'+readComparisonFigureCaption(slot[2]);
  function options(text){
+   // A printed UI control is retained verbatim for the person operating
+   // the actual interface. Transfer only that literal's source emphasis,
+   // not a guessed translated phrase or the entire surrounding row.
+   const control=typeof source==='string'&&source.match(/^(?:[0-9]+(?:\.[0-9]+)*\.?\s+)?(?:Select|Click|Press|Choose)\s+([A-Za-z][A-Za-z0-9 -]{2,80})(?=\.|[;:]|$)/u);
+   if(control&&control[1]===text&&source.split(text).length===2&&translation.split(text).length===2&&
+      (translation.includes('（'+text+'）')||translation.includes('('+text+')'))&&/選[取擇]|點擊|按下|按選/u.test(translation))return [text];
    // Preserve an independently retained, literal keyboard control only
    // when the exact bracketed command occurs uniquely in both readings.
    // Neither this style map nor the source token approves the translation.
