@@ -17,11 +17,12 @@ test('actual exact trailing literal URLs remain original while their current tra
  await direct.withDocument(async(pdf,lease)=>{const sections=Array.from({length:pack.pages},(_,i)=>({p:i+1}));doc={fileDigest:edition,sections};const a=await readAdaptiveUploadSourcePage({directLease:lease,source,edition,page:2,sections,OPS});assert.ok(a?.retained);sections[1]=a.extracted.section;doc.nativeSourceItemAt=bindNativeItemOwnershipDocument(sections,edition);});
  await direct.withDocumentShared(async(pdf,lease)=>{const page=await pdf.getPage(2),session=createAdaptivePreviewSourceSession({doc,source,page:2,edition,open,OPS,directLease:lease,borrowedPage:page,ordinaryVisual:true});assert.ok(session);try{
  const a=await acquireAdaptivePreviewSourcePage(session,{doc,source,page:2,edition});assert.ok(a?.current());const section=doc.sections[1],unit=section.units[4];assert.equal(unit.orig,'View “How to” instructional videos on http://www.foamtecintlwcc.com/flash/');
- const target='Foamtec 操作教學影片：http://www.foamtecintlwcc.com/flash/';const v=page.getViewport({scale:1.515}),args={unit,committedTarget:target,ordinaryVisual:true,sourceRoleOnly:true,source,sourceSession:session,sourceDocument:doc,sourceSection:section,sourceOrdinal:4,edition,page,list:a.list,OPS,before:{width:928,height:1200},target:{canvas:{width:928,height:1200}},viewport:v,current:()=>true,createCanvas:()=>assert.fail('no render')};
- const proof=await prepareNativeLocalMultilinePreview(args);
- assert.ok(proof?.current(),id);assert.equal(proof.paintAuthority,false);assert.equal(proof.saveAuthority,false);
+ const target='觀看操作教學影片：http://www.foamtecintlwcc.com/flash/';const v=page.getViewport({scale:1.515}),args={unit,committedTarget:target,ordinaryVisual:true,sourceRoleOnly:true,source,sourceSession:session,sourceDocument:doc,sourceSection:section,sourceOrdinal:4,edition,page,list:a.list,OPS,before:{width:928,height:1200},target:{canvas:{width:928,height:1200}},viewport:v,current:()=>true,createCanvas:()=>assert.fail('no render')};
+ const stages=[];const proof=await prepareNativeLocalMultilinePreview({...args,onStage:s=>stages.push(s)});
+ assert.ok(proof?.current(),id+": "+stages.at(-1));assert.equal(proof.paintAuthority,false);assert.equal(proof.saveAuthority,false);
  assert.equal(await prepareNativeLocalMultilinePreview({...args,committedTarget:target.replace('/flash/','/other/')}),null);
  assert.equal(await prepareNativeLocalMultilinePreview({...args,committedTarget:'其他影片：http://www.foamtecintlwcc.com/flash/'}),null);
+ assert.ok((await prepareNativeLocalMultilinePreview({...args,committedTarget:'瀏覽操作教學影片：http://www.foamtecintlwcc.com/flash/'}))?.current(),id+' equivalent reading');
  }finally{await closeAdaptivePreviewSourceSession(session);}});
  }finally{await direct.close();}
  }

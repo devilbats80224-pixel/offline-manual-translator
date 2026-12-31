@@ -30,3 +30,36 @@ test('same role admits another actual step and alternate controller while retain
  assert.equal(projectRequiredTerminology(a,b,terms).includes('可能無法'),false);
  assert.equal(conditionScreen(a,b),false);
 });
+
+test('source safety and required cleaning purpose cannot turn into generic wording or a question',()=>{
+ assert.equal(conditionScreen('Using proper procedures and safety guidelines, properly shutdown and vent entire Metal ETCH chamber','依照正確程序及一般，將整個金屬蝕刻腔室停機並解除真空。'),false);
+ assert.equal(conditionScreen('Using proper procedures and safety guidelines, properly shutdown and vent entire Metal ETCH chamber','依正確作業流程與安全守則停機，並解除整個金屬蝕刻腔室的真空。'),true);
+ assert.equal(conditionScreen('Perform a THOROUGH AND EFFECTIVE FINAL WIPE-DOWN of the entire chamber','對整個腔室進行一般最終擦拭。'),false);
+ assert.equal(conditionScreen('Perform a THOROUGH AND EFFECTIVE FINAL WIPE-DOWN of the entire chamber','完整且有效地最終擦拭整個腔室。'),true);
+ assert.equal(conditionScreen('6.8.2 Go to Service, Vacuum Service','6.8.2 進入維修服務（Service）→ 真空服務（Vacuum Service）嗎？'),false);
+ assert.equal(conditionScreen('6.8.2 Go to Service, Vacuum Service','6.8.2 開啟維修服務（Service）中的真空服務（Vacuum Service）'),true);
+});
+
+
+test('current instructional links retain their literal destination and actual viewing purpose',()=>{
+ const source='View “How to” instructional videos on http://www.foamtecintlwcc.com/flash/';
+ assert.equal(conditionScreen(source,'觀看操作教學影片：http://www.foamtecintlwcc.com/flash/'),true);
+ assert.equal(conditionScreen(source,'瀏覽操作教學影片：http://www.foamtecintlwcc.com/flash/'),true);
+ assert.equal(conditionScreen(source,'觀看操作教學影片：http://www.foamtecintlwcc.com/other/'),false);
+ assert.equal(conditionScreen(source,'其他影片：http://www.foamtecintlwcc.com/flash/'),false);
+});
+
+test('historically valid operational meaning may use natural Taiwanese wording without duplicate polarity or literal English layout',()=>{
+ const pairs=[
+ ['There is no need to clean the ScrubBELT during use.','使用過程中不需要清潔 ScrubBELT 研磨帶。','使用過程中必須清潔 ScrubBELT 研磨帶。'],
+ ['ENSURE NOT TO PUT EXCESSIVE DI WATER ON CHAMBER BODY, JUST ENOUGH TO KEEP SCRUBBED AREA MOIST','切勿在腔室本體上使用過多去離子水，只需讓刷洗區域保持濕潤。','在腔室本體上使用大量去離子水，使刷洗區域浸濕。'],
+ ['Use dampened 360 Grit Diamond ScrubPAD to scrub the film around the chamber lid, but be careful of the o-ring seal (Fig 26 & 27)','使用微濕的 360 Grit Diamond ScrubPAD 刷洗腔室蓋周圍膜層，注意不要損及 O-ring 密封圈（圖 26、27）。','使用微濕的 360 Grit Diamond ScrubPAD 刷洗腔室蓋周圍膜層，損壞 O-ring 密封圈（圖 26、27）。'],
+ ['Load Lock Area Cleaning: Wipedown load lock area with a MiraSAT® (HT5790S100) using proper HPM wiping techniques, top-to-bo�om, back-to-front.','裝卸載鎖腔清潔：使用 MiraSAT® 擦拭布（HT5790S100），依 HPM 擦拭手法由上往下、由後往前擦拭。','裝卸載鎖腔清潔：使用 MiraSAT® 擦拭布（HT5790S100），依 HPM 擦拭手法由下往上、由後往前擦拭。'],
+ ['View “How to” instructional videos on http://www.foamtecintlwcc.com/flash/','操作教學影片：http://www.foamtecintlwcc.com/flash/','其他影片：http://www.foamtecintlwcc.com/flash/'],
+ ];
+ for(const [source,good,bad] of pairs){assert.equal(conditionScreen(source,good),true,source);assert.equal(conditionScreen(source,bad),false,source);}
+ assert.equal(conditionScreen(pairs[0][0],'使用期間毋須進行清洗 ScrubBELT。'),true);
+ assert.equal(conditionScreen(pairs[1][0],'腔室本體的去離子水用量不要過多，保持刷洗區濕潤。'),true);
+ assert.equal(conditionScreen(pairs[2][0],'使用微濕的 360 Grit Diamond ScrubPAD 刷洗腔室蓋周圍膜層，O-ring 密封圈請留意，避免損及（圖 26、27）。'),true);
+ assert.equal(conditionScreen(pairs[3][0],'裝卸載鎖腔清潔：使用 MiraSAT® 擦拭布（HT5790S100），依 HPM 擦拭手法從上至下、自後向前擦拭。'),true);
+});

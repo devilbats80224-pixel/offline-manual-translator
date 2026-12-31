@@ -262,6 +262,25 @@ export function projectRequiredOrdinarySourceNouns(source,target,terms=null){
  return out;
 }
 export function projectRequiredTerminology(source,target,terms=null,readingOptions={}){
+ // These complete equipment component labels already have independently
+ // reviewed corpus terminology. Reuse the source meaning, not the stale
+ // model output, and keep valid alternative Chinese wording untouched.
+ if(typeof source==='string'&&typeof target==='string'&&/\p{Script=Han}/u.test(target)){
+  const label=source.trim().replace(/\s+/gu,' ').toLowerCase();
+  if((label==='graphite electrode'||label==='oxide etch graphite electrode')&&
+     ![terms?.userKeys,terms?.conflicts].some(set=>set instanceof Set&&[...set].some(k=>typeof k==='string'&&/\b(?:oxide|etch|graphite|electrode)\b/iu.test(k)))){
+   const oxide=label.startsWith('oxide '),meaning=target.includes('石墨')&&target.includes('電極')&&(!oxide||/(?:氧化物|氧化層|氧化膜)/u.test(target)&&/(?:蝕刻|刻蝕)/u.test(target));
+   if(!meaning){const next=oxide?'氧化物蝕刻用石墨電極':'石墨電極';if(printedNumericInvariant(source,next).exact&&conditionScreen(source,next)&&exactBrandOrder(source,next)&&!translationIssues(source,next,true).some(x=>!translationIssues(source,target,true).includes(x)))return next;}
+  }
+ }
+ // The same preflight uses the approved equipment UI meaning only in a
+ // profilometer source context. A generic account profile is not a profile
+ // measurement; valid alternate probe/control descriptions remain valid.
+ if(typeof source==='string'&&typeof target==='string'&&/\p{Script=Han}/u.test(target)&&
+    Array.isArray(readingOptions.nativePageLines)&&readingOptions.nativePageLines.some(x=>typeof x==='string'&&/\b(?:Tencor Profilometer SOP|KLA(?: Tencor)? P-?\d+ (?:Contact|Stylus|Step)?\s*Profilometer)\b/iu.test(x))){
+  const label=source.trim().toLowerCase(),role=label==='man load'?{key:/\b(?:man load|load|unload)\b/iu,ok:/手動.*(?:裝載|卸載|裝卸|載入)/u,value:'手動裝卸'}:label==='profile type'?{key:/\b(?:profile type|profile)\b/iu,ok:/(?:輪廓|剖面|截面).*(?:類型|種類|型態)/u,value:'輪廓類型'}:null;
+  if(role&&!role.ok.test(target)&&![terms?.userKeys,terms?.conflicts].some(set=>set instanceof Set&&[...set].some(k=>typeof k==='string'&&role.key.test(k)))&&printedNumericInvariant(source,role.value).exact&&conditionScreen(source,role.value)&&!translationIssues(source,role.value,true).some(x=>!translationIssues(source,target,true).includes(x)))return role.value;
+ }
  const comparison=readPublisherCleanComparisonRole(source,readingOptions.nativePageLines);
  if(comparison&&((source==='PROCESSED INDUCED RESIDUE'&&target==='加工性驅動的駐肃邃')||(/^before$/iu.test(source)&&target==='之前')||(/^after$/iu.test(source)&&target==='之後'))&&!([terms?.userKeys,terms?.conflicts].some(set=>set instanceof Set&&[...set].some(k=>typeof k==='string'&&/\b(?:before|after|residue|processed|induced)\b/iu.test(k)))))return comparison;
 

@@ -92,3 +92,24 @@ test('ordinary current terminology is planned before first page paint, repairs o
  const body={lines:['3 HOURS','WASTE ACCUMULATED','WASTE ACCUMULATED','Use 5 mm.'],result:['3 HOURS','廢棄物已濫用','廢棄物已濫用','使用 5 mm。'],unresolved:[false,false,true,false]};
  const plan=ordinaryRequiredBodyRepairPlan({body,terms});assert.deepEqual(plan.map(x=>[x.ordinal,x.target]),[[1,'累積的廢棄物']]);assert.deepEqual(ordinaryRequiredBodyRepairPlan({body,terms,blocked:(s,i)=>i===1}),[]);assert.equal(body.result[1],'廢棄物已濫用');
 });
+
+test('known graphite electrode labels are checked against their actual source before first paint, without requiring one fixed wording',async()=>{
+ const {ordinaryRequiredBodyRepairPlan}=await import('../src/ordinary-visual-completion.mjs');
+ const terms=new Map();
+ const body={lines:['OXIDE ETCH GRAPHITE ELECTRODE','GRAPHITE ELECTRODE','OXIDE ETCH GRAPHITE ELECTRODE','GRAPHITE ELECTRODE','GRAPHITE ELECTRODE HOLDER','GRAPHITE ELECTRODE'],result:['氧化纺丁石墨石墨','電子圖','氧化層蝕刻用石墨電極','石墨電極','石墨電極固定座','石墨電極'],unresolved:[false,false,false,false,false,false]};
+ const repair=ordinaryRequiredBodyRepairPlan({body,terms});
+ assert.deepEqual(repair.map(x=>[x.ordinal,x.target]),[[0,'氧化物蝕刻用石墨電極'],[1,'石墨電極']]);
+ assert.deepEqual(ordinaryRequiredBodyRepairPlan({body,terms,blocked:(s,i)=>i===0}).map(x=>x.ordinal),[1]);
+ Object.defineProperty(terms,'userKeys',{value:new Set(['graphite electrode'])});
+ assert.deepEqual(ordinaryRequiredBodyRepairPlan({body,terms}),[]);
+});
+
+
+test('shared current-source check understands profilometer controls, not unrelated user profiles or fluent alternatives',async()=>{
+ const {ordinaryRequiredBodyRepairPlan}=await import('../src/ordinary-visual-completion.mjs');
+ const terms=new Map(),body={lines:['Tencor Profilometer SOP','Man Load','Profile Type','Man Load','Profile Type'],result:['Tencor 輪廓儀標準程序','人裝','設定檔類型','手動裝載','量測輪廓類型'],unresolved:[false,false,false,false,false]};
+ assert.deepEqual(ordinaryRequiredBodyRepairPlan({body,terms}).map(x=>[x.ordinal,x.target]),[[1,'手動裝卸'],[2,'輪廓類型']]);
+ assert.deepEqual(ordinaryRequiredBodyRepairPlan({body:{lines:['Profile Type'],result:['設定檔類型'],unresolved:[false]},terms}),[]);
+ Object.defineProperty(terms,'userKeys',{value:new Set(['profile type','man load'])});
+ assert.deepEqual(ordinaryRequiredBodyRepairPlan({body,terms}),[]);
+});

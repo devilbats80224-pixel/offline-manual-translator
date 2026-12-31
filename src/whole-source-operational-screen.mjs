@@ -24,15 +24,15 @@ const operationalPolarity=(s,zh)=>[...s.matchAll(zh?
  /(?:不得|禁止|切勿|勿|不可|不應|不要|不必|無需|無須|無法|不(?:清潔|擦拭|檢查|移動|轉動|安裝|拆除|使用|沖洗|乾燥))/gu:
  /\b(?:do\s+not|never|must\s+not|shall\s+not|should\s+not|need\s+not|no\s+need\s+to|not\s+able\s+to|cannot|can['’]t)\b/giu)].length;
 const directionRoles=(s,zh)=>{
- const re=zh? /逆時針|順時針|向左|往左|向右|往右|向內|往內|向外|往外|由上往下|由上而下|由上到下|向上|往上|向下|往下|由後往前|由後向前|由後到前|從後到前/gu:
- /\b(?:counter[ -]?clockwise|anti[ -]?clockwise|clockwise|(?:move|turn|slide|push|pull)\s+(?:to\s+the\s+)?(?:left|right)|inwards?|outwards?|upwards?|downwards?|top[- ]\s*(?:to[- ]\s*(?:bottom|down)|down)|back[- ](?:to[- ])?front|(?:slide\s+(?:[A-Za-z0-9-]+[®™]?\s+){1,5}down\s+into|scrub\s+down\s+into|work(?:ing)?\s+from\s+(?:the\s+)?highest\s+point\s+down)|(?:lift(?:ing)?|lower(?:ing)?|tilt(?:ing)?|turn(?:ing)?|rotat(?:e|ing)|mov(?:e|ing)|scroll(?:ing)?)\s+(?:the\s+)?(?:[A-Za-z]+\s+){0,3}(?:straight\s+)?(?:up|down))\b/giu;
+ const re=zh? /逆時針|順時針|向左|往左|向右|往右|向內|往內|向外|往外|(?:由|從|自)上(?:往|而|到|至|向)下|向上|往上|向下|往下|(?:由|從|自)後(?:往|而|向|到|至)前/gu:
+ /\b(?:counter[ -]?clockwise|anti[ -]?clockwise|clockwise|(?:move|turn|slide|push|pull)\s+(?:to\s+the\s+)?(?:left|right)|inwards?|outwards?|upwards?|downwards?|top[- ]\s*(?:to[- ]\s*(?:bottom|bo�om|down)|down)|back[- ](?:to[- ])?front|(?:slide\s+(?:[A-Za-z0-9-]+[®™]?\s+){1,5}down\s+into|scrub\s+down\s+into|work(?:ing)?\s+from\s+(?:the\s+)?highest\s+point\s+down)|(?:lift(?:ing)?|lower(?:ing)?|tilt(?:ing)?|turn(?:ing)?|rotat(?:e|ing)|mov(?:e|ing)|scroll(?:ing)?)\s+(?:the\s+)?(?:[A-Za-z]+\s+){0,3}(?:straight\s+)?(?:up|down))\b/giu;
  return Array.from(s.matchAll(re),m=>{
  const x=m[0].toLowerCase();
  if(/逆時針|counter|anti/u.test(x))return 'ccw';if(/順時針|clockwise/u.test(x))return 'cw';
  if(/左|left/u.test(x))return 'left';if(/右|right/u.test(x))return 'right';
  if(/內|inward/u.test(x))return 'in';if(/外|outward/u.test(x))return 'out';
- if(/由後|從後|back[- ]/u.test(x))return 'back-front';
- if(/由上往下|由上而下|由上到下|top[- ]/u.test(x))return 'down';
+ if(/(?:由|從|自)後|back[- ]/u.test(x))return 'back-front';
+ if(/(?:由|從|自)上(?:往|而|到|至|向)下|top[- ]/u.test(x))return 'down';
  if(/上|(?:^|\s)up(?:wards?)?$/u.test(x))return 'up';return 'down';
  });
 };
@@ -390,6 +390,27 @@ function exactNaturalOperationalRoles(source,target){
   if(!zh.test(target)||!check()){result.invalid=true;return;}
   result[role]++;
  };
+ // Ordinary no-necessity and protective caution should be checked by
+ // their actual meanings, not by a raw English/Chinese negation count.
+ const optionalClean=/\b(?:no need to|need not) clean\b/giu;
+ const optionalRows=[...source.matchAll(optionalClean)];
+ if(optionalRows.length){
+  const hits=[...target.matchAll(/(?:不需要|不需|不用|不必|無需|無須|毋須|毋庸)\s*(?:再|進行|另外|作)*\s*(?:清潔|清洗)/gu)];
+  if(hits.length!==optionalRows.length){result.invalid=true;return result;}
+  result.polarity+=hits.reduce((n,m)=>n+operationalPolarity(m[0],true)-1,0);
+ }
+ const excessWater=/\bensure not to put excessive DI water on (?:the )?chamber body\b/iu;
+ if(excessWater.test(source)){
+  const hits=target.split(/[。；;]/u).filter(c=>/(?:去離子水|DI water)/iu.test(c)&&/(?:腔室本體|腔室本身|腔室主體)/u.test(c)&& /(?:切勿|不可|不得|不要|勿|避免)[^。；]{0,45}(?:過多|過量|太多|過度)/u.test(c));
+  if(hits.length!==1){result.invalid=true;return result;}
+  result.polarity+=operationalPolarity(hits[0],true);
+ }
+ const cautionSeal=/\bbe careful of the o[-’']?ring seal\b/iu;
+ if(cautionSeal.test(source)){
+  const clauses=target.split(/[。；;]/u).filter(c=>/(?:注意|小心|留意|避免)/u.test(c)&&/(?:O[- ]?ring|O型|O 形|O形)[^。；，,]{0,16}(?:密封|密封圈|密封環)/iu.test(c));
+  if(clauses.length!==1){result.invalid=true;return result;}
+  result.polarity+=operationalPolarity(clauses[0],true);
+ }
  const possible=[...source.matchAll(potentialReach)];
  if(possible.length){
   const found=[...target.matchAll(potentialReachZh)];
@@ -433,6 +454,19 @@ function exactNaturalOperationalRoles(source,target){
  return result;
 }
 export function conditionScreen(source,target){
+ // Preserve the complete printed destination; a different URL path is
+ // not a wording variation. For an instructional-video link, preserve the
+ // requested viewing action and purpose, without fixing a single phrase.
+ const urls=t=>[...t.matchAll(/https?:\/\/[^\s<>"'，。；！？、）】]+/giu)].map(m=>m[0].replace(/[.,;!?)]$/u,''));
+ const sourceUrls=urls(source);if(sourceUrls.length&&JSON.stringify(sourceUrls)!==JSON.stringify(urls(target)))return false;
+ if(/^view\b[^.!?]{0,100}\binstructional videos?\b/iu.test(source)&&(!/(?:教學|操作說明|指導|指南)/u.test(target)||!/(?:影片|視頻|視訊|錄影)/u.test(target)||!(/(?:觀看|瀏覽|查看|查閱|觀賞|參考|閱覽|觀閱)/u.test(target)||/^\s*(?:操作|使用|實作)?(?:教學|操作說明|指導|指南)(?:影片|視頻|視訊|錄影)\s*[：:]\s*https?:\/\//u.test(target))))return false;
+ // Check actual operational meaning, not matching sentence length,
+ // emphasis geometry or a single Chinese spelling. In particular a safety
+ // instruction cannot become a generic phrase, and an imperative cannot
+ // become an optional question. Allow ordinary Taiwanese alternatives.
+ if(/\bsafety guidelines?\b/iu.test(source)&&!/(?:安全|安衛)/u.test(target))return false;
+ if(/\bthorough and effective\b/iu.test(source)&&(!/(?:徹底|完整|全面|充分|確實)/u.test(target)||!/(?:有效|成效|確實)/u.test(target)))return false;
+ if(/^\s*(?:\d+(?:\.\d+)*[.)]?\s+)?(?:go to|select|click|press|perform)\b/iu.test(source)&&!/[?？]/u.test(source)&&/(?:嗎|呢|是否要)\s*[?？]/u.test(target))return false;
  if(maintenanceRoleMeaningContradiction(source,target))return false;
  // A completed-work condition is not interchangeable with an unfinished/before condition.
  if(/\bwhen\s+(?:(?:you|the\s+operator)\s+(?:are|is)\s+)?finished\b/iu.test(source)&&/(?:尚未完成|還未完成|未完成時|完成前|完成之前|完成以前)/u.test(target))return false;
