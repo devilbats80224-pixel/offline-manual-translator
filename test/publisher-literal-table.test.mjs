@@ -11,12 +11,12 @@ test('only exact whole source table model cells and numerical matrix coordinates
   for(const source of [rows===equipment?'Field Size':'Focus',rows===equipment?'Wavelength':'Dose'])assert.notEqual(readApprovedDomainRelation(source,rows),source);
  }
 });
-test('missing column, corrupted unit, changed matrix sign or extra prose never qualifies for table preservation',()=>{
+test('missing column, corrupted unit or changed matrix sign never qualifies; unrelated prose does not gain a table role',()=>{
  assert.equal(readApprovedDomainRelation('GCA 5X',equipment.filter(x=>x!=='Resolution')),null);
  assert.equal(readApprovedDomainRelation('GCA 5X',equipment.map(x=>x==='0.65 μm 0.49 μm'?'0.65 mm 0.49 μm':x)),null);
  assert.equal(readApprovedDomainRelation('GCA 5X',[...equipment,'GCA 5X']),null);
  assert.equal(readApprovedDomainRelation('+10 A1 A2 A3 A4 A5',matrix.map(x=>x==='-5 D1 D2 D3 D4 D5'?'+5 D1 D2 D3 D4 D5':x)),null);
- assert.equal(readApprovedDomainRelation('+10 A1 A2 A3 A4 A5',[...matrix,'new unrelated prose']),null);
+ assert.equal(readApprovedDomainRelation('+10 A1 A2 A3 A4 A5',[...matrix,'new unrelated prose']),'+10 A1 A2 A3 A4 A5');assert.equal(readApprovedDomainRelation('new unrelated prose',[...matrix,'new unrelated prose']),null);
 });
 
 
@@ -36,4 +36,20 @@ test('actual Fo11 standalone SKU cells are verified literals only in the complet
   const out=await renderText(source,new Map(),no,{nativePageLines:rows});assert.equal(out.text,source);assert.equal(out.untranslated??false,false);
   for(const bad of [[source],rows.filter(r=>r!=='Required Supplies:'),rows.map((r,k)=>k===i-1?'Approximate count':r),[...rows,source]])assert.equal(printedLiteralPolicy(source,{nativePageLines:bad}).approved,false);
  }
+});
+
+test('actual current source matrix keeps each coordinate literal when neighboring explanatory paragraphs join',async()=>{
+ const {default:packs}=await import('../src/public-draft-result-pack.json',{with:{type:'json'}}),p=packs.find(x=>x.id==='asml-cornell-stepper-training'),rows=p.nativeSkeleton[11].units.map(u=>u.orig);
+ for(const source of matrix.slice(-5)){assert.equal(readApprovedDomainRelation(source,rows),source);const r=await renderText(source,new Map(),no,{nativePageLines:rows});assert.equal(r.text,source);}
+ assert.equal(readApprovedDomainRelation(matrix.at(-1),rows.map(v=>v==='-5 D1 D2 D3 D4 D5'?'+5 D1 D2 D3 D4 D5':v)),null);
+ assert.equal(readApprovedDomainRelation(matrix.at(-1),rows.filter(v=>!v.startsWith('The numbers shown and the size'))),null);
+});
+
+test('actual revision-record date is a printed revision identifier, not untranslated English',async()=>{
+ const {default:packs}=await import('../src/public-draft-result-pack.json',{with:{type:'json'}}),p=packs.find(x=>x.id==='rit-asml'),rows=p.nativeSkeleton[10].units.map(u=>u.orig),source='D-05/23/2022';
+ assert.equal(readApprovedDomainRelation(source,rows),source);
+ const r=await renderText(source,new Map(),no,{nativePageLines:rows});assert.equal(r.text,source);
+ assert.equal(readApprovedDomainRelation(source,[source]),null);
+ assert.equal(readApprovedDomainRelation(source,rows.filter(v=>v!=='REVISION RECORD')),null);
+ assert.equal(readApprovedDomainRelation('D-05/23/2023',rows),null);
 });

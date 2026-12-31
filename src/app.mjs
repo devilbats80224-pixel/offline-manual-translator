@@ -3448,11 +3448,10 @@ async function exportResult(j,generation,writeCurrent=()=>generation?.current(),
     if(strictRoute===null||!draftCurrent())throw new StaleRenderGenerationError();
     const visualEligible=visualCandidate&&!strictRoute;
     if(visualEligible&&(knownVisualDraft||mountedDraft?.current())){
-      const held=doc.sections.map(s=>s.p).filter(p=>currentHeldPage(p));
-      if(held.length){
-        observe('visual-draft-frame-held');
-        throw Error('第 '+held.join('、')+' 頁仍有內容待補譯或確認；保留現有結果，不重新處理相同原稿。');
-      }
+      // A prior attempted preview is not the authority for an independent
+      // current archive/history frame. Reuse first; only refuse repeated
+      // rendering if the same exact page is still held and no verified frame
+      // can be bound. Source-reading holds are checked at Save admission.
       observe('visual-draft-frame-collection-entered');
       const assemblyStarted=performance.now();let historyWriteMs=0;
       const allocationTiming=()=>{try{$('save').dataset.visualDraftAssemblyTiming=JSON.stringify({collection:Math.round(performance.now()-assemblyStarted),historyWriteMs:Math.round(historyWriteMs)});}catch{}};
@@ -3461,7 +3460,7 @@ async function exportResult(j,generation,writeCurrent=()=>generation?.current(),
       const maximumWorkers=createAdaptivePageWorkController({pages:doc.sections.length,bytes:j.file?.size??1,cores:navigator.hardwareConcurrency,memory:navigator.deviceMemory,capacityKind:'shared-visual'}).available({first:0,last:doc.sections.length-1,costAt:i=>nativePageWorkCost(doc,i)});
       let maxActive=0;const independentOrdinary=new Set(),cacheHeld=[];const workerObserve=event=>{observePageTiming(event);if(event?.phase==='compose-start'&&Number.isSafeInteger(event.active)&&event.active>=1&&event.active<=maximumWorkers){maxActive=Math.max(maxActive,event.active);if(event.ordinary===true&&Number.isSafeInteger(event.page))independentOrdinary.add(event.page);}else if(event?.phase==='cache-held'&&Number.isSafeInteger(event.page)&&typeof event.reason==='string'&&/^cache-[a-z-]{1,30}$/.test(event.reason)&&cacheHeld.length<24)cacheHeld.push({page:event.page,reason:event.reason});};
       const capture=(page,extra)=>capturePdfVisualDraftFrameForSave({job:j,page,reservation,allocate,figureRevision:()=>coverageRevision(j),handoff,nativeOrdinaryVisualDraftOverlay:true,...(extra.reuseOnly?{}:retainedPageInputs(page)),...(extra.reuseOnly?{expectedCover:prepareOrdinaryAdaptivePreviewCover(j,page,surface)}:{}),...extra});
-      const collected=await collectVisualDraftFramesInOrder({pageCount:doc.sections.length,maximumWorkers,priorityPages:planned?.parallelFirst??[],current:()=>current()&&reservation.current(),waitOnFrame:false,
+      const collected=await collectVisualDraftFramesInOrder({pageCount:doc.sections.length,maximumWorkers,priorityPages:planned?.parallelFirst??[],current:()=>current()&&reservation.current(),waitOnFrame:false,canRenderMissing:page=>!currentHeldPage(page),
         reuse:async(page,workCurrent)=>{
           const preview=currentCompletedFrame(page,workCurrent)??(mountedDraft?.page===page&&workCurrent()&&mountedDraft.current()?mountedDraft:await capture(page,{reuseOnly:true,workCurrent,workerObserve}));
           if(preview){observePageTiming({page,phase:'preview-reused'});return preview;}
@@ -3500,7 +3499,7 @@ async function exportResult(j,generation,writeCurrent=()=>generation?.current(),
     if(strictRoute&&(knownVisualDraft||mountedDraft?.current())){
       if(mountedDraft?.current()&&!protectedSourcePages.includes(mountedDraft.page))mixedCached.set(mountedDraft.page,mountedDraft);
       if(knownVisualDraft)for(const page of doc.sections.map(s=>s.p)){
-        if(mixedCached.has(page)||protectedSourcePages.includes(page)||currentHeldPage(page))continue;
+        if(mixedCached.has(page)||protectedSourcePages.includes(page))continue;
         if(!mixedLive())throw new StaleRenderGenerationError();
         const frame=currentCompletedFrame(page,mixedLive)??await capturePdfVisualDraftFrameForSave({job:j,page,reservation,allocate:mixedAllocate,figureRevision:()=>coverageRevision(j),handoff,reuseOnly:true,expectedCover:prepareOrdinaryAdaptivePreviewCover(j,page,matchMedia('(max-width: 767px)').matches?'mobile':'normal'),nativeOrdinaryVisualDraftOverlay:true,workCurrent:mixedLive})??await captureBundledVisualDraftFrameForSave({job:j,page,reservation,figureRevision:()=>coverageRevision(j),workCurrent:mixedLive,protectedSourcePages,readBodyForPage:(page,body)=>captureOrdinaryArchiveBody({doc,page,body,readings:nativeParagraphReadings.get(body)??[],current:mixedLive,...ordinaryArchiveReadOptions(j)})});
         if(frame?.current())mixedCached.set(page,frame);

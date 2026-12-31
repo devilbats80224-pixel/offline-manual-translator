@@ -1023,3 +1023,11 @@ test('resource-selected save collector handles a 30-page document with five conc
   render:async p=>{created.push(p);peak=Math.max(peak,++active);await new Promise(r=>setTimeout(r,8));active--;return frame(p);}});
  assert.equal(reuses,30);assert.equal(peak,5);assert.equal(closed,5);assert.deepEqual(created,[26,27,28,29,30]);assert.deepEqual(result.frames.map(f=>f.page),Array.from({length:30},(_,i)=>i+1));
 });
+
+test('terminal preview hold cannot block an independently verified existing current snapshot; true missing held frame is not rendered again',async()=>{
+ const {collectVisualDraftFramesInOrder}=await import('../src/pdf-preview-scope.mjs');
+ let opens=0,rendered=[];const f=page=>({page,current:()=>true}),args={pageCount:3,maximumWorkers:3,current:()=>true,canRenderMissing:p=>p!==2,openWorker:()=>({exportPage(){},close(){}}),render:p=>{rendered.push(p);opens++;return f(p);}};
+ const reused=await collectVisualDraftFramesInOrder({...args,reuse:p=>p===2?f(p):null});
+ assert.deepEqual(reused.frames.map(x=>x.page),[1,2,3]);assert.deepEqual(rendered,[1,3]);
+ rendered=[];opens=0;assert.equal(await collectVisualDraftFramesInOrder({...args,reuse:()=>null}),null);assert.equal(opens,0);assert.deepEqual(rendered,[]);
+});

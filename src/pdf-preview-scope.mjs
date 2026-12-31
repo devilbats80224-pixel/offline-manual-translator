@@ -1280,7 +1280,7 @@ export async function capturePdfVisualDraftFrameForSave({job,page,reservation,al
 // Only missing pages are dispatched, on bounded independent worker leases.
 // This function is scheduling only; the authenticated collector and source
 // renderer still validate each page, and no partial draft may be delivered.
-export async function collectVisualDraftFramesInOrder({pageCount,reuse,render,openWorker,maximumWorkers=1,current,pages=null,allowPartial=false,onFrame,waitOnFrame=true,priorityPages=[]}={}){
+export async function collectVisualDraftFramesInOrder({pageCount,reuse,render,openWorker,maximumWorkers=1,current,pages=null,allowPartial=false,onFrame,waitOnFrame=true,priorityPages=[],canRenderMissing=()=>true}={}){
  if(!Number.isSafeInteger(pageCount)||pageCount<1||!Number.isSafeInteger(maximumWorkers)||maximumWorkers<1||typeof reuse!=='function'||typeof render!=='function'||typeof current!=='function')return null;
  const selected=pages===null?Array.from({length:pageCount},(_,i)=>i+1):pages.slice();
  if(!selected.length||selected.some((p,i)=>!Number.isSafeInteger(p)||p<1||p>pageCount||(i>0&&p<=selected[i-1]))||allowPartial&&pages===null)return null;
@@ -1295,7 +1295,7 @@ export async function collectVisualDraftFramesInOrder({pageCount,reuse,render,op
  try{
   for(const p of selected){
    if(!live())return null;const f=await reuse(p,live);
-   if(f?.page===p&&f.current()===true){frames[p-1]=f;await publish(f);}else missing.push(p);
+   if(f?.page===p&&f.current()===true){frames[p-1]=f;await publish(f);}else if(canRenderMissing(p,live)===true)missing.push(p);else if(!allowPartial)return null;
   }
   if(!live())return null;
   // Independent ordinary page candidates start together, before a

@@ -520,7 +520,7 @@ export function validateCompletedVisualFrameRecord(f,p,{body,image,geometry,allo
   if(!bodyStamp||!imageStamp||retained&&(completedVisualFrameReadingStamp(retained.body)!==bodyStamp||completedVisualFrameReadingStamp(retained.images,{image:true})!==imageStamp))return null;
   const before=decodeCompletedPng(f.before,f.width,f.height),after=decodeCompletedPng(f.after,f.width,f.height),rows=completedFrameRows(f,savedBody,retained?.concealedOrdinals),metadata=completedFrameMetadata(f);
   if(!before||!after||rows===false||!metadata||(savedBody.lines.some((source,i)=>source!==savedBody.result[i])||savedImage.lines.some((source,i)=>source!==savedImage.result[i]))&&sameBytes(before,after))return null;
-  return {bodyStamp,imageStamp,before,after,rows,geometry:storedGeometry,concealedOrdinals:retained?.concealedOrdinals?.slice()??[],sourcePhotoOnly:retained?.record?.photoOnly===true,inlineCoveredImageOrdinals:retained?.inlineCoveredImageOrdinals?.slice()??[],unreadableImageOrdinals:retained?.unreadableImageOrdinals?.slice()??[],...metadata};
+  return {bodyStamp,imageStamp,before,after,rows,geometry:storedGeometry,concealedOrdinals:retained?.concealedOrdinals?.slice()??[],sourcePhotoOnly:retained?.record?.photoOnly===true,sourceVectorOnly:retained?.record?.graphics?.kind==='native-vector-table'&&retained?.record?.photoOnly===false,inlineCoveredImageOrdinals:retained?.inlineCoveredImageOrdinals?.slice()??[],unreadableImageOrdinals:retained?.unreadableImageOrdinals?.slice()??[],...metadata};
  }catch{return null;}
 }
 // Publisher helper: exact current complete capture records use one schema
@@ -671,7 +671,7 @@ function privateCompletedFrameSnapshot(f,pack){
   // source-derived graphic search receipt append its selectable rows.
   const image=readSourceDerivedPage(pack,page,f)?.images??readReceipt(pack.images)[page-1];
   const graphicRows=frozenTree(rows===null?[]:readRetainedGraphicSearchRows({pack,frame:f,image,bodyRows:rows,sourceDerivedProofSHA:sourceProof}));
-  return Object.freeze({bodyStamp,imageStamp,before,after,geometry:frozenTree(parsed.geometry),geometryStamp:JSON.stringify(parsed.geometry),bodyRows:rows,rows:rows===null?null:frozenTree([...rows,...graphicRows]),graphicRows,layout:frozenTree(parsed.layout),overflow:frozenTree(parsed.overflow),sourceProof,concealedOrdinals:frozenTree(parsed.concealedOrdinals??[]),sourcePhotoOnly:parsed.sourcePhotoOnly===true,inlineCoveredImageOrdinals:frozenTree(parsed.inlineCoveredImageOrdinals??[])});
+  return Object.freeze({bodyStamp,imageStamp,before,after,geometry:frozenTree(parsed.geometry),geometryStamp:JSON.stringify(parsed.geometry),bodyRows:rows,rows:rows===null?null:frozenTree([...rows,...graphicRows]),graphicRows,layout:frozenTree(parsed.layout),overflow:frozenTree(parsed.overflow),sourceProof,concealedOrdinals:frozenTree(parsed.concealedOrdinals??[]),sourcePhotoOnly:parsed.sourcePhotoOnly===true,sourceVectorOnly:parsed.sourceVectorOnly===true,inlineCoveredImageOrdinals:frozenTree(parsed.inlineCoveredImageOrdinals??[])});
  }catch{return null;}})();
  privateCompletedSnapshots.set(f,{pack,promise});
  return promise;
@@ -698,7 +698,7 @@ export async function readBundledCompletedVisualFrame(prior,page,{current,body,i
   const byteCurrent=()=>{try{return valid=valid&&live()&&sameBytes(before,parsed.before)&&sameBytes(after,parsed.after);}catch{return valid=false;}};
   const {rows,bodyRows,graphicRows,layout,overflow,sourceProof}=parsed;
   const receipt=Object.freeze({page,edition,recipe,rawBytes:pack.rawBytes,width:f.width,height:f.height,geometry:parsed.geometry,before,after,beforeSHA:f.beforeSHA,afterSHA:f.afterSHA,rows,bodyRows,graphicRows,layout,overflow,current:byteCurrent,...(f.retainedCombinedProofSHA!==undefined?{visualOnly:rows===null,searchable:rows!==null}:{}),sourceOnly:true,automaticStore:false,paintAuthority:false,saveAuthority:false,saveVerified:false});
-  if(rows!==null&&(f.retainedSearchableProofSHA!==undefined||f.retainedCombinedProofSHA!==undefined))installedVisualArchiveReceipts.set(receipt,{body,image,page,edition,sourceProof,concealedOrdinals:parsed.concealedOrdinals,sourcePhotoOnly:parsed.sourcePhotoOnly,inlineCoveredImageOrdinals:parsed.inlineCoveredImageOrdinals,current:byteCurrent});
+  if(rows!==null&&(f.retainedSearchableProofSHA!==undefined||f.retainedCombinedProofSHA!==undefined))installedVisualArchiveReceipts.set(receipt,{body,image,page,edition,sourceProof,concealedOrdinals:parsed.concealedOrdinals,sourcePhotoOnly:parsed.sourcePhotoOnly,sourceVectorOnly:parsed.sourceVectorOnly,inlineCoveredImageOrdinals:parsed.inlineCoveredImageOrdinals,current:byteCurrent});
   return receipt;
  }catch{return null;}
 }
@@ -712,7 +712,7 @@ export function readVerifiedInstalledVisualArchive(receipt,{page,body,image}={})
   if(image.unresolved?.some(Boolean)||image.imageReview?.untranslated>0||image.imageReview?.unplaced>0||image.imageReview?.graphicSourceUnknown>0)return null;
   const bodyMembers=receipt.bodyRows.flatMap(r=>r.memberOrdinals??[r.rowId]),allBody=body.lines.map((_,i)=>i);
   const concealed=p.concealedOrdinals??[],covered=[...bodyMembers,...concealed];if(new Set(covered).size!==covered.length||!exactArray(covered.slice().sort((a,b)=>a-b),allBody))return null;
-  const noReadableGraphics=p.sourcePhotoOnly===true&&image.imageReview?.labels===0&&receipt.graphicRows.length===0;
+  const noReadableGraphics=(p.sourcePhotoOnly===true||p.sourceVectorOnly===true&&image.imageReview?.images===0)&&image.imageReview?.labels===0&&receipt.graphicRows.length===0;
   const wanted=noReadableGraphics?[]:image.lines.flatMap((source,i)=>source!==image.result[i]&&!p.inlineCoveredImageOrdinals?.includes(i)?[JSON.stringify([source,image.result[i]])]:[]),actual=receipt.graphicRows.map(r=>JSON.stringify([r.source,r.translation]));
   if(!exactArray(wanted.sort(),actual.sort()))return null;
   const placed=receipt.bodyRows.filter(r=>r.source!==r.translation&&/\p{Script=Han}/u.test(r.translation)).flatMap(r=>r.memberOrdinals??[r.rowId]),search=bodyMembers.slice().sort((a,b)=>a-b);

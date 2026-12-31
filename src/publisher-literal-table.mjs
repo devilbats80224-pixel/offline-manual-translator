@@ -50,12 +50,26 @@ export function readPublisherLiteralTable(source,lines){
  if(['AMAT','AMAT WxP'].includes(source)&&positions.length===1&&[chamber,residue,components].every(v=>rows.filter(x=>x===v).length===1)){
   const i=positions[0];if(rows[i-1]===chamber&&rows[i+1]===residue&&rows[i+2]?.trim()&&rows[i+3]===components&&rows[i+4]?.trim())return source;
  }
+ // A revision/date cell may be split away from the originator by a
+ // native line merge. Keep the exact printed revision code/date, only
+ // inside a uniquely identified authored revision record.
+ const revision=t.match(/^([A-Z])-(0[1-9]|1[0-2])\/(0[1-9]|[12][0-9]|3[01])\/(\d{4})$/u);
+ if(revision&&positions.length===1){
+  const headings=findBlock(rows,['REVISION RECORD','Summary of Changes','Originator','Rev/Date']),i=positions[0];
+  const actual=new Date(Date.UTC(Number(revision[4]),Number(revision[2])-1,Number(revision[3])));
+  const previous=rows[i-1]??'';
+  if(headings.length===1&&i>headings[0]+3&&actual.getUTCMonth()===Number(revision[2])-1&&actual.getUTCDate()===Number(revision[3])&&/^\p{L}[\p{L}’.'/-]*(?: \p{L}[\p{L}’.'/-]*){0,2}$/u.test(previous)&&rows.slice(headings[0]+4,i-1).some(v=>/\b[A-Z]-\d{2}\/\d{2}\/\d{4}$/u.test(v)))return source;
+ }
  if(positions.length!==1)return null;
  if(literalEquipment.has(t)&&findBlock(rows,equipmentTable).length===1&&rows.includes('CNF Steppers'))return source;
  const h=findBlock(rows,matrixHeader),m=findBlock(rows,matrixRows);
- if(matrixRows.includes(t)&&h.length===1&&m.length===1&&m[0]===h[0]+7&&m[0]+matrixRows.length===rows.length&&
-    rows[h[0]+4].startsWith('The numbers shown and the size of the matrix are not realistic, only an example of the procedure.')&&
-    rows[h[0]+5].startsWith('enough values selected by the operator to achieve.')&&
-    rows[h[0]+6].startsWith('A second test of exposure dose only using small steps in dose and fixed at the selected focus'))return source;
+ if(matrixRows.includes(t)&&h.length===1&&m.length===1&&m[0]>h[0]+matrixHeader.length){
+  // The matrix role follows the authored explanatory paragraphs, not the
+  // number of PDF-extracted lines. A joined paragraph or footer does not
+  // change the printed coordinates; the complete signed matrix must match.
+  const text=rows.slice(h[0]+matrixHeader.length,m[0]).join(' '),first='The numbers shown and the size of the matrix are not realistic, only an example of the procedure.',middle='enough values selected by the operator to achieve.',last='A second test of exposure dose only using small steps in dose and fixed at the selected focus';
+  const a=text.indexOf(middle),b=text.indexOf(last);
+  if(text.startsWith(first)&&a>=first.length&&b>a+middle.length&&text.indexOf(middle,a+middle.length)===-1&&text.indexOf(last,b+last.length)===-1)return source;
+ }
  return null;
 }
