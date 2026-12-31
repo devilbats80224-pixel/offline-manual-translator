@@ -63,3 +63,14 @@ test('historically valid operational meaning may use natural Taiwanese wording w
  assert.equal(conditionScreen(pairs[2][0],'使用微濕的 360 Grit Diamond ScrubPAD 刷洗腔室蓋周圍膜層，O-ring 密封圈請留意，避免損及（圖 26、27）。'),true);
  assert.equal(conditionScreen(pairs[3][0],'裝卸載鎖腔清潔：使用 MiraSAT® 擦拭布（HT5790S100），依 HPM 擦拭手法從上至下、自後向前擦拭。'),true);
 });
+test('natural Taiwan existence conditions and ensuring wet deposits do not dry preserve actual operational meaning',()=>{
+ const residue='ONCE SCRUBBING IS COMPLETE AND HEATER HAS DRIED INSPECT SURFACE FOR ANY RESIDUAL WHITE RESIDUE, IF FOUND CONTINUE TO CLEAN AREA. KEEP CLEANING HEATER UNTIL ALL RESIDUE HAS BEEN REMOVED.';
+ const correct='刷洗完成且加熱器乾燥後，檢查表面是否仍有白色殘留物。如有，繼續清潔該區域，直至加熱器上的所有殘留物都已移除。';
+ assert.equal(conditionScreen(residue,correct),true);assert.equal(conditionScreen(residue,correct.replace('如有，','')),false);
+ for(const [part,zh,figure] of [['chamber','腔室',5],['e-chuck','靜電吸盤',6]]){
+  const source='Be prepared to wipe the scrubbed portion of the '+part+' with the dampened UltraSOLV® Sponge immediately after scrubbing with the 360 Grit Diamond ScrubPAD, ensuring not to let the wet deposition dry onto the chamber wall (See Fig '+figure+')';
+  const base='準備在用 360 Grit 鑽石研磨墊（Diamond ScrubPAD）刷洗完後，立刻用沾濕的 UltraSOLV® 無塵清潔海綿擦拭'+zh+'已刷洗的區域。';
+  for(const phrase of ['不要讓還濕的沉積物乾在腔室內壁','務必避免濕潤的沉積物乾在腔室內壁','確保濕潤的沉積物不會在腔室內壁乾掉'])assert.equal(conditionScreen(source,base+phrase+'（見圖 '+figure+'）。'),true);
+  for(const phrase of ['可以讓濕潤的沉積物乾在腔室內壁','將沉積物留在腔室內壁',''])assert.equal(conditionScreen(source,base+phrase+'（見圖 '+figure+'）。'),false);
+ }
+});

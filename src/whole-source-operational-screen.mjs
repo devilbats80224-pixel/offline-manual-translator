@@ -11,7 +11,7 @@ const conditions=[
  [/\buntil\b/giu,/(?:直到|直至|為止|待|等到)/gu],
  [/\bunless\b/giu,/除非/gu],
  [/\bnot yet\b/giu,/(?:尚未|還未|仍未|還沒|還沒有)/gu],
- [/\bif\b/giu,/(?:如果|若|假如|倘若)/gu],
+ [/\bif\b/giu,/(?:如果|若|假如|倘若|(?<!例)如(?:有|需|遇))/gu],
  [/\b(?:when|while)\b/giu,/(?:當|之時|時|期間|同時)/gu],
  [/\b(?:do\s+not|never|must\s+not|shall\s+not)\b/giu,/(?:不得|禁止|勿|切勿|不可|不應|不要|必須不)/gu],
 ];
@@ -385,10 +385,17 @@ function naturalMaintenanceConditions(source,target){
  pair(/\badditional parts if normally scrubbed using your current procedure\b/iu,
  /(?:現行|既有|目前的)程序(?:通常|平常)(?:也)?(?:會|須|需)?刷洗的其他(?:零件|部件)/u,'conditional',/任何其他(?:零件|部件)|全部其他(?:零件|部件)/u);
  // A key point not to let wet deposition dry is a prohibition in Chinese.
- pair(/\b(?:key point is (?:to not|not to) let|do not let) the wet deposition dry onto the chamber wall\b/iu,
- /(?:不得|不可|不要|切勿)讓(?:濕潤的|還濕的|未乾的)沉積物乾(?:在|附著於)腔室(?:內)?壁/u,'polarity',/(?:允許|可以)(?:讓)?濕潤的沉積物乾/u);
- // do not let was already counted by the generic polarity scanner.
- if(/\bdo not let the wet deposition dry onto the chamber wall\b/iu.test(source)&&/(?:不得|不可|不要|切勿)讓(?:濕潤的|還濕的|未乾的)沉積物乾/u.test(target))result.polarity--;
+ const wetDry=/\b(?:key point is (?:to not|not to) let|do not let|ensur(?:e|ing) not to let) the wet deposition dry onto the chamber wall\b/giu;
+ const matches=[...source.matchAll(wetDry)];
+ if(matches.length){
+  // A prohibition can read 不要讓, 務必避免 or 確保…不會 in
+  // natural Traditional Chinese. Require the actual wet residue and wall;
+  // absence or reversal is a real semantic failure, not a typography gate.
+  const zh=/(?:不得|不可|不要|切勿)讓(?:濕潤的|還濕的|未乾的)沉積物乾(?:在|附著於)腔室(?:內)?壁|(?:務必)?避免(?:讓)?(?:濕潤的|還濕的|未乾的)沉積物乾(?:在|附著於)腔室(?:內)?壁|確保(?:濕潤的|還濕的|未乾的)沉積物不會在腔室(?:內)?壁乾(?:掉|燥)?/gu;
+  const hits=[...target.matchAll(zh)];
+  if(hits.length!==matches.length||/(?:允許|可以)(?:讓)?(?:濕潤的|還濕的|未乾的)沉積物乾/u.test(target))result.invalid=true;
+  else result.polarity+=hits.reduce((n,m)=>n+operationalPolarity(m[0],true),0)-matches.reduce((n,m)=>n+operationalPolarity(m[0],false),0);
+ }
  return result;
 }
 // A standalone affirmative decision to perform an operation is whether,
