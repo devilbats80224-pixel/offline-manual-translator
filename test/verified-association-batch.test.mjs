@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {newAutomaticBatchProposals,offerAutomaticProposal,learnFinishedTranslations,serializeAutomaticMemory,readAutomaticMemory} from '../src/automatic-translation-memory.mjs';
 const rows=Array.from({length:1200},(_,i)=>({scope:'fab:amat-p5000-pecvd',source:'Inspect the shield and chamber in sample '+i,translation:'檢查樣品 '+i+' 的護罩與腔室。'}));
-test('completed approved occurrence batch does not silently discard the 81st and later proposal, retains storage cap and exact readback',async()=>{
+test('completed approved occurrence batch does not silently discard the 81st and later proposal, retains exact readback without silent truncation',async()=>{
  const queue=newAutomaticBatchProposals();for(const r of rows)offerAutomaticProposal(queue,r);offerAutomaticProposal(queue,rows[0]);
  assert.equal(queue.rows.length,1200);
  let report,calls=0;
@@ -13,7 +13,7 @@ test('completed approved occurrence batch does not silently discard the 81st and
  const again=await learnFinishedTranslations(memory,queue.rows,{completed:true,completeBatch:true,verify:async()=>{throw Error('no reproof needed');},onReport:r=>duplicate=r});
  assert.equal(again,memory);assert.equal(duplicate.alreadyBound,1200);assert.equal(duplicate.capacityHeld,0);
 });
-test('existing backup-compatible character budget holds new entries without losing existing rows',async()=>{
+test('verified additions beyond the former two-million-character cap persist alongside existing rows',async()=>{
  const base=[];let used=serializeAutomaticMemory(base).length;
  for(let i=1;;i++){
   const row={key:i.toString(16).padStart(64,'0'),translation:'核'.repeat(760)},size=JSON.stringify(row).length+(base.length?1:0);
@@ -21,8 +21,8 @@ test('existing backup-compatible character budget holds new entries without losi
   base.push(row);used+=size;
  }
  const bytes=serializeAutomaticMemory(base);assert.ok(bytes.length<=2_000_000);assert.deepEqual(readAutomaticMemory(bytes),base);
- let report;const stored=await learnFinishedTranslations(base,[rows[0]],{completed:true,completeBatch:true,verify:async()=>assert.fail('unpersistable candidate must not retranslate'),onReport:r=>report=r});
- assert.equal(stored,base);assert.equal(report.capacityHeld,1);
+ let report,calls=0;const stored=await learnFinishedTranslations(base,[rows[0]],{completed:true,completeBatch:true,verify:async()=>{calls++;return true;},onReport:r=>report=r});
+ assert.equal(calls,1);assert.equal(stored.length,base.length+1);assert.deepEqual(stored.slice(0,base.length),base);assert.equal(report.capacityHeld,0);assert.deepEqual(readAutomaticMemory(serializeAutomaticMemory(stored)),stored);
 });
 test('failed reproof and stale authority cannot write a partially verified batch',async()=>{
  let allowed=true,calls=0,reported=false;
