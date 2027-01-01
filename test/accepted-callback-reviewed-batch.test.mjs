@@ -11,8 +11,8 @@ function exactCurrentAfter(p,a){
  const q=readRetainedSearchablePage(p,a.page);assert.equal(q.record.priorArchiveProofSHA,c.priorArchiveProofSHA);assert.equal(q.record.afterSHA,c.afterSHA);assert.equal(c.productMountedAfterCorrection,false);
  return c.afterSHA;
 }
-const wanted={'foamtec-01':[2,3,4],'foamtec-05':[5],'foamtec-07':[9,13],'foamtec-34':[5,7],'foamtec-15':[1,4],'foamtec-17':[3,4],'foamtec-18':[2],'foamtec-19':[3],'foamtec-20':[3],'foamtec-22':[3,4,5],'foamtec-23':[4,6,9],'foamtec-24':[3],'foamtec-27':[3],'foamtec-28':[3,4],'foamtec-30':[6],'tel-oxs-sop':[3],'foamtec-32':[6],'asml-cornell-stepper-training':[14],'amat-wxp-wxz-correct':[2]};
-test('all 30 independently reviewed actual callback pages preserve exact immutable source, actual pixels, reading and search without granting native authority',async()=>{
+const wanted={'foamtec-01':[2,3,4],'foamtec-05':[5],'foamtec-07':[9,13],'foamtec-34':[5,7],'foamtec-15':[1,4],'foamtec-17':[3,4],'foamtec-18':[2],'foamtec-19':[3],'foamtec-20':[3],'foamtec-22':[3,4,5],'foamtec-23':[4,6,9],'foamtec-24':[3],'foamtec-27':[3],'foamtec-28':[3,4],'foamtec-30':[6],'tel-oxs-sop':[3],'foamtec-32':[6],'asml-cornell-stepper-training':[14],'amat-wxp-wxz-correct':[2],'amat-p5000-rit-teos':[7]};
+test('all 31 independently reviewed actual callback pages preserve exact immutable source, actual pixels, reading and search without granting native authority',async()=>{
  let count=0,bodyCount=0,graphics=0,amendments=0;
  for(const d of batch){
   const p=packs.find(p=>p.rawSHA===d.edition),prior=readEarlyBundledDraft({sha:p.rawSHA,bytes:p.rawBytes,recipe:p.recipe});
@@ -28,7 +28,7 @@ test('all 30 independently reviewed actual callback pages preserve exact immutab
    count++;bodyCount+=a.rows.length;graphics+=a.graphics.length;amendments+=a.bodyAmendments.length;
   }
  }
- assert.deepEqual([count,bodyCount,graphics,amendments],[30,401,1,28]);
+ assert.deepEqual([count,bodyCount,graphics,amendments],[31,427,1,31]);
  for(const [id,page]of[['foamtec-09',3]])assert.equal(readReviewedAcceptedCallbackBatchPage(packs.find(p=>p.id===id),page),null,'held/duplicate excluded '+id+':'+page);
 });
 
