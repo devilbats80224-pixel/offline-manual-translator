@@ -4738,7 +4738,9 @@ async function addOne(file,receipt=[],glossary='',imageSections=[],imageGlossary
     const restoredMaintenance=documentMaintenanceFor(j.doc),storedWhole=captureDocumentSourceContext(j.doc);
     j.keptOriginalByPage=[];const restoredIndependent=new WeakMap();
     for(let i=0;i<receipt.length;i++){
-     const exactArchive=!j.publicTechnicalImagePending?.has(i+1)&&partialWorkspaceArchive?.read(i+1);
+     // A pending source owner deliberately follows the normal restore lane.
+     // Use an absent receipt, never Boolean false with an optional method call.
+     const exactArchive=j.publicTechnicalImagePending?.has(i+1)?null:partialWorkspaceArchive?.read(i+1);
      if(exactArchive?.current()){restoredWorkspaceArchivePages.set(i,exactArchive);receipt[i]=exactArchive.body;j.keptOriginalByPage[i]=0;continue;}
      const keepOriginal=()=>{j.keptOriginalByPage[i]=(j.keptOriginalByPage[i]??0)+1;};
      const sourcePage=j.doc.sections[i];
@@ -7744,12 +7746,14 @@ $('workspace-open').onchange=async e=>{if(syntheticPublic)return;
     const state=await readWorkspace(f);
     jobs=[];current=null;localCache.clear();
     $('profile').value=lastPreset='auto';$('terms').value=normalizeAutomaticGlossary(state.preset,state.glossary);
-    let primed=0;
+    let primed=0,failed=0;
     for(const j of state.jobs){
       const restored=await addOne(j.file,j.sections,j.glossary,j.imageSections,j.imageGlossary,j.repairs);
+      if(!restored?.doc||restored.error){failed++;continue;}
       if(await saveRepeat(restored,{fromSnapshot:true}))primed++;
     }
-    status('已讀回本機快照，可以切換文件或繼續翻譯。'+(primed?'已加入 '+primed+' 份同檔快速再開。':''));
+    if(failed)status('有 '+failed+' 份工作快照未能讀回。已讀回 '+(state.jobs.length-failed)+' 份；請查看各文件的原始讀取結果。',true);
+    else status('已讀回本機快照，可以切換文件或繼續翻譯。'+(primed?'已加入 '+primed+' 份同檔快速再開。':''));
   }catch(e){status('快照無法讀回：'+e.message,true);}
   finally{loading=false;redraw();if($('status').dataset.bad!=='true')openPdfPreview(current,{automatic:true});}
 };

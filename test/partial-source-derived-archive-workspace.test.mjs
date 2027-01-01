@@ -38,10 +38,38 @@ test('normal partial workspace restore preserves edited/unarchived pages and onl
  const app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8'),at=app.indexOf('async function addOne('),end=app.indexOf('async function addFiles(',at),source=app.slice(at,end);
  assert.match(source,/prior\.completedFramePages\.length<prior\.body\.length/);
  assert.ok(source.indexOf('partialWorkspaceArchive=readCurrentPartialSourceDerivedArchiveWorkspace(')<source.indexOf('const restoreTerms=receipt.length'));
- assert.match(source,/!j\.publicTechnicalImagePending\?\.has\(i\+1\)&&partialWorkspaceArchive\?\.read\(i\+1\)/);
+ assert.match(source,/j\.publicTechnicalImagePending\?\.has\(i\+1\)\?null:partialWorkspaceArchive\?\.read\(i\+1\)/);
  assert.match(source,/if\(exactArchive\?\.current\(\)\)\{restoredWorkspaceArchivePages\.set\(i,exactArchive\);receipt\[i\]=exactArchive\.body;.*continue;/);
  assert.match(source,/if\(!restoredWorkspaceArchivePages\.has\(i\)\)await restoreMainBodyGroups/);
  assert.match(source,/if\(exactArchive\)\{if\(!exactArchive\.current\(\)\)throw Error\(.*\);j\.imageSections\.push\(exactArchive\.image\);continue;/);
  assert.match(source,/j\.bundledDraftPrior=partialWorkspacePrior/);
  assert.match(source,/const prior=\{\.\.\.await refreshConflictImageSection/);
+});
+
+test('actual pending single-image source branch never treats Boolean false as a partial archive receipt',async()=>{
+ const app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8');
+ const start=app.indexOf('const exactArchive=',app.indexOf('const restoredIndependent=new WeakMap()')),end=app.indexOf('const keepOriginal=',start);assert.ok(start>=0&&end>start);const route=app.slice(start,end);
+ const run=new Function('j','partialWorkspaceArchive','receipt','restoredWorkspaceArchivePages','i','calls','for(let once=0;once<1;once++){'+route+'calls.push("normal");}return calls;');
+ const j={publicTechnicalImagePending:new Set([5]),keptOriginalByPage:[]},receipt=Array(8).fill(null),restored=new Map(),calls=[],current={body:{},current:()=>true};
+ const archive={read(page){calls.push(page);return current;}};
+ // The actual Yale pending marker returned false previously, then
+ // exactArchive?.current() invoked missing Boolean.current and threw.
+ assert.deepEqual(run(j,archive,receipt,restored,4,calls),['normal']);assert.equal(restored.size,0);
+ calls.length=0;assert.deepEqual(run(j,archive,receipt,restored,3,calls),[4]);assert.equal(restored.get(3),current);assert.equal(receipt[3],current.body);
+ calls.length=0;assert.deepEqual(run(j,null,receipt,restored,4,calls),['normal']);
+ calls.length=0;assert.deepEqual(run(j,{read:()=>({current:()=>false})},receipt,restored,2,calls),['normal']);assert.equal(restored.has(2),false);
+});
+
+test('workspace readback does not report success when a real source job failed to open',async()=>{
+ const app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8'),a=app.indexOf("$('workspace-open').onchange=async e=>"),b=app.indexOf('if(memoryPending)',a);assert.ok(a>=0&&b>a);
+ const run=async(results)=>{
+  const calls=[],nodes={'workspace-open':{},profile:{},terms:{},status:{dataset:{}}};
+  const state={jobs:results.map(()=>({file:{},sections:[],glossary:'',imageSections:[],imageGlossary:'',repairs:[]})),preset:'auto',glossary:''};
+  let i=0;const deps={syntheticPublic:false,memoryBootstrap:Promise.resolve(),loading:false,running:null,activeBatch:null,jobs:[],current:null,localCache:new Map(),lastPreset:'auto',confirm:()=>true,$:id=>nodes[id],readWorkspace:async()=>state,normalizeAutomaticGlossary:()=>'',addOne:async()=>results[i++],saveRepeat:async j=>{calls.push(['repeat',j]);return false;},status:(_text,bad)=>{nodes.status.dataset.bad=String(!!bad);calls.push(['status',!!bad]);},setButtons:()=>{},redraw:()=>{},openPdfPreview:()=>calls.push(['preview'])};
+  new Function(...Object.keys(deps),app.slice(a,b))(...Object.values(deps));await nodes['workspace-open'].onchange({currentTarget:{files:[{}],value:'x'}});return calls;
+ };
+ const good={doc:{},error:null},broken={doc:null,error:'existing source held'};
+ assert.deepEqual(await run([broken]),[['status',true]]);
+ assert.deepEqual(await run([good,broken]),[['repeat',good],['status',true]]);
+ assert.deepEqual(await run([good]),[['repeat',good],['status',false],['preview']]);
 });
