@@ -158,7 +158,7 @@ function capture(page,list,OPS,displayRotation,allowHelveticaDefault=false,style
   const x=tx+s.cx*a0+s.ly*c0,y=ty+s.cx*b0+s.ly*d0+s.rise;
   let bounds=[x*a1+y*c1+x1,y*d1+x*b1+y1-s.size*d0*d1*.22,
     (x+advance*a0)*a1+y*c1+x1,y*d1+x*b1+y1+s.size*d0*d1*.88];
-  let visualDirection=false,orientation=b0===0&&c0===0&&b1===0&&c1===0&&a0>0&&d0>0&&a1>0&&d1>0;
+  let rotatedGlyphs;let visualDirection=false,orientation=b0===0&&c0===0&&b1===0&&c1===0&&a0>0&&d0>0&&a1>0&&d1>0;
   if(display){
    // Use the original native text-space line and actual page viewport.
    // The normal PDF axis-aligned branch remains unchanged.
@@ -185,6 +185,17 @@ function capture(page,list,OPS,displayRotation,allowHelveticaDefault=false,style
    const xs=corners.map(r=>r[0]),ys=corners.map(r=>r[1]);bounds=[Math.min(...xs),Math.min(...ys),Math.max(...xs),Math.max(...ys)];
    const [p,u,v]=[point(0,0),point(1,0),point(0,1)].map(q=>display.convertToViewportPoint(...q));
    visualDirection=s.rise===0&&u[0]>p[0]&&v[1]<p[1]&&Math.abs(u[1]-p[1])<.0001&&Math.abs(v[0]-p[0])<.0001;orientation=visualDirection&&advance>0;
+   if(ordinaryRotated&&glyphGeometry&&visualDirection){
+    rotatedGlyphs=[];let cursor=0;
+    for(const g of glyph){
+     if(typeof g==='number'){cursor-=g;continue;}
+     const [left,base]=display.convertToViewportPoint(...point(cursor*factor,0)),[right]=display.convertToViewportPoint(...point((cursor+g.width)*factor,0));
+     const [,top]=display.convertToViewportPoint(...point(cursor*factor,s.size*.88)),[,bottom]=display.convertToViewportPoint(...point(cursor*factor,-s.size*.22));
+     if(/\S/u.test(g.unicode??''))rotatedGlyphs.push({text:g.unicode,code:g.fontChar,left,right,base,top,bottom});
+     cursor+=g.width+(s.spacing+(g.isSpace?s.word:0))*1000/s.size;
+    }
+   }
+
   }
   const eligible=box(bounds)&&orientation&&
     s.mode===0&&s.size>0&&s.size<=180&&s.scale>0&&s.scale<=200&&bounded(units)&&
@@ -194,7 +205,7 @@ function capture(page,list,OPS,displayRotation,allowHelveticaDefault=false,style
   if(glyphGeometry&&eligible&&orientation&&b0===0&&c0===0&&b1===0&&c1===0){const factor=s.size*s.scale/100000;let cursor=0;glyphs=[];
    for(const g of glyph){if(typeof g==='number'){cursor-=g;continue;}const origin=x*a1+y*c1+x1,left=origin+cursor*factor*a0*a1,right=origin+(cursor+g.width)*factor*a0*a1;
     glyphs.push({text:g.unicode??'',left,right});cursor+=g.width+(s.spacing+(g.isSpace?s.word:0))*1000/s.size;}}
-  out.push({i,text,eligible,units,bounds,...(ordinaryRotated?{ordinaryVisualEligible:box(bounds)&&visualDirection&&s.mode===0&&s.size>0&&s.size<=180&&s.scale>0&&s.scale<=200&&bounded(units)&&!!style&&nativeOmissionUsesIdentityMatrix(s.font,s.fontId,singleRenderedFont===true)}:{}),...(styleProof?{style}:{}),...(glyphs?{glyphs}:{})});
+  out.push({i,text,eligible,units,bounds,...(ordinaryRotated?{ordinaryVisualEligible:box(bounds)&&visualDirection&&s.mode===0&&s.size>0&&s.size<=180&&s.scale>0&&s.scale<=200&&bounded(units)&&!!style&&nativeOmissionUsesIdentityMatrix(s.font,s.fontId,singleRenderedFont===true)}:{}),...(styleProof?{style}:{}),...(glyphs?{glyphs}:{}),...(rotatedGlyphs?{rotatedGlyphs}:{})});
   s.cx+=advance;
  }
  return !stack.length?{out,modes}:null;
@@ -222,8 +233,8 @@ export function captureOrdinaryVisualLogicalSourceTranscript(page,list,OPS,scene
 }
 // Rotated ordinary preview reads the same parsed logical transcript in its
 // actual display orientation. No strict omission or native Save grant.
-export function captureRotatedOrdinaryLogicalSourceTranscript(page,list,OPS){
- try{return [90,180,270].includes(page?.rotate)&&Array.isArray(list?.fnArray)&&list.fnArray.length<=6000?capture(page,list,OPS,page.rotate,false,true,false,true):null;}catch{return null;}
+export function captureRotatedOrdinaryLogicalSourceTranscript(page,list,OPS,{distinctGlyphGeometry=false}={}){
+ try{return [90,180,270].includes(page?.rotate)&&Array.isArray(list?.fnArray)&&list.fnArray.length<=6000?capture(page,list,OPS,page.rotate,false,true,distinctGlyphGeometry===true,true):null;}catch{return null;}
 }
 export function captureBoundedNativeLogicalStyleTranscript(page,list,OPS){
  try{return page?.rotate===0&&Array.isArray(list?.fnArray)&&list.fnArray.length<=6000?capture(page,list,OPS,0,false,true):null;}

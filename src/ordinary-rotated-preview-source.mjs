@@ -1,7 +1,7 @@
 // Ordinary visual preview only: independently bound native source slots in
 // actual display orientation. No native Save, source approval or learning.
 import {nativeLineSourceProjection,nativeItemOwnershipForPage} from './native-item-ownership.mjs';
-import {readCurrentRetainedOrdinaryGroups} from './retained-reading-alignment.mjs';
+import {readCurrentRetainedOrdinaryGroups,retainedCanonicalSourceGroups,projectRetainedDraftAlignmentPage} from './retained-reading-alignment.mjs';
 import {captureRotatedOrdinaryLogicalSourceTranscript,reviewedSingletonSelectedRawSHAs} from './pdf-native-scoped-omission.mjs';
 import {adjacentOperatorSnapshot,captureAdjacentOperatorCurrent} from './rotated-native-frame.mjs';
 import {bindOrdinaryPreviewDisplayShows,recoveredNativeDisplayTaskFinished} from './native-recovered-display-binding.mjs';
@@ -76,6 +76,86 @@ export function recoverCanonicalRotatedShows({items,ids,trace,viewport:v,source}
   }
   return candidates.map(x=>x.row);
  }catch{return null;}
+}
+
+// Reassemble physical glyphs only when each selected SHOW is independently
+// raw-member bound, and exactly repeated glyphs occupy the same position.
+// A different glyph, font/shape or genuinely separate placement is never
+// erased from a source reading.
+export function canonicalDistinctRotatedGlyphs(shows,source){
+ try{
+  if(!Array.isArray(shows)||!shows.length||typeof source!=='string')return false;
+  const eps=.16,rows=[];
+  for(const show of shows){
+   if(!show.ordinaryVisualEligible||show.style?.ink!=='#000000'||!Array.isArray(show.rotatedGlyphs))return false;
+   for(const g of show.rotatedGlyphs){
+    if(typeof g.text!=='string'||typeof g.code!=='string'||!g.text||![g.left,g.right,g.base,g.top,g.bottom].every(Number.isFinite)||g.right<=g.left||g.bottom<=g.top)return false;
+    rows.push({...g,style:JSON.stringify(show.style)});
+   }
+  }
+  const unique=[];
+  for(const r of rows){
+   const similar=unique.filter(q=>Math.abs(q.left-r.left)<=eps&&Math.abs(q.right-r.right)<=eps&&Math.abs(q.base-r.base)<=eps&&Math.abs(q.top-r.top)<=eps&&Math.abs(q.bottom-r.bottom)<=eps);
+   if(similar.length){if(similar.length!==1||similar[0].text!==r.text||similar[0].code!==r.code||similar[0].style!==r.style)return false;continue;}
+   unique.push(r);
+  }
+  const lines=[];
+  for(const g of unique.slice().sort((a,b)=>a.base-b.base||a.left-b.left)){
+   const near=lines.filter(l=>Math.abs(l.base-g.base)<=eps);if(near.length>1)return false;
+   const l=near[0]??{base:g.base,glyphs:[]};if(!near.length)lines.push(l);l.glyphs.push(g);
+  }
+  let text='';
+  for(const l of lines){
+   l.glyphs.sort((a,b)=>a.left-b.left||a.right-b.right);
+   if(l.glyphs.some((g,i)=>i&&(g.right<=l.glyphs[i-1].right+eps||g.left<=l.glyphs[i-1].left+eps)))return false;
+   text+=l.glyphs.map(g=>g.text).join('');
+  }
+  return compact(text)===compact(source);
+ }catch{return false;}
+}
+// Genuine current source-only proof during native extraction. Keep all raw
+// fragment rows and their actual boxes for later optical verification; never
+// treat a duplicated extractor fragment as a separate translation input.
+const freshRotatedSources=new WeakMap();
+export function prepareFreshRotatedRetainedSource({edition,section,page,raw,list,OPS,viewport}={}){
+ try{
+  if(!/^[a-f0-9]{64}$/u.test(edition??'')||section?.p!==page?.pageNumber||![90,180,270].includes(page.rotate)||section.view.rotation!==page.rotate||
+    !same(page.getViewport({scale:viewport.scale}).transform,viewport.transform)||!Array.isArray(raw?.items))return null;
+  const units=section.units,refs=units.slice(),sources=units.map(u=>u.orig),groups=retainedCanonicalSourceGroups({edition,page:section.p,sources});
+  if(!groups.length)return null;
+  const owners=nativeItemOwnershipForPage(section)?.rows,seal=adjacentOperatorSnapshot(list,{retainCurrent:true}),liveList=seal&&captureAdjacentOperatorCurrent(list,seal),trace=captureRotatedOrdinaryLogicalSourceTranscript(page,list,OPS,{distinctGlyphGeometry:true}),rawGraph=JSON.stringify(raw.items);
+  if(!owners||!liveList||!trace||trace.modes.length)return null;
+  const selected=[];
+  for(const g of groups){
+   const ids=g.indices.flatMap(n=>rawIndicesFor(units[n],owners[n],raw.items)??[null]);
+   if(ids.some(i=>i===null)||ids.some((n,i)=>i&&n<=ids[i-1])||owners.some((r,n)=>r&&!g.indices.includes(n)&&r.indices.some(i=>ids.includes(i))))continue;
+   const direct=sourceShowsFor(raw.items,ids,trace,viewport),shows=direct&&(compact(direct.map(r=>r.text).join(''))===compact(g.source)||canonicalDistinctRotatedGlyphs(direct,g.source))?direct:recoverCanonicalRotatedShows({items:raw.items,ids,trace,viewport,source:g.source});
+   if(!shows?.length||shows.some(r=>r.style?.ink!=='#000000'))continue;
+   const supports=shows.map(r=>round(project(r.bounds,viewport))),scope=union(supports);
+   if(!valid(scope)||selected.some(r=>overlap(r.scope,scope)||r.ids.some(i=>ids.includes(i))||r.shows.some(j=>shows.some(x=>x.i===j))))continue;
+   selected.push({g,ids,shows:shows.map(r=>r.i),scope});
+  }
+  selected.sort((a,b)=>a.shows[0]-b.shows[0]);if(!selected.length||!reviewedSingletonSelectedRawSHAs(list,OPS,selected.map(r=>r.shows)))return null;
+  let live=true;const current=()=>{try{return live=live&&section.units===units&&units.length===refs.length&&units.every((u,i)=>u===refs[i]&&u.orig===sources[i]&&u.text===sources[i])&&JSON.stringify(raw.items)===rawGraph&&liveList();}catch{return live=false;}};
+  if(!current())return null;
+  const result=Object.freeze(selected.map(({g})=>Object.freeze({...g,current,paintAuthority:false,saveAuthority:false,automaticStore:false})));
+  freshRotatedSources.set(section,{edition,result,current});return result;
+ }catch{return null;}
+}
+export function bindFreshRotatedRetainedDocument(doc){
+ if(!Array.isArray(doc?.sections))return false;let bound=false;
+ for(const section of doc.sections){const r=freshRotatedSources.get(section);if(!r||r.doc&&r.doc!==doc||doc.fileDigest!==r.edition||doc.sections[section.p-1]!==section||!r.current())continue;r.doc=doc;bound=true;}
+ return bound;
+}
+export function readFreshRotatedRetainedSource(doc,section){
+ const r=freshRotatedSources.get(section);return r&&r.doc===doc&&doc?.fileDigest===r.edition&&doc.sections?.[section.p-1]===section&&r.current()?r.result:Object.freeze([]);
+}
+export function projectFreshRotatedRetainedBody({doc,section,row,groups,current,blocked=()=>false}={}){
+ if(typeof current!=='function'||typeof blocked!=='function'||!current())return row;
+ const admitted=readFreshRotatedRetainedSource(doc,section),ok=(groups??[]).filter(g=>admitted.includes(g)&&g.current()&&g.indices.every(i=>!blocked(i)&&row.unresolved?.[i]===true&&row.lines[i]===section.units[i].orig&&row.result[i]===row.lines[i]));
+ if(!ok.length)return row;
+ const indices=new Set(ok.flatMap(g=>g.indices)),projected=projectRetainedDraftAlignmentPage({edition:doc.fileDigest,page:section.p,row,blocked:(_p,i)=>!indices.has(i)||blocked(i)});
+ return current()&&ok.every(g=>g.current())?projected:row;
 }
 
 export function prepareRotatedOrdinarySourcePlan({doc,section,body,page,raw,list,OPS,viewport,current,blocked=()=>false,onStage}={}){

@@ -204,3 +204,13 @@ export function readCurrentRetainedOrdinaryGroups({doc,page,body,current,blocked
   return exactPage()?Object.freeze(out):Object.freeze([]);
  }catch{return Object.freeze([]);}
 }
+
+// Immutable whole recovered source candidates for independent live raw/SHOW
+// reconstruction. The caller must establish original source authority;
+// these rows alone do not grant a current reading, paint or storage.
+export function retainedCanonicalSourceGroups({edition,page,sources}={}){
+ if(!hex(edition)||!Number.isSafeInteger(page)||!Array.isArray(sources))return [];
+ const rows=[...readRetainedSourceAlignment({edition,page,sources}),...readExistingRecoveredAlignment({edition,page,sources})].filter(r=>r.indices.length>1&&r.kind!=='literal-group'&&!r.needsReview);
+ const counts=new Map();for(const r of rows)for(const i of r.indices)counts.set(i,(counts.get(i)??0)+1);
+ return Object.freeze(rows.filter(r=>r.indices.every(i=>counts.get(i)===1)));
+}

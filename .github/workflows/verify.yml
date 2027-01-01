@@ -1866,6 +1866,7 @@ jobs:
       - name: Exact retained rotated draft source independent of damaged ligatures
         if: matrix.lane == 'ordinary'
         run: |
+          node test/fresh-rotated-retained-source.mjs fixed-public-fixtures/fixtures/foamtec-04.pdf
           node test/ordinary-rotated-retained-fo04-source.mjs fixed-public-fixtures/fixtures/foamtec-04.pdf
           node test/ordinary-rotated-visual-fo04-fixture.mjs fixed-public-fixtures/fixtures/foamtec-04.pdf
       - name: Exact paired BOM native omission proof

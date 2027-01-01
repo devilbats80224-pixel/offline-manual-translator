@@ -11,7 +11,7 @@ import {prepareOrdinaryExactRecoveredVisual} from './ordinary-exact-recovered-vi
 import {hasReviewedVectorWordmark,prepareReviewedVectorWordmarkCaption} from './reviewed-vector-wordmark-caption.mjs';
 import {exactPhotoNoteEvidence,buildNearPhotoLabelPlan,paintNearPhotoLabelPlan,placeVerifiedAdjacentPhotoReadings} from './local-photo-label-placement.mjs';
 import localPhotoLabels from './public-local-photo-labels.json' with {type:'json'};
-import {prepareRotatedOrdinarySourcePlan,prepareRotatedOrdinaryVisualPreview} from './ordinary-rotated-preview-source.mjs';
+import {prepareRotatedOrdinarySourcePlan,prepareRotatedOrdinaryVisualPreview,prepareFreshRotatedRetainedSource,bindFreshRotatedRetainedDocument} from './ordinary-rotated-preview-source.mjs';
 import {readOrdinaryAdaptiveCoverOperation} from './ordinary-native-draft-owner.mjs';
 import {readAdjacentRawImageIdentity,adjacentWordmarkDimensions,bindAdjacentWordmarkArtwork,bindCompositeWordmarkArtwork,hasCompositeWordmark,planAdjacentWordmarkCaption} from './reviewed-adjacent-wordmark.mjs';
 import {spliceOrdinaryStampedPage} from './ordinary-stamped-source-splice.mjs';
@@ -450,6 +450,10 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
           imageGeometry.set(p,{raster,text:captureSourceTextGeometry(raw.items),potentialWordmark,inventory,paintReceipts,uprightNamed,orthogonalNamed});
         }
         if(recognizePublic&&!publicFigurePages.includes(p)&&raster.some(([l,b,r,t])=>r>l&&t>b))publicFigurePages.push(p);
+      }
+      if(digest&&[90,180,270].includes(view.rotation)&&operatorList){
+       const edition=await digest;
+       prepareFreshRotatedRetainedSource({edition,section,page:pg,raw,list:operatorList,OPS:pdfjs.OPS,viewport:view});
       }
       await recordNativeUnnumberedRecovery({p:pg,raw,section,digest,OPS:pdfjs.OPS,operatorList});
       if(digest){const edition=await digest;if(hasExactAuthoredTailVariant(edition,p)&&!verifyCurrentAuthoredTailVariant({edition,page:p,raw,section}))throw Error('exact-authored-tail-source-held');}
@@ -6120,6 +6124,7 @@ export async function openLayout(file,progress,{allowOcr=false,identify=false,re
    const publicRecord=explicitOrdinaryPublicSource(d.fileDigest,sourceByteLength,d.sections.length);
    if(publicRecord&&file instanceof File&&file.size===sourceByteLength)ordinaryPublicLayoutOrigins.set(d,{file,sections:d.sections,record:publicRecord});
    bindNativeRaisedDegreeDocument(d);
+   bindFreshRotatedRetainedDocument(d);
   }
   return d;
 }
