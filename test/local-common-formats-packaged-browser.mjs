@@ -5,6 +5,9 @@ import {readFile} from 'node:fs/promises';
 import {once} from 'node:events';
 import {createHash} from 'node:crypto';
 import {createNativeXlsSource} from '../src/legacy-xls-native.mjs';
+import {createNativePptSource} from '../src/legacy-ppt-native.mjs';
+import CFB from '../src/vendor/cfb-legacy-office/index.mjs';
+import {createNativePptFixtures} from './fixtures/legacy-office/native-ppt-fixtures.mjs';
 import initLegacy,{convertLegacyToOoxml} from '../src/vendor/zrimo-legacy-office/index.mjs';
 import {chromium,webkit,devices,expect} from '@playwright/test';
 import {zipSync,unzipSync,strToU8,strFromU8} from 'fflate';
@@ -53,7 +56,13 @@ fixtures.push({type:'xls',mime:'application/vnd.ms-excel',buffer:Buffer.from(leg
  const actual=createNativeXlsSource(bytes);assert.deepEqual(actual.sheets,legacyNative.sheets);assert.deepEqual(actual.cells,[{sheet:'Sheet1',ref:'A1',xf:15,text:'晶圓'}]);
  const z=unzipSync(convertLegacyToOoxml(bytes,'xls')),xml=strFromU8(z['xl/worksheets/sheet1.xml']);assert.match(xml,/>晶圓</u);assert.doesNotMatch(xml,/>Wafer</u);assert.ok(z['xl/worksheets/sheet2.xml']&&z['xl/worksheets/sheet3.xml']);
 }});
-if(process.argv[3]==='xls-only'){const only=fixtures.filter(f=>f.type==='xls');assert.equal(only.length,1);fixtures.splice(0,fixtures.length,...only);}
+const authoredPpt=createNativePptFixtures(await readFile(new URL('./fixtures/legacy-office/basic.ppt',import.meta.url))),nativePpt=authoredPpt.plain;
+fixtures.push({type:'ppt',mime:'application/vnd.ms-powerpoint',buffer:nativePpt.bytes,verify(bytes){
+ assert.equal(bytes.subarray(0,8).toString('hex'),'d0cf11e0a1b11ae1');
+ const original=createNativePptSource(nativePpt.bytes),output=createNativePptSource(bytes);assert.deepEqual(output.slides.map(s=>s.id),[256,257]);const expected=structuredClone(original.slides);expected[0].texts[0].source='晶圓';expected[1].texts[0].source='腔室';assert.deepEqual(output.slides,expected);
+ const a=CFB.read(nativePpt.bytes,{type:'array'}),b=CFB.read(bytes,{type:'array'}),paths=q=>q.FullPaths.filter((p,i)=>q.FileIndex[i].type===2).sort();assert.deepEqual(paths(b),paths(a));for(const path of paths(a)){const src=Buffer.from(CFB.find(a,path).content),out=Buffer.from(CFB.find(b,path).content);if(path.endsWith('/PowerPoint Document'))assert.deepEqual(out.subarray(0,src.length),src);else if(path.endsWith('/Current User')){assert.deepEqual(out.subarray(0,16),src.subarray(0,16));assert.deepEqual(out.subarray(20),src.subarray(20));}else assert.deepEqual(out,src);}
+}});
+if(['xls-only','ppt-only'].includes(process.argv[3])){const type=process.argv[3].slice(0,-5),only=fixtures.filter(f=>f.type===type);assert.equal(only.length,1);fixtures.splice(0,fixtures.length,...only);}
 const serve=createServer((q,r)=>{
  if(q.url!=='/'||q.method!=='GET')return r.writeHead(404).end();
  r.writeHead(200,{'content-type':'text/html;charset=utf-8'});createReadStream(process.env.PAPERFLOW_TEST_HTML??'dist/維修手冊_離線翻譯.html').pipe(r);
@@ -96,6 +105,7 @@ try{
   if(['odt','odp'].includes(f.type)){assert.equal(await before.locator('img').count(),1);assert.equal(await after.locator('img').count(),1);}
   if(['ods','csv','tsv','xls'].includes(f.type)){assert.ok(await before.locator('table').count()>0);assert.ok(await after.locator('table').count()>0);}
   if(f.type==='md'||f.type==='html'){assert.ok(await after.locator('h1,h2,h3').count()>0);}
+  if(f.type==='ppt'){assert.equal(await before.locator('.office-preview-slide').count(),2);assert.equal(await after.locator('.office-preview-slide-shape').count(),4);assert.match(sourceText,/Chamber/u);assert.match(targetText,/腔室/u);assert.ok(nativePpt.notes.every(n=>sourceText.includes(n)&&targetText.includes(n)));}
   stage='save-current-preview';const prior=await p.evaluate(()=>({...window.__nativeDocumentWork}));
   await expect(p.locator('#save')).toBeEnabled({timeout:15000});
   const [download]=await Promise.all([p.waitForEvent('download',{timeout:20000}),p.locator('#save').click()]);
@@ -107,6 +117,15 @@ try{
   }finally{await download.delete();}
   await p.locator('#office-compare-close').click();
   console.log(JSON.stringify({profile,format:f.type,sourcePreview:true,targetPreview:true,sameFormatDownload:true,sourceRereads:0,sourceReparses:0,translationCallsAtSave:0}));
+ }
+ if(fixtures.some(f=>f.type==='ppt')){
+  which='ppt-held';stage='held-native-ppt-source';await input.setInputFiles([{name:'held-native.ppt',mimeType:'application/vnd.ms-powerpoint',buffer:authoredPpt.held.bytes}]);
+  await p.waitForFunction(()=>{const x=[...document.querySelectorAll('#queue .doc-tab')].find(x=>x.textContent.startsWith('held-native.ppt'));return x&&(x.dataset.processing==='error'||['ready','held'].includes(x.dataset.stage)&&['ready','body-held','source-held'].includes(x.dataset.processing)&&document.querySelector('#stop').disabled);},undefined,{timeout:90000});
+  const tab=p.locator('.doc-tab').filter({hasText:'held-native.ppt'});assert.notEqual(await tab.getAttribute('data-processing'),'error');await tab.click();await expect(compare).toBeEnabled();await compare.click();await panel.waitFor({state:'visible'});
+  if(profile!=='desktop'){await p.locator('#office-compare-target').click();await expect(after).toBeVisible();}
+  const q=JSON.parse(await panel.getAttribute('data-receipt'));assert.equal(q.translatedVisible,2);assert.ok(q.translatedUnits>=4);assert.equal(await before.locator('.office-preview-slide').count(),2);assert.equal(await after.locator('.office-preview-slide-shape').count(),4);assert.match(await after.locator('.office-preview-slide-shape').last().textContent(),/Wafer/u);
+  const heldText=await after.textContent();assert.match(heldText,/樣式位置待核對/u);assert.match(heldText,/完整譯文/u);assert.match(heldText,/晶圓/u);assert.match(heldText,/腔室/u);assert.match(heldText,/Chamber/u);await expect(p.locator('#save')).toBeDisabled();await p.locator('#office-compare-close').click();
+  console.log(JSON.stringify({profile,format:'ppt-held',actualSlides:2,sourceOwnerPreserved:true,styledAndNoteTranslationsHeld:true,sameFormatSaveHeld:true}));
  }
  stage='native-reopen-batch';which='all';
  await input.setInputFiles(reopened);
