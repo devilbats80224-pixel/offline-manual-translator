@@ -19,7 +19,10 @@ export async function buildHostedNativeFontProbe(){
  const result=await build({stdin:{contents,resolveDir:fileURLToPath(new URL('../',import.meta.url))},bundle:true,write:false,platform:'browser',format:'iife',metafile:true});
  // Closed dependency ownership, not a hard byte threshold: no PDF/model,
  // acquisition, layout or source catalogue may enter this read-only probe.
- const expected=new Set(['src/hosted-shared-runtime.mjs','src/native-reviewed-serif-fonts.json','src/reviewed-complete-native-source-groups.json','src/native-reviewed-serif-scope.mjs','src/bounded-source-sha.mjs','<stdin>']);
+ // The production runtime now also verifies the exact public legacy-office
+ // WASM pin. The closed probe may include only that small immutable JSON
+ // descriptor, not the converter, WASM/model bytes or a parser.
+ const expected=new Set(['src/hosted-shared-runtime.mjs','src/legacy-office-pins.json','src/native-reviewed-serif-fonts.json','src/reviewed-complete-native-source-groups.json','src/native-reviewed-serif-scope.mjs','src/bounded-source-sha.mjs','<stdin>']);
  const inputs=Object.keys(result.metafile.inputs),fflate=inputs.filter(x=>/\/fflate\/esm\/browser\.js$/u.test(x));
  assert.equal(fflate.length,1);assert.deepEqual(new Set(inputs.filter(x=>!fflate.includes(x))),expected);
  assert.equal(result.outputFiles.length,1);return result.outputFiles[0].text;
