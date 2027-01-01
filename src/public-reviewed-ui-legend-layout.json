@@ -1,0 +1,446 @@
+{
+  "schema": "reviewed-source-ui-legend-reflow-v1",
+  "sourceOnly": true,
+  "paintAuthority": false,
+  "saveAuthority": false,
+  "groups": [
+    {
+      "edition": "4f74d88ed8030adbb936d67c044069529dcc050c03f96acb92bef320d00b4e5f",
+      "page": 6,
+      "operatorIndex": 192,
+      "ownerRGBA": "c4866951b63db5d4093bf0fc1ac38929532250ed018e203205dd429b973b50ba",
+      "regions": [
+        {
+          "assetBox": [
+            742,
+            380,
+            1114,
+            424
+          ],
+          "sha": "88e8574f5eeda506513c4d4dc1b27716bc189e7e84cd35ec9f387307beb9dc50"
+        }
+      ],
+      "backgroundRGB": [
+        242,
+        243,
+        212
+      ],
+      "members": [
+        {
+          "ordinal": 45,
+          "assetCropSHA": "f83f28f9394e5c716561a797a0bd697c615be2cbb5a2a8da50c2c0992aca3947",
+          "swatchBox": [
+            744,
+            382,
+            761,
+            394
+          ],
+          "swatchSHA": "1bdac5963973b4860a4e928879912e069b16374f0587ebfc721fb3aa52200aff"
+        },
+        {
+          "ordinal": 46,
+          "assetCropSHA": "07fee8b0a5e7f8818d4dd1fa47e34bc86ab1be23ebdeca0ae783eb59263fbfd8",
+          "swatchBox": [
+            744,
+            394,
+            761,
+            406
+          ],
+          "swatchSHA": "2ebca74e382deeb3edbdd2aaf13621174606878b0b34b983975a4b13af13bafd"
+        },
+        {
+          "ordinal": 47,
+          "assetCropSHA": "f626d32c08ea547a998d520e38f616262f8c1442c862f560e5292b86e44ea10f",
+          "swatchBox": [
+            744,
+            406,
+            761,
+            422
+          ],
+          "swatchSHA": "cff832823b7b85343863d098076ca80f5670420ad6f8caaa2ab8507e7f7913c2"
+        }
+      ]
+    },
+    {
+      "edition": "4f74d88ed8030adbb936d67c044069529dcc050c03f96acb92bef320d00b4e5f",
+      "page": 6,
+      "operatorIndex": 192,
+      "ownerRGBA": "c4866951b63db5d4093bf0fc1ac38929532250ed018e203205dd429b973b50ba",
+      "regions": [
+        {
+          "assetBox": [
+            742,
+            766,
+            878,
+            780
+          ],
+          "sha": "48aa54eb86597f4196efffe7a149930f8e5e83951e6c2b284940ca2d0ae5ca72"
+        },
+        {
+          "assetBox": [
+            742,
+            780,
+            1114,
+            820
+          ],
+          "sha": "edc0088cbda5a183b12763c9bea0a1987ee944c44dba106f9a6c65d6c7698775"
+        }
+      ],
+      "backgroundRGB": [
+        242,
+        243,
+        212
+      ],
+      "members": [
+        {
+          "ordinal": 48,
+          "assetCropSHA": "ce1eb12301935d375d2557fc1d597df9f49012ce66f7258e4eef3a8334cce663",
+          "swatchBox": [
+            744,
+            768,
+            761,
+            780
+          ],
+          "swatchSHA": "602a332cfc3e88a4b1e30c55fa9c3318012d147e8862a7b8d61e1cd1ce5ba2dd"
+        },
+        {
+          "ordinal": 49,
+          "assetCropSHA": "0eddefd18182a12e6ed7a208f9384321034606855d44184579d6b0aa67d53f70",
+          "swatchBox": [
+            744,
+            780,
+            761,
+            792
+          ],
+          "swatchSHA": "eca7c5388c8014ca1c46b6b0a905a44dd9d27f88f8907a762e83ec6c80577ff5"
+        },
+        {
+          "ordinal": 50,
+          "assetCropSHA": "d21fafd16f8e27c9cf8a6aa59f837f201b4f19e3ed12cae148f925f7ae0906eb",
+          "swatchBox": [
+            744,
+            792,
+            761,
+            804
+          ],
+          "swatchSHA": "5535b9b56dc7d6b3549807951525f0837cc14cb0b74de7ff16097285b7ddfc85"
+        },
+        {
+          "ordinal": 51,
+          "assetCropSHA": "0935bed6dee546d46bf15dd32b3e296588040b7524b7e8ba17d1dac94ad77673",
+          "swatchBox": [
+            744,
+            804,
+            761,
+            816
+          ],
+          "swatchSHA": "e92bb2289944a69444ca86d69e10764ab3609ab81ac8ec3e4b06f034fccd4c82"
+        }
+      ]
+    },
+    {
+      "edition": "4f74d88ed8030adbb936d67c044069529dcc050c03f96acb92bef320d00b4e5f",
+      "page": 10,
+      "operatorIndex": 229,
+      "ownerRGBA": "1778486403dc26544444f43d5b95a8bf98eaa07216497f8be9c15b2358b7bf86",
+      "regions": [
+        {
+          "assetBox": [
+            742,
+            406,
+            1142,
+            452
+          ],
+          "sha": "9925c1efa6ad82a9b3585e1f43d61aee523a9ad260e7b8d04ebd34b8de253fa0"
+        }
+      ],
+      "backgroundRGB": [
+        242,
+        243,
+        212
+      ],
+      "members": [
+        {
+          "ordinal": 35,
+          "assetCropSHA": "22b0d53baf75c462e98709e8b45fcd0535e5f9abf5bc4dfbbf1f6ede5b598cc4",
+          "swatchBox": [
+            744,
+            408,
+            762,
+            421
+          ],
+          "swatchSHA": "271f1aa1717c474f89f1f381b5d1fa5fcf2429a3fa76a87d038a370e9727f831"
+        },
+        {
+          "ordinal": 36,
+          "assetCropSHA": "9adc757e1f357ed453cf24cc929ec88cd49d98782ad4101993efecaa30dd1175",
+          "swatchBox": [
+            744,
+            421,
+            762,
+            433
+          ],
+          "swatchSHA": "bc5ce6958996601dd768ba615bf7f4198f6c484097656accef3f0c8c455153e8"
+        },
+        {
+          "ordinal": 37,
+          "assetCropSHA": "aaa0c99e26c70fb2ec3d52b7121334b2ae5efafad569982940472a9784bef1b6",
+          "swatchBox": [
+            744,
+            433,
+            762,
+            449
+          ],
+          "swatchSHA": "d14764047a8f3e0c4155afacc0a263c60d34acd290fc38d8f1ff1f3ca4e480be"
+        }
+      ]
+    },
+    {
+      "edition": "4f74d88ed8030adbb936d67c044069529dcc050c03f96acb92bef320d00b4e5f",
+      "page": 10,
+      "operatorIndex": 229,
+      "ownerRGBA": "1778486403dc26544444f43d5b95a8bf98eaa07216497f8be9c15b2358b7bf86",
+      "regions": [
+        {
+          "assetBox": [
+            742,
+            816,
+            1142,
+            860
+          ],
+          "sha": "508bbefe9a98e271aead6310c1b80960a601953c7fabbd5d8e55ca546083ef8f"
+        }
+      ],
+      "backgroundRGB": [
+        242,
+        243,
+        212
+      ],
+      "members": [
+        {
+          "ordinal": 38,
+          "assetCropSHA": "869f72d536ff0f293e886e388bf56b975724907b5d0d2542d76b3aef60d82afd",
+          "swatchBox": [
+            744,
+            818,
+            762,
+            830
+          ],
+          "swatchSHA": "d06752c53abad7ec687b17d98f07484911e26727d9497597e21cc8e4bc128030"
+        },
+        {
+          "ordinal": 39,
+          "assetCropSHA": "ac7e6db6cdd6a161cac28e882529ab6e914d60ae40c6e98e9ca26ba94445d841",
+          "swatchBox": [
+            744,
+            830,
+            762,
+            842
+          ],
+          "swatchSHA": "15fc992b95c5da35ea2299a2548736d490cd1908ee2662022b27c6994fa26a0b"
+        },
+        {
+          "ordinal": 40,
+          "assetCropSHA": "de2734f3a575601781c27c2593401017329f705521f6e3d04156e8b9958d6b41",
+          "swatchBox": [
+            744,
+            842,
+            762,
+            854
+          ],
+          "swatchSHA": "a338f0aa97c1fd2950edee21aa214abb3cf67f7e158818ee6b46a2a069487ce3"
+        }
+      ]
+    },
+    {
+      "edition": "4f74d88ed8030adbb936d67c044069529dcc050c03f96acb92bef320d00b4e5f",
+      "page": 11,
+      "operatorIndex": 220,
+      "ownerRGBA": "28b943fe4e89d39ad0b8a0f90b4a94eac21ffcbbb893b8e646877157cd04e8b6",
+      "regions": [
+        {
+          "assetBox": [
+            742,
+            406,
+            1142,
+            448
+          ],
+          "sha": "4e3d5cf41fc3878afcb7aed7d7c44e37fb58603eed76cfc7e66d311a3f351c05"
+        }
+      ],
+      "backgroundRGB": [
+        242,
+        243,
+        212
+      ],
+      "members": [
+        {
+          "ordinal": 41,
+          "assetCropSHA": "b5261d7c5bf350665ecd80354e11698b8f607220dd3cd8e35313ecb28403b663",
+          "swatchBox": [
+            744,
+            408,
+            763,
+            420
+          ],
+          "swatchSHA": "9be8e1f079bf6d270d448b58b83b6ca2c9325d779309162d5a69205e97bd828c"
+        },
+        {
+          "ordinal": 42,
+          "assetCropSHA": "f88f05e8c49d5827ff31a413f7a4a0300055481db400008023a117c234b5c37e",
+          "swatchBox": [
+            744,
+            420,
+            763,
+            432
+          ],
+          "swatchSHA": "1b0182af8636f4807650526673ef1db8c31fda98ce7b99b987e53ded91cea943"
+        },
+        {
+          "ordinal": 43,
+          "assetCropSHA": "6206112461fbd862a0925b0f8d926f0c5d0323a22428a4adab991bbd51aa7ff6",
+          "swatchBox": [
+            744,
+            432,
+            763,
+            444
+          ],
+          "swatchSHA": "e6426a48c1e7394c98e7a0be2ca70118139fd0a5ef0a79b61783f7a39605d4e4"
+        }
+      ]
+    },
+    {
+      "edition": "4f74d88ed8030adbb936d67c044069529dcc050c03f96acb92bef320d00b4e5f",
+      "page": 6,
+      "operatorIndex": 192,
+      "ownerRGBA": "c4866951b63db5d4093bf0fc1ac38929532250ed018e203205dd429b973b50ba",
+      "kind": "title",
+      "regions": [
+        {
+          "assetBox": [
+            864,
+            438,
+            1003,
+            452
+          ],
+          "sha": "1525cc376d080c223b46e1ef5a8fac18e5106c2c3a19b8529cc6a4400b5aebd4"
+        },
+        {
+          "assetBox": [
+            780,
+            445,
+            849,
+            478
+          ],
+          "sha": "5d9ffacd4734dc191379152da9957dc8fdcaeaf3618948ad6c8161bf3512f301"
+        }
+      ],
+      "backgroundRGB": [
+        242,
+        243,
+        212
+      ],
+      "members": [
+        {
+          "ordinal": 43,
+          "assetCropSHA": "1525cc376d080c223b46e1ef5a8fac18e5106c2c3a19b8529cc6a4400b5aebd4",
+          "sourceClearBox": [
+            864,
+            438,
+            1003,
+            452
+          ],
+          "targetPhrases": [
+            "對準策略"
+          ]
+        }
+      ]
+    },
+    {
+      "edition": "4f74d88ed8030adbb936d67c044069529dcc050c03f96acb92bef320d00b4e5f",
+      "page": 10,
+      "operatorIndex": 229,
+      "ownerRGBA": "1778486403dc26544444f43d5b95a8bf98eaa07216497f8be9c15b2358b7bf86",
+      "kind": "title",
+      "regions": [
+        {
+          "assetBox": [
+            823,
+            56,
+            1066,
+            71
+          ],
+          "sha": "96c71277e3f40719d38793c45c2c66e3458742e855b6a43f05ef2c4165b657f4"
+        },
+        {
+          "assetBox": [
+            1068,
+            72,
+            1142,
+            120
+          ],
+          "sha": "7181f81bab0f72db7dc27e5d00615fc905bc45b63ffc7ec1aaf8a662fd76e9fc"
+        }
+      ],
+      "backgroundRGB": [
+        242,
+        243,
+        212
+      ],
+      "members": [
+        {
+          "ordinal": 33,
+          "assetCropSHA": "4d1b9402d23b86a9e548ba3ae02b1ff557408fc709f4e57d13d783cd97086c91",
+          "sourceClearBox": [
+            823,
+            56,
+            1066,
+            71
+          ],
+          "targetPhrases": [
+            "待選取",
+            "曝光的標記"
+          ]
+        }
+      ]
+    },
+    {
+      "edition": "4f74d88ed8030adbb936d67c044069529dcc050c03f96acb92bef320d00b4e5f",
+      "page": 6,
+      "operatorIndex": 192,
+      "ownerRGBA": "c4866951b63db5d4093bf0fc1ac38929532250ed018e203205dd429b973b50ba",
+      "kind": "value",
+      "regions": [
+        {
+          "assetBox": [
+            184,
+            361,
+            337,
+            389
+          ],
+          "sha": "a56c5922c82688cc2c9318acfadb937609e2e4d7e49eec99a5a92307e68c5683"
+        }
+      ],
+      "backgroundRGB": [
+        245,
+        247,
+        244
+      ],
+      "members": [
+        {
+          "ordinal": 26,
+          "assetCropSHA": "e2830735c018f4ae665cdef54346006698d2442d747cf050488721e7bfbd1188",
+          "sourceClearBox": [
+            184,
+            370,
+            337,
+            389
+          ],
+          "targetPhrases": [
+            "全域對準"
+          ]
+        }
+      ]
+    }
+  ]
+}
