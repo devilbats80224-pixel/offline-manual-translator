@@ -705,6 +705,15 @@ export function ordinaryLocalSourceLineHeightAllowed(box,ordinaryScene){
  return Number.isFinite(box?.h)&&box.h>=6&&(ordinaryScene?ordinaryScene.current()===true:box.h<=20);
 }
 
+// The ordinary paragraph transaction already owns the real text-free
+// backdrop and exact source/host protection. Keep the inexpensive ordinary
+// route for uniform white pages; an independently measured colored field
+// can have staggered or narrow writing bands, so search those actual cells
+// rather than shrinking a fixed longest line around the original baseline.
+export function planOrdinaryBackedParagraph(options,background){
+ const authoredColoredField=Array.isArray(background)&&background.length===4&&background[3]===255&&background.slice(0,3).some(v=>v!==255);
+ return planAdaptivePdfParagraph({...options,ordinaryActualInkVacancy:authoredColoredField});
+}
 export async function prepareOrdinaryWhiteParagraphPreview({readings,doc,section,sourceSession,page,edition,list,OPS,before,host,viewport,cleanProof,protectedBoxes,createCanvas,current,onStage,ordinarySingleDraw=false}={}){
  const made=[],note=p=>{try{onStage?.('white-paragraph-'+p);}catch{}},hold=p=>{note(p+'-held');return null;};
  try{
@@ -779,7 +788,7 @@ export async function prepareOrdinaryWhiteParagraphPreview({readings,doc,section
     const authoredInk=row.style.ink??ordinaryInk??'#000000',baseStyle={bold:row.style.bold,italic:row.style.italic??false,ink:authoredInk},styles=row.style.ordinaryInkSpans??(row.style.prefix?[{start:0,end:row.style.prefix.length,bold:true,italic:false,ink:authoredInk}]:[]);
     const measure=(text,size,style)=>{g.font=`${style.italic?'italic ':''}${style.bold?'bold ':''}${size*viewport.scale}px ${font}`;const q=g.measureText(text);return {width:q.width/viewport.scale,left:q.actualBoundingBoxLeft/viewport.scale,right:q.actualBoundingBoxRight/viewport.scale,ascent:q.actualBoundingBoxAscent/viewport.scale,descent:q.actualBoundingBoxDescent/viewport.scale};};
     const protectedScopes=[...foreign,...protectedBoxes.map(toPDF)],vacant=q=>fieldIndex.index(clipProject(q,viewport));
-    const plan=planAdaptivePdfParagraph({target,sourceScopes:[area],page:viewport.viewBox,protectedScopes,nominalSize:Math.min(...row.lines.map(l=>l.box.h)),maxCharsPerLine:Math.min(3000,target.length),measure,baseStyle,styles,isVacant:vacant,targetInkVacant:q=>fieldIndex.cleanIndex?.(clipProject(q,viewport))===true,current:active,memoizedMeasurement:true,fullVacantOwnerArea:true});
+    const plan=planOrdinaryBackedParagraph({target,sourceScopes:[area],page:viewport.viewBox,protectedScopes,nominalSize:Math.min(...row.lines.map(l=>l.box.h)),maxCharsPerLine:Math.min(3000,target.length),measure,baseStyle,styles,isVacant:vacant,targetInkVacant:q=>fieldIndex.cleanIndex?.(clipProject(q,viewport))===true,current:active,memoizedMeasurement:true,fullVacantOwnerArea:true},naturalBackground);
     if(plan?.complete&&plan.lines.map(l=>l.text).join('')===target){const grown=rectUnion([area,...plan.targetScopes]),candidate=clipProject(grown,viewport);if(cropAllowed(candidate,grown)){natural=plan;rect=candidate;[L,T,R,B]=rect;w=R-L;h=B-T;note('natural-fit-current');}}
    }
   }

@@ -359,3 +359,26 @@ test('ordinary display binding failure is sticky across actual renderer callback
   ['pdf-local-multiline-preview.mjs','const filter=(i,actual)=>{\n    if(!sameList)return false;',';\n   const task=page.render','let sameList=true,binding=null,displayList=null,paths=null;', 'const list={},OPS={},sourceGroups=[[0]],hashes=[[]],typedMarks=[],observed=new Set(),textOps=new Set();const bindRecoveredNativeDisplayShows=bind;']
  ]){const s=await readFile(new URL('../src/'+file,import.meta.url),'utf8'),a=s.indexOf(needle),b=s.indexOf(finish,a);assert.ok(a>=0&&b>a);let count=0;const filter=new Function('bind',preamble+bindings+s.slice(a,b+1)+'return '+(needle.startsWith('const tf=')?'tf':'filter'))(()=>{count++;return null;});for(let i=0;i<100;i++)assert.equal(filter(i,{}),false);assert.equal(count,1,file+':'+needle);}
 });
+
+test('colored warning and staggered source bands search measured vacant target geometry without shrinking otherwise readable text',async()=>{
+ const {planOrdinaryBackedParagraph}=await import('../src/pdf-local-multiline-preview.mjs');
+ const {planAdaptivePdfParagraph}=await import('../src/pdf-paragraph-reflow.mjs');
+ const {ordinaryPreviewVacancyIndex}=await import('../src/ordinary-rendered-page-preview.mjs');
+ const {createCanvas}=await import('@napi-rs/canvas');
+ // Exact source line geometry and yellow backing extents observed in the
+ // Fo01 p1 PROBLEM owner. This focused synthetic field has no source PDF
+ // rendering/paint authority: the actual retained source regression separately
+ // compares the original operators and independent text-free yellow plane.
+ const width=928,height=1200,scale=1200/792,rgba=new Uint8ClampedArray(width*height*4).fill(255),yellow=[255,255,0,255];
+ for(const [l,t,r,b] of [[308,694,774,716],[308,716,806,738]])for(let y=t;y<b;y++)for(let x=l;x<r;x++)rgba.set(yellow,(y*width+x)*4);
+ const original=rgba.slice(),clean=rgba.slice(),originalIndex=ordinaryPreviewVacancyIndex(original,clean,width,height,yellow),cleanIndex=ordinaryPreviewVacancyIndex(clean,clean,width,height,yellow);
+ const area=[202.68,304.98,532.410204,332.655],target='問題：將 DPS 腔室送往廠外，委託外部零件清潔廠商清洗。',project=q=>[Math.floor(q[0]*scale),Math.floor((792-q[3])*scale),Math.ceil(q[2]*scale),Math.ceil((792-q[1])*scale)],g=createCanvas(8,8).getContext('2d');
+ const measure=(text,size,style)=>{g.font=`${style.bold?'bold ':''}${size*scale}px "PingFang TC","Microsoft JhengHei","Noto Sans CJK TC",sans-serif`;const q=g.measureText(text);return {width:q.width/scale,left:q.actualBoundingBoxLeft/scale,right:q.actualBoundingBoxRight/scale,ascent:q.actualBoundingBoxAscent/scale,descent:q.actualBoundingBoxDescent/scale};};
+ const options={target,sourceScopes:[area],page:[0,0,612,792],protectedScopes:[[203,335,367,349],[202,270,549,290]],nominalSize:12,measure,baseStyle:{bold:true,italic:false,ink:'#0070c0'},isVacant:q=>originalIndex(project(q)),targetInkVacant:q=>cleanIndex(project(q)),current:()=>true,memoizedMeasurement:true,fullVacantOwnerArea:true};
+ const old=planAdaptivePdfParagraph(options),natural=planOrdinaryBackedParagraph(options,yellow);
+ assert.ok(old?.complete&&natural?.complete);assert.equal(natural.lines.map(x=>x.text).join(''),target);
+ assert.ok(natural.size>old.size,'actual free yellow bands must produce a larger complete fit than fixed baseline/longest-line search');
+ assert.equal(natural.paintAuthority,false);assert.equal(natural.physicalAcceptance,'held');
+ for(const line of natural.lines){assert.ok(line.scope[0]>=area[0]);assert.ok(line.scope[3]<=area[3]);}
+ assert.equal(planOrdinaryBackedParagraph({...options,current:()=>false},yellow),null);
+});
