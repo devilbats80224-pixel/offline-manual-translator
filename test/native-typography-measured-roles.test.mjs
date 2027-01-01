@@ -72,7 +72,20 @@ test('actual adaptive styled carrier paints verified 4pt and 24pt alpha rows wit
   const actual=await paint([row]);assert.ok(actual&&actual.actualTiles.length===1);const {alpha,width:w,height:h}=actual.actualTiles[0];assert.ok(alpha.some(a=>a>0));
   for(let i=0;i<alpha.length;i++)if(alpha[i]){const xx=i%w,yy=Math.floor(i/w);assert.ok(xx>=2&&xx<w-2&&yy>=2&&yy<h-2);}
   assert.equal(await paint([{...row,box:[0,0,4,scope[3]]}]),null,'visible target cannot be clipped out of its true source scope');
-  assert.equal(await paint([{...row,box:[0,0,1000,1000]}]),null,'optical allocation safety remains');
+  assert.equal(await paint([{...row,box:[0,0,Number.MAX_SAFE_INTEGER,1000]}]),null,'unrepresentable RGBA geometry must be refused before allocation');
+  if(size===4){
+   // Actual modest elongated strip exceeds the former 300,000-pixel
+   // gate without repeatedly allocating a giant 1000pt square canvas.
+   const strip=await paint([{...row,box:[0,0,1000,Math.max(scope[3],20)]}]),tile=strip?.actualTiles[0];
+   assert.ok(tile&&tile.width*tile.height>300000,'representable large source scope may paint');
+   let visible=0,originalVisible=0;for(const a of alpha)if(a)originalVisible++;
+   for(let yy=0;yy<tile.height;yy++)for(let xx=0;xx<tile.width;xx++){
+    const a=tile.alpha[yy*tile.width+xx],localY=yy-(tile.height-h),expected=xx<w&&localY>=0&&localY<h?alpha[localY*w+xx]:0;
+    assert.equal(a,expected,'same actual authored target ink and untouched enlarged exterior');
+    if(a)visible++;
+   }
+   assert.equal(visible,originalVisible);
+  }
   assert.equal(await paint([{...row,placement:{...row.placement,size:Infinity}}]),null);
   assert.equal(await paint([{...row,runs:[{...run,text:text+'錯'}]}]),null,'exact source-approved target cannot be replaced');
  }
