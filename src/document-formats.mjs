@@ -3,7 +3,9 @@
 const formats=Object.freeze({
  pdf:'PDF',docx:'Word',pptx:'PowerPoint',xlsx:'Excel',txt:'純文字',log:'純文字',
  rtf:'RTF',odt:'ODF 文字',ods:'ODF 試算表',odp:'ODF 簡報',csv:'CSV',tsv:'TSV',
- md:'Markdown',markdown:'Markdown',html:'HTML',htm:'HTML'
+ md:'Markdown',markdown:'Markdown',html:'HTML',htm:'HTML',
+ doc:'舊版 Word',xls:'舊版 Excel',ppt:'舊版 PowerPoint',
+ png:'PNG 圖片',jpg:'JPEG 圖片',jpeg:'JPEG 圖片',webp:'WebP 圖片',bmp:'BMP 圖片',gif:'GIF 圖片',tif:'TIFF 圖片',tiff:'TIFF 圖片',epub:'EPUB 電子書'
 });
 export const supportedDocumentFormats=Object.freeze(Object.keys(formats));
 export const documentFormatAccepted=type=>typeof type==='string'&&Object.hasOwn(formats,type.toLowerCase());

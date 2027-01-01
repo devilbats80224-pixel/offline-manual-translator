@@ -1,3 +1,6 @@
+import {imageDocumentLayout,imageDocumentTypes} from './image-document-layout.mjs';
+import {epubDocumentLayout} from './epub-document-layout.mjs';
+import {openLegacyLayout,legacyOfficeOutputExtension} from './legacy-office-layout.mjs';
 import {captureScopedNeighborSourceOwner,restoreScopedNeighborSourceClearance} from './scoped-neighbor-source-clearance.mjs';
 import {ordinaryAuthoredUnderlineCandidate} from './ordinary-authored-inline-underline.mjs';
 import {bindOrdinaryLinkedInlineSku,proveOrdinaryLinkedSkuCrop,prepareOrdinaryLinkedSkuAnnotationRelocation} from './ordinary-linked-inline-sku.mjs';
@@ -6339,8 +6342,8 @@ export async function openLayout(file,progress,{allowOcr=false,identify=false,re
     .then(v=>Array.from(new Uint8Array(v),x=>x.toString(16).padStart(2,'0')).join('')).catch(()=>null):null);
   if(type==='pdf'&&(!strFromU8(new Uint8Array(bytes).slice(0,8)).startsWith('%PDF-')))throw Error('不是可辨識的 PDF。');
   const lazySkeleton=type==='pdf'&&lazyDraftToken&&digest?await readBundledNativeSkeleton(lazyDraftToken,{sha:await digest,bytes:sourceByteLength,recipe:document.querySelector('meta[name="paperflow-build"]')?.content}):null;
-  const d=type==='pdf'?await pdf(bytes,progress,allowOcr,identify,digest,reviewedNativeReplacement,nativeReplacementProducer,nativeHostPreview,uploadIdentity?.token??null,lazySkeleton,initialPage,maxPagePreparationWidth):type==='pptx'?presentation(bytes):['txt','log'].includes(type)?plainTextLayout(bytes):['csv','tsv'].includes(type)?delimitedLayout(bytes,type):['odt','ods','odp'].includes(type)?odfLayout(bytes,type,{zip,xml}):['md','markdown'].includes(type)?markdownLayout(bytes,type):['htm','html'].includes(type)?htmlLayout(bytes,type):type==='rtf'?rtfLayout(bytes):office(bytes,type);
-  if(d.sections.length===0||(!d.sections.some(s=>s.units.length)&&d.previewKind!=='local-structured'&&!(allowOcr&&(d.scannedPages?.length||d.graphicOcrSource===true)))){if(type==='pdf')await d.closeComparison?.();throw Error('沒有可翻譯的文字。');}
+  const d=type==='pdf'?await pdf(bytes,progress,allowOcr,identify,digest,reviewedNativeReplacement,nativeReplacementProducer,nativeHostPreview,uploadIdentity?.token??null,lazySkeleton,initialPage,maxPagePreparationWidth):type==='pptx'?presentation(bytes):['txt','log'].includes(type)?plainTextLayout(bytes):['csv','tsv'].includes(type)?delimitedLayout(bytes,type):['odt','ods','odp'].includes(type)?odfLayout(bytes,type,{zip,xml}):['md','markdown'].includes(type)?markdownLayout(bytes,type):['htm','html'].includes(type)?htmlLayout(bytes,type):type==='rtf'?rtfLayout(bytes):legacyOfficeOutputExtension(type)?await openLegacyLayout(bytes,type,{openModern:(data,modern)=>modern==='pptx'?presentation(data):office(data,modern)}):imageDocumentTypes.includes(type)?await imageDocumentLayout(bytes,type,{allowOcr,progress}):type==='epub'?epubDocumentLayout(bytes,{readZip:zip}):office(bytes,type);
+  if(!['local-structured','image-document','epub-document'].includes(d.previewKind)&&(d.sections.length===0||(!d.sections.some(s=>s.units.length)&&!(allowOcr&&(d.scannedPages?.length||d.graphicOcrSource===true))))){if(type==='pdf')await d.closeComparison?.();throw Error('沒有可翻譯的文字。');}
   if(digest)d.fileDigest=await digest;
   if(type==='pdf'){
    const publicRecord=explicitOrdinaryPublicSource(d.fileDigest,sourceByteLength,d.sections.length);

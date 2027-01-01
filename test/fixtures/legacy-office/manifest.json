@@ -1,0 +1,29 @@
+[
+  {
+    "name": "word97-simple-table.doc",
+    "format": "doc",
+    "sourceRepository": "https://github.com/apache/poi",
+    "sourceCommit": "913c78891bd0cd20945b050c63abfb8c66c88009",
+    "sourcePath": "test-data/document/simple-table.doc",
+    "license": "Apache-2.0",
+    "sha256": "67d7fe8e0555c16516354498a5935f24eeef90beb5efbf526f93a1d6c734da43"
+  },
+  {
+    "name": "simple.xls",
+    "format": "xls",
+    "sourceRepository": "https://github.com/apache/poi",
+    "sourceCommit": "913c78891bd0cd20945b050c63abfb8c66c88009",
+    "sourcePath": "test-data/spreadsheet/Simple.xls",
+    "license": "Apache-2.0",
+    "sha256": "2b5ec8298bacffdca61c50f6f7607da0a4e63cf76fa011c62f203e6a66bc072a"
+  },
+  {
+    "name": "basic.ppt",
+    "format": "ppt",
+    "sourceRepository": "https://github.com/apache/poi",
+    "sourceCommit": "913c78891bd0cd20945b050c63abfb8c66c88009",
+    "sourcePath": "test-data/slideshow/basic_test_ppt_file.ppt",
+    "license": "Apache-2.0",
+    "sha256": "e8fd4c38ad72ce3735acbca0b60dd5870fb60f819c169e3947d166f4f1bcc79d"
+  }
+]

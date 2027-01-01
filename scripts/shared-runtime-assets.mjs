@@ -1,3 +1,4 @@
+import legacyOfficePins from '../src/legacy-office-pins.json' with {type:'json'};
 import {hostedAppBootstrap} from './hosted-app-bootstrap.mjs';
 import {createHash} from 'node:crypto';
 import {gzipSync} from 'node:zlib';
@@ -17,7 +18,7 @@ export function splitSharedRuntime(html,{assetRoot=sharedRuntimeRoot}={}){
  const boundary=input.indexOf('</template>',input.indexOf('<template id="title-surprise-data">'))+11;
  const appStart=input.indexOf('<script>',boundary),appEnd=input.indexOf('</script>',appStart),end=input.lastIndexOf('</html>');
  if(boundary<11||appStart<boundary||appEnd<appStart||end<appEnd)throw Error('Exact common application shell anchor missing');
- const entries=new Map(),groups={translation:[],ocr:[],'native-pdf':[],'native-fonts':[]};
+ const entries=new Map(),groups={translation:[],ocr:[],'native-pdf':[],'native-fonts':[],'legacy-office':[]};
  const add=(bytes,ext)=>{const value=Buffer.isBuffer(bytes)?bytes:Buffer.from(bytes),sha256=H(value),name=sha256+'.'+ext;if(!value.length)throw Error('Empty common runtime asset');if(!entries.has(name))entries.set(name,{name,sha256,bytes:value.length,value});return {name,sha256,bytes:value.length};};
  const app=add(input.subarray(appStart+8,appEnd),'js');
  const tail=input.subarray(appEnd+9,end),prefix='<script type="application/octet-stream" ',close='</script>';let pos=0,parts=[];
@@ -25,18 +26,20 @@ export function splitSharedRuntime(html,{assetRoot=sharedRuntimeRoot}={}){
   const attrs=tail.toString('utf8',start+prefix.length,open),text=tail.subarray(open+1,finish);let group=null,record=null;
   const worker=/^data-native-pdf-worker="([a-f0-9]{64})"$/u.exec(attrs),font=/^data-native-serif-font="(Regular|Bold)" data-native-serif-version="(reviewed-native-serif-v1)" data-native-serif-scope="([a-f0-9]{64})" data-native-serif-alias="([^"]+)" data-native-serif-weight="(400|700)" data-native-serif-sha="([a-f0-9]{64})" data-native-serif-bytes="([1-9][0-9]*)"$/u.exec(attrs);
   const resource=/^data-resource="([a-z0-9./_-]+)"(?: data-resource-index="(\d+)" data-resource-bytes="(\d+)")?$/u.exec(attrs),ocr=/^data-ocr="(worker\.js|core\.js|eng\.gz|NOTICE\.txt)"$/u.exec(attrs);
-  if(resource){group='translation';record={kind:'base64',attrs:{'data-resource':resource[1],...(resource[2]!==undefined?{'data-resource-index':resource[2],'data-resource-bytes':resource[3]}:{})}};}
+  const legacy=/^data-legacy-office-wasm="([a-f0-9]{64})" data-legacy-office-bytes="([1-9][0-9]*)"$/u.exec(attrs);
+  if(legacy){group='legacy-office';record={kind:'base64',attrs:{'data-legacy-office-wasm':legacy[1],'data-legacy-office-bytes':legacy[2]}};}
+  else if(resource){group='translation';record={kind:'base64',attrs:{'data-resource':resource[1],...(resource[2]!==undefined?{'data-resource-index':resource[2],'data-resource-bytes':resource[3]}:{})}};}
   else if(attrs==='data-translation-worker'){group='translation';record={kind:'utf8',attrs:{'data-translation-worker':''}};}
   else if(ocr){group='ocr';record={kind:'base64',attrs:{'data-ocr':ocr[1]}};}
   else if(worker){group='native-pdf';record={kind:'gzip-utf8',attrs:{'data-native-pdf-worker':worker[1]}};}
   else if(font){group='native-fonts';record={kind:'base64',attrs:Object.fromEntries(['font','version','scope','alias','weight','sha','bytes'].map((key,i)=>['data-native-serif-'+key,font[i+1]]))};}
-  if(group){const source=record.kind==='gzip-utf8'?text:null,bytes=source?gzipSync(source,{level:6}):record.kind==='utf8'?text:decodeCanonicalBase64(text,'Invalid exact common model/ OCR data');if(font&&(H(bytes)!==font[6]||bytes.length!==Number(font[7])))throw Error('Invalid exact native font data');groups[group].push({...record,...(source?{decodedBytes:source.length,decodedSHA:H(source)}:{}),...add(bytes,'bin')});}
+  if(group){const source=record.kind==='gzip-utf8'?text:null,bytes=source?gzipSync(source,{level:6}):record.kind==='utf8'?text:decodeCanonicalBase64(text,'Invalid exact common model/ OCR data');if(font&&(H(bytes)!==font[6]||bytes.length!==Number(font[7])))throw Error('Invalid exact native font data');if(legacy){const pin=legacyOfficePins.files['assets/vendor/zrimo-legacy-office/index_bg.wasm'];if(legacy[1]!==pin.sha256||Number(legacy[2])!==pin.bytes||H(bytes)!==pin.sha256||bytes.length!==pin.bytes)throw Error('Invalid exact legacy Office asset');}groups[group].push({...record,...(source?{decodedBytes:source.length,decodedSHA:H(source)}:{}),...add(bytes,'bin')});}
   else parts.push(tail.subarray(start,finish+close.length));
   pos=finish+close.length;
  }
  if(!groups.translation.some(x=>'data-translation-worker'in x.attrs)||!groups.translation.some(x=>'data-resource'in x.attrs)||groups.ocr.length<3)throw Error('Incomplete full runtime asset classes');
- if(groups['native-pdf'].length>1||groups['native-fonts'].length&&groups['native-fonts'].map(r=>r.attrs['data-native-serif-font']).join(',')!=='Regular,Bold')throw Error('Invalid native asset groups');
- for(const g of ['native-pdf','native-fonts'])if(!groups[g].length)delete groups[g];
+ if(groups['legacy-office'].length>1||groups['native-pdf'].length>1||groups['native-fonts'].length&&groups['native-fonts'].map(r=>r.attrs['data-native-serif-font']).join(',')!=='Regular,Bold')throw Error('Invalid native asset groups');
+ for(const g of ['native-pdf','native-fonts','legacy-office'])if(!groups[g].length)delete groups[g];
  const remainder=Buffer.concat(parts).toString('utf8').replace('<template data-translation-assets-ready></template>','').replace('<template data-ocr-assets-ready></template>','');
  // Same parser ordering as the standalone: app first, then the immutable
  // OCR frontend and license. PDF ownership worker/font data remain lazy,

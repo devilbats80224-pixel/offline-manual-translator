@@ -26,3 +26,13 @@ test('byte-oriented transport retains exact UTF-8 shell, native code and all bin
  assert.deepEqual(byte.entries.get(H(extra)+'.bin').value,extra);
  assert.throws(()=>splitSharedRuntime(Buffer.from(rich.replace(payload,payload.slice(0,65532)+'AA=='+payload.slice(65536)))),/Invalid exact common/u);
 });
+
+test('actual pinned legacy converter is a single lazy same-site binary; malformed identity and duplication refuse',async()=>{
+ const {readFile}=await import('node:fs/promises'),pins=(await import('../src/legacy-office-pins.json',{with:{type:'json'}})).default,name='assets/vendor/zrimo-legacy-office/index_bg.wasm',b=await readFile(new URL('../'+name,import.meta.url)),p=pins.files[name];
+ assert.equal(H(b),p.sha256);assert.equal(b.length,p.bytes);
+ const tag='<script type="application/octet-stream" data-legacy-office-wasm="'+p.sha256+'" data-legacy-office-bytes="'+p.bytes+'">'+b.toString('base64')+'</script>';
+ const candidate=html.replace('<template data-translation-assets-ready>',tag+'<template data-translation-assets-ready>'),out=splitSharedRuntime(candidate),row=out.groups['legacy-office'][0];
+ assert.equal(row.sha256,p.sha256);assert.equal(row.bytes,p.bytes);assert.deepEqual(out.entries.get(row.name).value,b);assert.ok(!out.html.includes(b.toString('base64'))&&!out.html.includes('data-legacy-office-assets-ready'));
+ assert.throws(()=>splitSharedRuntime(candidate.replace(tag,tag+tag)),/Invalid native asset groups/u);
+ assert.throws(()=>splitSharedRuntime(candidate.replace(tag,tag.replace(p.sha256,'0'.repeat(64)))),/Invalid exact legacy Office asset/u);
+});
