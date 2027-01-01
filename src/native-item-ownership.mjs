@@ -204,17 +204,27 @@ export function nativeOwnedLineIndicesForPage(section,ordinal,raw){
 // Re-use the original private owner extraction, never rebind native authority.
 // Every raw item (including foreign neighbors, fonts and matrices) must have
 // the same complete source graph, and both source objects remain live.
-export function captureOrdinaryCurrentNativeOwnerRaw({section,raw,current}={}){
+export function captureOrdinaryCurrentNativeOwnerRaw({section,raw,current,onStage}={}){
+ const held=stage=>{try{onStage?.(stage);}catch{}return null;};
  try{
   const r=currentNativeOwnershipPage(section),original=r?.nativeRaw;
-  if(!original||typeof current!=='function'||current()!==true||own(original.raw,'items')!==original.items)return null;
+  if(!original||own(original.raw,'items')!==original.items)return held('retained-physical-original-raw-owner-held');
+  if(typeof current!=='function'||current()!==true)return held('retained-physical-source-raw-live-held');
   if(raw===original.raw)return Object.freeze({raw:original.raw,current});
-  const priorItems=original.items,items=own(raw,'items'),stamp=rawGraph(priorItems);
-  if(stamp===null||rawGraph(items)!==stamp)return null;
+  const priorItems=original.items,items=own(raw,'items'),stamp=rawGraph(priorItems),actual=rawGraph(items);
+  if(stamp===null||actual===null)return held(stamp===null?'retained-physical-original-raw-data-held':'retained-physical-current-raw-data-held');
+  if(actual!==stamp){
+   // Both graphs were already serialized by the exact comparison. Inspect
+   // only the first field category, never emit names/text/coordinate values.
+   const a=JSON.parse(stamp),b=JSON.parse(actual),fields=['text','direction','matrix','width','height','line-end','font'];
+   if(a.length!==b.length)return held('retained-physical-source-raw-count-held');
+   for(let i=0;i<a.length;i++)for(let j=0;j<fields.length;j++)if(JSON.stringify(a[i][j])!==JSON.stringify(b[i][j]))return held('retained-physical-source-raw-'+fields[j]+'-held');
+   return held('retained-physical-source-raw-graph-held');
+  }
   const priorRefs=priorItems.slice(),refs=items.slice();let valid=true;
   const live=()=>{if(!valid)return false;try{return valid=current()===true&&currentNativeOwnershipPage(section)===r&&own(original.raw,'items')===priorItems&&own(raw,'items')===items&&same(priorRefs,priorItems)&&same(refs,items)&&rawGraph(priorItems)===stamp&&rawGraph(items)===stamp;}catch{return valid=false;}};
-  return live()?Object.freeze({raw:original.raw,current:live}):null;
- }catch{return null;}
+  return live()?Object.freeze({raw:original.raw,current:live}):held('retained-physical-source-raw-live-held');
+ }catch{return held('retained-physical-source-raw-data-held');}
 }
 
 const documentBindings=new WeakMap();
