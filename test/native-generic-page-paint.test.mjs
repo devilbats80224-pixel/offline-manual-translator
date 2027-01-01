@@ -89,3 +89,12 @@ test('final current callback cannot mutate serialized alias before the owned rec
  assert.equal(mutated,true);assert.ok(token);const read=readOwnedGenericPagePaint(token);
  assert.ok(read);assert.equal(H(read.readOutput()),read.outputSHA);assert.notEqual(H(alias),read.outputSHA);
 });
+test('valid structural generic assembly accepts more than old page, content stream and owner caps',async()=>{
+ const d=await PDFDocument.create({updateMetadata:false});
+ for(let i=0;i<25;i++){const p=d.addPage([2000,2000]);p.node.set(N('Resources'),d.context.obj({}));p.node.set(N('Contents'),d.context.obj(Array.from({length:i===24?17:1},()=>d.context.register(d.context.flateStream('q Q')))));}
+ const source=await d.save({useObjectStreams:false}),doc=await load(source);
+ const operations=Array.from({length:513},(_,i)=>{const x=(i%30)*30+10,y=Math.floor(i/30)*30+10,bounds=[x,y,x+2,y+2];return owned({...operation,bounds,scope:bounds});});
+ const assembly=appendOwnedGenericPagePaint(doc,[{page:25,operations}]);
+ assert.ok(assembly);assert.equal(assembly.pages[0].scopes.length,513);assert.equal(assembly.paintAuthority,false);const token=await sealOwnedGenericPagePaint({assembly,candidate:source,candidateSha:H(source),current:()=>true});assert.ok(token);const proof=readOwnedGenericPagePaint(token);assert.deepEqual(proof.pages.map(p=>p.page),[25]);assert.equal(proof.pages[0].operations.length,513);assert.equal(H(proof.readOutput()),proof.outputSHA);
+ const invalid=await load(source);assert.equal(appendOwnedGenericPagePaint(invalid,[{page:25,operations:[...operations,operations[0]]}]),null);
+});

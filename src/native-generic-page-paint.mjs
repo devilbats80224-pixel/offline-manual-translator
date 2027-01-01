@@ -4,16 +4,16 @@ import {fastExactPhysicalSourceBytesEqual} from './native-paragraph-physical-sou
 // Keep PDFPage.drawImage/drawRectangle's native operators without its
 // shared q/Q streams, normalization of old arrays or implicit /Annots.
 import {PDFDocument,PDFArray,PDFDict,PDFName,PDFRawStream,PDFRef,PDFImage,PDFNumber,PngEmbedder,degrees,drawImage,drawRectangle,rgb,pushGraphicsState,popGraphicsState,rectangle,clip,endPath} from 'pdf-lib';
-import {proveNativeLogicalRoleCarrierPreservation,proveNativeMultiPageCarrierPreservation} from './native-original-resource-preservation.mjs';
+import {proveNativeGenericCarrierPreservation} from './native-original-resource-preservation.mjs';
 const assemblies=new WeakMap(),sealed=new WeakMap();
 const H=async b=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',b)),v=>v.toString(16).padStart(2,'0')).join('');
 const plainBytes=b=>b instanceof Uint8Array&&Object.getPrototypeOf(b)===Uint8Array.prototype&&b.buffer instanceof ArrayBuffer&&b.buffer.resizable!==true&&!['length','buffer','byteLength','byteOffset','slice','constructor'].some(k=>Object.hasOwn(b,k));
 const exact=(a,b)=>plainBytes(a)&&a.length===b.length&&(fastExactPhysicalSourceBytesEqual(a,b)??Uint8Array.prototype.every.call(b,(v,i)=>a[i]===v));
-const N=PDFName.of,zero=degrees(0),limit=512,maxPages=24,maxContentRefs=16,maxOps=512,streamBytes=65536;
+const N=PDFName.of,zero=degrees(0);
 const own=(v,k)=>Object.getOwnPropertyDescriptor(v,k)?.value;
-const dense=(a,max)=>Array.isArray(a)&&Object.getPrototypeOf(a)===Array.prototype&&a.length>0&&a.length<=max&&Reflect.ownKeys(a).length===a.length+1&&Array.from({length:a.length},(_,i)=>Object.hasOwn(a,String(i))&&Object.hasOwn(Object.getOwnPropertyDescriptor(a,String(i)),'value')).every(Boolean);
+const dense=(a,max=Infinity)=>Array.isArray(a)&&Object.getPrototypeOf(a)===Array.prototype&&a.length>0&&a.length<=max&&Reflect.ownKeys(a).length===a.length+1&&Array.from({length:a.length},(_,i)=>Object.hasOwn(a,String(i))&&Object.hasOwn(Object.getOwnPropertyDescriptor(a,String(i)),'value')).every(Boolean);
 const shape=(v,keys)=>v&&typeof v==='object'&&Reflect.ownKeys(v).length===keys.length&&keys.every(k=>Object.hasOwn(Object.getOwnPropertyDescriptor(v,k)??{},'value'));
-const num=x=>typeof x==='number'&&Number.isFinite(x)&&Math.abs(x)<16384;
+const num=x=>typeof x==='number'&&Number.isFinite(x);
 const box=q=>dense(q,4)&&q.length===4&&q.every(num)&&q[0]<q[2]&&q[1]<q[3];
 const inside=(q,b)=>box(q)&&box(b)&&q[0]>=b[0]&&q[1]>=b[1]&&q[2]<=b[2]&&q[3]<=b[3];
 const equal=(a,b)=>a.every((v,i)=>v===b[i]);
@@ -65,7 +65,7 @@ function imagePins(doc,image,s){
 
 function contents(doc,page){
  const leaf=page.node,old=leaf.get(N('Contents')),resolved=old instanceof PDFRef?doc.context.lookup(old):old,refs=resolved instanceof PDFArray?resolved.asArray():[old];
- if(!refs.length||refs.length>maxContentRefs||refs.some(r=>!(r instanceof PDFRef)||!(doc.context.lookup(r) instanceof PDFRawStream))||new Set(refs.map(String)).size!==refs.length)return null;
+ if(!refs.length||refs.some(r=>!(r instanceof PDFRef)||!(doc.context.lookup(r) instanceof PDFRawStream))||new Set(refs.map(String)).size!==refs.length)return null;
  return {refs,container:old instanceof PDFRef&&resolved instanceof PDFArray?old:null};
 }
 // `pages` only transfers ordinary caller-owned synthetic/generated stamps;
@@ -74,21 +74,21 @@ function contents(doc,page){
 // caller discards that document and no receipt is returned.
 export function appendOwnedGenericPagePaint(doc,pages){
  try{
-  if(!(doc instanceof PDFDocument)||doc.context.trailerInfo.Encrypt!==undefined||!dense(pages,maxPages)||doc.getPageCount()<1||doc.getPageCount()>maxPages)return null;
+  if(!(doc instanceof PDFDocument)||doc.context.trailerInfo.Encrypt!==undefined||!dense(pages)||doc.getPageCount()<1)return null;
   const all=doc.getPages(),base=doc.context.enumerateIndirectObjects(),inventory=all.map(p=>contents(doc,p));
-  if(!base.length||base.length>limit||inventory.some(v=>!v)||new Set(all.map(p=>String(p.ref))).size!==all.length)return null;
-  const plans=[],images=new Set(),owners=new Set(),identities=new Set();let total=0,last=0,rawImageBytes=0;
+  if(!base.length||inventory.some(v=>!v)||new Set(all.map(p=>String(p.ref))).size!==all.length)return null;
+  const plans=[],images=new Set(),owners=new Set(),identities=new Set();let last=0;
   for(const row of pages){
    if(!shape(row,['page','operations']))return null;
    const number=own(row,'page'),operations=own(row,'operations');
-   if(!Number.isSafeInteger(number)||number<=last||number>all.length||!dense(operations,maxOps)||(total+=operations.length)>maxOps)return null;
+   if(!Number.isSafeInteger(number)||number<=last||number>all.length||!dense(operations))return null;
    last=number;
    const page=all[number-1],leaf=page.node,old=inventory[number-1],crop=page.getCropBox(),pageBox=[crop.x,crop.y,crop.x+crop.width,crop.y+crop.height];
-   if(page.getRotation().angle!==0||!box(pageBox)||old.refs.length+2>maxContentRefs||inventory.some((x,i)=>i!==number-1&&(old.refs.some(r=>x.refs.some(v=>String(v)===String(r)))||old.container&&String(old.container)===String(x.container))))return null;
+   if(page.getRotation().angle!==0||!box(pageBox)||inventory.some((x,i)=>i!==number-1&&(old.refs.some(r=>x.refs.some(v=>String(v)===String(r)))||old.container&&String(old.container)===String(x.container))))return null;
    const resources=leaf.Resources(),xobjects=resources?.lookup(N('XObject'));
    if(!(resources instanceof PDFDict)||xobjects!==undefined&&!(xobjects instanceof PDFDict))return null;
    const local=resources.clone(doc.context),xd=xobjects?.clone(doc.context)??doc.context.obj({}),ops=[],scopes=[],witnesses=[];
-   let imageCount=0;
+   let imageCount=0,imageNameIndex=0;
    for(const op of operations){
     const kind=own(op,'kind'),bounds=own(op,'bounds'),scope=own(op,'scope'),ownerReceipt=own(op,'ownerReceipt'),operationIdentity=own(op,'operationIdentity');let imageSeal=null;
     if(!ownerReceipt||typeof ownerReceipt!=='object'||!operationIdentity||typeof operationIdentity!=='object'||ownerReceipt===operationIdentity||owners.has(ownerReceipt)||identities.has(ownerReceipt)||owners.has(operationIdentity)||identities.has(operationIdentity)||!inside(bounds,pageBox)||!inside(scope,bounds))return null;
@@ -98,9 +98,9 @@ export function appendOwnedGenericPagePaint(doc,pages){
      const image=own(op,'image'),clipBox=own(op,'clip');
      if(!(image instanceof PDFImage)||image.doc!==doc||!(image.ref instanceof PDFRef)||doc.context.lookup(image.ref)!==undefined||images.has(String(image.ref))||
         clipBox!==null&&(!inside(clipBox,bounds)||!equal(scope,clipBox))||clipBox===null&&!equal(scope,bounds))return null;
-     imageSeal=snapshotImage(image);if(!imageSeal||(rawImageBytes+=imageSeal.rgbSeal.length+(imageSeal.alphaSeal?.length??0))>16*1024*1024)return null;
+     imageSeal=snapshotImage(image);if(!imageSeal)return null;
      images.add(String(image.ref));imageCount++;
-     const name=Array.from({length:192},(_,i)=>N('LocalGenericOwnedImage'+i)).find(k=>!xd.has(k));if(!name)return null;
+     let name;do{name=N('LocalGenericOwnedImage'+imageNameIndex++);}while(xd.has(name));
      xd.set(name,image.ref);
      if(clipBox){const c=rect(clipBox);ops.push(pushGraphicsState(),rectangle(c.x,c.y,c.width,c.height),clip(),endPath());}
      ops.push(...drawImage(name,{...rect(bounds),rotate:zero,xSkew:zero,ySkew:zero}));
@@ -116,12 +116,8 @@ export function appendOwnedGenericPagePaint(doc,pages){
    }
    if(imageCount)local.set(N('XObject'),xd);
    const stream='Q\n'+ops.map(String).join('\n')+'\n';
-   if(new TextEncoder().encode(stream).length>streamBytes)return null;
    plans.push({page:number,leaf,old,originalResources:String(resources),local:imageCount?local:null,stream,scopes:Object.freeze(scopes),witnesses,operations});
   }
-  // Existing global object cap: a PNG may produce two streams (RGB/alpha).
-  // Conservative count only; complete graph proof still required after save.
-  if(base.length+plans.length*2+images.size*2>limit)return null;
   const freshPins=[];
   for(const plan of plans){
    const start=doc.context.register(doc.context.flateStream('q\n')),end=doc.context.register(doc.context.flateStream(plan.stream));
@@ -144,9 +140,9 @@ export async function sealOwnedGenericPagePaint({assembly,candidate,candidateSha
  const r=assemblies.get(assembly);
  if(!r||r.used)return null;r.used=true;
  try{
-  if(!plainBytes(candidate)||candidate.length<1||candidate.length>16*1024*1024||!(/^[a-f0-9]{64}$/u).test(candidateSha)||typeof current!=='function')return null;
+  if(!plainBytes(candidate)||candidate.length<1||!(/^[a-f0-9]{64}$/u).test(candidateSha)||typeof current!=='function')return null;
   const a=candidate.slice();let valid=true;
-  const live=()=>{if(!valid)return false;try{return valid=current()===true&&exact(candidate,a)&&r.freshPins.every(p=>streamCurrent(r.doc,p))&&r.plans.every(p=>p.leaf.get(N('Contents'))===p.finalContents&&p.leaf.Resources()===p.finalResources&&String(p.finalContents)===p.finalContentsText&&String(p.finalResources)===p.finalResourcesText&&dense(p.operations,maxOps)&&p.operations.length===p.witnesses.length&&p.witnesses.every((w,i)=>p.operations[i]===w.op&&shape(w.op,w.image?['kind','bounds','scope','image','clip','ownerReceipt','operationIdentity']:['kind','bounds','scope','color','ownerReceipt','operationIdentity'])&&own(w.op,'kind')===w.frozen.kind&&own(w.op,'ownerReceipt')===w.frozen.ownerReceipt&&own(w.op,'operationIdentity')===w.frozen.operationIdentity&&own(w.op,'bounds')===w.bounds&&own(w.op,'scope')===w.scope&&box(w.bounds)&&box(w.scope)&&equal(w.bounds,w.frozen.bounds)&&equal(w.scope,w.frozen.scope)&&(w.image?own(w.op,'image')===w.image&&w.image.ref===w.ref&&imageCurrent(w.image,w.imageSeal)&&own(w.op,'clip')===w.clipBox&&(!w.clipBox||box(w.clipBox)&&equal(w.clipBox,w.frozen.clip)):own(w.op,'color')===w.color&&dense(w.color,3)&&w.color.length===3&&equal(w.color,w.colorSeal))));}catch{return valid=false;}};
+  const live=()=>{if(!valid)return false;try{return valid=current()===true&&exact(candidate,a)&&r.freshPins.every(p=>streamCurrent(r.doc,p))&&r.plans.every(p=>p.leaf.get(N('Contents'))===p.finalContents&&p.leaf.Resources()===p.finalResources&&String(p.finalContents)===p.finalContentsText&&String(p.finalResources)===p.finalResourcesText&&dense(p.operations)&&p.operations.length===p.witnesses.length&&p.witnesses.every((w,i)=>p.operations[i]===w.op&&shape(w.op,w.image?['kind','bounds','scope','image','clip','ownerReceipt','operationIdentity']:['kind','bounds','scope','color','ownerReceipt','operationIdentity'])&&own(w.op,'kind')===w.frozen.kind&&own(w.op,'ownerReceipt')===w.frozen.ownerReceipt&&own(w.op,'operationIdentity')===w.frozen.operationIdentity&&own(w.op,'bounds')===w.bounds&&own(w.op,'scope')===w.scope&&box(w.bounds)&&box(w.scope)&&equal(w.bounds,w.frozen.bounds)&&equal(w.scope,w.frozen.scope)&&(w.image?own(w.op,'image')===w.image&&w.image.ref===w.ref&&imageCurrent(w.image,w.imageSeal)&&own(w.op,'clip')===w.clipBox&&(!w.clipBox||box(w.clipBox)&&equal(w.clipBox,w.frozen.clip)):own(w.op,'color')===w.color&&dense(w.color,3)&&w.color.length===3&&equal(w.color,w.colorSeal))));}catch{return valid=false;}};
   if(!live()||await H(a)!==candidateSha||!live())return null;
   const original=await PDFDocument.load(a,{updateMetadata:false,throwOnInvalidObject:true});
   const keys=original.context.enumerateIndirectObjects().map(([ref])=>String(ref)).sort();
@@ -176,7 +172,7 @@ export async function sealOwnedGenericPagePaint({assembly,candidate,candidateSha
   if(!live()||!complete(reopened)||!r.freshPins.every(pin=>streamCurrent(reopened,pin,false))||!r.plans.every(p=>{const leaf=reopened.getPage(p.page-1).node;return String(leaf.get(N('Contents')))===p.finalContentsText&&String(leaf.Resources())===p.finalResourcesText;}))return null;
   const outputSHA=await H(b),selectedPages=assembly.pages.map(p=>p.page);
   if(!live())return null;
-  const proof=selectedPages.length===1?await proveNativeLogicalRoleCarrierPreservation({clean:a,cleanSha:candidateSha,candidate:b,selectedPage:selectedPages[0],current:live}):await proveNativeMultiPageCarrierPreservation({clean:a,cleanSha:candidateSha,candidate:b,selectedPages,current:live});
+  const proof=await proveNativeGenericCarrierPreservation({clean:a,cleanSha:candidateSha,candidate:b,selectedPages,current:live});
   if(!proof||proof.candidateSHA!==outputSHA||await H(b)!==outputSHA||!live())return null;
   const output=b,token=Object.freeze({sourceOnly:true,structuralAssembly:true,paintAuthority:false,physicalAcceptance:'held'});
   const pages=Object.freeze(r.plans.map(p=>Object.freeze({page:p.page,scopes:p.scopes,operations:Object.freeze(p.witnesses.map(w=>w.frozen))})));

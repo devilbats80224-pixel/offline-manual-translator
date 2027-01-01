@@ -492,7 +492,7 @@ export function beginProtectedOwnerPdf({protectedScopes,viewports,current}={}){
  const tx={
   checkpoint:()=>commands.length,
   rewind(n){if(done||!Number.isSafeInteger(n)||n<0||n>commands.length)throw Error('invalid PDF owner checkpoint');commands.length=n;},
-  add(bounds,apply){if(done||!valid(bounds)||typeof apply!=='function'||commands.length>=512)throw Error('invalid PDF owner paint');commands.push({bounds:bounds.slice(),apply});},
+  add(bounds,apply){if(done||!valid(bounds)||typeof apply!=='function')throw Error('invalid PDF owner paint');commands.push({bounds:bounds.slice(),apply});},
   finish({cancel=false,conflictingStamp=false}={}){
    if(done)return settle('invalid');done=true;
    if(cancel||!current())return settle('stale');

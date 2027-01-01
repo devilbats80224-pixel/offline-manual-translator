@@ -23,14 +23,14 @@ function contentInfo(doc,p,maxContentRefs=8){
  if(!refs.length||refs.length>maxContentRefs||refs.some(r=>!(r instanceof PDFRef)||!(doc.context.lookup(r) instanceof PDFRawStream))||new Set(refs.map(key)).size!==refs.length)return null;
  return {refs:refs.map(key),kind:resolved instanceof PDFArray?(value instanceof PDFRef?'indirect-array':'direct-array'):'single',container:resolved instanceof PDFArray&&value instanceof PDFRef?key(value):null};
 }
-function objectSignatureVisitor(objects,selectedRefs,sourceStreamLimit,paintAppend,withinBudget=()=>true,streamDigest=hash,certifiedBudget=null){
+function objectSignatureVisitor(objects,selectedRefs,sourceStreamLimit,paintAppend,withinBudget=()=>true,streamDigest=hash,certifiedBudget=null,genericOwned=false){
  const active=new Set();let nodes=0,bytes=0,objectStart=0,maxObjectNodes=0;
  async function visit(v,depth=0,ignoreContents=false){
-  if(!withinBudget()||++nodes>(certifiedBudget?.nodes??maxNodes)||certifiedBudget&&nodes-objectStart>certifiedBudget.maxObjectNodes||depth>maxDepth||active.has(v))throw Error('preservation-bound');
+  if(!withinBudget()||!Number.isSafeInteger(++nodes)||!genericOwned&&(nodes>(certifiedBudget?.nodes??maxNodes)||certifiedBudget&&nodes-objectStart>certifiedBudget.maxObjectNodes||depth>maxDepth)||active.has(v))throw Error('preservation-bound');
   if(v instanceof PDFRef){const k=key(v);if(!objects.has(k))throw Error('missing-ref');return ['ref',k];}
   if(v instanceof PDFRawStream){
    const b=v.getContents(),length=v.dict.lookup(N('Length'));
-   if(!(length instanceof PDFNumber)||length.asNumber()!==b.length||b.length>objectBytes||(bytes+=b.length)>sourceStreamLimit)throw Error('stream-bound');
+   if(!(length instanceof PDFNumber)||length.asNumber()!==b.length||!Number.isSafeInteger(bytes+=b.length)||!genericOwned&&(b.length>objectBytes||bytes>sourceStreamLimit))throw Error('stream-bound');
    // PDF-lib may normalize a redundant indirect /Length to the exact
    // numeric byte size. No other stream dictionary field may differ.
    return ['stream',b.length,await streamDigest(b),await dictionary(v.dict,depth,true,false)];
@@ -59,17 +59,17 @@ function objectSignatureVisitor(objects,selectedRefs,sourceStreamLimit,paintAppe
   trailer:async doc=>{objectStart=nodes;const trailer=[];for(const k of Object.keys(doc.context.trailerInfo).sort()){const v=doc.context.trailerInfo[k];trailer.push([k,v===undefined?null:await visit(v)]);}return textHash(JSON.stringify(trailer));},
   bytes:()=>bytes,nodes:()=>nodes,maxObjectNodes:()=>maxObjectNodes};
 }
-async function objectInventory(doc,selectedPage,sourceStreamLimit,paintAppend=false,refLimit=maxRefs,withinBudget=()=>true,privateRoleGraph=null,privateOmissionGraph=null,certifiedBudget=null,onInventoryRefusal=null){
+async function objectInventory(doc,selectedPage,sourceStreamLimit,paintAppend=false,refLimit=maxRefs,withinBudget=()=>true,privateRoleGraph=null,privateOmissionGraph=null,certifiedBudget=null,onInventoryRefusal=null,genericOwned=false){
  const refuse=kind=>{onInventoryRefusal?.(kind);return null;};
  const selectedPages=Array.isArray(selectedPage)?selectedPage:[selectedPage];
- if(doc.getPageCount()<1||doc.getPageCount()>24||selectedPages.some(p=>p<1||p>doc.getPageCount())||doc.context.trailerInfo.Encrypt!==undefined)return refuse('page-or-encryption-bound');
+ if(doc.getPageCount()<1||!genericOwned&&doc.getPageCount()>24||selectedPages.some(p=>p<1||p>doc.getPageCount())||doc.context.trailerInfo.Encrypt!==undefined)return refuse('page-or-encryption-bound');
  const entries=doc.context.enumerateIndirectObjects(),objects=new Map(entries.map(([r,o])=>[key(r),o]));
- if(entries.length!==objects.size||entries.length>refLimit||!entries.length||!withinBudget())return refuse('object-count-or-budget');
- const pages=doc.getPages(),pageRefs=pages.map(p=>key(p.ref)),selected=pages[selectedPages[0]-1],selectedRef=key(selected.ref),contents=contentInfo(doc,selected,paintAppend?16:8);
- const selections=new Map(selectedPages.map(p=>[p,{ref:pageRefs[p-1],contents:contentInfo(doc,pages[p-1],paintAppend?16:8),resources:pages[p-1].node.Resources()}]));
+ if(entries.length!==objects.size||!genericOwned&&entries.length>refLimit||!entries.length||!withinBudget())return refuse('object-count-or-budget');
+ const pages=doc.getPages(),pageRefs=pages.map(p=>key(p.ref)),selected=pages[selectedPages[0]-1],selectedRef=key(selected.ref),contents=contentInfo(doc,selected,genericOwned?Infinity:paintAppend?16:8);
+ const selections=new Map(selectedPages.map(p=>[p,{ref:pageRefs[p-1],contents:contentInfo(doc,pages[p-1],genericOwned?Infinity:paintAppend?16:8),resources:pages[p-1].node.Resources()}]));
  if(new Set(pageRefs).size!==pages.length)return refuse('duplicate-page-ref');
  if(!contents)return refuse('selected-content-bound');
- for(const [n,selection] of selections){if(!selection.contents)return refuse('selected-content-bound');for(const [i,p] of pages.entries())if(i!==n-1){const other=contentInfo(doc,p,selectedPages.includes(i+1)&&paintAppend?16:8);if(!other)return refuse('other-content-bound');if(other.refs.some(r=>selection.contents.refs.includes(r)))return refuse('shared-content-ref');if(selection.contents.container&&other.container===selection.contents.container)return refuse('shared-content-container');}}
+ for(const [n,selection] of selections){if(!selection.contents)return refuse('selected-content-bound');for(const [i,p] of pages.entries())if(i!==n-1){const other=contentInfo(doc,p,genericOwned?Infinity:selectedPages.includes(i+1)&&paintAppend?16:8);if(!other)return refuse('other-content-bound');if(other.refs.some(r=>selection.contents.refs.includes(r)))return refuse('shared-content-ref');if(selection.contents.container&&other.container===selection.contents.container)return refuse('shared-content-container');}}
  let atKey=null,atStream=0;const streamRecords=new Map(),digest=privateRoleGraph?async b=>{
   if(!reviewedFixedBytes(b))throw Error('stream-bound');
   const prior=privateRoleGraph.prior?.get(atKey);
@@ -86,7 +86,7 @@ async function objectInventory(doc,selectedPage,sourceStreamLimit,paintAppend=fa
   if(!privateOmissionGraph.prior){let row=streamRecords.get(atKey);if(!row){row=[];streamRecords.set(atKey,row);}row.push({bytes:b,digest:value});}
   return value;
  }:hash;
- const signatures=new Map(),canonicalRecords=new Map(),visitor=objectSignatureVisitor(objects,new Set([...selections.values()].map(s=>s.ref)),sourceStreamLimit,paintAppend,withinBudget,digest,certifiedBudget);
+ const signatures=new Map(),canonicalRecords=new Map(),visitor=objectSignatureVisitor(objects,new Set([...selections.values()].map(s=>s.ref)),sourceStreamLimit,paintAppend,withinBudget,digest,certifiedBudget,genericOwned);
  for(const [ref,o] of entries){const k=key(ref);atKey=k;atStream=0;
   if(privateOmissionGraph){
    const canonical=await visitor.canonical(k,o),old=privateOmissionGraph.prior?.canonical.get(k);
@@ -314,9 +314,14 @@ export async function proveNativeLogicalRoleCarrierPreservation({clean,cleanSha,
 // committed page set, not a blanket exemption. Retains the existing one-page
 // byte/object/addition bounds for the whole transaction. No physical authority.
 export async function proveNativeMultiPageCarrierPreservation(args={}){return proveMultiPageCarrierPreservation(args);}
-async function proveMultiPageCarrierPreservation({clean,cleanSha,candidate,selectedPages,current=()=>false}={},bounded=null){
+// The generic owner assembler has an exact complete append ledger and an
+// independent per-owner physical verification. Use the same graph closure,
+// retaining identity/structure, without unrelated legacy workload ceilings.
+// This is preservation only, no owner or physical authority.
+export async function proveNativeGenericCarrierPreservation(args={}){return proveMultiPageCarrierPreservation(args,null,true);}
+async function proveMultiPageCarrierPreservation({clean,cleanSha,candidate,selectedPages,current=()=>false}={},bounded=null,genericOwned=false){
  try{
-  if(!Array.isArray(selectedPages)||Object.getPrototypeOf(selectedPages)!==Array.prototype||selectedPages.length<2||selectedPages.length>24||Reflect.ownKeys(selectedPages).length!==selectedPages.length+1||!plainBytes(clean)||!plainBytes(candidate)||clean===candidate||clean.buffer===candidate.buffer||clean.length<1||clean.length>limit||candidate.length<1||candidate.length>clean.length+8*contentBytes||typeof current!=='function')return null;
+  if(!Array.isArray(selectedPages)||Object.getPrototypeOf(selectedPages)!==Array.prototype||selectedPages.length<(genericOwned?1:2)||!genericOwned&&selectedPages.length>24||Reflect.ownKeys(selectedPages).length!==selectedPages.length+1||!plainBytes(clean)||!plainBytes(candidate)||clean===candidate||clean.buffer===candidate.buffer||clean.length<1||candidate.length<1||!genericOwned&&(clean.length>limit||candidate.length>clean.length+8*contentBytes)||typeof current!=='function')return null;
   const readPages=()=>Array.from({length:selectedPages.length},(_,i)=>Object.getOwnPropertyDescriptor(selectedPages,String(i))?.value),pages=readPages();
   if(pages.some((p,i)=>!Number.isSafeInteger(p)||p<1||i&&p<=pages[i-1]))return null;
   const a=clean.slice(),b=candidate.slice();let valid=true;const sameBytes=bounded?equalReviewedFixedBytes:unchanged;
@@ -324,13 +329,13 @@ async function proveMultiPageCarrierPreservation({clean,cleanSha,candidate,selec
   if(!live()||await hash(a)!==cleanSha||!live())return null;
   const ad=await PDFDocument.load(a,{updateMetadata:false,throwOnInvalidObject:true}),bd=await PDFDocument.load(b,{updateMetadata:false,throwOnInvalidObject:true});
   const refLimit=bounded?maxRefs*chunkBatches:maxRefs,withinBudget=bounded??(()=>true);
-  const old=await objectInventory(ad,pages,a.length,true,refLimit,withinBudget),now=await objectInventory(bd,pages,a.length+8*contentBytes,true,refLimit,withinBudget);
+  const old=await objectInventory(ad,pages,a.length,true,refLimit,withinBudget,null,null,null,null,genericOwned),now=await objectInventory(bd,pages,a.length+8*contentBytes,true,refLimit,withinBudget,null,null,null,null,genericOwned);
   if(!live()||!old||!now||!same(old.pageRefs,now.pageRefs)||old.trailerSHA!==now.trailerSHA)return null;
   for(const [ref,digest] of old.signatures)if(now.signatures.get(ref)!==digest)return null;
   const fresh=new Set([...now.signatures.keys()].filter(k=>!old.signatures.has(k))),reachable=new Set();let visited=0;
   if(bounded&&fresh.size>maxRefs)return null;
   const descend=v=>{
-   if(!withinBudget()||++visited>maxNodes)throw Error('append-bound');
+   if(!withinBudget()||!Number.isSafeInteger(++visited)||!genericOwned&&visited>maxNodes)throw Error('append-bound');
    if(v instanceof PDFRef){const k=key(v);if(!fresh.has(k)||reachable.has(k))return;reachable.add(k);descend(now.objects.get(k));}
    else if(v instanceof PDFDict)for(const k of v.keys())descend(v.get(k));
    else if(v instanceof PDFArray)for(const x of v.asArray())descend(x);

@@ -99,3 +99,10 @@ test('actual generic ownership still authenticates measured font below the forme
   for(const p of f.pages){const t=readReviewedGenericNativeTargetTile(p.tileToken);assert.ok(t);const a=p.args;assert.equal(a.draw.size/a.draw.box.h,.55);assert.equal(await prepareReviewedGenericNativeTargetTile({...a,draw:{...a.draw,size:0}}),null);assert.equal(await prepareReviewedGenericNativeTargetTile({...a,draw:{...a.draw,s:'其他'}}),null);}
  }finally{await f.close();}
 });
+test('actual valid PDF above old eight MiB source bound retains exact original byte binding',async()=>{
+ const {PDFName}=await import('pdf-lib'),{createHash}=await import('node:crypto'),{getDocument,VerbosityLevel}=await import('pdfjs-dist/legacy/build/pdf.mjs'),{bindReviewedGenericOriginalDocument}=await import('../src/native-generic-target-tile.mjs');
+ const pdf=await PDFDocument.create({updateMetadata:false});pdf.addPage([100,100]);const data=new Uint8Array(8*1024*1024+1);data[data.length-1]=1;const raw=pdf.context.register(pdf.context.stream(data));pdf.catalog.set(PDFName.of('GenericTestPayload'),raw);
+ const source=await pdf.save({useObjectStreams:false}),digest=createHash('sha256').update(source).digest('hex'),doc={fileDigest:digest,sections:[{p:1}]};assert.ok(source.length>8*1024*1024);
+ const task=getDocument({data:source.slice(),verbosity:VerbosityLevel.ERRORS});
+ try{const originalDocument=await task.promise;assert.equal(originalDocument.numPages,1);assert.ok(await bindReviewedGenericOriginalDocument({doc,source,originalDocument,current:()=>true}));const changed=source.slice();changed[changed.length-1]^=1;assert.equal(await bindReviewedGenericOriginalDocument({doc,source:changed,originalDocument,current:()=>true}),null);}finally{await task.destroy();}
+});

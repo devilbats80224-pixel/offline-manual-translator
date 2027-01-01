@@ -8,20 +8,20 @@ import {beginProtectedOwnerPdf,stageProtectedOwnerPdfCommit,protectedOwnerPdfCom
 import {readReviewedGenericNativeTargetTile,reviewedGenericNativeTargetTileMatchesOwner,reviewedGenericNativeTileBounds,reviewedGenericNativeTargetGroupCurrent} from './native-generic-target-tile.mjs';
 import {readReviewedGenericWorkerJoinParts,captureReviewedGenericNativeStamp,reviewedGenericNativeStampCurrent,captureReviewedGenericNativeTransactionOwner,prepareReviewedGenericFullOwnerSource,readReviewedGenericFullOwnerSource,readReviewedGenericFullOwnerVisibilityForTile,verifyReviewedGenericFullOwnerPage,readReviewedGenericFullOwnerPart,composeReviewedGenericDisjointOwnerPages,prepareReviewedGenericSamePageSource,readReviewedGenericSamePageSource,verifyReviewedGenericSamePageOutput,readReviewedGenericSamePageOutput,composeReviewedGenericMixedOwnerPages,readReviewedGenericMixedOwnerOutput} from './native-generic-stamped-page-verification.mjs';
 import {appendOwnedGenericPagePaint,sealOwnedGenericPagePaint,readOwnedGenericPagePaint} from './native-generic-page-paint.mjs';
-const max=512,hex=/^[a-f0-9]{64}$/u;
+const hex=/^[a-f0-9]{64}$/u;
 const plainBytes=b=>b instanceof Uint8Array&&Object.getPrototypeOf(b)===Uint8Array.prototype&&b.buffer instanceof ArrayBuffer&&b.buffer.resizable!==true&&!['length','buffer','byteLength','byteOffset','slice','constructor'].some(k=>Object.hasOwn(b,k));
 const sameBytes=(a,b)=>plainBytes(a)&&a.length===b.length&&(fastExactPhysicalSourceBytesEqual(a,b)??Uint8Array.prototype.every.call(b,(v,i)=>a[i]===v));
 const box=a=>Array.isArray(a)&&Object.getPrototypeOf(a)===Array.prototype&&a.length===4&&Reflect.ownKeys(a).length===5&&[0,1,2,3].every(i=>Number.isFinite(Object.getOwnPropertyDescriptor(a,String(i))?.value))&&a[0]<a[2]&&a[1]<a[3];
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 const data=(v,k)=>Object.getOwnPropertyDescriptor(v,k)?.value;
-const dense=(a,n)=>Array.isArray(a)&&Object.getPrototypeOf(a)===Array.prototype&&a.length<=n&&Reflect.ownKeys(a).length===a.length+1&&Array.from({length:a.length},(_,i)=>Object.hasOwn(Object.getOwnPropertyDescriptor(a,String(i))??{},'value')).every(Boolean);
+const dense=(a,n=Infinity)=>Array.isArray(a)&&Object.getPrototypeOf(a)===Array.prototype&&a.length<=n&&Reflect.ownKeys(a).length===a.length+1&&Array.from({length:a.length},(_,i)=>Object.hasOwn(Object.getOwnPropertyDescriptor(a,String(i))??{},'value')).every(Boolean);
 function expectedPages(input){
- if(!dense(input,24)||!input.length)return null;
- let previous=0,total=0;const out=[];
+ if(!dense(input)||!input.length)return null;
+ let previous=0;const out=[];
  for(const p of input){
   if(!p||Reflect.ownKeys(p).length!==2||!['page','scopes'].every(k=>Object.hasOwn(Object.getOwnPropertyDescriptor(p,k)??{},'value')))return null;
   const page=data(p,'page'),scopes=data(p,'scopes');
-  if(!Number.isSafeInteger(page)||page<=previous||page>24||!dense(scopes,max)||!scopes.length||!scopes.every(box)||(total+=scopes.length)>max)return null;
+  if(!Number.isSafeInteger(page)||page<=previous||!dense(scopes)||!scopes.length||!scopes.every(box))return null;
   previous=page;out.push({page,scopes:scopes.map(q=>q.slice())});
  }
  return out;
@@ -55,7 +55,7 @@ export function createReviewedGenericCommitCollector({doc,sourceSha,candidate,ca
  const stages=new Set(['generic-collector-freeze','generic-source-prepare','generic-materialize','generic-physical-verify','generic-ledger-seal','generic-join-entered']);
  const note=stage=>{if(stages.has(stage))try{onStage?.(stage);}catch{/* diagnostic only */}};
  try{
-  if(!(doc instanceof PDFDocument)||typeof sourceSha!=='string'||typeof candidateSha!=='string'||!hex.test(sourceSha)||!hex.test(candidateSha)||!plainBytes(candidate)||candidate.length<1||candidate.length>16*1024*1024||typeof current!=='function'||current()!==true)return null;
+  if(!(doc instanceof PDFDocument)||typeof sourceSha!=='string'||typeof candidateSha!=='string'||!hex.test(sourceSha)||!hex.test(candidateSha)||!plainBytes(candidate)||candidate.length<1||typeof current!=='function'||current()!==true)return null;
   const source=candidate.slice(),staged=[],committed=[],seen=new WeakSet(),transactions=new Set(),owners=new WeakMap(),ownerKeys=new Set();
   let good=true,started=false,sourceDoc=null,acceptedLedger=null;
   const live=()=>{if(!good)return false;try{return good=current()===true&&sameBytes(candidate,source);}catch{return good=false;}};
@@ -64,7 +64,7 @@ export function createReviewedGenericCommitCollector({doc,sourceSha,candidate,ca
   // ordinary transaction cannot be registered retroactively or substituted.
   const beginOwner=({pageToken,ordinal,protectedScopes,viewports,current:ownerCurrent=()=>false}={})=>{
    try{
-    if(started||!live()||typeof ownerCurrent!=='function'||ownerCurrent()!==true||!dense(protectedScopes,1024)||!protectedScopes.length||!protectedScopes.every(box)||!dense(viewports,2)||viewports.length!==2)return null;
+    if(started||!live()||typeof ownerCurrent!=='function'||ownerCurrent()!==true||!dense(protectedScopes)||!protectedScopes.length||!protectedScopes.every(box)||!dense(viewports,2)||viewports.length!==2)return null;
     const owner=captureReviewedGenericNativeTransactionOwner(pageToken,ordinal);
     if(!owner||owner.edition!==sourceSha||(sourceDoc&&sourceDoc!==owner.doc))return null;
     const ownerKey=owner.page+':'+owner.ordinal;if(ownerKeys.has(ownerKey)){invalid();return null;}
@@ -103,9 +103,9 @@ export function createReviewedGenericCommitCollector({doc,sourceSha,candidate,ca
   };
   const stage=(tx,pageToken,token)=>{
    try{
-    if(started||!live()||protectedOwnerPdfCommitState(tx)!=='pending'||!pageToken||typeof pageToken!=='object'||!token||typeof token!=='object'||seen.has(token)||staged.length>=max)return invalid();
+    if(started||!live()||protectedOwnerPdfCommitState(tx)!=='pending'||!pageToken||typeof pageToken!=='object'||!token||typeof token!=='object'||seen.has(token))return invalid();
     const o=owners.get(tx),t=readReviewedGenericNativeTargetTile(token);
-    if(!o||!o.still()||o.pageToken!==pageToken||!reviewedGenericNativeTargetTileMatchesOwner(token,o.owner.doc,o.owner.unit)||!t||o.owner.page!==t.page||o.owner.ordinal!==t.ordinal||t.current()!==true||t.edition!==sourceSha||!Number.isSafeInteger(t.page)||t.page<1||t.page>24||!Number.isSafeInteger(t.ordinal)||t.ordinal<0||!Number.isSafeInteger(t.tile)||t.tile<0||t.tile>=o.owner.unit.boxes.length||typeof t.used!=='boolean'||(o.owner.unit.boxes.length===1?(t.tile!==0||t.groupToken!==null||!t.used):!reviewedGenericNativeTargetGroupCurrent(t.groupToken))||!Number.isSafeInteger(t.width)||!Number.isSafeInteger(t.height)||t.width<1||t.height<1||!box(t.bounds)||!box(t.scope)||!same(t.bounds,t.scope)||t.clip!==null)return invalid();
+    if(!o||!o.still()||o.pageToken!==pageToken||!reviewedGenericNativeTargetTileMatchesOwner(token,o.owner.doc,o.owner.unit)||!t||o.owner.page!==t.page||o.owner.ordinal!==t.ordinal||t.current()!==true||t.edition!==sourceSha||!Number.isSafeInteger(t.page)||t.page<1||!Number.isSafeInteger(t.ordinal)||t.ordinal<0||!Number.isSafeInteger(t.tile)||t.tile<0||t.tile>=o.owner.unit.boxes.length||typeof t.used!=='boolean'||(o.owner.unit.boxes.length===1?(t.tile!==0||t.groupToken!==null||!t.used):!reviewedGenericNativeTargetGroupCurrent(t.groupToken))||!Number.isSafeInteger(t.width)||!Number.isSafeInteger(t.height)||t.width<1||t.height<1||!box(t.bounds)||!box(t.scope)||!same(t.bounds,t.scope)||t.clip!==null)return invalid();
     const r={tx,pageToken,token,page:t.page,ordinal:t.ordinal,tile:t.tile,groupToken:t.groupToken,used:t.used,sourceFringePending:!!t.sourceFringePending,fragmentSHA:t.fragmentSHA,lineItemSHA:t.lineItemSHA,stableLineSHA:t.stableLineSHA,width:t.width,height:t.height,bounds:t.bounds.slice(),scope:t.scope.slice(),clip:null,applied:false};
     // Nothing is embedded or copied from the PNG at this point. The genuine
     // transaction applies this callback only through its existing finish;
@@ -190,7 +190,7 @@ export function createReviewedGenericCommitCollector({doc,sourceSha,candidate,ca
      for(const r of grouped.get(page)){
       const t=tileCurrent(r);if(!exactCurrent()||!t||protectedOwnerPdfCommitState(r.tx)!=='committed')return null;
       const visibility=t.sourceFringePending===true?readReviewedGenericFullOwnerVisibilityForTile(fullOwnerSourceToken,r.token):null;if(t.sourceFringePending===true&&!visibility)return null;
-      const png=t.readPng(visibility);if(!plainBytes(png)||png.length<1||png.length>4*1024*1024||!exactCurrent()||!tileCurrent(r))return null;
+      const png=t.readPng(visibility);if(!plainBytes(png)||png.length<1||!exactCurrent()||!tileCurrent(r))return null;
       const image=await PDFDocument.prototype.embedPng.call(doc,png.slice());if(!exactCurrent()||!tileCurrent(r))return null;
       const operation={kind:'image',bounds:r.bounds.slice(),scope:r.scope.slice(),clip:null,image,ownerReceipt:null,operationIdentity:Object.freeze({})};
       const ownerReceipt=captureReviewedGenericNativeStamp({pageToken:r.pageToken,ordinal:r.ordinal,tile:r.tile,operation,targetToken:r.token,fullOwnerSourceToken,current:()=>exactCurrent()&&protectedOwnerPdfCommitState(r.tx)==='committed'&&!!tileCurrent(r)});
@@ -234,7 +234,7 @@ export function createReviewedGenericCommitCollector({doc,sourceSha,candidate,ca
   const finalizeFullOwnerPages=async (expected,{source:original,open,OPS,createCanvas,signal}={})=>{
    const f=freezeCommitted(expected);if(!f)return null;let success=false;
    try{
-    if(!plainBytes(original)||original.length<1||original.length>8*1024*1024||typeof open!=='function'||!OPS||typeof createCanvas!=='function'||signal?.aborted||f.order.length>4)return null;
+    if(!plainBytes(original)||original.length<1||typeof open!=='function'||!OPS||typeof createCanvas!=='function'||signal?.aborted)return null;
     const originalSeal=original.slice(),parts=[];let valid=true;
     const current=()=>{try{return valid=valid&&!signal?.aborted&&f.allCurrent()&&sameBytes(original,originalSeal);}catch{return valid=false;}};
     if(!current())return null;
@@ -257,7 +257,7 @@ export function createReviewedGenericCommitCollector({doc,sourceSha,candidate,ca
   const finalizeSamePage=async (expected,{host,source:original,open,OPS,createCanvas,signal}={})=>{
    const f=freezeCommitted(expected);if(!f)return null;let success=false;
    try{
-    if(f.order.length!==1||!plainBytes(original)||original.length<1||original.length>8*1024*1024||typeof open!=='function'||!OPS||typeof createCanvas!=='function'||signal?.aborted)return null;
+    if(f.order.length!==1||!plainBytes(original)||original.length<1||typeof open!=='function'||!OPS||typeof createCanvas!=='function'||signal?.aborted)return null;
     const originalSeal=original.slice();let valid=true;const current=()=>{try{return valid=valid&&!signal?.aborted&&f.allCurrent()&&sameBytes(original,originalSeal);}catch{return valid=false;}};
     const result=await materializeFullPart({f,page:f.order[0],source:original,host,open,OPS,createCanvas,signal,current,samePage:true});
     if(!result||!current())return null;
@@ -267,7 +267,7 @@ export function createReviewedGenericCommitCollector({doc,sourceSha,candidate,ca
   const finalizeMixedOwnerPages=async(expected,{host,source:original,open,OPS,createCanvas,signal}={})=>{
    const f=freezeCommitted(expected);if(!f)return null;let success=false;
    try{
-    if(!plainBytes(original)||original.length<1||original.length>8*1024*1024||typeof open!=='function'||!OPS||typeof createCanvas!=='function'||signal?.aborted||f.order.length<2||f.order.length>4)return null;
+    if(!plainBytes(original)||original.length<1||typeof open!=='function'||!OPS||typeof createCanvas!=='function'||signal?.aborted||f.order.length<2)return null;
     const worker=readReviewedGenericWorkerJoinParts(host,original,sourceDoc);
     if(!worker||worker.pages.length!==1||!f.order.includes(worker.pages[0]))return null;
     const samePage=worker.pages[0],originalSeal=original.slice();let valid=true;
