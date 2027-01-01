@@ -223,6 +223,7 @@ async function verifyReconstructed(view){
   source:(x.querySelector('[data-reconstructed-source=true]')?.textContent??'').split('\n'),
   target:(x.querySelector('[data-reconstructed-translation=true]')?.textContent??'').split('\n')
  })));
+ if(cards.length!==plan.supplemental.length)console.error(JSON.stringify({stage:'reconstructed-card-count',lane,expected:plan.supplemental.map(g=>({page:g.page,members:g.members.map(r=>[r.sourceSHA,r.targetSHA])})),actual:cards.map(g=>({page:g.page,members:g.source.map((r,i)=>[H(r),H(g.target[i]??'')])}))}));
  const count=verifyReconstructedSupplementalRows(plan,cards);
  for(const card of await area.all())need(await card.locator('.memory-review').count()===0,'source-only card must not offer learning');
  // Both supplemental and committed primary panes obey the existing
