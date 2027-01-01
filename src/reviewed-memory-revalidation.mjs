@@ -12,8 +12,28 @@ import {translationIssues} from './translation-quality.mjs';
 import {admitsDomainSentence} from './domain-candidate-admission.mjs';
 import {printedNumericInvariant} from './printed-literal-policy.mjs';
 import {captureImageCoverageContext,pageSourceContextCurrent} from './upload-coverage.mjs';
+import {boundedSourceSHA256} from './bounded-source-sha.mjs';
+import legacyProductSupersessions from './reviewed-legacy-product-role-supersessions.json' with {type:'json'};
 
 const digest=/^[a-f0-9]{64}$/u;
+// Exact current independently approved source origins supersede the stale
+// product-role text in the older reviewed PDF table. This catalogue contains
+// only source/target/proof digests, not a second translation memory.
+const productSupersessions=new Map(legacyProductSupersessions.rows.map(r=>[r.edition+':'+r.page+':'+r.ordinal,r]));
+function productSupersession(edition,page,ordinal,source,prior){
+ const r=productSupersessions.get(edition+':'+page+':'+ordinal);
+ return r&&boundedSourceSHA256(source)===r.sourceSHA&&boundedSourceSHA256(prior)===r.priorSHA?r:null;
+}
+const relevantProductOverride=(terms,source)=>[terms?.userKeys,terms?.conflicts].some(set=>set instanceof Set&&[...set].some(k=>typeof k==='string'&&k.trim()&&source.toLowerCase().includes(k.trim().toLowerCase())));
+const holdProduct=(source,prior)=>Object.freeze({prior,draft:Object.freeze({text:prior,caution:preserveInstruction(source),review:true,untranslated:true,issue:'stale-reviewed-product-role',pageBoundRecovery:true,reviewedMemoryRefresh:true})});
+function reproveLegacyProductSupersession(r,{source,prior,terms,profile,context,current}){
+ if(!r||!current()||relevantProductOverride(terms,source)||(profile!=='fab'&&profile!=='litho')||context.nativePageLines?.[r.ordinal]!==source||context.nativePageLines.filter(s=>s===source).length!==1)return null;
+ const accepted=readAcceptedPageAssociation({edition:r.edition,page:r.page,kind:'body',source}),positive=readPositiveApprovedSense(source,{edition:r.edition,page:r.page,kind:'body'}),t=accepted?.translation;
+ if(accepted?.sourceSHA!==r.sourceSHA||accepted.targetSHA!==r.targetSHA||accepted.evidenceSHA!==r.evidenceSHA||positive?.scope!=='exact-source-origin'||positive.targetSHA!==r.targetSHA||
+    canonicalMiraWipeReading(source,t)!==t||!acceptsApprovedBrandText(source,t)||!printedNumericInvariant(source,t).exact||!conditionScreen(source,t)||!exactBrandOrder(source,t)||!admitsDomainSentence(source,t)||translationIssues(source,t,true).length||!current())return null;
+ return Object.freeze({prior,draft:Object.freeze({text:t,caution:preserveInstruction(source),review:false,verifiedProcedure:false,sourceOnlyCandidate:true,pageBoundRecovery:true,reviewedMemoryRefresh:true})});
+}
+
 const same=(a,b)=>a.length===b.length&&a.every((v,i)=>v===b[i]);
 const sourceOwn=u=>typeof u?.text==='string'&&u.orig===u.text;
 const hold=(source,prior)=>Object.freeze({prior,draft:Object.freeze({text:prior,caution:preserveInstruction(source),
@@ -119,7 +139,16 @@ export async function revalidateReviewedPdfPage({edition,page,units,terms,profil
  // Existing exact grouped readings are unchanged absent a specifically
  // detected printed-identity discrepancy; do not blanket-reject fragments.
  for(const [u,prior] of priors){
-  const i=rows.indexOf(u),source=sources[i];
+  const i=rows.indexOf(u),source=sources[i],supersession=productSupersession(edition,page,i,source,prior);
+  if(supersession){
+   readings.delete(u);
+   if(!live())throw Error('Reviewed source context changed');
+   const action=hasContext&&!overridden(u)?reproveLegacyProductSupersession(supersession,{source,prior,terms,profile,context,current:live}):null;
+   if(!live())throw Error('Reviewed source context changed');
+   actions.set(u,action??holdProduct(source,prior));
+   if(action)readings.set(u,action.draft.text);
+   continue;
+  }
   if(typeof source!=='string'||!staleRole(source,prior))continue;
   readings.delete(u);
   if(!live())throw Error('Reviewed source context changed');
