@@ -23,7 +23,7 @@ export function recordOrdinaryBodyFailure(job,{stage,page,ordinal,error,expected
     message==='原始頁面或詞庫已變更，請重新翻譯。'?'source-revision-changed':
     message==='原始段落來源或用語已變更，請重新翻譯。'?'paragraph-revision-changed':null;
   const field=kind==='reference-error'?message.match(/^([A-Za-z_$][A-Za-z0-9_$]{0,63}) is not defined$/u)?.[1]:kind==='type-error'?message.match(/^Cannot read properties of (?:undefined|null) \(reading '([A-Za-z_$][A-Za-z0-9_$]{0,63})'\)$/u)?.[1]:null;
-  const revisionFields=reason==='relation-revision-changed'&&Array.isArray(error?.revisionFields)?[...new Set(error.revisionFields)].filter(x=>['glossary','catalogue','reviewed-terms','corrections','memory-scope','chamber-scope','revision-shape'].includes(x)):[];
+  const revisionFields=reason==='relation-revision-changed'&&Array.isArray(error?.revisionFields)?[...new Set(error.revisionFields)].filter(x=>['glossary','catalogue','reviewed-terms','corrections','memory-scope','chamber-scope','revision-shape','automatic-hit-current'].includes(x)):[];
   const receipt=Object.freeze({stage,...(Number.isSafeInteger(page)&&page>=1&&page<=doc.sections.length?{page}:{}),...(Number.isSafeInteger(ordinal)&&ordinal>=0?{ordinal}:{}),kind,...(reason?{reason}:{}),...(field?{field}:{}),...(revisionFields.length?{revisionFields}: {})});
   bodyFailures.set(job,{doc,receipt});return receipt;
  }catch{return null;}

@@ -182,6 +182,25 @@ export async function captureAutomaticMemberMemory(memory,scope,sources,{context
  const before=projection(memory);
  return rows=>{try{return Array.isArray(rows)&&projection(rows)===before;}catch{return false;}};
 }
+// The durable relation belongs to one exact key. Concurrent independent
+// learning replaces the ledger array but does not revoke this unchanged
+// relation. A missing, blocked, duplicate or changed same key is a sticky
+// refusal, independent of source/term/override custody checked by callers.
+export function captureAutomaticMemoryHit(memory,key,readMemory=()=>memory){
+ try{
+  if(!sha.test(key??'')||typeof readMemory!=='function')return null;
+  const row=rows=>{
+   if(!Array.isArray(rows))return null;
+   const hits=rows.filter(r=>Object.getOwnPropertyDescriptor(r??{},'key')?.value===key);
+   if(hits.length!==1)return null;
+   const r=hits[0],text=Object.getOwnPropertyDescriptor(r,'translation')?.value;
+   return !r.blocked&&acceptable(text)?text:null;
+  };
+  const text=row(memory);if(text===null)return null;
+  let valid=true;const current=()=>{try{return valid=valid&&row(readMemory())===text;}catch{return valid=false;}};
+  return current()?Object.freeze({text,current}):null;
+ }catch{return null;}
+}
 export function readAutomaticMemory(json){
  try{
   if(typeof json!=='string')return [];
@@ -259,6 +278,19 @@ function learnExactOccurrenceTranslations(base,tokens,read,{allowed=()=>true,onR
  }
  if(!live())return base;
  onReport?.(Object.freeze(report));return live()?memory:base;
+}
+// Current page commit consumes a live exact key receipt, not the immutable
+// snapshot of the entire ledger. The original deterministic verification
+// and exact edition guard are still required before and after every await.
+export async function lookupCurrentAutomaticTranslation(memory,scope,source,verify,sourceGuard,readMemory=()=>memory){
+ if(!memory.length||typeof verify!=='function'||!editionAllowed(scope,source,sourceGuard))return null;
+ const key=await keyFor(scope,source);if(key===null)return null;
+ const hit=captureAutomaticMemoryHit(memory,key,readMemory);
+ if(!hit||!quality(source,hit.text,scope))return null;
+ try{
+  if(await verify(source,hit.text)!==true||!editionAllowed(scope,source,sourceGuard)||!hit.current())return null;
+  return {text:hit.text,current:()=>editionAllowed(scope,source,sourceGuard)&&hit.current()&&editionAllowed(scope,source,sourceGuard)};
+ }catch{return null;}
 }
 export async function getAutomaticTranslation(memory,scope,source,verify,sourceGuard){
  if(!memory.length||typeof verify!=='function'||!editionAllowed(scope,source,sourceGuard))return null;

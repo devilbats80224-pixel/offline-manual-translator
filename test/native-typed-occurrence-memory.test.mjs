@@ -31,6 +31,10 @@ test('exact typed role may bind only the selected original raw owner, not overla
  const x=fixture();assert.ok(nativeTypedRoleOwnershipForDocument(x.doc,1,0));const token=await prepareNativeTypedOccurrence(x.args);assert.ok(token);
  const rows=learnNativeTypedOccurrenceTranslations([],[token]);assert.equal(rows.length,1);
  const stored=readAutomaticMemory(serializeAutomaticMemory(rows));assert.ok(lookupNativeTypedOccurrence(stored,token));
+ let currentMemory=stored;const hit=lookupNativeTypedOccurrence(stored,token,()=>currentMemory);assert.ok(hit?.current());
+ currentMemory=[{...stored[0]},{key:'e'.repeat(64),translation:'其他獨立關聯'}];assert.equal(hit.current(),true);
+ currentMemory=[];assert.equal(hit.current(),false);currentMemory=stored;assert.equal(hit.current(),false);
+
  x.raw.items[1].transform[4]=100;assert.equal(lookupNativeTypedOccurrence(stored,token),null);
  x.raw.items[1].transform[4]=400;assert.equal(lookupNativeTypedOccurrence(stored,token),null);
 });

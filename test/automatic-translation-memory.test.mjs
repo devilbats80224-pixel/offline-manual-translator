@@ -219,14 +219,14 @@ test('actual approved-domain renderer reuses an independently verified durable a
   if(mutate==='prior-distant-orig')distant.orig='foreign original';
   let currentRevision=revision,currentCoverage=['current'],automaticRevision=currentCoverage.slice();
   const memoryOption={checkbox:{checked:enabled}};
-  const lookup=async(...args)=>{const hit=await m.getAutomaticTranslation(...args);if(mutate==='source')u.orig='foreign';if(mutate==='scope')j.automaticScope=j.automaticScope===same?other:same;if(mutate==='revision')currentRevision=['changed'];if(mutate==='digest')j.doc.fileDigest='b'.repeat(64);if(mutate==='distant-title')distant.orig=distant.text=j.automaticScope===same?lines[0]:'AMAT P5000 PE-CVD SOP';if(mutate==='distant-orig')distant.orig='foreign original';if(mutate==='reorder')s.units.reverse();return hit;};
+  const lookup=async(...args)=>{const hit=await m.lookupCurrentAutomaticTranslation(...args);if(mutate==='source')u.orig='foreign';if(mutate==='scope')j.automaticScope=j.automaticScope===same?other:same;if(mutate==='revision')currentRevision=['changed'];if(mutate==='digest')j.doc.fileDigest='b'.repeat(64);if(mutate==='distant-title')distant.orig=distant.text=j.automaticScope===same?lines[0]:'AMAT P5000 PE-CVD SOP';if(mutate==='distant-orig')distant.orig='foreign original';if(mutate==='reorder')s.units.reverse();return hit;};
   const genericStart=app.indexOf('const automaticReading=conflict||abrasiveBath||nativeObjective||remembered!==null||lexicalLabel||builtinText!==null',end),genericEnd=app.indexOf('// Context-sensitive verified rules',genericStart);
   assert.ok(genericStart>0&&genericEnd>genericStart);
   const body=generic?helper+'const conflict=false,abrasiveBath=null,nativeObjective=null,remembered=null,lexicalLabel=null,builtinText=null;'+app.slice(genericStart,genericEnd)+'return {autoHit,automaticCurrent:automaticReading?.current};':actual;
   const overrideStart=app.indexOf('function reviewedMemoryOverride(j,u)'),overrideEnd=app.indexOf('function reviewedMemorySource(',overrideStart);assert.ok(overrideStart>0&&overrideEnd>overrideStart);
   const reviewedMemoryOverride=new Function('reviewedMemoryOverridePresent','corrections','memoryScopeFor','scopeFor','fileCorrectionScope',app.slice(overrideStart,overrideEnd)+'return reviewedMemoryOverride;')(reviewedMemoryOverridePresent,correctionSnapshot,()=>scope,()=> 'fab',fileCorrectionScope);
-  const fn=new Function('u','j','renderContext','terms','readApprovedDomainRelation','getAutomaticTranslation','verifyAutomaticRelation','automaticMemory','memoryOption','findScopedCorrection','correctionSnapshot','scope','exactScope','preserveInstruction','index','s','revision','pageRevision','captureAutomaticSourceGraph','automaticReuseSourceEligible','coverageRevision','automaticRevision','serializeAutomaticMemory','batchDraft','syntheticPublic','fullSopOffline','coverageDoc','alternatePageContext','batchOverridden','readNativeTypedRole','reviewedMemoryOverride','printedSafeLabelRole','return (async()=>{'+body+'})()');
-  const draft=await fn(u,j,renderContext,terms,readApprovedDomainRelation,lookup,verifyAutomaticRelation,automaticMemory,memoryOption,()=>correction,correctionSnapshot,scope,exactScope,preserveInstruction,0,s,revision,()=>currentRevision,m.captureAutomaticSourceGraph,m.automaticReuseSourceEligible,()=>currentCoverage,automaticRevision,m.serializeAutomaticMemory,()=>null,false,false,j.doc,null,()=>false,readNativeTypedRole,reviewedMemoryOverride,printedSafeLabelRole);
+  const fn=new Function('u','j','renderContext','terms','readApprovedDomainRelation','lookupCurrentAutomaticTranslation','verifyAutomaticRelation','automaticMemory','memoryOption','findScopedCorrection','correctionSnapshot','scope','exactScope','preserveInstruction','index','s','revision','pageRevision','captureAutomaticSourceGraph','automaticReuseSourceEligible','coverageRevision','automaticRevision','serializeAutomaticMemory','batchDraft','syntheticPublic','fullSopOffline','coverageDoc','alternatePageContext','batchOverridden','readNativeTypedRole','reviewedMemoryOverride','printedSafeLabelRole','return (async()=>{'+body+'})().then(draft=>({draft,replaceMemory:rows=>automaticMemory=rows}));');
+  const {draft,replaceMemory}=await fn(u,j,renderContext,terms,readApprovedDomainRelation,lookup,verifyAutomaticRelation,automaticMemory,memoryOption,()=>correction,correctionSnapshot,scope,exactScope,preserveInstruction,0,s,revision,()=>currentRevision,m.captureAutomaticSourceGraph,m.automaticReuseSourceEligible,()=>currentCoverage,automaticRevision,m.serializeAutomaticMemory,()=>null,false,false,j.doc,null,()=>false,readNativeTypedRole,reviewedMemoryOverride,printedSafeLabelRole);
   if(postMutate!==null){
    // Another actual row finishes after this verified lookup but before page commit.
    await Promise.resolve();
@@ -241,6 +241,9 @@ test('actual approved-domain renderer reuses an independently verified durable a
     case 'correction':correction='人工修正';break;
     case 'checkbox':memoryOption.checkbox.checked=false;break;
     case 'ledger':automaticMemory[0].translation='其他譯文';break;
+    case 'unrelated-ledger':replaceMemory([...automaticMemory.map(r=>({...r})),{key:'e'.repeat(64),translation:'其他獨立核對譯文'}]);break;
+    case 'blocked-ledger':replaceMemory([{key:automaticMemory[0].key,blocked:true}]);break;
+    case 'removed-ledger':replaceMemory([]);break;
    }
    const gateStart=app.indexOf('const automaticPage=drafts.some('),gateEnd=app.indexOf(';',gateStart)+1;
    const checkStart=app.indexOf('if(automaticPage&&drafts.some(',gateEnd),checkEnd=app.indexOf(';',checkStart)+1;
@@ -286,11 +289,12 @@ test('actual approved-domain renderer reuses an independently verified durable a
  assert.equal((await generic({enabled:false})).autoHit,null);
  assert.equal((await generic({correction:'人工修正'})).autoHit,null);
  for(const mutate of ['source','scope','revision','digest','distant-title','distant-orig','reorder','prior-distant-orig'])await assert.rejects(()=>generic({mutate}),/查證資料在翻譯中更新/u,mutate);
- for(const postMutate of ['source','digest','title','orig','reorder','scope','terms','correction','checkbox','ledger']){
+ for(const postMutate of ['source','digest','title','orig','reorder','scope','terms','correction','checkbox','ledger','blocked-ledger','removed-ledger']){
   const options={postMutate,automaticMemory:genericMemory.map(r=>({...r}))};
   await assert.rejects(()=>generic(options),/查證資料在翻譯中更新/u,postMutate);
  }
  assert.deepEqual(await generic({postMutate:'none'}),['其他文字',translation]);
+ assert.deepEqual(await generic({postMutate:'unrelated-ledger'}),['其他文字',translation]);
  const correct=await renderText(wiper,terms,()=>{throw Error('no inference');},context);assert.equal(correct.text,wiperTarget);
 });
 
@@ -349,4 +353,17 @@ test('ongoing batch still allows deliberate memory revocation and read-only comp
  assert.deepEqual(run({loading:true}),[true,true]);
  assert.deepEqual(run({memoryPending:true}),[true,false]);
  assert.deepEqual(run({fullSopOffline:true}),[true,false]);
+});
+
+test('automatic hit currentness is scoped to exact durable source key across unrelated owner writes',async()=>{
+ const {captureAutomaticMemoryHit}=await import('../src/automatic-translation-memory.mjs');
+ const key='a'.repeat(64),other='b'.repeat(64),target='保留已核對譯文';
+ const base=[{key,translation:target}],stored={rows:base};
+ const hit=captureAutomaticMemoryHit(base,key,()=>stored.rows);assert.equal(hit?.text,target);assert.ok(hit.current());
+ stored.rows=[{key,translation:target},{key:other,translation:'其他已核對譯文'}];assert.equal(hit.current(),true,'unrelated durable write replaces the entire array');
+ assert.equal(captureAutomaticMemoryHit(base,key,()=>[{key,blocked:true}]),null);
+ const changed=captureAutomaticMemoryHit(stored.rows,key,()=>stored.rows);stored.rows=[{key,translation:'不同譯文'}];assert.equal(changed.current(),false);stored.rows=base;assert.equal(changed.current(),false,'observed same-key replacement permanently revokes');
+ const duplicate=captureAutomaticMemoryHit(base,key,()=>stored.rows);stored.rows=[...base,...base];assert.equal(duplicate.current(),false);
+ stored.rows=base;const revoked=captureAutomaticMemoryHit(base,key,()=>stored.rows);stored.rows=[];assert.equal(revoked.current(),false);
+ stored.rows=base;const blocked=captureAutomaticMemoryHit(base,key,()=>stored.rows);stored.rows=[{key,blocked:true}];assert.equal(blocked.current(),false);
 });

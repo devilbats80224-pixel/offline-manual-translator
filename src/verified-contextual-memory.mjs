@@ -10,7 +10,7 @@ import {nativeItemOwnershipForDocument,nativeOwnedOrdinaryLineIndicesForDocument
 import {nativeSemanticGroupCurrent,reviewedNativeCompleteGroupTarget,reproveReviewedNativeSingletonContext,currentImmediateNativeWholeCandidate} from './source-semantic-group.mjs';
 import {pageSourceContextCurrent} from './upload-coverage.mjs';
 import {translationAssociationContextualCandidateCurrent,translationAssociationProposalCurrent,currentNativeWholeContextualLearningRows,readImmediateTranslationAssociationOwner} from './translation-time-association.mjs';
-import {automaticReuseSourceEligible,captureCurrentAutomaticRelationKey,captureCurrentAutomaticSourceKey} from './automatic-translation-memory.mjs';
+import {automaticReuseSourceEligible,captureCurrentAutomaticRelationKey,captureCurrentAutomaticSourceKey,captureAutomaticMemoryHit} from './automatic-translation-memory.mjs';
 import {readNativeTypedRole} from './native-typed-role-source.mjs';
 import {captureNativeRecoveredCurrentOwner,captureReviewedRecoveredNativeTarget,proveReviewedRecoveredNativeTarget} from './reviewed-recovered-native-target.mjs';
 import {readPublicReconstructedFullRawGroups} from './public-reconstructed-body-reading.mjs';
@@ -177,9 +177,9 @@ export async function lookupVerifiedContextualMemory(memory,input,canonical=null
   const label=verifiedTaiwanTechnicalLabel(unit?.orig,context?.nativePageLines,terms);
   const keyBytes=lexical&&portableContextKey(doc,page,ordinal,context,profile,lexical.stamp,label);if(!keyBytes||keyBytes.length>65536)return null;
   const key=await H(keyBytes);if(!lexical.current())return null;
-  const hits=memory.filter(x=>x.key===key);if(hits.length!==1||hits[0].blocked||canonical!==null&&hits[0].translation!==canonical)return null;
-  const r=await sourceContext(input);if(!r||r.key!==key||!r.activate())return null;
-  const text=hits[0].translation;if(!await r.prove(text)||!r.live())return null;
+  const hit=captureAutomaticMemoryHit(memory,key,input.readMemory??(()=>memory));if(!hit||canonical!==null&&hit.text!==canonical)return null;
+  const r=await sourceContext({...input,current:()=>input.current()&&hit.current()&&input.current()});if(!r||r.key!==key||!r.activate())return null;
+  const text=hit.text;if(!await r.prove(text)||!r.live())return null;
   return {text,current:r.live};
  }catch{return null;}
 }

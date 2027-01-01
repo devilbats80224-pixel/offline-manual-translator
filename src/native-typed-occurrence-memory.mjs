@@ -11,6 +11,7 @@ import {translationIssues,maintenanceContext} from './translation-quality.mjs';
 import {printedNumericInvariant} from './printed-literal-policy.mjs';
 import {acceptsApprovedBrandText} from './approved-consumable-brands.mjs';
 import {admitsDomainSentence} from './domain-candidate-admission.mjs';
+import {captureAutomaticMemoryHit} from './automatic-translation-memory.mjs';
 const tokens=new WeakMap(),hex=s=>typeof s==='string'&&/^[a-f0-9]{64}$/u.test(s);
 export async function prepareNativeTypedOccurrence({doc,page,unit,profile,terms,context,sourceContext,readRevision,current,blocked}={}){
  try{
@@ -46,7 +47,8 @@ export async function prepareNativeTypedOccurrence({doc,page,unit,profile,terms,
 export function readNativeTypedOccurrence(token){
  const r=tokens.get(token);return r?.current()?r:null;
 }
-export function lookupNativeTypedOccurrence(memory,token){
+export function lookupNativeTypedOccurrence(memory,token,readMemory=()=>memory){
  const r=readNativeTypedOccurrence(token);if(!r||!Array.isArray(memory))return null;
- const hits=memory.filter(x=>x.key===r.key);return hits.length===1&&!hits[0].blocked&&hits[0].translation===r.text&&r.current()?{text:r.text,current:r.current}:null;
+ const hit=captureAutomaticMemoryHit(memory,r.key,readMemory);if(!hit||hit.text!==r.text||!r.current())return null;
+ return {text:r.text,current:()=>r.current()&&hit.current()&&r.current()};
 }

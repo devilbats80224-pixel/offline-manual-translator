@@ -37,6 +37,11 @@ test('actual deterministic context relation is history-only before new durable c
  assert.equal(await sealTranslationAssociationPage(x),true);assert.equal(readTranslationAssociationEvidence(x.doc,[x.entry])[0].rows[2].state,'verified-current-relation');
  const token=await prepareVerifiedContextualLearning(x.input,{entry:x.entry,target});assert.ok(token);const rows=learnVerifiedContextualTranslations([],[token,token]);assert.equal(rows.length,1);
  const stored=readAutomaticMemory(serializeAutomaticMemory(rows));assert.equal((await lookupVerifiedContextualMemory(stored,fixture().input))?.text,target);
+ let currentMemory=stored;const related=fixture(),hit=await lookupVerifiedContextualMemory(stored,{...related.input,readMemory:()=>currentMemory});assert.ok(hit?.current());
+ currentMemory=[{...stored[0]},{key:'e'.repeat(64),translation:'其他獨立關聯'}];assert.equal(hit.current(),true);
+ currentMemory=[{key:stored[0].key,blocked:true}];assert.equal(hit.current(),false);currentMemory=stored;assert.equal(hit.current(),false);
+ const overrideHit=await lookupVerifiedContextualMemory(stored,{...related.input,readMemory:()=>currentMemory});assert.ok(overrideHit?.current());related.block();assert.equal(overrideHit.current(),false);
+
  assert.equal(await getAutomaticTranslation(stored,x.input.context.documentScope,source,()=>true),null);
  assert.equal(await lookupVerifiedContextualMemory(stored,fixture({note:'Other current procedure'}).input),null);
  assert.equal((await lookupVerifiedContextualMemory(stored,fixture({edition:'b'.repeat(64),extra:true}).input))?.text,target);

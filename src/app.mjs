@@ -104,7 +104,7 @@ import {createPublicTechnicalReferenceLookup,readLocalPublicTechnicalReference} 
 import {createNativeSentenceFallback} from './native-sentence-fallback.mjs';
 import {createPublicSentenceFallback,createExplicitPublicSentenceFallback,isExplicitPublicSentenceFailure,createConsentedExcerptFallback,inspectConsentedExcerpts,createAutomaticExcerptFallback,eligibleAutomaticExcerptSource} from './public-sentence-fallback.mjs';
 import {conditionScreen,exactBrandOrder} from './whole-source-operational-screen.mjs';
-import {automaticMemoryKey,captureAutomaticMemberMemory,readAutomaticMemory,serializeAutomaticMemory,learnFinishedTranslations,learnNativeTypedOccurrenceTranslations,learnVerifiedContextualTranslations,getAutomaticTranslation,detectAutomaticMemoryScopeForDocument,automaticRenderingScope,captureAutomaticSourceGraph,automaticReuseSourceEligible,newAutomaticProposals,newAutomaticBatchProposals,offerAutomaticProposal,automaticMemoryStatus} from './automatic-translation-memory.mjs';
+import {automaticMemoryKey,captureAutomaticMemberMemory,readAutomaticMemory,serializeAutomaticMemory,learnFinishedTranslations,learnNativeTypedOccurrenceTranslations,learnVerifiedContextualTranslations,lookupCurrentAutomaticTranslation,detectAutomaticMemoryScopeForDocument,automaticRenderingScope,captureAutomaticSourceGraph,automaticReuseSourceEligible,newAutomaticProposals,newAutomaticBatchProposals,offerAutomaticProposal,automaticMemoryStatus} from './automatic-translation-memory.mjs';
 import {cassetteFeedProcedureContext,readCassetteFeedLimit} from './procedure-zh.mjs';
 import {verifiedPageDraft,refreshCatalogAtDraftBoundary} from './page-draft-revision.mjs';
 import {knownFailedAnchorRetry} from './anchor-retry-proof.mjs';
@@ -6225,22 +6225,22 @@ async function translateJobs(selection=jobs,{focusPage=0,bodyFigurePrefetch=null
           if(!memoryOption.checkbox.checked||!automaticMemory.length||
              findScopedCorrection(correctionSnapshot,scope,u.text)!==null||findScopedCorrection(correctionSnapshot,exactScope,u.text)!==null)return null;
           if(!syntheticPublic&&coverageDoc.renderComparison&&alternatePageContext&&!batchOverridden(u)){
-           const stored=automaticMemory,ledger=serializeAutomaticMemory(stored),current=()=>batchCurrent()&&selectionCurrent()&&memoryOption.checkbox.checked&&(relevantMemoryCurrent?relevantMemoryCurrent():automaticMemory===stored&&serializeAutomaticMemory(stored)===ledger);
-           const exact=await lookupVerifiedContextualMemory(stored,{doc:coverageDoc,page:s.p,unit:u,profile:j.profile,terms,context:renderContext,sourceProof:alternatePageContext,readRevision:()=>coverageRevision(j),current,blocked:()=>batchOverridden(u)},canonical);
+           const stored=automaticMemory,current=()=>batchCurrent()&&selectionCurrent()&&memoryOption.checkbox.checked&&(!relevantMemoryCurrent||relevantMemoryCurrent());
+           const exact=await lookupVerifiedContextualMemory(stored,{doc:coverageDoc,page:s.p,unit:u,profile:j.profile,terms,context:renderContext,sourceProof:alternatePageContext,readRevision:()=>coverageRevision(j),current,readMemory:()=>automaticMemory,blocked:()=>batchOverridden(u)},canonical);
            if(exact)return exact;
           }
           if(!automaticReuseSourceEligible(j.automaticScope,u.text)){
            if(syntheticPublic||!readNativeTypedRole(u.text)||batchOverridden(u))return null;
-           const stored=automaticMemory,ledger=serializeAutomaticMemory(stored),current=()=>batchCurrent()&&selectionCurrent()&&memoryOption.checkbox.checked&&automaticMemory===stored&&serializeAutomaticMemory(stored)===ledger;
+           const stored=automaticMemory,current=()=>batchCurrent()&&selectionCurrent()&&memoryOption.checkbox.checked&&(!relevantMemoryCurrent||relevantMemoryCurrent());
            const typed=await prepareNativeTypedOccurrence({doc:coverageDoc,page:s.p,unit:u,profile:j.profile,terms,context:renderContext,sourceContext:alternatePageContext,readRevision:()=>coverageRevision(j),current,blocked:()=>batchOverridden(u)});
-           const hit=typed&&lookupNativeTypedOccurrence(stored,typed);return hit&&(canonical===null||hit.text===canonical)?hit:null;
+           const hit=typed&&lookupNativeTypedOccurrence(stored,typed,()=>automaticMemory);return hit&&(canonical===null||hit.text===canonical)?hit:null;
           }
           const document=j.doc,source=u.text,namedScope=j.automaticScope,stored=automaticMemory;
           const currentSource=captureAutomaticSourceGraph(document,namedScope),unitIndex=s.units.indexOf(u);
           if(!currentSource||document.sections[index]!==s||unitIndex<0||(renderContext.automaticMemoryScope??renderContext.documentScope)!==namedScope||
              document.renderComparison&&(renderContext.nativePageLines?.length!==s.units.length||s.units.some((unit,i)=>unit.text!==renderContext.nativePageLines[i])))
             throw Error('查證資料在翻譯中更新，請繼續以套用最新詞庫');
-          const ledger=serializeAutomaticMemory(stored),termBytes=JSON.stringify([...terms]);
+          const termBytes=JSON.stringify([...terms]);
           const authorityCurrent=()=>{
             const now=pageRevision(),currentCoverage=coverageRevision(j);
             return j.doc===document&&currentSource()&&document.sections[index]===s&&s.units[unitIndex]===u&&u.text===source&&
@@ -6250,11 +6250,11 @@ async function translateJobs(selection=jobs,{focusPage=0,bodyFigurePrefetch=null
               JSON.stringify([...terms])===termBytes&&
               findScopedCorrection(correctionSnapshot,scope,source)===null&&findScopedCorrection(correctionSnapshot,exactScope,source)===null;
           };
-          const current=()=>authorityCurrent()&&memoryOption.checkbox.checked&&(relevantMemoryCurrent?relevantMemoryCurrent():automaticMemory===stored&&serializeAutomaticMemory(stored)===ledger);
-          const candidate=await getAutomaticTranslation(stored,namedScope,source,(original,translation)=>
-            (canonical===null||translation===canonical)&&verifyAutomaticRelation(original,translation,terms,renderContext),currentSource);
+          const candidate=await lookupCurrentAutomaticTranslation(stored,namedScope,source,(original,translation)=>
+            (canonical===null||translation===canonical)&&verifyAutomaticRelation(original,translation,terms,renderContext),currentSource,()=>automaticMemory);
           if(!authorityCurrent())throw Error('查證資料在翻譯中更新，請繼續以套用最新詞庫');
-          return candidate!==null&&current()?{text:candidate,current}:null;
+          const current=()=>authorityCurrent()&&memoryOption.checkbox.checked&&(!relevantMemoryCurrent||relevantMemoryCurrent())&&candidate?.current()===true&&authorityCurrent();
+          return candidate&&current()?{text:candidate.text,current}:null;
         }
         // Select only exact current native paragraph runs which cannot use
         // an existing reviewed/typed/manual relation. One shared promise per
@@ -6959,7 +6959,7 @@ async function translateJobs(selection=jobs,{focusPage=0,bodyFigurePrefetch=null
         const publicPageDrafts=drafts.filter(({a})=>a.publicTechnicalToken);
         let publicPageCurrent=publicPageDrafts.every(({u,a})=>publicTechnicalPhraseReading(a.publicTechnicalToken,u)?.text===a.text&&!guardDomainSenseDraft(u.text,a).issue);
         if((publicPageDrafts.length||automaticPage)&&drafts.some(({fallbackCurrent})=>fallbackCurrent&&!fallbackCurrent()))throw Error('備援譯文來源或詞庫已變動，請重新處理此頁。');
-        if(automaticPage&&drafts.some(({autoHit,automaticCurrent})=>autoHit!==null&&(!automaticCurrent||!automaticCurrent())))throw Error('查證資料在翻譯中更新，請繼續以套用最新詞庫');
+        if(automaticPage&&drafts.some(({autoHit,automaticCurrent})=>autoHit!==null&&(!automaticCurrent||!automaticCurrent())))throw Object.assign(Error('查證資料在翻譯中更新，請繼續以套用最新詞庫'),{revisionFields:['automatic-hit-current']});
         const footerPageDrafts=drafts.map((draft,index)=>({draft,index})).filter(({draft})=>draft.a.sourceFilenameFooter);
         const footerPageCurrent=()=>!signal.aborted&&footerPageDrafts.every(({draft:{u,a},index})=>s.units[index]===u&&a.text===u.text&&a.sourceFooterCurrent?.());
         // A footer-bearing page commits as one synchronous block. Validate
