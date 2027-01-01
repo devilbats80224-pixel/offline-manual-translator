@@ -117,7 +117,7 @@ export function planMeasuredReviewedSourceNotes({proof,occupied,pageBounds,measu
    const upper=Math.min(height/rowCount,...unit.map(m=>width/m.width));
    const start=styled?Math.min(upper,preferred):upper;
    for(let size=start;size>0;size*=.875){
-    if(best&&size<best.size&&(!action||best.sideRank===(side>=2?1:0)))break;
+    if(best&&size<best.size)break;
     const lines=[];let invalid=false;
     for(const [i,row] of proof.rows.entries()){
      let line='';
@@ -142,8 +142,12 @@ export function planMeasuredReviewedSourceNotes({proof,occupied,pageBounds,measu
       const y=side===0?q[3]-h:side===1?q[1]:Math.max(q[1],Math.min(q[3]-h,center[1]-h/2));
       fitted=[x,y,x+w,y+h];
      }
+     // Prefer the genuine authored readable size first. A side-aligned
+     // but microscopic annotation must not displace a larger clear
+     // caption inside the same action band. At equal measured size,
+     // the source-facing side is the clearer association.
      const sideRank=action&&side>=2?1:0;
-     if(!best||sideRank>best.sideRank||sideRank===best.sideRank&&(size>best.size||size===best.size&&(lines.length<best.lines.length||lines.length===best.lines.length&&distance(fitted)<distance(best.box))))best={box:fitted,size,rows:proof.rows,lines,sideRank};
+     if(!best||size>best.size||size===best.size&&(sideRank>best.sideRank||sideRank===best.sideRank&&(lines.length<best.lines.length||lines.length===best.lines.length&&distance(fitted)<distance(best.box))))best={box:fitted,size,rows:proof.rows,lines,sideRank};
      break;
     }
     if(size*.875===size)break;
