@@ -47,9 +47,9 @@ test('previously unavailable Lithius page four is exact current-source photo clo
  const prior=readEarlyBundledDraft({sha:p.rawSHA,bytes:p.rawBytes,recipe:p.recipe}),f=await readBundledCompletedVisualFrame(prior,4,{current:()=>true});assert.ok(f?.current());assert.equal(f.saveAuthority,false);assert.equal(H(f.after),q.record.afterSHA);assert.equal(q.body.lines.length,15);
  for(const bytes of [f.before,f.after]){const im=await loadImage(Buffer.from(bytes)),cv=createCanvas(im.width,im.height),ctx=cv.getContext('2d');ctx.drawImage(im,0,0);for(const o of q.record.cameraLiteralClosure.photos){const [x,y,r,b]=o.rect;assert.equal(H(ctx.getImageData(x,y,r-x,b-y).data),o.sourceCropRGBASHA);}}
 });
-test('actual Cornell UI localization restores 106 known screenshot fields without repainting controls, data or nontext pixels',async()=>{
+test('actual Cornell UI localization restores 222 known screenshot fields without repainting controls, data or nontext pixels',async()=>{
  const p=packs.find(x=>x.id==='asml-cornell-job-programming');
- for(const [page,count] of [[1,20],[2,23],[9,30],[12,33]]){
+ for(const [page,count] of [[1,20],[2,23],[5,34],[9,30],[12,33],[13,36],[14,46]]){
   const q=readRecoveredReviewedPreviewPage(p,page);assert.ok(q,'actual localized Cornell UI '+page);assert.equal(q.record.photoOnly,false);assert.equal(q.images.imageReview.labels,count);assert.equal(q.images.imageReview.unplaced,0);
   const source=sources.entries.find(s=>s.edition===p.rawSHA&&s.page===page),g=q.record.localGraphicReview,photos=g.screenOwners.map(o=>o.sourceFrameBox),regions=[...q.record.localCorrection.proof.changes.map(r=>r.region),...(q.record.localCorrection.proof.groupChanges??[]).map(r=>r.region)];
   assert.equal(validators.validateCurrentSourceUILocalization({q:q.record,source,pack:p,photos,regions}),true);
