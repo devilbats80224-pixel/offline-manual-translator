@@ -7,9 +7,35 @@ const publisherStages=new Set(['pending','persisted','held']);
 const readingFields=['label','lines','result','review','caution','imageAnchor','unresolved','labelBoxes','imageReview','publicImageSourceReadings','publicImageOcrObservations','nativeLabelReadings','nativeStepReadings','retainedReadingAlignment'];
 const readingCopy=value=>structuredClone(Object.fromEntries(readingFields.filter(k=>Object.hasOwn(value,k)).map(k=>[k,value[k]])));
 const ids=(job,q)=>job?.retainedPreviewPlan?.pages??Array.from({length:q?.doc?.sections?.length??0},(_,i)=>i+1);
+// A drained per-document body failure is a terminal *hold*, not a
+// completed visual page or a silently pending task. Keep the typed first
+// failing stage on the exact current document; no source/target/error body.
+const bodyFailures=new WeakMap();
+const bodyStages=new Set(['body-start','relation-preflight','page-prepare','page-draft','owner-resolve','owner-style','owner-compare','page-commit','body-aftercare']);
+const errorKinds=new Map([['AbortError','abort-error'],['TypeError','type-error'],['ReferenceError','reference-error'],['RangeError','range-error'],['Error','error']]);
+export function recordOrdinaryBodyFailure(job,{stage,page,ordinal,error,expectedDoc=job?.doc}={}){
+ try{
+  const doc=job?.doc;if(!doc||doc!==expectedDoc||!Array.isArray(doc.sections)||!bodyStages.has(stage))return null;
+  const old=bodyFailures.get(job);if(old?.doc===doc)return old.receipt;
+  const kind=errorKinds.get(error?.name)??'unknown-error',message=typeof error?.message==='string'?error.message:'',reason=error?.code==='MOZILLA_EMPTY_TARGET'?'model-empty-target':error?.code==='MOZILLA_VECTOR_ITEM_HELD'?'model-owner-held':
+    message==='查證資料在翻譯中更新，請繼續以套用最新詞庫'?'relation-revision-changed':
+    message==='譯文關聯來源或詞庫已變動，請重新處理此頁。'?'association-revision-changed':
+    message==='原始頁面或詞庫已變更，請重新翻譯。'?'source-revision-changed':
+    message==='原始段落來源或用語已變更，請重新翻譯。'?'paragraph-revision-changed':null;
+  const field=kind==='reference-error'?message.match(/^([A-Za-z_$][A-Za-z0-9_$]{0,63}) is not defined$/u)?.[1]:kind==='type-error'?message.match(/^Cannot read properties of (?:undefined|null) \(reading '([A-Za-z_$][A-Za-z0-9_$]{0,63})'\)$/u)?.[1]:null;
+  const receipt=Object.freeze({stage,...(Number.isSafeInteger(page)&&page>=1&&page<=doc.sections.length?{page}:{}),...(Number.isSafeInteger(ordinal)&&ordinal>=0?{ordinal}:{}),kind,...(reason?{reason}:{}),...(field?{field}:{})});
+  bodyFailures.set(job,{doc,receipt});return receipt;
+ }catch{return null;}
+}
+export function clearOrdinaryBodyFailure(job){bodyFailures.delete(job);}
+export function ordinaryBodyFailureReceipt(job){const r=bodyFailures.get(job);return job?.translationError&&r?.doc===job.doc?r.receipt:null;}
+export function ordinaryBodyFailureHold(job){const receipt=ordinaryBodyFailureReceipt(job),doc=job?.doc;if(!receipt||!Array.isArray(doc?.sections))return null;
+ const pages=ids(job,{doc});return {complete:[],held:pages.slice(),pending:[],persistence:Object.fromEntries(pages.map(p=>[p,'not-written'])),publisher:{},checkpointPublisher:{}};
+}
+
 export function ordinaryVisualTerminalSummary(job,q){
- const pages=ids(job,q),complete=[],held=[],pending=[],persistence={},publisher={},checkpointPublisher={};
- for(const p of pages){if(q.complete.has(p)&&q.frames.has(p)&&q.frames.get(p).partial!==true)complete.push(p);else if(q.attempted.has(p))held.push(p);else pending.push(p);
+ const pages=ids(job,q),failed=ordinaryBodyFailureReceipt(job),complete=[],held=[],pending=[],persistence={},publisher={},checkpointPublisher={};
+ for(const p of pages){if(q.complete.has(p)&&q.frames.has(p)&&q.frames.get(p).partial!==true)complete.push(p);else if(q.attempted.has(p))held.push(p);else if(failed&&p>job.sections.length){held.push(p);persistence[p]='not-written';}else pending.push(p);
   const s=q.persistence?.get(p),c=q.publisher?.get(p);if(persistStages.has(s))persistence[p]=s;if(publisherStages.has(c))publisher[p]=c;const k=q.checkpointPublisher?.get(p);if(publisherStages.has(k))checkpointPublisher[p]=k;}
  return {complete,held,pending,persistence,publisher,...(q.checkpointPublisher?{checkpointPublisher}:{})};
 }

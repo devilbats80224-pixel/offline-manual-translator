@@ -61,3 +61,27 @@ test('a rendered complete inspection with independently pending source reading m
  assert.equal(records.length,1);assert.equal(records[0].accepted,false);assert.equal(records[0].complete,false);assert.equal(records[0].sourceReviewPending,true);assert.equal(records[0].saveAuthority,false);assert.equal(x.queue.checkpointPublisher.get(1),'persisted');
  const y=fixture();y.queue.complete.clear();y.job.publicTechnicalImagePending=new Set([1]);const blocked=api.createCanonicalPublisherCapture({verifyOrigin:()=>true,eligible:()=>true});let out;blocked.registerCheckpoint(y.plan,lease=>{y.job.publicTechnicalImagePending.clear();out=lease.read();return true});assert.equal(blocked.scheduleCheckpoint(y),true);await y.queue.publisherWrites;assert.equal(out,null);assert.equal(y.queue.checkpointPublisher.get(1),'held');
 });
+test('drained body exception becomes terminal held, preserves genuine completed pages, and never captures raw error text',()=>{
+ const x=fixture(),err=new ReferenceError('private source phrase must not enter diagnostic');
+ x.job.translationError=err.message;
+ const receipt=api.recordOrdinaryBodyFailure(x.job,{stage:'owner-resolve',page:3,ordinal:9,error:err});
+ assert.deepEqual(receipt,{stage:'owner-resolve',page:3,ordinal:9,kind:'reference-error'});
+ assert.deepEqual(api.ordinaryBodyFailureReceipt(x.job),receipt);
+ assert.deepEqual(api.ordinaryBodyFailureHold(x.job),{complete:[],held:[1,3,4],pending:[],persistence:{1:'not-written',3:'not-written',4:'not-written'},publisher:{},checkpointPublisher:{}});
+ assert.deepEqual(api.ordinaryVisualTerminalSummary(x.job,x.queue),{complete:[1],held:[3,4],pending:[],persistence:{1:'store-capacity',4:'not-written'},publisher:{}});
+ assert.ok(!JSON.stringify(receipt).includes('private source'));
+ api.clearOrdinaryBodyFailure(x.job);delete x.job.translationError;
+ assert.equal(api.ordinaryBodyFailureReceipt(x.job),null);
+ assert.deepEqual(api.ordinaryVisualTerminalSummary(x.job,x.queue).pending,[4]);
+ const old=x.job.doc;x.job.doc={...old};x.job.translationError='source changed';
+ assert.equal(api.recordOrdinaryBodyFailure(x.job,{stage:'owner-resolve',page:3,ordinal:9,error:err,expectedDoc:old}),null);
+ assert.equal(api.ordinaryBodyFailureHold(x.job),null);
+});
+
+test('actual multi document body path preserves first typed owner failure and drains other jobs',async()=>{
+ const app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8');
+ assert.match(app,/catch\(error\)\{if\(!signal\.aborted&&!cancelled\)recordOrdinaryBodyFailure\(j,\{stage,page,ordinal,error,expectedDoc:bodyAttemptDoc\}\);throw error;\}/u);
+ assert.match(app,/b\.dataset\.stage=bodyHeld\?'held'/u);
+ assert.match(app,/b\.dataset\.bodyFailure=JSON\.stringify\(bodyFailure\)/u);
+ assert.match(app,/catch\(e\)\{if\(signal\.aborted\|\|cancelled\)throw e;showQueue\(\);\}/u);
+});

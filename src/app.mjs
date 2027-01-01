@@ -17,7 +17,7 @@ import {ordinaryCommittedPageReady,runSharedOrdinaryVisualCompletion,inspectOrdi
 import {resolveOrdinaryArchiveMountRoute,canMountCompletedArchiveBeforeNativeHydration} from './ordinary-archive-mount-route.mjs';
 import {createCurrentOrdinaryArchiveReader,commitCurrentOrdinaryArchiveFrame} from './ordinary-current-archive-reader.mjs';
 import {eligibleFullSopVisualArchive,currentFullSopVisualArchiveFrame,prepareAuthenticatedFullSopArchiveReading} from './sop-current-visual-archive-route.mjs';
-import {ordinaryVisualTerminalSummary,ordinaryEarlyMaterializationHold,earlyArchiveSourceHoldReason,restoreEarlyArchiveOnCurrentParser,createCanonicalPublisherCapture} from './ordinary-terminal-page-capture.mjs';
+import {ordinaryVisualTerminalSummary,ordinaryEarlyMaterializationHold,recordOrdinaryBodyFailure,clearOrdinaryBodyFailure,ordinaryBodyFailureReceipt,ordinaryBodyFailureHold,earlyArchiveSourceHoldReason,restoreEarlyArchiveOnCurrentParser,createCanonicalPublisherCapture} from './ordinary-terminal-page-capture.mjs';
 import {planOrdinaryReviewedGroupSource,pendingOrdinaryReconstructedPrimaryPages,ordinaryReconstructedPrimaryPagesCurrent,selectedOrdinaryReconstructedPending,firstOrdinarySelectedSourcePage,ordinarySelectedPrimaryHeld} from './ordinary-reviewed-group-source-plan.mjs';
 import {captureOrdinaryDraftNativeOwner,captureOrdinarySingleLineDraftNativeOwner,readOrdinaryDraftNativeOwner,bindOrdinaryAdaptiveCoverOperation} from './ordinary-native-draft-owner.mjs';
 import {readNativeRunInCelsiusPhysicalGroup} from './native-run-in-celsius-source.mjs';
@@ -1883,10 +1883,10 @@ function showQueue(){
   for(const j of jobs){
     const li=document.createElement('li');
     const b=document.createElement('button');b.type='button';b.className='doc-tab';b.dataset.job=j.id;b.setAttribute('aria-pressed',String(current===j));
-    const earlyHeld=ordinaryEarlyMaterializationHold(j),ready=Boolean(j.earlyDraft)||!awaitingImages(j)&&(finished(j)||ocrReady(j));
+    const earlyHeld=ordinaryEarlyMaterializationHold(j),bodyHeld=ordinaryBodyFailureHold(j),bodyFailure=ordinaryBodyFailureReceipt(j),ready=Boolean(j.earlyDraft)||!awaitingImages(j)&&(finished(j)||ocrReady(j));
     b.dataset.reviewedTerms=String(j.reviewedTerms?.size??0);
     if(typeof j.bundledDraftCheck==='string'&&/^[a-z-]{1,48}$/.test(j.bundledDraftCheck))b.dataset.bundledDraftCheck=j.bundledDraftCheck;
-    b.dataset.stage=ready?'ready':'pending';b.dataset.processing=j.error?'error':earlyHeld?'source-held':j.opening?'opening':documentWorkActive(j)?'working':ready?'ready':'waiting';
+    b.dataset.stage=bodyHeld?'held':ready?'ready':'pending';b.dataset.processing=j.error?'error':bodyHeld?'body-held':earlyHeld?'source-held':j.opening?'opening':documentWorkActive(j)?'working':ready?'ready':'waiting';
     const recognized=j.doc?.publicManual;
     if(recognized)b.dataset.publicManual=recognized.id;
     if(j.publicResultRevision)b.dataset.publicResult=j.publicResultRevision;
@@ -1894,12 +1894,13 @@ function showQueue(){
     if(j.reviewedAtlas)b.dataset.publicAtlas=String(j.reviewedAtlas.pages.length);
     if(j.reviewedPackCheck)b.dataset.reviewedPackCheck=j.reviewedPackCheck;if(j.bundledDraftCheck)b.dataset.bundledDraftCheck=j.bundledDraftCheck;
     if(j.postBodyAftercare)b.dataset.postBodyAftercare=JSON.stringify(j.postBodyAftercare);
-    if(j.ordinaryVisualPrepare&&j.ordinaryVisualPrepare.doc===j.doc){b.dataset.visualPrepare=j.ordinaryVisualPrepare.state;b.dataset.visualPrepareMs=String(j.ordinaryVisualPrepare.elapsed);}
+    if(bodyFailure){b.dataset.bodyFailure=JSON.stringify(bodyFailure);b.dataset.visualPrepare='body-'+bodyFailure.stage+'-held';}
+    else if(j.ordinaryVisualPrepare&&j.ordinaryVisualPrepare.doc===j.doc){b.dataset.visualPrepare=j.ordinaryVisualPrepare.state;b.dataset.visualPrepareMs=String(j.ordinaryVisualPrepare.elapsed);}
     if(j.doc?.lazyNativeGeometry)b.dataset.nativeHydratedPages=String(j.doc.sections.filter(s=>j.doc.nativePageHydrated(s.p)).length);
     if(j.reviewedPhotoOnly?.size)b.dataset.photoOnly=String(j.reviewedPhotoOnly.size);
     const draft=j.incomplete||j.protected||j.overflow?.length||j.sections.some(s=>s.review)||j.imageSections?.some(keepImageReading);
     const activity=j.error?'無法讀取':earlyHeld?'原稿來源待核對':j.translationError?'待繼續':documentWorkActive(j)?'處理中':awaitingImages(j)?'等待辨識圖片':ready?(draft?'草稿待校對':'譯稿可預覽'):j.doc?.hasEnglish===false?'掃描檔':'等待';
-    b.textContent=j.file.name+' · '+activity+' '+j.sections.length+'/'+(j.doc?.sections.length??j.earlyDraft?.prior.body.length??'?');const visual=ordinaryVisualCompletionStates.get(j);if(visual?.generation?.current()){b.dataset.visualReady=String(visual.frames.size);b.dataset.visualComplete=String(visual.complete.size);b.dataset.visualTotal=String(visual.doc.sections.length);b.dataset.visualPeak=String(visual.peak);b.dataset.visualTerminalPages=JSON.stringify(ordinaryVisualTerminalSummary(j,visual));const last=[...visual.pageEvidence.values()].at(-1);if(last)b.dataset.visualLastPageEvidence=JSON.stringify(last);b.textContent=j.file.name+' · 原位預覽 '+visual.frames.size+'/'+visual.doc.sections.length;}else if(earlyHeld){b.dataset.visualReady='0';b.dataset.visualComplete='0';b.dataset.visualPrepare='archive-source-held';b.dataset.visualTerminalPages=JSON.stringify(earlyHeld);}else if(j.earlyDraft&&!j.doc&&j.retainedPreviewPlan){b.dataset.visualReady='0';b.dataset.visualComplete='0';b.dataset.visualPrepare=j.earlyDraft.materializing?'archive-source-preparing':'archive-source-queued';b.dataset.visualTerminalPages=JSON.stringify({complete:[],held:[],pending:j.retainedPreviewPlan.pages,persistence:{},publisher:{},checkpointPublisher:{}});}if(j.translationError)b.title='尚未完成：'+j.translationError;else if(recognized)b.title='已配對：'+recognized.title;
+    b.textContent=j.file.name+' · '+activity+' '+j.sections.length+'/'+(j.doc?.sections.length??j.earlyDraft?.prior.body.length??'?');const visual=ordinaryVisualCompletionStates.get(j);if(visual?.generation?.current()){b.dataset.visualReady=String(visual.frames.size);b.dataset.visualComplete=String(visual.complete.size);b.dataset.visualTotal=String(visual.doc.sections.length);b.dataset.visualPeak=String(visual.peak);b.dataset.visualTerminalPages=JSON.stringify(ordinaryVisualTerminalSummary(j,visual));const last=[...visual.pageEvidence.values()].at(-1);if(last)b.dataset.visualLastPageEvidence=JSON.stringify(last);b.textContent=j.file.name+' · 原位預覽 '+visual.frames.size+'/'+visual.doc.sections.length;}else if(bodyHeld){b.dataset.visualReady='0';b.dataset.visualComplete='0';b.dataset.visualTerminalPages=JSON.stringify(bodyHeld);}else if(earlyHeld){b.dataset.visualReady='0';b.dataset.visualComplete='0';b.dataset.visualPrepare='archive-source-held';b.dataset.visualTerminalPages=JSON.stringify(earlyHeld);}else if(j.earlyDraft&&!j.doc&&j.retainedPreviewPlan){b.dataset.visualReady='0';b.dataset.visualComplete='0';b.dataset.visualPrepare=j.earlyDraft.materializing?'archive-source-preparing':'archive-source-queued';b.dataset.visualTerminalPages=JSON.stringify({complete:[],held:[],pending:j.retainedPreviewPlan.pages,persistence:{},publisher:{},checkpointPublisher:{}});}if(j.translationError)b.title='尚未完成：'+j.translationError;else if(recognized)b.title='已配對：'+recognized.title;
     b.addEventListener('click',()=>{current=j;redraw();openPdfPreview(j,{automatic:true,background:false});});
     const x=document.createElement('button');x.className='remove';x.type='button';x.setAttribute('aria-label','移除 '+j.file.name);x.disabled=loading||!!running||!!activeBatch;x.textContent='移除';x.onclick=()=>{publicCatalog.forget(j.doc?.sections);jobs=jobs.filter(k=>k!==j);if(current===j)current=jobs[0]??null;redraw();};
     li.append(b,x);buttons.push(li);
@@ -6053,7 +6054,8 @@ async function translateJobs(selection=jobs,{focusPage=0,bodyFigurePrefetch=null
   if(multi||readyFigures)multiBodyTransport=createSharedModelDispatch();
   if(readyFigures)for(const job of selection)readyFigures.notify(job);
   const processDocument=async j=>{
-  delete j.translationError;
+  delete j.translationError;clearOrdinaryBodyFailure(j);
+  const bodyAttemptDoc=j.doc;let bodyStage='body-start',bodyStagePage=j.sections.length+1;
   let extra=null,extraSession,extraUnavailable=multi,ownerModelBatch=null,beforeFreshBodyProvider=null;
   const releaseExtra=()=>{extra?.close();extra=null;extraSession=null;};
   signal.addEventListener('abort',releaseExtra,{once:true});
@@ -6730,7 +6732,7 @@ async function translateJobs(selection=jobs,{focusPage=0,bodyFigurePrefetch=null
         if(!bodyScheduler.current())throw new DOMException('已暫停','AbortError');const entered=bodyScheduler.now();
         const plans=await Promise.all(Array.from({length:count},(_,offset)=>preparePageDraft(first+offset)));
         const input=plans.flatMap((p,index)=>p.units.map(u=>({index,u})));
-        const work=async({index,u},lane)=>{const plan=plans[index],draft=await plan.resolveDraft(u,lane),styled=plan.prepareOfficeStyle?await plan.prepareOfficeStyle(draft,lane):draft;return plan.completeIndependentOwner(styled);};
+        const work=async({index,u},lane)=>{const plan=plans[index],page=first+index+1,ordinal=plan.units.indexOf(u);let stage='owner-resolve';try{const draft=await plan.resolveDraft(u,lane);stage='owner-style';const styled=plan.prepareOfficeStyle?await plan.prepareOfficeStyle(draft,lane):draft;stage='owner-compare';return await plan.completeIndependentOwner(styled);}catch(error){if(!signal.aborted&&!cancelled)recordOrdinaryBodyFailure(j,{stage,page,ordinal,error,expectedDoc:bodyAttemptDoc});throw error;}};
         const vector=typeof __MOZILLA_ENGINE__!=='undefined'&&__MOZILLA_ENGINE__&&!syntheticPublic&&!!j.doc.renderComparison&&plans.every(p=>p.modelBatchCurrent());let result;
         if(vector){const doc=j.doc,owner=ownerModelBatch=createMozillaPageBatch(async rows=>{const engine=await ensureEngine();if(signal.aborted||ownerModelBatch!==owner||j.doc!==doc)throw new DOMException('已暫停','AbortError');const result=await dispatchDocumentModel(()=>engine.translateBatch(rows,{signal}),signal);
           // The same model's vector transport has returned. Service already
@@ -6761,10 +6763,12 @@ async function translateJobs(selection=jobs,{focusPage=0,bodyFigurePrefetch=null
       const relationBarrier=createSelectedPageRelationBarrier({start:relationStart,stop:stopAt,early:earlySelectedRelation,current:relationCurrent,
        prepare:preparePageRelations,retain:(index,plan)=>preparedDocumentRelations.set(index,plan),controller:nativeRelationPreflight?relationScheduler:null,costAt});
       if(nativeRelationPreflight){
+       bodyStage='relation-preflight';bodyStagePage=relationStart+1;
        await relationBarrier.initial();
        if(earlySelectedRelation)beforeFreshBodyProvider=relationBarrier.all;
       }
       for(let i=focus?.start??j.sections.length;i<stopAt;i++){
+        bodyStage='page-prepare';bodyStagePage=i+1;
         if(earlySelectedRelation&&(i>relationStart||j.pageReuse))await relationBarrier.all();
         // Prior page and all paired drafts have safely settled here; never
         // wait for an unready image or interrupt an in-flight body request.
@@ -6892,7 +6896,7 @@ async function translateJobs(selection=jobs,{focusPage=0,bodyFigurePrefetch=null
         if(!multi||current===j)status(j.file.name+'：翻譯第 '+(i+1)+' / '+j.doc.sections.length+' 頁或區塊。');
         if(!reusesAhead.has(i)){
           const allowAhead=(!earlySelectedRelation||relationBarrier.complete())&&canPair(i)&&!j.pageReuse&&i+1<stopAt;
-          await computePageDrafts(i,allowAhead?Math.max(1,draftWidthAt(i)):1);
+          bodyStage='page-draft';await computePageDrafts(i,allowAhead?Math.max(1,draftWidthAt(i)):1);
         }
         let evidence=reusesAhead.get(i);reusesAhead.delete(i);
         const speculative=evidence.guarded;
@@ -6914,7 +6918,7 @@ async function translateJobs(selection=jobs,{focusPage=0,bodyFigurePrefetch=null
         const associationDoc=evidence.association?.doc,associationRevision=evidence.association?.revision,associationToken=evidence.association?.token;
         const currentAssociation=()=>j.doc===associationDoc&&associationDoc.sections[i]===s&&evidence.association.section===s&&!signal.aborted&&!cancelled&&pageSourceContextCurrent(associationToken,associationDoc,s.p,coverageRevision(j));
         if((j.doc.renderComparison&&alternateDocumentContext&&!associationToken)||(associationToken&&!currentAssociation()))throw Error('譯文關聯來源或詞庫已變動，請重新處理此頁。');
-        const drafts=evidence.drafts;
+        bodyStage='page-commit';const drafts=evidence.drafts;
         if(earlySelectedRelation&&i===relationStart&&!relationBarrier.complete()){
           const selectedCurrent=()=>relationCurrent()&&j===current&&nativeSelectionEpoch===selectedRelationEpoch&&!j.previewWasOpened&&!j.pageReuse&&!previewPageWaitingForImages(j,1)&&!!associationToken&&currentAssociation();
           const context=maintenanceRenderingContext(j.doc,i,chamberScopeFor(j),documentMaintenance,j.cassetteFeedContext,j.automaticScope);
@@ -7132,10 +7136,10 @@ async function translateJobs(selection=jobs,{focusPage=0,bodyFigurePrefetch=null
         await new Promise(r=>setTimeout(r,0));
         }finally{stopNativeBodyWarm();}
       }
-  }finally{signal.removeEventListener('abort',releaseExtra);releaseExtra();bodyWorkOwners.delete(j);readyFigures?.notify(j);if(running===j)running=bodyWorkOwners.values().next().value??null;clearPendingRawCanonicalCards(j);showQueue();setButtons();scheduleOrdinaryVisualCompletion(j);}
+  }catch(error){if(!signal.aborted&&!cancelled&&j.doc===bodyAttemptDoc){recordOrdinaryBodyFailure(j,{stage:bodyStage,page:bodyStagePage,error,expectedDoc:bodyAttemptDoc});j.translationError=typeof error?.message==='string'&&error.message?error.message:'正文處理未完成';}throw error;}finally{signal.removeEventListener('abort',releaseExtra);releaseExtra();bodyWorkOwners.delete(j);readyFigures?.notify(j);if(running===j)running=bodyWorkOwners.values().next().value??null;clearPendingRawCanonicalCards(j);showQueue();setButtons();scheduleOrdinaryVisualCompletion(j);}
   };
   try{
-    if(multi)await runDocumentWork(pending,{...documentResourceOptions(pending),signal,externalActive:()=>({count:ordinaryVisualActiveResources.count+earlyImageWorkResources.count,bytes:ordinaryVisualActiveResources.bytes+earlyImageWorkResources.bytes}),work:async job=>{try{await processDocument(job);}catch(e){if(signal.aborted||cancelled)throw e;job.translationError=e.message;showQueue();}}});
+    if(multi)await runDocumentWork(pending,{...documentResourceOptions(pending),signal,externalActive:()=>({count:ordinaryVisualActiveResources.count+earlyImageWorkResources.count,bytes:ordinaryVisualActiveResources.bytes+earlyImageWorkResources.bytes}),work:async job=>{try{await processDocument(job);}catch(e){if(signal.aborted||cancelled)throw e;showQueue();}}});
     else if(focusPage)return await processDocument(pending[0]);
     else for(const j of pending)await processDocument(j);
     if(one&&pending.some(j=>!finished(j))){status('已完成一頁／區塊。可以存工作快照，或按開始繼續翻下一頁。');return;}
