@@ -65,7 +65,7 @@ const row=registry.find(r=>r.id===docId);need(row,'fixed document');
 const fixtureRoot=await realpath(path.join(root,'fixtures')),fixture=path.join(fixtureRoot,docId+'.pdf'),st=await lstat(fixture),input=await readFile(fixture);
 need(st.isFile()&&!st.isSymbolicLink()&&await realpath(fixture)===fixture&&input.length===row.bytes&&H(input)===row.sha256,'exact original fixture');
 const isRasterHeading=lane.startsWith('raster-arizona-');
-const scopedArchive=await readScopedVerifiedOrdinaryArchive({lane,sha:row.sha256,bytes:row.bytes,pages:row.pages});
+const scopedArchive=await readScopedVerifiedOrdinaryArchive({lane,sha:row.sha256,bytes:row.bytes,pages:row.pages,authenticatedSop:isSop});
 const fo17Archive=await readCurrentFo17OrdinaryArchive({lane,sha:row.sha256,bytes:row.bytes,pages:row.pages});
 const oxsArchive=oxsOrdinaryArchiveLane(lane,row.sha256)?await readCurrentOxsArchive({sha:row.sha256,bytes:row.bytes,pages:row.pages}):null;
 const rasterArchive=currentCompleteRasterArchiveLane(lane,row.sha256)?await readCurrentCompleteRasterArchive({sha:row.sha256,bytes:row.bytes,pages:row.pages}):null;
