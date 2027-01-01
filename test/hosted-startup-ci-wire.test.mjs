@@ -18,7 +18,11 @@ test('required public technical CI runs hosted startup recovery on the same prev
  assert.equal((shared.match(/await stagePages\(/gu)??[]).length,1);
  assert.match(shared,/stagePages\(resolve\('dist\/維修手冊_離線翻譯.html'\),out,process.env.GITHUB_SHA/u);
  assert.match(shared,/await exerciseHostedNativeLazy[\s\S]*?await browser.close\(\);browser=null;server.closeAllConnections\(\);await new Promise\(r=>server.close\(r\)\);\s*await exerciseHostedStartup\(\{stage:out,original:join\(root,'fixtures','foamtec-02.pdf'\),port:hostedPort,focusedOnly:true,skipEager:true\}\)/u);
- assert.match(shared,/await exerciseHostedStartup[\s\S]*?await rm\(tmp,/u);
+ // The production smoke now registers cleanup before the operation so a
+ // teardown error cannot replace the first failing hosted browser stage.
+ // Confirm the exact staging directory remains covered by the same wrapper.
+ assert.match(shared,/import \{runTestWithCleanup\} from '\.\/test-primary-failure-cleanup\.mjs'/u);
+ assert.match(shared,/await runTestWithCleanup\(\{stage:\(\)=>stage,cleanups:\[[\s\S]*?\['shared-frame-temp-cleanup',\(\)=>rm\(tmp,\{recursive:true,force:true\}\)\]\s*\],run:async\(\)=>\{[\s\S]*?await exerciseHostedStartup\(/u);
  assert.doesNotMatch(startup,/await stagePages\(|npm run build/u);
  assert.match(startup,/failNextApp[\s\S]*?writeHead\(503\)[\s\S]*?files.length\),1[\s\S]*?attempts,2/u);
  assert.match(startup,/getPageCount\(\)[\s\S]*?immutable known frame is reused on warm reload/u);
