@@ -566,8 +566,8 @@ function deliveredAdaptiveOwnerSignature(cover,page){
  try{
   if(cover==null)return Object.freeze([]);
   if(cover.page!==page||!currentDamagedPreviewCover(cover))return null;
-  const rows=cover.rows??[],local=cover.localMultilineRows??[];
-  if(!Array.isArray(rows)||!Array.isArray(local))return null;
+  const rows=cover.rows??[],local=cover.localMultilineRows??[],supplemental=cover.supplementalGroups??[];
+  if(!Array.isArray(rows)||!Array.isArray(local)||!Array.isArray(supplemental))return null;
   const result=[];
   const append=(r,mode)=>{
    if(!r||!Number.isSafeInteger(r.ordinal)||r.ordinal<0||typeof r.source!=='string'||typeof r.target!=='string')return false;
@@ -576,7 +576,15 @@ function deliveredAdaptiveOwnerSignature(cover,page){
    const role=r.recoveredRunIn?'recovered':r.reviewedCompletePair?'reviewed-pair':r.group?'group':r.mark||r.primaryReading?'primary':r.ordinaryDraftOwner?'ordinary':'row';
    result.push(JSON.stringify([mode,r.ordinal,r.source,r.target,role,group]));return true;
   };
-  if(rows.some(r=>!append(r,'adaptive'))||local.some(r=>typeof r.current!=='function'||!r.current()||!append(r,'local'))||!currentDamagedPreviewCover(cover))return null;
+  if(rows.some(r=>!append(r,'adaptive'))||local.some(r=>typeof r.current!=='function'||!r.current()||!append(r,'local')))return null;
+  // The complete source-owned supplement is offered directly to the same
+  // painter, not through adaptive rows. A frame captured before this group
+  // existed must not be reused just because other owner descriptors match.
+  for(const r of supplemental){
+   if(typeof r?.current!=='function'||!r.current()||!Array.isArray(r.ordinals)||!r.ordinals.length||new Set(r.ordinals).size!==r.ordinals.length||r.ordinals.some(n=>!Number.isSafeInteger(n)||n<0)||typeof r.source!=='string'||typeof r.target!=='string')return null;
+   result.push(JSON.stringify(['supplemental',r.ordinals[0],r.source,r.target,'group',r.ordinals]));
+  }
+  if(!currentDamagedPreviewCover(cover))return null;
   return Object.freeze([...new Set(result)].sort());
  }catch{return null;}
 }

@@ -1031,3 +1031,19 @@ test('terminal preview hold cannot block an independently verified existing curr
  assert.deepEqual(reused.frames.map(x=>x.page),[1,2,3]);assert.deepEqual(rendered,[1,3]);
  rendered=[];opens=0;assert.equal(await collectVisualDraftFramesInOrder({...args,reuse:()=>null}),null);assert.equal(opens,0);assert.deepEqual(rendered,[]);
 });
+
+test('new current supplemental whole owner cannot reuse previous visual frame missing its actual group paint',async()=>{
+ const scope=await import('../src/pdf-preview-scope.mjs'),{createCanvas}=await import('@napi-rs/canvas');
+ const allocate=()=>Array.from({length:2},()=>{const c=createCanvas(24,16);c.toBlob=cb=>cb(new Blob([c.toBuffer('image/png')],{type:'image/png'}));return c;});
+ const units=['Safety: keep hands away','Report problems immediately.'].map(orig=>({orig,text:orig,tr:null})),section={p:1,view:{viewBox:[0,0,24,16],rotation:0},units},body={lines:units.map(u=>u.orig),result:units.map(u=>u.orig),unresolved:[true,true]};
+ const source=body.lines.join(' '),target='安全：雙手遠離。發生問題立即通報。';let calls=0,live=true;
+ const doc={fileDigest:'8'.repeat(64),sections:[section],openVisualDraftPageWorker(){return {close:async()=>{},async exportPage(_p,_notes,_repairs,canvases,control){calls++;for(const c of canvases){const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,24,16);g.fillStyle='#000';g.fillRect(1,1,6,2);g.fillRect(1,9,6,2);}const group=control.nativeOrdinaryAdaptiveCover?.supplementalGroups?.[0],placements=[];
+ if(group){const g=canvases[1].getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,24,16);g.fillStyle='#000';g.fillRect(2,3,10,2);g.fillRect(2,11,9,2);placements.push({rowId:0,memberOrdinals:[0,1],wholeNativeGroup:true,source,translation:group.target,boxes:[[0,0,14,6],[0,8,14,14]]});}
+ return {direct:true,blob:null,nativeRegion:{width:24,height:16,rows:units.map((u,rowId)=>({rowId,source:u.orig,boxes:[[0,rowId*8,14,rowId*8+6]]})),placements,protectedPaint:[]}};}};}};
+ const job={doc,sections:[body],imageSections:[],repairs:[],glossary:'g'},base={job,page:1,allocate,figureRevision:()=>['g'],current:()=>true};
+ const old=await scope.captureBackgroundPdfVisualPage(base);assert.ok(old?.current());assert.equal(calls,1);
+ const cover={page:1,rows:[],localMultilineRows:[],supplementalGroups:[{ordinals:[0,1],source,target,current:()=>live}],current:()=>true};
+ assert.equal(scope.readBackgroundPdfVisualPage(job,1,{expectedCover:cover}),null,'old frame was never offered the whole supplemental group');
+ const next=await scope.captureBackgroundPdfVisualPage({...base,cover});assert.ok(next?.current());assert.equal(calls,2);assert.notEqual(next.pngSHA,old.pngSHA);assert.equal(scope.readBackgroundPdfVisualPage(job,1,{expectedCover:cover}),next);
+ const changed={...cover,supplementalGroups:[{...cover.supplementalGroups[0],target:'其他譯文'}]};assert.equal(scope.readBackgroundPdfVisualPage(job,1,{expectedCover:changed}),null);live=false;assert.equal(scope.readBackgroundPdfVisualPage(job,1,{expectedCover:cover}),null);
+});
