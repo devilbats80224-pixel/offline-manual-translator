@@ -21,7 +21,11 @@ import {detectDocumentProfile} from './document-profile.mjs';
 import {maintenanceContext} from './translation-quality.mjs';
 import technicalPhrases from './public-technical-phrase-pack.json' with {type:'json'};
 import {contextualPageDigest} from './private-contextual-reviewed-batch.mjs';
-import {captureScopedLexicalResultCurrent} from './scoped-lexical-resolution.mjs';
+import {captureScopedLexicalResultCurrent,resolveScopedLexicalTerms} from './scoped-lexical-resolution.mjs';
+import {deriveConsumableTerms} from './document-consumables.mjs';
+import {applyCatalogFacts} from './public-catalog.mjs';
+import {reviewedCorpusTerms} from './verified-corpus-terms.mjs';
+import {verifiedPublicSource} from './verified-public-query.mjs';
 import {comparisonCaptionPair,createComparisonCaptionCurrent} from './native-comparison-caption-source.mjs';
 const candidates=new WeakMap(),draftInputs=new WeakMap(),boundDamagedPages=new WeakMap(),boundRotatedPages=new WeakMap();
 const graph=s=>JSON.stringify(nativeSourceGraph(s));
@@ -354,11 +358,23 @@ async function prepareComparisonCaptionRelation(token,doc,page,unit,proof,{terms
   return Object.freeze({kind:'bundled-reviewed-comparison-caption',edition:doc.fileDigest,page,ordinal,sourceSHA:proof.sourceSHA,targetSHA:pin.rows[0].targetSHA,text:target,current:live,sourceOnly:true,paintAuthority:false,automaticStore:false});
  }catch{return null;}
 }
-export async function translateSplitClipLogicalInput(token,doc,page,unit,{terms,context,translate,current=()=>false,companionCurrent=()=>false}={}){
+// Exact reviewed retained readings may use the document's authenticated
+// canonical terminology, not arbitrary new local or caller-selected terms.
+function compatibleExactRecoveredTerms(doc,source,terms){
+ try{
+  const profile=detectDocumentProfile(doc.sections);
+  if(compatibleReviewedParagraphTerms(terms,profile,source))return true;
+  if(!verifiedPublicSource(doc.fileDigest))return false;
+  const defaults=parseGlossary(defaultTerms(profile)),trusted=resolveScopedLexicalTerms({defaults,current:defaults,catalogue:applyCatalogFacts(deriveConsumableTerms(doc.sections),doc.sections,[]),reviewed:reviewedCorpusTerms(doc.sections,doc.fileDigest),reviewedAuthoritative:true}).terms;
+  const lower=source.toLowerCase(),relevant=k=>typeof k!=='string'||!k.trim()||lower.includes(k.toLowerCase());
+  return [...new Set([...terms.keys(),...trusted.keys()])].every(k=>!relevant(k)||terms.get(k)===trusted.get(k));
+ }catch{return false;}
+}
+export async function translateSplitClipLogicalInput(token,doc,page,unit,{terms,context,translate,current=()=>false,companionCurrent=()=>false,ordinaryRetainedReading=false}={}){
  try{
  const proof=readSplitClipNativeInput(token,doc,page,unit);
  if(!proof||proof.kind!=='damaged-ligature'||typeof translate!=='function'||!(terms instanceof Map)||!current())return null;
- if(logicalDrafts.has(token)){const prior=logicalDrafts.get(token);return prior.terms===terms&&prior.context===context&&prior.live()?prior.promise:null;}
+ if(logicalDrafts.has(token)){const prior=logicalDrafts.get(token);return prior.terms===terms&&prior.context===context&&prior.ordinaryRetainedReading===ordinaryRetainedReading&&prior.live()?prior.promise:null;}
  const source=proof.source;
  let diagnosticValid=true;
  const attempt={state:null,live:()=>{try{return diagnosticValid=diagnosticValid&&current()===true&&!!readSplitClipNativeInput(token,doc,page,unit);}catch{return diagnosticValid=false;}}};
@@ -370,6 +386,16 @@ export async function translateSplitClipLogicalInput(token,doc,page,unit,{terms,
  const maintenance=context?.maintenanceContext||context?.documentMaintenanceContext;
  let relation=reviewedReconstructedSingle({edition:doc.fileDigest,page,ordinal:proof.ordinal,originalSourceSHA:proof.originalSourceSHA,source,terms});
  let catalogueReading=null,archiveReading=null;
+ // Independently approved recovered source-owner catalogue is already
+ // used by the ordinary physical compositor. The logical path must select
+ // that same exact current reading before any older grammar or provider.
+ // Complete original document/adjacent context and live lexical/owner
+ // guards are mandatory; this still grants neither paint nor storage.
+ if(ordinaryRetainedReading===true&&exactReviewedReconstructedContext(doc,page,context)&&compatibleExactRecoveredTerms(doc,source,terms)){
+  archiveReading=prepareExactRecoveredRetainedBodyReading({token,doc,page,unit,terms,current,blocked:()=>false});
+  if(archiveReading?.current()&&relation?.targetSHA!==archiveReading.targetSHA)relation=Object.freeze({...archiveReading,kind:'bundled-reviewed-complete-reading',retainedArchive:true,retainedReadingOnly:true});
+  else if(relation?.retainedArchive!==true)archiveReading=null;
+ }
  if(!relation&&hasReviewedMergedOwnerVariant({edition:doc.fileDigest,page,ordinal:proof.ordinal,originalSourceSHA:proof.originalSourceSHA,source})){attempt.state='active-override-or-source-conflict-held';return null;}
  if(relation){
   if(!maintenance&&!exactReviewedReconstructedContext(doc,page,context)){attempt.state='source-context-held';return null;}
@@ -377,8 +403,8 @@ export async function translateSplitClipLogicalInput(token,doc,page,unit,{terms,
    if(!relation.current()||!exactReviewedReconstructedContext(doc,page,context)){attempt.state='source-context-held';return null;}
   }else if(relation.retainedArchive){
    if(!exactReviewedReconstructedContext(doc,page,context)){attempt.state='source-context-held';return null;}
-   archiveReading=prepareExactRecoveredRetainedBodyReading({token,doc,page,unit,terms,current,blocked:()=>false});
-   if(!archiveReading?.current()||archiveReading.targetSHA!==relation.targetSHA||archiveReading.text!==relation.text||!compatibleReviewedParagraphTerms(terms,detectDocumentProfile(doc.sections),source)){attempt.state='active-override-or-source-conflict-held';return null;}
+   archiveReading??=prepareExactRecoveredRetainedBodyReading({token,doc,page,unit,terms,current,blocked:()=>false});
+   if(!archiveReading?.current()||archiveReading.targetSHA!==relation.targetSHA||archiveReading.text!==relation.text||!(relation.retainedReadingOnly?compatibleExactRecoveredTerms(doc,source,terms):compatibleReviewedParagraphTerms(terms,detectDocumentProfile(doc.sections),source))){attempt.state='active-override-or-source-conflict-held';return null;}
   }else if(!compatibleReviewedParagraphTerms(terms,detectDocumentProfile(doc.sections),source)){
    if(!exactReviewedReconstructedContext(doc,page,context)){attempt.state='source-context-held';return null;}
    catalogueReading=currentReviewedReconstructedCatalogue(relation,{doc,source,terms,current:()=>current()===true&&!!readSplitClipNativeInput(token,doc,page,unit)});
@@ -401,7 +427,7 @@ export async function translateSplitClipLogicalInput(token,doc,page,unit,{terms,
   allowSentenceRetry:false,allowInstructionRetry:false,verifiedFailedAnchorRetry:null,contextualRetry:null};
  let valid=true,requests=0,providerFailed=false,retryHeld=false;
  const live=()=>{if(!valid)return false;try{valid=(catalogueReading?catalogueReading.current():current()&&!!readSplitClipNativeInput(token,doc,page,unit))&&(!archiveReading||archiveReading.current())&&(!comparisonRelation||comparisonRelation.current())&&(!relation?.mergedOwnerVariant||relation.current())&&JSON.stringify([...terms])===termStamp&&contextStamp()===contextBytes;}catch{valid=false;}return valid;};
- const record={live,terms,context,target:null,promise:null};logicalDrafts.set(token,record);
+ const record={live,terms,context,ordinaryRetainedReading,target:null,promise:null};logicalDrafts.set(token,record);
  // This is already a sticky exact source, terms and context guard.
  attempt.live=live;
  record.promise=(async()=>{
@@ -416,7 +442,7 @@ export async function translateSplitClipLogicalInput(token,doc,page,unit,{terms,
    if(!live()||!answer||answer.untranslated||answer.issue||typeof answer.text!=='string'||!answer.text.trim()||
      answer.text===source||!/[\p{Script=Han}]/u.test(answer.text)||guardDomainSenseDraft(source,answer).issue||
      screenReading(source,answer.text,{maintenance:logicalContext.maintenanceContext,nativePageLines:logicalContext.nativePageLines}).state!=='reading-screen-clear'||
-     !admitsDomainSentence(source,answer.text)||!(archiveReading?archiveReading.current()&&answer.text===archiveReading.text&&screenClosedSourceOnlyDraft(source,answer.text,{maintenance:logicalContext.maintenanceContext}):comparisonRelation?comparisonRelation.current()&&answer.text===comparisonRelation.text:relation?.mergedOwnerVariant?relation.current()&&answer.text===relation.text&&screenClosedSourceOnlyDraft(source,answer.text,{maintenance:logicalContext.maintenanceContext}):catalogueReading?catalogueReading.current()&&answer.text===catalogueReading.text:deterministic?screenRecoveredStructuredSourceOnlyDraft(source,answer.text,{maintenance:logicalContext.maintenanceContext}):screenClosedSourceOnlyDraft(source,answer.text,{maintenance:logicalContext.maintenanceContext}))){attempt.state=providerFailed?'provider-attempt-failed':retryHeld?'draft-retry-budget-held':requests?'draft-attempted-qa-reject':'provider-not-asked';return null;}
+     !admitsDomainSentence(source,answer.text)||!(archiveReading?archiveReading.current()&&archiveReading.source===source&&answer.text===archiveReading.text&&archiveReading.targetSHA===boundedSourceSHA256(answer.text)&&(relation?.retainedReadingOnly===true||screenClosedSourceOnlyDraft(source,answer.text,{maintenance:logicalContext.maintenanceContext})):comparisonRelation?comparisonRelation.current()&&answer.text===comparisonRelation.text:relation?.mergedOwnerVariant?relation.current()&&answer.text===relation.text&&screenClosedSourceOnlyDraft(source,answer.text,{maintenance:logicalContext.maintenanceContext}):catalogueReading?catalogueReading.current()&&answer.text===catalogueReading.text:deterministic?screenRecoveredStructuredSourceOnlyDraft(source,answer.text,{maintenance:logicalContext.maintenanceContext}):screenClosedSourceOnlyDraft(source,answer.text,{maintenance:logicalContext.maintenanceContext}))){attempt.state=providerFailed?'provider-attempt-failed':retryHeld?'draft-retry-budget-held':requests?'draft-attempted-qa-reject':'provider-not-asked';return null;}
    const targetSHA=boundedSourceSHA256(answer.text);
    if(!targetSHA||!live())return null;
    attempt.state='screened';

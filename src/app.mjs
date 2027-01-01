@@ -6452,7 +6452,7 @@ async function translateJobs(selection=jobs,{focusPage=0,bodyFigurePrefetch=null
              if(!logicalOwner.current())throw Error('原始字形來源或用語已變更。');
             }
             if(permitted&&!logicalOwner){
-             await translateSplitClipLogicalInput(token,coverageDoc,s.p,u,{terms,context:renderContext,current:()=>splitClipCurrent()&&!batchOverridden(u)&&!sourceConflictFor(reading.source,catalog,terms)&&findScopedCorrection(correctionSnapshot,scope,reading.source)===null&&findScopedCorrection(correctionSnapshot,exactScope,reading.source)===null,
+             await translateSplitClipLogicalInput(token,coverageDoc,s.p,u,{terms,context:renderContext,ordinaryRetainedReading:!fullSopOffline&&!syntheticPublic&&!__LITE__,current:()=>splitClipCurrent()&&!batchOverridden(u)&&!sourceConflictFor(reading.source,catalog,terms)&&findScopedCorrection(correctionSnapshot,scope,reading.source)===null&&findScopedCorrection(correctionSnapshot,exactScope,reading.source)===null,
                companionCurrent:mate=>splitClipCurrent()&&s.units.includes(mate)&&!batchOverridden(mate)&&findScopedCorrection(correctionSnapshot,scope,mate.orig)===null&&findScopedCorrection(correctionSnapshot,exactScope,mate.orig)===null,
                translate:(text,reason,logicalContext)=>translateDraft(text,lane,requestMeta('body',logicalContext,token,reason))});
              if(!splitClipCurrent())throw Error('原始字形來源或用語已變更。');

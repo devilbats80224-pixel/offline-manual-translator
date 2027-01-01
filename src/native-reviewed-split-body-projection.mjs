@@ -71,14 +71,14 @@ function prepareReviewedSplitProjection({doc,body,records,terms,current,blocked}
     proofReader=()=>rowOK(r.ordinal)&&!blocked(u,u.orig)&&!blocked(u,p.source)&&draft.sourceSHA===sourceSHA&&readSplitClipLogicalDraft(r.token,doc,page,u)===draft;
    }
    const first=memberProofs[0].ordinal-1,intent=captureReviewedReconstructedTermIntent(terms,source);
-   if(associationOnly&&draft?.reviewedRelation?.kind==='bundled-reviewed-comparison-caption'||!intent||!validRelation(draft,doc,page,first,sourceSHA)||sha(source)!==sourceSHA||memberProofs.some(m=>refs.filter(q=>q.page===page&&q.ordinal===m.ordinal-1).length!==1))continue;
+   if(associationOnly&&(draft?.reviewedRelation?.kind==='bundled-reviewed-comparison-caption'||draft?.reviewedRelation?.retainedReadingOnly===true)||!intent||!validRelation(draft,doc,page,first,sourceSHA)||sha(source)!==sourceSHA||memberProofs.some(m=>refs.filter(q=>q.page===page&&q.ordinal===m.ordinal-1).length!==1))continue;
    for(const m of memberProofs)seen.add(m.ordinal-1);
-   selected.push({key,memberProofs:Object.freeze(memberProofs.map(Object.freeze)),source,sourceSHA,targetSHA:draft.targetSHA,text:draft.text,intent,proofReader});
+   selected.push({key,memberProofs:Object.freeze(memberProofs.map(Object.freeze)),source,sourceSHA,targetSHA:draft.targetSHA,text:draft.text,retainedReadingOnly:draft.reviewedRelation?.retainedReadingOnly===true,intent,proofReader});
   }
   if(!selected.length||!basic()||!current()||!basic())return null;
   const result=raw.slice(),groups=[];
   for(const r of selected){result[r.memberProofs[0].ordinal-1]=r.text;for(const m of r.memberProofs.slice(1))result[m.ordinal-1]='';
-   groups.push(Object.freeze({kind:'reviewed-damaged-logical-reading',members:r.memberProofs,sourceSHA:r.sourceSHA,targetSHA:r.targetSHA}));}
+   groups.push(Object.freeze({kind:'reviewed-damaged-logical-reading',members:r.memberProofs,sourceSHA:r.sourceSHA,targetSHA:r.targetSHA,...(r.retainedReadingOnly?{retainedReadingOnly:true}:{})}));}
   let valid=true;const live=()=>{if(!valid)return false;try{
    const global=structural()&&current()===true&&structural();
    let all=true;
