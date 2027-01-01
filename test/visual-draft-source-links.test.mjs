@@ -71,3 +71,20 @@ test('actual verified Utah archive TOC and inline internal links relocate only t
  }
  assert.deepEqual(rp.map(x=>x.node.Annots()?.size()??0),[12,9,2,2,0,0,0]);
 });
+
+test('Arizona exact archived translated TOC and split inline internal links preserve original direct destinations',async()=>{
+ const {default:packs}=await import('../src/public-draft-result-pack.json',{with:{type:'json'}}),{default:pins}=await import('../src/current-reviewed-archive-link-placements.json',{with:{type:'json'}}),{readEarlyBundledDraft,readBundledCompletedVisualFrame}=await import('../src/reviewed-results-pack.mjs'),{PDFRef}=await import('pdf-lib');
+ const pack=packs.find(p=>p.id==='kla-arizona-p15'),prior=readEarlyBundledDraft({sha:pack.rawSHA,bytes:pack.rawBytes,recipe:pack.recipe});assert.ok(prior);
+ const records=pins.filter(p=>p.edition===pack.rawSHA);assert.deepEqual(records.map(p=>p.links.length),[10,2,9,2,2]);
+ const doc=await PDFDocument.create();for(let i=0;i<8;i++)doc.addPage([612,792]);
+ for(const p of records){
+  const page=doc.getPage(p.page-1),receipt=await readBundledCompletedVisualFrame(prior,p.page,{current:()=>true});assert.ok(receipt?.current());
+  const refs=p.links.map(l=>{const ref=PDFRef.of(Number(l.sourceId.slice(0,-1)),0),d=l.destination;doc.context.assign(ref,doc.context.obj({Subtype:'Link',Rect:l.sourceRect,Dest:[doc.getPage(d.page-1).ref,N(d.mode),...d.args],F:4}));return ref;});page.node.set(N('Annots'),doc.context.obj(refs));
+  const frame={page:p.page,sourceSHA:pack.rawSHA,width:612,height:792,rotation:0,canvasWidth:receipt.width,canvasHeight:receipt.height,originalPNG:receipt.before,originalPNGSHA:receipt.beforeSHA,png:receipt.after,pngSHA:receipt.afterSHA,rows:receipt.rows,current:receipt.current};
+  const plan=planVisualDraftSourceLinks({sourcePage:page,frame,current:receipt.current});assert.equal(plan?.length,p.links.length);
+  for(let i=0;i<plan.length;i++){assert.deepEqual(plan[i].destination,p.links[i].destination);const [l,t,r,b]=p.links[i].targetPixelBox;assert.deepEqual(plan[i].targetRect,[l/928*612,(1-b/1200)*792,r/928*612,(1-t/1200)*792]);}
+  const first=doc.context.lookup(refs[0],PDFDict),dest=first.lookup(N('Dest'));const old=dest.get(0);dest.set(0,doc.getPage((p.links[0].destination.page)%8).ref);assert.equal(planVisualDraftSourceLinks({sourcePage:page,frame,current:receipt.current}),null);dest.set(0,old);
+  assert.equal(planVisualDraftSourceLinks({sourcePage:page,frame:{...frame,rows:frame.rows.filter(r=>r.rowId!==p.links[0].rowId)},current:receipt.current}),null);
+  assert.equal(planVisualDraftSourceLinks({sourcePage:page,frame,current:()=>false}),null);
+ }
+});
