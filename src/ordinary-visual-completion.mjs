@@ -13,6 +13,7 @@ import {hasCurrentReviewedCameraLiteralReading} from './retrospective-photo-read
 import {nativeItemOwnershipForPage} from './native-item-ownership.mjs';
 import {boundedSourceSHA256 as sourceHash} from './bounded-source-sha.mjs';
 import {ordinaryExactGraphicFragmentCoverage} from './exact-graphic-fragment-intake.mjs';
+import {currentApprovedSeparateWholeVisualReading} from './ordinary-complete-supplement-source.mjs';
 // Scheduling only: snapshots and current source custody are supplied by the
 // independent page renderer. No translation, paint, or native Save authority.
 export async function runOrdinaryVisualCompletion({pages,controller,costAt,capture,current,onPage}={}){
@@ -359,7 +360,7 @@ export function inspectOrdinaryVisualPage({page,frame,body,image,nativeSection,e
   for(const g of required){
    if(!g.current()||!Array.isArray(g.ordinals)||g.source!==g.ordinals.map(n=>body.lines[n]).join(' '))continue;
    const rows=(frame?.rows??[]).filter(r=>r.source===g.source&&r.translation===g.target&&JSON.stringify(r.memberOrdinals)===JSON.stringify(g.ordinals)&&physicalBoxes(r.boxes));
-   if(rows.length!==1){blocks.bodyReadingHeld=[...new Set([...blocks.bodyReadingHeld,...g.ordinals])];blocks.bodyRequiredReadingCorrections=[...new Set([...blocks.bodyRequiredReadingCorrections,...g.ordinals])];}
+   if(rows.length!==1&&!currentApprovedSeparateWholeVisualReading(g,{body,frameRows:frame?.rows,nativeSection})){blocks.bodyReadingHeld=[...new Set([...blocks.bodyReadingHeld,...g.ordinals])];blocks.bodyRequiredReadingCorrections=[...new Set([...blocks.bodyRequiredReadingCorrections,...g.ordinals])];}
   }
   const evidence=visualEvidenceFromBlocks(page,frame,body,image,elapsedMs,Array.isArray(stages)?stages:[],retainedReading,blocks);
   const valid=current(),complete=valid&&frame.partial!==true&&Array.isArray(frame.rows)&&Array.isArray(frame.overflow)&&completeVisualBlocks(blocks);

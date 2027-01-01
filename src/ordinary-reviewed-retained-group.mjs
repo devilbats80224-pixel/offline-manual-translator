@@ -138,6 +138,18 @@ for(const p of packs)for(const [pageIndex,body] of p.body.entries()){
 }
 const issued=new WeakSet();
 export const isOrdinaryReviewedRetainedGroupClaim=r=>issued.has(r)&&r.current()===true;
+// Only the independently published exact corrected member vector may
+// retain its original two native lines as one complete semantic meaning.
+// This is not true of arbitrary independently translated fragments.
+export function readApprovedWholeCorrectionSeparateTargets(r){
+ try{
+  if(!isOrdinaryReviewedRetainedGroupClaim(r))return null;
+  const c=approvedWholeCorrections.get(r.edition+':'+r.page);
+  if(!c||c.source!==r.source.join(' ')||c.target!==r.targetLines.join('')||!same(c.rows.map(x=>x.ordinal),r.ordinals)||!same(c.rows.map(x=>x.target),r.priorTargets)||c.target!==c.rows.map(x=>x.target).join(''))return null;
+  return Object.freeze(c.rows.map(x=>x.target));
+ }catch{return null;}
+}
+
 export function readOrdinaryReviewedRetainedGroupClaims({doc,section,body,terms,current,blocked=()=>false,installedGroups=[]}={}){
  try{
   if(current?.()!==true||doc.sections[section.p-1]!==section||!Array.isArray(body?.lines)||!Array.isArray(body.result)||!(terms instanceof Map))return [];

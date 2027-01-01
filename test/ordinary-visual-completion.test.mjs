@@ -130,6 +130,12 @@ test('a source-qualified required whole caption with already translated fragment
  const target='圖 13：以去離子水沾濕 HT4754 UltraSOLV® 無塵清潔海綿。',g={ordinals:[0,1],source:body.lines.join(' '),target,requiredWholeReading:true,current:()=>true};
  const frame={page:1,current:()=>true,overflow:[],layout:[],rows:body.lines.map((source,i)=>({rowId:i,source,translation:body.result[i],boxes:[[1,i*20+1,20,i*20+20]]}))};
  const held=inspectOrdinaryVisualPage({page:1,frame,body,image,requiredWholeGroups:[g]});assert.equal(held.complete,false);assert.deepEqual(held.evidence.bodyRequiredReadingCorrections,[0,1]);
+ // Even an equal concatenated target is insufficient when the caller
+ // provides a synthetic group rather than the live native/approved
+ // corrected member custody.
+ const equalBody={...body,result:['圖 13：以去離子水沾濕 HT4754',' UltraSOLV® 無塵清潔海綿。']},equalFrame={...frame,rows:frame.rows.map((r,i)=>({...r,translation:equalBody.result[i]}))};
+ assert.equal(equalBody.result.join(''),target);assert.deepEqual(inspectOrdinaryVisualPage({page:1,frame:equalFrame,body:equalBody,image,requiredWholeGroups:[g]}).evidence.bodyRequiredReadingCorrections,[0,1]);
+
  const placed={...frame,rows:[{rowId:0,source:g.source,translation:target,memberOrdinals:[0,1],boxes:[[1,1,40,40]]}]};
  assert.deepEqual(inspectOrdinaryVisualPage({page:1,frame:placed,body:{...body,result:[target,'']},image,requiredWholeGroups:[g]}).evidence.bodyRequiredReadingCorrections,[]);
 });

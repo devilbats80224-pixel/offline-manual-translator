@@ -9,7 +9,7 @@ import {getDocument,OPS,VerbosityLevel} from 'pdfjs-dist/legacy/build/pdf.mjs';
 import {extractNativePdfPageText} from '../src/native-page-text.mjs';
 import {bindNativeItemOwnershipDocument} from '../src/native-item-ownership.mjs';
 import {prepareApprovedWholeNativeCorrectionMembers} from '../src/ordinary-reviewed-retained-group.mjs';
-import {currentOrdinaryCompleteSupplementGroups} from '../src/ordinary-complete-supplement-source.mjs';
+import {currentOrdinaryCompleteSupplementGroups,currentApprovedSeparateWholeVisualReading} from '../src/ordinary-complete-supplement-source.mjs';
 import packs from '../src/public-draft-result-pack.json' with {type:'json'};
 import {prepareAcceptedNativeBodyPage,readAcceptedPageAssociation,readPositiveApprovedSense,acceptedReviewedContextualSeedsForPage} from '../src/reviewed-accepted-page-associations.mjs';
 import {prepareBundledHistoricalDraftPage} from '../src/public-historical-draft-reading.mjs';
@@ -64,6 +64,13 @@ export async function verifyCurrentAcceptedNativeOwnerPriority(root){
   const corrected=prepareApprovedWholeNativeCorrectionMembers(args);assert.equal(corrected.size,2);const target=ids.map(n=>corrected.get(s.units[n])?.text).join('');assert.equal(target,'7.2.5 進行平均量測時，可將每條游標線拆分為兩條，分別量測每組兩條游標線之間的平均高度。');assert.ok([...corrected.values()].every(r=>r.current()&&r.sourceOnly&&!r.paintAuthority&&!r.saveAuthority));
   const original=packs.find(p=>p.rawSHA===cursorEdition).body[page-1],body={label:original.label,lines:s.units.map(u=>u.orig),result:original.result.slice(),review:false,caution:false};for(const n of ids){body.result[n]=corrected.get(s.units[n]).text;s.units[n].put(body.result[n]);}
   const group=currentOrdinaryCompleteSupplementGroups({...args,body}).find(g=>g.ordinals.join()==='17,18');assert.ok(group?.current()&&group.requiredWholeReading);assert.equal(group.target,target);
+  // Actual frozen 2ada provisional row placements; exact current raw source
+  // receipt and the independently approved complete correction permit this
+  // existing readable two-line result, not an arbitrary group row count.
+  const visualRows=ids.map((n,i)=>({rowId:n,source:body.lines[n],translation:body.result[n],memberOrdinals:[n],boxes:[i===0?[109,449,849,471]:[169,470,588,492]]})),viewArgs={body,nativeSection:s,frameRows:visualRows};
+  assert.equal(currentApprovedSeparateWholeVisualReading(group,viewArgs),true);
+  for(const bad of [visualRows.slice(0,1),[...visualRows,visualRows[0]],visualRows.map((r,i)=>({...r,boxes:visualRows[1-i].boxes})),visualRows.map((r,i)=>i?{...r,translation:'錯譯'}:r)])assert.equal(currentApprovedSeparateWholeVisualReading(group,{...viewArgs,frameRows:bad}),false);
+  assert.equal(currentApprovedSeparateWholeVisualReading({...group},viewArgs),false,'a caller-created group cannot supply private current native membership');
   assert.equal(prepareApprovedWholeNativeCorrectionMembers({...args,blocked:u=>u===s.units[18]}).size,0);
   const changed=new Map(terms);Object.defineProperty(changed,'userKeys',{value:new Set(['cursor'])});assert.equal(prepareApprovedWholeNativeCorrectionMembers({...args,terms:changed}).size,0);
   s.units[18].orig=s.units[18].text='different member';assert.equal(corrected.get(s.units[17]).current(),false);assert.equal(group.current(),false);

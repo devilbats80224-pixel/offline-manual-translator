@@ -14,7 +14,7 @@ import {boundedSourceSHA256 as sha} from './bounded-source-sha.mjs';
 import localCatalogue from './public-local-native-group-reading.json' with {type:'json'};
 import {readExactLocalNativeGroup} from './local-native-group-reading.mjs';
 import {printedNumericInvariant} from './printed-literal-policy.mjs';
-import {readOrdinaryReviewedRetainedGroupClaims,isOrdinaryReviewedRetainedGroupClaim,captureCompactBodyUnresolved} from './ordinary-reviewed-retained-group.mjs';
+import {readOrdinaryReviewedRetainedGroupClaims,isOrdinaryReviewedRetainedGroupClaim,captureCompactBodyUnresolved,readApprovedWholeCorrectionSeparateTargets} from './ordinary-reviewed-retained-group.mjs';
 const termSnapshot=terms=>terms instanceof Map?JSON.stringify([[...terms],[...terms.userKeys??[]]]):null;
 const sourceHasUserKey=(source,terms)=>terms?.userKeys instanceof Set&&[...terms.userKeys].some(k=>typeof k==='string'&&k.trim()&&source.toLowerCase().includes(k.trim().toLowerCase()));
 const localAuthority=new WeakMap(),issuedCompleteGroupSets=new WeakMap();
@@ -61,10 +61,31 @@ function currentLocalCompleteSupplementGroups({doc,section,body,terms,current,bl
    let valid=true;
    const live=()=>{try{return valid=valid&&current()===true&&status.current(ids)&&local.current()&&(!degree||degree.current())&&doc.sections[section.p-1]===section&&doc.fileDigest===g.edition&&termSnapshot(terms)===stamp&&!sourceHasUserKey(whole,terms)&&ids.every((n,i)=>section.units[n]===units[i]&&!blocked(units[i])&&body.lines[n]===sources[i]&&same([body.result[n],status.at(n),units[i].tr],values[i])&&receipts[i].current());}catch{return valid=false;}};
    if(!live())continue;
-   const out=Object.freeze({ordinals:ids,source:whole,target,current:live,localVisualOnly:true,requiredWholeReading:g.requiredWholeReading===true});localAuthority.set(out,Object.freeze({memberships:receipts,owners,layout:g.layout,targetLines:local.targetLines,sourceLiteralWitness:g.sourceLiteralWitness??null,qaSource:degree?.qaSource,current:live}));groups.push(out);
+   const out=Object.freeze({ordinals:ids,source:whole,target,current:live,localVisualOnly:true,requiredWholeReading:g.requiredWholeReading===true});localAuthority.set(out,Object.freeze({memberships:receipts,owners,layout:g.layout,targetLines:local.targetLines,approvedSeparateTargets:readApprovedWholeCorrectionSeparateTargets(g),section,sourceLiteralWitness:g.sourceLiteralWitness??null,qaSource:degree?.qaSource,current:live}));groups.push(out);
   }
   return Object.freeze(groups);
  }catch{return [];}
+}
+
+// Check only live native owners and the exact reviewed whole correction
+// decomposition. Existing physical individual rows can certify the complete
+// reading without moving text to a forced synthetic group box.
+export function currentApprovedSeparateWholeVisualReading(g,{body,frameRows,nativeSection}={}){
+ try{
+  const proof=localAuthority.get(g),targets=proof?.approvedSeparateTargets,ids=g?.ordinals;
+  if(!proof||!proof.current()||!Array.isArray(targets)||targets.length!==ids.length||nativeSection!==proof.section||!Array.isArray(frameRows)||!Array.isArray(body?.lines)||!Array.isArray(body.result)||ids.map(n=>body.lines[n]).join(' ')!==g.source||targets.join('')!==g.target||ids.some((n,i)=>body.unresolved?.[n]||body.result[n]!==targets[i]||nativeSection.units[n]?.orig!==body.lines[n]||!proof.memberships[i].current()))return false;
+  const owners=frameRows.filter(r=>ids.includes(r.rowId)||r.memberOrdinals?.some(n=>ids.includes(n)));
+  if(owners.length!==ids.length)return false;
+  const physical=b=>Array.isArray(b)&&b.length===4&&b.every(Number.isFinite)&&b[0]<b[2]&&b[1]<b[3];
+  const rows=ids.map((n,i)=>owners.find(r=>r.rowId===n&&same(r.memberOrdinals??[r.rowId],[n])&&r.source===body.lines[n]&&r.translation===targets[i]&&Array.isArray(r.boxes)&&r.boxes.length&&r.boxes.every(physical)));
+  if(rows.some(r=>!r))return false;
+  // The independently corrected vector is a horizontal native paragraph
+  // in source reading order: each physical member's first visible band must
+  // advance, rather than be detached/reversed or share another owner.
+  const top=r=>Math.min(...r.boxes.map(b=>b[1]));
+  if(rows.some((r,i)=>i&&top(r)<=top(rows[i-1])))return false;
+  return proof.current()&&g.current();
+ }catch{return false;}
 }
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b),normal=s=>s.normalize('NFC').replace(/\s/gu,'');
 const freeze=a=>Object.freeze(a.slice()),receipts=new WeakMap();
