@@ -5,7 +5,8 @@ import * as source from '../src/ordinary-reviewed-group-source-plan.mjs';
 import {retainedPreviewPagePlan} from '../src/ordinary-retained-preview-plan.mjs';
 test('exact Fo18 p5 targeted resume accepts verified p1 but must not preflight it when its archive is unavailable or grant native Save',async()=>{
  const p=packs.find(x=>x.id==='foamtec-18'),prior=readEarlyBundledDraft({sha:p.rawSHA,bytes:p.rawBytes,recipe:p.recipe});
- assert.ok(prior);assert.deepEqual(prior.completedFramePages,[1,2,3,5]);assert.equal(prior.paintAuthority,false);assert.equal(prior.automaticStore,false);
+ assert.ok(prior);assert.deepEqual(prior.completedFramePages,Array.from({length:p.pages},(_,i)=>i+1));assert.equal(prior.paintAuthority,false);assert.equal(prior.automaticStore,false);
+ const currentPage4=await readBundledCompletedVisualFrame(prior,4,{current:()=>true});assert.ok(currentPage4?.current(),'new independently accepted p4 archive is actually readable');assert.equal(currentPage4.paintAuthority,false);assert.equal(currentPage4.saveAuthority,false);
  const doc={fileDigest:p.rawSHA,sections:p.nativeSkeleton,lazyNativeGeometry:true};
  const frame=await readBundledCompletedVisualFrame(prior,1,{current:()=>true});assert.ok(frame?.current());assert.equal(frame.paintAuthority,false);assert.equal(frame.saveAuthority,false);assert.equal(frame.automaticStore,false);
  assert.deepEqual(source.pendingOrdinaryReconstructedPrimaryPages({doc,prior,archiveCurrent:page=>prior.completedFramePages.includes(page)}),[],'verified current p1 needs no redundant preflight');

@@ -23,7 +23,13 @@ const editions=Object.freeze({
  'raster-yale-ordinary':{sha:'74d40a3588a7d5680a89357920155c187bb904dede174113593b8ba2abbe0a7c',body:[22,21,24,21,22,16,42,11],image:[1,6,38,4,2,21,7,26],search:[22,27,62,25,24,37,41,37],graphic:[0,6,38,4,2,21,0,26],owners:[2,5,4,9,8,5,10,3]},
  'raster-arizona-ordinary':{sha:'762f9b40602d95fa60be69bd7094c1480b1be0c69bebaa07485eb61db71a16d3',body:[18,5,37,34,43,26,14,18],image:[1,1,1,1,1,45,77,12],search:[18,5,37,34,43,71,91,30],graphic:[0,0,0,0,0,45,77,12],owners:[1,0,0,1,0,3,2,1]}
 });
-export function currentCompleteRasterArchiveLane(lane,sha){return editions[lane]?.sha===sha;}
+export function currentCompleteRasterArchiveLane(lane,sha){
+ // The exact same independently reviewed source archive is returned by both
+ // entry points. The browser still exercises the actual SOP handshake and
+ // every current frame/Save separately; legacy figure labels are observations.
+ const key=typeof lane==='string'&&lane.endsWith('-sop')?lane.replace(/-sop$/u,'-ordinary'):lane;
+ return editions[key]?.sha===sha;
+}
 const total=a=>a.reduce((n,x)=>n+x,0);
 const sources=[...s1.entries,...s2.entries,...s3.entries];
 export async function readCurrentCompleteRasterArchive({sha,bytes,pages}){
