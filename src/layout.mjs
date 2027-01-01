@@ -131,6 +131,7 @@ import {hasExactGraphicFragmentPage,hasCurrentExactGraphicFragmentReading,prepar
 import {narrowGraphicHorizontalMargin,refineGraphicPaperEdge} from './graphic-edge-owner.mjs';
 import {rasterBounds,namedUprightRasterPlacements,sameUprightRasterPlacement,namedOrthogonalRasterPlacements,sameEmbeddedImagePlacement,embeddedOwnerPaintWindow,embeddedRasterOmission,hitsRaster,verifiedBlankAdvance,verifiedRightBlankFence,verifiedSourceFenceBlockers,nearCaptionSlot,sameRgba,captureSourceTextGeometry,ocrTextBox,previewTextBox} from './pdf-image-bounds.mjs';
 import {pdfRepairRegion,matchingOcrRepair} from './region-repair.mjs';
+import {countedSupplyTailVacantRight,countedSupplyFullTailPlacement} from './native-counted-supply-tail-placement.mjs';
 import {compactPdfHeading,compactVerifiedCountedBomDisplay,preferredVerifiedDiamondRow,preferredVerifiedUltraSolvRow,detectVendorWordmark,findCaptionSpace,vendorWordmarkCaption} from './supply-labels.mjs';
 import {imageTextCandidates,projectNativeOverlap,planImageCrops,prepareMaskedOwnerGap,maskedOwnerGapFrame,acceptMaskedOwnerGapRows,appendMaskedOwnerGapLabels,prepareUncoveredImageContinuation,currentOwnerContinuationRows,bindOwnerContinuationRecord,planSuspectCrops,projectOcrRows,originalImageSourceCropFrame,partialOwnerSourceCropFrame,distinctPartialOwnerRows,planHeldImageLabelConfirmation,takeConfirmedImageLabel,bindHeldConfirmationRecord,stickyHeldConfirmationCurrent,continuousGraphicStripAreas,graphicFragmentContextAreas,wholePageGraphicFragmentPlan,takeWholePageGraphicFragmentObservation,groupedGraphicOcrObservations,heldGraphicStripSpan} from './ocr-coverage.mjs';
 import {sourceGraphicInventory,sourceCoverageCensus,graphicSourceBinding,currentGraphicInventory} from './source-graphic-inventory.mjs';
@@ -4851,20 +4852,43 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
               // in the original PDF, painting only the adjoining description.
               if(left!==null&&left>box.x&&box.x+box.w-left>20){
                 const inkBox={...box,x:left,w:box.x+box.w-left,styleRuns:box.styleRuns.slice(part.run)};
-                const cw=Math.ceil((inkBox.w+.4)*scale),ch=Math.ceil(inkBox.h*1.12*scale);
-                const style=await styleAt(inkBox,cw,ch,scale,null);
+                const baseCw=Math.ceil((inkBox.w+.4)*scale),ch=Math.ceil(inkBox.h*1.12*scale);
+                const tailRect=width=>({x:left,y:box.y-box.h*.22,width:width/scale,height:ch/scale});
+                const fullOrdinary=backgroundOrdinaryVisual&&direct&&!explicitSave&&!basePreviewOnly&&!genericPageToken&&canvasViewport?.rotation===0&&!!nativeRegion&&!!directCanvases?.[0];
+                const source=t.orig,translation=t.tr,boxValues=[box.x,box.y,box.w,box.h],live=()=>pendingCurrent()&&!artwork.stopped()&&s.units[rowId]===t&&t.orig===source&&t.tr===translation&&t.boxes.length===1&&t.boxes[0]===box&&[box.x,box.y,box.w,box.h].every((v,i)=>v===boxValues[i]);
+                const crop=(ctx,[l,z,r,b])=>l>=0&&z>=0&&r<=ctx.canvas.width&&b<=ctx.canvas.height&&r>l&&b>z?ctx.getImageData(l,z,r-l,b-z).data:null;
+                let cw=baseCw,readOriginal,readCurrent,fullTailCurrent=false;
+                if(fullOrdinary&&live()){
+                  const original=directCanvases[0].getContext('2d'),before=pixelBox(tailRect(baseCw));
+                  readOriginal=q=>crop(original,q);readCurrent=q=>crop(target,q);
+                  annotationBoxes??=(await readOriginalDisplayAnnotations()).map(a=>a.rect).filter(a=>a?.length===4);
+                  const hardSource=[...photoRegions,...committedCaptions,...stampedRegions,...annotationBoxes,...vectorMarks.map(m=>m.box),...s.units.filter(u=>u!==t).flatMap(u=>u.boxes.map(b=>[b.x,b.y-b.h*.22,b.x+b.w,b.y+b.h]))];
+                  const hard=hardSource.every(q=>Array.isArray(q)&&q.length===4&&q.every(Number.isFinite))?hardSource.map(q=>physical(q)).filter(q=>q[2]>q[0]&&q[3]>q[1]):null;
+                  const right=countedSupplyTailVacantRight({box:before,limit:target.canvas.width,protectedBoxes:hard,readOriginal,readCurrent});
+                  if(right!==null&&right>before[2]){
+                    cw=Math.max(baseCw,Math.floor((canvasViewport.convertToPdfPoint(right,before[1])[0]-left)*scale));
+                    while(cw>baseCw&&pixelBox(tailRect(cw))[2]>right)cw--;
+                  }
+                }
+                if(fullOrdinary&&readOriginal&&readCurrent&&live()){const r=pixelBox(tailRect(cw)),a=readOriginal(r),b=readCurrent(r);fullTailCurrent=Boolean(a&&b&&a.length===b.length&&!a.some((v,i)=>v!==b[i]));}
+                const style=await styleAt(inkBox,baseCw,ch,scale,null);
                 if(style){
                   const short=compactPdfHeading(t.orig,t.tr)?.slice(part.prefix.length).trim();
                   let chosen;
                   const fit=(text,preferredOnly=false)=>fitLargestMeasuredRatio(q=>{
-                    m.font=styleFont(box.h*q,style);const w=m.measureText(text).width;
-                    return w>0&&w<=cw-.8?{ratio:q}:null;
+                    m.font=styleFont(box.h*q,style);const metric=m.measureText(text),w=metric.width;
+                    const inside=!fullOrdinary||Number.isFinite(metric.actualBoundingBoxAscent)&&Number.isFinite(metric.actualBoundingBoxDescent)&&metric.actualBoundingBoxAscent<=ch*.79&&metric.actualBoundingBoxDescent<=ch*.21;
+                    return inside&&w>0&&w<=cw-.8?{ratio:q}:null;
                   },{preferredOnly})?.ratio;
-                  const best=fit(part.description,true);
-                  const compact=short?fit(short,true):null;
-                  if(compact&&(best===undefined||compact-best>=.19))chosen=[short,compact];
-                  else if(best)chosen=[part.description,best];
-                  else if(!chosen){const ratio=fit(part.description);if(ratio)chosen=[part.description,ratio];}
+                  if(fullOrdinary){
+                    const ratio=fullTailCurrent&&live()?fit(part.description):null;if(ratio)chosen=[part.description,ratio];
+                  }else{
+                    const best=fit(part.description,true);
+                    const compact=short?fit(short,true):null;
+                    if(compact&&(best===undefined||compact-best>=.19))chosen=[short,compact];
+                    else if(best)chosen=[part.description,best];
+                    else if(!chosen){const ratio=fit(part.description);if(ratio)chosen=[part.description,ratio];}
+                  }
                   // A shortened legacy tail must not occupy the same exact
                   // ordinary mixed-SKU owner before its full source-bound
                   // painter. Strict/native Save and all nonverified owners
@@ -4885,10 +4909,16 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
                   if(chosen){
                     c.width=cw;c.height=ch;
                     const g=c.getContext('2d');
-                    g.drawImage(style.background,style.left,style.top,style.width,style.height,0,0,cw,ch);
+                    if(cw>baseCw){g.fillStyle='#fff';g.fillRect(0,0,cw,ch);}
+                    g.drawImage(style.background,style.left,style.top,style.width,style.height,0,0,baseCw,ch);
                     g.font=styleFont(box.h*chosen[1],style);g.fillStyle=style.ink;g.textBaseline='alphabetic';
                     g.fillText(chosen[0],.2,ch*.79);
-                    if(await stamp(c,{x:left,y:box.y-box.h*.22,width:cw/scale,height:ch/scale})){
+                    if(await stamp(c,tailRect(cw))){
+                      if(fullOrdinary&&fullTailCurrent&&live()){
+                        const tailBox=pixelBox(tailRect(cw)),prefixLeft=pixelBox({...tailRect(cw),x:box.x})[0],prefixBox=[prefixLeft,tailBox[1],tailBox[0],tailBox[3]];
+                        const boxes=countedSupplyFullTailPlacement({source,target:translation,prefix:part.prefix,description:part.description,painted:chosen[0],prefixBox,tailBox,readOriginal,readCurrent,current:live});
+                        if(boxes)nativeRegion.placements.push({rowId,source,translation,boxes,previewOnly:true,saveVerified:false});
+                      }
                       layout.push({page:s.p,state:'decoration-aligned',kind:'consumable',source:t.orig,translation:t.tr,identifier:part.code,anchor:{x:left,y:box.y}});
                       continue;
                     }
