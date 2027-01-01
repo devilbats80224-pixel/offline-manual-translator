@@ -3,6 +3,7 @@
 import {rasterBounds,namedOrthogonalRasterPlacements} from './pdf-image-bounds.mjs';
 import {rotatedOrdinaryRawDisplayRect} from './ordinary-rotated-preview-source.mjs';
 import {adjacentWordmarkDimensions,bindAdjacentWordmarkArtwork,planAdjacentWordmarkCaption,planAdjacentWordmarkWrappedCaption,readAdjacentRawImageIdentity,readExactIndexedAdjacentImageIdentity} from './reviewed-adjacent-wordmark.mjs';
+import {verifyReviewedUISourceAsset} from './ordinary-reviewed-ui-source-visual.mjs';
 import {readFreshReviewedGraphicNotes} from './fresh-reviewed-graphic-source.mjs';
 import {adjacentProductLabelDimensions,bindAdjacentProductLabelArtwork} from './reviewed-adjacent-product-label.mjs';
 import labelPins from './reviewed-adjacent-graphic-label-pins.json' with {type:'json'};
@@ -111,12 +112,24 @@ export function planMeasuredReviewedSourceNotes({proof,occupied,pageBounds,measu
   }return proof.current()?best:null;
  }catch{return null;}
 }
+// Exact current decoded opaque artwork is format-independent. The source
+// edition, resource occurrence and geometry have already been bound by the
+// private fresh-source reading lease; independently require both decoded
+// hashes and current original reference before allowing adjacent ink.
+export async function verifyFreshSourceNoteDecodedOwner({group,placement,rawImage,raster,current,createCanvas}={}){
+ try{
+  if(group?.decodedOpaque!==true||group.assetSHA!==group.rgbaSHA||!current?.()||group.operatorIndex!==placement?.operatorIndex||placement.width!==group.width||placement.height!==group.height||!valid(group.anchor)||!valid(placement.anchor)||!group.anchor.every((v,i)=>Math.abs(v-placement.anchor[i])<=.0001)||!Array.isArray(raster)||raster.filter(q=>valid(q)&&q.every((v,i)=>Math.abs(v-group.anchor[i])<=.0001)).length!==1||String(rawImage?.ref)!==String(group.ref))return null;
+  const decoded=await verifyReviewedUISourceAsset(group,rawImage,createCanvas);
+  if(!decoded||!current()||decoded.some((v,i)=>i%4===3&&v!==255))return null;
+  return Object.freeze({anchor:group.anchor,operatorIndex:group.operatorIndex,width:group.width,height:group.height,assetSHA:group.rgbaSHA,sourceOnly:true,paintAuthority:false,saveAuthority:false});
+ }catch{return null;}
+}
 export function prepareOrdinaryFreshSourceNotesVisual(args={}){
  const reviewed=readFreshReviewedGraphicNotes(args.reading,{doc:args.doc,page:args.page?.pageNumber});
  const group=reviewed?.groups.find(g=>g.operatorIndex===args.operatorIndex);
  if(!group||!reviewed.current())return null;
  const exact=()=>reviewed.current()&&args.current()===true;
- return prepareOrdinaryAdjacentArtworkVisual({...args,current:exact},{name:'product',dimensions:(w,h)=>w===group.width&&h===group.height,ownerMatch:p=>p.operatorIndex===group.operatorIndex,plan:planMeasuredReviewedSourceNotes,bind:async input=>{
+ return prepareOrdinaryAdjacentArtworkVisual({...args,current:exact},{name:'product',freshSourceNotes:true,dimensions:(w,h)=>w===group.width&&h===group.height,ownerMatch:p=>p.operatorIndex===group.operatorIndex,plan:planMeasuredReviewedSourceNotes,bind:async input=>{
   try{
    const p=input.placement,near=(a,b)=>a.length===4&&b.length===4&&a.every((v,i)=>Math.abs(v-b[i])<=.0001);
    if(!exact()||p.operatorIndex!==group.operatorIndex||(!group.indexedProof||input.rawImage?.ref!=null)&&String(input.rawImage?.ref)!==String(group.ref)||!near(p.anchor,group.anchor))return null;
@@ -124,7 +137,8 @@ export function prepareOrdinaryFreshSourceNotesVisual(args={}){
    // then authenticate its actual referenced image/operator membership.
    let digest=sourceDigests.get(input.source);if(!digest){digest=crypto.subtle.digest('SHA-256',input.source).then(b=>Array.from(new Uint8Array(b),x=>x.toString(16).padStart(2,'0')).join(''));sourceDigests.set(input.source,digest);}
    if(await digest!==reviewed.edition||!exact())return null;
-   const raw=group.indexedProof?await readExactIndexedAdjacentImageIdentity({...input,indexedProof:group.indexedProof}):await readAdjacentRawImageIdentity(input);if(!raw||!exact())return null;
+   const decoded=group.decodedOpaque===true?await verifyFreshSourceNoteDecodedOwner({...input,group,current:exact,createCanvas:args.createCanvas}):null;
+   const raw=decoded??(group.indexedProof?await readExactIndexedAdjacentImageIdentity({...input,indexedProof:group.indexedProof}):await readAdjacentRawImageIdentity(input));if(!raw||!exact())return null;
    // The optional local source label crop was independently reviewed against
    // this exact original asset and reading. Use it only as an alignment
    // hint after the full original/raw image identity has been authenticated.
@@ -173,7 +187,7 @@ async function prepareOrdinaryAdjacentArtworkVisual({source,page,list,OPS,viewpo
   const displayRows=fit.lines??fit.rows.map(r=>({...r,text:r.translation}));for(const [i,row]of displayRows.entries()){const m=g.measureText(row.text);g.fillStyle=row.ink;g.fillText(row.text,w/2,h*(i+.5)/displayRows.length+(m.actualBoundingBoxAscent-m.actualBoundingBoxDescent)/2);}
   const mask=g.getImageData(0,0,w,h).data,out=host.createImageData(w,h),ink=composeAdjacentArtworkInk({prior:prior.data,original:original.data,mask,out:out.data,width:w,height:h,lines:displayRows.length});
   if(ink.held)return hold(ink.held);const counts=ink.counts;
-  if(counts.some(n=>n<20)||!proof.current())return hold('target-ink');
+  if(counts.some(n=>policy.freshSourceNotes?n<=0:n<20)||!proof.current())return hold('target-ink');
   let committed=false;const expected=out.data.slice(),live=()=>proof.current()&&same(orig.getImageData(q[0],q[1],w,h).data,original.data)&&same(host.getImageData(q[0],q[1],w,h).data,committed?expected:prior.data);
   const commit=()=>{if(committed||!live())return false;host.putImageData(out,q[0],q[1]);committed=true;if(!live()){host.putImageData(prior,q[0],q[1]);return false;}return true;};
   note('prepared');return {box:q,sourceAnchor:project(proof.anchor,viewport),rows:fit.rows,counts,commit,current:live,sourceOnly:true,previewOnly:true,saveAuthority:false};
