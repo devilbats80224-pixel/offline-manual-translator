@@ -1,6 +1,6 @@
 import {bindAdaptiveTransparentTargetClip} from './pdf-native-display-replacement.mjs';
 import {prepareNativeVectorRenderedSupport,nativeProtectedVectorTargetCurrent,captureNativeVectorHostDelta,observeNativeVectorHostMismatch} from './native-vector-optical-protection.mjs';
-import {readRecoveredAuthoredInkPolicy,recoveredAuthoredTargetRunsCurrent} from './pdf-adaptive-paragraph-style.mjs';
+import {readRecoveredAuthoredInkPolicy,readRecoveredAuthoredInkPolicyAtContinuation,recoveredAuthoredTargetRunsCurrent} from './pdf-adaptive-paragraph-style.mjs';
 import {prepareNativeProtectedNeighborSupport,readNativeProtectedNeighborInkScopes,readNativeProtectedNeighborEnvelopeScopes,nativeProtectedNeighborTargetCurrent,nativeProtectedNeighborHostDeltaCurrent} from './native-protected-neighbor-optical.mjs';
 import {proveRecoveredOverlappingSourceRows} from './native-recovered-overlap-optical.mjs';
 import {readStableBodyCarryData} from './pdf-preview-scope.mjs';
@@ -10,7 +10,8 @@ import {readStableBodyCarryData} from './pdf-preview-scope.mjs';
 import {planAdaptivePdfParagraph,prepareAdaptiveParagraphVacancy,prepareAdaptiveParagraphPixelOccupancy,prepareAdaptiveClippedPixelOccupancy,proveAdaptiveParagraphFramesStreaming,deriveAdaptiveParagraphBackdrop,clipAdaptivePreviewFrame,deriveAdaptiveRecordedSourceScopes,deriveAdaptiveMeasuredSourceScopes,deriveRecoveredRecordedSourceScopes} from './pdf-paragraph-reflow.mjs';
 import {paintDisplayNativeCjkCandidate,appendDisplayScopedPageCarriers,appendNativeLogicalRoleImageOperators,scopedCjkGlyphCoverage} from './pdf-native-chinese-carrier.mjs';
 import {encodeNativeUniformPalettePng} from './native-uniform-palette-png.mjs';
-import {captureOrdinaryAdaptiveSourceBytes,readAdaptiveParagraphSource} from './native-ordinary-primary-adaptive-source.mjs';
+import {captureOrdinaryAdaptiveSourceBytes,readAdaptiveParagraphSource,recoveredCarrierIssuedSourceCurrent} from './native-ordinary-primary-adaptive-source.mjs';
+import {bindRecoveredAuthoredCurrentContinuation} from './native-adaptive-authored-font.mjs';
 import {PDFDocument} from 'pdf-lib';
 import {readReviewedSingletonPageAtScale,readReviewedSingletonHostPageAtScale,readReviewedVisiblePreviewPageAtScale,readReviewedVisiblePreviewFrameGeometry,readAdaptiveAuthoredSourcePageAtScale,readRetainedAdaptiveAuthoredSourcePageAtScale,releaseRetainedAdaptiveAuthoredReadback,prepareAdaptiveAuthoredSourceFilterSession,prepareAdaptiveOpticalTargetImageSession,prepareAdaptiveDirectGlyphLayerRenderSession,prepareReviewedSingletonHostRasterContext} from './pdf-native-display-replacement.mjs';
 import {mergeReviewedDamagedPreviewPixels} from './native-reviewed-damaged-host.mjs';
@@ -36,14 +37,20 @@ const font='"PingFang TC","Microsoft JhengHei","Noto Sans CJK TC",sans-serif';
 // selectable carrier rows may differ from both source and optical row count.
 // Pure row rasterization: no full source or derivative PDF is opened.
 // The optional alpha plane is a visual sample only, never paint authority.
-const adaptiveRasterCanvasCustody=new WeakMap();
+const adaptiveRasterCanvasCustody=new WeakMap(),recoveredCarrierCurrentContinuations=new WeakSet();
 export async function rasterizeAdaptiveStyledRows({rows,createCanvas,current,encodePNG=true,captureAlpha=false,authoredInkPolicy=null,authoredTargetPlan=null}){
  try{
   if(!Array.isArray(rows)||!rows.length||rows.length>24||!scopedCjkGlyphCoverage(createCanvas)||!current())return null;
   const policy=authoredInkPolicy?readRecoveredAuthoredInkPolicy(authoredInkPolicy,rows.map(r=>r.localized).join('')):null;if(authoredInkPolicy&&!policy||policy&&captureAlpha)return null;
   if(policy){
    if(!authoredTargetPlan?.complete||!Object.isFrozen(authoredTargetPlan)||!Object.isFrozen(authoredTargetPlan.lines)||authoredTargetPlan.lines.length!==rows.length||authoredTargetPlan.lines.some((l,i)=>!same([l.scope,l.text,{x:l.x,y:l.y,size:l.size},l.runs],[rows[i].box,rows[i].localized,rows[i].placement,rows[i].runs]))||authoredTargetPlan.lines.map(r=>r.text).join('')!==policy.target||!recoveredAuthoredTargetRunsCurrent(authoredInkPolicy,policy.target,authoredTargetPlan.lines.flatMap(r=>r.runs)))return null;
-   const ownerCurrent=current;rows=authoredTargetPlan.lines.map(l=>Object.freeze({box:l.scope,localized:l.text,placement:Object.freeze({x:l.x,y:l.y,size:l.size}),runs:l.runs}));current=()=>!!readRecoveredAuthoredInkPolicy(authoredInkPolicy,policy.target)&&ownerCurrent()===true&&!!readRecoveredAuthoredInkPolicy(authoredInkPolicy,policy.target);
+   const ownerCurrent=current;rows=authoredTargetPlan.lines.map(l=>Object.freeze({box:l.scope,localized:l.text,placement:Object.freeze({x:l.x,y:l.y,size:l.size}),runs:l.runs}));current=()=>{
+    if(recoveredCarrierCurrentContinuations.has(ownerCurrent)){
+     const next=readRecoveredAuthoredInkPolicyAtContinuation(authoredInkPolicy,policy.target,ownerCurrent);
+     if(next!==undefined)return next===policy;
+    }
+    return !!readRecoveredAuthoredInkPolicy(authoredInkPolicy,policy.target)&&ownerCurrent()===true&&!!readRecoveredAuthoredInkPolicy(authoredInkPolicy,policy.target);
+   };
   }
   const allowed=ink=>policy?policy.palette.includes(ink):ink==='#000000';
   const out=[],selectableRows=[],opticalTiles=[],actualTiles=[],pngs=[],used=new WeakSet();let selectablePossible=true;
@@ -236,6 +243,11 @@ export function bindAdaptiveCarrierSourceCurrent({source,sourceLease,sourceProof
   const immutable=keys.every(k=>{const d=Object.getOwnPropertyDescriptor(sourceProof,k);return !d||Object.hasOwn(d,'value')&&frozenMetadata(d.value);});
   const shape=()=>JSON.stringify(keys.map(k=>ownData(sourceProof,k))),stamp=immutable?null:shape();
   const fixed=()=>sourceLease.current()===true&&equalReviewedFixedBytes(source,originalBytes)&&ownData(sourceProof,'cleanPdf')===cleanPdf&&ownData(sourceProof,'cleanGraphWitness')===cleanGraphWitness&&equalReviewedFixedBytes(cleanPdf,cleanBytes)&&ownData(sourceProof,'current')===ownerCurrent&&(immutable||shape()===stamp);
+  const issuedCurrent=immutable?recoveredCarrierIssuedSourceCurrent(sourceProof):null;
+  if(issuedCurrent){
+   const continuation=bindRecoveredAuthoredCurrentContinuation(issuedCurrent,()=>!signal?.aborted&&recoveredCarrierIssuedSourceCurrent(sourceProof)===issuedCurrent&&fixed());
+   if(continuation){recoveredCarrierCurrentContinuations.add(continuation);return continuation;}
+  }
   let valid=true;return ()=>{try{return valid=valid&&!signal?.aborted&&fixed()&&ownerCurrent()===true&&!signal?.aborted&&fixed();}catch{return valid=false;}};
  }catch{return null;}
 }

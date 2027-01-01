@@ -126,7 +126,7 @@ export function mergeAdaptiveUnderlineStyles({source,target,plan,marks,shows,onR
 // Unknown translated emphasis uses that member's real base style, never
 // leaves the correct target English or invents a different foreground.
 import {projectNativeRunInCelsiusStyleRuns} from './native-run-in-celsius-source.mjs';
-import {readAdaptiveRecoveredAuthoredColorRoles,adaptiveRecoveredAuthoredRolesShareCurrent,readAdaptiveUniformAuthoredColorRoles,readAdaptiveExactAuthoredColorRoles} from './native-adaptive-authored-font.mjs';
+import {readAdaptiveRecoveredAuthoredColorRoles,adaptiveRecoveredAuthoredRolesShareCurrent,readAdaptiveRecoveredAuthoredRolesAtContinuation,readAdaptiveUniformAuthoredColorRoles,readAdaptiveExactAuthoredColorRoles} from './native-adaptive-authored-font.mjs';
 const recoveredInkPolicies=new WeakMap(),uniformInkPolicies=new WeakMap(),literalInkPolicies=new WeakMap();
 const inkRGB=s=>typeof s==='string'&&/^#[0-9a-f]{6}$/iu.test(s)?s.toLowerCase():null;
 export function readRecoveredAuthoredInkPolicy(token,target){
@@ -145,6 +145,19 @@ export function readRecoveredAuthoredInkPolicy(token,target){
   p.valid=Boolean(readAdaptiveRecoveredAuthoredColorRoles(p.authoredProof,p.physical,p.targets)&&
    (sameCurrent||p.current()===true&&p.physical.current()===true&&readAdaptiveRecoveredAuthoredColorRoles(p.authoredProof,p.physical,p.targets)));
   return p.valid?p.data:null;
+ }catch{p.valid=false;return null;}
+}
+// Undefined means the exact carrier continuation lineage is not admitted;
+// null means the admitted real proof has gone stale. Never fall back from
+// observed stale state to a fresh callback or a copied source token.
+export function readRecoveredAuthoredInkPolicyAtContinuation(token,target,continuation){
+ const p=recoveredInkPolicies.get(token);if(!p||p.target!==target)return undefined;
+ if(!p.valid)return null;
+ try{
+  if(p.physical.current()!==true){p.valid=false;return null;}
+  const rows=readAdaptiveRecoveredAuthoredRolesAtContinuation(p.authoredProof,p.physical,p.targets,p.current,continuation);
+  if(rows===undefined)return undefined;
+  p.valid=!!rows;return p.valid?p.data:null;
  }catch{p.valid=false;return null;}
 }
 // The whole ordinary owner has one genuinely authored foreground and

@@ -102,6 +102,20 @@ export function adaptiveRecoveredAuthoredRolesShareCurrent(proof,physical,target
  const p=recoveredAuthoredColorRoles.get(proof);
  return !!p&&p.physical===physical&&Array.isArray(targets)&&same(targets,p.targets)&&typeof current==='function'&&p.sourceCurrent===current;
 }
+// A continuation always executes the exact original callback between its
+// independent fences. Only the strict carrier's own private issued-source
+// binding opts into this; arbitrary callback identity is not a substitute.
+const recoveredCurrentContinuations=new WeakMap();
+export function bindRecoveredAuthoredCurrentContinuation(sourceCurrent,fixed){
+ if(typeof sourceCurrent!=='function'||typeof fixed!=='function')return null;
+ let valid=true;const current=()=>{try{return valid=valid&&fixed()===true&&sourceCurrent()===true&&fixed()===true;}catch{return valid=false;}};
+ recoveredCurrentContinuations.set(current,sourceCurrent);return current;
+}
+export function readAdaptiveRecoveredAuthoredRolesAtContinuation(proof,physical,targets,sourceCurrent,continuation){
+ const p=recoveredAuthoredColorRoles.get(proof);
+ if(!p||p.physical!==physical||!Array.isArray(targets)||!same(targets,p.targets)||p.sourceCurrent!==sourceCurrent||recoveredCurrentContinuations.get(continuation)!==sourceCurrent||typeof p.liveWithContinuation!=='function')return undefined;
+ try{p.valid=Boolean(p.valid&&p.fixed()&&p.liveWithContinuation(continuation)&&p.fixed());return p.valid?p.rows:null;}catch{p.valid=false;return null;}
+}
 // Uniform source color may only originate from the completed actual raw/SHOW
 // proof, with the exact selected line membership and sticky underlying lease.
 // It does not establish target semantics or paint authority.
@@ -575,7 +589,7 @@ export async function proveAdaptiveAuthoredShowFonts({source,sourceSha,pageNumbe
   if(chosen.some(i=>!Number.isSafeInteger(i)||i<0)||new Set(chosen).size!==chosen.length)return null;
   const retainTargetStamp=typeof retainOriginalMode==='boolean'&&adaptiveAuthoredOriginalWitnessEligible(sourceSha,pageNumber)?authoredOriginalTargetsStamp(retainOriginalTargets):null;
   const sealed=copyReviewedFixedBytes(source),sameSelection=()=>indices.length===chosen.length&&chosen.every((v,i)=>Object.getOwnPropertyDescriptor(indices,String(i))?.value===v);let valid=true;
-  const live=()=>{try{return valid=valid&&sameSelection()&&equalReviewedFixedBytes(source,sealed)&&recoveredCurrent()&&current()===true&&sameSelection()&&equalReviewedFixedBytes(source,sealed)&&recoveredCurrent();}catch{return valid=false;}};
+  const liveWithContinuation=continuation=>{try{return valid=valid&&sameSelection()&&equalReviewedFixedBytes(source,sealed)&&recoveredCurrent()&&continuation()===true&&sameSelection()&&equalReviewedFixedBytes(source,sealed)&&recoveredCurrent();}catch{return valid=false;}};const live=()=>liveWithContinuation(current);
   const note=phase=>{if(!live())return false;try{onStage?.(phase);}catch{}return live();};const hold=phase=>{note(phase);return null;};
   if(!live()||await hash(sealed)!==sourceSha||!live())return null;
   const snapshot=adjacentOperatorSnapshot(list,{retainCurrent:true}),operatorCurrent=snapshot&&captureAdjacentOperatorCurrent(list,snapshot);if(!operatorCurrent?.()||!live()||!operatorCurrent())return hold("authored-font-operator-snapshot-held");
@@ -627,7 +641,7 @@ export async function proveAdaptiveAuthoredShowFonts({source,sourceSha,pageNumbe
    if(groups.every(g=>g?.length===1)&&same(groups.flatMap(g=>g[0].map(i=>transcript.out[i].i)),chosen)&&targets.every(t=>typeof t==='string'&&t)){
     const rows=freeze(groups.map(g=>g[0].map(i=>{const role=roles.find(r=>r.index===transcript.out[i].i);return {text:role.text,ink:role.ink,bold:role.bold,italic:role.italic};})));
     const fixed=()=>physical.current()===true&&physical.members.every((n,i)=>section.units[n]===units[i]&&units[i].tr===targets[i])&&operatorCurrent();
-    if(fixed()&&live()&&fixed())recoveredAuthoredColorRoles.set(proof,{physical,targets:Object.freeze(targets.slice()),rows,fixed,live,sourceCurrent:current,valid:true});
+    if(fixed()&&live()&&fixed())recoveredAuthoredColorRoles.set(proof,{physical,targets:Object.freeze(targets.slice()),rows,fixed,live,liveWithContinuation,sourceCurrent:current,valid:true});
    }
   }
   if(witness.soleOverprintModeResourceClosure&&retainOriginalMode===false&&retainTargetStamp&&authoredOriginalTargetsStamp(retainOriginalTargets)===retainTargetStamp){

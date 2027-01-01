@@ -45,6 +45,14 @@ export function captureOrdinaryAdaptiveSourceBytes(source){
 const freeze=o=>{if(o&&typeof o==='object'&&!ArrayBuffer.isView(o)){for(const v of Object.values(o))freeze(v);Object.freeze(o);}return o;};
 export function ordinaryAdaptivePrimarySourceCurrent(token){try{return proofs.get(token)?.current()===true;}catch{return false;}}
 export function readAdaptiveParagraphSource(token){try{const p=proofs.get(token);if(!p||p.current()!==true)return null;const data=freeze({...p.data,...(p.sourceSession?{sourceSession:p.sourceSession}:{}),...(p.recoveredNeighborPlan?{recoveredNeighborPlan:p.recoveredNeighborPlan}:{}),...(p.recoveredVectorPlan?{recoveredVectorPlan:p.recoveredVectorPlan,recoveredVectorEnvelopes:p.recoveredVectorEnvelopes}:{}),...(p.authoredInkPolicy?{authoredInkPolicy:p.authoredInkPolicy}:{}),...(p.cleanGraphWitness?{cleanGraphWitness:p.cleanGraphWitness}:{}),cleanPdf:copyReviewedFixedBytes(p.clean),isolatedCount:p.data.sourceScopes.length,readIsolatedClean:i=>p.readIsolated(i),current:()=>ordinaryAdaptivePrimarySourceCurrent(token)});if(p.current()!==true)return null;issuedSourceReads.set(data,token);return data;}catch{return null;}}
+// Only an actually issued frozen recovered source view can identify the
+// current callback used by both its authored roles and its physical carrier.
+// Identity is not currentness; callers still execute the real guarded lease.
+export function recoveredCarrierIssuedSourceCurrent(proof){
+ try{const token=issuedSourceReads.get(proof),p=proofs.get(token);
+  return p&&p.data.ownerRole==='native-run-in-celsius-complete-source'&&p.authoredInkPolicy&&proof.authoredInkPolicy===p.authoredInkPolicy&&typeof p.current==='function'?p.current:null;
+ }catch{return null;}
+}
 // Neutral ordinary display mapping requires an actual private issued source read,
 // not shape-compatible caller metadata or merely matching target text.
 export function ordinaryNeutralRecordedSourceCurrent(proof){try{const token=issuedSourceReads.get(proof),p=proofs.get(token);return !!p&&p.data.draftOnly===true&&p.data.semanticApproved===false&&!p.data.ownerRole&&!p.authoredInkPolicy&&!p.data.sourceUnderlineGroups?.flat().length&&!p.data.sourceMicroUnitRows?.length&&p.data.sourceOnly===true&&p.data.paintAuthority===false&&p.data.baseStyle?.ink==='#000000'&&Array.isArray(p.data.styles)&&p.data.styles.every(r=>r.ink==='#000000')&&Number.isSafeInteger(p.data.sourceDisplayDependencyOpCode)&&p.current()===true;}catch{return false;}}

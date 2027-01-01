@@ -10,9 +10,9 @@ import assert from 'node:assert/strict';
 import {captureBoundedNativeLogicalOmissionTranscript,reviewedCompleteRawSlotChunks} from '../src/pdf-native-scoped-omission.mjs';
 import {quotedShowOps,tokenize} from '../src/pdf-native-row-span-pilot.mjs';
 import {matchRecoveredPhysicalLineShows as match} from '../src/native-recovered-line-matching.mjs';
-import {proveAdaptiveAuthoredShowFonts} from '../src/native-adaptive-authored-font.mjs';
+import {proveAdaptiveAuthoredShowFonts,bindRecoveredAuthoredCurrentContinuation} from '../src/native-adaptive-authored-font.mjs';
 import {projectNativeRunInCelsiusStyleRuns} from '../src/native-run-in-celsius-source.mjs';
-import {resolveAdaptiveParagraphStyles,resolveRecoveredAdaptiveParagraphStyles,readRecoveredAuthoredInkPolicy,recoveredAuthoredTargetRunsCurrent} from '../src/pdf-adaptive-paragraph-style.mjs';
+import {resolveAdaptiveParagraphStyles,resolveRecoveredAdaptiveParagraphStyles,readRecoveredAuthoredInkPolicy,readRecoveredAuthoredInkPolicyAtContinuation,recoveredAuthoredTargetRunsCurrent} from '../src/pdf-adaptive-paragraph-style.mjs';
 import {readRetainedAdaptiveAuthoredSourcePageAtScale,readReviewedVisiblePreviewPageAtScale,readReviewedVisiblePreviewFrameGeometry,prepareAdaptiveAuthoredSourceFilterSession,releaseRetainedAdaptiveAuthoredReadback,prepareAdaptiveOpticalTargetImageSession} from '../src/pdf-native-display-replacement.mjs';
 import {deriveRecoveredRecordedSourceScopes,deriveAdaptiveParagraphBackdrop,planAdaptivePdfParagraph,prepareAdaptiveParagraphVacancy,prepareAdaptiveParagraphPixelOccupancy,proveAdaptiveParagraphFramesStreaming} from '../src/pdf-paragraph-reflow.mjs';
 import {proveRecoveredOverlappingSourceRows} from '../src/native-recovered-overlap-optical.mjs';
@@ -87,6 +87,13 @@ test('actual two authored colors keep complete source/target semantics and indep
   exactCurrentCalls=0;assert.equal(readRecoveredAuthoredInkPolicy(style.token,target),policy);assert.equal(exactCurrentCalls,1);
   const separate=resolveRecoveredAdaptiveParagraphStyles({physical,authoredProof:authored,sourceRunsByLine,targets:committed,current:()=>current()});assert.ok(separate);
   exactCurrentCalls=0;assert.ok(readRecoveredAuthoredInkPolicy(separate.token,target));assert.equal(exactCurrentCalls,3);
+  // Actual authenticated private role accepts only the original callback
+  // lineage; the continuation's independent source fences both execute.
+  let fences=0;const continuation=bindRecoveredAuthoredCurrentContinuation(current,()=>{fences++;return true;});
+  exactCurrentCalls=0;assert.equal(readRecoveredAuthoredInkPolicyAtContinuation(style.token,target,continuation),policy);assert.equal(exactCurrentCalls,1);assert.equal(fences,2);
+  const foreign=bindRecoveredAuthoredCurrentContinuation(()=>current(),()=>true);
+  assert.equal(readRecoveredAuthoredInkPolicyAtContinuation(style.token,target,foreign),undefined);
+
 
   const sourceProof={ownerRole:'native-run-in-celsius-complete-source',sourceSha,sourceShowGroups:selected,sourceShowHashes:hashes,sourceOperatorCount:list.fnArray.length,sourceShowOpCode:OPS.showText,sourceDisplayDependencyOpCode:OPS.dependency,sourceRasterOps:OPS,sourceUnderlineGroups:selected.map(()=>[]),protectedScopes:[]};
   let before,filter;try{
