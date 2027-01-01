@@ -1,5 +1,7 @@
 // Ordinary source-oriented preview only. Authenticate the exact existing raw artwork
 // independently of display orientation; a caption never replaces its pixels.
+import {readAcceptedPageAssociation} from './reviewed-accepted-page-associations.mjs';
+import {readComparisonFigureCaption} from './supply-labels.mjs';
 import {rasterBounds,namedOrthogonalRasterPlacements} from './pdf-image-bounds.mjs';
 import {rotatedOrdinaryRawDisplayRect} from './ordinary-rotated-preview-source.mjs';
 import {adjacentWordmarkDimensions,bindAdjacentWordmarkArtwork,planAdjacentWordmarkCaption,planAdjacentWordmarkWrappedCaption,readAdjacentRawImageIdentity,readExactIndexedAdjacentImageIdentity} from './reviewed-adjacent-wordmark.mjs';
@@ -236,4 +238,49 @@ async function prepareOrdinaryAdjacentArtworkVisual({source,page,list,OPS,viewpo
   const commit=()=>{if(committed||!live())return false;host.putImageData(out,q[0],q[1]);committed=true;if(!live()){host.putImageData(prior,q[0],q[1]);return false;}return true;};
   note('prepared');return {box:q,sourceAnchor:project(proof.anchor,viewport),rows:fit.rows,counts,commit,current:live,sourceOnly:true,previewOnly:true,saveAuthority:false};
  }catch{return hold('exception');}finally{if(local)local.width=local.height=0;if(measure)measure.width=measure.height=0;}
+}
+
+// The existing adjacent-caption renderer can preserve an authored comparison
+// label over a photo and place its approved reading on independent paper.
+// Keep that actual target placement in the native *visual draft* inventory,
+// rather than treating a visible Chinese note as an untranslated body row.
+// No source removal, automatic learning, or native Save authority.
+export function bindCurrentNativeAdjacentCaption({doc,section,unit,ordinal,region,anchor,artwork,project,current}={}){
+ try{
+  const source=unit?.orig,translation=unit?.tr,page=section?.p;
+  if(!Number.isSafeInteger(ordinal)||ordinal<0||doc?.sections?.[page-1]!==section||section?.units?.[ordinal]!==unit||unit.text!==source||typeof source!=='string'||typeof translation!=='string'||!translation.trim()||source===translation||!valid(anchor)||typeof project!=='function'||typeof current!=='function'||!current())return null;
+  if(!/^(?:before|after)$/iu.test(source)&&readComparisonFigureCaption(source)!==translation)return null;
+  const approval=readAcceptedPageAssociation({edition:doc.fileDigest,page,kind:'body',source});
+  if(approval?.translation!==translation||approval.paintAuthority!==false||approval.saveAuthority!==false||approval.automaticStore!==false)return null;
+  const rows=region?.rows,placements=region?.placements,sourceRows=rows?.filter(r=>r.rowId===ordinal);
+  if(region?.page!==page||sourceRows?.length!==1||sourceRows[0].source!==source||!sourceRows[0].boxes?.length||!Array.isArray(placements)||!Array.isArray(artwork)||!artwork.length||artwork.some(q=>!valid(q)))return null;
+  const sourceRow=sourceRows[0],sourceStamp=JSON.stringify(sourceRow.boxes),unitStamp=JSON.stringify(unit.boxes),artStamp=JSON.stringify(artwork),overlap=(a,b)=>a[0]<b[2]&&b[0]<a[2]&&a[1]<b[3]&&b[1]<a[3];
+  const expectedAnchor=unit.boxes.reduce((a,b)=>[Math.min(a[0],b.x),Math.min(a[1],b.y-b.h*.26),Math.max(a[2],b.x+b.w),Math.max(a[3],b.y+b.h)],[Infinity,Infinity,-Infinity,-Infinity]);
+  if(!same(anchor,expectedAnchor)||!artwork.some(q=>overlap(anchor,q)))return null;
+  const viewBounds=[0,0,region.width,region.height],inside=q=>valid(q)&&q.every(Number.isSafeInteger)&&q[0]>=0&&q[1]>=0&&q[2]<=viewBounds[2]&&q[3]<=viewBounds[3];
+  const projectedSource=unit.boxes.map(b=>project([b.x,b.y-b.h*.22,b.x+b.w,b.y+b.h])),projectedArt=artwork.map(project);
+  if(!sourceRow.boxes.every(inside)||JSON.stringify(projectedSource)!==sourceStamp||projectedArt.some(q=>!inside(q)))return null;
+  let active=true,committed=false;
+  const live=()=>{try{return active=active&&current()&&doc.sections[page-1]===section&&section.units[ordinal]===unit&&unit.orig===source&&unit.tr===translation&&JSON.stringify(unit.boxes)===unitStamp&&JSON.stringify(artwork)===artStamp&&region.rows===rows&&region.placements===placements&&rows.filter(r=>r.rowId===ordinal).length===1&&rows.find(r=>r.rowId===ordinal)===sourceRow&&JSON.stringify(sourceRow.boxes)===sourceStamp&&!placements.some(p=>p.rowId===ordinal||p.memberOrdinals?.includes(ordinal));}catch{return active=false;}};
+  return live()?Object.freeze({source,translation,ordinal,sourceOnly:true,saveAuthority:false,paintAuthority:false,current:live,
+   // The real caller supplies the already mounted original and target
+   // contexts. Capture only the selected source and actual adjacent target
+   // slot; no second OCR, renderer, or full-page readback.
+   stampProof({targetBox,protectedBoxes,original,host}={}){
+    try{if(!live()||committed||!inside(targetBox)||!Array.isArray(protectedBoxes)||protectedBoxes.some(q=>!inside(q)||overlap(q,targetBox))||rows.some(r=>r.boxes.some(q=>overlap(q,targetBox)))||projectedArt.some(q=>overlap(q,targetBox)))return null;
+    const pixels=(g,q)=>g.getImageData(q[0],q[1],q[2]-q[0],q[3]-q[1]).data;
+    const sourceEqual=()=>sourceRow.boxes.every(q=>same(pixels(original,q),pixels(host,q)));
+    const before=pixels(original,targetBox);
+    if(!sourceEqual()||!same(before,pixels(host,targetBox)))return null;
+    return Object.freeze({current:live,finish(actualBoxes){
+     try{if(!live()||committed||actualBoxes?.length!==1||!same(actualBoxes[0],targetBox)||!sourceEqual())return null;
+     const after=pixels(host,targetBox);
+     if(same(before,after))return null;
+     committed=true;
+     return Object.freeze({rowId:ordinal,source,translation,previewOnly:true,saveVerified:false,boxes:Object.freeze([Object.freeze(targetBox.slice())])});
+     }catch{return null;}
+    }});
+    }catch{return null;}
+   }}):null;
+ }catch{return null;}
 }

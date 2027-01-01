@@ -12,7 +12,7 @@ import {preserveUntranslatedSourceTiles} from './ordinary-source-literal-retenti
 import {hasReviewedVisiblePhotoCaption,prepareReviewedVisiblePhotoCaption} from './reviewed-visible-photo-caption.mjs';
 import {hasOrdinaryDirectFlatLabels,prepareOrdinaryDirectFlatLabels} from './ordinary-direct-flat-label-visual.mjs';
 import {prepareOrdinaryReviewedUIVisual,currentReviewedUIDisplayOwners,supersededReviewedUISourceFragment,currentReviewedUITinyFragment,reviewedUITinyFragmentInkCollapsed} from './ordinary-reviewed-ui-source-visual.mjs';
-import {prepareOrdinaryAdjacentWordmarkVisual,prepareOrdinaryAdjacentProductVisual,prepareOrdinaryFreshSourceNotesVisual,isOrdinaryAdjacentArtworkStage,actualAdjacentArtworkPdfRect} from './ordinary-adjacent-wordmark-visual.mjs';
+import {prepareOrdinaryAdjacentWordmarkVisual,prepareOrdinaryAdjacentProductVisual,prepareOrdinaryFreshSourceNotesVisual,isOrdinaryAdjacentArtworkStage,actualAdjacentArtworkPdfRect,bindCurrentNativeAdjacentCaption} from './ordinary-adjacent-wordmark-visual.mjs';
 import {adjacentProductLabelDimensions} from './reviewed-adjacent-product-label.mjs';
 import {deferOrdinaryOptionalNativeFallback} from './ordinary-native-fallback-policy.mjs';
 import {prepareOrdinaryExactRecoveredVisual,currentAtomicOrdinaryRemainder,ordinarySupplementOffer,ordinarySupplementRoute} from './ordinary-exact-recovered-visual.mjs';
@@ -3610,7 +3610,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
             return true;
           }finally{c.width=c.height=0;if(proofCanvas!==c)proofCanvas.width=proofCanvas.height=0;}
         }
-        async function paintNearCaption(source,translation,anchor,context,state='image-caption',sourceBox=null,geometry=anchor){
+        async function paintNearCaption(source,translation,anchor,context,state='image-caption',sourceBox=null,geometry=anchor,nativeCaption=null){
           const pts=state==='manual-image-caption'?9:6.5, px=3;
           context.font=pts*px+'px "PingFang TC","Microsoft JhengHei","Noto Sans CJK TC",sans-serif';
           const width=context.measureText(translation).width/px+8;
@@ -3631,20 +3631,28 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
           const c=document.createElement('canvas');c.width=Math.ceil(width*px);c.height=h*px;
           const paint=c.getContext('2d');paint.font=pts*px+'px "PingFang TC","Microsoft JhengHei","Noto Sans CJK TC",sans-serif';
           paint.fillStyle='#174c51';paint.textAlign='center';paint.textBaseline='middle';paint.fillText(translation,c.width/2,c.height/2);
-          const stamped=await stamp(c,{x:box[0],y:box[1],width,height:h});c.width=c.height=0;
+          const rect={x:box[0],y:box[1],width,height:h},tiles=[];
+          // The ordinary native caption has already been source-bound. Its
+          // safe paper target must also be genuinely unchanged before the
+          // existing stamp; only then retain the exact physical target tile.
+          const protectedPixels=nativeCaption?[...photoRegions,...committedCaptions,...stampedRegions,...(annotationBoxes??[])].map(([l,b,r,t])=>pixelBox({x:l,y:b,width:r-l,height:t-b})).map(q=>[Math.max(0,q[0]),Math.max(0,q[1]),Math.min(nativeRegion.width,q[2]),Math.min(nativeRegion.height,q[3])]).filter(q=>q[0]<q[2]&&q[1]<q[3]):[];
+          const captionProof=nativeCaption?.stampProof({targetBox:pixelBox(rect),protectedBoxes:protectedPixels,original:directCanvases[0].getContext('2d'),host:target});
+          const stamped=await stamp(c,rect,captionProof?tiles:undefined,undefined,captionProof?.current);c.width=c.height=0;
           if(!stamped)return false;
+          if(captionProof){nativeRegion.protectedPaint.push(...tiles);const placement=captionProof.finish(tiles);if(placement)nativeRegion.placements.push(placement);}
           committedCaptions.push(box);
           layout.push({page:s.p,state,source,translation:translation,reason:'保留原圖及原標籤，在鄰近確認留白加繁中',anchor,box,...(sourceBox?{sourceBox}:{})});
           return true;
         }
-        async function addNearCaption(t,context){
+        async function addNearCaption(t,context,rowId){
           const source=t.orig.trim();
           if((originalPage.rotate??0)!==0||source.length>85||t.tr.length>70||!/[\p{Script=Han}]/u.test(t.tr))return false;
           const looksLikeLabel=/\b(?:before|after)\b/iu.test(source)
             ||(source===source.toUpperCase()&&/\b(?:chamber|degas|heater|view|section|detail)\b/iu.test(source));
           if(!looksLikeLabel||/[.!?]/u.test(source)||/^(?:do|press|remove|apply|clean|install|run)\b/iu.test(source))return false;
           const anchor=t.boxes.reduce((a,b)=>[Math.min(a[0],b.x),Math.min(a[1],b.y-b.h*.26),Math.max(a[2],b.x+b.w),Math.max(a[3],b.y+b.h)], [Infinity,Infinity,-Infinity,-Infinity]);
-          return paintNearCaption(t.orig,t.tr,anchor,context);
+          const nativeCaption=direct&&!explicitSave&&!basePreviewOnly&&artworkControl.nativeOrdinaryVisualDraftOverlay===true&&nativeRegion&&sourcePlaneInputCurrent()?bindCurrentNativeAdjacentCaption({doc:sourceOwnerDocument,section:s,unit:t,ordinal:rowId,region:nativeRegion,anchor,artwork:photoRegions,project:([l,b,r,t])=>pixelBox({x:l,y:b,width:r-l,height:t-b}),current:()=>pendingCurrent()&&!artwork.stopped()&&sourcePlaneInputCurrent()}):null;
+          return paintNearCaption(t.orig,t.tr,anchor,context,'image-caption',null,anchor,nativeCaption);
         }
         const selected=manual.map(note=>({...note,...pdfRepairRegion(note,s.view,photoRegions)}));
         for(const {source,translation,sourceBox,figure} of selected){
@@ -4883,7 +4891,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
               layout.push(record);
               continue;
             }
-            if(await timedOwner('near-caption',()=>tryOwnerPaint(()=>addNearCaption(t,m))))continue;
+            if(await timedOwner('near-caption',()=>tryOwnerPaint(()=>addNearCaption(t,m,rowId))))continue;
             const record={page:s.p,state:'image-overlap',reason:'譯文會蓋住原圖；改看中英閱讀版',source:t.orig,translation:t.tr,originalLines:t.boxes.length,linesAtOriginalSize:null,usedLines:null,fontPercent:null};
             overflow.push(record);layout.push(record);continue;
           }

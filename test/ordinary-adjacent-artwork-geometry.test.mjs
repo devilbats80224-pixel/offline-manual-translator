@@ -39,3 +39,53 @@ test('actual glyph mask changes only unoccupied white support, never marks elsew
  for(const plane of ['prior','original']){const pixels=args[plane].slice();pixels[at(4,4)]--;assert.deepEqual(artwork.composeAdjacentArtworkInk({...args,[plane]:pixels}),{held:'target-backing'});}
  const edge=mask.slice();edge[at(0,4)+3]=255;assert.deepEqual(artwork.composeAdjacentArtworkInk({...args,mask:edge}),{held:'target-clip'});
 });
+
+test('approved native comparison caption retains the exact adjacent stamped target, not the original source row',{timeout:30000},async()=>{
+ const {default:packs}=await import('../src/public-draft-result-pack.json',{with:{type:'json'}}),{default:graphic}=await import('../src/public-embedded-image-draft-catalog.json',{with:{type:'json'}});
+ const {collectVisualDraftSearchRows}=await import('../src/pdf-preview-scope.mjs');
+ const p=packs.find(r=>r.id==='foamtec-14'),section=structuredClone(p.nativeSkeleton[4]),doc={fileDigest:p.rawSHA,sections:[...p.nativeSkeleton.slice(0,4),section,...p.nativeSkeleton.slice(5)]},rowId=11,unit=section.units[rowId],source='Before',translation='之前';
+ assert.equal(unit.orig,source);unit.tr=translation;
+ const sourceBox=[255,348,308,372],targetBox=[265,316,298,334],anchor=[168.5117,546.0794480000001,202.69052299999998,562.1636000000001],W=928,H=1200,scale=1200/792;
+ const project=q=>[Math.floor(q[0]*scale),Math.floor((792-q[3])*scale),Math.ceil(q[2]*scale),Math.ceil((792-q[1])*scale)];
+ const graphicPage=graphic.pages.find(r=>r.edition===p.rawSHA&&r.page===5),photos=graphicPage.sourceOwners.map(r=>r.box),protectedBoxes=photos.map(project);
+ const region={page:5,width:W,height:H,rows:[{rowId,source,boxes:[sourceBox]}],placements:[],protectedPaint:[]};
+ // The actual source metadata and source/target approved pair are exact.
+ // CI uses a separately authored local glyph witness. The retained current
+ // actual q/PNG is independently replayed when supplied from private custody.
+ const {createCanvas,ImageData}=await import('@napi-rs/canvas'),before=createCanvas(W,H),host=createCanvas(W,H),a=before.getContext('2d'),b=host.getContext('2d');
+ let expected=null;
+ const local=process.env.ORDINARY_CURRENT_NATIVE_ADJACENT_RECEIPT;
+ if(local){
+  const {createHash}=await import('node:crypto'),hash=x=>createHash('sha256').update(x).digest('hex'),raw=await readFile(local),q=JSON.parse(raw);
+  assert.equal(hash(raw),'601a436011316a23182447376460517b1e9614a0cae6946566d814354b2f7c73');
+  const original=await readFile(q.originalFrame.path),after=await readFile(q.translatedFrame.path);
+  assert.equal(hash(original),q.beforeSHA);assert.equal(hash(after),q.afterSHA);assert.equal(q.edition,p.rawSHA);assert.deepEqual(q.body.lines[rowId],source);assert.deepEqual(q.body.result[rowId],translation);
+  assert.deepEqual(q.rows.find(r=>r.rowId===rowId).boxes,[sourceBox]);
+  const {default:UPNGModule}=await import('@pdf-lib/upng'),UPNG=UPNGModule.default??UPNGModule,decode=bytes=>{const im=UPNG.decode(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength));assert.equal(im.width,W);assert.equal(im.height,H);return new Uint8ClampedArray(UPNG.toRGBA8(im)[0]);};
+  a.putImageData(new ImageData(decode(original),W,H),0,0);const retained=createCanvas(W,H),g=retained.getContext('2d');g.putImageData(new ImageData(decode(after),W,H),0,0);
+  expected=g.getImageData(targetBox[0],targetBox[1],targetBox[2]-targetBox[0],targetBox[3]-targetBox[1]);
+  for(const scope of [...protectedBoxes,sourceBox]){
+   const [x,y,r,t]=scope;if(scope===sourceBox||JSON.stringify(scope)===JSON.stringify(protectedBoxes[0])||JSON.stringify(scope)===JSON.stringify(protectedBoxes[1]))assert.ok(Buffer.from(a.getImageData(x,y,r-x,t-y).data).equals(Buffer.from(g.getImageData(x,y,r-x,t-y).data)),'original associated photo and caption unchanged '+JSON.stringify(scope));
+  }
+ }else{a.fillStyle='white';a.fillRect(0,0,W,H);a.fillStyle='black';a.fillRect(260,350,12,12);}
+ b.drawImage(before,0,0);
+ let live=true;const make=(extra={})=>artwork.bindCurrentNativeAdjacentCaption({doc,section,unit,ordinal:rowId,region,anchor,artwork:photos,project,current:()=>live,...extra});
+ const proof=make();assert.ok(proof?.current());assert.equal(proof.saveAuthority,false);
+ // Old route leaves only unchanged original source in the searchable rows.
+ let rows=collectVisualDraftSearchRows({region,section,beforePixels:a.getImageData(0,0,W,H).data,afterPixels:b.getImageData(0,0,W,H).data,width:W,height:H});
+ assert.equal(rows.find(r=>r.rowId===rowId).translation,source);
+ const ctx={targetBox,protectedBoxes,original:a,host:b};
+ assert.equal(proof.stampProof({...ctx,targetBox:sourceBox}),null);
+ assert.equal(proof.stampProof({...ctx,protectedBoxes:[...protectedBoxes,targetBox]}),null);
+ const stamp=proof.stampProof(ctx);assert.ok(stamp?.current());
+ assert.equal(stamp.finish([targetBox]),null,'unchanged target cannot mint placement');
+ if(expected)b.putImageData(expected,targetBox[0],targetBox[1]);else{b.fillStyle='black';b.fillRect(270,319,10,8);}
+ const placement=stamp.finish([targetBox]);assert.ok(placement);assert.equal(placement.saveVerified,false);region.placements.push(placement);
+ assert.equal(stamp.finish([targetBox]),null,'no duplicate placement');
+ rows=collectVisualDraftSearchRows({region,section,beforePixels:a.getImageData(0,0,W,H).data,afterPixels:b.getImageData(0,0,W,H).data,width:W,height:H});
+ assert.deepEqual(rows.find(r=>r.rowId===rowId),{rowId,source,translation,memberOrdinals:[rowId],boxes:[targetBox]});
+ assert.equal(make(),null);region.placements.length=0;
+ assert.equal(make({doc:{...doc,fileDigest:'0'.repeat(64)}}),null);assert.equal(make({ordinal:rowId+1}),null);
+ unit.tr='錯誤';assert.equal(make(),null);unit.tr=translation;
+ const stale=make();assert.ok(stale);live=false;assert.equal(stale.current(),false);
+});
