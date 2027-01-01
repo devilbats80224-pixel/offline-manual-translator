@@ -147,12 +147,21 @@ export function reviewedUIInkSupport(data,width,height,backdrop,top=0,bottom=hei
 // A previously held OCR fragment can be superseded only by the actual
 // committed, exact complete source-cell occurrence containing that fragment.
 // No text-only or cross-owner cancellation of unrelated graphic failures.
-export function supersededReviewedUISourceFragment(fragment,cell){
+export function supersededReviewedUISourceFragment(fragment,cell,{lease,section}={}){
  const contains=(a,b)=>rect(a)&&rect(b)&&a[0]<=b[0]&&a[1]<=b[1]&&a[2]>=b[2]&&a[3]>=b[3];
- return fragment?.state==='image-caption-unplaced'&&fragment.sourceFragmentOnly===true&&fragment.blocker==='flat-draft-owner-held'&&
-  cell?.kind==='reviewed-ui-source-cell'&&cell.state==='ocr-image-text-replaced'&&cell.previewOnly===true&&cell.saveVerified===false&&
+ const direct=cell?.kind==='reviewed-ui-source-cell'&&cell.state==='ocr-image-text-replaced',adjacent=cell?.kind==='reviewed-ui-adjacent-source-cell'&&cell.state==='image-caption';
+ const whole=fragment?.state==='image-caption-unplaced'&&fragment.sourceFragmentOnly===true&&
+  (direct||adjacent)&&cell.previewOnly===true&&cell.saveVerified===false&&
   fragment.page===cell.page&&Number.isSafeInteger(fragment.sourceRowOrdinal)&&fragment.sourceRowOrdinal===cell.sourceRowOrdinal&&Number.isSafeInteger(cell.sourceOperatorIndex)&&
-  fragment.source===cell.source&&fragment.translation===cell.translation&&near(fragment.anchor,cell.anchor)&&contains(cell.sourceBox,fragment.sourceBox);
+  near(fragment.anchor,cell.anchor)&&contains(cell.sourceBox,fragment.sourceBox);
+ if(!whole)return false;
+ if(direct&&fragment.blocker==='flat-draft-owner-held'&&fragment.source===cell.source&&fragment.translation===cell.translation)return true;
+ // A nested legacy source fragment is not retired by substring equality.
+ // It must still be uniquely present in the actual live source-fragment
+ // lease for this exact complete approved owner and physical occurrence.
+ if(!['flat-tight-target-held','flat-tight-host-held','flat-draft-owner-held'].includes(fragment.blocker)||!lease?.current?.()||!Number.isSafeInteger(fragment.fragmentIndex)||section?.lines?.[cell.sourceRowOrdinal]!==cell.source||section?.result?.[cell.sourceRowOrdinal]!==cell.translation)return false;
+ const exact=lease.rows?.filter(r=>r.ordinal===cell.sourceRowOrdinal&&r.fragmentIndex===fragment.fragmentIndex&&r.source===fragment.source&&r.target===fragment.translation&&near(r.box,fragment.sourceBox)&&near(r.figure,fragment.anchor)&&r.preserveOriginal!==true);
+ return exact?.length===1&&lease.current()===true;
 }
 // Resource names belong to the current display operator list, not the
 // independently authenticated inventory list. The latter still controls the
@@ -189,6 +198,37 @@ export async function verifiedInvisibleUIDisplayRasters({owners,placements,raste
   }catch{/* Keep an unproved occurrence foreign. */}finally{if(scratch)scratch.width=scratch.height=0;}
  }
  return result;
+}
+// Source role controls the preferred compact cluster; the page planner
+// may also use the earlier exact authored row or individual source owner
+// when the coherent tile cannot fit. These are competing placements of
+// the SAME readings, not additional notes or different source authority.
+export function reviewedUIAdjacentStrategies(adjacent,project,clamp){
+ const bands=[],legacyBands=new Map();
+ for(const a of adjacent){
+  const b=a.cell.assetBox,key=JSON.stringify([a.owner.operatorIndex,b[1],b[3]]),legacy=legacyBands.get(key)??[];legacy.push(a);legacyBands.set(key,legacy);
+  const matches=bands.filter(g=>g[0].owner===a.owner&&(a.legendGroup?g[0].legendGroup===a.legendGroup:!g[0].legendGroup&&g.some(v=>{const q=v.cell.assetBox;return a.camera?q[1]===b[1]&&q[3]===b[3]:Math.max(q[1],b[1])<Math.min(q[3],b[3]);})));
+  if(!matches.length)bands.push([a]);else{matches[0].push(a);for(const g of matches.slice(1)){matches[0].push(...g);bands.splice(bands.indexOf(g),1);}}
+ }
+ const make=(members,id,{compact=false,relaxedAttachment=false}={})=>{
+  members=members.slice().sort((a,b)=>id.startsWith('compact')&&a.legendGroup?a.cell.assetBox[1]-b.cell.assetBox[1]:a.cell.assetBox[0]-b.cell.assetBox[0]);
+  const figure=members.map(a=>a.sourcePixels).reduce((a,b)=>[Math.min(a[0],b[0]),Math.min(a[1],b[1]),Math.max(a[2],b[2]),Math.max(a[3],b[3])]);
+  return {id,members,figure,ownerBounds:clamp(project(members[0].owner.anchor)),compact,relaxedAttachment,memberKeys:members.map(a=>a.owner.operatorIndex+':'+a.cell.ordinal),lines:members.map(({cell})=>cell.source+' ＝ '+cell.target)};
+ };
+ const compact=bands.map((members,i)=>make(members,'compact-'+i,{compact:!members[0].camera})).sort((a,b)=>Number(!!b.members[0].legendGroup)-Number(!!a.members[0].legendGroup)||b.members.length-a.members.length);
+ const legacy=[...legacyBands.values()].map((members,i)=>make(members,'authored-band-'+i));
+ const single=adjacent.map((a,i)=>make([a],'individual-'+i,{compact:!a.camera,relaxedAttachment:true}));
+ // Existing camera source group/geometry remains unchanged.
+ if(adjacent.every(a=>a.camera))return {groups:legacy,strategies:[legacy.map(g=>g.id)]};
+ const ids=a=>a.map(g=>g.id);
+ const focus=new Set(compact.filter(g=>g.members[0].legendGroup));
+ for(const owner of new Set(adjacent.map(a=>a.owner))){
+  const mine=compact.filter(g=>g.members[0].owner===owner),top=mine.filter(g=>g.members.length>1&&!g.members[0].legendGroup).sort((a,b)=>a.figure[1]-b.figure[1])[0],long=mine.filter(g=>g.members.length===1).sort((a,b)=>b.lines[0].length-a.lines[0].length)[0];
+  const toolbar=top&&mine.filter(g=>!g.members[0].legendGroup&&g.figure[1]>top.figure[1]&&g.members.length>top.members.length).sort((a,b)=>a.figure[1]-b.figure[1])[0];
+  if(long)focus.add(long);if(toolbar)focus.add(toolbar);else if(top)focus.add(top);
+ }
+ const essential=[...focus],rest=compact.filter(g=>!focus.has(g));
+ return {groups:[...compact,...legacy,...single],strategies:[ids([...essential,...legacy,...single]),ids([...essential,...rest,...legacy,...single]),ids([...legacy,...single]),ids(single)]};
 }
 export async function prepareOrdinaryReviewedUIVisual({doc,page,reading,placements,rasters,readImage,viewport,before,host,protectedPixels=[],createCanvas,current,onHold,onStage}={}){
  const result=[],adjacent=[],observed=new Set(),stage=reason=>{if(!observed.has(reason)){observed.add(reason);try{onStage?.('reviewed-ui-'+reason);}catch{}}},held=(cell,reason)=>{stage(reason);try{onHold?.(cell.ordinal,reason);}catch{}};
@@ -295,6 +335,7 @@ export async function prepareOrdinaryReviewedUIVisual({doc,page,reading,placemen
     }
     const backdrop=role?.role==='sampled-row-source-text-only'?sampled:role?reviewedOriginalUITextBackdrop({role,raw:cropped,rawWidth:cell.assetBox[2]-cell.assetBox[0],rawHeight:cell.assetBox[3]-cell.assetBox[1],display:a.data,width:w,height:h,protectedTop}):reviewedUISourceCellBackdrop(a.data,w,h);
     if(!backdrop){preserveAndRead();continue;}if(role)stage('reviewed-backing-current');
+    const sourceSupport=reviewedUIInkSupport(a.data,w,h,backdrop);
     const canvas=createCanvas(w,h);let composed=null;
     try{
      const g=canvas.getContext('2d',{willReadFrequently:true}),lines=cell.target.split('\n'),top=backdrop.protectedTop??0,band=(h-top)/lines.length;
@@ -317,8 +358,7 @@ export async function prepareOrdinaryReviewedUIVisual({doc,page,reading,placemen
      }
     }finally{canvas.width=canvas.height=0;}
     if(!live()){held(cell,"current-held");continue;}
-    if(!composed){preserveAndRead();continue;}
-    const sourceSupport=reviewedUIInkSupport(a.data,w,h,backdrop);
+    if(!composed){preserveAndRead(sourceSupport);continue;}
     const lineCount=cell.target.split('\n').length,inkTop=backdrop.protectedTop??0;
     const targetSupports=Array.from({length:lineCount},(_,i)=>reviewedUIInkSupport(composed,w,h,backdrop,Math.floor(inkTop+(h-inkTop)*i/lineCount),Math.floor(inkTop+(h-inkTop)*(i+1)/lineCount)));
     if(sourceSupport>0&&targetSupports.some(v=>v<sourceSupport)){preserveAndRead(sourceSupport);stage('source-relative-adjacent');continue;}
@@ -339,28 +379,18 @@ export async function prepareOrdinaryReviewedUIVisual({doc,page,reading,placemen
     // measured adjacent-paper planner chooses the actual available space;
     // no fixed number of labels/rows, and notes never scatter across the
     // page merely to satisfy independent per-cell placement.
-    const bands=[];
-    for(const a of adjacent){
-     const b=a.cell.assetBox;
-     // Exact authored legend ownership wins; ordinary toolbar/control rows
-     // are one physical row when their actual source vertical bands overlap.
-     // Never merge independent raster operators or different source roles.
-     const matches=bands.filter(g=>g[0].owner===a.owner&&(a.legendGroup?g[0].legendGroup===a.legendGroup:!g[0].legendGroup&&g.some(v=>{const q=v.cell.assetBox;return a.camera?q[1]===b[1]&&q[3]===b[3]:Math.max(q[1],b[1])<Math.min(q[3],b[3]);})));
-     if(!matches.length)bands.push([a]);else{matches[0].push(a);for(const g of matches.slice(1)){matches[0].push(...g);bands.splice(bands.indexOf(g),1);}}
-    }
-    const groups=bands.map((members,i)=>{
-     members.sort((a,b)=>a.legendGroup?a.cell.assetBox[1]-b.cell.assetBox[1]:a.cell.assetBox[0]-b.cell.assetBox[0]);
-     const figure=members.map(a=>a.sourcePixels).reduce((a,b)=>[Math.min(a[0],b[0]),Math.min(a[1],b[1]),Math.max(a[2],b[2]),Math.max(a[3],b[3])]);
-     const ownerBounds=clamp(project(members[0].owner.anchor));
-     return {id:String(i),members,figure,ownerBounds,compact:!members[0].camera,lines:members.map(({cell})=>cell.source+' ＝ '+cell.target)};
-    }).sort((a,b)=>Number(!!b.members[0].legendGroup)-Number(!!a.members[0].legendGroup)||b.members.length-a.members.length);
-    const placed=placeVerifiedAdjacentPhotoReadings({before,host:g,groups,protectedRects,createCanvas,current:live});
+    const {groups,strategies}=reviewedUIAdjacentStrategies(adjacent,project,clamp);
+    const placed=placeVerifiedAdjacentPhotoReadings({before,host:g,groups,strategies,protectedRects,createCanvas,current:live,acceptLine:(group,i,{prior,target,width,height})=>{
+     const sourceSupport=group.members[i].sourceSupport;
+     return !sourceSupport||reviewedUIInkSupport(target,width,height,{mask:new Uint8Array(width*height).fill(1),pixelColors:prior})>=sourceSupport;
+    }});
+    const used=new Set(placed.flatMap(r=>groups.find(g=>g.id===r.id)?.memberKeys??[]));
+    for(const a of adjacent)if(!used.has(a.owner.operatorIndex+':'+a.cell.ordinal))held(a.cell,'target-fit-held');
     for(const group of groups){
      const {members}=group,r=placed.find(v=>v.id===group.id);
-     if(!r||r.lineBoxes?.length!==members.length||!live()){for(const {cell} of members)held(cell,'backdrop');continue;}
+     if(!r)continue;if(r.lineBoxes?.length!==members.length||!live()){for(const {cell} of members)held(cell,'backdrop');continue;}
      const q=r.box,[x,y,right,bottom]=q,w=right-x,h=bottom-y,originalStamp=original.getImageData(x,y,w,h).data.slice(),prior=host.getImageData(x,y,w,h),out=g.getImageData(x,y,w,h),targetStamp=out.data.slice(),hostStamp=prior.data.slice();
-     const noteSupport=(box)=>{const [l,t,rr,bb]=box,nw=rr-l,nh=bb-t,priorLine=host.getImageData(l,t,nw,nh).data,targetLine=g.getImageData(l,t,nw,nh).data;return reviewedUIInkSupport(targetLine,nw,nh,{mask:new Uint8Array(nw*nh).fill(1),pixelColors:priorLine});};
-     if(members.some((a,i)=>a.sourceSupport>0&&noteSupport(r.lineBoxes[i])<a.sourceSupport)){for(const {cell} of members)held(cell,'target-fit-held');continue;}
+
      if(eq(targetStamp,hostStamp)||protectedRects.some(b=>overlap(q,b))){for(const {cell} of members)held(cell,'protected-overlap');continue;}
      let valid=true,committed=false;
      const sourceCurrent=()=>members.every(({sourcePixels:[sx,sy,sr,sb],sourceStamp})=>eq(original.getImageData(sx,sy,sr-sx,sb-sy).data,sourceStamp)&&eq(host.getImageData(sx,sy,sr-sx,sb-sy).data,sourceStamp));

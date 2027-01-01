@@ -6076,7 +6076,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
            // independent guard/footprint once, not once per bilingual row.
            if(prior===undefined){nativeRegion.protectedPaint.push(...(row.protectedBoxes??[q]));adaptivePreviewGuards.push(row.current);}
            committedCaptions.push(box);const record={page:s.p,state:row.adjacent?'image-caption':'ocr-image-text-replaced',kind:row.adjacent?'reviewed-ui-adjacent-source-cell':'reviewed-ui-source-cell',source:row.source,translation:row.translation,sourceBox:row.sourceBox,anchor:row.anchor,sourceRowOrdinal:row.ordinal,sourceOperatorIndex:row.operatorIndex,box,previewOnly:true,saveVerified:false};
-           for(const a of [layout,overflow])for(let i=a.length-1;i>=0;i--)if(supersededReviewedUISourceFragment(a[i],record))a.splice(i,1);layout.push(record);
+           for(const a of [layout,overflow])for(let i=a.length-1;i>=0;i--)if(supersededReviewedUISourceFragment(a[i],record,{lease:exactFragmentLease,section:notes}))a.splice(i,1);layout.push(record);
           }
           if(uiCommitted)adaptiveNote('reviewed-ui-committed');if(uiCommitHeld)adaptiveNote('reviewed-ui-commit-held');
          }

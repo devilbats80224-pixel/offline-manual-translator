@@ -272,3 +272,19 @@ test('actual Cornell p13 same exact complete current UI row has priority over le
  for(const bad of [{...record,sourceOperatorIndex:owner.operatorIndex+1},{...record,sourceBox:[1,2,3,4]},{...record,translation:'錯誤'}]){frame.layout=[bad];assert.equal(check().includes(16),true);}
  frame.layout=[record,record];assert.equal(check().includes(16),true);
 });
+
+test('actual Cornell p1 nested held Machine Constants fragment requires exact current live source lease before whole reviewed UI owner can retire it',async()=>{
+ const {supersededReviewedUISourceFragment}=await import('../src/ordinary-reviewed-ui-source-visual.mjs');
+ const anchor=[141.4999847,259.8923547,470.4999706,631.3671265],fragment={page:1,state:'image-caption-unplaced',sourceFragmentOnly:true,blocker:'flat-tight-target-held',sourceRowOrdinal:17,fragmentIndex:0,source:'Machine Constants',translation:'機台常數',sourceBox:[278.13385862568305,400.65700793656174,346.90024912117485,406.50346318280873],anchor};
+ const cell={page:1,kind:'reviewed-ui-source-cell',state:'ocr-image-text-replaced',previewOnly:true,saveVerified:false,sourceRowOrdinal:17,sourceOperatorIndex:106,source:'7 - Machine Constants',translation:'7－機台常數',sourceBox:[260.6051708523224,399.3078259566586,353.19259857827865,408.3023724893462],anchor};
+ const section={lines:Array(18).fill(''),result:Array(18).fill('')};section.lines[17]=cell.source;section.result[17]=cell.translation;
+ const {default:catalogue}=await import('../src/public-graphic-fragment-catalog.json',{with:{type:'json'}}),{boundedSourceSHA256:H}=await import('../src/bounded-source-sha.mjs');
+ const raw=catalogue.find(c=>c.edition==='4f74d88ed8030adbb936d67c044069529dcc050c03f96acb92bef320d00b4e5f'&&c.page===1),group=raw.groups.find(g=>g.sourceSHA===H(cell.source)&&g.targetSHA===H(cell.translation)),pin=group.fragments[0];
+ assert.equal(group.ordinal,9,'historical approved ordinal remapped by exact source/target to current owner17');assert.equal(pin.source,fragment.source);assert.equal(pin.target,fragment.translation);
+ const [x,y,X,Y]=raw.anchor,[l,t,r,b]=pin.sourcePixels;assert.deepEqual([x+l/raw.width*(X-x),Y-b/raw.height*(Y-y),x+r/raw.width*(X-x),Y-t/raw.height*(Y-y)],fragment.sourceBox);
+ const exact={ordinal:17,fragmentIndex:0,source:fragment.source,target:fragment.translation,box:fragment.sourceBox,figure:anchor};
+ const lease={rows:[exact],current:()=>true};assert.equal(supersededReviewedUISourceFragment(fragment,cell,{lease,section}),true);
+ assert.equal(supersededReviewedUISourceFragment(fragment,cell),false);
+ for(const bad of [{...lease,current:()=>false},{...lease,rows:[exact,exact]},{...lease,rows:[{...exact,target:'其他'}]},{...lease,rows:[{...exact,box:[1,2,3,4]}]},{...lease,rows:[{...exact,preserveOriginal:true}]}])assert.equal(supersededReviewedUISourceFragment(fragment,cell,{lease:bad,section}),false);
+ assert.equal(supersededReviewedUISourceFragment(fragment,{...cell,translation:'錯誤'},{lease,section}),false);
+});

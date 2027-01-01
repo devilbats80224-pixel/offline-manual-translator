@@ -51,3 +51,20 @@ test('single long known image instruction wraps naturally into one source-contro
  const [g]=buildNearPhotoLabelPlan({pixels,width,height,protectedRects:[owner],groups:[{id:'instruction',figure,ownerBounds:owner,compact:true,lines:[text]}],measureText:(s,f)=>s.length*f*.7,fontSize:13,minFontSize:13});
  assert.ok(g);assert.equal(g.slots.length,1);assert.ok(g.slots[0].textLines.length>1);assert.equal(g.slots[0].textLines.join(' ').replace(/\s+/gu,''),text.replace(/\s+/gu,''));assert.ok(g.box[1]>=owner[3]);
 });
+
+test('joint candidate alternatives assign each exact source owner once and fall back when strict connected group cannot fit',async()=>{
+ const {createCanvas}=await import('@napi-rs/canvas'),{placeVerifiedAdjacentPhotoReadings}=await import('../src/local-photo-label-placement.mjs');
+ const width=250,height=180,before=createCanvas(width,height),host=createCanvas(width,height),owner=[25,20,225,95],figure=[30,30,220,43],paint=c=>{const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,width,height);g.fillStyle='#333';g.fillRect(...[25,20,200,75]);g.fillRect(0,0,width,20);g.fillRect(0,20,25,75);g.fillRect(225,20,25,75);g.fillRect(0,100,width,8);};
+ paint(before);paint(host);
+ const options={before,host:host.getContext('2d'),protectedRects:[owner,[0,100,width,108]],createCanvas,current:()=>true};
+ const compact={id:'compact',figure,ownerBounds:owner,compact:true,memberKeys:['source1','source2'],lines:['Accept = 確認','Exit = 離開']};
+ const first={id:'first',figure,memberKeys:['source1'],lines:['Accept = 確認']},second={id:'second',figure,memberKeys:['source2'],lines:['Exit = 離開']};
+ const got=placeVerifiedAdjacentPhotoReadings({...options,groups:[compact,first,second],strategies:[['compact','first','second'],['first','second']]});
+ assert.equal(got.length,2);assert.deepEqual(new Set(got.map(r=>r.id)),new Set(['first','second']));
+ assert.ok(got.every(r=>r.box[1]>=108),'actual original authored line never overwritten');
+ const clean=c=>{const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,width,height);g.fillStyle='#333';g.fillRect(25,20,200,75);};
+ clean(before);clean(host);
+ const preferred=placeVerifiedAdjacentPhotoReadings({...options,protectedRects:[owner],groups:[compact,first,second],strategies:[['compact','first','second'],['first','second']]});
+ assert.deepEqual(preferred.map(r=>r.id),['compact'],'one coherent complete source group, no duplicate fallback notes');
+
+});
