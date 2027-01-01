@@ -56,8 +56,10 @@ export function prepareExactRecoveredRetainedBodyReading({token,doc,page,unit,te
   // The logical source spelling comes only from the independently minted
   // current glyph recovery token. The complete approved relation is already
   // bound to the exact raw occurrence; no new spelling or fragment is learned.
-  const compatiblePin=!cataloguePin||cataloguePin.originalSourceSHA===identity.originalSourceSHA&&cataloguePin.logicalSourceSHA===identity.logicalSourceSHA&&cataloguePin.targetSHA===exactOrigin?.targetSHA;
-  const approvedFallback=exactOrigin&&compatiblePin&&(!cataloguePin||cataloguePin.ownerSHA&&cataloguePin.ownerSHA!==identity.ownerSHA)?Object.freeze({originalSourceSHA:identity.originalSourceSHA,logicalSourceSHA:identity.logicalSourceSHA,text:exactOrigin.translation,targetSHA:exactOrigin.targetSHA}):null;
+  const compatiblePin=!cataloguePin||cataloguePin.originalSourceSHA===identity.originalSourceSHA&&cataloguePin.logicalSourceSHA===identity.logicalSourceSHA;
+  // The current exact source-origin target supersedes an older catalogue
+  // wording only after matching the same independently recovered source.
+  const approvedFallback=exactOrigin&&compatiblePin&&(!cataloguePin||cataloguePin.targetSHA!==exactOrigin.targetSHA||cataloguePin.ownerSHA&&cataloguePin.ownerSHA!==identity.ownerSHA)?Object.freeze({originalSourceSHA:identity.originalSourceSHA,logicalSourceSHA:identity.logicalSourceSHA,text:exactOrigin.translation,targetSHA:exactOrigin.targetSHA}):null;
   const pin=approvedFallback??cataloguePin;
   if(!pin||!hex(identity.ownerSHA)||pin.ownerSHA&&pin.ownerSHA!==identity.ownerSHA||['originalSourceSHA','logicalSourceSHA'].some(k=>pin[k]!==identity[k])||sha(proof.source)!==pin.logicalSourceSHA)return null;
   const context=contexts.get(key),neighbor=context&&doc.sections[page-1].units[context[3]],originCurrent=()=>{if(!approvedFallback)return true;const r=readCurrentOrigin();return r?.targetSHA===exactOrigin.targetSHA&&r.evidenceSHA===exactOrigin.evidenceSHA&&r.translation===exactOrigin.translation;},contextCurrent=()=>originCurrent()&&(!context||neighbor&&doc.sections[page-1].units[context[3]]===neighbor&&neighbor.orig===context[6]&&sha(neighbor.orig)===context[4]&&sha(context[7])===context[5]&&!blocked(neighbor,neighbor.orig));
