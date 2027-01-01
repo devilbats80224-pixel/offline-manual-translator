@@ -35,7 +35,7 @@ test('full and independent no-model CI fixture source bundles contain only the e
  assert.equal(new Set(exact).size,exact.length,'native worker fingerprint membership must be unique');
  for(const file of Object.keys(worker.metafile.inputs).filter(f=>f.startsWith('src/')))assert.ok(exact.includes(file),'actual native worker dependency not fingerprinted: '+file);
  assert.ok(Object.hasOwn(worker.metafile.inputs,'src/domain-source-sense.mjs'));
- for(const f of ['src/native-temperature-range-source.mjs','src/native-authored-layout-marker.mjs','src/reviewed-supplier-maintenance-roles.mjs','src/conditional-printed-barcode.mjs']){assert.ok(Object.hasOwn(worker.metafile.inputs,f),'actual native worker source dependency '+f);assert.ok(exact.includes(f),'source dependency is exact worker fingerprint member '+f);}
+ for(const f of ['src/native-temperature-range-source.mjs','src/native-authored-layout-marker.mjs','src/reviewed-supplier-maintenance-roles.mjs','src/conditional-printed-barcode.mjs','src/geometry-fit-sizes.mjs','src/known-recovered-retained-reading-catalog.json','src/exact-recovered-retained-body-reading.mjs']){assert.ok(Object.hasOwn(worker.metafile.inputs,f),'actual native worker source dependency '+f);assert.ok(exact.includes(f),'source dependency is exact worker fingerprint member '+f);}
  assert.equal(Object.hasOwn(worker.metafile.inputs,dataPath),false,'native proof worker does not carry the lookup reference data');
  for(const omitted of ['ammunition chamber','annular combustion chamber','whirlpool chamber'])assert.equal(marker(worker).includes(omitted),false);
 });
