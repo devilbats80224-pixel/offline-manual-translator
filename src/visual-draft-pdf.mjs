@@ -58,11 +58,11 @@ export async function composeCurrentVisualDraftPdf({frames,sourceSHA,current,nat
  // Real captured frames own immutable source/target PNG seals and sticky
  // page leases. Check the current document and each frame at admission, at
  // its own work boundaries, and once again for every frame before publication.
- // Never extend this scheduling to arbitrary frame objects or mixed native data.
+ // Never extend this scheduling to arbitrary frame objects. The mixed native source has its own independent byte custody.
  const originalBytes=originalSource?.bytes,originalCurrent=originalSource?.current;
  if(originalSource!==undefined&&(!(originalBytes instanceof Uint8Array)||originalSource.sha!==sourceSHA||typeof originalCurrent!=='function')){note('original-source-input-held');return null;}
  if(snapshot.some(f=>f.layout?.some(r=>r.kind==='ordinary-linked-inline-product'&&r.sourceLinkId!==undefined))&&!originalSource)return null;
- const scoped=!mixed&&snapshot.every(isCapturedVisualDraftFrame);
+ const scoped=snapshot.every(isCapturedVisualDraftFrame);
  let active=true;const live=(frame=null,final=false)=>{try{return active=active&&current()===true&&frames.length===snapshot.length&&snapshot.every((f,i)=>frames[i]===f&&typeof f.current==='function')&&((!scoped||final)?snapshot.every(f=>f.current()===true):(!frame||frame.current()===true))&&(!originalSource||originalSource.bytes===originalBytes&&originalSource.sha===sourceSHA&&originalSource.current===originalCurrent&&originalCurrent()===true)&&(!mixed||nativeBase.bytes===baseBytes&&nativeBase.sha===baseSHA&&nativeBase.sourceSHA===sourceSHA&&nativeBase.pageCount===baseCount&&nativeBase.current===baseCurrent&&baseCurrent()===true);}catch{return active=false;}};
  if(!live(null,true))return null;
  try{
