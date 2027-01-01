@@ -14,3 +14,17 @@ test('actual source-bound range/resolution and named tool cells are complete pri
   const previous=i-1;native.units[previous].orig=native.units[previous].text=lines[previous]='other field';assert.equal(printedLiteralPolicy(source,ctx).approved,false);assert.ok(evidence().bodyReadingHeld.includes(i),'different field retains hold');
  }
 });
+
+test('the exact authored profilometer profile shape is a printed table symbol, never the pronoun I',async()=>{
+ const {printedLiteralPolicy}=await import('../src/printed-literal-policy.mjs'),{readApprovedDomainRelation}=await import('../src/approved-domain-relations.mjs'),{screenReading}=await import('../src/upload-coverage.mjs');
+ for(const [id,page] of [['kla-arizona-p15',8],['kla-tencor-utah',7]]){
+  const p=packs.find(x=>x.id===id),native=structuredClone(p.nativeSkeleton[page-1]),lines=native.units.map(u=>u.orig),source='-I¯I_I-',i=14,ctx={documentDigest:p.rawSHA,sourcePage:page,sourceOrdinal:i,nativePageUnits:native.units,nativePageLines:lines,nativeSectionRef:native,nativePageView:native.view,nativePageRotation:0};
+  assert.equal(lines[i],source);assert.equal(printedLiteralPolicy(source,ctx).approved,true,id);assert.equal(readApprovedDomainRelation(source,lines,ctx),source,id);
+  assert.equal(screenReading(source,source,ctx).state,'exact-printed-literal');assert.equal(screenReading(source,'-我 我 -我',ctx).state,'quality-screen');
+  assert.equal(printedLiteralPolicy(source).approved,false);assert.equal(readApprovedDomainRelation(source,lines),null);
+  for(const mutate of [n=>{n.units[13].orig=n.units[13].text='Person'},n=>{n.units[14].boxes[0].x=n.units[13].boxes[0].x},n=>{n.units[14].boxes[0].y++},n=>{n.units[14].boxes[0].noOverlay=true}]){
+   const changed=structuredClone(native);mutate(changed);const current={...ctx,nativePageUnits:changed.units,nativePageLines:changed.units.map(u=>u.orig),nativeSectionRef:changed,nativePageView:changed.view};
+   assert.equal(readApprovedDomainRelation(source,current.nativePageLines,current),null,id);assert.equal(printedLiteralPolicy(source,current).approved,false);
+  }
+ }
+});

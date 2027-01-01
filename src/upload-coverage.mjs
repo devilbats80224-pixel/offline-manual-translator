@@ -44,6 +44,7 @@ export function screenReading(source,target,{unresolved=false,maintenance=false,
  if(source!==target&&verifiedPublicFilenameFooterLiteral(source,{documentDigest,sourcePage,sourceOrdinal,nativePageLines,nativePageUnits,nativePageRotation,nativePageView,nativeSectionRef,nativeDocumentRef}))return {state:'quality-screen',issues:['printed-filename-footer-changed']};
  if(source!==target&&verifiedInstitutionHeaderLiteral(source,{documentDigest,sourcePage,sourceOrdinal,nativePageLines}))return {state:'quality-screen',issues:['printed-institution-header-changed']};
  const literalContext={maintenanceContext:maintenance,nativePageLines,documentDigest,sourcePage,sourceOrdinal,nativePageUnits,nativePageRotation,nativePageView,nativeDocumentRef,nativeSectionRef};
+ if(source!==target&&printedLiteralPolicy(source,literalContext).role==='verified-native-profile-type-literal')return {state:'quality-screen',issues:['printed-profile-type-literal-changed']};
  if(source!==target&&verifiedScopedCorpusEquipmentLiteral(source,literalContext))return {state:'quality-screen',issues:['printed-equipment-title-changed']};
  if(source===target){
   if(!latin.test(source)||printedLiteralPolicy(source,literalContext).approved)return {state:'exact-printed-literal',issues:[]};

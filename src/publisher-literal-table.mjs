@@ -82,12 +82,14 @@ export function readPublisherLiteralTable(source,lines){
 // The original Utah Tencor table prints a paired vertical range/resolution
 // setting, not a physical quotient and not an ampere conversion. Admit only
 // the exact unchanged print in its complete, native table-cell role.
-export function readPublisherRangeResolutionLiteral(source,units,ordinal){
+export function readPublisherRangeResolutionLiteral(source,units,ordinal){return source==='327um/0.1953125A'?readPublisherProfilometerTableLiteral(source,units,ordinal):null;}
+export function readPublisherProfileTypeLiteral(source,units,ordinal){return source==='-I¯I_I-'?readPublisherProfilometerTableLiteral(source,units,ordinal):null;}
+function readPublisherProfilometerTableLiteral(source,units,ordinal){
  try{
   const code='327um/0.1953125A',block=['Table 1, Default Recipe Parameters','Scan Length','Scan Speed','Sampling Rate','Multiscan Avg.','Stylus Force','Contact Speed','Range/Resolution',code,'Profile Type','-I¯I_I-'];
-  if(source!==code||!Array.isArray(units)||!Number.isSafeInteger(ordinal)||units[ordinal]?.orig!==code)return null;
-  const rows=units.map(u=>u?.orig);if(rows.filter(x=>x===code).length!==1)return null;
-  const at=findBlock(rows,block);if(at.length!==1||ordinal!==at[0]+8||rows[at[0]-1]!=='7.6 Tables'||!['8. Revision History','Recipe'].includes(rows[at[0]+block.length]))return null;
+  if(![code,'-I¯I_I-'].includes(source)||!Array.isArray(units)||!Number.isSafeInteger(ordinal)||units[ordinal]?.orig!==source)return null;
+  const rows=units.map(u=>u?.orig);if(rows.filter(x=>x===source).length!==1||rows.filter(x=>x===code).length!==1)return null;
+  const at=findBlock(rows,block);if(at.length!==1||ordinal!==at[0]+(source===code?8:10)||rows[at[0]-1]!=='7.6 Tables'||!['8. Revision History','Recipe'].includes(rows[at[0]+block.length]))return null;
   const selected=units.slice(at[0],at[0]+block.length),box=selected.map((u,i)=>{
    if(u.orig!==block[i]||u.text!==u.orig||!Array.isArray(u.boxes)||u.boxes.length!==1)return null;
    const b=u.boxes[0];return b?.noOverlay===false&&[b.x,b.y,b.w,b.h].every(Number.isFinite)&&b.w>0&&b.h>0?b:null;
