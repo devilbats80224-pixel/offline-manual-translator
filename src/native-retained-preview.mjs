@@ -59,17 +59,27 @@ export function noteRetainedNativePreview({layout,overflow,nativeRegion,page,ord
 export function historicalBandSourceRemoval(original,clean,candidate,i){
  return !eq(original,clean,i)&&eq(candidate,clean,i)&&[0,1,2,3].every(k=>clean[i+k]===255);
 }
-// When a historical band covers blank target pixels, derive a single
-// device-pixel inward move from the authenticated glyph control-point hull.
-// No font/size/weight/advance change, no trying arbitrary offsets.
+// When a historical band overlaps the planned target hull, derive
+// clearance candidates directly from all actual protected band edges.
+// No font/size/weight/advance change or fixed pixel movement ceiling; every
+// candidate must still fit the authenticated native source scope. Actual
+// selected omission, preserved exterior and target ink are checked later.
 export function alignRetainedPreviewAwayFromBand(row,transform,bands){
- const aligned=alignAuthenticatedRetainedPreviewRow(row,transform);if(!aligned||!Array.isArray(bands))return null;
+ const aligned=alignAuthenticatedRetainedPreviewRow(row,transform);if(!aligned||!Array.isArray(bands)||bands.some(b=>!validPixelBox(b)))return null;
  const hull=r=>{const p=planAuthenticatedNativeRetainedTextOutline(r);if(!p)return null;const xs=[],ys=[];for(const v of p.outlines){const a=v.path.match(/[-+]?(?:\d+(?:\.\d*)?|\.\d+)/gu)?.map(Number)??[];for(let i=0;i<a.length;i+=2){xs.push(transform[0]*(v.x+a[i]*v.scale)+transform[4]);ys.push(transform[3]*(v.y-a[i+1]*v.scale)+transform[5]);}}return [Math.floor(Math.min(...xs)),Math.floor(Math.min(...ys)),Math.ceil(Math.max(...xs)),Math.ceil(Math.max(...ys))];};
  const q=hull(aligned),overlap=(a,b)=>a&&Math.min(a[2],b[2])>Math.max(a[0],b[0])&&Math.min(a[3],b[3])>Math.max(a[1],b[1]);if(!q)return null;
  const hits=bands.filter(b=>overlap(q,b));if(!hits.length)return aligned;
- const moves=[...new Set(hits.flatMap(b=>[b[3]-q[1],b[1]-q[3]]))].filter(n=>Number.isInteger(n)&&Math.abs(n)===1);
- if(moves.length!==1)return null;const candidate={...aligned,placement:{...aligned.placement,y:aligned.placement.y+moves[0]/transform[3]}},h=hull(candidate);
- return h&&!bands.some(b=>overlap(h,b))?candidate:null;
+ // A nearest unobstructed vertical translation must lie at an edge of
+ // a forbidden interval. Consider every horizontally intersecting band,
+ // including those not overlapping the initial target, so adjacent bands
+ // cannot force an arbitrary retry loop or be stepped over.
+ const moves=[...new Set(bands.filter(b=>Math.min(b[2],q[2])>Math.max(b[0],q[0])).flatMap(b=>[b[3]-q[1],b[1]-q[3]]))]
+  .filter(n=>Number.isSafeInteger(n)&&n!==0).sort((a,b)=>Math.abs(a)-Math.abs(b)||a-b);
+ for(const move of moves){
+  const candidate={...aligned,placement:{...aligned.placement,y:aligned.placement.y+move/transform[3]}},h=hull(candidate);
+  if(h&&!bands.some(b=>overlap(h,b)))return candidate;
+ }
+ return null;
 }
 // Source omission must be rendered using the actual existing host source's
 // context attributes. The default PDF.js canvas-only path is opaque; a

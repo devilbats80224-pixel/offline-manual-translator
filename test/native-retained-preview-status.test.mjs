@@ -130,3 +130,21 @@ test('actual invented native black-owner pre-first-render route removes simulate
  assert.match(layout.slice(start,end),/collectRetainedNativePreviewCandidates\(s\.units\)[\s\S]*?owner\?\.role==='native-extraction-source-items-only'[\s\S]*?await prepareRetainedInitialPreviewPair\(\{page:originalPage,[\s\S]*?if\(prepared===null\)return rejected;if\(!current\(\)\)return staleProcedure;/u);
  assert.match(host,/await prepareRetainedInitialPreviewPair\(\{page:pg,[^\n]*\n const sourceRender=pg\.render\(\{canvas:before,viewport,background:'white'\}\);/u);
 });
+
+test('retained Fo17 connector uses geometry-bounded nearest clear baseline, not one device pixel',async()=>{
+ const {alignRetainedPreviewAwayFromBand}=await import('../src/native-retained-preview.mjs');
+ const {alignAuthenticatedRetainedPreviewRow,planAuthenticatedNativeRetainedTextOutline}=await import('../src/pdf-native-chinese-carrier.mjs');
+ // Exact independently proved source connector scope from Fo17 p1 owner24;
+ // a controlled neighboring protected band at a supported display scale.
+ const row={localized:'或',box:[193.5360061035156,229.40010314941406,210.3899987792969,244.30008544921876],placement:{x:194.2860061035156,y:232.8601,size:11.75},ink:'#000000',traits:{bold:false,italic:false},retainedNativeLiteral:true};
+ const transform=[4,0,0,-4,0,3168],aligned=alignAuthenticatedRetainedPreviewRow(row,transform);assert.ok(aligned);
+ const hull=r=>{const p=planAuthenticatedNativeRetainedTextOutline(r);assert.ok(p);const x=[],y=[];for(const g of p.outlines){const a=g.path.match(/[-+]?(?:\d+(?:\.\d*)?|\.\d+)/gu).map(Number);for(let i=0;i<a.length;i+=2){x.push(transform[0]*(g.x+a[i]*g.scale));y.push(transform[3]*(g.y-a[i+1]*g.scale)+transform[5]);}}return [Math.floor(Math.min(...x)),Math.floor(Math.min(...y)),Math.ceil(Math.max(...x)),Math.ceil(Math.max(...y))];};
+ const [L,T,R,B]=hull(aligned),band=[L,T-2,R,T+2],other=[L,T+2,R,B+5];
+ const placed=alignRetainedPreviewAwayFromBand(row,transform,[band]);assert.ok(placed,'two-pixel clearance stays inside authenticated native source scope');
+ assert.equal(placed.placement.x,aligned.placement.x);assert.equal(placed.placement.size,aligned.placement.size);assert.equal(placed.placement.y,aligned.placement.y+2/transform[3]);assert.ok(hull(placed)[1]>=band[3]);
+ assert.equal(alignRetainedPreviewAwayFromBand(row,transform,[band,other]),null,'no genuinely unoccupied legal source scope remains');
+ assert.equal(alignRetainedPreviewAwayFromBand(row,transform,[[L,T-20,R,B+20]]),null,'cannot move outside authenticated geometry');
+ assert.equal(alignRetainedPreviewAwayFromBand(row,transform,[[L,T,R,NaN]]),null,'unreadable protected region fails closed');
+ assert.equal(alignRetainedPreviewAwayFromBand({...row,retainedNativeLiteral:false},transform,[band]),null,'unauthenticated owner cannot be placed');
+ assert.deepEqual(alignRetainedPreviewAwayFromBand(row,transform,[[R+1,T,R+4,B]]),aligned);
+});
