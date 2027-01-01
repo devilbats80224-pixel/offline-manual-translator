@@ -768,6 +768,13 @@ export function readCurrentSourceDerivedArchiveUnchangedRows({prior,documentSHA,
  // ordinary workspace validation path. Never trust the incoming receipt as
  // paint, approval or native Save authority.
 const currentWorkspaceArchiveBindings=new WeakMap();
+// Read-only identity of a privately issued complete installed archive.
+export function readCurrentSourceArchiveOrigin(prior,documentSHA,rawBytes){
+ try{
+  const issued=completedVisualFrames.get(prior),pack=issued?.pack;
+  return !!pack&&issued.edition===documentSHA&&issued.recipe===prior.revision&&pack.rawSHA===documentSHA&&pack.rawBytes===rawBytes&&matchesCanonicalPublicRawOrigin(pack,verifiedCanonicalPublicSourceOrigin(documentSHA,rawBytes,pack.pages),pack.pages);
+ }catch{return false;}
+}
 export function readCurrentSourceDerivedArchiveWorkspace({prior,documentSHA,sections,storedBody,storedImages,overrides,blocked,current}={}){
  try{
   if(!current?.()||!Array.isArray(sections)||!sections.length||sections.length!==prior?.body?.length||sections.length!==storedBody?.length||sections.length!==storedImages?.length||prior.completedFramePages?.length!==sections.length||typeof blocked!=='function')return null;
