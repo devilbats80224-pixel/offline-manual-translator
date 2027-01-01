@@ -64,14 +64,14 @@ function recoveredWritingAreas(regions,sourceScopes,protectedScopes,page){
  return [...new Map(options.map(q=>[JSON.stringify(q),q])).values()];
 }
 export function planAdaptivePdfParagraph({target,sourceScopes,page,protectedScopes=[],area=null,
-  nominalSize,minSize=Math.min(8,nominalSize*.85),measure,styles=[],baseStyle,isVacant=()=>false,verifyVacancy=null,targetVacant=null,targetInkVacant=null,current=()=>false,memoizedMeasurement=false,fullVacantOwnerArea=false,authoredInkPolicy=null,ordinaryActualInkVacancy=false,ordinaryStartTop=null}={}){
+  nominalSize,minSize=Math.min(8,nominalSize*.85),measure,styles=[],baseStyle,isVacant=()=>false,verifyVacancy=null,targetVacant=null,targetInkVacant=null,targetInkLeft=null,current=()=>false,memoizedMeasurement=false,fullVacantOwnerArea=false,authoredInkPolicy=null,ordinaryActualInkVacancy=false,ordinaryStartTop=null}={}){
  try{
   if(typeof target!=='string'||target.length<1||target.trim()!==target||
    /[\r\n\u2028\u2029]/u.test(target)||!rect(page)||!Array.isArray(sourceScopes)||
    !sourceScopes.length||sourceScopes.some(q=>!rect(q)||!inside(q,page))||
    !Array.isArray(protectedScopes)||protectedScopes.some(q=>!rect(q))||
    sourceScopes.some(q=>protectedScopes.some(p=>overlap(q,p)))||
-   !finite(nominalSize)||nominalSize<=0||typeof measure!=='function'||typeof isVacant!=='function'||verifyVacancy!==null&&typeof verifyVacancy!=='function'||targetVacant!==null&&typeof targetVacant!=='function'||targetInkVacant!==null&&typeof targetInkVacant!=='function'||typeof current!=='function'||current()!==true)return null;
+   !finite(nominalSize)||nominalSize<=0||typeof measure!=='function'||typeof isVacant!=='function'||verifyVacancy!==null&&typeof verifyVacancy!=='function'||targetVacant!==null&&typeof targetVacant!=='function'||targetInkVacant!==null&&typeof targetInkVacant!=='function'||targetInkLeft!==null&&typeof targetInkLeft!=='function'||typeof current!=='function'||current()!==true)return null;
   const authored=authoredInkPolicy?readRecoveredAuthoredInkPolicy(authoredInkPolicy,target):null;if(authoredInkPolicy&&!authored)return null;
   const base=union(sourceScopes),bounds=area??base;
   if(!rect(bounds)||!inside(base,bounds)||!inside(bounds,page))return null;
@@ -111,7 +111,7 @@ export function planAdaptivePdfParagraph({target,sourceScopes,page,protectedScop
   // Width/height are independent of the original number of rows.
   const sizes=geometryFitSizes(nominalSize,{preferred:minSize,coordinateExtent:Math.max(...page.map(Math.abs))});
   for(const size of sizes){
-   for(const region of (()=>{const regions=area?[base,...(JSON.stringify(base)!==JSON.stringify(area)?[area]:[])]:candidateWritingAreas(base,page,protectedScopes,nominalSize,fullVacantOwnerArea);
+   for(const allowHorizontal of ordinaryActualInkVacancy&&targetInkLeft?[false,true]:[false])for(const region of (()=>{const regions=area?[base,...(JSON.stringify(base)!==JSON.stringify(area)?[area]:[])]:candidateWritingAreas(base,page,protectedScopes,nominalSize,fullVacantOwnerArea);
    // A genuinely authenticated single authored-literal owner can use the
    // contiguous vacant strip immediately before its source line. Geometry
    // is only a candidate: both optical vacancy proofs and live host guard
@@ -140,8 +140,14 @@ export function planAdaptivePdfParagraph({target,sourceScopes,page,protectedScop
       const rowBottom=region[1]+.75;let firstGap=null;
       for(let gap=0;gap<=Math.max(0,Math.ceil(top-rowBottom))&&(firstGap===null||gap<=firstGap+Math.ceil(size));gap++){
        for(const m of ordinaryCandidates.slice().reverse()){
-        const asc=Math.max(m.ascent,size*.9),desc=Math.max(m.descent,size*.2),x=region[0]+.75-m.left,y=top-asc-gap,
-          q=[x+m.left-.75,y-desc-.75,x+m.right+.75,y+asc+.75],ink=[x+m.left,y-m.descent,x+m.right,y+m.ascent];
+        const asc=Math.max(m.ascent,size*.9),desc=Math.max(m.descent,size*.2),y=top-asc-gap;let x=region[0]+.75-m.left;
+        let q=[x+m.left-.75,y-desc-.75,x+m.right+.75,y+asc+.75],ink=[x+m.left,y-m.descent,x+m.right,y+m.ascent];
+        // Original reading geometry may be genuinely staggered. If the
+        // nominal left position is occupied, derive the first actual free
+        // horizontal ink band from the same already-checked occupancy.
+        if(rect(ink)&&rect(q)&&inside(q,region)&&targetInkVacant(ink)!==true&&allowHorizontal){
+         const dx=targetInkLeft(ink,region);if(finite(dx)&&dx>0){x+=dx;q=[q[0]+dx,q[1],q[2]+dx,q[3]];ink=[ink[0]+dx,ink[1],ink[2]+dx,ink[3]];}
+        }
         if(!rect(q)||!inside(q,region)||protectedScopes.some(p=>overlap(p,q))||lines.some(l=>overlap(l.scope,q))||targetVacant&&targetVacant(q)!==true||!rect(ink)||targetInkVacant(ink)!==true)continue;
         if(firstGap===null)firstGap=gap;if(!ordinaryChosen||m.next>ordinaryChosen.m.next)ordinaryChosen={m,x,y,q,desc};break;
        }

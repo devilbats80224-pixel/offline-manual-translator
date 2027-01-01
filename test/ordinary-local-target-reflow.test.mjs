@@ -158,3 +158,19 @@ test('ordinary selected source uses the measured disjoint right writing band whe
  for(let y=0;y<height;y++)for(let x=0;x<width;x++)if(blocked(x,y)){const k=(y*width+x)*4;assert.deepEqual(result.pixels.subarray(k,k+4),host.subarray(k,k+4));}
  assert.equal(reflowOrdinaryLocalTarget({...args,blocked:()=>true}),null);assert.equal(reflowOrdinaryLocalTarget({...args,current:()=>false}),null);
 });
+
+test('staggered actual Foamtec08 p11 note geometry admits measured right writing band instead of fixed left shrink',()=>{
+ // Current retained owner11 source boxes [470,646,846,669] and
+ // [190,666,598,689]. Translate both as one independently approved
+ // sentence. Here the exact source geometry and target are replayed
+ // against a controlled omitted/foreign backing, never a paint receipt.
+ const width=666,height=54,supports=[[283,5,659,28],[3,25,411,48]],target='這個步驟執行得越頻繁，預防保養就越容易。',sourceOriginal=blank(width,height),clean=blank(width,height),host=blank(width,height);
+ const blocked=(x,y)=>y<5||y>=48||y<25&&x<283||y>=25&&x>=150;
+ for(let y=0;y<height;y++)for(let x=0;x<width;x++)if(blocked(x,y))for(const b of [sourceOriginal,clean,host])b.set([0,0,0,255],(y*width+x)*4);
+ const args={target,supports,width,height,sourceOriginal,clean,clearedHost:host,baseStyle:{...style,ink:'#0070c0',bold:true},nominalSize:17.5,blocked,current:()=>true,createCanvas,fontFamily:'"Noto Sans CJK TC",sans-serif',selectedAuthoredBacking:true,includeTargetProof:true};
+ const p=reflowOrdinaryLocalTarget(args);assert.ok(p);assert.equal(p.lines.join(''),target);
+ assert.equal(p.size,args.nominalSize,'actual measured right writing band fits at authored size; no unnecessary shrink');
+ assert.ok(p.box[0]>=283);
+ for(let y=0;y<height;y++)for(let x=0;x<width;x++)if(blocked(x,y)){const k=(y*width+x)*4;assert.deepEqual(p.pixels.slice(k,k+4),host.slice(k,k+4));assert.equal(p.targetProof.ink[k/4],0);}
+ assert.equal(reflowOrdinaryLocalTarget({...args,blocked:()=>true}),null);
+});
