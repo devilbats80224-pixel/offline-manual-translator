@@ -19,7 +19,8 @@ import {conditionScreen} from './whole-source-operational-screen.mjs';
 import {projectRequiredTerminology} from './required-chamber-terminology.mjs';
 import {hasCurrentBundledPrintedImageLiteral,hasCurrentBundledInlineControlReading} from './public-embedded-image-draft-reading.mjs';
 import {hasCurrentReviewedCameraLiteralReading} from './retrospective-photo-reading.mjs';
-import {nativeItemOwnershipForPage} from './native-item-ownership.mjs';
+import {nativeItemOwnershipForPage,captureNativeItemOwnershipRowsForDocument} from './native-item-ownership.mjs';
+import {captureDerivedFigure} from './current-render-generation.mjs';
 import {boundedSourceSHA256 as sourceHash} from './bounded-source-sha.mjs';
 import {ordinaryExactGraphicFragmentCoverage} from './exact-graphic-fragment-intake.mjs';
 import {currentApprovedSeparateWholeVisualReading} from './ordinary-complete-supplement-source.mjs';
@@ -164,12 +165,40 @@ export function readCurrentMountedRecoveredReadingOrdinals(frame,body,nativeSect
    const related=phrasePack.filter(g=>g.edition===scope.edition&&g.page===scope.page&&g.rows.some(x=>is.includes(x.index)));
    if(related.length){
     if(related.length!==1)continue;const g=related[0],selected=g.rows.filter(x=>is.includes(x.index)),other=g.rows.filter(x=>!is.includes(x.index));
-    if(JSON.stringify(selected.map(x=>x.index))!==JSON.stringify(is)||selected.map(x=>x.target).join('')!==target||!g.rows.every(x=>validOwner(x.index)&&sourceHash(body.lines[x.index])===x.sourceSHA&&sourceHash(x.target)===x.targetSHA)||!other.every(x=>body.unresolved?.[x.index]!==true&&body.result[x.index]===x.target&&exactRowsFor([x.index],body.lines[x.index],x.target).length===1&&rows.filter(r=>members(r).includes(x.index)).length===1)||new Set(g.rows.flatMap(x=>owners.rows[x.index].indices)).size!==g.rows.flatMap(x=>owners.rows[x.index].indices).length)continue;
+    if(JSON.stringify(selected.map(x=>x.index))!==JSON.stringify(is)||!(is.length===1&&other.length===0)&&selected.map(x=>x.target).join('')!==target||!g.rows.every(x=>validOwner(x.index)&&sourceHash(body.lines[x.index])===x.sourceSHA&&sourceHash(x.target)===x.targetSHA)||!other.every(x=>body.unresolved?.[x.index]!==true&&body.result[x.index]===x.target&&exactRowsFor([x.index],body.lines[x.index],x.target).length===1&&rows.filter(r=>members(r).includes(x.index)).length===1)||new Set(g.rows.flatMap(x=>owners.rows[x.index].indices)).size!==g.rows.flatMap(x=>owners.rows[x.index].indices).length)continue;
    }
    is.forEach(i=>{seen.add(i);out.push(i);});
   }
   return frame.current()===true?out.sort((a,b)=>a-b):[];
  }catch{return [];}
+}
+// A captured exact recovered owner is already physically present. Project its
+// accepted current reading into the effective publisher body, not the raw
+// native extraction. This does not establish native editing or Save authority.
+export function captureOrdinaryMountedRecoveredVisualBody({doc,page,frame,body,baseProjection=null,terms,current,blocked=()=>false}={}){
+ try{
+  const section=doc?.sections?.[page-1];if(doc?.fileDigest!==frame?.sourceSHA||!(terms instanceof Map)||current?.()!==true||!section)return null;
+  const seal=captureVisualInspectionCurrent(page,frame,body,null),ready=new Set(readCurrentMountedRecoveredReadingOrdinals(frame,body,section));
+  if(!seal?.()||!ready.size)return null;
+  const original=baseProjection?.effective??body;if(baseProjection&&baseProjection.current?.()!==true)return null;
+  if(original.lines!==body.lines&&(!Array.isArray(original.lines)||original.lines.length!==body.lines.length||original.lines.some((s,i)=>s!==body.lines[i])))return null;
+  const flags=ordinaryRequiredBodyUnresolved(original);if(!flags||!Array.isArray(original.result)||original.result.length!==body.lines.length)return null;
+  const result=original.result.slice(),unresolved=body.lines.map((_,i)=>flags.read(i)),picked=[];
+  if(unresolved.some(x=>typeof x!=='boolean'))return null;
+  for(const row of frame.rows){
+   const is=row.memberOrdinals??[row.rowId],source=row.source,target=row.translation;
+   if(!is.length||!is.every(i=>ready.has(i))||blocked(source,is[0])||is.some(i=>blocked(body.lines[i],i)))continue;
+   if(!printedNumericInvariant(source,target).exact||!conditionScreen(source,target)||translationIssues(source,target,true).length||!currentRequiredReadingEquivalent(source,target,projectRequiredTerminology(source,target,terms,{nativePageLines:body.lines,retainHeldReading:true}),terms))continue;
+   if(is.some((i,k)=>unresolved[i]===false&&result[i]!== (k?'':target)))continue;
+   if(!is.some(i=>unresolved[i]))continue;
+   is.forEach((i,k)=>{result[i]=k?'':target;unresolved[i]=false;});picked.push({is,source});
+  }
+  if(!picked.length)return null;
+  const ownership=captureNativeItemOwnershipRowsForDocument(doc,page,picked.flatMap(r=>r.is));if(!ownership||ownership.size!==picked.flatMap(r=>r.is).length)return null;
+  const effective={...original,lines:body.lines,result,unresolved},derived=captureDerivedFigure(effective),termStamp=JSON.stringify([...terms]),termKeys=[terms.userKeys,terms.conflicts],termKeyStamp=JSON.stringify(termKeys.map(s=>s instanceof Set?[...s]:null));let valid=true;
+  const live=()=>{try{return valid=valid&&current()===true&&doc.sections[page-1]===section&&doc.fileDigest===frame.sourceSHA&&seal()&&derived()&&JSON.stringify([...terms])===termStamp&&termKeys[0]===terms.userKeys&&termKeys[1]===terms.conflicts&&JSON.stringify(termKeys.map(s=>s instanceof Set?[...s]:null))===termKeyStamp&&(!baseProjection||baseProjection.current()===true)&&[...ownership.values()].every(x=>x.current())&&picked.every(r=>!blocked(r.source,r.is[0])&&r.is.every(i=>!blocked(body.lines[i],i)));}catch{return valid=false;}};
+  return live()?Object.freeze({effective,current:live}):null;
+ }catch{return null;}
 }
 export function ordinaryVisualBodyCoverage(rows,body,retainedGroups=[]){
  const matched=new Map(),sourceSearch=new Set(),retained=new Set(),valid=i=>Number.isSafeInteger(i)&&i>=0&&i<(body?.lines?.length??0);

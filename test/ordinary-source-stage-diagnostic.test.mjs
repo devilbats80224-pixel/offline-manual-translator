@@ -40,3 +40,11 @@ test('exact target-only source placement diagnostic exposes only closed refusal/
  try{Object.defineProperty(globalThis,flag,{value:true,configurable:true});console.info=(...a)=>seen.push(a);for(const x of phases){const s='reviewed-ui-target-only-'+x;assert.equal(isRetainedPhysicalStage(s),true);ordinarySourceStage(s);}ordinarySourceStage('reviewed-ui-target-only-private-content');assert.deepEqual(seen,phases.map(x=>['paperflow-source-stage','reviewed-ui-target-only-'+x]));}
  finally{console.info=info;if(orig)Object.defineProperty(globalThis,flag,orig);else delete globalThis[flag];}
 });
+test('partial retained recovered body exposes only a closed owner refusal and not source data',async()=>{
+ const {ordinarySourceStage,isRetainedPhysicalStage}=await import('../src/ordinary-source-stage-diagnostic.mjs'),flag='__paperflowSourceStageDiagnostics',orig=Object.getOwnPropertyDescriptor(globalThis,flag),info=console.info,seen=[];
+ const cases=['no-reading','raw-owner','show-owner','shared-owner','protected-source','mixed-color','target-fit'];
+ try{Object.defineProperty(globalThis,flag,{value:true,configurable:true});console.info=(...a)=>seen.push(a);for(const x of cases){const s='retained-physical-owner-7-'+x+'-held';assert.ok(isRetainedPhysicalStage(s));ordinarySourceStage(s);}
+ for(const x of ['retained-physical-owner-7-private-content-held','retained-physical-owner-NaN-target-fit-held','retained-physical-owner-9007199254740992-target-fit-held']){assert.equal(isRetainedPhysicalStage(x),false);ordinarySourceStage(x);}
+ assert.deepEqual(seen,cases.map(x=>['paperflow-source-stage','retained-physical-owner-7-'+x+'-held']));}
+ finally{console.info=info;if(orig)Object.defineProperty(globalThis,flag,orig);else delete globalThis[flag];}
+});

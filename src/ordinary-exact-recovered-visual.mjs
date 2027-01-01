@@ -112,7 +112,7 @@ export function ordinarySupplementOffer(reading,{section,placements,atomicRemain
  try{return reading?.current()===true&&Array.isArray(reading.ordinals)&&reading.ordinals.length>0&&reading.ordinals.every(i=>Number.isSafeInteger(i)&&section.units[i]&&!placements.some(p=>p.rowId===i||p.memberOrdinals?.includes(i)))&&(!atomicRemainder||atomicRemainder.current()===true&&reading.requiredWholeReading===true&&reading.ordinals.every(i=>!atomicRemainder.owns(section.units[i])));}catch{return false;}
 }
 export async function prepareOrdinaryExactRecoveredVisual({doc,section,page,raw,list,OPS,byUnit,terms,body=null,selectedOrdinals=null,readPlacedTail=null,readPrimary=()=>null,approvedReadings=[],viewport,before,host,createCanvas,annotations=[],protectedBoxes=[],postCommit=()=>true,font='Noto Sans CJK TC',blocked,current,onStage}={}){
- const note=x=>{try{onStage?.(x);}catch{}},hold=x=>{const stage='retained-physical-'+(x.startsWith('source-exterior-pixel-')?'source-exterior':x)+'-held';if(isRetainedPhysicalStage(stage))note(stage);note(x);return null;},held=[],made=[];
+ const note=x=>{try{onStage?.(x);}catch{}},hold=x=>{const stage='retained-physical-'+(x.startsWith('source-exterior-pixel-')?'source-exterior':x)+'-held';if(isRetainedPhysicalStage(stage))note(stage);note(x);return null;},held=[],made=[],ownerHeld=(ordinal,stage,ordinals)=>{held.push({ordinal,stage,...(ordinals?{ordinals}:{})});note('retained-physical-owner-'+ordinal+'-'+stage+'-held');};
  try{
   if(!current?.()||typeof blocked!=='function'||typeof postCommit!=='function'||!Array.isArray(protectedBoxes)||protectedBoxes.some(q=>!rect(q)||!q.every(Number.isSafeInteger)||q[0]<0||q[1]<0||q[2]>before.width||q[3]>before.height)||!(byUnit instanceof Map)||doc.sections[section.p-1]!==section||page.pageNumber!==section.p||page.rotate!==0||!same(page.getViewport({scale:viewport.scale}).transform,viewport.transform)||before===host.canvas||before.width!==host.canvas.width||before.height!==host.canvas.height||before.width!==Math.ceil(viewport.width)||before.height!==Math.ceil(viewport.height))return hold('scene');
   ordinarySourceStage('shared-source-enter');
@@ -138,9 +138,9 @@ export async function prepareOrdinaryExactRecoveredVisual({doc,section,page,raw,
    return {lines,raw:owner.indices};
   };
   const add=(ordinals,reading,parts)=>{
-   const ordinal=ordinals[0],bad=parts.find(q=>q.hold);if(bad){held.push({ordinal,ordinals,stage:bad.hold});return false;}
+   const ordinal=ordinals[0],bad=parts.find(q=>q.hold);if(bad){ownerHeld(ordinal,bad.hold,ordinals);return false;}
    const lines=parts.flatMap(q=>q.lines),raw=parts.flatMap(q=>q.raw),supports=lines.flatMap(r=>r.supports),ids=lines.flatMap(r=>r.ids);
-   if(ids.some((n,j)=>j&&n<=ids[j-1]||used.has(n))||raw.some(n=>allRaw.has(n))||new Set(raw).size!==raw.length){held.push({ordinal,ordinals,stage:'shared-owner'});return false;}
+   if(ids.some((n,j)=>j&&n<=ids[j-1]||used.has(n))||raw.some(n=>allRaw.has(n))||new Set(raw).size!==raw.length){ownerHeld(ordinal,'shared-owner',ordinals);return false;}
    ids.forEach(n=>used.add(n));raw.forEach(n=>allRaw.add(n));rows.push({ordinal,ordinals,reading,lines,supports,ids,raw,scope:union(lines.map(r=>r.q))});return true;
   };
   const grouped=new Set();
@@ -173,9 +173,9 @@ export async function prepareOrdinaryExactRecoveredVisual({doc,section,page,raw,
    // historical known phrase. If the current target is invalid/unadmitted,
    // do not silently paint the older target underneath its reading.
    const known=selected?.reading||recovered?null:prepareExactRetainedIntactReading({doc,section,ordinal:i,unit:u,terms,current,blocked});
-   if(selected?.present&&!selected.reading){const wanted=body?.[section.p-1]?.result[i],historical=known??(old?candidate:null);if(!historical||historical.text!==wanted||u.tr!==null&&u.tr!==wanted){held.push({ordinal:i,stage:'current-reading-held'});continue;}}
+   if(selected?.present&&!selected.reading){const wanted=body?.[section.p-1]?.result[i],historical=known??(old?candidate:null);if(!historical||historical.text!==wanted||u.tr!==null&&u.tr!==wanted){ownerHeld(i,'current-reading-held');continue;}}
    const reading=selected?.reading??recovered??known??(!token&&!u.orig.includes('\ufffd')&&candidate&&printedNumericInvariant(candidate.source,candidate.text).exact&&admitsDomainSentence(candidate.source,candidate.text)&&conditionScreen(candidate.source,candidate.text)&&exactBrandOrder(candidate.source,candidate.text)?candidate:null);
-   if(!reading)continue;add([i],reading,[gather(i,u,!!recovered)]);
+   if(!reading){if(selectedOrdinals?.includes(i)&&u.orig.includes('\ufffd'))ownerHeld(i,'no-reading');continue;}add([i],reading,[gather(i,u,!!recovered)]);
   }
   if(!rows.length){const first=held[0]?.stage,stage='retained-physical-'+first+'-held';if(isRetainedPhysicalStage(stage))note(stage);return hold('no-source-owners');}
   const groups=rows.flatMap(r=>r.lines.map(l=>l.ids)).sort((a,b)=>a[0]-b[0]),hashes=reviewedSingletonSelectedRawSHAs(list,OPS,groups);
@@ -240,14 +240,14 @@ export async function prepareOrdinaryExactRecoveredVisual({doc,section,page,raw,
      }
      if(placements.some(p=>p.ordinal===r.ordinal))continue;
     }
-    held.push({ordinal:r.ordinal,stage:'protected-source'});continue;
+    ownerHeld(r.ordinal,'protected-source');continue;
    }
    const base=output.data.slice();for(const [j,k]of deltas[i])base.set(cleaned.subarray(k,k+4),j);
    const initial=r.scope,sample=[...cleaned.subarray(deltas[i][0][1],deltas[i][0][1]+4)],flat=sample[3]===255&&deltas[i].every(([,k])=>eq(cleaned.subarray(k,k+4),sample)),shortCaption=r.lines.length===1&&r.ordinals.length===1&&Array.from(r.reading.source).length<=16&&Array.from(r.reading.text).length<=10&&flat;
    // Small labels may use adjacent independently blank solid backing.
    // Source support remains fixed. Every target pixel still must equal
    // the actual independently selected backing and avoid protected ink.
-   const pad=shortCaption?Math.ceil(8*viewport.scale):0,q=[Math.max(0,initial[0]-pad),Math.max(0,initial[1]-pad),Math.min(W,initial[2]+pad),Math.min(H,initial[3]+pad)],[l,t,rr,b]=q,ww=rr-l,hh=b-t,layer=make(ww,hh),ctx=layer.getContext('2d',{willReadFrequently:true});const color=r.lines[0].style.ink;if(r.lines.some(l=>l.style.ink!==color)){held.push({ordinal:r.ordinal,stage:'mixed-color'});continue;}const rgb=color.slice(1).match(/../g).map(s=>parseInt(s,16));
+   const pad=shortCaption?Math.ceil(8*viewport.scale):0,q=[Math.max(0,initial[0]-pad),Math.max(0,initial[1]-pad),Math.min(W,initial[2]+pad),Math.min(H,initial[3]+pad)],[l,t,rr,b]=q,ww=rr-l,hh=b-t,layer=make(ww,hh),ctx=layer.getContext('2d',{willReadFrequently:true});const color=r.lines[0].style.ink;if(r.lines.some(l=>l.style.ink!==color)){ownerHeld(r.ordinal,'mixed-color');continue;}const rgb=color.slice(1).match(/../g).map(s=>parseInt(s,16));
    const min=8*viewport.scale,origNominal=Math.min(...r.lines.map(l=>l.q[3]-l.q[1]))*.9,nominal=shortCaption?Math.max(min,origNominal):origNominal,other=rows.filter(x=>x!==r).flatMap(x=>x.supports);let target;
    if(shortCaption)note('short-caption-current');
    ctx.fillStyle=color;ctx.textBaseline='alphabetic';
@@ -256,7 +256,7 @@ export async function prepareOrdinaryExactRecoveredVisual({doc,section,page,raw,
     const mask=ctx.getImageData(0,0,ww,hh).data,ink=[];let bad=false;for(let k=0;k<mask.length;k+=4){if(!mask[k+3])continue;const x=l+k/4%ww,y=t+Math.floor(k/4/ww),j=(y*W+x)*4;if(protectedAt(x,y)||other.some(q=>contains(q,x,y))||committed.some(q=>contains(q,x,y))||!(shortCaption?eq(base.subarray(j,j+4),sample):white(base,j))||!boxes.some(q=>contains(q,x,y))){bad=true;break;}ink.push([j,mask[k+3]]);}
     if(!bad&&ink.length>=30&&boxes.every(rect)){target={ink,boxes,size};break;}
    }
-   if(!target){held.push({ordinal:r.ordinal,stage:'target-fit'});continue;}
+   if(!target){ownerHeld(r.ordinal,'target-fit');continue;}
    for(const [k,a]of target.ink){for(let c=0;c<3;c++)base[k+c]=Math.round((rgb[c]*a+(shortCaption?sample[c]:255)*(255-a))/255);}
    output.data.set(base);committed.push(...target.boxes);placements.push({ordinal:r.ordinal,ordinals:r.ordinals.slice(),source:r.reading.source,target:r.reading.text,boxes:target.boxes,size:target.size/viewport.scale,sourcePixels:deltas[i].length,targetPixels:target.ink.length,sourceSupports:r.supports.map(q=>q.slice())});
   }
