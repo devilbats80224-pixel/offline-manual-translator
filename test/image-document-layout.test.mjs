@@ -1,0 +1,66 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+import {createCanvas,loadImage,ImageData} from '@napi-rs/canvas';
+import {zlibSync} from 'fflate';
+import {imageDocumentLayout,imageDocumentMime,decodeLocalImageFrames} from '../src/image-document-layout.mjs';
+import {decodeBaselineTiff} from '../src/local-tiff-image.mjs';
+
+globalThis.ImageData=ImageData;
+const make=(w,h)=>{const c=createCanvas(w,h);c.style={};return c;};
+const node=tag=>({tag,children:[],style:{},dataset:{},append(...children){this.children.push(...children);},replaceChildren(...children){this.children=children;}});
+globalThis.document={createElement:node};
+const decodeBitmap=async blob=>loadImage(Buffer.from(await blob.arrayBuffer()));
+function image(){const c=make(180,70),g=c.getContext('2d');g.fillStyle='white';g.fillRect(0,0,180,70);g.font='28px Arial';g.fillStyle='black';g.fillText('Use',22,43);return c;}
+const png=image().toBuffer('image/png');
+const fakeRows=[{text:'Use',confidence:99,bbox:{x0:17,y0:10,x1:80,y1:46},words:[{bbox:{x0:17,y0:10,x1:80,y1:46}}]}];
+test('local decoded PNG source remains exact and only OCR once; actual target preview and draft preserve original bytes',async()=>{
+ let recognized=0,closed=0,decoded=0;
+ const d=await imageDocumentLayout(png,'png',{allowOcr:true,makeCanvas:make,decode:async blob=>{decoded++;return decodeLocalImageFrames(blob,{makeCanvas:make,Decoder:null,bitmap:decodeBitmap});},encodeNative:async(c,type)=>new Blob([c.toBuffer(type)],{type}),openRecognizer:async()=>({async recognize(c){recognized++;assert.equal(c.width,180);return fakeRows;},async close(){closed++;}})});
+ assert.equal(decoded,1);assert.equal(recognized,1);assert.equal(closed,1);assert.equal(d.sections.length,1);assert.equal(d.sections[0].units[0].text,'Use');d.sections[0].units[0].put('使用');
+ const before=node('before'),after=node('after'),receipt=d.renderOfficeComparison({before,after});assert.ok(receipt);assert.equal(receipt.completeFrames,true);assert.equal(receipt.translatedUnits,1);assert.equal(receipt.translatedVisible,1);assert.equal(receipt.sourcePreserved,true);assert.equal(receipt.previewKind,'image-document');
+ const actualBefore=before.children[0].children[1],actualAfter=after.children[0].children[1];assert.deepEqual(Buffer.from(actualBefore.toBuffer('image/png')),png);assert.equal(actualAfter.width,180);assert.equal(actualAfter.height,70);
+ const text=await (await d.exportImageReading()).blob.text();assert.match(text,/使用/u);assert.ok(text.includes('data:image/png;base64,'+png.toString('base64')));assert.equal(d.outputExtension,'png');const saved=await d.export();assert.equal(saved.blob.type,'image/png');assert.equal(saved.imagePreviewReused,true);assert.equal(saved.imagePixelsExact,true);assert.equal(recognized,1);assert.equal(d.renderOfficeComparison({before,after}).translatedUnits,1);
+ // Foreign overlapping OCR geometry remains unchanged on the original
+ // image, even when both draft readings contain translated text.
+ const held=await imageDocumentLayout(png,'png',{allowOcr:true,makeCanvas:make,decode:blob=>decodeLocalImageFrames(blob,{makeCanvas:make,Decoder:null,bitmap:decodeBitmap}),openRecognizer:async()=>({recognize:async()=>[...fakeRows,...fakeRows],close:async()=>{}})});
+ for(const u of held.sections[0].units)u.put('使用');const b=node('before'),a=node('after');assert.equal(held.renderOfficeComparison({before:b,after:a}).translatedVisible,0);assert.deepEqual(Buffer.from(a.children[0].children[1].toBuffer('image/png')),Buffer.from(b.children[0].children[1].toBuffer('image/png')));
+ d.closeComparison();assert.equal(d.renderOfficeComparison({before,after}),null);await assert.rejects(d.export(),/已關閉/);
+});
+test('image content signature and browser decoder are actual, false MIME and unsupported decoding refused',async()=>{
+ const cases=[['png',png],['jpg',image().toBuffer('image/jpeg')],['jpeg',image().toBuffer('image/jpeg')],['webp',image().toBuffer('image/webp')],['gif',Buffer.from('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7','base64')]];
+ // BMP 1x1, 24-bit BGR with the actual four-byte aligned row.
+ const bmp=Buffer.alloc(58);bmp.write('BM');bmp.writeUInt32LE(58,2);bmp.writeUInt32LE(54,10);bmp.writeUInt32LE(40,14);bmp.writeInt32LE(1,18);bmp.writeInt32LE(1,22);bmp.writeUInt16LE(1,26);bmp.writeUInt16LE(24,28);bmp[54]=0;bmp[55]=128;bmp[56]=255;cases.push(['bmp',bmp]);
+ for(const[type,bytes]of cases){const media=imageDocumentMime(bytes,type);assert.ok(media,type);const decoded=await decodeLocalImageFrames(new Blob([bytes],{type:media}),{makeCanvas:make,Decoder:null,bitmap:decodeBitmap});assert.ok(decoded.frames[0].width>0,type);}
+ assert.equal(imageDocumentMime(png,'jpg'),null);await assert.rejects(imageDocumentLayout(png,'jpg'),/格式/);
+ await assert.rejects(decodeLocalImageFrames(new Blob([png],{type:'image/png'}),{makeCanvas:make,Decoder:null,bitmap:async()=>{throw Error('unsupported');}}),/無法解碼/);
+});
+function tiffPage(raw,compression=1,next=0,start=8){
+ const data=compression===8?zlibSync(Uint8Array.from(raw)):Uint8Array.from(raw);
+ const tags=[[256,4,2],[257,4,1],[258,3,8],[259,3,compression],[262,3,1],[273,4,start+2+9*12+4],[277,3,1],[278,4,1],[279,4,data.length]],out=Buffer.alloc(2+tags.length*12+4+data.length);out.writeUInt16LE(tags.length);
+ for(const [i,[id,type,value]] of tags.entries()){const o=2+i*12;out.writeUInt16LE(id,o);out.writeUInt16LE(type,o+2);out.writeUInt32LE(1,o+4);out.writeUInt32LE(value,o+8);}
+ out.writeUInt32LE(next,2+tags.length*12);out.set(data,2+tags.length*12+4);return out;
+}
+test('real small TIFF two IFDs decode uncompressed and Deflate strips, original pages and dimensions retained',async()=>{
+ const a=tiffPage([12,220]),first=tiffPage([12,220],1,8+a.length),second=tiffPage([3,255],8,0,8+a.length),header=Buffer.from([73,73,42,0,8,0,0,0]),bytes=Buffer.concat([header,first,second]);assert.equal(imageDocumentMime(bytes,'tif'),'image/tiff');
+ const pages=decodeBaselineTiff(bytes);assert.equal(pages.length,2);assert.deepEqual([...pages[0].rgba],[12,12,12,255,220,220,220,255]);assert.deepEqual([...pages[1].rgba],[3,3,3,255,255,255,255,255]);
+ const d=await imageDocumentLayout(bytes,'tif',{allowOcr:false,makeCanvas:make,decode:blob=>decodeLocalImageFrames(blob,{makeCanvas:make,Decoder:null,bitmap:undefined})});assert.equal(d.sections.length,2);const receipt=d.renderOfficeComparison({before:node('b'),after:node('a')});assert.equal(receipt.frames,2);assert.equal(receipt.completeFrames,true);assert.match(d.notes,/尚未啟用/);
+ const cyclic=Buffer.from(bytes);cyclic.writeUInt32LE(8,8+2+9*12);assert.throws(()=>decodeBaselineTiff(cyclic),/未支援/);
+});
+
+test('same-type BMP, GIF and multi-page TIFF writers reopen losslessly, invalid GIF palette refuses rather than quantizes',async()=>{
+ const {encodeBmp,encodeGif,encodeTiff}=await import('../src/local-image-encode.mjs');
+ const frame={width:8,height:3,rgba:new Uint8ClampedArray(8*3*4)};for(let i=0;i<frame.rgba.length;i+=4)frame.rgba.set(i%12===0?[0,0,0,255]:i%8===0?[255,0,0,255]:[255,255,255,255],i);
+ for(const [type,bytes] of [['bmp',encodeBmp(frame)],['gif',encodeGif([frame])]]){
+  const media=imageDocumentMime(bytes,type),actual=await decodeLocalImageFrames(new Blob([bytes],{type:media}),{makeCanvas:make,Decoder:null,bitmap:decodeBitmap});assert.equal(actual.completeFrames,true,type);assert.equal(actual.frames[0].width,frame.width);assert.deepEqual([...actual.frames[0].getContext('2d').getImageData(0,0,frame.width,frame.height).data],[...frame.rgba],type);
+ }
+ const tiff=encodeTiff([frame,frame]);const reopened=decodeBaselineTiff(tiff);assert.equal(reopened.length,2);assert.deepEqual([...reopened[1].rgba],[...frame.rgba]);
+ const animated=encodeGif([frame,frame],{durations:[20000,100000],loop:3});const {gifSourceInfo}=await import('../src/image-document-layout.mjs');assert.deepEqual(gifSourceInfo(animated),{durations:[20000,100000],loop:3});
+ const paletteTooWide={width:257,height:1,rgba:new Uint8ClampedArray(257*4)};for(let i=0;i<257;i++)paletteTooWide.rgba.set([i%256,Math.floor(i/256),0,255],i*4);assert.throws(()=>encodeGif([paletteTooWide]),/無法無損/);
+});
+
+test('same-type JPEG output cannot silently substitute PNG or accept a lossy render without permission',async()=>{
+ const bytes=image().toBuffer('image/jpeg'),common={allowOcr:true,makeCanvas:make,decode:blob=>decodeLocalImageFrames(blob,{makeCanvas:make,Decoder:null,bitmap:decodeBitmap}),openRecognizer:async()=>({recognize:async()=>fakeRows,close:async()=>{}})};
+ const wrong=await imageDocumentLayout(bytes,'jpg',{...common,encodeNative:async(c)=>new Blob([c.toBuffer('image/png')],{type:'image/jpeg'})});wrong.sections[0].units[0].put('使用');
+ // Some lossy originals have no exact flat mask. That genuine source
+ // hold must be reported instead of writing a mismatched JPEG extension.
+ await assert.rejects(wrong.export(),/原位譯文|編碼/);
+});
