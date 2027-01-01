@@ -24,8 +24,12 @@ test('actual third batched visual source review admits only the reviewed source 
   assert.ok(proof,e.id+':'+e.page);
   assert.ok(proof.currentPhotoSourceOnly===true||(proof.retrospectiveComplete===true&&proof.reviewedCount===e.objects.length&&readRecoveredReviewedPreviewPage(d,e.page)?.record.sourceOnly===true),e.id+':'+e.page);assert.equal(proof.paintAuthority,false);assert.equal(proof.saveAuthority,false);assert.equal(proof.automaticStore,false);
   assert.equal(before.imageReview.graphicSourceUnknown,1);const after=await actual(job,e.page,before,new Map());
+  if(e.sourceReviewEvidence?.retainedOriginalLiterals){
+   const current=readRecoveredReviewedPreviewPage(d,e.page);assert.ok(current);assert.equal(current.images.imageReview.graphicSourceUnknown,0);
+   assert.deepEqual(e.sourceReviewEvidence.retainedOriginalLiterals,['Yale','✓']);assert.equal(after,before,'read-only legacy photo proof cannot rewrite the old school brand OCR');assert.equal(current.record.saveAuthority,false);owners+=e.objects.length;continue;
+  }
   if(e.id==='foamtec-07'&&e.page===2&&!proof.printedLiteralRows){assert.equal(after,before,'plain photo proof cannot authenticate incomplete camera timestamp');owners+=e.objects.length;continue;}
-  assert.equal(after.imageReview.graphicSourceUnknown,0);assert.equal(before.imageReview.graphicSourceUnknown,1);if(proof.cameraCorrection){assert.notDeepEqual(after.lines,before.lines);assert.deepEqual(after.lines,after.result);}else assert.deepEqual(after.lines,before.lines);
+  assert.equal(after.imageReview.graphicSourceUnknown,0,e.id+':'+e.page+' must clear proven no-text reading only');assert.equal(before.imageReview.graphicSourceUnknown,1);if(proof.cameraCorrection){assert.notDeepEqual(after.lines,before.lines);assert.deepEqual(after.lines,after.result);}else assert.deepEqual(after.lines,before.lines);
   if(e.printedLiteralRows){assert.deepEqual(proof.printedLiteralRows,before.lines);assert.deepEqual(after.result,before.result);const foreign={...before,result:before.result.map((x,i)=>i?'':x+'1')};assert.equal(await actual(job,e.page,foreign,new Map()),foreign);}
   const altered=job.doc.namedRasterOwnersAt();altered[0].operatorIndex++;assert.equal(readRetrospectiveReviewedPhotoDisposition({...job.doc,namedRasterOwnersAt:()=>altered},e.page,{bytes:e.sourceBytes}),null);owners+=e.objects.length;
  }

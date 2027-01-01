@@ -72,7 +72,7 @@ test('token-capacity fallback preserves complete source sentences and unpunctuat
  assert.equal(completeAuthoredSourceSentences('Verify the power. Keep the valve open until'),null);
 });
 
-test('technical reading remaps only intact raw source members when another owner exceeds contextual geometry cap',async()=>{
+test('technical reading remaps only intact raw source members when an authored paragraph exceeds eight lines',async()=>{
  const pdf=await PDFDocument.create(),page=pdf.addPage([600,800]),font=await pdf.embedFont(StandardFonts.Helvetica);
  const long=[...sourceLines.slice(0,-1),'protective surface clean and keep the','protective cover closed'];
  for(const [i,text] of long.entries())page.drawText(text,{x:54,y:720-i*15,font,size:12});
@@ -82,12 +82,12 @@ test('technical reading remaps only intact raw source members when another owner
  try{
   const pg=await (await task.promise).getPage(1),raw=await pg.getTextContent(),{section}=await extractNativePdfPageText({pg,raw,view:pg.getViewport({scale:1}),p:1,OPS});
   assert.equal(section.units[0].boxes.length,9);
-  assert.equal(await contextualPageDigest(section),null,'old whole-page contextual proof cannot admit the current expanded row');
+  const currentPageSHA=await contextualPageDigest(section);assert.ok(currentPageSHA,'actual nine-line source has a valid current contextual digest');
   const mapping=readNativeRecoveredLegacyOwnerMap(raw,section);assert.ok(mapping?.current());
   const old=mapping.legacy.units.findIndex(u=>u.text==='Table 1: Settings'),now=section.units.findIndex(u=>u.text==='Table 1: Settings');
   assert.ok(old>now);
   const doc={fileDigest:sha('synthetic technical edition'),sections:[section]},pageSHA=await contextualPageDigest(mapping.legacy);
-  assert.ok(pageSHA);
+  assert.ok(pageSHA);assert.notEqual(currentPageSHA,pageSHA,'different exact geometry cannot reuse the prior proof');
   const target='表 1：設定',group={edition:doc.fileDigest,page:1,pageCount:1,pageSHA,rows:[{index:old,sourceSHA:sha('Table 1: Settings'),targetSHA:sha(target),target}]};
   assert.deepEqual(await rebindLegacyPublicTechnicalGroups([{...group,pageSHA:'0'.repeat(64)}],doc,section),[]);
   assert.deepEqual(await rebindLegacyPublicTechnicalGroups([{...group,rows:[{...group.rows[0],index:0,sourceSHA:sha(mapping.legacy.units[0].text)}]}],doc,section),[]);

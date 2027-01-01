@@ -16,10 +16,15 @@ test('real Fo07 source group page completes independently without hydrating othe
 test('actual Fo10 pending exact reconstructed body claims select only their current source pages before Save readiness',async()=>{
  const p=packs.find(x=>x.id==='foamtec-10'),prior=readEarlyBundledDraft({sha:p.rawSHA,bytes:p.rawBytes,recipe:p.recipe}),doc={fileDigest:p.rawSHA,sections:structuredClone(p.nativeSkeleton),lazyNativeGeometry:true};
  const {pendingOrdinaryReconstructedPrimaryPages}=policy;
- assert.ok(prior.completedFramePages.includes(2));assert.equal(prior.paintAuthority,false);assert.deepEqual(pendingOrdinaryReconstructedPrimaryPages({doc,prior}),[5]);
+ assert.ok(prior.completedFramePages.includes(2));assert.ok(prior.completedFramePages.includes(5));assert.equal(prior.paintAuthority,false);
+ assert.deepEqual(pendingOrdinaryReconstructedPrimaryPages({doc,prior}),[],'the actual current source-derived p5 no longer needs redundant primary proof');
+ // Exercise the same genuine installed source with its former exact target
+ // rather than demanding that a completed page remain pending forever.
+ const current=prior.body[4].result.slice();prior.body[4].result=p.body[4].result.slice();
+ assert.deepEqual(pendingOrdinaryReconstructedPrimaryPages({doc,prior}),[5]);
  assert.deepEqual(pendingOrdinaryReconstructedPrimaryPages({doc,prior,archiveCurrent:page=>page===5}),[]);
  assert.deepEqual(pendingOrdinaryReconstructedPrimaryPages({doc,prior,archiveCurrent:()=>true}),[]);
  assert.deepEqual(pendingOrdinaryReconstructedPrimaryPages({doc:{...doc,fileDigest:'f'.repeat(64)},prior}),[]);
  assert.deepEqual(pendingOrdinaryReconstructedPrimaryPages({doc,prior:{...prior}}),[],'copied prior cannot trigger exact known source route');
- const source=doc.sections[1].units[12];source.orig+=' changed';source.text=source.orig;assert.deepEqual(pendingOrdinaryReconstructedPrimaryPages({doc,prior}),[5]);
+ const source=doc.sections[1].units[12];source.orig+=' changed';source.text=source.orig;assert.deepEqual(pendingOrdinaryReconstructedPrimaryPages({doc,prior}),[5]);prior.body[4].result=current;
 });
