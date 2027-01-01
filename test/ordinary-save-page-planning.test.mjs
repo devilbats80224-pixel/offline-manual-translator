@@ -179,6 +179,7 @@ test('Save does not re-run an ordinary page already terminal-held in the identic
 });
 
 test('fresh completed two-page preview Save assembles exact current searchable frames without rendering or recapturing',async()=>{
+ const {unchangedNativeVisualPage}=await import('../src/unchanged-native-visual-page.mjs');
  const {createCanvas}=await import('@napi-rs/canvas'),{createHash}=await import('node:crypto'),{getDocument,VerbosityLevel}=await import('pdfjs-dist/legacy/build/pdf.mjs');
  const {collectVisualDraftFramesInOrder}=await import('../src/pdf-preview-scope.mjs'),{composeCurrentVisualDraftPdf}=await import('../src/visual-draft-pdf.mjs'),{currentOrdinarySaveRoute,mixedVisualDraftReport}=await import('../src/mixed-visual-draft-route.mjs');
  const app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8'),a=app.indexOf('async function ordinaryNativePagePlan('),b=app.indexOf('let sopWarmComparison',a);
@@ -192,7 +193,7 @@ test('fresh completed two-page preview Save assembles exact current searchable f
  const frames=targets.map((translation,i)=>{const c=createCanvas(300,400),ctx=c.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,300,400);ctx.fillStyle='#c22222';ctx.fillRect(5,10,20,21);const png=new Uint8Array(c.toBuffer('image/png'));return {page:i+1,sourceSHA,sourceOnly:true,saveVerified:false,width:300,height:400,rotation:0,canvasWidth:300,canvasHeight:400,png,pngSHA:createHash('sha256').update(png).digest('hex'),rows:[{rowId:0,source:'English',translation,boxes:[[25,35,170,56]]}],current:()=>live};});
  const q={doc,generation:{current:()=>live},complete:new Set([1,2]),attempted:new Set([1,2]),frames:new Map(frames.map(f=>[f.page,f]))};states.set(j,q);
  const fail=()=>{throw Error('unexpected repeat preview operation');};
- const deps={createAdaptivePageWorkController,nativePageWorkCost,currentOrdinarySaveRoute,createOrdinaryVisualBoundaryCheck,ordinaryArchiveReadOptions:()=>({terms:new Map(),blocked:()=>false}),ordinaryVisualCompletionStates:states,__LITE__:false,fullSopOffline:false,corrections:[],running:null,halt:null,cancelled:false,nativeSelectionEpoch:1,syntheticPublic:false,
+ const deps={unchangedNativeVisualPage,createAdaptivePageWorkController,nativePageWorkCost,currentOrdinarySaveRoute,createOrdinaryVisualBoundaryCheck,ordinaryArchiveReadOptions:()=>({terms:new Map(),blocked:()=>false}),ordinaryVisualCompletionStates:states,__LITE__:false,fullSopOffline:false,corrections:[],running:null,halt:null,cancelled:false,nativeSelectionEpoch:1,syntheticPublic:false,
   StaleRenderGenerationError:class extends Error{},reservePdfPreviewForSave:()=>({ready:async()=>true,current:()=>live,release(){}}),currentDocumentExport:(_j,_g,fn)=>fn(()=>live),
   prepareReviewedDamagedExportCover:()=>null,prepareOrdinaryAdaptivePreviewCover:()=>null,coverageRevision:()=>[],matchMedia:()=>({matches:false}),navigator:{hardwareConcurrency:8,deviceMemory:8},document:{createElement:()=>({})},
   $:id=>id==='pdf-compare-stage'?stage:id==='pdf-compare-page'?{value:'2'}:control,
