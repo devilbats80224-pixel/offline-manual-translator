@@ -21,12 +21,16 @@ export function planScopedSavePages(sections,diagnostic,{allPages=false}={}){
     if(scopedNativeApprovedReading(u.orig,{compact:true}))diagnostic.approvedGeometryRejected=(diagnostic.approvedGeometryRejected??0)+1;
    }
    continue;}
-   const approved=scopedNativeApprovedReading(u.orig,{compact:true});
+   const approved=scopedNativeApprovedReading(u.orig);
    if(!approved)continue;
    if(diagnostic)diagnostic.approved++;
-   if(!readScopedNativePlan({kind:approved.kind,source:u.orig,localized:u.tr}))continue;
+   const currentReading=readScopedNativePlan({kind:approved.kind,source:u.orig,localized:u.tr});
+   if(!currentReading)continue;
    if(diagnostic)diagnostic.matched++;
-   rows.push({rowIndex,kind:approved.kind,original:approved.original,localized:approved.target,
+   // The closed source grammar validated the current target, not a stale
+   // preferred compact spelling. The native worker must prove this exact
+   // reading fits; an unsupported fit stays held rather than losing terms.
+   rows.push({rowIndex,kind:approved.kind,original:currentReading.original,localized:currentReading.target,
     current:u.tr,boxes:u.boxes.map(({x,y,w,h})=>({x,y,w,h}))});
   }
   if(!allPages&&rows.length>4)return reject('row-cap'); // no arbitrary subset and no per-document overrides

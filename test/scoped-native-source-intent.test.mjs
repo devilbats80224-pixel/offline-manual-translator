@@ -36,3 +36,16 @@ test('source, target, original numeric sibling and missing full closed caption c
   u.tr=null;const plan=planScopedSavePages(x.doc.sections);assert.ok(!plan.some(p=>p.rows.some(r=>r.rowIndex===index)));assert.equal(captureScopedSaveSourceIntent(x.doc,()=>true),null);
  }
 });
+
+test('actual Fo33 full current approved material targets are sent to the native worker, never the old compact strings',()=>{
+ const f=source.rows.find(q=>q.id==='foamtec-33'),x=fixture(f),{doc,section}=x,ids=f.rows.map(r=>r.index),current=ids.map(i=>section.units[i].tr);
+ assert.deepEqual(ids,[26,27]);assert.ok(current.every(t=>t.includes('UltraSOLV®')));
+ const p=planScopedSavePages(doc.sections).find(p=>p.pageNumber===1);
+ assert.deepEqual(p.rows.map(r=>r.current),current);
+ assert.deepEqual(p.rows.map(r=>r.localized),current);
+ const token=captureScopedSaveSourceIntent(doc,()=>true);assert.ok(token?.current());assert.equal(token.paintAuthority,false);
+ const u=section.units[ids[0]];u.tr=current[1];assert.equal(captureScopedSaveSourceIntent(doc,()=>true),null);assert.equal(token.current(),false);
+ u.tr=current[0];assert.equal(token.current(),false,'observed changed approved target cannot revive the stale native intent');
+ const again=captureScopedSaveSourceIntent(doc,()=>true);assert.ok(again?.current());u.tr=scopedNativeApprovedReading(u.orig,{compact:true}).target;
+ assert.notEqual(u.tr,current[0]);assert.equal(again.current(),false,'switching to an old different approved compact form is a new target, not authority to reuse the previous full result');
+});
