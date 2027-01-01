@@ -34,3 +34,14 @@ test('Fo25 original package labels may be added while preserving the already rea
  }
  const prior=readEarlyBundledDraft({sha:p.rawSHA,bytes:p.rawBytes,recipe:p.recipe}),body=prior.body[page-1],image=prior.images[page-1],f=await readBundledCompletedVisualFrame(prior,page,{body,image,geometry:p.nativeSkeleton[page-1].view,current:()=>true});assert.ok(f?.current());assert.equal(f.afterSHA,q.afterSHA);assert.ok(readVerifiedInstalledVisualArchive(f,{page,body,image}));
 });
+
+test('Fo10 package: readable original labels get adjacent targets; clipped words stay explicit and all native and photo owners remain intact',async()=>{
+ const p=packs.find(v=>v.id==='foamtec-10'),page=5,v=readRecoveredReviewedPreviewPage(p,page);assert.ok(v);const q=v.record;assert.equal(q.afterSHA,'f54f431df2e10d49d78f2208866fee82fd6fc2fd586fdd321dcd5e0f352ec5ee');
+ assert.equal(q.localCorrection.proof.changes.length,0);assert.equal(q.localCorrection.proof.pixelsOutsideOwnersChanged,0);assert.equal(q.graphics.filter(x=>x.partial).length,3);
+ assert.ok(q.graphics.filter(x=>x.partial).every(x=>x.source.includes('…')&&x.target.includes('遮蔽')));
+ assert.deepEqual(v.images.result.slice(4),['UltraSOLV® 無塵擦拭布','料號','說明','尺寸','數量','批號']);
+ assert.ok(q.localGraphicReview.insertedGraphic.preservedOwners.every(x=>x.sourcePhotoRGBASHA===x.afterPhotoRGBASHA));
+ const source=sources.entries.find(x=>x.edition===q.edition&&x.page===page),cat=catalog.pages.find(x=>x.edition===q.edition&&x.page===page),photos=q.localGraphicReview.insertedGraphic.preservedOwners.map(x=>x.framePhotoBox),args={q,source,cat,pack:p,photos,regions:[]};assert.equal(validateReviewedAdjacentGraphicInsertion(args),true);
+ for(const alter of [x=>x.graphics[0].partial=false,x=>x.graphics[1].source='invented continuation',x=>x.graphics[4].sourceAssetCropSHA='0'.repeat(64),x=>x.localGraphicReview.insertedGraphic.preservedOwners[0].afterPhotoRGBASHA='0'.repeat(64)]){const bad=structuredClone(q);alter(bad);assert.equal(validateReviewedAdjacentGraphicInsertion({...args,q:bad}),false);}
+ const prior=readEarlyBundledDraft({sha:p.rawSHA,bytes:p.rawBytes,recipe:p.recipe}),body=prior.body[page-1],image=prior.images[page-1],f=await readBundledCompletedVisualFrame(prior,page,{body,image,geometry:p.nativeSkeleton[page-1].view,current:()=>true});assert.ok(f?.current());assert.equal(f.graphicRows.length,10);assert.equal(f.afterSHA,q.afterSHA);assert.ok(readVerifiedInstalledVisualArchive(f,{page,body,image}));
+});

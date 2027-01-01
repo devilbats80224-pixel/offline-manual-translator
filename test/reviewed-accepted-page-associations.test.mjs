@@ -118,3 +118,9 @@ test('source-proved thermal range is memorized as a complete original group, nev
  assert.equal(readAcceptedPageAssociation({edition,page,kind:'body',source:'o'}),null);
  assert.equal(readAcceptedPageAssociation({edition,page,kind:'image',source:'Tyvek logo'}),null);
 });
+test('Fo10 current actual package uses complete known labels but never learns clipped wording',()=>{
+ const edition='e0d1ddd1ce70631d6b9eec37859238098472c962a8028444de849a10c5d07acf',page=5;
+ assert.equal(readAcceptedPageAssociation({edition,page,kind:'image',source:'UltraSOLV® Wiper'})?.translation,'UltraSOLV® 無塵擦拭布');
+ assert.equal(readAcceptedPageAssociation({edition,page,kind:'image',source:'Resists abrasion-related fiber generation.'})?.translation,'減少磨耗造成的纖維脫落。');
+ for(const source of ['MiraWIPE® W…','Effectively removes embedded particles and re…','Contaminat… / Control Divis…'])assert.equal(readAcceptedPageAssociation({edition,page,kind:'image',source}),null);
+});
