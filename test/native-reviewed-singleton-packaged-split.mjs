@@ -1,3 +1,4 @@
+import {localFullSopByteBridge,sendExactPackageBody,packagedNativeWorker} from './local-sop-byte-bridge.mjs';
 // Hosted actual packaged worker channel + independent host renderer.
 // The probe is a test-only browser bundle; it never replaces a worker reply,
 // renderer, model, source text or normal app handler. It consumes the
@@ -10,7 +11,7 @@ import {createServer} from 'node:http';
 import {once} from 'node:events';
 import {build} from 'esbuild';
 import {chromium} from '@playwright/test';
-import {localFullSopBundle} from '../scripts/stage-pages.mjs';
+
 import {readGenericUiSaveReport} from './native-reviewed-generic-ui-proof.mjs';
 import {openAdvanced} from './open-advanced.mjs';
 import {installSingletonReceiptObserver,readSingletonReceiptPart,readSingletonSaveReceipt} from './native-reviewed-singleton-receipt-transfer.mjs';
@@ -46,8 +47,8 @@ export function projectUiSaveFallbackComposition(diagnostic){
 export async function createPackagedSingletonSplitProbe(mode,glyphMetrics){
  assert.ok(['ordinary','sop'].includes(mode));
  const html=await readFile('dist/維修手冊_離線翻譯.html'),manifest=await readFile('dist/SHA256SUMS','utf8'),packageSHA=H(html);assert.ok(manifest.split('\n').includes(packageSHA+'  維修手冊_離線翻譯.html'));
- const bytes=mode==='sop'?Buffer.from(localFullSopBundle(html.toString('utf8'),{verifiedHostPreview:true})):html;
- const workerVersion=bytes.toString('utf8').match(/data-native-pdf-worker="([0-9a-f]{64})"/u)?.[1];assert.ok(workerVersion);
+ const bytes=mode==='sop'?localFullSopByteBridge(html,{verifiedHostPreview:true}):html;
+ const workerVersion=packagedNativeWorker(html).version;assert.ok(workerVersion);
  const compiled=(await build({bundle:true,write:false,format:'iife',platform:'browser',loader:{'.wasm':'binary'},define:{'import.meta.url':'location.href',__LITE__:'false'},target:'chrome138',minify:true,stdin:{resolveDir:process.cwd(),contents:
  `import {pdfjs} from './src/read.mjs';
  import {WorkerMessageHandler} from 'pdfjs-dist/legacy/build/pdf.worker.mjs';
@@ -164,7 +165,7 @@ export async function createPackagedSingletonSplitProbe(mode,glyphMetrics){
  `}})).outputFiles[0].text;
  const parent=Buffer.from('<!doctype html><meta charset="utf-8"><script>window.ready=false;addEventListener("message",e=>{const f=document.querySelector("iframe");if(e.origin===location.origin&&e.source===f?.contentWindow&&e.data?.type==="sop:full-ready:v1"&&/^[0-9a-f]{32}$/.test(e.data.nonce)){window.ready=true;window.readyNonce=e.data.nonce;}});</script><iframe src="/offline-manual-translator/sop-full.html"></iframe>');
  const parentPath=mode==='sop'?'/sop-browser/':'/';
- const server=createServer((q,r)=>{const b=q.method!=='GET'?null:q.url===parentPath?(mode==='ordinary'?html:parent):q.url==='/offline-manual-translator/sop-full.html'&&mode==='sop'?bytes:null;return b?r.writeHead(200,{'Content-Type':'text/html','Cache-Control':'no-store'}).end(b):r.writeHead(404).end();});
+ const server=createServer((q,r)=>{const b=q.method!=='GET'?null:q.url===parentPath?(mode==='ordinary'?html:parent):q.url==='/offline-manual-translator/sop-full.html'&&mode==='sop'?bytes:null;return b?sendExactPackageBody(r.writeHead(200,{'Content-Type':'text/html','Cache-Control':'no-store'}),b):r.writeHead(404).end();});
  server.listen(0,'127.0.0.1');await once(server,'listening');
  const base='http://127.0.0.1:'+server.address().port;let browser,context,outward=0,bootstrapStage='browser-launch';
  try{

@@ -1,3 +1,4 @@
+import {localFullSopByteBridge,sendExactPackageBody} from './local-sop-byte-bridge.mjs';
 // Generated two-page native text + image document, actual authenticated full
 // SOP handoff and actual offline OCR. No original/customer files or mock OCR.
 import assert from 'node:assert/strict';
@@ -7,15 +8,15 @@ import {createServer} from 'node:http';
 import {once} from 'node:events';
 import {chromium} from '@playwright/test';
 import {PDFDocument,StandardFonts} from 'pdf-lib';
-import {localFullSopBundle} from '../scripts/stage-pages.mjs';
+
 const html=await readFile('dist/維修手冊_離線翻譯.html'),manifest=await readFile('dist/SHA256SUMS','utf8');
 const sha=createHash('sha256').update(html).digest('hex');
 assert.equal(manifest.split('\n').find(x=>x.endsWith('  維修手冊_離線翻譯.html'))?.split(' ')[0],sha);
-const sop=Buffer.from(localFullSopBundle(html.toString('utf8'),{verifiedHostPreview:true}));
+const sop=localFullSopByteBridge(html,{verifiedHostPreview:true});
 const server=createServer((q,r)=>{
  if(q.method!=='GET')return r.writeHead(405).end();
  if(q.url==='/sop-browser/')return r.writeHead(200,{'Content-Type':'text/html','Cache-Control':'no-store'}).end('<!doctype html><html><body></body></html>');
- if(q.url==='/offline-manual-translator/sop-full.html')return r.writeHead(200,{'Content-Type':'text/html','Cache-Control':'no-store'}).end(sop);
+ if(q.url==='/offline-manual-translator/sop-full.html')return sendExactPackageBody(r.writeHead(200,{'Content-Type':'text/html','Cache-Control':'no-store'}),sop);
  r.writeHead(404).end();
 });
 server.listen(0,'127.0.0.1');await once(server,'listening');const base='http://127.0.0.1:'+server.address().port;

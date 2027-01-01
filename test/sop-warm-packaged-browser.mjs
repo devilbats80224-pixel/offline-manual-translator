@@ -1,3 +1,4 @@
+import {localPdfSopByteBridge,sendExactPackageBody} from './local-sop-byte-bridge.mjs';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {createServer} from 'node:http';
@@ -9,7 +10,7 @@ import {chromium,webkit,devices} from '@playwright/test';
 import {localSopBundle} from '../scripts/stage-pages.mjs';
 
 const ios=process.argv[2]==='ios-webkit';
-const actual=localSopBundle(await readFile(process.env.SOP_WARM_PACKAGED_HTML??'dist/維修手冊_離線翻譯.html','utf8'));
+const actual=localPdfSopByteBridge(await readFile(process.env.SOP_WARM_PACKAGED_HTML??'dist/維修手冊_離線翻譯.html'));
 const pdf=await PDFDocument.create(),font=await pdf.embedFont(StandardFonts.Helvetica);
 const source='Maintenance instructions';
 pdf.addPage([300,180]).drawText(source,{x:30,y:100,size:18,font});
@@ -36,7 +37,7 @@ const server=createServer((req,res)=>{
  const u=new URL(req.url,'http://127.0.0.1'),fixture=u.searchParams.has('synthetic');
  if(req.method!=='GET'||!['/','/sop-pdf.html'].includes(u.pathname))return res.writeHead(404).end();
  const markup='<iframe src="/sop-pdf.html?sopWarm=1'+(fixture?'&synthetic=1':'')+'"></iframe>';
- res.writeHead(200,{'content-type':'text/html; charset=utf-8'}).end(u.pathname==='/'?markup:fixture?synthetic:actual);
+ sendExactPackageBody(res.writeHead(200,{'content-type':'text/html; charset=utf-8'}),u.pathname==='/'?markup:fixture?synthetic:actual);
 });
 await new Promise(r=>server.listen(0,'127.0.0.1',r));const origin='http://127.0.0.1:'+server.address().port;
 let browser;

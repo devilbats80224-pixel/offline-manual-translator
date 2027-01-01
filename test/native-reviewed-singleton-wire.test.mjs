@@ -34,7 +34,7 @@ test('private worker channel binds all three immutable PDF digests but receipt r
 test('mandatory hosted singleton fixture invokes actual packaged private worker and default host split, with strict joint/Poppler gates',async()=>{
  const {readFile}=await import('node:fs/promises'),source=await readFile(new URL('./native-reviewed-singleton-packaged-split.mjs',import.meta.url),'utf8'),runner=await readFile(new URL('./native-reviewed-singleton-hosted-carrier.mjs',import.meta.url),'utf8');
  assert.match(source,/data-native-pdf-worker/);
- assert.match(source,/localFullSopBundle\(html\.toString\('utf8'\),\{verifiedHostPreview:true\}\)/u);
+ assert.match(source,/localFullSopByteBridge\(html,\{verifiedHostPreview:true\}\)/u);
  assert.match(source,/dispatch=beginReviewedSingletonHostDispatch\(input,source,wire\.nativeSingleton\.revision\+1\)/u);
  assert.match(source,/const native=embeddedNativePdfWorker\(version\)/u);
  assert.match(source,/await native\(\{source,sourceSha,scopedPage:dispatch\.wire,directPreview:false/u);

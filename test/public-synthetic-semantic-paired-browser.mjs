@@ -18,8 +18,8 @@ import {localFullSopBundle} from '../scripts/stage-pages.mjs';
 import {splitSharedFrames} from '../scripts/shared-frame-assets.mjs';
 import {splitSharedRuntime} from '../scripts/shared-runtime-assets.mjs';
 import {verifyDisplayNativeAfterPaint} from '../src/pdf-native-display-replacement.mjs';
-const html=await readFile('dist/public-synthetic-semantic-pair/維修手冊_離線翻譯.html','utf8');
-assert(html.includes(edition)&&html.includes(config.batchSHA)&&html.includes('data-native-pdf-worker'));assert.equal(html.split("frame-src 'self';").length,2);
+const html=await readFile('dist/public-synthetic-semantic-pair/維修手冊_離線翻譯.html');
+assert(html.includes(edition)&&html.includes(config.batchSHA)&&html.includes('data-native-pdf-worker'));assert.ok(html.includes("frame-src 'self';"));assert.equal(html.indexOf("frame-src 'self';"),html.lastIndexOf("frame-src 'self';"));
 // The deployed parent and SOP child already share the same content-addressed
 // runtime. Exercise that real route rather than transferring two copies of
 // the full offline archive. Only exact local staged assets are permitted.

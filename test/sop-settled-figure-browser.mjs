@@ -1,12 +1,13 @@
+import {localPdfSopByteBridge,sendExactPackageBody} from './local-sop-byte-bridge.mjs';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {createServer} from 'node:http';
 import {PDFDocument,StandardFonts} from 'pdf-lib';
 import {chromium,webkit,devices} from '@playwright/test';
-import {localSopBundle} from '../scripts/stage-pages.mjs';
+
 const profile=process.argv[2]??'ios-webkit',ios=profile==='ios-webkit';
-const source=await readFile(process.env.PAPERFLOW_TEST_HTML??'dist/維修手冊_離線翻譯.html','utf8');
-const html=source.includes('data-sop-pdf-bridge="v1"')?source:localSopBundle(source);
+const source=await readFile(process.env.PAPERFLOW_TEST_HTML??'dist/維修手冊_離線翻譯.html');
+const html=source.includes('data-sop-pdf-bridge="v1"')?source:localPdfSopByteBridge(source);
 const pdf=await PDFDocument.create(), font=await pdf.embedFont(StandardFonts.Helvetica);
 for(const text of ['Maintenance instructions','Safety check']){
  const page=pdf.addPage([510,720]);page.drawText(text,{x:40,y:640,size:20,font});
@@ -17,7 +18,7 @@ pdf.getPage(1).drawImage(image,{x:50,y:350,width:300,height:80});
 const bytes=Array.from(await pdf.save()),parent='<!doctype html><iframe src="/sop-pdf.html" title="SOP engine"></iframe>';
 const server=createServer((req,res)=>{
  if(req.method!=='GET'||!['/','/sop-pdf.html'].includes(req.url))return res.writeHead(404).end();
- res.writeHead(200,{'content-type':'text/html;charset=utf-8'}).end(req.url==='/'?parent:html);
+ sendExactPackageBody(res.writeHead(200,{'content-type':'text/html;charset=utf-8'}),req.url==='/'?parent:html);
 });await new Promise(r=>server.listen(0,'127.0.0.1',r));const base='http://127.0.0.1:'+server.address().port;
 let browser;
 try{

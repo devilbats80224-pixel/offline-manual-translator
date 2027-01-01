@@ -1,3 +1,4 @@
+import {packagedNativeWorker} from './local-sop-byte-bridge.mjs';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {createReadStream} from 'node:fs';
@@ -14,8 +15,7 @@ import {normalSavePhaseTag,readNormalSavePhase,normalSaveDispatchPhases,normalSa
 const html=process.env.PAPERFLOW_TEST_HTML??'dist/維修手冊_離線翻譯.html';
 const sha=bytes=>createHash('sha256').update(bytes).digest('hex');
 const blob=await readFile(html);
-assert.match(blob.toString(),/application\/octet-stream" data-native-pdf-worker="[0-9a-f]{64}"/u,
- 'Require the exact normal full package with the bounded native reviewer.');
+assert.ok(packagedNativeWorker(blob).version,'Require the exact normal full package with the bounded native reviewer.');
 const files=await Promise.all(['A','B'].map(makeNativeWorkerBrowserFixture));
 const temp=await mkdtemp(join(tmpdir(),'paperflow-worker-switch-'));
 const server=createServer((q,s)=>{

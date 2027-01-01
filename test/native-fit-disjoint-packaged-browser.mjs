@@ -1,3 +1,4 @@
+import {localFullSopByteBridge,sendExactPackageBody} from './local-sop-byte-bridge.mjs';
 // Actual ordinary + authenticated SOP receiver, exact pinned public source,
 // no artificial model/worker responses. This proves one original source row
 // in the actual current package, not whole-document semantic acceptance.
@@ -8,7 +9,7 @@ import {spawnSync} from 'node:child_process';
 import {createServer} from 'node:http';
 import {once} from 'node:events';
 import {chromium} from '@playwright/test';
-import {localFullSopBundle} from '../scripts/stage-pages.mjs';
+
 import {publicTrailingUrlRows} from '../src/public-trailing-url-host-intent.mjs';
 import {readActualDisjointFit} from './native-fit-disjoint-source-fixture.mjs';
 import {prepareNativeFitDisjointSource,readNativeFitDisjointOmission} from '../src/native-fit-disjoint-source.mjs';
@@ -45,8 +46,8 @@ const mode=process.argv[3];assert.ok(['ordinary','sop'].includes(mode));
 const input=await readActualDisjointFit(process.argv[2]),plan=await prepareNativeFitDisjointSource(input);assert.ok(plan);
 const H=x=>createHash('sha256').update(x).digest('hex'),html=await readFile('dist/維修手冊_離線翻譯.html'),sha=H(html),manifest=await readFile('dist/SHA256SUMS','utf8');
 assert.ok(manifest.split('\n').includes(sha+'  維修手冊_離線翻譯.html'));
-const sop=mode==='sop'?Buffer.from(localFullSopBundle(html.toString('utf8'),{verifiedHostPreview:true})):null;
-const server=createServer((q,r)=>{if(q.method!=='GET')return r.writeHead(405).end();const b=q.url==='/'?html:q.url==='/sop-browser/'&&sop?Buffer.from('<!doctype html><html><body></body></html>'):q.url==='/offline-manual-translator/sop-full.html'?sop:null;return b?r.writeHead(200,{'Content-Type':'text/html','Cache-Control':'no-store'}).end(b):r.writeHead(404).end();});
+const sop=mode==='sop'?localFullSopByteBridge(html,{verifiedHostPreview:true}):null;
+const server=createServer((q,r)=>{if(q.method!=='GET')return r.writeHead(405).end();const b=q.url==='/'?html:q.url==='/sop-browser/'&&sop?Buffer.from('<!doctype html><html><body></body></html>'):q.url==='/offline-manual-translator/sop-full.html'?sop:null;return b?sendExactPackageBody(r.writeHead(200,{'Content-Type':'text/html','Cache-Control':'no-store'}),b):r.writeHead(404).end();});
 server.listen(0,'127.0.0.1');await once(server,'listening');const base='http://127.0.0.1:'+server.address().port;
 let browser,context,sourceTask,targetTask,cleanTask,candidateTask,urlTask,stage='launch',outward=0,report={mode,packageSHA:sha,sourceSHA:input.sourceSha,rowSourceSHA:plan.sourceSHA,rowTargetSHA:plan.targetSHA,wholeDocumentSemanticAcceptance:false};
 try{

@@ -1,3 +1,4 @@
+import {localFullSopByteBridge,sendExactPackageBody} from './local-sop-byte-bridge.mjs';
 import {sourceGraphicInventory} from '../src/source-graphic-inventory.mjs';
 // Actual offline embedded OCR and changed-path gate; no OCR response injection.
 // The generated source is wholly synthetic. A real first-pass miss followed by
@@ -10,7 +11,7 @@ import {once} from 'node:events';
 import {chromium} from '@playwright/test';
 import {PDFDocument,StandardFonts} from 'pdf-lib';
 import {getDocument,OPS,VerbosityLevel} from 'pdfjs-dist/legacy/build/pdf.mjs';
-import {localFullSopBundle} from '../scripts/stage-pages.mjs';
+
 import {imageTextCandidates,planImageCrops,prepareMaskedOwnerGap,maskedOwnerGapFrame,acceptMaskedOwnerGapRows,projectOcrRows,distinctPartialOwnerRows,planHeldImageLabelConfirmation,takeConfirmedImageLabel} from '../src/ocr-coverage.mjs';
 import {rasterBounds} from '../src/pdf-image-bounds.mjs';
 import {independentPublisherRaster} from './publisher-poppler-raster.mjs';
@@ -24,11 +25,11 @@ import {exactVerifiedEquipmentLabel,compactVerifiedEquipmentLabel} from '../src/
 const mode=process.argv[2],fixture=process.argv[3];assert.ok(['ordinary','sop'].includes(mode));assert.ok(['numeric','partial','gap'].includes(fixture),'explicit mandatory fixture lane');
 const H=x=>createHash('sha256').update(x).digest('hex'),html=await readFile('dist/維修手冊_離線翻譯.html'),packageSHA=H(html);
 assert.ok((await readFile('dist/SHA256SUMS','utf8')).split('\n').includes(packageSHA+'  維修手冊_離線翻譯.html'));
-const sop=Buffer.from(localFullSopBundle(html.toString('utf8'),{verifiedHostPreview:true}));
+const sop=localFullSopByteBridge(html,{verifiedHostPreview:true});
 const server=createServer((q,r)=>{
  if(q.method!=='GET')return r.writeHead(405).end();
  const bytes=q.url==='/'?html:q.url==='/sop-browser/'?Buffer.from('<!doctype html><html><body></body></html>'):q.url==='/offline-manual-translator/sop-full.html'?sop:null;
- return bytes?r.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'}).end(bytes):r.writeHead(404).end();
+ return bytes?sendExactPackageBody(r.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'}),bytes):r.writeHead(404).end();
 });
 server.listen(0,'127.0.0.1');await once(server,'listening');const base='http://127.0.0.1:'+server.address().port;
 const numericSpecs=[
