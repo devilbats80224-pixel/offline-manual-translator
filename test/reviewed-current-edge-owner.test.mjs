@@ -9,7 +9,7 @@ function dense(a,m){return Array.isArray(a)&&a.length<=m&&Reflect.ownKeys(a).len
 const finite=x=>Number.isFinite(x),equalRefs=(a,b)=>a.length===b.length&&a.every((x,i)=>x===b[i]);
 const fixtures=new WeakMap(),nativeItemOwnershipForPage=x=>fixtures.get(x);
 const take=(a,b)=>{const i=source.indexOf(a),j=source.indexOf(b,i);assert.ok(i>=0&&j>i);return source.slice(i,j)};
-const boundary=new Function('boundedSourceSHA256','own','dense','finite','equalRefs','nativeItemOwnershipForPage',take('function reviewedAdjacentBoundary(','// A V3 source group')+';return reviewedAdjacentBoundary;')(H,own,dense,finite,equalRefs,nativeItemOwnershipForPage);
+const boundary=new Function('boundedSourceSHA256','own','dense','finite','equalRefs','nativeItemOwnershipForPage',take('function reviewedAdjacentBoundary(','export function captureReviewedAdjacentNativeBoundary(')+';return reviewedAdjacentBoundary;')(H,own,dense,finite,equalRefs,nativeItemOwnershipForPage);
 function mk(text,indices=[0],lines=['abcd']){
  const prior={p:7},u={text,orig:text,boxes:[{x:1,y:2,w:3,h:4}]},section={p:8,view:{rotation:0},units:[u]},row={ordinal:0,sourceSHA:H(text),geometrySHA:H('geometry'),indices,role:'native-extraction-source-items-only',lineItemSHAs:lines};
  fixtures.set(section,{rows:[row]});const sections=[];sections[6]=prior;sections[7]=section;
