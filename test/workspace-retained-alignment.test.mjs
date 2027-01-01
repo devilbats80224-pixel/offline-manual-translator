@@ -34,7 +34,12 @@ test('eight actual source-only retained ordinary readings can export and reopen 
 });
 
 test('workspace source-only group rebind is exact only and cannot restore changed source, resolved current row or overridden owner',async()=>{
- const {restoreRetainedDraftAlignmentPage}=await import('../src/retained-reading-alignment.mjs'),p=packs.find(x=>x.id==='uic-kla-p7'),r=readEarlyBundledDraft({sha:p.rawSHA,bytes:p.rawBytes,recipe:p.recipe}),page=r.body.findIndex(x=>x.retainedReadingAlignment)+1,live=r.body[page-1],stored=exportBodyReceipt(r.body)[page-1],i=live.retainedReadingAlignment.groups[0].indices[0];
+ const {restoreRetainedDraftAlignmentPage}=await import('../src/retained-reading-alignment.mjs'),p=packs.find(x=>x.id==='uic-kla-p7'),r=readEarlyBundledDraft({sha:p.rawSHA,bytes:p.rawBytes,recipe:p.recipe});
+ // The current exact installed archive has already superseded the provisional
+ // reading. Test the actual historical source-only recovery path from its
+ // original immutable source receipt, not by making the current archive stale.
+ const prior=projectRetainedDraftAlignment({edition:p.rawSHA,body:p.body}),page=prior.findIndex(x=>x.retainedReadingAlignment)+1,live=prior[page-1],stored=exportBodyReceipt(prior)[page-1],i=live.retainedReadingAlignment.groups[0].indices[0];
+ assert.ok(r.completedFramePages.includes(page));assert.equal(r.body[page-1].unresolved[i],false);assert.ok(!r.body[page-1].retainedReadingAlignment);
  const current=structuredClone(stored);current.result[i]=current.lines[i];
  const restored=restoreRetainedDraftAlignmentPage({edition:p.rawSHA,page,stored,row:current});assert.equal(restored.result[i],stored.result[i]);assert.equal(restored.unresolved[i],true);assert.ok(restored.retainedReadingAlignment);
  assert.equal(restoreRetainedDraftAlignmentPage({edition:p.rawSHA,page,stored,row:current,blocked:(_p,k)=>k===i}),current);

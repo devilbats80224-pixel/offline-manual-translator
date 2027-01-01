@@ -1,6 +1,6 @@
 import test from 'node:test';import assert from 'node:assert/strict';import {readFile} from 'node:fs/promises';
 import packs from '../src/public-draft-result-pack.json' with {type:'json'};
-import {readBundledDraftResult,readEarlyBundledDraft,readCurrentSourceDerivedArchiveWorkspace} from '../src/reviewed-results-pack.mjs';
+import {readBundledDraftResult,readEarlyBundledDraft,readCurrentSourceDerivedArchiveWorkspace,readCurrentPartialSourceDerivedArchiveWorkspace} from '../src/reviewed-results-pack.mjs';
 import {verifiedCanonicalPublicSourceOrigin} from '../src/verified-public-query.mjs';
 import {exportBodyReceipt,exportImageReceipt} from '../src/workspace.mjs';
 const AsyncFunction=Object.getPrototypeOf(async function(){}).constructor;
@@ -17,15 +17,16 @@ test('actual addOne exact portable workspace path selects current installed read
  const p=packs.find(x=>x.id==='tel-oxs-appnote'),original=readEarlyBundledDraft({sha:p.rawSHA,bytes:p.rawBytes,recipe:p.recipe});
  const stored=structuredClone(exportBodyReceipt(original.body)),images=structuredClone(exportImageReceipt(original.images)),j={doc:{fileDigest:p.rawSHA,sections:structuredClone(p.nativeSkeleton),publicManual:{id:p.id,key:p.edition}},sections:[],imageSections:[]},file={};
  const overrides={body:original.body.map(r=>r.lines.map(()=>null)),images:original.images.map(r=>r.lines.map(()=>null))};
- let invoked=0;
- const run=new AsyncFunction('automatic','resume','fullSopOffline','syntheticPublic','standardDefaults','receipt','imageSections','repairs','glossary','imageGlossary','j','file','activeGlossary','readBundledDraftResult','readOrdinaryPublicLayoutOrigin','document','restoreBundledDraftReading',route+'\nreturn null;');
+ let invoked=0,partialInvoked=0;
+ const scopeDependencies={corrections:[],termsFor:()=>new Map(),memoryScopeFor:()=>'',fileCorrectionScope:()=>'',scopeFor:()=>'',automaticMemory:[],coverageRevision:()=>[],retainedDraftOverridePlan:()=>overrides,memoryOption:{checkbox:{checked:false}},sourceConflictFor:()=>null,findScopedCorrection:()=>null,reviewedMemoryOverridePresent:()=>false,activePrivateEntriesFor:()=>[],readCurrentPartialSourceDerivedArchiveWorkspace:input=>{partialInvoked++;const r=readCurrentPartialSourceDerivedArchiveWorkspace(input);assert.ok(r?.current());assert.equal(r.read(1),null,'edited page stays ordinary');assert.ok(r.read(2)?.current(),'unchanged source page reuses exact current archive');return r;}};
+ const run=new AsyncFunction('automatic','resume','fullSopOffline','syntheticPublic','standardDefaults','receipt','imageSections','repairs','glossary','imageGlossary','j','file','activeGlossary','readBundledDraftResult','readOrdinaryPublicLayoutOrigin','document','restoreBundledDraftReading',...Object.keys(scopeDependencies),'let partialWorkspaceArchive=null,partialWorkspacePrior=null;\n'+route+'\nreturn null;');
  const call=(receipt,standardDefaults=true,repairs=[],stamp='default')=>run(false,null,false,false,standardDefaults,receipt,images,repairs,stamp,'default',j,file,()=> 'default',readBundledDraftResult,()=>verifiedCanonicalPublicSourceOrigin(p.rawSHA,p.rawBytes,p.pages),{querySelector:()=>({content:p.recipe})},async(job,prior,{workspace})=>{
   invoked++;const r=readCurrentSourceDerivedArchiveWorkspace({prior,documentSHA:job.doc.fileDigest,sections:job.doc.sections,storedBody:workspace.storedBody,storedImages:workspace.storedImages,overrides,blocked:()=>false,current:()=>true});
   if(!r?.current())return false;job.sections=r.body;job.imageSections=r.images;return true;
- });
+ },...Object.values(scopeDependencies));
  assert.equal(await call(stored),j);assert.equal(j.sections[0].result[0],original.body[0].result[0]);assert.notEqual(j.sections[0].result[0],j.sections[0].lines[0]);assert.equal(invoked,1);
- const altered=structuredClone(stored);altered[0].result[0]=altered[0].lines[0];assert.equal(await call(altered),null);assert.equal(invoked,2);
- assert.equal(await call(stored,false),null);assert.equal(await call(stored,true,[{}]),null);assert.equal(await call(stored,true,[],'edited glossary'),null);assert.equal(invoked,2);
+ const altered=structuredClone(stored);altered[0].result[0]=altered[0].lines[0];assert.equal(await call(altered),null);assert.equal(invoked,2);assert.equal(partialInvoked,1);
+ assert.equal(await call(stored,false),null);assert.equal(await call(stored,true,[{}]),null);assert.equal(await call(stored,true,[],'edited glossary'),null);assert.equal(invoked,2);assert.equal(partialInvoked,1);
 });
 
 test('early exact archive stamps the actual source-derived document glossary before portable save',async()=>{
