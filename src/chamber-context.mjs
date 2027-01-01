@@ -142,7 +142,7 @@ function cleaningMethodMaterials(row){
  return translated.every(Boolean)?translated.join('、'):null;
 }
 export function resolveChamberMethodDraft(source,nativePageLines,reviewedCorrection=null){
- if(typeof source!=='string'||!Array.isArray(nativePageLines)||nativePageLines.length>260)return null;
+ if(typeof source!=='string'||!Array.isArray(nativePageLines))return null;
  const norm=x=>typeof x==='string'?x.trim().replace(/\s+/gu,' '):'';
  const lines=nativePageLines.map(norm),row=norm(source);
  const markers=kind=>new RegExp('^'+kind+' (?:procedure|method)\\s*:$','iu');
@@ -179,7 +179,7 @@ export function compactChamberMethodField(source,translation,nativePageLines){
 // This is a proposed evaluation procedure, not a verified test result. It
 // must describe one machine, a printed PM range, and the same complete method.
 export function resolveChamberEvaluationDraft(source,nativePageLines,reviewedCorrection=null){
- if(typeof source!=='string'||!Array.isArray(nativePageLines)||nativePageLines.length>260)return null;
+ if(typeof source!=='string'||!Array.isArray(nativePageLines))return null;
  const norm=x=>typeof x==='string'?x.trim().replace(/\s+/gu,' '):'';
  const lines=nativePageLines.map(norm),row=norm(source);
  const role=/^(?:evaluation|assessment)\s*:/iu;

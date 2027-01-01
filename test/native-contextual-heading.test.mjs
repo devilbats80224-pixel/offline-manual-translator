@@ -185,3 +185,11 @@ test('Arizona raster heading browser fixture uses current exact native source gr
   assert.notEqual(H(units[ordinal]?.orig),sourceSHA);
  }
 });
+
+test('actual heading source and surrounding roles are honored on dense pages, not rejected by row count',async()=>{
+ const [source,target,heading]=contexts[0],nativePageLines=[...heading,...Array.from({length:300},(_,i)=>'Supplementary reference '+i)];
+ let calls=0;const r=await renderText(source,new Map(),async()=>{calls++;return '模型結果';},{nativePageLines});
+ assert.equal(r.text,target);assert.equal(calls,0);
+ const duplicate=await renderText(source,new Map(),async()=> '模型結果',{nativePageLines:[...nativePageLines,source]});
+ assert.equal(duplicate.verifiedContextualHeading,undefined);
+});
