@@ -635,8 +635,27 @@ function retainedCompositeOwnerCoversClaim(retained,claim){
   return (claim.target===target||claim.target===target+'（'+claim.source+'）')&&images.lines.filter((x,i)=>x===claim.source&&images.result[i]===target&&images.unresolved?.[i]!==true).length===1;
  }catch{return false;}
 }
+// Different exact representations of the same original DCT image, not a
+// new translation: the local original PDF xref6 raw stream and decoded
+// RGB(A) image plus subregion were independently matched to the current
+// reviewed archive and the historical catalogue. The latter carried the
+// redundant alternate rendering 裝有下電極; current retained label 含下電極.
+// Source coverage only: never a native paint or Save authority.
+function retainedRawStreamOwnerCoversClaim(retained,claim){
+ try{
+  if(!currentImageClaims.includes(claim)||boundedSourceSHA256(JSON.stringify(claim))!=='33ba6349af21fd26eb9b380fdc0652552cf85ec1ae5fd7bc118627704c2682c5')return false;
+  const q=retained?.record,h=x=>boundedSourceSHA256(JSON.stringify(x));
+  if(retained.proofSHA!=='953af653952fe41e406c9d82e3b396ee608634638cc6115fc8b35b000c373b8c'||h(q)!==retained.proofSHA||q.protectedDelta!==0||q.exteriorDelta!==0||q.page!==claim.page)return false;
+  const owners=q.photos.filter(o=>o.xref===6&&o.assetSHA==='2b4ed15afb2c87c31b3054841a84ee70654566fd4d2dfc3ba4711e16c951e0ab'&&h(o)==='f4eb364031b9f7b65f9cf76ac86a892fc79ad268c013152b3c2cef44ca21484b');
+  const graphics=q.graphics.filter(g=>h(g)==='cfbc05b4303457dba21185c45d8a67eabed6c2b01096c20877724ae8ee6451ca'&&g.source===claim.source&&g.target==='含下電極');
+  if(owners.length!==1||graphics.length!==1||claim.operatorIndex!==134||claim.width!==571||claim.height!==379||claim.rgbaSHA!=='e9ea4bbe81acfa5da180c09f247b773369b9d67c9904356a4468f44b6f300e87'||claim.regionRGBAsha!=='3876cdbd6b69007fb627c667ac97ee14ea63b86d45821e3a7fdd90cb909f6778'||claim.target!=='裝有下電極')return false;
+  const owner=owners[0],g=graphics[0];
+  if(owner.protectedChangedPixels!==0||owner.role!=='preserved-photo-tile-with-reviewed-local-graphic'||owner.localGraphicRects.filter(x=>x.positionEvidenceSHA===g.positionEvidenceSHA&&exactArray(x.rect,g.region)).length!==1)return false;
+  return retained.images.lines.filter((x,i)=>x===claim.source&&retained.images.result[i]===g.target&&retained.images.unresolved?.[i]!==true).length===1;
+ }catch{return false;}
+}
 function retainedOwnerCoversClaim(retained,claim){
- if(retainedCompositeOwnerCoversClaim(retained,claim))return true;
+ if(retainedCompositeOwnerCoversClaim(retained,claim)||retainedRawStreamOwnerCoversClaim(retained,claim))return true;
  const rows=retained?.record?.imageRows;if(!Array.isArray(rows)||!currentImageClaims.includes(claim))return false;
  const key='rgba:'+claim.width+'x'+claim.height+':'+claim.rgbaSHA;
  const exact=rows.filter(r=>{
