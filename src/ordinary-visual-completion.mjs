@@ -1,6 +1,6 @@
 import {currentRequiredReadingEquivalent} from './current-required-reading-equivalence.mjs';
 export {currentRequiredReadingEquivalent} from './current-required-reading-equivalence.mjs';
-import {readFreshReviewedUISourceCells} from './fresh-reviewed-graphic-source.mjs';
+import {readFreshReviewedUISourceCells,hasCurrentFreshReviewedGraphicLiteral} from './fresh-reviewed-graphic-source.mjs';
 import {reviewedUISourceCellRect,currentReviewedUIRasterCellContains,reviewedUIInnerPanelContains,reviewedUIAdjacentTargetOnly} from './ordinary-reviewed-ui-source-visual.mjs';
 import {captureCompactBodyUnresolved,readApprovedArchivedUiRoleRepairs} from './ordinary-reviewed-retained-group.mjs';
 import {sourceBoundReviewedOperationalContinuation} from './ordinary-reviewed-operational-continuation.mjs';
@@ -287,7 +287,7 @@ function ordinaryVisualBlockStatus(frame,body,image,nativeSection,terms=null,req
  if(aligned(image))for(const [i,source] of image.lines.entries()){
   const target=image.result[i];if(isUnknown(image,i)){imageUnknown.push(i);continue;}
   if(!/[A-Za-z]/u.test(source))continue;
-  if(hasCurrentBundledPrintedImageLiteral(image,{edition:frame?.sourceSHA,page:frame?.page,index:i,source,target})||hasCurrentReviewedCameraLiteralReading(image,{edition:frame?.sourceSHA,page:frame?.page,index:i,source,target}))continue;
+  if(hasCurrentFreshReviewedGraphicLiteral(image,{doc:nativeDocumentRef,page:frame?.page,index:i,source,target})||hasCurrentBundledPrintedImageLiteral(image,{edition:frame?.sourceSHA,page:frame?.page,index:i,source,target})||hasCurrentReviewedCameraLiteralReading(image,{edition:frame?.sourceSHA,page:frame?.page,index:i,source,target}))continue;
   if(hasCurrentBundledInlineControlReading(image,{edition:frame?.sourceSHA,page:frame?.page,index:i,source,target,body,coverage,frame}))continue;
   // Distinct actual fragment records jointly carry the current whole reading
   // and its unchanged original literal gaps; no fake whole-row paint record.

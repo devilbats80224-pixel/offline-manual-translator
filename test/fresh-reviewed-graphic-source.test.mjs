@@ -309,3 +309,16 @@ test('actual scan range admits exact complete reconciled UI roster before older 
  const scan=bind(source);let got;await scan(job,8,8,(page,data)=>{assert.equal(page,8);got=data},()=>false,{signal:new AbortController().signal});
  assert.ok(got?.freshSourceReading?.current());assert.equal(got.freshSourceReading.section.lines.length,12);assert.equal(got.savedSection,undefined);
 });
+
+test('actual scan range admits exact partial reconciled PECVD UI roster without replaying old bulk OCR or fabricating unknown meaning',async()=>{
+ const {readFile}=await import('node:fs/promises'),{publicBulkImageClaims}=await import('../src/public-technical-image-claim.mjs');
+ const app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8'),from=app.indexOf('async function scanImageRange('),to=app.indexOf('function appendImageSection(',from),x=fixture('amat-p5000-arizona-pecvd',3),terms=new Map(),job={doc:x.doc,file:{size:x.req.bytes},docConsumables:{},reviewedPhotoOnly:new Map(),reviewedWordmarks:new Map()};
+ x.doc.scanIllustrations=()=>{assert.fail('exact complete current source must not be rescanned');};
+ const env={readFreshReviewedGraphicSource:fresh.readFreshReviewedGraphicSource,hasFreshReviewedGraphicSourcePage:fresh.hasFreshReviewedGraphicSourcePage,hasFreshReviewedUISourcePage:fresh.hasFreshReviewedUISourcePage,readBundledEmbeddedImageDraftPage:()=>assert.fail('old OCR cannot preempt current source'),termsFor:()=>terms,bulkSourceFence:()=>({current:()=>true,overridden:()=>false}),reviewedMemoryOverridePresent:()=>false,activePrivateEntriesFor:()=>[],fileCorrectionScope:()=> 'scope',activeGlossary:()=> 'default',catalogStamp:()=>'',current:job,fullSopOffline:false,syntheticPublic:false,corrections:[],cancelled:false,
+  $:id=>({value:id==='profile'?'auto':'default',dataset:{}}),defaultTerms:()=> 'default',hasScopedCorrections:()=>false,memoryScopeFor:()=> 'scope',scopeFor:()=> 'scope',exactPrivateSlotsFor:()=>false,coverageRevision:()=>['current'],reviewedNativeOcrPage:()=>false,isPublicTechnicalImagePage:()=>false,bulkClaimAt:(_,i)=>publicBulkImageClaims(x.doc.fileDigest,i,0),graphicSourceUnknownAt:()=>0,reviewedWordmarkPageMaySkipScan:()=>false};
+ const source=app.slice(from,to),previous=source.replace('bulkClaimAt(job,i).length&&!hasFreshReviewedUISourcePage(job.doc.fileDigest,i)','bulkClaimAt(job,i).length');assert.notEqual(source,previous);
+ const bind=s=>new Function(...Object.keys(env),s+'return scanImageRange;')(...Object.values(env));
+ await assert.rejects(bind(previous)(job,3,3,()=>assert.fail('old route cannot publish current proof'),()=>false,{signal:new AbortController().signal}),/exact complete current source must not be rescanned/);
+ const scan=bind(source);let got;await scan(job,3,3,(page,data)=>{assert.equal(page,3);got=data},()=>false,{signal:new AbortController().signal});
+ assert.ok(got?.freshSourceReading?.current());assert.equal(got.freshSourceReading.section.lines.length,28);assert.equal(got.freshSourceReading.section.imageReview.graphicSourceUnknown,1);assert.equal(got.freshSourceReading.section.unresolved.filter(Boolean).length,1);assert.equal(got.savedSection,undefined);
+});

@@ -22,3 +22,20 @@ test('optional retained exact original asset independently authenticates all obs
  assert.equal(png.width,r.owner.width);assert.equal(png.height,r.owner.height);assert.equal(h(rgba),r.owner.rgbaSHA);
  for(const x of r.rows){const [l,t,right,b]=x.sourceRegion,crop=new Uint8Array((right-l)*(b-t)*4);for(let y=t;y<b;y++)crop.set(rgba.subarray((y*png.width+l)*4,(y*png.width+right)*4),(y-t)*(right-l)*4);assert.equal(h(crop),x.sourceCropSHA);}
 });
+test('actual source owner consumes reconciled graphic readings before bulk OCR while one genuine unknown stays held',async()=>{
+ const fresh=await import('../src/fresh-reviewed-graphic-source.mjs'),{imageCoverage,uploadCoverage}=await import('../src/upload-coverage.mjs');
+ const {default:sources}=await import('../src/current-photo-source-reading-a1-third.json',{with:{type:'json'}}),{default:packs}=await import('../src/public-draft-result-pack.json',{with:{type:'json'}}),r=readAZP3OriginalUISourceRoster(),e=sources.entries.find(x=>x.edition===r.edition&&x.page===r.page),pack=packs.find(x=>x.rawSHA===r.edition);
+ const inventory={...e.inventory},raster=[e.objects[0].box.slice()],named=[{operatorIndex:r.owner.operatorIndex,width:r.owner.width,height:r.owner.height,anchor:r.owner.box.slice()}],sections=structuredClone(pack.nativeSkeleton),doc={fileDigest:r.edition,sections,scanIllustrations:()=>assert.fail('no repeat OCR'),graphicInventoryAt:()=>inventory,rasterAt:()=>raster,namedRasterOwnersAt:()=>named};
+ const revision=['source-only'],req={doc,page:3,bytes:r.sourceBytes,current:()=>true,overridden:()=>false,revision};
+ assert.equal(fresh.hasFreshReviewedUISourcePage(r.edition,3),true,'source route must be admitted before old bulk OCR');
+ const note=fresh.readFreshReviewedGraphicSource(req);assert.ok(note?.current());
+ const s=note.section,i=s.lines.indexOf('Cleans-Service');assert.equal(s.lines.length,28);assert.equal(s.imageReview.graphicSourceUnknown,1);assert.equal(s.unresolved[i],true);assert.equal(s.result[i],'Cleans-Service');
+ const ui=fresh.readFreshReviewedUISourceCells(s,{doc,page:3});assert.ok(ui?.current());assert.equal(ui.cameraControlAdjacent,true);assert.equal(ui.owners[0].cells.length,22);assert.ok(ui.owners[0].cells.every(c=>c.source!==s.lines[i]));
+ const cover=fresh.readFreshReviewedGraphicSourceCoverage(s,{doc,page:3,revision});assert.equal(cover.complete,false);assert.equal(cover.rows[i].literal,false);assert.equal(cover.rows[i].unresolved,true);const p=s.lines.indexOf('250 MAINT CLEAN');assert.equal(cover.rows[p].literal,true);assert.equal(fresh.hasCurrentFreshReviewedGraphicLiteral(s,{doc,page:3,index:p,source:s.lines[p],target:s.result[p]}),true);assert.equal(fresh.hasCurrentFreshReviewedGraphicLiteral(s,{doc,page:3,index:i,source:s.lines[i],target:s.result[i]}),false);
+ const rows=imageCoverage(doc,3,s,revision);assert.equal(rows[i].state,'unresolved-target');assert.equal(rows[p].state,'exact-printed-literal');
+ const all=uploadCoverage(doc,[],[null,null,s],{revision});assert.equal(all.graphicReadingReviewedPages?.includes(3)??false,false);
+ assert.equal(fresh.readFreshReviewedGraphicSource({...req,bytes:r.sourceBytes+1}),null);
+ assert.equal(fresh.readFreshReviewedGraphicSource({...req,overridden:x=>x==='Close Door'}),null);
+ assert.equal(fresh.readFreshReviewedGraphicSourceCoverage(s,{doc,page:3,revision:['foreign']}),null);
+ named[0].anchor[0]++;assert.equal(note.current(),false);
+});

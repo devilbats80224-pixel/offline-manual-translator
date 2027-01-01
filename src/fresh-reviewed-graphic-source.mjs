@@ -1,3 +1,4 @@
+import {readAZP3OriginalUISourceRoster} from './az-pecvd-p3-original-ui-source-roster.mjs';
 import {hasReviewedZeroRasterVectorSourcePage,readReviewedZeroRasterVectorDisposition} from './current-zero-raster-vector-reading.mjs';
 import {readOrdinaryGraphicLinkSource} from './source-graphic-inventory.mjs';
 // Reviewed original owner readings, never an archived target frame. An exact
@@ -68,6 +69,7 @@ function retainedVectorSource(edition,page){
 }
 export const hasFreshReviewedGraphicSourcePage=(edition,page)=>hasReviewedZeroRasterVectorSourcePage(edition,page)||sourceNoteKeys.has(edition+':'+page)||hasCurrentPhotoSourceDispositionPage(edition,page)||!!retainedVectorSource(edition,page);
 const sourceNotes=new WeakMap();
+const reconciledAZP3=readAZP3OriginalUISourceRoster(),isReconciledAZP3=(edition,page)=>!!reconciledAZP3&&reconciledAZP3.edition===edition&&reconciledAZP3.page===page;
 const legacyRole='exact-existing-wordmark-reading',newRole='original-visible-graphic-reading-adjacent-target';
 const protectedRoles=new Set(['source-photo-preserve-original','original-camera-date-literal-preserve','verified-no-independent-readable-text','equipment-photo-printed-identifiers-and-distant-unreadable-marks-preserve','equipment-photo-printed-model-or-distant-unreadable-mark-preserve','equipment-photo-no-independent-readable-text']);
 // Independently inspected complete original wordmark variants. The exact
@@ -211,6 +213,27 @@ export function readFreshReviewedGraphicSource({doc,page,bytes,current,overridde
    sourceNotes.set(section,{doc,page,edition,revisionPin,groups:Object.freeze([]),rows:Object.freeze(rows.map(Object.freeze)),reviewedCount:owners.length,live});
    return Object.freeze({section,current:live,sourceOnly:true,paintAuthority:false,saveAuthority:false,automaticStore:false});
   }
+  // Exact independently reconciled original photographed controls. Every
+  // previous bulk/current reading has a source-member disposition, but
+  // one OEM meaning remains unresolved. The physical route must independently
+  // verify the original decoded asset/crop and preserve the interface.
+  if(isReconciledAZP3(edition,page)){
+   const r=reconciledAZP3,e=sourceEntries.find(x=>x.edition===edition&&x.page===page),o=r.owner;
+   const raster=doc.rasterAt?.(page),named=doc.namedRasterOwnersAt?.(page);
+   if(!e||!noAuthority(e)||e.sourceMatches!==true||r.sourceBytes!==bytes||r.pageCount!==sections.length||r.rotation!==native.view.rotation||!same(e.view,native.view.viewBox)||Object.entries(e.inventory).some(([k,v])=>inventory[k]!==v)||inventory.rasterCount!==1||hasPublicTechnicalImagePage(edition,page,native.view.rotation)||hasReviewedNativeOcrPage(edition,page,native.view.rotation)||!Array.isArray(raster)||raster.length!==1||!Array.isArray(named)||named.length!==1||!near(raster[0],o.box)||named[0].operatorIndex!==o.operatorIndex||named[0].width!==o.width||named[0].height!==o.height||!near(named[0].anchor,o.box))return null;
+   const observed=r.rows.filter(x=>x.source!==null),rows=observed.map(x=>Object.freeze({source:x.source,target:x.target??x.source,literal:x.target===x.source,unresolved:x.target===null}));
+   const readingsCurrent=()=>rows.every(x=>!overridden(x.source)&&(!x.unresolved&&(x.literal||printedNumericInvariant(x.source,x.target).exact&&projectRequiredTerminology(x.source,x.target)===x.target)||x.unresolved&&x.target===x.source));
+   if(!readingsCurrent())return null;
+   const section=noteSection(page,1,rows);
+   section.unresolved=rows.map(x=>x.unresolved);section.review=true;section.imageReview.uncertain=1;section.imageReview.untranslated=1;section.imageReview.graphicSourceUnknown=1;
+   const cells=Object.freeze(observed.flatMap((x,ordinal)=>x.target!==null&&x.target!==x.source?[Object.freeze({ordinal,source:x.source,target:x.target,assetBox:Object.freeze(x.sourceRegion.slice()),assetCropSHA:x.sourceCropSHA})]:[]));
+   const uiOwners=Object.freeze([Object.freeze({operatorIndex:o.operatorIndex,ref:String(o.xref)+'R',width:o.width,height:o.height,anchor:Object.freeze(o.box.slice()),rgbaSHA:o.rgbaSHA,originalRGBSHA:o.originalRGBSHA,cells})]);
+   const ownerStamp=JSON.stringify([raster,named,inventory]),stamp=JSON.stringify(section);let valid=true;
+   const live=()=>{try{return valid=valid&&stable()&&doc.rasterAt(page)===raster&&doc.namedRasterOwnersAt(page)===named&&JSON.stringify([raster,named,inventory])===ownerStamp&&JSON.stringify(section)===stamp&&readingsCurrent();}catch{return valid=false;}};
+   if(!live())return null;
+   sourceNotes.set(section,{doc,page,edition,revisionPin,groups:Object.freeze([]),uiOwners,invisibleOwners:Object.freeze([]),cameraControlAdjacent:true,rows:Object.freeze(rows),reviewedCount:1,complete:false,live});
+   return Object.freeze({section,current:live,sourceOnly:true,paintAuthority:false,saveAuthority:false,automaticStore:false});
+  }
   // Reviewed UI cells are a different role from adjacent product notes.
   // Reprove the independently sealed source/reading/owner metadata, bind the
   // whole current original roster, and retain repeated true cells separately.
@@ -293,12 +316,17 @@ export function readFreshReviewedGraphicNotes(section,{doc,page}={}){
 
 // Same software decode policy as the independently captured source RGBA/RGB.
 // Only exact reviewed UI-source documents select it, before the first parser.
-export function reviewedUISourceDecoderOptions(edition){return sourceEntries.some(e=>e.edition===edition&&sha(e.sourceReviewEvidence?.currentUILocalizationSHA))?{isOffscreenCanvasSupported:false,isImageDecoderSupported:false}:{};}
-export function hasFreshReviewedUISourcePage(edition,page){return sourceEntries.some(e=>e.edition===edition&&e.page===page&&sha(e.sourceReviewEvidence?.currentUILocalizationSHA));}
+export function reviewedUISourceDecoderOptions(edition){return (isReconciledAZP3(edition,3)||sourceEntries.some(e=>e.edition===edition&&sha(e.sourceReviewEvidence?.currentUILocalizationSHA)))?{isOffscreenCanvasSupported:false,isImageDecoderSupported:false}:{};}
+export function hasFreshReviewedUISourcePage(edition,page){return isReconciledAZP3(edition,page)||sourceEntries.some(e=>e.edition===edition&&e.page===page&&sha(e.sourceReviewEvidence?.currentUILocalizationSHA));}
 export function readFreshReviewedUISourceCells(section,{doc,page}={}){
  try{const r=sourceNotes.get(section);return r?.uiOwners?.length&&r.doc===doc&&r.page===page&&r.live()?Object.freeze({edition:r.edition,page:r.page,owners:r.uiOwners,invisibleOwners:r.invisibleOwners,cameraControlAdjacent:r.cameraControlAdjacent===true,current:r.live,sourceOnly:true,paintAuthority:false,saveAuthority:false}):null;}catch{return null;}
 }
 
 export function readFreshReviewedGraphicSourceCoverage(section,{doc,page,revision}={}){
- try{const r=sourceNotes.get(section);return r&&r.doc===doc&&r.page===page&&r.revisionPin&&Array.isArray(revision)&&r.revisionPin.length===revision.length&&r.revisionPin.every((v,i)=>Object.is(v,revision[i]))&&r.live()?Object.freeze({page,reviewedCount:r.reviewedCount,rows:r.rows,current:r.live,sourceOnly:true,paintAuthority:false,saveAuthority:false,automaticStore:false}):null;}catch{return null;}
+ try{const r=sourceNotes.get(section);return r&&r.doc===doc&&r.page===page&&r.revisionPin&&Array.isArray(revision)&&r.revisionPin.length===revision.length&&r.revisionPin.every((v,i)=>Object.is(v,revision[i]))&&r.live()?Object.freeze({page,reviewedCount:r.reviewedCount,rows:r.rows,complete:r.complete!==false,current:r.live,sourceOnly:true,paintAuthority:false,saveAuthority:false,automaticStore:false}):null;}catch{return null;}
+}
+
+// Printed current original UI identifiers are retained, never painted.
+export function hasCurrentFreshReviewedGraphicLiteral(section,{doc,page,index,source,target}={}){
+ try{const r=sourceNotes.get(section),row=r?.rows[index];return !!row&&r.complete===false&&r.doc===doc&&r.page===page&&row.literal===true&&row.unresolved!==true&&row.source===source&&source===target&&section.lines[index]===source&&section.result[index]===target&&section.unresolved[index]===false&&r.live();}catch{return false;}
 }

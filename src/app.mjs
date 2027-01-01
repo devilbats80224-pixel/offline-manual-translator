@@ -7778,7 +7778,7 @@ async function translateImages(j,prefetch=null,{focusPage=0,focusBody=null,bodyI
         if(data.freshSourceReading){
          const f=data.freshSourceReading,section=f.section,proof=readFreshReviewedGraphicSourceCoverage(section,{doc:j.doc,page:index,revision:coverageRevision(j)});
          if(focus||reviewedRevisit||!f.current()||!proof?.current())throw Error('原始圖字來源已變動。');
-         for(const [ordinal,row]of proof.rows.entries()){const state=row.literal?'exact-printed-literal':screenReading(row.source,row.target,{unresolved:false}).state;noteImmediateSemanticComparison(j,{kind:'image',page:index,ordinal,source:row.source,target:row.target,state,unresolved:false,ownerBound:true});}
+         for(const [ordinal,row]of proof.rows.entries()){const unresolved=row.unresolved===true,state=row.literal&&!unresolved?'exact-printed-literal':screenReading(row.source,row.target,{unresolved}).state;noteImmediateSemanticComparison(j,{kind:'image',page:index,ordinal,source:row.source,target:row.target,state,unresolved,ownerBound:true});}
          store(index,section,null,()=>!stopped()&&f.current()&&proof.current());return;
         }
         if(data.savedSection){
