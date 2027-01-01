@@ -1,3 +1,4 @@
+import {startSopCurrentReading} from './sop-current-reading-start.mjs';
 import {readScopedVerifiedOrdinaryArchive,verifyScopedOrdinaryArchivePairs,verifyScopedOrdinaryMountedFrame,verifyScopedOrdinaryArchiveOutput} from './current-verified-ordinary-archive-proof.mjs';
 import {readCurrentFo10Archive,verifyFo10MountedCover,verifyFo10SavedCover}from'./current-foam10-archive-proof.mjs';
 import {readCurrentFo17OrdinaryArchive,verifyFo17OrdinaryMountedFrame,verifyFo17OrdinaryArchiveOutput,verifyFo17ArchivePairs} from './current-fo17-ordinary-archive-proof.mjs';
@@ -1055,7 +1056,8 @@ try{
    need(await p.evaluate(()=>window.qaSopTerminal)==='sop:full-accepted:v1','actual SOP file handoff rejected');
    view=p.frames().find(f=>f.url()===base+'/offline-manual-translator/sop-full.html');need(view,'actual SOP receiver');
    await disableLookup(view);if(isUrl)await verifyUrlCanvasContext(view);
-   await view.locator('#go').click({timeout:15000});
+   stage='actual-sop-reading-start-or-current-archive';
+   const startState=await startSopCurrentReading(view);console.log(JSON.stringify({stage:'sop-reading-start',lane,document:docId,startState}));
   }
   stage='actual-current-body-and-image-reading';await waitForExactReading(view);actualTimes.readingReadyMs=Math.round(performance.now()-wallStart);
   bodyRows=await verifyBody(view)+await verifyBomBody(view);imageReadings=await verifyImage(view);
