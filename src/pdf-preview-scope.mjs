@@ -1120,17 +1120,19 @@ function createOrdinaryFinalFrameCapture({canvases,generation,section,body,editi
  });
 }
 export async function captureBackgroundPdfVisualPage({job,page,allocate,figureRevision,cover=null,expectedCover=cover,damagedCover=null,retainedOrdinaryBlocked=null,retainedOrdinaryTerms=null,retainedOrdinarySplitReadings=[],current,pageCurrent=()=>true,signal,workerObserve,onProgress,batchToken=null}={}){
+ const publishStage=stage=>{try{workerObserve?.(Object.freeze({phase:'adaptive-stage',page:Number.isSafeInteger(page)&&page>0?page:null,stage}));}catch{}};
+ const held=stage=>{publishStage(stage);return null;};
  const batch=batchToken?backgroundVisualBatches.get(batchToken):null,lane=batch?.lanes.find(l=>l.page===null&&l.job===job)??batch?.lanes.find(l=>l.page===null);
- if(batchToken&&(!batch||!batch.admits(job)||!lane||batch.lanes.some(l=>l.job===job&&l.page===page)||!batch.current())||backgroundVisualPageWork&&backgroundVisualPageWork!==batch||backgroundVerification||activePreviewExports.size||savePreviewReservation||signal?.aborted||typeof allocate!=='function'||typeof current!=='function'||typeof pageCurrent!=='function'||typeof figureRevision!=='function')return null;
+ if(batchToken&&(!batch||!batch.admits(job)||!lane||batch.lanes.some(l=>l.job===job&&l.page===page)||!batch.current())||backgroundVisualPageWork&&backgroundVisualPageWork!==batch||backgroundVerification||activePreviewExports.size||savePreviewReservation||signal?.aborted||typeof allocate!=='function'||typeof current!=='function'||typeof pageCurrent!=='function'||typeof figureRevision!=='function')return held('ordinary-entry-admission-held');
  let lease,finish,worker,laneOperation,owned=[],result=null,partialResult=null,partialCount=0,signature;
  const abort=()=>laneOperation?laneOperation.controller.abort():lease?.controller.abort();
  try{
   const doc=job?.doc,section=doc?.sections?.[page-1],body=job?.sections?.[page-1],edition=doc?.fileDigest;
-  if(!doc||job.reviewedAtlas||!Number.isSafeInteger(page)||page<1||section?.p!==page||!section.view?.viewBox||!body||!(/^[a-f0-9]{64}$/u.test(edition??''))||current()!==true||pageCurrent()!==true)return null;
+  if(!doc||job.reviewedAtlas||!Number.isSafeInteger(page)||page<1||section?.p!==page||!section.view?.viewBox||!body||!(/^[a-f0-9]{64}$/u.test(edition??''))||current()!==true||pageCurrent()!==true)return held('ordinary-entry-input-held');
   const existing=readBackgroundPdfVisualPage(job,page,{expectedCover});if(existing)return existing;
   const reader=previewVisualFigureReader(job,page,figureRevision),figure=reader.figure(job,page),generation=capturePdfPageRenderGeneration(job,page,undefined,{figureRevision,visualReader:reader});
   let valid=true;const stable=()=>{try{return valid=valid&&job.doc===doc&&doc.fileDigest===edition&&doc.sections[page-1]===section&&job.sections[page-1]===body&&generation?.current()===true&&pageCurrent()===true;}catch{return valid=false;}};
-  if(!stable()||!current()||cover&&!currentDamagedPreviewCover(cover)||damagedCover&&!currentDamagedPreviewCover(damagedCover))return null;
+  if(!stable()||!current()||cover&&!currentDamagedPreviewCover(cover)||damagedCover&&!currentDamagedPreviewCover(damagedCover))return held('ordinary-entry-generation-held');
   if(batch){lease=batch;lane.page=page;
    const prior=lane.worker,changed=lane.job!==job||lane.doc!==doc;
    lane.job=job;lane.doc=doc;laneOperation={controller:new AbortController(),done:null,finish:null};laneOperation.done=new Promise(r=>{laneOperation.finish=r;});lane.operation=laneOperation;
@@ -1140,7 +1142,7 @@ export async function captureBackgroundPdfVisualPage({job,page,allocate,figureRe
   const cheap=()=>backgroundVisualPageWork===lease&&!lease.controller.signal.aborted&&!savePreviewReservation&&!activePreviewExports.size&&(!batch||!laneOperation.controller.signal.aborted)&&job.doc===doc&&doc.fileDigest===edition&&doc.sections[page-1]===section&&job.sections[page-1]===body;
   const boundary=createOrdinaryVisualBoundaryCheck({cheap,exact:()=> (!batch||batch.current()&&batch.admits(job))&&current()===true&&stable()});
   const operating=boundary.current;
-  if(!boundary.terminal())return null;
+  if(!boundary.terminal())return held('ordinary-entry-boundary-held');
   const state=directFrames.get(job),cached=state?.cache.get(page);
   let frame=null,regionSeal=null,reused=false,captureCurrent=operating,finalCapture=null;const ordinaryOriginal={};
   if(cached&&!cached.pending&&cached.generation.current()===true&&cached.draftRegionSeal?.current()===true&&cached.scope[0]===doc&&cached.scope[1]===body&&cached.scope[2]===figure&&cached.scope[3]===job.repairs&&cached.scope[4]===job.glossary&&cached.scope[5]===true&&cached.scope[11]===false&&cached.scope[13]===false&&cached.visualDraftOverlay===true&&deliveredAdaptiveOwnersCover(expectedCover,cached.deliveredAdaptiveSignature,page)&&cachedForegroundSupplementalOwnersMounted({cover:expectedCover,page,nativeRegion:cached.draftRegionSeal.value,nativeSection:section,body})){
@@ -1149,13 +1151,12 @@ export async function captureBackgroundPdfVisualPage({job,page,allocate,figureRe
   }
   if(!frame){
    signature=deliveredAdaptiveOwnerSignature(cover,page);
-   if(signature===null||!deliveredAdaptiveOwnersCover(expectedCover,signature,page)||!operating()||typeof doc.openVisualDraftPageWorker!=='function')return null;
+   if(signature===null||!deliveredAdaptiveOwnersCover(expectedCover,signature,page)||!operating()||typeof doc.openVisualDraftPageWorker!=='function')return held('ordinary-entry-signature-held');
    const laneCurrent=batch?createOrdinaryVisualBoundaryCheck({cheap:()=>!batch.controller.signal.aborted&&job.doc===doc,exact:()=>batch.current()&&batch.admits(job)}):null;
    worker=lane?.worker??await doc.openVisualDraftPageWorker({current:laneCurrent?.current??operating,page});if(lane)lane.worker=worker;
-   if(!worker||typeof worker.exportPage!=='function'||typeof worker.close!=='function'||!operating())return null;
-   const canvases=allocate();if(!Array.isArray(canvases)||canvases.length!==2||!canvases[0]||!canvases[1]||canvases[0]===canvases[1]||canvases.some(c=>c.isConnected===true||committedBackgroundCanvas.has(c)))return null;
+   if(!worker||typeof worker.exportPage!=='function'||typeof worker.close!=='function'||!operating())return held('ordinary-entry-worker-held');
+   const canvases=allocate();if(!Array.isArray(canvases)||canvases.length!==2||!canvases[0]||!canvases[1]||canvases[0]===canvases[1]||canvases.some(c=>c.isConnected===true||committedBackgroundCanvas.has(c)))return held('ordinary-entry-canvas-held');
    owned=canvases.slice();owned.forEach(c=>committedBackgroundCanvas.add(c));
-   const publishStage=stage=>{try{workerObserve?.(Object.freeze({phase:'adaptive-stage',page,stage}));}catch{}};
    const progress=async pdf=>{if(partialCount>=2||partialResult&&pdf?.nativeRegion?.placements?.length<=partialResult.rows.length||typeof onProgress!=='function'||!boundary.terminal()||pdf?.direct!==true||pdf.blob!==null)return false;
     const detached=detachOrdinaryProgressRegion(pdf);if(!detached?.current())return false;const checkpoint={...pdf,nativeRegion:detached.value},region=captureNativeBodyRegion(checkpoint);if(!region?.current())return false;
     const p=await snapshotCurrentVisualDraftFrame({frame:{pdf:checkpoint,canvases,generation},regionSeal:region,section,body,edition,page,live:stable,captureCurrent:()=>operating()&&detached.current(),reusedCurrentPreview:false,partial:true,ordinaryOriginal,supplementContext:{doc,terms:cover?.body===body?cover.terms:null,retainedBody:job.sections,retainedBlocked:typeof retainedOrdinaryBlocked==='function'?(_p,i)=>retainedOrdinaryBlocked(section.units[i]):()=>true}});

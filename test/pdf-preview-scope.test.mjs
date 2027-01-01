@@ -1073,3 +1073,31 @@ test('foreground cache offered but did not paint supplemental group uses one act
  const args={job,page:1,allocate,figureRevision,current:()=>true,cover},mounted=await scope.captureBackgroundPdfVisualPage(args);assert.ok(mounted?.current());assert.equal(background,1);assert.equal(mounted.reusedCurrentPreview,false);assert.deepEqual(mounted.rows[0].memberOrdinals,[0,1]);assert.equal(mounted.rows[0].translation,target);
  assert.equal(await scope.captureBackgroundPdfVisualPage(args),mounted);assert.equal(background,1,'no duplicate background paint after actual group mounted');
 });
+
+test('background entry refusal emits only closed stage for each already evaluated guard and never opens a duplicate worker',async()=>{
+ const {captureBackgroundPdfVisualPage}=await import('../src/pdf-preview-scope.mjs');
+ const {ordinaryVisualStageEvidence}=await import('../src/ordinary-visual-completion.mjs');
+ const u={orig:'Wear PPE',text:'Wear PPE',tr:'戴防護具',boxes:[{x:0,y:1,w:10,h:2,text:'Wear PPE'}]},section={p:1,view:{viewBox:[0,0,12,10],rotation:0},units:[u]},body={lines:[u.orig],result:[u.tr]};
+ let opened=0,closed=0,rendered=0;
+ const doc={fileDigest:'a'.repeat(64),sections:[section],openVisualDraftPageWorker(){opened++;return {close:async()=>{closed++;},exportPage:async()=>{rendered++;return null;}};}};
+ const job={doc,sections:[body],imageSections:[undefined],repairs:[],glossary:'g'},args={job,page:1,allocate:()=>[],figureRevision:()=>['g'],current:()=>true};
+ const run=async(overrides,stage,openCount=0,closeCount=openCount)=>{
+  const seen=[],before=[opened,closed,rendered];
+  assert.equal(await captureBackgroundPdfVisualPage({...args,...overrides,workerObserve:event=>seen.push(event)}),null);
+  assert.deepEqual(seen,[{phase:'adaptive-stage',page:1,stage}]);
+  assert.deepEqual(ordinaryVisualStageEvidence({...seen[0],source:'private text',path:'private path'},5),{stage,elapsedMs:5});
+  assert.deepEqual([opened-before[0],closed-before[1],rendered-before[2]],[openCount,closeCount,0]);
+ };
+ await run({allocate:undefined},'ordinary-entry-admission-held');
+ await run({job:{...job,sections:[]}},'ordinary-entry-input-held');
+ await run({cover:{current:()=>false}},'ordinary-entry-generation-held');
+ let calls=0;await run({current:()=>++calls<=2},'ordinary-entry-boundary-held');
+ await run({cover:{page:2,current:()=>true}},'ordinary-entry-signature-held');
+ await run({job:{...job,doc:{...doc,openVisualDraftPageWorker(){opened++;return null;}}}},'ordinary-entry-worker-held',1,0);
+ await run({},'ordinary-entry-canvas-held',1,1);
+ assert.equal(ordinaryVisualStageEvidence({stage:'ordinary-entry-private-data-held'},5),null);
+ const invalid=[];
+ assert.equal(await captureBackgroundPdfVisualPage({...args,page:'private-path',workerObserve:e=>invalid.push(e)}),null);
+ assert.deepEqual(invalid,[{phase:'adaptive-stage',page:null,stage:'ordinary-entry-input-held'}]);
+ assert.equal(await captureBackgroundPdfVisualPage({...args,allocate:undefined,workerObserve:()=>{throw Error('observer failure');}}),null);
+});
