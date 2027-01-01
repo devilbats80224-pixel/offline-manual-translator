@@ -42,3 +42,32 @@ test('exact actually mounted Foamtec19 p5 archive retains all six original URI l
  const oldRect=bad.lookup(N('Rect'));bad.set(N('Rect'),d.context.obj([1,1,4,4]));assert.equal(planVisualDraftSourceLinks({sourcePage:page,frame,current:()=>true}),null);bad.set(N('Rect'),oldRect);
  bad.set(N('AP'),d.context.obj({}));assert.equal(planVisualDraftSourceLinks({sourcePage:page,frame,current:()=>true}),null);
 });
+
+test('actual verified Utah archive TOC and inline internal links relocate only their source-bound target ink and rebind all 25 original destinations',async()=>{
+ const {PDFRef,PDFArray}=await import('pdf-lib'),{readEarlyBundledDraft,readBundledCompletedVisualFrame}=await import('../src/reviewed-results-pack.mjs'),{copyVisualDraftSourceLinks}=await import('../src/visual-draft-source-links.mjs');
+ const edition='f534328bd2d1f3bbb1f85bcb0f025110e3f38e5dc238742ef100488ecfe1a793';
+ const records=(await import('../src/current-reviewed-archive-link-placements.json',{with:{type:'json'}})).default.filter(x=>x.edition===edition),manuals=(await import('../src/public-draft-result-pack.json',{with:{type:'json'}})).default,p=manuals.find(x=>x.rawSHA===edition);
+ const prior=readEarlyBundledDraft({sha:edition,bytes:p.rawBytes,recipe:p.recipe}),src=await PDFDocument.create(),out=await PDFDocument.create(),pages=[],targets=[];
+ for(let i=0;i<7;i++){pages.push(src.addPage([612,792]));targets.push(out.addPage([612,792]));}
+ assert.deepEqual(records.map(x=>x.links.length),[12,9,2,2]);
+ for(const record of records){
+  const page=pages[record.page-1],f=await readBundledCompletedVisualFrame(prior,record.page,{current:()=>true,body:prior.body[record.page-1],image:prior.images[record.page-1]});
+  const frame={page:record.page,width:612,height:792,rotation:0,canvasWidth:928,canvasHeight:1200,sourceSHA:edition,originalPNG:f.before,originalPNGSHA:f.beforeSHA,png:f.after,pngSHA:f.afterSHA,rows:f.rows,layout:f.layout,current:()=>true};assert.equal(H(f.before),record.beforeSHA);assert.equal(H(f.after),record.afterSHA);
+  const refs=[];
+  for(const r of record.links){const d=r.destination;assert.equal(H(JSON.stringify(d)),r.destinationSHA);const ref=PDFRef.of(Number(r.sourceId.slice(0,-1)),0),a=src.context.obj({Type:'Annot',Subtype:'Link',Rect:r.sourceRect,F:4,Border:[0,0,0],A:{S:'GoTo',D:[pages[d.page-1].ref,N(d.mode),...d.args]}});src.context.assign(ref,a);refs.push(ref);}
+  page.node.set(N('Annots'),src.context.obj(refs));
+  const plan=planVisualDraftSourceLinks({sourcePage:page,frame,current:()=>true});assert.equal(plan?.length,record.links.length);
+  for(const [i,r] of record.links.entries()){assert.deepEqual(plan[i].destination,r.destination);assert.equal(plan[i].sourceId,r.sourceId);assert.notDeepEqual(plan[i].targetRect,r.sourceRect);}
+  assert.equal(copyVisualDraftSourceLinks({sourcePage:page,targetPage:targets[record.page-1],frame,current:()=>true,preparedPlan:plan})?.length,refs.length);
+  const a=src.context.lookup(refs[0]).lookup(N('A')),dest=a.lookup(N('D'),PDFArray),old=dest.get(0);dest.set(0,pages[record.links[0].destination.page%7].ref);
+  assert.equal(planVisualDraftSourceLinks({sourcePage:page,frame,current:()=>true}),null,'same ink cannot authorize a different internal destination');dest.set(0,old);
+  assert.equal(planVisualDraftSourceLinks({sourcePage:page,frame:{...frame,pngSHA:'f'.repeat(64)},current:()=>true}),null);
+  assert.equal(planVisualDraftSourceLinks({sourcePage:page,frame:{...frame,rows:frame.rows.map(q=>q.rowId===record.links[0].rowId?{...q,translation:q.translation+'錯誤'}:q)},current:()=>true}),null);
+  assert.equal(planVisualDraftSourceLinks({sourcePage:page,frame,current:()=>false}),null);
+ }
+ const reopened=await PDFDocument.load(await out.save({useObjectStreams:false}),{updateMetadata:false}),rp=reopened.getPages();
+ for(const record of records){const refs=rp[record.page-1].node.Annots().asArray();assert.equal(refs.length,record.links.length);
+  for(const [i,ref]of refs.entries()){const a=reopened.context.lookup(ref),d=a.lookup(N('A')).lookup(N('D'),PDFArray),wanted=record.links[i].destination;assert.equal(d.get(0).tag,rp[wanted.page-1].ref.tag);assert.equal(d.get(1),N(wanted.mode));assert.deepEqual(d.asArray().slice(2).map(x=>x.asNumber?.()??null),wanted.args);assert.equal(a.lookup(N('F')).asNumber(),4);}
+ }
+ assert.deepEqual(rp.map(x=>x.node.Annots()?.size()??0),[12,9,2,2,0,0,0]);
+});

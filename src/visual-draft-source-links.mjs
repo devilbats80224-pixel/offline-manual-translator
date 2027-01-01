@@ -73,12 +73,12 @@ function rgbaCropSHA(p,w,h,box){
  const bytes=new Uint8Array(ww*hh*4);for(let y=t;y<b;y++)bytes.set(p.subarray((y*w+l)*4,(y*w+r)*4),(y-t)*ww*4);
  return exactSourceBytesSHA256(bytes);
 }
-function readCurrentArchiveLinkTarget(record,{id,d,old,url,frame,a,b,sourcePage,current}){
+function readCurrentArchiveLinkTarget(record,{id,d,old,url,destination,frame,a,b,sourcePage,current}){
  try{
-  if(!record||!current()||!url||d.has(N('AP'))||d.has(N('AA'))||d.has(N('Contents'))||d.lookupMaybe(N('F'),PDFNumber)?.asNumber()!==4)return null;
+  if(!record||!current()||Boolean(url)===Boolean(destination)||d.has(N('AP'))||d.has(N('AA'))||d.has(N('Contents'))||d.lookupMaybe(N('F'),PDFNumber)?.asNumber()!==4)return null;
   const links=record.links.filter(r=>r.sourceId===id);if(links.length!==1)return null;const r=links[0];
-  if(r.flags!==4||!same(r.sourceRect,old)||exactSourceSHA256(url)!==r.uriSHA||!same(toPixel(old,frame),r.sourcePixelBox))return null;
-  const rows=frame.rows.filter(q=>q.rowId===r.rowId&&same(q.memberOrdinals,[r.rowId])&&exactSourceSHA256(q.source)===r.rowSourceSHA&&exactSourceSHA256(q.translation)===r.rowTargetSHA&&q.source.split(r.sourceText).length===2&&q.translation.split(r.targetText).length===2&&q.boxes.some(box=>contains(box,r.targetPixelBox)));
+  if(r.flags!==4||!same(r.sourceRect,old)||(destination?typeof r.uriSHA!=='undefined'||exactSourceSHA256(JSON.stringify(r.destination))!==r.destinationSHA||exactSourceSHA256(JSON.stringify(destination))!==r.destinationSHA:typeof r.destinationSHA!=='undefined'||exactSourceSHA256(url)!==r.uriSHA)||!same(toPixel(old,frame),r.sourcePixelBox))return null;
+  const rows=frame.rows.filter(q=>q.rowId===r.rowId&&same(q.memberOrdinals,[r.rowId])&&exactSourceSHA256(q.source)===r.rowSourceSHA&&exactSourceSHA256(q.translation)===r.rowTargetSHA&&(r.wholeRow===true?destination&&r.sourceText===undefined&&r.targetText===undefined:typeof r.sourceText==='string'&&r.sourceText.length>0&&typeof r.targetText==='string'&&r.targetText.length>0&&q.source.split(r.sourceText).length===2&&q.translation.split(r.targetText).length===2)&&q.boxes.some(box=>contains(box,r.targetPixelBox)));
   if(rows.length!==1||rgbaCropSHA(a,frame.canvasWidth,frame.canvasHeight,r.sourcePixelBox)!==r.sourceCropRGBASHA||rgbaCropSHA(b,frame.canvasWidth,frame.canvasHeight,r.targetPixelBox)!==r.targetCropRGBASHA||!current())return null;
   const [l,t,rr,bb]=r.targetPixelBox,target=[l/frame.canvasWidth*frame.width,(1-bb/frame.canvasHeight)*frame.height,rr/frame.canvasWidth*frame.width,(1-t/frame.canvasHeight)*frame.height];
   const info=pixelInfo(a,b,frame.canvasWidth,frame.canvasHeight,r.targetPixelBox);
@@ -102,7 +102,7 @@ export function planVisualDraftSourceLinks({sourcePage,frame,current,onHeld}={})
     if(q.previewOnly!==true||q.saveVerified!==false||typeof code!=='string'||code!==q.translation||!same(q.sourceLinkBox,old)||q.sourceLinkUrl!==url||!rect(q.targetLinkBox)||!rect(q.targetUnderlineBox)||!contains(bounds,q.targetLinkBox)||!contains(q.targetLinkBox,q.targetUnderlineBox)||!rowForCode(frame,code,toPixel(q.targetLinkBox,frame)))return null;
     const ink=pixelInfo(a,b,w,h,toPixel(q.targetUnderlineBox,frame));if(!ink?.targetInk||!ink.changed||!continuousTargetStroke(a,b,frame,q.targetUnderlineBox))return null;target=q.targetLinkBox;
    }else{
-    const pinned=archivePlacement&&!destination?readCurrentArchiveLinkTarget(archivePlacement,{id,d,old,url,frame,a,b,sourcePage,current}):null;
+    const pinned=archivePlacement?readCurrentArchiveLinkTarget(archivePlacement,{id,d,old,url,destination,frame,a,b,sourcePage,current}):null;
     if(pinned)target=pinned;
     else{if(archivePlacement)return held('reviewed-archive-link-target-unconfirmed');const info=pixelInfo(a,b,w,h,toPixel(old,frame));if(!info?.sourceInk||info.changed!==0)return destination?held('internal-link-target-placement-unconfirmed'):held('source-link-target-placement-unconfirmed');}
    }

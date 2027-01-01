@@ -199,5 +199,1339 @@
         "targetCropRGBASHA": "1da400a38c81d653d6aeddafc182f8115d080078a672bc5dfae4eb645498efd6"
       }
     ]
+  },
+  {
+    "schema": "reviewed-current-exact-archive-link-placement-v1",
+    "sourceOnly": true,
+    "paintAuthority": false,
+    "saveAuthority": false,
+    "edition": "f534328bd2d1f3bbb1f85bcb0f025110e3f38e5dc238742ef100488ecfe1a793",
+    "page": 1,
+    "beforeSHA": "721e583ba3031d99ea74493a73849c30d032aa08a8ccd74f0971eb2b74e17197",
+    "afterSHA": "5472f72b759c54cbf5f0de2bc823711f38323a572720205c0c87e9e06a3521d7",
+    "geometry": [
+      612,
+      792,
+      928,
+      1200,
+      0
+    ],
+    "links": [
+      {
+        "sourceId": "540R",
+        "flags": 4,
+        "sourceRect": [
+          72,
+          219.57,
+          562.673,
+          232.153
+        ],
+        "destinationSHA": "194d649c4c207a462584fdd95a1e77310244a3d4ca381de82725ad974f245fd4",
+        "sourcePixelBox": [
+          109,
+          848,
+          854,
+          868
+        ],
+        "sourceCropRGBASHA": "a6f6a3cd618ab332fb4a6c28bc38040911565d5917bbfb4e73e1205529f69f70",
+        "rowId": 7,
+        "rowSourceSHA": "98057b4e7f0d4b74ca4a7244a048b4e6739b21d43cd64059cecbdfd68ee14d2b",
+        "rowTargetSHA": "020426edb247634a4676b6a7767778a279a9097200feb803deadfea06a5663b6",
+        "targetPixelBox": [
+          110,
+          850,
+          258,
+          865
+        ],
+        "targetCropRGBASHA": "87504aaf2ebf0b3e908fe5812a8a32c6aadfa6e5177301fc09a61ae0a9ab4a61",
+        "destination": {
+          "representation": "GoTo",
+          "page": 1,
+          "mode": "XYZ",
+          "args": [
+            0,
+            792,
+            null
+          ],
+          "geometry": [
+            0,
+            0,
+            612,
+            792,
+            0,
+            0,
+            612,
+            792,
+            0
+          ]
+        },
+        "wholeRow": true
+      },
+      {
+        "sourceId": "541R",
+        "flags": 4,
+        "sourceRect": [
+          72,
+          206.13,
+          562.816,
+          218.713
+        ],
+        "destinationSHA": "194d649c4c207a462584fdd95a1e77310244a3d4ca381de82725ad974f245fd4",
+        "sourcePixelBox": [
+          109,
+          868,
+          854,
+          888
+        ],
+        "sourceCropRGBASHA": "88746d1a911eea3db3297ddaea685f7cafbf2bb0dddf97b026f8649bd9d0a04e",
+        "rowId": 8,
+        "rowSourceSHA": "66b3ec49734ac480c4f4c819ef4b9b426590167acd64b1ec3d76b01ad68e5de7",
+        "rowTargetSHA": "dea07bbeb07a38a5c65631d9b822772cff1f51cb2ad9269c64f221c993f53cb4",
+        "targetPixelBox": [
+          110,
+          870,
+          228,
+          886
+        ],
+        "targetCropRGBASHA": "fdbfe1d84c9010ae8bcb50e1daf3aeac4fa4aed8419bf40e4dcfa698e20607b0",
+        "destination": {
+          "representation": "GoTo",
+          "page": 1,
+          "mode": "XYZ",
+          "args": [
+            0,
+            792,
+            null
+          ],
+          "geometry": [
+            0,
+            0,
+            612,
+            792,
+            0,
+            0,
+            612,
+            792,
+            0
+          ]
+        },
+        "wholeRow": true
+      },
+      {
+        "sourceId": "542R",
+        "flags": 4,
+        "sourceRect": [
+          72,
+          192.69,
+          562.848,
+          205.273
+        ],
+        "destinationSHA": "13615460c47ec07e52bd6a3ee24afc4a357585081a4bbf3212d4b071afdbdd86",
+        "sourcePixelBox": [
+          109,
+          888,
+          854,
+          909
+        ],
+        "sourceCropRGBASHA": "28dd636e3e366d2dd29fff0eba53628f396d55c4a77ce3a0938f313cace7cd83",
+        "rowId": 9,
+        "rowSourceSHA": "0f5eadf3cb2295aa147f946a499b6336299f86569e54e6b22c1c78e500a4c278",
+        "rowTargetSHA": "73adba5a5e2fc12f4477f6fbe06a557f032edb4ec2e826762d8dfd069b630aaf",
+        "targetPixelBox": [
+          110,
+          890,
+          266,
+          906
+        ],
+        "targetCropRGBASHA": "1b819d36bd878d0b91dd5fcae23ffab54fbfea6bc11f008b493b6a61928d6cdf",
+        "destination": {
+          "representation": "GoTo",
+          "page": 2,
+          "mode": "XYZ",
+          "args": [
+            0,
+            792,
+            null
+          ],
+          "geometry": [
+            0,
+            0,
+            612,
+            792,
+            0,
+            0,
+            612,
+            792,
+            0
+          ]
+        },
+        "wholeRow": true
+      },
+      {
+        "sourceId": "543R",
+        "flags": 4,
+        "sourceRect": [
+          79.2,
+          179.25,
+          561.752,
+          191.833
+        ],
+        "destinationSHA": "13615460c47ec07e52bd6a3ee24afc4a357585081a4bbf3212d4b071afdbdd86",
+        "sourcePixelBox": [
+          120,
+          909,
+          852,
+          929
+        ],
+        "sourceCropRGBASHA": "2b36aa93b8e9cd352b0101432b52b1e20e5bcea862f51380c4b0f26d219b2156",
+        "rowId": 10,
+        "rowSourceSHA": "5d11c1e42e60e25741ed634e1079e296df0242a1596e9096d2580da6fc19008b",
+        "rowTargetSHA": "19a756fd06b44a1abc89ff636aa50cfd1a91bf23beb3ab8d4ee94f22279c341b",
+        "targetPixelBox": [
+          170,
+          911,
+          339,
+          926
+        ],
+        "targetCropRGBASHA": "f830fc67b4f74f54ce7597fef01f8913640e99a73c0f250b0aff6d00f16ac9f0",
+        "destination": {
+          "representation": "GoTo",
+          "page": 2,
+          "mode": "XYZ",
+          "args": [
+            0,
+            792,
+            null
+          ],
+          "geometry": [
+            0,
+            0,
+            612,
+            792,
+            0,
+            0,
+            612,
+            792,
+            0
+          ]
+        },
+        "wholeRow": true
+      },
+      {
+        "sourceId": "544R",
+        "flags": 4,
+        "sourceRect": [
+          79.2,
+          165.81,
+          562.857,
+          178.393
+        ],
+        "destinationSHA": "13615460c47ec07e52bd6a3ee24afc4a357585081a4bbf3212d4b071afdbdd86",
+        "sourcePixelBox": [
+          120,
+          929,
+          854,
+          949
+        ],
+        "sourceCropRGBASHA": "dca7a0399d90ead94d3933fa01043150104ce449d616a22500232e6d0e08fc06",
+        "rowId": 11,
+        "rowSourceSHA": "42cbcb69d7c90f425dd0ad0bedac35a7445c4fa1e40aa61c1ff230f38238a986",
+        "rowTargetSHA": "5179424fa9871d2fd83fb85918c143b701636863901d2b6c9115f7a57aea8fc6",
+        "targetPixelBox": [
+          170,
+          931,
+          306,
+          947
+        ],
+        "targetCropRGBASHA": "230b6556ec50a0604e7d7b204d6add81c650f5fbfda1ab7ed323c0a2954c75ac",
+        "destination": {
+          "representation": "GoTo",
+          "page": 2,
+          "mode": "XYZ",
+          "args": [
+            0,
+            792,
+            null
+          ],
+          "geometry": [
+            0,
+            0,
+            612,
+            792,
+            0,
+            0,
+            612,
+            792,
+            0
+          ]
+        },
+        "wholeRow": true
+      },
+      {
+        "sourceId": "545R",
+        "flags": 4,
+        "sourceRect": [
+          72,
+          152.43,
+          561.196,
+          165.013
+        ],
+        "destinationSHA": "13615460c47ec07e52bd6a3ee24afc4a357585081a4bbf3212d4b071afdbdd86",
+        "sourcePixelBox": [
+          109,
+          949,
+          851,
+          970
+        ],
+        "sourceCropRGBASHA": "4c712f95d2757fd87b0d52acefdccb1923f37a3137f07c0f64479f93662b6c33",
+        "rowId": 12,
+        "rowSourceSHA": "8787e36bc34ad72d103fb8a4a9dc8e770403d8f6020464a87b76557575359273",
+        "rowTargetSHA": "aa9f72686749ca87aa699ac75338df1a456c1a8b4e34b51f43a8c8495b862ec8",
+        "targetPixelBox": [
+          110,
+          951,
+          316,
+          967
+        ],
+        "targetCropRGBASHA": "5e2e09e051b08965774889f66c62fdc1093c8e412d15f6dcb59bbd30a87ef79c",
+        "destination": {
+          "representation": "GoTo",
+          "page": 2,
+          "mode": "XYZ",
+          "args": [
+            0,
+            792,
+            null
+          ],
+          "geometry": [
+            0,
+            0,
+            612,
+            792,
+            0,
+            0,
+            612,
+            792,
+            0
+          ]
+        },
+        "wholeRow": true
+      },
+      {
+        "sourceId": "546R",
+        "flags": 4,
+        "sourceRect": [
+          72,
+          138.99,
+          562.748,
+          151.573
+        ],
+        "destinationSHA": "13615460c47ec07e52bd6a3ee24afc4a357585081a4bbf3212d4b071afdbdd86",
+        "sourcePixelBox": [
+          109,
+          970,
+          854,
+          990
+        ],
+        "sourceCropRGBASHA": "817be72b9e50b9b7f20ce58ceb38a9c85fe4c4277cd71ea0a6589221c1eec362",
+        "rowId": 13,
+        "rowSourceSHA": "a85013448cf8700397fbf5487414e399ef487dcab4781dafd3f4aec152a81a63",
+        "rowTargetSHA": "3644a1c6f2d493cf488ac620ec5e94596261a1d5d277d1ad5b1870f0f646e23e",
+        "targetPixelBox": [
+          110,
+          972,
+          266,
+          987
+        ],
+        "targetCropRGBASHA": "b4a634e0755b130ac8688445251d9f2e08ad3491d552882bf8a91117882ad194",
+        "destination": {
+          "representation": "GoTo",
+          "page": 2,
+          "mode": "XYZ",
+          "args": [
+            0,
+            792,
+            null
+          ],
+          "geometry": [
+            0,
+            0,
+            612,
+            792,
+            0,
+            0,
+            612,
+            792,
+            0
+          ]
+        },
+        "wholeRow": true
+      },
+      {
+        "sourceId": "547R",
+        "flags": 4,
+        "sourceRect": [
+          72,
+          125.55,
+          562.816,
+          138.133
+        ],
+        "destinationSHA": "13615460c47ec07e52bd6a3ee24afc4a357585081a4bbf3212d4b071afdbdd86",
+        "sourcePixelBox": [
+          109,
+          990,
+          854,
+          1010
+        ],
+        "sourceCropRGBASHA": "c131dbb65fd179c02eff778c5a33a439fa4c529e000e4e0c69bdfa670c703112",
+        "rowId": 14,
+        "rowSourceSHA": "876caf3e45488e341f5767c054b815cd31755270c8a7c56529df913104ee546e",
+        "rowTargetSHA": "293b264e55a289e35d59da3ad255cc4b3a640fc72d1ab94d7e3e5e54a79842a0",
+        "targetPixelBox": [
+          110,
+          992,
+          266,
+          1008
+        ],
+        "targetCropRGBASHA": "276e53fbd419967040e471cff4d064c53af8b047c3e7234dc13cea0b7c5d67f6",
+        "destination": {
+          "representation": "GoTo",
+          "page": 2,
+          "mode": "XYZ",
+          "args": [
+            0,
+            792,
+            null
+          ],
+          "geometry": [
+            0,
+            0,
+            612,
+            792,
+            0,
+            0,
+            612,
+            792,
+            0
+          ]
+        },
+        "wholeRow": true
+      },
+      {
+        "sourceId": "548R",
+        "flags": 4,
+        "sourceRect": [
+          79.2,
+          112.11,
+          562.83,
+          124.693
+        ],
+        "destinationSHA": "13615460c47ec07e52bd6a3ee24afc4a357585081a4bbf3212d4b071afdbdd86",
+        "sourcePixelBox": [
+          120,
+          1011,
+          854,
+          1031
+        ],
+        "sourceCropRGBASHA": "05feb5b8749e1ee83df8485941bc0ea8f15c0739d496d58f95c0a30ab8d3a8ab",
+        "rowId": 15,
+        "rowSourceSHA": "35f6b47c42ec9dc67e0c07a159a0b97699e32a20a1ae6284ff01dafc79bc64c1",
+        "rowTargetSHA": "bf52fbe1d298e08610ecfcead6162ad3eca48dd17719546629304539d3fafe58",
+        "targetPixelBox": [
+          170,
+          1013,
+          306,
+          1028
+        ],
+        "targetCropRGBASHA": "293cc342f5601e0b64237562968f5fbb63fc38f31bc1d44e818d5f2d296ebca0",
+        "destination": {
+          "representation": "GoTo",
+          "page": 2,
+          "mode": "XYZ",
+          "args": [
+            0,
+            792,
+            null
+          ],
+          "geometry": [
+            0,
+            0,
+            612,
+            792,
+            0,
+            0,
+            612,
+            792,
+            0
+          ]
+        },
+        "wholeRow": true
+      },
+      {
+        "sourceId": "549R",
+        "flags": 4,
+        "sourceRect": [
+          79.2,
+          98.6699,
+          562.857,
+          111.253
+        ],
+        "destinationSHA": "13615460c47ec07e52bd6a3ee24afc4a357585081a4bbf3212d4b071afdbdd86",
+        "sourcePixelBox": [
+          120,
+          1031,
+          854,
+          1051
+        ],
+        "sourceCropRGBASHA": "2d1118458c904b4d41c55dc8278c92d3e46591dd9e0a446423f2d4269fce9274",
+        "rowId": 16,
+        "rowSourceSHA": "425efae6ac0f2ff8d2de0540cf40328dd111a5a4ea92e6545b5c89d968c81ac3",
+        "rowTargetSHA": "d99277852bdd4ba3691ae9f3c9a0de854c3d7a70093f5e2b53273a7902ac4fec",
+        "targetPixelBox": [
+          170,
+          1033,
+          339,
+          1048
+        ],
+        "targetCropRGBASHA": "f139044d8bee1acaf31ca08800a3f55dcf238dc902439814f5b0a574865e2764",
+        "destination": {
+          "representation": "GoTo",
+          "page": 2,
+          "mode": "XYZ",
+          "args": [
+            0,
+            792,
+            null
+          ],
+          "geometry": [
+            0,
+            0,
+            612,
+            792,
+            0,
+            0,
+            612,
+            792,
+            0
+          ]
+        },
+        "wholeRow": true
+      },
+      {
+        "sourceId": "550R",
+        "flags": 4,
+        "sourceRect": [
+          79.2,
+          85.2899,
+          562.843,
+          97.8729
+        ],
+        "destinationSHA": "5da48d21327c355cfb36d9b7e021b125d4b2a99fc33b61e4b0bad40ee2922bd5",
+        "sourcePixelBox": [
+          120,
+          1051,
+          854,
+          1071
+        ],
+        "sourceCropRGBASHA": "49b4baecbd8c22c7a31aa1cf5000a7e8c25ca1e0a98bbfa6bbcecf1c0dfc3d52",
+        "rowId": 17,
+        "rowSourceSHA": "aaf371eb918e146082f063bd640df2f26b452be6cec5970711c5a536d10e6813",
+        "rowTargetSHA": "78465b6b6029629b6190306f526fa308e3e433ca876c41834e32a9a6c8137a2d",
+        "targetPixelBox": [
+          169,
+          1050,
+          229,
+          1065
+        ],
+        "targetCropRGBASHA": "e303ad46272d9bd18ae46f87ec76fe39146fac7eed43318a8ac054fba7645f7f",
+        "destination": {
+          "representation": "GoTo",
+          "page": 3,
+          "mode": "XYZ",
+          "args": [
+            0,
+            792,
+            null
+          ],
+          "geometry": [
+            0,
+            0,
+            612,
+            792,
+            0,
+            0,
+            612,
+            792,
+            0
+          ]
+        },
+        "wholeRow": true
+      },
+      {
+        "sourceId": "551R",
+        "flags": 4,
+        "sourceRect": [
+          79.2,
+          71.8499,
+          562.849,
+          84.4329
+        ],
+        "destinationSHA": "5da48d21327c355cfb36d9b7e021b125d4b2a99fc33b61e4b0bad40ee2922bd5",
+        "sourcePixelBox": [
+          120,
+          1072,
+          854,
+          1092
+        ],
+        "sourceCropRGBASHA": "a42968292c7f7fb037e6038d68428db5e0b94955e1067484f423274f326241d1",
+        "rowId": 18,
+        "rowSourceSHA": "2f88eaad84b56ba4cfae48624be2ad9862e506381e09d13b6900d71a9a4b5f64",
+        "rowTargetSHA": "3aa10a1a333543c18da4072dc43f90c0995cdb137b932f6463af37e8c5218b0b",
+        "targetPixelBox": [
+          170,
+          1073,
+          306,
+          1089
+        ],
+        "targetCropRGBASHA": "f820a9e18e3e8da2bff655c83464388028b0ffb88a335c4458b4cfae232341d3",
+        "destination": {
+          "representation": "GoTo",
+          "page": 3,
+          "mode": "XYZ",
+          "args": [
+            0,
+            792,
+            null
+          ],
+          "geometry": [
+            0,
+            0,
+            612,
+            792,
+            0,
+            0,
+            612,
+            792,
+            0
+          ]
+        },
+        "wholeRow": true
+      }
+    ],
+    "sourceReviewRosterSHA": "cf57dc525c6244fea7126b74ce1492db18ee83378a721fc142289afefefee205"
+  },
+  {
+    "schema": "reviewed-current-exact-archive-link-placement-v1",
+    "sourceOnly": true,
+    "paintAuthority": false,
+    "saveAuthority": false,
+    "edition": "f534328bd2d1f3bbb1f85bcb0f025110e3f38e5dc238742ef100488ecfe1a793",
+    "page": 2,
+    "beforeSHA": "9a3f266fc27f760b78f753d4c011d9b23762197ea189eb501802427c97d0a15d",
+    "afterSHA": "f2f2f5bf900d193d6d42479b376de644871fe3fb7412fe977f035e0a1b0d54ee",
+    "geometry": [
+      612,
+      792,
+      928,
+      1200,
+      0
+    ],
+    "links": [
+      {
+        "sourceId": "37R",
+        "flags": 4,
+        "sourceRect": [
+          72,
+          702.03,
+          563.411,
+          714.613
+        ],
+        "destinationSHA": "31b48e135d96cc8682028a8e541bc3871b98bb1bc9dce9724777c945f1a7a37e",
+        "sourcePixelBox": [
+          109,
+          117,
+          855,
+          137
+        ],
+        "sourceCropRGBASHA": "b67a5355743fd3e12751bbc938083543830a2b908a43e388748da3eff9fd8bf1",
+        "rowId": 3,
+        "rowSourceSHA": "00b4d94bdfbe2f5ea7088c741d1d1f92e355986e4dc633ed6e2d4de4a49eeaa1",
+        "rowTargetSHA": "a41793489c279f438718abfbdcb43275e5ca18e63ff45271a5d574e7f50fa2d0",
+        "targetPixelBox": [
+          110,
+          119,
+          782,
+          134
+        ],
+        "targetCropRGBASHA": "f8c5d0a9f1629fbbaf56ebf382f44470b68e92c8c998983f7fc79fa91d82f52d",
+        "destination": {
+          "representation": "GoTo",
+          "page": 4,
+          "mode": "XYZ",
+          "args": [
+            0,
+            792,
+            null
+          ],
+          "geometry": [
+            0,
+            0,
+            612,
+            792,
+            0,
+            0,
+            612,
+            792,
+            0
+          ]
+        },
+        "wholeRow": true
+      },
+      {
+        "sourceId": "38R",
+        "flags": 4,
+        "sourceRect": [
+          79.2,
+          688.59,
+          562.816,
+          701.173
+        ],
+        "destinationSHA": "31b48e135d96cc8682028a8e541bc3871b98bb1bc9dce9724777c945f1a7a37e",
+        "sourcePixelBox": [
+          120,
+          137,
+          854,
+          157
+        ],
+        "sourceCropRGBASHA": "3ae4960a4ffff52a56be3ade9ea4203fe48613a4911c3531aa3acb33b8be92e1",
+        "rowId": 4,
+        "rowSourceSHA": "3e0aa599b277ad9188a9b191150ec8132339a2406049eb678e65313075ad3239",
+        "rowTargetSHA": "a072c056610bc4a6255ce4e46fc0f2f32945f641068d670bb171569de140f4a7",
+        "targetPixelBox": [
+          171,
+          139,
+          307,
+          155
+        ],
+        "targetCropRGBASHA": "0a6e3902677a044f510b0980fa384ade0383e15eb6452d7e05cf6cb751aaf319",
+        "destination": {
+          "representation": "GoTo",
+          "page": 4,
+          "mode": "XYZ",
+          "args": [
+            0,
+            792,
+            null
+          ],
+          "geometry": [
+            0,
+            0,
+            612,
+            792,
+            0,
+            0,
+            612,
+            792,
+            0
+          ]
+        },
+        "wholeRow": true
+      },
+      {
+        "sourceId": "39R",
+        "flags": 4,
+        "sourceRect": [
+          79.2,
+          675.15,
+          562.847,
+          687.733
+        ],
+        "destinationSHA": "31b48e135d96cc8682028a8e541bc3871b98bb1bc9dce9724777c945f1a7a37e",
+        "sourcePixelBox": [
+          120,
+          157,
+          854,
+          178
+        ],
+        "sourceCropRGBASHA": "6f3f252a53252a70a50ba48b36d6f5c0f32b623af04ae495e2365ac07220c870",
+        "rowId": 5,
+        "rowSourceSHA": "dea94bd8a74bba231b5cf7126efac051ae8baba2bc975f6627d2dcba08faaa99",
+        "rowTargetSHA": "f083e3ecdd3a5520cad53ae448575aafba2fed281b438bcccd5ef1bdf3be970c",
+        "targetPixelBox": [
+          170,
+          159,
+          340,
+          175
+        ],
+        "targetCropRGBASHA": "48ad565faecdd668a2aa69edf4dcbd81657c9a35740c05ae7ca06d74eecb8d79",
+        "destination": {
+          "representation": "GoTo",
+          "page": 4,
+          "mode": "XYZ",
+          "args": [
+            0,
+            792,
+            null
+          ],
+          "geometry": [
+            0,
+            0,
+            612,
+            792,
+            0,
+            0,
+            612,
+            792,
+            0
+          ]
+        },
+        "wholeRow": true
+      },
+      {
+        "sourceId": "40R",
+        "flags": 4,
+        "sourceRect": [
+          79.2,
+          661.77,
+          562.831,
+          674.353
+        ],
+        "destinationSHA": "31b48e135d96cc8682028a8e541bc3871b98bb1bc9dce9724777c945f1a7a37e",
+        "sourcePixelBox": [
+          120,
+          178,
+          854,
+          198
+        ],
+        "sourceCropRGBASHA": "9f34ac982d67f9ea01b9e703ca296b75fe37df73573c698034eb28ac0510789d",
+        "rowId": 6,
+        "rowSourceSHA": "65ab76d01a4d411e710c1d8fe3eb8730a9a9d33c669e24fd65fdbdaa64a1eb00",
+        "rowTargetSHA": "830bb61b29031c35ad891552b99dd98422ef61e809a30bfe85c5f3dddbe6d300",
+        "targetPixelBox": [
+          171,
+          180,
+          306,
+          195
+        ],
+        "targetCropRGBASHA": "453ffc155a06a56c98cadd027c980621b7ca613a85607e54c919d501cdd0232c",
+        "destination": {
+          "representation": "GoTo",
+          "page": 4,
+          "mode": "XYZ",
+          "args": [
+            0,
+            792,
+            null
+          ],
+          "geometry": [
+            0,
+            0,
+            612,
+            792,
+            0,
+            0,
+            612,
+            792,
+            0
+          ]
+        },
+        "wholeRow": true
+      },
+      {
+        "sourceId": "41R",
+        "flags": 4,
+        "sourceRect": [
+          79.2,
+          648.33,
+          562.783,
+          660.913
+        ],
+        "destinationSHA": "31b48e135d96cc8682028a8e541bc3871b98bb1bc9dce9724777c945f1a7a37e",
+        "sourcePixelBox": [
+          120,
+          198,
+          854,
+          218
+        ],
+        "sourceCropRGBASHA": "7aab798e489bc9c0f2d76311baea1a8af772719c24f7d7b3c201099fc52f776f",
+        "rowId": 7,
+        "rowSourceSHA": "e79ed6349f1c2685a247fdf41ec250b3ce4381790a80ff5493966876893e277d",
+        "rowTargetSHA": "c96785026b5fede7b07dc0432b5147cc62d77c2ffd6f84c711901d1a61ac6b2b",
+        "targetPixelBox": [
+          171,
+          200,
+          273,
+          216
+        ],
+        "targetCropRGBASHA": "dd52da3fc4569967755494a75b449ab0dfe9aeab04037a11205ae3daea903227",
+        "destination": {
+          "representation": "GoTo",
+          "page": 4,
+          "mode": "XYZ",
+          "args": [
+            0,
+            792,
+            null
+          ],
+          "geometry": [
+            0,
+            0,
+            612,
+            792,
+            0,
+            0,
+            612,
+            792,
+            0
+          ]
+        },
+        "wholeRow": true
+      },
+      {
+        "sourceId": "42R",
+        "flags": 4,
+        "sourceRect": [
+          79.2,
+          634.89,
+          562.771,
+          647.473
+        ],
+        "destinationSHA": "c6b82d4a5cfc64be023d8351b3577e4d1745ed6db28335100b23326ce3d92bf8",
+        "sourcePixelBox": [
+          120,
+          218,
+          854,
+          239
+        ],
+        "sourceCropRGBASHA": "50162d034ca9852aeb08e4de0166a3c4df8978c0f2f2e50e01abe86fa9fba5fb",
+        "rowId": 8,
+        "rowSourceSHA": "f13fc2de6df84cd34918bfc60026116e8baaf5956ea3f7d110fb8ac1bfc04ef3",
+        "rowTargetSHA": "acb31e54bb6c2a2004cb0504b0cc316fdf8125c1a29f18b246add87975024c07",
+        "targetPixelBox": [
+          171,
+          220,
+          273,
+          236
+        ],
+        "targetCropRGBASHA": "06b3909455e8ea2c844a0338847d1cae303e4eda4ee2fcb51b03891faef910a6",
+        "destination": {
+          "representation": "GoTo",
+          "page": 5,
+          "mode": "XYZ",
+          "args": [
+            0,
+            792,
+            null
+          ],
+          "geometry": [
+            0,
+            0,
+            612,
+            792,
+            0,
+            0,
+            612,
+            792,
+            0
+          ]
+        },
+        "wholeRow": true
+      },
+      {
+        "sourceId": "43R",
+        "flags": 4,
+        "sourceRect": [
+          79.2,
+          621.45,
+          562.765,
+          634.033
+        ],
+        "destinationSHA": "feeb92e3a751c003884361239cb6e931cf7c4b8958b04d2c823e1be36950af3b",
+        "sourcePixelBox": [
+          120,
+          239,
+          854,
+          259
+        ],
+        "sourceCropRGBASHA": "ad199958237ac4578a3f7ba7c2607c56bdca747b27dc94894f0b6ed2e4ae9bbe",
+        "rowId": 9,
+        "rowSourceSHA": "68fd783ca7130e68db570dd976ec329aa9a6e5180d716fea8897aae72e1c7280",
+        "rowTargetSHA": "2681330a12d3db119562b0ab08350c5895b2f2018617d9b73d41f925fea4f3f4",
+        "targetPixelBox": [
+          170,
+          241,
+          272,
+          256
+        ],
+        "targetCropRGBASHA": "466b0e215aa93c0aa5d4b8225a56a21c92c472a001b440a91a360b5e03f47d28",
+        "destination": {
+          "representation": "GoTo",
+          "page": 7,
+          "mode": "XYZ",
+          "args": [
+            0,
+            792,
+            null
+          ],
+          "geometry": [
+            0,
+            0,
+            612,
+            792,
+            0,
+            0,
+            612,
+            792,
+            0
+          ]
+        },
+        "wholeRow": true
+      },
+      {
+        "sourceId": "44R",
+        "flags": 4,
+        "sourceRect": [
+          72,
+          608.01,
+          562.81,
+          620.593
+        ],
+        "destinationSHA": "feeb92e3a751c003884361239cb6e931cf7c4b8958b04d2c823e1be36950af3b",
+        "sourcePixelBox": [
+          109,
+          259,
+          854,
+          279
+        ],
+        "sourceCropRGBASHA": "30d48cfbde54cfa68427556e9fae973d2bd4d5f73f026eccb0d3318833cc340e",
+        "rowId": 10,
+        "rowSourceSHA": "3ebf7cb77adab5484bfc4f9a0fbfd0cf54cef7e9221893873605f2beec444af7",
+        "rowTargetSHA": "f6adebbabbb6048ef075cc8c3e0c714497134fd4527205d6c8c2018005806428",
+        "targetPixelBox": [
+          110,
+          261,
+          265,
+          277
+        ],
+        "targetCropRGBASHA": "029a42cce66d34dbeb1cead0013fcacd1d0c6de736500d6297862cf578d9b2a8",
+        "destination": {
+          "representation": "GoTo",
+          "page": 7,
+          "mode": "XYZ",
+          "args": [
+            0,
+            792,
+            null
+          ],
+          "geometry": [
+            0,
+            0,
+            612,
+            792,
+            0,
+            0,
+            612,
+            792,
+            0
+          ]
+        },
+        "wholeRow": true
+      },
+      {
+        "sourceId": "34R",
+        "flags": 4,
+        "sourceRect": [
+          57.6,
+          485.929,
+          562.586,
+          500.565
+        ],
+        "destinationSHA": "feeb92e3a751c003884361239cb6e931cf7c4b8958b04d2c823e1be36950af3b",
+        "sourcePixelBox": [
+          87,
+          441,
+          854,
+          464
+        ],
+        "sourceCropRGBASHA": "b236515f527d864feeaced9857c03cfbbb647ef3ea1c2298fd6864a5107f28bf",
+        "rowId": 17,
+        "rowSourceSHA": "3ed107b18b393df6d4626041166932263dbd61b0fbac209f9874e9acb856ef11",
+        "rowTargetSHA": "f27a68326e032e4ddc28ad9a35638cb8f4d3218d371d7fd906aec3e6390717f9",
+        "targetPixelBox": [
+          87,
+          440,
+          219,
+          454
+        ],
+        "targetCropRGBASHA": "c160f25d2fba1a2557ba1c0cd3839ef2a049329592e2324fede7d78fb3e87fa8",
+        "destination": {
+          "representation": "GoTo",
+          "page": 7,
+          "mode": "XYZ",
+          "args": [
+            0,
+            792,
+            null
+          ],
+          "geometry": [
+            0,
+            0,
+            612,
+            792,
+            0,
+            0,
+            612,
+            792,
+            0
+          ]
+        },
+        "wholeRow": true
+      }
+    ],
+    "sourceReviewRosterSHA": "cf57dc525c6244fea7126b74ce1492db18ee83378a721fc142289afefefee205"
+  },
+  {
+    "schema": "reviewed-current-exact-archive-link-placement-v1",
+    "sourceOnly": true,
+    "paintAuthority": false,
+    "saveAuthority": false,
+    "edition": "f534328bd2d1f3bbb1f85bcb0f025110e3f38e5dc238742ef100488ecfe1a793",
+    "page": 3,
+    "beforeSHA": "a85b0f320892280e81541d44288a92398c7d06deb9d08609a10a57a195f5eb16",
+    "afterSHA": "cefe74668c0e260ffe0052b6411117744a7d74d432205046ce43501905d1717b",
+    "geometry": [
+      612,
+      792,
+      928,
+      1200,
+      0
+    ],
+    "links": [
+      {
+        "sourceId": "62R",
+        "flags": 4,
+        "sourceRect": [
+          402.36,
+          581.076,
+          516.381,
+          597.036
+        ],
+        "destinationSHA": "0e5c75d6cbb2e5bd2c4a9e63484797b967e04d68bfd0670e564d6eb8fe821259",
+        "sourcePixelBox": [
+          610,
+          295,
+          784,
+          320
+        ],
+        "sourceCropRGBASHA": "8bffb223feb2bd8af1e9803aba1b864064e493a955b714ca57434150027fd710",
+        "rowId": 10,
+        "rowSourceSHA": "11412d6cc3ca4a72c26e8d1e951e3bc7ba8d6a8384bbd2c03cab467d6cfc61c7",
+        "rowTargetSHA": "0af59a112ea763125f828557c39783cb9b8583890d6e9f9afde7e981cf6b1cc8",
+        "sourceText": "Table 1, Default Recipe",
+        "targetText": "表 1，預設配方",
+        "targetPixelBox": [
+          403,
+          294,
+          505,
+          309
+        ],
+        "targetCropRGBASHA": "02de59ab851375886456771bf094395d21fc390560651e317d57a318d83f0d6c",
+        "destination": {
+          "representation": "GoTo",
+          "page": 7,
+          "mode": "XYZ",
+          "args": [
+            0,
+            420,
+            null
+          ],
+          "geometry": [
+            0,
+            0,
+            612,
+            792,
+            0,
+            0,
+            612,
+            792,
+            0
+          ]
+        }
+      },
+      {
+        "sourceId": "60R",
+        "flags": 4,
+        "sourceRect": [
+          136.8,
+          567.276,
+          192.84,
+          583.236
+        ],
+        "destinationSHA": "0e5c75d6cbb2e5bd2c4a9e63484797b967e04d68bfd0670e564d6eb8fe821259",
+        "sourcePixelBox": [
+          207,
+          316,
+          293,
+          341
+        ],
+        "sourceCropRGBASHA": "ac6b61e85685a3082817a19a5c8b999e6432bff0b4b025fad651ba3e00d4c4a9",
+        "rowId": 11,
+        "rowSourceSHA": "534ce782043e4a58499a733451e1d01189dabb9f6c541006d662d608c45c10a3",
+        "rowTargetSHA": "69d427180e146ea5fb657c7c9d8ef934f3acd30da55013a5f59b2030a0bf6908",
+        "sourceText": "Parameters.",
+        "targetText": "參數。",
+        "targetPixelBox": [
+          207,
+          318,
+          298,
+          339
+        ],
+        "targetCropRGBASHA": "c55482fee9fe8f93a9f766077445b78d7f921000aeafd2fcfb9239d4120c24be",
+        "destination": {
+          "representation": "GoTo",
+          "page": 7,
+          "mode": "XYZ",
+          "args": [
+            0,
+            420,
+            null
+          ],
+          "geometry": [
+            0,
+            0,
+            612,
+            792,
+            0,
+            0,
+            612,
+            792,
+            0
+          ]
+        }
+      }
+    ],
+    "sourceReviewRosterSHA": "cf57dc525c6244fea7126b74ce1492db18ee83378a721fc142289afefefee205"
+  },
+  {
+    "schema": "reviewed-current-exact-archive-link-placement-v1",
+    "sourceOnly": true,
+    "paintAuthority": false,
+    "saveAuthority": false,
+    "edition": "f534328bd2d1f3bbb1f85bcb0f025110e3f38e5dc238742ef100488ecfe1a793",
+    "page": 4,
+    "beforeSHA": "771fc594c18693168af94d18032618af90098fedab51d1af7a7f0d270e253a51",
+    "afterSHA": "a53b58507042175ce4b0846b8a1d9633d7cb08e4d4abff28f35065ab305433ba",
+    "geometry": [
+      612,
+      792,
+      928,
+      1200,
+      0
+    ],
+    "links": [
+      {
+        "sourceId": "65R",
+        "flags": 4,
+        "sourceRect": [
+          283.2,
+          367.236,
+          298.2,
+          383.196
+        ],
+        "destinationSHA": "111ace7c0f7faf3522287b1bbea3d2e1739cb1bc9d18b9e092549041ce5c7e20",
+        "sourcePixelBox": [
+          429,
+          619,
+          453,
+          644
+        ],
+        "sourceCropRGBASHA": "9ce33529c7f9504cbc022adb536d3cbd1d301b135ad20943327a900495192144",
+        "rowId": 24,
+        "rowSourceSHA": "bd639448d38195c1c4aa28d17f188733c2bb7659fe79d18e2f9b173ceabbc594",
+        "rowTargetSHA": "a6537af00503a3c2af29f56546dc56e1a04f105126f8026f798b62d369859db5",
+        "sourceText": "7.1",
+        "targetText": "7.1",
+        "targetPixelBox": [
+          392,
+          620,
+          415,
+          637
+        ],
+        "targetCropRGBASHA": "083cb0d56de8eff337cb5ededc6f1dccdbe9b70a9b6f0310683ce08129029523",
+        "destination": {
+          "representation": "GoTo",
+          "page": 4,
+          "mode": "XYZ",
+          "args": [
+            0,
+            692,
+            null
+          ],
+          "geometry": [
+            0,
+            0,
+            612,
+            792,
+            0,
+            0,
+            612,
+            792,
+            0
+          ]
+        }
+      },
+      {
+        "sourceId": "66R",
+        "flags": 4,
+        "sourceRect": [
+          308.22,
+          367.236,
+          323.22,
+          383.196
+        ],
+        "destinationSHA": "dd9f342ce74e062855fe7cbe424e5a722f4d35ea87798d232d2ff1217d6faf11",
+        "sourcePixelBox": [
+          467,
+          619,
+          491,
+          644
+        ],
+        "sourceCropRGBASHA": "f78a0fabd705f0133b2521b94d854489a3f5f78894e0abb4059bc56e3a3bb493",
+        "rowId": 24,
+        "rowSourceSHA": "bd639448d38195c1c4aa28d17f188733c2bb7659fe79d18e2f9b173ceabbc594",
+        "rowTargetSHA": "a6537af00503a3c2af29f56546dc56e1a04f105126f8026f798b62d369859db5",
+        "sourceText": "7.2",
+        "targetText": "7.2",
+        "targetPixelBox": [
+          437,
+          620,
+          463,
+          637
+        ],
+        "targetCropRGBASHA": "ad3219104f916eac52da543d44f02ac0f85f200807fa171933ea3169522a674a",
+        "destination": {
+          "representation": "GoTo",
+          "page": 4,
+          "mode": "XYZ",
+          "args": [
+            0,
+            593,
+            null
+          ],
+          "geometry": [
+            0,
+            0,
+            612,
+            792,
+            0,
+            0,
+            612,
+            792,
+            0
+          ]
+        }
+      }
+    ],
+    "sourceReviewRosterSHA": "cf57dc525c6244fea7126b74ce1492db18ee83378a721fc142289afefefee205"
   }
 ]
