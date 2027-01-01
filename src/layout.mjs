@@ -1452,7 +1452,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
             if(!initialCurrent()||!fo13Page4Start.current())return null;
             if(receipt&&isNativeWorkerReceipt(receipt)&&receipt.sourceSha===sha&&receipt.pageNumber===4&&receipt.displayRotation===0&&exactFo13Page4Scopes(receipt.scopes)){
               current=receipt.read();sourceSha=receipt.finalSha;if(pageTrace){pageTrace.stage='worker-verified';pageTrace.verified=1;}
-              proved.push({page:4,fo13PageFour:true,rows:[{unit:fo13Page4Start.unit,scope:receipt.scopes[0],translation:fo13Page4Start.row.localized,kind:'fo13-page4',current:fo13Page4Start.current}]});
+              proved.push({page:4,fo13PageFour:true,hostProofScale:scopedWorkerPreviewScale(receipt.proofs,1,1.8),rows:[{unit:fo13Page4Start.unit,scope:receipt.scopes[0],translation:fo13Page4Start.row.localized,kind:'fo13-page4',current:fo13Page4Start.current}]});
               unresolved.push(...rows.map(r=>({page:s.p,unit:s.units[r.rowIndex],translation:r.localized,reason:'native-exact-preview-local-display'})));continue;
             }
           }
@@ -1475,7 +1475,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
               current=receipt.read();sourceSha=receipt.finalSha;
               if(pageTrace){pageTrace.stage='worker-verified';pageTrace.verified=1;if(receipt.fo13RasterAttribution)pageTrace.workerRasterAttribution=receipt.fo13RasterAttribution;}
               proved.push({page:5,fo13TwoLine:true,hostProofScale:scopedWorkerPreviewScale(priorProof.proofs,2,1.8),rows:priorProof.scopes.map(scope=>({unit:fo13Start.unit,scope,translation:fo13Start.row.localized,kind:'fo13-two-line',current:fo13Start.current}))});
-              if(p4)proved.push({page:4,fo13PageFour:true,rows:[{unit:fo13Page4Start.unit,scope:receipt.scopes[0],translation:fo13Page4Start.row.localized,kind:'fo13-page4',current:fo13Page4Start.current}]});
+              if(p4)proved.push({page:4,fo13PageFour:true,hostProofScale:scopedWorkerPreviewScale(receipt.proofs,1,1.8),rows:[{unit:fo13Page4Start.unit,scope:receipt.scopes[0],translation:fo13Page4Start.row.localized,kind:'fo13-page4',current:fo13Page4Start.current}]});
               unresolved.push(...rows.map(r=>({page:s.p,unit:s.units[r.rowIndex],translation:r.localized,reason:'native-exact-preview-local-display'})));
               continue;
             }
@@ -1487,7 +1487,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
               if(!initialCurrent()||!fo13Page4Start.current()||!fo13Start.current())return null;
               if(single&&isNativeWorkerReceipt(single)&&single.sourceSha===sourceSha&&single.pageNumber===4&&single.displayRotation===0&&exactFo13Page4Scopes(single.scopes)&&single.fo13Prior===undefined){
                 current=single.read();sourceSha=single.finalSha;
-                proved.push({page:4,fo13PageFour:true,rows:[{unit:fo13Page4Start.unit,scope:single.scopes[0],translation:fo13Page4Start.row.localized,kind:'fo13-page4',current:fo13Page4Start.current}]});
+                proved.push({page:4,fo13PageFour:true,hostProofScale:scopedWorkerPreviewScale(single.proofs,1,1.8),rows:[{unit:fo13Page4Start.unit,scope:single.scopes[0],translation:fo13Page4Start.row.localized,kind:'fo13-page4',current:fo13Page4Start.current}]});
               }
             }
           }
@@ -2393,13 +2393,15 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
               if(displayPage?.reviewedSingleton&&(!await reviewedSingletonHostPreviewMatches(displayPage.reviewedSingleton,before,after)||!pendingCurrent()))return rejected;
               scopedDirect=scopedDirectCanvasWitness(before,after,nativeScopes,canvasViewport,fo13Page||legacyTrace?hostReason:undefined);
               if(scopedDirect&&legacyTrace)legacyTrace.legacyPrimaryHost={page:s.p,stage:'direct-witness-proved'};
-              // Only a branded exact two-line native receipt supplies this
-              // alternate proof scale. No larger mask or color tolerance.
-              // Re-render both actual visible canvases, never adopt an
-              // unchecked frame or leave later stamps on the old viewport.
-              if((typeof __LITE__==='undefined'||!__LITE__)&&!scopedDirect&&fo13Trace?.host?.stage==='direct-witness-foreign-exterior'&&s.p===5&&activeEdition===fo13NativeEdition&&
-                displayPage?.fo13TwoLine===true&&!scoped.length&&displayRows.length===2&&displayRows.every(r=>r.kind==='fo13-two-line'&&r.current())&&
-                exactFo13NativeScopes(nativeScopes)&&displayPage.hostProofScale===1.5&&displayPage.hostProofScale<canvasViewport.scale){
+              // Only the current branded source worker receipt supplies a
+              // proved viewport for this exact native owner. The page4
+              // singleton uses its own one-row proof, not page5's scope.
+              // Keep all exterior/protected raster checks; the actual
+              // visible viewport can differ from the worker's source proof.
+              const matchedFo13Owner=s.p===5&&displayPage?.fo13TwoLine===true&&displayRows.length===2&&displayRows.every(r=>r.kind==='fo13-two-line'&&r.current())&&exactFo13NativeScopes(nativeScopes)||
+               s.p===4&&displayPage?.fo13PageFour===true&&displayRows.length===1&&displayRows.every(r=>r.kind==='fo13-page4'&&r.current())&&exactFo13Page4Scopes(nativeScopes);
+              if((typeof __LITE__==='undefined'||!__LITE__)&&!scopedDirect&&fo13Trace?.host?.stage==='direct-witness-foreign-exterior'&&activeEdition===fo13NativeEdition&&matchedFo13Owner&&!scoped.length&&
+                displayPage.hostProofScale===1.5&&displayPage.hostProofScale<canvasViewport.scale){
                 const current=()=>pendingCurrent()&&!artwork.stopped()&&directCanvases[0]===before&&directCanvases[1]===after;
                 const scale=displayPage.hostProofScale,matched=originalPage.getViewport({scale}),matchedNext=next.getViewport({scale});
                 if(!current())return staleProcedure;
@@ -2416,7 +2418,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
                   if(fo13Trace)fo13Trace.host={page:s.p,stage};if(fo13PageTrace&&detail){if(stage==='protected-crop-held')fo13PageTrace.hostMatchedProtected=detail.protectedChanged;else fo13PageTrace.hostMatchedExterior=detail;}
                 },fo13PageRasters);
                 if(!current())return staleProcedure;
-                if(!scopedDirect&&fo13Trace?.host?.stage==='protected-crop-held'&&fo13Start?.current()){
+                if(s.p===5&&!scopedDirect&&fo13Trace?.host?.stage==='protected-crop-held'&&fo13Start?.current()){
                   const source=new Uint8Array(documentBuffer.slice(0)),request={pageNumber:5,view:s.view.viewBox.slice(),displayRotation:0,rows:[fo13Start.row]},live=()=>current()&&fo13Start.current();
                   const open=data=>pdfjs.getDocument({...pipePDF(),data:new Uint8Array(data)});
                   const clean=await prepareFo13HostCleanSource({source,request,open,OPS:pdfjs.OPS,signal:artworkControl.signal,current:live});
@@ -6207,7 +6209,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
           ...(p?.workerRasterAttribution?{workerRasterAttribution:p.workerRasterAttribution}:{}),
           ...(p?.hostDefaultExterior?{hostDefaultExterior:p.hostDefaultExterior}:{}),...(p?.hostMatchedExterior?{hostMatchedExterior:p.hostMatchedExterior}:{}),
           ...(p?.hostMatchedProtected?{hostMatchedProtected:p.hostMatchedProtected}:{}),
-          ...(p?.hostPreviewScale===1.5&&placed===2&&!trace?.fallback?{hostPreviewScale:1.5,...(p.hostOmissionBound===true?{hostOmissionBound:true,...(p.hostGenericPaint?{hostGenericPaint:p.hostGenericPaint}:{})}:{})}:{})});
+          ...(p?.hostPreviewScale===1.5&&placed===(f.page===4?1:2)&&!trace?.fallback?{hostPreviewScale:1.5,...(p.hostOmissionBound===true?{hostOmissionBound:true,...(p.hostGenericPaint?{hostGenericPaint:p.hostGenericPaint}:{})}:{})}:{})});
       }
       if(scopedDiagnostic?.displayTrace)layout.push({kind:ordinaryVisualOverlay?'native-underlying-carrier-display-boundary':'native-display-boundary',...(ordinaryVisualOverlay?{previewOnly:true,saveVerified:false,underlyingOnly:true}:{}),state:'diagnostic',...scopedDiagnostic.displayTrace});
       if(scopedDiagnostic)layout.push({kind:ordinaryVisualOverlay?'native-underlying-carrier-scoped-boundary':'native-scoped-boundary',...(ordinaryVisualOverlay?{previewOnly:true,saveVerified:false,underlyingOnly:true}:{}),state:'diagnostic',

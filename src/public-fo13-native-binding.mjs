@@ -204,6 +204,18 @@ export function publicFo13Diagnostic(value){
   if(![4,5].includes(page)||typeof intent!=='boolean'||typeof direct!=='boolean'||typeof enabled!=='boolean'||typeof fallback!=='boolean'||!Number.isSafeInteger(placed)||placed<0||placed>(page===4?1:2))return null;
   const pick=(k,set)=>set.has(own(value,k))?own(value,k):'other-held';
   const out={page,intent,direct,enabled,stage:pick('stage',fo13DiagnosticStages),gate:pick('gate',fo13DiagnosticGates),workerStage:isFo13PixelRefusalStage(own(value,'workerStage'))?own(value,'workerStage'):pick('workerStage',fo13DiagnosticWorkerStages),pageStage:pick('pageStage',fo13DiagnosticPageStages),host:pick('host',fo13DiagnosticHostStages),placed,fallback};
+  if(page===4&&direct&&out.stage==='worker-verified'){
+   const protectedChanged=own(value,'hostMatchedProtected'),rasters=fo13Page4RasterBounds;
+   if(out.host==='protected-crop-held'&&dense(protectedChanged,rasters.length)){
+    const counts=Array.from({length:rasters.length},(_,i)=>own(protectedChanged,String(i)));
+    if(counts.every((n,i)=>{const [l,b,r,t]=rasters[i],area=(Math.ceil(r*1.5)-Math.floor(l*1.5))*(Math.ceil((792-b)*1.5)-Math.floor((792-t)*1.5));return Number.isSafeInteger(n)&&n>=0&&n<=area;})&&counts.some(Boolean))out.hostMatchedProtected=counts;
+   }
+   for(const k of ['hostDefaultExterior','hostMatchedExterior']){
+    const d=own(value,k),fields=['gap','near','distant'];
+    if(d&&Object.getPrototypeOf(d)===Object.prototype&&Reflect.ownKeys(d).length===3&&fields.every(j=>Number.isSafeInteger(own(d,j))&&own(d,j)>=0)&&fields.reduce((n,j)=>n+own(d,j),0)>0&&fields.reduce((n,j)=>n+own(d,j),0)<=2_000_000)out[k]=Object.fromEntries(fields.map(j=>[j,own(d,j)]));
+   }
+   if(own(value,'hostPreviewScale')===1.5&&placed===1&&!fallback&&out.host==='direct-witness-proved'&&out.hostDefaultExterior&&!out.hostMatchedExterior)out.hostPreviewScale=1.5;
+  }
   if(page===5&&direct&&out.stage==='worker-verified'){
    const attribution=readFo13RasterAttribution(own(value,'workerRasterAttribution'));if(attribution)out.workerRasterAttribution=attribution;
    const protectedChanged=own(value,'hostMatchedProtected');

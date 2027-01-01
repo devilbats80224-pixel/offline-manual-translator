@@ -409,7 +409,7 @@ async function sourceRegions(page,{preview=false}={}){
    if(isTelComposite&&page===1)regions.push(...telCompositeScopes.map(normalizedBox));
    if(!preview)return regions;
    const v=pg.getViewport({scale:Math.min(1.8,1200/Math.max(view.width,view.height))});
-   const matched=isFo13&&page===5&&view.width===612&&view.height===792&&pg.rotate===0?pg.getViewport({scale:1.5}):null;
+   const matched=isFo13&&(page===4||page===5)&&view.width===612&&view.height===792&&pg.rotate===0?pg.getViewport({scale:1.5}):null;
    return {regions,viewport:{width:v.width,height:v.height,transform:Array.from(v.transform)},...(matched?{matchedViewport:{width:matched.width,height:matched.height,transform:Array.from(matched.transform)}}:{})};
   }finally{pg.cleanup();}
  }finally{await task.destroy();}
@@ -653,15 +653,15 @@ async function verifyPreview(view,hostContext){
   let chosen=viewport,fo13CleanProtected=false,fo13GenericReceipt=null;
   if(matchedViewport&&width===Math.ceil(matchedViewport.width)&&height===Math.ceil(matchedViewport.height)){
    const d=publicFo13Diagnostic(JSON.parse(await view.locator('#pdf-compare-stage').getAttribute('data-fo13-proof',{timeout:250})??'null'));
-   need(d?.hostPreviewScale===1.5&&d.placed===2&&!d.fallback&&d.host==='direct-witness-proved'&&dims.renderPath==='direct','actual Fo13 matched worker-scale direct frame');
+   need(d?.hostPreviewScale===1.5&&d.placed===(page===4?1:2)&&!d.fallback&&d.host==='direct-witness-proved'&&dims.renderPath==='direct','actual Fo13 matched worker-scale direct frame');
    chosen=matchedViewport;
    fo13CleanProtected=d.hostOmissionBound===true;fo13GenericReceipt=d.hostGenericPaint??null;
-   if(!fo13CleanProtected)protectedRegions.push(...fo13RasterBounds);
+   if(!fo13CleanProtected)protectedRegions.push(...(page===4?fo13Page4RasterBounds:fo13RasterBounds));
   }
   const project=q=>exactPreviewPdfPixels(q,chosen,width,height);
   const protectedPixels=protectedRegions.map(project),compactPixels=compact.map(project);
   const boxes=[...(isFo13&&page===5?fo13NativeScopes.map(project):native.map(([l,t,r,b])=>[Math.floor(l*width),Math.floor(t*height),Math.ceil(r*width),Math.ceil(b*height)])),...protectedPixels,...compactPixels];
-  if(!width||width!==dims.afterWidth||height!==dims.afterHeight||isFo13&&page===5&&(width!==Math.ceil(chosen.width)||height!==Math.ceil(chosen.height))||boxes.some(q=>!q)){
+  if(!width||width!==dims.afterWidth||height!==dims.afterHeight||isFo13&&(page===4||page===5)&&(width!==Math.ceil(chosen.width)||height!==Math.ceil(chosen.height))||boxes.some(q=>!q)){
    firstVisualFailure={case:'preview-viewport-projection',page,width,height,expectedWidth:Math.ceil(chosen.width),expectedHeight:Math.ceil(chosen.height)};throw Error('actual preview viewport projection');
   }
   const pixels=await readStablePreviewRaster(view,{boxes,width,height,page,compactStart:native.length+protectedRegions.length});

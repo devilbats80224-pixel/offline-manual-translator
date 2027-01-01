@@ -136,37 +136,38 @@ test('exact Fo13 preview raster phase rejects a gap at default scale; independen
 test('matched Fo13 viewport indication is closed, exact and only reports actually accepted frame',()=>{
  const row={page:5,intent:true,direct:true,enabled:true,stage:'worker-verified',gate:'worker-ready',workerStage:'pixel-proof',pageStage:'worker-verified',host:'direct-witness-proved',placed:2,fallback:false,hostDefaultExterior:{gap:1,near:0,distant:0},hostPreviewScale:1.5};
  assert.deepEqual(publicFo13Diagnostic(row),row);
- for(const changed of [{fallback:true},{page:4,placed:1},{placed:0},{direct:false},{host:'protected-crop-held'},{hostPreviewScale:1.515},{hostDefaultExterior:{gap:0,near:0,distant:0}},{hostDefaultExterior:{gap:2_000_001,near:0,distant:0}},{hostDefaultExterior:{gap:1,near:0,distant:0,raw:'hidden'}},{hostMatchedExterior:{gap:0,near:1,distant:0}}])assert.equal(publicFo13Diagnostic({...row,...changed})?.hostPreviewScale,undefined);
+ assert.deepEqual(publicFo13Diagnostic({...row,page:4,placed:1}),{...row,page:4,placed:1});
+ for(const changed of [{fallback:true},{page:4,placed:2},{placed:0},{direct:false},{host:'protected-crop-held'},{hostPreviewScale:1.515},{hostDefaultExterior:{gap:0,near:0,distant:0}},{hostDefaultExterior:{gap:2_000_001,near:0,distant:0}},{hostDefaultExterior:{gap:1,near:0,distant:0,raw:'hidden'}},{hostMatchedExterior:{gap:0,near:1,distant:0}}])assert.equal(publicFo13Diagnostic({...row,...changed})?.hostPreviewScale,undefined);
 });
 test('actual host fallback renders both same live canvases at proven scale before choosing viewport; stale or protected hold never adopts',async()=>{
  const layout=await readFile(new URL('../src/layout.mjs',import.meta.url),'utf8');
  const headingStart=layout.indexOf('const headingHost=displayPage?.preservedRasterHeading===true;'),start=headingStart>=0?headingStart:layout.indexOf('const fo13Trace=fo13Page?'),end=layout.indexOf('// The lite package never embeds',start);
  assert.ok(start>=0&&end>start);
- const run=new Function('env','scopedDirectCanvasWitness','exactFo13NativeScopes',
+ const run=new Function('env','scopedDirectCanvasWitness','exactFo13NativeScopes','exactFo13Page4Scopes',
   `return (async()=>{let {scopedDiagnostic,fo13Page,s,activeEdition,fo13NativeEdition,displayPage,scoped,displayRows,canvasNativeRows,pendingCurrent,artwork,directCanvases,before,after,canvasViewport,originalPage,next,fo13PageRasters,fo13Start,rejected,staleProcedure}=env;let scopedDirect; const artworkControl={},explicitSave=false; ${layout.slice(start,end)} return {canvasViewport,scopedDirect};})();`);
- const {fo13NativeEdition,exactFo13NativeScopes}=await import('../src/public-fo13-native-binding.mjs');
+ const {fo13NativeEdition,exactFo13NativeScopes,exactFo13Page4Scopes,fo13Page4Scope,fo13Page4RasterBounds}=await import('../src/public-fo13-native-binding.mjs');
  const create=(mode='green')=>{
   let live=true;const calls=[],before={width:928,height:1200},after={width:928,height:1200},pageTrace={page:5};
   const viewport=scale=>({scale,width:612*scale,height:792*scale,rotation:0,transform:[scale,0,0,-scale,0,792*scale]});
-  const page=name=>({getViewport:({scale})=>viewport(scale),render:({canvas,viewport:v})=>({promise:Promise.resolve().then(()=>{calls.push([name,canvas,v.scale]);if(mode==='stale'&&name==='before')live=false;})})});
-  const rows=fo13NativeScopes.map(scope=>({scope,kind:'fo13-two-line',current:()=>live}));
-  const env={scopedDiagnostic:{displayTrace:{pages:[pageTrace]}},fo13Page:true,s:{p:mode==='p4'?4:5},activeEdition:fo13NativeEdition,fo13NativeEdition,displayPage:{fo13TwoLine:true,hostProofScale:mode==='unproved'?null:1.5},
-   scoped:[],displayRows:rows,canvasNativeRows:rows,pendingCurrent:()=>live,artwork:{stopped:()=>false},directCanvases:[before,after],before,after,canvasViewport:viewport(1200/792),originalPage:page('before'),next:page('after'),fo13PageRasters:fo13RasterBounds,rejected:'rejected',staleProcedure:'stale'};
+  const page=name=>({getViewport:({scale})=>viewport(scale),render:({canvas,viewport:v})=>({promise:Promise.resolve().then(()=>{calls.push([name,canvas,v.scale]);if((mode==='stale'||mode==='p4-stale')&&name==='before')live=false;})})});
+  const four=['p4-current','p4-held','p4-stale','p4-foreign','p4-invalid-scale'].includes(mode),rows=(four?[fo13Page4Scope]:fo13NativeScopes).map(scope=>({scope,kind:four?'fo13-page4':'fo13-two-line',current:()=>live}));if(four)pageTrace.page=4;
+  const env={scopedDiagnostic:{displayTrace:{pages:[pageTrace]}},fo13Page:true,s:{p:four||mode==='p4'?4:5},activeEdition:mode==='p4-foreign'?'foreign':fo13NativeEdition,fo13NativeEdition,displayPage:{fo13TwoLine:!four,fo13PageFour:four,hostProofScale:mode==='unproved'?null:mode==='p4-invalid-scale'?1.4:1.5},
+   scoped:[],displayRows:rows,canvasNativeRows:rows,pendingCurrent:()=>live,artwork:{stopped:()=>false},directCanvases:[before,after],before,after,canvasViewport:viewport(1200/792),originalPage:page('before'),next:page('after'),fo13PageRasters:four?fo13Page4RasterBounds:fo13RasterBounds,rejected:'rejected',staleProcedure:'stale'};
   const witness=(a,b,scopes,v,reason,protectedScopes)=>{
-   assert.equal(a,before);assert.equal(b,after);assert.equal(exactFo13NativeScopes(scopes),true);
+   assert.equal(a,before);assert.equal(b,after);assert.equal(four?exactFo13Page4Scopes(scopes):exactFo13NativeScopes(scopes),true);
    if(v.scale!==1.5){reason('direct-witness-foreign-exterior',{gap:1,near:0,distant:0});return null;}
-   assert.equal(protectedScopes,fo13RasterBounds);assert.equal(a.width,918);assert.equal(a.height,1188);assert.equal(b.width,918);assert.equal(b.height,1188);
-   if(mode==='held'){reason('protected-crop-held',{protectedChanged:[0,0,0,0,0,1,0]});return null;}return {check:()=>true};
+   assert.equal(protectedScopes,four?fo13Page4RasterBounds:fo13RasterBounds);assert.equal(a.width,918);assert.equal(a.height,1188);assert.equal(b.width,918);assert.equal(b.height,1188);
+   if(mode==='held'||mode==='p4-held'){reason('protected-crop-held',{protectedChanged:[0,0,0,0,0,1,0]});return null;}return {check:()=>true};
   };
   return {env,calls,pageTrace,witness};
  };
- for(const mode of ['green','held','stale','p4','unproved']){
-  const c=create(mode),r=await run(c.env,c.witness,exactFo13NativeScopes);
-  if(mode==='green'){assert.equal(r.canvasViewport.scale,1.5);assert.ok(r.scopedDirect);assert.equal(c.pageTrace.hostPreviewScale,1.5);}
-  else if(mode==='stale'){assert.equal(r,'stale');assert.equal(c.calls.length,1);assert.equal(c.pageTrace.hostPreviewScale,undefined);}
+ for(const mode of ['green','held','stale','p4','unproved','p4-current','p4-held','p4-stale','p4-foreign','p4-invalid-scale']){
+  const c=create(mode),r=await run(c.env,c.witness,exactFo13NativeScopes,exactFo13Page4Scopes);
+  if(mode==='green'||mode==='p4-current'){assert.equal(r.canvasViewport.scale,1.5);assert.ok(r.scopedDirect);assert.equal(c.pageTrace.hostPreviewScale,1.5);}
+  else if(mode==='stale'||mode==='p4-stale'){assert.equal(r,'stale');assert.equal(c.calls.length,1);assert.equal(c.pageTrace.hostPreviewScale,undefined);}
   else{assert.equal(r.scopedDirect,null);assert.notEqual(r.canvasViewport.scale,1.5);assert.equal(c.pageTrace.hostPreviewScale,undefined);}
-  if(mode==='green'||mode==='held')assert.deepEqual(c.calls,[['before',c.env.before,1.5],['after',c.env.after,1.5]]);
-  if(mode==='p4'||mode==='unproved')assert.equal(c.calls.length,0);
+  if(['green','held','p4-current','p4-held'].includes(mode))assert.deepEqual(c.calls,[['before',c.env.before,1.5],['after',c.env.after,1.5]]);
+  if(['p4','unproved','p4-foreign','p4-invalid-scale'].includes(mode))assert.equal(c.calls.length,0);
  }
  assert.match(layout,/nativeRegion=\{page:s.p,width:before.width,height:before.height/u);
 });
