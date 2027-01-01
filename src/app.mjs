@@ -895,12 +895,20 @@ const currentOrdinaryArchiveReader=createCurrentOrdinaryArchiveReader({
 // alternative layout. This guard is distinct from a merely ready UI and
 // cannot claim any strict native/partial/edited source as an exact archive.
 function currentCompleteArchiveFrames(j,current){
+ // Closed code and page ordinal only: no source identity, text, URI, pixels.
+ const hold=(reason,page)=>{try{const detail=reason+':'+(Number.isSafeInteger(page)?page:0),ds=$('save').dataset;if(!ds.completeArchiveHold)ds.completeArchiveHold=detail;console.info('paperflow-complete-archive-save-held',detail);}catch{}return null;};
  try{
-  if(!j?.doc?.renderComparison||!jobs.includes(j)||syntheticPublic||__LITE__||cancelled||j.glossary!==activeGlossary(j)||!current()||fullSopOffline&&!authenticatedSopVisualArchiveEligible(j))return null;
+  if(!j?.doc?.renderComparison||!jobs.includes(j))return hold('job-document');
+  if(syntheticPublic||__LITE__||cancelled)return hold('job-mode');
+  if(j.glossary!==activeGlossary(j))return hold('glossary');
+  if(!current())return hold('job-current');
+  if(fullSopOffline&&!authenticatedSopVisualArchiveEligible(j))return hold('sop-authentication');
   const q=ordinaryVisualCompletionStates.get(j),prior=j.bundledDraftPrior;
-  const frames=currentCompleteInstalledArchiveFrames({job:j,queue:q,prior,current});
-  return frames&&frames.every(f=>currentOrdinaryArchiveReader.proof(f,{page:f.page,body:j.sections[f.page-1],image:j.imageSections[f.page-1]})?.current())?frames:null;
- }catch{return null;}
+  const frames=currentCompleteInstalledArchiveFrames({job:j,queue:q,prior,current,onHold:hold});
+  if(!frames)return null;
+  for(const f of frames)if(!currentOrdinaryArchiveReader.proof(f,{page:f.page,body:j.sections[f.page-1],image:j.imageSections[f.page-1]})?.current())return hold('reader-proof',f.page);
+  return frames;
+ }catch{return hold('app-exception');}
 }
 function publishCurrentOrdinaryArchive(j,q,page,frame,elapsedMs=0){
  if(ordinaryVisualCompletionStates.get(j)!==q)return false;
@@ -8160,7 +8168,7 @@ $('ocr-save').onclick=()=>{if(syntheticPublic)return;const j=current;if(j?.image
 $('save').onclick=async()=>{
  if(ordinarySaveHandoffPending||ordinarySaveWaitingJob||current?.ordinaryExactFigureReadiness?.blocked(current.imageSections))return;
  const selectedOrdinaryJob=current,selectedDoc=selectedOrdinaryJob?.doc,independentMounted=currentIndependentMountedVisualDraft(selectedOrdinaryJob,()=>current===selectedOrdinaryJob&&selectedOrdinaryJob?.doc===selectedDoc).length>0;
- delete $('save').dataset.exportFailure;delete $('save').dataset.exportStage;
+ delete $('save').dataset.exportFailure;delete $('save').dataset.exportStage;delete $('save').dataset.completeArchiveHold;
  if(selectedOrdinaryJob&&!independentMounted){ordinarySaveWaitingJob=selectedOrdinaryJob;try{if(!await waitForSelectedOrdinarySavePages(selectedOrdinaryJob)||current!==selectedOrdinaryJob)return;}finally{ordinarySaveWaitingJob=null;}}
  const sourceHeld=currentOrdinarySourceHeldForSave(selectedOrdinaryJob);
  if(sourceHeld.length&&!independentMounted){

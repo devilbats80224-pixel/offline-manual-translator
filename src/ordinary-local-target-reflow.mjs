@@ -77,15 +77,15 @@ export function ordinaryLocalVacantArea({area,sourceScopes,viewport,before,host,
 // Existing paragraph planner works in y-up coordinates. It measures real
 // glyph metrics once per style/size and changes line count as needed,
 // before any actual target paint happens.
-export function reflowOrdinaryLocalTarget({target,supports,width:w,height:h,sourceOriginal,clean,clearedHost,baseStyle,styles=[],nominalSize,blocked=()=>false,current,createCanvas,fontFamily,selectedAuthoredBacking=false,allowAuthoredColorVacancy=false,protectedVector=()=>false,startY=null,minimumSize=null,includeTargetProof=false,requiredBackdrop=null}={}){
+export function reflowOrdinaryLocalTarget({target,supports,width:w,height:h,sourceOriginal,clean,clearedHost,baseStyle,styles=[],nominalSize,blocked=()=>false,current,createCanvas,fontFamily,selectedAuthoredBacking=false,allowAuthoredColorVacancy=false,protectedVector=()=>false,startY=null,minimumSize=null,includeTargetProof=false,requiredBackdrop=null,onHold=null}={}){
  const diagnostic=requiredBackdrop!==null&&Object.getOwnPropertyDescriptor(globalThis,'__paperflowSourceStageDiagnostics')?.value===true;
  let writableCount=0,blockedCount=0,measuredCount=0;
- const note=reason=>{if(diagnostic)ordinaryMixedFitDiagnostic({segment:requiredBackdrop===16777215?'white':requiredBackdrop===16776960?'yellow':'other',reason,supports:supports?.length??0,sourceWritable:writableCount,blocked:blockedCount,measured:measuredCount});};
+ const note=reason=>{if(reason!=='complete'){try{onHold?.(reason);}catch{}}if(diagnostic)ordinaryMixedFitDiagnostic({segment:requiredBackdrop===16777215?'white':requiredBackdrop===16776960?'yellow':'other',reason,supports:supports?.length??0,sourceWritable:writableCount,blocked:blockedCount,measured:measuredCount});};
  try{
   if(!Number.isSafeInteger(w)||!Number.isSafeInteger(h)||w<1||h<1||!Number.isSafeInteger(w*h*4)||
     ![sourceOriginal,clean,clearedHost].every(p=>p instanceof Uint8ClampedArray&&p.length===w*h*4)||
     !Array.isArray(supports)||!supports.length||supports.some(q=>!rect(q)||q[0]<0||q[1]<0||q[2]>w||q[3]>h)||
-    typeof current!=='function'||!current()||typeof createCanvas!=='function'||typeof fontFamily!=='string'||!finite(nominalSize)||nominalSize<=0)return null;
+    typeof current!=='function'||!current()||typeof createCanvas!=='function'||typeof fontFamily!=='string'||!finite(nominalSize)||nominalSize<=0){note('input');return null;}
   const page=[0,0,w,h],up=q=>[q[0],h-q[3],q[2],h-q[1]],down=q=>[Math.floor(q[0]),Math.floor(h-q[3]),Math.ceil(q[2]),Math.ceil(h-q[1])];
   // One occupancy pass for all plan probes; no rescanning source or host
   // for each candidate line. Buffers are the caller's sealed local copies.

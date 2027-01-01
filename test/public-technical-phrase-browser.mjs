@@ -303,6 +303,7 @@ async function actionState(view,id){
   }
   if(selector==='#save'){
    const f=el.dataset.exportFailure;if(['exception','stale'].includes(f))state.saveFailure=f;
+   const h=el.dataset.completeArchiveHold;if(/^(?:job-document|job-mode|glossary|job-current|sop-authentication|reader-proof|app-exception|current|queue-document|queue-generation|source-origin|page-incomplete|strict-page|page-frame-absent|final-current|exception|frame-brand|frame-page|frame-role|frame-current|frame-receipt|receipt-source|receipt-role|receipt-frame|receipt-rows|receipt-reading|frame-exception|eligible-(?:strict|prior|pack|local|sections|page|origin|pending|protected-row|frame-count|exception)):[0-9]+$/u.test(h??''))state.completeArchiveHold=h;
    if(f==='exception'){try{
     const evidence=JSON.parse(document.getElementById('count')?.dataset.ordinaryVisualPageEvidence??'null'),fields=['bodyTranslationMissing','bodyReadingHeld','bodyRequiredReadingCorrections','imageReadingHeld','imageRequiredReadingCorrections','bodyUnresolved','imageUnresolved','bodyPlacementMissing','imagePlacementMissing','retainedPlacementPending'];
     const states=new Set(['search-pending','output-reading-pending','unsupported-layout','image-overlap','style-unresolved','unresolved','image-caption-unplaced','native-paper-safety-unplaced','other']);

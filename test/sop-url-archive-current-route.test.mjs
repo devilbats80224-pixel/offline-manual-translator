@@ -125,9 +125,10 @@ test('complete mounted exact archive Save click preserves source identities rath
   for(let page=1;page<=p.pages;page++){const frame=await reader.read(job,page);assert.ok(commitCurrentOrdinaryArchiveFrame({reader,queue:q,frame,page,body:job.sections[page-1],image:job.imageSections[page-1]}));}
   const actualGuard=currentArchiveFramesFixture(sourceApp,{queue:new WeakMap([[job,q]]),reader,jobs:[job]});
   const frames=currentCompleteInstalledArchiveFrames({job,queue:q,prior,current});assert.deepEqual(actualGuard(job,current),frames);assert.equal(frames.length,p.pages);assert.ok(frames.every((f,i)=>q.frames.get(i+1)===f));assert.equal(reads,p.pages);
-  q.complete.delete(1);assert.equal(currentCompleteInstalledArchiveFrames({job,queue:q,prior,current}),null);assert.equal(actualGuard(job,current),null);q.complete.add(1);
-  q.strictPreviewPages=new Map([[1,true]]);assert.equal(currentCompleteInstalledArchiveFrames({job,queue:q,prior,current}),null);q.strictPreviewPages.clear();
-  const f=q.frames.get(1);q.frames.set(1,{...f});assert.equal(currentCompleteInstalledArchiveFrames({job,queue:q,prior,current}),null);q.frames.set(1,f);
+  const holds=[],onHold=(reason,page)=>holds.push([reason,page]);
+  q.complete.delete(1);assert.equal(currentCompleteInstalledArchiveFrames({job,queue:q,prior,current,onHold}),null);assert.deepEqual(holds.pop(),['page-incomplete',1]);assert.equal(actualGuard(job,current),null);q.complete.add(1);
+  q.strictPreviewPages=new Map([[1,true]]);assert.equal(currentCompleteInstalledArchiveFrames({job,queue:q,prior,current,onHold}),null);assert.deepEqual(holds.pop(),['strict-page',1]);q.strictPreviewPages.clear();
+  const f=q.frames.get(1);q.frames.set(1,{...f});assert.equal(currentCompleteInstalledArchiveFrames({job,queue:q,prior,current,onHold}),null);assert.deepEqual(holds.pop(),['frame-brand',1]);q.frames.set(1,f);
   const output=await composeCurrentVisualDraftPdf({frames,sourceSHA:p.rawSHA,current});assert.ok(output.visualDraft);assert.equal(output.pageCount,p.pages);assert.equal(output.saveVerified,false);assert.equal(reads,p.pages);
   active=false;assert.equal(currentCompleteInstalledArchiveFrames({job,queue:q,prior,current}),null);assert.equal(actualGuard(job,current),null);
  }
