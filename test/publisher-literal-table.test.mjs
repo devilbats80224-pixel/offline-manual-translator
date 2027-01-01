@@ -53,3 +53,18 @@ test('actual revision-record date is a printed revision identifier, not untransl
  assert.equal(readApprovedDomainRelation(source,rows.filter(v=>v!=='REVISION RECORD')),null);
  assert.equal(readApprovedDomainRelation('D-05/23/2023',rows),null);
 });
+
+test('actual Fo11 compound SKU label preserves both printed identifiers but translates its conjunction',async()=>{
+ const {default:pack}=await import('../src/public-draft-result-pack.json',{with:{type:'json'}}),{printedLiteralPolicy,printedNumericInvariant}=await import('../src/printed-literal-policy.mjs');
+ const {bundledReviewedPairSourcePins}=await import('../src/reviewed-pair-bundled.mjs'),{reproveContextBatchRelation}=await import('../src/reviewed-pair-app-bridge.mjs'),{parseGlossary}=await import('../src/core.mjs'),{defaultTerms}=await import('../src/glossary.mjs');
+ const row=pack.find(x=>x.id==='foamtec-11'),source='HT1700 and HT1701',target='HT1700 及 HT1701',lines=row.nativeSkeleton[0].units.map(u=>u.orig);
+ assert.equal(lines.filter(x=>x===source).length,1);const i=lines.indexOf(source);assert.equal(row.body[0].result[i],target);
+ const context={nativePageLines:lines,maintenanceContext:true,documentDigest:row.rawSHA,sourcePage:1},terms=parseGlossary(defaultTerms('fab'));
+ const pin=bundledReviewedPairSourcePins().find(r=>r.edition===row.rawSHA&&r.page===1&&r.ordinal===33&&r.role==='short-label');
+ assert.equal(printedLiteralPolicy(source,context).approved,false);assert.equal(readApprovedDomainRelation(source,lines),target);
+ const out=await renderText(source,terms,no,context);assert.equal(out.text,target);assert.equal(printedNumericInvariant(source,target).exact,true);
+ assert.equal(await reproveContextBatchRelation(source,pin.targetSHA,terms,context,pin),target);
+ assert.equal(await reproveContextBatchRelation(source,'0'.repeat(64),terms,context,pin),null);
+ assert.equal(await reproveContextBatchRelation('HT1700 and HT1702',pin.targetSHA,terms,context,pin),null);
+ assert.equal(printedNumericInvariant(source,'HT1700 及 HT1702').exact,false);
+});

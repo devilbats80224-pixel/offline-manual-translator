@@ -23,9 +23,10 @@ export function readPublisherLiteralTable(source,lines){
  if(quantity&&(!quantity[2]||Number(quantity[1])<=Number(quantity[2]))&&headers.length===1&&positions.length&&positions.every(i=>i>headers[0]&&i<=headers[0]+40&&
   /^HT[0-9][A-Z0-9-]*(?: and HT[0-9][A-Z0-9-]*)?$/u.test(rows[i+1]??'')&&productAt(i)))return source;
  // Complete printed consumable SKU cell, not a generic uppercase
- // exception. Both the preceding quantity and following authored product
+ // exception. The connector in a compound label remains translatable;
+ // its printed IDs are separately protected. Both the preceding quantity and following authored product
  // label must establish the actual table role, uniquely under the header.
- if(/^HT[0-9][A-Z0-9-]*(?: and HT[0-9][A-Z0-9-]*)?$/u.test(t)&&headers.length===1&&positions.length===1){
+ if(/^HT[0-9][A-Z0-9-]*$/u.test(t)&&headers.length===1&&positions.length===1){
   const i=positions[0],count=rows[i-1]?.match(/^([1-9]\d{0,3})(?:[-–]([1-9]\d{0,3}))? ea[.]$/u);
   if(i>headers[0]+1&&i<=headers[0]+40&&count&&(!count[2]||Number(count[1])<=Number(count[2]))&&productAt(i-1))return source;
  }
