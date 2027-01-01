@@ -142,7 +142,7 @@
         "sourceId": "27R",
         "uriSHA": "2ee81ca9e785cad07a1650bbe1dd4855a4597ab4d0005f661da5b50035fe77e1",
         "sourceRect": [
-          153.0,
+          153,
           171.965,
           232.836,
           188.526
@@ -2889,6 +2889,83 @@
         "targetCropRGBASHA": "e04970a5346cbebd33985bfbd8342cd36d62413ac23fd59dd1d7dc42278d28fa",
         "sourceText": "7.2",
         "targetText": "7.2"
+      }
+    ]
+  },
+  {
+    "schema": "reviewed-current-exact-archive-link-placement-v1",
+    "edition": "8fa2fec27191a146a9feb853a75358577f2d98c53d8b8761e81326b3e7785869",
+    "page": 2,
+    "sourceReviewRosterSHA": "deae7b0a97b6ed869df9b88feec76defbf929ada718222154cd1226edd10d7f2",
+    "archiveProofSHA": "7138448557240f5db44f96c07e675515ef7568b050ba17884a585fd9e14b8a59",
+    "beforeSHA": "fb6a848b7996696754373dc160dd59adcb6da0d7cd308f3da600c430bd96f415",
+    "afterSHA": "0a9bae311ae502bfd34bd8604980b5002a3351e0e940da64495b5271b7901f32",
+    "geometry": [
+      612,
+      792,
+      928,
+      1200,
+      0
+    ],
+    "sourceOnly": true,
+    "paintAuthority": false,
+    "saveAuthority": false,
+    "links": [
+      {
+        "sourceId": "3R",
+        "uriSHA": "0d2c144984e1fca970d9f126cf8d0925a16f7977f664eb7b43891eb69c7d2664",
+        "sourceRect": [
+          276.96,
+          685.536,
+          484.176,
+          700.8
+        ],
+        "flags": 4,
+        "sourcePixelBox": [
+          419,
+          138,
+          735,
+          162
+        ],
+        "sourceCropRGBASHA": "3fc02fb145f2912788404133bb06ca85a0b63536b04c01a2a9af70e72f7c8751",
+        "unchangedBlankPassiveURI": true,
+        "targetPixelBox": [
+          419,
+          138,
+          735,
+          162
+        ],
+        "targetCropRGBASHA": "3fc02fb145f2912788404133bb06ca85a0b63536b04c01a2a9af70e72f7c8751"
+      },
+      {
+        "sourceId": "4R",
+        "uriSHA": "ed297f206fd5158d8f1957f29959996fb46583f1612bf52a19e288306ea887e1",
+        "sourceRect": [
+          166.38,
+          575.316,
+          207.66,
+          590.208
+        ],
+        "flags": 4,
+        "sourcePixelBox": [
+          252,
+          305,
+          315,
+          329
+        ],
+        "sourceCropRGBASHA": "259bd8f01f60524d9f8c218d9fb0eb0b4dcf3e4145d63e6558e1ca811b35bdc7",
+        "sourceText": "HT4754",
+        "targetText": "HT4754",
+        "rowId": 7,
+        "rowSourceSHA": "1426ed629da3560f5bdc9dbe35d6fe7351d3fc9c92bf3c77b912810db8be8097",
+        "rowTargetSHA": "fc514eec51fbc30402e1932c625dc72db856f3377b2637f680df24ef08d43b39",
+        "targetPixelBox": [
+          223,
+          307,
+          278,
+          329
+        ],
+        "targetCropRGBASHA": "05cacd468d9d42b6f30cabd268b73642b55e8da90724d75437c3f85a043a1e8f"
       }
     ]
   }

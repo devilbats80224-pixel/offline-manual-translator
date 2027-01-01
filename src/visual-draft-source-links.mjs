@@ -78,6 +78,13 @@ function readCurrentArchiveLinkTarget(record,{id,d,old,url,destination,frame,a,b
   if(!record||!current()||Boolean(url)===Boolean(destination)||d.has(N('AP'))||d.has(N('AA'))||d.has(N('Contents'))||d.lookupMaybe(N('F'),PDFNumber)?.asNumber()!==4)return null;
   const links=record.links.filter(r=>r.sourceId===id);if(links.length!==1)return null;const r=links[0];
   if(r.flags!==4||!same(r.sourceRect,old)||(destination?typeof r.uriSHA!=='undefined'||exactSourceSHA256(JSON.stringify(r.destination))!==r.destinationSHA||exactSourceSHA256(JSON.stringify(destination))!==r.destinationSHA:typeof r.destinationSHA!=='undefined'||exactSourceSHA256(url)!==r.uriSHA)||!same(toPixel(old,frame),r.sourcePixelBox))return null;
+  // An original passive URI may intentionally have no visible owner. Only
+  // the exact reviewed current archive can preserve that original rectangle.
+  if(r.unchangedBlankPassiveURI===true){
+   if(!url||destination||r.rowId!==undefined||r.sourceText!==undefined||r.targetText!==undefined||!same(r.sourcePixelBox,r.targetPixelBox)||r.sourceCropRGBASHA!==r.targetCropRGBASHA)return null;
+   const info=pixelInfo(a,b,frame.canvasWidth,frame.canvasHeight,r.sourcePixelBox);
+   return info&&info.changed===0&&info.sourceInk===0&&info.targetInk===0&&rgbaCropSHA(a,frame.canvasWidth,frame.canvasHeight,r.sourcePixelBox)===r.sourceCropRGBASHA&&rgbaCropSHA(b,frame.canvasWidth,frame.canvasHeight,r.targetPixelBox)===r.targetCropRGBASHA&&current()?old.slice():null;
+  }
   const rows=frame.rows.filter(q=>q.rowId===r.rowId&&same(q.memberOrdinals,[r.rowId])&&exactSourceSHA256(q.source)===r.rowSourceSHA&&exactSourceSHA256(q.translation)===r.rowTargetSHA&&(r.wholeRow===true?destination&&r.sourceText===undefined&&r.targetText===undefined:typeof r.sourceText==='string'&&r.sourceText.length>0&&typeof r.targetText==='string'&&r.targetText.length>0&&q.source.split(r.sourceText).length===2&&q.translation.split(r.targetText).length===2)&&q.boxes.some(box=>contains(box,r.targetPixelBox)));
   if(rows.length!==1||rgbaCropSHA(a,frame.canvasWidth,frame.canvasHeight,r.sourcePixelBox)!==r.sourceCropRGBASHA||rgbaCropSHA(b,frame.canvasWidth,frame.canvasHeight,r.targetPixelBox)!==r.targetCropRGBASHA||!current())return null;
   const [l,t,rr,bb]=r.targetPixelBox,target=[l/frame.canvasWidth*frame.width,(1-bb/frame.canvasHeight)*frame.height,rr/frame.canvasWidth*frame.width,(1-t/frame.canvasHeight)*frame.height];
