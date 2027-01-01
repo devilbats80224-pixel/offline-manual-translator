@@ -17,7 +17,6 @@ pdf.addPage([300,180]).drawText(source,{x:30,y:100,size:18,font});
 const bytes=Buffer.from(await pdf.save());
 const sha=s=>createHash('sha256').update(s).digest('hex');
 const digest=sha(bytes),reviewed={1:[[[0,sha(source),'保養說明']]]};
-const guarded=s=>s.replace(/<\/script/giu,'<\\/script');
 const compiler=await build({
  entryPoints:['src/app.mjs'],bundle:true,write:false,platform:'browser',minify:true,format:'iife',
  define:{__LITE__:'true',__ANCHOR_ENGINE__:'""','import.meta.url':'location.href'},loader:{'.wasm':'binary'},
@@ -32,20 +31,39 @@ const compiler=await build({
  }}],
 });
 const shell=await readFile('src/shell.html','utf8');
-const synthetic=localSopBundle(shell.replace('@@APP@@',()=>guarded(compiler.outputFiles[0].text)).replace('@@ASSETS@@',''));
+// The growing source catalogue can make a giant inline test compiler string
+// slow to parse/handoff on Android. Keep the real production inline artifact
+// untouched; only the invented reviewed fixture uses exact loopback JS bytes.
+const fixtureScript=Buffer.from(compiler.outputFiles[0].contents),fixturePath='/warm-reviewed-fixture-app.js';
+const integrity='sha384-'+createHash('sha384').update(fixtureScript).digest('base64');
+assert.ok(fixtureScript.length>0);assert.equal(shell.split('<script>@@APP@@</script>').length,2);
+const synthetic=localSopBundle(shell.replace('<script>@@APP@@</script>',()=>'<script src="'+fixturePath+'" integrity="'+integrity+'"></script>').replace('@@ASSETS@@',''))
+ .replace("script-src 'unsafe-inline'","script-src 'self' 'unsafe-inline'");
+assert.ok(synthetic.includes('integrity="'+integrity+'"')&&synthetic.includes("script-src 'self' 'unsafe-inline'"));
+const allowedNavigations=new Set(['/','/?synthetic=1','/sop-pdf.html?sopWarm=1','/sop-pdf.html?sopWarm=1&synthetic=1']);
+let fixtureServed=0;
 const server=createServer((req,res)=>{
- const u=new URL(req.url,'http://127.0.0.1'),fixture=u.searchParams.has('synthetic');
- if(req.method!=='GET'||!['/','/sop-pdf.html'].includes(u.pathname))return res.writeHead(404).end();
+ if(req.method!=='GET')return res.writeHead(404).end();
+ if(req.url===fixturePath){fixtureServed++;return sendExactPackageBody(res.writeHead(200,{'content-type':'application/javascript; charset=utf-8','content-length':fixtureScript.length,'cache-control':'no-store'}),fixtureScript);}
+ if(!allowedNavigations.has(req.url))return res.writeHead(404).end();
+ const u=new URL(req.url,'http://127.0.0.1'),fixture=u.searchParams.get('synthetic')==='1';
  const markup='<iframe src="/sop-pdf.html?sopWarm=1'+(fixture?'&synthetic=1':'')+'"></iframe>';
- sendExactPackageBody(res.writeHead(200,{'content-type':'text/html; charset=utf-8'}),u.pathname==='/'?markup:fixture?synthetic:actual);
+ sendExactPackageBody(res.writeHead(200,{'content-type':'text/html; charset=utf-8','cache-control':'no-store'}),u.pathname==='/'?markup:fixture?synthetic:actual);
 });
 await new Promise(r=>server.listen(0,'127.0.0.1',r));const origin='http://127.0.0.1:'+server.address().port;
 let browser;
 try{
  browser=await (ios?webkit:chromium).launch(ios?{}:{executablePath:process.env.CHROME_PATH});
  for(const isFixture of [false,true]){
-  const c=await browser.newContext(ios?devices['iPhone 13']:devices['Pixel 7']),outside=[];
-  await c.route(/^https?:/u,r=>r.request().isNavigationRequest()&&r.request().url().startsWith(origin+'/')?r.continue():(outside.push(r.request().method()),r.abort()));
+  const c=await browser.newContext({...ios?devices['iPhone 13']:devices['Pixel 7'],serviceWorkers:'block'}),outside=[];
+  let fixtureGets=0;
+  const exactNav=new Set([origin+(isFixture?'/?synthetic=1':'/'),origin+'/sop-pdf.html?sopWarm=1'+(isFixture?'&synthetic=1':'')]);
+  await c.route(/^https?:/u,r=>{
+   const q=r.request(),url=q.url();
+   if(q.method()==='GET'&&q.isNavigationRequest()&&exactNav.has(url))return r.continue();
+   if(isFixture&&q.method()==='GET'&&!q.isNavigationRequest()&&q.resourceType()==='script'&&url===origin+fixturePath){fixtureGets++;return r.continue();}
+   outside.push(q.method());return r.abort();
+  });
   const p=await c.newPage();await p.goto(origin+(isFixture?'/?synthetic=1':'/'),{timeout:90000});
   await p.evaluate(bytes=>{
    const ch=new MessageChannel(),nonce='a'.repeat(32),frame=document.querySelector('iframe');
@@ -75,6 +93,6 @@ try{
    assert.equal(r.state,'verified-region-render');assert.ok(r.solid>0&&r.transparent>0,JSON.stringify(r));
    console.log('Synthetic reviewed canonical producer paint',JSON.stringify(r));
   }
-  assert.deepEqual(outside,[]);await c.close();
+  assert.equal(fixtureGets,isFixture?1:0);assert.equal(fixtureServed,isFixture?1:0);assert.deepEqual(outside,[]);await c.close();
  }
 }finally{await browser?.close();server.closeAllConnections();await new Promise(r=>server.close(r));}
