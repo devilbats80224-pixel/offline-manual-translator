@@ -94,6 +94,30 @@ test('actual Fo30 three full caption groups bind current raw owners and original
  });}finally{await direct.close();}
 });
 
+test('actual Fo30 redundant Celsius source chooses current approved complete owner instead of conflicting historical reconstruction',{skip:!fixtures},async()=>{
+ const source=new Uint8Array(await readFile(fixtures+'/foamtec-30.pdf')),edition=createHash('sha256').update(source).digest('hex');
+ const {beginPdfUploadIdentity,pdfDirectSourceSession}=await import('../src/pdf-preview-session.mjs'),{readAdaptiveUploadSourcePage,createAdaptivePreviewSourceSession,closeAdaptivePreviewSourceSession}=await import('../src/adaptive-preview-source-session.mjs'),{bindNativeItemOwnershipDocument}=await import('../src/native-item-ownership.mjs'),{currentOrdinaryCompleteSupplementGroups,prepareOrdinaryCompleteSupplementSource}=await import('../src/ordinary-complete-supplement-source.mjs'),{preparePublicReconstructedBodyReading,readPublicReconstructedBodyReading,readPublicReconstructedFullRawGroups}=await import('../src/public-reconstructed-body-reading.mjs'),{nativeRaisedDegreeGroups}=await import('../src/native-raised-degree-groups.mjs'),{default:packs}=await import('../src/public-draft-result-pack.json',{with:{type:'json'}}),{default:local}=await import('../src/public-local-native-group-reading.json',{with:{type:'json'}});
+ const page=2,ids=[7,8],p=packs.find(p=>p.rawSHA===edition),claim=local.groups.find(r=>r.edition===edition&&r.page===page&&r.raisedCelsius?.redundant===true),identity=beginPdfUploadIdentity(source);assert.equal(await identity.digest,edition);
+ const open=(data,extra={})=>getDocument({data:new Uint8Array(data),disableFontFace:false,fontExtraProperties:true,useSystemFonts:false,...extra}),direct=pdfDirectSourceSession({open:()=>open(source),sourceBytes:source,readEdition:()=>edition,uploadIdentity:identity.token,openSource:open});
+ try{await direct.withDocument(async(pdf,lease)=>{
+  const sections=Array.from({length:pdf.numPages},(_,i)=>({p:i+1})),initial=await readAdaptiveUploadSourcePage({directLease:lease,source,edition,page,sections,OPS});assert.ok(initial?.retained);
+  const section=sections[page-1]=initial.extracted.section,doc={fileDigest:edition,sections,renderComparison(){assert.fail('source-only');},nativeSourceItemAt:bindNativeItemOwnershipDocument(sections,edition)},pg=await pdf.getPage(page),session=createAdaptivePreviewSourceSession({doc,source,page,edition,open,OPS,directLease:lease,borrowedPage:pg,ordinaryVisual:true});
+  try{
+   const installed=await preparePublicReconstructedBodyReading({source,edition,pageCount:sections.length,raw:initial.raw,section,sections,operatorList:initial.list,OPS});assert.ok(installed);doc.publicReconstructedBodyReadingAt=n=>n===page?readPublicReconstructedBodyReading(installed):null;
+   const [old]=readPublicReconstructedFullRawGroups(doc.publicReconstructedBodyReadingAt(page),{doc,page});assert.ok(old?.current());assert.deepEqual(old.ordinals,ids);assert.notEqual(old.prior.target,claim.targetLines.join(''));
+   const original=p.body[page-1],body={...original,lines:original.lines.slice(),result:original.result.slice(),unresolved:original.unresolved?.slice()??original.lines.map(()=>false)};
+   for(const [i,n] of ids.entries()){body.result[n]=claim.raisedCelsius.actualFragmentTargets[i];body.unresolved[n]=i===1;if(i===0)section.units[n].put(body.result[n]);}
+   const degree=nativeRaisedDegreeGroups(section).find(g=>g.role==='redundant-raised-celsius-mark');assert.deepEqual(degree.memberOrdinals,ids);assert.deepEqual(degree.rawOrdinals,[23,24]);
+   const args={doc,section,body,terms:new Map(),current:()=>true,source,edition,sourceSession:session,OPS};
+   const group=currentOrdinaryCompleteSupplementGroups(args).find(g=>g.ordinals.join()===ids.join());assert.ok(group?.current());assert.equal(group.target,claim.targetLines.join(''));assert.equal(group.requiredWholeReading,true);
+   const proof=await prepareOrdinaryCompleteSupplementSource({...args,ordinals:ids,target:group.target});assert.ok(proof?.current());assert.deepEqual(proof.selectedRawIndices,degree.rawOrdinals);assert.ok(proof.selectedShows.length>1);assert.equal(proof.paintAuthority,false);assert.equal(proof.saveAuthority,false);
+   assert.equal(await prepareOrdinaryCompleteSupplementSource({...args,ordinals:ids,target:old.prior.target}),null);
+   assert.equal(currentOrdinaryCompleteSupplementGroups({...args,blocked:u=>u===section.units[8]}).some(g=>g.ordinals.join()===ids.join()),false);
+   body.result[7]='使用者不同譯文';assert.equal(group.current(),false);assert.equal(proof.current(),false);assert.equal(currentOrdinaryCompleteSupplementGroups(args).some(g=>g.ordinals.join()===ids.join()),false);
+  }finally{await closeAdaptivePreviewSourceSession(session);}
+ });}finally{await direct.close();}
+});
+
 test('actual Fo26 authentic SOP partial archive preserves independent exact p2 while current raised-mark p6 requires fresh visual',{skip:!fixtures},async()=>{
  const bytes=await readFile(fixtures+'/foamtec-26.pdf'),edition=createHash('sha256').update(bytes).digest('hex');assert.equal(edition,'dc6fb99874c296f7c1da9aec8709c98fc355fa925f63466d8fbe76a14b5aac7b');
  const {default:packs}=await import('../src/public-draft-result-pack.json',{with:{type:'json'}}),{readBundledDraftResult,readCurrentSourceDerivedArchiveRestorePage}=await import('../src/reviewed-results-pack.mjs'),{verifiedCanonicalPublicSourceOrigin}=await import('../src/verified-public-query.mjs'),{canPrepareAuthenticatedFullSopArchivePage,eligibleFullSopVisualArchive,prepareAuthenticatedFullSopArchiveReading}=await import('../src/sop-current-visual-archive-route.mjs'),{createCurrentOrdinaryArchiveReader,commitCurrentOrdinaryArchiveFrame}=await import('../src/ordinary-current-archive-reader.mjs'),{canMountCompletedArchiveBeforeNativeHydration}=await import('../src/ordinary-archive-mount-route.mjs');

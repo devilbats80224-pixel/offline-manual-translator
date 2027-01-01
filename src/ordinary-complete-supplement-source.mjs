@@ -1,4 +1,5 @@
 import {publisherEquipmentUiAuthoredTerm} from './publisher-equipment-ui-relations.mjs';
+import {readAcceptedPageAssociation} from './reviewed-accepted-page-associations.mjs';
 import {nativeRaisedDegreeGroups} from './native-raised-degree-groups.mjs';
 // Private visual-only evidence for an actual current complete supplemental
 // reading. The logical target belongs to the entire group, never a fragment.
@@ -35,7 +36,19 @@ function raisedCelsiusWitness(g,section,owners){
  return {qaSource:[source[0]+'°'+source[2],...source.slice(3)].join(' '),current:()=>nativeRaisedDegreeGroups(section).includes(role)};
  }catch{return null;}
 }
-const overlappingInstalled=(g,installed)=>installed.some(x=>x.ordinals.some(n=>g.ordinals.includes(n))&&!(g.raisedCelsius&&x.exactSupplementalWhole!==true&&same(x.ordinals,g.ordinals)&&x.source===g.source.join(' ')&&x.prior?.target===g.targetLines.join('')));
+// The current approved complete temperature reading may supersede a
+// historical reconstruction of the *same* source group, not another owner.
+// Require the exact document/page body-group association and the private
+// raised glyph proof below; the old target is never a fallback.
+function matchingTypedInstalledOwner(g,x){
+ if(!g.raisedCelsius||x.exactSupplementalWhole===true||x.current?.()!==true||!same(x.ordinals,g.ordinals)||x.source!==g.source.join(' '))return false;
+ const target=g.targetLines.join('');
+ if(x.prior?.target===target)return true;
+ if(g.raisedCelsius.redundant!==true)return false;
+ const r=readAcceptedPageAssociation({edition:g.edition,page:g.page,kind:'body-group',source:x.source});
+ return r?.targetSHA===sha(target)&&r.translation===target&&x.sourceSHA===sha(x.source);
+}
+const overlappingInstalled=(g,installed)=>installed.some(x=>x.ordinals.some(n=>g.ordinals.includes(n))&&!matchingTypedInstalledOwner(g,x));
 
 export function preferEquivalentCurrentWholeSourceGroup(candidateRows){return candidateRows.filter(g=>!candidateRows.some(h=>h!==g&&h.requiredWholeReading===true&&isOrdinaryReviewedRetainedGroupClaim(h)&&!isOrdinaryReviewedRetainedGroupClaim(g)&&same(h.ordinals,g.ordinals)&&same(h.source,g.source)&&same(h.sourceSHA,g.sourceSHA)&&normal(h.targetLines.join(''))===normal(g.targetLines.join(''))));}
 
