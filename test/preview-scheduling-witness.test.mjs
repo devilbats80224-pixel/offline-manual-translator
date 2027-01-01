@@ -39,3 +39,15 @@ test('all closed atomic intent, worker, and host stages reach the independent wi
   const foreign={page:7,ticket:4,phase:'ui-layout-atomic-private-raw-text',at:0};receive({target:{id:'pdf-compare-stage'},detail:foreign});assert.equal(messages.length,exact.length);assert.equal(recordPreviewSchedulingConsole(outside,'paperflow-qa-preview-phase:'+JSON.stringify(foreign)),false);
  }finally{globalThis.window=oldWindow;globalThis.document=oldDocument;console.debug=oldConsole;}
 });
+
+test('actual ordinary fast painter typed holds reach external witness without arbitrary text',async()=>{
+ const {recordPreviewSchedulingConsole,previewSchedulingPhases}=await import('./preview-scheduling-witness.mjs');
+ const {ordinaryFastHoldStages}=await import('../src/ordinary-source-stage-diagnostic.mjs');
+ const rows=[],prefix='paperflow-qa-preview-phase:';
+ assert.ok(ordinaryFastHoldStages.includes('ordinary-fast-source-owner-held'));
+ for(const hold of ordinaryFastHoldStages){
+  const phase='ui-layout-'+hold;assert.ok(previewSchedulingPhases.includes(phase));
+  assert.ok(recordPreviewSchedulingConsole(rows,prefix+JSON.stringify({page:7,ticket:1,at:100,phase})));
+ }
+ assert.equal(recordPreviewSchedulingConsole(rows,prefix+JSON.stringify({page:7,ticket:1,at:100,phase:'ui-layout-ordinary-fast-private-content-held'})),false);
+});
