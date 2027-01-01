@@ -33,7 +33,7 @@ function cloneContentReference(pdf,page){
 export async function verifyNativeLogicalRoleSourceFixture(root,{physicalCandidate}={}){
  assert.equal(H(await readFile(path.join(root,'manifest.json'))),'18712042fed9d8f5d6cf903f365b2892f6be934f14910747b55de0e0e0e498a5');
  assert.equal(reviewedLogicalRolePins.length,28);
- let count=0,atomic=0,negatives=0,geometryRows=0,geometryClear=0,geometryHeld=0,geometryNegative=0,resourceOrdinary=0,resourcePreserved=0,resourceExact=0,preservationPages=0,preservationRows=0,preservationOldHeld=0,preservationNegatives=0,omissionPages=0,omissionRows=0,omissionOldHeld=0,omissionNegatives=0,historicalOmissionPages=0;const targets=new Set();
+ let count=0,atomic=0,negatives=0,mappedRoleRows=0,geometryRows=0,geometryClear=0,geometryHeld=0,geometryNegative=0,resourceOrdinary=0,resourcePreserved=0,resourceExact=0,preservationPages=0,preservationRows=0,preservationOldHeld=0,preservationNegatives=0,omissionPages=0,omissionRows=0,omissionOldHeld=0,omissionNegatives=0,historicalOmissionPages=0;const targets=new Set();
  for(const [id,edition] of [['foamtec-14','6b257c08507a149d252142216543f372a3c835b7af2f9fb9fba6625834a596e7'],['tel-oxs-appnote','74e5101041acbe79c79ffbb571f20b04756fec4f42e5b6223520d47c49321e03']]){
   const bytes=await readFile(path.join(root,'fixtures',id+'.pdf'));assert.equal(H(bytes),edition);
   const base={useSystemFonts:false,isEvalSupported:false,verbosity:VerbosityLevel.ERRORS},task=getDocument({...base,data:new Uint8Array(bytes)}),sections=[],candidates=new Map(),pins=reviewedLogicalRolePins.filter(p=>p.edition===edition);
@@ -118,7 +118,8 @@ export async function verifyNativeLogicalRoleSourceFixture(root,{physicalCandida
     const section=sections[page-1];assert.ok(candidate&&bindSplitClipNativePage(candidate,doc,edition));
     const tokens=await prepareSplitClipNativeInputs({candidate,doc,section,edition,source:new Uint8Array(bytes),OPS,revision,readRevision:()=>revision,current:()=>true,open:(data,extra)=>getDocument({...base,...extra,data})});
     for(const pin of pins.filter(x=>x.page===page)){
-     const unit=section.units[pin.ordinal],token=tokens.find(t=>readSplitClipNativeInput(t,doc,page,unit)?.kind==='damaged-ligature');assert.ok(token);
+     const unit=section.units.find(u=>reviewedLogicalRolePin(doc,page,u)===pin),ordinal=section.units.indexOf(unit),token=tokens.find(t=>readSplitClipNativeInput(t,doc,page,unit)?.kind==='damaged-ligature');assert.ok(token,`exact current owner ${id} p${page}, former ${pin.ordinal}, current ${ordinal}`);
+     if(ordinal!==pin.ordinal){const history=readNativeSeedLegacyOwnerMap(section);assert.ok(history?.current());assert.deepEqual(history.map(pin.members.map(m=>m.ordinal)),pin.members.map((_,i)=>ordinal+i));assert.notEqual(reviewedLogicalRolePin(doc,page,section.units[pin.ordinal]),pin);mappedRoleRows++;}
      const resolution=resolveScopedLexicalTerms({defaults:parseGlossary(defaultTerms('fab')),current:parseGlossary(defaultTerms('fab'))});
      const terms=resolution.terms;Object.defineProperty(terms,Symbol('document-scoped-terms'),{value:resolution});
      let live=true,override=false;
@@ -128,7 +129,7 @@ export async function verifyNativeLogicalRoleSourceFixture(root,{physicalCandida
      assert.equal(out.bundledReviewedReading,true);assert.equal(out.ownerReviewedContextualReading,false);assert.ok(out.current());
      for(const k of ['semanticAccepted','verifiedProcedure','paintAuthority','automaticStore','oldMemoryEligible'])assert.equal(out[k],false);
      assert.ok(section.units.every(u=>u.tr===null));count++;targets.add(out.targetSHA);if(pin.members.length===2)atomic++;
-     if(pin.members.length===2)groupNegatives.push({input,out,pin});
+     if(pin.members.length===2)groupNegatives.push({input,out,pin,ordinal});
      if(count===1){
       assert.equal(await resolveReviewedLogicalSource({...input,scope:'foreign'}),null);negatives++;
       // Real application dispatch with actual source token and actual resolver,
@@ -141,7 +142,7 @@ export async function verifyNativeLogicalRoleSourceFixture(root,{physicalCandida
       const j={doc,docConsumables:{},sessionContextualEntries:[]},appInput={doc,section,byUnit:new Map([[unit,token]]),terms,context:input.context,revision,readRevision:()=>revision,current:()=>true,scope:input.scope,exactScope:input.scope},corrections=[];let raw=[],resolveCalls=0;
       const run=()=>dispatch(j,appInput,()=>raw,()=>raw.filter(e=>!unrelatedDomainSenseIssues(e.source,e.translation).length),corrections,readSplitClipNativeInput,()=>false,reviewedMemoryOverridePresent,()=>false,()=>null,async x=>{resolveCalls++;return resolveReviewedLogicalSource(x);},reviewedLogicalRolePin,reviewedLogicalRoleProjection);
       const applied=await run();assert.equal(applied.get(unit)?.reviewed?.targetSHA,pin.targetSHA);assert.equal(resolveCalls,1);
-      const memberSource=readSplitClipNativeInput(token,doc,page,unit).source,companion=section.units[pin.ordinal+1];
+      const memberSource=readSplitClipNativeInput(token,doc,page,unit).source,companion=section.units[ordinal+1];
       assert.notEqual(memberSource,binding.source);assert.ok(companion);
       corrections.push({scope:input.scope,source:memberSource,translation:'大學'});assert.equal((await run()).get(unit)?.reviewed,null);assert.equal(resolveCalls,1);corrections.pop();negatives++;
       corrections.push({scope:input.scope,source:companion.orig,translation:'大學'});assert.equal((await run()).get(unit)?.reviewed,null);assert.equal(resolveCalls,1);corrections.pop();negatives++;
@@ -161,20 +162,20 @@ export async function verifyNativeLogicalRoleSourceFixture(root,{physicalCandida
    // token; no invalidation of another test is mistaken for a negative.
    if(groupNegatives.length){
     const distinct=groupNegatives.filter((v,i,a)=>a.findIndex(x=>x.pin.page===v.pin.page)===i).slice(-3);assert.equal(distinct.length,3);
-    for(const [k,{input,out,pin}] of distinct.entries()){
-     const section=doc.sections[pin.page-1],member=section.units[pin.ordinal+1];assert.ok(out.current());
-     if(k===0){const old=member.boxes[0].x;member.boxes[0].x+=80;assert.equal(await resolveReviewedLogicalSource(input),null);member.boxes[0].x=old;}
-     if(k===1){const old=section.units.splice(pin.ordinal+1,1)[0];assert.equal(await resolveReviewedLogicalSource(input),null);section.units.splice(pin.ordinal+1,0,old);}
-     if(k===2){const old=member.orig;member.orig=member.text='Changed source';assert.equal(await resolveReviewedLogicalSource(input),null);member.orig=member.text=old;}
+    for(const [k,{input,out,pin,ordinal}] of distinct.entries()){
+     const section=doc.sections[pin.page-1],member=section.units[ordinal+1];assert.ok(out.current());
+     if(k===0){const old=member.boxes[0].x;member.boxes[0].x+=80;assert.equal(await resolveReviewedLogicalSource(input),null);assert.equal(out.current(),false);member.boxes[0].x=old;}
+     if(k===1){const old=section.units.splice(ordinal+1,1)[0];assert.equal(await resolveReviewedLogicalSource(input),null);assert.equal(out.current(),false);section.units.splice(ordinal+1,0,old);}
+     if(k===2){const old=member.orig;member.orig=member.text='Changed source';assert.equal(await resolveReviewedLogicalSource(input),null);assert.equal(out.current(),false);member.orig=member.text=old;}
      assert.equal(out.current(),false);negatives++;
     }
    }
   }finally{await task.destroy();}
  }
- assert.ok(historicalOmissionPages>=1);
+ assert.ok(historicalOmissionPages>=1);assert.ok(mappedRoleRows>=1);
  assert.equal(count,28);assert.equal(atomic,8);assert.equal(targets.size,10);
  assert.deepEqual({geometryRows,geometryClear,geometryHeld,geometryNegative,resourceOrdinary,resourcePreserved,resourceExact},{geometryRows:20,geometryClear:13,geometryHeld:7,geometryNegative:5,resourceOrdinary:0,resourcePreserved:0,resourceExact:1});
  assert.deepEqual({preservationPages,preservationRows,preservationOldHeld,preservationNegatives},{preservationPages:9,preservationRows:13,preservationOldHeld:9,preservationNegatives:8});
  assert.deepEqual({omissionPages,omissionRows,omissionOldHeld,omissionNegatives},{omissionPages:9,omissionRows:13,omissionOldHeld:9,omissionNegatives:6});
- return {count,atomic,uniqueTargets:targets.size,negatives,geometryRows,geometryClear,geometryHeld,geometryNegative,resourceOrdinary,resourcePreserved,resourceExact,preservationPages,preservationRows,preservationOldHeld,preservationNegatives,omissionPages,omissionRows,omissionOldHeld,omissionNegatives,historicalOmissionPages,sourceOnly:true,paintAuthority:false,automaticStore:false};
+ return {count,atomic,uniqueTargets:targets.size,negatives,geometryRows,geometryClear,geometryHeld,geometryNegative,resourceOrdinary,resourcePreserved,resourceExact,preservationPages,preservationRows,preservationOldHeld,preservationNegatives,omissionPages,omissionRows,omissionOldHeld,omissionNegatives,historicalOmissionPages,mappedRoleRows,sourceOnly:true,paintAuthority:false,automaticStore:false};
 }
