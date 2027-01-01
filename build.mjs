@@ -171,7 +171,7 @@ const layout=await readFile('src/layout.mjs','utf8');
 const nativeStart=layout.indexOf('async function pdf(buffer,'),a=layout.indexOf('  async function scanIllustrations('),b=layout.indexOf('  async function regionCanvas(');
 // Office selection/grouping is before the PDF source slice. Seal the exact
 // authored extraction paths, not original-layout presentation or export UI.
-const officeStart=layout.indexOf('const limit=160*1024*1024;'),officePreview=layout.indexOf('  const preview=createOfficeOriginalLayoutPreview(',officeStart),presentationStart=layout.indexOf('function presentation(buffer)',officePreview),presentationPreview=layout.indexOf(' const preview=createOfficeOriginalLayoutPreview(',presentationStart);
+const officeStart=layout.indexOf('function zip(buf){'),officePreview=layout.indexOf('  const preview=createOfficeOriginalLayoutPreview(',officeStart),presentationStart=layout.indexOf('function presentation(buffer)',officePreview),presentationPreview=layout.indexOf(' const preview=createOfficeOriginalLayoutPreview(',presentationStart);
 if(nativeStart<0||a<=nativeStart||b<=a)throw Error('PDF 文字擷取或圖字比對指紋範圍不符');
 if(officeStart<0||officePreview<=officeStart||presentationStart<=officePreview||presentationPreview<=presentationStart||nativeStart<=presentationPreview)throw Error('Office 文字擷取指紋範圍不符');
 // Source type dispatch and exact edition digest are outside the per-format

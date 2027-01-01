@@ -16,3 +16,11 @@ test('large declared Office admission is not rejected by the former 160MiB produ
  const check=new Function('unzipSync','Unzip','UnzipInflate',source.slice(start,end)+'\nreturn zip;')(fakeUnzip,Stop,UnzipInflate);
  assert.throws(()=>check(new Uint8Array([0])),/metadata checked/);assert.equal(seen,true);
 });
+
+test('Office source extraction fingerprint covers the live ZIP implementation without relying on a capacity literal',async()=>{
+ const {readFile}=await import('node:fs/promises'),build=await readFile(new URL('../build.mjs',import.meta.url),'utf8'),layout=await readFile(new URL('../src/layout.mjs',import.meta.url),'utf8');
+ const name=build.match(/const officeStart=layout\.indexOf\('([^']+)'\)/u)?.[1];assert.equal(name,'function zip(buf){');
+ const start=layout.indexOf(name),preview=layout.indexOf('  const preview=createOfficeOriginalLayoutPreview(',start),ppt=layout.indexOf('function presentation(buffer)',preview),pptPreview=layout.indexOf(' const preview=createOfficeOriginalLayoutPreview(',ppt),native=layout.indexOf('async function pdf(buffer,');
+ assert.ok(start>=0&&preview>start&&ppt>preview&&pptPreview>ppt&&native>pptPreview);
+ assert.match(layout.slice(start,preview),/unzipSync\(input/u);
+});
