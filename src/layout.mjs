@@ -1,3 +1,4 @@
+import {captureScopedNeighborSourceOwner,restoreScopedNeighborSourceClearance} from './scoped-neighbor-source-clearance.mjs';
 import {ordinaryAuthoredUnderlineCandidate} from './ordinary-authored-inline-underline.mjs';
 import {bindOrdinaryLinkedInlineSku,proveOrdinaryLinkedSkuCrop,prepareOrdinaryLinkedSkuAnnotationRelocation} from './ordinary-linked-inline-sku.mjs';
 import {ordinarySourceStage,ordinaryFastHoldStages,isRetainedPhysicalStage} from './ordinary-source-stage-diagnostic.mjs';
@@ -5301,7 +5302,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
             c.width=Math.ceil((box.w+.4)*scale);c.height=Math.ceil(box.h*1.12*scale);
             const g=c.getContext('2d');
             g.drawImage(style.background,style.left,style.top,style.width,style.height,0,0,c.width,c.height);
-            let touchesScopedMargin=false,protectedTop=-Infinity;
+            let touchesScopedMargin=false,protectedTop=-Infinity;const scopedClearedMargins=[];
             if(scoped.length){
               // A neighboring row can borrow original background into the
               // protected top margin. Clear only that borrowed layer before
@@ -5313,7 +5314,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
                 const left=Math.max(0,Math.floor((l-x)*scale)),right=Math.min(c.width,Math.ceil((r-x)*scale));
                 const top=Math.max(0,Math.floor(c.height-(t-y+.8)*scale));
                 const bottom=Math.min(c.height,Math.ceil(c.height-(Math.max(y,b)-y)*scale));
-                if(right>left&&bottom>top){g.clearRect(left,top,right-left,bottom-top);touchesScopedMargin=true;protectedTop=Math.max(protectedTop,t);}
+                if(right>left&&bottom>top){g.clearRect(left,top,right-left,bottom-top);scopedClearedMargins.push([x+left/scale,y+(c.height-bottom)/scale,x+right/scale,y+(c.height-top)/scale]);touchesScopedMargin=true;protectedTop=Math.max(protectedTop,t);}
               }
             }
             // Adjacent rasterized line tiles can overlap the same native rule.
@@ -5480,6 +5481,17 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
               throw Error('無法排版第 '+s.p+' 頁。');
             }
             if(!styleCurrent())return staleProcedure;
+            if(direct&&touchesScopedMargin&&scoped.length&&scopedDirect){
+              // The transparent margin may reveal the actual original
+              // neighbor's glyphs. Restore only its authenticated unchanged
+              // source pixels from the same existing text-free proof;
+              // final scopedDirect.check() still protects the worker output.
+              const raw=await readOriginalRaw(),annotations=await readOriginalAnnotations(),proof=await getTextFreeProof();
+              const live=()=>styleCurrent()&&sourceMetadataCurrent();
+              if(!live())return staleProcedure;
+              const selected=captureScopedNeighborSourceOwner({doc:sourceOwnerDocument,section:s,ordinal:rowId,unit:t,box,raw,page:originalPage,list:opList,OPS:pdfjs.OPS,view:v,annotations,current:live});
+              if(!selected||restoreScopedNeighborSourceClearance({owner:selected,before:directCanvases[0],host:target,viewport:canvasViewport,proof,margin:scopedClearedMargins,current:live})===null)return rejected;
+            }
             // A legacy raster stamp is not a native text or Save proof. Keep
             // only the actual full, exact single source row after its real
             // target paint. Later structural/search verification is separate.
