@@ -217,3 +217,38 @@ test('fresh exact Cornell Job Name graphic owner preserves printed example inste
  const drift=structuredClone(section);drift.result[3]='任務名稱: 例如';assert.equal(readExactCurrentGraphicSourceDraft({...args,section:drift}),null);
  current=false;assert.equal(readExactCurrentGraphicSourceDraft(args),null);
 });
+
+test('current original Cornell screenshot groups are admitted before corrupt OCR inference and remapped to current source rows without borrowing unrelated owners',async()=>{
+ const {prepareCurrentExactGraphicFragmentIntake,ordinaryExactGraphicFragmentCoverage}=await import('../src/exact-graphic-fragment-intake.mjs');
+ const {readInstalledFragmentSourceSection}=await import('../src/reviewed-results-pack.mjs');
+ const original=pack.find(p=>p.id==='asml-cornell-job-programming'),edition=original.rawSHA;
+ for(const [page,knownOrdinal,badText] of [[1,10,'8 — SECS Manager'],[2,12,'Lens Reduction 14x']]){
+  const claim=claims.find(c=>c.edition===edition&&c.page===page),g=claim.groups.find(x=>x.ordinal===knownOrdinal),sections=Array.from({length:original.pages},(_,i)=>({p:i+1,view:{rotation:0}})),named=[{operatorIndex:claim.operatorIndex,width:claim.width,height:claim.height,anchor:claim.anchor.slice()}],raster=[claim.anchor.slice()],doc={fileDigest:edition,sections,namedRasterOwnersAt:()=>named,rasterAt:()=>raster};
+  const section=readInstalledFragmentSourceSection(doc,page,original.rawBytes);assert.ok(section);
+  const [l,b,r,t]=claim.anchor,project=([x,y,X,Y])=>[l+x/claim.width*(r-l),t-Y/claim.height*(t-b),l+X/claim.width*(r-l),t-y/claim.height*(t-b)],frame=g.fragments.map(f=>project(f.sourcePixels)),box=[Math.min(...frame.map(q=>q[0])),Math.min(...frame.map(q=>q[1])),Math.max(...frame.map(q=>q[2])),Math.max(...frame.map(q=>q[3]))];
+  const exact={kind:'label',text:section.lines[knownOrdinal],figure:claim.anchor,box},malformed={...exact,text:badText},foreign={kind:'label',text:'unknown additional text',figure:claim.anchor,box:[l+1,b+1,l+2,b+2]},unbound={...exact,text:'different owner',figure:[0,0,1,1]},labels=[malformed,foreign,exact,unbound];
+  let active=true;const args={doc,page,bytes:original.rawBytes,section,labels,current:()=>active};
+  const intake=prepareCurrentExactGraphicFragmentIntake(args);assert.ok(intake?.current());assert.equal(intake.labels.includes(exact),false);
+  const row=intake.labels.find(x=>intake.reading(x)?.source===section.lines[knownOrdinal]);assert.ok(row);
+  assert.equal(intake.reading(row).target,section.result[knownOrdinal]);assert.ok(!intake.reading(foreign));assert.ok(intake.labels.includes(foreign)&&intake.labels.includes(unbound));
+  const observed=intake.labels.find(x=>x.text===badText);assert.ok(intake.held(observed));assert.equal(observed.sourceGroupedObservation,true);assert.equal(intake.reading(observed),null);
+  // Execute the real producer's source-first branch and verify it cannot
+  // fall through to the generic model, even when OCR spelling was wrong.
+  const app=readFileSync(new URL('../src/app.mjs',import.meta.url),'utf8'),begin=app.indexOf('if(fragmentIntake&&!fragmentIntake.current())throw Error('),end=app.indexOf('if(x.lowConfidenceSourceObservation===true)',begin);
+  assert.ok(begin>0&&end>begin&&app.indexOf('prepareCurrentExactGraphicFragmentIntake({doc:coverageDoc')<app.indexOf('const ocrContext=captureOcrSourceContext(data.labels);',app.indexOf('prepareCurrentExactGraphicFragmentIntake({doc:coverageDoc')));
+  const run=new Function('fragmentIntake','data','alternateSourceCurrent','observeGraphic','const lines=[],result=[],unresolved=[],closedOcrGuards=[],publicImageOcrObservations=[];let unplaced=0,sourceObservationUncertain=0,provider=0;for(const x of data.labels){'+app.slice(begin,end)+'provider++;}return {lines,result,unresolved,publicImageOcrObservations,sourceObservationUncertain,provider};');
+  const produced=run(intake,{labels:[row,observed]},()=>true,()=>{});assert.deepEqual(produced.lines,[row.text,badText]);assert.deepEqual(produced.result,[intake.reading(row).target,badText]);assert.deepEqual(produced.unresolved,[false,true]);assert.deepEqual(produced.publicImageOcrObservations,[1]);assert.equal(produced.sourceObservationUncertain,1);assert.equal(produced.provider,0);
+
+  const reordered={lines:['independent unknown',row.text],result:['independent unknown',intake.reading(row).target],unresolved:[true,false]};
+  const actual=g.fragments.map((f,i)=>({page,state:'ocr-image-text-replaced',sourceFragmentOnly:true,sourceRowOrdinal:1,fragmentIndex:i,source:f.source,translation:f.target,sourceBox:project(f.sourcePixels),anchor:claim.anchor,box:project(f.framePixels),tightMask:true,previewDraft:true,sourceMaskPixels:10,semanticApproved:false,saveVerified:false,...(f.controlRole?{sourceControlRole:f.controlRole}:{})}));
+  const coverage=layout=>ordinaryExactGraphicFragmentCoverage({edition,page,section:reordered,layout});
+  assert.ok(coverage(actual).get(1)?.placed,'current unique row uses exact original group geometry and every original fragment');assert.equal(coverage(actual.map(x=>({...x,sourceRowOrdinal:knownOrdinal}))).get(1)?.placed,false);
+  const duplicated={...reordered,lines:[...reordered.lines,row.text],result:[...reordered.result,intake.reading(row).target],unresolved:[true,false,false]};
+  assert.equal(ordinaryExactGraphicFragmentCoverage({edition,page,section:duplicated,layout:actual}).size,0);
+  assert.equal(prepareCurrentExactGraphicFragmentIntake({...args,bytes:original.rawBytes+1}),null);
+  assert.equal(prepareCurrentExactGraphicFragmentIntake({...args,doc:{...doc,fileDigest:'0'.repeat(64)}}),null);
+  const blocked=prepareCurrentExactGraphicFragmentIntake({...args,overridden:source=>source===row.text});assert.ok(!blocked?.labels.some(x=>blocked.reading(x)?.source===row.text));
+  named[0].operatorIndex++;assert.equal(intake.current(),false);assert.equal(prepareCurrentExactGraphicFragmentIntake(args),null);named[0].operatorIndex--;assert.equal(intake.current(),false);
+  const fresh=prepareCurrentExactGraphicFragmentIntake(args);assert.ok(fresh?.current());active=false;assert.equal(fresh.current(),false);assert.equal(fresh.reading(row),null);
+ }
+});

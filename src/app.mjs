@@ -1,5 +1,5 @@
 import {ordinarySourceStage,ordinaryFastHoldStages} from './ordinary-source-stage-diagnostic.mjs';
-import {hasExactGraphicFragmentPage,readExactCurrentGraphicSourceDraft} from './exact-graphic-fragment-intake.mjs';
+import {hasExactGraphicFragmentPage,readExactCurrentGraphicSourceDraft,prepareCurrentExactGraphicFragmentIntake} from './exact-graphic-fragment-intake.mjs';
 import {publicAppCachePolicy} from './public-app-cache.mjs';
 import {unchangedNativeVisualPage} from './unchanged-native-visual-page.mjs';
 import {readFreshRotatedRetainedSource,projectFreshRotatedRetainedBody} from './ordinary-rotated-preview-source.mjs';
@@ -7535,7 +7535,12 @@ async function translateImages(j,prefetch=null,{focusPage=0,focusBody=null,bodyI
          }
         }else if(graphicSourceUnknownAt(j.doc.fileDigest,index)){data={...data,labels:protectUnverifiedBulkImageLabels(data.labels,j.doc.fileDigest,index,j.doc.sections[index-1]?.view?.rotation??0)};}
         requireConfirmation();
-        const coverageDoc=imageJobDocument,coverageContext=captureImageCoverageContext(coverageDoc,index,imageJobRevision,imageDocumentContext),ocrContext=captureOcrSourceContext(data.labels);
+        const coverageDoc=imageJobDocument,coverageContext=captureImageCoverageContext(coverageDoc,index,imageJobRevision,imageDocumentContext);
+        const fragmentSourceCurrent=()=> (early?early.durableCurrent():!stopped())&&j.doc===coverageDoc&&activeGlossary(j)===stamp&&pageSourceContextCurrent(coverageContext,coverageDoc,index,coverageRevision(j));
+        const exactFragmentSource=hasExactGraphicFragmentPage(coverageDoc.fileDigest,index)?readInstalledFragmentSourceSection(coverageDoc,index,j.file.size):null;
+        const fragmentIntake=!fullSopOffline&&!syntheticPublic&&!focus&&!bulkRecovery&&!publicImageRecovery&&!reviewedNativeOcrPage(j,index)&&exactFragmentSource?prepareCurrentExactGraphicFragmentIntake({doc:coverageDoc,page:index,bytes:j.file.size,section:exactFragmentSource,labels:data.labels,current:fragmentSourceCurrent,overridden:source=>bulkClaimOverride(j,{source},terms)||reviewedMemoryOverridePresent(activePrivateEntriesFor(j),memoryScopeFor(j),fileCorrectionScope(scopeFor(j),coverageDoc.fileDigest),source)||[...(terms.userKeys??[])].some(k=>typeof k==='string'&&source.toLowerCase().includes(k.toLowerCase()))}):null;
+        if(fragmentIntake?.current())data={...data,labels:fragmentIntake.labels};
+        const ocrContext=captureOcrSourceContext(data.labels);
         const alternateSourceCurrent=()=> (early?early.durableCurrent():!stopped())&&j.doc===coverageDoc&&pageSourceContextCurrent(coverageContext,coverageDoc,index,coverageRevision(j))&&ocrSourceContextCurrent(ocrContext,data.labels);
         const closedOcrBaseAllowed=!__LITE__&&!reviewedNativeOcrPage(j,index)&&!publicImageRecovery&&!graphicSourceUnknownAt(j.doc.fileDigest,index);
         const closedOcrBulkAllowed=closedOcrBaseAllowed&&!!bulkRecovery&&!isPublicTechnicalImagePage(j,index);
@@ -7552,7 +7557,6 @@ async function translateImages(j,prefetch=null,{focusPage=0,focusBody=null,bodyI
         // vector lane. Known exact labels/relations and special source proof
         // keep priority, and each fresh reading keeps its own source/context
         // and final QA/placement decision in the original ordered loop.
-        const exactFragmentSource=hasExactGraphicFragmentPage(coverageDoc.fileDigest,index)?readInstalledFragmentSourceSection(coverageDoc,index,j.file.size):null;
         const acceptedFigureDraft=x=>{
          if(fullSopOffline||syntheticPublic||publicImageRecovery||bulkRecovery||!alternateSourceCurrent()||x.kind!=='label'||x.readingOnly||x.lowConfidenceSourceObservation||x.maskedOwnerGapReading||!Array.isArray(x.box)||!Array.isArray(x.figure)||closedOcrOverride(x)||terms.has(x.text.toLowerCase())||findScopedCorrection(corrections,memoryScopeFor(j),x.text)!==null||!compatibleReviewedParagraphTerms(terms,j.profile,x.text))return null;
          // A source-bound independently reviewed exact row is available even
@@ -7585,8 +7589,9 @@ async function translateImages(j,prefetch=null,{focusPage=0,focusBody=null,bodyI
          const sourceLabels=data.labels,signal=halt.signal,localLines=coverageDoc.sections[index-1]?.units.map(u=>u.text)??[];
          let live=true,executing=true;
          const ownerCurrent=()=>live=live&&activeGlossary(j)===stamp&&data.labels===sourceLabels&&alternateSourceCurrent();
-         const vectorCurrent=()=>executing=executing&&ownerCurrent()&&!stopped()&&!signal.aborted&&imageWorkCurrent()&&halt?.signal===signal&&ownerCurrent();
+         const vectorCurrent=()=>executing=executing&&ownerCurrent()&&(!fragmentIntake||fragmentIntake.current())&&!stopped()&&!signal.aborted&&imageWorkCurrent()&&halt?.signal===signal&&ownerCurrent();
          const known=x=>{
+          if(fragmentIntake?.reading(x)||fragmentIntake?.held(x))return true;
           if(x.lowConfidenceSourceObservation===true)return false;
           if(x.bulkImageSourceHeld===true||x.sourceGroupedObservation===true||x.kind==='reference'||closedOcrReadings.has(x)||hasNativeLayeredTitleSource(x,coverageDoc,index)||readNativeOcrLineDuplicate(x,coverageDoc,index))return true;
           const learned=canonicalMiraWipeReading(x.text,findScopedCorrection(corrections,memoryScopeFor(j),x.text));
@@ -7625,6 +7630,19 @@ async function translateImages(j,prefetch=null,{focusPage=0,focusBody=null,bodyI
         for(const x of data.labels){
           if(stopped())return;
           requireConfirmation();
+          if(fragmentIntake&&!fragmentIntake.current())throw Error('圖中文字閱讀來源或詞庫已變動，請重新處理此頁。');
+          const exactFragmentReading=fragmentIntake?.reading(x);
+          if(exactFragmentReading){
+           if(!alternateSourceCurrent()||!fragmentIntake.current())throw Error('圖中文字閱讀來源或詞庫已變動，請重新處理此頁。');
+           closedOcrGuards.push(fragmentIntake.current);
+           observeGraphic(x,{ordinal:lines.length,source:exactFragmentReading.source,target:exactFragmentReading.target,ownerBound:true,sourceOwnerKind:'raster',sourceOwnerReason:'raster-current',placement:'reading-only',unresolved:false});
+           lines.push(exactFragmentReading.source);result.push(exactFragmentReading.target);unresolved.push(false);unplaced++;continue;
+          }
+          if(fragmentIntake?.held(x)){
+           if(!alternateSourceCurrent()||!fragmentIntake.current())throw Error('圖中文字閱讀來源或詞庫已變動，請重新處理此頁。');
+           closedOcrGuards.push(fragmentIntake.current);
+           const ordinal=lines.length;observeGraphic(x,{ordinal,source:x.text,target:x.text,ownerBound:false,placement:'reading-only',unresolved:true});publicImageOcrObservations.push(ordinal);sourceObservationUncertain++;lines.push(x.text);result.push(x.text);unresolved.push(true);continue;
+          }
           if(x.lowConfidenceSourceObservation===true){
            const source=x.text,vectorObservation=x.lowConfidenceVectorObservation===true,ordinal=data.labels.indexOf(x),localLines=coverageDoc.sections[index-1]?.units.map(u=>u.text)??[];
            let live=true;const same=()=>live=live&&alternateSourceCurrent()&&data.labels[ordinal]===x&&x.text===source&&x.lowConfidenceSourceObservation===true&&(x.lowConfidenceVectorObservation===true)===vectorObservation;

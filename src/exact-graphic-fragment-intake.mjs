@@ -6,6 +6,7 @@ import installed from './public-graphic-fragment-catalog.json' with {type:'json'
 import {boundedSourceSHA256 as shaText} from './bounded-source-sha.mjs';
 import {namedUprightRasterPlacements,sameUprightRasterPlacement} from './pdf-image-bounds.mjs';
 import {printedNumericInvariant} from './printed-literal-policy.mjs';
+import {verifiedCanonicalPublicSourceOrigin} from './verified-public-query.mjs';
 import {decodeCanonicalFragmentJpeg} from './canonical-fragment-jpeg.mjs';
 import {publicCompositedSourceGroups} from './public-composited-source-claims.mjs';
 import {exactAlphaCompositedRegion} from './public-composited-source-reader.mjs';
@@ -58,7 +59,8 @@ async function validateSourceAsset(claim,section,pixels,active){
   for(let i=3;i<data.length;i+=4)if(data[i]!==255)return false;
   const frames=[],seen=new Set();
   for(const g of groups){
-   if(seen.has(g.ordinal)||(active.includes(g)&&!validateExactGraphicFragmentGroup(g,section,width,height)))return false;seen.add(g.ordinal);
+   const mapped=active.find(x=>(x.canonicalOrdinal??x.ordinal)===g.ordinal);
+   if(seen.has(g.ordinal)||(mapped&&!validateExactGraphicFragmentGroup(mapped,section,width,height)))return false;seen.add(g.ordinal);
    for(const f of g.fragments){if(!rect(f.framePixels,width,height)||frames.some(r=>overlap(r,f.framePixels))||await hash(cut(data,width,f.framePixels))!==f.frameRGBAsha)return false;frames.push(f.framePixels);}
   }
   return equal(section.lines,snapshot)&&equal(section.result,targets)&&equal(section.unresolved,flags)&&pixels.every((v,i)=>v===data[i]);
@@ -166,7 +168,72 @@ function readFragmentImagePixels(claim,image,createCanvas){
  }catch{return null;}
 }
 function currentFragmentGroups(claim,section){
- return !!claim&&Array.isArray(claim.groups)&&!section?.labelBoxes?.length&&!section?.imageAnchor&&!section?.publicImageSourceReadings?.length?claim.groups.filter(g=>validateExactGraphicFragmentGroup(g,section,claim.width,claim.height)):[];
+ if(!claim||!Array.isArray(claim.groups)||section?.labelBoxes?.length||section?.imageAnchor||section?.publicImageSourceReadings?.length)return [];
+ const pageGroups=catalogue.filter(c=>c.edition===claim.edition&&c.page===claim.page).flatMap(c=>c.groups),positionByPair=new Map(),sourcePairs=new Map();
+ for(const [i,source] of (section.lines??[]).entries()){if(section.unresolved?.[i]!==false)continue;const k=shaText(source)+':'+shaText(section.result?.[i]),positions=positionByPair.get(k)??[];positions.push(i);positionByPair.set(k,positions);}
+ for(const q of pageGroups){const key=q.sourceSHA+':'+q.targetSHA;sourcePairs.set(key,(sourcePairs.get(key)??0)+1);}
+ return claim.groups.flatMap(g=>{
+  // A fresh exact source reading may precede other OCR rows. Rebind only
+  // a unique exact source/target identity within the same original page.
+  // An ambiguous duplicate never obtains a different physical owner.
+  const key=g.sourceSHA+':'+g.targetSHA,positions=positionByPair.get(key)??[],unique=sourcePairs.get(key)===1;
+  if(unique&&positions.length!==1)return [];
+  if(!unique&&positions.length!==1)return validateExactGraphicFragmentGroup(g,section,claim.width,claim.height)?[g]:[];
+  const i=positions[0];if(!unique&&i!==g.ordinal)return [];
+  const selected=i===g.ordinal?g:Object.freeze({...g,canonicalOrdinal:g.ordinal,ordinal:i});
+  return validateExactGraphicFragmentGroup(selected,section,claim.width,claim.height)?[selected]:[];
+ });
+}
+// This is exact installed original-source evidence, not OCR confidence.
+// The edition/size/page roster and current native owner must all agree;
+// actual paint repeats the independent raw-pixel/mask proof later.
+export function prepareCurrentExactGraphicFragmentIntake({doc,page,bytes,section,labels,current,overridden=()=>false}={}){
+ try{
+  if(!hasExactGraphicFragmentPage(doc?.fileDigest,page)||current?.()!==true||!Array.isArray(labels)||!verifiedCanonicalPublicSourceOrigin(doc.fileDigest,bytes,doc.sections?.length))return null;
+  const native=doc.sections[page-1],named=doc.namedRasterOwnersAt?.(page),raster=doc.rasterAt?.(page),edition=doc.fileDigest;
+  if(native?.p!==page||!Array.isArray(named)||!Array.isArray(raster))return null;
+  const choices=catalogue.filter(c=>c.edition===edition&&c.page===page&&c.rotation===native.view?.rotation);
+  if(!choices.length||choices.some((c,i)=>choices.slice(0,i).some(q=>overlap(q.anchor,c.anchor))))return null;
+  const sameRect=(a,b)=>Array.isArray(a)&&a.length===4&&a.every((v,i)=>Number.isFinite(v)&&Math.abs(v-b[i])<1e-6);
+  const validBox=q=>Array.isArray(q)&&q.length===4&&q.every(Number.isFinite)&&q[0]<q[2]&&q[1]<q[3];
+  const merge=boxes=>[Math.min(...boxes.map(b=>b[0])),Math.min(...boxes.map(b=>b[1])),Math.max(...boxes.map(b=>b[2])),Math.max(...boxes.map(b=>b[3]))];
+  const candidates=[],groups=choices.flatMap(c=>c.groups),rows=new Map();
+  for(const c of choices){
+   if(named.filter(n=>sameUprightRasterPlacement(n,c)).length!==1||raster.filter(a=>sameRect(a,c.anchor)).length!==1)continue;
+   const [l,b,r,t]=c.anchor,dx=(r-l)/c.width,dy=(t-b)/c.height,project=([x,y,X,Y])=>[l+x*dx,t-Y*dy,l+X*dx,t-y*dy];
+   for(const g of c.groups){
+    const reading=validateExactGraphicFragmentGroup(g,section,c.width,c.height);
+    if(!reading||overridden(reading.source)||groups.filter(x=>x.sourceSHA===g.sourceSHA&&x.targetSHA===g.targetSHA).length!==1)continue;
+    const boxes=g.fragments.map(f=>project(f.sourcePixels)),box=merge(boxes),frames=g.fragments.map(f=>project(f.framePixels));
+    const label=Object.freeze({kind:'label',text:reading.source,box:Object.freeze(box),figure:Object.freeze(c.anchor.slice())});
+    candidates.push({label,reading,c,g,boxes,frames,dx,dy});rows.set(label,reading);
+   }
+  }
+  if(!candidates.length)return null;
+  const original=labels.slice(),labelStamp=JSON.stringify(original.map(x=>[x.text,x.box,x.figure,x.kind,x.readingOnly])),sourceRefs=[section.lines,section.result,section.unresolved],sourceValues=sourceRefs.map(x=>x.slice());let valid=true;
+  const live=()=>{try{return valid=valid&&current()===true&&doc.fileDigest===edition&&doc.sections[page-1]===native&&doc.namedRasterOwnersAt(page)===named&&doc.rasterAt(page)===raster&&labels.length===original.length&&original.every((x,i)=>labels[i]===x)&&JSON.stringify(original.map(x=>[x.text,x.box,x.figure,x.kind,x.readingOnly]))===labelStamp&&section.lines===sourceRefs[0]&&section.result===sourceRefs[1]&&section.unresolved===sourceRefs[2]&&sourceRefs.every((x,i)=>equal(x,sourceValues[i]))&&[...new Set(candidates.map(q=>q.c))].every(c=>named.filter(n=>sameUprightRasterPlacement(n,c)).length===1&&raster.filter(a=>sameRect(a,c.anchor)).length===1)&&candidates.every(({reading})=>!overridden(reading.source));}catch{return valid=false;}};
+  const selected=[],held=new Set();
+  for(const x of original){
+   if(x?.kind!=='label'||!validBox(x.box)||overridden(x.text)){selected.push(x);continue;}
+   const hits=candidates.filter(q=>{
+    if(!sameRect(x.figure,q.c.anchor))return false;
+    const expanded=[x.box[0]-q.dx,x.box[1]-q.dy,x.box[2]+q.dx,x.box[3]+q.dy];
+    const whole=q.boxes.every(b=>contains(expanded,b))&&x.box[1]>=q.label.box[1]-2*q.dy&&x.box[3]<=q.label.box[3]+2*q.dy;
+    const fragment=q.frames.some(b=>contains([b[0]-q.dx,b[1]-q.dy,b[2]+q.dx,b[3]+q.dy],x.box));
+    return whole||fragment;
+   });
+   if(hits.length!==1){selected.push(x);continue;}
+   const q=hits[0],expanded=[x.box[0]-q.dx,x.box[1]-q.dy,x.box[2]+q.dx,x.box[3]+q.dy];
+   if(x.text===q.reading.source&&q.boxes.every(b=>contains(expanded,b)))continue; // exact current known duplicate
+   if(q.g.fragments.some((f,i)=>x.text===f.source&&contains(expanded,q.boxes[i])&&contains([q.frames[i][0]-q.dx,q.frames[i][1]-q.dy,q.frames[i][2]+q.dx,q.frames[i][3]+q.dy],x.box)))continue;
+   // OCR differs from an independently proved original reading. Retain
+   // the separate observation; never invent a translation from its noise.
+   // Unrelated, unbound and partial crops continue through ordinary OCR.
+   const observation=Object.freeze({...x,sourceGroupedObservation:true});selected.push(observation);held.add(observation);
+  }
+  const output=Object.freeze([...candidates.map(q=>q.label),...selected]);
+  return live()?Object.freeze({labels:output,current:live,reading:x=>live()?rows.get(x)??null:null,held:x=>live()&&held.has(x)}):null;
+ }catch{return null;}
 }
 // A fresh, exactly transcribed source may use its independently reviewed
 // current fragment reading instead of a new model guess. Geometry binds
@@ -207,7 +274,7 @@ export function ordinaryExactGraphicFragmentCoverage({edition,page,rotation=0,se
   const sameRect=(a,b)=>Array.isArray(a)&&Array.isArray(b)&&a.length===4&&b.length===4&&a.every((v,i)=>Number.isFinite(v)&&Number.isFinite(b[i])&&Math.abs(v-b[i])<1e-6)&&a[0]<a[2]&&a[1]<a[3];
   for(const c of catalogue.filter(c=>c.edition===edition&&c.page===page&&c.rotation===rotation&&exactFragmentReadingCurrent(c,section))){
    const [x0,y0,x1,y1]=c.anchor,project=([l,t,r,b])=>[x0+l/c.width*(x1-x0),y1-b/c.height*(y1-y0),x0+r/c.width*(x1-x0),y1-t/c.height*(y1-y0)];
-   for(const g of c.groups){if(seen.has(g.ordinal)){result.delete(g.ordinal);continue;}seen.add(g.ordinal);const current=validateExactGraphicFragmentGroup(g,section,c.width,c.height);if(!current)continue;const actual=layout.filter(r=>r?.page===page&&r.sourceFragmentOnly===true&&r.sourceRowOrdinal===g.ordinal);
+   for(const g of currentFragmentGroups(c,section)){if(seen.has(g.ordinal)){result.delete(g.ordinal);continue;}seen.add(g.ordinal);const current=validateExactGraphicFragmentGroup(g,section,c.width,c.height);if(!current)continue;const actual=layout.filter(r=>r?.page===page&&r.sourceFragmentOnly===true&&r.sourceRowOrdinal===g.ordinal);
     const placed=actual.length===g.fragments.length&&g.fragments.every((f,index)=>{const hits=actual.filter(r=>r.fragmentIndex===index);if(hits.length!==1)return false;const r=hits[0];return r.state==='ocr-image-text-replaced'&&r.source===f.source&&r.translation===f.target&&r.tightMask===true&&r.previewDraft===true&&(f.controlRole===undefined||r.sourceControlRole===f.controlRole)&&Number.isSafeInteger(r.sourceMaskPixels)&&r.sourceMaskPixels>0&&r.semanticApproved===false&&r.saveVerified===false&&sameRect(r.sourceBox,project(f.sourcePixels))&&sameRect(r.anchor,c.anchor)&&sameRect(r.box,r.box)&&r.box.every((v,i)=>i<2?v>=c.anchor[i]-1e-6:v<=c.anchor[i]+1e-6);});
     result.set(g.ordinal,Object.freeze({...current,placed,anchor:c.anchor}));
    }
@@ -265,7 +332,7 @@ export async function prepareExactGraphicFragmentLease({edition,page,originalPag
    if(!live())return null;
    if(!pixels){note('graphic-fragment-asset-held');continue;}note('graphic-fragment-asset-current');
    const [x0,y0,x1,y1]=owner.anchor,project=([l,t,r,b])=>Object.freeze([x0+l/c.width*(x1-x0),y1-b/c.height*(y1-y0),x0+r/c.width*(x1-x0),y1-t/c.height*(y1-y0)]);
-   heldFrames.push(...c.groups.filter(g=>!groups.includes(g)).flatMap(g=>g.fragments.map(f=>project(f.framePixels))));
+   heldFrames.push(...c.groups.filter(g=>!groups.some(q=>(q.canonicalOrdinal??q.ordinal)===g.ordinal)).flatMap(g=>g.fragments.map(f=>project(f.framePixels))));
    rows.push(...groups.flatMap(g=>g.fragments.map((f,index)=>({ordinal:g.ordinal,fragmentIndex:index,source:f.source,target:f.target,...(f.preserveOriginal===true?{preserveOriginal:true}:{}),...(f.controlRole?{controlRole:f.controlRole}:{}),box:project(f.sourcePixels),frame:project(f.framePixels),words:Object.freeze(f.wordPixels.map(project)),figure:Object.freeze(owner.anchor.slice())}))));
   }
   if(!rows.length||!live()||rows.some((r,i)=>rows.slice(0,i).some(q=>overlap(q.frame,r.frame))))return null;
