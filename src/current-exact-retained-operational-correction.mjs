@@ -91,7 +91,7 @@ export function projectCurrentExactRetainedOperationalCorrection(source,target,t
  // Safety-critical closed negative temporal heading, not a recollection of
  // whether cleaning happened. Only replace the exact erroneous old reading.
  if(retrospective&&(Array.isArray(retrospective[0])?retrospective[0].includes(target):target===retrospective[0])&&!custom(terms,retrospective[2]))next=retrospective[1];
- else if(recovery.test(source)&&target==='過去未曾清潔。機台復機：'&&!custom(terms,/\b(?:clean|recovery|tool recovery)\b/iu))next='機台復機前切勿清潔：';
+ else if(recovery.test(source)&&['過去未曾清潔。機台復機：','復機前不進行清潔：'].includes(target)&&!custom(terms,/\b(?:clean|recovery|tool recovery)\b/iu))next='機台復機前切勿清潔：';
  else if(chamber&&!custom(terms,/\b(?:chamber|DPS|MiraWIPE)\b/iu)){
   const [_,model,a,b]=chamber,old='包含其頂部與底部（見圖 '+a+'、'+b+'）。';
   if(target.endsWith(old)&&target.split(model).length===3&&target.includes(model+' 腔室'))next=target.slice(0,-old.length)+'包含 '+model+' 腔室頂部與底部（見圖 '+a+'、'+b+'）。';

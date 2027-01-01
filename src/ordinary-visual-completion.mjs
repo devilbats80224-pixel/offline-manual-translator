@@ -2,7 +2,7 @@ import {isRetainedPhysicalStage} from './ordinary-source-stage-diagnostic.mjs';
 import {readRpsDiagramLiteralRole} from './rps-maintenance-body.mjs';
 import {isCurrentRetainedOrdinaryGroup} from './retained-reading-alignment.mjs';
 import {readComparisonFigureCaption} from './supply-labels.mjs';
-import {readPublisherWaferProcessRunPair,readPublisherEquipmentUiRelation,sourceBoundPublisherSplitReading,sourceBoundPublisherHardwareCaptionContinuation} from './publisher-equipment-ui-relations.mjs';
+import {readPublisherWaferProcessRunPair,readPublisherEquipmentUiRelation,sourceBoundPublisherSplitReading,sourceBoundPublisherHardwareCaptionContinuation,sourceBoundReviewedOperationalContinuation} from './publisher-equipment-ui-relations.mjs';
 import {isOrdinaryAdjacentArtworkStage} from './ordinary-adjacent-wordmark-visual.mjs';
 import {currentNativeRaisedCelsiusLiteral,nativeRaisedDegreeGroups} from './native-raised-degree-groups.mjs';
 import {readVerifiedInstalledVisualArchive} from './reviewed-results-pack.mjs';
@@ -10,7 +10,7 @@ import {printedNumericInvariant,printedLiteralPolicy} from './printed-literal-po
 import {translationIssues,maintenanceContext} from './translation-quality.mjs';
 import {approvedBrandTerm,acceptsApprovedBrandText} from './approved-consumable-brands.mjs';
 import {conditionScreen} from './whole-source-operational-screen.mjs';
-import {projectRequiredTerminology} from './required-chamber-terminology.mjs';
+import {projectRequiredTerminology,normalizeOptionalCurrentPrintedVariants} from './required-chamber-terminology.mjs';
 import {hasCurrentBundledPrintedImageLiteral,hasCurrentBundledInlineControlReading} from './public-embedded-image-draft-reading.mjs';
 import {hasCurrentReviewedCameraLiteralReading} from './retrospective-photo-reading.mjs';
 import {nativeItemOwnershipForPage} from './native-item-ownership.mjs';
@@ -55,8 +55,10 @@ export function currentRequiredReadingEquivalent(source,target,projected,terms=n
  if(typeof source!=='string'||typeof target!=='string'||typeof projected!=='string')return false;
  const ipa=ipaSource(source);if(ipa&&!ipaTarget(target,source))return false;
  if(visualNorm(target)===visualNorm(projected))return true;
+ const optional=normalizeOptionalCurrentPrintedVariants(source,target,terms);
+ if(visualNorm(optional)===visualNorm(projected)&&printedNumericInvariant(source,target).exact&&conditionScreen(source,target))return true;
  if(!ipa||[terms?.userKeys,terms?.conflicts].some(set=>set instanceof Set&&[...set].some(k=>typeof k==='string'&&/\bIPA\b|isopropyl alcohol/iu.test(k))))return false;
- return /\p{Script=Han}/u.test(target)&&/異丙醇（IPA）/u.test(projected)&&visualNorm(projected.replace(/異丙醇（IPA）/gu,'IPA'))===visualNorm(target)&&printedNumericInvariant(source,target).exact&&conditionScreen(source,target);
+ return /\p{Script=Han}/u.test(target)&&/異丙醇（IPA）/u.test(projected)&&visualNorm(projected.replace(/異丙醇（IPA）/gu,'IPA'))===visualNorm(optional)&&printedNumericInvariant(source,target).exact&&conditionScreen(source,target);
 }
 // No source parse is needed for unchanged pages. Unknown and explicit local
 // corrections are never promoted by this planning pass.
@@ -153,6 +155,9 @@ function ordinaryVisualBlockStatus(frame,body,image,nativeSection,terms=null,req
  // an additional accepted condition equivalence, not a target string gate.
  const reviewedSplitCompletion=(source,target,role)=>{
   const i=role.sourceOrdinal,lines=body?.lines,results=body?.result;
+  const ownerPresent=n=>!!coverage.matched.get(n)&&body.unresolved?.[n]===false;
+  if(Number.isSafeInteger(i)&&lines?.[i]===source&&results?.[i]===target&&
+     (sourceBoundReviewedOperationalContinuation(lines,results,i,ownerPresent)||sourceBoundReviewedOperationalContinuation(lines,results,i-1,ownerPresent)))return true;
   if(!Number.isSafeInteger(i)||!Array.isArray(lines)||lines[i]!==source||!Array.isArray(results)||results[i]!==target||
      !(/\bWhen complete it$/iu.test(source)&&/^will indicate\b/iu.test(lines[i+1]??'')||/\bcheck if\b[^.!?]*[.!?]\s*If$/iu.test(source)&&/^this step is working\b/iu.test(lines[i+1]??''))||
      !coverage.matched.get(i)||!coverage.matched.get(i+1)||body.unresolved?.[i]||body.unresolved?.[i+1])return false;

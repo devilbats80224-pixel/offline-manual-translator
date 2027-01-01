@@ -446,7 +446,7 @@ export function projectPotentialReachability(source,target,terms=null){
  const hit=hits[0];return target.slice(0,hit.index)+'可能'+target.slice(hit.index);
 }
 function exactNaturalOperationalRoles(source,target){
- const result={before:0,after:0,conditional:0,temporal:0,polarity:0,invalid:false};
+ const result={before:0,after:0,conditional:0,temporal:0,polarity:0,negativeAlias:0,until:0,invalid:false};
  const paired=(en,zh,role,check=()=>true)=>{
   if(!en.test(source))return;
   if(!zh.test(target)||!check()){result.invalid=true;return;}
@@ -479,6 +479,51 @@ function exactNaturalOperationalRoles(source,target){
   if(found.length!==possible.length||possible.some((m,i)=>/effectively/iu.test(m[0])&&!/有效/u.test(found[i][0]))){result.invalid=true;return result;}
   result.polarity+=found.reduce((n,m)=>n+operationalPolarity(m[0],true),0);
  }
+ const aliasOnly=(en,zh,role,check=()=>true)=>{if(en.test(source)&&zh.test(target)&&check())result[role]++;};
+ // Complete current equipment roles with equivalent Chinese temporal forms.
+ // These patterns bind the action, equipment and order, not mere word counts.
+ aliasOnly(/^\d+\.\s*When the deposition is done,? move the wafer back into the load lock[.]?$/iu,
+ /^(?:\d+\.\s*)?(?:薄膜)?沉積完成後[，,]\s*(?:請)?將晶圓(?:移回|送回)(?:真空裝載室|裝載鎖腔室|裝卸載鎖腔)[。.]?$/u,'temporal',()=>printedNumericInvariant(source,target).exact);
+ aliasOnly(/^(?:For\s+)?depositions greater than \d+(?:\.\d+)?\s*(?:um|μm|µm), the wafer must be removed for a chamber clean after every \d+(?:\.\d+)?\s*(?:um|μm|µm) of deposition[.]?$/iu,
+ /^沉積(?:厚度)?超過\s*\d+(?:\.\d+)?\s*(?:um|μm|µm)\s*時[，,]\s*每沉積\s*\d+(?:\.\d+)?\s*(?:um|μm|µm)\s*(?:必須|須)取出晶圓並清潔腔室[。.]?$/u,'after',()=>printedNumericInvariant(source,target).exact);
+ aliasOnly(/^\d+(?:\.\d+)+ Chamber Pump Down - Make sure that chamber is pumped down before turning on the lamps[.]?$/u,
+ /^\d+(?:\.\d+)+\s*腔室抽真空[：:－-]\s*(?:務必)?確認腔室已完成抽真空後才可開啟燈管[。.]?$/u,'before',()=>printedNumericInvariant(source,target).exact);
+ // Where this exact source explicitly prohibits removing the sample
+ // before the named loading control moves the chuck out, the Chinese
+ // "must first ... only then" is the same negative order, not permission
+ // for either action in the opposite order.
+ const sample=/^Do not remove the sample without first moving the chuck out by selecting MAN LOAD[.]?$/u;
+ if(/^Remove the sample without first moving the chuck out by selecting MAN LOAD[.]?$/iu.test(source)&&/必須先選擇\s*MAN LOAD/u.test(target)){result.invalid=true;return result;}
+ if(/^\d+(?:\.\d+)+ Chamber Pump Down - Make sure that chamber is pumped down after turning on the lamps[.]?$/u.test(source)&&/腔室已完成抽真空後才可開啟燈管/u.test(target)){result.invalid=true;return result;}
+ if(/\bClose the reticle box and make sure it is secured after lifting\./u.test(source)&&/關閉光罩盒並確認固定後才可提起/u.test(target)){result.invalid=true;return result;}
+ if(sample.test(source)&&/^必須先選擇\s*MAN LOAD（手動裝載）[，,]\s*等(?:夾盤（Chuck）|夾盤)移出後[，,]\s*才能取下樣品[。.]?$/u.test(target)&&printedNumericInvariant(source,target).exact)result.negativeAlias++;
+ const doorway=/^Do not open the door until this motion is completed[.]?$/iu;
+ if(doorway.test(source)&&/^(?:此|該)動作完成前(?:不得|切勿|不可|禁止)(?:開啟|打開)門[。.]?$/u.test(target))result.until++;
+ // One complete conditional staff inquiry. Do not treat "not sure"
+ // as a second standalone prohibition or omit the duty to ask staff.
+ const uncertainty=/\bIf you are not sure about a wafer please ask a staff member[.]?$/iu;
+ if(uncertainty.test(source)&&/若無法確認晶圓狀況[，,]\s*請詢問工作人員[。.]?$/u.test(target))result.polarity++;
+ // Explicit complete lamp protection permits an equivalent mandatory
+ // wait expressed in the target. Source C is still printed separately.
+ aliasOnly(/^C\. Warning! Do not energize lamps before chamber is pumped down!$/u,
+ /^C[。.][ \t]*警告！燈管不得先通電，必須等到腔室完成抽真空！$/u,'before');
+ // A closed, separately meaningful safety clause: secure the reticle box
+ // before lifting, without imposing a second target temporal word.
+ aliasOnly(/\bClose the reticle box and make sure it is secured before lifting\./u,
+ /關閉光罩盒並確認固定後才可提起[。.]?/u,'before');
+ // Descriptive design capability is not a prohibition. The source's
+ // does-not-need role and the target's explicit absence of necessity
+ // must refer to the same wafer-mark inclusion action.
+ const optionalMarks=/\bthe user does not need to include wafer marks in their pattern design\b/iu;
+ if(optionalMarks.test(source)){
+  const equivalent=target.match(/使用者(?:不必|無須|無需|不需要)(?:(?:將)?晶圓標記(?:納入|包含在|加入)(?:圖案|圖形)設計|在(?:圖案|圖形)設計中(?:加入|納入|包含)晶圓標記)/u);
+  if(!equivalent){result.invalid=true;return result;}
+  result.polarity+=operationalPolarity(equivalent[0],true);
+ }
+ // Complete source-bound X-Y scan-window interaction. The Chinese
+ // location context is a valid while-clause, not a different control.
+ aliasOnly(/^\d+(?:\.\d+)+ To change the scan length while in the X-Y window, click and drag the cursor over the feature to be scanned\. See Figure \d+, XY Window\.$/u,
+ /^\d+(?:\.\d+)+\s*若要在\s*X-Y\s*視窗改變掃描長度[，,]\s*點選並拖曳游標跨越要掃描的特徵[。.]\s*參見圖\s*\d+（XY\s*視窗）[。.]?$/u,'temporal',()=>printedNumericInvariant(source,target).exact);
  // A complete operation followed by a named wipe, then a genuinely
  // optional bake. The source's bare completion is not an extra action.
  paired(/^When complete,? wipe (?:the )?(?:quartz piece|quartz plate|quartz part) with [^.;!?]+, then bake if possible[.]?$/iu,
@@ -647,7 +692,7 @@ export function conditionScreen(source,target,adjacent=null){
  const materialTarget=materialRestriction?target.match(/(?:僅|只)(?:可|能|允許|限)[^。；]{0,12}平整(?:的)?晶圓(?:及|與|和|或)(?:平板|平整(?:的)?)玻璃[^。；]{0,6}[。；]\s*(?:(?:不得|不可|禁止|切勿|勿)在(?:樣品)?載台(?:上)?使用|(?:樣品)?載台(?:上)?(?:不允許|不得|不可|禁止)使用)(?:皿盤|盤皿|容器|培養皿)(?:或|及|以及)(?:其他)?(?:樣品)?固定座/u):null;
  if(materialRestriction&&!materialTarget)return false;
  const materialAlias=materialTarget&&operationalPolarity(materialTarget[0],true)===0?1:0;
- const sourceCount=operationalPolarity(source,false)+(materialRestriction?1:0)+reticleCarePolarity+lithography.polarity+prose.polarity-prose.preference+fit+ceased-preference-absentBarcode+noConditioning+eliminatedUse+natural.polarity+inactive+unreachable+exactNatural.polarity,targetCount=operationalPolarity(target,true)+materialAlias+aliases+orientation.alias+lithography.alias;
+ const sourceCount=operationalPolarity(source,false)+(materialRestriction?1:0)+reticleCarePolarity+lithography.polarity+prose.polarity-prose.preference+fit+ceased-preference-absentBarcode+noConditioning+eliminatedUse+natural.polarity+inactive+unreachable+exactNatural.polarity-exactNatural.negativeAlias,targetCount=operationalPolarity(target,true)+materialAlias+aliases+orientation.alias+lithography.alias;
  const completedWhen=Math.max(completedWhenAfterCondition(source,target)+completedUiWhenCondition(source,target),exactCompletedOperationPrefix(source,target))+exactParallelTwistPull(source,target);
  const markerWidth=necessaryMarkerWidthCondition(source,target);
  // The exact marker-width role was already separately specified. A generic
@@ -659,7 +704,7 @@ export function conditionScreen(source,target,adjacent=null){
  const pumpInquiry=printedPumpStatusInquiry(source,target);if(pumpInquiry<0)return false;
  const navigationInquiry=navigationStepVerificationInquiry(source,target,adjacent);if(navigationInquiry<0)return false;
  const inquiryIf=Math.max(verificationQuestionIfCount(source,target),pumpInquiry,navigationInquiry)+operationalChoiceIfCount(source,target);
- const otherExact=JSON.stringify(directionRoles(source,false))===JSON.stringify(directionRoles(target,true))&&conditions.every(([en,zh],i)=>[...source.matchAll(en)].length-(i===conditions.length-1?preference+orientation.count+absentBarcode+prose.preference:0)-(i===6?Math.max(completedWhen,natural.temporal,exactNatural.temporal)+lithography.temporal:0)<=[...target.matchAll(zh)].length+(i===0?exactSequentialBeforeCount(source,target)+exactNatural.before:i===1?exactNatural.after:i===2?exactNegativeUntilBeforeCount(source,target):i===5?necessaryWidth+inquiryIf+natural.conditional+exactNatural.conditional+prose.conditional:0))&&
+ const otherExact=JSON.stringify(directionRoles(source,false))===JSON.stringify(directionRoles(target,true))&&conditions.every(([en,zh],i)=>[...source.matchAll(en)].length-(i===conditions.length-1?preference+orientation.count+absentBarcode+prose.preference+exactNatural.negativeAlias:0)-(i===6?Math.max(completedWhen,natural.temporal,exactNatural.temporal)+lithography.temporal:0)<=[...target.matchAll(zh)].length+(i===0?exactSequentialBeforeCount(source,target)+exactNatural.before:i===1?exactNatural.after:i===2?exactNegativeUntilBeforeCount(source,target)+exactNatural.until:i===5?necessaryWidth+inquiryIf+natural.conditional+exactNatural.conditional+prose.conditional:0))&&
  !(/\bbefore\b/iu.test(source)&&!/\bafter\b/iu.test(source)&&/之後|以後/u.test(target))&&
  !(/\bafter\b/iu.test(source)&&!/\bbefore\b/iu.test(source)&&/之前|以前/u.test(target));
  if(!otherExact)return false;

@@ -218,6 +218,35 @@ function naturalTypedHours(source,target,terms){
  const out=target.replace(targetTime,(all,literal,op,n,plus)=>{const k=key(op,n,plus);return known.get(k)===1&&counts.get(k)===1?literal+' 小時':all;});
  return out;
 }
+// Existing accurate printed-source variants do not require a fresh
+// translation or repaint solely to match the preferred generation spelling.
+// This helper normalizes only independently source-qualified optional
+// bilingual renderings for a comparison, never the actual visible text.
+export function normalizeOptionalCurrentPrintedVariants(source,target,terms=null){
+ try{
+  if(typeof source!=='string'||typeof target!=='string'||!/[\p{Script=Han}]/u.test(target)||!printedNumericInvariant(source,target).exact||!exactBrandOrder(source,target)||!conditionScreen(source,target)||translationIssues(source,target,true).length)return target;
+  const custom=re=>[terms?.userKeys,terms?.conflicts].some(set=>set instanceof Set&&[...set].some(k=>typeof k==='string'&&re.test(k)));
+  let out=naturalTypedHours(source,target,terms);
+  if(!custom(/\b(?:diamond|grit|scrub(?:pad|tip|disk|belt))\b/iu))out=normalizeEmbeddedDiamondGrade(source,out);
+  // A fully printed company name in a prose occurrence is as meaningful
+  // as the approved Chinese alias. Do not equate a historic mistranslation,
+  // a changed company, a brand-mark or protected legal/quoted text.
+  if(!custom(/foamtec international/iu)){
+   const row=approvedCompanyAliases[0],a=companyHits(source,row),b=companyHits(out,row);
+   if(a.length===1&&b.length===1&&!out.includes(row.alias)&&!out.includes(row.legacy)&&b[0][0]===a[0][0])out=out.slice(0,b[0].index)+row.alias+out.slice(b[0].index+b[0][0].length);
+  }
+  // Exact counted product name retained with its Chinese role. Neither
+  // SKU, number, family nor trademark may change. The English generic
+  // noun may be kept in the reviewed bilingual label.
+  if(/^[•●\u0083]\s*\(\d+\)\s+[A-Z]{1,8}\d/iu.test(source)&&!custom(/\b(?:Diamond|UltraSOLV|ScrubTIP|Swabs?)\b/iu)){
+   const replaceOnce=(rx,make)=>{const hits=[...out.matchAll(rx)];if(hits.length===1){const m=hits[0];out=out.slice(0,m.index)+make(m)+out.slice(m.index+m[0].length);}};
+   const tip=[...source.matchAll(/\bDiamond\s+(ScrubTIP[®™]?)(?![A-Za-z0-9®™])/giu)];
+   if(tip.length===1)replaceOnce(/鑽石研磨頭（Diamond (ScrubTIP[®™]?)）/gu,m=>m[1]===tip[0][1]?m[1]+' 鑽石研磨頭':m[0]);
+   if([...source.matchAll(/\bUltraSOLV[®™]?\s+Swabs?\b/giu)].length===1)replaceOnce(/(UltraSOLV[®™]? 無塵泡棉清潔棉棒)（Swabs?）/gu,m=>m[1]);
+  }
+  return printedNumericInvariant(source,out).exact&&exactBrandOrder(source,out)&&conditionScreen(source,out)?out:target;
+ }catch{return target;}
+}
 // A typed angular quantity has an explicit following angle noun. Never
 // treat degree as temperature, educational credential, or a named control.
 function naturalTypedDegreeAngle(source,target,terms){
