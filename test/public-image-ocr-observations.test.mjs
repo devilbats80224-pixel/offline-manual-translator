@@ -1,3 +1,4 @@
+import {sealImmediateGraphicReading,readImmediateGraphicReading} from '../src/upload-coverage.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -87,10 +88,10 @@ test('actual fresh source-only producer roundtrips its separately counted OCR ob
  const guardStart=raw.indexOf('const confirmationRecord=data,confirmationCurrent=takeHeldConfirmationRecord(data),',raw.indexOf('async function translateImages('));
  const guardEnd=raw.indexOf('if(confirmationCurrent&&(data.savedSection',guardStart);
  assert.ok(guardStart>0&&guardEnd>guardStart&&start>guardEnd&&end>start&&sectionStart>end&&sectionEnd>sectionStart);
- const run=new (Object.getPrototypeOf(async function(){}).constructor)('data','stopped','bulkPublicImageReading','bulkToken','bulkLive','publicTechnicalImageTarget','publicImageToken','publicImageLive','index','j','bulkRecovery','publicImageRecovery','graphicSourceUnknownAt','noConfirmedImageText','takeHeldConfirmationRecord','takeOwnerContinuationRecord','const closedOcrReadings=new Map(),__LITE__=false;'+raw.slice(guardStart,guardEnd)+raw.slice(start,end)+'throw Error("unexpected generic route"); }'+raw.slice(sectionStart,sectionEnd)+'return section;');
+ const run=new (Object.getPrototypeOf(async function(){}).constructor)('data','stopped','bulkPublicImageReading','bulkToken','bulkLive','publicTechnicalImageTarget','publicImageToken','publicImageLive','index','j','bulkRecovery','publicImageRecovery','graphicSourceUnknownAt','noConfirmedImageText','takeHeldConfirmationRecord','takeOwnerContinuationRecord','sealImmediateGraphicReading','readImmediateGraphicReading','const closedOcrReadings=new Map(),__LITE__=false,focus=false,syntheticPublic=false,coverageDoc=null,coverageContext=null,ocrContext=null;'+raw.slice(guardStart,guardEnd)+raw.slice(start,end)+'throw Error("unexpected generic route"); }'+raw.slice(sectionStart,sectionEnd)+'return section;');
  const recovery=producer.recoverBulkPublicImageReadings(token,[{text:claims[0].source,kind:'label',confidence:99}],edition,page,rotation),fail=()=>{throw Error('ordinary provider not expected');};
  const data={labels:recovery.labels,rejected:{lowConfidence:1},sourceCoverageHeld:1,imageCount:1};
- const invoke=input=>run(input,()=>false,producer.bulkPublicImageReading,token,()=>true,fail,null,fail,page,{doc:{fileDigest:edition}},recovery,null,producer.graphicSourceUnknownAt,'no confirmed',takeHeldConfirmationRecord,takeOwnerContinuationRecord);
+ const invoke=input=>run(input,()=>false,producer.bulkPublicImageReading,token,()=>true,fail,null,fail,page,{doc:{fileDigest:edition}},recovery,null,producer.graphicSourceUnknownAt,'no confirmed',takeHeldConfirmationRecord,takeOwnerContinuationRecord,sealImmediateGraphicReading,readImmediateGraphicReading);
  const section=await invoke(data);
  await assert.rejects(invoke({...data,labelConfirmation:{state:'confirmed'}}),/原始圖字辨識範圍或用語已變動/u,'unbound claimed confirmation must not enter the extracted producer');
  assert.equal(section.imageReview.untranslated,0);assert.equal(section.imageReview.uncertain,3);assert.equal(section.publicImageOcrObservations.length,1);

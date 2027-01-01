@@ -1,3 +1,4 @@
+import {sealImmediateGraphicReading,readImmediateGraphicReading} from '../src/upload-coverage.mjs';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {prepareOwnedOcrContextReadings} from '../src/ocr-closed-context.mjs';
@@ -74,13 +75,14 @@ test('actual ordinary closed-group commit retains its exact private guard across
  const source=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8');
  const start=source.indexOf('const closedOcr=closedOcrReadings.get(x);'),end=source.indexOf('if(!__LITE__&&x.sourceGroupedObservation',start);
  assert.ok(start>0&&end>start);
- const run=new Function('labels','closedOcrReadings','closedOcrBulkCurrent','const closedOcrGuards=[],observations=[],lines=[],result=[],unresolved=[];let unplaced=0;for(const x of labels){'+source.slice(start,end)+'}return closedOcrGuards;');
+ // This partial source fixture lacks an authenticated PDF page; the real immediate receipt must refuse authority.
+ const run=new Function('labels','closedOcrReadings','closedOcrBulkCurrent','sealImmediateGraphicReading','readImmediateGraphicReading','const closedOcrGuards=[],observations=[],lines=[],result=[],unresolved=[],focus=false,syntheticPublic=false,data={labels},index=1,coverageDoc=null,coverageContext=null,ocrContext=null;let unplaced=0;'+source.slice(source.indexOf('const figureCompared=new Map();'),source.indexOf('const figurePrepared=new Map();',source.indexOf('const figureCompared=new Map();')))+'for(const x of labels){'+source.slice(start,end)+'}return closedOcrGuards;');
  for(const reason of ['held-source','override','current']){
   const labels=rows(['TO PM THE AMAT EXAMPLE 123 CHAMBER IN AN EFFECTIVE AND TIMELY MANNER, WHILE','IMPROVING PARTICLE PERFORMANCE, TOOL RECOVERY AND MAXIMIZE TOOL UPTIME']);
   let overridden=false;
   const map=prepareOwnedOcrContextReadings(labels,{current:()=>true,overridden:()=>overridden});
   assert.equal(map.size,2);
-  const guards=run(labels,map,null);assert.equal(guards.length,2);
+  const guards=run(labels,map,null,sealImmediateGraphicReading,readImmediateGraphicReading);assert.equal(guards.length,2);
   const committed=[];const staged=createOrderedImageCommitBuffer({next:()=>committed.length+1,commit:p=>committed.push(p)});
   staged.store(2,{},null,()=>guards.every(current=>current()));
   if(reason==='held-source')labels[1].bulkImageSourceHeld=true;

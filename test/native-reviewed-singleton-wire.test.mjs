@@ -324,12 +324,12 @@ test('actual composition-held diagnostic survives original attempt, fallback, Sa
  const layout=await readFile(new URL('../src/layout.mjs',import.meta.url),'utf8'),app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8'),runner=await readFile(new URL('./native-reviewed-singleton-hosted-carrier.mjs',import.meta.url),'utf8'),ui=await readFile(new URL('./native-reviewed-singleton-packaged-split.mjs',import.meta.url),'utf8');
  const trace=createReviewedSingletonCompositionTrace(),first=trace.begin();first.plan('generic-plan-ready');first.stage('generic-stamp-page');first.stage('generic-stamp-source-raster');const tile={page:1,ordinal:14,tile:0,sourceSHA:'1'.repeat(64),targetSHA:'2'.repeat(64),reason:'font-role'};first.stage('generic-stamp-tile-proof-held',tile);first.stage('generic-stamp-owner-finish-held');first.stage('generic-materialize');trace.seal();first.stage('composition-output');first.plan('generic-source-held');assert.equal(trace.begin(),null);assert.equal(trace.read('save-reopen-proved'),null);
  const expected={plan:'generic-plan-ready',stage:'generic-stamp-tile-proof-held',tile};assert.deepEqual(trace.read('composition-held'),expected);
- const rejectLine=layout.split('\n').find(l=>l.includes('if(genericPageToken&&!found)return rejectGenericOwner('));assert.ok(rejectLine);
+ const rejectLine=layout.split('\n').find(l=>l.includes('if(genericPageToken&&!found)')&&l.includes('generic-stamp-fit-held'));assert.ok(rejectLine);
  const fitTrace=createReviewedSingletonCompositionTrace(),fit=fitTrace.begin(),rejected=Object.freeze({});let refusals=0;
- const fitCheck=new Function('genericPageToken','found','rejectGenericOwner',rejectLine+'return true;');
- assert.equal(fitCheck({},true,()=>{refusals++;}),true);
- assert.equal(fitCheck({},false,stage=>{refusals++;fit.stage(stage);return rejected;}),rejected);
- fit.stage('generic-stamp-owner-finish-held');fitTrace.seal();assert.equal(refusals,1);assert.deepEqual(fitTrace.read('composition-held'),{plan:null,stage:'generic-stamp-fit-held'});
+ const fitCheck=new Function('genericPageToken','found','rejectGenericOwner','fitAfterFallback','let measuredFallback=false;const fit=()=>{if(!measuredFallback)throw Error("expected measured fallback");found=fitAfterFallback();};'+rejectLine+'return true;');
+ assert.equal(fitCheck({},true,()=>{refusals++;},()=>{throw Error('already fitted row should not retry');}),true);
+ assert.equal(fitCheck({},false,stage=>{refusals++;fit.stage(stage);return rejected;},()=>false),rejected);
+ assert.equal(fitCheck({},false,()=>{throw Error('measured valid fit rejected');},()=>true),true);fit.stage('generic-stamp-owner-finish-held');fitTrace.seal();assert.equal(refusals,1);assert.deepEqual(fitTrace.read('composition-held'),{plan:null,stage:'generic-stamp-fit-held'});
  const stampStart=layout.indexOf('          if(genericCollector){\n            if(!genericPageToken'),stampEnd=layout.indexOf('          const png=await',stampStart);assert.ok(stampStart>=0&&stampEnd>stampStart);
  const stampCheck=new Function('genericCollector','genericPageToken','savedOwner','reviewedTile','clipRect','noteGeneric','stampedRegions','saveBounds','actual',layout.slice(stampStart,stampEnd));
  for(const [tile,ok,want,stageCalls] of [[null,false,'generic-stamp-legacy-paint-held',0],[{},false,'generic-stamp-collector-stage-held',1],[{},true,null,1]]){
