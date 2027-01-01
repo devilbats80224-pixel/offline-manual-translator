@@ -12,7 +12,8 @@ const digest=async x=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-
 export const contextualPackSchema='paperflow-contextual-reviewed-pack-v1';
 const keys=['version','state','role','edition','page','rotation','unitSha','targetSha','pageSha','reviewSha','boxes','neighbors'];
 const storedKeys=[...keys,'batchSha','approvalSha'];
-const geometry=(u,target=true)=>Array.isArray(u?.boxes)&&u.boxes.length>0&&u.boxes.length<=8&&(!target||!u.boxes.some(b=>b.noOverlay))?u.boxes.map(({x,y,w,h})=>[x,y,w,h]):null;
+const geometry=(u,target=true)=>Array.isArray(u?.boxes)&&u.boxes.length>0&&(!target||!u.boxes.some(b=>b.noOverlay))?u.boxes.map(({x,y,w,h})=>[x,y,w,h]):null;
+// Actual authored paragraphs may own any number of verified native lines.
 // All page rows are included, not just the selected targets. Geometry is
 // quantized identically to existing reviewed slots, never a filename key.
 export async function contextualPageDigest(section){
@@ -25,7 +26,7 @@ export function contextualSlotBinding(value,scope,state='owner-approved'){
  const {version,role,edition,page,rotation,unitSha,targetSha,pageSha,reviewSha,boxes,neighbors}=value;
  if(version!==2||value.state!==state||role!=='contextual'||rotation!==0||![edition,unitSha,targetSha,pageSha,reviewSha].every(hash)||
     owner&&![value.batchSha,value.approvalSha].every(hash)||!Number.isSafeInteger(page)||page<1||page>400||
-    !Array.isArray(boxes)||!boxes.length||boxes.length>8||!boxes.every(box)||!Array.isArray(neighbors)||neighbors.length!==2||
+    !Array.isArray(boxes)||!boxes.length||!boxes.every(box)||!Array.isArray(neighbors)||neighbors.length!==2||
     !neighbors.some(hash)||!neighbors.every(x=>x===null||hash(x))||!['fab:document-','litho:document-'].some(p=>scope===p+edition))return null;
  return {version,state,role,edition,page,rotation,unitSha,targetSha,pageSha,reviewSha,boxes:boxes.map(v=>v.slice()),neighbors:neighbors.slice(),
   ...(owner?{batchSha:value.batchSha,approvalSha:value.approvalSha}:{})};
@@ -115,7 +116,7 @@ function captureSeedSourcePage(doc,section){
  const records=[];
  function row(u){
   const text=data(u,'text'),orig=data(u,'orig'),boxes=data(u,'boxes');
-  if(typeof text!=='string'||text.length>2000||!dense(boxes)||!boxes.length||boxes.length>8)return null;
+  if(typeof text!=='string'||text.length>2000||!dense(boxes)||!boxes.length)return null;
   const b=boxes.map(x=>({ref:x,v:['x','y','w','h','noOverlay'].map(k=>Object.getOwnPropertyDescriptor(x,k))}));
   if(b.some(x=>x.v.some((d,i)=>i<4?!d||!own(d,'value'):d&&!own(d,'value'))))return null;
   const rect=b.map(x=>x.v.slice(0,4).map(d=>d.value));if(!rect.every(box))return null;

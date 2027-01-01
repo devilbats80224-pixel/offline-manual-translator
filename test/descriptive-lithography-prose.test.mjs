@@ -1,0 +1,44 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+import {conditionScreen} from '../src/whole-source-operational-screen.mjs';
+const cases=[
+ ['DUV photoresists cannot be used with i-line or g-line exposure tools, nor can i-line or g-line resist be used at 248nm.','DUV 光阻不可用於 i-line 或 g-line 曝光設備，i-line 或 g-line 光阻也不可用於 248nm。',['DUV 光阻可用於 i-line 或 g-line 曝光設備，i-line 或 g-line 光阻也不可用於 248nm。','DUV 光阻不可用於 i-line 或 g-line 曝光設備，i-line 或 g-line 光阻可用於 248nm。']],
+ ['Note that the GCA steppers both use a 5” reticle while the ASML uses a 6” reticle; sizes cannot be interchanged.','請注意，兩台 GCA 步進曝光機都使用 5” 光罩，而 ASML 使用 6” 光罩，尺寸不可互換。',['請注意，兩台 GCA 步進曝光機都使用 6” 光罩，而 ASML 使用 5” 光罩，尺寸不可互換。','GCA 與 ASML 都使用光罩，尺寸不可互換。']],
+ ['In a Focus Array test the layout is the same as in the exposure array, but each exposure has a different focus value while all die have the same dose value.','在焦點陣列測試中，配置與曝光陣列相同，但每次曝光具有不同焦點值，而所有晶粒的曝光劑量值相同。',['每次曝光具有相同焦點值，而所有晶粒的曝光劑量值相同。','每次曝光具有不同焦點值，而所有晶粒的曝光劑量值不同。']],
+ ['Note that the arrays shown follow the GCA protocol, while the ASML software works somewhat differently.','圖中的陣列遵循 GCA 規則，而 ASML 軟體運作略有不同。',['圖中的陣列遵循 ASML 規則，而 GCA 軟體運作略有不同。','圖中的陣列遵循 GCA 規則，而 ASML 軟體運作相同。']],
+ ['Proper use of metrology is very important and includes the use of optical microscopes, while for DUV processing the use of SEM inspection is required.','正確使用量測技術非常重要，其中包括光學顯微鏡；DUV 製程則需使用 SEM 檢查。',['正確使用量測技術非常重要，其中包括 SEM；DUV 製程則需使用光學顯微鏡檢查。','正確使用量測技術非常重要，其中包括光學顯微鏡；DUV 製程不需使用 SEM 檢查。']]
+];
+for(const [s,t,bads] of cases)test(s,()=>{assert.equal(conditionScreen(s,t),true);for(const bad of bads)assert.equal(conditionScreen(s,bad),false)});
+test('actual while of simultaneous action still requires temporal meaning',()=>assert.equal(conditionScreen('While cleaning the chamber, inspect the seals.','清潔腔室，檢查密封件。'),false));
+import packs from '../src/public-draft-result-pack.json' with {type:'json'};
+import{readRecoveredReviewedPreviewPage}from '../src/recovered-reviewed-preview.mjs';
+import{readEarlyBundledDraft,readBundledCompletedVisualFrame,readVerifiedInstalledVisualArchive}from '../src/reviewed-results-pack.mjs';
+test('both genuine Cornell pages recover complete native prose and retain the original 25-number array',async()=>{
+ const p=packs.find(x=>x.id==='asml-cornell-stepper-training'),prior=readEarlyBundledDraft({sha:p.rawSHA,bytes:p.rawBytes,recipe:p.recipe});
+ for(const[page,changed]of [[4,[2,4,5,7]],[13,[3,4,6]]]){
+  const q=readRecoveredReviewedPreviewPage(p,page);assert.ok(q);assert.ok(!q.body.unresolved.some(Boolean));assert.deepEqual(q.record.localCorrection.proof.changes.map(x=>x.ordinal),changed);assert.equal(q.record.localCorrection.proof.pixelsOutsideOwnersChanged,0);
+  assert.ok(q.body.lines.every((s,i)=>conditionScreen(s,q.body.result[i])));assert.equal(q.images.imageReview.graphicSourceUnknown,0);
+  if(page===4){assert.match(q.body.result[5],/光罩/);assert.match(q.body.result[4],/248nm/);}
+  else {assert.equal(q.body.result[4],'總結');assert.deepEqual(q.record.localCorrection.nativeSource.rawNumericLiterals,['0.85','0.86','0.87','0.88','0.89','0.94','0.93','0.92','0.91','0.90','0.95','0.96','0.97','0.98','0.99','1.04','1.03','1.02','1.01','1.00','1.05','1.06','1.07','1.08','1.09']);assert.match(q.body.result[6],/SEM 檢查/);}
+  const body=prior.body[page-1],image=prior.images[page-1],f=await readBundledCompletedVisualFrame(prior,page,{body,image,geometry:p.nativeSkeleton[page-1].view,current:()=>true});assert.ok(f?.current());assert.equal(f.afterSHA,q.record.afterSHA);assert.ok(readVerifiedInstalledVisualArchive(f,{page,body,image}));
+ }
+});
+import {contextualPageDigest,createContextualReviewEntry,verifyReviewedContextualSeedPageBindings,contextualReviewPack,admitContextualReviewPack} from '../src/private-contextual-reviewed-batch.mjs';
+test('actual authored nine-line Cornell paragraph and neighboring correct rows are reusable without fixed visual line-count limit',async()=>{
+ const p=packs.find(x=>x.id==='asml-cornell-stepper-training'),doc={fileDigest:p.rawSHA,sections:structuredClone(p.nativeSkeleton)},section=doc.sections[3],u=section.units[2],q=readRecoveredReviewedPreviewPage(p,4);
+ assert.ok(u.boxes.length>8);assert.ok(q);
+ const pageSha=await contextualPageDigest(section);assert.ok(pageSha,'one long authored row must not disable every correct page relation');
+ const sha=async s=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s))),x=>x.toString(16).padStart(2,'0')).join('');
+ const out=[];for(const i of [2,3]){const unit=section.units[i],scope='litho:document-'+p.rawSHA,e=await createContextualReviewEntry({scope,source:unit.orig,translation:q.body.result[i],association:{edition:p.rawSHA,page:4,rotation:0,pageSha,boxes:unit.boxes.map(b=>[b.x,b.y,b.w,b.h]),neighbors:[await sha(section.units[i-1].text),await sha(section.units[i+1].text)]}});assert.ok(e);const a=e.association;out.push({scope,edition:p.rawSHA,page:4,unitSha:a.unitSha,targetSha:a.targetSha,pageSha:a.pageSha,reviewSha:a.reviewSha,translation:e.translation});const pack=await contextualReviewPack([e]);assert.ok(pack);assert.equal((await admitContextualReviewPack({raw:JSON.stringify(pack),existing:[],confirm:()=>true})).length,1);}
+ assert.equal((await verifyReviewedContextualSeedPageBindings(out,{doc,section})).size,2);
+ u.boxes[8].x+=1;assert.equal((await verifyReviewedContextualSeedPageBindings(out,{doc,section})).size,0);
+});
+import {acceptedReviewedContextualSeedsForPage,readAcceptedPageAssociation} from '../src/reviewed-accepted-page-associations.mjs';
+test('the actual corrected lithography archive provides native scoped seed readback, not a fab-scope or clipped fragment',async()=>{
+ const p=packs.find(x=>x.id==='asml-cornell-stepper-training'),doc={fileDigest:p.rawSHA,sections:p.nativeSkeleton};
+ for(const page of [4,13]){const section=doc.sections[page-1],q=readRecoveredReviewedPreviewPage(p,page),rows=acceptedReviewedContextualSeedsForPage(p.rawSHA,page);
+  assert.ok(rows.length>=6&&rows.every(x=>x.scope==='litho:document-'+p.rawSHA));const linked=await verifyReviewedContextualSeedPageBindings(rows,{doc,section});assert.equal(linked.size,rows.length);
+  assert.ok([...linked].some(([u])=>u.boxes.length>8));
+  for(const [u,row]of linked)assert.equal(readAcceptedPageAssociation({edition:p.rawSHA,page,kind:'body',source:u.orig}).translation,row.translation);
+  if(page===13){assert.equal(readAcceptedPageAssociation({edition:p.rawSHA,page,kind:'body',source:q.body.lines[6]}),null);assert.equal(readAcceptedPageAssociation({edition:p.rawSHA,page,kind:'body-group',source:'These skills will be important, and'}),null);}
+ }
+});

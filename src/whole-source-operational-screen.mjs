@@ -516,6 +516,24 @@ function exactNaturalOperationalRoles(source,target){
 }
 // Ordinary descriptive capability and natural condition clauses are not
 // imperative prohibitions. Match the stated limit and corresponding object.
+// Source-scoped lithography contrast and coordinated incompatibility.
+ // A contrast is not a requirement for simultaneous operation. A second
+ // coordinated "nor can" is a real second prohibition, not a redundant glyph.
+function descriptiveLithographyRoles(source,target){
+ let temporal=0,polarity=0,invalid=false;
+ const pair=(en,zh,kind)=>{if(!en.test(source))return;if(!zh.test(target)){invalid=true;return;}if(kind==='contrast')temporal++;else polarity++;};
+ pair(/\bDUV photoresists cannot be used with i-line or g-line exposure tools, nor can i-line or g-line resist be used at 248nm\b/iu,
+ /DUV\s*光阻(?:不可|不得|禁止)用於\s*i-line\s*(?:或|及)\s*g-line\s*曝光設備[，,；;]\s*i-line\s*(?:或|及)\s*g-line\s*光阻(?:也|亦)?(?:不可|不得|禁止)用於\s*248\s*nm/u,'polarity');
+ pair(/\bGCA steppers both use a 5[”"] reticle while the ASML uses a 6[”"] reticle/iu,
+ /GCA\s*步進曝光機(?:都|皆|均)使用\s*5\s*[”"吋]\s*光罩[，,；;]\s*(?:而|相較之下|但)\s*ASML\s*使用\s*6\s*[”"吋]\s*光罩/u,'contrast');
+ pair(/\beach exposure has a different focus value while all die have the same dose value/iu,
+ /每次曝光(?:具有|使用|採用|對應)(?:不同|各異)(?:的)?(?:焦點|對焦)值[，,；;]\s*(?:而|但)所有晶粒(?:的)?(?:曝光)?劑量值(?:均|皆|都)?相同/u,'contrast');
+ pair(/\barrays shown follow the GCA protocol, while the ASML software works somewhat differently/iu,
+ /(?:所示|圖中)(?:的)?陣列(?:遵循|依照|採用)\s*GCA\s*(?:規則|協定|程序)[，,；;]\s*(?:而|但)\s*ASML\s*軟體(?:運作|操作)(?:略有|稍有|稍微)不同/u,'contrast');
+ pair(/\buse of optical microscopes, while for DUV processing the use of SEM inspection is required/iu,
+ /(?:使用|包括|包含)\s*光學顯微鏡[^。；;]*[，,；;]\s*(?:而)?\s*DUV\s*製程(?:則)?(?:需|須|必須)(?:要)?使用\s*SEM\s*檢查/u,'contrast');
+ return {temporal,polarity,invalid};
+}
 function descriptiveProseRoles(source,target){
  let polarity=0,conditional=0,preference=0,invalid=false;
  const role=(en,zh)=>{if(en.test(source)){if(zh.test(target))polarity++;else invalid=true;}};
@@ -595,8 +613,8 @@ export function conditionScreen(source,target,adjacent=null){
   const clause=target.split(/[，,。；;!?！？]/u,1)[0];
   if(!/(?:如|若|如果|倘若|假如)\s*(?:有|可|能|取得|備有|能夠取得|現場有|現場備有)/u.test(clause)||/(?:有需要|必要|需求)/u.test(clause))return false;
  }
- const prose=descriptiveProseRoles(source,target);if(prose.invalid)return false;
- const sourceCount=operationalPolarity(source,false)+prose.polarity-prose.preference+fit+ceased-preference-absentBarcode+noConditioning+eliminatedUse+natural.polarity+inactive+unreachable+exactNatural.polarity,targetCount=operationalPolarity(target,true)+aliases+orientation.alias;
+ const prose=descriptiveProseRoles(source,target),lithography=descriptiveLithographyRoles(source,target);if(prose.invalid||lithography.invalid)return false;
+ const sourceCount=operationalPolarity(source,false)+lithography.polarity+prose.polarity-prose.preference+fit+ceased-preference-absentBarcode+noConditioning+eliminatedUse+natural.polarity+inactive+unreachable+exactNatural.polarity,targetCount=operationalPolarity(target,true)+aliases+orientation.alias;
  const completedWhen=Math.max(completedWhenAfterCondition(source,target)+completedUiWhenCondition(source,target),exactCompletedOperationPrefix(source,target))+exactParallelTwistPull(source,target);
  const markerWidth=necessaryMarkerWidthCondition(source,target);
  // The exact marker-width role was already separately specified. A generic
@@ -608,7 +626,7 @@ export function conditionScreen(source,target,adjacent=null){
  const pumpInquiry=printedPumpStatusInquiry(source,target);if(pumpInquiry<0)return false;
  const navigationInquiry=navigationStepVerificationInquiry(source,target,adjacent);if(navigationInquiry<0)return false;
  const inquiryIf=Math.max(verificationQuestionIfCount(source,target),pumpInquiry,navigationInquiry)+operationalChoiceIfCount(source,target);
- const otherExact=JSON.stringify(directionRoles(source,false))===JSON.stringify(directionRoles(target,true))&&conditions.every(([en,zh],i)=>[...source.matchAll(en)].length-(i===conditions.length-1?preference+orientation.count+absentBarcode+prose.preference:0)-(i===6?Math.max(completedWhen,natural.temporal,exactNatural.temporal):0)<=[...target.matchAll(zh)].length+(i===0?exactSequentialBeforeCount(source,target)+exactNatural.before:i===1?exactNatural.after:i===2?exactNegativeUntilBeforeCount(source,target):i===5?necessaryWidth+inquiryIf+natural.conditional+exactNatural.conditional+prose.conditional:0))&&
+ const otherExact=JSON.stringify(directionRoles(source,false))===JSON.stringify(directionRoles(target,true))&&conditions.every(([en,zh],i)=>[...source.matchAll(en)].length-(i===conditions.length-1?preference+orientation.count+absentBarcode+prose.preference:0)-(i===6?Math.max(completedWhen,natural.temporal,exactNatural.temporal)+lithography.temporal:0)<=[...target.matchAll(zh)].length+(i===0?exactSequentialBeforeCount(source,target)+exactNatural.before:i===1?exactNatural.after:i===2?exactNegativeUntilBeforeCount(source,target):i===5?necessaryWidth+inquiryIf+natural.conditional+exactNatural.conditional+prose.conditional:0))&&
  !(/\bbefore\b/iu.test(source)&&!/\bafter\b/iu.test(source)&&/之後|以後/u.test(target))&&
  !(/\bafter\b/iu.test(source)&&!/\bbefore\b/iu.test(source)&&/之前|以前/u.test(target));
  if(!otherExact)return false;
