@@ -1,3 +1,4 @@
+import {geometryFitSizes} from './geometry-fit-sizes.mjs';
 import wordmarkCatalog from './raster-wordmark-allowlist.json' with {type:'json'};
 import canonicalManifest from './public-manual-source-manifest.json' with {type:'json'};
 // Geometric review facts only: no photo bytes, recognized words, or manuals.
@@ -70,13 +71,13 @@ const goodBox=box=>Array.isArray(box)&&box.length===4&&box.every(Number.isFinite
 const overlaps=(a,c)=>Math.min(a[2],c[2])-Math.max(a[0],c[0])>1e-7&&Math.min(a[3],c[3])-Math.max(a[1],c[1])>1e-7;
 function validWordmarkRecord(r){
  if(!r||!Number.isSafeInteger(r.width)||!Number.isSafeInteger(r.height)||
-    Math.min(r.width,r.height)<12||r.width*r.height>350000||!digest.test(r.digest)||
+    r.width<=0||r.height<=0||!Number.isSafeInteger(r.width*r.height)||!digest.test(r.digest)||
     typeof r.source!=='string'||!r.source.trim()||!Array.isArray(r.protected)||!r.protected.length||
     !Array.isArray(r.strips)||r.strips.length!==wordmarkRoles.length)return false;
  const isLocal=b=>goodBox(b)&&b.every(Number.isInteger)&&b[0]>=0&&b[1]>=0&&b[2]<=r.width&&b[3]<=r.height;
  return r.protected.every(isLocal)&&r.strips.every((v,i)=>v?.role===wordmarkRoles[i]&&isLocal(v.region)&&
-   typeof v.text==='string'&&v.text.length<=100&&!/[\r\n]/u.test(v.text)&&/\p{Script=Han}/u.test(v.text)&&
-   /^#[a-f0-9]{6}$/u.test(v.ink)&&Number.isFinite(v.fraction)&&v.fraction>=.2&&v.fraction<=.9&&
+   typeof v.text==='string'&&v.text.length>0&&!/[\r\n]/u.test(v.text)&&/\p{Script=Han}/u.test(v.text)&&
+   /^#[a-f0-9]{6}$/u.test(v.ink)&&Number.isFinite(v.fraction)&&v.fraction>0&&
    !r.protected.some(b=>overlaps(b,v.region))&&!r.strips.slice(0,i).some(b=>overlaps(b.region,v.region)));
 }
 export function isRasterWordmarkSize(w,h,catalog=wordmarkCatalog){
@@ -91,10 +92,10 @@ export function verifiedRasterWordmark({asset,anchor,occupied=[],catalog=wordmar
  const record=reviewedRasterWordmarkAsset(asset,catalog);
  if(!record||!goodBox(anchor)||!Array.isArray(occupied)||occupied.some(b=>!goodBox(b)))return null;
  const [l,b,r,t]=anchor,w=r-l,h=t-b,sx=w/record.width,sy=h/record.height;
- if(w<115||w>480||Math.abs(sx/sy-1)>.03)return null;
+ if(!Number.isFinite(sx)||!Number.isFinite(sy)||sx<=0||sy<=0||Math.abs(sx/sy-1)>.03)return null;
  const out=record.strips.map(({region:[x0,y0,x1,y1],text,ink,fraction})=>{
    const box=[l+x0*sx,t-y1*sy,l+x1*sx,t-y0*sy];
-   return {box,labels:[{text,ink,y:(box[1]+box[3])/2,size:Math.min(18,(box[3]-box[1])*fraction),minSize:6}]};
+   return {box,labels:[{text,ink,y:(box[1]+box[3])/2,size:(box[3]-box[1])*fraction,minSize:6}]};
  });
  return out.some(({box})=>occupied.some(q=>overlaps(q,box)))?null:out;
 }
@@ -142,15 +143,15 @@ export function fitRasterWordmark(tiles,measure){
  const plan=tiles.map(({box,labels})=>{
    if(!goodBox(box)||labels?.length!==1)return null;
    const [l,b,r,t]=box,[{text,y,ink,size,minSize}]=labels;
-   const half=(r-l)/2-.7;
-   if(![size,minSize,y].every(Number.isFinite)||minSize<6||size<minSize||half<=0)return null;
-   for(let i=0;i<=Math.ceil((size-minSize)*4);i++){
-     const pointSize=Math.max(minSize,size-i*.25),m=measure(text,pointSize);
+   const half=(r-l)/2-Math.min(.7,(r-l)*.02),verticalInset=Math.min(.55,(t-b)*.02);
+   if(![size,y].every(Number.isFinite)||size<=0||half<=0)return null;
+   for(const pointSize of geometryFitSizes(size,{preferred:minSize,step:Math.max(.25,size/64),coordinateExtent:Math.max(r-l,t-b)})){
+     const m=measure(text,pointSize);
      if(!m||![m.width,m.left,m.right,m.ascent,m.descent].every(Number.isFinite)||
        Math.max(m.left,m.right,m.ascent,m.descent)<=0||m.width<=0||m.ascent+m.descent<=0)continue;
      const baseline=y+(m.descent-m.ascent)/2;
      if(m.width<=2*half&&m.left<=half&&m.right<=half&&
-        m.ascent<=t-baseline-.55&&m.descent<=baseline-b-.55)
+        m.ascent<=t-baseline-verticalInset&&m.descent<=baseline-b-verticalInset)
        return {box,text,ink,y:baseline,size:pointSize};
    }
    return null;

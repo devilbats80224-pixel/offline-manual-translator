@@ -43,25 +43,25 @@ test('a normal detached small dot aligned over its own stem still permits repain
   assert.deepEqual(review.ocrFlatLabelBackdrop(...sample(letter)),{background:[249,248,240],ink:[30,40,150]});
 });
 
-test('exact verified bilingual label fits first, otherwise only canonical compact artwork may fit',()=>{
+test('exact verified bilingual label fits first; only canonical compact artwork may abbreviate, otherwise continue measured full target',()=>{
  const full='晶圓（WAFER）';
  const measure=(text,size)=>text.length*size;
  assert.deepEqual(review.fitFlatOcrLabel({source:'WAFER',translation:full,w:100,h:12},measure),{text:full,size:10,compact:false});
  assert.deepEqual(review.fitFlatOcrLabel({source:'WAFER',translation:full,w:20,h:12},measure),{text:'晶圓',size:9,compact:true});
- for(const [source,translation] of [['FOCUS','對焦（FOCUS）'],['WAFER','其他（WAFER）'],['WAFER 2','晶圓（WAFER）'],['MiraWIPE®','高纖無塵布（MiraWIPE®）']])
-  assert.equal(review.fitFlatOcrLabel({source,translation,w:20,h:12},measure),null);
- assert.equal(review.fitFlatOcrLabel({source:'WAFER',translation:full,w:20,h:7},measure),null);
+ for(const [source,translation] of [['FOCUS','對焦（FOCUS）'],['WAFER','其他（WAFER）'],['WAFER 2','晶圓（WAFER）'],['MiraWIPE®','高纖無塵布（MiraWIPE®）']]){const fullFit=review.fitFlatOcrLabel({source,translation,w:20,h:12},measure);assert.equal(fullFit?.text,translation);assert.equal(fullFit.compact,false);assert.ok(fullFit.size<6);}
+ const short=review.fitFlatOcrLabel({source:'WAFER',translation:full,w:20,h:7},measure);assert.ok(short&&short.size<6);
  assert.equal(review.fitFlatOcrLabel({source:'WAFER',translation:full,w:20,h:12},()=>NaN),null);
  assert.equal(review.fitFlatOcrLabel({source:'WAFER',translation:full,w:20,h:12},(text,size)=>text===full?NaN:text.length*size),null);
 });
 
-test('minimal balanced height expansion proves exactly white source bands without widening the readable floor',()=>{
+test('balanced height preference proposes only a source-owned expansion; actual new white bands remain required',()=>{
  const box=[10,10,29,13.6],figure=[0,0,50,50],frame=review.smallFlatLabelFrame({box,figure,source:'WAFER',translation:'晶圓（WAFER）',protectedBoxes:[]});
  assert.ok(frame);assert.deepEqual(frame.base,[8.4,8.4,30.6,15.2]);
  assert.ok(Math.abs(frame.rect[3]-frame.rect[1]-8)<1e-8);
  assert.deepEqual([frame.rect[0],frame.rect[2]],[frame.base[0],frame.base[2]]);
- for(const args of [{translation:'別的（WAFER）'},{source:'FOCUS',translation:'對焦（FOCUS）'},{box:[10,10,29,11]},{figure:[9,0,50,50]},{protectedBoxes:[[9,7,11,8.3]]},{protectedBoxes:[[NaN,0,1,1]]}])
+ for(const args of [{translation:'別的（WAFER）'},{source:'FOCUS',translation:'對焦（FOCUS）'},{figure:[9,0,50,50]},{protectedBoxes:[[9,7,11,8.3]]},{protectedBoxes:[[NaN,0,1,1]]}])
   assert.equal(review.smallFlatLabelFrame({box,figure,source:'WAFER',translation:'晶圓（WAFER）',protectedBoxes:[],...args}),null);
+ const small=review.smallFlatLabelFrame({box:[10,10,29,11],figure,source:'WAFER',translation:'晶圓（WAFER）',protectedBoxes:[]});assert.ok(small);assert.equal(small.rect[3]-small.rect[1],8);
  const data=new Uint8ClampedArray(24*24*4).fill(255);
  const args={pixels:data,width:24,height:24,inner:[0,3,24,21]};
  data[(10*24+10)*4]=0; // original OCR footprint ink

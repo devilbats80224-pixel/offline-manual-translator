@@ -1,3 +1,4 @@
+import {geometryFitSizes} from './geometry-fit-sizes.mjs';
 import {reviewedFixedBytes} from './native-reviewed-fixed-bytes.mjs';
 import {compactVerifiedEquipmentLabel} from './verified-equipment-lexical-labels.mjs';
 const tightMasks=new WeakMap(),tightCompositions=new WeakMap(),retainedGraphicSupport=new WeakMap();
@@ -44,12 +45,11 @@ export function inspectIntermediateFlatLabelBackdrop(pixels,w,h,note=()=>{}){
 function flatBackdrop(pixels,w,h,ratio,note,complete=false){
  const fail=reason=>{note(reason);return null;};
  const margin=Math.ceil(3*ratio);
- if(!Number.isSafeInteger(w)||!Number.isSafeInteger(h)||w<Math.ceil(14*ratio)||h<Math.ceil(12*ratio)||
-   w*h>350000||pixels?.length!==4*w*h)return fail('dimensions');
+ if(!Number.isSafeInteger(w)||!Number.isSafeInteger(h)||w<=2*margin||h<=2*margin||!Number.isSafeInteger(w*h)||pixels?.length!==4*w*h)return fail('dimensions');
  const background=[pixels[0],pixels[1],pixels[2]];
  if(Math.min(...background)<222)return fail('dark-background');
  let ink=null, darkest=Infinity, marked=0,edge=false;
- const rows=new Uint16Array(h),cols=new Uint16Array(w);
+ const rows=new Uint32Array(h),cols=new Uint32Array(w);
  for(let y=0,i=0;y<h;y++)for(let x=0;x<w;x++,i+=4){
    if(pixels[i+3]!==255)return fail('alpha');
    const dr=background[0]-pixels[i],dg=background[1]-pixels[i+1],db=background[2]-pixels[i+2];
@@ -170,7 +170,7 @@ export function proveOwnedTightGraphicMask({pixels,width,height,frame,source,wor
  }
  if(words.length&&wordInk.some(v=>!v))return held('word-ink-unresolved');
  if(!words.length){
-  const rows=new Uint16Array(h),cols=new Uint16Array(w);for(let j=0;j<mask.length;j++)if(mask[j]){rows[Math.floor(j/w)]++;cols[j%w]++;}
+  const rows=new Uint32Array(h),cols=new Uint32Array(w);for(let j=0;j<mask.length;j++)if(mask[j]){rows[Math.floor(j/w)]++;cols[j%w]++;}
   if(count>w*h*.54||rows.some(n=>n>w*.82)||cols.some(n=>n>h*.9))return held('ink-density-or-contrast');
   const gray=new Uint8ClampedArray(original.length);for(let i=0;i<gray.length;i+=4){const c=255-Math.abs(original[i+ch]-background[ch]);gray[i]=gray[i+1]=gray[i+2]=c;gray[i+3]=255;}
   if(hasDetachedNonLetter(gray,w,h,0,255,contrast))return held('detached-ink');
@@ -437,7 +437,7 @@ function largestAvailableGraphicRect(available,w,h){
 
 // Measure actual glyph extents and available space; preserve every source
 // character of the Chinese reading, breaking only at a legal text boundary.
-export function fitTightGraphicTarget(text,w,h,measure,maxSize=h*2){
+export function fitTightGraphicTarget(text,w,h,measure,maxSize){
  if(typeof text!=='string'||!text||!Number.isFinite(w)||!Number.isFinite(h)||w<=0||h<=0||typeof measure!=='function')return null;
  const segments=text.match(/\p{Script=Han}|\s+|[^\p{Script=Han}\s]+/gu);if(!segments||segments.join('')!==text)return null;
  const attempt=size=>{const lines=[];let value='';
@@ -447,7 +447,16 @@ export function fitTightGraphicTarget(text,w,h,measure,maxSize=h*2){
   const total=lines.reduce((n,m)=>n+m.ascent+m.descent,0);if(!lines.length||total>h)return null;
   const gap=(h-total)/(lines.length+1);let y=gap;return {size,lines:lines.map(m=>{const x=(w-m.left-m.right)/2+m.left,baseline=y+m.ascent;y+=m.ascent+m.descent+gap;return {text:m.text,x,y:baseline};})};
  };
- let low=0,high=Math.min(h*2,maxSize),best=null;for(let i=0;i<30;i++){const mid=(low+high)/2,r=attempt(mid);if(r){best=r;low=mid;}else high=mid;}
+ // An explicit maxSize belongs to a caller's one chosen candidate, not a
+ // global font cap. Otherwise bound the fit by real glyph geometry, growing
+ // the measured test size until the owner's available region cannot fit it.
+ let low=0,high=Number.isFinite(maxSize)&&maxSize>0?maxSize:h,best=null,at=attempt(high);
+ if(at&&maxSize!==undefined)return at;
+ if(at){best=at;low=high;for(;;){const next=high*2;if(!Number.isFinite(next)||next<=high)return best;high=next;at=attempt(high);if(!at)break;
+   if(JSON.stringify(at.lines)===JSON.stringify(best.lines))return best;
+   best=at;low=high;
+ }}
+ for(let i=0;i<30;i++){const mid=(low+high)/2,r=attempt(mid);if(r){best=r;low=mid;}else high=mid;}
  return best;
 }
 
@@ -458,7 +467,7 @@ export function composeOwnedTightGraphicTarget({host,translation,createCanvas,cu
  let glyph,tile;
  try{
   const {w:rw,h:rh,original:origin,mask,background,ink,available,replacement}=host??{};
-  if(!Number.isSafeInteger(rw)||!Number.isSafeInteger(rh)||rw<1||rh<1||rw*rh>350000||!(origin instanceof Uint8ClampedArray)||origin.length!==rw*rh*4||!(mask instanceof Uint8Array)||mask.length!==rw*rh||!Array.isArray(background)||background.length!==3||!Array.isArray(ink)||ink.length!==3||[...background,...ink].some(v=>!Number.isInteger(v)||v<0||v>255)||typeof translation!=='string'||!translation||typeof createCanvas!=='function'||typeof current!=='function')return null;
+  if(!Number.isSafeInteger(rw)||!Number.isSafeInteger(rh)||rw<1||rh<1||!Number.isSafeInteger(rw*rh)||!(origin instanceof Uint8ClampedArray)||origin.length!==rw*rh*4||!(mask instanceof Uint8Array)||mask.length!==rw*rh||!Array.isArray(background)||background.length!==3||!Array.isArray(ink)||ink.length!==3||[...background,...ink].some(v=>!Number.isInteger(v)||v<0||v>255)||typeof translation!=='string'||!translation||typeof createCanvas!=='function'||typeof current!=='function')return null;
   const varied=host.mode==='varied',paperWordFit=varied&&host.paperWordFit===true;
   if(varied&&(!(available instanceof Uint8Array)||available.length!==rw*rh||!(replacement instanceof Uint8ClampedArray)||replacement.length!==origin.length||mask.some((v,i)=>v&&!available[i])))return null;
   const owned=mask.slice(),original=origin.slice(),bg=background.slice(),originalInk=ink.slice(),fg=disabledControl?ink.map((v,i)=>Math.round(v*.55+bg[i]*.45)):ink.slice(),allowed=varied?available.slice():null,clean=varied?replacement.slice():null;
@@ -475,11 +484,11 @@ export function composeOwnedTightGraphicTarget({host,translation,createCanvas,cu
   // using its actual glyph alpha support (including anti-alias). This avoids
   // collapsing each word to specks merely because one occupied cell crosses
   // the center. No proposed alpha pixel may cover unowned artwork.
-  const tryShift=fit=>{if(!fit||!allowed)return null;
+  let shiftVisible=true;const tryShift=fit=>{if(!fit||!allowed)return null;
     g.clearRect(0,0,glyph.width,glyph.height);g.font=fit.size+'px '+family;g.fillStyle='rgb('+fg.join(',')+')';g.textAlign='left';g.textBaseline='alphabetic';for(const line of fit.lines)g.fillText(line.text,line.x+1,line.y+1);
     const p=g.getImageData(0,0,glyph.width,glyph.height).data,points=[];let l=Infinity,t=Infinity,r=-1,b=-1,strong=0;
     for(let y=0;y<glyph.height;y++)for(let x=0;x<glyph.width;x++){const a=p[(y*glyph.width+x)*4+3];if(!a)continue;points.push([x-1,y-1]);l=Math.min(l,x-1);t=Math.min(t,y-1);r=Math.max(r,x-1);b=Math.max(b,y-1);if(a>=153)strong++;}
-    if(!points.length||!strong)return null;let best=null,score=Infinity;
+    if(!points.length||!strong){shiftVisible=false;return null;}let best=null,score=Infinity;
     for(let dy=-t;dy<=rh-1-b;dy++)for(let dx=-l;dx<=rw-1-r;dx++){
       const distance=dx*dx+dy*dy;if(distance>=score||!points.every(([x,y])=>allowed[(y+dy)*rw+x+dx]))continue;score=distance;best={dx,dy};
     }
@@ -488,8 +497,8 @@ export function composeOwnedTightGraphicTarget({host,translation,createCanvas,cu
 
   let region={x:0,y:0,w:rw,h:rh},fit=place(region),drawn=fit&&render(fit);
   if(paperWordFit&&!drawn&&fit){
-    const natural=fit.size,minVisible=Math.max(4,natural*.5);let best=null;
-    for(let size=natural;size>=minVisible;size-=Math.max(.5,natural/24)){const q=place(region,size),m=tryShift(q);if(m){best=m;break;}}
+    const natural=fit.size;let best=null;
+    for(const size of geometryFitSizes(natural,{preferred:natural*.5,step:Math.max(.5,natural/24),coordinateExtent:Math.max(rw,rh)})){const q=place(region,size),m=tryShift(q);if(m){best=m;break;}if(!shiftVisible)break;}
     if(best){fit=best;drawn=render(fit);}
   }
   if(varied&&!drawn){const q=largestAvailableGraphicRect(allowed,rw,rh);if(q){region=q;fit=place(region);drawn=fit&&render(fit);}}
@@ -517,24 +526,30 @@ export function composeOwnedTightGraphicTarget({host,translation,createCanvas,cu
 // Geometry, source-pixel and output ownership proofs remain caller gates.
 export function fitFlatOcrLabel({source,translation,nativePageLines,w,h},measure){
  if(typeof source!=='string'||typeof translation!=='string'||!Number.isFinite(w)||!Number.isFinite(h)||
-    w<14||w>165||h<8||h>28||typeof measure!=='function')return null;
- const fit=(text,compact)=>{
-  for(let size=Math.min(13,h-2);size>=6;size-=.5){
-   const width=measure(text,size);
+    w<=0||h<=0||typeof measure!=='function')return null;
+ const nominal=h-Math.min(2,h*.2),available=w-Math.min(2,w*.25),preferred=Math.min(6,nominal),step=Math.max(.5,nominal/64);
+ const fit=(text,compact,small=false)=>{
+  for(const size of geometryFitSizes(nominal,{preferred,step,coordinateExtent:Math.max(w,h)})){
+   if(!small&&size<preferred)break;if(small&&size>=preferred)continue;
+   const m=measure(text,size),width=typeof m==='number'?m:m?.width;
    if(!Number.isFinite(width)||width<=0)return undefined;
-   if(width<=w-2)return {text,size,compact};
+   if(typeof m!=='number'){if(![m.left,m.right,m.ascent,m.descent].every(Number.isFinite)||m.left+m.right<=0||m.ascent+m.descent<=0)return undefined;const yh=(h-Math.min(2,h*.25))/2;if(m.left>available/2||m.right>available/2||m.ascent>yh||m.descent>yh)continue;}
+   if(width<=available)return {text,size,compact};
   }
   return null;
  };
- const full=fit(translation,false);
- if(full===undefined)return null;
- if(full)return full;
- const compact=compactVerifiedEquipmentLabel(source,translation,nativePageLines);
- return compact&&compact!==translation?fit(compact,true)??null:null;
+ const full=fit(translation,false);if(full===undefined)return null;if(full)return full;
+ const compact=compactVerifiedEquipmentLabel(source,translation,nativePageLines),abbreviated=compact&&compact!==translation?fit(compact,true):null;
+ if(abbreviated===undefined)return null;if(abbreviated)return abbreviated;
+ // Below the old editorial preference, keep measuring the complete reading;
+ // do not reject a real geometry-fit solely because its font is smaller.
+ const smaller=fit(translation,false,true);if(smaller===undefined)return null;
+ return smaller??(compact&&compact!==translation?fit(compact,true,true)??null:null);
 }
 
-// Physical size is never relaxed: admit the smallest balanced expansion to
-// exactly the existing height floor, and only a verified compact noun.
+// A short verified compact noun may propose a balanced expansion toward
+// the ordinary editing height preference; exact source ownership and white
+// extension proof still gate the resulting region.
 // This is a geometric candidate, not permission to erase a source pixel.
 export function smallFlatLabelFrame({box,figure,source,translation,nativePageLines,protectedBoxes}){
  const data=(a,i)=>{const d=Object.getOwnPropertyDescriptor(a,String(i));return d&&Object.hasOwn(d,'value')?d.value:undefined;};
@@ -543,10 +558,10 @@ export function smallFlatLabelFrame({box,figure,source,translation,nativePageLin
     !Array.from({length:protectedBoxes.length},(_,i)=>data(protectedBoxes,i)).every(valid)||
     typeof source!=='string'||typeof translation!=='string'||!compactVerifiedEquipmentLabel(source,translation,nativePageLines))return null;
  const [l,b,r,t]=box,pad=1.6,base=[l-pad,b-pad,r+pad,t+pad],w=base[2]-base[0],h=base[3]-base[1];
- if(w<14||w>165||h<6||h>=8)return null;
+ if(w<=0||h<=0||h>=8)return null;
  const middle=(b+t)/2,rect=[base[0],middle-4,base[2],middle+4];
- // Limit to exact source owner. No growth horizontally and no growth above
- // the old minimum; every other proved owner remains a hard exclusion.
+ // Limit to exact source owner, with no horizontal growth; every other
+ // proved owner remains a hard exclusion.
  if(rect.some((v,i)=>i<2?v<figure[i]:v>figure[i])||
     protectedBoxes.some(q=>Math.min(q[2],rect[2])>Math.max(q[0],rect[0])&&Math.min(q[3],rect[3])>Math.max(q[1],rect[1])))return null;
  return {base,rect};
@@ -558,7 +573,7 @@ export function smallFlatLabelFrame({box,figure,source,translation,nativePageLin
 // proofs remain independent mandatory checks.
 export function exactWhiteFlatExtension({pixels,width,height,inner}){
  if(!Number.isSafeInteger(width)||!Number.isSafeInteger(height)||width<1||height<1||
-    width*height>350000||pixels?.length!==4*width*height||!Array.isArray(inner)||inner.length!==4||
+    !Number.isSafeInteger(width*height)||pixels?.length!==4*width*height||!Array.isArray(inner)||inner.length!==4||
     !inner.every(Number.isSafeInteger))return false;
  const [l,t,r,b]=inner;
  if(l<0||t<0||r>width||b>height||r<=l||b<=t||l===0&&t===0&&r===width&&b===height)return false;

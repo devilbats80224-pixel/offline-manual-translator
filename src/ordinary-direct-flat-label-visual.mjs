@@ -1,3 +1,4 @@
+import {geometryFitSizes} from './geometry-fit-sizes.mjs';
 // Source-bound local visual replacement of a reviewed, flat label only.
 // Opaque photos, colored text over image details, unknown owner and other
 // raster pixels never acquire placement or Save authority through this route.
@@ -76,14 +77,15 @@ export async function prepareOrdinaryDirectFlatLabels({source,edition,page,place
     if(!same(a.data,prior.data)){note('foreign-current');continue;}
     const backdrop=ordinaryFlatLabelBackdrop(a.data,w,h);if(!backdrop){note('non-flat-current-'+l.ordinal);continue;}
     const canvas=createCanvas(w,h);made.push(canvas);const g=canvas.getContext('2d',{willReadFrequently:true}),lines=l.target.split('\n');
-    let size=Math.min(16,Math.floor(h/(lines.length*1.06))),mask;
-    for(;size>=8;size--){
+    let mask;const nominal=h/lines.length,step=Math.max(1,nominal/64);
+    for(const size of geometryFitSizes(nominal,{preferred:8,step,coordinateExtent:Math.max(w,h)})){
       g.clearRect(0,0,w,h);g.font=size+'px '+font;g.textAlign='center';g.textBaseline='alphabetic';g.fillStyle='#000';
-      if(lines.some(line=>g.measureText(line).width>w-3))continue;
-      for(const [i,line]of lines.entries()){const m=g.measureText(line),base=h*(i+.5)/lines.length+(m.actualBoundingBoxAscent-m.actualBoundingBoxDescent)/2;g.fillText(line,w/2,base);}
-      const candidate=g.getImageData(0,0,w,h).data;let clipped=false,count=0;
-      for(let k=3;k<candidate.length;k+=4)if(candidate[k]){count++;const xx=(k-3)/4%w,yy=Math.floor((k-3)/4/w);if(xx===0||xx===w-1||yy===0||yy===h-1)clipped=true;}
-      if(!clipped&&count>=12){mask=candidate;break;}
+      const metrics=lines.map(line=>g.measureText(line)),band=h/lines.length;
+      if(metrics.some(m=>![m.width,m.actualBoundingBoxLeft,m.actualBoundingBoxRight,m.actualBoundingBoxAscent,m.actualBoundingBoxDescent].every(Number.isFinite)||m.width<=0||m.actualBoundingBoxLeft+m.actualBoundingBoxRight<=0||m.actualBoundingBoxAscent+m.actualBoundingBoxDescent<=0||m.actualBoundingBoxLeft>=w/2||m.actualBoundingBoxRight>=w/2||m.actualBoundingBoxAscent+m.actualBoundingBoxDescent>=band))continue;
+      for(const [i,line]of lines.entries()){const m=metrics[i],base=h*(i+.5)/lines.length+(m.actualBoundingBoxAscent-m.actualBoundingBoxDescent)/2;g.fillText(line,w/2,base);}
+      const candidate=g.getImageData(0,0,w,h).data;let clipped=false,count=0;const visible=Array(lines.length).fill(false);
+      for(let k=3;k<candidate.length;k+=4)if(candidate[k]){count++;const xx=(k-3)/4%w,yy=Math.floor((k-3)/4/w);visible[Math.min(lines.length-1,Math.floor(yy/band))]=true;if(xx===0||xx===w-1||yy===0||yy===h-1)clipped=true;}
+      if(!clipped&&count>=12&&visible.every(Boolean)){mask=candidate;break;}
     }
     if(!mask||!current()){note('target-fit-'+l.ordinal);continue;}
     const out=host.createImageData(w,h);

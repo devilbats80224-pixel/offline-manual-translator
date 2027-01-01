@@ -1,3 +1,4 @@
+import {geometryFitSizes} from './geometry-fit-sizes.mjs';
 // Readable nearby translation for a verified, tilted or crowded image label.
 // Does not grant paint/Save approval. Preserve the entire physical photo and
 // its actual chemical/serial/numeric markings; only use blank adjacent paper.
@@ -6,39 +7,53 @@ const validRect=(r,w,h)=>Array.isArray(r)&&r.length===4&&r.every(Number.isIntege
 const overlap=(a,b)=>a[0]<b[2]&&a[2]>b[0]&&a[1]<b[3]&&a[3]>b[1];
 const digest=x=>typeof x==='string'&&/^[a-f0-9]{64}$/.test(x);
 export function exactPhotoNoteEvidence(claim,scope){
- return !!claim&&!!scope&&digest(claim.edition)&&digest(claim.assetSHA)&&claim.edition===scope.edition&&claim.page===scope.page&&claim.ownerKey===scope.ownerKey&&claim.operatorIndex===scope.operatorIndex&&claim.assetSHA===scope.assetSHA&&(claim.maskSHA??null)===(scope.maskSHA??null)&&(claim.maskSHA==null||digest(claim.maskSHA))&&Array.isArray(claim.ownerBox)&&claim.ownerBox.length===4&&Array.isArray(scope.ownerBox)&&scope.ownerBox.length===4&&claim.ownerBox.every((v,i)=>Number.isFinite(v)&&Math.abs(v-scope.ownerBox[i])<1e-6)&&Array.isArray(claim.lines)&&claim.lines.length>0&&claim.lines.every(v=>typeof v==='string'&&v.length>0&&v.length<=120);
+ return !!claim&&!!scope&&digest(claim.edition)&&digest(claim.assetSHA)&&claim.edition===scope.edition&&claim.page===scope.page&&claim.ownerKey===scope.ownerKey&&claim.operatorIndex===scope.operatorIndex&&claim.assetSHA===scope.assetSHA&&(claim.maskSHA??null)===(scope.maskSHA??null)&&(claim.maskSHA==null||digest(claim.maskSHA))&&Array.isArray(claim.ownerBox)&&claim.ownerBox.length===4&&Array.isArray(scope.ownerBox)&&scope.ownerBox.length===4&&claim.ownerBox.every((v,i)=>Number.isFinite(v)&&Math.abs(v-scope.ownerBox[i])<1e-6)&&Array.isArray(claim.lines)&&claim.lines.length>0&&claim.lines.every(v=>typeof v==='string'&&v.length>0);
 }
 const intersectArea=(a,b)=>Math.max(0,Math.min(a[2],b[2])-Math.max(a[0],b[0]))*Math.max(0,Math.min(a[3],b[3])-Math.max(a[1],b[1]));
-export function buildNearPhotoLabelPlan({pixels,width,height,protectedRects=[],groups=[],measureText,fontSize=14,minFontSize=12,margin=6,padding=4,threshold=246}={}){
- if(!Number.isInteger(width)||!Number.isInteger(height)||width<=0||height<=0||width*height>16000000||!(pixels instanceof Uint8ClampedArray||pixels instanceof Uint8Array)||pixels.length!==width*height*4||typeof measureText!=='function'||!Array.isArray(groups)||!Array.isArray(protectedRects)||!protectedRects.every(r=>validRect(r,width,height)))return [];
+export function buildNearPhotoLabelPlan({pixels,width,height,protectedRects=[],groups=[],measureText,fontSize,minFontSize=12,margin=6,padding=4,threshold=246}={}){
+ if(!Number.isInteger(width)||!Number.isInteger(height)||width<=0||height<=0||!Number.isSafeInteger(width*height)||width*height>0xffffffff||!(pixels instanceof Uint8ClampedArray||pixels instanceof Uint8Array)||pixels.length!==width*height*4||typeof measureText!=='function'||!Array.isArray(groups)||!Array.isArray(protectedRects)||!protectedRects.every(r=>validRect(r,width,height)))return [];
  const stride=width+1,sum=new Uint32Array(stride*(height+1));
  for(let y=0;y<height;y++){let row=0;for(let x=0;x<width;x++){const p=(y*width+x)*4;row+=pixels[p+3]<250||Math.min(pixels[p],pixels[p+1],pixels[p+2])<threshold?1:0;const k=(y+1)*stride+x+1;sum[k]=sum[k-stride]+row;}}
+ if(sum[sum.length-1]===width*height)return Object.freeze([]);
  const ink=(r)=>sum[r[3]*stride+r[2]]-sum[r[1]*stride+r[2]]-sum[r[3]*stride+r[0]]+sum[r[1]*stride+r[0]];
  const fixed=protectedRects.slice(),placed=[];
  const safe=r=>validRect(r,width,height)&&r[0]>=margin&&r[1]>=margin&&r[2]<=width-margin&&r[3]<=height-margin&&!ink(r)&&!fixed.some(q=>overlap(q,r));
  for(const g of groups){
-  const {figure,lines}=g;if(!validRect(figure,width,height)||!Array.isArray(lines)||!lines.length||lines.length>18||lines.some(t=>typeof t!=='string'||!t.length||t.length>120))continue;
-  let selected=null;
-  for(let f=fontSize;f>=minFontSize&&!selected;f--){
+  const {figure,lines}=g;if(!validRect(figure,width,height)||!Array.isArray(lines)||!lines.length||lines.some(t=>typeof t!=='string'||!t.length))continue;
+  let selected=null;const nominal=Number.isFinite(fontSize)&&fontSize>0?fontSize:14*Math.max(1,width/928),dimensions=new Set();
+  for(const f of geometryFitSizes(nominal,{preferred:minFontSize,step:Math.max(1,nominal/64),coordinateExtent:Math.max(width,height)})){
    const measured=lines.map(t=>measureText(t,f));if(measured.some(v=>!Number.isFinite(v)||v<=0))continue;
-   const w=Math.ceil(Math.max(...measured))+2*padding,h=Math.ceil(f*1.34)*lines.length+2*padding;
-   if(w>Math.min(g.maxWidth??Math.floor(width*.52),width-2*margin)||h>height-2*margin)continue;
-   const [l,t,r,b]=figure,cx=(l+r)/2,cy=(t+b)/2,lh=Math.ceil(f*1.34),choices=[];
-   // Four adjacent sides, nearby gap up to 20px and perpendicular
-   // shifts only. Don't search the whole page or place a distant legend.
-   for(const gap of [margin,margin+6,margin+12]){
-    for(let shift=-Math.max(w,h);shift<=Math.max(w,h);shift+=4){
-     for(const [x,y] of [[r+gap,Math.round(cy-h/2+shift)],[l-gap-w,Math.round(cy-h/2+shift)],[Math.round(cx-w/2+shift),t-gap-h],[Math.round(cx-w/2+shift),b+gap]]){
-      const rr=[x,y,x+w,y+h];if(!safe(rr))continue;
-      // Prefer maximum overlap with owner axis and minimal travel to the
-      // visual owner center, not matching unrelated nearby paragraphs.
-      const dist=Math.hypot((x+w/2)-cx,(y+h/2)-cy);
-      const vertical=Math.max(0,Math.min(rr[3],b)-Math.max(rr[1],t)),horizontal=Math.max(0,Math.min(rr[2],r)-Math.max(rr[0],l));
-      choices.push({id:g.id,box:rr,lines:lines.slice(),fontSize:f,lineHeight:lh,padding,score:dist-.45*Math.max(vertical,horizontal),owner:figure.slice()});
-     }
+   const lh=Math.ceil(f*1.34),w=Math.ceil(Math.max(...measured))+2*padding,h=lh*lines.length+2*padding,key=w+':'+h;
+   if(dimensions.has(key))continue;dimensions.add(key);
+   if(w>width-2*margin||h>height-2*margin)continue;
+   const [l,t,r,b]=figure,cx=(l+r)/2,cy=(t+b)/2;let best=null;
+   const consider=(x,y)=>{const rr=[x,y,x+w,y+h];if(!safe(rr))return false;const vertical=Math.max(0,Math.min(rr[3],b)-Math.max(rr[1],t)),horizontal=Math.max(0,Math.min(rr[2],r)-Math.max(rr[0],l));
+    const dist=Math.hypot((x+w/2)-cx,(y+h/2)-cy),score=dist-.45*Math.max(vertical,horizontal);
+    if(!best||score<best.score)best={id:g.id,box:rr,lines:lines.slice(),fontSize:f,lineHeight:lh,padding,score,owner:figure.slice()};return true;};
+   // Preserve the usual nearby placement first. If it cannot fit, inspect
+   // the actual blank adjacent paper along the owner axis, not a fixed gap
+   // or 52% page-width cap. The candidate remains attached to this figure.
+   for(const gap of [margin,margin+6,margin+12])for(let shift=-Math.max(w,h);shift<=Math.max(w,h);shift+=4)for(const [x,y] of [[r+gap,Math.round(cy-h/2+shift)],[l-gap-w,Math.round(cy-h/2+shift)],[Math.round(cx-w/2+shift),t-gap-h],[Math.round(cx-w/2+shift),b+gap]])consider(x,y);
+   if(!best){
+    const y0=Math.max(margin,t-h+1),y1=Math.min(height-margin-h,b-1),x0=Math.max(margin,l-w+1),x1=Math.min(width-margin-w,r-1);
+    // An integral count proves that a side with insufficient total blank
+    // area cannot possibly contain this rectangle. No per-pixel retry for
+    // such a side; still inspect every feasible integer owner-axis position.
+    const hasArea=q=>validRect(q,width,height)&&(q[2]-q[0])*(q[3]-q[1])-ink(q)>=w*h;
+    const rightPossible=y1>=y0&&hasArea([r+margin,y0,width-margin,y1+h]),leftPossible=y1>=y0&&hasArea([margin,y0,l-margin,y1+h]);
+    const topPossible=x1>=x0&&hasArea([x0,margin,x1+w,t-margin]),bottomPossible=x1>=x0&&hasArea([x0,b+margin,x1+w,height-margin]);
+    // Nearest available strip on each side. Scan every integer owner-axis
+    // position, so irregular ink gaps and off-grid rectangles are not lost.
+    for(let gap=margin;gap<=Math.max(width,height);gap++){
+     const right=r+gap,left=l-gap-w,top=t-gap-h,bottom=b+gap;
+     const rightLive=rightPossible&&right<=width-margin-w,leftLive=leftPossible&&left>=margin,topLive=topPossible&&top>=margin,bottomLive=bottomPossible&&bottom<=height-margin-h;
+     if(!rightLive&&!leftLive&&!topLive&&!bottomLive)break;
+     if(rightLive||leftLive)for(let y=y0;y<=y1;y++){if(rightLive)consider(right,y);if(leftLive)consider(left,y);}
+     if(topLive||bottomLive)for(let x=x0;x<=x1;x++){if(topLive)consider(x,top);if(bottomLive)consider(x,bottom);}
+     if(best)break;
     }
    }
-   choices.sort((a,b)=>a.score-b.score);selected=choices[0]??null;
+   if(best){selected=best;break;}
   }
   if(selected){const {score,...note}=selected;placed.push(Object.freeze(note));fixed.push(note.box);}
  }
@@ -48,7 +63,7 @@ export function paintNearPhotoLabelPlan(ctx,plan,current){
  if(!ctx||!Array.isArray(plan)||typeof current!=='function'||current()!==true||!plan.every(n=>Array.isArray(n.box)&&n.box.length===4&&Array.isArray(n.lines)&&n.lines.length))return false;
  try{ctx.save();ctx.textAlign='left';ctx.textBaseline='alphabetic';for(const n of plan){
   ctx.font=n.fontSize+'px "Noto Sans CJK TC", "PingFang TC", "Microsoft JhengHei", sans-serif';ctx.fillStyle='#1c3746';
-  const [x,y,r,b]=n.box;if(n.lines.some(t=>ctx.measureText(t).width>r-x-2*n.padding)||n.padding+n.lines.length*n.lineHeight>b-y-n.padding)return false;
+  const [x,y,r,b]=n.box;if(n.lines.some((t,i)=>{const m=ctx.measureText(t),base=y+n.padding+n.fontSize+i*n.lineHeight;return ![m.width,m.actualBoundingBoxLeft,m.actualBoundingBoxRight,m.actualBoundingBoxAscent,m.actualBoundingBoxDescent].every(Number.isFinite)||m.width<=0||m.actualBoundingBoxLeft+m.actualBoundingBoxRight<=0||m.actualBoundingBoxAscent+m.actualBoundingBoxDescent<=0||x+n.padding-m.actualBoundingBoxLeft<x||x+n.padding+m.actualBoundingBoxRight>r||base-m.actualBoundingBoxAscent<y||base+m.actualBoundingBoxDescent>b;})||n.padding+n.lines.length*n.lineHeight>b-y-n.padding)return false;
  }for(const n of plan){if(current()!==true)return false;ctx.font=n.fontSize+'px "Noto Sans CJK TC", "PingFang TC", "Microsoft JhengHei", sans-serif';const [x,y]=n.box;n.lines.forEach((t,i)=>ctx.fillText(t,x+n.padding,y+n.padding+n.fontSize+i*n.lineHeight));}return current()===true;}finally{ctx.restore();}
 }
 
