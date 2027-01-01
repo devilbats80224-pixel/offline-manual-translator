@@ -151,3 +151,21 @@ test('RIT literal Run emphasis only maps actual exact minority source role to li
  const plan=exactLocalLiteralRolePlan(source,target,roles);assert.equal(plan.styles.length,1);assert.equal(target.slice(plan.styles[0].start,plan.styles[0].end),'Run');assert.equal(plan.styles[0].bold,true);
  assert.equal(exactLocalLiteralRolePlan(source,target,[role(source,true)]),null);assert.equal(exactLocalLiteralRolePlan(source,target.replace('Run','Stop'),roles),null);assert.equal(exactLocalLiteralRolePlan(source,target,[roles[0],{...roles[1],ink:'#ff0000'},roles[2]]),null);assert.equal(exactLocalLiteralRolePlan(source,target,[roles[0],{...roles[1],text:'Stop'},roles[2]]),null);
 });
+
+test('RIT current authored outline neighbors preserve independent 6.4.11 and 6.6.2 complete readings; terminal 6.7.1 needs actual next owner',async()=>{
+ const {readExactAuthoredTailVariant}=await import('../src/exact-authored-tail-variant.mjs');
+ const {readAcceptedPageAssociation}=await import('../src/reviewed-accepted-page-associations.mjs');
+ const p=packs.find(x=>x.id==='rit-asml'),page=7,variant=readExactAuthoredTailVariant(p,page),body=structuredClone(variant.body);
+ // Exact actual 7fc current fragmented targets. No provider, source reread,
+ // or claim of native authority. 16/17 remain independent primary.
+ body.result[9]='6.4.11 若要對已塗佈光阻的測試晶圓進行不對準曝光，請選擇 F、E 或 M';
+ body.result[10]='under Batch Type to enter a non-production mode. If you 不得 want any variation, set the increment to zero. Next select the Alignment Button and choose None for alignment. When you run the job, the 步進式曝光機 will expose a blank 晶圓 with no marks. This is useful to verify a 步進式曝光機 job or new 光罩 on test 晶圓.';
+ body.result[18]='6.6.2 將光罩盒垂直提高 2 cm，讓前端向上傾斜，再';body.result[19]='以 45 度角移離步進式曝光機。務必托住光罩盒底部，避免光罩掉出。';
+ body.result[26]='6.7.1 To remove all 晶圓 from the machine, select Batch Control from the Main';body.result[27]=p.body[6].result[27];body.unresolved[10]=body.unresolved[26]=true;
+ const section={p:page,units:body.lines.map(orig=>({orig,text:orig}))},doc={fileDigest:p.rawSHA,sections:Array.from({length:p.pages},(_,i)=>i+1===page?section:{p:i+1})},terms=parseGlossary(glossarySeed),args={doc,section,body,terms,current:()=>true},find=(ids,a=args)=>readOrdinaryReviewedRetainedGroupClaims(a).find(g=>g.ordinals.join()===ids.join());
+ for(const ids of [[9,10],[18,19]]){const g=find(ids);assert.ok(g?.current());const source=ids.map(n=>body.lines[n]).join(' '),approved=readAcceptedPageAssociation({edition:p.rawSHA,page,kind:'body-group',source});assert.equal(g.targetLines[0],approved.translation);assert.equal(g.paintAuthority,false);assert.equal(g.saveAuthority,false);}
+ assert.equal(find([16,17]),undefined);assert.equal(find([26,27]),undefined,'missing authentic next-page first owner');
+ doc.sections[7]=readExactAuthoredTailVariant(p,8).section;assert.equal(find([26,27]),undefined,'archive geometry alone does not create live native source owner');
+ const g=find([9,10]);body.lines[11]=section.units[11].orig=section.units[11].text='Unloading Wafers';assert.equal(g.current(),false);assert.equal(find([9,10]),undefined);
+ const n=find([18,19]);body.result[19]='以 90 度角移離';assert.equal(n.current(),false);assert.equal(find([18,19]),undefined);
+});

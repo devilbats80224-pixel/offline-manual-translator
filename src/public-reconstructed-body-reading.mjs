@@ -370,6 +370,11 @@ function reviewedAdjacentBoundary(pin,s,sections,direction){
   }catch{valid=false;return false;}
  };
 }
+// Source-only live neighboring native owner lease. The exact original
+// edition and current native page references remain required by the caller.
+export function captureReviewedAdjacentNativeBoundary(pin,{doc,section,direction=1}={}){
+ try{if(doc?.sections?.[section.p-1]!==section||![-1,1].includes(direction))return null;const refs=doc.sections,edition=doc.fileDigest,check=reviewedAdjacentBoundary(pin,{p:section.p,section},refs,direction);if(!check||check()!==true)return null;let valid=true;return ()=>{try{return valid=valid&&doc.fileDigest===edition&&doc.sections===refs&&refs[section.p-1]===section&&check()===true;}catch{return valid=false;}};}catch{return null;}
+}
 // A V3 source group already independently reviewed as one complete authored
 // meaning may lack printed terminal punctuation. Bind its original V3
 // reviewer digest to every actual source member, target part and neighbor;

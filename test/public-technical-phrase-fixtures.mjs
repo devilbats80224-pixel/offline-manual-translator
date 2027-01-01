@@ -19,6 +19,7 @@ import {outcomeScopes,verifyConsumableOutcomeSourceFixture} from './consumable-o
 import {wipeScopes,verifyAdditionalFinalWipeSourceFixture} from './additional-final-wipe-source-fixture.mjs';
 import {verifyPublicCompleteProcedureFixture} from './public-complete-procedure-fixture.mjs';
 import {verifyRitAlignmentFiveSource} from './rit-alignment-five-source-fixture.mjs';
+import {verifyRitP7CurrentWholeSource} from './rit-p7-current-whole-source-fixture.mjs';
 import {verifyRitReticleUnloadSource} from './rit-reticle-unload-source-fixture.mjs';
 import {verifyAtomicPrimaryNativeSource} from './atomic-primary-native-source-fixture.mjs';
 import {verifyFo32CompleteConditionFixture} from './fo32-complete-condition-fixture.mjs';
@@ -205,6 +206,7 @@ for(const edition of [...new Set([...pack.map(g=>g.edition),...publicReconstruct
     finally{pg.cleanup();}
    }
   }
+  if(m.id==='rit-asml')assert.equal(verifyRitP7CurrentWholeSource(doc),3,'three current source groups');
   if(crossRawPages.size){const result=await verifyReviewedCrossPageSource({source:new Uint8Array(bytes),doc,rawPages:crossRawPages});assert.equal(result.groups,3);reviewedCrossPageGroups+=result.groups;negatives+=result.negatives;}
   // Actual repeated manufacturer headers and mixed rows in this fixed
   // public edition: literal identity only, never a procedure or paint grant.
