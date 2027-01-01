@@ -17,7 +17,7 @@ const geometry=(u,target=true)=>Array.isArray(u?.boxes)&&u.boxes.length>0&&(!tar
 // All page rows are included, not just the selected targets. Geometry is
 // quantized identically to existing reviewed slots, never a filename key.
 export async function contextualPageDigest(section){
- if(!Array.isArray(section?.units)||!section.units.length||section.units.length>1500||section.view?.rotation!==0)return null;
+ if(!Array.isArray(section?.units)||!section.units.length||section.view?.rotation!==0)return null;
  const parts=[];for(const u of section.units){const g=geometry(u,false);if(typeof u.text!=='string'||u.text.length>2000||!g||!g.every(box))return null;parts.push([u.text,g.map(quant),u.boxes.map(b=>b.noOverlay===true)]);}
  return digest(JSON.stringify(parts));
 }
@@ -112,7 +112,7 @@ function captureSeedSourcePage(doc,section){
  const data=(o,k)=>Object.getOwnPropertyDescriptor(o??{},k)?.value;
  const dense=a=>Array.isArray(a)&&Object.getPrototypeOf(a)===Array.prototype&&Reflect.ownKeys(a).length===a.length+1&&Array.from({length:a.length},(_,i)=>Object.getOwnPropertyDescriptor(a,String(i))).every(d=>d&&own(d,'value'));
  const page=data(section,'p'),edition=data(doc,'fileDigest'),sections=data(doc,'sections'),units=data(section,'units'),view=data(section,'view');
- if(!hash(edition)||!Number.isSafeInteger(page)||page<1||!dense(sections)||sections[page-1]!==section||!dense(units)||!units.length||units.length>1500||data(view,'rotation')!==0)return null;
+ if(!hash(edition)||!Number.isSafeInteger(page)||page<1||!dense(sections)||sections[page-1]!==section||!dense(units)||!units.length||data(view,'rotation')!==0)return null;
  const records=[];
  function row(u){
   const text=data(u,'text'),orig=data(u,'orig'),boxes=data(u,'boxes');

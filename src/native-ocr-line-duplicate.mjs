@@ -71,7 +71,7 @@ function linePlan(doc,page,label,view,regions,inventory){
    return q.ownerFigure!==b||q.x!==Math.min(a[0],d[0])||q.y!==Math.min(a[1],d[1])||q.w!==Math.abs(a[0]-d[0])||q.h!==Math.abs(a[1]-d[1]);
   }))return null;
   const units=section.units,lines=[];
-  if(units.length>1500||!nativeAssociationGraphOwn({fileDigest:doc.fileDigest,sections:[section]}))return null;
+  if(!nativeAssociationGraphOwn({fileDigest:doc.fileDigest,sections:[section]}))return null;
   for(const [ordinal,u] of units.entries()){
    const owner=owners[ordinal];
    if(!Array.isArray(u.boxes)||u.boxes.length>64)return null;

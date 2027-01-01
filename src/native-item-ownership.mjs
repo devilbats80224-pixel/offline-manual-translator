@@ -59,7 +59,7 @@ function rawGraph(items){
 export function captureNativeRawGraphLease(raw){
  try{
   const items=own(raw,'items');
-  if(!plainArray(items)||items.length>20000)return null;
+  if(!plainArray(items))return null;
   const refs=items.slice(),stamp=rawGraph(items);
   if(stamp===null)return null;
   let valid=true;
@@ -115,7 +115,7 @@ export function recordNativeItemOwnership(raw,section,lineBindings){
  try{
   const items=own(raw,'items'),units=own(section,'units'),view=own(section,'view');
   const rotation=own(view,'rotation');
-  if(!denseOwnDataArray(items)||items.length>20000||!denseOwnDataArray(units)||!rotations.includes(rotation)||!(lineBindings instanceof Map))return;
+  if(!denseOwnDataArray(items)||!denseOwnDataArray(units)||!rotations.includes(rotation)||!(lineBindings instanceof Map))return;
   // Even a malformed/foreign line claim cannot share a raw item with any
   // other line. Gaps across a nonblank run are not source ownership.
   const allClaimed=new Set();
@@ -250,7 +250,7 @@ function selectedNativeOwnershipForMembership(doc,page,ordinal,prior){
 // accepted, and a current selected result conveys source-only ownership.
 export function captureNativeItemOwnershipRowsForDocument(doc,page,ordinals){
  try{
-  if(!Array.isArray(ordinals)||ordinals.length>1500||ordinals.some(i=>!Number.isSafeInteger(i)||i<0)||new Set(ordinals).size!==ordinals.length)return null;
+  if(!Array.isArray(ordinals)||ordinals.some(i=>!Number.isSafeInteger(i)||i<0)||new Set(ordinals).size!==ordinals.length)return null;
   const section=currentNativeOwnershipDocumentSection(doc,page),r=evidence.get(section),proof=section&&nativeItemOwnershipForPage(section);
   if(!section||!r||evidence.get(section)!==r||!proof)return null;
   const selections=new Map();
@@ -388,7 +388,7 @@ export function nativeOwnedOrdinaryLineIndicesForDocument(doc,page,ordinal){retu
 // proof, no paint/approval authority, no changed strict singleton path.
 export function captureNativeOwnedOrdinaryLineMemberships(doc,page,ordinals){
  try{
-  if(!Array.isArray(ordinals)||ordinals.length>1500||ordinals.some(i=>!Number.isSafeInteger(i)||i<0)||new Set(ordinals).size!==ordinals.length)return null;
+  if(!Array.isArray(ordinals)||ordinals.some(i=>!Number.isSafeInteger(i)||i<0)||new Set(ordinals).size!==ordinals.length)return null;
   const section=currentNativeOwnershipDocumentSection(doc,page),r=section&&currentNativeOwnershipPage(section),proof=section&&nativeItemOwnershipForPage(section);if(!r||!proof)return null;
   const result=new Map();for(const ordinal of ordinals){const row=r.rows[ordinal],owner=proof.rows[ordinal];if(!row||row.oriented!==false||owner?.role!=='native-extraction-source-items-only')continue;
    const initial=Object.freeze({section,evidence:r,row,owner}),membership=captureNativeOwnedLineMembership(doc,page,ordinal,true,true,initial);if(membership)result.set(ordinal,membership);

@@ -29,7 +29,7 @@ export function contextualEmphasisMapper(source,target,{nativePageLines,edition,
  let verified;
  const reviewed=()=>{
   if(verified!==undefined)return verified;
-  try{verified=Array.isArray(nativePageLines)&&nativePageLines.length<=1500&&nativePageLines.every(x=>typeof x==='string')&&
+  try{verified=Array.isArray(nativePageLines)&&nativePageLines.every(x=>typeof x==='string')&&
    nativePageLines.filter(x=>normalize(x)===full).length===1;
    if(verified){const reading=readApprovedDomainRelation(source,nativePageLines,{documentDigest:edition,sourcePage:page,nativeAdjacentPageLines});verified=typeof reading==='string'&&(reading===target||projectRequiredTerminology(source,reading)===target);}}
   catch{verified=false;}return verified;
@@ -169,7 +169,7 @@ export function bindContextualEmphasisRow({sections,section,unit,ordinal,revisio
   const start=Math.max(0,page-2),end=Math.min(pageCount,page+1);
   const contexts=sections.slice(start,end).map((p,i)=>{
    const rows=p?.units;
-   if(p?.p!==start+i+1||!Array.isArray(rows)||rows.length>1500||rows.some(u=>typeof u?.orig!=='string'||u.text!==u.orig))return null;
+   if(p?.p!==start+i+1||!Array.isArray(rows)||rows.some(u=>typeof u?.orig!=='string'||u.text!==u.orig))return null;
    return {p,rows,refs:rows.slice(),source:rows.map(u=>u.orig)};
   });
   if(contexts.some(x=>!x))return null;

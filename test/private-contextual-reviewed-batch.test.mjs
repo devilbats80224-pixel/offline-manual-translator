@@ -217,3 +217,10 @@ test('prior seed survives unrelated authentic native caption regrouping but not 
  raw.items[1].width+=1;assert.equal((await verifyReviewedContextualSeedPageBindings([good],{doc,section})).size,0);
  raw.items[1].width-=1;assert.equal((await verifyReviewedContextualSeedPageBindings([good],{doc,section})).size,0);
 });
+
+test('exact current contextual source digest preserves dense native page identity beyond retired row count',async()=>{
+ const units=Array.from({length:1501},(_,i)=>({text:'Source line '+i,orig:'Source line '+i,boxes:[{x:40,y:i,w:100,h:1}]}));
+ const section={view:{rotation:0},units},before=await contextualPageDigest(section);assert.match(before,/^[a-f0-9]{64}$/);
+ units.at(-1).text='changed source';assert.notEqual(await contextualPageDigest(section),before);
+ units.at(-1).boxes[0].w=0;assert.equal(await contextualPageDigest(section),null);
+});

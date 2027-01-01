@@ -14,7 +14,7 @@ export function readNativeOldProcedureCell(source,terms,{nativeDocumentRef:doc,n
   if(!(terms instanceof Map)||!(terms.userKeys instanceof Set)||terms.has(source.toLowerCase())||
    [...terms.userKeys].some(k=>typeof k!=='string'||!k.trim()||(source.toLowerCase().includes(k.toLowerCase())||'old procedure:'.includes(k.toLowerCase()))&&!(k.toLowerCase()===brand.toLowerCase()&&terms.get(k)===brand)))return null;
   if(!doc?.renderComparison||doc.fileDigest!==documentDigest||!/^[a-f0-9]{64}$/u.test(documentDigest??'')||!Number.isSafeInteger(page)||page<1||doc.sections[page-1]!==section||section.p!==page||section.view?.rotation!==0||section.units!==units||
-   !Array.isArray(units)||units.length>1500||!Array.isArray(lines)||lines.length!==units.length||!nativeAssociationGraphOwn({fileDigest:documentDigest,sections:[section]})||units.some((u,j)=>u.orig!==u.text||u.text!==lines[j])||lines.filter(x=>x===source).length!==1)return null;
+   !Array.isArray(units)||!Array.isArray(lines)||lines.length!==units.length||!nativeAssociationGraphOwn({fileDigest:documentDigest,sections:[section]})||units.some((u,j)=>u.orig!==u.text||u.text!==lines[j])||lines.filter(x=>x===source).length!==1)return null;
   const i=lines.indexOf(source);if(i<0||explicit!=null&&explicit!==i)return null;
   const rows=nativeItemOwnershipForDocument(doc,page)?.rows,u=units[i],boxes=u?.boxes;
   if(u?.orig!==source||!Array.isArray(boxes)||boxes.length!==2||boxes.some(b=>!rect(b)||b.noOverlay!==false||b.orig!==b.text)||boxes.map(b=>b.text).join(' ')!==source||boxes[1].text!==brand)return null;

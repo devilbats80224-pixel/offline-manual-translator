@@ -23,7 +23,7 @@ const shape=source=>{
 export function exactReviewedContextualLabel(source,target,role){
  const v=shape(source);return Boolean(v&&v.role===role&&v.text===target);
 }
-const ownStrings=lines=>Array.isArray(lines)&&lines.length>1&&lines.length<=1500&&Array.from({length:lines.length},(_,i)=>Object.getOwnPropertyDescriptor(lines,String(i))).every(d=>d&&Object.hasOwn(d,'value')&&typeof d.value==='string'&&d.value.length<=20000);
+const ownStrings=lines=>Array.isArray(lines)&&lines.length>1&&Array.from({length:lines.length},(_,i)=>Object.getOwnPropertyDescriptor(lines,String(i))).every(d=>d&&Object.hasOwn(d,'value')&&typeof d.value==='string');
 const tocLine=s=>/^[^.!?]{2,160}\s*\.{6,}\s*\d{1,3}$/u.test(s);
 const norm=s=>s.trim().toLowerCase().replace(/\s+/gu,' ');
 const userConflict=(source,target,terms)=>{
