@@ -420,3 +420,11 @@ test('actual glyph fit and local paint proof admit a larger verified crop while 
  const foreign=clean.slice();foreign.set([0,0,0,255],k(20,20));assert.equal(composeOrdinaryNaturalOwner({...args,clean:foreign}),null);
  const stale=host.slice();stale.set([25,25,25,255],k(10,10));assert.equal(composeOrdinaryNaturalOwner({...args,host:stale}),null);
 });
+
+test('actual suffixed Fig 10b heading and before underline have precisely authored target roles',async()=>{
+ const {readOrdinaryTypedFigureStyles}=await import('../src/pdf-local-multiline-preview.mjs');
+ const source='Fig 10b: Degas Heater before scrub with 360 Grit Diamond ScrubPAD',target='圖 10b：使用360 Grit 鑽石研磨墊（Diamond ScrubPAD）擦洗前的除氣加熱器（Degas Heater）';
+ const roles=[{index:450,text:'Fig 10b',ink:'#000000',bold:true,italic:false},{index:460,text:':  Degas Heater ',ink:'#000000',bold:false,italic:false},{index:465,text:'before',ink:'#000000',bold:false,italic:false},{index:474,text:' scrub with 360 ',ink:'#000000',bold:false,italic:false},{index:478,text:'Grit Diamond ScrubPAD ',ink:'#000000',bold:false,italic:false}],marks=[{show:450,ink:'#000000',offset:0.06586862594382352,thickness:0.10179682892834814},{show:465,ink:'#000000',offset:0.08939010607675263,thickness:0.059880084502012605}];
+ const p=readOrdinaryTypedFigureStyles({source,target,roles,marks});assert.ok(p);assert.deepEqual(p.map(r=>[target.slice(r.start,r.end),r.bold,r.ink,!!r.underlineThickness]),[['圖 10b',true,'#000000',true],['前',false,'#000000',true]]);
+ assert.equal(readOrdinaryTypedFigureStyles({source,target:target.replace('10b','10a'),roles,marks}),null);assert.equal(readOrdinaryTypedFigureStyles({source,target:target.replace('擦洗前','擦洗後'),roles,marks}),null);assert.equal(readOrdinaryTypedFigureStyles({source,target,roles,marks:[marks[0],{...marks[1],show:474}]}),null);assert.equal(readOrdinaryTypedFigureStyles({source,target,roles:[...roles,{index:490,text:'foreign',ink:'#000000',bold:false,italic:false}],marks}),null);
+});

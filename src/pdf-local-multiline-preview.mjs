@@ -17,6 +17,7 @@ import {pdfVectorMarks} from './pdf-style.mjs';
 import {scopedCjkGlyphCoverage,geometryFontSizeAttempts} from './pdf-native-chinese-carrier.mjs';
 import {capturePassivePreviewLinkScopes} from './passive-preview-link-scope.mjs';
 import {printedNumericInvariant} from './printed-literal-policy.mjs';
+import {readAcceptedPageAssociation} from './reviewed-accepted-page-associations.mjs';
 import {translationIssues} from './translation-quality.mjs';
 import {admitsDomainSentence} from './domain-candidate-admission.mjs';
 import {conditionScreen,exactBrandOrder} from './whole-source-operational-screen.mjs';
@@ -613,7 +614,8 @@ const ordinaryBluePixel=(p,k)=>p[k+3]===255&&p[k]<=p[k+1]&&p[k+1]<=p[k+2];
 export function matchesOrdinaryTypedOpaqueColor(pixel,ink){
  const rgb=typeof ink==='string'&&ink.match(/^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/u)?.slice(1).map(v=>parseInt(v,16));return !!rgb&&pixel.length===4&&pixel[3]===255&&rgb.every((v,i)=>v===pixel[i]);
 }
-const typedFigureSource=s=>/^Fig\s+\d+(?:\s*(?:,|&|and)\s*\d+)*:/iu.test(s);
+const ordinaryNumericFigureSource=s=>/^Fig\s+\d+(?:\s*(?:,|&|and)\s*\d+)*:/iu.test(s);
+const typedFigureSource=s=>/^Fig\s+\d+[a-z]?(?:\s*(?:,|&|and)\s*\d+[a-z]?)*:/iu.test(s);
 function actualTypedUnderlineMarks(list,OPS,roles,shows){
  const marks=pdfVectorMarks(list,OPS),out=[];
  for(const r of roles){
@@ -626,9 +628,23 @@ function actualTypedUnderlineMarks(list,OPS,roles,shows){
 }
 export function readOrdinaryTypedFigureStyles({source,target,roles,marks}={}){
  if(!typedFigureSource(source)||typeof target!=='string'||!Array.isArray(roles)||!Array.isArray(marks)||roles.some(r=>r.italic)||!printedNumericInvariant(source,target).exact)return null;
- const f=source.match(/^(Fig\s+\d+(?:\s*(?:,|&|and)\s*\d+)*):/iu),t=target.match(/^(圖\s*\d+(?:[、，,\s]+\d+)*)[：:]/u);if(!f||!t||JSON.stringify(f[1].match(/\d+/g))!==JSON.stringify(t[1].match(/\d+/g)))return null;
+ const f=source.match(/^(Fig\s+\d+[a-z]?(?:\s*(?:,|&|and)\s*\d+[a-z]?)*):/iu),t=target.match(/^(圖\s*\d+[a-z]?(?:[、，,\s]+\d+[a-z]?)*)[：:]/iu);if(!f||!t||JSON.stringify(f[1].match(/\d+[a-z]?/gi))!==JSON.stringify(t[1].match(/\d+[a-z]?/gi)))return null;
  const meaningful=roles.filter(r=>r.text.trim()),bold=meaningful.filter(r=>r.bold),blue=meaningful.filter(r=>r.ink!=='#000000');
  if(bold.length<1||bold.length>2||bold[0].ink!=='#000000'||bold[0].text.trim()!==f[1]||bold.length===2&&(bold[1].ink!=='#000000'||bold[1].text.trim()!==':'||marks.some(m=>m.show===bold[1].index))||blue.some(r=>r.bold||!ordinaryBlueInk(r.ink)||!/^[-A-Z0-9]+$/u.test(r.text)))return null;
+ // A suffixed before/after figure sometimes has the colon in the
+ // ordinary body SHOW and separately underlines the comparison word.
+ // Preserve that precise source role, never classify an arbitrary rule
+ // merely from a suffix. The current typed owner still independently
+ // authenticates exact mark paths, ink, source cleanup and target pixels.
+ if(!blue.length&&/\d+[a-z]/iu.test(f[1])&&marks.length===2&&bold.length===1&&meaningful[0]===bold[0]&&/^\s*:/u.test(meaningful[1]?.text??'')){
+  const norm=x=>x.replace(/\s/gu,''),goodMark=m=>m.ink==='#000000'&&Number.isFinite(m.offset)&&m.offset>=.06&&m.offset<=.31&&Number.isFinite(m.thickness)&&m.thickness>0&&m.thickness<=.14;
+  const heading=marks.find(m=>m.show===bold[0].index),word=meaningful.find(r=>!r.bold&&/^(before|after)$/iu.test(r.text.trim())),mark=word&&marks.find(m=>m.show===word.index),which=word?.text.trim().toLowerCase();
+  if(!heading||!mark||!marks.every(goodMark)||norm(roles.map(r=>r.text).join(''))!==norm(source)||!new RegExp('\\b'+which+'\\s+scrub\\b','iu').test(source))return null;
+  const comparison=which==='before'?'前':'後',hits=[...target.matchAll(new RegExp('(?:擦洗|刷洗)('+comparison+')','gu'))];
+  if(hits.length!==1||hits[0].index<t[0].length)return null;
+  const end=hits[0].index+hits[0][0].length;
+  return [{start:0,end:t[1].length,bold:true,ink:'#000000',underlineOffset:heading.offset,underlineThickness:heading.thickness},{start:end-1,end,bold:false,ink:'#000000',underlineOffset:mark.offset,underlineThickness:mark.thickness}];
+ }
  // A monochrome figure caption may have only the genuine black underlined
  // figure identifier and a separate bold colon, with no printed blue SKU.
  // Do not borrow the multi-color route's blue-mark requirement or flatten
@@ -741,7 +757,7 @@ export async function prepareOrdinaryWhiteParagraphPreview({readings,doc,section
   if(!active()||!printedNumericInvariant(readings.map(r=>r.source).join(' '),readings.map(r=>r.target).join(' ')).exact)return hold('reading');
   const shared=await acquireAdaptivePreviewSourcePage(sourceSession,{source,page:section.p,edition,doc});if(!shared?.current()||shared.page!==page||shared.list!==list)return hold('source-page');
   const raw=shared.raw,ordinaryScene=ordinarySingleDraw===true?currentOrdinaryVisualOperatorScene(shared,{page,list}):null,trace=ordinaryScene?captureOrdinaryVisualLogicalSourceTranscript(page,list,OPS,ordinaryScene):captureBoundedNativeLogicalOmissionTranscript(page,list,OPS),links=capturePassivePreviewLinkScopes(shared.annotations,viewport.viewBox);if(!trace||trace.modes.length||!links?.current()||!active())return hold('source-trace');
-  const typed=readings.length===1&&typedFigureSource(readings[0].source);
+  const typed=readings.length===1&&(ordinaryNumericFigureSource(readings[0].source)||typedFigureSource(readings[0].source)&&readAcceptedPageAssociation({edition,page:section.p,kind:'body',source:readings[0].source})?.translation===readings[0].target);
   const selected=[],ids=[],lines=[],members=[];
   for(const reading of readings){
    const unit=reading.unit,member=resolveLocalNativeLineMembership({doc,section,ordinal:reading.ordinal,unit,raw});if(!member?.current()||!Array.isArray(unit.boxes)||unit.boxes.length<1||!ordinaryScene&&unit.boxes.length>6||unit.boxes.some(b=>b.noOverlay||!b.text||!ordinaryLocalSourceLineHeightAllowed(b,ordinaryScene))||unit.boxes.map(b=>b.text).join(' ')!==reading.source)return hold('owner');
