@@ -122,5 +122,19 @@ test('mixed authored warning has exact ordered target spans on their own backdro
  // Colored edge pixels cannot become a false fixed left alignment.
  for(let y=40;y<90;y++)for(let x=218;x<231;x++)for(const a of [original,clean,host])a.set(x===230?[255,255,191,255]:[255,255,255,255],(y*w+x)*4);
  const inside=reflowOrdinaryMixedBackdropTarget({...args,segments:proof});assert.ok(inside);assert.equal(inside.lines.join(''),target);assert.ok(inside.segmentBoxes[1][0]>=231);
+ // Browser rasterizer can paint the actual glyph mask beyond TextMetrics.
+ // Keep the same exact measured text widths, but shift the authentic glyph
+ // alpha toward the unavailable authored edge. The old fit rejected all;
+ // the new fit repositions the entire visible mask using the selected field.
+ const shiftedCanvas=(W,H)=>{const canvas=createCanvas(W,H),ctx=canvas.getContext('2d'),draw=ctx.fillText.bind(ctx);ctx.fillText=(text,x,y,...rest)=>draw(text,proof[1].target.includes(text)&&text.trim()?x-12:x,y,...rest);return canvas;};
+ const shifted=reflowOrdinaryMixedBackdropTarget({...args,createCanvas:shiftedCanvas,segments:proof});
+ assert.ok(shifted,'actual rendered alpha may legally move to available source-owned backing');
+ assert.equal(shifted.lines.join(''),target);assert.deepEqual(shifted.segmentBoxes[0],inside.segmentBoxes[0]);
+ assert.ok(shifted.segmentBoxes[1][0]>=231&&shifted.segmentBoxes[1][3]<=90);
+ assert.equal(shifted.count,inside.count,'no alpha samples discarded');
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++)if(mark(x,y)||x<231&&y>=40&&y<90){const k=(y*w+x)*4;assert.deepEqual(shifted.pixels.slice(k,k+4),host.slice(k,k+4));}
+ // An actually blocked field cannot be turned into authority by shifting.
+ assert.equal(reflowOrdinaryMixedBackdropTarget({...args,createCanvas:shiftedCanvas,segments:proof,blocked:(x,y)=>y>=40||mark(x,y)}),null);
+
 
 });

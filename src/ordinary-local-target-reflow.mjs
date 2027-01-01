@@ -130,14 +130,15 @@ export function reflowOrdinaryLocalTarget({target,supports,width:w,height:h,sour
   const measure=(text,size,style)=>{g.font=font(size,style);const m=g.measureText(text);return {width:m.width,left:m.actualBoundingBoxLeft,right:m.actualBoundingBoxRight,ascent:m.actualBoundingBoxAscent,descent:m.actualBoundingBoxDescent};};
   ordinarySourceStage('local-plan-enter');
   const fit=sourceScopes=>planAdaptivePdfParagraph({target,sourceScopes:sourceScopes.map(up),page,area:[1,1,w-1,h-1],nominalSize,minSize:finite(minimumSize)?Math.min(nominalSize,minimumSize):Math.min(nominalSize,8),maxCharsPerLine:target.length,measure,baseStyle,styles,isVacant:q=>actualVacant(q,true),targetInkVacant:q=>actualVacant(q),current,memoizedMeasurement:true,ordinaryActualInkVacancy:selectedAuthoredBacking,ordinaryStartTop:finite(startY)?h-startY:null});
-  let plan=fit(supports);
-  if(!plan&&requiredBackdrop!==null&&current()){
+  let plan=fit(supports),measured=null;
+  const measuredSafeRectangles=()=>{
+   if(measured)return measured;
    // A conservative native line can start just outside its true colored
    // backdrop (anti-aliased edge or foreign decoration). The paragraph
    // planner's fixed line origin must not make that legal writing field
    // unusable. Derive the maximal actual safe rectangles from the existing
    // occupancy plane once, not guessed offsets or another PDF render.
-   const measured=supports.flatMap(q=>{
+   measured=supports.flatMap(q=>{
     const l=Math.max(1,Math.ceil(q[0])),t=Math.max(1,Math.ceil(q[1])),r=Math.min(w-1,Math.floor(q[2])),b=Math.min(h-1,Math.floor(q[3])),width=r-l;
     if(width<1||t>=b)return [];
     const heights=new Uint32Array(width),stack=[];let best=null,area=0;
@@ -151,14 +152,16 @@ export function reflowOrdinaryLocalTarget({target,supports,width:w,height:h,sour
     }
     return rect(best)?[best]:[];
    });
-   measuredCount=measured.length;
-   if(measured.length&&current())plan=fit(measured);
-  }
+   measuredCount=measured.length;return measured;
+  };
+  if(!plan&&requiredBackdrop!==null&&current()){const safe=measuredSafeRectangles();if(safe.length&&current())plan=fit(safe);}
   ordinarySourceStage('local-plan-end');
   if(!plan?.complete||plan.lines.map(l=>l.text).join('')!==target||!current()){note('plan');return null;}
   const runs=plan.lines.flatMap(l=>l.runs.map(r=>({r,x:l.x+r.advance,y:h-l.y,size:l.size}))),colors=[...new Set(runs.filter(q=>q.r.text.trim()).map(q=>q.r.ink))],out=clearedHost.slice();
   if(!colors.length){note('ink-role');return null;}
   const inkCoverage=includeTargetProof===true?new Uint8Array(w*h):null;let count=0,x0=w,y0=h,x1=0,y1=0;
+  const mixedMasks=requiredBackdrop!==null?[]:null;let initialConflict=false;
+  const writeInk=(k,alpha,rgb)=>{for(let c=0;c<3;c++)out[k+c]=Math.round((rgb[c]*alpha+out[k+c]*(255-alpha))/255);if(inkCoverage)inkCoverage[k/4]=1;count++;};
   // The coverage mask is monochrome independent of authored ink. Draw
   // each exact color role once; its actual alpha is then composited using
   // the authoritative RGB. This avoids reverse-engineering platform RGB
@@ -175,10 +178,35 @@ export function reflowOrdinaryLocalTarget({target,supports,width:w,height:h,sour
     if(!inked){note('empty-run');return null;}
    }
    for(let k=0;k<coverage.length;k+=4){const alpha=coverage[k+3];if(!alpha)continue;const x=k/4%w,y=Math.floor(k/4/w);
-    if(x<1||y<1||x>=w-1||y>=h-1||!targetWritable(x,y,k)){note('alpha-outside');return null;}
-    for(let c=0;c<3;c++)out[k+c]=Math.round((rgb[c]*alpha+out[k+c]*(255-alpha))/255);
-    if(inkCoverage)inkCoverage[k/4]=1;count++;x0=Math.min(x0,x);y0=Math.min(y0,y);x1=Math.max(x1,x+1);y1=Math.max(y1,y+1);
+    // A mask touching the crop boundary could already be clipped. Never
+    // translate partial alpha or infer nonexistent exterior glyph pixels.
+    if(x<1||y<1||x>=w-1||y>=h-1){note('alpha-outside');return null;}
+    const writable=targetWritable(x,y,k);
+    if(mixedMasks){mixedMasks.push(k,alpha,rgb);initialConflict ||= !writable;}
+    else{if(!writable){note('alpha-outside');return null;}writeInk(k,alpha,rgb);}
+    x0=Math.min(x0,x);y0=Math.min(y0,y);x1=Math.max(x1,x+1);y1=Math.max(y1,y+1);
    }
+  }
+  // The browser's real alpha can extend beyond its reported glyph metrics.
+  // For a reviewed authored field, use the measured ink bounds to align the
+  // full mask into a source-owned safe rectangle. Keep every alpha sample,
+  // style and reading in its original relative order. No new PDF draw,
+  // guessed padding, pixel deletion, or grant to overwrite protected content.
+  if(mixedMasks){
+   let dx=0,dy=0;
+   if(initialConflict){
+    const candidates=measuredSafeRectangles().flatMap(q=>{
+     const loX=q[0]-x0,hiX=q[2]-x1,loY=q[1]-y0,hiY=q[3]-y1;
+     return loX<=hiX&&loY<=hiY?[[Math.max(loX,Math.min(hiX,0)),Math.max(loY,Math.min(hiY,0))]]:[];
+    }).sort((a,b)=>Math.abs(a[0])+Math.abs(a[1])-Math.abs(b[0])-Math.abs(b[1]));
+    const safe=candidates.find(([x,y])=>{for(let i=0;i<mixedMasks.length;i+=3){const k=mixedMasks[i],px=k/4%w+x,py=Math.floor(k/4/w)+y;if(px<1||py<1||px>=w-1||py>=h-1||!targetWritable(px,py,(py*w+px)*4))return false;}return true;});
+    if(!safe||!current()){note('alpha-outside');return null;}
+    [dx,dy]=safe;
+    const shift=q=>Object.freeze([q[0]+dx,q[1]-dy,q[2]+dx,q[3]-dy]);
+    plan=Object.freeze({...plan,lines:Object.freeze(plan.lines.map(l=>Object.freeze({...l,x:l.x+dx,y:l.y-dy,scope:shift(l.scope)})))});
+   }
+   for(let i=0;i<mixedMasks.length;i+=3){const k=mixedMasks[i]+(dy*w+dx)*4;writeInk(k,mixedMasks[i+1],mixedMasks[i+2]);}
+   x0+=dx;x1+=dx;y0+=dy;y1+=dy;
   }
   ordinarySourceStage('local-mask-end');
   note(count>=8&&current()?'complete':'empty-run');
