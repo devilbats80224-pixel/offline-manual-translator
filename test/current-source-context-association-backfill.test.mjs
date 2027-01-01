@@ -12,3 +12,14 @@ test('new source-bound complete associations use genuine current archived rows a
  if(q.members.some(m=>m.page!==q.page)){acrossPages++;const after=readAcceptedPageAssociation({edition:q.edition,page:q.members.at(-1).page,kind:q.kind,source:s});if(after)assert.equal(after.translation.replace(/\s+/gu,''),t.replace(/\s+/gu,''),'existing independently approved opposite source-span page has same actual meaning/reading');assert.equal(readAcceptedPageAssociation({edition:q.edition,page:q.page,kind:'body-group',source:a[0]}),null);}}
  assert.ok(acrossPages>=4);const utah=manuals.find(d=>d.id==='kla-tencor-utah').rawSHA;const held='7.2.5 An average measurement may be made by splitting each cursor line into two lines each which measures an average height between the two cursor lines.';const hit=readAcceptedPageAssociation({edition:utah,page:4,kind:'body-group',source:held});assert.equal(hit?.translation,'7.2.5 進行平均量測時，可將每條游標線拆分為兩條，分別量測每組兩條游標線之間的平均高度。');assert.ok(!pack.pairs.some(p=>p.translation.includes('每個線各可進行')&&p.sourceSHA===H(held)));
 });
+
+test('Fo33 p9 exact current independently retained stepper-motor instruction becomes one source-qualified relationship, no generic copied origin',async()=>{
+ const {readPositiveApprovedSense}=await import('../src/reviewed-accepted-page-associations.mjs');
+ const m=manuals.find(d=>d.id==='foamtec-33'),page=9,ordinal=9,source=m.body[page-1].lines[ordinal],target=m.body[page-1].result[ordinal],scope={edition:m.rawSHA,page,kind:'body'},sourceSHA=H(source),targetSHA=H(target);
+ assert.equal(sourceSHA,'603ac7f53689858ce390d748695d9b2ce19288c48184fe11290085f87d7505d4');assert.equal(targetSHA,'45fd18cba420954c3682d4d8ea75b2e14089b9cd945cb87813a2b8deaee01005');
+ assert.equal(pack.pairs.filter(p=>p.sourceSHA===sourceSHA).length,1);
+ const r=readAcceptedPageAssociation({...scope,source}),positive=readPositiveApprovedSense(source,scope);
+ assert.equal(r?.translation,target);assert.equal(positive?.scope,'exact-source-origin');assert.equal(positive?.translation,target);assert.equal(r?.paintAuthority,false);assert.equal(r?.saveAuthority,false);assert.equal(r?.automaticStore,false);
+ assert.equal(readAcceptedPageAssociation({...scope,page:page+1,source}),null);assert.equal(readAcceptedPageAssociation({...scope,source:source+' other'}),null);
+ const witness=proofs.proofs.filter(q=>q.edition===scope.edition&&q.page===page&&q.sourceSHA===sourceSHA);assert.equal(witness.length,1);assert.equal(witness[0].members[0].ordinal,ordinal);assert.equal(witness[0].evidenceSHA,r.evidenceSHA);
+});
