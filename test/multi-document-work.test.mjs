@@ -34,3 +34,22 @@ test('resource-measured five independent documents can ramp past two; weak devic
  peak=0;clock=0;await runDocumentWork(docs,{cores:12,bytes:9216,readPressure:()=>false,now:()=>clock,sampleLoopDelay:async()=>0,work});assert.ok(peak>=2&&peak<=3);
  let outside=2;peak=0;const bounded=runDocumentWork(docs.slice(0,3),{cores:4,memory:8,bytes:3072,externalActive:()=>({count:outside,bytes:64*1024*1024}),readPressure:()=>false,sampleLoopDelay:async()=>0,work});await new Promise(r=>setTimeout(r,5));assert.equal(peak,0);outside=0;assert.equal((await bounded).length,3);assert.ok(peak<=2);
 });
+
+test('live multi-document stage receipt follows only its own parser and tab, without source text',()=>{
+ const app=readFileSync(new URL('../src/app.mjs',import.meta.url),'utf8'),start=app.indexOf('const updateBodyProgress='),end=app.indexOf("updateBodyProgress('body-start');",start);
+ assert.ok(start>=0&&end>start);
+ const create=new Function('j','bodyAttemptDoc','bodyStagePage','$',app.slice(start,end)+'return updateBodyProgress;');
+ const doc={sections:[{}]},a={id:'1',doc},b={id:'2',doc:{sections:[{}]}},tabs=[{dataset:{job:'1'}},{dataset:{job:'2'}}],queue=()=>({querySelectorAll:()=>tabs});
+ const p=create(a,doc,1,queue),q=create(b,b.doc,1,queue);
+ p('relation-index');q('model-dispatched',1,0);
+ assert.deepEqual(JSON.parse(tabs[0].dataset.bodyProgress),{phase:'relation-index',page:1});
+ assert.deepEqual(JSON.parse(tabs[1].dataset.bodyProgress),{phase:'model-dispatched',page:1,ordinal:0});
+ // A new parser does not inherit progress from its stale predecessor.
+ a.doc={sections:[{}]};p('page-commit',1);
+ assert.notEqual(a.bodyProgress.doc,a.doc);
+ assert.deepEqual(JSON.parse(tabs[0].dataset.bodyProgress),{phase:'relation-index',page:1});
+ assert.match(app,/if\(j\.bodyProgress&&j\.bodyProgress\.doc===j\.doc\)b\.dataset\.bodyProgress/);
+ const browser=readFileSync(new URL('./multi-document-browser.mjs',import.meta.url),'utf8');
+ assert.match(browser,/MULTI_DOCUMENT_FIRST_FAILURE_STAGES/);
+ assert.match(browser,/console\.error\(e\);throw e;/);
+});

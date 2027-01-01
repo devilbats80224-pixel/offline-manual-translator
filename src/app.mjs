@@ -1893,6 +1893,7 @@ function showQueue(){
     if(j.reviewedAtlas)b.dataset.publicAtlas=String(j.reviewedAtlas.pages.length);
     if(j.reviewedPackCheck)b.dataset.reviewedPackCheck=j.reviewedPackCheck;if(j.bundledDraftCheck)b.dataset.bundledDraftCheck=j.bundledDraftCheck;
     if(j.postBodyAftercare)b.dataset.postBodyAftercare=JSON.stringify(j.postBodyAftercare);
+    if(j.bodyProgress&&j.bodyProgress.doc===j.doc)b.dataset.bodyProgress=JSON.stringify(j.bodyProgress.receipt);
     if(bodyFailure){b.dataset.bodyFailure=JSON.stringify(bodyFailure);b.dataset.visualPrepare='body-'+bodyFailure.stage+'-held';}
     else if(j.ordinaryVisualPrepare&&j.ordinaryVisualPrepare.doc===j.doc){b.dataset.visualPrepare=j.ordinaryVisualPrepare.state;b.dataset.visualPrepareMs=String(j.ordinaryVisualPrepare.elapsed);}
     if(j.doc?.lazyNativeGeometry)b.dataset.nativeHydratedPages=String(j.doc.sections.filter(s=>j.doc.nativePageHydrated(s.p)).length);
@@ -6082,6 +6083,16 @@ async function translateJobs(selection=jobs,{focusPage=0,bodyFigurePrefetch=null
   const processDocument=async j=>{
   delete j.translationError;clearOrdinaryBodyFailure(j);
   const bodyAttemptDoc=j.doc;let bodyStage='body-start',bodyStagePage=j.sections.length+1;
+  // Passive current-document stage only; no source, target, or error text.
+  // Retain across queue redraws, but never across a changed parser/document.
+  const updateBodyProgress=(phase,page=bodyStagePage,ordinal)=>{
+   if(j.doc!==bodyAttemptDoc)return;
+   const receipt={phase,page,...(Number.isSafeInteger(ordinal)?{ordinal}:{})};
+   j.bodyProgress={doc:bodyAttemptDoc,receipt};
+   const tab=[...$('queue').querySelectorAll('.doc-tab')].find(x=>x.dataset.job===j.id);
+   if(tab)tab.dataset.bodyProgress=JSON.stringify(receipt);
+  };
+  updateBodyProgress('body-start');
   let ownerModelBatch=null,beforeFreshBodyProvider=null;
   async function translateDraft(text,lane,provenance){
    if(beforeFreshBodyProvider)await beforeFreshBodyProvider();
@@ -6121,6 +6132,7 @@ async function translateJobs(selection=jobs,{focusPage=0,bodyFigurePrefetch=null
       const independentOwnerWidth=()=>sharedBodyPool?modelPoolCapacity(inferenceResources()):1;
       const pageRevision=()=>[activeGlossary(j),catalogStamp(j.docConsumables),catalogStamp(j.reviewedTerms),corrections,memoryScopeFor(j),chamberScopeFor(j)];
       const reusesAhead=new Map();
+      updateBodyProgress('relation-index');
       const batchIndex=syntheticPublic?null:await bundledReviewedPairIndex();
       const documentMaintenance=documentMaintenanceFor(j.doc),alternateDocumentContext=captureDocumentSourceContext(j.doc);
       const preparedDocumentRelations=new Map();
@@ -6757,11 +6769,13 @@ async function translateJobs(selection=jobs,{focusPage=0,bodyFigurePrefetch=null
       }
       async function computePageDrafts(first,count){
         if(!bodyScheduler.current())throw new DOMException('已暫停','AbortError');const entered=bodyScheduler.now();
+        updateBodyProgress('draft-plans',first+1);
         const plans=await Promise.all(Array.from({length:count},(_,offset)=>preparePageDraft(first+offset)));
+        updateBodyProgress('draft-plans-ready',first+1);
         const input=plans.flatMap((p,index)=>p.units.map(u=>({index,u})));
-        const work=async({index,u},lane)=>{const plan=plans[index],page=first+index+1,ordinal=plan.units.indexOf(u);let stage='owner-resolve';try{const draft=await plan.resolveDraft(u,lane);stage='owner-style';const styled=plan.prepareOfficeStyle?await plan.prepareOfficeStyle(draft,lane):draft;stage='owner-compare';return await plan.completeIndependentOwner(styled);}catch(error){if(!signal.aborted&&!cancelled)recordOrdinaryBodyFailure(j,{stage,page,ordinal,error,expectedDoc:bodyAttemptDoc});throw error;}};
+        const work=async({index,u},lane)=>{const plan=plans[index],page=first+index+1,ordinal=plan.units.indexOf(u);let stage='owner-resolve';try{updateBodyProgress(stage,page,ordinal);const draft=await plan.resolveDraft(u,lane);stage='owner-style';const styled=plan.prepareOfficeStyle?await plan.prepareOfficeStyle(draft,lane):draft;stage='owner-compare';updateBodyProgress(stage,page,ordinal);return await plan.completeIndependentOwner(styled);}catch(error){if(!signal.aborted&&!cancelled)recordOrdinaryBodyFailure(j,{stage,page,ordinal,error,expectedDoc:bodyAttemptDoc});throw error;}};
         const vector=typeof __MOZILLA_ENGINE__!=='undefined'&&__MOZILLA_ENGINE__&&!syntheticPublic&&!!j.doc.renderComparison&&plans.every(p=>p.modelBatchCurrent());let result;
-        if(vector){const doc=j.doc,owner=ownerModelBatch=createMozillaPageBatch(async rows=>{const engine=await ensureEngine();if(signal.aborted||ownerModelBatch!==owner||j.doc!==doc)throw new DOMException('已暫停','AbortError');const result=await dispatchDocumentModel(()=>engine.translateBatch(rows,{signal}),signal);
+        if(vector){const doc=j.doc,owner=ownerModelBatch=createMozillaPageBatch(async rows=>{updateBodyProgress('model-engine',first+1);const engine=await ensureEngine();if(signal.aborted||ownerModelBatch!==owner||j.doc!==doc)throw new DOMException('已暫停','AbortError');updateBodyProgress('model-queued',first+1);const result=await dispatchDocumentModel(()=>{updateBodyProgress('model-dispatched',first+1);return engine.translateBatch(rows,{signal});},signal);updateBodyProgress('model-returned',first+1);
           // The same model's vector transport has returned. Service already
           // recognized, committed-body figure owners before the next queued
           // transport; source readiness never waits for the full document.
@@ -6790,12 +6804,12 @@ async function translateJobs(selection=jobs,{focusPage=0,bodyFigurePrefetch=null
       const relationBarrier=createSelectedPageRelationBarrier({start:relationStart,stop:stopAt,early:earlySelectedRelation,current:relationCurrent,
        prepare:preparePageRelations,retain:(index,plan)=>preparedDocumentRelations.set(index,plan),controller:nativeRelationPreflight?relationScheduler:null,costAt});
       if(nativeRelationPreflight){
-       bodyStage='relation-preflight';bodyStagePage=relationStart+1;
+       bodyStage='relation-preflight';bodyStagePage=relationStart+1;updateBodyProgress(bodyStage);
        await relationBarrier.initial();
        if(earlySelectedRelation)beforeFreshBodyProvider=relationBarrier.all;
       }
       for(let i=focus?.start??j.sections.length;i<stopAt;i++){
-        bodyStage='page-prepare';bodyStagePage=i+1;
+        bodyStage='page-prepare';bodyStagePage=i+1;updateBodyProgress(bodyStage);
         if(earlySelectedRelation&&(i>relationStart||j.pageReuse))await relationBarrier.all();
         // Prior page and all paired drafts have safely settled here; never
         // wait for an unready image or interrupt an in-flight body request.
@@ -6923,7 +6937,7 @@ async function translateJobs(selection=jobs,{focusPage=0,bodyFigurePrefetch=null
         if(!multi||current===j)status(j.file.name+'：翻譯第 '+(i+1)+' / '+j.doc.sections.length+' 頁或區塊。');
         if(!reusesAhead.has(i)){
           const allowAhead=(!earlySelectedRelation||relationBarrier.complete())&&canPair(i)&&!j.pageReuse&&i+1<stopAt;
-          bodyStage='page-draft';await computePageDrafts(i,allowAhead?Math.max(1,draftWidthAt(i)):1);
+          bodyStage='page-draft';updateBodyProgress(bodyStage);await computePageDrafts(i,allowAhead?Math.max(1,draftWidthAt(i)):1);
         }
         let evidence=reusesAhead.get(i);reusesAhead.delete(i);
         const speculative=evidence.guarded;
@@ -6945,7 +6959,7 @@ async function translateJobs(selection=jobs,{focusPage=0,bodyFigurePrefetch=null
         const associationDoc=evidence.association?.doc,associationRevision=evidence.association?.revision,associationToken=evidence.association?.token;
         const currentAssociation=()=>j.doc===associationDoc&&associationDoc.sections[i]===s&&evidence.association.section===s&&!signal.aborted&&!cancelled&&pageSourceContextCurrent(associationToken,associationDoc,s.p,coverageRevision(j));
         if((j.doc.renderComparison&&alternateDocumentContext&&!associationToken)||(associationToken&&!currentAssociation()))throw Error('譯文關聯來源或詞庫已變動，請重新處理此頁。');
-        bodyStage='page-commit';const drafts=evidence.drafts;
+        bodyStage='page-commit';updateBodyProgress(bodyStage);const drafts=evidence.drafts;
         if(earlySelectedRelation&&i===relationStart&&!relationBarrier.complete()){
           const selectedCurrent=()=>relationCurrent()&&j===current&&nativeSelectionEpoch===selectedRelationEpoch&&!j.previewWasOpened&&!j.pageReuse&&!previewPageWaitingForImages(j,1)&&!!associationToken&&currentAssociation();
           const context=maintenanceRenderingContext(j.doc,i,chamberScopeFor(j),documentMaintenance,j.cassetteFeedContext,j.automaticScope);
@@ -7606,7 +7620,7 @@ async function translateImages(j,prefetch=null,{focusPage=0,focusBody=null,bodyI
          const fresh=sourceLabels.map((x,ordinal)=>({x,ordinal,source:x.text,area:x.lowConfidenceSourceObservation===true||x.readingOnly||!Array.isArray(x.box)||!Array.isArray(x.figure)?'figure-uncertain':'figure'})).filter(r=>!known(r.x));
          if(!vectorCurrent())throw Error('圖中文字辨識來源已變動，請重新辨識。');
          const ownerWindow=chooseMozillaOwnerWindow({cores:navigator.hardwareConcurrency,memory:navigator.deviceMemory,mobile:matchMedia('(pointer: coarse)').matches});
-         const batch=createMozillaPageBatch(async rows=>{const engine=await ensureEngine();if(!vectorCurrent())throw new DOMException('已暫停','AbortError');return dispatchDocumentModel(()=>{if(!vectorCurrent())throw new DOMException('已暫停','AbortError');return engine.translateBatch(rows,{signal,width:ownerWindow});},signal);},{signal,current:vectorCurrent,width:ownerWindow});
+         const batch=createMozillaPageBatch(async rows=>{updateBodyProgress('model-engine',first+1);const engine=await ensureEngine();if(!vectorCurrent())throw new DOMException('已暫停','AbortError');return dispatchDocumentModel(()=>{if(!vectorCurrent())throw new DOMException('已暫停','AbortError');return engine.translateBatch(rows,{signal,width:ownerWindow});},signal);},{signal,current:vectorCurrent,width:ownerWindow});
          try{
           const prepared=await runOrderedMozillaOwners(fresh,async r=>{
            const same=()=>ownerCurrent()&&sourceLabels[r.ordinal]===r.x&&r.x.text===r.source;
