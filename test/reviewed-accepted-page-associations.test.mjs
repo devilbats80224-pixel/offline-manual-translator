@@ -168,3 +168,14 @@ test('joined buffer-lid instruction remains linked as whole source, not obsolete
  assert(whole?.origins.some(o=>o.edition===edition&&o.page===7&&o.kind==='body-group'));
  assert.match(whole.translation,/繼續擦拭所有 Buffer 上蓋/);
 });
+
+test('actual standalone 2nd material ordinal and parenthesized target bind as one unchanged printed number',async()=>{
+ const {translationIssues}=await import('../src/translation-quality.mjs'),{printedNumericInvariant}=await import('../src/printed-literal-policy.mjs');
+ const edition='4431086f75505db82509604209c2d959cff6cc6fc897aa3b67170e91cb85fc61',page=3,m=manuals.find(p=>p.rawSHA===edition),source=m.body[page-1].lines.find(s=>H(s)==='f36d56ecba6df86cea4f1cb118af0f4ddcfa682a61f48e4d09a2c1649bc84256');
+ const target=readAcceptedPageAssociation({edition,page,kind:'body',source}).translation;
+ assert.equal(H(target),'d65d66a00777708ad4d6fd2ff7214f6e634b77b8348c41e206975fe152902ea1');assert.deepEqual(translationIssues(source,target,true),[]);assert.equal(printedNumericInvariant(source,target).exact,true);
+ for(const wrong of [target.replace('2nd','3rd'),target.replace('（2nd）','')])assert.ok(translationIssues(source,wrong,true).includes('number-mismatch'));
+ assert.equal(translationIssues('Use AB-2nd part.', '使用 AB-2nd 零件。',true).includes('number-mismatch'),false);
+ assert.equal(printedNumericInvariant('Use AB-2nd part.','使用 AB-3rd 零件。').exact,false);
+ const rows=acceptedReviewedContextualSeedsForPage(edition,page),bound=await verifyReviewedContextualSeedPageBindings(rows,{doc:{fileDigest:edition,sections:m.nativeSkeleton},section:m.nativeSkeleton[page-1]});assert.equal(rows.length,15);assert.equal(bound.size,15);
+});
