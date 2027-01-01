@@ -25,8 +25,8 @@ test('Fo32 current authored groups relocate Step 3; exact archive proof does not
  const p=packs.find(x=>x.id==='foamtec-32'),a=await readOrdinaryCurrentUrlArchive({sha:p.rawSHA,bytes:p.rawBytes,pages:p.pages,ordinary:true});assert.ok(a);const known=publicTrailingUrlRows(p.rawSHA);assert.equal(known[1].rowIndex,13);assert.equal(a.body.lines[9],'Step 3:');assert.equal(a.body.result[9],'步驟 3：');assert.ok(a.f.bodyRows.some(r=>r.rowId===9&&r.source==='Step 3:'&&r.translation==='步驟 3：'));
  const actual={before:Buffer.from(a.f.before).toString('base64'),after:Buffer.from(a.f.after).toString('base64')};const proof=await verifyOrdinaryUrlMountedFrame(a,actual);assert.equal(proof.rows,a.f.rows.length);assert.equal(proof.protectedRows,1);
 });
-test('six actual current archive photo schema variants independently preserve every original source owner',async()=>{
- for(const [id,count]of [['foamtec-27',3],['foamtec-35',5],['foamtec-34',2],['foamtec-26',2],['foamtec-22',2],['tel-unity-drm',5]]){
+test('seven actual current archive photo schema variants independently preserve every original source owner',async()=>{
+ for(const [id,count]of [['foamtec-27',3],['foamtec-35',5],['foamtec-34',2],['foamtec-26',2],['foamtec-22',2],['foamtec-23',4],['tel-unity-drm',5]]){
   const p=packs.find(x=>x.id===id),a=await readOrdinaryCurrentUrlArchive({sha:p.rawSHA,bytes:p.rawBytes,pages:p.pages,ordinary:true});assert.ok(a,id);const f=a.f,actual={before:Buffer.from(f.before).toString('base64'),after:Buffer.from(f.after).toString('base64')};
   const proof=await verifyOrdinaryUrlMountedFrame(a,actual);assert.equal(proof.rows,f.rows.length);assert.equal(proof.protectedRows,count,id);
   await assert.rejects(verifyOrdinaryUrlMountedFrame(a,{...actual,after:actual.before}),id+' rejects replaced translation frame');

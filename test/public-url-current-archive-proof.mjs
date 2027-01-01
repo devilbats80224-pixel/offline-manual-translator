@@ -85,6 +85,19 @@ function protectedPhotoOwners(record,f){
   const [l,b,r,t]=record.geometry.viewBox,sx=f.width/(r-l),sy=f.height/(t-b);
   return src.objects.map(o=>({xref:o.xref,interiorPixelBox:[Math.floor((o.box[0]-l)*sx),Math.floor((t-o.box[3])*sy),Math.ceil((o.box[2]-l)*sx),Math.ceil((t-o.box[1])*sy)],changedPixels:0}));
  }
+ // The older exact Fo23 capture has independently reviewed full source and
+ // target frames, and source inventory pinned separately (no photo array in
+ // that archive generation). Preserve the four actual original photo owners
+ // including unreadable distant packaging, not inferred text or generic trust.
+ if(record.edition==='e39aad0ef6b51cc4a807fc5705a3cc2367cd511fea639813693fff9104ed5ee3'&&record.page===2&&record.photoOnly===true&&record.graphics?.length===0){
+  const r=record.independentReview,v=r?.independentVisualReview;
+  need(r?.accepted===true&&r.sourceSHA256===record.edition&&r.page===2&&r.beforeSHA256===record.beforeSHA&&r.afterSHA256===record.afterSHA&&v?.completeBody===true&&v.sourceMatch===true&&v.sourcePhotoOwners===4&&v.imageReviewHeld===false&&v.notNativeSaveVerification===true,'independent exact Fo23 photo capture absent');
+  const sources=[...currentPhotoSources.entries,...priorPhotoSources.entries,...firstPhotoSources.entries].filter(x=>x.edition===record.edition&&x.page===2&&H(JSON.stringify(x))==='869134878b32f749cf30acd436284fadefc5483a59941e6ca78fff409a5415d8');
+  need(sources.length===1,'exact Fo23 original photo inventory absent');const src=sources[0];
+  need(src.sourceOnly===true&&src.paintAuthority===false&&src.automaticStore===false&&src.saveAuthority===false&&src.sourceBytes===record.rawBytes&&src.pageCount===record.documentPageCount&&src.inventory?.unboundRaster===false&&src.inventory?.annotationUnknown===false&&src.objects.length===4&&src.objects.every(o=>['equipment-photo-no-independent-readable-text','equipment-photo-distant-unreadable-background-preserve'].includes(o.disposition)),'exact Fo23 original photo inventory incomplete');
+  const [l,b,rp,t]=record.geometry.viewBox,sx=f.width/(rp-l),sy=f.height/(t-b);
+  return src.objects.map(o=>({xref:o.xref,interiorPixelBox:[Math.ceil((o.box[0]-l)*sx),Math.ceil((t-o.box[3])*sy),Math.floor((o.box[2]-l)*sx),Math.floor((t-o.box[1])*sy)],changedPixels:0}));
+ }
  need(false,'unsupported exact ordinary photo proof schema');
 }
 function cropDigest(pixels,width,box){
