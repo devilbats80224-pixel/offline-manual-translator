@@ -12,7 +12,7 @@ import {printedNumericInvariant} from './printed-literal-policy.mjs';
 import {admitsDomainSentence} from './domain-candidate-admission.mjs';
 import {conditionScreen,exactBrandOrder} from './whole-source-operational-screen.mjs';
 import {readSplitClipNativeInput} from './native-split-clip-runtime.mjs';
-import {nativeItemOwnershipForPage,nativeOwnedLineIndicesForPage} from './native-item-ownership.mjs';
+import {nativeItemOwnershipForPage,nativeOwnedLineIndicesForPage,captureOrdinaryCurrentNativeOwnerRaw} from './native-item-ownership.mjs';
 import {captureBoundedNativeLogicalStyleTranscript,reviewedSingletonSelectedRawSHAs} from './pdf-native-scoped-omission.mjs';
 import {matchBoundedNativeLineShows} from './native-recovered-line-matching.mjs';
 import {bindOrdinaryPreviewDisplayShows,recoveredNativeDisplayTaskFinished} from './native-recovered-display-binding.mjs';
@@ -102,12 +102,16 @@ export async function prepareOrdinaryExactRecoveredVisual({doc,section,page,raw,
   ordinarySourceStage('shared-source-enter');
   const owners=nativeItemOwnershipForPage(section),seal=adjacentOperatorSnapshot(list,{retainCurrent:true}),opCurrent=seal&&captureAdjacentOperatorCurrent(list,seal),stamp=JSON.stringify(raw.items),trace=captureBoundedNativeLogicalStyleTranscript(page,list,OPS);
   if(!owners||!opCurrent||!trace||trace.modes.length)return hold('source-transcript');
+  const ownerRaw=captureOrdinaryCurrentNativeOwnerRaw({section,raw,current});
+  if(!ownerRaw){note('retained-physical-source-raw-graph-held');return hold('raw-owner');}
   const rows=[],used=new Set(),allRaw=new Set();
   const retained=body?readCurrentRetainedOrdinaryGroups({doc,page:section.p,body,current,blocked:(p,i)=>blocked(section.units[i],section.units[i].orig)}):[];
   const ordinary=body?captureCurrentLocalMultilineReadings({section,body:body[section.p-1],current,blocked:u=>blocked(u,u.orig),readPrimary,approvedReadings}):[];
   const gather=(i,u,requireDamaged)=>{
-   const token=byUnit.get(u),proof=readSplitClipNativeInput(token,doc,section.p,u),owner=owners.rows[i],membership=nativeOwnedLineIndicesForPage(section,i,raw);
-   if(requireDamaged&&!proof||owner?.role!=='native-extraction-source-items-only'||!membership||membership.length!==u.boxes.length||!same(membership.flat(),owner.indices))return {hold:'raw-owner'};
+   const token=byUnit.get(u),proof=readSplitClipNativeInput(token,doc,section.p,u),owner=owners.rows[i],membership=nativeOwnedLineIndicesForPage(section,i,ownerRaw.raw);
+   if(requireDamaged&&!proof){note('retained-physical-source-token-held');return {hold:'raw-owner'};}
+   if(owner?.role!=='native-extraction-source-items-only'){note('retained-physical-source-role-held');return {hold:'raw-owner'};}
+   if(!membership||membership.length!==u.boxes.length||!same(membership.flat(),owner.indices)){note('retained-physical-source-membership-held');return {hold:'raw-owner'};}
    const lines=[];for(const [j,b]of u.boxes.entries()){
     const q=scope(b),matches=matchOrdinaryRecoveredLatinLine(trace.out,q,b.text),actual=matches?.length===1?matches[0].map(k=>trace.out[k]):null;
     if(!actual?.length||compact(membership[j].map(k=>raw.items[k].str).join(''))!==compact(b.text)||actual.some(r=>!r.style||!rect(r.bounds)||!r.eligible||used.has(r.i)))break;
@@ -168,7 +172,7 @@ export async function prepareOrdinaryExactRecoveredVisual({doc,section,page,raw,
   // painted ink on independently white target pixels.
   const hard=[...geometry.filter(r=>r.kind!=='vector').map(r=>r.scope),...raster,...annotations.map(a=>a.rect)].map(q=>project(q,viewport)).concat(protectedBoxes),protectedAt=(x,y)=>hard.some(q=>contains(q,x,y));
   const W=before.width,H=before.height,old=before.getContext('2d').getImageData(0,0,W,H),prior=host.getImageData(0,0,W,H),make=(w,h)=>{const c=createCanvas(w,h);if(!c||c===before||c===host.canvas||made.includes(c)||c.width!==w||c.height!==h)throw Error('canvas');made.push(c);return c;};let active=true;
-  const live=()=>{try{return active=active&&current()&&opCurrent()&&JSON.stringify(raw.items)===stamp&&rows.every(r=>r.reading.current());}catch{return active=false;}};
+  const live=()=>{try{return active=active&&current()&&ownerRaw.current()&&opCurrent()&&JSON.stringify(raw.items)===stamp&&rows.every(r=>r.reading.current());}catch{return active=false;}};
   // One shared selected-only clean plane at the exact retained display
   // viewport (zero original redraws). Offset crops can change raster
   // sampling and therefore cannot certify unchanged foreign pixels.
