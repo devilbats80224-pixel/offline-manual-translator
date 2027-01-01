@@ -177,11 +177,36 @@ function nativeRectilinearTableCount(list,ops,nativePage){
 // as no independent graphic text. The actual upload already supplies the
 // raw items, operator list and annotations, so there is no second read.
 const ordinaryGraphicLinkSources=new WeakMap();
-export function readOrdinaryGraphicLinkSource(inventory){const p=ordinaryGraphicLinkSources.get(inventory);return p?.current()?p:null;}
+// Independently reviewed original F4 URI links; exact original object,
+// destination digest and geometry only. No text owner or native Save grant.
+const reviewedPassiveOriginalLinks=new Map([['8fa2fec27191a146a9feb853a75358577f2d98c53d8b8761e81326b3e7785869:5',[["23R",[199.26,495.876,247.218,510.768],"ca5996f419714104cd1c3c68271de36535ca49a1571aacdf2a2ec3edc40039eb"],["24R",[204.72,109.236,252.753,124.128],"ca5996f419714104cd1c3c68271de36535ca49a1571aacdf2a2ec3edc40039eb"],["25R",[491.04,321.806,537.005,333.9],"ca5996f419714104cd1c3c68271de36535ca49a1571aacdf2a2ec3edc40039eb"],["26R",[389.04,187.745,442.861,204.306],"2ee81ca9e785cad07a1650bbe1dd4855a4597ab4d0005f661da5b50035fe77e1"],["27R",[153.0,171.965,232.836,188.526],"2ee81ca9e785cad07a1650bbe1dd4855a4597ab4d0005f661da5b50035fe77e1"],["28R",[264.72,171.965,451.395,188.526],"0583330d8f7e0dd6b2fa2938645e6bb8f543f24bb3a656be08b595f9d0a611fc"]]]]);
+const originalAnnotationCandidates=new WeakMap();
+export function matchReviewedOriginalPassiveLinks(annotations,page,expected){
+ try{
+  if(!Array.isArray(annotations)||!Array.isArray(expected)||annotations.length!==expected.length||!expected.length||!boxOK(page))return null;
+  const near=(a,b)=>boxOK(a)&&a.every((x,i)=>x===b[i]||Math.fround(x)===Math.fround(b[i]));
+  const project=()=>{const seen=new Set(),rows=[];for(const a of annotations){
+   const pin=expected.find(r=>r[0]===a?.id);if(!pin||seen.has(a.id)||a.annotationFlags!==4||a.annotationType!==2||a.subtype!=='Link'||a.hasAppearance!==false||a.hasOwnCanvas!==false||a.isEditable!==false||a.rotation!==0||a.oc!==undefined||a.action!==undefined||a.actions!==undefined||a.dest!==undefined||a.contentsObj?.str||a.titleObj?.str||a.borderStyle?.width!==0||!near(a.rect,pin[1])||a.rect[0]<page[0]||a.rect[1]<page[1]||a.rect[2]>page[2]||a.rect[3]>page[3]||typeof a.url!=='string'||typeof a.unsafeUrl!=='string'||boundedSourceSHA256(a.unsafeUrl)!==pin[2])return null;
+   const u=new URL(a.url),raw=new URL(a.unsafeUrl);if(!['http:','https:'].includes(u.protocol)||u.username||u.password||!u.hostname||u.href!==raw.href)return null;
+   seen.add(a.id);rows.push([a.id,a.rect.slice(),a.url,a.unsafeUrl]);
+  }return JSON.stringify(rows);};
+  const refs=annotations.slice(),stamp=project();if(!stamp)return null;
+  let valid=true;const current=()=>{try{return valid=valid&&refs.every((a,i)=>annotations[i]===a)&&annotations.length===refs.length&&project()===stamp;}catch{return valid=false;}};
+  return current()?Object.freeze({linkCount:refs.length,current,sourceOnly:true,paintAuthority:false,saveAuthority:false}):null;
+ }catch{return null;}
+}
+export function readOrdinaryGraphicLinkSource(inventory,edition,page){
+ const p=ordinaryGraphicLinkSources.get(inventory);if(p?.current())return p;
+ const source=originalAnnotationCandidates.get(inventory),pin=reviewedPassiveOriginalLinks.get(edition+':'+page);if(!pin||!source?.current())return null;
+ const proof=matchReviewedOriginalPassiveLinks(source.annotations,source.page,pin);if(!proof)return null;
+ return Object.freeze({...proof,current:()=>source.current()&&proof.current()});
+}
 function bindOrdinaryGraphicLinkSource(inventory,list,ops,nativePage){
  try{
   const annotations=nativePage?.annotations,page=nativePage?.viewBox;
   if(inventory.annotation!==true||inventory.annotationUnknown||inventory.unboundRaster||nativePage?.rotation!==0||!Array.isArray(annotations)||annotations.length!==inventory.annotationCount||!annotations.length||list.fnArray.includes(ops.beginAnnotation))return null;
+  const sourceRefs=annotations.slice();let sourceValid=true;
+  originalAnnotationCandidates.set(inventory,{annotations,page,current:()=>{try{return sourceValid=sourceValid&&nativePage.annotations===annotations&&nativePage.viewBox===page&&annotations.length===sourceRefs.length&&sourceRefs.every((a,i)=>annotations[i]===a);}catch{return sourceValid=false;}}});
   const refs=annotations.slice(),plain=refs.filter(a=>a?.annotationFlags===0),printed=refs.filter(a=>a?.annotationFlags===4);
   const passiveDestination=a=>{
    if(a?.contentsObj?.str||a?.titleObj?.str||a?.action!==undefined||a?.actions!==undefined)return false;

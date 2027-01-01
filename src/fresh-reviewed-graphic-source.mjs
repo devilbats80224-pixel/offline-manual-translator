@@ -1,3 +1,4 @@
+import {hasReviewedZeroRasterVectorSourcePage,readReviewedZeroRasterVectorDisposition} from './current-zero-raster-vector-reading.mjs';
 import {readOrdinaryGraphicLinkSource} from './source-graphic-inventory.mjs';
 // Reviewed original owner readings, never an archived target frame. An exact
 // current canonical original, complete independent source census and live
@@ -64,7 +65,7 @@ function retainedVectorSource(edition,page){
  }
  return {c,pack,rows,nativeOverlapCurrent};
 }
-export const hasFreshReviewedGraphicSourcePage=(edition,page)=>sourceNoteKeys.has(edition+':'+page)||hasCurrentPhotoSourceDispositionPage(edition,page)||!!retainedVectorSource(edition,page);
+export const hasFreshReviewedGraphicSourcePage=(edition,page)=>hasReviewedZeroRasterVectorSourcePage(edition,page)||sourceNoteKeys.has(edition+':'+page)||hasCurrentPhotoSourceDispositionPage(edition,page)||!!retainedVectorSource(edition,page);
 const sourceNotes=new WeakMap();
 const legacyRole='exact-existing-wordmark-reading',newRole='original-visible-graphic-reading-adjacent-target';
 const protectedRoles=new Set(['source-photo-preserve-original','original-camera-date-literal-preserve','verified-no-independent-readable-text','equipment-photo-printed-identifiers-and-distant-unreadable-marks-preserve','equipment-photo-printed-model-or-distant-unreadable-mark-preserve','equipment-photo-no-independent-readable-text']);
@@ -121,7 +122,15 @@ export function readFreshReviewedGraphicSource({doc,page,bytes,current,overridde
   const revisionPin=Array.isArray(revision)?Object.freeze(revision.slice()):null;
   if(revision!==null&&!revisionPin)return null;
   const edition=doc.fileDigest,sections=doc.sections,native=sections?.[page-1],inventory=doc.graphicInventoryAt?.(page),origin=verifiedCanonicalPublicSourceOrigin(edition,bytes,sections?.length);
-  const sourceLinks=inventory?.annotation===true?readOrdinaryGraphicLinkSource(inventory):null;
+  const zero=readReviewedZeroRasterVectorDisposition(doc,page,{bytes,inventory});
+  if(origin&&zero?.current()){
+   const section=noteSection(page,0,[]);section.result[0]='本頁只有原生文字及已核對原生圖形，沒有獨立圖中文字。';
+   const stamp=JSON.stringify(section);let valid=true;const live=()=>{try{return valid=valid&&current()===true&&zero.current()&&JSON.stringify(section)===stamp;}catch{return valid=false;}};
+   if(!live())return null;
+   sourceNotes.set(section,{doc,page,edition,revisionPin,groups:Object.freeze([]),rows:Object.freeze([]),reviewedCount:0,live});
+   return Object.freeze({section,current:live,sourceOnly:true,paintAuthority:false,saveAuthority:false,automaticStore:false});
+  }
+  const sourceLinks=inventory?.annotation===true?readOrdinaryGraphicLinkSource(inventory,edition,page):null;
   const reviewedLinks=sourceLinks?.current()===true&&sourceEntries.some(e=>e.edition===edition&&e.page===page&&e.sourceMatches===true&&e.inventory?.annotation===true&&e.inventory.annotationCount===sourceLinks.linkCount);
   if(!origin||native?.p!==page||native.view?.rotation!==0||!inventory||inventory.annotation!==false&&!reviewedLinks||inventory.annotationUnknown!==false||inventory.unboundRaster!==false)return null;
   const stable=()=>current()===true&&(!sourceLinks||sourceLinks.current())&&doc.fileDigest===edition&&doc.sections===sections&&sections[page-1]===native&&doc.graphicInventoryAt(page)===inventory;

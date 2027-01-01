@@ -118,3 +118,18 @@ test('current original numbered RIT and TEOS vector pages rebind existing zero-r
   }finally{await task.destroy();}
  }
 });
+test('fresh ordinary source-only zero-raster disposition runs before historical unknown reuse and retains live private source',async()=>{
+ const {hasFreshReviewedGraphicSourcePage,readFreshReviewedGraphicSource,readFreshReviewedGraphicSourceCoverage}=await import('../src/fresh-reviewed-graphic-source.mjs');
+ const p=packs.find(p=>p.id==='mit-lam-rainbow'),section=structuredClone(p.nativeSkeleton[1]),revision=['current-source'];
+ const inventory=sourceGraphicInventory({fnArray:fixture.paths.map(()=>OPS.constructPath),argsArray:fixture.paths.map(q=>[q.paint,q.coords.map(x=>Float32Array.from(x)),Float32Array.from(q.bounds)])},OPS,[],[],0,{items:fixture.items,viewBox:fixture.viewBox,rotation:fixture.rotation});
+ const doc={fileDigest:p.rawSHA,sections:[{},section],graphicInventoryAt:n=>n===2?inventory:null};
+ const req={doc,page:2,bytes:p.rawBytes,current:()=>true,overridden:()=>false,revision};
+ assert.equal(hasFreshReviewedGraphicSourcePage(p.rawSHA,2),true);
+ assert.equal(hasFreshReviewedGraphicSourcePage(packs.find(q=>q.id==='rit-asml').rawSHA,2),true);
+ const result=readFreshReviewedGraphicSource(req);assert.ok(result?.current());
+ assert.equal(result.section.imageReview.graphicSourceUnknown,0);assert.equal(result.saveAuthority,false);assert.equal(result.paintAuthority,false);
+ assert.deepEqual(readFreshReviewedGraphicSourceCoverage(result.section,{doc,page:2,revision}).rows,[]);
+ assert.equal(readFreshReviewedGraphicSource({...req,bytes:p.rawBytes+1}),null);
+ assert.equal(readFreshReviewedGraphicSource({...req,doc:{...doc,graphicInventoryAt:()=>({...inventory})}}),null);
+ section.units[0].orig+=' altered';assert.equal(result.current(),false);assert.equal(readFreshReviewedGraphicSource(req),null);
+});
