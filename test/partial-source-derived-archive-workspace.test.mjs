@@ -1,19 +1,36 @@
 import test from 'node:test';import assert from 'node:assert/strict';import {readFile} from 'node:fs/promises';
+import {registerHooks} from 'node:module';
 import packs from '../src/public-draft-result-pack.json' with {type:'json'};
 import * as archive from '../src/reviewed-results-pack.mjs';
+import installedFrames from '../src/public-draft-first-preview.mjs';
 import {exportBodyReceipt,exportImageReceipt} from '../src/workspace.mjs';
-test('partially archived Fo25 portable workspace independently rebinds only actual exact archived pages',()=>{
- const p=packs.find(x=>x.id==='foamtec-25'),prior=archive.readEarlyBundledDraft({sha:p.rawSHA,bytes:p.rawBytes,recipe:p.recipe}),sections=structuredClone(p.nativeSkeleton),storedBody=structuredClone(exportBodyReceipt(prior.body)),storedImages=structuredClone(exportImageReceipt(prior.images));
+test('deliberately partial Fo25 installed view independently rebinds only actual exact archived pages',async()=>{
+ const p=packs.find(x=>x.id==='foamtec-25'),args={sha:p.rawSHA,bytes:p.rawBytes,recipe:p.recipe},full=archive.readEarlyBundledDraft(args),omitted=2;
+ assert.ok(full?.completedFramePages?.includes(omitted));assert.equal(full.completedFramePages.length,p.pages,'production retains all current completed pages');
+ const removed=installedFrames.filter(f=>f.edition===p.rawSHA&&f.page===omitted&&f.complete===true);
+ assert.equal(removed.length,1,'exact original installed source frame, not a generated replacement');
+ // Load an isolated instance of the actual reader, with ONLY its installed
+ // frame module binding filtered in this test. Keep every other production
+ // source/target/ownership guard and all genuine retained records unchanged.
+ // A public caller-supplied frames array cannot mint this private custody.
+ const readerURL=new URL('../src/reviewed-results-pack.mjs?partial-workspace-fixture',import.meta.url).href;
+ const framesURL=new URL('../src/public-draft-first-preview.mjs',import.meta.url).href;
+ const offered='data:text/javascript,'+encodeURIComponent('import frames from '+JSON.stringify(framesURL)+';export default frames.filter(f=>!(f.edition==='+JSON.stringify(p.rawSHA)+'&&f.page==='+omitted+'&&f.complete===true));');
+ const hook=registerHooks({resolve(specifier,context,next){if(context.parentURL===readerURL&&specifier==='./public-draft-first-preview.mjs')return {url:offered,shortCircuit:true};return next(specifier,context);}});
+ let partialReader;try{partialReader=await import(readerURL);}finally{hook.deregister();}
+ const prior=partialReader.readEarlyBundledDraft(args),sections=structuredClone(p.nativeSkeleton),storedBody=structuredClone(exportBodyReceipt(full.body)),storedImages=structuredClone(exportImageReceipt(full.images));
+ assert.ok(prior);assert.deepEqual(prior.completedFramePages,full.completedFramePages.filter(page=>page!==omitted));assert.equal(prior.completedFramePages.length,p.pages-1);
+ assert.equal(archive.readCurrentPartialSourceDerivedArchiveWorkspace({prior,documentSHA:p.rawSHA,sections,storedBody,storedImages,overrides:{body:prior.body.map(r=>r.lines.map(()=>null)),images:prior.images.map(r=>r.lines.map(()=>null))},blocked:()=>false,current:()=>true}),null,'test-only isolated brand never becomes production custody');
  const overrides={body:prior.body.map(r=>r.lines.map(()=>null)),images:prior.images.map(r=>r.lines.map(()=>null))};
- assert.ok([3,4,6,7].every(page=>prior.completedFramePages.includes(page)));const unarchived=prior.body.findIndex((_,i)=>!prior.completedFramePages.includes(i+1));assert.ok(unarchived>=0);
+ assert.ok([3,4,6,7].every(page=>prior.completedFramePages.includes(page)));const unarchived=prior.body.findIndex((_,i)=>!prior.completedFramePages.includes(i+1));assert.equal(unarchived+1,omitted);
  let current=true;const input={prior,documentSHA:p.rawSHA,sections,storedBody,storedImages,overrides,blocked:()=>false,current:()=>current};
- assert.equal(archive.readCurrentSourceDerivedArchiveWorkspace(input),null,'partial document cannot impersonate full');
- const rows=archive.readCurrentPartialSourceDerivedArchiveWorkspace(input);assert.ok(rows?.current());assert.deepEqual(rows.pages,prior.completedFramePages);assert.equal(rows.read(unarchived+1),null);assert.equal(rows.read(3).body,prior.body[2]);assert.equal(rows.read(3).image,prior.images[2]);assert.equal(rows.paintAuthority,false);assert.equal(rows.saveAuthority,false);
+ assert.equal(partialReader.readCurrentSourceDerivedArchiveWorkspace(input),null,'partial document cannot impersonate full');
+ const rows=partialReader.readCurrentPartialSourceDerivedArchiveWorkspace(input);assert.ok(rows?.current());assert.deepEqual(rows.pages,prior.completedFramePages);assert.equal(rows.read(unarchived+1),null);assert.equal(rows.read(3).body,prior.body[2]);assert.equal(rows.read(3).image,prior.images[2]);assert.equal(rows.paintAuthority,false);assert.equal(rows.saveAuthority,false);
  storedBody[unarchived].result[0]+='使用者自訂';assert.ok(rows.read(3)?.current(),'unrelated nonarchived edit remains ordinary');
  storedBody[2].result[0]+='使用者自訂';assert.equal(rows.read(3),null);assert.ok(rows.read(4)?.current(),'affected archived page only');storedBody[2].result[0]=prior.body[2].result[0];assert.equal(rows.read(3),null,'sticky stale');
- const changed=archive.readCurrentPartialSourceDerivedArchiveWorkspace({...input,blocked:s=>s===prior.body[3].lines[0]});assert.equal(changed?.read(4)??null,null);
- assert.equal(archive.readCurrentPartialSourceDerivedArchiveWorkspace({...input,documentSHA:'0'.repeat(64)}),null);
- const different=archive.readCurrentPartialSourceDerivedArchiveWorkspace(input);storedImages[5]={...storedImages[5]};assert.equal(different.read(6),null,'changed stored receipt identity');
+ const changed=partialReader.readCurrentPartialSourceDerivedArchiveWorkspace({...input,blocked:s=>s===prior.body[3].lines[0]});assert.equal(changed?.read(4)??null,null);
+ assert.equal(partialReader.readCurrentPartialSourceDerivedArchiveWorkspace({...input,documentSHA:'0'.repeat(64)}),null);
+ const different=partialReader.readCurrentPartialSourceDerivedArchiveWorkspace(input);storedImages[5]={...storedImages[5]};assert.equal(different.read(6),null,'changed stored receipt identity');
  current=false;assert.equal(rows.read(4),null);assert.equal(rows.current(),false);
 });
 
