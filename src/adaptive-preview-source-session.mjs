@@ -1,4 +1,3 @@
-import {verifiedCanonicalLargeOrdinarySource} from './verified-public-query.mjs';
 import {capturePassivePreviewLinkScopes} from './passive-preview-link-scope.mjs';
 // One exact selected native-page source reader. The opaque session is
 // local to the actual adaptive Preview owner loop. It does not grant
@@ -85,12 +84,12 @@ export function currentOrdinaryVisualOperatorScene(artifact,{page,list}={}){
 // its own actual original loading task. The private lease still hashes the
 // actual bytes; unsupported pages retain ordinary extraction.
 export function canShareAdaptiveUploadSource({identify,edition,byteLength,lite=false,host=false}={}){
- return identify===true&&lite===false&&host===false&&typeof edition==='string'&&/^[a-f0-9]{64}$/u.test(edition)&&Number.isSafeInteger(byteLength)&&byteLength>=14&&(byteLength<=8*1024*1024||!!verifiedCanonicalLargeOrdinarySource(edition,byteLength));
+ return identify===true&&lite===false&&host===false&&typeof edition==='string'&&/^[a-f0-9]{64}$/u.test(edition)&&Number.isSafeInteger(byteLength)&&byteLength>=14;
 }
 export async function readAdaptiveUploadSourcePage({directLease,source,edition,page,sections,OPS,reuseCurrent=false}={}){
  try{
   const pdf=readPdfDirectOriginalLease(directLease,{source,edition});
-  if(!pdf||!Array.isArray(sections)||!OPS||!Number.isSafeInteger(page)||page<1||page>24||pdf.numPages>24)return null;
+  if(!pdf||!Array.isArray(sections)||!OPS||!Number.isSafeInteger(page)||page<1||!Number.isSafeInteger(pdf.numPages)||page>pdf.numPages)return null;
   let pages=uploadPages.get(pdf);if(!pages){pages=new Map();uploadPages.set(pdf,pages);}if(pages.has(page)){const saved=pages.get(page);if(reuseCurrent!==true||saved.edition!==edition||saved.sections!==sections||!saved.structural()||readPdfDirectOriginalLease(directLease,{source,edition})!==pdf)return null;const d=saved.data;return {page:d.page,view:d.view,raw:d.raw,list:d.list,annotations:d.annotations,extracted:{section:d.independent,operatorList:d.list},retained:true};}
   const current=()=>readPdfDirectOriginalLease(directLease,{source,edition})===pdf;
   const pg=await pdf.getPage(page);if(!current()||pg.pageNumber!==page)return null;
@@ -144,10 +143,10 @@ export function borrowAdaptivePreviewSource({directLease,source,edition,owner}={
 }
 export function createAdaptivePreviewSourceSession({doc,source,page,edition,open,OPS,signal,directLease=null,borrowedPage=null,ordinaryVisual=false}={}){
  try{
-  if(!doc||doc.fileDigest!==edition||!(/^[a-f0-9]{64}$/u.test(edition??''))||!Number.isSafeInteger(page)||page<1||page>24||!reviewedFixedBytes(source)||source.length<14||typeof open!=='function'||!OPS||signal?.aborted)return null;
-  const section=doc.sections?.[page-1],sections=doc.sections;if(!section||section.p!==page||section.view?.rotation!==0||sections.length>24)return null;
+  if(!doc||doc.fileDigest!==edition||!(/^[a-f0-9]{64}$/u.test(edition??''))||!Number.isSafeInteger(page)||page<1||!reviewedFixedBytes(source)||source.length<14||typeof open!=='function'||!OPS||signal?.aborted)return null;
+  const section=doc.sections?.[page-1],sections=doc.sections;if(!section||section.p!==page||section.view?.rotation!==0||page>sections.length)return null;
   const borrowed=directLease?readPdfDirectOriginalLease(directLease,{source,edition}):null,large=source.length>8*1024*1024;
-  if(large&&(!ordinaryVisual||!borrowed||verifiedCanonicalLargeOrdinarySource(edition,source.length)?.pages!==sections.length))return null;
+  if(large&&(!ordinaryVisual||!borrowed||borrowed.numPages!==sections.length))return null;
   // For a large ordinary-only borrowed source, the active direct identity
   // independently compares every byte against its private fixed seal.
   // Avoid copying 14+ MiB for every page; no non-borrowed path gets this.

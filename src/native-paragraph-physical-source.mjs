@@ -49,7 +49,7 @@ function paragraphShape(doc,group,independentSource=false){
  const multiline=group?.role==='native-multiline-unit';
  if(!singleton&&!multiline&&!complete&&group?.role!=='native-continued-paragraph'||group.sourceProvenance!=='native-item-bound'||!independentSource&&!nativeSemanticGroupCurrent(group,doc))return null;
  const page=group.members[0].page,ordinals=group.members.map(m=>m.ordinal);
- if(page<1||page>24||ordinals.length<(singleton||multiline?1:2)||ordinals.length>(singleton||multiline?1:4)||group.members.some(m=>m.page!==page)||ordinals.some((o,i)=>i>0&&o!==ordinals[i-1]+1))return null;
+ if(!Number.isSafeInteger(page)||page<1||page>doc.sections.length||ordinals.length<(singleton||multiline?1:2)||ordinals.length>(singleton||multiline?1:4)||group.members.some(m=>m.page!==page)||ordinals.some((o,i)=>i>0&&o!==ordinals[i-1]+1))return null;
  const section=doc.sections[page-1],owners=nativeItemOwnershipForDocument(doc,page)?.rows;
  const rows=ordinals.map(i=>{
   const u=section.units[i],r=owners?.[i];
@@ -81,7 +81,7 @@ export async function prepareNativeParagraphPhysicalSource({source,sourceSha,doc
   const shape=paragraphShape(doc,group);if(!shape||complete&&!prior?.current())return null;
   const sealed=source.slice(),current=()=>!signal?.aborted&&doc.fileDigest===sourceSha&&eqBytes(source,sealed)&&same(paragraphShape(doc,group),shape)&&(!complete||prior.current()&&shape.ordinals.every(i=>doc.sections[shape.page-1].units[i].tr===null));
   if(await sha(sealed)!==sourceSha||!current())return null;
-  task=open(sealed.slice());const pdf=await task.promise;if(!current()||pdf.numPages!==doc.sections.length||pdf.numPages>24)return null;
+  task=open(sealed.slice());const pdf=await task.promise;if(!current()||pdf.numPages!==doc.sections.length)return null;
   const page=await pdf.getPage(shape.page);if(!current()||page.rotate!==0||!same(page.view,shape.view)||!same(await page.getAnnotations({intent:'any'}),[])||!current())return null;
   const raw=await page.getTextContent(),list=await page.getOperatorList();if(!current())return null;
   const {section}=await extractNativePdfPageText({pg:page,raw,view:page.getViewport({scale:1}),p:shape.page,OPS});if(!current())return null;
@@ -196,7 +196,7 @@ export function reviewedCompleteGroupSourceWire(value){
   const fields={};for(const k of names){const d=Object.getOwnPropertyDescriptor(value,k);if(!d||!Object.hasOwn(d,'value'))return null;fields[k]=d.value;}
   const dense=(a,limit)=>{if(!Array.isArray(a)||Object.getPrototypeOf(a)!==Array.prototype||!a.length||a.length>limit||Reflect.ownKeys(a).length!==a.length+1)return null;const data=[];for(let i=0;i<a.length;i++){const d=Object.getOwnPropertyDescriptor(a,String(i));if(!d||!Object.hasOwn(d,'value'))return null;data.push(d.value);}return data;};
   const {kind,edition,page,revision,sourceSHA,targetSHA,sourcePlanSHA,styleTranscriptSHA}=fields,hashes=[edition,sourceSHA,targetSHA,sourcePlanSHA,styleTranscriptSHA];
-  if(kind!=='reviewed-complete-group-source:v1'||hashes.some(h=>typeof h!=='string'||!(/^[a-f0-9]{64}$/u.test(h)))||!Number.isSafeInteger(page)||page<1||page>24||!Number.isSafeInteger(revision)||revision<1)return null;
+  if(kind!=='reviewed-complete-group-source:v1'||hashes.some(h=>typeof h!=='string'||!(/^[a-f0-9]{64}$/u.test(h)))||!Number.isSafeInteger(page)||page<1||!Number.isSafeInteger(revision)||revision<1)return null;
   const members=dense(fields.members,4),view=dense(fields.view,4),scopes=dense(fields.scopes,24)?.map(v=>dense(v,4));
   if(!members||members.length<2||members.some((v,i)=>!Number.isSafeInteger(v)||v<0||v>1023||i&&v!==members[i-1]+1)||!box(view)||!scopes||scopes.length<2||scopes.some((q,i)=>!box(q)||!inside(q,view)||scopes.some((r,j)=>i!==j&&overlap(q,r))))return null;
   return freeze({kind,edition,page,revision,members,view,scopes,sourceSHA,targetSHA,sourcePlanSHA,styleTranscriptSHA});

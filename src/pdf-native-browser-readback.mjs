@@ -30,7 +30,7 @@ function safelyRelease(holds){return Promise.allSettled(holds.map(t=>t.destroy()
 async function readPagePairs({sourcePdf,draftPdf,plan,open,createCanvas,final,targetOnly=false,signal}){
  const tasks=[],closed=new Set();
  const cancel=()=>{for(const task of tasks)if(!closed.has(task)){closed.add(task);void task.destroy().catch(()=>{});}};
- if(signal?.aborted)return null;
+ if(signal?.aborted||!Number.isSafeInteger(plan?.pageCount)||!Number.isSafeInteger(plan?.pageNumber)||plan.pageNumber<1||plan.pageNumber>plan.pageCount)return null;
  signal?.addEventListener('abort',cancel,{once:true});
  try{
   const pair=[];
@@ -39,7 +39,7 @@ async function readPagePairs({sourcePdf,draftPdf,plan,open,createCanvas,final,ta
    const t=open(bytes.slice());tasks.push(t);
    if(signal?.aborted){cancel();return null;}
    const doc=await t.promise;
-   if(doc.numPages!==plan.pageCount||doc.numPages>24)return null;
+   if(doc.numPages!==plan.pageCount)return null;
    pair.push(doc);
   }
   const {pageNumber,scope}=plan;
@@ -89,8 +89,8 @@ export const rereadNativeFinal=x=>readPagePairs({...x,final:true,targetOnly:fals
 export const rereadWorkerNativeTarget=x=>readPagePairs({...x,final:true,targetOnly:true});
 
 export async function* reopenFinalPagePlanes({sourcePdf,finalPdf,visualPdf,binding,target,scales,open,createCanvas,signal,onMemory,sourceCache,timing=false}={}){
- const tasks=[],held=[];
- if(!same(scales,clip)||signal?.aborted)return;
+ const tasks=[],held=[];let pageCount=null;
+ if(!same(scales,clip)||signal?.aborted||!Number.isSafeInteger(binding?.pageNumber)||binding.pageNumber<1)return;
  try{
   const deferPageCleanup=await canRetainNativeFinalComparison({sourcePdf,visualPdf,finalPdf,binding,target});
   if(signal?.aborted)return;
@@ -98,7 +98,8 @@ export async function* reopenFinalPagePlanes({sourcePdf,finalPdf,visualPdf,bindi
    if(signal?.aborted)return;
    const t=open(bytes.slice());tasks.push(t);
    const doc=await t.promise;
-   if(doc.numPages<binding.pageNumber||doc.numPages>24)return;
+   if(!Number.isSafeInteger(doc.numPages)||doc.numPages<binding.pageNumber||pageCount!==null&&doc.numPages!==pageCount)return;
+   pageCount=doc.numPages;
    held.push(await doc.getPage(binding.pageNumber));
   }
   for(const scale of clip){

@@ -18,7 +18,7 @@ const scoped=b=>[b.x,b.y-b.h*.22,b.x+b.w,b.y+b.h*.88];
 const overlap=(a,b)=>Math.min(a[2],b[2])>Math.max(a[0],b[0])&&Math.min(a[3],b[3])>Math.max(a[1],b[1]);
 export function legacyPrimarySingleWire(edition,p){
  try{
-  if(!hash(edition)||!data(p,['pageNumber','view','displayRotation','rows'])||!Number.isSafeInteger(p.pageNumber)||p.pageNumber<1||p.pageNumber>24||p.displayRotation!==0||!dense(p.view,4)||!p.view.every(num)||p.view[0]>=p.view[2]||p.view[1]>=p.view[3]||!dense(p.rows,1))return null;
+  if(!hash(edition)||!data(p,['pageNumber','view','displayRotation','rows'])||!Number.isSafeInteger(p.pageNumber)||p.pageNumber<1||p.displayRotation!==0||!dense(p.view,4)||!p.view.every(num)||p.view[0]>=p.view[2]||p.view[1]>=p.view[3]||!dense(p.rows,1))return null;
   const r=p.rows[0];if(!data(r,['kind','rowIndex','original','localized','current','group','revision','boxes'])||r.kind!=='legacy-primary-single'||!Number.isSafeInteger(r.rowIndex)||r.rowIndex<0||r.rowIndex>249||!Number.isSafeInteger(r.revision)||r.revision<1||typeof r.original!=='string'||r.original.length>240||typeof r.localized!=='string'||r.localized.length>96||r.localized!==r.current||!/[\p{Script=Han}]/u.test(r.localized)||!dense(r.boxes,1))return null;
   const b=r.boxes[0];if(!data(b,['x','y','w','h'])||![b.x,b.y,b.w,b.h].every(num)||b.w<8||b.h<8||b.h>18)return null;
   const q=scoped(b);if(q[0]<p.view[0]||q[1]<p.view[1]||q[2]>p.view[2]||q[3]>p.view[3])return null;
@@ -65,7 +65,7 @@ export async function verifyLegacyPrimarySingleWorker({source,sourceSha,request,
  try{
   const bytes=source.slice(),digest=await crypto.subtle.digest('SHA-256',bytes);
   if(Array.from(new Uint8Array(digest),x=>x.toString(16).padStart(2,'0')).join('')!==sourceSha)return null;
-  task=open(bytes.slice());const pdf=await task.promise;if(pdf.numPages>24||wire.pageNumber>pdf.numPages)return null;
+  task=open(bytes.slice());const pdf=await task.promise;if(!Number.isSafeInteger(pdf.numPages)||wire.pageNumber>pdf.numPages)return null;
   const sections=[],raws=[];let selected;
   for(let p=1;p<=pdf.numPages;p++){if(signal?.aborted)return null;const pg=await pdf.getPage(p),raw=await pg.getTextContent();raws.push(raw);sections.push((await extractNativePdfPageText({pg,raw,view:pg.getViewport({scale:1}),p,OPS})).section);if(p===wire.pageNumber)selected=pg;}
   const section=sections[wire.pageNumber-1],r=wire.rows[0],u=eligible(section,r.rowIndex,sha(r.original));

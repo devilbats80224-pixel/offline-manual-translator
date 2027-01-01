@@ -17,7 +17,7 @@ const finite=x=>typeof x==='number'&&Number.isFinite(x)&&Math.abs(x)<16384;
 const plain=(x,keys)=>x&&Object.getPrototypeOf(x)===Object.prototype&&Reflect.ownKeys(x).length===keys.length&&keys.every(k=>Object.hasOwn(x,k)&&Object.hasOwn(Object.getOwnPropertyDescriptor(x,k),'value'));
 const dense=(x,min,max)=>Array.isArray(x)&&Object.getPrototypeOf(x)===Array.prototype&&x.length>=min&&x.length<=max&&Reflect.ownKeys(x).length===x.length+1&&Array.from({length:x.length},(_,i)=>Object.getOwnPropertyDescriptor(x,String(i))).every(d=>d&&Object.hasOwn(d,'value'));
 function requestSnapshot(r){
- if(!plain(r,['pageNumber','view','rows'])||!Number.isSafeInteger(r.pageNumber)||r.pageNumber<1||r.pageNumber>24||!dense(r.view,4,4)||!r.view.every(finite)||!dense(r.rows,2,4))return null;
+ if(!plain(r,['pageNumber','view','rows'])||!Number.isSafeInteger(r.pageNumber)||r.pageNumber<1||!dense(r.view,4,4)||!r.view.every(finite)||!dense(r.rows,2,4))return null;
  const rows=[];
  for(const x of r.rows){
   if(!plain(x,['rowIndex','original','localized','boxes'])||!Number.isSafeInteger(x.rowIndex)||x.rowIndex<0||x.rowIndex>249||rows.length&&x.rowIndex!==rows.at(-1).rowIndex+1||
@@ -69,7 +69,7 @@ export async function prepareAtomicPrimaryNativeSource({source,sourceSha,request
   const refs=()=>[request.view,request.rows,...request.rows.flatMap(r=>[r,r.boxes,...r.boxes])];
   const originalRefs=refs(),sealed=new Uint8Array(source),current=()=>!signal?.aborted&&same(requestSnapshot(request),selected)&&refs().every((v,i)=>v===originalRefs[i])&&exactSourceBytes(source,sealed);
   if(await sha(sealed)!==sourceSha||!current())return null;
-  task=open(sealed.slice(),{fontExtraProperties:true});const pdf=await task.promise;if(!current()||pdf.numPages>24)return null;
+  task=open(sealed.slice(),{fontExtraProperties:true});const pdf=await task.promise;if(!current()||!Number.isSafeInteger(pdf.numPages)||selected.pageNumber>pdf.numPages)return null;
   const p=await pdf.getPage(selected.pageNumber);if(!current()||p.rotate!==0||!same(p.view,selected.view)||!same(await p.getAnnotations({intent:'any'}),[]))return null;
   const raw=await p.getTextContent();if(!current())return null;
   const {section}=await extractNativePdfPageText({pg:p,raw,view:p.getViewport({scale:1}),p:selected.pageNumber,OPS});if(!current())return null;

@@ -113,7 +113,7 @@ import {readGraphicDraftPreview,graphicDraftExteriorScopes,exactGraphicDraftDelt
 import {ocrFlatLabelBackdrop,fitFlatOcrLabel,smallFlatLabelFrame,exactWhiteFlatExtension,allFlatLabelAnnotationBoxes,normalizedFlatLabelBackdrop,inspectLowFlatLabelBackdrop,inspectIntermediateFlatLabelBackdrop,flatOwnedInkBounds,smallFlatProofBounds,refinedSmallFlatLabelFrame,proveOwnedGraphicMaskPair,composeOwnedTightGraphicTarget} from './ocr-flat-label-layout.mjs';
 import {pdfPreviewSections,readCurrentBodyOnlyPreview,bindVisualHiddenSourceRecord,readOrdinaryMixedNativeReuse} from './pdf-preview-scope.mjs';
 import {normalizeSourcePage,identifyReviewedPdf,canIdentifyReviewedPdf,publicReviewedPdf} from './public-reviewed-identification.mjs';
-import {pdfDirectSourceSession,pdfPreviewSession,beginPdfUploadIdentity,beginCanonicalLargeOrdinaryPdfUploadIdentity,readPdfDirectOriginalLease} from './pdf-preview-session.mjs';
+import {pdfDirectSourceSession,pdfPreviewSession,beginPdfUploadIdentity,readPdfDirectOriginalLease} from './pdf-preview-session.mjs';
 import {createOrdinaryPhaseCarryKernel,ordinaryCarryNeedsIndependentAdaptivePaint} from './native-ordinary-phase-carry.mjs';
 import {createPreviewSourcePlaneCache,previewSourcePlaneRoute,createCurrentOriginalPageMetadataReaders} from './native-preview-source-plane-cache.mjs';
 import {indexPdfPageFonts} from './pdf-preview-fonts.mjs';
@@ -424,7 +424,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
   let recognizePublic=false;
   const extractUpload=async(pd,uploadLease=null,onlyPage=null)=>{
     recognizePublic=identify&&canIdentifyReviewedPdf(pd.numPages);
-    if(pd.numPages>400)throw Error('PDF 超過 400 頁，請先分冊。');
+    if(!Number.isSafeInteger(pd.numPages)||pd.numPages<1)throw Error('PDF 頁數無效。');
     if(lazySkeleton&&pd.numPages!==sections.length)throw Error('同版快照原稿頁數不同。');
     // Fetch and extract independent raw pages concurrently from the SAME
     // reader; retain every cross-page proof and ordered commit below.
@@ -490,7 +490,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
     }
   };
   if(uploadDirect){
-    try{const complete=await uploadDirect.withDocument(async(pd,lease)=>{if(!lease)return false;if(pd.numPages>24)return 'unsupported';await extractUpload(pd,lease,lazySkeleton?initialPage:null);return true;});if(complete==='unsupported'){await uploadDirect.close();uploadDirect=null;}else if(complete!==true)throw Error('upload-source-current-held');}
+    try{const complete=await uploadDirect.withDocument(async(pd,lease)=>{if(!lease)return false;await extractUpload(pd,lease,lazySkeleton?initialPage:null);return true;});if(complete!==true)throw Error('upload-source-current-held');}
     catch(error){await uploadDirect?.close();throw error;}
   }
   if(!uploadDirect){
@@ -6101,7 +6101,6 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
   }catch(error){await uploadDirect?.close();throw error;}
 }
 import {explicitOrdinaryPublicSource} from './public-ordinary-source-provenance.mjs';
-import {canonicalPublicSourceByteCandidate,verifiedCanonicalLargeOrdinarySource} from './verified-public-query.mjs';
 const ordinaryPublicLayoutOrigins=new WeakMap();
 const ordinaryPhaseCarry=createOrdinaryPhaseCarryKernel();
 export function readOrdinaryPublicLayoutOrigin(doc,file){
@@ -6114,16 +6113,13 @@ const deferredPdfUploads=new WeakMap();
 // text and images never manufacture the native source authority.
 export async function prepareDeferredPdfUpload(file){
  if(!(file instanceof File)||!file.name.toLowerCase().endsWith('.pdf'))return null;
- const large=file.size>8*1024*1024;
- if(large&&!canonicalPublicSourceByteCandidate(file.size))return null;
- // Large installed public readings hash one immutable File snapshot and
- // retain only the separately verified ordinary original-reader identity.
- // The strict native-worker byte-copy identity remains bounded at 8 MiB.
- const bytes=large?await Blob.prototype.arrayBuffer.call(file):await file.arrayBuffer();
+ if(!Number.isSafeInteger(file.size)||file.size<14)return null;
+ // Hash the actual immutable File once regardless of its size; only the
+ // private exact byte/edition identity may be shared by the original reader.
+ const bytes=await Blob.prototype.arrayBuffer.call(file);
  if(bytes.byteLength!==file.size)return null;
  if(!strFromU8(new Uint8Array(bytes).slice(0,8)).startsWith('%PDF-'))return null;
- let upload=large?beginCanonicalLargeOrdinaryPdfUploadIdentity(new Uint8Array(bytes)):beginPdfUploadIdentity(new Uint8Array(bytes)),sha=await upload?.digest;
- if(large&&!sha){upload=null;sha=await globalThis.crypto?.subtle?.digest('SHA-256',bytes).then(v=>Array.from(new Uint8Array(v),x=>x.toString(16).padStart(2,'0')).join('')).catch(()=>null);}
+ const upload=beginPdfUploadIdentity(new Uint8Array(bytes)),sha=await upload?.digest;
  if(!sha)return null;const token=Object.freeze({});deferredPdfUploads.set(token,{file,bytes,upload,sha});return {token,sha,bytes:file.size};
 }
 export async function openLayout(file,progress,{allowOcr=false,identify=false,reviewedNativeReplacement=null,nativeReplacementProducer=null,nativeHostPreview=null,rawUpload=null,lazyDraftToken=null,initialPage=1,maxPagePreparationWidth}={}){
@@ -6138,20 +6134,11 @@ export async function openLayout(file,progress,{allowOcr=false,identify=false,re
   // actual measured input length before that transfer; detached memory is not
   // a different edition or an empty original File.
   const sourceByteLength=bytes.byteLength;
-  let uploadIdentity=type==='pdf'&&identify===true&&!(typeof __LITE__!=='undefined'&&__LITE__)&&!nativeHostPreview?.open&&sourceByteLength<=8*1024*1024?(same?prepared.upload:beginPdfUploadIdentity(new Uint8Array(bytes))):null;
+  if(sourceByteLength!==file.size)throw Error('檔案長度不符。');
+  const uploadIdentity=type==='pdf'&&identify===true&&!(typeof __LITE__!=='undefined'&&__LITE__)&&!nativeHostPreview?.open?(same?prepared.upload:beginPdfUploadIdentity(new Uint8Array(bytes))):null;
   const digest=uploadIdentity?.digest??(same&&prepared.sha?Promise.resolve(prepared.sha):null)??((type!=='pdf'||identify||reviewedNativeReplacement||nativeReplacementProducer)&&globalThis.crypto?.subtle?crypto.subtle.digest('SHA-256',bytes)
     .then(v=>Array.from(new Uint8Array(v),x=>x.toString(16).padStart(2,'0')).join('')).catch(()=>null):null);
   if(type==='pdf'&&(!strFromU8(new Uint8Array(bytes).slice(0,8)).startsWith('%PDF-')))throw Error('不是可辨識的 PDF。');
-  // Large retained public sources still need a live exact original parser
-  // to render ordinary draft pages. Strict native worker admission retains
-  // every existing 8 MiB guard; no arbitrary large upload becomes eligible.
-  if(type==='pdf'&&identify===true&&!uploadIdentity&&!(typeof __LITE__!=='undefined'&&__LITE__)&&!nativeHostPreview?.open&&sourceByteLength>8*1024*1024&&digest){
-   const expected=await digest;
-   if(verifiedCanonicalLargeOrdinarySource(expected,sourceByteLength)){
-    uploadIdentity=same&&prepared.upload?prepared.upload:beginCanonicalLargeOrdinaryPdfUploadIdentity(new Uint8Array(bytes),expected);
-    if(await uploadIdentity?.digest!==expected)throw Error('large-ordinary-upload-source-current-held');
-   }
-  }
   const lazySkeleton=type==='pdf'&&lazyDraftToken&&digest?await readBundledNativeSkeleton(lazyDraftToken,{sha:await digest,bytes:sourceByteLength,recipe:document.querySelector('meta[name="paperflow-build"]')?.content}):null;
   const d=type==='pdf'?await pdf(bytes,progress,allowOcr,identify,digest,reviewedNativeReplacement,nativeReplacementProducer,nativeHostPreview,uploadIdentity?.token??null,lazySkeleton,initialPage,maxPagePreparationWidth):type==='pptx'?presentation(bytes):type==='txt'?plainTextLayout(bytes):office(bytes,type);
   if(d.sections.length===0||(!d.sections.some(s=>s.units.length)&&!(allowOcr&&(d.scannedPages?.length||d.graphicOcrSource===true)))){if(type==='pdf')await d.closeComparison?.();throw Error('沒有可翻譯的文字。');}

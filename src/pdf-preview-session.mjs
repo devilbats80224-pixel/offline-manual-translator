@@ -56,17 +56,17 @@ const directOriginalLeases=new WeakMap(),uploadedPdfIdentities=new WeakMap();
 // capability belongs to these exact current File bytes, not a caller digest,
 // name, cache entry or another PDF. Keep a distinct hash input until the
 // digest resolves so observed backing drift cannot become the new source.
-export function beginPdfUploadIdentity(source){return beginExactPdfUploadIdentity(source,8*1024*1024,null,false);}
-// Existing strict/native upload identity limit is unchanged. A separately
-// pinned, bounded canonical ordinary reader gets only the same private exact
-// source custody, not native replacement/Save authorization.
+export function beginPdfUploadIdentity(source){return beginExactPdfUploadIdentity(source,null,false);}
+// This compatibility entry still requires the separately pinned canonical
+// ordinary source. The generic upload identity above grants only the same
+// original-byte custody, never native replacement or Save authority.
 export function beginCanonicalLargeOrdinaryPdfUploadIdentity(source,edition=null){
  if(!reviewedFixedBytes(source)||source.byteLength<=8*1024*1024||!(edition===null?canonicalPublicSourceByteCandidate(source.byteLength):verifiedCanonicalLargeOrdinarySource(edition,source.byteLength)))return null;
- return beginExactPdfUploadIdentity(source,60*1024*1024,edition,true);
+ return beginExactPdfUploadIdentity(source,edition,true);
 }
-function beginExactPdfUploadIdentity(source,maximum,expected,canonicalLarge){
+function beginExactPdfUploadIdentity(source,expected,canonicalLarge){
  try{
-  if(!reviewedFixedBytes(source)||source.byteLength<14||source.byteLength>maximum||!globalThis.crypto?.subtle)return null;
+  if(!reviewedFixedBytes(source)||source.byteLength<14||!globalThis.crypto?.subtle)return null;
   const fixed=copyReviewedFixedBytes(source),token=Object.freeze({});let input=copyReviewedFixedBytes(fixed),edition=null,valid=true;
   const current=()=>valid=valid&&equalReviewedFixedBytes(source,fixed)&&(!input||equalReviewedFixedBytes(input,fixed));
   const digest=Promise.resolve(crypto.subtle.digest('SHA-256',input)).then(result=>{
@@ -80,7 +80,7 @@ function beginExactPdfUploadIdentity(source,maximum,expected,canonicalLarge){
  }catch{return null;}
 }
 export function readPdfDirectOriginalLease(token,{source,edition}={}){
- try{const r=directOriginalLeases.get(token);return r&&r.edition===edition&&reviewedFixedBytes(source)&&equalReviewedFixedBytes(source,r.sealed)&&r.current()?r.doc:null;}catch{return null;}
+ try{const r=directOriginalLeases.get(token);return r&&r.edition===edition&&r.current()&&reviewedFixedBytes(source)&&equalReviewedFixedBytes(source,r.sealed)?r.doc:null;}catch{return null;}
 }
 export function pdfDirectSourceSession({open,sourceBytes=null,readEdition=null,openSource=null,uploadIdentity=null}){
   let task=null,epoch=0,tail=Promise.resolve(),edition=null;const sharedPaints=new Set();
