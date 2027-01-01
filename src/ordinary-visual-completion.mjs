@@ -190,14 +190,18 @@ function ordinaryVisualBlockStatus(frame,body,image,nativeSection,terms=null,req
  let degreeGroups;
  const ownerSourceForQuality=owner=>{
   const members=owner.memberOrdinals;
-  if(!Array.isArray(members)||members.length<3||!owner.source.includes(' o C')||!nativeSection)return owner.source;
+  if(!Array.isArray(members)||members.length<2||!nativeSection||!owner.source.includes(' o C')&&!owner.source.includes(' degrees C o'))return owner.source;
   if(degreeGroups===undefined){
    degreeGroups=nativeSection.units?.length===body.lines.length&&nativeSection.units.every((u,i)=>u.orig===body.lines[i]&&u.text===body.lines[i])?nativeRaisedDegreeGroups(nativeSection):[];
   }
   const parts=members.map(n=>body.lines[n]),used=new Set();let changed=false;
   for(const g of degreeGroups){
-   if(g.role!=='raised-celsius-unit'||g.memberOrdinals.length!==3)continue;
    const at=members.indexOf(g.memberOrdinals[0]);
+   if(g.role==='redundant-raised-celsius-mark'&&g.memberOrdinals.length===2){
+    if(at>=0&&g.memberOrdinals.every((n,i)=>members[at+i]===n&&!used.has(n))&&parts[at].endsWith(g.temperature+' degrees C')&&parts[at+1]==='o'){parts[at]=parts[at].replace(/ degrees C$/u,'°C');parts[at+1]='';g.memberOrdinals.forEach(n=>used.add(n));changed=true;}
+    continue;
+   }
+   if(g.role!=='raised-celsius-unit'||g.memberOrdinals.length!==3)continue;
    if(at<0||!g.memberOrdinals.every((n,i)=>members[at+i]===n&&!used.has(n))||!parts[at].endsWith(g.temperature)||parts[at+1]!=='o'||!/^C(?:$|[.,;:!?\s])/u.test(parts[at+2]))continue;
    parts[at]+='°'+parts[at+2];parts[at+1]=parts[at+2]='';g.memberOrdinals.forEach(n=>used.add(n));changed=true;
   }

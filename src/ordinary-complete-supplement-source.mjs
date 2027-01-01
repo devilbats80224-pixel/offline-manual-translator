@@ -21,7 +21,16 @@ const localAuthority=new WeakMap(),issuedCompleteGroupSets=new WeakMap();
 // Only the actual private raised native o, adjoining numeral and C source
 // proof permits Celsius normalization for QA. Keep the raw source literal.
 function raisedCelsiusWitness(g,section,owners){
- try{const spec=g.raisedCelsius,ids=g.ordinals,source=ids.map(i=>section.units[i].orig);if(!spec||ids.length<3||!source[0].endsWith(spec.temperature)||source[1]!=='o'||!/^C(?:$|[.,;:!?\s])/u.test(source[2]))return null;
+ try{const spec=g.raisedCelsius,ids=g.ordinals,source=ids.map(i=>section.units[i].orig);
+ if(!spec)return null;
+ if(spec.redundant===true){
+  if(ids.length!==2||source[1]!=='o'||!source[0].endsWith(spec.temperature+' degrees C'))return null;
+  const found=nativeRaisedDegreeGroups(section).filter(x=>x.role==='redundant-raised-celsius-mark'&&x.temperature===spec.temperature&&same(x.memberOrdinals,ids));
+  if(found.length!==1)return null;const role=found[0];
+  if(!same(owners[0].indices,[role.rawOrdinals[0]])||!same(owners[1].indices,[role.rawOrdinals[1]]))return null;
+  return {qaSource:source[0].replace(/ degrees C$/u,'°C'),current:()=>nativeRaisedDegreeGroups(section).includes(role)};
+ }
+ if(ids.length<3||!source[0].endsWith(spec.temperature)||source[1]!=='o'||!/^C(?:$|[.,;:!?\s])/u.test(source[2]))return null;
  const match=nativeRaisedDegreeGroups(section).filter(x=>x.role==='raised-celsius-unit'&&x.temperature===spec.temperature&&same(x.memberOrdinals,ids.slice(0,3)));if(match.length!==1)return null;const role=match[0];if(!owners[0].indices.includes(role.rawOrdinals[0])||!same(owners[1].indices,[role.rawOrdinals[1]])||!owners[2].indices.includes(role.rawOrdinals[2]))return null;
  return {qaSource:[source[0]+'°'+source[2],...source.slice(3)].join(' '),current:()=>nativeRaisedDegreeGroups(section).includes(role)};
  }catch{return null;}

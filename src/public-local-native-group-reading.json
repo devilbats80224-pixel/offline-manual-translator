@@ -950,6 +950,49 @@
           "8f9bb6135cb5ad3420334cc44d8ee08dca21fdae53da3101c14cf4aed342fa18"
         ]
       }
+    },
+    {
+      "id": "current-redundant-celsius-foamtec-30-2-7",
+      "edition": "c044b568e506cb860df010c9dc283fcc44587e9f0a73510e56ed851748ec69fe",
+      "page": 2,
+      "ordinals": [
+        7,
+        8
+      ],
+      "sourceSHA": [
+        "04d64759e6a5037f0e605bfdc98bd7a7d2c440a33e9f5b8d90871da8c0d48a2b",
+        "65c74c15a686187bb6bbf9958f494fc6b80068034a659a9ad44991b08c58f2d2"
+      ],
+      "source": [
+        "Reduce ETCH Chamber heater settings to 35 to 40 degrees C",
+        "o"
+      ],
+      "targetLines": [
+        "將蝕刻腔室加熱器設定降至 35 至 40 °C。"
+      ],
+      "layout": "grouped-paragraph",
+      "priorTargetSHA": [
+        "cb0991dc91edefb2142755dd16823176b0bb1cab118ebe8b9de451988c33c36b",
+        "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      ],
+      "priorTargets": [
+        "將蝕刻腔室加熱器設定降至 35 至 40 °C。",
+        ""
+      ],
+      "requiredWholeReading": true,
+      "sourceReviewSHA": "04ceb346a80a865d88b87ef6d5e2e3184459fe5e1faa8f7394075409ec49dd91",
+      "raisedCelsius": {
+        "redundant": true,
+        "temperature": "40",
+        "actualFragmentTargets": [
+          "將蝕刻腔室加熱器設定降至 35 至 40 degrees C。",
+          "o"
+        ],
+        "actualFragmentTargetSHA": [
+          "bf2b86761ccdf2a068b6e164cce22b5a49c774a54dae79d0873f3f2e3f33cc14",
+          "65c74c15a686187bb6bbf9958f494fc6b80068034a659a9ad44991b08c58f2d2"
+        ]
+      }
     }
-]
+  ]
 }
