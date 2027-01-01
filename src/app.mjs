@@ -67,7 +67,7 @@ import {resolveReviewedSourcePage,markReviewedContextualNative,clearReviewedCont
 import {nativeSourceGraph} from './source-graphic-inventory.mjs';
 import {recoveredMaintenanceReading} from './recovered-maintenance-reading.mjs';
 import {restoreReconstructedReadingPage} from './reconstructed-history-reading.mjs';
-import {readSplitClipNativeInput,splitClipHeldPhysicalDraft,translateSplitClipLogicalInput,readSplitClipLogicalDraft,readSplitClipLogicalOutcome,readSplitClipLogicalIdentity,readSplitClipPrintedManufacturer,prepareAdjacentLogicalReading,readAdjacentLogicalReading,readAdjacentLogicalIntactMember,translateAdjacentLogicalReading,readAdjacentLogicalDraft} from './native-split-clip-runtime.mjs';
+import {readSplitClipNativeInput,splitClipHeldPhysicalDraft,translateSplitClipLogicalInput,prepareOrdinaryExactRecoveredRoleReading,readSplitClipLogicalDraft,readSplitClipLogicalOutcome,readSplitClipLogicalIdentity,readSplitClipPrintedManufacturer,prepareAdjacentLogicalReading,readAdjacentLogicalReading,readAdjacentLogicalIntactMember,translateAdjacentLogicalReading,readAdjacentLogicalDraft} from './native-split-clip-runtime.mjs';
 import {resolveReviewedLogicalSource} from './logical-contextual-source.mjs';
 import {reviewedLogicalRolePin,reviewedLogicalRoleProjection} from './logical-role-source.mjs';
 import {resolveReviewedRasterPage,combineReviewedRasterNotes} from './private-reviewed-raster-association.mjs';
@@ -2076,7 +2076,7 @@ function captureSplitClipSessionCurrent(j,session=j.sessionContextualEntries,sta
 // Owner-controlled contextual v2 slots for a corrected logical source are
 // independent of the old damaged physical row and its TM key. No owner slot
 // means the existing bounded reading path; a known but refused slot holds.
-async function prepareLogicalOwnerPage(j,{doc,section,byUnit,terms,context,revision,readRevision,current,scope,exactScope,signal}){
+async function prepareLogicalOwnerPage(j,{doc,section,byUnit,terms,context,revision,readRevision,current,scope,exactScope,signal,ordinaryRetainedSingles=null}){
  const out=new Map();
   if(!byUnit.size||!doc.renderComparison||!current())return out;
   const active=activePrivateEntriesFor(j),activeRefs=active.slice(),activeStamp=JSON.stringify(active),entries=privateEntriesFor(j),entryStamp=JSON.stringify(entries),
@@ -2096,7 +2096,7 @@ async function prepareLogicalOwnerPage(j,{doc,section,byUnit,terms,context,revis
    const rolePin=reviewedLogicalRolePin(doc,section.p,unit),role=rolePin?reviewedLogicalRoleProjection({doc,page:section.p,unit,tokens:[{token,page:section.p,unit}]}):null;
    const matching=e=>e.scope===exactScope&&(e.source===proof.source||role&&e.source===role.source)&&e.association?.version===2&&e.association.edition===doc.fileDigest&&e.association.page===section.p;
    const known=active.filter(matching),usable=entries.filter(matching);
-   if(rolePin||known.length)selected.push({unit,proof,rolePin,role,usable:rolePin&&!role?false:known.length===0?!!role:known.length===1&&usable.length===1&&known[0]===usable[0]&&(!role||known[0].source===role.source)});
+   if(rolePin||known.length)selected.push({unit,token,proof,rolePin,role,known,usable:rolePin&&!role?false:known.length===0?!!role:known.length===1&&usable.length===1&&known[0]===usable[0]&&(!role||known[0].source===role.source)});
   }
   if(!selected.length)return out;
   // Preserve correction precedence on both old physical and new logical
@@ -2106,8 +2106,17 @@ async function prepareLogicalOwnerPage(j,{doc,section,byUnit,terms,context,revis
    Boolean(sourceConflictFor(unit.text,j.docConsumables,terms)||sourceConflictFor(logical,j.docConsumables,terms))||
    findScopedCorrection(correctionSnapshot,scope,logical)!==null||findScopedCorrection(correctionSnapshot,exactScope,logical)!==null;
   const neighborClaims=new Map();
-  for(const {unit,proof,usable,rolePin,role} of selected){
+  for(const {unit,token,proof,usable,rolePin,role,known} of selected){
    if(!live())throw Error('原始字形來源或用語已變更。');
+   // Ordinary exact independent row reading was previously blocked by the
+   // bundled logical role even when no user-owned slot existed. Reserve it
+   // only with the genuine whole role projection, exact current retained row
+   // witness and the same current override fence (including other members).
+   if(ordinaryRetainedSingles instanceof Map&&rolePin&&role&&known.length===0){
+    const blocked=(u,logical)=>overridden(u,logical)||overridden(unit,role.source)||role.members.slice(1).some(m=>{const member=doc.sections[m.page-1]?.units[m.ordinal];return !member||overridden(member,member.orig);});
+    const retained=prepareOrdinaryExactRecoveredRoleReading({token,doc,page:section.p,unit,terms,context,current:live,blocked});
+    if(retained?.current()){ordinaryRetainedSingles.set(unit,retained);continue;}
+   }
    // A wrong-sense or ambiguous active slot is known-but-refused, not an
    // absent slot entitled to another model call. No extra source work.
    if(!usable){out.set(unit,Object.freeze({reviewed:null,current:live}));continue;}
@@ -6284,17 +6293,18 @@ async function translateJobs(selection=jobs,{focusPage=0,bodyFigurePrefetch=null
           const r=readSplitClipNativeInput(token,coverageDoc,s.p,u);
           if(r){if(splitClipByUnit.has(u))throw Error('原始字形來源不唯一。');splitClipByUnit.set(u,token);}
         }
+        const ordinaryRetainedSingles=!fullSopOffline&&!syntheticPublic&&!__LITE__?new Map():null;
         const splitClipOwners=splitClipByUnit.size?await prepareLogicalOwnerPage(j,{doc:coverageDoc,section:s,byUnit:splitClipByUnit,terms,
-         context:renderContext,revision:automaticRevision,readRevision:()=>coverageRevision(j),current:splitClipCurrent,scope,exactScope,signal}):new Map();
+         context:renderContext,revision:automaticRevision,readRevision:()=>coverageRevision(j),current:splitClipCurrent,scope,exactScope,signal,ordinaryRetainedSingles}):new Map();
         // Pair only exact damaged members with no active owner/correction or
         // source conflict. One whole group target; old physical rows unchanged.
         const logicalGroupSourceBlocked=source=>Boolean(sourceConflictFor(source,catalog,terms))||
          reviewedMemoryOverridePresent(correctionSnapshot,scope,exactScope,source)||reviewedMemoryOverridePresent(activePrivateEntriesFor(j),scope,exactScope,source);
-        const splitClipTechnicalBlocked=(u,source)=>splitClipOwners.has(u)||batchOverridden(u)||logicalGroupSourceBlocked(source)||
+        const splitClipTechnicalBlocked=(u,source)=>ordinaryRetainedSingles?.has(u)||splitClipOwners.has(u)||batchOverridden(u)||logicalGroupSourceBlocked(source)||
          findScopedCorrection(correctionSnapshot,scope,source)!==null||findScopedCorrection(correctionSnapshot,exactScope,source)!==null||
          !compatibleReviewedParagraphTerms(terms,j.profile,source)||[...(terms.userKeys??[])].some(k=>typeof k!=='string'||!k.length||source.toLowerCase().includes(k.toLowerCase()));
         bindPublicSplitClipPrimaryReadings(publicTechnical,{doc:coverageDoc,section:s,byUnit:splitClipByUnit,blocked:splitClipTechnicalBlocked,current:splitClipCurrent});
-        const logicalGroupBlocked=u=>splitClipOwners.has(u)||publicTechnicalPhraseReading(publicTechnical,u)?.splitClipPrimary===true||batchOverridden(u)||(()=>{const t=splitClipByUnit.get(u),r=t&&readSplitClipNativeInput(t,coverageDoc,s.p,u);return !r||r.kind!=='damaged-ligature'||logicalGroupSourceBlocked(r.source);})();
+        const logicalGroupBlocked=u=>ordinaryRetainedSingles?.has(u)||splitClipOwners.has(u)||publicTechnicalPhraseReading(publicTechnical,u)?.splitClipPrimary===true||batchOverridden(u)||(()=>{const t=splitClipByUnit.get(u),r=t&&readSplitClipNativeInput(t,coverageDoc,s.p,u);return !r||r.kind!=='damaged-ligature'||logicalGroupSourceBlocked(r.source);})();
         const logicalGroupClaims=[...splitClipByUnit.values()];
         // The intact neighbor of a damaged group is not automatically a
         // candidate. Preserve every earlier source/owner/batch/correction
@@ -6466,10 +6476,12 @@ async function translateJobs(selection=jobs,{focusPage=0,bodyFigurePrefetch=null
              if(!logicalOwner.current())throw Error('原始字形來源或用語已變更。');
             }
             if(permitted&&!logicalOwner){
-             await translateSplitClipLogicalInput(token,coverageDoc,s.p,u,{terms,context:renderContext,ordinaryRetainedReading:!fullSopOffline&&!syntheticPublic&&!__LITE__,current:()=>splitClipCurrent()&&!batchOverridden(u)&&!sourceConflictFor(reading.source,catalog,terms)&&findScopedCorrection(correctionSnapshot,scope,reading.source)===null&&findScopedCorrection(correctionSnapshot,exactScope,reading.source)===null,
+             const retainedSingle=ordinaryRetainedSingles?.get(u);
+             if(retainedSingle&&!retainedSingle.current())throw Error('原始字形來源或用語已變更。');
+             await translateSplitClipLogicalInput(token,coverageDoc,s.p,u,{terms,context:renderContext,ordinaryRetainedReading:!fullSopOffline&&!syntheticPublic&&!__LITE__,requiredRetainedReading:retainedSingle??null,current:()=>splitClipCurrent()&&(!retainedSingle||retainedSingle.current())&&!batchOverridden(u)&&!sourceConflictFor(reading.source,catalog,terms)&&findScopedCorrection(correctionSnapshot,scope,reading.source)===null&&findScopedCorrection(correctionSnapshot,exactScope,reading.source)===null,
                companionCurrent:mate=>splitClipCurrent()&&s.units.includes(mate)&&!batchOverridden(mate)&&findScopedCorrection(correctionSnapshot,scope,mate.orig)===null&&findScopedCorrection(correctionSnapshot,exactScope,mate.orig)===null,
-               translate:(text,reason,logicalContext)=>translateDraft(text,lane,requestMeta('body',logicalContext,token,reason))});
-             if(!splitClipCurrent())throw Error('原始字形來源或用語已變更。');
+               translate:(text,reason,logicalContext)=>{if(retainedSingle)throw Error('已核對原始字形來源，不需重新翻譯。');return translateDraft(text,lane,requestMeta('body',logicalContext,token,reason));}});
+             if(!splitClipCurrent()||retainedSingle&&!retainedSingle.current())throw Error('原始字形來源或用語已變更。');
             }
             const attemptCurrent=()=>splitClipCurrent()&&(!logicalOwner||logicalOwner.current());
             const observeAttempt=()=>{if(!attemptCurrent())return null;

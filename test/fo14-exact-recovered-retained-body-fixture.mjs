@@ -3,7 +3,7 @@ import {readFile} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 import {getDocument,OPS,VerbosityLevel} from 'pdfjs-dist/legacy/build/pdf.mjs';
 import {extractNativePdfPageText} from '../src/native-page-text.mjs';
-import {captureSplitClipNativePage,bindSplitClipNativePage,prepareSplitClipNativeInputs,readSplitClipNativeInput,translateSplitClipLogicalInput,readSplitClipLogicalOutcome,readSplitClipLogicalDraft} from '../src/native-split-clip-runtime.mjs';
+import {captureSplitClipNativePage,bindSplitClipNativePage,prepareSplitClipNativeInputs,readSplitClipNativeInput,prepareOrdinaryExactRecoveredRoleReading,translateSplitClipLogicalInput,readSplitClipLogicalOutcome,readSplitClipLogicalDraft} from '../src/native-split-clip-runtime.mjs';
 import {prepareNativeMainBodyProjection} from '../src/native-main-body-projection.mjs';
 import {createReviewedDamagedHostCollection} from '../src/native-reviewed-damaged-host.mjs';
 import {prepareNativeReviewedSplitBodyProjection,prepareNativeReviewedSplitAssociationProjection} from '../src/native-reviewed-split-body-projection.mjs';
@@ -30,7 +30,8 @@ try{
  const context={documentDigest:edition,sourcePage:2,nativePageLines,nativeDocumentLines,nativeAdjacentPageLines:{prev:adjacent(0),next:adjacent(2)},maintenanceContext:maintenanceContext(nativePageLines),documentMaintenanceContext:maintenanceContext(nativeDocumentLines)};
  const out=[];for(const i of [5,9,11,12,13]){const unit=sections[1].units[i],token=tokens.find(t=>readSplitClipNativeInput(t,doc,2,unit)),args={token,doc,page:2,unit,terms,current:()=>true,blocked:()=>false};
   const r=prepareExactRecoveredRetainedBodyReading(args);assert.ok(r?.current(),'exact current reading '+i);assert.equal(r.paintAuthority,false);assert.equal(r.saveAuthority,false);assert.ok(!r.source.includes('\ufffd'));assert.ok(prepareExactRecoveredRetainedBodyReading({...args,blocked:()=>true})===null);assert.ok(prepareExactRecoveredRetainedBodyReading({...args,unit:sections[1].units[0]})===null);
-  let requests=0;const actual=await translateSplitClipLogicalInput(token,doc,2,unit,{terms,context,ordinaryRetainedReading:true,current:()=>true,translate:async()=>{requests++;throw Error('Known recovered source must not call provider');}});
+  const reserved=prepareOrdinaryExactRecoveredRoleReading({token,doc,page:2,unit,terms,context,current:()=>true,blocked:()=>false});assert.equal(reserved?.targetSHA,r.targetSHA);assert.equal(prepareOrdinaryExactRecoveredRoleReading({token,doc,page:2,unit,terms,context,current:()=>true,blocked:()=>true}),null);
+  let requests=0;const actual=await translateSplitClipLogicalInput(token,doc,2,unit,{terms,context,ordinaryRetainedReading:true,requiredRetainedReading:reserved,current:()=>true,translate:async()=>{requests++;throw Error('Known recovered source must not call provider');}});
   assert.equal(actual?.targetSHA,r.targetSHA,'actual ordinary logical route '+i+' / '+JSON.stringify(readSplitClipLogicalOutcome(token,doc,2,unit)));assert.equal(requests,0);assert.equal(actual.paintAuthority,false);assert.equal(actual.automaticStore,false);
   const body={label:sections[1].label,lines:nativePageLines.slice(),result:nativePageLines.slice(),unresolved:nativePageLines.map(()=>true)},record={token,page:2,ordinal:i,source:r.source,sourceSHA:r.sourceSHA},projectionArgs={doc,body,records:[record],terms,current:()=>true,blocked:()=>false};
   const projection=prepareNativeReviewedSplitBodyProjection(projectionArgs);assert.equal(projection?.result[i],r.text);assert.equal(projection.raw[i],unit.orig);assert.equal(projection.paintAuthority,false);assert.equal(unit.tr,null);

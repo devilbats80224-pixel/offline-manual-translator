@@ -27,7 +27,7 @@ export async function verifyNativeDamagedAppGroup({doc,section,tokens,terms,firs
   // this fixture does not install their private or bundled target memory.
   for(const u of section.units)if(reviewedLogicalRolePin(doc,section.p,u))owners.set(u,{reviewed:null,current:()=>true});
   const env={sourceConflictFor:()=>null,catalog:null,terms,reviewedMemoryOverridePresent:()=>false,correctionSnapshot:[],scope:'synthetic',exactScope:'synthetic-exact',activePrivateEntriesFor:()=>[],j:{},
-   splitClipOwners:owners,batchOverridden:u=>u===(blockedRef?.unit??blocked),splitClipByUnit:byUnit,readSplitClipNativeInput,coverageDoc:doc,s:section,
+   ordinaryRetainedSingles:null,splitClipOwners:owners,batchOverridden:u=>u===(blockedRef?.unit??blocked),splitClipByUnit:byUnit,readSplitClipNativeInput,coverageDoc:doc,s:section,
    syntheticTargets:new Map(),builtIn:new Map(),reviewedMemory:{actions:new Map()},batchReadings:new Map(),privateRows:null,publicTechnicalPhraseReading:()=>null,publicTechnical:null,
    readApprovedDomainRelation,renderContext,verifiedRecoveryForPdfUnit,currentFilenameFooter:()=>false,verifiedInstitutionHeaderLiteral,
    automaticMemory:[],serializeAutomaticMemory,splitClipCurrent:()=>true,prepareAdjacentLogicalReading,recoveredMaintenanceReading,readAdjacentLogicalIntactMember,nativeParagraphMemberEstablished,
@@ -46,7 +46,7 @@ export async function verifyNativeDamagedAppGroup({doc,section,tokens,terms,firs
   }
  }
  let providers=0;
- const env={fullSopOffline:false,syntheticPublic:false,__LITE__:false,splitClipOwners:positive.owners,splitClipUnits:new Set(positive.byUnit.keys()),splitClipCurrent:()=>true,splitClipByUnit:positive.byUnit,splitClipHeldPhysicalDraft,coverageDoc:doc,s:section,
+ const env={fullSopOffline:false,syntheticPublic:false,__LITE__:false,ordinaryRetainedSingles:null,splitClipOwners:positive.owners,splitClipUnits:new Set(positive.byUnit.keys()),splitClipCurrent:()=>true,splitClipByUnit:positive.byUnit,splitClipHeldPhysicalDraft,coverageDoc:doc,s:section,
   readSplitClipNativeInput,readAdjacentLogicalIntactMember,batchOverridden:()=>false,sourceConflictFor:()=>null,catalog:null,terms,findScopedCorrection:()=>null,correctionSnapshot:[],scope:'synthetic',exactScope:'synthetic-exact',
   translateAdjacentLogicalReading,renderContext,translateDraft:async()=>{providers++;throw Error('group must not invoke provider');},requestMeta:()=>null,
   translateSplitClipLogicalInput,readSplitClipLogicalOutcome,readSplitClipLogicalIdentity,readAdjacentLogicalDraft};

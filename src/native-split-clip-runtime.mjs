@@ -370,11 +370,24 @@ function compatibleExactRecoveredTerms(doc,source,terms){
   return [...new Set([...terms.keys(),...trusted.keys()])].every(k=>!relevant(k)||terms.get(k)===trusted.get(k));
  }catch{return false;}
 }
-export async function translateSplitClipLogicalInput(token,doc,page,unit,{terms,context,translate,current=()=>false,companionCurrent=()=>false,ordinaryRetainedReading=false}={}){
+// Exact current ordinary retained single-source reading may compete with a
+// bundled multi/typed role, but only after the same full source/context and
+// canonical lexical checks used by the logical translation consumer.
+const ordinaryRetainedRoleReadings=new WeakMap();
+export function prepareOrdinaryExactRecoveredRoleReading({token,doc,page,unit,terms,context,current,blocked}={}){
+ try{
+  const proof=readSplitClipNativeInput(token,doc,page,unit);
+  if(proof?.kind!=='damaged-ligature'||typeof current!=='function'||typeof blocked!=='function'||!current()||!exactReviewedReconstructedContext(doc,page,context)||!compatibleExactRecoveredTerms(doc,proof.source,terms))return null;
+  const read=prepareExactRecoveredRetainedBodyReading({token,doc,page,unit,terms,current,blocked});
+  if(!read?.current())return null;
+  ordinaryRetainedRoleReadings.set(read,{token,doc,page,unit,terms,context});return read;
+ }catch{return null;}
+}
+export async function translateSplitClipLogicalInput(token,doc,page,unit,{terms,context,translate,current=()=>false,companionCurrent=()=>false,ordinaryRetainedReading=false,requiredRetainedReading=null}={}){
  try{
  const proof=readSplitClipNativeInput(token,doc,page,unit);
  if(!proof||proof.kind!=='damaged-ligature'||typeof translate!=='function'||!(terms instanceof Map)||!current())return null;
- if(logicalDrafts.has(token)){const prior=logicalDrafts.get(token);return prior.terms===terms&&prior.context===context&&prior.ordinaryRetainedReading===ordinaryRetainedReading&&prior.live()?prior.promise:null;}
+ if(logicalDrafts.has(token)){const prior=logicalDrafts.get(token);return prior.terms===terms&&prior.context===context&&prior.ordinaryRetainedReading===ordinaryRetainedReading&&prior.requiredRetainedReading===requiredRetainedReading&&prior.live()?prior.promise:null;}
  const source=proof.source;
  let diagnosticValid=true;
  const attempt={state:null,live:()=>{try{return diagnosticValid=diagnosticValid&&current()===true&&!!readSplitClipNativeInput(token,doc,page,unit);}catch{return diagnosticValid=false;}}};
@@ -391,7 +404,12 @@ export async function translateSplitClipLogicalInput(token,doc,page,unit,{terms,
  // that same exact current reading before any older grammar or provider.
  // Complete original document/adjacent context and live lexical/owner
  // guards are mandatory; this still grants neither paint nor storage.
- if(ordinaryRetainedReading===true&&exactReviewedReconstructedContext(doc,page,context)&&compatibleExactRecoveredTerms(doc,source,terms)){
+ if(requiredRetainedReading){
+  const bound=ordinaryRetainedRoleReadings.get(requiredRetainedReading);
+  if(ordinaryRetainedReading!==true||!bound||bound.token!==token||bound.doc!==doc||bound.page!==page||bound.unit!==unit||bound.terms!==terms||bound.context!==context||!requiredRetainedReading.current()||!exactReviewedReconstructedContext(doc,page,context)||!compatibleExactRecoveredTerms(doc,source,terms)){attempt.state='source-context-held';return null;}
+  archiveReading=requiredRetainedReading;
+  relation=Object.freeze({...archiveReading,kind:'bundled-reviewed-complete-reading',retainedArchive:true,retainedReadingOnly:true});
+ }else if(ordinaryRetainedReading===true&&exactReviewedReconstructedContext(doc,page,context)&&compatibleExactRecoveredTerms(doc,source,terms)){
   archiveReading=prepareExactRecoveredRetainedBodyReading({token,doc,page,unit,terms,current,blocked:()=>false});
   if(archiveReading?.current()&&relation?.targetSHA!==archiveReading.targetSHA)relation=Object.freeze({...archiveReading,kind:'bundled-reviewed-complete-reading',retainedArchive:true,retainedReadingOnly:true});
   else if(relation?.retainedArchive!==true)archiveReading=null;
@@ -427,7 +445,7 @@ export async function translateSplitClipLogicalInput(token,doc,page,unit,{terms,
   allowSentenceRetry:false,allowInstructionRetry:false,verifiedFailedAnchorRetry:null,contextualRetry:null};
  let valid=true,requests=0,providerFailed=false,retryHeld=false;
  const live=()=>{if(!valid)return false;try{valid=(catalogueReading?catalogueReading.current():current()&&!!readSplitClipNativeInput(token,doc,page,unit))&&(!archiveReading||archiveReading.current())&&(!comparisonRelation||comparisonRelation.current())&&(!relation?.mergedOwnerVariant||relation.current())&&JSON.stringify([...terms])===termStamp&&contextStamp()===contextBytes;}catch{valid=false;}return valid;};
- const record={live,terms,context,ordinaryRetainedReading,target:null,promise:null};logicalDrafts.set(token,record);
+ const record={live,terms,context,ordinaryRetainedReading,requiredRetainedReading,target:null,promise:null};logicalDrafts.set(token,record);
  // This is already a sticky exact source, terms and context guard.
  attempt.live=live;
  record.promise=(async()=>{

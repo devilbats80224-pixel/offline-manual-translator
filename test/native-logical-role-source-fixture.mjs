@@ -14,7 +14,7 @@ import {readNativePageResourceWitness,sameAtomicPrimaryNonselectedPages} from '.
 import {readPreservedRasterResourceClosure} from '../src/pdf-preserved-raster-resource-closure.mjs';
 import {getDocument,OPS,VerbosityLevel} from 'pdfjs-dist/legacy/build/pdf.mjs';
 import {extractNativePdfPageText,readNativeSeedLegacyOwnerMap} from '../src/native-page-text.mjs';
-import {captureSplitClipNativePage,bindSplitClipNativePage,prepareSplitClipNativeInputs,readSplitClipNativeInput} from '../src/native-split-clip-runtime.mjs';
+import {captureSplitClipNativePage,bindSplitClipNativePage,prepareSplitClipNativeInputs,readSplitClipNativeInput,prepareOrdinaryExactRecoveredRoleReading,translateSplitClipLogicalInput} from '../src/native-split-clip-runtime.mjs';
 import {reviewedLogicalRolePin,reviewedLogicalRoleProjection} from '../src/logical-role-source.mjs';
 import {reviewedMemoryOverridePresent} from '../src/reviewed-memory-revalidation.mjs';
 import {unrelatedDomainSenseIssues} from '../src/domain-source-sense.mjs';
@@ -23,6 +23,13 @@ import {reviewedLogicalRolePins} from '../src/logical-role-source-pins.mjs';
 import {resolveScopedLexicalTerms} from '../src/scoped-lexical-resolution.mjs';
 import {parseGlossary} from '../src/core.mjs';
 import {defaultTerms} from '../src/glossary.mjs';
+import {detectDocumentProfile} from '../src/document-profile.mjs';
+import {maintenanceContext} from '../src/translation-quality.mjs';
+import {deriveConsumableTerms} from '../src/document-consumables.mjs';
+import {applyCatalogFacts} from '../src/public-catalog.mjs';
+import {reviewedCorpusTerms} from '../src/verified-corpus-terms.mjs';
+import {verifiedPublicSource} from '../src/verified-public-query.mjs';
+
 const H=x=>createHash('sha256').update(x).digest('hex'),N=PDFName.of;
 const load=bytes=>PDFDocument.load(bytes,{updateMetadata:false,throwOnInvalidObject:true});
 function cloneContentReference(pdf,page){
@@ -130,6 +137,22 @@ export async function verifyNativeLogicalRoleSourceFixture(root,{physicalCandida
      for(const k of ['semanticAccepted','verifiedProcedure','paintAuthority','automaticStore','oldMemoryEligible'])assert.equal(out[k],false);
      assert.ok(section.units.every(u=>u.tr===null));count++;targets.add(out.targetSHA);if(pin.members.length===2)atomic++;
      if(pin.members.length===2)groupNegatives.push({input,out,pin,ordinal});
+     if(id==='tel-oxs-appnote'&&page===2&&ordinal===0){
+      // Existing actual PDF.js token and exact approved title, no additional
+      // parser, OCR or model. Ordinary retained role selection is separate
+      // from the complete reviewed logical-owner source above.
+      const profile=detectDocumentProfile(doc.sections),defaults=parseGlossary(defaultTerms(profile));
+      const actualTerms=resolveScopedLexicalTerms({defaults,current:defaults,catalogue:applyCatalogFacts(deriveConsumableTerms(sections),sections,[]),reviewed:reviewedCorpusTerms(sections,edition),reviewedAuthoritative:verifiedPublicSource(edition)}).terms;
+      const nativePageLines=section.units.map(u=>u.text),nativeDocumentLines=sections.slice(0,2).flatMap(s=>s.units.map(u=>u.text));
+      const adj=n=>sections[n-1]?{page:n,lines:sections[n-1].units.map(u=>u.text)}:null;
+      const context={documentDigest:edition,sourcePage:page,nativePageLines,nativeDocumentLines,nativeAdjacentPageLines:{prev:adj(page-1),next:adj(page+1)},maintenanceContext:maintenanceContext(nativePageLines),documentMaintenanceContext:maintenanceContext(nativeDocumentLines)};
+      const args={token,doc,page,unit,terms:actualTerms,context,current:()=>true,blocked:()=>false},retained=prepareOrdinaryExactRecoveredRoleReading(args);
+      assert.equal(retained?.targetSHA,H('TEL OXS 模組濕式清潔的真空腔室預防保養程序'));
+      assert.equal(prepareOrdinaryExactRecoveredRoleReading({...args,blocked:()=>true}),null);
+      const draft=await translateSplitClipLogicalInput(token,doc,page,unit,{terms:actualTerms,context,current:()=>true,ordinaryRetainedReading:true,requiredRetainedReading:retained,translate:()=>{throw Error('exact ordinary reviewed source attempted inference');}});
+      assert.equal(draft?.targetSHA,retained.targetSHA);assert.equal(draft.reviewedRelation.retainedReadingOnly,true);assert.equal(draft.paintAuthority,false);assert.equal(unit.tr,null);
+     }
+
      if(count===1){
       assert.equal(await resolveReviewedLogicalSource({...input,scope:'foreign'}),null);negatives++;
       // Real application dispatch with actual source token and actual resolver,
