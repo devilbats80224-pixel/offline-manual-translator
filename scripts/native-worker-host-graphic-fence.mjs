@@ -10,6 +10,12 @@ const host=path.resolve(root,'fresh-reviewed-graphic-source.mjs');
 const denied=path.resolve(root,'native-worker-host-graphic-unavailable.mjs');
 export function nativeWorkerHostGraphicFence(){
  return {name:'native-worker-host-graphic-fence',setup(builder){
+  builder.onResolve({filter:/(?:image-document-layout|epub-document-layout)\.mjs$/},args=>{
+   const resolved=path.resolve(args.resolveDir,args.path);
+   if(!['image-document-layout.mjs','epub-document-layout.mjs'].some(file=>resolved===path.resolve(root,file)))return;
+   if(args.importer!==path.resolve(root,'layout.mjs'))return {errors:[{text:'Native PDF worker cannot import host non-PDF document rendering'}]};
+   return {path:path.resolve(root,'native-worker-local-document-unavailable.mjs')};
+  });
   builder.onResolve({filter:/legacy-office-layout\.mjs$/},args=>{
    if(path.resolve(args.resolveDir,args.path)!==path.resolve(root,'legacy-office-layout.mjs'))return;
    if(args.importer!==path.resolve(root,'layout.mjs'))return {errors:[{text:'Native PDF worker cannot import host legacy Office conversion'}]};
