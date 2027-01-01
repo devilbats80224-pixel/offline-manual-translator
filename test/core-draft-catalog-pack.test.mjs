@@ -8,6 +8,7 @@ test('all actual full-product draft catalogues have lossless compact transport a
 // model, browser rendering, original downloads or GPU are involved.
 import {readSourcePreviewShards} from '../scripts/source-preview-shards.mjs';
 import {coreDraftCataloguePlugin,bindCoreDraftRecipe} from '../scripts/core-draft-catalog-pack.mjs';
+import {createCoreFrameHtmlTransport} from '../scripts/core-frame-html-transport.mjs';
 import {readEarlyBundledDraft} from '../src/reviewed-results-pack.mjs';
 import {verifiedPackagerSerifIdentity} from './packager-serif-identity-fixture.mjs';
 import {createHash} from 'node:crypto';
@@ -25,9 +26,17 @@ test('formal actual recipe reuses all 51 exact retained reading editions without
  const buildRecipe=await new Function('lite','mozilla','syntheticPublic','codec','nativeSerif','readFile','createHash','build','return (async()=>{'+script.slice(sf,end)+'return recipe;})()')(false,false,false,codec,nativeSerif,readFile,createHash,build);
  assert.match(buildRecipe,/^[a-f0-9]{64}$/);
  assert.ok(script.indexOf('const recipe=')<script.indexOf('const out=await build({entryPoints:'));
- const bundled=await build({stdin:{contents:"import p from './public-draft-result-pack.json' with {type:'json'};import f from './public-draft-first-preview.mjs';import {readEarlyBundledDraft as read} from './reviewed-results-pack.mjs';globalThis.exact={p,f,read};",resolveDir:path.resolve('src')},plugins:[coreDraftCataloguePlugin({recipe:buildRecipe})],bundle:true,write:false,format:'iife',platform:'browser',logLevel:'silent'});
- const lengths=[];
- const context={atob:s=>{lengths.push(s.length);return atob(s);},TextDecoder,TextEncoder,URL,hostStructuredClone:structuredClone};
+ // Use the real build's inert edition transport. The previous test put
+ // all 384 base64 frames into one executable/VM string and encoded the
+ // entire aggregate a second time; that is not the emitted product and
+ // exceeded the Node heap on the complete corpus. Keep exact edition data
+ // once and exercise the real manifest/selected decoder.
+ const transport=createCoreFrameHtmlTransport(),tags=new Map();
+ const bundled=await build({stdin:{contents:"import p from './public-draft-result-pack.json' with {type:'json'};import f from './public-draft-first-preview.mjs';import {readEarlyBundledDraft as read} from './reviewed-results-pack.mjs';globalThis.exact={p,f,read};",resolveDir:path.resolve('src')},plugins:[coreDraftCataloguePlugin({recipe:buildRecipe,htmlFrameTransport:transport})],bundle:true,write:false,format:'iife',platform:'browser',logLevel:'silent'});
+ let currentEdition;await transport.writeTags(async text=>{if(text.startsWith('<script')){const m=/data-core-frame-edition="([a-f0-9]{64})"/u.exec(text);assert.ok(m&&!currentEdition);currentEdition=m[1];}else if(text==='</script>\n'){assert.ok(currentEdition&&tags.has(currentEdition));currentEdition=undefined;}else{assert.ok(currentEdition&&!tags.has(currentEdition));tags.set(currentEdition,text);}});assert.equal(tags.size,51);
+ const lengths=[],queries=[];
+ const document={querySelectorAll(selector){const m=/^script\[type="application\/octet-stream"\]\[data-core-frame-edition="([a-f0-9]{64})"\]$/u.exec(selector);assert.ok(m);queries.push(m[1]);return tags.has(m[1])?[{textContent:tags.get(m[1])}]:[];}};
+ const context={document,atob:s=>{lengths.push(s.length);return atob(s);},TextDecoder,TextEncoder,URL,hostStructuredClone:structuredClone};
  // Native browser structuredClone returns objects in the calling realm.
  // The VM uses a host function, so re-home these JSON catalogue values in
  // its realm rather than weakening the product's own-data prototype gate.
@@ -35,12 +44,12 @@ test('formal actual recipe reuses all 51 exact retained reading editions without
  const initial=lengths.slice();
  const {p,f,read}=context.exact;assert.equal(typeof f,'function');
  const boundFrames=frames.map(r=>({...r,recipe:buildRecipe})),shards=new Map();for(const f of boundFrames){const rows=shards.get(f.edition)??[];rows.push(f);shards.set(f.edition,rows);}
- const frameBytes=encodeLiteReadingCatalogue(JSON.stringify(boundFrames)).length,encodedByEdition=new Map([...shards].map(([e,rows])=>[e,encodeLiteReadingCatalogue(JSON.stringify(rows)).length]));
- assert.ok(!initial.includes(frameBytes),'large preview catalogue must not decode at module bootstrap');
- assert.equal(read({sha:'0'.repeat(64),bytes:123,recipe:buildRecipe}),null);assert.deepEqual(lengths,initial,'unrecognised document must not decode any preview catalogue');
+ const encodedByEdition=new Map([...tags].map(([e,text])=>[e,text.length]));
+ assert.equal(queries.length,0,'no frame edition is read at module bootstrap');
+ assert.equal(read({sha:'0'.repeat(64),bytes:123,recipe:buildRecipe}),null);assert.deepEqual(lengths,initial,'unrecognised document must not decode any preview catalogue');assert.equal(queries.length,0);
  const known=p.find(r=>encodedByEdition.has(r.rawSHA));assert.ok(known);assert.ok(read({sha:known.rawSHA,bytes:known.rawBytes,recipe:buildRecipe}));const knownLength=encodedByEdition.get(known.rawSHA);
  assert.equal(lengths.filter(n=>n===knownLength).length,initial.filter(n=>n===knownLength).length+1,'exact retained match decodes its own edition only');
- assert.equal(lengths.filter(n=>n===frameBytes).length,0,'never inflate the aggregate frame catalogue in a real one-edition read');
+ assert.deepEqual(queries,[known.rawSHA],'only selected edition is read');
  const once=lengths.slice(),local=f(known.rawSHA);assert.equal(f(known.rawSHA),local);assert.equal(local.every(r=>r.edition===known.rawSHA),true);assert.deepEqual(lengths,once,'exact same edition decoding is memoized');
  const other=p.find(r=>r.rawSHA!==known.rawSHA&&encodedByEdition.has(r.rawSHA)&&encodedByEdition.get(r.rawSHA)!==knownLength);assert.ok(other);const beforeOther=lengths.slice(),otherLength=encodedByEdition.get(other.rawSHA);assert.ok(read({sha:other.rawSHA,bytes:other.rawBytes,recipe:buildRecipe}));assert.equal(lengths.filter(n=>n===otherLength).length,beforeOther.filter(n=>n===otherLength).length+1);
  // Real compiled current recipe must bind source-derived frames without
@@ -49,19 +58,24 @@ test('formal actual recipe reuses all 51 exact retained reading editions without
   const doc=p.find(x=>x.id===id),value=read({sha:doc.rawSHA,bytes:doc.rawBytes,recipe:buildRecipe});assert.deepEqual(Array.from(value.completedFramePages??[]),expected);
   assert.equal(read({sha:doc.rawSHA,bytes:doc.rawBytes,recipe:'0'.repeat(64)}),null);
  }
- const first=f();assert.equal(f(),first,'diagnostic all-order array identity must be stable');assert.equal(lengths.filter(n=>n===frameBytes).length,0);for(const n of new Set(encodedByEdition.values()))assert.equal(lengths.filter(v=>v===n).length,initial.filter(v=>v===n).length+[...encodedByEdition.values()].filter(v=>v===n).length);
- const actual=JSON.parse(JSON.stringify({p,f:first}));let pages=0;
+ // Compare every actual installed edition and full frame byte content,
+ // but one edition at a time. No aggregate stringify/parse or full frame
+ // clone is needed to prove all 384 current frame contents.
+ let pages=0;
  for(let i=0;i<packs.length;i++){
-  const p=packs[i],bound=actual.p[i];
-  assert.deepEqual(bound,{...p,recipe:buildRecipe},p.id+' exact retained source, target, geometry and provenance');
-  const value=readEarlyBundledDraft({sha:p.rawSHA,bytes:p.rawBytes,recipe:buildRecipe,packs:actual.p,frames:actual.f});
-  assert.ok(value,p.id+' current formal reading');assert.equal(value.automaticStore,false);assert.equal(value.paintAuthority,false);pages+=value.body.length;
-  assert.equal(readEarlyBundledDraft({sha:p.rawSHA,bytes:p.rawBytes+1,recipe:buildRecipe,packs:actual.p,frames:actual.f}),null);
+  const p0=packs[i],bound=JSON.parse(JSON.stringify(p[i])),local=f(p0.rawSHA),expected=shards.get(p0.rawSHA)??[];
+  assert.deepEqual(bound,{...p0,recipe:buildRecipe},p0.id+' exact retained source, target, geometry and provenance');
+  assert.equal(local.length,expected.length);for(let j=0;j<local.length;j++)assert.deepEqual(JSON.parse(JSON.stringify(local[j])),expected[j],p0.id+' exact frame '+j);
+  const localFrames=local.map(row=>JSON.parse(JSON.stringify(row)));
+  const value=readEarlyBundledDraft({sha:p0.rawSHA,bytes:p0.rawBytes,recipe:buildRecipe,packs:[bound],frames:localFrames});
+  assert.ok(value,p0.id+' current formal reading');assert.equal(value.automaticStore,false);assert.equal(value.paintAuthority,false);pages+=value.body.length;
+  assert.equal(readEarlyBundledDraft({sha:p0.rawSHA,bytes:p0.rawBytes+1,recipe:buildRecipe,packs:[bound],frames:localFrames}),null);
  }
- assert.equal(pages,384);assert.deepEqual(actual.f,frames.map(f=>({...f,recipe:buildRecipe})));
- const rejects=mutate=>{const p=structuredClone(packs),f=structuredClone(frames);mutate(p,f);assert.throws(()=>bindCoreDraftRecipe({packs:p,frames:f,manifest,recipe:buildRecipe}));};
+ const first=f();assert.equal(f(),first,'diagnostic all-order array identity must be stable');assert.equal(first.length,frames.length);for(let i=0;i<frames.length;i++)assert.deepEqual([first[i].edition,first[i].schema,first[i].page,first[i].beforeSHA,first[i].afterSHA],[frames[i].edition,frames[i].schema,frames[i].page,frames[i].beforeSHA,frames[i].afterSHA]);
+ assert.equal(pages,384);assert.equal(new Set(queries).size,51);assert.equal(queries.length,51,'one actual selected edition read each');for(const n of new Set(encodedByEdition.values()))assert.equal(lengths.filter(v=>v===n).length,initial.filter(v=>v===n).length+[...encodedByEdition.values()].filter(v=>v===n).length);
+ const rejects=mutate=>{const p=[structuredClone(packs[0]),...packs.slice(1)],f=[{...frames[0]},...frames.slice(1)];mutate(p,f);assert.throws(()=>bindCoreDraftRecipe({packs:p,frames:f,manifest,recipe:buildRecipe}));};
  rejects(p=>p[0].rawBytes++);rejects(p=>p[0].paintAuthority=true);rejects(p=>p[0].body[0].lines[0]+=' changed');rejects(p=>p[0].nativeSkeleton[0].units[0].boxes[0].x++);rejects((p,f)=>f[0].afterSHA='0'.repeat(64));rejects((p,f)=>f[0].saveAuthority=true);
- console.log(JSON.stringify({recipe:buildRecipe,editions:actual.p.length,pages,frames:actual.f.length,modelCalls:0,paintAuthority:false}));
+ console.log(JSON.stringify({recipe:buildRecipe,editions:p.length,pages,frames:first.length,modelCalls:0,paintAuthority:false}));
 });
 
 test('exact source-corrected image reading provenance cannot be copied, removed or forged and never grants physical/approval authority',async()=>{
