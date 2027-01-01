@@ -33,6 +33,7 @@ import {fo17CompactScopes,fo17CompactText,fo17CompactProtectedBand} from '../src
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {spawnSync} from 'node:child_process';
+import {verifyIndependentRasterResult,publicPopplerFailure} from './publisher-poppler-raster.mjs';
 import {readFile,lstat,realpath,writeFile} from 'node:fs/promises';
 import {createReadStream} from 'node:fs';
 import {createServer} from 'node:http';
@@ -649,10 +650,9 @@ async function verifyPreview(view,hostContext){
 }
 function raster(bytes,page,dpi=isRaster?144:72){
  need(dpi===72||dpi===144||dpi===216,'independent raster dpi out of scope');
- const r=spawnSync('pdftoppm',['-f',String(page),'-l',String(page),'-r',String(dpi),'-singlefile','-'],{input:bytes,maxBuffer:16*1024*1024,timeout:20000});
- need(r.status===0&&r.stdout?.length,'independent output raster unavailable');
- const m=r.stdout.subarray(0,100).toString('ascii').match(/^P6\s+(\d+)\s+(\d+)\s+255\n/u);need(m,'independent raster header');
- const w=Number(m[1]),h=Number(m[2]),pixels=r.stdout.subarray(m[0].length);need(pixels.length===w*h*3,'independent raster bytes');return {w,h,pixels};
+ const start=performance.now(),r=spawnSync('pdftoppm',['-f',String(page),'-l',String(page),'-r',String(dpi),'-singlefile','-'],{input:bytes,maxBuffer:16*1024*1024,timeout:20000});
+ try{const {w,h,pix}=verifyIndependentRasterResult(r,performance.now()-start);return {w,h,pixels:pix};}
+ catch(error){firstVisualFailure??={case:'independent-poppler-render',page,dpi,...publicPopplerFailure(error)};throw error;}
 }
 function rasterChanges(a,b,box,compact=false){
  need(a.w===b.w&&a.h===b.h,'output raster dimensions');const [l,t,r,bottom]=box;
@@ -988,9 +988,9 @@ async function verifyAtomicOutput(output){
  const norm=q=>{const pts=[[q[0],q[1]],[q[2],q[3]]].map(p=>view.convertToViewportPoint(...p));return [Math.min(pts[0][0],pts[1][0])/view.width,Math.min(pts[0][1],pts[1][1])/view.height,Math.max(pts[0][0],pts[1][0])/view.width,Math.max(pts[0][1],pts[1][1])/view.height];};
  for(const dpi of [144,216]){const before=raster(input,7,dpi),after=raster(output,7,dpi);
   const boxes=scopes.map(q=>norm(q).map((v,i)=>i<2?Math.floor(v*(i%2?before.h:before.w)):Math.ceil(v*(i%2?before.h:before.w))));
-  for(const q of scopes){const box=norm(q),change=rasterChanges(before,after,box);need(change.changed>=20&&change.removed>=8&&change.added>=8,'atomic independent saved original-position ink');atomicSaved++;}
-  for(const halo of atomicScopeHalos(boxes,before.w,before.h)){
-   const [L,T,R,B]=halo;for(let y=T;y<B;y++)for(let x=L;x<R;x++){const i=(y*before.w+x)*3;need(before.pixels[i]===after.pixels[i]&&before.pixels[i+1]===after.pixels[i+1]&&before.pixels[i+2]===after.pixels[i+2],'atomic independent saved protected exterior halo');}
+  for(const [index,q] of scopes.entries()){const box=norm(q),change=rasterChanges(before,after,box);if(!(change.changed>=20&&change.removed>=8&&change.added>=8)){firstVisualFailure={case:'atomic-saved-original-position-ink',page:7,dpi,index,expected:{changed:20,removed:8,added:8},actual:change};throw Error('atomic independent saved original-position ink');}atomicSaved++;}
+  for(const [index,halo] of atomicScopeHalos(boxes,before.w,before.h).entries()){
+   const [L,T,R,B]=halo;for(let y=T;y<B;y++)for(let x=L;x<R;x++){const i=(y*before.w+x)*3;if(!(before.pixels[i]===after.pixels[i]&&before.pixels[i+1]===after.pixels[i+1]&&before.pixels[i+2]===after.pixels[i+2])){firstVisualFailure={case:'atomic-saved-protected-exterior-halo',page:7,dpi,index,expected:0,actual:1,pixel:[x,y]};throw Error('atomic independent saved protected exterior halo');}}
   }
  }
  need(atomicPreview===3&&atomicSaved===6&&atomicNative===3,'atomic actual host preview and independent save/reopen proof');

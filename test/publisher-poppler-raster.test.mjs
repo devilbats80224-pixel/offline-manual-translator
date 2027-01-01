@@ -21,6 +21,7 @@ test('independent raster preserves actual subprocess timeout, signal, exit and o
  assert.equal(rendererExited(timeout.pid),true,'the actual spawned timeout process has exited');
  assert.equal(rendererExited(process.pid),false,'a live or reused PID cannot admit a retry');
  assert.equal(failure(timeout,'timeout').processError,'timeout');
+ assert.equal(failure({error:{code:'ENOENT'},stdout:Buffer.alloc(0)},'renderer-unavailable').processError,'renderer-unavailable');
  const signaled=run("process.kill(process.pid,'SIGTERM')");
  assert.equal(failure(signaled,'terminated-signal').signal,'SIGTERM');
  const nonzero=run("process.stderr.write('private synthetic diagnostic text');process.exit(7)");
