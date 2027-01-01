@@ -1,3 +1,4 @@
+import {mayHaveFo10TiledCover,projectFo10TiledCover} from './fo10-tiled-cover-source.mjs';
 import {mayHaveAuthoredLayoutMarkers,projectAuthoredLayoutMarkers} from './native-authored-layout-marker.mjs';
 import {nativeAuthoredOutlinePrefixes,isNativeOutlineMeasuredContinuation} from './native-outline-prefix.mjs';
 import {nativeLineSourceProjection,recordNativeItemOwnership,nativeItemOwnershipForPage,nativeOwnedLineIndicesForPage,captureNativeRawGraphLease} from './native-item-ownership.mjs';
@@ -26,7 +27,7 @@ export async function extractNativePdfPageText({pg,raw,view,p,OPS}={}){
           provedRows=[...graded,...supplies];
         }catch{/* Original native stream remains the fallback when operator proof cannot be read. */}
       }
-      if(!operatorList&&mayHaveAuthoredLayoutMarkers(raw,p))try{operatorList=await pg.getOperatorList();}catch{}
+      if(!operatorList&&(mayHaveAuthoredLayoutMarkers(raw,p)||mayHaveFo10TiledCover(raw,p)))try{operatorList=await pg.getOperatorList();}catch{}
       const runInRows=recoverNativeRunInCelsiusSourceRows(raw.items,{rotation:pg.rotate??0});
       const admittedRunIn=runInRows.length&&!runInRows.some(r=>provedRows.some(old=>old.indices.some(i=>r.indices.includes(i))))?runInRows:[];
       const legacyRows=provedRows;
@@ -116,7 +117,7 @@ export async function extractNativePdfPageText({pg,raw,view,p,OPS}={}){
       const section={label:'PDF 第 '+p+' 頁',p,view,units:paragraph};
       recordNativeRaisedDegreeGroups(raw,section);
       if(selectedRunIn.length)recordNativeRunInCelsiusSourceGroups(raw,section,selectedRunIn);
-      if(authored&&operatorList)projectAuthoredLayoutMarkers(raw,section,operatorList,OPS);
+      if(authored&&operatorList){projectAuthoredLayoutMarkers(raw,section,operatorList,OPS);projectFo10TiledCover(raw,section,operatorList,OPS);}
       recordNativeItemOwnership(raw,section,lineBindings);
       if(authored&&expandedOwners.size){
         const owners=new Map();
