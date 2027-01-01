@@ -5742,7 +5742,7 @@ if(document.documentElement.dataset.sopPdfBridge==='v1'&&!syntheticPublicChild&&
   if(!port||!compareJob)return;
   if(select.value!==String(wanted)){
    if(![...select.options].some(o=>Number(o.value)===wanted&&!o.disabled))return;
-   select.value=String(wanted);void renderComparisonPage();return;
+   select.value=String(wanted);promotePdfPreview(compareJob,wanted);void renderComparisonPage({explicitSelection:true});return;
   }
   const finalEnough=()=>stage.dataset.ready==='true'&&stage.dataset.page===String(wanted)&&
     stage.dataset.updating!=='true'&&(stage.dataset.imagesReady==='true'||batchSettled);

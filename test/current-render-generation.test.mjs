@@ -777,3 +777,15 @@ test('ordinary queue never walks unrelated native pages at each owner boundary; 
  job.sections[0].result[0]='變更譯文';assert.equal(page.current(),false);assert.equal(whole.current(),false);assert.equal(queue.current(),true);
  job.repairs=[{page:1}];assert.equal(queue.current(),false);
 });
+
+test('actual SOP bridge page request is prioritized as explicit native selection, not deferred background work',async()=>{
+ const app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8');
+ const a=app.indexOf(' const render=()=>{',app.indexOf('let warmAccept,warmNonce,warmAnchor;')),b=app.indexOf(' new MutationObserver(render)',a);
+ assert.ok(a>=0&&b>a);
+ const create=new Function('select','port','compareJob','promotePdfPreview','renderComparisonPage',`let wanted=1;${app.slice(a,b)}return render;`);
+ const j={},calls=[],select={value:'2',options:[{value:'1',disabled:true},{value:'2',disabled:false}]};
+ const render=create(select,true,j,(...args)=>calls.push(['promote',...args]),arg=>calls.push(['render',arg]));
+ render();assert.deepEqual(calls,[],'Unready page does not start an invalid selection');
+ select.options[0].disabled=false;render();
+ assert.equal(select.value,'1');assert.deepEqual(calls,[['promote',j,1],['render',{explicitSelection:true}]]);
+});
