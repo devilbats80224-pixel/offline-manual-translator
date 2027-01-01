@@ -13,6 +13,7 @@ export const coreDraftCatalogues=Object.freeze(['src/public-draft-result-pack.js
 const digest=/^[a-f0-9]{64}$/u;
 const hash=x=>createHash('sha256').update(x).digest('hex');
 const resultPath='src/public-draft-result-pack.json',framePath='src/public-draft-first-preview.mjs';
+const positiveAssociationPaths=['src/reviewed-accepted-page-associations.json','src/positive-approved-semantic-reference-index.json'];
 function need(v,reason){if(!v)throw Error('Invalid retained reading recipe binding: '+reason);}
 export function bindCoreDraftRecipe({packs,frames,manifest,recipe}){
  need(digest.test(recipe)&&Array.isArray(manifest?.rows)&&Array.isArray(packs)&&Array.isArray(frames),'schema');
@@ -58,13 +59,13 @@ export function bindCoreDraftRecipe({packs,frames,manifest,recipe}){
 }
 export function coreDraftCataloguePlugin({recipe,htmlFrameTransport}={}){
  if(htmlFrameTransport&&!recipe)throw Error('Exact recipe required for inert core frame transport');
- const allowed=new Set([...coreDraftCatalogues,...(recipe?[framePath]:[])].map(p=>path.resolve(p)));
+ const allowed=new Set([...coreDraftCatalogues,...positiveAssociationPaths,...(recipe?[framePath]:[])].map(p=>path.resolve(p)));
  let bound,frameModule;
  const current=()=>bound??=Promise.all([readFile(resultPath,'utf8').then(JSON.parse),readSourcePreviewShards(),readFile('src/public-manual-source-manifest.json','utf8').then(JSON.parse)]).then(([packs,frames,manifest])=>bindCoreDraftRecipe({packs,frames,manifest,recipe}));
  return {name:'core-lossless-draft-reading-catalogue',setup(api){
   api.onResolve({filter:/^\.\/retained-archive-build-binding\.mjs$/},args=>recipe&&path.resolve(args.resolveDir,args.path)===path.resolve('src/retained-archive-build-binding.mjs')?{path:'retained-archive-build-binding',namespace:'retained-archive-build-binding'}:undefined);
   api.onLoad({filter:/.*/,namespace:'retained-archive-build-binding'},async()=>{const binding=(await current()).archiveBinding;return {loader:'js',contents:'export default Object.freeze({recipe:'+JSON.stringify(binding.recipe)+',origins:Object.freeze('+JSON.stringify(binding.origins)+')});'};});
-  api.onResolve({filter:/^\.\/public-(?:draft-result-pack|historical-draft-catalog|embedded-image-draft-catalog)\.json$|^\.\/public-draft-first-preview\.mjs$/},args=>{const target=path.resolve(args.resolveDir,args.path);return allowed.has(target)?{path:target,namespace:'core-draft-catalog'}:undefined;});
+  api.onResolve({filter:/^\.\/public-(?:draft-result-pack|historical-draft-catalog|embedded-image-draft-catalog)\.json$|^\.\/(?:reviewed-accepted-page-associations|positive-approved-semantic-reference-index)\.json$|^\.\/public-draft-first-preview\.mjs$/},args=>{const target=path.resolve(args.resolveDir,args.path);return allowed.has(target)?{path:target,namespace:'core-draft-catalog'}:undefined;});
   api.onLoad({filter:/.*/,namespace:'core-draft-catalog'},async args=>{
    if(!allowed.has(args.path))throw Error('Core draft source scope mismatch');
    const isResult=args.path===path.resolve(resultPath),isFrame=args.path===path.resolve(framePath);
@@ -83,6 +84,14 @@ export function coreDraftCataloguePlugin({recipe,htmlFrameTransport}={}){
    const raw=recipe&&isResult?JSON.stringify((await current()).packs):await readFile(args.path,'utf8');
    const encoded=encodeLiteReadingCatalogue(raw);
    const decode='JSON.parse(strFromU8(gunzipSync(decodeCoreCatalogueBytes('+JSON.stringify(encoded)+'))))';
+   // Source/positive membership data remains one compressed copy. Its
+   // actual JSON is reconstructed once only when the source lookup or
+   // accepted-archive validation needs it, not when settings open.
+   if(positiveAssociationPaths.some(p=>path.resolve(p)===args.path)){
+    const keys=Object.keys(JSON.parse(raw));
+    const getters=keys.map(k=>'get '+JSON.stringify(k)+'(){return read()['+JSON.stringify(k)+'];}').join(',');
+    return {loader:'js',resolveDir:path.resolve('.'),contents:imports+'let memo;const read=()=>memo??='+decode+';export default Object.freeze({'+getters+'});'};
+   }
    return {loader:'js',resolveDir:path.resolve('.'),contents:imports+'export default '+decode+';'};
   });
  }};

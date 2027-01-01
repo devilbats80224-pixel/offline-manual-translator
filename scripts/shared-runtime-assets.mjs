@@ -1,3 +1,4 @@
+import {hostedAppBootstrap} from './hosted-app-bootstrap.mjs';
 import {createHash} from 'node:crypto';
 import {gzipSync} from 'node:zlib';
 import {mkdir,writeFile} from 'node:fs/promises';
@@ -43,7 +44,7 @@ export function splitSharedRuntime(html,{assetRoot=sharedRuntimeRoot}={}){
  const boot=add('document.write('+JSON.stringify(remainder)+');','js');
  const script=x=>'<script referrerpolicy="no-referrer" src="'+assetRoot+x.name+'" integrity="sha256-'+Buffer.from(x.sha256,'hex').toString('base64')+'"></script>';
  const meta='<meta name="paperflow-shared-runtime" content="'+assetRoot+'"><script type="application/json" id="paperflow-runtime-manifest">'+JSON.stringify(groups)+'</script>';
- const shell=input.toString('utf8',0,appStart).replace('英翻繁中的引擎和模型已包在本 HTML，首次開啟也能斷網使用。沒有雲端替代，也不需要插件。','網站首次使用按需取得公共本機引擎資源；原稿不離開裝置。可下載的離線單檔仍可獨立使用。')+meta+script(app)+script(boot)+input.toString('utf8',end);
+ const shell=input.toString('utf8',0,appStart).replace('英翻繁中的引擎和模型已包在本 HTML，首次開啟也能斷網使用。沒有雲端替代，也不需要插件。','網站首次使用按需取得公共本機引擎資源；原稿不離開裝置。可下載的離線單檔仍可獨立使用。')+meta+'<template id="paperflow-hosted-app">'+script(app)+'</template><template id="paperflow-hosted-boot">'+script(boot)+'</template><script>'+hostedAppBootstrap()+'</script>'+input.toString('utf8',end);
  const csp=/<meta http-equiv="Content-Security-Policy" content="[^"]+">/u.exec(shell.slice(0,2000))?.[0];
  if(!csp||!csp.includes('script-src ')||!csp.includes('connect-src '))throw Error('Shared runtime CSP anchor missing');
  const next=csp.replace(/script-src ([^;]+);/u,(_m,old)=>'script-src '+old+' '+assetRoot+';').replace(/connect-src ([^;]+);/u,(_m,old)=>'connect-src '+old+' '+assetRoot+';');

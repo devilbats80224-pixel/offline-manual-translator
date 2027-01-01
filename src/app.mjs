@@ -7979,3 +7979,6 @@ surprise.addEventListener('close',()=>{
  if(!surprise.open&&(!active||active===document.body||surprise.contains(active)))
   surpriseTrigger.focus({preventScroll:true});
 });
+
+// Exact hosted startup signal: all normal source and UI handlers are attached.
+document.documentElement.dataset.paperflowAppReady='true';

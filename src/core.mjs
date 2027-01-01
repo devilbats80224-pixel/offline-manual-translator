@@ -1,3 +1,4 @@
+import {readPositiveApprovedSense} from './reviewed-accepted-page-associations.mjs';
 import {printedAbrasiveGradeSpans,rebindPrintedAbrasiveGrades,repairPrintedAbrasiveGrades} from './printed-abrasive-grade.mjs';
 import {ordinaryExcerptLocalDraft,ordinaryExcerptRole,acceptsOrdinaryExcerptRoleTarget} from './ordinary-excerpt-roles.mjs';
 import {rebindMozillaPrintedUnits} from './mozilla-literal-rebind.mjs';
@@ -1022,6 +1023,7 @@ export function resolveSimpleOperationalDraft(source,terms,{maintenanceContext=f
 }
 
 async function renderTextInternal(source,terms,call,{maintenanceContext:fromPage=false,documentMaintenanceContext=false,allowSentenceRetry=true,allowInstructionRetry=true,chamberScope=null,cassetteFeedContext=null,verifiedFailedAnchorRetry=null,contextualRetry=null,documentScope=null,nativePageLines=null,nativeDocumentLines=null,documentDigest=null,sourcePage=null,sourceOrdinal=null,nativeAdjacentPageLines=null,nativeDocumentRef=null,nativeSectionRef=null,nativePageUnits=null,nativePageView=null,nativePageRotation=null,modelFailureProbe=null,authoredWholeSource=false,[compactRetryBudgetKey]:compactBudget}={}) {
+  const relevantUserOrConflict=[...(terms.userKeys??[]),...(terms.conflicts??[])].some(k=>typeof k==='string'&&k&&new RegExp('(?<![A-Za-z0-9])'+literal(k)+'(?![A-Za-z0-9])','iu').test(source));
   const exactModel=exactCatalogModelLabel(source);
   if(exactModel!==null)return {text:exactModel,caution:false,review:false};
   const reviewedDomain=readApprovedDomainRelation(source,nativePageLines,{documentDigest,sourcePage,nativeAdjacentPageLines,documentScope});
@@ -1250,6 +1252,16 @@ async function renderTextInternal(source,terms,call,{maintenanceContext:fromPage
   const lockedTerminology=lockedModel||spans.some(({old})=>approvedBrandTerm(old)||approvedEtchEquipmentTerm(old)||approvedDomainTerm(old,terms)||!scanLimit&&approvedMechanicalTerm(old));
   const modelIssues=target=>{const issues=translationIssues(source,target,fromPage);if(!printedNumericInvariant(source,target).exact)issues.push('printed-numeric-order-screen');if(lockedModel&&modelProseEcho(source,target,modelSpans,spans))issues.push('printed-model-prose-echo');return issues;};
   const simpleDraft=resolveSimpleOperationalDraft(source,terms,{maintenanceContext:fromPage});if(simpleDraft&&!modelIssues(simpleDraft.text).length)return simpleDraft;
+  // Exact approved semantic candidates precede generative decoding. Current
+  // user edits/conflicts stay in the existing lexical route; historical
+  // source approval is never promoted to native/paint/Store authority.
+  if(!relevantUserOrConflict){
+   const section=nativeDocumentRef?.sections?.[sourcePage-1],ownedSource=section&&section===nativeSectionRef&&section.units===nativePageUnits&&nativeDocumentRef.fileDigest===documentDigest&&nativePageLines?.some(x=>x===source)&&section.units.some(u=>u.orig===source&&u.text===source);
+   const positive=readPositiveApprovedSense(source,ownedSource?{edition:documentDigest,page:sourcePage,kind:'body'}:{});
+   if(positive?.status==='approved-sense')return {text:positive.translation,caution,review:positive.scope!=='exact-source-origin',verifiedProcedure:false,sourceOnlyCandidate:true,positiveApprovedSense:positive.scope};
+   if(positive?.status==='approved-scope-required')return {text:source,caution,review:true,untranslated:true,verifiedProcedure:false,issue:'approved-positive-source-scope-required'};
+  }
+
   // A physically authenticated complete native owner already is the
   // intended model input. Do not replace its action/conditions with an
   // invented marker language, or keep invoking failed marker variants.
