@@ -227,7 +227,7 @@ function publicTechnicalPageFor(job,section,terms,correctionSet=corrections){
   Boolean(sourceConflictFor(u.text,catalog,terms))||
   findScopedCorrection(correctionSet,scope,u.text)!==null||findScopedCorrection(correctionSet,exactScope,u.text)!==null,
   legacyBlocked:u=>scopeFor(job)!==job.profile||memoryPending||reviewedMemoryOverridePresent(correctionSet,scope,exactScope,u.text)||reviewedMemoryOverridePresent(activePrivateEntriesFor(job),scope,exactScope,u.text),
-  legacyEstablished:u=>nativeParagraphMemberEstablished(u.text,terms,{...maintenanceRenderingContext(document,section.p-1,chamberScopeFor(job),documentMaintenanceFor(document),job.cassetteFeedContext,job.automaticScope),sourceOrdinal:section.units.indexOf(u)})});
+  legacyEstablished:(u,equivalentPrimaryTarget)=>nativeParagraphMemberEstablished(u.text,terms,{...maintenanceRenderingContext(document,section.p-1,chamberScopeFor(job),documentMaintenanceFor(document),job.cassetteFeedContext,job.automaticScope),sourceOrdinal:section.units.indexOf(u),equivalentPrimaryTarget})});
 }
 function currentFilenameFooter(job,unit,context,index,terms,correctionSet=corrections){
  try{

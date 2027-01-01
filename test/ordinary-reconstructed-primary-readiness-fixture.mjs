@@ -30,8 +30,10 @@ export function createFo10PrimaryReadinessFixture({source,edition,sections,OPS})
   assert.equal(profile,'fab');assert.equal(scope,null);
   for(const [page,i,expected] of [[2,12,'96aa3edaf8e46d8690a56160229d7d0a4e9efac643277892e67ad53e15625bfd'],[5,4,'76907a1ac23764bfefce11a1ec022662d44df7d2461e97482fd73cdfd326db2b']]){
    const s=sections[page-1],u=s.units[i],lines=s.units.map(x=>x.text),ctx={maintenanceContext:maintenanceContext(lines),documentMaintenanceContext:true,nativePageLines:lines,documentDigest:edition,sourcePage:page,nativePageUnits:s.units,nativePageRotation:s.view.rotation,nativePageView:s.view,nativeDocumentRef:doc,nativeSectionRef:s,sourceOrdinal:i};
-   const token=await preparePublicTechnicalPhrasePage(doc,s,{terms,overridden:()=>false,legacyBlocked:()=>false,legacyEstablished:x=>nativeParagraphMemberEstablished(x.text,terms,ctx)}),r=publicTechnicalPhraseReading(token,u);
-   assert.equal(r?.targetSHA,expected,'actual current independent source group');assert.equal(prior.body[page-1].result[i],r.text,'restored exact target must not be treated as pending');assert.equal(r.primaryOnly,true);assert.equal(r.paintAuthority,false);body[page-1].result[i]=r.text;
+   if(page===2){assert.equal(await nativeParagraphMemberEstablished(u.text,terms,ctx),true,'same approved semantic source now available');
+   assert.equal(await nativeParagraphMemberEstablished(u.text,terms,{...ctx,equivalentPrimaryTarget:'另一個譯文'}),true,'different semantic target still competes');}
+   const token=await preparePublicTechnicalPhrasePage(doc,s,{terms,overridden:()=>false,legacyBlocked:()=>false,legacyEstablished:(x,equivalentPrimaryTarget)=>nativeParagraphMemberEstablished(x.text,terms,{...ctx,equivalentPrimaryTarget})}),r=publicTechnicalPhraseReading(token,u);
+   assert.equal(r?.targetSHA,expected,'actual current independent source group');assert.equal(prior.body[page-1].result[i],r.text,'restored exact target must not be treated as pending');assert.equal(r.primaryOnly,true);assert.equal(r.paintAuthority,false);if(page===2)assert.equal(await nativeParagraphMemberEstablished(u.text,terms,{...ctx,equivalentPrimaryTarget:r.text}),false);body[page-1].result[i]=r.text;
   }
   assert.ok(ordinaryReconstructedPrimaryPagesCurrent({doc,prior,body,pages:wanted}),'verified current reading releases its own gate');
   const target=body[1].result[12];body[1].result[12]=historicalTarget;assert.equal(ordinaryReconstructedPrimaryPagesCurrent({doc,prior,body,pages:wanted}),false);

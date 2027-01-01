@@ -221,7 +221,7 @@ export async function preparePublicTechnicalPhrasePage(doc,section,{overridden=(
     const pin=g.legacyCompletePrimary,u=members[0],scans=doc.scannedPages,graph=captureAutomaticSourceGraph(doc,pin.scope);let valid=true;
     if(members.length!==1||!graph||!Array.isArray(scans)||scans.length||typeof doc.renderComparison!=='function'||typeof legacyBlocked!=='function'||typeof legacyEstablished!=='function')continue;
     legacyGuard=(otherTerms=terms)=>{if(!valid)return false;try{return valid=doc.scannedPages===scans&&!scans.length&&detectDocumentProfile(doc.sections)===pin.profile&&detectAutomaticMemoryScopeForDocument(doc,pin.profile)===pin.scope&&live(state)&&primaryCurrent()&&g.legacyPrimaryCurrent()&&graph()&&legacyBlocked(u)===false&&!overridden(u)&&legacyGlossaryCurrent(u.text,pin,terms)&&legacyGlossaryCurrent(u.text,pin,otherTerms)&&g.legacyPrimaryCurrent()&&graph()&&primaryCurrent();}catch{return valid=false;}};
-    if(!legacyGuard()||await legacyEstablished(u)!==false||!legacyGuard())continue;
+    if(!legacyGuard()||await legacyEstablished(u,g.rows[0].target)!==false||!legacyGuard())continue;
    }
    const collected=[];
    for(const r of g.rows){

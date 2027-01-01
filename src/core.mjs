@@ -851,8 +851,14 @@ export async function revalidateClosedNativeStepBody(args,storedTarget){
 export async function nativeParagraphMemberEstablished(source,terms,options={}){
  const unavailable=Error('Native paragraph member preflight cannot infer');
  try{
-  await renderText(source,terms,()=>{throw unavailable;},{...options,
+  const result=await renderText(source,terms,()=>{throw unavailable;},{...options,
    verifiedFailedAnchorRetry:null,contextualRetry:null,[compactRetryBudgetKey]:{used:false}});
+  // A separately source-proven native primary may coexist with the *same*
+  // current complete semantic reading. A different result or real protected
+  // hold remains a competing ordinary authority. Only the native caller with
+  // its independently pinned expected target asks this identity question.
+  if(typeof options.equivalentPrimaryTarget==='string'&&result?.text===options.equivalentPrimaryTarget&&!result.untranslated&&!result.issue&&
+    (!result.review||['exact-source-origin','unique-approved-technical-sense'].includes(result.positiveApprovedSense)))return false;
   return true;
  }catch(error){return error!==unavailable;}
 }
