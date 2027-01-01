@@ -17,6 +17,7 @@ const need=(ok,code,details={})=>{if(!ok){const e=Error(code);e.archiveFailure={
 // source/target expected rows are obtained from the validated source archive,
 // not from browser output or the historical provisional figure claims.
 const editions=Object.freeze({
+ 'raster-teos-ordinary':{sha:'5b3e3c74885d505247a36a98916158e555458e61ebc71aae0d40313e8023fbe7',body:[26,24,20,14,33,33,26,27],image:[1,1,1,2,1,1,1,1],search:[26,19,20,16,30,27,26,27],graphic:[0,0,0,2,0,0,0,0],owners:[0,2,1,2,0,0,0,0]},
  'raster-pecvd-ordinary':{sha:'817bba0448a2bbb7a20093f96de575a743fc02c0f862f9fad0420417475dbbbc',body:[9,5,15,6],image:[22,19,13,22],search:[31,24,28,28],graphic:[22,19,13,22],owners:[2,2,1,2]},
  'raster-uic-ordinary':{sha:'1fc24e00b119b576b8fe56a7b13c539096d820d99dc533d3c910b3b56aa44f51',body:[15,3,7,12,10,24,1],image:[27,46,97,1,22,4,1],search:[42,49,104,13,32,28,2],graphic:[27,46,97,1,22,4,1],owners:[2,3,8,5,6,4,0]},
  'raster-utah-ordinary':{sha:'f534328bd2d1f3bbb1f85bcb0f025110e3f38e5dc238742ef100488ecfe1a793',body:[19,37,34,43,26,14,24],image:[1,1,1,1,10,32,8],search:[20,38,35,44,36,46,32],graphic:[1,1,1,1,10,32,8],owners:[5,4,5,0,10,10,5]},
@@ -43,6 +44,15 @@ export async function readCurrentCompleteRasterArchive({sha,bytes,pages}){
   let owners=[];
   if(g?.schema==='actual-current-source-owned-graphic-notes-v1')owners=g.preservedOwners.map(o=>({kind:'photo',box:o.framePhotoBox,sourceSHA:o.sourcePhotoRGBASHA,afterSHA:o.afterPhotoRGBASHA}));
   else if(g?.schema==='actual-current-source-ui-localization-v1')owners=g.screenOwners.filter(o=>!o.noVisiblePaint).map(o=>({kind:'ui',box:o.sourceFrameBox,sourceSHA:o.sourceFrameRGBA,afterSHA:o.afterFrameRGBA,sourceKeep:o.sourceNontextRGBA,afterKeep:o.afterNontextRGBA,count:o.regionPixelCount,regions:q.record.graphics.filter(r=>r.ownerXref===o.ownerXref&&(o.ownerOperatorIndex===undefined||r.ownerOperatorIndex===o.ownerOperatorIndex)).map(r=>r.boxes[0])}));
+  else if(q.record.graphics?.kind==='native-raster-photo-native-caption-overlay'&&source){
+   const g=q.record.graphics;
+   // Current source proof distinguishes native captions crossing a photo's
+   // edge from original equipment pixels. Use the exact source/target text
+   // boxes rather than incorrectly demanding all original photo-edge pixels
+   // survive even where the original native caption was printed.
+   const regions=g.rows.flatMap(r=>[...r.sourceBoxes,...r.targetBoxes]);
+   owners=source.objects.map((o,i)=>{const proof=g.owners[i];need(proof.xref===o.xref&&proof.assetSHA===o.rgbaSHA&&proof.rawAssetSHA===o.rawAssetSHA,'exact native caption source owner',{page});return {kind:'native-caption',box:proof.pixelBox,proof,regions};});
+  }
   else if(Array.isArray(q.record.photos))owners=q.record.photos.map(o=>({kind:'photo',box:o.interiorPixelBox,sourceSHA:o.sourceCropRGBASHA,afterSHA:o.afterCropRGBASHA}));
   else if(q.record.photoOnly&&source){const [left,bottom,right,top]=f.geometry.viewBox,sx=f.width/(right-left),sy=f.height/(top-bottom);owners=source.objects.filter(o=>!(sha===editions['raster-arizona-ordinary'].sha&&page===4&&o.xref===54&&o.rgbaSHA==='6ba6f7280824441c0407f349dfad35a3e41e8cf21213073c1a0e8c22f40a1ca8'&&o.rawAssetSHA==='ebcc55268003877ac78c8717e4da2733ad85b067d888c9e0785a67def3ac10fe'&&o.disposition==='fully-transparent-source-annotation-asset-no-visible-paint'&&o.opaque===false&&o.nonOpaquePixels===o.width*o.height)).map(o=>({kind:'photo',box:[Math.floor((o.box[0]-left)*sx),Math.floor((top-o.box[3])*sy),Math.ceil((o.box[2]-left)*sx),Math.ceil((top-o.box[1])*sy)]}));}
   const i=page-1;
@@ -66,7 +76,15 @@ async function verifyPhotoPixels(f,owners){
   const crop=pixels=>{const a=new Uint8Array(w*h*4);for(let j=y;j<b;j++)a.set(pixels.subarray((j*f.width+x)*4,(j*f.width+r)*4),(j-y)*w*4);return a;};
   const a=crop(original),z=crop(target);
   if(o.sourceSHA)need(H(a)===o.sourceSHA&&H(z)===o.afterSHA,'exact source/target owner identity',{page:f.page});
-  if(o.kind==='photo')need(rgbaDiff(original,target,f.width,o.box)===0,'protected original source photo changed',{page:f.page});
+  if(o.kind==='native-caption'){
+   const covered=(xx,yy)=>o.regions.some(([l,t,r,b])=>xx>=l&&xx<r&&yy>=t&&yy<b),p=o.proof,[il,it,ir,ib]=p.pixelBox,keep=[[],[]];let changedInside=0;
+   for(let yy=y;yy<b;yy++)for(let xx=x;xx<r;xx++){
+    const index=(yy*f.width+xx)*4,modified=original.subarray(index,index+4).some((v,j)=>v!==target[index+j]),allowed=covered(xx,yy),inner=xx>=il&&xx<ir&&yy>=it&&yy<ib;
+    need(!modified||allowed,'protected native-photo exterior of exact source caption changed',{page:f.page});
+    if(inner){if(allowed)changedInside+=Number(modified);else for(const [i,px]of [original,target].entries())keep[i].push(...px.subarray(index,index+4));}
+   }
+   need(changedInside===p.changedInside&&H(Uint8Array.from(keep[0]))===p.sourceOutsideSHA&&H(Uint8Array.from(keep[1]))===p.targetOutsideSHA&&p.changedOutside===0,'independent native caption mask and preserved original equipment pixels',{page:f.page,changedInside,expectedInside:p.changedInside});
+  }else if(o.kind==='photo')need(rgbaDiff(original,target,f.width,o.box)===0,'protected original source photo changed',{page:f.page});
   else{
    const mask=new Uint8Array(w*h);for(const [l,t,rr,bb]of o.regions){need(l>=x&&t>=y&&rr<=r&&bb<=b&&l<rr&&t<bb,'localized exact source label within owner',{page:f.page});for(let j=t-y;j<bb-y;j++)mask.fill(1,j*w+l-x,j*w+rr-x);}
    need(mask.reduce((n,v)=>n+v,0)===o.count,'exact current label region census',{page:f.page});
