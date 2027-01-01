@@ -80,3 +80,16 @@ test('actual atomic intent first refusal is finite and survives a blocked later 
  assert.equal(recordPreviewSchedulingConsole(rows,prefix+JSON.stringify({...first,phase:'ui-layout-atomic-intent-private-source-held'})),false);
  assert.equal(recordPreviewSchedulingConsole(rows,prefix+JSON.stringify({...first,source:'private'})),false);
 });
+
+test('ordinary owner timing includes paired ordinal and rejects missing or private details end to end',async()=>{
+ const {installPreviewSchedulingTrace,recordPreviewSchedulingConsole,previewSchedulingPhases}=await import('./preview-scheduling-witness.mjs');
+ const oldWindow=globalThis.window,oldDocument=globalThis.document,oldConsole=console.debug,messages=[],outside=[];let receive;
+ globalThis.window={};globalThis.document={addEventListener(type,cb){receive=cb;}};console.debug=text=>messages.push(text);
+ try{installPreviewSchedulingTrace(previewSchedulingPhases);
+  const start={page:7,ticket:2,phase:'ui-layout-ordinary-owner-white-procedure-start',at:0,timingOwner:{ordinal:7}},end={...start,phase:'ui-layout-ordinary-owner-white-procedure-end',at:1};
+  const {timingOwner,...missing}=start;const bad={...start,timingOwner:{ordinal:7,source:'private'}};
+  for(const detail of [start,end,missing,bad])receive({target:{id:'pdf-compare-stage'},detail});
+  assert.equal(messages.length,2);for(const row of messages)assert.ok(recordPreviewSchedulingConsole(outside,row));assert.deepEqual(outside,[start,end]);
+  for(const row of [missing,bad])assert.equal(recordPreviewSchedulingConsole(outside,'paperflow-qa-preview-phase:'+JSON.stringify(row)),false);
+ }finally{globalThis.window=oldWindow;globalThis.document=oldDocument;console.debug=oldConsole;}
+});

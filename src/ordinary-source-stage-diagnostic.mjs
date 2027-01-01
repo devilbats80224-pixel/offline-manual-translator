@@ -51,3 +51,11 @@ export function ordinaryStyleScopeWitness(phase,detail){
   return {ordinal,session,scope,selected};
  }catch{return null;}
 }
+
+// Passive monotonic UI phase pairs for the existing ordinary owner route.
+// Only ordinal and closed phase survive; no document content is emitted.
+export const ordinaryOwnerTimingStages=Object.freeze(['owner','transaction','figure-caption','white-procedure','white-island','near-caption','source-plane','source-font','style','stamp'].flatMap(kind=>['start','end'].map(edge=>'ui-layout-ordinary-owner-'+kind+'-'+edge)));
+const ordinaryOwnerTimingStageSet=new Set(ordinaryOwnerTimingStages);
+export function ordinaryOwnerTimingWitness(phase,detail){
+ try{if(!ordinaryOwnerTimingStageSet.has(phase)||!detail||Object.keys(detail).length!==1||!Number.isSafeInteger(detail.ordinal)||detail.ordinal<0)return null;return {ordinal:detail.ordinal};}catch{return null;}
+}

@@ -4693,6 +4693,10 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
         }
         if(carriedOrdinary?.state!=='current')for(const [rowId,t] of s.units.entries()) {
           if(uniformBomPainted.has(t))continue;
+          const ownerTiming=kind=>{if(uiCheckpoint)uiLayoutPhase('ui-layout-ordinary-owner-'+kind,{ordinal:rowId});};
+          const timedOwner=async(kind,operation)=>{if(!uiCheckpoint)return operation();ownerTiming(kind+'-start');try{return await operation();}finally{ownerTiming(kind+'-end');}};
+          ownerTiming('owner-start');
+          try{
           if(uiCheckpoint)await uiCheckpoint();
           if(accepted?.unit===t||scoped.some(r=>r.unit===t)||displayRows.some(r=>r.unit===t))continue;
           if(fo13Start?.unit===t||fo13Page4Start?.unit===t){if(!fo13Current())return staleProcedure;const record={page:s.p,state:'unsupported-layout',kind:'fo13-native-proof-pending',source:t.orig,translation:t.tr,reason:'原位字形、搜尋及原圖保護證明尚未完成；保留原樣與完整閱讀譯文。'};overflow.push(record);layout.push(record);continue;}
@@ -4744,15 +4748,17 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
           if(protectSavedOwners){pdfOwner=beginSavedOwner(rowId);if(!pdfOwner||savedOwner){if(genericCollector)noteGeneric('generic-stamp-owner-bind-held');return rejected;}savedOwner=pdfOwner;}
           if(protectBodyOwners){
             const ownerCurrent=()=>pendingCurrent()&&!artwork.stopped()&&directCanvases[1]===ownerTarget.canvas;
+            ownerTiming('transaction-start');
             ownerTransaction=beginProtectedOwnerCanvas({target:ownerTarget,footprints:ownerFootprints,current:ownerCurrent,verify:verifyProtectedOwners,
               createCanvas:(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c;}});
+            ownerTiming('transaction-end');
             if(!ownerTransaction)return rejected;
             target=ownerTransaction.context;
           }
           const tryOwnerPaint=(paint,catchFailure=true)=>pdfOwner?attemptProtectedOwnerPdf({transaction:pdfOwner,arrays:ownerArrays,paint,catchFailure}):attemptProtectedOwnerPaint({context:ownerTransaction?.context,arrays:ownerArrays,paint,catchFailure});
           try{
           if(isNativePaperSafetyLabel(t.orig,t.tr)){
-            if(!t.boxes.some(b=>b.noOverlay)&&await tryOwnerPaint(()=>replaceNativeWhiteIsland(t,rowId)))continue;
+            if(!t.boxes.some(b=>b.noOverlay)&&await timedOwner('white-island',()=>tryOwnerPaint(()=>replaceNativeWhiteIsland(t,rowId))))continue;
             const record={page:s.p,state:'native-paper-safety-unplaced',reason:'未證實原位能安全顯示警示標題；保留原圖，繁中見中英閱讀版。',source:t.orig,translation:t.tr,originalLines:t.boxes.length,linesAtOriginalSize:null,usedLines:null,fontPercent:null};
             overflow.push(record);layout.push(record);
             continue; // A failed paper proof may never reach the generic painter.
@@ -4859,23 +4865,23 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
           }
           const protectedLegacySku=t.boxes.length===1&&hasNativeLegacySkuInk(vectorMarks,t.boxes[0],t.orig);
           if(!protectedLegacySku&&hitsRaster(t.boxes,photoRegions,scale)){
-            if(await tryOwnerPaint(()=>replaceNativeFigureCaption(t,rowId)))continue;
-            const procedurePlaced=await tryOwnerPaint(()=>replaceVerifiedNativeWhiteProcedure(t,rowId));
+            if(await timedOwner('figure-caption',()=>tryOwnerPaint(()=>replaceNativeFigureCaption(t,rowId))))continue;
+            const procedurePlaced=await timedOwner('white-procedure',()=>tryOwnerPaint(()=>replaceVerifiedNativeWhiteProcedure(t,rowId)));
             if(procedureGuards.some(check=>!check())||adaptivePreviewGuards.some(check=>!check()))return staleProcedure;
             if(procedurePlaced)continue;
-            if(await tryOwnerPaint(()=>replaceNativeWhiteIsland(t,rowId)))continue;
+            if(await timedOwner('white-island',()=>tryOwnerPaint(()=>replaceNativeWhiteIsland(t,rowId))))continue;
             if(await hiddenUnderImage(t).catch(()=>false)){
               const record={page:s.p,rowId,state:'not-visible',source:t.orig,translation:t.tr,reason:'拿掉原字後像素無變化；原頁沒顯示這行，不蓋圖補字'};
               if(direct)bindVisualHiddenSourceRecord({record,section:s,unit:t,ordinal:rowId,current:()=>pendingCurrent()&&!artwork.stopped()});
               layout.push(record);
               continue;
             }
-            if(await tryOwnerPaint(()=>addNearCaption(t,m)))continue;
+            if(await timedOwner('near-caption',()=>tryOwnerPaint(()=>addNearCaption(t,m))))continue;
             const record={page:s.p,state:'image-overlap',reason:'譯文會蓋住原圖；改看中英閱讀版',source:t.orig,translation:t.tr,originalLines:t.boxes.length,linesAtOriginalSize:null,usedLines:null,fontPercent:null};
             overflow.push(record);layout.push(record);continue;
           }
-          await getPageProof();
-          await loadRenderedFontNames();
+          await timedOwner('source-plane',getPageProof);
+          await timedOwner('source-font',loadRenderedFontNames);
           if(nativeNamedSupplyTailAttemptKind(t,originalPage.rotate)&&await tryOwnerPaint(()=>paintNativeNamedSupplyTail(t,rowId)))continue;
           if(protectedLegacySku){
             const record={page:s.p,state:'style-unresolved',reason:'未能安全分開料號與品名；保留料號原位，中文見閱讀版。',source:t.orig,translation:t.tr,originalLines:1,usedLines:null,fontPercent:null};
@@ -5241,7 +5247,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
             return measured;
           }
           if(!styleCurrent())return staleProcedure;
-          let styles=await checkStyles();
+          let styles=await timedOwner('style',checkStyles);
           if(!styleCurrent())return staleProcedure;
           let countedSkuHeld=false;
           if(!klaBoldBinding&&!emphasis?.contextual&&(countedSkuProof||styles.some(x=>!x))){
@@ -5511,7 +5517,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
               if(!reviewedTile){const detail=composition&&tileRefusal?{page:s.p,ordinal:rowId,tile:i,sourceSHA:boundedSourceSHA256(tileSource),targetSHA:boundedSourceSHA256(tileTarget),reason:tileRefusal,...(tilePixelDiagnostic?{pixelDiagnostic:tilePixelDiagnostic}:{})}:null;return rejectGenericOwner('generic-stamp-tile-proof-held',detail);}
             }
             const stampBox={x:box.x,y:box.y-box.h*.22,width:stampCanvas.width/scale,height:stampCanvas.height/scale};
-            if(!await stamp(stampCanvas,stampBox,nativeTiles,owner,klaBoldBinding||contextualActive?styleCurrent:undefined,seamClip,reviewedTile)){
+            if(!await timedOwner('stamp',()=>stamp(stampCanvas,stampBox,nativeTiles,owner,klaBoldBinding||contextualActive?styleCurrent:undefined,seamClip,reviewedTile))){
               if(!styleCurrent())return staleProcedure;
               throw Error('無法排版第 '+s.p+' 頁。');
             }
@@ -5588,6 +5594,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
               else if(result==='stale'&&!ownerFailed)return staleProcedure;
             }
           }
+          }finally{ownerTiming('owner-end');}
         }
         const retainedSourcePlanes=basePreviewOnly&&sourcePlaneContext?await previewSourcePlanes.remember(sourcePlaneContext,[...(whiteProof?[{kind:'white',canvas:whiteProof.proof,viewport:whiteProof.pv}]:[]),...(textFreeProof&&whiteProof?[{kind:'clean',canvas:textFreeProof.canvas,viewport:whiteProof.pv}]:[]),...(embeddedProof?[{kind:'embedded',canvas:embeddedProof.proof,viewport:embeddedProof.pv}]:[])]):null;
         if(basePreviewOnly&&graphicReuseContext&&retainedSourcePlanes?.size&&graphicReuseEntries.length){const lease=previewSourcePlanes.graphicBaseLease();if(lease)graphicBaseCandidate={context:{...graphicReuseContext,plane:lease},entries:graphicReuseEntries};}

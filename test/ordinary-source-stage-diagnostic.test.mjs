@@ -26,3 +26,10 @@ test('opt-in live ordinary diagnostic recognizes only the exact emitted local ta
  try{Object.defineProperty(globalThis,flag,{value:true,configurable:true});console.info=(...a)=>seen.push(a);for(const reason of reasons)ordinarySourceStage('local-multiline-target-fit-'+reason+'-held');ordinarySourceStage('local-multiline-target-fit-private-held');assert.deepEqual(seen,reasons.map(r=>['paperflow-source-stage','local-multiline-target-fit-'+r+'-held']));}
  finally{console.info=info;if(orig)Object.defineProperty(globalThis,flag,orig);else delete globalThis[flag];}
 });
+
+test('ordinary per-owner timing witness admits only fixed stages and opaque ordinal',async()=>{
+ const {ordinaryOwnerTimingStages,ordinaryOwnerTimingWitness}=await import('../src/ordinary-source-stage-diagnostic.mjs');
+ for(const phase of ordinaryOwnerTimingStages){assert.deepEqual(ordinaryOwnerTimingWitness(phase,{ordinal:7}),{ordinal:7});assert.equal(ordinaryOwnerTimingWitness(phase,{ordinal:7,source:'secret'}),null);}
+ assert.equal(ordinaryOwnerTimingWitness('ui-layout-ordinary-owner-arbitrary',{ordinal:7}),null);
+ for(const ordinal of [-1,1.4,NaN,'7'])assert.equal(ordinaryOwnerTimingWitness(ordinaryOwnerTimingStages[0],{ordinal}),null);
+});
