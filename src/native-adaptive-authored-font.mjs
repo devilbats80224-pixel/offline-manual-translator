@@ -1,3 +1,4 @@
+import {readNativeSharedShowOwnerSource} from './native-shared-show-owner-source.mjs';
 import {readCurrentProfilometerDefaultRecipeReference} from './publisher-profilometer-ui-relations.mjs';
 import {atomicSourceProtectedGeometry} from './pdf-native-atomic-removal-proof.mjs';
 import {readNativeRunInCelsiusPhysicalGroup} from './native-run-in-celsius-source.mjs';
@@ -322,7 +323,7 @@ function selectedAdaptiveShowStates(list,OPS,indices,ordinaryScene=null){
 // ordinary scene may explicitly read exact nonwhite solid RGB as source
 // role facts; no arbitrary color/letter mapping or native, paint or Save
 // authority is implied. All original operator/lease guards still apply.
-export async function readOrdinaryWhiteRenderedShowRoles({source,pageNumber,page,list,OPS,indices,edition,sourceSession,current,typedCallout=false,ordinaryAuthoredInk=false}={}){
+export async function readOrdinaryWhiteRenderedShowRoles({source,pageNumber,page,list,OPS,indices,edition,sourceSession,current,typedCallout=false,ordinaryAuthoredInk=false,sharedShowSources=[]}={}){
  try{
   if(!sourceSession||!Array.isArray(indices)||!indices.length||indices.length>192||!indices.every(Number.isSafeInteger)||new Set(indices).size!==indices.length||typeof current!=='function'||!current())return null;
   const lease=await readAdaptivePreviewSourceForRender(sourceSession,{source,page:pageNumber,edition});
@@ -332,6 +333,11 @@ export async function readOrdinaryWhiteRenderedShowRoles({source,pageNumber,page
   const actual=ordinaryScene?list:snapshot.list;
   const trace=ordinaryScene?captureOrdinaryVisualLogicalSourceTranscript(page,actual,OPS,lease):captureBoundedNativeLogicalOmissionTranscript(page,actual,OPS),states=selectedAdaptiveShowStates(actual,OPS,chosen,ordinaryScene);
   if(!ordinaryVisualTracePaintModesAllowed(trace,!!ordinaryScene)||!states||!ordinaryVisualSelectedModeZeroShowsDisjoint(trace,chosen))return null;
+  // Style reads from the same actual SHOW, but the shared-owner visual
+  // draft may describe only its independently proved raw source slice.
+  // A source-only slice cannot manufacture a style or Save authority.
+  if(!Array.isArray(sharedShowSources)||sharedShowSources.length&&(!ordinaryScene||!ordinaryAuthoredInk||sharedShowSources.some(p=>!readNativeSharedShowOwnerSource(p,{rows:trace.out,raw:lease.raw.items}))))return null;
+  const slices=new Map();for(const p of sharedShowSources)for(const e of p.entries){const q=trace.out[e.rowIndex];if(slices.has(e.operatorIndex)||!chosen.includes(e.operatorIndex)||q?.i!==e.operatorIndex||q?.text!==e.fullText)return null;slices.set(e.operatorIndex,e);}
   const fonts=[],rows=[];
   for(const index of chosen){
    const show=trace.out.find(r=>r.i===index),state=states.get(index),font=state?.font&&page.commonObjs.get(state.font);
@@ -340,9 +346,9 @@ export async function readOrdinaryWhiteRenderedShowRoles({source,pageNumber,page
    if(!show?.eligible||state?.ink!=='#000000'&&!blue&&!authored||!font||typeof font.name!=='string'||!font.name||typeof font.missingFile!=='boolean')return null;
    const traits=pdfFontTraits(font);if(typeof traits.italic!=='boolean'||typeof traits.bold!=='boolean')return null;
    fonts.push({font,alias:state.font,name:font.name,missingFile:font.missingFile,traits});
-   rows.push(Object.freeze({index,text:show.text,ink:state.ink,...traits,renderedFont:state.font}));
+   rows.push(Object.freeze({index,text:slices.get(index)?.roleText??show.text,ink:state.ink,...traits,renderedFont:state.font}));
   }
-  let valid=true;const active=()=>{try{return valid=valid&&current()===true&&lease.current()&&operatorCurrent()&&same(chosen,indices)&&fonts.every(f=>page.commonObjs.get(f.alias)===f.font&&f.font.name===f.name&&f.font.missingFile===f.missingFile&&same(pdfFontTraits(f.font),f.traits));}catch{return valid=false;}};
+  let valid=true;const active=()=>{try{return valid=valid&&current()===true&&lease.current()&&operatorCurrent()&&same(chosen,indices)&&sharedShowSources.every(p=>readNativeSharedShowOwnerSource(p,{rows:trace.out,raw:lease.raw.items}))&&fonts.every(f=>page.commonObjs.get(f.alias)===f.font&&f.font.name===f.name&&f.font.missingFile===f.missingFile&&same(pdfFontTraits(f.font),f.traits));}catch{return valid=false;}};
   if(!active())return null;
   const proof=Object.freeze({roles:Object.freeze(rows),current:active,sourceOnly:true,visualDraftOnly:true,paintAuthority:false,saveAuthority:false});
   if(ordinaryAuthoredInk===true&&ordinaryScene)ordinaryAuthoredInkProofs.add(proof);

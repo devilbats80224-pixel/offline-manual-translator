@@ -1,3 +1,4 @@
+import {matchOwnedSharedShowLine,readNativeSharedShowOwnerSource} from './native-shared-show-owner-source.mjs';
 import {ordinaryAuthoredUnderlineCandidate,bindOrdinaryAuthoredUnderline,bindOrdinaryAuthoredUnderlineDisplay,ordinaryUnderlineTargetStyles,extendOrdinaryAuthoredUnderlineDeltaSupports} from './ordinary-authored-inline-underline.mjs';
 import {defaultRecipeReferenceSource} from './publisher-profilometer-ui-relations.mjs';
 import {readOrdinarySourceSceneGeometry} from './ordinary-source-scene-geometry.mjs';
@@ -374,7 +375,7 @@ export async function prepareNativeLocalMultilinePreview({unit,committedTarget=u
    if(!prefix?.eligible||!url?.eligible||prefix.text!==orig.slice(0,-urlPlan.url.length)||url.text!==urlPlan.url||membership.lines.length!==1||membership.lines[0].length!==1||items[membership.lines[0][0]]?.str!==orig||prefix.bounds[2]>url.bounds[0]+.05)return hold('show-match');
    trailingUrl={prefix,url};const b=boxes[0];boxes=[{...b,text:prefix.text,orig:prefix.text,w:urlPlan.prefixEnd-urlPlan.prefixX}];translated=urlPlan.prefixTarget;
   }
-  const scopes=boxes.map(scope),groups=[],selectedRaw=[],rawLines=[],allShows=[];
+  const scopes=boxes.map(scope),groups=[],selectedRaw=[],rawLines=[],allShows=[],sharedShowSources=[];
   if(trailingUrl)scopes[0]=trailingUrl.prefix.bounds.slice();
   for(const [i,b] of boxes.entries()){
    const found=membership?.lines[i]??items.flatMap((v,n)=>v.str?.trim()===b.text.trim()&&v.transform?.length===6&&Math.abs(v.transform[4]-b.x)<.05&&Math.abs(v.transform[5]-b.y)<.05&&Math.abs(v.width-b.w)<.05&&Math.abs(v.height-b.h)<.05?[n]:[]);
@@ -387,13 +388,16 @@ export async function prepareNativeLocalMultilinePreview({unit,committedTarget=u
     if(shifted){scopes[i]=shifted.scope;match=shifted.matches;}
    }
    const fi=ordinaryScene&&membership?.current()&&match?.length===0?matchOwnedNativeFiLigatureLineShows(trace.out,scopes[i],b,items,found):null;if(fi)match=fi.matches;
+   const partial=ordinaryScene&&membership?.current()&&match?.length===0&&!trailingUrl?matchOwnedSharedShowLine(trace.out,scopes[i],b,items,found,current):null;
+   if(partial?.current()){sharedShowSources.push(partial);scopes[i]=partial.scope.slice();match=[partial.entries.map(e=>e.rowIndex)];}
    if(match?.length!==1)return hold("show-match");
-   const shows=match[0].map(n=>trace.out[n]),identity=compileNativeMicroUnitIdentity(b.text),spelling=shows.map(s=>s.text).join('');if(shows.some(s=>!s.eligible)||identity?.differences(fi?spelling.replace(/\uFB01/gu,'fi'):spelling)!==0)return hold("show-identity");
+   const shows=partial?partial.entries.map(e=>({...trace.out[e.rowIndex],text:e.roleText,bounds:e.selectedBounds})):match[0].map(n=>trace.out[n]),identity=compileNativeMicroUnitIdentity(b.text),spelling=shows.map(s=>s.text).join('');if(shows.some(s=>!s.eligible)||identity?.differences(fi?spelling.replace(/\uFB01/gu,'fi'):spelling)!==0)return hold("show-identity");
    groups.push(shows.map(s=>s.i));allShows.push(...shows);rawLines.push(found);selectedRaw.push(...found);
   }
+  const partialShared=sharedShowSources.length>0;if(partialShared){const initialCurrent=current;current=()=>initialCurrent()&&sharedShowSources.every(p=>readNativeSharedShowOwnerSource(p));if(!current())return hold('source-current');note('shared-show-slice-current');}
   const ids=groups.flat();if(ids.some((v,i)=>i&&v<=ids[i-1])||ordinaryScene&&!ordinaryVisualSelectedModeZeroShowsDisjoint(trace,ids))return null;
   if(ordinaryScene&&membership?.current()){note("source-lines-current");if(!current())return hold("source-current");}
-  const marks=proveAtomicSelectedUnderlineMarks({list,OPS,trace,selectedShows:ids,view:viewport.viewBox});if(!marks)return hold("marks");
+  const marks=proveAtomicSelectedUnderlineMarks({list,OPS,trace,selectedShows:ids,view:viewport.viewBox});if(!marks||partialShared&&marks.length)return hold("marks");
   const annotations=retainedSource?shared.annotations:await page.getAnnotations(),geometry=ordinaryScene&&readOrdinarySourceSceneGeometry(ordinaryScene,new Set(selectedRaw),viewport.viewBox,OPS),links=ordinaryScene?geometry?.links:capturePassivePreviewLinkScopes(annotations,viewport.viewBox);
   const native=ordinaryScene?geometry?.native:atomicSourceProtectedGeometry(raw,new Set(selectedRaw),list,viewport.viewBox,OPS,{fillGeometry:true,records:true,retainOrthogonalVectorText:true}),raster=ordinaryScene?geometry?.raster:rasterBounds(list,OPS);
   if(ordinaryScene&&!geometry)return hold("foreign-geometry");
@@ -408,7 +412,7 @@ export async function prepareNativeLocalMultilinePreview({unit,committedTarget=u
   // The independently current ordinary source scene already owns every
   // raw member and selected SHOW. Preserve its complete exact SKU token's
   // authored colored prefix without imposing the strict uniform role gate.
-  const roleCurrent=current,ordinaryRoleProof=ordinaryScene&&membership?.current()?await readOrdinaryWhiteRenderedShowRoles({source,edition,pageNumber:page.pageNumber,page,list,OPS,indices:ids,sourceSession,current:roleCurrent,ordinaryAuthoredInk:true}):null;
+  const roleCurrent=current,ordinaryRoleProof=ordinaryScene&&membership?.current()?await readOrdinaryWhiteRenderedShowRoles({source,edition,pageNumber:page.pageNumber,page,list,OPS,indices:ids,sourceSession,current:roleCurrent,ordinaryAuthoredInk:true,sharedShowSources}):null;
   // A uniquely bound actual underline on the complete figure identifier
   // is original artwork, not another authored text color. Preserve the
   // path in the independently selected clean backing. No other marked
@@ -430,10 +434,10 @@ export async function prepareNativeLocalMultilinePreview({unit,committedTarget=u
   // The terminal source-only predicate admits mixed/URL roles exclusively.
   // Do not invoke the strict PDF/font parser when that predicate is impossible.
   if(sourceRoleOnly&&!mixed&&!trailingUrl&&!inline?.length)return hold("source-role-unadmitted");
-  const authored=mixed||trailingUrl||inline?.length?ordinaryRoleProof:await proveAdaptiveAuthoredShowFonts({source,sourceSha:edition,pageNumber:page.pageNumber,page,list,OPS,indices:ids,adaptiveDecorationResources:raster.length>0,sourceSession:retainedSource?sourceSession:null,current});
+  const authored=mixed||trailingUrl||inline?.length||partialShared?ordinaryRoleProof:await proveAdaptiveAuthoredShowFonts({source,sourceSha:edition,pageNumber:page.pageNumber,page,list,OPS,indices:ids,adaptiveDecorationResources:raster.length>0,sourceSession:retainedSource?sourceSession:null,current});
   const role=mixed?mixed.baseStyle:authored?.roles?.[0];
   if(!role||!authored||authored.roles.length!==ids.length||authored.roles.some((r,i)=>r.index!==ids[i]||!mixed&&(r.ink!==role.ink||r.bold!==role.bold||r.italic!==role.italic))||!mixed&&!['#000000','#ff0000','#0000ff'].includes(role.ink)||!current())return hold('authored-roles');
-  if(mixed||trailingUrl||inline?.length){current=()=>roleCurrent()&&(mixed?mixed.current():ordinaryRoleProof.current());if(mixed)note(flexible?'flexible-authored-current':numbered?'numbered-procedure-role-current':'mixed-sku-current');if(!current())return hold('source-current');}
+  if(mixed||trailingUrl||inline?.length||partialShared){current=()=>roleCurrent()&&(mixed?mixed.current():ordinaryRoleProof.current());if(mixed)note(flexible?'flexible-authored-current':numbered?'numbered-procedure-role-current':'mixed-sku-current');if(!current())return hold('source-current');}
   const rgb=role.ink.slice(1).match(/../g).map(v=>parseInt(v,16));
   for(const [i,g] of groups.entries()){
    const rawAliases=new Set(rawLines[i].map(n=>items[n].fontName)),showAliases=new Set(g.map(n=>authored.roles.find(r=>r.index===n)?.renderedFont));
@@ -458,6 +462,7 @@ export async function prepareNativeLocalMultilinePreview({unit,committedTarget=u
   const read=ctx=>ctx.getImageData(L,T,w,h),originalCtx=before.getContext('2d'),snapshot=read(originalCtx),attrs=originalCtx.getContextAttributes?.(),hashes=ordinaryScene?ordinarySelectedShowHashes(ordinaryScene,{page,list,OPS,groups}):reviewedSingletonSelectedRawSHAs(list,OPS,groups);
   if(!hashes)return null;
   const plane=async omit=>{
+   if(partialShared)return null; // no whole-SHOW omission for shared boundary
    const c=make(),g=c.getContext('2d',{alpha:attrs?.alpha??true,colorSpace:attrs?.colorSpace??'srgb',willReadFrequently:true});let binding=null,alpha=null,valid=true,inlinePaths=null,seenInline=new Set();
    const filter=(i,actual)=>{if(!valid)return false;if(!binding){binding=(ordinaryScene?bindOrdinaryPreviewDisplayShows:bindRecoveredNativeDisplayShows)({sourceList:list,displayList:actual,ops:OPS,groups,hashes});alpha=binding&&(binding.groups.length===1?bindAdaptiveAlphaPaintFilter(binding.groups[0],binding.count,OPS.showText,g):bindAdaptiveGroupedAlphaPaintFilter(binding.groups,binding.count,OPS.showText,g));if(inline?.length)inlinePaths=binding&&bindOrdinaryAuthoredUnderlineDisplay(inline,groups,binding,actual,OPS);}if(!binding?.sameList(actual)||!alpha||inline?.length&&!inlinePaths){valid=false;return false;}const pass=alpha.filter(i,actual);if(inlinePaths?.has(i)){seenInline.add(i);return false;}return pass;};
    try{await page.render({canvas:c,viewport,transform:[1,0,0,1,-L,-T],background:'white',...(omit?{operationsFilter:filter}:{})}).promise;}finally{alpha?.restore();}
@@ -481,7 +486,7 @@ export async function prepareNativeLocalMultilinePreview({unit,committedTarget=u
   }
   const host=read(target);let old,clean,merged;
   const sharedClean=!inline?.length&&!trailingUrl&&ordinaryScene&&ordinarySharedCleanCrop(ordinaryCleanToken,{scene:ordinaryScene,page,list,viewport,L,T,R,B});
-  if(!mixedInk&&sharedClean&&current()){
+  if(!partialShared&&!mixedInk&&sharedClean&&current()){
    // The strict merge rejects any delta outside the selected source supports
    // (including a neighbouring glyph). Shared clean never uses the weaker
    // fallback paths; those require a real independently selected local plane.
@@ -492,6 +497,7 @@ export async function prepareNativeLocalMultilinePreview({unit,committedTarget=u
    const isolated=projectOrdinarySharedSelectedClean({mounted:snapshot.data,clean:sharedClean,width:w,height:h,supports,selectedShows:selectedShowPixels,foreign:[...foreignTextPixels,...protectedPixels]});
    if(isolated){const actual=mergeCurrentOrdinarySelectedSource({mounted:snapshot.data,localOriginal:snapshot.data,clean:isolated,host:host.data,width:w,height:h,supports,blocked,retainedVector});if(actual){merged=actual;old=snapshot.data;clean=isolated;note('shared-selected-clean-current');}}
   }
+  if(partialShared&&!merged)return hold('shared-show-clean');
   if(!merged){
    old=await plane(false);if(!old||!current())return hold('local-original');
    clean=await plane(true);if(!clean||!current()||!eq(read(originalCtx).data,snapshot.data))return hold('local-clean');
