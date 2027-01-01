@@ -8,6 +8,11 @@ import currentPhotos from './current-photo-source-reading-a1.json' with {type:'j
 import additionalPhotos from './current-photo-source-reading-a1-second.json' with {type:'json'};
 import nativeDuplicateSource from './foamtec-09-original-graphic-source-evidence.json' with {type:'json'};
 import {boundedSourceSHA256 as sha} from './bounded-source-sha.mjs';
+import {currentRequiredReadingEquivalent} from './ordinary-visual-completion.mjs';
+import {projectRequiredTerminology} from './required-chamber-terminology.mjs';
+import {printedNumericInvariant} from './printed-literal-policy.mjs';
+import {translationIssues} from './translation-quality.mjs';
+import {conditionScreen} from './whole-source-operational-screen.mjs';
 import {matchesRetainedArchiveRecipe} from './retained-archive-recipe.mjs';
 const h=x=>sha(JSON.stringify(x)),same=(a,b)=>JSON.stringify(a)===JSON.stringify(b),hex=x=>typeof x==='string'&&/^[a-f0-9]{64}$/u.test(x),pins=new Map([
  ['0aa5585ccffa3e70552d4dbcc369b586236a35f64cf7c2db72a8575f43b1ff5a','69b0b28891d63b780b3a9d005ec1079274d44752db3f30563bf4cf254e643a92'],
@@ -15,11 +20,30 @@ const h=x=>sha(JSON.stringify(x)),same=(a,b)=>JSON.stringify(a)===JSON.stringify
  ['2c5cfee880bb2c691e77d03e55d062bce1391722c6c12be2965cd72047dc94d8','e7ef452083f7832a842f9c0a51a029ec83499bff7544187d3e8e8274cfbadb4c']
 ]);
 const authority=p=>p.sourceOnly===true&&p.automaticStore===false&&p.paintAuthority===false&&p.saveAuthority===false;
+// Independently verified historical callback records, retained without another
+// translation or repaint. The exact terminal/provisional review receipt, raw
+// source identity and current target rows remain bound to the saved PNGs.
+const historicalCapturePins=new Set(["24402d83d09599f358102472a593b931f3681fa5733d30de94e797bcd6ae386e","8993f1476f08d66ad829a3d61a1d9ca177fa41aaa6781c468afc920953590e4a","2ccc3cf1fef2f41cc4556f004538cfc177109e3c513b91d4cf58a8cb2393deaa","86466a654d5dd1cb506991fdd43fc09c9d5fa233232a004ff5bf67dd7326f69a","a5188df3d2b057d0f2bafbcbff21fa7f5b0d3b500a1b6e9c4ecdf12548a51482","07b709509cc51772a89d1c97531ab0295ca848d341aa489dcf4823546b69ff3f","e5f2e81112abc8ff59a52acf7e0165e2219aeb887dfa2e14777d537ba8a1c939","1d347863607aca669b4977d3cfdc0f52364ae9a6a406ad25c909336c82429cc0","255e3d124bceac4a185d98e482d581d63d8a049901e89c6b41765f1efb7ee17c","6420c8a8a808c386e85e207f6a12272ff25b6208156a285aa66bd9658371cefd","fb9e6326ad4ca5d153b6a31791fe0a31cbfdfdb820574e56786561a13167c1eb","cfe15f859b9f4b5e6af1cbe8810ffcc2656dbca5612323eae8145e26ac118825","33f62f4630a30d614c5adbcca11fff083e4d7208306720c917a693e50fe94797","86b8dfd572a417dabd3262cea71fe917e6231018c97f6dfbc2df4021caf9d763","451cf70389275d91ac9e1d0d5523f2f68b75bf17c29be3c1c7a0ac5ef82f9a7a","915828b079a149de17e7c2f92d461fa66ff46cfd045e59149dc93ff0ab51474e","83fc83faea20a7485eb5f50adaa1f2291369f23a6ee2fa6f71ed17a1bb7d153a","23b29b0264c25f25d950b181d9dc3e1a083293c54670b93e9c48c4393d4cac86","5f55ab9fe71ab2c75fa412e8594179eb1bff337286b67344a9562c67e40c320e"]);
+const historicalCaptureRecords=proofs.filter(r=>r.schema==='reviewed-existing-complete-preview-v1'&&historicalCapturePins.has(h(r)));
+function readHistoricalCapturePage(pack,page){
+ const q=historicalCaptureRecords.find(r=>r.edition===pack?.rawSHA&&r.page===page),native=pack?.nativeSkeleton?.[page-1],old=pack?.body?.[page-1],oldImage=pack?.images?.[page-1];
+ if(!q||!native||!old||!oldImage||!authority(q)||pack.paintAuthority!==false||pack.automaticStore!==false||pack.rawBytes!==q.rawBytes||pack.pages!==q.documentPageCount||pack.captureSHA!==q.sourceCaptureSHA||pack.nativeSkeletonSHA!==q.nativeSkeletonSHA||h(native)!==q.nativePageSHA||h(old)!==q.oldBodySHA||h(oldImage)!==q.oldImageSHA||!same(native.view.viewBox,q.geometry.viewBox)||native.view.rotation!==q.geometry.rotation||native.view.userUnit!==q.geometry.userUnit||!same(native.units.map(u=>u.orig),q.body.lines)||!same(native.units.map(u=>u.text),q.body.lines))return null;
+ const r=q.independentReview,checks=['receipt','terminal','edition','geometry','body','images','layout','original','translated','noProvider'];
+ if(!r||h(r)!==q.independentReviewSHA||r.status!=='historical-complete-archive-verified-reusable'||r.edition!==q.edition||r.page!==page||r.captureSHA!==q.actualCaptureSHA||r.before!==q.beforeSHA||r.after!==q.afterSHA||r.sourcePhotoProof!=='current-source-bound-photo-review'||r.bodyCount!==q.sourceMemberCount||!same(Object.keys(r.checks),checks)||checks.some(k=>r.checks[k]!==true)||r.flags.length||![q.actualCaptureSHA,q.actualCaptureRecipe,q.independentReviewFileSHA,q.basePackageSHA,q.beforeSHA,q.afterSHA].every(hex))return null;
+ if(q.custodyKind==='actual-current-product-capture'?(q.priorCaptureSchema!=='canonical-local-visual-page-capture-v1'||q.priorAccepted!==true):q.custodyKind!=='existing-current-provisional-revalidated-without-repaint'||q.priorCaptureSchema!=='canonical-local-provisional-visual-checkpoint-v1'||q.priorAccepted!==false)return null;
+ const b=q.body,i=q.image,ir=i.imageReview,seen=new Set();
+ if(!Number.isSafeInteger(q.width)||!Number.isSafeInteger(q.height)||q.width<1||q.height<1||q.sourceMemberCount!==b.lines.length||b.result.length!==b.lines.length||b.unresolved.length!==b.lines.length||b.unresolved.some(Boolean)||q.rows.length!==b.lines.length||q.photoOnly!==true||q.graphics.length||ir.images!==oldImage.imageReview.images||ir.labels!==0||ir.uncertain!==0||ir.untranslated!==0||(ir.unplaced??0)!==0||i.unresolved.some(Boolean)||!(ir.graphicSourceUnknown===0||ir.graphicSourceUnknown===undefined&&same(i,oldImage)))return null;
+ for(const row of q.rows){const n=row.rowId,source=b.lines[n],target=b.result[n];if(!Number.isSafeInteger(n)||n<0||n>=b.lines.length||seen.has(n)||!same(row.memberOrdinals,[n])||row.source!==source||row.translation!==target||!target.trim()||!row.boxes.length||row.boxes.some(v=>v.length!==4||!v.every(Number.isFinite)||v[0]<0||v[1]<0||v[2]>q.width||v[3]>q.height||v[2]<=v[0]||v[3]<=v[1]))return null;
+ if(source!==target&&(!currentRequiredReadingEquivalent(source,target,projectRequiredTerminology(source,target,null,{retainHeldReading:true}))||!conditionScreen(source,target)||!printedNumericInvariant(source,target).exact||translationIssues(source,target,true).length))return null;seen.add(n);}
+ if(seen.size!==b.lines.length)return null;
+ return {body:structuredClone(b),images:structuredClone(i),rows:structuredClone(q.rows),proofSHA:h(q),record:structuredClone(q),basePackageSHA:q.basePackageSHA,concealedOrdinals:[],unreadableImageOrdinals:[]};
+}
 export function readRetainedAcceptedCallbackPage(pack,page){
  try{
   const recovered=readRecoveredReviewedPreviewPage(pack,page);if(recovered)return recovered;
   const batch=readReviewedAcceptedCallbackBatchPage(pack,page);if(batch)return batch;
-  const p=proofs.find(q=>q.edition===pack?.rawSHA),q=p?.pages.find(q=>q.page===page),old=pack?.body?.[page-1],im=pack?.images?.[page-1],native=pack?.nativeSkeleton?.[page-1];
+  const historical=readHistoricalCapturePage(pack,page);if(historical)return historical;
+  const p=proofs.find(q=>q.schema==='exact-accepted-callback-source-derived-v1'&&q.edition===pack?.rawSHA),q=p?.pages.find(q=>q.page===page),old=pack?.body?.[page-1],im=pack?.images?.[page-1],native=pack?.nativeSkeleton?.[page-1];
   if(!q||p.schema!=='exact-accepted-callback-source-derived-v1'||pins.get(p.edition)!==h(p)||!authority(p)||!authority(q)||!matchesRetainedArchiveRecipe(pack,p)||pack.rawBytes!==p.rawBytes||pack.captureSHA!==p.sourceCaptureSHA||pack.nativeSkeletonSHA!==p.nativeSkeletonSHA||pack.pages!==p.documentPageCount||pack.paintAuthority!==false||pack.automaticStore!==false||h(old)!==q.oldBodySHA||h(im)!==q.oldImageSHA||!native||!same(native.view.viewBox,q.geometry.viewBox)||native.view.rotation!==q.geometry.rotation||native.view.userUnit!==q.geometry.userUnit||q.sourceMemberCount!==old.lines.length||native.units.length!==old.lines.length||native.units.some((u,i)=>u.orig!==old.lines[i]||u.text!==old.lines[i])||!same(q.body.lines,old.lines)||!Array.isArray(q.body.result)||q.body.result.length!==old.result.length||q.body.unresolved?.length!==old.lines.length||q.body.unresolved.some(Boolean)||q.protectedDelta!==0||q.exteriorDelta!==0||!Number.isSafeInteger(q.actualChangedPixels)||q.actualChangedPixels<=0||q.photoOnly!==true||![q.beforeSHA,q.afterSHA,q.actualCaptureSHA,q.actualCaptureRecipe,q.receiptSHA,q.basePackageSHA].every(hex)||!Number.isSafeInteger(q.width)||!Number.isSafeInteger(q.height)||q.width*q.height>12e6)return null;
   const local=q.localCorrection;
   if(local){
