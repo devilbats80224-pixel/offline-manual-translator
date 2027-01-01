@@ -56,3 +56,17 @@ test('authenticated tiny source crop uses actual positive ink and clean edge, no
  const transparent=rgba.slice();transparent[3]=0;assert.equal(reviewedUISourceCellBackdrop(transparent,w,h),null);
  const edge=rgba.slice();for(let y=0;y<2;y++)for(let x=0;x<w;x++)edge.set([0,0,0,255],(y*w+x)*4);assert.equal(reviewedUISourceCellBackdrop(edge,w,h),null);
 });
+
+test('mounted UI route resolves resource name from actual display list, never inventory extraction intent',async()=>{
+ const {currentReviewedUIDisplayOwners}=await import('../src/ordinary-reviewed-ui-source-visual.mjs');
+ const {namedUprightRasterPlacements,rasterBounds}=await import('../src/pdf-image-bounds.mjs');
+ const OPS={save:1,restore:2,transform:3,paintImageXObject:4};
+ const inv={fnArray:[1,3,4,2],argsArray:[null,[50,0,0,30,20,70],['img_inventory',140,84],null]},display={...inv,argsArray:[null,[50,0,0,30,20,70],['img_display',140,84],null]};
+ const chosen=currentReviewedUIDisplayOwners?.(display,OPS)??{placements:namedUprightRasterPlacements(inv,OPS),rasters:rasterBounds(inv,OPS)};
+ const store=new Map([['img_display',{ref:'7R',width:140,height:84}]]);
+ assert.deepEqual(chosen.rasters,[[20,70,70,100]]);
+ assert.equal(chosen.placements[0].operatorIndex,2);
+ assert.equal(store.get(chosen.placements[0].name)?.ref,'7R');
+ assert.equal(store.get(namedUprightRasterPlacements(inv,OPS)[0].name),undefined);
+ assert.equal(currentReviewedUIDisplayOwners(null,OPS),null);
+});

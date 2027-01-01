@@ -2,6 +2,7 @@
 // adjacent product caption, or native/Save authority.
 import {readFreshReviewedUISourceCells} from './fresh-reviewed-graphic-source.mjs';
 import {reviewedUISourceCellBackdrop} from './ordinary-direct-flat-label-visual.mjs';
+import {namedUprightRasterPlacements,rasterBounds} from './pdf-image-bounds.mjs';
 import {geometryFitSizes} from './geometry-fit-sizes.mjs';
 import {scopedCjkGlyphCoverage} from './pdf-native-chinese-carrier.mjs';
 const eq=(a,b)=>a?.length===b?.length&&a.every((v,i)=>v===b[i]),rect=q=>Array.isArray(q)&&q.length===4&&q.every(Number.isFinite)&&q[0]<q[2]&&q[1]<q[3],near=(a,b)=>rect(a)&&rect(b)&&a.every((v,i)=>Math.abs(v-b[i])<1e-6),overlap=(a,b)=>a[0]<b[2]&&b[0]<a[2]&&a[1]<b[3]&&b[1]<a[3],hash=async b=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',b)),v=>v.toString(16).padStart(2,'0')).join('');
@@ -55,23 +56,39 @@ export function composeReviewedUICell(prior,mask,backdrop){
  }
  return sourceInk&&targetInk&&changed?out:null;
 }
-export async function prepareOrdinaryReviewedUIVisual({doc,page,reading,placements,rasters,readImage,viewport,before,host,protectedPixels=[],createCanvas,current,onHold}={}){
- const result=[],held=(cell,reason)=>{try{onHold?.(cell.ordinal,reason);}catch{}};
+// Resource names belong to the current display operator list, not the
+// independently authenticated inventory list. The latter still controls the
+// reviewed source token, while the displayed owner is independently matched.
+export function currentReviewedUIDisplayOwners(list,OPS){
+ try{return {placements:namedUprightRasterPlacements(list,OPS),rasters:rasterBounds(list,OPS)};}catch{return null;}
+}
+export async function prepareOrdinaryReviewedUIVisual({doc,page,reading,placements,rasters,readImage,viewport,before,host,protectedPixels=[],createCanvas,current,onHold,onStage}={}){
+ const result=[],observed=new Set(),stage=reason=>{if(!observed.has(reason)){observed.add(reason);try{onStage?.('reviewed-ui-'+reason);}catch{}}},held=(cell,reason)=>{stage(reason);try{onHold?.(cell.ordinal,reason);}catch{}};
  try{
   const proof=readFreshReviewedUISourceCells(reading,{doc,page}),live=()=>current?.()===true&&proof?.current()===true;
-  if(!live()||!Array.isArray(placements)||!Array.isArray(rasters)||!rasters.every(rect)||!Array.isArray(protectedPixels)||!protectedPixels.every(rect)||typeof readImage!=='function'||typeof createCanvas!=='function'||!host?.canvas||before===host.canvas||before.width!==host.canvas.width||before.height!==host.canvas.height||viewport?.rotation!==0||!scopedCjkGlyphCoverage(createCanvas))return null;
+  if(!proof){stage('proof-held');return null;}
+  if(!live()){stage('current-held');return null;}
+  if(!Array.isArray(placements)||!Array.isArray(rasters)||!rasters.every(rect)||!Array.isArray(protectedPixels)||!protectedPixels.every(rect)||typeof readImage!=='function'||typeof createCanvas!=='function'||!host?.canvas||before===host.canvas||before.width!==host.canvas.width||before.height!==host.canvas.height||viewport?.rotation!==0){stage('input-held');return null;}
+  if(!scopedCjkGlyphCoverage(createCanvas)){stage('font-held');return null;}
+  stage('entered');
   const W=before.width,H=before.height,original=before.getContext('2d',{willReadFrequently:true}),occupied=protectedPixels.slice(),font='"Noto Sans CJK TC","PingFang TC","Microsoft JhengHei",sans-serif';
   const project=q=>{const a=viewport.convertToViewportPoint(q[0],q[3]),b=viewport.convertToViewportPoint(q[2],q[1]);return [Math.floor(a[0]),Math.floor(a[1]),Math.ceil(b[0]),Math.ceil(b[1])];};
   for(const owner of proof.owners){
    if(!live())return null;
    const candidates=placements.filter(p=>p.operatorIndex===owner.operatorIndex&&p.width===owner.width&&p.height===owner.height&&near(p.anchor,owner.anchor)),matching=rasters.filter(r=>near(r,owner.anchor));
-   if(candidates.length!==1||matching.length!==1)continue;
-   const asset=await verifyReviewedUISourceAsset(owner,await readImage(candidates[0]),createCanvas);if(!asset||!live())continue;
+   if(candidates.length!==1||matching.length!==1){stage('owner-geometry-held');continue;}
+   const image=await readImage(candidates[0]);
+   if(!image){stage('resource-unavailable');continue;}
+   if(String(image.ref)!==owner.ref){stage('resource-ref-held');continue;}
+   const asset=await verifyReviewedUISourceAsset(owner,image,createCanvas);if(!asset){stage('resource-decode-held');continue;}if(!live()){stage('current-held');continue;}
+   stage('owner-current');
    const foreign=rasters.filter(r=>r!==matching[0]).map(project);
    for(const cell of owner.cells){
     if(!live())return null;
     const q=currentReviewedUICellBox(owner,cell,viewport);
-    if(!q||!inBox(q,W,H)||occupied.some(r=>overlap(q,r))||foreign.some(r=>overlap(q,r))){held(cell,"foreign-or-geometry");continue;}
+    if(!q||!inBox(q,W,H)){held(cell,"cell-geometry");continue;}
+    if(occupied.some(r=>overlap(q,r))){held(cell,"protected-overlap");continue;}
+    if(foreign.some(r=>overlap(q,r))){held(cell,"foreign-overlap");continue;}
     const cropped=cropRGBA(asset,owner.width,cell.assetBox);
     if(await hash(cropped)!==cell.assetCropSHA||cropped.some((v,i)=>i%4===3&&v!==255)||!live()){held(cell,"asset-crop");continue;}
     const [x,y,r,b]=q,w=r-x,h=b-y,a=original.getImageData(x,y,w,h),prior=host.getImageData(x,y,w,h);
@@ -92,7 +109,8 @@ export async function prepareOrdinaryReviewedUIVisual({doc,page,reading,placemen
       composed=composeReviewedUICell(prior.data,mask,backdrop);if(composed)break;
      }
     }finally{canvas.width=canvas.height=0;}
-    if(!composed||!live()){held(cell,"target-fit-or-current");continue;}
+    if(!live()){held(cell,"current-held");continue;}
+    if(!composed){held(cell,"target-fit-held");continue;}
     const out=host.createImageData(w,h);out.data.set(composed);
     const originalStamp=a.data.slice(),hostStamp=prior.data.slice(),targetStamp=composed.slice();let committed=false,valid=true;
     const currentCell=()=>{try{return valid=valid&&live()&&eq(original.getImageData(x,y,w,h).data,originalStamp)&&eq(host.getImageData(x,y,w,h).data,committed?targetStamp:hostStamp);}catch{return valid=false;}};
@@ -100,6 +118,6 @@ export async function prepareOrdinaryReviewedUIVisual({doc,page,reading,placemen
     if(currentCell()){result.push(Object.freeze({ordinal:cell.ordinal,source:cell.source,translation:cell.target,operatorIndex:owner.operatorIndex,sourceBox:reviewedUISourceCellRect(owner,cell),anchor:owner.anchor,box:q,current:currentCell,commit,previewOnly:true,saveAuthority:false}));occupied.push(q);}
    }
   }
-  return live()?Object.freeze(result):null;
- }catch{return null;}
+  stage(result.length?'prepared':'no-cells');return live()?Object.freeze(result):null;
+ }catch{stage('exception-held');return null;}
 }
