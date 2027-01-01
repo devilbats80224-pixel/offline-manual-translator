@@ -15,6 +15,7 @@ import {rasterBounds} from './pdf-image-bounds.mjs';
 import {sourceGraphicInventory} from './source-graphic-inventory.mjs';
 import {bindOrdinaryPreviewDisplayShows,beginAdaptiveRecordedRender,finishAdaptiveRecordedRender,finishAdaptiveRecordedOriginalFrame,readAdaptiveRecordedOriginalFrame,recoveredNativeDisplayTaskFinished} from './native-recovered-display-binding.mjs';
 import {bindAdaptiveGroupedAlphaPaintFilter,bindAdaptiveAlphaPaintFilter,prepareTrailingUrlRasterContext} from './pdf-native-display-replacement.mjs';
+import {isPublisherResidueToolReflowSource} from './publisher-residue-tool-relations.mjs';
 import {resolveAdaptiveParagraphStyles,resolveUniformAdaptiveParagraphStyles,resolveExactAuthoredLiteralStyles,readRecoveredAuthoredInkPolicy,recoveredAuthoredTargetRunsCurrent} from './pdf-adaptive-paragraph-style.mjs';
 import {planAdaptivePdfParagraph,deriveAdaptiveRecordedSourceScopes,deriveAdaptiveMeasuredSourceScopes} from './pdf-paragraph-reflow.mjs';
 import {rasterizeAdaptiveStyledRows,matchesAdaptivePreviewLineContract} from './pdf-adaptive-paragraph-carrier.mjs';
@@ -60,6 +61,28 @@ export function ordinaryPreviewVacancyIndex(original,clean,W,H,background=[255,2
 }
 const equivalent=(a,b)=>a.length===b.length&&a.every((x,i)=>x===b[i]);
 const stageName='ordinary-fast-',fastFrames=new WeakMap();
+// A style refusal is not a paint result. It can only avoid a duplicate
+// neutral fast-path role proof in the same private live source session.
+// Re-select and rebind every exact SHOW/geometry in the next attempt first;
+// never memoize an owner-current or resource failure, nor a colored or
+// context-dependent style route. Other independent fallbacks stay enabled.
+const ordinaryStyleRefusals=new WeakMap(),deterministicStyleRefusals=new Set(['p4','p6','p7']);
+function ordinaryStyleIdentity(selection,lines){
+ try{if(!selection?.owner||isPublisherResidueToolReflowSource(selection.owner.source)||!lines.length||lines.some(l=>!l.shows?.length))return null;
+  return sha(JSON.stringify([selection.owner.sourceSHA,selection.owner.targetSHA,selection.owner.page,selection.owner.ordinal,lines.map(l=>[l.scope,l.ids,l.source,l.fi,l.shows.map(q=>[q.i,q.text,q.bounds,q.style])])]));
+ }catch{return null;}
+}
+function retainedStyleRefusal(session,shared,selection,lines,live){
+ const identity=ordinaryStyleIdentity(selection,lines),r=ordinaryStyleRefusals.get(session)?.get(selection.owner);
+ return identity&&r?.identity===identity&&r.shared===shared&&r.context===selection.row.context&&shared.current()&&live()&&deterministicStyleRefusals.has(r.code)?r.code:null;
+}
+function retainStyleRefusal(session,shared,selection,lines,code,live){
+ const identity=ordinaryStyleIdentity(selection,lines);
+ if(!identity||!deterministicStyleRefusals.has(code)||!shared.current()||!live())return;
+ let rows=ordinaryStyleRefusals.get(session);if(!rows){rows=new WeakMap();ordinaryStyleRefusals.set(session,rows);}
+ rows.set(selection.owner,Object.freeze({identity,shared,context:selection.row.context,code}));
+}
+
 const hex=x=>typeof x==='string'&&/^[a-f0-9]{64}$/u.test(x);
 const digest=async bytes=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),n=>n.toString(16).padStart(2,'0')).join('');
 async function regionSHA(pixels,regions,width){
@@ -209,6 +232,7 @@ export async function renderOrdinaryDisjointOwnerPage({doc,section,rows,terms,so
   if(!native||inventory.unboundRaster!==false||inventory.rasterCount!==raster.length)return hold('source-graphics');
   const protectedScopes=[...native.map(r=>r.scope),...raster,...linkProof.scopes];
   if(protectedScopes.some(q=>!valid(q)))return hold('source-protection');
+  for(const o of selections){const lines=flatLines.slice(o.first,o.first+o.count),prior=retainedStyleRefusal(sourceSession,shared,o,lines,live);if(prior){note('source-style-refusal-reused');return hold('source-style');}}
   const authored=await proveAdaptiveAuthoredShowFonts({source,sourceSha:edition,pageNumber:page,page:pg,list,OPS,indices:showIndices,adaptiveDecorationResources:raster.length>0,sourceSession,current:live});
   if(!authored||authored.roles.length!==showIndices.length||!live()||!shared.current())return hold('source-roles');
   const roles=new Map(authored.roles.map(r=>[r.index,r]));
@@ -217,13 +241,15 @@ export async function renderOrdinaryDisjointOwnerPage({doc,section,rows,terms,so
   if(!colored&&flatLines.some(l=>l.runs.some(r=>r.ink!=='#000000')))return hold('source-ink');
   for(const o of selections){
    const lines=flatLines.slice(o.first,o.first+o.count),runs=lines.flatMap(l=>l.fi?l.runs.map(r=>({...r,text:r.text.replace(/\uFB01/gu,'fi')})):l.runs);
-   o.styles=resolveAdaptiveParagraphStyles({source:o.owner.source,target:o.owner.target,runs,context:o.row.context,edition,page,ordinal:o.owner.ordinal,approvedTargetCurrent:live,committedTarget:o.owner.target});
+   let styleRefusal=null;
+   o.styles=resolveAdaptiveParagraphStyles({source:o.owner.source,target:o.owner.target,runs,context:o.row.context,edition,page,ordinal:o.owner.ordinal,approvedTargetCurrent:live,committedTarget:o.owner.target,onRefusal:code=>{styleRefusal=code;}});
+
    if(!o.styles&&colored&&runs.some(r=>r.ink!=='#000000')){
     const ownAuthored=await proveAdaptiveAuthoredShowFonts({source,sourceSha:edition,pageNumber:page,page:pg,list,OPS,indices:lines.flatMap(l=>l.ids),adaptiveDecorationResources:false,retainOriginalMode:false,retainOriginalTargets:lines.map(l=>({scope:l.scope,original:l.source})),sourceSession,current:live});
     const reading=ownAuthored&&(resolveUniformAdaptiveParagraphStyles({source:o.owner.source,target:o.owner.target,authoredProof:ownAuthored,current:live})??resolveExactAuthoredLiteralStyles({source:o.owner.source,target:o.owner.target,authoredProof:ownAuthored,current:live}));
     if(reading){o.styles=reading.plan;o.inkPolicy=reading.token;}
    }
-   if(!o.styles)return hold('source-style');
+   if(!o.styles){if(!colored&&runs.every(r=>r.ink==='#000000'))retainStyleRefusal(sourceSession,shared,o,lines,styleRefusal,live);if(deterministicStyleRefusals.has(styleRefusal))note('source-style-'+styleRefusal);return hold('source-style');}
   }
   const vp=pg.getViewport({scale});if(!same(vp.transform,transform)||Math.ceil(vp.width)!==W||Math.ceil(vp.height)!==H)return hold('viewport');
   const retained=readAdaptiveRecordedOriginalFrame({page:pg,canvas:before,viewport:vp});

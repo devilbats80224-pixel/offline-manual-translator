@@ -21,19 +21,19 @@ async function fixture(labelMode=null,displayScale=1){
  const name=style==='Bold'?'LiberationSans-Bold':'LiberationSans';
  const descriptor=ctx.register(ctx.obj({Type:'FontDescriptor',FontName:name,Flags:32,FontBBox:[36,38,40,42].map(k=>fontScale(i(head+k))),ItalicAngle:0,Ascent:fontScale(i(hhea+4)),Descent:fontScale(i(hhea+6)),CapHeight:fontScale(i(hhea+4)),StemV:style==='Bold'?120:80,FontFile2:ctx.register(ctx.flateStream(fontBytes,{Length1:fontBytes.length}))}));
  return ctx.register(ctx.obj({Type:'Font',Subtype:'TrueType',BaseFont:name,FirstChar:32,LastChar:126,Widths:widths,Encoding:'WinAnsiEncoding',FontDescriptor:descriptor}));};
- const font=await makeFont('Regular'),literal=labelMode==='authored-literal',bold=literal?await makeFont('Bold'):null;
+ const font=await makeFont('Regular'),literal=labelMode==='authored-literal',bold=literal||labelMode==='style-held'?await makeFont('Bold'):null;
  p.node.set(N('Resources'),ctx.obj({Font:{F1:font,...(bold?{F2:bold}:{})}}));
  p.node.set(N('Contents'),ctx.register(ctx.flateStream([
   'BT /F1 12 Tf 50 400 Td (Verify that the cover is) Tj ET',
   'BT /F1 12 Tf 50 385 Td (closed before operating the tool.) Tj ET',
-  ...(literal?['0 0.4392156863 0.7529411765 rg BT /F1 12 Tf 100 250 Td (Inspect ABC) Tj /F2 12 Tf (123) Tj /F1 12 Tf (.) Tj ET','0 0 0 rg']:labelMode?[(labelMode==='nonwhite'?'q 0.8 0.8 0.8 rg 48 245 32 18 re f Q':'q 1 1 1 rg 48 245 32 18 re f Q'),'1 0 0 rg BT /F1 10 Tf 50 250 Td (Edge) Tj ET','0 0 0 rg','q 1 0 0 RG 1 w 81 250 m 98 250 l S Q']:['BT /F1 12 Tf 50 250 Td (Inspect the cover.) Tj ET']),
+  ...(literal?['0 0.4392156863 0.7529411765 rg BT /F1 12 Tf 100 250 Td (Inspect ABC) Tj /F2 12 Tf (123) Tj /F1 12 Tf (.) Tj ET','0 0 0 rg']:labelMode==='style-held'?['BT /F1 12 Tf 100 250 Td (Inspect ) Tj /F2 12 Tf (special) Tj /F1 12 Tf ( fixture.) Tj ET']:labelMode?[(labelMode==='nonwhite'?'q 0.8 0.8 0.8 rg 48 245 32 18 re f Q':'q 1 1 1 rg 48 245 32 18 re f Q'),'1 0 0 rg BT /F1 10 Tf 50 250 Td (Edge) Tj ET','0 0 0 rg','q 1 0 0 RG 1 w 81 250 m 98 250 l S Q']:['BT /F1 12 Tf 50 250 Td (Inspect the cover.) Tj ET']),
   'BT /F1 12 Tf 50 110 Td (Retain this independent English label.) Tj ET',
   'q 0.1 0.5 0.8 rg 350 120 100 80 re f Q',
  ].join('\n'))));
  const source=new Uint8Array(await d.save({useObjectStreams:false})),edition=sha(source),task=open(source),pdf=await task.promise,pg=await pdf.getPage(1),viewport=pg.getViewport({scale:1}),raw=await pg.getTextContent(),{section}=await extractNativePdfPageText({pg,raw,view:viewport,p:1,OPS});
  const sections=[section],doc={sections,fileDigest:edition,nativeSourceItemAt:bindNativeItemOwnershipDocument(sections,edition)},terms=new Map(),body={lines:section.units.map(u=>u.orig),result:section.units.map(u=>u.orig)},rows=[];
  let active=true;
- for(const [s,target] of (literal?[['Inspect ABC123.','檢查 ABC123。']]:labelMode?[['Edge','邊緣']]:[['Verify that the cover is closed before operating the tool.','操作設備前，確認外蓋已關閉。'],['Inspect the cover.','檢查外蓋。']])){
+ for(const [s,target] of (literal?[['Inspect ABC123.','檢查 ABC123。']]:labelMode==='style-held'?[['Inspect special fixture.','檢查特殊治具。']]:labelMode?[['Edge','邊緣']]:[['Verify that the cover is closed before operating the tool.','操作設備前，確認外蓋已關閉。'],['Inspect the cover.','檢查外蓋。']])){
   const u=section.units.find(x=>x.orig===s);assert.ok(u);const ordinal=section.units.indexOf(u),context=Object.freeze({nativeDocumentRef:doc,nativeSectionRef:section,nativePageUnits:section.units,nativePageView:viewport,nativePageRotation:0,sourcePage:1,sourceOrdinal:ordinal,nativePageLines:section.units.map(u=>u.text),maintenanceContext:true,documentDigest:edition});
   u.tr=target;body.result[ordinal]=target;const make=u.boxes.length===1?captureOrdinarySingleLineDraftNativeOwner:captureOrdinaryDraftNativeOwner;
   const owner=make({doc,section,body,ordinal,terms,context,current:()=>active});assert.ok(owner);rows.push({unit:u,ordinal,target,context,ordinaryDraftOwner:owner});
@@ -354,4 +354,13 @@ test('actual ordinary previews follow valid display geometry rather than fixed z
    assert.ok(changed>0);
   }finally{await f.close();}
  }}finally{globalThis.ImageData=old;}
+});
+
+test('exact same live neutral owner and SHOWs reuse only deterministic style refusal; fallback/stale source stays held',async()=>{
+ const f=await fixture('style-held');try{
+  const initial=sha(pix(f.input.after));assert.equal(await renderOrdinaryDisjointOwnerPage(f.input),null);assert.ok(f.stages.includes('ordinary-fast-source-style-held'),f.stages.join(','));
+  assert.ok(f.stages.some(s=>/^ordinary-fast-source-style-p[467]$/u.test(s)),f.stages.join(','));
+  f.stages.length=0;assert.equal(await renderOrdinaryDisjointOwnerPage(f.input),null);assert.ok(f.stages.includes('ordinary-fast-source-style-refusal-reused'),f.stages.join(','));assert.equal(sha(pix(f.input.after)),initial);
+  f.input.section.units[f.input.rows[0].ordinal].tr+='改';f.stages.length=0;assert.equal(await renderOrdinaryDisjointOwnerPage(f.input),null);assert.ok(!f.stages.includes('ordinary-fast-source-style-refusal-reused'));assert.equal(sha(pix(f.input.after)),initial);
+ }finally{await f.close();}
 });
