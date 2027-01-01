@@ -1,3 +1,4 @@
+import {prepareAcceptedNativeBodyPage} from '../src/reviewed-accepted-page-associations.mjs';
 import {acceptsProtectedReading} from './deterministic-protected-meaning.mjs';
 // Actual original source -> existing app admission -> memory CAS and separate
 // readback on a test-only in-memory storage owner. No browser or real storage.
@@ -11,7 +12,8 @@ import {defaultTerms} from '../src/glossary.mjs';
 import {detectDocumentProfile} from '../src/document-profile.mjs';
 import {detectDocumentChamber} from '../src/chamber-context.mjs';
 import {cassetteFeedProcedureContext} from '../src/procedure-zh.mjs';
-import {maintenanceContext} from '../src/translation-quality.mjs';
+import {printedNumericInvariant} from '../src/printed-literal-policy.mjs';
+import {translationIssues,maintenanceContext} from '../src/translation-quality.mjs';
 import {deriveConsumableTerms,catalogConflict} from '../src/document-consumables.mjs';
 import {applyCatalogFacts} from '../src/public-catalog.mjs';
 import {reviewedCorpusTerms} from '../src/verified-corpus-terms.mjs';
@@ -36,7 +38,7 @@ export async function verifyDeterministicNativeAssociations(doc,selected,reopen)
  const profile=detectDocumentProfile(doc.sections),scope=memory.detectAutomaticMemoryScopeForDocument(doc,profile),baseline=parseGlossary(defaultTerms(profile)),catalog=applyCatalogFacts(deriveConsumableTerms(doc.sections),doc.sections,[]),reviewed=reviewedCorpusTerms(doc.sections,doc.fileDigest),resolution=resolveScopedLexicalTerms({defaults:baseline,current:baseline,catalogue:catalog,reviewed,reviewedAuthoritative:!!verifiedPublicSource(doc.fileDigest)}),terms=resolution.terms;
  const chamber=detectDocumentChamber(doc.sections,profile)?.scope??null,feed=cassetteFeedProcedureContext(doc.sections,verifiedPublicSource(doc.fileDigest)),revision=['test actual source revision'],whole=captureDocumentSourceContext(doc);assert.ok(whole);
  const output=doc.sections.map(s=>({lines:s.units.map(u=>u.text),result:s.units.map(u=>u.text),unresolved:s.units.map(()=>true)})),job={doc,sections:output,autoProposals:memory.newAutomaticBatchProposals(),automaticScope:scope,profile,docConsumables:catalog,glossary:'test',cassetteFeedContext:feed},memoryOption={checkbox:{checked:true}},sourceConflictFor=(source)=>catalogConflict(source,catalog)??scopedLexicalConflict(source,resolution);
- let generic=0,typed=0,provider=0,held=0,negatives=0,reopenedHits=0;
+ let generic=0,typed=0,provider=0,held=0,sourceOnly=0,negatives=0,reopenedHits=0;
  const selectedRows=[];
  for(const section of doc.sections){
   const local=selected.filter(r=>r[1]===section.p);if(!local.length)continue;
@@ -45,19 +47,25 @@ export async function verifyDeterministicNativeAssociations(doc,selected,reopen)
   for(const [,,ordinal,sourceSHA,targetSHA] of local){
    const i=ordinal-1,u=section.units[i];assert.equal(H(u.text),sourceSHA);assert.equal(Boolean(sourceConflictFor(u.text)),false);
    const a=await renderText(u.text,terms,()=>{provider++;throw Error('unexpected provider')},context);
-   assert.ok(acceptsProtectedReading(sourceSHA,a.text,targetSHA),'source-bound operational meaning or previously approved wording');assert.equal(a.verifiedProcedure,true);assert.equal(!!a.untranslated,false);assert.equal(!!a.review,false);assert.equal(!!a.issue,false);
-   entry.result[i]=a.text;entry.unresolved[i]=false;dispositions[i]='verified-current-relation';
+   assert.ok(acceptsProtectedReading(sourceSHA,a.text,targetSHA),'source-bound operational meaning or previously approved wording');const exactOnly=a.sourceOnlyCandidate===true&&a.positiveApprovedSense==='exact-source-origin';
+   if(exactOnly){assert.equal(a.verifiedProcedure,false);let allowed=true;const proof=prepareAcceptedNativeBodyPage({doc,section,terms,context,current:()=>allowed,blocked:()=>false,ordinals:[i]}).get(u);assert.ok(proof?.current());assert.equal(proof.text,a.text);assert.equal(printedNumericInvariant(u.text,a.text).exact,true);assert.deepEqual(translationIssues(u.text,a.text,true),[]);
+    allowed=false;assert.equal(proof.current(),false);allowed=true;assert.equal(proof.current(),false);negatives++;
+    assert.equal(await verifySavedProcedure(u.text,a.text,terms,context),false);assert.equal(await verifyAutomaticRelation(u.text,a.text,terms,context),false);
+    assert.equal(prepareAcceptedNativeBodyPage({doc,section,terms,context,current:()=>true,blocked:()=>true,ordinals:[i]}).get(u),undefined);negatives++;sourceOnly++;
+   }else assert.equal(a.verifiedProcedure,true);
+   assert.equal(!!a.untranslated,false);assert.equal(!!a.review,false);assert.equal(!!a.issue,false);
+   entry.result[i]=a.text;entry.unresolved[i]=false;dispositions[i]=exactOnly?'source-only':'verified-current-relation';
    offer(a,u,job,page,Array(i),memoryOption,memory.offerAutomaticProposal,memory.newAutomaticBatchProposals,isOfficeSourceDocument);
    const eligible=memory.automaticReuseSourceEligible(scope,u.text)&&await verifyAutomaticRelation(u.text,a.text,terms,context);
    const role=readNativeTypedRole(u.text),owner=role&&nativeTypedRoleOwnershipForDocument(doc,section.p,i);
-   if(eligible)generic++;else if(owner){typed++;assert.equal(role.target,a.text);}else held++;
-   selectedRows.push({page,ordinal:i,u,target:a.text,eligible,typed:Boolean(!eligible&&owner),context,token});
+   if(exactOnly){assert.equal(eligible,false);}else if(eligible)generic++;else if(owner){typed++;assert.equal(role.target,a.text);}else held++;
+   selectedRows.push({page,ordinal:i,u,target:a.text,eligible,typed:Boolean(!exactOnly&&!eligible&&owner),exactOnly,context,token});
   }
   const rows=section.units.map((unit,i)=>Object.freeze({unit,source:entry.lines[i],target:entry.result[i],disposition:dispositions[i]}));
   assert.equal(await sealTranslationAssociationPage({doc,section,entry,rows,token,revision,readRevision:()=>revision,current:()=>true,verify:(s,t,ordinal)=>verifySavedProcedure(s,t,terms,{...context,sourceOrdinal:ordinal})}),true);
  }
  const evidence=readTranslationAssociationEvidence(doc,output);
- for(const r of selectedRows)assert.equal(evidence.find(e=>e.page===r.page+1)?.rows[r.ordinal]?.state,'verified-current-relation');
+ for(const r of selectedRows)assert.equal(evidence.find(e=>e.page===r.page+1)?.rows[r.ordinal]?.state,r.exactOnly?'source-only':'verified-current-relation');
  let disk,updates=0;
  const move=async f=>{if(f){const next=f(structuredClone(disk));if(next!==undefined){disk=structuredClone(next);updates++;}}return structuredClone(disk);};
  const instance=()=>createDurableMemory({move,seed:()=>({automatic:memory.serializeAutomaticMemory([]),corrections:'[]',glossary:'test'}),validate:o=>o});
@@ -71,6 +79,7 @@ export async function verifyDeterministicNativeAssociations(doc,selected,reopen)
  assert.equal(stored.length,generic+typed);assert.equal(updates,generic+typed?2:1);
  assert.equal(job.associationBatchState,generic+typed?'readback-confirmed':'no-current-proposals');
  for(const r of selectedRows){
+  if(r.exactOnly){assert.equal(await memory.getAutomaticTranslation(stored,scope,r.u.text,()=>true,memory.captureAutomaticSourceGraph(doc,scope)),null);const actual=readNativeTypedRole(r.u.text)?await prepareNativeTypedOccurrence({doc,page:r.page+1,unit:r.u,profile,terms,context:r.context,sourceContext:r.token,readRevision:()=>revision,current:()=>true,blocked:()=>false}):null;assert.equal(actual&&lookupNativeTypedOccurrence(stored,actual),null);}
   if(r.eligible)assert.equal(await memory.getAutomaticTranslation(stored,scope,r.u.text,(s,t)=>verifyAutomaticRelation(s,t,terms,r.context),memory.captureAutomaticSourceGraph(doc,scope)),r.target);
   if(r.typed){
    let blocked=false;
@@ -108,5 +117,5 @@ export async function verifyDeterministicNativeAssociations(doc,selected,reopen)
  }
  // A duplicate actual batch never performs a new durable write.
  await learn(job);const again=await instance().start();assert.equal(again.data.automatic,readback.data.automatic);assert.equal(again.revision,readback.revision);assert.equal(updates,generic+typed?2:1);
- assert.equal(provider,0);return {generic,typed,held,negatives,provider,observed:selectedRows.length,readback:stored.length,reopenedHits};
+ assert.equal(provider,0);return {generic,typed,held,sourceOnly,negatives,provider,observed:selectedRows.length,readback:stored.length,reopenedHits};
 }

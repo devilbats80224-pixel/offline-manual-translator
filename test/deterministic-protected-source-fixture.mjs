@@ -29,7 +29,7 @@ const cases=[
 export async function verifyDeterministicProtectedSourceFixture(root){
  root=await realpath(root);const manifest=await readFile(join(root,'manifest.json'));
  assert.equal(H(manifest),'18712042fed9d8f5d6cf903f365b2892f6be934f14910747b55de0e0e0e498a5');
- const registry=JSON.parse(manifest).rows;let positive=0,provider=0,negatives=0;const association={generic:0,typed:0,held:0,negatives:0,provider:0,observed:0,readback:0,reopenedHits:0};
+ const registry=JSON.parse(manifest).rows;let positive=0,provider=0,negatives=0;const association={generic:0,typed:0,held:0,sourceOnly:0,negatives:0,provider:0,observed:0,readback:0,reopenedHits:0};
  for(const id of new Set(cases.map(r=>r[0]))){
   const m=registry.find(r=>r.id===id),path=join(root,'fixtures',id+'.pdf');assert.ok(m);assert.equal(await realpath(path),path);
   const bytes=await readFile(path);assert.equal(H(bytes),m.sha256);assert.equal(bytes.length,m.bytes);
@@ -66,6 +66,6 @@ export async function verifyDeterministicProtectedSourceFixture(root){
   }finally{await task.destroy();}
  }
  assert.equal(positive,8);assert.equal(provider,0);assert.equal(negatives,32);
- assert.deepEqual(association,{generic:4,typed:3,held:0,negatives:15,provider:0,observed:7,readback:7,reopenedHits:3});
+ assert.deepEqual(association,{generic:3,typed:2,held:0,sourceOnly:2,negatives:14,provider:0,observed:7,readback:5,reopenedHits:2});
  return {positive,negatives,provider,association:{...association,inMemoryOnly:true},sourceOnly:true,paintAuthority:false,automaticStore:false};
 }
