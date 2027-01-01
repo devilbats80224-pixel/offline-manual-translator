@@ -36,7 +36,7 @@ test('accepted pairs are globally deduplicated, origins unique, exact native cur
    const sections=historical.map((s,i)=>i===page-1?variant.section:s);
    bindings=await verifyReviewedContextualSeedPageBindings(rows,{doc:{fileDigest:edition,sections},section:variant.section});
   }
-  assert.equal(bindings.size,rows.length);bound+=bindings.size;
+  assert.equal(bindings.size,rows.length,edition+":"+page);bound+=bindings.size;
   for(const [u,r] of bindings){const q=readAcceptedPageAssociation({edition,page,kind:'body',source:u.orig});assert.equal(q?.translation,r.translation);assert.equal(q.paintAuthority,false);assert.equal(readAcceptedPageAssociation({edition,page,kind:'body',source:u.orig+' changed'}),null);}
  }
  assert.equal(bound+superseded,pack.seeds.length);assert(origins>pairs.size);assert.equal(readAcceptedPageAssociation({edition:'a'.repeat(64),page:1,kind:'body',source:'OBJECTIVE:'}),null);
