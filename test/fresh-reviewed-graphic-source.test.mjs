@@ -340,3 +340,48 @@ test('TEL Lithius p10 explicit independently reviewed zero graphic text roster c
  annotation.hasAppearance=false;inventory={...inv([annotation])};assert.equal(fresh.readFreshReviewedGraphicSource(req),null);
  inventory=inv([annotation]);x.named[0].anchor[0]++;assert.equal(fresh.readFreshReviewedGraphicSource(req),null);
 });
+
+test('ordinary lazy retained UIC1–3 hydration reissues exact current UI source lease before paint; copied readings alone are not proof',async()=>{
+ const {readFile}=await import('node:fs/promises'),{readEarlyBundledDraft}=await import('../src/reviewed-results-pack.mjs'),{createOrdinaryExactPublicFigureReadiness}=await import('../src/ordinary-exact-public-figure-readiness.mjs');
+ const pack=packs.find(p=>p.id==='uic-kla-p7'),prior=readEarlyBundledDraft({sha:pack.rawSHA,bytes:pack.rawBytes,recipe:pack.recipe});
+ const app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8'),start=app.indexOf(' const images=await Promise.all(prior.images.map(async(x,i)=>{',app.indexOf('async function restoreBundledDraftReading(')),end=app.indexOf('  const result=[...section.result]',start);
+ assert.ok(start>=0&&end>start);
+ // Execute the real retained restoration admission, ending before its
+ // generic changed-row translation loop. Never open the original PDF.
+ const restoration=app.slice(start,end).replace(' const images=await Promise.all(prior.images.map(async(x,i)=>{','return async(x,i)=>{')+'return section;};';
+ for(const page of [1,2,3]){
+  const x=fixture('uic-kla-p7',page),retained=prior.images[page-1],revision=['stable'],i=page-1;
+  let fallback=0,active=true,overridden=false;
+  const plans=prior.images.map(()=>({unhydrated:true}));plans[i]={};
+  const env={plans,j:{doc:x.doc,file:{size:x.req.bytes},imageSections:prior.images,reviewedWordmarks:new Map(),docConsumables:{}},prior,doc:x.doc,revision,valid:()=>active,fullSopOffline:false,syntheticPublic:false,explicitNativeAll:false,workspace:null,exactPrivateSlotsFor:()=>false,$:id=>({value:id==='profile'?'auto':'default'}),defaultTerms:()=> 'default',
+   blocked:()=>overridden,reviewedMemoryOverridePresent:()=>false,activePrivateEntriesFor:()=>[],scope:'scope',exactScope:'exact',hasFreshReviewedUISourcePage:fresh.hasFreshReviewedUISourcePage,
+   rebindRetainedReviewedUISource:fresh.rebindRetainedReviewedUISource,exactFigureReadiness:createOrdinaryExactPublicFigureReadiness({edition:pack.rawSHA,prior,current:()=>active}),exactFigureSourceBound:new Set(),overrides:{images:prior.images.map(r=>r.lines.map(()=>null))},exactFigureUpdated:new Set(),vendorWordmarkCaption:null,dedupeReviewedWordmarkPaint:r=>r,termMap:new Map(),retainedInstalledImageReading:()=>null,revalidatePublicImageSaved:async(_j,_page,r)=>{fallback++;return r;}};
+  const route=new Function(...Object.keys(env),restoration)(...Object.values(env));
+  assert.equal(fresh.readFreshReviewedUISourceCells(retained,{doc:x.doc,page}),null,'saved readings alone have no current owner lease');
+  const actual=await route(retained,i);assert.ok(fresh.readFreshReviewedUISourceCells(actual,{doc:x.doc,page})?.current(),page+' retained route must issue real source lease');assert.equal(fallback,0);
+  assert.deepEqual(actual.lines,retained.lines);assert.deepEqual(actual.result,retained.result);assert.equal(actual.imageReview.unplaced,retained.lines.length);
+  assert.equal(fresh.readFreshReviewedGraphicNotes(actual,{doc:x.doc,page}).groups[0].ref,'9R');assert.equal(fresh.readFreshReviewedUISourceCells(actual,{doc:x.doc,page})?.paintAuthority,false);
+  assert.equal(fresh.readFreshReviewedUISourceCells(structuredClone(actual),{doc:x.doc,page}),null);
+  assert.equal(env.exactFigureSourceBound.has(page),page!==2);
+  if(page!==2){
+   const readiness=env.exactFigureReadiness,context={doc:x.doc,revision};
+   assert.equal(readiness.canRememberSourceReview(page,structuredClone(actual),context),false);
+   assert.equal(readiness.canRememberSourceReview(page,actual,{...context,revision:['wrong']}),false);
+   assert.equal(readiness.rememberSourceReview(page,actual,context),true);assert.equal(readiness.needs(page),false);
+   assert.equal(readiness.retained(page,actual),actual);assert.equal(readiness.needs(page===1?3:1),true);
+  }
+
+  overridden=true;const privateRow=await route(retained,i);assert.equal(fresh.readFreshReviewedUISourceCells(privateRow,{doc:x.doc,page}),null);assert.equal(fallback,1);overridden=false;
+  const changed=structuredClone(retained);changed.result[0]+='私有修正';assert.equal(fresh.readFreshReviewedUISourceCells(await route(changed,i),{doc:x.doc,page}),null);
+  plans[i].unhydrated=true;assert.equal(fresh.readFreshReviewedUISourceCells(await route(retained,i),{doc:x.doc,page}),null);delete plans[i].unhydrated;
+  const archiveSection={...retained},archive={current:()=>true,image:archiveSection};plans[i].archive=archive;assert.equal(await route(retained,i),archiveSection);delete plans[i].archive;
+  env.overrides.images[i][0]=true;assert.equal(fresh.readFreshReviewedUISourceCells(await route(retained,i),{doc:x.doc,page}),null);env.overrides.images[i][0]=null;
+  assert.equal(fresh.rebindRetainedReviewedUISource({doc:x.doc,page:page===3?2:3,bytes:x.req.bytes,retained,revision,current:()=>true,overridden:()=>false}),null);
+
+  if(page===3)assert.equal(fresh.rebindRetainedReviewedUISource({doc:x.doc,page,bytes:x.req.bytes,retained,revision,current:()=>true,overridden:s=>s==='Stylus Radius (µm):'}),null,'old authored source override must remain authoritative even when source spelling differs');
+  x.named[0].anchor[0]++;assert.equal(fresh.readFreshReviewedUISourceCells(actual,{doc:x.doc,page}),null);assert.equal(fresh.readFreshReviewedUISourceCells(await route(retained,i),{doc:x.doc,page}),null);
+  if(page!==2){const currentRows=prior.images.slice();currentRows[i]=actual;env.exactFigureReadiness.blocked(currentRows);assert.equal(env.exactFigureReadiness.needs(page),true);}
+  x.named[0].anchor[0]--;
+  active=false;assert.equal(fresh.readFreshReviewedUISourceCells(await route(retained,i),{doc:x.doc,page}),null);
+ }
+});

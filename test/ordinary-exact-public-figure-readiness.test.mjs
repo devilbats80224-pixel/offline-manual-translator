@@ -72,7 +72,7 @@ test('actual retained OXS grouped logo already contains the same source-owned re
 test('actual independently reviewed complete raster owners supersede provisional OCR claim rows without retranslation',async()=>{
  const {createOrdinaryExactPublicFigureReadiness}=await import('../src/ordinary-exact-public-figure-readiness.mjs');
  const {hasCurrentSourceDerivedImageOwnerReview,readCurrentSourceDerivedArchiveRestorePage}=await import('../src/reviewed-results-pack.mjs');
- for(const id of ['amat-p5000-arizona-pecvd','uic-kla-p7','kla-tencor-utah','yale-kla-p7','kla-arizona-p15']){
+ for(const id of ['amat-p5000-arizona-pecvd','kla-tencor-utah','yale-kla-p7','kla-arizona-p15']){
   const p=pack.find(x=>x.id===id),prior=readEarlyBundledDraft({sha:p.rawSHA,bytes:p.rawBytes,recipe:p.recipe});assert.ok(prior?.completedFramePages.length===p.pages);
   const currentClaims=[...publicTechnicalImageClaims,...publicImageReadingCatalog].filter(c=>c.edition===p.rawSHA);
   assert.equal(createOrdinaryExactPublicFigureReadiness({edition:p.rawSHA,prior,current:()=>true}),null,id+' current reviewed source owners must not trigger old OCR revalidation');
@@ -86,5 +86,24 @@ test('actual independently reviewed complete raster owners supersede provisional
   assert.equal(readCurrentSourceDerivedArchiveRestorePage({...a,blocked:s=>s===c.source}),null,'explicit old source correction invalidates retained archive');
   prior.images[c.page-1].result[0]='另一譯文';assert.equal(hasCurrentSourceDerivedImageOwnerReview(prior,p.rawSHA,c.page,c),false);
   assert.ok(createOrdinaryExactPublicFigureReadiness({edition:p.rawSHA,prior,current:()=>true})?.needs(c.page));
+ }
+});
+
+
+test('UIC retired incomplete original frames cannot satisfy legacy figure readiness from saved text alone; pages1 and3 remain source-pending',async()=>{
+ const {createOrdinaryExactPublicFigureReadiness}=await import('../src/ordinary-exact-public-figure-readiness.mjs');
+ const {hasCurrentSourceDerivedImageOwnerReview,readCurrentSourceDerivedArchiveRestorePage}=await import('../src/reviewed-results-pack.mjs');
+ const p=pack.find(x=>x.id==='uic-kla-p7'),prior=readEarlyBundledDraft({sha:p.rawSHA,bytes:p.rawBytes,recipe:p.recipe});
+ assert.deepEqual(prior.completedFramePages,[5,6,7]);
+ const ready=createOrdinaryExactPublicFigureReadiness({edition:p.rawSHA,prior,current:()=>true});assert.ok(ready);
+ assert.equal(ready.needs(1),true);assert.equal(ready.needs(3),true);assert.equal(ready.blocked(prior.images),true);
+ for(const c of [...publicTechnicalImageClaims,...publicImageReadingCatalog].filter(c=>c.edition===p.rawSHA)){
+  assert.equal(hasCurrentSourceDerivedImageOwnerReview(prior,p.rawSHA,c.page,c),false);
+  assert.equal(ready.remember(c.page,prior.images[c.page-1]),false);
+  assert.equal(ready.rememberSourceReview(c.page,prior.images[c.page-1],{doc:{fileDigest:p.rawSHA},revision:['current']}),false);
+ }
+ for(const page of [1,2,3,4]){
+  const section=p.nativeSkeleton[page-1],a={prior,documentSHA:p.rawSHA,section,bodyOverrides:prior.body[page-1].lines.map(()=>null),imageOverrides:prior.images[page-1].lines.map(()=>null),blocked:()=>false,current:()=>true};
+  assert.equal(readCurrentSourceDerivedArchiveRestorePage(a),null,'historical wordmark omission is not an active archive');
  }
 });

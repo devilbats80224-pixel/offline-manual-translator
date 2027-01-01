@@ -5,6 +5,7 @@ import {publicImageReadingCatalog} from './public-technical-image-reading-catalo
 import {hasCurrentSourceDerivedImageClaim,hasCurrentSourceDerivedImageOwnerReview,currentSourceDerivedWorkspaceImageOwner} from './reviewed-results-pack.mjs';
 import {exactPublicTechnicalImageClaim} from './public-technical-image.mjs';
 import {hasReviewedNativeOcrPage} from './reviewed-native-ocr-reading.mjs';
+import {readFreshReviewedUISourceCoveredClaims} from './fresh-reviewed-graphic-source.mjs';
 const claimsByEdition=new Map();
 for(const claim of [...publicTechnicalImageClaims,...publicImageReadingCatalog]){
  let pages=claimsByEdition.get(claim.edition);if(!pages)claimsByEdition.set(claim.edition,pages=new Map());
@@ -30,10 +31,24 @@ export function createOrdinaryExactPublicFigureReadiness({edition,prior,current}
  const retained=(page,section)=>{
   if(!active(prior))return null;
   const r=recorded.get(page);if(!r)return null;
-  try{if(section!==r.section)return null;if(stamp(section)===r.stamp)return r.section;}catch{}
+  try{if(section!==r.section)return null;if(stamp(section)===r.stamp&&(!r.current||r.current()))return r.section;}catch{}
   recorded.delete(page);pending.add(page);return null;
  };
+ const sourceReview=(page,section,{doc,revision}={})=>{
+  try{
+   const q=required.get(page),proof=readFreshReviewedUISourceCoveredClaims(section,{doc,page,revision});
+   // Same original claim objects, each shown by the exact source-reviewed
+   // UI cell admission. Not a relaxed match on text or a placement token.
+   if(!active(prior)||!q||doc?.fileDigest!==edition||!proof?.current()||!q.claims.every(c=>proof.claims.includes(c)))return null;
+   return proof;
+  }catch{return null;}
+ };
  return Object.freeze({active,has:page=>active(prior)&&required.has(page),needs,retained,
+  canRememberSourceReview:(page,section,context)=>!!sourceReview(page,section,context),
+  rememberSourceReview:(page,section,context)=>{
+   const proof=sourceReview(page,section,context);if(!proof)return false;
+   recorded.set(page,{section,stamp:stamp(section),current:proof.current});pending.delete(page);return true;
+  },
   // The caller executes the actual source-bound revalidator before this
   // observation. Marker equality is read-only accounting—not a worker token.
   remember:(page,section)=>{

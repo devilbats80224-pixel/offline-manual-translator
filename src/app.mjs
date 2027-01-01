@@ -5,7 +5,7 @@ import {hasExactGraphicFragmentPage,readExactCurrentGraphicSourceDraft,prepareCu
 import {publicAppCachePolicy} from './public-app-cache.mjs';
 import {unchangedNativeVisualPage} from './unchanged-native-visual-page.mjs';
 import {readFreshRotatedRetainedSource,projectFreshRotatedRetainedBody} from './ordinary-rotated-preview-source.mjs';
-import {readFreshReviewedGraphicSource,readFreshReviewedGraphicSourceCoverage,hasFreshReviewedGraphicSourcePage,hasFreshReviewedUISourcePage} from './fresh-reviewed-graphic-source.mjs';
+import {readFreshReviewedGraphicSource,readFreshReviewedGraphicSourceCoverage,hasFreshReviewedGraphicSourcePage,hasFreshReviewedUISourcePage,rebindRetainedReviewedUISource} from './fresh-reviewed-graphic-source.mjs';
 import {createOrdinaryExactPublicFigureReadiness,retireCurrentWorkspaceArchiveImagePending} from './ordinary-exact-public-figure-readiness.mjs';
 import {readRetrospectiveReviewedPhotoDisposition,correctReviewedCameraLiteralReading,reconcileReviewedNativeContamination} from './retrospective-photo-reading.mjs';
 import {readReviewedZeroRasterVectorDisposition,clearReviewedZeroRasterVectorImageReview} from './current-zero-raster-vector-reading.mjs';
@@ -4603,7 +4603,7 @@ async function restoreBundledDraftReading(j,prior,{explicitNativeAll=false,works
  const alignedBody=projectRetainedDraftAlignment({edition:doc.fileDigest,body:prior.body,blocked:(page,ordinal)=>specialPlan.has(page,ordinal)||!!overrides.body[page-1][ordinal]});
  const maint=documentMaintenanceFor(doc),sourceWhole=captureDocumentSourceContext(doc),missingRevision=JSON.stringify([revision,[...termMap],memoryBytes]);
  const priorPrepared=reviewedGroupPlan.prepared;
- const exactFigureWasPending=exactFigureReadiness?.blocked(j.imageSections)===true,exactFigureUpdated=new Set();
+ const exactFigureWasPending=exactFigureReadiness?.blocked(j.imageSections)===true,exactFigureUpdated=new Set(),exactFigureSourceBound=new Set();
  const plans=await Promise.all(doc.sections.map(async(s,i)=>{
   if(priorPrepared?.has(s.p))return {row:j.sections[i],stage:[],primary:[],kept:j.keptOriginalByPage?.[i]??0,already:true};
   // A source-derived visual archive supplies a reading, not native paint
@@ -4749,8 +4749,19 @@ async function restoreBundledDraftReading(j,prior,{explicitNativeAll=false,works
  const images=await Promise.all(prior.images.map(async(x,i)=>{
   if(plans[i].already)return j.imageSections[i];
   const exactFigureNeedsWork=exactFigureReadiness?.needs(i+1)===true,exactFigureRetained=exactFigureReadiness?.retained(i+1,j.imageSections[i]);
-  if(exactFigureRetained&&!overrides.images[i].some(Boolean))return exactFigureRetained;
   if(plans[i].archive)return plans[i].archive.current()?plans[i].archive.image:null;
+  // Normal retained draft hydration does not pass through scanImageRange.
+  // Its serialized UI reading has no original-owner WeakMap lease. Bind the
+  // exact current original once here, before generic saved-image restoration,
+  // without recognizing again or treating a source proof as physical paint.
+  if(!plans[i].unhydrated&&!fullSopOffline&&!syntheticPublic&&!explicitNativeAll&&!workspace&&!exactPrivateSlotsFor(j)&&$('profile').value==='auto'&&$('terms').value===defaultTerms('auto')&&!overrides.images[i].some(Boolean)){
+   const rebound=rebindRetainedReviewedUISource({doc,page:i+1,bytes:j.file.size,retained:x,revision,current:valid,overridden:source=>blocked(source)||reviewedMemoryOverridePresent(activePrivateEntriesFor(j),scope,exactScope,source)});
+   if(rebound&&valid()&&(!exactFigureNeedsWork||exactFigureReadiness.canRememberSourceReview(i+1,rebound,{doc,revision}))){
+    if(exactFigureNeedsWork)exactFigureSourceBound.add(i+1);
+    return rebound;
+   }
+  }
+  if(exactFigureRetained&&!overrides.images[i].some(Boolean))return exactFigureRetained;
   if(plans[i].unhydrated&&!exactFigureNeedsWork)return {...x,review:true};
   // The exact original-image worker reads its own immutable upload bytes;
   // it does not need to hydrate this page's native body skeleton.
@@ -4793,6 +4804,7 @@ async function restoreBundledDraftReading(j,prior,{explicitNativeAll=false,works
  for(const plan of plans)if(plan.inlineControls?.length&&!bindCurrentInlineControlBodyReadings(plan.row,plan.inlineControls))return held('inline-control-current');
  publishLazyPreparedDraftRows(j,plans,images,priorPrepared);
  for(const page of exactFigureUpdated)exactFigureReadiness?.remember(page,j.imageSections[page-1]);
+ for(const page of exactFigureSourceBound)exactFigureReadiness?.rememberSourceReview(page,j.imageSections[page-1],{doc,revision});
  // Only a genuinely prepared current group page may retire its deferred
  // marker. Unhydrated pages and exact visual archives carry no strict source
  // authority and are not rechecked merely because another page completed.
