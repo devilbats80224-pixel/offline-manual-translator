@@ -3,6 +3,8 @@
 // An internal link never copies the source page graph. No inferred destination.
 import {PDFName,PDFDict,PDFArray,PDFRef,PDFNumber,PDFNull,PDFString,PDFHexString,PDFBool,PDFObjectCopier} from 'pdf-lib';
 import UPNGModule from '@pdf-lib/upng';
+import {exactSourceSHA256,exactSourceBytesSHA256} from './bounded-source-sha.mjs';
+import reviewedArchiveLinkPlacements from './current-reviewed-archive-link-placements.json' with {type:'json'};
 const UPNG=UPNGModule.default??UPNGModule,N=PDFName.of;
 const rect=r=>Array.isArray(r)&&r.length===4&&r.every(Number.isFinite)&&r[0]<r[2]&&r[1]<r[3];
 const same=(a,b)=>a?.length===b?.length&&a.every((v,i)=>v===b[i]),overlap=(a,b)=>a[0]<b[2]&&b[0]<a[2]&&a[1]<b[3]&&b[1]<a[3],contains=(a,b)=>a[0]<=b[0]&&a[1]<=b[1]&&a[2]>=b[2]&&a[3]>=b[3];
@@ -57,6 +59,32 @@ function continuousTargetStroke(a,b,f,r){
  return false;
 }
 function rowForCode(frame,code,box){const hits=frame.rows.filter(r=>typeof r.source==='string'&&typeof r.translation==='string'&&r.source.includes(code)&&r.translation.includes(code)&&r.boxes.some(b=>overlap(b,box)));return hits.length===1?hits[0]:null;}
+// Independently reviewed exact archived link relocation. Source and target
+// remain the actual same page/frame; no guessed destination or nearby text.
+// Original object id, URI, rect, passive flags, exact visible whole row and
+// independently measured source/target RGBA crop must all agree.
+function exactCurrentArchiveLinkPlacement(frame,count){
+ const matches=reviewedArchiveLinkPlacements.filter(r=>r.schema==='reviewed-current-exact-archive-link-placement-v1'&&r.sourceOnly===true&&r.paintAuthority===false&&r.saveAuthority===false&&r.edition===frame.sourceSHA&&r.page===frame.page&&r.beforeSHA===frame.originalPNGSHA&&r.afterSHA===frame.pngSHA&&same(r.geometry,[frame.width,frame.height,frame.canvasWidth,frame.canvasHeight,frame.rotation]));
+ return matches.length===1&&matches[0].links.length===count&&new Set(matches[0].links.map(l=>l.sourceId)).size===count?matches[0]:null;
+}
+function rgbaCropSHA(p,w,h,box){
+ if(!rect(box)||!box.every(Number.isSafeInteger)||box[0]<0||box[1]<0||box[2]>w||box[3]>h)return null;
+ const [l,t,r,b]=box,ww=r-l,hh=b-t;if(!Number.isSafeInteger(ww*hh*4))return null;
+ const bytes=new Uint8Array(ww*hh*4);for(let y=t;y<b;y++)bytes.set(p.subarray((y*w+l)*4,(y*w+r)*4),(y-t)*ww*4);
+ return exactSourceBytesSHA256(bytes);
+}
+function readCurrentArchiveLinkTarget(record,{id,d,old,url,frame,a,b,sourcePage,current}){
+ try{
+  if(!record||!current()||!url||d.has(N('AP'))||d.has(N('AA'))||d.has(N('Contents'))||d.lookupMaybe(N('F'),PDFNumber)?.asNumber()!==4)return null;
+  const links=record.links.filter(r=>r.sourceId===id);if(links.length!==1)return null;const r=links[0];
+  if(r.flags!==4||!same(r.sourceRect,old)||exactSourceSHA256(url)!==r.uriSHA||!same(toPixel(old,frame),r.sourcePixelBox))return null;
+  const rows=frame.rows.filter(q=>q.rowId===r.rowId&&same(q.memberOrdinals,[r.rowId])&&exactSourceSHA256(q.source)===r.rowSourceSHA&&exactSourceSHA256(q.translation)===r.rowTargetSHA&&q.source.split(r.sourceText).length===2&&q.translation.split(r.targetText).length===2&&q.boxes.some(box=>contains(box,r.targetPixelBox)));
+  if(rows.length!==1||rgbaCropSHA(a,frame.canvasWidth,frame.canvasHeight,r.sourcePixelBox)!==r.sourceCropRGBASHA||rgbaCropSHA(b,frame.canvasWidth,frame.canvasHeight,r.targetPixelBox)!==r.targetCropRGBASHA||!current())return null;
+  const [l,t,rr,bb]=r.targetPixelBox,target=[l/frame.canvasWidth*frame.width,(1-bb/frame.canvasHeight)*frame.height,rr/frame.canvasWidth*frame.width,(1-t/frame.canvasHeight)*frame.height];
+  const info=pixelInfo(a,b,frame.canvasWidth,frame.canvasHeight,r.targetPixelBox);
+  return rect(target)&&info?.targetInk&&current()?target:null;
+ }catch{return null;}
+}
 const preparedLinks=new WeakMap();
 const sealLinkPlan=(out,sourcePage,frame,current)=>{const sealed=Object.freeze(out.map(x=>Object.freeze({...x,sourceRect:Object.freeze(x.sourceRect.slice()),targetRect:Object.freeze(x.targetRect.slice()),...(x.destination?{destination:Object.freeze({...x.destination,args:Object.freeze(x.destination.args.slice()),geometry:Object.freeze(x.destination.geometry.slice())})}:{})})));preparedLinks.set(sealed,{sourcePage,frame,current});return sealed;};
 export function planVisualDraftSourceLinks({sourcePage,frame,current,onHeld}={}){
@@ -67,13 +95,17 @@ export function planVisualDraftSourceLinks({sourcePage,frame,current,onHeld}={})
   const {x,y,width,height}=sourcePage.getMediaBox(),crop=sourcePage.getCropBox(),w=frame.canvasWidth,h=frame.canvasHeight;
   if(frame.rotation!==0||sourcePage.getRotation().angle!==0||x!==0||y!==0||crop.x!==0||crop.y!==0||crop.width!==width||crop.height!==height||width!==frame.width||height!==frame.height)return null;
   const bounds=[0,0,width,height],a=pixels(frame.originalPNG,w,h),b=pixels(frame.png,w,h);if(!a||!b||!current())return null;
-  const out=[],handled=new Set();for(const ref of annots.asArray()){
+  const archivePlacement=exactCurrentArchiveLinkPlacement(frame,annots.size()),out=[],handled=new Set();for(const ref of annots.asArray()){
    const id=sourceId(ref),d=sourcePage.doc.context.lookupMaybe(ref,PDFDict),old=d&&readRect(d),url=d&&readUri(d),destination=d&&readLocalDestination(d,sourcePage.doc);if(!id||!old||!url&&!destination||!safeOriginalAnnotationFields(d,sourcePage)||!contains(bounds,old)||handled.has(id))return held('source-link-kind-or-destination-unconfirmed');handled.add(id);
    const candidates=moved.filter(q=>q.sourceLinkId===id);let target=old;
    if(candidates.length){if(destination)return held('internal-link-target-placement-unconfirmed');if(candidates.length!==1)return null;const q=candidates[0],code=q.source;
     if(q.previewOnly!==true||q.saveVerified!==false||typeof code!=='string'||code!==q.translation||!same(q.sourceLinkBox,old)||q.sourceLinkUrl!==url||!rect(q.targetLinkBox)||!rect(q.targetUnderlineBox)||!contains(bounds,q.targetLinkBox)||!contains(q.targetLinkBox,q.targetUnderlineBox)||!rowForCode(frame,code,toPixel(q.targetLinkBox,frame)))return null;
     const ink=pixelInfo(a,b,w,h,toPixel(q.targetUnderlineBox,frame));if(!ink?.targetInk||!ink.changed||!continuousTargetStroke(a,b,frame,q.targetUnderlineBox))return null;target=q.targetLinkBox;
-   }else{const info=pixelInfo(a,b,w,h,toPixel(old,frame));if(!info?.sourceInk||info.changed!==0)return destination?held('internal-link-target-placement-unconfirmed'):null;}
+   }else{
+    const pinned=archivePlacement&&!destination?readCurrentArchiveLinkTarget(archivePlacement,{id,d,old,url,frame,a,b,sourcePage,current}):null;
+    if(pinned)target=pinned;
+    else{if(archivePlacement)return held('reviewed-archive-link-target-unconfirmed');const info=pixelInfo(a,b,w,h,toPixel(old,frame));if(!info?.sourceInk||info.changed!==0)return destination?held('internal-link-target-placement-unconfirmed'):held('source-link-target-placement-unconfirmed');}
+   }
    if(out.some(l=>overlap(l.targetRect,target)))return null;out.push({sourceId:id,sourceRect:old.slice(),targetRect:target.slice(),...(destination?{destination}: {url}),dict:d});
   }
   if(moved.some(q=>!handled.has(q.sourceLinkId))||!current())return null;return sealLinkPlan(out,sourcePage,frame,current);

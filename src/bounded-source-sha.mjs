@@ -10,6 +10,11 @@ export function exactSourceSHA256(text){
  if(typeof text!=='string')return null;
  return sha256Bytes(new TextEncoder().encode(text));
 }
+// Exact, locally owned byte-order material for small source/target crop
+// receipts. The same SHA-256 algorithm hashes original RGBA bytes directly.
+export function exactSourceBytesSHA256(bytes){
+ return bytes instanceof Uint8Array?sha256Bytes(bytes):null;
+}
 function sha256Bytes(input){
  if(!Number.isSafeInteger(input.length*8))return null;
  const k=[
