@@ -851,14 +851,14 @@ export async function revalidateClosedNativeStepBody(args,storedTarget){
 export async function nativeParagraphMemberEstablished(source,terms,options={}){
  const unavailable=Error('Native paragraph member preflight cannot infer');
  try{
-  const result=await renderText(source,terms,()=>{throw unavailable;},{...options,
+  const {equivalentPrimaryTarget,reviewedSingletonTarget,...renderOptions}=options;
+  const result=await renderText(source,terms,()=>{throw unavailable;},{...renderOptions,
    verifiedFailedAnchorRetry:null,contextualRetry:null,[compactRetryBudgetKey]:{used:false}});
-  // A separately source-proven native primary may coexist with the *same*
-  // current complete semantic reading. A different result or real protected
-  // hold remains a competing ordinary authority. Only the native caller with
-  // its independently pinned expected target asks this identity question.
-  if(typeof options.equivalentPrimaryTarget==='string'&&result?.text===options.equivalentPrimaryTarget&&!result.untranslated&&!result.issue&&
+  // Independently authenticated physical owners may coexist with the same
+  // complete current semantic reading, never a competing sense or real hold.
+  if(typeof equivalentPrimaryTarget==='string'&&result?.text===equivalentPrimaryTarget&&!result.untranslated&&!result.issue&&
     (!result.review||['exact-source-origin','unique-approved-technical-sense'].includes(result.positiveApprovedSense)))return false;
+  if(typeof reviewedSingletonTarget==='string'&&result?.review===false&&!result.untranslated&&!result.issue&&result.text===reviewedSingletonTarget)return false;
   return true;
  }catch(error){return error!==unavailable;}
 }

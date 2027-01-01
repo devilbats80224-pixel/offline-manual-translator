@@ -109,3 +109,36 @@ test('five exact current singleton source owners use new terminology target whil
   assert.equal(selectReviewedActiveTargetVariant(pin,group,source,[{...v,target:'錯誤'}]),null);
  }
 });
+
+test('current accepted singleton reading supersedes old wording only for its exact proved source; identical reading is not a competing owner',async()=>{
+ const {selectCurrentAcceptedSingletonTarget}=await import('../src/public-reconstructed-body-reading.mjs');
+ const {nativeParagraphMemberEstablished,parseGlossary}=await import('../src/core.mjs');
+ const {defaultTerms}=await import('../src/glossary.mjs');
+ const expected=new Map([
+ ['65322a76df5004967a941bf5362f2444033fb3d657ad9bcf695321ec32108a3e','53b534d3b266f99de4485951401b7491b4b83e634a53836ed80e5801a623d6e9'],
+ ['86cfb2ded980afc5e8791a43de2703612706935d0741980b02b7ef4842578960','ddd8c5a009731a8a7a3c9e5f144d7ab4cb08ed6ff09eaec031e16ed21a85d107'],
+ ['577d94a67555031872a6f513ca57f473c21d03f7cfc9bf464c573c91baf4490d','9b61c4c6b9903bfdf25f89f58f1aa17cf332aa033900bad2494332e9d27fe45a']
+ ]),checked=new Set();
+ for(const p of [...pack.pages,...pack.sourceShapeVariants]){
+  const entry=retainedDrafts.find(x=>x.rawSHA===p.edition);if(!entry)continue;
+  const sections=entry.nativeSkeleton,section=sections?.[p.page-1];
+  if(!section)continue;
+  for(const group of p.groups.filter(g=>g.singletonBeforeProvider&&expected.has(g.sourceSHA))){
+   const unit=section.units.find(u=>H(u.orig)===group.sourceSHA);assert.ok(unit);
+   const source=unit.orig,active=selectReviewedActiveTargetVariant(p,group,source);
+   const current=selectCurrentAcceptedSingletonTarget(p,group,source,active);
+   assert.equal(current.sha,expected.get(group.sourceSHA));assert.equal(H(current.text),current.sha);assert.equal(current.historicalTargetSHA,group.targetSHA);assert.match(current.evidenceSHA,/^[a-f0-9]{64}$/u);
+   assert.equal(selectCurrentAcceptedSingletonTarget(p,group,source+'?',active),null);
+   assert.equal(selectCurrentAcceptedSingletonTarget({...p,edition:'f'.repeat(64)},group,source,active),active);
+   if(!checked.has(group.sourceSHA)){
+    checked.add(group.sourceSHA);
+    const doc={fileDigest:p.edition,sections,scannedPages:[],renderComparison(){}},context={nativeDocumentRef:doc,nativeSectionRef:section,nativePageUnits:section.units,nativePageView:section.view,nativePageRotation:section.view.rotation,nativePageLines:section.units.map(u=>u.orig),nativeDocumentLines:sections.flatMap(s=>s.units.map(u=>u.orig)),documentDigest:p.edition,sourcePage:p.page,documentScope:'fab:edition-local-'+p.edition,sourceOrdinal:section.units.indexOf(unit),maintenanceContext:true,documentMaintenanceContext:true};
+    const terms=parseGlossary(defaultTerms('fab'));
+    assert.equal(await nativeParagraphMemberEstablished(source,terms,context),true);
+    assert.equal(await nativeParagraphMemberEstablished(source,terms,{...context,reviewedSingletonTarget:current.text}),false);
+    assert.equal(await nativeParagraphMemberEstablished(source,terms,{...context,reviewedSingletonTarget:'不同的未核准譯文'}),true);
+   }
+  }
+ }
+ assert.deepEqual([...checked].sort(),[...expected.keys()].sort());
+});

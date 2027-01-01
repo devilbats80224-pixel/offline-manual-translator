@@ -25,6 +25,7 @@ import {singleReadingPins,reviewedReadingTargets} from './reviewed-reconstructed
 import {recoveredMaintenanceReading} from './recovered-maintenance-reading.mjs';
 import {projectRequiredTerminology} from './required-chamber-terminology.mjs';
 import {readClosedReviewedFragmentRole} from './native-reviewed-closed-fragment-role.mjs';
+import {readAcceptedPageAssociation} from './reviewed-accepted-page-associations.mjs';
 const freeze=x=>{if(x&&typeof x==='object'){for(const v of Object.values(x))freeze(v);Object.freeze(x);}return x;};
 freeze(catalog);
 freeze(reviewedComplete);
@@ -465,6 +466,26 @@ export function selectReviewedActiveTargetVariant(pin,group,source,variants=revi
   return {text,sha:v.targetSHA,historicalTargetSHA:group.targetSHA};
  }catch{return null;}
 }
+// These actual singleton owners have newer, independently accepted whole
+// translations in the current page association pack. The existing native
+// source pin supplies identity and geometry; the exact current accepted origin
+// supplies only its reading. Never use a generic positive sense as a carrier.
+const currentAcceptedSingletonScopes=new Set([
+ '80a9dbd7c3b4c7e74c3508572c1fb9231078e355896fdf477b501792a64c307e:1:65322a76df5004967a941bf5362f2444033fb3d657ad9bcf695321ec32108a3e',
+ '80a9dbd7c3b4c7e74c3508572c1fb9231078e355896fdf477b501792a64c307e:2:86cfb2ded980afc5e8791a43de2703612706935d0741980b02b7ef4842578960',
+ 'd206f100d3cb7a3fb0a4dcc83fff9445fd30f68af1dc46c418e5686e5506d3fb:1:577d94a67555031872a6f513ca57f473c21d03f7cfc9bf464c573c91baf4490d'
+]);
+export function selectCurrentAcceptedSingletonTarget(pin,group,source,active){
+ try{
+  if(!active||!group.singletonBeforeProvider||group.rows.length!==1||!currentAcceptedSingletonScopes.has(pin.edition+':'+pin.page+':'+group.sourceSHA))return active;
+  if(boundedSourceSHA256(source)!==group.sourceSHA||group.rows[0].sourceSHA!==group.sourceSHA||boundedSourceSHA256(group.target)!==group.targetSHA)return null;
+  const current=readAcceptedPageAssociation({edition:pin.edition,page:pin.page,kind:'body',source}),text=current?.translation;
+  if(!current||current.sourceSHA!==group.sourceSHA||typeof text!=='string'||current.targetSHA!==boundedSourceSHA256(text)||
+     projectRequiredTerminology(source,text)!==text||!printedNumericInvariant(source,text).exact||translationIssues(source,text,true).length||
+     !admitsDomainSentence(source,text)||!acceptsApprovedBrandText(source,text)||!acceptsApprovedEtchText(source,text)||!conditionScreen(source,text)||!exactBrandOrder(source,text))return null;
+  return {text,sha:current.targetSHA,historicalTargetSHA:group.targetSHA,policy:'accepted-page-source-owner-v1',evidenceSHA:current.evidenceSHA};
+ }catch{return null;}
+}
 // When only unrelated native grouping changed, the current independently
 // proved owner can inherit the exact already-reviewed whole-source role.
 // The historic page hash is not a new output requirement: all selected
@@ -551,9 +572,9 @@ function reviewedCompleteNativeGroups(pin,g,s,occupied,priorReadings,current,sec
   if(Object.hasOwn(q,'singletonBeforeProvider')&&(!validReviewedSingletonRole(q.singletonBeforeProvider,g.edition)||indices.length!==1||prior||Object.hasOwn(q,'beforeProvider')))return null;
   if(Object.hasOwn(q,'singleMemberMainRole')&&(!own(q,'singleMemberMainRole')||!['closed-standalone-v1','closed-paragraph-v1','numbered-complete-v1','numbered-colon-v1','numbered-batch-field-v1','reviewed-typed-label-v1'].includes(q.singleMemberMainRole)||indices.length!==1||prior||Object.hasOwn(q,'beforeProvider')||Object.hasOwn(q,'singletonBeforeProvider')||Object.hasOwn(q,'closedFragmentRole')))return null;
   if(Object.hasOwn(q,'associationSourceGlossary')&&(!own(q,'associationSourceGlossary')||q.beforeProvider&&!scopedShort||q.singletonBeforeProvider||prior||!validReviewedSourceGlossary(q.associationSourceGlossary,true)))return null;
-  const active=selectReviewedActiveTargetVariant(pin,q,source);if(!active)return null;
+  const active=selectCurrentAcceptedSingletonTarget(pin,q,source,selectReviewedActiveTargetVariant(pin,q,source));if(!active)return null;
   const retainedLegacyWhole=retainedCompleteNativeWholeRole(g,q,s,fontNames,source);
-  const reading=Object.freeze({source,sourceSHA:q.sourceSHA,target:active.text,targetSHA:active.sha,...(active.historicalTargetSHA?{historicalTargetSHA:active.historicalTargetSHA,targetTerminologyVariant:'required-terminology-v1'}:{}),index:null,sourceOnly:true,review:true,paintAuthority:false,ownerApproved:false,automaticStore:false,reviewedCompleteNativeGroup:true,reviewedAssociationRequired:(!q.beforeProvider||scopedShort)&&!q.singletonBeforeProvider});
+  const reading=Object.freeze({source,sourceSHA:q.sourceSHA,target:active.text,targetSHA:active.sha,...(active.historicalTargetSHA?{historicalTargetSHA:active.historicalTargetSHA,targetTerminologyVariant:active.policy??'required-terminology-v1',...(active.evidenceSHA?{acceptedEvidenceSHA:active.evidenceSHA}:{})}:{}),index:null,sourceOnly:true,review:true,paintAuthority:false,ownerApproved:false,automaticStore:false,reviewedCompleteNativeGroup:true,reviewedAssociationRequired:(!q.beforeProvider||scopedShort)&&!q.singletonBeforeProvider});
   readings.push(reading);reviewedGroups.push(Object.freeze({reading,indices:Object.freeze(indices.slice()),beforeProvider:q.beforeProvider??null,singletonBeforeProvider:q.singletonBeforeProvider??null,associationSourceGlossary:q.associationSourceGlossary?Object.freeze(q.associationSourceGlossary.map(p=>Object.freeze({...p}))):null,supersedes:prior,...(atomic||edgeScope||captionScope?{atomicSemanticScope:atomic?q.atomicSemanticRole.scope:edgeScope??captionScope}:{}),...(captionScope?{typedCaptionRole:true}:{}),...(q.singleMemberMainRole?{singleMemberMainRole:q.singleMemberMainRole}:{}),...(retainedLegacyWhole?{legacyCompleteRole:true}:{}),...(closed?{closedFragmentRole:closed.role,qaSource:closed.qaSource,legacyCompleteRole:true}:{})}));
  }
  const boundCurrent=()=>{

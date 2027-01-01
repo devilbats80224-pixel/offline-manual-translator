@@ -884,7 +884,7 @@ export async function reviewedNativeSingletonReading({proof,doc,page,ordinal,uni
   const maintenance=context?.maintenanceContext===true||context?.documentMaintenanceContext===true;
   const passes=prior.structure==='closed-printed-observation'?screenReviewedPrintedObservation(source,prior.text,maintenance):(prior.structure==='closed-standalone'?screenReviewedStandaloneSourceOnlyDraft:screenClosedSourceOnlyDraft)(source,prior.text,{maintenance});
   if(!live()||!passes)return null;
-  const established=await nativeParagraphMemberEstablished(source,terms,{...context,sourceOrdinal:ordinal,sourcePage:page,documentDigest:doc.fileDigest,documentScope:scope});
+  const established=await nativeParagraphMemberEstablished(source,terms,{...context,sourceOrdinal:ordinal,sourcePage:page,documentDigest:doc.fileDigest,documentScope:scope,reviewedSingletonTarget:prior.text});
   if(!live()||established)return null;
   return Object.freeze({source,text:prior.text,current:live,sourceProofCurrent,sourceOnly:true,review:true,paintAuthority:false,automaticMemory:false});
  }catch{return null;}

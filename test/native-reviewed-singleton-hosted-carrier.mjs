@@ -29,8 +29,17 @@ import {verifyReviewedGroupAssociations} from './reviewed-group-association-sour
 import {verifyReviewedCompleteGroupBrowserReceipt} from './native-reviewed-complete-group-browser-receipt.mjs';
 import {prepareReviewedCompleteGroupTargetFlow,reviewedCompleteGroupTargetFlowCurrent,prepareReviewedCompleteGroupSourceWire} from '../src/native-paragraph-physical-source.mjs';
 import reviewed from '../src/reviewed-complete-native-source-groups.json' with {type:'json'};
+import accepted from '../src/reviewed-accepted-page-associations.json' with {type:'json'};
 const H=x=>createHash('sha256').update(x).digest('hex');
-const wanted=[{id:'foamtec-15',page:1,ordinal:2,ready:true},{id:'foamtec-15',page:1,ordinal:4,ready:true},{id:'tel-oxs-sop',page:1,ordinal:1,ready:true},{id:'foamtec-15',page:2,ordinal:19,ready:false}];
+const wanted=[
+ {id:'foamtec-15',page:1,sourceSHA:'65322a76df5004967a941bf5362f2444033fb3d657ad9bcf695321ec32108a3e',ready:true},
+ {id:'foamtec-15',page:1,sourceSHA:'49e36a0fcbf91f415450d048bcf47396c2f9f7d3e848579f007bd1eebd85640e',ready:true},
+ {id:'tel-oxs-sop',page:1,sourceSHA:'577d94a67555031872a6f513ca57f473c21d03f7cfc9bf464c573c91baf4490d',ready:true},
+ {id:'foamtec-15',page:2,sourceSHA:'86cfb2ded980afc5e8791a43de2703612706935d0741980b02b7ef4842578960',ready:false}
+];
+function currentWantedOrdinals(wanted,section){
+ return wanted.map(w=>{const owners=section.units.flatMap((u,i)=>H(u.orig)===w.sourceSHA?[i]:[]);assert.equal(owners.length,1,'exact current singleton source owner');return owners[0];});
+}
 const sourceOnly=process.argv.includes('--source-only');
 const mode=process.argv[3]??'both';assert.ok(['ordinary','sop','both'].includes(mode));
 if(!sourceOnly)assert.equal(process.env.NATIVE_SINGLETON_HOSTED_PHYSICAL,'1');
@@ -215,7 +224,7 @@ try{
   const {createCanvas:canvas,GlobalFonts}=await import('@napi-rs/canvas'),{attestSignedNotoTc,sfntGlyphAdvance,retainAttestedSerifFace,releaseAttestedSerifFaces,projectSignedFace}=await import('./signed-noto-tc-font.mjs');
   const fontPath=path.join(temp,'tc-Regular.otf'),receiptPath=path.join(temp,'face-Regular.json');
   const projected=projectSignedFace(['-B',fileURLToPath(new URL('./signed-noto-tc-face.py',import.meta.url)),path.join(process.env.RUNNER_TEMP,'ubuntu-cjk-font/font.deb'),fontPath,'Regular']);if(!projected.ok){console.error(JSON.stringify({stage:'signed-sans-projection',fontStage:projected.held,result:'held'}));assert.fail('signed Sans projection held');}await writeFile(receiptPath,projected.receipt,{flag:'wx',mode:0o600});
-  const targets=wanted.filter(w=>w.ready).flatMap(w=>{const m=rows.find(r=>r.id===w.id),p=reviewed.pages.find(p=>p.edition===m.sha256&&p.page===w.page),g=p.groups.find(g=>g.rows[0].index===w.ordinal);return [...g.target];});
+  const targets=wanted.filter(w=>w.ready).flatMap(w=>{const m=rows.find(r=>r.id===w.id),p=reviewed.pages.find(p=>p.edition===m.sha256&&p.page===w.page),g=p.groups.find(g=>g.sourceSHA===w.sourceSHA),current=accepted.pairs.find(x=>x.sourceSHA===w.sourceSHA&&x.origins.some(o=>o.edition===m.sha256&&o.page===w.page&&o.kind==='body'));assert.ok(g);return [...(current?.translation??g.target)];});
   const unique=[...new Set(targets)],fontBytes=await readFile(fontPath),metrics=unique.map(ch=>[ch,sfntGlyphAdvance(fontBytes,ch)]);assert.ok(metrics.every(([,advance])=>Number.isFinite(advance)&&advance>0));
   fonts={font:await attestSignedNotoTc({fontPath,receiptPath,target:unique.join(''),GlobalFonts,canvas}),canvas,GlobalFonts};
   assert.ok(['ordinary','sop'].includes(mode),'hosted split is one actual packaged mode per lane');
@@ -266,10 +275,10 @@ try{
    }
    const ownedDocument={...doc,renderComparison(){},nativeSourceItemAt:bindNativeItemOwnershipDocument(sections,edition),publicReconstructedBodyReadingAt:p=>proofs.get(p)??null};
    for(const page of pages){
-    await verifyInstalledReviewedNativeRestore({app,doc:ownedDocument,source,page,expected:wanted.filter(w=>w.id===id&&w.page===page).map(w=>w.ordinal)});
+    await verifyInstalledReviewedNativeRestore({app,doc:ownedDocument,source,page,expected:currentWantedOrdinals(wanted.filter(w=>w.id===id&&w.page===page),sections[page-1])});
     const sec=sections[page-1],nativeSHA=H(JSON.stringify([sec.p,sec.view.rotation,sec.units.map(u=>[u.text,u.orig,u.boxes.map(b=>[b.x,b.y,b.w,b.h,b.noOverlay===true])])]));const pins=[...reviewed.pages,...(reviewed.sourceShapeVariants??[])].filter(p=>p.edition===edition&&p.page===page&&p.nativeSHA===nativeSHA);assert.equal(pins.length,1,'same exact live source shape');const pin=pins[0],proof=proofs.get(page);
     await verifyReviewedSingletonSource(doc,app,proof,pin,{ownedDocument,onCommitted:async ({doc,body,job,reading,mode:lane,ordinal,page})=>{
-     const expected=wanted.find(w=>w.id===id&&w.page===page&&w.ordinal===ordinal);if(!expected||mode!=='both'&&lane!==mode)return;
+     const expected=wanted.find(w=>w.id===id&&w.page===page&&w.sourceSHA===H(doc.sections[page-1].units[ordinal].orig));if(!expected||mode!=='both'&&lane!==mode)return;
      const token=bindNativeParagraphPhysicalReading({doc,reading,body,current:()=>job.doc===doc&&job.sections.includes(body)});assert.ok(token);
      let input;
      if(id==='tel-oxs-sop'){
@@ -344,10 +353,10 @@ try{
      const byte=result.bytes[0];result.bytes[0]^=1;assert.equal(reviewedSingletonNativeCarrierCurrent(result),false);result.bytes[0]=byte;assert.equal(reviewedSingletonNativeCarrierCurrent(result),false);
     },onCommittedBatch:async ({doc,body,job,readings,mode:lane,page})=>{
      if(mode!=='both'&&lane!==mode)return;
-     const ready=wanted.filter(w=>w.id===id&&w.page===page&&w.ready);
+     const ready=wanted.filter(w=>w.id===id&&w.page===page&&w.ready),readyOrdinals=currentWantedOrdinals(ready,doc.sections[page-1]);
      if(ready.length<2)return;
      const inputs=[],tokens=[];
-     for(const reading of readings.filter(r=>ready.some(w=>w.ordinal===r.members[0].ordinal))){
+     for(const reading of readings.filter(r=>readyOrdinals.includes(r.members[0].ordinal))){
       const token=bindNativeParagraphPhysicalReading({doc,reading,body,current:()=>job.doc===doc&&job.sections.includes(body)});assert.ok(token);
       const pre=await prepareReviewedSingletonCarrierInput({token,doc,source,sourceSha:edition,open:browserSourceOpen,OPS});assert.ok(pre);inputs.push(pre);tokens.push(token);
      }
