@@ -146,14 +146,17 @@ export async function prepareOrdinaryReviewedUIVisual({doc,page,reading,placemen
      if(members.every(m=>m.cell)&&new Set(members.map(m=>m.cell.ordinal)).size===members.length)for(const m of members)claimed.add(m.cell.ordinal);
      if(regions.some(q=>!q||!inBox(q,W,H)||occupied.some(r=>overlap(q,r))||foreign.some(r=>overlap(q,r)))||members.some(m=>!m.cell||grouped.has(m.cell.ordinal))||new Set(members.map(m=>m.cell.ordinal)).size!==members.length||owner.cells.some(c=>!members.some(m=>m.cell===c)&&regions.some(q=>overlap(q,projectAsset(c.assetBox)??q)))){stage('legend-geometry-held');continue;}
      const isTitle=pin.kind==='title'||pin.kind==='value';
-     if(members.some(({pin:r,cell})=>isTitle?(!inside(r.sourceClearBox,cell.assetBox)||!pin.regions.some(q=>inside(r.sourceClearBox,q.assetBox))||(!inside(cell.assetBox,r.sourceClearBox)&&!currentBackingRole(proof.edition,page,owner,cell)?.topBoundary)):(!pin.regions.some(q=>inside(cell.assetBox,q.assetBox))||!pin.regions.some(q=>inside(r.swatchBox,q.assetBox))))){stage('legend-member-held');continue;}
+     if(members.some(({pin:r,cell})=>isTitle?(!inside(r.sourceClearBox,cell.assetBox)||!pin.regions.some(q=>inside(r.sourceClearBox,q.assetBox))||(!inside(cell.assetBox,r.sourceClearBox)&&!(r.bottomBoundary??r.topBoundary??currentBackingRole(proof.edition,page,owner,cell)?.topBoundary))):(!pin.regions.some(q=>inside(cell.assetBox,q.assetBox))||!pin.regions.some(q=>inside(r.swatchBox,q.assetBox))))){stage('legend-member-held');continue;}
      const verified=await Promise.all([...pin.regions.map(async r=>inBox(r.assetBox,owner.width,owner.height)&&await hash(cropRGBA(asset,owner.width,r.assetBox))===r.sha),...members.map(async({pin:r,cell})=>(isTitle||inBox(r.swatchBox,owner.width,owner.height)&&await hash(cropRGBA(asset,owner.width,r.swatchBox))===r.swatchSHA)&&await hash(cropRGBA(asset,owner.width,cell.assetBox))===cell.assetCropSHA)]);
      if(!live()||verified.some(v=>!v)){stage('legend-source-held');continue;}
      if(isTitle){
       const {cell,pin:r}=members[0],cb=cell.assetBox,cl=r.sourceClearBox;
       if(!eq(cb,cl)){
-       const edge=currentBackingRole(proof.edition,page,owner,cell)?.topBoundary,eb=edge?.assetBox,source=projectAsset(cb),clear=projectAsset(cl);
-       if(!eb||!source||!clear||eb[0]!==cb[0]||eb[2]!==cb[2]||eb[1]>cb[1]||eb[3]!==cl[1]||cl[0]!==cb[0]||cl[2]!==cb[2]||cl[3]!==cb[3]||await hash(cropRGBA(asset,owner.width,eb))!==edge.sha||clear[1]-source[1]<Math.ceil((eb[3]-cb[1])*(source[3]-source[1])/(cb[3]-cb[1]))||!live()){stage('legend-source-edge-held');continue;}
+       const bottom=!!r.bottomBoundary,edge=r.bottomBoundary??r.topBoundary??currentBackingRole(proof.edition,page,owner,cell)?.topBoundary,eb=edge?.assetBox,source=projectAsset(cb),clear=projectAsset(cl);
+       if(!eb||!source||!clear||!inBox(eb,owner.width,owner.height)||eb[0]!==cb[0]||eb[2]!==cb[2]||cl[0]!==cb[0]||cl[2]!==cb[2]||await hash(cropRGBA(asset,owner.width,eb))!==edge.sha||!live()){stage('legend-source-edge-held');continue;}
+       const n=Math.ceil((bottom?cb[3]-eb[1]:eb[3]-cb[1])*(source[3]-source[1])/(cb[3]-cb[1]));
+       const edgeBox=bottom?[source[0],source[3]-n,source[2],source[3]]:[source[0],source[1],source[2],source[1]+n];
+       if(n<=0||regions.some(q=>overlap(q,edgeBox))||(bottom?(eb[1]!==cl[3]||eb[3]<cb[3]||cl[1]!==cb[1]||source[3]-clear[3]<n):(eb[1]>cb[1]||eb[3]!==cl[1]||cl[3]!==cb[3]||clear[1]-source[1]<n))){stage('legend-source-edge-held');continue;}
       }
      }
      const stamps=regions.map(([x,y,r,b])=>({box:[x,y,r,b],source:original.getImageData(x,y,r-x,b-y),host:host.getImageData(x,y,r-x,b-y)}));
@@ -161,7 +164,9 @@ export async function prepareOrdinaryReviewedUIVisual({doc,page,reading,placemen
      if(!bg||stamps.some(t=>!eq(t.source.data,t.host.data))||!stamps.some(t=>t.source.data.some((v,i)=>i%4===0&&eq(t.source.data.subarray(i,i+4),bg)))){stage('legend-host-held');continue;}
      const measured=members.map(({pin:r,cell})=>{if(isTitle)return {ordinal:cell.ordinal,target:cell.target,phrases:r.targetPhrases};const q=projectAsset(r.swatchBox);return q&&{ordinal:cell.ordinal,target:cell.target,swatch:original.getImageData(q[0],q[1],q[2]-q[0],q[3]-q[1])};});
      if(measured.some(v=>!v)){stage('legend-member-held');continue;}
-     const plan=(isTitle?layoutReviewedUITitle:layoutReviewedUILegend)({regions,members:measured,createCanvas,font,backgroundRGB:pin.backgroundRGB,value:pin.kind==='value'});
+     const authoredInk=pin.inkRGB?rgba(pin.inkRGB):null;
+     if(pin.inkRGB&&(!authoredInk||!members.every(({cell})=>{const raw=cropRGBA(asset,owner.width,cell.assetBox);return raw.some((v,i)=>i%4===0&&eq(raw.subarray(i,i+4),authoredInk));}))){stage('legend-ink-held');continue;}
+     const plan=(isTitle?layoutReviewedUITitle:layoutReviewedUILegend)({regions,members:measured,createCanvas,font,backgroundRGB:pin.backgroundRGB,value:pin.kind==='value',align:pin.align,inkRGB:pin.inkRGB});
      if(!plan||!live()){stage('legend-fit-held');continue;}
      const [gx,gy,gr]=plan.bounds,gw=gr-gx;
      for(const t of stamps){const [x,y,r,b]=t.box,tgt=host.createImageData(r-x,b-y);tgt.data.set(cropRGBA(plan.image.data,gw,[x-gx,y-gy,r-gx,b-gy]));t.target=tgt;}

@@ -53,15 +53,17 @@ export function layoutReviewedUILegend({regions,members,createCanvas,font,backgr
 // A diagram title may wrap into a separately source-reviewed neighboring
 // blank corner of that same panel. Preserve the original divider and all
 // source graph pixels outside those two exact regions.
-export function layoutReviewedUITitle({regions,members,createCanvas,font,backgroundRGB,value=false}={}){
+export function layoutReviewedUITitle({regions,members,createCanvas,font,backgroundRGB,value=false,align,inkRGB}={}){
  let canvas;
  try{
   if(regions?.length!==(value?1:2)||members?.length!==1||!value&&overlap(...regions))return null;
+  if(inkRGB&&(!Array.isArray(inkRGB)||inkRGB.length!==3||inkRGB.some(v=>!Number.isInteger(v)||v<0||v>255)))return null;
+  const foreground=inkRGB?'rgb('+inkRGB.join(',')+')':'#141414';
   const [source,dest=source]=regions,[x,y,r,b]=[Math.min(source[0],dest[0]),Math.min(source[1],dest[1]),Math.max(source[2],dest[2]),Math.max(source[3],dest[3])],w=r-x,h=b-y;
   if(!Number.isSafeInteger(w*h*4)||w<=0||h<=0)return null;
   canvas=createCanvas(w,h);const g=canvas.getContext('2d',{willReadFrequently:true}),[member]=members,parts=member.phrases;
   if(!Array.isArray(parts)||!parts.length||parts.some(t=>typeof t!=='string'||!t)||parts.join('')!==member.target)return null;
-  g.textAlign='left';g.textBaseline='alphabetic';g.fillStyle='#141414';
+  g.textAlign='left';g.textBaseline='alphabetic';g.fillStyle=foreground;
   let plan;
   for(const size of geometryFitSizes(ih(dest),{preferred:Number.MIN_VALUE,coordinateExtent:Math.max(w,h)})){
    g.font='bold '+size+'px '+font;
@@ -72,14 +74,14 @@ export function layoutReviewedUITitle({regions,members,createCanvas,font,backgro
    const total=heights.reduce((a,b)=>a+b,0)+Math.ceil(size-heights[0]>0?size-heights[0]:0)*(lines.length-1);
    if(total>=ih(dest)||metrics.some(m=>m.actualBoundingBoxLeft+m.actualBoundingBoxRight>=iw(dest))||heights.some(v=>!(v>0)))continue;
    let yy=dest[1]+(ih(dest)-total)/2;const pos=[];
-   for(const [i,m] of metrics.entries()){pos.push([dest[0]+(value?0:(iw(dest)-m.actualBoundingBoxLeft-m.actualBoundingBoxRight)/2)+m.actualBoundingBoxLeft,yy+m.actualBoundingBoxAscent]);yy+=heights[i]+(lines.length>1?(total-heights.reduce((a,b)=>a+b,0))/(lines.length-1):0);}
+   for(const [i,m] of metrics.entries()){pos.push([dest[0]+(value&&align!=='center'?0:(iw(dest)-m.actualBoundingBoxLeft-m.actualBoundingBoxRight)/2)+m.actualBoundingBoxLeft,yy+m.actualBoundingBoxAscent]);yy+=heights[i]+(lines.length>1?(total-heights.reduce((a,b)=>a+b,0))/(lines.length-1):0);}
    g.clearRect(0,0,w,h);for(const [i,t]of lines.entries())g.fillText(t,pos[i][0]-x,pos[i][1]-y);
    let visible=false,clipped=false;const data=g.getImageData(0,0,w,h).data;
    for(let k=3;k<data.length;k+=4)if(data[k]){visible=true;const xx=x+(k-3)/4%w,yy=y+Math.floor((k-3)/4/w);if(xx<dest[0]||xx>=dest[2]||yy<dest[1]||yy>=dest[3])clipped=true;}
    if(visible&&!clipped){plan={size,lines,pos};break;}
   }
   if(!plan)return null;
-  g.clearRect(0,0,w,h);g.fillStyle='rgb('+backgroundRGB.join(',')+')';for(const q of regions)g.fillRect(q[0]-x,q[1]-y,iw(q),ih(q));g.fillStyle='#141414';g.font='bold '+plan.size+'px '+font;
+  g.clearRect(0,0,w,h);g.fillStyle='rgb('+backgroundRGB.join(',')+')';for(const q of regions)g.fillRect(q[0]-x,q[1]-y,iw(q),ih(q));g.fillStyle=foreground;g.font='bold '+plan.size+'px '+font;
   for(const [i,t]of plan.lines.entries())g.fillText(t,plan.pos[i][0]-x,plan.pos[i][1]-y);
   return {bounds:[x,y,r,b],regions:regions.map(q=>q.slice()),image:g.getImageData(0,0,w,h),rows:[{ordinal:member.ordinal,box:dest.slice()}],size:plan.size};
  }catch{return null;}finally{if(canvas)canvas.width=canvas.height=0;}
