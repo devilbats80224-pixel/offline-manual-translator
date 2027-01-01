@@ -126,7 +126,7 @@ export function mergeAdaptiveUnderlineStyles({source,target,plan,marks,shows,onR
 // Unknown translated emphasis uses that member's real base style, never
 // leaves the correct target English or invents a different foreground.
 import {projectNativeRunInCelsiusStyleRuns} from './native-run-in-celsius-source.mjs';
-import {readAdaptiveRecoveredAuthoredColorRoles,readAdaptiveUniformAuthoredColorRoles,readAdaptiveExactAuthoredColorRoles} from './native-adaptive-authored-font.mjs';
+import {readAdaptiveRecoveredAuthoredColorRoles,adaptiveRecoveredAuthoredRolesShareCurrent,readAdaptiveUniformAuthoredColorRoles,readAdaptiveExactAuthoredColorRoles} from './native-adaptive-authored-font.mjs';
 const recoveredInkPolicies=new WeakMap(),uniformInkPolicies=new WeakMap(),literalInkPolicies=new WeakMap();
 const inkRGB=s=>typeof s==='string'&&/^#[0-9a-f]{6}$/iu.test(s)?s.toLowerCase():null;
 export function readRecoveredAuthoredInkPolicy(token,target){
@@ -135,7 +135,17 @@ export function readRecoveredAuthoredInkPolicy(token,target){
  const uniform=uniformInkPolicies.get(token);
  if(uniform){if(uniform.target!==target)return null;try{uniform.valid=Boolean(uniform.valid&&!!readAdaptiveUniformAuthoredColorRoles(uniform.authoredProof)&&uniform.current()===true&&!!readAdaptiveUniformAuthoredColorRoles(uniform.authoredProof));return uniform.valid?uniform.data:null;}catch{uniform.valid=false;return null;}}
  const p=recoveredInkPolicies.get(token);if(!p||p.target!==target)return null;
- try{p.valid=Boolean(p.valid&&p.physical.current()===true&&!!readAdaptiveRecoveredAuthoredColorRoles(p.authoredProof,p.physical,p.targets)&&p.current()===true&&p.physical.current()===true&&!!readAdaptiveRecoveredAuthoredColorRoles(p.authoredProof,p.physical,p.targets));return p.valid?p.data:null;}catch{p.valid=false;return null;}
+ try{
+  // A genuine same-callback proof already executes this exact policy
+  // callback once, with full authored operator/owner validation before
+  // and after. Do not recursively execute the same source proof twice
+  // again; distinct callbacks keep the independent original fence.
+  if(!p.valid||p.physical.current()!==true){p.valid=false;return null;}
+  const sameCurrent=adaptiveRecoveredAuthoredRolesShareCurrent(p.authoredProof,p.physical,p.targets,p.current);
+  p.valid=Boolean(readAdaptiveRecoveredAuthoredColorRoles(p.authoredProof,p.physical,p.targets)&&
+   (sameCurrent||p.current()===true&&p.physical.current()===true&&readAdaptiveRecoveredAuthoredColorRoles(p.authoredProof,p.physical,p.targets)));
+  return p.valid?p.data:null;
+ }catch{p.valid=false;return null;}
 }
 // The whole ordinary owner has one genuinely authored foreground and
 // font trait role. No per-word guessed mapping or mixed-color flattening.

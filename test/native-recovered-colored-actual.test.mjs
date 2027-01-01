@@ -61,7 +61,7 @@ test('actual two authored colors keep complete source/target semantics and indep
  p.node.set(N('Contents'),ctx.register(ctx.flateStream(content)));
  const bytes=new Uint8Array(await d.save({useObjectStreams:false})),sourceSha=createHash('sha256').update(bytes).digest('hex'),doc={fileDigest:sourceSha,sections:[section]};
  const open=(data,extra={})=>getDocument({data:new Uint8Array(data),disableFontFace:false,fontExtraProperties:true,useSystemFonts:false,standardFontDataUrl:fileURLToPath(new URL('../node_modules/pdfjs-dist/standard_fonts/',import.meta.url)),verbosity:VerbosityLevel.ERRORS,...extra});
- const current=()=>true,task=open(bytes);
+ let exactCurrentCalls=0;const current=()=>{exactCurrentCalls++;return true;},task=open(bytes);
  try{
   const pg=await (await task.promise).getPage(1),raw=await pg.getTextContent(),list=await pg.getOperatorList(),annotations=await pg.getAnnotations({intent:'any'}),trace=captureBoundedNativeLogicalOmissionTranscript(pg,list,OPS);
   assert.ok(trace);assert.equal(trace.out.length,332);
@@ -81,6 +81,13 @@ test('actual two authored colors keep complete source/target semantics and indep
   const target=committed.join(' '),semantic=projectNativeRunInCelsiusStyleRuns(physical,sourceRunsByLine.flat());assert.ok(semantic);
   assert.equal(resolveAdaptiveParagraphStyles({source:physical.source,target,runs:semantic,approvedTargetCurrent:current,committedTarget:target}),null);
   const style=resolveRecoveredAdaptiveParagraphStyles({physical,authoredProof:authored,sourceRunsByLine,targets:committed,current});assert.ok(style);assert.equal(resolveRecoveredAdaptiveParagraphStyles({physical,authoredProof:authored,sourceRunsByLine:sourceRunsByLine.map((r,i)=>i?r:r.map(q=>({...q,ink:'#00ff00'}))),targets:committed,current}),null);const policy=readRecoveredAuthoredInkPolicy(style.token,target);assert.ok(policy);assert.equal(policy.palette.length,2);assert.ok(style.plan.styles.length);
+  // The actual generated PDF's authenticated authored proof and policy
+  // have identical source callback identity; each policy read now invokes
+  // that live source exactly once, retaining its full operator fences.
+  exactCurrentCalls=0;assert.equal(readRecoveredAuthoredInkPolicy(style.token,target),policy);assert.equal(exactCurrentCalls,1);
+  const separate=resolveRecoveredAdaptiveParagraphStyles({physical,authoredProof:authored,sourceRunsByLine,targets:committed,current:()=>current()});assert.ok(separate);
+  exactCurrentCalls=0;assert.ok(readRecoveredAuthoredInkPolicy(separate.token,target));assert.equal(exactCurrentCalls,3);
+
   const sourceProof={ownerRole:'native-run-in-celsius-complete-source',sourceSha,sourceShowGroups:selected,sourceShowHashes:hashes,sourceOperatorCount:list.fnArray.length,sourceShowOpCode:OPS.showText,sourceDisplayDependencyOpCode:OPS.dependency,sourceRasterOps:OPS,sourceUnderlineGroups:selected.map(()=>[]),protectedScopes:[]};
   let before,filter;try{
    before=await readRetainedAdaptiveAuthoredSourcePageAtScale(open,bytes,1,createCanvas,null,1,sourceProof,current);assert.ok(before);

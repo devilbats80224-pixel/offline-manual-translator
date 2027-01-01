@@ -94,6 +94,14 @@ export function readAdaptiveRecoveredAuthoredColorRoles(proof,physical,targets){
  if(!p||p.physical!==physical||!Array.isArray(targets)||!same(targets,p.targets))return null;
  try{p.valid=Boolean(p.valid&&p.fixed()&&p.live()&&p.fixed());return p.valid?p.rows:null;}catch{p.valid=false;return null;}
 }
+// In the strict recovered carrier the policy and independently authored
+// proof use the same original source-current callback. The private role
+// already brackets that callback with exact original operator/owner checks.
+// This predicate alone is not currentness or any authority.
+export function adaptiveRecoveredAuthoredRolesShareCurrent(proof,physical,targets,current){
+ const p=recoveredAuthoredColorRoles.get(proof);
+ return !!p&&p.physical===physical&&Array.isArray(targets)&&same(targets,p.targets)&&typeof current==='function'&&p.sourceCurrent===current;
+}
 // Uniform source color may only originate from the completed actual raw/SHOW
 // proof, with the exact selected line membership and sticky underlying lease.
 // It does not establish target semantics or paint authority.
@@ -619,7 +627,7 @@ export async function proveAdaptiveAuthoredShowFonts({source,sourceSha,pageNumbe
    if(groups.every(g=>g?.length===1)&&same(groups.flatMap(g=>g[0].map(i=>transcript.out[i].i)),chosen)&&targets.every(t=>typeof t==='string'&&t)){
     const rows=freeze(groups.map(g=>g[0].map(i=>{const role=roles.find(r=>r.index===transcript.out[i].i);return {text:role.text,ink:role.ink,bold:role.bold,italic:role.italic};})));
     const fixed=()=>physical.current()===true&&physical.members.every((n,i)=>section.units[n]===units[i]&&units[i].tr===targets[i])&&operatorCurrent();
-    if(fixed()&&live()&&fixed())recoveredAuthoredColorRoles.set(proof,{physical,targets:Object.freeze(targets.slice()),rows,fixed,live,valid:true});
+    if(fixed()&&live()&&fixed())recoveredAuthoredColorRoles.set(proof,{physical,targets:Object.freeze(targets.slice()),rows,fixed,live,sourceCurrent:current,valid:true});
    }
   }
   if(witness.soleOverprintModeResourceClosure&&retainOriginalMode===false&&retainTargetStamp&&authoredOriginalTargetsStamp(retainOriginalTargets)===retainTargetStamp){
