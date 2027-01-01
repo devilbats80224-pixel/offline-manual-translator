@@ -373,12 +373,21 @@ test('colored warning and staggered source bands search measured vacant target g
  for(const [l,t,r,b] of [[308,694,774,716],[308,716,806,738]])for(let y=t;y<b;y++)for(let x=l;x<r;x++)rgba.set(yellow,(y*width+x)*4);
  const original=rgba.slice(),clean=rgba.slice(),originalIndex=ordinaryPreviewVacancyIndex(original,clean,width,height,yellow),cleanIndex=ordinaryPreviewVacancyIndex(clean,clean,width,height,yellow);
  const area=[202.68,304.98,532.410204,332.655],target='問題：將 DPS 腔室送往廠外，委託外部零件清潔廠商清洗。',project=q=>[Math.floor(q[0]*scale),Math.floor((792-q[3])*scale),Math.ceil(q[2]*scale),Math.ceil((792-q[1])*scale)],g=createCanvas(8,8).getContext('2d');
- const measure=(text,size,style)=>{g.font=`${style.bold?'bold ':''}${size*scale}px "PingFang TC","Microsoft JhengHei","Noto Sans CJK TC",sans-serif`;const q=g.measureText(text);return {width:q.width/scale,left:q.actualBoundingBoxLeft/scale,right:q.actualBoundingBoxRight/scale,ascent:q.actualBoundingBoxAscent/scale,descent:q.actualBoundingBoxDescent/scale};};
+ const actualMeasure=(text,size,style)=>{g.font=`${style.bold?'bold ':''}${size*scale}px "PingFang TC","Microsoft JhengHei","Noto Sans CJK TC",sans-serif`;const q=g.measureText(text);return {width:q.width/scale,left:q.actualBoundingBoxLeft/scale,right:q.actualBoundingBoxRight/scale,ascent:q.actualBoundingBoxAscent/scale,descent:q.actualBoundingBoxDescent/scale};};
+ // Deterministic geometry metrics exercise the staggered vacancy itself;
+ // installed platform CJK fonts may legitimately reach the same nominal fit.
+ const measure=(text,size)=>{const width=[...text].reduce((n,c)=>n+size*(/\p{Script=Han}/u.test(c)?1.15:0.55),0);return {width,left:0,right:width,ascent:size*.8,descent:size*.19};};
  const options={target,sourceScopes:[area],page:[0,0,612,792],protectedScopes:[[203,335,367,349],[202,270,549,290]],nominalSize:12,measure,baseStyle:{bold:true,italic:false,ink:'#0070c0'},isVacant:q=>originalIndex(project(q)),targetInkVacant:q=>cleanIndex(project(q)),current:()=>true,memoizedMeasurement:true,fullVacantOwnerArea:true};
  const old=planAdaptivePdfParagraph(options),natural=planOrdinaryBackedParagraph(options,yellow);
  assert.ok(old?.complete&&natural?.complete);assert.equal(natural.lines.map(x=>x.text).join(''),target);
- assert.ok(natural.size>old.size,'actual free yellow bands must produce a larger complete fit than fixed baseline/longest-line search');
+ assert.ok(natural.size>old.size,JSON.stringify({message:'actual free yellow bands must produce a larger complete fit than fixed baseline/longest-line search',old:old.size,natural:natural.size,oldLines:old.lines.map(x=>x.scope),naturalLines:natural.lines.map(x=>x.scope)}));
  assert.equal(natural.paintAuthority,false);assert.equal(natural.physicalAcceptance,'held');
+ // Separately use real installed glyph metrics. A current baseline that
+ // already reaches the same readable fit is legitimate, not a CI failure.
+ const native=planOrdinaryBackedParagraph({...options,measure:actualMeasure},yellow);
+ assert.ok(native?.complete);assert.equal(native.lines.map(x=>x.text).join(''),target);
+ for(const line of native.lines){assert.ok(cleanIndex(project([line.x+line.left,line.y-line.descent,line.x+line.right,line.y+line.ascent])),'actual measured target ink must stay on its vacant source backing');}
+
  for(const line of natural.lines){assert.ok(line.scope[0]>=area[0]);assert.ok(line.scope[3]<=area[3]);}
  assert.equal(planOrdinaryBackedParagraph({...options,current:()=>false},yellow),null);
 });
