@@ -788,7 +788,7 @@ test('ordinary visual overlay cannot be reused as strict default or vice versa w
 test('real mounted body capability is read using captured export owner inside unbound compose, not dynamic this',async()=>{
  const scope=await import('../src/pdf-preview-scope.mjs'),{bindCommittedRenderFrame}=await import('../src/current-render-generation.mjs');
  const {readFile}=await import('node:fs/promises'),layout=await readFile(new URL('../src/layout.mjs',import.meta.url),'utf8');
- const start=layout.indexOf('async function compose(sourceDoc,directOriginalLease=null)'),end=layout.indexOf('if(singletonTrace)layout.push',start);
+ const start=layout.indexOf('async function compose(sourceDoc,directOriginalLease=null,atomicHostOriginalToken=null)'),end=layout.indexOf('if(singletonTrace)layout.push',start);
  assert.ok(start>=0&&end>start);
  const uses=[...layout.slice(start,end).matchAll(/readCurrentBodyOnlyPreview\(artworkControl\.nativePriorBodyPreview,\{doc:[^,]+,page:s\.p\}\)/gu)].map(r=>r[0]);
  assert.equal(uses.length,2,'both actual damaged and ordinary adaptive consumers');

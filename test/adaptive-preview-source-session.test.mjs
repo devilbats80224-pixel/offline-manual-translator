@@ -160,3 +160,25 @@ test('foreground ordinary source scope is held once for local, white and adaptiv
  const ordinary=run({ordinary:true,save:false,ledger:false}),a=ordinary.acquireOrdinaryAdaptiveSession(args);await ordinary.releaseOrdinaryAdaptiveSession(a);const b=ordinary.acquireOrdinaryAdaptiveSession(args);assert.equal(a,b);assert.equal(ordinary.argsFor(a).ordinaryVisual,true,'selected ordinary uses the same natural source scene as background');assert.deepEqual(ordinary.counts(),{created:1,closed:0});assert.equal(ordinary.acquireOrdinaryAdaptiveSession({...args,page:8}),null);assert.equal(ordinary.acquireOrdinaryAdaptiveSession({...args,source:{}}),null,'foreign source cannot reuse token');assert.equal(ordinary.shared(),a);
  for(const flags of [{save:true},{ledger:true}]){const isolated=run({background:false,...flags}),x=isolated.acquireOrdinaryAdaptiveSession(args);await isolated.releaseOrdinaryAdaptiveSession(x);const y=isolated.acquireOrdinaryAdaptiveSession(args);assert.notEqual(x,y);assert.deepEqual(isolated.counts(),{created:2,closed:1});}
 });
+
+test('actual synthetic SOP atomic host gets its distinct sealed original source only during current protected transaction',async()=>{
+ const {pdfAtomicHostOriginalSourceSession,readAtomicHostOriginalProof,readPdfDirectOriginalLease}=await import('../src/pdf-preview-session.mjs');
+ const {PDFDocument,StandardFonts}=await import('pdf-lib'),{getDocument,OPS,VerbosityLevel}=await import('pdfjs-dist/legacy/build/pdf.mjs');
+ const d=await PDFDocument.create(),p=d.addPage([300,240]),font=await d.embedFont(StandardFonts.Helvetica);p.drawText('Run button source.',{x:20,y:150,font,size:13});const source=await d.save(),edition=H(source),open=data=>getDocument({data,disableFontFace:false,fontExtraProperties:true,verbosity:VerbosityLevel.ERRORS});
+ // Before: custom host renderer had no exact direct source lease.
+ const old=pdfDirectSourceSession({open:()=>open(source.slice())});assert.equal(await old.withDocument((_doc,lease)=>lease),null);await old.close();
+ let opens=0,current=true,saved;const host=pdfAtomicHostOriginalSourceSession({sourceBytes:source,readEdition:()=>edition,openSource:data=>{opens++;return open(data);}});
+ try{
+  assert.equal(await host.withDocument(()=>false,()=>assert.fail('unproved host called')),null);
+  assert.equal(await host.withDocument(()=>current,async(pdf,token)=>{
+   saved=token;const proof=readAtomicHostOriginalProof(token,{doc:pdf,edition});assert.ok(proof);assert.equal(readPdfDirectOriginalLease(proof.lease,{source:proof.source,edition}),pdf);
+   assert.equal(readAtomicHostOriginalProof(token,{doc:{},edition}),null);assert.equal(readAtomicHostOriginalProof(token,{doc:pdf,edition:'f'.repeat(64)}),null);assert.equal(readAtomicHostOriginalProof({}, {doc:pdf,edition}),null);
+   const pg=await pdf.getPage(1),raw=await pg.getTextContent(),section=(await extractNativePdfPageText({pg,raw,view:pg.getViewport({scale:1}),p:1,OPS})).section,doc={sections:[section],fileDigest:edition};
+   const token2=createAdaptivePreviewSourceSession({doc,source:proof.source,page:1,edition,open,OPS,directLease:proof.lease,borrowedPage:pg,ordinaryVisual:true});assert.ok(token2);
+   const artifact=await acquireAdaptivePreviewSourcePage(token2,{doc,source:proof.source,page:1,edition});assert.ok(artifact?.current());assert.equal(artifact.page,pg);assert.equal(artifact.proofRows[0].sourceSHA,H(section.units[0].orig));assert.equal(await closeAdaptivePreviewSourceSession(token2),true);
+   current=false;assert.equal(readAtomicHostOriginalProof(token,{doc:pdf,edition}),null);current=true;assert.equal(readAtomicHostOriginalProof(token,{doc:pdf,edition}),null);return true;
+  }),null);
+  assert.equal(readAtomicHostOriginalProof(saved,{doc:{},edition}),null);assert.equal(opens,1);
+ }finally{await host.close();}
+ const bad=pdfAtomicHostOriginalSourceSession({sourceBytes:source,readEdition:()=> 'e'.repeat(64),openSource:()=>assert.fail('wrong source opened')});assert.equal(await bad.withDocument(()=>true,()=>assert.fail('wrong source painted')),null);await bad.close();
+});

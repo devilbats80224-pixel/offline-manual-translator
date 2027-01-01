@@ -152,3 +152,24 @@ export function pdfDirectSourceSession({open,sourceBytes=null,readEdition=null,o
   }
   return {withDocument,withDocumentShared,close};
 }
+
+// An authenticated native host is not an upload session. Use its own exact
+// original byte/parser lease during the proved atomic host transaction only.
+// A bare host renderer, missing source identity, or retired callback cannot
+// confer a source lease for ordinary preview or PDF Save.
+const atomicHostOriginalProofs=new WeakMap();
+export function readAtomicHostOriginalProof(token,{doc,edition}={}){
+ try{const r=atomicHostOriginalProofs.get(token);return r?.doc===doc&&r.edition===edition&&r.current()&&readPdfDirectOriginalLease(r.lease,{source:r.source,edition})===doc?Object.freeze({source:r.source,lease:r.lease,current:r.current}):null;}catch{return null;}
+}
+export function pdfAtomicHostOriginalSourceSession({sourceBytes,readEdition,openSource}={}){
+ if(!reviewedFixedBytes(sourceBytes)||typeof readEdition!=='function'||typeof openSource!=='function')return null;
+ const session=pdfDirectSourceSession({sourceBytes,readEdition,openSource,open(){throw Error('atomic-host-source-unqualified');}});
+ return Object.freeze({withDocument(current,paint){
+  if(typeof current!=='function'||typeof paint!=='function'||current()!==true)return Promise.resolve(null);
+  return session.withDocument(async(doc,lease)=>{
+   const edition=readEdition();let valid=true;const live=()=>{try{return valid=valid&&current()===true&&readEdition()===edition&&readPdfDirectOriginalLease(lease,{source:sourceBytes,edition})===doc;}catch{return valid=false;}};
+   if(!lease||!live())return null;const token=Object.freeze({});atomicHostOriginalProofs.set(token,{doc,edition,source:sourceBytes,lease,current:live});
+   try{const value=await paint(doc,token);return live()?value:null;}finally{valid=false;atomicHostOriginalProofs.delete(token);}
+  });
+ },close:session.close});
+}
