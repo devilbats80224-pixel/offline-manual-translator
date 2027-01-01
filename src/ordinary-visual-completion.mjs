@@ -1,3 +1,4 @@
+import {captureCompactBodyUnresolved} from './ordinary-reviewed-retained-group.mjs';
 import {sourceBoundReviewedOperationalContinuation} from './ordinary-reviewed-operational-continuation.mjs';
 import {isRetainedPhysicalStage} from './ordinary-source-stage-diagnostic.mjs';
 import {readRpsDiagramLiteralRole} from './rps-maintenance-body.mjs';
@@ -167,15 +168,16 @@ function ordinaryVisualBlockStatus(frame,body,image,nativeSection,terms=null,req
  // declaring one incomplete English fragment untranslated. Both actual
  // owners and the already source-bound reading must be present; this is
  // an additional accepted condition equivalence, not a target string gate.
+ const currentResolvedBody=captureCompactBodyUnresolved(body);
+ const ownerPresent=n=>!!coverage.matched.get(n)&&currentResolvedBody?.at(n)===false&&currentResolvedBody.current([n]);
  const reviewedSplitCompletion=(source,target,role)=>{
   const i=role.sourceOrdinal,lines=body?.lines,results=body?.result;
-  const ownerPresent=n=>!!coverage.matched.get(n)&&body.unresolved?.[n]===false;
   if(Number.isSafeInteger(i)&&lines?.[i]===source&&results?.[i]===target&&
      (sourceBoundReviewedOperationalContinuation(lines,results,i,ownerPresent)||sourceBoundReviewedOperationalContinuation(lines,results,i-1,ownerPresent)))return true;
   if(!Number.isSafeInteger(i)||!Array.isArray(lines)||lines[i]!==source||!Array.isArray(results)||results[i]!==target||
      !(/\bWhen complete it$/iu.test(source)&&/^will indicate\b/iu.test(lines[i+1]??'')||/\bcheck if\b[^.!?]*[.!?]\s*If$/iu.test(source)&&/^this step is working\b/iu.test(lines[i+1]??''))||
-     !coverage.matched.get(i)||!coverage.matched.get(i+1)||body.unresolved?.[i]||body.unresolved?.[i+1])return false;
-  return sourceBoundPublisherSplitReading(lines,results,i,n=>coverage.matched.has(n)&&!body.unresolved?.[n])&&conditionScreen(lines[i+1],results[i+1]);
+     !ownerPresent(i)||!ownerPresent(i+1))return false;
+  return sourceBoundPublisherSplitReading(lines,results,i,ownerPresent)&&conditionScreen(lines[i+1],results[i+1]);
  };
  // An unchanged English instruction is not a translation. Only the existing
  // exact printed role policy (or a reviewed standalone brand) may retain it.
@@ -183,7 +185,7 @@ function ordinaryVisualBlockStatus(frame,body,image,nativeSection,terms=null,req
  const readingHeld=(source,target,role={})=>{
   if(typeof source!=='string'||typeof target!=='string'||!visualNorm(target))return true;
   if(role.nativeSectionRef&&currentNativeRaisedCelsiusLiteral(source,role.nativeSectionRef,role.sourceOrdinal,role.nativePageLines)===target)return false;
-  if(Number.isSafeInteger(role.sourceOrdinal)&&body.lines[role.sourceOrdinal]===source&&body.result[role.sourceOrdinal]===target&&sourceBoundPublisherHardwareCaptionContinuation(body.lines,body.result,role.sourceOrdinal,n=>!!coverage.matched.get(n)&&!body.unresolved?.[n]))return false;
+  if(Number.isSafeInteger(role.sourceOrdinal)&&body.lines[role.sourceOrdinal]===source&&body.result[role.sourceOrdinal]===target&&sourceBoundPublisherHardwareCaptionContinuation(body.lines,body.result,role.sourceOrdinal,ownerPresent))return false;
   if(visualNorm(source)===visualNorm(target)){
    if(!/[A-Za-z]/u.test(source))return false;
    if(source.trim()!==target.trim())return true;

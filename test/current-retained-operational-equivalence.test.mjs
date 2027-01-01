@@ -51,3 +51,27 @@ test('seven actual approved literal variants avoid a redundant repaint; two Cham
  }
  const tel=body('tel-rie-pc',1),s=tel.lines[15],old='復機前不進行清潔：',target=projectRequiredTerminology(s,old,terms,{nativePageLines:tel.lines,retainHeldReading:true});assert.equal(target,'機台復機前切勿清潔：');assert.ok(conditionScreen(s,target));assert.equal(conditionScreen(s,target.replace('切勿','可以')),false);
 });
+
+test('actual reviewed KLA split reading accepts genuine compact resolved BODY only with both current matched owners',async()=>{
+ const {ordinaryVisualPageEvidence}=await import('../src/ordinary-visual-completion.mjs');
+ for(const [id,page,ordinal] of [['kla-tencor-utah',3,30],['kla-arizona-p15',4,29]]){
+  const prior=body(id,page),lines=prior.lines.slice(),result=prior.result.slice();
+  const compact={lines,result},dense={...compact,unresolved:Array(lines.length).fill(false)};
+  const rows=lines.map((source,rowId)=>({rowId,source,translation:result[rowId],boxes:[[0,rowId*12,10,rowId*12+10]]}));
+  const evidence=(body,selected=rows)=>ordinaryVisualPageEvidence(page,{page,current:()=>true,rows:selected,overflow:[],layout:[]},body,{lines:[],result:[]},0);
+  const isHeld=(b,r=rows)=>{const e=evidence(b,r);return e.bodyReadingHeld.includes(ordinal)||e.bodyUnresolved.includes(ordinal);};
+  assert.equal(isHeld(dense),false,id+' dense control');
+  assert.equal(isHeld(compact),false,id+' actual producer compact all-resolved');
+  const flags=dense.unresolved.slice();flags[ordinal+1]=true;
+  assert.equal(isHeld({...compact,unresolved:flags}),true);
+  assert.equal(isHeld({...compact,unresolved:undefined}),true);
+  assert.equal(isHeld(Object.assign(Object.create({unresolved:dense.unresolved}),compact)),true);
+  assert.equal(isHeld({...compact,unresolved:flags.slice(1)}),true);
+  const sparse=dense.unresolved.slice();delete sparse[ordinal+1];
+  assert.equal(isHeld({...compact,unresolved:sparse}),true);
+  const malformed=dense.unresolved.slice();malformed[ordinal+1]=0;
+  assert.equal(isHeld({...compact,unresolved:malformed}),true);
+  assert.equal(isHeld(compact,rows.filter(r=>r.rowId!==ordinal+1)),true);
+  assert.equal(isHeld(compact,rows.map(r=>r.rowId===ordinal+1?{...r,translation:'無關'}:r)),true);
+ }
+});

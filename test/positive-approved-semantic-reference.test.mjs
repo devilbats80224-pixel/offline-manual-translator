@@ -72,3 +72,17 @@ test('actual current rotated canonical source replaces malformed aliases without
  }
  assert.equal(canonical.size,9);assert.equal(scopes.size,15);assert.equal(rotated.retiredPairs.length,10);assert.equal(rotated.retiredPairs.flatMap(r=>r.heldOrigins).length,3);for(const r of rotated.retiredPairs){assert.ok(!pack.pairs.some(p=>p.sourceSHA===r.sourceSHA&&p.targetSHA===r.targetSHA));for(const o of r.heldOrigins)assert.equal(readAcceptedPageAssociation({...o,source:r.oldSource}),null);}
 });
+
+import currentRevision from '../src/current-qualified-semantic-revision-custody.json' with {type:'json'};
+import {verifyQualifiedSemanticRevision,installQualifiedSemanticRevision} from '../scripts/install-current-qualified-semantic-revision.mjs';
+test('four independently qualified current complete source members replace sole old contexts, without repaint authority or duplicate known header',()=>{
+ const H=x=>createHash('sha256').update(x).digest('hex');assert.equal(currentRevision.proofs.length,4);
+ for(const q of currentRevision.proofs){
+  assert.ok(verifyQualifiedSemanticRevision(q));assert.ok(!pack.pairs.some(p=>p.sourceSHA===q.sourceSHA&&p.targetSHA===q.retired.targetSHA));const a=readAcceptedPageAssociation(q),b=readPositiveApprovedSense(q.source,q),c=readPositiveApprovedSense(q.source);
+  assert.equal(a?.translation,q.target);assert.equal(a?.evidenceSHA,q.evidenceSHA);assert.equal(b?.translation,q.target);assert.equal(c?.translation,q.target);assert.equal(a?.paintAuthority,false);assert.equal(a?.saveAuthority,false);
+  for(const delta of [{source:q.source+' extra'},{target:q.target+'錯'},{ordinal:q.ordinal+1},{page:q.page+1},{saveAuthority:true},{placement:{...q.placement,translation:q.retired.translation}}]){
+   const {evidenceSHA,...candidate}={...q,...delta};assert.equal(verifyQualifiedSemanticRevision({...candidate,evidenceSHA:H(JSON.stringify(candidate))}),false);
+  }
+ }
+ const header="PM PROCEDURE USING FOAMTEC'S PM KIT (CONT’D):",first=currentRevision.proofs[0];assert.equal(readAcceptedPageAssociation({edition:first.edition,page:first.page,kind:'body',source:header})?.translation,'使用豐美國際保養套件的保養程序（續）：');
+});
