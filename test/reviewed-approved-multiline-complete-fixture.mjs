@@ -13,6 +13,7 @@ import {bundledApprovedCompletePins,approvedCompleteMultilineProof,approvedCompl
 import {prepareContextBatchPage,contextBatchDraft} from '../src/reviewed-pair-app-bridge.mjs';
 import {beginReviewedPairCommit} from '../src/reviewed-pair-index.mjs';
 import {parseGlossary,renderText} from '../src/core.mjs';
+import {readPositiveApprovedSense} from '../src/reviewed-accepted-page-associations.mjs';
 import {defaultTerms} from '../src/glossary.mjs';
 import {detectDocumentProfile} from '../src/document-profile.mjs';
 import {detectAutomaticMemoryScopeForDocument} from '../src/automatic-translation-memory.mjs';
@@ -25,6 +26,13 @@ import {captureImageCoverageContext} from '../src/upload-coverage.mjs';
 import {sealTranslationAssociationPage,readTranslationAssociationEvidence,liveWholeHistoryEvidenceCurrent,translationAssociationProposalCurrent} from '../src/translation-time-association.mjs';
 import {makeDocumentHistory} from '../src/document-history.mjs';
 const H=x=>createHash('sha256').update(x).digest('hex'),J=x=>H(JSON.stringify(x));
+// A positive source-only wording can avoid inference, but it is not the
+// original independently approved native occurrence. The latter must still
+// reprove exact source/context/target and its own durable receipt below.
+async function assertCurrentSourceOnlyBeforeOccurrence(source,terms,context,provider){
+ const candidate=readPositiveApprovedSense(source);assert.equal(candidate?.status,'approved-sense');assert.equal(candidate.scope,'unique-approved-technical-sense');assert.equal(candidate.sourceOnly,true);assert.equal(candidate.automaticStore,false);assert.equal(candidate.paintAuthority,false);assert.equal(candidate.saveAuthority,false);
+ const draft=await renderText(source,terms,provider,context);assert.equal(H(draft.text),candidate.targetSHA);assert.equal(draft.sourceOnlyCandidate,true);assert.equal(draft.positiveApprovedSense,candidate.scope);assert.equal(draft.review,true);assert.equal(draft.verifiedProcedure,false);assert.equal(Boolean(draft.untranslated||draft.issue),false);
+}
 export async function verifyUnityApprovedMultilineCompleteFixture(root,{appSource}={}){
  const manifest=await readFile(path.join(root,'manifest.json'));assert.equal(H(manifest),'18712042fed9d8f5d6cf903f365b2892f6be934f14910747b55de0e0e0e498a5');
  const all=bundledApprovedCompletePins.filter(approvedCompleteMultilineProof);assert.equal(all.length,4);const pin=all.find(r=>r.sourceSHA==='2962b7334a56a5208c7ca2ee5142319537fff3fa1018d5dfb670e0da78911781'),proof=approvedCompleteMultilineProof(pin);assert.ok(pin&&proof);
@@ -54,7 +62,7 @@ export async function verifyUnityApprovedMultilineCompleteFixture(root,{appSourc
 
   const profile=detectDocumentProfile(sections),scope=detectAutomaticMemoryScopeForDocument(doc,profile),defaults=parseGlossary(defaultTerms(profile)),catalogue=applyCatalogFacts(deriveConsumableTerms(sections),sections,[]),resolved=resolveScopedLexicalTerms({defaults,current:defaults,catalogue,reviewed:reviewedCorpusTerms(sections,pin.edition),reviewedAuthoritative:!!verifiedPublicSource(pin.edition)}),terms=resolved.terms;
   const context={maintenanceContext:true,documentMaintenanceContext:true,nativePageLines:section.units.map(x=>x.orig),nativeDocumentLines:sections.slice(0,2).flatMap(s=>s.units.map(x=>x.orig)),documentDigest:pin.edition,sourcePage:p,sourceOrdinal:pin.ordinal-1,documentScope:scope,nativeDocumentRef:doc,nativeSectionRef:section,nativePageUnits:section.units};
-  let priorProviderBoundary=0;const sentinel=Error('closed provider boundary');await assert.rejects(renderText(u.orig,terms,()=>{priorProviderBoundary++;throw sentinel;},context),e=>e===sentinel);assert.equal(priorProviderBoundary,1);
+  let priorProviderBoundary=0;const sentinel=Error('closed provider boundary');await assertCurrentSourceOnlyBeforeOccurrence(u.orig,terms,context,()=>{priorProviderBoundary++;throw sentinel;});assert.equal(priorProviderBoundary,0);
   const index=await bundledReviewedPairIndex(),args={doc,units:[u],terms,context,current:()=>true,overridden:v=>Boolean(catalogConflict(v.orig,catalogue)??scopedLexicalConflict(v.orig,resolved))};
   const prepare=()=>prepareContextBatchPage(index,args),receipt=(await prepare()).get(u);
   assert.ok(receipt?.current());assert.equal(H(receipt.text),pin.targetSHA);assert.equal(receipt.contextSHA,pin.contextSHA);assert.equal(receipt.automaticStore,false);
@@ -69,7 +77,7 @@ export async function verifyUnityApprovedMultilineCompleteFixture(root,{appSourc
   const hit=(await prepare()).get(u);assert.ok(hit?.current());const entries=sections.map(s=>({label:s.label,lines:s.units.map(v=>v.orig),result:s.units.map(v=>v.orig)})),entry=entries[p-1];entry.result[pin.ordinal-1]=hit.text;
   const revision=['whole verified terms'],token=captureImageCoverageContext(doc,p,revision),associationRows=[];
   const a=app.indexOf('          const pairCommit=associationToken'),b=app.indexOf('          if(draft.sourceFilenameFooter)',a),c=app.indexOf('           const committedPair=disposition==='),d=app.indexOf('\n          }',c);assert.ok(a>0&&b>a&&c>b&&d>c);
-  const commitPair=new Function('associationToken','syntheticPublic','reviewedPairReceipt','associationDoc','u','a','evidence','beginReviewedPairCommit','placed','associationRows','disposition','reviewedConflictAssociation','beginReviewedConflictAssociationCommit','const priorSeedReceipt=null;'+app.slice(a,b)+'if(placed){u.put(a.text);pairPlaced=true;}'+app.slice(c,d));
+  const commitPair=new Function('associationToken','syntheticPublic','reviewedPairReceipt','associationDoc','u','a','evidence','beginReviewedPairCommit','placed','associationRows','disposition','reviewedConflictAssociation','beginReviewedConflictAssociationCommit','immediateOwnerReceipt','const priorSeedReceipt=null;'+app.slice(a,b)+'if(placed){u.put(a.text);pairPlaced=true;}'+app.slice(c,d));
   let policy=true;
   commitPair(token,false,hit,doc,u,contextBatchDraft(hit,u).a,{association:{pairCommitCurrent:()=>policy}},beginReviewedPairCommit,false,associationRows,'existing-reviewed-context');
   assert.ok(associationRows[0]?.proofCurrent());assert.ok(!u.tr);
@@ -108,14 +116,14 @@ async function verifyAmatApprovedMultilineCompleteFixture(root,{appSource}={}){
   const legacy=readNativeSeedLegacyOwnerMap(section);assert.ok(legacy?.current());assert.notEqual(await contextualPageDigest(section),approvedCompletePageSHA(pins[0]));assert.equal(await contextualPageDigest(legacy.legacy),approvedCompletePageSHA(pins[0]));for(const pin of pins)assert.deepEqual(legacy.map([pin.ordinal-1]),[pin.ordinal-1]);
   const units=pins.map(pin=>section.units[pin.ordinal-1]),context={maintenanceContext:true,documentMaintenanceContext:true,nativePageLines:section.units.map(x=>x.orig),nativeDocumentLines:sections.slice(0,2).flatMap(s=>s.units.map(x=>x.orig)),documentDigest:edition,sourcePage:p,documentScope:scope,nativeDocumentRef:doc,nativeSectionRef:section,nativePageUnits:section.units};
   let priorProviderBoundary=0;const sentinel=Error('closed provider boundary');
-  for(const [i,pin] of pins.entries()){const u=units[i];assert.equal(H(u.orig),pin.sourceSHA);assert.equal(J(original),pin.sourceNativeSHA);assert.equal(geometry,pin.sourceGeometrySHA);assert.equal(exactSourceAnchor(original,u.orig),[null,'c3acfa35df1f72ce8e2dbdf8e2a5fab4be43f83c3065659495b71427ead43289','b4c1e5a534efcf527e31bb1bee9619a8bfb0f7c8305a7d099732a17bd68e9616'][i]);assert.equal(nativeOwnedMultilineAnchorForDocument(doc,p,pin.ordinal-1),pin.nativeAnchorSHA);assert.equal(u.boxes.length,2);await assert.rejects(renderText(u.orig,terms,()=>{priorProviderBoundary++;throw sentinel;},{...context,sourceOrdinal:pin.ordinal-1}),e=>e===sentinel);}
+  for(const [i,pin] of pins.entries()){const u=units[i];assert.equal(H(u.orig),pin.sourceSHA);assert.equal(J(original),pin.sourceNativeSHA);assert.equal(geometry,pin.sourceGeometrySHA);assert.equal(exactSourceAnchor(original,u.orig),[null,'c3acfa35df1f72ce8e2dbdf8e2a5fab4be43f83c3065659495b71427ead43289','b4c1e5a534efcf527e31bb1bee9619a8bfb0f7c8305a7d099732a17bd68e9616'][i]);assert.equal(nativeOwnedMultilineAnchorForDocument(doc,p,pin.ordinal-1),pin.nativeAnchorSHA);assert.equal(u.boxes.length,2);await assertCurrentSourceOnlyBeforeOccurrence(u.orig,terms,{...context,sourceOrdinal:pin.ordinal-1},()=>{priorProviderBoundary++;throw sentinel;});}
   const index=await bundledReviewedPairIndex(),args={doc,units,terms,context,current:()=>true,overridden:v=>Boolean(catalogConflict(v.orig,catalogue)??scopedLexicalConflict(v.orig,resolved))},prepare=()=>prepareContextBatchPage(index,args),hits=await prepare();
   const app=appSource??await readFile(new URL('../src/app.mjs',import.meta.url),'utf8'),start=app.indexOf('const batchDraft=(u,canonical=null)=>'),end=app.indexOf('const syntheticRows=',start),fallbackStart=app.indexOf('if(!abrasiveBath&&!nativeObjective&&remembered===null&&!lexicalLabel&&builtinText===null&&autoHit===null&&!controlledDraft&&!panelLabel){'),fallbackEnd=app.indexOf('let a=abrasiveBath',fallbackStart);
   assert.ok(start>=0&&end>start&&fallbackStart>=0&&fallbackEnd>fallbackStart);
   const invoke=new Function('batchReadings','batchOverridden','contextBatchDraft','u','provider','const abrasiveBath=null,nativeObjective=null,remembered=null,lexicalLabel=null,builtinText=null,autoHit=null,controlledDraft=null,panelLabel=null;'+app.slice(start,end)+app.slice(fallbackStart,fallbackEnd)+'return provider();');
   let provider=0,ordinary=0,sop=0;
   for(const [i,pin] of pins.entries()){const u=units[i],receipt=hits.get(u);assert.ok(receipt?.current(),'AMAT actual approved multiline receipt missing: page '+pin.page+' source ordinal '+pin.ordinal);assert.equal(H(receipt.text),pin.targetSHA);assert.equal(receipt.contextSHA,pin.contextSHA);for(const mode of ['ordinary','sop']){const r=invoke(hits,()=>false,contextBatchDraft,u,()=>{provider++;throw Error('no provider');});assert.equal(H(r.a.text),pin.targetSHA);assert.equal(Boolean(r.a.untranslated),false);assert.equal(r.a.verifiedProcedure,false);if(mode==='ordinary')ordinary++;else sop++;}}
-  assert.equal(priorProviderBoundary,3);assert.equal(provider,0);assert.equal((await prepareContextBatchPage(index,{...args,overridden:()=>true})).size,0);
+  assert.equal(priorProviderBoundary,0);assert.equal(provider,0);assert.equal((await prepareContextBatchPage(index,{...args,overridden:()=>true})).size,0);
   // Same-value explicit user glossary intent observes and revokes all three
   // exact approved current meanings; a fresh unchanged proof is required.
   terms.userKeys.add('chamber');assert.ok(units.every(u=>!hits.get(u).current()));terms.userKeys.delete('chamber');assert.ok(units.every(u=>!hits.get(u).current()));
@@ -123,7 +131,7 @@ async function verifyAmatApprovedMultilineCompleteFixture(root,{appSource}={}){
   const fresh=await prepare();assert.equal(fresh.size,3);
   const entries=sections.map(s=>({label:s.label,lines:s.units.map(u=>u.orig),result:s.units.map(u=>u.orig)})),entry=entries[p-1],revision=['AMAT three exact approved units'],token=captureImageCoverageContext(doc,p,revision),associationRows=[];
   const a=app.indexOf('          const pairCommit=associationToken'),b=app.indexOf('          if(draft.sourceFilenameFooter)',a),c=app.indexOf('           const committedPair=disposition==='),d=app.indexOf('\n          }',c);assert.ok(a>0&&b>a&&c>b&&d>c);
-  const commitPair=new Function('associationToken','syntheticPublic','reviewedPairReceipt','associationDoc','u','a','evidence','beginReviewedPairCommit','placed','associationRows','disposition','reviewedConflictAssociation','beginReviewedConflictAssociationCommit','const priorSeedReceipt=null;'+app.slice(a,b)+'if(placed){u.put(a.text);pairPlaced=true;}'+app.slice(c,d));
+  const commitPair=new Function('associationToken','syntheticPublic','reviewedPairReceipt','associationDoc','u','a','evidence','beginReviewedPairCommit','placed','associationRows','disposition','reviewedConflictAssociation','beginReviewedConflictAssociationCommit','immediateOwnerReceipt','const priorSeedReceipt=null;'+app.slice(a,b)+'if(placed){u.put(a.text);pairPlaced=true;}'+app.slice(c,d));
   let policy=true;
   for(const [i,pin] of pins.entries()){const u=units[i],hit=fresh.get(u);assert.ok(hit?.current());entry.result[pin.ordinal-1]=hit.text;commitPair(token,false,hit,doc,u,contextBatchDraft(hit,u).a,{association:{pairCommitCurrent:()=>policy}},beginReviewedPairCommit,false,associationRows,'existing-reviewed-context');assert.ok(associationRows.at(-1).proofCurrent());assert.equal(u.tr,null);}
   const rows=section.units.map(u=>associationRows.find(r=>r.unit===u)??Object.freeze({unit:u,source:u.orig,target:u.orig,disposition:'untranslated'}));
