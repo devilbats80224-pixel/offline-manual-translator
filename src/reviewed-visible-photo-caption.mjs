@@ -17,6 +17,12 @@ const H=async b=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',
 const pixels=(g,q)=>g.getImageData(q[0],q[1],q[2]-q[0],q[3]-q[1]);
 const project=(q,v)=>{const a=v.convertToViewportPoint(q[0],q[3]),b=v.convertToViewportPoint(q[2],q[1]);return [Math.floor(a[0]),Math.floor(a[1]),Math.ceil(b[0]),Math.ceil(b[1])];};
 export const hasReviewedVisiblePhotoCaption=(sourceEdition,page)=>sourceEdition===edition&&records.some(r=>r.page===page);
+// Exact independent photographed label, not the native overlaid body captions.
+// Source reading only; the existing renderer independently proves anchor pixels.
+export function readReviewedVisiblePhotoGraphicSource(sourceEdition,page){
+ const r=sourceEdition===edition?records.find(x=>x.page===page&&x.members.length===0&&Array.isArray(x.raster)):null;
+ return r?Object.freeze({source:r.source,target:r.target,raster:Object.freeze(r.raster.slice()),anchorSHA:r.anchorSHA,sourceOnly:true,paintAuthority:false,saveAuthority:false}):null;
+}
 export async function prepareReviewedVisiblePhotoCaption({source,doc,section,page,list,raw,OPS,viewport,before,host,createCanvas,annotations=[],current,blocked=()=>false}={}){
  try{
   const r=records.find(x=>x.page===page.pageNumber);if(!r||doc.fileDigest!==edition||doc.sections[section.p-1]!==section||section.p!==r.page||!(source instanceof Uint8Array)||await H(source)!==edition||!current()||page.rotate!==0||before.width!==928||before.height!==1200||host.canvas.width!==928||host.canvas.height!==1200||before===host.canvas||!same(page.getViewport({scale:viewport.scale}).transform,viewport.transform))return null;

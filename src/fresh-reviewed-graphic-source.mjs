@@ -18,6 +18,7 @@ import packs from './public-draft-result-pack.json' with {type:'json'};
 import {readRetainedOxsCombinedPage} from './retained-oxs-combined-archive.mjs';
 import {readRetainedSearchablePage} from './retained-searchable-archive.mjs';
 import {hasReviewedVectorWordmark} from './reviewed-vector-wordmark-caption.mjs';
+import {readReviewedVisiblePhotoGraphicSource} from './reviewed-visible-photo-caption.mjs';
 const sha=x=>typeof x==='string'&&/^[a-f0-9]{64}$/u.test(x),same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 const near=(a,b)=>Array.isArray(a)&&Array.isArray(b)&&a.length===4&&b.length===4&&a.every((v,i)=>Number.isFinite(v)&&Number.isFinite(b[i])&&Math.abs(v-b[i])<=.0001);
 const sourceEntries=[...a1.entries,...a2.entries,...a3.entries],legacyEntries=catalogue.legacyWordmarkFullSourceReviews??[];
@@ -26,16 +27,29 @@ const wordmarkRows=[['Foamtec International','豐美國際'],['Wilshire Contamin
 function retainedVectorSource(edition,page){
  if(!hasReviewedVectorWordmark(edition,page))return null;
  const pack=packs.find(p=>p.rawSHA===edition),c=catalogue.pages.find(p=>p.edition===edition&&p.page===page);
- if(!pack||!c||c.sourceOnly!==true||c.rotation!==0||c.unmatched!==0||c.unknown!==1||c.observedCount!==c.sourceOwners?.length||c.negativeObserved!==c.sourceOwners.length)return null;
+ if(!pack||!c||c.sourceOnly!==true||c.rotation!==0||c.unmatched!==0||c.unknown!==1||c.observedCount!==c.sourceOwners?.length||!Number.isSafeInteger(c.negativeObserved))return null;
  const proof=readRetainedOxsCombinedPage(pack,page)??readRetainedSearchablePage(pack,page),r=proof?.record,im=proof?.images,photos=r?.photos,graphics=r?.imageRows??r?.graphics;
- if(!Array.isArray(photos)||photos.length!==c.sourceOwners.length||!photos.length||!same(graphics?.map(v=>[v.source,v.target]),wordmarkRows)||!same(im?.lines,wordmarkRows.map(v=>v[0]))||!same(im?.result,wordmarkRows.map(v=>v[1]))||im.unresolved.some(Boolean)||im.imageReview?.images!==photos.length||im.imageReview.graphicSourceUnknown!==0||im.imageReview.uncertain!==0||im.imageReview.untranslated!==0)return null;
+ const caption=readReviewedVisiblePhotoGraphicSource(edition,page),observed=c.sourceOwners.filter(o=>o.state==='observed-text'),overlapOwners=c.sourceOwners.filter(o=>o.state==='actual-overlap-reading'),rows=caption?[...wordmarkRows,[caption.source,caption.target]]:wordmarkRows;
+ if(c.negativeObserved!==c.sourceOwners.length-observed.length||observed.length!==(caption?1:0)||caption&&(!sha(caption.anchorSHA)||!near(observed[0].box,caption.raster)))return null;
+ const overlap=(a,b)=>a[0]<b[2]&&b[0]<a[2]&&a[1]<b[3]&&b[1]<a[3],unitBox=b=>[b.x,b.y-b.h*.22,b.x+b.w,b.y+b.h*.88],native=pack.nativeSkeleton?.[page-1],overlapClaims=[];
+ // An overlapped reading is not a second photographed label: exact original
+ // roster and independent full archive must bind one unique native text owner.
+ for(const o of overlapOwners){
+  const candidates=native?.units?.flatMap((u,i)=>u.boxes?.some(b=>overlap(unitBox(b),o.box))?[{u,i}]:[])??[];
+  if(candidates.length!==1)return null;
+  const {u,i}=candidates[0],linked=proof?.rows?.filter(r=>r.memberOrdinals?.includes(i)&&r.source===u.orig);
+  if(!linked||linked.length!==1||typeof linked[0].translation!=='string'||!linked[0].translation.trim()||overlapClaims.some(x=>x.ordinal===i))return null;
+  overlapClaims.push({ordinal:i,source:u.orig,boxes:u.boxes.map(unitBox)});
+ }
+ const nativeOverlapCurrent=section=>overlapClaims.every(x=>{const u=section?.units?.[x.ordinal];return u?.orig===x.source&&u.text===x.source&&same(u.boxes?.map(unitBox),x.boxes);});
+ if(!Array.isArray(photos)||photos.length!==c.sourceOwners.length||!photos.length||!same(graphics?.map(v=>[v.source,v.target]),rows)||!same(im?.lines,rows.map(v=>v[0]))||!same(im?.result,rows.map(v=>v[1]))||im.unresolved.some(Boolean)||im.imageReview?.images!==photos.length||im.imageReview.graphicSourceUnknown!==0||im.imageReview.uncertain!==0||im.imageReview.untranslated!==0)return null;
  // Source photo geometry is independently preserved in the pinned archive;
  // the old frame itself is not used. Exact edition plus a one-to-one source
  // roster must agree with every current original raster owner.
  const view=pack.nativeSkeleton?.[page-1]?.view,used=new Set();
  if(!Array.isArray(view?.viewBox)||view.viewBox.length!==4||view.viewBox[0]!==0||view.viewBox[1]!==0||!Number.isFinite(view.height)||view.height<=0||!Number.isFinite(view.width)||view.width<=0||!same(view.viewBox,[0,0,view.width,view.height])||view.rotation!==0)return null;
  for(const o of c.sourceOwners){
-  if(o.state!=='negative-unverified'||!/^rgba:\d+x\d+:[a-f0-9]{64}$/u.test(o.key)||!Array.isArray(o.box)||!o.box.every(Number.isFinite))return null;
+  if(!['negative-unverified','actual-overlap-reading','observed-text'].includes(o.state)||!/^rgba:\d+x\d+:[a-f0-9]{64}$/u.test(o.key)||!Array.isArray(o.box)||!o.box.every(Number.isFinite))return null;
   const expected=[o.box[0],view.height-o.box[3],o.box[2],view.height-o.box[1]];
   const matches=photos.map((p,i)=>({p,i})).filter(({p,i})=>!used.has(i)&&(
    Array.isArray(p.sourceBox)?near(p.sourceBox,expected):
@@ -43,7 +57,7 @@ function retainedVectorSource(edition,page){
   ));
   if(matches.length!==1)return null;used.add(matches[0].i);
  }
- return {c,pack};
+ return {c,pack,rows,nativeOverlapCurrent};
 }
 export const hasFreshReviewedGraphicSourcePage=(edition,page)=>sourceNoteKeys.has(edition+':'+page)||hasCurrentPhotoSourceDispositionPage(edition,page)||!!retainedVectorSource(edition,page);
 const sourceNotes=new WeakMap();
@@ -117,15 +131,15 @@ export function readFreshReviewedGraphicSource({doc,page,bytes,current,overridde
   }
   const vector=retainedVectorSource(edition,page);
   if(vector){
-   const owners=vector.c.sourceOwners,raster=doc.rasterAt?.(page),named=doc.namedRasterOwnersAt?.(page),rows=wordmarkRows.map(([source,target])=>({source,target,literal:false}));
-   if(vector.pack.rawBytes!==bytes||vector.pack.pages!==sections.length||inventory.rasterCount!==owners.length||!Array.isArray(raster)||!Array.isArray(named)||raster.length!==owners.length||named.length!==owners.length||rows.some(r=>overridden(r.source)))return null;
+   const owners=vector.c.sourceOwners,raster=doc.rasterAt?.(page),named=doc.namedRasterOwnersAt?.(page),rows=vector.rows.map(([source,target])=>({source,target,literal:false}));
+   if(!vector.nativeOverlapCurrent(native)||vector.pack.rawBytes!==bytes||vector.pack.pages!==sections.length||inventory.rasterCount!==owners.length||!Array.isArray(raster)||!Array.isArray(named)||raster.length!==owners.length||named.length!==owners.length||rows.some(r=>overridden(r.source)))return null;
    const used=new Set(),boxes=new Set();
    for(const o of owners){
     const [,w,h]=o.key.match(/^rgba:(\d+)x(\d+):/u),i=named.findIndex((n,i)=>!used.has(i)&&n.operatorIndex===o.operatorIndex&&n.width===+w&&n.height===+h&&near(n.anchor,o.box)),b=raster.findIndex((q,i)=>!boxes.has(i)&&near(q,o.box));
     if(i<0||b<0)return null;used.add(i);boxes.add(b);
    }
    const section=noteSection(page,owners.length,rows),ownerStamp=JSON.stringify([raster,named,inventory]),stamp=JSON.stringify(section);let valid=true;
-   const live=()=>{try{return valid=valid&&stable()&&doc.rasterAt(page)===raster&&doc.namedRasterOwnersAt(page)===named&&JSON.stringify([raster,named,inventory])===ownerStamp&&JSON.stringify(section)===stamp&&rows.every(r=>!overridden(r.source));}catch{return valid=false;}};
+   const live=()=>{try{return valid=valid&&stable()&&vector.nativeOverlapCurrent(native)&&doc.rasterAt(page)===raster&&doc.namedRasterOwnersAt(page)===named&&JSON.stringify([raster,named,inventory])===ownerStamp&&JSON.stringify(section)===stamp&&rows.every(r=>!overridden(r.source));}catch{return valid=false;}};
    if(!live())return null;
    sourceNotes.set(section,{doc,page,edition,revisionPin,groups:Object.freeze([]),rows:Object.freeze(rows.map(Object.freeze)),reviewedCount:owners.length,live});
    return Object.freeze({section,current:live,sourceOnly:true,paintAuthority:false,saveAuthority:false,automaticStore:false});

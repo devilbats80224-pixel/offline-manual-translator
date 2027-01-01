@@ -147,3 +147,14 @@ test('exact retained original photo census and vector wordmark source are readab
   named[0].anchor[0]++;assert.equal(result.current(),false);assert.equal(fresh.readFreshReviewedGraphicSource(req),null);
  }
 });
+test('exact source photograph occluded warning and native-overlap photo owners no longer use independent stale OCR',()=>{
+ const p=packs.find(x=>x.id==='foamtec-14');
+ for(const page of [4,5]){
+  const c=catalogue.pages.find(x=>x.edition===p.rawSHA&&x.page===page),raster=c.sourceOwners.map(x=>x.box.slice()),named=c.sourceOwners.map(x=>{const [,w,h]=x.key.match(/^rgba:(\d+)x(\d+):/);return {operatorIndex:x.operatorIndex,width:+w,height:+h,anchor:x.box.slice()}}),inventory={annotation:false,annotationUnknown:false,unboundRaster:false,rasterCount:raster.length},doc={fileDigest:p.rawSHA,sections:structuredClone(p.nativeSkeleton),rasterAt:()=>raster,namedRasterOwnersAt:()=>named,graphicInventoryAt:()=>inventory},req={doc,page,bytes:p.rawBytes,current:()=>true,overridden:()=>false,revision:['now']};
+  assert.equal(fresh.hasFreshReviewedGraphicSourcePage(p.rawSHA,page),true);const result=fresh.readFreshReviewedGraphicSource(req);assert.ok(result?.current(),String(page));assert.equal(result.section.imageReview.graphicSourceUnknown,0);assert.equal(result.paintAuthority,false);assert.equal(result.saveAuthority,false);
+  assert.deepEqual(result.section.lines,page===4?['Foamtec International','Wilshire Contamination Control Division','CAUTION / NOT A ST… (remainder occluded)']:['Foamtec International','Wilshire Contamination Control Division']);
+  if(page===4){assert.equal(result.section.result[2],'注意（其餘警示文字被遮住）');assert.equal(fresh.readFreshReviewedGraphicSource({...req,overridden:s=>s.startsWith('CAUTION')}),null);named[2].anchor[0]++;}
+  else doc.sections[4].units[11].boxes[0].x++;
+  assert.equal(result.current(),false);assert.equal(fresh.readFreshReviewedGraphicSource(req),null);
+ }
+});
