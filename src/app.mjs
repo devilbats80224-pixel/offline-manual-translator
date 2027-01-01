@@ -4186,8 +4186,9 @@ async function restoreBundledDraftReading(j,prior,{explicitNativeAll=false,works
  const archiveWorkspace=workspace?readCurrentSourceDerivedArchiveWorkspace({prior,documentSHA:doc.fileDigest,sections:doc.sections,storedBody:workspace.storedBody,storedImages:workspace.storedImages,overrides,blocked:source=>blocked(source)||reviewedMemoryOverridePresent(activePrivateEntriesFor(j),scope,exactScope,source),current:valid}):null;
  if(workspace&&!archiveWorkspace?.current())return false;
  const exactFigureReadiness=j.ordinaryExactFigureReadiness?.active(prior)?j.ordinaryExactFigureReadiness:null;
+ const visualArchiveEligible=page=>!fullSopOffline&&!explicitNativeAll&&!exactFigureReadiness?.has(page);
  const specialPlan=captureRetainedDamagedSourceDraftPlan({doc,prior,overrides,blocked:source=>blocked(source)||reviewedMemoryOverridePresent(activePrivateEntriesFor(j),scope,exactScope,source),current:valid,
-  archiveEligible:page=>!fullSopOffline&&!explicitNativeAll&&!exactFigureReadiness?.has(page)});
+  archiveEligible:visualArchiveEligible});
  if(!specialPlan)return held('special-source');
  // Exact known reconstructed primary reading cannot use an older alternate
  // body as a Save-ready current result. Only these independently pinned
@@ -4203,7 +4204,10 @@ async function restoreBundledDraftReading(j,prior,{explicitNativeAll=false,works
  const exactFigureWasPending=exactFigureReadiness?.blocked(j.imageSections)===true,exactFigureUpdated=new Set();
  const plans=await Promise.all(doc.sections.map(async(s,i)=>{
   if(priorPrepared?.has(s.p))return {row:j.sections[i],stage:[],primary:[],kept:j.keptOriginalByPage?.[i]??0,already:true};
-  const archive=specialPlan.archive(s.p)??readCurrentSourceDerivedArchiveRestorePage({prior,documentSHA:doc.fileDigest,section:s,bodyOverrides:overrides.body[i],imageOverrides:overrides.images[i],blocked:source=>blocked(source)||reviewedMemoryOverridePresent(activePrivateEntriesFor(j),scope,exactScope,source),current:valid});
+  // A source-derived visual archive supplies a reading, not native paint
+  // authority. Apply the same admission to both routes: SOP / explicit
+  // native mode must bind the current source and stage its actual targets.
+  const archive=visualArchiveEligible(s.p)?(specialPlan.archive(s.p)??readCurrentSourceDerivedArchiveRestorePage({prior,documentSHA:doc.fileDigest,section:s,bodyOverrides:overrides.body[i],imageOverrides:overrides.images[i],blocked:source=>blocked(source)||reviewedMemoryOverridePresent(activePrivateEntriesFor(j),scope,exactScope,source),current:valid})):null;
   if(archive?.current()&&!exactFigureReadiness?.has(s.p))return {row:archive.body,archive,stage:[],primary:[],kept:0,unhydrated:doc.lazyNativeGeometry&&!doc.nativePageHydrated(s.p)};
   if(doc.lazyNativeGeometry&&!doc.nativePageHydrated(s.p))return {row:{...alignedBody[i],review:true},stage:[],primary:[],kept:0,unhydrated:true};
   const context=maintenanceRenderingContext(doc,i,chamberScopeFor(j),maint,j.cassetteFeedContext,j.automaticScope);

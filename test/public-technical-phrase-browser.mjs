@@ -26,7 +26,7 @@ import {fo17CompactScopes,fo17CompactText,fo17CompactProtectedBand} from '../src
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {spawnSync} from 'node:child_process';
-import {readFile,lstat,realpath} from 'node:fs/promises';
+import {readFile,lstat,realpath,writeFile} from 'node:fs/promises';
 import {createReadStream} from 'node:fs';
 import {createServer} from 'node:http';
 import {once} from 'node:events';
@@ -690,6 +690,9 @@ async function verifyUrlPreview(view){
   if(!nativeProof&&!currentProof){
    const observation=await view.locator('#pdf-compare-stage').evaluate(e=>{e.dispatchEvent(new Event('paperflow-preview-frame-observe'));try{return JSON.parse(e.dataset.previewFrameObservation??'null');}catch{return null;}});
    directProof=currentUrlMountedPlacementComplete(observation,currentUrlPairs,row.sha256);
+   detail={...detail,ordinaryPlacement:{page:evidence?.page??null,rendered:evidence?.rendered??null,partial:evidence?.partial??null,covered:evidence?.bodySearchCovered?.length??null,missing:evidence?.bodyPlacementMissing?.length??null},mountedPlacement:{schema:observation?.schema??null,page:observation?.page??null,current:observation?.current??null,adaptiveSchema:observation?.adaptive?.schema??null,adaptiveRows:observation?.adaptive?.rows?.length??null,expectedRows:currentUrlPairs?.length??null}};
+   if(localCandidate&&process.env.PAPERFLOW_LOCAL_URL_PREVIEW){const actual=await view.evaluate(()=>document.getElementById('pdf-compare-after')?.toDataURL('image/png').split(',')[1]);if(actual)await writeFile(process.env.PAPERFLOW_LOCAL_URL_PREVIEW,Buffer.from(actual,'base64'));}
+
   }
   need(nativeProof||currentProof||directProof,'current URL/step not fully placed in actual preview');
   urlHostPreview=geo.rows.length;protectedPreviewRows++;
