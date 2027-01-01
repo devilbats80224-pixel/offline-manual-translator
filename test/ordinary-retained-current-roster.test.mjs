@@ -36,3 +36,10 @@ test('exact separately mounted current archive members may spell the complete ap
   const part=section.units[ids.at(-1)];part.orig=part.text=lines[ids.at(-1)]='Foreign source';assert.equal(find(),undefined);
  }
 });
+test('actual Fo20 missing English caption continuation is not a complete reading merely because legacy fragment checks pass',()=>{
+ const p=packs.find(x=>x.id==='foamtec-20'),page=5,a=readRetainedSearchablePage(p,page),lines=a.body.lines.slice(),body={lines,result:a.body.result.slice()},section={p:page,units:lines.map(orig=>({orig,text:orig}))},doc={fileDigest:p.rawSHA,sections:Array.from({length:p.pages},(_,i)=>i+1===page?section:{p:i+1})},terms=parseGlossary(glossarySeed);
+ body.result[12]='圖 10：360 Grit 鑽石';body.result[13]=lines[13];assert.equal(body.result[13],'ScrubPAD cleaning back of ESC');
+ const args={doc,section,body,terms,current:()=>true},group=readOrdinaryReviewedRetainedGroupClaims(args).find(g=>g.ordinals.join()==='12,13');
+ assert.ok(group?.current());assert.equal(group.requiredWholeReading,true);assert.equal(group.targetLines[0],'圖 10：360 Grit 鑽石 ScrubPAD 研磨墊清潔 ESC 背面。');assert.equal(group.automaticStore,false);
+ body.result[13]='使用者另行修正';assert.equal(group.current(),false);
+});

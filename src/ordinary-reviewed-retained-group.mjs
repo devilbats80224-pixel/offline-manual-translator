@@ -20,6 +20,7 @@ import {projectRequiredTerminology} from './required-chamber-terminology.mjs';
 import {conditionScreen,exactBrandOrder} from './whole-source-operational-screen.mjs';
 import {printedNumericInvariant} from './printed-literal-policy.mjs';
 import {translationIssues} from './translation-quality.mjs';
+import {screenReading} from './upload-coverage.mjs';
 import {admitsDomainSentence} from './domain-candidate-admission.mjs';
 import {acceptsApprovedEtchText} from './etch-equipment-terms.mjs';
 import {acceptsApprovedBrandText} from './approved-consumable-brands.mjs';
@@ -244,11 +245,17 @@ export function readOrdinaryReviewedRetainedGroupClaims({doc,section,body,terms,
    for(const row of candidates){
     const ids=row.memberOrdinals,source=ids?.map(n=>body.lines[n]);if(!Array.isArray(ids)||ids.length<2||row.rowId!==ids[0]||ids.some((n,i)=>!Number.isSafeInteger(n)||n<0||n>=refs.length||i&&n!==ids[i-1]+1)||occupied(ids)||candidates.some(other=>other!==row&&other.memberOrdinals.length>1&&other.memberOrdinals.some(n=>ids.includes(n)))||source.join(' ')!==row.source)continue;
     const whole=row.source,scope={edition,page:section.p,kind:'body-group'},accepted=readAcceptedPageAssociation({...scope,source:whole}),positive=readPositiveApprovedSense(whole,scope),target=row.translation,sourceSHA=sha(whole),targetSHA=sha(target),priorTargets=ids.map(n=>body.result[n]);
-    if(!accepted||positive?.scope!=='exact-source-origin'||accepted.targetSHA!==targetSHA||positive.targetSHA!==targetSHA||accepted.translation!==target||positive.translation!==target||!check(whole,target)||projectRequiredTerminology(whole,target,terms)!==target||priorTargets.some(t=>typeof t!=='string')||!ids.some(n=>status.at(n))&&check(whole,priorTargets.join(' '))&&ids.every((n,i)=>check(source[i],priorTargets[i])))continue;
+    if(!accepted||positive?.scope!=='exact-source-origin'||accepted.targetSHA!==targetSHA||positive.targetSHA!==targetSHA||accepted.translation!==target||positive.translation!==target||!check(whole,target)||projectRequiredTerminology(whole,target,terms)!==target||priorTargets.some(t=>typeof t!=='string'))continue;
+    // A fragment can pass dictionary/domain checks but remain real English
+    // prose (or lose every substantive word except an equipment identifier).
+    // Match the existing product reading screen, including exact preserved
+    // printed roles, before deciding a correct whole reading is unnecessary.
+    const wholeCurrentClear=check(whole,priorTargets.join(' ')),fragmentRoleMissing=ids.some((n,i)=>!['reading-screen-clear','exact-printed-literal'].includes(screenReading(source[i],priorTargets[i],{maintenance:true,nativePageLines:body.lines,documentDigest:edition,sourcePage:section.p,sourceOrdinal:n,nativePageUnits:refs,nativePageView:section.view,nativePageRotation:section.view?.rotation,nativeDocumentRef:doc,nativeSectionRef:section}).state)),required=ids.some(n=>status.at(n))||!wholeCurrentClear||fragmentRoleMissing;
+    if(!required&&ids.every((n,i)=>check(source[i],priorTargets[i])))continue;
     const intent=captureReviewedReconstructedTermIntent(terms,whole),units=refs.slice(),lines=body.lines,termStamp=JSON.stringify([...terms]),conflict=()=>[...(terms.conflicts??[]),...(terms.userKeys??[])].some(k=>typeof k!=='string'||!k.trim()||whole.toLowerCase().includes(k.toLowerCase()));let active=true;
     const live=()=>{try{return active=active&&current()===true&&status.current(ids)&&doc.fileDigest===edition&&doc.sections[section.p-1]===section&&section.units===refs&&refs.length===units.length&&body.lines===lines&&intent?.()===true&&!conflict()&&JSON.stringify([...terms])===termStamp&&units.every((u,i)=>refs[i]===u&&u.orig===archive.body.lines[i]&&u.text===archive.body.lines[i]&&lines[i]===archive.body.lines[i])&&ids.every((n,i)=>!blockedGroup(refs[n])&&body.result[n]===priorTargets[i])&&readAcceptedPageAssociation({...scope,source:whole})?.targetSHA===targetSHA&&readPositiveApprovedSense(whole,scope)?.targetSHA===targetSHA;}catch{return active=false;}};
     if(!live())continue;
-    const r=Object.freeze({id:'reviewed-retained-ordinary-'+sourceSHA.slice(0,12),edition,page:section.p,ordinals:Object.freeze(ids.slice()),source:Object.freeze(source),sourceSHA:Object.freeze(source.map(sha)),targetLines:Object.freeze([target]),layout:'grouped-paragraph',requiredWholeReading:ids.some(n=>status.at(n))||!check(whole,priorTargets.join(' ')),priorTargets:Object.freeze(priorTargets),priorTargetSHA:Object.freeze(priorTargets.map(sha)),current:live,sourceOnly:true,paintAuthority:false,saveAuthority:false,automaticStore:false});issued.add(r);recordsOut.push(r);
+    const r=Object.freeze({id:'reviewed-retained-ordinary-'+sourceSHA.slice(0,12),edition,page:section.p,ordinals:Object.freeze(ids.slice()),source:Object.freeze(source),sourceSHA:Object.freeze(source.map(sha)),targetLines:Object.freeze([target]),layout:'grouped-paragraph',requiredWholeReading:required,priorTargets:Object.freeze(priorTargets),priorTargetSHA:Object.freeze(priorTargets.map(sha)),current:live,sourceOnly:true,paintAuthority:false,saveAuthority:false,automaticStore:false});issued.add(r);recordsOut.push(r);
    }
   }
   return Object.freeze(recordsOut.filter(r=>!recordsOut.some(q=>q!==r&&q.ordinals.some(n=>r.ordinals.includes(n)))));
