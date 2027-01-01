@@ -6094,10 +6094,13 @@ async function translateJobs(selection=jobs,{focusPage=0,bodyFigurePrefetch=null
       // retains its separately verified auxiliary engine admission below.
       const costAt=index=>{if(!costCache.has(index))costCache.set(index,nativePageWorkCost(j.doc,index));return costCache.get(index);};
       const draftWidthAt=index=>bodyScheduler.available({first:index,last:stopAt-1,costAt});
-      const nativeVectorSession=typeof __MOZILLA_ENGINE__!=='undefined'&&__MOZILLA_ENGINE__&&!syntheticPublic;
       const ownerWindow=chooseMozillaOwnerWindow(resourceOptions),ownerScheduler=createAdaptiveMozillaOwnerController({...resourceOptions,owners:j.doc.sections.reduce((n,s)=>n+(s.units?.length??0),0)});
       const canPair=i=>!focus&&!__LITE__&&!one&&i>0&&!!j.doc.renderComparison&&draftWidthAt(i)>1;
-      const canParallelInference=i=>canPair(i)&&(nativeVectorSession||sharedBodyPool&&modelPoolCapacity(inferenceResources())>1);
+      // Owner inference has its own shared device budget. It must not wait
+      // for another page to fit, or reserve cores for already finished sibling
+      // documents. These lanes compare each source owner immediately; page
+      // commits/figure ownership retain their existing separate page scheduler.
+      const independentOwnerWidth=()=>sharedBodyPool?modelPoolCapacity(inferenceResources()):1;
       const pageRevision=()=>[activeGlossary(j),catalogStamp(j.docConsumables),catalogStamp(j.reviewedTerms),corrections,memoryScopeFor(j),chamberScopeFor(j)];
       const reusesAhead=new Map();
       const batchIndex=syntheticPublic?null:await bundledReviewedPairIndex();
@@ -6739,7 +6742,7 @@ async function translateJobs(selection=jobs,{focusPage=0,bodyFigurePrefetch=null
           return result;},{signal,width:ownerWindow,current:()=>ownerModelBatch===owner&&j.doc===doc&&plans.every(p=>p.modelBatchCurrent())});
          const activePageReservation=plans.reduce((n,_,i)=>n+costAt(first+i).bytes,0);
          try{result=await runOrderedMozillaOwners(input,work,{signal,width:ownerWindow,controller:ownerScheduler,costOf:({u})=>mozillaOwnerWorkCost(u.text),activeBytes:activePageReservation});}finally{await owner.close();if(ownerModelBatch===owner)ownerModelBatch=null;}
-        }else result=await runOrderedInference(input,work,{parallel:canParallelInference(first),signal});
+        }else result=await runOrderedInference(input,work,{width:independentOwnerWidth(),signal});
         await bodyScheduler.observe({elapsedMs:bodyScheduler.now()-entered,costs:Array.from({length:count},(_,i)=>costAt(first+i))});
         if(!bodyScheduler.current())throw new DOMException('已暫停','AbortError');
         let offset=0;

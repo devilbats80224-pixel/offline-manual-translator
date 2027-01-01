@@ -41,3 +41,37 @@ test('auxiliary eligibility is device resource based, not source size',async()=>
  for(const patch of [{},{bytes:17*1024*1024},{pages:1},{pages:27}])assert.equal(ok({...medium,...patch}),true);
  for(const patch of [{cores:2},{memory:2},{memory:NaN},{memory:undefined}])assert.equal(ok({...medium,...patch}),false);
 });
+
+test('resource-admitted independent owners exceed two, compare as each completes and return source order',async()=>{
+ const gates=Array.from({length:3},()=>{let resolve;const promise=new Promise(r=>resolve=r);return {resolve,promise};});
+ const started=[],compared=[];
+ const pending=runOrderedInference(['slow','middle','fast','next'],async(value,lane)=>{
+  started.push([value,lane]);if(value!=='next')await gates[lane].promise;compared.push(value);return value.toUpperCase();
+ },{width:3});
+ await new Promise(r=>setImmediate(r));
+ assert.deepEqual(started,[['slow',0],['middle',1],['fast',2]]);
+ gates[2].resolve();await new Promise(r=>setImmediate(r));
+ assert.deepEqual(compared,['fast','next']);gates[1].resolve();gates[0].resolve();
+ assert.deepEqual(await pending,['SLOW','MIDDLE','FAST','NEXT']);
+});
+
+test('two additional failed sessions retry only their unfinished owners once on primary',async()=>{
+ const calls=[];
+ const output=await runOrderedInference(['a','b','c','d','e'],async(value,lane)=>{
+  calls.push([value,lane]);if(lane>0)throw new SecondaryInferenceError('session failed');
+  await Promise.resolve();return value;
+ },{width:3});
+ assert.deepEqual(output,['a','b','c','d','e']);
+ for(const [value,lane] of calls.filter(([,lane])=>lane>0))assert.deepEqual(calls.filter(([v])=>v===value),[[value,lane],[value,0]]);
+ assert.equal(calls.length,7);
+});
+
+test('production owner width uses global session budget, independent from the page-ahead scheduler',async()=>{
+ const {readFile}=await import('node:fs/promises');
+ const app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8');
+ assert.match(app,/const independentOwnerWidth=\(\)=>sharedBodyPool\?modelPoolCapacity\(inferenceResources\(\)\):1/);
+ assert.match(app,/runOrderedInference\(input,work,\{width:independentOwnerWidth\(\),signal\}\)/);
+ assert.match(app,/const allowAhead=.*canPair\(i\)/);
+ assert.match(app,/return await plan\.completeIndependentOwner\(styled\)/);
+ assert.doesNotMatch(app,/canParallelInference/);
+});
