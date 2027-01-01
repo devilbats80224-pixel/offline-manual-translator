@@ -81,14 +81,30 @@ try{
  await launch();
  await expect(p.locator('#folder-backup-restore')).toBeEnabled();
  assert.equal(await p.evaluate(()=>window.fixturePicks),0,'real restart reuses the remembered synthetic handle');
- const stat=await p.evaluate(async()=>{
+ const stat=await p.evaluate(async originalFiles=>{
   const dir=await (await navigator.storage.getDirectory()).getDirectoryHandle('synthetic-backup');
   const marker=await (await (await dir.getFileHandle('paperflow-local-backup-v1.json')).getFile()).text();
   const slots=[];
   for(const n of ['paperflow-data-a.v1.json','paperflow-data-b.v1.json'])try{slots.push(await (await (await dir.getFileHandle(n)).getFile()).text());}catch(e){if(e.name!=='NotFoundError')throw e;}
-  return {marker:JSON.parse(marker).type,slots:slots.map(s=>JSON.parse(JSON.parse(s).payload).state.documents.length),hasOriginalSource:slots.some(s=>s.includes('Vacuum Chamber PM Technique'))};
- });
- assert.equal(stat.marker,'barrier');assert.ok(stat.slots.includes(2));assert.equal(stat.hasOriginalSource,false);
+  const states=slots.map(s=>JSON.parse(JSON.parse(s).payload).state),sourcePaths=[];
+  for(const state of states){
+    function visit(value,path){if(typeof value==='string'){if(value.includes('Vacuum Chamber PM Technique'))sourcePaths.push(path);return;}if(!value||typeof value!=='object')return;for(const [k,v] of Object.entries(value))visit(v,path+'.'+k);}
+    visit(state,'state');
+  }
+  return {marker:JSON.parse(marker).type,slots:states.map(s=>s.documents.length),sourcePaths,
+   hasOriginalFile:slots.some(s=>originalFiles.some(x=>s.includes(x))),
+   bodyHasOriginal:states.some(s=>s.documents.some(d=>d.body.some(b=>Object.hasOwn(b,'lines')))),
+   requiresOriginal:states.every(s=>s.documents.every(d=>d.exportMeta.requiresOriginal===true)),
+   unexpectedRoot:states.some(s=>s.documents.some(d=>Object.keys(d).some(k=>!['key','fileDigest','recipe','name','type','createdAt','updatedAt','state','status','body','images','repairs','layout','exportMeta','visualPages'].includes(k))))};
+ },files.map(f=>f.buffer.toString('base64')));
+ assert.equal(stat.marker,'barrier');assert.ok(stat.slots.includes(2));
+ assert.equal(stat.hasOriginalFile,false,'backup cannot contain the original PDF file bytes');
+ assert.equal(stat.bodyHasOriginal,false,'body receipt cannot contain original source lines');
+ assert.equal(stat.requiresOriginal,true);assert.equal(stat.unexpectedRoot,false);
+ // Authorized exact visual draft rows may retain their own independently
+ // bound source and target strings. Never confuse that sparse page archive
+ // with an original uploaded source file or unscoped original body text.
+ assert.ok(stat.sourcePaths.every(path=>/^state\.documents\.\d+\.visualPages\.\d+\.record\.rows\.\d+\.source$/u.test(path)),JSON.stringify(stat.sourcePaths));
  // Genuine full-origin clear is checked separately with physical disk bytes;
  // here OPFS is intentionally retained as the simulated external volume.
  const c=await ctx.newCDPSession(p);
@@ -160,5 +176,5 @@ try{
  await openUtility(p,'storage');await rows().first().click();
  await expect(p.locator('#history-reading')).toContainText('真空腔室保養方法');
  assert.deepEqual(outside,[]);assert.deepEqual(errors,[]);
- console.log(JSON.stringify({legacyHiddenFixture:true,packagedUI:true,picker:'synthetic OPFS handle',userOsChooser:false,fullSiteClear:false,automaticSaved:2,rememberedAfterRestart:true,selectiveRecovery:1,wrongFolderRestored:0,automaticResurrection:false,originalSourceStored:false,externalRequests:0}));
+ console.log(JSON.stringify({legacyHiddenFixture:true,packagedUI:true,picker:'synthetic OPFS handle',userOsChooser:false,fullSiteClear:false,automaticSaved:2,rememberedAfterRestart:true,selectiveRecovery:1,wrongFolderRestored:0,automaticResurrection:false,originalFileStored:false,originalBodyLinesStored:false,sourceBoundVisualRows:stat.sourcePaths.length,externalRequests:0}));
 }finally{await ctx?.close();loop.closeAllConnections();loop.close();await rm(profile,{recursive:true,force:true});}
