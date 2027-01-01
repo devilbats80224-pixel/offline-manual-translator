@@ -60,7 +60,7 @@ import {prepareDualBomMarkerPlan,exactDualBomScopes,dualBomProtectedBand,dualBom
 import {prepareTelCompositeHostPlan,telCompositeBytes,telCompositeEdition,telCompositeScopes,telCompositeProtectedNeighbor,protectTelCompositeCanvas,exactTelCompositeFit} from './public-tel-composite.mjs';
 import {readPublicPrimaryBodyReading,clearPublicPrimaryBodyReading,preparePublicTechnicalPhrasePage,publicTechnicalPhraseReading,hasPublicTechnicalPhrasePage} from './public-technical-phrases.mjs';
 import {readPublicImageOcrObservations} from './public-image-ocr-observations.mjs';
-import {bulkImageClaimsAt,verifiedBulkSavedReadings,verifiedBulkAdjacentPhotoReadings} from './public-technical-image-bulk.mjs';
+import {bulkImageClaimsAt,verifiedBulkSavedReadings,verifiedBulkAdjacentPhotoReadings,verifiedBulkAdjacentControlReadings} from './public-technical-image-bulk.mjs';
 import {hasPublicTechnicalImagePage,hasAnyPublicImageReadingPage,exactPublicTechnicalImageClaim,publicTechnicalControlPaintBlocked,compactControlAnnotationBoxes} from './public-technical-image-claim.mjs';
 import {readPublicTechnicalImageOwnerInFreshWorker,readVerifiedPublicImageOwner,readVerifiedCompactBackdrop} from './reviewed-image-owner-worker-client.mjs';
 import {readReviewedContextualNative,clearReviewedContextualNative} from './private-reviewed-source-association.mjs';
@@ -3614,7 +3614,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
           if(live())for(const record of verifiedBulkSavedReadings(token,notes,exactEdition,s.p,originalPage.rotate??0)){
             overflow.push(record);layout.push(record);
           }
-          if(artworkControl.nativeOrdinaryVisualDraftOverlay===true&&direct&&!explicitSave&&!exactOwnerLedger&&live()&&sourcePlaneInputCurrent()&&bulkImageClaimsAt(exactEdition,s.p,originalPage.rotate??0).some(c=>c.photoAdjacentReading===true)){
+          if(artworkControl.nativeOrdinaryVisualDraftOverlay===true&&direct&&!explicitSave&&!exactOwnerLedger&&live()&&sourcePlaneInputCurrent()&&bulkImageClaimsAt(exactEdition,s.p,originalPage.rotate??0).length){
             adjacentPhotoWitness={token,current:()=>live()&&pendingCurrent()&&sourcePlaneInputCurrent()&&ocrNotes[s.p-1]===notes};
           }
         }
@@ -3710,15 +3710,27 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
             overflow.filter(r=>pending(r,c)).length===1&&photoRegions.filter(r=>eq(r,c.anchor)).length===1&&
             !layout.some(r=>r.page===s.p&&['ocr-image-text-replaced','image-caption','verified-native-figure-caption'].includes(r.state)&&r.source===c.source&&r.translation===c.translation)
           );
-          if(candidates.length&&current()){
-            const W=target.canvas.width,H=target.canvas.height,groups=candidates.map(c=>{const [l,b,r,t]=c.anchor;return {...c,id:String(c.ordinal),figure:pixelBox({x:l,y:b,width:r-l,height:t-b}),lines:[c.translation]};});
+          const controlGroups=verifiedBulkAdjacentControlReadings(token,notes,exactEdition,s.p,originalPage.rotate??0).map(group=>({...group,members:group.members.filter(c=>
+            overflow.filter(r=>pending(r,c)).length===1&&photoRegions.filter(r=>eq(r,c.anchor)).length===1&&c.source!==c.translation&&
+            !layout.some(r=>r.page===s.p&&['ocr-image-text-replaced','image-caption','verified-native-figure-caption'].includes(r.state)&&r.source===c.source&&r.translation===c.translation)
+          )})).filter(g=>g.members.length);
+          if((candidates.length||controlGroups.length)&&current()){
+            const W=target.canvas.width,H=target.canvas.height,figure=([l,b,r,t])=>pixelBox({x:l,y:b,width:r-l,height:t-b}),groups=[
+              ...candidates.map(c=>({...c,id:String(c.ordinal),figure:figure(c.anchor),lines:[c.translation]})),
+              ...controlGroups.map(g=>({...g,id:'controls:'+g.id,figure:figure(g.anchor),lines:g.members.map(c=>c.source+' '+c.translation)}))
+            ];
             annotationBoxes??=(await readOriginalAnnotations()).map(a=>a.rect).filter(a=>Array.isArray(a)&&a.length===4);
             const protectedRects=[...nativeRegion.protectedPaint,...nativeRegion.placements.flatMap(p=>p.boxes??[]),...[...photoRegions,...(geometry?.text??captureSourceTextGeometry((await readOriginalRaw()).items)).map(previewTextBox),...annotationBoxes,...vectorMarks.map(m=>m.box),...committedCaptions,...stampedRegions].map(([l,b,r,t])=>pixelBox({x:l,y:b,width:r-l,height:t-b}))].map(q=>[Math.max(0,Math.floor(q[0])),Math.max(0,Math.floor(q[1])),Math.min(W,Math.ceil(q[2])),Math.min(H,Math.ceil(q[3]))]).filter(q=>q[0]<q[2]&&q[1]<q[3]);
             const placed=placeVerifiedAdjacentPhotoReadings({before:directCanvases[0],host:target,groups,protectedRects,createCanvas:(w,h)=>Object.assign(document.createElement('canvas'),{width:w,height:h}),current});
-            for(const r of placed){const c=candidates.find(g=>String(g.ordinal)===r.id);if(!c||!current())continue;const q=r.box,p1=canvasViewport.convertToPdfPoint(q[0],q[3]),p2=canvasViewport.convertToPdfPoint(q[2],q[1]),box=[p1[0],p1[1],p2[0],p2[1]];
-              nativeRegion.protectedPaint.push(q);committedCaptions.push(box);
-              for(const rows of [overflow,layout])for(let n=rows.length-1;n>=0;n--)if(pending(rows[n],c))rows.splice(n,1);
-              layout.push({page:s.p,state:'image-caption',kind:'reviewed-photo-adjacent-reading',source:c.source,translation:c.translation,anchor:c.anchor,sourceBox:c.sourceBox,sourceRowOrdinal:c.ordinal,box,previewOnly:true,saveVerified:false});
+            const pdfBox=q=>{const p1=canvasViewport.convertToPdfPoint(q[0],q[3]),p2=canvasViewport.convertToPdfPoint(q[2],q[1]);return [p1[0],p1[1],p2[0],p2[1]];};
+            for(const r of placed){const c=candidates.find(g=>String(g.ordinal)===r.id),g=controlGroups.find(g=>'controls:'+g.id===r.id);if(!current()||(!c&&!g))continue;
+              const members=c?[c]:g.members,boxes=c?[r.box]:r.lineBoxes;
+              if(!boxes||boxes.length!==members.length)continue;
+              nativeRegion.protectedPaint.push(r.box);committedCaptions.push(pdfBox(r.box));
+              for(const [i,c] of members.entries()){
+                for(const rows of [overflow,layout])for(let n=rows.length-1;n>=0;n--)if(pending(rows[n],c))rows.splice(n,1);
+                layout.push({page:s.p,state:'image-caption',kind:g?'reviewed-control-adjacent-reading':'reviewed-photo-adjacent-reading',source:c.source,translation:c.translation,anchor:c.anchor,sourceBox:c.sourceBox,sourceRowOrdinal:c.ordinal,box:pdfBox(boxes[i]),previewOnly:true,saveVerified:false});
+              }
             }
           }
         }

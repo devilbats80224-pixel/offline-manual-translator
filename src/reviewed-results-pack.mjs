@@ -3,6 +3,7 @@ import {hasExactAuthoredTailVariant,readExactAuthoredTailVariant,exactAuthoredTa
 import {readRetainedGraphicSearchRows} from './retained-graphic-search.mjs';
 import {readRetainedSearchablePage,readRetainedSearchableFrameProof} from './retained-searchable-archive.mjs';
 import {readRetainedOxsCombinedPage,readRetainedOxsCombinedFrameProof} from './retained-oxs-combined-archive.mjs';
+import {publicImageReadingCatalog as currentImageClaims} from './public-technical-image-reading-catalog.mjs';
 import {readOrdinaryArchiveProjectedGroups,ordinaryArchiveFrameRowMatches,cloneCurrentOrdinaryArchiveProjection} from './ordinary-archive-body.mjs';
 import {equalReviewedFixedBytes} from './native-reviewed-fixed-bytes.mjs';
 import {boundedSourceSHA256} from './bounded-source-sha.mjs';
@@ -579,6 +580,32 @@ function registerCompletedVisualFrames(prior,p,frames){
  completedVisualFrames.set(prior,{pack:p,records,edition:p.rawSHA,recipe:p.recipe});
  prior.completedFramePages=Object.freeze([...records.keys()].sort((a,b)=>a-b));
 }
+// A source-derived bitmap can contain two independently verified image
+// readings in one visible local caption. The catalogue claims remain
+// separate for terminology, but the exact current source and identical
+// physical owner do not require a second duplicate visible reading.
+const retainedClaimEquivalent=(c,target)=>target===c.target||
+ c.group==='oxs-lockout-composited'&&c.source==='EQUIPMENT LOCKED OUT'&&c.target==='設備已能源隔離上鎖（EQUIPMENT LOCKED OUT）'&&target==='原標籤：設備已能源隔離上鎖'||
+ c.group==='oxs-package-composited'&&c.source==='UltraSOLV® ScrubPAD'&&c.target==='UltraSOLV® 清潔研磨墊（ScrubPAD）'&&target==='UltraSOLV® 研磨墊';
+function retainedOwnerCoversClaim(retained,claim){
+ const rows=retained?.record?.imageRows;if(!Array.isArray(rows)||!currentImageClaims.includes(claim))return false;
+ const key='rgba:'+claim.width+'x'+claim.height+':'+claim.rgbaSHA;
+ const exact=rows.filter(r=>{
+  if(r.ownerKey!==key||!Array.isArray(r.box)||r.box.length!==4)return false;
+  if(r.source===claim.source)return retainedClaimEquivalent(claim,r.target);
+  const source=r.source.split(' | '),target=r.target.split('｜');if(source.length<2||source.length!==target.length||source.filter(v=>v===claim.source).length!==1)return false;
+  return retainedClaimEquivalent(claim,target[source.indexOf(claim.source)]);
+ });
+ return exact.length===1;
+}
+export function hasCurrentSourceDerivedImageClaim(prior,edition,page,claim){
+ try{
+  const issued=completedVisualFrames.get(prior),f=issued?.records.get(page);
+  if(!f||issued.edition!==edition||prior.revision!==issued.recipe||claim.edition!==edition||claim.page!==page||claim.rotation!==f.geometry?.rotation||!currentImageClaims.includes(claim))return false;
+  const retained=readSourceDerivedPage(issued.pack,page,f),image=prior.images[page-1],stamp=completedVisualFrameReadingStamp(image,{image:true});
+  return !!retained&&!!stamp&&stamp===completedVisualFrameReadingStamp(retained.images,{image:true})&&boundedSourceSHA256(stamp)===f.imageSHA&&retainedOwnerCoversClaim(retained,claim);
+ }catch{return false;}
+}
 // Preserve a current installed source-derived frame through lazy source
 // hydration. This is reading/bitmap custody, not native paint or Save.
 // The private issued registry, exact section text and geometry, and active
@@ -591,6 +618,7 @@ export function readCurrentSourceDerivedArchiveRestorePage({prior,documentSHA,se
   const variantGeometryCurrent=()=>!retained?.effectiveSourceVariant&&!retained?.record?.localSupplierCorrection||section.units.length===source.units.length&&section.units.every((u,i)=>Array.isArray(u.boxes)&&u.boxes.length===source.units[i].boxes.length&&u.boxes.every((b,j)=>{const a=source.units[i].boxes[j];return ['x','y','w','h'].every(k=>finiteNumber(b[k])&&Math.abs(b[k]-a[k])<1e-7)&&b.text===a.text&&b.orig===a.orig&&!!b.noOverlay===!!a.noOverlay;}));
   if(!body||!image||!geometry||JSON.stringify(geometry)!==JSON.stringify(completedVisualFrameGeometry(f.geometry))||!source||!Array.isArray(section.units)||section.units.length!==source.units.length||body.lines.length!==source.units.length||section.units.some((u,i)=>u.orig!==source.units[i].orig||u.text!==source.units[i].text||body.lines[i]!==u.orig)||!Array.isArray(bodyOverrides)||bodyOverrides.length!==body.lines.length||bodyOverrides.some(Boolean)||!Array.isArray(imageOverrides)||imageOverrides.length!==image.lines.length||imageOverrides.some(Boolean)||[...body.lines,...image.lines].some(blocked))return null;
   if(!retained||!retained.searchRows&&!retained.rows||!variantGeometryCurrent())return null;
+  if(currentImageClaims.some(c=>c.edition===documentSHA&&c.page===page&&retainedOwnerCoversClaim(retained,c)&&blocked(c.source)))return null;
   const bodyStamp=completedVisualFrameReadingStamp(body),imageStamp=completedVisualFrameReadingStamp(image,{image:true});
   if(!bodyStamp||!imageStamp||bodyStamp!==completedVisualFrameReadingStamp(retained.body)||imageStamp!==completedVisualFrameReadingStamp(retained.images,{image:true})||boundedSourceSHA256(bodyStamp)!==f.bodySHA||boundedSourceSHA256(imageStamp)!==f.imageSHA)return null;
   const groups=readOrdinaryArchiveProjectedGroups(body)??[];if(groups.some(g=>blocked(g.ordinals.map(i=>body.lines[i]).join(' '))))return null;

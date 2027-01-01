@@ -4529,7 +4529,14 @@ async function addOne(file,receipt=[],glossary='',imageSections=[],imageGlossary
      const raw=await prepareDeferredPdfUpload(file);rawUpload=raw?.token??null;
      if(j.retainedPreviewPlan&&(raw?.sha!==j.retainedPreviewPlan.sha||raw.bytes!==j.retainedPreviewPlan.bytes))throw Error('原稿與指定續做頁的來源不符。');
      const recipe=document.querySelector('meta[name="paperflow-build"]')?.content;if(raw)await preloadCanonicalInstalledDraftFrames({sha:raw.sha,bytes:raw.bytes,recipe});const prior=raw&&readEarlyBundledDraft({sha:raw.sha,bytes:raw.bytes,recipe});
-     if(prior){if(j.retainedPreviewPlan&&prior.body.length!==j.retainedPreviewPlan.documentPages)throw Error('原稿頁數不符。');const sourceFile=file,revision=prior.revision;const current=()=>j.file===sourceFile&&$('profile').value==='auto'&&$('terms').value===defaultTerms('auto')&&!corrections.length&&(!memoryOption.checkbox.checked||hasOnlyBundledVerifiedContextualMemory(automaticMemory))&&document.querySelector('meta[name="paperflow-build"]')?.content===revision;const readingBody=projectEarlyTrailingUrlBody(raw.sha,prior.body);j.earlyDraft={prior,rawUpload,current,readingBody};j.ordinaryExactFigureReadiness=createOrdinaryExactPublicFigureReadiness({edition:raw.sha,prior,current});j.sections=readingBody;j.imageSections=prior.images;j.repairs=[];j.reviewedPackCheck='draft-early';return j;}
+     if(prior){if(j.retainedPreviewPlan&&prior.body.length!==j.retainedPreviewPlan.documentPages)throw Error('原稿頁數不符。');const sourceFile=file,revision=prior.revision;const current=()=>j.file===sourceFile&&$('profile').value==='auto'&&$('terms').value===defaultTerms('auto')&&!corrections.length&&(!memoryOption.checkbox.checked||hasOnlyBundledVerifiedContextualMemory(automaticMemory))&&document.querySelector('meta[name="paperflow-build"]')?.content===revision;const readingBody=projectEarlyTrailingUrlBody(raw.sha,prior.body);
+      // The exact SHA-bound source skeleton already provides the same
+      // classification input as the later native parser. Preserve its
+      // actual glossary stamp in a portable snapshot even when no native
+      // hydration was needed to preview or save the installed archive.
+      j.profile=detectDocumentProfile(prior.body.map(row=>({units:row.lines.map(text=>({text}))})));
+      j.glossary=j.imageGlossary=activeGlossary(j);
+      j.earlyDraft={prior,rawUpload,current,readingBody};j.ordinaryExactFigureReadiness=createOrdinaryExactPublicFigureReadiness({edition:raw.sha,prior,current});j.sections=readingBody;j.imageSections=prior.images;j.repairs=[];j.reviewedPackCheck='draft-early';return j;}
     }
     if(!resume&&j.retainedPreviewPlan)throw Error('指定續做頁需有同版既有草稿；請使用一般翻譯流程。');
     if(historyStore)try{const h=await historyStore.snapshot();j.historyLegacyBlocked=h.legacyBlocked;j.historyGeneration=h.generation;}catch{}

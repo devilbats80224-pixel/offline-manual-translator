@@ -1072,7 +1072,11 @@ try{
   if(!isSop){
    stage='actual-workspace-save';try{await openWorkspaceTools(view,{saving:true});}catch(e){firstActionFailure??={case:'workspace-disclosure',action:'#document-actions',after:await actionState(view,'#document-actions')};throw e;}const snapshot=await downloaded(p,view,'#workspace-save');
    const bulk=imageClaims.filter(c=>c.sourceGeometrySHA);
-   if(oxsArchive){const workspace=await readWorkspace(new Blob([snapshot]));need(workspace.jobs.length===1,'one exact archive workspace source');const saved=workspace.jobs[0];need(H(new Uint8Array(await saved.file.arrayBuffer()))===row.sha256,'exact OXS workspace original');}
+   if(oxsArchive){const workspace=await readWorkspace(new Blob([snapshot]));need(workspace.jobs.length===1,'one exact archive workspace source');const saved=workspace.jobs[0];need(H(new Uint8Array(await saved.file.arrayBuffer()))===row.sha256,'exact OXS workspace original');
+    const pairs=rows=>Object.fromEntries(rows.map((q,i)=>[i+1,{source:q.lines,target:q.result}]));
+    need(verifyOxsArchivePairs(pairs(saved.sections),oxsArchive.body,'body')===73&&verifyOxsArchivePairs(pairs(saved.imageSections),oxsArchive.images,'image')===19,'exact saved OXS workspace readings');
+    console.log(JSON.stringify({stage:'exact-workspace-receipt',lane,preset:workspace.preset,bodyGlossarySHA:H(saved.glossary),imageGlossarySHA:H(saved.imageGlossary),headerGlossarySHA:H(workspace.glossary),defaultGlossarySHA:H(defaultTerms('auto')),repairs:saved.repairs.length}));
+   }
    if(bulk.length&&!oxsArchive){
     const workspace=await readWorkspace(new Blob([snapshot]));need(workspace.jobs.length===1,'one exact workspace source');
     const saved=workspace.jobs[0],originalBytes=new Uint8Array(await saved.file.arrayBuffer());need(H(originalBytes)===row.sha256,'independent workspace original mismatch');

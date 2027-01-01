@@ -27,3 +27,17 @@ test('actual addOne exact portable workspace path selects current installed read
  const altered=structuredClone(stored);altered[0].result[0]=altered[0].lines[0];assert.equal(await call(altered),null);assert.equal(invoked,2);
  assert.equal(await call(stored,false),null);assert.equal(await call(stored,true,[{}]),null);assert.equal(await call(stored,true,[],'edited glossary'),null);assert.equal(invoked,2);
 });
+
+test('early exact archive stamps the actual source-derived document glossary before portable save',async()=>{
+ const app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8'),start=app.indexOf('const readingBody=projectEarlyTrailingUrlBody(raw.sha,prior.body)'),end=app.indexOf("j.reviewedPackCheck='draft-early';return j;",start);
+ assert.ok(start>=0&&end>start);
+ const route=app.slice(start,end);assert.match(route,/j\.profile=detectDocumentProfile\(prior\.body\.map\([\s\S]*?text/);assert.match(route,/j\.glossary=j\.imageGlossary=activeGlossary\(j\)/);
+ const {detectDocumentProfile}=await import('../src/document-profile.mjs'),{automaticGlossaryForProfile}=await import('../src/automatic-workflow.mjs'),{defaultTerms}=await import('../src/glossary.mjs');
+ for(const id of ['tel-oxs-appnote','asml-cornell-job-programming']){
+  const p=packs.find(x=>x.id===id),prior=readEarlyBundledDraft({sha:p.rawSHA,bytes:p.rawBytes,recipe:p.recipe});
+  const profile=detectDocumentProfile(prior.body.map(row=>({units:row.lines.map(text=>({text}))})));
+  assert.equal(profile,detectDocumentProfile(p.nativeSkeleton));
+  const glossary=automaticGlossaryForProfile(profile,defaultTerms('auto'));
+  assert.ok(glossary.length);assert.equal(glossary,automaticGlossaryForProfile(detectDocumentProfile(p.nativeSkeleton),defaultTerms('auto')));
+ }
+});

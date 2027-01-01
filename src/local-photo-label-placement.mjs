@@ -86,7 +86,11 @@ export function placeVerifiedAdjacentPhotoReadings({before,host,groups,protected
     const out=ctx.getImageData(0,0,w,h);if(same(out.data,prior.data)||!current()||!same(src.data,original.getImageData(x,y,w,h).data)||!same(prior.data,host.getImageData(x,y,w,h).data))continue;
     host.putImageData(out,x,y);
     if(!current()||!same(src.data,original.getImageData(x,y,w,h).data)||!same(out.data,host.getImageData(x,y,w,h).data)){host.putImageData(prior,x,y);continue;}
-    receipts.push(Object.freeze({id:n.id,box:Object.freeze(n.box.slice()),previewOnly:true,saveAuthority:false}));
+    const lineBoxes=n.lines.map((_,i)=>Object.freeze([x,y+n.padding+i*n.lineHeight,r,Math.min(t,y+n.padding+(i+1)*n.lineHeight)]));
+    // Each bilingual field must have actual visible ink in its own line
+    // band; never let one successful glyph represent an entire group.
+    if(lineBoxes.some(q=>{for(let yy=q[1]-y;yy<q[3]-y;yy++)for(let xx=0;xx<w;xx++){const i=(yy*w+xx)*4;if([0,1,2,3].some(k=>out.data[i+k]!==prior.data[i+k]))return false;}return true;})){host.putImageData(prior,x,y);continue;}
+    receipts.push(Object.freeze({id:n.id,box:Object.freeze(n.box.slice()),lineBoxes:Object.freeze(lineBoxes),previewOnly:true,saveAuthority:false}));
    }finally{local.width=local.height=0;}
   }
   return receipts;

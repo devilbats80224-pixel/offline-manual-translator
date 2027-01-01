@@ -246,3 +246,21 @@ export function verifiedBulkAdjacentPhotoReadings(token,section,edition,page,rot
   !(section.labelBoxes??[]).some(q=>q.i===i)
  ).map(({c,i})=>Object.freeze({page,ordinal:i,source:c.source,translation:c.target,sourceBox:c.sourceReadingBox,anchor:c.anchor}));
 }
+
+// These catalogue groups are independently reviewed screenshot fields or
+// menu/status labels, not warning diagrams or inferred physical procedures.
+// Keep their original controls visible. The bilingual notes may be drawn in
+// a separately proven adjacent blank region; this is not native Save proof.
+const adjacentControlGroups=new Set(['uic-form-fields','p3-status-and-selector','p1-monitor','pecvd-full-menu','pecvd-control-status','pecvd-atomic-table']);
+export function verifiedBulkAdjacentControlReadings(token,section,edition,page,rotation){
+ if(rotation!==0)return [];
+ const claims=pageClaims(edition,page,rotation),members=verifiedBulkSavedMembers(token,section,edition,page,rotation,()=>false),out=[];
+ for(const group of partition(claims)){
+  const root=group[0];if(!root||!adjacentControlGroups.has(root.group)||group.length!==groupSizes[root.group]||group.some(c=>c.proofKind||!same(c.anchor,root.anchor)||c.rgbaSHA!==root.rgbaSHA||c.operatorIndex!==root.operatorIndex))continue;
+  const staged=group.map(c=>members.find(m=>m.c===c));
+  if(staged.some(m=>!m||!Number.isInteger(m.i)||section.lines[m.i]!==m.c.source||section.result[m.i]!==m.c.target||section.unresolved?.[m.i]!==false||section.lines.filter(v=>v===m.c.source).length!==1))continue;
+  const rows=staged.map(({c,i})=>Object.freeze({page,ordinal:i,source:c.source,translation:c.target,sourceBox:c.sourceReadingBox,anchor:c.anchor}));
+  out.push(Object.freeze({id:root.group,anchor:root.anchor,members:Object.freeze(rows)}));
+ }
+ return Object.freeze(out);
+}

@@ -38,3 +38,24 @@ test('current source worker independently opens exact original owner once, not n
  const layout=await readFile(new URL('../src/layout.mjs',import.meta.url),'utf8'),start=layout.indexOf('async function preparePublicTechnicalImageSource('),end=layout.indexOf('// One actual visible-mode original parser',start);assert.ok(start>=0&&end>start);
  const source=layout.slice(start,end);assert.match(source,/publicTechnicalImageProof\?\?=readPublicTechnicalImageOwnerInFreshWorker\(new Uint8Array\(documentBuffer\),edition,page,rotation/u);assert.ok(!/hydrateNativePage|nativePageHydrated/u.test(source));
 });
+
+test('actual retained OXS grouped logo already contains the same source-owned reading, not a new duplicate row',async()=>{
+ const {createOrdinaryExactPublicFigureReadiness}=await import('../src/ordinary-exact-public-figure-readiness.mjs');
+ const {hasCurrentSourceDerivedImageClaim,readCurrentSourceDerivedArchiveRestorePage}=await import('../src/reviewed-results-pack.mjs');
+ const p=pack.find(p=>p.id==='tel-oxs-appnote'),prior=readEarlyBundledDraft({sha:p.rawSHA,bytes:p.rawBytes,recipe:p.recipe});
+ const page=4,rows=claims(p.rawSHA,page);
+ assert.equal(prior.images[page-1].lines.length,4);
+ assert.ok(prior.images[page-1].lines.includes('Foamtec International | cleaning critical surfaces'));
+ assert.ok(!prior.images[page-1].lines.includes('cleaning critical surfaces'));
+ assert.ok(rows.every(c=>hasCurrentSourceDerivedImageClaim(prior,p.rawSHA,page,c)));
+ assert.ok(claims(p.rawSHA,3).every(c=>hasCurrentSourceDerivedImageClaim(prior,p.rawSHA,3,c)));
+ const state=createOrdinaryExactPublicFigureReadiness({edition:p.rawSHA,prior,current:()=>true});
+ assert.ok(!state?.has(page));assert.ok(!state?.has(3));
+ assert.equal(hasCurrentSourceDerivedImageClaim(structuredClone(prior),p.rawSHA,page,rows[0]),false);
+ assert.equal(hasCurrentSourceDerivedImageClaim(prior,p.rawSHA,page,{...rows[0],rgbaSHA:'0'.repeat(64)}),false);
+ assert.equal(hasCurrentSourceDerivedImageClaim(prior,p.rawSHA,page,{...rows[0],target:'錯誤'}),false);
+ const section=p.nativeSkeleton[page-1],a={prior,documentSHA:p.rawSHA,section,bodyOverrides:prior.body[page-1].lines.map(()=>null),imageOverrides:prior.images[page-1].lines.map(()=>null),blocked:()=>false,current:()=>true};
+ assert.ok(readCurrentSourceDerivedArchiveRestorePage(a)?.current());
+ assert.equal(readCurrentSourceDerivedArchiveRestorePage({...a,blocked:s=>s==='cleaning critical surfaces'}),null,'an explicit correction to a retained member must invalidate the old archive');
+ prior.images[page-1].result[3]='另一譯文';assert.equal(hasCurrentSourceDerivedImageClaim(prior,p.rawSHA,page,rows[1]),false);
+});
