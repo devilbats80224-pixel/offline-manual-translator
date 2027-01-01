@@ -11,20 +11,29 @@ const imageSize=(w,h)=>Number.isSafeInteger(w)&&Number.isSafeInteger(h)&&w>0&&h>
 function cropRGBA(data,w,q){const [l,t,r,b]=q,out=new Uint8Array((r-l)*(b-t)*4);for(let y=t;y<b;y++)out.set(data.subarray((y*w+l)*4,(y*w+r)*4),(y-t)*(r-l)*4);return out;}
 // The retained census hashes decoded PDF.js source bytes, not the PNG
 // encoding of the saved review asset and not any old displayed frame.
-export async function verifyReviewedUISourceAsset(owner,image,createCanvas){
- let scratch;
+export async function verifyReviewedUISourceAsset(owner,image,createCanvas,onStage){
+ let scratch;const fail=reason=>{try{onStage?.(reason);}catch{}return null;};
  try{
   const {width:w,height:h}=owner;
-  if(!imageSize(w,h)||image?.width!==w||image?.height!==h||String(image.ref)!==owner.ref)return null;
+  if(!imageSize(w,h)||image?.width!==w||image?.height!==h)return fail('resource-dimensions-held');
+  if(String(image.ref)!==owner.ref)return fail('resource-ref-held');
   const n=w*h,raw=image.data,rgba=new Uint8Array(n*4),rgb=new Uint8Array(n*3);
   if(raw?.length===n*4)rgba.set(raw);
   else if(raw?.length===n*3){for(let i=0;i<n;i++){rgba.set(raw.subarray(i*3,i*3+3),i*4);rgba[i*4+3]=255;}}
-  else if(image.bitmap?.width===w&&image.bitmap?.height===h){scratch=createCanvas(w,h);const ctx=scratch.getContext('2d',{willReadFrequently:true});ctx.drawImage(image.bitmap,0,0);rgba.set(ctx.getImageData(0,0,w,h).data);}
-  else return null;
+  else if(image.bitmap){
+   // PDF.js may return an ImageBitmap or a JPEG VideoFrame. Display
+   // dimensions are authoritative for VideoFrame, not coded dimensions.
+   const bitmap=image.bitmap,bw=bitmap.displayWidth??bitmap.width,bh=bitmap.displayHeight??bitmap.height;
+   if(bw!==w||bh!==h)return fail('resource-transfer-dimensions-held');
+   scratch=createCanvas(w,h);const ctx=scratch.getContext('2d',{willReadFrequently:true});ctx.drawImage(bitmap,0,0);
+   const pixels=ctx.getImageData(0,0,w,h).data;if(pixels.length!==n*4)return fail('resource-transfer-data-held');rgba.set(pixels);
+  }else return fail('resource-data-held');
   for(let i=0;i<n;i++)rgb.set(rgba.subarray(i*4,i*4+3),i*3);
   const [a,b]=await Promise.all([hash(rgba),hash(rgb)]);
-  return a===owner.rgbaSHA&&b===owner.originalRGBSHA?rgba:null;
- }catch{return null;}finally{if(scratch)scratch.width=scratch.height=0;}
+  if(a!==owner.rgbaSHA&&b!==owner.originalRGBSHA)return fail('resource-rgba-rgb-held');
+  if(a!==owner.rgbaSHA)return fail('resource-rgba-held');
+  if(b!==owner.originalRGBSHA)return fail('resource-rgb-held');return rgba;
+ }catch{return fail('resource-read-exception-held');}finally{if(scratch)scratch.width=scratch.height=0;}
 }
 export function reviewedUISourceCellRect(owner,cell){
  if(!inBox(cell.assetBox,owner.width,owner.height)||!rect(owner.anchor))return null;
@@ -80,7 +89,7 @@ export async function prepareOrdinaryReviewedUIVisual({doc,page,reading,placemen
    const image=await readImage(candidates[0]);
    if(!image){stage('resource-unavailable');continue;}
    if(String(image.ref)!==owner.ref){stage('resource-ref-held');continue;}
-   const asset=await verifyReviewedUISourceAsset(owner,image,createCanvas);if(!asset){stage('resource-decode-held');continue;}if(!live()){stage('current-held');continue;}
+   const asset=await verifyReviewedUISourceAsset(owner,image,createCanvas,stage);if(!asset){stage('resource-decode-held');continue;}if(!live()){stage('current-held');continue;}
    stage('owner-current');
    const foreign=rasters.filter(r=>r!==matching[0]).map(project);
    for(const cell of owner.cells){

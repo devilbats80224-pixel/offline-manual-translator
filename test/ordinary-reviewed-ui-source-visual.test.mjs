@@ -70,3 +70,37 @@ test('mounted UI route resolves resource name from actual display list, never in
  assert.equal(store.get(namedUprightRasterPlacements(inv,OPS)[0].name),undefined);
  assert.equal(currentReviewedUIDisplayOwners(null,OPS),null);
 });
+
+test('PDF.js transferable VideoFrame carries display dimensions; exact decoded source still mandatory',async()=>{
+ const {verifyReviewedUISourceAsset}=await import('../src/ordinary-reviewed-ui-source-visual.mjs'),{createHash}=await import('node:crypto'),H=b=>createHash('sha256').update(b).digest('hex');
+ const rgba=Uint8Array.of(18,40,80,255,200,180,90,255),rgb=Uint8Array.of(18,40,80,200,180,90),owner={width:2,height:1,ref:'10R',rgbaSHA:H(rgba),originalRGBSHA:H(rgb)};
+ const transfer={displayWidth:2,displayHeight:1},image={width:2,height:1,ref:'10R',data:null,bitmap:transfer};
+ let shown=rgba;
+ const createCanvas=(w,h)=>({width:w,height:h,getContext:()=>({drawImage(bitmap,x,y){assert.equal(bitmap,transfer);assert.deepEqual([x,y],[0,0]);},getImageData(){return {data:shown};}})});
+ assert.deepEqual(await verifyReviewedUISourceAsset(owner,image,createCanvas),rgba);
+ shown=rgba.slice();shown[0]++;assert.equal(await verifyReviewedUISourceAsset(owner,image,createCanvas),null);
+ assert.equal(await verifyReviewedUISourceAsset(owner,{...image,bitmap:{...transfer,displayWidth:1}},createCanvas),null);
+ assert.equal(await verifyReviewedUISourceAsset(owner,{...image,ref:'9R'},createCanvas),null);
+});
+
+test('exact reviewed UI edition selects canonical software decoder and genuine DCT source gives both decoded hashes',async()=>{
+ const {PDFDocument}=await import('pdf-lib'),{createCanvas}=await import('@napi-rs/canvas'),{getDocument,OPS}=await import('pdfjs-dist/legacy/build/pdf.mjs');
+ const {verifyReviewedUISourceAsset,currentReviewedUIDisplayOwners}=await import('../src/ordinary-reviewed-ui-source-visual.mjs'),{createHash}=await import('node:crypto'),H=b=>createHash('sha256').update(b).digest('hex');
+ const edition=sources.entries.find(r=>r.id==='asml-cornell-job-programming'&&r.page===4).edition;
+ const options=fresh.reviewedUISourceDecoderOptions(edition);
+ assert.deepEqual(options,{isOffscreenCanvasSupported:false,isImageDecoderSupported:false});
+ assert.deepEqual(fresh.reviewedUISourceDecoderOptions('f'.repeat(64)),{});
+ assert.deepEqual(fresh.reviewedUISourceDecoderOptions(null),{});
+ const w=23,h=17,c=createCanvas(w,h),g=c.getContext('2d');g.fillStyle='#eee';g.fillRect(0,0,w,h);g.fillStyle='#1c39aa';g.fillRect(2,3,11,8);g.fillStyle='#171717';g.fillRect(9,7,7,4);
+ const raw=await PDFDocument.create(),p=raw.addPage([100,100]),j=await raw.embedJpg(c.toBuffer('image/jpeg'));p.drawImage(j,{x:20,y:30,width:46,height:34});
+ const t=getDocument({data:await raw.save(),...options,isEvalSupported:false,useSystemFonts:false,verbosity:0});
+ try{
+  const doc=await t.promise,page=await doc.getPage(1),owners=currentReviewedUIDisplayOwners(await page.getOperatorList(),OPS),[n]=owners.placements;assert.equal(owners.placements.length,1);assert.deepEqual(n.anchor,[20,30,66,64]);
+  const store=n.name.startsWith('g_')?page.commonObjs:page.objs,image=store.has(n.name)?store.get(n.name):await new Promise(resolve=>store.get(n.name,resolve));
+  assert.equal(image.bitmap,undefined);assert.equal(image.data.length,w*h*3);
+  const rgb=new Uint8Array(image.data),rgba=Uint8Array.from({length:w*h*4},(_,i)=>i%4===3?255:rgb[Math.floor(i/4)*3+i%4]);
+  const owner={width:w,height:h,ref:String(image.ref),rgbaSHA:H(rgba),originalRGBSHA:H(rgb)};
+  assert.deepEqual(await verifyReviewedUISourceAsset(owner,image,createCanvas),rgba);
+  const wrong=rgb.slice();wrong[0]^=1;const stages=[];assert.equal(await verifyReviewedUISourceAsset(owner,{...image,data:wrong},createCanvas,s=>stages.push(s)),null);assert.deepEqual(stages,['resource-rgba-rgb-held']);
+ }finally{await t.destroy();c.width=c.height=0;}
+});

@@ -2,7 +2,7 @@ import {captureScopedNeighborSourceOwner,restoreScopedNeighborSourceClearance} f
 import {ordinaryAuthoredUnderlineCandidate} from './ordinary-authored-inline-underline.mjs';
 import {bindOrdinaryLinkedInlineSku,proveOrdinaryLinkedSkuCrop,prepareOrdinaryLinkedSkuAnnotationRelocation} from './ordinary-linked-inline-sku.mjs';
 import {ordinarySourceStage,ordinaryFastHoldStages,isRetainedPhysicalStage} from './ordinary-source-stage-diagnostic.mjs';
-import {readFreshReviewedGraphicNotes,readFreshReviewedUISourceCells,hasFreshReviewedUISourcePage} from './fresh-reviewed-graphic-source.mjs';
+import {readFreshReviewedGraphicNotes,readFreshReviewedUISourceCells,hasFreshReviewedUISourcePage,reviewedUISourceDecoderOptions} from './fresh-reviewed-graphic-source.mjs';
 import {geometryFitSizes} from './geometry-fit-sizes.mjs';
 import {prepareClosedWhiteCaption,closedCaptionFragmentParts,ordinaryIndependentStrokeFootprints} from './ordinary-closed-caption.mjs';
 import {preserveUntranslatedSourceTiles} from './ordinary-source-literal-retention.mjs';
@@ -415,7 +415,8 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
   const possibleUploadEdition=identify&&digest&&!uploadHost&&!uploadLite?await digest:null;
   const uploadedEdition=possibleUploadEdition;
   const uploadBytes=canShareAdaptiveUploadSource({identify,edition:uploadedEdition,byteLength:documentBuffer.byteLength,lite:uploadLite,host:uploadHost})?new Uint8Array(documentBuffer):null;
-  let uploadDirect=uploadBytes?pdfDirectSourceSession({open:()=>pdfjs.getDocument({...pipePDF(),data:new Uint8Array(documentBuffer.slice(0))}),sourceBytes:uploadBytes,readEdition:()=>uploadedEdition,uploadIdentity,openSource:data=>pdfjs.getDocument({...pipePDF(),data,disableFontFace:false,fontExtraProperties:true})}):null;
+  const reviewedUIDecoder=reviewedUISourceDecoderOptions(uploadedEdition);
+  let uploadDirect=uploadBytes?pdfDirectSourceSession({open:()=>pdfjs.getDocument({...pipePDF(),...reviewedUIDecoder,data:new Uint8Array(documentBuffer.slice(0))}),sourceBytes:uploadBytes,readEdition:()=>uploadedEdition,uploadIdentity,openSource:data=>pdfjs.getDocument({...pipePDF(),...reviewedUIDecoder,data,disableFontFace:false,fontExtraProperties:true})}):null;
   const hydratedNativePages=new Set(),directExtractedNativePages=new Map(),missing=[],sections=lazySkeleton?lazySkeleton.sections.map(s=>({...s,units:s.units.map(u=>({...u,boxes:u.boxes.map(b=>({...b,put(v){this.tr=v;}})),tr:null,put(v){this.tr=v;}}))})):[],illustratedPages=lazySkeleton?.illustrated.slice()??[],publicFigurePages=lazySkeleton?.illustrated.slice()??[],sourcePages=[],imageGeometry=new Map(),graphicInventory=new Map();
   const splitClipSourcePages=new Map();
   const ordinaryCrossReadPages=new Set();let ordinaryCrossReadPending=null;
@@ -6033,7 +6034,8 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
           const protectedPixels=[...nativeRegion.protectedPaint,...nativeRegion.placements.flatMap(p=>p.boxes??[]),...[...nativeText,...vectorMarks.map(v=>v.box),...annotationBoxes,...committedCaptions,...stampedRegions].map(([l,b,r,t])=>pixelBox({x:l,y:b,width:r-l,height:t-b}))].map(q=>[Math.max(0,q[0]),Math.max(0,q[1]),Math.min(W,q[2]),Math.min(H,q[3])]).filter(q=>q[0]<q[2]&&q[1]<q[3]);
           const displayOwners=currentReviewedUIDisplayOwners(opList,pdfjs.OPS);
           const cells=await prepareOrdinaryReviewedUIVisual({doc:sourceOwnerDocument,page:s.p,reading:notes,placements:displayOwners?.placements,rasters:displayOwners?.rasters,readImage:p=>artwork.read(p.name.startsWith('g_')?originalPage.commonObjs:originalPage.objs,p.name),viewport:canvasViewport,before:directCanvases[0],host:target,protectedPixels,createCanvas:(w,h)=>Object.assign(document.createElement('canvas'),{width:w,height:h}),current,onStage:adaptiveNote});
-          for(const row of cells??[]){if(!row.current()||!row.commit()||!row.current())continue;const q=row.box,p1=canvasViewport.convertToPdfPoint(q[0],q[3]),p2=canvasViewport.convertToPdfPoint(q[2],q[1]),box=[p1[0],p1[1],p2[0],p2[1]];nativeRegion.protectedPaint.push(q);committedCaptions.push(box);layout.push({page:s.p,state:'ocr-image-text-replaced',kind:'reviewed-ui-source-cell',source:row.source,translation:row.translation,sourceBox:row.sourceBox,anchor:row.anchor,sourceRowOrdinal:row.ordinal,sourceOperatorIndex:row.operatorIndex,box,previewOnly:true,saveVerified:false});adaptivePreviewGuards.push(row.current);}
+          let uiCommitted=false,uiCommitHeld=false;for(const row of cells??[]){if(!row.current()||!row.commit()||!row.current()){uiCommitHeld=true;continue;}uiCommitted=true;const q=row.box,p1=canvasViewport.convertToPdfPoint(q[0],q[3]),p2=canvasViewport.convertToPdfPoint(q[2],q[1]),box=[p1[0],p1[1],p2[0],p2[1]];nativeRegion.protectedPaint.push(q);committedCaptions.push(box);layout.push({page:s.p,state:'ocr-image-text-replaced',kind:'reviewed-ui-source-cell',source:row.source,translation:row.translation,sourceBox:row.sourceBox,anchor:row.anchor,sourceRowOrdinal:row.ordinal,sourceOperatorIndex:row.operatorIndex,box,previewOnly:true,saveVerified:false});adaptivePreviewGuards.push(row.current);}
+          if(uiCommitted)adaptiveNote('reviewed-ui-committed');if(uiCommitHeld)adaptiveNote('reviewed-ui-commit-held');
          }
         }
         if(direct&&!explicitSave&&artworkControl.nativeOrdinaryVisualDraftOverlay===true&&nativeRegion&&canvasViewport?.rotation===0&&sourcePlaneInputCurrent()&&hasReviewedVisiblePhotoCaption(exactEdition,s.p)){
