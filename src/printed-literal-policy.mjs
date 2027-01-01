@@ -239,12 +239,23 @@ function referenceStepperModelQualification(source,target){
  const m='PAS '+a[1]+' model '+a[2]+' model';
  return {source:source.replace(a[0],m),target:target.replace(b[0],m),match:true};
 }
+// A manufacturer package Qty field is a typed item count per bag, not a
+// compound engineering measurement. Require the explicit field and matched
+// printed item count and bag role, including natural Chinese wording.
+function packageBagQuantityQualification(source,target){
+ const en=/\bQty\s*[:.]?\s*([1-9]\d*)\s*\/\s*Bag\b/giu;
+ const sourceHits=[...source.matchAll(en)];if(!sourceHits.length)return {source,target,match:true};
+ const zh=/數量\s*[:：]?\s*(?:每袋\s*([1-9]\d*)\s*件|([1-9]\d*)\s*件\s*[/／]\s*袋|([1-9]\d*)\s*\/\s*Bag\b)/giu;
+ const targetHits=target===source?[...target.matchAll(en)]:[...target.matchAll(zh)];
+ if(sourceHits.length!==targetHits.length||sourceHits.some((m,i)=>m[1]!==targetHits[i].slice(1).find(Boolean)))return {source,target,match:false};
+ return {source:source.replace(en,(_,n)=>'Qty '+n),target:target.replace(target===source?en:zh,(_,a,b,c)=>'Qty '+(a??b??c)),match:true};
+}
 export function printedNumericInvariant(source,target,context=null){
- const figure=figureRangeQualification(source,target),equipment=numberedEquipmentListQualification(figure.source,figure.target),reference=referenceStepperModelQualification(equipment.source,equipment.target),lexical=lexicalNumericQualification(reference.source,reference.target),left=protectedNumbers(lexical.source),right=protectedNumbers(lexical.target);
+ const packaging=packageBagQuantityQualification(source,target),figure=figureRangeQualification(packaging.source,packaging.target),equipment=numberedEquipmentListQualification(figure.source,figure.target),reference=referenceStepperModelQualification(equipment.source,equipment.target),lexical=lexicalNumericQualification(reference.source,reference.target),left=protectedNumbers(lexical.source),right=protectedNumbers(lexical.target);
  const inchRoles=inchDimensionRoles(source),inchDimensionsMatch=!inchRoles.length||same(inchRoles,inchDimensionRoles(target));
  const witness=({identifiers,quantities})=>Object.freeze({identifiers,values:Object.freeze(printedNumericTokens(stripCompoundExponents(quantities))),operators:Object.freeze(operators(quantities)),measurements:Object.freeze(measurements(quantities)),unitPairs:Object.freeze(explicitNumberUnitPairs(quantities))});
  const expected=witness(left),actual=witness(right);
- const rawOrderMatch=same(printedNumericTokens(lexical.source),printedNumericTokens(lexical.target))&&lexical.match&&figure.match&&equipment.match&&reference.match&&inchDimensionsMatch;
+ const rawOrderMatch=same(printedNumericTokens(lexical.source),printedNumericTokens(lexical.target))&&lexical.match&&figure.match&&equipment.match&&reference.match&&packaging.match&&inchDimensionsMatch;
  // Keep the established independently checked thickness/part draft gate
  // and its raw-order warning. A similar but incomplete role must not gain
  // ordinary clear-reading admission via the new identifier separation.
@@ -268,5 +279,5 @@ export function printedNumericInvariant(source,target,context=null){
  const literalMatrixRow=/^[+-]?\d+(?:\.\d+)?(?:\s+[A-Z][0-9]+){2,}$/u.test(source.trim())&&source.trim()===target.trim();
  const literalRangeResolution=source===target&&readPublisherRangeResolutionLiteral(source,context?.nativePageUnits,context?.sourceOrdinal)===source;
  const unresolvedUnitRole=!literalMatrixRow&&!literalRangeResolution&&[...expected.unitPairs,...actual.unitPairs].some(([,unit])=>unit==='gallon'||unit==='barrel'||unit==='fluid-ounce'||unit==='unresolved-compound');
- return Object.freeze({expected,actual,identifiersMatch,valuesMatch,operatorsMatch,measurementsMatch,unitPairsMatch,abrasiveGradesMatch,rawOrderMatch,roleOrderReview,unresolvedUnitRole,inchDimensionsMatch,exact:figure.match&&equipment.match&&reference.match&&inchDimensionsMatch&&lexical.match&&abrasiveGradesMatch&&identifiersMatch&&valuesMatch&&operatorsMatch&&measurementsMatch&&unitPairsMatch&&!roleOrderReview&&!unresolvedUnitRole});
+ return Object.freeze({expected,actual,identifiersMatch,valuesMatch,operatorsMatch,measurementsMatch,unitPairsMatch,abrasiveGradesMatch,rawOrderMatch,roleOrderReview,unresolvedUnitRole,inchDimensionsMatch,exact:figure.match&&equipment.match&&reference.match&&packaging.match&&inchDimensionsMatch&&lexical.match&&abrasiveGradesMatch&&identifiersMatch&&valuesMatch&&operatorsMatch&&measurementsMatch&&unitPairsMatch&&!roleOrderReview&&!unresolvedUnitRole});
 }
