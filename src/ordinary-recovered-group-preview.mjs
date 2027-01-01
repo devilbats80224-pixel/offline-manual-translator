@@ -80,6 +80,11 @@ async function prepareMeasuredWholeGroup({doc,section,ordinal,body,ordinals,targ
   if(inline&&!inlineCleared)return hold('inline-emphasis-source-pixels');
   const productCleared=productUnderlines.map(binding=>clearOrdinarySelectedProductUnderline({binding,original:original.data,prior:prior.data,base,clean:cleaned,width:w,height:h,L,T,project,projectExact,blocked,current:live}));if(productCleared.some(x=>!x))return hold('product-underline-source-pixels');
   const inlineOffsets=new Set([...(inlineCleared?.offsets??[]),...productCleared.flatMap(x=>x.offsets)]);
+  // The complete supplement source already bound these exact selected SHOW
+  // roles against the same live source session. Reuse that current receipt;
+  // never reconstruct its source scene just to reconcile the same crop.
+  const savedRoles=()=>{const p=proof.sourceRoleProof;return p?.current()&&p.roles.length===proof.selectedShows.length&&p.roles.every((r,i)=>r.index===proof.selectedShows[i])?p:null;};
+  const readFallbackRoles=()=>supplement?savedRoles():readOrdinaryWhiteRenderedShowRoles({source,pageNumber:section.p,page:a.page,list:a.list,OPS,indices:proof.selectedShows,edition,sourceSession,current:live,ordinaryAuthoredInk:true});
   let retainedForeign=0,foreignHeld=false,fallbackRoles=null,edgeDeltas=[];
   for(let k=0;k<cleaned.length;k+=4){
    if(inlineOffsets.has(k)||eq(cleaned.subarray(k,k+4),original.data.subarray(k,k+4)))continue;
@@ -100,13 +105,13 @@ async function prepareMeasuredWholeGroup({doc,section,ordinal,body,ordinals,targ
    base.set(cleaned.subarray(k,k+4),k);removed++;
   }
   if(!foreignHeld&&edgeDeltas.length){
-   fallbackRoles=await readOrdinaryWhiteRenderedShowRoles({source,pageNumber:section.p,page:a.page,list:a.list,OPS,indices:proof.selectedShows,edition,sourceSession,current:live,ordinaryAuthoredInk:true});
+   fallbackRoles??=await readFallbackRoles();
    if(!fallbackRoles?.current()||!live()||edgeDeltas.some(({k,ids})=>!ids.every(id=>{const ink=fallbackRoles.roles.find(r=>r.index===id)?.ink?.match(/^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/iu)?.slice(1).map(v=>parseInt(v,16));return ink&&quantizedOrdinaryAuthoredInk(original.data.subarray(k,k+4),cleaned.subarray(k,k+4),ink);})))return hold('selected-edge-role');
    for(const {k,x,y} of edgeDeltas){base.set(cleaned.subarray(k,k+4),k);supports.push([x,y,x+1,y+1]);removed++;}
    note('selected-authored-edge-current');
   }
   if(foreignHeld||!removed){
-   fallbackRoles=await readOrdinaryWhiteRenderedShowRoles({source,pageNumber:section.p,page:a.page,list:a.list,OPS,indices:proof.selectedShows,edition,sourceSession,current:live,ordinaryAuthoredInk:true});
+   fallbackRoles??=await readFallbackRoles();
    const inkRows=fallbackRoles?.current()?proof.rows.map(r=>{const actual=r.shows.map(id=>trace.out.find(x=>x.i===id)),colors=r.shows.map(id=>fallbackRoles.roles.find(x=>x.index===id)?.ink);return actual.every(x=>x?.bounds)&&colors.length&&colors.every(c=>c&&c===colors[0])?{scope:project(r.scope),supports:actual.map(x=>project(x.bounds)),ink:colors[0]}:null;}):[];
    if(inkRows.length!==proof.rows.length||inkRows.some(r=>!r)||!live()||a.terminal()!==true)return hold(foreignHeld?'foreign-source-pixel':'empty');
    const fallbackClean=productCleared.length?new Uint8ClampedArray(cleaned):cleaned;for(const mark of productCleared)for(const k of mark.offsets)fallbackClean.set(original.data.subarray(k,k+4),k);
