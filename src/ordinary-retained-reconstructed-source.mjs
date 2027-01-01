@@ -5,7 +5,7 @@
 import {readCurrentRetainedOrdinaryGroups} from './retained-reading-alignment.mjs';
 import {nativeOwnedPrimaryLineIndicesForDocument,readNativeOwnedMultilineLineIndicesAndOwner,nativeItemOwnershipForDocument} from './native-item-ownership.mjs';
 import {acquireAdaptivePreviewSourcePage,currentOrdinaryVisualOperatorScene} from './adaptive-preview-source-session.mjs';
-import {captureOrdinaryVisualLogicalSourceTranscript} from './pdf-native-scoped-omission.mjs';
+import {ordinaryVisualTracePaintModesAllowed,captureOrdinaryVisualLogicalSourceTranscript} from './pdf-native-scoped-omission.mjs';
 import {matchBoundedNativeLineShows} from './native-recovered-line-matching.mjs';
 import {readOrdinaryWhiteRenderedShowRoles} from './native-adaptive-authored-font.mjs';
 import {adjacentOperatorSnapshot} from './rotated-native-frame.mjs';
@@ -44,7 +44,7 @@ export async function prepareOrdinaryRetainedReconstructedSource({doc,section,bo
   let valid=true;const logicalCurrent=()=>{try{return valid=Boolean(valid&&current()&&group.current()&&members.every((n,i)=>section.units[n]===units[i]&&units[i].tr===unitTargets[i]));}catch{return valid=false;}};
   const a=await acquireAdaptivePreviewSourcePage(sourceSession,{doc,source,page,edition});
   if(!logicalCurrent()||!currentOrdinaryVisualOperatorScene(a,{page:a?.page,list:a?.list}))return null;
-  const trace=captureOrdinaryVisualLogicalSourceTranscript(a.page,a.list,OPS,a);if(!trace||trace.modes.length)return null;
+  const trace=captureOrdinaryVisualLogicalSourceTranscript(a.page,a.list,OPS,a);if(!ordinaryVisualTracePaintModesAllowed(trace,true))return null;
   const custody=nativeItemOwnershipForDocument(doc,page),memberships=members.map(n=>nativeOwnedPrimaryLineIndicesForDocument(doc,page,n)),physical=[],selected=[];
   for(const [i,n]of members.entries()){
    const u=units[i],other=a.independent.units[n],m=memberships[i],owner=readNativeOwnedMultilineLineIndicesAndOwner(m,{doc,page,ordinal:n})?.owner,independent=a.proofRows[n];

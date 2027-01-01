@@ -7,7 +7,7 @@ import {readPublicReconstructedFullRawGroups} from './public-reconstructed-body-
 import {readCommittedExactSupplementalWhole} from './native-main-body-projection.mjs';
 import {nativeOwnedPrimaryLineIndicesForDocument,readNativeOwnedMultilineLineIndicesAndOwner,captureNativeOwnedOrdinaryLineMemberships,nativeItemOwnershipForDocument} from './native-item-ownership.mjs';
 import {acquireAdaptivePreviewSourcePage,currentOrdinaryVisualOperatorScene} from './adaptive-preview-source-session.mjs';
-import {captureOrdinaryVisualLogicalSourceTranscript} from './pdf-native-scoped-omission.mjs';
+import {ordinaryVisualTracePaintModesAllowed,captureOrdinaryVisualLogicalSourceTranscript} from './pdf-native-scoped-omission.mjs';
 import {matchBoundedNativeLineShows,matchOwnedShiftedNativeLineShows,matchOwnedAlignedMixedRunShows,matchOwnedNativeFiLigatureLineShows} from './native-recovered-line-matching.mjs';
 import {readOrdinaryWhiteRenderedShowRoles,readOrdinaryFlexibleAuthoredSpans} from './native-adaptive-authored-font.mjs';
 import {projectRequiredTerminology} from './required-chamber-terminology.mjs';
@@ -327,7 +327,7 @@ export async function prepareOrdinaryCompleteSupplementSource({doc,section,body,
   if(!logicalCurrent())return null;
   const a=await acquireAdaptivePreviewSourcePage(sourceSession,{doc,source,page:section.p,edition});
   if(!currentOrdinaryVisualOperatorScene(a,{page:a?.page,list:a?.list}))return null;
-  const trace=captureOrdinaryVisualLogicalSourceTranscript(a.page,a.list,OPS,a);if(!trace||trace.modes.length)return null;
+  const trace=captureOrdinaryVisualLogicalSourceTranscript(a.page,a.list,OPS,a);if(!ordinaryVisualTracePaintModesAllowed(trace,true))return null;
   // A formula typo is retained literally: prove digit zero and the same
   // page warning letter O from separate actual native owner glyphs.
   if(localProof?.sourceLiteralWitness){

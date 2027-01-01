@@ -6,7 +6,7 @@ import {mergeCurrentOrdinarySelectedSource} from './pdf-local-multiline-preview.
 // Exact ordinary draft-only source crop. Keep advance and unrelated paint;
 // no native output or target-paint authority is established by this receipt.
 import {acquireAdaptivePreviewSourcePage,currentOrdinaryVisualOperatorScene} from './adaptive-preview-source-session.mjs';
-import {captureOrdinaryVisualLogicalSourceTranscript,reviewedSingletonSelectedRawSHAs} from './pdf-native-scoped-omission.mjs';
+import {ordinaryVisualTracePaintModesAllowed,ordinaryVisualSelectedModeZeroShowsDisjoint,captureOrdinaryVisualLogicalSourceTranscript,reviewedSingletonSelectedRawSHAs} from './pdf-native-scoped-omission.mjs';
 import {matchBoundedNativeLineShows,matchOwnedShiftedNativeLineShows,matchOwnedMixedBaselineLineShows} from './native-recovered-line-matching.mjs';
 import {bindOrdinaryPreviewDisplayShows,recoveredNativeDisplayTaskFinished} from './native-recovered-display-binding.mjs';
 import {bindAdaptiveGroupedAlphaPaintFilter,bindAdaptiveAlphaPaintFilter} from './pdf-native-display-replacement.mjs';
@@ -27,7 +27,7 @@ export async function prepareOrdinarySelectedCleanCrop({doc,section,source,editi
   const a=await acquireAdaptivePreviewSourcePage(sourceSession,{source,page:section.p,edition,doc});
   if(!currentOrdinaryVisualOperatorScene(a,{page:a?.page,list:a?.list})||viewport.rotation!==0||!same(a.page.getViewport({scale:viewport.scale}).transform,viewport.transform)||before.width!==Math.ceil(viewport.width)||before.height!==Math.ceil(viewport.height))return null;
   const trace=captureOrdinaryVisualLogicalSourceTranscript(a.page,a.list,OPS,a),units=ordinals.map(n=>section.units[n]),targets=units.map((u,i)=>currentSelectedLabelTarget(u,ordinals[i],selectedReadings?.[i]));
-  if(!trace||trace.modes.length||targets.some(t=>typeof t!=='string'||!t.trim()))return null;
+  if(!ordinaryVisualTracePaintModesAllowed(trace,true)||targets.some(t=>typeof t!=='string'||!t.trim()))return null;
   const rows=[],selected=[];
   for(const [i,n] of ordinals.entries()){
    const u=units[i],other=a.independent.units[n],owner=a.proofRows[n],b=other?.boxes?.[0];
@@ -35,7 +35,7 @@ export async function prepareOrdinarySelectedCleanCrop({doc,section,source,editi
    let scope=[b.x,b.y-b.h*.22,b.x+b.w,b.y+b.h*.88],refusal,detail,groups=matchBoundedNativeLineShows(trace.out,scope,b.text,{microIdentity:true,onRefusal:(x,y)=>{refusal=x;detail=y;}});
    if(groups?.length===0&&refusal==='m7'&&detail==='n10'){const shifted=matchOwnedShiftedNativeLineShows(trace.out,scope,b,a.raw.items,owner.indices)??matchOwnedMixedBaselineLineShows(trace.out,scope,b,a.raw.items,owner.indices);if(shifted){scope=shifted.scope;groups=shifted.matches;}}
    if(groups?.length!==1||!rect(scope))return hold('show');
-   const shows=groups[0].map(j=>trace.out[j]);if(shows.some(r=>!r.eligible||!rect(r.bounds)))return hold('show');
+   const shows=groups[0].map(j=>trace.out[j]);if(shows.some(r=>!r.eligible||!rect(r.bounds))||!ordinaryVisualSelectedModeZeroShowsDisjoint(trace,shows.map(r=>r.i)))return hold('show');
    rows.push(Object.freeze({ordinal:n,scope:freezes(scope),raw:freezes(owner.indices),shows:freezes(shows.map(r=>r.i)),bounds:freezes(shows.map(r=>freezes(r.bounds)))}));selected.push(...owner.indices);
   }
   const groups=rows.map(r=>r.shows),flat=groups.flat(),hashes=reviewedSingletonSelectedRawSHAs(a.list,OPS,groups);

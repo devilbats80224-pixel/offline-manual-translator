@@ -102,6 +102,7 @@ export function nativeOmissionReadbackDifference(before,after,expectedText,expec
 }
 const bounded=n=>Number.isFinite(n)&&Math.abs(n)<100000;
 const box=r=>Array.isArray(r)&&r.length===4&&r.every(bounded)&&r[2]>r[0]&&r[3]>r[1];
+const finiteScope=r=>Array.isArray(r)&&r.length===4&&r.every(Number.isFinite)&&r[2]>r[0]&&r[3]>r[1];
 const inside=(a,b,e=0)=>a[0]>=b[0]-e&&a[1]>=b[1]-e&&a[2]<=b[2]+e&&a[3]<=b[3]+e;
 
 // Renderer matrix identity is still mandatory. The false-by-default
@@ -129,11 +130,11 @@ export function ordinaryVisualForwardGlyphSpan(visualDirection,advance,paintStar
 }
 function capture(page,list,OPS,displayRotation,allowHelveticaDefault=false,styleProof=false,glyphGeometry=false,ordinaryRotated=false,genericOwned=false,ordinarySignedAdvance=false,onRefusal=()=>{}){
  const refuse=reason=>{try{onRefusal(reason);}catch{}return null;};
- const out=[],modes=[],stack=[];
+ const out=[],modes=[],foreignPaint=[],stack=[];
  const display=displayRotation===undefined?null:page.getViewport({scale:1});
  const fontIds=allowHelveticaDefault&&new Set(list.fnArray.flatMap((op,i)=>op===OPS.setFont?[list.argsArray[i]?.[0]]:[]));
  const singleRenderedFont=fontIds&&fontIds.size===1&&typeof [...fontIds][0]==='string';
- let s={ctm:[1,0,0,1,0,0],tm:[1,0,0,1,0,0],cx:0,lx:0,ly:0,leading:0,spacing:0,word:0,scale:100,rise:0,mode:0,ink:'#000000'};
+ let s={ctm:[1,0,0,1,0,0],tm:[1,0,0,1,0,0],cx:0,lx:0,ly:0,leading:0,spacing:0,word:0,scale:100,rise:0,mode:0,lineWidth:1,miterLimit:10,ink:'#000000'};
  for(const [i,op] of list.fnArray.entries()){
   const a=list.argsArray[i];
   if(op===OPS.save)stack.push({...s});
@@ -154,6 +155,8 @@ function capture(page,list,OPS,displayRotation,allowHelveticaDefault=false,style
   if(op===OPS.setWordSpacing)s.word=a[0];
   if(op===OPS.setHScale)s.scale=a[0];
   if(op===OPS.setTextRise)s.rise=a[0];
+  if(Number.isInteger(OPS.setLineWidth)&&op===OPS.setLineWidth)s.lineWidth=a[0];
+  if(Number.isInteger(OPS.setMiterLimit)&&op===OPS.setMiterLimit)s.miterLimit=a[0];
   if(op===OPS.setTextRenderingMode){s.mode=a[0];if(!ordinarySignedAdvance||s.mode!==0)modes.push([i,s.mode]);}
   if(op!==OPS.showText)continue;
   const glyph=a?.[0];
@@ -212,10 +215,38 @@ function capture(page,list,OPS,displayRotation,allowHelveticaDefault=false,style
   if(glyphGeometry&&eligible&&orientation&&b0===0&&c0===0&&b1===0&&c1===0){const factor=s.size*s.scale/100000;let cursor=0;glyphs=[];
    for(const g of glyph){if(typeof g==='number'){cursor-=g;continue;}const origin=x*a1+y*c1+x1,left=origin+cursor*factor*a0*a1,right=origin+(cursor+g.width)*factor*a0*a1;
     glyphs.push({text:g.unicode??'',left,right});cursor+=g.width+(s.spacing+(g.isSpace?s.word:0))*1000/s.size;}}
+  // A different painted foreign SHOW can carry a stroke beyond its
+  // advance rectangle. Track an expansion from its actual PDF graphics
+  // state, not a guessed pixel padding. Independent source/clean/host
+  // continuity still protects the actual full neighboring glyph pixels.
+  if([1,2].includes(s.mode)&&/\S/u.test(text)){
+   const radius=s.lineWidth*s.miterLimit*Math.max(Math.hypot(a1,b1),Math.hypot(c1,d1))/2;
+   const scope=Number.isFinite(radius)&&radius>=0&&finiteScope(bounds)?[bounds[0]-radius,bounds[1]-radius,bounds[2]+radius,bounds[3]+radius]:null;
+   foreignPaint.push({i,mode:s.mode,scope});
+  }
   out.push({i,text,eligible,units,bounds,...(ordinaryRotated?{ordinaryVisualEligible:box(bounds)&&visualDirection&&s.mode===0&&Number.isFinite(s.size)&&s.size>0&&Number.isFinite(s.scale)&&s.scale>0&&bounded(units)&&!!style&&nativeOmissionUsesIdentityMatrix(s.font,s.fontId,singleRenderedFont===true)}:{}),...(styleProof?{style}:{}),...(glyphs?{glyphs}:{}),...(rotatedGlyphs?{rotatedGlyphs}:{})});
   s.cx+=advance;
  }
- return !stack.length?{out,modes}:refuse("unclosed-save");
+ return !stack.length?{out,modes,...(foreignPaint.length?{foreignPaint}: {})}:refuse("unclosed-save");
+}
+// Ordinary visual selected-SHOW omission may encounter authored foreign
+// fill/stroke text elsewhere on the same page. These are paint-only modes;
+// unlike modes 3–7 they cannot hide or change the clipping state. The
+// authenticated scene still owns the complete operator list, and EVERY
+// selected SHOW must pass its existing mode-zero eligible/current owner
+// check before actual source/clean/host protected pixels can be compared.
+// No permission is conveyed to a native Save or strict omission producer.
+export function ordinaryVisualTracePaintModesAllowed(trace,authenticatedOrdinary=false){
+ return !!trace&&Array.isArray(trace.modes)&&(trace.modes.length===0||authenticatedOrdinary===true&&trace.modes.every(m=>Array.isArray(m)&&m.length===2&&Number.isSafeInteger(m[0])&&m[0]>=0&&[0,1,2].includes(m[1]))&&(trace.foreignPaint??[]).every(r=>Number.isSafeInteger(r.i)&&[1,2].includes(r.mode)&&finiteScope(r.scope)));
+}
+export function ordinaryVisualSelectedModeZeroShowsDisjoint(trace,ids){
+ try{
+  if(!Array.isArray(ids)||!ids.length||!Array.isArray(trace?.out))return false;
+  const owners=ids.map(i=>trace.out.find(r=>r.i===i));
+  if(owners.some(r=>!r?.eligible||!finiteScope(r.bounds)))return false;
+  const foreign=trace.foreignPaint??[];
+  return foreign.every(f=>finiteScope(f.scope)&&owners.every(r=>!(r.bounds[0]<f.scope[2]&&f.scope[0]<r.bounds[2]&&r.bounds[1]<f.scope[3]&&f.scope[1]<r.bounds[3])));
+ }catch{return false;}
 }
 // Reuse exactly the existing renderer transcript and font eligibility, with
 // no graphics exception or paint grant. A separate source-only caller must

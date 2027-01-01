@@ -7,7 +7,7 @@ import {capturePassivePreviewLinkScopes} from './passive-preview-link-scope.mjs'
 // A held cohort changes nothing; complex PDF/Save uses the established path.
 import {readOrdinaryDraftNativeOwner} from './ordinary-native-draft-owner.mjs';
 import {acquireAdaptivePreviewSourcePage,readAdaptivePreviewSessionSource,currentOrdinaryVisualOperatorScene} from './adaptive-preview-source-session.mjs';
-import {captureBoundedNativeLogicalOmissionTranscript,captureOrdinaryVisualLogicalSourceTranscript,reviewedSingletonSelectedRawSHAs} from './pdf-native-scoped-omission.mjs';
+import {ordinaryVisualTracePaintModesAllowed,ordinaryVisualSelectedModeZeroShowsDisjoint,captureBoundedNativeLogicalOmissionTranscript,captureOrdinaryVisualLogicalSourceTranscript,reviewedSingletonSelectedRawSHAs} from './pdf-native-scoped-omission.mjs';
 import {matchBoundedNativeLineShows,matchOwnedShiftedNativeLineShows,matchOwnedMixedBaselineLineShows,matchOwnedNativeFiLigatureLineShows} from './native-recovered-line-matching.mjs';
 import {proveAdaptiveAuthoredShowFonts} from './native-adaptive-authored-font.mjs';
 import {atomicSourceProtectedGeometry,proveAtomicSelectedUnderlineMarks} from './pdf-native-atomic-removal-proof.mjs';
@@ -163,7 +163,7 @@ function ordinaryCompatibleCohort(selected,shared,OPS,viewport,protectedBoxes){
   const {page:pg,raw,list,view,independent,proofRows}=shared;
   if(!shared.current()||!same(pg.getViewport({scale:viewport.scale}).transform,viewport.transform))return [];
   const trace=ordinarySourceTranscript(shared,pg,list,OPS),sceneGeometry=ordinaryGeometry(shared,new Set(),view.viewBox,OPS),link=sceneGeometry.links,raster=sceneGeometry.raster;
-  if(!trace||trace.modes.length||!link?.current())return [];
+  if(!ordinaryVisualTracePaintModesAllowed(trace,!!currentOrdinaryVisualOperatorScene(shared,{page:pg,list}))||!link?.current())return [];
   const chosen=[];
   for(const s of selected){
    const {owner}=s,genuine=independent.units[owner.ordinal],proof=proofRows[owner.ordinal];
@@ -172,7 +172,7 @@ function ordinaryCompatibleCohort(selected,shared,OPS,viewport,protectedBoxes){
    for(const [i,b] of genuine.boxes.entries()){
     const line=owner.membership.lines[i],scope=box(b),identity=compileNativeMicroUnitIdentity(b.text),matches=identity&&matchBoundedNativeLineShows(trace.out,scope,b.text,{microIdentity:true});
     if(!identity||identity.unitCount>0||matches?.length!==1||stableLine(independent.p,owner.ordinal,i,b,line.indices,raw)!==line.stableLineSHA){validOwner=false;break;}
-    const shows=matches[0].map(n=>trace.out[n]);if(shows.some(q=>!q.eligible)||!identity.exact(shows.map(r=>r.text).join(''))){validOwner=false;break;}
+    const shows=matches[0].map(n=>trace.out[n]);if(!ordinaryVisualSelectedModeZeroShowsDisjoint(trace,shows.map(q=>q.i))||shows.some(q=>!q.eligible)||!identity.exact(shows.map(r=>r.text).join(''))){validOwner=false;break;}
     lines.push(scope);ids.push(...shows.map(r=>r.i));indices.push(...line.indices);
    }
    if(!validOwner||!lines.length||ids.some((n,i)=>i&&n<=ids[i-1])||indices.some((n,i)=>i&&n<=indices[i-1])||!link.disjoint(lines))continue;
@@ -216,7 +216,7 @@ export async function renderOrdinaryDisjointOwnerPage({doc,section,rows,terms,so
    if(compatible.length!==selected.length){selected.splice(0,selected.length,...compatible);note('source-compatible-cohort');}
   }
   const linkProof=capturePassivePreviewLinkScopes(shared.annotations,view.viewBox);if(!linkProof?.current())return hold('source-page');
-  const trace=ordinarySourceTranscript(shared,pg,list,OPS);if(!trace||trace.modes.length)return hold('source-trace');
+  const trace=ordinarySourceTranscript(shared,pg,list,OPS);if(!ordinaryVisualTracePaintModesAllowed(trace,!!currentOrdinaryVisualOperatorScene(shared,{page:pg,list})))return hold('source-trace');
   const selections=[],flatLines=[],indices=[],showIndices=[],used=new Set();
   for(const {row,owner} of selected){
    const genuine=independent.units[owner.ordinal],proof=proofRows[owner.ordinal];
@@ -230,7 +230,7 @@ export async function renderOrdinaryDisjointOwnerPage({doc,section,rows,terms,so
     const fi=matched?.length===0?matchOwnedNativeFiLigatureLineShows(trace.out,scope,b,raw.items,line.indices):null;if(fi)matched=fi.matches;
     if(!matched||matched.length!==1||identity.unitCount>0)return hold('source-show');
     const shows=matched[0].map(n=>trace.out[n]),ids=shows.map(q=>q.i),spelling=shows.map(r=>r.text).join('');
-    if(shows.some(q=>!q.eligible)||ids.some(n=>used.has(n))||!identity.exact(fi?spelling.replace(/\uFB01/gu,'fi'):spelling))return hold('source-show');
+    if(!ordinaryVisualSelectedModeZeroShowsDisjoint(trace,ids)||shows.some(q=>!q.eligible)||ids.some(n=>used.has(n))||!identity.exact(fi?spelling.replace(/\uFB01/gu,'fi'):spelling))return hold('source-show');
     ids.forEach(n=>used.add(n));flatLines.push({scope,ids,shows,source:b.text,fi:!!fi,aliases:new Set(line.indices.map(n=>raw.items[n].fontName))});indices.push(...line.indices);showIndices.push(...ids);
    }
    selections.push({row,owner,first:lineStart,count:flatLines.length-lineStart});
@@ -529,9 +529,9 @@ export async function renderOrdinaryOwnedWhiteLabelPreview({doc,section,rows,ter
   if(!valid(scope)||b.w>(shortLabel?100:540)||b.h<5||b.h>16||stableLine(page,owner.ordinal,0,b,line.indices,raw)!==line.stableLineSHA)return hold('source-line');
   const trace=ordinarySourceTranscript(shared,pg,list,OPS),identity=compileNativeMicroUnitIdentity(b.text);let refusal=null,detail=null,matched=trace&&identity&&matchBoundedNativeLineShows(trace.out,scope,b.text,{microIdentity:true,onRefusal:(r,d)=>{refusal=r;detail=d;}});
   if(allowExactAuthoredLiteral===true&&owner.singleNativeLine===true&&matched?.length===0&&refusal==='m7'&&detail==='n10'){const m=matchOwnedShiftedNativeLineShows(trace.out,scope,b,raw.items,line.indices);if(m&&inside(m.scope,view.viewBox)){scope=m.scope;matched=m.matches;shifted=true;}}
-  if(!trace||trace.modes.length||!matched||matched.length!==1||identity.unitCount>0)return hold('source-show');
+  if(!ordinaryVisualTracePaintModesAllowed(trace,!!currentOrdinaryVisualOperatorScene(shared,{page:pg,list}))||!matched||matched.length!==1||identity.unitCount>0)return hold('source-show');
   const shows=matched[0].map(n=>trace.out[n]),ids=shows.map(q=>q.i);
-  if(!shows.every(q=>q.eligible)||!identity.exact(shows.map(r=>r.text).join(''))||ids.some((n,i)=>i&&n<=ids[i-1]))return hold('source-show');
+  if(!ordinaryVisualSelectedModeZeroShowsDisjoint(trace,ids)||!shows.every(q=>q.eligible)||!identity.exact(shows.map(r=>r.text).join(''))||ids.some((n,i)=>i&&n<=ids[i-1]))return hold('source-show');
   const marks=proveAtomicSelectedUnderlineMarks({list,OPS,trace,selectedShows:ids,view:view.viewBox}),linkProof=capturePassivePreviewLinkScopes(shared.annotations,view.viewBox);
   if(!marks||marks.length||!linkProof?.current()||!linkProof.disjoint([scope]))return hold('source-protection');
   const {native,raster,inventory}=ordinaryGeometry(shared,new Set(line.indices),view.viewBox,OPS);

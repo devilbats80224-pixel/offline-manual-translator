@@ -13,7 +13,7 @@ import {admitsDomainSentence} from './domain-candidate-admission.mjs';
 import {conditionScreen,exactBrandOrder} from './whole-source-operational-screen.mjs';
 import {readSplitClipNativeInput} from './native-split-clip-runtime.mjs';
 import {nativeItemOwnershipForPage,nativeOwnedLineIndicesForPage,captureOrdinaryCurrentNativeOwnerRaw} from './native-item-ownership.mjs';
-import {captureBoundedNativeLogicalStyleTranscript,reviewedSingletonSelectedRawSHAs} from './pdf-native-scoped-omission.mjs';
+import {ordinaryVisualTracePaintModesAllowed,ordinaryVisualSelectedModeZeroShowsDisjoint,captureBoundedNativeLogicalStyleTranscript,reviewedSingletonSelectedRawSHAs} from './pdf-native-scoped-omission.mjs';
 import {matchBoundedNativeLineShows} from './native-recovered-line-matching.mjs';
 import {bindOrdinaryPreviewDisplayShows,recoveredNativeDisplayTaskFinished} from './native-recovered-display-binding.mjs';
 import {bindAdaptiveGroupedAlphaPaintFilter,bindAdaptiveAlphaPaintFilter} from './pdf-native-display-replacement.mjs';
@@ -101,7 +101,7 @@ export async function prepareOrdinaryExactRecoveredVisual({doc,section,page,raw,
   if(!current?.()||typeof blocked!=='function'||typeof postCommit!=='function'||!Array.isArray(protectedBoxes)||protectedBoxes.some(q=>!rect(q)||!q.every(Number.isSafeInteger)||q[0]<0||q[1]<0||q[2]>before.width||q[3]>before.height)||!(byUnit instanceof Map)||doc.sections[section.p-1]!==section||page.pageNumber!==section.p||page.rotate!==0||!same(page.getViewport({scale:viewport.scale}).transform,viewport.transform)||before===host.canvas||before.width!==host.canvas.width||before.height!==host.canvas.height||before.width!==Math.ceil(viewport.width)||before.height!==Math.ceil(viewport.height))return hold('scene');
   ordinarySourceStage('shared-source-enter');
   const owners=nativeItemOwnershipForPage(section),seal=adjacentOperatorSnapshot(list,{retainCurrent:true}),opCurrent=seal&&captureAdjacentOperatorCurrent(list,seal),stamp=JSON.stringify(raw.items),trace=captureBoundedNativeLogicalStyleTranscript(page,list,OPS);
-  if(!owners||!opCurrent||!trace||trace.modes.length)return hold('source-transcript');
+  if(!owners||!opCurrent||!ordinaryVisualTracePaintModesAllowed(trace,opCurrent()===true))return hold('source-transcript');
   const ownerRaw=captureOrdinaryCurrentNativeOwnerRaw({section,raw,current,onStage:note});
   if(!ownerRaw){note('retained-physical-source-raw-graph-held');return hold('raw-owner');}
   const rows=[],used=new Set(),allRaw=new Set();
@@ -114,7 +114,7 @@ export async function prepareOrdinaryExactRecoveredVisual({doc,section,page,raw,
    if(!membership||membership.length!==u.boxes.length||!same(membership.flat(),owner.indices)){note('retained-physical-source-membership-held');return {hold:'raw-owner'};}
    const lines=[];for(const [j,b]of u.boxes.entries()){
     const q=scope(b),matches=matchOrdinaryRecoveredLatinLine(trace.out,q,b.text),actual=matches?.length===1?matches[0].map(k=>trace.out[k]):null;
-    if(!actual?.length||compact(membership[j].map(k=>raw.items[k].str).join(''))!==compact(b.text)||actual.some(r=>!r.style||!rect(r.bounds)||!r.eligible||used.has(r.i)))break;
+    if(!actual?.length||!ordinaryVisualSelectedModeZeroShowsDisjoint(trace,actual.map(r=>r.i))||compact(membership[j].map(k=>raw.items[k].str).join(''))!==compact(b.text)||actual.some(r=>!r.style||!rect(r.bounds)||!r.eligible||used.has(r.i)))break;
     const inks=new Set(actual.map(r=>r.style.ink));if(inks.size!==1||!/^#[0-9a-f]{6}$/iu.test(actual[0].style.ink))break;
     const ids=actual.map(r=>r.i),supports=actual.map(r=>project(r.bounds,viewport));lines.push({ids,supports,q:project(q,viewport),style:actual[0].style,styles:actual.map(r=>r.style),text:b.text});
    }

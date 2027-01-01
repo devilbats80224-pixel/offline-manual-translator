@@ -4,7 +4,7 @@ import {getDocument,OPS,VerbosityLevel} from 'pdfjs-dist/legacy/build/pdf.mjs';
 import {pdfDirectSourceSession,beginPdfUploadIdentity} from '../src/pdf-preview-session.mjs';
 import {readAdaptiveUploadSourcePage,createAdaptivePreviewSourceSession,acquireAdaptivePreviewSourcePage,closeAdaptivePreviewSourceSession,currentOrdinaryVisualOperatorScene} from '../src/adaptive-preview-source-session.mjs';
 import {bindNativeItemOwnershipDocument} from '../src/native-item-ownership.mjs';
-import {captureOrdinaryVisualLogicalSourceTranscript,captureBoundedNativeLogicalOmissionTranscript} from '../src/pdf-native-scoped-omission.mjs';
+import {ordinaryVisualTracePaintModesAllowed,ordinaryVisualSelectedModeZeroShowsDisjoint,captureOrdinaryVisualLogicalSourceTranscript,captureBoundedNativeLogicalOmissionTranscript} from '../src/pdf-native-scoped-omission.mjs';
 import {resolveLocalNativeLineMembership} from '../src/pdf-local-multiline-preview.mjs';
 import {readOrdinaryWhiteRenderedShowRoles,readOrdinaryExactSkuInkSpans} from '../src/native-adaptive-authored-font.mjs';
 test('actual synthetic native source has one complete colored SKU and a large authored title',async()=>{
@@ -77,6 +77,20 @@ test('actual synthetic native source has one complete colored SKU and a large au
   const page=await pdf.getPage(2),session=createAdaptivePreviewSourceSession({doc,source,page:2,edition,open,OPS,directLease:lease,borrowedPage:page,ordinaryVisual:true});assert.ok(session);
   try{const a=await acquireAdaptivePreviewSourcePage(session,{doc,source,page:2,edition});assert.ok(a?.current());
    const t=captureOrdinaryVisualLogicalSourceTranscript(page,a.list,OPS,a);assert.ok(t);assert.deepEqual(t.modes.map(m=>m[1]),[2]);assert.equal(t.out.find(r=>r.text==='Nonzero authored mode')?.eligible,false);
+   // Actual PDF-authored independent mode-zero owner and genuine foreign
+   // stroke/fill mode have different SHOW admission. Former page-global
+   // rejection blocked even the clean source; ordinary live source proof
+   // now admits the separate exact selected mode-zero owner only.
+   const foreign=t.out.find(r=>r.text==='Nonzero authored mode'),selected=t.out.find(r=>r.text==='Clean HT1700 after use.');
+   assert.ok(selected?.eligible);assert.equal(ordinaryVisualTracePaintModesAllowed(t,false),false);assert.equal(ordinaryVisualTracePaintModesAllowed(t,true),true);
+   assert.ok(t.foreignPaint?.length===1);assert.equal(ordinaryVisualSelectedModeZeroShowsDisjoint(t,[selected.i]),true);assert.equal(ordinaryVisualSelectedModeZeroShowsDisjoint(t,[foreign.i]),false);
+   assert.equal(ordinaryVisualSelectedModeZeroShowsDisjoint({...t,foreignPaint:[{...t.foreignPaint[0],scope:selected.bounds.slice()}]},[selected.i]),false,'actual foreign paint overlaps selected source scope');
+   const selectedRole=await readOrdinaryWhiteRenderedShowRoles({source,pageNumber:2,page,list:a.list,OPS,indices:[selected.i],edition,sourceSession:session,current:()=>true,ordinaryAuthoredInk:true});
+   assert.equal(selectedRole?.roles[0].text,selected.text);assert.equal(selectedRole?.paintAuthority,false);assert.equal(selectedRole?.saveAuthority,false);
+   assert.equal(await readOrdinaryWhiteRenderedShowRoles({source,pageNumber:2,page,list:a.list,OPS,indices:[foreign.i],edition,sourceSession:session,current:()=>true,ordinaryAuthoredInk:true}),null);
+   assert.equal(await readOrdinaryWhiteRenderedShowRoles({source,pageNumber:2,page,list:a.list,OPS,indices:[selected.i,foreign.i],edition,sourceSession:session,current:()=>true,ordinaryAuthoredInk:true}),null);
+   for(const mode of [3,4,5,6,7,8,-1])assert.equal(ordinaryVisualTracePaintModesAllowed({...t,modes:[[foreign.i,mode]]},true),false);
+
    assert.equal(captureOrdinaryVisualLogicalSourceTranscript(page,a.list,OPS,{...a}),null,'caller clone never admits ordinary source');
   }finally{await closeAdaptivePreviewSourceSession(session);}
  });

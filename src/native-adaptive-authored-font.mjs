@@ -9,7 +9,7 @@ import {PDFDocument,PDFDict,PDFName,PDFRef,PDFNumber} from 'pdf-lib';
 import {fo13NativeEdition} from './public-fo13-native-binding.mjs';
 import {readNativePageResourceWitness,attestHorizontalFont} from './pdf-native-resource-witness.mjs';
 import {tokenize,quotedShowOps} from './pdf-native-row-span-pilot.mjs';
-import {captureBoundedNativeLogicalOmissionTranscript,captureOrdinaryVisualLogicalSourceTranscript} from './pdf-native-scoped-omission.mjs';
+import {ordinaryVisualTracePaintModesAllowed,ordinaryVisualSelectedModeZeroShowsDisjoint,captureBoundedNativeLogicalOmissionTranscript,captureOrdinaryVisualLogicalSourceTranscript} from './pdf-native-scoped-omission.mjs';
 import {pdfFontTraits} from './pdf-style.mjs';
 import {printedNumericInvariant} from './printed-literal-policy.mjs';
 import {sourceInkFont} from './native-artwork-source.mjs';
@@ -331,7 +331,7 @@ export async function readOrdinaryWhiteRenderedShowRoles({source,pageNumber,page
   if(!operatorCurrent?.())return null;
   const actual=ordinaryScene?list:snapshot.list;
   const trace=ordinaryScene?captureOrdinaryVisualLogicalSourceTranscript(page,actual,OPS,lease):captureBoundedNativeLogicalOmissionTranscript(page,actual,OPS),states=selectedAdaptiveShowStates(actual,OPS,chosen,ordinaryScene);
-  if(!trace||trace.modes.length||!states)return null;
+  if(!ordinaryVisualTracePaintModesAllowed(trace,!!ordinaryScene)||!states||!ordinaryVisualSelectedModeZeroShowsDisjoint(trace,chosen))return null;
   const fonts=[],rows=[];
   for(const index of chosen){
    const show=trace.out.find(r=>r.i===index),state=states.get(index),font=state?.font&&page.commonObjs.get(state.font);
