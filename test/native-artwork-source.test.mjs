@@ -75,3 +75,9 @@ test('legacy rotated source marked noOverlay still routes to independently prove
  assert.equal(nativeDisplayCandidate({...input,rotation:0,unit:safe,contextualEntry})?.kind,'contextual');
  assert.equal(nativeDisplayCandidate({...input,rotation:0,unit:safe}),null);
 });
+test('source and Chinese length do not reject an otherwise eligible native display owner before actual geometry proof',()=>{
+ const unit={orig:'Complete source content '.repeat(12),tr:'完整來源內容及技術說明'.repeat(12),boxes:[{x:20,y:60,w:90,h:12,noOverlay:true}]};
+ assert.equal(nativeDisplayCandidate({unit,rowIndex:0,rotation:90})?.kind,'display');
+ assert.equal(nativeDisplayCandidate({unit:{...unit,tr:''},rowIndex:0,rotation:90}),null);
+ assert.equal(nativeDisplayCandidate({unit,rowIndex:0,rotation:0}),null);
+});

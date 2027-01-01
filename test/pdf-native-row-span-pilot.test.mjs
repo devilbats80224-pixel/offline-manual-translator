@@ -118,3 +118,13 @@ test('subpoint physical bounds overlap is not rounded away',async()=>{
  a.receipt.spans[1].bounds=second;a.native[1].bounds=second;
  assert.equal(await planVerifiedNativeRowOmission(a),null);
 });
+test('finite unusual glyph metrics and horizontal transform still require exact native span ownership and safely serialized cursor advance',async()=>{
+ const input=fixture(raw.replace('95 Tz','250 Tz'));
+ input.native=input.native.map((n,i)=>({...n,textState:{...state,hScale:250},glyphs:i?[g(3000),g()]:glyph[0]}));
+ // Source witness and selected native spans are immutable and remain in the
+ // actual source rectangle. This tests cursor arithmetic, not paint authority.
+ const result=await planVerifiedNativeRowOmission(input);
+ assert.match(result,/\[-3616\.666666667\] TJ \(NEXT\) Tj/u);
+ assert.equal(await planVerifiedNativeRowOmission({...input,native:input.native.map(n=>({...n,textState:{...n.textState,hScale:249}}))}),null);
+ assert.equal(await planVerifiedNativeRowOmission({...input,native:input.native.map(n=>({...n,glyphs:[g(Infinity)]}))}),null);
+});

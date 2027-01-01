@@ -67,15 +67,21 @@ const digestHex=async data=>Array.from(new Uint8Array(await globalThis.crypto.su
 const range=x=>Number.isSafeInteger(x?.offset)&&x.offset>=0&&Number.isSafeInteger(x.length)&&x.length>0&&x.length<=4096&&rect(x.bounds)&&digestOk(x.operandSha)&&['Tj','TJ'].includes(x.showKind);
 
 function replacement(glyphs,{fontSize,charSpacing,wordSpacing,horizontal,fontMatrix}){
- if(horizontal!==true||fontMatrix!==.001||![fontSize,charSpacing,wordSpacing].every(Number.isFinite)||fontSize<=0||fontSize>200||
+ if(horizontal!==true||fontMatrix!==.001||![fontSize,charSpacing,wordSpacing].every(Number.isFinite)||fontSize<=0||
     !Array.isArray(glyphs)||!glyphs.length||glyphs.length>256)return null;
  let delta=0,items=0;
  for(const g of glyphs){
   if(typeof g==='number'){if(!Number.isFinite(g)||Math.abs(g)>1000)return null;delta-=g;continue;}
-  if(!g||!Number.isFinite(g.width)||g.width<0||g.width>2500||typeof g.isSpace!=='boolean')return null;
+  if(!g||!Number.isFinite(g.width)||g.width<0||typeof g.isSpace!=='boolean')return null;
   delta+=g.width+(charSpacing+(g.isSpace?wordSpacing:0))*1000/fontSize;items++;
  }
- return items&&Number.isFinite(delta)&&Math.abs(delta)<=250000?'['+(-delta).toFixed(9)+'] TJ':null;
+ if(!items||!Number.isFinite(delta))return null;
+ const n=-delta,fixed=n.toFixed(9);
+ // PDF numeric tokens do not accept exponent notation. Expand the finite
+ // JS representation exactly for unusual large advances (no numeric cap).
+ let operand=fixed;
+ if(/[eE]/u.test(fixed)){const m=fixed.match(/^(-?)(\d+)(?:\.(\d+))?[eE]([+-]?\d+)$/u);if(!m)return null;const digits=m[2]+(m[3]??''),point=m[2].length+Number(m[4]);operand=m[1]+(point<=0?'0.'+'0'.repeat(-point)+digits:point>=digits.length?digits+'0'.repeat(point-digits.length):digits.slice(0,point)+'.'+digits.slice(point));if(Number(operand)!==n)return null;}
+ return '['+operand+'] TJ';
 }
 
 const own=(table,key)=>table&&Object.hasOwn(table,key)?table[key]:null;
@@ -150,7 +156,7 @@ function rawShows(tokens,allowed){
   }
   if(op==='Tj'||op==='TJ'){
    const slot=slots.get(t.to);
-   if(!open||!slot||!facts.font||!(facts.hScale>0&&facts.hScale<=200))return null;
+   if(!open||!slot||!facts.font||!(facts.hScale>0))return null;
    out.push({...slot,state:{...facts},explicitMatrix,transformed:flatnessSet||stack.some(x=>x.localTransform)});continue;
   }
   if(open&&!['Td','TD','T*','TL','Ts','rg','g','k','RG','G','K','CS','cs','SC','sc','SCN','scn'].includes(op))return null;

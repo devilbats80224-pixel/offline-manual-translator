@@ -374,3 +374,11 @@ test('inherited source proof retains same completed list through exact one-way c
  const b=fixture();assert.equal(b.p.sealForOutput(),true);assert.equal(b.p.current(),true);b.canvas.width=b.canvas.height=0;assert.equal(b.p.current(),true);b.canvas.width=270;b.canvas.height=216;assert.equal(b.p.current(),false);b.canvas.width=b.canvas.height=0;assert.equal(b.p.current(),false);
  const c=fixture();assert.equal(c.p.sealForOutput(),true);c.canvas.width=c.canvas.height=0;c.list.argsArray[0]=[1];assert.equal(c.p.current(),false);c.list.argsArray[0]=null;assert.equal(c.p.current(),false);
 });
+test('long exact rotated source is determined by current unique SHOW and page geometry, not a character count',()=>{
+ const text='Complete source content '.repeat(12).trim(),chars=[...text].map(unicode=>({unicode})),transform=[0,-18,18,0,80,200],items=[{str:text,dir:'ltr',transform,width:780}];
+ const viewport={width:1000,height:200,scale:1,transform:[0,-1,-1,0,300,200],convertToPdfPoint:(x,y)=>[200-y,300-x]};
+ const list={fnArray:[1,2,3,4],argsArray:[[],[new Float32Array(transform)],[chars],[]]};
+ assert.ok(rotatedNativeFrame(text,items,list,ops,viewport,270));
+ assert.equal(rotatedNativeFrame(text,[...items,...items],list,ops,viewport,270),null);
+ assert.equal(rotatedNativeFrame(text,items,list,ops,{...viewport,width:800},270),null);
+});

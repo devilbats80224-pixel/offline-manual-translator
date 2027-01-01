@@ -81,7 +81,7 @@ export function uprightTrailingUrlSourcePlan({source,target,items,list,ops,rotat
  };
  const p=metric(a),q=metric(b);if(!p||!q)return null;
  const terminal=args[a][0].filter(v=>typeof v!=='number').at(-1);
- if(terminal?.unicode!==' '||terminal.isSpace!==true||terminal.width<=0||terminal.width>1000)return null;
+ if(terminal?.unicode!==' '||terminal.isSpace!==true||terminal.width<=0)return null;
  const urlX=n[4],prefixEnd=m[4]+m[0]*p.end,gap=urlX-prefixEnd,urlEnd=urlX+n[0]*q.end;
  // Separate a terminal space from the actual nonspace advance; actual
  // painted ink may overhang and must be checked by a future pixel proof.
@@ -112,8 +112,8 @@ export function artworkLiteralsMatch(source,target){
 // upright, already overlay-safe source geometry before native review.
 export function nativeDisplayCandidate({unit:u,rowIndex,typed=false,rotation,hasArtwork=false,contextualEntry=null}={}){
  if(!Number.isSafeInteger(rowIndex)||rowIndex<0||![0,90,180,270].includes(rotation)||typed||u?.boxes?.length!==1||
-    contextualEntry&&(rotation!==0||u.boxes[0].noOverlay)||typeof u.orig!=='string'||u.orig.length>(contextualEntry?240:85)||
-    typeof u.tr!=='string'||u.tr.length>96||!/[\p{Script=Han}]/u.test(u.tr)||!contextualEntry&&rotation===0&&!hasArtwork)return null;
+    contextualEntry&&(rotation!==0||u.boxes[0].noOverlay)||typeof u.orig!=='string'||!u.orig||
+    typeof u.tr!=='string'||!u.tr||!/[\p{Script=Han}]/u.test(u.tr)||!contextualEntry&&rotation===0&&!hasArtwork)return null;
  return {rowIndex,kind:contextualEntry?'contextual':'display',original:u.orig,localized:u.tr,current:u.tr,boxes:u.boxes.map(({x,y,w,h})=>({x,y,w,h})),...(contextualEntry?{contextualEntry}:{})};
 }
 export function nativeArtworkFrame(args={}){return nativeDisplayFrame({...args,rotation:0});}
@@ -123,7 +123,7 @@ export function nativeDisplayFrame(args={}){return displayFrame(args,false);}
 export function nativeContextualDisplayFrame(args={}){return displayFrame(args,true);}
 function displayFrame({source,target,box,items,list,ops,viewport,rotation}={},contextual){
  if(contextual&&rotation!==0||![0,90,180,270].includes(rotation)||typeof source!=='string'||typeof target!=='string'||!/[\p{Script=Han}]/u.test(target)||/[\r\n]/u.test(target)||
-    !box||box.noOverlay||![box.x,box.y,box.w,box.h].every(Number.isFinite)||box.w<8||box.h<6||
+    !box||box.noOverlay||![box.x,box.y,box.w,box.h].every(Number.isFinite)||box.w<=0||box.h<=0||
     !Array.isArray(items)||!list?.fnArray||!list?.argsArray||!ops||!viewport||!Array.isArray(viewport.transform)||
     viewport.transform.length!==6||typeof viewport.convertToPdfPoint!=='function'||typeof viewport.convertToViewportPoint!=='function'||
     !artworkLiteralsMatch(source,target))return null;
