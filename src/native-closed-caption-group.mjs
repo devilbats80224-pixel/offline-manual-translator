@@ -12,7 +12,7 @@ import {admitsDomainSentence} from './domain-candidate-admission.mjs';
 // approved whole caption. No arbitrary established member may use this role.
 const genuineCaptionGroups=new WeakSet(),fragmentMembers=new WeakMap();
 import {renderText} from './core.mjs';
-export function hasClosedPublisherCaptionSource(section){try{const lines=section.units.map(u=>u.text);return nativeRaisedDegreeGroups(section).length>0||lines.some((_,i)=>!!readPublisherSplitCaptionRole(lines,i))||sha(lines.slice(9,14).join(' '))==='22623f38ad925d8f019cd76221c054e1f577ed335683721c3be3b1c3bb5a814b';}catch{return false;}}
+export function hasClosedPublisherCaptionSource(section){try{const lines=section.units.map(u=>u.text);return nativeRaisedDegreeGroups(section).length>0||lines.some((_,i)=>!!readPublisherSplitCaptionRole(lines,i))||sha(lines.slice(9,14).join(' '))==='22623f38ad925d8f019cd76221c054e1f577ed335683721c3be3b1c3bb5a814b'||sha(lines.slice(17,20).join(' '))==='db98199da8c2c3117e3ae156af27980001427025a3bfc19294775dede7a03ce6';}catch{return false;}}
 export function prepareClosedPublisherCaptionGroup({doc,group,context,current}={}){
  try{
   if(typeof current!=='function'||current()!==true||group?.role!=='native-reviewed-complete-reading'||group.members?.length!==3)return null;
@@ -53,6 +53,26 @@ export async function prepareReviewedClosedFragmentGroup({doc,group,context,term
    const draft=await renderText(label.text,terms,()=>{throw Error('Dependent NOTE label cannot infer');},{...context,sourceOrdinal:group.members[0].ordinal,verifiedFailedAnchorRetry:null,contextualRetry:null});
    if(!live()||draft?.text!=='備註：'||draft.review||draft.untranslated||draft.caution||draft.issue||!prior.text.startsWith(draft.text))return null;
    const proof=Object.freeze({group,units:Object.freeze([label]),targets:Object.freeze([draft.text]),current:live});genuineCaptionGroups.add(proof);return proof;
+  }
+  // The newly authorized fragment readings must not split the original
+  // compound duration + publisher technique into three separate meanings.
+  // Bind only the independently authenticated complete source and current
+  // exact dependent targets; a different source or user choice stays out.
+  if(prior?.closedFragmentRole==='duration-label-v1'){
+   if(typeof current!=='function'||!current()||!prior.current()||!(terms instanceof Map)||group.members.length!==3)return null;
+   const page=group.members[0].page,section=doc.sections[page-1],units=group.members.map(m=>section.units[m.ordinal]),sources=units.map(u=>u.text),stamp=JSON.stringify([...terms]),userKeys=terms.userKeys,conflicts=terms.conflicts;
+   const activeKeys=()=>JSON.stringify([...(userKeys??[]),...(conflicts??[])]),keyStamp=activeKeys();
+   if([...(userKeys??[]),...(conflicts??[])].some(k=>typeof k!=='string'||prior.source.toLowerCase().includes(k.toLowerCase())))return null;
+   if(context?.nativeDocumentRef!==doc||context.nativeSectionRef!==section||context.nativePageUnits!==section.units||context.documentDigest!==doc.fileDigest||!Array.isArray(context.nativePageLines)||context.nativePageLines.length!==section.units.length||context.nativePageLines.some((x,i)=>x!==section.units[i].text))return null;
+   let valid=true;const live=()=>{if(!valid)return false;try{return valid=current()&&prior.current()&&nativeSemanticGroupCurrent(group,doc)&&JSON.stringify([...terms])===stamp&&terms.userKeys===userKeys&&terms.conflicts===conflicts&&activeKeys()===keyStamp&&group.members.every((m,i)=>doc.sections[m.page-1]===section&&section.units[m.ordinal]===units[i]&&units[i].text===sources[i]);}catch{return valid=false;}};
+   const hashes=['75c1e5a1bab12caf5657cba676df2ea329d0a2b1f30f37fd7b47b75a4df8589d','b1c27820fec23edbd70cecde2f968ad3f392c5be332a7606c7ea8d9fa75c846f','03839c129b51e66b0e801bb3b5af0710c58fcc5600dbdabb1b8f43857b15ab36'],targets=[];
+   for(const [i,unit] of units.entries()){
+    if(!live())return null;
+    const draft=await renderText(unit.text,terms,()=>{throw Error('Dependent duration fragment cannot infer');},{...context,sourceOrdinal:group.members[i].ordinal,verifiedFailedAnchorRetry:null,contextualRetry:null});
+    if(!live()||draft?.sourceOnlyCandidate!==true||!['unique-approved-technical-sense','exact-source-origin'].includes(draft.positiveApprovedSense)||draft.untranslated||draft.issue||sha(draft.text)!==hashes[i])return null;
+    targets.push(draft.text);
+   }
+   const proof=Object.freeze({group,units:Object.freeze(units),targets:Object.freeze(targets),closedFragmentRole:prior.closedFragmentRole,current:live});genuineCaptionGroups.add(proof);fragmentMembers.set(proof,Object.freeze(units));return proof;
   }
   if(prior?.closedFragmentRole==='raised-celsius-native-v1'){
    if(prior.joinedNativeAliasRole!=='raised-celsius-native-v1'||typeof current!=='function'||current()!==true||!prior.current()||!(terms instanceof Map)||![3,4].includes(group.members.length))return null;
