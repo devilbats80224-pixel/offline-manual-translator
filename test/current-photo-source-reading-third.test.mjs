@@ -25,6 +25,13 @@ test('actual third batched visual source review admits only the reviewed source 
   assert.ok(proof,e.id+':'+e.page);
   assert.ok(proof.currentPhotoSourceOnly===true||(proof.retrospectiveComplete===true&&proof.reviewedCount===e.objects.length&&readRecoveredReviewedPreviewPage(d,e.page)?.record.sourceOnly===true),e.id+':'+e.page);assert.equal(proof.paintAuthority,false);assert.equal(proof.saveAuthority,false);assert.equal(proof.automaticStore,false);
   assert.ok(proof.currentExactCameraClosure||before.imageReview.graphicSourceUnknown===1,e.id+':'+e.page);const after=await actual(job,e.page,before,new Map());
+  if(proof.currentExactEquipmentPhotoClosure){
+   assert.equal(e.id,'amat-p5000-rit-teos');assert.equal(e.page,3);assert.deepEqual(before.lines,['coolflow','SYSTEM IY']);assert.deepEqual(before.unresolved,[false,true]);assert.deepEqual(after.lines,['coolflow','SYSTEM IV']);assert.deepEqual(after.result,after.lines);assert.deepEqual(after.unresolved,[false,false]);assert.equal(after.imageReview.graphicSourceUnknown,0);
+   const role={edition:e.edition,page:e.page,index:0,source:'coolflow',target:'coolflow'};assert.ok(hasCurrentReviewedCameraLiteralReading(after,role));assert.ok(!hasCurrentReviewedCameraLiteralReading({...after},role));assert.ok(!hasCurrentReviewedCameraLiteralReading(after,{...role,target:'冷卻流量'}));
+   const wrong={...before,lines:['other brand',before.lines[1]]};assert.equal(await actual(job,e.page,wrong,new Map()),wrong);
+   const revision=['current-source','current-terms'],doc={...job.doc,sections:structuredClone(d.nativeSkeleton)},args={doc,page:e.page,bytes:e.sourceBytes,revision,current:()=>true,overridden:()=>false},fresh=readFreshReviewedGraphicSource(args);assert.ok(fresh?.current());assert.deepEqual(fresh.section.lines,after.lines);assert.deepEqual(readFreshReviewedGraphicSourceCoverage(fresh.section,{doc,page:e.page,revision}).rows,[{source:'coolflow',target:'coolflow',literal:true},{source:'SYSTEM IV',target:'SYSTEM IV',literal:true}]);
+   named[0].operatorIndex++;assert.equal(proof.current(),false);assert.equal(fresh.current(),false);assert.ok(!hasCurrentReviewedCameraLiteralReading(after,role));owners+=e.objects.length;continue;
+  }
   if(e.sourceReviewEvidence?.retainedOriginalLiterals){
    const current=readRecoveredReviewedPreviewPage(d,e.page);assert.ok(current);assert.equal(current.images.imageReview.graphicSourceUnknown,0);
    assert.deepEqual(e.sourceReviewEvidence.retainedOriginalLiterals,['Yale','✓']);assert.equal(after,before,'read-only legacy photo proof cannot rewrite the old school brand OCR');assert.equal(current.record.saveAuthority,false);owners+=e.objects.length;continue;
