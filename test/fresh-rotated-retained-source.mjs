@@ -10,6 +10,8 @@ import {lookupReviewedPdfPage} from '../src/reviewed-pdf-reuse.mjs';
 import packs from '../src/public-draft-result-pack.json' with {type:'json'};
 const bytes=await readFile(process.argv[2]),sha=createHash('sha256').update(bytes).digest('hex'),pack=packs.find(q=>q.id==='foamtec-04');
 assert.equal(sha,pack.rawSHA);assert.equal(bytes.length,pack.rawBytes);
+const app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8'),commitStart=app.indexOf('const freshRotatedCommitted='),commitEnd=app.indexOf('const fullRawTokens=',commitStart),commit=new Function('drafts','j','s','entry','associationRows','projectFreshRotatedRetainedBody',app.slice(commitStart,commitEnd));
+assert.ok(commitStart>=0&&commitEnd>commitStart);
 const task=getDocument({data:new Uint8Array(bytes),disableFontFace:true,useSystemFonts:false,fontExtraProperties:true,verbosity:VerbosityLevel.ERRORS});
 try{
  const pdf=await task.promise,doc={fileDigest:sha,sections:Array(pdf.numPages)},proof=[],projectedBody=[];
@@ -22,6 +24,14 @@ try{
   const legacy=await lookupReviewedPdfPage(sha,n,section.units);assert.equal(groups.flatMap(g=>g.indices).filter(i=>legacy.has(section.units[i])).length,0);assert.ok(groups.every(g=>g.current()&&g.paintAuthority===false&&g.saveAuthority===false&&g.automaticStore===false));
   page.cleanup();assert.equal(readFreshRotatedRetainedSource(doc,section).length,0);assert.equal(bindFreshRotatedRetainedDocument(doc),true);assert.equal(readFreshRotatedRetainedSource(doc,section),groups);assert.equal(readFreshRotatedRetainedSource({...doc},section).length,0);assert.equal(bindFreshRotatedRetainedDocument({...doc}),false);
   const row={label:section.label,lines:section.units.map(u=>u.orig),result:section.units.map(u=>u.orig),unresolved:section.units.map(()=>true),review:true};
+  const selected=new Map(groups.flatMap(g=>g.indices.map(i=>[i,g]))),drafts=section.units.map((u,i)=>({u,freshRotatedGroup:selected.get(i),fallbackCurrent:()=>true})),associationRows=section.units.map((u,i)=>Object.freeze({unit:u,source:u.orig,target:u.orig,disposition:'untranslated'}));
+  const nativeOnly=section.units.findIndex((u,i)=>!selected.has(i));
+  if(nativeOnly>=0){row.result[nativeOnly]='對照';row.unresolved[nativeOnly]=false;associationRows[nativeOnly]=Object.freeze({...associationRows[nativeOnly],target:'對照',disposition:'not-verified'});}
+  const entry={...row,result:row.result.slice(),unresolved:row.unresolved.slice()},job={doc,incomplete:selected.size};
+  commit(drafts,job,section,entry,associationRows,projectFreshRotatedRetainedBody);
+  assert.equal(job.incomplete,0);assert.equal(entry.retainedReadingAlignment.groups.length,groups.length);
+  for(const [i,g] of selected){assert.equal(associationRows[i].disposition,'source-only');assert.equal(associationRows[i].target,entry.result[i]);}
+  if(nativeOnly>=0){assert.equal(associationRows[nativeOnly].target,'對照');assert.equal(entry.result[nativeOnly],'對照');}
   const projected=projectFreshRotatedRetainedBody({doc,section,row,groups,current:()=>true});
   assert.equal(projected.retainedReadingAlignment.groups.length,2);projectedBody[n-1]=projected;
   for(const g of groups){assert.equal(projected.result[g.indices[0]],g.target);assert.ok(g.indices.slice(1).every(i=>projected.result[i]===''));assert.ok(g.indices.every(i=>section.units[i].tr===null&&projected.unresolved[i]));}

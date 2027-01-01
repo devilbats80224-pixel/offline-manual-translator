@@ -2686,7 +2686,7 @@ function card(s,j=null){
   el.innerHTML='<h3>'+escapeHTML(s.label)+'</h3>'+(s.caution||s.review?'<small>請核對原文'+(s.review?' · 有待校對':' · 含操作指令，請核原文')+'</small>':'')+'<pre data-side="translation">'+escapeHTML(s.result.join('\n'))+'</pre><pre data-side="source">'+escapeHTML(s.lines.join('\n'))+'</pre>';
   const rotated=freshRotatedDisplayRow(j,s);
   if(rotated){const tp=el.querySelector(':scope > pre[data-side=translation]'),sp=el.querySelector(':scope > pre[data-side=source]');tp.dataset.nativeBodyResults=JSON.stringify(s.result);sp.dataset.nativeBodySources=JSON.stringify(s.lines);tp.dataset.recoveredSourceOnlyGroupCount=String(s.retainedReadingAlignment.groups.length);tp.textContent=rotated.result.join('\n');sp.textContent=rotated.lines.join('\n');}
-  const main=j&&!rotated&&mountMainBodyProjection(el,j,s);
+  const main=j&&!rotated?mountMainBodyProjection(el,j,s):null;
   if(j?.doc&&!rotated&&!main?.current()&&j.sections.includes(s)){
    const doc=j.doc,index=j.sections.indexOf(s),section=doc.sections[index],stamp=activeGlossary(j),terms=termsFor(j,stamp);
    const groups=prepareBundledHistoricalDraftPage({doc,section,terms,current:()=>j.doc===doc&&j.sections[index]===s&&doc.sections[index]===section&&activeGlossary(j)===stamp,blocked:u=>reviewedMemoryOverride(j,u)||Boolean(sourceConflictFor(u.text,j.docConsumables,terms)),maintenance:maintenanceContext(s.lines)})?.readRecoveredGroups()??[];
