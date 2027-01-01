@@ -54,7 +54,7 @@ test('authenticated full SOP uses all five independently reviewed current archiv
 test('actual SOP reading selects all-page archive preflight only from explicit authenticated full handoff and keeps strict native route',async()=>{
  const app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8'),start=app.indexOf('async function restoreBundledDraftReading('),end=app.indexOf('async function prepareLazyDraftPage(',start),body=app.slice(start,end);
  assert.match(body,/authenticatedArchiveReading=false/);assert.match(body,/const sopArchiveReading=[\s\S]*?prepareAuthenticatedFullSopArchiveReading\(/);
- assert.match(body,/const visualArchiveEligible=page=>\(!fullSopOffline\|\|!!sopArchiveReading\)&&!explicitNativeAll/);
+ assert.match(body,/const visualArchiveEligible=page=>\(!fullSopOffline\|\|!!sopArchiveReading\|\|!!sopArchiveInput&&canPrepareAuthenticatedFullSopArchivePage\(\{\.\.\.sopArchiveInput,page\}\)\)&&!explicitNativeAll&&!exactFigureReadiness\?\.has\(page\)/);assert.match(body,/const sopArchiveInput=authenticatedArchiveReading&&fullSopReceiver&&fullSopOffline&&!syntheticPublic&&!__LITE__&&!explicitNativeAll&&!ordinaryGroupRefresh&&!workspace&&!cancelled/);
  assert.match(body,/if\(sopArchiveReading\)retireCurrentWorkspaceArchiveImagePending\(\{job:j,prior,workspace:sopArchiveReading,current:valid\}\)/);
  const explicit=app.slice(app.indexOf('async function startExplicitFullSopReading('),app.indexOf("$('go').onclick=startExplicitFullSopReading"));assert.match(explicit,/reused=await restoreBundledDraftReading\(j,prior,\{authenticatedArchiveReading:true\}\)/);
  assert.match(body,/if\(archive\?\.current\(\)&&!exactFigureReadiness\?\.has\(s\.p\)\)return \{row:archive\.body,archive,stage:\[\],primary:\[\]/);
