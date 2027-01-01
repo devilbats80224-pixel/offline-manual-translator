@@ -42,7 +42,7 @@ export function currentCompleteInstalledArchiveFrames({job,queue,prior,current}=
   const doc=job?.doc;
   if(typeof current!=='function'||!current()||queue?.doc!==doc||queue.generation?.current()!==true||!eligibleCurrentInstalledVisualArchive({job,prior}))return null;
   if(!readCurrentSourceArchiveOrigin(prior,doc.fileDigest,job.file?.size))return null;
-  const frames=doc.sections.map(({p})=>queue.complete.has(p)?queue.frames.get(p):null);
+  const frames=doc.sections.map(({p})=>queue.complete.has(p)&&queue.strictPreviewPages?.get(p)!==true?queue.frames.get(p):null);
   return frames.length===doc.sections.length&&frames.every((f,i)=>currentFullSopVisualArchiveFrame(f,{job,page:i+1}))&&current()&&queue.generation.current()?Object.freeze(frames):null;
  }catch{return null;}
 }
