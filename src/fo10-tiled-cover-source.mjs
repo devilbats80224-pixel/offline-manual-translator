@@ -17,6 +17,12 @@ const regions=[
 const rawShape=raw=>raw.items.map(x=>[x.str,x.dir,x.transform,x.width,x.height,x.hasEOL]);
 const oldShape=s=>H([s.p,s.view.rotation,s.units.map(u=>[u.text,u.orig,u.boxes.map(b=>[b.x,b.y,b.w,b.h,b.noOverlay===true])])]);
 const units=()=>pin.groups.map(g=>({text:g.source,orig:g.source,boxes:[structuredClone(g.box)],tr:null}));
+// The raw/source witness persists across putting an independently accepted
+// target into a row. The mutable translation and put method are not source
+// geometry; every source string and exact authored box remains sealed.
+const own=(o,k)=>{const d=Object.getOwnPropertyDescriptor(o??{},k);return d&&Object.hasOwn(d,'value')?d.value:undefined;};
+const sourceShape=rows=>H(rows.map(u=>[own(u,'text'),own(u,'orig'),own(u,'boxes')]));
+const viewShape=v=>H(['rotation','viewBox','transform','width','height','userUnit'].map(k=>own(v,k)));
 const norm=s=>s.replace(/\s+/gu,'');
 export function mayHaveFo10TiledCover(raw,page){try{return page===1&&raw?.items?.length===pin.rawCount&&H(rawShape(raw))===pin.rawSHA;}catch{return false;}}
 function sourceFragments(raw){
@@ -40,10 +46,23 @@ const proofs=new WeakMap();
 export function projectFo10TiledCover(raw,section,list,OPS){
  try{if(section.p!==1||section.view.rotation!==0||oldShape(section)!==pin.legacyNativeShapeSHA||!sourceFragments(raw)||list.fnArray.length!==pin.operatorCount)return false;
  const p=namedOrthogonalRasterPlacements(list,OPS).map(r=>[r.operatorIndex,r.width,r.height,r.matrix]);if(!fo10TiledRasterPartition(p))return false;const live=captureNativeRawGraphLease(raw);if(!live?.())return false;
- section.units=units();for(const u of section.units)u.put=function(v){this.tr=v;};const refs=section.units.slice();proofs.set(section,{raw,list,OPS,live,refs,shape:H(units()),valid:true});return true;
+ section.units=units();for(const u of section.units)u.put=function(v){this.tr=v;};const refs=section.units.slice();proofs.set(section,{raw,list,OPS,live,units:section.units,refs,boxes:refs.map(u=>own(u,"boxes")),boxRefs:refs.map(u=>own(u,"boxes").slice()),view:section.view,viewShape:viewShape(section.view),fn:list.fnArray,args:list.argsArray,fnCodes:list.fnArray.slice(),argRefs:list.argsArray.slice(),shape:sourceShape(units()),valid:true});return true;
  }catch{return false;}
 }
-export function verifyFo10TiledCover(raw,section){try{const e=proofs.get(section);if(!e||e.raw!==raw)return false;return e.valid=!!(e.valid&&e.live()&&sourceFragments(raw)&&H(section.units)===e.shape&&same(section.units.map((u,i)=>u===e.refs[i]),e.refs.map(()=>true))&&fo10TiledRasterPartition(namedOrthogonalRasterPlacements(e.list,e.OPS).map(r=>[r.operatorIndex,r.width,r.height,r.matrix])));}catch{return false;}}
+export function verifyFo10TiledCover(raw,section){try{const e=proofs.get(section);if(!e||e.raw!==raw)return false;return e.valid=!!(e.valid&&e.live()&&section.p===1&&section.units===e.units&&section.view===e.view&&viewShape(section.view)===e.viewShape&&e.list.fnArray===e.fn&&e.list.argsArray===e.args&&e.fn.length===e.fnCodes.length&&e.args.length===e.argRefs.length&&e.fnCodes.every((op,i)=>own(e.fn,String(i))===op&&own(e.args,String(i))===e.argRefs[i])&&sourceFragments(raw)&&sourceShape(section.units)===e.shape&&same(section.units.map((u,i)=>u===e.refs[i]&&own(u,"boxes")===e.boxes[i]&&same(own(u,"boxes").map((box,n)=>box===e.boxRefs[i][n]),e.boxRefs[i].map(()=>true))),e.refs.map(()=>true))&&fo10TiledRasterPartition(namedOrthogonalRasterPlacements(e.list,e.OPS).map(r=>[r.operatorIndex,r.width,r.height,r.matrix])));}catch{return false;}}
+// Exact source-only tiled owner for independent accepted text lookup.
+// This is not ordinary paintable native ownership; preserve noOverlay.
+// No public/caller-shaped owner or a source-hash-only copy can enter.
+export function captureFo10TiledCoverSourceOwners(doc,page,ordinals){
+ try{
+  if(page!==1||doc?.fileDigest!==pin.edition||!Array.isArray(ordinals)||new Set(ordinals).size!==ordinals.length||ordinals.some(i=>!Number.isSafeInteger(i)||i<0||i>=pin.groups.length))return null;
+  const sections=doc.sections,section=sections?.[0],p=proofs.get(section);
+  if(!p||!verifyFo10TiledCover(p.raw,section))return null;
+  let valid=true;const current=()=>{try{return valid=valid&&doc.fileDigest===pin.edition&&doc.sections===sections&&sections[0]===section&&section.p===1&&proofs.get(section)===p&&verifyFo10TiledCover(p.raw,section);}catch{return valid=false;}};
+  if(!current())return null;
+  return new Map(ordinals.map(i=>{const g=pin.groups[i];return [i,Object.freeze({owner:Object.freeze({ordinal:i,sourceSHA:sha(g.source),geometrySHA:H(g.box),indices:Object.freeze(g.ids.slice()),role:'native-tiled-cover-source-items-only',sourceOnly:true,paintAuthority:false,saveAuthority:false}),current})];}));
+ }catch{return null;}
+}
 export function readFo10TiledCoverVariant(pack,page){
  try{if(page!==1||H(pin)!==pinSHA||pack?.rawSHA!==pin.edition||pack.edition!==pin.packEdition||pack.rawBytes!==pin.rawBytes||pack.pages!==pin.pages||pack.nativeSkeletonSHA!==pin.oldSkeletonSHA||pack.automaticStore!==false||pack.paintAuthority!==false||H(pack.nativeSkeleton[0])!==pin.oldPageSHA||H(pack.body[0])!==pin.oldBodySHA)return null;
  const section=structuredClone(pack.nativeSkeleton[0]);section.units=units();const body={...structuredClone(pack.body[0]),lines:pin.groups.map(g=>g.source),result:pin.groups.map(g=>g.target),unresolved:pin.groups.map(()=>false),review:false,caution:false};delete body.retainedReadingAlignment;return Object.freeze({page,section,body,sourceOnly:true,semanticApproved:false,automaticStore:false,paintAuthority:false,saveAuthority:false});

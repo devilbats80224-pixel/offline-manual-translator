@@ -5,6 +5,7 @@ import pack from './reviewed-accepted-page-associations.json' with {type:'json'}
 import positive from './positive-approved-semantic-reference-index.json' with {type:'json'};
 import {requiresIndependentApprovedSourceRole} from './approved-domain-relations.mjs';
 import {captureNativeItemOwnershipRowsForDocument} from './native-item-ownership.mjs';
+import {captureFo10TiledCoverSourceOwners} from './fo10-tiled-cover-source.mjs';
 import {printedNumericInvariant} from './printed-literal-policy.mjs';
 import {translationIssues} from './translation-quality.mjs';
 import {admitsDomainSentence} from './domain-candidate-admission.mjs';
@@ -138,10 +139,13 @@ export function prepareAcceptedNativeBodyPage({doc,section,terms,context,current
    candidates.push([i,r]);
   }
   if(!candidates.length||!live())return out;
-  const owners=captureNativeItemOwnershipRowsForDocument(doc,page,candidates.map(([i])=>i));if(!owners||!live())return out;
+  const positions=candidates.map(([i])=>i),owners=captureNativeItemOwnershipRowsForDocument(doc,page,positions);
+  const missing=positions.filter(i=>!owners?.has(i)),tiled=missing.length?captureFo10TiledCoverSourceOwners(doc,page,missing):null;
+  if(!owners&&!tiled||!live())return out;
   for(const [i,r] of candidates){
-   const u=units[i],owner=owners.get(i);if(!owner||owner.owner.sourceSHA!==r.sourceSHA||!owner.owner.indices?.length)continue;
-   let rowValid=true;const rowCurrent=()=>{try{return rowValid=rowValid&&live()&&owner.current()&&!blocked(u,r)&&live()&&owner.current();}catch{return rowValid=false;}};
+   const u=units[i],owner=owners?.get(i)??tiled?.get(i);if(!owner||owner.owner.sourceSHA!==r.sourceSHA||!owner.owner.indices?.length)continue;
+   const exactTiled=owner.owner.role==='native-tiled-cover-source-items-only',targetCurrent=()=>!exactTiled||u.tr==null||u.tr===r.translation;
+   let rowValid=true;const rowCurrent=()=>{try{return rowValid=rowValid&&targetCurrent()&&live()&&owner.current()&&!blocked(u,r)&&live()&&owner.current()&&targetCurrent();}catch{return rowValid=false;}};
    if(rowCurrent())out.set(u,Object.freeze({...r,text:r.translation,current:rowCurrent,sourceOnly:true,automaticStore:false,paintAuthority:false,saveAuthority:false}));
   }
   return live()?out:new Map();
