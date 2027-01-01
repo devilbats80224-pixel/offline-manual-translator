@@ -3444,7 +3444,7 @@ async function exportResult(j,generation,writeCurrent=()=>generation?.current(),
     const visualCandidate=/^[a-f0-9]{64}$/u.test(doc.fileDigest??'')&&doc.sections.length>0&&!__LITE__&&!fullSopOffline&&!j.reviewedAtlas;
     observe('save-source-bind-entered');
     const strictDamagedCover=visualCandidate?prepareReviewedDamagedExportCover(j):null;
-    const knownVisualDraft=!!(visualCandidate&&(j.bundledDraftRevision&&j.reviewedPackCheck==='draft'||j.historyVisualPages>0));
+    let knownVisualDraft=!!(visualCandidate&&(j.bundledDraftRevision&&j.reviewedPackCheck==='draft'||j.historyVisualPages>0));
     const draftCurrent=()=>current()&&reservation.current(),signal=running===j?halt?.signal:undefined;
     const archiveOptions=visualCandidate?ordinaryArchiveReadOptions(j):null;
     const retainedPageInputs=page=>({retainedOrdinaryBlocked:archiveOptions?.blocked,retainedOrdinaryTerms:archiveOptions?.terms,retainedOrdinarySplitReadings:nativeSplitClipReadings.get(j.sections[page-1])??[]});
@@ -3489,15 +3489,20 @@ async function exportResult(j,generation,writeCurrent=()=>generation?.current(),
         return q?.doc===doc&&q.generation?.current()===true&&q.attempted.has(page)&&!q.complete.has(page);
       }catch{return false;}
     };
+    // Fresh uploads already have the same complete, immutable background
+    // visual results as retained known documents. Do not require an
+    // unrelated mounted graphic or re-render just to recognize them. A
+    // strictly native owner still goes through the same source audit.
+    if(visualCandidate&&!knownVisualDraft&&doc.sections.every(({p})=>currentCompletedFrame(p,draftCurrent)))knownVisualDraft=true;
     let mountedDraft=null,selectedPage=null;
     if(visualCandidate){
       const stage=$('pdf-compare-stage'),page=Number(stage.dataset.page),surface=matchMedia('(max-width: 767px)').matches?'mobile':'normal',epoch=nativeSelectionEpoch;
       const mountedCurrent=()=>draftCurrent()&&!cancelled&&nativeSelectionEpoch===epoch&&stage===$('pdf-compare-stage')&&stage.dataset.ready==='true'&&stage.dataset.imagesReady==='true'&&stage.dataset.updating!=='true'&&Number($('pdf-compare-page').value)===page&&(matchMedia('(max-width: 767px)').matches?'mobile':'normal')===surface;
       if(mountedCurrent()&&Number.isSafeInteger(page)&&page>=1&&page<=doc.sections.length){
         selectedPage=page;
-        mountedDraft=knownVisualDraft?
+        mountedDraft=currentCompletedFrame(page,mountedCurrent)??(knownVisualDraft?
           await capturePdfVisualDraftFrameForSave({job:j,page,reservation,allocate:()=>[document.createElement('canvas'),document.createElement('canvas')],figureRevision:()=>coverageRevision(j),handoff,reuseOnly:true,expectedCover:prepareOrdinaryAdaptivePreviewCover(j,page,surface),nativeOrdinaryVisualDraftOverlay:true,workCurrent:mountedCurrent}):
-          await captureMountedGraphicVisualDraftForSave({job:j,page,before:$('pdf-compare-before'),after:$('pdf-compare-after'),epoch,surface,current:mountedCurrent,reservation,figureRevision:()=>coverageRevision(j)});
+          await captureMountedGraphicVisualDraftForSave({job:j,page,before:$('pdf-compare-before'),after:$('pdf-compare-after'),epoch,surface,current:mountedCurrent,reservation,figureRevision:()=>coverageRevision(j)}));
       }
     }
     observe('save-source-role-entered');

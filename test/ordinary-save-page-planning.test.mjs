@@ -151,7 +151,7 @@ test('Save reuses a completed current in-memory page before reopening its previe
  assert.match(exportCode,/const currentCompletedFrame=\(page,workCurrent\)=>/u);
  assert.match(exportCode,/const preview=currentCompletedFrame\(page,workCurrent\)\?\?/u);
  assert.match(exportCode,/const frame=currentCompletedFrame\(page,mixedLive\)\?\?/u);
- const start=exportCode.indexOf('const currentCompletedFrame='),end=exportCode.indexOf('let mountedDraft=',start);
+ const start=exportCode.indexOf('const currentCompletedFrame='),end=exportCode.indexOf('// Fresh uploads already',start);
  const doc={fileDigest:'source'},job={doc},states=new WeakMap();let live=true,pageCurrent=true;
  const frame={page:1,sourceSHA:'source',sourceOnly:true,saveVerified:false,current:()=>pageCurrent};
  const q={doc,generation:{current:()=>live},complete:new Set([1]),frames:new Map([[1,frame]])};
@@ -170,10 +170,40 @@ test('Save reuses a completed current in-memory page before reopening its previe
 
 test('Save does not re-run an ordinary page already terminal-held in the identical current translation generation',async()=>{
  const app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8'),s=app.slice(app.indexOf('async function exportResult('),app.indexOf('let sopWarmComparison',app.indexOf('async function exportResult(')));
- const start=s.indexOf('const currentHeldPage='),end=s.indexOf('let mountedDraft=',start);
+ const start=s.indexOf('const currentHeldPage='),end=s.indexOf('// Fresh uploads already',start);
  assert.ok(start>=0&&end>start);const doc={},j={doc},states=new WeakMap();let live=true;
  const q={doc,generation:{current:()=>live},attempted:new Set([2,3]),complete:new Set([3])};states.set(j,q);
  const read=new Function('j','doc','ordinaryVisualCompletionStates',s.slice(start,end)+'return currentHeldPage;')(j,doc,states);
  assert.equal(read(1),false);assert.equal(read(2),true);assert.equal(read(3),false);live=false;assert.equal(read(2),false);
  assert.match(s,/missingOrdinaryPages=ordinaryPages.filter\(p=>!mixedCached.has\(p\)&&!currentHeldPage\(p\)\)/u);
+});
+
+test('fresh completed two-page preview Save assembles exact current searchable frames without rendering or recapturing',async()=>{
+ const {createCanvas}=await import('@napi-rs/canvas'),{createHash}=await import('node:crypto'),{getDocument,VerbosityLevel}=await import('pdfjs-dist/legacy/build/pdf.mjs');
+ const {collectVisualDraftFramesInOrder}=await import('../src/pdf-preview-scope.mjs'),{composeCurrentVisualDraftPdf}=await import('../src/visual-draft-pdf.mjs'),{currentOrdinarySaveRoute,mixedVisualDraftReport}=await import('../src/mixed-visual-draft-route.mjs');
+ const app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8'),a=app.indexOf('async function ordinaryNativePagePlan('),b=app.indexOf('let sopWarmComparison',a);
+ const code=app.slice(a,b).replaceAll("await import('./visual-draft-pdf.mjs')","await suppliedPdfComposer()");
+ const stage={dataset:{page:'2',ready:'true',imagesReady:'true',updating:'false'}},control={dataset:{}},calls=[];
+ const sourceSHA='a'.repeat(64),targets=['耐酸手套 25片','清潔檢查'],row=page=>({page,hasStrictIntent:false,allCurrentTranslatedRowsCovered:false,sourceOnly:true,paintAuthority:false});
+ let live=true;const doc={fileDigest:sourceSHA,sections:[{p:1},{p:2}],renderComparison:true,
+  async hasCurrentStrictNativeSaveRoute({audit}){calls.push(audit?'audit':'whole');return audit?{pages:[row(1),row(2)]}:false;},
+  async export(){calls.push('native-render');throw Error('unexpected native reprocessing');}};
+ const j={doc,sections:targets.map(t=>({lines:['English'],result:[t]})),imageSections:[{lines:[],result:[]},{lines:[],result:[]}],repairs:[]},states=new WeakMap();
+ const frames=targets.map((translation,i)=>{const c=createCanvas(300,400),ctx=c.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,300,400);ctx.fillStyle='#c22222';ctx.fillRect(5,10,20,21);const png=new Uint8Array(c.toBuffer('image/png'));return {page:i+1,sourceSHA,sourceOnly:true,saveVerified:false,width:300,height:400,rotation:0,canvasWidth:300,canvasHeight:400,png,pngSHA:createHash('sha256').update(png).digest('hex'),rows:[{rowId:0,source:'English',translation,boxes:[[25,35,170,56]]}],current:()=>live};});
+ const q={doc,generation:{current:()=>live},complete:new Set([1,2]),attempted:new Set([1,2]),frames:new Map(frames.map(f=>[f.page,f]))};states.set(j,q);
+ const fail=()=>{throw Error('unexpected repeat preview operation');};
+ const deps={createAdaptivePageWorkController,nativePageWorkCost,currentOrdinarySaveRoute,createOrdinaryVisualBoundaryCheck,ordinaryArchiveReadOptions:()=>({terms:new Map(),blocked:()=>false}),ordinaryVisualCompletionStates:states,__LITE__:false,fullSopOffline:false,corrections:[],running:null,halt:null,cancelled:false,nativeSelectionEpoch:1,syntheticPublic:false,
+  StaleRenderGenerationError:class extends Error{},reservePdfPreviewForSave:()=>({ready:async()=>true,current:()=>live,release(){}}),currentDocumentExport:(_j,_g,fn)=>fn(()=>live),
+  prepareReviewedDamagedExportCover:()=>null,prepareOrdinaryAdaptivePreviewCover:()=>null,coverageRevision:()=>[],matchMedia:()=>({matches:false}),navigator:{hardwareConcurrency:8,deviceMemory:8},document:{createElement:()=>({})},
+  $:id=>id==='pdf-compare-stage'?stage:id==='pdf-compare-page'?{value:'2'}:control,
+  captureMountedGraphicVisualDraftForSave:fail,capturePdfVisualDraftFrameForSave:fail,captureBundledVisualDraftFrameForSave:fail,
+  collectVisualDraftFramesInOrder,mixedVisualDraftReport,suppliedPdfComposer:async()=>({composeCurrentVisualDraftPdf})};
+ const run=new Function(...Object.keys(deps),code+'return exportResult;')(...Object.values(deps));
+ const out=await run(j,{doc},()=>live);assert.deepEqual(calls,['audit']);assert.equal(out.visualDraft,true);assert.equal(out.saveVerified,false);assert.equal(out.selectableRows,2);
+ const task=getDocument({data:new Uint8Array(await out.blob.arrayBuffer()),verbosity:VerbosityLevel.ERRORS}),reopened=await task.promise;
+ try{assert.equal(reopened.numPages,2);for(const [i,target] of targets.entries()){const p=await reopened.getPage(i+1),text=(await p.getTextContent()).items.map(x=>x.str).join('');assert.equal(text,target);assert.doesNotMatch(text,/English/u);}}finally{await task.destroy();}
+ // Partial, foreign or stale background work is not an all-complete shortcut.
+ for(const invalidate of [()=>q.complete.delete(1),()=>q.frames.set(1,{...frames[0],sourceSHA:'b'.repeat(64)}),()=>q.frames.set(1,{...frames[0],partial:true})]){
+  q.complete=new Set([1,2]);q.frames.set(1,frames[0]);invalidate();await assert.rejects(run(j,{doc},()=>live),/原位預覽無法安全匯出/);
+ }
 });
