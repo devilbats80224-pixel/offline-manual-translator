@@ -287,6 +287,7 @@ export function publicFo13Diagnostic(value){
   }
   if(out.hostPreviewScale===1.5&&own(value,'hostOmissionBound')===true){
     out.hostOmissionBound=true;
+    if(page===4&&own(value,'hostLiveOwnerClean')===true)out.hostLiveOwnerClean=true;
     const delta=own(value,'hostGenericPaint');
     if(keys(delta,['owners','count','sha'])&&Number.isSafeInteger(own(delta,'owners'))&&own(delta,'owners')>=0&&own(delta,'owners')<=300&&Number.isSafeInteger(own(delta,'count'))&&own(delta,'count')>=0&&own(delta,'count')<=918*1188&&(!own(delta,'count')||own(delta,'owners')>0)&&/^[a-f0-9]{64}$/u.test(own(delta,'sha')))out.hostGenericPaint={owners:own(delta,'owners'),count:own(delta,'count'),sha:own(delta,'sha')};
    }

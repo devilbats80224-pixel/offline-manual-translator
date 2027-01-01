@@ -399,7 +399,7 @@ export function scopedFo13OriginalExteriorWitness({before,clean,after,scopes,vie
   const body=b.createImageData(width,height),target=z.createImageData(width,height);body.data.set(composed.clean);target.data.set(composed.target);
   const rollback=()=>{b.putImageData(omitted,0,0);z.putImageData(candidate,0,0);};
   b.putImageData(body,0,0);z.putImageData(target,0,0);
-  if(!graph.current()||!current()||!equalReviewedFixedBytes(source.data,a.getImageData(0,0,width,height).data,true)||!equalReviewedFixedBytes(composed.clean,b.getImageData(0,0,width,height).data,true)||!equalReviewedFixedBytes(composed.target,z.getImageData(0,0,width,height).data,true)){rollback();return null;}
+  if(!graph.current()||!current()||!equalReviewedFixedBytes(source.data,a.getImageData(0,0,width,height).data,true)||!equalReviewedFixedBytes(composed.clean,b.getImageData(0,0,width,height).data,false,true)||!equalReviewedFixedBytes(composed.target,z.getImageData(0,0,width,height).data,false,true)){rollback();return null;}
   const proof=scopedOwnedOmissionCanvasWitness(before,clean,after,scopes,viewport,protectedScopes,5);
   if(!proof||!graph.current()||!current()){rollback();return null;}
   return {...proof,exteriorRestored:composed.exteriorRestored,check(){return graph.current()&&current()&&proof.check();}};

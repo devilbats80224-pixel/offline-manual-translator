@@ -1,3 +1,4 @@
+import {fo13Page4CurrentOwnerFilter,prepareFo13Page4CurrentOwnerClean} from '../src/fo13-current-owner-clean.mjs';
 import {rasterBounds,hitsRaster} from '../src/pdf-image-bounds.mjs';
 import {renderText,parseGlossary} from '../src/core.mjs';
 import {readPositiveApprovedSense} from '../src/reviewed-accepted-page-associations.mjs';
@@ -245,7 +246,27 @@ async function verifyFo13Page4Source({source,prior,priorRequest,painted,open,OPS
   const reading=publicTechnicalPhraseReading(await preparePublicTechnicalPhrasePage({fileDigest:fo13NativeEdition,sections},section),u);assert.equal(reading?.targetSHA,fo13Page4Target);u.put(reading.text);
   let revision=0;const bound=fo13Page4HostReading({edition:fo13NativeEdition,sections,section,revision:()=>revision,current:()=>true});assert.ok(bound?.current());request={pageNumber:4,view:section.view.viewBox.slice(),displayRotation:0,rows:[bound.row]};assert.equal(exactFo13Page4Request(fo13NativeEdition,request,fo13NativeEdition),true);assert.ok(boundedScopedSaveWorkerRequest({source:original,sourceSha:fo13NativeEdition,contextualEdition:fo13NativeEdition,scopedPage:request},version));
   const text=i=>list.argsArray[i][0].map(g=>g?.unicode??'').join('');assert.equal(H([420,423,431].map(text).join('').replace(/\s/gu,'')),H(u.orig.replace(/\s/gu,'')));assert.equal(text(416).trim()+text(427).trim(),'');
-  targets=[{original:u.orig,scope:fo13Page4Scope.slice()}];revision++;assert.equal(bound.current(),false);
+  const ownerFilter=fo13Page4CurrentOwnerFilter({page:p,edition:fo13NativeEdition,request,list,OPS,current:bound.current});
+  assert.ok(ownerFilter?.current());assert.equal(ownerFilter.complete(),false);
+  const suppressed=list.fnArray.flatMap((_,i)=>ownerFilter.filter(i,list)?[]:[i]);assert.deepEqual(suppressed,[420,423,431]);assert.equal(ownerFilter.complete(),true);
+  const wrongList={...list,fnArray:list.fnArray.slice()};wrongList.fnArray[420]=OPS.endText;
+  assert.equal(fo13Page4CurrentOwnerFilter({page:p,edition:fo13NativeEdition,request,list:wrongList,OPS,current:bound.current}),null);
+  assert.equal(fo13Page4CurrentOwnerFilter({page:p,edition:fo13NativeEdition,request,list,OPS,current:()=>false}),null);
+  // Actual original owner crop, no whole-page repaint. Place only this
+  // authentic crop into an isolation surface with a synthetic exterior
+  // marker, then verify the local same-page source omission preserves it.
+  const v=p.getViewport({scale:1.5}),project=q=>{const [x,y]=v.convertToViewportPoint(q[0],q[3]),[X,Y]=v.convertToViewportPoint(q[2],q[1]);return [Math.floor(x),Math.floor(y),Math.ceil(X),Math.ceil(Y)];};
+  const [l,t,r,b]=project(fo13Page4Scope),crop=createCanvas(r-l,b-t),before=createCanvas(Math.ceil(v.width),Math.ceil(v.height));let local;
+  try{
+   await p.render({canvas:crop,viewport:v,transform:[1,0,0,1,-l,-t],background:'white'}).promise;
+   const ctx=before.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,before.width,before.height);ctx.drawImage(crop,l,t);ctx.fillStyle='#1e90ff';ctx.fillRect(20,20,5,5);
+   local=await prepareFo13Page4CurrentOwnerClean({page:p,edition:fo13NativeEdition,request,OPS,viewport:v,before,createCanvas,current:bound.current});assert.ok(local?.current());
+   const a=ctx.getImageData(0,0,before.width,before.height).data,z=local.canvas.getContext('2d').getImageData(0,0,before.width,before.height).data;let removed=0,foreign=0;
+   for(let y=0;y<before.height;y++)for(let x=0;x<before.width;x++){const k=(y*before.width+x)*4;if([0,1,2,3].every(i=>a[k+i]===z[k+i]))continue;removed++;if(x<l||x>=r||y<t||y>=b)foreign++;}
+   assert.ok(removed>0);assert.equal(foreign,0);
+  }finally{crop.width=crop.height=1;before.width=before.height=1;if(local)local.canvas.width=local.canvas.height=1;}
+
+  targets=[{original:u.orig,scope:fo13Page4Scope.slice()}];revision++;assert.equal(bound.current(),false);assert.equal(ownerFilter.current(),false);
  }finally{await task.destroy();}
  const opts={source:original,sourceSha:fo13NativeEdition,request,open,OPS};const admitted4=await readFo13Page4CandidateInputs(opts);assert.ok(admitted4);assert.deepEqual(admitted4.rows[0].inkExclusion,[[107,56,171.33333333333334,98]]);
  const args={source:original,sourceSha:fo13NativeEdition,pageNumber:4,displayRotation:0,targets,open,OPS};

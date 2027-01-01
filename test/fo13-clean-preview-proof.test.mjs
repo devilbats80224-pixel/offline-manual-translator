@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {ownedOmissionRasterProof,projectFo13HostOwnerOnlyFrames,scopedOwnedOmissionCanvasWitness,scopedDirectCanvasWitness,beginCommittedOwnerDeltaLedger} from '../src/pdf-native-scoped-layout.mjs';
+import {ownedOmissionRasterProof,projectFo13HostOwnerOnlyFrames,scopedFo13OriginalExteriorWitness,scopedOwnedOmissionCanvasWitness,scopedDirectCanvasWitness,beginCommittedOwnerDeltaLedger} from '../src/pdf-native-scoped-layout.mjs';
 import {independentlyCompareFo13Frames} from './fo13-clean-preview-proof.mjs';
 test('source-owned removal over exact protected image is accepted only against independent clean frame, never arbitrary protected delta',()=>{
  const width=30,height=30,scopes=[[1,1,12,10],[1,12,12,23]],rasters=Array.from({length:7},(_,i)=>i===5?[1,13,3,16]:[20,i*3,22,i*3+2]);
@@ -93,4 +93,18 @@ test('Fo13 exact retained vector exterior is copied from original, never accepte
  const expected={original:original.slice(),clean:clean.slice(),candidate:candidate.slice()};
  for(const [frame,x,y] of [[candidate,20,1],[clean,30,30],[candidate,1,25]]){const k=(y*width+x)*4,old=frame[k];frame[k]=0;assert.equal(projectFo13HostOwnerOnlyFrames(input),null);frame[k]=old;}
  assert.deepEqual({original,clean,candidate},expected);
+});
+
+test('real Canvas transaction adopts only exact native owner tiles and preserves original exterior pixels',async()=>{
+ const {createCanvas}=await import('@napi-rs/canvas'),width=40,height=40,scopes=[[1,12,13,22],[1,24,13,34]],rasters=Array.from({length:7},(_,i)=>i===5?[1,25,3,28]:[22,i*3,24,i*3+2]),stroke=[15,2,20,8];
+ const prepare=()=>{const c=createCanvas(width,height),g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,width,height);return [c,g];};
+ const [before,a]=prepare(),[clean,b]=prepare(),[after,z]=prepare();
+ for(const y of [13,25]){a.fillStyle='#000';a.fillRect(1,y,5,5);z.fillStyle='#000';z.fillRect(7,y,5,5);}
+ for(const [g,v] of [[a,80],[b,81],[z,79]]){g.fillStyle=`rgb(${v},100,120)`;g.fillRect(16,3,1,1);}
+ const toPdf=q=>[q[0],height-q[3],q[2],height-q[1]],viewport={scale:1,convertToViewportPoint:(x,y)=>[x,height-y]};let live=true;
+ const args={before,clean,after,scopes:scopes.map(toPdf),viewport,protectedScopes:rasters.map(toPdf),graph:{stroke:toPdf(stroke),current:()=>live},current:()=>true};
+ const source=a.getImageData(0,0,width,height).data,originalForeign=a.getImageData(16,3,1,1).data,priorForeign=z.getImageData(16,3,1,1).data;
+ assert.notDeepEqual(originalForeign,priorForeign);let proof=scopedFo13OriginalExteriorWitness(args);
+ assert.ok(proof?.check());assert.equal(proof.exteriorRestored,1);assert.deepEqual(z.getImageData(16,3,1,1).data,originalForeign);assert.deepEqual(a.getImageData(0,0,width,height).data,source);
+ z.fillStyle='#000';z.fillRect(22,1,1,1);assert.equal(proof.check(),false);live=false;assert.equal(scopedFo13OriginalExteriorWitness(args),null);
 });

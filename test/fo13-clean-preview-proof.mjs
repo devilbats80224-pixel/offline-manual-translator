@@ -6,7 +6,7 @@ export async function readFo13PreviewFrames({width,height}){
  const get=id=>{const c=document.getElementById(id);if(c?.width!==width||c.height!==height)return null;return encode(c.getContext('2d').getImageData(0,0,width,height).data);};
  return {original:get('pdf-compare-before'),final:get('pdf-compare-after')};
 }
-export async function independentFo13CleanPreviewProof({source,omitted,pdfModule,workerModule,jbig,comparisonSource,frames,width,height,scopes,rasters,genericReceipt,page=5,sourceStroke}){
+export async function independentFo13CleanPreviewProof({source,omitted,pdfModule,workerModule,jbig,comparisonSource,frames,width,height,scopes,rasters,genericReceipt,page=5,sourceStroke,sourceLiveOwnerClean=false}){
  const decode=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
  const urls=[],moduleURL=s=>{const u=URL.createObjectURL(new Blob([s],{type:'text/javascript'}));urls.push(u);return u;};
  const tasks=[],canvases=[];let stage='frame-input';const held=stage=>({stage,proof:null});
@@ -20,18 +20,33 @@ export async function independentFo13CleanPreviewProof({source,omitted,pdfModule
   pdfjs.GlobalWorkerOptions.workerSrc=workerURL;
   const codec=decode(jbig);
   class BinaryDataFactory{async fetch({kind,filename}){if(kind==='wasmUrl'&&filename==='jbig2.wasm')return codec.slice();throw Error('unavailable fixture codec');}}
-  const render=async bytes=>{
-   const task=pdfjs.getDocument({data:decode(bytes),isEvalSupported:false,useWasm:true,useWorkerFetch:false,BinaryDataFactory,useSystemFonts:true,stopAtErrors:true});tasks.push(task);
-   const doc=await task.promise;if(doc.numPages!==6)throw Error('fixture pages');
-   const pg=await doc.getPage(page),v=pg.getViewport({scale:1.5});
+  let originalPage;
+  const digest=async value=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(value))),n=>n.toString(16).padStart(2,'0')).join('');
+  const render=async(bytes,liveOwner=false)=>{
+   let pg,filter,complete=()=>true;
+   if(liveOwner){
+    if(page!==4||!originalPage)throw Error('fixture source owner');
+    pg=originalPage;
+    const list=await pg.getOperatorList(),ops=pdfjs.OPS,selected=[420,423,431],seen=new Set(),raw=await pg.getTextContent();
+    if(await digest(JSON.stringify(list.fnArray))!=='ef67ba0fdda8e9f827b742c5b1ad9b92f13078fa35f83889453479b014ea455b'||selected.some(i=>list.fnArray[i]!==ops.showText))throw Error('fixture native source operators');
+    const matches=[];for(const item of raw.items)if(typeof item.str==='string'&&await digest(item.str.trim())==='ccb8167ccdf39dc59e4efe21b1adc055c83ed9cb646e0227bd5e85d20e4108b6')matches.push(item);
+    if(matches.length!==1||selected.map(i=>list.argsArray[i][0].map(g=>g?.unicode??'').join('')).join('').replace(/\s/gu,'')!==matches[0].str.replace(/\s/gu,''))throw Error('fixture source owner identity');
+    filter=i=>{if(selected.includes(i)){seen.add(i);return false;}return true;};complete=()=>seen.size===selected.length;
+   }else{
+    const task=pdfjs.getDocument({data:decode(bytes),isEvalSupported:false,useWasm:true,useWorkerFetch:false,BinaryDataFactory,useSystemFonts:true,stopAtErrors:true});tasks.push(task);
+    const doc=await task.promise;if(doc.numPages!==6)throw Error('fixture pages');
+    pg=await doc.getPage(page);originalPage??=pg;
+   }
+   const v=pg.getViewport({scale:1.5});
    if(pg.rotate!==0||v.width!==width||v.height!==height)throw Error('fixture viewport');
    const canvas=document.createElement('canvas');canvases.push(canvas);canvas.width=width;canvas.height=height;
-   await pg.render({canvas,viewport:v,background:'white'}).promise;
+   await pg.render({canvas,viewport:v,background:'white',...(filter?{operationsFilter:filter}:{})}).promise;
+   if(!complete())throw Error('fixture source owner incomplete');
    return canvas.getContext('2d',{willReadFrequently:true}).getImageData(0,0,width,height).data;
   };
   stage='original-render';const independentlyOriginal=await render(source);
   stage='original-frame-parity';if(independentlyOriginal.length!==original.length||independentlyOriginal.some((n,i)=>n!==original[i]))return held(stage);
-  stage='clean-render';const clean=await render(omitted);
+  stage='clean-render';const clean=await render(omitted,sourceLiveOwnerClean);
   if(sourceStroke){
    stage='retained-original-vector-graph';
    if(page!==5||!Array.isArray(sourceStroke)||sourceStroke.length!==4||!sourceStroke.every(Number.isSafeInteger))return held(stage);
