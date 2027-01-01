@@ -6,9 +6,11 @@ import a2 from '../src/current-photo-source-reading-a1-second.json' with {type:'
 import a3 from '../src/current-photo-source-reading-a1-third.json' with {type:'json'};
 import camera from '../src/current-camera-source-corrections.json' with {type:'json'};
 import contam from '../src/current-photo-native-contamination-corrections.json' with {type:'json'};
+import cover from '../src/current-reviewed-cover-graphic-source.json' with {type:'json'};
+import recovered from '../src/recovered-reviewed-preview-data.mjs';
 import * as fresh from '../src/fresh-reviewed-graphic-source.mjs';
 const sources=[...a1.entries,...a2.entries,...a3.entries,...camera.entries.map(e=>e.sourceRecord),...contam.entries.map(e=>e.sourceRecord)];
-function fixture(id,page=1){const p=packs.find(x=>x.id===id),source=catalogue.legacyWordmarkFullSourceReviews.find(x=>x.edition===p.rawSHA&&x.page===page)??sources.find(x=>x.edition===p.rawSHA&&x.page===page),owners=source.owners??source.objects;
+function fixture(id,page=1){const p=packs.find(x=>x.id===id),source=catalogue.legacyWordmarkFullSourceReviews.find(x=>x.edition===p.rawSHA&&x.page===page)??sources.find(x=>x.edition===p.rawSHA&&x.page===page)??cover.entries.find(x=>x.edition===p.rawSHA&&x.page===page),owners=source.owners??source.objects;
  const sections=structuredClone(p.nativeSkeleton),raster=owners.map(r=>r.box.slice()),named=owners.map(o=>({operatorIndex:o.operatorIndex,width:o.width,height:o.height,anchor:o.box.slice()})),inventory={...source.inventory};
  const doc={fileDigest:p.rawSHA,sections,rasterAt:()=>raster,namedRasterOwnersAt:()=>named,graphicInventoryAt:()=>inventory};let live=true;const req={doc,page,bytes:p.rawBytes,current:()=>live,overridden:()=>false};return{req,doc,source,raster,named,inventory,stop:()=>live=false};}
 test('fresh complete reviewed original owner source corrects corrupt wordmark and packaging OCR, without translated frame or placement grants',()=>{
@@ -50,4 +52,44 @@ test('fresh measured package notes fit actual available adjacent geometry and re
  assert.equal(planMeasuredReviewedSourceNotes({proof,occupied:[pageBounds],pageBounds,measure}),null);
  const w=400,h=240,g=createCanvas(w,h).getContext('2d');g.font='13px sans-serif';g.fillStyle='black';g.textBaseline='middle';for(const [i,row]of group.rows.entries())g.fillText(row.translation,3,h*(i+.5)/group.rows.length);
  const prior=new Uint8ClampedArray(w*h*4).fill(255),original=prior.slice(),mask=g.getImageData(0,0,w,h).data,out=prior.slice();const a=composeAdjacentArtworkInk({prior,original,mask,out,width:w,height:h,lines:group.rows.length});assert.ok(a.counts?.every(n=>n>0));const at=mask.findIndex((v,i)=>i%4===3&&v>0);assert.ok(at>=0);original[at-3]=0;assert.equal(composeAdjacentArtworkInk({prior,original,mask,out,width:w,height:h,lines:group.rows.length}).held,'target-backing');
+});
+
+test('actual complete original cover and camera closure sources are fresh eligible without legacy OCR or prior target frame',()=>{
+ for(const [id,page] of [['foamtec-03',1],['foamtec-23',1],['foamtec-28',1],['foamtec-01',6],['foamtec-07',4],['foamtec-07',8],['foamtec-07',14],['foamtec-23',3],['foamtec-26',2],['foamtec-26',3],['foamtec-26',5],['foamtec-29',3],['foamtec-29',4],['foamtec-29',9],['foamtec-29',10],['foamtec-31',3],['foamtec-31',4]]){
+  const x=fixture(id,page),req={...x.req,revision:['verified']},r=fresh.readFreshReviewedGraphicSource(req);assert.ok(r?.current(),id+':'+page);assert.equal(r.section.imageReview.graphicSourceUnknown,0);assert.equal(r.paintAuthority,false);assert.equal(r.saveAuthority,false);
+  if(x.source.expectedLabels){assert.deepEqual(r.section.lines.map((v,i)=>[v,r.section.result[i]]),x.source.expectedLabels);assert.equal(fresh.readFreshReviewedGraphicNotes(r.section,{doc:x.doc,page}).groups.length,0,'established product and wordmark physical renderers remain separate');}
+  else {const q=recovered.find(q=>q.edition===x.doc.fileDigest&&q.page===page),marks=q.cameraLiteralClosure.cameraLiteralOriginal.map(v=>v.source);assert.deepEqual(r.section.lines.slice(0,marks.length),marks);assert.equal(r.section.imageReview.labels,marks.length);assert.equal(r.section.imageReview.unplaced,0);}
+  const proof=fresh.readFreshReviewedGraphicSourceCoverage(r.section,{doc:x.doc,page,revision:req.revision});assert.ok(proof?.current());assert.equal(proof.reviewedCount,x.named.length);
+  assert.equal(fresh.readFreshReviewedGraphicSource({...req,bytes:req.bytes+1}),null);x.named[0].anchor[0]++;assert.equal(r.current(),false);assert.equal(fresh.readFreshReviewedGraphicSource(req),null);
+ }
+});
+
+test('fresh exact original graphic rows retain duplicate independent owners and source-pinned clipped labels without guessing',()=>{
+ for(const [id,page] of [['foamtec-05',1],['foamtec-05',2],['foamtec-06',2],['foamtec-08',11],['foamtec-12',1],['foamtec-10',2],['foamtec-10',5],['foamtec-25',2],['foamtec-33',6]]){
+  const x=fixture(id,page),p=fresh.readFreshReviewedGraphicSource(x.req);assert.ok(p?.current(),id+':'+page);
+  const rows=x.source.sourceReviewEvidence.sourceGraphicRows;assert.deepEqual(p.section.lines,rows.map(r=>r.source));assert.deepEqual(p.section.result,rows.map(r=>r.target));assert.equal(p.section.imageReview.graphicSourceUnknown,0);
+  const groups=fresh.readFreshReviewedGraphicNotes(p.section,{doc:x.doc,page}).groups;
+  if(id==='foamtec-08'){assert.equal(groups.length,2);assert.equal(groups[0].rows[0].source,groups[1].rows[0].source);assert.notEqual(groups[0].operatorIndex,groups[1].operatorIndex);}
+  assert.equal(fresh.readFreshReviewedGraphicSource({...x.req,overridden:()=>true}),null);x.raster[0][0]++;assert.equal(p.current(),false);
+ }
+});
+
+test('indexed source resource identity verifies exact original streams without PDF.js image object and refuses foreign stream/owner',async()=>{
+ const {PDFDocument,PDFName}=await import('pdf-lib'),{createHash}=await import('node:crypto'),{readExactIndexedAdjacentImageIdentity,readAdjacentRawImageIdentity}=await import('../src/reviewed-adjacent-wordmark.mjs');
+ const N=PDFName.of,doc=await PDFDocument.create(),page=doc.addPage([100,100]),c=doc.context,H=x=>createHash('sha256').update(x).digest('hex'),indices=Uint8Array.of(0,1,2,3),palette=Uint8Array.from({length:768},(_,i)=>i%256),maskBytes=Uint8Array.of(255,0);
+ const paletteRef=c.register(c.flateStream(palette)),maskRef=c.register(c.stream(maskBytes,{Subtype:N('Image'),Filter:N('CCITTFaxDecode'),ImageMask:true,BitsPerComponent:1,Width:2,Height:2,DecodeParms:{K:-1,Columns:2}})),imageRef=c.register(c.flateStream(indices,{Subtype:N('Image'),BitsPerComponent:8,Width:2,Height:2,ColorSpace:[N('Indexed'),N('DeviceRGB'),255,paletteRef],Mask:maskRef}));
+ page.node.Resources().set(N('XObject'),c.obj({Im4:imageRef}));const bytes=await doc.save(),source=bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength),box=[10,10,30,30],placement={operatorIndex:7,width:2,height:2,anchor:box};
+ const indexedProof={operatorIndex:7,resourceName:'Im4',originalXRef:imageRef.objectNumber,maskXRef:maskRef.objectNumber,paletteXRef:paletteRef.objectNumber,originalIndexedSHA:H(indices),maskSHA:H(maskBytes),paletteSHA:H(palette)};
+ const args={source,page:1,placement,rawImage:null,raster:[box],indexedProof,current:()=>true};
+ assert.equal(await readAdjacentRawImageIdentity(args),null);
+ const out=await readExactIndexedAdjacentImageIdentity(args);assert.ok(out);assert.equal(out.assetSHA,indexedProof.originalIndexedSHA);
+ for(const patch of [{maskSHA:'0'.repeat(64)},{paletteSHA:'0'.repeat(64)},{originalIndexedSHA:'0'.repeat(64)},{resourceName:'Other'},{operatorIndex:8},{originalXRef:maskRef.objectNumber}])assert.equal(await readExactIndexedAdjacentImageIdentity({...args,indexedProof:{...indexedProof,...patch}}),null);
+ assert.equal(await readExactIndexedAdjacentImageIdentity({...args,rawImage:{width:2,height:2,ref:'99R'}}),null);assert.equal(await readExactIndexedAdjacentImageIdentity({...args,current:()=>false}),null);
+});
+test('fresh adjacent owner selection distinguishes actual same-size independent operators before painting',async()=>{
+ const {readFile}=await import('node:fs/promises'),text=await readFile(new URL('../src/ordinary-adjacent-wordmark-visual.mjs',import.meta.url),'utf8');
+ const a=text.indexOf('export function prepareOrdinaryFreshSourceNotesVisual('),b=text.indexOf('async function prepareOrdinaryAdjacentArtworkVisual(',a),groups=[{operatorIndex:153,width:20,height:10},{operatorIndex:161,width:20,height:10}],candidates=groups.map(x=>({...x}));
+ const {planMeasuredReviewedSourceNotes}=await import('../src/ordinary-adjacent-wordmark-visual.mjs');
+ const invoke=new Function('readFreshReviewedGraphicNotes','prepareOrdinaryAdjacentArtworkVisual','planMeasuredReviewedSourceNotes',text.slice(a,b).replace('export ','')+'return prepareOrdinaryFreshSourceNotesVisual;')(()=>({groups,current:()=>true}),(_args,policy)=>candidates.filter(x=>policy.dimensions(x.width,x.height)&&policy.ownerMatch(x)),planMeasuredReviewedSourceNotes);
+ for(const g of groups)assert.deepEqual(invoke({operatorIndex:g.operatorIndex}),[g]);assert.match(text,/namedOrthogonalRasterPlacements\(list,OPS\)\.filter\(x=>policy\.dimensions\(x\.width,x\.height\)&&\(!policy\.ownerMatch\|\|policy\.ownerMatch\(x\)\)\)/u);
 });

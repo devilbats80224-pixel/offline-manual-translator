@@ -2,7 +2,7 @@
 // independently of display orientation; a caption never replaces its pixels.
 import {rasterBounds,namedOrthogonalRasterPlacements} from './pdf-image-bounds.mjs';
 import {rotatedOrdinaryRawDisplayRect} from './ordinary-rotated-preview-source.mjs';
-import {adjacentWordmarkDimensions,bindAdjacentWordmarkArtwork,planAdjacentWordmarkCaption,planAdjacentWordmarkWrappedCaption,readAdjacentRawImageIdentity} from './reviewed-adjacent-wordmark.mjs';
+import {adjacentWordmarkDimensions,bindAdjacentWordmarkArtwork,planAdjacentWordmarkCaption,planAdjacentWordmarkWrappedCaption,readAdjacentRawImageIdentity,readExactIndexedAdjacentImageIdentity} from './reviewed-adjacent-wordmark.mjs';
 import {readFreshReviewedGraphicNotes} from './fresh-reviewed-graphic-source.mjs';
 import {adjacentProductLabelDimensions,bindAdjacentProductLabelArtwork} from './reviewed-adjacent-product-label.mjs';
 const box=ps=>[Math.min(...ps.map(p=>p[0])),Math.min(...ps.map(p=>p[1])),Math.max(...ps.map(p=>p[0])),Math.max(...ps.map(p=>p[1]))];
@@ -71,15 +71,15 @@ export function prepareOrdinaryFreshSourceNotesVisual(args={}){
  const group=reviewed?.groups.find(g=>g.operatorIndex===args.operatorIndex);
  if(!group||!reviewed.current())return null;
  const exact=()=>reviewed.current()&&args.current()===true;
- return prepareOrdinaryAdjacentArtworkVisual({...args,current:exact},{name:'product',dimensions:(w,h)=>w===group.width&&h===group.height,plan:planMeasuredReviewedSourceNotes,bind:async input=>{
+ return prepareOrdinaryAdjacentArtworkVisual({...args,current:exact},{name:'product',dimensions:(w,h)=>w===group.width&&h===group.height,ownerMatch:p=>p.operatorIndex===group.operatorIndex,plan:planMeasuredReviewedSourceNotes,bind:async input=>{
   try{
    const p=input.placement,near=(a,b)=>a.length===4&&b.length===4&&a.every((v,i)=>Math.abs(v-b[i])<=.0001);
-   if(!exact()||p.operatorIndex!==group.operatorIndex||String(input.rawImage?.ref)!==String(group.ref)||!near(p.anchor,group.anchor))return null;
+   if(!exact()||p.operatorIndex!==group.operatorIndex||(!group.indexedProof||input.rawImage?.ref!=null)&&String(input.rawImage?.ref)!==String(group.ref)||!near(p.anchor,group.anchor))return null;
    // Seal the original whole-source bytes once per actual private source,
    // then authenticate its actual referenced image/operator membership.
    let digest=sourceDigests.get(input.source);if(!digest){digest=crypto.subtle.digest('SHA-256',input.source).then(b=>Array.from(new Uint8Array(b),x=>x.toString(16).padStart(2,'0')).join(''));sourceDigests.set(input.source,digest);}
    if(await digest!==reviewed.edition||!exact())return null;
-   const raw=await readAdjacentRawImageIdentity(input);if(!raw||!exact())return null;
+   const raw=group.indexedProof?await readExactIndexedAdjacentImageIdentity({...input,indexedProof:group.indexedProof}):await readAdjacentRawImageIdentity(input);if(!raw||!exact())return null;
    return Object.freeze({anchor:raw.anchor,rows:group.rows,current:exact,sourceOnly:true,paintAuthority:false,saveAuthority:false});
   }catch{return null;}
  }});
@@ -90,7 +90,7 @@ async function prepareOrdinaryAdjacentArtworkVisual({source,page,list,OPS,viewpo
  let local=null,measure=null;
  try{
   if(!current?.()||![0,90,180,270].includes(page?.rotate)||!same(viewport.transform,page.getViewport({scale:viewport.scale}).transform)||!(source instanceof ArrayBuffer)||!before||!host||before===host.canvas||before.width!==host.canvas.width||before.height!==host.canvas.height||!Array.isArray(raw?.items)||!Array.isArray(bodyPlacements)||typeof createCanvas!=='function')return hold('current');
-  const rasters=rasterBounds(list,OPS),candidates=namedOrthogonalRasterPlacements(list,OPS).filter(x=>policy.dimensions(x.width,x.height));
+  const rasters=rasterBounds(list,OPS),candidates=namedOrthogonalRasterPlacements(list,OPS).filter(x=>policy.dimensions(x.width,x.height)&&(!policy.ownerMatch||policy.ownerMatch(x)));
   if(!Array.isArray(rasters)||!rasters.every(valid)||candidates.length!==1)return hold('source-owner');
   const p=candidates[0],placement={...p,anchor:matrixBox(p.matrix)},rawImage=await read(p.name.startsWith('g_')?page.commonObjs:page.objs,p.name);
   const proof=await policy.bind({source,page:page.pageNumber,placement,rawImage,raster:rasters,occupied:rasters,current});

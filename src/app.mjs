@@ -7218,7 +7218,7 @@ async function revalidatePublicImageSaved(job,page,section,terms,retainedReading
  if(exactCamera)return exactCamera;
  const nativeContamination=typeof reconcileReviewedNativeContamination==='function'?reconcileReviewedNativeContamination(section,photo):null;
  if(nativeContamination)return nativeContamination;
- if(photo&&review&&review.labels===0&&review.untranslated===0&&(review.unplaced??0)===0&&(review.uncertain??0)===0&&section.lines?.length===1&&section.lines[0]===noConfirmedImageText&&!section.unresolved?.some(Boolean)&&!section.labelBoxes?.length&&!section.publicImageOcrObservations?.length&&!section.publicImageSourceReadings?.length&&!section.imageAnchor){
+ if(photo&&!photo.printedLiteralRows?.length&&review&&review.labels===0&&review.untranslated===0&&(review.unplaced??0)===0&&(review.uncertain??0)===0&&section.lines?.length===1&&section.lines[0]===noConfirmedImageText&&!section.unresolved?.some(Boolean)&&!section.labelBoxes?.length&&!section.publicImageOcrObservations?.length&&!section.publicImageSourceReadings?.length&&!section.imageAnchor){
   return {...section,imageReview:{...review,graphicSourceUnknown:0},result:['已核對原照片可辨內容，保留原圖。']};
  }
  // The actual source photo may carry a numeric camera clock/date.

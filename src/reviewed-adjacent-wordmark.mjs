@@ -1,3 +1,4 @@
+import {unzlibSync} from 'fflate';
 // Exact source artwork identity, independent of PDF.js/JPEG decoder rounding.
 // Ordinary adjacent reading only: source logo and existing native/graphic
 // owners are retained in their entirety.
@@ -71,6 +72,28 @@ export async function readAdjacentRawImageIdentity({source,page,placement,rawIma
    maskSHA=await hash(mask.getContents());if(maskSHA!==expectedMaskSHA)return null;
   }else if(expectedMaskSHA!==null)return null;
   const assetSHA=await hash(image.getContents());if(expectedOpaqueFlateSHA!==null&&assetSHA!==expectedOpaqueFlateSHA)return null;return current()?Object.freeze({assetSHA,maskSHA,anchor:Object.freeze(placement.anchor.slice()),operatorIndex:placement.operatorIndex,width:placement.width,height:placement.height}):null;
+ }catch{return null;}
+}
+// Exact source identity for separately source-reviewed indexed artwork whose
+// PDF.js object omits ref metadata. Operator, geometry and original resource
+// name must all agree; the indexed, hard-mask and palette stream hashes are
+// independently verified. Only adjacent captions; original pixels untouched.
+export async function readExactIndexedAdjacentImageIdentity({source,page,placement,rawImage,raster,current,indexedProof:p}={}){
+ try{
+  if(!(source instanceof ArrayBuffer)||!Number.isSafeInteger(page)||page<1||!current?.()||!boxOK(placement?.anchor)||!Array.isArray(raster)||raster.filter(q=>same(q,placement.anchor)).length!==1||
+   placement.operatorIndex!==p?.operatorIndex||rawImage&&(rawImage.width!==placement.width||rawImage.height!==placement.height)||!(/^[A-Za-z][A-Za-z0-9_]*$/u.test(p.resourceName))||![p.originalXRef,p.maskXRef,p.paletteXRef].every(n=>Number.isSafeInteger(n)&&n>0)||new Set([p.originalXRef,p.maskXRef,p.paletteXRef]).size!==3||![p.originalIndexedSHA,p.maskSHA,p.paletteSHA].every(x=>/^[a-f0-9]{64}$/u.test(x)))return null;
+  const ref=PDFRef.of(p.originalXRef),maskRef=PDFRef.of(p.maskXRef),paletteRef=PDFRef.of(p.paletteXRef);
+  if(rawImage?.ref!=null&&String(rawImage.ref)!==p.originalXRef+'R')return null;
+  let parsed=docs.get(source);if(!parsed){parsed=PDFDocument.load(source,{updateMetadata:false,throwOnInvalidObject:true});docs.set(source,parsed);}
+  const doc=await parsed;if(!current()||page>doc.getPageCount())return null;
+  const x=doc.getPage(page-1).node.Resources()?.lookup(N('XObject'));
+  if(!(x instanceof PDFDict)||String(x.get(N(p.resourceName)))!==String(ref)||x.keys().filter(k=>String(x.get(k))===String(ref)).length!==1)return null;
+  const image=doc.context.lookup(ref),mask=doc.context.lookup(maskRef),palette=doc.context.lookup(paletteRef),num=(o,k)=>Number(String(o?.dict.get(N(k))));
+  if(!(image instanceof PDFRawStream)||String(image.dict.get(N('Subtype')))!=='/Image'||String(image.dict.get(N('Filter')))!=='/FlateDecode'||num(image,'Width')!==placement.width||num(image,'Height')!==placement.height||num(image,'BitsPerComponent')!==8||String(image.dict.get(N('Mask')))!==String(maskRef)||image.dict.has(N('SMask')))return null;
+  const colors=image.dict.lookup(N('ColorSpace')),params=mask?.dict?.lookup(N('DecodeParms'));
+  if(!(colors instanceof PDFArray)||colors.size()!==4||String(colors.get(0))!=='/Indexed'||String(colors.get(3))!==String(paletteRef)||!(palette instanceof PDFRawStream)||String(palette.dict.get(N('Filter')))!=='/FlateDecode'||palette.dict.has(N('DecodeParms'))||image.dict.has(N('DecodeParms'))||!(mask instanceof PDFRawStream)||String(mask.dict.get(N('Subtype')))!=='/Image'||String(mask.dict.get(N('Filter')))!=='/CCITTFaxDecode'||String(mask.dict.get(N('ImageMask')))!=='true'||num(mask,'BitsPerComponent')!==1||num(mask,'Width')!==placement.width||num(mask,'Height')!==placement.height||mask.dict.has(N('Mask'))||mask.dict.has(N('SMask'))||!(params instanceof PDFDict)||Number(String(params.get(N('K'))))!==-1||Number(String(params.get(N('Columns'))))!==placement.width)return null;
+  if(await hash(unzlibSync(image.getContents()))!==p.originalIndexedSHA||await hash(mask.getContents())!==p.maskSHA||await hash(unzlibSync(palette.getContents()))!==p.paletteSHA||!current())return null;
+  return Object.freeze({assetSHA:p.originalIndexedSHA,maskSHA:p.maskSHA,paletteSHA:p.paletteSHA,anchor:Object.freeze(placement.anchor.slice()),operatorIndex:p.operatorIndex,width:placement.width,height:placement.height});
  }catch{return null;}
 }
 export async function bindAdjacentWordmarkArtwork({source,page,placement,rawImage,raster,occupied,current}={}){

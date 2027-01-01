@@ -2,7 +2,7 @@ import {readFileSync} from 'node:fs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import review from '../src/current-photo-source-reading-a1-third.json' with {type:'json'};
-import {readRetrospectiveReviewedPhotoDisposition,correctReviewedCameraLiteralReading,reconcileReviewedNativeContamination} from '../src/retrospective-photo-reading.mjs';
+import {readRetrospectiveReviewedPhotoDisposition,correctReviewedCameraLiteralReading,reconcileReviewedNativeContamination,hasCurrentReviewedCameraLiteralReading} from '../src/retrospective-photo-reading.mjs';
 import {readRecoveredReviewedPreviewPage} from '../src/recovered-reviewed-preview.mjs';
 import {clearNativeDecorationOnlyImageReview,noConfirmedImageText} from '../src/image-review.mjs';
 test('actual third batched visual source review admits only the reviewed source photo and vector roles',async()=>{
@@ -23,12 +23,23 @@ test('actual third batched visual source review admits only the reviewed source 
   }
   assert.ok(proof,e.id+':'+e.page);
   assert.ok(proof.currentPhotoSourceOnly===true||(proof.retrospectiveComplete===true&&proof.reviewedCount===e.objects.length&&readRecoveredReviewedPreviewPage(d,e.page)?.record.sourceOnly===true),e.id+':'+e.page);assert.equal(proof.paintAuthority,false);assert.equal(proof.saveAuthority,false);assert.equal(proof.automaticStore,false);
-  assert.equal(before.imageReview.graphicSourceUnknown,1);const after=await actual(job,e.page,before,new Map());
+  assert.ok(proof.currentExactCameraClosure||before.imageReview.graphicSourceUnknown===1,e.id+':'+e.page);const after=await actual(job,e.page,before,new Map());
   if(e.sourceReviewEvidence?.retainedOriginalLiterals){
    const current=readRecoveredReviewedPreviewPage(d,e.page);assert.ok(current);assert.equal(current.images.imageReview.graphicSourceUnknown,0);
    assert.deepEqual(e.sourceReviewEvidence.retainedOriginalLiterals,['Yale','✓']);assert.equal(after,before,'read-only legacy photo proof cannot rewrite the old school brand OCR');assert.equal(current.record.saveAuthority,false);owners+=e.objects.length;continue;
   }
   if(e.id==='foamtec-07'&&e.page===2&&!proof.printedLiteralRows){assert.equal(after,before,'plain photo proof cannot authenticate incomplete camera timestamp');owners+=e.objects.length;continue;}
+  if(proof.currentExactCameraClosure){
+   const current=readRecoveredReviewedPreviewPage(d,e.page);assert.ok(current);assert.equal(current.images.imageReview.graphicSourceUnknown,0);
+   const literals=proof.printedLiteralRows??[];
+   if(after!==before){
+    assert.equal(after.imageReview.graphicSourceUnknown,0);
+    if(literals.length){assert.deepEqual(after.lines,literals);assert.deepEqual(after.result,literals);
+     const args={edition:e.edition,page:e.page,index:0,source:literals[0],target:literals[0]};assert.ok(hasCurrentReviewedCameraLiteralReading(after,args));assert.ok(!hasCurrentReviewedCameraLiteralReading({...after},args));
+    }
+   }else{assert.equal(after,before);}
+   const altered=job.doc.namedRasterOwnersAt();altered[0].operatorIndex++;assert.equal(readRetrospectiveReviewedPhotoDisposition({...job.doc,namedRasterOwnersAt:()=>altered},e.page,{bytes:e.sourceBytes}),null);owners+=e.objects.length;continue;
+  }
   assert.equal(after.imageReview.graphicSourceUnknown,0,e.id+':'+e.page+' must clear proven no-text reading only');assert.equal(before.imageReview.graphicSourceUnknown,1);if(proof.cameraCorrection){assert.notDeepEqual(after.lines,before.lines);assert.deepEqual(after.lines,after.result);}else assert.deepEqual(after.lines,before.lines);
   if(e.printedLiteralRows){assert.deepEqual(proof.printedLiteralRows,before.lines);assert.deepEqual(after.result,before.result);const foreign={...before,result:before.result.map((x,i)=>i?'':x+'1')};assert.equal(await actual(job,e.page,foreign,new Map()),foreign);}
   const altered=job.doc.namedRasterOwnersAt();altered[0].operatorIndex++;assert.equal(readRetrospectiveReviewedPhotoDisposition({...job.doc,namedRasterOwnersAt:()=>altered},e.page,{bytes:e.sourceBytes}),null);owners+=e.objects.length;
