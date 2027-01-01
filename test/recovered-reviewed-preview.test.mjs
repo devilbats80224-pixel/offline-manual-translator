@@ -153,3 +153,10 @@ test('actual Utah NanoFab composite wordmark uses all four original strips, neve
  const wrong=structuredClone(source);wrong.objects.reverse();assert.equal(validateRecoveredInstitutionWordmark({q:r.record,source:wrong,cat}),false);
  const prior=readEarlyBundledDraft({sha:p.rawSHA,bytes:p.rawBytes,recipe:p.recipe}),body=prior.body[page-1],image=prior.images[page-1],f=await readBundledCompletedVisualFrame(prior,page,{body,image,geometry:p.nativeSkeleton[page-1].view,current:()=>true});assert.equal(f?.afterSHA,r.record.afterSHA);assert.ok(readVerifiedInstalledVisualArchive(f,{page,body,image})?.current());assert.equal(f.graphicRows.length,1);
 });
+test('actual RIT reticle diagram uses the already complete native reading and unchanged original frame',async()=>{
+ const {readEarlyBundledDraft,readBundledCompletedVisualFrame,readVerifiedInstalledVisualArchive}=await import('../src/reviewed-results-pack.mjs');
+ const p=packs.find(x=>x.id==='rit-asml'),page=2,r=readRetainedSearchablePage(p,page);assert.ok(r);assert.equal(r.record.graphics.kind,'native-vector-text');assert.equal(r.images.imageReview.images,0);assert.equal(r.images.imageReview.labels,0);assert.equal(r.images.imageReview.graphicSourceUnknown,0);
+ assert.ok(r.body.result.some(x=>x.includes('135.5mm')));assert.ok(r.body.result.some(x=>x.includes('139mm')&&x.includes('F1')&&x.includes('F2')));assert.ok(r.body.result.some(x=>x.includes('1200A +/- 10%')));assert.equal(r.body.result.filter(x=>x==='RIT').length,2);
+ const prior=readEarlyBundledDraft({sha:p.rawSHA,bytes:p.rawBytes,recipe:p.recipe}),body=prior.body[1],image=prior.images[1],f=await readBundledCompletedVisualFrame(prior,2,{body,image,geometry:p.nativeSkeleton[1].view,current:()=>true});assert.ok(f?.current());assert.equal(f.afterSHA,'70b584cbbaac56a9fb6ac795e505d446eb202560765a427ce98221cdde8a8d6c');assert.equal(f.paintAuthority,false);assert.ok(readVerifiedInstalledVisualArchive(f,{page,body,image}));
+ const foreign=structuredClone(p);foreign.nativeSkeleton[1].units[11].orig+=' changed';assert.equal(readRetainedSearchablePage(foreign,2),null);
+});
