@@ -4,7 +4,7 @@ import pack from '../src/public-draft-result-pack.json' with {type:'json'};
 import {conditionScreen} from '../src/whole-source-operational-screen.mjs';
 import {printedNumericInvariant} from '../src/printed-literal-policy.mjs';
 import {readApprovedDomainRelation} from '../src/approved-domain-relations.mjs';
-import {sourceBoundReviewedOperationalContinuation} from '../src/publisher-equipment-ui-relations.mjs';
+import {sourceBoundReviewedOperationalContinuation} from '../src/ordinary-reviewed-operational-continuation.mjs';
 const body=(id,page)=>pack.find(x=>x.id===id).body[page-1], row=(id,page,i)=>{const b=body(id,page);return [b.lines[i],b.result[i]];}, pair=(id,page,i)=>{const b=body(id,page);return [b.lines.slice(i,i+2).join(' '),b.result.slice(i,i+2).join('')];};
 test('actual previously accepted complete temporal roles retain source action and reverse conditions fail',()=>{
  for(const [source,target,wrong]of [
