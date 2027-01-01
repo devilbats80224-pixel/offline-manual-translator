@@ -5737,13 +5737,13 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
         // reviewed singleton path and all native Save routes stay unchanged.
         const lateLocalLedger=exactOwnerLedger&&displayPage?.fo13TwoLine===true&&!displayPage?.reviewedSingleton?exactOwnerLedger:null;
         let lateLocalCommitted=false;
-        const deferredLocalOwners=[];
+        const deferredLocalOwners=[],foreignDependentLocalOwners=new Map();
         // The independent PDF source strokes/raster are not text owners.
         // Keep their actual viewport footprints outside white-caption
         // transactions, including clipped duplicate rules.
         const independentWhiteStrokes=ordinaryLocalVisual?ordinaryIndependentStrokeFootprints(opList,pdfjs.OPS):null;
         const independentWhiteForeign=independentWhiteStrokes&&Array.isArray(photoRegions)?[...independentWhiteStrokes.map(r=>physical(r.box,1)),...photoRegions.map(q=>physical(q,1))].filter(b=>b[0]<b[2]&&b[1]<b[3]):null;
-        const paintLocalReading=async(reading,sourceBytes,sourceSession,priorPending=null)=>{
+        const paintLocalReading=async(reading,sourceBytes,sourceSession,priorPending=null,allowDependency=true)=>{
             const {ordinal:rowId,unit,source,target:translation}=reading;
             if(s.units[rowId]!==unit||!reading.current()||nativeRegion.placements.some(p=>p.rowId===rowId)){adaptiveNote('local-multiline-owner-skipped');return false;}
             const live=()=>pendingCurrent()&&!artwork.stopped()&&(ordinaryLocalOperation?ordinaryLocalOperation.current():localCover.current())&&reading.current()&&s.units[rowId]===unit&&!nativeRegion.placements.some(p=>p.rowId===rowId);
@@ -5799,7 +5799,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
                 }
               }
             }
-            const prepared=await prepareNativeLocalMultilinePreview({unit,committedTarget:translation,ordinaryVisual:ordinaryLocalVisual,ordinaryCleanToken:ordinaryHostCleanProof?.token,source:sourceBytes,sourceSession,sourceDocument:sourceOwnerDocument,sourceSection:s,sourceOrdinal:rowId,edition:exactEdition,page:originalPage,list:opList,OPS:pdfjs.OPS,before,target:host,viewport:canvasViewport,current:live,onStage:adaptiveNote,createCanvas:(w,h)=>Object.assign(document.createElement('canvas'),{width:w,height:h})});
+            const prepared=await prepareNativeLocalMultilinePreview({unit,committedTarget:translation,ordinaryVisual:ordinaryLocalVisual,ordinaryCleanToken:ordinaryHostCleanProof?.token,source:sourceBytes,sourceSession,sourceDocument:sourceOwnerDocument,sourceSection:s,sourceOrdinal:rowId,edition:exactEdition,page:originalPage,list:opList,OPS:pdfjs.OPS,before,target:host,viewport:canvasViewport,current:live,onStage:adaptiveNote,onForeignOwnerPending:dependency=>{if(allowDependency&&ordinaryLocalVisual&&!exactOwnerLedger&&dependency.current()&&!dependency.committed(nativeRegion.placements))foreignDependentLocalOwners.set(rowId,{reading,pending:priorPending,dependency});},createCanvas:(w,h)=>Object.assign(document.createElement('canvas'),{width:w,height:h})});
             if(!prepared||!prepared.current()||!live())return false;
             const tiles=prepared.boxes,hard=retainedPreviewHardBoxes();
             if(tiles.some(a=>hard.some(b=>a[0]<b[2]&&b[0]<a[2]&&a[1]<b[3]&&b[1]<a[3]))){
@@ -6055,12 +6055,20 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
         // owner. Its source has not been painted earlier, and all actual
         // ordinary label/owner transactions are now mounted. The exact
         // current target and post-commit guards remain mandatory.
-        if(deferredLocalOwners.length&&direct&&!explicitSave&&!basePreviewOnly&&!exactOwnerLedger&&!ordinaryVisualOverlay&&!retainedDamagedFinalCurrent&&localCover?.current()&&pendingCurrent()&&!artwork.stopped()){
+        if((deferredLocalOwners.length||foreignDependentLocalOwners.size)&&direct&&!explicitSave&&!basePreviewOnly&&!exactOwnerLedger&&!ordinaryVisualOverlay&&!retainedDamagedFinalCurrent&&localCover?.current()&&pendingCurrent()&&!artwork.stopped()){
           const sourceBytes=borrowAdaptivePreviewSource({directLease:directOriginalLease,source:uploadBytes,edition:exactEdition,owner:sourceDoc})??new Uint8Array(documentBuffer.slice(0)),sourceSession=directOriginalLease?acquireOrdinaryAdaptiveSession({doc:sourceOwnerDocument,source:sourceBytes,page:s.p,edition:exactEdition,open:(data,extra)=>pdfjs.getDocument({...pipePDF(),...extra,data}),OPS:pdfjs.OPS,signal:artworkControl.signal,directLease:directOriginalLease,borrowedPage:originalPage}):null;
           try{for(const {reading,pending} of deferredLocalOwners){
             if(pending&&!layout.includes(pending)||nativeRegion.placements.some(p=>p.rowId===reading.ordinal)||!reading.current()||!adaptivePreviewGuards.every(check=>check()))continue;
             await paintLocalReading(reading,sourceBytes,sourceSession,pending);
-          }}finally{await releaseOrdinaryAdaptiveSession(sourceSession);}
+          }
+          // Only a separately committed exact neighbor can resume the
+          // blocked source, using this same clean plane/source session.
+          for(const {reading,pending,dependency} of foreignDependentLocalOwners.values()){
+            if(pending&&!layout.includes(pending)||nativeRegion.placements.some(p=>p.rowId===reading.ordinal)||!reading.current()||!adaptivePreviewGuards.every(check=>check())||!dependency.committed(nativeRegion.placements))continue;
+            adaptiveNote('local-multiline-shared-show-neighbor-current');
+            await paintLocalReading(reading,sourceBytes,sourceSession,pending,false);
+          }
+          }finally{await releaseOrdinaryAdaptiveSession(sourceSession);}
         }
         // A failed or unavailable optional cover never authored the base
         // visual frame. Bind its terminal only after a genuine cover paint;

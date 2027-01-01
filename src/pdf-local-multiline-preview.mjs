@@ -29,7 +29,7 @@ import {acceptsApprovedBrandText} from './approved-consumable-brands.mjs';
 import {boundedSourceSHA256} from './bounded-source-sha.mjs';
 import {projectRequiredTerminology} from './required-chamber-terminology.mjs';
 import {captureReviewedReconstructedTermIntent} from './reconstructed-history-reading.mjs';
-import {nativeOwnedOrdinaryLineIndicesForDocument,readNativeOwnedMultilineLineIndicesAndOwner} from './native-item-ownership.mjs';
+import {nativeOwnedOrdinaryLineIndicesForDocument,readNativeOwnedMultilineLineIndicesAndOwner,nativeItemOwnershipForPage,captureNativeItemOwnershipRowsForDocument} from './native-item-ownership.mjs';
 import {reconcileOrdinaryLocalOwnerInk,mergeOrdinaryLocalOwnerHost,ordinaryPreviewVacancyIndex} from './ordinary-rendered-page-preview.mjs';
 import {planAdaptivePdfParagraph} from './pdf-paragraph-reflow.mjs';
 import {ordinaryLocalVacantArea,reflowOrdinaryLocalTarget} from './ordinary-local-target-reflow.mjs';
@@ -311,7 +311,7 @@ function ordinarySharedCleanCrop(token,{scene,page,list,viewport,L,T,R,B}={}){
 // Other source text in the crop stays mounted; no inferred RGB or global
 // bitmap equality is used as a translation admission rule.
 export function projectOrdinarySharedSelectedClean({mounted,clean,host,width:w,height:h,supports,selectedShows,foreign=[],sharedSourceOwners=[],onHold}={}){
- const fail=reason=>{try{onHold?.(reason);}catch{}return null;};
+ const fail=(reason,cell)=>{try{onHold?.(reason,cell);}catch{}return null;};
  try{
   if(!Number.isSafeInteger(w)||!Number.isSafeInteger(h)||w<1||h<1||![mounted,clean].every(a=>a instanceof Uint8ClampedArray&&a.length===w*h*4)||!Array.isArray(supports)||!Array.isArray(selectedShows)||!Array.isArray(foreign)||!Array.isArray(sharedSourceOwners)||!supports.length||!selectedShows.length||![...supports,...selectedShows].every(q=>localSkuRect(q,w,h))||!foreign.every(q=>Array.isArray(q)&&q.length===4&&q.every(Number.isFinite)&&q[0]<q[2]&&q[1]<q[3]))return fail('input');
   const shared=sharedSourceOwners.length>0,current=()=>sharedSourceOwners.every(p=>readNativeSharedShowOwnerSource(p));
@@ -330,7 +330,7 @@ export function projectOrdinarySharedSelectedClean({mounted,clean,host,width:w,h
    // ordinary non-shared source projection's strict envelope behavior.
    if(foreign.some(q=>localSkuContains(q,x,y))){
     if(shared&&localSkuSame(host,clean,k))continue;
-    return fail('foreign-current');
+    return fail('foreign-current',{x,y});
    }
    if(!selectedShows.some(q=>localSkuContains(q,x,y)))return fail('selected-delta');
    result.set(clean.subarray(k,k+4),k);counts[owners[0]]++;
@@ -338,6 +338,26 @@ export function projectOrdinarySharedSelectedClean({mounted,clean,host,width:w,h
   if(!current())return fail('source-current');
   return counts.every(n=>n>0)?result:fail('source-coverage');
  }catch{return fail('exception');}
+}
+// A failed selected-only projection cannot erase a neighboring native
+// owner's original ink. If its actual collision belongs uniquely to one
+// separately translated native owner, defer this owner until that genuine
+// placement commits. No raster/vector/link collision can create a retry.
+export function captureOrdinaryForeignOwnerDependency({doc,section,ordinal,sharedSources,native,raster,links,project,cell,current}={}){
+ try{
+  if(doc?.sections?.[section?.p-1]!==section||!current?.()||!Array.isArray(sharedSources)||!sharedSources.length||!sharedSources.every(p=>readNativeSharedShowOwnerSource(p))||!Number.isSafeInteger(cell?.x)||!Number.isSafeInteger(cell?.y)||typeof project!=='function'||!Array.isArray(native)||!Array.isArray(raster)||!Array.isArray(links))return null;
+  const at=scope=>project([scope]).some(q=>localSkuContains(q,cell.x,cell.y));
+  if([...raster,...links,...native.filter(r=>r.kind!=='native').map(r=>r.scope)].some(at))return null;
+  const indices=native.filter(r=>r.kind==='native'&&at(r.scope)).map(r=>r.index);if(!indices.length||new Set(indices).size!==indices.length)return null;
+  const owners=nativeItemOwnershipForPage(section),matches=owners?.rows.flatMap((o,i)=>o?.role==='native-extraction-source-items-only'&&indices.some(n=>o.indices.includes(n))?[i]:[])??[];
+  if(matches.length!==1||matches[0]===ordinal||!indices.every(n=>owners.rows[matches[0]].indices.includes(n)))return null;
+  const neighbor=matches[0],unit=section.units[neighbor],source=unit.orig,target=unit.tr;
+  if(typeof target!=='string'||!target||target===source||!/[\p{Script=Han}]/u.test(target))return null;
+  const own=captureNativeItemOwnershipRowsForDocument(doc,section.p,[ordinal,neighbor]);if(own?.size!==2)return null;
+  let valid=true;const live=()=>{try{return valid=valid&&current()===true&&sharedSources.every(p=>readNativeSharedShowOwnerSource(p))&&own.get(ordinal).current()&&own.get(neighbor).current()&&section.units[neighbor]===unit&&unit.orig===source&&unit.tr===target;}catch{return valid=false;}};
+  const committed=placements=>live()&&Array.isArray(placements)&&placements.filter(p=>p.rowId===neighbor&&!p.wholeNativeGroup&&(!p.memberOrdinals||p.memberOrdinals.length===1)&&p.source===source&&p.translation===target&&p.boxes?.length).length===1;
+  return live()?Object.freeze({ordinal:neighbor,current:live,committed,sourceOnly:true,paintAuthority:false}):null;
+ }catch{return null;}
 }
 export function ordinaryLocalCropAdmissible({area,pixelBounds,pageSize,shows,naturalOrdinary=false}={}){
  try{if(!Array.isArray(pixelBounds)||pixelBounds.length!==4||!pixelBounds.every(Number.isSafeInteger)||!Array.isArray(pageSize)||pageSize.length!==2||!pageSize.every(x=>Number.isSafeInteger(x)&&x>0)||!Array.isArray(area)||area.length!==4||!area.every(Number.isFinite)||area[0]>=area[2]||area[1]>=area[3]||!Array.isArray(shows)||!shows.length)return false;
@@ -350,7 +370,7 @@ export function ordinaryLocalCropAdmissible({area,pixelBounds,pageSize,shows,nat
  return shows.every(s=>Array.isArray(s?.bounds)&&s.bounds.length===4&&s.bounds.every(Number.isFinite)&&s.bounds[0]<s.bounds[2]&&s.bounds[1]<s.bounds[3]&&s.bounds[0]>=area[0]&&s.bounds[1]>=area[1]&&s.bounds[2]<=area[2]&&s.bounds[3]<=area[3]);
  }catch{return false;}
 }
-export async function prepareNativeLocalMultilinePreview({unit,committedTarget=unit?.tr,source,sourceSession=null,sourceDocument=null,sourceSection=null,sourceOrdinal=null,edition,page,list,OPS,before,target,viewport,current,createCanvas,onStage,context={maintenanceContext:true},ordinaryVisual=false,ordinaryCleanToken=null,sourceRoleOnly=false}={}){
+export async function prepareNativeLocalMultilinePreview({unit,committedTarget=unit?.tr,source,sourceSession=null,sourceDocument=null,sourceSection=null,sourceOrdinal=null,edition,page,list,OPS,before,target,viewport,current,createCanvas,onStage,context={maintenanceContext:true},ordinaryVisual=false,ordinaryCleanToken=null,sourceRoleOnly=false,onForeignOwnerPending}={}){
  const made=[],note=p=>{try{onStage?.("local-multiline-"+p);}catch{}},hold=p=>{note(p+"-held");return null;};try{
   note("begin");
   const orig=unit?.orig;let translated=committedTarget,boxes=unit?.boxes;
@@ -509,7 +529,7 @@ export async function prepareNativeLocalMultilinePreview({unit,committedTarget=u
    if(merged){old=snapshot.data;clean=sharedClean;note('shared-clean-current');}
   }
   if(!merged&&naturalOrdinary&&sharedClean&&current()){
-   const isolated=projectOrdinarySharedSelectedClean({mounted:snapshot.data,clean:sharedClean,host:host.data,width:w,height:h,supports,selectedShows:selectedShowPixels,foreign:[...foreignTextPixels,...protectedPixels],sharedSourceOwners:sharedShowSources,onHold:reason=>{if(partialShared)note('shared-show-projection-'+reason+'-held');}});
+   const isolated=projectOrdinarySharedSelectedClean({mounted:snapshot.data,clean:sharedClean,host:host.data,width:w,height:h,supports,selectedShows:selectedShowPixels,foreign:[...foreignTextPixels,...protectedPixels],sharedSourceOwners:sharedShowSources,onHold:(reason,cell)=>{if(partialShared){note('shared-show-projection-'+reason+'-held');if(reason==='foreign-current'&&typeof onForeignOwnerPending==='function'){const dependency=captureOrdinaryForeignOwnerDependency({doc:sourceDocument,section:sourceSection,ordinal:sourceOrdinal,sharedSources:sharedShowSources,native,raster,links:links.scopes??[],project:pixelRegions,cell,current});if(dependency)onForeignOwnerPending(dependency);}}}});
    if(isolated){const actual=mergeCurrentOrdinarySelectedSource({mounted:snapshot.data,localOriginal:snapshot.data,clean:isolated,host:host.data,width:w,height:h,supports,blocked,retainedVector,onHold:reason=>{if(partialShared)note('shared-show-host-'+reason+'-held');}});if(actual){merged=actual;old=snapshot.data;clean=isolated;note('shared-selected-clean-current');}}
   }
   if(partialShared&&!merged){if(!sharedClean)note('shared-show-clean-token-held');return hold('shared-show-clean');}

@@ -52,3 +52,31 @@ test('current shared-source owner can preserve an already-clean neighboring host
  assert.equal(projectOrdinarySharedSelectedClean({...args,sharedSourceOwners:[]}),null,'no independent shared source proof');
  const stale=structuredClone(actual);const staleProof=make(stale);stale.raw[stale.indices[0]].transform[4]+=.02;assert.equal(projectOrdinarySharedSelectedClean({...args,sharedSourceOwners:[staleProof]}),null);
 });
+test('a live foreign-cell refusal supplies only the exact local collision to the owner scheduler; after the independent owner commits the same source can proceed',()=>{
+ const actual=structuredClone(fixture.cases[0]),proof=make(actual),w=20,h=8,mounted=new Uint8ClampedArray(w*h*4).fill(255),clean=mounted.slice(),mark=(a,x,y)=>{const k=(y*w+x)*4;a[k]=a[k+1]=a[k+2]=0;};
+ mark(mounted,9,3);mark(mounted,12,3);
+ const host=mounted.slice(),holds=[],args={mounted,clean,host,width:w,height:h,supports:[[5,1,14,6]],selectedShows:[[7,2,13,5]],foreign:[[12,2,14,5]],sharedSourceOwners:[proof],onHold:(reason,cell)=>holds.push({reason,cell})};
+ assert.equal(projectOrdinarySharedSelectedClean(args),null);assert.deepEqual(holds,[{reason:'foreign-current',cell:{x:12,y:3}}]);
+ host.set(clean.subarray((3*w+12)*4,(3*w+12)*4+4),(3*w+12)*4);
+ assert.ok(projectOrdinarySharedSelectedClean(args),'same source and clean plane only after actual host changes');
+});
+test('actual Fo07 raised registered mark belongs to a distinct current owner; only its independently committed target releases the blocked owner',async()=>{
+ const {recordNativeItemOwnership,nativeLineSourceProjection,bindNativeItemOwnershipDocument}=await import('../src/native-item-ownership.mjs'),{captureOrdinaryForeignOwnerDependency}=await import('../src/pdf-local-multiline-preview.mjs');
+ const f=structuredClone(fixture.cases[0]);
+ // Exact next-owner raw text runs from the independently retained current
+ // Fo07 p8 source metadata (actual source items 40–43). No PDF render.
+ f.raw.push(
+ {str:'THIS CHARACTERISTIC MAKES THE MiraWIPE',dir:'ltr',transform:[12,0,0,12,126,584.5199999999999],width:289.4399999999998,height:12,fontName:'g_d0_f4',hasEOL:false},
+ {str:'® ',dir:'ltr',transform:[7.98,0,0,7.98,415.44,590.04],width:13.659600000000038,height:7.98,fontName:'g_d0_f4',hasEOL:false},
+ {str:'MORE EFFECTIVE IN',dir:'ltr',transform:[12,0,0,12,429.0996,584.52],width:128.88959999999994,height:12,fontName:'g_d0_f4',hasEOL:true},
+ {str:'REMOVING PARTICLES',dir:'ltr',transform:[12,0,0,12,126,571.56],width:139.476,height:12,fontName:'g_d0_f4',hasEOL:false});
+ let sourceCurrent=true;const shared=matchOwnedSharedShowLine(f.rows,f.scope,f.box,f.raw,f.indices,()=>sourceCurrent);assert.ok(shared);
+ const bindings=new Map(),makeUnit=(indices,tr)=>{const boxes=indices.map(is=>{const b={...nativeLineSourceProjection(is.map(i=>f.raw[i])),noOverlay:false};bindings.set(b,is);return b;}),orig=boxes.map(x=>x.text).join(' ');return {orig,text:orig,boxes,tr};};
+ const picked=makeUnit([[3,4,5],[6,8],[9]],'完整來源目標'),next=makeUnit([[10,11,12],[13]],'此特性使 MiraWIPE® 高纖無塵布更能有效清除微粒。'),section={p:8,view:{rotation:0,width:612,height:792,viewBox:[0,0,612,792],transform:[1,0,0,-1,0,792]},units:[picked,next]},sections=Array.from({length:8},(_,i)=>i===7?section:null),edition='47ebfb3224f0748255fbe6187fd5daa26be55b5535c892d8fcaee0adb8b9abef',doc={fileDigest:edition,sections,nativeSourceItemAt:bindNativeItemOwnershipDocument(sections,edition)};
+ recordNativeItemOwnership({items:f.raw},section,bindings);
+ const project=boxes=>boxes.map(([l,t,r,b])=>[Math.floor(l),Math.floor(t),Math.ceil(r),Math.ceil(b)]),native=[{kind:'native',index:11,scope:[415.44,588.2844,429.0996,597.0624]}],args={doc,section,ordinal:0,sharedSources:[shared],native,raster:[],links:[],project,cell:{x:417,y:595},current:()=>sourceCurrent};
+ const dependency=captureOrdinaryForeignOwnerDependency(args);assert.ok(dependency?.current());assert.equal(dependency.ordinal,1);const placed={rowId:1,source:next.orig,translation:next.tr,boxes:[[190,296,845,335]]};
+ assert.equal(dependency.committed([]),false);assert.equal(dependency.committed([{...placed,translation:'其他'}]),false);assert.equal(dependency.committed([{...placed,rowId:0}]),false);assert.equal(dependency.committed([placed,placed]),false);assert.ok(dependency.committed([placed]));
+ assert.equal(captureOrdinaryForeignOwnerDependency({...args,raster:[native[0].scope]}),null);assert.equal(captureOrdinaryForeignOwnerDependency({...args,links:[native[0].scope]}),null);assert.equal(captureOrdinaryForeignOwnerDependency({...args,native:[{...native[0],index:4}]}),null);assert.equal(captureOrdinaryForeignOwnerDependency({...args,sharedSources:[]}),null);
+ sourceCurrent=false;assert.equal(dependency.committed([placed]),false);sourceCurrent=true;assert.equal(dependency.current(),false);
+});
