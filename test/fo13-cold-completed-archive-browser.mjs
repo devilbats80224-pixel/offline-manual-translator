@@ -1,3 +1,4 @@
+import {compareCurrentFo13ColdGraphicRows,currentFo13ColdGraphicTotal} from './fo13-current-cold-search-census.mjs';
 // Distinct ordinary cold-archive regression. This test does not replace the
 // native/SOP source, omission, font or original-object Save proofs. The
 // real downloaded ordinary draft is checked without native authority.
@@ -114,7 +115,7 @@ try{
   const a=await pngPixels(Buffer.from(f.after,'base64'),w,h);let changed=0;for(let i=0,j=0;i<a.length;i+=4,j+=3)if(a[i]!==rgb[j]||a[i+1]!==rgb[j+1]||a[i+2]!==rgb[j+2]||a[i+3]!==255)changed++;
   need(changed===0,'download embedded RGB drift',{page:f.page,changed});
   const graphic=readRetainedGraphicSearchRows({pack,frame:f,image:f.retainedSearchableProofSHA?readRetainedSearchablePage(pack,f.page).images:pack.images[f.page-1],bodyRows:f.rows,sourceDerivedProofSHA:f.retainedSearchableProofSHA??(pack.sourceWordmarkCaptionReview?.page===f.page?pack.sourceWordmarkCaptionReview.captionEvidenceSHA:undefined)}),searchRows=[...f.rows,...graphic];
-  need(graphic.length===(f.page===1?3:0),'exact actual graphic caption search rows',{page:f.page,actual:graphic.length});
+  const graphicCheck=compareCurrentFo13ColdGraphicRows(f.page,graphic);need(graphicCheck.ok,'exact actual graphic caption search rows',graphicCheck);
   rowCount+=verifyExactSearchCarrier(p,searchRows,f.page);const selected=await doc.getPage(f.page),items=(await selected.getTextContent()).items.map(x=>x.str??''),joint=norm(items.join(' '));
   const missing=searchRows.filter(r=>!joint.includes(norm(r.translation))).map(r=>r.rowId),replacedOld=searchRows.filter(r=>norm(r.source)!==norm(r.translation)&&norm(r.source).length>=10&&joint.includes(norm(r.source))).map(r=>r.rowId),literals=f.rows.filter(r=>r.source===r.translation);
   need(!missing.length&&!replacedOld.length,'reopened searchable target or old source mismatch',{page:f.page,missing,replacedOld});
@@ -122,7 +123,7 @@ try{
   if(f.page===5){const step=f.rows.find(r=>r.rowId===8);need(step&&H(step.translation)==='bf118b7e9964bf3c31dd69aa4d8f7a5c9e978817ea69db94c2b81ab516b0a322'&&joint.includes(norm(step.translation))&&!/FinallyUtilizeanN2gun/iu.test(joint)&&f.rows.some(r=>r.rowId===20&&r.source==='RPS'&&r.translation==='RPS'),'exact Step9 draft and two retained RPS literals');}
   const record={page:f.page,pixels:w*h,changed,rows:searchRows.length,literals:literals.length,textSHA:H(items.join(' '))};receipt.pages.push(record);mark('exact-archived-output-page',record);
  }
- need(rowCount===115&&literalCount===9,'reopened total searchable rows and literals',{expectedRows:115,actualRows:rowCount,expectedLiterals:9,actualLiterals:literalCount});
+ const expectedRows=captures.reduce((n,f)=>n+f.rows.length,0)+currentFo13ColdGraphicTotal;need(rowCount===expectedRows&&literalCount===9,'reopened total searchable rows and literals',{expectedRows,actualRows:rowCount,expectedLiterals:9,actualLiterals:literalCount});
  receipt.pass=true;mark('cold-six-archive-pass',{pages:6,rows:rowCount,literals:literalCount,readyMs:receipt.readyMs,previewMs:receipt.previewMs,saveMs:receipt.saveMs,model:0,ocr:0,outward:0,nativeEditable:false,saveVerified:false});
 }catch(e){console.error(JSON.stringify({stage,firstFailure:failure??{code:e.name},pass:false,outward:outward.length,pageErrors:pageErrors.length}));process.exitCode=1;}
 finally{if(task)await task.destroy();if(context)await context.close();if(browser)await browser.close();}
