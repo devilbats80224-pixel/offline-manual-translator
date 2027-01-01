@@ -42,7 +42,7 @@ export async function proveCurrentReviewedLexicalTarget(record,doc,unit,reading,
   const policy=()=>{const keys=terms.userKeys;if(keys!==undefined&&(!(keys instanceof Set)||[...keys].some(relevant)))return null;return J([...terms].filter(([k])=>relevant(k)));};
   const stamp=policy();if(!stamp)return null;
   const candidate=contextualSuccessors.get(J(record));
-  if(candidate&&(H(reading)!==candidate.priorTargetSHA||candidate.sourceSHA!==record.sourceSHA||candidate.priorTargetSHA!==record.targetSHA||H(candidate.target)!==candidate.targetSHA))return null;
+  if(candidate&&(![candidate.priorTargetSHA,candidate.targetSHA].includes(H(reading))||candidate.sourceSHA!==record.sourceSHA||candidate.priorTargetSHA!==record.targetSHA||H(candidate.target)!==candidate.targetSHA))return null;
   const target=candidate?.target??(J(record)===fo27?projectRequiredTerminology(source,reading,terms):reading);if(H(target)!==targetSHA)return null;
   const raw=captureCurrentScopedNativeRaw(doc,record.page,[record.ordinal-1]),view=section.view,scaled=view.clone({scale:2});if(!raw?.current()||J([view.viewBox,view.rotation])!==record.sourceGeometrySHA||scaled.scale!==2)return null;
   const items=rawNativeItems(raw.items,scaled),rawJSON=JSON.stringify(items);if(rawJSON.length>1_000_000)return null;const bytes=new TextEncoder().encode(rawJSON);if(bytes.length>4_000_000)return null;const nativeSHA=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),v=>v.toString(16).padStart(2,'0')).join('');if(nativeSHA!==record.sourceNativeSHA||exactAnchor(items,source)!==record.nativeAnchorSHA||!raw.current())return null;

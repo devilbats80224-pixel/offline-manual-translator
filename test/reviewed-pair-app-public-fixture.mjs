@@ -1,3 +1,4 @@
+import currentContextSuccessors from '../src/reviewed-current-context-successors.json'with{type:'json'};
 // Native-only fixed-source proof of the actual bundled application bridge.
 // No browser, inference transport, protected output or manual upload.
 import assert from 'node:assert/strict';
@@ -182,6 +183,21 @@ export async function verifyReviewedPairAppPublicFixture(root,{occurrenceOnly=fa
   // Current page/source is separately proved; historical records never
   // count as current hits just because their exact old receipt still works.
   const currentDoc={...doc,sections:currentSections,nativeSourceItemAt:bindNativeItemOwnershipDocument(currentSections,edition)};
+  // The historical physical source projection is still validated below.
+  // Independently prove all current contextual target successors on the
+  // actual current parser-owned source graph, using the same initial reads.
+  const currentSuccessorPins=pins.filter(r=>r.edition===edition&&currentContextSuccessors.some(q=>q.recordSHA===J(r)));
+  if(currentSuccessorPins.length){
+   const currentProfile=detectDocumentProfile(currentSections),currentScope=detectAutomaticMemoryScope(currentSections),currentDocumentLines=currentSections.slice(0,2).flatMap(s=>s.units.map(u=>u.orig)),currentTerms=parseGlossary(defaultTerms(currentProfile));
+   for(const page of new Set(currentSuccessorPins.map(r=>r.page))){
+    const currentSection=currentSections[page-1],currentUnits=currentSection.units,currentLines=currentUnits.map(u=>u.orig),adjacent=offset=>{const part=currentSections[page-1+offset];return part?{page:part.p,lines:part.units.map(u=>u.orig)}:null;};
+    const context={nativePageLines:currentLines,nativeAdjacentPageLines:{prev:adjacent(-1),next:adjacent(1)},chamberScope:currentProfile==='fab'?detectDocumentChamber(currentSections,currentProfile)?.scope??null:null,cassetteFeedContext:cassetteFeedProcedureContext(currentSections,verifiedPublicSource(edition)),documentDigest:edition,sourcePage:page,nativeDocumentRef:currentDoc,nativeSectionRef:currentSection,nativePageUnits:currentUnits,nativePageRotation:currentSection.view.rotation,nativePageView:currentSection.view,nativeDocumentLines:currentDocumentLines,maintenanceContext:maintenanceContext(currentLines),documentMaintenanceContext:maintenanceContext(currentDocumentLines),documentScope:currentScope};
+    const selected=currentSuccessorPins.filter(r=>r.page===page),receipts=await prepareContextBatchPage(index,{doc:currentDoc,units:selected.map(r=>currentUnits[r.ordinal-1]),current:()=>true,terms:currentTerms,context,overridden:()=>false});
+    for(const r of selected){const successor=currentContextSuccessors.find(q=>q.recordSHA===J(r)),u=currentUnits[r.ordinal-1],receipt=receipts.get(u);
+     assert.equal(H(u.orig),r.sourceSHA);assert.ok(receipt?.current(),'exact current context successor '+edition.slice(0,8)+':'+page+':'+r.ordinal);assert.equal(receipt.contextSHA,successor.contextSHA);assert.equal(H(receipt.text),successor.targetSHA);assert.equal(receipt.priorTargetSHA,r.targetSHA);assert.equal(receipt.automaticStore,false);assert.equal(receipt.paintAuthority,false);
+    }
+   }
+  }
   if(reviewedNativeParagraphPins.some(p=>p.edition===edition))reviewedWholeParagraphs=await verifyReviewedNativeParagraphSource(currentDoc,app,bytes);
   for(const [page,mapping] of currentLegacyMaps){
    const currentSection=currentSections[page-1],oldSection=sections[page-1];
@@ -311,7 +327,8 @@ export async function verifyReviewedPairAppPublicFixture(root,{occurrenceOnly=fa
      const cloned={...doc,sections:doc.sections.map(s=>({...s,units:s.units.map(v=>({...v,boxes:v.boxes.map(b=>({...b}))}))}))};const clonedSection=cloned.sections[page-1],clonedUnit=clonedSection.units[10];
      const rejected=await prepareContextBatchPage(index,{...args,doc:cloned,units:clonedSection.units,context:{...context,nativeDocumentRef:cloned,nativeSectionRef:clonedSection,nativePageUnits:clonedSection.units}});assert.equal(rejected.has(clonedUnit),false);
     }
-    const currentTargetSHA=currentReviewedLexicalTargetSHA(r),expectedTargetSHA=currentTargetSHA??r.targetSHA;
+    const contextSuccessor=currentContextSuccessors.find(s=>s.recordSHA===J(r));
+    const currentTargetSHA=contextSuccessor&&receipt.contextSHA!==contextSuccessor.contextSHA?null:currentReviewedLexicalTargetSHA(r),expectedTargetSHA=currentTargetSHA??r.targetSHA;
     if(r.page===1&&r.role==='vacuum-chamber-noun'&&['fc1db5e63dbbd88707c247779d1a218aec441c8764069e7e9646553e3f3d0e1f','40328dda117a2b4d8c16b962d95bfd19b814cace4ca0a4451d2b436721e4d00bb'].includes(r.edition)){assert.notEqual(receipt.contextSHA,r.contextSHA);assert.equal(receipt.text,'真空腔室：');}
     const draft=contextBatchDraft(receipt,u);assert.equal(H(draft.a.text),expectedTargetSHA);
     if(currentTargetSHA){
