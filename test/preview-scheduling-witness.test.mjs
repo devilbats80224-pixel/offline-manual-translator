@@ -103,3 +103,14 @@ test('closed ordinary boundary and group/row substages reach external witness wi
   assert.equal(recordPreviewSchedulingConsole(outside,'paperflow-qa-preview-phase:'+JSON.stringify({page:7,ticket:3,phase:'ui-layout-ordinary-private',at:1})),false);
  }finally{globalThis.window=oldWindow;globalThis.document=oldDocument;console.debug=oldConsole;}
 });
+
+test('in-flight RIT atomic host proof stage and fixture earliest failure survive before preview mount',async()=>{
+ const {atomicPrimaryHostPreviewPhase,atomicPrimaryHostPreviewPhases}=await import('../src/pdf-native-atomic-primary-wire.mjs');
+ const {recordPreviewSchedulingConsole,previewSchedulingPhases}=await import('./preview-scheduling-witness.mjs');
+ const {readFile}=await import('node:fs/promises'),phases=['host-source-plan','host-font-fit','host-resource-projection','host-original-render','host-outline-candidate-render','host-source-visibility','host-proved'].map(atomicPrimaryHostPreviewPhase);
+ assert.ok(phases.every(p=>atomicPrimaryHostPreviewPhases.includes(p)&&previewSchedulingPhases.includes(p)));assert.equal(atomicPrimaryHostPreviewPhase('external raw source'),null);
+ const rows=[];for(const phase of phases)assert.equal(recordPreviewSchedulingConsole(rows,'paperflow-qa-preview-phase:'+JSON.stringify({page:7,ticket:2,phase,at:0})),true);assert.deepEqual(rows.map(r=>r.phase),phases);
+ const layout=await readFile(new URL('../src/layout.mjs',import.meta.url),'utf8');assert.match(layout,/onStage:stage=>\{if\(pageTrace\)pageTrace\.atomicHostStage=stage;const observed=atomicPrimaryHostPreviewPhase\(stage\);if\(observed\)phase\(observed\);\}/u);
+ const fixture=await readFile(new URL('./public-technical-phrase-browser.mjs',import.meta.url),'utf8'),first=fixture.indexOf('async function verifyAtomicPreview(ui){'),last=fixture.indexOf('async function verifyAtomicOutput(output){',first),run=new Function('atomicSourceInfo',`let firstVisualFailure;${fixture.slice(first,last)}return (async()=>{try{await verifyAtomicPreview({});}catch{}return firstVisualFailure;})();`);
+ assert.deepEqual(await run(async()=>{throw Error('private arbitrary source error');}),{case:'atomic-preview-stage',page:7,phase:'exact-source-plan',reason:'failed'});
+});

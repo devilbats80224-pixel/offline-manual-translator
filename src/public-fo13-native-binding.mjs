@@ -217,6 +217,33 @@ export function readFo13RasterAttribution(value){
   return Object.freeze(result);
  }catch{return null;}
 }
+// For this exact public fixture only, preserve the first foreign pixel's
+// frame coordinate and *possible* native source/raster owners. This is a
+// closed diagnostic, not a claim that the pixel belongs to that owner.
+const exteriorTones=new Set(['transparent','white','neutral-ink','colored-ink']);
+function validExteriorPoint(v){
+ const fields=['x','y','width','height','sourceTone','targetTone'];
+ return keys(v,fields)&&['x','y','width','height'].every(k=>Number.isSafeInteger(own(v,k)))&&v.width>0&&v.height>0&&v.x>=0&&v.y>=0&&v.x<v.width&&v.y<v.height&&exteriorTones.has(v.sourceTone)&&exteriorTones.has(v.targetTone);
+}
+export function fo13ExteriorSourcePoint(point,{edition,section,viewport}={}){
+ try{
+  if(edition!==fo13NativeEdition||section?.p!==5||section.units?.length!==22||!validExteriorPoint(point)||viewport?.rotation!==0||!same(viewport.viewBox,[0,0,612,792])||!Number.isFinite(viewport.scale)||viewport.scale<=0||point.width!==Math.ceil(viewport.width)||point.height!==Math.ceil(viewport.height))return null;
+  const [x,y]=viewport.convertToPdfPoint(point.x+.5,point.y+.5);if(![x,y].every(Number.isFinite))return null;
+  const contains=(r)=>x>=r[0]&&x<r[2]&&y>=r[1]&&y<r[3];
+  const unitCandidates=section.units.flatMap((u,i)=>u.boxes?.some(b=>[b.x,b.y,b.w,b.h].every(Number.isFinite)&&contains([b.x,b.y-b.h*.22,b.x+b.w,b.y+b.h*.88]))?[i]:[]);
+  const rasterCandidates=fo13RasterBounds.flatMap((r,i)=>contains(r)?[i]:[]);
+  return {...point,scale:viewport.scale,unitCandidates,rasterCandidates};
+ }catch{return null;}
+}
+function readFo13ExteriorSourcePoint(v){
+ try{
+  if(!keys(v,['x','y','width','height','sourceTone','targetTone','scale','unitCandidates','rasterCandidates']))return null;
+  const point=Object.fromEntries(['x','y','width','height','sourceTone','targetTone'].map(k=>[k,own(v,k)])),scale=own(v,'scale'),units=own(v,'unitCandidates'),rasters=own(v,'rasterCandidates');
+  const indices=(a,n)=>Array.isArray(a)&&dense(a,a.length)&&a.length<=n&&a.every((x,i)=>Number.isSafeInteger(x)&&x>=0&&x<n&&(i===0||a[i-1]<x));
+  if(!validExteriorPoint(point)||!Number.isFinite(scale)||scale<=0||point.width!==Math.ceil(612*scale)||point.height!==Math.ceil(792*scale)||!indices(units,22)||!indices(rasters,7))return null;
+  return {...point,scale,unitCandidates:units.slice(),rasterCandidates:rasters.slice()};
+ }catch{return null;}
+}
 export function publicFo13Diagnostic(value){
  try{
   const page=own(value,'page'),intent=own(value,'intent'),direct=own(value,'direct'),enabled=own(value,'enabled'),placed=own(value,'placed'),fallback=own(value,'fallback');
@@ -246,6 +273,7 @@ export function publicFo13Diagnostic(value){
     const d=own(value,k),keys=['gap','near','distant'];
     if(d&&Object.getPrototypeOf(d)===Object.prototype&&Reflect.ownKeys(d).length===3&&keys.every(j=>Number.isSafeInteger(own(d,j))&&own(d,j)>=0)&&keys.reduce((n,j)=>n+own(d,j),0)>0&&keys.reduce((n,j)=>n+own(d,j),0)<=2_000_000)out[k]=Object.fromEntries(keys.map(j=>[j,own(d,j)]));
    }
+   for(const [counts,first] of [['hostDefaultExterior','hostDefaultExteriorFirst'],['hostMatchedExterior','hostMatchedExteriorFirst']])if(out[counts]?.distant>0){const point=readFo13ExteriorSourcePoint(own(value,first));if(point)out[first]=point;}
    if(own(value,'hostPreviewScale')===1.5&&placed===2&&!fallback&&out.host==='direct-witness-proved'&&out.hostDefaultExterior&&!out.hostMatchedExterior)out.hostPreviewScale=1.5;
    if(out.hostPreviewScale===1.5&&own(value,'hostOmissionBound')===true){
     out.hostOmissionBound=true;

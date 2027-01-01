@@ -60,6 +60,10 @@ for(const suffix of ['visibility','removal-one','removal-one-five'])for(const en
 for(const scale of ['one','one-five'])for(const kind of ['default-final','default-ink','shape'])hostStages.add('host-'+kind+'-pixels-'+scale+'-held');
 for(const s of [...hostStages])if(!s.endsWith('-held'))hostStages.add(s+'-exception');
 export const atomicPrimaryHostStage=value=>typeof value==='string'&&hostStages.has(value)?value:'unknown';
+// Same closed host stages can be observed while the mounted preview is
+// pending; no exception payload or source text can enter the scheduler.
+export const atomicPrimaryHostPreviewPhases=Object.freeze([...hostStages].map(stage=>'ui-layout-atomic-proof-'+stage));
+export const atomicPrimaryHostPreviewPhase=stage=>atomicPrimaryHostStage(stage)==='unknown'?null:'ui-layout-atomic-proof-'+stage;
 
 // Closed diagnostic only: report counts, never pixel coordinates, colors,
 // glyphs, source bytes, arbitrary messages or any new authority.

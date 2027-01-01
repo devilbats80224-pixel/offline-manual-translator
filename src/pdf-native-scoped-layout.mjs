@@ -258,7 +258,7 @@ export function scopedWorkerPreviewScale(proofs,rows,preferred){
 
 // Independently validate the visible direct compare surfaces, then keep an
 // immutable scoped witness for any subsequent generic paint on that frame.
-export function scopedDirectCanvasWitness(before,after,scopes,viewport,onReason,protectedScopes=[]){
+export function scopedDirectCanvasWitness(before,after,scopes,viewport,onReason,protectedScopes=[],onFirstDistant){
  const held=(reason,detail)=>{try{if(detail)onReason?.(reason,detail);else onReason?.(reason);}catch{}return null;};
  if(!before||!after||before.width!==after.width||before.height!==after.height||!Array.isArray(scopes)||!scopes.length)return held('direct-witness-shape');
  const w=before.width,h=before.height;
@@ -275,6 +275,7 @@ export function scopedDirectCanvasWitness(before,after,scopes,viewport,onReason,
   if([...ranges,...protectedRanges].some(([a,b,c,d])=>a<0||b<0||c>w||d>h||a>=c||b>=d))return held('direct-witness-geometry');
   const counts=ranges.map(()=>0),owned=new Uint8Array(w*h);
   const exterior={gap:0,near:0,distant:0};
+  const tone=(pixels,i)=>pixels[i+3]!==255?'transparent':pixels[i]===255&&pixels[i+1]===255&&pixels[i+2]===255?'white':pixels[i]===pixels[i+1]&&pixels[i+1]===pixels[i+2]?'neutral-ink':'colored-ink';
   const different=(a,b,i)=>a[i]!==b[i]||a[i+1]!==b[i+1]||a[i+2]!==b[i+2]||a[i+3]!==b[i+3];
   for(let offset=0;offset<owned.length;offset++){
    if(!different(source,candidate,offset*4))continue;
@@ -284,7 +285,9 @@ export function scopedDirectCanvasWitness(before,after,scopes,viewport,onReason,
     if(!onReason)return held('direct-witness-foreign-exterior');
     const gap=ranges.some(([l,t,r,b],i)=>ranges.some(([L,T,R,B],j)=>i!==j&&b<=T&&y>=b&&y<T&&x>=Math.max(l,L)&&x<Math.min(r,R)&&T-b<=1));
     const near=ranges.some(([l,t,r,b])=>x>=l-1&&x<r+1&&y>=t-1&&y<b+1);
-    exterior[gap?'gap':near?'near':'distant']++;continue;
+    const kind=gap?'gap':near?'near':'distant';
+    if(kind==='distant'&&!exterior.distant)try{onFirstDistant?.({x,y,width:w,height:h,sourceTone:tone(source,offset*4),targetTone:tone(candidate,offset*4)});}catch{}
+    exterior[kind]++;continue;
    }
    for(const owner of owners)counts[owner]++;
    owned[offset]=1;

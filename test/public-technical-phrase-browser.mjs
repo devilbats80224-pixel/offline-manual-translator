@@ -1033,10 +1033,11 @@ function atomicScopeHalos(boxes,w,h){
  return out;
 }
 async function verifyAtomicPreview(ui){
- const {plan,viewport}=await atomicSourceInfo();if(!await ui.locator('#pdf-compare').isVisible())await ui.locator('#pdf-compare-open').click({timeout:15000});
+ let phase='exact-source-plan';try{
+ const {plan,viewport}=await atomicSourceInfo();phase='ui-open-and-select';if(!await ui.locator('#pdf-compare').isVisible())await ui.locator('#pdf-compare-open').click({timeout:15000});
  const select=ui.locator('#pdf-compare-page');if(await select.inputValue()!=='7')await select.selectOption('7');
- await ui.waitForFunction(()=>{const ds=document.getElementById('pdf-compare-stage')?.dataset;return ds?.page==='7'&&ds.ready==='true'&&ds.imagesReady==='true'&&ds.updating!=='true';},null,{timeout:60000});
- const dims=await ui.evaluate(()=>{const a=document.getElementById('pdf-compare-before'),b=document.getElementById('pdf-compare-after'),d=document.getElementById('pdf-compare-stage')?.dataset;return {width:a?.width,height:a?.height,afterWidth:b?.width,afterHeight:b?.height,mode:d?.renderPath,proof:d?.atomicPrimaryProof??null,diag:d?.atomicPrimaryStage??null};});
+ phase='wait-current-preview';await ui.waitForFunction(()=>{const ds=document.getElementById('pdf-compare-stage')?.dataset;return ds?.page==='7'&&ds.ready==='true'&&ds.imagesReady==='true'&&ds.updating!=='true';},null,{timeout:60000});
+ phase='read-direct-receipt'; const dims=await ui.evaluate(()=>{const a=document.getElementById('pdf-compare-before'),b=document.getElementById('pdf-compare-after'),d=document.getElementById('pdf-compare-stage')?.dataset;return {width:a?.width,height:a?.height,afterWidth:b?.width,afterHeight:b?.height,mode:d?.renderPath,proof:d?.atomicPrimaryProof??null,diag:d?.atomicPrimaryStage??null};});
  if(!(dims.mode==='direct'&&dims.width===dims.afterWidth&&dims.height===dims.afterHeight&&dims.width===Math.ceil(viewport.width)&&dims.height===Math.ceil(viewport.height)&&dims.proof==='{"members":2,"scopes":3}')){
   let diag=null;try{const d=JSON.parse(dims.diag??'null');if(d&&['stage','workerStage'].every(k=>typeof d[k]==='string'&&/^[a-z-]{1,42}$/u.test(d[k]))&&typeof d.fallback==='boolean')diag={stage:d.stage,workerStage:d.workerStage,hostStage:atomicPrimaryHostStage(d.hostStage),fallback:d.fallback,...(atomicPrimaryHostRasterEvidence(d.rasterEvidence)?{rasterEvidence:atomicPrimaryHostRasterEvidence(d.rasterEvidence)}:{})};}catch{}
   firstVisualFailure={case:'atomic-direct-preview-receipt',page:7,expected:3,actual:dims.proof==='{"members":2,"scopes":3}'?3:0,diag};throw Error('actual atomic authenticated direct preview receipt');
@@ -1047,9 +1048,10 @@ async function verifyAtomicPreview(ui){
  if(!independentlyProved)firstVisualFailure=atomicIndependentRasterFailure(actualDiagnostic);
  need(independentlyProved,'atomic independent actual ordinary renderer exterior evidence');
  console.log(JSON.stringify({stage:'atomic-primary-dual-renderer',lane,hostStage:'host-proved',rasterEvidence}));
- const boxes=plan.omitted.binding.scopes.map(q=>exactPreviewPdfPixels(q,viewport,dims.width,dims.height));need(boxes.every(Boolean),'atomic exact scope viewport');
- const halos=atomicScopeHalos(boxes,dims.width,dims.height),pixels=await ui.evaluate(previewRasterChanges,{boxes:[...boxes,...halos],width:dims.width,height:dims.height,page:7,compactStart:3+halos.length});
+ phase='project-owner-scopes'; const boxes=plan.omitted.binding.scopes.map(q=>exactPreviewPdfPixels(q,viewport,dims.width,dims.height));need(boxes.every(Boolean),'atomic exact scope viewport');
+ phase='independent-owner-and-halo';const halos=atomicScopeHalos(boxes,dims.width,dims.height),pixels=await ui.evaluate(previewRasterChanges,{boxes:[...boxes,...halos],width:dims.width,height:dims.height,page:7,compactStart:3+halos.length});
  need(pixels?.length===3+halos.length&&pixels.slice(0,3).every(q=>q.changed>=20&&q.removed>=8&&q.added>=8)&&pixels.slice(3).every(q=>q.exactChanged===0),'atomic actual three-scope original-position preview and protected halo');atomicPreview=3;
+ }catch(error){if(!firstVisualFailure)firstVisualFailure={case:'atomic-preview-stage',page:7,phase,reason:error?.name==='TimeoutError'?'timeout':'failed'};throw error;}
 }
 async function verifyAtomicOutput(output){
  const {request,plan,view,open}=await atomicSourceInfo(),a=open(plan.omitted.bytes),b=open(output);let scopes=plan.omitted.binding.scopes;

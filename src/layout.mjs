@@ -54,13 +54,13 @@ import {beginReviewedSingletonHostDispatch,verifyReviewedSingletonHostCarrier,re
 import {disjointFitWireRequest} from './pdf-native-disjoint-fit-wire.mjs';
 import {legacyPrimaryMultiHostIntent,legacyPrimaryMultiScaleScopes,verifyLegacyPrimaryMultiAfterPaint} from './native-legacy-primary-multiline.mjs';
 import {legacyPrimarySingleHostIntent} from './native-legacy-primary-single.mjs';
-import {atomicPrimaryWireRequest} from './pdf-native-atomic-primary-wire.mjs';
+import {atomicPrimaryWireRequest,atomicPrimaryHostPreviewPhase} from './pdf-native-atomic-primary-wire.mjs';
 import {bindNativeItemOwnershipDocument,nativeItemOwnershipForPage} from './native-item-ownership.mjs';
 import {verifiedNativeHeading} from './native-contextual-heading.mjs';
 import {noteRenderUnitChange,renderUnitRevision} from './render-unit-revision.mjs';
 import {bindContextualEmphasisRow,bindPairedReservationNativeIntent} from './pdf-contextual-emphasis.mjs';
 import {bindNativeRaisedDegreeDocument} from './native-raised-degree-groups.mjs';
-import {fo13NativeDispatchGate,fo13NativeEdition,fo13HostReading,exactFo13NativeScopes,fo13RasterBounds,fo13Page4HostReading,exactFo13Page4Scopes,fo13Page4RasterBounds} from './public-fo13-native-binding.mjs';
+import {fo13ExteriorSourcePoint,fo13NativeDispatchGate,fo13NativeEdition,fo13HostReading,exactFo13NativeScopes,fo13RasterBounds,fo13Page4HostReading,exactFo13Page4Scopes,fo13Page4RasterBounds} from './public-fo13-native-binding.mjs';
 import {plainTextLayout} from './plain-text-layout.mjs';
 import {nativeOriginalReadable} from './native-original-readable.mjs';
 import {documentFormatAccepted} from './document-formats.mjs';
@@ -1312,7 +1312,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
             if(receipt&&isNativeWorkerReceipt(receipt)&&receipt.sourceSha===sourceSha&&receipt.atomicPrimary?.group===atomicStart.request.atomicPrimary.group&&receipt.atomicPrimary?.revision===atomicStart.request.atomicPrimary.revision){
               const bytes=receipt.read(),live=()=>initialCurrent()&&atomicStart.current();
               phase('ui-layout-atomic-host-start');
-              const verified=await verifyAtomicPrimaryNativeHostCandidate({source:current.slice(),sourceSha,request:atomicStart.bound.request,candidate:bytes,receipt,open:(data,extra={})=>pdfjs.getDocument({...pipePDF(),...extra,data}),OPS:pdfjs.OPS,createCanvas:(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c;},signal,current:live,onStage:stage=>{if(pageTrace)pageTrace.atomicHostStage=stage;},onRasterEvidence:evidence=>{if(pageTrace)pageTrace.atomicHostRaster=evidence;}});
+              const verified=await verifyAtomicPrimaryNativeHostCandidate({source:current.slice(),sourceSha,request:atomicStart.bound.request,candidate:bytes,receipt,open:(data,extra={})=>pdfjs.getDocument({...pipePDF(),...extra,data}),OPS:pdfjs.OPS,createCanvas:(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c;},signal,current:live,onStage:stage=>{if(pageTrace)pageTrace.atomicHostStage=stage;const observed=atomicPrimaryHostPreviewPhase(stage);if(observed)phase(observed);},onRasterEvidence:evidence=>{if(pageTrace)pageTrace.atomicHostRaster=evidence;}});
               if(!live())return null;
               phase(verified?'ui-layout-atomic-host-proved':'ui-layout-atomic-host-held');
               if(verified){
@@ -2392,7 +2392,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
               if(displayPage?.legacyPrimaryMulti&&(!multiScopes||scoped.length||multiScopes.length!==displayRows.length))return rejected;
               const nativeScopes=multiScopes??canvasNativeRows.map(r=>r.scope);
               if(displayPage?.reviewedSingleton&&(!await reviewedSingletonHostPreviewMatches(displayPage.reviewedSingleton,before,after)||!pendingCurrent()))return rejected;
-              scopedDirect=scopedDirectCanvasWitness(before,after,nativeScopes,canvasViewport,fo13Page||legacyTrace?hostReason:undefined);
+              scopedDirect=scopedDirectCanvasWitness(before,after,nativeScopes,canvasViewport,fo13Page||legacyTrace?hostReason:undefined,[],fo13PageTrace&&s.p===5?point=>{fo13PageTrace.hostDefaultExteriorFirst=fo13ExteriorSourcePoint(point,{edition:activeEdition,section:s,viewport:canvasViewport});}:undefined);
               if(scopedDirect&&legacyTrace)legacyTrace.legacyPrimaryHost={page:s.p,stage:'direct-witness-proved'};
               // Only the current branded source worker receipt supplies a
               // proved viewport for this exact native owner. The page4
@@ -2417,7 +2417,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
                 if(!current())return staleProcedure;
                 scopedDirect=scopedDirectCanvasWitness(before,after,nativeScopes,matched,(stage,detail)=>{
                   if(fo13Trace)fo13Trace.host={page:s.p,stage};if(fo13PageTrace&&detail){if(stage==='protected-crop-held')fo13PageTrace.hostMatchedProtected=detail.protectedChanged;else fo13PageTrace.hostMatchedExterior=detail;}
-                },fo13PageRasters);
+                },fo13PageRasters,fo13PageTrace&&s.p===5?point=>{fo13PageTrace.hostMatchedExteriorFirst=fo13ExteriorSourcePoint(point,{edition:activeEdition,section:s,viewport:matched});}:undefined);
                 if(!current())return staleProcedure;
                 if(s.p===5&&!scopedDirect&&fo13Trace?.host?.stage==='protected-crop-held'&&fo13Start?.current()){
                   const source=new Uint8Array(documentBuffer.slice(0)),request={pageNumber:5,view:s.view.viewBox.slice(),displayRotation:0,rows:[fo13Start.row]},live=()=>current()&&fo13Start.current();
@@ -6218,6 +6218,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
           pageStage:p?.fo13ExactPageStage??p?.stage??'not-dispatched',host:trace?.host?.page===f.page?trace.host.stage:'not-attempted',placed,fallback:!!trace?.fallback,
           ...(p?.workerRasterAttribution?{workerRasterAttribution:p.workerRasterAttribution}:{}),
           ...(p?.hostDefaultExterior?{hostDefaultExterior:p.hostDefaultExterior}:{}),...(p?.hostMatchedExterior?{hostMatchedExterior:p.hostMatchedExterior}:{}),
+          ...(p?.hostDefaultExteriorFirst?{hostDefaultExteriorFirst:p.hostDefaultExteriorFirst}:{}),...(p?.hostMatchedExteriorFirst?{hostMatchedExteriorFirst:p.hostMatchedExteriorFirst}:{}),
           ...(p?.hostMatchedProtected?{hostMatchedProtected:p.hostMatchedProtected}:{}),
           ...(p?.hostPreviewScale===1.5&&placed===(f.page===4?1:2)&&!trace?.fallback?{hostPreviewScale:1.5,...(p.hostOmissionBound===true?{hostOmissionBound:true,...(p.hostGenericPaint?{hostGenericPaint:p.hostGenericPaint}:{})}:{})}:{})});
       }

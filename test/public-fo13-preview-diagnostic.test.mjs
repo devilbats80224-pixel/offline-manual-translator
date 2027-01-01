@@ -264,3 +264,15 @@ test('Fo13 exact p5 worker refusal survives later unrelated same-page fallback',
  const empty={};new Function('pageTrace','receipt',refuse[0])(empty,null);assert.equal(read(empty).workerStage,'worker-no-receipt');
  const mismatched={};new Function('pageTrace','receipt',refuse[0])(mismatched,{});assert.equal(read(mismatched).workerStage,'worker-receipt-scope-held');
 });
+
+test('exact p5 foreign exterior remains held and emits the first actual distant location with closed source candidates',async()=>{
+ const {fo13ExteriorSourcePoint,fo13NativeEdition,publicFo13Diagnostic}=await import('../src/public-fo13-native-binding.mjs');
+ const w=20,h=20,make=()=>{const data=new Uint8ClampedArray(w*h*4).fill(255);return {width:w,height:h,data,getContext:()=>({getImageData:()=>({data})})};},a=make(),b=make(),points=[];
+ b.data[(1*w+1)*4]=0;b.data[(18*w+18)*4]=0;
+ const result=scopedDirectCanvasWitness(a,b,[[5,5,10,10]],{convertToViewportPoint:(x,y)=>[x,h-y]},()=>{},[],p=>points.push(p));assert.equal(result,null);assert.deepEqual(points,[{x:1,y:1,width:w,height:h,sourceTone:'white',targetTone:'colored-ink'}]);
+ const view={rotation:0,scale:1.5,width:918,height:1188,viewBox:[0,0,612,792],convertToPdfPoint:(x,y)=>[x/1.5,792-y/1.5]};
+ const units=Array.from({length:22},()=>({boxes:[{x:0,y:0,w:1,h:1}]}));units[3]={boxes:[{x:117,y:540,w:30,h:10}]};
+ const point={x:180,y:371,width:918,height:1188,sourceTone:'neutral-ink',targetTone:'white'},role=fo13ExteriorSourcePoint(point,{edition:fo13NativeEdition,section:{p:5,units},viewport:view});assert.deepEqual(role,{...point,scale:1.5,unitCandidates:[3],rasterCandidates:[0]});
+ const row={page:5,intent:true,direct:true,enabled:true,stage:'worker-verified',gate:'worker-ready',workerStage:'not-dispatched',pageStage:'worker-verified',host:'direct-witness-foreign-exterior',placed:0,fallback:true,hostMatchedExterior:{gap:0,near:0,distant:2},hostMatchedExteriorFirst:role};assert.deepEqual(publicFo13Diagnostic(row),row);
+ for(const bad of [{...role,x:918},{...role,sourceTone:'raw private source'},{...role,unitCandidates:[3,3]},{...role,rasterCandidates:[7]}])assert.equal(publicFo13Diagnostic({...row,hostMatchedExteriorFirst:bad}).hostMatchedExteriorFirst,undefined);
+});
