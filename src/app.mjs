@@ -3459,7 +3459,7 @@ async function currentVisualOriginalSource(j,doc,current,reusedBytes=null){
 function currentOrdinaryMountedVisualDraftFrames(j,selectedPage,protectedSourcePages,current){
  try{
   const q=ordinaryVisualCompletionStates.get(j),doc=j?.doc;
-  if(!doc||q?.doc!==doc||!q.generation?.current()||!current()||!Number.isSafeInteger(selectedPage)||!Array.isArray(protectedSourcePages)||!q.mountedVisualDraftFrames?.has(selectedPage))return [];
+  if(!doc||q?.doc!==doc||!q.generation?.current()||!current()||selectedPage!==null&&!Number.isSafeInteger(selectedPage)||!Array.isArray(protectedSourcePages)||selectedPage!==null&&!q.mountedVisualDraftFrames?.has(selectedPage)||!q.mountedVisualDraftFrames)return [];
   const frames=[];
   for(const [page,frame] of q.mountedVisualDraftFrames){
    if(q.frames.get(page)!==frame||protectedSourcePages.includes(page)||q.strictPreviewPages.get(page)===true||!q.attempted.has(page)||!isCapturedVisualDraftFrame(frame)||!eligibleCurrentMountedVisualDraftReading({frame,evidence:q.pageEvidence.get(page),body:j.sections[page-1],image:j.imageSections[page-1],section:doc.sections[page-1],edition:doc.fileDigest,page}))continue;
@@ -3467,11 +3467,41 @@ function currentOrdinaryMountedVisualDraftFrames(j,selectedPage,protectedSourceP
   }
   // No handoff for a fully complete document: retain the existing ordinary
   // whole-document/native/SOP routes and their actual source obligations.
-  return current()&&q.generation.current()&&frames.some(f=>f.page===selectedPage)&&q.complete.size<doc.sections.length?frames.sort((a,b)=>a.page-b.page):[];
+  return current()&&q.generation.current()&&(selectedPage===null||frames.some(f=>f.page===selectedPage))&&q.complete.size<doc.sections.length?frames.sort((a,b)=>a.page-b.page):[];
  }catch{return [];}
 }
-async function exportResult(j,generation,writeCurrent=()=>generation?.current(),observe=()=>{},draftHandoff=null){
+// These already-mounted private snapshots need neither a live native renderer
+// nor its reservation. A held selected page stays original; only the exact
+// successfully mounted current sibling frames are eligible. Strict native,
+// authenticated SOP, reviewed raster/source-link owners and complete archived
+// documents retain the existing reservation and export path.
+function currentIndependentMountedVisualDraft(j,current){
+ try{
+  const doc=j?.doc;if(!doc?.renderComparison||__LITE__||fullSopOffline||syntheticPublic||j.reviewedAtlas||j.bundledDraftRevision&&j.reviewedPackCheck==='draft'||j.historyVisualPages>0||!current()||j.imageSections.some(e=>e?.publicImageSourceReadings?.length))return [];
+  return currentOrdinaryMountedVisualDraftFrames(j,null,[],current);
+ }catch{return [];}
+}
+async function saveIndependentMountedVisualDraft(j,generation,writeCurrent,observe,frames){
+ const doc=j.doc,q=ordinaryVisualCompletionStates.get(j),evidence=frames.map(f=>q.pageEvidence.get(f.page)),retainedOriginalDraftPages=doc.sections.map(s=>s.p).filter(p=>!frames.some(f=>f.page===p));
+ const live=()=>generation.current()&&writeCurrent()&&j.doc===doc&&ordinaryVisualCompletionStates.get(j)===q&&q.generation?.current()===true&&frames.every((f,i)=>q.frames.get(f.page)===f&&q.mountedVisualDraftFrames.get(f.page)===f&&q.pageEvidence.get(f.page)===evidence[i]&&q.strictPreviewPages.get(f.page)!==true&&f.current());
+ const finalCurrent=()=>{if(!live())return false;const verified=currentIndependentMountedVisualDraft(j,live);return frames.every(f=>verified.includes(f));};
+ if(!finalCurrent())throw new StaleRenderGenerationError();
+ observe('visual-draft-mounted-independent');
+ const originalSource=await currentVisualOriginalSource(j,doc,live);
+ if(!originalSource||!finalCurrent())throw new StaleRenderGenerationError();
+ const {composeCurrentVisualDraftPdf}=await import('./visual-draft-pdf.mjs');observe('visual-draft-pdf-compose-entered');
+ const draft=await composeCurrentVisualDraftPdf({frames,sourceSHA:doc.fileDigest,current:live,originalSource,allowOriginalLinkFallback:true,onStage:visualDraftSourceLinkObserver(),nativeBase:{bytes:originalSource.bytes,sha:originalSource.sha,sourceSHA:doc.fileDigest,pageCount:doc.sections.length,current:live}});
+ if(!draft?.visualDraft||!finalCurrent()){observe('visual-draft-frame-held');throw Error('目前原位草稿或原始連結尚未完整核對，未改用不同的原始文字匯出。');}
+ const report=mixedVisualDraftReport({layout:[],overflow:[]},frames,null,draft.sourceLinkRefusals);
+ for(const page of retainedOriginalDraftPages){const row={page,kind:'original-source-page-held',state:'output-reading-pending',source:'原始頁面',translation:'',reason:'此頁尚未有完整原位譯文，保留原始頁面與連結，不視為翻譯完成。',saveVerified:false};report.layout.push(row);report.overflow.push(row);}
+ observe('visual-draft-current');
+ return {blob:new Blob([draft.bytes],{type:'application/pdf'}),...report,retainedOriginalDraftPages,visualDraft:true,mixedVisualDraft:true,saveVerified:false,selectableRows:draft.selectableRows};
+}
+async function exportResult(j,generation,writeCurrent=()=>generation?.current(),observe=()=>{},draftHandoff=null,requireMountedPartial=false){
   if(!j.doc.renderComparison)return j.doc.export(j.imageSections);
+  const mounted=currentIndependentMountedVisualDraft(j,()=>generation?.current()===true&&writeCurrent()===true);
+  if(mounted.length)return saveIndependentMountedVisualDraft(j,generation,writeCurrent,observe,mounted);
+  if(requireMountedPartial){observe('visual-draft-frame-held');throw new StaleRenderGenerationError();}
   const reservation=reservePdfPreviewForSave(j,generation,writeCurrent);
   if(!reservation){observe('preview-reservation-held');throw new StaleRenderGenerationError();}
   observe('preview-reservation-acquired');
@@ -8060,16 +8090,16 @@ $('ocr').onclick=async()=>{if(syntheticPublic||activeBatch)return;const j=curren
 $('ocr-save').onclick=()=>{if(syntheticPublic)return;const j=current;if(j?.imageSections?.length)save(new Blob([makeExport(j.file.name,j.imageSections)],{type:'text/html;charset=utf-8'}),translatedName(j.file,'_圖片中英對照_待校對.html'));};
 $('save').onclick=async()=>{
  if(ordinarySaveHandoffPending||ordinarySaveWaitingJob||current?.ordinaryExactFigureReadiness?.blocked(current.imageSections))return;
- const selectedOrdinaryJob=current;
+ const selectedOrdinaryJob=current,selectedDoc=selectedOrdinaryJob?.doc,independentMounted=currentIndependentMountedVisualDraft(selectedOrdinaryJob,()=>current===selectedOrdinaryJob&&selectedOrdinaryJob?.doc===selectedDoc).length>0;
  delete $('save').dataset.exportFailure;delete $('save').dataset.exportStage;
- if(selectedOrdinaryJob){ordinarySaveWaitingJob=selectedOrdinaryJob;try{if(!await waitForSelectedOrdinarySavePages(selectedOrdinaryJob)||current!==selectedOrdinaryJob)return;}finally{ordinarySaveWaitingJob=null;}}
+ if(selectedOrdinaryJob&&!independentMounted){ordinarySaveWaitingJob=selectedOrdinaryJob;try{if(!await waitForSelectedOrdinarySavePages(selectedOrdinaryJob)||current!==selectedOrdinaryJob)return;}finally{ordinarySaveWaitingJob=null;}}
  const sourceHeld=currentOrdinarySourceHeldForSave(selectedOrdinaryJob);
- if(sourceHeld.length){
+ if(sourceHeld.length&&!independentMounted){
   $('save').dataset.exportStage='visual-draft-frame-held';$('save').dataset.exportFailure='exception';
   status('第 '+sourceHeld.join('、')+' 頁仍有原文或譯文待補處理，已保留現有結果。',true);return;
  }
  ordinarySaveHandoffPending=true;try{
- if(typeof stopOrdinaryVisualCompletion==='function'&&selectedOrdinaryJob){await stopOrdinaryVisualCompletion(selectedOrdinaryJob,{finishCurrent:true});if(current!==selectedOrdinaryJob)return;}
+ if(!independentMounted&&typeof stopOrdinaryVisualCompletion==='function'&&selectedOrdinaryJob){await stopOrdinaryVisualCompletion(selectedOrdinaryJob,{finishCurrent:true});if(current!==selectedOrdinaryJob)return;}
  if(current?.earlyDraft&&!current.doc){const selected=current;if(await downloadEarlyCompletedVisualDraft(selected))return;if(activeBatch?.multiDocument)return;
   const prior=selected.earlyDraft?.prior,partialArchive=!fullSopOffline&&!syntheticPublic&&!__LITE__&&prior?.completedFramePages?.length>0&&prior.completedFramePages.length<prior.body.length;
   if(current!==selected||!await materializeEarlyDraft(selected,Number($('pdf-compare-page').value)||1,{openPreview:!partialArchive}))return;}
@@ -8108,7 +8138,7 @@ $('save').onclick=async()=>{
     requireDocumentExportIntent(intent);
     setButtons();status('在本機重建 '+j.file.name+' 的格式…');
     requireDocumentExportIntent(intent);
-    const out=await exportResult(j,generation,intent.current,observe,draftHandoff);
+    const out=await exportResult(j,generation,intent.current,observe,draftHandoff,independentMounted);
     const observeOutput=stage=>{if(out&&typeof out==='object')observe(stage);};
     observeOutput('native-export-result-ready');
     requireDocumentExportIntent(intent);

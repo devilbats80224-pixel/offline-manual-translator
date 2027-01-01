@@ -57,9 +57,27 @@ test('only genuine current mounted complete-reading draft pages may bypass old n
  const src=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8'),a=src.indexOf('function currentOrdinaryMountedVisualDraftFrames('),b=src.indexOf('async function exportResult(',a);assert.ok(a>=0&&b>a);
  const doc={fileDigest:edition,sections:[{p:1},section,{p:3}]},j={doc,sections:[null,body,null],imageSections:[null,image,null]},brand=new WeakSet([frame]),q={doc,generation:{current:()=>true},frames:new Map([[page,frame],[3,{...frame,page:3}]]),mountedVisualDraftFrames:new Map([[page,frame]]),strictPreviewPages:new Map(),attempted:new Set([page,3]),pageEvidence:new Map([[page,evidence]]),complete:new Set()};
  const read=new Function('ordinaryVisualCompletionStates','isCapturedVisualDraftFrame','eligibleCurrentMountedVisualDraftReading',src.slice(a,b)+'return currentOrdinaryMountedVisualDraftFrames;')(new WeakMap([[j,q]]),f=>brand.has(f),eligibleCurrentMountedVisualDraftReading);
- assert.deepEqual(read(j,page,[],()=>true),[frame]);assert.equal(q.complete.size,0);assert.deepEqual(read(j,3,[],()=>true),[]);assert.deepEqual(read(j,page,[page],()=>true),[]);
- q.strictPreviewPages.set(page,true);assert.deepEqual(read(j,page,[],()=>true),[]);q.strictPreviewPages.delete(page);
+ assert.deepEqual(read(j,page,[],()=>true),[frame]);assert.equal(q.complete.size,0);assert.deepEqual(read(j,3,[],()=>true),[]);
+ // Whole-document partial Save may retain a currently held selected page as
+ // original and reuse already mounted independent current siblings.
+ assert.deepEqual(read(j,null,[],()=>true),[frame]);assert.deepEqual(read(j,null,[page],()=>true),[]);assert.deepEqual(read(j,page,[page],()=>true),[]);
+ q.strictPreviewPages.set(page,true);assert.deepEqual(read(j,null,[],()=>true),[]);assert.deepEqual(read(j,page,[],()=>true),[]);q.strictPreviewPages.delete(page);
  q.mountedVisualDraftFrames.set(page,{...frame});assert.deepEqual(read(j,page,[],()=>true),[]);q.mountedVisualDraftFrames.set(page,frame);
- live=false;assert.deepEqual(read(j,page,[],()=>true),[]);
+ live=false;assert.deepEqual(read(j,null,[],()=>true),[]);assert.deepEqual(read(j,page,[],()=>true),[]);
  const route=src.slice(src.indexOf("observe('save-source-role-entered')"),src.indexOf("observe('save-native-plan-entered')"));assert.match(route,/composeCurrentVisualDraftPdf\(\{frames,sourceSHA:doc.fileDigest/);assert.match(route,/retainedOriginalDraftPages/);assert.match(route,/saveVerified:false/);assert.match(route,/未改用不同的原始文字匯出/);
+});
+
+
+test('exact partial mounted snapshot export precedes unrelated live preview drain and preserves the strict native route otherwise',async()=>{
+ const src=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8');
+ const a=src.indexOf('function currentIndependentMountedVisualDraft('),b=src.indexOf('async function saveIndependentMountedVisualDraft(',a),c=src.indexOf('async function exportResult(',b);
+ const doc={renderComparison:true},j={doc,imageSections:[]},frame={page:2};let readCalls=0;
+ const route=new Function('__LITE__','fullSopOffline','syntheticPublic','currentOrdinaryMountedVisualDraftFrames',src.slice(a,b)+'return currentIndependentMountedVisualDraft;')(false,false,false,(_j,page,protectedPages,current)=>{readCalls++;assert.equal(page,null);assert.deepEqual(protectedPages,[]);return current()?[frame]:[];});
+ assert.deepEqual(route(j,()=>true),[frame]);assert.equal(readCalls,1);assert.deepEqual(route(j,()=>false),[]);
+ j.imageSections=[{publicImageSourceReadings:[{}]}];assert.deepEqual(route(j,()=>true),[]);j.imageSections=[];
+ j.historyVisualPages=1;assert.deepEqual(route(j,()=>true),[]);delete j.historyVisualPages;
+ j.reviewedAtlas={};assert.deepEqual(route(j,()=>true),[]);delete j.reviewedAtlas;
+ const helper=src.slice(b,c);assert.doesNotMatch(helper,/reservePdfPreviewForSave|\.ready\(\)|doc\.export\(/u);assert.match(helper,/retainedOriginalDraftPages/);assert.match(helper,/saveVerified:false/);assert.match(helper,/q\.mountedVisualDraftFrames\.get\(f\.page\)===f/);assert.match(helper,/currentVisualOriginalSource/);assert.match(helper,/composeCurrentVisualDraftPdf/);
+ const out=src.slice(c,c+1400);assert.ok(out.indexOf('saveIndependentMountedVisualDraft(')<out.indexOf('reservePdfPreviewForSave('));assert.match(out,/if\(requireMountedPartial\).*throw new StaleRenderGenerationError/u);
+ const click=src.slice(src.indexOf("$('save').onclick=async()=>{"));assert.match(click,/selectedOrdinaryJob&&!independentMounted/u);assert.match(click,/if\(sourceHeld.length&&!independentMounted\)/u);assert.match(click,/if\(!independentMounted&&typeof stopOrdinaryVisualCompletion/u);
 });
