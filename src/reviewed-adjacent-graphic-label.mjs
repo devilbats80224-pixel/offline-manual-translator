@@ -135,3 +135,20 @@ export function validateCurrentSourceUILocalization({q,source,pack,photos,region
   return owners.every(v=>valueCounts.get(v.ownerXref)===v.regionPixelCount);
  }catch{return false;}
 }
+
+// A native text row split by an untouched embedded pictogram must keep
+// its separate source-owned text interiors. No enclosing rectangle can
+// authorize editing the protected icon, and no caller-supplied coordinates
+// may replace the exact current source unit's original geometry.
+export function validateCurrentDisjointNativeOwnerRegions({c,q,pack,photos,priorRegions=[]}={}){
+ try{
+  if(!c||!q||!pack||!Array.isArray(c.regions)||c.regions.length<2||!same(c.region,c.regions[0])||!Array.isArray(c.boxes)||!c.boxes.length||!Array.isArray(photos)||!Array.isArray(priorRegions)||!Number.isSafeInteger(c.ordinal)||c.ordinal<0)return false;
+  const u=pack.nativeSkeleton?.[q.page-1]?.units?.[c.ordinal],g=q.geometry;if(!u||u.orig!==c.source||u.text!==c.source||!Array.isArray(u.boxes)||!u.boxes.length||!g||g.rotation!==0)return false;
+  const [left,bottom,right,top]=g.viewBox,sx=q.width/(right-left),sy=q.height/(top-bottom);if(!(sx>0&&sy>0))return false;
+  const sourceBoxes=u.boxes.map(v=>[Math.floor((v.x-left)*sx),Math.floor((top-v.y-v.h)*sy),Math.ceil((v.x+v.w-left)*sx),Math.ceil((top-v.y)*sy)]);
+  if(!same(sourceBoxes,c.sourceBoxes)||sourceBoxes.some(b=>!within(b,[0,0,q.width,q.height])))return false;
+  const occupied=[...photos,...priorRegions,...q.rows.filter(r=>r.rowId!==c.ordinal).flatMap(r=>r.boxes)];
+  for(const [i,r] of c.regions.entries())if(!within(r,[0,0,q.width,q.height])||!sourceBoxes.some(b=>overlap(b,r))||occupied.some(b=>overlap(b,r))||c.regions.slice(0,i).some(b=>overlap(b,r)))return false;
+  return c.boxes.every(b=>c.regions.filter(r=>within(b,r)).length===1);
+ }catch{return false;}
+}

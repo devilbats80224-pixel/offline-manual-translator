@@ -146,3 +146,14 @@ test('three actual publisher covers reuse correct mechanical parts, material cou
  assert.equal(readAcceptedPageAssociation({edition:q.rawSHA,page:1,kind:'body',source:q.body[0].lines[23]}),null);
  assert.match(readAcceptedPageAssociation({edition:q.rawSHA,page:1,kind:'body-group',source:q.body[0].lines.slice(23,25).join(' ')})?.translation,/露出金屬本色/u);
 });
+
+test('joined buffer-lid instruction remains linked as whole source, not obsolete partial-context seed',()=>{
+ const edition='c3282c495a90aff9f9ef0e6d472a6d5ef61a4e5c272e3e3e30b8fd5284609fb3';
+ const partial='affected PM areas on buffer lid until all MiraWIPES® no longer remove any more deposition';
+ const seeds=acceptedReviewedContextualSeedsForPage(edition,7);
+ assert(!seeds.some(s=>s.unitSha===H(partial)));
+ assert.equal(readAcceptedPageAssociation({edition,page:7,kind:'body',source:partial}),null);
+ const whole=pack.pairs.find(p=>p.sourceSHA==='dcc77426041544cc4d707f9253ae02dc97e97fa94aad472ea2f52e839242f837');
+ assert(whole?.origins.some(o=>o.edition===edition&&o.page===7&&o.kind==='body-group'));
+ assert.match(whole.translation,/繼續擦拭所有 Buffer 上蓋/);
+});
