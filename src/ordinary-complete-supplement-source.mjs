@@ -28,11 +28,19 @@ function raisedCelsiusWitness(g,section,owners){
 }
 const overlappingInstalled=(g,installed)=>installed.some(x=>x.ordinals.some(n=>g.ordinals.includes(n))&&!(g.raisedCelsius&&x.exactSupplementalWhole!==true&&same(x.ordinals,g.ordinals)&&x.source===g.source.join(' ')&&x.prior?.target===g.targetLines.join('')));
 
+export function preferEquivalentCurrentWholeSourceGroup(candidateRows){return candidateRows.filter(g=>!candidateRows.some(h=>h!==g&&h.requiredWholeReading===true&&isOrdinaryReviewedRetainedGroupClaim(h)&&!isOrdinaryReviewedRetainedGroupClaim(g)&&same(h.ordinals,g.ordinals)&&same(h.source,g.source)&&same(h.sourceSHA,g.sourceSHA)&&normal(h.targetLines.join(''))===normal(g.targetLines.join(''))));}
+
 function currentLocalCompleteSupplementGroups({doc,section,body,terms,current,blocked=()=>false,installedGroups=[]}={}){
  try{
   if(localCatalogue.schema!=='exact-local-native-group-reading-v1'||!localCatalogue.sourceOnly||localCatalogue.paintAuthority!==false||localCatalogue.automaticStore!==false||localCatalogue.saveAuthority!==false||current?.()!==true||doc?.sections?.[section.p-1]!==section||!Array.isArray(body?.lines)||!Array.isArray(body.result))return [];
   const status=captureCompactBodyUnresolved(body);if(!status)return [];
-  const candidates=[...localCatalogue.groups,...readOrdinaryReviewedRetainedGroupClaims({doc,section,body,terms,current,blocked,installedGroups})].filter(g=>g.edition===doc.fileDigest&&g.page===section.p&&Array.isArray(g.ordinals)&&g.ordinals.length>=1&&(g.ordinals.length>1||g.visualRoute==="exact-ordinary-group")&&g.ordinals.length<=6&&!g.sourceVisualCorrection&&g.ordinals.every((n,i)=>Number.isSafeInteger(n)&&n>=0&&(!i||n===g.ordinals[i-1]+1))&&!overlappingInstalled(g,installedGroups));
+  const candidateRows=[...localCatalogue.groups,...readOrdinaryReviewedRetainedGroupClaims({doc,section,body,terms,current,blocked,installedGroups})].filter(g=>g.edition===doc.fileDigest&&g.page===section.p&&Array.isArray(g.ordinals)&&g.ordinals.length>=1&&(g.ordinals.length>1||g.visualRoute==="exact-ordinary-group")&&g.ordinals.length<=6&&!g.sourceVisualCorrection&&g.ordinals.every((n,i)=>Number.isSafeInteger(n)&&n>=0&&(!i||n===g.ordinals[i-1]+1))&&!overlappingInstalled(g,installedGroups));
+  // Two independent catalogues can identify the exact same physical owner
+  // and whole meaning. Prefer the live required-whole reading whose current
+  // actual target vector is authenticated; don't reject both as an overlap.
+  // Any distinct members, source, target or genuinely conflicting meaning
+  // still goes through the ordinary overlap refusal.
+  const candidates=preferEquivalentCurrentWholeSourceGroup(candidateRows);
   const ordinals=[...new Set(candidates.flatMap(g=>g.ordinals))];
   if(!ordinals.length)return [];
   const census=nativeItemOwnershipForDocument(doc,section.p),memberships=captureNativeOwnedOrdinaryLineMemberships(doc,section.p,ordinals);if(!census||!memberships)return [];

@@ -42,7 +42,7 @@ test('actual complete-source clauses cannot be falsely complete merely because e
  const examples=[
   ['foamtec-05',1,[4,5],['消除使用 Scotch-Brite™* 研磨布與陶瓷刮刀從','CMP 設備'],/去除 CMP 設備上的鎢／氧化物研磨液所衍生的問題/u],
   ['foamtec-03',1,[17,18,19],['使用豐美國際，耗時 1-2 小時','高','精密預防保養技術'],/高精密度預防保養（PM）技術/u],
-  ['tel-lithius-pm',8,[11,12,13],['將顯影模組恢復至正常運作狀態，並重複','步驟','1 – 9，以處理其餘顯影模組。'],/重複\s*步驟\s*1 – 9/u]
+  ['tel-lithius-pm',8,[11,12,13],['將顯影模組恢復至正常運作狀態，並重複','步驟','1 – 9，以處理其餘顯影模組。'],/重複\s*步驟\s*1\s*–\s*9/u]
  ];
  for(const [id,page,ordinals,observed,meaning] of examples){
   const p=packs.find(x=>x.id===id),r=p.body[page-1],section={p:page,units:r.lines.map(orig=>({orig,text:orig}))},doc={fileDigest:p.rawSHA,sections:Array.from({length:p.pages},(_,i)=>i+1===page?section:{p:i+1})},body={...r,result:r.result.slice(),unresolved:r.unresolved.map(()=>false)},terms=parseGlossary(glossarySeed);
@@ -97,4 +97,21 @@ test('exact approved KLA whole cursor sentence and Fo32 caption remain current d
   const neighbor=ids.at(-1)+1;body.lines[neighbor]+=' wrong';section.units[neighbor].orig=section.units[neighbor].text=body.lines[neighbor];
   assert.equal(g.current(),false);assert.equal(readOrdinaryReviewedRetainedGroupClaims(args).some(q=>q.ordinals.join()===ids.join()),false);
  }
+});
+
+test('whole Fo25 warning uses unique approved complete known meaning rather than tangled independent fragments',()=>{
+ const p=packs.find(x=>x.id==='foamtec-25'),page=7,raw=p.body[page-1],section={p:page,units:raw.lines.map(orig=>({orig,text:orig}))},doc={fileDigest:p.rawSHA,sections:Array.from({length:p.pages},(_,i)=>i+1===page?section:{p:i+1})},body={label:raw.label,lines:raw.lines.slice(),result:raw.result.slice(),review:false,caution:false},terms=parseGlossary(glossarySeed),args={doc,section,body,terms,current:()=>true};
+ const g=readOrdinaryReviewedRetainedGroupClaims(args).find(g=>g.ordinals.join()==='12,13,14');assert.ok(g?.current());assert.equal(g.requiredWholeReading,true);assert.equal(g.targetLines.join(''),'用 MiraWIPES® 高纖無塵布與 MiraSWABS® 清潔棒擦拭，是減少缺陷、改善復機的關鍵步驟。');
+ body.result[13]='使用者更正';assert.equal(g.current(),false);assert.equal(readOrdinaryReviewedRetainedGroupClaims(args).length,0);
+});
+
+import localCatalogue from '../src/public-local-native-group-reading.json' with {type:'json'};
+import {preferEquivalentCurrentWholeSourceGroup} from '../src/ordinary-complete-supplement-source.mjs';
+test('only same exact live source and meaning suppress duplicate local catalogue; genuinely competing source overlaps stay held',()=>{
+ const p=packs.find(x=>x.id==='tel-lithius-pm'),page=8,raw=p.body[page-1],section={p:page,units:raw.lines.map(orig=>({orig,text:orig}))},doc={fileDigest:p.rawSHA,sections:Array.from({length:p.pages},(_,i)=>i+1===page?section:{p:i+1})},body={label:raw.label,lines:raw.lines.slice(),result:raw.result.slice(),review:false,caution:false},terms=parseGlossary(glossarySeed);
+ body.result[13]='1 – 9，以處理其餘顯影模組。';
+ const reviewed=readOrdinaryReviewedRetainedGroupClaims({doc,section,body,terms,current:()=>true}).find(g=>g.ordinals.join()==='11,12,13'),local=localCatalogue.groups.find(g=>g.id==='tel-lithius-8-coherent-12');assert.ok(reviewed?.current()&&local);
+ assert.deepEqual(preferEquivalentCurrentWholeSourceGroup([local,reviewed]),[reviewed]);
+ const different={...local,targetLines:['錯誤不同的完整意思。']},partial={...local,ordinals:[11,12]};assert.deepEqual(preferEquivalentCurrentWholeSourceGroup([different,reviewed]),[different,reviewed]);assert.deepEqual(preferEquivalentCurrentWholeSourceGroup([partial,reviewed]),[partial,reviewed]);
+ body.result[12]='使用者已更正';assert.equal(reviewed.current(),false);assert.deepEqual(preferEquivalentCurrentWholeSourceGroup([local,reviewed]),[local,reviewed]);
 });

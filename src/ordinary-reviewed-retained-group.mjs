@@ -3,9 +3,10 @@
 // owner, memory approval or authority to splice source text. The existing
 // local supplement route separately proves current actual native owners.
 import {readPublisherClosedMaintenanceProcedure,readPublisherClosedFigureCaption} from './publisher-equipment-ui-relations.mjs';
-import {readAcceptedPageAssociation} from './reviewed-accepted-page-associations.mjs';
+import {readAcceptedPageAssociation,readPositiveApprovedSense} from './reviewed-accepted-page-associations.mjs';
 import correctedArchive from './retained-local-terminology-corrections.json' with {type:'json'};
 import {captureNativeOwnedOrdinaryLineMemberships,readNativeOwnedMultilineLineIndicesAndOwner} from './native-item-ownership.mjs';
+import localCatalogue from './public-local-native-group-reading.json' with {type:'json'};
 import reconstructed from  './public-reconstructed-body-catalog.json' with {type:'json'};
 import reviewed from './reviewed-complete-native-source-groups.json' with {type:'json'};
 import packs from './public-draft-result-pack.json' with {type:'json'};
@@ -49,6 +50,7 @@ const pins=new Map([
 // evidence of incomplete presentation, not a new approved translation.
 // A nonempty fragment must not prevent admission of its complete role.
 const completeFragmentVectors=new Map([
+ ['91459ad7c848491e878eff879dfeff56bd48b057b976d48ef5faaa76add12e41',['c6fc461c01dc78c29cfbe74729adb91c3a4682ffa7a8865dfe96603425b91ba9',['dfe42e322b1cbd780a4c99d6ff711de3a3c9a55f39e01630d179db1ea3b4ed79','81e20637cc6d6dcb2300db2f65d4d571d95c3161b8f8815818c0bcde750365d0','013a8b7a05b646e0ffef5e76336e22d72919d83a749f524e1d6476a21ab67ef5']]],
  ['d9e47ffce241b31fb4f40c5cbbdf147e49783147864967c574d9f4a58075a0c4',['ce017722fbc54d7d3f632eee5572a1e1e7dc547f0bfa2a48fa0e18c9459c70d5',['f4041f00c79d8f4eb2a76685ea17fa93ce95bf654d14744a3e75b64b36fd1a7a','fd478611f5596478aa94e29280992fd5a856a601584afcbdd371d24930721206']]],
  ['db98199da8c2c3117e3ae156af27980001427025a3bfc19294775dede7a03ce6',['f98107532e7d1d6465d3537cf1b918e2d2f8ae8968637bd760af178b55549cd9',['75c1e5a1bab12caf5657cba676df2ea329d0a2b1f30f37fd7b47b75a4df8589d','b1c27820fec23edbd70cecde2f968ad3f392c5be332a7606c7ea8d9fa75c846f','03839c129b51e66b0e801bb3b5af0710c58fcc5600dbdabb1b8f43857b15ab36']]],
  ['be328782f6eca75621cc8e581e97ac4519f493ac39aeb9f3daa0e3338d225107',['7072113a08291748617c1c60d1395afdaf1a374c320b67938766f2fdaaad4a26',['c3d566b94300e404bbe6566729a91721cad8cd22adf9b1fa41ce509f3b39bc60','10673d39f5dde877d0e2090e3cad4aea155a1c7ba25d8f2ded6f8907094f6dad','5048acdf5c8a20ae3ee2f8ab57739de411cade6d10dcd7aafae6a947c068c97f']]],
@@ -59,6 +61,7 @@ const completeFragmentVectors=new Map([
 ]);
 // The accepted-only source group is queried only on its exact original
 // page; no full-corpus hashing or model work is added to initial load.
+const positiveOnlyGroupPages=new Map([['b77de5a6d48c50b209f2e2e325d121d181bf1f6c906e74eb5fbce2162891e7a3:7','91459ad7c848491e878eff879dfeff56bd48b057b976d48ef5faaa76add12e41']]);
 const acceptedOnlyGroupPages=new Map([['d2285e0fd8031c9102a7ea459e99b65864cef64b176aa470b36d1b3aad61e5e3:3','66f130587d3f0718fe911dc00bd51555299d68dc99024e263bbb5db447d30863']]);
 // Reuse complete independently approved source corrections whose exact local
 // historical target vector joins to a single accepted body-group. A semantic
@@ -114,16 +117,17 @@ for(const p of packs)for(const [pageIndex,body] of p.body.entries()){
   const captionRole=/^Fig \d+/u.test(body.lines[i]),read=captionRole?readPublisherClosedFigureCaption:readPublisherClosedMaintenanceProcedure;
   // Existing source rows are traversed once. A caption may have two or
   // three members; independent operational clauses still use two.
-  for(const count of captionRole?[2,3]:[2]){
+  const exactScope=acceptedOnlyGroupPages.get(p.rawSHA+':'+(pageIndex+1))??positiveOnlyGroupPages.get(p.rawSHA+':'+(pageIndex+1)),exactCount=exactScope&&completeFragmentVectors.get(exactScope)?.[1].length;
+  for(const count of [...new Set([...(captionRole?[2,3]:[2]),...(exactCount?[exactCount]:[])])]){
    if(i+count>body.lines.length)continue;
    const ids=Array.from({length:count},(_,n)=>i+n),parts=ids.map(n=>body.lines[n]),whole=parts.join(' ');
-   const k=p.rawSHA+':'+(pageIndex+1),rows=known.get(k)??[],acceptedScope=acceptedOnlyGroupPages.get(k),candidateSHA=acceptedScope?sha(whole):null;
+   const k=p.rawSHA+':'+(pageIndex+1),rows=known.get(k)??[],acceptedScope=exactScope,candidateSHA=acceptedScope?sha(whole):null;
    if(rows.some(x=>x.g.rows.some(r=>ids.includes(r.index))))continue;
    // An exact independently accepted whole BODY group may have no prior
    // native catalogue group (e.g. the warning whose last word fell in a
    // different source box). The exact actual fragment vector allows only
    // that reviewed target; physical ownership is still proven separately.
-   const complete=acceptedScope&&candidateSHA===acceptedScope?completeFragmentVectors.get(candidateSHA):null,association=complete&&i+count<body.lines.length&&complete[1].length===ids.length?readAcceptedPageAssociation({edition:p.rawSHA,page:pageIndex+1,kind:'body-group',source:whole}):null;
+   const complete=acceptedScope&&candidateSHA===acceptedScope?completeFragmentVectors.get(candidateSHA):null,association=complete&&i+count<body.lines.length&&complete[1].length===ids.length?(readAcceptedPageAssociation({edition:p.rawSHA,page:pageIndex+1,kind:'body-group',source:whole})??(positiveOnlyGroupPages.get(k)===candidateSHA?readPositiveApprovedSense(whole):null)):null;
    const exactComplete=association?.targetSHA===complete?.[0]&&!!association&&sha(association.translation)===complete[0];
    const target=exactComplete?association.translation:read(whole);
    if(!target||!exactComplete&&parts.some(x=>read(x)!==null))continue;
@@ -143,7 +147,7 @@ export function readOrdinaryReviewedRetainedGroupClaims({doc,section,body,terms,
   const exactRoster=same(body.lines,old.lines),corrected=approvedWholeCorrections.get(doc.fileDigest+':'+section.p);
   const refs=section.units,recordsOut=[];
   for(const {p,g,pin,closedOperationalRole=false,captionRole=false,completeFragmentRole=false} of records){
-   const ids=g.rows.map(r=>r.index),source=ids.map(i=>body.lines[i]),whole=source.join(' '),neighbors=[ids[0]-1,ids.at(-1)+1].filter(n=>n>=0&&n<body.lines.length),target=projectRequiredTerminology(whole,g.target,terms);
+   const ids=g.rows.map(r=>r.index),source=ids.map(i=>body.lines[i]),whole=source.join(' '),neighbors=[ids[0]-1,ids.at(-1)+1].filter(n=>n>=0&&n<body.lines.length),scopedAccepted=completeFragmentRole?readAcceptedPageAssociation({edition:doc.fileDigest,page:section.p,kind:'body-group',source:whole}):null,currentAccepted=scopedAccepted&&localCatalogue.groups.some(h=>h.edition===doc.fileDigest&&h.page===section.p&&same(h.ordinals,ids)&&same(h.source,source)&&h.targetLines.join('').replace(/\s/gu,'')===scopedAccepted.translation.replace(/\s/gu,''))?scopedAccepted:null,wholeTarget=currentAccepted?.translation??g.target,target=projectRequiredTerminology(whole,wholeTarget,terms);
    if((!completeFragmentRole&&!exactRoster)||p.pageCount!==pack.pages||ids.some((n,i)=>i&&n!==ids[i-1]+1)||installedGroups.some(x=>x.ordinals.some(n=>ids.includes(n)))||!closedOperationalRole&&!completeFragmentRole&&!ids.some(n=>status.at(n)===true)||sha(whole)!==g.sourceSHA||g.rows.some((r,i)=>r.sourceSHA!==sha(source[i]))||sha(body.lines[neighbors[0]])!==g.previousSHA||(closedOperationalRole&&g.nextSHA===null?ids.at(-1)!==body.lines.length-1:sha(body.lines[neighbors[1]])!==g.nextSHA))continue;
    const oldTargets=ids.map(n=>old.result[n]),observedTargets=ids.map(n=>body.result[n]);
    const priorTargets=completeFragmentRole?observedTargets:oldTargets;
@@ -151,9 +155,9 @@ export function readOrdinaryReviewedRetainedGroupClaims({doc,section,body,terms,
    const targetValid=()=>printedNumericInvariant(whole,target).exact&&!translationIssues(whole,target,true).length&&admitsDomainSentence(whole,target)&&conditionScreen(whole,target)&&exactBrandOrder(whole,target)&&acceptsApprovedEtchText(whole,target)&&acceptsApprovedBrandText(whole,target);
    const intent=captureReviewedReconstructedTermIntent(terms,whole);if(!intent||!targetValid())continue;
    const indices=[...ids,...neighbors],units=indices.map(i=>refs[i]),values=indices.map(i=>body.lines[i]),termStamp=JSON.stringify([...terms]);let active=true;
-   const live=()=>{try{return active=active&&current()===true&&status.current(ids)&&doc.sections[section.p-1]===section&&section.units===refs&&terms instanceof Map&&intent()&&JSON.stringify([...terms])===termStamp&&indices.every((i,k)=>refs[i]===units[k]&&refs[i]?.orig===values[k]&&refs[i]?.text===values[k]&&body.lines[i]===values[k]&&!blocked(refs[i]))&&(!(captionRole||completeFragmentRole)||ids.every((n,i)=>body.result[n]===priorTargets[i]))&&(completeFragmentRole||closedOperationalRole&&(captionRole?readPublisherClosedFigureCaption:readPublisherClosedMaintenanceProcedure)(whole)===g.target||ids.some(n=>status.at(n)===true));}catch{return active=false;}};
+   const live=()=>{try{return active=active&&current()===true&&status.current(ids)&&doc.sections[section.p-1]===section&&section.units===refs&&terms instanceof Map&&intent()&&JSON.stringify([...terms])===termStamp&&indices.every((i,k)=>refs[i]===units[k]&&refs[i]?.orig===values[k]&&refs[i]?.text===values[k]&&body.lines[i]===values[k]&&!blocked(refs[i]))&&(!(captionRole||completeFragmentRole)||ids.every((n,i)=>body.result[n]===priorTargets[i]))&&(!currentAccepted||readAcceptedPageAssociation({edition:doc.fileDigest,page:section.p,kind:'body-group',source:whole})?.targetSHA===currentAccepted.targetSHA)&&(completeFragmentRole||closedOperationalRole&&(captionRole?readPublisherClosedFigureCaption:readPublisherClosedMaintenanceProcedure)(whole)===g.target||ids.some(n=>status.at(n)===true));}catch{return active=false;}};
    if(!live())continue;
-   const r=Object.freeze({id:'reviewed-retained-ordinary-'+g.sourceSHA.slice(0,12),edition:doc.fileDigest,page:section.p,ordinals:Object.freeze(ids),source:Object.freeze(source),sourceSHA:Object.freeze(g.rows.map(r=>r.sourceSHA)),targetLines:Object.freeze([g.target]),layout:'grouped-paragraph',requiredWholeReading:captionRole||completeFragmentRole,priorTargets:Object.freeze(priorTargets),priorTargetSHA:Object.freeze(priorTargets.map(sha)),current:live,sourceOnly:true,paintAuthority:false,saveAuthority:false});issued.add(r);recordsOut.push(r);
+   const r=Object.freeze({id:'reviewed-retained-ordinary-'+g.sourceSHA.slice(0,12),edition:doc.fileDigest,page:section.p,ordinals:Object.freeze(ids),source:Object.freeze(source),sourceSHA:Object.freeze(g.rows.map(r=>r.sourceSHA)),targetLines:Object.freeze([wholeTarget]),layout:'grouped-paragraph',requiredWholeReading:captionRole||completeFragmentRole,priorTargets:Object.freeze(priorTargets),priorTargetSHA:Object.freeze(priorTargets.map(sha)),current:live,sourceOnly:true,paintAuthority:false,saveAuthority:false});issued.add(r);recordsOut.push(r);
   }
   return Object.freeze(recordsOut.filter(r=>!recordsOut.some(q=>q!==r&&q.ordinals.some(n=>r.ordinals.includes(n)))));
  }catch{return [];}
