@@ -21,7 +21,7 @@ import {fenceDisplayScope} from '../src/display-neighbor-fence.mjs';
 import {samePreservedRasterOriginalSubset} from '../src/pdf-preserved-raster-resource-closure.mjs';
 import {PDFDocument} from 'pdf-lib';
 import {rasterHeadingBandProof} from './raster-heading-host-proof.mjs';
-import {fo13CanonicalSource,fo13CanonicalTarget,fo13NativeScopes,fo13LineHashes,fo13TargetParts,fo13RasterBounds,fo13Page4Source,fo13Page4Target,fo13Page4Scope,fo13Page4RasterBounds,publicFo13Diagnostic} from '../src/public-fo13-native-binding.mjs';
+import {fo13CanonicalSource,fo13CanonicalTarget,fo13NativeScopes,fo13LineHashes,fo13TargetParts,fo13RasterBounds,fo13Page4Source,fo13Page4Target,fo13Page4Scope,fo13Page4RasterBounds,fo13ExteriorStrokeScope,publicFo13Diagnostic} from '../src/public-fo13-native-binding.mjs';
 import {prepareSourceBoundPageOmission} from '../src/pdf-native-scoped-omission.mjs';
 import {publicTrailingUrlRows,publicTrailingUrlDiagnostic} from '../src/public-trailing-url-host-intent.mjs';
 import {readTrailingUrlNativeSourcePlan} from '../src/native-trailing-url-omission.mjs';
@@ -624,7 +624,7 @@ async function verifyBomPreview(view,hostContext){
  }else requireBomPixels(proof,'actual-bom-preview-original-position');
  previewRowsChanged+=2;protectedPreviewRows+=isFo17?7:4;
 }
-async function verifyFo13IndependentCleanPreview(view,hostContext,width,height,scopes,rasters,genericReceipt,page=5){
+async function verifyFo13IndependentCleanPreview(view,hostContext,width,height,scopes,rasters,genericReceipt,page=5,sourceStroke){
  let phase='source-read',isolated;try{
  const open=data=>getDocument({data:new Uint8Array(data),disableFontFace:true,useSystemFonts:false,isEvalSupported:false,verbosity:VerbosityLevel.ERRORS});
  const task=open(input);let targets;
@@ -643,7 +643,7 @@ async function verifyFo13IndependentCleanPreview(view,hostContext,width,height,s
  phase='pinned-module-read';
  const [pdfModule,workerModule,jbig]=await Promise.all([readFile('node_modules/pdfjs-dist/legacy/build/pdf.mjs','utf8'),readFile('node_modules/pdfjs-dist/legacy/build/pdf.worker.mjs','utf8'),readFile('node_modules/pdfjs-dist/wasm/jbig2.wasm')]);
  phase='independent-context-page';isolated=await hostContext.newPage();
- phase='independent-page-navigation';await isolated.goto(base+'/fo13-independent-proof/');phase='independent-browser-evaluate';return await isolated.evaluate(independentFo13CleanPreviewProof,{source:input.toString('base64'),omitted:Buffer.from(omitted.bytes).toString('base64'),pdfModule,workerModule,jbig:jbig.toString('base64'),comparisonSource:independentlyCompareFo13Frames.toString(),frames,width,height,scopes,rasters,genericReceipt,page});}
+ phase='independent-page-navigation';await isolated.goto(base+'/fo13-independent-proof/');phase='independent-browser-evaluate';return await isolated.evaluate(independentFo13CleanPreviewProof,{source:input.toString('base64'),omitted:Buffer.from(omitted.bytes).toString('base64'),pdfModule,workerModule,jbig:jbig.toString('base64'),comparisonSource:independentlyCompareFo13Frames.toString(),frames,width,height,scopes,rasters,genericReceipt,page,sourceStroke});}
  catch{return {stage:phase,proof:null};}
  finally{await isolated?.close().catch(()=>{});}
 }
@@ -655,12 +655,12 @@ async function verifyPreview(view,hostContext){
   const {regions:native,viewport,matchedViewport}=await sourceRegions(page,{preview:true}),protectedRegions=protectedBoxes(page,q=>q),compact=compactBoxes(page,q=>q);
   const dims=await view.evaluate(()=>{const a=document.getElementById('pdf-compare-before'),b=document.getElementById('pdf-compare-after');return {width:a?.width,height:a?.height,afterWidth:b?.width,afterHeight:b?.height,renderPath:document.getElementById('pdf-compare-stage')?.dataset.renderPath};});
   const {width,height}=dims;
-  let chosen=viewport,fo13CleanProtected=false,fo13GenericReceipt=null;
+  let chosen=viewport,fo13CleanProtected=false,fo13GenericReceipt=null,fo13OriginalExterior=false;
   if(matchedViewport&&width===Math.ceil(matchedViewport.width)&&height===Math.ceil(matchedViewport.height)){
    const d=publicFo13Diagnostic(JSON.parse(await view.locator('#pdf-compare-stage').getAttribute('data-fo13-proof',{timeout:250})??'null'));
    need(d?.hostPreviewScale===1.5&&d.placed===(page===4?1:2)&&!d.fallback&&d.host==='direct-witness-proved'&&dims.renderPath==='direct','actual Fo13 matched worker-scale direct frame');
    chosen=matchedViewport;
-   fo13CleanProtected=d.hostOmissionBound===true;fo13GenericReceipt=d.hostGenericPaint??null;
+   fo13CleanProtected=d.hostOmissionBound===true;fo13GenericReceipt=d.hostGenericPaint??null;fo13OriginalExterior=page===5&&d.hostExteriorRestored>0;
    if(!fo13CleanProtected)protectedRegions.push(...(page===4?fo13Page4RasterBounds:fo13RasterBounds));
   }
   const project=q=>exactPreviewPdfPixels(q,chosen,width,height);
@@ -682,7 +682,7 @@ async function verifyPreview(view,hostContext){
    throw Error('original-position preview pixels unchanged');}
   if(fo13CleanProtected){
    const scopes=page===4?[fo13Page4Scope]:fo13NativeScopes,rasters=page===4?fo13Page4RasterBounds:fo13RasterBounds;
-   const proof=await verifyFo13IndependentCleanPreview(view,hostContext,width,height,scopes.map(project),rasters.map(project),fo13GenericReceipt,page);
+   const proof=await verifyFo13IndependentCleanPreview(view,hostContext,width,height,scopes.map(project),rasters.map(project),fo13GenericReceipt,page,fo13OriginalExterior?project(fo13ExteriorStrokeScope):undefined);
    if(!proof?.proof){firstVisualFailure={case:'fo13-independent-clean-protected-preview',page,expected:rasters.length,actual:0,phase:proof?.stage??'unknown'};throw Error('Fo13 independent clean protected preview held');}
    protectedPreviewRows+=rasters.length;
   }

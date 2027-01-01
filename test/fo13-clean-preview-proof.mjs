@@ -6,7 +6,7 @@ export async function readFo13PreviewFrames({width,height}){
  const get=id=>{const c=document.getElementById(id);if(c?.width!==width||c.height!==height)return null;return encode(c.getContext('2d').getImageData(0,0,width,height).data);};
  return {original:get('pdf-compare-before'),final:get('pdf-compare-after')};
 }
-export async function independentFo13CleanPreviewProof({source,omitted,pdfModule,workerModule,jbig,comparisonSource,frames,width,height,scopes,rasters,genericReceipt,page=5}){
+export async function independentFo13CleanPreviewProof({source,omitted,pdfModule,workerModule,jbig,comparisonSource,frames,width,height,scopes,rasters,genericReceipt,page=5,sourceStroke}){
  const decode=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
  const urls=[],moduleURL=s=>{const u=URL.createObjectURL(new Blob([s],{type:'text/javascript'}));urls.push(u);return u;};
  const tasks=[],canvases=[];let stage='frame-input';const held=stage=>({stage,proof:null});
@@ -32,6 +32,18 @@ export async function independentFo13CleanPreviewProof({source,omitted,pdfModule
   stage='original-render';const independentlyOriginal=await render(source);
   stage='original-frame-parity';if(independentlyOriginal.length!==original.length||independentlyOriginal.some((n,i)=>n!==original[i]))return held(stage);
   stage='clean-render';const clean=await render(omitted);
+  if(sourceStroke){
+   stage='retained-original-vector-graph';
+   if(page!==5||!Array.isArray(sourceStroke)||sourceStroke.length!==4||!sourceStroke.every(Number.isSafeInteger))return held(stage);
+   const [l,t,r,b]=sourceStroke;
+   if(l<0||t<0||r>width||b>height||l>=r||t>=b)return held(stage);
+   // Independently rendered source omission retains the exact original
+   // native vector stream. Its host replay pixels never become authority:
+   // restore original pixels only in the exact source-stroke envelope.
+   for(let y=t;y<b;y++)for(let x=l;x<r;x++){
+    const k=(y*width+x)*4;if([0,1,2,3].some(j=>original[k+j]!==clean[k+j]))clean.set(original.subarray(k,k+4),k);
+   }
+  }
   stage='comparison-import';const {independentlyCompareFo13Frames}=await import(moduleURL('export '+comparisonSource));
   stage='source-protected-delta';
   const proof=independentlyCompareFo13Frames({original,clean,actual,width,height,scopes,rasters,page,allowGeneric:!!genericReceipt,onHeld:reason=>{stage=reason;}});

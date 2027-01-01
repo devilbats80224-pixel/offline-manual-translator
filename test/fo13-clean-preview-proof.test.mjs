@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {ownedOmissionRasterProof,scopedOwnedOmissionCanvasWitness,scopedDirectCanvasWitness,beginCommittedOwnerDeltaLedger} from '../src/pdf-native-scoped-layout.mjs';
+import {ownedOmissionRasterProof,projectFo13HostOwnerOnlyFrames,scopedOwnedOmissionCanvasWitness,scopedDirectCanvasWitness,beginCommittedOwnerDeltaLedger} from '../src/pdf-native-scoped-layout.mjs';
 import {independentlyCompareFo13Frames} from './fo13-clean-preview-proof.mjs';
 test('source-owned removal over exact protected image is accepted only against independent clean frame, never arbitrary protected delta',()=>{
  const width=30,height=30,scopes=[[1,1,12,10],[1,12,12,23]],rasters=Array.from({length:7},(_,i)=>i===5?[1,13,3,16]:[20,i*3,22,i*3+2]);
@@ -78,4 +78,19 @@ test('page4 exact native descender omission holds all protected image pixels to 
   const at=(y*width+x)*4,old=frame[at];frame[at]=old===0?1:0;assert.deepEqual(verify(),{runtime:null,independent:null});frame[at]=old;
  }
  put(final,1,2);assert.equal(witnessed.check(),false);
+});
+
+test('Fo13 exact retained vector exterior is copied from original, never accepted as target paint',()=>{
+ const width=40,height=40,scopes=[[1,12,13,22],[1,24,13,34]],rasters=Array.from({length:7},(_,i)=>i===5?[1,25,3,28]:[22,i*3,24,i*3+2]),stroke=[15,2,20,8];
+ const make=()=>new Uint8ClampedArray(width*height*4).fill(255),original=make(),clean=make(),candidate=make(),put=(a,x,y,v=0)=>a[(y*width+x)*4]=v;
+ for(const y of [13,25])for(let k=0;k<5;k++)for(let j=0;j<5;j++){put(original,1+j,y+k);put(candidate,7+j,y+k);}
+ // This foreign pixel stays exactly as originally shown, even when the
+ // independently omitted/candidate render replay uses different tone.
+ put(original,16,3,80);put(clean,16,3,81);put(candidate,16,3,79);
+ const input={original,clean,candidate,width,height,scopes,rasters,stroke};const p=projectFo13HostOwnerOnlyFrames(input);
+ assert.ok(p);assert.equal(p.clean[(3*width+16)*4],80);assert.equal(p.target[(3*width+16)*4],80);assert.equal(p.exteriorRestored,1);
+ assert.ok(ownedOmissionRasterProof({original,clean:p.clean,final:p.target,width,height,scopes,rasters}));
+ const expected={original:original.slice(),clean:clean.slice(),candidate:candidate.slice()};
+ for(const [frame,x,y] of [[candidate,20,1],[clean,30,30],[candidate,1,25]]){const k=(y*width+x)*4,old=frame[k];frame[k]=0;assert.equal(projectFo13HostOwnerOnlyFrames(input),null);frame[k]=old;}
+ assert.deepEqual({original,clean,candidate},expected);
 });

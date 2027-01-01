@@ -3,7 +3,7 @@ import {renderText,parseGlossary} from '../src/core.mjs';
 import {readPositiveApprovedSense} from '../src/reviewed-accepted-page-associations.mjs';
 import {defaultTerms} from '../src/glossary.mjs';
 import {fo13CanonicalTarget,fo13HostReading,exactFo13NativeRequest,exactFo13NativeScopes,fo13TargetParts,fo13ProtectedOverlap,fo13Page4HostReading,exactFo13Page4Request,exactFo13Page4Scopes,fo13Page4Source,fo13Page4Target,fo13Page4Scope,readFo13RasterAttribution} from '../src/public-fo13-native-binding.mjs';
-import {readFo13NativeCandidateInputs,prepareFo13HostCleanSource,prepareFo13TwoLineNativeCandidate,prepareFo13Page4NativeCandidate,readFo13Page4CandidateInputs,fo13ProtectedForegroundUnchanged} from '../src/pdf-native-display-replacement.mjs';
+import {readFo13NativeCandidateInputs,prepareFo13HostCleanSource,fo13ExteriorRetainedGraph,prepareFo13TwoLineNativeCandidate,prepareFo13Page4NativeCandidate,readFo13Page4CandidateInputs,fo13ProtectedForegroundUnchanged} from '../src/pdf-native-display-replacement.mjs';
 import {boundedScopedSaveWorkerRequest,createNativePdfWorkerClient,isNativeWorkerReceipt} from '../src/pdf-native-worker-boundary.mjs';
 // Actual original native-only omission; never a rendered or exported page.
 import assert from 'node:assert/strict';
@@ -210,6 +210,17 @@ export async function verifyFo13NativeOmission({source,open,OPS}){
  const painted=await prepareFo13TwoLineNativeCandidate({source,sourceSha:fo13NativeEdition,request,open,OPS,createCanvas,onStage:p=>phases.push(p)});
  assert.ok(painted,'exact Fo13 page5 native paint: '+phases.join(' / '));
  assert.equal(phases.at(-1),'pixel-proof');assert.equal(H(painted.bytes),painted.binding.sha);
+ const graph=await fo13ExteriorRetainedGraph({source,clean:hostClean,candidate:painted.bytes,current:()=>true});assert.ok(graph?.current(),'exact source stroke remains unchanged in actual candidate graph');
+ for(const invalid of [{current:()=>false},{clean:{...hostClean}},{candidate:result.bytes},{source:new Uint8Array(14)}])assert.equal(await fo13ExteriorRetainedGraph({source,clean:hostClean,candidate:painted.bytes,current:()=>true,...invalid}),null);
+ for(const streamIndex of [1,3]){
+  const changed=await PDFDocument.load(painted.bytes,{updateMetadata:false,throwOnInvalidObject:true}),refs=changed.getPage(4).node.get(PDFName.of('Contents'));
+  assert.ok(refs?.asArray);const old=changed.context.lookup(refs.asArray()[streamIndex]),decoded=decodePDFRawStream(old).decode(),foreign=new Uint8Array([...decoded, ...new TextEncoder().encode('\nq 0 0 9 9 re f Q\n')]);
+  refs.set(streamIndex,changed.context.register(changed.context.flateStream(foreign)));
+  const corrupt=await changed.save({useObjectStreams:false});assert.equal(await sameFo13OriginalResourceSubset(await PDFDocument.load(corrupt,{updateMetadata:false,throwOnInvalidObject:true}),5,'carrier'),true);
+  assert.equal(await fo13ExteriorRetainedGraph({source,clean:hostClean,candidate:corrupt,current:()=>true}),null,'changed retained source/foreign appended paint cannot borrow exterior graph');
+ }
+
+
  const attribution=readFo13RasterAttribution(painted.rasterAttribution);assert.ok(attribution,'missing exact worker original-to-clean/final raster attribution');
  assert.ok(painted.binding.changes.length===2&&painted.binding.changes.every(v=>['removed','written','finalDelta'].every(k=>v[k].length===2&&v[k].every(n=>n>=20))));
  // A legitimate inward fit cannot replace or erase the exact source

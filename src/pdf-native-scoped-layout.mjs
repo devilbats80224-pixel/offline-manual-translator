@@ -1,4 +1,4 @@
-import {reviewedFixedBytes,equalReviewedFixedBytes} from './native-reviewed-fixed-bytes.mjs';
+import {reviewedFixedBytes,equalReviewedFixedBytes,copyReviewedFixedBytes} from './native-reviewed-fixed-bytes.mjs';
 import {captureCurrentScopedNativeRaw} from './native-item-ownership.mjs';
 import {readScopedNativePlan,scopedNativeApprovedReading} from './pdf-native-scoped-literals.mjs';
 const norm=x=>typeof x==='string'?x.normalize('NFC').replace(/\s/gu,''):'';
@@ -365,6 +365,44 @@ export function scopedOwnedOmissionCanvasWitness(before,clean,after,scopes,viewp
    for(const [l,t,r,z] of rasters)for(let y=t;y<z;y++)for(let x=l;x<r;x++)for(let c=0;c<4;c++)if(b[(y*w+x)*4+c]!==omitted[(y*w+x)*4+c])return false;
    return true;
   }};
+ }catch{return null;}
+}
+
+// Only the exact reviewed source stroke can explain a host replay
+// divergence. Copy the original outside the two selected owner regions,
+// never authorize the foreign candidate pixels. The independently omitted
+// source and selected target are still subjected to all native/raster proof.
+export function projectFo13HostOwnerOnlyFrames({original,clean,candidate,width,height,scopes,rasters,stroke}={}){
+ if(!Number.isSafeInteger(width)||!Number.isSafeInteger(height)||width<=0||height<=0||!Number.isSafeInteger(width*height*4)||[original,clean,candidate].some(a=>!reviewedFixedBytes(a,true)||a.length!==width*height*4)||scopes?.length!==2||rasters?.length!==7)return null;
+ const valid=r=>Array.isArray(r)&&r.length===4&&r.every(Number.isSafeInteger)&&r[0]>=0&&r[1]>=0&&r[2]<=width&&r[3]<=height&&r[0]<r[2]&&r[1]<r[3];
+ if(![...scopes,...rasters,stroke].every(valid))return null;
+ const contains=(r,x,y)=>x>=r[0]&&x<r[2]&&y>=r[1]&&y<r[3],diff=(a,b,k)=>[0,1,2,3].some(j=>a[k+j]!==b[k+j]);
+ const projectedClean=copyReviewedFixedBytes(clean,true),target=copyReviewedFixedBytes(candidate,true);if(!projectedClean||!target)return null;
+ let exteriorRestored=0;
+ for(let y=0;y<height;y++)for(let x=0;x<width;x++){
+  const k=(y*width+x)*4;if(scopes.some(r=>contains(r,x,y)))continue;
+  if(!diff(original,clean,k)&&!diff(original,candidate,k))continue;
+  if(!contains(stroke,x,y)||rasters.some(r=>contains(r,x,y)))return null;
+  projectedClean.set(original.subarray(k,k+4),k);target.set(original.subarray(k,k+4),k);exteriorRestored++;
+ }
+ if(!exteriorRestored||!ownedOmissionRasterProof({original,clean:projectedClean,final:target,width,height,scopes,rasters}))return null;
+ return {clean:projectedClean,target,exteriorRestored};
+}
+export function scopedFo13OriginalExteriorWitness({before,clean,after,scopes,viewport,protectedScopes,graph,current}={}){
+ try{
+  if(!graph?.current()||typeof current!=='function'||current()!==true||!before||!clean||!after||new Set([before,clean,after]).size!==3)return null;
+  const width=before.width,height=before.height;if([clean,after].some(c=>c.width!==width||c.height!==height))return null;
+  const project=scope=>{const [x,y]=viewport.convertToViewportPoint(scope[0],scope[3]),[X,Y]=viewport.convertToViewportPoint(scope[2],scope[1]);return [Math.floor(x),Math.floor(y),Math.ceil(X),Math.ceil(Y)];};
+  const ctx=c=>c.getContext('2d',{willReadFrequently:true}),a=ctx(before),b=ctx(clean),z=ctx(after),source=a.getImageData(0,0,width,height),omitted=b.getImageData(0,0,width,height),candidate=z.getImageData(0,0,width,height);
+  const composed=projectFo13HostOwnerOnlyFrames({original:source.data,clean:omitted.data,candidate:candidate.data,width,height,scopes:scopes.map(project),rasters:protectedScopes.map(project),stroke:project(graph.stroke)});
+  if(!composed||!graph.current()||!current())return null;
+  const body=b.createImageData(width,height),target=z.createImageData(width,height);body.data.set(composed.clean);target.data.set(composed.target);
+  const rollback=()=>{b.putImageData(omitted,0,0);z.putImageData(candidate,0,0);};
+  b.putImageData(body,0,0);z.putImageData(target,0,0);
+  if(!graph.current()||!current()||!equalReviewedFixedBytes(source.data,a.getImageData(0,0,width,height).data,true)||!equalReviewedFixedBytes(composed.clean,b.getImageData(0,0,width,height).data,true)||!equalReviewedFixedBytes(composed.target,z.getImageData(0,0,width,height).data,true)){rollback();return null;}
+  const proof=scopedOwnedOmissionCanvasWitness(before,clean,after,scopes,viewport,protectedScopes,5);
+  if(!proof||!graph.current()||!current()){rollback();return null;}
+  return {...proof,exteriorRestored:composed.exteriorRestored,check(){return graph.current()&&current()&&proof.check();}};
  }catch{return null;}
 }
 

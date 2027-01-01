@@ -86,7 +86,7 @@ import {publicReviewedCrossPageSourcePages,prepareReviewedCrossPageSourcePage,re
 import {nativeContextualDisplayFrame,nativeDisplayCandidate,nativeDisplayFrame,rotatedNativeAsciiSpaceSource,uprightTrailingUrlSourcePlan} from './native-artwork-source.mjs';
 import {planNeutralNativeInk,recoverNeutralNativeInk} from './pdf-native-neutral-ink.mjs';
 import {nativeRasterHeadingReproof} from './native-raster-heading-reproof.mjs';
-import {verifyDisjointFitUrlSuccessor,verifyNativeFitDisjointHostCandidate,verifyAtomicPrimaryNativeHostCandidate,verifyDisplayNativeAfterPaint,prepareTrailingUrlRasterContext,prepareReviewedSingletonHostRasterContext,prepareAdaptiveOrdinaryHostRasterPair,prepareFo13HostCleanSource} from './pdf-native-display-replacement.mjs';
+import {verifyDisjointFitUrlSuccessor,verifyNativeFitDisjointHostCandidate,verifyAtomicPrimaryNativeHostCandidate,verifyDisplayNativeAfterPaint,prepareTrailingUrlRasterContext,prepareReviewedSingletonHostRasterContext,prepareAdaptiveOrdinaryHostRasterPair,prepareFo13HostCleanSource,fo13ExteriorRetainedGraph} from './pdf-native-display-replacement.mjs';
 import {disjointFitUrlCompatibility,preparePublicTrailingUrlHostIntent,hasPublicTrailingUrlPage,protectPublicTrailingUrlCanvas,publicTrailingUrlRows,composeTrailingUrlDefaultTiles} from './public-trailing-url-host-intent.mjs';
 import {renderText,parseGlossary} from './core.mjs';
 import {translationIssues} from './translation-quality.mjs';
@@ -99,7 +99,7 @@ import {hasExactAuthoredTailVariant,verifyCurrentAuthoredTailVariant} from './ex
 import {copyAndPaintFractionalNativeRegion,fractionalRegionOriginalMatches} from './pdf-native-fractional-region.mjs';
 import {verifiedConsumableMaterialList} from './approved-consumable-brands.mjs';
 import {startNativeReviewJob} from './pdf-native-review-budget.mjs';
-import {captureScopedSaveSourceIntent,planScopedSavePages,verifyScopedSaveAfterPaint,scopedDirectCanvasWitness,captureIndependentScopedOwner,composeIndependentScopedOwnerCanvases,scopedOwnedOmissionCanvasWitness,beginProtectedOwnerCanvas,attemptProtectedOwnerPaint,beginProtectedOwnerPdf,attemptProtectedOwnerPdf,beginCommittedOwnerDeltaLedger,scopedWorkerPreviewScale,fitScopedNeighborInk,scopedNeighborStampWitness,selectScopedNeighborRetry} from './pdf-native-scoped-layout.mjs';
+import {captureScopedSaveSourceIntent,planScopedSavePages,verifyScopedSaveAfterPaint,scopedDirectCanvasWitness,captureIndependentScopedOwner,composeIndependentScopedOwnerCanvases,scopedOwnedOmissionCanvasWitness,scopedFo13OriginalExteriorWitness,beginProtectedOwnerCanvas,attemptProtectedOwnerPaint,beginProtectedOwnerPdf,attemptProtectedOwnerPdf,beginCommittedOwnerDeltaLedger,scopedWorkerPreviewScale,fitScopedNeighborInk,scopedNeighborStampWitness,selectScopedNeighborRetry} from './pdf-native-scoped-layout.mjs';
 import {nativePreviewWorkerStartFailed,isNativeWorkerReceipt,reviewedSingletonWorkerDiagnosticStage,readReviewedCompleteGroupWorkerReceipt} from './pdf-native-worker-boundary.mjs';
 import {canPrepareNormalNativeWorker,pickNormalNativeCandidate,bindNormalNativeCandidate,captureNormalNativePreviewScope,createNormalNativePreviewContinuation} from './pdf-native-layout-plan.mjs';
 import {nativePageReviewFor,overlapsNativeReview,renderVerifiedNativeViewport,placeNativeReviewRaster,nativeFractionalReviewToken} from './pdf-native-final-review.mjs';
@@ -2420,7 +2420,8 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
                 },fo13PageRasters,fo13PageTrace&&s.p===5?point=>{fo13PageTrace.hostMatchedExteriorFirst=fo13ExteriorSourcePoint(point,{edition:activeEdition,section:s,viewport:matched});}:undefined);
                 if(!current())return staleProcedure;
                 const omissionStart=s.p===4?fo13Page4Start:s.p===5?fo13Start:null;
-                if(!scopedDirect&&fo13Trace?.host?.stage==='protected-crop-held'&&omissionStart?.current()){
+                const exteriorReplay=s.p===5&&fo13Trace?.host?.stage==='direct-witness-foreign-exterior'&&fo13PageTrace?.hostMatchedExterior?.distant>0&&!fo13PageTrace.hostMatchedExterior.gap&&!fo13PageTrace.hostMatchedExterior.near;
+                if(!scopedDirect&&(fo13Trace?.host?.stage==='protected-crop-held'||exteriorReplay)&&omissionStart?.current()){
                   const source=new Uint8Array(documentBuffer.slice(0)),request={pageNumber:s.p,view:s.view.viewBox.slice(),displayRotation:0,rows:[omissionStart.row]},live=()=>current()&&omissionStart.current();
                   const open=data=>pdfjs.getDocument({...pipePDF(),data:new Uint8Array(data)});
                   const clean=await prepareFo13HostCleanSource({source,request,open,OPS:pdfjs.OPS,signal:artworkControl.signal,current:live});
@@ -2433,7 +2434,12 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
                       const v=page.getViewport({scale});
                       if(doc.numPages!==6||page.rotate!==0||v.transform.some((n,i)=>n!==matched.transform[i]))return rejected;
                       await page.render({canvas:tile,viewport:v,background:'white'}).promise;if(!live())return staleProcedure;
-                      scopedDirect=scopedOwnedOmissionCanvasWitness(before,tile,after,nativeScopes,matched,fo13PageRasters,s.p);
+                      if(exteriorReplay){
+                        const graph=await fo13ExteriorRetainedGraph({source,clean,candidate:review.read(),current:live});
+                        if(!live())return staleProcedure;
+                        if(graph)scopedDirect=scopedFo13OriginalExteriorWitness({before,clean:tile,after,scopes:nativeScopes,viewport:matched,protectedScopes:fo13PageRasters,graph,current:live});
+                        if(scopedDirect&&fo13PageTrace)fo13PageTrace.hostExteriorRestored=scopedDirect.exteriorRestored;
+                      }else scopedDirect=scopedOwnedOmissionCanvasWitness(before,tile,after,nativeScopes,matched,fo13PageRasters,s.p);
                       if(scopedDirect&&fo13PageTrace)fo13PageTrace.hostOmissionBound=true;
                     }finally{tile.width=tile.height=1;await task.destroy();}
                   }
@@ -6232,7 +6238,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
           ...(p?.hostDefaultExterior?{hostDefaultExterior:p.hostDefaultExterior}:{}),...(p?.hostMatchedExterior?{hostMatchedExterior:p.hostMatchedExterior}:{}),
           ...(p?.hostDefaultExteriorFirst?{hostDefaultExteriorFirst:p.hostDefaultExteriorFirst}:{}),...(p?.hostMatchedExteriorFirst?{hostMatchedExteriorFirst:p.hostMatchedExteriorFirst}:{}),
           ...(p?.hostMatchedProtected?{hostMatchedProtected:p.hostMatchedProtected}:{}),
-          ...(p?.hostPreviewScale===1.5&&placed===(f.page===4?1:2)&&!trace?.fallback?{hostPreviewScale:1.5,...(p.hostOmissionBound===true?{hostOmissionBound:true,...(p.hostGenericPaint?{hostGenericPaint:p.hostGenericPaint}:{})}:{})}:{})});
+          ...(p?.hostPreviewScale===1.5&&placed===(f.page===4?1:2)&&!trace?.fallback?{hostPreviewScale:1.5,...(p.hostOmissionBound===true?{hostOmissionBound:true,...(p.hostExteriorRestored?{hostExteriorRestored:p.hostExteriorRestored}:{}),...(p.hostGenericPaint?{hostGenericPaint:p.hostGenericPaint}:{})}:{})}:{})});
       }
       if(scopedDiagnostic?.displayTrace)layout.push({kind:ordinaryVisualOverlay?'native-underlying-carrier-display-boundary':'native-display-boundary',...(ordinaryVisualOverlay?{previewOnly:true,saveVerified:false,underlyingOnly:true}:{}),state:'diagnostic',...scopedDiagnostic.displayTrace});
       if(scopedDiagnostic)layout.push({kind:ordinaryVisualOverlay?'native-underlying-carrier-scoped-boundary':'native-scoped-boundary',...(ordinaryVisualOverlay?{previewOnly:true,saveVerified:false,underlyingOnly:true}:{}),state:'diagnostic',

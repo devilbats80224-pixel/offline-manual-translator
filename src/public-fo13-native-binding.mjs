@@ -28,6 +28,13 @@ export const fo13RasterBounds=Object.freeze([
  Object.freeze([498.0700828,381.03771279999995,539.0181047,417.9522095])
 ]);
 export const fo13ProtectedOverlap=fo13RasterBounds[5];
+// Exact original page5 colored stroke operator765. The observed default
+// and matched host divergence points both belong to this retained native
+// stroke, not a translation owner. The half-point envelope is derived
+// from the original 1pt stroke, not a pixel tolerance.
+export const fo13ExteriorStrokeSHA='fed47dab328349cc53c6e27c7d6350ec3395613561ca8426ca2fb0d28dc56851';
+export const fo13ExteriorStrokeScope=Object.freeze([259.1258979248047,587.5874002212524,342.8999,596.7944]);
+
 const typedProto=Object.getPrototypeOf(Uint8Array.prototype);
 const nativeLength=Object.getOwnPropertyDescriptor(typedProto,'length').get,nativeBuffer=Object.getOwnPropertyDescriptor(typedProto,'buffer').get;
 const nativeResizable=Object.getOwnPropertyDescriptor(ArrayBuffer.prototype,'resizable')?.get;
@@ -274,7 +281,9 @@ export function publicFo13Diagnostic(value){
     if(d&&Object.getPrototypeOf(d)===Object.prototype&&Reflect.ownKeys(d).length===3&&keys.every(j=>Number.isSafeInteger(own(d,j))&&own(d,j)>=0)&&keys.reduce((n,j)=>n+own(d,j),0)>0&&keys.reduce((n,j)=>n+own(d,j),0)<=2_000_000)out[k]=Object.fromEntries(keys.map(j=>[j,own(d,j)]));
    }
    for(const [counts,first] of [['hostDefaultExterior','hostDefaultExteriorFirst'],['hostMatchedExterior','hostMatchedExteriorFirst']])if(out[counts]?.distant>0){const point=readFo13ExteriorSourcePoint(own(value,first));if(point)out[first]=point;}
-   if(own(value,'hostPreviewScale')===1.5&&placed===2&&!fallback&&out.host==='direct-witness-proved'&&out.hostDefaultExterior&&!out.hostMatchedExterior)out.hostPreviewScale=1.5;
+   const restored=own(value,'hostExteriorRestored');
+   const sourceExteriorRestored=own(value,'hostOmissionBound')===true&&Number.isSafeInteger(restored)&&restored>0&&restored<=Math.ceil((fo13ExteriorStrokeScope[2]-fo13ExteriorStrokeScope[0])*1.5+2)*Math.ceil((fo13ExteriorStrokeScope[3]-fo13ExteriorStrokeScope[1])*1.5+2)&&out.hostMatchedExterior?.distant>0&&!out.hostMatchedExterior.gap&&!out.hostMatchedExterior.near;
+   if(own(value,'hostPreviewScale')===1.5&&placed===2&&!fallback&&out.host==='direct-witness-proved'&&out.hostDefaultExterior&&(!out.hostMatchedExterior||sourceExteriorRestored)){out.hostPreviewScale=1.5;if(sourceExteriorRestored)out.hostExteriorRestored=restored;}
   }
   if(out.hostPreviewScale===1.5&&own(value,'hostOmissionBound')===true){
     out.hostOmissionBound=true;

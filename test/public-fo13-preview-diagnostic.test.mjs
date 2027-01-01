@@ -139,6 +139,11 @@ test('matched Fo13 viewport indication is closed, exact and only reports actuall
  assert.deepEqual(publicFo13Diagnostic({...row,page:4,placed:1}),{...row,page:4,placed:1});
  const p4={...row,page:4,placed:1,hostOmissionBound:true,hostGenericPaint:{owners:1,count:3,sha:'a'.repeat(64)}};
  assert.deepEqual(publicFo13Diagnostic(p4),p4);
+ const p5={...row,hostOmissionBound:true,hostExteriorRestored:76,hostMatchedExterior:{gap:0,near:0,distant:76}};
+ assert.deepEqual(publicFo13Diagnostic(p5),p5);
+ assert.equal(publicFo13Diagnostic({...p5,hostMatchedExterior:{gap:1,near:0,distant:76}})?.hostPreviewScale,undefined);
+ assert.equal(publicFo13Diagnostic({...p5,hostOmissionBound:false})?.hostPreviewScale,undefined);
+
  assert.equal(publicFo13Diagnostic({...p4,fallback:true})?.hostOmissionBound,undefined);
 
  for(const changed of [{fallback:true},{page:4,placed:2},{placed:0},{direct:false},{host:'protected-crop-held'},{hostPreviewScale:1.515},{hostDefaultExterior:{gap:0,near:0,distant:0}},{hostDefaultExterior:{gap:2_000_001,near:0,distant:0}},{hostDefaultExterior:{gap:1,near:0,distant:0,raw:'hidden'}},{hostMatchedExterior:{gap:0,near:1,distant:0}}])assert.equal(publicFo13Diagnostic({...row,...changed})?.hostPreviewScale,undefined);

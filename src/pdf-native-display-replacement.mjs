@@ -14,7 +14,7 @@ import {proveAtomicDefaultSourceRemoval} from './pdf-native-atomic-removal-proof
 import {paintAtomicPrimaryMixedCandidate,verifyMixedCarrierOccurrenceReadback,measureAtomicPrimaryMemberLines} from './pdf-native-mixed-primary-carrier.mjs';
 import {sameAtomicPrimaryResourceSubset,sameAtomicPrimaryNonselectedPages} from './pdf-native-resource-witness.mjs';
 import {samePreservedRasterOriginalSubset} from './pdf-preserved-raster-resource-closure.mjs';
-import {bindFo13ProtectedTileGeometry,fo13NativeEdition,fo13CanonicalSource,fo13CanonicalTarget,fo13NativeScopes,fo13LineHashes,fo13OperatorGroups,fo13RasterSHA,fo13TargetParts,exactFo13NativeRequest,fo13ProtectedOverlap,fo13RasterBounds,sealFo13Source,sameFo13Source,fo13Page4Source,fo13Page4Target,fo13Page4Scope,fo13Page4Operators,fo13Page4RasterBounds,fo13Page4RasterSHA,exactFo13Page4Request} from './public-fo13-native-binding.mjs';
+import {bindFo13ProtectedTileGeometry,fo13NativeEdition,fo13CanonicalSource,fo13CanonicalTarget,fo13NativeScopes,fo13LineHashes,fo13OperatorGroups,fo13RasterSHA,fo13TargetParts,exactFo13NativeRequest,fo13ProtectedOverlap,fo13RasterBounds,sealFo13Source,sameFo13Source,fo13Page4Source,fo13Page4Target,fo13Page4Scope,fo13Page4Operators,fo13Page4RasterBounds,fo13Page4RasterSHA,exactFo13Page4Request,fo13ExteriorStrokeSHA,fo13ExteriorStrokeScope} from './public-fo13-native-binding.mjs';
 import {preparePublicTechnicalPhrasePage,publicTechnicalPhraseReading} from './public-technical-phrases.mjs';
 import {rasterBounds} from './pdf-image-bounds.mjs';
 import {boundedSourceSHA256 as textSHA} from './bounded-source-sha.mjs';
@@ -858,6 +858,8 @@ export async function readFo13NativeCandidateInputs({source,sourceSha,request,op
   const raw=await page.getTextContent();if(!live())return null;
   const list=await page.getOperatorList();
   if(!live()||textSHA(JSON.stringify(list.fnArray))!=='347b7f4c059d38a2bd7813df70ae91ffeb2a4795735c8f8d37de268530e5867a')return null;
+  const retainedStroke=list.fnArray[765]===OPS.constructPath&&list.argsArray[765]?.[0]===OPS.stroke&&textSHA(JSON.stringify(list.argsArray[765]))===fo13ExteriorStrokeSHA;
+
   const {section}=await extractNativePdfPageText({pg:page,raw,view:page.getViewport({scale:1}),p:5,OPS});if(!live())return null;
   const unit=section.units[8],row=request.rows[0],sections=Array.from({length:6},(_,i)=>({p:i+1}));sections[4]=section;
   const token=await preparePublicTechnicalPhrasePage({fileDigest:fo13NativeEdition,sections},section);if(!live())return null;
@@ -883,7 +885,7 @@ export async function readFo13NativeCandidateInputs({source,sourceSha,request,op
    const tile={box,original,localized:parts[i],placement:{x:p.x+.75,y:p.y,size:p.h},ink:style.ink,traits,inkExclusion},geometry=bindFo13ProtectedTileGeometry(tile,{edition:sourceSha,page:5});if(!geometry)return null;rows.push({...tile,fo13ProtectedTileGeometry:geometry});
   }
   if(!live())return null;
-  admitted={rows,rasters,sourceOnly:true,paintAuthority:false};
+  admitted={rows,rasters,sourceOnly:true,paintAuthority:false,retainedStroke};
   // Cleanup is an awaited boundary too. Never return a proof which went
   // stale when the owned PDF.js source task was destroyed.
   await task.destroy();task=null;
@@ -960,6 +962,7 @@ export function protectedRasterTransitionCounts(original,clean,final,rasters){
 // A new host-side, original-only omission proof. It returns no placement
 // authority: the independent source pixels and resource closure must still
 // agree with the actual visible host frame before it can be used.
+const fo13HostCleanProofs=new WeakMap();
 export async function prepareFo13HostCleanSource({source,request,open,OPS,signal,current}={}){
  const page=request?.pageNumber,profile=page===4?{valid:()=>exactFo13Page4Request(fo13NativeEdition,request,fo13NativeEdition),read:readFo13Page4CandidateInputs,operators:3,scopes:[fo13Page4Scope]}:page===5?{valid:()=>exactFo13NativeRequest(fo13NativeEdition,request),read:readFo13NativeCandidateInputs,operators:9,scopes:fo13NativeScopes}:null;
  const live=()=>!!profile&&!signal?.aborted&&typeof current==='function'&&current()&&profile.valid();
@@ -972,7 +975,33 @@ export async function prepareFo13HostCleanSource({source,request,open,OPS,signal
   const omitted=await prepareDisplayBoundPageOmission({source:sealed,sourceSha:fo13NativeEdition,open,OPS,pageNumber:page,displayRotation:0,targets});
   if(!live()||!sameFo13Source(source,sealed)||!omitted||omitted.binding.sourceSha!==fo13NativeEdition||omitted.binding.operators!==profile.operators||!same(omitted.binding.scopes,profile.scopes))return null;
   if(await hash(omitted.bytes)!==omitted.binding.sha||!live()||!sameFo13Source(source,sealed))return null;
+  if(page===5&&plan.retainedStroke===true)fo13HostCleanProofs.set(omitted,{sha:omitted.binding.sha,source:sealed});
   return omitted;
+ }catch{return null;}
+}
+
+// Current worker candidate may wrap its exact clean original in q/Q and
+// append only two owned image tiles and their invisible carrier commands.
+// Preserve the source stream byte for byte; a foreign vector change or
+// extra paint op cannot use the exterior reproduction route.
+export async function fo13ExteriorRetainedGraph({clean,candidate,source,current}={}){
+ const proof=clean&&fo13HostCleanProofs.get(clean),live=()=>!!proof&&typeof current==='function'&&current()===true&&sameFo13Source(source,proof.source);
+ try{
+  if(!live()||!reviewedFixedBytes(candidate)||await hash(clean.bytes)!==proof.sha||!live())return null;
+  const nextBytes=copyReviewedFixedBytes(candidate),old=await PDFDocument.load(clean.bytes,{updateMetadata:false,throwOnInvalidObject:true}),next=await PDFDocument.load(nextBytes,{updateMetadata:false,throwOnInvalidObject:true});
+  if(!live()||!equalReviewedFixedBytes(candidate,nextBytes)||!await sameFo13OriginalResourceSubset(next,5,'carrier')||!live())return null;
+  const streams=doc=>{const p=doc.getPage(4),v=p.node.get(PDFName.of('Contents')),refs=v instanceof PDFArray?v.asArray():[v];return refs.map(ref=>{const r=doc.context.lookup(ref);return r instanceof PDFRawStream?decodePDFRawStream(r).decode():null;});};
+  const a=streams(old),b=streams(next),str=v=>new TextDecoder('latin1').decode(v);
+  if(a.length!==1||b.length!==5||a.some(v=>!v)||b.some(v=>!v)||!equalReviewedFixedBytes(a[0],b[1])||str(b[0]).trim()!=='q'||str(b[2]).trim()!=='Q')return null;
+  const number='(-?(?:[0-9]+(?:\\.[0-9]+)?|\\.[0-9]+))',image=new RegExp('^q\\s+1 0 0 1 '+number+' '+number+' cm\\s+1 0 0 1 0 0 cm\\s+'+number+' 0 0 '+number+' 0 0 cm\\s+1 0 0 1 0 0 cm\\s+(/Image-\\d+) Do\\s+Q$','u');
+  const tokens=str(b[3]).trim().match(/q\s+[\s\S]*?\s+Q(?=\s|$)/gu);
+  if(tokens?.length!==2||tokens.join('\n')!==str(b[3]).trim())return null;
+  const aliases=new Set();
+  for(const [i,t] of tokens.entries()){const m=image.exec(t),scope=fo13NativeScopes[i];if(!m)return null;const [x,y,w,h]=m.slice(1,5).map(Number);if(![x,y,w,h].every(Number.isFinite)||w<=0||h<=0||x!==scope[0]||y!==scope[1]||x+w>scope[2]||y+h>scope[3]||aliases.has(m[5]))return null;aliases.add(m[5]);}
+  const carrier=str(b[4]).trim().split(/\n/u);
+  if(carrier.length!==2||carrier.some((line,i)=>!new RegExp('^q /LocalDisplayCjkAlpha'+i+' gs BT /LocalDisplayCjkText'+i+' [-0-9.]+ Tf 0 Tc 0 Tw 100 Tz 0 Tr 1 0 0 1 [-0-9.]+ [-0-9.]+ Tm <[0-9A-Fa-f]+> Tj ET Q$','u').test(line)))return null;
+  if(!live()||!equalReviewedFixedBytes(candidate,nextBytes))return null;
+  return Object.freeze({stroke:fo13ExteriorStrokeScope,current:()=>live()&&equalReviewedFixedBytes(candidate,nextBytes)});
  }catch{return null;}
 }
 const fo13VerifiedPrior=new WeakMap();
