@@ -135,8 +135,20 @@ test('same-edition recurring footer source can use another independently verifie
  const wrong=source.replace('Chamber','腔室');assert.equal(screenReading(source,wrong,ctx).state,'quality-screen');assert.equal(screenReading(source,source,ctx).state,'exact-printed-literal');assert.equal(printedLiteralPolicy(source,ctx).role,'verified-public-filename-footer');assert.equal((await renderText(source,new Map(),()=>assert.fail('no model for literal'),ctx)).text,source);
  assert.equal(verifiedPublicFilenameFooterLiteral('Open '+source,ctx),false);assert.equal(printedLiteralPolicy('Open '+source,ctx).approved,false);assert.equal(verifiedPublicFilenameFooterLiteral(source,{...ctx,nativeDocumentRef:null}),false);assert.equal(verifiedPublicFilenameFooterLiteral(source,{...ctx,documentDigest:'0'.repeat(64)}),false);
  assert.equal(verifiedPublicFilenameFooterLiteral(source,{...ctx,sourcePage:2}),false);
+ const {inspectOrdinaryVisualPage}=await import('../src/ordinary-visual-completion.mjs');
+ // Same retained original source and the actual unchanged filename shape
+ // from current rendered page. The existing fixture's private owner
+ // receipt is reused, without reparsing or rendering a different page.
+ const body={lines:ctx.nativePageLines.slice(),result:ctx.nativePageLines.slice()},image={lines:[],result:[]},frame={page:1,sourceSHA:m.rawSHA,current:()=>true,rows:[{rowId:i,source,translation:source,boxes:[[136,1130,335,1146]]}],layout:[],overflow:[]};
+ // Other untranslated / unplaced content remains held; only this exact
+ // current printed filename leaves the reading hold.
+ const without=inspectOrdinaryVisualPage({page:1,frame,body,image,nativeSection:s});assert.ok(without.evidence.bodyReadingHeld.includes(i));
+ const good=inspectOrdinaryVisualPage({page:1,frame,body,image,nativeSection:s,nativeDocumentRef:doc});assert.ok(!good.evidence.bodyReadingHeld.includes(i));assert.equal(good.complete,false);assert.ok(good.current());
+ assert.ok(inspectOrdinaryVisualPage({page:1,frame:{...frame,sourceSHA:'0'.repeat(64)},body,image,nativeSection:s,nativeDocumentRef:doc}).evidence.bodyReadingHeld.includes(i));
+ const changed={...body,result:body.result.map((v,n)=>n===i?wrong:v)},altered={...frame,rows:[{...frame.rows[0],translation:wrong}]};
+ assert.ok(inspectOrdinaryVisualPage({page:1,frame:altered,body:changed,image,nativeSection:s,nativeDocumentRef:doc}).evidence.bodyReadingHeld.includes(i));
  const other=s.units[3].boxes[0],oldX=other.x,oldY=other.y;other.x=b.x;other.y=b.y;assert.equal(verifiedPublicFilenameFooterLiteral(source,ctx),false,'foreign coincident source must hold');other.x=oldX;other.y=oldY;
- b.y+=1;assert.equal(verifiedPublicFilenameFooterLiteral(source,ctx),false);
+ b.y+=1;assert.equal(verifiedPublicFilenameFooterLiteral(source,ctx),false);assert.equal(good.current(),false);
 });
 
 test('quoted printed filename is one protected span, never an exemption for the enclosing instruction',async()=>{

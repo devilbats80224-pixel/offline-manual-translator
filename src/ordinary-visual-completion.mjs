@@ -193,10 +193,11 @@ export function ordinaryVisualBodyCoverage(rows,body,retainedGroups=[]){
  }
  return {matched,sourceSearch,retained:new Set([...retained].filter(i=>matched.get(i))),search:new Set([...matched].filter(([,row])=>row).map(([i])=>i))};
 }
-function ordinaryVisualBlockStatus(frame,body,image,nativeSection,terms=null,requiredOverride=()=>false,retainedGroups=[]){
+function ordinaryVisualBlockStatus(frame,body,image,nativeSection,terms=null,requiredOverride=()=>false,retainedGroups=[],nativeDocumentRef=null){
  const coverage=ordinaryVisualBodyCoverage(frame?.rows,body,retainedGroups),layout=Array.isArray(frame?.layout)?frame.layout:[],overflow=Array.isArray(frame?.overflow)?frame.overflow:[],bodyMissing=[],bodyPlaced=[],bodyUnknown=[],bodyReadingHeld=[],bodyRequiredReadingCorrections=[],imageMissing=[],imageUnknown=[],imageReadingHeld=[],imageRequiredReadingCorrections=[];
  const maintenance=Array.isArray(body?.lines)&&maintenanceContext(body.lines);
- const nativeRole=i=>({maintenanceContext:maintenance,nativePageLines:body?.lines,documentDigest:frame?.sourceSHA,sourcePage:frame?.page,sourceOrdinal:i,...(nativeSection&&Number.isSafeInteger(frame?.page)&&nativeSection.p===frame.page?{nativePageUnits:nativeSection.units,nativePageRotation:nativeSection.view?.rotation,nativePageView:nativeSection.view,nativeSectionRef:nativeSection}:{})});
+ const literalGuards=[];
+ const nativeRole=i=>({maintenanceContext:maintenance,nativePageLines:body?.lines,documentDigest:frame?.sourceSHA,sourcePage:frame?.page,sourceOrdinal:i,...(nativeSection&&Number.isSafeInteger(frame?.page)&&nativeSection.p===frame.page?{nativePageUnits:nativeSection.units,nativePageRotation:nativeSection.view?.rotation,nativePageView:nativeSection.view,nativeSectionRef:nativeSection,...(nativeDocumentRef?.fileDigest===frame.sourceSHA&&nativeDocumentRef.sections?.[frame.page-1]===nativeSection?{nativeDocumentRef}:{})}:{})});
  // A completed-result condition can straddle independently visible source
  // rows. Reuse the existing reviewed equipment UI relations, rather than
  // declaring one incomplete English fragment untranslated. Both actual
@@ -220,6 +221,15 @@ function ordinaryVisualBlockStatus(frame,body,image,nativeSection,terms=null,req
   if(typeof source!=='string'||typeof target!=='string'||!visualNorm(target))return true;
   if(role.nativeSectionRef&&currentNativeRaisedCelsiusLiteral(source,role.nativeSectionRef,role.sourceOrdinal,role.nativePageLines)===target)return false;
   if(Number.isSafeInteger(role.sourceOrdinal)&&body.lines[role.sourceOrdinal]===source&&body.result[role.sourceOrdinal]===target&&sourceBoundPublisherHardwareCaptionContinuation(body.lines,body.result,role.sourceOrdinal,ownerPresent))return false;
+  // A verified recurring native footer is a printed identifier, not a
+  // translatable phrase. Its proof needs the actual owning document in
+  // addition to the independently bound native page; a copied graph or
+  // a filename inside an instruction does not inherit the role.
+  if(Number.isSafeInteger(role.sourceOrdinal)&&/\.(?:docx?|pdf|pptx?|xlsx?)(?: [1-9][0-9]{0,3})?$/iu.test(source)&&printedLiteralPolicy(source,role).role==='verified-public-filename-footer'){
+   const i=role.sourceOrdinal;let live=true;
+   literalGuards.push(()=>{try{return live=live&&body.lines[i]===source&&printedLiteralPolicy(source,nativeRole(i)).role==='verified-public-filename-footer';}catch{return live=false;}});
+   return source!==target;
+  }
   if(visualNorm(source)===visualNorm(target)){
    if(!/[A-Za-z]/u.test(source))return false;
    if(source.trim()!==target.trim())return true;
@@ -326,16 +336,16 @@ function ordinaryVisualBlockStatus(frame,body,image,nativeSection,terms=null,req
   return layout.filter(x=>x.page===r.page&&x.source===r.source&&x.translation===r.translation&&x.state==='preview-only'&&x.previewOnly===true&&x.saveVerified===false&&String(x.kind).startsWith('native-ordinary-')).length===1;
  };
  const holds=overflow.filter(r=>!resolvedFragmentWhole(r)&&!resolvedNativeSaveOnly(r)&&(r.state!=='search-pending'||!pending(r.source,r.translation)));
- return {aligned:aligned(body)&&aligned(image),bodyMissing,bodyPlaced,bodyUnknown,bodyReadingHeld,bodyRequiredReadingCorrections,imageMissing,imageUnknown,imageReadingHeld,imageRequiredReadingCorrections,coverage,reviewHeld,holds};
+ return {literalGuards,aligned:aligned(body)&&aligned(image),bodyMissing,bodyPlaced,bodyUnknown,bodyReadingHeld,bodyRequiredReadingCorrections,imageMissing,imageUnknown,imageReadingHeld,imageRequiredReadingCorrections,coverage,reviewHeld,holds};
 }
 const completeVisualBlocks=b=>b.aligned&&!b.reviewHeld&&!b.holds.length&&!b.bodyMissing.length&&!b.bodyUnknown.length&&!b.bodyReadingHeld.length&&!b.imageMissing.length&&!b.imageUnknown.length&&!b.imageReadingHeld.length;
 // Visible completion is not approval or native Save. Search-only pending
 // requires the unique current visible record, not merely desired text.
-export function ordinaryVisualPageComplete(frame,body,image,nativeSection,terms=null){
+export function ordinaryVisualPageComplete(frame,body,image,nativeSection,terms=null,nativeDocumentRef=null){
  try{
   if(!frame||frame.partial===true||frame.current()!==true||!Array.isArray(frame.rows)||!Array.isArray(frame.overflow))return false;
   if(frame.archiveReceipt&&readVerifiedInstalledVisualArchive(frame.archiveReceipt,{page:frame.page,body,image})?.current())return true;
-  const b=ordinaryVisualBlockStatus(frame,body,image,nativeSection,terms);
+  const b=ordinaryVisualBlockStatus(frame,body,image,nativeSection,terms,undefined,[],nativeDocumentRef);
   return completeVisualBlocks(b);
  }catch{return false;}
 }
@@ -370,8 +380,8 @@ export function ordinaryVisualPartialEvidence(page,frame,edition,elapsedMs,stage
   return {page,elapsedMs:Number.isFinite(elapsedMs)?Math.max(0,Math.round(elapsedMs)):null,rendered:true,partial:true,assessment:'pending-final',sourceSHA:edition,pngSHA:frame.pngSHA,originalPNGSHA:frame.originalPNGSHA,width:w,height:h,capturedSearchRows:frame.rows.length,capturedLayoutRows:frame.layout.length,capturedOverflowRows:frame.overflow.length,stages:Array.isArray(stages)?stages.slice(0,48):[]};
  }catch{return null;}
 }
-export function ordinaryVisualPageEvidence(page,frame,body,image,elapsedMs,stages=[],retainedReading=[],nativeSection){
- return visualEvidenceFromBlocks(page,frame,body,image,elapsedMs,stages,retainedReading,ordinaryVisualBlockStatus(frame,body,image,nativeSection),nativeSection);
+export function ordinaryVisualPageEvidence(page,frame,body,image,elapsedMs,stages=[],retainedReading=[],nativeSection,nativeDocumentRef=null){
+ return visualEvidenceFromBlocks(page,frame,body,image,elapsedMs,stages,retainedReading,ordinaryVisualBlockStatus(frame,body,image,nativeSection,null,undefined,[],nativeDocumentRef),nativeSection);
 }
 
 // Page-local own-data seal, not a semantic/model/pixel re-validation. Fully
@@ -411,8 +421,9 @@ function captureVisualInspectionCurrent(page,frame,body,image){
 // observation (and keep their original frame/body/image/source identity).
 // No supplied "complete" flag or caller receipt participates in the result;
 // the ordinary status and genuine private archive path remain unchanged.
-export function inspectOrdinaryVisualPage({page,frame,body,image,nativeSection,elapsedMs,stages=[],retainedReading=[],terms=null,requiredOverride=()=>false,requiredWholeGroups=[]}={}){
- const required=Array.isArray(requiredWholeGroups)?requiredWholeGroups.filter(g=>g?.requiredWholeReading===true):[],retainedCurrent=Array.isArray(retainedReading)?retainedReading.filter(g=>isCurrentRetainedOrdinaryGroup(g,body)):[],seal=captureVisualInspectionCurrent(page,frame,body,image),current=()=>!!seal?.()&&required.every(g=>g.current()===true)&&retainedCurrent.every(g=>isCurrentRetainedOrdinaryGroup(g,body));
+export function inspectOrdinaryVisualPage({page,frame,body,image,nativeSection,nativeDocumentRef=null,elapsedMs,stages=[],retainedReading=[],terms=null,requiredOverride=()=>false,requiredWholeGroups=[]}={}){
+ let sourceRolesCurrent=()=>true;
+ const required=Array.isArray(requiredWholeGroups)?requiredWholeGroups.filter(g=>g?.requiredWholeReading===true):[],retainedCurrent=Array.isArray(retainedReading)?retainedReading.filter(g=>isCurrentRetainedOrdinaryGroup(g,body)):[],seal=captureVisualInspectionCurrent(page,frame,body,image),current=()=>!!seal?.()&&sourceRolesCurrent()&&required.every(g=>g.current()===true)&&retainedCurrent.every(g=>isCurrentRetainedOrdinaryGroup(g,body));
  try{
   if(frame?.archiveReceipt&&seal&&frame.partial!==true&&Array.isArray(frame.rows)&&Array.isArray(frame.overflow)){
    const archive=readVerifiedInstalledVisualArchive(frame.archiveReceipt,{page,body,image});
@@ -421,7 +432,8 @@ export function inspectOrdinaryVisualPage({page,frame,body,image,nativeSection,e
     return Object.freeze({evidence:{...archive.evidence,elapsedMs:Number.isFinite(elapsedMs)?Math.max(0,Math.round(elapsedMs)):null},complete:live(),current:live});
    }
   }
-  const blocks=ordinaryVisualBlockStatus(frame,body,image,nativeSection,terms,requiredOverride,retainedReading);
+  const blocks=ordinaryVisualBlockStatus(frame,body,image,nativeSection,terms,requiredOverride,retainedReading,nativeDocumentRef);
+  sourceRolesCurrent=()=>blocks.literalGuards.every(check=>check());
   // The real whole-caption association was already selected on this page.
   // A renderer that falls back to independently translated fragments must
   // not certify the duplicated or incomplete meaning as a complete page.
