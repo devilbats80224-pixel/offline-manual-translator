@@ -282,26 +282,21 @@ try{
   assert.deepEqual(reopenedStorage.rows,stored.rows,'repeat exact scoped context and phrase cannot create new durable rows');
   console.log(JSON.stringify({stage:'actual-family-context-and-generic-reopen',family:title,hits:2,contextualKey,genericKey,historySaved:true,freshCredit:false}));
  }
- // Reopen a full bank at the current existing backup envelope. The old 240
- // row subset must no longer report full.
+ // Reopen the exact 5,000 synthetic records together with every pinned
+ // historical source row. 5,000 is a fixture quantity, not a product cap.
  const rows=Array.from({length:5000},(_,i)=>({key:i.toString(16).padStart(64,'0'),translation:'已驗證的測試譯句。'}));
  await page.evaluate(replaceVettedAutomaticForCapacityTest,JSON.stringify({version:1,rows}));
  await countRows(page,5000);
  await loadLoopback(page,{reload:true});
- await page.waitForFunction(()=>document.querySelector('#memory-count').textContent.includes('自動句庫已滿'),null,{timeout:10000}).catch(async cause=>{
-  const rendered=await page.evaluate(()=>({
-   enabled:document.querySelector('#memory-enabled')?.checked??null,
-   ready:document.readyState,
-   status:document.querySelector('#memory-status')?.textContent??null,
-   count:document.querySelector('#memory-count')?.textContent??null
-  }));
-  let readTimer;
-  try{
-   const durable=await Promise.race([automaticRows(page).then(value=>value.length),
-    new Promise(resolve=>{readTimer=setTimeout(()=>resolve('read-timed-out'),3000);})]).catch(error=>error.name);
-   throw Error(JSON.stringify({phase:'capacity after reload',expectedDurableRows:5000,actualDurableRows:durable,rendered}),{cause});
-  }finally{clearTimeout(readTimer);}
- });
+ const expectedDurableRows=contextualSeedCount+rows.length;
+ await verifyContextualBackfillBoot(page,{fresh:true,extraRows:rows.length});
+ await countRows(page,expectedDurableRows);
+ const durable=await automaticRows(page),byKey=new Map(durable.map(r=>[r.key,r.translation]));
+ assert.equal(byKey.size,expectedDurableRows,'the actual combined durable bank must not be truncated or duplicate keys');
+ for(const r of rows)assert.equal(byKey.get(r.key),r.translation,'every independently injected fixture row persists unchanged');
+ const displayed=await page.locator('#memory-count').textContent();
+ assert.match(displayed,new RegExp(expectedDurableRows+' 筆自動驗過的句子','u'));assert.doesNotMatch(displayed,/自動句庫已滿/u);
+ console.log(JSON.stringify({stage:'capacity-after-reload',expectedDurableRows,actualDurableRows:durable.length,pinnedRows:contextualSeedCount,additionalRows:rows.length,allPreserved:true}));
  assert.equal(documentLoads,3,'only initial load, explicit second-tab persistence proof and final capacity reload use a full HTML load');
  assert.deepEqual(outside,[],'the opted-in local sentence storage must not even initiate an external request while disconnected');
  console.log('Two additional equipment scopes saved and reused independent fixtures; mixed page-four modules never borrowed a generic pair; both exact current contextual targets were stored independently.');

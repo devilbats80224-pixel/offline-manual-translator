@@ -3325,7 +3325,7 @@ $('pdf-compare-stage').addEventListener('pointerdown',e=>{
       if(b)recognizeRegion(b);
       else if(ev.type==='pointerup'&&!fullSopOffline){
         setRegionMode(true);
-        $('region-status').textContent='框選範圍太小。請稍微拉大，或放大預覽後再框選。原頁沒有更動。';
+        $('region-status').textContent='框選的長寬必須大於零。原頁沒有更動。';
       }
     };
     e.preventDefault();stage.setPointerCapture(pid);

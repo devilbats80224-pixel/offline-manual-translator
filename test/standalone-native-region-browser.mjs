@@ -160,10 +160,16 @@ try{
   const restored=await snap();
   assert.deepEqual(restored,await reference(false),'undo must exactly restore the full original screenshot');
  }
- await drag([.32,.29,.008,.018]);
- assert.equal(await stage.getAttribute('data-region-mask'),null);
- await expect(page.locator('#region-status')).toContainText('框選範圍太小');
- const tiny=await snap();assert.deepEqual(tiny,await reference(false));
+ // A genuine tiny positive selection remains a valid mask. The visual
+ // witness excludes compositor antialias boundaries; tiny interiors may
+ // have no individually provable pixel, but exterior and source custody
+ // must still hold. A truly zero-area gesture remains invalid.
+ await drag([.32,.29,.008,.018]);await expect(stage).toHaveAttribute('data-region-mask','true');
+ const tinyRegion=await stage.evaluate(e=>{const n=k=>parseFloat(e.style.getPropertyValue('--roi-'+k))/100;return [n('left'),n('top'),1-n('right'),1-n('bottom')];});
+ assert.ok(tinyRegion[2]>tinyRegion[0]&&tinyRegion[3]>tinyRegion[1]);const tinyBounds=await stage.boundingBox();assert.ok(Math.abs(tinyRegion[2]-tinyRegion[0]-.008)<=2/tinyBounds.width&&Math.abs(tinyRegion[3]-tinyRegion[1]-.018)<=2/tinyBounds.height,'gesture geometry agrees with the requested tiny region within actual compositor coordinate rounding');
+ const tinyCheck=await proof(await snap(),tinyRegion,await reference(false),await reference(true));assert.ok(tinyCheck.outside>0&&!tinyCheck.outsideMismatch&&!tinyCheck.insideMismatch,JSON.stringify(tinyCheck));assert.deepEqual(await canvasBytes(),sourceBytes);
+ checks.push({label:'tiny-positive',region:tinyRegion,...tinyCheck});await page.locator('#region-undo').click();assert.equal(await stage.getAttribute('data-region-mask'),null);assert.deepEqual(await snap(),await reference(false));
+ await drag([.32,.29,0,0]);assert.equal(await stage.getAttribute('data-region-mask'),null);await expect(page.locator('#region-status')).toContainText('框選的長寬必須大於零');assert.deepEqual(await snap(),await reference(false));
  assert.equal(workers.length,w0,'the visual mask does not start OCR or model');
  assert.equal(downloads,0,'a visual comparison does not create or modify exports');
  assert.deepEqual(requests,[]);assert.deepEqual(errors,[]);
