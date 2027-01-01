@@ -2,8 +2,23 @@
 // Source files are held only as in-memory File references until the exact
 // existing application attaches its handlers. SOP bridges retain the legacy
 // parser-ordered startup, because their initial handshake is external.
+// Browser reload semantics can revalidate a dynamically inserted script even
+// if an immutable HTTP asset is still cached. Fetch exactly the same build-
+// pinned public bytes in force-cache mode before executing them once. Browser
+// Subresource Integrity authenticates decoded bytes; no document is sent and
+// no additional persistent storage/cache copy is created.
+export async function exactHostedAppObjectURL(config,retry=false,env=globalThis){
+ const url=new env.URL(config.appURL,env.location.href),match=/^\/offline-manual-translator\/assets\/runtime\/([a-f0-9]{64})\.js$/u.exec(url.pathname);
+ const integrity=match&&'sha256-'+env.btoa(String.fromCharCode(...match[1].match(/../gu).map(x=>parseInt(x,16))));
+ if(url.origin!==env.location.origin||url.search||url.hash||!match||config.appIntegrity!==integrity)throw Error('公共程式資產識別不符');
+ if(typeof env.fetch!=='function'||typeof env.URL.createObjectURL!=='function'||typeof env.Request!=='function'||!('integrity' in env.Request.prototype))return null;
+ const response=await env.fetch(url.href,{method:'GET',credentials:'omit',redirect:'error',cache:retry?'reload':'force-cache',referrerPolicy:'no-referrer',integrity});
+ if(!response.ok||response.redirected||response.url!==url.href)throw Error('公共程式資產無法讀取');
+ const payload=await response.blob();if(!payload.size)throw Error('公共程式資產未完成');
+ return env.URL.createObjectURL(new env.Blob([payload],{type:'text/javascript'}));
+}
 export function hostedAppBootstrap(){
- const fn=function(){
+ const fn=function(exactHostedAppObjectURL){
   const appTemplate=document.getElementById('paperflow-hosted-app'),bootTemplate=document.getElementById('paperflow-hosted-boot');
   const exactScript=appTemplate.content.querySelector('script');
   const config={appURL:exactScript.getAttribute('src'),appIntegrity:exactScript.getAttribute('integrity'),appMarkup:appTemplate.innerHTML,bootMarkup:bootTemplate.innerHTML};
@@ -34,12 +49,13 @@ export function hostedAppBootstrap(){
   function start(){
    if(state==='ready'||hardFailure)return pending??Promise.resolve(state==='ready');
    if(pending)return pending;
-   state='loading';update('正在載入本機翻譯工具，已選取文件不會上傳。');
-   const script=document.createElement('script');script.src=config.appURL;script.integrity=config.appIntegrity;script.referrerPolicy='no-referrer';script.async=true;
+   const retrying=state==='retry';state='loading';update('正在載入本機翻譯工具，已選取文件不會上傳。');
+   const script=document.createElement('script');script.referrerPolicy='no-referrer';script.async=true;let objectURL=null;
+   const release=()=>{if(objectURL){URL.revokeObjectURL(objectURL);objectURL=null;}};
    const job=new Promise(resolve=>{
-    script.onerror=()=>{script.remove();state='retry';update('工具載入未完成。你可以重試，不需重新選取已保留的文件。',true);resolve(false);};
+    script.onerror=()=>{release();script.remove();state='retry';update('工具載入未完成。你可以重試，不需重新選取已保留的文件。',true);resolve(false);};
     script.onload=()=>{
-     if(root.dataset.paperflowAppReady!=='true'){
+     release();if(root.dataset.paperflowAppReady!=='true'){
       // A partially executed application is not safe to execute again:
       // keep the message visible, do not duplicate its listeners.
       hardFailure=true;state='failed';update('工具未能完成啟動。請重新整理網頁後再選取文件。');resolve(false);return;
@@ -49,7 +65,10 @@ export function hostedAppBootstrap(){
      if(files.length){const picker=document.getElementById('file');if(picker)fileEvent(picker,files);else missingFiles();}
      resolve(true);
     };
-    document.head.append(script);
+    void exactHostedAppObjectURL(config,retrying).then(src=>{
+     if(src){objectURL=src;script.src=src;}else{script.src=config.appURL;script.integrity=config.appIntegrity;}
+     document.head.append(script);
+    }).catch(()=>script.onerror());
    });
    pending=job;void job.finally(()=>{if(pending===job)pending=null;});return job;
   }
@@ -88,5 +107,5 @@ export function hostedAppBootstrap(){
   for(const [event,handler] of listeners)document.addEventListener(event,handler,true);
   root.dataset.paperflowHostedAppState='idle';
  };
- return '('+fn.toString()+')();';
+ return '('+fn.toString()+')('+exactHostedAppObjectURL.toString()+');';
 }
