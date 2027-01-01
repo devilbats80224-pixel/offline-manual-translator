@@ -65,7 +65,7 @@ export function ordinaryStyleScopeWitness(phase,detail){
 // Passive monotonic UI phase pairs for the existing ordinary owner route.
 // Only ordinal and closed phase survive; no document content is emitted.
 export const atomicOrdinaryAdmissionPhases=Object.freeze(['route-start','route-end','session-start','session-end'].map(r=>'ui-layout-atomic-ordinary-'+r));
-const atomicOrdinarySupplementBoundaries=Object.freeze(['source','scene','vacancy','selected-render','source-delta','target-plan','output-proof'].flatMap(kind=>['enter','end'].map(edge=>'whole-'+kind+'-'+edge)));
+const atomicOrdinarySupplementBoundaries=Object.freeze(['source','scene','vacancy','selected-render','source-delta','target-plan','target-occupancy','target-fit','target-mask','output-proof'].flatMap(kind=>['enter','end'].map(edge=>'whole-'+kind+'-'+edge)));
 const atomicSupplementPhaseSet=new Set(atomicOrdinarySupplementBoundaries);
 export function atomicOrdinarySupplementBoundaryPhase(stage){
  if(!atomicSupplementPhaseSet.has(stage))return null;

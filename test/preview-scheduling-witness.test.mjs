@@ -119,7 +119,7 @@ test('in-flight RIT atomic host proof stage and fixture earliest failure survive
 test('atomic ordinary supplementary owner stages carry only current ticket, ordinal and existing deep boundary',async()=>{
  const {atomicOrdinarySupplementBoundaryPhase,ordinaryOwnerTimingStages}=await import('../src/ordinary-source-stage-diagnostic.mjs');
  const {recordPreviewSchedulingConsole,previewSchedulingPhases}=await import('./preview-scheduling-witness.mjs');
- const stages=['whole-source-enter','whole-source-end','whole-scene-enter','whole-vacancy-enter','whole-selected-render-enter','whole-source-delta-enter','whole-target-plan-enter','whole-output-proof-end'];
+ const stages=['whole-source-enter','whole-source-end','whole-scene-enter','whole-vacancy-enter','whole-selected-render-enter','whole-source-delta-enter','whole-target-plan-enter','whole-target-occupancy-enter','whole-target-fit-enter','whole-target-mask-end','whole-output-proof-end'];
  const phases=stages.map(atomicOrdinarySupplementBoundaryPhase),outside=[];
  assert.ok(phases.every(p=>ordinaryOwnerTimingStages.includes(p)&&previewSchedulingPhases.includes(p)));
  for(const phase of phases)assert.equal(recordPreviewSchedulingConsole(outside,'paperflow-qa-preview-phase:'+JSON.stringify({page:7,ticket:2,phase,at:1,timingOwner:{ordinal:9}})),true);

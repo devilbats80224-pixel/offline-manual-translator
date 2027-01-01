@@ -196,3 +196,17 @@ test('Foamtec06 p4 complete three-source-line owner allows measured multi-line g
  for(let y=0;y<height;y++)for(let x=0;x<width;x++)if(blocked(x,y)){const k=(y*width+x)*4;assert.deepEqual(displaced.pixels.slice(k,k+4),host.slice(k,k+4));assert.equal(displaced.targetProof.ink[k/4],0);}
  assert.equal(reflowOrdinaryLocalTarget({...args,blocked:()=>true}),null);
 });
+
+test('synchronous complete-group target fit retains exact native proof at boundaries without reconstructing it for every candidate line',async()=>{
+ const {runCurrentOrdinaryTargetPlan}=await import('../src/ordinary-recovered-group-preview.mjs');
+ const width=240,height=90,original=blank(width,height),clean=original.slice(),host=clean.slice(),target='舊版流程：使用 Scotch-Brite™ 與去離子水，作業時間超過 4 小時。',supports=[[5,4,235,26],[5,34,224,51]];
+ for(let x=3;x<236;x++)for(const y of [26,27]){const k=(y*width+x)*4;for(const v of [original,clean,host])v.set([0,0,0,255],k);}
+ const args={target,supports,width,height,sourceOriginal:original,clean,clearedHost:host,baseStyle:style,nominalSize:16,selectedAuthoredBacking:true,includeTargetProof:true,blocked:(x,y)=>y===26||y===27,createCanvas,fontFamily:'"Noto Sans CJK TC",sans-serif'};
+ let previousFull=0;const old=reflowOrdinaryLocalTarget({...args,current:()=>{previousFull++;return true;}});assert.ok(old?.targetProof);assert.ok(previousFull>2);assert.equal(typeof runCurrentOrdinaryTargetPlan,'function');
+ let full=0,cheap=0;const stages=[],p=runCurrentOrdinaryTargetPlan({live:()=>{full++;return true;},cheap:()=>{cheap++;return true;},plan:current=>reflowOrdinaryLocalTarget({...args,current,onBoundary:phase=>stages.push(phase)})});
+ assert.ok(p?.targetProof);assert.equal(full,2);assert.equal(cheap,previousFull);assert.deepEqual(p.pixels,old.pixels);assert.deepEqual(p.lines,old.lines);assert.deepEqual(stages,['local-occupancy-enter','local-occupancy-end','local-plan-enter','local-plan-end','local-mask-enter','local-mask-end']);
+ console.info(JSON.stringify({previousFullSourceChecks:previousFull,currentFullSourceChecks:full,currentLocalChecks:cheap,pixelsSame:true}));
+ let changed=false;assert.equal(runCurrentOrdinaryTargetPlan({live:()=>!changed,cheap:()=>true,plan:current=>reflowOrdinaryLocalTarget({...args,current,onBoundary:p=>{if(p==='local-plan-end')changed=true;}})}),null);
+ let ownerCurrent=true;assert.equal(runCurrentOrdinaryTargetPlan({live:()=>ownerCurrent,cheap:()=>ownerCurrent,plan:current=>reflowOrdinaryLocalTarget({...args,current,onBoundary:p=>{if(p==='local-plan-enter')ownerCurrent=false;}})}),null);
+ assert.equal(runCurrentOrdinaryTargetPlan({live:()=>false,cheap:()=>true,plan:()=>{assert.fail('stale exact source must not plan');}}),null);
+});

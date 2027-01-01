@@ -28,6 +28,14 @@ const overlap=(a,b)=>a[0]<b[2]&&b[0]<a[2]&&a[1]<b[3]&&b[1]<a[3];
 const union=a=>[Math.min(...a.map(q=>q[0])),Math.min(...a.map(q=>q[1])),Math.max(...a.map(q=>q[2])),Math.max(...a.map(q=>q[3]))];
 const white=(a,k)=>a[k]===255&&a[k+1]===255&&a[k+2]===255&&a[k+3]===255;
 const font='"PingFang TC","Microsoft JhengHei","Noto Sans CJK TC",sans-serif';
+// Local target measurement is synchronous and works only on sealed source
+// and host crops. Preserve the exact full native source proof before/after
+// it; avoid reconstructing the same graph at every candidate line.
+export function runCurrentOrdinaryTargetPlan({live,cheap,plan}={}){
+ try{if(typeof live!=='function'||typeof cheap!=='function'||typeof plan!=='function'||live()!==true)return null;
+  const result=plan(cheap);return live()===true?result:null;
+ }catch{return null;}
+}
 export async function prepareOrdinaryRecoveredGroupPreview(args={}){return prepareMeasuredWholeGroup(args,false);}
 export async function prepareOrdinaryCompleteSupplementPreview(args={}){return prepareMeasuredWholeGroup(args,true);}
 async function prepareMeasuredWholeGroup({doc,section,ordinal,body,ordinals,target,terms,preparedReading=null,source,edition,sourceSession,OPS,viewport,before,host,protectedBoxes=[],createCanvas,current,onStage,onBoundary}={},supplement=false){
@@ -126,6 +134,7 @@ async function prepareMeasuredWholeGroup({doc,section,ordinal,body,ordinals,targ
   boundary('whole-source-delta-end');
   if(!removed)return hold('empty');note('selected-clean-current');
   boundary('whole-target-plan-enter');
+  const targetBoundary=stage=>{const phase={'local-occupancy-enter':'whole-target-occupancy-enter','local-occupancy-end':'whole-target-occupancy-end','local-plan-enter':'whole-target-fit-enter','local-plan-end':'whole-target-fit-end','local-mask-enter':'whole-target-mask-enter','local-mask-end':'whole-target-mask-end'}[stage];if(phase)boundary(phase);};
   let plan,members,counts,output,inkAt,naturalTarget;
   if(supplement&&!proof.distinctTargetLines){
    // Whole ordinary groups share the same actual-ink reflow path as
@@ -146,12 +155,12 @@ async function prepareMeasuredWholeGroup({doc,section,ordinal,body,ordinals,targ
    // permission to overwrite a foreign pixel.
    const exactClean=new Uint8ClampedArray(original.data);
    for(let k=0;k<base.length;k+=4)if(!pixelSame(base,prior.data,k))exactClean.set(base.subarray(k,k+4),k);
-   const natural=(proof.backdropSegments?reflowOrdinaryMixedBackdropTarget:reflowOrdinaryLocalTarget)({segments:proof.backdropSegments,target:proof.target,supports:localScopes,width:w,height:h,sourceOriginal:original.data,
+   const natural=runCurrentOrdinaryTargetPlan({live,cheap,plan:current=>(proof.backdropSegments?reflowOrdinaryMixedBackdropTarget:reflowOrdinaryLocalTarget)({segments:proof.backdropSegments,target:proof.target,supports:localScopes,width:w,height:h,sourceOriginal:original.data,
     clean:exactClean,clearedHost:base,baseStyle:proof.stylePlan.baseStyle,styles,
     nominalSize:Math.min(...proof.rows.map(r=>r.h))*viewport.scale,selectedAuthoredBacking:true,allowAuthoredColorVacancy:true,protectedVector:(x,y)=>vector.some(q=>contains(q,L+x,T+y)),
-    blocked:targetBlocked,current:live,createCanvas:(W,H)=>{if(W!==w||H!==h)throw Error('canvas size');return make();},
-    fontFamily:font,includeTargetProof:true});
-   if(!natural?.targetProof||natural.lines.join('')!==proof.target||!live())return hold('natural-fit');
+    blocked:targetBlocked,current,onBoundary:targetBoundary,createCanvas:(W,H)=>{if(W!==w||H!==h)throw Error('canvas size');return make();},
+    fontFamily:font,includeTargetProof:true})});
+   if(!natural?.targetProof||natural.lines.join('')!==proof.target)return hold('natural-fit');
    const p=natural.targetProof.plan,scale=viewport.scale;
    // Preserve the existing PDF-point plan/row interface. Ink ownership
    // comes from actual measured and drawn alpha, not guessed line boxes.
@@ -189,7 +198,7 @@ async function prepareMeasuredWholeGroup({doc,section,ordinal,body,ordinals,targ
    const vector=native.filter(r=>r.kind==='vector').map(r=>project(r.scope));
    const exactClean=new Uint8ClampedArray(original.data);
    for(let k=0;k<base.length;k+=4)if(!eq(base.subarray(k,k+4),prior.data.subarray(k,k+4)))exactClean.set(base.subarray(k,k+4),k);
-   const natural=reflowOrdinaryLocalTarget({target:proof.target,supports:localScopes,width:w,height:h,sourceOriginal:original.data,clean:exactClean,clearedHost:base,baseStyle:proof.stylePlan.baseStyle,styles:proof.stylePlan.styles,nominalSize:Math.min(...proof.rows.map(r=>r.h))*viewport.scale,selectedAuthoredBacking:true,allowAuthoredColorVacancy:true,protectedVector:(x,y)=>vector.some(q=>contains(q,L+x,T+y)),blocked:(x,y)=>{const px=L+x,py=T+y,k=(y*w+x)*4;return blocked(px,py)||!eq(prior.data.subarray(k,k+4),original.data.subarray(k,k+4));},current:live,createCanvas:(W,H)=>{if(W!==w||H!==h)throw Error('canvas size');return make();},fontFamily:font,includeTargetProof:true});
+   const natural=runCurrentOrdinaryTargetPlan({live,cheap,plan:current=>reflowOrdinaryLocalTarget({target:proof.target,supports:localScopes,width:w,height:h,sourceOriginal:original.data,clean:exactClean,clearedHost:base,baseStyle:proof.stylePlan.baseStyle,styles:proof.stylePlan.styles,nominalSize:Math.min(...proof.rows.map(r=>r.h))*viewport.scale,selectedAuthoredBacking:true,allowAuthoredColorVacancy:true,protectedVector:(x,y)=>vector.some(q=>contains(q,L+x,T+y)),blocked:(x,y)=>{const px=L+x,py=T+y,k=(y*w+x)*4;return blocked(px,py)||!eq(prior.data.subarray(k,k+4),original.data.subarray(k,k+4));},current,onBoundary:targetBoundary,createCanvas:(W,H)=>{if(W!==w||H!==h)throw Error('canvas size');return make();},fontFamily:font,includeTargetProof:true})});
    if(!natural?.targetProof||natural.lines.join('')!==proof.target)return hold('natural-fit');
    naturalTarget=natural;
    const p=natural.targetProof.plan,scale=viewport.scale;

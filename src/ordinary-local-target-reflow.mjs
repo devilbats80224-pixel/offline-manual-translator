@@ -77,7 +77,8 @@ export function ordinaryLocalVacantArea({area,sourceScopes,viewport,before,host,
 // Existing paragraph planner works in y-up coordinates. It measures real
 // glyph metrics once per style/size and changes line count as needed,
 // before any actual target paint happens.
-export function reflowOrdinaryLocalTarget({target,supports,width:w,height:h,sourceOriginal,clean,clearedHost,baseStyle,styles=[],nominalSize,blocked=()=>false,current,createCanvas,fontFamily,selectedAuthoredBacking=false,allowAuthoredColorVacancy=false,protectedVector=()=>false,startY=null,minimumSize=null,includeTargetProof=false,requiredBackdrop=null,onHold=null}={}){
+export function reflowOrdinaryLocalTarget({target,supports,width:w,height:h,sourceOriginal,clean,clearedHost,baseStyle,styles=[],nominalSize,blocked=()=>false,current,createCanvas,fontFamily,selectedAuthoredBacking=false,allowAuthoredColorVacancy=false,protectedVector=()=>false,startY=null,minimumSize=null,includeTargetProof=false,requiredBackdrop=null,onHold=null,onBoundary=null}={}){
+ const boundary=stage=>{ordinarySourceStage(stage);try{onBoundary?.(stage);}catch{}};
  const diagnostic=requiredBackdrop!==null&&Object.getOwnPropertyDescriptor(globalThis,'__paperflowSourceStageDiagnostics')?.value===true;
  let writableCount=0,blockedCount=0,measuredCount=0;
  const note=reason=>{if(reason!=='complete'){try{onHold?.(reason);}catch{}}if(diagnostic)ordinaryMixedFitDiagnostic({segment:requiredBackdrop===16777215?'white':requiredBackdrop===16776960?'yellow':'other',reason,supports:supports?.length??0,sourceWritable:writableCount,blocked:blockedCount,measured:measuredCount});};
@@ -105,7 +106,7 @@ export function reflowOrdinaryLocalTarget({target,supports,width:w,height:h,sour
   // delta inside a selected SHOW is already independently authenticated.
   const vectorWritable=(x,y,k)=>!protectedVector(x,y)||(backgroundAt(clean,k,backdrop)&&backgroundAt(clearedHost,k,backdrop)&&(originalVacant(k)||selectedAuthoredBacking&&owned(x,y)));
   const targetWritable=(x,y,k)=>!blocked(x,y)&&vectorWritable(x,y,k)&&(requiredBackdrop===null||backgroundAt(clean,k,backdrop)&&backgroundAt(clearedHost,k,backdrop))&&(backgroundAt(clean,k,backdrop)&&backgroundAt(clearedHost,k,backdrop)&&(backdrop===16777215||originalVacant(k))||selectedAuthoredBacking&&owned(x,y)&&clean[k+3]===255&&clearedHost[k+3]===255&&(samePixel(clean,clearedHost,k)||samePixel(sourceOriginal,clearedHost,k)));
-  ordinarySourceStage('local-occupancy-enter');
+  boundary('local-occupancy-enter');
   const stride=w+1,free=new Uint32Array(stride*(h+1)),originalFree=new Uint32Array(free.length);
   let sourceWritable=false;
   for(let y=0;y<h;y++){let row=0,originalRow=0;for(let x=0;x<w;x++){
@@ -118,7 +119,7 @@ export function reflowOrdinaryLocalTarget({target,supports,width:w,height:h,sour
   // its own authored support is writable. Authentic selected backing can
   // admit that support; a foreign/occluded source cannot simply shrink into
   // an unrelated corner. Contiguous expansion remains available afterward.
-  ordinarySourceStage('local-occupancy-end');
+  boundary('local-occupancy-end');
   if(!sourceWritable){note('source-vacancy');return null;}
   const actualVacant=(q,original=false)=>{
    const [l,t,r,b]=down(q);if(l<1||t<1||r>w-1||b>h-1||l>=r||t>=b)return false;
@@ -153,7 +154,7 @@ export function reflowOrdinaryLocalTarget({target,supports,width:w,height:h,sour
   if(!g||maskCanvas.width!==w||maskCanvas.height!==h){note('canvas');return null;}
   const font=(size,style)=>(style.italic?'italic ':'')+(style.bold?'bold ':'')+size+'px '+fontFamily;
   const measure=(text,size,style)=>{g.font=font(size,style);const m=g.measureText(text);return {width:m.width,left:m.actualBoundingBoxLeft,right:m.actualBoundingBoxRight,ascent:m.actualBoundingBoxAscent,descent:m.actualBoundingBoxDescent};};
-  ordinarySourceStage('local-plan-enter');
+  boundary('local-plan-enter');
   const fit=sourceScopes=>planAdaptivePdfParagraph({target,sourceScopes:sourceScopes.map(up),page,area:[1,1,w-1,h-1],nominalSize,minSize:finite(minimumSize)?Math.min(nominalSize,minimumSize):Math.min(nominalSize,8),maxCharsPerLine:target.length,measure,baseStyle,styles,isVacant:q=>actualVacant(q,true),targetInkVacant:q=>actualVacant(q),targetInkLeft:selectedAuthoredBacking?targetInkLeft:null,current,memoizedMeasurement:true,ordinaryActualInkVacancy:selectedAuthoredBacking,ordinaryStartTop:finite(startY)?h-startY:null});
   let plan=fit(supports),measured=null;
   const measuredSafeRectangles=()=>{
@@ -185,7 +186,7 @@ export function reflowOrdinaryLocalTarget({target,supports,width:w,height:h,sour
   // The existing target mask still checks every pixel against original,
   // clean, current host and protected geometry.
   if(!plan&&(requiredBackdrop!==null||selectedAuthoredBacking)&&current()){const safe=measuredSafeRectangles();if(safe.length&&current())plan=fit(safe);}
-  ordinarySourceStage('local-plan-end');
+  boundary('local-plan-end');
   if(!plan?.complete||plan.lines.map(l=>l.text).join('')!==target||!current()){note('plan');return null;}
   const runs=plan.lines.flatMap(l=>l.runs.map(r=>({r,x:l.x+r.advance,y:h-l.y,size:l.size}))),colors=[...new Set(runs.filter(q=>q.r.text.trim()).map(q=>q.r.ink))],out=clearedHost.slice();
   if(!colors.length){note('ink-role');return null;}
@@ -196,7 +197,7 @@ export function reflowOrdinaryLocalTarget({target,supports,width:w,height:h,sour
   // each exact color role once; its actual alpha is then composited using
   // the authoritative RGB. This avoids reverse-engineering platform RGB
   // quantization or comparing target pixels with a prior renderer.
-  ordinarySourceStage('local-mask-enter');
+  boundary('local-mask-enter');
   for(const ink of colors){
    const rgb=ink.match(/^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/iu)?.slice(1).map(x=>parseInt(x,16));
    if(!rgb||!rgb.some(v=>v<255)||!current()){note('ink-role');return null;}
@@ -275,7 +276,7 @@ export function reflowOrdinaryLocalTarget({target,supports,width:w,height:h,sour
    for(let i=0;i<mixedMasks.length;i+=3){const k=mixedMasks[i]+(dy*w+dx)*4;writeInk(k,mixedMasks[i+1],mixedMasks[i+2]);}
    x0+=dx;x1+=dx;y0+=dy;y1+=dy;
   }
-  ordinarySourceStage('local-mask-end');
+  boundary('local-mask-end');
   note(count>=8&&current()?'complete':'empty-run');
   return count>=8&&current()?{pixels:out,count,box:[x0,y0,x1,y1],lines:plan.lines.map(l=>l.text),size:plan.size,sourceLineCount:plan.sourceLineCount,targetLineCount:plan.targetLineCount,...(inkCoverage?{targetProof:{plan,ink:inkCoverage}}:{})}:null;
  }catch{note('exception');return null;}
