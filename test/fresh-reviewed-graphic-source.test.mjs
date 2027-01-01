@@ -38,8 +38,8 @@ test('actual scan range selects source-only fresh route before stale saved OCR; 
  const scan=new Function(...Object.keys(env),app.slice(from,to)+'return scanImageRange;')(...Object.values(env)),controller=new AbortController(),done=Promise.withResolvers();
  const prefetch=prefetchImagePages(async emit=>{try{await scan(job,1,1,emit,()=>false,{signal:controller.signal});}finally{controller.abort();done.resolve();}},{owner:job});
  try{await done.promise;const data=await prefetch.take(1);assert.ok(data?.freshSourceReading?.current());assert.equal(data.savedSection,undefined);assert.equal(scans,0);
- const proof=data.freshSourceReading,coverage=imageCoverage(x.doc,1,proof.section,[]);assert.equal(coverage.length,11);assert.ok(coverage.every(r=>r.ownerBound===true&&r.placement==='reading-only'));const count=uploadCoverage(x.doc,[],[proof.section]);assert.equal(count.imageOwnerBound,11);assert.ok(count.graphicReadingReviewedPages.includes(1));assert.equal(count.visualAccepted,false);
- epoch++;assert.equal(proof.current(),false);assert.equal(imageCoverage(x.doc,1,proof.section,[]),null);
+ const proof=data.freshSourceReading,coverage=imageCoverage(x.doc,1,proof.section,env.coverageRevision());assert.equal(coverage.length,11);assert.ok(coverage.every(r=>r.ownerBound===true&&r.placement==='reading-only'));assert.equal(imageCoverage(x.doc,1,proof.section,['foreign']),null);const count=uploadCoverage(x.doc,[],[proof.section],{revision:env.coverageRevision()});assert.equal(count.imageOwnerBound,11);assert.ok(count.graphicReadingReviewedPages.includes(1));assert.equal(count.visualAccepted,false);
+ epoch++;assert.equal(proof.current(),false);assert.equal(imageCoverage(x.doc,1,proof.section,env.coverageRevision()),null);
  }finally{await prefetch.close();}
 });
 test('fresh measured package notes fit actual available adjacent geometry and reject occupied exterior',async()=>{

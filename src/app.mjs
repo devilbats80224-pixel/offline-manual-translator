@@ -7284,7 +7284,7 @@ async function scanImageRange(job,first,last,consume,shouldStop,ocr,lane=0,force
   if(stopped()||forceFresh||reviewedNativeOcrPage(job,i)||isPublicTechnicalImagePage(job,i)||bulkClaimAt(job,i).length||!knownReadingCurrent()||!job.doc.graphicInventoryAt?.(i)||!hasFreshReviewedGraphicSourcePage(job.doc.fileDigest,i))return null;
   if(!freshReadMemo.has(i)){
    const terms=termsFor(job),fence=bulkSourceFence(job,i,terms);
-   freshReadMemo.set(i,readFreshReviewedGraphicSource({doc:job.doc,page:i,bytes:job.file.size,current:()=>knownReadingCurrent()&&fence.current(),overridden:source=>fence.overridden({source})||reviewedMemoryOverridePresent(activePrivateEntriesFor(job),memoryScopeFor(job),fileCorrectionScope(scopeFor(job),job.doc.fileDigest),source)}));
+   freshReadMemo.set(i,readFreshReviewedGraphicSource({doc:job.doc,page:i,bytes:job.file.size,revision:knownReadingRevision,current:()=>knownReadingCurrent()&&fence.current(),overridden:source=>fence.overridden({source})||reviewedMemoryOverridePresent(activePrivateEntriesFor(job),memoryScopeFor(job),fileCorrectionScope(scopeFor(job),job.doc.fileDigest),source)}));
   }
   const proof=freshReadMemo.get(i);return proof?.current()?proof:null;
  };
@@ -7381,7 +7381,7 @@ async function translateImages(j,prefetch=null,{focusPage=0,focusBody=null,bodyI
         if(confirmationCurrent&&(data.savedSection||reviewedNativeOcrPage(j,index)||isPublicTechnicalImagePage(j,index)||bulkClaimAt(j,index).length||graphicSourceUnknownAt(j.doc.fileDigest,index)))throw Error('原始圖字辨識範圍或用語已變動，請重新辨識。');
         const reviewedRevisit=!focus&&index<start&&reviewedNativeOcrPage(j,index);
         if(data.freshSourceReading){
-         const f=data.freshSourceReading,section=f.section,proof=readFreshReviewedGraphicSourceCoverage(section,{doc:j.doc,page:index});
+         const f=data.freshSourceReading,section=f.section,proof=readFreshReviewedGraphicSourceCoverage(section,{doc:j.doc,page:index,revision:coverageRevision(j)});
          if(focus||reviewedRevisit||!f.current()||!proof?.current())throw Error('原始圖字來源已變動。');
          for(const [ordinal,row]of proof.rows.entries()){const state=row.literal?'exact-printed-literal':screenReading(row.source,row.target,{unresolved:false}).state;noteImmediateSemanticComparison(j,{kind:'image',page:index,ordinal,source:row.source,target:row.target,state,unresolved:false,ownerBound:true});}
          store(index,section,null,()=>!stopped()&&f.current()&&proof.current());return;

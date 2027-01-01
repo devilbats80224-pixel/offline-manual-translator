@@ -20,9 +20,11 @@ const legacyRole='exact-existing-wordmark-reading',newRole='original-visible-gra
 const protectedRoles=new Set(['source-photo-preserve-original','original-camera-date-literal-preserve','verified-no-independent-readable-text','equipment-photo-printed-identifiers-and-distant-unreadable-marks-preserve']);
 const noAuthority=e=>e?.sourceOnly===true&&e.semanticApproved===false&&e.automaticStore===false&&e.paintAuthority===false&&e.saveAuthority===false;
 const noteSection=(page,count,rows)=>({label:`PDF 第 ${page} 頁 · 圖片辨識`,lines:rows.length?rows.map(r=>r.source):['本頁無可確認的圖中文字。'],result:rows.length?rows.map(r=>r.target):['已核對原照片可辨內容，保留原圖。'],unresolved:(rows.length?rows:[{}]).map(()=>false),review:false,caution:false,imageReview:{images:count,labels:rows.length,uncertain:0,untranslated:0,unplaced:rows.filter(r=>r.source!==r.target).length,graphicSourceUnknown:0}});
-export function readFreshReviewedGraphicSource({doc,page,bytes,current,overridden}={}){
+export function readFreshReviewedGraphicSource({doc,page,bytes,current,overridden,revision=null}={}){
  try{
   if(!doc||typeof current!=='function'||typeof overridden!=='function'||current()!==true||!Number.isSafeInteger(page)||page<1||!sha(doc.fileDigest)||!Number.isSafeInteger(bytes)||bytes<1)return null;
+  const revisionPin=Array.isArray(revision)?Object.freeze(revision.slice()):null;
+  if(revision!==null&&!revisionPin)return null;
   const edition=doc.fileDigest,sections=doc.sections,native=sections?.[page-1],inventory=doc.graphicInventoryAt?.(page),origin=verifiedCanonicalPublicSourceOrigin(edition,bytes,sections?.length);
   if(!origin||native?.p!==page||native.view?.rotation!==0||!inventory||inventory.annotation!==false||inventory.annotationUnknown!==false||inventory.unboundRaster!==false)return null;
   const stable=()=>current()===true&&doc.fileDigest===edition&&doc.sections===sections&&sections[page-1]===native&&doc.graphicInventoryAt(page)===inventory;
@@ -35,7 +37,7 @@ export function readFreshReviewedGraphicSource({doc,page,bytes,current,overridde
    let section=noteSection(page,photo.reviewedCount,rows);
    section=correctReviewedCameraLiteralReading(section,photo)??section;
    const stamp=JSON.stringify(section);let valid=true;const live=()=>{try{return valid=valid&&stable()&&photo.current()&&JSON.stringify(section)===stamp&&rows.every(r=>!overridden(r.source));}catch{return valid=false;}};
-   if(!live())return null;sourceNotes.set(section,{doc,page,edition,groups:Object.freeze([]),rows:Object.freeze(rows.map(r=>Object.freeze({...r,literal:true}))),reviewedCount:photo.reviewedCount,live});
+   if(!live())return null;sourceNotes.set(section,{doc,page,edition,revisionPin,groups:Object.freeze([]),rows:Object.freeze(rows.map(r=>Object.freeze({...r,literal:true}))),reviewedCount:photo.reviewedCount,live});
    return Object.freeze({section,current:live,sourceOnly:true,paintAuthority:false,saveAuthority:false,automaticStore:false});
   }
   // Independently inspected original visible rows. The source evidence
@@ -67,7 +69,7 @@ export function readFreshReviewedGraphicSource({doc,page,bytes,current,overridde
   // current original-artwork verifier. The wordmark stays in its existing
   // independently verified wordmark renderer.
   const groups=visible.map(({o})=>Object.freeze({operatorIndex:o.operatorIndex,width:o.width,height:o.height,anchor:Object.freeze(o.box.slice()),ref:o.ref,assetSHA:o.rgbaSHA,rawAssetSHA:o.rawAssetSHA??o.rawSHA,rows:Object.freeze(rows.filter(r=>r.owner===o&&!adjacentWordmarkRows.some(w=>w.source===r.source&&w.translation===r.target)).map(r=>Object.freeze({source:r.source,translation:r.target,ink:'#141414'})))})).filter(g=>g.rows.length);
-  sourceNotes.set(section,{doc,page,edition,groups:Object.freeze(groups),rows:Object.freeze(rows.map(r=>Object.freeze({source:r.source,target:r.target,literal:false}))),reviewedCount:owners.length,live});
+  sourceNotes.set(section,{doc,page,edition,revisionPin,groups:Object.freeze(groups),rows:Object.freeze(rows.map(r=>Object.freeze({source:r.source,target:r.target,literal:false}))),reviewedCount:owners.length,live});
   return Object.freeze({section,current:live,sourceOnly:true,paintAuthority:false,saveAuthority:false,automaticStore:false});
  }catch{return null;}
 }
@@ -75,6 +77,6 @@ export function readFreshReviewedGraphicNotes(section,{doc,page}={}){
  try{const r=sourceNotes.get(section);return r&&r.doc===doc&&r.page===page&&r.live()?Object.freeze({edition:r.edition,groups:r.groups,current:r.live,sourceOnly:true,paintAuthority:false,saveAuthority:false}):null;}catch{return null;}
 }
 
-export function readFreshReviewedGraphicSourceCoverage(section,{doc,page}={}){
- try{const r=sourceNotes.get(section);return r&&r.doc===doc&&r.page===page&&r.live()?Object.freeze({page,reviewedCount:r.reviewedCount,rows:r.rows,current:r.live,sourceOnly:true,paintAuthority:false,saveAuthority:false,automaticStore:false}):null;}catch{return null;}
+export function readFreshReviewedGraphicSourceCoverage(section,{doc,page,revision}={}){
+ try{const r=sourceNotes.get(section);return r&&r.doc===doc&&r.page===page&&r.revisionPin&&Array.isArray(revision)&&r.revisionPin.length===revision.length&&r.revisionPin.every((v,i)=>Object.is(v,revision[i]))&&r.live()?Object.freeze({page,reviewedCount:r.reviewedCount,rows:r.rows,current:r.live,sourceOnly:true,paintAuthority:false,saveAuthority:false,automaticStore:false}):null;}catch{return null;}
 }

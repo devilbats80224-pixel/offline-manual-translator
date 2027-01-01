@@ -520,7 +520,7 @@ export function recordImageCoverage(doc,page,section,observations,{context,revis
  return true;
 }
 function readImageCoverage(doc,page,section,revision,memo){
- const fresh=readFreshReviewedGraphicSourceCoverage(section,{doc,page});
+ const fresh=readFreshReviewedGraphicSourceCoverage(section,{doc,page,revision});
  if(fresh?.current())return fresh.rows.map((r,ordinal)=>({edition:doc.fileDigest,page,ordinal,...(r.literal?{state:'exact-printed-literal',issues:[]}:screenReading(r.source,r.target,{unresolved:false})),placement:r.literal?'retained-reference':'reading-only',ownerBound:true,sourceOwnerKind:'raster',sourceOwnerReason:'raster-current',placementReason:'special-reading',previewReason:'not-attempted'}));
  const receipt=section&&imageObservations.get(section);
  if(!receipt||!pageContextCurrent(receipt.context,doc,page,revision,memo)||receipt.bytes!==imageSectionBytes(section))return null;
@@ -593,7 +593,7 @@ export function uploadCoverage(doc,sections,imageSections,{maintenance=false,rev
    // exempt. A generic positive/negative OCR scan is still not owner closure.
    if(!actual||actual.needsQuickScan!==false){
     graphicSourceUnknown++;
-    const reading=readFreshReviewedGraphicSourceCoverage(imageSections?.[i],{doc,page:s.p??i+1})??(typeof reviewedBitmapReading==='function'?reviewedBitmapReading(s.p??i+1,actual):null);
+    const reading=readFreshReviewedGraphicSourceCoverage(imageSections?.[i],{doc,page:s.p??i+1,revision})??(typeof reviewedBitmapReading==='function'?reviewedBitmapReading(s.p??i+1,actual):null);
     if(reading?.sourceOnly===true&&reading.paintAuthority===false&&reading.saveAuthority===false&&reading.page===(s.p??i+1)&&Number.isSafeInteger(reading.reviewedCount)&&reading.reviewedCount===actual?.rasterCount)graphicReadingReviewedPages.push(reading.page);
    }
    if(r&&observations){imageUncertain+=r.uncertain;imageUntranslated+=r.untranslated;imageUnplaced+=(r.unplaced??0)+(r.deferred??0);}
