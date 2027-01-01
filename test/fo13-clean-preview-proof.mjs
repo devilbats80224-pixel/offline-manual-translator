@@ -25,13 +25,26 @@ export async function independentFo13CleanPreviewProof({source,omitted,pdfModule
   const render=async(bytes,liveOwner=false)=>{
    let pg,filter,complete=()=>true;
    if(liveOwner){
-    if(page!==4||!originalPage)throw Error('fixture source owner');
+    if(![4,5].includes(page)||!originalPage)throw Error('fixture source owner');
     pg=originalPage;
-    const list=await pg.getOperatorList(),ops=pdfjs.OPS,selected=[420,423,431],seen=new Set(),raw=await pg.getTextContent();
-    if(await digest(JSON.stringify(list.fnArray))!=='ef67ba0fdda8e9f827b742c5b1ad9b92f13078fa35f83889453479b014ea455b'||selected.some(i=>list.fnArray[i]!==ops.showText))throw Error('fixture native source operators');
-    const matches=[];for(const item of raw.items)if(typeof item.str==='string'&&await digest(item.str.trim())==='ccb8167ccdf39dc59e4efe21b1adc055c83ed9cb646e0227bd5e85d20e4108b6')matches.push(item);
-    if(matches.length!==1||selected.map(i=>list.argsArray[i][0].map(g=>g?.unicode??'').join('')).join('').replace(/\s/gu,'')!==matches[0].str.replace(/\s/gu,''))throw Error('fixture source owner identity');
+    const list=await pg.getOperatorList(),ops=pdfjs.OPS,groups=page===4?[[420,423,431]]:[[238,241,249,252,259],[263,267,271,274]],selected=groups.flat(),seen=new Set(),raw=await pg.getTextContent();
+    const roster=page===4?'ef67ba0fdda8e9f827b742c5b1ad9b92f13078fa35f83889453479b014ea455b':'347b7f4c059d38a2bd7813df70ae91ffeb2a4795735c8f8d37de268530e5867a';
+    if(await digest(JSON.stringify(list.fnArray))!==roster||selected.some(i=>list.fnArray[i]!==ops.showText))throw Error('fixture native source operators');
+    const matches=[];if(page===4){for(const item of raw.items)if(typeof item.str==='string'&&await digest(item.str.trim())==='ccb8167ccdf39dc59e4efe21b1adc055c83ed9cb646e0227bd5e85d20e4108b6')matches.push(item);}
+    else{for(const [i,hash] of ['2c09f979157792b5f15ef30d79ef13b29587a5265bebd84cd8d35a5616be8275','72d324808b5353e07fdc7df6119457f57b05f508ad3c3bf76df9523cc9dc0694'].entries()){const item=raw.items[19+i];if(await digest(item.str.trim())!==hash)throw Error('fixture exact source line');matches.push(item);}}
+    if(matches.length!==groups.length||groups.some((g,i)=>g.map(j=>list.argsArray[j][0].map(g=>g?.unicode??'').join('')).join('').replace(/\s/gu,'')!==matches[i].str.replace(/\s/gu,'')))throw Error('fixture source owner identity');
     filter=i=>{if(selected.includes(i)){seen.add(i);return false;}return true;};complete=()=>seen.size===selected.length;
+    if(page===5){
+     const v=pg.getViewport({scale:1.5}),pixels=new Uint8Array(original);
+     for(const [l,t,r,b] of scopes){
+      const canvas=document.createElement('canvas');canvases.push(canvas);canvas.width=r-l;canvas.height=b-t;seen.clear();
+      await pg.render({canvas,viewport:v,transform:[1,0,0,1,-l,-t],background:'white',operationsFilter:filter}).promise;
+      if(!complete())throw Error('fixture source owner incomplete');
+      const tile=canvas.getContext('2d',{willReadFrequently:true}).getImageData(0,0,r-l,b-t).data;
+      for(let y=t;y<b;y++)pixels.set(tile.subarray((y-t)*(r-l)*4,(y-t+1)*(r-l)*4),(y*width+l)*4);
+     }
+     return pixels;
+    }
    }else{
     const task=pdfjs.getDocument({data:decode(bytes),isEvalSupported:false,useWasm:true,useWorkerFetch:false,BinaryDataFactory,useSystemFonts:true,stopAtErrors:true});tasks.push(task);
     const doc=await task.promise;if(doc.numPages!==6)throw Error('fixture pages');

@@ -60,7 +60,7 @@ import {verifiedNativeHeading} from './native-contextual-heading.mjs';
 import {noteRenderUnitChange,renderUnitRevision} from './render-unit-revision.mjs';
 import {bindContextualEmphasisRow,bindPairedReservationNativeIntent} from './pdf-contextual-emphasis.mjs';
 import {bindNativeRaisedDegreeDocument} from './native-raised-degree-groups.mjs';
-import {prepareFo13Page4CurrentOwnerClean} from './fo13-current-owner-clean.mjs';
+import {prepareFo13Page4CurrentOwnerClean,prepareFo13Page5CurrentOwnerClean} from './fo13-current-owner-clean.mjs';
 import {fo13ExteriorSourcePoint,fo13NativeDispatchGate,fo13NativeEdition,fo13HostReading,exactFo13NativeScopes,fo13RasterBounds,fo13Page4HostReading,exactFo13Page4Scopes,fo13Page4RasterBounds} from './public-fo13-native-binding.mjs';
 import {plainTextLayout} from './plain-text-layout.mjs';
 import {nativeOriginalReadable} from './native-original-readable.mjs';
@@ -2432,26 +2432,33 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
                       finally{local.canvas.width=local.canvas.height=1;}
                     }
                   }else{
-                  const source=new Uint8Array(documentBuffer.slice(0)),open=data=>pdfjs.getDocument({...pipePDF(),data:new Uint8Array(data)});
-                  const clean=await prepareFo13HostCleanSource({source,request,open,OPS:pdfjs.OPS,signal:artworkControl.signal,current:live});
-                  if(!live())return staleProcedure;
-                  if(clean){
-                    const task=open(clean.bytes),tile=document.createElement('canvas');tile.width=before.width;tile.height=before.height;
-                    try{
-                      const doc=await task.promise;if(!live())return staleProcedure;
-                      const page=await doc.getPage(s.p);if(!live())return staleProcedure;
-                      const v=page.getViewport({scale});
-                      if(doc.numPages!==6||page.rotate!==0||v.transform.some((n,i)=>n!==matched.transform[i]))return rejected;
-                      await page.render({canvas:tile,viewport:v,background:'white'}).promise;if(!live())return staleProcedure;
-                      if(exteriorReplay){
-                        const graph=await fo13ExteriorRetainedGraph({source,clean,candidate:review.read(),current:live});
-                        if(!live())return staleProcedure;
-                        if(graph)scopedDirect=scopedFo13OriginalExteriorWitness({before,clean:tile,after,scopes:nativeScopes,viewport:matched,protectedScopes:fo13PageRasters,graph,current:live});
-                        if(scopedDirect&&fo13PageTrace)fo13PageTrace.hostExteriorRestored=scopedDirect.exteriorRestored;
-                      }else scopedDirect=scopedOwnedOmissionCanvasWitness(before,tile,after,nativeScopes,matched,fo13PageRasters,s.p);
-                      if(scopedDirect&&fo13PageTrace)fo13PageTrace.hostOmissionBound=true;
-                    }finally{tile.width=tile.height=1;await task.destroy();}
-                  }
+                    const noteP5=stage=>{if(fo13PageTrace)fo13PageTrace.hostP5Recovery=stage;};
+                    // A source-only raw omission remains the independent native
+                    // graph authority, never a second full source rasterizer.
+                    // The actual source owner crops are rendered from the very
+                    // same live original page and all other source pixels stay
+                    // byte-identical to the current displayed original.
+                    let graph=null;
+                    if(exteriorReplay){
+                      const source=new Uint8Array(documentBuffer.slice(0)),open=data=>pdfjs.getDocument({...pipePDF(),data:new Uint8Array(data)});
+                      const clean=await prepareFo13HostCleanSource({source,request,open,OPS:pdfjs.OPS,signal:artworkControl.signal,current:live});
+                      if(!live())return staleProcedure;
+                      if(clean)graph=await fo13ExteriorRetainedGraph({source,clean,candidate:review.read(),current:live});
+                      if(!live())return staleProcedure;
+                      if(!graph)noteP5(clean?'candidate-source-graph-held':'raw-source-omission-held');
+                    }
+                    if(!exteriorReplay||graph){
+                      const local=await prepareFo13Page5CurrentOwnerClean({page:originalPage,edition:activeEdition,request,OPS:pdfjs.OPS,viewport:matched,before,createCanvas:(w,h)=>Object.assign(document.createElement('canvas'),{width:w,height:h}),current:live});
+                      if(!live()){if(local)local.canvas.width=local.canvas.height=1;return staleProcedure;}
+                      if(!local?.current()){noteP5('live-source-owner-crop-held');if(local)local.canvas.width=local.canvas.height=1;}
+                      else try{
+                        const exactCurrent=()=>live()&&local.current();
+                        scopedDirect=exteriorReplay?scopedFo13OriginalExteriorWitness({before,clean:local.canvas,after,scopes:nativeScopes,viewport:matched,protectedScopes:fo13PageRasters,graph,current:exactCurrent}):scopedOwnedOmissionCanvasWitness(before,local.canvas,after,nativeScopes,matched,fo13PageRasters,5);
+                        noteP5(scopedDirect?'source-owner-proof-current':'source-owner-pixel-proof-held');
+                        if(scopedDirect&&fo13PageTrace){fo13PageTrace.hostOmissionBound=true;fo13PageTrace.hostLiveOwnerClean=true;if(exteriorReplay)fo13PageTrace.hostExteriorRestored=scopedDirect.exteriorRestored;}
+                      }finally{local.canvas.width=local.canvas.height=1;}
+                    }
+
                   }
                   if(!live())return staleProcedure;
                 }
@@ -6262,7 +6269,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
           ...(p?.workerRasterAttribution?{workerRasterAttribution:p.workerRasterAttribution}:{}),
           ...(p?.hostDefaultExterior?{hostDefaultExterior:p.hostDefaultExterior}:{}),...(p?.hostMatchedExterior?{hostMatchedExterior:p.hostMatchedExterior}:{}),
           ...(p?.hostDefaultExteriorFirst?{hostDefaultExteriorFirst:p.hostDefaultExteriorFirst}:{}),...(p?.hostMatchedExteriorFirst?{hostMatchedExteriorFirst:p.hostMatchedExteriorFirst}:{}),
-          ...(p?.hostMatchedProtected?{hostMatchedProtected:p.hostMatchedProtected}:{}),
+          ...(p?.hostMatchedProtected?{hostMatchedProtected:p.hostMatchedProtected}:{}),...(p?.hostP5Recovery?{hostP5Recovery:p.hostP5Recovery}:{}),
           ...(p?.hostPreviewScale===1.5&&placed===(f.page===4?1:2)&&!trace?.fallback?{hostPreviewScale:1.5,...(p.hostOmissionBound===true?{hostOmissionBound:true,...(p.hostLiveOwnerClean===true?{hostLiveOwnerClean:true}:{}),...(p.hostExteriorRestored?{hostExteriorRestored:p.hostExteriorRestored}:{}),...(p.hostGenericPaint?{hostGenericPaint:p.hostGenericPaint}:{})}:{})}:{})});
       }
       if(scopedDiagnostic?.displayTrace)layout.push({kind:ordinaryVisualOverlay?'native-underlying-carrier-display-boundary':'native-display-boundary',...(ordinaryVisualOverlay?{previewOnly:true,saveVerified:false,underlyingOnly:true}:{}),state:'diagnostic',...scopedDiagnostic.displayTrace});

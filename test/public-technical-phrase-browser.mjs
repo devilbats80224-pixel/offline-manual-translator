@@ -660,7 +660,7 @@ async function verifyPreview(view,hostContext){
    const d=publicFo13Diagnostic(JSON.parse(await view.locator('#pdf-compare-stage').getAttribute('data-fo13-proof',{timeout:250})??'null'));
    need(d?.hostPreviewScale===1.5&&d.placed===(page===4?1:2)&&!d.fallback&&d.host==='direct-witness-proved'&&dims.renderPath==='direct','actual Fo13 matched worker-scale direct frame');
    chosen=matchedViewport;
-   fo13CleanProtected=d.hostOmissionBound===true;fo13GenericReceipt=d.hostGenericPaint??null;fo13OriginalExterior=page===5&&d.hostExteriorRestored>0;fo13LiveOwnerClean=page===4&&d.hostLiveOwnerClean===true;
+   fo13CleanProtected=d.hostOmissionBound===true;fo13GenericReceipt=d.hostGenericPaint??null;fo13OriginalExterior=page===5&&d.hostExteriorRestored>0;fo13LiveOwnerClean=d.hostLiveOwnerClean===true;
    if(!fo13CleanProtected)protectedRegions.push(...(page===4?fo13Page4RasterBounds:fo13RasterBounds));
   }
   const project=q=>exactPreviewPdfPixels(q,chosen,width,height);

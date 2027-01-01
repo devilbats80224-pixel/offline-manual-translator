@@ -1,3 +1,4 @@
+import {verifyFo13Page5CurrentOwnerCrops} from './fo13-live-owner-source-crop.mjs';
 import {fo13Page4CurrentOwnerFilter,prepareFo13Page4CurrentOwnerClean} from '../src/fo13-current-owner-clean.mjs';
 import {rasterBounds,hitsRaster} from '../src/pdf-image-bounds.mjs';
 import {renderText,parseGlossary} from '../src/core.mjs';
@@ -75,6 +76,7 @@ export async function verifyFo13NativeOmission({source,open,OPS}){
   assert.ok(binding?.current());
   request={pageNumber:5,view:section.view.viewBox.slice(),displayRotation:0,rows:[binding.row]};
   assert.equal(exactFo13NativeRequest(fo13NativeEdition,request),true);
+  assert.ok((await verifyFo13Page5CurrentOwnerCrops({page:p,list,request,OPS,current:binding.current})).sourceOnly);
   assert.equal(fo13TargetParts(reading.text).join(' '),reading.text);
   assert.ok(boundedScopedSaveWorkerRequest({source,sourceSha:fo13NativeEdition,scopedPage:request},'a'.repeat(64)));
   // An inherited array method is untrusted even if the visible own
