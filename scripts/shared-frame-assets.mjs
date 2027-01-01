@@ -1,6 +1,7 @@
 import {createHash} from 'node:crypto';
 import {mkdir,writeFile,readdir,lstat} from 'node:fs/promises';
 import {join} from 'node:path';
+import {decodeCanonicalBase64} from './shared-base64.mjs';
 import {validSharedRuntimeAssets} from './shared-runtime-assets.mjs';
 export const sharedFrameRoot='https://devilbats80224-pixel.github.io/offline-manual-translator/assets/core-frames/';
 export const sharedFrameName=/^[a-f0-9]{64}-[a-f0-9]{64}\.bin$/u;
@@ -8,19 +9,20 @@ const hash=x=>createHash('sha256').update(x).digest('hex');
 export function validSharedFrameAssets(m){return !!m&&typeof m==='object'&&!Array.isArray(m)&&Object.keys(m).length>0&&Object.entries(m).every(([n,v])=>sharedFrameName.test(n)&&v&&Object.keys(v).sort().join(',')==='bytes,sha256'&&v.sha256===n.slice(65,129)&&Number.isSafeInteger(v.bytes)&&v.bytes>0)&&new Set(Object.keys(m).map(n=>n.slice(0,64))).size===Object.keys(m).length;}
 export function splitSharedFrames(html,{assetRoot=sharedFrameRoot}={}){
  if(assetRoot!==sharedFrameRoot&&!/^http:\/\/127\.0\.0\.1:[1-9][0-9]{0,4}\/offline-manual-translator\/assets\/core-frames\/$/u.test(assetRoot))throw Error('Shared frame asset root is outside official/isolated test scope');
- const entries=new Map(),prefix='<script type="application/octet-stream" data-core-frame-edition="',close='</script>',parts=[];let pos=0;
- // Do not run a greedy regex over multi-megabyte base64 payloads (V8 stack
- // depth varies by platform). Scan fixed delimiters and validate in chunks.
- for(;;){const start=html.indexOf(prefix,pos);if(start<0){parts.push(html.slice(pos));break;}parts.push(html.slice(pos,start));const at=start+prefix.length,edition=html.slice(at,at+64),payloadStart=at+66,end=html.indexOf(close,payloadStart);if(!/^[a-f0-9]{64}$/u.test(edition)||html.slice(at+64,payloadStart)!=='">'||end<payloadStart||entries.has(edition)||end===payloadStart)throw Error('Invalid or duplicate canonical frame transport');const payload=html.slice(payloadStart,end);for(let i=0;i<payload.length;i+=65536)if(!/^[A-Za-z0-9+/=]+$/u.test(payload.slice(i,i+65536)))throw Error('Invalid frame payload encoding');const packed=Buffer.from(payload,'base64');if(packed.toString('base64')!==payload||packed[0]!==31||packed[1]!==139)throw Error('Invalid lossless gzip frame transport');const sha256=hash(packed);entries.set(edition,{name:edition+'-'+sha256+'.bin',payload:packed,sha256,bytes:packed.length});pos=end+close.length+(html[end+close.length]==='\n'?1:0);}
- const stripped=parts.join('');
+ const binary=Buffer.isBuffer(html),input=binary?html:Buffer.from(html),entries=new Map(),prefix='<script type="application/octet-stream" data-core-frame-edition="',close='</script>',parts=[];let pos=0;
+ // Fixed ASCII markers are byte-aligned. Preserve all untouched UTF-8 bytes.
+ for(;;){const start=input.indexOf(prefix,pos);if(start<0){parts.push(input.subarray(pos));break;}parts.push(input.subarray(pos,start));const at=start+prefix.length,edition=input.toString('latin1',at,at+64),payloadStart=at+66,end=input.indexOf(close,payloadStart);if(!/^[a-f0-9]{64}$/u.test(edition)||input.toString('latin1',at+64,payloadStart)!=='">'||end<payloadStart||entries.has(edition)||end===payloadStart)throw Error('Invalid or duplicate canonical frame transport');
+ const packed=decodeCanonicalBase64(input.subarray(payloadStart,end),'Invalid frame payload encoding');if(packed[0]!==31||packed[1]!==139)throw Error('Invalid lossless gzip frame transport');const sha256=hash(packed);entries.set(edition,{name:edition+'-'+sha256+'.bin',payload:packed,sha256,bytes:packed.length});pos=end+close.length+(input[end+close.length]===10?1:0);}
  if(!entries.size)return {html,assets:null,entries};
+ const stripped=Buffer.concat(parts);
  const assets=Object.fromEntries([...entries.values()].map(({name,sha256,bytes})=>[name,{sha256,bytes}]));
  if(!validSharedFrameAssets(assets))throw Error('Invalid shared frame manifest');
  const rootMeta='<meta name="paperflow-shared-frames" content="'+assetRoot+'">';
- const csp=/<meta http-equiv="Content-Security-Policy" content="[^"]+">/u.exec(stripped.slice(0,2000))?.[0];
+ const csp=/<meta http-equiv="Content-Security-Policy" content="[^"]+">/u.exec(stripped.subarray(0,2000).toString('utf8'))?.[0];
  if(!csp||!csp.includes('connect-src ')||stripped.includes('<meta name="paperflow-shared-frames"'))throw Error('Shared frame CSP anchor missing');
  const next=csp.replace(/connect-src ([^;]+);/u,(_m,old)=>'connect-src '+old+' '+assetRoot+';');
- return {html:stripped.replace(csp,next+rootMeta),assets,entries,assetRoot};
+ const at=stripped.indexOf(csp),replaced=Buffer.concat([stripped.subarray(0,at),Buffer.from(next+rootMeta),stripped.subarray(at+Buffer.byteLength(csp))]);
+ return {html:binary?replaced:replaced.toString('utf8'),assets,entries,assetRoot};
 }
 export async function writeSharedFrames(dest,split){
  if(!split.assets)return;

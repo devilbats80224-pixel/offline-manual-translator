@@ -16,7 +16,7 @@ function offlineSopBundle(html,mode,{verifiedHostPreview=false,sharedRoot=null}=
  return bridge;
 }
 
-export const localSopBundle=html=>offlineSopBundle(html,'pdf');
+export const localSopBundle=(html,options)=>offlineSopBundle(html,'pdf',options);
 export const localFullSopBundle=(html,options)=>offlineSopBundle(html,'full',options);
 
 export async function stagePages(bundle,dest,commit,{assetRoot=sharedFrameRoot}={}){
@@ -28,7 +28,7 @@ export async function stagePages(bundle,dest,commit,{assetRoot=sharedFrameRoot}=
  const sessionBytes=await readFile(session);
  await mkdir(dest);
  const index=join(dest,'index.html');
- const original=await readFile(bundle,'utf8');
+ const original=await readFile(bundle);
  // Preserve the established local-only SOP validation before inspecting new root-only metadata.
  const split=splitSharedFrames(original,{assetRoot}),common=splitSharedRuntime(split.html,{assetRoot:assetRoot.replace(/core-frames\/$/u,'runtime/')}),runtime=common.html,sharedRoot=[split.assetRoot,common.assetRoot].filter(Boolean).join(' ')||null;
  const bridge=offlineSopBundle(runtime,'pdf',{sharedRoot}),root=launchHtml(runtime);

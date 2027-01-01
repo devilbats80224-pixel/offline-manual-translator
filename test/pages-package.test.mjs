@@ -8,6 +8,7 @@ import {gzipSync} from 'node:zlib';
 import {createHash} from 'node:crypto';
 import {launchFiles,launchHead,stripLaunchHtml,assertLaunchBytes,launchHtml,launchCompatibleCaptureRuntime} from '../scripts/pages-launch-icons.mjs';
 import {stagePages} from '../scripts/stage-pages.mjs';
+import {splitSharedFrames} from '../scripts/shared-frame-assets.mjs';
 
 test('Pages publishes only the exact tested full bundle and its release identity',async()=>{
  const dir=await mkdtemp(join(tmpdir(),'paperflow-pages-'));
@@ -124,4 +125,13 @@ test('website stages each immutable known frame payload exactly once while offli
   for(const n of ['index.html','sop-pdf.html','sop-full.html']){const b=await readFile(join(out,n),'utf8');assert.ok(!b.includes(tag));assert.match(b,/paperflow-shared-frames/u);assert.match(b,/https:\/\/devilbats80224-pixel.github.io\/offline-manual-translator\/assets\/core-frames\//u);}
   assert.equal(await readFile(bundle,'utf8'),html);
  }finally{await rm(dir,{recursive:true,force:true});}
+});
+
+test('frame extraction uses exact byte offsets after multilingual text and rejects noncanonical chunks',()=>{
+ const edition='b'.repeat(64),packed=Buffer.concat([Buffer.from([31,139]),Buffer.alloc(65537,0xa4)]),payload=packed.toString('base64'),tag='<script type="application/octet-stream" data-core-frame-edition="'+edition+'">'+payload+'</script>\n';
+ const source='<!doctype html><html lang="zh-Hant"><meta http-equiv="Content-Security-Policy" content="connect-src blob:;"><p>封裝😀</p>'+tag+'<p>原文結束</p></html>';
+ const byte=splitSharedFrames(Buffer.from(source)),string=splitSharedFrames(source);
+ assert.equal(byte.html.toString(),string.html);assert.deepEqual(byte.assets,string.assets);assert.deepEqual(byte.entries.get(edition).payload,packed);
+ assert.match(byte.html.toString(),/封裝😀.*原文結束/u);
+ assert.throws(()=>splitSharedFrames(Buffer.from(source.replace(payload,payload.slice(0,65532)+'AA=='+payload.slice(65536)))),/Invalid frame payload/u);
 });

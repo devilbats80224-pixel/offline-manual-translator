@@ -18,3 +18,11 @@ test('three entry shell refers to common exact native code and single binary mod
  assert.match(out.html,/integrity="sha256-/u);assert.match(out.html,/referrerpolicy="no-referrer"/u);
  assert.throws(()=>splitSharedRuntime(html,{assetRoot:'https://wrong.example/assets/runtime/'}),/outside/u);
 });
+
+test('byte-oriented transport retains exact UTF-8 shell, native code and all binary assets across string boundaries',()=>{
+ const extra=Buffer.alloc(65539,0xa7),payload=extra.toString('base64'),rich=html.replace('<template id="title-surprise-data">a','<template id="title-surprise-data">繁體中文😀').replace(p.toString('base64'),payload);
+ const string=splitSharedRuntime(rich),byte=splitSharedRuntime(Buffer.from(rich));
+ assert.deepEqual(byte,string);
+ assert.deepEqual(byte.entries.get(H(extra)+'.bin').value,extra);
+ assert.throws(()=>splitSharedRuntime(Buffer.from(rich.replace(payload,payload.slice(0,65532)+'AA=='+payload.slice(65536)))),/Invalid exact common/u);
+});
