@@ -115,3 +115,17 @@ test('only same exact live source and meaning suppress duplicate local catalogue
  const different={...local,targetLines:['錯誤不同的完整意思。']},partial={...local,ordinals:[11,12]};assert.deepEqual(preferEquivalentCurrentWholeSourceGroup([different,reviewed]),[different,reviewed]);assert.deepEqual(preferEquivalentCurrentWholeSourceGroup([partial,reviewed]),[partial,reviewed]);
  body.result[12]='使用者已更正';assert.equal(reviewed.current(),false);assert.deepEqual(preferEquivalentCurrentWholeSourceGroup([local,reviewed]),[local,reviewed]);
 });
+
+test('Fo30 actual detached caption continuations use complete original approved reading and refuse foreign, altered or competing owners',()=>{
+ const p=packs.find(x=>x.id==='foamtec-30'),terms=parseGlossary(glossarySeed);
+ for(const [page,expected] of [[3,[[[10,11],'圖 5：卸除研磨墊上沾附的殘留物 至 UltraSOLV® 無塵清潔海綿上。']]],[4,[[[11,12],'圖 7：已沾附沉積物的 UltraSOLV® 無塵清潔海綿。'],[[13,14],'圖 8：已卸除殘留物並沖洗乾淨的 UltraSOLV® 無塵清潔海綿。']]]]){
+  const r=p.body[page-1],body={label:r.label,lines:r.lines.slice(),result:r.result.slice(),review:false,caution:false},section={p:page,units:body.lines.map(orig=>({orig,text:orig}))},doc={fileDigest:p.rawSHA,sections:Array.from({length:p.pages},(_,i)=>i+1===page?section:{p:i+1})},args={doc,section,body,terms,current:()=>true};
+  const find=(ids,input=args)=>readOrdinaryReviewedRetainedGroupClaims(input).find(g=>g.ordinals.join()===ids.join());
+  for(const [ids,target] of expected){const g=find(ids);assert.ok(g?.current(),`${page}:${ids}`);assert.equal(g.targetLines.join(''),target);assert.equal(g.requiredWholeReading,true);assert.equal(g.sourceOnly,true);assert.equal(g.paintAuthority,false);assert.equal(g.saveAuthority,false);
+   assert.equal(find(ids,{...args,doc:{...doc,fileDigest:'f'.repeat(64)}}),undefined);assert.equal(find(ids,{...args,blocked:u=>u===section.units[ids[0]]}),undefined);assert.equal(find(ids,{...args,installedGroups:[{ordinals:ids}]}),undefined);
+   const continuation=ids.at(-1),old=body.result[continuation];body.result[continuation]='使用者已改寫';assert.equal(g.current(),false);assert.equal(find(ids),undefined);body.result[continuation]=old;
+   const neighbor=ids[0]-1,prev=body.lines[neighbor];body.lines[neighbor]=section.units[neighbor].orig=section.units[neighbor].text='unrelated';assert.equal(find(ids),undefined);body.lines[neighbor]=section.units[neighbor].orig=section.units[neighbor].text=prev;
+  }
+  if(page===4){const terminal=find([13,14]);assert.ok(terminal?.current());body.lines.push('another caption');body.result.push('其他圖說');section.units.push({orig:'another caption',text:'another caption'});assert.equal(terminal.current(),false);assert.equal(find([13,14]),undefined);}
+ }
+});

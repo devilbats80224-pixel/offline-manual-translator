@@ -76,3 +76,20 @@ test('actual exact paired WXZ/WXP equipment title remains the printed model rath
   section.units[i].boxes[0].x+=1;assert.equal(printedLiteralPolicy(source,ctx).approved,false);
  }finally{await task.destroy();}
 });
+
+test('actual Fo30 three full caption groups bind current raw owners and original SHOWs, without borrowing a photo or another caption',{skip:!fixtures},async()=>{
+ const source=new Uint8Array(await readFile(fixtures+'/foamtec-30.pdf')),edition=createHash('sha256').update(source).digest('hex');assert.equal(edition,'c044b568e506cb860df010c9dc283fcc44587e9f0a73510e56ed851748ec69fe');
+ const {beginPdfUploadIdentity,pdfDirectSourceSession}=await import('../src/pdf-preview-session.mjs'),{readAdaptiveUploadSourcePage,createAdaptivePreviewSourceSession,closeAdaptivePreviewSourceSession}=await import('../src/adaptive-preview-source-session.mjs'),{bindNativeItemOwnershipDocument}=await import('../src/native-item-ownership.mjs'),{currentOrdinaryCompleteSupplementGroups,prepareOrdinaryCompleteSupplementSource}=await import('../src/ordinary-complete-supplement-source.mjs'),{default:packs}=await import('../src/public-draft-result-pack.json',{with:{type:'json'}});
+ const identity=beginPdfUploadIdentity(source);assert.equal(await identity.digest,edition);const open=(data,extra={})=>getDocument({data:new Uint8Array(data),disableFontFace:false,fontExtraProperties:true,useSystemFonts:false,...extra}),direct=pdfDirectSourceSession({open:()=>open(source),sourceBytes:source,readEdition:()=>edition,uploadIdentity:identity.token,openSource:open});
+ const pack=packs.find(p=>p.rawSHA===edition);assert.ok(pack);
+ try{await direct.withDocument(async(pdf,lease)=>{
+  const sections=Array.from({length:pdf.numPages},(_,i)=>({p:i+1}));
+  for(const [page,idsList] of [[3,[[10,11]]],[4,[[11,12],[13,14]]]]){
+   const initial=await readAdaptiveUploadSourcePage({directLease:lease,source,edition,page,sections,OPS});assert.ok(initial?.retained);const section=sections[page-1]=initial.extracted.section,doc={fileDigest:edition,sections,renderComparison(){assert.fail('source-only test never renders');},nativeSourceItemAt:bindNativeItemOwnershipDocument(sections,edition)},pg=await pdf.getPage(page),session=createAdaptivePreviewSourceSession({doc,source,page,edition,open,OPS,directLease:lease,borrowedPage:pg,ordinaryVisual:true});assert.ok(session);
+   try{const old=pack.body[page-1],body={label:old.label,lines:old.lines.slice(),result:old.result.slice(),review:false,caution:false},terms=new Map(),current=()=>true,args={doc,section,body,terms,current};assert.deepEqual(section.units.map(u=>u.orig),body.lines);
+    for(const ids of idsList){for(const i of ids)section.units[i].put(body.result[i]);}
+    for(const ids of idsList){const g=currentOrdinaryCompleteSupplementGroups(args).find(q=>q.ordinals.join()===ids.join());assert.ok(g?.current(),`${page}:${ids}`);assert.equal(g.requiredWholeReading,true);const proof=await prepareOrdinaryCompleteSupplementSource({...args,source,edition,sourceSession:session,OPS,ordinals:ids,target:g.target});assert.ok(proof?.current(),`raw source SHOW ${page}:${ids}`);assert.equal(proof.rows.length,2);assert.ok(proof.selectedShows.length>=2);assert.equal(new Set(proof.selectedRawIndices).size,proof.selectedRawIndices.length);assert.equal(proof.paintAuthority,false);assert.equal(proof.saveAuthority,false);assert.equal(await prepareOrdinaryCompleteSupplementSource({...args,source,edition,sourceSession:session,OPS,ordinals:ids,target:g.target+'錯誤'}),null);assert.equal(currentOrdinaryCompleteSupplementGroups({...args,blocked:u=>u===section.units[ids[1]]}).some(q=>q.ordinals.join()===ids.join()),false);console.log('Fo30 actual source',page,ids,'raw',proof.selectedRawIndices,'SHOW',proof.selectedShows);}
+   }finally{await closeAdaptivePreviewSourceSession(session);}
+  }
+ });}finally{await direct.close();}
+});
