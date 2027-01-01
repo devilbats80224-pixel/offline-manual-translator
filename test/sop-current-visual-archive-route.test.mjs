@@ -36,3 +36,16 @@ test('authenticated full-SOP exact Fo10 source has separate visual-only Save; ed
  assert.match(save,/frames\.every\(\(f,i\)=>currentFullSopVisualArchiveFrame\(f,\{job:j,page:i\+1\}\)\)/u);
  assert.match(save,/doc\.export\(notes,j\.repairs,null,null,\{signal:[\s\S]+?nativeExplicitSave:true/u);
 });
+
+test('authenticated Fo26 archive hold distinguishes session/defaults from exact protected live sibling without weakening acceptance',async()=>{
+ const p=packs.find(x=>x.id==='foamtec-26'),args={sha:p.rawSHA,bytes:p.rawBytes,recipe:p.recipe},prior=readEarlyBundledDraft(args),{sections}=await readBundledNativeSkeleton(prior.lazySource,args),doc={fileDigest:p.rawSHA,sections},job={doc,file:{size:p.rawBytes},sections:prior.body,imageSections:prior.images,bundledDraftPrior:prior,bundledDraftRevision:prior.revision,reviewedPackCheck:'draft'};
+ const holds=[],onHold=(reason,page)=>holds.push([reason,page]),run=more=>eligibleFullSopVisualArchive({job,prior,authenticated:true,defaults:true,onHold,...more});
+ assert.equal(run({}),true);assert.deepEqual(holds,[]);
+ assert.equal(run({authenticated:false}),false);assert.deepEqual(holds.pop(),['sop-session',undefined]);
+ assert.equal(run({ownerSession:true}),false);assert.deepEqual(holds.pop(),['sop-owner-session',undefined]);
+ assert.equal(run({defaults:false}),false);assert.deepEqual(holds.pop(),['sop-defaults',undefined]);
+ const changed={...job,imageSections:job.imageSections.map((r,i)=>i===4?{...r,publicImageSourceReadings:[{}]}:r)};
+ assert.equal(run({job:changed}),false);assert.deepEqual(holds.pop(),['eligible-protected-row',5]);
+ assert.equal(run({job:changed,page:2}),true);assert.deepEqual(holds,[]);
+ assert.equal(run({job:{...job,bundledDraftPrior:null}}),false);assert.deepEqual(holds.pop(),['eligible-prior',undefined]);
+});

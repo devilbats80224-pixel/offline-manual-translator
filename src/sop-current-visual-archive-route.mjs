@@ -17,8 +17,12 @@ const strictNativeSource=edition=>edition===dualBomEdition||edition===fo17Compac
 // authenticated full-document SOP viewer. This is not native placement or
 // permission to publish arbitrary/edited source, and never admits owner
 // sessions, synthetic input, or native label/step/image source-only intents.
-export function eligibleFullSopVisualArchive({job,prior,authenticated,defaults,ownerSession=false,page}={}){
- return authenticated===true&&defaults===true&&!ownerSession&&eligibleCurrentInstalledVisualArchive({job,prior,page});
+export function eligibleFullSopVisualArchive({job,prior,authenticated,defaults,ownerSession=false,page,onHold}={}){
+ const hold=reason=>{try{onHold?.(reason,page);}catch{}return false;};
+ if(authenticated!==true)return hold('sop-session');
+ if(defaults!==true)return hold('sop-defaults');
+ if(ownerSession)return hold('sop-owner-session');
+ return eligibleCurrentInstalledVisualArchive({job,prior,page,onHold});
 }
 // Source contract for an immutable current installed visual archive shared
 // by both entries. This is deliberately separate from SOP authentication.

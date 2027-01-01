@@ -868,8 +868,9 @@ function ensureOrdinaryVisualQueue(j){
 }
 // Keep authenticated full-SOP visual reuse separate from native Save. The
 // exact live reading/default scope must still match the private archive.
-function authenticatedSopVisualArchiveEligible(j,page){
- return fullSopReceiver&&fullSopOffline&&!syntheticPublic&&!__LITE__&&!cancelled&&eligibleFullSopVisualArchive({job:j,prior:j?.bundledDraftPrior,page,
+function authenticatedSopVisualArchiveEligible(j,page,onHold){
+ if(!fullSopReceiver||!fullSopOffline||syntheticPublic||__LITE__||cancelled){try{onHold?.('sop-receiver-mode',page);}catch{}return false;}
+ return eligibleFullSopVisualArchive({job:j,prior:j?.bundledDraftPrior,page,onHold,
   authenticated:authenticatedFullSopDraftJobs.has(j)&&jobs.length===1&&jobs[0]===j,ownerSession:contextualSopReceiver,
   defaults:$('profile').value==='auto'&&$('terms').value===defaultTerms('auto')&&!$('page-step').checked&&!corrections.length&&!exactPrivateSlotsFor(j)&&j.glossary===activeGlossary(j)&&!j.doc?.scannedPages?.length});
 }
@@ -902,7 +903,7 @@ function currentCompleteArchiveFrames(j,current){
   if(syntheticPublic||__LITE__||cancelled)return hold('job-mode');
   if(j.glossary!==activeGlossary(j))return hold('glossary');
   if(!current())return hold('job-current');
-  if(fullSopOffline&&!authenticatedSopVisualArchiveEligible(j))return hold('sop-authentication');
+  if(fullSopOffline&&!authenticatedSopVisualArchiveEligible(j,undefined,hold))return null;
   const q=ordinaryVisualCompletionStates.get(j),prior=j.bundledDraftPrior;
   const frames=currentCompleteInstalledArchiveFrames({job:j,queue:q,prior,current,onHold:hold});
   if(!frames)return null;
