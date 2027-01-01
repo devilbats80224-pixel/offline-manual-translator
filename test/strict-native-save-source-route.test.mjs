@@ -3,6 +3,8 @@ import {projectRequiredTerminology} from '../src/required-chamber-terminology.mj
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
+import {createHash} from 'node:crypto';
+import {readAcceptedPageAssociation} from '../src/reviewed-accepted-page-associations.mjs';
 import catalog from '../src/public-reconstructed-body-catalog.json' with {type:'json'};
 import {fo17CompactEdition,prepareFo17CompactMarkerPlan} from '../src/public-fo17-compact-descriptor.mjs';
 import {preparePublicTrailingUrlHostIntent,hasPublicTrailingUrlPage,publicTrailingUrlRows} from '../src/public-trailing-url-host-intent.mjs';
@@ -101,13 +103,16 @@ test('Fo13 installed reading metadata verifies current page 4 native intent with
  assert.equal(result.pages[1].hasStrictIntent,false);assert.equal(result.pages[3].hasStrictIntent,true);assert.equal(result.pages[3].coveredRows.length,1);assert.deepEqual(result.completePages,[]);assert.deepEqual(result.pages[3].nativeOnlySourceRows,[{kind:"single-line",ordinals:result.pages[3].coveredRows.map(r=>r.ordinal)}]);
 });
 
-test('exact strict workspace target admits Fo13 two-line only for current approved target, not ordinary archive target',async()=>{
+test('exact current Fo13 two-line target admits the matching installed source-qualified reading, but not altered targets or foreign source',async()=>{
  const packs=JSON.parse(await readFile(new URL('../src/public-draft-result-pack.json',import.meta.url),'utf8')),technical=JSON.parse(await readFile(new URL('../src/public-technical-phrase-pack.json',import.meta.url),'utf8'));
  const p=packs.find(x=>x.id==='foamtec-13'),body=projectRetainedDraftAlignment({edition:p.rawSHA,body:p.body}),sections=p.nativeSkeleton.map((s,i)=>({...s,units:s.units.map((u,k)=>({...u,tr:body[i].result[k]===u.orig||body[i].unresolved?.[k]?null:body[i].result[k]}))}));
- const owner=sections[4].units[8],ordinary=owner.tr,strict=technical.find(g=>g.edition===p.rawSHA&&g.page===5).rows.find(r=>r.index===8).target;
+ const owner=sections[4].units[8],ordinary=owner.tr,proof=technical.find(g=>g.edition===p.rawSHA&&g.page===5).rows.find(r=>r.index===8),strict=proof.target,sha=t=>createHash('sha256').update(t).digest('hex');
+ const accepted=readAcceptedPageAssociation({edition:p.rawSHA,page:5,kind:'body',source:owner.orig});
+ assert.equal(sha(owner.orig),proof.sourceSHA);assert.equal(sha(strict),proof.targetSHA);assert.equal(accepted?.targetSHA,proof.targetSHA);assert.equal(accepted?.translation,strict);assert.equal(body[4].lines[8],owner.orig);assert.equal(body[4].result[8],strict);assert.equal(ordinary,strict);
  const doc=harness({edition:p.rawSHA,allSections:sections,overrides:{fo13HostReading,fo13Page4HostReading}});
  const audit=()=>doc.hasCurrentStrictNativeSaveRoute({...operation,page:5,audit:true});
- assert.notEqual(ordinary,strict);assert.deepEqual((await audit()).nativeOnlySourceRows,[]);
+ assert.deepEqual((await audit()).nativeOnlySourceRows,[{kind:'two-line',ordinals:[8]}]);
+ owner.tr=strict.replace('3-5 分鐘','5-8 分鐘');assert.notEqual(owner.tr,strict);assert.deepEqual((await audit()).nativeOnlySourceRows,[]);
  owner.tr=strict;assert.deepEqual((await audit()).nativeOnlySourceRows,[{kind:'two-line',ordinals:[8]}]);
  owner.tr=strict+'!';assert.deepEqual((await audit()).nativeOnlySourceRows,[]);
  owner.tr=strict;const foreign=harness({edition:'a'.repeat(64),allSections:sections,overrides:{fo13HostReading,fo13Page4HostReading}});

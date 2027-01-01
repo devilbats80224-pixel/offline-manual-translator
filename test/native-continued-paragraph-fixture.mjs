@@ -23,6 +23,7 @@ import {applyCatalogFacts} from '../src/public-catalog.mjs';
 import {reviewedCorpusTerms} from '../src/verified-corpus-terms.mjs';
 import {resolveScopedLexicalTerms} from '../src/scoped-lexical-resolution.mjs';
 import {verifiedPublicSource} from '../src/verified-public-query.mjs';
+import {readAcceptedPageAssociation,readPositiveApprovedSense} from '../src/reviewed-accepted-page-associations.mjs';
 const H=x=>createHash('sha256').update(x).digest('hex'),edition='00f31ba740ad48291f44630b04535e649f3be106ac801ed7151176736abeb042';
 const expected=[
  [1,[5,6,7],'69c6aa067aa658dbf768218f0954ea913ae44fc08e9dc6cd853634789c2d8fdf'],
@@ -66,11 +67,13 @@ export async function verifyShortNativeContinuationFixture(root){
   const oldOwner=nativeItemOwnershipForDocument(doc,1),newOwner=nativeItemOwnershipForDocument(currentDoc,1);
   assert.deepEqual(authored.members.flatMap(m=>newOwner.rows[m.ordinal].indices),ordinals.flatMap(i=>oldOwner.rows[i].indices));
   const parts=completeParagraphParts(group.source);assert.ok(parts&&parts.join('')===group.source);assert.ok(members.every(m=>m.tr===null));
+  const accepted=readAcceptedPageAssociation({edition:digest,page:1,kind:'body',source:group.source}),positive=readPositiveApprovedSense(group.source,{edition:digest,page:1,kind:'body'});
+  assert.equal(accepted?.targetSHA,'584694d8ce62b121376c61a38b560974de668aa642806eb0ab9c08f85b749540');assert.equal(positive?.scope,'exact-source-origin');assert.equal(positive.targetSHA,accepted.targetSHA);
   const typed=[];let controlledCalls=0;
-  assert.equal(await translateNativeContinuedParagraph(group,doc,{current:()=>true,translate:part=>renderText(part,parseGlossary(defaultTerms('fab')),()=>{controlledCalls++;return null},{nativePageLines:section.units.map(u=>u.text),maintenanceContext:maintenanceContext(section.units.map(u=>u.text))}),observeFailure:value=>typed.push(value)}),null);
-  assert.ok(controlledCalls>=1);assert.equal(typed.length,1);assert.equal(typed[0].stage,'local-renderer');assert.ok(typeof typed[0].issue==='string');assert.ok(members.every(m=>m.tr===null));
+  const reading=await translateNativeContinuedParagraph(group,doc,{current:()=>true,translate:part=>renderText(part,parseGlossary(defaultTerms('fab')),()=>{controlledCalls++;return null},{nativePageLines:section.units.map(u=>u.text),maintenanceContext:maintenanceContext(section.units.map(u=>u.text))}),observeFailure:value=>typed.push(value)});
+  assert.equal(controlledCalls,0);assert.deepEqual(typed,[]);assert.equal(H(reading?.text),accepted.targetSHA);assert.equal(reading.sourceOnly,true);assert.equal(reading.paintAuthority,false);assert.equal(reading.automaticMemory,false);assert.ok(members.every(m=>m.tr===null));
   const first=members[0].boxes[0],old=first.x;first.x+=.01;assert.equal(nativeSemanticGroupCurrent(group,doc),false);first.x=old;
-  return {groups:1,members:2,currentMembers:authored.members.length,controlledNoResponseObservation:typed[0],sourceOnly:true,paintAuthority:false,semanticAcceptance:'unknown'};
+  return {groups:1,members:2,currentMembers:authored.members.length,approvedExactSourceReuseWithoutProvider:1,sourceOnly:true,paintAuthority:false,semanticAcceptance:'unknown'};
  }finally{await task.destroy();}
 }
 // Source-only proof of an existing, still-unapproved full target. This
@@ -182,7 +185,7 @@ export async function verifyNativeContinuedParagraphFixture(root){
   }
   assert.ok(currentCoverage.some(x=>x.historical.length!==x.current.length));
   for(const [page,i,sha] of held){const u=historicalSections[page-1].units[i],r=nativeItemOwnershipForDocument(doc,page).rows[i];assert.equal(H(u.text),sha);assert.equal(r.sourceSHA,sha);assert.equal(u.boxes.length,6);assert.equal(u.tr,null);}
-  let groups=0,requests=0,covered=0,eligibleJoinedGroups=0;
+  let groups=0,requests=0,covered=0,eligibleJoinedGroups=0;const independentlyEstablished=[];
   for(const [page,indices,sha] of expected){
    const section=historicalSections[page-1],group=indices.length===1?nativeSemanticGroupsForPage(doc,page-1).find(g=>g.role==='native-multiline-unit'&&g.members[0]?.ordinal===indices[0]&&g.members.length===1):nativeSemanticGroupsForPage(doc,page-1).find(g=>g.role==='native-continued-paragraph'&&JSON.stringify(g.members.map(m=>m.ordinal))===JSON.stringify(indices));
    assert.ok(group,'all expected closed source paragraphs are bound');assert.equal(group.sourceProvenance,'native-item-bound');assert.equal(H(group.source),sha);assert.equal(nativeSemanticGroupCurrent(group,doc),true);
@@ -194,37 +197,51 @@ export async function verifyNativeContinuedParagraphFixture(root){
    const parts=completeParagraphParts(group.source);assert.ok(parts&&parts.length>=2&&parts.every(p=>p.length<=550));assert.equal(parts.join(''),group.source);requests+=parts.length;groups++;
    if(indices.length>1){
     const terms=parseGlossary(defaultTerms('litho')),lines=section.units.map(u=>u.text),context={nativePageLines:lines,nativeDocumentLines:historicalSections.slice(0,2).flatMap(s=>s.units.map(u=>u.text)),nativeAdjacentPageLines:{prev:historicalSections[page-2]?{page:page-1,lines:historicalSections[page-2].units.map(u=>u.text)}:null,next:historicalSections[page]?{page:page+1,lines:historicalSections[page].units.map(u=>u.text)}:null},documentDigest:edition,sourcePage:page,maintenanceContext:maintenanceContext(lines)};
-    let blocked=false;
+    let blocked=false;const establishedSources=[];
     for(const ordinal of indices){
      const text=section.units[ordinal].text,parts=(text.length>550?completeParagraphParts(text):null)??splitLong(text);
-     if(await nativeParagraphMemberEstablished(text,terms,context))blocked=true;
-     if(parts.length>1){let all=true;for(const part of parts)if(!await nativeParagraphMemberEstablished(part,terms,context)){all=false;break;}if(all)blocked=true;}
+     if(await nativeParagraphMemberEstablished(text,terms,context)){blocked=true;establishedSources.push(text);}
+     if(parts.length>1){let all=true;for(const part of parts)if(!await nativeParagraphMemberEstablished(part,terms,context)){all=false;break;}if(all){blocked=true;establishedSources.push(...parts);}}
     }
     if(!blocked)eligibleJoinedGroups++;
+    else{
+     // New independently established semantics can legitimately veto the
+     // historical fragment join. Record the exact source and current approved
+     // target, rather than forcing the historical number of model-eligible
+     // groups. The original complete source group/native geometry above
+     // remains required whether or not it still needs inference.
+     const witnesses=[];
+     for(const source of new Set(establishedSources)){
+      const occurrence=readAcceptedPageAssociation({edition,page,kind:'body',source}),positive=readPositiveApprovedSense(source,{edition,page,kind:'body'});
+      if(!occurrence||positive?.scope!=='exact-source-origin'||positive.targetSHA!==occurrence.targetSHA)continue;
+      const actual=await renderText(source,terms,()=>assert.fail('current exact source must not request model'),context);
+      assert.equal(H(actual.text),occurrence.targetSHA);assert.notEqual(actual.untranslated,true);assert.ok(!actual.issue);
+      witnesses.push({sourceSHA:H(source),targetSHA:occurrence.targetSHA});
+     }
+     independentlyEstablished.push({page,sourceSHA:sha,witnesses});
+     assert.ok(witnesses.length>0,'native fragment preflight requires actual current independently approved semantic source');
+    }
    }
    covered+=held.filter(([p,i])=>p===page&&indices.includes(i)).length;
    const u=section.units[indices[0]],box=u.boxes[0],old=box.x;box.x+=.01;assert.equal(nativeSemanticGroupCurrent(group,doc),false);box.x=old;
   }
-  assert.equal(groups,8);assert.equal(covered,10);assert.equal(eligibleJoinedGroups,7);
-  // Separate actual native source; the historical rejected paired target
-  // contains an ordered strict subset (one of two marker identities, with
-  // short zero-padding). Recreate only its transport shape, not its text.
-  // Reuse the already decoded original page and do not call a provider.
+  assert.equal(groups,8);assert.equal(covered,10);assert.equal(eligibleJoinedGroups+independentlyEstablished.length,expected.filter(([,ids])=>ids.length>1).length);
+  // The formerly inference-dependent actual David W. Mann source now
+  // has an independently accepted exact current reading. Preserve its source
+  // owner, and prove reuse without calling the provider. Invalid partial
+  // padding is independently exercised on genuinely unapproved source in
+  // compact-protected-retry.test.mjs; this known row must not re-run it.
   const ownPartial=historicalSections[0].units[8],ownPartialSHA='6e4728ffc2fc61d96ce55ff3c39425c9234ab7fb1affa88b163fc2de9673cb18';
   assert.equal(H(ownPartial.text),ownPartialSHA);assert.equal(nativeItemOwnershipForDocument(doc,1).rows[8].sourceSHA,ownPartialSHA);
-  const partialLines=historicalSections[0].units.map(u=>u.text),partialTrace=[];
-  const partial=await renderText(ownPartial.text,parseGlossary(defaultTerms('litho')),async(q,reason)=>{
-   const ids=[...q.matchAll(/QZXMNAB(\d{4})CDXZQ/gu)].map(m=>m[1]),letter=[...q.matchAll(/QZXMNK([A-HJ-NP-Z])XZQ/gu)].map(m=>m[1]);
-   partialTrace.push({reason,ids,letter});
-   if(ids.length===2&&ids[0]==='0000'&&ids[1]==='0001')return '中文 QZXMNAB000CDXZQ。';
-   return null;
-  },{nativePageLines:partialLines,nativeDocumentLines:historicalSections.slice(0,2).flatMap(s=>s.units.map(u=>u.text)),documentDigest:edition,sourcePage:1,maintenanceContext:maintenanceContext(partialLines)});
-  const compactCalls=partialTrace.filter(c=>c.reason==='compact-retry');assert.equal(compactCalls.length,1);assert.deepEqual(compactCalls[0].letter,['A','B']);
-  assert.equal(partial.untranslated,true);assert.equal(ownPartial.tr,null);
+  const partialLines=historicalSections[0].units.map(u=>u.text),accepted=readAcceptedPageAssociation({edition,page:1,kind:'body',source:ownPartial.text}),positive=readPositiveApprovedSense(ownPartial.text,{edition,page:1,kind:'body'});
+  assert.equal(accepted?.targetSHA,'daae20b9d58af8910032f2d08f3b3c194eae7de6aa9e4b1dc7dedfde97547c57');assert.equal(positive?.scope,'exact-source-origin');assert.equal(positive.targetSHA,accepted.targetSHA);
+  let modelCalls=0;
+  const partial=await renderText(ownPartial.text,parseGlossary(defaultTerms('litho')),()=>{modelCalls++;return null;},{nativePageLines:partialLines,nativeDocumentLines:historicalSections.slice(0,2).flatMap(s=>s.units.map(u=>u.text)),documentDigest:edition,sourcePage:1,maintenanceContext:maintenanceContext(partialLines)});
+  assert.equal(modelCalls,0);assert.equal(H(partial.text),accepted.targetSHA);assert.notEqual(partial.untranslated,true);assert.equal(ownPartial.tr,null);
   const conditionalFind=await verifyConditionalFindNativeParagraph(doc);
   const priorDecorated=await verifyPriorReviewedDecoratedCompleteSource(doc,bytes);
   const approvedPairAdaptive=await verifyReviewedCompletePairAdaptiveSources(doc,bytes,currentDoc);
   const shortBody=await verifyShortNativeContinuationFixture(root);assert.equal(shortBody.members,2);
-  return {edition,groups,coveredOriginalHeldRows:covered,requests,eligibleJoinedGroups,shortBody,conditionalFind,priorDecorated,approvedPairAdaptive,strictPartialPaddingTransportReproof:1,currentCoverage,sourceOnly:true,paintAuthority:false,semanticAcceptance:'unknown'};
+  return {edition,groups,coveredOriginalHeldRows:covered,requests,eligibleJoinedGroups,shortBody,conditionalFind,priorDecorated,approvedPairAdaptive,approvedExactSourceReuseWithoutProvider:1,independentlyEstablished,currentCoverage,sourceOnly:true,paintAuthority:false,semanticAcceptance:'unknown'};
  }finally{await task.destroy();}
 }
