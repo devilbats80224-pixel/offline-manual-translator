@@ -1459,6 +1459,29 @@ jobs:
           [[ "$version" == 26.* ]]
           node --input-type=module -e 'import {webkit} from "@playwright/test"; import {accessSync} from "node:fs"; const path=webkit.executablePath(); if(process.platform!=="darwin"||process.arch!=="arm64"||!path.includes("/webkit-2248/"))process.exit(1); accessSync(path);'
           printf 'Native %s %s %s; WebKit revision 2248 and iPhone CI profile.\n' "$RUNNER_OS" "$version" "$RUNNER_ARCH" | tee -a "$GITHUB_STEP_SUMMARY"
+      # Exercise the independent native document/image roundtrips before the
+      # longer source matrix so a superseded run can still expose format issues.
+      # Same authenticated bundle, browser, required outcomes and cleanup.
+      - name: Actual native common format preview, Save and reopen on native iPhone WebKit
+        id: mobile_native_common_formats
+        if: ${{ !cancelled() && steps.mobile_browser.outcome == 'success' }}
+        env:
+          TMPDIR: ${{ runner.temp }}/iphone-cold-tmp
+          PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/iphone-cold-webkit
+          PROFILE: ios-webkit
+        shell: bash
+        working-directory: iphone-cold
+        run: set -o pipefail; node test/local-common-formats-packaged-browser.mjs "$PROFILE" 2>&1 | tee native-common-formats-mobile.log
+      - name: Actual native image and EPUB preview, Save and reopen on native iPhone WebKit
+        id: mobile_native_image_epub
+        if: ${{ !cancelled() && steps.mobile_browser.outcome == 'success' }}
+        env:
+          TMPDIR: ${{ runner.temp }}/iphone-cold-tmp
+          PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/iphone-cold-webkit
+          PROFILE: ios-webkit
+        shell: bash
+        working-directory: iphone-cold
+        run: set -o pipefail; node test/image-epub-packaged-browser.mjs "$PROFILE" 2>&1 | tee native-image-epub-mobile.log
       # An early bounded source-only trace helps isolate worker vs same-host
       # custody without repeating the expensive package/translation matrix.
       # This is diagnostic only; the unchanged actual packaged checks below
@@ -1538,26 +1561,6 @@ jobs:
         shell: bash
         working-directory: iphone-cold
         run: set -o pipefail; (node test/automatic-excerpt-browser.mjs "$PROFILE" && node test/automatic-ordinary-lookup-browser.mjs "$PROFILE" && node test/automatic-portable-browser.mjs "$PROFILE" && node test/plain-text-packaged-browser.mjs "$PROFILE") 2>&1 | tee automatic-default-mobile.log
-      - name: Actual native common format preview, Save and reopen on native iPhone WebKit
-        id: mobile_native_common_formats
-        if: ${{ !cancelled() && steps.mobile_browser.outcome == 'success' }}
-        env:
-          TMPDIR: ${{ runner.temp }}/iphone-cold-tmp
-          PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/iphone-cold-webkit
-          PROFILE: ios-webkit
-        shell: bash
-        working-directory: iphone-cold
-        run: set -o pipefail; node test/local-common-formats-packaged-browser.mjs "$PROFILE" 2>&1 | tee native-common-formats-mobile.log
-      - name: Actual native image and EPUB preview, Save and reopen on native iPhone WebKit
-        id: mobile_native_image_epub
-        if: ${{ !cancelled() && steps.mobile_browser.outcome == 'success' }}
-        env:
-          TMPDIR: ${{ runner.temp }}/iphone-cold-tmp
-          PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/iphone-cold-webkit
-          PROFILE: ios-webkit
-        shell: bash
-        working-directory: iphone-cold
-        run: set -o pipefail; node test/image-epub-packaged-browser.mjs "$PROFILE" 2>&1 | tee native-image-epub-mobile.log
       - name: Verify complete and partial mobile PDF context reuse
         id: mobile_context
         if: ${{ !cancelled() && steps.mobile_browser.outcome == 'success' }}

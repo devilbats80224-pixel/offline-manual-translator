@@ -33,6 +33,8 @@ test('all cold iPhone original checks have independent execution and failure sem
  const native=job('public-publisher-native');
  const iphone=native.split('      - name: Isolate cold iPhone workspace and browser state\n')[1];
  assert.ok(iphone);
+ const sign=iphone.indexOf('id: mobile_webkit_host'),formats=iphone.indexOf('id: mobile_native_common_formats'),images=iphone.indexOf('id: mobile_native_image_epub'),catalog=iphone.indexOf('id: mobile_catalog');
+ assert.ok(sign>=0&&sign<formats&&formats<images&&images<catalog,'independent real file-format checks must execute before the longer source retrieval matrix');
  const phase=iphone.split('      - name: Require every check assigned to this mobile lane\n')[1].split('      - name: Record independently passed native WebKit retrieval\n')[0];
  const run=phase.split('        run: |\n')[1].replace(/^          /gmu,'').trim();
  const keys=['MOBILE_INTEGRITY','MOBILE_BROWSER','NATIVE_SOURCE_TRACE','WEBKIT_HOST','CATALOG','KNOWN','AUTOMATIC','AUTOMATIC_DEFAULT','NATIVE_COMMON_FORMATS','NATIVE_IMAGE_EPUB','CONTEXT','PUBLIC_FALLBACK','STREAMING','SOP','CONSENT','RECTANGLE','NATIVE_PDF_WORKER','CONTEXTUAL_PACK'];
