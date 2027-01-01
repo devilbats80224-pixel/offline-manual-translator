@@ -1,7 +1,7 @@
 // Ordinary adjacent translation of reviewed, actually visible printed photo
 // annotations. Exact source edition, native owner geometry and independent
 // original pixel evidence; original label/photo remains intact. No Save.
-import {nativeItemOwnershipForPage} from './native-item-ownership.mjs';
+import {nativeItemOwnershipForPage,captureOrdinaryCurrentNativeOwnerRaw,nativeOwnedLineIndicesForPage} from './native-item-ownership.mjs';
 import {adjacentOperatorSnapshot,captureAdjacentOperatorCurrent} from './rotated-native-frame.mjs';
 import {rasterBounds,captureSourceTextGeometry,previewTextBox} from './pdf-image-bounds.mjs';
 import {scopedCjkGlyphCoverage} from './pdf-native-chinese-carrier.mjs';
@@ -23,16 +23,46 @@ export function readReviewedVisiblePhotoGraphicSource(sourceEdition,page){
  const r=sourceEdition===edition?records.find(x=>x.page===page&&x.members.length===0&&Array.isArray(x.raster)):null;
  return r?Object.freeze({source:r.source,target:r.target,raster:Object.freeze(r.raster.slice()),anchorSHA:r.anchorSHA,sourceOnly:true,paintAuthority:false,saveAuthority:false}):null;
 }
+// Metadata projection only. Caller still requires the private live caption
+// receipt and actual committed pixels. A current target/ordinal mismatch or
+// existing placement cannot use this body role.
+export function currentReviewedVisibleCaptionBodyOwner(owner,{body,rows,placements}={}){
+ try{return !!owner&&Number.isSafeInteger(owner.rowId)&&owner.rowId>=0&&typeof owner.source==='string'&&typeof owner.translation==='string'&&body?.lines?.[owner.rowId]===owner.source&&body?.result?.[owner.rowId]===owner.translation&&body?.unresolved?.[owner.rowId]!==true&&rows?.[owner.rowId]?.source===owner.source&&Array.isArray(placements)&&!placements.some(p=>p.rowId===owner.rowId||p.memberOrdinals?.includes(owner.rowId));}catch{return false;}
+}
 export async function prepareReviewedVisiblePhotoCaption({source,doc,section,page,list,raw,OPS,viewport,before,host,createCanvas,annotations=[],current,blocked=()=>false}={}){
  try{
   const r=records.find(x=>x.page===page.pageNumber);if(!r||doc.fileDigest!==edition||doc.sections[section.p-1]!==section||section.p!==r.page||!(source instanceof Uint8Array)||await H(source)!==edition||!current()||page.rotate!==0||before.width!==928||before.height!==1200||host.canvas.width!==928||host.canvas.height!==1200||before===host.canvas||!same(page.getViewport({scale:viewport.scale}).transform,viewport.transform))return null;
   const owners=nativeItemOwnershipForPage(section),refs=r.members.map(x=>section.units[x[0]]),rawStamp=JSON.stringify(raw.items),stamp=adjacentOperatorSnapshot(list,{retainCurrent:true}),opCurrent=stamp&&captureAdjacentOperatorCurrent(list,stamp);
   const sourceCurrent=()=>current()&&doc.sections[section.p-1]===section&&opCurrent?.()&&JSON.stringify(raw.items)===rawStamp&&r.members.every(([i,s,ss,gs],k)=>section.units[i]===refs[k]&&refs[k].orig===s&&!blocked(refs[k],s)&&owners.rows[i]?.sourceSHA===ss&&owners.rows[i]?.geometrySHA===gs&&owners.rows[i]?.role==='native-extraction-source-items-only');
-  if(!sourceCurrent()||!scopedCjkGlyphCoverage(createCanvas))return null;const old=before.getContext('2d'),anchor=pixels(old,r.anchor),actualAnchor=pixels(host,r.anchor);if(await H(anchor.data)!==r.anchorSHA||!eq(anchor.data,actualAnchor.data)||!sourceCurrent())return null;
+  if(!sourceCurrent()||!scopedCjkGlyphCoverage(createCanvas))return null;const old=before.getContext('2d');
+  // The two independently reviewed native After labels have the same exact
+  // damaged searchable source and their own source-owned raw geometry. The
+  // original glyphs remain visible: attest this live source plane and its
+  // unchanged host crop instead of requiring an old renderer's RGBA bytes.
+  // The photographed/compound captions still use their independent old
+  // raster anchor proof; they cannot borrow this native owner route.
+  let anchorBox=r.anchor,anchorOwnerCurrent=()=>true;
+  if(r.page===6||r.page===7){
+   const rawLease=captureOrdinaryCurrentNativeOwnerRaw({section,raw,current:sourceCurrent});
+   const ordinal=r.members[0][0],lines=rawLease&&nativeOwnedLineIndicesForPage(section,ordinal,rawLease.raw);
+   if(!rawLease?.current()||lines?.length!==1||!lines[0].length)return null;
+   const ownerRaw=lines[0].map(i=>rawLease.raw.items[i]),ownerGeometry=captureSourceTextGeometry(ownerRaw).map(previewTextBox);
+   if(ownerGeometry.length!==ownerRaw.length||!ownerGeometry.every(rect))return null;
+   const bounds=[Math.min(...ownerGeometry.map(q=>q[0])),Math.min(...ownerGeometry.map(q=>q[1])),Math.max(...ownerGeometry.map(q=>q[2])),Math.max(...ownerGeometry.map(q=>q[3]))];
+   anchorBox=project(bounds,viewport);if(!rect(anchorBox)||anchorBox[0]<0||anchorBox[1]<0||anchorBox[2]>before.width||anchorBox[3]>before.height||!overlap(anchorBox,r.anchor))return null;
+   anchorOwnerCurrent=()=>rawLease.current()&&!!nativeOwnedLineIndicesForPage(section,ordinal,rawLease.raw);
+  }
+  const anchor=pixels(old,anchorBox),actualAnchor=pixels(host,anchorBox),rawOwnedAnchor=r.page===6||r.page===7;
+  if(rawOwnedAnchor){
+   // A genuinely visible original is required; a blank or transparent tile
+   // is not a source caption. Its exact live original is the current witness.
+   if(!anchor.data.every((v,i)=>i%4!==3||v===255)||!anchor.data.some((v,i)=>i%4!==3&&v!==anchor.data[i%4]))return null;
+  }else if(await H(anchor.data)!==r.anchorSHA)return null;
+  if(!eq(anchor.data,actualAnchor.data)||!sourceCurrent()||!anchorOwnerCurrent())return null;
   const native=captureSourceTextGeometry(raw.items).map(previewTextBox),raster=rasterBounds(list,OPS);if(!Array.isArray(raster)||!raster.every(rect)||!native.every(rect)||annotations.some(a=>!rect(a.rect))||r.raster&&!raster.some(q=>same(q,r.raster)))return null;
   const hard=[...native,...raster,...annotations.map(a=>a.rect)].map(q=>project(q,viewport));
-  for(const q of r.candidates){if(hard.some(b=>overlap(q,b)))continue;const a=pixels(old,q),b=pixels(host,q);if(!a.data.every(x=>x===255)||!b.data.every(x=>x===255))continue;const w=q[2]-q[0],h=q[3]-q[1],c=createCanvas(w,h),g=c.getContext('2d',{willReadFrequently:true});g.font='bold '+(r.size??10)*viewport.scale+'px "Noto Sans CJK TC",sans-serif';g.fillStyle=r.ink;g.textBaseline='middle';g.textAlign='center';const m=g.measureText(r.target);if(m.width>w-4||m.actualBoundingBoxAscent+m.actualBoundingBoxDescent>h-3)continue;g.fillText(r.target,w/2,h/2);const alpha=g.getImageData(0,0,w,h).data,output=host.createImageData(w,h);output.data.fill(255);let count=0;for(let k=0;k<alpha.length;k+=4){if(alpha[k+3])count++;for(let j=0;j<3;j++)output.data[k+j]=Math.round((alpha[k+j]*alpha[k+3]+255*(255-alpha[k+3]))/255);}if(count<50)continue;let live=true,done=false;const final=output.data.slice(),check=()=>{try{return live=live&&sourceCurrent()&&eq(pixels(old,r.anchor).data,anchor.data)&&eq(pixels(host,r.anchor).data,actualAnchor.data)&&eq(pixels(old,q).data,a.data)&&eq(pixels(host,q).data,done?final:b.data);}catch{return live=false;}};
-   const commit=()=>{if(done||!check()||!eq(output.data,final))return false;host.putImageData(output,q[0],q[1]);done=true;if(!check()){host.putImageData(b,q[0],q[1]);return false;}return true;};return {ordinals:r.members.map(x=>x[0]),source:r.source,target:r.target,sourceAnchor:r.anchor,captionBox:q,inkPixels:count,current:check,commit,originalRetained:true,visualDraftOnly:true,saveAuthority:false};
+  for(const q of r.candidates){if(hard.some(b=>overlap(q,b)))continue;const a=pixels(old,q),b=pixels(host,q);if(!a.data.every(x=>x===255)||!b.data.every(x=>x===255))continue;const w=q[2]-q[0],h=q[3]-q[1],c=createCanvas(w,h),g=c.getContext('2d',{willReadFrequently:true});g.font='bold '+(r.size??10)*viewport.scale+'px "Noto Sans CJK TC",sans-serif';g.fillStyle=r.ink;g.textBaseline='middle';g.textAlign='center';const m=g.measureText(r.target);if(m.width>w-4||m.actualBoundingBoxAscent+m.actualBoundingBoxDescent>h-3)continue;g.fillText(r.target,w/2,h/2);const alpha=g.getImageData(0,0,w,h).data,output=host.createImageData(w,h);output.data.fill(255);let count=0;for(let k=0;k<alpha.length;k+=4){if(alpha[k+3])count++;for(let j=0;j<3;j++)output.data[k+j]=Math.round((alpha[k+j]*alpha[k+3]+255*(255-alpha[k+3]))/255);}if(count<50)continue;let live=true,done=false;const final=output.data.slice(),check=()=>{try{return live=live&&sourceCurrent()&&anchorOwnerCurrent()&&eq(pixels(old,anchorBox).data,anchor.data)&&eq(pixels(host,anchorBox).data,actualAnchor.data)&&eq(pixels(old,q).data,a.data)&&eq(pixels(host,q).data,done?final:b.data);}catch{return live=false;}};
+   const commit=()=>{if(done||!check()||!eq(output.data,final))return false;host.putImageData(output,q[0],q[1]);done=true;if(!check()){host.putImageData(b,q[0],q[1]);return false;}return true;};return {ordinals:r.members.map(x=>x[0]),source:r.source,target:r.target,sourceAnchor:anchorBox,captionBox:q,inkPixels:count,...(rawOwnedAnchor?{nativeBodyOwner:Object.freeze({rowId:r.members[0][0],source:r.members[0][1],translation:r.target})}:{}),current:check,commit,originalRetained:true,visualDraftOnly:true,saveAuthority:false};
   }
  }catch{}return null;
 }

@@ -9,7 +9,7 @@ import {readFreshReviewedGraphicNotes,readFreshReviewedUISourceCells,hasFreshRev
 import {geometryFitSizes} from './geometry-fit-sizes.mjs';
 import {prepareClosedWhiteCaption,closedCaptionFragmentParts,ordinaryIndependentStrokeFootprints} from './ordinary-closed-caption.mjs';
 import {preserveUntranslatedSourceTiles} from './ordinary-source-literal-retention.mjs';
-import {hasReviewedVisiblePhotoCaption,prepareReviewedVisiblePhotoCaption} from './reviewed-visible-photo-caption.mjs';
+import {hasReviewedVisiblePhotoCaption,prepareReviewedVisiblePhotoCaption,currentReviewedVisibleCaptionBodyOwner} from './reviewed-visible-photo-caption.mjs';
 import {hasOrdinaryDirectFlatLabels,prepareOrdinaryDirectFlatLabels} from './ordinary-direct-flat-label-visual.mjs';
 import {prepareOrdinaryReviewedUIVisual,currentReviewedUIDisplayOwners,supersededReviewedUISourceFragment,currentReviewedUITinyFragment,reviewedUITinyFragmentInkCollapsed} from './ordinary-reviewed-ui-source-visual.mjs';
 import {prepareOrdinaryAdjacentWordmarkVisual,prepareOrdinaryAdjacentProductVisual,prepareOrdinaryFreshSourceNotesVisual,isOrdinaryAdjacentArtworkStage,actualAdjacentArtworkPdfRect,bindCurrentNativeAdjacentCaption} from './ordinary-adjacent-wordmark-visual.mjs';
@@ -6111,9 +6111,20 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
         if(direct&&!explicitSave&&artworkControl.nativeOrdinaryVisualDraftOverlay===true&&nativeRegion&&canvasViewport?.rotation===0&&sourcePlaneInputCurrent()&&hasReviewedVisiblePhotoCaption(exactEdition,s.p)){
           const current=()=>pendingCurrent()&&!artwork.stopped()&&sourcePlaneInputCurrent();
           const caption=await prepareReviewedVisiblePhotoCaption({source:uploadBytes,doc:sourceOwnerDocument,section:s,page:originalPage,list:opList,raw:await readOriginalRaw(),OPS:pdfjs.OPS,viewport:canvasViewport,before:directCanvases[0],host:target,createCanvas:(w,h)=>Object.assign(document.createElement('canvas'),{width:w,height:h}),annotations:await readOriginalAnnotations(),current,blocked:u=>artworkControl.nativeRetainedOrdinaryBlocked?.(s.p,s.units.indexOf(u))!==false});
-          if(caption?.current()&&caption.commit()&&caption.current()){
+          const captionOwner=caption?.nativeBodyOwner,captionBody=artworkControl.nativeRetainedOrdinaryBody?.[s.p-1];
+          const ownerCurrent=()=>!captionOwner||currentReviewedVisibleCaptionBodyOwner(captionOwner,{body:captionBody,rows:nativeRegion.rows,placements:nativeRegion.placements});
+          if(caption?.current()&&ownerCurrent()&&caption.commit()&&caption.current()&&ownerCurrent()){
             nativeRegion.protectedPaint.push(caption.captionBox);const q=caption.captionBox,p1=canvasViewport.convertToPdfPoint(q[0],q[3]),p2=canvasViewport.convertToPdfPoint(q[2],q[1]),box=[p1[0],p1[1],p2[0],p2[1]];
-            layout.push({page:s.p,state:'image-caption',kind:'reviewed-visible-photo-adjacent-caption',source:caption.source,translation:caption.target,box,previewOnly:true,saveVerified:false});adaptivePreviewGuards.push(caption.current);
+            if(captionOwner){
+              // Current raw body owner, visible original and actual adjacent
+              // Chinese note. Bind its own exact target pixels; no native
+              // Save authority is supplied by the preview-only caption.
+              nativeRegion.placements.push({...captionOwner,boxes:[q.slice()],previewOnly:true,saveVerified:false});
+              const record={page:s.p,state:'preview-only',kind:'reviewed-visible-native-source-adjacent-caption',source:captionOwner.source,translation:captionOwner.translation,box,previewOnly:true,saveVerified:false};
+              layout.push(record);for(let i=overflow.length-1;i>=0;i--)if(overflow[i].page===s.p&&overflow[i].source===captionOwner.source&&overflow[i].translation===captionOwner.translation&&!overflow[i].previewOnly)overflow.splice(i,1);
+              overflow.push({...record,state:'search-pending'});
+            }else layout.push({page:s.p,state:'image-caption',kind:'reviewed-visible-photo-adjacent-caption',source:caption.source,translation:caption.target,box,previewOnly:true,saveVerified:false});
+            adaptivePreviewGuards.push(caption.current);
           }
         }
         // The ordinary compositor may have wiped an untouched source tile
