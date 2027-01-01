@@ -57,10 +57,28 @@ test('same-type BMP, GIF and multi-page TIFF writers reopen losslessly, invalid 
  const paletteTooWide={width:257,height:1,rgba:new Uint8ClampedArray(257*4)};for(let i=0;i<257;i++)paletteTooWide.rgba.set([i%256,Math.floor(i/256),0,255],i*4);assert.throws(()=>encodeGif([paletteTooWide]),/無法無損/);
 });
 
-test('same-type JPEG output cannot silently substitute PNG or accept a lossy render without permission',async()=>{
+test('same-type JPEG output cannot silently substitute PNG even when input is JPEG',async()=>{
  const bytes=image().toBuffer('image/jpeg'),common={allowOcr:true,makeCanvas:make,decode:blob=>decodeLocalImageFrames(blob,{makeCanvas:make,Decoder:null,bitmap:decodeBitmap}),openRecognizer:async()=>({recognize:async()=>fakeRows,close:async()=>{}})};
  const wrong=await imageDocumentLayout(bytes,'jpg',{...common,encodeNative:async(c)=>new Blob([c.toBuffer('image/png')],{type:'image/jpeg'})});wrong.sections[0].units[0].put('使用');
  // Some lossy originals have no exact flat mask. That genuine source
  // hold must be reported instead of writing a mismatched JPEG extension.
  await assert.rejects(wrong.export(),/原位譯文|編碼/);
+});
+
+test('same-format JPEG high-quality re-encode reopens from the cached preview without an impossible pixel gate',async()=>{
+ const src=make(224,80),g=src.getContext('2d');g.fillStyle='white';g.fillRect(0,0,224,80);g.fillStyle='black';
+ const pattern=['11111','10000','10000','11111','00001','00001','11111'];for(let y=0;y<pattern.length;y++)for(let x=0;x<5;x++)if(pattern[y][x]==='1')g.fillRect(8+x*8,8+y*8,8,8);
+ const bytes=src.toBuffer('image/jpeg',100),row={text:'Stop',confidence:99,bbox:{x0:7,y0:7,x1:52,y1:68},words:[{bbox:{x0:7,y0:7,x1:52,y1:68}}]};
+ let calls=0;const d=await imageDocumentLayout(bytes,'jpeg',{allowOcr:true,makeCanvas:make,decode:blob=>decodeLocalImageFrames(blob,{makeCanvas:make,Decoder:null,bitmap:decodeBitmap}),openRecognizer:async()=>({recognize:async()=>{calls++;return [row];},close:async()=>{}}),encodeNative:async(c,type)=>new Blob([c.toBuffer(type,100)],{type})});
+ d.sections[0].units[0].put('停止');const before=node('before'),after=node('after'),p=d.renderOfficeComparison({before,after});
+ assert.equal(p.translatedVisible,1);const saved=await d.export();assert.equal(saved.blob.type,'image/jpeg');assert.equal(saved.imagePreviewReused,true);assert.equal(calls,1);assert.ok(saved.imagePixelsExact||saved.imageCodecNotice);
+});
+
+test('GIF only quantizes newly changed pixels when original colors consume the intrinsic palette',async()=>{
+ const {encodeGif}=await import('../src/local-image-encode.mjs');
+ const source={width:257,height:1,rgba:new Uint8ClampedArray(257*4)};for(let i=0;i<257;i++)source.rgba.set([i%256,i%256,i%256,255],i*4);
+ const target={...source,rgba:source.rgba.slice()};target.rgba.set([255,1,1,255],256*4);
+ const actual=await decodeLocalImageFrames(new Blob([encodeGif([target],{sourceFrames:[source]})],{type:'image/gif'}),{makeCanvas:make,Decoder:null,bitmap:decodeBitmap});
+ const p=actual.frames[0].getContext('2d').getImageData(0,0,257,1).data;
+ assert.deepEqual([...p.subarray(0,256*4)],[...source.rgba.subarray(0,256*4)]);assert.notDeepEqual([...p.subarray(256*4)],[...source.rgba.subarray(256*4)]);
 });

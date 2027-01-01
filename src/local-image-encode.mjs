@@ -26,10 +26,22 @@ export function encodeTiff(frames){
 }
 const le16=n=>{if(!Number.isInteger(n)||n<0||n>65535)fail('GIF 格式本身無法表示此尺寸或播放時間。');return [n&255,n>>8];};
 const str=s=>Array.from(s,c=>c.charCodeAt(0));
-function exactPalette(frame){
+function exactPalette(frame,source){
  const colors=[],map=new Map(),indices=new Uint8Array(frame.width*frame.height);let transparent=null;
- for(let i=0;i<frame.rgba.length;i+=4){const [r,g,b,a]=frame.rgba.subarray(i,i+4);if(a!==0&&a!==255)fail('GIF 僅支援全透明或不透明，無法無損保存譯文的半透明像素。');const key=a===0?'transparent':r+','+g+','+b;
-  if(!map.has(key)){if(colors.length===256)fail('GIF 無法無損容納這張譯文全部色彩；原檔未修改。');map.set(key,colors.length);if(a===0)transparent=colors.length;colors.push([r,g,b]);}indices[i/4]=map.get(key);
+ const pixel=(a,i)=>{const [r,g,b,alpha]=a.subarray(i,i+4);if(alpha!==0&&alpha!==255)fail('GIF 僅支援全透明或不透明，無法安全保存半透明像素。');return {key:alpha===0?'transparent':r+','+g+','+b,color:[r,g,b],alpha};};
+ const add=p=>{if(map.has(p.key))return map.get(p.key);if(colors.length===256)return -1;const k=colors.length;map.set(p.key,k);if(p.alpha===0)transparent=k;colors.push(p.color);return k;};
+ const comparable=valid(source)&&source.width===frame.width&&source.height===frame.height,unchanged=i=>comparable&&[0,1,2,3].every(k=>frame.rgba[i+k]===source.rgba[i+k]);
+ // Protect all unchanged original pixels first. Newly painted antialias
+ // colors may use the remaining GIF palette (or its nearest opaque shade).
+ for(let i=0;comparable&&i<frame.rgba.length;i+=4)if(unchanged(i)&&add(pixel(frame.rgba,i))<0)fail('GIF 無法容納未改動原圖的全部色彩；不能安全匯出。');
+ for(let i=0;i<frame.rgba.length;i+=4){
+  const p=pixel(frame.rgba,i);let k=add(p);
+  if(k<0){
+   if(!comparable||unchanged(i)||p.alpha===0)fail('GIF 無法無損容納原圖的全部色彩；原檔未修改。');
+   let best=Infinity;for(const [n,rgb]of colors.entries()){if(n===transparent)continue;const d=rgb.reduce((a,v,j)=>a+(v-p.color[j])**2,0);if(d<best){best=d;k=n;}}
+   if(k<0)fail('GIF 新增譯文無法安全表示。');
+  }
+  indices[i/4]=k;
  }
  const bits=Math.max(2,Math.ceil(Math.log2(colors.length))),size=1<<bits;while(colors.length<size)colors.push([0,0,0]);return {colors,indices,bits,transparent};
 }
@@ -48,14 +60,14 @@ function gifLzw(indices,bits){
  }
  send(prefix);send(end);if(n)bytes.push(acc&255);return Uint8Array.from(bytes);
 }
-export function encodeGif(frames,{durations,loop=null}={}){
+export function encodeGif(frames,{durations,loop=null,sourceFrames=[]}={}){
  if(!Array.isArray(frames)||!frames.length||!frames.every(valid))fail('圖片像素不完整。');
  const {width,height}=frames[0];if(frames.some(f=>f.width!==width||f.height!==height))fail('GIF 影格尺寸不一致。');
  if(frames.length>1&&(!Array.isArray(durations)||durations.length!==frames.length||durations.some(d=>!Number.isSafeInteger(d)||d<0||d%10000!==0)))fail('無法確認 GIF 原始播放時間，不能聲稱完整匯出動畫。');
  const chunks=[Uint8Array.from([...str('GIF89a'),...le16(width),...le16(height),0x70,0,0])];
  if(loop!==null)chunks.push(Uint8Array.from([0x21,0xff,11,...str('NETSCAPE2.0'),3,1,...le16(loop),0]));
  for(const [i,f] of frames.entries()){
-  const p=exactPalette(f),delay=durations?durations[i]/10000:0;
+  const p=exactPalette(f,sourceFrames[i]),delay=durations?durations[i]/10000:0;
   chunks.push(Uint8Array.from([0x21,0xf9,4,8|(p.transparent!==null?1:0),...le16(delay),p.transparent??0,0,0x2c,0,0,0,0,...le16(width),...le16(height),0x80|(p.bits-1),...p.colors.flat(),p.bits]));
   const data=gifLzw(p.indices,p.bits);for(let j=0;j<data.length;j+=255){const q=data.subarray(j,j+255);chunks.push(Uint8Array.of(q.length),q);}chunks.push(Uint8Array.of(0));
  }

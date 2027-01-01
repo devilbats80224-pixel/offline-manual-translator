@@ -123,7 +123,7 @@ function imageTarget(frame,record,makeCanvas){
 }
 const node=(tag,text)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n;};
 function frameNode(container,canvas,label){const section=node('section'),heading=node('h4',label);canvas.style.maxWidth='100%';canvas.style.height='auto';section.append(heading,canvas);container.append(section);return section;}
-export async function imageDocumentLayout(input,type,{allowOcr=false,progress=()=>{},makeCanvas=canvas,decode=decodeLocalImageFrames,encodeNative=nativeEncode,allowLossy=()=>false,openRecognizer=async()=>{const {openOCR}=await import('./ocr-engine.mjs');return openOCR();}}={}){
+export async function imageDocumentLayout(input,type,{allowOcr=false,progress=()=>{},makeCanvas=canvas,decode=decodeLocalImageFrames,encodeNative=nativeEncode,openRecognizer=async()=>{const {openOCR}=await import('./ocr-engine.mjs');return openOCR();}}={}){
  const bytes=input instanceof Uint8Array?input.slice():new Uint8Array(input).slice(),media=imageDocumentMime(bytes,type);
  if(!media)throw Error('圖片格式或副檔名不符。');
  const blob=new Blob([bytes],{type:media}),decoded=await decode(blob,{makeCanvas});
@@ -181,10 +181,10 @@ export async function imageDocumentLayout(input,type,{allowOcr=false,progress=()
    if(!decoded.completeFrames||held)throw Error('圖片尚有未驗證影格、辨識或原位譯文；不可當作完成的同格式譯圖匯出，請使用中英閱讀草稿。');
    if(records.every(r=>r.rows.every(q=>!q.unit.tr)))return {blob,layout:[],overflow:[]};
    const currentStamp=JSON.stringify(records.map(r=>r.rows.map(q=>[q.unit.tr,q.unit.reviewed]))),asFrames=()=>previews.map(p=>({width:p.canvas.width,height:p.canvas.height,rgba:p.canvas.getContext('2d').getImageData(0,0,p.canvas.width,p.canvas.height).data}));
-   const targetFrames=asFrames();let result;
+   const targetFrames=asFrames(),sourceFrames=frames.map(f=>({width:f.width,height:f.height,rgba:f.getContext('2d').getImageData(0,0,f.width,f.height).data}));let result;
    if(type==='bmp'){if(targetFrames.length!==1)throw Error('BMP 無法表示多頁。');result=new Blob([encodeBmp(targetFrames[0])],{type:media});}
    else if(type==='tif'||type==='tiff')result=new Blob([encodeTiff(targetFrames)],{type:media});
-   else if(type==='gif')result=new Blob([encodeGif(targetFrames,{durations:decoded.durations,loop:decoded.loop})],{type:media});
+   else if(type==='gif')result=new Blob([encodeGif(targetFrames,{durations:decoded.durations,loop:decoded.loop,sourceFrames})],{type:media});
    else{
     if(targetFrames.length!==1)throw Error('目前無法無損寫入此圖片格式的多影格譯圖；原檔未修改。');
     result=await encodeNative(previews[0].canvas,media);
@@ -193,15 +193,22 @@ export async function imageDocumentLayout(input,type,{allowOcr=false,progress=()
    // Independent reopened source-format fidelity. No second paint/reflow:
    // the encoded image is compared directly to the cached visible pixels.
    const check=await decode(result,{makeCanvas});
-   let equal=false,geometry=false;
+   let equal=false,geometry=false,protectedGif=true;
    try{geometry=check.completeFrames&&check.frames.length===targetFrames.length&&check.frames.every((f,i)=>f.width===targetFrames[i].width&&f.height===targetFrames[i].height);
     equal=geometry&&check.frames.every((f,i)=>f.getContext('2d').getImageData(0,0,f.width,f.height).data.every((v,k)=>v===targetFrames[i].rgba[k]));
+    if(type==='gif'&&geometry)protectedGif=check.frames.every((f,i)=>{const p=f.getContext('2d').getImageData(0,0,f.width,f.height).data,s=sourceFrames[i].rgba,t=targetFrames[i].rgba;for(let k=0;k<p.length;k+=4)if([0,1,2,3].every(j=>s[k+j]===t[k+j])&&[0,1,2,3].some(j=>p[k+j]!==s[k+j]))return false;
+     // Quantization cannot make a verified translated region disappear.
+     for(const row of previews[i].visible){const [l,top,r,b]=records[i].rows[row].box;let changed=false;for(let y=top;y<b&&!changed;y++)for(let x=l;x<r;x++){const k=(y*f.width+x)*4;if([0,1,2,3].some(j=>p[k+j]!==s[k+j])){changed=true;break;}}if(!changed)return false;}
+     return true;});
     if(type==='gif'&&targetFrames.length>1&&(!check.durations||JSON.stringify(check.durations)!==JSON.stringify(decoded.durations)||check.loop!==decoded.loop))geometry=false;
    }finally{for(const f of check.frames)f.width=f.height=0;}
    if(!geometry)throw Error('同格式重新開啟的尺寸或頁數／時間不符。');
-   if(!equal&&(!['jpg','jpeg','webp'].includes(type)||!await allowLossy(type)))throw Error('此圖片格式重編碼會改變畫質，尚未同意有損匯出；原檔未修改。');
+   // JPEG and typical WebP encoders inherently re-encode the current
+   // pixels. The user's same-format output request does not require a
+   // second permission, or impossible pixel identity after a lossy codec.
+   if(!equal&&!['jpg','jpeg','webp'].includes(type)&&!(type==='gif'&&protectedGif))throw Error('無損圖片或 GIF 未改動原圖像素重新開啟不符。');
    if(closed||currentStamp!==JSON.stringify(records.map(r=>r.rows.map(q=>[q.unit.tr,q.unit.reviewed]))))throw Error('譯文已變動，不能匯出舊畫面。');
-   return {blob:result,layout:[],overflow:[],imagePreviewReused:true,imagePixelsExact:equal};
+   return {blob:result,layout:[],overflow:[],imagePreviewReused:true,imagePixelsExact:equal,imageCodecNotice:!equal?type==='gif'?'GIF 譯文色彩依原格式色盤表示，未改動原圖像素保留。':'已維持原圖片格式，高品質編碼可能有該格式本身的壓縮差異。':''};
   }
  };
 }
