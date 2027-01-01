@@ -17,13 +17,14 @@ const open=(data,extra={})=>getDocument({data,disableFontFace:true,useSystemFont
 const H=b=>createHash('sha256').update(b).digest('hex');
 // This same bounded real source/target routine is used by the hosted source
 // fixture as well; it never calls a provider or asserts final placement.
-export async function completeNativeRowTargetFixture({source,sourceSha=H(source),ordinals=[0],targets,opener=open}){
+export async function completeNativeRowTargetFixture({source,sourceSha=H(source),ordinals=[0],selectOrdinals=null,targets,opener=open}){
  const task=opener(source.slice(),{disableFontFace:true,fontExtraProperties:true}),scratch=[];
  const close=async()=>{for(const c of scratch)c.width=c.height=0;await task.destroy();};
  try{
   const pdf=await task.promise,sections=[],inventories=[];
   for(let page=1;page<=pdf.numPages;page++){const pg=await pdf.getPage(page),raw=await pg.getTextContent(),list=await pg.getOperatorList(),{section}=await extractNativePdfPageText({pg,raw,view:pg.getViewport({scale:1}),p:page,OPS}),receipts=[],raster=rasterBounds(list,OPS,{onRasterPaint:r=>receipts.push(r)});sections.push(section);inventories.push(sourceGraphicInventory(list,OPS,raster,receipts,(await pg.getAnnotations({intent:'any'})).length));}
   const doc={fileDigest:sourceSha,sections,nativeSourceItemAt:bindNativeItemOwnershipDocument(sections,sourceSha),graphicInventoryAt:p=>inventories[p-1]},originalPage=await pdf.getPage(1),raw=await originalPage.getTextContent(),names=indexPdfPageFonts(raw.items),current=()=>true;
+  if(selectOrdinals){ordinals=selectOrdinals(sections[0]);assert.ok(Array.isArray(ordinals)&&ordinals.length&&new Set(ordinals).size===ordinals.length&&ordinals.every(i=>Number.isInteger(i)&&i>=0&&i<sections[0].units.length));}
   for(const ordinal of ordinals){const u=sections[0].units[ordinal],target=await targets(u,ordinal,sections[0]);assert.ok(typeof target==='string'&&target!==u.orig);u.put(target);}
   const token=await bindReviewedGenericOriginalDocument({doc,source,originalDocument:pdf,current}),pageToken=captureReviewedGenericNativePage({doc,page:1,current})??(await prepareReviewedRectVectorNativePages({doc,pages:[1],source,open:opener,OPS,current}))?.get(1);assert.ok(token&&pageToken);
   const viewport=originalPage.getViewport({scale:2.7}),before=createCanvas(Math.ceil(viewport.width),Math.ceil(viewport.height)),clean=createCanvas(before.width,before.height);scratch.push(before,clean);

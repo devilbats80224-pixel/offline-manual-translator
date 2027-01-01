@@ -230,13 +230,16 @@ try{
     const {verifyActualTelSourceFringe}=await import('./native-generic-source-fringe-fixture.mjs');
     const fringe=await verifyActualTelSourceFringe({source,open,canvas:fonts?.canvas});console.log(JSON.stringify({stage:'actual-native-source-fringe',...fringe}));
    }
-   const expected=new Map([[0,'8b0a78579bb67217d3e7eb18b5c62a9653f7365e0e81641ba66ac5310c76a57b'],[14,'a9ae6d5a8abd68bc35de1a6365049b74f78814386dbfa56342593a30f4de1053']]),terms=parseGlossary(defaultTerms('fab'));
-   const fixture=await completeNativeRowTargetFixture({source,sourceSha:edition,ordinals:[...expected.keys()],opener:open,targets:async(unit,ordinal,section)=>{
+   // Current source projection separates the Objective heading from the
+   // actual SOP title and moved the continuation by one owner. Bind exact
+   // independently approved source/target pairs, not obsolete ordinals.
+   const expected=new Map([['5a6f191f9d69d7ae48d1907846a73baf6c68649510433abfafd70a558f64ac2e','ec8c27b9df65624e0265361c16197d5bed200772981b6a8ac090c1405b033385'],['66d05adae2198f2aedc39c36ce141a07d2b7f1269e0d20805aa78e66e67d6fc2','a9ae6d5a8abd68bc35de1a6365049b74f78814386dbfa56342593a30f4de1053']]),terms=parseGlossary(defaultTerms('fab'));
+   const fixture=await completeNativeRowTargetFixture({source,sourceSha:edition,selectOrdinals:section=>[...expected.keys()].map(hash=>{const matches=section.units.flatMap((u,i)=>H(u.orig)===hash?[i]:[]);assert.equal(matches.length,1,'one actual source owner');return matches[0];}),opener:open,targets:async(unit,ordinal,section)=>{
     let calls=0;const draft=await renderText(unit.orig,terms,()=>{calls++;throw Error('complete native owner source fixture never calls provider');},{nativePageLines:section.units.map(u=>u.orig),maintenanceContext:true,documentMaintenanceContext:true,allowSentenceRetry:false,allowInstructionRetry:false});
-    assert.equal(calls,0);assert.ok(!draft.issue&&!draft.review&&!draft.untranslated);assert.equal(H(draft.text),expected.get(ordinal));return draft.text;
+    assert.equal(calls,0);assert.ok(!draft.issue&&!draft.review&&!draft.untranslated);assert.equal(H(draft.text),expected.get(H(unit.orig)));return draft.text;
    }});
    try{for(const o of fixture.owners){const tokens=o.tiles.map(t=>t.tileToken),views=tokens.map(readReviewedGenericNativeTargetTile),args={pageToken:fixture.pageToken,targetTokens:tokens,source,open,OPS,current:fixture.current};
-    assert.equal(views.length,o.ordinal===0?3:2);assert.ok(views.some(t=>t.used));assert.ok(await prepareReviewedGenericFullOwnerSource(args));
+    assert.equal(views.length,o.unit.boxes.length);assert.ok(views.length>1&&views.some(t=>t.used));assert.ok(await prepareReviewedGenericFullOwnerSource(args));
     assert.equal(await prepareReviewedGenericFullOwnerSource({...args,targetTokens:tokens.slice(0,-1)}),null);
     assert.equal(await prepareReviewedGenericFullOwnerSource({...args,targetTokens:tokens.slice().reverse()}),null);counts.completeMultiOwnerSource++;counts.completeMultiOwnerTiles+=views.length;
    }}finally{await fixture.close();}
