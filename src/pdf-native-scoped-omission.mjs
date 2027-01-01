@@ -121,7 +121,13 @@ export function nativeOmissionUsesIdentityMatrix(font,fontId,exactSingleHelvetic
  return font?.vertical===false&&font.isType3Font===false&&(same(Array.from(font.fontMatrix??[]),[.001,0,0,.001,0,0])||
   exactSingleHelvetica===true&&font.fontMatrix===undefined&&typeof fontId==='string'&&(font.loadedName===fontId&&font.systemFontInfo==null||pinnedSystemHelvetica(font,fontId)));
 }
-function capture(page,list,OPS,displayRotation,allowHelveticaDefault=false,styleProof=false,glyphGeometry=false,ordinaryRotated=false,genericOwned=false){
+// PDF TJ may advance the pen backwards after a positively painted glyph.
+ // A leased ordinary visual source can use the actual nonblank glyph span;
+ // strict native omission/Save retains the original positive-advance test.
+export function ordinaryVisualForwardGlyphSpan(visualDirection,advance,paintStart,paintEnd){
+ return visualDirection===true&&Number.isFinite(advance)&&Number.isFinite(paintStart)&&Number.isFinite(paintEnd)&&paintEnd>paintStart;
+}
+function capture(page,list,OPS,displayRotation,allowHelveticaDefault=false,styleProof=false,glyphGeometry=false,ordinaryRotated=false,genericOwned=false,ordinarySignedAdvance=false){
  const out=[],modes=[],stack=[];
  const display=displayRotation===undefined?null:page.getViewport({scale:1});
  const fontIds=allowHelveticaDefault&&new Set(list.fnArray.flatMap((op,i)=>op===OPS.setFont?[list.argsArray[i]?.[0]]:[]));
@@ -184,7 +190,7 @@ function capture(page,list,OPS,displayRotation,allowHelveticaDefault=false,style
    const corners=[point(start,-s.size*.22),point(end,-s.size*.22),point(start,s.size*.88),point(end,s.size*.88)];
    const xs=corners.map(r=>r[0]),ys=corners.map(r=>r[1]);bounds=[Math.min(...xs),Math.min(...ys),Math.max(...xs),Math.max(...ys)];
    const [p,u,v]=[point(0,0),point(1,0),point(0,1)].map(q=>display.convertToViewportPoint(...q));
-   visualDirection=s.rise===0&&u[0]>p[0]&&v[1]<p[1]&&Math.abs(u[1]-p[1])<.0001&&Math.abs(v[0]-p[0])<.0001;orientation=visualDirection&&advance>0;
+   visualDirection=s.rise===0&&u[0]>p[0]&&v[1]<p[1]&&Math.abs(u[1]-p[1])<.0001&&Math.abs(v[0]-p[0])<.0001;orientation=visualDirection&&(advance>0||ordinarySignedAdvance&&ordinaryVisualForwardGlyphSpan(visualDirection,advance,paintStart,paintEnd));
    if(ordinaryRotated&&glyphGeometry&&visualDirection){
     rotatedGlyphs=[];let cursor=0;
     for(const g of glyph){
@@ -226,7 +232,7 @@ export function captureOrdinaryVisualLogicalSourceTranscript(page,list,OPS,scene
  try{
   if(page?.rotate!==0||!currentOrdinaryVisualOperatorScene(scene,{page,list}))return null;
   const prior=ordinaryVisualTranscripts.get(scene);if(prior)return prior.OPS===OPS?prior.transcript:null;
-  const transcript=capture(page,list,OPS,0,false,false,false);if(!transcript||!currentOrdinaryVisualOperatorScene(scene,{page,list}))return null;
+  const transcript=capture(page,list,OPS,0,false,false,false,false,false,true);if(!transcript||!currentOrdinaryVisualOperatorScene(scene,{page,list}))return null;
   const freeze=v=>{if(v&&typeof v==='object'&&!Object.isFrozen(v)){Object.values(v).forEach(freeze);Object.freeze(v);}return v;};freeze(transcript);
   ordinaryVisualTranscripts.set(scene,{OPS,transcript});return transcript;
  }catch{return null;}
