@@ -7,9 +7,9 @@ import {translationIssues,maintenanceContext} from './translation-quality.mjs';
 import {admitsDomainSentence} from './domain-candidate-admission.mjs';
 import {printedNumericInvariant} from './printed-literal-policy.mjs';
 import {nativeItemOwnershipForDocument,nativeOwnedOrdinaryLineIndicesForDocument,readNativeOwnedMultilineLineIndicesAndOwner} from './native-item-ownership.mjs';
-import {nativeSemanticGroupCurrent,reviewedNativeCompleteGroupTarget,reproveReviewedNativeSingletonContext} from './source-semantic-group.mjs';
+import {nativeSemanticGroupCurrent,reviewedNativeCompleteGroupTarget,reproveReviewedNativeSingletonContext,currentImmediateNativeWholeCandidate} from './source-semantic-group.mjs';
 import {pageSourceContextCurrent} from './upload-coverage.mjs';
-import {translationAssociationContextualCandidateCurrent,translationAssociationProposalCurrent,currentNativeWholeContextualLearningRows} from './translation-time-association.mjs';
+import {translationAssociationContextualCandidateCurrent,translationAssociationProposalCurrent,currentNativeWholeContextualLearningRows,readImmediateTranslationAssociationOwner} from './translation-time-association.mjs';
 import {automaticReuseSourceEligible,captureCurrentAutomaticRelationKey,captureCurrentAutomaticSourceKey} from './automatic-translation-memory.mjs';
 import {readNativeTypedRole} from './native-typed-role-source.mjs';
 import {captureNativeRecoveredCurrentOwner,captureReviewedRecoveredNativeTarget,proveReviewedRecoveredNativeTarget} from './reviewed-recovered-native-target.mjs';
@@ -97,15 +97,16 @@ async function sourceContext({doc,page,unit,profile,terms,context,sourceProof,re
   return {key,source,ordinal,activate,live,terminal,prove};
  }catch{return null;}
 }
-export async function prepareVerifiedContextualLearning(input,{entry,target}={}){
+export async function prepareVerifiedContextualLearning(input,{entry,target,immediateOwnerReceipt=null}={}){
  try{
   const r=await sourceContext(input);if(!r||!r.activate())return null;
-  const entryStill=()=>entry?.unresolved?.[r.ordinal]!==true&&entry?.lines?.[r.ordinal]===r.source&&entry?.result?.[r.ordinal]===target;
-  let valid=true;const exact=()=>{if(!valid)return false;try{if(!entryStill()||!r.live()||!entryStill())return valid=false;const approved=translationAssociationContextualCandidateCurrent({doc:input.doc,entry,page:input.page,ordinal:r.ordinal,source:r.source,target});return valid=r.terminal()&&entryStill()&&approved===true;}catch{return valid=false;}};
+  const ownerCurrent=()=>!!readImmediateTranslationAssociationOwner(immediateOwnerReceipt,{doc:input.doc,page:input.page,ordinal:r.ordinal,unit:input.unit,source:r.source,target});
+  const entryStill=()=>immediateOwnerReceipt?ownerCurrent():entry?.unresolved?.[r.ordinal]!==true&&entry?.lines?.[r.ordinal]===r.source&&entry?.result?.[r.ordinal]===target;
+  let valid=true;const exact=()=>{if(!valid)return false;try{if(!entryStill()||!r.live()||!entryStill())return valid=false;const approved=immediateOwnerReceipt?ownerCurrent():translationAssociationContextualCandidateCurrent({doc:input.doc,entry,page:input.page,ordinal:r.ordinal,source:r.source,target});return valid=r.terminal()&&entryStill()&&approved===true;}catch{return valid=false;}};
   if(!exact())return null;
   // Existing generic authority wins, but the current page must mint the
   // same durable key now instead of waiting for whole-document completion.
-  const generic=automaticReuseSourceEligible(input.context.automaticMemoryScope,r.source)&&translationAssociationProposalCurrent({doc:input.doc,entry,page:input.page,ordinal:r.ordinal,source:r.source,target});
+  const generic=automaticReuseSourceEligible(input.context.automaticMemoryScope,r.source)&&(immediateOwnerReceipt?ownerCurrent():translationAssociationProposalCurrent({doc:input.doc,entry,page:input.page,ordinal:r.ordinal,source:r.source,target}));
   if(!exact())return null;
   if(generic&&await verifyAutomaticRelation(r.source,target,input.terms,{...input.context,sourceOrdinal:r.ordinal})){
    if(!exact())return null;const lease=await captureCurrentAutomaticRelationKey(input.doc,input.context.automaticMemoryScope,r.source,target);
@@ -308,10 +309,11 @@ export async function lookupVerifiedContextualGroupMemory(memory,input){
   return Object.freeze({text:lease.text,current:r.live,sourceOnly:true,paintAuthority:false,automaticStore:false});
  }catch{return null;}
 }
-export async function prepareVerifiedContextualGroupLearning(input,{body,target}={}){
+export async function prepareVerifiedContextualGroupLearning(input,{body,target,immediateReading=null}={}){
  try{
-  const native=currentNativeWholeContextualLearningRows(input.doc,body,input.page).filter(g=>g.source===input.source&&g.target===target&&g.ordinals.length===input.ordinals.length&&g.ordinals.every((n,i)=>n===input.ordinals[i]));
-  const supplemental=readCommittedExactSupplementalWhole({doc:input.doc,body,ordinals:input.ordinals}),committed=supplemental??(native.length===1?native[0]:null);
+  const immediate=immediateReading?currentImmediateNativeWholeCandidate(immediateReading,input.doc,input.page):null;
+  const native=(immediateReading?(immediate?[immediate]:[]):currentNativeWholeContextualLearningRows(input.doc,body,input.page)).filter(g=>g.source===input.source&&g.target===target&&g.ordinals.length===input.ordinals.length&&g.ordinals.every((n,i)=>n===input.ordinals[i]));
+  const supplemental=immediateReading?null:readCommittedExactSupplementalWhole({doc:input.doc,body,ordinals:input.ordinals}),committed=supplemental??(native.length===1?native[0]:null);
   if(!committed||committed.source!==input.source||committed.target!==target||!committed.current())return null;
   const r=await exactGroupSourceContext(input,supplemental?null:committed);
   if(!r||!committed.current()||!targetOK(input.source,target)||!(committed.approved===true&&typeof committed.approvedTermsCurrent==='function'&&committed.approvedTermsCurrent(input.terms)&&committed.current()&&r.live()&&committed.approvedTermsCurrent(input.terms)||await r.prove(target))||!committed.current()||!r.live())return null;

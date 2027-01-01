@@ -447,6 +447,22 @@ export function ocrSourceContextCurrent(token,labels){
  const r=observedLabels.get(token);
  try{return !!r&&r.labels===labels&&exactly(r.refs,labels)&&r.graph===labelGraph(labels);}catch{return false;}
 }
+// Individual OCR owner comparisons are performed when each reading is
+// available, independent of other OCR results and the full image receipt.
+const immediateGraphicComparisons=new WeakMap();
+export function sealImmediateGraphicReading({doc,page,entry,labels,ordinal,context,ocrContext,readRevision,current,target,unresolved,maintenance=false}={}){
+ try{
+  if(!Number.isSafeInteger(page)||page<1||!Number.isSafeInteger(ordinal)||ordinal<0||labels?.[ordinal]!==entry||entry?.sourceGroupedObservation===true||typeof entry.text!=='string'||typeof target!=='string'||typeof unresolved!=='boolean'||typeof current!=='function'||typeof readRevision!=='function')return null;
+  const source=entry.text,ownerBound=entry.lowConfidenceSourceObservation!==true&&(!!readVectorGraphicOwner(entry,{doc,page,labels})||Array.isArray(entry.box)&&entry.box.length===4&&Array.isArray(entry.figure)&&entry.figure.length===4),edition=doc.fileDigest;
+  let valid=true;const live=()=>{try{return valid=valid&&current()===true&&doc.fileDigest===edition&&labels[ordinal]===entry&&entry.text===source&&ownPageSourceContextCurrent(context,doc,page,readRevision())&&ocrSourceContextCurrent(ocrContext,labels);}catch{return valid=false;}};
+  if(!live())return null;
+  const screened=screenReading(source,target,{unresolved,maintenance}),evidence=Object.freeze({state:screened.state,issues:Object.freeze(screened.issues.slice()),ownerBound,paintAuthority:false,automaticStore:false});
+  if(!live())return null;const receipt=Object.freeze({});immediateGraphicComparisons.set(receipt,{doc,page,source,target,unresolved,maintenance,live,evidence});return receipt;
+ }catch{return null;}
+}
+export function readImmediateGraphicReading(receipt,{doc,page,source,target,unresolved,maintenance=false}={}){
+ try{const r=immediateGraphicComparisons.get(receipt);return r&&r.doc===doc&&r.page===page&&r.source===source&&r.target===target&&r.unresolved===unresolved&&r.maintenance===maintenance&&r.live()?r.evidence:null;}catch{return null;}
+}
 function diagnosticsFor({empty,uncertainRows,sourceHeld,untranslated}){
  const out=[];
  if(!Number.isSafeInteger(uncertainRows)||uncertainRows<0||!Number.isSafeInteger(sourceHeld)||sourceHeld<0||!Number.isSafeInteger(untranslated)||untranslated<0)return null;
@@ -498,7 +514,7 @@ function readImageCoverage(doc,page,section,revision,memo){
  const receipt=section&&imageObservations.get(section);
  if(!receipt||!pageContextCurrent(receipt.context,doc,page,revision,memo)||receipt.bytes!==imageSectionBytes(section))return null;
  return receipt.observations.map(r=>({edition:doc.fileDigest,page,ordinal:r.ordinal,
-  ...(r.retainedNativeTitle!==undefined?currentNativeLayeredTitleLiteral(r.retainedNativeTitle,doc,page,r.source,r.target)?{state:'exact-printed-literal',issues:[]}:{state:'source-unknown',issues:[]}:screenReading(r.source,r.target,{unresolved:r.unresolved,maintenance:r.maintenance})),
+  ...(r.retainedNativeTitle!==undefined?currentNativeLayeredTitleLiteral(r.retainedNativeTitle,doc,page,r.source,r.target)?{state:'exact-printed-literal',issues:[]}:{state:'source-unknown',issues:[]}:(()=>{const immediate=readImmediateGraphicReading(r.graphicSemanticReceipt,{doc,page,source:r.source,target:r.target,unresolved:r.unresolved,maintenance:Boolean(r.maintenance)});return immediate?{state:immediate.state,issues:immediate.issues}:screenReading(r.source,r.target,{unresolved:r.unresolved,maintenance:r.maintenance});})()),
   placement:r.placement,ownerBound:r.ownerBound,...(validGraphicSourceOwnerReason(r)?{sourceOwnerKind:r.sourceOwnerKind,sourceOwnerReason:r.sourceOwnerReason}:{}),placementReason:imagePlacementReasonCodes.includes(r.placementReason)?r.placementReason:"special-reading",previewReason:graphicDraftReasonCodes.includes(r.previewReason)?r.previewReason:"not-attempted"}));
 }
 const validGraphicSourceOwnerReason=r=>graphicSourceOwnerReasonCodes.includes(r.sourceOwnerReason)&&((r.ownerBound===true&&['raster-current','vector-current'].includes(r.sourceOwnerReason)&&r.sourceOwnerKind===r.sourceOwnerReason.split('-')[0])||(r.ownerBound===false&&((r.sourceOwnerReason==='native-duplicate'&&r.sourceOwnerKind==='native-duplicate')||r.sourceOwnerKind==='unbound'&&!['vector-current','raster-current','native-duplicate'].includes(r.sourceOwnerReason))));

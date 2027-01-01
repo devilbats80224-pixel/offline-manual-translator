@@ -744,6 +744,17 @@ export function committedContinuedParagraphReadingCurrent(reading,doc){
 }
 // Current committed native whole reading is only a candidate for independent
 // semantic reproof. No approval, placement or store authority is minted here.
+// A completed genuine whole reading can be offered to the same independent
+// semantic reproof before the page publishes. No physical member is changed.
+export function currentImmediateNativeWholeCandidate(reading,doc,page){
+ try{
+  const r=wholeParagraphReadings.get(reading),g=r?.group;
+  const approved=typeof r?.reviewProofCurrent==='function'&&reading?.reviewedWholeParagraph===true;
+  if(r?.doc!==doc||g?.sourceProvenance!=='native-item-bound'||!g.members.length||g.members.length===1&&!approved||
+     g.members.some((m,i)=>m.page!==page||i&&m.ordinal!==g.members[i-1].ordinal+1)||!continuedParagraphReadingCurrent(reading,doc))return null;
+  return Object.freeze({source:g.source,target:r.text,ordinals:Object.freeze(g.members.map(m=>m.ordinal)),group:g,approved,approvedTermsCurrent:approved?r.approvedTermsCurrent:null,current:()=>continuedParagraphReadingCurrent(reading,doc)});
+ }catch{return null;}
+}
 export function currentCommittedNativeWholeCandidate(reading,doc,page){
  try{
   const r=wholeParagraphReadings.get(reading),g=r?.group;

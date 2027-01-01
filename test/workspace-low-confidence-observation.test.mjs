@@ -20,6 +20,7 @@ const AsyncFunction=Object.getPrototypeOf(async function(){}).constructor;
 const produce=new AsyncFunction('data','renderText','alternateSourceCurrent',`
  const index=1,coverageDoc={sections:[]},terms=[],halt={},coverageContext={},requireConfirmation=()=>{},requestMeta=()=>null,translateOnDemand=()=>{throw Error('no provider')},figureNumericDraftCurrent=(_,d)=>d,guardDomainSenseDraft=(_,d)=>d,printedNumericInvariant=()=>({exact:true}),publicImageRecovery=null,bulkRecovery=null,graphicSourceUnknownAt=()=>0,j={doc:{fileDigest:'synthetic'}},noConfirmedImageText='empty';
  ${init}
+ const observeGraphic=(_x,r)=>observations.push(r);
  const figurePrepared=new Map();
  ${prepared}
  for(const x of data.labels){${raw.slice(branchStart,branchEnd)}${held}throw Error('unexpected route');}

@@ -38,7 +38,7 @@ test('independently current approved native singleton learns the existing portab
   const {prepareVerifiedContextualGroupLearning,lookupVerifiedContextualGroupMemory,readVerifiedContextualLearning}=await import('../src/verified-contextual-memory.mjs');
   const {learnVerifiedContextualTranslations,serializeAutomaticMemory,readAutomaticMemory}=await import('../src/automatic-translation-memory.mjs');
   const {createDurableMemory}=await import('../src/local-durable-memory.mjs');
-  async function setup(x=makeNative()){
+  async function setup(x=makeNative(),immediateTest=false){
    const {doc,raw,section,units,view}=x,profile='fab',scope=null,terms=parseGlossary(defaultTerms(profile)),revision=['current'];
    const tok=await preparePublicReconstructedBodyReading({source:original,edition,pageCount:1,raw,section,sections:doc.sections});
    assert.ok(tok,'actual synthetic compiled reviewed source/owner fingerprints');
@@ -49,13 +49,19 @@ test('independently current approved native singleton learns the existing portab
    let providerCalls=0,blocked=false;const current=()=>true;
    const reading=await translateNativeContinuedParagraph(group,doc,{current,maintenance:context.maintenanceContext,reviewedTerms:terms,reviewedProfile:profile,reviewedScope:scope,reviewedContext:context,translate:()=>{providerCalls++;throw Error('approved singleton must not infer');},accept:t=>t===target});
    assert.ok(reading,'actual independent reviewed target current');assert.equal(reading.text,target);assert.equal(providerCalls,0);
+   if(immediateTest){
+    const input={doc,page:1,ordinals:[1],source,nativeGroup:group,profile,terms,context,sourceProof,readRevision:()=>revision,current,blocked:()=>blocked},token=await prepareVerifiedContextualGroupLearning(input,{target,immediateReading:reading});assert.ok(token,'independent genuine whole reading before page commit');
+    assert.equal(await prepareVerifiedContextualGroupLearning(input,{target,immediateReading:{...reading}}),null);
+    const {retainPendingVerifiedAssociation,pendingVerifiedAssociationCount}=await import('../src/pending-verified-association.mjs'),{reprovePendingVerifiedContextualGroupProposal}=await import('../src/verified-contextual-memory.mjs'),disk=new Map(),storage={get length(){return disk.size;},key:i=>[...disk.keys()][i],getItem:k=>disk.get(k)??null,setItem:(k,v)=>disk.set(k,v),removeItem:k=>disk.delete(k)};
+    assert.ok(await retainPendingVerifiedAssociation(storage,token));assert.equal(pendingVerifiedAssociationCount(storage),1);assert.equal((await reprovePendingVerifiedContextualGroupProposal(storage,[],input))?.text,target);
+   }
    assert.equal(commitContinuedParagraphReading(reading,doc,current),true);assert.ok(currentApprovedCommittedParagraphReading(reading,doc,1));
    const body={lines:lines.slice(),result:lines.slice(),unresolved:lines.map(()=>true)},rows=units.map(unit=>Object.freeze({unit,source:unit.text,target:unit.text,disposition:'source-only'}));
    assert.equal(await sealTranslationAssociationPage({doc,section,entry:body,rows,token:sourceProof,revision,readRevision:()=>revision,current,verify:async()=>false,committedReadings:[reading]}),true);
    assert.equal(readTranslationAssociationEvidence(doc,[body])[0].whole.length,1,'actual sealed approved one-member semantic reading');
    return {x,body,group,terms,reading,input:{doc,page:1,ordinals:[1],source,nativeGroup:group,profile,terms,context,sourceProof,readRevision:()=>revision,current,blocked:()=>blocked},block:()=>{blocked=true;}};
   }
-  const a=await setup(first),candidates=currentNativeWholeContextualLearningRows(a.x.doc,a.body,1);
+  const a=await setup(first,true),candidates=currentNativeWholeContextualLearningRows(a.x.doc,a.body,1);
   // The real committed singleton's raw native row remains unresolved for
   // strict native/SOP handling. A separate visual frame must be reusable
   // only after the exact same current private source/target is proved.

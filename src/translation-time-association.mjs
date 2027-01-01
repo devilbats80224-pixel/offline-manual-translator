@@ -2,10 +2,11 @@
 // or owner/paint grant. The actual renderer's final guarded rows are sealed
 // before publishing that page; the history writer stores only hashes.
 import {nativeSourceGraph,denseOwnDataArray} from './source-graphic-inventory.mjs';
-import {pageSourceContextCurrent,pageSourceContextsEvaluation,nativeAssociationGraphOwn} from './upload-coverage.mjs';
+import {pageSourceContextCurrent,ownPageSourceContextCurrent,pageSourceContextsEvaluation,nativeAssociationGraphOwn} from './upload-coverage.mjs';
 import {admitsDomainSentence} from './domain-candidate-admission.mjs';
 import {printedNumericInvariant} from './printed-literal-policy.mjs';
 import {translationIssues} from './translation-quality.mjs';
+import {nativeItemOwnershipForDocument} from './native-item-ownership.mjs';
 import {currentApprovedCompleteAssociationReadings,currentApprovedCommittedParagraphReading,currentCommittedNativeWholeCandidate} from './source-semantic-group.mjs';
 import {currentApprovedNativeReviewedSplitReadings} from './native-reviewed-split-body-projection.mjs';
 import {readCommittedReviewedPairAssociation} from './reviewed-pair-index.mjs';
@@ -86,6 +87,28 @@ export function disjointApprovedWholeRelations(groups){
  }
  return [...distinct].filter(([key])=>!conflicts.has(key)).map(([,r])=>r);
 }
+// A completed whole atomic source may be validated before unrelated owners
+// resolve. This private receipt has no page, placement, Save or approval for
+// any sibling. The normal page seal later consumes the same exact proof.
+const immediateOwners=new WeakMap();
+export async function sealImmediateTranslationAssociationOwner({doc,section,unit,ordinal,source,target,token,readRevision,current,verify}={}){
+ try{
+  if(!hex(doc?.fileDigest)||!Number.isSafeInteger(ordinal)||ordinal<0||typeof source!=='string'||typeof target!=='string'||source===target||typeof verify!=='function'||typeof current!=='function'||typeof readRevision!=='function')return null;
+  const edition=doc.fileDigest,page=section.p,owner=nativeItemOwnershipForDocument(doc,page)?.rows?.[ordinal];
+  if(owner?.role!=='native-extraction-source-items-only'||!owner.indices?.length||!hex(owner.sourceSHA)||!hex(owner.geometrySHA))return null;
+  const ownership=JSON.stringify(owner),units=section.units,lines=Object.freeze(units.map(u=>u.text));
+  let valid=true;const live=()=>{try{return valid=valid&&current()===true&&doc.fileDigest===edition&&doc.sections[page-1]===section&&section.units===units&&units[ordinal]===unit&&unit.text===source&&unit.orig===source&&ownPageSourceContextCurrent(token,doc,page,readRevision())&&JSON.stringify(nativeItemOwnershipForDocument(doc,page)?.rows?.[ordinal])===ownership;}catch{return valid=false;}};
+  if(!live()||!admitsDomainSentence(source,target,{nativePageLines:lines,sourceOrdinal:ordinal})||!printedNumericInvariant(source,target).exact||translationIssues(source,target,true).length)return null;
+  const proved=await verify(source,target,ordinal)===true;if(!proved||!live())return null;
+  const receipt=Object.freeze({});const [sourceSHA,targetSHA]=await Promise.all([hash(source),hash(target)]);
+  if(!live())return null;
+  const evidence=Object.freeze({edition,page,ordinal,sourceSHA,targetSHA,state:'verified-current-relation',sourceOnly:true,paintAuthority:false,automaticStore:false});
+  immediateOwners.set(receipt,{doc,section,unit,source,target,ordinal,page,live,evidence});return receipt;
+ }catch{return null;}
+}
+export function readImmediateTranslationAssociationOwner(receipt,{doc,page,ordinal,unit,source,target}={}){
+ try{const r=immediateOwners.get(receipt);return r&&r.doc===doc&&r.page===page&&r.ordinal===ordinal&&r.unit===unit&&r.source===source&&r.target===target&&r.live()?r.evidence:null;}catch{return null;}
+}
 export async function sealTranslationAssociationPage({doc,section,entry,rows,token,revision,readRevision,current,verify,approvedAssociations=null,committedReadings=[],splitProjection=null}={}){
  try{
   if(!hex(doc?.fileDigest)||!denseOwnDataArray(rows)||rows.length!==section?.units?.length||rows.length>1500||!denseOwnDataArray(entry?.lines)||!denseOwnDataArray(entry?.result)||entry.lines.length!==rows.length||entry.result.length!==rows.length||typeof verify!=='function')return false;
@@ -117,8 +140,10 @@ export async function sealTranslationAssociationPage({doc,section,entry,rows,tok
    if(typeof r.source!=='string'||typeof r.target!=='string')return false;
    let state=r.disposition;
    if(state==='verified-current-relation'){
-    const clean=r.source!==r.target&&admitsDomainSentence(r.source,r.target,{nativePageLines,sourceOrdinal:ordinal})&&printedNumericInvariant(r.source,r.target).exact&&!translationIssues(r.source,r.target,true).length;
-    let proof=false;if(clean){if(!live())return false;try{proof=await verify(r.source,r.target,ordinal)===true;}catch{}if(!live())return false;}
+    let proof=!!readImmediateTranslationAssociationOwner(ownData(r,'immediateOwnerReceipt')?.value,{doc,page,ordinal,unit:r.unit,source:r.source,target:r.target});
+    if(!proof){const clean=r.source!==r.target&&admitsDomainSentence(r.source,r.target,{nativePageLines,sourceOrdinal:ordinal})&&printedNumericInvariant(r.source,r.target).exact&&!translationIssues(r.source,r.target,true).length;
+     if(clean){if(!live())return false;try{proof=await verify(r.source,r.target,ordinal)===true;}catch{}if(!live())return false;}
+    }
     if(!proof)state='target-reproof-held';
    }else if(reviewedState(state)){
     if(exactContextState(state)&&contextClaims.has(ordinal)&&!contextClaims.get(ordinal).current())return false;

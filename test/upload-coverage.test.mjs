@@ -255,7 +255,7 @@ test('actual fresh app path reads exact source-bound memo and writes only after 
  const a=app.indexOf('async function resolveDraft(u,lane)'),b=app.indexOf('\n      async function computePageDrafts(first,count){',a);
  assert.ok(a>=0&&b>a,'exact draft-producing scope boundary');
  const body=app.slice(a,b);
- assert.match(body,/return \{units:s\.units,revision,resolveDraft,prepareOfficeStyle,officeCurrent:officeContext\?officeCurrent:null,modelBatchCurrent:\(\)=>batchCurrent\(\)&&selectionCurrent\(\)&&!!alternatePageContext&&pageSourceContextCurrent\(alternatePageContext,coverageDoc,s\.p,coverageRevision\(j\)\),association:\{doc:coverageDoc,section:s,revision:automaticRevision,token:coverageDoc\.renderComparison\?alternatePageContext:null,pairCommitCurrent\},reviewedCompleteAssociations\};/);
+ assert.match(body,/return \{units:s\.units,revision,resolveDraft,completeIndependentOwner,prepareOfficeStyle,officeCurrent:officeContext\?officeCurrent:null,modelBatchCurrent:\(\)=>batchCurrent\(\)&&selectionCurrent\(\)&&!!alternatePageContext&&pageSourceContextCurrent\(alternatePageContext,coverageDoc,s\.p,coverageRevision\(j\)\),association:\{doc:coverageDoc,section:s,revision:automaticRevision,token:coverageDoc\.renderComparison\?alternatePageContext:null,pairCommitCurrent\},reviewedCompleteAssociations\};/);
  assert.match(body,/readSourceBoundDraft\(cache,cacheKey,memoArgs\)/);
  assert.doesNotMatch(body,/cache\.set\(cacheKey,a\)/);
  assert.doesNotMatch(body,/rememberSourceBoundDraft\(/);
@@ -364,4 +364,20 @@ test('uncertain source observation role remains bound in the actual OCR context'
  const labels=[{text:'Control label',kind:'label',confidence:35,readingOnly:true,lowConfidenceSourceObservation:true}];
  const token=captureOcrSourceContext(labels);assert.equal(ocrSourceContextCurrent(token,labels),true);
  labels[0].lowConfidenceSourceObservation=false;assert.equal(ocrSourceContextCurrent(token,labels),false);
+});
+
+test('actual figure owner compares before unrelated unresolved label and does not claim visual or durable authority',async()=>{
+ const {sealImmediateGraphicReading,readImmediateGraphicReading}=await import('../src/upload-coverage.mjs'),{runOrderedMozillaOwners}=await import('../src/mozilla-owner-batch.mjs'),{readFile}=await import('node:fs/promises');
+ const x=fresh(),app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8'),a=app.indexOf('const figureCompared=new Map();'),b=app.indexOf('const figurePrepared=new Map();',a);assert.ok(a>=0&&b>a);
+ const labels=[{text:'AFTER',kind:'label',box:[1,1,4,4],figure:[0,0,8,8]},{text:'Clean area',kind:'label',box:[9,9,12,12],figure:[8,8,20,20]}],ocrContext=captureOcrSourceContext(labels),data={labels},j={doc:x.doc},notes=[],observations=[],bindings={focus:false,syntheticPublic:false,data,coverageDoc:x.doc,index:1,j,activeGlossary:()=>x.revision[0],stamp:x.revision[0],coverageContext:x.options.context,coverageRevision:()=>x.revision,pageSourceContextCurrent,ocrSourceContextCurrent,ocrContext,sealImmediateGraphicReading,readImmediateGraphicReading,noteImmediateSemanticComparison:(_j,row)=>notes.push(row),observations};
+ const compare=new Function(...Object.keys(bindings),app.slice(a,b)+'return {compareGraphicOwner,observeGraphic};')(...Object.values(bindings));
+ let release,emitted,finished=false;const held=new Promise(r=>release=r),ready=new Promise(r=>emitted=r),result=runOrderedMozillaOwners(labels,async label=>{if(label===labels[0])await held;const target=label===labels[0]?'之後':'清潔區域',row={source:label.text,target,unresolved:false,maintenance:false};const receipt=compare.compareGraphicOwner(label,row);if(label===labels[1])emitted(receipt);return {row,receipt};},{width:2}).then(v=>{finished=true;return v;});
+ try{
+  const receipt=await ready;assert.ok(receipt);assert.equal(finished,false);assert.equal(notes.length,1);assert.equal(notes[0].state,'reading-screen-clear');
+  const args={doc:x.doc,page:1,source:'Clean area',target:'清潔區域',unresolved:false,maintenance:false},read=readImmediateGraphicReading(receipt,args);assert.equal(read?.paintAuthority,false);assert.equal(read?.automaticStore,false);
+  assert.equal(readImmediateGraphicReading({},args),null);assert.equal(readImmediateGraphicReading(receipt,{...args,target:'錯誤'}),null);
+  compare.observeGraphic(labels[1],{ordinal:0,...args,ownerBound:true,placement:'candidate'});assert.equal(observations[0].graphicSemanticReceipt,receipt);assert.equal(notes.length,1);
+  release();await result;assert.equal(notes.length,2);
+  labels[1].box[0]=999;assert.equal(readImmediateGraphicReading(receipt,args),null);labels[1].box[0]=9;assert.equal(readImmediateGraphicReading(receipt,args),null);
+ }finally{release();await result;}
 });

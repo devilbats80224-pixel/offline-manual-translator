@@ -159,7 +159,7 @@ export function createLiveReaderLedger(doc,revision,{maintenance=false}={}){
   return {edition,total,processed,counts,sourceItems,unboundItems,unknownItems,foreignOutputRows,mismatchedSourceRows,placementPending,groupPending,graphicPending,unscanned,imageCounts,graphicSourceWork,sections,processState:bodyFinished?(incomplete?'processed-incomplete':'processed-reading-screen-clear'):'processing',actualOutput:output,semanticAccepted:false,visualAccepted:false};
  }
  for(let i=0;i<pages.length;i++)if(!refreshPage(i,null,null,revision))return null;
- return {current,sync,row,refreshPage,recordGraphicScan,snapshot};
+ return {current,sync,row,comparedRow:(i,ordinal)=>{const row=pages[i]?.rows?.[ordinal];return row?.processed?Object.freeze({state:row.state,action:row.action,placement:row.placement,ownerBound:!!row.nativeSourceItems?.indices?.length}):null;},refreshPage,recordGraphicScan,snapshot};
  }catch{return null;}
 }
 export function liveCoverageLabel(s){
