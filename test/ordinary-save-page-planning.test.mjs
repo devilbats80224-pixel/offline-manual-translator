@@ -1,3 +1,4 @@
+import {unchangedNativeVisualPage} from '../src/unchanged-native-visual-page.mjs';
 import {createAdaptivePageWorkController,nativePageWorkCost} from '../src/bounded-page-work.mjs';
 import {createOrdinaryVisualBoundaryCheck} from '../src/ordinary-visual-boundary.mjs';
 import {test} from 'node:test';
@@ -108,7 +109,7 @@ test('mixed ordinary Save fills only genuinely missing non-native frames before 
  const s=app.slice(a,b);assert.match(s,/const ordinaryPages=planned&&knownVisualDraft&&strictRoute\?doc.sections.map\(s=>s.p\).filter\(p=>!planned.reuseProtectedPages.includes\(p\)\)/u);
  assert.match(s,/missingOrdinaryPages=ordinaryPages.filter\(p=>!mixedCached.has\(p\)&&!currentHeldPage\(p\)\)/u);
  assert.match(s,/pages:missingOrdinaryPages,allowPartial:true/u);
- assert.match(s,/ordinaryPages.filter\(p=>!mixedReuse\?\.pages.includes\(p\)\)/u);
+ assert.match(s,/ordinaryPages.filter\(p=>!unchangedMixed.has\(p\)&&!mixedReuse\?\.pages.includes\(p\)\)/u);
  assert.match(s,/throw Error\(/u);
 });
 test('mixed Save declines a known held ordinary page before native export and only renders previously missing ordinary pages',async()=>{
@@ -119,7 +120,7 @@ test('mixed Save declines a known held ordinary page before native export and on
  const doc={fileDigest:'a'.repeat(64),sections:[{p:1},{p:2},{p:3}],renderComparison:true,async hasCurrentStrictNativeSaveRoute(){return {pages:[audit(1,false),audit(2,true),audit(3,false)]}},async export(){calls.push('native-export');throw Error('must not rerender held page in native export');}};
  const j={doc,sections:[{},{},{}],imageSections:[{lines:[],result:[]},{lines:[],result:[]},{lines:[],result:[]}],repairs:[],bundledDraftRevision:'same',reviewedPackCheck:'draft'};
  const f1={page:1,current:()=>true},f2={page:2,current:()=>true};
- const deps={createAdaptivePageWorkController,nativePageWorkCost,currentOrdinarySaveRoute,createOrdinaryVisualBoundaryCheck,ordinaryArchiveReadOptions:()=>({terms:new Map(),blocked:()=>false}),nativeSplitClipReadings:new WeakMap(),syntheticPublic:false,__LITE__:false,fullSopOffline:false,corrections:[],running:null,halt:null,cancelled:false,nativeSelectionEpoch:1,StaleRenderGenerationError:class extends Error{},reservePdfPreviewForSave:()=>({ready:async()=>true,current:()=>true,release(){}}),currentDocumentExport:(_j,_g,fn)=>fn(()=>true),prepareReviewedDamagedExportCover:()=>null,prepareOrdinaryAdaptivePreviewCover:()=>null,coverageRevision:()=>[],matchMedia:()=>({matches:false}),navigator:{hardwareConcurrency:8,deviceMemory:8},document:{createElement:()=>({})},$:id=>id==='pdf-compare-stage'?stage:id==='pdf-compare-page'?{value:'2'}:control,
+ const deps={unchangedNativeVisualPage,createAdaptivePageWorkController,nativePageWorkCost,currentOrdinarySaveRoute,createOrdinaryVisualBoundaryCheck,ordinaryArchiveReadOptions:()=>({terms:new Map(),blocked:()=>false}),nativeSplitClipReadings:new WeakMap(),syntheticPublic:false,__LITE__:false,fullSopOffline:false,corrections:[],running:null,halt:null,cancelled:false,nativeSelectionEpoch:1,StaleRenderGenerationError:class extends Error{},reservePdfPreviewForSave:()=>({ready:async()=>true,current:()=>true,release(){}}),currentDocumentExport:(_j,_g,fn)=>fn(()=>true),prepareReviewedDamagedExportCover:()=>null,prepareOrdinaryAdaptivePreviewCover:()=>null,coverageRevision:()=>[],matchMedia:()=>({matches:false}),navigator:{hardwareConcurrency:8,deviceMemory:8},document:{createElement:()=>({})},$:id=>id==='pdf-compare-stage'?stage:id==='pdf-compare-page'?{value:'2'}:control,
  capturePdfVisualDraftFrameForSave:async({page,reuseOnly})=>{calls.push((reuseOnly?'reuse:':'render:')+page);return page===2?f2:page===1?f1:null;},captureBundledVisualDraftFrameForSave:async({page})=>{calls.push('archive:'+page);return null;},
  collectVisualDraftFramesInOrder:async({pages,render,current})=>{assert.deepEqual(pages,[3]);await render(3,null,current);return null;},
  captureOrdinaryMixedNativeReuse:({frames,protectedSourcePages})=>{assert.ok(frames.includes(f1));assert.deepEqual(protectedSourcePages,[2]);return {pages:[1]};}};

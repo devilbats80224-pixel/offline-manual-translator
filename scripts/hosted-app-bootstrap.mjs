@@ -1,3 +1,4 @@
+import {publicAppCachePolicy} from '../src/public-app-cache.mjs';
 // Ordinary hosted first screen is usable without acquiring the large app.
 // Source files are held only as in-memory File references until the exact
 // existing application attaches its handlers. SOP bridges retain the legacy
@@ -6,15 +7,18 @@
 // if an immutable HTTP asset is still cached. Fetch exactly the same build-
 // pinned public bytes in force-cache mode before executing them once. Browser
 // Subresource Integrity authenticates decoded bytes; no document is sent and
-// no additional persistent storage/cache copy is created.
-export async function exactHostedAppObjectURL(config,retry=false,env=globalThis){
+// the optional single app-owned public byte cache avoids unreliable browser HTTP eviction.
+export async function exactHostedAppObjectURL(config,retry=false,env=globalThis,cachePolicy=publicAppCachePolicy){
  const url=new env.URL(config.appURL,env.location.href),match=/^\/offline-manual-translator\/assets\/runtime\/([a-f0-9]{64})\.js$/u.exec(url.pathname);
  const integrity=match&&'sha256-'+env.btoa(String.fromCharCode(...match[1].match(/../gu).map(x=>parseInt(x,16))));
  if(url.origin!==env.location.origin||url.search||url.hash||!match||config.appIntegrity!==integrity)throw Error('公共程式資產識別不符');
  if(typeof env.fetch!=='function'||typeof env.URL.createObjectURL!=='function'||typeof env.Request!=='function'||!('integrity' in env.Request.prototype))return null;
- const response=await env.fetch(url.href,{method:'GET',credentials:'omit',redirect:'error',cache:retry?'reload':'force-cache',referrerPolicy:'no-referrer',integrity});
+ const policy=cachePolicy(env),cache=await policy.open();
+ if(cache&&!retry){const bytes=await policy.read(cache,url.href,match[1]);if(bytes)return env.URL.createObjectURL(new env.Blob([bytes],{type:'text/javascript'}));}
+ const response=await env.fetch(url.href,{method:'GET',credentials:'omit',redirect:'error',cache:cache?'no-store':retry?'reload':'force-cache',referrerPolicy:'no-referrer',integrity});
  if(!response.ok||response.redirected||response.url!==url.href)throw Error('公共程式資產無法讀取');
  const payload=await response.blob();if(!payload.size)throw Error('公共程式資產未完成');
+ if(cache)try{await policy.install(cache,url.href,match[1],await payload.arrayBuffer());}catch{/* Cache failure never blocks executing already SRI-verified network bytes. */}
  return env.URL.createObjectURL(new env.Blob([payload],{type:'text/javascript'}));
 }
 export function hostedAppBootstrap(){
@@ -107,5 +111,5 @@ export function hostedAppBootstrap(){
   for(const [event,handler] of listeners)document.addEventListener(event,handler,true);
   root.dataset.paperflowHostedAppState='idle';
  };
- return '('+fn.toString()+')('+exactHostedAppObjectURL.toString()+');';
+ return '('+fn.toString()+')((config,retry)=>('+exactHostedAppObjectURL.toString()+')(config,retry,globalThis,'+publicAppCachePolicy.toString()+'));';
 }

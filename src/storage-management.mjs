@@ -46,12 +46,12 @@ export function mountStorageManagement({lookup:$,getStorage,origin,groups,action
  async function refresh({shared=false}={}){
   const request=++refreshing,cache=local('cache'),memory=local('memory'),prefs=local('settings'),db=usage()??{};
   const localBytes=add(add(cache?.bytes,memory?.bytes),prefs?.bytes);
-  const total=add(add(localBytes,db.historyBytes),db.memoryBytes);
+  const publicBytes=Object.hasOwn(db,'appCacheBytes')?db.appCacheBytes:0,total=add(add(add(localBytes,db.historyBytes),db.memoryBytes),publicBytes);
   set('storage-compact','本機資料：'+(Number.isFinite(total)?formatStorageSize(total)+'（估算）':Number.isFinite(localBytes)?formatStorageSize(localBytes)+'＋紀錄／詞庫待讀':'尚未取得'));
-  set('storage-cache-size',text(cache?.bytes));
+  set('storage-cache-size',text(add(cache?.bytes,publicBytes)));
   set('storage-history-state',text(db.historyBytes));
   set('storage-memory-state',text(add(memory?.bytes,db.memoryBytes)));
-  set('storage-summary','本翻譯工具：LocalStorage '+text(localBytes)+'；IndexedDB 譯文 '+text(db.historyBytes)+'、詞句 '+text(db.memoryBytes)+'（序列化內容估算，不含瀏覽器索引開銷）。');
+  set('storage-summary','本翻譯工具：LocalStorage '+text(localBytes)+'；IndexedDB 譯文 '+text(db.historyBytes)+'、詞句 '+text(db.memoryBytes)+'；公共程式快取 '+text(publicBytes)+'（序列化／內容大小估算，不含瀏覽器索引開銷）。');
   const working=workingBytes();
   set('storage-working',Number.isFinite(working)?'目前選入檔案 '+formatStorageSize(working)+'（原檔大小，不是記憶體用量）。':'目前沒有選入檔案；瀏覽器不提供本工具實際記憶體用量。');
   set('storage-origin',origin==='null'?'本機檔案（由瀏覽器管理）':origin);
