@@ -37,3 +37,21 @@ test('TEOS page 1 adds only the two independently qualified existing source pair
   assert.equal(readAcceptedPageAssociation({...scope,page:8,source}),null);
  }
 });
+
+test('Fo35 current qualified adjacent wordmark adds one complete source origin without claiming old International or visual Save',async()=>{
+ const {verifyCurrentQualifiedGraphicOrigin,verifyCurrentQualifiedGraphicOriginMembership}=await import('../scripts/verify-current-qualified-graphic-origin.mjs');
+ const {readPositiveApprovedSense}=await import('../src/reviewed-accepted-page-associations.mjs');
+ const q=proofs.graphicOrigins?.[0];assert.ok(q,'current independently qualified graphic evidence');
+ assert.equal(proofs.graphicOrigins.length,1);assert.ok(verifyCurrentQualifiedGraphicOrigin(q));assert.equal(q.pairIndex,94);
+ const p=pack.pairs[q.pairIndex],scope={edition:q.edition,page:q.page,kind:q.kind};
+ assert.equal(p.origins.length,61);assert.equal(pack.pairs.filter(x=>x.sourceSHA===q.sourceSHA&&x.targetSHA===q.targetSHA).length,1);
+ const original={sourceSHA:q.sourceSHA,targetSHA:q.targetSHA,target:q.target,status:'verified-train-eligible',origins:p.origins.filter(o=>o.evidenceSHA!==q.evidenceSHA)};
+ assert.equal(verifyCurrentQualifiedGraphicOriginMembership(q,pack,[original]),true);
+ const hit=readAcceptedPageAssociation({...scope,source:q.source});assert.equal(hit?.translation,q.target);assert.equal(hit?.evidenceSHA,q.evidenceSHA);assert.equal(hit?.paintAuthority,false);assert.equal(hit?.saveAuthority,false);assert.equal(hit?.automaticStore,false);assert.equal(readPositiveApprovedSense(q.source,scope)?.scope,'exact-source-origin');
+ for(const change of [{edition:'0'.repeat(64)},{page:2},{captureSHA:'0'.repeat(64)},{reviewSHA:'1'.repeat(64)},{source:'International',sourceSHA:H('International')},{members:q.members.slice(1)},{paintAuthority:true},{saveAuthority:true},{automaticStore:true},{protectedRegions:q.protectedRegions.map((r,i)=>i? r:{...r,afterSHA:'0'.repeat(64),changedPixels:1})}]){
+  const {evidenceSHA,...w}={...q,...change};assert.equal(verifyCurrentQualifiedGraphicOrigin({...w,evidenceSHA:H(JSON.stringify(w))}),false);
+ }
+ const duplicate=structuredClone(pack);duplicate.pairs[q.pairIndex].origins.push({...p.origins.find(o=>o.evidenceSHA===q.evidenceSHA)});assert.equal(verifyCurrentQualifiedGraphicOriginMembership(q,duplicate,[original]),false);
+ assert.equal(verifyCurrentQualifiedGraphicOriginMembership(q,pack,[{...original,origins:p.origins}]),false);
+ assert.equal(readAcceptedPageAssociation({...scope,source:q.source+' other'}),null);assert.equal(readAcceptedPageAssociation({...scope,edition:'0'.repeat(64),source:q.source}),null);
+});

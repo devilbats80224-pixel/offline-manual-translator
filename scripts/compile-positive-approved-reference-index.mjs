@@ -5,6 +5,7 @@ import {readFile,writeFile} from 'node:fs/promises';import {createHash} from 'no
 import {verifyFreshSourceAssociationProof} from './install-fresh-source-association-custody.mjs';
 import {verifyQualifiedSemanticRevision} from './install-current-qualified-semantic-revision.mjs';
 import {verifyRotatedCanonicalAssociation} from './install-rotated-canonical-association-custody.mjs';
+import {verifyCurrentQualifiedGraphicOriginMembership} from './verify-current-qualified-graphic-origin.mjs';
 const [auditDir,outFile='src/positive-approved-semantic-reference-index.json',deltaEvidence]=process.argv.slice(2);
 if(!auditDir)throw Error('Expected the existing independently audited source catalogue directory');
 const H=x=>createHash('sha256').update(x).digest('hex'),N=x=>x.normalize('NFKC').toLowerCase().replace(/\s+/gu,' ').trim(),T=x=>x.normalize('NFKC').replace(/\s+/gu,' ').trim();
@@ -27,6 +28,15 @@ if(census.associationSHA!==finalSHA){
   for(const m of q.members){const key=roleKey(q.edition,m.page,m.kind,m.ordinal),r=sourceRows.get(key);if(!r||H(r.source)!==m.sourceSHA)throw Error('Current source member mismatch');sources.push(r.source);if(H(r.target)===m.targetSHA)targets.push(r.target);else{const corrected=correctedRows.get(key);if(!corrected||corrected.source!==r.source||corrected.oldTarget!==r.target||H(corrected.target)!==m.targetSHA||corrected.afterSHA!==m.frame.afterSHA)throw Error('Current corrected target member mismatch');targets.push(corrected.target);}}
   const source=sources.join(' '),readTarget=targets.join('');if(H(source)!==q.sourceSHA||H(readTarget)!==q.currentReadingTargetSHA||H(p.translation)!==q.targetSHA||p.translation.replace(/\s+/gu,'')!==readTarget.replace(/\s+/gu,''))throw Error('Complete current delta source/target mismatch');
   const origin={edition:q.edition,page:q.page,kind:q.kind,evidenceSHA};proofsByOrigin.set(pairKey(q)+':'+originKey(origin),q);proofByPair.set(pairKey(q),source);
+ }
+ // A current qualified adjacent graphic may be a complete source where
+ // the old archived OCR held only a fragment. This separately authenticated
+ // source origin cannot create a new canonical pair or copy a visual frame.
+ for(const q of proofPack.graphicOrigins??[]){
+  if(!verifyCurrentQualifiedGraphicOriginMembership(q,pack,baseline))throw Error('Current qualified graphic origin proof');
+  const key=pairKey(q)+':'+originKey({edition:q.edition,page:q.page,kind:q.kind,evidenceSHA:q.evidenceSHA});
+  if(proofsByOrigin.has(key))throw Error('Duplicate current graphic origin proof');
+  proofsByOrigin.set(key,q);
  }
  // Independently retained fresh source/capture receipts can admit exact
  // semantic text without superseding historical visual archive bytes.
