@@ -110,3 +110,26 @@ test('RIT current preview failure reports the first typed independent exterior r
  assert.equal(atomicIndependentRasterFailure({hostStage:'host-proved',rasterEvidence:[fringe,valid[1]]}),null,'existing independently attributed source-only exterior remains accepted');
  const runner=await readFile(new URL('./public-technical-phrase-browser.mjs',import.meta.url),'utf8');assert.match(runner,/if\(!independentlyProved\)firstVisualFailure=atomicIndependentRasterFailure\(actualDiagnostic\);\s+need\(independentlyProved,'atomic independent actual ordinary renderer exterior evidence'\);/u);
 });
+
+test('atomic preview wait exposes only closed browser error category and latest matching live host stage',async()=>{
+ const {atomicPreviewWaitFailure}=await import('./atomic-preview-failure-summary.mjs');
+ const stages=[
+  {page:7,ticket:2,phase:'ui-layout-atomic-proof-host-source-plan'},
+  {page:7,ticket:2,phase:'ui-layout-atomic-proof-host-carrier-plan'},
+  {page:3,ticket:4,phase:'ui-layout-atomic-proof-host-font-fit'},
+  {page:7,ticket:1,phase:'ui-layout-atomic-proof-host-proved'},
+  {page:7,ticket:2,phase:'ui-layout-atomic-proof-private source string'}
+ ];
+ for(const [error,state,category] of [
+  [new Error('Execution context was destroyed, most likely because of a navigation, private source string'),{},'execution-context-destroyed'],
+  [new Error('Frame was detached, private source string'),{},'frame-detached'],
+  [new Error('Target page, context or browser has been closed'),{},'target-closed'],
+  [new Error('private source string'),{crashed:true},'page-crash'],
+  [new Error('private source string'),{frameDetached:true},'frame-detached'],
+  [new Error('Evaluation failed: private source string'),{},'evaluation-failed'],
+  [Object.assign(new Error('private source string'),{name:'TimeoutError'}),{},'timeout'],
+  [new Error('private source string'),{},'other-runtime-error']
+ ]){
+  const r=atomicPreviewWaitFailure({error,phase:'wait-current-preview',stages,state});assert.deepEqual(r,{case:'atomic-preview-stage',page:7,phase:'wait-current-preview',reason:category,lastHostStage:'host-carrier-plan',ticket:2});assert.doesNotMatch(JSON.stringify(r),/private source string/);
+ }
+});

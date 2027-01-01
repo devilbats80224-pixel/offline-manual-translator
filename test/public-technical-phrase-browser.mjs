@@ -12,7 +12,7 @@ import {installPublisherInferenceWitness} from './publisher-inference-witness.mj
 import {oxsOrdinaryArchiveLane,readCurrentOxsArchive,verifyOxsArchivePairs,verifyOxsMountedFrame,verifyOxsArchiveOutput} from './oxs-current-archive-proof.mjs';
 import {installPreviewSchedulingTrace,recordPreviewSchedulingConsole,previewSchedulingPhases as fixedPreviewPhases} from './preview-scheduling-witness.mjs';
 import {atomicPrimaryHostStage,atomicPrimaryHostRasterEvidence} from '../src/pdf-native-atomic-primary-wire.mjs';
-import {atomicIndependentRasterFailure} from './atomic-preview-failure-summary.mjs';
+import {atomicIndependentRasterFailure,atomicPreviewWaitFailure} from './atomic-preview-failure-summary.mjs';
 import {prepareAtomicPrimaryNativeSource} from '../src/pdf-native-primary-group-source.mjs';
 import {readFo13PreviewFrames,independentFo13CleanPreviewProof,independentlyCompareFo13Frames} from './fo13-clean-preview-proof.mjs';
 import {nativeRasterHeadingReproof} from '../src/native-raster-heading-reproof.mjs';
@@ -107,10 +107,10 @@ let urlHostPreview=0,urlSavedRoute=null,rasterHeadingPreviewRows=0,rasterHeading
 let mitPreviewStyle=null,mitSavedStyle=null,mitSavedTrace=null,mitSavedBandProofs=[];
 let browser,firstReadingFailure=null,firstVisualFailure=null,firstActionFailure=null,firstUrlSaveState=null,firstNativeSaveState=null,stage='launch',outward=0,bodyRows=0,imageReadings=0,snapshotMatched=false,ordinaryOutputSHA=null,nativeGeometryPages=0,nativeTargetObserved=0,previewRowsChanged=0,savedRowsChanged=0,protectedPreviewRows=0,protectedSavedRows=0,compactPreviewRows=0,compactSavedRows=0,linkedReadingNotes=0,reconstructedReadings=0,telCompositePreview=0,telCompositeSaved=0,telCompositeCarriers=0,telAdjacentNativePreserved=false;
 let previewSchedulingPhases=[];const wallStart=performance.now(),actualTimes={},verifiedFo33OutputPages=new Map();
-const previewSchedulingOutside=new WeakMap();
+const previewSchedulingOutside=new WeakMap(),atomicCrashedPages=new WeakSet();
 async function context(){
  const c=await browser.newContext({serviceWorkers:'block',acceptDownloads:true});
- const outside=[];previewSchedulingOutside.set(c,outside);c.on('console',message=>recordPreviewSchedulingConsole(outside,message.text()));
+ const outside=[];previewSchedulingOutside.set(c,outside);c.on('console',message=>recordPreviewSchedulingConsole(outside,message.text()));if(isAtomic)c.on('page',p=>p.on('crash',()=>atomicCrashedPages.add(p)));
  await c.route(/^https?:/u,r=>{const q=r.request(),url=new URL(q.url());if(isFo17&&!fo17Archive&&q.method()==='GET'&&url.origin===base&&!url.search&&(url.pathname==='/retained-independent/'&&q.isNavigationRequest()||url.pathname==='/independent.mjs'||retainedAsset(url.pathname)))return r.continue();if(q.method()==='GET'&&q.isNavigationRequest()&&url.origin===base&&(['/','/sop-browser/','/offline-manual-translator/sop-full.html'].includes(url.pathname)||isFo13&&url.pathname==='/fo13-independent-proof/'))return r.continue();outward++;return r.abort();});
  await c.routeWebSocket('**/*',async socket=>{outward++;await socket.close();});await c.addInitScript(installPreviewSchedulingTrace,fixedPreviewPhases);await c.addInitScript(()=>{window.__qaSaveInput={pointerdown:0,click:0};for(const type of ['pointerdown','click'])document.addEventListener(type,e=>{if(e.isTrusted&&e.target?.closest?.('#save'))window.__qaSaveInput[type]++;},true);});if(isMit)await c.addInitScript(installMitStyleTrace);if(oxsArchive||rasterArchive){await c.addInitScript(installPublisherInferenceWitness);await c.addInitScript(()=>{window.__qaOxsInference=[];new MutationObserver(ms=>{for(const x of ms)if(x.target.getAttribute(x.attributeName)!==null&&window.__qaOxsInference.length<64)window.__qaOxsInference.push(x.attributeName);}).observe(document,{subtree:true,attributes:true,attributeFilter:['data-engine-phase','data-ocr-work']});});}return c;
 }
@@ -1038,7 +1038,7 @@ function atomicScopeHalos(boxes,w,h){
  need(out.length>0&&out.every(q=>!boxes.some(b=>valid(intersect(q,b)))),'atomic exact protected union exterior');
  return out;
 }
-async function verifyAtomicPreview(ui){
+async function verifyAtomicPreview(ui,hostContext){
  let phase='exact-source-plan';try{
  const {plan,viewport}=await atomicSourceInfo();phase='ui-open-and-select';if(!await ui.locator('#pdf-compare').isVisible())await ui.locator('#pdf-compare-open').click({timeout:15000});
  const select=ui.locator('#pdf-compare-page');if(await select.inputValue()!=='7')await select.selectOption('7');
@@ -1057,7 +1057,13 @@ async function verifyAtomicPreview(ui){
  phase='project-owner-scopes'; const boxes=plan.omitted.binding.scopes.map(q=>exactPreviewPdfPixels(q,viewport,dims.width,dims.height));need(boxes.every(Boolean),'atomic exact scope viewport');
  phase='independent-owner-and-halo';const halos=atomicScopeHalos(boxes,dims.width,dims.height),pixels=await ui.evaluate(previewRasterChanges,{boxes:[...boxes,...halos],width:dims.width,height:dims.height,page:7,compactStart:3+halos.length});
  need(pixels?.length===3+halos.length&&pixels.slice(0,3).every(q=>q.changed>=20&&q.removed>=8&&q.added>=8)&&pixels.slice(3).every(q=>q.exactChanged===0),'atomic actual three-scope original-position preview and protected halo');atomicPreview=3;
- }catch(error){if(!firstVisualFailure)firstVisualFailure={case:'atomic-preview-stage',page:7,phase,reason:error?.name==='TimeoutError'?'timeout':'failed'};throw error;}
+ }catch(error){
+  if(!firstVisualFailure){
+   let page=null,frameDetached=false,pageClosed=false;try{page=typeof ui.page==='function'?ui.page():ui;frameDetached=ui.isDetached?.()===true;pageClosed=page?.isClosed?.()===true;}catch{}
+   firstVisualFailure=atomicPreviewWaitFailure({error,phase,stages:previewSchedulingOutside.get(hostContext),state:{crashed:!!page&&atomicCrashedPages.has(page),frameDetached,pageClosed}});
+  }
+  throw error;
+ }
 }
 async function verifyAtomicOutput(output){
  const {request,plan,view,open}=await atomicSourceInfo(),a=open(plan.omitted.bytes),b=open(output);let scopes=plan.omitted.binding.scopes;
@@ -1167,7 +1173,7 @@ try{
   if(scopedArchive){stage='actual-current-scoped-ordinary-archive-preview';if(!await view.locator('#pdf-compare').isVisible())await view.locator('#pdf-compare-open').click({timeout:15000});const select=view.locator('#pdf-compare-page');if(await select.inputValue()!==String(scopedArchive.page))await select.selectOption(String(scopedArchive.page));
    await view.waitForFunction(page=>{const d=document.getElementById('pdf-compare-stage')?.dataset;return d?.page===String(page)&&d.ready==='true'&&d.imagesReady==='true'&&d.updating!=='true'&&(d.earlyDraft==='true'||d.visualDraftSnapshot==='true');},scopedArchive.page,{timeout:60000});
    const actual=await view.evaluate(()=>({before:document.getElementById('pdf-compare-before').toDataURL('image/png').split(',')[1],after:document.getElementById('pdf-compare-after').toDataURL('image/png').split(',')[1]}));const proof=await verifyScopedOrdinaryMountedFrame(scopedArchive,actual);previewRowsChanged=proof.rows;protectedPreviewRows=proof.protectedRows;
-  }else if(isAtomic){stage='atomic-primary-original-position-preview';await verifyAtomicPreview(view);}
+  }else if(isAtomic){stage='atomic-primary-original-position-preview';await verifyAtomicPreview(view,c);}
   else if(isMit){stage='MIT-paired-precondition-original-position-preview';await verifyMitPreview(view);}
   else if(fo17Archive){
    stage='actual-current-Fo17-ordinary-archive-preview';if(!await view.locator('#pdf-compare').isVisible())await view.locator('#pdf-compare-open').click({timeout:15000});

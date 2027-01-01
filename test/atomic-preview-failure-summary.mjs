@@ -20,3 +20,20 @@ export function atomicIndependentRasterFailure(diagnostic){
  }
  return null;
 }
+
+// The existing browser wait can reject independently of the underlying
+// native host computation. Do not turn that into an invented host fault,
+// print arbitrary Playwright messages, or extend/retry the original wait.
+export function atomicPreviewWaitFailure({error,phase,stages,state}={}){
+ const phases=new Set(['exact-source-plan','ui-open-and-select','wait-current-preview','read-direct-receipt','project-owner-scopes','independent-owner-and-halo']);
+ const message=typeof error?.message==='string'?error.message:'';
+ const reason=state?.crashed===true||/\bpage crashed\b|\btarget crashed\b/iu.test(message)?'page-crash':
+   state?.frameDetached===true||/\bframe (?:was |has been )?detached\b|\bframe is detached\b/iu.test(message)?'frame-detached':
+   state?.pageClosed===true||/\btarget page, context or browser has been closed\b|\btarget closed\b|\bpage is closed\b/iu.test(message)?'target-closed':
+   error?.name==='TimeoutError'?'timeout':
+   /\bexecution context (?:was destroyed|is not available)\b|\bcannot find context with specified id\b/iu.test(message)?'execution-context-destroyed':
+   /\bevaluation failed\b|\bevaluation error\b|\bjavascript error\b/iu.test(message)?'evaluation-failed':'other-runtime-error';
+ const source=Array.isArray(stages)?stages.filter(r=>r?.page===7&&Number.isSafeInteger(r.ticket)&&r.ticket>0):[],ticket=source.length?Math.max(...source.map(r=>r.ticket)):null;
+ const prefix='ui-layout-atomic-proof-',steps=source.filter(r=>r.ticket===ticket&&typeof r.phase==='string'&&r.phase.startsWith(prefix)).map(r=>atomicPrimaryHostStage(r.phase.slice(prefix.length))).filter(r=>r!=='unknown');
+ return {case:'atomic-preview-stage',page:7,phase:phases.has(phase)?phase:'unknown',reason,lastHostStage:steps.at(-1)??'unknown',ticket};
+}
