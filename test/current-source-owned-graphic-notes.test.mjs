@@ -6,7 +6,7 @@ import {readRecoveredReviewedPreviewPage} from '../src/recovered-reviewed-previe
 import {readEarlyBundledDraft,readBundledCompletedVisualFrame} from '../src/reviewed-results-pack.mjs';
 import * as validators from '../src/reviewed-adjacent-graphic-label.mjs';
 const H=x=>createHash('sha256').update(x).digest('hex');
-const fixtures=[['foamtec-08',1,5],['foamtec-08',11,2],['foamtec-11',1,3]];
+const fixtures=[['foamtec-08',1,5],['foamtec-08',11,2],['foamtec-11',1,3],['foamtec-26',1,11],['foamtec-27',1,11]];
 test('three actual source-bound notes restore all body and graphic readings without old OCR catalogue membership',async()=>{
  for(const [id,page,graphicCount] of fixtures){
   const p=packs.find(x=>x.id===id),q=readRecoveredReviewedPreviewPage(p,page);assert.ok(q,id+':'+page);
