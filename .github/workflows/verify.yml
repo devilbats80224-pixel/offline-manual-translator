@@ -586,15 +586,50 @@ jobs:
             fi
           } >> "$GITHUB_STEP_SUMMARY"
   mobile:
-    name: Cold mobile on ${{ matrix.platform }}
+    name: Cold mobile on Android Chromium
+    needs: [release-scope, bundle, mobile-android-lanes]
+    if: ${{ always() && needs.release-scope.outputs.lane != 'docs-candidate' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    env:
+      BUNDLE_RESULT: ${{ needs.bundle.result }}
+      LANES_RESULT: ${{ needs.mobile-android-lanes.result }}
+      PUBLISHER_BUNDLE_ID: ${{ needs.bundle.outputs.publisher-bundle-id }}
+      PUBLISHER_BUNDLE_DIGEST: ${{ needs.bundle.outputs.publisher-bundle-digest }}
+      PUBLISHER_MANIFEST_SHA: ${{ needs.bundle.outputs.publisher-manifest-sha }}
+    steps:
+      - name: Require all independent Android lanes passed
+        run: |
+          printf 'Expected Android lane matrix and build success. Actual: matrix=%s, bundle=%s. See first failed or cancelled lane.\n' "$LANES_RESULT" "$BUNDLE_RESULT" | tee -a "$GITHUB_STEP_SUMMARY"
+          test "$LANES_RESULT" = success && test "$BUNDLE_RESULT" = success
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: android-mobile-receipt-${{ github.run_id }}-${{ github.run_attempt }}-*
+          merge-multiple: true
+          path: android-mobile-receipts
+      - name: Require every exact current Android lane receipt
+        run: bash scripts/verify-android-mobile-receipts.sh android-mobile-receipts
+
+  mobile-android-lanes:
+    name: Cold mobile on ${{ matrix.platform }} (${{ matrix.lane }})
     needs: bundle
     strategy:
       fail-fast: false
       matrix:
         include:
-          - {platform: Android Chromium, runner: ubuntu-24.04, engine: chromium, profile: android-chromium, lane: all}
+          - {platform: Android Chromium, runner: ubuntu-24.04, engine: chromium, profile: android-chromium, lane: retrieval}
+          - {platform: Android Chromium, runner: ubuntu-24.04, engine: chromium, profile: android-chromium, lane: automatic-context}
+          - {platform: Android Chromium, runner: ubuntu-24.04, engine: chromium, profile: android-chromium, lane: network-preview}
+          - {platform: Android Chromium, runner: ubuntu-24.04, engine: chromium, profile: android-chromium, lane: sop}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 12
+    env:
+      PUBLISHER_BUNDLE_ID: ${{ needs.bundle.outputs.publisher-bundle-id }}
+      PUBLISHER_BUNDLE_DIGEST: ${{ needs.bundle.outputs.publisher-bundle-digest }}
+      PUBLISHER_MANIFEST_SHA: ${{ needs.bundle.outputs.publisher-manifest-sha }}
     defaults:
       run:
         shell: bash
@@ -605,13 +640,18 @@ jobs:
           node-version: '24'
           cache: npm
       - run: npm ci --ignore-scripts
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@70fc10c6e5e1ce46ad2ea6f2b72d43f7d47b13c3 # v8.0.0
         with:
-          name: offline-html
+          artifact-ids: ${{ needs.bundle.outputs.publisher-bundle-id }}
+          digest-mismatch: error
           path: dist
       - name: Verify the same candidate bundle
         id: mobile_integrity
-        run: node scripts/verify-dist.mjs
+        run: |
+          set -euo pipefail
+          [[ "$PUBLISHER_BUNDLE_ID" =~ ^[1-9][0-9]*$ && "$PUBLISHER_BUNDLE_DIGEST" =~ ^(sha256:)?[0-9a-f]{64}$ && "$PUBLISHER_MANIFEST_SHA" =~ ^[0-9a-f]{64}$ ]]
+          test "$(sha256sum dist/SHA256SUMS | awk '{print $1}')" = "$PUBLISHER_MANIFEST_SHA"
+          node scripts/verify-dist.mjs
       - name: Prepare the pinned mobile browser
         id: mobile_browser
         env:
@@ -623,33 +663,15 @@ jobs:
             npx playwright install "$ENGINE"
           fi
       - name: Verify readable illustrated guide at four phone widths
-        if: matrix.engine == 'chromium'
+        id: mobile_guide
+        if: matrix.lane == 'retrieval'
         run: |
           guide_tmp="$(mktemp -d)"
           trap 'rm -rf -- "$guide_tmp"' EXIT
           GUIDE_ENGINE=chromium GUIDE_OUTPUT="$guide_tmp/capture" node test/illustrated-guide-viewport.mjs
-      - name: Attest native Apple Silicon and the pinned iPhone WebKit engine
-        id: mobile_webkit_host
-        if: matrix.engine == 'webkit'
-        run: |
-          set -euo pipefail
-          version="$(sw_vers -productVersion)"
-          [[ "$RUNNER_OS" == macOS && "$RUNNER_ARCH" == ARM64 ]]
-          [[ "$version" == 26.* ]]
-          node --input-type=module -e 'import {webkit} from "@playwright/test"; import {accessSync} from "node:fs"; const path=webkit.executablePath(); if(process.platform!=="darwin"||process.arch!=="arm64"||!path.includes("/webkit-2248/"))process.exit(1); accessSync(path);'
-          printf 'Native %s %s %s; WebKit revision 2248 and iPhone CI profile.\n' "$RUNNER_OS" "$version" "$RUNNER_ARCH" | tee -a "$GITHUB_STEP_SUMMARY"
-      # An early bounded source-only trace helps isolate worker vs same-host
-      # custody without repeating the expensive package/translation matrix.
-      # This is diagnostic only; the unchanged actual packaged checks below
-      # remain the authoritative required acceptance criteria.
-      - name: Observe synthetic same-host fractional proof phases
-        id: mobile_native_source_trace
-        if: ${{ !cancelled() && matrix.engine == 'webkit' && steps.mobile_webkit_host.outcome == 'success' }}
-        timeout-minutes: 1
-        run: set -o pipefail; node test/native-host-webkit-source-browser.mjs 2>&1 | tee native-host-source-mobile.log
       - name: Verify catalog reuse with a fresh mobile profile
         id: mobile_catalog
-        if: ${{ !cancelled() && steps.mobile_browser.outcome == 'success' && (matrix.engine == 'webkit' || success()) }}
+        if: ${{ !cancelled() && steps.mobile_integrity.outcome == 'success' && steps.mobile_browser.outcome == 'success' && matrix.lane == 'retrieval' }}
         timeout-minutes: 5
         env:
           PROFILE: ${{ matrix.profile }}
@@ -659,7 +681,7 @@ jobs:
           (node test/simple-utility-browser.mjs "$UI_PROFILE" && TEST_CATALOG_REUSE_ONLY=1 node test/public-catalog-smoke.mjs "$PROFILE" fixture) 2>&1 | tee catalog-mobile.log
       - name: Verify known text reuse and independent mobile snapshots
         id: mobile_known_base
-        if: ${{ !cancelled() && steps.mobile_browser.outcome == 'success' && (matrix.engine == 'webkit' || success()) }}
+        if: ${{ !cancelled() && steps.mobile_integrity.outcome == 'success' && steps.mobile_browser.outcome == 'success' && matrix.lane == 'retrieval' }}
         timeout-minutes: 3
         env:
           PROFILE: ${{ matrix.profile }}
@@ -668,33 +690,30 @@ jobs:
           node test/reused-maintenance-smoke.mjs "$PROFILE" base 2>&1 | tee known-mobile.log
       - name: Verify remaining reviewed mobile source cases without the model
         id: mobile_known
-        if: ${{ !cancelled() && steps.mobile_browser.outcome == 'success' && (matrix.engine == 'webkit' || success()) }}
+        if: ${{ !cancelled() && steps.mobile_integrity.outcome == 'success' && steps.mobile_browser.outcome == 'success' && matrix.lane == 'retrieval' }}
         timeout-minutes: 3
         env:
           PROFILE: ${{ matrix.profile }}
         run: |
           set -euo pipefail
           node test/reused-maintenance-smoke.mjs "$PROFILE" reviewed 2>&1 | tee -a known-mobile.log
-          if [[ "${{ matrix.engine }}" == webkit ]]; then
-            node test/rotated-reviewed-packaged-browser.mjs webkit 2>&1 | tee -a known-mobile.log
-          fi
       - name: Verify automatic phrase memory on a clean mobile browser
         id: mobile_automatic_memory
-        if: ${{ !cancelled() && steps.mobile_browser.outcome == 'success' && (matrix.engine == 'webkit' || success()) }}
+        if: ${{ !cancelled() && steps.mobile_integrity.outcome == 'success' && steps.mobile_browser.outcome == 'success' && matrix.lane == 'automatic-context' }}
         timeout-minutes: 3
         env:
           PROFILE: ${{ matrix.profile }}
         run: set -o pipefail; node test/automatic-translation-memory-browser.mjs "$PROFILE" --slow-vetted-open 2>&1 | tee memory-mobile.log
       - name: Verify actual automatic defaults, portable backup and TXT on Android
         id: mobile_automatic_default
-        if: ${{ !cancelled() && steps.mobile_browser.outcome == 'success' && success() }}
+        if: ${{ !cancelled() && steps.mobile_integrity.outcome == 'success' && steps.mobile_browser.outcome == 'success' && matrix.lane == 'automatic-context' }}
         timeout-minutes: 5
         env:
           PROFILE: ${{ matrix.profile }}
         run: set -o pipefail; (node test/automatic-excerpt-browser.mjs "$PROFILE" && node test/automatic-ordinary-lookup-browser.mjs "$PROFILE" && node test/automatic-portable-browser.mjs "$PROFILE" && node test/plain-text-packaged-browser.mjs "$PROFILE") 2>&1 | tee automatic-default-mobile.log
       - name: Verify complete and partial mobile PDF context reuse
         id: mobile_context
-        if: ${{ !cancelled() && steps.mobile_browser.outcome == 'success' && (matrix.engine == 'webkit' || success()) }}
+        if: ${{ !cancelled() && steps.mobile_integrity.outcome == 'success' && steps.mobile_browser.outcome == 'success' && matrix.lane == 'automatic-context' }}
         timeout-minutes: 3
         env:
           PROFILE: ${{ matrix.profile }}
@@ -704,65 +723,50 @@ jobs:
           PDF_CONTEXT_GROUP=core node test/pdf-maintenance-context-suites.mjs "$PROFILE" 2>&1 | tee context-mobile.log
       - name: Verify bounded public fallback in mobile PDF preview and export
         id: mobile_context_public_fallback
-        if: ${{ !cancelled() && steps.mobile_browser.outcome == 'success' && (matrix.engine == 'webkit' || success()) }}
+        if: ${{ !cancelled() && steps.mobile_integrity.outcome == 'success' && steps.mobile_browser.outcome == 'success' && matrix.lane == 'network-preview' }}
         timeout-minutes: 3
         env:
           PROFILE: ${{ matrix.profile }}
         run: set -o pipefail; PDF_CONTEXT_GROUP=network node test/pdf-maintenance-context-suites.mjs "$PROFILE" 2>&1 | tee context-public-mobile.log
       - name: Verify the embedded offline model when a PDF is selected during a streamed load
         id: model_streaming_mobile
-        if: ${{ !cancelled() && steps.mobile_browser.outcome == 'success' && (matrix.engine == 'webkit' || success()) }}
+        if: ${{ !cancelled() && steps.mobile_integrity.outcome == 'success' && steps.mobile_browser.outcome == 'success' && matrix.lane == 'network-preview' }}
         timeout-minutes: 3
         env:
           PROFILE: ${{ matrix.profile }}
         run: set -o pipefail; node test/embedded-model-streaming-browser.mjs "$PROFILE" 2>&1 | tee model-streaming-mobile.log
       - name: Verify on-device PDF handoff from the SOP workspace
         id: sop_bridge_mobile
-        if: ${{ !cancelled() && steps.mobile_browser.outcome == 'success' && (matrix.engine == 'webkit' || success()) }}
+        if: ${{ !cancelled() && steps.mobile_integrity.outcome == 'success' && steps.mobile_browser.outcome == 'success' && matrix.lane == 'sop' }}
         timeout-minutes: 3
         env:
           PROFILE: ${{ matrix.profile }}
         run: set -o pipefail; (node test/sop-pdf-bridge-browser.mjs "$PROFILE" && node test/sop-warm-packaged-browser.mjs "$PROFILE" && node test/sop-cold-ocr-streaming-browser.mjs "$PROFILE" && node test/sop-page-focus-browser.mjs "$PROFILE" && SOP_TEST_STALL_HEADER=1 node test/sop-page-focus-browser.mjs "$PROFILE" && node test/sop-settled-figure-browser.mjs "$PROFILE") 2>&1 | tee sop-bridge-mobile.log
       - name: Verify consented technical excerpts and disclose rejected drafts
         id: mobile_excerpt_status
-        if: ${{ !cancelled() && steps.mobile_browser.outcome == 'success' && (matrix.engine == 'webkit' || success()) }}
+        if: ${{ !cancelled() && steps.mobile_integrity.outcome == 'success' && steps.mobile_browser.outcome == 'success' && matrix.lane == 'network-preview' }}
         timeout-minutes: 3
         env:
           PROFILE: ${{ matrix.profile }}
         run: set -o pipefail; node test/consented-excerpts-browser.mjs "$PROFILE" 2>&1 | tee consented-excerpts-mobile.log
       - name: Verify native selectable heading stays original until same-page inline paint
         id: standalone_native_region
-        if: ${{ !cancelled() && steps.mobile_browser.outcome == 'success' && (matrix.engine == 'webkit' || success()) }}
+        if: ${{ !cancelled() && steps.mobile_integrity.outcome == 'success' && steps.mobile_browser.outcome == 'success' && matrix.lane == 'network-preview' }}
         timeout-minutes: 3
         env:
           PROFILE: ${{ matrix.profile }}
         run: set -o pipefail; node test/standalone-native-region-browser.mjs "$PROFILE" 2>&1 | tee standalone-native-region-mobile.log
-      - name: Verify scoped native PDF normal Save and cold SOP focused page on WebKit
-        id: mobile_native_pdf_worker
-        if: ${{ !cancelled() && steps.mobile_browser.outcome == 'success' && matrix.engine == 'webkit' }}
-        timeout-minutes: 2
-        run: |
-          set -o pipefail
-          {
-            node test/native-worker-normal-package-browser.mjs ios-webkit &&
-            node test/sop-page-focus-browser.mjs ios-webkit --native-worker --native-legacy-negative &&
-            PAPERFLOW_STAGE_TEST_PORT=18761 node scripts/stage-pages.mjs native-pdf-verified-pages &&
-            PAPERFLOW_STAGE_TEST_PORT=18761 PAPERFLOW_TEST_HTML=native-pdf-verified-pages/sop-full.html node test/sop-page-focus-browser.mjs ios-webkit --native-worker
-          } 2>&1 | tee native-pdf-mobile.log
-      - name: Verify exact reviewed local context in standalone Save and both SOP receivers on WebKit
-        id: mobile_contextual_pack
-        if: ${{ !cancelled() && steps.mobile_browser.outcome == 'success' && matrix.engine == 'webkit' }}
-        timeout-minutes: 3
-        run: set -o pipefail; (node test/private-contextual-reviewed-packaged-browser.mjs webkit && node test/sop-contextual-session-packaged-browser.mjs webkit) 2>&1 | tee contextual-pack-mobile.log
       - name: Require every check assigned to this mobile lane
         if: always()
         id: mobile_required
         env:
           LANE: ${{ matrix.lane }}
-          ENGINE: ${{ matrix.engine }}
-          WEBKIT_HOST: ${{ steps.mobile_webkit_host.outcome }}
+          INTEGRITY: ${{ steps.mobile_integrity.outcome }}
+          BROWSER: ${{ steps.mobile_browser.outcome }}
+          GUIDE: ${{ steps.mobile_guide.outcome }}
           CATALOG: ${{ steps.mobile_catalog.outcome }}
-          KNOWN: ${{ steps.mobile_known_base.outcome == 'success' && steps.mobile_known.outcome || steps.mobile_known_base.outcome }}
+          KNOWN_BASE: ${{ steps.mobile_known_base.outcome }}
+          KNOWN: ${{ steps.mobile_known.outcome }}
           AUTOMATIC: ${{ steps.mobile_automatic_memory.outcome }}
           AUTOMATIC_DEFAULT: ${{ steps.mobile_automatic_default.outcome }}
           CONTEXT: ${{ steps.mobile_context.outcome }}
@@ -771,46 +775,24 @@ jobs:
           SOP: ${{ steps.sop_bridge_mobile.outcome }}
           CONSENT: ${{ steps.mobile_excerpt_status.outcome }}
           RECTANGLE: ${{ steps.standalone_native_region.outcome }}
-          NATIVE_PDF_WORKER: ${{ steps.mobile_native_pdf_worker.outcome }}
-          CONTEXTUAL_PACK: ${{ steps.mobile_contextual_pack.outcome }}
-        run: |
-          set -euo pipefail
-          case "$LANE" in
-            all) retrieval=success; preview=success ;;
-            retrieval) retrieval=success; preview=skipped ;;
-            preview) retrieval=skipped; preview=success ;;
-            *) echo "Unknown mobile CI lane" | tee -a "$GITHUB_STEP_SUMMARY"; exit 1 ;;
-          esac
-          require_outcomes() {
-            local expected="$1"; shift
-            local bad=0
-            for step in "$@"; do
-              if [[ "${!step}" != "$expected" ]]; then
-                printf 'Mobile %s: %s expected=%s actual=%s.\n' "$LANE" "$step" "$expected" "${!step}" | tee -a "$GITHUB_STEP_SUMMARY"
-                bad=1
-              fi
-            done
-            return "$bad"
-          }
-          if [[ "$ENGINE" == webkit ]]; then require_outcomes success WEBKIT_HOST NATIVE_PDF_WORKER; else require_outcomes skipped WEBKIT_HOST NATIVE_PDF_WORKER; fi
-          if [[ "$ENGINE" == webkit ]]; then require_outcomes success CONTEXTUAL_PACK; else require_outcomes skipped CONTEXTUAL_PACK; fi
-          require_outcomes "$retrieval" CATALOG KNOWN
-          require_outcomes "$preview" AUTOMATIC CONTEXT PUBLIC_FALLBACK STREAMING SOP CONSENT RECTANGLE
-          require_outcomes "$preview" AUTOMATIC_DEFAULT
-      - name: Record independently passed native WebKit retrieval
-        if: ${{ matrix.engine == 'webkit' && steps.mobile_required.outcome == 'success' }}
-        run: |
-          printf '%s\n' "$GITHUB_SHA" "$(shasum -a 256 dist/SHA256SUMS | awk '{print $1}')" > webkit-retrieval-receipt
-      - uses: actions/upload-artifact@v4
-        if: ${{ matrix.engine == 'webkit' && steps.mobile_required.outcome == 'success' }}
-        with:
-          name: webkit-retrieval-receipt
-          path: webkit-retrieval-receipt
-          if-no-files-found: error
-      - name: Mobile failure details
-        if: failure()
+        run: bash scripts/verify-android-mobile-lane.sh
+      - name: Record independently completed Android lane
+        if: ${{ !cancelled() && steps.mobile_required.outcome == 'success' }}
         env:
-          PLATFORM: ${{ matrix.platform }}
+          LANE: ${{ matrix.lane }}
+        run: |
+          printf '%s\n' "$LANE" "$GITHUB_SHA" "$PUBLISHER_MANIFEST_SHA" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "$PUBLISHER_BUNDLE_ID" "$PUBLISHER_BUNDLE_DIGEST" > "android-mobile-$LANE.receipt"
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() && steps.mobile_required.outcome == 'success' }}
+        with:
+          name: android-mobile-receipt-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.lane }}
+          path: android-mobile-${{ matrix.lane }}.receipt
+          if-no-files-found: error
+          retention-days: 1
+      - name: Mobile failure details
+        if: ${{ failure() || cancelled() }}
+        env:
+          PLATFORM: ${{ matrix.platform }} (${{ matrix.lane }})
           CHECKSUM: ${{ steps.mobile_integrity.outcome }}
           BROWSER: ${{ steps.mobile_browser.outcome }}
           CATALOG: ${{ steps.mobile_catalog.outcome }}
@@ -823,9 +805,6 @@ jobs:
           MODEL_STREAMING: ${{ steps.model_streaming_mobile.outcome }}
           CONSENTED_EXCERPTS: ${{ steps.mobile_excerpt_status.outcome }}
           STANDALONE_NATIVE_REGION: ${{ steps.standalone_native_region.outcome }}
-          NATIVE_PDF_WORKER: ${{ steps.mobile_native_pdf_worker.outcome }}
-          CONTEXTUAL_PACK: ${{ steps.mobile_contextual_pack.outcome }}
-          NATIVE_SOURCE_TRACE: ${{ steps.mobile_native_source_trace.outcome }}
         run: |
           {
             printf '## %s 驗證失敗\n' "$PLATFORM"
@@ -835,11 +814,6 @@ jobs:
             printf '舊手動補譯相容案例：三筆草稿、拒絕數值誤變及保密內容。實際：%s。\n' "$CONSENTED_EXCERPTS"
             if [[ -f consented-excerpts-mobile.log ]]; then tail -35 consented-excerpts-mobile.log; fi
             printf '原位框選預期：保留原始 3RD、不啟動 OCR、可核對的中譯留在原位且未變框外圖樣；切到半行僅顯示同一份譯稿的局部畫面。實際步驟：%s。\n' "$STANDALONE_NATIVE_REGION"
-            printf '原生文字預期：正常匯出可搜尋、受限環境不啟動工作程式，SOP 冷啟動只處理指定頁；實際步驟：%s。\n' "$NATIVE_PDF_WORKER"
-            printf '同主機原始程式合成診斷（非正式驗收）：%s。\n' "$NATIVE_SOURCE_TRACE"
-            if [[ -f native-host-source-mobile.log ]]; then tail -20 native-host-source-mobile.log; fi
-            if [[ -f native-pdf-mobile.log ]]; then tail -35 native-pdf-mobile.log; fi
-            if [[ -f contextual-pack-mobile.log ]]; then tail -35 contextual-pack-mobile.log; fi
             if [[ -f standalone-native-region-mobile.log ]]; then tail -35 standalone-native-region-mobile.log; fi
             if [[ -f sop-bridge-mobile.log ]]; then tail -35 sop-bridge-mobile.log; fi
             if [[ -f model-streaming-mobile.log ]]; then tail -35 model-streaming-mobile.log; fi

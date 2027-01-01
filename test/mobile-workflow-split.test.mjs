@@ -27,9 +27,9 @@ const expr=(...lanes)=>lanes.map(x=>"matrix.lane == '"+x+"'").join(' || ');
 test('one native iPhone runner executes both independent browser suites within a bounded WebKit budget',()=>{
  const rows=[...mobile.matchAll(/- \{platform: ([^,]+), runner: ([^,]+), engine: ([^,]+), profile: ([^,]+), lane: ([^}]+)\}/gu)].map(m=>m.slice(1));
  assert.deepEqual(rows,[
-  ['Android Chromium','ubuntu-24.04','chromium','android-chromium','all'],
+  ...['retrieval','automatic-context','network-preview','sop'].map(lane=>['Android Chromium','ubuntu-24.04','chromium','android-chromium',lane]),
  ],'actual configured pinned platform lanes, original check names and division');
- assert.match(mobile,/needs: bundle[\s\S]*fail-fast: false[\s\S]*timeout-minutes: 12/u);
+ assert.match(mobile,/name: Cold mobile on Android Chromium[\s\S]*needs: \[release-scope, bundle, mobile-android-lanes\][\s\S]*needs: bundle[\s\S]*fail-fast: false[\s\S]*timeout-minutes: 12/u);
  assert.match(native,/runs-on: macos-26[\s\S]*timeout-minutes: 55/u);
  assert.match(iphone,/artifact-ids: \$\{\{ needs\.bundle\.outputs\.publisher-bundle-id \}\}\s+digest-mismatch: error\s+path: iphone-cold\/dist[\s\S]*node scripts\/verify-dist\.mjs[\s\S]*npx playwright install "\$ENGINE"/u);
  for(const [id,[lane,script]] of Object.entries(tests)){
@@ -295,5 +295,5 @@ test('ARM is admitted before any competing Intel desktop job and no required res
 });
 
 test('both mobile known source stages remain mandatory without increasing their deadlines',()=>{
- for(const suite of [mobile,iphone]){const steps=suite.split(/^      - name: /mu);for(const [id,mode] of [['mobile_known_base','base'],['mobile_known','reviewed']]){const s=steps.find(x=>x.includes('id: '+id+'\n'));assert.ok(s?.includes('node test/reused-maintenance-smoke.mjs "$PROFILE" '+mode));assert.match(s,/timeout-minutes: 3/u);}assert.ok(suite.includes("steps.mobile_known_base.outcome == 'success' && steps.mobile_known.outcome || steps.mobile_known_base.outcome"));}
+ for(const suite of [mobile,iphone]){const steps=suite.split(/^      - name: /mu);for(const [id,mode] of [['mobile_known_base','base'],['mobile_known','reviewed']]){const s=steps.find(x=>x.includes('id: '+id+'\n'));assert.ok(s?.includes('node test/reused-maintenance-smoke.mjs "$PROFILE" '+mode));assert.match(s,/timeout-minutes: 3/u);}if(suite===iphone)assert.ok(suite.includes("steps.mobile_known_base.outcome == 'success' && steps.mobile_known.outcome || steps.mobile_known_base.outcome"));else{assert.ok(suite.includes('KNOWN_BASE: ${{ steps.mobile_known_base.outcome }}'));assert.ok(suite.includes('KNOWN: ${{ steps.mobile_known.outcome }}'));}}
 });

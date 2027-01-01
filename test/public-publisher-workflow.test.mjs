@@ -282,13 +282,13 @@ function releaseLaneContract(workflow){
  for(const f of ['ci','observe','scope'])assert.ok(scope.includes('git show "$SOP_BASE:scripts/sop-release-'+f+'.mjs"'));
  assert.ok(scope.includes('node "$temp/sop-release-ci.mjs"')&&scope.includes("printf 'lane=product\\n'"));
  assert.ok(scope.includes('git rev-parse HEAD'));
- for(const name of ['bundle','mobile-retrieval','mobile-iphone','public-publisher-shard','public-publisher-save']){
+ for(const name of ['bundle','mobile','mobile-retrieval','mobile-iphone','public-publisher-shard','public-publisher-save']){
   assert.ok(job(name).includes("    if: ${{ always() && needs.release-scope.outputs.lane != 'docs-candidate' }}"));
   assert.match(job(name),/^    needs: (?:\[)?release-scope(?:,|$)/mu);
  }
  assert.match(job('browser'),/^    needs: \[bundle, public-publisher-native\]$/mu);
  assert.ok(job('browser').includes("    if: ${{ !cancelled() && needs.bundle.result == 'success' }}"));
- for(const name of ['mobile','public-publisher-native','public-synthetic-semantic-pair'])assert.match(job(name),/^    needs: bundle$/mu);
+ for(const name of ['mobile-android-lanes','public-publisher-native','public-synthetic-semantic-pair'])assert.match(job(name),/^    needs: bundle$/mu);
  for(const name of ['folder-backup','public-technical-reading'])assert.match(job(name),/^    needs: \[bundle, ubuntu-font\]$/mu);
  assert.match(job('ubuntu-font'),/^    needs: release-scope$/mu);assert.ok(job('ubuntu-font').includes("needs.release-scope.outputs.lane != 'docs-candidate'"));assert.match(job('ubuntu-units'),/^    needs: ubuntu-font$/mu);
  assert.match(docs,/^    needs: release-scope$/mu);
