@@ -102,3 +102,29 @@ export function validateCurrentSourceOwnedGraphicNotes({q,source,pack,photos,reg
   return true;
  }catch{return false;}
 }
+
+// Independently localized UI screenshots are not equipment photographs.
+// Only exact source-owner label rectangles may change; all actual nontext
+// pixels (buttons, icons, field values and diagram geometry) remain bound to
+// the original frame. This sealed reading-only archive grants no native
+// paint, Store or Save authority, and never promotes uncertain OCR strings.
+export function validateCurrentSourceUILocalization({q,source,pack,photos,regions}){
+ try{
+  const g=q.localGraphicReview,p=q.localCorrection?.proof,e=source.sourceReviewEvidence,rows=q.graphics,owners=g.screenOwners;
+  if(g.schema!=='actual-current-source-ui-localization-v1'||g.sourceOnly!==true||g.automaticStore!==false||g.paintAuthority!==false||g.saveAuthority!==false||q.photoOnly!==false||q.localCorrection?.sourceKind!=='native-ui'||!p||source.edition!==q.edition||source.page!==q.page||source.inventory?.annotationUnknown!==false||source.inventory?.unboundRaster!==false||!source.sourceMatches||source.captureSHA!==q.actualCaptureSHA||e.currentUILocalizationSHA!==H(g)||g.originalFullPageSHA!==q.beforeSHA||g.priorAfterSHA!==p.priorAfterSHA||g.afterSHA!==q.afterSHA||g.actualCaptureSHA!==q.actualCaptureSHA||g.sourceInventorySHA!==H(source.objects)||g.priorImageReadingSHA!==H(pack.images[q.page-1])||!Array.isArray(rows)||!rows.length||!Array.isArray(owners)||owners.length!==source.objects.length||g.inkReviewSHA!==H({rows,screenOwners:owners})||!same(e.sourceGraphicRows,rows.map(x=>({source:x.source,target:x.target,ownerRGBA:x.ownerRGBA,ownerXref:x.ownerXref})))||rows.length!==q.image.imageReview.labels||rows.length!==q.image.lines.length||rows.length!==q.image.result.length||q.image.unresolved?.some(Boolean)||q.image.imageReview.unplaced!==0)return false;
+  const occupied=[...regions,...q.rows.flatMap(x=>x.boxes)],valueCounts=new Map(),pageBounds=[0,0,q.width,q.height];
+  for(const [i,v]of owners.entries()){
+   const o=source.objects[i],b=v.sourceFrameBox,area=(b[2]-b[0])*(b[3]-b[1]);
+   if(!o||o.disposition!=='exact-source-ui-control-graphic-localized-not-physical-photo'||v.ownerXref!==o.xref||v.assetSHA!==o.rgbaSHA||v.rawAssetSHA!==o.rawAssetSHA||!same(b,photos[i])||!within(b,pageBounds)||!hex(v.sourceFrameRGBA)||!hex(v.afterFrameRGBA)||v.sourceFrameRGBA===v.afterFrameRGBA||!hex(v.sourceNontextRGBA)||v.sourceNontextRGBA!==v.afterNontextRGBA||!Number.isSafeInteger(v.preservedPixelCount)||v.preservedPixelCount<=0||!Number.isSafeInteger(v.regionPixelCount)||v.regionPixelCount<=0||v.preservedPixelCount+v.regionPixelCount!==area||occupied.some(a=>overlap(a,b)))return false;
+   valueCounts.set(o.xref,0);
+  }
+  for(const [i,v]of rows.entries()){
+   const o=source.objects.find(x=>x.xref===v.ownerXref&&x.rgbaSHA===v.ownerRGBA),owner=owners.find(x=>x.ownerXref===v.ownerXref);
+   if(!o||!owner||v.source!==q.image.lines[i]||v.target!==q.image.result[i]||v.source===v.target||!v.target?.trim()||!within(v.sourceAssetBox,[0,0,o.width,o.height])||!hex(v.sourceAssetCropSHA)||!hex(v.sourceCropSHA)||!hex(v.afterCropSHA)||v.sourceCropSHA===v.afterCropSHA||!Array.isArray(v.boxes)||v.boxes.length!==1||!within(v.boxes[0],owner.sourceFrameBox)||!within(v.inkBounds,v.boxes[0])||!Number.isSafeInteger(v.inkPixels)||v.inkPixels<=0||occupied.some(b=>overlap(b,v.boxes[0])))return false;
+   const f=owner.sourceFrameBox,dx=(f[2]-f[0])/o.width,dy=(f[3]-f[1])/o.height,b=v.boxes[0],a=v.sourceAssetBox,targetBox=[Math.round(f[0]+a[0]*dx),Math.round(f[1]+a[1]*dy),Math.round(f[0]+a[2]*dx),Math.round(f[1]+a[3]*dy)],area=(b[2]-b[0])*(b[3]-b[1]);
+   if(!same(targetBox,b)||v.inkPixels>area)return false;
+   valueCounts.set(o.xref,valueCounts.get(o.xref)+area);occupied.push(b);
+  }
+  return owners.every(v=>valueCounts.get(v.ownerXref)===v.regionPixelCount);
+ }catch{return false;}
+}
