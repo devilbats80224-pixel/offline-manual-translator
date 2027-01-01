@@ -1,0 +1,46 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import sources from '../src/current-photo-source-reading-a1-third.json' with {type:'json'};
+import packs from '../src/public-draft-result-pack.json' with {type:'json'};
+import * as fresh from '../src/fresh-reviewed-graphic-source.mjs';
+test('current independently approved UI cell note issues source-position token only with exact current source roster',()=>{
+ const s=sources.entries.find(r=>r.id==='asml-cornell-job-programming'&&r.page===1),p=packs.find(p=>p.rawSHA===s.edition),raster=s.objects.map(o=>o.box.slice()),named=s.objects.map(o=>({operatorIndex:o.operatorIndex,width:o.width,height:o.height,anchor:o.box.slice()})),doc={fileDigest:p.rawSHA,sections:p.nativeSkeleton,graphicInventoryAt:()=>s.inventory,rasterAt:()=>raster,namedRasterOwnersAt:()=>named};
+ const req={doc,page:1,bytes:p.rawBytes,current:()=>true,overridden:()=>false},reading=fresh.readFreshReviewedGraphicSource(req);assert.ok(reading?.current());
+ assert.equal(typeof fresh.readFreshReviewedUISourceCells,'function');
+ const token=fresh.readFreshReviewedUISourceCells(reading.section,{doc,page:1});assert.ok(token?.current());assert.equal(token.owners[0].cells.length,20);assert.equal(token.owners[0].operatorIndex,106);assert.equal(token.owners[0].cells[0].source,'PAS5500 Dialogue(8.9.0) - Main Menu');assert.deepEqual(token.owners[0].cells[0].assetBox,[235,4,590,19]);
+ assert.equal(token.paintAuthority,false);assert.equal(token.saveAuthority,false);assert.equal(fresh.readFreshReviewedUISourceCells(structuredClone(reading.section),{doc,page:1}),null);
+ named[0].anchor[0]++;assert.equal(token.current(),false);named[0].anchor[0]--;assert.equal(token.current(),false);
+});
+
+test('source raster identity is exact decoded RGB/RGBA and actual local ink cannot overwrite protected pixels',async()=>{
+ const {verifyReviewedUISourceAsset,composeReviewedUICell,currentReviewedUICellBox}=await import('../src/ordinary-reviewed-ui-source-visual.mjs');
+ const {createHash}=await import('node:crypto'),H=b=>createHash('sha256').update(b).digest('hex');
+ const rgba=Uint8Array.of(255,255,255,255,10,10,10,255,255,255,255,255),rgb=Uint8Array.of(255,255,255,10,10,10,255,255,255),owner={width:3,height:1,ref:'7R',rgbaSHA:H(rgba),originalRGBSHA:H(rgb),anchor:[10,20,40,30]};
+ assert.deepEqual(await verifyReviewedUISourceAsset(owner,{width:3,height:1,ref:'7R',data:rgb}),rgba);
+ assert.equal(await verifyReviewedUISourceAsset(owner,{width:3,height:1,ref:'8R',data:rgb}),null);
+ const foreign=rgb.slice();foreign[3]++;assert.equal(await verifyReviewedUISourceAsset(owner,{width:3,height:1,ref:'7R',data:foreign}),null);
+ const backdrop={color:[255,255,255,255],mask:Uint8Array.of(0,1,1)},target=Uint8Array.of(0,0,0,0,0,0,0,0,0,0,0,255),out=composeReviewedUICell(rgba,target,backdrop);assert.deepEqual(out,new Uint8ClampedArray([255,255,255,255,255,255,255,255,0,0,0,255]));
+ target[3]=255;assert.equal(composeReviewedUICell(rgba,target,backdrop),null);
+ assert.deepEqual(currentReviewedUICellBox(owner,{assetBox:[1,0,2,1]},{rotation:0,convertToViewportPoint:(x,y)=>[x,100-y]}),[20,70,30,80]);
+});
+
+test('UI source occurrence metadata survives the actual capture and rejects foreign or falsely native receipt',async()=>{
+ const {validateCompletedVisualLayoutMetadata,captureVisualDraftLayoutMetadata}=await import('../src/reviewed-results-pack.mjs');
+ const record={page:1,kind:'reviewed-ui-source-cell',state:'ocr-image-text-replaced',source:'Accept',translation:'接受',sourceRowOrdinal:1,sourceOperatorIndex:106,sourceBox:[10,20,30,40],anchor:[0,0,80,90],box:[10,20,30,40],previewOnly:true,saveVerified:false};
+ assert.deepEqual(validateCompletedVisualLayoutMetadata(captureVisualDraftLayoutMetadata([record]),1),[record]);
+ for(const bad of [{...record,sourceOperatorIndex:-1},{...record,saveVerified:true},{...record,kind:'generic'},{...record,anchor:[0,0,0,1]}])assert.equal(validateCompletedVisualLayoutMetadata([bad],1),null);
+});
+
+test('current completion binds duplicate UI words to their exact source operator and cell ordinal; one paint cannot satisfy a second cell',async()=>{
+ const {reviewedUISourceCellRect}=await import('../src/ordinary-reviewed-ui-source-visual.mjs'),{ordinaryVisualPageEvidence}=await import('../src/ordinary-visual-completion.mjs');
+ const s=sources.entries.find(r=>r.id==='asml-cornell-job-programming'&&r.page===4),p=packs.find(p=>p.rawSHA===s.edition),raster=s.objects.map(o=>o.box.slice()),named=s.objects.map(o=>({operatorIndex:o.operatorIndex,width:o.width,height:o.height,anchor:o.box.slice()})),doc={fileDigest:p.rawSHA,sections:p.nativeSkeleton,graphicInventoryAt:()=>s.inventory,rasterAt:()=>raster,namedRasterOwnersAt:()=>named};
+ const result=fresh.readFreshReviewedGraphicSource({doc,page:4,bytes:p.rawBytes,current:()=>true,overridden:()=>false}),image=result.section,ui=fresh.readFreshReviewedUISourceCells(image,{doc,page:4}),owner=ui.owners[0],twins=owner.cells.filter(c=>c.source==='Mark');
+ assert.equal(twins.length,2);assert.equal(twins[0].target,twins[1].target);
+ const cell=twins[0],sourceBox=reviewedUISourceCellRect(owner,cell),record={page:4,source:cell.source,translation:cell.target,state:'ocr-image-text-replaced',kind:'reviewed-ui-source-cell',previewOnly:true,saveVerified:false,sourceRowOrdinal:cell.ordinal,sourceOperatorIndex:owner.operatorIndex,sourceBox,anchor:owner.anchor,box:sourceBox};
+ const body={lines:[],result:[],unresolved:[]},frame={page:4,sourceSHA:p.rawSHA,rows:[],layout:[record],overflow:[],sourceOnly:true,saveVerified:false,current:()=>true};
+ const check=()=>ordinaryVisualPageEvidence(4,frame,body,image,0,[],[],doc.sections[3],doc).imagePlacementMissing;
+ assert.equal(check().includes(cell.ordinal),false);assert.equal(check().includes(twins[1].ordinal),true);
+ frame.layout=[{...record,sourceOperatorIndex:owner.operatorIndex+1}];assert.equal(check().includes(cell.ordinal),true);
+ frame.layout=[record,record];assert.equal(check().includes(cell.ordinal),true);
+ frame.layout=[{...record,box:[0,0,10,10]}];assert.equal(check().includes(cell.ordinal),true);
+});

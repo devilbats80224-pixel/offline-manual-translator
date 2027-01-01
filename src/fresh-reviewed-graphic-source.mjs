@@ -191,7 +191,14 @@ export function readFreshReviewedGraphicSource({doc,page,bytes,current,overridde
    const section=noteSection(page,owners.length,rows),ownerStamp=JSON.stringify([raster,named,inventory]),stamp=JSON.stringify(section);let valid=true;
    const live=()=>{try{return valid=valid&&stable()&&doc.rasterAt(page)===raster&&doc.namedRasterOwnersAt(page)===named&&JSON.stringify([raster,named,inventory])===ownerStamp&&JSON.stringify(section)===stamp&&readingsCurrent();}catch{return valid=false;}};
    if(!live())return null;
-   sourceNotes.set(section,{doc,page,edition,revisionPin,groups:Object.freeze([]),rows:Object.freeze(rows),reviewedCount:owners.length,live});
+   // Retain only source asset geometry/custody, not historical target pixels
+   // or translated frame boxes. One cell ordinal identifies each actual
+   // repeated source label on a distinct owned subregion.
+   const uiOwners=owners.filter(o=>o.disposition==='exact-source-ui-control-graphic-localized-not-physical-photo').map(o=>Object.freeze({
+    operatorIndex:o.operatorIndex,ref:String(o.xref)+'R',width:o.width,height:o.height,anchor:Object.freeze(o.box.slice()),rgbaSHA:o.rgbaSHA,originalRGBSHA:o.originalRGBSHA,
+    cells:Object.freeze(record.graphics.flatMap((r,ordinal)=>r.ownerXref===o.xref&&r.ownerRGBA===o.rgbaSHA?[Object.freeze({ordinal,source:r.source,target:r.target,assetBox:Object.freeze(r.sourceAssetBox.slice()),assetCropSHA:r.sourceAssetCropSHA})]:[]))
+   }));
+   sourceNotes.set(section,{doc,page,edition,revisionPin,groups:Object.freeze([]),uiOwners:Object.freeze(uiOwners),rows:Object.freeze(rows),reviewedCount:owners.length,live});
    return Object.freeze({section,current:live,sourceOnly:true,paintAuthority:false,saveAuthority:false,automaticStore:false});
   }
   // Independently inspected original visible rows. The source evidence
@@ -233,6 +240,10 @@ export function readFreshReviewedGraphicSource({doc,page,bytes,current,overridde
 }
 export function readFreshReviewedGraphicNotes(section,{doc,page}={}){
  try{const r=sourceNotes.get(section);return r&&r.doc===doc&&r.page===page&&r.live()?Object.freeze({edition:r.edition,groups:r.groups,current:r.live,sourceOnly:true,paintAuthority:false,saveAuthority:false}):null;}catch{return null;}
+}
+
+export function readFreshReviewedUISourceCells(section,{doc,page}={}){
+ try{const r=sourceNotes.get(section);return r?.uiOwners?.length&&r.doc===doc&&r.page===page&&r.live()?Object.freeze({edition:r.edition,owners:r.uiOwners,current:r.live,sourceOnly:true,paintAuthority:false,saveAuthority:false}):null;}catch{return null;}
 }
 
 export function readFreshReviewedGraphicSourceCoverage(section,{doc,page,revision}={}){

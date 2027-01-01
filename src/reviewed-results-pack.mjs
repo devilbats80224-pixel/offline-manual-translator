@@ -503,7 +503,7 @@ function completedFrameRows(f,body,concealedOrdinals=[]){
 }
 // One metadata contract for live snapshots, archive storage and readback.
 // It preserves proved source ownership, not Save or paint authorization.
-const layoutScalarKeys=['page','kind','state','source','translation','reason','previewOnly','saveVerified','blocker','sourceFragmentOnly','sourceRowOrdinal','fragmentIndex','sourceControlRole','tightMask','previewDraft','sourceMaskPixels','semanticApproved'];
+const layoutScalarKeys=['page','kind','state','source','translation','reason','previewOnly','saveVerified','blocker','sourceFragmentOnly','sourceRowOrdinal','sourceOperatorIndex','fragmentIndex','sourceControlRole','tightMask','previewDraft','sourceMaskPixels','semanticApproved'];
 const layoutGeometryKeys=['sourceBox','box','anchor'],linkedVisualScalarKeys=['sourceLinkId','sourceLinkUrl'],linkedVisualGeometryKeys=['sourceLinkBox','targetLinkBox','targetUnderlineBox'],metadataKeys=new Set([...layoutScalarKeys,...layoutGeometryKeys,...linkedVisualScalarKeys,...linkedVisualGeometryKeys]);
 const layoutRect=r=>Array.isArray(r)&&r.length===4&&r.every(Number.isFinite);
 export function captureVisualDraftLayoutMetadata(xs){
@@ -513,7 +513,10 @@ export function validateCompletedVisualLayoutMetadata(layout,page){
  if(!Array.isArray(layout))return null;
  for(const r of layout){
   if(!r||typeof r!=='object'||Array.isArray(r)||Reflect.ownKeys(r).some(k=>!metadataKeys.has(k)||!Object.hasOwn(Object.getOwnPropertyDescriptor(r,k)??{},'value')||([...layoutGeometryKeys,...linkedVisualGeometryKeys].includes(k)?!layoutRect(r[k]):!['string','number','boolean'].includes(typeof r[k])||typeof r[k]==='number'&&!Number.isFinite(r[k])))||r.page!==undefined&&r.page!==page||r.saveVerified===true||typeof r.state==='string'&&/(?:held|unplaced|overflow|untranslated|not-run)/iu.test(r.state))return null;
-  if(['sourceRowOrdinal','fragmentIndex','sourceMaskPixels'].some(k=>r[k]!==undefined&&(!Number.isSafeInteger(r[k])||r[k]<0)))return null;
+  if(['sourceRowOrdinal','sourceOperatorIndex','fragmentIndex','sourceMaskPixels'].some(k=>r[k]!==undefined&&(!Number.isSafeInteger(r[k])||r[k]<0)))return null;
+  if(r.sourceOperatorIndex!==undefined||r.kind==='reviewed-ui-source-cell'){
+   if(r.kind!=='reviewed-ui-source-cell'||r.state!=='ocr-image-text-replaced'||r.previewOnly!==true||r.saveVerified!==false||!Number.isSafeInteger(r.sourceRowOrdinal)||!Number.isSafeInteger(r.sourceOperatorIndex)||!layoutGeometryKeys.every(k=>layoutRect(r[k])&&r[k][0]<r[k][2]&&r[k][1]<r[k][3]))return null;
+  }
   const links=[...linkedVisualScalarKeys,...linkedVisualGeometryKeys];if(links.some(k=>r[k]!==undefined)&&(r.kind!=='ordinary-linked-inline-product'||r.state!=='decoration-aligned'||r.previewOnly!==true||r.saveVerified!==false||r.source!==r.translation||!/^\d+R\d*$/u.test(r.sourceLinkId)||!/^https?:\/\//iu.test(r.sourceLinkUrl)||!linkedVisualGeometryKeys.every(k=>layoutRect(r[k])&&r[k][0]<r[k][2]&&r[k][1]<r[k][3])))return null;
   if(r.sourceFragmentOnly===true&&(r.state!=='ocr-image-text-replaced'||r.tightMask!==true||r.previewDraft!==true||r.semanticApproved!==false||r.saveVerified!==false||!Number.isSafeInteger(r.sourceRowOrdinal)||!Number.isSafeInteger(r.fragmentIndex)||!Number.isSafeInteger(r.sourceMaskPixels)||r.sourceMaskPixels<=0||!layoutGeometryKeys.every(k=>layoutRect(r[k])&&r[k][0]<r[k][2]&&r[k][1]<r[k][3])||r.blocker!==undefined))return null;
  }

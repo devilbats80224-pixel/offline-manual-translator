@@ -1,3 +1,5 @@
+import {readFreshReviewedUISourceCells} from './fresh-reviewed-graphic-source.mjs';
+import {reviewedUISourceCellRect} from './ordinary-reviewed-ui-source-visual.mjs';
 import {captureCompactBodyUnresolved,readApprovedArchivedUiRoleRepairs} from './ordinary-reviewed-retained-group.mjs';
 import {sourceBoundReviewedOperationalContinuation} from './ordinary-reviewed-operational-continuation.mjs';
 import {isRetainedPhysicalStage} from './ordinary-source-stage-diagnostic.mjs';
@@ -294,6 +296,7 @@ function ordinaryVisualBlockStatus(frame,body,image,nativeSection,terms=null,req
   if(translated&&body.lines.filter((s,k)=>s===source&&body.result[k]===target).length===1&&pending(source,target)){bodyPlaced.push(i);continue;}
   bodyMissing.push(i);
  }
+ const uiProof=readFreshReviewedUISourceCells(image,{doc:nativeDocumentRef,page:frame?.page}),uiCells=new Map((uiProof?.owners??[]).flatMap(owner=>owner.cells.map(cell=>[cell.ordinal,{owner,cell}])));
  const imageGroups=new Map(),fragmentGroups=ordinaryExactGraphicFragmentCoverage({edition:frame?.sourceSHA,page:frame?.page,rotation:nativeSection?.view?.rotation??frame?.geometry?.rotation??0,section:image,layout});
  if(aligned(image))for(const [i,source] of image.lines.entries()){
   const target=image.result[i];if(isUnknown(image,i)){imageUnknown.push(i);continue;}
@@ -306,10 +309,16 @@ function ordinaryVisualBlockStatus(frame,body,image,nativeSection,terms=null,req
   const fragment=fragmentGroups.get(i);if(fragment){if(!approvedCurrent(source,target)){imageRequiredReadingCorrections.push(i);imageReadingHeld.push(i);}else if(!fragment.placed)imageMissing.push(i);continue;}
   const required=approvedCurrent(source,target);if(!required)imageRequiredReadingCorrections.push(i);if(!required||readingHeld(source,target)){imageReadingHeld.push(i);continue;}
   if(source===target||!/\p{Script=Han}/u.test(target??''))continue;
+  const ui=uiCells.get(i);
+  if(ui){
+   const sourceBox=reviewedUISourceCellRect(ui.owner,ui.cell),sameRect=(a,b)=>physicalBoxes([a,b])&&a.every((v,j)=>Math.abs(v-b[j])<=1e-6);
+   const placements=layout.filter(r=>r.page===frame?.page&&r.kind==='reviewed-ui-source-cell'&&r.state==='ocr-image-text-replaced'&&r.sourceRowOrdinal===i&&r.sourceOperatorIndex===ui.owner.operatorIndex&&r.source===source&&r.translation===target&&sameRect(r.sourceBox,sourceBox)&&sameRect(r.anchor,ui.owner.anchor)&&physicalBoxes([r.box])&&r.box[0]>=ui.owner.anchor[0]&&r.box[1]>=ui.owner.anchor[1]&&r.box[2]<=ui.owner.anchor[2]&&r.box[3]<=ui.owner.anchor[3]&&r.previewOnly===true&&r.saveVerified===false);
+   if(placements.length!==1)imageMissing.push(i);continue;
+  }
   const key=JSON.stringify([source,target]);if(!imageGroups.has(key))imageGroups.set(key,[]);imageGroups.get(key).push(i);
  }
  for(const [key,ordinals] of imageGroups){
-  const [source,target]=JSON.parse(key),placed=layout.filter(r=>r.page===frame?.page&&['ocr-image-text-replaced','image-caption','verified-native-figure-caption'].includes(r.state)&&r.source===source&&r.translation===target);
+  const [source,target]=JSON.parse(key),placed=layout.filter(r=>r.page===frame?.page&&r.kind!=='reviewed-ui-source-cell'&&['ocr-image-text-replaced','image-caption','verified-native-figure-caption'].includes(r.state)&&r.source===source&&r.translation===target);
   // A current source-owned label carries original source geometry. Its
   // Chinese target may wrap or move within safe nearby space; the source
   // label and parent figure identities may not be exchanged.
