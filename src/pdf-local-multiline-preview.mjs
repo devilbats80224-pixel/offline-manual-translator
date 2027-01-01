@@ -353,7 +353,8 @@ export async function prepareNativeLocalMultilinePreview({unit,committedTarget=u
   // Source-only probes cannot publish a legacy role. No reason to parse a
   // separate document or raw text when the shared ordinary scene is absent.
   if(sourceRoleOnly&&!ordinaryScene)return hold("source-role-scene");
-  const raw=retainedSource?shared.raw:await page.getTextContent(),items=raw.items,trace=ordinaryScene?captureOrdinaryVisualLogicalSourceTranscript(page,list,OPS,ordinaryScene):captureBoundedNativeLogicalOmissionTranscript(page,list,OPS);
+  const raw=retainedSource?shared.raw:await page.getTextContent(),items=raw.items,trace=ordinaryScene?captureOrdinaryVisualLogicalSourceTranscript(page,list,OPS,ordinaryScene,{onRefusal:reason=>note("trace-"+reason+"-held")}):captureBoundedNativeLogicalOmissionTranscript(page,list,OPS);
+  if(trace?.modes.length)note("trace-nonzero-mode-held");
   if(!trace||trace.modes.length||!current())return hold("trace");
   const membership=sourceDocument?.fileDigest===edition?resolveLocalNativeLineMembership({doc:sourceDocument,section:sourceSection,ordinal:sourceOrdinal,unit,raw}):null;
   if(sourceRoleOnly&&!membership?.current())return hold("source-role-membership");
@@ -378,7 +379,7 @@ export async function prepareNativeLocalMultilinePreview({unit,committedTarget=u
   for(const [i,b] of boxes.entries()){
    const found=membership?.lines[i]??items.flatMap((v,n)=>v.str?.trim()===b.text.trim()&&v.transform?.length===6&&Math.abs(v.transform[4]-b.x)<.05&&Math.abs(v.transform[5]-b.y)<.05&&Math.abs(v.width-b.w)<.05&&Math.abs(v.height-b.h)<.05?[n]:[]);
    if(!found.length||!membership&&found.length!==1||found.some(n=>selectedRaw.includes(n)))return hold("raw-line");
-   let refusal,detail,match=trailingUrl?[[trace.out.indexOf(trailingUrl.prefix)]]:matchBoundedNativeLineShows(trace.out,scopes[i],b.text,{microIdentity:true,onRefusal:(a,b)=>{refusal=a;detail=b;}});
+   let refusal,detail,match=trailingUrl?[[trace.out.indexOf(trailingUrl.prefix)]]:matchBoundedNativeLineShows(trace.out,scopes[i],b.text,{microIdentity:true,genericOwned:!!ordinaryScene&&membership?.current()===true,onRefusal:(a,b)=>{refusal=a;detail=b;}});
    // Only the independently owned raised/lowered literal can extend the
    // nominal line scope. The shared exact matcher rejects foreign glyphs.
    if(ordinaryScene&&membership?.current()&&match?.length===0&&refusal==='m7'&&detail==='n10'){
