@@ -3541,7 +3541,7 @@ async function exportResult(j,generation,writeCurrent=()=>generation?.current(),
     if(!reservation.current()){observe('preview-drain-current-held');throw new StaleRenderGenerationError();}
     observe('preview-drained');
     const preparedNative=typeof readCompletedNativePreviewFile==='function'?readCompletedNativePreviewFile(j,generation):null;
-    if(preparedNative&&current()&&reservation.current()){observe('native-preview-artifact-reused');return preparedNative;}
+    if(preparedNative&&current()&&reservation.current()&&!(fullSopOffline&&authenticatedSopVisualArchiveEligible(j))){observe('native-preview-artifact-reused');return preparedNative;}
     const snapshot=corrections,doc=generation.doc;
     const touched=new Set(snapshot.filter(q=>q.association?.role==='rotated-raster'&&q.association.edition===doc.fileDigest)
       .map(q=>q.association.page));
@@ -3557,7 +3557,11 @@ async function exportResult(j,generation,writeCurrent=()=>generation?.current(),
     if(fullSopOffline&&authenticatedSopVisualArchiveEligible(j)){
       const live=()=>current()&&reservation.current()&&authenticatedSopVisualArchiveEligible(j);
       const collected=await collectVisualDraftFramesInOrder({pageCount:doc.sections.length,current:live,canRenderMissing:()=>false,render:()=>null,
-        reuse:async(page,workCurrent)=>{const frame=await captureBundledVisualDraftFrameForSave({job:j,page,reservation,figureRevision:()=>coverageRevision(j),workCurrent,protectedSourcePages:[]});return currentFullSopVisualArchiveFrame(frame,{job:j,page})?frame:null;}});
+        reuse:async(page,workCurrent)=>{
+          const q=ordinaryVisualCompletionStates.get(j),mounted=q?.doc===doc&&q.generation?.current()===true&&q.complete.has(page)?q.frames.get(page):null;
+          if(workCurrent()&&currentFullSopVisualArchiveFrame(mounted,{job:j,page}))return mounted;
+          const frame=await captureBundledVisualDraftFrameForSave({job:j,page,reservation,figureRevision:()=>coverageRevision(j),workCurrent,protectedSourcePages:[]});return currentFullSopVisualArchiveFrame(frame,{job:j,page})?frame:null;
+        }});
       const frames=collected?.frames;
       if(live()&&frames?.length===doc.sections.length&&frames.every((f,i)=>currentFullSopVisualArchiveFrame(f,{job:j,page:i+1}))){
         const {composeCurrentVisualDraftPdf}=await import('./visual-draft-pdf.mjs');
@@ -3569,6 +3573,7 @@ async function exportResult(j,generation,writeCurrent=()=>generation?.current(),
         }
       }
       if(!current()||!reservation.current())throw new StaleRenderGenerationError();
+      if(preparedNative&&current()&&reservation.current()){observe('native-preview-artifact-reused');return preparedNative;}
     }
     // Known bundled ordinary readings and a newly uploaded ordinary PDF
     // with an actually mounted current OCR-draft glyph both share the same
