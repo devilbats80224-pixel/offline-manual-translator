@@ -86,12 +86,12 @@ try{
   const marker=await (await (await dir.getFileHandle('paperflow-local-backup-v1.json')).getFile()).text();
   const slots=[];
   for(const n of ['paperflow-data-a.v1.json','paperflow-data-b.v1.json'])try{slots.push(await (await (await dir.getFileHandle(n)).getFile()).text());}catch(e){if(e.name!=='NotFoundError')throw e;}
-  const states=slots.map(s=>JSON.parse(JSON.parse(s).payload).state),sourcePaths=[];
+  const states=slots.map(s=>JSON.parse(JSON.parse(s).payload).state),sourcePaths=[],unboundSourcePaths=[];
   for(const state of states){
-    function visit(value,path){if(typeof value==='string'){if(value.includes('Vacuum Chamber PM Technique'))sourcePaths.push(path);return;}if(!value||typeof value!=='object')return;for(const [k,v] of Object.entries(value))visit(v,path+'.'+k);}
+    function visit(value,path){if(typeof value==='string'){if(value.includes('Vacuum Chamber PM Technique')){sourcePaths.push(path);const m=path.match(/^state\.documents\.(\d+)\.visualPages\.(\d+)\.record\.(rows|layout)\.(\d+)\.source$/u),record=m&&state.documents[+m[1]]?.visualPages?.[+m[2]]?.record;if(!record||!record.rows?.some(r=>r.source===value))unboundSourcePaths.push(path);}return;}if(!value||typeof value!=='object')return;for(const [k,v] of Object.entries(value))visit(v,path+'.'+k);}
     visit(state,'state');
   }
-  return {marker:JSON.parse(marker).type,slots:states.map(s=>s.documents.length),sourcePaths,
+  return {marker:JSON.parse(marker).type,slots:states.map(s=>s.documents.length),sourcePaths,unboundSourcePaths,
    hasOriginalFile:slots.some(s=>originalFiles.some(x=>s.includes(x))),
    bodyHasOriginal:states.some(s=>s.documents.some(d=>d.body.some(b=>Object.hasOwn(b,'lines')))),
    requiresOriginal:states.every(s=>s.documents.every(d=>d.exportMeta.requiresOriginal===true)),
@@ -104,7 +104,7 @@ try{
  // Authorized exact visual draft rows may retain their own independently
  // bound source and target strings. Never confuse that sparse page archive
  // with an original uploaded source file or unscoped original body text.
- assert.ok(stat.sourcePaths.every(path=>/^state\.documents\.\d+\.visualPages\.\d+\.record\.rows\.\d+\.source$/u.test(path)),JSON.stringify(stat.sourcePaths));
+ assert.deepEqual(stat.unboundSourcePaths,[]);
  // Genuine full-origin clear is checked separately with physical disk bytes;
  // here OPFS is intentionally retained as the simulated external volume.
  const c=await ctx.newCDPSession(p);
