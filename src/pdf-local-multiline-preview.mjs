@@ -1,4 +1,4 @@
-import {ordinaryAuthoredUnderlineCandidate,bindOrdinaryAuthoredUnderline,bindOrdinaryAuthoredUnderlineDisplay,ordinaryUnderlineTargetStyles} from './ordinary-authored-inline-underline.mjs';
+import {ordinaryAuthoredUnderlineCandidate,bindOrdinaryAuthoredUnderline,bindOrdinaryAuthoredUnderlineDisplay,ordinaryUnderlineTargetStyles,extendOrdinaryAuthoredUnderlineDeltaSupports} from './ordinary-authored-inline-underline.mjs';
 import {defaultRecipeReferenceSource} from './publisher-profilometer-ui-relations.mjs';
 import {readOrdinarySourceSceneGeometry} from './ordinary-source-scene-geometry.mjs';
 import {acquireAdaptivePreviewSourcePage,readAdaptivePreviewSessionSource,currentOrdinaryVisualOperatorScene} from './adaptive-preview-source-session.mjs';
@@ -494,7 +494,9 @@ export async function prepareNativeLocalMultilinePreview({unit,committedTarget=u
   if(!merged){
    old=await plane(false);if(!old||!current())return hold('local-original');
    clean=await plane(true);if(!clean||!current()||!eq(read(originalCtx).data,snapshot.data))return hold('local-clean');
-   if(naturalOrdinary&&current()){merged=mergeCurrentOrdinarySelectedSource({mounted:snapshot.data,localOriginal:old,clean,host:host.data,width:w,height:h,supports,blocked,retainedVector,authoredBacking:true,foreignTextBlocked:(x,y)=>foreignTextPixels.some(q=>contains(q,x,y)),selectedInkAt:(x,y)=>selectedShowPixels.some(q=>contains(q,x,y)),onHold:r=>note('selected-omission-'+r+'-held')});if(merged)note('selected-omission-source-current');}
+   const sourceDeltaSupports=inline?.length?extendOrdinaryAuthoredUnderlineDeltaSupports({supports,marks:inline,project:q=>pixelRegions([q])[0],mounted:snapshot.data,original:old,clean,host:host.data,width:w,height:h,blocked,retainedVector,current}):supports;
+   if(!sourceDeltaSupports)return hold('inline-authored-source-support');
+   if(naturalOrdinary&&current()){merged=mergeCurrentOrdinarySelectedSource({mounted:snapshot.data,localOriginal:old,clean,host:host.data,width:w,height:h,supports:sourceDeltaSupports,blocked,retainedVector,authoredBacking:true,foreignTextBlocked:(x,y)=>foreignTextPixels.some(q=>contains(q,x,y)),selectedInkAt:(x,y)=>selectedShowPixels.some(q=>contains(q,x,y)),onHold:r=>note('selected-omission-'+r+'-held')});if(merged)note('selected-omission-source-current');}
    if(!merged)merged=mixedInk?mergeOrdinaryMixedLocalSkuBacking({mounted:snapshot.data,localOriginal:old,clean,host:host.data,width:w,height:h,supports,roles:mixedSourceRoles,blocked}):mergeMountedNativeMultilinePixels({mounted:snapshot.data,localOriginal:old,clean,host:host.data,width:w,height:h,supports,ink:rgb,blocked,retainedVector});
   }
   // When actual glyph anti-alias touches a retained underline, use the
