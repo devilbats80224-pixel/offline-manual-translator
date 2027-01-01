@@ -100,7 +100,7 @@ export function redundantMountedAtomicAudit({pdf,page,current}={}){
   const diag=pdf.layout.filter(r=>r.page===page&&r.kind==='native-atomic-primary-boundary'),rows=pdf.layout.filter(r=>r.page===page&&r.kind==='native-searchable-atomic-primary'&&r.state==='adjusted');
   if(diag.length!==1||rows.length<2||rows.length>4)return false;
   const d=diag[0],raster=atomicPrimaryHostRasterEvidence(d.rasterEvidence);
-  if(d.stage!=='atomic-primary-host-proved'||d.hostStage!=='host-proved'||d.workerStage!=='mixed-pixel-proof'||d.fallback===true||d.members!==rows.length||!raster||raster.length!==2||!raster.every((r,i)=>r.defaultCandidate.shared===0&&(r.defaultCandidate.state==='pass'&&r.defaultCandidate.outside===0||r.sourceRemoval?.unexplainedExterior===0&&r.defaultCandidate.outside===r.sourceRemoval.fringe.reduce((a,b)=>a+b,0)&&(i===0||r.defaultCandidate.outside===0))))return false;
+  if(d.stage!=='atomic-primary-host-proved'||d.hostStage!=='host-proved'||d.workerStage!=='worker-receipt-verified'||d.fallback===true||d.members!==rows.length||!raster||raster.length!==2||!raster.every((r,i)=>r.defaultCandidate.shared===0&&(r.defaultCandidate.state==='pass'&&r.defaultCandidate.outside===0||r.sourceRemoval?.unexplainedExterior===0&&r.defaultCandidate.outside===r.sourceRemoval.fringe.reduce((a,b)=>a+b,0)&&(i===0||r.defaultCandidate.outside===0))))return false;
   const matched=new Set();let scopes=0;
   for(const r of rows){
    if(r.previewOnly===true||!Number.isSafeInteger(r.physicalMasks)||r.physicalMasks<1||r.physicalMasks>3)return false;

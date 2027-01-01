@@ -485,7 +485,13 @@ export function createNativePdfWorkerClient({version,start,newChannel=()=>new Me
        const currentRasterAttribution=fo13RasterAttribution&&JSON.stringify(readFo13RasterAttribution(Object.getOwnPropertyDescriptor(data,'fo13RasterAttribution')?.value))===JSON.stringify(fo13RasterAttribution)?fo13RasterAttribution:null;
        const receipt=Object.freeze({...(primaryMulti?{legacyPrimaryMultiProof:primaryMulti}:{}),...(primarySingle?{legacyPrimaryProof:primarySingle}:{}),...(nativeFit?{nativeFit:freezeDisjointFitProof(nativeFit)}:{}),...(atomicPrimary?{atomicPrimary:deepFreezeAtomicPrimary(atomicPrimary)}:{}),...(currentRasterAttribution?{fo13RasterAttribution:currentRasterAttribution}:{}),...(priorFo13?{fo13Prior:Object.freeze({ ...priorFo13,scopes:Object.freeze(priorFo13.scopes.map(r=>Object.freeze(r))),proofs:Object.freeze(priorFo13.proofs.map(q=>Object.freeze({scale:q.scale,removed:Object.freeze(q.removed),written:Object.freeze(q.written),finalDelta:Object.freeze(q.finalDelta)})))})}:{}),...(fo17Meta??{}),...(urlReceipt?{urlReceipt}:{}),sourceSha:safe.sourceSha,finalSha,pageNumber:safe.scopedPage?.pageNumber??safe.plan.pageNumber,version,...(scopes?{scopes}:{}),...(protectedScope?{composite:true,protectedScope,telFit}:{}),...(safe.scopedPage?.displayRotation!==undefined?{displayRotation:safe.scopedPage.displayRotation}:{}),
         proofs:Object.freeze(proofs),fractionalRequired:safe.fractionalPreview,read:()=>snapshot.slice()});
+       if(finished||signal?.aborted){done(null);return;}
        verifiedWorkerReplies.add(receipt);
+       // A successful scoped atomic reply has no progress-stage message:
+       // the worker only sends its stage on refusal. Report this host-
+       // authenticated receipt after the exact byte/hash and wire recheck.
+       // Do not call it the worker's last attempted pixel stage.
+       if(atomicPrimary)reportScoped('worker-receipt-verified');
        if(fractional){
         verifiedFractionalWires.set(receipt,fractional);
         if(recipeKey&&matchesNativeReviewDeadline(signal,originRemaining))workerProofOrigins.set(receipt,

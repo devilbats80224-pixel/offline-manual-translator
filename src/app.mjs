@@ -840,7 +840,9 @@ function syncPdfPreviewOptions(j){
 }
 const pendingMountedBodyPaints=new WeakMap();
 const mountedCompletionAudits=createMountedCompletionAuditQueue();
-const mountedCompletionAuditIdle=()=>!loading&&!running&&!activeBatch;
+// An informational mounted audit must release its next cooperative task
+// boundary once Save is reserved or waiting. Actual export remains independent.
+const mountedCompletionAuditIdle=()=>!loading&&!running&&!activeBatch&&!ordinarySaveWaitingJob&&!ordinarySaveHandoffPending&&!pdfPreviewSaveReserved();
 function drainMountedCompletionAudit(){mountedCompletionAudits.drain(mountedCompletionAuditIdle());}
 
 // Ordinary reading and visibly rendered page completion are independent.
@@ -3930,7 +3932,7 @@ async function renderComparisonPage({preserveVisible=false,retryGeneration=false
     else delete stage.dataset.atomicPrimaryProof;
     const atomicDiagnostic=pdf.layout?.find(r=>r.kind==='native-atomic-primary-boundary'&&r.page===p);
     const atomicStages=['not-dispatched','atomic-primary-worker','atomic-primary-incompatible','atomic-primary-host-proved','atomic-primary-host-held','atomic-primary-worker-held'];
-    const atomicWorkerStages=['not-dispatched','worker-timeout','worker-reply-admission','mixed-source','mixed-omission-raster','mixed-visible-fit','mixed-visible-foreground','mixed-search-carrier','mixed-visible-resource-projection','mixed-final-resource-projection','mixed-nonselected-pages','mixed-raw-carrier-occurrences','mixed-independent-reopen','mixed-pixel-proof'];
+    const atomicWorkerStages=['not-dispatched','worker-timeout','worker-reply-admission','worker-receipt-verified','mixed-source','mixed-omission-raster','mixed-visible-fit','mixed-visible-foreground','mixed-search-carrier','mixed-visible-resource-projection','mixed-final-resource-projection','mixed-nonselected-pages','mixed-raw-carrier-occurrences','mixed-independent-reopen','mixed-pixel-proof'];
     if(atomicDiagnostic){const rasterEvidence=atomicPrimaryHostRasterEvidence(atomicDiagnostic.rasterEvidence);stage.dataset.atomicPrimaryStage=JSON.stringify({stage:atomicStages.includes(atomicDiagnostic.stage)?atomicDiagnostic.stage:'unknown',workerStage:atomicWorkerStages.includes(atomicDiagnostic.workerStage)?atomicDiagnostic.workerStage:'unknown',hostStage:atomicPrimaryHostStage(atomicDiagnostic.hostStage),fallback:atomicDiagnostic.fallback===true,...(rasterEvidence?{rasterEvidence}:{})});}
     else delete stage.dataset.atomicPrimaryStage;
     const singletonDiagnostic=pdf.layout?.find(r=>r.kind==='native-reviewed-singleton-boundary'&&r.page===p);
@@ -8022,7 +8024,7 @@ $('save').onclick=async()=>{
     if(!intent.independent)await saveHistory(j,post);post('history-returned');
   }catch(e){try{control.dataset.exportFailure=e instanceof StaleRenderGenerationError?'stale':'exception';}catch{}status('匯出失敗：'+e.message,true);}
   finally{if(intent.independent){if(independentBatchExport===intent)independentBatchExport=null;}else loading=false;post('redraw-entered');redraw(post);post('redraw-returned');post('late-retry-entered');void retrySettledEvidence();post('late-retry-dispatched');}
- }finally{ordinarySaveHandoffPending=false;scheduleOrdinaryVisualCompletion(current);scheduleUnselectedPartialArchives();}
+ }finally{ordinarySaveHandoffPending=false;drainMountedCompletionAudit();scheduleOrdinaryVisualCompletion(current);scheduleUnselectedPartialArchives();}
 };
 $('reading').onclick=async()=>{const j=current;if(j?.earlyDraft&&!j.doc){if(!j.earlyDraft.current())return;save(new Blob([makeExport(j.file.name,[...j.sections,...j.imageSections.filter(keepImageReading)])],{type:'text/html;charset=utf-8'}),translatedName(j.file,'_中英閱讀.html'));return;}if(awaitingImages(j)||!(finished(j)||ocrReady(j)))return;
  const body=j.sections.slice(),doc=j.doc,readings=await Promise.all(body.map(s=>reconstructedBodySection(j,s)));

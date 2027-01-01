@@ -60,7 +60,7 @@ async function verifyAtomicPrimaryResourceProjection(source,omitted){
  }
  return {resourceProjection:2,resourceProjectionNegatives:9};
 }
-async function verifyAtomicPrimaryWire(source,sourceSha,request,plan){
+export async function verifyAtomicPrimaryWire(source,sourceSha,request,plan,{receiptOnly=false}={}){
  const version='a'.repeat(64),atomicPrimary={group:'public-primary-'+sourceSha+':'+request.pageNumber+':0',revision:7},scopedPage={...request,displayRotation:0,atomicPrimary};
  const input={source,sourceSha,scopedPage};
  const wire=atomicPrimaryWireRequest(sourceSha,scopedPage);assert.ok(wire);assert.deepEqual(wire.scopes,plan.omitted.binding.scopes);
@@ -82,11 +82,13 @@ async function verifyAtomicPrimaryWire(source,sourceSha,request,plan){
  const badProofs=structuredClone(proofs);badProofs[1].removed[0]=2_000_000;assert.equal(atomicPrimaryWireProof(scopedPage,sourceSha,wire.scopes,badProofs,receipt),null);
  const messageBytes=new TextEncoder().encode('%PDF-1.7\ncontrolled wire fixture');let endpoint,port;
  const client=createNativePdfWorkerClient({version,newChannel:()=>({port1:port={close(){},start(){}},port2:{close(){}}}),start:()=>endpoint={terminate(){},postMessage(r){this.request=r;}}});
- const send=async(mutation,afterSnapshot)=>{const promise=client(input);await Promise.resolve();assert.ok(endpoint.request);const data={kind:'scoped-reviewed',version,nonce:endpoint.request.nonce,bytes:messageBytes.slice(),sourceSha,finalSha:H(messageBytes),pageNumber:request.pageNumber,displayRotation:0,scopes:structuredClone(wire.scopes),proofs:structuredClone(proofs),atomicPrimaryProof:structuredClone(receipt)};
+ const workerStages=[];
+ const send=async(mutation,afterSnapshot)=>{workerStages.length=0;const promise=client({...input,onStage:s=>workerStages.push(s)});await Promise.resolve();assert.ok(endpoint.request);const data={kind:'scoped-reviewed',version,nonce:endpoint.request.nonce,bytes:messageBytes.slice(),sourceSha,finalSha:H(messageBytes),pageNumber:request.pageNumber,displayRotation:0,scopes:structuredClone(wire.scopes),proofs:structuredClone(proofs),atomicPrimaryProof:structuredClone(receipt)};
   mutation?.(data);port.onmessage({data});afterSnapshot?.(data);return promise;};
- const ok=await send();assert.ok(isNativeWorkerReceipt(ok)&&Object.isFrozen(ok.atomicPrimary.lines[0].advances));assert.equal(isNativeWorkerReceipt({...ok}),false);
- for(const mutate of [d=>d.nonce='0'.repeat(32),d=>d.version='0'.repeat(64),d=>d.finalSha='0'.repeat(64),d=>d.atomicPrimaryProof.revision++,d=>d.atomicPrimaryProof.paintAuthority=true,d=>d.urlProof={}])assert.equal(await send(mutate),null);
- assert.equal(await send(null,d=>{d.atomicPrimaryProof.lines[0].placement.x+=1;}),null,'same-reference post-await wire receipt mutation must not survive');
+ const ok=await send();assert.ok(isNativeWorkerReceipt(ok)&&Object.isFrozen(ok.atomicPrimary.lines[0].advances));assert.equal(isNativeWorkerReceipt({...ok}),false);assert.deepEqual(workerStages,['worker-receipt-verified'],'actual authenticated successful atomic wire reply emits its distinct host-side receipt stage');
+ for(const mutate of [d=>d.nonce='0'.repeat(32),d=>d.version='0'.repeat(64),d=>d.finalSha='0'.repeat(64),d=>d.atomicPrimaryProof.revision++,d=>d.atomicPrimaryProof.paintAuthority=true,d=>d.urlProof={}]){assert.equal(await send(mutate),null);assert.ok(!workerStages.includes('worker-receipt-verified'));}
+ assert.equal(await send(null,d=>{d.atomicPrimaryProof.lines[0].placement.x+=1;}),null,'same-reference post-await wire receipt mutation must not survive');assert.ok(!workerStages.includes('worker-receipt-verified'));
+ if(receiptOnly)return {workerReceiptPositive:1,workerReceiptNegatives:7,sourceRenderCount:0};
  // Both real native source configurations must prove identical original
  // omission; host must not change its production PDF.js configuration to
  // force a green font/physical acceptance.
