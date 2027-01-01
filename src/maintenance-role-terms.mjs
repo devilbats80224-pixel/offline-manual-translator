@@ -24,6 +24,9 @@ const recovery=/\b(?:improv(?:e|es|ed|ing)\s+(?:the\s+)?tool\s+recovery|tool\s+r
 // A stopper installed in a mechanical channel is not an electrical plug.
 // A caption describing deposit buildup is not a command to create deposition.
 const stopperSource=/\b(?:place|placing|insert|inserting|put)\b[^.;!?\n]{0,80}\bfoam\s+plug\b\s+(?:in|into)\s+(?:the\s+)?(?:[a-z][a-z-]*\s+){0,4}(?:channel|port|opening|hole)\b/giu;
+const pipeStopper=/\bHT6638\s+Pipe Plugs?\b/giu;
+const wrongPipeStopper=/(?:管插頭|管路插頭)/gu;
+const correctPipeStopper=/(?:管路塞|管塞|管堵頭|管路堵頭)/gu;
 const wrongStopper=/(?:泡棉插頭|泡沫插頭)/gu;
 const correctStopper=/(?:泡棉塞|泡沫塞|海綿塞)/gu;
 const depositionCaption=/^Fig(?:ure)?\s+(\d+):\s*Area where deposition may be built-up[.!]?$/iu;
@@ -42,6 +45,7 @@ export function readMaintenanceSourceRoles(source,{maintenanceContext=false}={})
  const def=safeHits(source,defects);if(!quoteUi(source))for(const m of def)push('defect-reduction',m);
  if(!isRetrieval(source)&&(maintenanceContext||maintenance(source)||def.length)&&!quoteUi(source))for(const m of safeHits(source,recovery))push('tool-recovery-improvement',m);
  if(!quoteUi(source)&&!/["“”「」『』]/u.test(source))for(const m of safeHits(source,stopperSource))push('mechanical-foam-stopper',m);
+ if(!quoteUi(source)&&!/["“”「」『』]/u.test(source))for(const m of safeHits(source,pipeStopper))push('mechanical-pipe-stopper',m);
  const buildup=source.match(depositionCaption);if(buildup)push('deposition-buildup-caption',buildup);
  return Object.freeze(out.sort((a,b)=>a.at-b.at));
 }
@@ -50,7 +54,7 @@ export function readMaintenanceSourceRoles(source,{maintenanceContext=false}={})
 // require a separate complete reading rather than a count-based swap.
 function userOverride(terms,kind){
  if(!(terms?.userKeys instanceof Set))return false;
- const r=kind==='retract'||kind==='extend'?/\b(?:retract(?:ed|able)?|extend(?:ed|able)?|guide[ -]+pins?|pendulum\s+valve)\b/iu:kind==='defect-reduction'?/\b(?:defects?|defect reduction)\b/iu:kind==='mechanical-foam-stopper'?/\b(?:foam|foam plug|plug|channel)\b/iu:kind==='deposition-buildup-caption'?/\b(?:deposition|built-up|buildup)\b/iu:/\b(?:tool recovery|recovery|tool)\b/iu;
+ const r=kind==='retract'||kind==='extend'?/\b(?:retract(?:ed|able)?|extend(?:ed|able)?|guide[ -]+pins?|pendulum\s+valve)\b/iu:kind==='defect-reduction'?/\b(?:defects?|defect reduction)\b/iu:kind==='mechanical-foam-stopper'?/\b(?:foam|foam plug|plug|channel)\b/iu:kind==='mechanical-pipe-stopper'?/\b(?:pipe|pipe plug|plug|HT6638)\b/iu:kind==='deposition-buildup-caption'?/\b(?:deposition|built-up|buildup)\b/iu:/\b(?:tool recovery|recovery|tool)\b/iu;
  return [...terms.userKeys].some(k=>typeof k==='string'&&r.test(k));
 }
 function directionMatches(target,kind){
@@ -110,6 +114,7 @@ export function projectMaintenanceRoleTerms(source,target,terms=null,options={})
   if(!safeHits(out,correctRecovery).length&&bad.length===1)out=applyUnique(out,bad[0],'改善機台復機');
  }
  if(roles.filter(r=>r.kind==='mechanical-foam-stopper').length===1&&!userOverride(terms,'mechanical-foam-stopper')){const bad=safeHits(out,wrongStopper);if(!safeHits(out,correctStopper).length&&bad.length===1)out=applyUnique(out,bad[0],'泡棉塞');}
+ if(roles.filter(r=>r.kind==='mechanical-pipe-stopper').length===1&&!userOverride(terms,'mechanical-pipe-stopper')){const bad=safeHits(out,wrongPipeStopper);if(!safeHits(out,correctPipeStopper).length&&bad.length===1)out=applyUnique(out,bad[0],'管路塞');}
  if(roles.some(r=>r.kind==='deposition-buildup-caption')&&captionNumberMatches(source,out)&&!userOverride(terms,'deposition-buildup-caption')){const bad=safeHits(out,wrongDeposition);if(bad.length===1)out=applyUnique(out,bad[0],'沉積物可能堆積的區域');}
  return out;
 }
@@ -127,6 +132,7 @@ export function maintenanceRoleMeaningContradiction(source,target,options={}){
  if(roles.some(r=>r.kind==='defect-reduction')&&safeHits(target,knownWrongDefect).length)return true;
  if(roles.some(r=>r.kind==='tool-recovery-improvement')&&safeHits(target,wrongRecovery).some(x=>/工具回收|工具找回/u.test(x[0])))return true;
  if(roles.some(r=>r.kind==='mechanical-foam-stopper')&&safeHits(target,wrongStopper).length===1&&!safeHits(target,correctStopper).length)return true;
+ if(roles.some(r=>r.kind==='mechanical-pipe-stopper')&&safeHits(target,wrongPipeStopper).length===1&&!safeHits(target,correctPipeStopper).length)return true;
  if(roles.some(r=>r.kind==='deposition-buildup-caption')&&captionNumberMatches(source,target)&&safeHits(target,wrongDeposition).length===1)return true;
  return false;
 }

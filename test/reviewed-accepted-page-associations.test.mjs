@@ -138,3 +138,11 @@ test('Yale cover learns real technical meaning but not individuals, logo or appr
  assert.equal(readAcceptedPageAssociation({edition:p.rawSHA,page,kind:'image',source:'Yale'}),null);assert.equal(readAcceptedPageAssociation({edition:p.rawSHA,page,kind:'image',source:'✓'}),null);
  assert.equal(readAcceptedPageAssociation({edition:p.rawSHA,page,kind:'body',source:'Instrument Manager'})?.translation,'儀器經理');
 });
+test('three actual publisher covers reuse correct mechanical parts, material counts and complete note rather than a clipped sentence',()=>{
+ const p=manuals.find(x=>x.id==='foamtec-06'),q=manuals.find(x=>x.id==='foamtec-30'),r=manuals.find(x=>x.id==='foamtec-18');
+ assert.equal(readAcceptedPageAssociation({edition:p.rawSHA,page:1,kind:'body',source:'• (1) HT6638 Pipe Plug'})?.translation,'• (1) HT6638 管路塞');
+ assert.match(readAcceptedPageAssociation({edition:r.rawSHA,page:1,kind:'body',source:'• (1) HT4754 UltraSOLV® Sponge'})?.translation,/無塵清潔海綿/u);
+ assert.match(readAcceptedPageAssociation({edition:q.rawSHA,page:1,kind:'body',source:'• (25) HT5790S MiraWIPES®'})?.translation,/高纖無塵布/u);
+ assert.equal(readAcceptedPageAssociation({edition:q.rawSHA,page:1,kind:'body',source:q.body[0].lines[23]}),null);
+ assert.match(readAcceptedPageAssociation({edition:q.rawSHA,page:1,kind:'body-group',source:q.body[0].lines.slice(23,25).join(' ')})?.translation,/露出金屬本色/u);
+});
