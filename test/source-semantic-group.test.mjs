@@ -618,3 +618,10 @@ test('closed reviewed compound reach-and-wipe may have an unpunctuated terminal 
  assert.equal(screenReviewedSingleMemberMainRole(source+' and',target,'closed-standalone-v1'),false);
  assert.equal(screenReviewedSingleMemberMainRole(source.replace('reach into','open'),target,'closed-standalone-v1'),false);
 });
+
+test('authored full source over old total-character gate is partitioned into exact complete requests, without losing any text',()=>{
+ const whole=Array.from({length:48},()=> 'The operator checks the original approved record before moving the cover. ').join('').trimEnd();
+ const parts=completeParagraphParts(whole);
+ assert.ok(whole.length>2400);assert.ok(parts?.length>4);assert.equal(parts.join(''),whole);assert.ok(parts.every(p=>p.length<=550));
+ assert.equal(completeParagraphParts(whole+' incomplete tail'),null);
+});

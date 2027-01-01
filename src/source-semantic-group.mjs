@@ -100,7 +100,7 @@ const shortParagraphBoundary=(a,b)=>{
     b.members.length<2||b.members.length>5||!closedProse(b.text))return false;
  const tail=a.members.at(-1)[0];if(!/^[a-z][a-zA-Z]/u.test(tail)||tail.length<30||(tail.match(/[A-Za-z]+/gu)??[]).length<5)return false;
  const lines=[...a.members,...b.members],width=Math.max(...lines.map(m=>m[3]));
- return width>=120&&lines.slice(0,-1).every(m=>m[3]>=width*.85);
+ return width>0&&lines.slice(0,-1).every(m=>m[3]>=width*.85);
 };
 function continuedParagraphs(doc,index,s){
  const groups=[];
@@ -109,12 +109,12 @@ function continuedParagraphs(doc,index,s){
   const short=shortParagraphBoundary(a,s.rows[i+1]);
   if(i===0&&index>0||!short&&(a.members.length<6||a.text.length<400)||!paragraphStart(a.text)||
      prior&&adjacent(prior.members.at(-1),first)&&!closedProse(prior.text))continue;
-  const ordinals=[i];let end=i,total=a.text.length;
-  while(!closedProse(s.rows[end].text)&&end+1<s.rows.length&&ordinals.length<4){
+  const ordinals=[i];let end=i;
+  while(!closedProse(s.rows[end].text)&&end+1<s.rows.length){
    const left=s.rows[end],right=s.rows[end+1],last=left.members.at(-1),next=right.members[0];
    if(left.members.length<6&&!(short&&end===i)||!paragraphContinuation(right.text)||!adjacent(last,next)||!aligned(first,next)||
-      !sameParagraphFont([a,left,right])||total+1+right.text.length>2400)break;
-   total+=1+right.text.length;ordinals.push(++end);
+      !sameParagraphFont([a,left,right]))break;
+   ordinals.push(++end);
   }
   if(ordinals.length<2||!closedProse(s.rows[end].text)||!exclusive(s,ordinals)||!sameParagraphFont(ordinals.map(n=>s.rows[n]))||
      !completeNativeOwners(doc,index+1,ordinals))continue;
@@ -367,7 +367,7 @@ function reviewedSingleMemberMainRole(prior,doc,index){
 }
 function reviewedNumberedCompleteRole(prior,doc,index){
  try{
-  if(!prior?.current()||!denseOwnDataArray(prior.ordinals)||prior.ordinals.length<2||prior.ordinals.length>4)return false;
+  if(!prior?.current()||!denseOwnDataArray(prior.ordinals)||prior.ordinals.length<2)return false;
   const note=doc.fileDigest==='47ebfb3224f0748255fbe6187fd5daa26be55b5535c892d8fcaee0adb8b9abef'&&index===7&&
    same(prior.ordinals,[5,6,7])&&boundedSourceSHA256(prior.source)==='eb8f567aa74c10ca53110a6b925e5489d3fed4b345d1353e3c2f1a15a9e0abba'&&
    boundedSourceSHA256(prior.text)==='931bfa4a1e6435f67b5b4e3d9e194ec14c48d53db16c67ae402f06c795985cf0'&&prior.source.startsWith('NOTE: ')&&prior.text.startsWith('備註：')&&
@@ -426,7 +426,7 @@ export async function preferReviewedNativeCompleteOverlap(doc,index,selected,ass
   const approved=reviewedNativeCompleteGroupsForPage(doc,index,associations),page=index+1;
   const overlaps=(a,b)=>a.members.some(m=>b.members.some(n=>n.page===m.page&&n.ordinal===m.ordinal));
   const exact=(g)=>{
-   if(g.sourceProvenance!=='native-item-bound'||!nativeSemanticGroupCurrent(g,doc)||!denseOwnDataArray(g.members)||!g.members.length||g.members.length>4)return false;
+   if(g.sourceProvenance!=='native-item-bound'||!nativeSemanticGroupCurrent(g,doc)||!denseOwnDataArray(g.members)||!g.members.length)return false;
    const units=doc.sections[index].units,owner=nativeItemOwnershipForDocument(doc,page),indices=[];
    const rows=g.members.map((m,i)=>{
     if(m.page!==page||!Number.isSafeInteger(m.ordinal)||i&&m.ordinal!==g.members[i-1].ordinal+1)return null;
@@ -577,7 +577,7 @@ const boundary=(left,right)=>/[.!?][ \t\r\n]*$/u.test(left)&&/^[ \t\r\n]*[A-Z\d]
 // never split an actual sentence or omit any original whitespace.
 export function completeParagraphSentences(source,limit=550){
  try{
-  if(typeof source!=='string'||source.length<2||source.length>2400||!Number.isSafeInteger(limit)||limit<80||limit>550||
+  if(typeof source!=='string'||source.length<2||!Number.isSafeInteger(limit)||limit<80||limit>550||
      !paragraphStart(source)||!closedProse(source)||typeof Intl.Segmenter!=='function')return null;
   const sentences=Array.from(new Intl.Segmenter('en',{granularity:'sentence'}).segment(source),x=>x.segment);
   if(!sentences.length||sentences.join('')!==source||sentences.some((s,i)=>s.length>limit||!closedProse(s)||
