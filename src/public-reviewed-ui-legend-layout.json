@@ -441,6 +441,188 @@
           ]
         }
       ]
+    },
+    {
+      "edition": "4f74d88ed8030adbb936d67c044069529dcc050c03f96acb92bef320d00b4e5f",
+      "page": 8,
+      "operatorIndex": 184,
+      "ownerRGBA": "da046996ee98074b35262e99a70fb25bb7cbcd7028f2b06a7e5434ee34441419",
+      "kind": "value",
+      "regions": [
+        {
+          "assetBox": [
+            5,
+            206,
+            175,
+            227
+          ],
+          "sha": "6a78627bbd0f70b34ab87b1a53aa052b011dada3c65a8163e104db003ae347a2"
+        }
+      ],
+      "backgroundRGB": [
+        245,
+        247,
+        244
+      ],
+      "members": [
+        {
+          "ordinal": 12,
+          "assetCropSHA": "cbb6db51ea7dcb686fff8614f315731dbbd1b3903352ea81754a6f058f5077a1",
+          "sourceClearBox": [
+            5,
+            206,
+            175,
+            220
+          ],
+          "targetPhrases": [
+            "實例影像 ID"
+          ],
+          "topBoundary": {
+            "assetBox": [
+              5,
+              201,
+              175,
+              206
+            ],
+            "sha": "2c0d4fccaa6670c4164e8ea84f3941d023bb326e75cd3518babc18fdbd3f3117"
+          }
+        }
+      ]
+    },
+    {
+      "edition": "4f74d88ed8030adbb936d67c044069529dcc050c03f96acb92bef320d00b4e5f",
+      "page": 9,
+      "operatorIndex": 243,
+      "ownerRGBA": "ba92693aa71affeb4f340dd018ca34b3b78e2715c0acc218e7a370120dabe8fb",
+      "kind": "value",
+      "regions": [
+        {
+          "assetBox": [
+            318,
+            334,
+            364,
+            354
+          ],
+          "sha": "23d12cb704a0c16806c6e1f6efd585010e43ca94e766543ab8d42277c5bf9fbd"
+        }
+      ],
+      "backgroundRGB": [
+        245,
+        247,
+        244
+      ],
+      "members": [
+        {
+          "ordinal": 19,
+          "assetCropSHA": "16de92219c5a00e2f214704d4dd6d2f9f3bd9dbf64af14a0e51a649771a13c33",
+          "sourceClearBox": [
+            322,
+            340,
+            360,
+            354
+          ],
+          "targetPhrases": [
+            "下一個"
+          ]
+        }
+      ],
+      "inkRGB": [
+        232,
+        32,
+        61
+      ],
+      "align": "center"
+    },
+    {
+      "edition": "4f74d88ed8030adbb936d67c044069529dcc050c03f96acb92bef320d00b4e5f",
+      "page": 12,
+      "operatorIndex": 182,
+      "ownerRGBA": "7131e605ec5fda5ada92eec8054c76a76389e8f2839552eedf1d1cf7159b6ff4",
+      "kind": "value",
+      "regions": [
+        {
+          "assetBox": [
+            246,
+            403,
+            294,
+            423
+          ],
+          "sha": "1144f1c1a8d7394743d4b162350efebb327f941484b7fae284de6af2e3bd8249"
+        }
+      ],
+      "backgroundRGB": [
+        245,
+        247,
+        244
+      ],
+      "members": [
+        {
+          "ordinal": 24,
+          "assetCropSHA": "60b8744f390c6970c020b93988968864b8ed88bd6bf52ad99d48ffa433064528",
+          "sourceClearBox": [
+            250,
+            409,
+            291,
+            423
+          ],
+          "targetPhrases": [
+            "下一個"
+          ]
+        }
+      ],
+      "inkRGB": [
+        168,
+        45,
+        27
+      ],
+      "align": "center"
+    },
+    {
+      "edition": "4f74d88ed8030adbb936d67c044069529dcc050c03f96acb92bef320d00b4e5f",
+      "page": 13,
+      "operatorIndex": 269,
+      "ownerRGBA": "aef81c8a9f726335f419eb8b7ca37350525d6c6d96a38604df2500bd9ce3bad4",
+      "kind": "value",
+      "regions": [
+        {
+          "assetBox": [
+            5,
+            244,
+            157,
+            269
+          ],
+          "sha": "8bed7fb4d95184bb2241f27fa920994c5d630e79bc8c9e66f9ca0f43845c0cec"
+        }
+      ],
+      "backgroundRGB": [
+        245,
+        247,
+        244
+      ],
+      "members": [
+        {
+          "ordinal": 16,
+          "assetCropSHA": "a850dd876bf0bb135e47a6a6ead506190a05e54957578a5b256b9bf48cb5ba7d",
+          "sourceClearBox": [
+            5,
+            252,
+            157,
+            269
+          ],
+          "targetPhrases": [
+            "對準模式"
+          ],
+          "bottomBoundary": {
+            "assetBox": [
+              5,
+              269,
+              157,
+              271
+            ],
+            "sha": "f15efa66e1f7888d52b42c494859936fe3cede5c625f034ae1330ba3e02eaff4"
+          }
+        }
+      ]
     }
   ]
 }

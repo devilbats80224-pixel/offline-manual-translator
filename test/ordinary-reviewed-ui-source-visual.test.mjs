@@ -172,5 +172,8 @@ test('source-owned flat legend reflows whole ordered color meanings, not unreada
  assert.equal(layoutReviewedUILegend({regions:[[10,10,210,36],[20,20,40,40]],members,createCanvas,font:'sans-serif',backgroundRGB:[242,243,212]}),null);
  const title={regions:[[0,0,60,10],[65,10,120,50]],members:[{ordinal:1,target:'待選取曝光的標記',phrases:['待選取','曝光的標記']}],createCanvas,font:'sans-serif',backgroundRGB:[242,243,212]};
  const t=layoutReviewedUITitle(title);assert.ok(t);assert.deepEqual(t.rows[0].box,title.regions[1]);assert.equal(layoutReviewedUITitle({...title,members:[{...title.members[0],phrases:['曝光的標記']}]}),null);
+ const button=layoutReviewedUITitle({regions:[[10,10,43,24]],members:[{ordinal:5,target:'下一個',phrases:['下一個']}],createCanvas,font:'sans-serif',backgroundRGB:[245,247,244],value:true,align:'center',inkRGB:[232,32,61]});assert.ok(button);
+ assert.ok(button.image.data.some((v,i)=>i%4===0&&v>Math.max(button.image.data[i+1],button.image.data[i+2])));
+ assert.equal(layoutReviewedUITitle({...title,inkRGB:[999,32,61]}),null);
  s.width=s.height=0;
 });
