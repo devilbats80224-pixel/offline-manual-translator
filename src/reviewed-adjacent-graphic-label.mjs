@@ -66,22 +66,47 @@ export function validateExistingCompleteAdjacentGraphic({q,source,cat,pack}){
 // visible mark and current graphic position stays bound to the sealed
 // source record. No guessed fine print, photo replacement, Store or
 // native Save authority is derived from this reading-only record.
+// A scanned original can contain hundreds of one-row inline images rather
+// than named photograph XObjects. Bind a composite to the real paint
+// operators and contiguous decoded source strips, never to an invented xref.
+export function exactStripCompositeSource(source){
+ try{
+  const p=source.compositeRasterProof,owners=source.objects,seen=new Set(),receipts=[],eps=1e-6;
+  if(!p||p.schema!=='exact-contiguous-original-raster-strips-v1'||p.edition!==source.edition||p.page!==source.page||p.sourceBytes!==source.sourceBytes||p.sourceOnly!==true||p.semanticApproved!==false||p.automaticStore!==false||p.paintAuthority!==false||p.saveAuthority!==false||source.inventory?.unboundRaster!==false||source.inventory?.annotationUnknown!==false||!Number.isSafeInteger(p.operatorCount)||p.operatorCount<=0||!Array.isArray(owners)||!owners.length||p.ownersSHA!==H(owners)||source.sourceReviewEvidence?.compositeRasterProofSHA!==H(p))return false;
+  const close=(a,b)=>Math.abs(a-b)<eps,ids=new Set();let named=0,inline=0;
+  for(const [i,o]of owners.entries()){
+   if(!o||Object.hasOwn(o,'xref')||o.ownerType!=='contiguous-inline-raster-strips'||!hex(o.rgbaSHA)||!hex(o.rawAssetSHA)||!hex(o.originalStripeInventorySHA)||!Number.isSafeInteger(o.width)||o.width<=1||!Number.isSafeInteger(o.height)||o.height<=1||!Array.isArray(o.parts)||o.parts.length!==o.height||o.stripeInventorySHA!==H(o.parts)||o.ownerId!=='stripes:'+o.stripeInventorySHA||ids.has(o.ownerId)||!Array.isArray(o.box)||o.box.length!==4||!o.box.every(Number.isFinite)||!within(o.box,source.view)||owners.slice(0,i).some(x=>overlap(x.box,o.box)))return false;
+   ids.add(o.ownerId);const first=o.parts[0],step=first[3]-first[2];
+   if(!(step>0)||!close((o.box[2]-o.box[0])/step,o.width)||!close((o.box[3]-o.box[1])/step,o.height)||!close(o.box[3],first[3])||!close(o.box[1],o.parts.at(-1)[2]))return false;
+   for(const [j,v]of o.parts.entries()){
+    if(!Array.isArray(v)||v.length!==5||!Number.isSafeInteger(v[0])||v[0]<0||v[0]>=p.operatorCount||seen.has(v[0])||!hex(v[4])||!Number.isFinite(v[2])||!Number.isFinite(v[3])||!close(v[3]-v[2],step)||j&&!close(v[3],o.parts[j-1][2]))return false;
+    if(v[1]===0)named++;else if(v[1]===1)inline++;else return false;
+    seen.add(v[0]);receipts.push({operatorIndex:v[0],expected:1,bound:1,malformed:false});
+   }
+  }
+  receipts.sort((a,b)=>a.operatorIndex-b.operatorIndex);return receipts.length===p.paintCount&&p.paintCount===source.inventory.rasterCount&&p.namedCount===named&&p.inlineCount===inline&&p.paintCount===named+inline&&H(receipts)===p.operatorReceiptSHA;
+ }catch{return false;}
+}
+// Ordinary xrefs remain numeric references. Composite identifiers are
+// separate exact digests of their strip inventory, never coerced to xrefs.
+export const boundGraphicSourceOwner=(o,v)=>o?.ownerType==='contiguous-inline-raster-strips'?typeof v?.ownerId==='string'&&v.ownerId===o.ownerId&&v.ownerXref===undefined&&v.xref===undefined:o?.ownerType===undefined&&v?.ownerId===undefined&&Number.isSafeInteger(o?.xref)&&o.xref===(v?.ownerXref??v?.xref);
 export function validateCurrentSourceOwnedGraphicNotes({q,source,pack,photos,regions}){
  try{
   const g=q.localGraphicReview,p=q.localCorrection?.proof,e=source.sourceReviewEvidence,rows=q.graphics,owners=g.preservedOwners,marks=g.partialOriginalMarks;
-  if(g.schema!=='actual-current-source-owned-graphic-notes-v1'||g.sourceOnly!==true||g.automaticStore!==false||g.paintAuthority!==false||g.saveAuthority!==false||!p||source.edition!==q.edition||source.page!==q.page||source.inventory?.annotationUnknown!==false||source.inventory?.unboundRaster!==false||!source.sourceMatches||source.captureSHA!==q.actualCaptureSHA||e.currentOwnedGraphicReviewSHA!==H(g)||g.originalFullPageSHA!==q.beforeSHA||g.priorAfterSHA!==p.priorAfterSHA||g.afterSHA!==q.afterSHA||g.actualCaptureSHA!==q.actualCaptureSHA||g.sourceInventorySHA!==H(source.objects)||g.priorImageReadingSHA!==H(pack.images[q.page-1])||!Array.isArray(rows)||!Array.isArray(owners)||owners.length!==source.objects.length||!Array.isArray(marks)||g.inkReviewSHA!==H({rows,preservedOwners:owners,partialOriginalMarks:marks})||!same(e.sourceGraphicRows,rows.map(x=>({source:x.source,target:x.target,ownerRGBA:x.ownerRGBA,ownerXref:x.ownerXref})))||rows.length!==q.image.imageReview.labels||rows.length!==q.image.lines.length||rows.length!==q.image.result.length||q.image.unresolved?.some(Boolean)||q.image.imageReview.unplaced!==0)return false;
+  if(source.objects?.some(o=>o.ownerType!==undefined)&&!exactStripCompositeSource(source))return false;
+  if(g.schema!=='actual-current-source-owned-graphic-notes-v1'||g.sourceOnly!==true||g.automaticStore!==false||g.paintAuthority!==false||g.saveAuthority!==false||!p||source.edition!==q.edition||source.page!==q.page||source.inventory?.annotationUnknown!==false||source.inventory?.unboundRaster!==false||!source.sourceMatches||source.captureSHA!==q.actualCaptureSHA||e.currentOwnedGraphicReviewSHA!==H(g)||g.originalFullPageSHA!==q.beforeSHA||g.priorAfterSHA!==p.priorAfterSHA||g.afterSHA!==q.afterSHA||g.actualCaptureSHA!==q.actualCaptureSHA||g.sourceInventorySHA!==H(source.objects)||g.priorImageReadingSHA!==H(pack.images[q.page-1])||!Array.isArray(rows)||!Array.isArray(owners)||owners.length!==source.objects.length||!Array.isArray(marks)||g.inkReviewSHA!==H({rows,preservedOwners:owners,partialOriginalMarks:marks})||!same(e.sourceGraphicRows,rows.map(x=>({source:x.source,target:x.target,ownerRGBA:x.ownerRGBA,...(x.ownerId?{ownerId:x.ownerId}:{ownerXref:x.ownerXref})})))||rows.length!==q.image.imageReview.labels||rows.length!==q.image.lines.length||rows.length!==q.image.result.length||q.image.unresolved?.some(Boolean)||q.image.imageReview.unplaced!==0)return false;
   for(const [i,v]of owners.entries()){
-   const o=source.objects[i];if(!o||v.xref!==o.xref||v.assetSHA!==o.rgbaSHA||v.rawAssetSHA!==o.rawAssetSHA||!same(v.framePhotoBox,photos[i])||!hex(v.sourcePhotoRGBASHA)||v.sourcePhotoRGBASHA!==v.afterPhotoRGBASHA||regions.some(b=>overlap(b,v.framePhotoBox)))return false;
+   const o=source.objects[i];if(!o||!boundGraphicSourceOwner(o,v)||v.assetSHA!==o.rgbaSHA||v.rawAssetSHA!==o.rawAssetSHA||!same(v.framePhotoBox,photos[i])||!hex(v.sourcePhotoRGBASHA)||v.sourcePhotoRGBASHA!==v.afterPhotoRGBASHA||regions.some(b=>overlap(b,v.framePhotoBox)))return false;
   }
   const inserts=rows.filter(v=>v.insertedFromBlank===true);
   if(!Array.isArray(p.graphicRegions)||p.graphicRegions.length!==inserts.length)return false;
   const occupied=q.rows.flatMap(x=>x.boxes),prior=pack.images[q.page-1],pageBounds=[0,0,q.width,q.height],seenMarks=new Set();
   for(const [i,v]of rows.entries()){
-   const owner=source.objects.find(o=>o.xref===v.ownerXref&&o.rgbaSHA===v.ownerRGBA);
+   const owner=source.objects.find(o=>boundGraphicSourceOwner(o,v)&&o.rgbaSHA===v.ownerRGBA);
    if(!owner||v.source!==q.image.lines[i]||v.target!==q.image.result[i]||v.source===v.target||!within(v.sourceAssetBox,[0,0,owner.width,owner.height])||!hex(v.sourceAssetCropSHA)||!hex(v.priorCropSHA)||!hex(v.originalCropSHA)||!hex(v.afterCropSHA)||!Array.isArray(v.boxes)||v.boxes.length!==1||!within(v.boxes[0],pageBounds)||!within(v.inkBounds,v.boxes[0])||!Number.isSafeInteger(v.inkPixels)||v.inkPixels<=0||[...occupied,...photos,...regions].some(b=>overlap(b,v.boxes[0])))return false;
    if(v.insertedFromBlank===true){
     const proof=p.graphicRegions[inserts.indexOf(v)];
-    if(!proof||proof.source!==v.source||proof.target!==v.target||proof.ownerXref!==v.ownerXref||proof.ownerRGBA!==v.ownerRGBA||!same(proof.sourceAssetBox,v.sourceAssetBox)||!same(proof.region,v.boxes[0])||v.priorCropSHA!==v.originalCropSHA||v.afterCropSHA===v.priorCropSHA)return false;
+    if(!proof||proof.source!==v.source||proof.target!==v.target||!boundGraphicSourceOwner(owner,proof)||proof.ownerRGBA!==v.ownerRGBA||!same(proof.sourceAssetBox,v.sourceAssetBox)||!same(proof.region,v.boxes[0])||v.priorCropSHA!==v.originalCropSHA||v.afterCropSHA===v.priorCropSHA)return false;
    }else{
     if(!Number.isSafeInteger(v.originalIndex)||v.priorCropSHA!==v.afterCropSHA||v.originalCropSHA===v.afterCropSHA)return false;
     if(v.priorReadingAuthority==='actual-capture'){
@@ -95,8 +120,8 @@ export function validateCurrentSourceOwnedGraphicNotes({q,source,pack,photos,reg
    occupied.push(v.boxes[0]);
   }
   for(const mark of marks){
-   const owner=source.objects.find(o=>o.xref===mark.xref),key=JSON.stringify([mark.xref,mark.sourceAssetBox]);
-   if(!owner||seenMarks.has(key)||mark.assetSHA!==owner.rgbaSHA||mark.rawAssetSHA!==owner.rawAssetSHA||!within(mark.sourceAssetBox,[0,0,owner.width,owner.height])||!hex(mark.sourceAssetCropSHA)||typeof mark.visibleFragment!=='string'||!mark.visibleFragment.includes('…')||mark.disposition!=='clipped-original-brand-or-identifier-preserved-not-learned'||mark.automaticStore!==false)return false;
+   const owner=source.objects.find(o=>boundGraphicSourceOwner(o,mark)),key=JSON.stringify([mark.ownerId??mark.xref,mark.sourceAssetBox]);
+   if(!owner||seenMarks.has(key)||mark.assetSHA!==owner.rgbaSHA||mark.rawAssetSHA!==owner.rawAssetSHA||!within(mark.sourceAssetBox,[0,0,owner.width,owner.height])||!hex(mark.sourceAssetCropSHA)||typeof mark.visibleFragment!=='string'||!mark.visibleFragment.includes('…')||!(mark.disposition==='clipped-original-brand-or-identifier-preserved-not-learned'||owner.ownerType==='contiguous-inline-raster-strips'&&mark.disposition==='clipped-or-unreadable-original-physical-mark-preserved-not-learned')||mark.automaticStore!==false)return false;
    seenMarks.add(key);
   }
   return true;
@@ -108,6 +133,12 @@ export function validateCurrentSourceOwnedGraphicNotes({q,source,pack,photos,reg
 // pixels (buttons, icons, field values and diagram geometry) remain bound to
 // the original frame. This sealed reading-only archive grants no native
 // paint, Store or Save authority, and never promotes uncertain OCR strings.
+// Exact decoded all-zero alpha annotation placeholders own no visible
+// frame pixels. Their source bytes remain pinned, but overlapping visible
+// body/photograph geometry belongs to the actual paint occurrences.
+export function reviewedInvisibleSourceRaster(source,o){
+ try{const all=source.sourceReviewEvidence?.invisibleSourceRasterOwners,rec=all?.filter(x=>x.operatorIndex===o.operatorIndex);if(!Array.isArray(all)||source.sourceReviewEvidence.invisibleSourceRasterOwnersSHA!==H(all)||rec.length!==1)return false;const a=rec[0],n=o.width*o.height;return Number.isSafeInteger(n)&&n>0&&o.opaque===false&&o.nonOpaquePixels===n&&o.disposition==='exact-source-zero-alpha-raster-no-visible-owner'&&a.xref===o.xref&&a.assetSHA===o.rgbaSHA&&a.rawAssetSHA===o.rawAssetSHA&&a.alphaZeroCount===n&&a.alphaNonzeroCount===0&&hex(a.alphaPlaneSHA)&&a.width===o.width&&a.height===o.height&&a.visiblePaint===false;}catch{return false;}
+}
 export function validateCurrentSourceUILocalization({q,source,pack,photos,regions}){
  try{
   const g=q.localGraphicReview,p=q.localCorrection?.proof,e=source.sourceReviewEvidence,rows=q.graphics,owners=g.screenOwners;
@@ -115,7 +146,10 @@ export function validateCurrentSourceUILocalization({q,source,pack,photos,region
   const occupied=[...regions,...q.rows.flatMap(x=>x.boxes)],valueCounts=new Map(),pageBounds=[0,0,q.width,q.height];
   for(const [i,v]of owners.entries()){
    const o=source.objects[i],b=v.sourceFrameBox,area=(b[2]-b[0])*(b[3]-b[1]);
-   if(!o||v.ownerXref!==o.xref||v.assetSHA!==o.rgbaSHA||v.rawAssetSHA!==o.rawAssetSHA||!same(b,photos[i])||!within(b,pageBounds)||!hex(v.sourceFrameRGBA)||!hex(v.afterFrameRGBA)||!hex(v.sourceNontextRGBA)||v.sourceNontextRGBA!==v.afterNontextRGBA||!Number.isSafeInteger(v.preservedPixelCount)||v.preservedPixelCount<=0||!Number.isSafeInteger(v.regionPixelCount)||v.regionPixelCount<0||v.preservedPixelCount+v.regionPixelCount!==area||occupied.some(a=>overlap(a,b)))return false;
+   if(o?.disposition==='exact-source-zero-alpha-raster-no-visible-owner'){
+    if(!reviewedInvisibleSourceRaster(source,o)||v.ownerXref!==o.xref||v.ownerOperatorIndex!==o.operatorIndex||v.assetSHA!==o.rgbaSHA||v.rawAssetSHA!==o.rawAssetSHA||!same(b,photos[i])||!within(b,pageBounds)||v.noVisiblePaint!==true||v.regionPixelCount!==0||v.preservedPixelCount!==0||rows.some(r=>r.ownerOperatorIndex===o.operatorIndex||r.ownerOperatorIndex===undefined&&r.ownerXref===o.xref))return false;continue;
+   }
+   if(!o||v.noVisiblePaint===true||v.ownerOperatorIndex!==undefined&&v.ownerOperatorIndex!==o.operatorIndex||v.ownerXref!==o.xref||v.assetSHA!==o.rgbaSHA||v.rawAssetSHA!==o.rawAssetSHA||!same(b,photos[i])||!within(b,pageBounds)||!hex(v.sourceFrameRGBA)||!hex(v.afterFrameRGBA)||!hex(v.sourceNontextRGBA)||v.sourceNontextRGBA!==v.afterNontextRGBA||!Number.isSafeInteger(v.preservedPixelCount)||v.preservedPixelCount<=0||!Number.isSafeInteger(v.regionPixelCount)||v.regionPixelCount<0||v.preservedPixelCount+v.regionPixelCount!==area||occupied.some(a=>overlap(a,b)))return false;
    // Mixed source pages may preserve actual photos, logos and physical
    // control pictograms verbatim. This branch cannot host any localized
    // label, and the complete original/after crop hash must be the *same*
@@ -127,12 +161,12 @@ export function validateCurrentSourceUILocalization({q,source,pack,photos,region
   }
   for(const [i,v]of rows.entries()){
    const o=source.objects.find(x=>x.xref===v.ownerXref&&x.rgbaSHA===v.ownerRGBA),owner=owners.find(x=>x.ownerXref===v.ownerXref);
-   if(!o||!owner||v.source!==q.image.lines[i]||v.target!==q.image.result[i]||v.source===v.target||!v.target?.trim()||!within(v.sourceAssetBox,[0,0,o.width,o.height])||!hex(v.sourceAssetCropSHA)||!hex(v.sourceCropSHA)||!hex(v.afterCropSHA)||v.sourceCropSHA===v.afterCropSHA||!Array.isArray(v.boxes)||v.boxes.length!==1||!within(v.boxes[0],owner.sourceFrameBox)||!within(v.inkBounds,v.boxes[0])||!Number.isSafeInteger(v.inkPixels)||v.inkPixels<=0||occupied.some(b=>overlap(b,v.boxes[0])))return false;
+   if(!o||!owner||v.ownerOperatorIndex!==undefined&&v.ownerOperatorIndex!==o.operatorIndex||v.source!==q.image.lines[i]||v.target!==q.image.result[i]||v.source===v.target||!v.target?.trim()||!within(v.sourceAssetBox,[0,0,o.width,o.height])||!hex(v.sourceAssetCropSHA)||!hex(v.sourceCropSHA)||!hex(v.afterCropSHA)||v.sourceCropSHA===v.afterCropSHA||!Array.isArray(v.boxes)||v.boxes.length!==1||!within(v.boxes[0],owner.sourceFrameBox)||!within(v.inkBounds,v.boxes[0])||!Number.isSafeInteger(v.inkPixels)||v.inkPixels<=0||occupied.some(b=>overlap(b,v.boxes[0])))return false;
    const f=owner.sourceFrameBox,dx=(f[2]-f[0])/o.width,dy=(f[3]-f[1])/o.height,b=v.boxes[0],a=v.sourceAssetBox,targetBox=[Math.round(f[0]+a[0]*dx),Math.round(f[1]+a[1]*dy),Math.round(f[0]+a[2]*dx),Math.round(f[1]+a[3]*dy)],area=(b[2]-b[0])*(b[3]-b[1]);
    if(!same(targetBox,b)||v.inkPixels>area)return false;
    valueCounts.set(o.xref,valueCounts.get(o.xref)+area);occupied.push(b);
   }
-  return owners.every(v=>valueCounts.get(v.ownerXref)===v.regionPixelCount);
+  return owners.every(v=>v.noVisiblePaint===true?v.regionPixelCount===0:valueCounts.get(v.ownerXref)===v.regionPixelCount);
  }catch{return false;}
 }
 
