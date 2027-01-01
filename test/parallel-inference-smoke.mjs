@@ -1,5 +1,6 @@
 import {anchorEngineCustody} from './anchor-engine-custody.mjs';
 import {readVetted} from './read-vetted-browser.mjs';
+import {modelPoolCapacity} from '../src/adaptive-model-pool.mjs';
 import assert from 'node:assert/strict';
 import {createReadStream} from 'node:fs';
 import {readFile} from 'node:fs/promises';
@@ -40,30 +41,30 @@ try{
     Object.defineProperty(navigator,'hardwareConcurrency',{value:cores});
     Object.defineProperty(navigator,'deviceMemory',{value:8});
     const Native=window.Worker;
-    window.audit=[];
+    window.audit=[];let ownerSequence=0;
     if(revoke)localStorage.setItem('paperflow.private-corrections.v1',JSON.stringify({
      schema:'paperflow-corrections-v1',items:[{scope:correctionScope,source:'Read the example concerning a Cranberry folder.',translation:'這是已經撤銷的舊修正。'}]
     }));
     window.Worker=function(path,options){
      if(!options?.name?.startsWith('offline-translation'))return new Native(path,options);
-     const name=options.name,aux=name.endsWith('-aux');
-     window.audit.push({name,type:'start'});
+     const name=options.name,aux=name.endsWith('-aux'),owner=++ownerSequence;
+     window.audit.push({name,owner,type:'start'});
      return {
       terminated:false,
       postMessage(data){
        if(data.type==='prepare'){setTimeout(()=>{if(!this.terminated)this.onmessage({data:{type:'result',id:data.id,value:true}});},0);return;}
        if(data.type!=='translate')return;
        const error=aux&&fail;
-       window.audit.push({name,type:'translate',text:data.text,error});
+       window.audit.push({name,owner,type:'translate',text:data.text,error});
        if(revoke&&!window.revisionProbe&&/contains a simple description/u.test(data.text)&&/Cranberry/iu.test(data.text)){
         window.revisionProbe={count:document.querySelector('#count').textContent};
         document.querySelector('#memory-clear').click();
        }
        // Simulate a genuine worker channel failure rather than a semantic
        // error result; only this unacknowledged owner may be retried.
-       setTimeout(()=>{if(!this.terminated){if(error)this.onerror?.({message:'Synthetic auxiliary transport failure'});else this.onmessage({data:{type:'result',id:data.id,value:'此文件夾中有一段中文說明。'}});}},2);
+       setTimeout(()=>{if(!this.terminated){if(error){window.audit.push({name,owner,type:'failure',text:data.text});this.onerror?.({message:'Synthetic auxiliary transport failure'});}else this.onmessage({data:{type:'result',id:data.id,value:'此文件夾中有一段中文說明。'}});}},2);
       },
-      terminate(){this.terminated=true;window.audit.push({name,type:'stop'});}
+      terminate(){this.terminated=true;window.audit.push({name,owner,type:'stop'});}
      };
     };
    },{fail,cores,revoke,correctionScope});
@@ -72,18 +73,33 @@ try{
    await p.locator('#file').setInputFiles({name:'synthetic-lane-evidence.pdf',mimeType:'application/pdf',buffer});
    await expect(p.locator('#count')).toHaveText('正文 8 / 8',{timeout:45000});
    await expect(p.locator('#save')).toBeEnabled();
+   // The final body count alone may be published just before the resource pool
+   // closes; observe actual worker lifetimes rather than a fixed lane count.
+   await expect.poll(()=>p.evaluate(()=>{const live=new Set();for(const e of window.audit){if(!e.name.endsWith('-aux'))continue;if(e.type==='start')live.add(e.owner);if(e.type==='stop')live.delete(e.owner);}return live.size;})).toBe(0);
    const a=await p.evaluate(()=>window.audit);
-   const aux=a.filter(x=>x.name.endsWith('-aux'));
-   assert.equal(aux.filter(x=>x.type==='start').length,cores>=4?1:0);
-   if(cores>=4){
-    assert.ok(aux.some(x=>x.type==='translate'));
-    assert.ok(aux.some(x=>x.type==='stop'));
+   const aux=a.filter(x=>x.name.endsWith('-aux')),active=new Set(),started=new Set(),failed=new Set();
+   const packedModelBytes=await p.evaluate(()=>{const seen=new Set();let total=0;for(const n of document.querySelectorAll('script[data-resource]')){const name=n.dataset.resource;if(!/\.onnx$/i.test(name??'')||seen.has(name))continue;seen.add(name);const declared=Number(n.dataset.resourceBytes);total+=Number.isFinite(declared)&&declared>0?declared:Math.ceil((n.textContent?.trim().length??0)*.75);}return total;});
+   const capacity=modelPoolCapacity({cores,memoryGiB:8,packedModelBytes});
+   let peak=0;
+   for(const e of aux){
+    if(e.type==='start'){assert.ok(!started.has(e.owner));started.add(e.owner);active.add(e.owner);peak=Math.max(peak,active.size);}
+    else if(e.type==='stop'){assert.ok(active.delete(e.owner),'each independently created auxiliary worker closes once');}
+    else if(e.type==='translate'){assert.ok(active.has(e.owner)&&!failed.has(e.owner),'only a live nonfailed lane may translate');}
+    else if(e.type==='failure'){assert.ok(active.has(e.owner)&&!failed.has(e.owner));failed.add(e.owner);}
+   }
+   assert.equal(active.size,0);assert.ok(peak<=capacity-1,'actual concurrent auxiliary count remains resource-admitted');
+   if(cores<4)assert.equal(started.size,0,'the low resource case stays serial');
+   else {
+    assert.ok(started.size>0&&aux.some(x=>x.type==='translate'),'known capable resource fixture exercises auxiliary work');
     if(fail){
-     const failure=aux.find(x=>x.error);
-     assert.ok(failure);
-     assert.equal(aux.filter(x=>x.type==='translate').length,1);
-     assert.ok(a.some(x=>x.name==='offline-translation'&&x.type==='translate'&&x.text===failure.text));
-    }
+     const failures=aux.filter(x=>x.type==='failure');assert.ok(failures.length);
+     for(const failure of failures){
+      assert.equal(aux.filter(x=>x.owner===failure.owner&&x.type==='translate').length,1,'a failed lane does not process further owners');
+      assert.equal(a.filter(x=>x.name==='offline-translation'&&x.type==='translate'&&x.text===failure.text).length,1,'each actually failed owner recovers once on primary');
+     }
+     assert.equal(aux.filter(x=>x.type==='translate').length,failures.length,'every auxiliary dispatch in the failing fixture is recovered');
+     const firstFailure=a.findIndex(x=>x.type==='failure');assert.ok(!a.slice(firstFailure+1).some(x=>x.name.endsWith('-aux')&&x.type==='start'),'failed auxiliary admission does not start more lanes');
+    }else assert.equal(failed.size,0);
    }
    const drafts=await p.locator('#results pre[data-side=translation]').allTextContents();
    if(revoke){
