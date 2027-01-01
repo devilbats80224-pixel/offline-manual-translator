@@ -78,8 +78,8 @@ export async function composeCurrentVisualDraftPdf({frames,sourceSHA,current,nat
   const heldOriginalPages=[],linkPlans=new Map(),sourceLinkRefusals=[];
   if(originalDoc)for(const [p,f] of byPage){
    if(f.sourceSHA!==sourceSHA||!exactDigest(f.originalPNGSHA)||!(f.originalPNG instanceof Uint8Array)||await H(f.originalPNG)!==f.originalPNGSHA||!exactDigest(f.pngSHA)||!(f.png instanceof Uint8Array)||await H(f.png)!==f.pngSHA||!live(f)){note('visual-source-frame-custody-held',p);return null;}
-   const sourcePage=originalDoc.getPage(p-1),plan=planVisualDraftSourceLinks({sourcePage,frame:f,current:()=>live(f)});
-   if(!plan){const count=sourcePage.node.Annots()?.size()??0;note('source-link-placement-unconfirmed',p,{sourceAnnotations:count});if(!allowOriginalLinkFallback||!count||!independentNativePageGraph(originalDoc,sourcePage)||!live(f))return null;
+   let linkReason=null;const sourcePage=originalDoc.getPage(p-1),plan=planVisualDraftSourceLinks({sourcePage,frame:f,current:()=>live(f),onHeld:reason=>{linkReason=reason;}});
+   if(!plan){const count=sourcePage.node.Annots()?.size()??0;note('source-link-placement-unconfirmed',p,{sourceAnnotations:count,...(linkReason?{linkReason}:{})});if(!allowOriginalLinkFallback||!count||!independentNativePageGraph(originalDoc,sourcePage)||!live(f))return null;
     heldOriginalPages.push(p);sourceLinkRefusals.push(Object.freeze({page:p,reason:'source-link-placement-unconfirmed',sourceAnnotations:count,originalSourceRetained:true}));
    }else{linkPlans.set(p,plan);if(plan.length)note('source-link-placement-verified',p,{sourceAnnotations:plan.length});}
   }
@@ -120,9 +120,12 @@ export async function composeCurrentVisualDraftPdf({frames,sourceSHA,current,nat
     selectableRows++;
    }
    if(commands.length){const ref=doc.context.register(doc.context.flateStream(ascii(commands.join(''))));page.node.addContentStream(ref);}
-   if(originalDoc){const links=copyVisualDraftSourceLinks({sourcePage:originalDoc.getPage(ordinal-1),targetPage:page,frame:f,current:()=>live(f),preparedPlan:linkPlans.get(ordinal)});if(!links){note('visual-source-link-copy-held',ordinal);return null;}sourceLinks.push(...links.map(x=>({page:ordinal,...x})));}
    if(!live(f)||await H(png)!==pngSHA||!live(f))return null;
   }
+  // All independent output pages now exist. Local destinations can bind to
+  // their corresponding new page references without copying a source page
+  // graph or any original text into a replaced visual page.
+  if(originalDoc)for(const [ordinal,f] of byPage){const links=copyVisualDraftSourceLinks({sourcePage:originalDoc.getPage(ordinal-1),targetPage:doc.getPage(ordinal-1),frame:f,current:()=>live(f),preparedPlan:linkPlans.get(ordinal)});if(!links){note('visual-source-link-copy-held',ordinal);return null;}sourceLinks.push(...links.map(x=>({page:ordinal,...x})));}
   const bytes=await doc.save({useObjectStreams:false});if(!live()||mixed&&await H(baseBytes)!==baseSHA||originalSource&&await H(originalBytes)!==sourceSHA||!live(null,true)||doc.getPageCount()!==baseCount)return null;
   return Object.freeze({bytes,visualDraft:true,saveVerified:false,selectableRows,pageCount:baseCount,sourceSHA,...(originalSource?{sourceLinkCount:sourceLinks.length,sourceLinks:Object.freeze(sourceLinks)}:{}),...((mixed||heldOriginalPages.length)?{mixedVisualDraft:nativePages.length>0,nativePages:Object.freeze(nativePages),visualPages:Object.freeze(visualPages)}:{}),...(heldOriginalPages.length?{partialVisualDraft:true,heldOriginalPages:Object.freeze(heldOriginalPages),sourceLinkRefusals:Object.freeze(sourceLinkRefusals)}:{})});
  }catch{note('visual-composition-exception');return null;}
