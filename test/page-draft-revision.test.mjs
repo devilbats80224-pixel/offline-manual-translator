@@ -69,3 +69,25 @@ test('actual bulk memory revocation invalidates the active page once even when d
  assert.equal(observedCommit,true);
  assert.match(nodes['memory-status'].textContent,/已移至本機回收區/u);
 });
+
+test('late catalogue facts are adopted at the next actual draft boundary, not midway through already resolved independent owners',async()=>{
+ const {refreshCatalogAtDraftBoundary}=await import('../src/page-draft-revision.mjs');
+ const ahead=new Map([[1,{revision:['known-source-terms'],drafts:[{text:'已核對'}]}],[2,{revision:['known-source-terms'],drafts:[{text:'另一頁'}]}]]);let current='known-source-terms',catalogue='late-confirmed-catalogue',reads=0;
+ const refresh=()=>{reads++;current=catalogue;};
+ assert.equal(refreshCatalogAtDraftBoundary(ahead,refresh),false);
+ const first=ahead.get(1);ahead.delete(1);
+ assert.equal(await verifiedPageDraft(first,()=>[current],()=>{throw Error('already verified owner must not retranslate');}),first);
+ assert.equal(refreshCatalogAtDraftBoundary(ahead,refresh),false);
+ const second=ahead.get(2);ahead.delete(2);
+ assert.equal(await verifiedPageDraft(second,()=>[current],()=>{throw Error('already verified owner must not retranslate');}),second);
+ assert.equal(reads,0);
+ assert.equal(refreshCatalogAtDraftBoundary(ahead,refresh),true);assert.equal(reads,1);assert.equal(current,catalogue);
+ const fresh=await verifiedPageDraft(first,()=>[current],async()=>({revision:[current],drafts:[{text:'新核對'}]}));assert.equal(fresh.drafts[0].text,'新核對');
+});
+
+test('true revision change reports only affected field labels, not private glossary or source text',async()=>{
+ const seen=[], before={revision:['private-a','catalog-a','reviewed',[],'scope','chamber'],drafts:[]},corrections=before.revision[3];
+ const live=()=>['private-b','catalog-b','reviewed',corrections,'scope','chamber'];
+ assert.equal(await verifiedPageDraft(before,live,async()=>before,f=>seen.push(f)),null);
+ assert.deepEqual(seen,[['glossary','catalogue'],['glossary','catalogue']]);assert.ok(!JSON.stringify(seen).includes('private'));
+});

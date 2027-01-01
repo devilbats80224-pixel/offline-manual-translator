@@ -105,7 +105,7 @@ import {createPublicSentenceFallback,createExplicitPublicSentenceFallback,isExpl
 import {conditionScreen,exactBrandOrder} from './whole-source-operational-screen.mjs';
 import {automaticMemoryKey,captureAutomaticMemberMemory,readAutomaticMemory,serializeAutomaticMemory,learnFinishedTranslations,learnNativeTypedOccurrenceTranslations,learnVerifiedContextualTranslations,getAutomaticTranslation,detectAutomaticMemoryScopeForDocument,automaticRenderingScope,captureAutomaticSourceGraph,automaticReuseSourceEligible,newAutomaticProposals,newAutomaticBatchProposals,offerAutomaticProposal,automaticMemoryStatus} from './automatic-translation-memory.mjs';
 import {cassetteFeedProcedureContext,readCassetteFeedLimit} from './procedure-zh.mjs';
-import {verifiedPageDraft} from './page-draft-revision.mjs';
+import {verifiedPageDraft,refreshCatalogAtDraftBoundary} from './page-draft-revision.mjs';
 import {knownFailedAnchorRetry} from './anchor-retry-proof.mjs';
 import {mixedVisualDraftPages,mixedVisualDraftReport,mixedNativeOutputIncompletePages,mixedFrameRetainsNativeReadings,currentOrdinarySaveRoute} from './mixed-visual-draft-route.mjs';
 import {clearPdfDirectPreview,getPdfDirectPreview,currentSettledFullPreviewInputs,currentSettledMountedFallback,noteSettledMountedPdfPreview,getPdfPreviewOutput,verifyBackgroundPdfPage,noteNativeNormalPreviewFrame,nativeNormalPreviewUpgradeNeeded,admitNativeNormalPreviewFrame,claimNativeBodyOnlyFigureUpgrade,claimProvisionalFigureUpgrade,noteMountedBodyFigureUpgrade,captureCurrentBodyOnlyPreview,retainNativeBodyOnlyFrameOnRefusal,noteMountedNativeGraphicFrame,retainNativeGraphicFrameOnRefusal,promotePdfPreview,pdfPreviewSaveReserved,reservePdfPreviewForSave,readCompletedNativePreviewFile,captureLazyVisualDraftHandoff,claimLazyVisualDraftHandoff,captureMountedGraphicVisualDraftForSave,capturePdfVisualDraftFrameForSave,captureBundledVisualDraftFrameForSave,captureOrdinaryMixedNativeReuse,collectVisualDraftFramesInOrder,beginBackgroundPdfVisualBatch,backgroundPdfVisualBatchCurrent,finishBackgroundPdfVisualBatch,cancelBackgroundPdfVisualPages,captureBackgroundPdfVisualPage,readBackgroundPdfVisualPage,deferPdfPreviewSelection,currentPdfPreviewRecognitionPage,subscribePdfPreviewRecognitionPriority,notePdfPreviewRecognitionDeferred,capturePdfPageRenderGeneration,hasCommittedPdfPreviewPage,staleOriginalPdfPreview,originalPdfPreviewDisposition} from './pdf-preview-scope.mjs';
@@ -6779,7 +6779,7 @@ async function translateJobs(selection=jobs,{focusPage=0,bodyFigurePrefetch=null
          signal,
         }):()=>{};
         try{
-        refreshDocumentCatalog(j);
+        refreshCatalogAtDraftBoundary(reusesAhead,()=>refreshDocumentCatalog(j));
         const terms=termsFor(j,stamp);
         const s=j.doc.sections[i],lines=[],texts=[],unresolved=[],hints=[],associationRows=[];let keptOriginal=0;
         const partial=j.pageReuse?.stamp===stamp&&j.pageReuse.catalog===catalogStamp(j.docConsumables)&&(!j.pageReuse.current||j.pageReuse.current())?j.pageReuse:null;
@@ -6898,14 +6898,14 @@ async function translateJobs(selection=jobs,{focusPage=0,bodyFigurePrefetch=null
         let evidence=reusesAhead.get(i);reusesAhead.delete(i);
         const speculative=evidence.guarded;
         if(speculative){
-          const liveRevision=()=>{refreshDocumentCatalog(j);return pageRevision();};
+          const liveRevision=()=>pageRevision();let changedFields=[];
           evidence=await verifiedPageDraft(evidence,liveRevision,async()=>{
             await computePageDrafts(i,1);
             const currentDraft=reusesAhead.get(i);reusesAhead.delete(i);
             return currentDraft;
-          });
+          },fields=>{changedFields=fields;});
           const currentRevision=liveRevision();
-          if(!evidence||evidence.revision.some((value,k)=>value!==currentRevision[k]))throw Error('查證資料在翻譯中更新，請繼續以套用最新詞庫');
+          if(!evidence||evidence.revision.some((value,k)=>value!==currentRevision[k])){const error=Error('查證資料在翻譯中更新，請繼續以套用最新詞庫');error.revisionFields=changedFields;throw error;}
           if(signal.aborted)throw new DOMException('已暫停','AbortError');
         }
         // Use the association receipt from the actual selected/recomputed
