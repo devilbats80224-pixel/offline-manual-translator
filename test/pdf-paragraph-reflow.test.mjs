@@ -13,8 +13,8 @@ test('fixed original row count fails; exact whole target fits dynamically at rea
  assert.ok(p);assert.ok(p.targetLineCount>p.sourceLineCount);assert.equal(p.lines.map(x=>x.text).join(''),target);assert.ok(p.size>=8);assert.equal(p.lines.filter(x=>x.text.includes('12 nm')).length,1);assert.equal(p.paintAuthority,false);
 });
 test('unproven vacancy and protected graphics never become target space',()=>{
- assert.equal(planAdaptivePdfParagraph(args),null);
- assert.equal(planAdaptivePdfParagraph({...args,isVacant:()=>true,protectedScopes:[[9,23,81,31]]}),null);
+ const owned=planAdaptivePdfParagraph(args);assert.ok(owned);assert.equal(owned.paintAuthority,false);assert.equal(owned.lines.map(x=>x.text).join(''),args.target);assert.ok(owned.targetScopes.every(q=>args.sourceScopes.some(r=>q[0]>=r[0]&&q[1]>=r[1]&&q[2]<=r[2]&&q[3]<=r[3])));
+ const protectedBand=[9,23,81,31],guarded=planAdaptivePdfParagraph({...args,isVacant:()=>true,protectedScopes:[protectedBand]});assert.ok(guarded);assert.ok(guarded.targetScopes.every(q=>q[0]>=protectedBand[2]||q[2]<=protectedBand[0]||q[1]>=protectedBand[3]||q[3]<=protectedBand[1]));assert.equal(guarded.paintAuthority,false);assert.equal(planAdaptivePdfParagraph({...args,isVacant:()=>true,protectedScopes:[[9,32,81,42]]}),null);
  assert.equal(planAdaptivePdfParagraph({...args,isVacant:()=>true,current:()=>false}),null);
 });
 test('authored bold span retains exact text, color, style and single run',()=>{
@@ -116,7 +116,7 @@ test('derive slight writing-direction expansion from actual neighbor geometry, n
  const p=planAdaptivePdfParagraph(options);assert.ok(p);assert.ok(p.size>=9.5&&p.size<=10);assert.equal(p.lines.map(l=>l.text).join(''),target);assert.ok(p.targetScopes.some(q=>q[1]<16||q[2]>60));assert.ok(p.targetScopes.every(q=>q[0]>=10&&q[3]<=42));
  const blocker=[61,10,100,50],guarded=planAdaptivePdfParagraph({...options,protectedScopes:[blocker]});
  if(guarded)assert.ok(guarded.targetScopes.every(q=>Math.min(q[2],blocker[2])<=Math.max(q[0],blocker[0])||Math.min(q[3],blocker[3])<=Math.max(q[1],blocker[1])));
- assert.equal(planAdaptivePdfParagraph({...options,isVacant:()=>false}),null);
+ const owned=planAdaptivePdfParagraph({...options,isVacant:()=>false});assert.ok(owned);assert.equal(owned.paintAuthority,false);assert.ok(owned.targetScopes.every(q=>options.sourceScopes.some(r=>q[0]>=r[0]&&q[1]>=r[1]&&q[2]<=r[2]&&q[3]<=r[3])));
 });
 test('derive actual exact shaded backdrop from independently removed owned pixels only',()=>{
  const w=12,h=12,point=(x,y)=>[x,y],color=[201,212,223,255],frame=()=>{const pixels=new Uint8ClampedArray(w*h*4);for(let i=0;i<pixels.length;i+=4)pixels.set(color,i);return {w,h,point,pixels};};
@@ -276,7 +276,7 @@ test('memoized exact styled font measurements preserve layout and search actual 
  const a=plan({...base,measure});const oldCount=count;count=0;const b=plan({...base,measure,memoizedMeasurement:true});assert.deepEqual(a,b);assert.ok(count<oldCount);
  const long={...base,target:'完整中文段落應該保留所有語意與數值格式並使用原位置可以安全使用的足夠空間完成翻譯而不影響圖片',sourceScopes:[[5,70,30,85]],protectedScopes:[[60,0,100,120]]};
  const c=plan({...long,measure,memoizedMeasurement:true,fullVacantOwnerArea:true});assert.ok(c);assert.equal(c.lines.map(x=>x.text).join(''),long.target);assert.ok(c.targetScopes.every(q=>q[2]<60));
- assert.equal(plan({...long,measure,fullVacantOwnerArea:true,isVacant:()=>false}),null);
+ const owned=plan({...long,measure,fullVacantOwnerArea:true,isVacant:()=>false});assert.ok(owned);assert.equal(owned.paintAuthority,false);assert.equal(owned.lines.map(x=>x.text).join(''),long.target);assert.ok(owned.targetScopes.every(q=>long.sourceScopes.some(r=>q[0]>=r[0]&&q[1]>=r[1]&&q[2]<=r[2]&&q[3]<=r[3])));
 });
 
 test('authentic clipped clean frame gets one exact occupancy plane, not repeated page scans; foreign/stale clip held',async()=>{

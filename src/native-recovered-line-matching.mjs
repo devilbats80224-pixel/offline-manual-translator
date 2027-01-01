@@ -1,3 +1,4 @@
+import {geometryFitSizes} from './geometry-fit-sizes.mjs';
 // Exact physical line membership for a bounded actual transcript, never paint authority.
 // An arbitrary per-line show count cannot describe fragmented PDF glyph operators.
 import {compileNativeMicroUnitIdentity} from './native-micro-unit-identity.mjs';
@@ -239,7 +240,7 @@ export async function collectIndependentCountedBomRows(group,planRow,current=()=
 export function fitIndependentCountedBomRows(rows,measure){
  if(!Array.isArray(rows)||!rows.length||typeof measure!=='function'||rows.some(r=>!Number.isFinite(r.b?.h)||!Array.isArray(r.texts)))return null;
  let best=null;
- for(let size=Math.min(...rows.map(r=>r.b.h));size>=8.4;size-=.2){
+ for(const size of geometryFitSizes(Math.min(...rows.map(r=>r.b.h)),{preferred:8.4,step:.2,absoluteGrid:false,coordinateExtent:Math.max(...rows.map(r=>Math.max(r.b.h,r.W||0,r.H||0)))})){
   const selected=[];
   for(const r of rows){const text=r.texts.find(t=>typeof t==='string'&&t.length>0&&measure(t,size,r));if(text)selected.push({row:r,text});}
   if(selected.length&&(best===null||selected.length>best.selected.length))best={size,selected};

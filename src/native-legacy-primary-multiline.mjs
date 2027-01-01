@@ -1,3 +1,4 @@
+import {geometryFitSizes} from './geometry-fit-sizes.mjs';
 // One complete, independently reviewed primary BODY reading. A portable
 // current native owner anchor binds the entire original multiline row.
 // Only exact scale-specific independently disjoint ink masks may leave the
@@ -148,14 +149,14 @@ function completeFlow(target,boxes,styles,createCanvas,literal=null,span=null){
  const atoms=pdfWrapAtoms(target,[literal,span].filter(Boolean));if(!atoms.length||atoms.join('')!==target)return null;let c;
  try{
   c=createCanvas(8,8);const g=c.getContext('2d');
-  for(const ratio of [1,.93,.86,.79,.72,.65]){let at=0;const lines=[];
-   for(const [i,b] of boxes.entries()){const size=b.h*ratio;if(size<8)break;const t=styles[i].traits;g.font=(t.italic?'italic ':'')+(t.bold?'bold ':'')+(size*4)+'px "PingFang TC","Microsoft JhengHei","Noto Sans CJK TC",sans-serif';let text='';
+  for(const ratio of geometryFitSizes(1,{preferred:.65,preferredCandidates:[.93,.86,.79,.72,.65],coordinateExtent:1})){let at=0;const lines=[];
+   for(const [i,b] of boxes.entries()){const size=b.h*ratio;if(!Number.isFinite(size)||size<=0)break;const t=styles[i].traits;g.font=(t.italic?'italic ':'')+(t.bold?'bold ':'')+(size*4)+'px "PingFang TC","Microsoft JhengHei","Noto Sans CJK TC",sans-serif';let text='';
     // Existing display painter has a measured two-pixel transparent margin
     // and the existing atomic carrier's fixed .75pt source-anchor inset.
     // Do not consume that margin when flowing the whole target.
     let end=at,best=at,bestText='';
     const measure=text=>{if(!span)return g.measureText(text).width;return emphasisSegments(text,span,styles[i]).reduce((sum,r)=>{g.font=(r.traits.bold?'bold ':'')+(size*4)+'px "PingFang TC","Microsoft JhengHei","Noto Sans CJK TC",sans-serif';return sum+g.measureText(r.text).width;},0);};
-    while(end<atoms.length&&measure(text+atoms[end])/4<=b.w-1.75){
+    while(end<atoms.length&&(()=>{const width=measure(text+atoms[end])/4;return Number.isFinite(width)&&width>0&&width<=b.w-1.75;})()){
      text+=atoms[end++];
      // Preserve every whitespace character. A layout boundary may move
      // to an earlier whole atom, but cannot trim or split a source role.

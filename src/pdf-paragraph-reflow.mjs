@@ -3,6 +3,7 @@ import {readAdaptiveTransparentTargetCoverage} from './pdf-native-display-replac
 // A fit is never a paint authorization. Preview and Save must reprove actual
 // strokes and source removal against independently rendered frames.
 import {pdfWrapAtoms} from './layout-report.mjs';
+import {geometryFitSizes} from './geometry-fit-sizes.mjs';
 import {boundedSourceSHA256} from './bounded-source-sha.mjs';
 import {readRecoveredAuthoredInkPolicy,recoveredAuthoredTargetRunsCurrent} from './pdf-adaptive-paragraph-style.mjs';
 import {reviewedFixedBytes,copyReviewedFixedBytes,equalReviewedFixedBytes} from './native-reviewed-fixed-bytes.mjs';
@@ -63,15 +64,14 @@ function recoveredWritingAreas(regions,sourceScopes,protectedScopes,page){
  return [...new Map(options.map(q=>[JSON.stringify(q),q])).values()];
 }
 export function planAdaptivePdfParagraph({target,sourceScopes,page,protectedScopes=[],area=null,
-  nominalSize,minSize=Math.max(5,Math.min(8,nominalSize*.85)),maxCharsPerLine=target?.length??3000,measure,styles=[],baseStyle,isVacant=()=>false,verifyVacancy=null,targetVacant=null,targetInkVacant=null,current=()=>false,memoizedMeasurement=false,fullVacantOwnerArea=false,authoredInkPolicy=null,ordinaryActualInkVacancy=false,ordinaryStartTop=null}={}){
+  nominalSize,minSize=Math.min(8,nominalSize*.85),measure,styles=[],baseStyle,isVacant=()=>false,verifyVacancy=null,targetVacant=null,targetInkVacant=null,current=()=>false,memoizedMeasurement=false,fullVacantOwnerArea=false,authoredInkPolicy=null,ordinaryActualInkVacancy=false,ordinaryStartTop=null}={}){
  try{
-  if(typeof target!=='string'||target.length<1||target.length>3000||target.trim()!==target||
+  if(typeof target!=='string'||target.length<1||target.trim()!==target||
    /[\r\n\u2028\u2029]/u.test(target)||!rect(page)||!Array.isArray(sourceScopes)||
-   !sourceScopes.length||sourceScopes.length>24||sourceScopes.some(q=>!rect(q)||!inside(q,page))||
+   !sourceScopes.length||sourceScopes.some(q=>!rect(q)||!inside(q,page))||
    !Array.isArray(protectedScopes)||protectedScopes.some(q=>!rect(q))||
    sourceScopes.some(q=>protectedScopes.some(p=>overlap(q,p)))||
-   !finite(nominalSize)||!finite(minSize)||minSize<5||nominalSize<minSize||nominalSize>72||
-   !Number.isSafeInteger(maxCharsPerLine)||maxCharsPerLine<1||maxCharsPerLine>3000||typeof measure!=='function'||typeof isVacant!=='function'||verifyVacancy!==null&&typeof verifyVacancy!=='function'||targetVacant!==null&&typeof targetVacant!=='function'||targetInkVacant!==null&&typeof targetInkVacant!=='function'||typeof current!=='function'||current()!==true)return null;
+   !finite(nominalSize)||nominalSize<=0||typeof measure!=='function'||typeof isVacant!=='function'||verifyVacancy!==null&&typeof verifyVacancy!=='function'||targetVacant!==null&&typeof targetVacant!=='function'||targetInkVacant!==null&&typeof targetInkVacant!=='function'||typeof current!=='function'||current()!==true)return null;
   const authored=authoredInkPolicy?readRecoveredAuthoredInkPolicy(authoredInkPolicy,target):null;if(authoredInkPolicy&&!authored)return null;
   const base=union(sourceScopes),bounds=area??base;
   if(!rect(bounds)||!inside(base,bounds)||!inside(bounds,page))return null;
@@ -109,8 +109,7 @@ export function planAdaptivePdfParagraph({target,sourceScopes,page,protectedScop
   };
   // Original size first; then tighter leading; then quarter-point reduction.
   // Width/height are independent of the original number of rows.
-  const sizes=[nominalSize];for(let v=Math.floor(nominalSize*4-1e-6)/4;v>=minSize;v-=.25)if(v<nominalSize)sizes.push(v);
-  if(sizes.at(-1)>minSize)sizes.push(minSize);
+  const sizes=geometryFitSizes(nominalSize,{preferred:minSize,coordinateExtent:Math.max(...page.map(Math.abs))});
   for(const size of sizes){
    for(const region of (()=>{const regions=area?[base,...(JSON.stringify(base)!==JSON.stringify(area)?[area]:[])]:candidateWritingAreas(base,page,protectedScopes,nominalSize,fullVacantOwnerArea);
    // A genuinely authenticated single authored-literal owner can use the
@@ -123,13 +122,13 @@ export function planAdaptivePdfParagraph({target,sourceScopes,page,protectedScop
    }
    return authored?recoveredWritingAreas(regions,sourceScopes,protectedScopes,page):regions;})())for(const leading of [1.35,1.2,1.1]){
     let at=0,top=ordinaryActualInkVacancy&&finite(ordinaryStartTop)?Math.min(region[3]-.75,ordinaryStartTop):region[3]-.75;const lines=[];
-    while(at<atoms.length&&lines.length<96){
+    while(at<atoms.length){
      if(current()!==true)return null;
      let best=null;const ordinaryCandidates=[];
      for(let end=at+1;end<=atoms.length;end++){
-      if(offsets[end]-offsets[at]>maxCharsPerLine)break;const m=fit(at,end,size);if(!m)return null;if(m.width>region[2]-region[0]-1.5)break;
+      const m=fit(at,end,size);if(!m)return null;if(m.width>region[2]-region[0]-1.5)break;
       if(end!==atoms.length&&(opening.test(m.text)||closing.test(atoms[end])||/^\s/u.test(atoms[end])))continue;
-      if(!m.text.trim())continue;
+      if(!m.text.trim()||!(m.width>0)||!(m.ascent+m.descent>0))continue;
       best={...m,next:end};if(ordinaryActualInkVacancy&&targetInkVacant)ordinaryCandidates.push(best);
      }
      if(!best)break;
