@@ -7631,7 +7631,7 @@ async function translateImages(j,prefetch=null,{focusPage=0,focusBody=null,bodyI
          const fresh=sourceLabels.map((x,ordinal)=>({x,ordinal,source:x.text,area:x.lowConfidenceSourceObservation===true||x.readingOnly||!Array.isArray(x.box)||!Array.isArray(x.figure)?'figure-uncertain':'figure'})).filter(r=>!known(r.x));
          if(!vectorCurrent())throw Error('圖中文字辨識來源已變動，請重新辨識。');
          const ownerWindow=chooseMozillaOwnerWindow({cores:navigator.hardwareConcurrency,memory:navigator.deviceMemory,mobile:matchMedia('(pointer: coarse)').matches});
-         const batch=createMozillaPageBatch(async rows=>{updateBodyProgress('model-engine',first+1);const engine=await ensureEngine();if(!vectorCurrent())throw new DOMException('已暫停','AbortError');return dispatchDocumentModel(()=>{if(!vectorCurrent())throw new DOMException('已暫停','AbortError');return engine.translateBatch(rows,{signal,width:ownerWindow});},signal);},{signal,current:vectorCurrent,width:ownerWindow});
+         const batch=createMozillaPageBatch(async rows=>{const engine=await ensureEngine();if(!vectorCurrent())throw new DOMException('已暫停','AbortError');return dispatchDocumentModel(()=>{if(!vectorCurrent())throw new DOMException('已暫停','AbortError');return engine.translateBatch(rows,{signal,width:ownerWindow});},signal);},{signal,current:vectorCurrent,width:ownerWindow});
          try{
           const prepared=await runOrderedMozillaOwners(fresh,async r=>{
            const same=()=>ownerCurrent()&&sourceLabels[r.ordinal]===r.x&&r.x.text===r.source;

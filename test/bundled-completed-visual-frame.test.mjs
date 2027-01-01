@@ -70,7 +70,7 @@ test('sparse legacy fixture remains reading only; unique v2 source/target/geomet
  const real=await readBundledCompletedVisualFrame(prior,page,{current:()=>true});
  assert.ok(real?.current(),'actual Fo08 p2 remains independently readable');assert.equal(H(real.before),actual.beforeSHA);assert.equal(H(real.after),actual.afterSHA);assert.notEqual(real.afterSHA,record.afterSHA);
  assert.equal(real.paintAuthority,false);assert.equal(real.saveAuthority,false);
- assert.throws(()=>bindFixture([...fixtureFrames,actual,record]),/unique frame edition\/page\/role/u,'a synthetic duplicate cannot replace a real accepted page');
+ assert.throws(()=>bindFixture([...fixtureFrames,actual,record]),/unique source frame edition\/page\/role/u,'a synthetic duplicate cannot replace a real accepted page');
  const bound=bindFixture([...fixtureFrames,record],'a'.repeat(64));
  assert.deepEqual(bound.frames.slice(0,-1),fixtureFrames.map(f=>({...f,recipe:'a'.repeat(64)})));
  assert.deepEqual(bound.frames.at(-1),{...record,recipe:'a'.repeat(64)});
