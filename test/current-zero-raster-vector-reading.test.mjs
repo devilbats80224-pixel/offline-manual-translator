@@ -96,3 +96,25 @@ test('actual TEOS page 5 has only native clipping, outline frame and an authored
   const stale={...section,units:section.units.map(u=>({...u}))};stale.units[0].orig+=' stale';stale.units[0].text=stale.units[0].orig;sections[4]=stale;assert.equal(proof.current(),false);assert.equal(readReviewedZeroRasterVectorDisposition(doc,5,{bytes:p.rawBytes}),null);
  }finally{await task.destroy();}
 });
+
+test('current original numbered RIT and TEOS vector pages rebind existing zero-raster proof without replaying an old frame',{skip:!process.env.RETAINED_SEVENTH_FIXTURES},async()=>{
+ const {readFile}=await import('node:fs/promises'),{createHash}=await import('node:crypto'),{getDocument,VerbosityLevel}=await import('pdfjs-dist/legacy/build/pdf.mjs'),{extractNativePdfPageText}=await import('../src/native-page-text.mjs');
+ const {captureCurrentAuthoredOutlineSource}=await import('../src/exact-authored-tail-variant.mjs');
+ for(const [id,pages] of [['rit-asml',[3,6,7,8,9,10]],['amat-p5000-rit-teos',[1,6]]]){
+  const p=packs.find(q=>q.id===id),bytes=new Uint8Array(await readFile(process.env.RETAINED_SEVENTH_FIXTURES+'/'+id+'.pdf'));assert.equal(createHash('sha256').update(bytes).digest('hex'),p.rawSHA);
+  const task=getDocument({data:bytes,disableFontFace:false,useSystemFonts:true,fontExtraProperties:true,verbosity:VerbosityLevel.ERRORS});
+  try{
+   const pdf=await task.promise,sections=Array.from({length:p.pages},()=>({})),inventories=new Map(),doc={fileDigest:p.rawSHA,sections,graphicInventoryAt:n=>inventories.get(n)};
+   for(const page of pages){
+    const e=records.entries.find(r=>r.id===id&&r.page===page),pg=await pdf.getPage(page),raw=await pg.getTextContent(),view=pg.getViewport({scale:1}),annotations=await pg.getAnnotations({intent:'any'}),list=await pg.getOperatorList(),{section}=await extractNativePdfPageText({pg,raw,view,p:page,OPS});
+    const inventory=sourceGraphicInventory(list,OPS,[],[],annotations.length,{items:raw.items,viewBox:view.viewBox,rotation:view.rotation,annotations});
+    sections[page-1]=section;inventories.set(page,inventory);
+    const outline=captureCurrentAuthoredOutlineSource({edition:p.rawSHA,page,section});assert.ok(outline?.current(),id+':'+page+' original outline ownership');assert.equal(outline.oldSourceSHA,e.nativeSourceRowsSHA);assert.equal(outline.currentSourceSHA,e.recoveredOutlineSourceSHA);
+    const proof=readReviewedZeroRasterVectorDisposition(doc,page,{bytes:p.rawBytes});assert.ok(proof?.current(),id+':'+page+' current vector source');assert.equal(proof.paintAuthority,false);assert.equal(proof.saveAuthority,false);
+    const corrected=clearReviewedZeroRasterVectorImageReview(p.images[page-1],proof);assert.equal(corrected?.imageReview.graphicSourceUnknown,0);
+    const foreign={...p.images[page-1],imageReview:{...p.images[page-1].imageReview,labels:1}};assert.equal(clearReviewedZeroRasterVectorImageReview(foreign,proof),null);
+    const u=section.units[0],o=u.orig,t=u.text;u.orig=u.text=o+' altered';assert.equal(proof.current(),false);u.orig=o;u.text=t;assert.equal(proof.current(),false,'rejected source proof cannot revive');
+   }
+  }finally{await task.destroy();}
+ }
+});

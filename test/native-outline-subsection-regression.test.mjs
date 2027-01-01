@@ -15,3 +15,18 @@ test('exact corpus thirteen RIT/TEOS page variants cover 25 original outline mem
  const {default:packs}=await import('../src/public-draft-result-pack.json',{with:{type:'json'}}),{default:pins}=await import('../src/exact-authored-rit-outline-source-pins.json',{with:{type:'json'}}),{readExactAuthoredTailVariant}=await import('../src/exact-authored-tail-variant.mjs');
  assert.equal(pins.length,13);assert.equal(pins.reduce((n,x)=>n+x.members.length,0),25);for(const pin of pins){const p=packs.find(x=>x.rawSHA===pin.edition);const v=readExactAuthoredTailVariant(p,pin.page);assert.ok(v);assert.equal(v.section.units.length,p.nativeSkeleton[pin.page-1].units.length);for(const m of pin.members){assert.equal(v.body.lines[m.ordinal],m.source);assert.equal(v.body.result[m.ordinal],m.target);}const changed=structuredClone(p);changed.nativeSkeleton[pin.page-1].units[0].orig+=' changed';assert.equal(readExactAuthoredTailVariant(changed,pin.page),null);}
 });
+
+test('previously reviewed vector-only pages retain the independently recovered native outline owner proof',async()=>{
+ const {default:records}=await import('../src/current-zero-raster-vector-reading.json',{with:{type:'json'}}),{default:pins}=await import('../src/exact-authored-rit-outline-source-pins.json',{with:{type:'json'}}),{default:packs}=await import('../src/public-draft-result-pack.json',{with:{type:'json'}}),{boundedSourceSHA256:hash}=await import('../src/bounded-source-sha.mjs'),{readExactAuthoredTailVariant,captureCurrentAuthoredOutlineSource}=await import('../src/exact-authored-tail-variant.mjs');
+ const pages=[];
+ for(const pin of pins){
+  const e=records.entries.find(e=>e.edition===pin.edition&&e.page===pin.page&&e.disposition==='native-underline-rule-frame-clip-only');if(!e)continue;
+  const p=packs.find(x=>x.rawSHA===pin.edition),variant=readExactAuthoredTailVariant(p,pin.page);
+  assert.equal(e.nativeSourceRowsSHA,pin.oldSource);
+  assert.equal(hash(JSON.stringify(variant.section.units.map(u=>u.orig))),pin.currentSource);
+  assert.equal(e.recoveredOutlineSourceSHA,pin.currentSource,e.id+':'+e.page+' actual recovered outline source must not trigger stale graphic hold');
+  assert.equal(captureCurrentAuthoredOutlineSource({edition:e.edition,page:e.page,section:variant.section}),null,'historical source strings alone are not a private live source proof');
+  pages.push(e.id+':'+e.page);
+ }
+ assert.deepEqual(pages,['rit-asml:3','rit-asml:6','rit-asml:7','rit-asml:8','rit-asml:9','rit-asml:10','amat-p5000-rit-teos:1','amat-p5000-rit-teos:5','amat-p5000-rit-teos:6']);
+});
