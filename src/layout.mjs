@@ -197,7 +197,7 @@ function group(rows,label,N){
 }
 const latin=t=>/[A-Za-z]/u.test(t);
 const mime='application/vnd.openxmlformats-officedocument.';
-function office(buffer,type,legacyXls=null){
+function office(buffer,type,legacyXls=null,legacyDoc=null){
   const ar=zip(buffer), updates=new Map(), chunks=[], source=createOfficeSourceAdapter(type), shared=[], protectedShared=new Set();
   const rules=type==='docx'?/^word\/(document|header\d+|footer\d+|footnotes|endnotes)\.xml$/u:/^xl\/(sharedStrings|worksheets\/[^/]+)\.xml$/u;
   const required=type==='docx'?'word/document.xml':'xl/workbook.xml';
@@ -212,7 +212,8 @@ function office(buffer,type,legacyXls=null){
         const simpleRun=r=>r?.localName==='r'&&Array.from(r.children).every(n=>['rPr','t'].includes(n.localName));
         const simple=Array.from(p.children).every(r=>r.localName==='pPr'||simpleRun(r))&&ts.every(t=>t.parentElement?.localName==='r'&&t.parentElement.parentElement===p);
         const styleKey=t=>{const props=childs(t.parentElement,'rPr')[0];return props?new XMLSerializer().serializeToString(props):'';};
-        if(simple){const u=source.register(name,p,ts,{replaceable:true,styleKey});if(u)items.push(u);continue;}
+        if(simple){const u=source.register(name,p,ts,{replaceable:true,styleKey});const nativeEditable=legacyDoc?.paragraph(name,p.closest('tc')?'cell':'paragraph',ts.map(t=>t.textContent).join(''),u);if(u){if(nativeEditable===false)source.protect(u);items.push(u);}continue;}
+        legacyDoc?.unsupported();
         // Structured inline boundaries get independent native owners. Do not
         // append later runs ahead of a hyperlink or move a role across fields.
         const groups=new Map();for(const t of ts){let owner=t;while(owner.parentElement&&owner.parentElement!==p)owner=owner.parentElement;if(!p.contains(owner)||owner===p)continue;(groups.get(owner)??(groups.set(owner,[]),groups.get(owner))).push(t);}
@@ -260,7 +261,7 @@ function office(buffer,type,legacyXls=null){
       const layout=chunks.flatMap(s=>s.units.flatMap((u,i)=>u.officePlacement==='held-style-or-protected'?[{location:s.label+' · 文字 '+(i+1),state:'office-style-placement-held'}]:u.reflow?[{location:s.label+' · 文字 '+(i+1),state:'office-reflow-risk',...u.reflow}]:[]));
       return {blob:new Blob([zipSync(output,{level:6})],{type:mime+(type==='docx'?'wordprocessingml.document':'spreadsheetml.sheet')}),layout};
     }
-  },legacyXls?doc=>legacyXls.finalize(doc):null);
+  },legacyXls?doc=>legacyXls.finalize(doc):legacyDoc?doc=>legacyDoc.finalize(doc):null);
 }
 function presentation(buffer){
  const ar=zip(buffer), changes=new Map(), sections=[], source=createOfficeSourceAdapter('pptx');
@@ -6348,7 +6349,7 @@ export async function openLayout(file,progress,{allowOcr=false,identify=false,re
     .then(v=>Array.from(new Uint8Array(v),x=>x.toString(16).padStart(2,'0')).join('')).catch(()=>null):null);
   if(type==='pdf'&&(!strFromU8(new Uint8Array(bytes).slice(0,8)).startsWith('%PDF-')))throw Error('不是可辨識的 PDF。');
   const lazySkeleton=type==='pdf'&&lazyDraftToken&&digest?await readBundledNativeSkeleton(lazyDraftToken,{sha:await digest,bytes:sourceByteLength,recipe:document.querySelector('meta[name="paperflow-build"]')?.content}):null;
-  const d=type==='pdf'?await pdf(bytes,progress,allowOcr,identify,digest,reviewedNativeReplacement,nativeReplacementProducer,nativeHostPreview,uploadIdentity?.token??null,lazySkeleton,initialPage,maxPagePreparationWidth):type==='pptx'?presentation(bytes):['txt','log'].includes(type)?plainTextLayout(bytes):['csv','tsv'].includes(type)?delimitedLayout(bytes,type):['odt','ods','odp'].includes(type)?odfLayout(bytes,type,{zip,xml}):['md','markdown'].includes(type)?markdownLayout(bytes,type):['htm','html'].includes(type)?htmlLayout(bytes,type):type==='rtf'?rtfLayout(bytes):legacyOfficeOutputExtension(type)?await openLegacyLayout(bytes,type,{sourceDigest:digest,openModern:(data,modern,legacyXls)=>modern==='pptx'?presentation(data):office(data,modern,legacyXls)}):imageDocumentTypes.includes(type)?await imageDocumentLayout(bytes,type,{allowOcr,progress}):type==='epub'?epubDocumentLayout(bytes,{readZip:zip}):office(bytes,type);
+  const d=type==='pdf'?await pdf(bytes,progress,allowOcr,identify,digest,reviewedNativeReplacement,nativeReplacementProducer,nativeHostPreview,uploadIdentity?.token??null,lazySkeleton,initialPage,maxPagePreparationWidth):type==='pptx'?presentation(bytes):['txt','log'].includes(type)?plainTextLayout(bytes):['csv','tsv'].includes(type)?delimitedLayout(bytes,type):['odt','ods','odp'].includes(type)?odfLayout(bytes,type,{zip,xml}):['md','markdown'].includes(type)?markdownLayout(bytes,type):['htm','html'].includes(type)?htmlLayout(bytes,type):type==='rtf'?rtfLayout(bytes):legacyOfficeOutputExtension(type)?await openLegacyLayout(bytes,type,{sourceDigest:digest,openModern:(data,modern,legacyXls,legacyDoc)=>modern==='pptx'?presentation(data):office(data,modern,legacyXls,legacyDoc)}):imageDocumentTypes.includes(type)?await imageDocumentLayout(bytes,type,{allowOcr,progress}):type==='epub'?epubDocumentLayout(bytes,{readZip:zip}):office(bytes,type);
   if(!nativeOriginalReadable(d)&&!['local-structured','image-document','epub-document'].includes(d.previewKind)&&(d.sections.length===0||(!d.sections.some(s=>s.units.length)&&!(allowOcr&&(d.scannedPages?.length||d.graphicOcrSource===true))))){if(type==='pdf')await d.closeComparison?.();throw Error('沒有可翻譯的文字。');}
   if(digest)d.fileDigest=await digest;
   if(type==='pdf'){

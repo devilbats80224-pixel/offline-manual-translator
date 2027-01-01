@@ -5,6 +5,8 @@ import {readFile} from 'node:fs/promises';
 import {once} from 'node:events';
 import {createHash} from 'node:crypto';
 import {createNativeXlsSource} from '../src/legacy-xls-native.mjs';
+import {createNativeDocSource} from '../src/legacy-doc-native.mjs';
+import {createNativeDocFixtures} from './fixtures/legacy-office/native-doc-fixtures.mjs';
 import {createNativePptSource} from '../src/legacy-ppt-native.mjs';
 import CFB from '../src/vendor/cfb-legacy-office/index.mjs';
 import {createNativePptFixtures} from './fixtures/legacy-office/native-ppt-fixtures.mjs';
@@ -56,13 +58,20 @@ fixtures.push({type:'xls',mime:'application/vnd.ms-excel',buffer:Buffer.from(leg
  const actual=createNativeXlsSource(bytes);assert.deepEqual(actual.sheets,legacyNative.sheets);assert.deepEqual(actual.cells,[{sheet:'Sheet1',ref:'A1',xf:15,text:'晶圓'}]);
  const z=unzipSync(convertLegacyToOoxml(bytes,'xls')),xml=strFromU8(z['xl/worksheets/sheet1.xml']);assert.match(xml,/>晶圓</u);assert.doesNotMatch(xml,/>Wafer</u);assert.ok(z['xl/worksheets/sheet2.xml']&&z['xl/worksheets/sheet3.xml']);
 }});
+const authoredDoc=createNativeDocFixtures(await readFile(new URL('./fixtures/legacy-office/word97-simple-table.doc',import.meta.url)));
+fixtures.push({type:'doc',mime:'application/msword',buffer:authoredDoc.plain,verify(bytes){
+ assert.equal(bytes.subarray(0,8).toString('hex'),'d0cf11e0a1b11ae1');
+ const original=createNativeDocSource(authoredDoc.plain),actual=createNativeDocSource(bytes);assert.deepEqual(actual.owners.map(o=>[o.role,o.text]),original.owners.map(o=>[o.role,o.index===0?'晶圓':o.index===7?'腔室':o.text]));
+ const xml=strFromU8(unzipSync(convertLegacyToOoxml(bytes,'doc'))['word/document.xml']);assert.match(xml,/>晶圓</u);assert.match(xml,/>腔室</u);assert.doesNotMatch(xml,/>Wafer<|>Chamber</u);assert.equal((xml.match(/<w:tr>/gu)??[]).length,2);assert.equal((xml.match(/<w:tc>/gu)??[]).length,6);
+ const src=CFB.read(authoredDoc.plain,{type:'array'}),out=CFB.read(bytes,{type:'array'}),paths=q=>q.FullPaths.filter((p,i)=>q.FileIndex[i].type===2).sort();assert.deepEqual(paths(out),paths(src));for(const path of paths(src).filter(x=>!x.endsWith('/WordDocument')&&!x.endsWith('/1Table')))assert.deepEqual([...CFB.find(out,path).content],[...CFB.find(src,path).content]);
+}});
 const authoredPpt=createNativePptFixtures(await readFile(new URL('./fixtures/legacy-office/basic.ppt',import.meta.url))),nativePpt=authoredPpt.plain;
 fixtures.push({type:'ppt',mime:'application/vnd.ms-powerpoint',buffer:nativePpt.bytes,verify(bytes){
  assert.equal(bytes.subarray(0,8).toString('hex'),'d0cf11e0a1b11ae1');
  const original=createNativePptSource(nativePpt.bytes),output=createNativePptSource(bytes);assert.deepEqual(output.slides.map(s=>s.id),[256,257]);const expected=structuredClone(original.slides);expected[0].texts[0].source='晶圓';expected[1].texts[0].source='腔室';assert.deepEqual(output.slides,expected);
  const a=CFB.read(nativePpt.bytes,{type:'array'}),b=CFB.read(bytes,{type:'array'}),paths=q=>q.FullPaths.filter((p,i)=>q.FileIndex[i].type===2).sort();assert.deepEqual(paths(b),paths(a));for(const path of paths(a)){const src=Buffer.from(CFB.find(a,path).content),out=Buffer.from(CFB.find(b,path).content);if(path.endsWith('/PowerPoint Document'))assert.deepEqual(out.subarray(0,src.length),src);else if(path.endsWith('/Current User')){assert.deepEqual(out.subarray(0,16),src.subarray(0,16));assert.deepEqual(out.subarray(20),src.subarray(20));}else assert.deepEqual(out,src);}
 }});
-if(['xls-only','ppt-only'].includes(process.argv[3])){const type=process.argv[3].slice(0,-5),only=fixtures.filter(f=>f.type===type);assert.equal(only.length,1);fixtures.splice(0,fixtures.length,...only);}
+if(['xls-only','ppt-only','doc-only'].includes(process.argv[3])){const type=process.argv[3].slice(0,-5),only=fixtures.filter(f=>f.type===type);assert.equal(only.length,1);fixtures.splice(0,fixtures.length,...only);}
 const serve=createServer((q,r)=>{
  if(q.url!=='/'||q.method!=='GET')return r.writeHead(404).end();
  r.writeHead(200,{'content-type':'text/html;charset=utf-8'});createReadStream(process.env.PAPERFLOW_TEST_HTML??'dist/維修手冊_離線翻譯.html').pipe(r);
@@ -76,9 +85,9 @@ try{
  await context.route(/^https?:/u,r=>r.request().isNavigationRequest()&&r.request().url()===origin?r.continue():(outward.push(new URL(r.request().url()).origin),r.abort()));
  await context.addInitScript(()=>{
   Object.defineProperty(navigator,'onLine',{get:()=>false,configurable:true});
-  const state=window.__nativeDocumentWork={translate:0,sourceReads:0,odfParses:0,xlsParses:0};
+  const state=window.__nativeDocumentWork={translate:0,sourceReads:0,odfParses:0,xlsParses:0,docParses:0};
   const ab=Blob.prototype.arrayBuffer;Blob.prototype.arrayBuffer=function(...args){if(this instanceof File&&this.name.startsWith('synthetic-native.'))state.sourceReads++;return ab.apply(this,args);};
-  const parse=DOMParser.prototype.parseFromString;DOMParser.prototype.parseFromString=function(s,type){if(type==='application/xml'&&typeof s==='string'&&s.includes('urn:oasis:names:tc:opendocument:xmlns:office:1.0'))state.odfParses++;if(type==='application/xml'&&typeof s==='string'&&s.includes('http://schemas.openxmlformats.org/spreadsheetml/2006/main'))state.xlsParses++;return parse.call(this,s,type);};
+  const parse=DOMParser.prototype.parseFromString;DOMParser.prototype.parseFromString=function(s,type){if(type==='application/xml'&&typeof s==='string'&&s.includes('urn:oasis:names:tc:opendocument:xmlns:office:1.0'))state.odfParses++;if(type==='application/xml'&&typeof s==='string'&&s.includes('http://schemas.openxmlformats.org/spreadsheetml/2006/main'))state.xlsParses++;if(type==='application/xml'&&typeof s==='string'&&s.includes('http://schemas.openxmlformats.org/wordprocessingml/2006/main'))state.docParses++;return parse.call(this,s,type);};
   // Model boot only is isolated, as in the existing exact TXT fixture.
   // A translation request is recorded and rejected; actual built-in Wafer
   // relationship must provide the target. No test-controlled target output.
@@ -105,6 +114,7 @@ try{
   if(['odt','odp'].includes(f.type)){assert.equal(await before.locator('img').count(),1);assert.equal(await after.locator('img').count(),1);}
   if(['ods','csv','tsv','xls'].includes(f.type)){assert.ok(await before.locator('table').count()>0);assert.ok(await after.locator('table').count()>0);}
   if(f.type==='md'||f.type==='html'){assert.ok(await after.locator('h1,h2,h3').count()>0);}
+  if(f.type==='doc'){assert.equal(await before.locator('table td').count(),6);assert.equal(await after.locator('table td').count(),6);assert.match(sourceText,/Chamber/u);assert.match(targetText,/腔室/u);}
   if(f.type==='ppt'){assert.equal(await before.locator('.office-preview-slide').count(),2);assert.equal(await after.locator('.office-preview-slide-shape').count(),4);assert.match(sourceText,/Chamber/u);assert.match(targetText,/腔室/u);assert.ok(nativePpt.notes.every(n=>sourceText.includes(n)&&targetText.includes(n)));}
   stage='save-current-preview';const prior=await p.evaluate(()=>({...window.__nativeDocumentWork}));
   await expect(p.locator('#save')).toBeEnabled({timeout:15000});
@@ -117,6 +127,14 @@ try{
   }finally{await download.delete();}
   await p.locator('#office-compare-close').click();
   console.log(JSON.stringify({profile,format:f.type,sourcePreview:true,targetPreview:true,sameFormatDownload:true,sourceRereads:0,sourceReparses:0,translationCallsAtSave:0}));
+ }
+ if(fixtures.some(f=>f.type==='doc')){
+  which='doc-held';stage='held-native-doc-source';await input.setInputFiles([{name:'held-native.doc',mimeType:'application/msword',buffer:authoredDoc.held}]);
+  await p.waitForFunction(()=>{const x=[...document.querySelectorAll('#queue .doc-tab')].find(x=>x.textContent.startsWith('held-native.doc'));return x&&(x.dataset.processing==='error'||['ready','held'].includes(x.dataset.stage)&&['ready','body-held','source-held'].includes(x.dataset.processing)&&document.querySelector('#stop').disabled);},undefined,{timeout:90000});
+  const tab=p.locator('.doc-tab').filter({hasText:'held-native.doc'});assert.notEqual(await tab.getAttribute('data-processing'),'error');await tab.click();await expect(compare).toBeEnabled();await compare.click();await panel.waitFor({state:'visible'});
+  if(profile!=='desktop'){await p.locator('#office-compare-target').click();await expect(after).toBeVisible();}
+  const q=JSON.parse(await panel.getAttribute('data-receipt'));assert.ok(q.translatedVisible>=1);assert.equal(await before.locator('table td').count(),6);assert.equal(await after.locator('table td').count(),6);assert.match(await after.textContent(),/腔室/u);assert.match(await after.textContent(),/Wafer/u);assert.match(await after.textContent(),/晶圓/u);await expect(p.locator('#save')).toBeDisabled();await p.locator('#office-compare-close').click();
+  console.log(JSON.stringify({profile,format:'doc-held',actualTableCells:6,sourceOwnerPreserved:true,mixedBoldTranslationHeld:true,sameFormatSaveHeld:true}));
  }
  if(fixtures.some(f=>f.type==='ppt')){
   which='ppt-held';stage='held-native-ppt-source';await input.setInputFiles([{name:'held-native.ppt',mimeType:'application/vnd.ms-powerpoint',buffer:authoredPpt.held.bytes}]);

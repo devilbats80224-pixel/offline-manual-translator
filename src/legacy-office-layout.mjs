@@ -5,6 +5,7 @@ import pin from './legacy-office-pins.json' with {type:'json'};
 import {hasHostedSharedRuntime,loadHostedAssetGroup} from './hosted-shared-runtime.mjs';
 import {unzipSync} from 'fflate';
 import {createLegacyXlsPreviewBinding} from './legacy-xls-native.mjs';
+import {createLegacyDocPreviewBinding} from './legacy-doc-native.mjs';
 import {nativePptLayout} from './legacy-ppt-native.mjs';
 const wasmPin=pin.files['assets/vendor/zrimo-legacy-office/index_bg.wasm'];
 const magic=[0xd0,0xcf,0x11,0xe0,0xa1,0xb1,0x1a,0xe1];
@@ -48,14 +49,15 @@ export async function openLegacyLayout(bytes,type,{openModern,readEngine,sourceD
  // persist/shape graph can identify actual presentation slides.
  if(type==='ppt'){const edition=sourceDigest?await sourceDigest:null;if(!edition)throw Error('舊版 PPT 原始投影片來源未核對。');return nativePptLayout(bytes,edition);}
  const normalized=await convertLegacyOffice(bytes,type,{...(readEngine?{readEngine}:{})});
- const edition=type==='xls'&&sourceDigest?await sourceDigest:null;
- const nativeXls=edition?createLegacyXlsPreviewBinding(bytes,edition):null;
- const d=await openModern(normalized.bytes,normalized.outputExtension,nativeXls);
+ const edition=sourceDigest?await sourceDigest:null;
+ const nativeXls=edition&&type==='xls'?createLegacyXlsPreviewBinding(bytes,edition):null;
+ const nativeDoc=edition&&type==='doc'?createLegacyDocPreviewBinding(bytes,edition):null;
+ const d=await openModern(normalized.bytes,normalized.outputExtension,nativeXls,nativeDoc);
  if(!d||!Array.isArray(d.sections)||typeof d.renderOfficeComparison!=='function'||typeof d.export!=='function')throw Error('舊版 Office 轉換未建立可預覽文件。');
- d.outputExtension=type;d.legacyOriginalType=type;const writer=nativeXls?.isFinalized(d)===true;d.sameFormatExportAvailable=writer;
+ d.outputExtension=type;d.legacyOriginalType=type;const writer=nativeXls?.isFinalized(d)===true||nativeDoc?.isFinalized(d)===true;if(!nativeDoc?.isFinalized(d))d.sameFormatExportAvailable=writer;
  // Do not serialize a modern file and merely call it .doc/.xls/.ppt.
  // Preserve the current model for a future verified genuine binary writer.
  if(!writer)d.export=async()=>{throw Error('已保留目前原文和譯文預覽；這個舊版格式的同格式匯出引擎尚未驗證，暫不提供譯文下載。');};
- d.notes=(writer?'此 Excel 已核對實際 BIFF8 儲存格來源，可直接儲存目前預覽的原生 XLS；未經驗證的特殊結構不會開放原格式下載。 ':'')+legacyOfficeFidelityNote+' '+(d.notes??'');
+ d.notes=(writer?'已核對原生文字來源，可直接儲存目前預覽的原始格式；未經驗證的特殊結構不會開放原格式下載。 ':'')+legacyOfficeFidelityNote+' '+(d.notes??'');
  return d;
 }
