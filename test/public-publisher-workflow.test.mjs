@@ -222,7 +222,7 @@ test('public technical readings require exact candidate ordinary and authenticat
   original.replace("if: matrix.lane == 'native-bom-foam17-ordinary'","if: false"),
   original.replace('run: node test/reconstructed-bom-omission-fixture.mjs fixed-public-fixtures/fixtures/foamtec-11.pdf','run: true'),
   mutateTechnical("name: Exact raised glyph and counted SKU source-owner proof\n        if: matrix.lane == 'ordinary'","name: Exact raised glyph and counted SKU source-owner proof\n        if: false"),
-  mutateTechnical('run: node --test test/native-owned-shifted-source.test.mjs','run: true'),
+  mutateTechnical(' test/native-owned-shifted-source.test.mjs',''),
   mutateTechnical("name: Actual ordinary cold Fo13 six-page archive, exact draft pixels and searchable rows\n        if: matrix.lane == 'native-fo13-ordinary'","name: Actual ordinary cold Fo13 six-page archive, exact draft pixels and searchable rows\n        if: false"),
   mutateTechnical("node test/fo13-cold-completed-archive-browser.mjs fixed-public-fixtures 'dist/維修手冊_離線翻譯.html'","true"),
   original.replace('run: node test/public-technical-phrase-browser.mjs fixed-public-fixtures "$LANE"','run: true'),
@@ -290,7 +290,7 @@ function releaseLaneContract(workflow){
  assert.ok(job('browser').includes("    if: ${{ !cancelled() && needs.bundle.result == 'success' }}"));
  for(const name of ['mobile-android-lanes','public-publisher-native','public-synthetic-semantic-pair'])assert.match(job(name),/^    needs: bundle$/mu);
  for(const name of ['folder-backup','public-technical-reading'])assert.match(job(name),/^    needs: \[bundle, ubuntu-font\]$/mu);
- assert.match(job('ubuntu-font'),/^    needs: release-scope$/mu);assert.ok(job('ubuntu-font').includes("needs.release-scope.outputs.lane != 'docs-candidate'"));assert.match(job('ubuntu-units'),/^    needs: ubuntu-font$/mu);
+ assert.match(job('ubuntu-font'),/^    needs: release-scope$/mu);assert.ok(job('ubuntu-font').includes("needs.release-scope.outputs.lane != 'docs-candidate'"));assert.match(job('ubuntu-unit-shards'),/^    needs: ubuntu-font$/mu);assert.match(job('ubuntu-units'),/^    needs: \[ubuntu-font, ubuntu-unit-shards\]$/mu);
  assert.match(docs,/^    needs: release-scope$/mu);
  assert.ok(docs.includes("    if: needs.release-scope.outputs.lane == 'docs-candidate'"));
  for(const evidence of ['test/static-sop-policy.test.mjs','test/sop-release-scope.test.mjs','test/stage-pinned-sop-runtime.test.mjs','test/illustrated-sop-package.test.mjs','await stageIllustratedGuide("sop-check")','node test/sop-only-visual.mjs'])assert.ok(docs.includes(evidence),evidence);

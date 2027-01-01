@@ -6,17 +6,26 @@ import {fileURLToPath} from 'node:url';
 const repo=fileURLToPath(new URL('../',import.meta.url));
 function assertFontUnitGate(wf){
  const bundle=wf.slice(wf.indexOf('  bundle:'),wf.indexOf('\n  ubuntu-font:'));
- const font=wf.slice(wf.indexOf('  ubuntu-font:'),wf.indexOf('\n  ubuntu-units:'));
- const units=wf.slice(wf.indexOf('  ubuntu-units:'),wf.indexOf('\n  browser:'));
+ const font=wf.slice(wf.indexOf('  ubuntu-font:'),wf.indexOf('\n  ubuntu-unit-shards:'));
+ const units=wf.slice(wf.indexOf('  ubuntu-unit-shards:'),wf.indexOf('\n  ubuntu-units:'));
+ const unitGate=wf.slice(wf.indexOf('  ubuntu-units:'),wf.indexOf('\n  current-guide-capture:'));
  assert.deepEqual(bundle.match(/^    needs:.*$/gmu),['    needs: release-scope']);assert.match(bundle,/needs.release-scope.outputs.lane != 'docs-candidate'/u);assert.doesNotMatch(bundle,/ubuntu-cjk-font-artifact\.py prepare|npm test/mu);
  assert.match(bundle,/npm ci --ignore-scripts[\s\S]*?scripts\/publisher-proof\.py|npm ci --ignore-scripts[\s\S]*?test_publisher_proof\.py/u);
  assert.match(bundle,/bash scripts\/fetch-model\.sh\s+npm run build\s+npm run build -- --lite\s+npm run build -- --ci-test-fixture/u);
  assert.deepEqual(font.match(/^    needs:.*$/gmu),['    needs: release-scope']);assert.match(font,/needs.release-scope.outputs.lane != 'docs-candidate'/u);assert.doesNotMatch(font,/continue-on-error/mu);
  assert.match(font,/runs-on: ubuntu-24\.04\s+timeout-minutes: 12/u);
  assert.doesNotMatch(font,/npm test|Unit cases and regressions/u);
- assert.match(units,/name: Authenticated Ubuntu CJK font and unit regressions\s+needs: ubuntu-font\s+runs-on: ubuntu-24\.04\s+timeout-minutes: 12/u);
+ assert.match(units,/name: Authenticated Ubuntu CJK unit shard .*\s+needs: ubuntu-font\s+runs-on: ubuntu-24\.04\s+strategy:\s+fail-fast: false\s+max-parallel: 4\s+matrix:\s+shard: \[0, 1, 2, 3, 4, 5, 6, 7\]/u);
+ assert.doesNotMatch(units,/timeout-minutes:|^    if:|^        if: (?!failure\(\))/mu);
+ assert.match(unitGate,/name: Authenticated Ubuntu CJK font and unit regressions\s+needs: \[ubuntu-font, ubuntu-unit-shards\]/u);
+ assert.match(unitGate,/if: \$\{\{ always\(\) && needs\.ubuntu-font\.result != 'skipped' \}\}/u);
+ assert.match(unitGate,/FONT_RESULT: \$\{\{ needs\.ubuntu-font\.result \}\}\s+SHARD_RESULT: \$\{\{ needs\.ubuntu-unit-shards\.result \}\}\s+run: test "\$FONT_RESULT" = success && test "\$SHARD_RESULT" = success/u);
+ assert.match(unitGate,/pattern: ubuntu-unit-shard-\$\{\{ github\.run_attempt \}\}-\*\s+digest-mismatch: error\s+merge-multiple: false/u);
+ assert.match(unitGate,/run: node scripts\/ubuntu-unit-shards\.mjs verify "\$\{RUNNER_TEMP\}\/unit-shards"/u);
+ assert.doesNotMatch(unitGate,/continue-on-error/u);
  assert.doesNotMatch(units,/continue-on-error|ubuntu-cjk-font-artifact\.py prepare/u);
- assert.match(units,/name: Unit cases and regressions\s+id: terms\s+run: set -o pipefail; \(npm ci --ignore-scripts && npm test\) 2>&1 \| tee unit-summary\.log/u);
+ assert.match(units,/name: Install pinned unit dependencies\s+run: npm ci --ignore-scripts\s+- name: Unit cases and regressions\s+id: terms\s+env:\s+UNIT_SHARD: \$\{\{ matrix\.shard \}\}\s+run: set -o pipefail; node scripts\/ubuntu-unit-shards\.mjs run "\$UNIT_SHARD" "\$\{RUNNER_TEMP\}\/unit-proof\/receipt\.json" 2>&1 \| tee unit-summary\.log/u);
+ assert.match(units,/name: ubuntu-unit-shard-\$\{\{ github\.run_attempt \}\}-\$\{\{ matrix\.shard \}\}\s+path: \$\{\{ runner\.temp \}\}\/unit-proof\/receipt\.json\s+if-no-files-found: error/u);
  assert.match(font,/ubuntu-font-id: \$\{\{ steps\.ubuntu-font-upload\.outputs\.artifact-id \}\}/u);
  assert.match(font,/ubuntu-font-package-sha: \$\{\{ steps\.ubuntu-font\.outputs\.package-sha \}\}/u);
  assert.match(font,/id: ubuntu-font-cache-key\s+run: python3 -B scripts\/ubuntu-cjk-font-artifact\.py cache-key\s+- uses: actions\/cache\/restore@v4\s+id: ubuntu-font-cache-restore\s+with:\s+path: \$\{\{ runner\.temp \}\}\/ubuntu-cjk-package-cache\/font\.deb\s+key: \$\{\{ steps\.ubuntu-font-cache-key\.outputs\.cache-key \}\}/u);
@@ -47,14 +56,15 @@ function assertFontUnitGate(wf){
  assert.match(units,/artifact-ids: \$\{\{ needs\.ubuntu-font\.outputs\.ubuntu-font-id \}\}\s+digest-mismatch: error/u);
  assert.match(units,/FONT_PACKAGE_SHA: \$\{\{ needs\.ubuntu-font\.outputs\.ubuntu-font-package-sha \}\}/u);
  assert.match(units,/run: python3 -B scripts\/ubuntu-cjk-font-artifact\.py install "\$\{RUNNER_TEMP\}\/ubuntu-cjk-font" "\$FONT_PACKAGE_SHA"/u);
- assert.match(units,/run: python3 -B scripts\/ubuntu-cjk-font-artifact\.py install[^\n]+\n      - name: Unit cases and regressions/u);
+ assert.match(units,/run: python3 -B scripts\/ubuntu-cjk-font-artifact\.py install[^\n]+\n      - name: Install pinned unit dependencies/u);
  assert.doesNotMatch(technical,/ensure-ubuntu-zh-tw-font\.sh|continue-on-error/u);
  assert.equal((wf.match(/ubuntu-cjk-font-artifact\.py prepare/gu)??[]).length,1);
 }
 test('independent required font job preserves exact unit gates and the immutable same-run artifact',()=>{
  const wf=readFileSync(new URL('../.github/workflows/verify.yml',import.meta.url),'utf8');
  assertFontUnitGate(wf);
- const unitStart=wf.indexOf('\n  ubuntu-units:'),unitEnd=wf.indexOf('\n  browser:');
+ const unitStart=wf.indexOf('\n  ubuntu-unit-shards:'),unitEnd=wf.indexOf('\n  ubuntu-units:');
+ const gateStart=unitEnd,gateEnd=wf.indexOf('\n  current-guide-capture:');
  const mutateLane=(start,end,before,after)=>wf.slice(0,start)+wf.slice(start,end).replace(before,after)+wf.slice(end);
  const mutate=(before,after)=>mutateLane(unitStart,unitEnd,before,after);
  const technicalStart=wf.indexOf('name: Exact public technical reading and Save'),technicalEnd=wf.indexOf('\n  offline-regression:');
@@ -67,7 +77,12 @@ test('independent required font job preserves exact unit gates and the immutable
   mutate('digest-mismatch: error','digest-mismatch: warn'),
   mutate('FONT_PACKAGE_SHA: ${{ needs.ubuntu-font.outputs.ubuntu-font-package-sha }}','FONT_PACKAGE_SHA: invalid'),
   mutate('run: python3 -B scripts/ubuntu-cjk-font-artifact.py install','run: true # ignored install'),
-  mutate('npm ci --ignore-scripts && npm test','npm ci --ignore-scripts && true'),
+  mutate('node scripts/ubuntu-unit-shards.mjs run','true # ignored shard'),
+  mutate('shard: [0, 1, 2, 3, 4, 5, 6, 7]','shard: [0, 1, 2, 3, 4, 5, 6]'),
+  mutate('fail-fast: false','fail-fast: true'),
+  mutateLane(gateStart,gateEnd,'test "$SHARD_RESULT" = success','true'),
+  mutateLane(gateStart,gateEnd,'node scripts/ubuntu-unit-shards.mjs verify','true # skipped proof'),
+  mutateLane(gateStart,gateEnd,'digest-mismatch: error','digest-mismatch: warn'),
   removeExactFontDependency(technicalStart,technicalEnd),
   removeExactFontDependency(backupStart,backupEnd),
   mutateLane(backupStart,backupEnd,'digest-mismatch: error','digest-mismatch: warn'),
