@@ -77,9 +77,17 @@ test('actual retained Fo16 authorized literal ink from exact raw SHOW roles and 
     const {planAdaptivePdfParagraph}=await import('../src/pdf-paragraph-reflow.mjs'),target=pack.result[i],ss=[[234,296.7084,378.5647800000001,312.5064]],args={target,sourceScopes:ss,page:[0,0,612,792],protectedScopes:[[0,290,197.856,320],[379,290,612,320]],nominalSize:9,minSize:8.8,measure:(t,size)=>({width:t.length*size*.64,left:0,right:t.length*size*.64,ascent:size*.8,descent:size*.14}),baseStyle:reading.plan.baseStyle,styles:reading.plan.styles,authoredInkPolicy:reading.token,current:()=>live};
     const vacancy=q=>q[0]>=198.606&&q[2]<=234&&q[1]>=ss[0][1]&&q[3]<=ss[0][3];
     const fit=planAdaptivePdfParagraph({...args,isVacant:vacancy,verifyVacancy:vacancy});assert.ok(fit);assert.ok(fit.targetScopes[0][0]<234);assert.deepEqual(fit.sourceScopes,ss);
-    assert.equal(planAdaptivePdfParagraph({...args,isVacant:vacancy,verifyVacancy:()=>false}),null);
-    assert.equal(planAdaptivePdfParagraph({...args,isVacant:()=>false,verifyVacancy:vacancy}),null);
-    assert.equal(planAdaptivePdfParagraph({...args,protectedScopes:[...args.protectedScopes,[215,296,234,313]],isVacant:vacancy,verifyVacancy:vacancy}),null);
+    // No verified extension means try the actual complete target within
+    // its own original scope, rather than enforce the old 8.8pt floor.
+    // This remains a source-only plan, never physical paint authority.
+    for(const patch of [{isVacant:vacancy,verifyVacancy:()=>false},{isVacant:()=>false,verifyVacancy:vacancy},{protectedScopes:[...args.protectedScopes,[215,296,234,313]],isVacant:vacancy,verifyVacancy:vacancy}]){
+     const contained=planAdaptivePdfParagraph({...args,...patch});assert.ok(contained);
+     assert.equal(contained.lines.map(l=>l.text).join(''),target);assert.deepEqual(contained.sourceScopes,ss);
+     assert.ok(contained.targetScopes.every(q=>q[0]>=ss[0][0]&&q[1]>=ss[0][1]&&q[2]<=ss[0][2]&&q[3]<=ss[0][3]));
+     assert.equal(contained.paintAuthority,false);assert.equal(contained.physicalAcceptance,'held');
+     assert.ok(contained.size>0&&contained.size<=fit.size);
+    }
+    assert.equal(planAdaptivePdfParagraph({...args,protectedScopes:[...args.protectedScopes,[235,296,240,313]],isVacant:vacancy,verifyVacancy:vacancy}),null,'foreign overlap within real source remains a refusal');
    }
    assert.equal(style.readRecoveredAuthoredInkPolicy(reading.token,pack.result[i]+'x'),null);live=false;assert.equal(style.readRecoveredAuthoredInkPolicy(reading.token,pack.result[i]),null);
   }
