@@ -14,7 +14,15 @@ async function saveNative(page){
  await page.locator('#file').setInputFiles({name:'Native-Save-Synthetic.pdf',mimeType:'application/pdf',buffer:fixture});
  await page.waitForFunction(s=>document.querySelector('#results')?.textContent.includes(s)&&!document.querySelector('#save')?.disabled,localizedA,{timeout:35000});
  const readyMs=Math.round(performance.now()-t);
- const started=performance.now();const [download]=await Promise.all([page.waitForEvent('download',{timeout:30000}),page.locator('#save').click()]);
+ const started=performance.now();let download;
+ try{
+  const received=page.waitForEvent('download',{timeout:30000});
+  const failed=page.waitForFunction(()=>{const d=document.getElementById('save')?.dataset;return d?.exportFailure?{stage:d.exportStage??null,failure:d.exportFailure,composition:d.exportComposition??null}:null},null,{timeout:30000}).then(async handle=>{const x=await handle.jsonValue();throw Error('Native Save rejected: '+x.stage+' / '+x.failure);});
+  await page.locator('#save').click();download=await Promise.race([received,failed]);
+ }catch(error){
+  const evidence=await page.evaluate(()=>{const d=document.getElementById('save')?.dataset??{},x=document.getElementById('pdf-compare-stage')?.dataset??{},status=document.getElementById('status');return {exportStage:d.exportStage??null,exportFailure:d.exportFailure??null,exportComposition:d.exportComposition??null,ordinaryNativePagePlan:d.ordinaryNativePagePlan??null,statusBad:status?.dataset.bad??null,previewRoute:x.renderPath??null,nativeWorkerInstalled:document.querySelectorAll('script[data-native-pdf-worker]').length};}).catch(()=>null);
+  console.error(JSON.stringify({stage:'hosted-native-save-failure',actual:evidence,elapsedMs:Math.round(performance.now()-started)}));throw error;
+ }
  const bytes=await readFile(await download.path());const saveMs=Math.round(performance.now()-started),task=getDocument({data:Uint8Array.from(bytes),isEvalSupported:false});
  try{const pdf=await task.promise;assert.equal(pdf.numPages,1);const text=compact((await (await pdf.getPage(1)).getTextContent()).items.map(x=>x.str).join(''));
  assert.ok(text.includes(compact(localizedA)),'download retains actual translated text');
