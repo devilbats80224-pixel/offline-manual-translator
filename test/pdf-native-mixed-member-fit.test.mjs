@@ -74,3 +74,31 @@ test('actual generated mixed Type3 searchable bytes reopen exact spaces and dist
  assert.equal(exactMixedCarrierReadback(altered.item,expected),true,'previous aggregate gate accepted compensated widths');
  assert.equal(await verifyMixedCarrierOccurrenceReadback(altered.bytes,1,[expected]),false,'raw actual code and Widths must match each occurrence');
 });
+
+import {proveAtomicPrimaryForegroundPixels,paintAtomicPrimaryForegroundLine} from '../src/pdf-native-mixed-primary-carrier.mjs';
+test('exact atomic foreground accepts real interior edge ink without clipping or foreign foreground',()=>{
+ // Actual RIT page 7 OffscreenCanvas second row current crop is 1612x52,
+ // with eight black pixels at y=50 (old two-pixel interior gate rejected).
+ const w=1612,h=52,p=40,W=w+2*p,H=h+2*p;
+ const create=()=>new Uint8ClampedArray(W*H*4);
+ const ink=(pixels,x,y,r=0,g=0,b=0,a=255)=>pixels.set([r,g,b,a],((y+p)*W+x+p)*4);
+ const actual=create();
+ for(let x=30;x<38;x++)ink(actual,x,50,0,0,0,40);
+ for(let x=30;x<1579;x++)ink(actual,x,8);
+ assert.equal(proveAtomicPrimaryForegroundPixels(actual,w,h,p),true,'all actual ink is inside source owner including legitimate near-edge pixels');
+ const clipped=actual.slice();ink(clipped,35,h);assert.equal(proveAtomicPrimaryForegroundPixels(clipped,w,h,p),false,'actual out-of-scope ink is never discarded to claim fit');
+ const foreign=actual.slice();ink(foreign,100,10,1,0,0);assert.equal(proveAtomicPrimaryForegroundPixels(foreign,w,h,p),false);
+ assert.equal(proveAtomicPrimaryForegroundPixels(create(),w,h,p),false,'blank candidate never passes');
+ const sparse=create();ink(sparse,0,0);assert.equal(proveAtomicPrimaryForegroundPixels(sparse,w,h,p),true,'foreground geometry uses actual presence, not ink quota');
+ const dense=create();for(let y=0;y<h;y++)for(let x=0;x<w;x++)ink(dense,x,y);assert.equal(proveAtomicPrimaryForegroundPixels(dense,w,h,p),true,'geometry does not impose arbitrary ink density');
+ assert.equal(proveAtomicPrimaryForegroundPixels(actual,w,h,p+1),false,'malformed raster dimensions rejected');
+});
+test('atomic foreground helper copies exact crop and does not redraw or scale glyphs',()=>{
+ const line={localized:'中',box:[0,0,10,10],glyphs:[{text:'中',bold:false,italic:false,x:1,advance:1000}],placement:{x:1,y:2,size:6}};
+ const creates=[];let paints=0,reads=0,copied,foreign=false,outside=false;
+ const factory=(w,h)=>{const canvas={width:w,height:h};creates.push(canvas);let guard=Math.ceil(line.placement.size*4);
+  const get=(x,y,W,H)=>{reads++;const data=new Uint8ClampedArray(W*H*4);if(x===0&&y===0){const gx=outside?guard-1:guard,gy=guard+39;data[(gy*W+gx)*4+3]=255;if(foreign)data[(gy*W+gx)*4]=1;}else data[(39*W)*4+3]=255;return{data,width:W,height:H};};
+  canvas.getContext=()=>({clearRect(){},fillText(){paints++;},getImageData:get,putImageData(v,x,y,dx,dy,dw,dh){copied={v,x,y,dx,dy,dw,dh};}});return canvas;};
+ const actual=paintAtomicPrimaryForegroundLine(line,factory);assert.ok(actual);assert.equal(paints,1);assert.equal(reads,1);assert.equal(creates.length,2);assert.deepEqual([actual.width,actual.height,copied.x,copied.y,copied.dx,copied.dy,copied.dw,copied.dh,copied.v.width,copied.v.height],[40,40,-24,-24,24,24,40,40,88,88]);assert.equal(copied.v.data[((24+39)*88+24)*4+3],255);
+ outside=true;assert.equal(paintAtomicPrimaryForegroundLine(line,factory),null);outside=false;foreign=true;assert.equal(paintAtomicPrimaryForegroundLine(line,factory),null);
+});

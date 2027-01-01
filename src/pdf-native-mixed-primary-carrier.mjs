@@ -106,6 +106,45 @@ export function measureAtomicPrimaryMemberLines(plan,createCanvas){
   return lines.length===plan.omitted.binding.scopes.length&&lines.every((r,i)=>JSON.stringify(r.box)===JSON.stringify(plan.omitted.binding.scopes[i]))?lines:null;
  }catch{return null;}finally{if(measuring)measuring.width=measuring.height=1;}
 }
+// Rasterize each glyph exactly once in a transparent guard around the
+// independently source-owned crop. Actual support outside that crop, not
+// an arbitrary interior edge margin or ink density, rejects the candidate.
+// The guard is a drawing space sized from the fitted glyph size, never a
+// larger admitted output area. The final embedded bitmap is the exact crop.
+export function proveAtomicPrimaryForegroundPixels(pixels,width,height,guard){
+ try{
+  if(!(pixels instanceof Uint8ClampedArray)||![width,height,guard].every(Number.isSafeInteger)||width<1||height<1||guard<1)return false;
+  const fullWidth=width+2*guard,fullHeight=height+2*guard,bytes=fullWidth*fullHeight*4;
+  if(!Number.isSafeInteger(bytes)||pixels.length!==bytes)return false;
+  let count=0;
+  for(let i=3;i<pixels.length;i+=4)if(pixels[i]){
+   const x=(i-3)/4%fullWidth-guard,y=Math.floor((i-3)/4/fullWidth)-guard;
+   if(x<0||x>=width||y<0||y>=height||pixels[i-3]!==0||pixels[i-2]!==0||pixels[i-1]!==0)return false;
+   count++;
+  }
+  return count>0;
+ }catch{return false;}
+}
+export function paintAtomicPrimaryForegroundLine(line,createCanvas){
+ let guarded,crop;
+ try{
+  if(typeof createCanvas!=='function'||!mixedCarrierLineReceipt(line))return null;
+  const [L,B,R,T]=line.box,w=Math.floor((R-L)*scale),h=Math.floor((T-B)*scale),guard=Math.ceil(line.placement.size*scale);
+  const W=w+2*guard,H=h+2*guard;
+  if(![w,h,guard,W,H,W*H*4].every(v=>Number.isSafeInteger(v)&&v>0))return null;
+  guarded=createCanvas(W,H);const g=guarded.getContext('2d',{willReadFrequently:true});
+  if(!g||guarded.width!==W||guarded.height!==H)return null;
+  g.clearRect(0,0,W,H);g.textBaseline='alphabetic';g.textAlign='left';g.fillStyle='#000000';
+  for(const glyph of line.glyphs){g.font=face(glyph.bold,line.placement.size);g.fillText(glyph.text,(glyph.x-L)*scale+guard,(T-line.placement.y)*scale+guard);}
+  const support=g.getImageData(0,0,W,H);
+  if(!proveAtomicPrimaryForegroundPixels(support.data,w,h,guard))return null;
+  crop=createCanvas(w,h);const c=crop.getContext('2d',{willReadFrequently:true});
+  if(!c||crop.width!==w||crop.height!==h)return null;
+  // Exact integer copy, no scaling or second glyph rendering.
+  c.putImageData(support,-guard,-guard,guard,guard,w,h);
+  const result={canvas:crop,width:w,height:h};crop=null;return result;
+ }catch{return null;}finally{if(guarded)guarded.width=guarded.height=1;if(crop)crop.width=crop.height=1;}
+}
 export async function paintAtomicPrimaryMixedCandidate({plan,createCanvas,signal,onStage}={}){
  const current=()=>!signal?.aborted&&atomicPrimaryNativeSourceCurrent(plan);
  const note=stage=>{if(!current())throw Error('stale-primary-mixed');try{onStage?.(stage);}catch{}if(!current())throw Error('stale-primary-mixed');};
@@ -117,13 +156,8 @@ export async function paintAtomicPrimaryMixedCandidate({plan,createCanvas,signal
   if(!current()||page.getRotation().angle!==0||page.node.has(N('Annots'))||!(resources instanceof PDFDict)||resources.has(N('XObject')))return null;
   const props=resources.clone(doc.context);props.set(N('XObject'),doc.context.obj({}));page.node.set(N('Resources'),props);
   for(const line of lines){let canvas;try{
-   if(!current())return null;const [L,B,R,T]=line.box,w=Math.floor((R-L)*scale),h=Math.floor((T-B)*scale);
-   if(w<1||h<1||!Number.isSafeInteger(w*h*4))return null;canvas=createCanvas(w,h);const g=canvas.getContext('2d',{willReadFrequently:true});
-   g.clearRect(0,0,w,h);g.textBaseline='alphabetic';g.textAlign='left';g.fillStyle='#000000';
-   for(const glyph of line.glyphs){g.font=face(glyph.bold,line.placement.size);g.fillText(glyph.text,(glyph.x-L)*scale,(T-line.placement.y)*scale);}
-   const pixels=g.getImageData(0,0,w,h).data;let count=0;
-   for(let i=3;i<pixels.length;i+=4)if(pixels[i]){const x=(i-3)/4%w,y=Math.floor((i-3)/4/w);if(x<2||x>=w-2||y<2||y>=h-2||pixels[i-3]!==0||pixels[i-2]!==0||pixels[i-1]!==0)return null;count++;}
-   if(count<12||count>w*h*.55)return null;
+   if(!current())return null;const [L,,,T]=line.box,foreground=paintAtomicPrimaryForegroundLine(line,createCanvas);
+   if(!foreground)return null;const {width:w,height:h}=foreground;canvas=foreground.canvas;
    const png=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));if(!png||png.size>4*1024*1024||!current())return null;
    const image=await doc.embedPng(await png.arrayBuffer());if(!current())return null;page.drawImage(image,{x:L,y:T-h/scale,width:w/scale,height:h/scale});
   }finally{if(canvas)canvas.width=canvas.height=1;}}
