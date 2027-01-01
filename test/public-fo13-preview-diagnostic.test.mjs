@@ -244,3 +244,23 @@ test('current Fo13 exact selected p5 proof precedes independent generic candidat
   }else{assert.equal(result.proved.length,0);assert.equal(result.fallback,true);assert.equal(result.rows,env.rows);}
  }
 });
+
+test('Fo13 exact p5 worker refusal survives later unrelated same-page fallback',async()=>{
+ const layout=await readFile(new URL('../src/layout.mjs',import.meta.url),'utf8');
+ const start=layout.indexOf('if(fo13Start?.section===s){'),end=layout.indexOf('if(!rows.length)',start),block=layout.slice(start,end);
+ const stage=block.match(/onStage:stage=>\{if\(pageTrace\)\{pageTrace\.workerStage=stage;pageTrace\.fo13ExactWorkerStage=stage;\}\}/u);
+ assert.ok(stage,'exact special owner stage must be recorded independently');
+ const record=new Function('pageTrace',`return ${stage[0].slice('onStage:'.length)}`),trace={stage:'fo13-native-source'};
+ record(trace)('fo13-pixel-protected-raster-1-s15');
+ const refuse=block.match(/if\(pageTrace\)\{pageTrace\.fo13ExactPageStage='fo13-native-held';pageTrace\.fo13ExactWorkerStage\?\?=receipt\?'worker-receipt-scope-held':'worker-no-receipt';\}/u);
+ assert.ok(refuse);new Function('pageTrace','receipt',refuse[0])(trace,null);
+ // Actual generic fallback later refines the other rows, never the special owner.
+ trace.workerStage='source-omission';trace.stage='display-worker-proof-unavailable';
+ const projection=layout.match(/workerStage:p\?\.fo13ExactWorkerStage\?\?p\?\.workerStage\?\?'not-dispatched',\s*pageStage:p\?\.fo13ExactPageStage\?\?p\?\.stage\?\?'not-dispatched'/u);assert.ok(projection);
+ const read=new Function('p',`return {${projection[0]}}`),expected={workerStage:'fo13-pixel-protected-raster-1-s15',pageStage:'fo13-native-held'};
+ assert.deepEqual(read(trace),expected);
+ const row={page:5,intent:true,direct:true,enabled:true,stage:'no-worker-proof',gate:'worker-ready',host:'not-attempted',placed:0,fallback:true,...read(trace)};
+ assert.deepEqual(publicFo13Diagnostic(row),row);
+ const empty={};new Function('pageTrace','receipt',refuse[0])(empty,null);assert.equal(read(empty).workerStage,'worker-no-receipt');
+ const mismatched={};new Function('pageTrace','receipt',refuse[0])(mismatched,{});assert.equal(read(mismatched).workerStage,'worker-receipt-scope-held');
+});

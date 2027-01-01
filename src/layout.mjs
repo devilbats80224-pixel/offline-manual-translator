@@ -1460,7 +1460,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
         }
         if(fo13Start?.section===s){
           const gate=fo13NativeDispatchGate({prior,sourceSha,rows,section:s,owner:fo13Start.unit,previewPage,independentPreview});
-          if(pageTrace){pageTrace.stage='fo13-native-source';pageTrace.candidates++;pageTrace.fo13Gate=gate;}
+          if(pageTrace){pageTrace.stage='fo13-native-source';pageTrace.candidates++;pageTrace.fo13Gate=gate;pageTrace.fo13ExactPageStage='fo13-native-source';}
           if(!fo13Start.current()||!initialCurrent())return null;
           // Exact selected-page Preview can independently prove this source
           // before provisional other-row native attempts. Their own local
@@ -1468,17 +1468,18 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
           if(gate==='worker-ready'){
             const p5={pageNumber:5,view:s.view.viewBox.slice(),displayRotation:0,rows:[fo13Start.row]},p4=fo13Page4Ready?{pageNumber:4,view:fo13Page4Start.section.view.viewBox.slice(),displayRotation:0,rows:[fo13Page4Start.row]}:null;
             const receipt=await nativeReplacementProducer({source:current.slice(),sourceSha,...(p4?{contextualEdition:fo13NativeEdition,priorFo13Page:p5}:{}),scopedPage:p4??p5,
-              signal,directPreview:false,onStage:stage=>{if(pageTrace)pageTrace.workerStage=stage;}});
+              signal,directPreview:false,onStage:stage=>{if(pageTrace){pageTrace.workerStage=stage;pageTrace.fo13ExactWorkerStage=stage;}}});
             if(!initialCurrent()||!fo13Start.current()||p4&&!fo13Page4Start.current())return null;
             const priorProof=p4?receipt?.fo13Prior:receipt;
             if(receipt&&isNativeWorkerReceipt(receipt)&&receipt.sourceSha===sourceSha&&priorProof?.sourceSha===sourceSha&&priorProof.pageNumber===5&&priorProof.displayRotation===0&&exactFo13NativeScopes(priorProof.scopes)&&(!p4||receipt.pageNumber===4&&receipt.displayRotation===0&&exactFo13Page4Scopes(receipt.scopes))){
               current=receipt.read();sourceSha=receipt.finalSha;
-              if(pageTrace){pageTrace.stage='worker-verified';pageTrace.verified=1;if(receipt.fo13RasterAttribution)pageTrace.workerRasterAttribution=receipt.fo13RasterAttribution;}
+              if(pageTrace){pageTrace.stage='worker-verified';pageTrace.fo13ExactPageStage='worker-verified';pageTrace.verified=1;if(receipt.fo13RasterAttribution)pageTrace.workerRasterAttribution=receipt.fo13RasterAttribution;}
               proved.push({page:5,fo13TwoLine:true,hostProofScale:scopedWorkerPreviewScale(priorProof.proofs,2,1.8),rows:priorProof.scopes.map(scope=>({unit:fo13Start.unit,scope,translation:fo13Start.row.localized,kind:'fo13-two-line',current:fo13Start.current}))});
               if(p4)proved.push({page:4,fo13PageFour:true,hostProofScale:scopedWorkerPreviewScale(receipt.proofs,1,1.8),rows:[{unit:fo13Page4Start.unit,scope:receipt.scopes[0],translation:fo13Page4Start.row.localized,kind:'fo13-page4',current:fo13Page4Start.current}]});
               unresolved.push(...rows.map(r=>({page:s.p,unit:s.units[r.rowIndex],translation:r.localized,reason:'native-exact-preview-local-display'})));
               continue;
             }
+            if(pageTrace){pageTrace.fo13ExactPageStage='fo13-native-held';pageTrace.fo13ExactWorkerStage??=receipt?'worker-receipt-scope-held':'worker-no-receipt';}
             // A failed joint attempt does not authorize the p5 bytes. A
             // separately proven p4 original-only transaction may still be
             // retained; the p5 reading remains explicitly held.
@@ -6204,8 +6205,8 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
         const trace=scopedDiagnostic.displayTrace,p=trace?.pages.find(x=>x.page===f.page);
         const placed=review?.displayPages?.find(x=>x.page===f.page)?.rows.filter(r=>r.kind==='fo13-two-line'||r.kind==='fo13-page4').length??0;
         layout.push({kind:ordinaryVisualOverlay?.page===f.page?'native-fo13-underlying-carrier-boundary':'native-fo13-boundary',...(ordinaryVisualOverlay?.page===f.page?{previewOnly:true,saveVerified:false,underlyingOnly:true}:{}),state:'diagnostic',page:f.page,intent:f.intent,direct,enabled:scopedPreview||explicitSave||!direct,
-          stage:trace?.stage??'not-dispatched',gate:p?.fo13Gate??'not-dispatched',workerStage:p?.workerStage??'not-dispatched',
-          pageStage:p?.stage??'not-dispatched',host:trace?.host?.page===f.page?trace.host.stage:'not-attempted',placed,fallback:!!trace?.fallback,
+          stage:trace?.stage??'not-dispatched',gate:p?.fo13Gate??'not-dispatched',workerStage:p?.fo13ExactWorkerStage??p?.workerStage??'not-dispatched',
+          pageStage:p?.fo13ExactPageStage??p?.stage??'not-dispatched',host:trace?.host?.page===f.page?trace.host.stage:'not-attempted',placed,fallback:!!trace?.fallback,
           ...(p?.workerRasterAttribution?{workerRasterAttribution:p.workerRasterAttribution}:{}),
           ...(p?.hostDefaultExterior?{hostDefaultExterior:p.hostDefaultExterior}:{}),...(p?.hostMatchedExterior?{hostMatchedExterior:p.hostMatchedExterior}:{}),
           ...(p?.hostMatchedProtected?{hostMatchedProtected:p.hostMatchedProtected}:{}),
