@@ -68,3 +68,18 @@ test('Fo14 current exact Gas Box synonym is corrected to approved terminology',a
 test('cross-renderer retained source accepts only opaque exact ink/backing channel blends',async()=>{
  const {retainedSourceInkBlend:q}=await import('../src/ordinary-exact-recovered-visual.mjs');const white=[255,255,255,255],ink=[44,46,53],dark=[44,46,53,255],light=[255,255,255];assert.ok(q([153,154,157,255],white,ink));assert.ok(q([44,46,53,255],white,ink));assert.ok(q([145,146,150,255],dark,light));assert.equal(q([153,110,157,255],white,ink),false);assert.equal(q([153,154,157,100],white,ink),false);assert.equal(q([255,255,255,255],white,[250,250,250]),false);
 });
+test('actual Fo14 p6 owner7 two connected source antialias pixels outside nominal SHOW support retain exact protected conditions',async()=>{
+ const {collectRetainedSelectedSourceFringe}=await import('../src/ordinary-exact-recovered-visual.mjs');
+ // Actual retained original pixels (source x806–811/y690–696) in
+ // the selected owner7 SHOW right edge. No source PDF is rendered here.
+ const w=6,h=7,base=new Uint8ClampedArray(w*h*4).fill(255),old=base.slice(),set=(x,y,rgb)=>old.set([...rgb,255],(y*w+x)*4);
+ const pixels=[[[165,166,169],[130,132,136],[155,156,160],[252,252,252]],[[44,46,53],[75,77,83],[54,56,63],[241,242,242]],[[101,102,107],[255,255,255],[252,252,252]],[[138,139,143]]];pixels.forEach((row,y)=>row.forEach((rgb,x)=>set(x,y+3,rgb)));
+ const supports=[[0,0,3,7]],selected=[];for(let y=0;y<h;y++)for(let x=0;x<3;x++){const k=(y*w+x)*4;if(old[k]!==255)selected.push([k,k]);}
+ const args={width:w,height:h,scope:[0,0,w,h],supports,other:[],old,clean:base,host:old.slice(),backing:[255,255,255,255],ink:[44,46,53],selected,protectedAt:()=>false};
+ const fringe=collectRetainedSelectedSourceFringe(args);assert.deepEqual(fringe,{deltas:[[(3*w+3)*4,(3*w+3)*4],[(4*w+3)*4,(4*w+3)*4]],supports:[[3,3,4,4],[3,4,4,5]]});
+ const changed=old.slice();changed[(3*w+3)*4]=0;assert.equal(collectRetainedSelectedSourceFringe({...args,host:changed}),null);
+ const wrong=base.slice();wrong[(3*w+3)*4]=252;assert.equal(collectRetainedSelectedSourceFringe({...args,clean:wrong}),null);
+ // A protected adjacent source remains outside the selected delta.
+ const protectedResult=collectRetainedSelectedSourceFringe({...args,protectedAt:(x,y)=>x===3&&y===3});assert.ok(protectedResult);assert.deepEqual(protectedResult.deltas,[[(4*w+3)*4,(4*w+3)*4]]);
+ const foreign=old.slice();foreign.set([44,46,53,255],(1*w+5)*4);assert.equal(collectRetainedSelectedSourceFringe({...args,old:foreign,host:foreign}),null,'disconnected foreign ink is not selected');
+});

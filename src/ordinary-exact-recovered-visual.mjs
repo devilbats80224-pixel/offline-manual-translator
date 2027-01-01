@@ -40,6 +40,31 @@ export function matchOrdinaryRecoveredLatinLine(rows,scope,original){
  return matchBoundedNativeLineShows(rows.map(r=>({...r,text:typeof r.text==='string'?r.text.replace(/[\uFB00-\uFB06]/gu,ch=>ch.normalize('NFKC')):r.text})),scope,original);
 }
 export function retainedSourceInkBlend(p,b,ink){if(!p||!b||!ink||p.length!==4||b.length!==4||ink.length!==3||[...p,...b,...ink].some(x=>!Number.isInteger(x)||x<0||x>255)||p[3]!==255||b[3]!==255)return false;const channel=[0,1,2].sort((x,y)=>Math.abs(ink[y]-b[y])-Math.abs(ink[x]-b[x]))[0],den=ink[channel]-b[channel];if(Math.abs(den)<20)return false;const a=(p[channel]-b[channel])/den;if(a<0||a>1)return false;return [0,1,2].every(c=>Math.abs(p[c]-Math.round(b[c]+a*(ink[c]-b[c])))<=1);}
+// Source SHOW bounds describe advance/baseline, not all visible glyph ink.
+// A measured selected-clean fringe can extend that support only along the
+// actual connected source component, within its current authored scope.
+// No size/pixel threshold, foreign owner erasure, or guessed clean color.
+export function collectRetainedSelectedSourceFringe({width:W,height:H,scope:s,supports,other,old,clean,host,backing,ink,selected,protectedAt}={}){
+ try{
+  if(!Number.isSafeInteger(W)||!Number.isSafeInteger(H)||W<1||H<1||![old,clean,host].every(a=>a instanceof Uint8ClampedArray&&a.length===W*H*4)||!rect(s)||!s.every(Number.isSafeInteger)||!Array.isArray(supports)||!supports.length||!supports.every(rect)||!Array.isArray(other)||!other.every(rect)||backing?.length!==4||backing[3]!==255||!Array.isArray(selected)||!selected.length||typeof protectedAt!=='function')return null;
+  const seed=new Set(),isSource=(k,x,y)=>!protectedAt(x,y)&&!other.some(q=>contains(q,x,y))&&eq(clean.subarray(k,k+4),backing)&&retainedSourceInkBlend(old.subarray(k,k+4),backing,ink)&&!eq(old.subarray(k,k+4),backing)&&(eq(host.subarray(k,k+4),old.subarray(k,k+4))||eq(host.subarray(k,k+4),backing));
+  for(const pair of selected){const k=pair?.[0],x=k/4%W,y=Math.floor(k/4/W);if(k!==pair?.[1]||!Number.isSafeInteger(k)||k%4||k<0||k>=old.length||!supports.some(q=>contains(q,x,y))||!isSource(k,x,y))return null;seed.add(k/4);}
+  const fringe=new Set();
+  for(let y=Math.max(0,s[1]);y<Math.min(H,s[3]);y++)for(let x=Math.max(0,s[0]);x<Math.min(W,s[2]);x++){
+   if(supports.some(q=>contains(q,x,y))||other.some(q=>contains(q,x,y))||protectedAt(x,y))continue;
+   const k=(y*W+x)*4;if(eq(old.subarray(k,k+4),backing))continue;
+   if(!isSource(k,x,y))return null;fringe.add(k/4);
+  }
+  // Visit fringe components that touch an independently selected genuine
+  // source glyph. Disconnected leftover ink remains held.
+  const todo=[],visited=new Set(),neighbors=n=>{const x=n%W,y=Math.floor(n/W),out=[];for(let j=Math.max(0,y-1);j<=Math.min(H-1,y+1);j++)for(let i=Math.max(0,x-1);i<=Math.min(W-1,x+1);i++)if(i!==x||j!==y)out.push(j*W+i);return out;};
+  for(const n of fringe)if(neighbors(n).some(k=>seed.has(k))){visited.add(n);todo.push(n);}
+  for(let i=0;i<todo.length;i++)for(const n of neighbors(todo[i]))if(fringe.has(n)&&!visited.has(n)){visited.add(n);todo.push(n);}
+  if(visited.size!==fringe.size)return null;
+  const ordered=[...fringe].sort((a,b)=>a-b),extra=[];for(const n of ordered){const x=n%W,y=Math.floor(n/W),last=extra.at(-1);if(last&&last[1]===y&&last[2]===x)last[2]++;else extra.push([x,y,x+1,y+1]);}
+  return {deltas:ordered.map(n=>[n*4,n*4]),supports:extra};
+ }catch{return null;}
+}
 const white=(d,k)=>d[k]===255&&d[k+1]===255&&d[k+2]===255&&d[k+3]===255;
 // Capture only the actual union of source glyph supports and authored target
 // bounds. The private final buffer is copied, so later callers cannot change
@@ -218,7 +243,8 @@ export async function prepareOrdinaryExactRecoveredVisual({doc,section,page,raw,
     for(let y=Math.max(0,q[1]);y<Math.min(H,q[3])&&!bad;y++)for(let x=Math.max(0,q[0]);x<Math.min(W,q[2]);x++){if(!r.supports.some(s=>contains(s,x,y)))continue;const k=(y*W+x)*4,p=old.data.subarray(k,k+4),b=cleaned.subarray(k,k+4),h=prior.data.subarray(k,k+4);if(b[3]!==255||backing&&!eq(backing,b)){bad=true;break;}if(!backing)backing=Array.from(b);if(eq(p,b))continue;if(protectedAt(x,y)||!blend(p,b,ink)||!eq(h,p)&&!eq(h,b)){bad=true;break;}deltas[i].push([k,k]);count++;}
     // All actual old ink in the source scope must belong to this exact
     // selected support, or to an independently protected foreign item.
-    if(!bad&&backing){const s=r.scope;for(let y=Math.max(0,s[1]);y<Math.min(H,s[3])&&!bad;y++)for(let x=Math.max(0,s[0]);x<Math.min(W,s[2]);x++){if(r.supports.some(a=>contains(a,x,y))||protectedAt(x,y)||others.some(a=>contains(a,x,y)))continue;const k=(y*W+x)*4;if(!eq(old.data.subarray(k,k+4),backing)){bad=true;break;}}}
+    if(!bad&&backing&&count){const fringe=collectRetainedSelectedSourceFringe({width:W,height:H,scope:r.scope,supports:r.supports,other:others,old:old.data,clean:cleaned,host:prior.data,backing,ink,selected:deltas[i],protectedAt});
+     if(!fringe)bad=true;else if(fringe.deltas.length){for(const delta of fringe.deltas)deltas[i].push(delta);for(const support of fringe.supports)r.supports.push(support);note('retained-physical-owner-'+r.ordinal+'-source-fringe-current');}}
     if(bad||!count){invalid.add(i);deltas[i].length=0;}
    }
    if(invalid.size===rows.length){note('source-exterior-samples-'+JSON.stringify(samples));return hold('source-exterior-pixel-'+outside);}note('retained-cross-renderer-owned-source-current');

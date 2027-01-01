@@ -18,7 +18,8 @@ for(const phase of ['role-current','role-held','plan-current','same-member-held'
 retainedPhysicalStages.add('graphic-fragment-reviewed-ui-source-legibility-held');
 for(const reason of ['route-lease','route-generic','route-native','route-source','lease','absent','edition','page','section','source-seal','current','exception'])retainedPhysicalStages.add('retained-raw-cache-'+reason+'-held');
 const retainedOwnerRefusal=/^retained-physical-owner-(0|[1-9][0-9]*)-(no-reading|raw-owner|show-owner|show-style|shared-owner|current-reading-held|protected-source|mixed-color|target-fit)-held$/u;
-export const isRetainedPhysicalStage=stage=>retainedPhysicalStages.has(stage)||typeof stage==='string'&&Number.isSafeInteger(Number(retainedOwnerRefusal.exec(stage)?.[1]));
+const retainedOwnerFringe=/^retained-physical-owner-(0|[1-9][0-9]*)-source-fringe-current$/u;
+export const isRetainedPhysicalStage=stage=>retainedPhysicalStages.has(stage)||typeof stage==='string'&&Number.isSafeInteger(Number((retainedOwnerRefusal.exec(stage)??retainedOwnerFringe.exec(stage))?.[1]));
 // Exact onHold reasons emitted by reflowOrdinaryLocalTarget and prefixed
 // by the actual local multiline caller. No arbitrary error/detail strings.
 export const ordinaryLocalTargetFitHoldStages=Object.freeze(['input','backdrop','source-vacancy','canvas','plan','ink-role','empty-run','alpha-outside','alpha-crop-edge','alpha-protected','alpha-source-stale','alpha-no-vacancy','exception'].map(reason=>'local-multiline-target-fit-'+reason+'-held'));
