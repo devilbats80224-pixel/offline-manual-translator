@@ -6,9 +6,9 @@ import {reviewedFixedBytes,copyReviewedFixedBytes,equalReviewedFixedBytes} from 
 import {adjacentOperatorSnapshot,captureAdjacentOperatorCurrent} from './rotated-native-frame.mjs';
 import {extractNativePdfPageText} from './native-page-text.mjs';
 import {nativeItemOwnershipForPage,captureNativeRawGraphLease} from './native-item-ownership.mjs';
-import {readPdfDirectOriginalLease} from './pdf-preview-session.mjs';
+import {readPdfDirectOriginalLease,readPdfDirectOriginalLeaseSourceScope} from './pdf-preview-session.mjs';
 import {createOrdinaryVisualBoundaryCheck} from './ordinary-visual-boundary.mjs';
-const sessions=new WeakMap(),uploadPages=new WeakMap(),uploadRawPages=new WeakMap();
+const sessions=new WeakMap(),uploadPages=new WeakMap(),uploadRawPages=new WeakMap(),uploadSessionRawPages=new WeakMap();
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 const hash=async bytes=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),n=>n.toString(16).padStart(2,'0')).join('');
 const own=(o,k)=>Object.getOwnPropertyDescriptor(o??{},k)?.value;
@@ -102,10 +102,24 @@ export async function readAdaptiveUploadSourcePage({directLease,source,edition,p
   // Initial native raw source custody is independent of optional full scene
   // proof (operator graph, annotations, raster geometry). Do not discard the
   // already authenticated extraction merely because another component held.
-  const nativeRawCurrent=rawCurrent??captureNativeRawGraphLease(raw);
-  if(pg.rotate===0&&nativeRawCurrent?.()===true&&nativeItemOwnershipForPage(independent)?.rows.some(r=>r?.role==='native-extraction-source-items-only'&&r.indices?.length)){
+  const nativeRawCurrent=rawCurrent??captureNativeRawGraphLease(raw),nativeOwnerGraph=nativeItemOwnershipForPage(independent);
+  if(pg.rotate===0&&nativeRawCurrent?.()===true&&nativeOwnerGraph?.rows.some(r=>r?.role==='native-extraction-source-items-only'&&r.indices?.length)){
    let saved=uploadRawPages.get(pdf);if(!saved){saved=new Map();uploadRawPages.set(pdf,saved);}
-   saved.set(page,Object.freeze({edition,sections,section:independent,page:pg,raw,current:nativeRawCurrent}));
+   const nativeGraphCurrent=captureNativeRawGraphLease(raw);
+   // Bind immutable source metadata to both the current parser and its exact
+   // private upload. The parser-specific scene/graphics stay parser-owned.
+   let live=true;const localSeal=()=>{try{return live=live&&nativeRawCurrent()===true;}catch{return live=false;}};
+   if(localSeal()){
+    const entry=Object.freeze({edition,sections,section:independent,page:pg,raw,current:localSeal,viewport:JSON.stringify([view.rotation,view.width,view.height,view.viewBox,view.transform])});
+    saved.set(page,entry);
+    const sourceScope=nativeGraphCurrent?readPdfDirectOriginalLeaseSourceScope(directLease,{source,edition})?.scope:null;
+    if(sourceScope){
+     let stable=true;const rawSeal=()=>{try{return stable=stable&&localSeal()&&nativeGraphCurrent()===true;}catch{return stable=false;}};
+     let owner=uploadSessionRawPages.get(sourceScope);if(!owner){owner=new Map();uploadSessionRawPages.set(sourceScope,owner);}
+     // Retain no old PDF.js page proxy in the parser-independent raw cache.
+     owner.set(page,Object.freeze({edition,sections,section:independent,raw,current:rawSeal,viewport:entry.viewport,ownerProofStamp:JSON.stringify(nativeOwnerGraph)}));
+    }
+   }
   }
   const list=extracted.operatorList??await pg.getOperatorList();
   let annotations=null;try{annotations=await pg.getAnnotations({intent:'any'});}catch{/* Unsupported annotation state keeps old selected route. */}
@@ -157,6 +171,35 @@ export function readRetainedAdaptiveUploadPageRaw({directLease,source,edition,pa
   let valid=true;const current=()=>{if(!valid)return false;try{return valid=readPdfDirectOriginalLease(directLease,{source,edition})===pdf&&uploadRawPages.get(pdf)?.get(page.pageNumber)===saved&&saved.sections[page.pageNumber-1]===section&&section.p===page.pageNumber&&page.rotate===0&&saved.current();}catch{return valid=false;}};
   return current()?Object.freeze({raw:saved.raw,current,sourceOnly:true,paintAuthority:false,saveAuthority:false}):held('current');
  }catch{return held('exception');}
+}
+// The common ordinary fallback can reuse the actual initial owner graph
+// after the *same private upload* recreates its PDF.js task. A new parser
+// gets new process-local font names; do not relax native graph comparison.
+// Instead, bind the original graph, section, exact uploaded bytes and the
+// independently authenticated actual current page/viewport. No previous
+// operator list, image, target, or native/Save permission is carried.
+export async function readRetainedAdaptiveCurrentUploadPageRaw(args={}){
+ let first=null;const local=readRetainedAdaptiveUploadPageRaw({...args,onStage:s=>{first=s;}});
+ if(local)return local;
+ const note=s=>{try{args.onStage?.(s);}catch{}},held=s=>{note(s);return null;};
+ if(first!=='retained-raw-cache-absent-held'&&first!=='retained-raw-cache-page-held')return held(first??'retained-raw-cache-exception-held');
+ try{
+  const {directLease,source,edition,page,section}=args,identity=readPdfDirectOriginalLeaseSourceScope(directLease,{source,edition}),pdf=identity?.doc,scope=identity?.scope,n=page?.pageNumber;
+  if(!pdf||!scope||!Number.isSafeInteger(n)||n<1||n>pdf.numPages)return held(first);
+  const registry=uploadSessionRawPages.get(scope),saved=registry?.get(n);
+  if(!saved)return held(first);
+  const originalCurrent=()=>saved.edition===edition&&saved.section===section&&saved.sections[n-1]===section&&section.p===n&&section.view?.rotation===0&&saved.current()===true&&JSON.stringify(nativeItemOwnershipForPage(section))===saved.ownerProofStamp;
+  if(!originalCurrent())return held('retained-raw-cache-source-seal-held');
+  // getPage confirms actual current parser custody; the selected page is
+  // already open. This is NOT another getTextContent or native extraction.
+  const opened=await pdf.getPage(n);
+  if(opened!==page||page.rotate!==0)return held('retained-raw-cache-page-held');
+  const viewportCurrent=()=>{const v=page.getViewport({scale:1});return JSON.stringify([v.rotation,v.width,v.height,v.viewBox,v.transform])===saved.viewport;};
+  let valid=true;const current=()=>{if(!valid)return false;try{const live=readPdfDirectOriginalLeaseSourceScope(directLease,{source,edition});return valid=originalCurrent()===true&&opened===page&&page.pageNumber===n&&page.rotate===0&&viewportCurrent()&&live?.doc===pdf&&live?.scope===scope&&uploadSessionRawPages.get(scope)===registry&&registry.get(n)===saved;}catch{return valid=false;}};
+  if(!current())return held('retained-raw-cache-current-held');
+  note('retained-raw-cache-reopened-current');
+  return Object.freeze({raw:saved.raw,current,sourceOnly:true,paintAuthority:false,saveAuthority:false});
+ }catch{return held('retained-raw-cache-exception-held');}
 }
 // A private upload view may avoid a redundant full ArrayBuffer copy only
 // while the actual selected direct parser holds the exact immutable source.

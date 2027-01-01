@@ -82,7 +82,13 @@ function beginExactPdfUploadIdentity(source,expected,canonicalLarge){
 export function readPdfDirectOriginalLease(token,{source,edition}={}){
  try{const r=directOriginalLeases.get(token);return r&&r.edition===edition&&r.current()&&reviewedFixedBytes(source)&&equalReviewedFixedBytes(source,r.sealed)?r.doc:null;}catch{return null;}
 }
+// Raw owner metadata is owned by one private exact upload session, not the
+// transient PDF.js parser/font namespace. A live lease is still mandatory.
+export function readPdfDirectOriginalLeaseSourceScope(token,{source,edition}={}){
+ try{const r=directOriginalLeases.get(token);return r&&readPdfDirectOriginalLease(token,{source,edition})===r.doc?Object.freeze({doc:r.doc,scope:r.sourceScope}):null;}catch{return null;}
+}
 export function pdfDirectSourceSession({open,sourceBytes=null,readEdition=null,openSource=null,uploadIdentity=null}){
+  const sourceScope=Object.freeze({});
   let task=null,epoch=0,tail=Promise.resolve(),edition=null;const sharedPaints=new Set();
   const provided=uploadIdentity!==null,identity=provided?uploadedPdfIdentities.get(uploadIdentity):null;
   const qualified=reviewedFixedBytes(sourceBytes)&&typeof readEdition==='function'&&typeof openSource==='function';
@@ -115,7 +121,7 @@ export function pdfDirectSourceSession({open,sourceBytes=null,readEdition=null,o
     const held=task,doc=await held.promise;
     if(ticket!==epoch||!exactSource()||edition!==null&&readEdition()!==edition||!exactSource())return null;
     let lease=null;
-    if(sealed&&edition!==null){lease=Object.freeze({});let valid=true;directOriginalLeases.set(lease,{doc,sealed,edition,current:()=>valid=valid&&ticket===epoch&&task===held&&readEdition()===edition&&exactSource()});}
+    if(sealed&&edition!==null){lease=Object.freeze({});let valid=true;directOriginalLeases.set(lease,{doc,sealed,edition,sourceScope,current:()=>valid=valid&&ticket===epoch&&task===held&&readEdition()===edition&&exactSource()});}
     return {doc,lease};
   }
   async function perform(ticket,paint,entry){
