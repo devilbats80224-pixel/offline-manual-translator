@@ -237,6 +237,7 @@ function ordinaryVisualBlockStatus(frame,body,image,nativeSection,terms=null,req
    literalGuards.push(()=>{try{return live=live&&body.lines[i]===source&&printedLiteralPolicy(source,nativeRole(i)).role==='verified-public-filename-footer';}catch{return live=false;}});
    return source!==target;
   }
+  if(Number.isSafeInteger(role.sourceOrdinal)&&printedLiteralPolicy(source,role).role==='verified-institution-header')return source!==target;
   if(visualNorm(source)===visualNorm(target)){
    if(!/[A-Za-z]/u.test(source))return false;
    if(source.trim()!==target.trim())return true;
