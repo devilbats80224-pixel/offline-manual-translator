@@ -53,7 +53,7 @@ const project=(q,vp)=>{const a=[[q[0],q[1]],[q[0],q[3]],[q[2],q[1]],[q[2],q[3]]]
 // original+clean white predicate and half-open pixel boundary are unchanged.
 export function ordinaryPreviewVacancyIndex(original,clean,W,H,background=[255,255,255,255]){
  if(!Array.isArray(background)||background.length!==4||background[3]!==255||background.some(v=>!Number.isInteger(v)||v<0||v>255))return null;
- if(!Number.isSafeInteger(W)||!Number.isSafeInteger(H)||W<1||H<1||W*H>1440000||!reviewedFixedBytes(original,true)||!reviewedFixedBytes(clean,true)||original.length!==W*H*4||clean.length!==original.length)return null;
+ if(!Number.isSafeInteger(W)||!Number.isSafeInteger(H)||W<1||H<1||!Number.isSafeInteger(W*H*4)||!reviewedFixedBytes(original,true)||!reviewedFixedBytes(clean,true)||original.length!==W*H*4||clean.length!==original.length)return null;
  const stride=W+1,index=new Uint32Array(stride*(H+1)),[r,g,b,a]=background;
  for(let y=0;y<H;y++){let count=0;const offset=y*W;for(let x=0;x<W;x++){const k=(offset+x)*4;if(original[k]!==r||original[k+1]!==g||original[k+2]!==b||original[k+3]!==a||clean[k]!==r||clean[k+1]!==g||clean[k+2]!==b||clean[k+3]!==a)count++;const at=(y+1)*stride+x+1;index[at]=index[at-stride]+count;}}
  return q=>{if(!Array.isArray(q)||q.length!==4||q.some(v=>!Number.isSafeInteger(v))||!inside(q,[0,0,W,H])||q[0]>q[2]||q[1]>q[3])return false;const [l,t,r,b]=q;return index[b*stride+r]-index[t*stride+r]-index[b*stride+l]+index[t*stride+l]===0;};
@@ -75,7 +75,7 @@ async function regionSHA(pixels,regions,width){
 // Overlapping source and target rectangles count a cell once.
 export function countOrdinaryChangedRegionPixels({original,rendered,regions,width,height}={}){
  try{
-  if(!Number.isSafeInteger(width)||!Number.isSafeInteger(height)||width<1||height<1||width*height>1440000||
+  if(!Number.isSafeInteger(width)||!Number.isSafeInteger(height)||width<1||height<1||!Number.isSafeInteger(width*height*4)||
    !reviewedFixedBytes(original,true)||!reviewedFixedBytes(rendered,true)||original.length!==width*height*4||rendered.length!==original.length||
    !Array.isArray(regions)||!regions.length||regions.length>25||regions.some(q=>!valid(q)||!q.every(Number.isSafeInteger)||!inside(q,[0,0,width,height])))return null;
   const ow=wordData(original),rw=wordData(rendered),sorted=regions.slice().sort((a,b)=>a[0]-b[0]);
@@ -168,7 +168,7 @@ export async function renderOrdinaryDisjointOwnerPage({doc,section,rows,terms,so
   if(!doc||doc.sections?.[section?.p-1]!==section||!sourceSession||!Array.isArray(rows)||!rows.length||rows.length>12||typeof current!=='function'||typeof postCommit!=='function'||typeof createCanvas!=='function'||!Array.isArray(protectedBoxes)||!protectedBoxes.every(valid)||before===after||before.width!==after.width||before.height!==after.height||signal?.aborted)return hold('input');
   const page=section.p,edition=doc.fileDigest,source=readAdaptivePreviewSessionSource(sourceSession,{doc,page,edition});
   const W=before.width,H=before.height,scale=viewport?.scale,transform=viewport?.transform?.slice(),fixedBoxes=protectedBoxes.map(q=>q.slice());
-  if(!source||!Number.isSafeInteger(W)||!Number.isSafeInteger(H)||W<1||H<1||W*H>1440000||!Number.isFinite(scale)||scale<=0||scale>1.8||transform?.length!==6)return hold('input');
+  if(!source||!Number.isSafeInteger(W)||!Number.isSafeInteger(H)||W<1||H<1||!Number.isSafeInteger(W*H*4)||!Number.isFinite(scale)||scale<=0||transform?.length!==6)return hold('input');
   const create=(w,h)=>{const c=createCanvas(w,h);if(!c||c===before||c===after||made.includes(c)||c.width!==w||c.height!==h)throw Error('canvas');made.push(c);return c;};
   let liveState=true;const readOwner=r=>readOrdinaryDraftNativeOwner(r.ordinaryDraftOwner,{doc,section,ordinal:r.ordinal,target:r.target,terms,context:r.context});
   const selected=rows.map(row=>({row,owner:readOwner(row)}));if(selected.some(o=>!o.owner)||new Set(selected.map(o=>o.owner.ordinal)).size!==rows.length)return hold('owner');
@@ -479,7 +479,7 @@ export async function renderOrdinaryOwnedWhiteLabelPreview({doc,section,rows,ter
  try{
   if(!doc||doc.sections?.[section?.p-1]!==section||!sourceSession||!Array.isArray(rows)||rows.length!==1||typeof current!=='function'||typeof postCommit!=='function'||typeof createCanvas!=='function'||!Array.isArray(protectedBoxes)||!protectedBoxes.every(valid)||before===after||before.width!==after.width||before.height!==after.height||signal?.aborted)return hold('input');
   const row=rows[0],page=section.p,edition=doc.fileDigest,source=readAdaptivePreviewSessionSource(sourceSession,{doc,page,edition}),scale=viewport?.scale,transform=viewport?.transform?.slice(),fixedBoxes=protectedBoxes.map(q=>q.slice()),W=before.width,H=before.height;
-  if(!source||!Number.isSafeInteger(W)||!Number.isSafeInteger(H)||W<1||H<1||W*H>1440000||!Number.isFinite(scale)||scale<1||scale>1.8||transform?.length!==6||viewport.rotation!==0)return hold('input');
+  if(!source||!Number.isSafeInteger(W)||!Number.isSafeInteger(H)||W<1||H<1||!Number.isSafeInteger(W*H*4)||!Number.isFinite(scale)||scale<=0||transform?.length!==6||viewport.rotation!==0)return hold('input');
   const readOwner=()=>readOrdinaryDraftNativeOwner(row.ordinaryDraftOwner,{doc,section,ordinal:row.ordinal,target:row.target,terms,context:row.context}),owner=readOwner();
   if(!owner||owner.membership.lines.length!==1||owner.unit.boxes.length!==1||owner.source.length>110||owner.target.length>160||/[\r\n]/u.test(owner.source+owner.target)||!/\p{Script=Han}/u.test(owner.target))return hold('owner');
   const shortLabel=/^\p{L}[A-Za-z ]{0,23}$/u.test(owner.source)&&/^\p{Script=Han}{1,6}$/u.test(owner.target);
@@ -650,7 +650,7 @@ export async function renderOrdinaryOwnedWhiteLabelPreview({doc,section,rows,ter
 // an earlier owner, protected link/stamp, or any other backing pixel.
 export function verifyDetachedOrdinaryLabelDelta({previous,next,width,height,regions,protectedBoxes}={}){
  try{
-  if(!Number.isSafeInteger(width)||!Number.isSafeInteger(height)||width<1||height<1||width*height>1440000||!reviewedFixedBytes(previous,true)||!reviewedFixedBytes(next,true)||previous.length!==width*height*4||next.length!==previous.length||!Array.isArray(regions)||!regions.length||regions.length>24||!Array.isArray(protectedBoxes)||protectedBoxes.length>4096||[...regions,...protectedBoxes].some(q=>!valid(q)||!q.every(Number.isSafeInteger)||!inside(q,[0,0,width,height])))return false;
+  if(!Number.isSafeInteger(width)||!Number.isSafeInteger(height)||width<1||height<1||!Number.isSafeInteger(width*height*4)||!reviewedFixedBytes(previous,true)||!reviewedFixedBytes(next,true)||previous.length!==width*height*4||next.length!==previous.length||!Array.isArray(regions)||!regions.length||regions.length>24||!Array.isArray(protectedBoxes)||protectedBoxes.length>4096||[...regions,...protectedBoxes].some(q=>!valid(q)||!q.every(Number.isSafeInteger)||!inside(q,[0,0,width,height])))return false;
   const a=wordData(previous),b=wordData(next);let changed=0;
   for(let k=0;k<a.length;k++)if(a[k]!==b[k]){const x=k%width,y=Math.floor(k/width);if(!regions.some(q=>has(q,x,y))||protectedBoxes.some(q=>has(q,x,y)))return false;changed++;}
   return changed>0;
@@ -665,7 +665,7 @@ export async function composeDetachedOrdinaryNativeLabels({doc,section,rows,term
  const note=phase=>{try{onStage?.('ordinary-detached-label-'+phase);}catch{}};
  try{
   const W=before?.width,H=before?.height;
-  if(!sourceSession||!doc||doc.sections?.[section?.p-1]!==section||!Array.isArray(rows)||!rows.length||rows.length>12||typeof current!=='function'||typeof strictCurrent!=='function'||current()!==true||strictCurrent()!==true||before===strictAfter||strictAfter?.width!==W||strictAfter?.height!==H||!Number.isSafeInteger(W)||!Number.isSafeInteger(H)||W<1||H<1||W*H>1440000||!Array.isArray(protectedBoxes)||protectedBoxes.some(q=>!valid(q)||!q.every(Number.isSafeInteger)||!inside(q,[0,0,W,H])))return null;
+  if(!sourceSession||!doc||doc.sections?.[section?.p-1]!==section||!Array.isArray(rows)||!rows.length||rows.length>12||typeof current!=='function'||typeof strictCurrent!=='function'||current()!==true||strictCurrent()!==true||before===strictAfter||strictAfter?.width!==W||strictAfter?.height!==H||!Number.isSafeInteger(W)||!Number.isSafeInteger(H)||W<1||H<1||!Number.isSafeInteger(W*H*4)||!Array.isArray(protectedBoxes)||protectedBoxes.some(q=>!valid(q)||!q.every(Number.isSafeInteger)||!inside(q,[0,0,W,H])))return null;
   const source=copyReviewedFixedBytes(canvasPixels(before),true),strict=copyReviewedFixedBytes(canvasPixels(strictAfter),true),fixed=protectedBoxes.map(q=>q.slice());
   visual=createCanvas(W,H);if(!visual||visual===before||visual===strictAfter||visual.width!==W||visual.height!==H)return null;
   const ctx=visual.getContext('2d',{willReadFrequently:true,colorSpace:'srgb'}),initial=ctx.createImageData(W,H);initial.data.set(strict);ctx.putImageData(initial,0,0);

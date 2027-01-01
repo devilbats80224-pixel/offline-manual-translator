@@ -7,7 +7,7 @@ const open=(data,extra={})=>getDocument({data:new Uint8Array(data),disableFontFa
 const canvas=(w,h)=>{const c=createCanvas(w,h),g=c.getContext('2d',{alpha:true,colorSpace:'srgb'});if(!g.getContextAttributes)g.getContextAttributes=()=>({alpha:true,colorSpace:'srgb',willReadFrequently:true});return c;};
 const pix=c=>c.getContext('2d').getImageData(0,0,c.width,c.height).data;
 const sha=s=>createHash('sha256').update(s).digest('hex');
-async function fixture(labelMode=null){
+async function fixture(labelMode=null,displayScale=1){
  const N=PDFName.of;
  const d=await PDFDocument.create({updateMetadata:false}),p=d.addPage(labelMode==='recorded-white'?[1100,1100]:[600,450]),ctx=d.context;
  const makeFont=async(style)=>{const fontBytes=await readFile(new URL('../node_modules/pdfjs-dist/standard_fonts/LiberationSans-'+style+'.ttf',import.meta.url));
@@ -38,8 +38,8 @@ async function fixture(labelMode=null){
   u.tr=target;body.result[ordinal]=target;const make=u.boxes.length===1?captureOrdinarySingleLineDraftNativeOwner:captureOrdinaryDraftNativeOwner;
   const owner=make({doc,section,body,ordinal,terms,context,current:()=>active});assert.ok(owner);rows.push({unit:u,ordinal,target,context,ordinaryDraftOwner:owner});
  }
- const before=canvas(viewport.width,viewport.height),after=canvas(viewport.width,viewport.height);await pg.render({canvas:before,viewport,background:'white'}).promise;after.getContext('2d').putImageData(before.getContext('2d').getImageData(0,0,viewport.width,viewport.height),0,0);
- const sourceSession=createAdaptivePreviewSourceSession({doc,source,page:1,edition,open,OPS}),stages=[],input={doc,section,rows,terms,sourceSession,before,after,viewport,protectedBoxes:[],createCanvas:canvas,OPS,current:()=>active,postCommit:()=>active,onStage:s=>stages.push(s)};
+ const display=displayScale===1?viewport:pg.getViewport({scale:displayScale}),before=canvas(Math.ceil(display.width),Math.ceil(display.height)),after=canvas(before.width,before.height);await pg.render({canvas:before,viewport:display,background:'white'}).promise;after.getContext('2d').putImageData(before.getContext('2d').getImageData(0,0,before.width,before.height),0,0);
+ const sourceSession=createAdaptivePreviewSourceSession({doc,source,page:1,edition,open,OPS}),stages=[],input={doc,section,rows,terms,sourceSession,before,after,viewport:display,protectedBoxes:[],createCanvas:canvas,OPS,current:()=>active,postCommit:()=>active,onStage:s=>stages.push(s)};
  return {input,stages,body,source,edition,stop:()=>active=false,close:async()=>{await closeAdaptivePreviewSourceSession(sourceSession);await task.destroy();}};
 }
 test('real ordinary two-owner page uses one selected SHOW clean plane and one final target render, preserves other labels/vector, no Save',async()=>{
@@ -341,4 +341,17 @@ test('ordinary local page reuses one true host-scale clean plane and one target 
   }
   assert.ok(receipts.every(r=>r.readbackCurrent()));const changed=pix(after);let n=0;for(let i=0;i<changed.length;i+=4){const x=i/4%before.width,y=Math.floor(i/4/before.width),inside=receipts.some(r=>x>=r.x&&y>=r.y&&x<r.x+r.imageData.width&&y<r.y+r.imageData.height);if(!inside)assert.deepEqual(changed.subarray(i,i+4),original.subarray(i,i+4));else if(changed[i]!==original[i])n++;}assert.ok(n>100);
  }finally{await f.close();globalThis.ImageData=old;}
+});
+
+test('actual ordinary previews follow valid display geometry rather than fixed zoom or pixel limits',async()=>{
+ const old=globalThis.ImageData;globalThis.ImageData=ImageData;
+ try{for(const [mode,scale,render] of [[null,2.4,renderOrdinaryDisjointOwnerPage],['white',2.2,renderOrdinaryOwnedWhiteLabelPreview],['white',0.85,renderOrdinaryOwnedWhiteLabelPreview]]){
+  const f=await fixture(mode,scale);try{
+   const original=pix(f.input.before),target=f.input.after;
+   const r=await render(f.input);assert.ok(r,scale+': '+f.stages.join(','));assert.ok(r.current());assert.equal(r.saveVerified,false);
+   const actual=pix(target),W=target.width,H=target.height;let changed=0;
+   for(let y=0;y<H;y++)for(let x=0;x<W;x++){const k=(y*W+x)*4;if(original[k]!==actual[k]||original[k+1]!==actual[k+1]||original[k+2]!==actual[k+2]){changed++;assert.ok(x<330*scale&&y<265*scale);}}
+   assert.ok(changed>0);
+  }finally{await f.close();}
+ }}finally{globalThis.ImageData=old;}
 });

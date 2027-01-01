@@ -278,18 +278,18 @@ export async function renderReviewedDamagedHostPreview({prepared,canvases,open,c
   // independent merge/region/current witness. The byte route is unchanged.
   if(prepared.host.binding.directCanvas===true){
    if(!preparedPreviews.has(prepared)||typeof createCanvas!=='function')return null;
-   const scale=prepared.host.binding.displayScale;if(!Number.isFinite(scale)||scale<=0||scale>1.8)return null;
+   const scale=prepared.host.binding.displayScale;if(!Number.isFinite(scale)||scale<=0)return null;
    const [before,after]=frames;let task,page,viewport;
    try{
     task=open(copyReviewedFixedBytes(prepared.source),{disableFontFace:false,fontExtraProperties:true});const pdf=await task.promise;if(!live())return null;page=await pdf.getPage(prepared.page);if(!live())return null;
-    viewport=page.getViewport({scale});if(page.rotate!==0||Math.max(viewport.width,viewport.height)>1200)return null;
-    before.width=Math.ceil(viewport.width);before.height=Math.ceil(viewport.height);if(!prepareReviewedSingletonHostRasterContext(before)||!live())return null;
+    viewport=page.getViewport({scale});if(page.rotate!==0||!Number.isSafeInteger(Math.ceil(viewport.width)*Math.ceil(viewport.height)*4)||viewport.width<=0||viewport.height<=0)return null;
+    before.width=Math.ceil(viewport.width);before.height=Math.ceil(viewport.height);if(before.width!==Math.ceil(viewport.width)||before.height!==Math.ceil(viewport.height)||!prepareReviewedSingletonHostRasterContext(before)||!live())return null;
     await page.render({canvas:before,viewport,background:'white'}).promise;
    }finally{page?.cleanup();await task?.destroy();}
    if(!arrayCurrent(canvases,frames)||signal?.aborted||before.width!==Math.ceil(viewport.width)||before.height!==Math.ceil(viewport.height))return null;
    const width=before.width,height=before.height,read=c=>{const q=c.getContext('2d',{willReadFrequently:true})?.getImageData(0,0,width,height)?.data;return reviewedFixedBytes(q,true)?copyReviewedFixedBytes(q,true):null;},original=read(before);
    if(!original||original.length!==width*height*4)return null;
-   after.width=width;after.height=height;if(!prepareReviewedSingletonHostRasterContext(after))return null;
+   after.width=width;after.height=height;if(after.width!==width||after.height!==height||!prepareReviewedSingletonHostRasterContext(after))return null;
    const ctx=after.getContext('2d'),data=ctx.createImageData(width,height);data.data.set(original);ctx.putImageData(data,0,0);
    if(!arrayCurrent(canvases,frames)||!equalReviewedFixedBytes(read(before),original)||!equalReviewedFixedBytes(read(after),original))return null;
    const merged=await mergeReviewedDamagedHostPreview({prepared,before,after,viewport,protectedBoxes:[],open,createCanvas,signal,current:()=>arrayCurrent(canvases,frames)&&current()===true&&arrayCurrent(canvases,frames)});
@@ -297,8 +297,8 @@ export async function renderReviewedDamagedHostPreview({prepared,canvases,open,c
   }
   const bytes=prepared.host.read();if(!bytes)return null;let viewport=null;
   for(const [i,data] of [prepared.source,bytes].entries()){
-   let task,page;try{if(!live())return null;task=open(copyReviewedFixedBytes(data),{disableFontFace:false,fontExtraProperties:true});const pdf=await task.promise;page=await pdf.getPage(prepared.page);const v=page.getViewport({scale:1});if(page.rotate!==0||Math.max(v.width,v.height)>1200||viewport&&!same(viewport.transform,v.transform))return null;viewport=v;
-    const canvas=canvases[i];canvas.width=Math.ceil(v.width);canvas.height=Math.ceil(v.height);if(!prepareReviewedSingletonHostRasterContext(canvas))return null;await page.render({canvas,viewport:v,background:'white'}).promise;
+   let task,page;try{if(!live())return null;task=open(copyReviewedFixedBytes(data),{disableFontFace:false,fontExtraProperties:true});const pdf=await task.promise;page=await pdf.getPage(prepared.page);const v=page.getViewport({scale:1});if(page.rotate!==0||!Number.isSafeInteger(Math.ceil(v.width)*Math.ceil(v.height)*4)||v.width<=0||v.height<=0||viewport&&!same(viewport.transform,v.transform))return null;viewport=v;
+    const canvas=canvases[i];canvas.width=Math.ceil(v.width);canvas.height=Math.ceil(v.height);if(canvas.width!==Math.ceil(v.width)||canvas.height!==Math.ceil(v.height)||!prepareReviewedSingletonHostRasterContext(canvas))return null;await page.render({canvas,viewport:v,background:'white'}).promise;
    }finally{page?.cleanup();await task?.destroy();}
   }
   if(!live()||!await (preparedPreviews.has(prepared)?verifyReviewedDamagedLogicalRoleVisiblePreview:verifyReviewedDamagedLogicalRoleCarrierPreview)({token:prepared.carrier,source:prepared.source,before:frames[0],after:frames[1]})||!live())return null;
@@ -309,7 +309,7 @@ export async function renderReviewedDamagedHostPreview({prepared,canvases,open,c
 // than the independently proved new damaged delta. Never a PDF Save token.
 export function mergeReviewedDamagedPreviewPixels(original,base,visible,width,height,protectedBoxes,onRefusal,{allowIdenticalPrior=false,identicalSourceClean=null,sourceDeletionAt=null}={}){
  const hold=reason=>{try{onRefusal?.(reason);}catch{}return null;};try{
-  if(!Number.isSafeInteger(width)||!Number.isSafeInteger(height)||width<1||height<1||width*height>1440000||
+  if(!Number.isSafeInteger(width)||!Number.isSafeInteger(height)||width<1||height<1||!Number.isSafeInteger(width*height*4)||
    ![original,base,visible].every(x=>reviewedFixedBytes(x)&&x.length===width*height*4)||original===base||original===visible||base===visible||original.buffer===base.buffer||original.buffer===visible.buffer||base.buffer===visible.buffer||
    !exactArray(protectedBoxes)||protectedBoxes.length>2048||identicalSourceClean!==null&&(!reviewedFixedBytes(identicalSourceClean)||identicalSourceClean.length!==original.length||typeof sourceDeletionAt!=='function'))return hold("input");
   const boxes=snapshotArray(protectedBoxes).map(q=>{const copy=snapshotArray(q);if(copy.length!==4||!copy.every(Number.isFinite)||copy[0]>=copy[2]||copy[1]>=copy[3])throw Error('protected-box');return copy;});
@@ -349,7 +349,7 @@ export function unionReviewedDamagedRegions(rects){
 }
 export async function projectReviewedDamagedMergedRegions({original,base,merged,width,height,groups,changed,onRefusal}={}){
  const hold=reason=>{try{onRefusal?.(reason);}catch{}return null;};try{
-  if(![original,base,merged].every(p=>reviewedFixedBytes(p)&&p.length===width*height*4)||!Array.isArray(groups)||!groups.length||groups.length>4||!Number.isSafeInteger(width)||!Number.isSafeInteger(height)||width<1||height<1||width*height>1440000)return hold("region-shape");
+  if(![original,base,merged].every(p=>reviewedFixedBytes(p)&&p.length===width*height*4)||!Array.isArray(groups)||!groups.length||groups.length>4||!Number.isSafeInteger(width)||!Number.isSafeInteger(height)||width<1||height<1||!Number.isSafeInteger(width*height*4))return hold("region-shape");
   const seen=new Set(),rects=[],out=[];let sum=0;
   for(const g of groups){
    if(!Number.isSafeInteger(g.ordinal)||g.ordinal<0||seen.has(g.ordinal)||![g.sourceSHA,g.targetSHA].every(h=>typeof h==='string'&&/^[a-f0-9]{64}$/u.test(h))||!Array.isArray(g.rects)||!g.rects.length||g.rects.length>24)return hold('region-shape');
@@ -419,7 +419,7 @@ export async function mergeReviewedDamagedHostPreview({prepared,before,after,vie
   // callback. A callback cannot substitute a different baseline.
   if(!preparedPreviews.has(prepared)||before===after||signal?.aborted||typeof current!=='function'||typeof postCommit!=='function'||!exactArray(protectedBoxes)||before.width!==after.width||before.height!==after.height)return held("input");
   const width=before.width,height=before.height,boxRefs=snapshotArray(protectedBoxes),boxes=boxRefs.map(snapshotArray),scale=viewport.scale,transform=snapshotArray(viewport.transform);
-  if(!Number.isSafeInteger(width)||!Number.isSafeInteger(height)||width<1||height<1||width>1200||height>1200)return held("scope");
+  if(!Number.isSafeInteger(width)||!Number.isSafeInteger(height)||width<1||height<1||!Number.isSafeInteger(width*height*4))return held("scope");
   const read=c=>{const data=c.getContext('2d',{willReadFrequently:true})?.getImageData(0,0,width,height)?.data;
    if(!reviewedFixedBytes(data,true))throw Error('fixed-preview-pixels');return new Uint8Array(data.buffer,data.byteOffset,data.byteLength);};
   const original=copyReviewedFixedBytes(read(before)),base=copyReviewedFixedBytes(read(after));let expectedAfter=base,valid=true;
@@ -435,7 +435,7 @@ export async function mergeReviewedDamagedHostPreview({prepared,before,after,vie
   }catch{frameCurrent();return valid=false;}};
   if(!live())return held("current");
   const direct=prepared.host.binding.directCanvas===true,bytes=direct?null:prepared.host.read();if(!direct&&!bytes||!live())return held("current");
-  scratch=createCanvas(width,height);if(!live()||scratch===before||scratch===after||!prepareReviewedSingletonHostRasterContext(scratch))return held("frame");
+  scratch=createCanvas(width,height);if(!live()||scratch===before||scratch===after||!scratch||scratch.width!==width||scratch.height!==height||!prepareReviewedSingletonHostRasterContext(scratch))return held("frame");
   let v;
   if(direct){
    const proof=prepared.host.readFrame?.();if(!proof||proof.w!==width||proof.h!==height||!same(proof.transform,transform)||!reviewedFixedBytes(proof.pixels)||proof.pixels.length!==width*height*4||scale!==prepared.host.binding.displayScale||!live())return held("frame");

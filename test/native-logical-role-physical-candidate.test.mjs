@@ -393,6 +393,16 @@ test('direct Canvas independently renders three target rows, preserves two sourc
  }
 });
 
+test('direct Canvas large valid frame keeps measured source ownership and actual foreign protection',async()=>{
+ const {createCanvas}=await import('@napi-rs/canvas'),{proveReviewedDamagedDirectCanvas:prove}=await import('../src/native-logical-role-physical-candidate.mjs');
+ const w=1320,h=1180,point=(x,y)=>[x,h-y],scope=[5,h-40,100,h-10],sourceScopes=[scope],targetScopes=[scope],protectedSource=[[110,h-200,150,h-160]];
+ const frame=source=>{const c=createCanvas(w,h),g=c.getContext('2d',{alpha:true,colorSpace:'srgb'});g.fillStyle='white';g.fillRect(0,0,w,h);g.fillStyle='#ab6000';g.fillRect(115,165,20,20);if(source){g.fillStyle='#000';g.font='12px sans-serif';g.fillText('ABC',10,25);}return {w,h,point,pixels:g.getImageData(0,0,w,h).data};};
+ const tile=()=>{const width=380,height=120,c=createCanvas(width,height),g=c.getContext('2d');g.font='40px "PingFang TC","Noto Sans CJK TC",sans-serif';g.fillStyle='#202020';g.fillText('完整',20,60);const raw=g.getImageData(0,0,width,height).data;return {width,height,x:scope[0],y:scope[1],drawWidth:95,drawHeight:30,ink:'#202020',alpha:Uint8Array.from({length:width*height},(_,i)=>raw[i*4+3])};};
+ const input={original:frame(true),clean:frame(false),actualTiles:[tile()],independentTiles:[tile()],sourceScopes,targetScopes,sourceInks:['#000000'],protectedSource,createCanvas,current:()=>true};
+ const r=prove(input);assert.ok(r);assert.equal(r.proof.exteriorChanged,0);assert.equal(r.proof.protectedChanged,0);assert.equal(r.saveAuthority,false);
+ input.clean.pixels[(170*w+120)*4]^=1;assert.equal(prove(input),null);
+});
+
 test('direct private host frame uses no candidate PDF open, preserves existing plate and rolls back failed terminal owner',async()=>{
  const {readFile}=await import('node:fs/promises'),{createCanvas,ImageData}=await import('@napi-rs/canvas'),{reviewedFixedBytes,copyReviewedFixedBytes,equalReviewedFixedBytes}=await import('../src/native-reviewed-fixed-bytes.mjs'),{boundedSourceSHA256:sha}=await import('../src/bounded-source-sha.mjs'),{mergeReviewedDamagedPreviewPixels,unionReviewedDamagedRegions,projectReviewedDamagedMergedRegions}=await import('../src/native-reviewed-damaged-host.mjs');
  const text=await readFile(new URL('../src/native-reviewed-damaged-host.mjs',import.meta.url),'utf8'),a=text.indexOf('export async function mergeReviewedDamagedHostPreview('),b=text.indexOf('export async function saveReviewedDamagedHost(',a);assert.ok(a>=0&&b>a);

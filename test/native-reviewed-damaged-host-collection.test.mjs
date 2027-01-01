@@ -209,3 +209,16 @@ test('literal owner prior source restoration permits only independently clean id
  assert.equal(mergeReviewedDamagedPreviewPixels(original,base,visible,3,1,[],undefined,{...options,sourceDeletionAt:()=>false}),null);
  const foreign=base.slice();foreign[0]=90;assert.equal(mergeReviewedDamagedPreviewPixels(original,foreign,visible,3,1,[],undefined,options),null);
 });
+
+test('large actual-sized RGBA composition and projection retain exact protected ownership',async()=>{
+ const width=1320,height=1180,size=width*height*4;
+ const original=new Uint8Array(size).fill(255),base=original.slice(),visible=original.slice();
+ const k=(100*width+100)*4,prior=(200*width+200)*4;
+ base[prior]=12;visible[k]=0;
+ const delta=mergeReviewedDamagedPreviewPixels(original,base,visible,width,height,[[200,200,201,201]]);
+ assert.ok(delta);assert.equal(delta.changed,1);assert.equal(delta.merged[prior],12);
+ const g={ordinal:2,sourceSHA:'a'.repeat(64),targetSHA:'b'.repeat(64),rects:[[100,100,101,101]]},args={original,base,merged:delta.merged,width,height,groups:[g],changed:delta.changed};
+ assert.equal((await projectReviewedDamagedMergedRegions(args))?.[0].changedPixels,1);
+ assert.equal(mergeReviewedDamagedPreviewPixels(original,base,visible,width,height,[[100,100,101,101]]),null);
+ const bad=delta.merged.slice();bad[0]=10;assert.equal(await projectReviewedDamagedMergedRegions({...args,merged:bad}),null);
+});

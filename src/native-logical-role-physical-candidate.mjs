@@ -377,7 +377,7 @@ export function proveReviewedDamagedDirectCanvas({layers=null,original,clean,act
  const note=reason=>{try{onRefusal?.(reason);}catch{}};let valid=true;
  try{
   if(!independentNativeParagraphFrames([original,clean])||typeof createCanvas!=='function'||typeof current!=='function'||!Array.isArray(actualTiles)||!Array.isArray(independentTiles)||!actualTiles.length||actualTiles.length!==independentTiles.length||actualTiles.length>24||actualTiles.length!==targetScopes?.length)return null;
-  const w=original.w,h=original.h;if(w!==clean.w||h!==clean.h||w<1||h<1||w*h>1440000||w>1200||h>1200)return null;
+  const w=original.w,h=original.h;if(w!==clean.w||h!==clean.h||w<1||h<1||!Number.isSafeInteger(w)||!Number.isSafeInteger(h)||!Number.isSafeInteger(w*h*4)||original.pixels.length!==w*h*4||clean.pixels.length!==w*h*4)return null;
   const typed=Object.getPrototypeOf(Uint8ClampedArray.prototype),get=k=>Object.getOwnPropertyDescriptor(typed,k).get,buffer=get('buffer'),offset=get('byteOffset'),length=get('byteLength');
   const view=p=>reviewedFixedBytes(p,true)?new Uint8Array(buffer.call(p),offset.call(p),length.call(p)):null;
   const snapshotFrame=f=>({ref:f,pixels:f.pixels,point:f.point,w:f.w,h:f.h,sealed:copyReviewedFixedBytes(f.pixels,true)});
@@ -463,7 +463,7 @@ export function proveReviewedDamagedDirectCanvas({layers=null,original,clean,act
 async function prepareLogicalRoleCandidate({source,omission,open,OPS,createCanvas,signal,onStage,onStyleHold,prepareDefaultFonts,displayScale=1}={},damaged,previewOnly=false){
  const stage=(s,detail)=>{try{onStage?.(s,detail);}catch{}},live=async()=>!signal?.aborted&&await (damaged?nativeReviewedDamagedPageOmissionCurrent:nativeLogicalRolePageOmissionCurrent)(omission,source);
  try{
-  if(typeof createCanvas!=='function'||typeof open!=='function'||!damaged&&typeof prepareDefaultFonts!=='function'||previewOnly&&(!Number.isFinite(displayScale)||displayScale<=0||displayScale>1.8)){if(previewOnly)stage('carrier-input-held');return null;}if(!await live()){if(previewOnly)stage('carrier-omission-current-held');return null;}
+  if(typeof createCanvas!=='function'||typeof open!=='function'||!damaged&&typeof prepareDefaultFonts!=='function'||previewOnly&&(!Number.isFinite(displayScale)||displayScale<=0)){if(previewOnly)stage('carrier-input-held');return null;}if(!await live()){if(previewOnly)stage('carrier-omission-current-held');return null;}
   stage('source-style');
   // Reviewed damaged Preview already explicitly opens its original
   // in disableFontFace proof mode. Keep the genuine same open identity
