@@ -45,7 +45,7 @@ test('formal actual recipe reuses all 51 exact retained reading editions without
  const other=p.find(r=>r.rawSHA!==known.rawSHA&&encodedByEdition.has(r.rawSHA)&&encodedByEdition.get(r.rawSHA)!==knownLength);assert.ok(other);const beforeOther=lengths.slice(),otherLength=encodedByEdition.get(other.rawSHA);assert.ok(read({sha:other.rawSHA,bytes:other.rawBytes,recipe:buildRecipe}));assert.equal(lengths.filter(n=>n===otherLength).length,beforeOther.filter(n=>n===otherLength).length+1);
  // Real compiled current recipe must bind source-derived frames without
  // changing their separately authenticated capture recipes or original edition.
- for(const [id,expected] of [['foamtec-04',[1,2,3,4,5,6,7,8,9,10,11]],['tel-oxs-appnote',[1,2,3,4,5,6,7]]]){
+ for(const [id,expected] of [['foamtec-04',[1,2,3,4,5,6,7,8,9,10,11]],['tel-oxs-appnote',[1,2,3,4,5,6,7]],['kla-tencor-utah',[1,2,3,4,5,6,7]]]){
   const doc=p.find(x=>x.id===id),value=read({sha:doc.rawSHA,bytes:doc.rawBytes,recipe:buildRecipe});assert.deepEqual(Array.from(value.completedFramePages??[]),expected);
   assert.equal(read({sha:doc.rawSHA,bytes:doc.rawBytes,recipe:'0'.repeat(64)}),null);
  }

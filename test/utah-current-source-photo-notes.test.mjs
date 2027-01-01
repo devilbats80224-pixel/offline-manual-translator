@@ -19,3 +19,22 @@ test('Utah installed actual original and corrected frames retain every source ph
  for(const g of q.record.graphics){const [x,y,r,b]=g.boxes[0];assert.equal(H(contexts[0].getImageData(x,y,r-x,b-y).data),g.originalCropSHA);assert.equal(H(contexts[1].getImageData(x,y,r-x,b-y).data),g.afterCropSHA);}
  }
 });
+
+// The real packager's authenticated origin map permits a current runtime
+// recipe to retain the exact historical capture recipe. An unbound caller,
+// foreign edition or changed archived proof must still fail closed.
+test('current runtime recipe retains the two genuine mac44 Utah owner archives',async()=>{
+ const {build}=await import('esbuild'),{runInNewContext}=await import('node:vm'),{resolve}=await import('node:path');
+ const current='1'.repeat(64),binding={recipe:current,origins:{[p.rawSHA]:p.recipe}};
+ const bundled=await build({stdin:{contents:"import {readRecoveredReviewedPreviewPage,validateRetainedArchiveNativeProof} from './recovered-reviewed-preview.mjs';globalThis.verify={readRecoveredReviewedPreviewPage,validateRetainedArchiveNativeProof};",resolveDir:resolve('src')},plugins:[{name:'exact-test-build-binding',setup(api){api.onResolve({filter:/^\.\/retained-archive-build-binding\.mjs$/},()=>({path:'binding',namespace:'exact-test'}));api.onLoad({filter:/^binding$/,namespace:'exact-test'},()=>({contents:'export default Object.freeze('+JSON.stringify(binding)+');',loader:'js'}));}}],bundle:true,write:false,format:'iife',platform:'browser',logLevel:'silent'});
+ const context={TextEncoder,TextDecoder,URL,atob,hostStructuredClone:structuredClone};runInNewContext('globalThis.structuredClone=value=>JSON.parse(JSON.stringify(hostStructuredClone(value)));\n'+bundled.outputFiles[0].text,context);
+ const {readRecoveredReviewedPreviewPage:read,validateRetainedArchiveNativeProof:verify}=context.verify;
+ for(const page of [1,2]){
+  const original=readRecoveredReviewedPreviewPage(p,page),source=sources.entries.find(x=>x.edition===p.rawSHA&&x.page===page),native=p.nativeSkeleton[page-1].units,pack={...p,recipe:current};
+  assert.equal(verify({q:original.record,source,pack,native}),true,'actual current runtime accepts exact archive capture recipe');
+  const actual=read(pack,page);assert.ok(actual);assert.equal(actual.record.actualCaptureRecipe,p.recipe);assert.deepEqual(Array.from(actual.body.result),original.body.result);
+  assert.equal(verify({q:original.record,source,pack:{...pack,recipe:'2'.repeat(64)},native}),false);
+  assert.equal(verify({q:original.record,source,pack:{...pack,rawSHA:'3'.repeat(64)},native}),false);
+  const bad=structuredClone(source);bad.sourceReviewEvidence.retainedArchiveEvidence.archiveRecipe='4'.repeat(64);assert.equal(verify({q:original.record,source:bad,pack,native}),false);
+ }
+});
