@@ -33,7 +33,7 @@ export function atomicPreviewWaitFailure({error,phase,stages,state}={}){
    state?.frameDetached===true||/\bframe (?:was |has been )?detached\b|\bframe is detached\b/iu.test(message)?'frame-detached':
    state?.pageClosed===true&&state?.browserConnected===true?'page-closed':
    state?.pageClosed===true||/\btarget page, context or browser has been closed\b|\btarget closed\b|\bpage is closed\b/iu.test(message)?'target-closed':
-   error?.name==='TimeoutError'?'timeout':
+   error?.name==='AtomicPreviewInfrastructureStopped'?'infrastructure-stopped':error?.name==='AtomicPreviewCurrentError'?'current-preview-error':error?.name==='AtomicPreviewSelectionChanged'?'selection-changed':error?.name==='AtomicPreviewIncomplete'?'current-preview-incomplete':error?.name==='TimeoutError'?'timeout':
    /\bexecution context (?:was destroyed|is not available)\b|\bcannot find context with specified id\b/iu.test(message)?'execution-context-destroyed':
    /\bevaluation failed\b|\bevaluation error\b|\bjavascript error\b/iu.test(message)?'evaluation-failed':'other-runtime-error';
  const source=Array.isArray(stages)?stages.filter(r=>r?.page===7&&Number.isSafeInteger(r.ticket)&&r.ticket>0):[],ticket=source.length?Math.max(...source.map(r=>r.ticket)):null;
