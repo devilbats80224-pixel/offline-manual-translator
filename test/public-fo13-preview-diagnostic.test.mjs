@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {publicFo13Diagnostic,readFo13RasterAttribution} from '../src/public-fo13-native-binding.mjs';
+import {publicFo13Diagnostic,readFo13RasterAttribution,fo13NativeDispatchGate,fo13NativeEdition,fo13CanonicalTarget,exactFo13NativeScopes} from '../src/public-fo13-native-binding.mjs';
 import {scopedDirectCanvasWitness} from '../src/pdf-native-scoped-layout.mjs';
 
 test('Fo13 native diagnostic preserves useful enum and no raw fields or invalid counts',()=>{
@@ -28,7 +28,8 @@ test('actual direct witness still refuses foreign exterior and missing ink with 
 test('exact Fo13 source, worker and direct host witness are connected to existing failed preview check',async()=>{
  const [layout,app,browser]=await Promise.all(['src/layout.mjs','src/app.mjs','test/public-technical-phrase-browser.mjs'].map(x=>readFile(new URL('../'+x,import.meta.url),'utf8')));
  assert.match(layout,/fo13DiagnosticPages=activeEdition===fo13NativeEdition\?/u);
- assert.match(layout,/pageTrace\.fo13Gate=prior\?'prior-held':sourceSha!==fo13NativeEdition\?'source-sha-held':rows\.length\?'other-rows-held':'worker-ready'/u);
+ assert.match(layout,/const gate=fo13NativeDispatchGate\(\{prior,sourceSha,rows,section:s,owner:fo13Start\.unit,previewPage,independentPreview\}\)/u);
+ assert.match(layout,/pageTrace\.fo13Gate=gate/u);
  assert.match(layout,/kind:ordinaryVisualOverlay\?\.page===f\.page\?'native-fo13-underlying-carrier-boundary':'native-fo13-boundary',[^\n]+state:'diagnostic'/u);
  assert.match(layout,/previewOnly:true,saveVerified:false,underlyingOnly:true/u);
  assert.match(app,/j\.doc\.fileDigest===fo13NativeEdition\?publicFo13Diagnostic/u);
@@ -201,4 +202,44 @@ test('original→omitted→final raster diagnostics distinguish removed source i
  assert.equal(publicFo13Diagnostic({...row,host:'direct-witness-proved'}).hostMatchedProtected,undefined);
  let getters=0;const bad=[{scale:1,get rasters(){getters++;return counts;}},v[1]];
  assert.equal(readFo13RasterAttribution(bad),null);assert.equal(getters,0);
+});
+
+test('current Fo13 exact selected p5 proof precedes independent generic candidates; whole Save and stale or competing same owner remain held',async()=>{
+ const s={p:5,view:{viewBox:[0,0,612,792]},units:Array.from({length:23},(_,i)=>({orig:'source-'+i}))},owner=s.units[8];
+ // Exact original Fo13 p5 ordinary source-frame fixture independently
+ // reports raster-intersecting generic candidate indices 13,16–20.
+ const rows=[13,16,17,18,19,20].map(rowIndex=>({rowIndex,localized:'current-'+rowIndex}));
+ const params={prior:null,sourceSha:fo13NativeEdition,rows,section:s,owner,previewPage:5,independentPreview:true};
+ assert.equal(fo13NativeDispatchGate(params),'worker-ready');
+ for(const q of [{independentPreview:false},{previewPage:null},{previewPage:4},{rows:[...rows,{rowIndex:8}]},{rows:[{rowIndex:99}]},{section:null}])assert.equal(fo13NativeDispatchGate({...params,...q}),'other-rows-held');
+ assert.equal(fo13NativeDispatchGate({...params,sourceSha:'foreign'}),'source-sha-held');
+ assert.equal(fo13NativeDispatchGate({...params,prior:{}}),'prior-held');
+ assert.equal(fo13NativeDispatchGate({...params,rows:[],independentPreview:false}),'worker-ready');
+ const layout=await readFile(new URL('../src/layout.mjs',import.meta.url),'utf8'),begin=layout.indexOf('if(fo13Start?.section===s){'),end=layout.indexOf('if(!rows.length){if(pageTrace',begin);
+ assert.ok(begin>=0&&end>begin);
+ const run=new Function('env','fo13NativeDispatchGate','fo13NativeEdition','exactFo13NativeScopes','fo13NativeScopes',`return (async()=>{
+  let {s,rows,prior,sourceSha,previewPage,independentPreview,nativeReplacementProducer,fo13Start,initialCurrent,isNativeWorkerReceipt}=env;
+  const current=new Uint8Array([1,2,3]);const proved=[],unresolved=[],pageTrace={candidates:0},signal=null,fo13Page4Start=null,fo13Page4Ready=false;
+  const scopedWorkerPreviewScale=()=>1.5,exactFo13Page4Scopes=()=>false;let fallback=false;
+  for(const page of [s]){let current=new Uint8Array([1,2,3]);${layout.slice(begin,end)}fallback=true;}
+  return {proved,unresolved,pageTrace,fallback,rows};
+ })();`);
+ const fo13Start={section:s,unit:owner,row:{localized:fo13CanonicalTarget},current:()=>true};
+ const receipt={sourceSha:fo13NativeEdition,pageNumber:5,displayRotation:0,scopes:fo13NativeScopes,proofs:[],finalSha:'candidate',read:()=>new Uint8Array([4])};
+ for(const mode of ['exact-preview','worker-refused','strict-save','foreign-source','same-owner','stale']){
+  const calls=[],env={...params,s,fo13Start:{...fo13Start,current:()=>mode!=='stale'},initialCurrent:()=>true,isNativeWorkerReceipt:r=>r===receipt,nativeReplacementProducer:async r=>{calls.push(r);return mode==='worker-refused'?null:receipt;}};
+  if(mode==='strict-save'){env.previewPage=null;env.independentPreview=false;}
+  if(mode==='foreign-source')env.sourceSha='foreign';
+  if(mode==='same-owner')env.rows=[...rows,{rowIndex:8,localized:'conflicting'}];
+  const result=await run(env,fo13NativeDispatchGate,fo13NativeEdition,exactFo13NativeScopes,fo13NativeScopes);
+  if(mode==='stale'){assert.equal(result,null);assert.equal(calls.length,0);continue;}
+  if(mode==='exact-preview'||mode==='worker-refused'){
+   assert.equal(calls.length,1);assert.deepEqual(calls[0].scopedPage.rows,[fo13Start.row]);assert.equal(calls[0].scopedPage.pageNumber,5);
+  }else assert.equal(calls.length,0);
+  if(mode==='exact-preview'){
+   assert.equal(result.proved.length,1);assert.deepEqual(result.proved[0].rows.map(x=>x.scope),fo13NativeScopes);
+   assert.deepEqual(result.unresolved.map(x=>x.unit),rows.map(r=>s.units[r.rowIndex]));assert.ok(result.unresolved.every(x=>x.reason==='native-exact-preview-local-display'));
+   assert.equal(result.fallback,false);
+  }else{assert.equal(result.proved.length,0);assert.equal(result.fallback,true);assert.equal(result.rows,env.rows);}
+ }
 });

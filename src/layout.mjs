@@ -55,7 +55,7 @@ import {verifiedNativeHeading} from './native-contextual-heading.mjs';
 import {noteRenderUnitChange,renderUnitRevision} from './render-unit-revision.mjs';
 import {bindContextualEmphasisRow,bindPairedReservationNativeIntent} from './pdf-contextual-emphasis.mjs';
 import {bindNativeRaisedDegreeDocument} from './native-raised-degree-groups.mjs';
-import {fo13NativeEdition,fo13HostReading,exactFo13NativeScopes,fo13RasterBounds,fo13Page4HostReading,exactFo13Page4Scopes,fo13Page4RasterBounds} from './public-fo13-native-binding.mjs';
+import {fo13NativeDispatchGate,fo13NativeEdition,fo13HostReading,exactFo13NativeScopes,fo13RasterBounds,fo13Page4HostReading,exactFo13Page4Scopes,fo13Page4RasterBounds} from './public-fo13-native-binding.mjs';
 import {plainTextLayout} from './plain-text-layout.mjs';
 import {orderedWordTextSpans} from './word-text-spans.mjs';
 import {publicCompositedSourceGroups} from './public-composited-source-claims.mjs';
@@ -1415,26 +1415,29 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
         }finally{page.cleanup();}}
         if(pageTrace)pageTrace.matched=rows.length;
         if(fo13Page4Start?.section===s){
-          if(pageTrace){pageTrace.stage='fo13-page4-source';pageTrace.candidates++;pageTrace.fo13Gate=prior?'prior-held':sourceSha!==fo13NativeEdition?'source-sha-held':rows.length?'other-rows-held':'worker-ready';}
+          const gate=fo13NativeDispatchGate({prior,sourceSha,rows,section:s,owner:fo13Page4Start.unit,previewPage,independentPreview});
+          if(pageTrace){pageTrace.stage='fo13-page4-source';pageTrace.candidates++;pageTrace.fo13Gate=gate;}
           if(!fo13Page4Start.current()||!initialCurrent())return null;
-          if(!prior&&sourceSha===fo13NativeEdition&&!rows.length){
+          if(gate==='worker-ready'){
             if(jointFo13){fo13Page4Ready=true;continue;}
             const sha=sourceSha,receipt=await nativeReplacementProducer({source:current.slice(),sourceSha:sha,contextualEdition:fo13NativeEdition,scopedPage:{pageNumber:4,view:s.view.viewBox.slice(),displayRotation:0,rows:[fo13Page4Start.row]},signal,directPreview:false,onStage:stage=>{if(pageTrace)pageTrace.workerStage=stage;}});
             if(!initialCurrent()||!fo13Page4Start.current())return null;
             if(receipt&&isNativeWorkerReceipt(receipt)&&receipt.sourceSha===sha&&receipt.pageNumber===4&&receipt.displayRotation===0&&exactFo13Page4Scopes(receipt.scopes)){
               current=receipt.read();sourceSha=receipt.finalSha;if(pageTrace){pageTrace.stage='worker-verified';pageTrace.verified=1;}
-              proved.push({page:4,fo13PageFour:true,rows:[{unit:fo13Page4Start.unit,scope:receipt.scopes[0],translation:fo13Page4Start.row.localized,kind:'fo13-page4',current:fo13Page4Start.current}]});continue;
+              proved.push({page:4,fo13PageFour:true,rows:[{unit:fo13Page4Start.unit,scope:receipt.scopes[0],translation:fo13Page4Start.row.localized,kind:'fo13-page4',current:fo13Page4Start.current}]});
+              unresolved.push(...rows.map(r=>({page:s.p,unit:s.units[r.rowIndex],translation:r.localized,reason:'native-exact-preview-local-display'})));continue;
             }
           }
           if(pageTrace)pageTrace.stage='fo13-native-held';
         }
         if(fo13Start?.section===s){
-          if(pageTrace){pageTrace.stage='fo13-native-source';pageTrace.candidates++;pageTrace.fo13Gate=prior?'prior-held':sourceSha!==fo13NativeEdition?'source-sha-held':rows.length?'other-rows-held':'worker-ready';}
+          const gate=fo13NativeDispatchGate({prior,sourceSha,rows,section:s,owner:fo13Start.unit,previewPage,independentPreview});
+          if(pageTrace){pageTrace.stage='fo13-native-source';pageTrace.candidates++;pageTrace.fo13Gate=gate;}
           if(!fo13Start.current()||!initialCurrent())return null;
-          // Never replace a prior/current native transaction with original
-          // bytes, and do not silently drop other independently admitted
-          // same-page native rows. A future multi-owner chain must prove it.
-          if(!prior&&sourceSha===fo13NativeEdition&&!rows.length){
+          // Exact selected-page Preview can independently prove this source
+          // before provisional other-row native attempts. Their own local
+          // placement still runs below; whole Save retains the strict chain.
+          if(gate==='worker-ready'){
             const p5={pageNumber:5,view:s.view.viewBox.slice(),displayRotation:0,rows:[fo13Start.row]},p4=fo13Page4Ready?{pageNumber:4,view:fo13Page4Start.section.view.viewBox.slice(),displayRotation:0,rows:[fo13Page4Start.row]}:null;
             const receipt=await nativeReplacementProducer({source:current.slice(),sourceSha,...(p4?{contextualEdition:fo13NativeEdition,priorFo13Page:p5}:{}),scopedPage:p4??p5,
               signal,directPreview:false,onStage:stage=>{if(pageTrace)pageTrace.workerStage=stage;}});
@@ -1445,6 +1448,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
               if(pageTrace){pageTrace.stage='worker-verified';pageTrace.verified=1;if(receipt.fo13RasterAttribution)pageTrace.workerRasterAttribution=receipt.fo13RasterAttribution;}
               proved.push({page:5,fo13TwoLine:true,hostProofScale:scopedWorkerPreviewScale(priorProof.proofs,2,1.8),rows:priorProof.scopes.map(scope=>({unit:fo13Start.unit,scope,translation:fo13Start.row.localized,kind:'fo13-two-line',current:fo13Start.current}))});
               if(p4)proved.push({page:4,fo13PageFour:true,rows:[{unit:fo13Page4Start.unit,scope:receipt.scopes[0],translation:fo13Page4Start.row.localized,kind:'fo13-page4',current:fo13Page4Start.current}]});
+              unresolved.push(...rows.map(r=>({page:s.p,unit:s.units[r.rowIndex],translation:r.localized,reason:'native-exact-preview-local-display'})));
               continue;
             }
             // A failed joint attempt does not authorize the p5 bytes. A
@@ -5526,7 +5530,10 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
         };
         if(direct&&!explicitSave&&!basePreviewOnly&&!exactOwnerLedger&&artworkControl.nativeOrdinaryVisualDraftOverlay===true&&whiteProof&&textFreeProof&&artworkControl.nativeOrdinaryAdaptiveCover?.localMultilineRows?.length)disposeOrdinarySourcePlanes=disposePlane;
         else disposePlane();
-        for(const r of (review?.displayUnresolved??[]).filter(r=>r.page===s.p))layout.push({page:s.p,state:'unresolved',kind:'native-display-proof-pending',source:r.unit.orig,translation:r.translation,reason:r.reason});
+        for(const r of (review?.displayUnresolved??[]).filter(r=>r.page===s.p)){
+          if(r.reason==='native-exact-preview-local-display'&&nativeRegion?.placements.some(p=>p.rowId===s.units.indexOf(r.unit)&&p.source===r.unit.orig&&p.translation===r.translation&&p.boxes?.length))continue;
+          layout.push({page:s.p,state:'unresolved',kind:'native-display-proof-pending',source:r.unit.orig,translation:r.translation,reason:r.reason});
+        }
         if(displayRows.some(r=>r.kind==='public-bom')&&(
           stampedRegions.some(box=>overlapsNativeReview(box,dualBomProtectedBand()))||
           direct&&!dualBomProtectedPreview(directCanvases[0],directCanvases[1],canvasViewport)))return rejected;

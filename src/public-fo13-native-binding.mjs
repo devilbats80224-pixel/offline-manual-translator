@@ -143,6 +143,20 @@ export function fo13Page4HostReading({edition,sections,section,revision,current}
  return live()?Object.freeze({section,unit,row,current:live}):null;
 }
 
+// Generic source-frame candidates have not yet earned native bytes. They
+// cannot withhold an independently current exact selected-page preview, but
+// remain separately unresolved until their own ordinary placement succeeds.
+// Existing whole Save, changed source/prior, and conflicting owner gates stay.
+export function fo13NativeDispatchGate({prior,sourceSha,rows,section,owner,previewPage,independentPreview}={}){
+ if(prior)return 'prior-held';
+ if(sourceSha!==fo13NativeEdition)return 'source-sha-held';
+ if(!Array.isArray(rows))return 'other-rows-held';
+ if(!rows.length)return 'worker-ready';
+ const selected=independentPreview===true&&!!section&&previewPage===section.p&&[4,5].includes(section.p)&&Array.isArray(section.units)&&section.units.filter(u=>u===owner).length===1;
+ const separate=selected&&rows.every(r=>Number.isSafeInteger(r?.rowIndex)&&r.rowIndex>=0&&r.rowIndex<section.units.length&&section.units[r.rowIndex]!==owner);
+ return separate?'worker-ready':'other-rows-held';
+}
+
 // Exact public fixture diagnostic only. This carries no source glyphs,
 // PDF bytes, geometry, or authority to accept a worker or host candidate.
 const fo13DiagnosticStages=new Set(['not-dispatched','layout-admission','scope-aborted','no-producer','source-size','source-drift-or-aborted','worker-verified','no-worker-proof','source-or-worker-exception']);
