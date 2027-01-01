@@ -119,3 +119,16 @@ test('actual Fo06 bottle label source uses locally authored note typography and 
  assert.ok(occupied.every(q=>!(q[0]<plan.box[2]&&plan.box[0]<q[2]&&q[1]<plan.box[3]&&plan.box[1]<q[3])));
  assert.equal(planMeasuredReviewedSourceNotes({proof,occupied:[pageBounds],pageBounds,measure,authoredSize:12}),null);
 });
+
+test('Fo30 current exact original photo roster preserves printed IPA only, never stale clipped-mark OCR or arrow text',()=>{
+ const x=fixture('foamtec-30',2),revision=['current-source','current-terms'],r=fresh.readFreshReviewedGraphicSource({...x.req,revision});
+ assert.ok(r?.current());assert.deepEqual(r.section.lines,['IPA']);assert.deepEqual(r.section.result,['IPA']);assert.deepEqual(r.section.unresolved,[false]);
+ assert.equal(r.section.imageReview.labels,1);assert.equal(r.section.imageReview.unplaced,0);assert.equal(r.section.imageReview.graphicSourceUnknown,0);
+ assert.equal(r.paintAuthority,false);assert.equal(r.saveAuthority,false);assert.equal(r.automaticStore,false);
+ assert.equal(fresh.readFreshReviewedGraphicNotes(r.section,{doc:x.doc,page:2}).groups.length,0);
+ const current=fresh.readFreshReviewedGraphicSourceCoverage(r.section,{doc:x.doc,page:2,revision});assert.deepEqual(current.rows,[{source:'IPA',target:'IPA',literal:true}]);assert.equal(current.paintAuthority,false);assert.equal(fresh.readFreshReviewedGraphicSourceCoverage(r.section,{doc:x.doc,page:2,revision:['other']}),null);
+ assert.equal(fresh.readFreshReviewedGraphicSource({...x.req,bytes:x.req.bytes+1}),null);
+ assert.equal(fresh.readFreshReviewedGraphicSource({...x.req,overridden:s=>s==='IPA'}),null);
+ x.named[1].operatorIndex++;assert.equal(r.current(),false);x.named[1].operatorIndex--;assert.equal(r.current(),false);
+ const other=fixture('foamtec-30',2),before=fresh.readFreshReviewedGraphicSource(other.req);assert.ok(before?.current());other.inventory.vector=false;assert.equal(before.current(),false);assert.equal(fresh.readFreshReviewedGraphicSource(other.req),null);other.inventory.vector=true;assert.equal(before.current(),false);
+});
