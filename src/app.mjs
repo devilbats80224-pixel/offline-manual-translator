@@ -1518,28 +1518,31 @@ $('portable-backup-export').onclick=async event=>{
 };
 $('portable-backup-import').onchange=async e=>{
  const file=e.target.files?.[0];e.target.value='';
- if(!file||fullSopOffline||portableBusy||loading||running||memoryPending)return;
+ const receipt=$('portable-backup-status'),phase=value=>{receipt.dataset.importPhase=value;},outcome=value=>{receipt.dataset.importOutcome=value;};
+ if(!file||fullSopOffline||portableBusy||loading||running||memoryPending){if(!portableBusy&&file){delete receipt.dataset.importPhase;outcome('not-admitted');}return;}
+ outcome('pending');phase('file-read');
  portableBusy=true;portableButtons();portableStatus('檢查備份…');
  let historyResult=null,memoryResult=null;
  try{
   const raw=await file.text(),first=JSON.parse(raw);
   if(first?.schema==='paperflow-corrections-v1'){
-   await $('memory-import').onchange({target:{files:[file],value:''}});
-   portableStatus('已處理舊版詞句備份。');return;
+   phase('legacy-import');await $('memory-import').onchange({target:{files:[file],value:''}});
+   portableStatus('已處理舊版詞句備份。');outcome('legacy-handled');return;
   }
-  const decoded=await readPortableBackup(raw);
+  phase('envelope-verify');const decoded=await readPortableBackup(raw);
+  phase('remaining-bootstrap');
   await historyBootstrap;await memoryBootstrap;
   if(!historyStore||!vettedMemory)throw Error('Storage unavailable');
-  const admitted=decoded.memory?await authorizePortableMemory(decoded.memory,{confirm:({count,documents})=>window.confirm('此備份含 '+documents+' 份原文件、'+count+' 筆已核對原位譯文。確認只還原本機資料？')}):null;
-  if(decoded.memory&&!admitted){portableStatus('已取消匯入，原資料保留。');return;}
+  phase('memory-authorization');const admitted=decoded.memory?await authorizePortableMemory(decoded.memory,{confirm:({count,documents})=>window.confirm('此備份含 '+documents+' 份原文件、'+count+' 筆已核對原位譯文。確認只還原本機資料？')}):null;
+  if(decoded.memory&&!admitted){portableStatus('已取消匯入，原資料保留。');outcome('cancelled');return;}
   memoryPending=true;setButtons();
-  const generation=(await historyStore.snapshot()).generation;
+  phase('history-import');const generation=(await historyStore.snapshot()).generation;
   historyResult=await historyStore.importPortable(decoded.history,{generation});
-  if(admitted)memoryResult=await vettedMemory.importPortable(admitted.record,{contextualApproval:admitted.capability});
-  if(decoded.publicLearned)publicCatalog.importPortable(decoded.publicLearned);
-  memoryPending=false;await loadVettedMemory();await refreshHistory();void recycleUI?.refresh();relationUI?.render();
-  portableStatus('已合併備份，既有資料不覆蓋。');
- }catch{portableStatus(historyResult||memoryResult?'部分資料已合併，其餘無法確認；既有資料保留。':'無法確認備份，原資料保留。');}
+  phase('memory-import');if(admitted)memoryResult=await vettedMemory.importPortable(admitted.record,{contextualApproval:admitted.capability});
+  phase('public-merge');if(decoded.publicLearned)publicCatalog.importPortable(decoded.publicLearned);
+  phase('receiver-refresh');memoryPending=false;await loadVettedMemory();await refreshHistory();void recycleUI?.refresh();relationUI?.render();
+  portableStatus('已合併備份，既有資料不覆蓋。');outcome('merged');
+ }catch{outcome(historyResult||memoryResult?'partially-merged':'failed');portableStatus(historyResult||memoryResult?'部分資料已合併，其餘無法確認；既有資料保留。':'無法確認備份，原資料保留。');}
  finally{memoryPending=false;portableBusy=false;setButtons();portableButtons();}
 };
 const folderDrafts=storageOption('folder-backup-drafts','paperflow.folder-backup-drafts');

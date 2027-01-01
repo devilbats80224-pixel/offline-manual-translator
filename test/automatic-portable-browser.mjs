@@ -5,6 +5,7 @@ import {once} from 'node:events';
 import {readFile} from 'node:fs/promises';
 import {zipSync,strToU8} from 'fflate';
 import {chromium,webkit,devices} from '@playwright/test';
+import {portableImportObservation,portableImportTerminal} from './current-format-cold-observation.mjs';
 import {readPortableBackup} from '../src/local-portable-backup.mjs';
 import {readVetted} from './read-vetted-browser.mjs';
 import {appendVerifiedContextualBackfill} from '../src/verified-contextual-backfill.mjs';
@@ -65,7 +66,8 @@ try{
  assert.ok(cold.data.automatic===serializeAutomaticMemory(seed.rows),'exact current boot built-in seed bytes');
  assert.equal(cold.data.glossary,'');assert.equal(cold.data.corrections,'');assert.equal(cold.data.drafts??'','');
  await q.locator('#portable-backup-import').setInputFiles({name:'complete-backup.json',mimeType:'application/json',buffer:Buffer.from(raw)});
- await q.waitForFunction(()=>document.querySelector('#portable-backup-status').textContent.includes('已合併備份'),null,{timeout:20000});
+ try{const terminal=await q.waitForFunction(portableImportTerminal,null,{timeout:20000});assert.equal(await terminal.jsonValue(),'merged','actual portable backup must merge');}
+ catch(e){console.error(JSON.stringify({profile,stage:'portable-import',firstImportObservation:await q.evaluate(portableImportObservation).catch(()=>null)}));throw e;}
  await q.waitForFunction(()=>document.querySelector('#recycle-list').textContent.includes('first.docx'),null,{timeout:10000});
  assert.match(await q.locator('#history-list').textContent(),/second.docx/u);
  await closeStorage(q);
@@ -79,7 +81,8 @@ try{
  const recycled=q.locator('#recycle-list li').filter({hasText:'first.docx'});q.once('dialog',d=>d.accept());await recycled.getByRole('button',{name:'永久刪除'}).click();
  await q.waitForFunction(()=>!document.querySelector('#recycle-list').textContent.includes('first.docx'));
  await q.locator('#portable-backup-import').setInputFiles({name:'older.json',mimeType:'application/json',buffer:Buffer.from(raw)});
- await q.waitForFunction(()=>document.querySelector('#portable-backup-status').textContent.includes('已合併備份'),null,{timeout:20000});
+ try{const terminal=await q.waitForFunction(portableImportTerminal,null,{timeout:20000});assert.equal(await terminal.jsonValue(),'merged','actual portable backup must merge');}
+ catch(e){console.error(JSON.stringify({profile,stage:'portable-import',firstImportObservation:await q.evaluate(portableImportObservation).catch(()=>null)}));throw e;}
  assert.doesNotMatch(await q.locator('#recycle-list').textContent(),/first.docx/u);
  assert.doesNotMatch(await q.locator('#history-list').textContent(),/first.docx/u);
  assert.match(await q.locator('#history-list').textContent(),/third-new-device.docx/u);

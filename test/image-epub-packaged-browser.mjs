@@ -6,6 +6,7 @@ import {zipSync,unzipSync,strToU8,strFromU8} from 'fflate';
 import {encodeBmp,encodeGif,encodeTiff} from '../src/local-image-encode.mjs';
 import {decodeBaselineTiff} from '../src/local-tiff-image.mjs';
 import {imageDocumentMime} from '../src/image-document-layout.mjs';
+import {imageBatchObservation,imageBatchTerminal} from './current-format-cold-observation.mjs';
 import {syntheticEpubArchive} from './epub-document-fixture.mjs';
 
 const profile=process.argv[2]??'desktop',ios=profile==='ios-webkit',sha=x=>createHash('sha256').update(x).digest('hex');
@@ -69,7 +70,9 @@ try{
  const accept=await input.getAttribute('accept');for(const f of fixtures)assert.ok(accept.split(',').includes('.'+f.type));for(const a of ['.jpg','.tif'])assert.ok(accept.split(',').includes(a));
  const names=fixtures.map(f=>'synthetic-format.'+f.type);
  stage='batch-intake-real-local-ocr';await input.setInputFiles(fixtures.map((f,i)=>({name:names[i],mimeType:f.mime,buffer:f.bytes})));
- await p.waitForFunction(n=>document.querySelectorAll('#queue .doc-tab').length===n&&[...document.querySelectorAll('#queue .doc-tab')].every(x=>x.dataset.stage==='ready'&&x.dataset.processing==='ready')&&document.querySelector('#stop').disabled,fixtures.length,{timeout:180000});
+ const types=fixtures.map(f=>f.type);
+ try{const terminal=await p.waitForFunction(imageBatchTerminal,types,{timeout:180000});assert.equal(await terminal.jsonValue(),'ready','each actual format intake must be ready');}
+ catch(e){const detail=await p.evaluate(imageBatchObservation,types).catch(()=>null);console.error(JSON.stringify({stage,firstIntakeObservation:detail}));throw e;}
  const work=await p.evaluate(()=>({...window.__imageDocumentWork}));assert.equal(work.ocr,images.length,'one actual OCR of each genuine input image');assert.equal(work.ocrReplies,images.length,'each actual local OCR completed');assert.equal(work.sourceReads,fixtures.length,'one actual File byte read per source');assert.equal(work.translation,0);
  for(const [i,f]of fixtures.entries()){
   which=f.type;stage='current-original-and-translated-view';await p.locator('.doc-tab').filter({hasText:names[i]}).click();await compare.click();await panel.waitFor({state:'visible'});
