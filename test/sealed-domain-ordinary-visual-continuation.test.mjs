@@ -11,7 +11,9 @@ test('actual semantic recipe bundle stays closed while ordinary visual continuat
  const modules=await run(build,(p,encoding)=>readFile(new URL(p,root),encoding));
  assert.ok(modules.includes('publisher-equipment-ui-relations'));
  assert.ok(!modules.includes('ordinary-reviewed-operational-continuation'));
- assert.match(source,/'ordinary-visual-completion','ordinary-reviewed-operational-continuation'/u);
+ const listStart=source.indexOf('const semanticFiles=['),listEnd=source.indexOf('];',listStart);assert.ok(listStart>=0&&listEnd>listStart);
+ const semanticFiles=new Function(source.slice(listStart,listEnd+2)+'return semanticFiles;')();
+ for(const name of ['ordinary-visual-completion','current-required-reading-equivalence','ordinary-reviewed-operational-continuation'])assert.ok(semanticFiles.includes(name),`${name} is separately fingerprinted`);
  const ordinary=await readFile(new URL('src/ordinary-visual-completion.mjs',root),'utf8');
  assert.match(ordinary,/import \{sourceBoundReviewedOperationalContinuation\} from '\.\/ordinary-reviewed-operational-continuation\.mjs'/u);
 });

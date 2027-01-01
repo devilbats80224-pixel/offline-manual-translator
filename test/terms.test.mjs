@@ -333,9 +333,11 @@ test('page context disambiguates a continued PM note without confusing noon time
  assert.match(good.text,/預防保養/u);
  assert.equal(good.untranslated,undefined);
  const timed=await renderText('Clean the chamber after 3 PM.',fab,async input=>{
-  assert.match(input,/3 PM/u);return '下午 3 點後清潔腔室（chamber）。';
+  const markers=input.match(/QZXMNAB\d{4}CDXZQ/gu);assert.equal(markers?.length,2);
+  assert.match(input,/after QZXMNAB\d{4}CDXZQ PM\.$/u);assert.doesNotMatch(input,/preventive maintenance/u);
+  return `下午 ${markers[1]} 點後清潔${markers[0]}。`;
  },opts);
- assert.match(timed.text,/3/u);
+ assert.equal(timed.text,'下午 3 點後清潔腔室。');assert.doesNotMatch(timed.text,/預防保養|首相/u);
  const bad=await renderText(fragment,fab,async()=> '首相會變得容易。',opts);
  assert.equal(bad.untranslated,true);
 });

@@ -25,7 +25,9 @@ test('unseen same-grammar preserve-source failure uses one contextual call witho
   assert.equal(r.untranslated,false);
   assert.equal(r.review,true);
   assert.equal(r.retryKind,'contextual-data-retention');
-  assert.deepEqual(baseCalls,[knownSource]);
+  assert.equal(baseCalls.length,1);
+  assert.match(baseCalls[0],/^QZXMNAB\d{4}CDXZQ\.QZXMNAB\d{4}CDXZQ Save your QZXMNAB\d{4}CDXZQ if you want to export it or access it later\.$/u);
+  assert.doesNotMatch(baseCalls[0],/scan data|7\.2\.8/u);
   assert.equal(fallback.length,1);
   assert.equal(fallback[0].source,knownSource);
   assert.deepEqual(fallback[0].protected,['7.2.8','scan data']);
@@ -77,10 +79,11 @@ test('closed grammar works without runtime; unknown and safety cases do not ente
 
 test('already valid primary is not sent to the contextual backend', async ()=>{
  let retry=0;
- const r=await renderText(knownSource,terms,async()=>knownRealOutput,{
-  maintenanceContext:true,contextualRetry:async()=>{retry++;return knownRealOutput;},
- });
- assert.notEqual(r.untranslated,true);
+ const r=await renderText(knownSource,terms,async input=>{
+  const markers=input.match(/QZXMNAB\d{4}CDXZQ/gu);assert.equal(markers?.length,3);
+  return `${markers[0]}.${markers[1]} 如果您想匯出或稍後存取您的${markers[2]}，請儲存它。`;
+ },{maintenanceContext:true,contextualRetry:async()=>{retry++;return knownRealOutput;}});
+ assert.equal(r.text,knownRealOutput);assert.notEqual(r.untranslated,true);
  assert.equal(retry,0);
 });
 
