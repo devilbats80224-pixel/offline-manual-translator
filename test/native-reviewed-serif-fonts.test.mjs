@@ -69,3 +69,20 @@ test('historical subset stays immutable; exact current approved target changes r
  for(let j=0;j<seg;j++){const a=font.readUInt16BE(start+j*2),z=font.readUInt16BE(end+j*2);if(code<a||code>z)continue;const r=font.readUInt16BE(range+j*2),d=font.readUInt16BE(delta+j*2);if(!r){if((code+d)&65535)return true;}else{const v=font.readUInt16BE(range+j*2+r+2*(code-a));if(v&&((v+d)&65535))return true;}}}return false;};
  for(const role of ['Regular','Bold']){const font=await readFile(new URL('../assets/native-reviewed-serif-'+role.toLowerCase()+'.otf',import.meta.url));assert.equal(H(font),manifest.faces[role].sha);assert.equal(hasGlyph(font,'備'.codePointAt(0)),true);assert.equal(hasGlyph(font,'註'.codePointAt(0)),false);}
 });
+
+test('hosted read-only Serif font probe is source-exact, isolated from paint graph and matches production binary witness',async()=>{
+ const {buildHostedNativeFontProbe}=await import('./hosted-native-font-probe.mjs'),{runInNewContext}=await import('node:vm');
+ const source=await buildHostedNativeFontProbe(),context={crypto,atob,btoa,Uint8Array,TextDecoder,TextEncoder};
+ runInNewContext(source,context);const inspect=context.nativeLazyTestProbe.inspectNativeReviewedSerifAssets;
+ assert.equal(typeof context.nativeLazyTestProbe.ensureHostedNativeAsset,'function');
+ const {nodes,doc}=await fixture();const expected=await inspectNativeReviewedSerifAssets(doc);
+ assert.ok(expected?.faces.length===2);assert.deepEqual(JSON.parse(JSON.stringify(await inspect(doc))),expected);
+ const check=async()=>{assert.equal(await inspectNativeReviewedSerifAssets(doc),null);assert.equal(await inspect(doc),null);};
+ const first=nodes[0],a=first.a;
+ for(const [key,invalid] of [['data-native-serif-alias','foreign'],['data-native-serif-weight','700'],['data-native-serif-scope','0'.repeat(64)],['data-native-serif-sha','1'.repeat(64)],['data-native-serif-bytes','0']]){
+  const prior=a[key];a[key]=invalid;await check();a[key]=prior;
+ }
+ const prior=first.firstChild.data;first.firstChild.data=prior.slice(0,100)+(prior[100]==='A'?'B':'A')+prior.slice(101);await check();first.firstChild.data=prior;
+ nodes.push(first);await check();nodes.pop();
+ assert.deepEqual(JSON.parse(JSON.stringify(await inspect(doc))),expected);
+});

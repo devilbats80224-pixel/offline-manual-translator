@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {readFile} from 'node:fs/promises';
-import {build} from 'esbuild';
+import {buildHostedNativeFontProbe} from './hosted-native-font-probe.mjs';
 import {getDocument} from 'pdfjs-dist/legacy/build/pdf.mjs';
 import {runTestWithCleanup} from './test-primary-failure-cleanup.mjs';
 import {makeNativeWorkerBrowserFixture,localizedA} from './native-worker-browser-fixture.mjs';
 
 const H=x=>createHash('sha256').update(x).digest('hex'),compact=s=>s.replace(/\s+/gu,'');
-const moduleSource=await build({stdin:{contents:`import {ensureHostedNativeAsset} from './src/hosted-shared-runtime.mjs';import {inspectNativeReviewedSerifAssets} from './src/native-reviewed-serif-fonts.mjs';globalThis.nativeLazyTestProbe={ensureHostedNativeAsset,inspectNativeReviewedSerifAssets};`,resolveDir:process.cwd()},bundle:true,write:false,platform:'browser',format:'iife'});
+const moduleSource=await buildHostedNativeFontProbe();
 
 async function saveNative(page){
  // The independent neighbor is a real printed measurement, not an
@@ -47,7 +47,7 @@ export async function exerciseHostedNativeLazy({browser,url,base,manifest,runtim
   const groups=JSON.parse(await page.locator('#paperflow-runtime-manifest').textContent());const native=groups['native-pdf'][0],fonts=groups['native-fonts'];assert.equal(native.kind,'gzip-utf8');assert.equal(fonts.length,2);assert.equal(await page.locator('script[data-native-pdf-worker],script[data-native-serif-font]').count(),0);
   stage='hosted-native-save';const result=await saveNative(page);stage='hosted-native-worker-custody';assert.equal(runtimeRequests().filter(n=>n===native.name).length,1,'actual Save requires exactly one verified worker asset');
   const text=await page.locator('script[data-native-pdf-worker]').textContent();assert.equal(H(text),native.decodedSHA);assert.equal(Buffer.byteLength(text),native.decodedBytes);
-  stage='hosted-native-font-probe';await page.addScriptTag({content:moduleSource.outputFiles[0].text});const priorFonts=runtimeRequests().filter(n=>fonts.some(f=>f.name===n)).length;assert.equal(priorFonts,0,'ordinary native Save does not read special Serif resources');
+  stage='hosted-native-font-probe';await page.addScriptTag({content:moduleSource});const priorFonts=runtimeRequests().filter(n=>fonts.some(f=>f.name===n)).length;assert.equal(priorFonts,0,'ordinary native Save does not read special Serif resources');
   const proof=await page.evaluate(async()=>{await Promise.all([nativeLazyTestProbe.ensureHostedNativeAsset('native-fonts'),nativeLazyTestProbe.ensureHostedNativeAsset('native-fonts')]);return nativeLazyTestProbe.inspectNativeReviewedSerifAssets();});
   assert.ok(proof?.faces?.length===2&&proof.sourceOnly&&!proof.paintAuthority,'actual exact source font package witness');
   for(const r of fonts){assert.ok(proof.faces.some(f=>f.sha===r.sha256&&f.bytes===r.bytes));assert.equal(runtimeRequests().filter(n=>r.name===n).length,1);}
@@ -58,7 +58,7 @@ export async function exerciseHostedNativeLazy({browser,url,base,manifest,runtim
   // runtime cannot install unverified source bytes, even when the name is pinned.
   stage='corrupt-native-context';context=await browser.newContext({viewport:{width:1120,height:780},serviceWorkers:'block'});stage='corrupt-native-open';page=await open(context,url);stage='corrupt-native-proof';
   await context.route('**/assets/runtime/'+native.name,r=>r.fulfill({status:200,contentType:'application/octet-stream',body:Buffer.alloc(48)}));
-  await page.addScriptTag({content:moduleSource.outputFiles[0].text});
+  await page.addScriptTag({content:moduleSource});
   assert.equal(await page.evaluate(async()=>{try{await nativeLazyTestProbe.ensureHostedNativeAsset('native-pdf');return false;}catch{return true;}}),true);
   assert.equal(await page.locator('script[data-native-pdf-worker],template[data-native-pdf-assets-ready]').count(),0);
   stage='corrupt-native-context-close';await context.close();context=null;
