@@ -1,3 +1,4 @@
+import {readOrdinaryGraphicLinkSource} from './source-graphic-inventory.mjs';
 // Reviewed original owner readings, never an archived target frame. An exact
 // current canonical original, complete independent source census and live
 // current scope can eliminate redundant OCR. Fresh physical placement remains
@@ -120,8 +121,10 @@ export function readFreshReviewedGraphicSource({doc,page,bytes,current,overridde
   const revisionPin=Array.isArray(revision)?Object.freeze(revision.slice()):null;
   if(revision!==null&&!revisionPin)return null;
   const edition=doc.fileDigest,sections=doc.sections,native=sections?.[page-1],inventory=doc.graphicInventoryAt?.(page),origin=verifiedCanonicalPublicSourceOrigin(edition,bytes,sections?.length);
-  if(!origin||native?.p!==page||native.view?.rotation!==0||!inventory||inventory.annotation!==false||inventory.annotationUnknown!==false||inventory.unboundRaster!==false)return null;
-  const stable=()=>current()===true&&doc.fileDigest===edition&&doc.sections===sections&&sections[page-1]===native&&doc.graphicInventoryAt(page)===inventory;
+  const sourceLinks=inventory?.annotation===true?readOrdinaryGraphicLinkSource(inventory):null;
+  const reviewedLinks=sourceLinks?.current()===true&&sourceEntries.some(e=>e.edition===edition&&e.page===page&&e.sourceMatches===true&&e.inventory?.annotation===true&&e.inventory.annotationCount===sourceLinks.linkCount);
+  if(!origin||native?.p!==page||native.view?.rotation!==0||!inventory||inventory.annotation!==false&&!reviewedLinks||inventory.annotationUnknown!==false||inventory.unboundRaster!==false)return null;
+  const stable=()=>current()===true&&(!sourceLinks||sourceLinks.current())&&doc.fileDigest===edition&&doc.sections===sections&&sections[page-1]===native&&doc.graphicInventoryAt(page)===inventory;
   // Fresh original cover uses the same independently reviewed complete
   // logo/product/other-photo source roster as the existing archive
   // migration. The expected reading is constructed from source review,
