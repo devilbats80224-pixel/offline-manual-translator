@@ -29,3 +29,14 @@ test('same-format native rich text, markup and link/code protections without rep
  }
  assert.equal(documentOutputExtension('md',{outputExtension:'md'}),'md');assert.throws(()=>documentOutputExtension('rtf',{outputExtension:'html'}));assert.throws(()=>documentOutputExtension('docx',{sameFormatExportAvailable:false}));assert.match(documentInputAccept,/\.odt/u);
 });
+test('HTML native downloadable content is genuinely inert and no remote script/image/event survives',async()=>{
+ const d=htmlLayout(enc('<html><body><h2 onclick="alert(1)" style="font-weight:bold;background-image:url(https://example.invalid/x)">Wafer</h2><script>bad()</script><img src="https://example.invalid/x" alt="Example"></body></html>'),'html');
+ all(d)[0].put('晶圓');const native=await (await d.export()).blob.text();
+ assert.match(native,/<h2 style="font-weight:bold">晶圓<\/h2>/u);assert.match(native,/外部或未支援圖片/u);assert.doesNotMatch(native,/onclick|script|example\.invalid|bad\(\)/u);
+});
+test('RTF Unicode fallback width and Big5 encoded source are not silently corrupted',async()=>{
+ const d=rtfLayout(enc('{\\rtf1\\ansi\\ansicpg950\\uc0 Wafer \\' + "'a4\\'40"+'}'));
+ const u=all(d)[0];assert.match(u.text,/Wafer 一/u);u.put('晶圓 一');
+ const raw=await (await d.export()).blob.text();assert.match(raw,/\\u26230\\u22291/u);assert.doesNotMatch(raw,/\?/u);
+ assert.equal(await (await rtfLayout(enc(raw)).export()).blob.text(),raw);
+});

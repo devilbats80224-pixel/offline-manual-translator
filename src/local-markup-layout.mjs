@@ -20,15 +20,25 @@ const voids=new Set('br hr img link meta base input embed'.split(' '));
 function attr(raw){const out={};const match=raw.match(/^<\/?[\w:-]+/u);if(!match)return out;const rest=raw.slice(match[0].length);for(const m of rest.matchAll(/\s+([\w:-]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>\x60]+)))?/gu))out[m[1].toLowerCase()]=plainEntity(m[2]??m[3]??m[4]??'');return out;}
 export function htmlLayout(bytes,type){
  const source=decodeLocalText(bytes),tokens=source.text.match(/<!--[\s\S]*?-->|<![^>]*>|<\/?[A-Za-z][\w:-]*(?:"[^"]*"|'[^']*'|[^"'>])*?>|[^<]+|</gu)??[],roots=[],active=[];
- const coverage=[];
- return createLocalStructuredDocument({format:type,notes:'HTML 本機安全預覽：只顯示靜態內容；原有程式、外部載入、事件及表單皆不執行。下載保留原始 HTML 格式與未變動標記。',sections:[{label:'HTML 文件',build(add){let stack=[roots],types=[],skip=[];const rows=[];for(let i=0;i<tokens.length;i++){const raw=tokens[i],m=raw.match(/^<(\/?)([\w:-]+)/u),tag=m?.[2]?.toLowerCase();if(tag){const closing=!!m[1];if(skip.length){if(closing&&tag===skip.at(-1))skip.pop();else if(!closing&&!voids.has(tag)&&blocked.has(tag))skip.push(tag);rows.push({raw});continue;}
- if(blocked.has(tag)){active.push(tag);if(!closing&&!voids.has(tag))skip.push(tag);rows.push({raw});continue;}
- if(closing){if(types.at(-1)===tag){stack.pop();types.pop();}rows.push({raw});continue;}
+ const coverage=[];const safeStyle=raw=>(raw??'').split(';').map(part=>{const at=part.indexOf(':');if(at<0)return '';const k=part.slice(0,at).trim().toLowerCase(),v=part.slice(at+1).trim();return ['color','background-color','font-weight','font-style','font-size','text-align','text-decoration','white-space','margin','padding','border','width','height','vertical-align'].includes(k)&&/^[\p{L}\d\s.#%()+,-]+$/u.test(v)&&!/(?:url|expression|var)\s*\(/iu.test(v)?k+':'+v:'';}).filter(Boolean);const safeEscape=v=>escapeHTML(v).replace(/"/gu,'&quot;');const dataImage=v=>/^data:image\/(?:png|jpeg|gif|webp|bmp);base64,[A-Za-z0-9+/=\s]+$/u.test(v??'');
+ return createLocalStructuredDocument({format:type,notes:'HTML 本機安全預覽：只顯示靜態內容；原有程式、外部載入、事件及表單皆不執行。下載仍為 HTML；移除原有執行程式、外部載入與不安全屬性，保留靜態可讀內容。',sections:[{label:'HTML 文件',build(add){let stack=[roots],types=[],skip=[];const rows=[];for(let i=0;i<tokens.length;i++){const raw=tokens[i],m=raw.match(/^<(\/?)([\w:-]+)/u),tag=m?.[2]?.toLowerCase();if(tag){const closing=!!m[1];if(skip.length){if(closing&&tag===skip.at(-1))skip.pop();else if(!closing&&!voids.has(tag)&&blocked.has(tag))skip.push(tag);rows.push({raw:''});continue;}
+ if(blocked.has(tag)){active.push(tag);if(!closing&&!voids.has(tag))skip.push(tag);rows.push({raw:''});continue;}
+ if(closing){if(types.at(-1)===tag){stack.pop();types.pop();}rows.push({raw:allowed.has(tag)||['html','body','head','title'].includes(tag)?'</'+tag+'>':''});continue;}
  if(allowed.has(tag)){const node={tag,attrs:attr(raw),children:[]};stack.at(-1).push(node);if(!voids.has(tag)&&!raw.endsWith('/>')){types.push(tag);stack.push(node.children);}}
- rows.push({raw});continue;}
- if(skip.length||raw.startsWith('<!')){rows.push({raw});continue;}const value=plainEntity(raw),code=types.some(t=>t==='pre'||t==='code'),row=code?literal(value):add(value,{identity:String(i)});stack.at(-1).push({row});rows.push({raw,row});
+ const attrs=attr(raw),safe=[];for(const [key,v] of Object.entries(attrs)){
+ if(key==='style'){const css=safeStyle(v);if(css.length)safe.push('style="'+safeEscape(css.join(';'))+'"');}
+ else if(['colspan','rowspan','width','height'].includes(key)&&/^\d+$/u.test(v))safe.push(key+'="'+v+'"');
+ else if(['alt','title','lang','dir'].includes(key))safe.push(key+'="'+safeEscape(v)+'"');
+ else if(tag==='img'&&key==='src'&&dataImage(v))safe.push('src="'+safeEscape(v)+'"');
+ else if(key==='href'&&tag==='a'&&/^#[\w.-]+$/u.test(v))safe.push('href="'+v+'"');
+ else if(key==='id'&&/^[\w.-]+$/u.test(v))safe.push('id="'+v+'"');
+ else active.push('unsafe-attribute');
+ }
+ if(tag==='img'&&!dataImage(attrs.src))rows.push({raw:'<span>［外部或未支援圖片：未載入］'+escapeHTML(attrs.alt??'')+'</span>'});
+ else rows.push({raw:allowed.has(tag)||['html','body','head','title'].includes(tag)?'<'+tag+(safe.length?' '+safe.join(' '):'')+'>':''});continue;}
+ if(skip.length||raw.startsWith('<!')){rows.push({raw:!skip.length&&/^<!doctype html>$/iu.test(raw)?raw:''});continue;}const value=plainEntity(raw),code=types.some(t=>t==='pre'||t==='code'),row=code?literal(value):add(value,{identity:String(i)});stack.at(-1).push({row});rows.push({raw,row});
  }return {roots,rows};}}],draw(host,model,h){function visit(out,n){if(n.row){h.reading(n.row,out);return;}const tag=n.tag==='a'?'span':n.tag,el=h.dom.createElement(tag);if(n.tag==='img'){const m=n.attrs.src?.match(/^data:(image\/(?:png|jpeg|gif|webp|bmp));base64,([A-Za-z0-9+/=\s]+)$/u);if(m)try{const data=Uint8Array.from(atob(m[2]),c=>c.charCodeAt(0));h.image(out,data,m[1]);return;}catch{}el.remove();const note=h.dom.createElement('span');note.textContent='［外部或未支援圖片：未載入］'+(n.attrs.alt??'');out.append(note);h.held('html-external-image-not-loaded');return;}
  if(['td','th'].includes(tag)){for(const k of ['colspan','rowspan'])if(/^\d+$/u.test(n.attrs[k]??''))el.setAttribute(k,n.attrs[k]);}
- for(const part of (n.attrs.style??'').split(';')){const at=part.indexOf(':');if(at<0)continue;const k=part.slice(0,at).trim().toLowerCase(),v=part.slice(at+1).trim();if(['color','background-color','font-weight','font-style','font-size','text-align','text-decoration','white-space'].includes(k)&&/^[\p{L}\d\s.#%()+,-]+$/u.test(v)&&!/(?:url|expression|var)\s*\(/iu.test(v))el.style.setProperty(k,v);}
- for(const z of n.children)visit(el,z);out.append(el);}for(const n of model.roots)visit(host,n);if(active.length)h.held('html-active-content-not-executed');},write({models}){const output=models[0].rows.map(r=>r.row?.placed?escapeHTML(r.row.target):r.raw).join('');return {blob:new Blob([source.encode(output)],{type:'text/html'})};}});
+ for(const part of safeStyle(n.attrs.style)){const at=part.indexOf(':');el.style.setProperty(part.slice(0,at),part.slice(at+1));}
+ for(const z of n.children)visit(el,z);out.append(el);}for(const n of model.roots)visit(host,n);if(active.length)h.held('html-active-content-not-executed');},write({models}){const output=models[0].rows.map(r=>r.row?escapeHTML(r.row.placed?r.row.target:r.row.source):r.raw).join('');return {blob:new Blob([source.encode(output)],{type:'text/html'})};}});
 }
