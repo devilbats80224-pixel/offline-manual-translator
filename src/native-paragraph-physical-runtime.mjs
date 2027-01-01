@@ -503,6 +503,16 @@ export async function prepareReviewedSingletonJointCarrierInput({inputs,source,o
  }catch{return null;}finally{await task?.destroy().catch(()=>{});}
 }
 
+// Exact runtime document identity of the already authenticated source
+// reading; no new source or placement authority.
+export function reviewedSingletonCarrierDocument(input,source){
+ try{
+  const one=reviewedSingletonCarrierInputCurrent(input,source),joint=!one&&reviewedSingletonJointCarrierInputCurrent(input,source);
+  if(!one&&!joint)return null;
+  const inputs=one?[input]:jointInputs.get(input).inputs,docs=inputs.map(x=>owned.get(singletonInputs.get(x).token)?.doc);
+  return docs[0]&&docs.every(d=>d===docs[0])?docs[0]:null;
+ }catch{return null;}
+}
 // Exact current host reading/geometry is reduced to a strictly bounded
 // digest-only wire. Worker independently reconstructs this recipe from the
 // original source. Reusing a same-hash source copy in this host state is denied.

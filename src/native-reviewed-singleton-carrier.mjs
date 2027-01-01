@@ -2,7 +2,7 @@ import {reviewedGenericTileRefusalReason,reviewedGenericTileDrawStateCategory} f
 // Candidate only. Exact reviewed committed reading, source omission and
 // effective source style are prerequisites, not native placement permission.
 // Existing strict uniform role and normal blue-SKU routes remain separate.
-import {reviewedSingletonCarrierInputCurrent,reviewedSingletonJointCarrierInputCurrent,reviewedSingletonCarrierSource,prepareReviewedSingletonCarrierWire,proveReviewedSingletonRenderScale,independentNativeParagraphFrames} from './native-paragraph-physical-runtime.mjs';
+import {reviewedSingletonCarrierInputCurrent,reviewedSingletonJointCarrierInputCurrent,reviewedSingletonCarrierSource,reviewedSingletonCarrierDocument,prepareReviewedSingletonCarrierWire,proveReviewedSingletonRenderScale,independentNativeParagraphFrames} from './native-paragraph-physical-runtime.mjs';
 import {planReviewedRoleTargetFlow,proveNativeLogicalRoleCarrierSequence} from './native-logical-role-physical-candidate.mjs';
 import {paintAppendOnlyNativeLogicalRoleCandidate,appendDisplayScopedPageCarriers} from './pdf-native-chinese-carrier.mjs';
 import {proveNativeLogicalRoleCarrierPreservation,proveNativeMultiPageCarrierPreservation,proveNativeMultiPageOmissionPreservation,equalNativeOmittedPageContent,joinNativeMultiPageCarrierLayers} from './native-original-resource-preservation.mjs';
@@ -159,12 +159,12 @@ export async function verifyReviewedSingletonHostCarrier({dispatch,input,source,
    // Worker visible cannot hide a different intermediate from the final.
    if(all[3].w!==all[4].w||all[3].h!==all[4].h||all[3].pixels.some((x,i)=>x!==all[4].pixels[i]))return null;
    const proof=proveReviewedSingletonRenderScale({original:all[0],clean:all[1],expected:all[2],candidate:all[4],scopes:b.scopes,used:b.used,protectedSource:plan.protectedSource},scale,r=>stage(prefix+'-pixel-'+r));if(!proof||!live())return null;
-   if(scale===1){preview={w:all[0].w,h:all[0].h,original:await hash(all[0].pixels),final:await hash(all[4].pixels)};if(!live())return null;}
+   if(scale===1){preview={pages:a.pages,searchText:f.rawItems.map(item=>item[0]).join(''),w:all[0].w,h:all[0].h,original:await hash(all[0].pixels),final:await hash(all[4].pixels)};if(!live())return null;}
    proofs.push({mode:'default',scale,...proof});
   }
   if(proofs.length!==5||!preview||await hash(final)!==receipt.finalSha||!live())return null;
   const sealed=final.slice(),result=Object.freeze({binding:freeze({...b,hostProofs:proofs,physicalAcceptance:'host-default-proved'}),read:()=>sealed.slice(),rows:freeze(groups.flatMap(g=>g.scopes.map((scope,line)=>({ordinal:g.ordinal,line,scope:scope.slice(),translation:g.target}))))});
-  hostProofs.set(result,{live,valid:true,preview,...(retainLayers===true?{source,input,clean:clean.slice(),visible:visible.slice()}: {})});return reviewedSingletonHostCurrent(result)?result:null;
+  hostProofs.set(result,{live,valid:true,preview,doc:reviewedSingletonCarrierDocument(input,source),...(retainLayers===true?{source,input,clean:clean.slice(),visible:visible.slice()}: {})});return reviewedSingletonHostCurrent(result)?result:null;
  }catch{return null;}
 }
 
@@ -179,6 +179,31 @@ export async function reviewedSingletonHostPreviewMatches(host,before,after){
   if(a.length!==p.w*p.h*4||b.length!==a.length||a.buffer===b.buffer)return false;
   return await hash(a)===p.original&&await hash(b)===p.final&&reviewedSingletonHostCurrent(host)&&await hash(read(before))===p.original&&await hash(read(after))===p.final&&reviewedSingletonHostCurrent(host);
  }catch{return false;}
+}
+
+// Final native artifact, not a visual-only draft. The host has already
+// independently reopened these exact output bytes, checked the complete
+// native target carrier sequence, original resource graph and five default
+// render scales. No raster stamp or changed source may inherit this proof.
+const finalSingletonPreviews=new WeakMap();
+export async function sealReviewedSingletonFinalPreview({host,doc,before,after,layout,current}={}){
+ try{
+  const r=hostProofs.get(host),b=host?.binding;
+  if(!r||r.doc!==doc||doc?.sections?.length!==1||doc.sections[0]?.p!==1||r.preview?.pages!==1||doc.fileDigest!==b?.sourceSha||b.pageNumber!==1||b.physicalAcceptance!=='host-default-proved'||!reviewedSingletonHostCurrent(host)||typeof current!=='function'||!current()||
+    !Array.isArray(layout)||!layout.some(x=>x.state==='adjusted'&&x.kind==='native-searchable-reviewed-singleton')||layout.some(x=>x.state!=='diagnostic'&&(x.state!=='adjusted'||x.kind!=='native-searchable-reviewed-singleton'||x.previewOnly===true||x.saveVerified===false)))return null;
+  const bytes=host.read();
+  if(await hash(bytes)!==b.finalSha||!current()||!await reviewedSingletonHostPreviewMatches(host,before,after)||!current()||!reviewedSingletonHostCurrent(host))return null;
+  const exported=structuredClone(layout).map(x=>x.kind==='native-reviewed-singleton-boundary'?{...x,stage:'save-reopen-proved',reusedExactPreviewArtifact:true}:x);
+  const token=Object.freeze({});finalSingletonPreviews.set(token,{doc,sourceSHA:b.sourceSha,finalSHA:b.finalSha,blob:new Blob([bytes],{type:'application/pdf'}),searchText:r.preview.searchText,layout:freeze(exported)});
+  return token;
+ }catch{return null;}
+}
+// Read only through the exact source document; the caller must additionally
+// keep the independent full document generation current through Save.
+export function readReviewedSingletonFinalPreview(token,doc){
+ const r=finalSingletonPreviews.get(token);
+ if(!r||r.doc!==doc||doc.fileDigest!==r.sourceSHA||doc.sections?.length!==1)return null;
+ return Object.freeze({blob:r.blob,sourceSHA:r.sourceSHA,finalSHA:r.finalSHA,searchText:r.searchText,layout:r.layout,overflow:Object.freeze([]),laidOutPages:1});
 }
 
 // Re-open the actual output, not just the prior worker carrier. If another

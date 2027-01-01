@@ -1,3 +1,4 @@
+import {readReviewedSingletonFinalPreview} from './native-reviewed-singleton-carrier.mjs';
 import {captureOrdinarySupplementVisualBody} from './ordinary-complete-supplement-source.mjs';
 import {ordinaryVisualBodyCoverage,inspectOrdinaryVisualPage} from './ordinary-visual-completion.mjs';
 import {createOrdinaryVisualBoundaryCheck} from './ordinary-visual-boundary.mjs';
@@ -10,7 +11,7 @@ import {readGraphicDraftPreview} from './graphic-draft-preview.mjs';
 import {claimNativeGraphicDisplayFrame} from './native-vector-optical-protection.mjs';
 import {nativeSourceGraph,isNativeDecorationOnlyInventory} from './source-graphic-inventory.mjs';
 import {currentImageNoPaintDisposition,captureImageNoPaintLedgerCurrent} from './upload-coverage.mjs';
-import {capturePageRenderGeneration,captureBodyOnlyPageRenderGeneration,captureDerivedFigure,requireCurrentRenderGeneration,currentReviewedFigure,effectiveFigureInput,StaleRenderGenerationError,committedRenderFrameGeneration,committedRenderFrameCurrent,mountedGenerationIncludesPhysical} from './current-render-generation.mjs';
+import {captureDocumentRenderGeneration,capturePageRenderGeneration,captureBodyOnlyPageRenderGeneration,captureDerivedFigure,requireCurrentRenderGeneration,currentReviewedFigure,effectiveFigureInput,StaleRenderGenerationError,committedRenderFrameGeneration,committedRenderFrameCurrent,mountedGenerationIncludesPhysical} from './current-render-generation.mjs';
 export function pdfPreviewSections(sections,page){
  if(page==null)return sections;
  if(!Number.isInteger(page)||page<1||sections[page-1]?.p!==page)throw new RangeError('預覽頁碼不在原文件內。');
@@ -632,6 +633,34 @@ export function currentSettledFullPreviewInputs(job,page,{nativeScopedPreview=fa
   return Object.freeze({damaged:old.cover,adaptive:old.adaptive});
  }catch{return null;}
 }
+const completedNativePreviewFiles=new WeakMap();
+// No native final artifact is created from a canvas or a caller-supplied
+// byte object. The opaque host proof has already bound its native content
+// and current visible pixels. Whole document reading/repair revision stays
+// independent of the selected preview lifetime and its cancel signal.
+function retainCompletedNativePreviewFile(job,pdf,fullGeneration,figureRevision){
+ try{
+  const doc=job.doc;
+  if(!fullGeneration?.current()||fullGeneration.doc!==doc||!pdf?.nativeFinalSingletonPreview||doc.sections.length!==1)return false;
+  const out=readReviewedSingletonFinalPreview(pdf.nativeFinalSingletonPreview,doc),body=job.sections[0],image=job.imageSections[0];
+  if(!out||!body||!Array.isArray(body.result)||body.result.length!==body.lines?.length||!Array.isArray(body.unresolved)||body.unresolved.length!==body.result.length||body.unresolved.some(Boolean)||!Array.isArray(job.repairs)||job.repairs.length)return false;
+  const inventory=doc.graphicInventoryAt?.(1),emptyFigure=(!image||Array.isArray(image.lines)&&image.lines.length===0)&&inventory?.needsQuickScan===false&&inventory.rasterCount===0&&inventory.annotation===false&&inventory.unboundRaster===false;
+  if(!emptyFigure&&!(typeof figureRevision==='function'&&currentImageNoPaintDisposition(doc,1,image,figureRevision())==='verified-no-paint'))return false;
+  const norm=v=>typeof v==='string'?v.normalize('NFC').replace(/\s+/gu,''):'',text=norm(out.searchText),counts=new Map();
+  for(const target of body.result){const t=norm(target);if(!t)return false;counts.set(t,(counts.get(t)??0)+1);}
+  for(const [target,count] of counts){let from=0;for(let i=0;i<count;i++){const at=text.indexOf(target,from);if(at<0)return false;from=at+target.length;}}
+  if(!fullGeneration.current())return false;
+  completedNativePreviewFiles.set(job,{doc,fullGeneration,token:pdf.nativeFinalSingletonPreview});return true;
+ }catch{return false;}
+}
+export function readCompletedNativePreviewFile(job,generation){
+ try{
+  const r=completedNativePreviewFiles.get(job),doc=job.doc;
+  if(!r||r.doc!==doc||generation?.doc!==doc||!generation.current()||!r.fullGeneration.current()){if(r)completedNativePreviewFiles.delete(job);return null;}
+  const out=readReviewedSingletonFinalPreview(r.token,doc);
+  return out&&generation.current()&&r.fullGeneration.current()?{blob:out.blob,layout:structuredClone(out.layout),overflow:[],laidOutPages:1}:null;
+ }catch{return null;}
+}
 export function getPdfDirectPreview(job,page,allocate,{shouldStop,allocateTarget,nativeScopedPreview=false,imageCurrent,background=false,nativeReviewedDamagedCover=null,nativeOrdinaryAdaptiveCover=null,nativeOrdinaryAdaptiveObserve=null,refreshNativeOrdinaryAdaptiveCover=null,nativeNormalPreviewReady=null,bodyOnly=false,priorBodyPreview=null,figureRevision=null,uiCurrent=null,uiPhase=null,prioritizeRecognition=false,nativeBasePreviewOnly=false,nativeOrdinaryVisualDraftOverlay=false}={}){
  cancelBackgroundVerification();
  if(savePreviewReservation)return Promise.resolve(null);
@@ -682,6 +711,7 @@ export function getPdfDirectPreview(job,page,allocate,{shouldStop,allocateTarget
  }
  const scope=[job.doc,job.sections[page-1],figure,job.repairs,job.glossary,nativeScopedPreview,imageCurrent,cover,adaptive,managedNormal,normalRevision,bodyOnly,priorBodyPreview,nativeBasePreviewOnly];
  const generation=completedUnknownGeneration??capturePdfPageRenderGeneration(job,page,imageCurrent,{bodyOnly,figureRevision,visualReader});
+ const fullNativeGeneration=!background&&!bodyOnly&&!nativeBasePreviewOnly&&job.doc.sections?.length===1&&typeof figureRevision==='function'?captureDocumentRenderGeneration(job,()=>figureRevision()):null;
  requireCurrentRenderGeneration(generation);
  const old=state.cache.get(page);
  if(old&&old.visualDraftOverlay===(nativeOrdinaryVisualDraftOverlay===true)&&!!old.visible===(uiCurrent!==null)&&old.generation.current()&&(!old.cover||currentDamagedPreviewCover(old.cover))&&(!adaptive||currentDamagedPreviewCover(adaptive))&&scope.every((item,i)=>item===old.scope[i])&&(!nativeOrdinaryAdaptiveCover||nativeBasePreviewOnly||adaptive||old.requestedAdaptive===nativeOrdinaryAdaptiveCover)){
@@ -761,6 +791,7 @@ export function getPdfDirectPreview(job,page,allocate,{shouldStop,allocateTarget
    return null;
   }
   if(!pdf?.direct){note("direct-export-no-frame");return null;}
+  if(fullNativeGeneration)retainCompletedNativePreviewFile(job,pdf,fullNativeGeneration,figureRevision);
   if(selectedFinalAttempted){
    if(selectedFinal?.pdf!==pdf||!selectedFinal.current()){visible?.observe('ui-direct-proof-adaptive-current-held');for(const canvas of canvases)if(canvas)canvas.width=canvas.height=1;throw new StaleRenderGenerationError();}
    selectedOrdinaryFrameProofs.set(pdf,selectedFinal);
