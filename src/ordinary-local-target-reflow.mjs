@@ -124,12 +124,37 @@ export function reflowOrdinaryLocalTarget({target,supports,width:w,height:h,sour
    const [l,t,r,b]=down(q);if(l<1||t<1||r>w-1||b>h-1||l>=r||t>=b)return false;
    const a=original?originalFree:free;return a[b*stride+r]-a[t*stride+r]-a[b*stride+l]+a[t*stride+l]===0;
   };
+  // Horizontal vacancy uses existing integral occupancy, no extra
+  // source/render reads. For the measured glyph band, compute actual
+  // vacant horizontal intervals once (same vertical band reused across
+  // candidate line widths). The final exact target mask still checks each
+  // pixel against all current source/host owners.
+  let intervalKey=null,intervals=[];
+  const targetInkLeft=(ink,region)=>{
+   const [l,t,r,b]=down(ink),min=Math.max(1,Math.ceil(ink[0])),limit=Math.min(w-1,Math.floor(region[2]-.75));
+   if(t<1||b>h-1||t>=b||r<=l||min>=limit)return null;
+   const key=t+':'+b;
+   if(intervalKey!==key){
+    intervalKey=key;intervals=[];let start=null;
+    for(let x=1;x<w-1;x++){
+     const empty=free[b*stride+x+1]-free[t*stride+x+1]-free[b*stride+x]+free[t*stride+x]===0;
+     if(empty&&start===null)start=x;
+     else if(!empty&&start!==null){intervals.push([start,x]);start=null;}
+    }
+    if(start!==null)intervals.push([start,w-1]);
+   }
+   for(const [a,z] of intervals){
+    const x=Math.max(a,min),end=Math.min(z,limit);
+    if(x>ink[0]&&Math.ceil(x+ink[2]-ink[0])<=end)return x-ink[0];
+   }
+   return null;
+  };
   const maskCanvas=createCanvas(w,h),g=maskCanvas?.getContext('2d',{willReadFrequently:true});
   if(!g||maskCanvas.width!==w||maskCanvas.height!==h){note('canvas');return null;}
   const font=(size,style)=>(style.italic?'italic ':'')+(style.bold?'bold ':'')+size+'px '+fontFamily;
   const measure=(text,size,style)=>{g.font=font(size,style);const m=g.measureText(text);return {width:m.width,left:m.actualBoundingBoxLeft,right:m.actualBoundingBoxRight,ascent:m.actualBoundingBoxAscent,descent:m.actualBoundingBoxDescent};};
   ordinarySourceStage('local-plan-enter');
-  const fit=sourceScopes=>planAdaptivePdfParagraph({target,sourceScopes:sourceScopes.map(up),page,area:[1,1,w-1,h-1],nominalSize,minSize:finite(minimumSize)?Math.min(nominalSize,minimumSize):Math.min(nominalSize,8),maxCharsPerLine:target.length,measure,baseStyle,styles,isVacant:q=>actualVacant(q,true),targetInkVacant:q=>actualVacant(q),current,memoizedMeasurement:true,ordinaryActualInkVacancy:selectedAuthoredBacking,ordinaryStartTop:finite(startY)?h-startY:null});
+  const fit=sourceScopes=>planAdaptivePdfParagraph({target,sourceScopes:sourceScopes.map(up),page,area:[1,1,w-1,h-1],nominalSize,minSize:finite(minimumSize)?Math.min(nominalSize,minimumSize):Math.min(nominalSize,8),maxCharsPerLine:target.length,measure,baseStyle,styles,isVacant:q=>actualVacant(q,true),targetInkVacant:q=>actualVacant(q),targetInkLeft:selectedAuthoredBacking?targetInkLeft:null,current,memoizedMeasurement:true,ordinaryActualInkVacancy:selectedAuthoredBacking,ordinaryStartTop:finite(startY)?h-startY:null});
   let plan=fit(supports),measured=null;
   const measuredSafeRectangles=()=>{
    if(measured)return measured;
