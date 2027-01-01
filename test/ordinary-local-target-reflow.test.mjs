@@ -144,3 +144,17 @@ test('mixed authored warning has exact ordered target spans on their own backdro
 
 
 });
+
+test('ordinary selected source uses the measured disjoint right writing band when a real neighboring mark blocks the nominal left edge',()=>{
+ const width=240,height=43,supports=[[8,5,231,35]],target='(1) HT4754 UltraSOLV® 無塵清潔海綿',original=blank(width,height),clean=original.slice(),host=clean.slice();
+ // Nominal source envelope includes a neighboring retained black mark.
+ // The selected actual source omission is already established elsewhere;
+ // this test only proves fitting to existing independently cleared pixels.
+ for(let y=1;y<height-1;y++)for(let x=1;x<29;x++)for(const b of [original,clean,host])b.set([0,0,0,255],(y*width+x)*4);
+ for(let y=8;y<31;y++)for(let x=33;x<220;x++)if((x+y)%7===0)original.set([0,0,0,255],(y*width+x)*4);
+ const blocked=(x,y)=>x<29||x>=231||y<5||y>=35;
+ const args={target,supports,width,height,sourceOriginal:original,clean,clearedHost:host,baseStyle:style,nominalSize:13,selectedAuthoredBacking:true,blocked,current:()=>true,createCanvas,fontFamily:'"Noto Sans CJK TC",sans-serif'};
+ const result=reflowOrdinaryLocalTarget(args);assert.ok(result,'complete measured disjoint writing band');assert.equal(result.lines.join(''),target);assert.ok(result.box[0]>=29);assert.ok(result.count>0);
+ for(let y=0;y<height;y++)for(let x=0;x<width;x++)if(blocked(x,y)){const k=(y*width+x)*4;assert.deepEqual(result.pixels.subarray(k,k+4),host.subarray(k,k+4));}
+ assert.equal(reflowOrdinaryLocalTarget({...args,blocked:()=>true}),null);assert.equal(reflowOrdinaryLocalTarget({...args,current:()=>false}),null);
+});

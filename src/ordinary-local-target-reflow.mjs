@@ -154,7 +154,12 @@ export function reflowOrdinaryLocalTarget({target,supports,width:w,height:h,sour
    });
    measuredCount=measured.length;return measured;
   };
-  if(!plan&&requiredBackdrop!==null&&current()){const safe=measuredSafeRectangles();if(safe.length&&current())plan=fit(safe);}
+  // The selected ordinary source has the same genuine occupancy plane.
+  // If its nominal left edge touches a foreign owner, use an actual
+  // vacant rectangle inside the selected supports, never guessed padding.
+  // The existing target mask still checks every pixel against original,
+  // clean, current host and protected geometry.
+  if(!plan&&(requiredBackdrop!==null||selectedAuthoredBacking)&&current()){const safe=measuredSafeRectangles();if(safe.length&&current())plan=fit(safe);}
   ordinarySourceStage('local-plan-end');
   if(!plan?.complete||plan.lines.map(l=>l.text).join('')!==target||!current()){note('plan');return null;}
   const runs=plan.lines.flatMap(l=>l.runs.map(r=>({r,x:l.x+r.advance,y:h-l.y,size:l.size}))),colors=[...new Set(runs.filter(q=>q.r.text.trim()).map(q=>q.r.ink))],out=clearedHost.slice();
