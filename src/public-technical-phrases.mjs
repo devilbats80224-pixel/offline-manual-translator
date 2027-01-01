@@ -292,6 +292,43 @@ export function clearPublicPrimaryBodyReading(unit){
 export function readPublicPrimaryBodyReading(unit){
  try{const m=primaryMarks.get(unit);return m&&m.members.every((u,i)=>primaryMarks.get(u)===m&&!u.tr&&publicTechnicalPhraseReading(m.token,u)===m.readings[i])?m.readings[m.members.indexOf(unit)]??null:null;}catch{return null;}
 }
+// A synchronous native marker-plan lease: the real private committed marker
+// groups and complete source token are captured once per plan, not once per
+// each requested row/member. Revalidate exact page/primary source around each
+// distinct group's own-marker/override checks on every call; never cache validity
+// across calls, browser turns, or awaited work. Owner-pinned readings retain
+// their existing stricter per-owner callbacks.
+export function capturePublicPrimaryBodyReadingSet(entries){
+ try{
+  if(!Array.isArray(entries)||!entries.length||new Set(entries.map(e=>e?.unit)).size!==entries.length)return null;
+  const byToken=new Map();
+  for(const {unit,reading} of entries){
+   const mark=primaryMarks.get(unit),i=mark?.members.indexOf(unit)??-1,t=mark&&tokens.get(mark.token);
+   if(!t||i<0||mark.readings[i]!==reading)return null;
+   let record=byToken.get(mark.token);if(!record){record={token:mark.token,t,groups:new Set()};byToken.set(mark.token,record);}
+   record.groups.add(mark);
+  }
+  const groupShape=(m,t)=>m.members.every((u,i)=>primaryMarks.get(u)===m&&!u.tr&&t.primaryUnits.has(u)&&
+    t.readings.get(u)===m.readings[i]&&t.groupsByUnit.get(u)?.length===m.members.length&&t.groupsByUnit.get(u).every((v,j)=>v===m.members[j]));
+  let valid=true;
+  const current=()=>{if(!valid)return false;try{
+   for(const {token,t,groups} of byToken.values()){
+    if(tokens.get(token)!==t||!live(t.state)||!t.primaryCurrent())return valid=false;
+    for(const group of groups){
+     if(!groupShape(group,t))return valid=false;
+     if(group.members.some(u=>t.ownerPins.has(u))){
+      if(readPublicPrimaryBodyReading(group.members[0])!==group.readings[0])return valid=false;
+     }else if(group.members.some(t.overridden))return valid=false;
+     // Check the actual marker identities again after callbacks; a changed
+     // group cannot obtain a new lease or revive an observed invalid plan.
+     if(!t.primaryCurrent()||!live(t.state)||[...groups].some(m=>!groupShape(m,t)))return valid=false;
+    }
+   }
+   return true;
+  }catch{return valid=false;}};
+  return current()?Object.freeze({current}):null;
+ }catch{return null;}
+}
 export function commitPublicPrimaryBodyReadings(token,entries){
  try{
   const t=tokens.get(token);if(!t||!dense(entries,1500)||entries.length!==t.primaryUnits.size||!entries.length||new Set(entries.map(e=>e.u)).size!==entries.length||entries.some(({u,reading})=>!t.primaryUnits.has(u)||publicTechnicalPhraseReading(token,u)!==reading||typeof u.put!=='function'))return false;

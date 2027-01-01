@@ -3,7 +3,8 @@ import {renderUnitRevision} from '../src/render-unit-revision.mjs';
 // Called by the existing fixed-original fixture, never an admission API.
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {preparePublicTechnicalPhrasePage,publicTechnicalPhraseReading,publicTechnicalPhraseForSource,commitPublicPrimaryBodyReadings,readPublicPrimaryBodyReading,clearPublicPrimaryBodyReading} from '../src/public-technical-phrases.mjs';
+import {dualBomEdition,prepareDualBomMarkerPlan} from '../src/public-dual-bom-descriptor.mjs';
+import {preparePublicTechnicalPhrasePage,publicTechnicalPhraseReading,publicTechnicalPhraseForSource,commitPublicPrimaryBodyReadings,readPublicPrimaryBodyReading,clearPublicPrimaryBodyReading,capturePublicPrimaryBodyReadingSet} from '../src/public-technical-phrases.mjs';
 import {readPublicReconstructedBodyReading,readPublicReconstructedPrimaryGroups,sealPublicReconstructedBodyDocument} from '../src/public-reconstructed-body-reading.mjs';
 import {guardDomainSenseDraft} from '../src/domain-candidate-admission.mjs';
 import {canonicalMiraWipeReading} from '../src/approved-domain-relations.mjs';
@@ -84,6 +85,22 @@ export async function verifyPublicPrimaryBodyFixture(doc,section,rawToken,catalo
   const AsyncFunction=Object.getPrototypeOf(async function(){}).constructor;
   const fresh=new AsyncFunction(...Object.keys(bindings),'drafts','j','$','canonicalMiraWipeReading','clearReviewedContextualNative','lines','texts','unresolved','hints','terms','i','let keptOriginal=0,review=false,caution=false,automaticPage=false,syntheticPublic=false,speculative=false;'+app.slice(freshStart,freshEnd));
   mark();const texts=[];await fresh(...Object.values(bindings),pending.map(x=>({u:x.u,a:{text:x.reading.text,publicTechnicalToken:token,primaryOnly:true,review:true},remembered:null,builtinText:null,autoHit:null})),{},()=>({checked:false,dataset:{}}),canonicalMiraWipeReading,()=>{},[],texts,[],[],new Map(),section.p-1);assert.deepEqual(texts,expected);for(const x of pending){assert.ok(!x.u.tr);assert.equal(readPublicPrimaryBodyReading(x.u),x.reading);}
+  let actualDualLease=null;
+  if(doc.fileDigest===dualBomEdition){
+   // Same actual independently re-extracted source token and committed
+   // markers; compare old per-member current path with the new routed plan.
+   const priorReader=doc.publicReconstructedBodyReadingAt;let sourceReads=0;
+   doc.publicReconstructedBodyReadingAt=(...a)=>{sourceReads++;return priorReader(...a);};
+   try{
+    assert.equal(pending.length,6);sourceReads=0;
+    assert.ok(pending.every(x=>readPublicPrimaryBodyReading(x.u)===x.reading));
+    assert.equal(sourceReads,18,'old per-member primary source rereads');
+    actualDualLease=capturePublicPrimaryBodyReadingSet(pending.map(x=>({unit:x.u,reading:x.reading})));assert.ok(actualDualLease);
+    const plan=prepareDualBomMarkerPlan({edition:doc.fileDigest,section,read:readPublicPrimaryBodyReading});assert.ok(plan);
+    sourceReads=0;assert.ok(actualDualLease.current());assert.equal(sourceReads,3);
+    sourceReads=0;assert.ok(plan.current());assert.equal(sourceReads,3,'actual native BOM plan checks complete source once at each distinct group boundary');
+   }finally{doc.publicReconstructedBodyReadingAt=priorReader;}
+  }
   // Existing supplemental path suppresses only the members whose complete
   // physical canonical primary markers are current (all original groups here).
   const finalBody={...body(),label:section.label};for(const x of pending)finalBody.result[x.k]=x.reading.text;
@@ -119,10 +136,12 @@ export async function verifyPublicPrimaryBodyFixture(doc,section,rawToken,catalo
    assert.ok(!(await supplemental({...job,profile:profile==='fab'?'litho':'fab'},finalBody))?.section.result.includes(glossaryReading.target));
   }
   clearPublicPrimaryBodyReading(pending[0].u);
+  if(actualDualLease)assert.equal(actualDualLease.current(),false);
   const same=catalog.primaryGroups[0].rows.map(r=>section.units[r.index]),disjoint=pending.filter(x=>!same.includes(x.u));
   assert.ok(same.every(u=>readPublicPrimaryBodyReading(u)===null));
   assert.ok(disjoint.every(x=>readPublicPrimaryBodyReading(x.u)===x.reading));
   assert.equal(commitPublicPrimaryBodyReadings(token,pending),true);
+  if(actualDualLease)assert.equal(actualDualLease.current(),false,'a replaced actual private marker group never revives the earlier scope');
   const companion=same.at(-1);companion.put('foreign target');
   assert.ok(same.every(u=>readPublicPrimaryBodyReading(u)===null));
   assert.ok(disjoint.every(x=>readPublicPrimaryBodyReading(x.u)===x.reading));companion.put(null);

@@ -3,7 +3,7 @@
 // the complete reading remains available through the canonical marker.
 import catalog from './public-reconstructed-body-catalog.json' with {type:'json'};
 import {readPublicReconstructedPrimaryGroups} from './public-reconstructed-body-reading.mjs';
-import {readPublicPrimaryBodyReading} from './public-technical-phrases.mjs';
+import {readPublicPrimaryBodyReading,capturePublicPrimaryBodyReadingSet} from './public-technical-phrases.mjs';
 import {nativeItemOwnershipForPage} from './native-item-ownership.mjs';
 export const dualBomEdition='055856c92056b76851d49f2ca0d54e52104967bdfb3f41f4062098bb4cd91e39';
 export const dualBomCompact='清潔研磨墊';
@@ -97,21 +97,23 @@ export function prepareDualBomMarkerPlan({edition,section,read}={}){
  try{
   const units=section.units,authentic=read===readPublicPrimaryBodyReading;
   const matches=(u,m,r,group)=>!!u&&!u.tr&&m?.group===group&&m.sourceSHA===r.sourceSHA&&m.targetSHA===r.targetSHA&&m.text===r.target&&m.literal===r.literal&&m.primaryOnly===true&&m.sourceOnly===true&&m.paintAuthority===false&&m.ownerApproved===false;
-  const entries=[];
+  const entries=[],markers=authentic?units.map(read):null;
   for(const [i,g] of expected.entries())for(const r of g.rows){
    const group=groupName(i);
    // Only the real private committed-marker reader may discover remapped
    // current rows. The prior exact static descriptor path stays unchanged.
-   const indices=authentic?units.flatMap((u,n)=>matches(u,read(u),r,group)?[n]:[]):[r.index];
+   const indices=authentic?units.flatMap((u,n)=>matches(u,markers[n],r,group)?[n]:[]):[r.index];
    if(indices.length!==1)return null;
-   const index=indices[0],unit=units[index],marker=read(unit);
+   const index=indices[0],unit=units[index],marker=authentic?markers[index]:read(unit);
    if(!matches(unit,marker,r,group)||entries.some(e=>e.index===index))return null;
    entries.push({unit,index,group,r,marker});
   }
   if(entries.some((e,i)=>i&&e.index!==entries[i-1].index+1))return null;
   const owners=authentic?captureCurrentOwners(section,entries.map(e=>({index:e.index,sourceSHA:e.r.sourceSHA}))):null;
-  if(authentic&&!owners)return null;
-  let valid=true;const current=()=>{if(!valid)return false;try{return valid=section.units===units&&entries.every(e=>units[e.index]===e.unit&&matches(e.unit,e.marker,e.r,e.group)&&read(e.unit)===e.marker)&&(!authentic||owners.current());}catch{return valid=false;}};
+  const lease=authentic?capturePublicPrimaryBodyReadingSet(entries.map(e=>({unit:e.unit,reading:e.marker}))):null;
+  if(authentic&&(!owners||!lease))return null;
+  let valid=true;const current=()=>{if(!valid)return false;try{return valid=section.units===units&&entries.every(e=>units[e.index]===e.unit&&matches(e.unit,e.marker,e.r,e.group)&&
+    (authentic||read(e.unit)===e.marker))&&(!authentic||lease.current()&&owners.current());}catch{return valid=false;}};
   if(!current())return null;
   const cellIndices=[entries[2].index,entries[5].index],rows=cells.map((c,i)=>({rowIndex:cellIndices[i],kind:'public-bom',original:'ScrubPAD',localized:dualBomCompact,current:dualBomCompact,boxes:[{...c.box}]}));
   return Object.freeze({rows:freeze(rows),current,retained:Object.freeze(entries.filter(e=>!cellIndices.includes(e.index)).map(e=>e.unit))});

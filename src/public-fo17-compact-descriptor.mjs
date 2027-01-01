@@ -1,5 +1,6 @@
 // Exact Fo17 paired canonical marker and wire contract. Only the two native
 // tail masks may be painted; complete bilingual primary readings stay intact.
+import {readPublicPrimaryBodyReading,capturePublicPrimaryBodyReadingSet} from './public-technical-phrases.mjs';
 import catalog from './public-reconstructed-body-catalog.json' with {type:'json'};
 export const fo17CompactEdition='da6e0490784f56777ec6ae6275dee72acaa074d0554eeaffaf82fa67a25bb680';
 export const fo17CompactText='鑽石研磨墊';
@@ -29,8 +30,9 @@ export function exactFo17CompactReply(reply){
 export function prepareFo17CompactMarkerPlan({edition,section,read}={}){
  try{
   if(edition!==fo17CompactEdition||section?.p!==1||section.view?.rotation!==0||!equal(section.view?.viewBox,[0,0,612,792])||typeof read!=='function'||expected.length!==1||expected[0].rows.length!==2)return null;
-  const units=section.units,entries=expected[0].rows.map(r=>({r,unit:units[r.index]})),group='public-primary-'+edition+':1:0',markers=entries.map(e=>read(e.unit));
-  const current=()=>{try{return section.units===units&&entries.every(({r,unit},i)=>{const m=markers[i];return !!unit&&units[r.index]===unit&&!unit.tr&&m&&read(unit)===m&&m.group===group&&m.primaryOnly===true&&m.sourceOnly===true&&m.paintAuthority===false&&m.ownerApproved===false&&m.literal===false&&m.sourceSHA===r.sourceSHA&&m.targetSHA===r.targetSHA&&m.text===r.target;});}catch{return false;}};
+  const units=section.units,entries=expected[0].rows.map(r=>({r,unit:units[r.index]})),group='public-primary-'+edition+':1:0',markers=entries.map(e=>read(e.unit)),authentic=read===readPublicPrimaryBodyReading,lease=authentic?capturePublicPrimaryBodyReadingSet(entries.map((e,i)=>({unit:e.unit,reading:markers[i]}))):null;
+  if(authentic&&!lease)return null;
+  const current=()=>{try{return section.units===units&&(!authentic||lease.current())&&entries.every(({r,unit},i)=>{const m=markers[i];return !!unit&&units[r.index]===unit&&!unit.tr&&m&&(authentic||read(unit)===m)&&m.group===group&&m.primaryOnly===true&&m.sourceOnly===true&&m.paintAuthority===false&&m.ownerApproved===false&&m.literal===false&&m.sourceSHA===r.sourceSHA&&m.targetSHA===r.targetSHA&&m.text===r.target;});}catch{return false;}};
   return current()?Object.freeze({rows:freeze(fo17CompactRequestRows()),current,entries:Object.freeze(entries.map(e=>Object.freeze({unit:e.unit,target:e.r.target})))}):null;
  }catch{return null;}
 }
