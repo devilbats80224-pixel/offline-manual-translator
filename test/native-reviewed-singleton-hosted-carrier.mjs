@@ -251,9 +251,12 @@ try{
    const doc={fileDigest:edition,sections,scannedPages:raws.flatMap((raw,i)=>raw.items.some(x=>x.str?.trim())?[]:[i+1])},proofs=new Map(),scopeTests=new Map();
    // Existing exact original source + deterministic target, no browser fit
    // or placement credit. Both had prior compact-before-full planning.
-   const compactOrdinal=id==='tel-oxs-sop'?8:12,compactUnit=sections[0].units[compactOrdinal],compactTerms=parseGlossary(defaultTerms('fab'));
+   const compactSourceSHA=id==='tel-oxs-sop'?'1c13be78b641096ef4ef961e35e2c1ac43b3a75f24674bc4adf31bd7fd34bb1e':'dea36741ef52eb26b0ccb29bce9ba2998a681d4fd02081f066d40f24091f43ba';
+   const compactOwners=sections[0].units.flatMap((u,i)=>H(u.orig)===compactSourceSHA?[i]:[]);assert.equal(compactOwners.length,1,'exact current compact source owner');
+   const compactOrdinal=compactOwners[0],compactUnit=sections[0].units[compactOrdinal],compactTerms=parseGlossary(defaultTerms('fab'));
+   if(id==='tel-oxs-sop'){const owner=nativeItemOwnershipForPage(sections[0]).rows[compactOrdinal];assert.equal(owner.geometrySHA,'f3f11ae6477b962b593a7e3fd36b3b29d77c566c6aa937fe73c37df5871b7d3a');assert.deepEqual(owner.indices,[44,46]);}
    assert.equal(compactUnit.boxes.length,1);assert.equal(compactUnit.boxes[0].styleRuns.length,1);
-   assert.equal(H(compactUnit.orig),id==='tel-oxs-sop'?'1c13be78b641096ef4ef961e35e2c1ac43b3a75f24674bc4adf31bd7fd34bb1e':'dea36741ef52eb26b0ccb29bce9ba2998a681d4fd02081f066d40f24091f43ba');
+   assert.equal(H(compactUnit.orig),compactSourceSHA);
    let compactCalls=0;const fullDraft=await renderText(compactUnit.orig,compactTerms,()=>{compactCalls++;throw Error('complete target planning fixture never calls provider');},{nativePageLines:sections[0].units.map(u=>u.orig),maintenanceContext:true,documentMaintenanceContext:true,allowSentenceRetry:false,allowInstructionRetry:false});
    assert.equal(compactCalls,0);assert.ok(!fullDraft.issue&&!fullDraft.untranslated);assert.equal(H(fullDraft.text),id==='tel-oxs-sop'?'1a1eb9a3ccdffb6775b2f9870a5557c6cbf943286dc1ff8524f0978c87007a60':'4ef41911ba3f572301e46a0300bc7806d0a1ea74a0eaf20046ce6421e3d79a84');
    const targetPlan=await verifyGenericFullTargetPlan(compactUnit,fullDraft.text);assert.ok(['full','held'].includes(targetPlan));
