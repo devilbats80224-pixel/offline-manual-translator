@@ -144,7 +144,7 @@ export function prepareAcceptedNativeBodyPage({doc,section,terms,context,current
   if(!owners&&!tiled||!live())return out;
   for(const [i,r] of candidates){
    const u=units[i],owner=owners?.get(i)??tiled?.get(i);if(!owner||owner.owner.sourceSHA!==r.sourceSHA||!owner.owner.indices?.length)continue;
-   const exactTiled=owner.owner.role==='native-tiled-cover-source-items-only',targetCurrent=()=>!exactTiled||u.tr==null||u.tr===r.translation;
+   const exactTiled=owner.owner.role==='native-tiled-cover-source-items-only',targetCurrent=()=>{if(!exactTiled)return true;const d=Object.getOwnPropertyDescriptor(u,'tr');return !!d&&Object.hasOwn(d,'value')&&(d.value===null||d.value===r.translation);};
    let rowValid=true;const rowCurrent=()=>{try{return rowValid=rowValid&&targetCurrent()&&live()&&owner.current()&&!blocked(u,r)&&live()&&owner.current()&&targetCurrent();}catch{return rowValid=false;}};
    if(rowCurrent())out.set(u,Object.freeze({...r,text:r.translation,current:rowCurrent,sourceOnly:true,automaticStore:false,paintAuthority:false,saveAuthority:false}));
   }

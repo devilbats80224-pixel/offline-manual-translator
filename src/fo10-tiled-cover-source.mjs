@@ -21,7 +21,8 @@ const units=()=>pin.groups.map(g=>({text:g.source,orig:g.source,boxes:[structure
 // target into a row. The mutable translation and put method are not source
 // geometry; every source string and exact authored box remains sealed.
 const own=(o,k)=>{const d=Object.getOwnPropertyDescriptor(o??{},k);return d&&Object.hasOwn(d,'value')?d.value:undefined;};
-const sourceShape=rows=>H(rows.map(u=>[own(u,'text'),own(u,'orig'),own(u,'boxes')]));
+const sourceShape=rows=>H(rows.map(u=>Reflect.ownKeys(u).filter(k=>k!=='tr'&&k!=='put').map(k=>{const d=Object.getOwnPropertyDescriptor(u,k);if(typeof k!=='string'||!d||!Object.hasOwn(d,'value'))throw Error('non-data source');return [k,d.value];})));
+const targetDataCurrent=u=>{const d=Object.getOwnPropertyDescriptor(u,'tr');return !!d&&Object.hasOwn(d,'value')&&(d.value===null||typeof d.value==='string');};
 const viewShape=v=>H(['rotation','viewBox','transform','width','height','userUnit'].map(k=>own(v,k)));
 const norm=s=>s.replace(/\s+/gu,'');
 export function mayHaveFo10TiledCover(raw,page){try{return page===1&&raw?.items?.length===pin.rawCount&&H(rawShape(raw))===pin.rawSHA;}catch{return false;}}
@@ -49,7 +50,7 @@ export function projectFo10TiledCover(raw,section,list,OPS){
  section.units=units();for(const u of section.units)u.put=function(v){this.tr=v;};const refs=section.units.slice();proofs.set(section,{raw,list,OPS,live,units:section.units,refs,boxes:refs.map(u=>own(u,"boxes")),boxRefs:refs.map(u=>own(u,"boxes").slice()),view:section.view,viewShape:viewShape(section.view),fn:list.fnArray,args:list.argsArray,fnCodes:list.fnArray.slice(),argRefs:list.argsArray.slice(),shape:sourceShape(units()),valid:true});return true;
  }catch{return false;}
 }
-export function verifyFo10TiledCover(raw,section){try{const e=proofs.get(section);if(!e||e.raw!==raw)return false;return e.valid=!!(e.valid&&e.live()&&section.p===1&&section.units===e.units&&section.view===e.view&&viewShape(section.view)===e.viewShape&&e.list.fnArray===e.fn&&e.list.argsArray===e.args&&e.fn.length===e.fnCodes.length&&e.args.length===e.argRefs.length&&e.fnCodes.every((op,i)=>own(e.fn,String(i))===op&&own(e.args,String(i))===e.argRefs[i])&&sourceFragments(raw)&&sourceShape(section.units)===e.shape&&same(section.units.map((u,i)=>u===e.refs[i]&&own(u,"boxes")===e.boxes[i]&&same(own(u,"boxes").map((box,n)=>box===e.boxRefs[i][n]),e.boxRefs[i].map(()=>true))),e.refs.map(()=>true))&&fo10TiledRasterPartition(namedOrthogonalRasterPlacements(e.list,e.OPS).map(r=>[r.operatorIndex,r.width,r.height,r.matrix])));}catch{return false;}}
+export function verifyFo10TiledCover(raw,section){try{const e=proofs.get(section);if(!e||e.raw!==raw)return false;return e.valid=!!(e.valid&&e.live()&&section.p===1&&section.units===e.units&&section.view===e.view&&viewShape(section.view)===e.viewShape&&e.list.fnArray===e.fn&&e.list.argsArray===e.args&&e.fn.length===e.fnCodes.length&&e.args.length===e.argRefs.length&&e.fnCodes.every((op,i)=>own(e.fn,String(i))===op&&own(e.args,String(i))===e.argRefs[i])&&sourceFragments(raw)&&sourceShape(section.units)===e.shape&&same(section.units.map((u,i)=>u===e.refs[i]&&targetDataCurrent(u)&&own(u,"boxes")===e.boxes[i]&&same(own(u,"boxes").map((box,n)=>box===e.boxRefs[i][n]),e.boxRefs[i].map(()=>true))),e.refs.map(()=>true))&&fo10TiledRasterPartition(namedOrthogonalRasterPlacements(e.list,e.OPS).map(r=>[r.operatorIndex,r.width,r.height,r.matrix])));}catch{return false;}}
 // Exact source-only tiled owner for independent accepted text lookup.
 // This is not ordinary paintable native ownership; preserve noOverlay.
 // No public/caller-shaped owner or a source-hash-only copy can enter.
