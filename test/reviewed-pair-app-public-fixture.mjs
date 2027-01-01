@@ -7,7 +7,10 @@ import {readFile,lstat,realpath} from 'node:fs/promises';
 import path from 'node:path';
 import {getDocument,OPS,VerbosityLevel} from 'pdfjs-dist/legacy/build/pdf.mjs';
 import {extractNativePdfPageText,readNativeSeedLegacyOwnerMap} from '../src/native-page-text.mjs';
-import {parseGlossary} from '../src/core.mjs';
+import {parseGlossary,renderText} from '../src/core.mjs';
+import historicalBackfill from '../src/verified-contextual-backfill.json' with {type:'json'};
+import {projectRequiredTerminology} from '../src/required-chamber-terminology.mjs';
+import {prepareAcceptedNativeBodyPage} from '../src/reviewed-accepted-page-associations.mjs';
 import {defaultTerms} from '../src/glossary.mjs';
 import {maintenanceContext} from '../src/translation-quality.mjs';
 import {detectDocumentProfile} from '../src/document-profile.mjs';
@@ -29,7 +32,7 @@ import {exactJoinedOccurrenceAnchor} from '../scripts/reviewed-pair-occurrence-r
 import {bundledContextualLabelSourcePins} from '../src/reviewed-pair-contextual-label-source-pins.mjs';
 import {bundledFinalFiniteSourcePins} from '../src/reviewed-pair-final-finite-source-pins.mjs';
 import {bundledNavigationSourcePins} from '../src/reviewed-pair-navigation-source-pins.mjs';
-import {currentReviewedLexicalTargetSHA} from '../src/reviewed-current-lexical-target.mjs';
+import {currentReviewedLexicalTargetSHA,proveCurrentReviewedLexicalTarget} from '../src/reviewed-current-lexical-target.mjs';
 import {bundledEquipmentNounSourcePins} from '../src/reviewed-pair-equipment-noun-source-pins.mjs';
 import {bundledRecoveryTimeSourcePins} from '../src/reviewed-pair-recovery-time-source-pins.mjs';
 import {bundledClosedLabelSourcePins} from '../src/reviewed-pair-closed-label-source-pins.mjs';
@@ -95,7 +98,7 @@ export async function verifyReviewedConflictRelation({app,index,doc,section,unit
  const rev=['reviewed-conflict'],token=captureImageCoverageContext(doc,section.p,rev),entry={label:section.label,lines:section.units.map(u=>u.orig),result:section.units.map(u=>u===unit?draft.text:u.orig),review:true},old=unit.tr,rows=[];
  if(!commitPair){
   const start=app.indexOf('          const pairCommit=associationToken'),end=app.indexOf('          if(draft.sourceFilenameFooter)',start),rowStart=app.indexOf('           const committedPair=disposition==='),rowEnd=app.indexOf('\n          }',rowStart);
-  commitPair=new Function('associationToken','syntheticPublic','reviewedPairReceipt','associationDoc','u','a','evidence','beginReviewedPairCommit','placed','associationRows','disposition','reviewedConflictAssociation','beginReviewedConflictAssociationCommit',app.slice(start,end)+'if(placed){u.put(a.text);pairPlaced=true;}'+app.slice(rowStart,rowEnd));
+  commitPair=new Function('associationToken','syntheticPublic','reviewedPairReceipt','associationDoc','u','a','evidence','beginReviewedPairCommit','placed','associationRows','disposition','reviewedConflictAssociation','beginReviewedConflictAssociationCommit','immediateOwnerReceipt',app.slice(start,end)+'if(placed){u.put(a.text);pairPlaced=true;}'+app.slice(rowStart,rowEnd));
  }
  try{
   commitPair(token,false,null,doc,unit,draft,{},beginReviewedPairCommit,false,rows,'existing-reviewed-conflict-context',relation,beginReviewedConflictAssociationCommit);
@@ -152,7 +155,7 @@ export async function verifyReviewedPairAppPublicFixture(root,{occurrenceOnly=fa
  const isFallback=r=>fallbackKeys.has(J(fallbackFields.map(k=>r[k])));
  let fallbackHits=0,fallbackNegative=0,reviewedConflictContextHits=0;const fallbackModes={ordinary:0,sop:0};
  let reviewedWholeParagraphs=null;
- let pages=0,hits=0,held=0,negatives=0,novel=0,bulkHits=0,residualHits=0,occurrenceHits=0,closedHits=0,recoveryHits=0,equipmentHits=0,navigationHits=0,finalFiniteHits=0,contextualLabelHits=0;
+ let pages=0,hits=0,exactSourceOnlyHits=0,held=0,negatives=0,novel=0,bulkHits=0,residualHits=0,occurrenceHits=0,closedHits=0,recoveryHits=0,equipmentHits=0,navigationHits=0,finalFiniteHits=0,contextualLabelHits=0;
  const approvedComplete=new Set(bundledApprovedCompletePins),approvedCompleteModeHits={ordinary:0,sop:0};let approvedCompleteHits=0,approvedCompleteNegatives=0,newApprovedNegatives=0;
  const contextualLabel=new Set(bundledContextualLabelSourcePins),contextualLabelRoles=new Set(),contextualLabelModeHits={ordinary:0,sop:0};
  const finalFinite=new Set(bundledFinalFiniteSourcePins),finalFiniteRoles=new Set(),finalFiniteModeHits={ordinary:0,sop:0};
@@ -173,7 +176,7 @@ export async function verifyReviewedPairAppPublicFixture(root,{occurrenceOnly=fa
  // unit.put only when the existing layout path would allow it.
  const commitStart=app.indexOf('          const pairCommit=associationToken'),commitEnd=app.indexOf('          if(draft.sourceFilenameFooter)',commitStart),rowStart=app.indexOf('           const committedPair=disposition==='),rowEnd=app.indexOf('\n          }',rowStart);
  assert.ok(commitStart>0&&commitEnd>commitStart&&rowStart>commitEnd&&rowEnd>rowStart);
- const commitPair=new Function('associationToken','syntheticPublic','reviewedPairReceipt','associationDoc','u','a','evidence','beginReviewedPairCommit','placed','associationRows','disposition','reviewedConflictAssociation','beginReviewedConflictAssociationCommit',
+ const commitPair=new Function('associationToken','syntheticPublic','reviewedPairReceipt','associationDoc','u','a','evidence','beginReviewedPairCommit','placed','associationRows','disposition','reviewedConflictAssociation','beginReviewedConflictAssociationCommit','immediateOwnerReceipt',
   'const priorSeedReceipt=null;'+app.slice(commitStart,commitEnd)+'if(placed){u.put(a.text);pairPlaced=true;}'+app.slice(rowStart,rowEnd));
  let committedContextRows=0,oldPlacementHeld=0,commitNegatives=0,fallbackCommitObserved=0,reloadedLookup=0,durableContextRows=0,durableContextDocuments=0,durableContextPages=0,durableSameCallbackNegative=0,durableCrossCallbackNegative=0,durablePostPutNegative=0;
  const newEvidence=new Set(['8a2dd9720cf6662450b0b39cda6f1e70be944d013356c28760f9b13c9ab44aae','7e039ad183e378946c5d3e1c219284d57a6f09bfe64e0f12da7636d4de5c34da']);
@@ -307,6 +310,32 @@ export async function verifyReviewedPairAppPublicFixture(root,{occurrenceOnly=fa
     const u=units[r.ordinal-1];assert.equal(H(u.orig),r.sourceSHA);if(approvedComplete.has(r))assert.equal(H(r.target),r.targetSHA);else assert.equal(r.target,null);if(r.profile!==null){assert.equal(r.profile,profile);assert.equal(r.scope,scope);}
     const receipt=receipts.get(u);
     if(r.state==='source-only'){assert.equal(receipt,undefined);held++;continue;}
+    if(!receipt&&['verified-relation','context-verified-relation'].includes(r.state)&&!bulk.has(r)&&!residual.has(r)){
+     // Current exact native ownership supersedes the historical general
+     // route only when the independently approved identical target is
+     // proven by current source geometry and ordinary no-model output.
+     const input={doc,section,terms,context,current:()=>true,blocked:()=>false,ordinals:[r.ordinal-1]};
+     const approved=prepareAcceptedNativeBodyPage(input).get(u);
+     assert.ok(approved?.current(),'active relation or exact current source receipt required '+r.edition.slice(0,8)+':'+r.page+':'+r.ordinal);
+     const lexicalSuccessor=currentReviewedLexicalTargetSHA(r);let expected=lexicalSuccessor??r.targetSHA;
+     assert.equal(approved.sourceSHA,r.sourceSHA);
+     if(lexicalSuccessor){const projected=await proveCurrentReviewedLexicalTarget(r,doc,u,approved.text,terms);assert.ok(projected?.current());assert.equal(projected.targetSHA,expected);assert.equal(projected.priorTargetSHA,r.targetSHA);}
+     else if(H(approved.text)!==r.targetSHA){
+      // A retained historical target can have a current mandatory lexical
+      // projection (e.g. generic Chamber → 腔室), but no arbitrary new wording.
+      const prior=historicalBackfill.rows.filter(x=>['edition','page','ordinal','sourceSHA','targetSHA','contextSHA','reviewEvidenceSHA'].every(k=>x[k]===r[k]));
+      assert.equal(prior.length,1,'distinct current target must have a prior exact reviewed lexical projection '+r.edition.slice(0,8)+':'+r.page+':'+r.ordinal);assert.equal(H(prior[0].translation),r.targetSHA);
+      const projected=projectRequiredTerminology(u.orig,prior[0].translation,terms);assert.equal(approved.text,projected);expected=H(projected);
+     }
+     assert.equal(H(approved.text),expected);
+     assert.equal(approved.sourceOnly,true);assert.equal(approved.automaticStore,false);assert.equal(approved.paintAuthority,false);assert.equal(approved.saveAuthority,false);
+     let provider=0;const rendered=await renderText(u.orig,terms,()=>{provider++;throw Error('Exact reading must not infer');},{...context,sourceOrdinal:r.ordinal-1});
+     assert.equal(provider,0);assert.equal(H(rendered.text),expected);assert.equal(rendered.sourceOnlyCandidate,true);assert.equal(rendered.positiveApprovedSense,'exact-source-origin');assert.equal(rendered.verifiedProcedure,false);
+     assert.equal(prepareAcceptedNativeBodyPage({...input,current:()=>false}).has(u),false);
+     assert.equal(prepareAcceptedNativeBodyPage({...input,blocked:()=>true}).has(u),false);
+     assert.equal(prepareAcceptedNativeBodyPage({...input,context:{...context,documentDigest:'e'.repeat(64)}}).has(u),false);
+     exactSourceOnlyHits++;continue;
+    }
     assert.ok(receipt,'active native relation must hit '+r.edition.slice(0,8)+':'+r.page+':'+r.ordinal+':'+r.state);
     if(r.edition==='5b3e3c74885d505247a36a98916158e555458e61ebc71aae0d40313e8023fbe7'&&r.page===3&&[8,10].includes(r.ordinal)){
      const {proveCurrentClosedLabelAlias}=await import('../src/reviewed-current-closed-label-alias.mjs');
@@ -357,8 +386,11 @@ export async function verifyReviewedPairAppPublicFixture(root,{occurrenceOnly=fa
      const override=new Map(terms);override.userKeys=new Set([r.role==='wafer-workpiece-noun'?'wafer':/\bGrit\b/iu.test(u.orig)?'grit':/\bchamber\b/iu.test(u.orig)?'chamber':/\bSTATS\b/iu.test(u.orig)?'stats':'recipe']);override.set([...override.userKeys][0],'其他');assert.equal((await prepareContextBatchPage(index,{...args,units:[u],terms:override})).has(u),false);
     }
     assert.equal(draft.a.pageBoundRecovery,true);assert.equal(receipt.automaticStore,false);assert.equal(receipt.paintAuthority,false);hits++;
+    if((bulk.has(r)||residual.has(r))&&receipt.reviewedFallback){
+     const prior=await verifiedPriorTargetOccurrence(r,doc,u);assert.ok(prior?.current());assert.equal(H(prior.text),r.targetSHA);assert.equal(receipt.state,'approved-complete');assert.equal(draft.a.verifiedProcedure,false);
+    }
     if(bulk.has(r)){
-     bulkHits++;assert.equal(draft.a.verifiedProcedure,true);
+     bulkHits++;assert.equal(draft.a.verifiedProcedure,!receipt.reviewedFallback);
      if(!bulkStates.has(r.state)){
       bulkStates.add(r.state);
       for(const mode of ['ordinary','sop']){
@@ -371,7 +403,7 @@ export async function verifyReviewedPairAppPublicFixture(root,{occurrenceOnly=fa
      }
     }
     if(residual.has(r)){
-     residualHits++;assert.equal(draft.a.verifiedProcedure,['context-verified-relation','typed-role-verified'].includes(r.state));
+     residualHits++;assert.equal(draft.a.verifiedProcedure,!receipt.reviewedFallback&&['context-verified-relation','typed-role-verified'].includes(r.state));
      if(!residualStates.has(r.state)){
       residualStates.add(r.state);
       for(const mode of ['ordinary','sop']){
@@ -460,7 +492,7 @@ export async function verifyReviewedPairAppPublicFixture(root,{occurrenceOnly=fa
     if(occurrence.has(r)){
      const source=occurrenceNative.get(page);assert.equal(source.native,r.sourceNativeSHA);assert.equal(source.geometry,r.sourceGeometrySHA);
      assert.equal(exactJoinedOccurrenceAnchor(source.items,u,units),r.nativeAnchorSHA);
-     occurrenceHits++;assert.equal(draft.a.verifiedProcedure,['context-verified-relation','typed-role-verified'].includes(r.state));
+     occurrenceHits++;assert.equal(draft.a.verifiedProcedure,!receipt.reviewedFallback&&['context-verified-relation','typed-role-verified'].includes(r.state));
      if(!occurrenceStates.has(r.state)){
       occurrenceStates.add(r.state);
       for(const mode of ['ordinary','sop']){
@@ -576,10 +608,10 @@ export async function verifyReviewedPairAppPublicFixture(root,{occurrenceOnly=fa
  if(closedOnly){assert.equal(hits,83);assert.equal(held,0);assert.equal(closedHits,83);assert.equal(closedRoles.size,5);assert.deepEqual(closedModeHits,{ordinary:5,sop:5});return {legacyOwnerMapped,legacyOwnerHeld,currentMappedAssociationHits,currentMappedAssociationHeld,sourcePages:pages,closedHits,closedModeHits,automaticStore:false,paintAuthority:false};}
  if(precisionOnly){assert.equal(hits,7);assert.equal(held,0);assert.equal(occurrenceHits,7);assert.equal(occurrenceStates.size,2);assert.deepEqual(occurrenceModeHits,{ordinary:2,sop:2});return {legacyOwnerMapped,legacyOwnerHeld,currentMappedAssociationHits,currentMappedAssociationHeld,sourcePages:pages,occurrenceHits,occurrenceModeHits,closedHits,closedModeHits,automaticStore:false,paintAuthority:false};}
  if(occurrenceOnly){assert.equal(hits,62);assert.equal(held,0);assert.equal(occurrenceHits,62);assert.equal(occurrenceStates.size,4);assert.deepEqual(occurrenceModeHits,{ordinary:4,sop:4});return {legacyOwnerMapped,legacyOwnerHeld,currentMappedAssociationHits,currentMappedAssociationHeld,sourcePages:pages,occurrenceHits,occurrenceModeHits,closedHits,closedModeHits,automaticStore:false,paintAuthority:false};}
- assert.equal(novel,1);assert.equal(newStates.size,3);assert.deepEqual(modeHits,{ordinary:3,sop:3});assert.equal(negatives,14);assert.equal(hits+held,pins.length);
+ assert.equal(novel,1);assert.equal(newStates.size,3);assert.deepEqual(modeHits,{ordinary:3,sop:3});assert.equal(negatives,14);assert.equal(hits+exactSourceOnlyHits+held,pins.length);
  assert.equal(held,pins.filter(r=>r.state==='source-only').length,'held source-only never becomes a successful lookup');
- assert.equal(hits,pins.filter(r=>r.state!=='source-only').length);assert.equal(hits,1960);assert.equal(reviewedWholeParagraphs?.groups,10);assert.equal(reviewedWholeParagraphs?.members,13);assert.equal(reviewedWholeParagraphs?.legacyMembers,22);assert.equal(reviewedWholeParagraphs?.archivePages,7);assert.equal(reviewedWholeParagraphs?.provider,0);assert.equal(reviewedWholeParagraphs?.negatives,5);assert.equal(reviewedWholeParagraphs?.route,'current-source-reviewed-archive');assert.equal(fallbackHits,147);assert.equal(reviewedConflictContextHits,3);assert.deepEqual(fallbackModes,{ordinary:147,sop:147});assert.equal(fallbackNegative,4);assert.equal(approvedCompleteHits,26);assert.deepEqual(approvedCompleteModeHits,{ordinary:26,sop:26});assert.equal(approvedCompleteNegatives,4);assert.equal(newApprovedNegatives,32);assert.equal(committedContextRows,2);assert.equal(oldPlacementHeld,1);assert.equal(commitNegatives,6);assert.equal(fallbackCommitObserved,1);assert.equal(reloadedLookup,2);assert.equal(held,7);assert.equal(bulkHits,302);assert.equal(bulkStates.size,2);assert.deepEqual(bulkModeHits,{ordinary:2,sop:2});assert.equal(residualHits,244);assert.equal(residualStates.size,4);assert.deepEqual(residualModeHits,{ordinary:4,sop:4});assert.equal(occurrenceHits,62);assert.equal(occurrenceStates.size,4);assert.deepEqual(occurrenceModeHits,{ordinary:4,sop:4});assert.equal(closedHits,83);assert.equal(closedRoles.size,5);assert.deepEqual(closedModeHits,{ordinary:5,sop:5});assert.equal(recoveryHits,2);assert.deepEqual(recoveryModeHits,{ordinary:1,sop:1});assert.equal(equipmentHits,27);assert.deepEqual(equipmentModeHits,{ordinary:2,sop:2});assert.equal(navigationHits,41);assert.equal(navigationRoles.size,5);assert.deepEqual(navigationModeHits,{ordinary:5,sop:5});assert.equal(finalFiniteHits,6);assert.equal(finalFiniteRoles.size,3);assert.deepEqual(finalFiniteModeHits,{ordinary:3,sop:3});assert.equal(contextualLabelHits,14);assert.equal(contextualLabelRoles.size,8);assert.deepEqual(contextualLabelModeHits,{ordinary:8,sop:8});
+ assert.equal(hits+exactSourceOnlyHits,pins.filter(r=>r.state!=='source-only').length);assert.equal(hits+exactSourceOnlyHits,1960);assert.equal(reviewedWholeParagraphs?.groups,10);assert.equal(reviewedWholeParagraphs?.members,13);assert.equal(reviewedWholeParagraphs?.legacyMembers,22);assert.equal(reviewedWholeParagraphs?.archivePages,7);assert.equal(reviewedWholeParagraphs?.provider,0);assert.equal(reviewedWholeParagraphs?.negatives,5);assert.equal(reviewedWholeParagraphs?.route,'current-source-reviewed-archive');assert.equal(fallbackHits,147);assert.equal(reviewedConflictContextHits,3);assert.deepEqual(fallbackModes,{ordinary:147,sop:147});assert.equal(fallbackNegative,4);assert.equal(approvedCompleteHits,26);assert.deepEqual(approvedCompleteModeHits,{ordinary:26,sop:26});assert.equal(approvedCompleteNegatives,4);assert.equal(newApprovedNegatives,32);assert.equal(committedContextRows,2);assert.equal(oldPlacementHeld,1);assert.equal(commitNegatives,6);assert.equal(fallbackCommitObserved,1);assert.equal(reloadedLookup,2);assert.equal(held,7);assert.equal(bulkHits,302);assert.equal(bulkStates.size,2);assert.deepEqual(bulkModeHits,{ordinary:2,sop:2});assert.equal(residualHits,244);assert.equal(residualStates.size,4);assert.deepEqual(residualModeHits,{ordinary:4,sop:4});assert.equal(occurrenceHits,62);assert.equal(occurrenceStates.size,4);assert.deepEqual(occurrenceModeHits,{ordinary:4,sop:4});assert.equal(closedHits,83);assert.equal(closedRoles.size,5);assert.deepEqual(closedModeHits,{ordinary:5,sop:5});assert.equal(recoveryHits,2);assert.deepEqual(recoveryModeHits,{ordinary:1,sop:1});assert.equal(equipmentHits,27);assert.deepEqual(equipmentModeHits,{ordinary:2,sop:2});assert.equal(navigationHits,41);assert.equal(navigationRoles.size,5);assert.deepEqual(navigationModeHits,{ordinary:5,sop:5});assert.equal(finalFiniteHits,6);assert.equal(finalFiniteRoles.size,3);assert.deepEqual(finalFiniteModeHits,{ordinary:3,sop:3});assert.equal(contextualLabelHits,14);assert.equal(contextualLabelRoles.size,8);assert.deepEqual(contextualLabelModeHits,{ordinary:8,sop:8});
  assert.equal(historicalContextualBackfill,1);
- return {historicalContextualBackfill,sourcePages:pages,hashOnlyRecords:pins.length-approvedCompleteHits,approvedCompleteHits,approvedCompleteModeHits,committedContextRows,oldPlacementHeld,commitNegatives,fallbackCommitObserved,reloadedLookup,fallbackHits,fallbackModes,fallbackNegative,reviewedConflictContextHits,reviewedWholeParagraphs,actualLookups:hits,held,novel,negatives,modeHits,bulkHits,bulkModeHits,residualHits,residualModeHits,occurrenceHits,occurrenceModeHits,closedHits,closedModeHits,recoveryHits,recoveryModeHits,equipmentHits,equipmentModeHits,navigationHits,navigationModeHits,finalFiniteHits,finalFiniteModeHits,contextualLabelHits,contextualLabelModeHits,automaticStore:false,paintAuthority:false};
+ return {historicalContextualBackfill,sourcePages:pages,hashOnlyRecords:pins.length-approvedCompleteHits,approvedCompleteHits,approvedCompleteModeHits,committedContextRows,oldPlacementHeld,commitNegatives,fallbackCommitObserved,reloadedLookup,fallbackHits,fallbackModes,fallbackNegative,reviewedConflictContextHits,reviewedWholeParagraphs,actualLookups:hits,exactSourceOnlyHits,held,novel,negatives,modeHits,bulkHits,bulkModeHits,residualHits,residualModeHits,occurrenceHits,occurrenceModeHits,closedHits,closedModeHits,recoveryHits,recoveryModeHits,equipmentHits,equipmentModeHits,navigationHits,navigationModeHits,finalFiniteHits,finalFiniteModeHits,contextualLabelHits,contextualLabelModeHits,automaticStore:false,paintAuthority:false};
 }
 if(process.argv[1]&&await realpath(process.argv[1])===await realpath(new URL(import.meta.url).pathname))console.log(JSON.stringify(await verifyReviewedPairAppPublicFixture(await realpath(process.argv[2]??''),{occurrenceOnly:process.argv[3]==='--occurrence-only',precisionOnly:process.argv[3]==='--precision-only',closedOnly:process.argv[3]==='--closed-only',newOnly:process.argv[3]==='--new-only',recoveryOnly:process.argv[3]==='--recovery-only',equipmentOnly:process.argv[3]==='--equipment-only',navigationOnly:process.argv[3]==='--navigation-only',finalFiniteOnly:process.argv[3]==='--final-finite-only',contextualLabelOnly:process.argv[3]==='--contextual-label-only'})));
