@@ -12,7 +12,7 @@ import {prepareOrdinaryAdjacentWordmarkVisual,prepareOrdinaryAdjacentProductVisu
 import {adjacentProductLabelDimensions} from './reviewed-adjacent-product-label.mjs';
 import {deferOrdinaryOptionalNativeFallback} from './ordinary-native-fallback-policy.mjs';
 import {prepareOrdinaryExactRecoveredVisual,currentAtomicOrdinaryRemainder,ordinarySupplementOffer,ordinarySupplementRoute} from './ordinary-exact-recovered-visual.mjs';
-import {hasReviewedVectorWordmark,prepareReviewedVectorWordmarkCaption} from './reviewed-vector-wordmark-caption.mjs';
+import {hasReviewedVectorWordmark,reviewedVectorWordmarkReadingCurrent,prepareReviewedVectorWordmarkCaption} from './reviewed-vector-wordmark-caption.mjs';
 import {exactPhotoNoteEvidence,buildNearPhotoLabelPlan,paintNearPhotoLabelPlan,placeVerifiedAdjacentPhotoReadings} from './local-photo-label-placement.mjs';
 import localPhotoLabels from './public-local-photo-labels.json' with {type:'json'};
 import {prepareRotatedOrdinarySourcePlan,prepareRotatedOrdinaryVisualPreview,prepareFreshRotatedRetainedSource,bindFreshRotatedRetainedDocument} from './ordinary-rotated-preview-source.mjs';
@@ -2682,16 +2682,23 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
         const sameMissingMark=artworkDeferred&&mark?.every((n,i)=>Math.abs(n-artworkCandidate.anchor[i])<.5);
         const ownRaster=await verifiedRasterOnPage(nativeRaster).catch(()=>null);
         let wordmarkReplaced=false;
-        if(backgroundOrdinaryVisual&&direct&&!explicitSave&&originalPage.rotate===0&&sourcePlaneInputCurrent()){
-          const current=()=>pendingCurrent()&&!artwork.stopped()&&sourcePlaneInputCurrent(),claims=localPhotoLabels.pages.find(r=>r.edition===exactEdition&&r.page===s.p),wordmarkCandidate=hasReviewedVectorWordmark(exactEdition,s.p);
-          if(wordmarkCandidate&&current()){
+        // The exact reviewed vector source is available in both initial
+        // background and actual mounted ordinary preview. The private
+        // background lane is not a prerequisite for source/ink verification.
+        if(direct&&!explicitSave&&!basePreviewOnly&&artworkControl.nativeOrdinaryVisualDraftOverlay===true&&nativeRegion&&originalPage.rotate===0&&sourcePlaneInputCurrent()&&hasReviewedVectorWordmark(exactEdition,s.p)){
+          const current=()=>pendingCurrent()&&!artwork.stopped()&&sourcePlaneInputCurrent()&&(backgroundOrdinaryVisual||reviewedVectorWordmarkReadingCurrent(exactEdition,s.p,notes));
+          if(current()){
             const wordmark=await prepareReviewedVectorWordmarkCaption({source:uploadBytes,edition:exactEdition,page:originalPage,list:opList,raw:await readOriginalRaw(),OPS:pdfjs.OPS,viewport:canvasViewport,before:directCanvases[0],host:target,createCanvas:(w,h)=>Object.assign(document.createElement('canvas'),{width:w,height:h}),annotations:await readOriginalAnnotations(),current,occupied:committedCaptions});
             if(wordmark?.current()&&wordmark.commit()&&wordmark.current()){
               nativeRegion.protectedPaint.push(wordmark.captionBox);wordmarkReplaced=true;
               const q=wordmark.captionBox,p1=canvasViewport.convertToPdfPoint(q[0],q[3]),p2=canvasViewport.convertToPdfPoint(q[2],q[1]),box=[p1[0],p1[1],p2[0],p2[1]];
               committedCaptions.push(box);for(const row of wordmark.rows)layout.push({page:s.p,state:'image-caption',kind:'reviewed-vector-adjacent-wordmark',source:row.source,translation:row.translation,box,previewOnly:true,saveVerified:false});
+              adaptivePreviewGuards.push(wordmark.current);
             }
           }
+        }
+        if(backgroundOrdinaryVisual&&direct&&!explicitSave&&originalPage.rotate===0&&sourcePlaneInputCurrent()){
+          const current=()=>pendingCurrent()&&!artwork.stopped()&&sourcePlaneInputCurrent(),claims=localPhotoLabels.pages.find(r=>r.edition===exactEdition&&r.page===s.p);
           if(claims&&current()){
             const named=geometry?.uprightNamed??namedUprightRasterPlacements(opList,pdfjs.OPS),groups=[];
             for(const claim of claims.groups){

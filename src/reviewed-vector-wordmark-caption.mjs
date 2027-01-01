@@ -8,6 +8,16 @@ const originalRecord=Object.freeze({edition:'6b257c08507a149d252142216543f372a3c
 // raw document edition and per-page operator snapshot must still match.
 const records=Object.freeze([... [2,3,4,5,6,7,8].map(page=>Object.freeze({...originalRecord,page,first:page===7?14:4,last:page===7?262:252})),...[1,2,3,4,5,6,7].map(page=>Object.freeze({...originalRecord,edition:'74e5101041acbe79c79ffbb571f20b04756fec4f42e5b6223520d47c49321e03',page}))]);
 export const hasReviewedVectorWordmark=(edition,page)=>records.some(r=>r.edition===edition&&r.page===page);
+// The mounted route must still use the current resolved reading for these
+// two exact source rows, not silently substitute a stale approved target.
+export function reviewedVectorWordmarkReadingCurrent(edition,page,notes){
+ const record=records.find(r=>r.edition===edition&&r.page===page);
+ return !!record&&Array.isArray(notes?.lines)&&Array.isArray(notes.result)&&Array.isArray(notes.unresolved)&&record.rows.every(row=>{
+  const indices=notes.lines.flatMap((source,i)=>source===row.source?[i]:[]);
+  return indices.length===1&&notes.result[indices[0]]===row.translation&&notes.unresolved[indices[0]]===false;
+ });
+}
+
 const hash=async b=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',b)),n=>n.toString(16).padStart(2,'0')).join(''),rect=q=>Array.isArray(q)&&q.length===4&&q.every(Number.isFinite)&&q[0]<q[2]&&q[1]<q[3],eq=(a,b)=>a.length===b.length&&a.every((v,i)=>v===b[i]),same=(a,b)=>JSON.stringify(a)===JSON.stringify(b),intersects=(a,b)=>a[0]<b[2]&&b[0]<a[2]&&a[1]<b[3]&&b[1]<a[3];
 const mul=(a,b)=>[a[0]*b[0]+a[2]*b[1],a[1]*b[0]+a[3]*b[1],a[0]*b[2]+a[2]*b[3],a[1]*b[2]+a[3]*b[3],a[0]*b[4]+a[2]*b[5]+a[4],a[1]*b[4]+a[3]*b[5]+a[5]];
 const project=(q,v)=>{const a=v.convertToViewportPoint(q[0],q[3]),b=v.convertToViewportPoint(q[2],q[1]);return [Math.floor(a[0]),Math.floor(a[1]),Math.ceil(b[0]),Math.ceil(b[1])];};
