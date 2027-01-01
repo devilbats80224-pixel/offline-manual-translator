@@ -242,6 +242,26 @@ function localPhysicalRows(rows,raw){
   return out;
  }catch{return null;}
 }
+// A reviewed semantic emphasis partition is admitted only on exact live
+// source membership and complete ordered physical native rows. No target
+// color, line count or coordinates are guessed from the translated string.
+export function bindOrdinaryAuthoredBackdropSegments({edition,page,members,sources,target,rows}={}){
+ try{
+  const found=localCatalogue.groups.filter(g=>g.edition===edition&&g.page===page&&g.authoredBackdropSegments&&same(g.ordinals,members));
+  if(!found.length)return null;
+  if(found.length!==1)return false;
+  const g=found[0],segments=g.authoredBackdropSegments;
+  if(!same(g.source,sources)||!same(g.sourceSHA,sources.map(sha))||g.targetLines.join('')!==target||segments.map(s=>s.target).join('')!==target||normal(segments.map(s=>s.source).join(' '))!==normal(sources.join(' '))||!Array.isArray(rows)||segments.length<2||new Set(segments.map(s=>s.backdrop)).size<2)return false;
+  let at=0;const result=[];
+  for(const segment of segments){
+   const exact=normal(segment.source),indices=[];let joined='';
+   while(at<rows.length&&joined.length<exact.length){joined+=normal(rows[at].original);indices.push(at++);if(!exact.startsWith(joined))return false;}
+   if(joined!==exact||!indices.length)return false;
+   result.push(Object.freeze({rows:Object.freeze(indices),target:segment.target,backdrop:segment.backdrop}));
+  }
+  return at===rows.length?Object.freeze(result):false;
+ }catch{return false;}
+}
 export async function prepareOrdinaryCompleteSupplementSource({doc,section,body,ordinals,target,terms=null,source,edition,sourceSession,OPS,current}={}){
  try{
   if(typeof current!=='function'||current()!==true||typeof target!=='string'||!target||doc?.fileDigest!==edition||doc.sections?.[section?.p-1]!==section||
@@ -311,7 +331,9 @@ export async function prepareOrdinaryCompleteSupplementSource({doc,section,body,
   const stylePlan=uniform?Object.freeze({baseStyle:Object.freeze({ink:first.ink,bold:first.bold,italic:first.italic}),styles:Object.freeze([])}):local?(exactLocalHeadingStylePlan(whole,target,authored.roles)??exactLocalNumberedAssemblyHeadingStylePlan(whole,target,authored.roles,rows.some(r=>r.fiLigature))??rolePlan??flexiblePlan):null;
   if(!stylePlan||!authored.current()){return null;}
   const live=()=>{try{return valid=Boolean(logicalCurrent()&&a.current()&&memberships.every(m=>m.current())&&authored.current());}catch{return valid=false;}};
-  const token=Object.freeze({}),data=Object.freeze({token,members,rows:freeze(rows),source:whole,sourceSHA,target,qaSource:localProof?.qaSource,memberTargets:null,selectedRawIndices:freeze(selected),selectedShows:freeze(chosen),stylePlan,exactLocalVisual:Boolean(localProof),distinctTargetLines:["separate-physical-rows","separate-physical-segments"].includes(localProof?.layout)&&localProof.targetLines.join("")===target&&localProof.targetLines.length===rows.length?localProof.targetLines:null,authoredInkPolicy:null,current:live,mountedLogicalCurrent:logicalCurrent,sourceOnly:true,paintAuthority:false,saveAuthority:false});
+  const backdropSegments=bindOrdinaryAuthoredBackdropSegments({edition,page:section.p,members,sources,target,rows});
+  if(backdropSegments===false)return null;
+  const token=Object.freeze({}),data=Object.freeze({token,members,backdropSegments,rows:freeze(rows),source:whole,sourceSHA,target,qaSource:localProof?.qaSource,memberTargets:null,selectedRawIndices:freeze(selected),selectedShows:freeze(chosen),stylePlan,exactLocalVisual:Boolean(localProof),distinctTargetLines:["separate-physical-rows","separate-physical-segments"].includes(localProof?.layout)&&localProof.targetLines.join("")===target&&localProof.targetLines.length===rows.length?localProof.targetLines:null,authoredInkPolicy:null,current:live,mountedLogicalCurrent:logicalCurrent,sourceOnly:true,paintAuthority:false,saveAuthority:false});
   if(!live())return null;receipts.set(token,data);return data;
  }catch{return null;}
 }

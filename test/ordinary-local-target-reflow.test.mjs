@@ -85,3 +85,23 @@ test('Fo25 whole yellow note uses exact authored fill vacancy while preserving r
  const got=reflowOrdinaryLocalTarget(args);assert.ok(got);assert.equal(got.lines.join(''),target);for(let y=0;y<h;y++)for(let x=0;x<w;x++)if(mark(x,y)||blocked(x,y)){const k=(y*w+x)*4;assert.deepEqual(got.pixels.subarray(k,k+4),host.subarray(k,k+4));}
  const code=await (await import('node:fs/promises')).readFile(new URL('../src/ordinary-recovered-group-preview.mjs',import.meta.url),'utf8');assert.match(code,/ordinaryLocalVacantArea\(\{[^\n]+allowAuthoredColorVacancy:true/u);assert.match(code,/selectedAuthoredBacking:true,allowAuthoredColorVacancy:true,protectedVector/u);
 });
+test('mixed authored warning has exact ordered target spans on their own backdrop',async()=>{
+ const {reflowOrdinaryMixedBackdropTarget}=await import('../src/ordinary-local-target-reflow.mjs');
+ const {bindOrdinaryAuthoredBackdropSegments}=await import('../src/ordinary-complete-supplement-source.mjs');
+ const source=['New Procedure:','<30 Minutes using Diamond ScrubPADS & DI water ABLE TO REMOVE MUCH MORE DEPOSITION BUILDUP WITH DIAMOND SCRUBPADS'];
+ const target='新版流程：使用鑽石研磨墊（Diamond ScrubPADS）及去離子水，耗時 <30 分鐘，可去除更多的累積沉積物。';
+ const rows=[{original:source[0]+' <30 Minutes using Diamond ScrubPADS & DI water'},{original:'ABLE TO REMOVE MUCH MORE DEPOSITION'},{original:'BUILDUP WITH DIAMOND SCRUBPADS'}];
+ const proof=bindOrdinaryAuthoredBackdropSegments({edition:'1bf30f9d194cda0d8a5fc50c148cb735560b0ff50e4353f53737cfd8c7002b82',page:1,members:[20,21],sources:source,target,rows});
+ assert.deepEqual(proof.map(x=>x.rows),[[0],[1,2]]); assert.equal(proof.map(x=>x.target).join(''),target);
+ assert.equal(bindOrdinaryAuthoredBackdropSegments({edition:'1bf30f9d194cda0d8a5fc50c148cb735560b0ff50e4353f53737cfd8c7002b82',page:1,members:[20,21],sources:source,target,rows:[...rows].reverse()}),false);
+ const w=740,h=120,original=blank(w,h),clean=blank(w,h),host=blank(w,h),supports=[[8,8,680,33],[220,42,640,64],[220,64,600,85]],yellow=[255,255,0,255];
+ for(let y=40;y<90;y++)for(let x=218;x<650;x++)for(const a of [original,clean,host])a.set(yellow,(y*w+x)*4);
+ for(let y=44;y<62;y++)for(let x=224;x<635;x++)if((x+y)%11===0)original.set([0,112,192,255],(y*w+x)*4);
+ const mark=(x,y)=>y===65&&x>=365&&x<410;
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++)if(mark(x,y))for(const a of [original,clean,host])a.set([0,112,192,255],(y*w+x)*4);
+ const args={target,supports,width:w,height:h,sourceOriginal:original,clean,clearedHost:host,baseStyle:{...style,ink:'#0070c0',bold:true},nominalSize:19,selectedAuthoredBacking:true,allowAuthoredColorVacancy:true,protectedVector:(x,y)=>x>=218&&x<650&&y>=40&&y<90,blocked:mark,current:()=>true,createCanvas,fontFamily:'"Noto Sans CJK TC",sans-serif',includeTargetProof:true};
+ const got=reflowOrdinaryMixedBackdropTarget({...args,segments:proof});assert.ok(got);assert.equal(got.lines.join(''),target);assert.equal(got.targetProof.plan.lines.map(x=>x.text).join(''),target);
+ assert.ok(got.segmentBoxes[0][3]<=40);assert.ok(got.segmentBoxes[1][1]>=40&&got.segmentBoxes[1][3]<=90);
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++)if(mark(x,y)){const k=(y*w+x)*4;assert.deepEqual(got.pixels.slice(k,k+4),host.slice(k,k+4));}
+ assert.equal(reflowOrdinaryMixedBackdropTarget({...args,segments:proof.map(x=>({...x,backdrop:0xffffff}))}),null);
+});

@@ -1,4 +1,4 @@
-import {ordinaryLocalVacantArea,reflowOrdinaryLocalTarget} from './ordinary-local-target-reflow.mjs';
+import {ordinaryLocalVacantArea,reflowOrdinaryLocalTarget,reflowOrdinaryMixedBackdropTarget} from './ordinary-local-target-reflow.mjs';
 import {reconcileRetainedSelectedSourceCrop,quantizedOrdinaryAuthoredInk} from './ordinary-selected-source-delta.mjs';
 import {readOrdinaryWhiteRenderedShowRoles} from './native-adaptive-authored-font.mjs';
 import {readOrdinarySourceSceneGeometry} from './ordinary-source-scene-geometry.mjs';
@@ -114,7 +114,7 @@ async function prepareMeasuredWholeGroup({doc,section,ordinal,body,ordinals,targ
    // permission to overwrite a foreign pixel.
    const exactClean=new Uint8ClampedArray(original.data);
    for(let k=0;k<base.length;k+=4)if(!pixelSame(base,prior.data,k))exactClean.set(base.subarray(k,k+4),k);
-   const natural=reflowOrdinaryLocalTarget({target:proof.target,supports:localScopes,width:w,height:h,sourceOriginal:original.data,
+   const natural=(proof.backdropSegments?reflowOrdinaryMixedBackdropTarget:reflowOrdinaryLocalTarget)({segments:proof.backdropSegments,target:proof.target,supports:localScopes,width:w,height:h,sourceOriginal:original.data,
     clean:exactClean,clearedHost:base,baseStyle:proof.stylePlan.baseStyle,styles:proof.stylePlan.styles,
     nominalSize:Math.min(...proof.rows.map(r=>r.h))*viewport.scale,selectedAuthoredBacking:true,allowAuthoredColorVacancy:true,protectedVector:(x,y)=>vector.some(q=>contains(q,L+x,T+y)),
     blocked:targetBlocked,current:live,createCanvas:(W,H)=>{if(W!==w||H!==h)throw Error('canvas size');return make();},
@@ -128,7 +128,7 @@ async function prepareMeasuredWholeGroup({doc,section,ordinal,body,ordinals,targ
     return Object.freeze({...l,x,y,size:l.size/scale,scope:toPDF([L+l.scope[0],T+h-l.scope[3],L+l.scope[2],T+h-l.scope[1]]),
      runs:Object.freeze(l.runs.map(r=>Object.freeze({...r,advance:r.advance/scale,width:r.width/scale})))});
    }))});
-   const [x0,y0,x1,y1]=natural.box;members=[[[L+x0,T+y0,L+x1,T+y1]]];counts=[natural.count];
+   const [x0,y0,x1,y1]=natural.box;members=[(natural.segmentBoxes??[[x0,y0,x1,y1]]).map(q=>[L+q[0],T+q[1],L+q[2],T+q[3]])];counts=[natural.count];
    output=host.createImageData(w,h);output.data.set(natural.pixels);inkAt=k=>natural.targetProof.ink[k/4]===1;
    note('natural-target-current');
   }else{

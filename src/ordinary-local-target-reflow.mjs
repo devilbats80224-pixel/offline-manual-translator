@@ -76,7 +76,7 @@ export function ordinaryLocalVacantArea({area,sourceScopes,viewport,before,host,
 // Existing paragraph planner works in y-up coordinates. It measures real
 // glyph metrics once per style/size and changes line count as needed,
 // before any actual target paint happens.
-export function reflowOrdinaryLocalTarget({target,supports,width:w,height:h,sourceOriginal,clean,clearedHost,baseStyle,styles=[],nominalSize,blocked=()=>false,current,createCanvas,fontFamily,selectedAuthoredBacking=false,allowAuthoredColorVacancy=false,protectedVector=()=>false,startY=null,minimumSize=null,includeTargetProof=false}={}){
+export function reflowOrdinaryLocalTarget({target,supports,width:w,height:h,sourceOriginal,clean,clearedHost,baseStyle,styles=[],nominalSize,blocked=()=>false,current,createCanvas,fontFamily,selectedAuthoredBacking=false,allowAuthoredColorVacancy=false,protectedVector=()=>false,startY=null,minimumSize=null,includeTargetProof=false,requiredBackdrop=null}={}){
  try{
   if(!Number.isSafeInteger(w)||!Number.isSafeInteger(h)||w<1||h<1||!Number.isSafeInteger(w*h*4)||
     ![sourceOriginal,clean,clearedHost].every(p=>p instanceof Uint8ClampedArray&&p.length===w*h*4)||
@@ -92,6 +92,7 @@ export function reflowOrdinaryLocalTarget({target,supports,width:w,height:h,sour
   const owned=(x,y)=>supports.some(q=>x>=q[0]&&x<q[2]&&y>=q[1]&&y<q[3]);
   let backdrop=allowAuthoredColorVacancy&&selectedAuthoredBacking?commonSourceBackdrop(clean,clearedHost,w,h,supports,blocked):16777215;
   if([baseStyle,...styles].some(v=>typeof v?.ink==='string'&&parseInt(v.ink.slice(1),16)===backdrop))backdrop=16777215;
+  if(requiredBackdrop!==null&&backdrop!==requiredBackdrop)return null;
   const originalVacant=k=>backgroundAt(sourceOriginal,k,backdrop);
   // A vector bounding box may be its authored solid fill, not an
   // obstruction at every pixel. Only the uniquely measured same opaque
@@ -99,7 +100,7 @@ export function reflowOrdinaryLocalTarget({target,supports,width:w,height:h,sour
   // strokes keep their distinct original/clean/host colors. The source
   // delta inside a selected SHOW is already independently authenticated.
   const vectorWritable=(x,y,k)=>!protectedVector(x,y)||(backgroundAt(clean,k,backdrop)&&backgroundAt(clearedHost,k,backdrop)&&(originalVacant(k)||selectedAuthoredBacking&&owned(x,y)));
-  const targetWritable=(x,y,k)=>!blocked(x,y)&&vectorWritable(x,y,k)&&(backgroundAt(clean,k,backdrop)&&backgroundAt(clearedHost,k,backdrop)&&(backdrop===16777215||originalVacant(k))||selectedAuthoredBacking&&owned(x,y)&&clean[k+3]===255&&clearedHost[k+3]===255&&(samePixel(clean,clearedHost,k)||samePixel(sourceOriginal,clearedHost,k)));
+  const targetWritable=(x,y,k)=>!blocked(x,y)&&vectorWritable(x,y,k)&&(requiredBackdrop===null||backgroundAt(clean,k,backdrop)&&backgroundAt(clearedHost,k,backdrop))&&(backgroundAt(clean,k,backdrop)&&backgroundAt(clearedHost,k,backdrop)&&(backdrop===16777215||originalVacant(k))||selectedAuthoredBacking&&owned(x,y)&&clean[k+3]===255&&clearedHost[k+3]===255&&(samePixel(clean,clearedHost,k)||samePixel(sourceOriginal,clearedHost,k)));
   const stride=w+1,free=new Uint32Array(stride*(h+1)),originalFree=new Uint32Array(free.length);
   let sourceWritable=false;
   for(let y=0;y<h;y++){let row=0,originalRow=0;for(let x=0;x<w;x++){
@@ -146,5 +147,30 @@ export function reflowOrdinaryLocalTarget({target,supports,width:w,height:h,sour
    }
   }
   return count>=8&&current()?{pixels:out,count,box:[x0,y0,x1,y1],lines:plan.lines.map(l=>l.text),size:plan.size,sourceLineCount:plan.sourceLineCount,targetLineCount:plan.targetLineCount,...(inkCoverage?{targetProof:{plan,ink:inkCoverage}}:{})}:null;
+ }catch{return null;}
+}
+
+
+// Preserve independently reviewed emphasis spans within one semantic whole.
+// Each span is fitted on its own actual backdrop; the first span's ink
+// becomes protected for subsequent spans. No original row-count obligation.
+export function reflowOrdinaryMixedBackdropTarget(args={}){
+ try{
+  const {segments,target,supports,width:w,height:h,clearedHost,styles=[],blocked=()=>false,current}=args;
+  if(!Array.isArray(segments)||segments.length<2||segments.map(s=>s.target).join('')!==target||new Set(segments.map(s=>s.backdrop)).size<2||segments.flatMap(s=>s.rows).some((r,i)=>r!==i)||segments.flatMap(s=>s.rows).length!==supports.length||!current())return null;
+  let pixels=clearedHost.slice(),offset=0,count=0,size=Infinity;const ink=new Uint8Array(w*h),planLines=[],segmentBoxes=[],lines=[];
+  for(const segment of segments){
+   const owned=new Set(segment.rows),foreign=supports.filter((q,i)=>!owned.has(i));
+   const range=styles.filter(s=>s.start<offset+segment.target.length&&s.end>offset).map(s=>({...s,start:Math.max(0,s.start-offset),end:Math.min(segment.target.length,s.end-offset)}));
+   const one=reflowOrdinaryLocalTarget({...args,target:segment.target,supports:segment.rows.map(i=>supports[i]),styles:range,clearedHost:pixels,requiredBackdrop:segment.backdrop,includeTargetProof:true,blocked:(x,y)=>blocked(x,y)||ink[y*w+x]===1||foreign.some(q=>x>=q[0]&&x<q[2]&&y>=q[1]&&y<q[3])});
+   if(!one?.targetProof||one.lines.join('')!==segment.target||!current())return null;
+   if(segmentBoxes.length&&one.box[1]<segmentBoxes.at(-1)[1])return null;
+   for(let i=0;i<ink.length;i++)if(one.targetProof.ink[i])ink[i]=1;
+   pixels=one.pixels;size=Math.min(size,one.size);count+=one.count;segmentBoxes.push(one.box);lines.push(...one.lines);
+   planLines.push(...one.targetProof.plan.lines.map(l=>Object.freeze({...l,runs:Object.freeze(l.runs.map(r=>Object.freeze({...r,start:r.start+offset,end:r.end+offset})))})));
+   offset+=segment.target.length;
+  }
+  const box=[Math.min(...segmentBoxes.map(b=>b[0])),Math.min(...segmentBoxes.map(b=>b[1])),Math.max(...segmentBoxes.map(b=>b[2])),Math.max(...segmentBoxes.map(b=>b[3]))];
+  return current()?{pixels,count,box,segmentBoxes,lines,size,sourceLineCount:supports.length,targetLineCount:lines.length,targetProof:{plan:Object.freeze({complete:true,size,sourceLineCount:supports.length,targetLineCount:lines.length,lines:Object.freeze(planLines)}),ink}}:null;
  }catch{return null;}
 }

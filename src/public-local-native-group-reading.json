@@ -634,6 +634,18 @@
       "targetLines": [
         "新版流程：使用鑽石研磨墊（Diamond ScrubPADS）及去離子水，耗時 <30 分鐘，可去除更多的累積沉積物。"
       ],
+      "authoredBackdropSegments": [
+        {
+          "source": "New Procedure: <30 Minutes using Diamond ScrubPADS & DI water",
+          "target": "新版流程：使用鑽石研磨墊（Diamond ScrubPADS）及去離子水，耗時 <30 分鐘，",
+          "backdrop": 16777215
+        },
+        {
+          "source": "ABLE TO REMOVE MUCH MORE DEPOSITION BUILDUP WITH DIAMOND SCRUBPADS",
+          "target": "可去除更多的累積沉積物。",
+          "backdrop": 16776960
+        }
+      ],
       "layout": "grouped-paragraph",
       "priorTargetSHA": [
         "faf2b97600d67350420a001c25d4a39c8b98b9a0ac9f420b884be0de5a22d750",
