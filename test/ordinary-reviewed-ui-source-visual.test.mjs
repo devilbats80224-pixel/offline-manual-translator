@@ -144,3 +144,19 @@ test('reviewed title row backing restores local bright compression fringe withou
  assert.deepEqual(Array.from(out.subarray((h-1)*w*4)),Array.from(a.subarray((h-1)*w*4)),'measured title bottom bevel is unchanged');
  const foreign=a.slice();foreign[(2*w)*4]++;assert.equal(reviewedOriginalUITextBackdrop({role:{role:'row-backed-dark-source-text-only',inkRGB:ink.slice(0,3),sourceWeight:'bold'},raw:a,rawWidth:w,rawHeight:h,display:foreign,width:w,height:h}),null);
 });
+
+test('exact reviewed flat dark legend preserves an authored top divider and left source origin instead of shrinking around JPEG fringe',async()=>{
+ const {reviewedOriginalUITextBackdrop,composeReviewedUICell}=await import('../src/ordinary-reviewed-ui-source-visual.mjs'),{reviewedUISourceCellBackdrop}=await import('../src/ordinary-direct-flat-label-visual.mjs');
+ const w=26,h=9,bg=[230,230,211,255],ink=[2,1,0,255],a=Uint8Array.from({length:w*h*4},(_,i)=>bg[i%4]);
+ for(let x=0;x<w;x++)a.set([142,143,134,255],x*4);
+ for(let x=3;x<10;x++)a.set(ink,(3*w+x)*4);a.set([255,255,255,255],(4*w+12)*4);
+ const role={role:'flat-dark-source-text-only',backgroundRGB:bg.slice(0,3),inkRGB:ink.slice(0,3),sourceWeight:'bold',sourceAlignment:'left'},args={role,raw:a,rawWidth:w,rawHeight:h,display:a,width:w,height:h};
+ const legacy=reviewedUISourceCellBackdrop(a,w,h),target=new Uint8Array(a.length);target.set(ink,(4*w+12)*4);
+ assert.ok(!legacy||composeReviewedUICell(a,target,legacy)===null,'old generic route cannot use actual faint compression fringe');
+ const proof=reviewedOriginalUITextBackdrop({...args,protectedTop:1});assert.ok(proof);assert.equal(proof.sourceInkLeft,3);assert.equal(proof.sourceAlignment,'left');
+ const out=composeReviewedUICell(a,target,proof);assert.ok(out);assert.deepEqual(Array.from(out.slice(0,w*4)),Array.from(a.slice(0,w*4)));
+ target.set(ink,5*4);assert.equal(composeReviewedUICell(a,target,proof),null);
+ assert.equal(reviewedOriginalUITextBackdrop(args),null,'actual top boundary may not be mistaken for glyph');
+ const foreign=a.slice();for(let y=0;y<h;y++)foreign.set([30,30,30,255],(y*w+w-1)*4);
+ assert.equal(reviewedOriginalUITextBackdrop({...args,display:foreign,protectedTop:1}),null);
+});
