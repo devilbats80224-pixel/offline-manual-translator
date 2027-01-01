@@ -65,8 +65,17 @@ try{
  await page.evaluate(()=>bridgePort.postMessage({type:'sop:page:v1',page:1}));
  await expectPage(1);
  const painted=await peer.evaluate(()=>window.diamondSupplyPaint);
- assert.ok(painted.some(s=>s.includes('360 Grit 鑽石研磨墊')&&(s.match(/360 Grit/gu)??[]).length===1&&!s.includes('ScrubPAD')),
-  'expected concise Chinese supply actually painted; saw '+JSON.stringify(painted));
+ // Both the concise approved term and the approved Chinese term followed by
+ // its exact original product name preserve the actual source meaning. Do
+ // not treat the retained product identifier as an untranslated sentence.
+ const correctSupply=s=>/^• \(2\) HT4536D-10-1 360 Grit 鑽石研磨墊(?:（Diamond ScrubPAD）)?$/u.test(s);
+ assert.equal(correctSupply('• (2) HT4536D-10-1 360 Grit 鑽石研磨墊（Diamond ScrubPAD）'),true);
+ assert.equal(correctSupply('• (2) HT4536D-10-1 360 Grit 鑽石研磨墊'),true);
+ assert.equal(correctSupply('• (2) HT4536D-10-1 360 Grit Diamond ScrubPAD'),false);
+ assert.equal(correctSupply('• (2) HT4536D-10-1 400 Grit 鑽石研磨墊（Diamond ScrubPAD）'),false);
+ assert.equal(correctSupply('• (1) HT4536D-10-1 360 Grit 鑽石研磨墊'),false);
+ assert.ok(painted.some(correctSupply),
+  'expected source-accurate Chinese supply actually painted; saw '+JSON.stringify(painted));
  assert.deepEqual(outside,[]);
  console.log('SOP held the first bitmap during actual image OCR, then returned settled same page; settled native-only p1 still navigates and emits, no HTTP egress.');
 }finally{await browser?.close();server.closeAllConnections();await new Promise(r=>server.close(r));}
