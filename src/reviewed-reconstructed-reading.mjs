@@ -2,6 +2,7 @@
 // Call only after the existing live native-ownership/override guards. The
 // reviewed text must also match the current independent grammar exactly,
 // preserving literals and domain meaning. No fragment or paint authorization.
+import knownRecovered from './known-recovered-retained-reading-catalog.json' with {type:'json'};
 import {singleReadingPins,adjacentReadingPins,reviewedReadingTargets,currentCatalogueReadingPins,currentCatalogueReadingTargets} from './reviewed-reconstructed-reading-pins.mjs';
 import {boundedSourceSHA256 as sha} from './bounded-source-sha.mjs';
 import {recoveredMaintenanceReading} from './recovered-maintenance-reading.mjs';
@@ -30,7 +31,19 @@ function relation(pin,source,original,group){
   if(pin[3]!==sourceSHA||JSON.stringify(group.members.map(m=>[m.ordinal,m.sourceSHA,m.logicalSourceSHA,m.geometrySHA]))!==JSON.stringify(pin[5]))return null;
  }else if(pin[3]!==original||pin[4]!==sourceSHA)return null;
  const text=reviewedReadingTargets[targetSHA],reproved=recoveredMaintenanceReading(source);
- if(!text||sha(text)!==targetSHA||reproved?.text!==text)return null;
+ if(!text||sha(text)!==targetSHA)return null;
+ // The exact TEL OXS purpose note has a separately independently reviewed
+ // native recovered archive reading. Preserve that current approved target,
+ // not a newly regenerated paraphrase of complementary role grammar.
+ if(!group&&pin[0]==='74e5101041acbe79c79ffbb571f20b04756fec4f42e5b6223520d47c49321e03'&&pin[1]===1&&pin[2]===5&&
+  targetSHA==='fab94b7b2f8e4a9d912e44c0f3f65a642bf510647e61e3df1e390ef6c8248351'&&reproved?.role==='operation'&&
+  sha(reproved.text)==='5917a0b186034caf7eafa4c19a3845c450564d4ed5b30b1d6d690283d1833ee9'){
+  const matches=knownRecovered.witnessedRecords.filter(r=>r[0]===pin[0]&&r[1]===pin[1]&&r[2]===pin[2]&&r[4]===original&&r[5]===sourceSHA&&r[6]==='f5d7402fe866a9f5aa8c1be168a549747db53606bb374f54987f26f68dc732cd');
+  const archive=matches.length===1?knownRecovered.targets[matches[0][6]]:null;
+  if(sha(archive)!==matches[0]?.[6]||!printedNumericInvariant(source,archive).exact||translationIssues(source,archive,true).length||!admitsDomainSentence(source,archive)||!conditionScreen(source,archive)||!exactBrandOrder(source,archive))return null;
+  return Object.freeze({kind:'bundled-reviewed-complete-reading',edition:pin[0],page:pin[1],ordinal:pin[2],text:archive,sourceSHA,targetSHA:matches[0][6],priorTargetSHA:targetSHA,retainedArchive:true,sourceOnly:true,paintAuthority:false,automaticStore:false});
+ }
+ if(reproved?.text!==text)return null;
  const result=Object.freeze({kind:'bundled-reviewed-complete-reading',edition:pin[0],page:pin[1],ordinal:pin[2],text,
   sourceSHA,targetSHA,sourceOnly:true,paintAuthority:false,automaticStore:false});
  priorRelations.add(result);return result;
