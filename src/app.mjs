@@ -1,3 +1,4 @@
+import {ordinarySourceStage} from './ordinary-source-stage-diagnostic.mjs';
 import {hasExactGraphicFragmentPage,readExactCurrentGraphicSourceDraft} from './exact-graphic-fragment-intake.mjs';
 import {publicAppCachePolicy} from './public-app-cache.mjs';
 import {unchangedNativeVisualPage} from './unchanged-native-visual-page.mjs';
@@ -2259,6 +2260,7 @@ function appendAdaptivePreviewTrace(trace,phase){
  trace.push(phase);return true;
 }
 function prepareOrdinaryAdaptivePreviewCover(j,page,surface,onStage){
+ ordinarySourceStage('cover-enter');
  const note=phase=>{try{onStage?.(phase);}catch{}};const held=phase=>{note(phase);return null;};
  try{
   if(__LITE__||!['normal','sop','mobile'].includes(surface))return held('adaptive-cover-surface-held');
@@ -2343,9 +2345,11 @@ function prepareOrdinaryAdaptivePreviewCover(j,page,surface,onStage){
    const ownerContext=Object.freeze({...context,sourceOrdinal:ordinal}),capture=u.boxes.length===1?captureOrdinarySingleLineDraftNativeOwner:captureOrdinaryDraftNativeOwner,token=capture({doc,section,body,ordinal,terms,context:ownerContext,current:()=>draftCurrent()&&!draftBlocked(u)&&draftCurrent(),membership});
    if(token)rows.push(Object.freeze({ordinal,unit:u,source:u.orig,target:u.tr,bodyTarget:u.tr,context:ownerContext,ordinaryDraftOwner:token}));
   }
+  ordinarySourceStage('cover-supplement-enter');
   const ordinarySingleReadings=!fullSopOffline&&surface!=='sop'?(groupRefs??[]).map(reading=>currentApprovedCommittedParagraphReading(reading,doc,page)).filter(r=>r?.ordinals.length===1&&r.current()):[];
   const localMultilineRows=captureCurrentLocalMultilineReadings({section,body,current:draftCurrent,blocked:draftBlocked,readPrimary:readPublicPrimaryBodyReading,approvedReadings:ordinarySingleReadings,ordinaryTerms:!fullSopOffline&&surface!=='sop'?terms:null});
   const supplementalGroups=currentOrdinaryCompleteSupplementGroups({doc,section,body,terms,current:draftCurrent,blocked:draftBlocked});
+  ordinarySourceStage('cover-supplement-end');
   if(!rows.length&&!localMultilineRows.length&&!supplementalGroups.length)return held('adaptive-cover-no-owner-held');Object.freeze(rows);
   const fingerprint=m=>JSON.stringify([Array.from(Map.prototype.entries.call(m)),Array.from(Set.prototype.values.call(Object.getOwnPropertyDescriptor(m,'userKeys')?.value??new Set()))]);
   const termsStamp=fingerprint(terms),glossary=j.glossary,bodyLines=body.lines,bodyResults=body.result,all=j.sections;
@@ -2356,9 +2360,11 @@ function prepareOrdinaryAdaptivePreviewCover(j,page,surface,onStage){
   let valid=true;const structureCurrent=()=>{try{return valid=valid&&j.doc===doc&&j.sections===all&&j.glossary===glossary&&all[page-1]===body&&doc.sections[page-1]===section&&body.lines===bodyLines&&body.result===bodyResults&&groupRecordsCurrent()&&termsCurrent()&&groupRecordsCurrent();}catch{return valid=false;}};
   const rowCurrent=r=>r.recoveredRunIn?recoveredCurrent(r):r.group?r.group.current()===true&&nativeParagraphReadings.get(body)===groupRecords&&r.group.ordinals.every(i=>section.units[i]?.tr===null&&!readPublicPrimaryBodyReading(section.units[i])&&body.lines[i]===section.units[i].text&&body.result[i]===body.lines[i]&&body.unresolved?.[i]===true):r.reviewedCompletePair?pairCurrent(r):r.ordinaryDraftOwner?!!readOrdinaryDraftNativeOwner(r.ordinaryDraftOwner,{doc,section,ordinal:r.ordinal,target:r.target,terms,context:r.context}):section.units[r.ordinal]?.orig===r.source&&section.units[r.ordinal].tr===null&&readPublicPrimaryBodyReading(section.units[r.ordinal])===r.mark&&body.lines[r.ordinal]===r.source&&body.result[r.ordinal]===r.bodyTarget;
   const current=()=>{try{return valid=valid&&structureCurrent()&&rows.every(rowCurrent)&&termsCurrent()&&groupRecordsCurrent();}catch{return valid=false;}};
-  if(!current())return held('adaptive-cover-terminal-current-held');const cover=Object.freeze({page,surface,rows,localMultilineRows,supplementalGroups,terms,body,current});
+  ordinarySourceStage('cover-terminal-enter');
+  if(!current())return held('adaptive-cover-terminal-current-held');
+  ordinarySourceStage('cover-terminal-end');const cover=Object.freeze({page,surface,rows,localMultilineRows,supplementalGroups,terms,body,current});
   bindOrdinaryAdaptiveCoverOperation(cover,{structureCurrent,rowCurrent});map.set(key,cover);while(map.size>4)map.delete(map.keys().next().value);return cover;
- }catch{return held('adaptive-cover-exception-held');}
+ }catch{return held('adaptive-cover-exception-held');}finally{ordinarySourceStage('cover-end');}
 }
 function prepareReviewedDamagedExportCover(j,page=null){
  try{

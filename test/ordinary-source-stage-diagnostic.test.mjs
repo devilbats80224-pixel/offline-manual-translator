@@ -1,0 +1,22 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createCanvas} from '@napi-rs/canvas';
+import {reflowOrdinaryLocalTarget} from '../src/ordinary-local-target-reflow.mjs';
+test('opted-in live ordinary target emits immediate closed stages even before a blocked host settles',async()=>{
+ const flag='__paperflowSourceStageDiagnostics',orig=Object.getOwnPropertyDescriptor(globalThis,flag),info=console.info,seen=[];
+ const w=196,h=70,frame=new Uint8ClampedArray(w*h*4).fill(255),target='清潔腔室',args={target,supports:[[5,8,180,40]],width:w,height:h,sourceOriginal:frame,clean:frame.slice(),clearedHost:frame.slice(),baseStyle:{ink:'#000000',bold:false,italic:false},nominalSize:17,selectedAuthoredBacking:true,current:()=>true,createCanvas,fontFamily:'"Noto Sans CJK TC",sans-serif'};
+ try{
+  console.info=(...a)=>seen.push(a);
+  const baseline=reflowOrdinaryLocalTarget(args);assert.ok(baseline);assert.deepEqual(seen,[]);
+  Object.defineProperty(globalThis,flag,{value:true,configurable:true});
+  const next=reflowOrdinaryLocalTarget(args);assert.ok(next);assert.deepEqual(next,baseline,'passive observer must not change the target or pixels');
+  assert.deepEqual(seen.map(a=>a.join(' ')),['paperflow-source-stage local-occupancy-enter','paperflow-source-stage local-occupancy-end','paperflow-source-stage local-plan-enter','paperflow-source-stage local-plan-end','paperflow-source-stage local-mask-enter','paperflow-source-stage local-mask-end']);
+  seen.length=0;const held=reflowOrdinaryLocalTarget({...args,blocked:()=>true});assert.equal(held,null);
+  assert.deepEqual(seen.map(a=>a.join(' ')),['paperflow-source-stage local-occupancy-enter','paperflow-source-stage local-occupancy-end'],'last immediate stage identifies first held boundary, no synthetic completion');
+  const {ordinarySourceStage}=await import('../src/ordinary-source-stage-diagnostic.mjs');
+  seen.length=0;ordinarySourceStage('raw-private-content');ordinarySourceStage({stage:'local-plan-enter'});assert.deepEqual(seen,[],'unregistered stage and structured payload never log');
+  console.info=()=>{throw Error('observer unavailable')};assert.deepEqual(reflowOrdinaryLocalTarget(args),baseline,'failed diagnostic sink cannot affect actual output');console.info=(...a)=>seen.push(a);
+  // An accessor is not a trusted explicit opt-in.
+  Object.defineProperty(globalThis,flag,{get(){throw Error('must not invoke flag getter')},configurable:true});seen.length=0;assert.ok(reflowOrdinaryLocalTarget(args));assert.deepEqual(seen,[]);
+ }finally{console.info=info;if(orig)Object.defineProperty(globalThis,flag,orig);else delete globalThis[flag];}
+});

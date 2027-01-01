@@ -1,3 +1,4 @@
+import {ordinarySourceStage} from './ordinary-source-stage-diagnostic.mjs';
 import {selectCurrentIntactOrdinaryReading} from './ordinary-current-intact-reading.mjs';
 // Ordinary draft-only placement for exact authenticated recovered readings.
 // One selected-only source render, retained actual source/host pixels. No
@@ -80,6 +81,7 @@ export async function prepareOrdinaryExactRecoveredVisual({doc,section,page,raw,
  const note=x=>{try{onStage?.(x);}catch{}},hold=x=>{note(x);return null;},held=[],made=[];
  try{
   if(!current?.()||typeof blocked!=='function'||typeof postCommit!=='function'||!Array.isArray(protectedBoxes)||protectedBoxes.some(q=>!rect(q)||!q.every(Number.isSafeInteger)||q[0]<0||q[1]<0||q[2]>before.width||q[3]>before.height)||!(byUnit instanceof Map)||doc.sections[section.p-1]!==section||page.pageNumber!==section.p||page.rotate!==0||!same(page.getViewport({scale:viewport.scale}).transform,viewport.transform)||before===host.canvas||before.width!==host.canvas.width||before.height!==host.canvas.height||before.width!==Math.ceil(viewport.width)||before.height!==Math.ceil(viewport.height))return hold('scene');
+  ordinarySourceStage('shared-source-enter');
   const owners=nativeItemOwnershipForPage(section),seal=adjacentOperatorSnapshot(list,{retainCurrent:true}),opCurrent=seal&&captureAdjacentOperatorCurrent(list,seal),stamp=JSON.stringify(raw.items),trace=captureBoundedNativeLogicalStyleTranscript(page,list,OPS);
   if(!owners||!opCurrent||!trace||trace.modes.length)return hold('source-transcript');
   const rows=[],used=new Set(),allRaw=new Set();
@@ -153,10 +155,14 @@ export async function prepareOrdinaryExactRecoveredVisual({doc,section,page,raw,
   // viewport (zero original redraws). Offset crops can change raster
   // sampling and therefore cannot certify unchanged foreign pixels.
   const crop=[0,0,W,H],[L,T,R,B]=crop,w=R-L,h=B-T;if(L<0||T<0||R>W||B>H)return hold('crop');
+  ordinarySourceStage('shared-source-end');
   const clean=make(w,h),g=clean.getContext('2d',{willReadFrequently:true}),lv=viewport;let binding,alpha,display,failed=false,task;
   const filter=(i,actual)=>{if(failed)return false;if(!binding){display=actual;binding=bindOrdinaryPreviewDisplayShows({sourceList:list,displayList:actual,ops:OPS,groups,hashes});alpha=binding&&(binding.groups.length===1?bindAdaptiveAlphaPaintFilter(binding.groups[0],binding.count,OPS.showText,g):bindAdaptiveGroupedAlphaPaintFilter(binding.groups,binding.count,OPS.showText,g));}if(!binding?.sameList(actual)||!alpha){failed=true;return false;}return alpha.filter(i,actual);};
+  ordinarySourceStage('shared-selected-render-enter');
   try{task=page.render({canvas:clean,viewport:lv,background:'white',operationsFilter:filter});task.onContinue=resume=>{const deadline=Date.now()+3000;const wait=()=>{if(task._internalRenderTask?.operatorList?.lastChunk===true){resume();return;}if(Date.now()>deadline){failed=true;task.cancel();return;}setTimeout(wait,0);};wait();};await task.promise;}finally{alpha?.restore();}
+  ordinarySourceStage('shared-selected-render-end');
   if(failed||!binding?.current()||!alpha?.complete()||!recoveredNativeDisplayTaskFinished(task,page,clean,lv,filter,display)||!live())return hold('selected-render');
+  ordinarySourceStage('shared-source-delta-enter');
   const cleaned=g.getImageData(0,0,w,h).data,deltas=rows.map(()=>[]),invalid=new Set();let outside=0,samples=[];
   for(let k=0;k<cleaned.length;k+=4){const x=L+k/4%w,y=T+Math.floor(k/4/w),j=(y*W+x)*4;if(eq(cleaned.subarray(k,k+4),old.data.subarray(j,j+4)))continue;
    const own=rows.flatMap((r,i)=>r.supports.some(q=>contains(q,x,y))?[i]:[]);if(own.length!==1){outside++;if(samples.length<8)samples.push([x,y,[...old.data.subarray(j,j+4)],[...cleaned.subarray(k,k+4)]]);continue;}if(protectedAt(x,y)||cleaned[k+3]!==255||!eq(prior.data.subarray(j,j+4),old.data.subarray(j,j+4))&&!eq(prior.data.subarray(j,j+4),cleaned.subarray(k,k+4))){invalid.add(own[0]);continue;}deltas[own[0]].push([j,k]);}
@@ -178,6 +184,8 @@ export async function prepareOrdinaryExactRecoveredVisual({doc,section,page,raw,
    }
    if(invalid.size===rows.length){note('source-exterior-samples-'+JSON.stringify(samples));return hold('source-exterior-pixel-'+outside);}note('retained-cross-renderer-owned-source-current');
   }else note('selected-clean-current');
+  ordinarySourceStage('shared-source-delta-end');
+  ordinarySourceStage('shared-target-enter');
   const output=host.createImageData(W,H);output.data.set(prior.data);const placements=[],committed=[],otherCommittedAt=(x,y)=>committed.some(q=>contains(q,x,y));
   for(const [i,r]of rows.entries()){
    if(invalid.has(i)||!deltas[i].length){
@@ -214,6 +222,8 @@ export async function prepareOrdinaryExactRecoveredVisual({doc,section,page,raw,
    for(const [k,a]of target.ink){for(let c=0;c<3;c++)base[k+c]=Math.round((rgb[c]*a+(shortCaption?sample[c]:255)*(255-a))/255);}
    output.data.set(base);committed.push(...target.boxes);placements.push({ordinal:r.ordinal,ordinals:r.ordinals.slice(),source:r.reading.source,target:r.reading.text,boxes:target.boxes,size:target.size/viewport.scale,sourcePixels:deltas[i].length,targetPixels:target.ink.length,sourceSupports:r.supports.map(q=>q.slice())});
   }
+  ordinarySourceStage('shared-target-end');
+  ordinarySourceStage('shared-output-proof-enter');
   if(!placements.length)note('no-placements-'+JSON.stringify(held));
   if(!placements.length||!live()||!eq(host.getImageData(0,0,W,H).data,prior.data)||!eq(before.getContext('2d').getImageData(0,0,W,H).data,old.data))return hold('target-current');
   const final=output.data.slice(),source=old.data.slice();let committedOnce=false,mounted=null;const sourceCurrent=()=>live()&&eq(before.getContext('2d').getImageData(0,0,W,H).data,source);const stillCurrent=()=>committedOnce?mounted?.current()===true:sourceCurrent()&&eq(host.getImageData(0,0,W,H).data,prior.data);
@@ -224,6 +234,7 @@ export async function prepareOrdinaryExactRecoveredVisual({doc,section,page,raw,
    let protectedCurrent=false;try{protectedCurrent=postCommit()===true;}catch{}
    if(!sourceCurrent()||!eq(host.getImageData(0,0,W,H).data,final)||!protectedCurrent){host.putImageData(prior,0,0);return false;}
    mounted=captureOrdinaryMountedOwnerScopes({host,final,before,original:source,placements,current:live});if(!mounted?.current()){host.putImageData(prior,0,0);return false;}return true;};
+  ordinarySourceStage('shared-output-proof-end');
   return {placements,held,current:stillCurrent,mountedOwnerCurrent:ordinal=>committedOnce&&mounted?.ownerCurrent(ordinal)===true,commit,visualDraftOnly:true,saveAuthority:false,sourceRenders:0,cleanRenders:1,protectedExteriorDelta:0};
  }catch{return hold('exception');}finally{for(const c of made){c.width=0;c.height=0;}}
 }
