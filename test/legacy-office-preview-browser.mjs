@@ -1,12 +1,12 @@
-// Actual packaged UI, three genuine binary OLE inputs, no source upload.
-// Current preview is real normalized Office layout. Same-type Save remains
-// held until the binary writer has its own independent reopen proof.
+// Actual packaged UI, genuine binary OLE inputs, no source upload.
+// Word Save remains held; independently source-bound plain BIFF8 XLS exports native.
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 import {pathToFileURL} from 'node:url';
 import {resolve} from 'node:path';
 import {chromium} from '@playwright/test';
+import {createNativeXlsSource} from '../src/legacy-xls-native.mjs';
 import fixtures from './fixtures/legacy-office/manifest.json' with {type:'json'};
 const H=x=>createHash('sha256').update(x).digest('hex');
 const cases={
@@ -30,9 +30,13 @@ try{
   const panel=page.locator('#office-compare');await panel.waitFor({state:'visible'});const q=JSON.parse(await panel.getAttribute('data-receipt'));assert.equal(q.type,c.type);assert.ok(q.sourceMapped>0&&q.translatedVisible>0);assert.equal(q.originalFormatVerified,false);
   const before=page.locator('#office-compare-before'),after=page.locator('#office-compare-after');assert.ok((await before.textContent()).includes(c.source));assert.ok((await after.textContent()).includes(c.target));
   assert.equal(await before.locator(c.selector).count(),c.count);assert.equal(await after.locator(c.selector).count(),c.count);
-  assert.equal(await page.locator('#save').isDisabled(),true,'no verified genuine same-format binary writer');
+  if(f.format==='xls'){
+   assert.equal(await page.locator('#save').isDisabled(),false,'verified native BIFF8 writer');
+   const [download]=await Promise.all([page.waitForEvent('download'),page.locator('#save').click()]);
+   try{assert.ok(download.suggestedFilename().endsWith('.xls'));const bytes=await readFile(await download.path());assert.deepEqual(createNativeXlsSource(bytes).cells,[{sheet:'Sheet1',ref:'A1',xf:15,text:c.target}]);}finally{await download.delete();}
+  }else assert.equal(await page.locator('#save').isDisabled(),true,'no verified genuine same-format binary writer');
   await page.locator('#office-compare-close').click();
-  console.log(JSON.stringify({format:f.format,actualSourcePreview:true,actualTargetPreview:true,structure:c.count,normalizedType:q.type,originalFormatVerified:false,sameFormatSave:'held'}));
+  console.log(JSON.stringify({format:f.format,actualSourcePreview:true,actualTargetPreview:true,structure:c.count,normalizedType:q.type,originalFormatVerified:false,sameFormatSave:f.format==='xls'?'native':'held'}));
  }
  assert.deepEqual(outward,[]);assert.deepEqual(errors,[]);
  await ctx.close();

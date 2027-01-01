@@ -3,6 +3,9 @@ import {createServer} from 'node:http';
 import {createReadStream} from 'node:fs';
 import {readFile} from 'node:fs/promises';
 import {once} from 'node:events';
+import {createHash} from 'node:crypto';
+import {createNativeXlsSource} from '../src/legacy-xls-native.mjs';
+import initLegacy,{convertLegacyToOoxml} from '../src/vendor/zrimo-legacy-office/index.mjs';
 import {chromium,webkit,devices,expect} from '@playwright/test';
 import {zipSync,unzipSync,strToU8,strFromU8} from 'fflate';
 
@@ -39,6 +42,17 @@ fixtures.push(
  exact('html','text/html','<h2 onclick="bad()" style="font-weight:bold">Wafer</h2><img src="https://example.invalid/private.png" alt="原圖"><script>throw Error("must never run")</script>',null,bytes=>{const s=bytes.toString();assert.match(s,/<h2 style="font-weight:bold">晶圓<\/h2>/u);assert.match(s,/外部或未支援圖片/u);assert.doesNotMatch(s,/onclick|script|example\.invalid|bad\(\)/u);}),
  exact('txt','text/plain','\uFEFFWafer\r\n','\uFEFF晶圓\r\n')
 );
+// Genuine BIFF8 input synthesized from the exact public OLE fixture's
+// existing A1 owner. Known approved Wafer translation avoids any model call.
+const legacyOriginal=await readFile(new URL('./fixtures/legacy-office/simple.xls',import.meta.url));
+assert.equal(createHash('sha256').update(legacyOriginal).digest('hex'),'2b5ec8298bacffdca61c50f6f7607da0a4e63cf76fa011c62f203e6a66bc072a');
+const legacyNative=createNativeXlsSource(legacyOriginal),legacyInput=legacyNative.serialize([{sheet:'Sheet1',ref:'A1',source:'replaceMe',target:'Wafer'}]);
+await initLegacy({module_or_path:await readFile(new URL('../assets/vendor/zrimo-legacy-office/index_bg.wasm',import.meta.url))});
+fixtures.push({type:'xls',mime:'application/vnd.ms-excel',buffer:Buffer.from(legacyInput),verify(bytes){
+ assert.equal(bytes.subarray(0,8).toString('hex'),'d0cf11e0a1b11ae1');
+ const actual=createNativeXlsSource(bytes);assert.deepEqual(actual.sheets,legacyNative.sheets);assert.deepEqual(actual.cells,[{sheet:'Sheet1',ref:'A1',xf:15,text:'晶圓'}]);
+ const z=unzipSync(convertLegacyToOoxml(bytes,'xls')),xml=strFromU8(z['xl/worksheets/sheet1.xml']);assert.match(xml,/>晶圓</u);assert.doesNotMatch(xml,/>Wafer</u);assert.ok(z['xl/worksheets/sheet2.xml']&&z['xl/worksheets/sheet3.xml']);
+}});
 const serve=createServer((q,r)=>{
  if(q.url!=='/'||q.method!=='GET')return r.writeHead(404).end();
  r.writeHead(200,{'content-type':'text/html;charset=utf-8'});createReadStream(process.env.PAPERFLOW_TEST_HTML??'dist/維修手冊_離線翻譯.html').pipe(r);
@@ -52,9 +66,9 @@ try{
  await context.route(/^https?:/u,r=>r.request().isNavigationRequest()&&r.request().url()===origin?r.continue():(outward.push(new URL(r.request().url()).origin),r.abort()));
  await context.addInitScript(()=>{
   Object.defineProperty(navigator,'onLine',{get:()=>false,configurable:true});
-  const state=window.__nativeDocumentWork={translate:0,sourceReads:0,odfParses:0};
+  const state=window.__nativeDocumentWork={translate:0,sourceReads:0,odfParses:0,xlsParses:0};
   const ab=Blob.prototype.arrayBuffer;Blob.prototype.arrayBuffer=function(...args){if(this instanceof File&&this.name.startsWith('synthetic-native.'))state.sourceReads++;return ab.apply(this,args);};
-  const parse=DOMParser.prototype.parseFromString;DOMParser.prototype.parseFromString=function(s,type){if(type==='application/xml'&&typeof s==='string'&&s.includes('urn:oasis:names:tc:opendocument:xmlns:office:1.0'))state.odfParses++;return parse.call(this,s,type);};
+  const parse=DOMParser.prototype.parseFromString;DOMParser.prototype.parseFromString=function(s,type){if(type==='application/xml'&&typeof s==='string'&&s.includes('urn:oasis:names:tc:opendocument:xmlns:office:1.0'))state.odfParses++;if(type==='application/xml'&&typeof s==='string'&&s.includes('http://schemas.openxmlformats.org/spreadsheetml/2006/main'))state.xlsParses++;return parse.call(this,s,type);};
   // Model boot only is isolated, as in the existing exact TXT fixture.
   // A translation request is recorded and rejected; actual built-in Wafer
   // relationship must provide the target. No test-controlled target output.
@@ -79,7 +93,7 @@ try{
   const q=JSON.parse(await panel.getAttribute('data-receipt'));assert.ok(q.translatedVisible>0,'actual source-bound Chinese placement');
   if(profile!=='desktop'){await p.locator('#office-compare-source').click();await expect(before).toBeVisible();}const sourceText=await before.textContent();if(profile!=='desktop'){await p.locator('#office-compare-target').click();await expect(after).toBeVisible();}const targetText=await after.textContent();assert.match(sourceText,/Wafer/u);assert.match(targetText,/晶圓/u);
   if(['odt','odp'].includes(f.type)){assert.equal(await before.locator('img').count(),1);assert.equal(await after.locator('img').count(),1);}
-  if(['ods','csv','tsv'].includes(f.type)){assert.ok(await before.locator('table').count()>0);assert.ok(await after.locator('table').count()>0);}
+  if(['ods','csv','tsv','xls'].includes(f.type)){assert.ok(await before.locator('table').count()>0);assert.ok(await after.locator('table').count()>0);}
   if(f.type==='md'||f.type==='html'){assert.ok(await after.locator('h1,h2,h3').count()>0);}
   stage='save-current-preview';const prior=await p.evaluate(()=>({...window.__nativeDocumentWork}));
   await expect(p.locator('#save')).toBeEnabled({timeout:15000});

@@ -11,6 +11,7 @@ import {nativeWorkerHostGraphicFence} from './scripts/native-worker-host-graphic
 import {createCoreFrameHtmlTransport,writeCoreHtmlAppPrefix} from './scripts/core-frame-html-transport.mjs';
 import nativeSerif from './src/native-reviewed-serif-fonts.json' with {type:'json'};
 import legacyOfficePins from './src/legacy-office-pins.json' with {type:'json'};
+import legacyXlsCfbPins from './src/legacy-xls-cfb-pins.json' with {type:'json'};
 import {resolveReviewedSerifScope} from './src/native-reviewed-serif-scope.mjs';
 if(process.argv.includes('--lite')){if(process.argv.slice(2).length!==1)throw Error('The public Lite lane cannot be combined with a core/CI build option');const {buildRetainedLiteLane}=await import('./scripts/retained-lite-lane.mjs');await buildRetainedLiteLane();process.exit(0);}
 const lite=process.argv.includes('--ci-test-fixture');
@@ -204,10 +205,10 @@ try{
  const [prefix,suffix]=shell.split('@@ASSETS@@');
  await writeCoreHtmlAppPrefix({prefix,app:guard(out.outputFiles[0].text),transport:htmlFrameTransport,write:text=>t.writeFile(text)});
  const legacyAssets=new Map();
- for(const [name,r] of Object.entries(legacyOfficePins.files)){const body=await readFile(name);if(body.length!==r.bytes||createHash('sha256').update(body).digest('hex')!==r.sha256)throw Error('Legacy Office vendor pin mismatch: '+name);legacyAssets.set(name,body);}
+ for(const [name,r] of Object.entries({...legacyOfficePins.files,...legacyXlsCfbPins.files})){const body=await readFile(name);if(body.length!==r.bytes||createHash('sha256').update(body).digest('hex')!==r.sha256)throw Error('Legacy Office vendor pin mismatch: '+name);legacyAssets.set(name,body);}
  const legacyAssetName='assets/vendor/zrimo-legacy-office/index_bg.wasm',legacyPin=legacyOfficePins.files[legacyAssetName];
  await t.writeFile('<script type="application/octet-stream" data-legacy-office-wasm="'+legacyPin.sha256+'" data-legacy-office-bytes="'+legacyPin.bytes+'">'+legacyAssets.get(legacyAssetName).toString('base64')+'</script>\n');
- await t.writeFile('<script type="text/plain" data-license="legacy-office">'+guard(['assets/vendor/zrimo-legacy-office/LICENSE-MIT','assets/vendor/zrimo-legacy-office/LICENSE-APACHE','assets/vendor/zrimo-legacy-office/THIRD_PARTY_NOTICES.md'].map(name=>legacyAssets.get(name).toString('utf8')).join('\n'))+'</script>\n');
+ await t.writeFile('<script type="text/plain" data-license="legacy-office">'+guard(['assets/vendor/zrimo-legacy-office/LICENSE-MIT','assets/vendor/zrimo-legacy-office/LICENSE-APACHE','assets/vendor/zrimo-legacy-office/THIRD_PARTY_NOTICES.md','assets/vendor/cfb-legacy-office/LICENSE'].map(name=>legacyAssets.get(name).toString('utf8')).join('\n'))+'</script>\n');
  if(nativePdfWorker)await t.writeFile('<script type="application/octet-stream" data-native-pdf-worker="'+nativeWorkerVersion+'">'+guard(nativePdfWorker.outputFiles[0].text)+'</script>\n');
  if(translationWorker)await t.writeFile('<script type="application/octet-stream" data-translation-worker>'+guard(translationWorker.outputFiles[0].text)+'</script>\n');
  for(const [name,file] of Object.entries(lite?{}:entries)){

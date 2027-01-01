@@ -197,11 +197,12 @@ function group(rows,label,N){
 }
 const latin=t=>/[A-Za-z]/u.test(t);
 const mime='application/vnd.openxmlformats-officedocument.';
-function office(buffer,type){
+function office(buffer,type,legacyXls=null){
   const ar=zip(buffer), updates=new Map(), chunks=[], source=createOfficeSourceAdapter(type), shared=[], protectedShared=new Set();
   const rules=type==='docx'?/^word\/(document|header\d+|footer\d+|footnotes|endnotes)\.xml$/u:/^xl\/(sharedStrings|worksheets\/[^/]+)\.xml$/u;
   const required=type==='docx'?'word/document.xml':'xl/workbook.xml';
   if(!ar[required]||!ar['[Content_Types].xml'])throw Error('不是完整的 '+type.toUpperCase()+' 文件。');
+  legacyXls?.workbook(ar,xml);
   for(const name of Object.keys(ar).filter(x=>rules.test(x)).sort()) {
     const doc=xml(ar[name],name), items=[];
     if(type==='docx'){
@@ -221,6 +222,7 @@ function office(buffer,type){
         }
       }
     }else if(name==='xl/sharedStrings.xml'){
+      legacyXls?.unsupported();
       for(const si of all(doc,'si')){
         const ts=all(si,'t').filter(t=>!t.closest('rPh'));
         const u=ts.length?source.register(name,si,ts,{replaceable:Array.from(si.children).every(n=>n.localName==='t'||n.localName==='r'&&Array.from(n.children).every(k=>['rPr','t'].includes(k.localName))),styleKey:t=>{const props=childs(t.parentElement,'rPr')[0];return props?new XMLSerializer().serializeToString(props):'';}}):null;
@@ -229,16 +231,17 @@ function office(buffer,type){
     }else{
       for(const cell of all(doc,'c')){
         // A formula's cached shared string is protected transitively too.
-        if(childs(cell,'f').length){if(at(cell,'t')==='s'){const index=childs(cell,'v')[0]?.textContent;if(/^\d+$/u.test(index??''))protectedShared.add(Number(index));else throw Error('Excel 公式共用文字索引無效');}continue;}
+        if(childs(cell,'f').length){legacyXls?.unsupported();if(at(cell,'t')==='s'){const index=childs(cell,'v')[0]?.textContent;if(/^\d+$/u.test(index??''))protectedShared.add(Number(index));else throw Error('Excel 公式共用文字索引無效');}continue;}
         if(at(cell,'t')==='inlineStr'){
-          const is=childs(cell,'is')[0];if(!is)continue;
+          const is=childs(cell,'is')[0];if(!is){legacyXls?.unsupported();continue;}
           const ts=all(is,'t').filter(t=>!t.closest('rPh'));
-          if(!ts.length)continue;
+          if(!ts.length){legacyXls?.unsupported();continue;}
           const u=source.register(name,cell,ts,{replaceable:Array.from(is.children).every(n=>n.localName==='t'||n.localName==='r'&&Array.from(n.children).every(k=>['rPr','t'].includes(k.localName))),styleKey:t=>{const props=childs(t.parentElement,'rPr')[0];return props?new XMLSerializer().serializeToString(props):'';}});
+          legacyXls?.cell(name,at(cell,'r'),at(cell,'s'),ts.map(t=>t.textContent).join(''),u);
           if(u)items.push(u);
-        } else if(at(cell,'t')==='str'){
+        } else if(at(cell,'t')==='str'){legacyXls?.unsupported();
           const v=childs(cell,'v')[0];if(v){const u=source.register(name,cell,[v],{replaceable:cell.children.length===1});if(u)items.push(u);}
-        }
+        }else if(legacyXls)legacyXls.unsupported();
       }
     }
     for(const u of items){const put=u.put.bind(u);u.put=v=>{u.reflow=typeof v==='string'?officeReflowRisk(u.text,v):null;return put(v);};}
@@ -6345,7 +6348,7 @@ export async function openLayout(file,progress,{allowOcr=false,identify=false,re
     .then(v=>Array.from(new Uint8Array(v),x=>x.toString(16).padStart(2,'0')).join('')).catch(()=>null):null);
   if(type==='pdf'&&(!strFromU8(new Uint8Array(bytes).slice(0,8)).startsWith('%PDF-')))throw Error('不是可辨識的 PDF。');
   const lazySkeleton=type==='pdf'&&lazyDraftToken&&digest?await readBundledNativeSkeleton(lazyDraftToken,{sha:await digest,bytes:sourceByteLength,recipe:document.querySelector('meta[name="paperflow-build"]')?.content}):null;
-  const d=type==='pdf'?await pdf(bytes,progress,allowOcr,identify,digest,reviewedNativeReplacement,nativeReplacementProducer,nativeHostPreview,uploadIdentity?.token??null,lazySkeleton,initialPage,maxPagePreparationWidth):type==='pptx'?presentation(bytes):['txt','log'].includes(type)?plainTextLayout(bytes):['csv','tsv'].includes(type)?delimitedLayout(bytes,type):['odt','ods','odp'].includes(type)?odfLayout(bytes,type,{zip,xml}):['md','markdown'].includes(type)?markdownLayout(bytes,type):['htm','html'].includes(type)?htmlLayout(bytes,type):type==='rtf'?rtfLayout(bytes):legacyOfficeOutputExtension(type)?await openLegacyLayout(bytes,type,{openModern:(data,modern)=>modern==='pptx'?presentation(data):office(data,modern)}):imageDocumentTypes.includes(type)?await imageDocumentLayout(bytes,type,{allowOcr,progress}):type==='epub'?epubDocumentLayout(bytes,{readZip:zip}):office(bytes,type);
+  const d=type==='pdf'?await pdf(bytes,progress,allowOcr,identify,digest,reviewedNativeReplacement,nativeReplacementProducer,nativeHostPreview,uploadIdentity?.token??null,lazySkeleton,initialPage,maxPagePreparationWidth):type==='pptx'?presentation(bytes):['txt','log'].includes(type)?plainTextLayout(bytes):['csv','tsv'].includes(type)?delimitedLayout(bytes,type):['odt','ods','odp'].includes(type)?odfLayout(bytes,type,{zip,xml}):['md','markdown'].includes(type)?markdownLayout(bytes,type):['htm','html'].includes(type)?htmlLayout(bytes,type):type==='rtf'?rtfLayout(bytes):legacyOfficeOutputExtension(type)?await openLegacyLayout(bytes,type,{sourceDigest:digest,openModern:(data,modern,legacyXls)=>modern==='pptx'?presentation(data):office(data,modern,legacyXls)}):imageDocumentTypes.includes(type)?await imageDocumentLayout(bytes,type,{allowOcr,progress}):type==='epub'?epubDocumentLayout(bytes,{readZip:zip}):office(bytes,type);
   if(!nativeOriginalReadable(d)&&!['local-structured','image-document','epub-document'].includes(d.previewKind)&&(d.sections.length===0||(!d.sections.some(s=>s.units.length)&&!(allowOcr&&(d.scannedPages?.length||d.graphicOcrSource===true))))){if(type==='pdf')await d.closeComparison?.();throw Error('沒有可翻譯的文字。');}
   if(digest)d.fileDigest=await digest;
   if(type==='pdf'){
