@@ -35,6 +35,14 @@ function png(color,w=17,h=22){
 const args={pack:p,page,body,image,geometry,before:png(255),after:png(200),width:17,height:22,captureRecipe:p.recipe,packageSHA};
 const record=await createBundledCompletedVisualFrameRecord(args);
 assert.ok(record);
+// The production edition now has complete real pages, including p2. The
+// synthetic scenario deliberately models a historical, sparse installation
+// in memory only. Do not remove or substitute a real published frame.
+const actualEditionFrames=frames.filter(f=>f.edition===p.rawSHA);
+const fixtureFrames=actualEditionFrames.filter(f=>f.schema==='public-draft-first-preview-v1');
+assert.equal(fixtureFrames.length,1);
+const fixturePacks=[p],fixtureManifest={...manifest,rows:manifest.rows.filter(r=>r.id===p.id)};
+const bindFixture=(list,recipe=record.recipe)=>bindCoreDraftRecipe({packs:fixturePacks,frames:list,manifest:fixtureManifest,recipe});
 test('complete lossless photos are admitted by source and PNG integrity, not an arbitrary encoded file-size limit',async()=>{
  const width=1024,height=1324,before=png(null,width,height),after=png(null,width,height);
  assert.ok(before.length+after.length>3750000);
@@ -42,7 +50,7 @@ test('complete lossless photos are admitted by source and PNG integrity, not an 
  assert.ok(f,'valid larger lossless frame');
  const decoded=validateCompletedVisualFrameRecord(f,p);
  assert.ok(decoded);assert.equal(H(decoded.before),H(before));assert.equal(H(decoded.after),H(after));
- const bound=bindCoreDraftRecipe({packs,frames:[...frames,f],manifest,recipe:'a'.repeat(64)});
+ const bound=bindFixture([...fixtureFrames,f],'a'.repeat(64));
  assert.equal(bound.frames.at(-1).afterSHA,f.afterSHA);
  const wrong={...f,after:f.after.slice(0,-4)+'AAAA'};
  assert.equal(validateCompletedVisualFrameRecord(wrong,p),null);
@@ -54,19 +62,25 @@ test('valid high-resolution snapshot is not rejected by a fixed pixel count',asy
  assert.ok(f);assert.equal(H(validateCompletedVisualFrameRecord(f,p).after),H(after));
  assert.equal(validateCompletedVisualFrameRecord({...f,width:width+1},p),null);
 });
-test('sparse real archived v1 remains reading only; new v2 same-page source/target/geometry and PNG record validates in formal recipe pack',()=>{
+test('sparse legacy fixture remains reading only; unique v2 source/target/geometry and PNG record validates in formal recipe pack',async()=>{
  const prior=readEarlyBundledDraft({sha:p.rawSHA,bytes:p.rawBytes,recipe:p.recipe});
- assert.ok(prior);const installed=frames.filter(f=>f.edition===p.rawSHA&&f.complete===true&&validateCompletedVisualFrameRecord(f,p)).map(f=>f.page).sort((a,b)=>a-b);assert.deepEqual(prior.completedFramePages??[],installed);assert.ok(!installed.includes(page),'synthetic page is still not an independently approved installed frame');
- const bound=bindCoreDraftRecipe({packs,frames:[...frames,record],manifest,recipe:'a'.repeat(64)});
- assert.deepEqual(bound.frames.slice(0,-1),frames.map(f=>({...f,recipe:'a'.repeat(64)})));
+ assert.ok(prior);const installed=actualEditionFrames.filter(f=>f.complete===true&&validateCompletedVisualFrameRecord(f,p)).map(f=>f.page).sort((a,b)=>a-b);assert.deepEqual(prior.completedFramePages??[],installed);
+ assert.deepEqual(installed,Array.from({length:p.pages},(_,i)=>i+1),'all independently accepted Fo08 pages remain present');
+ const actual=actualEditionFrames.find(f=>f.complete===true&&f.page===page);
+ const real=await readBundledCompletedVisualFrame(prior,page,{current:()=>true});
+ assert.ok(real?.current(),'actual Fo08 p2 remains independently readable');assert.equal(H(real.before),actual.beforeSHA);assert.equal(H(real.after),actual.afterSHA);assert.notEqual(real.afterSHA,record.afterSHA);
+ assert.equal(real.paintAuthority,false);assert.equal(real.saveAuthority,false);
+ assert.throws(()=>bindFixture([...fixtureFrames,actual,record]),/unique frame edition\/page\/role/u,'a synthetic duplicate cannot replace a real accepted page');
+ const bound=bindFixture([...fixtureFrames,record],'a'.repeat(64));
+ assert.deepEqual(bound.frames.slice(0,-1),fixtureFrames.map(f=>({...f,recipe:'a'.repeat(64)})));
  assert.deepEqual(bound.frames.at(-1),{...record,recipe:'a'.repeat(64)});
  const decoded=validateCompletedVisualFrameRecord(record,p);assert.ok(decoded);
  assert.equal(H(decoded.bodyStamp),record.bodySHA);assert.equal(H(decoded.imageStamp),record.imageSHA);
  assert.equal(H(decoded.before),record.beforeSHA);assert.equal(H(decoded.after),record.afterSHA);
  for(const mutate of [f=>f.edition='0'.repeat(64),f=>f.bodySHA='0'.repeat(64),f=>f.imageSHA='0'.repeat(64),f=>f.beforeSHA='0'.repeat(64),f=>f.geometry.rotation=90,f=>f.width++,f=>f.complete=false,f=>f.placementIncomplete=true,f=>f.saveAuthority=true,f=>f.nativeSaveAuthority=true,f=>f.before=f.before.slice(0,-4)+'AAAA',f=>f.overflow=[{}],f=>f.layout=[{page,state:'image-caption-unplaced'}],f=>f.rows=[{rowId:0,source:'wrong',translation:'錯',memberOrdinals:[0],boxes:[[0,0,1,1]]}]]){
-  const f=structuredClone(record);mutate(f);assert.throws(()=>bindCoreDraftRecipe({packs,frames:[...frames,f],manifest,recipe:record.recipe}));
+  const f=structuredClone(record);mutate(f);assert.throws(()=>bindFixture([...fixtureFrames,f]));
  }
- assert.throws(()=>bindCoreDraftRecipe({packs,frames:[...frames,record,record],manifest,recipe:record.recipe}));
+ assert.throws(()=>bindFixture([...fixtureFrames,record,record]));
 });
 test('current target, uncertain reading, PNG mutation, missing selectable rows and wrong geometry refuse completed archive builder',async()=>{
  const wrong=structuredClone(body);wrong.result[0]+='變更';
@@ -88,17 +102,20 @@ test('current target, uncertain reading, PNG mutation, missing selectable rows a
  if(literal){delete literal.memberOrdinals;const r=await createBundledCompletedVisualFrameRecord({...args,rows});assert.ok(r);assert.deepEqual(r.rows.find(x=>x.rowId===literal.rowId).memberOrdinals,[literal.rowId]);}
  rows[0].boxes[0][2]=99;assert.equal(await createBundledCompletedVisualFrameRecord({...args,rows}),null);
 });
-test('private installed reader refuses forged prior/caller supplied frames; exact current runtime decoded receipt invalidates on modified inputs',async()=>{
- assert.equal(await readBundledCompletedVisualFrame({completedFramePages:[page]},page,{current:()=>true}),null);
- const untrusted=readEarlyBundledDraft({sha:p.rawSHA,bytes:p.rawBytes,recipe:p.recipe,frames:[...frames,record]});
- assert.equal(await readBundledCompletedVisualFrame(untrusted,page,{current:()=>true}),null);
+async function fixtureReader(installedFrames){
  // Execute the unchanged actual private module implementation against a
  // test-only installed module binding. Nothing is added to the product JSON.
  const source=await readFile(new URL('../src/reviewed-results-pack.mjs',import.meta.url),'utf8');
  const installed=source.slice(source.indexOf('const retainedImageEvidence='),source.indexOf('export function retainedInstalledBodySource')).replace(/\bexport (?=(?:async )?function)/gu,'');
  const code=source.slice(source.indexOf('const installedFrameLists='),source.indexOf("import {verifiedCanonicalPublicSourceOrigin}")).replace(/\bexport (?=(?:async )?function)/gu,'')+'\n'+source.slice(source.indexOf("const completedSchema=")).replace(/\bexport (?=(?:async )?function)/gu,'');
- const reader=new Function('installedDraftPacks','installedDraftFrames','readReceipt','exportImageReceipt','projectRetainedDraftAlignment','matchesCanonicalPublicRawOrigin','verifiedCanonicalPublicSourceOrigin','publishedReviewedResults','digest','equalReviewedFixedBytes','validateInstalledImageReadingCorrections','validateInstalledBodyReadingAmendments','validateInstalledVisualSourceReview','validateInstalledPartialVisualSourceReview','validateInstalledWordmarkCaptionReview','readRetainedOxsCombinedPage','retainedOxsCombinedFrameMatches','readRetainedSearchablePage','retainedSearchableFrameMatches','readRetainedSearchableFrameProof','readRetainedOxsCombinedFrameProof','readOrdinaryArchiveProjectedGroups','ordinaryArchiveFrameRowMatches','cloneCurrentOrdinaryArchiveProjection','readRetainedGraphicSearchRows','hasExactAuthoredTailVariant','readExactAuthoredTailVariant','exactAuthoredTailPages','projectCurrentSourceScreenToolbar',installed+'\n'+code+'\nreturn {readEarlyBundledDraft,readBundledCompletedVisualFrame,captureInstalledCompletedVisualFrame};')(packs,[...frames,record],readReceipt,exportImageReceipt,projectRetainedDraftAlignment,matchesCanonicalPublicRawOrigin,verifiedCanonicalPublicSourceOrigin,[],/^[a-f0-9]{64}$/u,equalReviewedFixedBytes,validateInstalledImageReadingCorrections,validateInstalledBodyReadingAmendments,validateInstalledVisualSourceReview,validateInstalledPartialVisualSourceReview,validateInstalledWordmarkCaptionReview,readRetainedOxsCombinedPage,retainedOxsCombinedFrameMatches,readRetainedSearchablePage,retainedSearchableFrameMatches,readRetainedSearchableFrameProof,readRetainedOxsCombinedFrameProof,readOrdinaryArchiveProjectedGroups,ordinaryArchiveFrameRowMatches,cloneCurrentOrdinaryArchiveProjection,readRetainedGraphicSearchRows,hasExactAuthoredTailVariant,readExactAuthoredTailVariant,exactAuthoredTailPages,projectCurrentSourceScreenToolbar);
- const prior=reader.readEarlyBundledDraft({sha:p.rawSHA,bytes:p.rawBytes,recipe:p.recipe});const installedPages=frames.filter(f=>f.edition===p.rawSHA&&f.complete===true&&validateCompletedVisualFrameRecord(f,p)).map(f=>f.page);assert.deepEqual(prior.completedFramePages,[...new Set([...installedPages,page])].sort((a,b)=>a-b));
+ return new Function('installedDraftPacks','installedDraftFrames','readReceipt','exportImageReceipt','projectRetainedDraftAlignment','matchesCanonicalPublicRawOrigin','verifiedCanonicalPublicSourceOrigin','publishedReviewedResults','digest','equalReviewedFixedBytes','validateInstalledImageReadingCorrections','validateInstalledBodyReadingAmendments','validateInstalledVisualSourceReview','validateInstalledPartialVisualSourceReview','validateInstalledWordmarkCaptionReview','readRetainedOxsCombinedPage','retainedOxsCombinedFrameMatches','readRetainedSearchablePage','retainedSearchableFrameMatches','readRetainedSearchableFrameProof','readRetainedOxsCombinedFrameProof','readOrdinaryArchiveProjectedGroups','ordinaryArchiveFrameRowMatches','cloneCurrentOrdinaryArchiveProjection','readRetainedGraphicSearchRows','hasExactAuthoredTailVariant','readExactAuthoredTailVariant','exactAuthoredTailPages','projectCurrentSourceScreenToolbar',installed+'\n'+code+'\nreturn {readEarlyBundledDraft,readBundledCompletedVisualFrame,captureInstalledCompletedVisualFrame};')(fixturePacks,installedFrames,readReceipt,exportImageReceipt,projectRetainedDraftAlignment,matchesCanonicalPublicRawOrigin,verifiedCanonicalPublicSourceOrigin,[],/^[a-f0-9]{64}$/u,equalReviewedFixedBytes,validateInstalledImageReadingCorrections,validateInstalledBodyReadingAmendments,validateInstalledVisualSourceReview,validateInstalledPartialVisualSourceReview,validateInstalledWordmarkCaptionReview,readRetainedOxsCombinedPage,retainedOxsCombinedFrameMatches,readRetainedSearchablePage,retainedSearchableFrameMatches,readRetainedSearchableFrameProof,readRetainedOxsCombinedFrameProof,readOrdinaryArchiveProjectedGroups,ordinaryArchiveFrameRowMatches,cloneCurrentOrdinaryArchiveProjection,readRetainedGraphicSearchRows,hasExactAuthoredTailVariant,readExactAuthoredTailVariant,exactAuthoredTailPages,projectCurrentSourceScreenToolbar);
+}
+test('private installed reader refuses forged prior/caller supplied frames; exact current runtime decoded receipt invalidates on modified inputs',async()=>{
+ assert.equal(await readBundledCompletedVisualFrame({completedFramePages:[page]},page,{current:()=>true}),null);
+ const untrusted=readEarlyBundledDraft({sha:p.rawSHA,bytes:p.rawBytes,recipe:p.recipe,frames:[...frames,record]});
+ assert.equal(await readBundledCompletedVisualFrame(untrusted,page,{current:()=>true}),null);
+ const reader=await fixtureReader([...fixtureFrames,record]);
+ const prior=reader.readEarlyBundledDraft({sha:p.rawSHA,bytes:p.rawBytes,recipe:p.recipe});assert.deepEqual(prior.completedFramePages,[page]);
  let active=true;const r=await reader.readBundledCompletedVisualFrame(prior,page,{current:()=>active});assert.ok(r?.current());assert.equal(r.paintAuthority,false);assert.equal(r.saveAuthority,false);assert.equal(H(r.after),record.afterSHA);assert.equal(r.rows,null);
  const liveBody=structuredClone(body),liveImage=structuredClone(image);const other=await reader.readBundledCompletedVisualFrame(prior,page,{current:()=>true,body:liveBody,image:liveImage,geometry});assert.ok(other?.current());
  liveBody.result[0]+='變更';assert.equal(other.current(),false);
@@ -110,12 +127,12 @@ test('private installed reader refuses forged prior/caller supplied frames; exac
  const local=await reader.captureInstalledCompletedVisualFrame(prior,{...args,pack:{rawSHA:'forged ignored'},packageSHA:null,localCapture:true,current:()=>true});
  assert.ok(local);assert.equal(local.edition,p.rawSHA);assert.equal(local.packageSHA,null);assert.equal(local.localCapture,true);
  assert.equal(validateCompletedVisualFrameRecord(local,p),null);assert.ok(validateCompletedVisualFrameRecord(local,p,{allowLocalCapture:true}));
- assert.throws(()=>bindCoreDraftRecipe({packs,frames:[...frames,local],manifest,recipe:p.recipe}));
+ assert.throws(()=>bindFixture([...fixtureFrames,local],p.recipe));
  assert.equal(await reader.captureInstalledCompletedVisualFrame({...prior},{...args,current:()=>true}),null);
  assert.equal(await captureInstalledCompletedVisualFrame(untrusted,{...args,current:()=>true}),null);
- const actualPrior=readEarlyBundledDraft({sha:p.rawSHA,bytes:p.rawBytes,recipe:p.recipe});
- assert.ok(await captureInstalledCompletedVisualFrame(actualPrior,{...args,packageSHA:null,localCapture:true,current:()=>true}),'installed prior also archives first locally captured complete page before any v2 exists');
-
+ const sparseReader=await fixtureReader(fixtureFrames),sparsePrior=sparseReader.readEarlyBundledDraft({sha:p.rawSHA,bytes:p.rawBytes,recipe:p.recipe});
+ assert.ok(sparsePrior);assert.equal(sparsePrior.completedFramePages,undefined);assert.equal(await sparseReader.readBundledCompletedVisualFrame(sparsePrior,1,{current:()=>true}),null,'legacy v1 is never promoted to complete visual authority');
+ assert.ok(await sparseReader.captureInstalledCompletedVisualFrame(sparsePrior,{...args,packageSHA:null,localCapture:true,current:()=>true}),'installed prior also archives first locally captured complete page before any v2 exists');
 });
 
 test('normal Save can reuse one exact installed completed page without granting native authority or rendering missing pages',async()=>{
@@ -124,10 +141,7 @@ test('normal Save can reuse one exact installed completed page without granting 
  assert.ok(start>=0&&end>start,'normal Save has a dedicated current installed completed-frame lease');
  const rows=body.lines.map((source,i)=>({rowId:i,source,translation:body.result[i],memberOrdinals:[i],boxes:[[1,1,3,3]]}));
  const complete=await createBundledCompletedVisualFrameRecord({...args,rows});assert.ok(complete);
- const source=await readFile(new URL('../src/reviewed-results-pack.mjs',import.meta.url),'utf8');
- const installed=source.slice(source.indexOf('const retainedImageEvidence='),source.indexOf('export function retainedInstalledBodySource')).replace(/\bexport (?=(?:async )?function)/gu,'');
- const code=source.slice(source.indexOf('const installedFrameLists='),source.indexOf("import {verifiedCanonicalPublicSourceOrigin}")).replace(/\bexport (?=(?:async )?function)/gu,'')+'\n'+source.slice(source.indexOf("const completedSchema=")).replace(/\bexport (?=(?:async )?function)/gu,'');
- const reader=new Function('installedDraftPacks','installedDraftFrames','readReceipt','exportImageReceipt','projectRetainedDraftAlignment','matchesCanonicalPublicRawOrigin','verifiedCanonicalPublicSourceOrigin','publishedReviewedResults','digest','equalReviewedFixedBytes','validateInstalledImageReadingCorrections','validateInstalledBodyReadingAmendments','validateInstalledVisualSourceReview','validateInstalledPartialVisualSourceReview','validateInstalledWordmarkCaptionReview','readRetainedOxsCombinedPage','retainedOxsCombinedFrameMatches','readRetainedSearchablePage','retainedSearchableFrameMatches','readRetainedSearchableFrameProof','readRetainedOxsCombinedFrameProof','readOrdinaryArchiveProjectedGroups','ordinaryArchiveFrameRowMatches','cloneCurrentOrdinaryArchiveProjection','readRetainedGraphicSearchRows','hasExactAuthoredTailVariant','readExactAuthoredTailVariant','exactAuthoredTailPages','projectCurrentSourceScreenToolbar',installed+'\n'+code+'\nreturn {readEarlyBundledDraft,readBundledCompletedVisualFrame};')(packs,[...frames,complete],readReceipt,exportImageReceipt,projectRetainedDraftAlignment,matchesCanonicalPublicRawOrigin,verifiedCanonicalPublicSourceOrigin,[],/^[a-f0-9]{64}$/u,equalReviewedFixedBytes,validateInstalledImageReadingCorrections,validateInstalledBodyReadingAmendments,validateInstalledVisualSourceReview,validateInstalledPartialVisualSourceReview,validateInstalledWordmarkCaptionReview,readRetainedOxsCombinedPage,retainedOxsCombinedFrameMatches,readRetainedSearchablePage,retainedSearchableFrameMatches,readRetainedSearchableFrameProof,readRetainedOxsCombinedFrameProof,readOrdinaryArchiveProjectedGroups,ordinaryArchiveFrameRowMatches,cloneCurrentOrdinaryArchiveProjection,readRetainedGraphicSearchRows,hasExactAuthoredTailVariant,readExactAuthoredTailVariant,exactAuthoredTailPages,projectCurrentSourceScreenToolbar);
+ const reader=await fixtureReader([...fixtureFrames,complete]);
  const prior=reader.readEarlyBundledDraft({sha:p.rawSHA,bytes:p.rawBytes,recipe:p.recipe});
  const doc={fileDigest:p.rawSHA,sections:structuredClone(p.nativeSkeleton)},job={doc,file:{size:p.rawBytes},sections:structuredClone(prior.body),imageSections:structuredClone(prior.images),bundledDraftPrior:prior,bundledDraftRevision:prior.revision,reviewedPackCheck:'draft',repairs:[],glossary:'terms'};
  const reservation={},guard={},leases=new WeakMap(),activePreviewExports=new Set();let live=true,drained=true,reads=0;
