@@ -142,9 +142,24 @@ test('retained Fo17 connector uses geometry-bounded nearest clear baseline, not 
  const [L,T,R,B]=hull(aligned),band=[L,T-2,R,T+2],other=[L,T+2,R,B+5];
  const placed=alignRetainedPreviewAwayFromBand(row,transform,[band]);assert.ok(placed,'two-pixel clearance stays inside authenticated native source scope');
  assert.equal(placed.placement.x,aligned.placement.x);assert.equal(placed.placement.size,aligned.placement.size);assert.equal(placed.placement.y,aligned.placement.y+2/transform[3]);assert.ok(hull(placed)[1]>=band[3]);
- assert.equal(alignRetainedPreviewAwayFromBand(row,transform,[band,other]),null,'no genuinely unoccupied legal source scope remains');
- assert.equal(alignRetainedPreviewAwayFromBand(row,transform,[[L,T-20,R,B+20]]),null,'cannot move outside authenticated geometry');
+ const tinyCandidate=alignRetainedPreviewAwayFromBand(row,transform,[band,other]);if(tinyCandidate){assert.ok(tinyCandidate.placement.size<row.placement.size);assert.equal(tinyCandidate.localized,row.localized);assert.ok(planAuthenticatedNativeRetainedTextOutline(tinyCandidate));}
+ const [sx0,sy0,sx1,sy1]=row.box,whole=[Math.floor(sx0*transform[0]),Math.floor(transform[5]+sy1*transform[3]),Math.ceil(sx1*transform[0]),Math.ceil(transform[5]+sy0*transform[3])];
+ assert.equal(alignRetainedPreviewAwayFromBand(row,transform,[whole]),null,'no genuinely unoccupied authenticated source scope remains at any measured size');
+ assert.equal(alignRetainedPreviewAwayFromBand(row,transform,[[whole[0]-1,whole[1]-20,whole[2]+1,whole[3]+20]]),null,'cannot move outside authenticated geometry');
  assert.equal(alignRetainedPreviewAwayFromBand(row,transform,[[L,T,R,NaN]]),null,'unreadable protected region fails closed');
  assert.equal(alignRetainedPreviewAwayFromBand({...row,retainedNativeLiteral:false},transform,[band]),null,'unauthenticated owner cannot be placed');
  assert.deepEqual(alignRetainedPreviewAwayFromBand(row,transform,[[R+1,T,R+4,B]]),aligned);
+});
+
+test('actual verified Fo17 terminal source row at current mounted scale fits complete approved outline away from the true retained band',async()=>{
+ const {alignRetainedPreviewAwayFromBand}=await import('../src/native-retained-preview.mjs'),{alignAuthenticatedRetainedPreviewRow,planAuthenticatedNativeRetainedTextOutline}=await import('../src/pdf-native-chinese-carrier.mjs'),{fo17CompactProtectedBand}=await import('../src/public-fo17-compact-descriptor.mjs');
+ // Existing actual independently verified Fo17 p1 owner24 source plan,
+ // with authentic whole terminal group and measured 13pt nominal fit.
+ const row={localized:'UltraSOLV® 無塵泡棉擦拭片',box:[256.2059981689453,230.22000061035158,423.92400122070313,245.40249645233155],placement:{x:256.9559981689453,y:232.8601,size:13.00000000000001},ink:'#000000',traits:{bold:false,italic:false},retainedNativeLiteral:true};
+ const scale=1200/792,transform=[scale,0,0,-scale,0,1200],p=fo17CompactProtectedBand(),band=[Math.floor(p[0]*scale),Math.floor(1200-p[3]*scale),Math.ceil(p[2]*scale),Math.ceil(1200-p[1]*scale)];
+ const hull=r=>{const p=planAuthenticatedNativeRetainedTextOutline(r);if(!p)return null;const x=[],y=[];for(const g of p.outlines){const a=g.path.match(/[-+]?(?:\d+(?:\.\d*)?|\.\d+)/gu).map(Number);for(let i=0;i<a.length;i+=2){x.push(scale*(g.x+a[i]*g.scale));y.push(-scale*(g.y-a[i+1]*g.scale)+1200);}}return [Math.floor(Math.min(...x)),Math.floor(Math.min(...y)),Math.ceil(Math.max(...x)),Math.ceil(Math.max(...y))];};
+ const overlap=(a,b)=>a&&a[0]<b[2]&&a[2]>b[0]&&a[1]<b[3]&&a[3]>b[1];
+ const initial=alignAuthenticatedRetainedPreviewRow(row,transform);assert.ok(initial&&overlap(hull(initial),band));
+ const actual=alignRetainedPreviewAwayFromBand(row,transform,[band]);assert.ok(actual);assert.equal(actual.localized,row.localized);assert.equal(actual.placement.size,12.50000000000001);assert.deepEqual(actual.box,row.box);assert.ok(!overlap(hull(actual),band));assert.ok(planAuthenticatedNativeRetainedTextOutline(actual));
+ const foreign=[Math.floor(row.box[0]*scale),Math.floor(1200-row.box[3]*scale),Math.ceil(row.box[2]*scale),Math.ceil(1200-row.box[1]*scale)];assert.equal(alignRetainedPreviewAwayFromBand(row,transform,[band,foreign]),null);
 });

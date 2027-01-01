@@ -8,3 +8,12 @@ test('only verified live atomic host opens the early ordinary remainder route wi
  hostCurrent=false;assert.equal(route.postCommit(),false);assert.equal(currentAtomicOrdinaryRemainder(args),null);hostCurrent=true;live=false;assert.equal(route.current(),false);assert.equal(currentAtomicOrdinaryRemainder(args),null);
  live=true;assert.equal(currentAtomicOrdinaryRemainder({...args,displayPage:{...displayPage,atomicPrimary:false}}),null);assert.equal(currentAtomicOrdinaryRemainder({...args,displayRows:[row1,{...row2}]}),null);assert.equal(currentAtomicOrdinaryRemainder({...args,ownerFootprints:[[0,0,11,11]]}),null);
 });
+
+test('whole supplemental group is offered only for current, unplaced, disjoint members on a proven atomic host',async()=>{
+ const {ordinarySupplementOffer,currentAtomicOrdinaryRemainder}=await import('../src/ordinary-exact-recovered-visual.mjs');
+ const section={p:7,units:Array.from({length:10},()=>({}))},unit=section.units[4],row={unit,kind:'atomic-primary',current:()=>true},displayRows=[row],displayPage={page:7,atomicPrimary:true,rows:displayRows};let live=true,hostCurrent=true,readingCurrent=true;
+ const route=currentAtomicOrdinaryRemainder({displayPage,displayRows,atomicStart:{section,units:[unit],current:()=>live},scopedDirect:{ranges:[[0,0,3,3]]},ownerFootprints:[[0,0,4,4]],verifyProtectedOwners:()=>hostCurrent,width:10,height:10});
+ const reading={ordinals:[7,8],requiredWholeReading:true,current:()=>readingCurrent},args={section,placements:[],atomicRemainder:route};
+ assert.ok(ordinarySupplementOffer(reading,args));assert.equal(ordinarySupplementOffer({...reading,ordinals:[4,7]},args),false);assert.equal(ordinarySupplementOffer({...reading,requiredWholeReading:false},args),false);assert.equal(ordinarySupplementOffer(reading,{...args,placements:[{rowId:6,memberOrdinals:[6,8]}]}),false);
+ readingCurrent=false;assert.equal(ordinarySupplementOffer(reading,args),false);readingCurrent=true;live=false;assert.equal(ordinarySupplementOffer(reading,args),false);
+});

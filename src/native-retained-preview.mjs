@@ -2,6 +2,7 @@ import {prepareReviewedSingletonHostRasterContext} from './pdf-native-display-re
 import {prepareRetainedNativeLiteralOmission,retainedBlackSourceInitialRaster} from './native-logical-role-page-omission.mjs';
 import {readRetainedNativeUltraSolvBom} from './supply-labels.mjs';
 import {alignAuthenticatedRetainedPreviewRow,planAuthenticatedNativeRetainedTextOutline} from './pdf-native-chinese-carrier.mjs';
+import {geometryFitSizes} from './geometry-fit-sizes.mjs';
 import {proveNativeLogicalRoleSourceInkRenderScale} from './native-paragraph-physical-runtime.mjs';
 const eq=(a,b,i)=>a[i]===b[i]&&a[i+1]===b[i+1]&&a[i+2]===b[i+2]&&a[i+3]===b[i+3];
 // Closed passive diagnostic only. No raw source/target, geometry or pixels.
@@ -59,25 +60,34 @@ export function noteRetainedNativePreview({layout,overflow,nativeRegion,page,ord
 export function historicalBandSourceRemoval(original,clean,candidate,i){
  return !eq(original,clean,i)&&eq(candidate,clean,i)&&[0,1,2,3].every(k=>clean[i+k]===255);
 }
-// When a historical band overlaps the planned target hull, derive
-// clearance candidates directly from all actual protected band edges.
-// No font/size/weight/advance change or fixed pixel movement ceiling; every
-// candidate must still fit the authenticated native source scope. Actual
-// selected omission, preserved exterior and target ink are checked later.
+// When a historical band overlaps the planned target hull, derive clearance
+// from the actual protected band edges and independently authenticated outline
+// geometry. Keep nominal typography first; if it cannot legally fit, measure
+// smaller complete outlines rather than forcing a fixed scale or dropping text.
+// The original scope, genuine glyph metrics and downstream physical source,
+// protected exterior and complete target ink checks remain mandatory.
 export function alignRetainedPreviewAwayFromBand(row,transform,bands){
- const aligned=alignAuthenticatedRetainedPreviewRow(row,transform);if(!aligned||!Array.isArray(bands)||bands.some(b=>!validPixelBox(b)))return null;
+ if(row?.retainedNativeLiteral!==true||!row?.placement||![row.placement.x,row.placement.y].every(Number.isFinite)||!Number.isFinite(row.placement.size)||row.placement.size<=0||!Array.isArray(row.box)||row.box.length!==4||!row.box.every(Number.isFinite)||row.box[0]>=row.box[2]||row.box[1]>=row.box[3]||!Array.isArray(transform)||transform.length!==6||!transform.every(Number.isFinite)||transform[0]<=0||transform[3]!==-transform[0]||transform[1]!==0||transform[2]!==0||!Array.isArray(bands)||bands.some(b=>!validPixelBox(b)))return null;
  const hull=r=>{const p=planAuthenticatedNativeRetainedTextOutline(r);if(!p)return null;const xs=[],ys=[];for(const v of p.outlines){const a=v.path.match(/[-+]?(?:\d+(?:\.\d*)?|\.\d+)/gu)?.map(Number)??[];for(let i=0;i<a.length;i+=2){xs.push(transform[0]*(v.x+a[i]*v.scale)+transform[4]);ys.push(transform[3]*(v.y-a[i+1]*v.scale)+transform[5]);}}return [Math.floor(Math.min(...xs)),Math.floor(Math.min(...ys)),Math.ceil(Math.max(...xs)),Math.ceil(Math.max(...ys))];};
- const q=hull(aligned),overlap=(a,b)=>a&&Math.min(a[2],b[2])>Math.max(a[0],b[0])&&Math.min(a[3],b[3])>Math.max(a[1],b[1]);if(!q)return null;
- const hits=bands.filter(b=>overlap(q,b));if(!hits.length)return aligned;
- // A nearest unobstructed vertical translation must lie at an edge of
- // a forbidden interval. Consider every horizontally intersecting band,
- // including those not overlapping the initial target, so adjacent bands
- // cannot force an arbitrary retry loop or be stepped over.
- const moves=[...new Set(bands.filter(b=>Math.min(b[2],q[2])>Math.max(b[0],q[0])).flatMap(b=>[b[3]-q[1],b[1]-q[3]]))]
-  .filter(n=>Number.isSafeInteger(n)&&n!==0).sort((a,b)=>Math.abs(a)-Math.abs(b)||a-b);
- for(const move of moves){
-  const candidate={...aligned,placement:{...aligned.placement,y:aligned.placement.y+move/transform[3]}},h=hull(candidate);
-  if(h&&!bands.some(b=>overlap(h,b)))return candidate;
+ const overlap=(a,b)=>a&&Math.min(a[2],b[2])>Math.max(a[0],b[0])&&Math.min(a[3],b[3])>Math.max(a[1],b[1]);
+ // A nearest legal vertical translation lies at a protected edge. Try
+ // each edge, not an arbitrary retry count or guessed displacement.
+ const clear=base=>{
+  const q=hull(base);if(!q)return null;
+  if(!bands.some(b=>overlap(q,b)))return base;
+  const moves=[...new Set(bands.filter(b=>Math.min(b[2],q[2])>Math.max(b[0],q[0])).flatMap(b=>[b[3]-q[1],b[1]-q[3]]))].filter(n=>Number.isSafeInteger(n)&&n!==0).sort((a,b)=>Math.abs(a)-Math.abs(b)||a-b);
+  for(const move of moves){const candidate={...base,placement:{...base.placement,y:base.placement.y+move/transform[3]}},h=hull(candidate);if(h&&!bands.some(b=>overlap(h,b)))return candidate;}
+  return null;
+ };
+ const scale=transform[0],nominal=row.placement.size,[l,b,r,t]=row.box;
+ const extent=[Math.floor(scale*l+transform[4]),Math.floor(transform[3]*t+transform[5]),Math.ceil(scale*r+transform[4]),Math.ceil(transform[3]*b+transform[5])];
+ if(bands.some(q=>extent.every((v,i)=>i<2?v>=q[i]:v<=q[i])))return null;
+ // At sub-device-cell sizes actual target ink proof still decides; no
+ // fixed typography ratio or point minimum is added by this planner.
+ for(const size of geometryFitSizes(nominal,{preferred:Math.min(nominal,1/scale),step:Math.min(.25,.5/scale),absoluteGrid:false,coordinateExtent:Math.max(...row.box.map(Math.abs))})){
+  const candidate={...row,placement:{...row.placement,size}},aligned=alignAuthenticatedRetainedPreviewRow(candidate,transform);
+  const placed=aligned&&clear(aligned);if(placed)return placed;
+  const unsnapped=clear(candidate);if(unsnapped)return unsnapped;
  }
  return null;
 }
@@ -187,6 +197,6 @@ export async function prepareRetainedNativePreview({source,sourceSha,pageNumber,
     ctx.putImageData(new ImageData(merged,w,h),0,0);if(!readEquals(merged)||!live())throw Error("retained-preview-stale");
    }else if(postCommit()!==true||!live())throw Error("retained-preview-prior-check");
   }catch{restore();stage("transaction-rolled-back");return null;}
-  stage("proved");return {boxes,pixels,historicalOwned,alignmentMoves:rows.map((r,i)=>r.placement.y-alignAuthenticatedRetainedPreviewRow(proof.plan.flow.rows[i],viewport.transform).placement.y),source:expectedSource,target,previewOnly:true,current:live};
+  stage("proved");return {boxes,pixels,historicalOwned,alignmentMoves:rows.map((r,i)=>r.placement.y-(alignAuthenticatedRetainedPreviewRow(proof.plan.flow.rows[i],viewport.transform)?.placement.y??proof.plan.flow.rows[i].placement.y)),source:expectedSource,target,previewOnly:true,current:live};
  }catch(e){if(rollbackHard)throw e;return null;}finally{for(const c of canvases)c.width=c.height=1;}
 }

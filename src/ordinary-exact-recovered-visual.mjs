@@ -77,6 +77,11 @@ export function currentAtomicOrdinaryRemainder({displayPage,displayRows,atomicSt
   return Object.freeze({protectedBoxes:Object.freeze(boxes),owns:u=>owned.has(u),current:()=>atomicStart.current()===true&&displayRows.every(r=>r.current()===true),postCommit:verifyProtectedOwners});
  }catch{return null;}
 }
+// Only live complete source groups disjoint from the actual protected atomic
+// owner can be offered. Existing placement of ANY member refuses the group.
+export function ordinarySupplementOffer(reading,{section,placements,atomicRemainder=null}={}){
+ try{return reading?.current()===true&&Array.isArray(reading.ordinals)&&reading.ordinals.length>0&&reading.ordinals.every(i=>Number.isSafeInteger(i)&&section.units[i]&&!placements.some(p=>p.rowId===i||p.memberOrdinals?.includes(i)))&&(!atomicRemainder||atomicRemainder.current()===true&&reading.requiredWholeReading===true&&reading.ordinals.every(i=>!atomicRemainder.owns(section.units[i])));}catch{return false;}
+}
 export async function prepareOrdinaryExactRecoveredVisual({doc,section,page,raw,list,OPS,byUnit,terms,body=null,selectedOrdinals=null,readPlacedTail=null,readPrimary=()=>null,approvedReadings=[],viewport,before,host,createCanvas,annotations=[],protectedBoxes=[],postCommit=()=>true,font='Noto Sans CJK TC',blocked,current,onStage}={}){
  const note=x=>{try{onStage?.(x);}catch{}},hold=x=>{const stage='retained-physical-'+(x.startsWith('source-exterior-pixel-')?'source-exterior':x)+'-held';if(isRetainedPhysicalStage(stage))note(stage);note(x);return null;},held=[],made=[];
  try{

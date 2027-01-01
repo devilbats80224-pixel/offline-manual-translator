@@ -195,9 +195,18 @@ function exactRaisedCelsiusStylePlan(source,target,roles){
  return Object.freeze({baseStyle,styles:Object.freeze([Object.freeze({start,end,...style})])});
  }catch{return null;}
 }
-function exactLocalLiteralRolePlan(source,target,roles){
+export function exactLocalLiteralRolePlan(source,target,roles){
  try{
   if(!roles.length||roles.some(r=>r.italic||typeof r.text!=='string')||normal(roles.map(r=>r.text).join(''))!==normal(source))return null;
+  // RIT's independently accepted complete current source retains the literal
+  // Run button name. Its authored minority role may not bold unrelated text.
+  if(sha(source)==='784b87a4f3e86e83453fbd80a22f7aa0dc28dacb1c1e043bbc345f4824659da7'&&sha(target)==='62daba7b95b1982d858e1763717a3bc1da2abc045929a047010dbab172908399'){
+   const start=source.indexOf('Run'),out=target.indexOf('Run'),prefix=normal(source.slice(0,start)).length;let at=0;
+   if(roles.some(r=>r.ink!=='#000000'||typeof r.bold!=='boolean'))return null;
+   for(const r of roles)for(const c of normal(r.text)){if(r.bold!==(at>=prefix&&at<prefix+3))return null;at++;}
+   if(at!==normal(source).length)return null;
+   const baseStyle=Object.freeze({ink:'#000000',bold:false,italic:false});return Object.freeze({baseStyle,styles:Object.freeze([Object.freeze({start:out,end:out+3,...baseStyle,bold:true})])});
+  }
   const from=source.match(/^(2\.5 HOURS,?)\s/i),to=target.match(/^(2\.5 小時[，,])/u);
   const sku=source.match(/(HT[0-9]+\s*[–-]\s*[A-Z0-9]+ PM KIT)$/u);
   const styled=(base,start,end,role)=>Object.freeze({baseStyle:Object.freeze({ink:base.ink,bold:base.bold,italic:false}),styles:Object.freeze([Object.freeze({start,end,ink:role.ink,bold:role.bold,italic:false})])});
@@ -339,7 +348,9 @@ export async function prepareOrdinaryCompleteSupplementSource({doc,section,body,
   const first=authored?.roles[0];if(!first||authored.roles.length!==chosen.length||authored.roles.some((r,i)=>r.index!==chosen[i])||!authored.current())return null;
   const uniform=authored.roles.every(r=>r.ink===first.ink&&r.bold===first.bold&&r.italic===first.italic);
   const rolePlan=local?(localProof?.qaSource?exactRaisedCelsiusStylePlan(whole,target,authored.roles):null)??exactLocalLiteralRolePlan(whole,target,authored.roles):null;
-  const flexible=local&&!uniform?readOrdinaryFlexibleAuthoredSpans({source:whole,target,roleProof:authored}):null;
+  const runLiteral=sha(whole)==='784b87a4f3e86e83453fbd80a22f7aa0dc28dacb1c1e043bbc345f4824659da7';
+  if(runLiteral&&!uniform&&!rolePlan)return null;
+  const flexible=local&&!uniform&&!runLiteral?readOrdinaryFlexibleAuthoredSpans({source:whole,target,roleProof:authored}):null;
   const flexiblePlan=flexible?.current()&&Array.isArray(flexible.spans)?Object.freeze({baseStyle:flexible.baseStyle,styles:flexible.spans}):null;
   const stylePlan=uniform?Object.freeze({baseStyle:Object.freeze({ink:first.ink,bold:first.bold,italic:first.italic}),styles:Object.freeze([])}):local?(exactLocalHeadingStylePlan(whole,target,authored.roles)??exactLocalNumberedAssemblyHeadingStylePlan(whole,target,authored.roles,rows.some(r=>r.fiLigature))??rolePlan??flexiblePlan):null;
   if(!stylePlan||!authored.current()){return null;}

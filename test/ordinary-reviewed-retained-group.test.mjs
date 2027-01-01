@@ -129,3 +129,25 @@ test('Fo30 actual detached caption continuations use complete original approved 
   if(page===4){const terminal=find([13,14]);assert.ok(terminal?.current());body.lines.push('another caption');body.result.push('其他圖說');section.units.push({orig:'another caption',text:'another caption'});assert.equal(terminal.current(),false);assert.equal(find([13,14]),undefined);}
  }
 });
+
+test('RIT exact Run action and native continuation require one accepted whole reading',()=>{
+ const p=packs.find(x=>x.id==='rit-asml'),page=7,raw=p.body[page-1],section={p:page,units:raw.lines.map(orig=>({orig,text:orig}))},doc={fileDigest:p.rawSHA,sections:Array.from({length:p.pages},(_,i)=>i+1===page?section:{p:i+1})},body={...raw,result:raw.result.slice(),unresolved:raw.unresolved?.slice()??raw.lines.map(()=>false)},terms=parseGlossary(glossarySeed),args={doc,section,body,terms,current:()=>true};
+ const find=(a=args)=>readOrdinaryReviewedRetainedGroupClaims(a).find(g=>g.ordinals.join()==='7,8');
+ const g=find();assert.ok(g?.current());assert.equal(g.targetLines[0],'6.4.10 Run（執行）按鈕會啟動批次。晶圓將自動裝載、對準、曝光及卸載。');assert.equal(g.requiredWholeReading,true);assert.equal(g.paintAuthority,false);assert.equal(g.saveAuthority,false);
+ assert.equal(find({...args,blocked:u=>u===section.units[8]}),undefined);body.result[8]='使用者校正';assert.equal(g.current(),false);assert.equal(find(),undefined);
+});
+
+test('RIT exact current archive projection retains the complete native reading without accepting caller blank continuation',async()=>{
+ const {readRecoveredReviewedPreviewPage}=await import('../src/recovered-reviewed-preview.mjs');
+ const {readOrdinaryArchiveProjectedGroups,cloneCurrentOrdinaryArchiveProjection}=await import('../src/ordinary-archive-body.mjs');
+ const p=packs.find(x=>x.id==='rit-asml'),page=7,archive=readRecoveredReviewedPreviewPage(p,page),body=cloneCurrentOrdinaryArchiveProjection(archive.body),section={p:page,units:body.lines.map(orig=>({orig,text:orig}))},doc={fileDigest:p.rawSHA,sections:Array.from({length:p.pages},(_,i)=>i+1===page?section:{p:i+1})},terms=parseGlossary(glossarySeed),args={doc,section,body,terms,current:()=>true},find=a=>readOrdinaryReviewedRetainedGroupClaims(a).find(g=>g.ordinals.join()==='7,8');
+ assert.ok(readOrdinaryArchiveProjectedGroups(body)?.find(g=>g.ordinals.join()==='7,8'));const g=find(args);assert.ok(g?.current());assert.equal(g.priorTargets[1],'');assert.equal(g.targetLines[0],body.result[7]);
+ assert.equal(find({...args,body:structuredClone(body)}),undefined);body.result[7]+='變更';assert.equal(g.current(),false);
+});
+
+test('RIT literal Run emphasis only maps actual exact minority source role to literal target',async()=>{
+ const {exactLocalLiteralRolePlan}=await import('../src/ordinary-complete-supplement-source.mjs');
+ const p=packs.find(x=>x.id==='rit-asml'),source=p.body[6].lines.slice(7,9).join(' '),target='6.4.10 Run（執行）按鈕會啟動批次。晶圓將自動裝載、對準、曝光及卸載。',a=source.indexOf('Run'),role=(text,bold=false)=>({text,bold,italic:false,ink:'#000000'}),roles=[role(source.slice(0,a)),role('Run',true),role(source.slice(a+3))];
+ const plan=exactLocalLiteralRolePlan(source,target,roles);assert.equal(plan.styles.length,1);assert.equal(target.slice(plan.styles[0].start,plan.styles[0].end),'Run');assert.equal(plan.styles[0].bold,true);
+ assert.equal(exactLocalLiteralRolePlan(source,target,[role(source,true)]),null);assert.equal(exactLocalLiteralRolePlan(source,target.replace('Run','Stop'),roles),null);assert.equal(exactLocalLiteralRolePlan(source,target,[roles[0],{...roles[1],ink:'#ff0000'},roles[2]]),null);assert.equal(exactLocalLiteralRolePlan(source,target,[roles[0],{...roles[1],text:'Stop'},roles[2]]),null);
+});
