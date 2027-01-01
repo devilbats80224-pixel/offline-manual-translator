@@ -180,18 +180,26 @@ export function projectKnownAdjacentWordmarkReading({doc,page,bytes,section,curr
  try{
   const legacy=reconcileLegacyWordmarkScene({doc,page,bytes,section,current});if(legacy)return legacy;
   if(!current?.()||!Array.isArray(section?.lines)||!Array.isArray(section.result)||!Array.isArray(section.unresolved)||section.labelBoxes?.length||section.imageAnchor||section.publicImageOcrObservations?.length)return section;
-  const prior=readBundledEmbeddedImageDraftPage({doc,page,bytes,current,allowUnmatched:true}),r=lookup(doc?.fileDigest,page),named=doc?.namedRasterOwnersAt?.(page),raster=doc?.rasterAt?.(page);
+  const prior=readBundledEmbeddedImageDraftPage({doc,page,bytes,current,allowUnmatched:true}),r=lookup(doc?.fileDigest,page),upright=doc?.namedRasterOwnersAt?.(page),raster=doc?.rasterAt?.(page);
+  // Production stores source-rotated image XObjects separately from the
+  // upright roster, with the actual authored affine matrix (not anchor).
+  // Derive the raw PDF rectangle, checking the exact catalogue matrix and
+  // source owner identity below; a fabricated upright surrogate cannot
+  // substitute for an actual orthogonal source operator.
+  const rotated=r?.rotation!==0,orthogonal=rotated?doc?.orthogonalRasterOwnersAt?.(page):null;
+  const named=rotated&&Array.isArray(orthogonal)&&Array.isArray(upright)?[...upright,...orthogonal.flatMap(o=>{const m=o?.matrix;if(!Array.isArray(m)||m.length!==6||!m.every(Number.isFinite)||Math.abs(m[0])>=1e-7||Math.abs(m[3])>=1e-7)return [];const [a,b,c,d,e,f]=m,x=[e,e+a,e+c,e+a+c],y=[f,f+b,f+d,f+b+d];return [{...o,anchor:[Math.min(...x),Math.min(...y),Math.max(...x),Math.max(...y)],orthogonal:true}];})]:upright;
+  const namedCurrent=()=>doc.namedRasterOwnersAt?.(page)===upright&&(!rotated||doc.orthogonalRasterOwnersAt?.(page)===orthogonal);
   // The known source owner and its exact raw PDF rectangle are invariant
   // under orthogonal display rotation. readBundledEmbeddedImageDraftPage
   // already binds the current page rotation to the catalogue; do not
   // split a verified three-band wordmark merely because the page turns.
   // The physical painter and residual source review still decide placement.
-  if(!prior?.current()||!r||!Array.isArray(named)||!Array.isArray(raster)||![0,90,180,270].includes(r.rotation))return section;
-  if(r.additionalWordmarkSource)return section.publicImageSourceReadings?.length?section:projectAdditionalReviewedWordmark({doc,page,bytes,section,current,r,prior,named,raster})??section;
+  if(!prior?.current()||!r||!Array.isArray(named)||!Array.isArray(raster)||![0,90,180,270].includes(r.rotation)||rotated&&!Array.isArray(orthogonal))return section;
+  if(r.additionalWordmarkSource)return rotated||section.publicImageSourceReadings?.length?section:projectAdditionalReviewedWordmark({doc,page,bytes,section,current,r,prior,named,raster})??section;
   const logos=r.sourceOwners.filter(o=>knownLogoOwners.has(o.key));
   if(logos.length!==1)return section;
   const owner=logos[0],size=owner.key.match(/^rgba:(\d+)x(\d+):/u);
-  if(!size||raster.filter(b=>sameBox(b,owner.box)).length!==1||named.filter(q=>q.operatorIndex===owner.operatorIndex&&q.width===Number(size[1])&&q.height===Number(size[2])&&sameBox(q.anchor,owner.box)).length!==1)return section;
+  if(!size||raster.filter(b=>sameBox(b,owner.box)).length!==1||named.filter(q=>q.operatorIndex===owner.operatorIndex&&q.width===Number(size[1])&&q.height===Number(size[2])&&sameBox(q.anchor,owner.box)&&(!rotated||q.orthogonal===true&&Array.isArray(owner.matrix)&&owner.matrix.length===6&&q.matrix.every((v,i)=>Math.abs(v-owner.matrix[i])<=1e-7))).length!==1)return section;
   const quartet=['Foamtec','International','Wilshire Contamination Control Division','cleaning critical surfaces'];
   const at=section.lines.findIndex((s,i)=>quartet.every((x,k)=>section.lines[i+k]===x));
   if(at<0||quartet.some(s=>section.lines.filter(x=>x===s).length!==1)||r.section.lines.length!==section.lines.length||r.section.lines.some((s,i)=>s!==section.lines[i])||section.result.length!==section.lines.length||section.unresolved.length!==section.lines.length||quartet.some((_,k)=>section.unresolved[at+k]!==false||r.section.unresolved[at+k]!==false||section.result[at+k]!==r.section.result[at+k]))return section;
@@ -213,7 +221,7 @@ export function projectKnownAdjacentWordmarkReading({doc,page,bytes,section,curr
    const a=c.anchor,b=owner.box;if(Math.min(a[2],b[2])>Math.max(a[0],b[0])&&Math.min(a[3],b[3])>Math.max(a[1],b[1]))return section;
    seen.add(i);
   }
-  if(!prior.current()||doc.namedRasterOwnersAt?.(page)!==named||doc.rasterAt?.(page)!==raster)return section;
+  if(!prior.current()||!namedCurrent()||doc.rasterAt?.(page)!==raster)return section;
   const replace=(a,b)=>[...a.slice(0,at),...b,...a.slice(at+4)],lines=replace(section.lines,adjacentWordmarkRows.map(x=>x.source)),result=replace(section.result,adjacentWordmarkRows.map(x=>x.translation)),unresolved=replace(section.unresolved,[false,false,false]);
   const imageReview=section.imageReview?{...section.imageReview,labels:lines.length,unplaced:Math.min(lines.length,(section.imageReview.unplaced??0)+1)}:section.imageReview;
   const projected={...section,lines,result,unresolved,imageReview};

@@ -97,15 +97,16 @@ test('three more independently observed source packages reuse exact existing and
  }
 });
 
+function rotateFixture(page){const req=fixture('foamtec-04',page),p=catalogue.pages.find(x=>x.id==='foamtec-04'&&x.page===page);const orthogonal=p.sourceOwners.map((o,i)=>({operatorIndex:o.operatorIndex,width:req.named[i].width,height:req.named[i].height,matrix:o.matrix.slice(),name:'img'+i})),upright=[];req.doc.namedRasterOwnersAt=()=>upright;req.doc.orthogonalRasterOwnersAt=()=>orthogonal;return {...req,orthogonal};}
 test('actual orthogonal Fo04 retained wordmark projects exact four split OCR rows as one independently verified three-band source, without granting page or paint authority',()=>{
  for(const page of [1,6,11]){
-  const req=fixture('foamtec-04',page),old=structuredClone(req.section);assert.equal(req.doc.sections[page-1].view.rotation,90);
+  const req=rotateFixture(page),old=structuredClone(req.section);assert.equal(req.doc.sections[page-1].view.rotation,90);
   const got=reading.projectKnownAdjacentWordmarkReading(req);
   assert.deepEqual(got.lines,['Foamtec International','Wilshire Contamination Control Division','cleaning critical surfaces']);
   assert.deepEqual(got.result,['豐美國際','Wilshire 污染管制部','清潔關鍵表面']);
   assert.deepEqual(got.unresolved,[false,false,false]);assert.equal(got.imageReview.graphicSourceUnknown,1);assert.equal(got.imageReview.labels,3);assert.equal(got.imageReview.unplaced,3);assert.deepEqual(req.section,old);
-  for(const mutate of [v=>v.doc.sections[page-1].view.rotation=0,v=>v.current=()=>false,v=>v.section.result[0]='自訂詞',v=>v.section.unresolved[1]=true,v=>v.named.find(x=>x.width===293&&x.height===144).anchor[0]++,v=>v.raster.push(v.raster.find((b,i)=>v.named[i].width===293).slice())]){
-   const bad=fixture('foamtec-04',page);mutate(bad);assert.equal(reading.projectKnownAdjacentWordmarkReading(bad),bad.section);
+  for(const mutate of [v=>v.doc.sections[page-1].view.rotation=0,v=>v.current=()=>false,v=>v.section.result[0]='自訂詞',v=>v.section.unresolved[1]=true,v=>v.orthogonal.find(x=>x.width===293&&x.height===144).matrix[4]++,v=>v.raster.push(v.raster.find((b,i)=>v.named[i].width===293).slice())]){
+   const bad=rotateFixture(page);mutate(bad);assert.equal(reading.projectKnownAdjacentWordmarkReading(bad),bad.section);
   }
  }
 });
@@ -113,5 +114,23 @@ test('actual orthogonal Fo04 retained wordmark projects exact four split OCR row
 test('manual fresh bundled source and lazy source share one exact graphic projection before image storage',async()=>{
  const {readFile}=await import('node:fs/promises');const app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8');const i=app.indexOf('if(data.savedSection){'),j=app.indexOf('let publicImageToken',i),branch=app.slice(i,j);
  assert.equal(typeof reading.projectCanonicalBundledImageSource,'function');assert.match(branch,/data\.bundledSourceReading\?\.current\(\).*?projectCanonicalBundledImageSource\(/su);assert.match(branch,/store\(index,projected,/u);
- const req=fixture('foamtec-04',1),got=reading.projectCanonicalBundledImageSource(req);assert.equal(got.lines[0],'Foamtec International');assert.equal(got.imageReview.graphicSourceUnknown,1);const bad={...req,current:()=>false};assert.equal(reading.projectCanonicalBundledImageSource(bad),req.section);
+ const req=rotateFixture(1),got=reading.projectCanonicalBundledImageSource(req);assert.equal(got.lines[0],'Foamtec International');assert.equal(got.imageReview.graphicSourceUnknown,1);const bad={...req,current:()=>false};assert.equal(reading.projectCanonicalBundledImageSource(bad),req.section);
+});
+
+test('actual Fo04 rotated artwork uses orthogonal native roster matrix, not nonexistent upright anchor',()=>{
+ for(const page of [1,6,11]){
+  const req=fixture('foamtec-04',page),p=catalogue.pages.find(x=>x.id==='foamtec-04'&&x.page===page),orthogonal=p.sourceOwners.map((o,i)=>({operatorIndex:o.operatorIndex,width:req.named[i].width,height:req.named[i].height,matrix:o.matrix.slice(),name:'img'+i}));
+  const upright=[];req.doc.namedRasterOwnersAt=()=>upright;req.doc.orthogonalRasterOwnersAt=()=>orthogonal;
+  const got=reading.projectCanonicalBundledImageSource(req);assert.equal(got.lines[0],'Foamtec International');assert.equal(got.result[0],'豐美國際');assert.equal(got.imageReview.graphicSourceUnknown,1);
+  const logo=orthogonal.find(o=>o.width===293&&o.height===144);logo.matrix[4]+=.1;assert.equal(reading.projectCanonicalBundledImageSource(req),req.section);logo.matrix[4]-=.1;
+  orthogonal.push({...logo,matrix:logo.matrix.slice()});assert.equal(reading.projectCanonicalBundledImageSource(req),req.section);
+ }
+});
+
+// Focused exact source-only fixture, no PDF rasterization/OCR. Existing CI
+// canonical local fixture can supply the same owned PDF path.
+test('real Fo04 original PDF.js orthogonal named owner roster admits only the exact current logo',async()=>{
+ const file=process.env.FO04_ORIGINAL_SOURCE??(process.env.ORDINARY_CURRENT_FOOTER_FIXTURES?process.env.ORDINARY_CURRENT_FOOTER_FIXTURES+'/foamtec-04.pdf':null);if(!file)return;
+ const {readFile}=await import('node:fs/promises'),{createHash}=await import('node:crypto'),{getDocument,OPS,VerbosityLevel}=await import('pdfjs-dist/legacy/build/pdf.mjs'),{rasterBounds}=await import('../src/pdf-image-bounds.mjs');const bytes=await readFile(file),task=getDocument({data:new Uint8Array(bytes),disableFontFace:true,useSystemFonts:false,verbosity:VerbosityLevel.ERRORS});
+ try{const pdf=await task.promise;for(const page of [1,6,11]){const req=fixture('foamtec-04',page);assert.equal(createHash('sha256').update(bytes).digest('hex'),req.doc.fileDigest);const source=await pdf.getPage(page),upright=[],orthogonal=[];assert.equal(source.rotate,90);const raster=rasterBounds(await source.getOperatorList(),OPS,{onUprightNamed:o=>upright.push(o),onOrthogonalNamed:o=>{if(Math.abs(o.matrix[0])<1e-7&&Math.abs(o.matrix[3])<1e-7)orthogonal.push(o);}});req.doc.rasterAt=()=>raster;req.doc.namedRasterOwnersAt=()=>upright;req.doc.orthogonalRasterOwnersAt=()=>orthogonal;assert.ok(orthogonal.some(o=>o.width===293&&o.height===144));assert.ok(!upright.some(o=>o.width===293&&o.height===144));const result=reading.projectCanonicalBundledImageSource(req);assert.equal(result.lines[0],'Foamtec International');assert.equal(result.result[0],'豐美國際');assert.equal(result.imageReview.graphicSourceUnknown,1);source.cleanup();}}finally{await task.destroy();}
 });
