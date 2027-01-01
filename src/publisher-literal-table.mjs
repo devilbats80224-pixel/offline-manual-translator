@@ -46,6 +46,11 @@ export function readPublisherLiteralTable(source,lines){
  // Exact printed chamber identity cells: the value between the unique
  // chamber/residue/components field labels is a manufacturer/model name,
  // not an instruction. Do not exempt any other bare acronym or model prose.
+ // Original manufacturer/model identity in its independently printed
+ // Tool field; this trademarked name is not CVD instruction prose.
+ if(t==='*AMAT PRODUCER® CVD'&&positions.length===1&&rows.filter(x=>x==='Tool:').length===1&&rows.includes('AMAT Producer® SE RPS Unit')&&rows.includes('*Producer® is a registered trademark of Applied Materials, Inc.')&&rows.includes('REMOTE PLASMA SOURCE (RPS) CLEANING')){
+  const i=positions[0];if(rows[i-1]==='Tool:'&&rows[i+1]==='Surface Build-up:'&&rows[i+2]==='FLIM PARTICLE RESIDUES'&&rows[i+3]==='Tool Parts:'&&rows[i+4]==='REMOTE PLASMA SOURCE (RPS)')return source;
+ }
  const chamber='Vacuum Chamber:',residue='Vacuum Chamber Process Residue:',components='Vacuum Chamber Components:';
  if(['AMAT','AMAT WxP'].includes(source)&&positions.length===1&&[chamber,residue,components].every(v=>rows.filter(x=>x===v).length===1)){
   const i=positions[0];if(rows[i-1]===chamber&&rows[i+1]===residue&&rows[i+2]?.trim()&&rows[i+3]===components&&rows[i+4]?.trim())return source;

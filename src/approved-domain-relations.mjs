@@ -14,7 +14,7 @@ import {readPublisherVatMaintenance} from './publisher-vat-maintenance-relations
 import {readPublisherLithographySafety} from './publisher-lithography-safety-relations.mjs';
 import {readPublisherCrossPage} from './publisher-cross-page-relations.mjs';
 import {readPublisherAbrasiveOperations} from './publisher-abrasive-operation-relations.mjs';
-import {readPublisherLiteralTable} from './publisher-literal-table.mjs';
+import {readPublisherLiteralTable,readPublisherRangeResolutionLiteral} from './publisher-literal-table.mjs';
 import {readPublisherProfilometerUi,readCurrentProfilometerDefaultRecipeReference} from './publisher-profilometer-ui-relations.mjs';
 import {readPublisherCleanroomPractice} from './publisher-cleanroom-practice-relations.mjs';
 import {readPublisherEquipmentUiRelation,readPublisherClosedMaintenanceProcedure} from './publisher-equipment-ui-relations.mjs';
@@ -121,6 +121,10 @@ export function readApprovedDomainRelation(source,lines,context={}){
  if(home)return context.documentScope==='fab:amat-p5000-chamber-a-teos'?home:null;
  const crossPage=readPublisherCrossPage(source,lines,context);if(crossPage!==null)return crossPage;
  const literalTable=readPublisherLiteralTable(source,lines);if(literalTable!==null)return literalTable;
+ if(context.nativeSectionRef?.units===context.nativePageUnits&&context.nativeSectionRef?.p===context.sourcePage&&Array.isArray(lines)&&lines.length===context.nativePageUnits?.length&&context.nativePageUnits.every((u,i)=>u.orig===lines[i]&&u.text===u.orig)){
+  const ordinal=Number.isSafeInteger(context.sourceOrdinal)?context.sourceOrdinal:lines.filter(x=>x===source).length===1?lines.indexOf(source):-1;
+  const range=readPublisherRangeResolutionLiteral(source,context.nativePageUnits,ordinal);if(range!==null)return range;
+ }
  const transferDescription=verifiedWaferCassetteDescription(source,lines);
  if(transferDescription!==null)return transferDescription;
  const t=norm(source),ctx=rowContext(t,lines);

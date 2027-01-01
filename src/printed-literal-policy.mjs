@@ -124,6 +124,7 @@ export function printedLiteralPolicy(source,{maintenanceContext=false,nativePage
  // operation, source proof, or permission to learn a translation.
  if(!role&&/^[A-Z]{2,8}-[0-9]{3,}(?:-[A-Z0-9]+){0,2}$/u.test(t)&&printedEngineeringLiteralRanges(t).length===0)role='standalone-structured-identifier';
  if(!role&&pureNumber.test(t))role='printed-number';
+ if(!role&&nativeSectionRef?.units===nativePageUnits&&nativeSectionRef?.p===sourcePage&&Array.isArray(nativePageLines)&&nativePageLines.length===nativePageUnits?.length&&nativePageUnits.every((u,i)=>u.orig===nativePageLines[i]&&u.text===u.orig)&&readPublisherRangeResolutionLiteral(source,nativePageUnits,sourceOrdinal)===source)role='verified-native-range-resolution-literal';
  if(!role&&Array.isArray(nativePageLines)&&readPublisherLiteralTable(source,nativePageLines)===source)role='verified-table-role';
  if(!role&&isStandalonePrintedNotation(source)){
   if(/^HT\d{3,}[A-Z0-9]*(?:-[A-Z0-9]+){0,3}$/iu.test(t)){role='part-number-form';approved=false;}
