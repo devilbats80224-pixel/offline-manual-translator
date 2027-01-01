@@ -12,3 +12,19 @@ test('Fo10 corrected cover binds every native owner and all actual graphic place
  for(let y=0;y<q.height;y++)for(let x=0;x<q.width;x++){const i=(y*q.width+x)*4;if([0,1,2,3].some(n=>rgba[0][i+n]!==rgba[1][i+n])){changed++;assert(regions.some(b=>inside(x,y,b)));assert(!p.protected.some(o=>inside(x,y,o.pixelBox)));}}
  assert.equal(changed,p.changedPixels);
 });
+
+test('Fo10 tiled cover and already authenticated supplier correction are distinct current source page variants',async()=>{
+ const {exactAuthoredTailPages,hasExactAuthoredTailVariant,readExactAuthoredTailVariant}=await import('../src/exact-authored-tail-variant.mjs');
+ const {readRetainedSearchablePage}=await import('../src/retained-searchable-archive.mjs');
+ const {readEarlyBundledDraft,readBundledCompletedVisualFrame}=await import('../src/reviewed-results-pack.mjs');
+ assert.deepEqual(exactAuthoredTailPages(pack.rawSHA),[1,6]);
+ assert.equal(hasExactAuthoredTailVariant(pack.rawSHA,1),true);assert.equal(hasExactAuthoredTailVariant(pack.rawSHA,6),true);assert.equal(hasExactAuthoredTailVariant(pack.rawSHA,2),false);
+ const cover=readExactAuthoredTailVariant(pack,1),supplier=readExactAuthoredTailVariant(pack,6);assert.ok(cover&&supplier,'both exact current source variants');
+ assert.equal(cover.page,1);assert.equal(supplier.page,6);assert.equal(cover.body.lines.length,28);assert.match(supplier.body.lines[5],/HT5790S MiraWIPES®/u);assert.match(supplier.body.result[5],/HT5790S MiraWIPES®/u);
+ for(const page of [1,6]){assert.equal(readExactAuthoredTailVariant({...pack,rawBytes:1},page),null);const bad=structuredClone(pack);bad.body[page-1].lines[0]+=' altered';assert.equal(readExactAuthoredTailVariant(bad,page),null);}
+ assert.equal(readExactAuthoredTailVariant(pack,2),null);assert.equal(readFo10TiledCoverVariant(pack,6),null);
+ const retained=readRetainedSearchablePage(pack,6);assert.ok(retained?.effectiveSourceVariant);
+ const prior=readEarlyBundledDraft({sha:pack.rawSHA,bytes:pack.rawBytes,recipe:pack.recipe});
+ for(const i of [1,6]){assert.ok(prior.completedFramePages.includes(i));const f=await readBundledCompletedVisualFrame(prior,i,{current:()=>true});assert.ok(f?.current());assert.equal(f.saveAuthority,false);assert.equal(f.paintAuthority,false);}
+ assert.equal(H((await readBundledCompletedVisualFrame(prior,6,{current:()=>true})).after),retained.record.afterSHA);
+});

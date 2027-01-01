@@ -28,7 +28,7 @@ const pins=[
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b),digest=a=>sha(JSON.stringify(a));
 const allPins=[...pins,...temperaturePins,...supplierPins,clockPin,outlinePin,...ritOutlinePins];
 const selected=(edition,page)=>allPins.find(p=>p.edition===edition&&(page===undefined||p.page===page));
-export const exactAuthoredTailPages=edition=>(edition===layoutMarkerEdition||edition===fo10TiledCoverEdition)?[1]:allPins.filter(p=>p.edition===edition).map(p=>p.page);
+export const exactAuthoredTailPages=edition=>Array.from(new Set([...(edition===layoutMarkerEdition||edition===fo10TiledCoverEdition?[1]:[]),...allPins.filter(p=>p.edition===edition).map(p=>p.page)]));
 export function hasExactAuthoredTailVariant(edition,page){return (edition===layoutMarkerEdition||edition===fo10TiledCoverEdition)&&page===1||!!selected(edition,page);}
 // A verified same-cardinality source correction can retain other archived
 // reading groups. The caller still checks each original member's source and
@@ -41,8 +41,8 @@ export function matchesExactTailUnchangedReadingPage(edition,page,oldSHA,sources
 // match. Copy old boxes unchanged and append exactly the authored new line.
 export function readExactAuthoredTailVariant(pack,page){
  try{
-  if(pack?.rawSHA===fo10TiledCoverEdition)return readFo10TiledCoverVariant(pack,page);
-  if(pack?.rawSHA===layoutMarkerEdition)return readAuthoredLayoutMarkerVariant(pack,page);
+  if(pack?.rawSHA===fo10TiledCoverEdition&&page===1)return readFo10TiledCoverVariant(pack,page);
+  if(pack?.rawSHA===layoutMarkerEdition&&page===1)return readAuthoredLayoutMarkerVariant(pack,page);
   const p=selected(pack?.rawSHA,page);if(!p||pack.edition!==p.identity||pack.rawBytes!==p.bytes||pack.pages!==p.count||pack.nativeSkeletonSHA!==p.oldSkeleton||pack.paintAuthority!==false||pack.automaticStore!==false)return null;
   const old=pack.nativeSkeleton?.[p.page-1],body=pack.body?.[p.page-1];
   if(p.schema==='exact-authored-outline-source-v1')return effectiveOutlineVariant(p,old,body);
