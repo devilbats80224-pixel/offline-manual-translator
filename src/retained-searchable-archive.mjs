@@ -1,3 +1,4 @@
+import {readExactFo13OriginalGraphicPage} from './fo13-exact-original-graphic-archive.mjs';
 import visibleOutlineRebinds from './retained-visible-outline-prefix-rebind.json' with {type:'json'};
 import exactOutlinePin from './exact-authored-outline-source-pin.json' with {type:'json'};
 import zeroRasterReview from './current-zero-raster-vector-reading.json' with {type:'json'};
@@ -229,6 +230,7 @@ function readSourceDerivedPage(pack,p,q){
 function readHistoricalRetainedSearchablePage(pack,page){
  try{
   const accepted=readRetainedAcceptedCallbackPage(pack,page);if(accepted)return accepted;
+  const mixed=readExactFo13OriginalGraphicPage(pack,page);if(mixed)return mixed;
   const p=receipt.find(p=>p.edition===pack?.rawSHA),q=p?.pages.find(q=>q.page===page);
   if(q&&p.schema==='exact-retained-source-derived-searchable-archive-v1')return readSourceDerivedPage(pack,p,q);
   if(!q||pack.rawBytes!==p.rawBytes||!matchesRetainedArchiveRecipe(pack,p)||pack.captureSHA!==p.sourceCaptureSHA||pack.nativeSkeletonSHA!==p.nativeSkeletonSHA||pack.pages!==p.pages.length||pack.paintAuthority!==false||pack.automaticStore!==false)return null;
