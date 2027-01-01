@@ -6,13 +6,32 @@
 import {planAdaptivePdfParagraph} from './pdf-paragraph-reflow.mjs';
 const finite=Number.isFinite;
 const rect=q=>Array.isArray(q)&&q.length===4&&q.every(finite)&&q[0]<q[2]&&q[1]<q[3];
-const white=(a,k)=>a[k]===255&&a[k+1]===255&&a[k+2]===255&&a[k+3]===255;
+const samePixel=(a,b,k)=>a[k]===b[k]&&a[k+1]===b[k+1]&&a[k+2]===b[k+2]&&a[k+3]===b[k+3];
+const colorAt=(a,k)=>a[k]*65536+a[k+1]*256+a[k+2];
+const backgroundAt=(a,k,rgb)=>a[k+3]===255&&colorAt(a,k)===rgb;
+// A candidate authored field must be the unique common opaque backdrop in
+// every current selected support. This is not authority by itself; actual
+// original, omitted source, cleared host, and foreign protection are checked
+// per target cell below. Textured or inconsistent fields keep white vacancy.
+function commonSourceBackdrop(a,b,w,h,supports,blocked=()=>false){
+ let common=null;
+ for(const q of supports){
+  const colors=new Map();
+  for(let y=Math.max(0,Math.ceil(q[1]));y<Math.min(h,Math.floor(q[3]));y++)for(let x=Math.max(0,Math.ceil(q[0]));x<Math.min(w,Math.floor(q[2]));x++){
+   const k=(y*w+x)*4;if(blocked(x,y)||a[k+3]!==255||!samePixel(a,b,k))continue;
+   const rgb=colorAt(a,k);colors.set(rgb,(colors.get(rgb)||0)+1);
+  }
+  let color=null,max=0,tie=false;for(const [rgb,count] of colors)if(count>max){color=rgb;max=count;tie=false;}else if(count===max)tie=true;
+  if(color===null||tie||common!==null&&common!==color)return 16777215;common=color;
+ }
+ return common??16777215;
+}
 const physical=(q,viewport)=>{const a=viewport.convertToViewportPoint(q[0],q[3]),b=viewport.convertToViewportPoint(q[2],q[1]);return [Math.floor(a[0]),Math.floor(a[1]),Math.ceil(b[0]),Math.ceil(b[1])];};
 const toPDF=(q,viewport)=>{const a=viewport.convertToPdfPoint(q[0],q[3]),b=viewport.convertToPdfPoint(q[2],q[1]);return [a[0],a[1],b[0],b[1]];};
 // Expand into a contiguous vacant strip only; never move starting anchor
 // to another paragraph/column or past an original mark, picture, or prior
 // committed text. Reads existing original/host pixels once per strip.
-export function ordinaryLocalVacantArea({area,sourceScopes,viewport,before,host,foreign=[],nominalSize}={}){
+export function ordinaryLocalVacantArea({area,sourceScopes,viewport,before,host,foreign=[],nominalSize,allowAuthoredColorVacancy=false}={}){
  try{
   if(!rect(area)||!sourceScopes?.length||!sourceScopes.every(rect)||!before?.getContext||!host?.getImageData||!finite(nominalSize)||nominalSize<=0)return area;
   const [L,T,R,B]=physical(area,viewport),[sl,st,sr,sb]=[
@@ -23,12 +42,21 @@ export function ordinaryLocalVacantArea({area,sourceScopes,viewport,before,host,
   const protectedPixels=foreign.filter(rect).map(q=>physical(q,viewport)),protectedAt=(x,y)=>protectedPixels.some(q=>x>=q[0]&&x<q[2]&&y>=q[1]&&y<q[3]);
   // Stop at the actual next painted/protected edge, not a fraction of the
   // source English width. A bounded pixel allocation governs resource use.
+  // For staggered color fields a crop may include several distinct rows;
+  // a strip only needs measured matching pixels to extend the *crop*.
+  // The actual target mask below still checks every pixel and hard owner.
   const rEdge=Math.min(W-1,L+Math.floor(180000/(B-T)));
+  let backdrop=16777215;
+  if(allowAuthoredColorVacancy&&sr>sl&&sb>st&&sl>=L&&st>=T&&sr<=R&&sb<=B){
+   const sw=sr-sl,sh=sb-st,a=original.getImageData(sl,st,sw,sh).data,b=host.getImageData(sl,st,sw,sh).data;
+   backdrop=commonSourceBackdrop(a,b,sw,sh,sourceScopes.map(q=>{const r=physical(q,viewport);return [r[0]-sl,r[1]-st,r[2]-sl,r[3]-st];}), (x,y)=>protectedAt(x+sl,y+st));
+  }
+  const openPixel=(a,b,k)=>backgroundAt(a,k,backdrop)&&backgroundAt(b,k,backdrop);
   let right=R,bottom=B;
   if(sr<rEdge){
    const l=Math.max(L,sr),t=Math.max(T,st),w=rEdge-l,h=Math.min(B,sb)-t,a=original.getImageData(l,t,w,h).data,b=host.getImageData(l,t,w,h).data;
    for(let x=0;x<w;x++){
-    let open=true;for(let y=0;y<h;y++){const k=(y*w+x)*4;if(protectedAt(l+x,t+y)||!white(a,k)||!white(b,k)){open=false;break;}}
+    let open=backdrop===16777215;for(let y=0;y<h;y++){const k=(y*w+x)*4,one=!protectedAt(l+x,t+y)&&openPixel(a,b,k);if(backdrop===16777215?!one:one){open=backdrop!==16777215;break;}}
     if(!open)break;right=Math.max(right,l+x+1);
    }
   }
@@ -36,7 +64,7 @@ export function ordinaryLocalVacantArea({area,sourceScopes,viewport,before,host,
   if(sb<bEdge){
    const t=Math.max(T,sb),w=right-L,h=bEdge-t,a=original.getImageData(L,t,w,h).data,b=host.getImageData(L,t,w,h).data;
    for(let y=0;y<h;y++){
-    let open=true;for(let x=0;x<w;x++){const k=(y*w+x)*4;if(protectedAt(L+x,t+y)||!white(a,k)||!white(b,k)){open=false;break;}}
+    let open=backdrop===16777215;for(let x=0;x<w;x++){const k=(y*w+x)*4,one=!protectedAt(L+x,t+y)&&openPixel(a,b,k);if(backdrop===16777215?!one:one){open=backdrop!==16777215;break;}}
     if(!open)break;bottom=Math.max(bottom,t+y+1);
    }
   }
@@ -48,7 +76,7 @@ export function ordinaryLocalVacantArea({area,sourceScopes,viewport,before,host,
 // Existing paragraph planner works in y-up coordinates. It measures real
 // glyph metrics once per style/size and changes line count as needed,
 // before any actual target paint happens.
-export function reflowOrdinaryLocalTarget({target,supports,width:w,height:h,sourceOriginal,clean,clearedHost,baseStyle,styles=[],nominalSize,blocked=()=>false,current,createCanvas,fontFamily,selectedAuthoredBacking=false,startY=null,minimumSize=null,includeTargetProof=false}={}){
+export function reflowOrdinaryLocalTarget({target,supports,width:w,height:h,sourceOriginal,clean,clearedHost,baseStyle,styles=[],nominalSize,blocked=()=>false,current,createCanvas,fontFamily,selectedAuthoredBacking=false,allowAuthoredColorVacancy=false,startY=null,minimumSize=null,includeTargetProof=false}={}){
  try{
   if(!Number.isSafeInteger(w)||!Number.isSafeInteger(h)||w<8||h<8||w*h>180000||
     ![sourceOriginal,clean,clearedHost].every(p=>p instanceof Uint8ClampedArray&&p.length===w*h*4)||
@@ -59,15 +87,19 @@ export function reflowOrdinaryLocalTarget({target,supports,width:w,height:h,sour
   // for each candidate line. Buffers are the caller's sealed local copies.
   // An independently omitted authored SHOW may have painted on a highlight
   // or a photograph. Reuse that exact clean backing inside its own support;
-  // any new extension outside the source still requires actual white vacancy.
+  // a new colored cell outside the source still requires the same exact
+  // opaque backdrop in all three independently bound rasters.
   const owned=(x,y)=>supports.some(q=>x>=q[0]&&x<q[2]&&y>=q[1]&&y<q[3]);
-  const targetWritable=(x,y,k)=>!blocked(x,y)&&(white(clean,k)&&white(clearedHost,k)||selectedAuthoredBacking&&owned(x,y)&&clean[k+3]===255&&clearedHost[k+3]===255&&([0,1,2,3].every(i=>clean[k+i]===clearedHost[k+i])||[0,1,2,3].every(i=>sourceOriginal[k+i]===clearedHost[k+i])));
+  let backdrop=allowAuthoredColorVacancy&&selectedAuthoredBacking?commonSourceBackdrop(clean,clearedHost,w,h,supports,blocked):16777215;
+  if([baseStyle,...styles].some(v=>typeof v?.ink==='string'&&parseInt(v.ink.slice(1),16)===backdrop))backdrop=16777215;
+  const originalVacant=k=>backgroundAt(sourceOriginal,k,backdrop);
+  const targetWritable=(x,y,k)=>!blocked(x,y)&&(backgroundAt(clean,k,backdrop)&&backgroundAt(clearedHost,k,backdrop)&&(backdrop===16777215||originalVacant(k))||selectedAuthoredBacking&&owned(x,y)&&clean[k+3]===255&&clearedHost[k+3]===255&&(samePixel(clean,clearedHost,k)||samePixel(sourceOriginal,clearedHost,k)));
   const stride=w+1,free=new Uint32Array(stride*(h+1)),originalFree=new Uint32Array(free.length);
   let sourceWritable=false;
   for(let y=0;y<h;y++){let row=0,originalRow=0;for(let x=0;x<w;x++){
    const k=(y*w+x)*4,occupied=!targetWritable(x,y,k),at=(y+1)*stride+x+1;
    if(!occupied&&!sourceWritable&&owned(x,y))sourceWritable=true;
-   row+=Number(occupied);originalRow+=Number(occupied||!white(sourceOriginal,k));free[at]=free[at-stride]+row;originalFree[at]=originalFree[at-stride]+originalRow;
+   row+=Number(occupied);originalRow+=Number(occupied||!originalVacant(k));free[at]=free[at-stride]+row;originalFree[at]=originalFree[at-stride]+originalRow;
   }}
   // A detached blank margin does not authorize a target when no part of
   // its own authored support is writable. Authentic selected backing can

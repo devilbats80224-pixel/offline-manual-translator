@@ -425,7 +425,7 @@ export async function prepareNativeLocalMultilinePreview({unit,committedTarget=u
   if(sourceRoleOnly)return ordinaryScene&&membership?.current()&&(mixed?.current?.()||trailingUrl&&ordinaryRoleProof?.current())&&current()?Object.freeze({current,sourceOnly:true,paintAuthority:false,saveAuthority:false}):null;
   const naturalOrdinary=!!(ordinaryScene&&membership?.current()&&!trailingUrl);
   if(naturalOrdinary){
-   const extended=ordinaryLocalVacantArea({area,sourceScopes:scopes,viewport,before,host:target,foreign:[...foreign,...(links.scopes??[])],nominalSize:Math.min(...boxes.map(b=>b.h))});
+   const extended=ordinaryLocalVacantArea({area,sourceScopes:scopes,viewport,before,host:target,foreign:[...foreign,...(links.scopes??[])],nominalSize:Math.min(...boxes.map(b=>b.h)),allowAuthoredColorVacancy:true});
    if(extended&&links.disjoint([extended]))area=extended;
   }
   const [l0,t0]=viewport.convertToViewportPoint(area[0],area[3]),[r0,b0]=viewport.convertToViewportPoint(area[2],area[1]),L=Math.floor(l0),T=Math.floor(t0),R=Math.ceil(r0),B=Math.ceil(b0),w=R-L,h=B-T;
@@ -523,7 +523,7 @@ export async function prepareNativeLocalMultilinePreview({unit,committedTarget=u
    // Native text/links remain hard obstacles. A genuine selected authored
    // label may overlay its own original photograph, not any neighboring art.
    const targetBlocked=(x,y)=>foreignTextPixels.some(q=>contains(q,x,y))||blocked(x,y)&&!supports.some(q=>contains(q,x,y));
-   const natural=reflowOrdinaryLocalTarget({target:translated,supports,width:w,height:h,sourceOriginal:snapshot.data,clean,clearedHost:merged.pixels,baseStyle:mixed?.baseStyle??{ink:role.ink,bold:role.bold,italic:role.italic},styles:mixed?.spans??[],nominalSize:Math.min(...boxes.map(b=>b.h))*viewport.scale,blocked:targetBlocked,selectedAuthoredBacking:true,current,createCanvas:(W,H)=>{if(W!==w||H!==h)throw Error('target canvas');return make();},fontFamily:'"PingFang TC","Microsoft JhengHei","Noto Sans CJK TC",sans-serif'});
+   const natural=reflowOrdinaryLocalTarget({target:translated,supports,width:w,height:h,sourceOriginal:snapshot.data,clean,clearedHost:merged.pixels,baseStyle:mixed?.baseStyle??{ink:role.ink,bold:role.bold,italic:role.italic},styles:mixed?.spans??[],nominalSize:Math.min(...boxes.map(b=>b.h))*viewport.scale,blocked:targetBlocked,selectedAuthoredBacking:true,allowAuthoredColorVacancy:true,current,createCanvas:(W,H)=>{if(W!==w||H!==h)throw Error('target canvas');return make();},fontFamily:'"PingFang TC","Microsoft JhengHei","Noto Sans CJK TC",sans-serif'});
    if(!natural)return hold('target-fit');
    mixedTarget=natural;lines=natural.lines;glyphs=true;note('natural-target-current');
   }else{

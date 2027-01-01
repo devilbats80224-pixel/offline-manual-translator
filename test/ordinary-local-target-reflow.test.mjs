@@ -53,3 +53,21 @@ test('complete supplement target needs actual occupied ink search and receipt, n
  const args={target,supports,width,height,sourceOriginal:original,clean,clearedHost:host,baseStyle:style,nominalSize:16,selectedAuthoredBacking:true,includeTargetProof:true,blocked:(x,y)=>y===26||y===27,current:()=>true,createCanvas,fontFamily:'"Noto Sans CJK TC",sans-serif'};
  const p=reflowOrdinaryLocalTarget(args);assert.ok(p?.targetProof);assert.equal(p.lines.join(''),target);assert.ok(p.targetProof.plan.lines.length>=2);assert.ok(p.targetProof.ink.some(x=>x===1));for(const y of [26,27])for(let x=3;x<236;x++){const k=(y*width+x)*4;assert.deepEqual(p.pixels.slice(k,k+4),host.slice(k,k+4));assert.equal(p.targetProof.ink[k/4],0);}
 });
+test('current authored yellow warning uses its actual contiguous clear field outside narrow English outlines, without touching foreign marks',()=>{
+ const w=500,h=76,supports=[[38,9,452,35],[20,35,471,59]],target='原文指出：使用 MiraWIPES® 高纖無塵布是有效減少微粒缺陷並改善機台復機的關鍵步驟。',yellow=[255,255,0,255],original=blank(w,h),clean=blank(w,h),host=blank(w,h);
+ // Source geometry based on actual Foamtec10 p6 highlighted warning; exact
+ // current blank colored extension, but real foreign mark and neighboring photo at the edges.
+ for(let y=5;y<68;y++)for(let x=5;x<490;x++)for(const a of [original,clean,host])a.set(yellow,(y*w+x)*4);
+ for(const q of supports)for(let y=q[1]+2;y<q[3]-2;y++)for(let x=q[0]+2;x<q[2]-2;x++)if((x+y)%9===0)original.set([0,0,0,255],(y*w+x)*4);
+ for(let y=5;y<68;y++)for(const a of [original,clean,host])a.set([0,0,0,255],(y*w+487)*4);
+ const blocked=(x,y)=>x>=487||y<5||y>=68;
+ const args={target,supports,width:w,height:h,sourceOriginal:original,clean,clearedHost:host,baseStyle:{...style,bold:true},nominalSize:23,selectedAuthoredBacking:true,allowAuthoredColorVacancy:true,blocked,current:()=>true,createCanvas,fontFamily:'"Noto Sans CJK TC",sans-serif'};
+ const old=reflowOrdinaryLocalTarget({...args,allowAuthoredColorVacancy:false}),next=reflowOrdinaryLocalTarget(args);
+ assert.ok(old&&next);assert.ok(next.size>old.size);assert.equal(next.lines.join(''),target);
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){const i=(y*w+x)*4;if(blocked(x,y))assert.deepEqual(next.pixels.subarray(i,i+4),host.subarray(i,i+4));}
+ const before=createCanvas(w,h),g=before.getContext('2d'),currentHost=createCanvas(w,h).getContext('2d');
+ for(const ctx of [g,currentHost]){const d=ctx.createImageData(w,h);d.data.set(original);ctx.putImageData(d,0,0);}
+ const viewport={scale:1,convertToViewportPoint:(x,y)=>[x,h-y],convertToPdfPoint:(x,y)=>[x,h-y]},scope=supports.map(([l,t,r,b])=>[l,h-b,r,h-t]),area=[18,h-61,473,h-7];
+ const ext=ordinaryLocalVacantArea({area,sourceScopes:scope,viewport,before,host:currentHost,nominalSize:23,allowAuthoredColorVacancy:true,foreign:[[487,0,500,h]]});
+ assert.ok(ext[2]>area[2]&&ext[2]<=487);assert.ok(ext[1]<area[1]&&ext[1]>=h-68);
+});
