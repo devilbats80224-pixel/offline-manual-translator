@@ -105,3 +105,16 @@ test('verified same action and report group can use its available panel complete
  const a=prepareVerifiedInternalUIPanelNotes(args);assert.ok(a.memberIndices.length<3);
  const b=prepareVerifiedInternalUIPanelNotes({...args,preferWholeSourceGroup:true});assert.deepEqual(b.memberIndices,[0,1,2]);assert.ok(b.lineBoxes.every(q=>q[0]>=panel[0]&&q[1]>=panel[1]&&q[2]<=panel[2]&&q[3]<=panel[3]));
 });
+
+test('exact source-facing target-only note is not rejected solely because another note uses the same or larger font',async()=>{
+ const {createCanvas}=await import('@napi-rs/canvas'),{placeVerifiedAdjacentPhotoReadings}=await import('../src/local-photo-label-placement.mjs');
+ const width=400,height=330,before=createCanvas(width,height),host=createCanvas(width,height),owner=[180,35,390,170],figure=[181,81,230,100];
+ const paint=c=>{const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,width,height);g.fillStyle='#333';g.fillRect(180,35,210,135);g.fillRect(0,0,width,35);g.fillRect(0,180,width,12);};paint(before);paint(host);
+ const memberKeys=['source-control'],a={id:'existing-attached-bilingual',figure,ownerBounds:owner,memberKeys,lines:['Report ＝ 報表'],compact:true,relaxedAttachment:true},b={id:'local-target-only',figure,ownerBounds:owner,memberKeys,lines:['報表'],compact:true,targetOnly:true,sourceFacingOnly:true};
+ const stages=[],options={before,host:host.getContext('2d'),protectedRects:[owner,[0,180,width,192]],groups:[a,b],strategies:[[a.id]],preferSourceAttachment:true,createCanvas,current:()=>true,acceptLine:()=>true,onTargetOnlyStage:r=>stages.push(r)};
+ const got=placeVerifiedAdjacentPhotoReadings(options);assert.deepEqual(got.map(x=>x.id),[b.id],stages.join(', '));assert.ok(got[0].sourceAttached);assert.ok(got[0].box[2]<=owner[0]);assert.ok(got[0].box[1]<figure[3]&&got[0].box[3]>figure[1]);assert.ok(stages.includes('prepare-current'));
+ // Wrong member retains original note; legitimate source only with actual rendered accepted ink.
+ paint(host);const wrong=placeVerifiedAdjacentPhotoReadings({...options,groups:[a,{...b,memberKeys:['foreign-control']}]});assert.deepEqual(wrong.map(x=>x.id),[a.id]);
+ paint(host);const unreadable=placeVerifiedAdjacentPhotoReadings({...options,acceptLine:g=>!g.targetOnly});assert.deepEqual(unreadable.map(x=>x.id),[a.id]);
+ paint(host);const blocked=placeVerifiedAdjacentPhotoReadings({...options,protectedRects:[...options.protectedRects,[0,35,180,170]]});assert.ok(blocked.every(x=>x.id!==b.id));
+});

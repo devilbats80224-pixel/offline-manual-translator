@@ -160,7 +160,10 @@ export function placeVerifiedAdjacentPhotoReadings({before,host,groups,strategie
     if(candidate.targetOnly)targetStage('plan-current');
     const alternative=buildNearPhotoLabelPlan({pixels:occupancy,width:W,height:H,groups:[candidate],protectedRects:fixed,measureText,preferSourceAttachment:true,...(candidate.targetOnly?{fontSize:Math.max(old.n.fontSize,14*Math.max(1,W/928))}:{})})[0];
     if(!alternative?.sourceAttached||!alternative.sourceFacing){if(candidate.targetOnly)targetStage('source-facing-held');continue;}
-    if(candidate.targetOnly&&(alternative.fontSize<old.n.fontSize||old.n.sourceAttached&&alternative.fontSize<=old.n.fontSize)){targetStage('style-held');continue;}
+    // The original label is independently retained and the alternative is
+    // source-facing. Prefer that relation when its own rendered ink fits,
+    // regardless of the previous note's unrelated font size.
+
     const v=prepare(alternative);if(v){if(candidate.targetOnly)targetStage('prepare-current');replacement=v;break;}if(candidate.targetOnly)targetStage('tile-held');
    }
    if(replacement)best[i]=replacement;
