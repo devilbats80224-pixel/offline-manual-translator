@@ -19,7 +19,7 @@ import {createAdaptivePageWorkController,nativePageWorkCost,readBrowserPagePress
 import {ordinaryCommittedPageReady,runSharedOrdinaryVisualCompletion,inspectOrdinaryVisualPage,ordinaryVisualPartialEvidence,ordinaryVisualStageEvidence,appendOrdinaryVisualStageEvidence,ordinaryRequiredBodyRepairPlan,applyOrdinaryRequiredBodyRepairs,currentRequiredReadingEquivalent,createOrdinaryVisualBoundaryCheck} from './ordinary-visual-completion.mjs';
 import {resolveOrdinaryArchiveMountRoute,canMountCompletedArchiveBeforeNativeHydration} from './ordinary-archive-mount-route.mjs';
 import {createCurrentOrdinaryArchiveReader,commitCurrentOrdinaryArchiveFrame} from './ordinary-current-archive-reader.mjs';
-import {eligibleFullSopVisualArchive,currentFullSopVisualArchiveFrame,prepareAuthenticatedFullSopArchiveReading} from './sop-current-visual-archive-route.mjs';
+import {eligibleFullSopVisualArchive,currentFullSopVisualArchiveFrame,prepareAuthenticatedFullSopArchiveReading,canPrepareAuthenticatedFullSopArchivePage} from './sop-current-visual-archive-route.mjs';
 import {ordinaryVisualTerminalSummary,ordinaryEarlyMaterializationHold,recordOrdinaryBodyFailure,clearOrdinaryBodyFailure,ordinaryBodyFailureReceipt,ordinaryBodyFailureHold,earlyArchiveSourceHoldReason,restoreEarlyArchiveOnCurrentParser,createCanonicalPublisherCapture} from './ordinary-terminal-page-capture.mjs';
 import {planOrdinaryReviewedGroupSource,pendingOrdinaryReconstructedPrimaryPages,ordinaryReconstructedPrimaryPagesCurrent,selectedOrdinaryReconstructedPending,firstOrdinarySelectedSourcePage,ordinarySelectedPrimaryHeld} from './ordinary-reviewed-group-source-plan.mjs';
 import {captureOrdinaryDraftNativeOwner,captureOrdinarySingleLineDraftNativeOwner,readOrdinaryDraftNativeOwner,bindOrdinaryAdaptiveCoverOperation} from './ordinary-native-draft-owner.mjs';
@@ -4290,11 +4290,12 @@ async function restoreBundledDraftReading(j,prior,{explicitNativeAll=false,works
  const archiveWorkspace=workspace?readCurrentSourceDerivedArchiveWorkspace({prior,documentSHA:doc.fileDigest,sections:doc.sections,storedBody:workspace.storedBody,storedImages:workspace.storedImages,overrides,blocked:source=>blocked(source)||reviewedMemoryOverridePresent(activePrivateEntriesFor(j),scope,exactScope,source),current:valid}):null;
  if(workspace&&!archiveWorkspace?.current())return false;
  const exactFigureReadiness=j.ordinaryExactFigureReadiness?.active(prior)?j.ordinaryExactFigureReadiness:null;
- const sopArchiveReading=authenticatedArchiveReading&&fullSopReceiver&&fullSopOffline&&!syntheticPublic&&!__LITE__&&!explicitNativeAll&&!ordinaryGroupRefresh&&!workspace&&!cancelled&&!exactFigureReadiness?.blocked(j.imageSections)?prepareAuthenticatedFullSopArchiveReading({
+ const sopArchiveInput=authenticatedArchiveReading&&fullSopReceiver&&fullSopOffline&&!syntheticPublic&&!__LITE__&&!explicitNativeAll&&!ordinaryGroupRefresh&&!workspace&&!cancelled?{
   job:j,prior,authenticated:authenticatedFullSopDraftJobs.has(j)&&jobs.length===1&&jobs[0]===j&&current===j,
   ownerSession:contextualSopReceiver,defaults:$('profile').value==='auto'&&$('terms').value===defaultTerms('auto')&&!$('page-step').checked&&!corrections.length&&!exactPrivateSlotsFor(j),
-  overrides,blocked:source=>blocked(source)||reviewedMemoryOverridePresent(activePrivateEntriesFor(j),scope,exactScope,source),current:valid}):null;
- const visualArchiveEligible=page=>(!fullSopOffline||!!sopArchiveReading)&&!explicitNativeAll&&!exactFigureReadiness?.has(page);
+  overrides,blocked:source=>blocked(source)||reviewedMemoryOverridePresent(activePrivateEntriesFor(j),scope,exactScope,source),current:valid}:null;
+ const sopArchiveReading=sopArchiveInput&&!exactFigureReadiness?.blocked(j.imageSections)?prepareAuthenticatedFullSopArchiveReading(sopArchiveInput):null;
+ const visualArchiveEligible=page=>(!fullSopOffline||!!sopArchiveReading||!!sopArchiveInput&&canPrepareAuthenticatedFullSopArchivePage({...sopArchiveInput,page}))&&!explicitNativeAll&&!exactFigureReadiness?.has(page);
  const specialPlan=captureRetainedDamagedSourceDraftPlan({doc,prior,overrides,blocked:source=>blocked(source)||reviewedMemoryOverridePresent(activePrivateEntriesFor(j),scope,exactScope,source),current:valid,
   archiveEligible:visualArchiveEligible});
  if(!specialPlan)return held('special-source');

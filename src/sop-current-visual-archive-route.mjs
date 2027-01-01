@@ -20,10 +20,26 @@ const strictNativeSource=edition=>edition===dualBomEdition||edition===fo17Compac
 export function eligibleFullSopVisualArchive({job,prior,authenticated,defaults,ownerSession=false,page}={}){
  try{
   const sections=job?.doc?.sections,body=job?.sections,images=job?.imageSections;
-  if(authenticated!==true||defaults!==true||ownerSession||strictNativeSource(job?.doc?.fileDigest)||!prior||job.bundledDraftPrior!==prior||job.bundledDraftRevision!==prior.revision||job.reviewedPackCheck!=='draft'||job.reviewedAtlas||job.repairs?.length||job.sessionContextualEntries?.length||!Array.isArray(sections)||!sections.length||sections.length!==body?.length||sections.length!==images?.length||sections.length!==prior.body?.length||sections.length!==prior.images?.length||prior.completedFramePages?.length!==sections.length)return false;
-  if(page!==undefined&&(!Number.isSafeInteger(page)||page<1||page>sections.length))return false;
+  if(authenticated!==true||defaults!==true||ownerSession||strictNativeSource(job?.doc?.fileDigest)||!prior||job.bundledDraftPrior!==prior||job.bundledDraftRevision!==prior.revision||job.reviewedPackCheck!=='draft'||job.reviewedAtlas||job.repairs?.length||job.sessionContextualEntries?.length||!Array.isArray(sections)||!sections.length||sections.length!==body?.length||sections.length!==images?.length||sections.length!==prior.body?.length||sections.length!==prior.images?.length||!Array.isArray(prior.completedFramePages))return false;
   const protectedRow=(r,i)=>r?.nativeLabelReadings?.length||r?.nativeStepReadings?.length||r?.publicImageSourceReadings?.length||!prior.completedFramePages.includes(i+1);
-  return ![body,images,prior.body,prior.images].some(rs=>rs.some(protectedRow));
+  if(page!==undefined){
+   if(!Number.isSafeInteger(page)||page<1||page>sections.length||!readCurrentSourceArchiveOrigin(prior,job.doc.fileDigest,job.file?.size)||job.publicTechnicalImagePending!==undefined&&(!(job.publicTechnicalImagePending instanceof Set)||job.publicTechnicalImagePending.has(page)))return false;
+   return ![body,images,prior.body,prior.images].some(rs=>protectedRow(rs[page-1],page-1));
+  }
+  return prior.completedFramePages.length===sections.length&&![body,images,prior.body,prior.images].some(rs=>rs.some(protectedRow));
+ }catch{return false;}
+}
+// An unrelated current native source variant (e.g. newly joined caption)
+// requires its own fresh rendering, not repeated rendering of independent
+// completed pages. This admits only a potential exact page restore. The
+// actual archive page reader independently authenticates source/target and
+// local override/graphic evidence before publishing anything.
+export function canPrepareAuthenticatedFullSopArchivePage({job,prior,page,authenticated,defaults,ownerSession=false,current}={}){
+ try{
+  const doc=job?.doc,sections=doc?.sections;
+  if(authenticated!==true||defaults!==true||ownerSession||strictNativeSource(doc?.fileDigest)||current?.()!==true||!prior||job.error||job.reviewedAtlas||job.repairs?.length||job.sessionContextualEntries?.length||job.sections?.length||job.imageSections?.length||doc.scannedPages?.length||!Array.isArray(sections)||!Number.isSafeInteger(page)||page<1||page>sections.length||sections.length!==prior.body?.length||sections.length!==prior.images?.length||!prior.completedFramePages?.includes(page)||!readCurrentSourceArchiveOrigin(prior,doc.fileDigest,job.file?.size))return false;
+  if(job.publicTechnicalImagePending!==undefined&&(!(job.publicTechnicalImagePending instanceof Set)||job.publicTechnicalImagePending.has(page)))return false;
+  return ![prior.body[page-1],prior.images[page-1]].some(r=>r?.nativeLabelReadings?.length||r?.nativeStepReadings?.length||r?.publicImageSourceReadings?.length);
  }catch{return false;}
 }
 // Before any per-unit historical/seed selection, an authenticated whole-SOP
