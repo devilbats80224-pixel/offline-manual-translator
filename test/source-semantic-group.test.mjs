@@ -318,7 +318,7 @@ test('actual app shared grouped reader schedules complete source once, never pub
  actualPhysical.nativeParagraphReadings.set(body,Object.freeze([reading]));actualPhysical.registerNativeParagraphPhysicalReadings(bindings.j,body);
  const [physical]=actualPhysical.nativeParagraphPhysicalReadingsFor(bindings.j,body);assert.equal(nativeParagraphPhysicalReadingCurrent(physical),true);assert.equal(physical.paintAuthority,false);
  body.result[0]='foreign';assert.equal(nativeParagraphPhysicalReadingCurrent(physical),false);body.result[0]=body.lines[0];assert.equal(nativeParagraphPhysicalReadingCurrent(physical),false);
- assert.match(app,/j.sections.push\(entry\);\s*if\(associationToken&&drafts.some\(d=>d.localObservedFresh===true\)\)await collectLocalObservedBodyDrafts\(j,associationDoc,s,entry,drafts,associationToken\);\s*registerNativeParagraphPhysicalReadings\(j,entry\)/u);
+ assert.match(app,/j.sections.push\(entry\);\s*registerNativeParagraphPhysicalReadings\(j,entry\);[\s\S]{0,450}scheduleOrdinaryVisualCompletion\(j\);readyFigures\?\.notify\(j\);\s*if\(associationToken&&drafts.some\(d=>d.localObservedFresh===true\)\)await collectLocalObservedBodyDrafts\(j,associationDoc,s,entry,drafts,associationToken\);/u);
  assert.ok(view.nativeParagraphSection(bindings.j,body)?.current());
  view.nativeParagraphAttempts.set(body,Object.freeze([{group,reading,current:values[0].paragraphReadCurrent}]));
  assert.deepEqual(view.nativeParagraphObservation(bindings.j,body),[{members:[{page:1,ordinal:1},{page:1,ordinal:2}],status:'whole-reading-screened',source:group.source,target}]);
@@ -351,9 +351,9 @@ test('actual app shared grouped reader schedules complete source once, never pub
    return null;
  };
  const controls={reading:{}};
- new Function('$','current','awaitingImages','finished','ocrReady','reconstructedBodySection','mainBodyProjection','crossMainNeighbor','crossMainPair','readCrossPageMainProjection','nativeParagraphSection','reviewedCrossPageSection','save','makeExport','translatedName','keepImageReading','repairCard','readReconstructedFullRawDraftSection',app.slice(handlerStart,handlerEnd))(
+ new Function('$','current','awaitingImages','finished','ocrReady','reconstructedBodySection','mainBodyProjection','crossMainNeighbor','crossMainPair','readCrossPageMainProjection','nativeParagraphSection','reviewedCrossPageSection','save','makeExport','translatedName','keepImageReading','repairCard','readReconstructedFullRawDraftSection','freshRotatedDisplayRow',app.slice(handlerStart,handlerEnd))(
    id=>controls[id],exportJob,()=>false,()=>true,()=>true,async()=>null,(rowJob,row)=>rowJob===exportJob&&row===body&&projectionAvailable?projection:null,
-   ()=>null,()=>null,()=>null,selector,()=>null,()=>{},(_name,sections)=>{exported=sections;return '';},()=>'',()=>true,x=>x,readReconstructedFullRawDraftSection);
+   ()=>null,()=>null,()=>null,selector,()=>null,()=>{},(_name,sections)=>{exported=sections;return '';},()=>'',()=>true,x=>x,readReconstructedFullRawDraftSection,()=>null);
  async function checkReadingExport(live,available){
    projectionLive=live;projectionAvailable=available;flags.length=0;exported=null;
    await controls.reading.onclick();
