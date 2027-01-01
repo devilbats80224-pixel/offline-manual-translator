@@ -38,7 +38,9 @@ export function whiteBodyOwnerRegion({original,host,width:W,height:H,boxes,forei
  if(!Number.isSafeInteger(W)||!Number.isSafeInteger(H)||original?.length!==W*H*4||host?.length!==W*H*4||!Array.isArray(boxes)||!boxes.length||!boxes.every(valid)||!foreign.every(valid)||typeof source!=='string'||typeof target!=='string')return null;
  const region=explicitRegion?[...explicitRegion]:[Math.floor(Math.min(...boxes.map(q=>q[0])))-2,Math.floor(Math.min(...boxes.map(q=>q[1])))-2,Math.ceil(Math.max(...boxes.map(q=>q[2])))+2,Math.ceil(Math.max(...boxes.map(q=>q[3])))+2];
  if(!valid(region)||region[0]<0||region[1]<0||region[2]>W||region[3]>H||foreign.some(q=>overlaps(q,region)))return null;
- if(extend){let right=region[2];while(right<W&&!foreign.some(q=>overlaps(q,[right,region[1],right+1,region[3]]))){let blank=true;for(let y=region[1];y<region[3];y++){const i=(y*W+right)*4;if([0,1,2].some(j=>original[i+j]<246||host[i+j]<246)||original[i+3]!==255||host[i+3]!==255){blank=false;break;}}if(!blank)break;right++;}region[2]=Math.max(region[2],right-2);}
+ // The extra band is genuinely untouched white in BOTH current rasters.
+ // Clearing the owner region cannot change any pixels in that blank extension.
+ if(extend){let right=region[2];while(right<W&&!foreign.some(q=>overlaps(q,[right,region[1],right+1,region[3]]))){let blank=true;for(let y=region[1];y<region[3];y++){const i=(y*W+right)*4;if([0,1,2,3].some(j=>original[i+j]!==255||host[i+j]!==255)){blank=false;break;}}if(!blank)break;right++;}region[2]=Math.max(region[2],right-2);}
  const allCodes=[...new Set(source.match(/\bHT[0-9][A-Z0-9-]+\b/gu)??[])],codes=allCodes.filter(q=>target.includes(q));if(codes.length!==allCodes.length)return null;
  let ink=0,blue=0,white=0;const bluePalette=new Map();
  for(let y=region[1];y<region[3];y++)for(let x=region[0];x<region[2];x++){
@@ -143,7 +145,7 @@ function wrap(text,width,measure){
  for(const t of tokens){if(line.trim()&&measure(line+t)>width){rows.push(line.trim());line=t.trimStart();}else line+=t;}
  if(line.trim())rows.push(line.trim());return rows;
 }
-export function prepareClosedWhiteCaption({before,host,boxes,foreign=[],translation,source,parts=null,unboxed=false,extend=false,sourceGroup=null,createCanvas,current}={}){
+export function prepareClosedWhiteCaption({before,host,boxes,foreign=[],translation,source,parts=null,unboxed=false,extend=unboxed,sourceGroup=null,createCanvas,current}={}){
  try{
   if(typeof translation!=='string'||!/\p{Script=Han}/u.test(translation)||parts&&(!Array.isArray(parts)||parts.length<2||parts.some(t=>typeof t!=='string'||!t.trim())||parts.join(' ')!==translation)||!current?.()||!before||!host)return null;
   const W=before.width,H=before.height;if(host.canvas.width!==W||host.canvas.height!==H)return null;

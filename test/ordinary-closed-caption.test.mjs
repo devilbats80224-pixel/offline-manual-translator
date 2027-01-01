@@ -86,3 +86,20 @@ test('adjoining native paragraph owners may reflow together after one neighbor h
  const withForeign=host.slice();withForeign.set([255,0,0,255],(28*W+60)*4);assert.equal(whiteBodyGroupOwnerRegion({...args,host:withForeign}),null);const detached=host.slice();detached.set([0,0,0,255],(28*W+60)*4);assert.equal(whiteBodyGroupOwnerRegion({...args,host:detached}),null);
  assert.equal(whiteBodyGroupOwnerRegion({...args,foreign:[[40,19,45,25]]}),null);
 });
+test('ordinary unboxed body defaults to measured blank continuation instead of reducing a short source label to tiny Chinese',async()=>{
+ const {prepareClosedWhiteCaption}=await import('../src/ordinary-closed-caption.mjs'),{createCanvas}=await import('@napi-rs/canvas');
+ // Same measured source box dimensions and overlapping previous baseline as
+ // the actual Foamtec01 p7 second blue warning, shifted into a small fixture.
+ const W=530,H=96,before=createCanvas(W,H),g=before.getContext('2d');
+ g.fillStyle='white';g.fillRect(0,0,W,H);g.fillStyle='#0070c0';g.font='bold 16px Arial';g.fillText('DPS® CHAMBER',12,42);
+ // Native/protected neighbor and a separate actual non-white edge stop the
+ // writing band's growth. The remainder is a proven unchanged white field.
+ g.fillStyle='#ededed';g.fillRect(300,25,1,24);
+ const host=createCanvas(W,H).getContext('2d');host.drawImage(before,0,0);
+ const args={before,host,boxes:[[10,25,162,49]],foreign:[[10,0,500,29],[320,25,500,50]],source:'DPS® CHAMBER',translation:'DPS® 腔室粒子缺陷的關鍵步驟。',unboxed:true,createCanvas,current:()=>true};
+ const fixed=prepareClosedWhiteCaption({...args,extend:false}),natural=prepareClosedWhiteCaption(args);
+ assert.ok(fixed&&natural);assert.ok(natural.plan.size>fixed.plan.size);assert.equal(natural.plan.lines.join(''),args.translation);
+ assert.ok(natural.region[2]<=300);assert.ok(natural.commit());
+ const original=before.getContext('2d').getImageData(0,0,W,H).data,after=host.getImageData(0,0,W,H).data;
+ for(let y=0;y<H;y++)for(let x=natural.region[2];x<W;x++){const i=(y*W+x)*4;assert.deepEqual(after.subarray(i,i+4),original.subarray(i,i+4));}
+});
