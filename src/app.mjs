@@ -4654,7 +4654,7 @@ async function addOne(file,receipt=[],glossary='',imageSections=[],imageGlossary
     if(!automatic&&!resume&&!fullSopOffline&&!syntheticPublic&&standardDefaults&&!j.doc.scannedPages?.length&&receipt.length&&imageSections.length&&!repairs.length&&glossary===activeGlossary(j)&&imageGlossary===activeGlossary(j)){
      const prior=readBundledDraftResult({source:j.doc.publicManual,origin:readOrdinaryPublicLayoutOrigin(j.doc,file),sections:j.doc.sections,recipe:document.querySelector('meta[name="paperflow-build"]')?.content});
      if(prior&&await restoreBundledDraftReading(j,prior,{workspace:{storedBody:receipt,storedImages:imageSections}}))return j;
-     if(prior?.completedFramePages?.length&&prior.completedFramePages.length<prior.body.length){
+     if(prior?.completedFramePages?.length){
       const doc=j.doc,stamp=activeGlossary(j),catalog=j.docConsumables,correctionSet=corrections,termMap=termsFor(j,stamp),scope=memoryScopeFor(j),exactScope=fileCorrectionScope(scopeFor(j),doc.fileDigest),memory=automaticMemory;
       const revision=JSON.stringify(coverageRevision(j)),current=()=>j.doc===doc&&corrections===correctionSet&&activeGlossary(j)===stamp&&j.docConsumables===catalog&&scope===memoryScopeFor(j)&&automaticMemory===memory&&JSON.stringify(coverageRevision(j))===revision;
       const overrides=retainedDraftOverridePlan({edition:doc.fileDigest,body:prior.body,images:prior.images,terms:termMap,corrections:correctionSet,scope,exactScope,memory:memoryOption.checkbox.checked?memory:[]});

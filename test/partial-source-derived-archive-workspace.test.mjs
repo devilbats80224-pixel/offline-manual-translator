@@ -36,7 +36,8 @@ test('deliberately partial Fo25 installed view independently rebinds only actual
 
 test('normal partial workspace restore preserves edited/unarchived pages and only exact source-derived rows bypass generic restoration',async()=>{
  const app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8'),at=app.indexOf('async function addOne('),end=app.indexOf('async function addFiles(',at),source=app.slice(at,end);
- assert.match(source,/prior\.completedFramePages\.length<prior\.body\.length/);
+ assert.match(source,/if\(prior\?\.completedFramePages\?\.length\)\{/);
+ assert.doesNotMatch(source,/prior\.completedFramePages\.length<prior\.body\.length/);
  assert.ok(source.indexOf('partialWorkspaceArchive=readCurrentPartialSourceDerivedArchiveWorkspace(')<source.indexOf('const restoreTerms=receipt.length'));
  assert.match(source,/j\.publicTechnicalImagePending\?\.has\(i\+1\)\?null:partialWorkspaceArchive\?\.read\(i\+1\)/);
  assert.match(source,/if\(exactArchive\?\.current\(\)\)\{restoredWorkspaceArchivePages\.set\(i,exactArchive\);receipt\[i\]=exactArchive\.body;.*continue;/);
@@ -72,4 +73,16 @@ test('workspace readback does not report success when a real source job failed t
  assert.deepEqual(await run([broken]),[['status',true]]);
  assert.deepEqual(await run([good,broken]),[['repeat',good],['status',true]]);
  assert.deepEqual(await run([good]),[['repeat',good],['status',false],['preview']]);
+});
+
+test('complete current archive with one user edit keeps other source-derived pages exact',()=>{
+ const p=packs.find(x=>x.id==='foamtec-25'),prior=archive.readEarlyBundledDraft({sha:p.rawSHA,bytes:p.rawBytes,recipe:p.recipe});
+ const sections=structuredClone(p.nativeSkeleton),storedBody=structuredClone(exportBodyReceipt(prior.body)),storedImages=structuredClone(exportImageReceipt(prior.images));
+ const overrides={body:prior.body.map(r=>r.lines.map(()=>null)),images:prior.images.map(r=>r.lines.map(()=>null))};
+ const input={prior,documentSHA:p.rawSHA,sections,storedBody,storedImages,overrides,blocked:()=>false,current:()=>true};
+ assert.equal(prior.completedFramePages.length,p.pages);
+ storedBody[2].result[0]+='使用者自訂';
+ const rows=archive.readCurrentPartialSourceDerivedArchiveWorkspace(input);
+ assert.ok(rows?.current());assert.equal(rows.read(3),null);assert.equal(rows.read(4).body,prior.body[3]);assert.equal(rows.read(6).image,prior.images[5]);
+ assert.match(storedBody[2].result[0],/使用者自訂$/);assert.equal(rows.paintAuthority,false);assert.equal(rows.saveAuthority,false);
 });
