@@ -6,7 +6,7 @@ import {join} from 'node:path';
 import {createHash} from 'node:crypto';
 import {PDFDocument,PDFName} from 'pdf-lib';
 import {getDocument,OPS,VerbosityLevel} from 'pdfjs-dist/legacy/build/pdf.mjs';
-import {extractNativePdfPageText} from '../src/native-page-text.mjs';
+import {extractNativePdfPageText,readNativeRecoveredLegacyOwnerMap} from '../src/native-page-text.mjs';
 import {bindNativeItemOwnershipDocument,nativeItemOwnershipForPage} from '../src/native-item-ownership.mjs';
 import {preparePublicReconstructedBodyReading,readPublicReconstructedBodyReading,publicReviewedNativeSingletonRows} from '../src/public-reconstructed-body-reading.mjs';
 import {reviewedNativeSingletonGroupsForPage} from '../src/source-semantic-group.mjs';
@@ -16,7 +16,12 @@ const H=x=>createHash('sha256').update(x).digest('hex');
 export async function verifyChunkedNativeResourcePreservationFixture(root){
  root=await realpath(root);const mb=await readFile(join(root,'manifest.json'));assert.equal(H(mb),'18712042fed9d8f5d6cf903f365b2892f6be934f14910747b55de0e0e0e498a5');const file=join(root,'fixtures','foamtec-25.pdf');assert.equal(await realpath(file),file);const source=new Uint8Array(await readFile(file)),sourceSha=H(source);assert.equal(sourceSha,JSON.parse(mb).rows.find(r=>r.id==='foamtec-25').sha256);
  const open=data=>getDocument({data,disableFontFace:true,useSystemFonts:false,isEvalSupported:false,fontExtraProperties:true,verbosity:VerbosityLevel.ERRORS}),task=open(source.slice());try{
-  const pdf=await task.promise,p=8,i=14,pg=await pdf.getPage(p),raw=await pg.getTextContent(),{section}=await extractNativePdfPageText({pg,raw,view:pg.getViewport({scale:1}),p,OPS}),sections=Array.from({length:pdf.numPages},(_,i)=>({p:i+1,units:[]}));sections[p-1]=section;
+  const pdf=await task.promise,p=8,i=13,pg=await pdf.getPage(p),raw=await pg.getTextContent(),{section}=await extractNativePdfPageText({pg,raw,view:pg.getViewport({scale:1}),p,OPS}),sections=Array.from({length:pdf.numPages},(_,i)=>({p:i+1,units:[]}));sections[p-1]=section;
+  // Same exact reviewed physical singleton at current ordinal 13, not
+  // the old ordinal 14 after the preceding native rows were joined.
+  const sourceSHA='daeb6bf4d1434dc286ce1e6c12ce885da25b67224b3785f71d5f29b67988db2a',previous=readNativeRecoveredLegacyOwnerMap(raw,section);
+  assert.ok(previous?.current());assert.equal(H(previous.legacy.units[14].orig),sourceSHA);assert.equal(H(section.units[i].orig),sourceSHA);assert.notEqual(H(section.units[14].orig),sourceSHA);
+  assert.deepEqual(nativeItemOwnershipForPage(section).rows[i].indices,nativeItemOwnershipForPage(previous.legacy).rows[14].indices);
   const token=await preparePublicReconstructedBodyReading({source,edition:sourceSha,pageCount:pdf.numPages,raw,section,sections}),doc={fileDigest:sourceSha,sections,renderComparison:true,nativeSourceItemAt:bindNativeItemOwnershipDocument(sections,sourceSha),publicReconstructedBodyReadingAt:n=>n===p?readPublicReconstructedBodyReading(token):null},pin=publicReviewedNativeSingletonRows.find(x=>x.edition===sourceSha&&x.page===p&&x.ordinal===i),group=reviewedNativeSingletonGroupsForPage(doc,p-1,{profile:pin.profile,scope:pin.scope}).find(g=>g.members[0].ordinal===i);assert.ok(group);
   const targets=section.units[i].boxes.map(b=>({original:b.text,scope:[b.x,b.y-b.h*.22,b.x+b.w,b.y+b.h*.88]})),omission=await prepareReviewedNativeSingletonSourceOmission({source,sourceSha,doc,group,open,OPS,pageNumber:p,targets,displayRotation:0});assert.ok(omission);assert.equal(omission.binding.operators,3);assert.deepEqual(omission.binding.selectedOperatorGroups.map(g=>g.length),[2,1]);
   const args={source,sourceSha,candidate:omission.bytes,selectedPage:p,current:()=>true};assert.equal(await proveNativeOriginalResourcePreservation(args),null,'existing 512-ref rejection retained');
