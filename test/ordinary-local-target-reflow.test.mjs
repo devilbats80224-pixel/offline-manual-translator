@@ -182,3 +182,17 @@ test('staggered actual Foamtec08 p11 note geometry admits measured right writing
  for(let y=0;y<height;y++)for(let x=0;x<width;x++)if(blocked(x,y)){const k=(y*width+x)*4;assert.deepEqual(displaced.pixels.slice(k,k+4),host.slice(k,k+4));assert.equal(displaced.targetProof.ink[k/4],0);}
  assert.equal(reflowOrdinaryLocalTarget({...args,blocked:()=>true}),null);
 });
+
+test('Foamtec06 p4 complete three-source-line owner allows measured multi-line glyph mask relocation without touching protected neighboring ink',()=>{
+ const width=680,height=76,supports=[[5,5,674,26],[5,27,674,48],[5,49,136,67]],target='用去離子水沾濕研磨片（ScrubDISK®），再刷洗受影響的區域。依照上述清除研磨墊沉積物的方法，清除研磨片（ScrubDISK®）上多餘的沉積物。',sourceOriginal=blank(width,height),clean=blank(width,height),host=blank(width,height);
+ // Exact retained source row's three horizontal extents projected at
+ // current page scale, controlled neighboring ink and selected omission.
+ const blocked=(x,y)=>x<12||x>=674||y<5||y>=67||y>=49&&x>=136;
+ for(let y=0;y<height;y++)for(let x=0;x<width;x++)if(blocked(x,y))for(const b of [sourceOriginal,clean,host])b.set([0,0,0,255],(y*width+x)*4);
+ const args={target,supports,width,height,sourceOriginal,clean,clearedHost:host,baseStyle:style,nominalSize:18.18,blocked,current:()=>true,createCanvas,fontFamily:'"Noto Sans CJK TC",sans-serif',selectedAuthoredBacking:true,includeTargetProof:true};
+ const p=reflowOrdinaryLocalTarget(args);assert.ok(p);assert.ok(p.lines.length>1);assert.equal(p.lines.join(''),target);
+ const displacedCanvas=(W,H)=>{const c=createCanvas(W,H),g=c.getContext('2d'),draw=g.fillText.bind(g);g.fillText=(t,x,y,...rest)=>draw(t,x-8,y,...rest);return c;};
+ const displaced=reflowOrdinaryLocalTarget({...args,createCanvas:displacedCanvas});assert.ok(displaced,'entire multi-line actual glyph mask fits measured vacancy across several source lines');assert.equal(displaced.lines.join(''),target);assert.equal(displaced.count,p.count);assert.equal(displaced.size,p.size);
+ for(let y=0;y<height;y++)for(let x=0;x<width;x++)if(blocked(x,y)){const k=(y*width+x)*4;assert.deepEqual(displaced.pixels.slice(k,k+4),host.slice(k,k+4));assert.equal(displaced.targetProof.ink[k/4],0);}
+ assert.equal(reflowOrdinaryLocalTarget({...args,blocked:()=>true}),null);
+});

@@ -12,7 +12,7 @@ for(const reason of ['route-lease','route-generic','route-native','route-source'
 export const isRetainedPhysicalStage=stage=>retainedPhysicalStages.has(stage);
 // Exact onHold reasons emitted by reflowOrdinaryLocalTarget and prefixed
 // by the actual local multiline caller. No arbitrary error/detail strings.
-export const ordinaryLocalTargetFitHoldStages=Object.freeze(['input','backdrop','source-vacancy','canvas','plan','ink-role','empty-run','alpha-outside','exception'].map(reason=>'local-multiline-target-fit-'+reason+'-held'));
+export const ordinaryLocalTargetFitHoldStages=Object.freeze(['input','backdrop','source-vacancy','canvas','plan','ink-role','empty-run','alpha-outside','alpha-crop-edge','alpha-protected','alpha-source-stale','alpha-no-vacancy','exception'].map(reason=>'local-multiline-target-fit-'+reason+'-held'));
 const stages=new Set([...ordinaryFastHoldStages,...retainedPhysicalStages,...ordinaryLocalTargetFitHoldStages,
   'cover-enter','cover-end','cover-supplement-enter','cover-supplement-end','cover-terminal-enter','cover-terminal-end',
   'ui-layout-enter','ui-layout-host-admitted','ui-layout-legacy-start','ui-layout-legacy-end','ui-layout-native-deferred','ui-layout-admission-end','ui-layout-compose-start','ui-layout-original-ready','ui-layout-ordinary-start','ui-layout-ordinary-end','ui-layout-compose-end','ui-layout-damaged-prepare-start','ui-layout-damaged-prepare-end','ui-layout-damaged-merge-start','ui-layout-damaged-merge-end',
@@ -32,7 +32,7 @@ export function ordinarySourceStage(stage){
 
 // Optional mixed-background counters only. Fixed schema excludes text, paths,
 // absolute geometry, pixels, arbitrary error strings and document identity.
-const mixedFitReasons=new Set(['backdrop','source-vacancy','canvas','plan','ink-role','empty-run','alpha-outside','complete','exception']);
+const mixedFitReasons=new Set(['backdrop','source-vacancy','canvas','plan','ink-role','empty-run','alpha-outside','alpha-crop-edge','alpha-protected','alpha-source-stale','alpha-no-vacancy','complete','exception']);
 export function ordinaryMixedFitDiagnostic({segment,reason,supports,sourceWritable,blocked,measured}={}){
  try{
   if(Object.getOwnPropertyDescriptor(globalThis,'__paperflowSourceStageDiagnostics')?.value!==true||!['white','yellow','other'].includes(segment)||!mixedFitReasons.has(reason))return;

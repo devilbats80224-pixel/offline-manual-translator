@@ -210,10 +210,10 @@ export function reflowOrdinaryLocalTarget({target,supports,width:w,height:h,sour
    for(let k=0;k<coverage.length;k+=4){const alpha=coverage[k+3];if(!alpha)continue;const x=k/4%w,y=Math.floor(k/4/w);
     // A mask touching the crop boundary could already be clipped. Never
     // translate partial alpha or infer nonexistent exterior glyph pixels.
-    if(x<1||y<1||x>=w-1||y>=h-1){note('alpha-outside');return null;}
+    if(x<1||y<1||x>=w-1||y>=h-1){note('alpha-crop-edge');note('alpha-outside');return null;}
     const writable=targetWritable(x,y,k);
     if(mixedMasks){mixedMasks.push(k,alpha,rgb);initialConflict ||= !writable;}
-    else{if(!writable){note('alpha-outside');return null;}writeInk(k,alpha,rgb);}
+    else{if(!writable){note('alpha-protected');note('alpha-outside');return null;}writeInk(k,alpha,rgb);}
     x0=Math.min(x0,x);y0=Math.min(y0,y);x1=Math.max(x1,x+1);y1=Math.max(y1,y+1);
    }
   }
@@ -229,8 +229,45 @@ export function reflowOrdinaryLocalTarget({target,supports,width:w,height:h,sour
      const loX=q[0]-x0,hiX=q[2]-x1,loY=q[1]-y0,hiY=q[3]-y1;
      return loX<=hiX&&loY<=hiY?[[Math.max(loX,Math.min(hiX,0)),Math.max(loY,Math.min(hiY,0))]]:[];
     }).sort((a,b)=>Math.abs(a[0])+Math.abs(a[1])-Math.abs(b[0])-Math.abs(b[1]));
-    const safe=candidates.find(([x,y])=>{for(let i=0;i<mixedMasks.length;i+=3){const k=mixedMasks[i],px=k/4%w+x,py=Math.floor(k/4/w)+y;if(px<1||py<1||px>=w-1||py>=h-1||!targetWritable(px,py,(py*w+px)*4))return false;}return true;});
-    if(!safe||!current()){note('alpha-outside');return null;}
+    const fitsMask=([x,y])=>{for(let i=0;i<mixedMasks.length;i+=3){const k=mixedMasks[i],px=k/4%w+x,py=Math.floor(k/4/w)+y;if(px<1||py<1||px>=w-1||py>=h-1||!targetWritable(px,py,(py*w+px)*4))return false;}return true;};
+    let safe=candidates.find(fitsMask);
+    if(!safe&&current()){
+     // Multiple translated lines need not fit inside one original line's
+     // maximal rectangle. Use actual alpha runs and the same measured
+     // vacancy plane to find a single translation of the entire mask.
+     // Intersect only exact permissible horizontal shifts; keep holes
+     // between lines/runs available to protected source. No new paint,
+     // sampling threshold, fixed offset/scale or clipped glyph authority.
+     const sourceRows=new Map(),vacantRows=new Map();
+     for(let i=0;i<mixedMasks.length;i+=3){const p=mixedMasks[i]/4,y=Math.floor(p/w),x=p%w;let row=sourceRows.get(y);if(!row){row=new Set();sourceRows.set(y,row);}row.add(x);}
+     const runs=[...sourceRows].map(([y,points])=>{const spans=[];for(const x of [...points].sort((a,b)=>a-b)){const last=spans.at(-1);if(last&&x===last[1])last[1]++;else spans.push([x,x+1]);}return [y,spans];});
+     const rowVacancies=y=>{
+      if(vacantRows.has(y))return vacantRows.get(y);
+      const spans=[];let start=null;
+      for(let x=1;x<w-1;x++){
+       const k=(y+1)*stride+x+1,empty=free[k]-free[k-1]-free[k-stride]+free[k-stride-1]===0;
+       if(empty&&start===null)start=x;
+       if(!empty&&start!==null){spans.push([start,x]);start=null;}
+      }
+      if(start!==null)spans.push([start,w-1]);vacantRows.set(y,spans);return spans;
+     };
+     const vertical=Array.from({length:Math.max(0,h-y1+y0-1)},(_,i)=>1-y0+i).sort((a,b)=>Math.abs(a)-Math.abs(b));let best=Infinity;
+     for(const y of vertical){
+      if(Math.abs(y)>best)break;
+      let allowed=[[1-x0,w-1-x1]];
+      for(const [row,spans] of runs){
+       const vacant=rowVacancies(row+y);
+       for(const [a,b] of spans){
+        const possible=vacant.flatMap(([l,r])=>r-l>=b-a?[[l-a,r-b]]:[]);
+        allowed=allowed.flatMap(([l,r])=>possible.flatMap(([u,v])=>Math.max(l,u)<=Math.min(r,v)?[[Math.max(l,u),Math.min(r,v)]]:[]));
+        if(!allowed.length)break;
+       }
+       if(!allowed.length)break;
+      }
+      for(const [l,r] of allowed){const x=Math.max(l,Math.min(r,0)),cost=Math.abs(x)+Math.abs(y);if(cost<best&&fitsMask([x,y])){safe=[x,y];best=cost;}}
+     }
+    }
+    const relocationCurrent=current();if(!safe||!relocationCurrent){note(!relocationCurrent?'alpha-source-stale':'alpha-no-vacancy');note('alpha-outside');return null;}
     [dx,dy]=safe;
     const shift=q=>Object.freeze([q[0]+dx,q[1]-dy,q[2]+dx,q[3]-dy]);
     plan=Object.freeze({...plan,lines:Object.freeze(plan.lines.map(l=>Object.freeze({...l,x:l.x+dx,y:l.y-dy,scope:shift(l.scope)})))});
