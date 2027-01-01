@@ -60,15 +60,16 @@ test('actual pre-body image owner wrapper atomically commits only proved disjoin
  for(const call of ['runProtectedImageOwner(()=>stampRasterWordmark','runProtectedImageOwner(async()=>{','runProtectedImageOwner(()=>paintNearCaption','runProtectedImageOwner(()=>replaceFlatOcrLabel','runProtectedImageOwner(()=>stamp(canvas'])assert.ok(source.includes(call));
 });
 import {attemptProtectedOwnerPaint} from '../src/pdf-native-scoped-layout.mjs';
+import {nativeNamedSupplyTailAttemptKind} from '../src/pdf-style.mjs';
 test('actual extracted caught body paint strategy must rollback the first tile before a second throws or declines; earlier and later disjoint owners remain',async()=>{
  const source=readFileSync(new URL('../src/layout.mjs',import.meta.url),'utf8');
  const declaration=source.match(/const tryOwnerPaint=\(paint,catchFailure=true\)=>[^;]+;/u)?.[0];
- const actual=source.match(/if\(await tryOwnerPaint\(\(\)=>paintNativeNamedSupplyTail\(t,rowId\)\)\)continue;/u)?.[0];
+ const actual=source.match(/if\(nativeNamedSupplyTailAttemptKind\(t,originalPage\.rotate\)&&await tryOwnerPaint\(\(\)=>paintNativeNamedSupplyTail\(t,rowId\)\)\)continue;/u)?.[0];
  assert.ok(declaration&&actual);
- const run=new Function('c','attemptProtectedOwnerPaint',`
-   return (async()=>{const {ownerTransaction,ownerArrays,paintNativeNamedSupplyTail,fallback}=c;const pdfOwner=null;
+ const run=new Function('c','attemptProtectedOwnerPaint','nativeNamedSupplyTailAttemptKind',`
+   return (async()=>{const {ownerTransaction,ownerArrays,paintNativeNamedSupplyTail,fallback}=c;const pdfOwner=null,originalPage={rotate:0};
      ${declaration}
-     for(const [rowId,t] of [[0,{}]]){ ${actual} await fallback(); }
+     for(const [rowId,t] of [[0,{orig:'HT1234 MiraWIPE®',boxes:[{}]}]]){ ${actual} await fallback(); }
    })();`);
  const target=canvas(12,12).getContext(),arrays=[[],[],[],[],[],[]],verify=()=>true;
  let later=0;
@@ -77,7 +78,7 @@ test('actual extracted caught body paint strategy must rollback the first tile b
  for(const throwing of [true,false]){
   const owner=tx();
   const partial=async()=>{put(owner.context,2,2,0);arrays[0].push({state:'adjusted'});arrays[2].push([2,2,3,3]);if(throwing)throw Error('second stamp failed');return false;};
-  await run({ownerTransaction:owner,ownerArrays:arrays,paintNativeNamedSupplyTail:partial,fallback:async()=>{later++;assert.equal(owner.context.getImageData().data[(2*12+2)*4],255);assert.equal(arrays[0].length,0);assert.equal(arrays[2].length,0);put(owner.context,8,8,0);}},attemptProtectedOwnerPaint);
+  await run({ownerTransaction:owner,ownerArrays:arrays,paintNativeNamedSupplyTail:partial,fallback:async()=>{later++;assert.equal(owner.context.getImageData().data[(2*12+2)*4],255);assert.equal(arrays[0].length,0);assert.equal(arrays[2].length,0);put(owner.context,8,8,0);}},attemptProtectedOwnerPaint,nativeNamedSupplyTailAttemptKind);
   assert.equal(owner.finish(),'committed');assert.equal(target.getImageData().data[(2*12+2)*4],255);
  }
  assert.equal(later,2);assert.equal(target.getImageData().data[(1*12+1)*4],0);assert.equal(target.getImageData().data[(8*12+8)*4],0);

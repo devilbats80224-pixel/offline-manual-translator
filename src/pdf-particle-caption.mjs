@@ -6,6 +6,12 @@ const clean=s=>s.trim().replace(/\s+/gu,' ');
 const codePattern=String.raw`(HT\d{4,8}[A-Z]{0,3}(?:-\d+)?)`;
 const bodyPattern=new RegExp(String.raw`^particles picked up using `+codePattern+String.raw` (MiraWIPEs?[®™]?) after completely wiping with current fab wiper$`,'iu');
 
+// The original pure first admission check, reusable before creating an
+// expensive protected detached owner transaction. It grants no paint proof.
+export function nativeParticleCaptionAttemptEligible(unit,rotation){
+ return !rotation&&/^Fig\.? \d{1,3}[a-z]?\s*:\s+Particles picked up using /iu.test(unit.orig);
+}
+
 // Source-bound description with a native underlined SKU. The blue glyphs and
 // the two possible underline segments never move: the painter may only
 // replace the adjacent black text inside the original five source boxes.

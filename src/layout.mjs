@@ -77,7 +77,7 @@ import {translationIssues} from './translation-quality.mjs';
 import {acceptsApprovedEtchText} from './etch-equipment-terms.mjs';
 import {acceptsApprovedBrandText} from './approved-consumable-brands.mjs';
 import {defaultTerms} from './glossary.mjs';
-import {planParticleCaptionNativeSku} from './pdf-particle-caption.mjs';
+import {planParticleCaptionNativeSku,nativeParticleCaptionAttemptEligible} from './pdf-particle-caption.mjs';
 import {recordNativeUnnumberedRecovery} from './native-unnumbered-recovery.mjs';
 import {hasExactAuthoredTailVariant,verifyCurrentAuthoredTailVariant} from './exact-authored-tail-variant.mjs';
 import {copyAndPaintFractionalNativeRegion,fractionalRegionOriginalMatches} from './pdf-native-fractional-region.mjs';
@@ -115,7 +115,7 @@ import {pdfDirectSourceSession,pdfPreviewSession,beginPdfUploadIdentity,beginCan
 import {createOrdinaryPhaseCarryKernel,ordinaryCarryNeedsIndependentAdaptivePaint} from './native-ordinary-phase-carry.mjs';
 import {createPreviewSourcePlaneCache,previewSourcePlaneRoute,createCurrentOriginalPageMetadataReaders} from './native-preview-source-plane-cache.mjs';
 import {indexPdfPageFonts} from './pdf-preview-fonts.mjs';
-import {pdfInk,yaleInkDiagnosticScope,pdfFontTraits,pdfEmphasisPlan,reviewedKlaBoldPlan,bindReviewedKlaBoldRow,pdfTabInkPair,pdfFeedControlInkPair,pdfTrailingLinkPlan,pdfCurrentTrailingLinkDraftPlacement,pdfKitSkuPlan,attachedVectorMarks,pdfClearHighlightTail,pdfVectorMarks,pdfNativeNamedSupplyTail,pdfNativeLegacyTipTail,pdfNativeLegacyAlternatePad,pdfNativeLegacyDescriptiveTail,hasNativeLegacySkuInk,pdfNativeSupplyPaperProof,pdfSupplyAnchor,pdfInlineSkuMarks,pdfNativeBoundSkuInkSplit,prepareNativeCountedSkuInkSource,nativeCountedSkuInkRuns,pdfCaptionSkuDialect,pdfPartialSkuDecoration,pdfRepeatedSkuDecoration,pdfSkuMarkOverlapsAnnotation,pdfNativePathKnockoutFilter,pdfNativePathKnockoutProof,pdfProvedNativeMarkInTile} from './pdf-style.mjs';
+import {pdfInk,yaleInkDiagnosticScope,pdfFontTraits,pdfEmphasisPlan,reviewedKlaBoldPlan,bindReviewedKlaBoldRow,pdfTabInkPair,pdfFeedControlInkPair,pdfTrailingLinkPlan,pdfCurrentTrailingLinkDraftPlacement,pdfKitSkuPlan,attachedVectorMarks,pdfClearHighlightTail,pdfVectorMarks,pdfNativeNamedSupplyTail,nativeNamedSupplyTailAttemptKind,pdfNativeLegacyTipTail,pdfNativeLegacyAlternatePad,pdfNativeLegacyDescriptiveTail,hasNativeLegacySkuInk,pdfNativeSupplyPaperProof,pdfSupplyAnchor,pdfInlineSkuMarks,pdfNativeBoundSkuInkSplit,prepareNativeCountedSkuInkSource,nativeCountedSkuInkRuns,pdfCaptionSkuDialect,pdfPartialSkuDecoration,pdfRepeatedSkuDecoration,pdfSkuMarkOverlapsAnnotation,pdfNativePathKnockoutFilter,pdfNativePathKnockoutProof,pdfProvedNativeMarkInTile} from './pdf-style.mjs';
 import {EmbeddedPdfBinaryData} from './pdf-local-codecs.mjs';
 import {unzipSync,zipSync,strToU8,strFromU8} from 'fflate';
 import {PDFDocument,degrees,rgb as pdfRgb,pushGraphicsState,popGraphicsState,rectangle,clip,endPath} from 'pdf-lib';
@@ -4173,10 +4173,8 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
         }
         let nativeNamedSupplyItems;
         async function paintNativeNamedSupplyTail(t,rowId){
-          const legacyTip=/^\u0083.* ScrubTIP®$/u.test(t.orig);
-          const legacyAlternate=/^\u0083.* or .* ScrubPAD$/u.test(t.orig);
-          const legacyTail=/^\u0083.* UltraSOLV® (?:ScrubPAD|Sponge|Wipers)(?: \(\d+ Wipers\))?$/u.test(t.orig)&&!legacyAlternate;
-          if(t.boxes.length!==1||(!legacyTip&&!legacyAlternate&&!legacyTail&&!/ MiraWIPE[®™]$/u.test(t.orig))||originalPage.rotate)return false;
+          const kind=nativeNamedSupplyTailAttemptKind(t,originalPage.rotate);if(!kind)return false;
+          const legacyTip=kind==='tip',legacyAlternate=kind==='alternate',legacyTail=kind==='descriptive';
           const box=t.boxes[0];
           nativeNamedSupplyItems??=(await readOriginalRaw()).items;
           const combined=legacyAlternate||legacyTail?box.styleRuns?.[0]:box.styleRuns?.length===1&&box.styleRuns[0];
@@ -4271,7 +4269,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
           }finally{for(const {canvas} of prepared)canvas.width=canvas.height=0;}
         }
         async function paintParticleCaptionKeepingNativeSku(t,rowId){
-          if(originalPage.rotate||!/^Fig\.? \d{1,3}[a-z]?\s*:\s+Particles picked up using /iu.test(t.orig))return false;
+          if(!nativeParticleCaptionAttemptEligible(t,originalPage.rotate))return false;
           const plan=planParticleCaptionNativeSku(opList,pdfjs.OPS,vectorMarks,t.boxes,t.orig,t.tr);
           if(!plan)return false;
           const proof=await getTextFreeProof();if(!proof)return false;
@@ -4644,7 +4642,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
               adjacentHeld==='rotated-adjacent-selected-proof-unavailable'?'相鄰字形已分離，選定文字原位安全覆蓋仍未證實；保留原圖。':'旋轉頁或非水平文字',source:t.orig,translation:t.tr,originalLines:t.boxes.length,linesAtOriginalSize:null,usedLines:null,fontPercent:null};
             overflow.push(record);layout.push(record);continue;
           }
-          if(await tryOwnerPaint(()=>paintParticleCaptionKeepingNativeSku(t,rowId)))continue;
+          if(nativeParticleCaptionAttemptEligible(t,originalPage.rotate)&&await tryOwnerPaint(()=>paintParticleCaptionKeepingNativeSku(t,rowId)))continue;
           // Use individual original line rectangles, preserving nearby diagram regions.
           const c=window.document.createElement('canvas'),scale=2.5;
           const m=c.getContext('2d');
@@ -4747,7 +4745,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
           }
           await getPageProof();
           await loadRenderedFontNames();
-          if(await tryOwnerPaint(()=>paintNativeNamedSupplyTail(t,rowId)))continue;
+          if(nativeNamedSupplyTailAttemptKind(t,originalPage.rotate)&&await tryOwnerPaint(()=>paintNativeNamedSupplyTail(t,rowId)))continue;
           if(protectedLegacySku){
             const record={page:s.p,state:'style-unresolved',reason:'未能安全分開料號與品名；保留料號原位，中文見閱讀版。',source:t.orig,translation:t.tr,originalLines:1,usedLines:null,fontPercent:null};
             overflow.push(record);layout.push(record);continue;

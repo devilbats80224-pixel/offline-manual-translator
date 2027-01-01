@@ -716,6 +716,17 @@ export function pdfProvedNativeMarkInTile(rect,left,bottom,scale,pixelHeight){
 // PDF.js text item as a black product name. A thin prefix underline and its
 // exact native following glyph sequence give the description's real gutter.
 // This plan never moves either SKU fragment, its decoration or the raised mark.
+// Source spelling/geometry alone selects whether the existing special tail
+// painter is applicable. Every eligible candidate still needs its unchanged
+// raw glyph, source/target, protected-pixel and rollback proofs.
+export function nativeNamedSupplyTailAttemptKind(unit,rotation){
+ if(unit.boxes.length!==1||rotation)return null;
+ if(/^\u0083.* ScrubTIP®$/u.test(unit.orig))return 'tip';
+ if(/^\u0083.* or .* ScrubPAD$/u.test(unit.orig))return 'alternate';
+ if(/^\u0083.* UltraSOLV® (?:ScrubPAD|Sponge|Wipers)(?: \(\d+ Wipers\))?$/u.test(unit.orig))return 'descriptive';
+ return / MiraWIPE[®™]$/u.test(unit.orig)?'named':null;
+}
+
 export function pdfNativeNamedSupplyTail(operators,ops,marks,items,box,source,translation,font){
  const row=source.match(/^([•●]\s*\(\d{1,4}\)\s+)([A-Z]{2,8}\d[A-Z0-9]*(-[A-Z0-9]+))\s+(MiraWIPE)(®)$/u);
  if(!row||translation!==nativeMiraWipeBom(source)||
