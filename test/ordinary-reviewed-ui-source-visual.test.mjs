@@ -104,3 +104,29 @@ test('exact reviewed UI edition selects canonical software decoder and genuine D
   const wrong=rgb.slice();wrong[0]^=1;const stages=[];assert.equal(await verifyReviewedUISourceAsset(owner,{...image,data:wrong},createCanvas,s=>stages.push(s)),null);assert.deepEqual(stages,['resource-rgba-rgb-held']);
  }finally{await t.destroy();c.width=c.height=0;}
 });
+
+test('source-reviewed text-only red foreground preserves authored local backing and refuses actual unrelated edge',async()=>{
+ const {reviewedOriginalUITextBackdrop:measured,composeReviewedUICell}=await import('../src/ordinary-reviewed-ui-source-visual.mjs'),{reviewedUISourceCellBackdrop}=await import('../src/ordinary-direct-flat-label-visual.mjs'),w=9,h=7,bg=[244,246,243,255],ink=[230,10,24,255];
+ const a=Uint8Array.from({length:w*h*4},(_,i)=>bg[i%4]);for(const [x,y]of [[3,2],[4,2],[5,2],[4,3]])a.set(ink,(y*w+x)*4);
+ const role={role:'flat-red-source-text-only',backgroundRGB:bg.slice(0,3),inkRGB:ink.slice(0,3)},input={role,raw:a,rawWidth:w,rawHeight:h,display:a,width:w,height:h};
+ assert.equal(reviewedUISourceCellBackdrop(a,w,h),null);
+ const result=measured?.(input)??reviewedUISourceCellBackdrop(a,w,h);assert.ok(result);assert.deepEqual(result.inkColor,ink.slice(0,3));
+ const mask=new Uint8Array(a.length);mask.set(ink,(4*w+3)*4);const out=composeReviewedUICell(a,mask,result);assert.ok(out);assert.deepEqual(Array.from(out.subarray((2*w+3)*4,(2*w+4)*4)),bg);assert.deepEqual(Array.from(out.subarray((4*w+3)*4,(4*w+4)*4)),ink);
+ const edge=a.slice();for(let x=0;x<w;x++)edge.set([20,20,20,255],x*4);
+ assert.equal(measured({...input,display:edge}),null);assert.equal(measured({...input,raw:edge}),null);
+ assert.equal(measured({...input,role:{...role,backgroundRGB:[1,2,3]}}),null);
+ assert.equal(measured({...input,role:{...role,inkRGB:[1,2,3]}}),null);
+ const pure=Uint8Array.from(a,(_,i)=>bg[i%4]);assert.equal(measured({...input,display:pure}),null);
+});
+
+test('source-reviewed row backing preserves exact bilateral edges and refuses unknown gradient or clipped foreign target',async()=>{
+ const {reviewedOriginalUITextBackdrop:measured,composeReviewedUICell}=await import('../src/ordinary-reviewed-ui-source-visual.mjs'),w=9,h=7,ink=[10,15,20,255];
+ const a=new Uint8Array(w*h*4);for(let y=0;y<h;y++)for(let x=0;x<w;x++)a.set([175+y,196+y,228+y,255],(y*w+x)*4);
+ a.set(ink,(2*w+3)*4);a.set(ink,(3*w+3)*4);
+ const input={role:{role:'row-backed-dark-source-text-only',inkRGB:ink.slice(0,3)},raw:a,rawWidth:w,rawHeight:h,display:a,width:w,height:h};
+ const backing=measured(input);assert.ok(backing);
+ const target=new Uint8Array(a.length);target.set(ink,(3*w+4)*4);const out=composeReviewedUICell(a,target,backing);assert.ok(out);
+ for(let y=0;y<h;y++)for(const x of [0,w-1])assert.deepEqual(Array.from(out.subarray((y*w+x)*4,(y*w+x+1)*4)),Array.from(a.subarray((y*w+x)*4,(y*w+x+1)*4)));
+ const wrong=a.slice();wrong[(2*w)*4]++;assert.equal(measured({...input,display:wrong}),null);assert.equal(measured({...input,raw:wrong}),null);
+ target.set(ink,(3*w)*4);assert.equal(composeReviewedUICell(a,target,backing),null);
+});
