@@ -2464,9 +2464,18 @@ function prepareReviewedDamagedExportCover(j,page=null,onHold){
   if(!live())return hold('current');const cover=Object.freeze({selection:page,pages:Object.freeze(found.map(f=>Object.freeze({page:f.page,view:f.view}))),...(found.length===1?{page:found[0].page,view:found[0].view,...(found[0].previewSubset?{previewSubset:found[0].previewSubset}:{})}:{}),current:live});cache.set(page,cover);while(cache.size>3)cache.delete(cache.keys().next().value);return cover;
  }catch{return hold('exception');}
 }
+// A displayed body row can contain an approved explicit hard line.
+ // Keep only the boundaries when joining would make them ambiguous; do not
+ // duplicate document text in the DOM or infer separate source owners.
+function displayBodyRows(pre,rows){
+ if(!pre)return;
+ pre.textContent=rows.join('\n');
+ if(rows.some(row=>/[\r\n]/u.test(row)))pre.dataset.nativeBodyRowLengths=JSON.stringify(rows.map(row=>row.length));
+ else delete pre.dataset.nativeBodyRowLengths;
+}
 function clearMainBodyProjection(record){
  const {pre,note,body}=record;
- pre.textContent=body.result.join('\n');delete pre.dataset.nativeBodyResults;delete pre.dataset.nativeBodyProjectedResults;delete pre.dataset.nativeBodyGroups;delete pre.dataset.nativeBodyRawReconstructedGroups;delete pre.dataset.nativeBodySplitGroups;delete pre.dataset.nativeCrossPageGroups;
+ displayBodyRows(pre,body.result);delete pre.dataset.nativeBodyResults;delete pre.dataset.nativeBodyProjectedResults;delete pre.dataset.nativeBodyGroups;delete pre.dataset.nativeBodyRawReconstructedGroups;delete pre.dataset.nativeBodySplitGroups;delete pre.dataset.nativeCrossPageGroups;
  note.hidden=true;record.projection=null;
 }
 function refreshMainBodyProjection(record){
@@ -2764,6 +2773,7 @@ function freshRotatedDisplayRow(j,row){
 function card(s,j=null){
   const el=document.createElement('section');
   el.innerHTML='<h3>'+escapeHTML(s.label)+'</h3>'+(s.caution||s.review?'<small>請核對原文'+(s.review?' · 有待校對':' · 含操作指令，請核原文')+'</small>':'')+'<pre data-side="translation">'+escapeHTML(s.result.join('\n'))+'</pre><pre data-side="source">'+escapeHTML(s.lines.join('\n'))+'</pre>';
+  for(const [side,rows] of [['translation',s.result],['source',s.lines]])if(rows.some(row=>/[\r\n]/u.test(row)))displayBodyRows(el.querySelector(':scope > pre[data-side='+side+']'),rows);
   const rotated=freshRotatedDisplayRow(j,s);
   if(rotated){const tp=el.querySelector(':scope > pre[data-side=translation]'),sp=el.querySelector(':scope > pre[data-side=source]');tp.dataset.nativeBodyResults=JSON.stringify(s.result);sp.dataset.nativeBodySources=JSON.stringify(s.lines);tp.dataset.recoveredSourceOnlyGroupCount=String(s.retainedReadingAlignment.groups.length);tp.textContent=rotated.result.join('\n');sp.textContent=rotated.lines.join('\n');}
   const main=j&&!rotated?mountMainBodyProjection(el,j,s):null;

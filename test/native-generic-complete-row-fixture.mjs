@@ -34,7 +34,7 @@ export async function completeNativeRowTargetFixture({source,sourceSha=H(source)
   const traits=b=>pdfFontTraits(originalPage.commonObjs.get(names(b.styleRuns[0]))),type=(b,size)=>{const t=traits(b);return (t.italic?'italic ':'')+(t.bold?'bold ':'')+(size*2.5)+'px "PingFang TC","Microsoft JhengHei","Noto Sans CJK TC",sans-serif';},measure=createCanvas(1,1);scratch.push(measure);
   const m=measure.getContext('2d'),owners=[];
   for(const ordinal of ordinals){
-   const unit=sections[0].units[ordinal],fit=fitPdfRows({boxes:unit.boxes,glyphs:pdfWrapAtoms(unit.tr),scale:2.5,measureFor:(b,size)=>{m.font=type(b,size);return text=>m.measureText(text).width;}});
+   const unit=sections[0].units[ordinal],fit=fitPdfRows({boxes:unit.boxes,glyphs:pdfWrapAtoms(unit.tr),scale:2.5,hardLineBreaks:true,measureFor:(b,size)=>{m.font=type(b,size);return text=>m.measureText(text).width;}});
    assert.ok(fit&&unit.boxes.length>1);const groupToken=bindReviewedGenericNativeTargetGroup({doc,page:1,ordinal,draw:fit.draw,current});assert.ok(groupToken);assert.ok(captureReviewedGenericNativeTransactionOwner(pageToken,ordinal));
    const tiles=[];
    for(const [tile,draw] of fit.draw.entries()){

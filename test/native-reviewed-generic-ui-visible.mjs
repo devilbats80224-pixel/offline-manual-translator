@@ -24,7 +24,7 @@ export async function verifyGenericUiFragmentFit({unit,target,tiles,originalPage
    if(!traits[0]||traits.some(t=>!t||t.bold!==traits[0].bold||t.italic!==traits[0].italic))return false;
    styles.set(box,traits[0]);
   }
-  const fit=fitPdfRows({boxes:unit.boxes,glyphs:pdfWrapAtoms(target),scale,measureFor:(box,size)=>{
+  const fit=fitPdfRows({boxes:unit.boxes,glyphs:pdfWrapAtoms(target),scale,hardLineBreaks:true,measureFor:(box,size)=>{
    const t=styles.get(box);m.font=(t.italic?'italic ':'')+(t.bold?'bold ':'')+(size*scale)+'px "PingFang TC","Microsoft JhengHei","Noto Sans CJK TC",sans-serif';
    return text=>m.measureText(text).width;
   }});
@@ -54,7 +54,7 @@ export async function verifyGenericUiVisible({original,output,page,reported,body
   const scopes=[],multi=[];
   for(const r of reported.rows){
    const u=section.units[r.ordinal],owner=owners.rows[r.ordinal],target=body.target[r.ordinal],tiles=Array.isArray(r.tiles)?r.tiles:[{tile:0,used:true,bounds:r.bounds,scope:r.scope}];
-   if(!u||!Array.isArray(u.boxes)||u.boxes.length!==tiles.length||u.boxes.length>24||owner?.role!=='native-extraction-source-items-only'||owner.sourceSHA!==r.sourceSHA||u.orig!==u.text||u.orig!==body.source[r.ordinal]||typeof target!=='string'||target===u.orig||!/[\p{Script=Han}]/u.test(target)||/[\r\n]/u.test(target)||await sha(u.orig)!==r.sourceSHA||await sha(target)!==r.targetSHA||!tiles[0]?.used)return false;
+   if(!u||!Array.isArray(u.boxes)||u.boxes.length!==tiles.length||u.boxes.length>24||owner?.role!=='native-extraction-source-items-only'||owner.sourceSHA!==r.sourceSHA||u.orig!==u.text||u.orig!==body.source[r.ordinal]||typeof target!=='string'||target===u.orig||!/[\p{Script=Han}]/u.test(target)||tiles.length===1&&/[\r\n]/u.test(target)||await sha(u.orig)!==r.sourceSHA||await sha(target)!==r.targetSHA||!tiles[0]?.used)return false;
    if(tiles.length>1&&(owner.lineItemSHAs?.length!==tiles.length||u.boxes.some(b=>typeof b.text!=='string'||!b.text.trim())||u.boxes.map(b=>b.text).join(' ')!==u.orig))return false;
    let blank=false;
    for(const [i,t] of tiles.entries()){

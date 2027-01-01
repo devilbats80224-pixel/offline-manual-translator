@@ -42,22 +42,46 @@ export function fitLargestMeasuredRatio(attempt,{preferredOnly=false,preferred=[
  }
  return best;
 }
+// Explicit authored field/paragraph breaks are boundaries, not paintable
+// glyphs. Preserve every supplied atom inside its line and the exact hard
+// break order. An empty or edge-spaced hard line is not an independently
+// proved original native text owner for this strict reviewed route.
+export function pdfHardLineAtomGroups(atoms){
+ if(!Array.isArray(atoms)||!atoms.length||atoms.some(a=>typeof a!=='string'||!a))return null;
+ const groups=[[]];
+ for(let i=0;i<atoms.length;i++){
+  const a=atoms[i];
+  if(a==='\r'||a==='\n'||a==='\r\n'){
+   if(a==='\r'&&atoms[i+1]==='\n')i++;
+   groups.push([]);continue;
+  }
+  if(/[\r\n]/u.test(a))return null;
+  groups.at(-1).push(a);
+ }
+ if(groups.length>1&&groups.some(g=>{const text=g.join('');return !text||text.trim()!==text;}))return null;
+ return groups;
+}
+
 // Preserve supplied source anchors and indivisible printed values. The
 // caller still must prove safe placement and the actual visible ink.
-export function fitPdfRows({boxes,glyphs,scale,measureFor,absoluteSize=null,preferredOnly=false}){
+export function fitPdfRows({boxes,glyphs,scale,measureFor,absoluteSize=null,preferredOnly=false,hardLineBreaks=false}){
  if(!boxes.length||!Number.isFinite(scale)||scale<=0||boxes.some(b=>![b.x,b.y,b.w,b.h].every(Number.isFinite)||b.w*scale<=.6||b.h<=0))return null;
- const absolute=Number.isFinite(absoluteSize);
+ const absolute=Number.isFinite(absoluteSize),groups=hardLineBreaks?pdfHardLineAtomGroups(glyphs):[glyphs];
+ if(!groups)return null;
  const attempt=ratio=>{
-  const draw=[];let at=0;
+  const draw=[];let at=0,group=0;
   for(const box of boxes){
    const size=absolute?absoluteSize:box.h*ratio,max=box.w*scale-.6;
    if(!Number.isFinite(size)||size<=0||!Number.isFinite(max))return null;
-   const measure=measureFor(box,size);let line='';
-   while(at<glyphs.length&&measure(line+glyphs[at])<=max)line+=glyphs[at++];
+   const measure=measureFor(box,size);let line='';const atoms=groups[group];
+   if(atoms){
+    while(at<atoms.length&&measure(line+atoms[at])<=max)line+=atoms[at++];
+    if(at===atoms.length){group++;at=0;}
+   }
    if(line.trim()&&!(measure(line.trim())>0))return null;
    draw.push({box,s:line.trim(),size});
   }
-  return at===glyphs.length?{draw,ratio}:null;
+  return group===groups.length?{draw,ratio}:null;
  };
  return absolute?attempt(absoluteSize/Math.min(...boxes.map(b=>b.h))):fitLargestMeasuredRatio(attempt,{preferredOnly});
 }

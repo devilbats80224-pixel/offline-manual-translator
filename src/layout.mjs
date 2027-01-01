@@ -5162,7 +5162,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
           let found=false, fittedAt, boxes=t.boxes;
           let measuredFallback=false;
           function fit(){
-            const result=fitPdfRows({boxes,glyphs,scale,preferredOnly:!measuredFallback,measureFor:(box,size)=>{
+            const result=fitPdfRows({boxes,glyphs,scale,preferredOnly:!measuredFallback,hardLineBreaks:!!genericPageToken&&boxes.length>1,measureFor:(box,size)=>{
               m.font=styleFont(size,traitsAt(box));
               return text=>emphasis?styledMeasure(m,text,size,box):m.measureText(text).width;
             }});

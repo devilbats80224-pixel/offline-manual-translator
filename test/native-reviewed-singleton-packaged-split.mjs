@@ -22,6 +22,26 @@ const H=x=>createHash('sha256').update(x).digest('hex');
 // Passive observation of the actual mounted source/target reading. A main
 // body projection may display the very same singleton without a duplicate
 // aside. This only diagnoses the route; it does not satisfy physical Save.
+// Read exactly the current visible source/target rows. Explicit line breaks
+// within one approved owner are not extra source ordinals.
+export function readVisibleNativeBodyRows(pre){
+ try{
+  if(!pre||typeof pre.textContent!=='string')return null;const text=pre.textContent;
+  if(pre.dataset.nativeBodyProjectedResults!==undefined){
+   const rows=JSON.parse(pre.dataset.nativeBodyProjectedResults);
+   return Array.isArray(rows)&&rows.every(r=>typeof r==='string')&&rows.join('\n')===text?rows:null;
+  }
+  if(pre.dataset.nativeBodyRowLengths===undefined)return text.split('\n');
+  const lengths=JSON.parse(pre.dataset.nativeBodyRowLengths);
+  if(!Array.isArray(lengths)||!lengths.length||lengths.some(n=>!Number.isSafeInteger(n)||n<0||n>text.length))return null;
+  let at=0;const rows=[];
+  for(const [i,n] of lengths.entries()){
+   if(at+n>text.length)return null;rows.push(text.slice(at,at+n));at+=n;
+   if(i<lengths.length-1){if(text[at]!=='\n')return null;at++;}
+  }
+  return at===text.length&&rows.join('\n')===text?rows:null;
+ }catch{return null;}
+}
 export async function singletonMountedReadingRoute(section,rows){
  try{
   if(!section||!Array.isArray(rows)||!rows.length)return 'source-reading-absent';
@@ -279,9 +299,10 @@ export async function createPackagedSingletonSplitProbe(mode,glyphMetrics){
     const genericBodies=genericReceipt?await view.locator('#results > section').evaluateAll((xs,selectedPages)=>{
      const out={};for(const section of xs){const label=section.querySelector('h3')?.textContent?.match(/^PDF 第 (\d+) 頁$/u),page=Number(label?.[1]);if(!selectedPages.includes(page))continue;
       if(Object.hasOwn(out,page))return null;
-      out[page]={source:section.querySelector(':scope > pre[data-side=source]')?.textContent?.split('\n'),target:section.querySelector(':scope > pre[data-side=translation]')?.textContent?.split('\n')};
+      const current=side=>{const pre=section.querySelector(':scope > pre[data-side='+side+']');return pre?{textContent:pre.textContent,dataset:{nativeBodyProjectedResults:pre.dataset.nativeBodyProjectedResults,nativeBodyRowLengths:pre.dataset.nativeBodyRowLengths}}:null;};
+      out[page]={source:current('source'),target:current('translation')};
      }return out;
-    },genericReceipt.pages.map(p=>p.page)):null;
+    },genericReceipt.pages.map(p=>p.page)).then(rows=>rows&&Object.fromEntries(Object.entries(rows).map(([page,row])=>[page,{source:readVisibleNativeBodyRows(row.source),target:readVisibleNativeBodyRows(row.target)}]))):null;
     if(genericReceipt&&(!genericBodies||genericReceipt.pages.some(p=>!Array.isArray(genericBodies[p.page]?.source)||!Array.isArray(genericBodies[p.page]?.target))))return {stage:'generic-body-held',saveVerified:false,previewVerified:false,workerPhases};
     const previewResult=await provePreview(save);
     const {select,...previewOutcome}=previewResult;

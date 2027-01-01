@@ -10,7 +10,7 @@ import {indexPdfPageFonts} from './pdf-preview-fonts.mjs';
 import {pdfInk,pdfFontTraits} from './pdf-style.mjs';
 import {prepareRetainedSourceRasterContext} from './native-retained-preview.mjs';
 import {PDFImage,PngEmbedder} from 'pdf-lib';
-import {pdfWrapAtoms} from './layout-report.mjs';
+import {pdfWrapAtoms,pdfHardLineAtomGroups} from './layout-report.mjs';
 const originals=new WeakMap(),filters=new WeakMap(),rasters=new WeakMap(),tiles=new WeakMap(),groups=new WeakMap();
 const own=(o,k)=>{const d=o&&Object.getOwnPropertyDescriptor(o,k);return d&&Object.hasOwn(d,'value')?d.value:undefined;};
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b),sha=async b=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',b)),v=>v.toString(16).padStart(2,'0')).join('');
@@ -39,18 +39,20 @@ export function bindReviewedGenericNativeTargetGroup({doc,page,ordinal,draw,curr
   if(!Number.isSafeInteger(page)||page<1||!Number.isSafeInteger(ordinal)||ordinal<0)return hold('binding-address');
   if(typeof current!=='function'||current()!==true)return hold('binding-current');
   if(!Array.isArray(boxes)||boxes.length<2||!Array.isArray(draw)||draw.length!==boxes.length)return hold('binding-box-count');
-  if(typeof target!=='string'||!target.trim()||target.trim()!==target||/[\r\n]/u.test(target)||target===source)return hold('binding-target');
+  if(typeof target!=='string'||!target.trim()||target.trim()!==target||target===source)return hold('binding-target');
   if(source!==unit.text||boxes.map(b=>b.text).join(' ')!==source)return hold('binding-source');
   if(owned?.role!=='native-extraction-source-items-only'||owned.lineItemSHAs?.length!==boxes.length)return hold('binding-ownership');
   const geometries=boxes.map(reviewedGenericNativeTileBounds);
   if(draw.some((d,i)=>d?.box!==boxes[i]||!Number.isFinite(d.size)||d.size<=0))return hold('binding-draw');if(geometries.some(g=>!g))return hold('binding-geometry');if(draw.some(d=>typeof d.s!=='string'||d.s.trim()!==d.s))return hold('binding-draw');
-  const atoms=pdfWrapAtoms(target);if(!atoms.length||atoms.join('')!==target)return hold('binding-atoms');
-  let at=0,empty=false;
+  const atoms=pdfWrapAtoms(target),hardLines=pdfHardLineAtomGroups(atoms);if(!atoms.length||atoms.join('')!==target||!hardLines)return hold('binding-atoms');
+  let at=0,group=0,empty=false;
   for(const d of draw){if(!d.s){empty=true;continue;}if(empty)return hold('binding-wrap-empty');
-   let line='';while(at<atoms.length&&line.trim()!==d.s){line+=atoms[at++];if(!d.s.startsWith(line.trim()))return hold('binding-wrap-content');}
+   const lineAtoms=hardLines[group];if(!lineAtoms)return hold('binding-wrap-content');
+   let line='';while(at<lineAtoms.length&&line.trim()!==d.s){line+=lineAtoms[at++];if(!d.s.startsWith(line.trim()))return hold('binding-wrap-content');}
    if(line.trim()!==d.s)return hold('binding-wrap-content');
+   if(at===lineAtoms.length){group++;at=0;}
   }
-  if(at!==atoms.length)return hold('binding-wrap-tail');
+  if(group!==hardLines.length)return hold('binding-wrap-tail');
   const refs=draw.slice(),boxRefs=boxes.slice(),lines=draw.map(d=>d.s),sizes=draw.map(d=>d.size),edition=doc.fileDigest,revision=renderUnitRevision(unit),graph=JSON.stringify(nativeSourceGraph(section));let valid=true;
   const live=()=>{try{return valid=valid&&current()===true&&doc.fileDigest===edition&&doc.sections[page-1]===section&&section.units[ordinal]===unit&&unit.orig===source&&unit.text===source&&unit.tr===target&&renderUnitRevision(unit)===revision&&unit.boxes===boxes&&boxes.length===boxRefs.length&&boxRefs.every((b,i)=>boxes[i]===b&&same(reviewedGenericNativeTileBounds(b),geometries[i]))&&draw.length===refs.length&&refs.every((d,i)=>draw[i]===d&&d.box===boxRefs[i]&&d.s===lines[i]&&d.size===sizes[i])&&JSON.stringify(nativeSourceGraph(section))===graph;}catch{return valid=false;}};
   if(!live())return hold('binding-final-current');const token=Object.freeze({});groups.set(token,{doc,unit,page,ordinal,refs,lines,sizes,live});return token;
