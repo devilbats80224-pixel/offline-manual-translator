@@ -322,3 +322,20 @@ test('actual scan range admits exact partial reconciled PECVD UI roster without 
  const scan=bind(source);let got;await scan(job,3,3,(page,data)=>{assert.equal(page,3);got=data},()=>false,{signal:new AbortController().signal});
  assert.ok(got?.freshSourceReading?.current());assert.equal(got.freshSourceReading.section.lines.length,28);assert.equal(got.freshSourceReading.section.imageReview.graphicSourceUnknown,1);assert.equal(got.freshSourceReading.section.unresolved.filter(Boolean).length,1);assert.equal(got.savedSection,undefined);
 });
+
+test('TEL Lithius p10 explicit independently reviewed zero graphic text roster closes current source review, not missing evidence or a copied annotation count',async()=>{
+ const {OPS}=await import('pdfjs-dist/legacy/build/pdf.mjs'),{sourceGraphicInventory}=await import('../src/source-graphic-inventory.mjs'),x=fixture('tel-lithius-pm',10),e=x.source,view=x.doc.sections[9].view.viewBox;
+ assert.deepEqual(e.sourceReviewEvidence.sourceGraphicRows,[]);assert.ok(e.objects.every(o=>o.disposition==='source-photo-preserve-original'));
+ const annotation={annotationType:2,subtype:'Link',annotationFlags:0,hasAppearance:false,hasOwnCanvas:false,rotation:0,isEditable:false,borderStyle:{width:0},id:'fixture-link-0',rect:[10,10,11,11],url:'https://example.invalid/reference'};
+ const list={fnArray:[OPS.fill,...x.raster.map(()=>OPS.paintImageXObject)],argsArray:[[],...x.raster.map(()=>[])]},receipts=x.raster.map((_,i)=>({operatorIndex:i+1,malformed:false,expected:1,bound:1})),inv=a=>sourceGraphicInventory(list,OPS,x.raster,receipts,a.length,{annotations:a,items:[],viewBox:view,rotation:0});
+ let inventory=inv([annotation]);assert.deepEqual(inventory,e.inventory);x.doc.graphicInventoryAt=()=>inventory;
+ const req={...x.req,revision:['zero-source-review']},p=fresh.readFreshReviewedGraphicSource(req);assert.ok(p?.current());assert.equal(p.section.imageReview.labels,0);assert.equal(p.section.imageReview.graphicSourceUnknown,0);assert.equal(p.section.imageReview.images,4);assert.equal(p.paintAuthority,false);assert.equal(p.saveAuthority,false);
+ assert.deepEqual(fresh.readFreshReviewedGraphicNotes(p.section,{doc:x.doc,page:10}).groups,[]);assert.deepEqual(fresh.readFreshReviewedGraphicSourceCoverage(p.section,{doc:x.doc,page:10,revision:req.revision}).rows,[]);
+ assert.equal(fresh.readFreshReviewedGraphicSource({...req,bytes:req.bytes+1}),null);
+ const q=recovered.find(r=>r.edition===e.edition&&r.page===10);assert.ok(fresh.reviewedExplicitEmptyGraphicRoster(e,[q]));
+ for(const mutate of [r=>delete r.sourceReviewEvidence.sourceGraphicRows,r=>r.sourceReviewEvidence.sourceGraphicRows.push({source:'Unknown',target:'未知'}),r=>r.objects[0].disposition='unknown',r=>r.objects.pop(),r=>r.sourceReviewEvidence.currentOwnedGraphicReviewSHA='0'.repeat(64)]){const bad=structuredClone(e);mutate(bad);assert.equal(fresh.reviewedExplicitEmptyGraphicRoster(bad,[q]),false);}
+ assert.equal(fresh.reviewedExplicitEmptyGraphicRoster(e,[]),false);assert.equal(fresh.reviewedExplicitEmptyGraphicRoster(e,[q,q]),false);
+ annotation.hasAppearance=true;assert.equal(p.current(),false);assert.equal(fresh.readFreshReviewedGraphicSource(req),null);
+ annotation.hasAppearance=false;inventory={...inv([annotation])};assert.equal(fresh.readFreshReviewedGraphicSource(req),null);
+ inventory=inv([annotation]);x.named[0].anchor[0]++;assert.equal(fresh.readFreshReviewedGraphicSource(req),null);
+});

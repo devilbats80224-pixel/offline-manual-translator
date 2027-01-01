@@ -24,6 +24,7 @@ import {hasReviewedVectorWordmark} from './reviewed-vector-wordmark-caption.mjs'
 import {reviewedInvisibleSourceRaster} from './reviewed-adjacent-graphic-label.mjs';
 import {readReviewedVisiblePhotoGraphicSource} from './reviewed-visible-photo-caption.mjs';
 import {readRecoveredReviewedPreviewPage} from './recovered-reviewed-preview.mjs';
+import recoveredSourceRecords from './recovered-reviewed-preview-data.mjs';
 import {projectRequiredTerminology} from './required-chamber-terminology.mjs';
 import {hasAnyPublicImageReadingPage,hasPublicTechnicalImagePage,publicBulkImageClaims} from './public-technical-image-claim.mjs';
 import {hasReviewedNativeOcrPage} from './reviewed-native-ocr-reading.mjs';
@@ -147,6 +148,25 @@ function exactPartialSourceReading(e,r,native){
   const candidates=labelPins.filter(p=>p.edition===e.edition&&p.page===e.page&&String(p.ownerXref)===String(r.owner.xref)&&p.assetSHA===r.owner.rgbaSHA&&p.rawAssetSHA===r.owner.rawAssetSHA);
   if(candidates.length!==1)return false;const p=candidates[0],v=p.rows.filter(x=>x.source===r.source&&x.target===r.target&&x.partial===true);
   return v.length===1&&sha(v[0].sourceAssetCropSHA)&&Array.isArray(v[0].sourceAssetBox)&&v[0].sourceAssetBox.length===4&&v[0].sourceAssetBox.every(Number.isSafeInteger)&&v[0].sourceAssetBox[0]>=0&&v[0].sourceAssetBox[1]>=0&&v[0].sourceAssetBox[2]>v[0].sourceAssetBox[0]&&v[0].sourceAssetBox[3]>v[0].sourceAssetBox[1]&&v[0].sourceAssetBox[2]<=r.owner.width&&v[0].sourceAssetBox[3]<=r.owner.height&&Array.isArray(p.nativeMeaning)&&p.nativeMeaning.length>0&&p.nativeMeaning.every(q=>native.units[q.ordinal]?.orig===native.units[q.ordinal]?.text&&sourceHash(native.units[q.ordinal].orig)===q.sourceSHA);
+ }catch{return false;}
+}
+// Explicit empty independently reviewed original roster, not a missing
+// OCR result. In the older sealed source record an empty rows array was
+// omitted in JSON; its actual review digest still authenticates rows:[],
+// every preserved owner and every independently classified clipped mark.
+export function reviewedExplicitEmptyGraphicRoster(e,records=recoveredSourceRecords){
+ try{
+  const v=e?.sourceReviewEvidence,owners=e?.objects;
+  if(!noAuthority(e)||e.sourceMatches!==true||!Array.isArray(v?.sourceGraphicRows)||v.sourceGraphicRows.length!==0||!Array.isArray(owners)||!owners.length||owners.some(o=>o.disposition!=='source-photo-preserve-original'||o.opaque!==true||o.nonOpaquePixels!==0||!sha(o.rgbaSHA)||!sha(o.rawAssetSHA))||e.vectorReview?.disposition!=='original-source-graphics-and-native-decorations-retained')return false;
+  const matched=records.filter(q=>q.edition===e.edition&&q.page===e.page&&q.sourceReviewSHA===sourceHash(JSON.stringify(e)));if(matched.length!==1)return false;
+  const q=matched[0],g=q.localGraphicReview,prior=q.image,markers=g?.partialOriginalMarks,preserved=g?.preservedOwners;
+  if(q.rawBytes!==e.sourceBytes||q.documentPageCount!==e.pageCount||q.photoOnly!==true||q.sourceOnly!==true||q.automaticStore!==false||q.paintAuthority!==false||q.saveAuthority!==false||q.actualCaptureSHA!==v.actualCaptureSHA||
+   !g||g.schema!=='actual-current-source-owned-graphic-notes-v1'||g.sourceOnly!==true||g.automaticStore!==false||g.paintAuthority!==false||g.saveAuthority!==false||sourceHash(JSON.stringify(g))!==v.currentOwnedGraphicReviewSHA||g.originalFullPageSHA!==v.originalFullPageSHA||g.actualCaptureSHA!==v.actualCaptureSHA||g.sourceInventorySHA!==sourceHash(JSON.stringify(owners))||g.priorImageReadingSHA!==v.priorImageReadingSHA||g.rows!==undefined&&(!Array.isArray(g.rows)||g.rows.length!==0)||
+   !Array.isArray(q.graphics)||q.graphics.length||!Array.isArray(prior?.lines)||prior.lines.length||!Array.isArray(prior.result)||prior.result.length||!Array.isArray(prior.unresolved)||prior.unresolved.length||prior.imageReview?.images!==owners.length||['labels','uncertain','untranslated','unplaced','graphicSourceUnknown'].some(k=>prior.imageReview[k]!==0)||
+   !Array.isArray(preserved)||preserved.length!==owners.length||!Array.isArray(markers)||sourceHash(JSON.stringify({rows:[],preservedOwners:preserved,partialOriginalMarks:markers}))!==g.inkReviewSHA)return false;
+  if(!owners.every((o,i)=>{const p=preserved[i];return p.xref===o.xref&&p.assetSHA===o.rgbaSHA&&p.rawAssetSHA===o.rawAssetSHA&&sha(p.sourcePhotoRGBASHA)&&p.sourcePhotoRGBASHA===p.afterPhotoRGBASHA;}))return false;
+  const seen=new Set();
+  return markers.every(m=>{const matches=owners.filter(o=>o.xref===m.xref&&o.rgbaSHA===m.assetSHA&&o.rawAssetSHA===m.rawAssetSHA),b=m.sourceAssetBox,k=JSON.stringify([m.xref,b]);if(matches.length!==1||seen.has(k)||m.disposition!=='clipped-original-brand-or-identifier-preserved-not-learned'||m.automaticStore!==false||typeof m.visibleFragment!=='string'||!m.visibleFragment.includes('…')||!sha(m.sourceAssetCropSHA)||!Array.isArray(b)||b.length!==4||!b.every(Number.isSafeInteger)||b[0]<0||b[1]<0||b[2]<=b[0]||b[3]<=b[1]||b[2]>matches[0].width||b[3]>matches[0].height)return false;seen.add(k);return true;});
  }catch{return false;}
 }
 export function readFreshReviewedGraphicSource({doc,page,bytes,current,overridden,revision=null}={}){
@@ -294,7 +314,7 @@ export function readFreshReviewedGraphicSource({doc,page,bytes,current,overridde
    const matching=visible.filter(a=>String(a.o.xref)===String(r.ownerXref)&&a.o.rgbaSHA===r.ownerRGBA);
    return matching.length===1?{source:r.source,target:r.target,owner:matching[0].o}:null;
   });
-  if(!observedRows?.length||observedRows.some(r=>!r||typeof r.source!=='string'||typeof r.target!=='string'||!r.source.trim()||!/\p{Script=Han}/u.test(r.target)||r.source===r.target||r.source.includes('…')&&!exactPartialSourceReading(e,r,native)||r.source.includes('\ufffd')||!printedNumericInvariant(r.source,r.target).exact||overridden(r.source))||new Set(observedRows.map(r=>JSON.stringify([r.owner.operatorIndex,r.source]))).size!==observedRows.length||visible.some(a=>!observedRows.some(r=>r.owner===a.o)))return null;
+  if(!Array.isArray(observedRows)||!observedRows.length&&(visible.length!==0||!reviewedExplicitEmptyGraphicRoster(e))||observedRows.some(r=>!r||typeof r.source!=='string'||typeof r.target!=='string'||!r.source.trim()||!/\p{Script=Han}/u.test(r.target)||r.source===r.target||r.source.includes('…')&&!exactPartialSourceReading(e,r,native)||r.source.includes('\ufffd')||!printedNumericInvariant(r.source,r.target).exact||overridden(r.source))||new Set(observedRows.map(r=>JSON.stringify([r.owner.operatorIndex,r.source]))).size!==observedRows.length||visible.some(a=>!observedRows.some(r=>r.owner===a.o)))return null;
   const rows=canonicalizeReviewedWordmarkFragments(observedRows,visible);
   const requiredReadings=rows===observedRows?rows:[...observedRows,...rows];
   const currentReadings=()=>requiredReadings.every(r=>!overridden(r.source)&&(!r.source.includes('…')||exactPartialSourceReading(e,r,native)));
