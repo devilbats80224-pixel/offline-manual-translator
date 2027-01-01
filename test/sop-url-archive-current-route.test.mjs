@@ -15,7 +15,7 @@ import{bindPairedReservationNativeIntent}from'../src/pdf-contextual-emphasis.mjs
 import{readCurrentOxsArchive,verifyOxsArchivePairs,verifyOxsMountedFrame,verifyOxsArchiveOutput}from'./oxs-current-archive-proof.mjs';
 import atomicCatalogue from'../src/public-reconstructed-body-catalog.json'with{type:'json'};
 import{publicTrailingUrlRows}from'../src/public-trailing-url-host-intent.mjs';
-import{readOrdinaryCurrentUrlArchive,verifyOrdinaryUrlMountedFrame,verifyOrdinaryUrlArchiveOutput}from'./public-url-current-archive-proof.mjs';
+import{readOrdinaryCurrentUrlArchive,verifyOrdinaryUrlMountedFrame,verifyCurrentUrlSavedOutput}from'./public-url-current-archive-proof.mjs';
 
 async function input(id){
  const p=packs.find(x=>x.id===id),pin={sha:p.rawSHA,bytes:p.rawBytes,recipe:p.recipe},prior=readEarlyBundledDraft(pin),{sections}=await readBundledNativeSkeleton(prior.lazySource,pin),doc={fileDigest:p.rawSHA,sections,renderComparison(){assert.fail('archive must not rerender');}},job={doc,file:{size:p.rawBytes},sections:[],imageSections:[],repairs:[],glossary:'terms'};
@@ -35,7 +35,7 @@ test('exact authenticated URL visual archive resolves real current searchable Sa
    const collected=await collectVisualDraftFramesInOrder({pageCount:p.pages,current,canRenderMissing:()=>false,render:()=>assert.fail('no render'),reuse:async(page,workCurrent)=>{const f=await captureBundledVisualDraftFrameForSave({job,page,reservation,figureRevision:()=>['terms'],workCurrent,protectedSourcePages:[]});return currentFullSopVisualArchiveFrame(f,{job,page})?f:null;}});
    assert.equal(collected.workers,0);assert.equal(collected.frames.length,p.pages);
    const output=await composeCurrentVisualDraftPdf({frames:collected.frames,sourceSHA:p.rawSHA,current});assert.equal(output.visualDraft,true);assert.equal(output.saveVerified,false);
-   const reopened=await verifyOrdinaryUrlArchiveOutput(a,output.bytes);assert.equal(reopened.protectedRows,owners);assert.equal(reopened.rows,a.f.rows.length);
+   const reopened=await verifyCurrentUrlSavedOutput(a,output.bytes,{verifyNative:()=>assert.fail('valid explicit visual draft must not use native fallback')});assert.equal(reopened.route,'visual');assert.equal(reopened.protectedRows,owners);assert.equal(reopened.rows,a.f.rows.length);
    // The previous strict-native oracle demanded one standalone URL item.
    // The current exact visual archive has the known URL inside its precise
    // searchable approved instruction, not a separately native-painted URL.

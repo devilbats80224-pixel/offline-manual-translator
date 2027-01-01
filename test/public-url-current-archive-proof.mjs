@@ -145,8 +145,11 @@ export async function verifyOrdinaryUrlMountedFrame(archive,actual){
  return {rows:f.rows.length,protectedRows:await protectedPhotoProof(archive,original,target)};
 }
 export async function verifyOrdinaryUrlArchiveOutput(archive,output){
+ return verifyOrdinaryUrlArchiveParsedOutput(archive,output,await PDFDocument.load(output,{updateMetadata:false}));
+}
+async function verifyOrdinaryUrlArchiveParsedOutput(archive,output,pdf){
  const a=issued.get(archive),{f}=archive;need(a?.proof.current()&&f.current(),'current ordinary archive output receipt');
- const pdf=await PDFDocument.load(output,{updateMetadata:false});need(pdf.getPageCount()===a.pages&&pdf.getTitle()?.includes('視覺草稿')&&pdf.getSubject()?.includes('非原生'),'explicit ordinary visual output');
+ need(pdf.getPageCount()===a.pages&&pdf.getTitle()?.includes('視覺草稿')&&pdf.getSubject()?.includes('非原生'),'explicit ordinary visual output');
  const p=pdf.getPage(1),size=p.getSize(),xs=p.node.Resources().lookup(N('XObject'));need(size.width===612&&size.height===792&&p.getRotation().angle===0&&xs instanceof PDFDict,'ordinary archive output geometry');
  const content=p.node.Contents(),primary=content?.lookup(0),media=p.getMediaBox(),crop=p.getCropBox();
  need(xs.keys().length===1&&media.x===0&&media.y===0&&crop.x===0&&crop.y===0&&media.width===size.width&&media.height===size.height&&crop.width===size.width&&crop.height===size.height&&primary instanceof PDFRawStream&&new TextDecoder().decode(decodePDFRawStream(primary).decode()).trim()===['q','1 0 0 1 0 0 cm','1 0 0 1 0 0 cm',size.width+' 0 0 '+size.height+' 0 0 cm','1 0 0 1 0 0 cm',String(xs.keys()[0])+' Do','Q'].join('\n'),'exact current URL archive full-page raster placement and no foreign paint');
@@ -159,4 +162,47 @@ export async function verifyOrdinaryUrlArchiveOutput(archive,output){
  const task=getDocument({data:new Uint8Array(output),verbosity:VerbosityLevel.ERRORS});
  try{const doc=await task.promise;need(doc.numPages===a.pages,'ordinary independent page count');const page=await doc.getPage(2),items=(await page.getTextContent()).items.map(x=>x.str??''),joint=norm(items.join(' '));need(f.rows.every(r=>joint.includes(norm(r.translation))),'ordinary independent searchable target absent');need(!joint.includes(norm(a.source)),'ordinary original replaced URL instruction searchable');const literal=a.source.match(/https?:\/\/[^\s]+$/u)[0];need(joint.split(literal).length===2&&joint.includes(norm(a.target)),'ordinary exact literal URL current search');page.cleanup();}finally{await task.destroy();}
  return {rows,protectedRows};
+}
+
+// This native comparator is intentionally limited to the independently
+// accepted photo-only source owners. A different output renderer is compared
+// against the same independent original raster at the same PDF coordinates,
+// not an archived, resampled preview bitmap. Graphic-overlay owners require
+// a separate visible graphic output proof and cannot use this comparator.
+export function verifyNativeUrlPhotoRasters(archive,before,after){
+ const a=issued.get(archive),f=archive?.f;
+ need(a?.proof.current()&&f?.current()&&a.q.record.photoOnly===true&&a.q.record.graphics?.length===0,'native URL source photo-only receipt');
+ const valid=r=>Number.isSafeInteger(r?.w)&&r.w>0&&Number.isSafeInteger(r?.h)&&r.h>0&&r.pixels instanceof Uint8Array&&Number.isSafeInteger(r.w*r.h*3)&&r.pixels.length===r.w*r.h*3;
+ need(valid(before)&&valid(after)&&before.w===after.w&&before.h===after.h,'native URL source and saved photo geometry');
+ const photos=protectedPhotoOwners(a.q.record,f);
+ need(photos.length>0&&photos.every(p=>p.changedPixels===0&&!(p.localGraphicRects?.length)),'native URL source photo exterior inventory');
+ for(const photo of photos){
+  const b=photo.interiorPixelBox;
+  need(Array.isArray(b)&&b.length===4&&b.every(Number.isInteger)&&b[0]>=0&&b[1]>=0&&b[2]<=f.width&&b[3]<=f.height&&b[0]<b[2]&&b[1]<b[3],'native URL original photo coordinate');
+  const [x,y,r,t]=[Math.ceil(b[0]*before.w/f.width),Math.ceil(b[1]*before.h/f.height),Math.floor(b[2]*before.w/f.width),Math.floor(b[3]*before.h/f.height)];
+  need(x<r&&y<t,'native URL original photo projection');
+  for(let j=y;j<t;j++)for(let i=(j*before.w+x)*3;i<(j*before.w+r)*3;i++)need(before.pixels[i]===after.pixels[i],'protected native URL source photo changed');
+ }
+ need(a.proof.current()&&f.current(),'native URL source photo receipt no longer current');
+ return photos.length;
+}
+
+// Route choice is not an acceptance condition. Actual bytes either prove
+// the explicit visual draft completely, or the independent native verifier
+// proves native source replacement, placement, search and original photos.
+// No failed visual proof can fall through to a looser native proof.
+export async function verifyCurrentUrlSavedOutput(archive,output,{verifyNative}={}){
+ const a=issued.get(archive),f=archive?.f;
+ need(a?.proof.current()&&f?.current(),'current URL output source receipt');
+ const pdf=await PDFDocument.load(output,{updateMetadata:false});
+ need(pdf.getPageCount()===a.pages,'current URL output page count');
+ const title=pdf.getTitle()?.includes('視覺草稿')===true,subject=pdf.getSubject()?.includes('非原生')===true;
+ if(title||subject){
+  need(title&&subject,'inconsistent explicit visual output format');
+  return {...await verifyOrdinaryUrlArchiveParsedOutput(archive,output,pdf),route:'visual'};
+ }
+ need(typeof verifyNative==='function','independent native URL output proof unavailable');
+ const actual=await verifyNative();
+ need(Number.isSafeInteger(actual?.rows)&&actual.rows>0&&Number.isSafeInteger(actual?.protectedRows)&&actual.protectedRows>0&&a.proof.current()&&f.current(),'independent native URL output proof absent');
+ return {...actual,route:'native'};
 }

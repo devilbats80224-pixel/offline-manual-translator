@@ -32,3 +32,27 @@ test('nine actual current archive photo schema variants independently preserve e
   await assert.rejects(verifyOrdinaryUrlMountedFrame(a,{...actual,after:actual.before}),id+' rejects replaced translation frame');
  }
 });
+
+test('current URL Save checks actual output route and cannot substitute failed visual/native proof',async()=>{
+ const {PDFDocument}=await import('pdf-lib'),{verifyCurrentUrlSavedOutput,verifyNativeUrlPhotoRasters}=await import('./public-url-current-archive-proof.mjs');
+ const p=packs.find(x=>x.id==='foamtec-26'),a=await readOrdinaryCurrentUrlArchive({sha:p.rawSHA,bytes:p.rawBytes,pages:p.pages,ordinary:false,authenticatedSop:true});
+ const input=async(title,subject)=>{const d=await PDFDocument.create();for(let i=0;i<p.pages;i++)d.addPage([612,792]);if(title)d.setTitle(title);if(subject)d.setSubject(subject);return d.save();};
+ const visual=await input('繁中視覺草稿','非原生 PDF'),native=await input('native','native'),partial=await input('繁中視覺草稿','native');let nativeCalls=0;
+ // Actual empty generated PDF is not either verified route. This only
+ // tests the route selector; the strict visual proof must reject forgery.
+ const rejectNative=async()=>{nativeCalls++;throw Error('native missing source evidence');};
+ await assert.rejects(verifyCurrentUrlSavedOutput(a,visual,{verifyNative:rejectNative}),'forged visual markers cannot authorize painted output');
+ assert.equal(nativeCalls,0);
+ await assert.rejects(verifyCurrentUrlSavedOutput(a,native,{verifyNative:rejectNative}),/native missing source evidence/);assert.equal(nativeCalls,1);
+ await assert.rejects(verifyCurrentUrlSavedOutput(a,partial,{verifyNative:rejectNative}));assert.equal(nativeCalls,1);
+ await assert.rejects(verifyCurrentUrlSavedOutput(a,new Uint8Array(4),{verifyNative:rejectNative}));assert.equal(nativeCalls,1);
+ await assert.rejects(verifyCurrentUrlSavedOutput({...a},native,{verifyNative:rejectNative}));assert.equal(nativeCalls,1);
+ const {pngPixels}=await import('./oxs-current-archive-proof.mjs'),{f}=a,rgba=await pngPixels(f.before,f.width,f.height),rgb=Buffer.alloc(f.width*f.height*3);
+ for(let i=0,j=0;i<rgba.length;i+=4,j+=3){rgb[j]=rgba[i];rgb[j+1]=rgba[i+1];rgb[j+2]=rgba[i+2];}
+ const before={w:f.width,h:f.height,pixels:rgb},after={...before,pixels:Buffer.from(rgb)};
+ assert.equal(verifyNativeUrlPhotoRasters(a,before,after),2,'exact Fo26 source photo owners only');
+ after.pixels.fill(0);
+ assert.throws(()=>verifyNativeUrlPhotoRasters(a,before,after),/protected native URL source photo changed/);
+ assert.throws(()=>verifyNativeUrlPhotoRasters(a,before,{...before,w:before.w+1}));
+ assert.throws(()=>verifyNativeUrlPhotoRasters({...a},before,before));
+});
