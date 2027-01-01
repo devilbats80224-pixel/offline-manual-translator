@@ -104,4 +104,9 @@ test('mixed authored warning has exact ordered target spans on their own backdro
  assert.ok(got.segmentBoxes[0][3]<=40);assert.ok(got.segmentBoxes[1][1]>=40&&got.segmentBoxes[1][3]<=90);
  for(let y=0;y<h;y++)for(let x=0;x<w;x++)if(mark(x,y)){const k=(y*w+x)*4;assert.deepEqual(got.pixels.slice(k,k+4),host.slice(k,k+4));}
  assert.equal(reflowOrdinaryMixedBackdropTarget({...args,segments:proof.map(x=>({...x,backdrop:0xffffff}))}),null);
+ // Actual Fo24 highlight starts inside its conservative native source box.
+ // Colored edge pixels cannot become a false fixed left alignment.
+ for(let y=40;y<90;y++)for(let x=218;x<231;x++)for(const a of [original,clean,host])a.set(x===230?[255,255,191,255]:[255,255,255,255],(y*w+x)*4);
+ const inside=reflowOrdinaryMixedBackdropTarget({...args,segments:proof});assert.ok(inside);assert.equal(inside.lines.join(''),target);assert.ok(inside.segmentBoxes[1][0]>=231);
+
 });

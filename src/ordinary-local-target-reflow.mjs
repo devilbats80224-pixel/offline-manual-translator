@@ -125,7 +125,30 @@ export function reflowOrdinaryLocalTarget({target,supports,width:w,height:h,sour
   const font=(size,style)=>(style.italic?'italic ':'')+(style.bold?'bold ':'')+size+'px '+fontFamily;
   const measure=(text,size,style)=>{g.font=font(size,style);const m=g.measureText(text);return {width:m.width,left:m.actualBoundingBoxLeft,right:m.actualBoundingBoxRight,ascent:m.actualBoundingBoxAscent,descent:m.actualBoundingBoxDescent};};
   ordinarySourceStage('local-plan-enter');
-  const plan=planAdaptivePdfParagraph({target,sourceScopes:supports.map(up),page,area:[1,1,w-1,h-1],nominalSize,minSize:finite(minimumSize)?Math.min(nominalSize,minimumSize):Math.min(nominalSize,8),maxCharsPerLine:target.length,measure,baseStyle,styles,isVacant:q=>actualVacant(q,true),targetInkVacant:q=>actualVacant(q),current,memoizedMeasurement:true,ordinaryActualInkVacancy:selectedAuthoredBacking,ordinaryStartTop:finite(startY)?h-startY:null});
+  const fit=sourceScopes=>planAdaptivePdfParagraph({target,sourceScopes:sourceScopes.map(up),page,area:[1,1,w-1,h-1],nominalSize,minSize:finite(minimumSize)?Math.min(nominalSize,minimumSize):Math.min(nominalSize,8),maxCharsPerLine:target.length,measure,baseStyle,styles,isVacant:q=>actualVacant(q,true),targetInkVacant:q=>actualVacant(q),current,memoizedMeasurement:true,ordinaryActualInkVacancy:selectedAuthoredBacking,ordinaryStartTop:finite(startY)?h-startY:null});
+  let plan=fit(supports);
+  if(!plan&&requiredBackdrop!==null&&current()){
+   // A conservative native line can start just outside its true colored
+   // backdrop (anti-aliased edge or foreign decoration). The paragraph
+   // planner's fixed line origin must not make that legal writing field
+   // unusable. Derive the maximal actual safe rectangles from the existing
+   // occupancy plane once, not guessed offsets or another PDF render.
+   const measured=supports.flatMap(q=>{
+    const l=Math.max(1,Math.ceil(q[0])),t=Math.max(1,Math.ceil(q[1])),r=Math.min(w-1,Math.floor(q[2])),b=Math.min(h-1,Math.floor(q[3])),width=r-l;
+    if(width<1||t>=b)return [];
+    const heights=new Uint32Array(width),stack=[];let best=null,area=0;
+    for(let y=t;y<b;y++){
+     for(let i=0;i<width;i++){const x=l+i,k=(y+1)*stride+x+1;heights[i]=free[k]-free[k-1]-free[k-stride]+free[k-stride-1]===0?heights[i]+1:0;}
+     stack.length=0;
+     for(let i=0;i<=width;i++){const n=i===width?0:heights[i];let start=i;
+      while(stack.length&&stack.at(-1)[1]>n){const [left,height]=stack.pop();start=left;const score=(i-left)*height;if(score>area){area=score;best=[l+left,y+1-height,l+i,y+1];}}
+      if(n&&(!stack.length||stack.at(-1)[1]<n))stack.push([start,n]);
+     }
+    }
+    return rect(best)?[best]:[];
+   });
+   if(measured.length&&current())plan=fit(measured);
+  }
   ordinarySourceStage('local-plan-end');
   if(!plan?.complete||plan.lines.map(l=>l.text).join('')!==target||!current())return null;
   const runs=plan.lines.flatMap(l=>l.runs.map(r=>({r,x:l.x+r.advance,y:h-l.y,size:l.size}))),colors=[...new Set(runs.filter(q=>q.r.text.trim()).map(q=>q.r.ink))],out=clearedHost.slice();
