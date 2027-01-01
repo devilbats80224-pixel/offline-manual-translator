@@ -160,3 +160,17 @@ test('exact reviewed flat dark legend preserves an authored top divider and left
  const foreign=a.slice();for(let y=0;y<h;y++)foreign.set([30,30,30,255],(y*w+w-1)*4);
  assert.equal(reviewedOriginalUITextBackdrop({...args,display:foreign,protectedTop:1}),null);
 });
+
+test('source-owned flat legend reflows whole ordered color meanings, not unreadable independent text cells',async()=>{
+ const {layoutReviewedUILegend,layoutReviewedUITitle}=await import('../src/ordinary-reviewed-ui-legend-layout.mjs');
+ const {createCanvas}=await import('@napi-rs/canvas');
+ const s=createCanvas(6,6),g=s.getContext('2d'),colors=['#777','#000','#00bcd4'];
+ const members=colors.map((color,i)=>{g.fillStyle=color;g.fillRect(0,0,6,6);return {ordinal:i,target:['區域','未選取','已選取曝光'][i],swatch:g.getImageData(0,0,6,6)};});
+ const q=layoutReviewedUILegend({regions:[[10,10,210,36]],members,createCanvas,font:'sans-serif',backgroundRGB:[242,243,212]});
+ assert.ok(q);assert.deepEqual(q.rows.map(r=>r.ordinal),[0,1,2]);assert.ok(q.size>7,'actual larger group geometry permits readability without a font acceptance threshold');
+ for(const [i,r] of q.rows.entries()){const [x,y]=r.swatchXY,idx=((y-q.bounds[1])*q.image.width+x-q.bounds[0])*4;assert.deepEqual(Array.from(q.image.data.subarray(idx,idx+4)),Array.from(members[i].swatch.data.subarray(0,4)));}
+ assert.equal(layoutReviewedUILegend({regions:[[10,10,210,36],[20,20,40,40]],members,createCanvas,font:'sans-serif',backgroundRGB:[242,243,212]}),null);
+ const title={regions:[[0,0,60,10],[65,10,120,50]],members:[{ordinal:1,target:'待選取曝光的標記',phrases:['待選取','曝光的標記']}],createCanvas,font:'sans-serif',backgroundRGB:[242,243,212]};
+ const t=layoutReviewedUITitle(title);assert.ok(t);assert.deepEqual(t.rows[0].box,title.regions[1]);assert.equal(layoutReviewedUITitle({...title,members:[{...title.members[0],phrases:['曝光的標記']}]}),null);
+ s.width=s.height=0;
+});

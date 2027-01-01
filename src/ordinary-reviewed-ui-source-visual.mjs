@@ -1,6 +1,8 @@
 // Exact source-owned UI cell preview; never a previous translated bitmap,
 // adjacent product caption, or native/Save authority.
 import {readFreshReviewedUISourceCells} from './fresh-reviewed-graphic-source.mjs';
+import reviewedLegends from './public-reviewed-ui-legend-layout.json' with {type:'json'};
+import {layoutReviewedUILegend,layoutReviewedUITitle} from './ordinary-reviewed-ui-legend-layout.mjs';
 import reviewedBacking from './public-reviewed-ui-text-backing.json' with {type:'json'};
 import {reviewedUISourceCellBackdrop} from './ordinary-direct-flat-label-visual.mjs';
 import {namedUprightRasterPlacements,rasterBounds} from './pdf-image-bounds.mjs';
@@ -133,7 +135,46 @@ export async function prepareOrdinaryReviewedUIVisual({doc,page,reading,placemen
    const asset=await verifyReviewedUISourceAsset(owner,image,createCanvas,stage);if(!asset){stage('resource-decode-held');continue;}if(!live()){stage('current-held');continue;}
    stage('owner-current');
    const foreign=rasters.filter(r=>r!==matching[0]).map(project);
+   const grouped=new Set(),claimed=new Set();
+   if(reviewedLegends.schema==='reviewed-source-ui-legend-reflow-v1'&&reviewedLegends.sourceOnly===true&&reviewedLegends.paintAuthority===false&&reviewedLegends.saveAuthority===false){
+    for(const pin of reviewedLegends.groups.filter(v=>v.edition===proof.edition&&v.page===page&&v.operatorIndex===owner.operatorIndex&&v.ownerRGBA===owner.rgbaSHA)){
+     const projectAsset=assetBox=>currentReviewedUICellBox(owner,{assetBox},viewport),inside=(a,b)=>a&&b&&a[0]>=b[0]&&a[1]>=b[1]&&a[2]<=b[2]&&a[3]<=b[3];
+     const regions=pin.regions.map(r=>projectAsset(r.assetBox)),members=pin.members.map(r=>({pin:r,cell:owner.cells.find(c=>c.ordinal===r.ordinal&&c.assetCropSHA===r.assetCropSHA)}));
+     // This exact reviewed group exists because the original individual
+     // boxes cannot provide readable target text. A failed group remains
+     // visibly/source held rather than fall back to the known tiny result.
+     if(members.every(m=>m.cell)&&new Set(members.map(m=>m.cell.ordinal)).size===members.length)for(const m of members)claimed.add(m.cell.ordinal);
+     if(regions.some(q=>!q||!inBox(q,W,H)||occupied.some(r=>overlap(q,r))||foreign.some(r=>overlap(q,r)))||members.some(m=>!m.cell||grouped.has(m.cell.ordinal))||new Set(members.map(m=>m.cell.ordinal)).size!==members.length||owner.cells.some(c=>!members.some(m=>m.cell===c)&&regions.some(q=>overlap(q,projectAsset(c.assetBox)??q)))){stage('legend-geometry-held');continue;}
+     const isTitle=pin.kind==='title'||pin.kind==='value';
+     if(members.some(({pin:r,cell})=>isTitle?(!inside(r.sourceClearBox,cell.assetBox)||!pin.regions.some(q=>inside(r.sourceClearBox,q.assetBox))||(!inside(cell.assetBox,r.sourceClearBox)&&!currentBackingRole(proof.edition,page,owner,cell)?.topBoundary)):(!pin.regions.some(q=>inside(cell.assetBox,q.assetBox))||!pin.regions.some(q=>inside(r.swatchBox,q.assetBox))))){stage('legend-member-held');continue;}
+     const verified=await Promise.all([...pin.regions.map(async r=>inBox(r.assetBox,owner.width,owner.height)&&await hash(cropRGBA(asset,owner.width,r.assetBox))===r.sha),...members.map(async({pin:r,cell})=>(isTitle||inBox(r.swatchBox,owner.width,owner.height)&&await hash(cropRGBA(asset,owner.width,r.swatchBox))===r.swatchSHA)&&await hash(cropRGBA(asset,owner.width,cell.assetBox))===cell.assetCropSHA)]);
+     if(!live()||verified.some(v=>!v)){stage('legend-source-held');continue;}
+     if(isTitle){
+      const {cell,pin:r}=members[0],cb=cell.assetBox,cl=r.sourceClearBox;
+      if(!eq(cb,cl)){
+       const edge=currentBackingRole(proof.edition,page,owner,cell)?.topBoundary,eb=edge?.assetBox,source=projectAsset(cb),clear=projectAsset(cl);
+       if(!eb||!source||!clear||eb[0]!==cb[0]||eb[2]!==cb[2]||eb[1]>cb[1]||eb[3]!==cl[1]||cl[0]!==cb[0]||cl[2]!==cb[2]||cl[3]!==cb[3]||await hash(cropRGBA(asset,owner.width,eb))!==edge.sha||clear[1]-source[1]<Math.ceil((eb[3]-cb[1])*(source[3]-source[1])/(cb[3]-cb[1]))||!live()){stage('legend-source-edge-held');continue;}
+      }
+     }
+     const stamps=regions.map(([x,y,r,b])=>({box:[x,y,r,b],source:original.getImageData(x,y,r-x,b-y),host:host.getImageData(x,y,r-x,b-y)}));
+     const bg=rgba(pin.backgroundRGB);
+     if(!bg||stamps.some(t=>!eq(t.source.data,t.host.data))||!stamps.some(t=>t.source.data.some((v,i)=>i%4===0&&eq(t.source.data.subarray(i,i+4),bg)))){stage('legend-host-held');continue;}
+     const measured=members.map(({pin:r,cell})=>{if(isTitle)return {ordinal:cell.ordinal,target:cell.target,phrases:r.targetPhrases};const q=projectAsset(r.swatchBox);return q&&{ordinal:cell.ordinal,target:cell.target,swatch:original.getImageData(q[0],q[1],q[2]-q[0],q[3]-q[1])};});
+     if(measured.some(v=>!v)){stage('legend-member-held');continue;}
+     const plan=(isTitle?layoutReviewedUITitle:layoutReviewedUILegend)({regions,members:measured,createCanvas,font,backgroundRGB:pin.backgroundRGB,value:pin.kind==='value'});
+     if(!plan||!live()){stage('legend-fit-held');continue;}
+     const [gx,gy,gr]=plan.bounds,gw=gr-gx;
+     for(const t of stamps){const [x,y,r,b]=t.box,tgt=host.createImageData(r-x,b-y);tgt.data.set(cropRGBA(plan.image.data,gw,[x-gx,y-gy,r-gx,b-gy]));t.target=tgt;}
+     let committed=false,valid=true;
+     const guard=()=>{try{return valid=valid&&live()&&stamps.every(t=>{const [x,y,r,b]=t.box;return eq(original.getImageData(x,y,r-x,b-y).data,t.source.data)&&eq(host.getImageData(x,y,r-x,b-y).data,(committed?t.target:t.host).data);});}catch{return valid=false;}};
+     const commit=()=>{if(!guard())return false;if(committed)return true;for(const t of stamps)host.putImageData(t.target,t.box[0],t.box[1]);committed=true;if(!guard()){for(const t of stamps)host.putImageData(t.host,t.box[0],t.box[1]);return false;}return true;};
+     if(!guard()){stage('legend-current-held');continue;}
+     for(const row of plan.rows){const cell=members.find(m=>m.cell.ordinal===row.ordinal).cell;grouped.add(cell.ordinal);result.push(Object.freeze({ordinal:cell.ordinal,source:cell.source,translation:cell.target,operatorIndex:owner.operatorIndex,sourceBox:reviewedUISourceCellRect(owner,cell),anchor:owner.anchor,box:Object.freeze(row.box),protectedBoxes:Object.freeze(regions.map(q=>Object.freeze(q.slice()))),current:guard,commit,previewOnly:true,saveAuthority:false}));}
+     occupied.push(...regions);stage('legend-prepared');
+    }
+   }
    for(const cell of owner.cells){
+    if(claimed.has(cell.ordinal))continue;
     if(!live())return null;
     const q=currentReviewedUICellBox(owner,cell,viewport);
     if(!q||!inBox(q,W,H)){held(cell,"cell-geometry");continue;}
