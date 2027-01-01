@@ -23,3 +23,17 @@ test('Fo33 p9 exact current independently retained stepper-motor instruction bec
  assert.equal(readAcceptedPageAssociation({...scope,page:page+1,source}),null);assert.equal(readAcceptedPageAssociation({...scope,source:source+' other'}),null);
  const witness=proofs.proofs.filter(q=>q.edition===scope.edition&&q.page===page&&q.sourceSHA===sourceSHA);assert.equal(witness.length,1);assert.equal(witness[0].members[0].ordinal,ordinal);assert.equal(witness[0].evidenceSHA,r.evidenceSHA);
 });
+
+test('TEOS page 1 adds only the two independently qualified existing source pair origins',async()=>{
+ const {readPositiveApprovedSense}=await import('../src/reviewed-accepted-page-associations.mjs');
+ const m=manuals.find(d=>d.id==='amat-p5000-rit-teos'),scope={edition:m.rawSHA,page:1,kind:'body'};
+ for(const [ordinal,pairIndex,originCount] of [[4,1995,6],[15,2263,2]]){
+  const source=m.body[0].lines[ordinal],target=m.body[0].result[ordinal],p=pack.pairs[pairIndex];
+  assert.equal(p.sourceSHA,H(source));assert.equal(p.targetSHA,H(target));assert.equal(pack.pairs.filter(x=>x.sourceSHA===p.sourceSHA&&x.targetSHA===p.targetSHA).length,1);
+  const a=readAcceptedPageAssociation({...scope,source});assert.equal(a?.translation,target);assert.equal(a?.paintAuthority,false);assert.equal(a?.saveAuthority,false);assert.equal(a?.automaticStore,false);
+  assert.equal(readPositiveApprovedSense(source,scope)?.scope,'exact-source-origin');assert.equal(p.origins.length,originCount);
+  const q=proofs.proofs.find(x=>x.evidenceSHA===a.evidenceSHA);assert.equal(q?.members[0].ordinal,ordinal);assert.equal(q?.freshQualification.captureSHA,'9a90c5bdea062a0485560e099232157d9109a2eb6356e8fdd7d76e8fb057a066');assert.equal(q?.freshQualification.reviewSHA,'713dd064c20781a35adfc7c12d3a31d17305e425a3577c9b752439f8ba5bea34');
+  assert.equal(readAcceptedPageAssociation({...scope,source:source+' other'}),null);assert.equal(readAcceptedPageAssociation({...scope,edition:'0'.repeat(64),source}),null);
+  assert.equal(readAcceptedPageAssociation({...scope,page:8,source}),null);
+ }
+});
