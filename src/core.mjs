@@ -1262,7 +1262,16 @@ async function renderTextInternal(source,terms,call,{maintenanceContext:fromPage
     const held=guardDomainSenseDraft(source,{text:source,caution,review:true});
     if(held.untranslated&&held.issue==='printed-equipment-model-identity')return held;
   }
-  const lockedTerminology=lockedModel||spans.some(({printedFilename})=>printedFilename===true)||spans.some(({old})=>approvedBrandTerm(old)||approvedEtchEquipmentTerm(old)||approvedDomainTerm(old,terms)||!scanLimit&&approvedMechanicalTerm(old));
+  // A uniquely approved current source sense that already matches this
+  // source span's active rendering is decided before model generation.
+  // Do not ask the model to select a sense for Wafer/Reticle/PLASMA anew,
+  // or overwrite a contextual/user term with an unrelated default.
+  const positiveSpanLocked=spans.some(({old,value})=>{
+    if(old===value)return false;
+    const p=readPositiveApprovedSense(old);
+    return p?.status==='approved-sense'&&p.candidateCount===1&&p.translation===value;
+  });
+  const lockedTerminology=positiveSpanLocked||lockedModel||spans.some(({printedFilename})=>printedFilename===true)||spans.some(({old})=>approvedBrandTerm(old)||approvedEtchEquipmentTerm(old)||approvedDomainTerm(old,terms)||!scanLimit&&approvedMechanicalTerm(old));
   const modelIssues=target=>{const issues=translationIssues(source,target,fromPage);if(!printedNumericInvariant(source,target).exact)issues.push('printed-numeric-order-screen');if(lockedModel&&modelProseEcho(source,target,modelSpans,spans))issues.push('printed-model-prose-echo');return issues;};
   const simpleDraft=resolveSimpleOperationalDraft(source,terms,{maintenanceContext:fromPage});if(simpleDraft&&!modelIssues(simpleDraft.text).length)return simpleDraft;
   // Exact approved semantic candidates precede generative decoding. Current
@@ -1317,7 +1326,7 @@ async function renderTextInternal(source,terms,call,{maintenanceContext:fromPage
   const descriptive=source.length<=360&&/[.]$/u.test(source.trim())&&!/[!?;\r\n]/u.test(source.trim())&&
     (source.match(/[A-Za-z]+/gu)??[]).length>=6&&!preserveInstruction(source)&&
     !/\b(?:not|never|no|without|except|only|before|after|unless|until|if|when|while|must|shall|should|may|can|cannot|will|would|could|might|do|avoid|left|right|above|below|upward|downward|direction|open|close|remove|install|load|unload|tighten|loosen|apply|clean|wipe|scrub|rinse|wait)\b/iu.test(source);
-  const naturalPrimary=!compactBudget.readingUsed&&lockedTerminology&&!lockedModel&&!contextual&&!scanLimit&&prompt!==input&&input===source&&
+  const naturalPrimary=!compactBudget.readingUsed&&lockedTerminology&&!positiveSpanLocked&&!lockedModel&&!contextual&&!scanLimit&&prompt!==input&&input===source&&
     (descriptive||timed)&&spans.length>0&&new Set(spans.map(x=>x.value)).size===spans.length;
   const checkedNatural=raw=>{
     // Literal tokens must survive the model byte-for-byte, rather than be

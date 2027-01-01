@@ -92,3 +92,14 @@ test('Fo01 actual video-link source moves only its exact approved origin; other 
  const old=pack.pairs.find(p=>p.sourceSHA===q.sourceSHA&&p.targetSHA===q.retired.targetSHA);assert.deepEqual(old.origins,q.retired.origins.filter(o=>o.edition!==q.edition));for(const origin of old.origins){assert.equal(readAcceptedPageAssociation({...origin,source:q.source})?.translation,old.translation);}
  const step1=readAcceptedPageAssociation({source:src,edition:q.edition,page:q.page,kind:'body'});assert.equal(step1?.translation,target);
 });
+
+test('actual mixed document source binds positive Wafer Reticle PLASMA and printed values before unknown remainder inference',async()=>{
+ const source='Inspect Wafer and Reticle after PLASMA conditioning at 25 nm with AB-12345.';
+ assert.equal(readPositiveApprovedSense(source),null,'new whole sentence has no invented approved meaning');
+ const calls=[],markers=['QZXMNAB0000CDXZQ','QZXMNAB0001CDXZQ','QZXMNAB0002CDXZQ','QZXMNAB0003CDXZQ','QZXMNAB0004CDXZQ'];
+ const prompt=`Inspect ${markers[0]} and ${markers[1]} after ${markers[2]} conditioning at ${markers[3]} with ${markers[4]}.`;
+ const r=await renderText(source,terms(),async(input,reason)=>{calls.push({input,reason});assert.equal(input,prompt,'the model never receives the already approved senses as undecided English');return `檢查${markers[0]}與${markers[1]}，在${markers[2]}調理後於${markers[3]}使用${markers[4]}。`;},{maintenanceContext:true,allowSentenceRetry:false,allowInstructionRetry:false});
+ assert.equal(calls.length,1);assert.equal(r.text,'檢查晶圓與光罩，在電漿調理後於25 nm使用AB-12345。');assert.notEqual(r.untranslated,true);
+ let knownCalls=0;const whole=await renderText(src,terms(),()=>{knownCalls++;throw Error('approved whole source must not infer');},{maintenanceContext:true});assert.equal(whole.text,target);assert.equal(knownCalls,0);
+ const novel='The new inspection report is available.';let novelCalls=0;const fresh=await renderText(novel,terms(),async(input)=>{novelCalls++;assert.ok(input.includes('available'));return '新的檢查報告已經可以取得。';},{maintenanceContext:true,allowSentenceRetry:false,allowInstructionRetry:false});assert.ok(novelCalls>0);assert.equal(fresh.text,'新的檢查報告已經可以取得。');assert.notEqual(fresh.untranslated,true);
+});
