@@ -17,13 +17,13 @@ test('actual installed source cohorts update only the obsolete URL owner before 
   for(const [n,page] of shown.entries())if(n!==1)assert.equal(page,prior.body[n]);
   for(const [k,target] of shown[1].result.entries())if(k!==i)assert.equal(target,row.result[k]);
   assert.equal(shown[1].unresolved,row.unresolved);
-  if(currentTrailingUrlReading(role.kind,source,old)){assert.equal(shown,prior.body);unchanged++;}else{assert.notEqual(shown,prior.body);corrected++;}
+  assert.ok(currentTrailingUrlReading(role.kind,source,old));assert.equal(shown,prior.body);unchanged++;const historic=p.body[1],h=historic.lines.findIndex(v=>H(v)===role.sourceSHA);assert.ok(h>=0);assert.equal(historic.lines[h],source);assert.equal(currentTrailingUrlReading(role.kind,source,historic.result[h]),false);const legacy=structuredClone(prior.body);legacy[1].result[i]=historic.result[h];const legacyBefore=JSON.stringify(legacy),repaired=projectEarlyTrailingUrlBody(p.rawSHA,legacy);assert.notEqual(repaired,legacy);assert.ok(currentTrailingUrlReading(role.kind,source,repaired[1].result[i]));assert.equal(JSON.stringify(legacy),legacyBefore);assert.equal(repaired[1].unresolved,legacy[1].unresolved);assert.ok(repaired[1].result.every((v,j)=>j===i||v===legacy[1].result[j]));assert.ok(repaired.every((v,j)=>j===1||v===legacy[j]));corrected++;
   const alternative=structuredClone(prior.body);alternative[1].result[i]='瀏覽操作教學影片：'+source.match(/https?:\/\/[^\s]+$/u)[0];assert.equal(projectEarlyTrailingUrlBody(p.rawSHA,alternative),alternative);
   const wrong=structuredClone(prior.body);wrong[1].result[i]='不必觀看操作教學影片：https://invalid.example/';assert.equal(projectEarlyTrailingUrlBody(p.rawSHA,wrong),wrong);
   const duplicate=structuredClone(prior.body);duplicate[1].lines.push(source);duplicate[1].result.push(old);assert.equal(projectEarlyTrailingUrlBody(p.rawSHA,duplicate),duplicate);
   assert.equal(projectEarlyTrailingUrlBody('0'.repeat(64),prior.body),prior.body);
  }
- assert.ok(corrected>0&&unchanged>0);assert.equal(corrected+unchanged,13);
+ assert.equal(corrected,13);assert.equal(unchanged,13);
 });
 test('early application display uses the projection without modifying the private archive or bypassing the current frame checks',async()=>{
  const app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8');

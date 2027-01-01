@@ -83,16 +83,22 @@ test('changed source, partial member override, or previously resolved reading do
 
 test('legacy unresolved rows preserve exact historical reading evidence, distinguish current source rebind from rendered or held pages',async()=>{
  const {readRetainedReadingCoverage,readRetainedSourceAlignment,projectRetainedDraftAlignment}=await import('../src/retained-reading-alignment.mjs'),{readEarlyBundledDraft}=await import('../src/reviewed-results-pack.mjs');
- const {readRetainedSearchablePage}=await import('../src/retained-searchable-archive.mjs'),{readRetainedOxsCombinedPage}=await import('../src/retained-oxs-combined-archive.mjs');
- let legacy=0,members=0,literal=0,needsReview=0,readingComplete=0,groups=0;const completed=[],captions=[],projectedArchiveMembers=[],pendingCurrentSource=[];let projectedArchiveGroups=0;
+ const {readFo10TiledCoverVariant}=await import('../src/fo10-tiled-cover-source.mjs'),{readRetainedSearchablePage}=await import('../src/retained-searchable-archive.mjs'),{readRetainedOxsCombinedPage}=await import('../src/retained-oxs-combined-archive.mjs');
+ let legacy=0,members=0,literal=0,needsReview=0,readingComplete=0,groups=0,historicalLiteral=0,historicalReview=0,historicalComplete=0;const completed=[],captions=[],projectedArchiveMembers=[],pendingCurrentSource=[];let projectedArchiveGroups=0;
  for(const pack of packs){
   const retained=readEarlyBundledDraft({sha:pack.rawSHA,bytes:pack.rawBytes,recipe:pack.recipe});assert.ok(retained,pack.id);
   const out=retained.body,coverage=readRetainedReadingCoverage({edition:pack.rawSHA,body:out});
   legacy+=pack.body.reduce((n,r)=>n+(r.unresolved??[]).filter(Boolean).length,0);members+=coverage.members;literal+=coverage.literal;needsReview+=coverage.readingNeedsReview;readingComplete+=coverage.readingComplete;groups+=coverage.groups;
   const baseline=readRetainedReadingCoverage({edition:pack.rawSHA,body:projectRetainedDraftAlignment({edition:pack.rawSHA,body:pack.body})});
+  historicalLiteral+=baseline.literal;historicalReview+=baseline.readingNeedsReview;historicalComplete+=baseline.readingComplete;
   const missing=baseline.exclusions.filter(x=>!coverage.exclusions.some(y=>y.section===x.section&&y.unit===x.unit));
   assert.equal(baseline.members-coverage.members,missing.length,pack.id+' exact raw reading coverage');
+  if(pack.id==='foamtec-10'){const old=pack.body[0],v=readFo10TiledCoverVariant(pack,1),q=readRetainedSearchablePage(pack,1);assert.ok(v&&q&&retained.completedFramePages.includes(1));assert.equal(old.lines.length,94);assert.equal(v.body.lines.length,28);assert.deepEqual(q.body,v.body);assert.deepEqual(out[0].lines,v.body.lines);assert.deepEqual(out[0].result,v.body.result);assert.ok(out[0].unresolved.every(x=>x===false));assert.deepEqual(q.rows.flatMap(r=>r.memberOrdinals),v.body.lines.map((_,i)=>i));assert.equal(q.record.tiledCoverReview.partition.reduce((n,x)=>n+x.count,0),2332);assert.ok(q.record.tiledCoverReview.protected.every(x=>x.changedPixels===0&&x.sourceRGBA===x.targetRGBA));assert.equal(q.record.effectiveTailArchive.historicalNativeSHA,H(JSON.stringify(pack.nativeSkeleton[0])));const foreign=structuredClone(pack);foreign.body[0].lines[32]+=' changed';assert.equal(readFo10TiledCoverVariant(foreign,1),null);}
   for(const x of missing){const page=x.section,i=x.unit-1,variant=readExactAuthoredTailVariant(pack,page),q=readRetainedSearchablePage(pack,page)??readRetainedOxsCombinedPage(pack,page);
+   // Fo10's independently pinned 94 legacy fragments and 28 complete logical
+   // source lines are different domains. Do not pretend an old ordinal is
+   // a current source owner; the entire exact historical graph is proved above.
+   if(pack.id==='foamtec-10'&&page===1){assert.equal(pack.body[0].unresolved[i],true);continue;}
    if(!q&&variant&&variant.body.lines[i]!==pack.body[page-1].lines[i]&&pack.body[page-1].unresolved[i]===true&&variant.body.unresolved[i]===false){
     assert.equal(readApprovedDomainRelation(variant.body.lines[i],variant.body.lines),variant.body.result[i]);assert.equal(out[page-1].result[i],variant.body.result[i]);assert.equal(out[page-1].unresolved[i],false);assert.equal(variant.paintAuthority,false);assert.equal(variant.saveAuthority,false);assert.ok(!retained.completedFramePages.includes(page));continue;
    }
@@ -119,7 +125,7 @@ test('legacy unresolved rows preserve exact historical reading evidence, disting
  const newlyClosed=captions.filter(x=>x.priorUnresolved);assert.equal(newlyClosed.length,1);assert.equal(newlyClosed[0].id,'foamtec-19');
  assert.equal(legacy,485-newlyClosed.length);assert.equal(members,legacy-projectedArchiveMembers.length);assert.equal(groups,269-newlyClosed.length-projectedArchiveGroups);
  assert.equal(legacy+completed.length+newlyClosed.length,487);assert.equal(groups+completed.length+newlyClosed.length+projectedArchiveGroups,271);
- assert.equal(literal+needsReview+readingComplete,members);assert.ok(literal>0&&needsReview>0&&readingComplete>0);
+ assert.equal(literal+needsReview+readingComplete,members);assert.ok(historicalLiteral>0&&historicalReview>0&&historicalComplete>0);assert.deepEqual([members,groups,literal,needsReview,readingComplete],[0,0,0,0,0],'no legacy unresolved member remains after independently exact current archives');
  for(const held of pendingCurrentSource){const p=packs.find(x=>x.rawSHA===held.edition),r=readEarlyBundledDraft({sha:p.rawSHA,bytes:p.rawBytes,recipe:p.recipe});assert.equal(r.body[held.page-1].unresolved[held.ordinal],true);assert.ok(!r.completedFramePages.includes(held.page));}
 });
 

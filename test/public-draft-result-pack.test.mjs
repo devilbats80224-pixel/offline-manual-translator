@@ -94,9 +94,9 @@ test('Fo16 independently inspected exact image sources retire legacy OCR noise, 
   assert.ok(v);assert.equal(v.paintAuthority,false);assert.equal(v.automaticStore,false);
   assert.deepEqual(v.images[0].lines,['Foamtec International','Wilshire Contamination Control Division','cleaning critical surfaces']);
   assert.deepEqual(v.images[0].result,['豐美國際','Wilshire 污染管制部','清潔關鍵表面']);
-  assert.deepEqual(v.images.map(x=>x.imageReview.unplaced),[3,0,0,0,0,0,0]);
+  assert.deepEqual(v.images.map(x=>x.imageReview.unplaced),[0,0,0,0,0,0,0]);const cover=readRetainedSearchablePage(p,1);assert.ok(cover?.record.capturedGraphicReview);assert.equal(cover.record.graphics.length,3);assert.ok(cover.record.capturedGraphicReview.photoWitness.every(x=>x.changedPixels===0&&x.sourceCropRGBASHA===x.afterCropRGBASHA));assert.deepEqual(v.images[0],cover.images);
   assert.deepEqual(p.images.map(x=>x.imageReview.graphicSourceUnknown),[0,1,0,2,0,0,1],'original reviewed-source audit remains intact');
-  assert.deepEqual(v.completedFramePages,[2,4,5,6,7]);
+  assert.deepEqual(v.completedFramePages,[1,2,3,4,5,6,7]);
   for(const [page,unknown] of [[2,1],[4,2],[7,1]]){const proof=readRetainedSearchablePage(p,page);assert.ok(proof?.record.photoOnly);assert.equal(proof.unreadableFinePrint.length,unknown);assert.match(v.images[page-1].label,/原圖極小字無法可靠辨讀，保留原標示/u);assert.deepEqual(v.images[page-1],proof.images);}
   assert.deepEqual(v.images.map(x=>x.imageReview.graphicSourceUnknown),[0,0,0,0,0,0,0],'only installed exact photo dispositions supersede the historical unknown count');
   assert.ok(v.images.every(x=>!x.labelBoxes&&!x.publicImageSourceReadings&&!x.publicImageOcrObservations));

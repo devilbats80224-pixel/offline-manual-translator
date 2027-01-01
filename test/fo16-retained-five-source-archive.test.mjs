@@ -7,7 +7,7 @@ import {readEarlyBundledDraft,readBundledCompletedVisualFrame,validateCompletedV
 import {printedNumericInvariant} from '../src/printed-literal-policy.mjs';
 const p=packs.find(x=>x.id==='foamtec-16'),H=x=>createHash('sha256').update(x).digest('hex');
 test('five exact current Fo16 retained full native target placements preserve original photo and unreadable owner evidence',async()=>{
- const r=readEarlyBundledDraft({sha:p.rawSHA,bytes:p.rawBytes,recipe:p.recipe});assert.ok(r);assert.deepEqual(r.completedFramePages,[2,4,5,6,7]);
+ const r=readEarlyBundledDraft({sha:p.rawSHA,bytes:p.rawBytes,recipe:p.recipe});assert.ok(r);assert.deepEqual(r.completedFramePages,[1,2,3,4,5,6,7]);
  let members=0,rows=0,photos=0,unknown=0;
  for(const n of [2,4,5,6,7]){
   const q=readRetainedSearchablePage(p,n),f=frames.find(x=>x.edition===p.rawSHA&&x.page===n),v=await readBundledCompletedVisualFrame(r,n,{current:()=>true});assert.ok(q&&f&&v?.current()&&validateCompletedVisualFrameRecord(f,p));
@@ -23,7 +23,7 @@ test('five exact current Fo16 retained full native target placements preserve or
   const changed=structuredClone(f);changed.rows[0].translation+='錯';assert.equal(validateCompletedVisualFrameRecord(changed,p),null);
   const moved=structuredClone(f);moved.rows[0].boxes[0][0]++;assert.equal(validateCompletedVisualFrameRecord(moved,p),null);
  }
- assert.deepEqual([members,rows,photos,unknown],[72,66,18,4]);assert.equal(readRetainedSearchablePage(p,1),null);assert.equal(readRetainedSearchablePage(p,3),null);
+ assert.deepEqual([members,rows,photos,unknown],[72,66,18,4]);for(const [n,graphicCount] of [[1,3],[3,0]]){const q=readRetainedSearchablePage(p,n),f=frames.find(x=>x.edition===p.rawSHA&&x.page===n&&x.complete),v=await readBundledCompletedVisualFrame(r,n,{current:()=>true});assert.ok(q&&f&&validateCompletedVisualFrameRecord(f,p)&&v?.current());assert.equal(H(v.before),q.record.beforeSHA);assert.equal(H(v.after),q.record.afterSHA);assert.deepEqual(v.bodyRows.map(x=>[x.source,x.translation,x.boxes]),q.rows.map(x=>[x.source,x.translation,x.boxes]));assert.equal(v.graphicRows.length,graphicCount);assert.equal(v.paintAuthority,false);assert.equal(v.saveAuthority,false);assert.equal(v.automaticStore,false);assert.equal(v.saveVerified,false);assert.deepEqual(v.bodyRows.flatMap(x=>x.memberOrdinals).sort((a,b)=>a-b),q.body.lines.map((_,i)=>i));}
 });
 test('reviewed unreadable original photo owners require exact old image placeholder, every genuine source owner and unchanged pixels',()=>{
  const n=4,q=readRetainedSearchablePage(p,n),actual={q:q.record,oldImage:p.images[n-1],native:p.nativeSkeleton[n-1],visualReview:p.sourceVisualReviewAmendment,page:n,edition:p.rawSHA,captureSHA:p.captureSHA};
