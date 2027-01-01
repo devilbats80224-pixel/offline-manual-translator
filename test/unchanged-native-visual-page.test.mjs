@@ -1,0 +1,18 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {readFile} from 'node:fs/promises';import {createHash} from 'node:crypto';import {PDFDocument,StandardFonts,PDFName,PDFDict} from 'pdf-lib';import {createCanvas} from '@napi-rs/canvas';import {getDocument,VerbosityLevel} from 'pdfjs-dist/legacy/build/pdf.mjs';import {unchangedNativeVisualPage} from '../src/unchanged-native-visual-page.mjs';import {composeCurrentVisualDraftPdf} from '../src/visual-draft-pdf.mjs';
+const H=x=>createHash('sha256').update(x).digest('hex');
+test('fresh completed visual export keeps native unchanged identifier page, not a PNG stamp or duplicate text',async()=>{
+ const src=await PDFDocument.create(),font=await src.embedFont(StandardFonts.Helvetica),texts=[['Procedure'],['AB-12345','CD-67890']];for(const lines of texts){const p=src.addPage([200,200]);lines.forEach((s,i)=>p.drawText(s,{x:10,y:150-i*30,size:14,font}));}
+ const bytes=await src.save(),sha=H(bytes),task=getDocument({data:bytes.slice(),verbosity:VerbosityLevel.ERRORS}),reader=await task.promise;
+ try{
+  const p=await reader.getPage(2),view=p.getViewport({scale:1}),canvas=createCanvas(200,200);await p.render({canvas,viewport:view,background:'white'}).promise;const png=new Uint8Array(canvas.toBuffer('image/png')),pn=H(png);
+  const body={lines:texts[1],result:texts[1].slice(),unresolved:[false,false]},job={doc:{fileDigest:sha,sections:[{p:1},{p:2,units:texts[1].map(text=>({orig:text,text,tr:null}))}]},sections:[{},body],imageSections:[{}, {imageReview:{images:0,labels:0,untranslated:0}}]},frame={page:2,width:200,height:200,rotation:0,canvasWidth:200,canvasHeight:200,png,pngSHA:pn,originalPNGSHA:pn,sourceSHA:sha,sourceOnly:true,saveVerified:false,rows:texts[1].map((source,rowId)=>({rowId,source,translation:source,boxes:[[10,40+rowId*30,150,60+rowId*30]]})),current:()=>true};
+  const f={...frame,page:1,rows:[{rowId:0,source:'Procedure',translation:'程序',boxes:[[10,40,150,60]]}]};
+  const full=await composeCurrentVisualDraftPdf({frames:[f,frame],sourceSHA:sha,current:()=>true});assert.ok(full);
+  const fullPdf=await PDFDocument.load(full.bytes);assert.ok(fullPdf.getPage(1).node.Resources().lookupMaybe(PDFName.of('XObject'),PDFDict)?.entries().length,'old all-PNG route reproduces CI failure');
+  assert.ok(unchangedNativeVisualPage(job,frame,()=>true));assert.equal(unchangedNativeVisualPage(job,{...frame,pngSHA:'f'.repeat(64)},()=>true),false);assert.equal(unchangedNativeVisualPage(job,frame,()=>false),false);body.result[0]='AB-12346';assert.equal(unchangedNativeVisualPage(job,frame,()=>true),false);body.result[0]=texts[1][0];
+  const out=await composeCurrentVisualDraftPdf({frames:[f],sourceSHA:sha,current:()=>true,nativeBase:{bytes,sha,sourceSHA:sha,pageCount:2,current:()=>unchangedNativeVisualPage(job,frame,()=>true)}});assert.ok(out);
+  const pdf=await PDFDocument.load(out.bytes);assert.equal(pdf.getPage(1).node.Resources().lookupMaybe(PDFName.of('XObject'),PDFDict)?.entries().length??0,0);
+  const reopened=getDocument({data:out.bytes.slice(),verbosity:VerbosityLevel.ERRORS}),d=await reopened.promise;try{const q=await d.getPage(2),v=q.getViewport({scale:1}),c=createCanvas(200,200);await q.render({canvas:c,viewport:v,background:'white'}).promise;assert.equal(H(c.toBuffer('image/png')),pn);assert.deepEqual((await q.getTextContent()).items.filter(x=>x.str.trim()).map(x=>x.str),texts[1]);}finally{await reopened.destroy();}
+  const app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8');assert.match(app,/unchanged=frames.filter\(f=>unchangedNativeVisualPage\(j,f,live\)\)/u);assert.match(app,/composeCurrentVisualDraftPdf\(\{frames:visualFrames,sourceSHA:doc.fileDigest,current:live/u);
+ }finally{await task.destroy();}
+});

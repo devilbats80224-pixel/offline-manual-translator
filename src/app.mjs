@@ -1,3 +1,4 @@
+import {unchangedNativeVisualPage} from './unchanged-native-visual-page.mjs';
 import {readFreshRotatedRetainedSource,projectFreshRotatedRetainedBody} from './ordinary-rotated-preview-source.mjs';
 import {readFreshReviewedGraphicSource,readFreshReviewedGraphicSourceCoverage,hasFreshReviewedGraphicSourcePage} from './fresh-reviewed-graphic-source.mjs';
 import {createOrdinaryExactPublicFigureReadiness,retireCurrentWorkspaceArchiveImagePending} from './ordinary-exact-public-figure-readiness.mjs';
@@ -3563,7 +3564,18 @@ async function exportResult(j,generation,writeCurrent=()=>generation?.current(),
         try{$('save').dataset.visualDraftFrameReuse=JSON.stringify({reused:frames.filter(f=>f.reusedCurrentPreview===true).map(f=>f.page),fresh:frames.filter(f=>f.reusedCurrentPreview!==true).map(f=>f.page),workers:collected.workers,maxActive,independentOrdinary:[...independentOrdinary].sort((a,b)=>a-b),cacheHeld});}catch{}
         const {composeCurrentVisualDraftPdf}=await import('./visual-draft-pdf.mjs');
         const composeStarted=performance.now();observe('visual-draft-pdf-compose-entered');
-        const draft=await composeCurrentVisualDraftPdf({frames,sourceSHA:doc.fileDigest,current:()=>current()&&reservation.current()});
+        // A genuinely unchanged printed native identifier should never be
+        // PNG-stamped just because adjacent pages use a visual draft.
+        const live=()=>current()&&reservation.current(),unchanged=frames.filter(f=>unchangedNativeVisualPage(j,f,live));
+        const visualFrames=frames.filter(f=>!unchanged.includes(f));
+        let nativeBase;
+        if(unchanged.length){
+          const bytes=new Uint8Array(await j.file.arrayBuffer()),sha=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),v=>v.toString(16).padStart(2,'0')).join('');
+          if(sha!==doc.fileDigest||!live()||!unchanged.every(f=>unchangedNativeVisualPage(j,f,live)))throw new StaleRenderGenerationError();
+          if(!visualFrames.length)return {blob:new Blob([bytes],{type:'application/pdf'}),layout:[],overflow:[],saveVerified:false};
+          nativeBase={bytes,sha,sourceSHA:doc.fileDigest,pageCount:doc.sections.length,current:()=>live()&&unchanged.every(f=>unchangedNativeVisualPage(j,f,live))};
+        }
+        const draft=await composeCurrentVisualDraftPdf({frames:visualFrames,sourceSHA:doc.fileDigest,current:live,...(nativeBase?{nativeBase}:{})});
         const finalizeStarted=performance.now(),ready=draft?.visualDraft===true&&draft.saveVerified===false&&current()&&reservation.current()&&frames.every(f=>f.current());
         try{$('save').dataset.visualDraftAssemblyTiming=JSON.stringify({collection:Math.round(composeStarted-assemblyStarted),historyWriteMs:Math.round(historyWriteMs),compose:Math.round(finalizeStarted-composeStarted),finalCheck:Math.round(performance.now()-finalizeStarted)});}catch{}
         if(ready){
