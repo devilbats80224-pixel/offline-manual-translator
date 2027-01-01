@@ -195,3 +195,25 @@ test('current exact fragment suppresses only its overlapping whole OCR duplicate
  assert.match(layout,/exactGraphicFragmentOwnsOcrCandidate\(exactFragmentLease,candidate\)/u);
  assert.match(layout,/exactGraphicFragmentOwnsOcrCandidate\(exactFragmentLease,q,exactSourceFragment\)/u);
 });
+
+test('fresh exact Cornell Job Name graphic owner preserves printed example instead of generic model drift',async()=>{
+ const {readExactCurrentGraphicSourceDraft}=await import('../src/exact-graphic-fragment-intake.mjs');
+ const {readInstalledFragmentSourceSection}=await import('../src/reviewed-results-pack.mjs');
+ const {readAcceptedPageAssociation}=await import('../src/reviewed-accepted-page-associations.mjs');
+ const original=pack.find(p=>p.id==='asml-cornell-job-programming'),edition=original.rawSHA,page=2,claim=claims.find(c=>c.edition===edition&&c.page===page);
+ const sections=Array.from({length:original.pages},(_,i)=>({p:i+1,view:{rotation:0}})),named=[{operatorIndex:claim.operatorIndex,width:claim.width,height:claim.height,anchor:claim.anchor}],raster=[claim.anchor];
+ const doc={fileDigest:edition,sections,namedRasterOwnersAt:()=>named,rasterAt:()=>raster},section=readInstalledFragmentSourceSection(doc,page,original.rawBytes);
+ // Actual current source-box from the 567c fresh capture; the full label is
+ // exact even though the prior generic model treated example as a word.
+ const label={text:'Job Name : example',box:[145.2,608,217.2,614],figure:claim.anchor};let current=true;
+ const args={doc,page,section,label,current:()=>current};
+ assert.equal(readAcceptedPageAssociation({edition,page,kind:'image',source:label.text}),null,'old generic association route did not know this current source');
+ const proof=readExactCurrentGraphicSourceDraft(args);
+ assert.deepEqual(proof,{source:label.text,translation:'作業名稱：example',sourceOnly:true,paintAuthority:false,saveAuthority:false,automaticStore:false});
+ assert.equal(readExactCurrentGraphicSourceDraft({...args,label:{...label,text:'Job Name : examples'}}),null);
+ assert.equal(readExactCurrentGraphicSourceDraft({...args,label:{...label,box:[0,0,1,1]}}),null);
+ assert.equal(readExactCurrentGraphicSourceDraft({...args,label:{...label,figure:[0,0,1,1]}}),null);
+ named.push(named[0]);assert.equal(readExactCurrentGraphicSourceDraft(args),null);named.pop();
+ const drift=structuredClone(section);drift.result[3]='任務名稱: 例如';assert.equal(readExactCurrentGraphicSourceDraft({...args,section:drift}),null);
+ current=false;assert.equal(readExactCurrentGraphicSourceDraft(args),null);
+});

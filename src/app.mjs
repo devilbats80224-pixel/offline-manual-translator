@@ -1,3 +1,4 @@
+import {hasExactGraphicFragmentPage,readExactCurrentGraphicSourceDraft} from './exact-graphic-fragment-intake.mjs';
 import {publicAppCachePolicy} from './public-app-cache.mjs';
 import {unchangedNativeVisualPage} from './unchanged-native-visual-page.mjs';
 import {readFreshRotatedRetainedSource,projectFreshRotatedRetainedBody} from './ordinary-rotated-preview-source.mjs';
@@ -117,7 +118,7 @@ import {revalidateReviewedPdfPage,captureReviewedMemorySource,reviewedMemoryOver
 import {readPublicReconstructedPrimaryGroups,readReviewedCompleteNativeGroup,readReviewedCompleteNativeSingleton,readReviewedCrossPageCurrent,publicReviewedCrossPageSourcePages,publicReviewedNativeGroupPages,publicReconstructedBodyPages,hasCurrentClosedNativeWholeRecipe} from './public-reconstructed-body-reading.mjs';
 import {preparePublicTechnicalPhrasePage,publicTechnicalPhraseReading,bindPublicSplitClipPrimaryReadings,commitPublicPrimaryBodyReadings,readPublicPrimaryBodyReading} from './public-technical-phrases.mjs';
 import {hasPublicTechnicalImagePage,exactPublicTechnicalImageClaim,recoverPublicTechnicalImageLabel,publicTechnicalImageTarget,revalidatePublicTechnicalImageSection,reconcilePublicTechnicalImageAfterFresh,holdPublicTechnicalImageSection} from './public-technical-image.mjs';
-import {applyReviewedResult,applyPartialReviewedResult,readBundledDraftResult,readEarlyBundledDraft,preloadCanonicalInstalledDraftFrames,retainedInstalledImageReading,retainedInstalledBodySource,readBundledFigureReadingDisposition,readVerifiedInstalledVisualArchive,readCurrentSourceDerivedArchiveRestorePage,readCurrentArchiveCoveredReadings,readCurrentSourceDerivedArchiveUnchangedRows,readCurrentSourceDerivedArchiveWorkspace,readCompleteCurrentArchiveWorkspaceEarly,readCurrentPartialSourceDerivedArchiveWorkspace} from './reviewed-results-pack.mjs';
+import {applyReviewedResult,applyPartialReviewedResult,readBundledDraftResult,readEarlyBundledDraft,readInstalledFragmentSourceSection,preloadCanonicalInstalledDraftFrames,retainedInstalledImageReading,retainedInstalledBodySource,readBundledFigureReadingDisposition,readVerifiedInstalledVisualArchive,readCurrentSourceDerivedArchiveRestorePage,readCurrentArchiveCoveredReadings,readCurrentSourceDerivedArchiveUnchangedRows,readCurrentSourceDerivedArchiveWorkspace,readCompleteCurrentArchiveWorkspaceEarly,readCurrentPartialSourceDerivedArchiveWorkspace} from './reviewed-results-pack.mjs';
 import {reviewedGraphicScope} from './source-graphic-inventory.mjs';
 import {reviewedFigurePlan,reviewedWordmarkPageMaySkipScan,exactReviewedRawPhotoProof,dedupeReviewedWordmarkPaint} from './reviewed-figure-scope.mjs';
 import {prepareReviewedPreviewAtlas,readSiteAtlas,validateAtlasImages,paintAtlasImages} from './reviewed-preview-atlas.mjs';
@@ -7523,9 +7524,14 @@ async function translateImages(j,prefetch=null,{focusPage=0,focusBody=null,bodyI
         // vector lane. Known exact labels/relations and special source proof
         // keep priority, and each fresh reading keeps its own source/context
         // and final QA/placement decision in the original ordered loop.
+        const exactFragmentSource=hasExactGraphicFragmentPage(coverageDoc.fileDigest,index)?readInstalledFragmentSourceSection(coverageDoc,index,j.file.size):null;
         const acceptedFigureDraft=x=>{
-         if(fullSopOffline||syntheticPublic||publicImageRecovery||bulkRecovery||!alternateSourceCurrent()||graphicSourceUnknownAt(coverageDoc.fileDigest,index)||x.kind!=='label'||x.readingOnly||x.lowConfidenceSourceObservation||x.maskedOwnerGapReading||!Array.isArray(x.box)||!Array.isArray(x.figure)||closedOcrOverride(x)||terms.has(x.text.toLowerCase())||findScopedCorrection(corrections,memoryScopeFor(j),x.text)!==null||!compatibleReviewedParagraphTerms(terms,j.profile,x.text))return null;
-         const r=readAcceptedPageAssociation({edition:coverageDoc.fileDigest,page:index,kind:'image',source:x.text});
+         if(fullSopOffline||syntheticPublic||publicImageRecovery||bulkRecovery||!alternateSourceCurrent()||x.kind!=='label'||x.readingOnly||x.lowConfidenceSourceObservation||x.maskedOwnerGapReading||!Array.isArray(x.box)||!Array.isArray(x.figure)||closedOcrOverride(x)||terms.has(x.text.toLowerCase())||findScopedCorrection(corrections,memoryScopeFor(j),x.text)!==null||!compatibleReviewedParagraphTerms(terms,j.profile,x.text))return null;
+         // A source-bound independently reviewed exact row is available even
+         // if another unrecognized graphic owner on this page remains held.
+         // Its printed identifiers must not be translated by a new model.
+         const exact=exactFragmentSource&&readExactCurrentGraphicSourceDraft({doc:coverageDoc,page:index,section:exactFragmentSource,label:x,current:alternateSourceCurrent});
+         const r=exact??(!graphicSourceUnknownAt(coverageDoc.fileDigest,index)?readAcceptedPageAssociation({edition:coverageDoc.fileDigest,page:index,kind:'image',source:x.text}):null);
          if(!r||!alternateSourceCurrent()||!printedNumericInvariant(x.text,r.translation).exact||regionIssues(x.text,r.translation,true).length||!acceptsApprovedEtchText(x.text,r.translation)||!acceptsApprovedBrandText(x.text,r.translation))return null;
          const draft=guardDomainSenseDraft(x.text,{text:r.translation});
          return draft.text===r.translation&&!draft.untranslated&&!draft.issue?draft:null;

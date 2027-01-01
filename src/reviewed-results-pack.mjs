@@ -340,6 +340,21 @@ export function retainedInstalledImageReading(prior,edition,page){
  if(!row||proof.edition!==edition||prior.revision!==proof.recipe)return null;
  return (claim,i,source,target,unresolved)=>claim?.edition===edition&&claim.page===page&&(i===null?!row.lines.includes(claim.source):Number.isSafeInteger(i)&&row.lines[i]===source&&row.result[i]===target&&row.flags[i]===Boolean(unresolved)&&source===claim.source);
 }
+// Source reading only: the independent current graphic-fragment catalogue
+// will separately authenticate the exact original owner, source and target
+// digest. Do not register any archived bitmap or approved Save authority.
+export function readInstalledFragmentSourceSection(doc,page,bytes){
+ try{
+  const edition=doc?.fileDigest,origin=verifiedCanonicalPublicSourceOrigin(edition,bytes,doc?.sections?.length);
+  if(!origin||!Number.isSafeInteger(page)||doc.sections[page-1]?.p!==page)return null;
+  const matches=installedDraftPacks.filter(p=>p.rawSHA===edition&&p.rawBytes===bytes&&matchesCanonicalPublicRawOrigin(p,origin,p.pages)&&p.automaticStore===false&&p.paintAuthority===false);
+  if(matches.length!==1)return null;
+  const pack=privateInstalledPack(matches[0],installedDraftPacks);
+  if(!validateInstalledImageReadingCorrections(pack)||!validateInstalledPartialVisualSourceReview(pack))return null;
+  const section=projectCurrentSourceScreenToolbar(pack)[page-1];
+  return section?structuredClone(readReceipt([section])[0]):null;
+ }catch{return null;}
+}
 export function readBundledDraftResult({source,origin,sections,recipe,packs=installedDraftPacks}={}){
  if(!origin||!Array.isArray(sections)||!digest.test(recipe??''))return null;
  const rows=packs.filter(p=>p.schema==='public-draft-reading-v1'&&p.distribution==='draft'&&(!source||p.id===source.id&&p.edition===source.key)&&matchesCanonicalPublicRawOrigin(p,origin,p.pages)&&p.recipe===recipe&&p.pages===sections.length&&p.automaticStore===false&&p.paintAuthority===false);

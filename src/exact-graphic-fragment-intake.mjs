@@ -168,6 +168,31 @@ function readFragmentImagePixels(claim,image,createCanvas){
 function currentFragmentGroups(claim,section){
  return !!claim&&Array.isArray(claim.groups)&&!section?.labelBoxes?.length&&!section?.imageAnchor&&!section?.publicImageSourceReadings?.length?claim.groups.filter(g=>validateExactGraphicFragmentGroup(g,section,claim.width,claim.height)):[];
 }
+// A fresh, exactly transcribed source may use its independently reviewed
+// current fragment reading instead of a new model guess. Geometry binds
+// the current OCR owner to the same original pinned graphic. One source
+// pixel of rounding is permitted, not approximate source spelling.
+export function readExactCurrentGraphicSourceDraft({doc,page,section,label,current}={}){
+ try{
+  if(typeof current!=='function'||!current()||typeof label?.text!=='string'||!Array.isArray(label.box)||label.box.length!==4||!Array.isArray(label.figure)||label.figure.length!==4)return null;
+  const native=doc.sections?.[page-1],named=doc.namedRasterOwnersAt?.(page),raster=doc.rasterAt?.(page);
+  if(native?.p!==page||!Array.isArray(named)||!Array.isArray(raster)||!label.box.every(Number.isFinite)||label.box[0]>=label.box[2]||label.box[1]>=label.box[3])return null;
+  const same=(a,b)=>Array.isArray(a)&&Array.isArray(b)&&a.length===4&&b.length===4&&a.every((v,i)=>Math.abs(v-b[i])<1e-6);
+  const matches=[];
+  for(const c of catalogue.filter(c=>c.edition===doc.fileDigest&&c.page===page&&c.rotation===native.view?.rotation&&same(c.anchor,label.figure))){
+   if(named.filter(n=>sameUprightRasterPlacement(n,c)).length!==1||raster.filter(a=>same(a,c.anchor)).length!==1)continue;
+   const [l,b,r,t]=c.anchor,dx=(r-l)/c.width,dy=(t-b)/c.height,expanded=[label.box[0]-dx,label.box[1]-dy,label.box[2]+dx,label.box[3]+dy];
+   for(const g of currentFragmentGroups(c,section)){
+    const reading=validateExactGraphicFragmentGroup(g,section,c.width,c.height);
+    if(reading?.source!==label.text||!g.fragments.every(f=>{const [x,y,X,Y]=f.sourcePixels;return contains(expanded,[l+x*dx,t-Y*dy,l+X*dx,t-y*dy]);}))continue;
+    matches.push({reading,c,g});
+   }
+  }
+  if(matches.length!==1||!current()||doc.sections[page-1]!==native||doc.namedRasterOwnersAt(page)!==named||doc.rasterAt(page)!==raster)return null;
+  const {reading}=matches[0];
+  return Object.freeze({source:reading.source,translation:reading.target,sourceOnly:true,paintAuthority:false,saveAuthority:false,automaticStore:false});
+ }catch{return null;}
+}
 function exactFragmentReadingCurrent(claim,section){return currentFragmentGroups(claim,section).length>0;}
 export function hasCurrentExactGraphicFragmentReading(edition,page,section){
  return hasExactGraphicFragmentPage(edition,page)&&catalogue.some(c=>c.edition===edition&&c.page===page&&exactFragmentReadingCurrent(c,section));
