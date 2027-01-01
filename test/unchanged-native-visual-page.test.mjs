@@ -1,4 +1,5 @@
-import test from 'node:test';import assert from 'node:assert/strict';import {readFile} from 'node:fs/promises';import {createHash} from 'node:crypto';import {PDFDocument,StandardFonts,PDFName,PDFDict} from 'pdf-lib';import {createCanvas} from '@napi-rs/canvas';import {getDocument,VerbosityLevel} from 'pdfjs-dist/legacy/build/pdf.mjs';import {unchangedNativeVisualPage} from '../src/unchanged-native-visual-page.mjs';import {composeCurrentVisualDraftPdf} from '../src/visual-draft-pdf.mjs';
+import test from 'node:test';import assert from 'node:assert/strict';import {readFile} from 'node:fs/promises';import {createHash} from 'node:crypto';import {PDFDocument,StandardFonts,PDFName,PDFDict} from 'pdf-lib';import {createCanvas} from '@napi-rs/canvas';import {getDocument,VerbosityLevel,OPS} from 'pdfjs-dist/legacy/build/pdf.mjs';import {extractNativePdfPageText} from '../src/native-page-text.mjs';import {sourceGraphicInventory,graphicSourceBinding,currentGraphicInventory} from '../src/source-graphic-inventory.mjs';import {rasterBounds} from '../src/pdf-image-bounds.mjs';
+import {unchangedNativeVisualPage} from '../src/unchanged-native-visual-page.mjs';import {composeCurrentVisualDraftPdf} from '../src/visual-draft-pdf.mjs';
 const H=x=>createHash('sha256').update(x).digest('hex');
 test('fresh completed visual export keeps native unchanged identifier page, not a PNG stamp or duplicate text',async()=>{
  const src=await PDFDocument.create(),font=await src.embedFont(StandardFonts.Helvetica),texts=[['Procedure'],['AB-12345','CD-67890']];for(const lines of texts){const p=src.addPage([200,200]);lines.forEach((s,i)=>p.drawText(s,{x:10,y:150-i*30,size:14,font}));}
@@ -16,6 +17,22 @@ test('fresh completed visual export keeps native unchanged identifier page, not 
   const changed=createCanvas(200,200);const changedContext=changed.getContext('2d');changedContext.drawImage(canvas,0,0);changedContext.fillStyle='red';changedContext.fillRect(175,175,10,10);const changedPNG=new Uint8Array(changed.toBuffer('image/png')),changedSHA=H(changedPNG);assert.notEqual(changedSHA,pn);
   const changedFrame={...frame,png:changedPNG,pngSHA:changedSHA};assert.ok(unchangedNativeVisualPage(job,changedFrame,()=>true),'exact original native identifiers not replaced by unintended raster differences');
   assert.equal(unchangedNativeVisualPage(job,{...changedFrame,layout:[{source:'AB-12345',translation:'AB-12346'}]},()=>true),false);assert.equal(unchangedNativeVisualPage(job,{...changedFrame,pngSHA:'invalid'},()=>true),false);assert.equal(unchangedNativeVisualPage(job,frame,()=>false),false);body.result[0]='AB-12346';assert.equal(unchangedNativeVisualPage(job,frame,()=>true),false);body.result[0]=texts[1][0];
+  // Actual Android p3 omits imageReview entirely when the original page
+  // has no graphics to recognize. Re-prove that from genuine native source
+  // operators and original annotation inventory, not an empty OCR assertion.
+  const raw=await p.getTextContent(),list=await p.getOperatorList(),annotations=await p.getAnnotations(),{section}=await extractNativePdfPageText({pg:p,raw,view,p:2,OPS});
+  assert.deepEqual(section.units.map(u=>u.orig),texts[1]);
+  const raster=rasterBounds(list,OPS);assert.deepEqual(raster,[]);
+  const inventory=sourceGraphicInventory(list,OPS,raster,[],annotations.length,{items:raw.items,viewBox:view.viewBox,rotation:view.rotation,annotations}),binding=graphicSourceBinding(section,inventory);
+  assert.ok(binding);assert.equal(inventory.needsQuickScan,false);assert.equal(inventory.rasterCount,0);assert.equal(inventory.vector,false);assert.equal(inventory.annotation,false);
+  job.doc.sections[1]=section;job.doc.graphicInventoryAt=page=>page===2?currentGraphicInventory(binding,job.doc.sections[1]):undefined;
+  delete job.imageSections[1];assert.ok(unchangedNativeVisualPage(job,changedFrame,()=>true),'actual empty no-graphics p3 still owns exact identifiers without OCR imageReview');
+  job.imageSections[1]={lines:[],result:[]};assert.ok(unchangedNativeVisualPage(job,changedFrame,()=>true),'actual compact empty figure record');
+  for(const changed of [{lines:['Label'],result:['標籤']},{lines:[],result:[],imageAnchor:[1,2,3,4]},{lines:[],result:[],labelBoxes:[{i:0}]},{lines:[],result:[],unresolved:[true]},{lines:[],result:[],publicImageSourceReadings:[{}]}]){job.imageSections[1]=changed;assert.equal(unchangedNativeVisualPage(job,changedFrame,()=>true),false);}
+  job.imageSections[1]={lines:[],result:[]};
+  const readInventory=job.doc.graphicInventoryAt;for(const foreign of [undefined,{...inventory,vector:true},{...inventory,rasterCount:1},{...inventory,annotationUnknown:true},{...inventory,annotation:true},{...inventory,unboundRaster:true},{...inventory,needsQuickScan:true}]){job.doc.graphicInventoryAt=()=>foreign;assert.equal(unchangedNativeVisualPage(job,changedFrame,()=>true),false);}
+  job.doc.graphicInventoryAt=readInventory;const old=section.units[0].orig;section.units[0].orig='AB-99999';assert.equal(unchangedNativeVisualPage(job,changedFrame,()=>true),false);section.units[0].orig=old;
+  assert.ok(unchangedNativeVisualPage(job,changedFrame,()=>true));
   const out=await composeCurrentVisualDraftPdf({frames:[f],sourceSHA:sha,current:()=>true,nativeBase:{bytes,sha,sourceSHA:sha,pageCount:2,current:()=>unchangedNativeVisualPage(job,changedFrame,()=>true)}});assert.ok(out);
   const pdf=await PDFDocument.load(out.bytes);assert.equal(pdf.getPage(1).node.Resources().lookupMaybe(PDFName.of('XObject'),PDFDict)?.entries().length??0,0);
   const reopened=getDocument({data:out.bytes.slice(),verbosity:VerbosityLevel.ERRORS}),d=await reopened.promise;try{const q=await d.getPage(2),v=q.getViewport({scale:1}),c=createCanvas(200,200);await q.render({canvas:c,viewport:v,background:'white'}).promise;assert.equal(H(c.toBuffer('image/png')),pn);assert.deepEqual((await q.getTextContent()).items.filter(x=>x.str.trim()).map(x=>x.str),texts[1]);}finally{await reopened.destroy();}

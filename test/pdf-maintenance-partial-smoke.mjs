@@ -55,10 +55,11 @@ try {
   const event=p.waitForEvent('download',{timeout:25000});
   await p.locator('#save').click();
   const download=await event.catch(async error=>{const state=await p.evaluate(()=>({stage:document.querySelector('#save')?.dataset.exportStage,failure:document.querySelector('#save')?.dataset.exportFailure,status:document.querySelector('#status')?.textContent,heldPages:JSON.parse(document.querySelector('#count')?.dataset.ordinaryVisualPageEvidence??'[]').filter(x=>x.bodyUnresolved?.length||x.bodyTranslationMissing?.length||x.bodyReadingHeld?.length||x.imageReviewHeld).map(x=>({page:x.page,bodyUnresolved:x.bodyUnresolved,bodyTranslationMissing:x.bodyTranslationMissing,bodyReadingHeld:x.bodyReadingHeld,imageReviewHeld:x.imageReviewHeld}))}));console.error('Exact Save attempt '+call+' (requested page '+pageNumber+'): '+JSON.stringify(state));throw error;});
-  const pdf=await PDFDocument.load(await readFile(await download.path()));
+  const output=await readFile(await download.path()),pdf=await PDFDocument.load(output);
   if(pageNumber===3){
+   const {getDocument,VerbosityLevel}=await import('pdfjs-dist/legacy/build/pdf.mjs'),task=getDocument({data:new Uint8Array(output),verbosity:VerbosityLevel.ERRORS});try{const reopened=await task.promise,pg=await reopened.getPage(3),source=(await pg.getTextContent()).items.filter(x=>x.str.trim()).map(x=>x.str);assert.deepEqual(source,['AB-12345','CD-67890'],'actual saved native identifiers remain searchable exactly once');}finally{await task.destroy();}
    const observation=await p.evaluate(()=>{const s=document.querySelector('#save')?.dataset,c=document.querySelector('#count')?.dataset,row=JSON.parse(c?.ordinaryVisualPageEvidence??'[]').find(x=>x.page===3);return {stage:s?.exportStage,plan:s?.ordinaryNativePagePlan,mixed:s?.mixedDraftPlan,frameReuse:s?.visualDraftFrameReuse,evidence:row&&{partial:row.partial,pngSHA:row.pngSHA,originalPNGSHA:row.originalPNGSHA,bodyUnresolved:row.bodyUnresolved,bodySearchCovered:row.bodySearchCovered,bodySourceSearchCovered:row.bodySourceSearchCovered,retainedPrintedLiteral:row.retainedPrintedLiteral,bodyTranslationMissing:row.bodyTranslationMissing,imageUnresolved:row.imageUnresolved,imageReviewHeld:row.imageReviewHeld}};});
-   console.log(JSON.stringify({stage:'partial-identifier-native-route-observation',...observation}));
+   console.log(JSON.stringify({stage:'partial-identifier-native-route-observation',observation}));
   }
   const nodes=pdf.getPage(pageNumber-1).node.Resources().lookupMaybe(PDFName.of('XObject'),PDFDict);
   return (nodes?.entries()??[]).map(([,ref])=>createHash('sha256').update(pdf.context.lookup(ref).getContents()).digest('hex'));
@@ -96,8 +97,8 @@ try {
  assert.deepEqual(await exportInk(3),[],'PDF export must not stamp a bare identifier');
  await p.locator('#pdf-compare-page').selectOption('3');
  await p.locator('#pdf-compare-stage[data-ready="true"][data-page="3"]').waitFor({timeout:15000});
- const ids=await paint();
- assert.equal(ids[0],ids[1],'unaltered identifiers must remain exactly as printed');
+ const ids=await p.evaluate(()=>{const [a,b]=['#pdf-compare-before','#pdf-compare-after'].map(id=>document.querySelector(id));if(a.width!==b.width||a.height!==b.height)return {sameSize:false,changed:null};const x=a.getContext('2d').getImageData(0,0,a.width,a.height).data,y=b.getContext('2d').getImageData(0,0,b.width,b.height).data;let changed=0;for(let k=0;k<x.length;k+=4)if(x[k]!==y[k]||x[k+1]!==y[k+1]||x[k+2]!==y[k+2]||x[k+3]!==y[k+3])changed++;return {sameSize:true,changed};});
+ assert.deepEqual(ids,{sameSize:true,changed:0},'same current preview preserves exact original identifier ink with no overlay; PNG encoding is not the oracle');
  await p.locator('.remove').first().click();
  await p.locator('#file').setInputFiles(await fixture({qualifierEdit:true}));
  await expect(p.locator('#count')).toHaveText('正文 4 / 4',{timeout:65000});
