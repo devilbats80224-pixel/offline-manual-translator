@@ -165,17 +165,26 @@ export function pdfDirectSourceSession({open,sourceBytes=null,readEdition=null,o
 // confer a source lease for ordinary preview or PDF Save.
 const atomicHostOriginalProofs=new WeakMap();
 export function readAtomicHostOriginalProof(token,{doc,edition}={}){
- try{const r=atomicHostOriginalProofs.get(token);return r?.doc===doc&&r.edition===edition&&r.current()&&readPdfDirectOriginalLease(r.lease,{source:r.source,edition})===doc?Object.freeze({source:r.source,lease:r.lease,current:r.current}):null;}catch{return null;}
+ try{const r=atomicHostOriginalProofs.get(token);return r?.doc===doc&&r.edition===edition&&r.current()&&readPdfDirectOriginalLease(r.lease,{source:r.source,edition})===doc?Object.freeze({source:r.source,lease:r.lease,current:r.current,mountedInputCurrent:r.mountedInputCurrent}):null;}catch{return null;}
 }
 export function pdfAtomicHostOriginalSourceSession({sourceBytes,readEdition,openSource}={}){
  if(!reviewedFixedBytes(sourceBytes)||typeof readEdition!=='function'||typeof openSource!=='function')return null;
- const session=pdfDirectSourceSession({sourceBytes,readEdition,openSource,open(){throw Error('atomic-host-source-unqualified');}});
+ const session=pdfDirectSourceSession({sourceBytes,readEdition,openSource,open(){throw Error('atomic-host-source-unqualified');}});let generation=0;
  return Object.freeze({withDocument(current,paint){
   if(typeof current!=='function'||typeof paint!=='function'||current()!==true)return Promise.resolve(null);
+  const attempt=++generation;
   return session.withDocument(async(doc,lease)=>{
-   const edition=readEdition();let valid=true;const live=()=>{try{return valid=valid&&current()===true&&readEdition()===edition&&readPdfDirectOriginalLease(lease,{source:sourceBytes,edition})===doc;}catch{return valid=false;}};
-   if(!lease||!live())return null;const token=Object.freeze({});atomicHostOriginalProofs.set(token,{doc,edition,source:sourceBytes,lease,current:live});
+   const edition=readEdition(),held=directOriginalLeases.get(lease);let valid=true,inputValid=true;
+   // The exact immutable original already hashed by the parser session can
+   // remain the mounted logical input after the temporary parser callback
+   // returns. It is not a parser capability or new paint/Save authority.
+   // A different generation, edited original or changed current UI input
+   // permanently revokes it; reuse the original sealed byte copy.
+   const logicalInput=()=>{try{return inputValid=inputValid&&attempt===generation&&current()===true&&readEdition()===edition&&held?.doc===doc&&held.edition===edition;}catch{return inputValid=false;}};
+   const mountedInputCurrent=()=>{try{return inputValid=logicalInput()&&equalReviewedFixedBytes(sourceBytes,held.sealed);}catch{return inputValid=false;}};
+   const live=()=>{try{return valid=valid&&logicalInput()&&readPdfDirectOriginalLease(lease,{source:sourceBytes,edition})===doc;}catch{return valid=false;}};
+   if(!lease||!live())return null;const token=Object.freeze({});atomicHostOriginalProofs.set(token,{doc,edition,source:sourceBytes,lease,current:live,mountedInputCurrent});
    try{const value=await paint(doc,token);return live()?value:null;}finally{valid=false;atomicHostOriginalProofs.delete(token);}
   });
- },close:session.close});
+ },close(){generation++;return session.close();}});
 }

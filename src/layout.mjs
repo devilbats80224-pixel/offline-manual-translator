@@ -4543,7 +4543,9 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
         const offeredSupplementMembers=new Set(),provedInlineOwners=new Set(),atomicSupplement=atomicRemainder&&target.canvas===directCanvases[1];
         if(atomicSupplement)uiLayoutPhase('ui-layout-atomic-ordinary-route-start');
         const atomicHostSource=atomicSupplement&&atomicHostOriginalToken?readAtomicHostOriginalProof(atomicHostOriginalToken,{doc:sourceDoc,edition:exactEdition}):null;
-        const atomicHostSourceCurrent=()=>atomicHostSource?.current()===true&&sourceOwnerDocument.fileDigest===exactEdition&&sections[s.p-1]===s&&originalPage.pageNumber===s.p&&sourceDoc.annotationStorage?.size===0;
+        const atomicHostSourceIdentity=()=>sourceOwnerDocument.fileDigest===exactEdition&&sourceOwnerDocument.sections[s.p-1]===s&&sections[s.p-1]===s&&originalPage.pageNumber===s.p&&sourceDoc.annotationStorage?.size===0;
+        const atomicHostSourceCurrent=()=>atomicHostSource?.current()===true&&atomicHostSourceIdentity();
+        const atomicMountedInputCurrent=()=>atomicHostSource?.mountedInputCurrent()===true&&atomicHostSourceIdentity();
         const supplementSourceLease=directOriginalLease??(atomicHostSourceCurrent()?atomicHostSource.lease:null);
 
         const wholeSupplementRoute=ordinarySupplementRoute({ordinary:backgroundOrdinaryVisual||artworkControl.nativeOrdinaryVisualDraftOverlay===true,atomic:!!atomicSupplement,displayRows:displayRows.length,direct,save:explicitSave,base:basePreviewOnly,exactOwner:!!exactOwnerLedger,generic:!!genericPageToken,scoped:scoped.length,sourceLease:supplementSourceLease,section:s,region:nativeRegion,rotation:canvasViewport?.rotation,edition:exactEdition,cover:earlyLabelCover});
@@ -4561,7 +4563,14 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
           if(wholeSupplementRoute==='current')adaptiveNote(supplementalGroups.length?'complete-supplement-route-current':'complete-supplement-owner-held');
           if(cohorts.length||recoveredGroups.length||supplementalGroups.length){
             const sourceBytes=atomicHostSource?.source??borrowAdaptivePreviewSource({directLease:directOriginalLease,source:uploadBytes,edition:exactEdition,owner:sourceDoc})??new Uint8Array(documentBuffer.slice(0)),op=readOrdinaryAdaptiveCoverOperation(earlyLabelCover);
-            const stable=()=>pendingCurrent()&&!artwork.stopped()&&(!atomicSupplement||(atomicHostSource?atomicHostSourceCurrent():sourcePlaneInputCurrent())&&atomicRemainder.current())&&(op?op.current():earlyLabelCover.current());
+            const commonCurrent=()=>pendingCurrent()&&!artwork.stopped()&&(!atomicSupplement||atomicRemainder.current())&&(op?op.current():earlyLabelCover.current());
+            const stable=()=>commonCurrent()&&(!atomicSupplement||(atomicHostSource?atomicHostSourceCurrent():sourcePlaneInputCurrent()));
+            // The measured source painter rechecks its real borrowed page
+            // and strict outer parser lease before/after commit. Its already
+            // mounted logical owner must not depend on a token intentionally
+            // revoked when the authenticated atomic host callback returns.
+            const mountedStable=atomicHostSource?()=>commonCurrent()&&atomicMountedInputCurrent():stable;
+            let atomicSupplementMounted=false;
             if(atomicSupplement)uiLayoutPhase('ui-layout-atomic-ordinary-session-start');
             ordinarySharedAdaptiveSource??=createAdaptivePreviewSourceSession({doc:sourceOwnerDocument,source:sourceBytes,page:s.p,edition:exactEdition,open:(data,extra)=>pdfjs.getDocument({...pipePDF(),...extra,data}),OPS:pdfjs.OPS,signal:artworkControl.signal,directLease:supplementSourceLease,borrowedPage:originalPage,ordinaryVisual:true});
             if(atomicSupplement)uiLayoutPhase('ui-layout-atomic-ordinary-session-end');
@@ -4574,15 +4583,18 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
               ordinaryAttempt(reading.ordinals);
               const observeBoundary=atomicSupplement?phase=>{const closed=atomicOrdinarySupplementBoundaryPhase(phase);if(closed)uiLayoutPhase(closed,{ordinal:reading.ordinals[0]});}:undefined;
               if(atomicSupplement)uiLayoutPhase('ui-layout-ordinary-owner-atomic-supplement-start',{ordinal:reading.ordinals[0]});
-              let group;try{group=await prepareOrdinaryCompleteSupplementPreview({doc:sourceOwnerDocument,section:s,body:earlyLabelCover.body,ordinals:reading.ordinals,target:reading.target,terms:earlyLabelCover.terms,preparedReading:reading,source:sourceBytes,edition:exactEdition,sourceSession:ordinarySharedAdaptiveSource,OPS:pdfjs.OPS,viewport:canvasViewport,before:directCanvases[0],host,protectedBoxes:atomicSupplement?[...hard,...atomicRemainder.protectedBoxes]:hard,createCanvas:(w,h)=>Object.assign(document.createElement('canvas'),{width:w,height:h}),current:()=>stable()&&reading.current(),onStage:adaptiveNote,onBoundary:observeBoundary});}
+              let group;try{group=await prepareOrdinaryCompleteSupplementPreview({doc:sourceOwnerDocument,section:s,body:earlyLabelCover.body,ordinals:reading.ordinals,target:reading.target,terms:earlyLabelCover.terms,preparedReading:reading,source:sourceBytes,edition:exactEdition,sourceSession:ordinarySharedAdaptiveSource,OPS:pdfjs.OPS,viewport:canvasViewport,before:directCanvases[0],host,protectedBoxes:atomicSupplement?[...hard,...atomicRemainder.protectedBoxes]:hard,createCanvas:(w,h)=>Object.assign(document.createElement('canvas'),{width:w,height:h}),current:()=>mountedStable()&&reading.current(),onStage:adaptiveNote,onBoundary:observeBoundary});}
               finally{if(atomicSupplement)uiLayoutPhase('ui-layout-ordinary-owner-atomic-supplement-end',{ordinal:reading.ordinals[0]});}
               if(!group?.current()||!reading.current()||!stable()||atomicSupplement&&!atomicRemainder.postCommit())continue;
               const backup=host.getImageData(group.x,group.y,group.imageData.width,group.imageData.height);host.putImageData(group.imageData,group.x,group.y);const mounted=group.sealMounted();
               if(!mounted?.current()||!reading.current()||!stable()||atomicSupplement&&!atomicRemainder.postCommit()){host.putImageData(backup,group.x,group.y);continue;}
               for(const p of mounted.placements){const row={rowId:p.ordinal,memberOrdinals:p.ordinals,wholeNativeGroup:true,source:p.source,translation:p.target,boxes:p.boxes,previewOnly:true,saveVerified:false};nativeRegion.placements.push(row);for(const i of p.ordinals)uniformBomPainted.add(s.units[i]);layout.push({page:s.p,source:row.source,translation:row.translation,previewOnly:true,saveVerified:false,state:'preview-only',kind:'native-ordinary-supplement-group-preview'});}
               for(const q of group.boxes){const a=canvasViewport.convertToPdfPoint(q[0],q[1]),b=canvasViewport.convertToPdfPoint(q[2],q[3]);stampedRegions.push([Math.min(a[0],b[0]),Math.min(a[1],b[1]),Math.max(a[0],b[0]),Math.max(a[1],b[1])]);}
-              ordinaryCoverPainted=true;adaptivePreviewGuards.push(mounted.current);adaptiveNote('complete-supplement-committed');
+              ordinaryCoverPainted=true;adaptivePreviewGuards.push(mounted.current);if(atomicSupplement)atomicSupplementMounted=true;adaptiveNote('complete-supplement-committed');
             }
+            // Retain the exact independent original atomic owner witness once
+            // for the resulting composed frame, even after parser release.
+            if(atomicSupplementMounted)adaptivePreviewGuards.push(atomicRemainder.postCommit);
             for(const recovered of ordinarySharedAdaptiveSource?recoveredGroups:[]){
               if(!stable()||!recovered.current())continue;
               const host=directCanvases[1].getContext('2d'),hard=collectReviewedPreviewHardFootprints({stampedRegions,placements:nativeRegion.placements,protectedPaint:nativeRegion.protectedPaint,displayRows,compositeProtected,directProtectedHalos,fo13PageRasters:[],mixedScopes:[],scoped,scopedRanges:[],bands:[],physical});
