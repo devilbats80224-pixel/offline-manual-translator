@@ -171,3 +171,27 @@ test('ordinary grouped screenshot reading is physically complete only when every
 test('repeated printed toolbar controls have two independently pinned ordered occurrences and cannot exchange source spans',()=>{for(const page of [6,7,8]){const claim=claims.find(r=>r.edition===c.edition&&r.page===page),s=projectCurrentSourceScreenToolbar(pack.find(r=>r.rawSHA===c.edition))[page-1],g=claim.groups.find(g=>g.fragments.some(f=>f.occurrence===1)),f=g.fragments.filter(f=>f.source==='Print');assert.deepEqual(f.map(f=>f.occurrence),[0,1]);assert.ok(validateExactGraphicFragmentGroup(g,s,claim.width,claim.height));const bad=structuredClone(g);bad.fragments.find(f=>f.occurrence===1).occurrence=0;assert.equal(validateExactGraphicFragmentGroup(bad,s,claim.width,claim.height),null);}});
 
 test('independently current installed screenshot group survives a changed sibling target',()=>{const claim=claims.find(r=>r.edition===c.edition&&r.page===2),s=structuredClone(projectCurrentSourceScreenToolbar(pack.find(r=>r.rawSHA===c.edition))[1]);const toolbar=claim.groups.find(g=>g.ordinal===1);for(const g of claim.groups.filter(g=>g!==toolbar)) s.result[g.ordinal]+='修改';assert.equal(hasCurrentExactGraphicFragmentReading(claim.edition,2,s),true);});
+
+// A current exact fragment and fresh OCR row are the same source obligation,
+// not two independent protected objects. The original fragment's authority
+// must be established first; an unbound/neighbor row cannot be suppressed.
+test('current exact fragment suppresses only its overlapping whole OCR duplicate',async()=>{
+ const source=readFileSync(new URL('../src/exact-graphic-fragment-intake.mjs',import.meta.url),'utf8').replace(/^import .*;$/gmu,'').replace(/\bexport /gu,'');
+ const width=6,height=4,pixels=new Uint8Array(width*height*4).fill(255),frame=[1,1,4,3],crop=new Uint8Array(3*2*4).fill(255),english='Test',target='測試',edition='a'.repeat(64);
+ const section={lines:[english,'Neighbor'],result:[target,'相鄰'],unresolved:[false,false]};
+ const fragment={source:english,target,sourceSHA:h(english),targetSHA:h(target),sourceRange:[0,4],targetRange:[0,2],framePixels:frame,sourcePixels:frame,wordPixels:[frame],frameRGBAsha:h(crop)};
+ const claim={edition,page:1,rotation:0,operatorIndex:1,anchor:[0,0,6,4],width,height,groups:[{ordinal:0,sourceSHA:h(english),targetSHA:h(target),fragments:[fragment]}],rawImageSHA:h(pixels),readingOnly:true,paintAuthority:false,saveAuthority:false,automaticStore:false};
+ const api=new Function('installed','shaText','namedUprightRasterPlacements','sameUprightRasterPlacement','printedNumericInvariant',source+';return {prepareExactGraphicFragmentLease,exactGraphicFragmentOwnsOcrCandidate};')([claim],boundedSourceSHA256,namedUprightRasterPlacements,sameUprightRasterPlacement,printedNumericInvariant);
+ const OPS={transform:1,paintImageXObject:2,save:3,restore:4,paintFormXObjectBegin:5,paintFormXObjectEnd:6,paintInlineImageXObject:7,paintImageMaskXObject:8},list={fnArray:[1,2],argsArray:[[6,0,0,4,0,0],['source-only',width,height]]};
+ let current=true;const args={edition,page:1,originalPage:{pageNumber:1,rotate:0},operatorList:list,OPS,artwork:{read:async()=>({width,height,data:pixels})},section,current:()=>current};
+ const lease=await api.prepareExactGraphicFragmentLease(args);assert.ok(lease?.current());const f=lease.rows[0],whole={i:0,box:f.box.slice(),figure:f.figure.slice()};
+ const owns=api.exactGraphicFragmentOwnsOcrCandidate;
+ assert.equal(owns(lease,whole),true);assert.equal(owns(lease,whole,f),true);
+ assert.equal(owns(lease,{...whole,i:1}),false);assert.equal(owns(lease,{...whole,figure:[0,0,7,4]}),false);assert.equal(owns(lease,{...whole,box:[0,0,.5,.5]}),false);
+ assert.equal(owns({...lease,rows:[{...f}]},whole),false);
+ current=false;assert.equal(owns(lease,whole),false);
+ const layout=readFileSync(new URL('../src/layout.mjs',import.meta.url),'utf8');
+ assert.ok(layout.indexOf('await prepareExactGraphicFragmentLease(')<layout.indexOf('for(const candidate of labelBoxes)'));
+ assert.match(layout,/exactGraphicFragmentOwnsOcrCandidate\(exactFragmentLease,candidate\)/u);
+ assert.match(layout,/exactGraphicFragmentOwnsOcrCandidate\(exactFragmentLease,q,exactSourceFragment\)/u);
+});

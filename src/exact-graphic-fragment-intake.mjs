@@ -82,6 +82,17 @@ export function exactFragmentPixelCellFrame(frame,source,view){
   return Object.freeze({rect:Object.freeze(rect),pixel:Object.freeze(pixel)});
  }catch{return null;}
 }
+// One exact current fragment group supersedes its own overlapping whole-row
+// OCR candidate; it does not supersede another current source row or image.
+// The fragment lease must have been minted from the actual raw asset/crops.
+export function exactGraphicFragmentOwnsOcrCandidate(lease,candidate,fragment=null){
+ try{
+  if(!lease?.current()||!Array.isArray(lease.rows)||!Number.isSafeInteger(candidate?.i)||!Array.isArray(candidate.box)||candidate.box.length!==4||!candidate.box.every(Number.isFinite)||candidate.box[0]>=candidate.box[2]||candidate.box[1]>=candidate.box[3])return false;
+  const members=lease.rows.filter(r=>r.ordinal===candidate.i&&equal(r.figure,candidate.figure)&&exactFragmentRows.get(r)?.()===true);
+  if(fragment&&(!members.includes(fragment)||!exactFragmentRows.get(fragment)?.()))return false;
+  return members.some(r=>overlap(r.box,candidate.box));
+ }catch{return false;}
+}
 export function readExactGraphicFragmentHostFrame(fragment,frame,source,view){
  try{const live=exactFragmentRows.get(fragment);return live?.()===true&&fragment.frame===frame&&fragment.box===source?exactFragmentPixelCellFrame(frame,source,view):null;}catch{return null;}
 }

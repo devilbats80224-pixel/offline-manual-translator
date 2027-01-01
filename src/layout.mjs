@@ -125,7 +125,7 @@ import {opposingTileSeamPlan,whiteOpposingClipMargin} from './pdf-opposing-tile-
 import {all,pdfjs} from './read.mjs';
 import {isPdfSuperscriptOrdinal,isPdfRaisedTrademark,isPdfRaisedUnitExponent,pdfRaisedUnitExponentText,isPdfWrappedReference,isPdfFigureTail,isPdfCaptionContinuation,isPdfStackedMaintenanceLabel,isPdfStackedDiamondGritLabel,isPdfMaintenanceTimeRow,isPdfContentsRow,hasPdfColumnBreak,sharesPdfAlignment,isPdfJustifiedWordGap,canJoinPdfSupplyRows,joinPdfDiWaterPlacement,isPdfNumberedContinuation,isPdfRestrictionContinuation,isPdfTechnicalPhraseContinuation,isPdfEliminationContinuation,blocksPdfCrossColumnElimination,isPdfUnfinishedClauseContinuation,recognizesPdfDowntimeContinuation,isPdfCenteredDowntimeObjectiveContinuation,startsPdfIndependentRow} from './pdf-grouping.mjs';
 import {proveInvisibleEarlierRasterWindow} from './graphic-occluded-raster.mjs';
-import {hasExactGraphicFragmentPage,hasCurrentExactGraphicFragmentReading,prepareExactGraphicFragmentLease,readExactGraphicFragmentHostFrame,prepareCompositedGraphicFragmentLease,readCurrentCompositedGraphicFragment} from './exact-graphic-fragment-intake.mjs';
+import {hasExactGraphicFragmentPage,hasCurrentExactGraphicFragmentReading,prepareExactGraphicFragmentLease,readExactGraphicFragmentHostFrame,exactGraphicFragmentOwnsOcrCandidate,prepareCompositedGraphicFragmentLease,readCurrentCompositedGraphicFragment} from './exact-graphic-fragment-intake.mjs';
 import {narrowGraphicHorizontalMargin,refineGraphicPaperEdge} from './graphic-edge-owner.mjs';
 import {rasterBounds,namedUprightRasterPlacements,sameUprightRasterPlacement,namedOrthogonalRasterPlacements,sameEmbeddedImagePlacement,embeddedOwnerPaintWindow,embeddedRasterOmission,hitsRaster,verifiedBlankAdvance,verifiedRightBlankFence,verifiedSourceFenceBlockers,nearCaptionSlot,sameRgba,captureSourceTextGeometry,ocrTextBox,previewTextBox} from './pdf-image-bounds.mjs';
 import {pdfRepairRegion,matchingOcrRepair} from './region-repair.mjs';
@@ -2215,7 +2215,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
         const canvasNativeRows=[...scoped,...displayRows];
         const page=out?.getPage(s.p-1),v=s.view.viewBox;
         const notes=ocrNotes[s.p-1],mark=notes?.imageAnchor,trustedLabelBoxes=notes?.labelBoxes??null,draftRows=hasDraftGraphic(s.p)?draftGraphicLease.rows:[],labelBoxes=draftRows.length?[...(trustedLabelBoxes??[]).map(t=>draftRows.find(d=>d.i===t.i)??t),...draftRows.filter(d=>!(trustedLabelBoxes??[]).some(t=>t.i===d.i))].slice(0,backgroundOrdinaryVisual?undefined:maxOcrPlacementCandidates):trustedLabelBoxes??[];
-        const priorVectorOwners=[];
+        const priorVectorOwners=[];let exactFragmentLease=null;
         const draftBinding=previewPage===s.p?graphicDraftBindingObservation(notes,draftRows.length?draftGraphicLease:null):null,draftAttempts=[];
         if(draftBinding)layout.push({page:s.p,state:'diagnostic',kind:'graphic-preview-draft-boundary',binding:draftBinding,attempts:draftAttempts});
         const manual=repairs.filter(r=>r.page===s.p);
@@ -3252,7 +3252,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
           }
           const previousCaptionOverlap=paperWordFit===true&&draftCurrent&&[...committedCaptions,...stampedRegions].some(overlap);
           if([...(previousCaptionOverlap?[]:committedCaptions),...textRects,...otherPhotos].some(overlap))return reject('flat-protected-overlap');
-          if(draftCurrent){const annotationOwners=await allFlatLabelAnnotationBoxes(originalPage);if(!draftCurrent()||!annotationOwners||sourceKind!=='vector'&&photoRegions.filter(q=>q.every((x,i)=>Math.abs(x-figure[i])<.5)).length!==1)return reject('flat-draft-protected-held');draftProtected=[...draftNeighbors,...annotationOwners,...vectorMarks.filter(q=>!redVectorCandidates.includes(q)).map(q=>q.box),...stampedRegions,...labelBoxes.filter(q=>q.box!==originalDraftBox).map(q=>q.box),...committedCaptions,...textRects,...otherPhotos];if(draftProtected.some(q=>!Array.isArray(q)||q.length!==4||!q.every(Number.isFinite)||q[0]>=q[2]||q[1]>=q[3]||overlap(q)&&!(previousCaptionOverlap&&(committedCaptions.includes(q)||stampedRegions.includes(q)))))return reject('flat-draft-protected-held');}
+          if(draftCurrent){const annotationOwners=await allFlatLabelAnnotationBoxes(originalPage);if(!draftCurrent()||!annotationOwners||sourceKind!=='vector'&&photoRegions.filter(q=>q.every((x,i)=>Math.abs(x-figure[i])<.5)).length!==1)return reject('flat-draft-protected-held');draftProtected=[...draftNeighbors,...annotationOwners,...vectorMarks.filter(q=>!redVectorCandidates.includes(q)).map(q=>q.box),...stampedRegions,...labelBoxes.filter(q=>q.box!==originalDraftBox&&(!exactSourceFragment||!exactGraphicFragmentOwnsOcrCandidate(exactFragmentLease,q,exactSourceFragment))).map(q=>q.box),...committedCaptions,...textRects,...otherPhotos];if(draftProtected.some(q=>!Array.isArray(q)||q.length!==4||!q.every(Number.isFinite)||q[0]>=q[2]||q[1]>=q[3]||overlap(q)&&!(previousCaptionOverlap&&(committedCaptions.includes(q)||stampedRegions.includes(q)))))return reject('flat-draft-protected-held');}
           snap??=await getPageProof();if(!snap)return reject('flat-source-proof');
           const {pv,context,proof}=snap;
           const coords=(view,q,inward=false)=>{
@@ -3670,8 +3670,24 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
             adjacentPhotoWitness={token,current:()=>live()&&pendingCurrent()&&sourcePlaneInputCurrent()&&ocrNotes[s.p-1]===notes};
           }
         }
+        // Installed fragment readings are separate from whole-row OCR labels.
+        // Their exact raw image, whole current reading and every original crop
+        // have independent source proof; they still use the very same mounted
+        // two-plane glyph mask and protected outer transaction. Never enter
+        // the explicit native Save/approved label route or a nearby caption.
+        if(direct&&previewPage===s.p&&!explicitSave&&artworkControl.nativeExplicitSave!==true&&notes&&hasExactGraphicFragmentPage(exactEdition,s.p)){
+          const fragmentCurrent=()=>pendingCurrent()&&!artwork.stopped()&&ocrNotes[s.p-1]===notes;
+          // The actual product PDF.js fake-worker caches its native JPEG
+          // decoder capability across documents. Borrow the same immutable
+          // original source, and decode only its independently pinned DCT
+          // XObject without a second worker or page render.
+          const readCanonicalSource=sourcePlaneInputCurrent()?()=>fragmentCurrent()&&sourcePlaneInputCurrent()?borrowAdaptivePreviewSource({directLease:directOriginalLease,source:uploadBytes,edition:exactEdition,owner:sourceDoc}):null:undefined;
+          adaptiveNote('graphic-fragment-attempt');
+          exactFragmentLease=notes.publicImageSourceReadings?.length?prepareCompositedGraphicFragmentLease({edition:exactEdition,page:s.p,originalPage,operatorList:opList,OPS:pdfjs.OPS,section:notes,current:fragmentCurrent,sourceToken:await preparePublicTechnicalImageSource(s.p,{signal:artworkControl.signal,shouldStop:()=>!fragmentCurrent()})}):await prepareExactGraphicFragmentLease({edition:exactEdition,page:s.p,originalPage,operatorList:opList,OPS:pdfjs.OPS,artwork,section:notes,current:fragmentCurrent,createCanvas:(width,height)=>Object.assign(document.createElement('canvas'),{width,height}),readCanonicalSource,onStage:adaptiveNote});
+        }
         let paintedImageLabels=0, triedImageLabels=0;
         for(const candidate of labelBoxes){
+          if(exactGraphicFragmentOwnsOcrCandidate(exactFragmentLease,candidate))continue;
           if(backgroundOrdinaryVisual&&triedImageLabels>0&&triedImageLabels%maxOcrPlacementCandidates===0){await new Promise(r=>setTimeout(r,0));if(!pendingCurrent()||artwork.stopped())break;}
           const {i,box,figure}=candidate,previewDraft=draftRows.includes(candidate),draftCurrent=previewDraft?()=>pendingCurrent()&&!artwork.stopped()&&ocrNotes[s.p-1]===notes&&draftGraphicLease.current():null;
           const source=notes.lines[i],translation=notes.result[i];
@@ -3707,20 +3723,10 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
             anchor:figCurrent,sourceBox:box,blocker:flatBlocker??'flat-protected-owner-held',...(flatSourceProof?{sourceScaleWitness:flatSourceProof}:{})};
           overflow.push(record);layout.push(record);noteDraft(flatBlocker??'flat-protected-owner-held',flatBackdropReason);
         }
-        // Installed fragment readings are separate from whole-row OCR labels.
-        // Their exact raw image, whole current reading and every original crop
-        // have independent source proof; they still use the very same mounted
-        // two-plane glyph mask and protected outer transaction. Never enter
-        // the explicit native Save/approved label route or a nearby caption.
-        if(direct&&previewPage===s.p&&!explicitSave&&artworkControl.nativeExplicitSave!==true&&notes&&hasExactGraphicFragmentPage(exactEdition,s.p)){
-          const fragmentCurrent=()=>pendingCurrent()&&!artwork.stopped()&&ocrNotes[s.p-1]===notes;
-          // The actual product PDF.js fake-worker caches its native JPEG
-          // decoder capability across documents. Borrow the same immutable
-          // original source, and decode only its independently pinned DCT
-          // XObject without a second worker or page render.
-          const readCanonicalSource=sourcePlaneInputCurrent()?()=>fragmentCurrent()&&sourcePlaneInputCurrent()?borrowAdaptivePreviewSource({directLease:directOriginalLease,source:uploadBytes,edition:exactEdition,owner:sourceDoc}):null:undefined;
-          adaptiveNote('graphic-fragment-attempt');
-          const lease=notes.publicImageSourceReadings?.length?prepareCompositedGraphicFragmentLease({edition:exactEdition,page:s.p,originalPage,operatorList:opList,OPS:pdfjs.OPS,section:notes,current:fragmentCurrent,sourceToken:await preparePublicTechnicalImageSource(s.p,{signal:artworkControl.signal,shouldStop:()=>!fragmentCurrent()})}):await prepareExactGraphicFragmentLease({edition:exactEdition,page:s.p,originalPage,operatorList:opList,OPS:pdfjs.OPS,artwork,section:notes,current:fragmentCurrent,createCanvas:(width,height)=>Object.assign(document.createElement('canvas'),{width,height}),readCanonicalSource,onStage:adaptiveNote});
+        // The exact source lease was prepared before generic drawing. Paint
+        // only its own independent verified fragments, never a duplicate row.
+        {
+          const lease=exactFragmentLease;
           if(lease?.current())for(const fragment of lease.rows){
             if(backgroundOrdinaryVisual&&triedImageLabels>0&&triedImageLabels%maxOcrPlacementCandidates===0)await new Promise(r=>setTimeout(r,0));
             if(!lease.current())break;
