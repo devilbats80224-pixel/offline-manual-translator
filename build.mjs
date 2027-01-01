@@ -159,7 +159,7 @@ const domainGraph=await build({entryPoints:['approved-domain-relations'],bundle:
 // reject these too, since they do not trigger static onResolve callbacks.
 if(domainGraph.outputFiles.length!==1||/\b(?:import|require|__require)\s*\(/u.test(domainGraph.outputFiles[0].text))throw Error('核准翻譯詞庫不可使用未封存的動態匯入');
 for(const name of [...domainRecipeSources.keys()].sort())if(!semanticFiles.includes(name))semanticFiles.push(name);
-semanticFiles.push('mozilla-operational-equivalence','visual-draft-source-links');
+semanticFiles.push('mozilla-operational-equivalence','visual-draft-source-links','image-document-layout','local-image-encode','local-tiff-image','epub-document-layout','legacy-office-layout','legacy-xls-native','legacy-ppt-native','legacy-doc-native');
 if(mozilla)semanticFiles.push('engine-mozilla-core','mozilla-model-result','mozilla-literal-rebind','mozilla-owner-batch');
 if(syntheticPublic)semanticFiles.push('semantic-contextual-review-contract','domain-candidate-admission','private-semantic-reading','public-synthetic-semantic-session','public-synthetic-semantic-config');
 const portions=await Promise.all(semanticFiles.map(n=>domainRecipeSources.get(n)??readFile('src/'+n+'.mjs','utf8')));
@@ -188,7 +188,7 @@ const positiveApproved=JSON.parse(positiveApprovedIndex),approvedAssociationByte
 if(positiveApproved.associationFileSHA!==createHash('sha256').update(approvedAssociationBytes).digest('hex'))throw Error('Positive approved semantic source pack mismatch');
 const canonicalFragmentDecoderSHA=createHash('sha256').update(await readFile('node_modules/pdfjs-dist/image_decoders/pdf.image_decoders.mjs')).digest('hex');
 const recipe=createHash('sha256').update(JSON.stringify(['paperflow-cache-policy-v2',lite,codec.length,...(mozilla?[mozillaPins]:[]),
- lock,ocrAssets,nativeSerif,semanticFiles,canonicalFragmentDecoderSHA,portions,positiveApprovedIndex,retiredSemanticFrameCustodySHA,publicTechnicalPack,publicReconstructedBodyPack,reviewedCompleteNativePack,contextualBackfillPack,nativeFilenameFooterPack,reviewedLegacyProductRolePack,historicalDraftCatalogueSHA,exactNaerApproved,layout.slice(officeStart,officePreview),layout.slice(presentationStart,presentationPreview),layout.slice(nativeStart,b),layout.slice(entryStart,entryEnd),JSON.parse(await readFile('package-lock.json','utf8')).packages['node_modules/pdfjs-dist'].version])).digest('hex');
+ lock,ocrAssets,nativeSerif,semanticFiles,canonicalFragmentDecoderSHA,portions,positiveApprovedIndex,retiredSemanticFrameCustodySHA,legacyOfficePins,legacyXlsCfbPins,publicTechnicalPack,publicReconstructedBodyPack,reviewedCompleteNativePack,contextualBackfillPack,nativeFilenameFooterPack,reviewedLegacyProductRolePack,historicalDraftCatalogueSHA,exactNaerApproved,layout.slice(officeStart,officePreview),layout.slice(presentationStart,presentationPreview),layout.slice(nativeStart,b),layout.slice(entryStart,entryEnd),JSON.parse(await readFile('package-lock.json','utf8')).packages['node_modules/pdfjs-dist'].version])).digest('hex');
 const auditedLegacyRecipe=mozilla?createHash('sha256').update('mozilla-candidate-no-legacy-migration').digest('hex'):'65de91de3839b62286b6d6a82ed22a72fbd465e458588b619cfc15ed3914d4f5'; // Freezes the specifically audited full v2 migration scope.
 shell=shell.replace('@@REPEAT_BUILD@@',recipe).replace('@@REPEAT_LEGACY@@',auditedLegacyRecipe);
 const htmlFrameTransport=!lite?createCoreFrameHtmlTransport():null;
