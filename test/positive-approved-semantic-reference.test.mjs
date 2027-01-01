@@ -103,3 +103,14 @@ test('actual mixed document source binds positive Wafer Reticle PLASMA and print
  let knownCalls=0;const whole=await renderText(src,terms(),()=>{knownCalls++;throw Error('approved whole source must not infer');},{maintenanceContext:true});assert.equal(whole.text,target);assert.equal(knownCalls,0);
  const novel='The new inspection report is available.';let novelCalls=0;const fresh=await renderText(novel,terms(),async(input)=>{novelCalls++;assert.ok(input.includes('available'));return '新的檢查報告已經可以取得。';},{maintenanceContext:true,allowSentenceRetry:false,allowInstructionRetry:false});assert.ok(novelCalls>0);assert.equal(fresh.text,'新的檢查報告已經可以取得。');assert.notEqual(fresh.untranslated,true);
 });
+
+test('authored whole-source routing never sends current approved senses to unconstrained generation',async()=>{
+ const source='Inspect Wafer and Reticle after PLASMA conditioning at 25 nm with AB-12345.';
+ const calls=[],markers=['QZXMNAB0000CDXZQ','QZXMNAB0001CDXZQ','QZXMNAB0002CDXZQ','QZXMNAB0003CDXZQ','QZXMNAB0004CDXZQ'];
+ const prompt=`Inspect ${markers[0]} and ${markers[1]} after ${markers[2]} conditioning at ${markers[3]} with ${markers[4]}.`;
+ const opts={authoredWholeSource:true,maintenanceContext:true,allowSentenceRetry:false,allowInstructionRetry:false};
+ const result=await renderText(source,terms(),async input=>{calls.push(input);assert.equal(input,prompt);return `檢查${markers[0]}與${markers[1]}，在${markers[2]}調理後於${markers[3]}使用${markers[4]}。`;},opts);
+ assert.deepEqual(calls,[prompt]);assert.equal(result.text,'檢查晶圓與光罩，在電漿調理後於25 nm使用AB-12345。');assert.notEqual(result.untranslated,true);
+ const rejected=[];const invalid=await renderText(source,terms(),async input=>{rejected.push(input);assert.ok(!/\b(?:Wafer|Reticle|PLASMA)\b/u.test(input));return '檢查薄餅與網格，使用血漿。';},opts);
+ assert.ok(rejected.length>0);assert.equal(invalid.untranslated,true);assert.equal(invalid.text,'Inspect 晶圓 and 光罩 after 電漿 conditioning at 25 nm with AB-12345.');
+});

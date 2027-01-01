@@ -54,7 +54,8 @@ const prompt=`Inspect ${markers[0]} and ${markers[1]} after ${markers[2]} condit
 const proof=sources.find(x=>x.source===prompt);assert.ok(proof);assert.equal(readPositiveApprovedSense(source),null);
 let inference=0;const originalDecode=tokenizer.batch_decode.bind(tokenizer);tokenizer.batch_decode=()=>[`檢查${markers[0]}與${markers[1]}，在${markers[2]}調理後於${markers[3]}使用${markers[4]}。`];
 const runner={tokenizer,model:{async generate(options){inference++;assert.deepEqual(Array.from(options.input_ids.data,Number),proof.ids);return {dims:[1,3],data:BigInt64Array.from([65000n,31n,0n])};}}};
-const rendered=await renderText(source,parseGlossary(defaultTerms('fab')),input=>{assert.equal(input,prompt);return translateMarianPrimary(runner,input);},{maintenanceContext:true,allowSentenceRetry:false,allowInstructionRetry:false});
-assert.equal(inference,1);assert.equal(rendered.text,'檢查晶圓與光罩，在電漿調理後於25 nm使用AB-12345。');tokenizer.batch_decode=originalDecode;
+for(const authoredWholeSource of [false,true]){const rendered=await renderText(source,parseGlossary(defaultTerms('fab')),input=>{assert.equal(input,prompt);return translateMarianPrimary(runner,input);},{authoredWholeSource,maintenanceContext:true,allowSentenceRetry:false,allowInstructionRetry:false});
+assert.equal(rendered.text,'檢查晶圓與光罩，在電漿調理後於25 nm使用AB-12345。');}
+assert.equal(inference,2);tokenizer.batch_decode=originalDecode;
 assert.equal(readPositiveApprovedSense('PLASMA').translation,'電漿');
-console.log(JSON.stringify({stage:'marian-target-tokenizer-custody',exactAssets:5,exactCases:sources.length,oldMismatches,nativeSourceVersion:a.version,sourceUNK:1,shape:65001,automaticTarget:false,diagnosticTargetID:21,primaryPlain:true,sourceSuffixPreserved:true,maxInput:512,overflowHeld:true,priorForcedEOS:0,mixedActualSourceBridge:true}));
+console.log(JSON.stringify({stage:'marian-target-tokenizer-custody',exactAssets:5,exactCases:sources.length,oldMismatches,nativeSourceVersion:a.version,sourceUNK:1,shape:65001,automaticTarget:false,diagnosticTargetID:21,primaryPlain:true,sourceSuffixPreserved:true,maxInput:512,overflowHeld:true,priorForcedEOS:0,mixedActualSourceBridge:true,authoredActualSourceBridge:true}));

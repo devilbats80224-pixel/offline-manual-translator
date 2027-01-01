@@ -1299,6 +1299,11 @@ async function renderTextInternal(source,terms,call,{maintenanceContext:fromPage
     const structured=roles===null?null:alignWholeSentence(roles,spans);
     if(structured!==null&&(!ordinaryExcerptRole(source)||acceptsOrdinaryExcerptRoleTarget(source,structured))&&!modelIssues(structured).length&&admitsDomainSentence(source,structured)&&conditionScreen(source,structured)&&exactBrandOrder(source,structured))
       return {text:structured,caution,review:true,verifiedProcedure:false,untranslated:false,retryKind:'whole-source-operational-roles'};
+    // A deterministic structured result above is safe; a free-form native
+    // request below is not permitted to reconsider a selected approved sense.
+    // Continue through the same source-owned allowed-action transport as
+    // ordinary text. Failure to realize that transport remains untranslated.
+    if(!positiveSpanLocked){
     const rawNatural=await call(source,'primary');
     const natural=rebindPrintedAbrasiveGrades(source,typeof __MOZILLA_ENGINE__!=='undefined'&&__MOZILLA_ENGINE__?normalizeMozillaOperationalReading(source,rebindMozillaPrintedUnits(source,rawNatural)):rawNatural);
     const counts=new Map(),literalCounts=new Map();
@@ -1314,6 +1319,7 @@ async function renderTextInternal(source,terms,call,{maintenanceContext:fromPage
     }
     observeLocalBodyModelFailure(modelFailureProbe,'natural-primary',typeof natural!=='string'||!natural.trim()?'draft-empty':!/[\p{Script=Han}]/u.test(natural)?'draft-no-target-script':'natural-reading-screen-rejected');
     return {text:source,caution,review:true,untranslated:true,issue:'natural-reading-screen-rejected'};
+    }
   }
 
   const protectedInput=lockedTerminology?protect(source,terms):null;
