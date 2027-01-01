@@ -59,3 +59,37 @@ export function validateExistingCompleteAdjacentGraphic({q,source,cat,pack}){
   return true;
  }catch{return false;}
 }
+
+// A current, independently reviewed source raster inventory can establish
+// multiple adjacent readings even when the older OCR catalogue had no page
+// entry. Every exact raster occurrence, raw asset, source crop, original
+// visible mark and current graphic position stays bound to the sealed
+// source record. No guessed fine print, photo replacement, Store or
+// native Save authority is derived from this reading-only record.
+export function validateCurrentSourceOwnedGraphicNotes({q,source,pack,photos,regions}){
+ try{
+  const g=q.localGraphicReview,p=q.localCorrection?.proof,e=source.sourceReviewEvidence,rows=q.graphics,owners=g.preservedOwners,marks=g.partialOriginalMarks;
+  if(g.schema!=='actual-current-source-owned-graphic-notes-v1'||g.sourceOnly!==true||g.automaticStore!==false||g.paintAuthority!==false||g.saveAuthority!==false||!p||source.edition!==q.edition||source.page!==q.page||source.inventory?.annotationUnknown!==false||source.inventory?.unboundRaster!==false||!source.sourceMatches||source.captureSHA!==q.actualCaptureSHA||e.currentOwnedGraphicReviewSHA!==H(g)||g.originalFullPageSHA!==q.beforeSHA||g.priorAfterSHA!==p.priorAfterSHA||g.afterSHA!==q.afterSHA||g.actualCaptureSHA!==q.actualCaptureSHA||g.sourceInventorySHA!==H(source.objects)||g.priorImageReadingSHA!==H(pack.images[q.page-1])||!Array.isArray(rows)||!Array.isArray(owners)||owners.length!==source.objects.length||!Array.isArray(marks)||g.inkReviewSHA!==H({rows,preservedOwners:owners,partialOriginalMarks:marks})||!same(e.sourceGraphicRows,rows.map(x=>({source:x.source,target:x.target,ownerRGBA:x.ownerRGBA,ownerXref:x.ownerXref})))||rows.length!==q.image.imageReview.labels||rows.length!==q.image.lines.length||rows.length!==q.image.result.length||q.image.unresolved?.some(Boolean)||q.image.imageReview.unplaced!==0)return false;
+  for(const [i,v]of owners.entries()){
+   const o=source.objects[i];if(!o||v.xref!==o.xref||v.assetSHA!==o.rgbaSHA||v.rawAssetSHA!==o.rawAssetSHA||!same(v.framePhotoBox,photos[i])||!hex(v.sourcePhotoRGBASHA)||v.sourcePhotoRGBASHA!==v.afterPhotoRGBASHA||regions.some(b=>overlap(b,v.framePhotoBox)))return false;
+  }
+  const inserts=rows.filter(v=>v.insertedFromBlank===true);
+  if(!Array.isArray(p.graphicRegions)||p.graphicRegions.length!==inserts.length)return false;
+  const occupied=q.rows.flatMap(x=>x.boxes),prior=pack.images[q.page-1],pageBounds=[0,0,q.width,q.height],seenMarks=new Set();
+  for(const [i,v]of rows.entries()){
+   const owner=source.objects.find(o=>o.xref===v.ownerXref&&o.rgbaSHA===v.ownerRGBA);
+   if(!owner||v.source!==q.image.lines[i]||v.target!==q.image.result[i]||v.source===v.target||!within(v.sourceAssetBox,[0,0,owner.width,owner.height])||!hex(v.sourceAssetCropSHA)||!hex(v.priorCropSHA)||!hex(v.originalCropSHA)||!hex(v.afterCropSHA)||!Array.isArray(v.boxes)||v.boxes.length!==1||!within(v.boxes[0],pageBounds)||!within(v.inkBounds,v.boxes[0])||!Number.isSafeInteger(v.inkPixels)||v.inkPixels<=0||[...occupied,...photos,...regions].some(b=>overlap(b,v.boxes[0])))return false;
+   if(v.insertedFromBlank===true){
+    const proof=p.graphicRegions[inserts.indexOf(v)];
+    if(!proof||proof.source!==v.source||proof.target!==v.target||proof.ownerXref!==v.ownerXref||proof.ownerRGBA!==v.ownerRGBA||!same(proof.sourceAssetBox,v.sourceAssetBox)||!same(proof.region,v.boxes[0])||v.priorCropSHA!==v.originalCropSHA||v.afterCropSHA===v.priorCropSHA)return false;
+   }else if(!Number.isSafeInteger(v.originalIndex)||prior.lines[v.originalIndex]!==v.source||prior.result[v.originalIndex]!==v.target||v.priorCropSHA!==v.afterCropSHA||v.originalCropSHA===v.afterCropSHA)return false;
+   occupied.push(v.boxes[0]);
+  }
+  for(const mark of marks){
+   const owner=source.objects.find(o=>o.xref===mark.xref),key=JSON.stringify([mark.xref,mark.sourceAssetBox]);
+   if(!owner||seenMarks.has(key)||mark.assetSHA!==owner.rgbaSHA||mark.rawAssetSHA!==owner.rawAssetSHA||!within(mark.sourceAssetBox,[0,0,owner.width,owner.height])||!hex(mark.sourceAssetCropSHA)||typeof mark.visibleFragment!=='string'||!mark.visibleFragment.includes('…')||mark.disposition!=='clipped-original-brand-or-identifier-preserved-not-learned'||mark.automaticStore!==false)return false;
+   seenMarks.add(key);
+  }
+  return true;
+ }catch{return false;}
+}
