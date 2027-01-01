@@ -1,3 +1,4 @@
+import {readCurrentUICInstitutionSource,currentUICReviewedCellVariant,exactCurrentUICFormCellGroup} from './current-uic-institution-source.mjs';
 import {readAZP3OriginalUISourceRoster} from './az-pecvd-p3-original-ui-source-roster.mjs';
 import {hasReviewedZeroRasterVectorSourcePage,readReviewedZeroRasterVectorDisposition} from './current-zero-raster-vector-reading.mjs';
 import {readOrdinaryGraphicLinkSource} from './source-graphic-inventory.mjs';
@@ -112,15 +113,15 @@ export function coveredOlderBulkUICells(claims,owners,graphics){
  if(!Array.isArray(claims)||!Array.isArray(owners)||!Array.isArray(graphics))return false;
  const used=new Set(),rect=b=>Array.isArray(b)&&b.length===4&&b.every(Number.isSafeInteger)&&b[0]<b[2]&&b[1]<b[3];
  return claims.every(c=>{
-  if(c.group!==null||c.proofKind||c.contextProof||c.nativeRegionClear||!rect(c.regionPixels))return false;
+  if(c.group!==null&&!exactCurrentUICFormCellGroup(claims)||c.proofKind||c.contextProof||c.nativeRegionClear||!rect(c.regionPixels))return false;
   const own=owners.filter(o=>o.disposition==='exact-source-ui-control-graphic-localized-not-physical-photo'&&o.operatorIndex===c.operatorIndex&&o.width===c.width&&o.height===c.height&&o.rgbaSHA===c.rgbaSHA&&near(o.box,c.anchor));
   if(own.length!==1)return false;
-  const owner=own[0],matches=graphics.filter(r=>r.ownerRGBA===owner.rgbaSHA&&r.ownerXref===owner.xref&&r.source===c.source&&rect(r.sourceAssetBox)&&sha(r.sourceAssetCropSHA));
+  const owner=own[0],matches=graphics.filter(r=>r.ownerRGBA===owner.rgbaSHA&&r.ownerXref===owner.xref&&(r.source===c.source||currentUICReviewedCellVariant(c,r))&&rect(r.sourceAssetBox)&&sha(r.sourceAssetCropSHA));
   if(matches.length!==1||used.has(matches[0]))return false;const r=matches[0],b=r.sourceAssetBox,a=c.regionPixels;
   // Each cell center lies within the independently observed original
   // reading region; likewise its region center remains inside the cell.
   const inside=(p,q)=>(p[0]+p[2])/2>=q[0]&&(p[0]+p[2])/2<=q[2]&&(p[1]+p[3])/2>=q[1]&&(p[1]+p[3])/2<=q[3];
-  if(!inside(a,b)||!inside(b,a)||!(c.target===r.target||c.target===r.target+'（'+r.source+'）'))return false;
+  if(!inside(a,b)||!inside(b,a)||!(c.target===r.target||c.target===r.target+'（'+r.source+'）'||currentUICReviewedCellVariant(c,r)))return false;
   used.add(r);return true;
  });
 }
@@ -271,8 +272,9 @@ export function readFreshReviewedGraphicSource({doc,page,bytes,current,overridde
    if(!roster())return null;
    const prior=readRecoveredReviewedPreviewPage(pack,page),record=prior?.record,g=record?.localGraphicReview,observed=e.sourceReviewEvidence.sourceGraphicRows;
    if(g?.schema!=='actual-current-source-ui-localization-v1'||!Array.isArray(observed)||!observed.length||!Array.isArray(record.graphics)||!same(record.graphics.map(r=>({source:r.source,target:r.target,ownerRGBA:r.ownerRGBA,ownerXref:r.ownerXref})),observed)||!same(record.geometry.viewBox,native.view.viewBox)||record.geometry.rotation!==native.view.rotation||record.image.imageReview.images!==owners.length)return null;
-   if(hasAnyPublicImageReadingPage(edition,page,native.view.rotation)&&!(e.id==='kla-arizona-p15'&&page===8&&e.sourceReviewEvidence.currentUILocalizationSHA==='10cc49dec0c1a4e802cc2b1f365c6d3c5db05e6d4d601b3ccfd589950c4b0f70'&&coveredOlderBulkUICells(publicBulkImageClaims(edition,page,native.view.rotation),owners,record.graphics)))return null;
-   const rows=observed.map(r=>Object.freeze({source:r.source,target:r.target,literal:false}));
+   const institution=readCurrentUICInstitutionSource(e,record);
+   if(hasAnyPublicImageReadingPage(edition,page,native.view.rotation)&&!((institution?.completeRoster===true||e.id==='kla-arizona-p15'&&page===8&&e.sourceReviewEvidence.currentUILocalizationSHA==='10cc49dec0c1a4e802cc2b1f365c6d3c5db05e6d4d601b3ccfd589950c4b0f70')&&coveredOlderBulkUICells(publicBulkImageClaims(edition,page,native.view.rotation),owners,record.graphics)))return null;
+   const rows=[...observed.map(r=>Object.freeze({source:r.source,target:r.target,literal:false})),...(institution?.completeRoster===true?[institution.row]:[])];
    const readingsCurrent=()=>rows.every(r=>typeof r.source==='string'&&r.source.trim()&&typeof r.target==='string'&&r.target.trim()&&r.source!==r.target&&printedNumericInvariant(r.source,r.target).exact&&projectRequiredTerminology(r.source,r.target)===r.target&&!overridden(r.source));
    if(!readingsCurrent())return null;
    const section=noteSection(page,owners.length,rows),ownerStamp=JSON.stringify([raster,named,inventory]),stamp=JSON.stringify(section);let valid=true;
@@ -290,7 +292,7 @@ export function readFreshReviewedGraphicSource({doc,page,bytes,current,overridde
     return Object.freeze({operatorIndex:o.operatorIndex,ref:String(o.xref)+'R',width:o.width,height:o.height,anchor:Object.freeze(o.box.slice()),rgbaSHA:o.rgbaSHA,rawAssetSHA:o.rawAssetSHA,alphaPlaneSHA:pin.alphaPlaneSHA});
    });
    const cameraControlAdjacent=e.id==='kla-arizona-p15'&&page===8&&e.sourceReviewEvidence.currentUILocalizationSHA==='10cc49dec0c1a4e802cc2b1f365c6d3c5db05e6d4d601b3ccfd589950c4b0f70';
-   sourceNotes.set(section,{doc,page,edition,revisionPin,groups:Object.freeze([]),uiOwners:Object.freeze(uiOwners),invisibleOwners:Object.freeze(invisibleOwners),cameraControlAdjacent,rows:Object.freeze(rows),reviewedCount:owners.length,live});
+   sourceNotes.set(section,{doc,page,edition,revisionPin,groups:Object.freeze(institution?.completeRoster===true?[institution.group]:[]),uiOwners:Object.freeze(uiOwners),invisibleOwners:Object.freeze(invisibleOwners),cameraControlAdjacent,rows:Object.freeze(rows),reviewedCount:owners.length,live});
    return Object.freeze({section,current:live,sourceOnly:true,paintAuthority:false,saveAuthority:false,automaticStore:false});
   }
   // Independently inspected original visible rows. The source evidence

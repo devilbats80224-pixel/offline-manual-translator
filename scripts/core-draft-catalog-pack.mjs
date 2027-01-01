@@ -9,6 +9,7 @@ import {readFile} from 'node:fs/promises';
 import {readSourcePreviewShards} from './source-preview-shards.mjs';
 import {encodeLiteReadingCatalogue} from './lite-catalog-pack.mjs';
 import {coreFrameModuleContents} from './core-frame-html-transport.mjs';
+import {isAuditOnlyIncompleteUICInstitutionFrame} from '../src/current-uic-institution-source.mjs';
 import {isAuditOnlyRetiredSemanticFrame} from './retired-semantic-frame-custody.mjs';
 export const coreDraftCatalogues=Object.freeze(['src/public-draft-result-pack.json','src/public-historical-draft-catalog.json','src/public-embedded-image-draft-catalog.json']);
 const digest=/^[a-f0-9]{64}$/u;
@@ -45,6 +46,7 @@ export function bindCoreDraftRecipe({packs,frames,manifest,recipe}){
    const v=p&&validateCompletedVisualFrameRecord(f,p);
    if(!v&&isAuditOnlyRetiredSemanticFrame(f,p))return [];
    need(v&&hash(v.bodyStamp)===f.bodySHA&&hash(v.imageStamp)===f.imageSHA&&hash(v.before)===f.beforeSHA&&hash(v.after)===f.afterSHA,'complete frame exact source/target/geometry/PNG');
+   if(isAuditOnlyIncompleteUICInstitutionFrame(f)){need(isAuditOnlyIncompleteUICInstitutionFrame(f,hash(JSON.stringify(f))),'exact incomplete institution source frame custody');return [];}
    if(f.retainedCombinedProofSHA!==undefined||f.retainedSearchableProofSHA!==undefined)archiveOrigins[p.rawSHA]=p.recipe;
    return [{...f,recipe}];
   }

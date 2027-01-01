@@ -181,19 +181,20 @@ test('independently validated current UI source rows are admitted from exact who
  for(const s of candidates){
   const x=fixture(s.id,s.page),pack=packs.find(p=>p.rawSHA===s.edition),prior=readRecoveredReviewedPreviewPage(pack,s.page);assert.ok(prior?.record,s.id+':'+s.page);
   const req={...x.req,revision:['current-ui']},proof=fresh.readFreshReviewedGraphicSource(req);
-  if(s.inventory.rasterCount!==s.objects.length||hasAnyPublicImageReadingPage(s.edition,s.page,0)){assert.equal(proof,null,'incomplete owner roster and independently active current UI claims are still held');continue;}
+  const institution=s.id==='uic-kla-p7'&&[1,2,3].includes(s.page);
+  if(s.inventory.rasterCount!==s.objects.length||hasAnyPublicImageReadingPage(s.edition,s.page,0)&&!institution){assert.equal(proof,null,'incomplete owner roster and independently active current UI claims are still held');continue;}
   assert.ok(proof?.current(),s.id+':'+s.page);
-  assert.deepEqual(proof.section.lines,s.sourceReviewEvidence.sourceGraphicRows.map(r=>r.source));assert.deepEqual(proof.section.result,s.sourceReviewEvidence.sourceGraphicRows.map(r=>r.target));
+  assert.deepEqual(proof.section.lines,[...s.sourceReviewEvidence.sourceGraphicRows.map(r=>r.source),...(institution?['UIC Nanotechnology UNIVERSITY OF ILLINOIS AT CHICAGO Core Facility COLLEGE OF ENGINEERING']:[])]);assert.deepEqual(proof.section.result,[...s.sourceReviewEvidence.sourceGraphicRows.map(r=>r.target),...(institution?['伊利諾大學芝加哥分校（UIC） 工程學院奈米科技核心設施']:[])]);
   assert.equal(proof.section.imageReview.unplaced,proof.section.lines.length,'no physical paint grant from old target metadata');
   assert.equal(proof.paintAuthority,false);assert.equal(proof.saveAuthority,false);assert.equal(proof.section.labelBoxes,undefined);
-  const note=fresh.readFreshReviewedGraphicNotes(proof.section,{doc:x.doc,page:s.page});assert.equal(note.groups.length,0,'no mistaken product caption route for UI');
+  const note=fresh.readFreshReviewedGraphicNotes(proof.section,{doc:x.doc,page:s.page});assert.equal(note.groups.length,institution?1:0,'only proven institution original artwork has separate note source');if(institution){assert.equal(note.groups[0].assetSHA,'bcc1c63b7c4497dc292b912afcfc8ce9a11ff3f413e671d82d96510459865bfa');assert.equal(fresh.readFreshReviewedGraphicSource({...req,overridden:s=>s.startsWith('UIC Nanotechnology')}),null);}
   assert.equal(fresh.readFreshReviewedGraphicSourceCoverage(proof.section,{doc:x.doc,page:s.page,revision:req.revision}).rows.length,proof.section.lines.length);
   assert.ok(imageCoverage(x.doc,s.page,proof.section,req.revision).every(r=>r.state==='reading-screen-clear'&&r.ownerBound===true&&r.placement==='reading-only'));
   assert.equal(fresh.readFreshReviewedGraphicSource({...req,overridden:source=>source===proof.section.lines[0]}),null);
   x.named[0].anchor[0]++;assert.equal(proof.current(),false);assert.equal(fresh.readFreshReviewedGraphicSource(req),null);x.named[0].anchor[0]--;assert.equal(proof.current(),false);
   pages++;rows+=proof.section.lines.length;
  }
- assert.equal(pages,21);assert.equal(rows,673);
+ assert.equal(pages,23);assert.equal(rows,800);
 });
 test('current exact reviewed original alignment diagrams, native caption overlay and equipment photos need no duplicate OCR or unknown graphic gate',async()=>{
  const {currentPhotoSourceDisposition}=await import('../src/retrospective-photo-reading.mjs');

@@ -1,0 +1,56 @@
+// Exact current UIC residual source owners only. The independently verified
+// p7 institution reading provides semantic source custody for the same
+// original raster, not paint, Store or Save authority. Historical frames
+// omitting this visible wordmark remain audit-only.
+import sourceCatalog from './current-photo-source-reading-a1-third.json' with {type:'json'};
+import catalogue from './public-embedded-image-draft-catalog.json' with {type:'json'};
+import recovered from './recovered-reviewed-preview-data.mjs';
+import {validateRecoveredInstitutionWordmark,readInstitutionWordmarkRelation} from './recovered-institution-wordmark.mjs';
+import {boundedSourceSHA256 as sha} from './bounded-source-sha.mjs';
+import {readAcceptedPageAssociation} from './reviewed-accepted-page-associations.mjs';
+const edition='1fc24e00b119b576b8fe56a7b13c539096d820d99dc533d3c910b3b56aa44f51',h=x=>sha(JSON.stringify(x)),same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+const pins=new Map([
+ [1,['6228f67bd9f76e59e34a19d2581caf85d111ba1c5f6b3dbeff0d4282fbbf1385','c22011ac9d19a891ba865d714877992e6695977e00509b2945297fe5710b1bc9','be25c2dd49b3047d7945136e4a6dac64971fb33f032ac75805ff5b410df6d18f','3ee7d91733d67884a73f89dd03222287e053440b52ce47222257b6cabdbdb706']],
+ [2,['42d822e51cf15bf78280b8176747e7f77f782a8c89275fa83e9f90851df6f52a','e595cdbbaa2b6e07b95c9af27a78131dc216f278a5ee769757a2801edd4d1905','b6eabb04c2e6e2518e2adb1ed8fed68d2ce5a6571e754803bbbd233c1379300a','c338accca04c16970782804f1c9b0349d6278e0b40538674689381356f2b3c6d']],
+ [3,['888b1929c919fce9fc99b8587768f17eb19c79f0a7cf3f70bc09a8a4cbb8c14b','5efa4ad05d880baa4fc2e80468a726e669ed53646e69a1a2cc48f877b0dcdd48','ceb58bd052b19e84c7caa544de7602e774a03fdacb573752acad3d8ddec193e0','6fa44df7cf29e9bb4b3c57ec676c9af3c9855373a7c906434d715c86c4bacfc9']],
+ [4,['e9c3221da37437f884bdbd3b85a9e246f6d10839526ea4c40da367271088a291','3a9e382b4f0e95bd6e6c7257dc9c39abb8aadce7b10969713bb44f2d92aa3fda','d22b493a6ce35c86d08d11ccf258adcb0a3e11b07f484487d689cbbd5a3939f9','c322fe75d0a470c42037cf02caf3543b57755443d47277cd00838ab46103466c']]
+]);
+const reference=sourceCatalog.entries.find(e=>e.edition===edition&&e.page===7),referenceRecord=recovered.find(e=>e.edition===edition&&e.page===7),referenceCatalogue=catalogue.pages.find(e=>e.edition===edition&&e.page===7);
+const ownerFields=['xref','width','height','box','rgbaSHA','rawAssetSHA','originalRGBSHA','opaque','nonOpaquePixels'];
+export function readCurrentUICInstitutionSource(source,record){
+ try{
+  const p=pins.get(source?.page);if(!p||source.edition!==edition||h(source)!==p[0]||h(record)!==p[1]||record.sourceReviewSHA!==p[0]||record.beforeSHA!==p[2]||record.afterSHA!==p[3]||
+   source.sourceMatches!==true||source.sourceBytes!==reference.sourceBytes||source.pageCount!==reference.pageCount||source.rotation!==reference.rotation||!same(source.view,reference.view)||!validateRecoveredInstitutionWordmark({q:referenceRecord,source:reference,cat:referenceCatalogue}))return null;
+  const [ro]=reference.objects,owners=source.objects.filter(o=>o.disposition==='exact-source-protected-raster-preserved-without-localization'&&ownerFields.every(k=>same(o[k],ro[k])));
+  if(owners.length!==1)return null;
+  const o=owners[0],relation=readInstitutionWordmarkRelation(o.rgbaSHA,referenceCatalogue.section.lines);
+  if(o.opaque!==true||o.nonOpaquePixels!==0||o.ref!==String(o.xref)+'R'||!relation)return null;
+  const row=Object.freeze({source:relation.lines.join(' '),target:relation.target,literal:false}),group=Object.freeze({operatorIndex:o.operatorIndex,width:o.width,height:o.height,anchor:Object.freeze(o.box.slice()),ref:o.ref,assetSHA:o.rgbaSHA,rawAssetSHA:o.rawAssetSHA,rgbaSHA:o.rgbaSHA,originalRGBSHA:o.originalRGBSHA,decodedOpaque:true,rows:Object.freeze([Object.freeze({source:row.source,translation:row.target,ink:'#141414'})])});
+  if(record.graphics.some(g=>g.ownerXref===o.xref&&g.ownerRGBA===o.rgbaSHA)||record.image.lines.includes(row.source))return null;
+  return Object.freeze({row,group,completeRoster:source.inventory.rasterCount===source.objects.length,sourceOnly:true,automaticStore:false,paintAuthority:false,saveAuthority:false});
+ }catch{return null;}
+}
+export function readCurrentUICInstitutionEditionPage(editionValue,page){
+ if(editionValue!==edition||!pins.has(page))return null;const source=sourceCatalog.entries.find(e=>e.edition===edition&&e.page===page),record=recovered.find(e=>e.edition===edition&&e.page===page);return readCurrentUICInstitutionSource(source,record);
+}
+const oldFrameSHA=new Map([[1,'d7732364624d1ac0d6994ae5cb26b38818ce22e613a90837473a2e790621bf90'],[2,'17eb47c0ccd7169d3ad9bcbc3d8824a7437f946b301dbcfb5ff069177cb69e51'],[3,'660b84cb6c1bc6a385d68bef4b9de136a2a164e426db95622b64ab925a740d5b'],[4,'25811ce85468ebfa88ff39358aef8ab8608398e8e9c95c8afb16e5346cb4cbc6']]);
+export function isAuditOnlyIncompleteUICInstitutionFrame(f,frameSHA){
+ const p=pins.get(f?.page);return !!p&&(frameSHA===undefined||frameSHA===oldFrameSHA.get(f.page))&&f.sourceOnly===true&&f.paintAuthority===false&&f.saveAuthority===false&&f.edition===edition&&f.schema==='public-draft-page-frame-v1'&&f.retainedSearchableProofSHA===p[1]&&f.beforeSHA===p[2]&&f.afterSHA===p[3]&&!!readCurrentUICInstitutionEditionPage(edition,f.page);
+}
+// Exact current UIC p3 control source variants. The micro sign character
+// represents the same physical unit in one actual source cell. Only these
+// earlier reviewed meanings may be superseded by the exact approved current
+// image association, not arbitrary differing source/target strings.
+const priorVariants=new Map([
+ ['Applied Force (mg):',['觸針施力（mg）：','Applied Force (mg):','施力 (mg)：']],
+ ['Stylus Radius (µm):',['觸針半徑（µm）：','Stylus Radius (μm):','探針半徑 (μm)：']],
+ ['Vertical Ranging:',['垂直量程設定：','Vertical Ranging:','垂直量程：']],
+ ['Range/Resolution:',['量程／解析度：','Range/Resolution:','量程／解析度：']]
+]);
+export function currentUICReviewedCellVariant(c,r){
+ if(c.edition!==edition||c.page!==3||c.group!=='uic-form-fields'||c.operatorIndex!==769||c.rgbaSHA!=='bee156d3f5d5c61a594905a0211e78a6bc70ce9b6c753381ae980d42e3e6a0fe')return false;
+ const p=priorVariants.get(c.source);if(!p||c.target!==p[0]||r.source!==p[1]||r.target!==p[2])return false;
+ return readAcceptedPageAssociation({edition,page:3,kind:'image',source:r.source})?.translation===r.target;
+}
+
+export function exactCurrentUICFormCellGroup(claims){return Array.isArray(claims)&&claims.length===priorVariants.size&&new Set(claims.map(c=>c.source)).size===priorVariants.size&&claims.every(c=>c.edition===edition&&c.page===3&&c.group==='uic-form-fields'&&c.operatorIndex===769&&priorVariants.get(c.source)?.[0]===c.target);}

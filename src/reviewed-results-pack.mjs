@@ -1,3 +1,4 @@
+import {readCurrentUICInstitutionEditionPage,isAuditOnlyIncompleteUICInstitutionFrame} from './current-uic-institution-source.mjs';
 import {readCurrentRaisedMarkSourceVariant} from './current-raised-mark-source-variant.mjs';
 import {projectCurrentSourceScreenToolbar} from './current-source-screen-toolbar.mjs';
 import {hasExactAuthoredTailVariant,readExactAuthoredTailVariant,exactAuthoredTailPages} from './exact-authored-tail-variant.mjs';
@@ -299,6 +300,17 @@ function installedReadingResult(value,pack,packs,frames,currentSourceVariants=[]
     const body=cloneCurrentOrdinaryArchiveProjection(q.body);if(!body)continue;value.body[f.page-1]=body;value.images[f.page-1]=structuredClone(q.images);
     if(variants.has(f.page)){const proof=retainedBodyEvidence.get(value);proof.targets[f.page-1]=Object.freeze([...body.result]);proof.flags[f.page-1]=Object.freeze(body.unresolved.slice());}
    }
+   // The exact older incomplete institution frames are audit-only, but their
+   // independently approved body/UI readings need not be retranslated.
+   for(let page=1;page<=pack.pages;page++){
+    const scope=readCurrentUICInstitutionEditionPage(pack.rawSHA,page);
+    if(!scope||variants.has(page))continue;
+    const q=readRetainedSearchablePage(pack,page),body=q&&cloneCurrentOrdinaryArchiveProjection(q.body);
+    if(!body||!q.images||q.images.lines.includes(scope.row.source))continue;
+    const image=structuredClone(q.images);image.lines.push(scope.row.source);image.result.push(scope.row.target);image.unresolved=[...(image.unresolved??q.images.lines.map(()=>false)),false];image.imageReview={...image.imageReview,images:scope.completeRoster?image.imageReview.images:image.imageReview.images+1,labels:image.lines.length,unplaced:image.lines.filter((s,i)=>s!==image.result[i]).length,graphicSourceUnknown:scope.completeRoster?0:1};image.review=true;
+    value.body[page-1]=body;value.images[page-1]=image;
+    const proof=retainedBodyEvidence.get(value);proof.targets[page-1]=Object.freeze([...body.result]);proof.flags[page-1]=Object.freeze(body.unresolved?.slice()??body.lines.map(()=>false));
+   }
    registerCompletedVisualFrames(value,pack,variants.size?installed.filter(f=>!variants.has(f.page)||!variants.get(f.page)?.requiresFreshVisual&&completedFrameHeader(f,pack)&&readSourceDerivedPage(pack,f.page,f)?.effectiveSourceVariant):installed);
   }
   // Source-derived installed graphic readings can intentionally refine the
@@ -387,7 +399,7 @@ export async function preloadCanonicalInstalledDraftFrames({sha,bytes,recipe}={}
 function readInstalledDraftFrames(edition){
  if(!installedFrameLists.has(edition)){
   const raw=typeof installedDraftFrames==='function'?installedDraftFrames(edition):installedDraftFrames;
-  const frames=(Array.isArray(raw)?raw:[]).filter(f=>f.edition===edition).map(f=>{const copy=frozenTree(Object.fromEntries(Object.entries(f).map(([k,v])=>[k,v&&typeof v==='object'?structuredClone(v):v])));privateInstalledFrames.add(copy);return copy;});
+  const frames=(Array.isArray(raw)?raw:[]).filter(f=>f.edition===edition&&!isAuditOnlyIncompleteUICInstitutionFrame(f)).map(f=>{const copy=frozenTree(Object.fromEntries(Object.entries(f).map(([k,v])=>[k,v&&typeof v==='object'?structuredClone(v):v])));privateInstalledFrames.add(copy);return copy;});
   installedFrameLists.set(edition,Object.freeze(frames));
  }
  return installedFrameLists.get(edition);

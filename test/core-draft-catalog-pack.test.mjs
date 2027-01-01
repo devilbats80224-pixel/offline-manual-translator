@@ -10,6 +10,7 @@ test('all actual full-product draft catalogues have lossless compact transport a
 // model, browser rendering, original downloads or GPU are involved.
 import {readSourcePreviewShards} from '../scripts/source-preview-shards.mjs';
 import {coreDraftCataloguePlugin,bindCoreDraftRecipe} from '../scripts/core-draft-catalog-pack.mjs';
+import {isAuditOnlyIncompleteUICInstitutionFrame} from '../src/current-uic-institution-source.mjs';
 import {isAuditOnlyRetiredSemanticFrame} from '../scripts/retired-semantic-frame-custody.mjs';
 import {createCoreFrameHtmlTransport} from '../scripts/core-frame-html-transport.mjs';
 import {readEarlyBundledDraft} from '../src/reviewed-results-pack.mjs';
@@ -46,7 +47,7 @@ test('formal actual recipe reuses all 51 exact retained reading editions without
  runInNewContext('globalThis.structuredClone=value=>JSON.parse(JSON.stringify(hostStructuredClone(value)));Object.defineProperty(Uint8Array,"fromBase64",{value:undefined,configurable:true});\n'+bundled.outputFiles[0].text,context);
  const initial=lengths.slice();
  const {p,f,read}=context.exact;assert.equal(typeof f,'function');
- const activeFrames=frames.filter(r=>!isAuditOnlyRetiredSemanticFrame(r,packs.find(p=>p.rawSHA===r.edition)));assert.equal(frames.length-activeFrames.length,1);const boundFrames=activeFrames.map(r=>({...r,recipe:buildRecipe})),shards=new Map();for(const f of boundFrames){const rows=shards.get(f.edition)??[];rows.push(f);shards.set(f.edition,rows);}
+ const activeFrames=frames.filter(r=>!isAuditOnlyRetiredSemanticFrame(r,packs.find(p=>p.rawSHA===r.edition))&&!(isAuditOnlyIncompleteUICInstitutionFrame(r)&&isAuditOnlyIncompleteUICInstitutionFrame(r,createHash('sha256').update(JSON.stringify(r)).digest('hex'))));assert.equal(frames.length-activeFrames.length,5);const boundFrames=activeFrames.map(r=>({...r,recipe:buildRecipe})),shards=new Map();for(const f of boundFrames){const rows=shards.get(f.edition)??[];rows.push(f);shards.set(f.edition,rows);}
  const encodedByEdition=new Map([...tags].map(([e,text])=>[e,text.length]));
  assert.equal(queries.length,0,'no frame edition is read at module bootstrap');
  assert.equal(read({sha:'0'.repeat(64),bytes:123,recipe:buildRecipe}),null);assert.deepEqual(lengths,initial,'unrecognised document must not decode any preview catalogue');assert.equal(queries.length,0);
