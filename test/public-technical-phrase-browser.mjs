@@ -730,41 +730,41 @@ async function verifyUrlOutput(output){
  }catch(e){firstVisualFailure??=detail;throw e;}
 }
 async function verifyFo17Output(output){
- const geo=await bomRegions(),open=b=>getDocument({data:new Uint8Array(b),disableFontFace:true,useSystemFonts:false,isEvalSupported:false,verbosity:VerbosityLevel.ERRORS}),tasks=[open(input),open(output)];
- try{
-  const [a,b]=await Promise.all(tasks.map(t=>t.promise));
-  need(a.numPages===4&&b.numPages===4,'Fo17 reopened page count');
-  for(let p=1;p<=4;p++){const [x,y]=await Promise.all([a.getPage(p),b.getPage(p)]);need(JSON.stringify([x.view,x.rotate])===JSON.stringify([y.view,y.rotate]),'Fo17 reopened page geometry');}
-  const [x,y]=await Promise.all([a.getPage(1),b.getPage(1)]),[original,saved]=await Promise.all([x.getTextContent(),y.getTextContent()]);
+ let failureStage='source-geometry',facts={},tasks=[];
+ try{const geo=await bomRegions(),open=b=>getDocument({data:new Uint8Array(b),disableFontFace:true,useSystemFonts:false,isEvalSupported:false,verbosity:VerbosityLevel.ERRORS});tasks=[open(input),open(output)];
+  failureStage='independent-pdf-open';const [a,b]=await Promise.all(tasks.map(t=>t.promise));
+  failureStage='native-page-count';facts={originalPages:a.numPages,savedPages:b.numPages};need(a.numPages===4&&b.numPages===4,'Fo17 reopened page count');
+  failureStage='native-page-geometry';facts={};for(let p=1;p<=4;p++){const [x,y]=await Promise.all([a.getPage(p),b.getPage(p)]);need(JSON.stringify([x.view,x.rotate])===JSON.stringify([y.view,y.rotate]),'Fo17 reopened page geometry');}
+  failureStage='native-text-extraction';const [x,y]=await Promise.all([a.getPage(1),b.getPage(1)]),[original,saved]=await Promise.all([x.getTextContent(),y.getTextContent()]);
   const startIn=(i,q)=>i.transform?.[4]>=q[0]&&i.transform?.[4]<=q[2]&&i.transform?.[5]>=q[1]&&i.transform?.[5]<=q[3];
   const visible=items=>items.filter(i=>i.str?.trim()&&startIn(i,geo.band));
   const before=visible(original.items),after=visible(saved.items),compact=after.filter(i=>i.str===fo17CompactText);
-  need(compact.length===2&&geo.masks.every(q=>compact.filter(i=>startIn(i,q)&&i.height>=8&&i.transform[4]+i.width<=q[2]&&i.transform[5]-.2*i.height>=q[1]&&i.transform[5]+.9*i.height<=q[3]).length===1),'Fo17 exact two compact searchable carriers/fit');
+  failureStage='two-compact-searchable-carriers';facts={compactCarriers:compact.length,originalBandItems:before.length,savedBandItems:after.length};need(compact.length===2&&geo.masks.every(q=>compact.filter(i=>startIn(i,q)&&i.height>=8&&i.transform[4]+i.width<=q[2]&&i.transform[5]-.2*i.height>=q[1]&&i.transform[5]+.9*i.height<=q[3]).length===1),'Fo17 exact two compact searchable carriers/fit');
   const protectedAfter=after.filter(i=>i.str!==fo17CompactText),prefixPins=new Map([['749f5b47760663f65bc52b4d89c5c355a02af8e9884a7d950b8374f3516aded1','d2f34a04c028be4f07054a881e4a7cd9999f27642faeb098981263d479c3c3fb'],['5698f4c336af4e3817bc7f133c3befdcfef3b5209997fcc0ee03cea4ac7bbf0a','8c0b6ccead6cd1000919186160d7199f5a9394c6aeef399341fa612453dfcb26']]);
-  need(before.length===9&&protectedAfter.length===9,'Fo17 protected original native item count');
+  failureStage='protected-original-native-item-count';facts={originalBandItems:before.length,protectedSavedItems:protectedAfter.length};need(before.length===9&&protectedAfter.length===9,'Fo17 protected original native item count');
   let prefix=0;const near=(a,b)=>Math.abs(a-b)<=1e-9;
   for(const [i,u] of before.entries()){
    const v=protectedAfter[i],pin=prefixPins.get(H(u.str));
-   need(u.transform.every((n,j)=>near(n,v.transform[j]))&&near(u.height,v.height),'Fo17 protected native item origin/height');
-   if(pin){need(H(v.str)===pin,'Fo17 exact retained prefix glyphs');prefix++;}
-   else need(u.str===v.str&&near(u.width,v.width),'Fo17 retained qty/SKU/grit/OR text or width changed');
+   failureStage='protected-native-origin-height';need(u.transform.every((n,j)=>near(n,v.transform[j]))&&near(u.height,v.height),'Fo17 protected native item origin/height');
+   if(pin){failureStage='exact-retained-prefix-glyphs';need(H(v.str)===pin,'Fo17 exact retained prefix glyphs');prefix++;}
+   else{failureStage='retained-qty-sku-grit-or-text-width';need(u.str===v.str&&near(u.width,v.width),'Fo17 retained qty/SKU/grit/OR text or width changed');}
   }
-  need(prefix===2,'Fo17 both exact retained prefixes');
+  failureStage='both-retained-prefixes';need(prefix===2,'Fo17 both exact retained prefixes');
   // Following row24 is intentionally unplaced: all seven original native
   // item geometries/text and widths remain intact in the independent PDF.
   const adjacent=items=>items.filter(i=>i.str?.trim()&&Math.abs(i.transform?.[5]-232.8601)<.01&&i.transform?.[4]>=90&&i.transform?.[4]<=357.6);
   const left=adjacent(original.items),right=adjacent(saved.items);
-  need(left.length===7&&right.length===7&&left.every((u,i)=>u.str===right[i].str&&u.transform.every((n,j)=>near(n,right[i].transform[j]))&&near(u.height,right[i].height)&&near(u.width,right[i].width)),'Fo17 adjacent row original retained');
+  failureStage='adjacent-seven-original-native-items';facts={originalAdjacent:left.length,savedAdjacent:right.length};need(left.length===7&&right.length===7&&left.every((u,i)=>u.str===right[i].str&&u.transform.every((n,j)=>near(n,right[i].transform[j]))&&near(u.height,right[i].height)&&near(u.width,right[i].width)),'Fo17 adjacent row original retained');
 
   const joined=protectedAfter.map(i=>i.str).join('').replace(/\s+/g,'');
-  need((joined.match(/\(1\)/g)??[]).length===2&&['HT4513PDS-10','HT4512PS','1350Grit','1200Grit','OR'].every(v=>joined.split(v).length===2),'Fo17 protected original quantities, identifiers and numeric/OR text not searchable');
+  failureStage='protected-original-identifiers-searchable';facts={};need((joined.match(/\(1\)/g)??[]).length===2&&['HT4513PDS-10','HT4512PS','1350Grit','1200Grit','OR'].every(v=>joined.split(v).length===2),'Fo17 protected original quantities, identifiers and numeric/OR text not searchable');
   for(const dpi of [144,216]){
-   const old=raster(input,1,dpi),next=raster(output,1,dpi),project=q=>[Math.floor(q[0]*dpi/72),Math.floor((792-q[3])*dpi/72),Math.ceil(q[2]*dpi/72),Math.ceil((792-q[1])*dpi/72)];
-   need(old.w===next.w&&old.h===next.h,'Fo17 independent raster dimensions');
-   requireBomPixels(dualBomPixelProof({before:old.pixels,after:next.pixels,width:old.w,height:old.h,channels:3,band:project(geo.band),masks:geo.masks.map(project)}),'independent-fo17-saved-original-position-'+dpi);
+   failureStage=dpi===144?'independent-raster-144':'independent-raster-216';const old=raster(input,1,dpi),next=raster(output,1,dpi),project=q=>[Math.floor(q[0]*dpi/72),Math.floor((792-q[3])*dpi/72),Math.ceil(q[2]*dpi/72),Math.ceil((792-q[1])*dpi/72)];
+   failureStage=dpi===144?'independent-raster-dimensions-144':'independent-raster-dimensions-216';need(old.w===next.w&&old.h===next.h,'Fo17 independent raster dimensions');
+   failureStage=dpi===144?'independent-raster-original-position-144':'independent-raster-original-position-216';requireBomPixels(dualBomPixelProof({before:old.pixels,after:next.pixels,width:old.w,height:old.h,channels:3,band:project(geo.band),masks:geo.masks.map(project)}),'independent-fo17-saved-original-position-'+dpi);
   }
   nativeTargetObserved+=2;nativeGeometryPages++;savedRowsChanged+=2;protectedSavedRows+=protectedAfter.length;
- }finally{await Promise.all(tasks.map(t=>t.destroy()));}
+ }catch(e){firstVisualFailure??={case:'Fo17-independent-native-save-first-refusal',page:1,expected:{nativeSourceTargetProof:true},actual:{stage:failureStage,...facts}};throw e;}finally{await Promise.all(tasks.map(t=>t.destroy()));}
 }
 async function verifyBomOutput(output){
  const geo=await bomRegions(),open=b=>getDocument({data:new Uint8Array(b),disableFontFace:true,useSystemFonts:false,isEvalSupported:false,verbosity:VerbosityLevel.ERRORS});
