@@ -26,14 +26,49 @@ function productSupersession(edition,page,ordinal,source,prior){
 }
 const relevantProductOverride=(terms,source)=>[terms?.userKeys,terms?.conflicts].some(set=>set instanceof Set&&[...set].some(k=>typeof k==='string'&&k.trim()&&source.toLowerCase().includes(k.trim().toLowerCase())));
 const holdProduct=(source,prior)=>Object.freeze({prior,draft:Object.freeze({text:prior,caution:preserveInstruction(source),review:true,untranslated:true,issue:'stale-reviewed-product-role',pageBoundRecovery:true,reviewedMemoryRefresh:true})});
+// This one independently reviewed role uses natural Chinese material-before-
+// chamber grammar. The proof is exact source/target and source-page scoped;
+// the generic printed-brand order gate remains unchanged.
+function exactApprovedMaterialBeforeChamber(r,source,target){
+ const p=r?.brandRoleReorderProof;
+ return p?.role==='natural-zh-wipe-material-before-chamber-object'&&
+  boundedSourceSHA256(JSON.stringify(['exact-reviewed-legacy-brand-role-reorder-v1',r.edition,r.page,r.ordinal,r.sourceSHA,r.targetSHA,r.evidenceSHA,p.archiveProofSHA,p.role]))===p.proofSHA&&
+  boundedSourceSHA256(source)===r.sourceSHA&&boundedSourceSHA256(target)===r.targetSHA&&
+  source.includes('wiping the DPS® chamber with the dampened UltraSOLV® Sponge')&&
+  target.includes('使用沾濕的 UltraSOLV® Sponge 無塵清潔海綿擦拭 DPS® 腔室');
+}
 function reproveLegacyProductSupersession(r,{source,prior,terms,profile,context,current}){
  if(!r||!current()||relevantProductOverride(terms,source)||(profile!=='fab'&&profile!=='litho')||context.nativePageLines?.[r.ordinal]!==source||context.nativePageLines.filter(s=>s===source).length!==1)return null;
  const accepted=readAcceptedPageAssociation({edition:r.edition,page:r.page,kind:'body',source}),positive=readPositiveApprovedSense(source,{edition:r.edition,page:r.page,kind:'body'}),t=accepted?.translation;
  if(accepted?.sourceSHA!==r.sourceSHA||accepted.targetSHA!==r.targetSHA||accepted.evidenceSHA!==r.evidenceSHA||positive?.scope!=='exact-source-origin'||positive.targetSHA!==r.targetSHA||
-    canonicalMiraWipeReading(source,t)!==t||!acceptsApprovedBrandText(source,t)||!printedNumericInvariant(source,t).exact||!conditionScreen(source,t)||!exactBrandOrder(source,t)||!admitsDomainSentence(source,t)||translationIssues(source,t,true).length||!current())return null;
+    canonicalMiraWipeReading(source,t)!==t||!acceptsApprovedBrandText(source,t)||!printedNumericInvariant(source,t).exact||!conditionScreen(source,t)||(!exactBrandOrder(source,t)&&!exactApprovedMaterialBeforeChamber(r,source,t))||!admitsDomainSentence(source,t)||translationIssues(source,t,true).length||!current())return null;
  return Object.freeze({prior,draft:Object.freeze({text:t,caution:preserveInstruction(source),review:false,verifiedProcedure:false,sourceOnlyCandidate:true,pageBoundRecovery:true,reviewedMemoryRefresh:true})});
 }
 
+// The legacy warning itself is a complete authored group but its accepted
+// archive retains two printed native members. Verify both old owner slots
+// and both current accepted source origins together; never accept a fragment
+// or synthesize the missing peer. The joined reading is checked only as a
+// whole, and the actual resulting source-bound members remain independently
+// traceable to their approved page.
+function legacyProductGroupActions({edition,page,rows,sources,priors,terms,profile,context,hasContext,overridden,current}){
+ const out=new Map();
+ for(const g of legacyProductSupersessions.groups??[]){
+  if(g.edition!==edition||g.page!==page)continue;
+  const matched=g.members.map(m=>({m,u:rows[m.ordinal],source:sources[m.ordinal],prior:priors.get(rows[m.ordinal])}));
+  if(matched.some(x=>!x.u||boundedSourceSHA256(x.source)!==x.m.sourceSHA||boundedSourceSHA256(x.prior)!==x.m.priorSHA))continue;
+  const source=matched.map(x=>x.source).join(' '),raw=matched.map(x=>readAcceptedPageAssociation({edition,page,kind:'body',source:x.source}));
+  const complete=boundedSourceSHA256(JSON.stringify(['exact-reviewed-legacy-whole-warning-v1',g.edition,g.page,g.role,g.archiveProofSHA,g.wholeSourceSHA,g.wholeTargetSHA,g.members]))===g.proofSHA&&
+   raw.every((a,i)=>a?.sourceSHA===matched[i].m.sourceSHA&&a.targetSHA===matched[i].m.targetSHA&&a.evidenceSHA===matched[i].m.evidenceSHA)&&new Set(raw.map(a=>a?.evidenceSHA)).size===1;
+  const target=complete?raw.map(a=>a.translation.trim()).join(' '):null;
+  const accepted=hasContext&&current()&&(profile==='fab'||profile==='litho')&&complete&&!relevantProductOverride(terms,source)&&
+   matched.every(x=>!overridden(x.u)&&context.nativePageLines[x.m.ordinal]===x.source&&context.nativePageLines.filter(s=>s===x.source).length===1)&&
+   boundedSourceSHA256(source)===g.wholeSourceSHA&&boundedSourceSHA256(target)===g.wholeTargetSHA&&
+   canonicalMiraWipeReading(source,target)===target&&acceptsApprovedBrandText(source,target)&&printedNumericInvariant(source,target).exact&&conditionScreen(source,target)&&exactBrandOrder(source,target)&&admitsDomainSentence(source,target)&&!translationIssues(source,target,true).length&&current();
+  for(const [i,x] of matched.entries())out.set(x.u,accepted?Object.freeze({prior:x.prior,draft:Object.freeze({text:raw[i].translation,caution:preserveInstruction(x.source),review:false,verifiedProcedure:false,sourceOnlyCandidate:true,pageBoundRecovery:true,reviewedMemoryRefresh:true})}):holdProduct(x.source,x.prior));
+ }
+ return out;
+}
 const same=(a,b)=>a.length===b.length&&a.every((v,i)=>v===b[i]);
 const sourceOwn=u=>typeof u?.text==='string'&&u.orig===u.text;
 const hold=(source,prior)=>Object.freeze({prior,draft:Object.freeze({text:prior,caution:preserveInstruction(source),
@@ -136,10 +171,18 @@ export async function revalidateReviewedPdfPage({edition,page,units,terms,profil
  }catch{revoked=true;return false;} };
  const priors=await lookupReviewedPdfPage(edition,page,units);
  const actions=new Map(),readings=new Map(priors);
+ const groupActions=legacyProductGroupActions({edition,page,rows,sources,priors,terms,profile,context,hasContext,overridden,current:live});
  // Existing exact grouped readings are unchanged absent a specifically
  // detected printed-identity discrepancy; do not blanket-reject fragments.
  for(const [u,prior] of priors){
   const i=rows.indexOf(u),source=sources[i],supersession=productSupersession(edition,page,i,source,prior);
+  if(groupActions.has(u)){
+   readings.delete(u);
+   if(!live())throw Error('Reviewed source context changed');
+   const action=groupActions.get(u);actions.set(u,action);
+   if(!action.draft.untranslated)readings.set(u,action.draft.text);
+   continue;
+  }
   if(supersession){
    readings.delete(u);
    if(!live())throw Error('Reviewed source context changed');

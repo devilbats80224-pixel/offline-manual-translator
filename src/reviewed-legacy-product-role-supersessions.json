@@ -230,6 +230,48 @@
       "targetSHA": "7c1587af9d93fb4fcbb656f8c5fec474283a2be62e6b53c498540b01649c5e1b",
       "evidenceSHA": "2757081ade7668a88abe517f5e6197081359f1d0ff402f52144497841b4b6f7a",
       "role": "UltraSOLV Sponge"
+    },
+    {
+      "edition": "4431086f75505db82509604209c2d959cff6cc6fc897aa3b67170e91cb85fc61",
+      "page": 3,
+      "ordinal": 6,
+      "sourceSHA": "34cf645007dfca7fb160a8dc383a15e73f5b351492a9a2da937c90210be4042b",
+      "priorSHA": "dfd3e936710c5d4234bcbf4d4e7e9f87ebac240f04da14bf31008a0ff7714513",
+      "targetSHA": "465ac827707ad173489ad59976e2fa6e2f0d0d399318e3d8304077cd137a4366",
+      "evidenceSHA": "e4eec195bd59a5e0fc2fdc177f9af5fe065f69fb6136acd7db6126edb5c94d37",
+      "role": "UltraSOLV Sponge",
+      "brandRoleReorderProof": {
+        "role": "natural-zh-wipe-material-before-chamber-object",
+        "archiveProofSHA": "cb280226b9420a617de144035048985e795785b8957b42a7098e81a97d81ee5c",
+        "proofSHA": "45b57a2b9db4fd5d2cffcdb22f4a910d7a709f61808260affa75692e2d86e4cf"
+      }
+    }
+  ],
+  "groups": [
+    {
+      "edition": "4431086f75505db82509604209c2d959cff6cc6fc897aa3b67170e91cb85fc61",
+      "page": 7,
+      "role": "complete-final-wipe-critical-warning",
+      "archiveProofSHA": "84c6beb1fc360f2845f82cf0065e1781661fdaa47d76a3836b73566220223e9b",
+      "wholeSourceSHA": "1fb851d5257cb52b97d9809a0565510a8a362c7b067fb26980907cc7e4e09d93",
+      "wholeTargetSHA": "636a00eec845e96d82384b97804fd11c565695bd95645a6c69f1ee7f7edbabca",
+      "members": [
+        {
+          "ordinal": 7,
+          "sourceSHA": "4be39350f8c552a26e35f9adfdf4c3181ba6cf77cc0f758753741c6ea59309a0",
+          "priorSHA": "d62324b3655b392e168a8c3a51885e1d29242e5d23331bc1badd76b761dd8e47",
+          "targetSHA": "b14831f39bb4b1bb6a69422d6af7f873c2c31213147499c3ed7b64b4ae729bad",
+          "evidenceSHA": "7bd9a53dfdd1bf715236351a32939c68b15562457c198af1f2594f5505c4e341"
+        },
+        {
+          "ordinal": 8,
+          "sourceSHA": "8b557294961cf6b6448e37e74a7202d6053c3f399da58656926679d59e71e02f",
+          "priorSHA": "a07ac12b11ac93dda3fb0dc8d53e6a0ef3893d78b9f1ed4133fea236c4758d04",
+          "targetSHA": "a9de1542880f6089addd77c9da6815daa3c5692a7d53eb84d59ab36bf2178ce1",
+          "evidenceSHA": "7bd9a53dfdd1bf715236351a32939c68b15562457c198af1f2594f5505c4e341"
+        }
+      ],
+      "proofSHA": "fcbb9a7f7e60124cbb3629a2354220c8dd76fb7bcee96623b1bb4bdf0560889e"
     }
   ]
 }
