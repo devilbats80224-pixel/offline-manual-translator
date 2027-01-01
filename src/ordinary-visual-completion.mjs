@@ -292,10 +292,14 @@ function ordinaryVisualBlockStatus(frame,body,image,nativeSection,terms=null,req
   // Distinct actual fragment records jointly carry the current whole reading
   // and its unchanged original literal gaps; no fake whole-row paint record.
   // A missing/held/duplicate fragment still holds actual placement.
-  const fragment=fragmentGroups.get(i);if(fragment){if(!approvedCurrent(source,target)){imageRequiredReadingCorrections.push(i);imageReadingHeld.push(i);}else if(!fragment.placed)imageMissing.push(i);continue;}
+  const fragment=fragmentGroups.get(i),currentUI=uiCells.get(i);
+  // Exact current source-cell coverage is another complete source owner;
+  // a stale fragment plan is not superior to a unique actual whole-cell
+  // commit. Keep the fragment gate for all rows without that current proof.
+  if(fragment&&!currentUI){if(!approvedCurrent(source,target)){imageRequiredReadingCorrections.push(i);imageReadingHeld.push(i);}else if(!fragment.placed)imageMissing.push(i);continue;}
   const required=approvedCurrent(source,target);if(!required)imageRequiredReadingCorrections.push(i);if(!required||readingHeld(source,target)){imageReadingHeld.push(i);continue;}
   if(source===target||!/\p{Script=Han}/u.test(target??''))continue;
-  const ui=uiCells.get(i);
+  const ui=currentUI;
   if(ui){
    const sourceBox=reviewedUISourceCellRect(ui.owner,ui.cell),sameRect=(a,b)=>physicalBoxes([a,b])&&a.every((v,j)=>Math.abs(v-b[j])<=1e-6);
    const raster=nativeDocumentRef?.rasterAt?.(frame?.page),disjoint=(a,b)=>a[2]<=b[0]||b[2]<=a[0]||a[3]<=b[1]||b[3]<=a[1];
@@ -303,7 +307,7 @@ function ordinaryVisualBlockStatus(frame,body,image,nativeSection,terms=null,req
     r.kind==='reviewed-ui-source-cell'&&r.state==='ocr-image-text-replaced'&&r.box[0]>=ui.owner.anchor[0]&&r.box[1]>=ui.owner.anchor[1]&&r.box[2]<=ui.owner.anchor[2]&&r.box[3]<=ui.owner.anchor[3]||
     r.kind==='reviewed-ui-adjacent-source-cell'&&r.state==='image-caption'&&Array.isArray(raster)&&raster.length>0&&raster.every(b=>physicalBoxes([b])&&disjoint(r.box,b))
    ));
-   if(placements.length!==1)imageMissing.push(i);continue;
+   if(placements.length!==1&&!(placements.length===0&&fragment?.placed))imageMissing.push(i);continue;
   }
   const key=JSON.stringify([source,target]);if(!imageGroups.has(key))imageGroups.set(key,[]);imageGroups.get(key).push(i);
  }

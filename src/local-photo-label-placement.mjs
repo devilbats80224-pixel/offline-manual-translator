@@ -23,37 +23,63 @@ export function buildNearPhotoLabelPlan({pixels,width,height,protectedRects=[],g
   let selected=null;const nominal=Number.isFinite(fontSize)&&fontSize>0?fontSize:14*Math.max(1,width/928),dimensions=new Set();
   for(const f of geometryFitSizes(nominal,{preferred:minFontSize,step:Math.max(1,nominal/64),coordinateExtent:Math.max(width,height)})){
    const measured=lines.map(t=>measureText(t,f));if(measured.some(v=>!Number.isFinite(v)||v<=0))continue;
-   const lh=Math.ceil(f*1.34),w=Math.ceil(Math.max(...measured))+2*padding,h=lh*lines.length+2*padding,key=w+':'+h;
-   if(dimensions.has(key))continue;dimensions.add(key);
-   if(w>width-2*margin||h>height-2*margin)continue;
-   const [l,t,r,b]=figure,cx=(l+r)/2,cy=(t+b)/2;let best=null;
-   const consider=(x,y)=>{const rr=[x,y,x+w,y+h];if(!safe(rr))return false;const vertical=Math.max(0,Math.min(rr[3],b)-Math.max(rr[1],t)),horizontal=Math.max(0,Math.min(rr[2],r)-Math.max(rr[0],l));
-    const dist=Math.hypot((x+w/2)-cx,(y+h/2)-cy),score=dist-.45*Math.max(vertical,horizontal);
-    if(!best||score<best.score)best={id:g.id,box:rr,lines:lines.slice(),fontSize:f,lineHeight:lh,padding,score,owner:figure.slice()};return true;};
-   // Preserve the usual nearby placement first. If it cannot fit, inspect
-   // the actual blank adjacent paper along the owner axis, not a fixed gap
-   // or 52% page-width cap. The candidate remains attached to this figure.
-   for(const gap of [margin,margin+6,margin+12])for(let shift=-Math.max(w,h);shift<=Math.max(w,h);shift+=4)for(const [x,y] of [[r+gap,Math.round(cy-h/2+shift)],[l-gap-w,Math.round(cy-h/2+shift)],[Math.round(cx-w/2+shift),t-gap-h],[Math.round(cx-w/2+shift),b+gap]])consider(x,y);
-   if(!best){
-    const y0=Math.max(margin,t-h+1),y1=Math.min(height-margin-h,b-1),x0=Math.max(margin,l-w+1),x1=Math.min(width-margin-w,r-1);
-    // An integral count proves that a side with insufficient total blank
-    // area cannot possibly contain this rectangle. No per-pixel retry for
-    // such a side; still inspect every feasible integer owner-axis position.
-    const hasArea=q=>validRect(q,width,height)&&(q[2]-q[0])*(q[3]-q[1])-ink(q)>=w*h;
-    const rightPossible=y1>=y0&&hasArea([r+margin,y0,width-margin,y1+h]),leftPossible=y1>=y0&&hasArea([margin,y0,l-margin,y1+h]);
-    const topPossible=x1>=x0&&hasArea([x0,margin,x1+w,t-margin]),bottomPossible=x1>=x0&&hasArea([x0,b+margin,x1+w,height-margin]);
-    // Nearest available strip on each side. Scan every integer owner-axis
-    // position, so irregular ink gaps and off-grid rectangles are not lost.
-    for(let gap=margin;gap<=Math.max(width,height);gap++){
-     const right=r+gap,left=l-gap-w,top=t-gap-h,bottom=b+gap;
-     const rightLive=rightPossible&&right<=width-margin-w,leftLive=leftPossible&&left>=margin,topLive=topPossible&&top>=margin,bottomLive=bottomPossible&&bottom<=height-margin-h;
-     if(!rightLive&&!leftLive&&!topLive&&!bottomLive)break;
-     if(rightLive||leftLive)for(let y=y0;y<=y1;y++){if(rightLive)consider(right,y);if(leftLive)consider(left,y);}
-     if(topLive||bottomLive)for(let x=x0;x<=x1;x++){if(topLive)consider(x,top);if(bottomLive)consider(x,bottom);}
-     if(best)break;
+   const lh=Math.ceil(f*1.34),variants=[];
+   const single=(rows,columns)=>{const slots=[],widths=rows.map(row=>Math.ceil(Math.max(...row.map(t=>measureText(t,f))))+2*padding),heights=rows.map(row=>lh*row.length),n=rows.length;
+    let y=padding,w=0;for(let i=0;i<n;i+=columns){const count=Math.min(columns,n-i),height=Math.max(...heights.slice(i,i+count));let x=0;
+     for(let j=i;j<i+count;j++){slots.push({box:[x,y,x+widths[j],y+heights[j]],textLines:rows[j]});x+=widths[j];}w=Math.max(w,x);y+=height;}
+    return {w,h:y+padding,slots};};
+   if(g.compact){
+    // One contiguous source-bound note; vary rows/columns by measured text,
+    // not a prescribed count. A long single source instruction may wrap
+    // at real available owner/page widths while keeping its one receipt.
+    for(let cols=1;cols<=lines.length;cols++)variants.push(single(lines.map(t=>[t]),cols));
+    if(lines.length===1){const [l,t,r,b]=g.ownerBounds??figure,limits=[width-2*margin,r-l,l-margin,width-margin-r].filter(v=>v>2*padding);
+     const tokens=lines[0].match(/[\p{Script=Han}]|[^\s\p{Script=Han}]+|\s+/gu)??[];
+     for(const span of new Set(limits)){const parts=[];let line='';for(const token of tokens){const next=line+token;if(line.trim()&&measureText(next,f)>span-2*padding){parts.push(line.trimEnd());line=token.trimStart();}else line=next;}if(line.trim())parts.push(line.trimEnd());if(parts.length>1)variants.push(single([parts],1));}
     }
+   }else variants.push({w:Math.ceil(Math.max(...measured))+2*padding,h:lh*lines.length+2*padding});
+   let bestForFont=null;
+   for(const variant of variants){const {w,h,slots}=variant,key=w+':'+h+':'+JSON.stringify(slots?.map(x=>x.box)??[]);
+    if(dimensions.has(key))continue;dimensions.add(key);
+    if(w>width-2*margin||h>height-2*margin)continue;
+    const [l,t,r,b]=figure,cx=(l+r)/2,cy=(t+b)/2;let best=null;
+    const attached=rr=>{
+     if(!g.compact||!validRect(g.ownerBounds,width,height))return true;
+     const [ol,ot,or,ob]=g.ownerBounds,ix0=Math.max(l,rr[0]),ix1=Math.min(r,rr[2]),iy0=Math.max(t,rr[1]),iy1=Math.min(b,rr[3]);
+     // A source-adjacent group must have an unbroken visible paper
+     // connection toward its own output. Crossing intervening authored
+     // body text/foreign drawing is not a nearby placement.
+     const corridors=[];
+     if(ix0<ix1&&rr[3]<=ot)corridors.push([ix0,rr[3],ix1,ot]);
+     if(ix0<ix1&&rr[1]>=ob)corridors.push([ix0,ob,ix1,rr[1]]);
+     if(iy0<iy1&&rr[2]<=ol)corridors.push([rr[2],iy0,ol,iy1]);
+     if(iy0<iy1&&rr[0]>=or)corridors.push([or,iy0,rr[0],iy1]);
+     return corridors.some(q=>q[0]===q[2]||q[1]===q[3]||validRect(q,width,height)&&!ink(q)&&!fixed.some(v=>overlap(q,v)));
+    };
+    const consider=(x,y)=>{const rr=[x,y,x+w,y+h];if(!safe(rr)||!attached(rr))return false;const vertical=Math.max(0,Math.min(rr[3],b)-Math.max(rr[1],t)),horizontal=Math.max(0,Math.min(rr[2],r)-Math.max(rr[0],l));
+     const dist=Math.hypot((x+w/2)-cx,(y+h/2)-cy),score=dist-.45*Math.max(vertical,horizontal);
+     if(!best||score<best.score)best={id:g.id,box:rr,lines:lines.slice(),fontSize:f,lineHeight:lh,padding,score,owner:figure.slice(),...(slots?{slots}: {})};return true;};
+    // For compact source-bound controls start at the real outer owner
+    // boundary; the direct source cell is often deep inside the figure.
+    const [sl,st,sr,sb]=g.compact&&validRect(g.ownerBounds,width,height)?g.ownerBounds:figure;
+    for(const gap of [margin,margin+6,margin+12])for(let shift=-Math.max(w,h);shift<=Math.max(w,h);shift+=4)for(const [x,y] of [[sr+gap,Math.round(cy-h/2+shift)],[sl-gap-w,Math.round(cy-h/2+shift)],[Math.round(cx-w/2+shift),st-gap-h],[Math.round(cx-w/2+shift),sb+gap]])consider(x,y);
+    if(!best){
+     const y0=Math.max(margin,t-h+1),y1=Math.min(height-margin-h,b-1),x0=Math.max(margin,l-w+1),x1=Math.min(width-margin-w,r-1);
+     const hasArea=q=>validRect(q,width,height)&&(q[2]-q[0])*(q[3]-q[1])-ink(q)>=w*h;
+     const rightPossible=y1>=y0&&hasArea([sr+margin,y0,width-margin,y1+h]),leftPossible=y1>=y0&&hasArea([margin,y0,sl-margin,y1+h]);
+     const topPossible=x1>=x0&&hasArea([x0,margin,x1+w,st-margin]),bottomPossible=x1>=x0&&hasArea([x0,sb+margin,x1+w,height-margin]);
+     for(let gap=margin;gap<=Math.max(width,height);gap++){
+      const right=sr+gap,left=sl-gap-w,top=st-gap-h,bottom=sb+gap;
+      const rightLive=rightPossible&&right<=width-margin-w,leftLive=leftPossible&&left>=margin,topLive=topPossible&&top>=margin,bottomLive=bottomPossible&&bottom<=height-margin-h;
+      if(!rightLive&&!leftLive&&!topLive&&!bottomLive)break;
+      if(rightLive||leftLive)for(let y=y0;y<=y1;y++){if(rightLive)consider(right,y);if(leftLive)consider(left,y);}
+      if(topLive||bottomLive)for(let x=x0;x<=x1;x++){if(topLive)consider(x,top);if(bottomLive)consider(x,bottom);}
+      if(best)break;
+     }
+    }
+    if(best&&(!bestForFont||best.score<bestForFont.score))bestForFont=best;
    }
-   if(best){selected=best;break;}
+   if(bestForFont){selected=bestForFont;break;}
   }
   if(selected){const {score,...note}=selected;placed.push(Object.freeze(note));fixed.push(note.box);}
  }
@@ -61,10 +87,11 @@ export function buildNearPhotoLabelPlan({pixels,width,height,protectedRects=[],g
 }
 export function paintNearPhotoLabelPlan(ctx,plan,current){
  if(!ctx||!Array.isArray(plan)||typeof current!=='function'||current()!==true||!plan.every(n=>Array.isArray(n.box)&&n.box.length===4&&Array.isArray(n.lines)&&n.lines.length))return false;
+ const positions=n=>n.slots?.flatMap(slot=>slot.textLines.map((text,i)=>({text,x:slot.box[0]+n.padding,baseline:slot.box[1]+n.fontSize+i*n.lineHeight,scope:slot.box})))??n.lines.map((text,i)=>({text,x:n.padding,baseline:n.padding+n.fontSize+i*n.lineHeight,scope:[0,0,n.box[2]-n.box[0],n.box[3]-n.box[1]]}));
  try{ctx.save();ctx.textAlign='left';ctx.textBaseline='alphabetic';for(const n of plan){
   ctx.font=n.fontSize+'px "Noto Sans CJK TC", "PingFang TC", "Microsoft JhengHei", sans-serif';ctx.fillStyle='#1c3746';
-  const [x,y,r,b]=n.box;if(n.lines.some((t,i)=>{const m=ctx.measureText(t),base=y+n.padding+n.fontSize+i*n.lineHeight;return ![m.width,m.actualBoundingBoxLeft,m.actualBoundingBoxRight,m.actualBoundingBoxAscent,m.actualBoundingBoxDescent].every(Number.isFinite)||m.width<=0||m.actualBoundingBoxLeft+m.actualBoundingBoxRight<=0||m.actualBoundingBoxAscent+m.actualBoundingBoxDescent<=0||x+n.padding-m.actualBoundingBoxLeft<x||x+n.padding+m.actualBoundingBoxRight>r||base-m.actualBoundingBoxAscent<y||base+m.actualBoundingBoxDescent>b;})||n.padding+n.lines.length*n.lineHeight>b-y-n.padding)return false;
- }for(const n of plan){if(current()!==true)return false;ctx.font=n.fontSize+'px "Noto Sans CJK TC", "PingFang TC", "Microsoft JhengHei", sans-serif';const [x,y]=n.box;n.lines.forEach((t,i)=>ctx.fillText(t,x+n.padding,y+n.padding+n.fontSize+i*n.lineHeight));}return current()===true;}finally{ctx.restore();}
+  const [x,y,r,b]=n.box;if(positions(n).some(({text,x:xx,baseline,scope})=>{const m=ctx.measureText(text);return ![m.width,m.actualBoundingBoxLeft,m.actualBoundingBoxRight,m.actualBoundingBoxAscent,m.actualBoundingBoxDescent].every(Number.isFinite)||m.width<=0||m.actualBoundingBoxLeft+m.actualBoundingBoxRight<=0||m.actualBoundingBoxAscent+m.actualBoundingBoxDescent<=0||xx-m.actualBoundingBoxLeft<scope[0]||xx+m.actualBoundingBoxRight>scope[2]||baseline-m.actualBoundingBoxAscent<scope[1]||baseline+m.actualBoundingBoxDescent>scope[3];})||(!n.slots&&n.padding+n.lines.length*n.lineHeight>b-y-n.padding))return false;
+ }for(const n of plan){if(current()!==true)return false;ctx.font=n.fontSize+'px "Noto Sans CJK TC", "PingFang TC", "Microsoft JhengHei", sans-serif';const [x,y]=n.box;positions(n).forEach(p=>ctx.fillText(p.text,x+p.x,y+p.baseline));}return current()===true;}finally{ctx.restore();}
 }
 
 
@@ -101,7 +128,7 @@ export function placeVerifiedAdjacentPhotoReadings({before,host,groups,protected
     const out=ctx.getImageData(0,0,w,h);if(same(out.data,prior.data)||!current()||!same(src.data,original.getImageData(x,y,w,h).data)||!same(prior.data,host.getImageData(x,y,w,h).data))continue;
     host.putImageData(out,x,y);
     if(!current()||!same(src.data,original.getImageData(x,y,w,h).data)||!same(out.data,host.getImageData(x,y,w,h).data)){host.putImageData(prior,x,y);continue;}
-    const lineBoxes=n.lines.map((_,i)=>Object.freeze([x,y+n.padding+i*n.lineHeight,r,Math.min(t,y+n.padding+(i+1)*n.lineHeight)]));
+    const lineBoxes=n.slots?n.slots.map(s=>Object.freeze([x+s.box[0],y+s.box[1],x+s.box[2],y+s.box[3]])):n.lines.map((_,i)=>Object.freeze([x,y+n.padding+i*n.lineHeight,r,Math.min(t,y+n.padding+(i+1)*n.lineHeight)]));
     // Each bilingual field must have actual visible ink in its own line
     // band; never let one successful glyph represent an entire group.
     if(lineBoxes.some(q=>{for(let yy=q[1]-y;yy<q[3]-y;yy++)for(let xx=0;xx<w;xx++){const i=(yy*w+xx)*4;if([0,1,2,3].some(k=>out.data[i+k]!==prior.data[i+k]))return false;}return true;})){host.putImageData(prior,x,y);continue;}

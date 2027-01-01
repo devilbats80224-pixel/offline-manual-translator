@@ -213,7 +213,7 @@ export async function prepareOrdinaryReviewedUIVisual({doc,page,reading,placemen
    const asset=await verifyReviewedUISourceAsset(owner,image,createCanvas,stage);if(!asset){stage('resource-decode-held');continue;}if(!live()){stage('current-held');continue;}
    stage('owner-current');
    const foreign=rasters.filter(r=>r!==matching[0]&&!invisible.has(r)).map(project);
-   const grouped=new Set(),claimed=new Set();
+   const grouped=new Set(),claimed=new Set(),claimedLegend=new Map();
    if(reviewedLegends.schema==='reviewed-source-ui-legend-reflow-v1'&&reviewedLegends.sourceOnly===true&&reviewedLegends.paintAuthority===false&&reviewedLegends.saveAuthority===false){
     for(const pin of reviewedLegends.groups.filter(v=>v.edition===proof.edition&&v.page===page&&v.operatorIndex===owner.operatorIndex&&v.ownerRGBA===owner.rgbaSHA)){
      const projectAsset=assetBox=>currentReviewedUICellBox(owner,{assetBox},viewport),inside=(a,b)=>a&&b&&a[0]>=b[0]&&a[1]>=b[1]&&a[2]<=b[2]&&a[3]<=b[3];
@@ -222,7 +222,7 @@ export async function prepareOrdinaryReviewedUIVisual({doc,page,reading,placemen
      // boxes cannot provide readable target text. A failed group must
      // preserve its original swatches and use a source-checked nearby
      // translation, rather than the known tiny direct replacement.
-     if(members.every(m=>m.cell)&&new Set(members.map(m=>m.cell.ordinal)).size===members.length)for(const m of members)claimed.add(m.cell.ordinal);
+     if(members.every(m=>m.cell)&&new Set(members.map(m=>m.cell.ordinal)).size===members.length)for(const m of members){claimed.add(m.cell.ordinal);claimedLegend.set(m.cell.ordinal,JSON.stringify(pin.members.map(v=>v.ordinal)));}
      if(regions.some(q=>!q||!inBox(q,W,H)||occupied.some(r=>overlap(q,r))||foreign.some(r=>overlap(q,r)))||members.some(m=>!m.cell||grouped.has(m.cell.ordinal))||new Set(members.map(m=>m.cell.ordinal)).size!==members.length||owner.cells.some(c=>!members.some(m=>m.cell===c)&&regions.some(q=>overlap(q,projectAsset(c.assetBox)??q)))){stage('legend-geometry-held');continue;}
      const isTitle=pin.kind==='title'||pin.kind==='value';
      if(members.some(({pin:r,cell})=>isTitle?(!inside(r.sourceClearBox,cell.assetBox)||!pin.regions.some(q=>inside(r.sourceClearBox,q.assetBox))||(!inside(cell.assetBox,r.sourceClearBox)&&!(r.bottomBoundary??r.topBoundary??currentBackingRole(proof.edition,page,owner,cell)?.topBoundary))):(!pin.regions.some(q=>inside(cell.assetBox,q.assetBox))||!pin.regions.some(q=>inside(r.swatchBox,q.assetBox))))){stage('legend-member-held');continue;}
@@ -272,7 +272,7 @@ export async function prepareOrdinaryReviewedUIVisual({doc,page,reading,placemen
     // English, including actionable button labels, and the textured
     // screenshot backing. Only adjacent bilingual paper ink is attempted,
     // after the same source asset/crop and current host checks.
-    const preserveAndRead=(sourceSupport=0)=>adjacent.push({owner,cell,sourcePixels:q,sourceStamp:a.data.slice(),sourceSupport});
+    const preserveAndRead=(sourceSupport=0)=>adjacent.push({owner,cell,sourcePixels:q,sourceStamp:a.data.slice(),sourceSupport,legendGroup:claimedLegend.get(cell.ordinal),camera:proof.cameraControlAdjacent===true});
     if(proof.cameraControlAdjacent||claimed.has(cell.ordinal)||sourceProtected){preserveAndRead();continue;}
     const role=currentBackingRole(proof.edition,page,owner,cell);
     let protectedTop=0;
@@ -339,14 +339,21 @@ export async function prepareOrdinaryReviewedUIVisual({doc,page,reading,placemen
     // measured adjacent-paper planner chooses the actual available space;
     // no fixed number of labels/rows, and notes never scatter across the
     // page merely to satisfy independent per-cell placement.
-    const bands=new Map();
-    for(const a of adjacent){const b=a.cell.assetBox,key=JSON.stringify([a.owner.operatorIndex,b[1],b[3]]);
-     const group=bands.get(key)??[];group.push(a);bands.set(key,group);}
-    const groups=[...bands.entries()].map(([id,members])=>{
-     members.sort((a,b)=>a.cell.assetBox[0]-b.cell.assetBox[0]);
+    const bands=[];
+    for(const a of adjacent){
+     const b=a.cell.assetBox;
+     // Exact authored legend ownership wins; ordinary toolbar/control rows
+     // are one physical row when their actual source vertical bands overlap.
+     // Never merge independent raster operators or different source roles.
+     const matches=bands.filter(g=>g[0].owner===a.owner&&(a.legendGroup?g[0].legendGroup===a.legendGroup:!g[0].legendGroup&&g.some(v=>{const q=v.cell.assetBox;return a.camera?q[1]===b[1]&&q[3]===b[3]:Math.max(q[1],b[1])<Math.min(q[3],b[3]);})));
+     if(!matches.length)bands.push([a]);else{matches[0].push(a);for(const g of matches.slice(1)){matches[0].push(...g);bands.splice(bands.indexOf(g),1);}}
+    }
+    const groups=bands.map((members,i)=>{
+     members.sort((a,b)=>a.legendGroup?a.cell.assetBox[1]-b.cell.assetBox[1]:a.cell.assetBox[0]-b.cell.assetBox[0]);
      const figure=members.map(a=>a.sourcePixels).reduce((a,b)=>[Math.min(a[0],b[0]),Math.min(a[1],b[1]),Math.max(a[2],b[2]),Math.max(a[3],b[3])]);
-     return {id,members,figure,lines:members.map(({cell})=>cell.source+' ＝ '+cell.target)};
-    });
+     const ownerBounds=clamp(project(members[0].owner.anchor));
+     return {id:String(i),members,figure,ownerBounds,compact:!members[0].camera,lines:members.map(({cell})=>cell.source+' ＝ '+cell.target)};
+    }).sort((a,b)=>Number(!!b.members[0].legendGroup)-Number(!!a.members[0].legendGroup)||b.members.length-a.members.length);
     const placed=placeVerifiedAdjacentPhotoReadings({before,host:g,groups,protectedRects,createCanvas,current:live});
     for(const group of groups){
      const {members}=group,r=placed.find(v=>v.id===group.id);

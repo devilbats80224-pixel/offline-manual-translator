@@ -259,3 +259,16 @@ test('non-camera exact reviewed Cornell control may use actual adjacent readable
  for(const bad of [{...record,box:record.sourceBox},{...record,sourceOperatorIndex:owner.operatorIndex+1},{...record,sourceBox:[1,2,3,4]},{...record,translation:'錯誤'}]){frame.layout=[bad];assert.equal(check().includes(cell.ordinal),true);}
  frame.layout=[record,record];assert.equal(check().includes(cell.ordinal),true);
 });
+
+test('actual Cornell p13 same exact complete current UI row has priority over legacy fragment fallback, not over wrong owner/duplicates',async()=>{
+ const {ordinaryVisualPageEvidence}=await import('../src/ordinary-visual-completion.mjs'),{reviewedUISourceCellRect}=await import('../src/ordinary-reviewed-ui-source-visual.mjs');
+ const s=sources.entries.find(r=>r.id==='asml-cornell-job-programming'&&r.page===13),p=packs.find(p=>p.rawSHA===s.edition),raster=s.objects.map(o=>o.box.slice()),named=s.objects.map(o=>({operatorIndex:o.operatorIndex,width:o.width,height:o.height,anchor:o.box.slice()})),doc={fileDigest:p.rawSHA,sections:p.nativeSkeleton,graphicInventoryAt:()=>s.inventory,rasterAt:()=>raster,namedRasterOwnersAt:()=>named};
+ const image=fresh.readFreshReviewedGraphicSource({doc,page:13,bytes:p.rawBytes,current:()=>true,overridden:()=>false}).section,proof=fresh.readFreshReviewedUISourceCells(image,{doc,page:13});
+ const owner=proof.owners.find(o=>o.cells.some(c=>c.ordinal===16)),cell=owner.cells.find(c=>c.ordinal===16);assert.equal(cell.source,'Alignment Mode');
+ const record={page:13,kind:'reviewed-ui-source-cell',state:'ocr-image-text-replaced',source:cell.source,translation:cell.target,sourceRowOrdinal:cell.ordinal,sourceOperatorIndex:owner.operatorIndex,sourceBox:reviewedUISourceCellRect(owner,cell),anchor:owner.anchor,box:[143.22,552.42,211.86,563.64],previewOnly:true,saveVerified:false};
+ const body={lines:[],result:[],unresolved:[]},frame={page:13,sourceSHA:p.rawSHA,rows:[],layout:[record],overflow:[],sourceOnly:true,saveVerified:false,current:()=>true};
+ const check=()=>ordinaryVisualPageEvidence(13,frame,body,image,0,[],[],doc.sections[12],doc).imagePlacementMissing;
+ assert.equal(check().includes(16),false);
+ for(const bad of [{...record,sourceOperatorIndex:owner.operatorIndex+1},{...record,sourceBox:[1,2,3,4]},{...record,translation:'錯誤'}]){frame.layout=[bad];assert.equal(check().includes(16),true);}
+ frame.layout=[record,record];assert.equal(check().includes(16),true);
+});
