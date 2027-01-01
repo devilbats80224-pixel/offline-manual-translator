@@ -3339,9 +3339,10 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
           c.width=Math.ceil(w*px);c.height=Math.ceil(h*px);
           try {
             const g=c.getContext('2d'),family='"PingFang TC","Microsoft JhengHei","Noto Sans CJK TC",sans-serif';
+            g.textAlign='center';g.textBaseline='middle';
             const fitted=fitFlatOcrLabel({source,translation,nativePageLines,w,h},(text,size)=>{
-              g.font=size*px+'px '+family;
-              return g.measureText(text).width/px;
+              g.font=size*px+'px '+family;const m=g.measureText(text);
+              return {width:m.width/px,left:m.actualBoundingBoxLeft/px,right:m.actualBoundingBoxRight/px,ascent:m.actualBoundingBoxAscent/px,descent:m.actualBoundingBoxDescent/px};
             });
             if(!fitted)return reject('flat-font-fit');
             const {text,size,compact}=fitted;
