@@ -94,6 +94,23 @@ export function reviewedOriginalUITextBackdrop({role,raw,rawWidth:rw,rawHeight:r
   return sourceInk?Object.freeze({mask,pixelColors:colors,protectedTop,inkColor:Object.freeze(Array.from(ink.slice(0,3))),...(role.sourceWeight==='bold'?{sourceWeight:'bold'}:{}),...(role.sourceAlignment==='left'&&sourceInkLeft<w?{sourceAlignment:'left',sourceInkLeft}:{})}):null;
  }catch{return null;}
 }
+// Two independently reviewed blank strips in the same authored UI band
+// must agree for every raw source row AND every actual mounted display row.
+// This measures the current gradient without guessing a median or decoding
+// the owner again, and is restricted to exact source text-only cell pins.
+export function sampledReviewedUIRowBackdrop({role,raw,display,width:w,height:h,rawStrips,displayStrips}={}){
+ try{
+  if(role?.role!=='sampled-row-source-text-only'||!imageSize(w,h)||display?.length!==w*h*4||rawStrips?.length!==2||displayStrips?.length!==2)return null;
+  const ink=rgba(role.inkRGB),light=role.polarity==='light';
+  if(!ink||(!light&&role.polarity!=='dark')||!raw?.some((v,i)=>i%4===0&&eq(raw.subarray(i,i+4),ink)))return null;
+  const profile=(strip)=>{const {data,width,height}=strip;if(!imageSize(width,height)||data.length!==width*height*4)return null;const rows=[];for(let y=0;y<height;y++){const bg=pixel(data,width,0,y);if(bg[3]!==255)return null;for(let x=1;x<width;x++)if(!eq(bg,pixel(data,width,x,y)))return null;rows.push(Array.from(bg));}return rows;};
+  const a=profile(rawStrips[0]),b=profile(rawStrips[1]),c=profile(displayStrips[0]),d=profile(displayStrips[1]);
+  if(!a||!b||!c||!d||a.length!==b.length||c.length!==h||d.length!==h||a.some((r,i)=>!eq(r,b[i]))||c.some((r,i)=>!eq(r,d[i])))return null;
+  const mask=new Uint8Array(w*h),colors=new Uint8Array(w*h*4);let hasInk=false;
+  for(let y=0;y<h;y++){const bg=c[y];for(let x=0;x<w;x++){const i=(y*w+x)*4,q=display.subarray(i,i+4);if(q[3]!==255)return null;colors.set(bg,i);mask[y*w+x]=1;if((light?q.slice(0,3).every((v,j)=>v>bg[j]):q.slice(0,3).every((v,j)=>v<bg[j]))&&!eq(q,bg))hasInk=true;}}
+  return hasInk?Object.freeze({mask,pixelColors:colors,inkColor:Object.freeze(Array.from(ink.slice(0,3))),...(role.sourceWeight==='bold'||role.readableWeight==='bold'?{sourceWeight:'bold'}:{}),fineFit:true}):null;
+ }catch{return null;}
+}
 export function composeReviewedUICell(prior,mask,backdrop){
  if(!backdrop||!prior?.length||prior.length!==mask?.length||backdrop.mask.length*4!==prior.length)return null;
  const out=new Uint8ClampedArray(prior);let changed=0,sourceInk=false,targetInk=false;
@@ -199,7 +216,16 @@ export async function prepareOrdinaryReviewedUIVisual({doc,page,reading,placemen
      // display band; never treat its original pixels as glyph ink.
      protectedTop=Math.ceil((eb[3]-cb[1])*h/(cb[3]-cb[1]));
     }
-    const backdrop=role?reviewedOriginalUITextBackdrop({role,raw:cropped,rawWidth:cell.assetBox[2]-cell.assetBox[0],rawHeight:cell.assetBox[3]-cell.assetBox[1],display:a.data,width:w,height:h,protectedTop}):reviewedUISourceCellBackdrop(a.data,w,h);
+    let sampled=null;
+    if(role?.role==='sampled-row-source-text-only'){
+     const rawStrips=[],displayStrips=[];
+     for(const strip of role.backingStrips??[]){const sb=strip.assetBox,pb=currentReviewedUICellBox(owner,{assetBox:sb},viewport);
+      if(!inBox(sb,owner.width,owner.height)||!pb||!inBox(pb,W,H)||sb[1]!==cell.assetBox[1]||sb[3]!==cell.assetBox[3]||pb[1]!==y||pb[3]!==b||overlap(sb,cell.assetBox)||foreign.some(v=>overlap(pb,v))||await hash(cropRGBA(asset,owner.width,sb))!==strip.sha||!live()){rawStrips.length=0;break;}
+      rawStrips.push({data:cropRGBA(asset,owner.width,sb),width:sb[2]-sb[0],height:sb[3]-sb[1]});displayStrips.push(original.getImageData(pb[0],pb[1],pb[2]-pb[0],pb[3]-pb[1]));
+     }
+     sampled=sampledReviewedUIRowBackdrop({role,raw:cropped,display:a.data,width:w,height:h,rawStrips,displayStrips});
+    }
+    const backdrop=role?.role==='sampled-row-source-text-only'?sampled:role?reviewedOriginalUITextBackdrop({role,raw:cropped,rawWidth:cell.assetBox[2]-cell.assetBox[0],rawHeight:cell.assetBox[3]-cell.assetBox[1],display:a.data,width:w,height:h,protectedTop}):reviewedUISourceCellBackdrop(a.data,w,h);
     if(!backdrop){held(cell,"backdrop");continue;}if(role)stage('reviewed-backing-current');
     const canvas=createCanvas(w,h);let composed=null;
     try{
@@ -208,7 +234,7 @@ export async function prepareOrdinaryReviewedUIVisual({doc,page,reading,placemen
      // reviewed. Search the measured geometry more finely before falling
      // back to the existing continuously decreasing representable sizes;
      // there is no minimum or maximum font acceptance gate.
-     const preferred=backdrop.sourceWeight==='bold'?Number.MIN_VALUE:band;
+     const preferred=backdrop.sourceWeight==='bold'||backdrop.fineFit?Number.MIN_VALUE:band;
      for(const size of geometryFitSizes(band,{preferred,coordinateExtent:Math.max(w,h)})){
       g.clearRect(0,0,w,h);g.font=(backdrop.sourceWeight==='bold'?'bold ':'')+size+'px '+font;g.textAlign=backdrop.sourceAlignment==='left'?'left':'center';g.textBaseline='alphabetic';g.fillStyle=backdrop.inkColor?'rgb('+backdrop.inkColor.join(',')+')':'#141414';
       const metrics=lines.map(line=>g.measureText(line));if(metrics.some(m=>!Number.isFinite(m.width)||m.width<=0||m.actualBoundingBoxAscent+m.actualBoundingBoxDescent<=0))break;

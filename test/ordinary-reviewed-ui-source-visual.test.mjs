@@ -177,3 +177,13 @@ test('source-owned flat legend reflows whole ordered color meanings, not unreada
  assert.equal(layoutReviewedUITitle({...title,inkRGB:[999,32,61]}),null);
  s.width=s.height=0;
 });
+
+test('sampled authored UI row gradient uses two exact independent matching strips, not inferred flat color',async()=>{
+ const {sampledReviewedUIRowBackdrop,composeReviewedUICell}=await import('../src/ordinary-reviewed-ui-source-visual.mjs');
+ const role={role:'sampled-row-source-text-only',polarity:'dark',inkRGB:[0,0,0]},raw=Uint8Array.of(0,0,0,255),make=(rows)=>({width:2,height:2,data:Uint8Array.from(rows.flatMap(v=>[...v,...v]))}),a=[220,230,240,255],b=[190,200,210,255],strip=make([a,b]),display=Uint8Array.from([...a,0,0,0,255,...b,...b]);
+ const args={role,raw,display,width:2,height:2,rawStrips:[strip,strip],displayStrips:[strip,strip]},back=sampledReviewedUIRowBackdrop(args);assert.ok(back);assert.deepEqual(Array.from(back.pixelColors),[...a,...a,...b,...b]);
+ assert.equal(sampledReviewedUIRowBackdrop({...args,displayStrips:[strip,make([a,a])]}),null);
+ const bad=make([a,b]);bad.data[4]--;assert.equal(sampledReviewedUIRowBackdrop({...args,rawStrips:[strip,bad]}),null);
+ assert.equal(sampledReviewedUIRowBackdrop({...args,raw:Uint8Array.of(1,2,3,255)}),null);
+ const glyph=Uint8Array.from([0,0,0,255,0,0,0,0,0,0,0,0,0,0,0,0]);assert.ok(composeReviewedUICell(display,glyph,back));
+});
