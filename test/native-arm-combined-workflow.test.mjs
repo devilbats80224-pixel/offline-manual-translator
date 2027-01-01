@@ -37,12 +37,12 @@ test('all cold iPhone original checks have independent execution and failure sem
  assert.ok(sign>=0&&sign<formats&&formats<images&&images<catalog,'independent real file-format checks must execute before the longer source retrieval matrix');
  const phase=iphone.split('      - name: Require every check assigned to this mobile lane\n')[1].split('      - name: Record independently passed native WebKit retrieval\n')[0];
  const run=phase.split('        run: |\n')[1].replace(/^          /gmu,'').trim();
- const keys=['MOBILE_INTEGRITY','MOBILE_BROWSER','NATIVE_SOURCE_TRACE','WEBKIT_HOST','CATALOG','KNOWN','AUTOMATIC','AUTOMATIC_DEFAULT','NATIVE_COMMON_FORMATS','NATIVE_IMAGE_EPUB','CONTEXT','PUBLIC_FALLBACK','STREAMING','SOP','CONSENT','RECTANGLE','NATIVE_PDF_WORKER','CONTEXTUAL_PACK'];
+ const keys=['MOBILE_INTEGRITY','MOBILE_BROWSER','NATIVE_SOURCE_TRACE','WEBKIT_HOST','CATALOG','KNOWN','AUTOMATIC','AUTOMATIC_DEFAULT','NATIVE_COMMON_FORMATS','NATIVE_IMAGE_EPUB','CONTEXT','PUBLIC_FALLBACK','STREAMING','SOP','CONSENT','RECTANGLE','NATIVE_PDF_WORKER','NATIVE_PDF_WORKER_LEGACY','NATIVE_PDF_WORKER_HOSTED','CONTEXTUAL_PACK'];
  const env={LANE:'all',ENGINE:'webkit',GITHUB_STEP_SUMMARY:'/dev/null',...Object.fromEntries(keys.map(k=>[k,'success']))};
  const check=(e)=>spawnSync('/bin/bash',['-c',run],{env:e,timeout:2000}).status;
  assert.equal(check(env),0);
  for(const k of keys)for(const state of ['failure','skipped','cancelled',''])assert.equal(check({...env,[k]:state}),1,k+' '+state);
- for(const id of ['mobile_catalog','mobile_known','mobile_automatic_memory','mobile_automatic_default','mobile_native_common_formats','mobile_native_image_epub','mobile_context','mobile_context_public_fallback','model_streaming_mobile','sop_bridge_mobile','mobile_excerpt_status','standalone_native_region','mobile_native_pdf_worker','mobile_contextual_pack']){
+ for(const id of ['mobile_catalog','mobile_known','mobile_automatic_memory','mobile_automatic_default','mobile_native_common_formats','mobile_native_image_epub','mobile_context','mobile_context_public_fallback','model_streaming_mobile','sop_bridge_mobile','mobile_excerpt_status','standalone_native_region','mobile_native_pdf_worker','mobile_native_pdf_worker_legacy','mobile_native_pdf_worker_hosted','mobile_contextual_pack']){
   const step=iphone.split(/^      - name: /mu).find(x=>x.includes('id: '+id+'\n'));
   assert.ok(step.includes("!cancelled() && steps.mobile_browser.outcome == 'success'"));
   assert.ok(step.includes('working-directory: iphone-cold'));
@@ -99,4 +99,27 @@ test('actual retrieval receipt comparison refuses changed identity, digest, mani
   writeFileSync(join(dir,'dist','synthetic.html'),'mutated');
   assert.equal(check(expected),1,'actual package bytes differ');
  }finally{rmSync(dir,{recursive:true,force:true});}
+});
+
+test('standalone, legacy receiver and verified staged mobile native PDF are separately executed and required',()=>{
+ const native=job('public-publisher-native'),iphone=native.split('      - name: Isolate cold iPhone workspace and browser state\n')[1];
+ const step=id=>iphone.split(/^      - name: /mu).find(x=>x.includes('id: '+id+'\n'));
+ const normal=step('mobile_native_pdf_worker'),legacy=step('mobile_native_pdf_worker_legacy'),hosted=step('mobile_native_pdf_worker_hosted');
+ assert.ok(normal&&legacy&&hosted,'all three actual tests must execute even when another fails');
+ for(const s of [normal,legacy,hosted]){
+  assert.ok(s.includes("!cancelled() && steps.mobile_browser.outcome == 'success'"));
+  assert.match(s,/timeout-minutes: 2/);
+ }
+ assert.match(normal,/node test\/native-worker-normal-package-browser.mjs ios-webkit/);
+ assert.doesNotMatch(normal,/sop-page-focus-browser/);
+ assert.match(legacy,/node test\/sop-page-focus-browser.mjs ios-webkit --native-worker --native-legacy-negative/);
+ assert.doesNotMatch(legacy,/stage-pages/);
+ assert.match(hosted,/PAPERFLOW_STAGE_TEST_PORT=18761 node scripts\/stage-pages.mjs native-pdf-verified-pages &&/);
+ assert.match(hosted,/PAPERFLOW_TEST_HTML=native-pdf-verified-pages\/sop-full.html node test\/sop-page-focus-browser.mjs ios-webkit --native-worker/);
+ assert.doesNotMatch(hosted,/native-legacy-negative/);
+ const fail=iphone.split('      - name: Mobile failure details\n')[1];
+ for(const [key,id,log] of [['NATIVE_PDF_WORKER','mobile_native_pdf_worker','native-pdf-mobile.log'],['NATIVE_PDF_WORKER_LEGACY','mobile_native_pdf_worker_legacy','native-pdf-legacy-mobile.log'],['NATIVE_PDF_WORKER_HOSTED','mobile_native_pdf_worker_hosted','native-pdf-hosted-mobile.log']]){
+  assert.ok(fail.includes(key+': ${{ steps.'+id+'.outcome }}'));
+  assert.ok(fail.includes(log));
+ }
 });

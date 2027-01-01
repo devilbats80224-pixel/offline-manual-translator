@@ -1630,8 +1630,28 @@ jobs:
         shell: bash
         working-directory: iphone-cold
         run: set -o pipefail; node test/standalone-native-region-browser.mjs "$PROFILE" 2>&1 | tee standalone-native-region-mobile.log
-      - name: Verify scoped native PDF normal Save and cold SOP focused page on WebKit
+      - name: Verify scoped native PDF normal Save on WebKit
         id: mobile_native_pdf_worker
+        if: ${{ !cancelled() && steps.mobile_browser.outcome == 'success' }}
+        timeout-minutes: 2
+        shell: bash
+        env:
+          TMPDIR: ${{ runner.temp }}/iphone-cold-tmp
+          PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/iphone-cold-webkit
+        working-directory: iphone-cold
+        run: set -o pipefail; node test/native-worker-normal-package-browser.mjs ios-webkit 2>&1 | tee native-pdf-mobile.log
+      - name: Verify cold legacy full SOP focused page on WebKit
+        id: mobile_native_pdf_worker_legacy
+        if: ${{ !cancelled() && steps.mobile_browser.outcome == 'success' }}
+        timeout-minutes: 2
+        shell: bash
+        env:
+          TMPDIR: ${{ runner.temp }}/iphone-cold-tmp
+          PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/iphone-cold-webkit
+        working-directory: iphone-cold
+        run: set -o pipefail; node test/sop-page-focus-browser.mjs ios-webkit --native-worker --native-legacy-negative 2>&1 | tee native-pdf-legacy-mobile.log
+      - name: Verify cold staged native SOP focused page on WebKit
+        id: mobile_native_pdf_worker_hosted
         if: ${{ !cancelled() && steps.mobile_browser.outcome == 'success' }}
         timeout-minutes: 2
         shell: bash
@@ -1642,11 +1662,9 @@ jobs:
         run: |
           set -o pipefail
           {
-            node test/native-worker-normal-package-browser.mjs ios-webkit &&
-            node test/sop-page-focus-browser.mjs ios-webkit --native-worker --native-legacy-negative &&
             PAPERFLOW_STAGE_TEST_PORT=18761 node scripts/stage-pages.mjs native-pdf-verified-pages &&
             PAPERFLOW_STAGE_TEST_PORT=18761 PAPERFLOW_TEST_HTML=native-pdf-verified-pages/sop-full.html node test/sop-page-focus-browser.mjs ios-webkit --native-worker
-          } 2>&1 | tee native-pdf-mobile.log
+          } 2>&1 | tee native-pdf-hosted-mobile.log
       - name: Verify exact reviewed local context in standalone Save and both SOP receivers on WebKit
         id: mobile_contextual_pack
         if: ${{ !cancelled() && steps.mobile_browser.outcome == 'success' }}
@@ -1682,6 +1700,8 @@ jobs:
           CONSENT: ${{ steps.mobile_excerpt_status.outcome }}
           RECTANGLE: ${{ steps.standalone_native_region.outcome }}
           NATIVE_PDF_WORKER: ${{ steps.mobile_native_pdf_worker.outcome }}
+          NATIVE_PDF_WORKER_LEGACY: ${{ steps.mobile_native_pdf_worker_legacy.outcome }}
+          NATIVE_PDF_WORKER_HOSTED: ${{ steps.mobile_native_pdf_worker_hosted.outcome }}
           CONTEXTUAL_PACK: ${{ steps.mobile_contextual_pack.outcome }}
         shell: bash
         working-directory: iphone-cold
@@ -1705,7 +1725,7 @@ jobs:
             return "$bad"
           }
           require_outcomes success MOBILE_INTEGRITY MOBILE_BROWSER NATIVE_SOURCE_TRACE
-          if [[ "$ENGINE" == webkit ]]; then require_outcomes success WEBKIT_HOST NATIVE_PDF_WORKER; else require_outcomes skipped WEBKIT_HOST NATIVE_PDF_WORKER; fi
+          if [[ "$ENGINE" == webkit ]]; then require_outcomes success WEBKIT_HOST NATIVE_PDF_WORKER NATIVE_PDF_WORKER_LEGACY NATIVE_PDF_WORKER_HOSTED; else require_outcomes skipped WEBKIT_HOST NATIVE_PDF_WORKER NATIVE_PDF_WORKER_LEGACY NATIVE_PDF_WORKER_HOSTED; fi
           if [[ "$ENGINE" == webkit ]]; then require_outcomes success CONTEXTUAL_PACK; else require_outcomes skipped CONTEXTUAL_PACK; fi
           require_outcomes "$retrieval" CATALOG KNOWN
           require_outcomes "$preview" AUTOMATIC CONTEXT PUBLIC_FALLBACK STREAMING SOP CONSENT RECTANGLE
@@ -1750,6 +1770,8 @@ jobs:
           CONSENTED_EXCERPTS: ${{ steps.mobile_excerpt_status.outcome }}
           STANDALONE_NATIVE_REGION: ${{ steps.standalone_native_region.outcome }}
           NATIVE_PDF_WORKER: ${{ steps.mobile_native_pdf_worker.outcome }}
+          NATIVE_PDF_WORKER_LEGACY: ${{ steps.mobile_native_pdf_worker_legacy.outcome }}
+          NATIVE_PDF_WORKER_HOSTED: ${{ steps.mobile_native_pdf_worker_hosted.outcome }}
           CONTEXTUAL_PACK: ${{ steps.mobile_contextual_pack.outcome }}
           NATIVE_SOURCE_TRACE: ${{ steps.mobile_native_source_trace.outcome }}
         shell: bash
@@ -1767,10 +1789,12 @@ jobs:
             printf '舊手動補譯相容案例：三筆草稿、拒絕數值誤變及保密內容。實際：%s。\n' "$CONSENTED_EXCERPTS"
             if [[ -f consented-excerpts-mobile.log ]]; then tail -35 consented-excerpts-mobile.log; fi
             printf '原位框選預期：保留原始 3RD、不啟動 OCR、可核對的中譯留在原位且未變框外圖樣；切到半行僅顯示同一份譯稿的局部畫面。實際步驟：%s。\n' "$STANDALONE_NATIVE_REGION"
-            printf '原生文字預期：正常匯出可搜尋、受限環境不啟動工作程式，SOP 冷啟動只處理指定頁；實際步驟：%s。\n' "$NATIVE_PDF_WORKER"
+            printf '原生文字預期：正常匯出可搜尋、受限環境不啟動工作程式，SOP 冷啟動只處理指定頁；實際一般儲存=%s、舊離線接收=%s、現行分離資源接收=%s。\n' "$NATIVE_PDF_WORKER" "$NATIVE_PDF_WORKER_LEGACY" "$NATIVE_PDF_WORKER_HOSTED"
             printf '同主機原始程式合成診斷（非正式驗收）：%s。\n' "$NATIVE_SOURCE_TRACE"
             if [[ -f native-host-source-mobile.log ]]; then tail -20 native-host-source-mobile.log; fi
-            if [[ -f native-pdf-mobile.log ]]; then tail -35 native-pdf-mobile.log; fi
+            for log in native-pdf-mobile.log native-pdf-legacy-mobile.log native-pdf-hosted-mobile.log; do
+              if [[ -f "$log" ]]; then echo "$log (案例、實際結果及第一失敗原因):"; tail -35 "$log"; fi
+            done
             if [[ -f contextual-pack-mobile.log ]]; then tail -35 contextual-pack-mobile.log; fi
             if [[ -f standalone-native-region-mobile.log ]]; then tail -35 standalone-native-region-mobile.log; fi
             if [[ -f sop-bridge-mobile.log ]]; then tail -35 sop-bridge-mobile.log; fi
