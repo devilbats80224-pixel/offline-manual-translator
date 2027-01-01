@@ -8,7 +8,14 @@ const actualRead=packagerFixtureRead({});
 const changedRead=changed=>async(name,encoding)=>{const value=await actualRead(name,encoding);return name===changed?(typeof value==='string'?value+'\n// synthetic source change':Buffer.concat([value,Buffer.from('\n// synthetic source change')])):value;};
 
 const file=path=>readFile(new URL('../'+path,import.meta.url),'utf8');
-const sources=['core','native-item-ownership','native-split-clip-runtime','native-split-clip-source','native-damaged-ligature-source','native-repeated-glyph-logical-source','logical-contextual-source'];
+// Match the actual imported manifests that participate in the recipe;
+// in-memory changedRead still applies so the fixture can test their bytes.
+async function officePinInputs(packager,readFile){
+ const input=async name=>{const m=packager.match(new RegExp("^import "+name+" from '\\./(src/[\\w.-]+\\.json)' with \\{type:'json'\\};$","mu"));assert.ok(m,name+' actual imported pin');return JSON.parse(await readFile(m[1],'utf8'));};
+ return {legacyOfficePins:await input('legacyOfficePins'),legacyXlsCfbPins:await input('legacyXlsCfbPins')};
+}
+
+const sources=['core','native-item-ownership','native-split-clip-runtime','native-split-clip-source','native-damaged-ligature-source','native-repeated-glyph-logical-source','logical-contextual-source','current-required-reading-equivalence'];
 
 test('every logical source module invalidates the actual worker stamp and is sealed in semantic history',async()=>{
  const packager=await file('build.mjs');
@@ -38,7 +45,7 @@ test('reviewed singleton style and actual native-resource dependencies invalidat
  const workerVersion=(changed,opaque)=>runInNewContext('(async()=>{'+packager.slice(wf,wl)+'return nativeWorkerVersion;})()',{nativeWorkerBuild:true,nativeOpaqueReview:opaque,mozilla:false,createHash,readFile:read(changed)});
  // Execute the actual list/recipe expression for both semantic modes;
  // unrelated dynamic approved-domain source values remain invariant.
- const semanticVersion=async(changed,lite)=>{const readFile=read(changed),nativeSerif=await verifiedPackagerSerifIdentity(packager,readFile);return runInNewContext('(async()=>{'+packager.slice(sf,sl)+packager.slice(rf,rl)+'return recipe;})()',{lite,mozilla:false,codec:[],lock:'fixed-lock',ocrAssets:[],domainRecipeSources:new Map(),createHash,readFile,nativeSerif});};
+ const semanticVersion=async(changed,lite)=>{const readFile=read(changed),nativeSerif=await verifiedPackagerSerifIdentity(packager,readFile);return runInNewContext('(async()=>{'+packager.slice(sf,sl)+packager.slice(rf,rl)+'return recipe;})()',{lite,mozilla:false,codec:[],lock:'fixed-lock',ocrAssets:[],domainRecipeSources:new Map(),createHash,readFile,nativeSerif,...await officePinInputs(packager,readFile)});};
  const bases=await Promise.all([workerVersion(null,false),workerVersion(null,true),semanticVersion(null,false),semanticVersion(null,true)]);
  for(const name of names){
   const source='src/'+name+'.mjs';
@@ -63,9 +70,9 @@ test('Office extraction, association and adaptive proof edits invalidate the app
  const semantic=runInNewContext(packager.slice(sf,sl)+'\nsemanticFiles;'),worker=runInNewContext(packager.slice(wf,packager.indexOf('const nativeWorkerVersion=',wf))+'\nnativeWorkerFiles;');
  const names=['office-source','office-style-alignment','translation-time-association','native-adaptive-authored-font','native-ordinary-primary-adaptive-source','pdf-adaptive-paragraph-carrier','pdf-adaptive-paragraph-style','pdf-paragraph-reflow','native-recovered-line-matching','immutable-adaptive-resource-catalog','adaptive-preview-source-session','adaptive-transparent-renderer-receipts','immutable-original-preservation-catalog','logical-role-source','native-recovered-overlap-optical','pdf-adaptive-disjoint-source-cohort','pending-verified-association','pdf-native-final-lifecycle'],preview='office-original-preview';
  const reads=new Map(),cached=async(path,encoding)=>{const key=path+'\0'+encoding;if(!reads.has(key))reads.set(key,actualRead(path,encoding));return reads.get(key);};
- const mutate=(changed,edit)=>async(path,encoding)=>{const v=await cached(path,encoding);if(changed!==path)return v;const text=typeof v==='string'?v:v.toString('utf8'),next=edit?edit(text):text+'\n// synthetic source change';assert.notEqual(next,text);return typeof v==='string'?next:Buffer.from(next);};
+ const mutate=(changed,edit)=>async(path,encoding)=>{const v=await cached(path,encoding);if(changed!==path)return v;const text=typeof v==='string'?v:v.toString('utf8'),next=edit?edit(text):text+'\n// synthetic source change';assert.ok(next!==text,'mutation must reach current source '+path);return typeof v==='string'?next:Buffer.from(next);};
  const workerVersion=(readFile,opaque)=>runInNewContext('(async()=>{'+packager.slice(wf,wl)+'return nativeWorkerVersion;})()',{nativeWorkerBuild:true,nativeOpaqueReview:opaque,mozilla:false,createHash,readFile});
- const semanticVersion=async(readFile,lite)=>{const nativeSerif=await verifiedPackagerSerifIdentity(packager,readFile);return runInNewContext('(async()=>{'+packager.slice(sf,sl)+packager.slice(rf,rl)+'return recipe;})()',{lite,mozilla:false,codec:[],lock:'fixed-lock',ocrAssets:[],domainRecipeSources:new Map(),createHash,readFile,nativeSerif});};
+ const semanticVersion=async(readFile,lite)=>{const nativeSerif=await verifiedPackagerSerifIdentity(packager,readFile);return runInNewContext('(async()=>{'+packager.slice(sf,sl)+packager.slice(rf,rl)+'return recipe;})()',{lite,mozilla:false,codec:[],lock:'fixed-lock',ocrAssets:[],domainRecipeSources:new Map(),createHash,readFile,nativeSerif,...await officePinInputs(packager,readFile)});};
  const baselines=[];
  for(const mode of [false,true])baselines.push([await workerVersion(cached,mode),await semanticVersion(cached,mode)]);
  for(const name of [...names,preview]){
@@ -78,7 +85,7 @@ test('Office extraction, association and adaptive proof edits invalidate the app
  const extraction=mutate('src/layout.mjs',v=>v.replace("const ar=zip(buffer), updates=new Map()", "const ar=zip(buffer), /* source grouping regression */ updates=new Map()"));
  const presentation=mutate('src/layout.mjs',v=>v.replace('source.attachPreview(preview);','source.attachPreview(preview); /* preview presentation regression */'));
  const identity=mutate('src/layout.mjs',v=>v.replace('if(digest)d.fileDigest=await digest;','if(digest)d.fileDigest=null;'));
- const dispatch=mutate('src/layout.mjs',v=>v.replace("type==='pptx'?presentation(bytes):type==='txt'?plainTextLayout(bytes):office(bytes,type)","type==='pptx'?office(bytes,type):type==='txt'?plainTextLayout(bytes):presentation(bytes)"));
+ const dispatch=mutate('src/layout.mjs',v=>v.replace("type==='pptx'?presentation(bytes):['txt','log'].includes(type)?plainTextLayout(bytes)","type==='pptx'?office(bytes,type):['txt','log'].includes(type)?presentation(bytes)"));
  for(const [i,mode] of [false,true].entries()){
   assert.notEqual(await semanticVersion(extraction,mode),baselines[i][1],'Office selection must be part of semantic history');
   assert.notEqual(await semanticVersion(identity,mode),baselines[i][1],'exact source edition binding must change semantic history');
