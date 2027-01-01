@@ -195,3 +195,14 @@ test('independently validated current UI source rows are admitted from exact who
  }
  assert.equal(pages,21);assert.equal(rows,673);
 });
+test('current exact reviewed original alignment diagrams, native caption overlay and equipment photos need no duplicate OCR or unknown graphic gate',async()=>{
+ const {currentPhotoSourceDisposition}=await import('../src/retrospective-photo-reading.mjs');
+ for(const [id,page] of [['asml-cornell-stepper-training',5],['asml-cornell-stepper-training',6],['asml-cornell-stepper-training',8],['rit-asml',4],['foamtec-25',5]]){
+  const x=fixture(id,page),req={...x.req,revision:['exact-current']},p=fresh.readFreshReviewedGraphicSource(req);assert.ok(p?.current(),id+':'+page);
+  assert.equal(p.section.imageReview.graphicSourceUnknown,0);assert.equal(p.section.imageReview.labels,0);assert.equal(p.section.imageReview.unplaced,0);assert.equal(p.paintAuthority,false);assert.equal(p.saveAuthority,false);assert.equal(p.automaticStore,false);
+  const coverage=fresh.readFreshReviewedGraphicSourceCoverage(p.section,{doc:x.doc,page,revision:req.revision});assert.equal(coverage.reviewedCount,x.named.length);assert.deepEqual(coverage.rows,[]);
+  if(id==='asml-cornell-stepper-training'&&page===5){const original=currentPhotoSourceDisposition(x.doc,page,req.bytes,x.inventory);assert.deepEqual(original.preservedOriginalLiterals,['+X','-X','+Y','-Y','103mm']);assert.equal(original.printedLiteralRows,undefined,'original axes remain visually printed, not learned OCR');}
+  if(id==='rit-asml'){const u=x.doc.sections[page-1].units.find(u=>u.orig==='Unload');u.orig='different caption';assert.equal(p.current(),false);assert.equal(fresh.readFreshReviewedGraphicSource(req),null);continue;}
+  assert.equal(fresh.readFreshReviewedGraphicSource({...req,bytes:req.bytes+1}),null);x.named[0].operatorIndex++;assert.equal(p.current(),false);assert.equal(fresh.readFreshReviewedGraphicSource(req),null);
+ }
+});
