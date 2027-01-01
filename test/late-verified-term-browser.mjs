@@ -78,9 +78,10 @@ try{
  // A late DOI/title is reference evidence only. The standalone separate
  // label lacks its own approved role: do not create an active relation or
  // repaint the already-visible original. Wait for real candidate persistence,
- // the final status and the next render frames, after the retry microtask.
+ // its actual durable reference-only row and next render frames. The shared
+ // status may already describe an unrelated queued lookup.
  await page.waitForFunction(({key,candidateKey})=>[key,candidateKey].every(k=>JSON.parse(localStorage.getItem(k)??'[]').some(x=>x.learned?.some(y=>y.en==='defect reduction'))),{key,candidateKey},{timeout:30000});
- await page.waitForFunction(()=>document.querySelector('#public-excerpt-status')?.textContent.includes('不自動核准譯法'),null,{timeout:25000});
+ await page.locator('#public-excerpt-results li[data-evidence-authority=reference-only]').filter({hasText:/文獻術語線索，非譯法核准：[^）]*defect reduction/u}).waitFor({state:'attached',timeout:25000});
  await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
  assert.equal(await page.evaluate(k=>localStorage.getItem(k),legacyKey),null,'citation cannot mint approved vocabulary');
  assert.equal(await field.textContent(),unapproved,'unapproved late title must not repaint the dependent field');

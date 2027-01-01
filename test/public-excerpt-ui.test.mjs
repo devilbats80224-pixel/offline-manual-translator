@@ -95,7 +95,7 @@ test('disabling automatic search discards queued passages and the active respons
 
 test('three vetted new terms in one paragraph are searched once each and reused after reload',async(t)=>{
  const mem=new Map(),els=new Map(),sent=[];
- const node=()=>({checked:false,textContent:'',addEventListener(){},replaceChildren(){},append(){}});
+ const node=()=>({checked:false,textContent:'',dataset:{},children:[],setAttribute(k,v){if(k==='data-evidence-authority')this.dataset.evidenceAuthority=v;},addEventListener(){},replaceChildren(...nodes){this.children=nodes;},append(...nodes){this.children.push(...nodes);}});
  const $=key=>els.get(key)??(els.set(key,node()),els.get(key));
  const descriptors=new Map(['document','localStorage','fetch'].map(n=>[n,Object.getOwnPropertyDescriptor(globalThis,n)]));
  t.after(()=>{for(const [key,value] of descriptors){if(value)Object.defineProperty(globalThis,key,value);else delete globalThis[key];}});
@@ -115,6 +115,8 @@ test('three vetted new terms in one paragraph are searched once each and reused 
  const ui=initPublicCatalog($);
  await Promise.all([...queries,...queries].map(q=>ui.searchExcerpt(q)));
  assert.deepEqual(sent,queries.map(x=>x.discoverTerm));
+ const visible=$('public-excerpt-results').children;
+ assert.ok(visible.some(row=>row.dataset.evidenceAuthority==='reference-only'&&row.children.some(item=>typeof item==='string'&&item.includes('defect reduction'))),'each completed candidate has a durable visible non-approval status independent of the shared queue status');
  const restarted=initPublicCatalog($);
  const peer='f7d1ad71431854d5ccae3501aee8fc7e71d8f58215b6f4d09b598d64af067677';
  assert.deepEqual([...restarted.apply(new Map(),sections,peer).keys()],sent);

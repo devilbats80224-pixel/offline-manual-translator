@@ -64,6 +64,9 @@ export function initPublicCatalog($,{onLearned=()=>{},allowNetwork=true,allowSto
    const newNames=(record.learned??[]).map(x=>x.en);
    const row=record.links.find(x=>newNames.some(en=>publicMaintenanceTitleProof(x.title,en)))??record.links[0];
    const names=[...new Set([...record.matches,...newNames])];
+   // Per-result authority survives unrelated queue updates; the shared line
+   // reports the current lookup only, not the status of this evidence row.
+   li.setAttribute?.('data-evidence-authority','reference-only');
    li.append(link(row.url,row.title),names.length?'（文獻術語線索，非譯法核准：'+names.join('、')+'）':'（文獻線索，未寫入譯法）');
    if(record.learned?.length){
     li.append('。用語來源：',link(naerEvidenceSource.dataset,naerEvidenceSource.title+' '+naerEvidenceSource.version),
