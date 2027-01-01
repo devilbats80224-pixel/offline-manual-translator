@@ -1,3 +1,4 @@
+import {readCurrentProfilometerDefaultRecipeReference} from './publisher-profilometer-ui-relations.mjs';
 import {atomicSourceProtectedGeometry} from './pdf-native-atomic-removal-proof.mjs';
 import {readNativeRunInCelsiusPhysicalGroup} from './native-run-in-celsius-source.mjs';
 import {matchRecoveredPhysicalLineShows,matchBoundedNativeLineShows} from './native-recovered-line-matching.mjs';
@@ -514,7 +515,26 @@ export function readOrdinaryNumberedProcedureSpans({source,target,roleProof,adja
 // Transfer only exact printed literals and independently identifiable known
 // semantic roles. Unmapped source typography uses the genuine dominant
 // readable source style; nothing here grants native paint/Save authority.
-export function readOrdinaryFlexibleAuthoredSpans({source,target,roleProof}={}){
+// Exact source SHOW typography for the two native table references:
+// regular instruction, authored italic title. The pure style projection is
+// source/target alignment only; the caller must possess the actual current
+// opaque authored-ink proof before accepting it for ordinary rendering.
+export function projectProfilometerDefaultRecipeAuthoredStyles({source,target,runs,nativePageLines,edition,page}={}){
+ try{
+  const recipe=readCurrentProfilometerDefaultRecipeReference(source,nativePageLines,{edition,page});
+  if(!recipe||target!==recipe.target||!Array.isArray(runs)||!runs.length||runs.some(r=>typeof r.text!=='string'||r.bold!==false||typeof r.italic!=='boolean'||r.ink!=='#000000'))return null;
+  const first=source.indexOf(recipe.sourceSpan),joined=runs.map(r=>r.text).join(''),styles=runs.flatMap(r=>Array(r.text.length).fill(r.italic));let pos=0;
+  if(first<0||source.lastIndexOf(recipe.sourceSpan)!==first||first+recipe.sourceSpan.length!==source.length)return null;
+  for(let i=0;i<source.length;i++){
+   if(/\s/u.test(source[i]))continue;while(/\s/u.test(joined[pos]??''))pos++;
+   if(joined[pos]!==source[i]||styles[pos]!== (i>=first))return null;pos++;
+  }
+  while(/\s/u.test(joined[pos]??''))pos++;if(pos!==joined.length)return null;
+  const start=target.indexOf(recipe.targetSpan);if(start<0||target.lastIndexOf(recipe.targetSpan)!==start)return null;
+  return Object.freeze({baseStyle:Object.freeze({bold:false,italic:false,ink:'#000000'}),spans:Object.freeze([Object.freeze({start,end:start+recipe.targetSpan.length,bold:false,italic:true,ink:'#000000'})])});
+ }catch{return null;}
+}
+export function readOrdinaryFlexibleAuthoredSpans({source,target,roleProof,nativePageLines,edition,page}={}){
  try{
   if(!ordinaryAuthoredInkProofs.has(roleProof)||!roleProof.current()||typeof source!=='string'||typeof target!=='string'||source.length<1||source.length>3000||target.length>3000||
    !/\p{Script=Han}/u.test(target)||!printedNumericInvariant(source,target).exact||guardDomainSenseDraft(source,{text:target}).issue||translationIssues(source,target,true).length||
@@ -531,6 +551,11 @@ export function readOrdinaryFlexibleAuthoredSpans({source,target,roleProof}={}){
    const style=showStyles[pos++];styles.push(style);const key=JSON.stringify(style),old=weights.get(key);weights.set(key,{style,count:(old?.count??0)+1});
   }
   while(pos<joined.length&&/\s/u.test(joined[pos]))pos++;if(pos!==joined.length||!weights.size)return null;
+  const recipe=readCurrentProfilometerDefaultRecipeReference(source,nativePageLines,{edition,page});
+  if(recipe){
+   const plan=projectProfilometerDefaultRecipeAuthoredStyles({source,target,runs:roles,nativePageLines,edition,page});
+   return plan&&roleProof.current()?Object.freeze({...plan,current:roleProof.current,sourceOnly:true,visualDraftOnly:true,paintAuthority:false,saveAuthority:false}):null;
+  }
   const specific=readOrdinaryExactSkuInkSpans({source,target,roleProof})??readOrdinaryExactRunInHeadingSpans({source,target,roleProof})??readOrdinaryNumberedProcedureSpans({source,target,roleProof});
   if(specific?.current())return specific;
   const baseStyle=Object.freeze([...weights.values()].sort((a,b)=>b.count-a.count||Number(a.style.bold)-Number(b.style.bold)||Number(a.style.italic)-Number(b.style.italic))[0].style),spans=[];

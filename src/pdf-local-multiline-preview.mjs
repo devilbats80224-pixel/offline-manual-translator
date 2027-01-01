@@ -1,4 +1,5 @@
 import {ordinaryAuthoredUnderlineCandidate,bindOrdinaryAuthoredUnderline,bindOrdinaryAuthoredUnderlineDisplay,ordinaryUnderlineTargetStyles} from './ordinary-authored-inline-underline.mjs';
+import {defaultRecipeReferenceSource} from './publisher-profilometer-ui-relations.mjs';
 import {readOrdinarySourceSceneGeometry} from './ordinary-source-scene-geometry.mjs';
 import {acquireAdaptivePreviewSourcePage,readAdaptivePreviewSessionSource,currentOrdinaryVisualOperatorScene} from './adaptive-preview-source-session.mjs';
 // Local native multiline preview. Exact original SHOW paint only; the
@@ -418,7 +419,7 @@ export async function prepareNativeLocalMultilinePreview({unit,committedTarget=u
   })();
   const numbered=marks.length===0&&ordinaryRoleProof&&readOrdinaryNumberedProcedureSpans({source:orig,target:translated,roleProof:ordinaryRoleProof,adjacent});
   const exactMixed=numbered||(ordinaryRoleProof&&(marks.length===0||markedFigure)&&readOrdinaryExactSkuInkSpans({source:orig,target:translated,roleProof:ordinaryRoleProof}));
-  const flexible=!exactMixed&&!trailingUrl&&ordinaryScene&&membership?.current()&&ordinaryRoleProof&&readOrdinaryFlexibleAuthoredSpans({source:orig,target:translated,roleProof:ordinaryRoleProof});
+  const flexible=!exactMixed&&!trailingUrl&&ordinaryScene&&membership?.current()&&ordinaryRoleProof&&readOrdinaryFlexibleAuthoredSpans({source:orig,target:translated,roleProof:ordinaryRoleProof,nativePageLines:orig===defaultRecipeReferenceSource?sourceSection?.units?.map(u=>u.orig):undefined,edition,page:page.pageNumber});
   const mixed=exactMixed||flexible;
   const inlineHint=ordinaryScene&&membership?.current()&&ordinaryAuthoredUnderlineCandidate({edition,page:page.pageNumber,source:orig,target:translated,boxes,marks:pdfVectorMarks(list,OPS)});
   const inline=inlineHint&&ordinaryRoleProof?.current()?bindOrdinaryAuthoredUnderline({edition,page:page.pageNumber,source:orig,target:translated,list,OPS,trace:trace.out,selected:ids,roles:ordinaryRoleProof.roles,annotations}):null;
@@ -802,7 +803,7 @@ export async function prepareOrdinaryWhiteParagraphPreview({readings,doc,section
   const authored=await readOrdinaryWhiteRenderedShowRoles({source,edition,pageNumber:section.p,page,list,OPS,indices:ids,sourceSession,current:active,typedCallout:typed,ordinaryAuthoredInk:!!ordinaryScene});
   const ordinaryInk=ordinarySingleDraw===true&&!typed&&authored?.roles.length&&authored.roles.every(r=>r.ink===authored.roles[0].ink)&&/^#[0-9a-f]{6}$/iu.test(authored.roles[0].ink)?authored.roles[0].ink:null;
   const mixedArgs=ordinaryScene&&!typed&&members.length===1?{source:members[0].reading.source,target:members[0].reading.target,roleProof:authored}:null;
-  const ordinaryMixed=mixedArgs?(readOrdinaryExactRunInHeadingSpans(mixedArgs)??(!ordinaryInk?readOrdinaryExactSkuInkSpans(mixedArgs):null)??(ordinarySingleDraw===true?readOrdinaryFlexibleAuthoredSpans(mixedArgs):null)):null;
+  const ordinaryMixed=mixedArgs?(readOrdinaryExactRunInHeadingSpans(mixedArgs)??(!ordinaryInk?readOrdinaryExactSkuInkSpans(mixedArgs):null)??(ordinarySingleDraw===true?readOrdinaryFlexibleAuthoredSpans({...mixedArgs,nativePageLines:mixedArgs.source===defaultRecipeReferenceSource?section.units.map(u=>u.orig):undefined,edition,page:page.pageNumber}):null)):null;
   if(!authored?.current()||authored.roles.length!==ids.length||authored.roles.some((r,i)=>r.index!==ids[i]||!typed&&!ordinaryInk&&!ordinaryMixed&&r.ink!=='#000000'||r.italic&&!ordinaryMixed)||!active()||!shared.current())return hold('roles');
   const roles=new Map(authored.roles.map(r=>[r.index,r]));
   const typedMarks=typed?actualTypedUnderlineMarks(list,OPS,authored.roles,lines.flatMap(l=>l.shows)):[];if(typed&&!typedMarks)return hold('typed-marks');

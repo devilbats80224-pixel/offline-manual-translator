@@ -15,7 +15,7 @@ import {readPublisherLithographySafety} from './publisher-lithography-safety-rel
 import {readPublisherCrossPage} from './publisher-cross-page-relations.mjs';
 import {readPublisherAbrasiveOperations} from './publisher-abrasive-operation-relations.mjs';
 import {readPublisherLiteralTable} from './publisher-literal-table.mjs';
-import {readPublisherProfilometerUi} from './publisher-profilometer-ui-relations.mjs';
+import {readPublisherProfilometerUi,readCurrentProfilometerDefaultRecipeReference} from './publisher-profilometer-ui-relations.mjs';
 import {readPublisherCleanroomPractice} from './publisher-cleanroom-practice-relations.mjs';
 import {readPublisherEquipmentUiRelation,readPublisherClosedMaintenanceProcedure} from './publisher-equipment-ui-relations.mjs';
 import {readPublisherShortLabelRelation,readPublisherCleanComparisonRole} from './publisher-short-labels-relations.mjs';
@@ -241,6 +241,7 @@ export function readApprovedDomainRelation(source,lines,context={}){
   return m[1]+' 高纖無塵布的超細纖維很密，一開始看起來不太吸去離子水。要讓去離子水滲進纖維，直到整塊布完全浸透。也因為纖維這麼密，'+m[2]+' 高纖無塵布去除微粒的效果較好。';
  const equipmentUI=readPublisherEquipmentUiRelation(t,ctx);if(equipmentUI!==null)return equipmentUI;
  const practice=readPublisherCleanroomPractice(t,ctx);if(practice!==null)return practice;
+ const recipeReference=readCurrentProfilometerDefaultRecipeReference(source,lines,{edition:context.documentDigest,page:context.sourcePage});if(recipeReference)return recipeReference.target;
  const profiler=readPublisherProfilometerUi(t,ctx);if(profiler!==null)return profiler;
  const abrasiveOps=readPublisherAbrasiveOperations(t,ctx);if(abrasiveOps!==null)return abrasiveOps;
  const lithoSafety=readPublisherLithographySafety(t,ctx);if(lithoSafety!==null)return lithoSafety;

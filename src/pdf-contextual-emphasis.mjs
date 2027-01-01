@@ -1,3 +1,4 @@
+import {readCurrentProfilometerDefaultRecipeReference} from './publisher-profilometer-ui-relations.mjs';
 // Style alignment only. Source/target meanings are independently verified by
 // the existing reviewed relation; this module does not translate, approve,
 // store, paint, or change numerical/geometry safeguards.
@@ -50,6 +51,8 @@ export function contextualEmphasisMapper(source,target,{nativePageLines,edition,
   // Semantic roles require the same complete current reviewed relation,
   // including its native neighbor context. A phrase alone is not approval.
   if(!reviewed())return null;
+  const recipe=readCurrentProfilometerDefaultRecipeReference(source,nativePageLines,{edition,page});
+  if(recipe&&target===recipe.target&&atom===recipe.sourceSpan)return unique(recipe.targetSpan);
   if(/^WARNING:$/u.test(atom)&&/^\(?WARNING:/u.test(full)&&/^[（(]?警告：/u.test(target))return unique('警告：');
   const duration=atom.match(/^(\d+(?:\.\d+)?) (HOURS?|MINUTES?|SECONDS?)$/u);
   if(duration){const unit=duration[2].startsWith('HOUR')?'小時':duration[2].startsWith('MINUTE')?'分鐘':'秒',localized=duration[1]+' '+unit;

@@ -44,3 +44,43 @@ test('printed icon-adjacent text can translate without naming or drawing the ori
  const a='4. Press “MAN LOAD (',b=')” to return the stage to the scan position.';
  await verified(a,[a,b],/MAN LOAD.*（$/u);await verified(b,[a,b],/^）.*掃描位置/u);
 });
+
+test('actual corresponding KLA native source pages correct the equipment recipe reference and preserve the authored italic title only',async()=>{
+ const {default:packs}=await import('../src/public-draft-result-pack.json',{with:{type:'json'}});
+ const {readEarlyBundledDraft,readBundledNativeSkeleton}=await import('../src/reviewed-results-pack.mjs');
+ const {projectRequiredTerminology}=await import('../src/required-chamber-terminology.mjs');
+ const {ordinaryRequiredBodyRepairPlan}=await import('../src/ordinary-visual-completion.mjs');
+ const {pdfEmphasisPlan}=await import('../src/pdf-style.mjs');
+ const {projectProfilometerDefaultRecipeAuthoredStyles,readOrdinaryFlexibleAuthoredSpans}=await import('../src/native-adaptive-authored-font.mjs');
+ for(const [id,page,ordinal] of [['kla-tencor-utah',3,10],['kla-arizona-p15',4,9]]){
+  const d=packs.find(p=>p.id===id),body=d.body[page-1],source=body.lines[ordinal],old=body.result[ordinal],target=old.replace('食譜','配方'),terms=new Map(),context={nativePageLines:body.lines,documentDigest:d.rawSHA,sourcePage:page};
+  assert.notEqual(old,target);assert.equal(projectRequiredTerminology(source,old,terms,context),target);
+  assert.equal(readApprovedDomainRelation(source,body.lines,context),target);
+  assert.ok(ordinaryRequiredBodyRepairPlan({body:{lines:body.lines,result:body.result},terms}).some(r=>r.ordinal===ordinal&&r.target===target));
+  const wrong=body.lines.slice();wrong[ordinal+1]='another feature.';
+  assert.equal(projectRequiredTerminology(source,old,terms,{...context,nativePageLines:wrong}),old);
+  assert.equal(readApprovedDomainRelation(source,wrong,context),null);
+  assert.equal(readApprovedDomainRelation(source,body.lines,{...context,documentDigest:'a'.repeat(64)}),null);
+  assert.equal(projectRequiredTerminology(source,old,terms,{...context,documentDigest:'a'.repeat(64)}),old);
+  const custom=new Map();custom.userKeys=new Set(['recipe']);assert.equal(projectRequiredTerminology(source,old,custom,context),old);
+  const prior=readEarlyBundledDraft({sha:d.rawSHA,bytes:d.rawBytes,recipe:d.recipe}),{sections}=await readBundledNativeSkeleton(prior.lazySource,{sha:d.rawSHA,bytes:d.rawBytes,recipe:d.recipe});
+  const unit=sections[page-1].units[ordinal],raw=unit.boxes[0].styleRuns;
+  assert.equal(unit.orig,source);assert.equal(raw.length,3);assert.equal(raw[2].text,'Table 1, Default Recipe');
+  assert.equal(raw[0].fontName,raw[1].fontName);assert.notEqual(raw[0].fontName,raw[2].fontName);
+  // Independently retained original screenshot establishes the source
+  // reference is italic. This unit only tests lexical/style alignment;
+  // current actual source font/ink/render proof remains independent.
+  const runs=raw.map((r,i)=>({...r,bold:false,italic:i===2,ink:'rgb(0, 0, 0)'}));
+  const opts={singleLine:true,source,edition:d.rawSHA,page,ordinal:ordinal+1,nativePageLines:body.lines};
+  const plan=pdfEmphasisPlan(runs,target,opts);
+  assert.deepEqual(plan?.spans,[{target:'表1,預設配方',bold:false,italic:true,ink:'rgb(0, 0, 0)'}]);
+  assert.equal(pdfEmphasisPlan(runs,old,opts),null);
+  assert.equal(pdfEmphasisPlan(runs,target,{...opts,nativePageLines:wrong}),null);
+  const showRuns=runs.map(r=>({...r,ink:'#000000'})),args={source,target,runs:showRuns,nativePageLines:body.lines,edition:d.rawSHA,page};
+  const mapped=projectProfilometerDefaultRecipeAuthoredStyles(args);
+  assert.deepEqual(mapped?.spans,[{start:target.indexOf('表1,預設配方'),end:target.length,bold:false,italic:true,ink:'#000000'}]);
+  assert.equal(projectProfilometerDefaultRecipeAuthoredStyles({...args,runs:showRuns.map(r=>({...r,italic:false}))}),null);
+  assert.equal(projectProfilometerDefaultRecipeAuthoredStyles({...args,nativePageLines:wrong}),null);
+  assert.equal(readOrdinaryFlexibleAuthoredSpans({...args,roleProof:{roles:showRuns,current:()=>true}}),null,'forged role proof cannot paint');
+ }
+});

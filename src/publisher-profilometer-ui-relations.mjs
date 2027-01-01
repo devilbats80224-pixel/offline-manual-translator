@@ -1,3 +1,4 @@
+import {boundedSourceSHA256} from './bounded-source-sha.mjs';
 // Printed profilometer controls, motion order, measurement and safety.
 // Names of missing icon-only buttons are never inferred from nearby text.
 const controls=new Map([
@@ -104,4 +105,22 @@ export function readPublisherProfilometerUi(t,ctx){
  if(t===level[1]&&ctx.prev===level[0]&&ctx.next===level[2])return '使其位於兩個等高的區域上方，視需要擴大游標的測量範圍，並';
  if(t===level[2]&&ctx.prev===level[1]&&ctx.prev2===level[0])return '再次點選 '+label('Level')+'。';
  return null;
+}
+
+// The two independently reviewed KLA source editions have this same
+// split reference to Table 1 (the following owner is "Parameters."). The
+// full exact current page digest distinguishes it from an unrelated recipe
+// or a guessed table/control caption; no native paint authority is issued.
+const defaultRecipeReferenceSources=new Map([
+ ['f534328bd2d1f3bbb1f85bcb0f025110e3f38e5dc238742ef100488ecfe1a793',{page:3,sha:'6aab143bf291f72f7742aeee93091ab0561afee4c1e630936ce15143b58b60dd'}],
+ ['762f9b40602d95fa60be69bd7094c1480b1be0c69bebaa07485eb61db71a16d3',{page:4,sha:'433aa9fad6ca9e8ccbe136ccbcee479141f29e3a95bbffd1efe0138476f83b0c'}]
+]);
+export const defaultRecipeReferenceSource='6.2.3.3 Set the parameters according to feature size/depth. See Table 1, Default Recipe';
+export function readCurrentProfilometerDefaultRecipeReference(source,lines,{edition,page}={}){
+ if(source!==defaultRecipeReferenceSource||!Array.isArray(lines)||!lines.every(v=>typeof v==='string'))return null;
+ const i=lines.indexOf(source);
+ if(i<2||lines.lastIndexOf(source)!==i||lines[i-2]!=='6.2.3.1 Go to the Recipe menu.'||lines[i-1]!=='6.2.3.2 Select New.'||lines[i+1]!=='Parameters.'||lines[i+2]!=='6.2.3.4 Go to the Recipe menu.'||lines[i+3]!=='6.2.3.5 Select Save As to save your new recipe.')return null;
+ const sha=boundedSourceSHA256(JSON.stringify(lines)),pins=edition===undefined?[...defaultRecipeReferenceSources.values()]:[defaultRecipeReferenceSources.get(edition)];
+ if(!pins.some(p=>p?.sha===sha&&(page===undefined||page===p.page)))return null;
+ return Object.freeze({source,target:'6.2.3.3 依照特徵大小/深度設定參數。請參閱表1,預設配方',sourceSpan:'Table 1, Default Recipe',targetSpan:'表1,預設配方'});
 }
