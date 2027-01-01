@@ -5,6 +5,8 @@ const p=packs.find(x=>x.id==='tel-oxs-appnote');
 test('exact current ordinary archive routes only exact OXS, correct safety note and actual retained frame pixels',async()=>{
  assert.equal(oxsOrdinaryArchiveLane('raster-oxs-ordinary',p.rawSHA),true);
  assert.equal(oxsOrdinaryArchiveLane('raster-oxs-sop',p.rawSHA),false);
+ assert.equal(oxsOrdinaryArchiveLane('raster-oxs-sop',p.rawSHA,{authenticatedSop:true}),true);
+ assert.equal(oxsOrdinaryArchiveLane('raster-oxs-sop','0'.repeat(64),{authenticatedSop:true}),false);
  assert.equal(oxsOrdinaryArchiveLane('raster-oxs-ordinary','0'.repeat(64)),false);
  const a=await readCurrentOxsArchive({sha:p.rawSHA,bytes:p.rawBytes,pages:p.pages});
  const pairs=rows=>Object.fromEntries(rows.map((r,i)=>[i+1,{source:r.lines,target:r.result}]));

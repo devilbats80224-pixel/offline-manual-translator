@@ -11,7 +11,7 @@ const H=x=>createHash('sha256').update(x).digest('hex'),N=PDFName.of;
 const norm=x=>String(x??'').replace(/\s+/gu,'').normalize('NFC');
 const need=(ok,code,details={})=>{if(!ok){const e=Error(code);e.archiveFailure={code,...details};throw e;}};
 const edition='74e5101041acbe79c79ffbb571f20b04756fec4f42e5b6223520d47c49321e03';
-export function oxsOrdinaryArchiveLane(lane,sha){return lane==='raster-oxs-ordinary'&&sha===edition;}
+export function oxsOrdinaryArchiveLane(lane,sha,{authenticatedSop=false}={}){return sha===edition&&(lane==='raster-oxs-ordinary'||lane==='raster-oxs-sop'&&authenticatedSop===true);}
 export async function readCurrentOxsArchive({sha,bytes,pages}){
  const pack=packs.find(p=>p.rawSHA===sha);need(sha===edition&&pack?.rawBytes===bytes&&pages===7,'exact OXS source identity');const r=readEarlyBundledDraft({sha,bytes,recipe:pack.recipe});
  need(r?.completedFramePages.join(',')==='1,2,3,4,5,6,7','all seven current OXS archives');const frames=[];
@@ -72,6 +72,8 @@ export async function verifyOxsArchiveOutput(archive,output){
  let rows=0,protectedRows=0;
  try{const doc=await task.promise;need(doc.numPages===7,'independent seven page count');
   for(const {f,q} of archive.frames){const page=f.page,p=pdf.getPage(page-1),size=p.getSize(),xs=p.node.Resources().lookup(N('XObject'));need(size.width===612&&size.height===792&&p.getRotation().angle===0&&xs instanceof PDFDict,'exact output geometry',{page});
+   const media=p.getMediaBox(),crop=p.getCropBox(),primary=p.node.Contents()?.lookup(0);
+   need(media.x===0&&media.y===0&&crop.x===0&&crop.y===0&&media.width===size.width&&media.height===size.height&&crop.width===size.width&&crop.height===size.height&&primary instanceof PDFRawStream&&decoded(primary).trim()===['q','1 0 0 1 0 0 cm','1 0 0 1 0 0 cm',size.width+' 0 0 '+size.height+' 0 0 cm','1 0 0 1 0 0 cm',String(xs.keys()[0])+' Do','Q'].join('\n'),'exact OXS visible drawing/geometry and no foreign paint',{page});
    const images=xs.entries().map(([,r])=>pdf.context.lookup(r)).filter(x=>x instanceof PDFRawStream&&String(x.dict.get(N('Subtype')))==='/Image');need(images.length===1&&xs.keys().length===1,'one exact retained visible image',{page});
    const im=images[0],w=im.dict.lookup(N('Width')).asNumber(),h=im.dict.lookup(N('Height')).asNumber(),rgb=decodePDFRawStream(im).decode();
    need(w===f.width&&h===f.height&&rgb.length===w*h*3,'exact embedded RGB geometry',{page});

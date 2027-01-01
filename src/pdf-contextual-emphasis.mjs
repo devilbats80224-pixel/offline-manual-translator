@@ -190,6 +190,10 @@ export function bindContextualEmphasisRow({sections,section,unit,ordinal,revisio
  }catch{return null;}
 }
 
+// Exact canonical source with independently reviewed paired precondition
+// font/ink intent; this only excludes visual-only substitution.
+export const pairedReservationNativeEdition="27a4f231981ad978c7444bee3bb00f7639e58ea40c6e3ae715046323bec72b1b";
+
 // Select the ordinary native exporter for an exact paired source role, not
 // a visual-only archive. The existing native renderer still independently
 // proves the actual fonts, ink, source omission and protected pixels.

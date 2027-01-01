@@ -22,7 +22,9 @@ export async function readCurrentFo10Archive({sha,bytes,pages,sop=false}){
  }
  need(primary.length===66&&frames[0].f.graphicRows.length===3&&frames[0].q.record.tiledCoverReview.protected.length===6,'exact Fo10 current source and graphic census');
  const g=reconstructed.find(x=>x.edition===edition&&x.page===7);need(H(JSON.stringify(g))==='7f991c1c3d24665385585668aafaaf96f1d74b1295de1532a9d489b01d86a1dc','exact retained alternate p7 logical reading');
- return {frames,roles:{primary,supplemental:sop?[{page:7,members:g.members}]:[],members:primary.length+(sop?g.members.length:0)},pages};
+ const supplementalPins=new Map([[2,'dfa6e6290f511b47a72afa28d49acd7150080242c5d1ef3c020be48f7f9f8eff'],[5,'71ca54d2c1ccfa178ec8a34a02bca33daac6b3b2f2e67fe80f1117bb0bcafb3a'],[7,'7f991c1c3d24665385585668aafaaf96f1d74b1295de1532a9d489b01d86a1dc']]);
+ const supplemental=sop?[2,5,7].map(page=>{const group=reconstructed.find(x=>x.edition===edition&&x.page===page);need(group&&H(JSON.stringify(group))===supplementalPins.get(page)&&group.members.length===(page===7?2:1),'exact supplemental source-only owner shape');return {page,members:group.members};}):[];
+ return {frames,roles:{primary,supplemental,members:primary.length+supplemental.reduce((n,r)=>n+r.members.length,0)},pages};
 }
 export async function verifyFo10MountedCover(archive,actual){
  const {f,q}=archive.frames[0],old=await pngPixels(f.before,f.width,f.height),target=await pngPixels(f.after,f.width,f.height);

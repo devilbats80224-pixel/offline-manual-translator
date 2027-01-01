@@ -11,6 +11,9 @@ import{capturePdfPageRenderGeneration,captureBundledVisualDraftFrameForSave,rese
 import{composeCurrentVisualDraftPdf}from'../src/visual-draft-pdf.mjs';
 import{createCurrentOrdinaryArchiveReader,commitCurrentOrdinaryArchiveFrame}from'../src/ordinary-current-archive-reader.mjs';
 import{canMountCompletedArchiveBeforeNativeHydration,resolveOrdinaryArchiveMountRoute}from'../src/ordinary-archive-mount-route.mjs';
+import{bindPairedReservationNativeIntent}from'../src/pdf-contextual-emphasis.mjs';
+import{readCurrentOxsArchive,verifyOxsArchivePairs,verifyOxsMountedFrame,verifyOxsArchiveOutput}from'./oxs-current-archive-proof.mjs';
+import atomicCatalogue from'../src/public-reconstructed-body-catalog.json'with{type:'json'};
 import{publicTrailingUrlRows}from'../src/public-trailing-url-host-intent.mjs';
 import{readOrdinaryCurrentUrlArchive,verifyOrdinaryUrlMountedFrame,verifyOrdinaryUrlArchiveOutput}from'./public-url-current-archive-proof.mjs';
 
@@ -56,4 +59,37 @@ test('Fo10 exact current reading source admits one private current archive mount
  for(const id of ['foamtec-11','foamtec-17']){const b=await input(id);assert.equal(prepareAuthenticatedFullSopArchiveReading(b.env),null,id);publish(b.job,b.prior,b.prior);assert.equal(eligibleFullSopVisualArchive({job:b.job,prior:b.prior,authenticated:true,defaults:true}),false,id);}
  const app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8'),start=app.indexOf('async function mountOrdinaryVisualCompletionFrame'),end=app.indexOf('function refreshPdfPreviewProgress',start),mount=app.slice(start,end);assert.match(mount,/stage\.dataset\.visualDraftSnapshot='true'/);
  const runner=await readFile(new URL('./public-technical-phrase-browser.mjs',import.meta.url),'utf8');assert.match(runner,/ordinary:!isSop,authenticatedSop:isSop/);assert.match(runner,/else if\(isFo17\)await verifyFo17Output\(output\);else if\(isBom\)await verifyBomOutput\(output\)/);
+});
+
+test('actual canonical paired-reservation and atomic primary native source intents never select generic authenticated SOP archive',async()=>{
+ for(const id of ['mit-lam-rainbow','rit-asml']){
+  const {p,prior,job,env}=await input(id);
+  if(id==='mit-lam-rainbow'){
+   const sections=structuredClone(job.doc.sections);for(const s of sections)for(const [i,u] of s.units.entries())u.tr=prior.body[s.p-1].result[i];
+   const section=sections[0],unit=section.units[21];
+   assert.ok(bindPairedReservationNativeIntent({sections,section,unit,ordinal:22,revision:()=>0,current:()=>true,edition:p.rawSHA})?.current());
+  }else{
+   const matching=atomicCatalogue.filter(g=>g.edition===p.rawSHA&&g.page===7&&g.semanticRole==='reticle-unload-ui-pair-v1');
+   assert.equal(matching.length,1);assert.equal(matching[0].primaryGroups[0].rows.length,2);
+  }
+  assert.equal(prepareAuthenticatedFullSopArchiveReading(env),null,id);
+  publish(job,prior,prior);
+  assert.equal(eligibleFullSopVisualArchive({job,prior,authenticated:true,defaults:true}),false,id);
+ }
+});
+
+test('authenticated exact OXS archive retains all approved lockout/source-photo and searchable visual-only output',async()=>{
+ const {p,prior,job,env}=await input('tel-oxs-appnote'),reading=prepareAuthenticatedFullSopArchiveReading(env);assert.ok(reading?.current());publish(job,prior,reading);
+ const a=await readCurrentOxsArchive({sha:p.rawSHA,bytes:p.rawBytes,pages:p.pages});
+ const pairs=rows=>Object.fromEntries(rows.map((r,i)=>[i+1,{source:r.lines,target:r.result}]));
+ assert.equal(verifyOxsArchivePairs(pairs(reading.body),a.body,'body'),73);assert.equal(verifyOxsArchivePairs(pairs(reading.images),a.images,'image'),19);
+ const eligible=()=>eligibleFullSopVisualArchive({job,prior,authenticated:true,defaults:true}),generation=captureDocumentRenderGeneration(job,()=>['terms']);assert.ok(generation);
+ const current=()=>generation.current()&&eligible(),reservation=reservePdfPreviewForSave(job,{current},current);assert.ok(reservation);assert.equal(await reservation.ready(),true);
+ try{
+ const gathered=await collectVisualDraftFramesInOrder({pageCount:p.pages,current,canRenderMissing:()=>false,render:()=>assert.fail('no render'),reuse:async(page,workCurrent)=>{const f=await captureBundledVisualDraftFrameForSave({job,page,reservation,figureRevision:()=>['terms'],workCurrent,protectedSourcePages:[]});return currentFullSopVisualArchiveFrame(f,{job,page})?f:null;}});
+ assert.equal(gathered.workers,0);assert.equal(gathered.frames.length,7);
+ const f=gathered.frames[2];assert.deepEqual(await verifyOxsMountedFrame(a,{before:Buffer.from(f.originalPNG).toString('base64'),after:Buffer.from(f.png).toString('base64')}),{protectedRows:9,rows:14});
+ const output=await composeCurrentVisualDraftPdf({frames:gathered.frames,sourceSHA:p.rawSHA,current});assert.equal(output.saveVerified,false);
+ assert.deepEqual(await verifyOxsArchiveOutput(a,output.bytes),{rows:92,protectedRows:36,pages:7});
+ }finally{reservation.release();}
 });

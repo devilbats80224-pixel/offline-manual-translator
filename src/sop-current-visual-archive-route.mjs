@@ -4,11 +4,14 @@ import {hasReviewedNativeOcrPage} from './reviewed-native-ocr-reading.mjs';
 import {isCapturedVisualDraftFrame} from './pdf-preview-scope.mjs';
 import {dualBomEdition} from './public-dual-bom-descriptor.mjs';
 import {fo17CompactEdition} from './public-fo17-compact-descriptor.mjs';
+import {pairedReservationNativeEdition} from './pdf-contextual-emphasis.mjs';
+import atomicCatalogue from './public-reconstructed-body-catalog.json' with {type:'json'};
 
-// The existing exact dual-cell/compact-tail source definitions select
-// strict native placement. A generic full-document visual archive must
-// never stand in for either authenticated native descriptor contract.
-const strictNativeBomSource=edition=>edition===dualBomEdition||edition===fo17CompactEdition;
+// Exact source-defined dual-cell/compact-tail, paired font emphasis and
+// atomic UI primary contracts require their existing strict native path.
+// Exclusion grants neither native proof nor paint/Save authority.
+const atomicPrimaryEditions=new Set(atomicCatalogue.filter(g=>['reticle-unload-ui-pair-v1','reticle-unload-ui-whole-v1'].includes(g.semanticRole)&&g.primaryGroups?.some(r=>r.rows?.length>=2)).map(g=>g.edition));
+const strictNativeSource=edition=>edition===dualBomEdition||edition===fo17CompactEdition||edition===pairedReservationNativeEdition||atomicPrimaryEditions.has(edition);
 
 // Admission to the separate non-native visual archive route of the existing
 // authenticated full-document SOP viewer. This is not native placement or
@@ -17,7 +20,7 @@ const strictNativeBomSource=edition=>edition===dualBomEdition||edition===fo17Com
 export function eligibleFullSopVisualArchive({job,prior,authenticated,defaults,ownerSession=false,page}={}){
  try{
   const sections=job?.doc?.sections,body=job?.sections,images=job?.imageSections;
-  if(authenticated!==true||defaults!==true||ownerSession||strictNativeBomSource(job?.doc?.fileDigest)||!prior||job.bundledDraftPrior!==prior||job.bundledDraftRevision!==prior.revision||job.reviewedPackCheck!=='draft'||job.reviewedAtlas||job.repairs?.length||job.sessionContextualEntries?.length||!Array.isArray(sections)||!sections.length||sections.length!==body?.length||sections.length!==images?.length||sections.length!==prior.body?.length||sections.length!==prior.images?.length||prior.completedFramePages?.length!==sections.length)return false;
+  if(authenticated!==true||defaults!==true||ownerSession||strictNativeSource(job?.doc?.fileDigest)||!prior||job.bundledDraftPrior!==prior||job.bundledDraftRevision!==prior.revision||job.reviewedPackCheck!=='draft'||job.reviewedAtlas||job.repairs?.length||job.sessionContextualEntries?.length||!Array.isArray(sections)||!sections.length||sections.length!==body?.length||sections.length!==images?.length||sections.length!==prior.body?.length||sections.length!==prior.images?.length||prior.completedFramePages?.length!==sections.length)return false;
   if(page!==undefined&&(!Number.isSafeInteger(page)||page<1||page>sections.length))return false;
   const protectedRow=(r,i)=>r?.nativeLabelReadings?.length||r?.nativeStepReadings?.length||r?.publicImageSourceReadings?.length||!prior.completedFramePages.includes(i+1);
   return ![body,images,prior.body,prior.images].some(rs=>rs.some(protectedRow));
@@ -31,7 +34,7 @@ export function eligibleFullSopVisualArchive({job,prior,authenticated,defaults,o
 export function prepareAuthenticatedFullSopArchiveReading({job,prior,authenticated,defaults,ownerSession=false,overrides,blocked,current}={}){
  try{
   const doc=job?.doc,sections=doc?.sections;
-  if(authenticated!==true||defaults!==true||ownerSession||strictNativeBomSource(doc?.fileDigest)||typeof current!=='function'||current()!==true||typeof blocked!=='function'||!doc||!prior||job.error||job.reviewedAtlas||job.repairs?.length||job.sessionContextualEntries?.length||job.sections?.length||job.imageSections?.length||doc.scannedPages?.length||!Array.isArray(sections)||!sections.length||sections.length!==prior.body?.length||sections.length!==prior.images?.length||prior.completedFramePages?.length!==sections.length)return null;
+  if(authenticated!==true||defaults!==true||ownerSession||strictNativeSource(doc?.fileDigest)||typeof current!=='function'||current()!==true||typeof blocked!=='function'||!doc||!prior||job.error||job.reviewedAtlas||job.repairs?.length||job.sessionContextualEntries?.length||job.sections?.length||job.imageSections?.length||doc.scannedPages?.length||!Array.isArray(sections)||!sections.length||sections.length!==prior.body?.length||sections.length!==prior.images?.length||prior.completedFramePages?.length!==sections.length)return null;
   const protectedRow=(r,i)=>r?.nativeLabelReadings?.length||r?.nativeStepReadings?.length||r?.publicImageSourceReadings?.length||!prior.completedFramePages.includes(i+1);
   if([prior.body,prior.images].some(rs=>rs.some(protectedRow)))return null;
   // The prior itself must be the independently issued exact source archive.
