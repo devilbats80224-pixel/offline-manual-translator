@@ -82,7 +82,7 @@ export async function observeCurrentNativePageYielding(args={},checkpoint){
   const values=[], note=phase=>{try{args.onPhase?.(phase);}catch{/* informational only */}};
   for(const [phase,read] of [['coverage',args.readCoverage],['association',args.readAssociation],['paragraphs',args.readParagraphs],['placement',args.readPlacement]]){
    if(typeof read!=='function'||!p.live()||await checkpoint(true)!==true||!p.live())return null;
-   note(phase+'-entered');const value=await read(p.live,checkpoint);if(!p.live())return null;note(phase+'-returned');values.push(value);
+   note(phase+'-entered');const value=await read(p.live,checkpoint);if(!p.live())return null;note(phase+'-returned');if(phase==='coverage'&&value===null)return null;values.push(value);
   }
   if(await checkpoint(true)!==true||!p.live())return null;
   note('finish-entered');const result=p.finish(...values);if(p.live())note('finish-returned');return result;

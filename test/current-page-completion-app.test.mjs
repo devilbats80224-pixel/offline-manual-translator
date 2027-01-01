@@ -105,3 +105,33 @@ test('actual progressive UI reacts only to a private changed native receipt for 
  controls['pdf-compare-stage'].dataset.updating='true';call(j);assert.equal(calls,0);delete controls['pdf-compare-stage'].dataset.updating;
  call(j);assert.equal(calls,1);changed=false;call(j);assert.equal(calls,1);
 });
+
+test('actual mounted cooperative source coverage does not repeat the expensive combined physical lease; placement and publication still do',async(t)=>{
+ const app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8');
+ const inspect=app.slice(app.indexOf('function inspectCurrentNativePageCompletion('),app.indexOf('function nativePlacementQueue('));
+ const publish=app.slice(app.indexOf('function publishCurrentNativePageCompletion('),app.indexOf('function currentNativeCompletionNote('));
+ const {bindCommittedRenderFrame,committedRenderFrameGeneration,committedRenderFramePairCurrent,committedRenderFramePairBound}=await import('../src/current-render-generation.mjs');
+ const {pageCoverage,pageCoverageYielding}=await import('../src/upload-coverage.mjs'),{observeCurrentNativePage,observeCurrentNativePageYielding}=await import('../src/current-page-completion.mjs');
+ async function run({old=false,drift=null}={}){
+  const units=Array.from({length:6},(_,i)=>({text:'Clean the panel '+i,orig:'Clean the panel '+i,boxes:[{text:'Clean the panel '+i,orig:'Clean the panel '+i,x:2,y:10+i,w:20,h:8}]})),doc={fileDigest:'a'.repeat(64),sections:[{p:1,units,view:{width:100,height:100,rotation:0,transform:[1,0,0,-1,0,100],viewBox:[0,0,100,100]}}],renderComparison(){}},entry={lines:units.map(u=>u.text),result:units.map((_,i)=>'清潔面板 '+i),unresolved:units.map(()=>false)},job={doc,sections:[entry],glossary:'terms'};
+  const before={width:100,height:100,isConnected:true},after={...before},stage={dataset:{ready:'true',page:'1'}},count={dataset:{}},select={value:'1'},notes=new WeakMap();
+  let physical=0,valid=true,revision='current',sourceCalls=0,placementCalls=0;
+  const generation=Object.freeze({current:()=>{physical++;return valid;}});bindCommittedRenderFrame(before,generation);bindCommittedRenderFrame(after,generation);physical=0;
+  const phaseCounts={},bindings={__LITE__:false,currentNativeCompletionNotes:notes,$:id=>({'pdf-compare-stage':stage,'pdf-compare-before':before,'pdf-compare-after':after,'pdf-compare-page':select,count}[id]),current:job,compareJob:job,compareTicket:2,nativeSelectionEpoch:1,activeGlossary:()=>job.glossary,coverageRevision:()=>[revision],committedRenderFrameGeneration,committedRenderFramePairCurrent,committedRenderFramePairBound,
+   documentMaintenanceFor:()=>false,pageCoverage,pageCoverageYielding:async(...args)=>{sourceCalls++;return pageCoverageYielding(...args)},observeCurrentNativePage,observeCurrentNativePageYielding,readTranslationAssociationPageEvidence:()=>null,nativeParagraphObservation:()=>[],readOrdinaryPagePlacementObservation:()=>{placementCalls++;return null;},readAdaptiveGroupPlacementObservation:()=>null};
+  // The actual previous source evaluated frameCurrent() as part of every
+  // source checkpoint. Only its old fence is restored for measured RED.
+  const prior=publish.replace('const frame=checkpoint?frameBound():frameCurrent();','const frame=frameCurrent();').replace('(checkpoint?frameBound():frameCurrent())','frameCurrent()');
+  const fn=new Function(...Object.keys(bindings),inspect+(old?prior:publish)+'return publishCurrentNativePageCompletion;')(...Object.values(bindings));
+  let ticks=0;const checkpoint=force=>Promise.resolve().then(()=>{if(!force&&++ticks===2){if(drift==='geometry')units[0].boxes[0].x++;if(drift==='revision')revision='changed';if(drift==='binding')bindCommittedRenderFrame(after,Object.freeze({current:()=>true}));if(drift==='pixels')valid=false;if(drift==='dimensions'){before.width++;after.width++;}}return true;});
+  const result=await fn(job,1,{preview:true,checkpoint,auditPhase:phase=>phaseCounts[phase]=physical});
+  return{result,physical,phaseCounts,sourceCalls,placementCalls,published:!!notes.get(job),ticks};
+ }
+ const old=await run({old:true}),fresh=await run();
+ assert.ok(old.result&&fresh.result);assert.deepEqual(fresh.result,old.result);
+ assert.equal(fresh.ticks,6);assert.equal(fresh.sourceCalls,1);assert.equal(fresh.phaseCounts['coverage-returned']-fresh.phaseCounts['coverage-entered'],0);
+ assert.ok(old.phaseCounts['coverage-returned']-old.phaseCounts['coverage-entered']>6);assert.equal(fresh.physical,2);
+ t.diagnostic(JSON.stringify({oldCoveragePhysical:old.phaseCounts['coverage-returned']-old.phaseCounts['coverage-entered'],newCoveragePhysical:fresh.phaseCounts['coverage-returned']-fresh.phaseCounts['coverage-entered'],oldWholeAuditPhysical:old.physical,newWholeAuditPhysical:fresh.physical}));
+ assert.equal(fresh.placementCalls,1);assert.equal(fresh.published,true);assert.equal(fresh.result.saveVerified,false);
+ for(const drift of ['geometry','revision','binding','pixels','dimensions']){const bad=await run({drift});assert.equal(bad.result,null,drift);assert.equal(bad.published,false);assert.equal(bad.placementCalls,0);}
+});

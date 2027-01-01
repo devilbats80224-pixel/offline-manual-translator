@@ -105,6 +105,12 @@ const committedFrames=new WeakMap();
 export function bindCommittedRenderFrame(canvas,generation){requireCurrentRenderGeneration(generation);committedFrames.set(canvas,generation);}
 export function committedRenderFrameGeneration(canvas){return committedFrames.get(canvas);}
 export function committedRenderFrameCurrent(canvas,generation=committedFrames.get(canvas)){return generation!==undefined&&committedFrames.get(canvas)===generation&&generation.current()===true;}
+// Binding identity alone is NOT proof of current content or pixels. This
+// permits the already mounted informational source audit to yield without
+// repeating a physical canvas check before/after every non-pixel source row.
+export function committedRenderFramePairBound(before,after,generation,check){
+ try{return before!==after&&generation!==undefined&&typeof check==='function'&&generation.current===check&&committedFrames.get(before)===generation&&committedFrames.get(after)===generation;}catch{return false;}
+}
 // Both mounted canvases share one exact private render generation. At one
 // synchronous boundary evaluate that same combined proof once, and validate
 // both actual bindings before AND after the callback. No proof is cached

@@ -50,7 +50,7 @@ import {readReviewedPublicContextualSeedPage,beginReviewedPublicSeedCommit} from
 import {readAcceptedPageAssociation,prepareAcceptedNativeBodyPage} from './reviewed-accepted-page-associations.mjs';
 import {beginReviewedPairCommit} from './reviewed-pair-index.mjs';
 import {bundledReviewedPairIndex,matchesBundledApprovedCompleteNativeProse} from './reviewed-pair-bundled.mjs';
-import {captureOrdinaryVisualQueueGeneration,captureDocumentRenderGeneration,publishLazyPreparedDraftRows,currentDocumentExport,capturePageRenderGeneration,captureReviewedFigureInput,captureDerivedFigure,retainReviewedFigure,bindCommittedRenderFrame,committedRenderFrameGeneration,committedRenderFrameCurrent,committedRenderFramePairCurrent,combineMountedPageRenderGenerations,effectiveFigureInput,stagedFigurePreviewCurrent,retainStagedFigurePreview,clearStagedFigurePreviews,requireCurrentRenderGeneration,StaleRenderGenerationError} from './current-render-generation.mjs';
+import {captureOrdinaryVisualQueueGeneration,captureDocumentRenderGeneration,publishLazyPreparedDraftRows,currentDocumentExport,capturePageRenderGeneration,captureReviewedFigureInput,captureDerivedFigure,retainReviewedFigure,bindCommittedRenderFrame,committedRenderFrameGeneration,committedRenderFrameCurrent,committedRenderFramePairCurrent,committedRenderFramePairBound,combineMountedPageRenderGenerations,effectiveFigureInput,stagedFigurePreviewCurrent,retainStagedFigurePreview,clearStagedFigurePreviews,requireCurrentRenderGeneration,StaleRenderGenerationError} from './current-render-generation.mjs';
 import {publicTrailingUrlDiagnostic,projectEarlyTrailingUrlBody} from './public-trailing-url-host-intent.mjs';
 import {fo13NativeEdition,publicFo13Diagnostic} from './public-fo13-native-binding.mjs';
 import {hasReviewedNativeOcrPage,readOriginalNativeOcrReading,replaceFreshNativeOcrSection} from './reviewed-native-ocr-reading.mjs';
@@ -3119,15 +3119,25 @@ function publishCurrentNativePageCompletion(j,page,{preview=false,cover=null,che
   if(!entry||!section||!revision){if(!preview)refreshNativePlacementPassive(j,page,null);return null;}
   const stage=$('pdf-compare-stage'),before=$('pdf-compare-before'),after=$('pdf-compare-after'),generation=committedRenderFrameGeneration(before),ticket=compareTicket;
   const sameFrameMount=()=>preview&&j===current&&compareJob===j&&compareTicket===ticket&&Number($('pdf-compare-page').value)===page&&stage.dataset.page===String(page)&&stage.dataset.ready==='true'&&stage.dataset.updating!=='true'&&before===$('pdf-compare-before')&&after===$('pdf-compare-after')&&before!==after&&before.isConnected&&after.isConnected&&before.width>0&&before.height>0&&before.width===after.width&&before.height===after.height&&generation!==undefined;
-  const frameCurrent=()=>sameFrameMount()&&committedRenderFramePairCurrent(before,after,generation)&&sameFrameMount();
-  const frame=frameCurrent();
+  const generationCheck=generation?.current,dimensions=[before?.width,before?.height,after?.width,after?.height];
+  const sameDimensions=()=>before.width===dimensions[0]&&before.height===dimensions[1]&&after.width===dimensions[2]&&after.height===dimensions[3];
+  const frameBound=()=>sameFrameMount()&&sameDimensions()&&committedRenderFramePairBound(before,after,generation,generationCheck)&&sameFrameMount()&&sameDimensions();
+  const frameCurrent=()=>frameBound()&&committedRenderFramePairCurrent(before,after,generation)&&frameBound();
+  const frame=checkpoint?frameBound():frameCurrent();
+  if(checkpoint&&!frame)return null;
   let sourceValid=true;const sourceLive=()=>{if(!sourceValid)return false;try{const now=coverageRevision(j);return sourceValid=j.doc===doc&&doc.sections[page-1]===section&&j.sections[page-1]===entry&&j.glossary===activeGlossary(j)&&Array.isArray(now)&&now.length===revision.length&&now.every((v,i)=>v===revision[i]);}catch{return sourceValid=false;}};
-  const live=()=>sourceLive()&&(!frame||nativeSelectionEpoch===epoch&&frameCurrent());
-  const readPlacement=()=>frame&&frameCurrent()?{ordinary:readOrdinaryPagePlacementObservation({before,after,edition:doc.fileDigest,page}),group:readAdaptiveGroupPlacementObservation({before,after,edition:doc.fileDigest,page})}:null;
+  // A cooperative source-only phase checks its exact source revision and
+  // mounted generation bindings, not the bitmap/physical lease. The latter
+  // is still mandatory at the actual pixel read and again at publication.
+  const live=()=>sourceLive()&&(!frame||nativeSelectionEpoch===epoch&&(checkpoint?frameBound():frameCurrent()));
+  const strictLive=()=>live()&&(!frame||!checkpoint||frameCurrent())&&sourceLive();
+  const readPlacement=()=>{if(!frame)return null;if(!strictLive()){sourceValid=false;return null;}
+   return {ordinary:readOrdinaryPagePlacementObservation({before,after,edition:doc.fileDigest,page}),group:readAdaptiveGroupPlacementObservation({before,after,edition:doc.fileDigest,page})};};
+
   const finish=report=>{
   // A selected asynchronous read-only audit may be superseded while the
   // user interacts. Never clear/publish the newer page's audit from it.
-  if(checkpoint&&(!live()||!preview||j!==current||compareJob!==j||compareTicket!==ticket||Number($('pdf-compare-page').value)!==page||stage.dataset.page!==String(page)||before!==$('pdf-compare-before')||after!==$('pdf-compare-after')))return null;
+  if(checkpoint&&(!strictLive()||!preview||j!==current||compareJob!==j||compareTicket!==ticket||Number($('pdf-compare-page').value)!==page||stage.dataset.page!==String(page)||before!==$('pdf-compare-before')||after!==$('pdf-compare-after')))return null;
   if(!preview){const q=nativePlacementQueue(j),input=report?capturePdfPageRenderGeneration(j,page):null;if(q)refreshNativePlacementPassive(j,page,report,()=>sourceLive()&&input?.current()===true);if(report)queueNativePlacementVerification(j,page,report);}
   if(report&&frame&&live()&&cover?.current()===true&&report.groups.some(g=>g.placementState==='verified-preview')){
    const input=capturePdfPageRenderGeneration(j,page),q=nativePlacementQueue(j);
@@ -3136,7 +3146,7 @@ function publishCurrentNativePageCompletion(j,page,{preview=false,cover=null,che
   }
   if(j===current){
    if(report)$('count').dataset.currentNativePageCompletion=JSON.stringify(report);else delete $('count').dataset.currentNativePageCompletion;
-   if(preview&&report){stage.dataset.currentNativePageCompletion=JSON.stringify(report);currentNativeCompletionNotes.set(j,{page,report,live});}
+   if(preview&&report){stage.dataset.currentNativePageCompletion=JSON.stringify(report);currentNativeCompletionNotes.set(j,{page,report,live:strictLive});}
   }
   return report;
   };
@@ -3889,6 +3899,7 @@ function currentOrdinaryMountedFit({cover,page,pdf,before,after,edition}){
 function deferMountedNativeBodyCompletion(j,page,cover,ticket,generation,before,after,uiPhase,bodyOnly=true,onPaint=null,onStalePaint=null,audit=true){
  let releasePaint=()=>{};try{
   const doc=j.doc,stage=$('pdf-compare-stage'),sameMount=()=>{try{return j===current&&compareJob===j&&j.doc===doc&&compareTicket===ticket&&stage===$('pdf-compare-stage')&&stage.dataset.page===String(page)&&stage.dataset.ready==='true'&&(bodyOnly?stage.dataset.nativeBodyOnly==='true'&&stage.dataset.imagesReady==='false':stage.dataset.nativeBodyOnly!=='true'&&stage.dataset.imagesReady==='true'&&stage.dataset.updating!=='true')&&Number($('pdf-compare-page').value)===page&&before===$('pdf-compare-before')&&after===$('pdf-compare-after');}catch{return false;}},live=()=>sameMount()&&committedRenderFramePairCurrent(before,after,generation)&&sameMount();
+  const generationCheck=generation?.current,dimensions=[before?.width,before?.height,after?.width,after?.height], auditInputLive=()=>sameMount()&&before.width===dimensions[0]&&before.height===dimensions[1]&&after.width===dimensions[2]&&after.height===dimensions[3]&&committedRenderFramePairBound(before,after,generation,generationCheck)&&sameMount();
   // A body paint may be retired by the very figure commit whose progress
   // was waiting on this latch. Reconcile the still-selected mounted UI
   // after releasing it; this requests a fresh actual generation, never
@@ -3906,16 +3917,16 @@ function deferMountedNativeBodyCompletion(j,page,cover,ticket,generation,before,
    // the already committed current Canvas or change Save eligibility.
    let last=performance.now();const checkpoint=(force=false)=>{
     if(!force&&performance.now()-last<12)return null;
-    if(!mountedCompletionAuditIdle()||!live())return Promise.resolve(false);
-    const resume=()=>{last=performance.now();return mountedCompletionAuditIdle()&&live();};
+    if(!mountedCompletionAuditIdle()||!auditInputLive())return Promise.resolve(false);
+    const resume=()=>{last=performance.now();return mountedCompletionAuditIdle()&&auditInputLive();};
     // Native passive QA is background-priority work, never a user-visible
     // render/interaction task. Keep the existing exact post-yield live fence
     // and old task fallback for browsers without the Scheduling API.
     try{if(typeof globalThis.scheduler?.postTask==='function')return globalThis.scheduler.postTask(resume,{priority:'background'}).catch(()=>false);}catch{}
     return new Promise(resolve=>setTimeout(()=>resolve(resume()),0));
    };
-   mountedCompletionAudits.retain(live,async()=>{if(await checkpoint(true)!==true||!live())return;uiPhase('ui-completion-audit-start');
-    const auditPhase=phase=>{if(live()&&/^(?:coverage|association|paragraphs|placement|finish)-(?:entered|returned)$/u.test(phase))stage.dataset.mountedCompletionAudit=JSON.stringify({page,ticket,phase});};
+   mountedCompletionAudits.retain(live,async()=>{if(await checkpoint(true)!==true||!auditInputLive())return;uiPhase('ui-completion-audit-start');
+    const auditPhase=phase=>{if(auditInputLive()&&/^(?:coverage|association|paragraphs|placement|finish)-(?:entered|returned)$/u.test(phase))stage.dataset.mountedCompletionAudit=JSON.stringify({page,ticket,phase});};
     delete stage.dataset.mountedCompletionAudit;
     await publishCurrentNativePageCompletion(j,page,{preview:true,cover,checkpoint,auditPhase});
     if(!live())return;uiPhase('ui-completion-audit-end');$('pdf-compare-note').textContent=previewPartial(j,page)+(stage.dataset.pageNote??'')+currentNativeCompletionNoteFor(j,page);

@@ -615,14 +615,14 @@ test('actual retained BODY-only committed witness survives distinct figure updat
  stage.dataset.imagesReady='false';stage.dataset.nativeBodyOnly='true';stage.dataset.updating='true';live=false;handler();assert.equal(stage.dataset.bodyPreviewFrameObservation,undefined);assert.equal(stage.dataset.previewFrameObservation,undefined);
 });
 test('actual mounted BODY and full direct completion audit do not block first browser paint; stale after first frame never publishes',async()=>{
- const {bindCommittedRenderFrame,committedRenderFrameCurrent,committedRenderFramePairCurrent}=await import('../src/current-render-generation.mjs');
+ const {bindCommittedRenderFrame,committedRenderFrameCurrent,committedRenderFramePairCurrent,committedRenderFramePairBound}=await import('../src/current-render-generation.mjs');
  const app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8'),lo=app.indexOf('function deferMountedNativeBodyCompletion('),hi=app.indexOf('const nativeUiPreviewPhases=',lo);
  assert.ok(lo>=0&&hi>lo);
  const callbacks=[],phases=[],job={doc:{}},stage={dataset:{page:'2',ready:'true',nativeBodyOnly:'true',imagesReady:'false',pageNote:'已核正文'}},before={},after={},note={textContent:''},select={value:'2'};let current=true,audits=0,currentReads=0;
  const generation={current:()=>{currentReads++;return current;}};for(const c of [before,after])bindCommittedRenderFrame(c,generation);
  const $=id=>({'pdf-compare-stage':stage,'pdf-compare-before':before,'pdf-compare-after':after,'pdf-compare-note':note,'pdf-compare-page':select}[id]);
  const {createMountedCompletionAuditQueue}=await import('../src/current-page-completion.mjs');const mountedCompletionAudits=createMountedCompletionAuditQueue();let idle=false;const mountedCompletionAuditIdle=()=>idle,drainMountedCompletionAudit=()=>mountedCompletionAudits.drain(idle);
- const bindings={$: $,current:job,compareJob:job,compareTicket:7,committedRenderFrameCurrent,committedRenderFramePairCurrent,mountedCompletionAudits,mountedCompletionAuditIdle,drainMountedCompletionAudit,requestAnimationFrame:cb=>callbacks.push(cb),publishCurrentNativePageCompletion:()=>audits++,previewPartial:()=>'',currentNativeCompletionNoteFor:()=>''};
+ const bindings={$: $,current:job,compareJob:job,compareTicket:7,committedRenderFrameCurrent,committedRenderFramePairCurrent,committedRenderFramePairBound,mountedCompletionAudits,mountedCompletionAuditIdle,drainMountedCompletionAudit,requestAnimationFrame:cb=>callbacks.push(cb),publishCurrentNativePageCompletion:()=>audits++,previewPartial:()=>'',currentNativeCompletionNoteFor:()=>''};
  const defer=new Function('pendingMountedBodyPaints',...Object.keys(bindings),app.slice(lo,hi)+'return deferMountedNativeBodyCompletion;')(new WeakMap(),...Object.values(bindings));
  currentReads=0;defer(job,2,null,7,generation,before,after,p=>phases.push(p));assert.equal(currentReads,1,"one exact current generation per mounted pair admission");assert.equal(audits,0);assert.equal(callbacks.length,1);
  callbacks.shift()();assert.equal(audits,0);assert.equal(callbacks.length,1);callbacks.shift()();assert.equal(audits,0);assert.deepEqual(phases,['ui-first-paint']);
@@ -684,9 +684,9 @@ test('selected passive audit yields at background priority with exact live fallb
  const {readFile}=await import('node:fs/promises'),source=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8');
  const start=source.indexOf('let last=performance.now();const checkpoint=(force=false)=>{'),end=source.indexOf('mountedCompletionAudits.retain(live,async()=>',start);assert.ok(start>=0&&end>start);
  const calls=[],fake={scheduler:{postTask:(f,options)=>{calls.push(options.priority);return Promise.resolve().then(f);}}};let valid=true;
- const run=new Function('globalThis','performance','live','setTimeout','mountedCompletionAuditIdle',source.slice(start,end)+'return checkpoint;')(fake,{now:()=>20},()=>valid,setTimeout,()=>true);
+ const run=new Function('globalThis','performance','auditInputLive','setTimeout','mountedCompletionAuditIdle',source.slice(start,end)+'return checkpoint;')(fake,{now:()=>20},()=>valid,setTimeout,()=>true);
  assert.equal(await run(true),true);assert.deepEqual(calls,['background']);const pending=run(true);valid=false;assert.equal(await pending,false);assert.equal(await run(true),false);
- const fallback=new Function('globalThis','performance','live','setTimeout','mountedCompletionAuditIdle',source.slice(start,end)+'return checkpoint;')({}, {now:()=>20},()=>true,setTimeout,()=>true);assert.equal(await fallback(true),true);
+ const fallback=new Function('globalThis','performance','auditInputLive','setTimeout','mountedCompletionAuditIdle',source.slice(start,end)+'return checkpoint;')({}, {now:()=>20},()=>true,setTimeout,()=>true);assert.equal(await fallback(true),true);
 });
 
 test('already committed body is painted once before current ready figures upgrade its ticket',async()=>{
