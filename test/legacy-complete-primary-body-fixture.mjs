@@ -38,7 +38,7 @@ export async function observeLegacyInitialReading(source,terms,context){
  assert.equal(out?.sourceOnlyCandidate,true);assert.equal(out.verifiedProcedure,false);assert.equal(out.positiveApprovedSense,approved.scope);
  assert.equal(out.review,approved.scope!=='exact-source-origin');assert.equal(out.text,approved.translation);assert.ok(!out.untranslated&&!out.issue);
  assert.ok(printedNumericInvariant(source,out.text).exact&&conditionScreen(source,out.text)&&exactBrandOrder(source,out.text));
- return {providerBoundary:0,sourceOnly:1};
+ return {providerBoundary:0,sourceOnly:1,draft:out,approved};
 }
 export async function verifyLegacyCompletePrimaryBodyFixture(root,{appSource,onlyDocuments=null}={}){
  const manifest=await readFile(path.join(root,'manifest.json'));assert.equal(H(manifest),'18712042fed9d8f5d6cf903f365b2892f6be934f14910747b55de0e0e0e498a5');
@@ -49,7 +49,7 @@ export async function verifyLegacyCompletePrimaryBodyFixture(root,{appSource,onl
  assert.ok(freshStart>=0&&freshEnd>freshStart);
  const bindings={guardDomainSenseDraft,publicTechnicalPhraseReading,commitPublicPrimaryBodyReadings,preserveInstruction:()=>false,proposeNativePaperSafetyLabel:()=>{throw Error('unexpected paint');},associationToken:null,focus:false,liveReader:()=>{}};
  const fresh=new (Object.getPrototypeOf(async function(){}).constructor)(...Object.keys(bindings),'evidence','drafts','j','$','canonicalMiraWipeReading','clearReviewedContextualNative','lines','texts','unresolved','hints','terms','i','let keptOriginal=0,review=false,caution=false,automaticPage=false,syntheticPublic=false,speculative=false;'+app.slice(freshStart,freshEnd));
- let complete=0,providerBoundary=0,oldMissing=0,localSourceOnly=0,negatives=0;
+ let complete=0,providerBoundary=0,oldMissing=0,localSourceOnly=0,negatives=0,supersededLegacyReading=0;
  const selectedCases=onlyDocuments===null?cases:cases.filter(([id])=>onlyDocuments.includes(id));
  assert.ok(selectedCases.length);const expected=selectedCases.reduce((n,[_id,rows])=>n+rows.length,0);if(onlyDocuments===null)assert.equal(expected,23);
  for(const [id,rows] of selectedCases){
@@ -71,10 +71,10 @@ export async function verifyLegacyCompletePrimaryBodyFixture(root,{appSource,onl
    const preparePage=new Function('preparePublicTechnicalPhrasePage','corrections','memoryScopeFor','fileCorrectionScope','scopeFor','activeGlossary','sourceConflictFor','findScopedCorrection','memoryPending','reviewedMemoryOverridePresent','activePrivateEntriesFor','nativeParagraphMemberEstablished','maintenanceRenderingContext','chamberScopeFor','documentMaintenanceFor',
     app.slice(helperStart,helperEnd)+'return publicTechnicalPageFor;')(preparePublicTechnicalPhrasePage,corrections,()=>profile,()=>profile+':exact',()=>scopeProfile,()=>'fixture-current-terms',source=>Boolean(catalogConflict(source,catalogue)??scopedLexicalConflict(source,resolved)),()=>null,false,reviewedMemoryOverridePresent,()=>active,nativeParagraphMemberEstablished,context,()=>null,documentMaintenanceFor);
    for(const p of new Set(rows.map(r=>r[0]))){
-    const selected=rows.filter(r=>r[0]===p),section=sections[p-1],raw=raws[p-1],ctx=context(doc,p-1,null,documentMaintenanceFor(),null,scope);
+    const selected=rows.filter(r=>r[0]===p),section=sections[p-1],raw=raws[p-1],ctx=context(doc,p-1,null,documentMaintenanceFor(),null,scope),observedByOrdinal=new Map();
     for(const [,index,sourceSHA,targetSHA] of selected){
      const unit=section.units[index];assert.equal(H(unit.orig),sourceSHA);
-     const observed=await observeLegacyInitialReading(unit.orig,terms,{...ctx,sourceOrdinal:index});providerBoundary+=observed.providerBoundary;oldMissing+=observed.providerBoundary;localSourceOnly+=observed.sourceOnly;
+     const observed=await observeLegacyInitialReading(unit.orig,terms,{...ctx,sourceOrdinal:index});providerBoundary+=observed.providerBoundary;oldMissing+=observed.providerBoundary;localSourceOnly+=observed.sourceOnly;observedByOrdinal.set(index,observed);
     }
     const token=await preparePublicReconstructedBodyReading({source:bytes,edition,pageCount:sections.length,raw,section,sections});tokens.set(p,token);
     const proof=doc.publicReconstructedBodyReadingAt(p);assert.ok(proof);
@@ -84,18 +84,34 @@ export async function verifyLegacyCompletePrimaryBodyFixture(root,{appSource,onl
      const legacy=proof.readings.find(r=>r.sourceSHA===sourceSHA);assert.ok(legacy);assert.equal(legacy.targetSHA,targetSHA);assert.equal(conditionScreen(legacyPrimaryConditionSource({edition,page:p,ordinal:index,source:section.units[index].orig,target:legacy.target})??section.units[index].orig,legacy.target),true);assert.equal(exactBrandOrder(section.units[index].orig,legacy.target),true);
      assert.equal(primary.find(g=>g.rows[0].index===index)?.rows[0].target,legacy.target);
     }
-    const technical=await preparePage(job,section,terms),drafts=[],readings=[];
-    for(const [,index,,targetSHA] of selected){
-     const unit=section.units[index],reading=publicTechnicalPhraseReading(technical,unit);assert.ok(reading?.primaryOnly&&reading.nativeOnly,id+" page "+p+" ordinal "+index+" current exact primary reading");assert.equal(reading.targetSHA,targetSHA);
-     readings.push({unit,reading});
+    const technical=await preparePage(job,section,terms),drafts=[],readings=[],activeSelected=[];
+    for(const [,index,sourceSHA,targetSHA] of selected){
+     const unit=section.units[index],reading=publicTechnicalPhraseReading(technical,unit),observed=observedByOrdinal.get(index);
+     const current=readPositiveApprovedSense(unit.orig,{edition,page:p,kind:'body'});
+     // The prior physical target remains independently verified above, but
+     // a different exact approved source-origin target must not be replaced
+     // by that historical native carrier. Require the actual current
+     // renderer's exact target, no provider, no old native/paint authority.
+     if(current?.status==='approved-sense'&&current.scope==='exact-source-origin'&&current.sourceSHA===sourceSHA&&current.targetSHA!==targetSHA){
+      assert.equal(observed.providerBoundary,0);assert.equal(observed.sourceOnly,1);
+      assert.equal(observed.approved?.scope,'exact-source-origin');assert.equal(observed.approved?.targetSHA,current.targetSHA);
+      assert.equal(H(observed.draft.text),current.targetSHA);assert.equal(observed.draft.text,current.translation);assert.equal(current.paintAuthority,false);assert.equal(current.saveAuthority,false);assert.equal(current.automaticStore,false);
+      assert.equal(reading,null,id+" page "+p+" ordinal "+index+" historical native target held");assert.equal(readPublicPrimaryBodyReading(unit),null);
+      let fallback=0;const actual=resolve(publicTechnicalPhraseReading,technical,unit,()=>false,()=>{fallback++;return observed.draft;});
+      assert.equal(fallback,1);assert.equal(actual,observed.draft);assert.equal(actual.verifiedProcedure,false);assert.equal(actual.sourceOnlyCandidate,true);
+      complete++;supersededLegacyReading++;negatives++;continue;
+     }
+     assert.ok(reading?.primaryOnly&&reading.nativeOnly,id+" page "+p+" ordinal "+index+" current exact primary reading");assert.equal(reading.targetSHA,targetSHA);
+     activeSelected.push([p,index,sourceSHA,targetSHA]);readings.push({unit,reading});
      drafts.push(resolve(publicTechnicalPhraseReading,technical,unit,()=>false,()=>{throw Error('must skip provider');}));
     }
+    if(!readings.length)continue;
     // A PDF source plan has no Office context: the real plan emits
     // officeCurrent:null. The extracted actual commit fragment still
     // retains its Office current guard, rather than omitting that line.
     const evidence=Object.freeze({officeCurrent:null});
     const texts=[],unresolved=[];await fresh(...Object.values(bindings),evidence,drafts,{},()=>({checked:false,dataset:{}}),canonicalMiraWipeReading,()=>{},[],texts,unresolved,[],terms,p-1);
-    assert.deepEqual(texts.map(H),selected.map(r=>r[3]));assert.deepEqual(unresolved,selected.map(()=>false));
+    assert.deepEqual(texts.map(H),activeSelected.map(r=>r[3]));assert.deepEqual(unresolved,activeSelected.map(()=>false));
     for(const {unit,reading} of readings){assert.ok(!unit.tr);assert.equal(readPublicPrimaryBodyReading(unit),reading);assert.equal(reading.paintAuthority,false);complete++;}
     const unit=readings[0].unit;
     const heldTexts=[],heldFlags=[];let officeChecks=0;
@@ -128,5 +144,5 @@ export async function verifyLegacyCompletePrimaryBodyFixture(root,{appSource,onl
    }
   }finally{await task.destroy();}
  }
- assert.equal(complete,expected);assert.equal(oldMissing+localSourceOnly,expected);assert.equal(providerBoundary,oldMissing);return {complete,oldMissing,localSourceOnly,providerBoundary,negatives,paintAuthority:false,automaticStore:false};
+ assert.equal(complete,expected);assert.equal(oldMissing+localSourceOnly,expected);assert.equal(providerBoundary,oldMissing);return {complete,oldMissing,localSourceOnly,providerBoundary,supersededLegacyReading,negatives,paintAuthority:false,automaticStore:false};
 }
