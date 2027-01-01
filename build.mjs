@@ -180,11 +180,12 @@ const entryStart=layout.indexOf('export async function openLayout(file,progress,
 if(entryStart<=b||entryEnd<=entryStart)throw Error('文件來源身分指紋範圍不符');
 const exactNaerApproved=await readFile('src/naer-approved-maintenance-evidence.json','utf8');
 const positiveApprovedIndex=await readFile('src/positive-approved-semantic-reference-index.json','utf8');
+const retiredSemanticFrameCustodySHA=createHash('sha256').update(await readFile('scripts/retired-semantic-frame-custody.mjs')).update(await readFile('src/current-qualified-semantic-revision-custody.json')).digest('hex');
 const positiveApproved=JSON.parse(positiveApprovedIndex),approvedAssociationBytes=await readFile('src/reviewed-accepted-page-associations.json');
 if(positiveApproved.associationFileSHA!==createHash('sha256').update(approvedAssociationBytes).digest('hex'))throw Error('Positive approved semantic source pack mismatch');
 const canonicalFragmentDecoderSHA=createHash('sha256').update(await readFile('node_modules/pdfjs-dist/image_decoders/pdf.image_decoders.mjs')).digest('hex');
 const recipe=createHash('sha256').update(JSON.stringify(['paperflow-cache-policy-v2',lite,codec.length,...(mozilla?[mozillaPins]:[]),
- lock,ocrAssets,nativeSerif,semanticFiles,canonicalFragmentDecoderSHA,portions,positiveApprovedIndex,publicTechnicalPack,publicReconstructedBodyPack,reviewedCompleteNativePack,contextualBackfillPack,nativeFilenameFooterPack,reviewedLegacyProductRolePack,historicalDraftCatalogueSHA,exactNaerApproved,layout.slice(officeStart,officePreview),layout.slice(presentationStart,presentationPreview),layout.slice(nativeStart,b),layout.slice(entryStart,entryEnd),JSON.parse(await readFile('package-lock.json','utf8')).packages['node_modules/pdfjs-dist'].version])).digest('hex');
+ lock,ocrAssets,nativeSerif,semanticFiles,canonicalFragmentDecoderSHA,portions,positiveApprovedIndex,retiredSemanticFrameCustodySHA,publicTechnicalPack,publicReconstructedBodyPack,reviewedCompleteNativePack,contextualBackfillPack,nativeFilenameFooterPack,reviewedLegacyProductRolePack,historicalDraftCatalogueSHA,exactNaerApproved,layout.slice(officeStart,officePreview),layout.slice(presentationStart,presentationPreview),layout.slice(nativeStart,b),layout.slice(entryStart,entryEnd),JSON.parse(await readFile('package-lock.json','utf8')).packages['node_modules/pdfjs-dist'].version])).digest('hex');
 const auditedLegacyRecipe=mozilla?createHash('sha256').update('mozilla-candidate-no-legacy-migration').digest('hex'):'65de91de3839b62286b6d6a82ed22a72fbd465e458588b619cfc15ed3914d4f5'; // Freezes the specifically audited full v2 migration scope.
 shell=shell.replace('@@REPEAT_BUILD@@',recipe).replace('@@REPEAT_LEGACY@@',auditedLegacyRecipe);
 const htmlFrameTransport=!lite?createCoreFrameHtmlTransport():null;

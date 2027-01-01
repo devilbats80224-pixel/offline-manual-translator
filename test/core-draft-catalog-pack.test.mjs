@@ -8,6 +8,7 @@ test('all actual full-product draft catalogues have lossless compact transport a
 // model, browser rendering, original downloads or GPU are involved.
 import {readSourcePreviewShards} from '../scripts/source-preview-shards.mjs';
 import {coreDraftCataloguePlugin,bindCoreDraftRecipe} from '../scripts/core-draft-catalog-pack.mjs';
+import {isAuditOnlyRetiredSemanticFrame} from '../scripts/retired-semantic-frame-custody.mjs';
 import {createCoreFrameHtmlTransport} from '../scripts/core-frame-html-transport.mjs';
 import {readEarlyBundledDraft} from '../src/reviewed-results-pack.mjs';
 import {verifiedPackagerSerifIdentity} from './packager-serif-identity-fixture.mjs';
@@ -43,7 +44,7 @@ test('formal actual recipe reuses all 51 exact retained reading editions without
  runInNewContext('globalThis.structuredClone=value=>JSON.parse(JSON.stringify(hostStructuredClone(value)));Object.defineProperty(Uint8Array,"fromBase64",{value:undefined,configurable:true});\n'+bundled.outputFiles[0].text,context);
  const initial=lengths.slice();
  const {p,f,read}=context.exact;assert.equal(typeof f,'function');
- const boundFrames=frames.map(r=>({...r,recipe:buildRecipe})),shards=new Map();for(const f of boundFrames){const rows=shards.get(f.edition)??[];rows.push(f);shards.set(f.edition,rows);}
+ const activeFrames=frames.filter(r=>!isAuditOnlyRetiredSemanticFrame(r,packs.find(p=>p.rawSHA===r.edition)));assert.equal(frames.length-activeFrames.length,1);const boundFrames=activeFrames.map(r=>({...r,recipe:buildRecipe})),shards=new Map();for(const f of boundFrames){const rows=shards.get(f.edition)??[];rows.push(f);shards.set(f.edition,rows);}
  const encodedByEdition=new Map([...tags].map(([e,text])=>[e,text.length]));
  assert.equal(queries.length,0,'no frame edition is read at module bootstrap');
  assert.equal(read({sha:'0'.repeat(64),bytes:123,recipe:buildRecipe}),null);assert.deepEqual(lengths,initial,'unrecognised document must not decode any preview catalogue');assert.equal(queries.length,0);
@@ -71,7 +72,7 @@ test('formal actual recipe reuses all 51 exact retained reading editions without
   assert.ok(value,p0.id+' current formal reading');assert.equal(value.automaticStore,false);assert.equal(value.paintAuthority,false);pages+=value.body.length;
   assert.equal(readEarlyBundledDraft({sha:p0.rawSHA,bytes:p0.rawBytes+1,recipe:buildRecipe,packs:[bound],frames:localFrames}),null);
  }
- const first=f();assert.equal(f(),first,'diagnostic all-order array identity must be stable');assert.equal(first.length,frames.length);for(let i=0;i<frames.length;i++)assert.deepEqual([first[i].edition,first[i].schema,first[i].page,first[i].beforeSHA,first[i].afterSHA],[frames[i].edition,frames[i].schema,frames[i].page,frames[i].beforeSHA,frames[i].afterSHA]);
+ const first=f();assert.equal(f(),first,'diagnostic all-order array identity must be stable');assert.equal(first.length,activeFrames.length);for(let i=0;i<activeFrames.length;i++)assert.deepEqual([first[i].edition,first[i].schema,first[i].page,first[i].beforeSHA,first[i].afterSHA],[activeFrames[i].edition,activeFrames[i].schema,activeFrames[i].page,activeFrames[i].beforeSHA,activeFrames[i].afterSHA]);
  assert.equal(pages,384);assert.equal(new Set(queries).size,51);assert.equal(queries.length,51,'one actual selected edition read each');for(const n of new Set(encodedByEdition.values()))assert.equal(lengths.filter(v=>v===n).length,initial.filter(v=>v===n).length+[...encodedByEdition.values()].filter(v=>v===n).length);
  const rejects=mutate=>{const p=[structuredClone(packs[0]),...packs.slice(1)],f=[{...frames[0]},...frames.slice(1)];mutate(p,f);assert.throws(()=>bindCoreDraftRecipe({packs:p,frames:f,manifest,recipe:buildRecipe}));};
  rejects(p=>p[0].rawBytes++);rejects(p=>p[0].paintAuthority=true);rejects(p=>p[0].body[0].lines[0]+=' changed');rejects(p=>p[0].nativeSkeleton[0].units[0].boxes[0].x++);rejects((p,f)=>f[0].afterSHA='0'.repeat(64));rejects((p,f)=>f[0].saveAuthority=true);
