@@ -288,6 +288,14 @@ export async function verifyReviewedPairAppPublicFixture(root,{occurrenceOnly=fa
      assert.equal(proveCurrentClosedLabelAlias(r,{...doc,fileDigest:'f'.repeat(64)},u,receipt.contextSHA),null);
      assert.equal(proveCurrentClosedLabelAlias(r,doc,u,'0'.repeat(64)),null);
     }
+    if(r.edition==='5b3e3c74885d505247a36a98916158e555458e61ebc71aae0d40313e8023fbe7'&&r.page===1&&r.ordinal===15&&r.role==='document-section-heading'){
+     const {proveCurrentClosedLabelAlias}=await import('../src/reviewed-current-closed-label-alias.mjs');
+     assert.equal(u.orig,'DEFINITIONS');assert.equal(receipt.text,'名詞定義');assert.notEqual(receipt.contextSHA,r.contextSHA);
+     const proof=proveCurrentClosedLabelAlias(r,doc,u,receipt.contextSHA);assert.ok(proof?.current());assert.equal(proof.automaticStore,false);
+     assert.equal(proveCurrentClosedLabelAlias({...r,role:'complete-native-prose'},doc,u,receipt.contextSHA),null);
+     assert.equal(proveCurrentClosedLabelAlias(r,{...doc,fileDigest:'f'.repeat(64)},u,receipt.contextSHA),null);
+     assert.equal(proveCurrentClosedLabelAlias(r,doc,u,'0'.repeat(64)),null);
+    }
     if(r.edition.startsWith('6b257c08507a149d')&&r.page===3&&r.ordinal===11&&r.state==='approved-complete'){
      assert.equal(receipt.contextSHA,r.contextSHA);assert.equal(H(receipt.text),r.targetSHA);assert.ok(receipt.current());
      const {readNativeSeedLegacyOwnerMap}=await import('../src/native-page-text.mjs');const {contextualPageDigest}=await import('../src/private-contextual-reviewed-batch.mjs');const {approvedCompletePageSHA}=await import('../src/reviewed-pair-approved-complete-pins.mjs');

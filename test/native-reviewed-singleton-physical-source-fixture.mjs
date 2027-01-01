@@ -77,7 +77,7 @@ export async function verifyReviewedSingletonPhysicalSourceFixture(root){
      const oldTarget=readPublicReconstructedBodyReading(oldToken).readings.find(r=>r.reviewedCompleteNativeGroup&&r.source===oldGroup.source).target;assert.equal(H(oldTarget).slice(0,8),e.target);
      assert.equal(await prepareNativeParagraphPhysicalSource({source,sourceSha,doc:oldDoc,group:oldGroup,open,OPS}),null);assert.ok(legacy.current());held++;continue;
     }
-    assert.ok(group);
+    assert.ok(group,'actual reviewed singleton source '+id+':'+e.page+':'+e.index+' is missing');
     const target=readPublicReconstructedBodyReading(token).readings.find(r=>r.reviewedCompleteNativeGroup&&r.source===group.source).target;assert.equal(H(target).slice(0,8),e.target);
     const args={source,sourceSha,doc,group,open,OPS},plan=await prepareNativeParagraphPhysicalSource(args);
     if(e.held){assert.equal(plan,null);held++;continue;}
