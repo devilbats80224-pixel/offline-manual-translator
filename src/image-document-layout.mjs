@@ -88,16 +88,68 @@ const rect=(b,w,h)=>{if(!b||![b.x0,b.y0,b.x1,b.y1].every(Number.isFinite))return
 const overlaps=(a,b)=>a[0]<b[2]&&a[2]>b[0]&&a[1]<b[3]&&a[3]>b[1];
 const escapeText=s=>String(s).replace(/[&<>"']/gu,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const sourceUri=(bytes,media)=>{const s=bytes.toBase64?bytes.toBase64():(()=>{let chunks=[];for(let i=0;i<bytes.length;i+=32768)chunks.push(String.fromCharCode(...bytes.subarray(i,i+32768)));return btoa(chunks.join(''));})();return 'data:'+media+';base64,'+s;};
+// Tesseract's line envelope can include neighboring artwork, even when
+// its individually recognized word owner is precise. Narrow only a fully
+// identified line roster: exact reading order, all words within the line,
+// no omitted or competing word. An incomplete roster is reading-only.
+const normalizedWords=s=>s.normalize('NFC').trim().replace(/\s+/gu,' ');
+export function completeImageOcrWordOwner(text,lineBox,words,width,height){
+ if(!Array.isArray(words)||!words.length)return null;
+ const roster=words.map(w=>({text:typeof w?.text==='string'?w.text.trim():'',box:rect(w?.bbox,width,height)}));
+ if(roster.some(r=>!r.text||!r.box||r.box.some((v,k)=>k<2?v<lineBox[k]:v>lineBox[k]))||normalizedWords(roster.map(r=>r.text).join(' '))!==normalizedWords(text))return null;
+ const boxes=roster.map(r=>r.box);let priorRight=-1;for(const q of boxes){if(q[0]<priorRight)return null;priorRight=q[2];}
+ const hull=boxes.reduce((a,b)=>[Math.min(a[0],b[0]),Math.min(a[1],b[1]),Math.max(a[2],b[2]),Math.max(a[3],b[3])]);return {box:hull,wordBoxes:boxes};
+}
 function recognizeRows(frame,raw){
  const rows=[],held=[];
  for(const original of raw??[]){
   const text=typeof original?.text==='string'?original.text.trim():'';if(!text)continue;
-  const box=rect(original.bbox,frame.width,frame.height);if(!box){held.push(text);continue;}
-  const words=(original.words??[]).map(v=>rect(v?.bbox,frame.width,frame.height));const wordBoxes=words.every(Boolean)?words:[],confidence=typeof original.confidence==='number'&&Number.isFinite(original.confidence)?original.confidence:null;
+  const lineBox=rect(original.bbox,frame.width,frame.height);if(!lineBox){held.push(text);continue;}
+  const wordOwner=completeImageOcrWordOwner(text,lineBox,original.words,frame.width,frame.height),box=wordOwner?.box??lineBox,wordBoxes=wordOwner?.wordBoxes??[],ownerHeld=Array.isArray(original.words)&&original.words.length>0&&!wordOwner,confidence=typeof original.confidence==='number'&&Number.isFinite(original.confidence)?original.confidence:null;
   const unit={orig:text,text,tr:null,reviewed:!/[A-Za-z]/u.test(text),put(value){this.reviewed=typeof value==='string';this.tr=typeof value==='string'&&value!==text?value:null;}};
-  rows.push({unit,source:text,box,wordBoxes,confidence});
+  rows.push({unit,source:text,box,lineBox,wordBoxes,ownerHeld,confidence});
  }
  return {rows,held};
+}
+// A tight OCR word may exclude the measured soft antialias fringe.
+// Admit only a flat, same-pigment continuation from the authenticated
+// word edge, monotonically fading into actual blank source. A dark new
+// branch, disconnected mark, foreign owner or unknown backdrop is held.
+// This is source geometry refinement; the existing exact mask still owns
+// every pixel before the translated target can be painted.
+export function expandFlatImageWordFringe({pixels,width,height,lineBox,words,foreign=[]}={}){
+ try{
+  if(!(pixels instanceof Uint8ClampedArray)||pixels.length!==width*height*4||!Array.isArray(words)||!words.length)return null;
+  const valid=q=>Array.isArray(q)&&q.length===4&&q.every(Number.isSafeInteger)&&q[0]>=0&&q[1]>=0&&q[2]<=width&&q[3]<=height&&q[0]<q[2]&&q[1]<q[3];
+  if(!valid(lineBox)||!words.every(valid)||!foreign.every(valid))return null;
+  const inside=(q,x,y)=>x>=q[0]&&x<q[2]&&y>=q[1]&&y<q[3],index=(x,y)=>(y*width+x)*4,tile=(x,y)=>pixels.subarray(index(x,y),index(x,y)+4),same=(a,b)=>a.every((v,i)=>v===b[i]);
+  const all=[];
+  for(const [wi,word] of words.entries()){
+   const [l,t,r,b]=word;if(l<1||t<1||r>=width||b>=height)return null;
+   const bg=tile(l-1,t-1);
+   if(bg[3]!==255||[[r,t-1],[l-1,b],[r,b]].some(([x,y])=>!same(bg,tile(x,y))))return null;
+   let ink=null,core=0;const delta=p=>Math.max(Math.abs(p[0]-bg[0]),Math.abs(p[1]-bg[1]),Math.abs(p[2]-bg[2]));
+   for(let y=t;y<b;y++)for(let x=l;x<r;x++){const p=tile(x,y),d=delta(p);if(d>core){ink=p;core=d;}}
+   if(!ink||core<=0)return null;const channel=[0,1,2].find(i=>Math.abs(ink[i]-bg[i])===core);
+   const support=p=>{if(p[3]!==255)return false;const ratio=(p[channel]-bg[channel])/(ink[channel]-bg[channel]);return ratio>=0&&ratio<=1&&[0,1,2].every(k=>Math.abs(p[k]-(bg[k]+ratio*(ink[k]-bg[k])))<=1);};
+   const added=new Set(),next=word.slice(),blockers=[...foreign,...words.filter((_,i)=>i!==wi)],block=(x,y)=>blockers.some(q=>inside(q,x,y));
+   const ray=(x,y,dx,dy)=>{
+    let p=tile(x,y),previous=delta(p),step=0;if(!previous)return true;
+    if(!support(p))return false;
+    for(;;){x+=dx;y+=dy;if(x<0||x>=width||y<0||y>=height)return false;p=tile(x,y);if(same(p,bg))return true;
+     const d=delta(p);if(!inside(lineBox,x,y)||block(x,y)||!support(p)||d>=core||d>previous||step===0&&d>=previous)return false;
+     added.add(y*width+x);next[0]=Math.min(next[0],x);next[1]=Math.min(next[1],y);next[2]=Math.max(next[2],x+1);next[3]=Math.max(next[3],y+1);previous=d;step++;
+    }
+   };
+   for(let y=t;y<b;y++)if(!ray(l,y,-1,0)||!ray(r-1,y,1,0))return null;
+   for(let x=l;x<r;x++)if(!ray(x,t,0,-1)||!ray(x,b-1,0,1))return null;
+   // No detached mark inside the expanded envelope may become an owner.
+   for(let y=next[1];y<next[3];y++)for(let x=next[0];x<next[2];x++)if(!inside(word,x,y)&&!same(tile(x,y),bg)&&!added.has(y*width+x))return null;
+   all.push(next);
+  }
+  if(all.every((q,i)=>q.every((v,k)=>v===words[i][k]))||all.some((q,i)=>all.slice(0,i).some(r=>overlaps(q,r))))return null;
+  return {words:all,box:all.reduce((a,b)=>[Math.min(a[0],b[0]),Math.min(a[1],b[1]),Math.max(a[2],b[2]),Math.max(a[3],b[3])])};
+ }catch{return null;}
 }
 function imageTargetStamp(record){
  if(!record.rows.every(r=>r.unit?.orig===r.source&&r.unit.text===r.source))return null;
@@ -112,10 +164,15 @@ function imageTarget(frame,record,makeCanvas){
   if(typeof text!=='string'||!text)continue;
   // An OCR line with contradictory/partial semantics cannot be painted as
   // a final source claim. Exact target reading remains available below.
-  if(!/\p{Script=Han}/u.test(text)||!printedNumericInvariant(unit.orig,text).exact||translationIssues(unit.orig,text,true).length||record.rows.some((other,j)=>i!==j&&overlaps(box,other.box))){notes.push(i);continue;}
-  const [l,t,right,bottom]=box,frameBox=[Math.max(0,l-1),Math.max(0,t-1),Math.min(frame.width,right+1),Math.min(frame.height,bottom+1)];
-  if(record.rows.some((other,j)=>i!==j&&overlaps(frameBox,other.box))){notes.push(i);continue;}
-  const mask=proveOwnedTightGraphicMask({pixels:source.data,width:frame.width,height:frame.height,frame:frameBox,source:box,words:wordBoxes});
+  if(r.ownerHeld||!/\p{Script=Han}/u.test(text)||!printedNumericInvariant(unit.orig,text).exact||translationIssues(unit.orig,text,true).length||record.rows.some((other,j)=>i!==j&&overlaps(box,other.box))){notes.push(i);continue;}
+  const foreign=record.rows.filter((_,j)=>j!==i).map(o=>o.box),frameFor=([l,t,right,bottom])=>[Math.max(0,l-1),Math.max(0,t-1),Math.min(frame.width,right+1),Math.min(frame.height,bottom+1)];
+  let frameBox=frameFor(box),mask=null;
+  const prove=(scope,words)=>{if(foreign.some(q=>overlaps(frameBox,q)))return null;return proveOwnedTightGraphicMask({pixels:source.data,width:frame.width,height:frame.height,frame:frameBox,source:scope,words});};
+  mask=prove(box,wordBoxes);
+  if(!mask&&wordBoxes.length&&!foreign.some(q=>overlaps(frameBox,q))){
+   const refined=expandFlatImageWordFringe({pixels:source.data,width:frame.width,height:frame.height,lineBox:r.lineBox,words:wordBoxes,foreign});
+   if(refined){frameBox=frameFor(refined.box);mask=prove(refined.box,refined.words);}
+  }
   const painted=mask&&composeOwnedTightGraphicTarget({host:mask,translation:text,createCanvas:makeCanvas,current:()=>unit.tr===text});
   const verified=painted&&readOwnedTightGraphicComposition(painted);
   if(!verified||verified.w!==frameBox[2]-frameBox[0]||verified.h!==frameBox[3]-frameBox[1]){notes.push(i);continue;}

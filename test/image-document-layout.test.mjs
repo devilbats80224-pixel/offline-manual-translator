@@ -11,7 +11,7 @@ globalThis.document={createElement:node};
 const decodeBitmap=async blob=>loadImage(Buffer.from(await blob.arrayBuffer()));
 function image(){const c=make(180,70),g=c.getContext('2d');g.fillStyle='white';g.fillRect(0,0,180,70);g.font='28px Arial';g.fillStyle='black';g.fillText('Use',22,43);return c;}
 const png=image().toBuffer('image/png');
-const fakeRows=[{text:'Use',confidence:99,bbox:{x0:17,y0:10,x1:80,y1:46},words:[{bbox:{x0:17,y0:10,x1:80,y1:46}}]}];
+const fakeRows=[{text:'Use',confidence:99,bbox:{x0:17,y0:10,x1:80,y1:46},words:[{text:'Use',bbox:{x0:17,y0:10,x1:80,y1:46}}]}];
 test('local decoded PNG source remains exact and only OCR once; actual target preview and draft preserve original bytes',async()=>{
  let recognized=0,closed=0,decoded=0;
  const d=await imageDocumentLayout(png,'png',{allowOcr:true,makeCanvas:make,decode:async blob=>{decoded++;return decodeLocalImageFrames(blob,{makeCanvas:make,Decoder:null,bitmap:decodeBitmap});},encodeNative:async(c,type)=>new Blob([c.toBuffer(type)],{type}),openRecognizer:async()=>({async recognize(c){recognized++;assert.equal(c.width,180);return fakeRows;},async close(){closed++;}})});
@@ -68,7 +68,7 @@ test('same-type JPEG output cannot silently substitute PNG even when input is JP
 test('same-format JPEG high-quality re-encode reopens from the cached preview without an impossible pixel gate',async()=>{
  const src=make(224,80),g=src.getContext('2d');g.fillStyle='white';g.fillRect(0,0,224,80);g.fillStyle='black';
  const pattern=['11111','10000','10000','11111','00001','00001','11111'];for(let y=0;y<pattern.length;y++)for(let x=0;x<5;x++)if(pattern[y][x]==='1')g.fillRect(8+x*8,8+y*8,8,8);
- const bytes=src.toBuffer('image/jpeg',100),row={text:'Stop',confidence:99,bbox:{x0:7,y0:7,x1:52,y1:68},words:[{bbox:{x0:7,y0:7,x1:52,y1:68}}]};
+ const bytes=src.toBuffer('image/jpeg',100),row={text:'Stop',confidence:99,bbox:{x0:7,y0:7,x1:52,y1:68},words:[{text:'Stop',bbox:{x0:7,y0:7,x1:52,y1:68}}]};
  let calls=0;const d=await imageDocumentLayout(bytes,'jpeg',{allowOcr:true,makeCanvas:make,decode:blob=>decodeLocalImageFrames(blob,{makeCanvas:make,Decoder:null,bitmap:decodeBitmap}),openRecognizer:async()=>({recognize:async()=>{calls++;return [row];},close:async()=>{}}),encodeNative:async(c,type)=>new Blob([c.toBuffer(type,100)],{type})});
  d.sections[0].units[0].put('停止');const before=node('before'),after=node('after'),p=d.renderOfficeComparison({before,after});
  assert.equal(p.translatedVisible,1);const saved=await d.export();assert.equal(saved.blob.type,'image/jpeg');assert.equal(saved.imagePreviewReused,true);assert.equal(calls,1);assert.ok(saved.imagePixelsExact||saved.imageCodecNotice);
@@ -93,4 +93,24 @@ test('Save cannot prepare a new image target: exact committed preview is require
  const output=await d.export();assert.equal(lastEncoderCanvas,cached);assert.equal(output.imagePreviewReused,true);assert.equal(canvases,before+1,'only independent encoded-image reopen allocates a canvas; no target painting');assert.equal(ocr,1);
  unit.put('採用');assert.equal(d.imagePreviewCurrent(),false);before=canvases;await assert.rejects(d.export(),/尚未建立/);assert.equal(canvases,before);assert.equal(encodes,1);
  d.prepareImagePreviewPage(0);assert.equal(d.imagePreviewCurrent(),true);unit.orig='changed source';before=canvases;assert.equal(d.imagePreviewCurrent(),false);await assert.rejects(d.export(),/尚未建立/);assert.equal(canvases,before);assert.equal(ocr,1);
+});
+
+test('actual packaged PNG OCR word roster narrows its inflated line envelope without erasing the unrelated blue artwork',async()=>{
+ const {readFile}=await import('node:fs/promises'),{createHash}=await import('node:crypto'),{completeImageOcrWordOwner,expandFlatImageWordFringe}=await import('../src/image-document-layout.mjs'),{proveOwnedTightGraphicMask}=await import('../src/ocr-flat-label-layout.mjs');
+ const evidence=JSON.parse(await readFile(new URL('./image-wafer-ocr-synthetic-source.json',import.meta.url))),bytes=await readFile(new URL('./image-wafer-ocr-synthetic.png',import.meta.url));assert.equal(createHash('sha256').update(bytes).digest('hex'),evidence.sourcePngSHA);assert.equal(evidence.actualOcr,1);assert.equal(evidence.actualBeforeTranslatedVisible,0);
+ const line={...evidence.line,words:evidence.wordBoxes},owner=completeImageOcrWordOwner(line.text,[16,56,632,232],line.words,640,240);assert.deepEqual(owner.box,[16,56,496,184]);
+ const raw=await decodeLocalImageFrames(new Blob([bytes],{type:'image/png'}),{makeCanvas:make,Decoder:null,bitmap:decodeBitmap}),c=raw.frames[0],g=c.getContext('2d'),original=g.getImageData(0,0,640,240).data;let reason;
+ const old=proveOwnedTightGraphicMask({pixels:original,width:640,height:240,frame:[15,55,633,233],source:[16,56,632,232],words:owner.wordBoxes,note:v=>reason=v});assert.equal(old,null);assert.equal(reason,'foreign-ink','retained actual source correctly held coarse area containing artwork');
+ let ocr=0;const d=await imageDocumentLayout(bytes,'png',{allowOcr:true,makeCanvas:make,decode:blob=>decodeLocalImageFrames(blob,{makeCanvas:make,Decoder:null,bitmap:decodeBitmap}),openRecognizer:async()=>({recognize:async()=>{ocr++;return [line];},close:async()=>{}})});
+ const u=d.sections[0].units[0];assert.equal(u.text,'Wafer');u.put('晶圓');d.prepareImagePreviewPage(0);
+ const before=node('source'),after=node('translated'),result=d.renderOfficeComparison({before,after});assert.equal(result.translatedVisible,1,'complete exact word owner supplies actual target placement');assert.equal(ocr,1);
+ const actual=after.children[0].children[1].getContext('2d').getImageData(0,0,640,240).data;
+ const refined=expandFlatImageWordFringe({pixels:original,width:640,height:240,lineBox:[16,56,632,232],words:owner.wordBoxes});assert.deepEqual(refined.box,[16,56,504,184]);
+ const foreign=original.slice(),strong=(88*640+504)*4;foreign.set([0,0,0,255],strong);
+ assert.equal(expandFlatImageWordFringe({pixels:foreign,width:640,height:240,lineBox:[16,56,632,232],words:owner.wordBoxes}),null,'connected dark foreign mark not a soft glyph fringe');
+ const detached=original.slice();detached.set([100,100,100,255],(180*640+500)*4);assert.equal(expandFlatImageWordFringe({pixels:detached,width:640,height:240,lineBox:[16,56,632,232],words:owner.wordBoxes}),null,'unconnected mark inside expanded envelope stays foreign');
+ let painted=0;for(let y=0;y<240;y++)for(let x=0;x<640;x++){const i=(y*640+x)*4;if([0,1,2,3].some(k=>actual[i+k]!==original[i+k])){painted++;assert.ok(x>=refined.box[0]-1&&x<refined.box[2]+1&&y>=refined.box[1]-1&&y<refined.box[3]+1,'target must not change independently unowned artwork');}}
+ assert.ok(painted>0);assert.deepEqual([...actual.subarray((210*640+608)*4,(210*640+608)*4+4)],[...original.subarray((210*640+608)*4,(210*640+608)*4+4)]);
+ for(const bad of [[{...line.words[0],text:'Wa'}],[{...line.words[0],bbox:{x0:10,y0:50,x1:496,y1:184}}],[...line.words,{text:'extra',bbox:{x0:600,y0:200,x1:632,y1:232}}]])assert.equal(completeImageOcrWordOwner(line.text,[16,56,632,232],bad,640,240),null);
+ const incomplete=await imageDocumentLayout(bytes,'png',{allowOcr:true,makeCanvas:make,decode:blob=>decodeLocalImageFrames(blob,{makeCanvas:make,Decoder:null,bitmap:decodeBitmap}),openRecognizer:async()=>({recognize:async()=>[{...line,words:[{...line.words[0],text:'Wa'}]}],close:async()=>{}})});incomplete.sections[0].units[0].put('晶圓');assert.equal(incomplete.renderOfficeComparison({before:node('s'),after:node('t')}).translatedVisible,0,'partial word roster must not authorize erasure');
 });
