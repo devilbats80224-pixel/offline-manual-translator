@@ -1,8 +1,9 @@
 import test from 'node:test';import assert from 'node:assert/strict';import {readFile} from 'node:fs/promises';import {MessageChannel} from 'node:worker_threads';import {compileSourceExtraction} from './source-extraction-closure.mjs';import {captureOrdinaryVisualQueueGeneration,committedRenderFrameCurrent,committedRenderFrameGeneration,bindCommittedRenderFrame} from '../src/current-render-generation.mjs';import {capturePdfPageRenderGeneration} from '../src/pdf-preview-scope.mjs';
 const sourceURL=new URL('../src/app.mjs',import.meta.url),source=await readFile(sourceURL,'utf8');
-const a=source.indexOf('async function mountOrdinaryVisualCompletionFrame('),b=source.indexOf('\nfunction refreshPdfPreviewProgress',a),c=source.indexOf(' const render=()=>{',source.indexOf('// This receiver is enabled only')),d=source.indexOf('\n new MutationObserver(render)',c);assert.ok(a>=0&&b>a&&c>b&&d>c);
-const compile=await compileSourceExtraction({sourceURL,source,body:source.slice(a,b)+'\n'+source.slice(c,d),mockImports:['promotePdfPreview'],prelude:`
+const a=source.indexOf('function currentOrdinaryCapturedMountInput('),b=source.indexOf('\nfunction refreshPdfPreviewProgress',a),c=source.indexOf(' const render=()=>{',source.indexOf('// This receiver is enabled only')),d=source.indexOf('\n new MutationObserver(render)',c);assert.ok(a>=0&&b>a&&c>b&&d>c);
+const compile=await compileSourceExtraction({sourceURL,source,body:source.slice(source.indexOf('const hasSourceReviewedRaster='),source.indexOf('const previewReadyCount='))+'\n'+source.slice(a,b)+'\n'+source.slice(c,d),mockImports:['promotePdfPreview'],prelude:`
  const {ordinaryVisualCompletionStates,document,$,createImageBitmap,coverageRevision,setButtons,recordWarm,send,port,stage,select,compareJob}=ctx;
+ const fullSopOffline=false,corrections=[];
  let wanted=2,lastSent=null,compareTicket=0,batchSettled=true,contextualNonce=null,warmRevision='test';
  const renderComparisonPage=async()=>{const ticket=++compareTicket,page=Number(select.value);if(ticket>3)return false;const ok=await mountOrdinaryVisualCompletionFrame(compareJob,page,stage,()=>ticket===compareTicket&&ctx.active(),{explicitSelection:true});if(ok)render();return ok;};
 `,suffix:`return {render,renderComparisonPage,choose(page,dispatch=true){wanted=page;lastSent=null;if(dispatch)render();},ticket(){return compareTicket;}};`});

@@ -10,15 +10,16 @@ test('native worker excludes the host graphic producer and its source-only data,
  const exact=runInNewContext(recipe.slice(wf,wl)+'\n nativeWorkerFiles;');
  const options={entryPoints:['src/pdf-native-worker.mjs'],bundle:true,write:false,minify:true,format:'iife',platform:'browser',metafile:true,loader:{'.wasm':'binary'},define:{__NATIVE_PDF_WORKER_VERSION__:'"test"',__NATIVE_PDF_OPAQUE_REVIEW__:'true','import.meta.url':'location.href'},target:'chrome138',legalComments:'inline'};
  const old=await build(options),current=await build({...options,plugins:[nativeWorkerHostGraphicFence()]});
- const host='src/fresh-reviewed-graphic-source.mjs',catalogues=['src/current-photo-source-reading-a1.json','src/current-photo-source-reading-a1-second.json','src/current-photo-source-reading-a1-third.json'];
- assert.ok(Object.hasOwn(old.metafile.inputs,host));assert.equal(Object.hasOwn(current.metafile.inputs,host),false);
+ const host='src/fresh-reviewed-graphic-source.mjs',catalogues=['src/current-photo-source-reading-a1.json','src/current-photo-source-reading-a1-second.json','src/current-photo-source-reading-a1-third.json','src/public-local-direct-image-labels.json','src/public-reviewed-ui-text-backing.json','src/public-reviewed-ui-legend-layout.json'];
+ assert.ok(Object.hasOwn(old.metafile.inputs,host));assert.equal(Object.hasOwn(current.metafile.inputs,host),false);assert.ok(Object.hasOwn(old.metafile.inputs,'src/ordinary-reviewed-ui-source-visual.mjs'));assert.equal(Object.hasOwn(current.metafile.inputs,'src/ordinary-reviewed-ui-source-visual.mjs'),false);
  for(const f of catalogues){assert.ok(Object.hasOwn(old.metafile.inputs,f));assert.equal(Object.hasOwn(current.metafile.inputs,f),false);}
  assert.ok(old.outputFiles[0].contents.length>current.outputFiles[0].contents.length);
  assert.deepEqual(Object.keys(current.metafile.inputs).filter(f=>f.startsWith('src/')&&!exact.includes(f)),[]);
- assert.deepEqual(Object.keys(unavailable).sort(),['readFreshReviewedGraphicNotes','readFreshReviewedGraphicSourceCoverage']);
+ assert.deepEqual(Object.keys(unavailable).sort(),['currentReviewedUIDisplayOwners','hasFreshReviewedUISourcePage','prepareOrdinaryReviewedUIVisual','readFreshReviewedGraphicNotes','readFreshReviewedGraphicSourceCoverage','readFreshReviewedUISourceCells','reviewedUISourceDecoderOptions']);
  const fake={sourceOnly:true,current:()=>true,groups:[{}],revision:[1]};
  assert.equal(unavailable.readFreshReviewedGraphicNotes(fake,{doc:fake,page:1}),null);
  assert.equal(unavailable.readFreshReviewedGraphicSourceCoverage(fake,{doc:fake,page:1,revision:[1]}),null);
+ assert.equal(unavailable.currentReviewedUIDisplayOwners(fake),null);assert.equal(unavailable.hasFreshReviewedUISourcePage('a'.repeat(64),1),false);assert.equal(await unavailable.prepareOrdinaryReviewedUIVisual(fake),null);assert.equal(unavailable.readFreshReviewedUISourceCells(fake,{doc:fake,page:1}),null);assert.deepEqual(unavailable.reviewedUISourceDecoderOptions('a'.repeat(64)),{});
  // A new worker consumer cannot actually import the host producer at all.
  await assert.rejects(build({...options,entryPoints:undefined,stdin:{contents:'import {readFreshReviewedGraphicSource} from "./fresh-reviewed-graphic-source.mjs"; console.log(readFreshReviewedGraphicSource())',resolveDir:new URL('../src/',import.meta.url).pathname},plugins:[nativeWorkerHostGraphicFence()],logLevel:'silent'}),/Native worker cannot import the host graphic source producer/);
 });
