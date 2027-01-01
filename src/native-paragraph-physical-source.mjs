@@ -46,9 +46,10 @@ const freeze=x=>{if(x&&typeof x==='object'&&!ArrayBuffer.isView(x)){for(const v 
 function paragraphShape(doc,group,independentSource=false){
  const singleton=group?.role==='native-reviewed-singleton';
  const complete=group?.role==='native-reviewed-complete-reading';
- if(!singleton&&!complete&&group?.role!=='native-continued-paragraph'||group.sourceProvenance!=='native-item-bound'||!independentSource&&!nativeSemanticGroupCurrent(group,doc))return null;
+ const multiline=group?.role==='native-multiline-unit';
+ if(!singleton&&!multiline&&!complete&&group?.role!=='native-continued-paragraph'||group.sourceProvenance!=='native-item-bound'||!independentSource&&!nativeSemanticGroupCurrent(group,doc))return null;
  const page=group.members[0].page,ordinals=group.members.map(m=>m.ordinal);
- if(page<1||page>24||ordinals.length<(singleton?1:2)||ordinals.length>(singleton?1:4)||group.members.some(m=>m.page!==page)||ordinals.some((o,i)=>i>0&&o!==ordinals[i-1]+1))return null;
+ if(page<1||page>24||ordinals.length<(singleton||multiline?1:2)||ordinals.length>(singleton||multiline?1:4)||group.members.some(m=>m.page!==page)||ordinals.some((o,i)=>i>0&&o!==ordinals[i-1]+1))return null;
  const section=doc.sections[page-1],owners=nativeItemOwnershipForDocument(doc,page)?.rows;
  const rows=ordinals.map(i=>{
   const u=section.units[i],r=owners?.[i];
