@@ -117,6 +117,21 @@ export async function verifyTelReviewedReconstructedRestoreFixture(root,{appSour
     assert.equal(nativeReviewedSplitBodyProjectionRevoked(freshBody,oldRecord.token),true);const fallback=freshView.fallback();assert.ok(fallback?.current());assert.ok(!fallback.targets.some(t=>t&&H(t)===oldDraft.targetSHA));assert.ok(fallback.targets.some(t=>t&&H(t)===targetPairs[1][1]));
     negatives+=4;}
    if(p===4){
+    // Both historically held complete notes now use current approved
+    // source-only readings; IPA expansion is optional, not a reason to
+    // retranslate or suppress an independently approved whole note.
+    for(const i of [4,5]){
+     const r=freshRecords.find(v=>v.ordinal===i),u=section.units[i],d=readSplitClipLogicalDraft(r.token,doc,p,u),approved=readPositiveApprovedSense(u.orig,{edition,page:p,kind:'body'});
+     assert.equal(approved?.scope,'exact-source-origin');assert.equal(d?.targetSHA,approved.targetSHA);
+     assert.equal(d.reviewedRelation.retainedReadingOnly,true);assert.equal(d.automaticStore,false);assert.equal(d.paintAuthority,false);
+     if(i===4){assert.match(d.text,/IPA/);assert.doesNotMatch(d.text,/異丙醇/);assert.match(d.text,/HT4580D-10-1.*HT4754/u);}
+     else assert.match(d.text,/100%.*角落與狹窄區域/u);
+    }
+    const ipaRow=freshRecords.find(r=>r.ordinal===4),ipaUnit=section.units[4],before=JSON.stringify([...terms]);
+    terms.userKeys.add('IPA');assert.equal(JSON.stringify([...terms]),before);
+    assert.equal(readSplitClipLogicalDraft(ipaRow.token,doc,p,ipaUnit),null);
+    assert.equal(prepareOrdinaryExactRecoveredRoleReading({token:ipaRow.token,doc,page:p,unit:ipaUnit,terms,context,current:()=>true,blocked}),null);
+    terms.userKeys.delete('IPA');assert.equal(readSplitClipLogicalDraft(ipaRow.token,doc,p,ipaUnit),null);negatives+=3;
     const actual=report.records.find(r=>r.ordinal===5).source;assert.ok(actual.includes('areas')&&actual.includes('100%'));
     for(const key of ['area','100%']){
      const controlled=new Map([[key,'既有相同值']]);controlled.userKeys=new Set();

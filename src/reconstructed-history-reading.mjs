@@ -4,6 +4,9 @@
 // must be checked. A restored group owns no physical paint or memory.
 import {prepareAdjacentLogicalReading,readAdjacentLogicalReading,readAdjacentLogicalIntactMember,
  readSplitClipNativeInput,translateSplitClipLogicalInput,translateAdjacentLogicalReading,hasReviewedComparisonCaptionCandidate,prepareOrdinaryExactRecoveredRoleReading} from './native-split-clip-runtime.mjs';
+import {readPositiveApprovedSense} from './reviewed-accepted-page-associations.mjs';
+import {compatibleReviewedParagraphTerms} from './source-semantic-group.mjs';
+import {detectDocumentProfile} from './document-profile.mjs';
 import {reviewedReconstructedSingle,reviewedReconstructedGroup} from './reviewed-reconstructed-reading.mjs';
 const noInference=()=>{throw Error('history cannot invoke inference');};
 // A same-value explicitly edited relevant term is still current user
@@ -69,7 +72,10 @@ export async function restoreReconstructedReadingPage({doc,section,byUnit,owners
   // A prior closed grammar pin can be obsolete after a confirmed source
   // reading changes. Use the existing exact local source-bound recovered
   // role transaction, never the old target or an inferred fragment.
-  const retained=!relation&&!comparison?prepareOrdinaryExactRecoveredRoleReading({token,doc,page:section.p,unit:u,terms,context,current:live,blocked}):null;
+  const priorCompatible=relation&&compatibleReviewedParagraphTerms(terms,detectDocumentProfile(doc.sections),p.source);
+  const candidate=!comparison&&(!relation||!priorCompatible)?prepareOrdinaryExactRecoveredRoleReading({token,doc,page:section.p,unit:u,terms,context,current:live,blocked}):null;
+  const approved=candidate&&readPositiveApprovedSense(u.orig,{edition:doc.fileDigest,page:section.p,kind:'body'});
+  const retained=candidate&&(!relation||approved?.scope==='exact-source-origin'&&approved.targetSHA===candidate.targetSHA)?candidate:null;
   if(!relation&&!comparison&&!retained)continue;
   const reading=await translateSplitClipLogicalInput(token,doc,section.p,u,{terms,context,current:live,translate:noInference,companionCurrent:mate=>live()&&units.includes(mate)&&!blocked(mate,mate.orig),...(retained?{ordinaryRetainedReading:true,requiredRetainedReading:retained}:{})});
   if(reading?.reviewedRelation&&live()&&storedCurrent()){claimed.add(u);records.push({token,page:section.p,ordinal:p.ordinal,source:p.source,sourceSHA:p.sourceSHA,logicalOwner:null});}

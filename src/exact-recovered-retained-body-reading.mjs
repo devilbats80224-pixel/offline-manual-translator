@@ -1,3 +1,4 @@
+import {currentRequiredReadingEquivalent} from './current-required-reading-equivalence.mjs';
 // Actual current reconstructed native source plus an exact bundled reviewed
 // complete target: reading only, not a native row, learning or paint grant.
 import knownCatalogue from './known-recovered-retained-reading-catalog.json' with {type:'json'};
@@ -62,7 +63,7 @@ export function prepareExactRecoveredRetainedBodyReading({token,doc,page,unit,te
   const context=contexts.get(key),neighbor=context&&doc.sections[page-1].units[context[3]],originCurrent=()=>{if(!approvedFallback)return true;const r=readCurrentOrigin();return r?.targetSHA===exactOrigin.targetSHA&&r.evidenceSHA===exactOrigin.evidenceSHA&&r.translation===exactOrigin.translation;},contextCurrent=()=>originCurrent()&&(!context||neighbor&&doc.sections[page-1].units[context[3]]===neighbor&&neighbor.orig===context[6]&&sha(neighbor.orig)===context[4]&&sha(context[7])===context[5]&&!blocked(neighbor,neighbor.orig));
   if(!contextCurrent())return null;
   const source=proof.source,text=pin.text,termIntent=captureReviewedReconstructedTermIntent(terms,source),stamp=JSON.stringify([...Map.prototype.entries.call(terms)]);
-  if(!termIntent||!printedNumericInvariant(source,text).exact||!admitsDomainSentence(source,text)||!conditionScreen(source,text)||!exactBrandOrder(source,text)||projectRequiredTerminology(source,text,terms)!==text)return null;
+  if(!termIntent||!printedNumericInvariant(source,text).exact||!admitsDomainSentence(source,text)||!conditionScreen(source,text)||!exactBrandOrder(source,text)||!currentRequiredReadingEquivalent(source,text,projectRequiredTerminology(source,text,terms),terms))return null;
   let valid=true;const live=()=>{if(!valid)return false;try{
    const now=readSplitClipLogicalIdentity(token,doc,page,unit),read=readSplitClipNativeInput(token,doc,page,unit);
    return valid=current()===true&&contextCurrent()&&termIntent()&&JSON.stringify([...Map.prototype.entries.call(terms)])===stamp&&!blocked(unit,unit.orig)&&!blocked(unit,source)&&now?.edition===identity.edition&&now?.page===page&&now?.ordinal===identity.ordinal&&now.ownerSHA===identity.ownerSHA&&['originalSourceSHA','logicalSourceSHA'].every(k=>now[k]===pin[k])&&read?.source===source&&current()===true;
