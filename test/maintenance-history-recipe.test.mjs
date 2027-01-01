@@ -192,3 +192,11 @@ test('each authenticated legacy Office adapter manifest independently changes th
   }
  }
 });
+
+test('exact retained original visual literal catalogue and source validator both participate in full and lite recipe',async()=>{
+ const paths=['src/current-reviewed-archive-source-literals.json','src/visual-draft-source-literals.mjs'];
+ for(const lite of [false,true]){
+  const before=await buildIdentity(lite);
+  for(const path of paths)assert.notEqual(await buildIdentity(lite,{[path]:(await files(path))+'\n '}),before,path);
+ }
+});

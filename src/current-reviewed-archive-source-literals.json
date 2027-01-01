@@ -1,0 +1,254 @@
+[
+  {
+    "schema": "reviewed-current-exact-archive-source-literal-v1",
+    "edition": "4431086f75505db82509604209c2d959cff6cc6fc897aa3b67170e91cb85fc61",
+    "page": 1,
+    "documentPageCount": 8,
+    "geometry": [
+      612,
+      792,
+      928,
+      1200,
+      0
+    ],
+    "beforeSHA": "2ed9f8243d6e6bc5f99a312fc72b1b02d6c3433c11892a1ac1829a5b864b182a",
+    "afterSHA": "3213bb6af0d8f6c229a0de4dc0d31d2327f5ced7505ed2acdc18ac025f1e1eae",
+    "sourceOnly": true,
+    "paintAuthority": false,
+    "saveAuthority": false,
+    "literals": [
+      {
+        "sourceItemOrdinal": 103,
+        "sourceItemSHA": "f939bae200bd994e0a9d9eb619a9f772550293325ce28a2004a0922814b28261",
+        "sourceText": "1",
+        "sourceRect": [
+          307.3622,
+          37.8,
+          311.79907999999995,
+          45.78
+        ],
+        "pixelBox": [
+          466,
+          1130,
+          473,
+          1143
+        ],
+        "sourceCropRGBASHA": "f10560213e25ca1a33499827747717e8f98cbb89b91bdc24ca0f359eeabf0a17",
+        "targetCropRGBASHA": "f10560213e25ca1a33499827747717e8f98cbb89b91bdc24ca0f359eeabf0a17",
+        "sourceInk": 25,
+        "targetInk": 25,
+        "changedPixels": 0
+      }
+    ]
+  },
+  {
+    "schema": "reviewed-current-exact-archive-source-literal-v1",
+    "edition": "009de74c2d94476e98ae357461c258600b53cdc404b2430caf2502e713240f73",
+    "page": 1,
+    "documentPageCount": 8,
+    "geometry": [
+      612,
+      792,
+      928,
+      1200,
+      0
+    ],
+    "beforeSHA": "5c3c0229f25a6c7f94b5a3c69f385520cea612722bc80cf334645bb82eced3a8",
+    "afterSHA": "f1585579e739aa81e9182cd593196ef9748a43aa92104bf19ad7a172cb797413",
+    "sourceOnly": true,
+    "paintAuthority": false,
+    "saveAuthority": false,
+    "literals": [
+      {
+        "sourceItemOrdinal": 4,
+        "sourceItemSHA": "0a4849e454f62430869b139d4f7c93901e63b133df5f7f694fd853a25c042610",
+        "sourceText": "1",
+        "sourceRect": [
+          303.24,
+          38.28,
+          308.81112,
+          48.3
+        ],
+        "pixelBox": [
+          459,
+          1126,
+          469,
+          1142
+        ],
+        "sourceCropRGBASHA": "8063890b8c5408eafe78492bd4c82698512a39d9e4070248c2f80584e58d6259",
+        "targetCropRGBASHA": "8063890b8c5408eafe78492bd4c82698512a39d9e4070248c2f80584e58d6259",
+        "sourceInk": 42,
+        "targetInk": 42,
+        "changedPixels": 0
+      }
+    ]
+  },
+  {
+    "schema": "reviewed-current-exact-archive-source-literal-v1",
+    "edition": "e39aad0ef6b51cc4a807fc5705a3cc2367cd511fea639813693fff9104ed5ee3",
+    "page": 1,
+    "documentPageCount": 9,
+    "geometry": [
+      612,
+      792,
+      928,
+      1200,
+      0
+    ],
+    "beforeSHA": "e59182ec1abca0a4bac8345d4ae895ad904cf5ffb26c3d279268ea3c2f2e0e77",
+    "afterSHA": "9b083516d426ab8c3819d3fbb4aa8060619fb563fab1a4f6f6bbdadeb9fb2788",
+    "sourceOnly": true,
+    "paintAuthority": false,
+    "saveAuthority": false,
+    "literals": [
+      {
+        "sourceItemOrdinal": 6,
+        "sourceItemSHA": "39cbab3ebf074729e06b4876273c6517bf4928cab0c2f1bb8b4fd0f034d6d89a",
+        "sourceText": "1",
+        "sourceRect": [
+          303.78,
+          37.8,
+          308.21687999999995,
+          45.78
+        ],
+        "pixelBox": [
+          460,
+          1130,
+          468,
+          1143
+        ],
+        "sourceCropRGBASHA": "6d700cd95c8e0a673454fd03b8dc998e39ca1b8347b9d93ef10030b8325b043e",
+        "targetCropRGBASHA": "6d700cd95c8e0a673454fd03b8dc998e39ca1b8347b9d93ef10030b8325b043e",
+        "sourceInk": 23,
+        "targetInk": 23,
+        "changedPixels": 0
+      }
+    ]
+  },
+  {
+    "schema": "reviewed-current-exact-archive-source-literal-v1",
+    "edition": "91eb5db343ef5edb6a86c3f819850d2d954cc346af6355730a68e53f92c68cb4",
+    "page": 1,
+    "documentPageCount": 10,
+    "geometry": [
+      612,
+      792,
+      928,
+      1200,
+      0
+    ],
+    "beforeSHA": "f3dfdf43c2c39d04b3e14567b1c2f23f502e3755a627a29464d688fb9ba18480",
+    "afterSHA": "afa703e00f6a43a7a4545604c370a81ae306217915799223c63b82abc430a2e0",
+    "sourceOnly": true,
+    "paintAuthority": false,
+    "saveAuthority": false,
+    "literals": [
+      {
+        "sourceItemOrdinal": 6,
+        "sourceItemSHA": "d407e4109dce2cfa109fc4e3961b9bc18b5fe2cdabca1326f55227ba1e8d30d7",
+        "sourceText": "1",
+        "sourceRect": [
+          305.97328800000025,
+          51.6,
+          310.4101680000002,
+          59.58
+        ],
+        "pixelBox": [
+          463,
+          1109,
+          471,
+          1122
+        ],
+        "sourceCropRGBASHA": "139001a3f991556ffdfd6e86f4c823102ce936b33603861fbfb77af4f0c05a1c",
+        "targetCropRGBASHA": "139001a3f991556ffdfd6e86f4c823102ce936b33603861fbfb77af4f0c05a1c",
+        "sourceInk": 32,
+        "targetInk": 32,
+        "changedPixels": 0
+      }
+    ]
+  },
+  {
+    "schema": "reviewed-current-exact-archive-source-literal-v1",
+    "edition": "59d42b5af1b75860e635233d988bef6182cba92b07302a07b9a68f3d7009244a",
+    "page": 1,
+    "documentPageCount": 13,
+    "geometry": [
+      612,
+      792,
+      928,
+      1200,
+      0
+    ],
+    "beforeSHA": "93326a92bc0ff836314e79102ee32fd998dfc8cbbff5a8aa0be4c31a9c8104f3",
+    "afterSHA": "8b051608bb35454757aacb26fd5b6a19b33b6dcddd357d2b2e85ebdc052002e9",
+    "sourceOnly": true,
+    "paintAuthority": false,
+    "saveAuthority": false,
+    "literals": [
+      {
+        "sourceItemOrdinal": 5,
+        "sourceItemSHA": "676fae8ff0e734498cd13d77f464459ecfd777cc0f15ce6046ad06294f97f253",
+        "sourceText": "1",
+        "sourceRect": [
+          303.78087000000005,
+          37.98,
+          308.21775,
+          45.959999999999994
+        ],
+        "pixelBox": [
+          460,
+          1130,
+          468,
+          1143
+        ],
+        "sourceCropRGBASHA": "9f4608423bdb6bef102e3e076f7fbdaa4bb08624d177de2c792694f357369117",
+        "targetCropRGBASHA": "9f4608423bdb6bef102e3e076f7fbdaa4bb08624d177de2c792694f357369117",
+        "sourceInk": 27,
+        "targetInk": 27,
+        "changedPixels": 0
+      }
+    ]
+  },
+  {
+    "schema": "reviewed-current-exact-archive-source-literal-v1",
+    "edition": "c3282c495a90aff9f9ef0e6d472a6d5ef61a4e5c272e3e3e30b8fd5284609fb3",
+    "page": 2,
+    "documentPageCount": 7,
+    "geometry": [
+      612,
+      792,
+      928,
+      1200,
+      0
+    ],
+    "beforeSHA": "cd6fa505b1424ecdb1e0fc81ff4be2c1628fd0bf1d7f5430aba7e1a30e32ca98",
+    "afterSHA": "4a15c661ac616b1013ed1db9cb5da0ff1feaf6eb6dfd4d25624e14750ff2e3e4",
+    "sourceOnly": true,
+    "paintAuthority": false,
+    "saveAuthority": false,
+    "literals": [
+      {
+        "sourceItemOrdinal": 8,
+        "sourceItemSHA": "b5ee5a79d7828daff4eebb48105c029b72c41890a5aee2370e633fcf68458a27",
+        "sourceText": "2",
+        "sourceRect": [
+          303.78597,
+          37.8,
+          308.22285,
+          45.78
+        ],
+        "pixelBox": [
+          460,
+          1130,
+          468,
+          1143
+        ],
+        "sourceCropRGBASHA": "aca64fbe6a65f5428e46e241d3b8eb889368f09605dd15f7dc26f2f446a6dc23",
+        "targetCropRGBASHA": "aca64fbe6a65f5428e46e241d3b8eb889368f09605dd15f7dc26f2f446a6dc23",
+        "sourceInk": 35,
+        "targetInk": 35,
+        "changedPixels": 0
+      }
+    ]
+  }
+]
