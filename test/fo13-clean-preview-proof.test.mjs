@@ -138,10 +138,10 @@ test('independent exact Fo13 native source identity rebases the selected origina
 });
 
 test('live original source custody is captured only from the exact current mounted Fo13 frame',async()=>{
- const fn=new Function('document','btoa','return '+independentProof.readFo13PreviewFrames.toString()),pixels=new Uint8ClampedArray(4).fill(255),canvas={width:1,height:1,getContext:()=>({getImageData:()=>({data:pixels})})},proof={page:4,direct:true,host:'direct-witness-proved',placed:1,fallback:false,hostOmissionBound:true,hostLiveOwnerClean:true};
+ const fn=new Function('document','btoa','return '+independentProof.readFo13PreviewFrames.toString()),pixels=new Uint8ClampedArray(4).fill(255),canvas={width:1,height:1,getContext:()=>({getImageData:()=>({data:pixels})})},proof={page:4,direct:true,host:'direct-witness-proved',placed:1,fallback:false,intent:true,enabled:true,stage:'worker-verified',pageStage:'worker-verified'};
  const dataset={page:'4',ready:'true',imagesReady:'true',updating:'false',renderPath:'direct',fo13Proof:JSON.stringify(proof)},get=()=>fn({getElementById:id=>id==='pdf-compare-stage'?{dataset}:canvas},v=>Buffer.from(v,'binary').toString('base64'))({width:1,height:1,page:4});
  assert.equal((await get()).sourceCurrent,true);
- for(const p of [{page:5},{fallback:true},{hostLiveOwnerClean:false},{host:'direct-witness-foreign-exterior'}]){dataset.fo13Proof=JSON.stringify({...proof,...p});assert.equal((await get()).sourceCurrent,false);}
+ for(const p of [{page:5},{fallback:true},{stage:'no-worker-proof'},{host:'direct-witness-foreign-exterior'}]){dataset.fo13Proof=JSON.stringify({...proof,...p});assert.equal((await get()).sourceCurrent,false);}
  dataset.fo13Proof=JSON.stringify(proof);dataset.page='5';assert.equal((await get()).sourceCurrent,false);
 });
 
@@ -157,4 +157,13 @@ test('two independently identified native stroke envelopes retain original exter
  const multi=projectFo13HostOwnerOnlyFrames({...input,strokes:records.map(r=>r.scope)});assert.ok(multi);assert.equal(multi.exteriorRestored,2);for(const x of [16,31])assert.equal(multi.target[(3*width+x)*4],80);
  assert.ok(ownedOmissionRasterProof({original,clean:multi.clean,final:multi.target,width,height,scopes,rasters}));
  put(candidate,27,3,0);assert.equal(projectFo13HostOwnerOnlyFrames({...input,strokes:records.map(r=>r.scope)}),null);put(candidate,27,3,255);put(candidate,1,25,0);assert.equal(projectFo13HostOwnerOnlyFrames({...input,strokes:records.map(r=>r.scope)}),null);
+});
+
+
+test('every current direct Fo13 native frame, including default viewport, must independently prove its actual source/protected photo geometry',async()=>{
+ const {readFile}=await import('node:fs/promises'),script=await readFile(new URL('./public-technical-phrase-browser.mjs',import.meta.url),'utf8'),start=script.indexOf('async function verifyPreview('),end=script.indexOf('function raster(',start),slice=script.slice(start,end);
+ assert.match(slice,/if\(exactFo13\)\{[\s\S]*?if\(matchedViewport[\s\S]*?chosen=matchedViewport;[\s\S]*?fo13DirectSource=d/);
+ assert.match(slice,/if\(exactFo13\)\{\s+const scopes=page===4[\s\S]*?verifyFo13IndependentCleanPreview\([^\n]+chosen\.scale\)/);
+ assert.match(slice,/if\(!fo13DirectSource\)/);
+ const fixture=await readFile(new URL('./fo13-clean-preview-proof.mjs',import.meta.url),'utf8');assert.match(fixture,/getViewport\(\{scale:sourceScale\}\)/);assert.doesNotMatch(fixture,/width!==918\|\|height!==1188/);
 });

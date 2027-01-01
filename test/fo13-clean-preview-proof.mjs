@@ -6,16 +6,16 @@ export async function readFo13PreviewFrames({width,height,page}){
  const get=id=>{const c=document.getElementById(id);if(c?.width!==width||c.height!==height)return null;return encode(c.getContext('2d').getImageData(0,0,width,height).data);};
  const stage=document.getElementById('pdf-compare-stage');let d=null;try{d=JSON.parse(stage?.dataset.fo13Proof??'null');}catch{}
  // The app emits this proof only for the exact Fo13 source-file edition,
- // current selected page and live original source-owner omission.
- const sourceCurrent=stage?.dataset.page===String(page)&&stage.dataset.ready==='true'&&stage.dataset.imagesReady==='true'&&stage.dataset.updating!=='true'&&stage.dataset.renderPath==='direct'&&d?.page===page&&d.direct===true&&d.host==='direct-witness-proved'&&d.placed===(page===4?1:2)&&d.fallback===false&&d.hostOmissionBound===true&&d.hostLiveOwnerClean===true;
+ // current selected direct original/native worker frame.
+ const sourceCurrent=stage?.dataset.page===String(page)&&stage.dataset.ready==='true'&&stage.dataset.imagesReady==='true'&&stage.dataset.updating!=='true'&&stage.dataset.renderPath==='direct'&&d?.page===page&&d.direct===true&&d.host==='direct-witness-proved'&&d.placed===(page===4?1:2)&&d.fallback===false&&d.intent===true&&d.enabled===true&&d.stage==='worker-verified'&&d.pageStage==='worker-verified';
  return {original:get('pdf-compare-before'),final:get('pdf-compare-after'),sourceCurrent};
 }
-export async function independentFo13CleanPreviewProof({source,omitted,pdfModule,workerModule,jbig,comparisonSource,rebaseSource,sourceSHA,frames,width,height,scopes,rasters,genericReceipt,page=5,sourceStroke,sourceLiveOwnerClean=false}){
+export async function independentFo13CleanPreviewProof({source,omitted,pdfModule,workerModule,jbig,comparisonSource,rebaseSource,sourceSHA,frames,width,height,scopes,rasters,genericReceipt,page=5,sourceScale=1.5}){
  const decode=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
  const urls=[],moduleURL=s=>{const u=URL.createObjectURL(new Blob([s],{type:'text/javascript'}));urls.push(u);return u;};
  const tasks=[],canvases=[];let stage='frame-input';const held=stage=>({stage,proof:null});
  try{
-  if(width!==918||height!==1188||!frames.original||!frames.final)return held(stage);
+  if(!Number.isSafeInteger(width)||!Number.isSafeInteger(height)||width<1||height<1||!Number.isSafeInteger(width*height*4)||!Number.isFinite(sourceScale)||sourceScale<=0||!frames.original||!frames.final)return held(stage);
   const original=decode(frames.original),actual=decode(frames.final);
   if(original.length!==width*height*4||actual.length!==original.length)return held(stage);
   stage='module-import';
@@ -39,7 +39,7 @@ export async function independentFo13CleanPreviewProof({source,omitted,pdfModule
     if(matches.length!==groups.length||groups.some((g,i)=>g.map(j=>list.argsArray[j][0].map(g=>g?.unicode??'').join('')).join('').replace(/\s/gu,'')!==matches[i].str.replace(/\s/gu,'')))throw Error('fixture source owner identity');
     filter=i=>{if(selected.includes(i)){seen.add(i);return false;}return true;};complete=()=>seen.size===selected.length;
     {
-     const v=pg.getViewport({scale:1.5}),pixels=new Uint8Array(independentlyOriginal);
+     const v=pg.getViewport({scale:sourceScale}),pixels=new Uint8Array(independentlyOriginal);
      for(const [l,t,r,b] of scopes){
       const canvas=document.createElement('canvas');canvases.push(canvas);canvas.width=r-l;canvas.height=b-t;seen.clear();
       await pg.render({canvas,viewport:v,transform:[1,0,0,1,-l,-t],background:'white',operationsFilter:filter}).promise;
@@ -54,8 +54,8 @@ export async function independentFo13CleanPreviewProof({source,omitted,pdfModule
     const doc=await task.promise;if(doc.numPages!==6)throw Error('fixture pages');
     pg=await doc.getPage(page);originalPage??=pg;
    }
-   const v=pg.getViewport({scale:1.5});
-   if(pg.rotate!==0||v.width!==width||v.height!==height)throw Error('fixture viewport');
+   const v=pg.getViewport({scale:sourceScale});
+   if(pg.rotate!==0||Math.ceil(v.width)!==width||Math.ceil(v.height)!==height)throw Error('fixture viewport');
    const canvas=document.createElement('canvas');canvases.push(canvas);canvas.width=width;canvas.height=height;
    await pg.render({canvas,viewport:v,background:'white',...(filter?{operationsFilter:filter}:{})}).promise;
    if(!complete())throw Error('fixture source owner incomplete');
@@ -63,24 +63,12 @@ export async function independentFo13CleanPreviewProof({source,omitted,pdfModule
   };
   stage='original-source-identity';const actualSourceSHA=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',decode(source))),n=>n.toString(16).padStart(2,'0')).join('');
   if(sourceSHA!=='fb13fa4bc3db01823fa9c11b8425efb7b217bf77f2fb5c4f4c368acbede93899'||actualSourceSHA!==sourceSHA)return held(stage);
-  if(sourceLiveOwnerClean&&frames.sourceCurrent!==true)return held('original-live-source-held');
+  if(frames.sourceCurrent!==true)return held('original-live-source-held');
   stage='original-render';independentlyOriginal=await render(source);
   if(independentlyOriginal.length!==original.length)return held('original-frame-shape');
-  stage='clean-render';let clean=await render(omitted,sourceLiveOwnerClean);
-  if(sourceStroke){
-   stage='retained-original-vector-graph';
-   if(page!==5||!Array.isArray(sourceStroke)||sourceStroke.length!==4||!sourceStroke.every(Number.isSafeInteger))return held(stage);
-   const [l,t,r,b]=sourceStroke;
-   if(l<0||t<0||r>width||b>height||l>=r||t>=b)return held(stage);
-   // Independently rendered source omission retains the exact original
-   // native vector stream. Its host replay pixels never become authority:
-   // restore original pixels only in the exact source-stroke envelope.
-   for(let y=t;y<b;y++)for(let x=l;x<r;x++){
-    const k=(y*width+x)*4;if([0,1,2,3].some(j=>independentlyOriginal[k+j]!==clean[k+j]))clean.set(independentlyOriginal.subarray(k,k+4),k);
-   }
-  }
+  stage='clean-render';let clean=await render(omitted,true);
   stage='comparison-import';const {independentlyCompareFo13Frames,rebaseIndependentFo13Source}=await import(moduleURL('export '+comparisonSource+'\nexport '+rebaseSource));
-  stage='source-owner-rebase';const rebased=rebaseIndependentFo13Source({original,independentlyOriginal,independentlyClean:clean,width,height,scopes,rasters,page,sourceBound:sourceLiveOwnerClean&&frames.sourceCurrent===true,onHeld:reason=>{stage=reason;}});
+  stage='source-owner-rebase';const rebased=rebaseIndependentFo13Source({original,independentlyOriginal,independentlyClean:clean,width,height,scopes,rasters,page,sourceBound:frames.sourceCurrent===true,onHeld:reason=>{stage=reason;}});
   if(!rebased)return held(stage);clean=rebased.clean;
   stage='source-protected-delta';
   const proof=independentlyCompareFo13Frames({original,clean,actual,width,height,scopes,rasters,page,allowGeneric:!!genericReceipt,onHeld:reason=>{stage=reason;}});
@@ -103,7 +91,7 @@ export function independentlyCompareFo13Frames({original,clean,actual,width,heig
  const spec=page===4?[1,5,0,0]:page===5?[2,7,5,1]:null;if(!spec)return fail('comparison-shape');
  const [owners,rasterCount,overlapRaster,overlapOwner]=spec;
  const same=[0,1,2,3],diff=(a,b,p)=>same.some(i=>a[p+i]!==b[p+i]),has=(r,x,y)=>r[0]<=x&&x<r[2]&&r[1]<=y&&y<r[3];
- if(!Number.isSafeInteger(width)||!Number.isSafeInteger(height)||width<1||height<1||width*height>2_000_000||
+ if(!Number.isSafeInteger(width)||!Number.isSafeInteger(height)||width<1||height<1||!Number.isSafeInteger(width*height*4)||
     [original,clean,actual].some(a=>a?.length!==width*height*4)||scopes?.length!==owners||rasters?.length!==rasterCount)return fail('comparison-shape');
  const valid=r=>Array.isArray(r)&&r.length===4&&r.every(Number.isSafeInteger)&&r[0]>=0&&r[1]>=0&&r[2]<=width&&r[3]<=height&&r[0]<r[2]&&r[1]<r[3];
  if(![...scopes,...rasters].every(valid))return fail('comparison-geometry');
