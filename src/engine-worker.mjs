@@ -18,8 +18,8 @@ addEventListener('message',async ({data})=>{
  }
  try{
   if(data.type==='prepare'){
-   start??=loadWasmEngine(load,new Set(data.resources),(phase,name)=>postMessage({type:'progress',phase,name}));
-   await start;postMessage({type:'result',id:data.id,value:true});
+   const attempt=start??=loadWasmEngine(load,new Set(data.resources),(phase,name)=>postMessage({type:'progress',phase,name}));
+   try{await attempt;}catch(error){if(start===attempt)start=undefined;throw error;}postMessage({type:'result',id:data.id,value:true});
   }else if(data.type==='translate'){
    if(!start)throw Error('本機翻譯引擎未就緒。');
    const value=await (await start).translate(data.text);

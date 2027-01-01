@@ -4,23 +4,25 @@ import {prepareMarianPrimaryInputs,prepareMarianTraditionalInputs,translateMaria
 const tensor=ids=>({dims:[1,ids.length],data:BigInt64Array.from(ids.map(BigInt))});
 function modelFixture(){
  const requests=[],generated=[],decoded=[];
- const tokenizer=Object.assign((text,opts)=>{requests.push({text,opts});const body=text.trimStart().replace(/^>>cmn_Hant<<\s*/u,'');const ids=[...(text.trimStart().startsWith('>>cmn_Hant<<')?[21]:[]),...Array.from(body).map(()=>17),0];return {input_ids:tensor(ids),attention_mask:tensor(ids.map(()=>1))};},{model_max_length:512,batch_decode:(ids,opts)=>{decoded.push({ids,opts});return ['检查腔室。'];}});
- const runner={tokenizer,model:{generate:async options=>{generated.push(options);return tensor([65000,31,32,0]);}}};
- return {runner,tokenizer,requests,generated,decoded};
+ const nativeSourceEncoder={vocabSize:65001,encode:text=>{requests.push({text});const body=text.trimStart().replace(/^>>cmn_Hant<<\s*/u,'');return [...(text.trimStart().startsWith('>>cmn_Hant<<')?[21]:[]),...Array.from(body).map(()=>17),0];}};
+ const tokenizer=Object.assign(()=>{throw Error('approximate JS source tokenizer must never be called');},{model_max_length:512,batch_decode:(ids,opts)=>{decoded.push({ids,opts});return ['检查腔室。'];}});
+ const runner={tokenizer,nativeSourceEncoder,model:{generate:async options=>{generated.push(options);return tensor([65000,31,32,0]);}}};
+
+ return {runner,tokenizer,nativeSourceEncoder,requests,generated,decoded};
 }
 test('one explicit target control, unchanged source transport/markers, nontruncating 512 token budget',()=>{
- const f=modelFixture(),p=prepareMarianTraditionalInputs(f.tokenizer,'PRESSURE QZXMN004 CDXZQ LOAD');
- assert.equal(f.requests[0].text,'>>cmn_Hant<< pressure QZXMN004 CDXZQ load');assert.deepEqual(f.requests[0].opts,{padding:true,truncation:false});
+ const f=modelFixture(),p=prepareMarianTraditionalInputs(f.tokenizer,'PRESSURE QZXMN004 CDXZQ LOAD',f.nativeSourceEncoder);
+ assert.equal(f.requests[0].text,'>>cmn_Hant<< PRESSURE QZXMN004 CDXZQ LOAD');
  assert.equal(p.inputs.input_ids.data[0],21n);assert.equal(p.tokenCount,p.inputs.input_ids.data.length);
- prepareMarianTraditionalInputs(f.tokenizer,'>>cmn_Hant<< Inspect.');assert.equal(f.requests.at(-1).text,'>>cmn_Hant<< Inspect.');
- for(const s of ['>>cmn_Hans<< Inspect.','>>cmn_Hant<< >>cmn_Hant<< Inspect.','>>cmn_Hant<< >>cmn_Hans<< Inspect.'])assert.throws(()=>prepareMarianTraditionalInputs(f.tokenizer,s),{code:'MARIAN_TARGET_TOKEN_CONFLICT'});
- assert.equal(prepareMarianTraditionalInputs(f.tokenizer,'x'.repeat(510)).tokenCount,512);
- assert.throws(()=>prepareMarianTraditionalInputs(f.tokenizer,'x'.repeat(511)),{code:'MARIAN_INPUT_TOKEN_LIMIT'});
- const primary=prepareMarianPrimaryInputs(f.tokenizer,'PRESSURE QZXMN004 CDXZQ LOAD');
- assert.equal(f.requests.at(-1).text,'pressure QZXMN004 CDXZQ load');assert.equal(primary.inputs.input_ids.data[0],17n);
- assert.equal(prepareMarianPrimaryInputs(f.tokenizer,'x'.repeat(511)).tokenCount,512);
- assert.throws(()=>prepareMarianPrimaryInputs(f.tokenizer,'x'.repeat(512)),{code:'MARIAN_INPUT_TOKEN_LIMIT'});
- assert.throws(()=>prepareMarianPrimaryInputs(f.tokenizer,'>>cmn_Hant<< Inspect.'),{code:'MARIAN_TARGET_TOKEN_CONFLICT'});
+ prepareMarianTraditionalInputs(f.tokenizer,'>>cmn_Hant<< Inspect.',f.nativeSourceEncoder);assert.equal(f.requests.at(-1).text,'>>cmn_Hant<< Inspect.');
+ for(const s of ['>>cmn_Hans<< Inspect.','>>cmn_Hant<< >>cmn_Hant<< Inspect.','>>cmn_Hant<< >>cmn_Hans<< Inspect.'])assert.throws(()=>prepareMarianTraditionalInputs(f.tokenizer,s,f.nativeSourceEncoder),{code:'MARIAN_TARGET_TOKEN_CONFLICT'});
+ assert.equal(prepareMarianTraditionalInputs(f.tokenizer,'x'.repeat(510),f.nativeSourceEncoder).tokenCount,512);
+ assert.throws(()=>prepareMarianTraditionalInputs(f.tokenizer,'x'.repeat(511),f.nativeSourceEncoder),{code:'MARIAN_INPUT_TOKEN_LIMIT'});
+ const primary=prepareMarianPrimaryInputs(f.tokenizer,'PRESSURE QZXMN004 CDXZQ LOAD',f.nativeSourceEncoder);
+ assert.equal(f.requests.at(-1).text,'PRESSURE QZXMN004 CDXZQ LOAD');assert.equal(primary.inputs.input_ids.data[0],17n);
+ assert.equal(prepareMarianPrimaryInputs(f.tokenizer,'x'.repeat(511),f.nativeSourceEncoder).tokenCount,512);
+ assert.throws(()=>prepareMarianPrimaryInputs(f.tokenizer,'x'.repeat(512),f.nativeSourceEncoder),{code:'MARIAN_INPUT_TOKEN_LIMIT'});
+ assert.throws(()=>prepareMarianPrimaryInputs(f.tokenizer,'>>cmn_Hant<< Inspect.',f.nativeSourceEncoder),{code:'MARIAN_TARGET_TOKEN_CONFLICT'});
 });
 test('exact same model receives one complete source and natural EOS, never forced capped EOS or partial decode',async()=>{
  const f=modelFixture();assert.equal(await translateMarianPrimary(f.runner,'Inspect the shield.'),'檢查腔室。');
@@ -42,4 +44,18 @@ test('actual tokenizer and one-owner packaged A/B are required in existing produ
  assert.match(workflow,/name: Actual packed WASM Marian first-pass technical A\/B\s+if: matrix\.runner == 'ubuntu-24.04'\s+run: node test\/marian-first-pass-packaged-browser\.mjs/u);
  const worker=await readFile(new URL('./marian-first-pass-worker.mjs',import.meta.url),'utf8');
  assert.match(worker,/owner=await loadMarianWasmRunner/u);assert.equal((worker.match(/owner=await loadMarianWasmRunner/gu)??[]).length,1);assert.match(worker,/translateMarianTraditional\(owner\.runner,source\)/u);assert.match(worker,/translateMarianPrimary\(owner\.runner,source\)/u);const engine=await readFile(new URL('../src/engine-wasm-core.mjs',import.meta.url),'utf8');assert.match(engine,/translate\(t,opts\)\{return translateMarianPrimary\(owner\.runner,t,opts\);\}/u);
+});
+
+test('actual worker native asset start is shared and failed initialization can retry',async()=>{
+ const {readFile}=await import('node:fs/promises'),{runInNewContext}=await import('node:vm');
+ const source=await readFile(new URL('../src/engine-worker.mjs',import.meta.url),'utf8');
+ let listener,calls=0,rejectFirst;const messages=[];
+ const pending=new Promise((_,reject)=>{rejectFirst=reject;});
+ const loadWasmEngine=()=>{calls++;return calls===1?pending:Promise.resolve({});};
+ runInNewContext(source.replace(/^import[^\n]+\n/u,''),{loadWasmEngine,addEventListener:(_name,fn)=>{listener=fn;},postMessage:m=>messages.push(m),Set,Map,Promise});
+ const event=id=>listener({data:{type:'prepare',id,resources:['native-source-tokenizer.json']}});
+ const a=event(1),b=event(2);assert.equal(calls,1);
+ rejectFirst(Error('fixture corrupt source asset'));await Promise.all([a,b]);
+ assert.equal(messages.filter(m=>m.error==='fixture corrupt source asset').length,2);
+ await event(3);assert.equal(calls,2);assert.equal(messages.at(-1).value,true);
 });

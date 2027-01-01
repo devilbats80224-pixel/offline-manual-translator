@@ -126,6 +126,7 @@ jobs:
         with:
           path: model-cache
           key: embedded-model-v2-${{ hashFiles('assets.sha256.json', 'scripts/fetch-model.sh', 'scripts/fetch-ocr.sh') }}
+          restore-keys: embedded-model-v2-
       - name: Publisher immutable same-run proof regressions
         run: |
           python3 -B -m unittest discover -s test -p test_publisher_proof.py -v
@@ -1925,6 +1926,7 @@ jobs:
         with:
           path: model-cache
           key: embedded-model-v2-${{ hashFiles('assets.sha256.json', 'scripts/fetch-model.sh', 'scripts/fetch-ocr.sh') }}
+          restore-keys: embedded-model-v2-
       - name: Build separate fixed invented fixture package
         id: synthetic_build
         run: |

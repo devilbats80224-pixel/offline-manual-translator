@@ -1,5 +1,6 @@
-import {env,pipeline} from '@huggingface/transformers';
+import {env,pipeline,Tensor} from '@huggingface/transformers';
 import {Converter} from 'opencc-js/cn2t';
+import {bindMarianNativeSource,marianNativeSource,parsePinnedMarianSourceAsset} from './native-marian-source-encoder.mjs';
 
 const modelId='embedded/opus-mt-en-zh';
 const tc = Converter({from:'cn',to:'tw'});
@@ -16,19 +17,22 @@ function tokenRow(tensor){
 // The first-pass primary keeps the established plain input semantics.
 // The explicit Hant control is retained only for independent hosted
 // comparison: the actual A/B did not establish better clause coverage.
-function prepareMarianInputs(tokenizer,source,hant=false){
- if(typeof tokenizer!=='function'||tokenizer.model_max_length!==MODEL_LIMIT||typeof source!=='string')throw failure('MARIAN_MODEL_CONTRACT','本機繁中翻譯模型的格式不符。');
- const normalized=source.replace(/[A-Z]{4,}/gu,m=>/QZXMN|CDXZQ/u.test(m)?m:m.toLowerCase());
+function prepareMarianInputs(tokenizer,source,hant=false,nativeSource=marianNativeSource(tokenizer)){
+ if(typeof tokenizer!=='function'||tokenizer.model_max_length!==MODEL_LIMIT||typeof source!=='string'||typeof nativeSource?.encode!=='function'||nativeSource.vocabSize!==DECODER_START+1)throw failure('MARIAN_MODEL_CONTRACT','本機繁中翻譯模型的格式不符。');
+ const normalized=source; // preserve original case, semantics and protected wire text
  const leading=normalized.trimStart().match(leadingCode)?.[0];
  if(leading&&(!hant||leading!==HANT||leadingCode.test(normalized.trimStart().slice(HANT.length).trimStart())))throw failure('MARIAN_TARGET_TOKEN_CONFLICT','本機翻譯的原文不可包含未核准的目標語言標記。');
  const modelInput=hant&&!leading?HANT+' '+normalized:normalized;
- const inputs=tokenizer(modelInput,{padding:true,truncation:false}),ids=tokenRow(inputs?.input_ids),mask=tokenRow(inputs?.attention_mask);
+ const nativeIds=nativeSource.encode(modelInput);
+ const ids=Array.isArray(nativeIds)&&nativeIds.every(n=>Number.isSafeInteger(n)&&n>=0&&n<nativeSource.vocabSize)?nativeIds:null;
+ const mask=ids?.map(()=>1),asTensor=x=>new Tensor('int64',BigInt64Array.from(x,BigInt),[1,x.length]);
+ const inputs=ids?{input_ids:asTensor(ids),attention_mask:asTensor(mask)}:null;
  if(!ids||ids.length<2||!mask||mask.length!==ids.length||mask.some(n=>n!==1)||(hant?ids[0]!==HANT_ID:ids[0]===HANT_ID)||ids.at(-1)!==EOS)throw failure('MARIAN_MODEL_CONTRACT','本機繁中翻譯的輸入標記不符。');
  if(ids.length>MODEL_LIMIT)throw failure('MARIAN_INPUT_TOKEN_LIMIT','完整原文超過本機模型的 512 個輸入標記上限，未截斷翻譯。');
  return {inputs,tokenCount:ids.length};
 }
-export function prepareMarianPrimaryInputs(tokenizer,source){return prepareMarianInputs(tokenizer,source);}
-export function prepareMarianTraditionalInputs(tokenizer,source){return prepareMarianInputs(tokenizer,source,true);}
+export function prepareMarianPrimaryInputs(tokenizer,source,nativeSource){return prepareMarianInputs(tokenizer,source,false,nativeSource);}
+export function prepareMarianTraditionalInputs(tokenizer,source,nativeSource){return prepareMarianInputs(tokenizer,source,true,nativeSource);}
 // Bounded one-pass estimate, not a completeness claim. If a source
 // expands beyond this decoder budget, require a fresh complete source
 // group rather than force EOS or silently accept a clipped draft.
@@ -49,7 +53,7 @@ function assertMarianRunner(runner){
 }
 async function translateMarianComplete(runner,source,opts,hant=false){
  abort(opts?.signal);
- const {inputs,tokenCount}=prepareMarianInputs(runner.tokenizer,source,hant),budget=estimateMarianDecoderBudget(tokenCount);
+ const {inputs,tokenCount}=prepareMarianInputs(runner.tokenizer,source,hant,runner.nativeSourceEncoder??marianNativeSource(runner.tokenizer)),budget=estimateMarianDecoderBudget(tokenCount);
  // Generate once with the measured input-token-based decoder budget,
  // not the old character cap or unconditionally maximum 511 tokens. Forced EOS at the cap would make a
  // clipped sentence look complete; only a natural EOS is accepted.
@@ -67,9 +71,10 @@ export function translateMarianPrimary(runner,source,opts){return translateMaria
 export function translateMarianTraditional(runner,source,opts){return translateMarianComplete(runner,source,opts,true);}
 // The shared runner owner is also used by the isolated hosted comparison fixture.
 export async function loadMarianWasmRunner(load,resources,progress) {
-  if(!resources.has('onnx/encoder_model_quantized.onnx'))throw Error('這個檔案沒有內嵌模型，請拿完整離線版。');
+  if(!resources.has('onnx/encoder_model_quantized.onnx')||!resources.has('native-source-tokenizer.json'))throw Error('這個檔案沒有內嵌模型，請拿完整離線版。');
   if(!WebAssembly)throw Error('瀏覽器禁用 WebAssembly。請向公司 IT 確認離線執行政策。');
-  const wasm=await load('runtime.wasm');
+  const [wasm,nativeSourceBytes]=await Promise.all([load('runtime.wasm'),load('native-source-tokenizer.json')]);
+ const nativeSourceData=await parsePinnedMarianSourceAsset(nativeSourceBytes);
   const wasmURL=URL.createObjectURL(new Blob([wasm],{type:'application/wasm'}));
   const raw=new TextDecoder().decode(await load('runtime.mjs'));
   // A blob module cannot resolve a relative URL against its own origin.
@@ -98,7 +103,7 @@ export async function loadMarianWasmRunner(load,resources,progress) {
   env.backends.onnx.wasm.wasmBinary=wasm;
   const release=()=>{URL.revokeObjectURL(wasmURL);URL.revokeObjectURL(wasmJS);};
   let runner;
-  try{runner=await pipeline('translation',modelId,{device:'wasm',dtype:'q8',local_files_only:true,progress_callback:x=>progress?.(x.status,x.file)});assertMarianRunner(runner);}
+  try{runner=await pipeline('translation',modelId,{device:'wasm',dtype:'q8',local_files_only:true,progress_callback:x=>progress?.(x.status,x.file)});await bindMarianNativeSource(runner.tokenizer,nativeSourceData,runner.model.config);assertMarianRunner(runner);}
   catch(e){try{await runner?.dispose();}catch{}finally{release();}throw e;}
   return {runner,async dispose(){try{await runner.dispose();}finally{release();}}};
 }

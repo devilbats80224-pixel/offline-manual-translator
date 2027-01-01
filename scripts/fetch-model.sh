@@ -3,7 +3,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 rev=046f55aec303cdee3e0318604406d4df20f1e8ea
 url="https://huggingface.co/Xenova/opus-mt-en-zh/resolve/$rev"
-node --input-type=module -e 'import fs from "node:fs"; for (const x of Object.keys(JSON.parse(fs.readFileSync("assets.sha256.json")))) if (!x.startsWith("runtime.")) console.log(x)' |
+node --input-type=module -e 'import fs from "node:fs"; for (const x of Object.keys(JSON.parse(fs.readFileSync("assets.sha256.json")))) if (!x.startsWith("runtime.") && x!=="native-source-tokenizer.json") console.log(x)' |
 while IFS= read -r f; do
   mkdir -p "model-cache/$(dirname "$f")"
   expected=$(node -p "require('./assets.sha256.json')[process.argv[1]]" "$f")
