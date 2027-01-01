@@ -1,6 +1,27 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import packs from '../src/public-draft-result-pack.json' with {type:'json'};
 import {readRetainedSearchablePage} from '../src/retained-searchable-archive.mjs';
+import {readRecoveredReviewedPreviewPage as readHistoricalRecoveredPage} from '../src/recovered-reviewed-preview.mjs';
+import corrections from '../src/retained-local-terminology-corrections.json' with {type:'json'};
+import {createHash} from 'node:crypto';
+const hashBytes=x=>createHash('sha256').update(x).digest('hex');
+// Keep the older immutable receipt as historical source/owner evidence;
+// current mount must instead reopen the independently reviewed two-row
+// correction, with the original source, all graphics and exterior intact.
+function exactCurrentCursorSuccessor(p,page,current,summary,historicalSHA,currentSHA){
+ const old=readHistoricalRecoveredPage(p,page),c=corrections.find(r=>r.edition===p.rawSHA&&r.page===page);
+ assert.ok(old&&c&&current);assert.equal(old.record.afterSHA,historicalSHA);assert.equal(c.afterSHA,currentSHA);
+ assert.equal(c.priorArchiveProofSHA,old.proofSHA);assert.equal(current.record.priorArchiveProofSHA,old.proofSHA);assert.equal(current.proofSHA,hashBytes(JSON.stringify(c)));
+ assert.equal(c.priorBeforeSHA,old.record.beforeSHA);assert.equal(c.priorAfterSHA,old.record.afterSHA);assert.deepEqual(current.record.localTerminologyCorrection,c);
+ assert.equal(hashBytes(summary.before),old.record.beforeSHA);assert.equal(hashBytes(summary.after),currentSHA);assert.notEqual(hashBytes(summary.after),old.record.afterSHA);
+ assert.equal(c.exteriorChanged,0);assert.equal(c.foreignChanged,0);assert.equal(c.rows.length,2);assert.deepEqual(c.rows.map(r=>r.ordinal),[17,18]);assert.ok(c.rows.every(r=>r.actualChangedPixels>0&&r.targetInkPixels>0));
+ assert.deepEqual(current.body.lines,old.body.lines);assert.deepEqual(current.images,old.images);assert.deepEqual(current.record.graphics,old.record.graphics);
+ assert.deepEqual(current.record.localInstitutionWordmark,old.record.localInstitutionWordmark);
+ assert.equal(current.body.result.slice(17,19).join(''),'7.2.5 進行平均量測時，可將每條游標線拆分為兩條，分別量測每組兩條游標線之間的平均高度。');
+ for(const [i,t]of current.body.result.entries())if(i!==17&&i!==18)assert.equal(t,old.body.result[i]);
+ assert.equal(summary.paintAuthority,false);assert.equal(summary.saveAuthority,false);
+ return old;
+}
 const p=packs.find(p=>p.id==='foamtec-03');
 test('reuse existing complete page and readable Step 7 with current source photo review',()=>{
  const r=readRetainedSearchablePage(p,3);
@@ -103,8 +124,8 @@ test('five actual caption and white-body pages reuse exact corrected frames, pre
 });
 test('actual complete coloured captions, linked part number and profilometer sections reopen current frames',async()=>{
  const {readEarlyBundledDraft,readBundledCompletedVisualFrame,readVerifiedInstalledVisualArchive}=await import('../src/reviewed-results-pack.mjs');
- const cases=[['foamtec-08',10,'da76fc61b2914f5aee1d35544f291f74807844b526c0e523a6c8260cd0ca6b3d',4,/HT4536D.*鑽石研磨墊/],['foamtec-03',4,'baa30ba702780215d18efde6d09045ca6cc04f848ea8b3c54c8f792df225ce83',9,/重要步驟/],['kla-arizona-p15',3,'d6abd020a112a7075173460ab7fd5bee7bca3ce957ec09e4dac65e660e77877f',36,/現有配方.*建立新配方/],['kla-arizona-p15',5,'7944bc5e0c311c692e540ae4c212c8ffd3cd47965d733c5914c36c134cc169e3',15,/Level（整平）.*量測結果整平/]];
- await Promise.all(cases.map(async([id,page,sha,i,witness])=>{const p=packs.find(x=>x.id===id),r=readRetainedSearchablePage(p,page),prior=readEarlyBundledDraft({sha:p.rawSHA,bytes:p.rawBytes,recipe:p.recipe}),body=prior.body[page-1],image=prior.images[page-1];assert.ok(r);assert.match(body.result[i],witness);assert.ok(prior.completedFramePages.includes(page));assert.equal(r.record.localCorrection.proof.pixelsOutsideOwnersChanged,0);const f=await readBundledCompletedVisualFrame(prior,page,{body,image,geometry:p.nativeSkeleton[page-1].view,current:()=>true});assert.equal(f?.afterSHA,sha);assert.ok(readVerifiedInstalledVisualArchive(f,{page,body,image})?.current());assert.equal(f.saveAuthority,false);}));
+ const cases=[['foamtec-08',10,'da76fc61b2914f5aee1d35544f291f74807844b526c0e523a6c8260cd0ca6b3d',4,/HT4536D.*鑽石研磨墊/],['foamtec-03',4,'baa30ba702780215d18efde6d09045ca6cc04f848ea8b3c54c8f792df225ce83',9,/重要步驟/],['kla-arizona-p15',3,'d6abd020a112a7075173460ab7fd5bee7bca3ce957ec09e4dac65e660e77877f',36,/現有配方.*建立新配方/],['kla-arizona-p15',5,'247d701f6d5bb2e607d362bf2ebfdab7557f3a3663d7a82db22f5bcf84ad16b5',15,/Level（整平）.*量測結果整平/]];
+ await Promise.all(cases.map(async([id,page,sha,i,witness])=>{const p=packs.find(x=>x.id===id),r=readRetainedSearchablePage(p,page),prior=readEarlyBundledDraft({sha:p.rawSHA,bytes:p.rawBytes,recipe:p.recipe}),body=prior.body[page-1],image=prior.images[page-1];assert.ok(r);assert.match(body.result[i],witness);assert.ok(prior.completedFramePages.includes(page));assert.equal(r.record.localCorrection.proof.pixelsOutsideOwnersChanged,0);const f=await readBundledCompletedVisualFrame(prior,page,{body,image,geometry:p.nativeSkeleton[page-1].view,current:()=>true});assert.equal(f?.afterSHA,sha);assert.ok(readVerifiedInstalledVisualArchive(f,{page,body,image})?.current());if(id==='kla-arizona-p15'&&page===5){const old=exactCurrentCursorSuccessor(p,page,r,f,'7944bc5e0c311c692e540ae4c212c8ffd3cd47965d733c5914c36c134cc169e3',sha);assert.equal(readVerifiedInstalledVisualArchive(f,{page,body:old.body,image}),null);}assert.equal(f.saveAuthority,false);}));
 });
 test('combined two-part caption remains readable in the complete original source page, with one learned semantic group',async()=>{
  const {readEarlyBundledDraft,readBundledCompletedVisualFrame,readVerifiedInstalledVisualArchive}=await import('../src/reviewed-results-pack.mjs');const p=packs.find(x=>x.id==='foamtec-02'),page=3,r=readRetainedSearchablePage(p,page),prior=readEarlyBundledDraft({sha:p.rawSHA,bytes:p.rawBytes,recipe:p.recipe}),body=prior.body[2],image=prior.images[2];assert.ok(r);assert.match(body.result[16],/沾附沉積物/);assert.match(body.result[17],/無塵清潔海綿/);assert.equal(r.record.localCorrection.proof.pixelsOutsideOwnersChanged,0);
@@ -151,7 +172,9 @@ test('actual Utah NanoFab composite wordmark uses all four original strips, neve
  const p=packs.find(x=>x.id==='kla-tencor-utah'),page=4,r=readRecoveredReviewedPreviewPage(p,page),source=sources.entries.find(x=>x.edition===p.rawSHA&&x.page===page),cat=catalog.pages.find(x=>x.edition===p.rawSHA&&x.page===page);assert.equal(r?.record.afterSHA,'453468d628d2637606264cf27b5f00938e73da5f324480b852e10ce10b57b0af');assert.ok(validateRecoveredInstitutionWordmark({q:r.record,source,cat}));
  assert.equal(r.images.lines[0],'nanofab University of Utah');assert.equal(r.images.result[0],'猶他大學 奈米微加工中心');assert.equal(r.record.localInstitutionWordmark.ownerGroup.length,4);assert.equal(r.rows.length,43);
  const wrong=structuredClone(source);wrong.objects.reverse();assert.equal(validateRecoveredInstitutionWordmark({q:r.record,source:wrong,cat}),false);
- const prior=readEarlyBundledDraft({sha:p.rawSHA,bytes:p.rawBytes,recipe:p.recipe}),body=prior.body[page-1],image=prior.images[page-1],f=await readBundledCompletedVisualFrame(prior,page,{body,image,geometry:p.nativeSkeleton[page-1].view,current:()=>true});assert.equal(f?.afterSHA,r.record.afterSHA);assert.ok(readVerifiedInstalledVisualArchive(f,{page,body,image})?.current());assert.equal(f.graphicRows.length,1);
+ const prior=readEarlyBundledDraft({sha:p.rawSHA,bytes:p.rawBytes,recipe:p.recipe}),body=prior.body[page-1],image=prior.images[page-1],f=await readBundledCompletedVisualFrame(prior,page,{body,image,geometry:p.nativeSkeleton[page-1].view,current:()=>true});const current=readRetainedSearchablePage(p,page);assert.equal(f?.afterSHA,'a53b58507042175ce4b0846b8a1d9633d7cb08e4d4abff28f35065ab305433ba');
+ exactCurrentCursorSuccessor(p,page,current,f,r.record.afterSHA,f.afterSHA);assert.equal(readVerifiedInstalledVisualArchive(f,{page,body:r.body,image}),null);
+ assert.ok(readVerifiedInstalledVisualArchive(f,{page,body,image})?.current());assert.equal(f.graphicRows.length,1);assert.equal(f.graphicRows[0].source,r.images.lines[0]);assert.equal(f.graphicRows[0].translation,r.images.result[0]);
 });
 test('actual RIT reticle diagram uses the already complete native reading and unchanged original frame',async()=>{
  const {readEarlyBundledDraft,readBundledCompletedVisualFrame,readVerifiedInstalledVisualArchive}=await import('../src/reviewed-results-pack.mjs');
