@@ -68,20 +68,30 @@ for(const r of knownCatalogue.groups??[]){
  const k=JSON.stringify([edition,page,first]);if(groupPins.has(k))continue;
  groupPins.set(k,Object.freeze({sourceSHA,targetSHA,text,members:Object.freeze(members.map(m=>Object.freeze(m.slice())))}));
 }
+// Reuse the same independently minted adjacent token in the logical lane.
+// The physical lane still obtains its own current owner witness.
+export function prepareExactRecoveredRetainedGroupReading({token,doc,terms,current,blocked}={}){
+ try{
+  if(!(terms instanceof Map)||typeof current!=='function'||typeof blocked!=='function'||!current())return null;
+  const r=readAdjacentLogicalReading(token,doc);if(!r||!r.members.length)return null;
+  const page=r.members[0].page,first=r.members[0].ordinal,section=doc.sections[page-1],pin=groupPins.get(JSON.stringify([doc.fileDigest,page,first]));
+  if(!pin||r.sourceSHA!==pin.sourceSHA||sha(r.source)!==pin.sourceSHA||JSON.stringify(r.members.map(m=>[m.ordinal,m.sourceSHA,m.logicalSourceSHA,m.geometrySHA]))!==JSON.stringify(pin.members))return null;
+  const members=pin.members.map(m=>section.units[m[0]]),source=r.source,text=pin.text,intent=captureReviewedReconstructedTermIntent(terms,source),termStamp=JSON.stringify([...Map.prototype.entries.call(terms)]);
+  if(!intent||!printedNumericInvariant(source,text).exact||!admitsDomainSentence(source,text)||!conditionScreen(source,text)||!exactBrandOrder(source,text)||projectRequiredTerminology(source,text,terms)!==text)return null;
+  let valid=true;const live=()=>{if(!valid)return false;try{return valid=current()===true&&intent()&&JSON.stringify([...Map.prototype.entries.call(terms)])===termStamp&&readAdjacentLogicalReading(token,doc)===r&&members.every((u,i)=>section.units[pin.members[i][0]]===u&&!blocked(u,u.orig)&&!blocked(u,source))&&current()===true;}catch{return valid=false;}};
+  return live()?Object.freeze({ordinal:first,ordinals:Object.freeze(pin.members.map(m=>m[0])),source,text,sourceSHA:pin.sourceSHA,targetSHA:pin.targetSHA,token,current:live,sourceOnly:true,review:true,paintAuthority:false,saveAuthority:false,automaticStore:false}):null;
+ }catch{return null;}
+}
 export function prepareExactRecoveredRetainedGroups({doc,section,byUnit,terms,current,blocked}={}){
  const out=[];
  try{
   if(!(byUnit instanceof Map)||!(terms instanceof Map)||typeof current!=='function'||typeof blocked!=='function'||!current()||doc.sections[section.p-1]!==section)return out;
-  const claims=[...byUnit.values()],termStamp=JSON.stringify([...Map.prototype.entries.call(terms)]);
-  for(const [first,unit]of section.units.entries()){
+  const claims=[...byUnit.values()];
+  for(const [first]of section.units.entries()){
    const pin=groupPins.get(JSON.stringify([doc.fileDigest,section.p,first]));if(!pin)continue;
-   const members=pin.members.map(r=>section.units[r[0]]),token=prepareAdjacentLogicalReading({doc,page:section.p,first,count:members.length,claims,current});
-   const r=token&&readAdjacentLogicalReading(token,doc);
-   if(!r||r.sourceSHA!==pin.sourceSHA||sha(r.source)!==pin.sourceSHA||JSON.stringify(r.members.map(m=>[m.ordinal,m.sourceSHA,m.logicalSourceSHA,m.geometrySHA]))!==JSON.stringify(pin.members))continue;
-   const source=r.source,text=pin.text,intent=captureReviewedReconstructedTermIntent(terms,source);
-   if(!intent||!printedNumericInvariant(source,text).exact||!admitsDomainSentence(source,text)||!conditionScreen(source,text)||!exactBrandOrder(source,text)||projectRequiredTerminology(source,text,terms)!==text)continue;
-   let valid=true;const live=()=>{if(!valid)return false;try{return valid=current()===true&&intent()&&JSON.stringify([...Map.prototype.entries.call(terms)])===termStamp&&readAdjacentLogicalReading(token,doc)===r&&members.every((u,i)=>section.units[pin.members[i][0]]===u&&!blocked(u,u.orig)&&!blocked(u,source))&&current()===true;}catch{return valid=false;}};
-   if(live())out.push(Object.freeze({ordinal:first,ordinals:Object.freeze(pin.members.map(m=>m[0])),source,text,sourceSHA:pin.sourceSHA,targetSHA:pin.targetSHA,token,current:live,sourceOnly:true,review:true,paintAuthority:false,saveAuthority:false,automaticStore:false}));
+   const token=prepareAdjacentLogicalReading({doc,page:section.p,first,count:pin.members.length,claims,current});
+   const reading=token&&prepareExactRecoveredRetainedGroupReading({token,doc,terms,current,blocked});
+   if(reading)out.push(reading);
   }
  }catch{return [];}
  return Object.freeze(out);

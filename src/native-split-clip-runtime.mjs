@@ -1,6 +1,6 @@
 // One bounded fresh source-only PDF realm for structural candidates.
 // Neither the active renderer nor the original native source rows are changed.
-import {prepareExactRecoveredRetainedBodyReading} from './exact-recovered-retained-body-reading.mjs';
+import {prepareExactRecoveredRetainedBodyReading,prepareExactRecoveredRetainedGroupReading} from './exact-recovered-retained-body-reading.mjs';
 import {splitClipNativeCandidate,splitClipNativeSource} from './native-split-clip-source.mjs';
 import {repeatedNativeGlyphCandidate,repeatedNativeGlyphLogicalSource} from './native-repeated-glyph-logical-source.mjs';
 import {recoverNativeDamagedLigatureSource,possibleDamagedLigatureGlyph} from './native-damaged-ligature-source.mjs';
@@ -602,11 +602,11 @@ export function readAdjacentLogicalIntactMember(token,doc,page,unit){
 // No target is ever assigned to a physical member. Share the one bounded
 // complete-source review request and keep its result on the group token.
 const adjacentLogicalDrafts=new WeakMap();
-export async function translateAdjacentLogicalReading(token,doc,{terms,context,translate,current=()=>false}={}){
+export async function translateAdjacentLogicalReading(token,doc,{terms,context,translate,current=()=>false,ordinaryRetainedReading=false}={}){
  try{
   if(!readAdjacentLogicalReading(token,doc)||!(terms instanceof Map)||typeof translate!=='function'||!current())return null;
   const prior=adjacentLogicalDrafts.get(token);
-  if(prior)return prior.terms===terms&&prior.context===context&&prior.live()?prior.promise:null;
+  if(prior)return prior.terms===terms&&prior.context===context&&prior.ordinaryRetainedReading===ordinaryRetainedReading&&prior.live()?prior.promise:null;
   const r=adjacentLogicalReadings.get(token),lines=r.section.units.map(u=>u.text),termStamp=JSON.stringify([...terms]),contextStamp=()=>JSON.stringify([context.nativePageLines,context.nativeAdjacentPageLines,context.nativeDocumentLines,context.maintenanceContext,context.documentMaintenanceContext,context.chamberScope,context.cassetteFeedContext,context.documentScope,context.documentDigest,context.sourcePage]),stamp=contextStamp();
   if(!same(context.nativePageLines,lines)||context.documentDigest!==doc.fileDigest||context.sourcePage!==r.page)return null;
   const source=token.source,logicalLines=lines.slice();logicalLines.splice(r.first,r.count,source);
@@ -616,26 +616,30 @@ export async function translateAdjacentLogicalReading(token,doc,{terms,context,t
    if(!same(logicalDocumentLines.slice(at,at+r.count),lines.slice(r.first,r.first+r.count)))return null;
    logicalDocumentLines.splice(at,r.count,source);
   }
-  let candidate=reviewedReconstructedGroup({edition:doc.fileDigest,page:r.page,first:r.first,group:token});
+  // Prefer the separately reviewed complete exact source group in ordinary
+  // reading, including when the generic maintenance grammar cannot classify
+  // the whole paragraph. No individual member or Store authority follows.
+  const retained=ordinaryRetainedReading===true&&exactReviewedReconstructedContext(doc,r.page,context)&&compatibleExactRecoveredTerms(doc,source,terms)?prepareExactRecoveredRetainedGroupReading({token,doc,terms,current,blocked:()=>false}):null;
+  let candidate=retained?Object.freeze({...retained,edition:doc.fileDigest,page:r.page,ordinal:r.first,kind:'bundled-reviewed-complete-reading',retainedReadingOnly:true}):reviewedReconstructedGroup({edition:doc.fileDigest,page:r.page,first:r.first,group:token});
   let catalogueReading=null;
   // Known reviewed group targets may not bypass a changed relevant glossary
   // through deterministic maintenance classification. No alternate-provider
   // call or old glossary retry can silently revive this exact held relation.
-  if(candidate&&!compatibleReviewedParagraphTerms(terms,detectDocumentProfile(doc.sections),source)){
+  if(candidate&&!retained&&!compatibleReviewedParagraphTerms(terms,detectDocumentProfile(doc.sections),source)){
    if(!exactReviewedReconstructedContext(doc,r.page,context))return null;
    catalogueReading=currentReviewedReconstructedCatalogue(candidate,{doc,source,terms,current:()=>current()===true&&!!readAdjacentLogicalReading(token,doc)});
    if(!catalogueReading)return null;
    candidate=catalogueReading;
   }
-  const deterministic=(context.maintenanceContext||context.documentMaintenanceContext)?recoveredMaintenanceReading(source):null;
+  const deterministic=retained??((context.maintenanceContext||context.documentMaintenanceContext)?recoveredMaintenanceReading(source):null);
   const options={maintenanceContext:context.maintenanceContext,documentMaintenanceContext:context.documentMaintenanceContext,documentScope:context.documentScope,chamberScope:context.chamberScope,cassetteFeedContext:context.cassetteFeedContext,documentDigest:doc.fileDigest,sourcePage:r.page,sourceOrdinal:r.first,nativePageLines:Object.freeze(logicalLines),nativeDocumentLines:logicalDocumentLines?Object.freeze(logicalDocumentLines):null,nativeAdjacentPageLines:context.nativeAdjacentPageLines,allowSentenceRetry:false,allowInstructionRetry:false,verifiedFailedAnchorRetry:null,contextualRetry:null};
-  let valid=true,calls=0;const live=()=>{try{return valid=valid&&(catalogueReading?catalogueReading.current():current()===true&&!!readAdjacentLogicalReading(token,doc))&&JSON.stringify([...terms])===termStamp&&contextStamp()===stamp;}catch{return valid=false;}};
-  const record={terms,context,live,promise:null,target:null};adjacentLogicalDrafts.set(token,record);
+  let valid=true,calls=0;const live=()=>{try{return valid=valid&&(catalogueReading?catalogueReading.current():current()===true&&!!readAdjacentLogicalReading(token,doc))&&(!retained||retained.current())&&JSON.stringify([...terms])===termStamp&&contextStamp()===stamp;}catch{return valid=false;}};
+  const record={terms,context,ordinaryRetainedReading,live,promise:null,target:null};adjacentLogicalDrafts.set(token,record);
   record.promise=(async()=>{try{
    if(!live())return null;
    const relation=deterministic?candidate:null;
    const answer=deterministic?{text:relation?.text??deterministic.text,review:true,verifiedProcedure:false,untranslated:false}:await renderText(source,terms,async(text,reason)=>{if(!live()||calls++!==0)throw Error('group reading held');const x=await translate(text,reason,options);if(!live())throw Error('group reading changed');return x;},options);
-   if(!live()||!answer||answer.issue||answer.untranslated||!(catalogueReading?catalogueReading.current()&&answer.text===catalogueReading.text:deterministic?screenRecoveredStructuredSourceOnlyDraft(source,answer.text,{maintenance:context.maintenanceContext===true}):screenClosedSourceOnlyDraft(source,answer.text,{maintenance:context.maintenanceContext===true}))||guardDomainSenseDraft(source,answer).issue||screenReading(source,answer.text,{maintenance:context.maintenanceContext===true,nativePageLines:logicalLines}).state!=='reading-screen-clear')return null;
+   if(!live()||!answer||answer.issue||answer.untranslated||!(retained?retained.current()&&answer.text===retained.text&&retained.targetSHA===boundedSourceSHA256(answer.text):catalogueReading?catalogueReading.current()&&answer.text===catalogueReading.text:deterministic?screenRecoveredStructuredSourceOnlyDraft(source,answer.text,{maintenance:context.maintenanceContext===true}):screenClosedSourceOnlyDraft(source,answer.text,{maintenance:context.maintenanceContext===true}))||guardDomainSenseDraft(source,answer).issue||screenReading(source,answer.text,{maintenance:context.maintenanceContext===true,nativePageLines:logicalLines}).state!=='reading-screen-clear')return null;
    const targetSHA=boundedSourceSHA256(answer.text);if(!targetSHA||!live())return null;
    const reading={text:answer.text,targetSHA,sourceSHA:token.sourceSHA,sourceOnly:true,semanticAccepted:false,paintAuthority:false,automaticStore:false,oldMemoryEligible:false};
    const reviewedRelation=relation?.targetSHA===targetSHA?relation:null;

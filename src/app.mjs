@@ -6471,7 +6471,7 @@ async function translateJobs(selection=jobs,{focusPage=0,bodyFigurePrefetch=null
             if(groupOwner&&!logicalOwner)throw Error('原始群組資料已變更，請重新處理。');
             if(logicalOwner&&!logicalOwner.current())throw Error('原始字形來源或用語已變更。');
             if(permitted&&logicalOwner?.group){
-             await translateAdjacentLogicalReading(logicalOwner.group,coverageDoc,{terms,context:renderContext,current:logicalOwner.current,
+             await translateAdjacentLogicalReading(logicalOwner.group,coverageDoc,{terms,context:renderContext,current:logicalOwner.current,ordinaryRetainedReading:!fullSopOffline&&!syntheticPublic&&!__LITE__,
               translate:(text,reason,logicalContext)=>translateDraft(text,lane,requestMeta('body',logicalContext,logicalOwner.group,reason))});
              if(!logicalOwner.current())throw Error('原始字形來源或用語已變更。');
             }

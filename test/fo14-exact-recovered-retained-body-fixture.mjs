@@ -3,11 +3,11 @@ import {readFile} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 import {getDocument,OPS,VerbosityLevel} from 'pdfjs-dist/legacy/build/pdf.mjs';
 import {extractNativePdfPageText} from '../src/native-page-text.mjs';
-import {captureSplitClipNativePage,bindSplitClipNativePage,prepareSplitClipNativeInputs,readSplitClipNativeInput,prepareOrdinaryExactRecoveredRoleReading,translateSplitClipLogicalInput,readSplitClipLogicalOutcome,readSplitClipLogicalDraft} from '../src/native-split-clip-runtime.mjs';
+import {captureSplitClipNativePage,bindSplitClipNativePage,prepareSplitClipNativeInputs,readSplitClipNativeInput,prepareOrdinaryExactRecoveredRoleReading,translateSplitClipLogicalInput,readSplitClipLogicalOutcome,readSplitClipLogicalDraft,prepareAdjacentLogicalReading,translateAdjacentLogicalReading,readAdjacentLogicalDraft} from '../src/native-split-clip-runtime.mjs';
 import {prepareNativeMainBodyProjection} from '../src/native-main-body-projection.mjs';
 import {createReviewedDamagedHostCollection} from '../src/native-reviewed-damaged-host.mjs';
 import {prepareNativeReviewedSplitBodyProjection,prepareNativeReviewedSplitAssociationProjection} from '../src/native-reviewed-split-body-projection.mjs';
-import {prepareExactRecoveredRetainedBodyReading} from '../src/exact-recovered-retained-body-reading.mjs';
+import {prepareExactRecoveredRetainedBodyReading,prepareExactRecoveredRetainedGroupReading} from '../src/exact-recovered-retained-body-reading.mjs';
 import {parseGlossary} from '../src/core.mjs';
 import {maintenanceContext} from '../src/translation-quality.mjs';
 import {detectDocumentProfile} from '../src/document-profile.mjs';
@@ -22,8 +22,8 @@ const edition='6b257c08507a149d252142216543f372a3c835b7af2f9fb9fba6625834a596e7'
 assert.equal(createHash('sha256').update(bytes).digest('hex'),edition);
 const t=getDocument({...base,data:bytes.slice()});
 try{
- const pdf=await t.promise,sections=[];let candidate;
- for(let i=1;i<=pdf.numPages;i++){const pg=await pdf.getPage(i),raw=await pg.getTextContent(),{section}=await extractNativePdfPageText({pg,raw,view:pg.getViewport({scale:1}),p:i,OPS});sections.push(section);if(i===2)candidate=captureSplitClipNativePage({section,items:raw.items,list:await pg.getOperatorList(),OPS});pg.cleanup();}
+ const pdf=await t.promise,sections=[];let candidate,groupCandidate;
+ for(let i=1;i<=pdf.numPages;i++){const pg=await pdf.getPage(i),raw=await pg.getTextContent(),{section}=await extractNativePdfPageText({pg,raw,view:pg.getViewport({scale:1}),p:i,OPS});sections.push(section);if(i===2||i===5){const currentCandidate=captureSplitClipNativePage({section,items:raw.items,list:await pg.getOperatorList(),OPS});if(i===2)candidate=currentCandidate;else groupCandidate=currentCandidate;}pg.cleanup();}
  const doc={fileDigest:edition,sections},revision=['exact'],defaults=parseGlossary(defaultTerms(detectDocumentProfile(sections))),terms=resolveScopedLexicalTerms({defaults,current:defaults,catalogue:applyCatalogFacts(deriveConsumableTerms(sections),sections,[]),reviewed:reviewedCorpusTerms(sections,edition),reviewedAuthoritative:verifiedPublicSource(edition)}).terms;assert.ok(bindSplitClipNativePage(candidate,doc,edition));
  const tokens=await prepareSplitClipNativeInputs({candidate,doc,section:sections[1],edition,source:bytes,OPS,revision,readRevision:()=>revision,current:()=>true,open:(data,extra)=>getDocument({...base,...extra,data})});
  const nativePageLines=sections[1].units.map(u=>u.text),nativeDocumentLines=sections.slice(0,2).flatMap(s=>s.units.map(u=>u.text)),adjacent=i=>({page:i+1,lines:sections[i].units.map(u=>u.text)});
@@ -40,5 +40,24 @@ try{
   out.push([i,r.sourceSHA,r.targetSHA]);if(i===5)assert.match(r.text,/氣體盒/);
   const prior=terms.get('chamber');terms.set('chamber','其他');assert.equal(r.current(),false);assert.equal(readSplitClipLogicalDraft(token,doc,2,unit),null);assert.equal(projection.current(),false);if(prior===undefined)terms.delete('chamber');else terms.set('chamber',prior);assert.equal(r.current(),false);
  }
+ // Same canonical PDF already opened for this source-only fixture. Reuse
+ // its exact extracted page graph and independently isolate the p5 group.
+ {const page=5,section=sections[page-1];assert.ok(bindSplitClipNativePage(groupCandidate,doc,edition));const groupTokens=await prepareSplitClipNativeInputs({candidate:groupCandidate,doc,section,edition,source:bytes,OPS,revision,readRevision:()=>revision,current:()=>true,open:(data,extra)=>getDocument({...base,...extra,data})});
+ const group=prepareAdjacentLogicalReading({doc,page,first:6,count:2,claims:groupTokens,current:()=>true});
+ assert.ok(group,'current exact p5 whole damaged source owns both members');
+ const groupContext={documentDigest:edition,sourcePage:page,nativePageLines:section.units.map(u=>u.text),nativeDocumentLines,nativeAdjacentPageLines:{prev:adjacent(page-2),next:adjacent(page)},maintenanceContext:maintenanceContext(section.units.map(u=>u.text)),documentMaintenanceContext:maintenanceContext(nativeDocumentLines)};
+ const approved=prepareExactRecoveredRetainedGroupReading({token:group,doc,terms,current:()=>true,blocked:()=>false});
+ assert.equal(approved?.targetSHA,'16d4f94fa1001f2a5efe0f6a770c3b035999e5e8a129fa7b262ba4f46c03afab');
+ assert.equal(prepareExactRecoveredRetainedGroupReading({token:group,doc,terms,current:()=>true,blocked:()=>true}),null);
+ let groupRequests=0;
+ const actualGroup=await translateAdjacentLogicalReading(group,doc,{terms,context:groupContext,ordinaryRetainedReading:true,current:()=>true,translate:async()=>{groupRequests++;throw Error('Known complete recovered group must not call provider');}});
+ assert.equal(actualGroup?.targetSHA,approved.targetSHA);assert.equal(actualGroup.reviewedRelation.retainedReadingOnly,true);assert.equal(actualGroup.paintAuthority,false);assert.equal(actualGroup.automaticStore,false);assert.equal(groupRequests,0);
+ assert.equal(readAdjacentLogicalDraft(group,doc),actualGroup);
+ const groupBody={label:section.label,lines:groupContext.nativePageLines.slice(),result:groupContext.nativePageLines.slice(),unresolved:groupContext.nativePageLines.map(()=>true)},logicalOwner={group,reviewed:null,current:()=>approved.current()};
+ const records=[6,7].map(i=>{const u=section.units[i],token=groupTokens.find(t=>readSplitClipNativeInput(t,doc,page,u)),r=readSplitClipNativeInput(token,doc,page,u);return {token,page,ordinal:i,source:r.source,sourceSHA:r.sourceSHA,logicalOwner};});
+ const gArgs={doc,body:groupBody,records,terms,current:()=>true,blocked:()=>false},groupProjection=prepareNativeReviewedSplitBodyProjection(gArgs);
+ assert.equal(groupProjection?.result[6],approved.text);assert.equal(groupProjection.result[7],'');assert.equal(groupProjection.paintAuthority,false);assert.equal(prepareNativeReviewedSplitAssociationProjection(gArgs),null);
+ assert.equal(prepareNativeReviewedSplitBodyProjection({...gArgs,records:records.slice(0,1)}),null);
+ groupBody.result[7]='already placed neighbour';assert.equal(groupProjection.current(),false);}
  console.log(JSON.stringify({sourceSHA:edition,actualRecovered:out,sourceRenders:0,modelCalls:0,paintAuthority:false}));
 }finally{await t.destroy();}
