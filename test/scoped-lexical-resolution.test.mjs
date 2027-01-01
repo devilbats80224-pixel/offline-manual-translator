@@ -152,3 +152,26 @@ test('actual per-job lexical resolver shares exact immutable result between body
  nextScope.set('wafer',rebuilt.get('wafer'));assert.equal(ownCurrent(),false);
  const unusual=new Map(job.docConsumables);Object.defineProperty(unusual,'unknown',{value:true});job.docConsumables=unusual;const fallback=resolve(job);assert.notEqual(resolve(job),fallback);
 });
+
+test('immutable lithography defaults are composed once even through repeated exact lexical current guards',async()=>{
+ // Separate module instance so the first cold call is independently counted.
+ const {defaultTerms,fabGlossary,lithographyGlossary}=await import('../src/glossary.mjs?immutable-defaults-regression');
+ const extra=new Map(lithographyGlossary.split('\n').filter(x=>x.includes(' = ')).map(l=>[l.split(' = ')[0].toLowerCase(),l]));
+ const expected=fabGlossary.split('\n').filter(x=>!x.includes(' = ')||!extra.has(x.split(' = ')[0].toLowerCase())).join('\n')+'\n\n'+lithographyGlossary;
+ const originalSplit=String.prototype.split;let builds=0,baseSplits=0;
+ const profile={profile:'litho',current:expected,edition:'actual-profile',reviewedAuthoritative:true,catalogue:new Map([['target','靶材']]),reviewed:new Map([['head','搬送頭']])};
+ try{
+  String.prototype.split=function(...args){if(String(this)===lithographyGlossary&&args[0]==='\n')builds++;if(String(this)===fabGlossary&&args[0]==='\n')baseSplits++;return originalSplit.apply(this,args);};
+  const read=()=>({...profile,defaults:defaultTerms(profile.profile)});
+  const seal=captureScopedLexicalInputCurrent(read);assert.ok(seal);
+  for(let i=0;i<50;i++){assert.equal(defaultTerms('litho'),expected);assert.equal(seal(),true);}
+  assert.equal(defaultTerms('fab'),fabGlossary);assert.equal(defaultTerms('auto'),fabGlossary);
+  assert.equal(builds,1,'unchanged module-owned lithography defaults must not be rebuilt in current guards');
+  assert.equal(baseSplits,1);
+  profile.current=expected+'\ncustom term = 使用者用語';assert.equal(seal(),false);
+  profile.current=expected;assert.equal(seal(),false,'observed user-input drift stays revoked');
+  const next=captureScopedLexicalInputCurrent(read);assert.equal(next(),true);profile.profile='fab';assert.equal(next(),false);profile.profile='litho';assert.equal(next(),false);
+  const third=captureScopedLexicalInputCurrent(read);assert.equal(third(),true);profile.reviewed.set('head','其他');assert.equal(third(),false);profile.reviewed.set('head','搬送頭');assert.equal(third(),false);
+  assert.equal(defaultTerms('litho'),expected);assert.equal(builds,1);assert.equal(baseSplits,1);
+ }finally{String.prototype.split=originalSplit;}
+});

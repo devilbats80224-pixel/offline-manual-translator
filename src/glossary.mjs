@@ -353,9 +353,14 @@ fastener preload = 緊固件預緊力
 diagnostic test = 診斷測試
 functional test = 功能測試`;
 
+// Both inputs are module-owned immutable strings. Compose the static
+// lithography preset once on demand; current user terms and scope still
+// pass through their existing independent lexical guards on every read.
+let lithographyDefaultText=null;
 export function defaultTerms(profile){
   if(profile!=='litho')return fabGlossary;
+  if(lithographyDefaultText!==null)return lithographyDefaultText;
   const extra=new Map(lithographyGlossary.split('\n').filter(x=>x.includes(' = ')).map(l=>[l.split(' = ')[0].toLowerCase(),l]));
   const base=fabGlossary.split('\n').filter(x=>!x.includes(' = ')||!extra.has(x.split(' = ')[0].toLowerCase())).join('\n');
-  return base+'\n\n'+lithographyGlossary;
+  return lithographyDefaultText=base+'\n\n'+lithographyGlossary;
 }
