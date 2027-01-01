@@ -102,7 +102,7 @@ export async function prepareOrdinaryExactRecoveredVisual({doc,section,page,raw,
   ordinarySourceStage('shared-source-enter');
   const owners=nativeItemOwnershipForPage(section),seal=adjacentOperatorSnapshot(list,{retainCurrent:true}),opCurrent=seal&&captureAdjacentOperatorCurrent(list,seal),stamp=JSON.stringify(raw.items),trace=captureBoundedNativeLogicalStyleTranscript(page,list,OPS);
   if(!owners||!opCurrent||!trace||trace.modes.length)return hold('source-transcript');
-  const ownerRaw=captureOrdinaryCurrentNativeOwnerRaw({section,raw,current});
+  const ownerRaw=captureOrdinaryCurrentNativeOwnerRaw({section,raw,current,onStage:note});
   if(!ownerRaw){note('retained-physical-source-raw-graph-held');return hold('raw-owner');}
   const rows=[],used=new Set(),allRaw=new Set();
   const retained=body?readCurrentRetainedOrdinaryGroups({doc,page:section.p,body,current,blocked:(p,i)=>blocked(section.units[i],section.units[i].orig)}):[];
