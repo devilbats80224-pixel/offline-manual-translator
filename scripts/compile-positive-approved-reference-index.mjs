@@ -3,6 +3,7 @@
 // in the single installed accepted association pack.
 import {readFile,writeFile} from 'node:fs/promises';import {createHash} from 'node:crypto';import {resolve,join} from 'node:path';
 import {verifyFreshSourceAssociationProof} from './install-fresh-source-association-custody.mjs';
+import {verifyRotatedCanonicalAssociation} from './install-rotated-canonical-association-custody.mjs';
 const [auditDir,outFile='src/positive-approved-semantic-reference-index.json',deltaEvidence]=process.argv.slice(2);
 if(!auditDir)throw Error('Expected the existing independently audited source catalogue directory');
 const H=x=>createHash('sha256').update(x).digest('hex'),N=x=>x.normalize('NFKC').toLowerCase().replace(/\s+/gu,' ').trim(),T=x=>x.normalize('NFKC').replace(/\s+/gu,' ').trim();
@@ -18,7 +19,7 @@ const finalSHA=H(packBytes);
 if(census.associationSHA!==finalSHA){
  if(!deltaEvidence)throw Error('Current source delta requires exact existing archive census');
  const archive=JSON.parse(await readFile(deltaEvidence,'utf8')),proofPack=JSON.parse(await readFile('src/current-source-context-association-proof.json','utf8')),corrections=JSON.parse(await readFile('src/retained-local-terminology-corrections.json','utf8'));
- const custody=await Promise.all(['current-kla-cursor-725-semantic-revision.json','current-cornell-mask-history-semantic-revision.json'].map(n=>readFile('src/'+n,'utf8').then(JSON.parse)));
+ const custody=await Promise.all(['current-kla-cursor-725-semantic-revision.json','current-cornell-mask-history-semantic-revision.json','current-rotated-canonical-association-custody.json'].map(n=>readFile('src/'+n,'utf8').then(JSON.parse)));
  if(archive.summary.associationSHA!==census.associationSHA||archive.summary.docs!==51||archive.summary.pages!==384||proofPack.schema!=='current-source-context-association-proof-pack-v1'||custody.some(v=>v.sourceOnly!==true||v.semanticApproved!==false))throw Error('Current delta source custody mismatch');
  const roleKey=(edition,page,kind,ordinal)=>[edition,page,kind,ordinal].join(':'),sourceRows=new Map(archive.rows.map(r=>[roleKey(r.edition,r.page,r.kind,r.ordinal),r])),correctedRows=new Map(corrections.flatMap(c=>c.rows.map(r=>[roleKey(c.edition,c.page,'body',r.ordinal),{...r,afterSHA:c.afterSHA}]))),retired=new Map(custody.flatMap(x=>x.retiredPairs).map(x=>[pairKey(x),x])),proofsByOrigin=new Map(),proofByPair=new Map();
  for(const q of proofPack.proofs){const {evidenceSHA,...w}=q;if(H(JSON.stringify(w))!==evidenceSHA)throw Error('Current delta proof digest');const p=currentByPair.get(pairKey(q));if(!p||!p.origins.some(o=>o.edition===q.edition&&o.page===q.page&&o.kind===q.kind&&o.evidenceSHA===evidenceSHA))throw Error('Unbound current delta proof');const sources=[],targets=[];
@@ -34,6 +35,12 @@ if(census.associationSHA!==finalSHA){
   const p=currentByPair.get(pairKey(q)),origin={edition:q.edition,page:q.page,kind:q.kind,evidenceSHA};
   if(!p||p.translation!==q.target||!p.origins.some(o=>originKey(o)===originKey(origin)))throw Error('Fresh source association origin unbound');
   if(q.superseded){const old=currentByPair.get(q.sourceSHA+':'+q.superseded.targetSHA);if(!old||old.translation!==q.superseded.translation||old.origins.some(o=>originKey(o)===originKey(q.superseded.origin))||pack.seeds.some(s=>s.edition===q.edition&&s.page===q.page&&s.unitSha===q.sourceSHA&&s.targetSha===q.superseded.targetSHA))throw Error('Fresh superseded origin still active');}
+  proofsByOrigin.set(pairKey(q)+':'+originKey(origin),q);proofByPair.set(pairKey(q),q.source);
+ }
+ const rotated=custody[2];
+ for(const row of rotated.proofs){if(!verifyRotatedCanonicalAssociation(row))throw Error('Rotated canonical source owner proof');
+  const {evidenceSHA,...q}=row,p=currentByPair.get(pairKey(q)),origin={edition:q.edition,page:q.page,kind:q.kind,evidenceSHA};
+  if(!p||p.translation!==q.target||!p.origins.some(o=>originKey(o)===originKey(origin))||currentByPair.has(q.priorMalformedSourceSHA+':'+q.targetSHA))throw Error('Rotated canonical source supersession unbound');
   proofsByOrigin.set(pairKey(q)+':'+originKey(origin),q);proofByPair.set(pairKey(q),q.source);
  }
  for(const x of baseline){if(!currentByPair.has(pairKey(x))){const r=retired.get(pairKey(x));if(!r||r.translation!==x.target)throw Error('Prior approved relationship disappeared without exact correction custody');retiredCanonicalKeys.add(N(x.source));}}

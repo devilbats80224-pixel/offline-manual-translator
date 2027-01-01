@@ -5,8 +5,8 @@ const terms=()=>parseGlossary(defaultTerms('fab')),src='Using proper procedures 
 test('exact positive reference index binds current accepted pair order; no duplicated translation or negative candidates',async()=>{
  const raw=await readFile(new URL('../src/reviewed-accepted-page-associations.json',import.meta.url));
  assert.equal(positive.associationFileSHA,createHash('sha256').update(raw).digest('hex'));assert.equal(positive.associationLedgerSHA,pack.ledgerSHA);
- const bit=Buffer.from(positive.eligibleBits,'base64');assert.equal(Array.from(bit).reduce((n,v)=>n+v.toString(2).replace(/0/gu,'').length,0),3758);
- assert.equal(Object.keys(positive.canonicalRefs).length,3535);assert.equal(positive.scopeRequired.length,124);assert.equal(positive.pairCount,3805);assert.equal(positive.canonicalCountAudit,4569);assert.ok(Object.values(positive.canonicalRefs).every(i=>Number.isSafeInteger(i)&&i<pack.pairs.length&&(bit[i>>3]&(1<<(i%8)))));
+ const bit=Buffer.from(positive.eligibleBits,'base64');assert.equal(Array.from(bit).reduce((n,v)=>n+v.toString(2).replace(/0/gu,'').length,0),3757);
+ assert.equal(Object.keys(positive.canonicalRefs).length,3534);assert.equal(positive.scopeRequired.length,124);assert.equal(positive.pairCount,3804);assert.equal(positive.canonicalCountAudit,4568);assert.ok(Object.values(positive.canonicalRefs).every(i=>Number.isSafeInteger(i)&&i<pack.pairs.length&&(bit[i>>3]&(1<<(i%8)))));
  assert.equal(positive.paintAuthority,false);assert.equal(positive.saveAuthority,false);assert.equal(positive.automaticStore,false);assert.ok(!JSON.stringify(positive).includes(target));
 });
 test('known positive semantic source goes directly to correct reading before model; unapproved context does not fabricate',async()=>{
@@ -60,4 +60,15 @@ test('actual fresh source-owner custody installs complete approved meanings with
  }
  assert.equal(added,3);assert.equal(superseded,1);
  const [row]=fresh.proofs;assert.throws(()=>installFreshSourceAssociationCustody({pack,index:positive,proofs:[row],packSHA:positive.associationFileSHA}),/scope collision/);
+});
+
+import rotated from '../src/current-rotated-canonical-association-custody.json' with {type:'json'};
+import {verifyRotatedCanonicalAssociation} from '../scripts/install-rotated-canonical-association-custody.mjs';
+test('actual current rotated canonical source replaces malformed aliases without learning held origins or changing archive',()=>{
+ const canonical=new Set(),scopes=new Set();for(const q of rotated.proofs){
+  assert.ok(verifyRotatedCanonicalAssociation(q));assert.equal(verifyRotatedCanonicalAssociation({...q,source:q.source+' extra'}),false);assert.equal(verifyRotatedCanonicalAssociation({...q,page:6}),false);
+  const a=readAcceptedPageAssociation(q),b=readPositiveApprovedSense(q.source,q),c=readPositiveApprovedSense(q.source);assert.equal(a?.translation,q.target);assert.equal(a?.evidenceSHA,q.evidenceSHA);assert.equal(b?.translation,q.target);assert.equal(c?.translation,q.target);assert.equal(a?.paintAuthority,false);assert.equal(a?.saveAuthority,false);
+  assert.equal(readAcceptedPageAssociation({...q,source:q.priorMalformedSource}),null);assert.equal(readPositiveApprovedSense(q.priorMalformedSource),null);canonical.add(q.sourceSHA+':'+q.targetSHA);scopes.add(q.edition+':'+q.page+':'+q.sourceSHA);
+ }
+ assert.equal(canonical.size,9);assert.equal(scopes.size,15);assert.equal(rotated.retiredPairs.length,10);assert.equal(rotated.retiredPairs.flatMap(r=>r.heldOrigins).length,3);for(const r of rotated.retiredPairs){assert.ok(!pack.pairs.some(p=>p.sourceSHA===r.sourceSHA&&p.targetSHA===r.targetSHA));for(const o of r.heldOrigins)assert.equal(readAcceptedPageAssociation({...o,source:r.oldSource}),null);}
 });
