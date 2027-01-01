@@ -541,6 +541,8 @@ function descriptiveEquipmentRoles(source,target){
  /(?:所示|圖中)(?:的)?陣列(?:遵循|依照|採用)\s*GCA\s*(?:規則|協定|程序)[，,；;]\s*(?:而|但)\s*ASML\s*軟體(?:運作|操作)(?:略有|稍有|稍微)不同/u,'contrast');
  pair(/\buse of optical microscopes, while for DUV processing the use of SEM inspection is required/iu,
  /(?:使用|包括|包含)\s*光學顯微鏡[^。；;]*[，,；;]\s*(?:而)?\s*DUV\s*製程(?:則)?(?:需|須|必須)(?:要)?使用\s*SEM\s*檢查/u,'contrast');
+ pair(/\ba key on the left side of the die has a negative X Key Offset value, while a key on the right side of the die has a positive X key offset\b/iu,
+ /晶粒左側的(?:對準標記|Key)(?:具有|為)負\s*X\s*Key Offset(?:（[^）]+）)?\s*值[，,；;]\s*(?:而|但)右側的(?:對準標記|Key)(?:則)?(?:具有|為)正\s*X\s*Key Offset\s*值/u,'contrast');
  pair(/\bcontact mask aligners could not achieve adequate alignment across wafers\b/iu,
  /接觸式光罩對準機(?:無法|未能|不能)(?:獲得|達到|實現)(?:足夠(?:的)?\s*(?:整片|全片)?晶圓對準(?:精度|準確度)|晶圓各位置(?:所需|必要)(?:的)?對準(?:精度|準確度))/u,'capability');
  pair(/\bno ability to compensate for scaling and orthogonality changes caused by processing or introduced by mask making variations\b/iu,
