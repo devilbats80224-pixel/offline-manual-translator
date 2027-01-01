@@ -334,6 +334,10 @@ class IncompleteMetadata(ValueError):
         self.total=total
 
 
+class JobPageGrowth(IncompleteMetadata):
+    """New unrelated attempt jobs appeared during pagination; restart one exact snapshot."""
+
+
 class MetadataPlanError(ValueError):
     """Typed metadata failure with no raw response or credential details."""
 
@@ -380,13 +384,13 @@ def get_json(path, field):
             raise ValueError("invalid metadata object")
         return row
     if field=="jobs":
-        # Exact same-run attempt listing. GitHub's 100-row endpoint repeatedly
-        # timed out for this real 77-job workflow; use at most four 30-row
-        # official pages, not a partial witness or a wider credential scope.
+        # Exact same-run attempt listing. Smaller pages avoid the large endpoint
+        # timing out. The current official total determines the finite scan,
+        # not a fixed workflow job count; append-only growth restarts a snapshot.
         n=int(path.split("/attempts/",1)[1].split("/",1)[0])
         base=path.removesuffix("per_page=100")+"per_page=30&page="
-        values=[];total=None;ids=set();names=set();head=None
-        for page in range(1,5):
+        values=[];total=None;ids=set();names=set();head=None;page=1
+        while total is None or len(values)<total:
             try:
                 row=read(base+str(page))
             except OSError as error:
@@ -395,12 +399,13 @@ def get_json(path, field):
                 if total is not None:error.metadata_partial=(values,total)
                 raise
             count=row.get("total_count");items=row.get("jobs")
-            if type(count) is not int or not 0<=count<=100 or type(items) is not list:
+            if type(count) is not int or count<0 or type(items) is not list:
                 raise ValueError("ambiguous metadata count")
             if total is None:total=count
-            if total!=count:
+            if count<total:
                 raise MetadataPlanError("metadata-job-page-total-drift")
-            expected=min(30,max(0,total-(page-1)*30))
+            growth=count>total
+            expected=min(30,max(0,count-(page-1)*30))
             if len(items)>expected:
                 raise ValueError("ambiguous metadata page length")
             for item in items:
@@ -413,10 +418,17 @@ def get_json(path, field):
                 if item["head_sha"]!=head:
                     raise MetadataPlanError("metadata-job-page-head-drift")
                 ids.add(item["id"]);names.add(item["name"]);values.append(item)
+            if growth:
+                # Every observed row was independently checked above. Never
+                # select from a mixed-count snapshot, even if the producer was
+                # already visible: retry a complete stable listing and verify
+                # the exact observed prefix and terminal proof rows.
+                raise JobPageGrowth(values,count)
             if len(items)<expected:
                 raise IncompleteMetadata(values,total)
             if len(values)==total:
                 return values
+            page+=1
         raise MetadataPlanError("metadata-job-page-incomplete")
     row=read(path)
     if field=="attempt":
@@ -515,21 +527,26 @@ def plan(ctx, attempt, shard, reuse, file):
     # declines carry-forward; current verification must still fail closed.
     if (not reuse) or (1<attempt<=20):
         # At most two additional logical metadata reads across the whole
-        # plan. Each jobs read is bounded to four official pages; preserve
+        # plan. Each jobs read is bounded by a stable official total; preserve
         # the same 10s request timeout and all existing workflow deadlines.
         # Do not retry selection, mismatched identities, complete stale
         # listings, or conflicting data.
         retry_budget=2
         def metadata(path,field,job_attempt=None):
             nonlocal retry_budget
-            observed={};observed_job_ids={};observed_total=None
+            observed={};observed_job_ids={};observed_prefix=[];observed_total=None
             def observe_partial(rows,total=None):
-                nonlocal observed_total
+                nonlocal observed_total,observed_prefix
                 if field=="jobs" and total is not None:
                     if any(row.get("head_sha")!=ctx["head"] for row in rows):
                         raise MetadataPlanError("metadata-job-page-head-drift")
-                    if observed_total is not None and observed_total!=total:
+                    if observed_total is not None and total<observed_total:
                         raise MetadataPlanError("metadata-job-page-total-drift")
+                    identities=[(row["name"],row["id"],row["run_id"],row["run_attempt"],row["head_sha"]) for row in rows]
+                    overlap=min(len(identities),len(observed_prefix))
+                    if identities[:overlap]!=observed_prefix[:overlap]:
+                        raise MetadataPlanError("metadata-job-page-known-row-drift")
+                    if len(identities)>len(observed_prefix):observed_prefix=identities
                     observed_total=total
                     for row in rows:
                         identity=(row["id"],row["run_id"],row["run_attempt"],row["head_sha"])
@@ -551,8 +568,12 @@ def plan(ctx, attempt, shard, reuse, file):
                     # A complete response after any partial response must
                     # retain every known immutable row exactly; disappearance
                     # or replacement is not evidence of eventual consistency.
-                    if observed_total is not None and len(rows)!=observed_total:
+                    if observed_total is not None and len(rows)<observed_total:
                         raise MetadataPlanError("metadata-job-page-total-drift")
+                    if field=="jobs" and observed_prefix:
+                        identities=[(row["name"],row["id"],row["run_id"],row["run_attempt"],row["head_sha"]) for row in rows]
+                        if identities[:len(observed_prefix)]!=observed_prefix:
+                            raise MetadataPlanError("metadata-job-page-known-row-drift")
                     for name,identity in observed_job_ids.items():
                         row=exactly_one(rows,"name",name)
                         if not row or (row["id"],row["run_id"],row["run_attempt"],row["head_sha"])!=identity:
@@ -587,6 +608,9 @@ def plan(ctx, attempt, shard, reuse, file):
                     if error.code not in (408,429,500,502,503,504):
                         raise MetadataPlanError("metadata-http-terminal"+detail) from None
                     reason="metadata-transient-http"
+                except JobPageGrowth as error:
+                    observe_partial(error.rows,error.total)
+                    reason="metadata-job-append-growth"
                 except IncompleteMetadata as error:
                     observe_partial(error.rows,error.total)
                     reason="metadata-short-page"
