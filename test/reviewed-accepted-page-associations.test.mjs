@@ -133,3 +133,8 @@ test('verified original headers and completed alignment prose are learned withou
  const s=c.body[4].lines[6];assert.equal(readAcceptedPageAssociation({edition:c.rawSHA,page:5,kind:'body',source:s}),null);
  assert.match(readAcceptedPageAssociation({edition:c.rawSHA,page:5,kind:'body-group',source:s.split(' Each one of the steppers uses a different set of')[0]})?.translation,/光罩對準與晶圓對準/u);
 });
+test('Yale cover learns real technical meaning but not individuals, logo or approval mark',()=>{
+ const p=manuals.find(x=>x.id==='yale-kla-p7'),page=1;for(const i of [7,18,20,21])assert.equal(readAcceptedPageAssociation({edition:p.rawSHA,page,kind:'body',source:p.body[0].lines[i]}),null);
+ assert.equal(readAcceptedPageAssociation({edition:p.rawSHA,page,kind:'image',source:'Yale'}),null);assert.equal(readAcceptedPageAssociation({edition:p.rawSHA,page,kind:'image',source:'✓'}),null);
+ assert.equal(readAcceptedPageAssociation({edition:p.rawSHA,page,kind:'body',source:'Instrument Manager'})?.translation,'儀器經理');
+});
