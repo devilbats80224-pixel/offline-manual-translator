@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import review from '../src/current-photo-source-reading-a1-third.json' with {type:'json'};
 import {readRetrospectiveReviewedPhotoDisposition,correctReviewedCameraLiteralReading,reconcileReviewedNativeContamination,hasCurrentReviewedCameraLiteralReading} from '../src/retrospective-photo-reading.mjs';
 import {readRecoveredReviewedPreviewPage} from '../src/recovered-reviewed-preview.mjs';
+import {readFreshReviewedGraphicSource,readFreshReviewedGraphicSourceCoverage} from '../src/fresh-reviewed-graphic-source.mjs';
 import {clearNativeDecorationOnlyImageReview,noConfirmedImageText} from '../src/image-review.mjs';
 test('actual third batched visual source review admits only the reviewed source photo and vector roles',async()=>{
  const app=readFileSync(new URL('../src/app.mjs',import.meta.url),'utf8'),from=app.indexOf('async function revalidatePublicImageSaved('),to=app.indexOf('async function scanImageRange(',from);
@@ -39,6 +40,18 @@ test('actual third batched visual source review admits only the reviewed source 
     }
    }else{assert.equal(after,before);}
    const altered=job.doc.namedRasterOwnersAt();altered[0].operatorIndex++;assert.equal(readRetrospectiveReviewedPhotoDisposition({...job.doc,namedRasterOwnersAt:()=>altered},e.page,{bytes:e.sourceBytes}),null);owners+=e.objects.length;continue;
+  }
+  if(e.sourceReviewEvidence?.retainedPhotoOcrDispositionsSHA&&proof.printedLiteralRows?.length){
+   // The exact reviewed source is not "no text": it contains the actual
+   // original printed IPA, while the legacy OCR contains arrow/noise and
+   // a corrupted literal target. The old saved section cannot be blessed.
+   assert.equal(after,before);assert.equal(after.imageReview.graphicSourceUnknown,1);
+   const retained=readRecoveredReviewedPreviewPage(d,e.page);assert.ok(retained);assert.equal(retained.record.paintAuthority,false);assert.equal(retained.record.saveAuthority,false);
+   const revision=['current-source','current-terms'],doc={...job.doc,sections:structuredClone(d.nativeSkeleton)},args={doc,page:e.page,bytes:e.sourceBytes,revision,current:()=>true,overridden:()=>false};
+   const fresh=readFreshReviewedGraphicSource(args);assert.ok(fresh?.current());assert.deepEqual(fresh.section.lines,proof.printedLiteralRows);assert.deepEqual(fresh.section.result,proof.printedLiteralRows);assert.ok(fresh.section.unresolved.every(x=>!x));assert.equal(fresh.section.imageReview.graphicSourceUnknown,0);assert.equal(fresh.paintAuthority,false);assert.equal(fresh.saveAuthority,false);
+   const exact=readFreshReviewedGraphicSourceCoverage(fresh.section,{doc,page:e.page,revision});assert.deepEqual(exact.rows,proof.printedLiteralRows.map(source=>({source,target:source,literal:true})));
+   assert.equal(readFreshReviewedGraphicSource({...args,overridden:()=>true}),null);assert.equal(readFreshReviewedGraphicSource({...args,bytes:e.sourceBytes+1}),null);
+   named[0].operatorIndex++;assert.equal(fresh.current(),false);assert.equal(readFreshReviewedGraphicSource(args),null);owners+=e.objects.length;continue;
   }
   assert.equal(after.imageReview.graphicSourceUnknown,0,e.id+':'+e.page+' must clear proven no-text reading only');assert.equal(before.imageReview.graphicSourceUnknown,1);if(proof.cameraCorrection){assert.notDeepEqual(after.lines,before.lines);assert.deepEqual(after.lines,after.result);}else assert.deepEqual(after.lines,before.lines);
   if(e.printedLiteralRows){assert.deepEqual(proof.printedLiteralRows,before.lines);assert.deepEqual(after.result,before.result);const foreign={...before,result:before.result.map((x,i)=>i?'':x+'1')};assert.equal(await actual(job,e.page,foreign,new Map()),foreign);}
