@@ -47,9 +47,9 @@ test('previously unavailable Lithius page four is exact current-source photo clo
  const prior=readEarlyBundledDraft({sha:p.rawSHA,bytes:p.rawBytes,recipe:p.recipe}),f=await readBundledCompletedVisualFrame(prior,4,{current:()=>true});assert.ok(f?.current());assert.equal(f.saveAuthority,false);assert.equal(H(f.after),q.record.afterSHA);assert.equal(q.body.lines.length,15);
  for(const bytes of [f.before,f.after]){const im=await loadImage(Buffer.from(bytes)),cv=createCanvas(im.width,im.height),ctx=cv.getContext('2d');ctx.drawImage(im,0,0);for(const o of q.record.cameraLiteralClosure.photos){const [x,y,r,b]=o.rect;assert.equal(H(ctx.getImageData(x,y,r-x,b-y).data),o.sourceCropRGBASHA);}}
 });
-test('actual Cornell UI localization restores 314 known screenshot fields without repainting controls, data or nontext pixels',async()=>{
+test('actual Cornell UI localization restores 584 known screenshot fields without repainting controls, data or nontext pixels',async()=>{
  const p=packs.find(x=>x.id==='asml-cornell-job-programming');
- for(const [page,count] of [[1,20],[2,23],[3,41],[5,34],[9,30],[12,33],[13,36],[14,46],[15,51]]){
+ for(const [page,count] of [[1,20],[2,23],[3,41],[4,49],[5,34],[6,52],[7,44],[8,40],[9,30],[10,41],[11,44],[12,33],[13,36],[14,46],[15,51]]){
   const q=readRecoveredReviewedPreviewPage(p,page);assert.ok(q,'actual localized Cornell UI '+page);assert.equal(q.record.photoOnly,false);assert.equal(q.images.imageReview.labels,count);assert.equal(q.images.imageReview.unplaced,0);
   const source=sources.entries.find(s=>s.edition===p.rawSHA&&s.page===page),g=q.record.localGraphicReview,photos=g.screenOwners.map(o=>o.sourceFrameBox),regions=[...q.record.localCorrection.proof.changes.map(r=>r.region),...(q.record.localCorrection.proof.groupChanges??[]).map(r=>r.region)];
   assert.equal(validators.validateCurrentSourceUILocalization({q:q.record,source,pack:p,photos,regions}),true);
@@ -59,6 +59,7 @@ test('actual Cornell UI localization restores 314 known screenshot fields withou
   for(const v of q.record.graphics.filter(v=>v.ownerXref===own.ownerXref)){const [a,b,c,d]=v.boxes[0];for(let j=b-y;j<d-y;j++)mask.fill(1,j*w+a-x,j*w+c-x);}
   for(const [i,bytes] of [f.before,f.after].entries()){const im=await loadImage(Buffer.from(bytes)),cv=createCanvas(im.width,im.height),ctx=cv.getContext('2d');ctx.drawImage(im,0,0);const rgba=ctx.getImageData(x,y,w,h).data,kept=Buffer.alloc((w*h-own.regionPixelCount)*4);let out=0;for(let k=0;k<mask.length;k++)if(!mask[k]){kept.set(rgba.subarray(k*4,k*4+4),out);out+=4;}assert.equal(out,kept.length);assert.equal(H(kept),i?own.afterNontextRGBA:own.sourceNontextRGBA);}}
   if(page===3||page===15){assert.equal(g.screenOwners.length,2);const bad=structuredClone(q.record);bad.localGraphicReview.screenOwners.reverse();assert.equal(validators.validateCurrentSourceUILocalization({q:bad,source,pack:p,photos,regions}),false);}
+  if(page===8){const preserved=[875,406,920,434],overlap=(a,b)=>a[0]<b[2]&&b[0]<a[2]&&a[1]<b[3]&&b[1]<a[3];assert.ok(q.record.graphics.every(v=>!overlap(v.sourceAssetBox,preserved)),'LL/LR legend labels and swatches must stay unchanged');}
   if(page===12)assert.equal(q.images.lines.filter(x=>x==='None').length,5);
  }
 });
