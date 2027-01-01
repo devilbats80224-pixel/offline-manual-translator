@@ -23,7 +23,7 @@ export function captureScopedNeighborSourceOwner({doc,section,ordinal,unit,box,r
   const chosen=new Set(matches[0]),selected=matches[0].map(i=>trace.out[i]?.bounds);
   const geometry=atomicSourceProtectedGeometry(raw,new Set(ids),list,view,OPS,{fillGeometry:true,records:true,retainOrthogonalVectorText:true}),rasters=rasterBounds(list,OPS);
   if(!geometry||!Array.isArray(rasters))return null;
-  const foreign=[...trace.out.filter((_,i)=>!chosen.has(i)).map(x=>x.bounds),...geometry.map(x=>x.scope),...rasters,...annotations.map(x=>x.rect)];
+  const foreign=[...trace.out.filter((r,i)=>!chosen.has(i)&&typeof r.text==='string'&&r.text.trim()).map(x=>x.bounds),...geometry.map(x=>x.scope),...rasters,...annotations.map(x=>x.rect)];
   if(!selected.length||![...selected,...foreign].every(rect))return null;
   let valid=true;const source=unit.orig,target=unit.tr,live=()=>{try{return valid=valid&&current()===true&&member.current()&&section.units[ordinal]===unit&&unit.boxes[0]===box&&unit.orig===source&&unit.text===source&&unit.tr===target;}catch{return valid=false;}};
   if(!live())return null;
@@ -60,11 +60,11 @@ export function restoreScopedNeighborSourceClearance({owner,before,host,viewport
   if(!issued.has(owner)||!owner.current()||!current()||!before||!host||!proof?.clean?.context||!Array.isArray(margin)||!margin.length||!margin.every(rect)||before.width!==host.canvas.width||before.height!==host.canvas.height)return null;
   const project=q=>{const a=viewport.convertToViewportPoint(q[0],q[3]),b=viewport.convertToViewportPoint(q[2],q[1]);return [Math.floor(a[0]),Math.floor(a[1]),Math.ceil(b[0]),Math.ceil(b[1])];};
   const m=margin.map(project),L=Math.max(0,Math.min(...m.map(r=>r[0]))),T=Math.max(0,Math.min(...m.map(r=>r[1]))),R=Math.min(before.width,Math.max(...m.map(r=>r[2]))),B=Math.min(before.height,Math.max(...m.map(r=>r[3]))),w=R-L,h=B-T;if(w<=0||h<=0)return null;
-  const src=before.getContext('2d',{willReadFrequently:true}).getImageData(L,T,w,h),dst=host.getImageData(L,T,w,h),pv=proof.pv,ctx=proof.clean.context;
+  const original=before.getContext('2d',{willReadFrequently:true}),src=original.getImageData(L,T,w,h),dst=host.getImageData(L,T,w,h),pv=proof.pv,ctx=proof.clean.context;
   const footprint=(x,y)=>{const a=viewport.convertToPdfPoint(L+x,T+y),b=viewport.convertToPdfPoint(L+x+1,T+y+1);return [a[0],b[1],b[0],a[1]];};
   const backing=q=>{const a=pv.convertToViewportPoint(q[0],q[3]),b=pv.convertToViewportPoint(q[2],q[1]),x=Math.floor(a[0]),y=Math.floor(a[1]),r=Math.ceil(b[0]),t=Math.ceil(b[1]);if(x<0||y<0||r>ctx.canvas.width||t>ctx.canvas.height||r<=x||t<=y)return null;const v=ctx.getImageData(x,y,r-x,t-y).data,z=v.slice(0,4);return v.every((n,i)=>n===z[i%4])?z:null;};
   const out=planScopedNeighborSourceClearance({before:src.data,mounted:dst.data,width:w,height:h,margin,selected:owner.selected,foreign:owner.foreign,footprint,backing,current:()=>owner.current()&&current()});
-  if(!out||!owner.current()||!current()||!equal(dst.data,host.getImageData(L,T,w,h).data))return null;
+  if(!out||!owner.current()||!current()||!equal(src.data,original.getImageData(L,T,w,h).data)||!equal(dst.data,host.getImageData(L,T,w,h).data))return null;
   if(out.changed){dst.data.set(out.pixels);host.putImageData(dst,L,T);}
   return owner.current()&&current()?out.changed:null;
  }catch{return null;}
