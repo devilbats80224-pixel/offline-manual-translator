@@ -27,7 +27,8 @@ test('actual layout routes each generic body owner into detached target and reve
  const source=readFileSync(new URL('../src/layout.mjs',import.meta.url),'utf8');
  const start=source.indexOf('const protectBodyOwners='),end=source.indexOf('const retainedSourcePlanes=',start),body=source.slice(start,end);
  assert.match(body,/const protectBodyOwners=direct&&displayRows\.length>0&&!!scopedDirect;/);
- assert.match(body,/if\(protectBodyOwners&&!verifyProtectedOwners\(\)\)/);
+ assert.match(body,/if\(protectBodyOwners&&!atomicOrdinaryCandidate&&!verifyProtectedOwners\(\)\)/);
+ assert.match(body,/uiLayoutPhase\('ui-layout-ordinary-remainder-start'\);[\s\S]*?atomicOrdinaryCandidate\?inspectAtomicOrdinaryProtectedBoundary\(\{[^}]*verifyProtectedOwners,[^}]*\}\):null;[\s\S]*?if\(atomicBoundary&&!atomicBoundary\.protectedCurrent\)/);
  assert.match(body,/target=ownerTransaction\.context;[\s\S]*?try\{/);
  assert.match(body,/finally\{[\s\S]*?if\(ownerTransaction\)\{\s+target=ownerTarget;/);
  assert.match(body,/ownerTransaction\.finish\(\{cancel:ownerFailed,conflictingStamp,onCommit:ownerCommitProof\(ownerLengths\)\}\)/);
