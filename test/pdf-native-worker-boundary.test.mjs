@@ -523,3 +523,28 @@ test('ordinary request validation has a single pure function identity, independe
  const {readFile}=await import('node:fs/promises'),raw=await readFile(new URL('../src/pdf-native-ordinary-worker-request.mjs',import.meta.url),'utf8');
  assert.doesNotMatch(raw,/from ['"][^'"]*(?:scoped|reviewed-pair|worker-boundary)/u);
 });
+
+test('a valid version-bound native worker is dispatched at the actual expanded bundle size, without a fixed JS length ceiling',async()=>{
+ const {useNativePdfWorker}=await import('../src/pdf-native-browser-worker-client.mjs');
+ // The c706 hosted candidate actually decoded 12,242,194 JS code units.
+ // This equivalent-length synthetic script proves host admission independent
+ // of device-specific font rendering; the real hosted Save/independent PDF
+ // reopen check still gates the actual emitted candidate in CI.
+ const script='/*'+'x'.repeat(12_242_190)+'*/';
+ let spawned=0,dispatched=0,ended=0;
+ const c=useNativePdfWorker({version,available:()=>true,deadline:1000,
+  readBundle:build=>build===version?script:null,
+  spawn(content){assert.equal(content,script);spawned++;return {
+   terminate(){ended++;},
+   postMessage(r){dispatched++;assert.equal(r.kind,'review');assert.equal(r.version,version);assert.equal(r.sourceSha,input.sourceSha);
+    r.replyPort.postMessage({kind:'reviewed',renderMode:'standard',nonce:r.nonce,version,sourceSha:r.sourceSha,
+     finalSha:sha(out),pageNumber:1,bytes:out.slice(),proofs:[1,1.8,2.7,4,5].map(scale=>({scale,changed:1}))});
+   }
+  };}
+ });
+ assert.equal((await c(input))?.finalSha,sha(out));assert.equal(spawned,1);assert.equal(dispatched,1);assert.equal(ended,1);
+ for(const wrong of [null,undefined,'','  \n',42]){
+  const missing=useNativePdfWorker({version,available:()=>true,deadline:1000,readBundle:()=>wrong,spawn(){throw Error('missing/non-string must never spawn');}});
+  assert.equal(await missing(input),null);
+ }
+});

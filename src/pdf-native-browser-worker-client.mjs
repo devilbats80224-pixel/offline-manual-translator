@@ -46,7 +46,11 @@ export function useNativePdfWorker({version,readBundle,spawn,available,deadline,
  return createNativePdfWorkerClient({version,deadline,prepareFor,start(warming){
   if(!available?.())return null;
   const script=readBundle?.(version);
-  if(typeof script!=='string'||script.length<100||script.length>8*1024*1024)return null;
+  // The caller supplies the exact build-bound embedded worker (or the
+  // SHA-verified hosted asset). Expanded code size is not source authority:
+  // a fixed length ceiling silently disabled genuine native Save as the
+  // verified bundle grew. Retain nonempty code and existing reply proofs.
+  if(typeof script!=='string'||!(/\S/u.test(script)))return null;
   return spawn(script,warming);
  }});
 }
