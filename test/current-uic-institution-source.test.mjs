@@ -36,3 +36,5 @@ test('source compiler preserves exact original archive custody while transport o
  assert.deepEqual(bound.frames.map(f=>f.page),[7,6,5]);assert.equal(old.length,7);
  assert.throws(()=>bindCoreDraftRecipe({packs:[p],frames:old.map(f=>f.page===1?{...f,afterSHA:'0'.repeat(64)}:f),manifest:{rows:manifest.rows.filter(r=>r.id===p.id)},recipe}));
 });
+
+ test('current UIC institution source and its graphic source dependencies invalidate semantic recipe',async()=>{const {readFile}=await import('node:fs/promises');const recipe=await readFile(new URL('../build.mjs',import.meta.url),'utf8');const section=recipe.slice(recipe.indexOf('const semanticFiles='),recipe.indexOf('const domainRecipeSources='));for(const name of ['current-uic-institution-source','fresh-reviewed-graphic-source','recovered-institution-wordmark'])assert.ok(section.includes("'"+name+"'"),name);});
