@@ -90,13 +90,19 @@ test('Fo13 exact retained vector exterior is copied from original, never accepte
  const input={original,clean,candidate,width,height,scopes,rasters,stroke};const p=projectFo13HostOwnerOnlyFrames(input);
  assert.ok(p);assert.equal(p.clean[(3*width+16)*4],80);assert.equal(p.target[(3*width+16)*4],80);assert.equal(p.exteriorRestored,1);
  assert.ok(ownedOmissionRasterProof({original,clean:p.clean,final:p.target,width,height,scopes,rasters}));
+ // Original vector geometry may itself overlap a raster. Discard the
+ // differing renderer bytes and prove the exact original raster survives.
+ const overlapRasters=rasters.map((r,i)=>i===0?[15,2,18,5]:r),protectedProjection=projectFo13HostOwnerOnlyFrames({...input,rasters:overlapRasters});
+ assert.ok(protectedProjection,'exact retained source stroke overlap still preserves the original raster byte');
+ assert.equal(protectedProjection.target[(3*width+16)*4],original[(3*width+16)*4]);
+ assert.ok(ownedOmissionRasterProof({original,clean:protectedProjection.clean,final:protectedProjection.target,width,height,scopes,rasters:overlapRasters}));
  const expected={original:original.slice(),clean:clean.slice(),candidate:candidate.slice()};
- for(const [frame,x,y] of [[candidate,20,1],[clean,30,30],[candidate,1,25]]){const k=(y*width+x)*4,old=frame[k];frame[k]=0;assert.equal(projectFo13HostOwnerOnlyFrames(input),null);frame[k]=old;}
+ for(const [frame,x,y] of [[candidate,20,1],[clean,30,30],[candidate,1,25]]){const k=(y*width+x)*4,old=frame[k];frame[k]=0;let reason;assert.equal(projectFo13HostOwnerOnlyFrames({...input,onReason:(r,d)=>{reason={r,d};}}),null);assert.equal(reason.r,x===1?'protected-target':'source-exterior');assert.deepEqual([reason.d.x,reason.d.y],[x,y]);frame[k]=old;}
  assert.deepEqual({original,clean,candidate},expected);
 });
 
 test('real Canvas transaction adopts only exact native owner tiles and preserves original exterior pixels',async()=>{
- const {createCanvas}=await import('@napi-rs/canvas'),width=40,height=40,scopes=[[1,12,13,22],[1,24,13,34]],rasters=Array.from({length:7},(_,i)=>i===5?[1,25,3,28]:[22,i*3,24,i*3+2]),stroke=[15,2,20,8];
+ const {createCanvas}=await import('@napi-rs/canvas'),width=40,height=40,scopes=[[1,12,13,22],[1,24,13,34]],rasters=Array.from({length:7},(_,i)=>i===5?[1,25,3,28]:i===1?[15,2,18,5]:[22,i*3,24,i*3+2]),stroke=[15,2,20,8];
  const prepare=()=>{const c=createCanvas(width,height),g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,width,height);return [c,g];};
  const [before,a]=prepare(),[clean,b]=prepare(),[after,z]=prepare();
  for(const y of [13,25]){a.fillStyle='#000';a.fillRect(1,y,5,5);z.fillStyle='#000';z.fillRect(7,y,5,5);}
@@ -106,5 +112,5 @@ test('real Canvas transaction adopts only exact native owner tiles and preserves
  const source=a.getImageData(0,0,width,height).data,originalForeign=a.getImageData(16,3,1,1).data,priorForeign=z.getImageData(16,3,1,1).data;
  assert.notDeepEqual(originalForeign,priorForeign);let proof=scopedFo13OriginalExteriorWitness(args);
  assert.ok(proof?.check());assert.equal(proof.exteriorRestored,1);assert.deepEqual(z.getImageData(16,3,1,1).data,originalForeign);assert.deepEqual(a.getImageData(0,0,width,height).data,source);
- z.fillStyle='#000';z.fillRect(22,1,1,1);assert.equal(proof.check(),false);live=false;assert.equal(scopedFo13OriginalExteriorWitness(args),null);
+ z.fillStyle='#000';z.fillRect(16,3,1,1);assert.equal(proof.check(),false);z.putImageData(a.getImageData(16,3,1,1),16,3);assert.ok(proof.check());z.fillRect(22,1,1,1);assert.equal(proof.check(),false);live=false;assert.equal(scopedFo13OriginalExteriorWitness(args),null);
 });

@@ -271,6 +271,14 @@ export function publicFo13Diagnostic(value){
   }
   if(page===5&&direct&&out.stage==='worker-verified'){
    const recovery=own(value,'hostP5Recovery');if(['raw-source-omission-held','candidate-source-graph-held','live-source-owner-crop-held','source-owner-pixel-proof-held','source-owner-proof-current'].includes(recovery))out.hostP5Recovery=recovery;
+   const issue=own(value,'hostP5PixelIssue'),reason=issue&&own(issue,'reason'),pointOnly=['source-exterior','owner-foreign'],protectedPoint=['protected-target','protected-source'];
+   const noPoint=['owner-shape','owner-geometry','owner-ink','projection-shape','projection-geometry','projection-copy','exterior-empty','graph-current','canvas-shape','canvas-readback','canvas-commit-readback','direct-witness-shape','direct-witness-geometry','direct-witness-foreign-exterior','direct-witness-row-ink','direct-witness-readback','protected-crop-held'];
+   if(recovery==='source-owner-pixel-proof-held'&&noPoint.includes(reason)&&keys(issue,['reason']))out.hostP5PixelIssue={reason};
+   else if(recovery==='source-owner-pixel-proof-held'&&(pointOnly.includes(reason)||protectedPoint.includes(reason))){
+    const point=['reason','x','y','sourceChanged','targetChanged'],fields=protectedPoint.includes(reason)?[...point,'owner','raster']:point;
+    const x=own(issue,'x'),y=own(issue,'y'),sourceChanged=own(issue,'sourceChanged'),targetChanged=own(issue,'targetChanged'),owner=own(issue,'owner'),raster=own(issue,'raster');
+    if(keys(issue,fields)&&Number.isSafeInteger(x)&&x>=0&&x<918&&Number.isSafeInteger(y)&&y>=0&&y<1188&&typeof sourceChanged==='boolean'&&typeof targetChanged==='boolean'&&(sourceChanged||targetChanged)&&(!protectedPoint.includes(reason)||Number.isSafeInteger(owner)&&owner>=0&&owner<2&&Number.isSafeInteger(raster)&&raster>=0&&raster<7))out.hostP5PixelIssue=Object.fromEntries(fields.map(k=>[k,own(issue,k)]));
+   }
    const attribution=readFo13RasterAttribution(own(value,'workerRasterAttribution'));if(attribution)out.workerRasterAttribution=attribution;
    const protectedChanged=own(value,'hostMatchedProtected');
    if(out.host==='protected-crop-held'&&dense(protectedChanged,7)){

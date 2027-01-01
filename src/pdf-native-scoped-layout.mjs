@@ -325,38 +325,41 @@ export function scopedDirectCanvasWitness(before,after,scopes,viewport,onReason,
 // must supply the independently source-bound omission, not a painted or
 // arbitrary canvas. Every change has exactly one text owner; all raster
 // envelope pixels are identical to the clean, source-only omission.
-export function ownedOmissionRasterProof({original,clean,final,width,height,scopes,rasters,page=5}={}){
+export function ownedOmissionRasterProof({original,clean,final,width,height,scopes,rasters,page=5,onReason}={}){
+ const hold=(reason,detail)=>{try{onReason?.(reason,detail);}catch{}return null;};
  const profile=page===4?{owners:1,rasters:5,overlapRaster:0,overlapOwner:0}:page===5?{owners:2,rasters:7,overlapRaster:5,overlapOwner:1}:null;
- if(!profile)return null;
+ if(!profile)return hold('owner-shape');
  if(!Number.isSafeInteger(width)||!Number.isSafeInteger(height)||width<1||height<1||!Number.isSafeInteger(width*height*4)||
-    [original,clean,final].some(f=>f?.length!==width*height*4)||!Array.isArray(scopes)||scopes.length!==profile.owners||!Array.isArray(rasters)||rasters.length!==profile.rasters)return null;
+    [original,clean,final].some(f=>f?.length!==width*height*4)||!Array.isArray(scopes)||scopes.length!==profile.owners||!Array.isArray(rasters)||rasters.length!==profile.rasters)return hold('owner-shape');
  const valid=r=>Array.isArray(r)&&r.length===4&&r.every(Number.isSafeInteger)&&r[0]>=0&&r[1]>=0&&r[2]<=width&&r[3]<=height&&r[0]<r[2]&&r[1]<r[3];
- if(![...scopes,...rasters].every(valid))return null;
+ if(![...scopes,...rasters].every(valid))return hold('owner-geometry');
  const within=(r,x,y)=>x>=r[0]&&x<r[2]&&y>=r[1]&&y<r[3];
  const different=(a,b,i)=>a[i]!==b[i]||a[i+1]!==b[i+1]||a[i+2]!==b[i+2]||a[i+3]!==b[i+3];
  const omitted=Array(profile.owners).fill(0),written=Array(profile.owners).fill(0),protectedRemoval=Array(profile.rasters).fill(0);
  for(let y=0;y<height;y++)for(let x=0;x<width;x++){
   const k=(y*width+x)*4,removed=different(original,clean,k),added=different(clean,final,k),delta=different(original,final,k);
   if(!removed&&!added&&!delta)continue;
-  const owners=scopes.flatMap((r,i)=>within(r,x,y)?[i]:[]);if(owners.length!==1)return null;
+  const owners=scopes.flatMap((r,i)=>within(r,x,y)?[i]:[]);if(owners.length!==1)return hold('owner-foreign',{x,y,sourceChanged:removed,targetChanged:added});
   if(removed)omitted[owners[0]]++;if(added)written[owners[0]]++;
   for(const [i,r] of rasters.entries())if(within(r,x,y)){
-   if(added)return null;
-   if(removed){if(i!==profile.overlapRaster||owners[0]!==profile.overlapOwner)return null;protectedRemoval[i]++;}
+   if(added)return hold('protected-target',{x,y,owner:owners[0],raster:i,sourceChanged:removed,targetChanged:added});
+   if(removed){if(i!==profile.overlapRaster||owners[0]!==profile.overlapOwner)return hold('protected-source',{x,y,owner:owners[0],raster:i,sourceChanged:removed,targetChanged:added});protectedRemoval[i]++;}
   }
  }
- if(omitted.some(n=>n<20)||written.some(n=>n<20)||!protectedRemoval[profile.overlapRaster])return null;
+ if(omitted.some(n=>n<20)||written.some(n=>n<20)||!protectedRemoval[profile.overlapRaster])return hold('owner-ink');
  return {omitted,written,protectedRemoval};
 }
-export function scopedOwnedOmissionCanvasWitness(before,clean,after,scopes,viewport,protectedScopes,page=5){
+export function scopedOwnedOmissionCanvasWitness(before,clean,after,scopes,viewport,protectedScopes,page=5,onReason){
+ const hold=(reason,detail)=>{try{onReason?.(reason,detail);}catch{}return null;};
  try{
   const w=before.width,h=before.height;
-  if(clean===before||clean===after||clean.width!==w||clean.height!==h||after.width!==w||after.height!==h)return null;
+  if(clean===before||clean===after||clean.width!==w||clean.height!==h||after.width!==w||after.height!==h)return hold('canvas-shape');
   const project=scope=>{const [x,y]=viewport.convertToViewportPoint(scope[0],scope[3]),[X,Y]=viewport.convertToViewportPoint(scope[2],scope[1]);return [Math.floor(x),Math.floor(y),Math.ceil(X),Math.ceil(Y)];};
   const read=c=>c.getContext('2d',{willReadFrequently:true}).getImageData(0,0,w,h).data;
   const original=read(before),omitted=read(clean),final=read(after),rasters=protectedScopes.map(project);
-  const proof=ownedOmissionRasterProof({original,clean:omitted,final,width:w,height:h,scopes:scopes.map(project),rasters,page});
-  const base=proof&&scopedDirectCanvasWitness(before,after,scopes,viewport);
+  const proof=ownedOmissionRasterProof({original,clean:omitted,final,width:w,height:h,scopes:scopes.map(project),rasters,page,onReason});
+  if(!proof)return null;
+  const base=scopedDirectCanvasWitness(before,after,scopes,viewport,onReason?reason=>hold(reason):undefined);
   if(!base)return null;
   return {ranges:base.ranges,protectedRemoval:proof.protectedRemoval,check(){
    if(!base.check()||before.width!==w||before.height!==h||after.width!==w||after.height!==h)return false;
@@ -365,45 +368,51 @@ export function scopedOwnedOmissionCanvasWitness(before,clean,after,scopes,viewp
    for(const [l,t,r,z] of rasters)for(let y=t;y<z;y++)for(let x=l;x<r;x++)for(let c=0;c<4;c++)if(b[(y*w+x)*4+c]!==omitted[(y*w+x)*4+c])return false;
    return true;
   }};
- }catch{return null;}
+ }catch{return hold('canvas-readback');}
 }
 
 // Only the exact reviewed source stroke can explain a host replay
 // divergence. Copy the original outside the two selected owner regions,
 // never authorize the foreign candidate pixels. The independently omitted
 // source and selected target are still subjected to all native/raster proof.
-export function projectFo13HostOwnerOnlyFrames({original,clean,candidate,width,height,scopes,rasters,stroke}={}){
- if(!Number.isSafeInteger(width)||!Number.isSafeInteger(height)||width<=0||height<=0||!Number.isSafeInteger(width*height*4)||[original,clean,candidate].some(a=>!reviewedFixedBytes(a,true)||a.length!==width*height*4)||scopes?.length!==2||rasters?.length!==7)return null;
+export function projectFo13HostOwnerOnlyFrames({original,clean,candidate,width,height,scopes,rasters,stroke,onReason}={}){
+ const hold=(reason,detail)=>{try{onReason?.(reason,detail);}catch{}return null;};
+ if(!Number.isSafeInteger(width)||!Number.isSafeInteger(height)||width<=0||height<=0||!Number.isSafeInteger(width*height*4)||[original,clean,candidate].some(a=>!reviewedFixedBytes(a,true)||a.length!==width*height*4)||scopes?.length!==2||rasters?.length!==7)return hold('projection-shape');
  const valid=r=>Array.isArray(r)&&r.length===4&&r.every(Number.isSafeInteger)&&r[0]>=0&&r[1]>=0&&r[2]<=width&&r[3]<=height&&r[0]<r[2]&&r[1]<r[3];
- if(![...scopes,...rasters,stroke].every(valid))return null;
+ if(![...scopes,...rasters,stroke].every(valid))return hold('projection-geometry');
  const contains=(r,x,y)=>x>=r[0]&&x<r[2]&&y>=r[1]&&y<r[3],diff=(a,b,k)=>[0,1,2,3].some(j=>a[k+j]!==b[k+j]);
- const projectedClean=copyReviewedFixedBytes(clean,true),target=copyReviewedFixedBytes(candidate,true);if(!projectedClean||!target)return null;
+ const projectedClean=copyReviewedFixedBytes(clean,true),target=copyReviewedFixedBytes(candidate,true);if(!projectedClean||!target)return hold('projection-copy');
  let exteriorRestored=0;
  for(let y=0;y<height;y++)for(let x=0;x<width;x++){
   const k=(y*width+x)*4;if(scopes.some(r=>contains(r,x,y)))continue;
   if(!diff(original,clean,k)&&!diff(original,candidate,k))continue;
-  if(!contains(stroke,x,y)||rasters.some(r=>contains(r,x,y)))return null;
+  if(!contains(stroke,x,y))return hold('source-exterior',{x,y,sourceChanged:diff(original,clean,k),targetChanged:diff(original,candidate,k)});
+  // The exact retained source stroke may intersect a native raster. No
+  // replay pixel is accepted there: restore the original source byte, and
+  // prove the final protected raster/source-owner relation below.
   projectedClean.set(original.subarray(k,k+4),k);target.set(original.subarray(k,k+4),k);exteriorRestored++;
  }
- if(!exteriorRestored||!ownedOmissionRasterProof({original,clean:projectedClean,final:target,width,height,scopes,rasters}))return null;
+ if(!exteriorRestored)return hold('exterior-empty');
+ if(!ownedOmissionRasterProof({original,clean:projectedClean,final:target,width,height,scopes,rasters,onReason}))return null;
  return {clean:projectedClean,target,exteriorRestored};
 }
-export function scopedFo13OriginalExteriorWitness({before,clean,after,scopes,viewport,protectedScopes,graph,current}={}){
+export function scopedFo13OriginalExteriorWitness({before,clean,after,scopes,viewport,protectedScopes,graph,current,onReason}={}){
+ const hold=(reason,detail)=>{try{onReason?.(reason,detail);}catch{}return null;};
  try{
-  if(!graph?.current()||typeof current!=='function'||current()!==true||!before||!clean||!after||new Set([before,clean,after]).size!==3)return null;
-  const width=before.width,height=before.height;if([clean,after].some(c=>c.width!==width||c.height!==height))return null;
+  if(!graph?.current()||typeof current!=='function'||current()!==true||!before||!clean||!after||new Set([before,clean,after]).size!==3)return hold('graph-current');
+  const width=before.width,height=before.height;if([clean,after].some(c=>c.width!==width||c.height!==height))return hold('canvas-shape');
   const project=scope=>{const [x,y]=viewport.convertToViewportPoint(scope[0],scope[3]),[X,Y]=viewport.convertToViewportPoint(scope[2],scope[1]);return [Math.floor(x),Math.floor(y),Math.ceil(X),Math.ceil(Y)];};
   const ctx=c=>c.getContext('2d',{willReadFrequently:true}),a=ctx(before),b=ctx(clean),z=ctx(after),source=a.getImageData(0,0,width,height),omitted=b.getImageData(0,0,width,height),candidate=z.getImageData(0,0,width,height);
-  const composed=projectFo13HostOwnerOnlyFrames({original:source.data,clean:omitted.data,candidate:candidate.data,width,height,scopes:scopes.map(project),rasters:protectedScopes.map(project),stroke:project(graph.stroke)});
-  if(!composed||!graph.current()||!current())return null;
+  const composed=projectFo13HostOwnerOnlyFrames({original:source.data,clean:omitted.data,candidate:candidate.data,width,height,scopes:scopes.map(project),rasters:protectedScopes.map(project),stroke:project(graph.stroke),onReason});
+  if(!composed)return null;if(!graph.current()||!current())return hold('graph-current');
   const body=b.createImageData(width,height),target=z.createImageData(width,height);body.data.set(composed.clean);target.data.set(composed.target);
   const rollback=()=>{b.putImageData(omitted,0,0);z.putImageData(candidate,0,0);};
   b.putImageData(body,0,0);z.putImageData(target,0,0);
-  if(!graph.current()||!current()||!equalReviewedFixedBytes(source.data,a.getImageData(0,0,width,height).data,true)||!equalReviewedFixedBytes(composed.clean,b.getImageData(0,0,width,height).data,false,true)||!equalReviewedFixedBytes(composed.target,z.getImageData(0,0,width,height).data,false,true)){rollback();return null;}
-  const proof=scopedOwnedOmissionCanvasWitness(before,clean,after,scopes,viewport,protectedScopes,5);
-  if(!proof||!graph.current()||!current()){rollback();return null;}
+  if(!graph.current()||!current()||!equalReviewedFixedBytes(source.data,a.getImageData(0,0,width,height).data,true)||!equalReviewedFixedBytes(composed.clean,b.getImageData(0,0,width,height).data,false,true)||!equalReviewedFixedBytes(composed.target,z.getImageData(0,0,width,height).data,false,true)){rollback();return hold('canvas-commit-readback');}
+  const proof=scopedOwnedOmissionCanvasWitness(before,clean,after,scopes,viewport,protectedScopes,5,onReason);
+  if(!proof){rollback();return null;}if(!graph.current()||!current()){rollback();return hold('graph-current');}
   return {...proof,exteriorRestored:composed.exteriorRestored,check(){return graph.current()&&current()&&proof.check();}};
- }catch{return null;}
+ }catch{return hold('canvas-readback');}
 }
 
 // Detached owner paint transaction for existing direct native protection.

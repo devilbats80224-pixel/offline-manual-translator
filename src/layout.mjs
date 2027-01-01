@@ -2433,6 +2433,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
                     }
                   }else{
                     const noteP5=stage=>{if(fo13PageTrace)fo13PageTrace.hostP5Recovery=stage;};
+                    const noteP5Pixel=(reason,detail)=>{if(fo13PageTrace&&!fo13PageTrace.hostP5PixelIssue)fo13PageTrace.hostP5PixelIssue={reason,...detail};};
                     // A source-only raw omission remains the independent native
                     // graph authority, never a second full source rasterizer.
                     // The actual source owner crops are rendered from the very
@@ -2453,7 +2454,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
                       if(!local?.current()){noteP5('live-source-owner-crop-held');if(local)local.canvas.width=local.canvas.height=1;}
                       else try{
                         const exactCurrent=()=>live()&&local.current();
-                        scopedDirect=exteriorReplay?scopedFo13OriginalExteriorWitness({before,clean:local.canvas,after,scopes:nativeScopes,viewport:matched,protectedScopes:fo13PageRasters,graph,current:exactCurrent}):scopedOwnedOmissionCanvasWitness(before,local.canvas,after,nativeScopes,matched,fo13PageRasters,5);
+                        scopedDirect=exteriorReplay?scopedFo13OriginalExteriorWitness({before,clean:local.canvas,after,scopes:nativeScopes,viewport:matched,protectedScopes:fo13PageRasters,graph,current:exactCurrent,onReason:noteP5Pixel}):scopedOwnedOmissionCanvasWitness(before,local.canvas,after,nativeScopes,matched,fo13PageRasters,5,noteP5Pixel);
                         noteP5(scopedDirect?'source-owner-proof-current':'source-owner-pixel-proof-held');
                         if(scopedDirect&&fo13PageTrace){fo13PageTrace.hostOmissionBound=true;fo13PageTrace.hostLiveOwnerClean=true;if(exteriorReplay)fo13PageTrace.hostExteriorRestored=scopedDirect.exteriorRestored;}
                       }finally{local.canvas.width=local.canvas.height=1;}
@@ -6281,7 +6282,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
           ...(p?.workerRasterAttribution?{workerRasterAttribution:p.workerRasterAttribution}:{}),
           ...(p?.hostDefaultExterior?{hostDefaultExterior:p.hostDefaultExterior}:{}),...(p?.hostMatchedExterior?{hostMatchedExterior:p.hostMatchedExterior}:{}),
           ...(p?.hostDefaultExteriorFirst?{hostDefaultExteriorFirst:p.hostDefaultExteriorFirst}:{}),...(p?.hostMatchedExteriorFirst?{hostMatchedExteriorFirst:p.hostMatchedExteriorFirst}:{}),
-          ...(p?.hostMatchedProtected?{hostMatchedProtected:p.hostMatchedProtected}:{}),...(p?.hostP5Recovery?{hostP5Recovery:p.hostP5Recovery}:{}),
+          ...(p?.hostMatchedProtected?{hostMatchedProtected:p.hostMatchedProtected}:{}),...(p?.hostP5Recovery?{hostP5Recovery:p.hostP5Recovery}:{}),...(p?.hostP5PixelIssue?{hostP5PixelIssue:p.hostP5PixelIssue}:{}),
           ...(p?.hostPreviewScale===1.5&&placed===(f.page===4?1:2)&&!trace?.fallback?{hostPreviewScale:1.5,...(p.hostOmissionBound===true?{hostOmissionBound:true,...(p.hostLiveOwnerClean===true?{hostLiveOwnerClean:true}:{}),...(p.hostExteriorRestored?{hostExteriorRestored:p.hostExteriorRestored}:{}),...(p.hostGenericPaint?{hostGenericPaint:p.hostGenericPaint}:{})}:{})}:{})});
       }
       if(scopedDiagnostic?.displayTrace)layout.push({kind:ordinaryVisualOverlay?'native-underlying-carrier-display-boundary':'native-display-boundary',...(ordinaryVisualOverlay?{previewOnly:true,saveVerified:false,underlyingOnly:true}:{}),state:'diagnostic',...scopedDiagnostic.displayTrace});

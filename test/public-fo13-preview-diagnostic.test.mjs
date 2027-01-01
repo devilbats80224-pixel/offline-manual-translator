@@ -10,6 +10,9 @@ test('Fo13 native diagnostic preserves useful enum and no raw fields or invalid 
  assert.equal(publicFo13Diagnostic({...row,workerStage:'raw message'}).workerStage,'other-held');
  assert.equal(publicFo13Diagnostic({...row,hostP5Recovery:'candidate-source-graph-held'}).hostP5Recovery,'candidate-source-graph-held');
  assert.equal(publicFo13Diagnostic({...row,hostP5Recovery:'private trace message'}).hostP5Recovery,undefined);
+ const recovery={...row,hostP5Recovery:'source-owner-pixel-proof-held'},issue={reason:'protected-target',x:201,y:475,sourceChanged:true,targetChanged:true,owner:1,raster:5};
+ assert.deepEqual(publicFo13Diagnostic({...recovery,hostP5PixelIssue:issue}).hostP5PixelIssue,issue);
+ for(const bad of [{...issue,x:918},{...issue,raster:7},{...issue,text:'private'},{reason:'arbitrary error'}])assert.equal(publicFo13Diagnostic({...recovery,hostP5PixelIssue:bad}).hostP5PixelIssue,undefined);
  assert.equal(publicFo13Diagnostic({...row,placed:3}),null);
  assert.equal(publicFo13Diagnostic({...row,page:4,placed:2}),null);
  let calls=0;const accessor={...row};Object.defineProperty(accessor,'host',{get(){calls++;return 'private';}});
