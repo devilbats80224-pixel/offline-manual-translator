@@ -241,3 +241,28 @@ test('damaged full source admission has no artificial owner, source-byte, page-c
  geometryConflict=true;assert.equal(await api.prepareNativeReviewedDamagedPhysicalSource({intent,source,open,OPS:{},current,onHold:r=>holds.push(r)}),null);assert.equal(holds.at(-1),'source-geometry-protected-conflict');
  assert.equal(api.captureNativeReviewedDamagedPhysicalIntent({doc,body,view,ordinals:[0,1,2,3,3],current}),null);live=false;assert.equal(api.readNativeReviewedDamagedPhysicalSource(proof,{intent,source}),null);
 });
+
+
+test('actual Fo14 recovered exact current positive single reading can enter independent native physical proof, never receive paint from its reading',async()=>{
+ const {boundedSourceSHA256:sha}=await import('../src/bounded-source-sha.mjs'),{readAcceptedPageAssociation,readPositiveApprovedSense}=await import('../src/reviewed-accepted-page-associations.mjs');
+ const edition='6b257c08507a149d252142216543f372a3c835b7af2f9fb9fba6625834a596e7',page=2,ordinal=11,source='3.0 Prepara�on',logical='3.0 Preparation';
+ assert.equal(sha(source),'e7218884ca5dbc80b2287c630964c8e50c0dd202970c39b1f874ccff95e679be');
+ const exact=readAcceptedPageAssociation({edition,page,kind:'body',source});assert.equal(exact.translation,'3.0 準備工作');
+ const raw=await readFile(new URL('../src/native-reviewed-damaged-host.mjs',import.meta.url),'utf8'),code=raw.replace(/^import .*?;$/gm,'').replace(/^export /gm,'');
+ const lines=Array.from({length:ordinal+1},(_,i)=>i===ordinal?source:'Other '+i),units=lines.map(orig=>({orig,text:orig,tr:null,boxes:[{x:1,y:2,w:3,h:4,noOverlay:false,text:orig}]})),body={label:'p2',lines,result:lines.slice(),unresolved:lines.map(()=>true)},doc={fileDigest:edition,sections:[{p:1,label:'p1'},{p:page,label:body.label,units}]};
+ const group={retainedReadingOnly:true,sourceSHA:sha(logical),targetSHA:exact.targetSHA,members:[{page,ordinal:ordinal+1,originalSourceSHA:sha(source),logicalSourceSHA:sha(logical)}]},view={groups:[],splitGroups:[group],result:lines.map((t,i)=>i===ordinal?exact.translation:t)};
+ let current=true;const brands=new WeakSet([view]),reader=(v,d,b)=>current&&brands.has(v)&&d===doc&&b===body?v:null;
+ const api=new Function('readNativeMainBodyProjection','readAcceptedPageAssociation','readPositiveApprovedSense','sha','denseOwnDataArray','reviewedFixedBytes','copyReviewedFixedBytes','equalReviewedFixedBytes',code+'\nreturn {createReviewedDamagedHostCollection,readReviewedDamagedHostBoundCarriers};')(reader,readAcceptedPageAssociation,readPositiveApprovedSense,sha,denseOwnDataArray,reviewedFixedBytes,copyReviewedFixedBytes,equalReviewedFixedBytes),c=api.createReviewedDamagedHostCollection();
+ assert.equal(c.register(doc,body,view,async()=>null),true);
+ assert.equal(c.currentView(doc,body,view),true);
+ assert.equal(api.readReviewedDamagedHostBoundCarriers(view,doc,new Uint8Array(1)),null);
+ assert.equal(c.register(doc,body,{...view},async()=>null),false);
+ current=false;assert.equal(c.currentView(doc,body,view),false);current=true;
+ const foreign={...view,splitGroups:[{...group,targetSHA:sha('其他錯譯')}],result:view.result.map((v,i)=>i===ordinal?'其他錯譯':v)};brands.add(foreign);
+ assert.equal(c.register(doc,body,foreign,async()=>null),false);
+ const shared={...view,splitGroups:[{...group,members:[...group.members,{...group.members[0],ordinal:1}]}]};brands.add(shared);
+ assert.equal(c.register(doc,body,shared,async()=>null),false);
+ doc.fileDigest='f'.repeat(64);assert.equal(c.register(doc,body,view,async()=>null),false);doc.fileDigest=edition;
+ body.result[ordinal]='changed';assert.equal(c.register(doc,body,view,async()=>null),false);body.result[ordinal]=source;
+ units[0].orig=source;assert.equal(c.register(doc,body,view,async()=>null),false);
+});
