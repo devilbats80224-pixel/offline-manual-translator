@@ -69,7 +69,7 @@ const registry=JSON.parse(raw).rows,docId=isUrl?urlLane[1]:isAtomic?'rit-asml':i
 const row=registry.find(r=>r.id===docId);need(row,'fixed document');
 const fixtureRoot=await realpath(path.join(root,'fixtures')),fixture=path.join(fixtureRoot,docId+'.pdf'),st=await lstat(fixture),input=await readFile(fixture);
 need(st.isFile()&&!st.isSymbolicLink()&&await realpath(fixture)===fixture&&input.length===row.bytes&&H(input)===row.sha256,'exact original fixture');
-const isRasterHeading=lane.startsWith('raster-arizona-');
+const isRasterHeading=lane.startsWith('raster-arizona-'),isFo26FreshSop=isSop&&row.sha256==='dc6fb99874c296f7c1da9aec8709c98fc355fa925f63466d8fbe76a14b5aac7b';
 const scopedArchive=await readScopedVerifiedOrdinaryArchive({lane,sha:row.sha256,bytes:row.bytes,pages:row.pages,authenticatedSop:isSop});
 const fo17Archive=await readCurrentFo17OrdinaryArchive({lane,sha:row.sha256,bytes:row.bytes,pages:row.pages});
 const oxsArchive=oxsOrdinaryArchiveLane(lane,row.sha256,{authenticatedSop:isSop})?await readCurrentOxsArchive({sha:row.sha256,bytes:row.bytes,pages:row.pages}):null;
@@ -168,7 +168,7 @@ async function waitForExactReading(view){
  }
 }
 function readingNeed(ok,detail){if(!ok){firstReadingFailure??=detail;throw Error(detail.case);}}
-let currentUrlPairs=null;
+let currentUrlPairs=null,fo26FreshPage=null,fo26FreshBody=null;
 async function verifyBody(view){
  const body=await pagePairs(view,'#results');readingNeed(Object.keys(body).length===row.pages,{case:'body-page-count',expected:row.pages,actual:Object.keys(body).length});
  if(scopedArchive)return verifyScopedOrdinaryArchivePairs(scopedArchive,body,'body');if(fo17Archive)return verifyFo17ArchivePairs(fo17Archive,body,'body');if(oxsArchive)return verifyOxsArchivePairs(body,oxsArchive.body,'body');if(rasterArchive)return verifyCurrentCompleteRasterPairs(body,rasterArchive.body,'body');
@@ -183,7 +183,21 @@ async function verifyBody(view){
  if(isUrl){const p=body[2],pairs=[];for(const r of publicTrailingUrlRows(row.sha256)){
   const current=p&&findCurrentUrlPair({edition:row.sha256,row:r,body:p});
   readingNeed(current,{case:'url-current-body',page:2,sourceSHA:r.sourceSHA});pairs.push(current);matched++;
- }currentUrlPairs=pairs;}if(isTelComposite){
+ }currentUrlPairs=pairs;}
+ // Exact retired historical page6 must be prepared by the normal app
+ // before the Save control becomes available. The test never selects it.
+ if(isFo26FreshSop){
+  const page6=body[6],sourceSHA='f197014c112c486be47d3a217ead030964775743e13662c3955f29323389689f',targetSHA='ce1197728f1e9fa8d77b606144e4755b2f7fc1401b6dac011fc56481625e68b5';
+  const hits=page6?.source.flatMap((v,i)=>H(v)===sourceSHA?[i]:[])??[];
+  const i=hits.length===1?hits[0]:-1;
+  readingNeed(i>=0&&H(page6.target[i]??'')===targetSHA,{case:'fo26-current-raised-source-target',page:6,expectedSourceSHA:sourceSHA,expectedTargetSHA:targetSHA,actualMatches:hits.length,actualTargetSHA:i<0?null:H(page6.target[i]??'')});
+  fo26FreshBody={source:page6.source[i],target:page6.target[i],ordinal:i};matched++;
+  const state=await view.evaluate(({ordinal})=>{
+   const data=document.getElementById('count')?.dataset??{},progress=JSON.parse(data.ordinaryVisualCompletion??'null'),evidence=JSON.parse(data.ordinaryVisualPageEvidence??'[]').find(r=>r.page===6),stage=document.getElementById('pdf-compare-stage')?.dataset;
+   return {completed:progress?.completePages?.includes(6)===true,rendered:evidence?.rendered===true,partial:evidence?.partial===true,searchCovered:evidence?.bodySearchCovered?.includes(ordinal)===true,pngSHA:/^[a-f0-9]{64}$/u.test(evidence?.pngSHA??'')?evidence.pngSHA:null,selected:Number(stage?.page)||null};
+  },{ordinal:i});fo26FreshPage={page:6,...state};
+  readingNeed(state.completed&&state.rendered&&!state.partial&&state.searchCovered&&state.pngSHA&&state.selected!==6,{case:'fo26-automatic-current-page-ready',...fo26FreshPage});
+ }if(isTelComposite){
    const p=body[1];readingNeed(p?.source.length===p?.target.length&&H(p.source[13]??'')===telCanonical.sourceSHA&&H(p.target[13]??'')===telCanonical.targetSHA,
     {case:'tel-composite-canonical-source-target',page:1,index:13,expectedSourceSHA:telCanonical.sourceSHA,actualSourceSHA:H(p?.source?.[13]??''),expectedTargetSHA:telCanonical.targetSHA,actualTargetSHA:H(p?.target?.[13]??'')});matched++;
   }for(const group of groups){const p=body[group.page];readingNeed(p&&p.source.length===p.target.length,{case:'body-pair-count',page:group.page,expected:p?.source.length??null,actual:p?.target.length??null});
@@ -884,6 +898,12 @@ async function verifyOutput(output){
    const [x,y]=await Promise.all([original.getPage(p),saved.getPage(p)]);
    try{
     need(JSON.stringify([x.view,x.rotate])===JSON.stringify([y.view,y.rotate]),'reopened page geometry changed');nativeGeometryPages++;
+    if(isFo26FreshSop&&p===6){
+     const norm=v=>String(v??'').normalize('NFC').replace(/\s+/gu,''),joint=norm((await y.getTextContent()).items.map(r=>r.str??'').join(' ')),target=norm(fo26FreshBody?.target),source=norm(fo26FreshBody?.source);
+     const exactTarget=target?joint.split(target).length-1:0,oldSource=source?joint.includes(source):true;
+     fo26FreshPage={...fo26FreshPage,savedExactTarget:exactTarget,savedOldSource:oldSource};
+     if(exactTarget!==1||oldSource){firstVisualFailure={case:'fo26-autonomous-fresh-page-saved-search',page:6,expected:1,actual:exactTarget,oldSource};throw Error('current independently prepared page6 not preserved in same saved PDF');}
+    }
     // The old Fo33 p6 Reset claim was source-only until the independently
     // reviewed adjacent label was installed. Verify the exact current source
     // page and saved raster/search carrier, including all unchanged photo
@@ -1210,7 +1230,7 @@ try{
   if(!previewSchedulingPhases.length&&view)try{previewSchedulingPhases=await Promise.race([view.evaluate(()=>window.__qaPreviewSchedulingPhases?.()??[]),new Promise(resolve=>setTimeout(()=>resolve([]),1000))]);}catch{}
   throw e;
  }finally{await c.close();}
- console.log(JSON.stringify({stage:'passed-scoped-reading-and-save',lane,actualTimes,document:docId,sourceSHA:row.sha256,assetSha,bodyRows,imageReadings,ordinaryOutputSHA,nativeGeometryPages,nativeTargetObserved,previewRowsChanged,savedRowsChanged,snapshotMatched,protectedPreviewRows,protectedSavedRows,urlHostPreview,urlSavedRoute,compactPreviewRows,compactSavedRows,linkedReadingNotes,reconstructedReadings,telCompositePreview,telCompositeSaved,telCompositeCarriers,telAdjacentNativePreserved,mitPreviewStyle,mitSavedStyle,mitSavedTrace,mitSavedBandProofs,atomicPreview,atomicSaved,atomicNative,rasterHeadingPreviewRows,rasterHeadingSavedRows,outward,protectedPixelComparison:scopedArchive?'exact-current-archive-protected-photo-and-output-RGB':fo17Archive?'exact-current-archive-photo-exterior-and-output-RGB':rasterArchive?'exact-current-raster-archive-photo-and-output-RGB':urlArchive?(urlSavedRoute==='native'?'independent-native-source-photo-and-current-URL-position':'exact-current-archive-photo-exterior-and-output-RGB'):oxsArchive?'exact-retained-original-photo-and-output-RGBA':isRaster?'exact-channel-equality-outside-one-native-pixel-seam':'not-applicable',sourceRegionAcceptance:scopedArchive?'exact-current-ordinary-source-owner-archive':fo17Archive?'exact-current-ordinary-archive-and-protected-photo':rasterArchive?'exact-current-complete-raster-source-and-protected-photo':urlArchive?'exact-current-ordinary-archive-url-and-protected-photo':oxsArchive?'exact-current-retained-source-and-protected-photo':isTelComposite?'six-composite-native-scopes-and-adjacent-owner-verified':isFo17?'exact-paired-fo17-compact-tails-and-protected-prefixes':isBom?'exact-paired-bom-descriptors-and-protected-companions':isRaster?'only-compact-control-tested-others-original-preserved':'unknown',visualAcceptance:scopedArchive?'actual-current-archive-and-all-searchable-output-images':fo17Archive?'actual-current-Fo17-archive-and-all-four-searchable-output-images':rasterArchive?'actual-current-all-archive-frames-and-searchable-output-images':urlArchive?'actual-current-p2-archive-and-searchable-output-image':oxsArchive?'actual-current-archive-p3-and-all-seven-searchable-output-images':isFo17?'exact-fo17-compact-tails-only':isBom?'exact-bom-cells-only':'unknown',ownerAuthority:false}));
+ console.log(JSON.stringify({stage:'passed-scoped-reading-and-save',lane,actualTimes,document:docId,sourceSHA:row.sha256,assetSha,bodyRows,imageReadings,ordinaryOutputSHA,fo26FreshPage,nativeGeometryPages,nativeTargetObserved,previewRowsChanged,savedRowsChanged,snapshotMatched,protectedPreviewRows,protectedSavedRows,urlHostPreview,urlSavedRoute,compactPreviewRows,compactSavedRows,linkedReadingNotes,reconstructedReadings,telCompositePreview,telCompositeSaved,telCompositeCarriers,telAdjacentNativePreserved,mitPreviewStyle,mitSavedStyle,mitSavedTrace,mitSavedBandProofs,atomicPreview,atomicSaved,atomicNative,rasterHeadingPreviewRows,rasterHeadingSavedRows,outward,protectedPixelComparison:scopedArchive?'exact-current-archive-protected-photo-and-output-RGB':fo17Archive?'exact-current-archive-photo-exterior-and-output-RGB':rasterArchive?'exact-current-raster-archive-photo-and-output-RGB':urlArchive?(urlSavedRoute==='native'?'independent-native-source-photo-and-current-URL-position':'exact-current-archive-photo-exterior-and-output-RGB'):oxsArchive?'exact-retained-original-photo-and-output-RGBA':isRaster?'exact-channel-equality-outside-one-native-pixel-seam':'not-applicable',sourceRegionAcceptance:scopedArchive?'exact-current-ordinary-source-owner-archive':fo17Archive?'exact-current-ordinary-archive-and-protected-photo':rasterArchive?'exact-current-complete-raster-source-and-protected-photo':urlArchive?'exact-current-ordinary-archive-url-and-protected-photo':oxsArchive?'exact-current-retained-source-and-protected-photo':isTelComposite?'six-composite-native-scopes-and-adjacent-owner-verified':isFo17?'exact-paired-fo17-compact-tails-and-protected-prefixes':isBom?'exact-paired-bom-descriptors-and-protected-companions':isRaster?'only-compact-control-tested-others-original-preserved':'unknown',visualAcceptance:scopedArchive?'actual-current-archive-and-all-searchable-output-images':fo17Archive?'actual-current-Fo17-archive-and-all-four-searchable-output-images':rasterArchive?'actual-current-all-archive-frames-and-searchable-output-images':urlArchive?'actual-current-p2-archive-and-searchable-output-image':oxsArchive?'actual-current-archive-p3-and-all-seven-searchable-output-images':isFo17?'exact-fo17-compact-tails-only':isBom?'exact-bom-cells-only':'unknown',ownerAuthority:false}));
 }catch(e){let retainedAtomicFailureOutput=null;
  // Explicit local-only evidence custody for a failed independent post-save
  // check. Formal CI never exports the PDF; never overwrite an existing file.
@@ -1218,5 +1238,5 @@ try{
   try{await writeFile(process.env.PAPERFLOW_LOCAL_ATOMIC_FAILURE_PDF,atomicOutput,{flag:'wx'});retainedAtomicFailureOutput={sha256:H(atomicOutput),bytes:atomicOutput.length};}
   catch{retainedAtomicFailureOutput={state:'retention-failed'};}
  }
- console.error(JSON.stringify({retainedAtomicFailureOutput,errorCode:e.message?.startsWith("exact ")?e.message:undefined,lane,document:docId,stage,actualTimes,actual:e.name,firstReadingFailure,firstVisualFailure:firstVisualFailure??e.archiveFailure??null,firstActionFailure,firstUrlSaveState,firstNativeSaveState,previewSchedulingPhases,...(e.qaCode==='raster-image-pages-incomplete'?{failureCode:e.qaCode,expectedImagePages:e.expectedImagePages,actualImagePages:e.actualImagePages}:{}),bodyRows,imageReadings,nativeGeometryPages,nativeTargetObserved,previewRowsChanged,savedRowsChanged,protectedPreviewRows,protectedSavedRows,urlHostPreview,urlSavedRoute,compactPreviewRows,compactSavedRows,linkedReadingNotes,reconstructedReadings,telCompositePreview,telCompositeSaved,telCompositeCarriers,telAdjacentNativePreserved,mitPreviewStyle,mitSavedStyle,mitSavedTrace,mitSavedBandProofs,atomicPreview,atomicSaved,atomicNative,rasterHeadingPreviewRows,rasterHeadingSavedRows,outward,sourceRegionAcceptance:'unknown',visualAcceptance:'unknown'}));process.exitCode=1;}
+ console.error(JSON.stringify({retainedAtomicFailureOutput,errorCode:e.message?.startsWith("exact ")?e.message:undefined,lane,document:docId,stage,actualTimes,actual:e.name,firstReadingFailure,firstVisualFailure:firstVisualFailure??e.archiveFailure??null,firstActionFailure,firstUrlSaveState,firstNativeSaveState,fo26FreshPage,previewSchedulingPhases,...(e.qaCode==='raster-image-pages-incomplete'?{failureCode:e.qaCode,expectedImagePages:e.expectedImagePages,actualImagePages:e.actualImagePages}:{}),bodyRows,imageReadings,nativeGeometryPages,nativeTargetObserved,previewRowsChanged,savedRowsChanged,protectedPreviewRows,protectedSavedRows,urlHostPreview,urlSavedRoute,compactPreviewRows,compactSavedRows,linkedReadingNotes,reconstructedReadings,telCompositePreview,telCompositeSaved,telCompositeCarriers,telAdjacentNativePreserved,mitPreviewStyle,mitSavedStyle,mitSavedTrace,mitSavedBandProofs,atomicPreview,atomicSaved,atomicNative,rasterHeadingPreviewRows,rasterHeadingSavedRows,outward,sourceRegionAcceptance:'unknown',visualAcceptance:'unknown'}));process.exitCode=1;}
 finally{await browser?.close();server.close();await once(server,'close');}
