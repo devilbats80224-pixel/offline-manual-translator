@@ -23,8 +23,23 @@ import {conditionScreen,exactBrandOrder} from '../src/whole-source-operational-s
 import {printedNumericInvariant} from '../src/printed-literal-policy.mjs';
 import {reviewedMemoryOverridePresent} from '../src/reviewed-memory-revalidation.mjs';
 import {maintenanceContext} from '../src/translation-quality.mjs';
+import {readPositiveApprovedSense} from '../src/reviewed-accepted-page-associations.mjs';
 const H=x=>createHash('sha256').update(x).digest('hex');
 const cases=[["foamtec-21",[[3,8,"88f2bf2e2c0c9ebf458f29c21ce9cf76bfe0ac132e423984ee6afbd5e7e5fe88","12bedc1d378ac15540666241eb79e7cf456a4a32120865a558141f5bce9cb176"],[4,4,"e1b3d73d8eb8dbf13f35ec26d5391177b4fe5bcbe0b6ed403b03cadec68a56b0","9b7d29a1f73f55ba165fcc6ae843825907b5e34ce70935d08754d1c2ead36e86"],[6,4,"1343c8356914b5af70cc34a2553b59e8791b6038ccdc98b7e67c11abc264c71d","d865da6cb7f4f5940f85b2c626e8e5fd9132488ca28192254ffa7441af4e2d1f"]]],["foamtec-27",[[2,12,"ebb1232d6f2028dadd7213faad4404c8676a1b6a39ee448f127e81765394789f","5a6ccaf62a555e1e29290e2048d2b43bc0a47dbf5f964325792b833b5eaa1542"],[3,7,"5225ea4de05334a1e93e0bac2a8683d8cf90e60b607f2e7dda9f12911f61636c","e70c1b7ec2b3b2e1e09d9ab3be188301a404f887dfa67794ed200830f47258f1"]]],["foamtec-14",[[4,12,"cc7a6b987ffa3f5789da144e7661b6ba03e615697ebb96ad1f70a6d9590f81b6","ca6a7a9fdcac095dc1619742dd3234f6bfba013b3bcea585e37358ab4713ed87"]]],["tel-rie-pc",[[6,10,"491d2eef82c643816a6b18912e4c2fd058a07206304570693532cb5c0a3c5a79","71213693081138cad6d39d75a1dc37c4127b77f0d6f23704d7375f6065bc7934"],[7,7,"950f9a4447fa2c579c8940c4876ed3c1b3b2bce30fb578763e27f5d12342c512","8090963dc253c03298e91a6cbe946be8b637c75fa273463ac54836b371690bf3"],[8,5,"92dd492a58a917c09b87ad00b26a12c6653f10186e46e349401f900b2334df95","414783e9c385c5b71f93b80e96274e6a32e9261e54b2266ae82b80f150ea90a0"]]],["foamtec-26",[[2,11,"1461873c9110645b7312c3cdb2be889ad9d81f7984a86f1b7f755c51e0210508","97a0d64a93868fe69f0d84aa0d0b225e88d95d68135c8f5dfcea8414197f7f7a"],[3,7,"e5275a471fce53ee449046efbf9938043a8369fba389b71a51b9e86b1483f254","f805d91f08148162117a839724562bb6e7d531e31227b77d17c95925f7a7f67b"]]],["foamtec-28",[[3,11,"c36ed0b915020652709a97b0a7910733b0a640cedb058b31b688cda92398969f","9456229e75b6ed1bbc3185291a1ee1038adaabb0fb914e7bbeffcd2973a3f98a"]]],["foamtec-10",[[2,12,"1bdc26e819d03c4d26bd56cab54ac67d60a7b5ff54af6b7dceab821c861d682a","96aa3edaf8e46d8690a56160229d7d0a4e9efac643277892e67ad53e15625bfd"]]],["tel-unity-drm",[[2,8,"66a70bac554fbad452e0bb0eb72b24ccaf44a09d96057648f5436e4f5d1701d4","b50ef81848e70490c72a9c157be1fa07f6668975ac21eb574ffdbb3739dbfe68"]]],["tel-oxs-appnote",[[2,8,"5443415ba4063c7a8986dd7900fe1f3deada39d7cb6a2994716ca443e1b9875b","d401d18339f6395bbc5384a5091f26f5322403e0064d47987acf53c801bbb6a8"],[7,5,"adb314426bc9718ecca891700b20dbf691de82783d345654367e8e3e1fa7d2b5","5e280f65f0ccc7bf7ab39bc4faedc6d05baa69bfb0b11a63af7a9ff900b159c1"]]],["foamtec-25",[[5,14,"97a833f8c83810d76bad815301b43eec0383d3ae0dbfd9ab95de87ce9fd4e639","b4c44fe29ac0bd4c5c831b835fba1e52045d376401b77d7c28bf9db3738be648"]]],["foamtec-03",[[8,14,"f6f7625756557b0a125f27ea5b129cb49b9f1e83f5a385a448976ac90885d45e","7965bcd515f7f157a4a4759ea750819999d3dc22544c769c99706e27b471e900"],[9,8,"b9d0464dd4a140998d6ad05645486fd9001f2d49fe6f4937bbd5a355cb3ad09d","fb0efc74f925e8fd9e32831ef184672310ac0d1ced349276f48002df7c4605b4"]]],["foamtec-29",[[6,11,"aeb421427f7da155493375e5f24d78cf3a0a47c4a8093b895918699fde89f766","5a6ae8476d385d4603e63485d2b9f32a9fbfb1b13f7b05ee790514ad02732f56"],[9,7,"d57c5928f58240fb6bcd5232d48df6739a1ad27e5f84f39c6278f134ae37b83b","1f89191f297b68c7fea722d47301f0348aa155d154fcba3751624adbb093835b"]]],["foamtec-33",[[13,5,"3d35c0bc88f9efe4cf7a91bb51b1aa6172608764edf95909612f9307aa8833a1","2c10efb3f056f6d55ebeb746db3788461cbb4da4f47d45456673fc9833c2d172"],[13,9,"3325d221d55e064c532e9564ae3c9ed1c775431551fa84e201c94f5c7ca352ae","79cfd5272ae28cde6d2f7d484af4fd203cdf6784269d001b5e53e2a88b0b4039"]]]];
+// The positive-approved-sense lane is now available before inference. A
+// current local semantic candidate is not the exact primary owner reading
+// below, even when the Chinese text happens to be identical.
+export const legacyCompletePrimaryCases=cases;
+export async function observeLegacyInitialReading(source,terms,context){
+ const sentinel=Error('closed actual provider boundary'),approved=readPositiveApprovedSense(source);let providerCalls=0,out;
+ try{out=await renderText(source,terms,()=>{providerCalls++;throw sentinel;},context);}
+ catch(error){assert.equal(error,sentinel);assert.notEqual(approved?.status,'approved-sense','current approved source may not fall through to provider');assert.equal(providerCalls,1);return {providerBoundary:1,sourceOnly:0};}
+ assert.equal(providerCalls,0);assert.equal(approved?.status,'approved-sense');
+ assert.equal(out?.sourceOnlyCandidate,true);assert.equal(out.verifiedProcedure,false);assert.equal(out.positiveApprovedSense,approved.scope);
+ assert.equal(out.review,approved.scope!=='exact-source-origin');assert.equal(out.text,approved.translation);assert.ok(!out.untranslated&&!out.issue);
+ assert.ok(printedNumericInvariant(source,out.text).exact&&conditionScreen(source,out.text)&&exactBrandOrder(source,out.text));
+ return {providerBoundary:0,sourceOnly:1};
+}
 export async function verifyLegacyCompletePrimaryBodyFixture(root,{appSource,onlyDocuments=null}={}){
  const manifest=await readFile(path.join(root,'manifest.json'));assert.equal(H(manifest),'18712042fed9d8f5d6cf903f365b2892f6be934f14910747b55de0e0e0e498a5');
  const app=appSource??await readFile(new URL('../src/app.mjs',import.meta.url),'utf8'),start=app.indexOf('          const technical=publicTechnicalPhraseReading(publicTechnical,u);'),end=app.indexOf('          const domainReading=',start);
@@ -34,7 +49,7 @@ export async function verifyLegacyCompletePrimaryBodyFixture(root,{appSource,onl
  assert.ok(freshStart>=0&&freshEnd>freshStart);
  const bindings={guardDomainSenseDraft,publicTechnicalPhraseReading,commitPublicPrimaryBodyReadings,preserveInstruction:()=>false,proposeNativePaperSafetyLabel:()=>{throw Error('unexpected paint');},associationToken:null,focus:false,liveReader:()=>{}};
  const fresh=new (Object.getPrototypeOf(async function(){}).constructor)(...Object.keys(bindings),'evidence','drafts','j','$','canonicalMiraWipeReading','clearReviewedContextualNative','lines','texts','unresolved','hints','terms','i','let keptOriginal=0,review=false,caution=false,automaticPage=false,syntheticPublic=false,speculative=false;'+app.slice(freshStart,freshEnd));
- let complete=0,providerBoundary=0,oldMissing=0,negatives=0;
+ let complete=0,providerBoundary=0,oldMissing=0,localSourceOnly=0,negatives=0;
  const selectedCases=onlyDocuments===null?cases:cases.filter(([id])=>onlyDocuments.includes(id));
  assert.ok(selectedCases.length);const expected=selectedCases.reduce((n,[_id,rows])=>n+rows.length,0);if(onlyDocuments===null)assert.equal(expected,23);
  for(const [id,rows] of selectedCases){
@@ -59,7 +74,7 @@ export async function verifyLegacyCompletePrimaryBodyFixture(root,{appSource,onl
     const selected=rows.filter(r=>r[0]===p),section=sections[p-1],raw=raws[p-1],ctx=context(doc,p-1,null,documentMaintenanceFor(),null,scope);
     for(const [,index,sourceSHA,targetSHA] of selected){
      const unit=section.units[index];assert.equal(H(unit.orig),sourceSHA);
-     const sentinel=Error('closed actual provider boundary');await assert.rejects(renderText(unit.orig,terms,()=>{providerBoundary++;throw sentinel;},{...ctx,sourceOrdinal:index}),e=>e===sentinel);oldMissing++;
+     const observed=await observeLegacyInitialReading(unit.orig,terms,{...ctx,sourceOrdinal:index});providerBoundary+=observed.providerBoundary;oldMissing+=observed.providerBoundary;localSourceOnly+=observed.sourceOnly;
     }
     const token=await preparePublicReconstructedBodyReading({source:bytes,edition,pageCount:sections.length,raw,section,sections});tokens.set(p,token);
     const proof=doc.publicReconstructedBodyReadingAt(p);assert.ok(proof);
@@ -113,5 +128,5 @@ export async function verifyLegacyCompletePrimaryBodyFixture(root,{appSource,onl
    }
   }finally{await task.destroy();}
  }
- assert.equal(complete,expected);assert.equal(oldMissing,expected);assert.equal(providerBoundary,expected);return {complete,oldMissing,providerBoundary,negatives,paintAuthority:false,automaticStore:false};
+ assert.equal(complete,expected);assert.equal(oldMissing+localSourceOnly,expected);assert.equal(providerBoundary,oldMissing);return {complete,oldMissing,localSourceOnly,providerBoundary,negatives,paintAuthority:false,automaticStore:false};
 }

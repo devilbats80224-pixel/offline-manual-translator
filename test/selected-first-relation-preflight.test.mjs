@@ -60,7 +60,7 @@ test('retired source during later relation work cannot cross provider or publish
 });
 test('ordinary native selected fast path retains exact source, completeness and all fresh provider fences',()=>{
  const body=app.slice(app.indexOf('async function translateJobs('),app.indexOf("async function startExplicitFullSopReading("));
- assert.match(body,/if\(beforeFreshBodyProvider\)await beforeFreshBodyProvider\(\);\s*if\(lane===0\)/u);
+ assert.match(body,/async function translateDraft\(text,lane,provenance\)\{\s*if\(beforeFreshBodyProvider\)await beforeFreshBodyProvider\(\);\s*if\(ownerModelBatch[^\n]+return ownerModelBatch\.request\(text,provenance\);\s*return translateOnDemand\(text,signal,provenance\);/u);
  for(const name of ['nativeFallback.translate','publicTechnicalReference','explicitPublicSentence']){
   const calls=[...body.matchAll(new RegExp('await '+name.replace('.','\\.')+'\\(','gu'))];
   assert.ok(calls.length>0,name);
@@ -93,4 +93,17 @@ test('actual relation barrier consumes adaptable resource windows and keeps fres
  await schedule.initial();assert.deepEqual(retained,[0]);const full=schedule.all();await turn();assert.ok(events.includes('start2'),'resource-qualified independent source preparation overlaps');assert.deepEqual(retained,[0]);assert.equal(schedule.complete(),false);
  pressure=true;lag=70;gate.release();await full;assert.deepEqual(retained,[0,1,2,3,4,5]);assert.equal(schedule.complete(),true);assert.equal(controller.snapshot().width,1);assert.ok(events.indexOf('done3')<events.indexOf('start4')&&events.indexOf('done4')<events.indexOf('start5'),'new launches are serialized immediately after measured pressure');
  assert.match(app,/controller:nativeRelationPreflight\?relationScheduler:null,costAt/u);assert.match(app,/await bodyScheduler\.observe\(\{elapsedMs:bodyScheduler\.now\(\)-entered,costs:/u);assert.match(app,/computePageDrafts\(i,allowAhead\?Math\.max\(1,draftWidthAt\(i\)\):1\)/u);
+});
+
+test('both actual owner batch and direct provider await the same selected relation fence',async()=>{
+ const a=app.indexOf('async function translateDraft(text,lane,provenance)'),b=app.indexOf('  bodyWorkOwners.add(j)',a);assert.ok(a>=0&&b>a);
+ const make=(beforeFreshBodyProvider,ownerModelBatch,translateOnDemand)=>new Function('beforeFreshBodyProvider','ownerModelBatch','translateOnDemand','signal',app.slice(a,b)+'return translateDraft;')(beforeFreshBodyProvider,ownerModelBatch,translateOnDemand,{});
+ for(const batch of [false,true]){
+  const gate=deferred(),events=[],provenance={area:'body',source:{},context:{}};
+  const translate=make(()=>gate.promise,batch?{request:async(text,p)=>{assert.equal(p,provenance);events.push('batch');return text;}}:null,async(text,_signal,p)=>{assert.equal(p,provenance);events.push('direct');return text;});
+  const pending=translate('source',0,provenance);await turn();assert.deepEqual(events,[]);
+  gate.release();assert.equal(await pending,'source');assert.deepEqual(events,[batch?'batch':'direct']);
+  const held=make(async()=>{throw Error('source revision expired');},{request:()=>assert.fail('stale batch provider')},()=>assert.fail('stale direct provider'));
+  await assert.rejects(held('source',0,provenance),/source revision expired/);
+ }
 });
