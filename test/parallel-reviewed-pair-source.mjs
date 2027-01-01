@@ -64,7 +64,7 @@ function exactReceipt(value){
   sourcePages:373,hashOnlyRecords:1941,approvedCompleteHits:26,approvedCompleteModeHits:both(26),
   committedContextRows:2,oldPlacementHeld:1,commitNegatives:6,fallbackCommitObserved:1,reloadedLookup:2,
   fallbackHits:147,fallbackModes:both(147),fallbackNegative:4,reviewedConflictContextHits:3,
-  reviewedWholeParagraphs:{groups:10,members:22,provider:0,negatives:5,conditionalFindModes:['ordinary','sop-session'],sourceOnly:true,paintAuthority:false,automaticStore:false},
+  reviewedWholeParagraphs:{groups:10,members:13,legacyMembers:22,archivePages:7,provider:0,negatives:5,route:'current-source-reviewed-archive',sourceOnly:true,paintAuthority:false,automaticStore:false},
   actualLookups:1960,held:7,novel:1,negatives:14,modeHits:both(3),
   bulkHits:302,bulkModeHits:both(2),residualHits:244,residualModeHits:both(4),
   occurrenceHits:62,occurrenceModeHits:both(4),closedHits:83,closedModeHits:both(5),

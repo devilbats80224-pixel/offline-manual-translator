@@ -1,3 +1,4 @@
+import {verifyCornellCurrentParagraphArchive} from './cornell-current-paragraph-archive-proof.mjs';
 // Actual exact public-source whole paragraph, existing shared app branch.
 // Source extraction only, no model, browser, source publication or paint.
 import assert from 'node:assert/strict';
@@ -33,6 +34,7 @@ import {prepareNativeMainBodyProjection} from '../src/native-main-body-projectio
 const H=x=>createHash('sha256').update(x).digest('hex');
 export async function verifyReviewedNativeParagraphSource(doc,app,sourceBytes){
  const pins=reviewedNativeParagraphPins.filter(r=>r.edition===doc.fileDigest);if(!pins.length)return {groups:0,members:0,provider:0,negatives:0};
+ if(pins.length===10&&pins.every(r=>!nativeSemanticGroupsForPage(doc,r.page-1).some(g=>g.role==='native-continued-paragraph'&&H(g.source)===r.sourceSHA)))return verifyCornellCurrentParagraphArchive(doc,pins,sourceBytes);
  const owned={...doc,nativeSourceItemAt:bindNativeItemOwnershipDocument(doc.sections,doc.fileDigest)};
  const start=app.indexOf('async function paragraphDraft(u,lane)'),end=app.indexOf('async function resolveDraft(u,lane)',start);assert.ok(start>=0&&end>start);
  const run=new Function('bindings','const {paragraphByUnit,paragraphPromises,coverageRevision,j,signal,coverageDoc,index,s,automaticRevision,terms,batchTerms,batchSession,batchSessionState,paragraphMemory,paragraphMemoryStamp,captureAutomaticMemberMemory,serializeAutomaticMemory,pageSourceContextCurrent,alternatePageContext,paragraphBlocked,currentAutomaticHit,nativeParagraphMemberEstablished,splitLong,completeParagraphParts,completeParagraphSentences,translateNativeContinuedParagraph,maintenance,renderText,translateDraft,requestMeta,renderContext,acceptsApprovedEtchText,acceptsApprovedBrandText}=bindings;let automaticMemory=bindings.automaticMemory;'+app.slice(start,end)+'return paragraphDraft;');

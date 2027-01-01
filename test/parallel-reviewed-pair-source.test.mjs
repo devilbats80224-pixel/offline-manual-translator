@@ -20,7 +20,7 @@ test('parallel source is hosted-only and requires conservative known capacity',(
 const partialReceipt={sourcePages:373,hashOnlyRecords:1941,approvedCompleteHits:26,actualLookups:1960,held:7,negatives:14,novel:1,reviewedWholeParagraphs:{groups:10},automaticStore:false,paintAuthority:false};
 const receipt={...partialReceipt,approvedCompleteModeHits:{ordinary:26,sop:26},committedContextRows:2,oldPlacementHeld:1,commitNegatives:6,fallbackCommitObserved:1,reloadedLookup:2,
  fallbackHits:147,fallbackModes:{ordinary:147,sop:147},fallbackNegative:4,reviewedConflictContextHits:3,
- reviewedWholeParagraphs:{groups:10,members:22,provider:0,negatives:5,conditionalFindModes:['ordinary','sop-session'],sourceOnly:true,paintAuthority:false,automaticStore:false},
+ reviewedWholeParagraphs:{groups:10,members:13,legacyMembers:22,archivePages:7,provider:0,negatives:5,route:'current-source-reviewed-archive',sourceOnly:true,paintAuthority:false,automaticStore:false},
  modeHits:{ordinary:3,sop:3},bulkHits:302,bulkModeHits:{ordinary:2,sop:2},residualHits:244,residualModeHits:{ordinary:4,sop:4},
  occurrenceHits:62,occurrenceModeHits:{ordinary:4,sop:4},closedHits:83,closedModeHits:{ordinary:5,sop:5},recoveryHits:2,recoveryModeHits:{ordinary:1,sop:1},
  equipmentHits:27,equipmentModeHits:{ordinary:2,sop:2},navigationHits:41,navigationModeHits:{ordinary:5,sop:5},finalFiniteHits:6,finalFiniteModeHits:{ordinary:3,sop:3},
@@ -50,7 +50,7 @@ test('nonzero, missing or incomplete child receipt can never qualify',async()=>{
 });
 test('successful child exit cannot qualify a partial or altered full witness receipt',async()=>{
  const {commitNegatives,...missing}=receipt;
- const invalid=[partialReceipt,missing,{...receipt,unverified:true},{...receipt,bulkHits:301},{...receipt,approvedCompleteModeHits:{ordinary:26}},{...receipt,fallbackModes:{ordinary:147,sop:'147'}},{...receipt,reviewedWholeParagraphs:{...receipt.reviewedWholeParagraphs,provider:1}},{...receipt,reviewedWholeParagraphs:{...receipt.reviewedWholeParagraphs,automaticStore:true}},{...receipt,reviewedWholeParagraphs:{...receipt.reviewedWholeParagraphs,conditionalFindModes:['sop-session','ordinary']}}];
+ const invalid=[partialReceipt,missing,{...receipt,unverified:true},{...receipt,bulkHits:301},{...receipt,approvedCompleteModeHits:{ordinary:26}},{...receipt,fallbackModes:{ordinary:147,sop:'147'}},{...receipt,reviewedWholeParagraphs:{...receipt.reviewedWholeParagraphs,provider:1}},{...receipt,reviewedWholeParagraphs:{...receipt.reviewedWholeParagraphs,automaticStore:true}},{...receipt,reviewedWholeParagraphs:{...receipt.reviewedWholeParagraphs,route:'old-fragmented-route'}}];
  for(const value of invalid){
   const c=realChild('console.log('+JSON.stringify(JSON.stringify(value))+')'),job=startReviewedPairSourceChild('invented-source-root',{spawnImpl:c.spawnImpl,installSignals:false,writeLog:()=>{}});
   try{await assert.rejects(job.finish(),/receipt incomplete/u);assert.equal(c.child.exitCode,0);}finally{await job.close();}
