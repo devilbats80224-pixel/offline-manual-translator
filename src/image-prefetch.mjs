@@ -66,6 +66,35 @@ export function prefetchImagePages(produce,{maxBytes=1_500_000,owner=null}={}){
  };
 }
 
+// Ready body pages from independent documents share the existing adaptive
+// image-work resource controller. No reservation for a document which has
+// not actually committed its next body page, and never two writers for one
+// document. An unready/held source falls through to the normal final route.
+export function createReadyDocumentImageWork({controller,ready,costAt,work,current=()=>true,externalBytes=()=>0,onActive=()=>{}}={}){
+ const pending=new Set(),active=new Map(),blocked=new Map();let settling=false;
+ const live=()=>current()===true&&controller.current();
+ const bytes=()=>[...active.values()].reduce((n,r)=>n+r.cost.bytes,0);
+ const publish=()=>onActive({count:active.size,bytes:bytes()});
+ function pump(){
+  if(!live())return;
+  for(const job of pending){
+   if(active.has(job))continue;
+   const page=ready(job);
+   if(!Number.isSafeInteger(page)||page<1||blocked.get(job)===page){pending.delete(job);continue;}
+   const cost=costAt(job,page);
+   if(!controller.available({first:0,last:0,costAt:()=>cost,activeCount:active.size,activeBytes:bytes()+externalBytes()}))continue;
+   pending.delete(job);const start=controller.now(),record={cost,task:null};active.set(job,record);publish();
+   record.task=Promise.resolve().then(()=>work(job,page)).then(ok=>{if(Number.isSafeInteger(ok?.heldPage))blocked.set(job,ok.heldPage);else if(!ok)blocked.set(job,page);},()=>blocked.set(job,page))
+    .then(()=>controller.observe({elapsedMs:controller.now()-start,costs:[cost],activeBytes:Math.max(0,bytes()-cost.bytes)+externalBytes()}))
+    .catch(()=>{}).finally(()=>{active.delete(job);publish();pump();});
+  }
+ }
+ return Object.freeze({
+  notify(job){if(!settling&&live()){pending.add(job);pump();}},
+  async finish(){settling=true;pump();while(active.size){await Promise.race([...active.values()].map(r=>r.task));pump();}pending.clear();publish();},
+  active:()=>active.size
+ });
+}
 // Source census is a workload hint only: it grants no authority about
 // recognized text, crop completeness, or physical ownership.
 export function sourceImageWorkload(doc,first,last){
