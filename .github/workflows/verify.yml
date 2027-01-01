@@ -1941,12 +1941,17 @@ jobs:
           set -euo pipefail
           node scripts/verify-dist.mjs
           node test/fo13-cold-completed-archive-browser.mjs fixed-public-fixtures 'dist/維修手冊_離線翻譯.html'
-      - name: Verify shared Pages frame exact known-source loading and SOP privacy on desktop/mobile
+      - name: Verify shared Pages frame exact known-source loading, startup recovery and SOP privacy on desktop/mobile
         if: matrix.lane == 'native-fo13-ordinary'
-        timeout-minutes: 3
+        timeout-minutes: 5
         run: |
           set -euo pipefail
-          node test/shared-frame-pages-browser.mjs fixed-public-fixtures
+          node test/shared-frame-pages-browser.mjs fixed-public-fixtures 2>&1 | tee "$RUNNER_TEMP/shared-frame-startup.log" || {
+            printf '### Shared Pages startup / source regression failed\nExpected: exact current candidate UI before app transfer; one exact source, HTTP interruption preserves selection, PDF Save and immutable warm reuse; desktop/mobile and SOP local privacy; native offline behavior.\nActual / first failed stage:\n```\n' >> "$GITHUB_STEP_SUMMARY"
+            tail -60 "$RUNNER_TEMP/shared-frame-startup.log" >> "$GITHUB_STEP_SUMMARY"
+            printf '```\n' >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          }
       - name: Actual simultaneous multi-file translation, isolated same-name sources and independent download
         if: matrix.lane == 'native-fo13-ordinary'
         timeout-minutes: 8

@@ -6,6 +6,7 @@ import {createServer} from 'node:http';
 import {resolve,join} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {exerciseHostedNativeLazy} from './hosted-native-lazy-browser.mjs';
+import {exerciseHostedStartup} from './hosted-app-startup-browser.mjs';
 import {chromium,webkit} from '@playwright/test';
 import {PDFDocument,StandardFonts} from 'pdf-lib';
 import {stagePages} from '../scripts/stage-pages.mjs';
@@ -23,10 +24,10 @@ const server=createServer(async(q,r)=>{try{const path=q.url;if(q.method!=='GET')
  if(!asset&&!common&&!['index.html','sop-full.html','sop-pdf.html',...launchFiles].includes(name))return r.writeHead(404).end();
  if(asset)requests.push(name.slice(19));if(common)runtimeRequests.push(name.slice(15));const file=join(out,name);r.writeHead(200,{'content-type':asset||name.endsWith('.bin')?'application/octet-stream':name.endsWith('.js')?'text/javascript':name.endsWith('.png')?'image/png':name.endsWith('.webmanifest')?'application/manifest+json':'text/html; charset=utf-8','content-length':(await stat(file)).size});createReadStream(file).pipe(r);
  }catch{r.writeHead(404).end();}});
-let browser;
+let browser,hostedPort;
 try{
- await new Promise(r=>server.listen(0,'127.0.0.1',r));const base='http://127.0.0.1:'+server.address().port;
- await stagePages(resolve('dist/維修手冊_離線翻譯.html'),out,'a'.repeat(40),{assetRoot:base+prefix+'assets/core-frames/'});
+ await new Promise(r=>server.listen(0,'127.0.0.1',r));hostedPort=server.address().port;const base='http://127.0.0.1:'+hostedPort;
+ await stagePages(resolve('dist/維修手冊_離線翻譯.html'),out,process.env.GITHUB_SHA??'a'.repeat(40),{assetRoot:base+prefix+'assets/core-frames/'});
  manifest=JSON.parse(await readFile(join(out,'build.json'),'utf8'));const expected=Object.keys(manifest.shared_frame_assets).find(n=>n.startsWith(edition+'-'));assert.ok(expected);
  const engine=process.env.SHARED_FRAME_ENGINE==='webkit'?webkit:chromium;browser=await engine.launch(engine===chromium&&process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{});
  for(const mobile of process.argv.includes('--native-only')?[]:[false,true]){
@@ -55,4 +56,11 @@ try{
   }finally{await context.close();}
  }
  if(engine===chromium)await exerciseHostedNativeLazy({browser,url:base+prefix,base,manifest,runtimeRequests:()=>runtimeRequests,resetRequests:()=>{runtimeRequests=[];},offlineUrl:pathToFileURL(resolve('dist/維修手冊_離線翻譯.html')).href});
-}finally{await browser?.close();server.closeAllConnections();await new Promise(r=>server.close(r));await rm(tmp,{recursive:true,force:true});}
+ // Reuse the exact staged package and its bound URL; the focused HTTP 503 /
+ // immutable warm-cache test needs real cache semantics, unlike route-based
+ // privacy interception above. No second build, stage, or asset copies.
+ if(engine===chromium&&!process.argv.includes('--native-only')){
+  await browser.close();browser=null;server.closeAllConnections();await new Promise(r=>server.close(r));
+  await exerciseHostedStartup({stage:out,original:join(root,'fixtures','foamtec-02.pdf'),port:hostedPort,focusedOnly:true,skipEager:true});
+ }
+}finally{await browser?.close();if(server.listening){server.closeAllConnections();await new Promise(r=>server.close(r));}await rm(tmp,{recursive:true,force:true});}
