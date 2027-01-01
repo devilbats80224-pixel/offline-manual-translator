@@ -310,19 +310,34 @@ function ordinarySharedCleanCrop(token,{scene,page,list,viewport,L,T,R,B}={}){
 // glyph envelopes are disjoint from other native text/protected artwork.
 // Other source text in the crop stays mounted; no inferred RGB or global
 // bitmap equality is used as a translation admission rule.
-export function projectOrdinarySharedSelectedClean({mounted,clean,width:w,height:h,supports,selectedShows,foreign=[]}={}){
+export function projectOrdinarySharedSelectedClean({mounted,clean,host,width:w,height:h,supports,selectedShows,foreign=[],sharedSourceOwners=[],onHold}={}){
+ const fail=reason=>{try{onHold?.(reason);}catch{}return null;};
  try{
-  if(!Number.isSafeInteger(w)||!Number.isSafeInteger(h)||w<1||h<1||![mounted,clean].every(a=>a instanceof Uint8ClampedArray&&a.length===w*h*4)||!Array.isArray(supports)||!Array.isArray(selectedShows)||!Array.isArray(foreign)||!supports.length||!selectedShows.length||![...supports,...selectedShows].every(q=>localSkuRect(q,w,h))||!foreign.every(q=>Array.isArray(q)&&q.length===4&&q.every(Number.isFinite)&&q[0]<q[2]&&q[1]<q[3]))return null;
-  if(selectedShows.some(q=>foreign.some(f=>overlap(q,f))))return null;
+  if(!Number.isSafeInteger(w)||!Number.isSafeInteger(h)||w<1||h<1||![mounted,clean].every(a=>a instanceof Uint8ClampedArray&&a.length===w*h*4)||!Array.isArray(supports)||!Array.isArray(selectedShows)||!Array.isArray(foreign)||!Array.isArray(sharedSourceOwners)||!supports.length||!selectedShows.length||![...supports,...selectedShows].every(q=>localSkuRect(q,w,h))||!foreign.every(q=>Array.isArray(q)&&q.length===4&&q.every(Number.isFinite)&&q[0]<q[2]&&q[1]<q[3]))return fail('input');
+  const shared=sharedSourceOwners.length>0,current=()=>sharedSourceOwners.every(p=>readNativeSharedShowOwnerSource(p));
+  if(shared&&(!(host instanceof Uint8ClampedArray)||host.length!==mounted.length||!current()))return fail('source-current');
+  if(!shared&&selectedShows.some(q=>foreign.some(f=>overlap(q,f))))return fail('foreign-envelope');
   const result=mounted.slice(),counts=supports.map(()=>0);
   for(let y=0;y<h;y++)for(let x=0;x<w;x++){
    const k=(y*w+x)*4;if(localSkuSame(mounted,clean,k))continue;
    const owners=supports.flatMap((q,i)=>localSkuContains(q,x,y)?[i]:[]);if(!owners.length)continue;
-   if(owners.length!==1||mounted[k+3]!==255||clean[k+3]!==255||foreign.some(q=>localSkuContains(q,x,y))||!selectedShows.some(q=>localSkuContains(q,x,y)))return null;
+   if(owners.length!==1||mounted[k+3]!==255||clean[k+3]!==255)return fail('source-delta');
+   // A shared SHOW's neighboring source can have a conservatively
+   // overlapping raw envelope. If its actual live host is already the
+   // independently rendered clean backing, leave it exactly as it is.
+   // Do not copy a clean pixel there, erase existing foreign ink, or infer
+   // that the nominal overlap belongs to the selected source. Keep the
+   // ordinary non-shared source projection's strict envelope behavior.
+   if(foreign.some(q=>localSkuContains(q,x,y))){
+    if(shared&&localSkuSame(host,clean,k))continue;
+    return fail('foreign-current');
+   }
+   if(!selectedShows.some(q=>localSkuContains(q,x,y)))return fail('selected-delta');
    result.set(clean.subarray(k,k+4),k);counts[owners[0]]++;
   }
-  return counts.every(n=>n>0)?result:null;
- }catch{return null;}
+  if(!current())return fail('source-current');
+  return counts.every(n=>n>0)?result:fail('source-coverage');
+ }catch{return fail('exception');}
 }
 export function ordinaryLocalCropAdmissible({area,pixelBounds,pageSize,shows,naturalOrdinary=false}={}){
  try{if(!Array.isArray(pixelBounds)||pixelBounds.length!==4||!pixelBounds.every(Number.isSafeInteger)||!Array.isArray(pageSize)||pageSize.length!==2||!pageSize.every(x=>Number.isSafeInteger(x)&&x>0)||!Array.isArray(area)||area.length!==4||!area.every(Number.isFinite)||area[0]>=area[2]||area[1]>=area[3]||!Array.isArray(shows)||!shows.length)return false;
@@ -494,10 +509,10 @@ export async function prepareNativeLocalMultilinePreview({unit,committedTarget=u
    if(merged){old=snapshot.data;clean=sharedClean;note('shared-clean-current');}
   }
   if(!merged&&naturalOrdinary&&sharedClean&&current()){
-   const isolated=projectOrdinarySharedSelectedClean({mounted:snapshot.data,clean:sharedClean,width:w,height:h,supports,selectedShows:selectedShowPixels,foreign:[...foreignTextPixels,...protectedPixels]});
-   if(isolated){const actual=mergeCurrentOrdinarySelectedSource({mounted:snapshot.data,localOriginal:snapshot.data,clean:isolated,host:host.data,width:w,height:h,supports,blocked,retainedVector});if(actual){merged=actual;old=snapshot.data;clean=isolated;note('shared-selected-clean-current');}}
+   const isolated=projectOrdinarySharedSelectedClean({mounted:snapshot.data,clean:sharedClean,host:host.data,width:w,height:h,supports,selectedShows:selectedShowPixels,foreign:[...foreignTextPixels,...protectedPixels],sharedSourceOwners:sharedShowSources,onHold:reason=>{if(partialShared)note('shared-show-projection-'+reason+'-held');}});
+   if(isolated){const actual=mergeCurrentOrdinarySelectedSource({mounted:snapshot.data,localOriginal:snapshot.data,clean:isolated,host:host.data,width:w,height:h,supports,blocked,retainedVector,onHold:reason=>{if(partialShared)note('shared-show-host-'+reason+'-held');}});if(actual){merged=actual;old=snapshot.data;clean=isolated;note('shared-selected-clean-current');}}
   }
-  if(partialShared&&!merged)return hold('shared-show-clean');
+  if(partialShared&&!merged){if(!sharedClean)note('shared-show-clean-token-held');return hold('shared-show-clean');}
   if(!merged){
    old=await plane(false);if(!old||!current())return hold('local-original');
    clean=await plane(true);if(!clean||!current()||!eq(read(originalCtx).data,snapshot.data))return hold('local-clean');
