@@ -12,7 +12,7 @@ const equipment=new Map([
  ['LAM2300 METAL ETCH CHAMBER','LAM2300 金屬蝕刻 Chamber'],
  ['LAM 4520 CHAMBER','LAM 4520 Chamber'],['TEL RIE-PC','TEL RIE-PC'],['WXP CHAMBER','WxP Chamber'],
 ]);
-const purposes=new Map([['DOME SCRUB PM','Dome 刷洗保養'],['WET CLEAN','濕式清潔'],['HEATER CLEAN','加熱器清潔'],['THE CHAMBER SCRUB','Chamber 刷洗'],['PM','保養（PM）']]);
+const purposes=new Map([['DOME SCRUB PM','圓頂刷洗保養'],['WET CLEAN','濕式清潔'],['HEATER CLEAN','加熱器清潔'],['THE CHAMBER SCRUB','Chamber 刷洗'],['PM','保養（PM）']]);
 const literalCase=(source,template)=>{const token=/[A-Za-z0-9]+(?:[-/–][A-Za-z0-9]+)*[®™*]*/gu,orig=source.match(token)??[];let ok=true;const out=template.replace(token,v=>{if(['Chamber','PM','Dome'].includes(v))return v;const matches=[...new Set(orig.filter(x=>x.toUpperCase()===v.toUpperCase()))];if(matches.length!==1){ok=false;return v;}return matches[0];});return ok?out:null;};
 const figure=s=>s?'（見圖 '+s.replace(/\s*(?:,\s*(?:&|and)|&|and|,)\s*/giu,'、')+'）':'';
 const prefix='依正確程序及安全規範，';
