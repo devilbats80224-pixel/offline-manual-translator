@@ -982,6 +982,17 @@ export function currentVisualDraftReport({section,body,rows,layout,overflow,page
 const capturedVisualDraftFrames=new WeakSet();
 function sealCapturedVisualDraftFrame(frame){const value=Object.freeze(frame);capturedVisualDraftFrames.add(value);return value;}
 export const isCapturedVisualDraftFrame=frame=>capturedVisualDraftFrames.has(frame);
+// A current source-reading projection may narrow a genuine captured frame;
+// it may not replace its byte/geometry/row identity or manufacture a private
+// frame from a structural copy. The original frame remains authoritative.
+export function narrowCapturedVisualDraftFrameCurrent(frame,restriction){
+ try{
+  if(!isCapturedVisualDraftFrame(frame)||typeof restriction!=='function'||!frame.current()||restriction()!==true)return null;
+  let valid=true;const current=()=>{try{return valid=valid&&frame.current()===true&&restriction()===true;}catch{return valid=false;}};
+  return current()?sealCapturedVisualDraftFrame({...frame,current}):null;
+ }catch{return null;}
+}
+
 // Native export must not rebuild an ordinary page already physically and
 // completely captured during the same private drained Save reservation.
 // This token merely preserves the original page until the exact visual

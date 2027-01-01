@@ -1072,6 +1072,16 @@ test('foreground cache offered but did not paint supplemental group uses one act
  const cached=await scope.getPdfDirectPreview(job,1,allocate,{nativeScopedPreview:true,nativeOrdinaryVisualDraftOverlay:true,nativeOrdinaryAdaptiveCover:cover,figureRevision});assert.ok(cached?.generation.current());assert.equal(foreground,1);assert.equal(background,0);
  const args={job,page:1,allocate,figureRevision,current:()=>true,cover},mounted=await scope.captureBackgroundPdfVisualPage(args);assert.ok(mounted?.current());assert.equal(background,1);assert.equal(mounted.reusedCurrentPreview,false);assert.deepEqual(mounted.rows[0].memberOrdinals,[0,1]);assert.equal(mounted.rows[0].translation,target);
  assert.equal(await scope.captureBackgroundPdfVisualPage(args),mounted);assert.equal(background,1,'no duplicate background paint after actual group mounted');
+ // This is exactly the application path after a source-proved complete
+ // supplemental whole group. Object spread used to drop private byte seal
+ // even though source/physical rows remained current and visibly mounted.
+ assert.equal(scope.isCapturedVisualDraftFrame(mounted),true);let projectionCurrent=true;
+ const old=Object.freeze({...mounted,current:()=>mounted.current()&&projectionCurrent});assert.equal(scope.isCapturedVisualDraftFrame(old),false);
+ const projected=scope.narrowCapturedVisualDraftFrameCurrent(mounted,()=>projectionCurrent);assert.ok(projected?.current());assert.equal(scope.isCapturedVisualDraftFrame(projected),true);
+ assert.equal(projected.png,mounted.png);assert.equal(projected.originalPNG,mounted.originalPNG);assert.equal(projected.rows,mounted.rows);assert.equal(projected.pngSHA,mounted.pngSHA);assert.equal(projected.saveVerified,false);
+ assert.equal(scope.narrowCapturedVisualDraftFrameCurrent(old,()=>true),null);assert.equal(scope.narrowCapturedVisualDraftFrameCurrent(mounted,()=>false),null);
+ projectionCurrent=false;assert.equal(projected.current(),false);projectionCurrent=true;assert.equal(projected.current(),false);assert.equal(mounted.current(),true);
+ assert.equal(background,1,'retaining the exact current projected frame does not render again');
 });
 
 test('background entry refusal emits only closed stage for each already evaluated guard and never opens a duplicate worker',async()=>{

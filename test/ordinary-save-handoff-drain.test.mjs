@@ -63,6 +63,13 @@ test('only genuine current mounted complete-reading draft pages may bypass old n
  assert.deepEqual(read(j,null,[],()=>true),[frame]);assert.deepEqual(read(j,null,[page],()=>true),[]);assert.deepEqual(read(j,page,[page],()=>true),[]);
  q.strictPreviewPages.set(page,true);assert.deepEqual(read(j,null,[],()=>true),[]);assert.deepEqual(read(j,page,[],()=>true),[]);q.strictPreviewPages.delete(page);
  q.mountedVisualDraftFrames.set(page,{...frame});assert.deepEqual(read(j,page,[],()=>true),[]);q.mountedVisualDraftFrames.set(page,frame);
+ // The already validated mounted frame's current effective whole group
+ // reading, not the intentionally unresolved raw members, must be checked.
+ const originalBody=j.sections[page-1],raw={...originalBody,result:originalBody.result.map(()=> 'foreign unresolved raw source')};j.sections[page-1]=raw;
+ let projectionLive=true;q.projectedFrameBodies=new Map([[page,{frame,rawBody:raw,body:originalBody,current:()=>projectionLive}]]);
+ assert.deepEqual(read(j,null,[],()=>true),[frame]);projectionLive=false;assert.deepEqual(read(j,null,[],()=>true),[]);projectionLive=true;
+ j.sections[page-1]={...raw};assert.deepEqual(read(j,null,[],()=>true),[]);j.sections[page-1]=originalBody;q.projectedFrameBodies.clear();
+ assert.match(src,/narrowCapturedVisualDraftFrameCurrent\(frame,projected\.current\)/u);
  live=false;assert.deepEqual(read(j,null,[],()=>true),[]);assert.deepEqual(read(j,page,[],()=>true),[]);
  const route=src.slice(src.indexOf("observe('save-source-role-entered')"),src.indexOf("observe('save-native-plan-entered')"));assert.match(route,/composeCurrentVisualDraftPdf\(\{frames,sourceSHA:doc.fileDigest/);assert.match(route,/retainedOriginalDraftPages/);assert.match(route,/saveVerified:false/);assert.match(route,/未改用不同的原始文字匯出/);
 });
