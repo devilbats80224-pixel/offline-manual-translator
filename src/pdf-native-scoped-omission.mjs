@@ -127,7 +127,8 @@ export function nativeOmissionUsesIdentityMatrix(font,fontId,exactSingleHelvetic
 export function ordinaryVisualForwardGlyphSpan(visualDirection,advance,paintStart,paintEnd){
  return visualDirection===true&&Number.isFinite(advance)&&Number.isFinite(paintStart)&&Number.isFinite(paintEnd)&&paintEnd>paintStart;
 }
-function capture(page,list,OPS,displayRotation,allowHelveticaDefault=false,styleProof=false,glyphGeometry=false,ordinaryRotated=false,genericOwned=false,ordinarySignedAdvance=false){
+function capture(page,list,OPS,displayRotation,allowHelveticaDefault=false,styleProof=false,glyphGeometry=false,ordinaryRotated=false,genericOwned=false,ordinarySignedAdvance=false,onRefusal=()=>{}){
+ const refuse=reason=>{try{onRefusal(reason);}catch{}return null;};
  const out=[],modes=[],stack=[];
  const display=displayRotation===undefined?null:page.getViewport({scale:1});
  const fontIds=allowHelveticaDefault&&new Set(list.fnArray.flatMap((op,i)=>op===OPS.setFont?[list.argsArray[i]?.[0]]:[]));
@@ -136,7 +137,7 @@ function capture(page,list,OPS,displayRotation,allowHelveticaDefault=false,style
  for(const [i,op] of list.fnArray.entries()){
   const a=list.argsArray[i];
   if(op===OPS.save)stack.push({...s});
-  if(op===OPS.restore){if(!stack.length)return null;s=stack.pop();}
+  if(op===OPS.restore){if(!stack.length)return refuse("restore-without-save");s=stack.pop();}
   if(op===OPS.transform){
    const A=s.ctm,[x,u,v,y,p,q]=a;
    s.ctm=[A[0]*x+A[2]*u,A[1]*x+A[3]*u,A[0]*v+A[2]*y,A[1]*v+A[3]*y,A[0]*p+A[2]*q+A[4],A[1]*p+A[3]*q+A[5]];
@@ -153,10 +154,10 @@ function capture(page,list,OPS,displayRotation,allowHelveticaDefault=false,style
   if(op===OPS.setWordSpacing)s.word=a[0];
   if(op===OPS.setHScale)s.scale=a[0];
   if(op===OPS.setTextRise)s.rise=a[0];
-  if(op===OPS.setTextRenderingMode){s.mode=a[0];modes.push([i,s.mode]);}
+  if(op===OPS.setTextRenderingMode){s.mode=a[0];if(!ordinarySignedAdvance||s.mode!==0)modes.push([i,s.mode]);}
   if(op!==OPS.showText)continue;
   const glyph=a?.[0];
-  if(!Array.isArray(glyph)||!genericOwned&&glyph.length>256||glyph.some(v=>typeof v==='number'?!(genericOwned?Number.isFinite(v):bounded(v)):!v||!(genericOwned?Number.isFinite(v.width):bounded(v.width))))return null;
+  if(!Array.isArray(glyph)||!genericOwned&&glyph.length>256||glyph.some(v=>typeof v==='number'?!(genericOwned?Number.isFinite(v):bounded(v)):!v||!(genericOwned?Number.isFinite(v.width):bounded(v.width))))return refuse("show-operands");
   const text=glyph.flatMap(v=>typeof v==='number'?[]:[v.unicode??'']).join('');
   const units=glyph.reduce((sum,v)=>sum+(typeof v==='number'?-v:v.width+(s.spacing+(v.isSpace?s.word:0))*1000/s.size),0);
   const advance=units*s.size*s.scale/100000;
@@ -203,7 +204,7 @@ function capture(page,list,OPS,displayRotation,allowHelveticaDefault=false,style
    }
 
   }
-  const eligible=box(bounds)&&orientation&&
+  const eligible=(genericOwned?Array.isArray(bounds)&&bounds.length===4&&bounds.every(Number.isFinite)&&bounds[2]>bounds[0]&&bounds[3]>bounds[1]:box(bounds))&&orientation&&
     s.mode===0&&Number.isFinite(s.size)&&s.size>0&&Number.isFinite(s.scale)&&s.scale>0&&(genericOwned?Number.isFinite(units):bounded(units))&&
     nativeOmissionUsesIdentityMatrix(s.font,s.fontId,singleRenderedFont===true);
   const style=styleProof&&s.ink&&typeof s.font?.name==='string'&&s.font.name&&s.font.missingFile===false?{ink:s.ink,font:s.font.name,...pdfFontTraits(s.font)}:null;
@@ -214,7 +215,7 @@ function capture(page,list,OPS,displayRotation,allowHelveticaDefault=false,style
   out.push({i,text,eligible,units,bounds,...(ordinaryRotated?{ordinaryVisualEligible:box(bounds)&&visualDirection&&s.mode===0&&Number.isFinite(s.size)&&s.size>0&&Number.isFinite(s.scale)&&s.scale>0&&bounded(units)&&!!style&&nativeOmissionUsesIdentityMatrix(s.font,s.fontId,singleRenderedFont===true)}:{}),...(styleProof?{style}:{}),...(glyphs?{glyphs}:{}),...(rotatedGlyphs?{rotatedGlyphs}:{})});
   s.cx+=advance;
  }
- return !stack.length?{out,modes}:null;
+ return !stack.length?{out,modes}:refuse("unclosed-save");
 }
 // Reuse exactly the existing renderer transcript and font eligibility, with
 // no graphics exception or paint grant. A separate source-only caller must
@@ -228,14 +229,19 @@ export function captureBoundedNativeLogicalOmissionTranscript(page,list,OPS,{gly
 // chunks). Read that native source transcript once for coordinate/ink
 // layout only. Strict omission/Save still uses its existing bound.
 const ordinaryVisualTranscripts=new WeakMap();
-export function captureOrdinaryVisualLogicalSourceTranscript(page,list,OPS,scene){
+export function captureOrdinaryVisualLogicalSourceTranscript(page,list,OPS,scene,{onRefusal=()=>{}}={}){
+ const refuse=reason=>{try{onRefusal(reason);}catch{}return null;};
  try{
-  if(page?.rotate!==0||!currentOrdinaryVisualOperatorScene(scene,{page,list}))return null;
-  const prior=ordinaryVisualTranscripts.get(scene);if(prior)return prior.OPS===OPS?prior.transcript:null;
-  const transcript=capture(page,list,OPS,0,false,false,false,false,false,true);if(!transcript||!currentOrdinaryVisualOperatorScene(scene,{page,list}))return null;
+  if(page?.rotate!==0||!currentOrdinaryVisualOperatorScene(scene,{page,list}))return refuse("source-scene");
+  const prior=ordinaryVisualTranscripts.get(scene);if(prior)return prior.OPS===OPS?prior.transcript:refuse("operator-identity");
+  // Only a privately leased complete exact original scene reaches this call.
+  // Its dense source graph already owns every actual SHOW; no arbitrary
+  // per-SHOW length/advance threshold can veto unrelated valid source.
+  const transcript=capture(page,list,OPS,0,false,false,false,false,true,true,onRefusal);if(!transcript)return null;
+  if(!currentOrdinaryVisualOperatorScene(scene,{page,list}))return refuse("source-current");
   const freeze=v=>{if(v&&typeof v==='object'&&!Object.isFrozen(v)){Object.values(v).forEach(freeze);Object.freeze(v);}return v;};freeze(transcript);
   ordinaryVisualTranscripts.set(scene,{OPS,transcript});return transcript;
- }catch{return null;}
+ }catch{return refuse("source-exception");}
 }
 // Rotated ordinary preview reads the same parsed logical transcript in its
 // actual display orientation. No strict omission or native Save grant.

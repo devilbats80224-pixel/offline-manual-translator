@@ -22,6 +22,6 @@ test('actual Fo18 p5 signed pen return retains its positive glyph span, exact so
  const unrelatedMark=raw.slice();unrelatedMark[176]={...raw[175],n:176};assert.equal(matchOwnedShiftedNativeLineShows(corrected,rect(b),b,unrelatedMark,other.raw.map(r=>r.n)),null,'foreign exact overlapping raised glyph cannot be claimed');
  for(const args of [[false,-1,0,4],[true,-1,0,0],[true,-1,null,null],[true,NaN,0,4],[true,-1,4,0]])assert.equal(ordinaryVisualForwardGlyphSpan(...args),false);
  const source=readFileSync(new URL('../src/pdf-native-scoped-omission.mjs',import.meta.url),'utf8');
- assert.match(source,/capture\(page,list,OPS,0,false,false,false,false,false,true\)/u);
+ assert.match(source,/capture\(page,list,OPS,0,false,false,false,false,true,true,onRefusal\)/u);
  assert.match(source,/return page\?\.rotate===0&&Array\.isArray\(list\?\.fnArray\)\?capture\(page,list,OPS,0,false,false,glyphGeometry\):null/u,'strict native source remains on old path');
 });
