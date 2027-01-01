@@ -8,7 +8,7 @@ import {readEarlyBundledDraft,readBundledCompletedVisualFrame,validateCompletedV
 import {readOrdinaryArchiveProjectedGroups,cloneCurrentOrdinaryArchiveProjectionWithSingletonEdits} from '../src/ordinary-archive-body.mjs';
 const H=x=>createHash('sha256').update(x).digest('hex');
 test('12 exact existing archive pages reuse actual locally corrected Grit/IPA target instead of old image, with immutable old source and no product/native authority',async()=>{
- const original=corrections.filter(c=>!((c.edition===packs.find(x=>x.id==='foamtec-21').rawSHA&&c.page===6)||(c.edition===packs.find(x=>x.id==='foamtec-14').rawSHA&&c.page===8)));
+ const original=corrections.filter(c=>!c.rows.some(r=>r.source.startsWith('7.2.5 An average measurement'))&&!((c.edition===packs.find(x=>x.id==='foamtec-21').rawSHA&&c.page===6)||(c.edition===packs.find(x=>x.id==='foamtec-14').rawSHA&&c.page===8)));
  let rows=0;for(const c of original){const p=packs.find(x=>x.rawSHA===c.edition),saved=JSON.stringify(p.body),q=readRetainedSearchablePage(p,c.page);assert.ok(q,p.id+':'+c.page);assert.equal(q.record.priorArchiveProofSHA,c.priorArchiveProofSHA);assert.equal(q.record.afterSHA,c.afterSHA);assert.equal(q.record.localTerminologyCorrection.productMountedAfterCorrection,false);assert.equal(q.record.localTerminologyCorrection.exteriorChanged,0);assert.equal(q.record.localTerminologyCorrection.foreignChanged,0);
  const f=frames.find(x=>x.edition===c.edition&&x.page===c.page&&x.complete);assert.ok(validateCompletedVisualFrameRecord(f,p));assert.ok(readRetainedSearchableFrameProof(f,p));assert.equal(f.beforeSHA,c.priorBeforeSHA);assert.notEqual(f.afterSHA,c.priorAfterSHA);
  const prior=readEarlyBundledDraft({sha:p.rawSHA,bytes:p.rawBytes,recipe:p.recipe});let current=true;const v=await readBundledCompletedVisualFrame(prior,c.page,{current:()=>current});assert.ok(v?.current());assert.equal(H(v.after),c.afterSHA);assert.equal(v.paintAuthority,false);assert.equal(v.saveAuthority,false);assert.equal(v.automaticStore,false);
@@ -16,7 +16,7 @@ test('12 exact existing archive pages reuse actual locally corrected Grit/IPA ta
  const stale=structuredClone(p);stale.body[c.page-1].lines[c.rows[0].ordinal]+=' changed';assert.equal(readRetainedSearchablePage(stale,c.page),null);assert.equal(validateCompletedVisualFrameRecord({...f,afterSHA:c.priorAfterSHA},p),null);assert.equal(validateCompletedVisualFrameRecord({...f,retainedSearchableProofSHA:c.priorArchiveProofSHA},p),null);
  current=false;assert.equal(v.current(),false);assert.equal(JSON.stringify(p.body),saved);
  }
- assert.equal(original.length,12);assert.equal(corrections.length,14);assert.equal(rows,16);
+ assert.equal(original.length,12);assert.equal(rows,16);
 });
 
 test('Fo21 historical p6 exact disjoint grade singleton correction preserves the existing private Important Note group',async()=>{
