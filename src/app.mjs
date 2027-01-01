@@ -1047,12 +1047,12 @@ async function drainSharedOrdinaryVisualCompletion(){
     // archive path without parsing or re-rendering. Hydration may itself
     // install the exact current correction, so recheck only this page.
     let repairedCurrent=0,sourcePrepared=false;const preflightStarted=performance.now(),preflightStages=[];stageEvidence.set(page,preflightStages);const preflightNote=stage=>preflightStages.push({stage,elapsedMs:Math.round(performance.now()-preflightStarted)});const preflightTerms=termsFor(j),preflightScope=memoryScopeFor(j),preflightExact=fileCorrectionScope(scopeFor(j),doc.fileDigest),blockedRequired=(source,i)=>sourceConflictFor(source,j.docConsumables,preflightTerms)||findScopedCorrection(corrections,preflightScope,source)!==null||findScopedCorrection(corrections,preflightExact,source)!==null||reviewedMemoryOverridePresent(activePrivateEntriesFor(j),preflightScope,preflightExact,source);
-    if(ordinaryRequiredBodyRepairPlan({body:j.sections[page-1],terms:preflightTerms,blocked:blockedRequired}).length){
+    if(ordinaryRequiredBodyRepairPlan({body:j.sections[page-1],terms:preflightTerms,blocked:blockedRequired,edition:doc.fileDigest,page}).length){
      preflightNote('preflight-source-entered');
      sourcePrepared=await ensureOrdinaryVisualSource(j,doc,page);
      if(!sourcePrepared||!live()||!workCurrent()){preflightNote('preflight-source-held');return null;}
      preflightNote('preflight-source-ready');
-     repairedCurrent=applyOrdinaryRequiredBodyRepairs({body:j.sections[page-1],section:doc.sections[page-1],terms:preflightTerms,blocked:blockedRequired,current:()=>live()&&workCurrent()}).length;
+     repairedCurrent=applyOrdinaryRequiredBodyRepairs({body:j.sections[page-1],section:doc.sections[page-1],terms:preflightTerms,blocked:blockedRequired,edition:doc.fileDigest,current:()=>live()&&workCurrent()}).length;
      preflightNote(repairedCurrent?'ordinary-current-reading-repaired':'preflight-owner-unchanged');
     }
     if(!repairedCurrent&&archive?.completedFramePages?.includes(page)){

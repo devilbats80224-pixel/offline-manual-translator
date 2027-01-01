@@ -213,6 +213,23 @@ function archivedSeparateWholeRows(archive,edition,page,lines){
  }
  return joined.filter(r=>!joined.some(q=>q!==r&&q.memberOrdinals.some(n=>r.memberOrdinals.includes(n))));
 }
+// Exact historical wrong UI role corrections reuse the same approved complete
+// member vector. The generic word "manual" is never enough for this route:
+// actual adjacent machine-mode/system-state or full Heat Exchanger menu
+// source plus exact current page archive and positive origin are required.
+export function readApprovedArchivedUiRoleRepairs({edition,page,lines,targets,terms}={}){
+ try{
+  if(!Array.isArray(lines)||!Array.isArray(targets)||lines.length!==targets.length||!targets.some(t=>typeof t==='string'&&/手冊|暖氣/u.test(t))||!lines.some(s=>typeof s==='string'&&/\bManual Mode\b|\bheat exchanger\b/iu.test(s)))return [];
+  const pack=packs.find(p=>p.rawSHA===edition),archive=pack&&readRetainedSearchablePage(pack,page);
+  if(!archive||!same(archive.body.lines,lines))return [];
+  return archivedSeparateWholeRows(archive,edition,page,lines).filter(r=>{
+   const actual=r.memberOrdinals.map(n=>targets[n]);if(actual.some(t=>typeof t!=='string')||same(actual,r.memberTargets))return false;
+   const s=r.source,t=actual.join(' '),manual=/\bManual Mode\b.*\bSystem State\b.*\bselect Manual(?:[.!?]|$)/iu.test(s)&&/手冊/u.test(t)&&/Manual（手動）/u.test(r.translation),heat=/\bheat exchanger is on\b.*\bMonitor Facilities, Heat Exchanger Frame\b/iu.test(s)&&/暖氣/u.test(t)&&/Heat Exchanger Frame（熱交換器框架）/u.test(r.translation);
+   if(!manual&&!heat||[...(terms?.userKeys??[]),...(terms?.conflicts??[])].some(k=>typeof k!=='string'||!k.trim()||s.toLowerCase().includes(k.toLowerCase())))return false;
+   return printedNumericInvariant(s,r.translation).exact&&conditionScreen(s,r.translation)&&!translationIssues(s,r.translation,true).length&&projectRequiredTerminology(s,r.translation,terms)===r.translation;
+  });
+ }catch{return [];}
+}
 const approvedArchivedSeparateRows=new WeakMap();
 export function readOrdinaryReviewedRetainedGroupClaims({doc,section,body,terms,current,blocked=()=>false,blockedGroup=blocked,installedGroups=[]}={}){
  try{

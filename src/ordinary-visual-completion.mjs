@@ -1,4 +1,4 @@
-import {captureCompactBodyUnresolved} from './ordinary-reviewed-retained-group.mjs';
+import {captureCompactBodyUnresolved,readApprovedArchivedUiRoleRepairs} from './ordinary-reviewed-retained-group.mjs';
 import {sourceBoundReviewedOperationalContinuation} from './ordinary-reviewed-operational-continuation.mjs';
 import {isRetainedPhysicalStage} from './ordinary-source-stage-diagnostic.mjs';
 import {readRpsDiagramLiteralRole} from './rps-maintenance-body.mjs';
@@ -79,9 +79,14 @@ function ordinaryRequiredBodyUnresolved(body){
 }
 // No source parse is needed for unchanged pages. Unknown and explicit local
 // corrections are never promoted by this planning pass.
-export function ordinaryRequiredBodyRepairPlan({body,terms,blocked=()=>false}={}){
+export function ordinaryRequiredBodyRepairPlan({body,terms,blocked=()=>false,edition=null,page=null}={}){
  try{if(!(terms instanceof Map)||!Array.isArray(body?.lines)||!Array.isArray(body.result)||body.lines.length!==body.result.length)return [];const unresolved=ordinaryRequiredBodyUnresolved(body);if(!unresolved)return [];
   const changes=[],grouped=new Set();
+  for(const r of readApprovedArchivedUiRoleRepairs({edition,page,lines:body.lines,targets:body.result,terms})){
+   if(blocked(r.source,r.memberOrdinals[0])||r.memberOrdinals.some(n=>grouped.has(n)||unresolved.read(n)!==false||blocked(body.lines[n],n)))continue;
+   const atomicGroup=Object.freeze(r.memberOrdinals.slice());for(const [part,n] of atomicGroup.entries()){grouped.add(n);changes.push(Object.freeze({ordinal:n,source:body.lines[n],oldTarget:body.result[n],target:r.memberTargets[part],atomicGroup}));}
+  }
+
   // A printed caption can end with an orphan "water" after its earlier
   // fragment already translated DI as the entire noun. Repair the two
   // adjacent source owners in one semantic transaction. The linked SKU is
@@ -90,7 +95,7 @@ export function ordinaryRequiredBodyRepairPlan({body,terms,blocked=()=>false}={}
   for(const [i,source] of body.lines.entries()){
    const m=typeof source==='string'&&source.match(/^Fig (\d+): Dampen (HT\d+[A-Z]?) UltraSOLV® Sponge in DI$/u),wipes=typeof source==='string'&&source.match(/^Fig (\d+): Standard fab wipes soaked with DI$/u);
    const old=m?'圖 '+m[1]+'：用去離子水沾濕 '+m[2]+' UltraSOLV® 無塵清潔海綿。':wipes?'圖 '+wipes[1]+'：以去離子水浸濕的廠內標準擦拭布。':null;
-   if(!old||body.lines[i+1]!=='water'||unresolved.read(i)!==false||unresolved.read(i+1)!==false||body.result[i]!==old||body.result[i+1]!=='水'||blocked(source,i)||blocked('water',i+1))continue;
+   if(grouped.has(i)||grouped.has(i+1)||!old||body.lines[i+1]!=='water'||unresolved.read(i)!==false||unresolved.read(i+1)!==false||body.result[i]!==old||body.result[i+1]!=='水'||blocked(source,i)||blocked('water',i+1))continue;
    const full=source+' water',target=m?['圖 '+m[1]+'：將 '+m[2]+' UltraSOLV® 無塵清潔海綿以去離子','水沾濕。']:['圖 '+wipes[1]+'：廠內標準擦拭布以去離子','水浸濕。'];
    if(terms.userKeys instanceof Set&&[...terms.userKeys].some(k=>typeof k==='string'&&k.trim()&&full.toLowerCase().includes(k.trim().toLowerCase())))continue;
    if(!printedNumericInvariant(full,target.join('')).exact||translationIssues(full,target.join(''),true).length||!conditionScreen(full,target.join('')))continue;
@@ -126,9 +131,9 @@ export function ordinaryRequiredBodyRepairPlan({body,terms,blocked=()=>false}={}
 // or a stale historical frame. Only this page changes before its independent
 // paint-generation lease; other concurrent pages remain current. Do not
 // create a strict/native placement approval or change unknown fragments.
-export function applyOrdinaryRequiredBodyRepairs({body,section,terms,current,blocked=()=>false}={}){
+export function applyOrdinaryRequiredBodyRepairs({body,section,terms,current,blocked=()=>false,edition=null}={}){
  try{if(typeof current!=='function'||!current()||!section||!Array.isArray(section.units)||section.units.length!==body?.lines?.length)return [];
-  const unresolved=ordinaryRequiredBodyUnresolved(body);if(!unresolved)return [];const plan=ordinaryRequiredBodyRepairPlan({body,terms,blocked});if(!plan.length)return [];const owners=nativeItemOwnershipForPage(section);if(!owners)return [];
+  const unresolved=ordinaryRequiredBodyUnresolved(body);if(!unresolved)return [];const plan=ordinaryRequiredBodyRepairPlan({body,terms,blocked,edition,page:section.p});if(!plan.length)return [];const owners=nativeItemOwnershipForPage(section);if(!owners)return [];
   const committed=[],handled=new Set(),prepare=r=>{const i=r.ordinal,u=section.units[i],owner=owners.rows[i],value=u?.tr;if(!current()||blocked(r.source,i)||owner?.role!=='native-extraction-source-items-only'||owner.sourceSHA!==sourceHash(r.source)||!owner.indices.length||u.orig!==r.source||u.text!==r.source||!u.boxes?.length||u.boxes.some(b=>b.noOverlay)||body.lines[i]!==r.source||body.result[i]!==r.oldTarget||unresolved.read(i)!==Boolean(r.oldUnresolved)||r.oldUnresolved&&Object.getOwnPropertyDescriptor(unresolved.explicit,String(i))?.writable!==true||Object.getOwnPropertyDescriptor(body.result,String(i))?.writable!==true||value!=null&&value!==r.oldTarget&&value!==r.target)return null;
    if(r.retainedLiteral&&(section.p!==5||section.units.some((v,n)=>v.orig!==v.text||v.orig!==body.lines[n])||readRpsDiagramLiteralRole(r.source,body.lines,i)!==r.source))return null;
    const nativeChange=(value===r.oldTarget||r.oldUnresolved&&value==null)&&Object.getOwnPropertyDescriptor(u,'tr')?.writable===true;if((value===r.oldTarget||r.oldUnresolved&&value==null)&&!nativeChange)return null;
@@ -434,6 +439,10 @@ export function inspectOrdinaryVisualPage({page,frame,body,image,nativeSection,n
   }
   const blocks=ordinaryVisualBlockStatus(frame,body,image,nativeSection,terms,requiredOverride,retainedReading,nativeDocumentRef);
   sourceRolesCurrent=()=>blocks.literalGuards.every(check=>check());
+  // Exact installed source-mode mistakes must not remain certified just
+  // because their translated rows happened to have physical boxes.
+  const uiRepairs=readApprovedArchivedUiRoleRepairs({edition:frame?.sourceSHA,page,lines:body?.lines,targets:body?.result,terms});
+  for(const r of uiRepairs){if(requiredOverride(r.source)===true||r.memberOrdinals.some(n=>requiredOverride(body.lines[n])===true))continue;blocks.bodyReadingHeld=[...new Set([...blocks.bodyReadingHeld,...r.memberOrdinals])];blocks.bodyRequiredReadingCorrections=[...new Set([...blocks.bodyRequiredReadingCorrections,...r.memberOrdinals])];}
   // The real whole-caption association was already selected on this page.
   // A renderer that falls back to independently translated fragments must
   // not certify the duplicated or incomplete meaning as a complete page.
