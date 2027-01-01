@@ -98,3 +98,13 @@ test('valid structural generic assembly accepts more than old page, content stre
  assert.ok(assembly);assert.equal(assembly.pages[0].scopes.length,513);assert.equal(assembly.paintAuthority,false);const token=await sealOwnedGenericPagePaint({assembly,candidate:source,candidateSha:H(source),current:()=>true});assert.ok(token);const proof=readOwnedGenericPagePaint(token);assert.deepEqual(proof.pages.map(p=>p.page),[25]);assert.equal(proof.pages[0].operations.length,513);assert.equal(H(proof.readOutput()),proof.outputSHA);
  const invalid=await load(source);assert.equal(appendOwnedGenericPagePaint(invalid,[{page:25,operations:[...operations,operations[0]]}]),null);
 });
+test('generic structural layer joins five disjoint complete source pages without old four-part cap',async()=>{
+ const {joinNativeMultiPageCarrierLayers,joinNativeGenericCarrierLayers}=await import('../src/native-original-resource-preservation.mjs');
+ const d=await PDFDocument.create({updateMetadata:false});for(let i=0;i<5;i++){const p=d.addPage([100,100]);p.node.set(N('Resources'),d.context.obj({}));p.node.set(N('Contents'),d.context.register(d.context.flateStream('q Q')));}
+ const source=await d.save({useObjectStreams:false}),sourceSha=H(source),parts=[];
+ for(let page=1;page<=5;page++){const cleanDoc=await load(source);cleanDoc.getPage(page-1).node.set(N('Contents'),cleanDoc.context.register(cleanDoc.context.flateStream('q q Q Q')));const clean=await cleanDoc.save({useObjectStreams:false}),carrier=await load(clean),assembly=appendOwnedGenericPagePaint(carrier,rows(page));assert.ok(assembly);const sealed=await sealOwnedGenericPagePaint({assembly,candidate:clean,candidateSha:H(clean),current:()=>true});assert.ok(sealed);const final=readOwnedGenericPagePaint(sealed).readOutput();parts.push({page,clean,visible:final.slice(),final});}
+ const args={source,sourceSha,parts,current:()=>true};
+ assert.equal(await joinNativeMultiPageCarrierLayers(args),null,'old unrelated lane retained');
+ const result=await joinNativeGenericCarrierLayers(args);assert.ok(result);assert.deepEqual(result.pages,[1,2,3,4,5]);assert.equal(result.paintAuthority,false);assert.equal(H(result.final),result.finalSha);
+ assert.equal(await joinNativeGenericCarrierLayers({...args,parts:[...parts,parts[0]]}),null);
+});

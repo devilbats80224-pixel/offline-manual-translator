@@ -443,26 +443,26 @@ function nativeTextFrame(source,items,list,ops,viewport,rotation,upright,allowAd
 // counterfactual must differ only in its filter, not another graph. Unknown
 // or oversized source state stays held. The seal is never a log payload.
 const retainedAdjacentOperatorSnapshots=new WeakMap();
-export function adjacentOperatorSnapshot(list,{retainCurrent=false}={}){
+export function adjacentOperatorSnapshot(list,{retainCurrent=false,genericOwned=false}={}){
  try{
   // Copy own data descriptors before any source geometry reads. In
   // particular Array.from/map would invoke an accessor in a nested array.
   const own=(v,k)=>{const q=Object.getOwnPropertyDescriptor(v,k);if(!q||!Object.hasOwn(q,'value'))throw Error('state-data');return q.value;};
   if(!list||(Object.getPrototypeOf(list)!==Object.prototype&&Object.getPrototypeOf(list)!==null))return null;
   const fn=own(list,'fnArray'),args=own(list,'argsArray');
-  if(!Array.isArray(fn)||!Array.isArray(args)||own(fn,'length')>30000||own(fn,'length')!==own(args,'length'))return null;
+  if(!Array.isArray(fn)||!Array.isArray(args)||!genericOwned&&own(fn,'length')>30000||own(fn,'length')!==own(args,'length'))return null;
   let nodes=0,chars=0;
   const typed=[Float32Array,Float64Array,Int8Array,Uint8Array,Uint8ClampedArray,Int16Array,Uint16Array,Int32Array,Uint32Array];
   const typedLength=Object.getOwnPropertyDescriptor(Object.getPrototypeOf(Uint8Array.prototype),'length').get;
   const copy=(v,d=0)=>{
-   if(++nodes>65536||d>8)throw Error('state-cap');
+   if(!Number.isSafeInteger(++nodes)||!genericOwned&&(nodes>65536||d>8))throw Error('state-cap');
    if(v===undefined)return [v,['undefined']];
    if(v===null||typeof v==='boolean')return [v,v];
-   if(typeof v==='string'){chars+=v.length;if(chars>262144)throw Error('state-cap');return [v,v];}
+   if(typeof v==='string'){chars+=v.length;if(!Number.isSafeInteger(chars)||!genericOwned&&chars>262144)throw Error('state-cap');return [v,v];}
    if(typeof v==='number'&&Number.isFinite(v))return [v,Object.is(v,-0)?['negative-zero']:v];
    if(Array.isArray(v)){
     const n=own(v,'length');
-    if(Object.getPrototypeOf(v)!==Array.prototype||!Number.isSafeInteger(n)||n<0||n>65536||Reflect.ownKeys(v).length!==n+1)throw Error('state-array');
+    if(Object.getPrototypeOf(v)!==Array.prototype||!Number.isSafeInteger(n)||n<0||!genericOwned&&n>65536||Reflect.ownKeys(v).length!==n+1)throw Error('state-array');
     const values=[],encoded=[];
     for(let i=0;i<n;i++){const [x,c]=copy(own(v,String(i)),d+1);values.push(x);encoded.push(c);}
     return [values,['array',encoded]];
@@ -471,7 +471,7 @@ export function adjacentOperatorSnapshot(list,{retainCurrent=false}={}){
     const type=typed.find(T=>Object.getPrototypeOf(v)===T.prototype);
     if(!type)throw Error('state-type');
     const n=typedLength.call(v);
-    if(n>65536||Reflect.ownKeys(v).length!==n)throw Error('state-cap');
+    if(!genericOwned&&n>65536||Reflect.ownKeys(v).length!==n)throw Error('state-cap');
     const values=[],encoded=[];
     for(let i=0;i<n;i++){const [x,c]=copy(own(v,String(i)),d+1);values.push(x);encoded.push(c);}
     return [new type(values),[type.name,encoded]];
@@ -481,7 +481,7 @@ export function adjacentOperatorSnapshot(list,{retainCurrent=false}={}){
     if(keys.some(k=>typeof k!=='string'))throw Error('state-object');
     const values=Object.create(null),encoded=[];
     for(const k of keys.sort()){
-     chars+=k.length;if(chars>262144)throw Error('state-cap');
+     chars+=k.length;if(!Number.isSafeInteger(chars)||!genericOwned&&chars>262144)throw Error('state-cap');
      const q=Object.getOwnPropertyDescriptor(v,k);if(!q?.enumerable||!Object.hasOwn(q,'value'))throw Error('state-object');
      const [x,c]=copy(q.value,d+1);values[k]=x;encoded.push([k,c]);
     }
@@ -490,7 +490,7 @@ export function adjacentOperatorSnapshot(list,{retainCurrent=false}={}){
    throw Error('state-type');
   };
   const [f,fc]=copy(fn),[a,ac]=copy(args);
-  if(!Array.isArray(f)||!Array.isArray(a)||f.length!==a.length||f.length>30000||!f.every(Number.isSafeInteger))return null;
+  if(!Array.isArray(f)||!Array.isArray(a)||f.length!==a.length||!genericOwned&&f.length>30000||!f.every(Number.isSafeInteger))return null;
   const snapshot={list:{fnArray:f,argsArray:a},seal:JSON.stringify([fc,ac])};
   // Only the explicitly retained exact source operator artifact holds the
   // already constructed private canonical graph. The public detached copy

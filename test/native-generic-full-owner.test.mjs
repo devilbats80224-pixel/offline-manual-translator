@@ -72,3 +72,16 @@ test('exact selected source mask never permits colored removal, hidden mismatch,
  ink(f,5,3);assert.equal(check(...args),false,'target may never add ink to an authenticated source overhang');ink(f,5,3,255);
  ink(a,8,8);assert.equal(check(...args),false,'even matching independent removal cannot erase another protected native owner');
 });
+test('actual native source visibility preserves complete selected raw owner beyond old 24-page and 64KiB content bounds',async()=>{
+ const {PDFArray,PDFName}=await import('pdf-lib'),{createHash}=await import('node:crypto'),{preparePureNativeOwnerVisibility}=await import('../src/pdf-native-scoped-omission.mjs'),{readNativePageResourceWitness}=await import('../src/pdf-native-resource-witness.mjs'),f=await makeInventedGenericTargetTileFixture();
+ try{
+  const d=await PDFDocument.load(f.source.slice(),{updateMetadata:false,throwOnInvalidObject:true}),N=PDFName.of,leaf=d.getPage(0).node,contents=leaf.get(N('Contents')),refs=contents instanceof PDFArray?contents.asArray():[contents];
+  const note='%'+' '.repeat(65537)+'\n';leaf.set(N('Contents'),d.context.obj([...refs,d.context.register(d.context.flateStream(note))]));
+  while(d.getPageCount()<25){const p=d.addPage([100,100]);p.node.set(N('Resources'),d.context.obj({}));p.node.set(N('Contents'),d.context.obj([d.context.register(d.context.flateStream('q Q'))]));}
+  const source=await d.save({useObjectStreams:false}),sourceSha=createHash('sha256').update(source).digest('hex'),reopened=await PDFDocument.load(source.slice());
+  assert.equal(await readNativePageResourceWitness({document:reopened,pageNumber:1,ordered:true,scopedOriginalSha:sourceSha}),null,'legacy bounded resource lane stays unchanged');
+  const p=f.pages[0],b=p.unit.boxes[0],scope=[b.x,b.y-b.h*.22,b.x+b.w,b.y+b.h],target={scope,original:p.unit.orig},args={source,sourceSha,pageNumber:1,targets:[target],open,OPS,current:()=>true};
+  const proof=await preparePureNativeOwnerVisibility(args);assert.ok(proof);assert.deepEqual(proof.selectedOrdinals,[0]);assert.equal(proof.paintAuthority,false);assert.ok(proof.readOmission());assert.ok(proof.readVisibility());
+  assert.equal(await preparePureNativeOwnerVisibility({...args,targets:[target,{...target,scope:scope.slice()}]}),null);
+ }finally{await f.close();}
+});

@@ -1,8 +1,8 @@
 // Offline sealed PDF source diagnostics. Feature not wired into product.
 const ws=c=>c!==undefined&&"\0\t\n\f\r ".includes(c);
 const delim=c=>c!==undefined&&"()<>[]{}/%".includes(c);
-export function tokenize(s){
- if(typeof s!=='string'||s.length>64*1024)return null;
+export function tokenize(s,{genericOwned=false}={}){
+ if(typeof s!=='string'||!genericOwned&&s.length>64*1024)return null;
  let i=0,out=[];
  function space(){
   while(i<s.length){
@@ -12,7 +12,7 @@ export function tokenize(s){
   }
  }
  function atom(depth=0){
-  if(depth>12)return null;
+  if(!genericOwned&&depth>12)return null;
   space();
   if(i>=s.length)return null;
   const from=i,c=s[i++],token=(kind)=>({from,to:i,kind});

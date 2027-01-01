@@ -318,7 +318,7 @@ export async function proveNativeMultiPageCarrierPreservation(args={}){return pr
 // independent per-owner physical verification. Use the same graph closure,
 // retaining identity/structure, without unrelated legacy workload ceilings.
 // This is preservation only, no owner or physical authority.
-export async function proveNativeGenericCarrierPreservation(args={}){return proveMultiPageCarrierPreservation(args,null,true);}
+export async function proveNativeGenericCarrierPreservation({selectedPage,selectedPages,...args}={}){return proveMultiPageCarrierPreservation({...args,selectedPages:selectedPages??[selectedPage]},null,true);}
 async function proveMultiPageCarrierPreservation({clean,cleanSha,candidate,selectedPages,current=()=>false}={},bounded=null,genericOwned=false){
  try{
   if(!Array.isArray(selectedPages)||Object.getPrototypeOf(selectedPages)!==Array.prototype||selectedPages.length<(genericOwned?1:2)||!genericOwned&&selectedPages.length>24||Reflect.ownKeys(selectedPages).length!==selectedPages.length+1||!plainBytes(clean)||!plainBytes(candidate)||clean===candidate||clean.buffer===candidate.buffer||clean.length<1||candidate.length<1||!genericOwned&&(clean.length>limit||candidate.length>clean.length+8*contentBytes)||typeof current!=='function')return null;
@@ -373,9 +373,10 @@ async function proveMultiPageCarrierPreservation({clean,cleanSha,candidate,selec
 // preservation; selected source-operator removal still requires exact original
 // owner proof and independent original/clean pixels on every selected page.
 export async function proveNativeMultiPageOmissionPreservation(args={}){return proveMultiPageOmissionPreservation(args);}
-async function proveMultiPageOmissionPreservation({source,sourceSha,candidate,selectedPages,current=()=>false}={},bounded=null){
+export async function proveNativeGenericOmissionPreservation({selectedPage,selectedPages,...args}={}){return proveMultiPageOmissionPreservation({...args,selectedPages:selectedPages??[selectedPage]},null,true);}
+async function proveMultiPageOmissionPreservation({source,sourceSha,candidate,selectedPages,current=()=>false}={},bounded=null,genericOwned=false){
  try{
-  if(!Array.isArray(selectedPages)||Object.getPrototypeOf(selectedPages)!==Array.prototype||selectedPages.length<2||selectedPages.length>24||Reflect.ownKeys(selectedPages).length!==selectedPages.length+1||!plainBytes(source)||!plainBytes(candidate)||source===candidate||source.buffer===candidate.buffer||source.length<1||source.length>limit||candidate.length<1||candidate.length>source.length+8*contentBytes||typeof current!=='function')return null;
+  if(!Array.isArray(selectedPages)||Object.getPrototypeOf(selectedPages)!==Array.prototype||selectedPages.length<(genericOwned?1:2)||!genericOwned&&selectedPages.length>24||Reflect.ownKeys(selectedPages).length!==selectedPages.length+1||!plainBytes(source)||!plainBytes(candidate)||source===candidate||source.buffer===candidate.buffer||source.length<1||candidate.length<1||!genericOwned&&(source.length>limit||candidate.length>source.length+8*contentBytes)||typeof current!=='function')return null;
   const readPages=()=>Array.from({length:selectedPages.length},(_,i)=>Object.getOwnPropertyDescriptor(selectedPages,String(i))?.value),pages=readPages();
   if(pages.some((p,i)=>!Number.isSafeInteger(p)||p<1||i&&p<=pages[i-1]))return null;
   const a=source.slice(),b=candidate.slice();let valid=true;const sameBytes=bounded?equalReviewedFixedBytes:unchanged;
@@ -383,7 +384,7 @@ async function proveMultiPageOmissionPreservation({source,sourceSha,candidate,se
   if(!live()||await hash(a)!==sourceSha||!live())return null;
   const ad=await PDFDocument.load(a,{updateMetadata:false,throwOnInvalidObject:true}),bd=await PDFDocument.load(b,{updateMetadata:false,throwOnInvalidObject:true});
   const refLimit=bounded?maxRefs*chunkBatches:maxRefs,withinBudget=bounded??(()=>true);
-  const old=await objectInventory(ad,pages,a.length,false,refLimit,withinBudget),now=await objectInventory(bd,pages,a.length+8*contentBytes,false,refLimit,withinBudget);
+  const old=await objectInventory(ad,pages,a.length,false,refLimit,withinBudget,null,null,null,null,genericOwned),now=await objectInventory(bd,pages,a.length+8*contentBytes,false,refLimit,withinBudget,null,null,null,null,genericOwned);
   if(!live()||!old||!now||!same(old.pageRefs,now.pageRefs)||old.trailerSHA!==now.trailerSHA)return null;
   for(const [ref,digest] of old.signatures)if(now.signatures.get(ref)!==digest)return null;
   const fresh=[];
@@ -393,7 +394,7 @@ async function proveMultiPageOmissionPreservation({source,sourceSha,candidate,se
    for(const [i,ref] of b.refs.entries()){
     if(ref===a.refs[i])continue;
     if(old.signatures.has(ref))return null;const stream=now.objects.get(ref);
-    if(!(stream instanceof PDFRawStream)||stream.getContents().length<1||stream.getContents().length>contentBytes||stream.dict.keys().some(k=>!['/Length','/Filter'].includes(key(k)))||stream.dict.has(N('Filter'))&&key(stream.dict.get(N('Filter')))!=='/FlateDecode')return null;
+    if(!(stream instanceof PDFRawStream)||stream.getContents().length<1||!genericOwned&&stream.getContents().length>contentBytes||stream.dict.keys().some(k=>!['/Length','/Filter'].includes(key(k)))||stream.dict.has(N('Filter'))&&key(stream.dict.get(N('Filter')))!=='/FlateDecode')return null;
     fresh.push(ref);changed++;
    }
    if(!changed)return null;
@@ -409,12 +410,12 @@ async function proveMultiPageOmissionPreservation({source,sourceSha,candidate,se
 // Compare the jointly assembled clean page with its individually verified
 // clean plan. Allocation identities can differ, but every selected content
 // stream byte and dictionary entry (except redundant exact /Length) must match.
-export async function equalNativeOmittedPageContent({joint,single,page,current=()=>false}={}){
+export async function equalNativeOmittedPageContent({joint,single,page,current=()=>false}={},genericOwned=false){
  try{
-  if(!plainBytes(joint)||!plainBytes(single)||joint.length>limit+8*contentBytes||single.length>limit+8*contentBytes||!Number.isSafeInteger(page)||page<1||typeof current!=='function'||!current())return false;
+  if(!plainBytes(joint)||!plainBytes(single)||!genericOwned&&(joint.length>limit+8*contentBytes||single.length>limit+8*contentBytes)||!Number.isSafeInteger(page)||page<1||typeof current!=='function'||!current())return false;
   const a=joint.slice(),b=single.slice(),ad=await PDFDocument.load(a,{updateMetadata:false,throwOnInvalidObject:true}),bd=await PDFDocument.load(b,{updateMetadata:false,throwOnInvalidObject:true});
   if(ad.getPageCount()!==bd.getPageCount()||page>ad.getPageCount())return false;
-  const shape=async d=>{const p=d.getPage(page-1),info=contentInfo(d,p);if(!info)return null;const values=[];for(const ref of info.refs){const o=d.context.enumerateIndirectObjects().find(([r])=>key(r)===ref)?.[1];if(!(o instanceof PDFRawStream)||o.getContents().length>objectBytes||o.dict.lookup(N('Length'))?.asNumber()!==o.getContents().length)return null;
+  const shape=async d=>{const p=d.getPage(page-1),info=contentInfo(d,p,genericOwned?Infinity:8);if(!info)return null;const values=[];for(const ref of info.refs){const o=d.context.enumerateIndirectObjects().find(([r])=>key(r)===ref)?.[1];if(!(o instanceof PDFRawStream)||!genericOwned&&o.getContents().length>objectBytes||o.dict.lookup(N('Length'))?.asNumber()!==o.getContents().length)return null;
     const dict=o.dict.keys().filter(k=>key(k)!=='/Length').sort((a,b)=>order(key(a),key(b))).map(k=>[key(k),key(o.dict.get(k))]);values.push([dict,await hash(o.getContents())]);}return values;};
   const u=await shape(ad),v=await shape(bd);return !!u&&!!v&&same(u,v)&&current()===true&&unchanged(joint,a)&&unchanged(single,b);
  }catch{return false;}
@@ -426,22 +427,23 @@ export async function equalNativeOmittedPageContent({joint,single,page,current=(
 // retains the exact clean content prefix. Neither this nor its input supplies
 // physical permission; the host independently reopens the joined bytes.
 export async function joinNativeMultiPageCarrierLayers(args={}){return joinMultiPageCarrierLayers(args);}
-async function joinMultiPageCarrierLayers({source,sourceSha,parts,current=()=>false}={},bounded=null,workerBindings=null,boundedSnapshot=null){
+export async function joinNativeGenericCarrierLayers(args={}){return joinMultiPageCarrierLayers(args,null,null,null,true);}
+async function joinMultiPageCarrierLayers({source,sourceSha,parts,current=()=>false}={},bounded=null,workerBindings=null,boundedSnapshot=null,genericOwned=false){
  try{
-  if(!plainBytes(source)||source.length>limit||!Array.isArray(parts)||Object.getPrototypeOf(parts)!==Array.prototype||parts.length<2||parts.length>4||Reflect.ownKeys(parts).length!==parts.length+1||typeof current!=='function')return null;
+  if(!plainBytes(source)||!genericOwned&&source.length>limit||!Array.isArray(parts)||Object.getPrototypeOf(parts)!==Array.prototype||parts.length<2||!genericOwned&&parts.length>4||Reflect.ownKeys(parts).length!==parts.length+1||typeof current!=='function')return null;
   const rows=Array.from({length:parts.length},(_,i)=>Object.getOwnPropertyDescriptor(parts,String(i))?.value);
   if(rows.some((r,i)=>!r||!Number.isSafeInteger(r.page)||r.page<1||i&&r.page<=rows[i-1].page||!['clean','visible','final'].every(k=>plainBytes(r[k]))))return null;
   const pages=rows.map(r=>r.page),snapshot=boundedSnapshot?.source??source.slice(),data=boundedSnapshot?.parts??rows.map(r=>({page:r.page,clean:r.clean.slice(),visible:r.visible.slice(),final:r.final.slice()}));let valid=true;
   const withinBudget=bounded??(()=>true),sameBytes=bounded?equalReviewedFixedBytes:unchanged;
   const live=()=>{try{return valid=valid&&withinBudget()&&current()===true&&sameBytes(source,snapshot)&&parts.length===rows.length&&Reflect.ownKeys(parts).length===rows.length+1&&rows.every((r,i)=>Object.getOwnPropertyDescriptor(parts,String(i))?.value===r&&r.page===data[i].page&&['clean','visible','final'].every(k=>sameBytes(r[k],data[i][k])));}catch{return valid=false;}};
   if(!live()||await hash(snapshot)!==sourceSha||!live())return null;
-  if(bounded){
-   if(!workerBindings?.length||workerBindings.length>4)return null;
+  if(workerBindings!==null){
+   if(!workerBindings?.length||!genericOwned&&workerBindings.length>4)return null;
    for(const binding of workerBindings){const row=data.find(r=>r.page===binding.pageNumber);if(!row||await hash(row.clean)!==binding.cleanSha||await hash(row.visible)!==binding.visibleSHA||await hash(row.final)!==binding.finalSha||!live())return null;}
   }
   const original=await PDFDocument.load(snapshot,{updateMetadata:false,throwOnInvalidObject:true}),originalRefs=new Set(original.context.enumerateIndirectObjects().map(([r])=>key(r)));if(bounded&&originalRefs.size>maxRefs*chunkBatches||rows.some(r=>r.page>original.getPageCount()))return null;
-  for(const row of data){const cleanSha=await hash(row.clean),omit=await (bounded?proveBoundedNativePageGraphPreservation:proveNativeOriginalResourcePreservation)({source:snapshot,sourceSha,candidate:row.clean,selectedPage:row.page,current:live});if(omit?.candidateSHA!==cleanSha)return null;
-   for(const candidate of [row.visible,row.final])if(!await (bounded?proveBoundedNativeRoleCarrierPreservation:proveNativeLogicalRoleCarrierPreservation)({clean:row.clean,cleanSha,candidate,selectedPage:row.page,current:live}))return null;
+  for(const row of data){const cleanSha=await hash(row.clean),omit=await (genericOwned?proveNativeGenericOmissionPreservation:bounded?proveBoundedNativePageGraphPreservation:proveNativeOriginalResourcePreservation)({source:snapshot,sourceSha,candidate:row.clean,selectedPage:row.page,current:live});if(omit?.candidateSHA!==cleanSha)return null;
+   for(const candidate of [row.visible,row.final])if(!await (genericOwned?proveNativeGenericCarrierPreservation:bounded?proveBoundedNativeRoleCarrierPreservation:proveNativeLogicalRoleCarrierPreservation)({clean:row.clean,cleanSha,candidate,selectedPage:row.page,selectedPages:[row.page],current:live}))return null;
   }
   const mappings=data.map(()=>new Map()),out={};
   // Reserve the original and all earlier-layer reference numbers before
@@ -455,7 +457,7 @@ async function joinMultiPageCarrierLayers({source,sourceSha,parts,current=()=>fa
     for(const [r] of entries)if(!originalRefs.has(key(r))&&!mapping.has(key(r))){const nr=target.context.nextRef();mapping.set(key(r),nr);}
     // Explicitly reserve all previously allocated numbers, including earlier
     // page closures, on this new document context without aliasing pages.
-    const clone=(v,depth=0)=>{if(!withinBudget()||++nodes>maxNodes||depth>maxDepth)throw Error('join-bound');
+    const clone=(v,depth=0)=>{if(!withinBudget()||!Number.isSafeInteger(++nodes)||!genericOwned&&(nodes>maxNodes||depth>maxDepth))throw Error('join-bound');
       if(v instanceof PDFRef){const k=key(v);if(originalRefs.has(k))return v;const nr=mapping.get(k);if(!nr)throw Error('missing-ref');return nr;}
       if(v instanceof PDFRawStream)return PDFRawStream.of(clone(v.dict,depth+1),v.getContents().slice());
       if(v instanceof PDFDict){const d=PDFDict.withContext(target.context);for(const k of v.keys())d.set(k,clone(v.get(k),depth+1));return d;}
@@ -467,12 +469,12 @@ async function joinMultiPageCarrierLayers({source,sourceSha,parts,current=()=>fa
     old.set(N('Contents'),clone(next.get(N('Contents'))));
     if(layer!=='clean'){const resources=next.get(N('Resources'));if(!resources)return null;old.set(N('Resources'),clone(resources));}
    }
-   const b=await target.save({useObjectStreams:false});if(!live()||b.length>snapshot.length+8*contentBytes)return null;out[layer]=b;
+   const b=await target.save({useObjectStreams:false});if(!live()||!genericOwned&&b.length>snapshot.length+8*contentBytes)return null;out[layer]=b;
   }
   const cleanSha=await hash(out.clean),visibleSHA=await hash(out.visible),finalSha=await hash(out.final);
-  if(!live()||(await proveMultiPageOmissionPreservation({source:snapshot,sourceSha,candidate:out.clean,selectedPages:pages,current:live},bounded))?.candidateSHA!==cleanSha)return null;
-  for(const [candidate,sha] of [[out.visible,visibleSHA],[out.final,finalSha]])if((await proveMultiPageCarrierPreservation({clean:out.clean,cleanSha,candidate,selectedPages:pages,current:live},bounded))?.candidateSHA!==sha)return null;
-  for(const row of data)if(!await equalNativeOmittedPageContent({joint:out.clean,single:row.clean,page:row.page,current:live}))return null;
+  if(!live()||(await proveMultiPageOmissionPreservation({source:snapshot,sourceSha,candidate:out.clean,selectedPages:pages,current:live},bounded,genericOwned))?.candidateSHA!==cleanSha)return null;
+  for(const [candidate,sha] of [[out.visible,visibleSHA],[out.final,finalSha]])if((await proveMultiPageCarrierPreservation({clean:out.clean,cleanSha,candidate,selectedPages:pages,current:live},bounded,genericOwned))?.candidateSHA!==sha)return null;
+  for(const row of data)if(!await equalNativeOmittedPageContent({joint:out.clean,single:row.clean,page:row.page,current:live},genericOwned))return null;
   return live()?{...out,sourceSha,cleanSha,visibleSHA,finalSha,pages,sourceOnly:true,paintAuthority:false}:null;
  }catch{return null;}
 }
@@ -483,11 +485,13 @@ async function joinMultiPageCarrierLayers({source,sourceSha,parts,current=()=>fa
 // yields graph preservation only; no paint/Save acceptance. Ordinary callers
 // retain 512 refs, and the alternate route has one cumulative 1024-ref budget
 // per graph, unchanged node, stream, byte, closure, page and deadline bounds.
-export async function joinBoundedReviewedDamagedCarrierLayers({host,doc,source,sourceSha,parts,current=()=>false}={}){
+export async function joinBoundedReviewedDamagedCarrierLayers(args={}){return joinReviewedDamagedCarrierLayers(args);}
+export async function joinGenericReviewedDamagedCarrierLayers(args={}){return joinReviewedDamagedCarrierLayers(args,true);}
+async function joinReviewedDamagedCarrierLayers({host,doc,source,sourceSha,parts,current=()=>false}={},genericOwned=false){
  try{
   const sourceLength=reviewedFixedByteLength(source);
-  if(sourceLength===null||sourceLength<1||sourceLength>limit||typeof current!=='function'||!Array.isArray(parts)||Object.getPrototypeOf(parts)!==Array.prototype||parts.length<2||parts.length>4||Reflect.ownKeys(parts).length!==parts.length+1)return null;
-  const deadline=performance.now()+chunkDeadlineMs;let valid=true;const withinBudget=()=>valid&&performance.now()<deadline;
+  if(sourceLength===null||sourceLength<1||!genericOwned&&sourceLength>limit||typeof current!=='function'||!Array.isArray(parts)||Object.getPrototypeOf(parts)!==Array.prototype||parts.length<2||!genericOwned&&parts.length>4||Reflect.ownKeys(parts).length!==parts.length+1)return null;
+  const deadline=performance.now()+chunkDeadlineMs;let valid=true;const withinBudget=()=>valid&&(genericOwned||performance.now()<deadline);
   const fields=['page','clean','visible','final'],data=(o,k)=>Object.getOwnPropertyDescriptor(o,k)?.value,ownRow=r=>!!r&&Object.getPrototypeOf(r)===Object.prototype&&Reflect.ownKeys(r).length===fields.length&&fields.every(k=>Object.hasOwn(Object.getOwnPropertyDescriptor(r,k)??{},'value'));
   if(data(doc,'fileDigest')!==sourceSha||typeof sourceSha!=='string'||!/^[a-f0-9]{64}$/u.test(sourceSha))return null;
   const rows=Array.from({length:parts.length},(_,i)=>data(parts,String(i)));
@@ -497,7 +501,7 @@ export async function joinBoundedReviewedDamagedCarrierLayers({host,doc,source,s
   // allocating a single private byte copy, not after a parser/host callback.
   const layerLimit=sourceLength+8*contentBytes,totalLimit=sourceLength+rows.length*3*layerLimit;let total=sourceLength;
   for(const row of rows)for(const key of fields.slice(1)){
-   const length=reviewedFixedByteLength(data(row,key));if(length===null||length<1||length>layerLimit||(total+=length)>totalLimit)return null;
+   const length=reviewedFixedByteLength(data(row,key));if(length===null||length<1||!Number.isSafeInteger(total+=length)||!genericOwned&&(length>layerLimit||total>totalLimit))return null;
   }
   if(!withinBudget())return null;
   const sourceSeal=copyReviewedFixedBytes(source),snapshots=rows.map(r=>fields.map(k=>data(r,k))),sealedParts=rows.map(r=>({page:r.page,clean:copyReviewedFixedBytes(r.clean),visible:copyReviewedFixedBytes(r.visible),final:copyReviewedFixedBytes(r.final)}));
@@ -510,7 +514,7 @@ export async function joinBoundedReviewedDamagedCarrierLayers({host,doc,source,s
    if(!!one===!!many)return null;
    return many??[one];
   };
-  const tokens=read();if(!snapshotCurrent()||!tokens?.length||tokens.length>4||new Set(tokens).size!==tokens.length)return null;
+  const tokens=read();if(!snapshotCurrent()||!tokens?.length||!genericOwned&&tokens.length>4||new Set(tokens).size!==tokens.length)return null;
   const refs=tokens.slice();
   if(refs.some((t,i)=>t.binding.sourceSha!==sourceSha||i&&t.binding.pageNumber<=refs[i-1].binding.pageNumber||!sealedParts.some(r=>r.page===t.binding.pageNumber)))return null;
   const boundCurrent=()=>{const now=read();return !!now&&now.length===refs.length&&refs.every((r,i)=>r===now[i]);};
@@ -519,7 +523,7 @@ export async function joinBoundedReviewedDamagedCarrierLayers({host,doc,source,s
   const live=()=>{if(!valid)return false;try{return valid=snapshotCurrent()&&boundCurrent()&&snapshotCurrent()&&current()===true&&snapshotCurrent()&&boundCurrent()&&snapshotCurrent();}catch{return valid=false;}};
   if(!live())return null;
   const workerBindings=Object.freeze(refs.map(t=>t.binding));
-  const joined=await joinMultiPageCarrierLayers({source,sourceSha,parts,current:live},withinBudget,workerBindings,{source:sourceSeal,parts:sealedParts});
+  const joined=await joinMultiPageCarrierLayers({source,sourceSha,parts,current:live},genericOwned?null:withinBudget,workerBindings,{source:sourceSeal,parts:sealedParts},genericOwned);
   return joined&&live()?joined:null;
  }catch{return null;}
 }
@@ -864,19 +868,21 @@ export async function proveBoundedNativeRoleCarrierPreservation(args={}){
 // verified worker-clean prefix. Reapply only the proven newly allocated
 // content stream pointers to the prior worker-final; no old object or
 // carrier suffix can be overwritten. This is structural evidence only.
-export async function transplantNativeSamePageCleanPrefix({clean,cleanSha,omitted,omittedSha,workerFinal,workerFinalSHA,selectedPage,current=()=>false}={}){
+export async function transplantNativeSamePageCleanPrefix(args={}){return transplantSamePageCleanPrefix(args);}
+export async function transplantNativeGenericSamePageCleanPrefix(args={}){return transplantSamePageCleanPrefix(args,true);}
+async function transplantSamePageCleanPrefix({clean,cleanSha,omitted,omittedSha,workerFinal,workerFinalSHA,selectedPage,current=()=>false}={},genericOwned=false){
  try{
-  if([clean,omitted,workerFinal].some(b=>!plainBytes(b)||b.length<1||b.length>limit)||new Set([clean,omitted,workerFinal].map(b=>b.buffer)).size!==3||typeof current!=='function'||!Number.isSafeInteger(selectedPage)||selectedPage<1)return null;
+  if([clean,omitted,workerFinal].some(b=>!plainBytes(b)||b.length<1||!genericOwned&&b.length>limit)||new Set([clean,omitted,workerFinal].map(b=>b.buffer)).size!==3||typeof current!=='function'||!Number.isSafeInteger(selectedPage)||selectedPage<1)return null;
   const originals=[clean,omitted,workerFinal],seals=originals.map(b=>b.slice());let valid=true;const live=()=>{try{return valid=valid&&current()===true&&originals.every((b,i)=>unchanged(b,seals[i]));}catch{return valid=false;}};
   if(!live()||await hash(seals[0])!==cleanSha||await hash(seals[1])!==omittedSha||await hash(seals[2])!==workerFinalSHA||!live())return null;
-  if((await proveNativeOriginalResourcePreservation({source:seals[0],sourceSha:cleanSha,candidate:seals[1],selectedPage,current:live}))?.candidateSHA!==omittedSha||(await proveNativeLogicalRoleCarrierPreservation({clean:seals[0],cleanSha,candidate:seals[2],selectedPage,current:live}))?.candidateSHA!==workerFinalSHA)return null;
+  if((await (genericOwned?proveNativeGenericOmissionPreservation:proveNativeOriginalResourcePreservation)({source:seals[0],sourceSha:cleanSha,candidate:seals[1],selectedPage,current:live}))?.candidateSHA!==omittedSha||(await (genericOwned?proveNativeGenericCarrierPreservation:proveNativeLogicalRoleCarrierPreservation)({clean:seals[0],cleanSha,candidate:seals[2],selectedPage,current:live}))?.candidateSHA!==workerFinalSHA)return null;
   const [base,changed,carrier]=await Promise.all(seals.map(b=>PDFDocument.load(b,{updateMetadata:false,throwOnInvalidObject:true})));if(!live())return null;
-  const p=selectedPage-1,a=contentInfo(base,base.getPage(p)),b=contentInfo(changed,changed.getPage(p)),c=contentInfo(carrier,carrier.getPage(p));if(!a||!b||!c||a.refs.length!==b.refs.length)return null;
+  const p=selectedPage-1,a=contentInfo(base,base.getPage(p),genericOwned?Infinity:8),b=contentInfo(changed,changed.getPage(p),genericOwned?Infinity:8),c=contentInfo(carrier,carrier.getPage(p),genericOwned?Infinity:8);if(!a||!b||!c||a.refs.length!==b.refs.length)return null;
   const offset=c.refs.indexOf(a.refs[0]);if(offset<0||offset>1||!same(c.refs.slice(offset,offset+a.refs.length),a.refs)||c.refs.length<=offset+a.refs.length)return null;
   const refMap=d=>new Map(d.context.enumerateIndirectObjects().map(([r,o])=>[key(r),{r,o}])),old=refMap(carrier),fresh=refMap(changed),refs=c.refs.map(k=>old.get(k)?.r);
   if(refs.some(r=>!r))return null;
   const changedSlots=[];
-  for(const [i,k] of b.refs.entries()){if(k===a.refs[i])continue;const stream=fresh.get(k)?.o;if(!(stream instanceof PDFRawStream)||stream.dict.keys().some(k=>!['/Length','/Filter'].includes(key(k)))||stream.getContents().length<1||stream.getContents().length>contentBytes)return null;
+  for(const [i,k] of b.refs.entries()){if(k===a.refs[i])continue;const stream=fresh.get(k)?.o;if(!(stream instanceof PDFRawStream)||stream.dict.keys().some(k=>!['/Length','/Filter'].includes(key(k)))||stream.getContents().length<1||!genericOwned&&stream.getContents().length>contentBytes)return null;
    const dict=PDFDict.withContext(carrier.context);for(const name of stream.dict.keys()){const value=stream.dict.lookup(name);if(!(value instanceof PDFName)&&!(value instanceof PDFNumber))return null;dict.set(name,value.clone(carrier.context));}
    const replacement=carrier.context.register(PDFRawStream.of(dict,stream.getContents().slice()));if(old.has(key(replacement)))return null;
    refs[offset+i]=replacement;changedSlots.push({i,ref:key(replacement),sha:await hash(stream.getContents())});if(!live())return null;
@@ -884,8 +890,8 @@ export async function transplantNativeSamePageCleanPrefix({clean,cleanSha,omitte
   if(!changedSlots.length)return null;
   if(c.kind==='indirect-array')carrier.getPage(p).node.set(N('Contents'),carrier.context.register(carrier.context.obj(refs)));
   else if(c.kind==='direct-array')carrier.getPage(p).node.set(N('Contents'),carrier.context.obj(refs));else return null;
-  const output=await carrier.save({useObjectStreams:false}),outputSHA=await hash(output);if(!live()||(await proveNativeOriginalResourcePreservation({source:seals[2],sourceSha:workerFinalSHA,candidate:output,selectedPage,current:live}))?.candidateSHA!==outputSHA)return null;
-  const reopened=await PDFDocument.load(output,{updateMetadata:false,throwOnInvalidObject:true}),d=contentInfo(reopened,reopened.getPage(p)),objects=refMap(reopened);
+  const output=await carrier.save({useObjectStreams:false}),outputSHA=await hash(output);if(!live()||(await (genericOwned?proveNativeGenericOmissionPreservation:proveNativeOriginalResourcePreservation)({source:seals[2],sourceSha:workerFinalSHA,candidate:output,selectedPage,current:live}))?.candidateSHA!==outputSHA)return null;
+  const reopened=await PDFDocument.load(output,{updateMetadata:false,throwOnInvalidObject:true}),d=contentInfo(reopened,reopened.getPage(p),genericOwned?Infinity:8),objects=refMap(reopened);
   if(!live()||!d||!same(d.refs,refs.map(key))||!same(d.refs.slice(0,offset),c.refs.slice(0,offset))||!same(d.refs.slice(offset+a.refs.length),c.refs.slice(offset+a.refs.length)))return null;
   for(const r of changedSlots){const x=objects.get(r.ref)?.o;if(!(x instanceof PDFRawStream)||await hash(x.getContents())!==r.sha||!live())return null;}
   return live()?Object.freeze({bytes:output,outputSHA,sourceOnly:true,paintAuthority:false,physicalAcceptance:'held',replacedContentStreams:changedSlots.length}):null;
@@ -897,25 +903,27 @@ export async function transplantNativeSamePageCleanPrefix({clean,cleanSha,omitte
 // the new base; never try to re-label it as a fresh original-relative
 // carrier. Only independently proved, disjoint original page derivatives
 // are transplanted, with fresh reference remapping and full reopen equality.
-export async function joinNativeDisjointPartsIntoProvedBase({source,sourceSha,base,baseSHA,basePage,parts,current=()=>false}={}){
+export async function joinNativeDisjointPartsIntoProvedBase(args={}){return joinDisjointPartsIntoProvedBase(args);}
+export async function joinNativeGenericDisjointPartsIntoProvedBase(args={}){return joinDisjointPartsIntoProvedBase(args,true);}
+async function joinDisjointPartsIntoProvedBase({source,sourceSha,base,baseSHA,basePage,parts,current=()=>false}={},genericOwned=false){
  try{
-  if(!plainBytes(source)||!plainBytes(base)||source.buffer===base.buffer||source.length<1||source.length>limit||base.length<1||base.length>limit||!Number.isSafeInteger(basePage)||basePage<1||!Array.isArray(parts)||Object.getPrototypeOf(parts)!==Array.prototype||parts.length<1||parts.length>3||Reflect.ownKeys(parts).length!==parts.length+1||typeof current!=='function')return null;
+  if(!plainBytes(source)||!plainBytes(base)||source.buffer===base.buffer||source.length<1||!genericOwned&&source.length>limit||base.length<1||!genericOwned&&base.length>limit||!Number.isSafeInteger(basePage)||basePage<1||!Array.isArray(parts)||Object.getPrototypeOf(parts)!==Array.prototype||parts.length<1||!genericOwned&&parts.length>3||Reflect.ownKeys(parts).length!==parts.length+1||typeof current!=='function')return null;
   const rows=Array.from({length:parts.length},(_,i)=>Object.getOwnPropertyDescriptor(parts,String(i))?.value),data=rows.map(r=>r&&{page:Object.getOwnPropertyDescriptor(r,'page')?.value,clean:Object.getOwnPropertyDescriptor(r,'clean')?.value,final:Object.getOwnPropertyDescriptor(r,'final')?.value});
-  if(data.some((r,i)=>!r||!Number.isSafeInteger(r.page)||r.page<1||r.page===basePage||i&&r.page<=data[i-1].page||!plainBytes(r.clean)||!plainBytes(r.final)||r.clean.length<1||r.final.length<1||r.clean.length>limit||r.final.length>limit))return null;
+  if(data.some((r,i)=>!r||!Number.isSafeInteger(r.page)||r.page<1||r.page===basePage||i&&r.page<=data[i-1].page||!plainBytes(r.clean)||!plainBytes(r.final)||r.clean.length<1||r.final.length<1||!genericOwned&&r.clean.length>limit||!genericOwned&&r.final.length>limit))return null;
   const sourceSeal=source.slice(),baseSeal=base.slice(),seals=data.map(r=>({page:r.page,clean:r.clean.slice(),final:r.final.slice()}));let valid=true;
   const live=()=>{try{return valid=valid&&current()===true&&unchanged(source,sourceSeal)&&unchanged(base,baseSeal)&&parts.length===rows.length&&Reflect.ownKeys(parts).length===parts.length+1&&rows.every((r,i)=>Object.getOwnPropertyDescriptor(parts,String(i))?.value===r&&Object.getOwnPropertyDescriptor(r,'page')?.value===seals[i].page&&Object.getOwnPropertyDescriptor(r,'clean')?.value===data[i].clean&&Object.getOwnPropertyDescriptor(r,'final')?.value===data[i].final&&unchanged(data[i].clean,seals[i].clean)&&unchanged(data[i].final,seals[i].final));}catch{return valid=false;}};
   if(!live()||await hash(sourceSeal)!==sourceSha||await hash(baseSeal)!==baseSHA||!live())return null;
   const original=await PDFDocument.load(sourceSeal,{updateMetadata:false,throwOnInvalidObject:true}),target=await PDFDocument.load(baseSeal,{updateMetadata:false,throwOnInvalidObject:true}),pages=seals.map(r=>r.page);
-  const prior=await objectInventory(original,basePage,sourceSeal.length,true),root=await objectInventory(target,basePage,baseSeal.length,true);
+  const prior=await objectInventory(original,basePage,sourceSeal.length,true,maxRefs,()=>true,null,null,null,null,genericOwned),root=await objectInventory(target,basePage,baseSeal.length,true,maxRefs,()=>true,null,null,null,null,genericOwned);
   if(!live()||!prior||!root||!same(prior.pageRefs,root.pageRefs)||prior.trailerSHA!==root.trailerSHA||pages.some(p=>p>original.getPageCount())||[...prior.signatures].some(([k,v])=>root.signatures.get(k)!==v))return null;
-  const before=await objectInventory(target,pages,baseSeal.length,true),beforeRefs=new Set(before?.objects.keys());if(!before||!live())return null;
+  const before=await objectInventory(target,pages,baseSeal.length,true,maxRefs,()=>true,null,null,null,null,genericOwned),beforeRefs=new Set(before?.objects.keys());if(!before||!live())return null;
   const originalRefs=new Set(prior.objects.keys());let nodes=0;
   for(const row of seals){
    const cleanSha=await hash(row.clean),finalSha=await hash(row.final);
-   if(!live()||(await proveNativeOriginalResourcePreservation({source:sourceSeal,sourceSha,candidate:row.clean,selectedPage:row.page,current:live}))?.candidateSHA!==cleanSha||(await proveNativeLogicalRoleCarrierPreservation({clean:row.clean,cleanSha,candidate:row.final,selectedPage:row.page,current:live}))?.candidateSHA!==finalSha)return null;
+   if(!live()||(await (genericOwned?proveNativeGenericOmissionPreservation:proveNativeOriginalResourcePreservation)({source:sourceSeal,sourceSha,candidate:row.clean,selectedPage:row.page,current:live}))?.candidateSHA!==cleanSha||(await (genericOwned?proveNativeGenericCarrierPreservation:proveNativeLogicalRoleCarrierPreservation)({clean:row.clean,cleanSha,candidate:row.final,selectedPage:row.page,current:live}))?.candidateSHA!==finalSha)return null;
    const part=await PDFDocument.load(row.final,{updateMetadata:false,throwOnInvalidObject:true}),entries=part.context.enumerateIndirectObjects(),mapping=new Map();
    for(const [r] of entries)if(!originalRefs.has(key(r))){const ref=target.context.nextRef();if(beforeRefs.has(key(ref)))return null;mapping.set(key(r),ref);}
-   const clone=(v,depth=0)=>{if(++nodes>maxNodes||depth>maxDepth)throw Error('mixed-join-bound');
+   const clone=(v,depth=0)=>{if(!Number.isSafeInteger(++nodes)||!genericOwned&&(nodes>maxNodes||depth>maxDepth))throw Error('mixed-join-bound');
     if(v instanceof PDFRef){const k=key(v);if(originalRefs.has(k))return v;const n=mapping.get(k);if(!n)throw Error('mixed-missing-ref');return n;}
     if(v instanceof PDFRawStream)return PDFRawStream.of(clone(v.dict,depth+1),v.getContents().slice());
     if(v instanceof PDFDict){const d=PDFDict.withContext(target.context);for(const k of v.keys())d.set(k,clone(v.get(k),depth+1));return d;}
@@ -927,10 +935,10 @@ export async function joinNativeDisjointPartsIntoProvedBase({source,sourceSha,ba
    old.set(N('Contents'),clone(contents));old.set(N('Resources'),clone(resources));
    if(!live())return null;
   }
-  const expected=await objectInventory(target,pages,baseSeal.length+8*contentBytes,true);if(!expected||!live()||[...before.signatures].some(([k,v])=>expected.signatures.get(k)!==v)||!same(before.pageRefs,expected.pageRefs)||before.trailerSHA!==expected.trailerSHA)return null;
-  const pageSignatures=async(doc,inventory)=>{const visitor=objectSignatureVisitor(inventory.objects,new Set(),baseSeal.length+8*contentBytes,true),result=[];for(const page of pages){const p=doc.getPage(page-1);result.push(await visitor.signature(key(p.ref),p.node));}return result;};
-  const links=await pageSignatures(target,expected),output=await target.save({useObjectStreams:false});if(!live()||output.length>baseSeal.length+8*contentBytes)return null;
-  const reopened=await PDFDocument.load(output,{updateMetadata:false,throwOnInvalidObject:true}),now=await objectInventory(reopened,pages,baseSeal.length+8*contentBytes,true);
+  const expected=await objectInventory(target,pages,baseSeal.length+8*contentBytes,true,maxRefs,()=>true,null,null,null,null,genericOwned);if(!expected||!live()||[...before.signatures].some(([k,v])=>expected.signatures.get(k)!==v)||!same(before.pageRefs,expected.pageRefs)||before.trailerSHA!==expected.trailerSHA)return null;
+  const pageSignatures=async(doc,inventory)=>{const visitor=objectSignatureVisitor(inventory.objects,new Set(),baseSeal.length+8*contentBytes,true,()=>true,hash,null,genericOwned),result=[];for(const page of pages){const p=doc.getPage(page-1);result.push(await visitor.signature(key(p.ref),p.node));}return result;};
+  const links=await pageSignatures(target,expected),output=await target.save({useObjectStreams:false});if(!live()||!genericOwned&&output.length>baseSeal.length+8*contentBytes)return null;
+  const reopened=await PDFDocument.load(output,{updateMetadata:false,throwOnInvalidObject:true}),now=await objectInventory(reopened,pages,baseSeal.length+8*contentBytes,true,maxRefs,()=>true,null,null,null,null,genericOwned);
   if(!live()||!now||now.signatures.size!==expected.signatures.size||!same(now.pageRefs,expected.pageRefs)||now.trailerSHA!==expected.trailerSHA||[...expected.signatures].some(([k,v])=>now.signatures.get(k)!==v)||!same(await pageSignatures(reopened,now),links))return null;
   const finalSHA=await hash(output);return live()?Object.freeze({bytes:output,finalSHA,sourceSha,baseSHA,pages:Object.freeze([basePage,...pages].sort((a,b)=>a-b)),sourceOnly:true,paintAuthority:false,physicalAcceptance:'held'}):null;
  }catch{return null;}

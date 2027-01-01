@@ -15,7 +15,7 @@ import {exactRectVectorSourceWitness,exactRectVectorSourcesEqual,rectVectorDisjo
 import {readReviewedGenericNativeTargetTile,bindReviewedGenericTargetImage,reviewedGenericNativeTargetTileMatchesOwner,reviewedGenericNativeTargetGroupCurrent,reviewedGenericNativeTargetTileOwnerVisibilityCurrent} from './native-generic-target-tile.mjs';
 import {readReviewedGenericMixedBatch} from './native-generic-commit-collector.mjs';
 import {readOwnedGenericPagePaint} from './native-generic-page-paint.mjs';
-import {joinNativeMultiPageCarrierLayers,joinBoundedReviewedDamagedCarrierLayers,transplantNativeSamePageCleanPrefix,joinNativeDisjointPartsIntoProvedBase} from './native-original-resource-preservation.mjs';
+import {joinNativeGenericCarrierLayers,joinGenericReviewedDamagedCarrierLayers,transplantNativeGenericSamePageCleanPrefix,joinNativeGenericDisjointPartsIntoProvedBase} from './native-original-resource-preservation.mjs';
 import {readReviewedSingletonHostPageAtScale,readReviewedSingletonPageAtScale,prepareReviewedSingletonHostRasterContext} from './pdf-native-display-replacement.mjs';
 import {independentNativeParagraphFrames} from './native-paragraph-physical-runtime.mjs';
 const pages=new WeakMap(),stamps=new WeakMap(),operationTokens=new WeakSet(),identityTokens=new WeakSet(),scales=Object.freeze([1,1.8,2.7,4,5]);
@@ -318,7 +318,7 @@ export async function composeReviewedGenericDisjointOwnerPages({host,parts,sourc
   // A true private damaged host is the only route to its larger graph
   // inventory. Pass the exact bound source reference, not the snapshot copy.
   // The verifier independently remints the private document/layer evidence.
-  const joined=damaged?await joinBoundedReviewedDamagedCarrierLayers({host,doc:records[0].doc,source,sourceSha:w.sourceSHA,parts:joinedParts,current:live}):await joinNativeMultiPageCarrierLayers({source:original,sourceSha:w.sourceSHA,parts:joinedParts,current:live});
+  const joined=damaged?await joinGenericReviewedDamagedCarrierLayers({host,doc:records[0].doc,source,sourceSha:w.sourceSHA,parts:joinedParts,current:live}):await joinNativeGenericCarrierLayers({source:original,sourceSha:w.sourceSHA,parts:joinedParts,current:live});
   if(!joined||!live())return null;
   const seen=new WeakSet(),buffers=new WeakSet();
   for(const part of joinedParts)for(const scale of scales)for(const mode of ['default','outline']){
@@ -351,7 +351,7 @@ export async function prepareReviewedGenericSamePageSource({host,pageToken,targe
   const targets=r.ordinals.flatMap(i=>p.rows.filter(q=>q.ordinal===i).map(q=>({scope:q.scope.slice(),original:p.section.units[i].boxes.length===1?p.section.units[i].orig:p.section.units[i].boxes[q.tile].text}))),surviving=await (p.vector?prepareRectVectorOwnerVisibility:preparePureNativeOwnerVisibility)({source:clean,sourceSha:w.cleanSHA,pageNumber:p.page,targets,open,OPS,current:()=>live()&&r.live()});
   if(!surviving||!live()||!r.live()||!same(surviving.selectedRawSHAs,r.proof.selectedRawSHAs)||p.vector&&!exactRectVectorSourcesEqual(p.vector,surviving.vectorWitness))return null;
   const omitted=surviving.readOmission(),visibility=surviving.readVisibility(),common={clean,cleanSha:w.cleanSHA,workerFinal,workerFinalSHA:w.finalSHA,selectedPage:p.page,current:()=>live()&&r.live()&&surviving.current()};
-  const combined=await transplantNativeSamePageCleanPrefix({...common,omitted,omittedSha:surviving.omissionSHA}),hidden=await transplantNativeSamePageCleanPrefix({...common,omitted:visibility,omittedSha:surviving.visibilitySHA});
+  const combined=await transplantNativeGenericSamePageCleanPrefix({...common,omitted,omittedSha:surviving.omissionSHA}),hidden=await transplantNativeGenericSamePageCleanPrefix({...common,omitted:visibility,omittedSha:surviving.visibilitySHA});
   if(!combined||!hidden||!live()||!r.live()||!surviving.current())return null;
   const token=Object.freeze({});samePageSources.set(token,{r,w,workerFinal,combined,hidden,surviving,live:()=>live()&&r.live()&&surviving.current()});return token;
  }catch{return null;}
@@ -510,7 +510,7 @@ export async function composeReviewedGenericMixedOwnerPages(args={}){
   // attempt cannot re-use any of its page-part capabilities.
   if(mixedOwnerConsumed.has(samePageToken)||refs.some(t=>mixedOwnerConsumed.has(t)))return null;mixedOwnerConsumed.add(samePageToken);for(const t of refs)mixedOwnerConsumed.add(t);
   const disjoint=records.map(r=>({page:r.page,clean:r.clean.slice(),final:r.final.slice()})).sort((a,b)=>a.page-b.page);
-  const joined=await joinNativeDisjointPartsIntoProvedBase({source:seal,sourceSha:base.sourceSHA,base:base.final,baseSHA:base.finalSHA,basePage:base.page,parts:disjoint,current:live});
+  const joined=await joinNativeGenericDisjointPartsIntoProvedBase({source:seal,sourceSha:base.sourceSHA,base:base.final,baseSHA:base.finalSHA,basePage:base.page,parts:disjoint,current:live});
   if(!joined||!live()||!same(joined.pages,pages))return null;
   const seen=new WeakSet(),buffers=new WeakSet(),expected=[{page:base.page,final:base.final},...disjoint].sort((a,b)=>a.page-b.page);
   for(const part of expected)for(const scale of scales)for(const mode of ['default','outline']){

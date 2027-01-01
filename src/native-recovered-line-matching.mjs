@@ -6,10 +6,10 @@ import {countedBomReadingPair} from './pdf-legacy-counted-bom.mjs';
 const normal=s=>s.normalize('NFC').replace(/\s/gu,'');
 const rect=q=>Array.isArray(q)&&q.length===4&&q.every(Number.isFinite)&&q[0]<q[2]&&q[1]<q[3];
 const inside=(a,b)=>rect(a)&&a[0]>=b[0]-.25&&a[1]>=b[1]-.25&&a[2]<=b[2]+.25&&a[3]<=b[3]+.25;
-export function matchBoundedNativeLineShows(rows,scope,original,{microIdentity=false,ligatureFi=false,onRefusal}={}){
+export function matchBoundedNativeLineShows(rows,scope,original,{microIdentity=false,ligatureFi=false,genericOwned=false,onRefusal}={}){
  const refuse=(code,value=null,detail=null)=>{try{onRefusal?.(code,detail);}catch{}return value;};
  try{
-  if(!Array.isArray(rows)||rows.length<1||rows.length>6000||!rect(scope)||typeof original!=='string'||original.length>16000)return refuse('m1');
+  if(!Array.isArray(rows)||rows.length<1||!genericOwned&&rows.length>6000||!rect(scope)||typeof original!=='string'||!genericOwned&&original.length>16000)return refuse('m1');
   const source=normal(original),identity=microIdentity?compileNativeMicroUnitIdentity(original):null;
   if(!source.length||microIdentity&&!identity)return refuse('m2');
   const exact=s=>identity?identity.exact(s):s===source,prefix=s=>identity?identity.prefix(s):source.startsWith(s),matches=[];let eligibleStart=false,insideStart=false,prefixStart=false,firstMask=0,continuationMask=0;

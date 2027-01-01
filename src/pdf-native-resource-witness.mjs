@@ -12,16 +12,16 @@ const strip=x=>x.replace(/^[A-Z]{6}\+/u,'');
 const box=u=>Array.isArray(u)&&u.length===4&&u.every(Number.isFinite)&&u[0]<u[2]&&u[1]<u[3];
 const encloses=(a,b)=>box(a)&&box(b)&&a[0]<=b[0]&&a[1]<=b[1]&&a[2]>=b[2]&&a[3]>=b[3];
 
-async function boundedStream(stream){
+async function boundedStream(stream,{genericOwned=false,current=()=>true}={}){
  if(!(stream instanceof PDFRawStream)||!globalThis.DecompressionStream||stream.dict.has(N('DecodeParms'))||
     stream.dict.has(N('F'))||stream.dict.has(N('FFilter')))return null;
  const bytes=stream.getContents();
- if(!bytes.length||bytes.length>limit)return null;
+ if(!bytes.length||!genericOwned&&bytes.length>limit||!current())return null;
  const filter=stream.dict.get(N('Filter'));
  if(!filter)return new Uint8Array(bytes);
  if(s(filter)!=='/FlateDecode')return null;
  const declared=stream.dict.get(N('Length'));
- try{return await decodeFlate(bytes);}
+ try{return await decodeFlate(bytes,{genericOwned,current});}
  catch{
   // Some publishers include exactly one PDF stream EOL in the declared
   // length. An otherwise strict decoder must validate the complete zlib
@@ -30,21 +30,21 @@ async function boundedStream(stream){
   const end=bytes.at(-1);
   const eol=end===10?(bytes.at(-2)===13?2:1):end===13?1:0;
   if(!eol||bytes.length-eol<6)return null;
-  try{return await decodeFlate(bytes.subarray(0,bytes.length-eol));}catch{return null;}
+  try{return await decodeFlate(bytes.subarray(0,bytes.length-eol),{genericOwned,current});}catch{return null;}
  }
 }
 // Existing bounded content decoder reused only for source-only page diagnostics.
 export const readBoundedNativeContentStream=boundedStream;
-async function decodeFlate(bytes){
+async function decodeFlate(bytes,{genericOwned=false,current=()=>true}={}){
  const reader=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate')).getReader();
- const out=new Uint8Array(limit);let at=0;
+ const out=genericOwned?null:new Uint8Array(limit),chunks=[];let at=0;
  try{
   for(;;){
    const {done,value}=await reader.read();if(done)break;
-   if(at+value.length>limit){await reader.cancel();return null;}
-   out.set(value,at);at+=value.length;
+   if(!current()||!Number.isSafeInteger(at+value.length)||!genericOwned&&at+value.length>limit){await reader.cancel();return null;}
+   if(genericOwned)chunks.push(value);else out.set(value,at);at+=value.length;
   }
-  return at?out.slice(0,at):null;
+  if(!at||!current())return null;if(out)return out.slice(0,at);const decoded=new Uint8Array(at);let offset=0;for(const part of chunks){decoded.set(part,offset);offset+=part.length;}return decoded;
  }finally{reader.releaseLock();}
 }
 function fontWitness(resources,name,allowPreservedSymbolic=false){
@@ -398,19 +398,19 @@ async function exactFo13Resources(document,pageNumber,refs,r,sourceSha){
 // A trusted parser opens the exact original before supplying this page handle.
 // This only bounds the page-stream read; it is not a PDF document sandbox.
 const contentRefs=node=>{const value=node.get(N('Contents'));return value instanceof PDFArray?value.asArray():[value];};
-export async function readNativePageResourceWitness({document,pageNumber,expectedDecodedSha,ordered=false,scopedOriginalSha,preservedRasterResources=false,soleOverprintModeResources=false,adaptiveDecorationResources=false,preservedSymbolicFonts=false}={}){
- if(!Number.isSafeInteger(pageNumber)||pageNumber<1||pageNumber>2048||expectedDecodedSha!==undefined&&!/^[a-f0-9]{64}$/u.test(expectedDecodedSha))return null;
+export async function readNativePageResourceWitness({document,pageNumber,expectedDecodedSha,ordered=false,scopedOriginalSha,preservedRasterResources=false,soleOverprintModeResources=false,adaptiveDecorationResources=false,preservedSymbolicFonts=false,genericOwned=false,current=()=>true}={}){
+ if(typeof genericOwned!=='boolean'||typeof current!=='function'||!Number.isSafeInteger(pageNumber)||pageNumber<1||!genericOwned&&pageNumber>2048||genericOwned&&(!ordered||!current())||expectedDecodedSha!==undefined&&!/^[a-f0-9]{64}$/u.test(expectedDecodedSha))return null;
  try{
   const p=document.getPage(pageNumber-1),refs=contentRefs(p.node);
-  if(typeof ordered!=='boolean'||typeof preservedRasterResources!=='boolean'||typeof soleOverprintModeResources!=='boolean'||typeof adaptiveDecorationResources!=='boolean'||typeof preservedSymbolicFonts!=='boolean'||preservedSymbolicFonts&&!soleOverprintModeResources||(preservedRasterResources||soleOverprintModeResources||adaptiveDecorationResources)&&!ordered||preservedRasterResources&&soleOverprintModeResources||adaptiveDecorationResources&&(preservedRasterResources||soleOverprintModeResources)||refs.length<1||refs.length>(ordered?8:1)||refs.some(ref=>!(ref instanceof PDFRef)))return null;
+  if(typeof ordered!=='boolean'||typeof preservedRasterResources!=='boolean'||typeof soleOverprintModeResources!=='boolean'||typeof adaptiveDecorationResources!=='boolean'||typeof preservedSymbolicFonts!=='boolean'||preservedSymbolicFonts&&!soleOverprintModeResources||(preservedRasterResources||soleOverprintModeResources||adaptiveDecorationResources)&&!ordered||preservedRasterResources&&soleOverprintModeResources||adaptiveDecorationResources&&(preservedRasterResources||soleOverprintModeResources)||refs.length<1||!genericOwned&&refs.length>(ordered?8:1)||refs.some(ref=>!(ref instanceof PDFRef)))return null;
   const ids=refs.map(s),idSet=new Set(ids);
   if(ids.length!==idSet.size||ordered&&document.getPages().some((page,index)=>index!==pageNumber-1&&
     contentRefs(page.node).some(value=>idSet.has(s(value)))))return null;
   const [ref]=refs,parts=[],streams=[];
   let at=0;
   for(const [index,dataRef] of refs.entries()){
-   const decoded=await boundedStream(document.context.lookup(dataRef));
-   if(!decoded||at+decoded.length>limit)return null;
+   const decoded=await boundedStream(document.context.lookup(dataRef),{genericOwned,current});
+   if(!decoded||!current()||!Number.isSafeInteger(at+decoded.length)||!genericOwned&&at+decoded.length>limit)return null;
    parts.push(decoded);
    if(ordered)streams.push(Object.freeze({ref:ids[index],offset:at,length:decoded.length,decodedSha:await hash(decoded)}));
    at+=decoded.length;
@@ -421,7 +421,7 @@ export async function readNativePageResourceWitness({document,pageNumber,expecte
   for(const part of parts){decodedBytes.set(part,at);at+=part.length;}
   const decodedSha=await hash(decodedBytes);
   if(expectedDecodedSha!==undefined&&decodedSha!==expectedDecodedSha)return null;
-  const tokens=tokenize(Array.from(decodedBytes,x=>String.fromCharCode(x)).join(''));
+  const tokens=tokenize(Array.from(decodedBytes,x=>String.fromCharCode(x)).join(''),{genericOwned});
   if(!tokens)return null;
   const r=p.node.Resources(),fonts=Object.create(null),images=Object.create(null),extStates=Object.create(null);
   if(!(r instanceof PDFDict))return null;
