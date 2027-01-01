@@ -1,5 +1,5 @@
-import {bindLocalStructuredOfficeSource} from './office-source.mjs';
-import {readOfficeSourceUnit} from './office-source.mjs';
+import {bindLocalStructuredOfficeSource} from './office-source-registry.mjs';
+import {readOfficeSourceUnit} from './office-source-registry.mjs';
 // Immutable per-owner source and privately held target, shared by rich local
 // text readers. The renderer only constructs inert DOM using text nodes.
 export function createLocalStructuredDocument({format,sections,draw,write,notes='',outputExtension=format,coverageHeld=[]}){
