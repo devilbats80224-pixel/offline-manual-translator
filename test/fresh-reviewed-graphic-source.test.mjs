@@ -104,3 +104,18 @@ test('Fo26 source-owned packaging labels may use verified destination space larg
  const prior=new Uint8ClampedArray(w*h*4).fill(255),original=prior.slice(),mask=g.getImageData(0,0,w,h).data,out=prior.slice(),result=composeAdjacentArtworkInk({prior,original,mask,out,width:w,height:h,lines:plan.lines.length});assert.ok(result.counts?.every(n=>n>0),JSON.stringify({result,plan}));
  const k=mask.findIndex((v,i)=>i%4===3&&v>0);original[k-3]=0;assert.equal(composeAdjacentArtworkInk({prior,original,mask,out,width:w,height:h,lines:plan.lines.length}).held,'target-backing');
 });
+
+test('actual Fo06 bottle label source uses locally authored note typography and compact adjacent one-line placement instead of maximizing a blank margin',async()=>{
+ const {createCanvas}=await import('@napi-rs/canvas'),{planMeasuredReviewedSourceNotes}=await import('../src/ordinary-adjacent-wordmark-visual.mjs');
+ const x=fixture('foamtec-06',2),r=fresh.readFreshReviewedGraphicSource(x.req),group=fresh.readFreshReviewedGraphicNotes(r.section,{doc:x.doc,page:2}).groups[0];assert.ok(r?.current());assert.equal(group.rows[0].source,'DE-IONIS… / WATER');
+ // The captured original source owner has this full independently reviewed
+ // raster placement. Local body typography is supplied by the exact
+ // native text size in production; this pure planner fixture uses 12pt.
+ const anchor=group.anchor,contextAnchor=[295.31,231.12,322.15,247.85],pageBounds=[0,0,612,792],occupied=[anchor,[138,366.72,452.82,564.3],[0,278,463,366],[0,0,612,75],[0,75,130,277.32]];
+ const ctx=createCanvas(1,1).getContext('2d'),measure=(text,size)=>{ctx.font=size+'px sans-serif';return ctx.measureText(text);};
+ const proof={anchor,contextAnchor,rows:group.rows,current:r.current};
+ const plan=planMeasuredReviewedSourceNotes({proof,occupied,pageBounds,measure,authoredSize:12});
+ assert.ok(plan);assert.equal(plan.size,12);assert.deepEqual(plan.lines.map(q=>q.text),['去離子水']);assert.ok(plan.box[3]-plan.box[1]<anchor[3]-anchor[1]);
+ assert.ok(occupied.every(q=>!(q[0]<plan.box[2]&&plan.box[0]<q[2]&&q[1]<plan.box[3]&&plan.box[1]<q[3])));
+ assert.equal(planMeasuredReviewedSourceNotes({proof,occupied:[pageBounds],pageBounds,measure,authoredSize:12}),null);
+});
