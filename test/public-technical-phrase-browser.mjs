@@ -1,3 +1,5 @@
+import {readCurrentFo33WorkspaceGraphicProof,verifyBulkWorkspaceImageReceipt} from './current-bulk-workspace-image-proof.mjs';
+import draftPacks from '../src/public-draft-result-pack.json' with {type:'json'};
 import {startSopCurrentReading} from './sop-current-reading-start.mjs';
 import {readScopedVerifiedOrdinaryArchive,verifyScopedOrdinaryArchivePairs,verifyScopedOrdinaryMountedFrame,verifyScopedOrdinaryArchiveOutput,readVerifiedInsertedGraphicPage,readVerifiedRetainedAdjacentGraphicPage,verifyInsertedGraphicOutputPage} from './current-verified-ordinary-archive-proof.mjs';
 import {readCurrentFo10Archive,verifyFo10MountedCover,verifyFo10SavedCover}from'./current-foam10-archive-proof.mjs';
@@ -101,7 +103,7 @@ server.listen(0,'127.0.0.1');await once(server,'listening');const base='http://1
 let urlHostPreview=0,rasterHeadingPreviewRows=0,rasterHeadingSavedRows=0;
 let mitPreviewStyle=null,mitSavedStyle=null,mitSavedTrace=null,mitSavedBandProofs=[];
 let browser,firstReadingFailure=null,firstVisualFailure=null,firstActionFailure=null,stage='launch',outward=0,bodyRows=0,imageReadings=0,snapshotMatched=false,ordinaryOutputSHA=null,nativeGeometryPages=0,nativeTargetObserved=0,previewRowsChanged=0,savedRowsChanged=0,protectedPreviewRows=0,protectedSavedRows=0,compactPreviewRows=0,compactSavedRows=0,linkedReadingNotes=0,reconstructedReadings=0,telCompositePreview=0,telCompositeSaved=0,telCompositeCarriers=0,telAdjacentNativePreserved=false;
-let previewSchedulingPhases=[];const wallStart=performance.now(),actualTimes={};
+let previewSchedulingPhases=[];const wallStart=performance.now(),actualTimes={},verifiedFo33OutputPages=new Map();
 const previewSchedulingOutside=new WeakMap();
 async function context(){
  const c=await browser.newContext({serviceWorkers:'block',acceptDownloads:true});
@@ -841,7 +843,7 @@ async function verifyOutput(output){
      const proof=await verifyInsertedGraphicOutputPage(current,output,p);
      const actual=String((await y.getTextContent()).items.map(x=>x.str??'').join(' ')).replace(/\s+/gu,'');
      need(current.graphics.every(g=>actual.includes(g.target.replace(/\s+/gu,''))),'independently reopened exact translated graphic text');
-     protectedSavedRows+=proof.protectedRows;savedRowsChanged+=proof.rows;continue;
+     protectedSavedRows+=proof.protectedRows;savedRowsChanged+=proof.rows;verifiedFo33OutputPages.set(p,current);continue;
     }
     const selected=groups.filter(g=>g.page===p),protectedSpecs=protectedRegionSpecs(p),protectedRegions=protectedSpecs.map(r=>normalizedBox(r.box)),compact=compactBoxes(p);if(!selected.length&&!protectedRegions.length&&!compact.length&&!(isTelComposite&&p===1))continue;
     const boxes=await sourceRegions(p);let before,after;
@@ -1132,12 +1134,9 @@ try{
    if(bulk.length&&!oxsArchive&&!rasterArchive&&!scopedArchive){
     const workspace=await readWorkspace(new Blob([snapshot]));need(workspace.jobs.length===1,'one exact workspace source');
     const saved=workspace.jobs[0],originalBytes=new Uint8Array(await saved.file.arrayBuffer());need(H(originalBytes)===row.sha256,'independent workspace original mismatch');
-    for(const c of bulk){
-     const sec=saved.imageSections[c.page-1],marks=sec?.publicImageSourceReadings?.filter(m=>m.owner===c.rgbaSHA&&m.box.every((v,i)=>v===c.sourceReadingBox[i])&&sec.lines[m.i]===c.source&&sec.result[m.i]===c.target)??[];
-     need(marks.length===1&&!sec.labelBoxes?.some(b=>b.i===marks[0].i),'source-only marker missing or has placement authority');
-    }
-    for(const [edition,page,count] of publicGraphicSourceUnknown.filter(c=>c[0]===row.sha256))
-     need((saved.imageSections[page-1]?.imageReview?.graphicSourceUnknown??0)>=count,'held graphic source unknown count lost');
+    const currentPages=docId==='foamtec-33'?await readCurrentFo33WorkspaceGraphicProof(draftPacks.find(x=>x.rawSHA===row.sha256),verifiedFo33OutputPages):new Map();
+    const proof=verifyBulkWorkspaceImageReceipt({saved,edition:row.sha256,claims:bulk,unknownRows:publicGraphicSourceUnknown,currentPages});
+    console.log(JSON.stringify({stage:'exact-bulk-workspace-receipt',lane,...proof}));
    }
    const reopen=await context();try{
     const q=await reopen.newPage();await q.goto(base+'/',{waitUntil:'load',timeout:120000});await disableLookup(q);
