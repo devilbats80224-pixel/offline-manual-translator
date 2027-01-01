@@ -20,3 +20,15 @@ test('actual authored hyphen split retains the complete Latin token and binds th
  const W=180,H=170,q=[10,10,170,160],mark=[100,75,130,105],r={supports:[[10,10,170,40],[10,42,170,72],[10,75,100,105],[10,108,170,138],[10,140,170,160]],target:'原先以 Scotch-Brite 清潔',literalAnchors:[{text:'Brite',mark:'™',box:mark,bandBox:[10,75,100,105],splitPrefix:'Scotch-',splitBand:[10,42,170,72]}]};
  const got=fitRotatedOrdinarySourceBands({...args,W,H,q,r,hard:[mark],base:new Uint8ClampedArray(W*H*4).fill(255),nominal:24,min:10,forbidden:(x,y)=>contains(mark,x,y)});assert.ok(got);assert.ok(got.texts.includes('Scotch-'));const i=got.texts.indexOf('Brite');assert.ok(i>=0);assert.ok(got.boxes[i][1]>=75&&got.boxes[i][3]<=105&&got.boxes[i][2]<=100);assert.equal(got.texts.join('').replace(/\s/gu,''),r.target.replace(/\s/gu,''));
 });
+
+test('rotated actual body owner remains current after disjoint independently committed wordmark but not an owned glyph or changed original',async()=>{
+ const {captureRotatedOwnerHostCurrent}=await import('../src/ordinary-rotated-preview-source.mjs');
+ const original=new Uint8ClampedArray(8*4).fill(255),initial=original.slice(),stamp=initial.slice();stamp.set([0,0,0,255],4);stamp.set([20,20,20,255],12);initial.set([20,20,20,255],12);
+ let source=original.slice(),host=initial.slice(),live=true;
+ const capture=()=>captureRotatedOwnerHostCurrent({originalSource:original,initialHost:initial,stamp,targetInkOffsets:[12],readSource:()=>source,readHost:()=>host,sourceCurrent:()=>live});
+ const owner=capture();assert.ok(owner?.current());host=stamp.slice();assert.ok(owner.markCommitted());host.set([30,30,30,255],24);
+ assert.equal(owner.current(),true,'independent wordmark has own disjoint pixels');
+ host[12]=40;assert.equal(owner.current(),false,'unchanged-in-delta target glyph still belongs to current body');host[12]=20;assert.equal(owner.current(),false);
+ host=initial.slice();const stale=capture();host[24]=0;assert.equal(stale.current(),false,'cannot overwrite a different host before own commit');
+ host=initial.slice();const oldSource=capture();host=stamp.slice();assert.ok(oldSource.markCommitted());source[0]=0;assert.equal(oldSource.current(),false,'whole source original custody stays exact');
+});

@@ -297,6 +297,23 @@ export function fitRotatedOrdinarySourceBands({r,q,W,H,hard,other,committed,nomi
 
 // One selected-only clean render for the entire disjoint cohort. Never
 // mutate the host until every committed owner's physical delta is checked.
+// Exact owner transaction only. Before writing, the whole host must still
+// be the captured original. After writing, the original source is still
+// exact; only the actual selected source delta and every actual target
+// glyph cell belong to this owner. Independent adjacent artwork may commit
+// disjoint pixels with its own proof without making this owner stale.
+export function captureRotatedOwnerHostCurrent({originalSource,initialHost,stamp,targetInkOffsets,readSource,readHost,sourceCurrent}={}){
+ try{
+  const size=stamp?.length,equal=(a,b)=>a instanceof Uint8ClampedArray&&b instanceof Uint8ClampedArray&&a.length===b.length&&a.every((v,i)=>v===b[i]);
+  if(!Number.isSafeInteger(size)||size<4||size%4||![originalSource,initialHost,stamp].every(a=>a instanceof Uint8ClampedArray&&a.length===size)||!Array.isArray(targetInkOffsets)||!targetInkOffsets.length||targetInkOffsets.some(k=>!Number.isSafeInteger(k)||k<0||k+3>=size||k%4)||![readSource,readHost,sourceCurrent].every(f=>typeof f==='function'))return null;
+  const expected=stamp.slice(),source=originalSource.slice(),initial=initialHost.slice(),owned=new Set(targetInkOffsets);
+  for(let k=0;k<size;k+=4)if(initial[k]!==expected[k]||initial[k+1]!==expected[k+1]||initial[k+2]!==expected[k+2]||initial[k+3]!==expected[k+3])owned.add(k);
+  const cells=[...owned],sameOwned=host=>host instanceof Uint8ClampedArray&&host.length===size&&cells.every(k=>host[k]===expected[k]&&host[k+1]===expected[k+1]&&host[k+2]===expected[k+2]&&host[k+3]===expected[k+3]);
+  let committed=false,valid=true;const current=()=>{try{if(!valid||!sourceCurrent()||!equal(readSource(),source))return valid=false;const host=readHost();return valid=committed?sameOwned(host):equal(host,initial);}catch{return valid=false;}};
+  const markCommitted=()=>{try{if(committed||!valid||!sourceCurrent()||!equal(readSource(),source)||!equal(readHost(),expected))return valid=false;committed=true;return current();}catch{return valid=false;}};
+  return current()?Object.freeze({current,markCommitted}):null;
+ }catch{return null;}
+}
 export async function prepareRotatedOrdinaryVisualPreview({plan,page,list,OPS,viewport,before,host,createCanvas,font='Noto Sans CJK TC',annotations=[],onStage}={}){
  const note=x=>{try{onStage?.(x);}catch{}},hold=x=>{note(x);return null;};
  const equal=(a,b)=>a.length===b.length&&a.every((v,i)=>v===b[i]),white=(data,k)=>data[k]===255&&data[k+1]===255&&data[k+2]===255&&data[k+3]===255;
@@ -314,7 +331,7 @@ export async function prepareRotatedOrdinaryVisualPreview({plan,page,list,OPS,vi
   const cleaned=g.getImageData(0,0,W,H).data,delta=classifyRotatedOrdinarySourceDelta({width:W,height:H,selected:plan.selected,hard,old:old.data,cleaned});
   if(!delta)return hold('foreign-source-pixel');
   const {changed,invalid,fringePixels}=delta;
-  const output=host.createImageData(W,H);output.data.set(prior.data);const placements=[],held=plan.held.slice(),committed=[];
+  const output=host.createImageData(W,H);output.data.set(prior.data);const placements=[],held=plan.held.slice(),committed=[],targetInkOffsets=[];
   for(const [i,r]of plan.selected.entries()){
    if(invalid.has(i)||!changed[i].length){held.push({ordinals:r.ordinals,stage:'protected-source'});continue;}
    const base=output.data.slice();for(const k of changed[i])base.set(cleaned.subarray(k,k+4),k);
@@ -337,13 +354,13 @@ export async function prepareRotatedOrdinaryVisualPreview({plan,page,list,OPS,vi
    }
    if(!target)target=fitRotatedOrdinarySourceBands({r,q,W,H,hard,other,committed,nominal,viewport,font,make,base,forbidden});
    if(!target){held.push({ordinals:r.ordinals,stage:'target-fit'});continue;}
-   for(const [k,a]of target.ink){base[k]=base[k+1]=base[k+2]=255-a;}
+   for(const [k,a]of target.ink){base[k]=base[k+1]=base[k+2]=255-a;targetInkOffsets.push(k);}
    output.data.set(base);committed.push(...target.boxes);placements.push({ordinal:r.ordinals[0],ordinals:r.ordinals.slice(),source:r.source,target:r.target,boxes:target.boxes,size:target.size/viewport.scale,sourcePixels:changed[i].length,sourceFringePixels:fringePixels[i],targetPixels:target.ink.length});
   }
   if(!placements.length||!plan.current()||!equal(host.getImageData(0,0,W,H).data,prior.data)||!equal(before.getContext('2d').getImageData(0,0,W,H).data,old.data))return hold('target-current');
-  const stamp=output.data.slice(),source=old.data.slice();let committedOnce=false;
-  const current=()=>plan.current()&&equal(before.getContext('2d').getImageData(0,0,W,H).data,source)&&equal(host.getImageData(0,0,W,H).data,committedOnce?stamp:prior.data);
-  const commit=()=>{if(committedOnce||!current()||!equal(output.data,stamp))return false;host.putImageData(output,0,0);committedOnce=true;if(!current()){host.putImageData(prior,0,0);return false;}return true;};
+  const stamp=output.data.slice(),owner=captureRotatedOwnerHostCurrent({originalSource:old.data,initialHost:prior.data,stamp,targetInkOffsets,readSource:()=>before.getContext('2d').getImageData(0,0,W,H).data,readHost:()=>host.getImageData(0,0,W,H).data,sourceCurrent:plan.current});if(!owner)return hold('target-current');let committedOnce=false;
+  const current=owner.current;
+  const commit=()=>{if(committedOnce||!current()||!equal(output.data,stamp))return false;host.putImageData(output,0,0);committedOnce=true;if(!owner.markCommitted()){host.putImageData(prior,0,0);return false;}return true;};
   return {placements,held,current,commit,visualDraftOnly:true,saveAuthority:false,sourceRenders:0,cleanRenders:1};
  }catch{return hold('exception');}finally{for(const c of made){c.width=0;c.height=0;}}
 }
