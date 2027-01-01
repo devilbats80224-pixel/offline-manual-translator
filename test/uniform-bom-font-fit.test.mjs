@@ -6,10 +6,11 @@ test('same aligned counted parts group uses one absolute point size, never unrel
  assert.equal(contiguousUniformBomGroups(rows).length,1);
  const group=contiguousUniformBomGroups(rows)[0];assert.equal(group.length,3);
  const plan=uniformBomGroupFit(group.map(({unit,box})=>({unit,boxes:[box],full:unit.tr,compact:null})),(text,size)=>text.length*size*.5);
- assert.ok(plan);assert.equal(plan.rows.length,3);assert.ok(plan.size>=8.4);
+ assert.ok(plan);assert.equal(plan.rows.length,3);assert.ok(plan.size>0);
  for(const r of plan.rows){const f=fitPdfRows({boxes:r.boxes,glyphs:pdfWrapAtoms(r.text),scale:1,absoluteSize:plan.size,measureFor:(_b,size)=>text=>text.length*size*.5});assert.ok(f);assert.equal(f.draw[0].size,plan.size);}
  const wrong=mk(2);wrong.tr=wrong.tr.replace('HT102','HT999');assert.equal(contiguousUniformBomGroups([mk(0),mk(1),wrong]).length,0);
- assert.equal(uniformBomGroupFit(group.map(({unit,box})=>({unit,boxes:[{...box,w:1}],full:unit.tr,compact:null})),(text,size)=>text.length*size),null);
+ const narrow=uniformBomGroupFit(group.map(({unit,box})=>({unit,boxes:[{...box,w:30}],full:unit.tr,compact:null})),(text,size)=>text.length*size);assert.ok(narrow&&narrow.size<8.4&&narrow.rows.every(r=>r.text.length*narrow.size<=30));
+ assert.equal(uniformBomGroupFit(group.map(({unit,box})=>({unit,boxes:[{...box,w:0}],full:unit.tr,compact:null})),(text,size)=>text.length*size),null);
 });
 test('compact visual counted consumable removes redundant wording only, preserving exact quantities and same trademark identity',async()=>{
  const {compactVerifiedCountedBomDisplay}=await import('../src/supply-labels.mjs');

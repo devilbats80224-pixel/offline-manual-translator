@@ -26,14 +26,17 @@ test('literal moves intact to the next line; it is rejected if no line can hold 
  assert.ok(!wrap.pdfWrapAtoms('440\nμm 不合寫法').includes('440\nμm'));
 });
 
-test('shared layout fitter preserves original left anchor and existing minimum font ratio',()=>{
- const source={x:12,y:25,w:25,h:10};
- const wide={...source,w:54};
+test('shared layout uses measured available geometry, not fixed scaling or pixel limits',()=>{
+ const source={x:12,y:25,w:25,h:10},wide={...source,w:54};
  const glyphs=wrap.pdfWrapAtoms('ABCD EFGH 440 μm');
  const measureFor=(_box,size)=>text=>text.length*size*.5*2.5;
- assert.equal(wrap.fitPdfRows({boxes:[source],glyphs,scale:2.5,measureFor}),null);
- const fit=wrap.fitPdfRows({boxes:[wide],glyphs,scale:2.5,measureFor});
- assert.ok(fit);assert.ok(fit.ratio>=.65);assert.ok(fit.draw[0].size>=4.8);
- assert.equal(fit.draw[0].box.x,source.x);assert.equal(fit.draw[0].s,'ABCD EFGH 440 μm');
- assert.equal(wrap.fitPdfRows({boxes:[{...wide,w:20}],glyphs,scale:2.5,measureFor}),null);
+ for(const box of [source,wide,{...source,w:20},{...source,w:3000},{...source,w:1000,h:500}]){
+  const fit=wrap.fitPdfRows({boxes:[box],glyphs,scale:2.5,measureFor});
+  assert.ok(fit);assert.equal(fit.draw[0].box,box);assert.equal(fit.draw[0].s,glyphs.join(''));
+  assert.ok(measureFor(box,fit.draw[0].size)(fit.draw[0].s)<=box.w*2.5-.6);
+ }
+ const tiny=wrap.fitPdfRows({boxes:[source],glyphs,scale:2.5,measureFor});
+ assert.ok(tiny.ratio<.65);assert.ok(tiny.draw[0].size<4.8);
+ assert.equal(wrap.fitPdfRows({boxes:[{...source,w:0}],glyphs,scale:2.5,measureFor}),null);
+ assert.equal(wrap.fitPdfRows({boxes:[source],glyphs,scale:2.5,measureFor:()=>()=>Infinity}),null);
 });

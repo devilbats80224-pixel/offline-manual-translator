@@ -12,6 +12,7 @@ import {preparePublicTechnicalPhrasePage,publicTechnicalPhraseReading,commitPubl
 import {verifyDualBomWorkerRows} from '../src/public-dual-bom-worker-proof.mjs';
 import {dualBomCompact,dualBomSourceCells,prepareDualBomMarkerPlan,prepareVerifiedDualBomCanonicalPlan,exactDualBomScopedRequest} from '../src/public-dual-bom-descriptor.mjs';
 import {prepareDisplayBoundPageOmission} from '../src/pdf-native-scoped-omission.mjs';
+import {verifyFo11MeasuredFitActual} from './fo11-measured-fit-actual.mjs';
 
 const filename=process.argv[2];
 assert.ok(filename,'Provide the exact existing public Fo11 fixture path');
@@ -95,3 +96,5 @@ try{
 console.log(JSON.stringify({stage:'exact-structural-omission-only',sourceSha,rawAtoms:332,selectedAtoms:2,
  retainedNativeItems:83,exactItems:81,generatedTrailingWhitespaceChanges:2,negativeDenials:10,independentWorkerSourceCells:2,actualCanonicalMarkerCells:2,
  paintAccepted:false,visualAcceptance:false,ordinarySave:false,sopSave:false}));
+
+await verifyFo11MeasuredFitActual(source);

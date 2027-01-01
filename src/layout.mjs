@@ -130,7 +130,7 @@ import {pdfRepairRegion,matchingOcrRepair} from './region-repair.mjs';
 import {compactPdfHeading,compactVerifiedCountedBomDisplay,preferredVerifiedDiamondRow,preferredVerifiedUltraSolvRow,detectVendorWordmark,findCaptionSpace,vendorWordmarkCaption} from './supply-labels.mjs';
 import {imageTextCandidates,projectNativeOverlap,planImageCrops,prepareMaskedOwnerGap,maskedOwnerGapFrame,acceptMaskedOwnerGapRows,appendMaskedOwnerGapLabels,prepareUncoveredImageContinuation,currentOwnerContinuationRows,bindOwnerContinuationRecord,planSuspectCrops,projectOcrRows,originalImageSourceCropFrame,partialOwnerSourceCropFrame,distinctPartialOwnerRows,planHeldImageLabelConfirmation,takeConfirmedImageLabel,bindHeldConfirmationRecord,stickyHeldConfirmationCurrent,continuousGraphicStripAreas,graphicFragmentContextAreas,wholePageGraphicFragmentPlan,takeWholePageGraphicFragmentObservation,groupedGraphicOcrObservations,heldGraphicStripSpan} from './ocr-coverage.mjs';
 import {sourceGraphicInventory,sourceCoverageCensus,graphicSourceBinding,currentGraphicInventory} from './source-graphic-inventory.mjs';
-import {estimatedLines,officeReflowRisk,pdfWrapAtoms,fitPdfRows,contiguousUniformBomGroups,uniformBomGroupFit} from './layout-report.mjs';
+import {estimatedLines,officeReflowRisk,pdfWrapAtoms,fitPdfRows,fitLargestMeasuredRatio,contiguousUniformBomGroups,uniformBomGroupFit} from './layout-report.mjs';
 import {pptxPart,orderedPptxSlides} from './pptx-paths.mjs';
 import {createOfficeOriginalLayoutPreview} from './office-original-preview.mjs';
 import {createOfficeSourceAdapter} from './office-source.mjs';
@@ -1126,9 +1126,14 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
         const reading=publicTechnicalPhraseReading(token,u);
         if(!reading)return [];trace.relations++;
         if(reading.primaryOnly||reading.nativeOnly||reading.text!==u.tr||u.boxes?.length!==1||u.boxes[0].noOverlay||readPublicPrimaryBodyReading(u)||readReviewedContextualNative(u,{section,edition})||hitsRaster(u.boxes,raster,1))return [];
-        trace.eligibleRows++;const b=u.boxes[0],size=b.h*.65;if(size<4.8)return [];
-        m.font=size+'px "PingFang TC","Microsoft JhengHei","Noto Sans CJK TC",sans-serif';
-        if(m.measureText(u.tr).width<=b.w)return [];trace.overWidth++;
+        trace.eligibleRows++;const b=u.boxes[0];
+        // A preferred-typography overflow is only a reason to try the
+        // disjoint-area route; it never rejects the complete source target.
+        const preferred=fitLargestMeasuredRatio(q=>{
+          m.font=b.h*q+'px "PingFang TC","Microsoft JhengHei","Noto Sans CJK TC",sans-serif';
+          const w=m.measureText(u.tr).width;return w>0&&w<=b.w?{ratio:q}:null;
+        },{preferredOnly:true});
+        if(preferred)return [];trace.overWidth++;
         // Same ordinary grouped-neighbor rectangle used by extendIntoWhite.
         // This is only a refusal witness, never a safe extension proof.
         const scale=4,right=b.x+Math.ceil((b.w+.4)*scale)/scale,bottom=b.y-b.h*.22,top=bottom+Math.ceil(b.h*1.12*scale)/scale;
@@ -4679,7 +4684,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
                 const [X,Y,R,B]=pixelBox(rect),W=R-X,H=B-Y,before=directCanvases[0].getContext('2d');
                 if(X<0||Y<0||R>before.canvas.width||B>before.canvas.height||!sameRgba(before.getImageData(X,Y,W,H).data,target.getImageData(X,Y,W,H).data))return false;
                 const fontStyle=(size)=>(style.italic?'italic ':'')+(style.bold?'bold ':'')+font(size);
-                const ratio=[1,.95,.9,.85,.8].find(q=>{m.font=fontStyle(b.h*q);return m.measureText(plan.target).width<=cw-1;});
+                const ratio=fitLargestMeasuredRatio(q=>{m.font=fontStyle(b.h*q);const w=m.measureText(plan.target).width;return w>0&&w<=cw-1?{ratio:q}:null;},{preferred:[1,.95,.9,.85,.8]})?.ratio;
                 if(!ratio||!live())return false;
                 c.width=cw;c.height=ch;
                 m.drawImage(style.background,style.left,style.top,style.width,style.height,0,0,cw,ch);
@@ -4789,15 +4794,15 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
                 if(style){
                   const short=compactPdfHeading(t.orig,t.tr)?.slice(part.prefix.length).trim();
                   let chosen;
-                  const fit=(text,ratios)=>ratios.find(q=>{
-                    m.font=styleFont(box.h*q,style);
-                    return box.h*q>=4.8&&m.measureText(text).width<=cw-.8;
-                  });
-                  const allowed=[1,.93,.86,.79,.72,.65];
-                  const best=fit(part.description,allowed);
-                  const compact=short?fit(short,allowed):null;
+                  const fit=(text,preferredOnly=false)=>fitLargestMeasuredRatio(q=>{
+                    m.font=styleFont(box.h*q,style);const w=m.measureText(text).width;
+                    return w>0&&w<=cw-.8?{ratio:q}:null;
+                  },{preferredOnly})?.ratio;
+                  const best=fit(part.description,true);
+                  const compact=short?fit(short,true):null;
                   if(compact&&(best===undefined||compact-best>=.19))chosen=[short,compact];
                   else if(best)chosen=[part.description,best];
+                  else if(!chosen){const ratio=fit(part.description);if(ratio)chosen=[part.description,ratio];}
                   // A shortened legacy tail must not occupy the same exact
                   // ordinary mixed-SKU owner before its full source-bound
                   // painter. Strict/native Save and all nonverified owners
@@ -4836,10 +4841,10 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
               const cw=Math.ceil((inkBox.w+.4)*scale),ch=Math.ceil(inkBox.h*1.12*scale);
               const style=await styleAt(inkBox,cw,ch,scale,null);
               if(style){
-                const ratio=[1,.93,.86,.79,.72,.65].find(q=>{
-                  m.font=styleFont(box.h*q,style);
-                  return box.h*q>=4.8&&m.measureText(link.prefix).width<=cw-.8;
-                });
+                const ratio=fitLargestMeasuredRatio(q=>{
+                  m.font=styleFont(box.h*q,style);const w=m.measureText(link.prefix).width;
+                  return w>0&&w<=cw-.8?{ratio:q}:null;
+                })?.ratio;
                 if(ratio){
                   c.width=cw;c.height=ch;
                   const g=c.getContext('2d');
@@ -4963,8 +4968,9 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
           let glyphs=styledAtoms(t.tr);
           const draw=[];
           let found=false, fittedAt, boxes=t.boxes;
+          let measuredFallback=false;
           function fit(){
-            const result=fitPdfRows({boxes,glyphs,scale,measureFor:(box,size)=>{
+            const result=fitPdfRows({boxes,glyphs,scale,preferredOnly:!measuredFallback,measureFor:(box,size)=>{
               m.font=styleFont(size,traitsAt(box));
               return text=>emphasis?styledMeasure(m,text,size,box):m.measureText(text).width;
             }});
@@ -4982,7 +4988,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
           let compact=!genericPageToken&&Boolean(concise&&(fieldHeading||verifiedSupplyRow||nativeMaterial));
           if(compact)glyphs=styledAtoms(concise);
           fit();
-          if(genericPageToken&&!found)return rejectGenericOwner('generic-stamp-fit-held');
+          if(genericPageToken&&!found){measuredFallback=true;fit();if(!found)return rejectGenericOwner('generic-stamp-fit-held');}
           let compactScopedControl=false,compactMethod=false;
           if(!found&&!contextualActive){
             if(!concise&&t.boxes.length===1){
@@ -5018,9 +5024,15 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
               expanded=found;
             }
           }
+          if(!found){
+            // Proven expansion and normal typography are preferred; only then
+            // measure the complete target within the actual available geometry.
+            glyphs=styledAtoms(t.tr);compact=false;measuredFallback=true;fit();
+            expanded=found&&boxes.some((b,i)=>b.w!==t.boxes[i].w);
+          }
           const originalLines=t.boxes.length;
           const integralWidth=Math.max(...t.boxes.map(b=>b.w))*scale-.6;
-          m.font=font(Math.max(4.8,Math.min(...t.boxes.map(b=>b.h))));
+          m.font=font(Math.min(...t.boxes.map(b=>b.h)));
           const linesAtOriginalSize=estimatedLines(glyphs,integralWidth,x=>m.measureText(x).width);
           if(!found){
             const record={page:s.p,source:t.orig,translation:t.tr,state:'overflow',originalLines,linesAtOriginalSize,usedLines:null,fontPercent:null};
@@ -5183,19 +5195,20 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
                   translation:t.tr,anchor:{x:box.x,y:box.y},shiftPoints,fontPercent:Math.round(fit.ratio*100)});
               }else{
                 const ceiling=inkBaseline-scale*1.2-1;
-                for(const ratio of [1,.97,.94,.91]){
+                const neighborFit=fitLargestMeasuredRatio(ratio=>{
                   const adjusted=inkRuns.map(run=>{
                     const type=ratio===1?run.type:run.type.replace(/(\d+(?:\.\d+)?)px/u,(_,px)=>(Number(px)*ratio)+'px');
                     g.font=type;const metric=g.measureText(run.v);
                     return {...run,type,width:metric.width,ascent:metric.actualBoundingBoxAscent};
                   });
-                  if(adjusted.some(run=>!Number.isFinite(run.ascent)||run.ascent>ceiling))continue;
-                  at=.2;
+                  if(adjusted.some(run=>!Number.isFinite(run.ascent)||run.ascent>ceiling||!Number.isFinite(run.width)||run.width<=0)||adjusted.reduce((n,run)=>n+run.width,.2)>c.width)return null;
+                  return {ratio,adjusted};
+                },{preferred:[1,.97,.94,.91]});
+                if(neighborFit){
+                  const {ratio,adjusted}=neighborFit;at=.2;
                   for(const [index,run] of adjusted.entries()){inkRuns[index]={...run,at};at+=run.width;}
                   inkBaseline-=scale*1.2;
-                  layout.push({page:s.p,state:'adjusted',kind:'native-neighbor-reflow',source:t.orig,
-                    translation:t.tr,anchor:{x:box.x,y:box.y},shiftPoints:1.2,fontPercent:Math.round(ratio*100)});
-                  break;
+                  layout.push({page:s.p,state:'adjusted',kind:'native-neighbor-reflow',source:t.orig,translation:t.tr,anchor:{x:box.x,y:box.y},shiftPoints:1.2,fontPercent:Math.round(ratio*100)});
                 }
               }
             }

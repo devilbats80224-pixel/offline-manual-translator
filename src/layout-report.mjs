@@ -27,22 +27,39 @@ export function pdfWrapAtoms(text,styleTargets=[]){
  }
  return atoms.concat(plainPdfAtoms(text.slice(start)));
 }
-// The actual layout path uses this fitter for both original rectangles and
-// verified wider rectangles. Preserve the existing readable ratio/floor and
-// never split a protected atom or move the supplied source anchor.
-export function fitPdfRows({boxes,glyphs,scale,measureFor,absoluteSize=null}){
- for(const ratio of Number.isFinite(absoluteSize)?[absoluteSize/Math.min(...boxes.map(b=>b.h))]:[1,.93,.86,.79,.72,.65]){
+// The source typography candidates are preferences, never an acceptance
+// limit. Search the actual measured fit when preferred geometry is exhausted.
+export function fitLargestMeasuredRatio(attempt,{preferredOnly=false,preferred=[1,.93,.86,.79,.72,.65]}={}){
+ for(const ratio of preferred){const fit=attempt(ratio);if(fit)return fit;}
+ if(preferredOnly)return null;
+ let lo=0,hi=preferred.at(-1),best=null;
+ // Bisect floating-point measurement precision; no imposed font ratio,
+ // point size or pixel dimensions. A zero-sized glyph is not a fit.
+ while(hi-lo>Number.EPSILON*Math.max(1,hi)*8){
+  const ratio=(lo+hi)/2;if(!(ratio>lo&&ratio<hi))break;
+  const fit=attempt(ratio);
+  if(fit){best=fit;lo=ratio;}else hi=ratio;
+ }
+ return best;
+}
+// Preserve supplied source anchors and indivisible printed values. The
+// caller still must prove safe placement and the actual visible ink.
+export function fitPdfRows({boxes,glyphs,scale,measureFor,absoluteSize=null,preferredOnly=false}){
+ if(!boxes.length||!Number.isFinite(scale)||scale<=0||boxes.some(b=>![b.x,b.y,b.w,b.h].every(Number.isFinite)||b.w*scale<=.6||b.h<=0))return null;
+ const absolute=Number.isFinite(absoluteSize);
+ const attempt=ratio=>{
   const draw=[];let at=0;
   for(const box of boxes){
-   const size=Number.isFinite(absoluteSize)?absoluteSize:box.h*ratio,max=box.w*scale-.6;
-   if(size<4.8||max>6400||box.h*scale>1200)break;
+   const size=absolute?absoluteSize:box.h*ratio,max=box.w*scale-.6;
+   if(!Number.isFinite(size)||size<=0||!Number.isFinite(max))return null;
    const measure=measureFor(box,size);let line='';
    while(at<glyphs.length&&measure(line+glyphs[at])<=max)line+=glyphs[at++];
+   if(line.trim()&&!(measure(line.trim())>0))return null;
    draw.push({box,s:line.trim(),size});
   }
-  if(at===glyphs.length&&draw.length===boxes.length)return {draw,ratio};
- }
- return null;
+  return at===glyphs.length?{draw,ratio}:null;
+ };
+ return absolute?attempt(absoluteSize/Math.min(...boxes.map(b=>b.h))):fitLargestMeasuredRatio(attempt,{preferredOnly});
 }
 
 // The PDF exporter passes the actual glyph-width measurement from its canvas.
@@ -87,9 +104,9 @@ export function contiguousUniformBomGroups(units){
 export function uniformBomGroupFit(rows,measure){
  if(!rows?.length||rows.some(r=>!r.boxes?.length||r.boxes.length!==1))return null;
  const base=Math.min(...rows.map(r=>r.boxes[0].h));
- for(const ratio of [1,.96,.92,.88,.84]){
-  const size=base*ratio;if(size<8.4)continue;
-  const choices=rows.map(r=>[r.full,r.compact].filter(Boolean).find(t=>measure(t,size,r)<=r.boxes[0].w));
-  if(choices.every(Boolean))return {size,rows:rows.map((r,i)=>({...r,text:choices[i]}))};
- }return null;
+ return fitLargestMeasuredRatio(ratio=>{
+  const size=base*ratio;if(!Number.isFinite(size)||size<=0)return null;
+  const choices=rows.map(r=>[r.full,r.compact].filter(Boolean).find(t=>{const w=measure(t,size,r);return w>0&&w<=r.boxes[0].w;}));
+  return choices.every(Boolean)?{size,rows:rows.map((r,i)=>({...r,text:choices[i]}))}:null;
+ },{preferred:[1,.96,.92,.88,.84]});
 }

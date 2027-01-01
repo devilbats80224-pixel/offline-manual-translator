@@ -8,7 +8,7 @@ const measure=(text,size,style)=>{const width=Array.from(text).reduce((n,c)=>n+(
 const args={target,sourceScopes:[[10,31,80,43],[10,11,80,23]],page:[0,0,100,100],area:[10,2,80,43],nominalSize:10,measure,baseStyle,current:()=>true};
 test('fixed original row count fails; exact whole target fits dynamically at readable size',()=>{
  const rows=args.sourceScopes.map(q=>({x:q[0],y:q[1],w:q[2]-q[0],h:q[3]-q[1]}));
- assert.equal(fitPdfRows({boxes:rows,glyphs:pdfWrapAtoms(target),scale:1,measureFor:(b,size)=>t=>measure(t,size,baseStyle).width}),null);
+ assert.equal(fitPdfRows({boxes:rows,glyphs:pdfWrapAtoms(target),scale:1,preferredOnly:true,measureFor:(b,size)=>t=>measure(t,size,baseStyle).width}),null);
  const p=planAdaptivePdfParagraph({...args,isVacant:()=>true});
  assert.ok(p);assert.ok(p.targetLineCount>p.sourceLineCount);assert.equal(p.lines.map(x=>x.text).join(''),target);assert.ok(p.size>=8);assert.equal(p.lines.filter(x=>x.text.includes('12 nm')).length,1);assert.equal(p.paintAuthority,false);
 });

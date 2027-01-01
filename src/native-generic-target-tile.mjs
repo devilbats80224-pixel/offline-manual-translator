@@ -35,8 +35,8 @@ export function bindReviewedGenericNativeTargetGroup({doc,page,ordinal,draw,curr
  try{
   const section=doc?.sections?.[page-1],unit=section?.units?.[ordinal],target=unit?.tr,source=unit?.orig,boxes=unit?.boxes,owned=nativeItemOwnershipForDocument(doc,page)?.rows?.[ordinal];
   if(!Number.isSafeInteger(page)||page<1||!Number.isSafeInteger(ordinal)||ordinal<0||typeof current!=='function'||current()!==true||!Array.isArray(boxes)||boxes.length<2||boxes.length>24||!Array.isArray(draw)||draw.length!==boxes.length||typeof target!=='string'||!target.trim()||target.trim()!==target||/[\r\n]/u.test(target)||target===source||source!==unit.text||boxes.map(b=>b.text).join(' ')!==source||owned?.role!=='native-extraction-source-items-only'||owned.lineItemSHAs?.length!==boxes.length)return null;
-  const geometries=boxes.map(reviewedGenericNativeTileBounds),ratio=[1,.93,.86,.79,.72,.65].find(q=>draw.every((d,i)=>d?.box===boxes[i]&&d.size===boxes[i].h*q&&d.size>=4.8));
-  if(!ratio||geometries.some(g=>!g)||draw.some(d=>typeof d.s!=='string'||d.s.trim()!==d.s))return null;
+  const geometries=boxes.map(reviewedGenericNativeTileBounds);
+  if(draw.some((d,i)=>d?.box!==boxes[i]||!Number.isFinite(d.size)||d.size<=0)||geometries.some(g=>!g)||draw.some(d=>typeof d.s!=='string'||d.s.trim()!==d.s))return null;
   const atoms=pdfWrapAtoms(target);if(!atoms.length||atoms.length>3000||atoms.join('')!==target)return null;
   let at=0,empty=false;
   for(const d of draw){if(!d.s){empty=true;continue;}if(empty)return null;
@@ -186,7 +186,7 @@ export async function prepareReviewedGenericNativeTargetTile({doc,page,ordinal,t
   if(!Number.isSafeInteger(ordinal)||ordinal<0||!Number.isSafeInteger(tile)||tile<0||(!group&&(unit?.boxes?.length!==1||tile!==0||groupToken!==null))||(group&&(!group.live()||group.doc!==doc||group.unit!==unit||group.page!==page||group.ordinal!==ordinal||group.refs[tile]!==draw)))return hold('owner-group');
   if(!geometry||r.vector&&!rectVectorDisjointFromScopes(r.vector,[geometry.bounds])||owners?.unboundNonblankItemCount!==0||owners.rows[ordinal]?.role!=='native-extraction-source-items-only')return hold('owner-geometry');
   if((!group&&!target)||typeof target!=='string'||target.trim()!==target||/[\r\n]/u.test(target)||wholeTarget===source||source!==unit.text)return hold('target-source');
-  if(draw?.box!==box||draw.s!==target||!Number.isFinite(draw.size)||draw.size<4.8||![1,.93,.86,.79,.72,.65].some(v=>draw.size===box.h*v)||scale!==reviewedGenericNativeTileScale)return hold('draw-fit');
+  if(draw?.box!==box||draw.s!==target||!Number.isFinite(draw.size)||draw.size<=0||scale!==reviewedGenericNativeTileScale)return hold('draw-fit');
   if(canvas?.width!==geometry.width||canvas.height!==geometry.height||typeof createCanvas!=='function'||style?.background!==r.clean||typeof style.bold!=='boolean'||typeof style.italic!=='boolean')return hold('canvas-style');
   if((used?(run?.v!==target||run.at!==.2):run!==null)||baseline!==geometry.height*.79)return hold('run-baseline');
   const [left,top]=r.viewport.convertToViewportPoint(geometry.bounds[0],geometry.bounds[3]),[right,bottom]=r.viewport.convertToViewportPoint(geometry.bounds[2],geometry.bounds[1]);if(style.left!==left||style.top!==top||style.width!==right-left||style.height!==bottom-top||left<0||top<0||right>r.w||bottom>r.h)return hold('raster-geometry');
