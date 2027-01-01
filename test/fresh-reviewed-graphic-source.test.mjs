@@ -222,3 +222,11 @@ test('independently reviewed original photo/graphic roster with current passive 
   const unknown=structuredClone(plain);unknown[0].url='javascript:alert(1)';inventory=inv(unknown);assert.equal(fresh.readFreshReviewedGraphicSource(x.req),null,'unknown action is not passive navigation');
  }
 });
+test('reviewed original F4 URI source-only roster requires complete exact current object/geometry/destination, not an OCR overlaidText assertion',async()=>{
+ const {matchReviewedOriginalPassiveLinks}=await import('../src/source-graphic-inventory.mjs'),{boundedSourceSHA256}=await import('../src/bounded-source-sha.mjs');
+ const url='https://example.invalid/reference',view=[0,0,200,200],annotations=[{id:'23R',rect:[20,40,60,80],annotationType:2,annotationFlags:4,subtype:'Link',hasAppearance:false,hasOwnCanvas:false,rotation:0,isEditable:false,borderStyle:{width:0},url,unsafeUrl:url}];
+ const pin=[['23R',annotations[0].rect.slice(),boundedSourceSHA256(url)]];
+ const p=matchReviewedOriginalPassiveLinks(annotations,view,pin);assert.ok(p?.current());assert.equal(p.paintAuthority,false);assert.equal(p.saveAuthority,false);
+ for(const mutate of [a=>a.hasAppearance=true,a=>a.annotationFlags=0,a=>a.id='24R',a=>a.rect[0]++,a=>a.unsafeUrl+='wrong',a=>a.contentsObj={str:'comment'},a=>a.actions={},a=>a.action='named',a=>a.url='javascript:alert(1)',a=>a.borderStyle.width=1]){const fake=structuredClone(annotations);mutate(fake[0]);assert.equal(matchReviewedOriginalPassiveLinks(fake,view,pin),null);}
+ assert.equal(matchReviewedOriginalPassiveLinks([...annotations,...annotations],view,pin),null);annotations[0].rect[0]++;assert.equal(p.current(),false);annotations[0].rect[0]--;assert.equal(p.current(),false);
+});

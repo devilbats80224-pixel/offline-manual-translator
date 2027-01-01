@@ -6,6 +6,7 @@ import {verifiedCanonicalPublicSourceOrigin} from './verified-public-query.mjs';
 import {matchesCanonicalPublicRawOrigin} from './reviewed-figure-scope.mjs';
 import {noConfirmedImageText} from './image-review.mjs';
 const emptyResults=new Set([noConfirmedImageText,'已沿用既有辨識，未確認的圖形來源保留原圖。','本頁無可辨識的點陣圖片。','本頁只有原生文字及表格／裝飾線條，沒有獨立圖中文字。']);
+export const hasReviewedZeroRasterVectorSourcePage=(edition,page)=>reviewed.entries.some(e=>e.edition===edition&&e.page===page);
 const proofs=new WeakSet(),sha=x=>typeof x==='string'&&/^[a-f0-9]{64}$/u.test(x);
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 // This sole typed original diagram is a different source role from plain
