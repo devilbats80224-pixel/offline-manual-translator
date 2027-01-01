@@ -76,7 +76,7 @@ export function ordinaryLocalVacantArea({area,sourceScopes,viewport,before,host,
 // Existing paragraph planner works in y-up coordinates. It measures real
 // glyph metrics once per style/size and changes line count as needed,
 // before any actual target paint happens.
-export function reflowOrdinaryLocalTarget({target,supports,width:w,height:h,sourceOriginal,clean,clearedHost,baseStyle,styles=[],nominalSize,blocked=()=>false,current,createCanvas,fontFamily,selectedAuthoredBacking=false,allowAuthoredColorVacancy=false,startY=null,minimumSize=null,includeTargetProof=false}={}){
+export function reflowOrdinaryLocalTarget({target,supports,width:w,height:h,sourceOriginal,clean,clearedHost,baseStyle,styles=[],nominalSize,blocked=()=>false,current,createCanvas,fontFamily,selectedAuthoredBacking=false,allowAuthoredColorVacancy=false,protectedVector=()=>false,startY=null,minimumSize=null,includeTargetProof=false}={}){
  try{
   if(!Number.isSafeInteger(w)||!Number.isSafeInteger(h)||w<1||h<1||!Number.isSafeInteger(w*h*4)||
     ![sourceOriginal,clean,clearedHost].every(p=>p instanceof Uint8ClampedArray&&p.length===w*h*4)||
@@ -93,7 +93,13 @@ export function reflowOrdinaryLocalTarget({target,supports,width:w,height:h,sour
   let backdrop=allowAuthoredColorVacancy&&selectedAuthoredBacking?commonSourceBackdrop(clean,clearedHost,w,h,supports,blocked):16777215;
   if([baseStyle,...styles].some(v=>typeof v?.ink==='string'&&parseInt(v.ink.slice(1),16)===backdrop))backdrop=16777215;
   const originalVacant=k=>backgroundAt(sourceOriginal,k,backdrop);
-  const targetWritable=(x,y,k)=>!blocked(x,y)&&(backgroundAt(clean,k,backdrop)&&backgroundAt(clearedHost,k,backdrop)&&(backdrop===16777215||originalVacant(k))||selectedAuthoredBacking&&owned(x,y)&&clean[k+3]===255&&clearedHost[k+3]===255&&(samePixel(clean,clearedHost,k)||samePixel(sourceOriginal,clearedHost,k)));
+  // A vector bounding box may be its authored solid fill, not an
+  // obstruction at every pixel. Only the uniquely measured same opaque
+  // backdrop is writable; actual border, underline, or foreign vector
+  // strokes keep their distinct original/clean/host colors. The source
+  // delta inside a selected SHOW is already independently authenticated.
+  const vectorWritable=(x,y,k)=>!protectedVector(x,y)||(backgroundAt(clean,k,backdrop)&&backgroundAt(clearedHost,k,backdrop)&&(originalVacant(k)||selectedAuthoredBacking&&owned(x,y)));
+  const targetWritable=(x,y,k)=>!blocked(x,y)&&vectorWritable(x,y,k)&&(backgroundAt(clean,k,backdrop)&&backgroundAt(clearedHost,k,backdrop)&&(backdrop===16777215||originalVacant(k))||selectedAuthoredBacking&&owned(x,y)&&clean[k+3]===255&&clearedHost[k+3]===255&&(samePixel(clean,clearedHost,k)||samePixel(sourceOriginal,clearedHost,k)));
   const stride=w+1,free=new Uint32Array(stride*(h+1)),originalFree=new Uint32Array(free.length);
   let sourceWritable=false;
   for(let y=0;y<h;y++){let row=0,originalRow=0;for(let x=0;x<w;x++){

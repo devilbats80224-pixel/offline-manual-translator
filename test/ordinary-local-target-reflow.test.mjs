@@ -71,3 +71,17 @@ test('current authored yellow warning uses its actual contiguous clear field out
  const ext=ordinaryLocalVacantArea({area,sourceScopes:scope,viewport,before,host:currentHost,nominalSize:23,allowAuthoredColorVacancy:true,foreign:[[487,0,500,h]]});
  assert.ok(ext[2]>area[2]&&ext[2]<=487);assert.ok(ext[1]<area[1]&&ext[1]>=h-68);
 });
+
+test('Fo25 whole yellow note uses exact authored fill vacancy while preserving red border and unrelated blue underlines',async()=>{
+ // Actual independently captured Fo25p7 yellow interior is 342×126,
+ // with three grouped native source lines and authored blue/black roles.
+ const w=350,h=134,yellow=[255,255,0,255],red=[255,0,0,255],blue=[0,112,192,255],supports=[[24,10,327,33],[56,40,303,66],[34,70,323,98]],target='高纖無塵布（MiraWIPES®）與超細纖維無塵清潔棉棒（MiraSWABS®）是關鍵步驟，可減少缺陷並改善機台復機。',original=blank(w,h),clean=blank(w,h),host=blank(w,h);
+ for(let y=4;y<h-4;y++)for(let x=4;x<w-4;x++)for(const a of [original,clean,host])a.set(yellow,(y*w+x)*4);
+ for(let y=1;y<h-1;y++)for(let x=1;x<w-1;x++)if(x<4||y<4||x>=w-4||y>=h-4)for(const a of [original,clean,host])a.set(red,(y*w+x)*4);
+ for(const q of supports)for(let y=q[1]+3;y<q[3]-2;y++)for(let x=q[0]+2;x<q[2]-2;x++)if((x+y)%11===0)original.set([0,0,0,255],(y*w+x)*4);
+ const mark=(x,y)=>x>=35&&x<322&&[67,100].includes(y);for(let y=0;y<h;y++)for(let x=0;x<w;x++)if(mark(x,y))for(const a of [original,clean,host])a.set(blue,(y*w+x)*4);
+ const vector=(x,y)=>x>=1&&x<w-1&&y>=1&&y<h-1,blocked=(x,y)=>x<4||x>=w-4||y<4||y>=h-4,at=target.indexOf('可減少'),args={target,supports,width:w,height:h,sourceOriginal:original,clean,clearedHost:host,baseStyle:{...style,bold:true},styles:[{...style,start:at,end:target.length,ink:'#0070c0',bold:true}],nominalSize:19,selectedAuthoredBacking:true,allowAuthoredColorVacancy:true,protectedVector:vector,blocked,current:()=>true,createCanvas,fontFamily:'"Noto Sans CJK TC",sans-serif'};
+ const old=reflowOrdinaryLocalTarget({...args,allowAuthoredColorVacancy:false,blocked:(x,y)=>blocked(x,y)||vector(x,y)});assert.equal(old,null);
+ const got=reflowOrdinaryLocalTarget(args);assert.ok(got);assert.equal(got.lines.join(''),target);for(let y=0;y<h;y++)for(let x=0;x<w;x++)if(mark(x,y)||blocked(x,y)){const k=(y*w+x)*4;assert.deepEqual(got.pixels.subarray(k,k+4),host.subarray(k,k+4));}
+ const code=await (await import('node:fs/promises')).readFile(new URL('../src/ordinary-recovered-group-preview.mjs',import.meta.url),'utf8');assert.match(code,/ordinaryLocalVacantArea\(\{[^\n]+allowAuthoredColorVacancy:true/u);assert.match(code,/selectedAuthoredBacking:true,allowAuthoredColorVacancy:true,protectedVector/u);
+});

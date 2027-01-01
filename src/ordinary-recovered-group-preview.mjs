@@ -48,7 +48,7 @@ async function prepareMeasuredWholeGroup({doc,section,ordinal,body,ordinals,targ
   let crop=minimal;
   // A whole proved logical owner may reflow into genuinely vacant paper;
   // independent printed-role rows retain their separate source anchors.
-  if(!proof.distinctTargetLines){const area=ordinaryLocalVacantArea({area:toPDF(minimal),sourceScopes:scopes,viewport,before,host,foreign:protectedScopes,nominalSize:Math.min(...proof.rows.map(r=>r.h))});if(area&&links.disjoint([area]))crop=project(area);}
+  if(!proof.distinctTargetLines){const area=ordinaryLocalVacantArea({area:toPDF(minimal),sourceScopes:scopes,viewport,before,host,foreign:protectedScopes,nominalSize:Math.min(...proof.rows.map(r=>r.h)),allowAuthoredColorVacancy:true});if(area&&links.disjoint([area]))crop=project(area);}
   const [L,T,R,B]=crop,w=R-L,h=B-T;
   if(L<0||T<0||R>before.width||B>before.height||!Number.isSafeInteger(w*h*4)||!links.disjoint(scopes)||rasters.some(r=>overlap(project(r),crop)))return hold('crop');
   const original=before.getContext('2d').getImageData(L,T,w,h),prior=host.getImageData(L,T,w,h),base=new Uint8ClampedArray(prior.data);
@@ -106,8 +106,7 @@ async function prepareMeasuredWholeGroup({doc,section,ordinal,body,ordinals,targ
    const pixelSame=(a,b,k)=>a[k]===b[k]&&a[k+1]===b[k+1]&&a[k+2]===b[k+2]&&a[k+3]===b[k+3];
    const targetBlocked=(x,y)=>{
     const px=L+x,py=T+y,k=(y*w+x)*4;
-    return blocked(px,py)||vector.some(q=>contains(q,px,py))&&!white(base,k)||
-      !pixelSame(prior.data,original.data,k);
+    return blocked(px,py)||!pixelSame(prior.data,original.data,k);
    };
    // The already reconciled source delta is the only permitted changed
    // backing. Keep unrelated original/host ink and all graphic/link
@@ -117,7 +116,7 @@ async function prepareMeasuredWholeGroup({doc,section,ordinal,body,ordinals,targ
    for(let k=0;k<base.length;k+=4)if(!pixelSame(base,prior.data,k))exactClean.set(base.subarray(k,k+4),k);
    const natural=reflowOrdinaryLocalTarget({target:proof.target,supports:localScopes,width:w,height:h,sourceOriginal:original.data,
     clean:exactClean,clearedHost:base,baseStyle:proof.stylePlan.baseStyle,styles:proof.stylePlan.styles,
-    nominalSize:Math.min(...proof.rows.map(r=>r.h))*viewport.scale,selectedAuthoredBacking:true,
+    nominalSize:Math.min(...proof.rows.map(r=>r.h))*viewport.scale,selectedAuthoredBacking:true,allowAuthoredColorVacancy:true,protectedVector:(x,y)=>vector.some(q=>contains(q,L+x,T+y)),
     blocked:targetBlocked,current:live,createCanvas:(W,H)=>{if(W!==w||H!==h)throw Error('canvas size');return make();},
     fontFamily:font,includeTargetProof:true});
    if(!natural?.targetProof||natural.lines.join('')!==proof.target||!live())return hold('natural-fit');
@@ -158,7 +157,7 @@ async function prepareMeasuredWholeGroup({doc,section,ordinal,body,ordinals,targ
    const vector=native.filter(r=>r.kind==='vector').map(r=>project(r.scope));
    const exactClean=new Uint8ClampedArray(original.data);
    for(let k=0;k<base.length;k+=4)if(!eq(base.subarray(k,k+4),prior.data.subarray(k,k+4)))exactClean.set(base.subarray(k,k+4),k);
-   const natural=reflowOrdinaryLocalTarget({target:proof.target,supports:localScopes,width:w,height:h,sourceOriginal:original.data,clean:exactClean,clearedHost:base,baseStyle:proof.stylePlan.baseStyle,styles:proof.stylePlan.styles,nominalSize:Math.min(...proof.rows.map(r=>r.h))*viewport.scale,selectedAuthoredBacking:true,blocked:(x,y)=>{const px=L+x,py=T+y,k=(y*w+x)*4;return blocked(px,py)||vector.some(q=>contains(q,px,py))&&!white(base,k)||!eq(prior.data.subarray(k,k+4),original.data.subarray(k,k+4));},current:live,createCanvas:(W,H)=>{if(W!==w||H!==h)throw Error('canvas size');return make();},fontFamily:font,includeTargetProof:true});
+   const natural=reflowOrdinaryLocalTarget({target:proof.target,supports:localScopes,width:w,height:h,sourceOriginal:original.data,clean:exactClean,clearedHost:base,baseStyle:proof.stylePlan.baseStyle,styles:proof.stylePlan.styles,nominalSize:Math.min(...proof.rows.map(r=>r.h))*viewport.scale,selectedAuthoredBacking:true,allowAuthoredColorVacancy:true,protectedVector:(x,y)=>vector.some(q=>contains(q,L+x,T+y)),blocked:(x,y)=>{const px=L+x,py=T+y,k=(y*w+x)*4;return blocked(px,py)||!eq(prior.data.subarray(k,k+4),original.data.subarray(k,k+4));},current:live,createCanvas:(W,H)=>{if(W!==w||H!==h)throw Error('canvas size');return make();},fontFamily:font,includeTargetProof:true});
    if(!natural?.targetProof||natural.lines.join('')!==proof.target)return hold('natural-fit');
    naturalTarget=natural;
    const p=natural.targetProof.plan,scale=viewport.scale;
