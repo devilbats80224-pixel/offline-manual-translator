@@ -79,6 +79,19 @@ export function currentAtomicOrdinaryRemainder({displayPage,displayRows,atomicSt
 }
 // Only live complete source groups disjoint from the actual protected atomic
 // owner can be offered. Existing placement of ANY member refuses the group.
+// Same exact local whole-source route for ordinary foreground and background
+// preview. Closed stage names are useful when a prepared semantic group was
+// not offered to the physical source renderer. Never expose source content.
+export function ordinarySupplementRoute({ordinary,atomic,displayRows,direct,save,base,exactOwner,generic,scoped,sourceLease,section,region,rotation,edition,cover}={}){
+ try{
+  if(!Array.isArray(cover?.supplementalGroups)||!cover.supplementalGroups.length)return 'absent';
+  if(!cover.current())return 'cover-held';
+  if(!direct||save||base||exactOwner||generic)return 'surface-held';
+  if(!(ordinary&&displayRows===0||atomic)||scoped!==0)return 'competing-held';
+  if(!sourceLease||!region||rotation!==0||!edition||typeof section!=='object')return 'source-session-held';
+  return 'current';
+ }catch{return 'cover-held';}
+}
 export function ordinarySupplementOffer(reading,{section,placements,atomicRemainder=null}={}){
  try{return reading?.current()===true&&Array.isArray(reading.ordinals)&&reading.ordinals.length>0&&reading.ordinals.every(i=>Number.isSafeInteger(i)&&section.units[i]&&!placements.some(p=>p.rowId===i||p.memberOrdinals?.includes(i)))&&(!atomicRemainder||atomicRemainder.current()===true&&reading.requiredWholeReading===true&&reading.ordinals.every(i=>!atomicRemainder.owns(section.units[i])));}catch{return false;}
 }

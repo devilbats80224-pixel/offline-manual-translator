@@ -83,7 +83,7 @@ function currentLocalCompleteSupplementGroups({doc,section,body,terms,current,bl
    let valid=true;
    const live=()=>{try{return valid=valid&&current()===true&&status.current(ids)&&local.current()&&(!degree||degree.current())&&doc.sections[section.p-1]===section&&doc.fileDigest===g.edition&&termSnapshot(terms)===stamp&&!sourceHasUserKey(whole,terms)&&ids.every((n,i)=>section.units[n]===units[i]&&!blocked(units[i])&&body.lines[n]===sources[i]&&same([body.result[n],status.at(n),units[i].tr],values[i])&&receipts[i].current());}catch{return valid=false;}};
    if(!live())continue;
-   const out=Object.freeze({ordinals:ids,source:whole,target,current:live,localVisualOnly:true,requiredWholeReading:g.requiredWholeReading===true});localAuthority.set(out,Object.freeze({memberships:receipts,owners,layout:g.layout,targetLines:local.targetLines,approvedSeparateTargets:readApprovedWholeCorrectionSeparateTargets(g),section,sourceLiteralWitness:g.sourceLiteralWitness??null,qaSource:degree?.qaSource,current:live}));groups.push(out);
+   const out=Object.freeze({ordinals:ids,source:whole,target,current:live,localVisualOnly:true,requiredWholeReading:g.requiredWholeReading===true});localAuthority.set(out,Object.freeze({candidate:g,body,terms,memberships:receipts,owners,layout:g.layout,targetLines:local.targetLines,approvedSeparateTargets:readApprovedWholeCorrectionSeparateTargets(g),section,sourceLiteralWitness:g.sourceLiteralWitness??null,qaSource:degree?.qaSource,current:live}));groups.push(out);
   }
   return Object.freeze(groups);
  }catch{return [];}
@@ -284,7 +284,7 @@ export function bindOrdinaryAuthoredBackdropSegments({edition,page,members,sourc
   return at===rows.length?Object.freeze(result):false;
  }catch{return false;}
 }
-export async function prepareOrdinaryCompleteSupplementSource({doc,section,body,ordinals,target,terms=null,source,edition,sourceSession,OPS,current}={}){
+export async function prepareOrdinaryCompleteSupplementSource({doc,section,body,ordinals,target,terms=null,source,edition,sourceSession,OPS,current,preparedReading=null}={}){
  try{
   if(typeof current!=='function'||current()!==true||typeof target!=='string'||!target||doc?.fileDigest!==edition||doc.sections?.[section?.p-1]!==section||
    !Array.isArray(ordinals)||ordinals.length<1||ordinals.length>6||ordinals.some((n,i)=>!Number.isSafeInteger(n)||n<0||i&&n!==ordinals[i-1]+1)||!body||!Array.isArray(body.lines)||!Array.isArray(body.result))return null;
@@ -303,8 +303,19 @@ export async function prepareOrdinaryCompleteSupplementSource({doc,section,body,
    exactTarget=()=>target===projectRequiredTerminology(whole,expected(),terms);
   }else{
    if(group.length!==0)return null;
-   const choices=currentLocalCompleteSupplementGroups({doc,section,body,terms,current,installedGroups:allInstalled}).filter(g=>same(g.ordinals,members)&&g.source===whole&&g.target===target&&g.current());
-   if(choices.length!==1)return null;local=choices[0];localProof=localAuthority.get(local);
+   // Reuse the very same private current source/owner receipt selected by
+   // the cover. A second catalogue walk must not substitute another group
+   // or reconstruct the exact source from individually held fragments.
+   // The independently read current raw operators and physical source below
+   // remain mandatory. An unissued, stale or unrelated claim is refused.
+   if(preparedReading!==null){
+    const proof=localAuthority.get(preparedReading);
+    if(!proof||proof.section!==section||proof.body!==body||proof.terms!==terms||!proof.current()||!preparedReading.current()||!same(preparedReading.ordinals,members)||preparedReading.source!==whole||preparedReading.target!==target||overlappingInstalled(proof.candidate,allInstalled))return null;
+    local=preparedReading;localProof=proof;
+   }else{
+    const choices=currentLocalCompleteSupplementGroups({doc,section,body,terms,current,installedGroups:allInstalled}).filter(g=>same(g.ordinals,members)&&g.source===whole&&g.target===target&&g.current());
+    if(choices.length!==1)return null;local=choices[0];localProof=localAuthority.get(local);
+   }
    if(!localProof?.current())return null;exactTarget=()=>local.current()&&target===local.target;
   }
   if(!exactTarget()||committed&&!committed.current())return null;

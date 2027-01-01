@@ -29,12 +29,12 @@ const white=(a,k)=>a[k]===255&&a[k+1]===255&&a[k+2]===255&&a[k+3]===255;
 const font='"PingFang TC","Microsoft JhengHei","Noto Sans CJK TC",sans-serif';
 export async function prepareOrdinaryRecoveredGroupPreview(args={}){return prepareMeasuredWholeGroup(args,false);}
 export async function prepareOrdinaryCompleteSupplementPreview(args={}){return prepareMeasuredWholeGroup(args,true);}
-async function prepareMeasuredWholeGroup({doc,section,ordinal,body,ordinals,target,terms,source,edition,sourceSession,OPS,viewport,before,host,protectedBoxes=[],createCanvas,current,onStage}={},supplement=false){
+async function prepareMeasuredWholeGroup({doc,section,ordinal,body,ordinals,target,terms,preparedReading=null,source,edition,sourceSession,OPS,viewport,before,host,protectedBoxes=[],createCanvas,current,onStage}={},supplement=false){
  const made=[],note=x=>{try{onStage?.((supplement?'complete-supplement-':'recovered-group-')+x);}catch{}},hold=x=>{note(x+'-held');return null;};
  try{
-  if(typeof current!=='function'||current()!==true||!host?.canvas||host.canvas===before||before.width!==host.canvas.width||before.height!==host.canvas.height||!Array.isArray(protectedBoxes)||protectedBoxes.some(q=>!rect(q))||!scopedCjkGlyphCoverage(createCanvas))return null;
+  if(typeof current!=='function'||current()!==true||!host?.canvas||host.canvas===before||before.width!==host.canvas.width||before.height!==host.canvas.height||!Array.isArray(protectedBoxes)||protectedBoxes.some(q=>!rect(q))||!scopedCjkGlyphCoverage(createCanvas))return hold('input');
   ordinarySourceStage('whole-source-enter');
-  const protect=protectedBoxes.map(q=>q.slice()),proof=supplement?await prepareOrdinaryCompleteSupplementSource({doc,section,body,ordinals,target,terms,source,edition,sourceSession,OPS,current}):await prepareOrdinaryRecoveredGroupSource({doc,section,ordinal,source,edition,sourceSession,OPS,current});
+  const protect=protectedBoxes.map(q=>q.slice()),proof=supplement?await prepareOrdinaryCompleteSupplementSource({doc,section,body,ordinals,target,terms,preparedReading,source,edition,sourceSession,OPS,current}):await prepareOrdinaryRecoveredGroupSource({doc,section,ordinal,source,edition,sourceSession,OPS,current});
   ordinarySourceStage('whole-source-end');
   if(!proof?.current()||(supplement?readOrdinaryCompleteSupplementSource(proof.token):readOrdinaryRecoveredGroupSource(proof.token))!==proof)return hold('source');
   const units=proof.members.map(n=>section.units[n]),targets=supplement?[proof.target]:proof.memberTargets,sources=units.map(u=>u.orig),readingSources=supplement?[proof.qaSource??proof.source]:sources,originalTranslations=units.map(u=>u.tr);

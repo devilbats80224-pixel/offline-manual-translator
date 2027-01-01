@@ -17,3 +17,20 @@ test('whole supplemental group is offered only for current, unplaced, disjoint m
  assert.ok(ordinarySupplementOffer(reading,args));assert.equal(ordinarySupplementOffer({...reading,ordinals:[4,7]},args),false);assert.equal(ordinarySupplementOffer({...reading,requiredWholeReading:false},args),false);assert.equal(ordinarySupplementOffer(reading,{...args,placements:[{rowId:6,memberOrdinals:[6,8]}]}),false);
  readingCurrent=false;assert.equal(ordinarySupplementOffer(reading,args),false);readingCurrent=true;live=false;assert.equal(ordinarySupplementOffer(reading,args),false);
 });
+test('prepared whole-source route prioritizes normal foreground as well as background, refusing incompatible owner and missing actual source lease',async()=>{
+ const {ordinarySupplementRoute,ordinarySupplementOffer}=await import('../src/ordinary-exact-recovered-visual.mjs');
+ const section={p:5,units:Array.from({length:17},()=>({}))},reading={ordinals:[14,15],requiredWholeReading:true,current:()=>true},cover={supplementalGroups:[reading],current:()=>true};
+ const input={ordinary:true,atomic:false,displayRows:0,direct:true,save:false,base:false,scoped:0,sourceLease:{},section,region:{},rotation:0,edition:'known',cover};
+ assert.equal(ordinarySupplementRoute(input),'current');assert.ok(ordinarySupplementOffer(reading,{section,placements:[]}));
+ assert.equal(ordinarySupplementRoute({...input,sourceLease:null}),'source-session-held');assert.equal(ordinarySupplementRoute({...input,displayRows:1}),'competing-held');assert.equal(ordinarySupplementRoute({...input,scoped:1}),'competing-held');assert.equal(ordinarySupplementRoute({...input,save:true}),'surface-held');
+ assert.equal(ordinarySupplementRoute({...input,cover:{...cover,current:()=>false}}),'cover-held');assert.equal(ordinarySupplementOffer(reading,{section,placements:[{rowId:14}]}),false);
+ const {ordinaryVisualStageEvidence,appendOrdinaryVisualStageEvidence}=await import('../src/ordinary-visual-completion.mjs'),stages=[];
+ for(const stage of ['complete-supplement-route-current','complete-supplement-owner-held','complete-supplement-attempted','complete-supplement-input-held','complete-supplement-committed'])appendOrdinaryVisualStageEvidence(stages,ordinaryVisualStageEvidence({stage,privateText:'ignored'},1));
+ for(let i=0;i<75;i++)appendOrdinaryVisualStageEvidence(stages,ordinaryVisualStageEvidence({stage:'ordinary-owner-'+i+'-attempted'},i));
+ assert.equal(stages.filter(x=>x.stage.startsWith('complete-supplement')).length,5);assert.ok(stages.every(x=>Object.keys(x).join()=== 'stage,elapsedMs'));
+});
+test('an unissued prepared source claim cannot open the native render path even if its source and target strings appear exact',async()=>{
+ const {prepareOrdinaryCompleteSupplementSource}=await import('../src/ordinary-complete-supplement-source.mjs');
+ const section={p:1,units:[{orig:'first',text:'first',tr:null},{orig:'second',text:'second',tr:null}]},edition='a'.repeat(64),doc={fileDigest:edition,sections:[section]},body={lines:['first','second'],result:['first','second'],unresolved:[true,true]},terms=new Map(),current=()=>true,preparedReading={current,source:'first second',target:'完整中文',ordinals:[0,1]};
+ assert.equal(await prepareOrdinaryCompleteSupplementSource({doc,section,body,terms,current,ordinals:[0,1],target:preparedReading.target,edition,preparedReading,sourceSession:{}}),null);
+});
