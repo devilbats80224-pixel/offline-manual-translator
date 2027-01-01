@@ -7,6 +7,7 @@ import {createOrdinaryExactPublicFigureReadiness,retireCurrentWorkspaceArchiveIm
 import {readRetrospectiveReviewedPhotoDisposition,correctReviewedCameraLiteralReading,reconcileReviewedNativeContamination} from './retrospective-photo-reading.mjs';
 import {readReviewedZeroRasterVectorDisposition,clearReviewedZeroRasterVectorImageReview} from './current-zero-raster-vector-reading.mjs';
 import {captureOrdinarySupplementVisualBody,currentOrdinaryCompleteSupplementGroups} from './ordinary-complete-supplement-source.mjs';
+import {prepareApprovedWholeNativeCorrectionMembers} from './ordinary-reviewed-retained-group.mjs';
 import {resolveRetainedMissingBodyDraft,resolveRetainedKnownBodyReading} from './retained-missing-body-reading.mjs';
 import {captureNativeItemOwnershipRowsForDocument,captureNativeOwnedOrdinaryLineMemberships} from './native-item-ownership.mjs';
 import {captureOrdinaryArchiveBody,captureOrdinaryVisualReadingBody} from './ordinary-archive-body.mjs';
@@ -6204,6 +6205,12 @@ async function translateJobs(selection=jobs,{focusPage=0,bodyFigurePrefetch=null
         const acceptedBodyReadings=!syntheticPublic&&alternatePageContext?prepareAcceptedNativeBodyPage({doc:coverageDoc,section:s,terms,context:renderContext,
          current:batchCurrent,blocked:(u,accepted)=>batchOverridden(u)||batchReadings.has(u)||publicSeedReadings.has(u)||bundledBackfillReadings.has(u)||builtIn.has(u)||reviewedMemory.actions.has(u)||publicTechnicalPhraseReading(publicTechnical,u)||privateRows?.get(u)!=null||
            (()=>{const canonical=readApprovedDomainRelation(u.text,renderContext.nativePageLines,renderContext);return canonical!==null&&canonical!==accepted?.translation;})()}):new Map();
+        // A reviewed whole correction supersedes stale individual legacy
+        // fragments before they reach a provider, without granting fragment
+        // learning authority or overriding genuine user/current source roles.
+        const approvedWholeCorrectionMembers=!syntheticPublic&&alternatePageContext?prepareApprovedWholeNativeCorrectionMembers({doc:coverageDoc,section:s,terms,current:batchCurrent,
+         blocked:(u,whole)=>batchOwnerOverridden(u)||sourceConflictFor(u.text,catalog,terms)||sourceConflictFor(whole,catalog,terms)||reviewedMemoryOverridePresent(privateEntriesFor(j),scope,exactScope,whole)||findScopedCorrection(correctionSnapshot,scope,whole)!==null||findScopedCorrection(correctionSnapshot,exactScope,whole)!==null}):new Map();
+        for(const [unit,reading] of approvedWholeCorrectionMembers)acceptedBodyReadings.set(unit,reading);
         // Current rotated complete source groups are authenticated by the
         // same raw operator transcript, not by concatenating extractor noise.
         const freshRotatedGroups=!syntheticPublic&&alternatePageContext?readFreshRotatedRetainedSource(coverageDoc,s):[];

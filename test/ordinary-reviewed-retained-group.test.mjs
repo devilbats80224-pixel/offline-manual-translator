@@ -84,3 +84,17 @@ test('actual split final warning, caption and procedure lines remain one complet
  body.result[ids.at(-1)]='使用者已改寫';assert.equal(g.current(),false);assert.equal(find(),undefined);
  }
 });
+
+test('exact approved KLA whole cursor sentence and Fo32 caption remain current despite unrelated learned source row',()=>{
+ for(const [id,page,ids,changed] of [['kla-arizona-p15',5,[17,18],null],['kla-tencor-utah',4,[17,18],null],['foamtec-32',4,[14,15],[17,'Diamond ScrubPAD & UltraSOLV® Sponge ONLY products used for scrub portion of PM. Note time: 10:06']]]){
+  const p=packs.find(x=>x.id===id),r=p.body[page-1],body={label:r.label,lines:r.lines.slice(),result:r.result.slice(),review:false,caution:false};
+  if(changed){body.lines[changed[0]]=changed[1];body.result[changed[0]]='PM 刷洗階段僅使用鑽石研磨墊（Diamond ScrubPAD）與 UltraSOLV® 無塵清潔海綿。請注意所需時間：10:06';}
+  const section={p:page,units:body.lines.map(orig=>({orig,text:orig}))},doc={fileDigest:p.rawSHA,sections:Array.from({length:p.pages},(_,i)=>i+1===page?section:{p:i+1})},terms=parseGlossary(glossarySeed),args={doc,section,body,terms,current:()=>true};
+  const g=readOrdinaryReviewedRetainedGroupClaims(args).find(g=>g.ordinals.join()===ids.join());assert.ok(g?.current(),id);
+  if(id.startsWith('kla-'))assert.equal(g.targetLines.join(''),'7.2.5 進行平均量測時，可將每條游標線拆分為兩條，分別量測每組兩條游標線之間的平均高度。');
+  else assert.match(g.targetLines.join(''),/圖 5：.*UltraSOLV® 無塵清潔海綿/u);
+  assert.equal(g.requiredWholeReading,true);
+  const neighbor=ids.at(-1)+1;body.lines[neighbor]+=' wrong';section.units[neighbor].orig=section.units[neighbor].text=body.lines[neighbor];
+  assert.equal(g.current(),false);assert.equal(readOrdinaryReviewedRetainedGroupClaims(args).some(q=>q.ordinals.join()===ids.join()),false);
+ }
+});
