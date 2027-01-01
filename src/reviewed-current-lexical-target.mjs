@@ -1,3 +1,4 @@
+import currentContextSuccessors from './reviewed-current-context-successors.json'with{type:'json'};
 // A finite current lexical successor of an immutable historical source-review
 // record. A current approved reading still requires the exact original page,
 // occurrence, source/geometry/anchor hashes and the current deterministic
@@ -19,7 +20,8 @@ const printedGrades=new Map([
  ['53dd59d8f6b0a08b632e0679df5fa597c62ac83879db2a37330ac6b2331790b1','6b816053428384dfc130f4f3874a2328e6541c16dc7815f5c3bfbdf8571d994c'],
  ['02ab9a3a449367e0ccc3521688a780a7d8ae80a9bfd3520f7387cf12220f9f93','29d5de494321db76fa4d1b4dfb8c65d0cfc51d481644d50095cda4f26fabd558']
 ]);
-export function currentReviewedLexicalTargetSHA(record){try{const k=J(record);return equipment.get(k)??printedGrades.get(k)??(k===fo27?fo27Current:null);}catch{return null;}}
+const contextualSuccessors=new Map(currentContextSuccessors.map(r=>[r.recordSHA,Object.freeze(r)]));
+export function currentReviewedLexicalTargetSHA(record){try{const k=J(record);return equipment.get(k)??printedGrades.get(k)??contextualSuccessors.get(k)?.targetSHA??(k===fo27?fo27Current:null);}catch{return null;}}
 const norm=x=>x.normalize('NFC').replace(/\s+/gu,' ').trim();
 function rawNativeItems(raw,view){return raw.filter(i=>typeof i.str==='string'&&i.str.trim()).map(i=>{const x=i.transform[4],y=i.transform[5],w=i.width,h=i.height,points=[[x,y],[x+w,y],[x,y+h],[x+w,y+h]].map(([a,b])=>view.convertToViewportPoint(a,b));return {text:i.str,x,y,w,h,pixelBox:[Math.min(...points.map(q=>q[0])),Math.min(...points.map(q=>q[1])),Math.max(...points.map(q=>q[0])),Math.max(...points.map(q=>q[1]))],upright:Math.abs(i.transform[1])<.02&&Math.abs(i.transform[2])<.02&&i.transform[0]>0&&i.transform[3]>0};});}
 function exactAnchor(items,source){
@@ -39,7 +41,9 @@ export async function proveCurrentReviewedLexicalTarget(record,doc,unit,reading,
   const relevant=k=>typeof k==='string'&&source.toLowerCase().includes(k.toLowerCase());
   const policy=()=>{const keys=terms.userKeys;if(keys!==undefined&&(!(keys instanceof Set)||[...keys].some(relevant)))return null;return J([...terms].filter(([k])=>relevant(k)));};
   const stamp=policy();if(!stamp)return null;
-  const target=J(record)===fo27?projectRequiredTerminology(source,reading,terms):reading;if(H(target)!==targetSHA)return null;
+  const candidate=contextualSuccessors.get(J(record));
+  if(candidate&&(H(reading)!==candidate.priorTargetSHA||candidate.sourceSHA!==record.sourceSHA||candidate.priorTargetSHA!==record.targetSHA||H(candidate.target)!==candidate.targetSHA))return null;
+  const target=candidate?.target??(J(record)===fo27?projectRequiredTerminology(source,reading,terms):reading);if(H(target)!==targetSHA)return null;
   const raw=captureCurrentScopedNativeRaw(doc,record.page,[record.ordinal-1]),view=section.view,scaled=view.clone({scale:2});if(!raw?.current()||J([view.viewBox,view.rotation])!==record.sourceGeometrySHA||scaled.scale!==2)return null;
   const items=rawNativeItems(raw.items,scaled),rawJSON=JSON.stringify(items);if(rawJSON.length>1_000_000)return null;const bytes=new TextEncoder().encode(rawJSON);if(bytes.length>4_000_000)return null;const nativeSHA=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),v=>v.toString(16).padStart(2,'0')).join('');if(nativeSHA!==record.sourceNativeSHA||exactAnchor(items,source)!==record.nativeAnchorSHA||!raw.current())return null;
   let valid=true;

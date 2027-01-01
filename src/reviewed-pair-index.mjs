@@ -1,3 +1,4 @@
+import {currentReviewedLexicalTargetSHA} from './reviewed-current-lexical-target.mjs';
 import {proveCurrentClosedLabelAlias} from './reviewed-current-closed-label-alias.mjs';
 // Exact-context translation associations. The bundled/reviewer provenance
 // adapter is intentionally separate from the index: typed QA observations,
@@ -299,7 +300,7 @@ export async function lookupReviewedPairs(index,document,units,{verifyRelation,t
    }
    if(!sourceSafe(entry.source,target,disposition==='approved-complete'?{...selected,state:disposition}:selected)){note(entry,'reproof-held');continue;}let targetSHA=await hash(target);if(!requestCurrent()||!d.live())return null;
    let successor=null;
-   if(targetSHA!==selected.targetSHA){
+   if(targetSHA!==selected.targetSHA||selectedAlias&&currentReviewedLexicalTargetSHA(selected)&&currentReviewedLexicalTargetSHA(selected)!==targetSHA){
     if(disposition!==selected.state||typeof ix.verifyCurrentLexicalTarget!=='function'){note(entry,'reproof-held');continue;}
     // This separately verified successor is scoped to the exact original
     // occurrence; the historical target/evidence is not rewritten.
