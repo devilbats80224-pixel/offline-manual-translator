@@ -1,3 +1,4 @@
+import {fo13ExteriorStroke942SHA,fo13ExteriorStroke942Scope} from '../src/fo13-source-stroke-inventory.mjs';
 import {verifyFo13Page5CurrentOwnerCrops} from './fo13-live-owner-source-crop.mjs';
 import {fo13Page4CurrentOwnerFilter,prepareFo13Page4CurrentOwnerClean} from '../src/fo13-current-owner-clean.mjs';
 import {rasterBounds,hitsRaster} from '../src/pdf-image-bounds.mjs';
@@ -214,6 +215,8 @@ export async function verifyFo13NativeOmission({source,open,OPS}){
  assert.ok(painted,'exact Fo13 page5 native paint: '+phases.join(' / '));
  assert.equal(phases.at(-1),'pixel-proof');assert.equal(H(painted.bytes),painted.binding.sha);
  const graph=await fo13ExteriorRetainedGraph({source,clean:hostClean,candidate:painted.bytes,current:()=>true});assert.ok(graph?.current(),'exact source stroke remains unchanged in actual candidate graph');
+ assert.ok(admitted.retainedStrokes.some(r=>r.index===942&&r.pathSHA===fo13ExteriorStroke942SHA&&JSON.stringify(r.scope)===JSON.stringify(fo13ExteriorStroke942Scope)));
+ assert.ok(graph.strokes.some(r=>JSON.stringify(r)===JSON.stringify(fo13ExteriorStroke942Scope)));assert.ok(graph.strokes.length>=2);
  for(const invalid of [{current:()=>false},{clean:{...hostClean}},{candidate:result.bytes},{source:new Uint8Array(14)}])assert.equal(await fo13ExteriorRetainedGraph({source,clean:hostClean,candidate:painted.bytes,current:()=>true,...invalid}),null);
  for(const streamIndex of [1,3]){
   const changed=await PDFDocument.load(painted.bytes,{updateMetadata:false,throwOnInvalidObject:true}),refs=changed.getPage(4).node.get(PDFName.of('Contents'));

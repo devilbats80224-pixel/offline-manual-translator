@@ -144,3 +144,17 @@ test('live original source custody is captured only from the exact current mount
  for(const p of [{page:5},{fallback:true},{hostLiveOwnerClean:false},{host:'direct-witness-foreign-exterior'}]){dataset.fo13Proof=JSON.stringify({...proof,...p});assert.equal((await get()).sourceCurrent,false);}
  dataset.fo13Proof=JSON.stringify(proof);dataset.page='5';assert.equal((await get()).sourceCurrent,false);
 });
+
+
+test('two independently identified native stroke envelopes retain original exterior only, unknown stroke/clip/owner pixels still refuse',async()=>{
+ const {nativeSourceStrokeEnvelopes,fo13CurrentNativeStrokeInventory}=await import('../src/fo13-source-stroke-inventory.mjs');
+ const OPS={save:1,restore:2,transform:3,setLineWidth:4,constructPath:5,stroke:6,fill:7,endPath:8},list={fnArray:[OPS.setLineWidth,OPS.constructPath,OPS.constructPath,OPS.save,OPS.transform,OPS.constructPath,OPS.constructPath,OPS.restore,OPS.setLineWidth,OPS.constructPath],argsArray:[[1],[OPS.stroke,[],[15.5,2.5,19.5,7.5]],[OPS.endPath,[],[0,0,39,39]],[],[1,0,0,1,10,0],[OPS.stroke,[],[20.5,2.5,24.5,7.5]],[OPS.fill,[],[1,1,2,2]],[],[0],[OPS.stroke,[],[5,5,6,6]]]};
+ const records=nativeSourceStrokeEnvelopes(list,OPS);assert.deepEqual(records.map(r=>[r.index,r.scope]),[[1,[15,2,20,8]],[5,[30,2,35,8]]]);assert.equal(fo13CurrentNativeStrokeInventory({edition:'0'.repeat(64),list,OPS}),null);
+ const width=40,height=40,scopes=[[1,12,13,22],[1,24,13,34]],rasters=Array.from({length:7},(_,i)=>i===5?[1,25,3,28]:[22,i*3,24,i*3+2]),make=()=>new Uint8ClampedArray(width*height*4).fill(255),original=make(),clean=make(),candidate=make(),put=(a,x,y,v=0)=>a[(y*width+x)*4]=v;
+ for(const y of [13,25])for(let k=0;k<5;k++)for(let j=0;j<5;j++){put(original,1+j,y+k);put(candidate,7+j,y+k);}
+ put(original,16,3,80);put(clean,16,3,80);put(candidate,16,3,79);put(original,31,3,80);put(clean,31,3,80);put(candidate,31,3,81);
+ const input={original,clean,candidate,width,height,scopes,rasters};assert.equal(projectFo13HostOwnerOnlyFrames({...input,stroke:records[0].scope}),null);
+ const multi=projectFo13HostOwnerOnlyFrames({...input,strokes:records.map(r=>r.scope)});assert.ok(multi);assert.equal(multi.exteriorRestored,2);for(const x of [16,31])assert.equal(multi.target[(3*width+x)*4],80);
+ assert.ok(ownedOmissionRasterProof({original,clean:multi.clean,final:multi.target,width,height,scopes,rasters}));
+ put(candidate,27,3,0);assert.equal(projectFo13HostOwnerOnlyFrames({...input,strokes:records.map(r=>r.scope)}),null);put(candidate,27,3,255);put(candidate,1,25,0);assert.equal(projectFo13HostOwnerOnlyFrames({...input,strokes:records.map(r=>r.scope)}),null);
+});

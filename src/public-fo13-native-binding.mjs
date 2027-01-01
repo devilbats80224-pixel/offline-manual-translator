@@ -291,7 +291,7 @@ export function publicFo13Diagnostic(value){
    }
    for(const [counts,first] of [['hostDefaultExterior','hostDefaultExteriorFirst'],['hostMatchedExterior','hostMatchedExteriorFirst']])if(out[counts]?.distant>0){const point=readFo13ExteriorSourcePoint(own(value,first));if(point)out[first]=point;}
    const restored=own(value,'hostExteriorRestored');
-   const sourceExteriorRestored=own(value,'hostOmissionBound')===true&&Number.isSafeInteger(restored)&&restored>0&&restored<=Math.ceil((fo13ExteriorStrokeScope[2]-fo13ExteriorStrokeScope[0])*1.5+2)*Math.ceil((fo13ExteriorStrokeScope[3]-fo13ExteriorStrokeScope[1])*1.5+2)&&out.hostMatchedExterior?.distant>0&&!out.hostMatchedExterior.gap&&!out.hostMatchedExterior.near;
+   const sourceExteriorRestored=own(value,'hostOmissionBound')===true&&Number.isSafeInteger(restored)&&restored>0&&restored===out.hostMatchedExterior?.distant&&out.hostMatchedExterior?.distant>0&&!out.hostMatchedExterior.gap&&!out.hostMatchedExterior.near;
    if(own(value,'hostPreviewScale')===1.5&&placed===2&&!fallback&&out.host==='direct-witness-proved'&&out.hostDefaultExterior&&(!out.hostMatchedExterior||sourceExteriorRestored)){out.hostPreviewScale=1.5;if(sourceExteriorRestored)out.hostExteriorRestored=restored;}
   }
   if(out.hostPreviewScale===1.5&&own(value,'hostOmissionBound')===true){

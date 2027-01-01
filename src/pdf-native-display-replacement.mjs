@@ -1,3 +1,4 @@
+import {fo13CurrentNativeStrokeInventory} from './fo13-source-stroke-inventory.mjs';
 import {createAdaptiveTransparentRendererReceipts} from './adaptive-transparent-renderer-receipts.mjs';
 import {readAdaptiveParagraphSource,ordinaryUniformAuthoredSourceMatches,ordinaryNeutralRecordedSourceCurrent,ordinaryExactLiteralRecordedSourceCurrent} from './native-ordinary-primary-adaptive-source.mjs';
 import {readRecoveredAuthoredInkPolicy} from './pdf-adaptive-paragraph-style.mjs';
@@ -14,7 +15,7 @@ import {proveAtomicDefaultSourceRemoval} from './pdf-native-atomic-removal-proof
 import {paintAtomicPrimaryMixedCandidate,verifyMixedCarrierOccurrenceReadback,measureAtomicPrimaryMemberLines} from './pdf-native-mixed-primary-carrier.mjs';
 import {sameAtomicPrimaryResourceSubset,sameAtomicPrimaryNonselectedPages} from './pdf-native-resource-witness.mjs';
 import {samePreservedRasterOriginalSubset} from './pdf-preserved-raster-resource-closure.mjs';
-import {bindFo13ProtectedTileGeometry,fo13NativeEdition,fo13CanonicalSource,fo13CanonicalTarget,fo13NativeScopes,fo13LineHashes,fo13OperatorGroups,fo13RasterSHA,fo13TargetParts,exactFo13NativeRequest,fo13ProtectedOverlap,fo13RasterBounds,sealFo13Source,sameFo13Source,fo13Page4Source,fo13Page4Target,fo13Page4Scope,fo13Page4Operators,fo13Page4RasterBounds,fo13Page4RasterSHA,exactFo13Page4Request,fo13ExteriorStrokeSHA,fo13ExteriorStrokeScope} from './public-fo13-native-binding.mjs';
+import {bindFo13ProtectedTileGeometry,fo13NativeEdition,fo13CanonicalSource,fo13CanonicalTarget,fo13NativeScopes,fo13LineHashes,fo13OperatorGroups,fo13RasterSHA,fo13TargetParts,exactFo13NativeRequest,fo13ProtectedOverlap,fo13RasterBounds,sealFo13Source,sameFo13Source,fo13Page4Source,fo13Page4Target,fo13Page4Scope,fo13Page4Operators,fo13Page4RasterBounds,fo13Page4RasterSHA,exactFo13Page4Request,fo13ExteriorStrokeScope} from './public-fo13-native-binding.mjs';
 import {preparePublicTechnicalPhrasePage,publicTechnicalPhraseReading} from './public-technical-phrases.mjs';
 import {rasterBounds} from './pdf-image-bounds.mjs';
 import {boundedSourceSHA256 as textSHA} from './bounded-source-sha.mjs';
@@ -858,7 +859,7 @@ export async function readFo13NativeCandidateInputs({source,sourceSha,request,op
   const raw=await page.getTextContent();if(!live())return null;
   const list=await page.getOperatorList();
   if(!live()||textSHA(JSON.stringify(list.fnArray))!=='347b7f4c059d38a2bd7813df70ae91ffeb2a4795735c8f8d37de268530e5867a')return null;
-  const retainedStroke=list.fnArray[765]===OPS.constructPath&&list.argsArray[765]?.[0]===OPS.stroke&&textSHA(JSON.stringify(list.argsArray[765]))===fo13ExteriorStrokeSHA;
+  const retainedStrokes=fo13CurrentNativeStrokeInventory({edition:sourceSha,list,OPS});
 
   const {section}=await extractNativePdfPageText({pg:page,raw,view:page.getViewport({scale:1}),p:5,OPS});if(!live())return null;
   const unit=section.units[8],row=request.rows[0],sections=Array.from({length:6},(_,i)=>({p:i+1}));sections[4]=section;
@@ -885,7 +886,7 @@ export async function readFo13NativeCandidateInputs({source,sourceSha,request,op
    const tile={box,original,localized:parts[i],placement:{x:p.x+.75,y:p.y,size:p.h},ink:style.ink,traits,inkExclusion},geometry=bindFo13ProtectedTileGeometry(tile,{edition:sourceSha,page:5});if(!geometry)return null;rows.push({...tile,fo13ProtectedTileGeometry:geometry});
   }
   if(!live())return null;
-  admitted={rows,rasters,sourceOnly:true,paintAuthority:false,retainedStroke};
+  admitted={rows,rasters,sourceOnly:true,paintAuthority:false,retainedStrokes};
   // Cleanup is an awaited boundary too. Never return a proof which went
   // stale when the owned PDF.js source task was destroyed.
   await task.destroy();task=null;
@@ -975,7 +976,7 @@ export async function prepareFo13HostCleanSource({source,request,open,OPS,signal
   const omitted=await prepareDisplayBoundPageOmission({source:sealed,sourceSha:fo13NativeEdition,open,OPS,pageNumber:page,displayRotation:0,targets});
   if(!live()||!sameFo13Source(source,sealed)||!omitted||omitted.binding.sourceSha!==fo13NativeEdition||omitted.binding.operators!==profile.operators||!same(omitted.binding.scopes,profile.scopes))return null;
   if(await hash(omitted.bytes)!==omitted.binding.sha||!live()||!sameFo13Source(source,sealed))return null;
-  if(page===5&&plan.retainedStroke===true)fo13HostCleanProofs.set(omitted,{sha:omitted.binding.sha,source:sealed});
+  if(page===5&&plan.retainedStrokes?.length)fo13HostCleanProofs.set(omitted,{sha:omitted.binding.sha,source:sealed,strokes:plan.retainedStrokes});
   return omitted;
  }catch{return null;}
 }
@@ -1001,7 +1002,7 @@ export async function fo13ExteriorRetainedGraph({clean,candidate,source,current}
   const carrier=str(b[4]).trim().split(/\n/u);
   if(carrier.length!==2||carrier.some((line,i)=>!new RegExp('^q /LocalDisplayCjkAlpha'+i+' gs BT /LocalDisplayCjkText'+i+' [-0-9.]+ Tf 0 Tc 0 Tw 100 Tz 0 Tr 1 0 0 1 [-0-9.]+ [-0-9.]+ Tm <[0-9A-Fa-f]+> Tj ET Q$','u').test(line)))return null;
   if(!live()||!equalReviewedFixedBytes(candidate,nextBytes))return null;
-  return Object.freeze({stroke:fo13ExteriorStrokeScope,current:()=>live()&&equalReviewedFixedBytes(candidate,nextBytes)});
+  return Object.freeze({stroke:fo13ExteriorStrokeScope,strokes:Object.freeze(proof.strokes.map(r=>r.scope)),current:()=>live()&&equalReviewedFixedBytes(candidate,nextBytes)});
  }catch{return null;}
 }
 const fo13VerifiedPrior=new WeakMap();
