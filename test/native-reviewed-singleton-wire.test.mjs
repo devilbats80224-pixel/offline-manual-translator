@@ -497,3 +497,36 @@ test('actual genuine tile mismatch counters retain exact native composition iden
  for(const bad of [{...state,drawState:'raw font value'}, {...state,drawState:{width:25}}, {...pixelDiagnostic,drawState:'metrics'}, {...state,get drawState(){throw Error('accessor')}}])assert.equal(reviewedSingletonCompositionDiagnostic('composition-held',{...expected,tile:{...stateTile,pixelDiagnostic:bad}}),null);
 
 });
+
+test('actual generic group first refusal reports a closed reason without granting physical authority',async()=>{
+ const {createReviewedSingletonCompositionTrace,reviewedSingletonCompositionDiagnostic}=await import('../src/native-reviewed-singleton-carrier.mjs');
+ const layout=await (await import('node:fs/promises')).readFile(new URL('../src/layout.mjs',import.meta.url),'utf8');
+ const start=layout.indexOf('if(genericPageToken&&t.boxes.length>1){',layout.indexOf('let genericTargetGroup=null')),
+ end=layout.indexOf('const nativeTiles=',start),snippet=layout.slice(start,end);
+ assert.ok(start>=0&&end>start);
+ const run=new Function('readReviewedGenericNativeVectorScopes','genericPageToken','compact','expanded','emphasis','draw','t','bindReviewedGenericNativeTargetGroup','doc','sourceOwnerDocument','s','rowId','savedCurrent','styleCurrent','rejectGenericOwner', 'let genericTargetGroup;'+snippet+'return genericTargetGroup;');
+ for(const [vector,compact,expanded,emphasis,actual,expected,bind,reason] of [[null,false,false,false,2,2,null,'vector-source'],[{},true,false,false,2,2,null,'compact-target'],[{},false,true,false,2,2,null,'expanded-target'],[{},false,false,true,2,2,null,'emphasis-owner'],[{},false,false,false,1,2,null,'draw-owner-count'],[{},false,false,false,2,2,null,'binding-unproved']]){
+  const trace=createReviewedSingletonCompositionTrace(),active=trace.begin();active.plan('generic-plan-ready');
+  const result=run(()=>vector,{},compact,expanded,emphasis,Array(actual),{boxes:Array(expected)},()=>bind,{}, {},{p:1},0,()=>true,()=>true,(stage,reason)=>{active.stage(stage,reason);return false;});
+  assert.equal(result,false);active.stage('generic-stamp-owner-finish-held');trace.seal();
+  const receipt={plan:'generic-plan-ready',stage:'generic-stamp-group-held',groupReason:reason};assert.deepEqual(trace.read('composition-held'),receipt);
+  assert.deepEqual(reviewedSingletonCompositionDiagnostic('composition-held',receipt),receipt);
+  assert.equal(reviewedSingletonCompositionDiagnostic('preview-proved',receipt),null);
+  assert.equal(reviewedSingletonCompositionDiagnostic('composition-held',{...receipt,groupReason:'raw private value'}),null);
+ }
+ const token={};assert.equal(run(()=>({}),{},false,false,false,Array(2),{boxes:Array(2)},()=>token,{}, {},{p:1},0,()=>true,()=>true,()=>{throw Error('valid group unexpectedly rejected');}),token);
+});
+
+test('mounted exact main-body or singleton reading is independently diagnosed without Save authority',async()=>{
+ const {singletonMountedReadingRoute}=await import('./native-reviewed-singleton-packaged-split.mjs');
+ const rows=[{ordinal:2,sourceSHA:H('known original'),targetSHA:H('已知譯文')}];
+ const projected=['first','second','已知譯文'],groups=[{members:[{page:1,ordinal:3}],sourceSHA:rows[0].sourceSHA,targetSHA:rows[0].targetSHA}];
+ const part={hidden:false,dataset:{nativeBodyGroups:JSON.stringify(groups),nativeBodyProjectedResults:JSON.stringify(projected)},textContent:projected.join('\n')};
+ const section={querySelectorAll:selector=>selector==='[data-native-body-groups]'?[part]:[]};
+ assert.equal(await singletonMountedReadingRoute(section,rows),'exact-main-body');
+ part.textContent='different';assert.equal(await singletonMountedReadingRoute(section,rows),'main-body-not-exact');
+ part.textContent=projected.join('\n');groups[0].sourceSHA='0'.repeat(64);part.dataset.nativeBodyGroups=JSON.stringify(groups);assert.equal(await singletonMountedReadingRoute(section,rows),'main-body-not-exact');
+ const aside={hidden:false,querySelector:s=>({textContent:s.includes('source')?'known original':'已知譯文'})};
+ assert.equal(await singletonMountedReadingRoute({querySelectorAll:()=>[aside]},rows),'exact-singleton-aside');
+ aside.hidden=true;assert.equal(await singletonMountedReadingRoute({querySelectorAll:()=>[aside]},rows),'source-reading-absent');
+});

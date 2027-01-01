@@ -5157,9 +5157,9 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
           let genericTargetGroup=null;
           if(genericPageToken&&t.boxes.length>1){
             const vectorScopes=readReviewedGenericNativeVectorScopes(genericPageToken);
-            if(!vectorScopes||compact||expanded||emphasis||draw.length!==t.boxes.length){return rejectGenericOwner('generic-stamp-group-held');}
+            if(!vectorScopes||compact||expanded||emphasis||draw.length!==t.boxes.length){return rejectGenericOwner('generic-stamp-group-held',!vectorScopes?'vector-source':compact?'compact-target':expanded?'expanded-target':emphasis?'emphasis-owner':'draw-owner-count');}
             genericTargetGroup=bindReviewedGenericNativeTargetGroup({doc:sourceOwnerDocument,page:s.p,ordinal:rowId,draw,current:()=>savedCurrent()&&styleCurrent()});
-            if(!genericTargetGroup){return rejectGenericOwner('generic-stamp-group-held');}
+            if(!genericTargetGroup){return rejectGenericOwner('generic-stamp-group-held','binding-unproved');}
           }
           const nativeTiles=[],finalUnderlines=[];
           const repeatedSet=new Set(repeatedMarks??[]);

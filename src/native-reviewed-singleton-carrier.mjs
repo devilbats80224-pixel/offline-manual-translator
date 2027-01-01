@@ -242,19 +242,23 @@ function reviewedGenericTileDiagnostic(detail){
   return pixelDiagnostic?Object.freeze({...d,pixelDiagnostic}):null;
  }catch{return null;}
 }
+const genericGroupRefusalReasons=new Set(['vector-source','compact-target','expanded-target','emphasis-owner','draw-owner-count','binding-unproved']);
+export function reviewedGenericGroupRefusalReason(value){return genericGroupRefusalReasons.has(value)?value:null;}
 export function reviewedSingletonCompositionDiagnostic(stage,detail){
  try{
   if(stage!=='composition-held'||!detail||Object.getPrototypeOf(detail)!==Object.prototype||![2,3].includes(Reflect.ownKeys(detail).length))return null;
   const plan=Object.getOwnPropertyDescriptor(detail,'plan')?.value,last=Object.getOwnPropertyDescriptor(detail,'stage')?.value;
   if(!(plan===null||singletonCompositionPlans.has(plan))||!singletonCompositionStages.has(last))return null;
   if(Reflect.ownKeys(detail).length===2)return Object.freeze({plan,stage:last});
+  const groupReason=last==='generic-stamp-group-held'&&plan==='generic-plan-ready'&&reviewedGenericGroupRefusalReason(Object.getOwnPropertyDescriptor(detail,'groupReason')?.value);
+  if(groupReason)return Object.freeze({plan,stage:last,groupReason});
   const tile=last==='generic-stamp-tile-proof-held'&&plan==='generic-plan-ready'&&reviewedGenericTileDiagnostic(Object.getOwnPropertyDescriptor(detail,'tile')?.value);
   return tile?Object.freeze({plan,stage:last,tile}):null;
  }catch{return null;}
 }
 export function createReviewedSingletonCompositionTrace(){
- let started=false,sealed=false,plan=null,stage=null,tile=null;
- return Object.freeze({begin(){if(started||sealed)return null;started=true;stage='composition-entered';return Object.freeze({plan(value){if(!sealed&&singletonCompositionPlans.has(value))plan=value;},stage(value,detail){if(!sealed&&singletonCompositionStages.has(value)&&!(stage?.startsWith('generic-stamp-')&&stage.endsWith('-held'))){stage=value;tile=value==='generic-stamp-tile-proof-held'&&plan==='generic-plan-ready'?reviewedGenericTileDiagnostic(detail):null;}}});},seal(){sealed=true;},read(boundary){return started&&sealed?reviewedSingletonCompositionDiagnostic(boundary,{plan,stage,...(tile&&plan==='generic-plan-ready'?{tile}: {})}):null;}});
+ let started=false,sealed=false,plan=null,stage=null,tile=null,groupReason=null;
+ return Object.freeze({begin(){if(started||sealed)return null;started=true;stage='composition-entered';return Object.freeze({plan(value){if(!sealed&&singletonCompositionPlans.has(value))plan=value;},stage(value,detail){if(!sealed&&singletonCompositionStages.has(value)&&!(stage?.startsWith('generic-stamp-')&&stage.endsWith('-held'))){stage=value;groupReason=value==='generic-stamp-group-held'&&plan==='generic-plan-ready'?reviewedGenericGroupRefusalReason(detail):null;tile=value==='generic-stamp-tile-proof-held'&&plan==='generic-plan-ready'?reviewedGenericTileDiagnostic(detail):null;}}});},seal(){sealed=true;},read(boundary){return started&&sealed?reviewedSingletonCompositionDiagnostic(boundary,{plan,stage,...(tile&&plan==='generic-plan-ready'?{tile}: {}),...(groupReason&&plan==='generic-plan-ready'?{groupReason}:{})}):null;}});
 }
 const reopenStages=new Set(['source-current','input-bound','candidate-digest','graph-source-current','graph-nonselected-page','graph-selected-page','graph-original-object','graph-page-tree','graph-resource','graph-content-prefix','graph-closure','graph-bound','graph-exception','graph-readback','stamp-geometry','stamp-overlap','reopen-read','reopen-geometry','reopen-native','reopen-frames','pixel-shape','pixel-geometry','pixel-alpha','pixel-protected','pixel-exterior','final-current','exception']);
 export const reviewedSingletonReopenDiagnosticStage=stage=>reopenStages.has(stage)?stage:null;

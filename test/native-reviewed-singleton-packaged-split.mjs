@@ -19,6 +19,28 @@ import {installSingletonReceiptObserver,readSingletonReceiptPart,readSingletonSa
 import {reviewedSingletonWorkerDiagnosticStage,reviewedSingletonPhaseRecipeSHA} from '../src/pdf-native-worker-boundary.mjs';
 import {reviewedSingletonReopenDiagnosticStage,reviewedSingletonReopenBoundDiagnostic,reviewedSingletonCompositionDiagnostic} from '../src/native-reviewed-singleton-carrier.mjs';
 const H=x=>createHash('sha256').update(x).digest('hex');
+// Passive observation of the actual mounted source/target reading. A main
+// body projection may display the very same singleton without a duplicate
+// aside. This only diagnoses the route; it does not satisfy physical Save.
+export async function singletonMountedReadingRoute(section,rows){
+ try{
+  if(!section||!Array.isArray(rows)||!rows.length)return 'source-reading-absent';
+  const digest=async text=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(text))),v=>v.toString(16).padStart(2,'0')).join('');
+  const cards=[...section.querySelectorAll('[data-reviewed-native-singleton-reading=true]')].filter(x=>!x.hidden);
+  if(cards.length===1){const source=cards[0].querySelector('[data-native-group-source=true]'),target=cards[0].querySelector('[data-native-group-translation=true]');
+   if(source&&target){const [s,t]=[source.textContent.split('\n'),target.textContent.split('\n')];if(s.length===rows.length&&t.length===rows.length&&(await Promise.all(rows.map(async(r,i)=>r.sourceSHA===await digest(s[i])&&r.targetSHA===await digest(t[i])))).every(Boolean))return 'exact-singleton-aside';}
+   return 'singleton-aside-not-exact';
+  }
+  const parts=[...section.querySelectorAll('[data-native-body-groups]')].filter(x=>!x.hidden);
+  for(const part of parts){
+   const groups=JSON.parse(part.dataset.nativeBodyGroups),projected=JSON.parse(part.dataset.nativeBodyProjectedResults);
+   if(!Array.isArray(groups)||!Array.isArray(projected)||part.textContent!==projected.join('\n'))continue;
+   if((await Promise.all(rows.map(async r=>{const matched=groups.filter(g=>g.sourceSHA===r.sourceSHA&&g.targetSHA===r.targetSHA&&g.members?.length===1&&g.members[0].ordinal===r.ordinal+1);return matched.length===1&&typeof projected[r.ordinal]==='string'&&await digest(projected[r.ordinal])===r.targetSHA;}))).every(Boolean))return 'exact-main-body';
+  }
+  return cards.length?'singleton-aside-not-exact':parts.length?'main-body-not-exact':'source-reading-absent';
+ }catch{return 'source-reading-unobserved';}
+}
+
 // Only one exact expected recipe per observed phase. The native client has
 // already matched its actual private port, nonce, edition and wire revision.
 // Drop the transient identity from the final failure summary.
@@ -203,6 +225,8 @@ export async function createPackagedSingletonSplitProbe(mode,glyphMetrics){
     stage='translation';await view.waitForFunction(n=>document.getElementById('status')?.dataset.bad==='true'||document.getElementById('save')?.disabled===false&&document.querySelectorAll('#results > section').length===n,pages,{timeout:240000});assert.equal(await view.locator('#status').evaluate(e=>e.dataset.bad==='true'),false);
     const sourceReading=view.locator('#results > section').nth(wire.pageNumber-1).locator('[data-reviewed-native-singleton-reading=true]');
     const sourceReadingPresent=await sourceReading.count()===1;
+    const readingRoute=await view.locator('#results > section').nth(wire.pageNumber-1).evaluate(singletonMountedReadingRoute,wire.nativeSingleton.rows);
+    console.log(JSON.stringify({stage:'singleton-current-mounted-reading',mode,readingRoute}));
     const logReceipt=(phase,metadata,parts)=>console.log(JSON.stringify({stage:'singleton-receipt-readback',mode,phase,observedCount:metadata?.count??0,observedBytes:metadata?.observedBytes??0,peakRetainedBytes:metadata?.peakRetainedBytes??0,retainedBytes:metadata?.retainedBytes??0,verifiedTransferBytes:parts.reduce((n,r)=>n+(r?.transferredBytes??0),0),verifiedChunks:parts.reduce((n,r)=>n+(r?.chunks??0),0),largestVerifiedChunk:Math.max(0,...parts.map(r=>r?.largestChunk??0))}));
     const provePreview=async(save=null)=>{
     // Clear a prior progressive preview through the real disclosure and
