@@ -206,9 +206,9 @@ async function prepareHost(r,current,{source,sourceSha,ordinaryOrdinals,open,OPS
  const hold=(stage,ordinal)=>{if(previewOnly){try{onOwnerHold?.(stage,ordinal);}catch{}note(stage);}return null;};
  const report=(stage,ordinal)=>{if(previewOnly){try{onOwnerHold?.(stage,ordinal);}catch{}note(stage);}};
  try{
-  if(!reviewedFixedBytes(source)||sourceSha!==own(r.doc,'fileDigest')||!exactArray(ordinaryOrdinals)||ordinaryOrdinals.length>1)return hold('host-input-held');
+  if(!reviewedFixedBytes(source)||sourceSha!==own(r.doc,'fileDigest')||!exactArray(ordinaryOrdinals))return hold('host-input-held');
   const sourceSeal=sharedSourceSeal??copyReviewedFixedBytes(source),requested=ordinaryOrdinals,selected=Object.freeze(snapshotArray(requested));
-  if(selected.some(i=>!Number.isSafeInteger(i)||i<0||i>=r.section.units.length))return hold('host-input-held');
+  if(selected.some((i,n)=>!Number.isSafeInteger(i)||i<0||i>=r.section.units.length||n>0&&selected[n-1]>=i))return hold('host-input-held');
   const ordinary=selected.map(i=>r.section.units[i]);if(ordinary.some((u,i)=>!u||r.ordinals.includes(selected[i])||u.tr===null||typeof u.tr!=='string'||u.tr===u.orig||r.body.lines[selected[i]]!==u.orig||r.body.result[selected[i]]!==u.tr||r.body.unresolved?.[selected[i]]===true))return hold('host-input-held');
   const live=reviewedHostSourceCurrent({source,sourceSha,sourceSeal,doc:r.doc,requested,selected,signal,current,previewOnly});
   if(!live())return hold('host-current-held');ordinaryOrdinals=selected;
@@ -216,12 +216,19 @@ async function prepareHost(r,current,{source,sourceSha,ordinaryOrdinals,open,OPS
   note('host-intent-end');if(!intent){note('host-intent-held');return null;}note('host-source-start');const proof=await prepareNativeReviewedDamagedPhysicalSource({intent,source,open,OPS,current:live,...(previewOnly?{onHold:report,reuseOriginalInspection:true}:{})});note('host-source-end');if(!proof){note('host-source-held');return null;}if(!live())return hold('host-current-held');
   note('host-omission-start');let omission=await prepareReviewedLogicalRolePageOmission({source,sourceSha,pageNumber:r.page,ordinals:r.ordinals,open,OPS,current:live,reviewedDamagedSource:proof,reviewedDamagedIntent:intent,...(previewOnly?{onHold:report,onStage:note}:{})});note('host-omission-end');if(!omission){note('host-omission-held');return null;}if(!live())return hold('host-current-held');
   if(ordinary.length){
-   const u=ordinary[0],target=u.tr,pair=await r.readOrdinary(u,live);if(!pair||pair.target!==target||u.tr!==target||!live())return null;
-   const targets=u.boxes.map(b=>({scope:[b.x,b.y-b.h*.22,b.x+b.w,b.y+b.h],original:u.boxes.length===1?u.orig:b.text}));
+   // Each ordinary row has its own current source-qualified receipt.
+   // Collect the exact complete cohort before one original/clean operator
+   // proof and one combined omission; no owner-count gate or first-row-only.
+   const ordinaryPairs=[],targets=[];
+   for(const u of ordinary){
+    const target=u.tr,pair=await r.readOrdinary(u,live);if(!pair||pair.target!==target||u.tr!==target||!live())return null;
+    ordinaryPairs.push(Object.freeze({receipt:pair.receipt,unit:u,target,terms:pair.terms}));
+    targets.push(...u.boxes.map(b=>({scope:[b.x,b.y-b.h*.22,b.x+b.w,b.y+b.h],original:u.boxes.length===1?u.orig:b.text})));
+   }
    const args={damagedOmission:omission,original:source,pageNumber:r.page,targets,open,OPS,current:live};
    const neighbour=await prepareBoundedReviewedDamagedNeighbourVisibility({...args,source,sourceSha});if(!neighbour||!live())return null;
    const cleanNeighbour=await prepareBoundedReviewedDamagedNeighbourVisibility({...args,source:omission.bytes,sourceSha:omission.binding.sha});if(!cleanNeighbour||!live())return null;
-   omission=await prepareReviewedDamagedOrdinaryCombinedOmission({damagedOmission:omission,original:source,neighbour,cleanNeighbour,receipt:pair.receipt,doc:r.doc,unit:u,target,terms:pair.terms,open,OPS,current:live});if(!omission||!live())return null;
+   omission=await prepareReviewedDamagedOrdinaryCombinedOmission({damagedOmission:omission,original:source,neighbour,cleanNeighbour,ordinaryPairs:Object.freeze(ordinaryPairs),doc:r.doc,open,OPS,current:live});if(!omission||!live())return null;
   }
   let styleHeld=null,chosen=r.ordinals,heldOrdinals=[];
   const prepareCarrier=()=> (previewOnly?prepareReviewedDamagedLogicalRolePreview:prepareReviewedDamagedLogicalRoleCarrier)({source,omission,open,OPS,createCanvas,signal,onStage,...(previewOnly?{displayScale,onStyleHold:a=>{styleHeld=styleHeld===null?a:false;}}:{})});
@@ -246,7 +253,7 @@ async function prepareHost(r,current,{source,sourceSha,ordinaryOrdinals,open,OPS
 async function prepareHostCollection(doc,rows,scope,current,{source,sourceSha,ordinaryByPage,open,OPS,createCanvas,signal,onStage}={}){
  try{
   if(!reviewedFixedBytes(source)||sourceSha!==own(doc,'fileDigest')||!exactArray(ordinaryByPage)||ordinaryByPage.length!==rows.length)return null;
-  const originalRows=snapshotArray(ordinaryByPage),plans=originalRows.map((entry,i)=>{const page=own(entry,'page'),ordinals=own(entry,'ordinals'),selected=snapshotArray(ordinals);if(page!==rows[i].page||selected.length>1||selected.some(n=>!Number.isSafeInteger(n)||n<0))throw Error('host-plan');return {entry,page,ordinals,selected};});
+  const originalRows=snapshotArray(ordinaryByPage),plans=originalRows.map((entry,i)=>{const page=own(entry,'page'),ordinals=own(entry,'ordinals'),selected=snapshotArray(ordinals);if(page!==rows[i].page||selected.some((n,i)=>!Number.isSafeInteger(n)||n<0||i>0&&selected[i-1]>=n))throw Error('host-plan');return {entry,page,ordinals,selected};});
   const seal=copyReviewedFixedBytes(source),structural=()=>equalReviewedFixedBytes(source,seal)&&own(doc,'fileDigest')===sourceSha&&arrayCurrent(ordinaryByPage,originalRows)&&plans.every(p=>own(p.entry,'page')===p.page&&own(p.entry,'ordinals')===p.ordinals&&arrayCurrent(p.ordinals,p.selected));
   let valid=true;const live=()=>{try{return valid=valid&&!signal?.aborted&&structural()&&current()===true&&structural();}catch{return valid=false;}};
   if(!live())return null;const parts=[];

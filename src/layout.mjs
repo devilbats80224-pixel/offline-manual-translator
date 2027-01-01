@@ -1971,8 +1971,8 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
        }
        if(competing)break;
       }
-      damageRetainedEligible=damageDirect&&(!!damageSubset||competing||ordinary.length>1||damagedIntent.ordinals.length+ordinary.length>4);
-      if(!damageSubset&&!competing&&ordinary.length<=1&&damagedIntent.ordinals.length+ordinary.length<=4){
+      damageRetainedEligible=damageDirect&&(!!damageSubset||competing);
+      if(!damageSubset&&!competing){
        const originalTarget=directCanvases?.[1],source=new Uint8Array(documentBuffer.slice(0)),open=(data,extra={})=>pdfjs.getDocument({...pipePDF(),...extra,data}),createCanvas=(w,h)=>Object.assign(document.createElement('canvas'),{width:w,height:h}),signal=artworkControl.signal;
        try{
         const prepared=await (damageDirect?damagedIntent.preparePreview:damagedIntent.prepare)({source,sourceSha:inventoryEdition,ordinaryOrdinals:ordinary,open,OPS:pdfjs.OPS,createCanvas,signal});
@@ -1993,6 +1993,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
          }
         }
        }catch{/* preserve existing ordinary export route */}
+       if(damageDirect)damageRetainedEligible=true;
        if(damageDirect&&directCanvases[1]!==originalTarget){if(directCanvases[1])directCanvases[1].width=directCanvases[1].height=1;directCanvases[1]=originalTarget;}
        if(artwork.stopped()||artworkControl.signal?.aborted||artworkControl.nativeReviewedCurrent?.()!==true)return null;
       }
