@@ -3,6 +3,11 @@ on:
   pull_request:
   push:
     branches: [main]
+# A superseded PR SHA cannot satisfy its latest required checks.
+# Keep only the latest run per PR; main pushes each retain their own run.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 permissions:
   contents: read
 jobs:
