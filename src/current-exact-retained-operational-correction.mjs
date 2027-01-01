@@ -5,7 +5,7 @@ import {printedNumericInvariant} from './printed-literal-policy.mjs';
 import {translationIssues} from './translation-quality.mjs';
 import {admitsDomainSentence} from './domain-candidate-admission.mjs';
 import {conditionScreen,exactBrandOrder} from './whole-source-operational-screen.mjs';
-import {approvedEtchEquipmentTerm} from './etch-equipment-terms.mjs';
+import {approvedEtchEquipmentTerm,acceptsApprovedEtchText} from './etch-equipment-terms.mjs';
 const recovery=/^Never clean before Tool Recovery:$/u;
 const repeatedChamber=/^With DI water saturated MiraWIPE® proceed to wipe down the entire ([A-Z][A-Z0-9-]{1,20}[®™]) Chamber, that includes all areas throughout the chamber walls and all areas outside of the \1 Chamber, including top and bottom of \1 Chamber \(See Fig (\d+) & (\d+)\)$/u;
 const repeatedBelt=/^WHEN USING THE ([A-Z][A-Z0-9-]+), ENSURE TO ROTATE THE (ScrubBELT[®™]) AROUND THE PEN AS NECESSARY TO KEEP A FRESH PORTION OF THE \2 AVAILABLE AT THE TIP OF THE FTPEN\. THIS IS THE AREA YOU ARE USING WHEN GENTLY SCRUBBING ANY DETAILED AREAS$/u;
@@ -98,7 +98,7 @@ export function projectCurrentExactRetainedOperationalCorrection(source,target,t
  }else if(belt&&!custom(terms,/\b(?:ScrubBELT|FTPEN)\b/iu)){
   const [_,sku,brand]=belt,old='未使用的研磨帶部位。';
   if(target.includes(sku)&&target.split(brand).length===2&&target.split(old).length===2)next=target.replace(old,'未使用的 '+brand+' 研磨帶部位。');
- }else if(etchSource.test(source)&&!/\bChamber\b/iu.test(target)&&!custom(terms,/\betch(?:ing)?\s+(?:tool|equipment|machine)s?\b/iu)&&[...source.matchAll(/\bETCH tool\b/giu)].length===1&&target.split('蝕刻機台').length===2&&approvedEtchEquipmentTerm('ETCH tool')==='蝕刻設備')next=target.replace('蝕刻機台','蝕刻設備');
+ }else if(etchSource.test(source)&&!acceptsApprovedEtchText(source,target)&&!/\bChamber\b/iu.test(target)&&!custom(terms,/\betch(?:ing)?\s+(?:tool|equipment|machine)s?\b/iu)&&[...source.matchAll(/\bETCH tool\b/giu)].length===1&&target.split('蝕刻機台').length===2&&approvedEtchEquipmentTerm('ETCH tool')==='蝕刻設備')next=target.replace('蝕刻機台','蝕刻設備');
  // Generic printed-grade normalization belongs in the shared terminology
  // projector. This exact-recovery route must not rewrite a different source
  // or independently edited target as if the prior captured pair matched.

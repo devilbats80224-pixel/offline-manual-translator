@@ -65,14 +65,17 @@ test('current historical synonym projection protects unrelated cavities, literal
  const custom=new Map(terms);custom.userKeys=new Set(['chamber']);assert.equal(project('Inspect the chamber.','檢查腔體。',custom),'檢查腔體。');
 });
 
-test('actual prior Fo01 preview projects generic Chamber in a held reading without granting domain authority and corrects one bilingual legacy company occurrence',async()=>{
+test('current exact approved Fo01 generic Chamber is corrected once, retains approved 蝕刻機台 and does not generalize to other source wording',async()=>{
  const {projectRequiredTerminology}=await import('../src/required-chamber-terminology.mjs');
  const {admitsDomainSentence}=await import('../src/domain-candidate-admission.mjs');
  const s='Using proper procedures and safety guidelines remove AMAT DPS® Chamber from ETCH tool and stage for proper wet clean';
  const t='依正確程序及安全規範，從蝕刻機台拆下 AMAT DPS® Chamber，妥善備置以進行濕式清潔。';
- assert.equal(projectRequiredTerminology(s,t),t);
- const shown=projectRequiredTerminology(s,t,null,{retainHeldReading:true});
- assert.ok(shown.includes('AMAT DPS® 腔室'));assert.equal(admitsDomainSentence(s,shown),false);
+ const {readAcceptedPageAssociation}=await import('../src/reviewed-accepted-page-associations.mjs');
+ const approved=readAcceptedPageAssociation({edition:'4431086f75505db82509604209c2d959cff6cc6fc897aa3b67170e91cb85fc61',page:2,kind:'body',source:s});assert.ok(approved);
+ const shown=projectRequiredTerminology(s,t,null,{retainHeldReading:true});assert.equal(shown,approved.translation);assert.equal(projectRequiredTerminology(s,t),shown);assert.equal(admitsDomainSentence(s,shown),true);
+ assert.equal(projectRequiredTerminology(s,shown,null,{retainHeldReading:true}),shown);
+ assert.equal(admitsDomainSentence(s+' now',shown),false);assert.equal(admitsDomainSentence(s,shown+'。'),false);
+ const custom=new Map();custom.userKeys=new Set(['chamber']);assert.equal(projectRequiredTerminology(s,t,custom,{retainHeldReading:true}),t);
  const caption='Fig 1: Foamtec International products staged for source chamber clean',old='圖 1：為清潔 Source 腔室備妥的豐美泰克國際（Foamtec International）用品。';
  assert.equal(projectRequiredTerminology(caption,old),'圖 1：為清潔源腔室備妥的豐美國際用品。');
  assert.equal(projectRequiredTerminology('Foamtec International logo','豐美泰克國際（Foamtec International）標誌'),'豐美泰克國際（Foamtec International）標誌');

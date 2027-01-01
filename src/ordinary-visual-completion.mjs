@@ -61,10 +61,23 @@ export function currentRequiredReadingEquivalent(source,target,projected,terms=n
  if(!ipa||[terms?.userKeys,terms?.conflicts].some(set=>set instanceof Set&&[...set].some(k=>typeof k==='string'&&/\bIPA\b|isopropyl alcohol/iu.test(k))))return false;
  return /\p{Script=Han}/u.test(target)&&/異丙醇（IPA）/u.test(projected)&&visualNorm(projected.replace(/異丙醇（IPA）/gu,'IPA'))===visualNorm(optional)&&printedNumericInvariant(source,target).exact&&conditionScreen(source,target);
 }
+// The ordinary BODY producer omits the own unresolved field when every
+// owner has completed. Genuine absence is therefore all false, not a
+// missing reading. Explicit undefined, accessors, inherited flags or an
+// invalid array remain held; never create a new unresolved property.
+function ordinaryRequiredBodyUnresolved(body){
+ try{
+  const descriptor=Object.getOwnPropertyDescriptor(body,'unresolved');
+  if(!descriptor){if('unresolved' in body)return null;return {read:i=>Number.isSafeInteger(i)&&i>=0&&i<body.lines.length&&!('unresolved' in body)?false:undefined,explicit:null};}
+  if(!Object.hasOwn(descriptor,'value')||!Array.isArray(descriptor.value)||descriptor.value.length!==body.lines.length)return null;
+  const values=descriptor.value;
+  return {explicit:values,read:i=>{const current=Object.getOwnPropertyDescriptor(body,'unresolved'),v=Object.getOwnPropertyDescriptor(values,String(i));return current&&Object.hasOwn(current,'value')&&current.value===values&&values.length===body.lines.length&&v&&Object.hasOwn(v,'value')&&typeof v.value==='boolean'?v.value:undefined;}};
+ }catch{return null;}
+}
 // No source parse is needed for unchanged pages. Unknown and explicit local
 // corrections are never promoted by this planning pass.
 export function ordinaryRequiredBodyRepairPlan({body,terms,blocked=()=>false}={}){
- try{if(!(terms instanceof Map)||!Array.isArray(body?.lines)||!Array.isArray(body.result)||!Array.isArray(body.unresolved)||body.lines.length!==body.result.length||body.lines.length!==body.unresolved.length)return [];
+ try{if(!(terms instanceof Map)||!Array.isArray(body?.lines)||!Array.isArray(body.result)||body.lines.length!==body.result.length)return [];const unresolved=ordinaryRequiredBodyUnresolved(body);if(!unresolved)return [];
   const changes=[],grouped=new Set();
   // A printed caption can end with an orphan "water" after its earlier
   // fragment already translated DI as the entire noun. Repair the two
@@ -74,14 +87,14 @@ export function ordinaryRequiredBodyRepairPlan({body,terms,blocked=()=>false}={}
   for(const [i,source] of body.lines.entries()){
    const m=typeof source==='string'&&source.match(/^Fig (\d+): Dampen (HT\d+[A-Z]?) UltraSOLV® Sponge in DI$/u),wipes=typeof source==='string'&&source.match(/^Fig (\d+): Standard fab wipes soaked with DI$/u);
    const old=m?'圖 '+m[1]+'：用去離子水沾濕 '+m[2]+' UltraSOLV® 無塵清潔海綿。':wipes?'圖 '+wipes[1]+'：以去離子水浸濕的廠內標準擦拭布。':null;
-   if(!old||body.lines[i+1]!=='water'||body.unresolved[i]!==false||body.unresolved[i+1]!==false||body.result[i]!==old||body.result[i+1]!=='水'||blocked(source,i)||blocked('water',i+1))continue;
+   if(!old||body.lines[i+1]!=='water'||unresolved.read(i)!==false||unresolved.read(i+1)!==false||body.result[i]!==old||body.result[i+1]!=='水'||blocked(source,i)||blocked('water',i+1))continue;
    const full=source+' water',target=m?['圖 '+m[1]+'：將 '+m[2]+' UltraSOLV® 無塵清潔海綿以去離子','水沾濕。']:['圖 '+wipes[1]+'：廠內標準擦拭布以去離子','水浸濕。'];
    if(terms.userKeys instanceof Set&&[...terms.userKeys].some(k=>typeof k==='string'&&k.trim()&&full.toLowerCase().includes(k.trim().toLowerCase())))continue;
    if(!printedNumericInvariant(full,target.join('')).exact||translationIssues(full,target.join(''),true).length||!conditionScreen(full,target.join('')))continue;
    const atomicGroup=Object.freeze([i,i+1]);for(const [part,n] of atomicGroup.entries()){grouped.add(n);changes.push(Object.freeze({ordinal:n,source:body.lines[n],oldTarget:body.result[n],target:target[part],atomicGroup}));}
   }
   for(const [i,source] of body.lines.entries()){
-   if(grouped.has(i)||grouped.has(i+1)||body.unresolved[i]!==false||body.unresolved[i+1]!==false)continue;
+   if(grouped.has(i)||grouped.has(i+1)||unresolved.read(i)!==false||unresolved.read(i+1)!==false)continue;
    const tail=body.lines[i+1],pair=readPublisherWaferProcessRunPair(source,tail);
    if(!pair||typeof body.result[i]!=='string'||typeof body.result[i+1]!=='string'||!translationIssues(tail,body.result[i+1],true).includes('process-recipe-food-sense')||blocked(source,i)||blocked(tail,i+1))continue;
    const full=source+' '+tail;
@@ -90,7 +103,7 @@ export function ordinaryRequiredBodyRepairPlan({body,terms,blocked=()=>false}={}
    const atomicGroup=Object.freeze([i,i+1]);for(const [part,n] of atomicGroup.entries()){grouped.add(n);changes.push(Object.freeze({ordinal:n,source:body.lines[n],oldTarget:body.result[n],target:pair[part],atomicGroup}));}
   }
   for(const [ordinal,source] of body.lines.entries()){if(grouped.has(ordinal))continue;const oldTarget=body.result[ordinal];if(typeof source!=='string'||typeof oldTarget!=='string'||!/\p{Script=Han}/u.test(oldTarget))continue;
-   if(body.unresolved[ordinal]===true){
+   if(unresolved.read(ordinal)===true){
     // A prior hold is not a missing translation when a currently known,
     // complete printed figure caption already reproduces that exact target.
     // Never clear unknown prose, a conflicting/custom term or an unplaced row
@@ -101,7 +114,7 @@ export function ordinaryRequiredBodyRepairPlan({body,terms,blocked=()=>false}={}
     if(target&&target===oldTarget&&!blocked(source,ordinal)&&!relevant(terms.userKeys)&&!relevant(terms.conflicts)&&printedNumericInvariant(source,target).exact&&conditionScreen(source,target)&&!translationIssues(source,target,true).length)changes.push(Object.freeze({ordinal,source,oldTarget,target,oldUnresolved:true}));
     continue;
    }
-   if(body.unresolved[ordinal]!==false)continue;
+   if(unresolved.read(ordinal)!==false)continue;
    const target=projectRequiredTerminology(source,oldTarget,terms,{nativePageLines:body.lines,retainHeldReading:true}),retainedLiteral=target===source&&oldTarget==='ROPS 平平列'&&readRpsDiagramLiteralRole(source,body.lines,ordinal)===source;if(typeof target!=='string'||currentRequiredReadingEquivalent(source,oldTarget,target,terms)||!retainedLiteral&&!/\p{Script=Han}/u.test(target)||blocked(source,ordinal)||!printedNumericInvariant(source,target).exact||!conditionScreen(source,target)||translationIssues(source,target,true).some(i=>!translationIssues(source,oldTarget,true).includes(i)))continue;changes.push(Object.freeze({ordinal,source,oldTarget,target,...(retainedLiteral?{retainedLiteral:true}:{})}));
   }return changes;
  }catch{return [];}
@@ -112,12 +125,12 @@ export function ordinaryRequiredBodyRepairPlan({body,terms,blocked=()=>false}={}
 // create a strict/native placement approval or change unknown fragments.
 export function applyOrdinaryRequiredBodyRepairs({body,section,terms,current,blocked=()=>false}={}){
  try{if(typeof current!=='function'||!current()||!section||!Array.isArray(section.units)||section.units.length!==body?.lines?.length)return [];
-  const plan=ordinaryRequiredBodyRepairPlan({body,terms,blocked});if(!plan.length)return [];const owners=nativeItemOwnershipForPage(section);if(!owners)return [];
-  const committed=[],handled=new Set(),prepare=r=>{const i=r.ordinal,u=section.units[i],owner=owners.rows[i],value=u?.tr;if(!current()||blocked(r.source,i)||owner?.role!=='native-extraction-source-items-only'||owner.sourceSHA!==sourceHash(r.source)||!owner.indices.length||u.orig!==r.source||u.text!==r.source||!u.boxes?.length||u.boxes.some(b=>b.noOverlay)||body.lines[i]!==r.source||body.result[i]!==r.oldTarget||body.unresolved[i]!==Boolean(r.oldUnresolved)||r.oldUnresolved&&Object.getOwnPropertyDescriptor(body.unresolved,String(i))?.writable!==true||Object.getOwnPropertyDescriptor(body.result,String(i))?.writable!==true||value!=null&&value!==r.oldTarget&&value!==r.target)return null;
+  const unresolved=ordinaryRequiredBodyUnresolved(body);if(!unresolved)return [];const plan=ordinaryRequiredBodyRepairPlan({body,terms,blocked});if(!plan.length)return [];const owners=nativeItemOwnershipForPage(section);if(!owners)return [];
+  const committed=[],handled=new Set(),prepare=r=>{const i=r.ordinal,u=section.units[i],owner=owners.rows[i],value=u?.tr;if(!current()||blocked(r.source,i)||owner?.role!=='native-extraction-source-items-only'||owner.sourceSHA!==sourceHash(r.source)||!owner.indices.length||u.orig!==r.source||u.text!==r.source||!u.boxes?.length||u.boxes.some(b=>b.noOverlay)||body.lines[i]!==r.source||body.result[i]!==r.oldTarget||unresolved.read(i)!==Boolean(r.oldUnresolved)||r.oldUnresolved&&Object.getOwnPropertyDescriptor(unresolved.explicit,String(i))?.writable!==true||Object.getOwnPropertyDescriptor(body.result,String(i))?.writable!==true||value!=null&&value!==r.oldTarget&&value!==r.target)return null;
    if(r.retainedLiteral&&(section.p!==5||section.units.some((v,n)=>v.orig!==v.text||v.orig!==body.lines[n])||readRpsDiagramLiteralRole(r.source,body.lines,i)!==r.source))return null;
    const nativeChange=(value===r.oldTarget||r.oldUnresolved&&value==null)&&Object.getOwnPropertyDescriptor(u,'tr')?.writable===true;if((value===r.oldTarget||r.oldUnresolved&&value==null)&&!nativeChange)return null;
    return {r,i,u,owner,nativeChange};};
-  const apply=({r,i,u,owner,nativeChange})=>{body.result[i]=r.target;if(r.oldUnresolved)body.unresolved[i]=false;if(nativeChange)u.tr=r.target;committed.push(Object.freeze({ordinal:i,sourceSHA:owner.sourceSHA,targetSHA:sourceHash(r.target)}));};
+  const apply=({r,i,u,owner,nativeChange})=>{body.result[i]=r.target;if(r.oldUnresolved)unresolved.explicit[i]=false;if(nativeChange)u.tr=r.target;committed.push(Object.freeze({ordinal:i,sourceSHA:owner.sourceSHA,targetSHA:sourceHash(r.target)}));};
   for(const r of plan){
    if(handled.has(r.ordinal))continue;
    if(r.atomicGroup){const rows=r.atomicGroup.map(n=>plan.find(x=>x.ordinal===n&&x.atomicGroup===r.atomicGroup));r.atomicGroup.forEach(n=>handled.add(n));if(rows.some(x=>!x))continue;

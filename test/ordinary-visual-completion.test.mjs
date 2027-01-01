@@ -284,3 +284,31 @@ test('prior unresolved flag must not block two exact complete current verified c
  const bad={...body,result:['圖 7：任意錯譯',result[1],result[2]]};assert.deepEqual(ordinaryRequiredBodyRepairPlan({body:bad,terms}).map(r=>r.ordinal),[1]);
  terms.userKeys=new Set(['ScrubDISK']); assert.deepEqual(ordinaryRequiredBodyRepairPlan({body,terms}),[]);
 });
+
+test('real compact resolved BODY source from current Chamber and Buffer captures is repaired before paint without manufacturing unresolved flags',async()=>{
+ const {ordinaryRequiredBodyRepairPlan,applyOrdinaryRequiredBodyRepairs}=await import('../src/ordinary-visual-completion.mjs'),{parseGlossary}=await import('../src/core.mjs'),{defaultTerms}=await import('../src/glossary.mjs'),{default:packs}=await import('../src/public-draft-result-pack.json',{with:{type:'json'}}),{extractNativePdfPageText}=await import('../src/native-page-text.mjs');
+ const cases=[
+  ['foamtec-18',1,6,'及時且有效地對 AMAT 5500 TXZ® CHAMBER 做預防性維護（PM），同時改善微粒控制與機台復機表現，並盡可能延長機台正常運轉時間。','腔室'],
+  ['foamtec-01',2,5,'依正確程序及安全規範，從蝕刻機台拆下 AMAT DPS® Chamber，妥善備置以進行濕式清潔。','腔室'],
+  ['foamtec-19',7,7,'Buffer 全部 PM 完成後，在關閉 Buffer 上蓋前，使用 HT5790S MiraWIPES® 高纖無塵布對所有關鍵區域及真空密封表面進行最後一次擦拭。','緩衝']
+ ];
+ for(const [id,page,ordinal,old,required]of cases){
+  const saved=packs.find(p=>p.id===id).body[page-1],lines=saved.lines.slice(),result=lines.slice();result[ordinal]=old;
+  const body={lines,result},terms=parseGlossary(defaultTerms('fab'));
+  assert.equal(Object.hasOwn(body,'unresolved'),false);
+  const planned=ordinaryRequiredBodyRepairPlan({body,terms}).find(r=>r.ordinal===ordinal);assert.ok(planned,id+':'+page);
+  assert.ok(planned.target.includes(required));assert.doesNotMatch(planned.target,/\b(?:chamber|buffer)\b/iu);
+  assert.deepEqual(ordinaryRequiredBodyRepairPlan({body:{...body,unresolved:lines.map(()=>false)},terms}),ordinaryRequiredBodyRepairPlan({body,terms}));
+  for(const bad of [{...body,unresolved:undefined},{...body,unresolved:[]},Object.assign(Object.create({unresolved:lines.map(()=>false)}),body),Object.defineProperty({...body},'unresolved',{get(){throw Error('must not read accessor');}})])assert.deepEqual(ordinaryRequiredBodyRepairPlan({body:bad,terms}),[]);
+  assert.equal(ordinaryRequiredBodyRepairPlan({body,terms,blocked:(_s,i)=>i===ordinal}).some(r=>r.ordinal===ordinal),false);
+  // Independently owned synthetic text geometry for the exact same complete
+  // public source strings; no source-frame repaint or PDF parser required.
+  const height=(lines.length+2)*50,view={rotation:0,width:2400,height,transform:[1,0,0,-1,0,height],viewBox:[0,0,2400,height]};
+  const raw={items:lines.map((str,i)=>({str,dir:'ltr',transform:[12,0,0,12,20,height-50-i*50],width:Math.min(2200,str.length*4),height:12,fontName:'f1',hasEOL:true}))};
+  const {section}=await extractNativePdfPageText({pg:{rotate:0},raw,view,p:page,OPS:{}});assert.deepEqual(section.units.map(u=>u.orig),lines);
+  section.units[ordinal].put(old);
+  assert.equal(applyOrdinaryRequiredBodyRepairs({body,section,terms,current:()=>true,blocked:(_s,i)=>i===ordinal}).length,0);
+  const committed=applyOrdinaryRequiredBodyRepairs({body,section,terms,current:()=>true});assert.ok(committed.some(r=>r.ordinal===ordinal));assert.equal(body.result[ordinal],planned.target);assert.equal(section.units[ordinal].tr,planned.target);assert.equal(Object.hasOwn(body,'unresolved'),false);
+  assert.equal(applyOrdinaryRequiredBodyRepairs({body,section,terms,current:()=>true}).length,0);
+ }
+});
