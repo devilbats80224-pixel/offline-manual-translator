@@ -157,15 +157,26 @@ export function planRetainedNativeLiteralGroups({source,target,runs,placement,ri
    }
   }
   let flow=planReviewedRoleTargetFlow(groups.map(toFlow),measure),extension=0;
-  if(!flow){
-   // Only the last edited group at the end of the original row can request
-   // a minimal measured right extension. The caller must prove this whole
-   // extension is clean and that retained/current neighboring pixels survive.
-   const last=groups.at(-1);if(last.sourceOperators.at(-1)!==runs.at(-1).i)return null;
-   const m=measure(last.target,8,{bold:false,italic:false});if(!m||![m.width,m.right,m.carrier].every(Number.isFinite))return null;
-   extension=Math.ceil(Math.max(0,last.scope[0]+.75+Math.max(m.width,m.right,m.carrier)+.5-last.scope[2])*4)/4;
-   if(extension<=0||last.scope[2]+extension>rightLimit||neighborScopes.some(q=>overlap(q,[last.scope[2],last.scope[1],last.scope[2]+extension,last.scope[3]])))return null;
-   last.scope[2]+=extension;flow=planReviewedRoleTargetFlow(groups.map(toFlow),measure);
+  // A complete tiny fit is not necessarily the best valid fit. For the final
+  // edited group only, search its measured unobstructed right corridor before
+  // accepting smaller typography. The extension is exactly the minimum
+  // rounded width required by actual glyph metrics, not an arbitrary margin
+  // or font-size acceptance threshold. Every pixel is independently verified.
+  const last=groups.at(-1),terminal=last.sourceOperators.at(-1)===runs.at(-1).i,originalScope=last.scope.slice(),currentSize=flow?.rows.find(r=>r.ordinal===last.ordinal)?.placement.size??0;
+  if(terminal&&rightLimit>originalScope[2]){
+   for(const size of geometryFitSizes(placement.size,{preferred:8,absoluteGrid:false,coordinateExtent:Math.max(...originalScope.map(Math.abs),Math.abs(rightLimit))})){
+    if(size<=currentSize)break;
+    const m=measure(last.target,size,{bold:false,italic:false});
+    if(!m||![m.width,m.left,m.right,m.ascent,m.descent,m.carrier].every(Number.isFinite)||m.width<=0||m.carrier<=0||m.ascent+m.descent<=0)continue;
+    const p={x:originalScope[0]+.75,y:placement.y},extra=Math.ceil(Math.max(0,p.x+Math.max(m.width,m.right,m.carrier)+.5-originalScope[2])*4)/4;
+    if(extra<=0||originalScope[2]+extra>rightLimit||p.x-m.left<originalScope[0]+.5||p.y-m.descent<originalScope[1]+.5||p.y+m.ascent>originalScope[3]-.5||p.y-size*.2<originalScope[1]||p.y+size*.9>originalScope[3])continue;
+    const expanded=[originalScope[0],originalScope[1],originalScope[2]+extra,originalScope[3]],added=[originalScope[2],originalScope[1],expanded[2],originalScope[3]];
+    if(neighborScopes.some(q=>overlap(q,added))||protectedScopes.some(q=>overlap(q,expanded)))continue;
+    last.scope=expanded;const candidate=planReviewedRoleTargetFlow(groups.map(toFlow),measure);
+    const row=candidate?.rows.find(r=>r.ordinal===last.ordinal);
+    if(row&&row.placement.size>currentSize){flow=candidate;extension=extra;break;}
+    last.scope=originalScope.slice();
+   }
   }
   if(!flow||groups.some(g=>protectedScopes.some(q=>overlap(q,g.scope))))return null;
   return {sourceOnly:true,paintAuthority:false,groups,retainedOperators:retained.map(r=>r.i),protectedScopes,extension,flow:{...flow,rows:flow.rows.map(r=>({...r,retainedNativeLiteral:true}))}};
