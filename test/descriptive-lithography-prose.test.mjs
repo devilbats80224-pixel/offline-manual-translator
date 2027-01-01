@@ -10,6 +10,7 @@ const cases=[
 for(const [s,t,bads] of cases)test(s,()=>{assert.equal(conditionScreen(s,t),true);for(const bad of bads)assert.equal(conditionScreen(s,bad),false)});
 test('actual while of simultaneous action still requires temporal meaning',()=>assert.equal(conditionScreen('While cleaning the chamber, inspect the seals.','清潔腔室，檢查密封件。'),false));
 import packs from '../src/public-draft-result-pack.json' with {type:'json'};
+import cornellHistoryRevision from '../src/current-cornell-mask-history-semantic-revision.json' with {type:'json'};
 import{readRecoveredReviewedPreviewPage}from '../src/recovered-reviewed-preview.mjs';
 import{readEarlyBundledDraft,readBundledCompletedVisualFrame,readVerifiedInstalledVisualArchive}from '../src/reviewed-results-pack.mjs';
 test('both genuine Cornell pages recover complete native prose and retain the original 25-number array',async()=>{
@@ -53,7 +54,7 @@ test('actual Cornell history is one complete reading across the extracted Perkin
  const row=q.rows.find(x=>x.rowId===4);assert.deepEqual(row.memberOrdinals,[4,5]);assert.match(row.source,/Perkin Elmer developed/);assert.match(row.translation,/Perkin Elmer 開發 Micralign 1:1/);assert.equal(q.body.result[5],'');assert.ok(!q.body.unresolved.some(Boolean));assert.ok(conditionScreen(row.source,row.translation));
  const g=q.record.localCorrection.nativeSource.nativeAuthoredContinuationGroups[0];assert.deepEqual(g.memberOrdinals,[4,5]);assert.equal(g.rawIndices.length,2);assert.ok(g.rawIndices.flat().every((x,i,a)=>!i||x>a[i-1]));const bad=structuredClone(p);bad.body[0].result[5]='不相符的原譯文';assert.equal(readRecoveredReviewedPreviewPage(bad,page),null);
  const prior=readEarlyBundledDraft({sha:p.rawSHA,bytes:p.rawBytes,recipe:p.recipe}),body=prior.body[0],image=prior.images[0],f=await readBundledCompletedVisualFrame(prior,page,{body,image,geometry:p.nativeSkeleton[0].view,current:()=>true});
- assert.ok(f?.current());assert.equal(f.afterSHA,q.record.afterSHA);assert.ok(readVerifiedInstalledVisualArchive(f,{page,body,image}));
+ assert.ok(f?.current());const revision=cornellHistoryRevision.localProofs.find(x=>x.edition===p.rawSHA&&x.page===page);assert.equal(revision.priorAfterSHA,q.record.afterSHA);assert.equal(f.afterSHA,revision.afterSHA);assert.ok(readVerifiedInstalledVisualArchive(f,{page,body,image}));assert.ok(conditionScreen(row.source,row.translation));
 });
 test('RPS kit cleaning heavy buildup and speciality tools reaching edge and ignitor are complementary descriptive roles',()=>{
  const source="Foamtec's specially designed RPS Kit products are tailored for cleaning heavy buildup, while their specialty tools make it easy to access the RPS edge and ignitor areas.";
