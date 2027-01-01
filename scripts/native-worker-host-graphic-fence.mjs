@@ -1,0 +1,19 @@
+// Fresh graphic source receipts are registered in a private host WeakMap.
+// Workers only receive structured-cloned PDF requests and can never possess
+// one of those identities. Do not duplicate the host-only source catalogue
+// into each isolated native worker; fail closed with read-only null proofs.
+import path from 'node:path';
+import {fileURLToPath} from 'node:url';
+const root=fileURLToPath(new URL('../src/',import.meta.url));
+const readers=new Set(['layout.mjs','ordinary-adjacent-wordmark-visual.mjs','upload-coverage.mjs'].map(f=>path.resolve(root,f)));
+const host=path.resolve(root,'fresh-reviewed-graphic-source.mjs');
+const denied=path.resolve(root,'native-worker-host-graphic-unavailable.mjs');
+export function nativeWorkerHostGraphicFence(){
+ return {name:'native-worker-host-graphic-fence',setup(builder){
+  builder.onResolve({filter:/fresh-reviewed-graphic-source\.mjs$/},args=>{
+   if(path.resolve(args.resolveDir,args.path)!==host)return;
+   if(!readers.has(args.importer))return {errors:[{text:'Native worker cannot import the host graphic source producer'}]};
+   return {path:denied};
+  });
+ }};
+}

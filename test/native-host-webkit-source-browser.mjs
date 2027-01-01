@@ -3,11 +3,12 @@
 import assert from 'node:assert/strict';import {createHash} from 'node:crypto';
 import {createServer} from 'node:http';import {once} from 'node:events';
 import {webkit,devices} from '@playwright/test';import {build} from 'esbuild';
+import {nativeWorkerHostGraphicFence} from '../scripts/native-worker-host-graphic-fence.mjs';
 import {makeNativeWorkerBrowserFixture} from './native-worker-browser-fixture.mjs';
 const source=await makeNativeWorkerBrowserFixture('A',{pageNumber:3,scopeOnly:true});
 const version=createHash('sha256').update('source-level-host-phase-fixture').digest('hex');
 const config={bundle:true,write:false,format:'iife',platform:'browser',loader:{'.wasm':'binary'},define:{'import.meta.url':'location.href',__NATIVE_PDF_WORKER_VERSION__:JSON.stringify(version),__NATIVE_PDF_OPAQUE_REVIEW__:'true'},target:'chrome138',minify:true};
-const worker=(await build({...config,entryPoints:['src/pdf-native-worker.mjs']})).outputFiles[0].text;
+const worker=(await build({...config,entryPoints:['src/pdf-native-worker.mjs'],plugins:[nativeWorkerHostGraphicFence()]})).outputFiles[0].text;
 const probe=(await build({...config,stdin:{resolveDir:process.cwd(),contents:`
  import {pdfjs} from './src/read.mjs';import {WorkerMessageHandler} from 'pdfjs-dist/legacy/build/pdf.worker.mjs';
  import {openLayout,pipePDF} from './src/layout.mjs';import {getPdfDirectPreview} from './src/pdf-preview-scope.mjs';

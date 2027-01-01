@@ -1,0 +1,24 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {build} from 'esbuild';
+import {readFile} from 'node:fs/promises';
+import {runInNewContext} from 'node:vm';
+import {nativeWorkerHostGraphicFence} from '../scripts/native-worker-host-graphic-fence.mjs';
+import * as unavailable from '../src/native-worker-host-graphic-unavailable.mjs';
+test('native worker excludes the host graphic producer and its source-only data, preserving exact fingerprint and no authority',async()=>{
+ const recipe=await readFile(new URL('../build.mjs',import.meta.url),'utf8'),wf=recipe.indexOf('const nativeWorkerFiles='),wl=recipe.indexOf('if(new Set(nativeWorkerFiles)',wf);
+ const exact=runInNewContext(recipe.slice(wf,wl)+'\n nativeWorkerFiles;');
+ const options={entryPoints:['src/pdf-native-worker.mjs'],bundle:true,write:false,minify:true,format:'iife',platform:'browser',metafile:true,loader:{'.wasm':'binary'},define:{__NATIVE_PDF_WORKER_VERSION__:'"test"',__NATIVE_PDF_OPAQUE_REVIEW__:'true','import.meta.url':'location.href'},target:'chrome138',legalComments:'inline'};
+ const old=await build(options),current=await build({...options,plugins:[nativeWorkerHostGraphicFence()]});
+ const host='src/fresh-reviewed-graphic-source.mjs',catalogues=['src/current-photo-source-reading-a1.json','src/current-photo-source-reading-a1-second.json','src/current-photo-source-reading-a1-third.json'];
+ assert.ok(Object.hasOwn(old.metafile.inputs,host));assert.equal(Object.hasOwn(current.metafile.inputs,host),false);
+ for(const f of catalogues){assert.ok(Object.hasOwn(old.metafile.inputs,f));assert.equal(Object.hasOwn(current.metafile.inputs,f),false);}
+ assert.ok(old.outputFiles[0].contents.length>current.outputFiles[0].contents.length);
+ assert.deepEqual(Object.keys(current.metafile.inputs).filter(f=>f.startsWith('src/')&&!exact.includes(f)),[]);
+ assert.deepEqual(Object.keys(unavailable).sort(),['readFreshReviewedGraphicNotes','readFreshReviewedGraphicSourceCoverage']);
+ const fake={sourceOnly:true,current:()=>true,groups:[{}],revision:[1]};
+ assert.equal(unavailable.readFreshReviewedGraphicNotes(fake,{doc:fake,page:1}),null);
+ assert.equal(unavailable.readFreshReviewedGraphicSourceCoverage(fake,{doc:fake,page:1,revision:[1]}),null);
+ // A new worker consumer cannot actually import the host producer at all.
+ await assert.rejects(build({...options,entryPoints:undefined,stdin:{contents:'import {readFreshReviewedGraphicSource} from "./fresh-reviewed-graphic-source.mjs"; console.log(readFreshReviewedGraphicSource())',resolveDir:new URL('../src/',import.meta.url).pathname},plugins:[nativeWorkerHostGraphicFence()],logLevel:'silent'}),/Native worker cannot import the host graphic source producer/);
+});
