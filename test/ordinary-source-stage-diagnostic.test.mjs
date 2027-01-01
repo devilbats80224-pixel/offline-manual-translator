@@ -33,3 +33,10 @@ test('ordinary per-owner timing witness admits only fixed stages and opaque ordi
  assert.equal(ordinaryOwnerTimingWitness('ui-layout-ordinary-owner-arbitrary',{ordinal:7}),null);
  for(const ordinal of [-1,1.4,NaN,'7'])assert.equal(ordinaryOwnerTimingWitness(ordinaryOwnerTimingStages[0],{ordinal}),null);
 });
+
+test('exact target-only source placement diagnostic exposes only closed refusal/current stages',async()=>{
+ const {ordinarySourceStage,isRetainedPhysicalStage}=await import('../src/ordinary-source-stage-diagnostic.mjs'),flag='__paperflowSourceStageDiagnostics',orig=Object.getOwnPropertyDescriptor(globalThis,flag),info=console.info,seen=[];
+ const phases=['role-current','role-held','plan-current','same-member-held','source-facing-held','style-held','tile-held','prepare-current','commit-current','commit-held'];
+ try{Object.defineProperty(globalThis,flag,{value:true,configurable:true});console.info=(...a)=>seen.push(a);for(const x of phases){const s='reviewed-ui-target-only-'+x;assert.equal(isRetainedPhysicalStage(s),true);ordinarySourceStage(s);}ordinarySourceStage('reviewed-ui-target-only-private-content');assert.deepEqual(seen,phases.map(x=>['paperflow-source-stage','reviewed-ui-target-only-'+x]));}
+ finally{console.info=info;if(orig)Object.defineProperty(globalThis,flag,orig);else delete globalThis[flag];}
+});

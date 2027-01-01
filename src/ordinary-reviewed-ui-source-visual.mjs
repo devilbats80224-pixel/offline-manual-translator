@@ -405,7 +405,11 @@ export async function prepareOrdinaryReviewedUIVisual({doc,page,reading,placemen
     // English, including actionable button labels, and the textured
     // screenshot backing. Only adjacent bilingual paper ink is attempted,
     // after the same source asset/crop and current host checks.
-    const preserveAndRead=(sourceSupport=0)=>adjacent.push({owner,cell,sourcePixels:q,sourceStamp:a.data.slice(),sourceSupport,targetOnly:reviewedUIAdjacentTargetOnly({proof,owner,cell}),legendGroup:reviewedUIAdjacentLegendGroup({proof,owner,cell})??claimedLegend.get(cell.ordinal),camera:proof.cameraControlAdjacent===true});
+    const preserveAndRead=(sourceSupport=0)=>{
+     const targetOnly=reviewedUIAdjacentTargetOnly({proof,owner,cell});
+     if((reviewedPanels.targetOnlyNotes??[]).some(pin=>pin.edition===proof.edition&&pin.page===page&&pin.operatorIndex===owner.operatorIndex&&pin.ordinal===cell.ordinal))stage(targetOnly?'target-only-role-current':'target-only-role-held');
+     adjacent.push({owner,cell,sourcePixels:q,sourceStamp:a.data.slice(),sourceSupport,targetOnly,legendGroup:reviewedUIAdjacentLegendGroup({proof,owner,cell})??claimedLegend.get(cell.ordinal),camera:proof.cameraControlAdjacent===true});
+    };
     if(proof.cameraControlAdjacent||claimed.has(cell.ordinal)||sourceProtected){preserveAndRead();continue;}
     const role=currentBackingRole(proof.edition,page,owner,cell);
     let protectedTop=0;
@@ -490,7 +494,7 @@ export async function prepareOrdinaryReviewedUIVisual({doc,page,reading,placemen
     }
     const remaining=adjacent.filter(a=>!placedInside.has(a));
     const {groups,strategies}=reviewedUIAdjacentStrategies(remaining,project,clamp);
-    const placed=placeVerifiedAdjacentPhotoReadings({before,host:g,groups,strategies,protectedRects,createCanvas,current:live,preferSourceAttachment:remaining.some(a=>!a.camera),acceptLine:(group,i,{prior,target,width,height})=>{
+    const placed=placeVerifiedAdjacentPhotoReadings({before,host:g,groups,strategies,protectedRects,createCanvas,current:live,preferSourceAttachment:remaining.some(a=>!a.camera),onTargetOnlyStage:reason=>stage('target-only-'+reason),acceptLine:(group,i,{prior,target,width,height})=>{
      const sourceSupport=group.members[i].sourceSupport;
      // Original visible source and exact source-facing target already remain
      // intact; do not compare a short one-line translation to redundant
@@ -509,8 +513,8 @@ export async function prepareOrdinaryReviewedUIVisual({doc,page,reading,placemen
      let valid=true,committed=false;
      const sourceCurrent=()=>members.every(({sourcePixels:[sx,sy,sr,sb],sourceStamp})=>eq(original.getImageData(sx,sy,sr-sx,sb-sy).data,sourceStamp)&&eq(host.getImageData(sx,sy,sr-sx,sb-sy).data,sourceStamp));
      const guard=()=>{try{return valid=valid&&live()&&sourceCurrent()&&eq(original.getImageData(x,y,w,h).data,originalStamp)&&eq(host.getImageData(x,y,w,h).data,committed?targetStamp:hostStamp);}catch{return valid=false;}};
-     const commit=()=>{if(!guard())return false;if(committed)return true;host.putImageData(out,x,y);committed=true;if(!guard()){host.putImageData(prior,x,y);return false;}return true;};
-     if(!guard()){for(const {cell} of members)held(cell,'host-changed');continue;}
+     const commit=()=>{if(!guard()){if(group.targetOnly)stage('target-only-commit-held');return false;}if(committed)return true;host.putImageData(out,x,y);committed=true;if(!guard()){host.putImageData(prior,x,y);if(group.targetOnly)stage('target-only-commit-held');return false;}if(group.targetOnly)stage('target-only-commit-current');return true;};
+     if(!guard()){for(const {cell} of members)held(cell,'host-changed');if(group.targetOnly)stage('target-only-commit-held');continue;}
      for(const [i,{owner,cell}]of members.entries())result.push(Object.freeze({ordinal:cell.ordinal,source:cell.source,translation:cell.target,operatorIndex:owner.operatorIndex,sourceBox:reviewedUISourceCellRect(owner,cell),anchor:owner.anchor,box:r.lineBoxes[i],protectedBoxes:Object.freeze([q]),adjacent:true,targetOnly:group.targetOnly===true,current:guard,commit,previewOnly:true,saveAuthority:false}));
     }
    }finally{scratch.width=scratch.height=0;}

@@ -110,8 +110,8 @@ export function mapOwnedDirectLabel(claim,scope,viewport,label){
 // Actual ordinary preview fallback, never an original-photo replacement or
 // Save permission. Inspect the two already-mounted planes once, then commit
 // only the selected blank local rectangle. No new page render or recognition.
-export function placeVerifiedAdjacentPhotoReadings({before,host,groups,strategies,protectedRects,createCanvas,current,acceptLine,preferSourceAttachment=false}){
- const receipts=[];let measure;
+export function placeVerifiedAdjacentPhotoReadings({before,host,groups,strategies,protectedRects,createCanvas,current,acceptLine,preferSourceAttachment=false,onTargetOnlyStage}){
+ const receipts=[];let measure;const targetStage=x=>{try{onTargetOnlyStage?.(x);}catch{/* passive diagnostic only */}};
  try{
   const W=before.width,H=before.height,original=before.getContext('2d',{willReadFrequently:true});
   if(!current?.()||before===host.canvas||W!==host.canvas.width||H!==host.canvas.height||!Array.isArray(groups)||!groups.length||typeof createCanvas!=='function')return receipts;
@@ -154,11 +154,14 @@ export function placeVerifiedAdjacentPhotoReadings({before,host,groups,strategie
   if(preferSourceAttachment)for(let i=0;i<best.length;i++){
    const old=best[i];if(!current())continue;
    const keys=old.g.memberKeys??[old.g.id],sameMembers=g=>{const v=g.memberKeys??[g.id];return v.length===keys.length&&keys.every(k=>v.includes(k));};
+   const targeted=groups.filter(g=>g.targetOnly&&(g.memberKeys??[g.id]).some(k=>keys.includes(k)));if(targeted.some(g=>!sameMembers(g)))targetStage('same-member-held');
    const alternatives=groups.filter(g=>g.compact&&sameMembers(g)&&(!old.n.sourceAttached||g.targetOnly)).sort((a,b)=>Number(!!b.targetOnly)-Number(!!a.targetOnly)),fixed=[...protectedRects,...best.filter((_,j)=>j!==i).map(v=>v.n.box)];let replacement=null;
    for(const candidate of alternatives){
+    if(candidate.targetOnly)targetStage('plan-current');
     const alternative=buildNearPhotoLabelPlan({pixels:occupancy,width:W,height:H,groups:[candidate],protectedRects:fixed,measureText,preferSourceAttachment:true,...(candidate.targetOnly?{fontSize:Math.max(old.n.fontSize,14*Math.max(1,W/928))}:{})})[0];
-    if(!alternative?.sourceAttached||!alternative.sourceFacing||candidate.targetOnly&&(alternative.fontSize<old.n.fontSize||old.n.sourceAttached&&alternative.fontSize<=old.n.fontSize))continue;
-    const v=prepare(alternative);if(v){replacement=v;break;}
+    if(!alternative?.sourceAttached||!alternative.sourceFacing){if(candidate.targetOnly)targetStage('source-facing-held');continue;}
+    if(candidate.targetOnly&&(alternative.fontSize<old.n.fontSize||old.n.sourceAttached&&alternative.fontSize<=old.n.fontSize)){targetStage('style-held');continue;}
+    const v=prepare(alternative);if(v){if(candidate.targetOnly)targetStage('prepare-current');replacement=v;break;}if(candidate.targetOnly)targetStage('tile-held');
    }
    if(replacement)best[i]=replacement;
   }

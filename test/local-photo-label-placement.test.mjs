@@ -95,7 +95,7 @@ test('short exact target-only reading can occupy the original visible control-fa
  const {createCanvas}=await import('@napi-rs/canvas'),{placeVerifiedAdjacentPhotoReadings}=await import('../src/local-photo-label-placement.mjs');
  const width=400,height=330,before=createCanvas(width,height),host=createCanvas(width,height),owner=[180,35,390,170],figure=[181,81,230,100],paint=c=>{const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,width,height);g.fillStyle='#333';g.fillRect(180,35,210,135);g.fillRect(0,0,width,35);g.fillRect(0,180,width,12);};paint(before);paint(host);
  const memberKeys=['source-control'],a={id:'remote-bilingual',figure,ownerBounds:owner,memberKeys,lines:['Roughness Waviness ＝ 粗糙度／波紋度']},b={id:'local-target-only',figure,ownerBounds:owner,memberKeys,lines:['粗糙度／波紋度'],compact:true,targetOnly:true,sourceFacingOnly:true};
- const got=placeVerifiedAdjacentPhotoReadings({before,host:host.getContext('2d'),protectedRects:[owner,[0,180,width,192]],groups:[a,b],strategies:[[a.id]],preferSourceAttachment:true,createCanvas,current:()=>true,acceptLine:()=>true});
+ const stages=[],got=placeVerifiedAdjacentPhotoReadings({before,host:host.getContext('2d'),protectedRects:[owner,[0,180,width,192]],groups:[a,b],strategies:[[a.id]],preferSourceAttachment:true,createCanvas,current:()=>true,acceptLine:()=>true,onTargetOnlyStage:r=>stages.push(r)});assert.deepEqual(stages,['plan-current','prepare-current']);
  assert.deepEqual(got.map(x=>x.id),[b.id]);assert.ok(got[0].sourceAttached);assert.ok(got[0].box[2]<=owner[0]);assert.ok(got[0].box[1]<figure[3]&&got[0].box[3]>figure[1]);
 });
 
