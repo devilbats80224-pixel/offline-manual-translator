@@ -138,3 +138,24 @@ test('independent authored stroke footprint supplies foreign rule geometry witho
  // Unknown coloured artwork remains foreign, never a new paint grant.
  assert.equal(whiteBodyOwnerRegion({...args,foreign:[[25,18,35,21]]}),null);
 });
+
+test('complete selected paragraph clears every actual source line when a shorter lower line has a foreign revision to its right',async()=>{
+ const {createCanvas}=await import('@napi-rs/canvas');
+ const {prepareClosedWhiteCaption}=await import('../src/ordinary-closed-caption.mjs');
+ const width=600,height=140,before=createCanvas(width,height),g=before.getContext('2d'),host=createCanvas(width,height).getContext('2d');
+ g.fillStyle='white';g.fillRect(0,0,width,height);g.fillStyle='black';g.font='20px sans-serif';g.fillText('Semiconductor & Microsystems',44,62);g.fillText('Fabrication Laboratory',44,99);g.fillText('Revision: A',365,99);
+ const boxes=[[40,40,360,74],[40,72,300,108]],foreign=[[360,80,500,111]],source='Semiconductor & Microsystems Fabrication Laboratory',translation='半導體與微系統製造實驗室';
+ host.drawImage(before,0,0);const initial=host.getImageData(0,0,width,height).data;
+ const args={before,host,boxes,foreign,source,translation,unboxed:true,createCanvas,current:()=>true};
+ const p=prepareClosedWhiteCaption(args);assert.ok(p?.commit(),'complete current source clearance');
+ const after=host.getImageData(0,0,width,height).data;
+ const lowerInk=[];for(let y=80;y<108;y++)for(let x=40;x<300;x++){const k=(y*width+x)*4;if(initial[k]<246)lowerInk.push(k);}
+ assert.ok(lowerInk.length);assert.ok(lowerInk.every(k=>after[k]===255&&after[k+1]===255&&after[k+2]===255),'all lower original glyphs are removed, even if the complete target fits above');
+ assert.ok(p.boxes.every(q=>q[3]<=80));
+ const inside=(q,x,y)=>x>=q[0]&&x<q[2]&&y>=q[1]&&y<q[3];
+ for(let y=0;y<height;y++)for(let x=0;x<width;x++)if(!inside(p.region,x,y)||foreign.some(q=>inside(q,x,y))){const k=(y*width+x)*4;assert.deepEqual(after.subarray(k,k+4),initial.subarray(k,k+4));}
+ p.rollback();assert.deepEqual(host.getImageData(0,0,width,height).data,initial);
+ g.fillStyle='black';g.fillRect(80,91,6,6);host.drawImage(before,0,0);
+ assert.equal(prepareClosedWhiteCaption({...args,foreign:[...foreign,[78,89,88,100]]}),null,'a foreign owner in the selected lower source cannot authorize erasure');
+ assert.equal(prepareClosedWhiteCaption({...args,current:()=>false}),null);
+});

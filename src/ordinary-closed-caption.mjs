@@ -147,6 +147,54 @@ export function trimmedWhiteBodyOwnerRegion({original,host,width:W,height:H,boxe
  for(let k=0;k<queue.length;k++){const [x,y]=queue[k];for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){if(!dx&&!dy)continue;const X=x+dx,Y=y+dy;if(inMain(X,Y)||!ink(X,Y))continue;const i=(Y-t)*w+X-l;if(seen[i])continue;if(protectedAt(X,Y))return null;seen[i]=1;queue.push([X,Y]);background.set([255,255,255,255],i*4);}}
  return {...base,region:[l,t,r,b],paintArea:base.region,background};
 }
+// A clipped union can retain an entire shorter source line when a
+// foreign owner occupies only the extra width of a wider earlier line.
+// Verify the complete selected source ink, not simply the first paint area.
+function completeWhiteSourceClear({original,host,width:W,height:H,boxes,foreign,proof}){
+ const [l,t,r,b]=proof.region,w=r-l;
+ const contains=(q,x,y)=>x>=q[0]&&x<q[2]&&y>=q[1]&&y<q[3];
+ for(const q of boxes){
+  let ink=0;
+  for(let y=Math.max(0,Math.floor(q[1]));y<Math.min(H,Math.ceil(q[3]));y++)for(let x=Math.max(0,Math.floor(q[0]));x<Math.min(W,Math.ceil(q[2]));x++){
+   if(foreign.some(f=>contains(f,x,y)))continue;
+   const i=(y*W+x)*4;if(original[i+3]!==255||Math.min(original[i],original[i+1],original[i+2])>=246)continue;
+   ink++;if(!contains(proof.region,x,y)||[0,1,2,3].some(j=>host[i+j]!==original[i+j]))return false;
+   const k=((y-t)*w+x-l)*4;if(proof.background&&[0,1,2,3].some(j=>proof.background[k+j]!==255))return false;
+  }
+  if(!ink)return false;
+ }
+ return true;
+}
+// Reuse existing independently measured per-line clearance. Reconcile
+// only changes proved by each one-line transaction into the same original
+// current host; the union is storage geometry, not a white paint region.
+export function disjointWhiteBodyOwnerRegion({original,host,width:W,height:H,boxes,foreign=[],source,target,extend=false}={}){
+ try{
+  if(!Array.isArray(boxes)||boxes.length<2||!boxes.every(valid)||!foreign.every(valid))return null;
+  const proofs=boxes.map((box,i)=>{
+   const args={original,host,width:W,height:H,boxes:[box],foreign:[...foreign,...boxes.filter((_,j)=>i!==j)],source,target,extend};
+   return whiteBodyOwnerRegion(args)??trimmedWhiteBodyOwnerRegion(args);
+  });
+  if(proofs.some(p=>!p||p.blueCodes?.length||p.inkColor||p.bold!==proofs[0].bold))return null;
+  const [l,t,r,b]=[Math.min(...proofs.map(p=>p.region[0])),Math.min(...proofs.map(p=>p.region[1])),Math.max(...proofs.map(p=>p.region[2])),Math.max(...proofs.map(p=>p.region[3]))],w=r-l,h=b-t;
+  if(!Number.isSafeInteger(w*h*4))return null;
+  const background=new Uint8ClampedArray(w*h*4),contains=(q,x,y)=>x>=q[0]&&x<q[2]&&y>=q[1]&&y<q[3];
+  for(let y=t;y<b;y++)background.set(host.subarray((y*W+l)*4,(y*W+r)*4),(y-t)*w*4);
+  for(const p of proofs){
+   const [x0,y0,x1,y1]=p.region,pw=x1-x0;
+   for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++){
+    const src=((y-y0)*pw+x-x0)*4,dst=((y-t)*w+x-l)*4,i=(y*W+x)*4;
+    const value=p.background?p.background.subarray(src,src+4):[255,255,255,255];
+    if(value.every((v,j)=>v===host[i+j]))continue;
+    if(value.some(v=>v!==255)||foreign.some(q=>contains(q,x,y))||value.some((_,j)=>host[i+j]!==original[i+j]))return null;
+    background.set(value,dst);
+   }
+  }
+  const paintArea=proofs.map(p=>p.paintArea??p.region).sort((a,b)=>(b[2]-b[0])*(b[3]-b[1])-(a[2]-a[0])*(a[3]-a[1]))[0];
+  const out={region:[l,t,r,b],paintArea,background,bold:proofs[0].bold,blueCodes:[],disjoint:true};
+  return completeWhiteSourceClear({original,host,width:W,height:H,boxes,foreign,proof:out})?out:null;
+ }catch{return null;}
+}
 // Authored coloured section bands are not text-size restrictions. On the
 // unchanged actual source, identify the real full horizontal fill and clear
 // only the text owner; reconstruct the original background from the empty
@@ -191,7 +239,7 @@ export function prepareClosedWhiteCaption({before,host,boxes,foreign=[],translat
  try{
   if(typeof translation!=='string'||!/\p{Script=Han}/u.test(translation)||parts&&(!Array.isArray(parts)||parts.length<2||parts.some(t=>typeof t!=='string'||!t.trim())||parts.join(' ')!==translation)||!current?.()||!before||!host)return null;
   const W=before.width,H=before.height;if(host.canvas.width!==W||host.canvas.height!==H)return null;
-  const original=before.getContext('2d').getImageData(0,0,W,H),prior=host.getImageData(0,0,W,H),proof=unboxed?(sourceGroup?whiteBodyGroupOwnerRegion({original:original.data,host:prior.data,width:W,height:H,sourceBoxes:sourceGroup.sourceBoxes,currentBoxes:sourceGroup.currentBoxes,foreign,source,target:translation}):whiteBodyOwnerRegion({original:original.data,host:prior.data,width:W,height:H,boxes,foreign,source,target:translation,extend})??trimmedWhiteBodyOwnerRegion({original:original.data,host:prior.data,width:W,height:H,boxes,foreign,source,target:translation,extend})??highlightedBodyOwnerRegion({original:original.data,host:prior.data,width:W,height:H,boxes,foreign,source,target:translation})):null,region=unboxed?proof?.region:closedWhiteCaptionRegion({original:original.data,host:prior.data,width:W,height:H,boxes,foreign});
+  const original=before.getContext('2d').getImageData(0,0,W,H),prior=host.getImageData(0,0,W,H),args={original:original.data,host:prior.data,width:W,height:H,boxes,foreign,source,target:translation,extend};const proof=unboxed?(sourceGroup?whiteBodyGroupOwnerRegion({original:original.data,host:prior.data,width:W,height:H,sourceBoxes:sourceGroup.sourceBoxes,currentBoxes:sourceGroup.currentBoxes,foreign,source,target:translation}):whiteBodyOwnerRegion({original:original.data,host:prior.data,width:W,height:H,boxes,foreign,source,target:translation,extend})??(()=>{const trimmed=trimmedWhiteBodyOwnerRegion(args);return trimmed&&completeWhiteSourceClear({...args,proof:trimmed})?trimmed:disjointWhiteBodyOwnerRegion(args);})()??highlightedBodyOwnerRegion({original:original.data,host:prior.data,width:W,height:H,boxes,foreign,source,target:translation})):null,region=unboxed?proof?.region:closedWhiteCaptionRegion({original:original.data,host:prior.data,width:W,height:H,boxes,foreign});
   if(!region)return null;
   const [x,y,x1,y1]=region,w=x1-x,h=y1-y,canvas=createCanvas(w,h),ctx=canvas.getContext('2d');
   const natural=Math.max(1,Math.floor(Math.min(...boxes.map(q=>q[3]-q[1]))*.86));
@@ -206,6 +254,10 @@ export function prepareClosedWhiteCaption({before,host,boxes,foreign=[],translat
   if(proof?.background){const bg=ctx.createImageData(w,h);bg.data.set(proof.background);ctx.putImageData(bg,0,0);}else{ctx.fillStyle='white';ctx.fillRect(0,0,w,h);}ctx.fillStyle=proof?.inkColor?'rgb('+proof.inkColor.join(',')+')':'black';ctx.font=fontStyle+plan.size+'px '+family;ctx.textBaseline='alphabetic';
   const placed=[];for(const [i,line]of plan.lines.entries()){const baseline=offsetY+padding+plan.asc+i*plan.step,metric=ctx.measureText(line);if(proof?.blueCodes?.length){let xx=offsetX+padding,rest=line;const re=new RegExp('('+proof.blueCodes.join('|')+')','g');for(const seg of rest.split(re)){if(!seg)continue;ctx.fillStyle=proof.blueCodes.includes(seg)?'#0069a7':'black';ctx.fillText(seg,xx,baseline);xx+=ctx.measureText(seg).width;}}else ctx.fillText(line,offsetX+padding,baseline);placed.push([x+offsetX+padding,y+baseline-(metric.actualBoundingBoxAscent||plan.asc),x+offsetX+padding+metric.width,y+baseline+(metric.actualBoundingBoxDescent||plan.desc)]);}
   const data=ctx.getImageData(0,0,w,h),backup=host.getImageData(x,y,w,h);
+  if(proof?.disjoint)for(let yy=0;yy<h;yy++)for(let xx=0;xx<w;xx++){
+   const k=(yy*w+xx)*4,X=x+xx,Y=y+yy,inTarget=X>=area[0]&&X<area[2]&&Y>=area[1]&&Y<area[3];
+   if((!inTarget||foreign.some(q=>X>=q[0]&&X<q[2]&&Y>=q[1]&&Y<q[3]))&&[0,1,2,3].some(j=>data.data[k+j]!==proof.background[k+j]))return null;
+  }
   // Every change is in the proven caption interior; actual red border and
   // all neighboring source artwork are never written to.
   let at=0;const partBoxes=plan.partLineCounts.map(n=>{const b=placed.slice(at,at+n);at+=n;return b;});return {region,boxes:placed,partBoxes,imageData:data,x,y,plan,commit:()=>{if(!current())return false;const check=host.getImageData(x,y,w,h).data;if(check.some((v,i)=>v!==backup.data[i]))return false;host.putImageData(data,x,y);if(!current()){host.putImageData(backup,x,y);return false;}return true;},rollback:()=>host.putImageData(backup,x,y)};
