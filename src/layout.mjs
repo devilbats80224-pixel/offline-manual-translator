@@ -5,7 +5,7 @@ import {prepareClosedWhiteCaption,closedCaptionFragmentParts} from './ordinary-c
 import {preserveUntranslatedSourceTiles} from './ordinary-source-literal-retention.mjs';
 import {hasReviewedVisiblePhotoCaption,prepareReviewedVisiblePhotoCaption} from './reviewed-visible-photo-caption.mjs';
 import {hasOrdinaryDirectFlatLabels,prepareOrdinaryDirectFlatLabels} from './ordinary-direct-flat-label-visual.mjs';
-import {prepareOrdinaryAdjacentWordmarkVisual,prepareOrdinaryAdjacentProductVisual,prepareOrdinaryFreshSourceNotesVisual,isOrdinaryAdjacentArtworkStage} from './ordinary-adjacent-wordmark-visual.mjs';
+import {prepareOrdinaryAdjacentWordmarkVisual,prepareOrdinaryAdjacentProductVisual,prepareOrdinaryFreshSourceNotesVisual,isOrdinaryAdjacentArtworkStage,actualAdjacentArtworkPdfRect} from './ordinary-adjacent-wordmark-visual.mjs';
 import {adjacentProductLabelDimensions} from './reviewed-adjacent-product-label.mjs';
 import {deferOrdinaryOptionalNativeFallback} from './ordinary-native-fallback-policy.mjs';
 import {prepareOrdinaryExactRecoveredVisual,currentAtomicOrdinaryRemainder} from './ordinary-exact-recovered-visual.mjs';
@@ -2254,7 +2254,8 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
             const region={page:s.p,width:before.width,height:before.height,rows:s.units.map((u,rowId)=>({rowId,source:u.orig,boxes:u.boxes.map(project)})),placements,protectedPaint:[]};
             const records=placements.map(p=>({page:s.p,source:p.source,translation:p.translation,state:'preview-only',kind:'ordinary-rotated-visual',previewOnly:true,saveVerified:false}));
             const wordmark=await prepareOrdinaryAdjacentWordmarkVisual({source:documentBuffer,page:originalPage,list,OPS:pdfjs.OPS,viewport,raw,bodyPlacements:placements,before,host,createCanvas,current,annotations,onStage:adaptiveNote});
-            const wordmarkCommitted=wordmark?.current()&&wordmark.commit()&&wordmark.current();if(wordmarkCommitted){adaptiveNote('adjacent-wordmark-committed');region.protectedPaint.push(wordmark.box);for(const row of wordmark.rows)records.push({page:s.p,state:'image-caption',source:row.source,translation:row.translation,previewOnly:true,saveVerified:false});}
+            const wordmarkBox=wordmark&&actualAdjacentArtworkPdfRect(viewport,wordmark.box),wordmarkAnchor=wordmark&&actualAdjacentArtworkPdfRect(viewport,wordmark.sourceAnchor);
+            const wordmarkCommitted=wordmarkBox&&wordmarkAnchor&&wordmark?.current()&&wordmark.commit()&&wordmark.current();if(wordmarkCommitted){adaptiveNote('adjacent-wordmark-committed');region.protectedPaint.push(wordmark.box);for(const row of wordmark.rows)records.push({page:s.p,state:'image-caption',kind:'reviewed-adjacent-wordmark',source:row.source,translation:row.translation,box:wordmarkBox,anchor:wordmarkAnchor,previewOnly:true,saveVerified:false});}
 
             adaptiveNote(committed?'ordinary-rotated-placement-current':'ordinary-rotated-placement-held');
             return {direct:true,blob:null,nativeRegion:region,layout:records,overflow:[],laidOutPages:1,nativeOrdinaryAdaptiveCurrent:()=>current()&&(!committed||target.current())&&(!wordmarkCommitted||wordmark.current())};

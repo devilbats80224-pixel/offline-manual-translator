@@ -1,6 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import * as reading from '../src/public-embedded-image-draft-reading.mjs';
 import * as visual from '../src/ordinary-adjacent-wordmark-visual.mjs';
+import orthogonalReview from '../src/fo04-orthogonal-original-source-review.json' with {type:'json'};
 import catalogue from '../src/public-embedded-image-draft-catalog.json' with {type:'json'};
 import manifest from '../src/public-manual-source-manifest.json' with {type:'json'};
 const fixture=(id='foamtec-02',page=1)=>{const p=catalogue.pages.find(r=>r.id===id&&r.page===page),m=manifest.rows.find(x=>x.sha256===p.edition),named=p.sourceOwners.map(o=>{const [w,h]=o.key.match(/rgba:(\d+)x(\d+):/u).slice(1).map(Number);return {operatorIndex:o.operatorIndex,width:w,height:h,anchor:o.box.slice()};}),raster=p.sourceOwners.map(o=>o.box.slice());return {doc:{fileDigest:p.edition,sections:Array.from({length:m.pages},(_,i)=>({p:i+1,view:{rotation:p.rotation}})),namedRasterOwnersAt:()=>named,rasterAt:()=>raster},page,bytes:m.bytes,section:structuredClone(p.section),current:()=>true,named,raster};};
@@ -129,8 +130,37 @@ test('actual Fo04 rotated artwork uses orthogonal native roster matrix, not none
 
 // Focused exact source-only fixture, no PDF rasterization/OCR. Existing CI
 // canonical local fixture can supply the same owned PDF path.
-test('real Fo04 original PDF.js orthogonal named owner roster admits only the exact current logo',async()=>{
+test('real Fo04 original PDF.js orthogonal roster and independent source artwork closure use exact edition and per-page native source proof',async()=>{
  const file=process.env.FO04_ORIGINAL_SOURCE??(process.env.ORDINARY_CURRENT_FOOTER_FIXTURES?process.env.ORDINARY_CURRENT_FOOTER_FIXTURES+'/foamtec-04.pdf':null);if(!file)return;
- const {readFile}=await import('node:fs/promises'),{createHash}=await import('node:crypto'),{getDocument,OPS,VerbosityLevel}=await import('pdfjs-dist/legacy/build/pdf.mjs'),{rasterBounds}=await import('../src/pdf-image-bounds.mjs');const bytes=await readFile(file),task=getDocument({data:new Uint8Array(bytes),disableFontFace:true,useSystemFonts:false,verbosity:VerbosityLevel.ERRORS});
- try{const pdf=await task.promise;for(const page of [1,6,11]){const req=fixture('foamtec-04',page);assert.equal(createHash('sha256').update(bytes).digest('hex'),req.doc.fileDigest);const source=await pdf.getPage(page),upright=[],orthogonal=[];assert.equal(source.rotate,90);const raster=rasterBounds(await source.getOperatorList(),OPS,{onUprightNamed:o=>upright.push(o),onOrthogonalNamed:o=>{if(Math.abs(o.matrix[0])<1e-7&&Math.abs(o.matrix[3])<1e-7)orthogonal.push(o);}});req.doc.rasterAt=()=>raster;req.doc.namedRasterOwnersAt=()=>upright;req.doc.orthogonalRasterOwnersAt=()=>orthogonal;assert.ok(orthogonal.some(o=>o.width===293&&o.height===144));assert.ok(!upright.some(o=>o.width===293&&o.height===144));const result=reading.projectCanonicalBundledImageSource(req);assert.equal(result.lines[0],'Foamtec International');assert.equal(result.result[0],'豐美國際');assert.equal(result.imageReview.graphicSourceUnknown,1);source.cleanup();}}finally{await task.destroy();}
+ const {readFile}=await import('node:fs/promises'),{createHash}=await import('node:crypto'),{getDocument,OPS,VerbosityLevel}=await import('pdfjs-dist/legacy/build/pdf.mjs'),{rasterBounds}=await import('../src/pdf-image-bounds.mjs'),{sourceGraphicInventory}=await import('../src/source-graphic-inventory.mjs'),{PDFDocument,PDFName}=await import('pdf-lib');const bytes=await readFile(file),H=data=>createHash('sha256').update(data).digest('hex'),task=getDocument({data:new Uint8Array(bytes),disableFontFace:true,useSystemFonts:false,verbosity:VerbosityLevel.ERRORS}),rawPdf=await PDFDocument.load(bytes);
+ try{const pdf=await task.promise;for(let page=1;page<=pdf.numPages;page++){
+  const req=fixture('foamtec-04',page),proof=orthogonalReview.pages.find(q=>q.page===page);assert.equal(H(bytes),req.doc.fileDigest);const source=await pdf.getPage(page),upright=[],orthogonal=[],paint=[];assert.equal(source.rotate,90);
+  const [op,raw,ann]=await Promise.all([source.getOperatorList(),source.getTextContent(),source.getAnnotations({intent:'any'})]),v=source.getViewport({scale:1});
+  const raster=rasterBounds(op,OPS,{onUprightNamed:o=>upright.push(o),onOrthogonalNamed:o=>{if(Math.abs(o.matrix[0])<1e-7&&Math.abs(o.matrix[3])<1e-7)orthogonal.push(o);},onRasterPaint:r=>paint.push(r)});
+  const inv=sourceGraphicInventory(op,OPS,raster,paint,ann.length,{items:raw.items,viewBox:v.viewBox,rotation:v.rotation,annotations:ann});
+  req.doc.rasterAt=()=>raster;req.doc.namedRasterOwnersAt=()=>upright;req.doc.orthogonalRasterOwnersAt=()=>orthogonal;req.doc.graphicInventoryAt=()=>inv;
+  assert.ok(orthogonal.some(o=>o.width===293&&o.height===144));assert.ok(!upright.some(o=>o.width===293&&o.height===144));
+  if(proof){
+   assert.deepEqual(inv,proof.inventory);const r=rawPdf.getPage(page-1).node.Resources().lookup(PDFName.of('XObject'));assert.equal(r.entries().length,proof.owners.length);
+   for(const o of proof.owners){const ref=r.get(PDFName.of(o.resource.slice(1)));assert.equal(ref.toString(),o.ref);assert.equal(H(rawPdf.context.lookup(ref).contents),o.rawSHA);}
+   const vectors=op.fnArray.flatMap((n,i)=>n===OPS.constructPath?[{operatorIndex:i,draw:op.argsArray[i]?.[0],commands:Array.from(op.argsArray[i]?.[1]?.[0]??[]),bounds:Array.from(op.argsArray[i]?.[2]??[])}]:[]);
+   assert.equal(H(JSON.stringify(vectors)),proof.vectorReview.sourcePathSHA);
+  }
+  const result=reading.projectCanonicalBundledImageSource(req);assert.equal(result.lines[0],'Foamtec International');assert.equal(result.imageReview.graphicSourceUnknown,proof?0:1);source.cleanup();
+ }}finally{await task.destroy();}
 });
+
+test('orthogonal original whole graphic roster closes only independently reviewed no-text photos and the actual wordmark',()=>{
+ const approved=[1,2,3,4,5,7,8,9];
+ for(const page of [...approved,6,10,11]){
+  const req=rotateFixture(page),row=catalogue.pages.find(r=>r.id==='foamtec-04'&&r.page===page);
+  const inventory=orthogonalReview.pages.find(r=>r.page===page)?.inventory??{vector:true,annotation:false,annotationCount:0,annotationUnknown:false,rasterCount:7,tiny:1,unboundRaster:false,needsQuickScan:true};
+  req.doc.graphicInventoryAt=()=>inventory;const got=reading.projectCanonicalBundledImageSource(req);assert.equal(got.imageReview.graphicSourceUnknown,approved.includes(page)?0:1);
+  if(!approved.includes(page))continue;
+  // Independent other photo matrix mutation must not clear whole source,
+  // even though the canonical wordmark itself remains readable.
+  req.orthogonal.find(q=>q.width===640).matrix[4]++;assert.equal(reading.projectCanonicalBundledImageSource(req).imageReview.graphicSourceUnknown,1);
+ }
+});
+
+test('rotated mounted adjacent caption retains actual raw source and target rectangle geometry',()=>{const v={convertToPdfPoint:(x,y)=>[y/2,x/2]};assert.deepEqual(visual.actualAdjacentArtworkPdfRect(v,[80,20,240,120]),[10,40,60,120]);assert.equal(visual.actualAdjacentArtworkPdfRect(v,[80,20,40,120]),null);});

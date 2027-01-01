@@ -1,3 +1,4 @@
+import orthogonalSourceReview from './fo04-orthogonal-original-source-review.json' with {type:'json'};
 import fo13PartialSource from './fo13-partial-original-photo-source.json' with {type:'json'};
 import {boundedSourceSHA256} from './bounded-source-sha.mjs';
 import catalogue from './public-embedded-image-draft-catalog.json' with {type:'json'};
@@ -10,6 +11,7 @@ import {readReceipt} from './workspace.mjs';
 import {prepareGraphicDraftPreviewWithReason,bindGraphicDraftPreview} from './graphic-draft-preview.mjs';
 import {readBoundCurrentInlineControlBodyReading} from './inline-control-native-reading.mjs';
 const isSHA=s=>typeof s==='string'&&/^[a-f0-9]{64}$/u.test(s);
+const sameMatrix=(a,b)=>Array.isArray(a)&&Array.isArray(b)&&a.length===6&&b.length===6&&a.every((x,i)=>Number.isFinite(x)&&Number.isFinite(b[i])&&Math.abs(x-b[i])<=1e-7);
 const sameBox=(a,b)=>Array.isArray(a)&&Array.isArray(b)&&a.length===4&&b.length===4&&a.every((x,i)=>Number.isFinite(x)&&Number.isFinite(b[i])&&Math.abs(x-b[i])<1e-5);
 let pages;
 const lookup=(edition,page)=>{
@@ -106,9 +108,11 @@ const knownLogoOwners=new Set([
 // Clear source uncertainty only when an exact whole-page original-role
 // review contains the actual canonical wordmark and every remaining photo
 // or decorative vector. This is not a paint or Save receipt.
-function completeWordmarkSourceReview(doc,page,bytes,r,section,named,raster,current){
+function completeWordmarkSourceReview(doc,page,bytes,r,section,named,raster,current,namedCurrent=()=>doc.namedRasterOwnersAt?.(page)===named){
  try{
-  const e=r.wordmarkFullSourceReview,inv=doc.graphicInventoryAt?.(page),review=section.imageReview;
+  const e=r.wordmarkFullSourceReview??orthogonalSourceReview.pages.find(p=>p.edition===doc.fileDigest&&p.page===page),inv=doc.graphicInventoryAt?.(page),review=section.imageReview;
+  const rotated=e?.rotation!==undefined;
+  if(rotated&&(e.rotation!==r.rotation||doc.sections[page-1]?.view?.rotation!==e.rotation||!isSHA(e.originalFrameSHA)))return false;
   const clocks=e?.originalClockRows??[],clockText=clocks.map(o=>o.text),count=clockText.length+adjacentWordmarkRows.length;
   if(!Array.isArray(clocks)||clocks.some(o=>!Number.isSafeInteger(o.operatorIndex)||!/^(?:[01]?\d|2[0-3]):[0-5]\d$/u.test(o.text))||new Set(clocks.map(o=>o.operatorIndex)).size!==clocks.length)return false;
   if(!e||e.schema!=='exact-original-wordmark-and-photo-source-review-v1'||e.edition!==doc.fileDigest||e.page!==page||e.sourceBytes!==bytes||e.pageCount!==doc.sections.length||e.sourceOnly!==true||e.semanticApproved!==false||e.paintAuthority!==false||e.saveAuthority!==false||e.automaticStore!==false||r.unmatched!==0||
@@ -125,12 +129,12 @@ function completeWordmarkSourceReview(doc,page,bytes,r,section,named,raster,curr
    if(o.role==='exact-existing-wordmark-reading'){if(!knownLogoOwners.has(key)||!isSHA(o.rawSHA))return false;mark++;}
    else if(o.role==='exact-original-numeric-camera-clock'){if(!isSHA(o.rawSHA)||clocks.filter(x=>x.operatorIndex===o.operatorIndex&&x.text===o.clock).length!==1)return false;clockCount++;}
    else if(o.role!=='verified-no-independent-readable-text')return false;
-   const n=named.findIndex((x,i)=>!exact.has(i)&&x.operatorIndex===o.operatorIndex&&x.width===o.width&&x.height===o.height&&sameBox(x.anchor,o.box));
+   const n=named.findIndex((x,i)=>!exact.has(i)&&x.operatorIndex===o.operatorIndex&&x.width===o.width&&x.height===o.height&&sameBox(x.anchor,o.box)&&(!rotated||x.orthogonal===true&&Array.isArray(o.matrix)&&o.matrix.length===6&&sameMatrix(x.matrix,o.matrix)));
    const b=raster.findIndex((x,i)=>!boxes.has(i)&&sameBox(x,o.box));
-   const c=r.sourceOwners.findIndex((x,i)=>!catalogueOwners.has(i)&&x.operatorIndex===o.operatorIndex&&x.key===key&&sameBox(x.box,o.box));
+   const c=r.sourceOwners.findIndex((x,i)=>!catalogueOwners.has(i)&&x.operatorIndex===o.operatorIndex&&x.key===key&&sameBox(x.box,o.box)&&(!rotated||sameMatrix(x.matrix,o.matrix)));
    if(n<0||b<0||c<0)return false;exact.add(n);boxes.add(b);catalogueOwners.add(c);
   }
-  return mark===1&&clockCount===clocks.length&&current()===true&&doc.graphicInventoryAt(page)===inv&&doc.namedRasterOwnersAt?.(page)===named&&doc.rasterAt?.(page)===raster;
+  return mark===1&&clockCount===clocks.length&&current()===true&&doc.graphicInventoryAt(page)===inv&&namedCurrent()&&doc.rasterAt?.(page)===raster;
  }catch{return false;}
 }
 const adjacentProjectionOrdinals=new WeakMap();
@@ -225,7 +229,7 @@ export function projectKnownAdjacentWordmarkReading({doc,page,bytes,section,curr
   const replace=(a,b)=>[...a.slice(0,at),...b,...a.slice(at+4)],lines=replace(section.lines,adjacentWordmarkRows.map(x=>x.source)),result=replace(section.result,adjacentWordmarkRows.map(x=>x.translation)),unresolved=replace(section.unresolved,[false,false,false]);
   const imageReview=section.imageReview?{...section.imageReview,labels:lines.length,unplaced:Math.min(lines.length,(section.imageReview.unplaced??0)+1)}:section.imageReview;
   const projected={...section,lines,result,unresolved,imageReview};
-  if(completeWordmarkSourceReview(doc,page,bytes,r,projected,named,raster,current))projected.imageReview={...imageReview,graphicSourceUnknown:0};
+  if(completeWordmarkSourceReview(doc,page,bytes,r,projected,named,raster,current,namedCurrent))projected.imageReview={...imageReview,graphicSourceUnknown:0};
   adjacentProjectionOrdinals.set(projected,{doc,page,source:doc.sections[page-1],at,lines:lines.slice(),current:prior.current});
   return projected;
  }catch{return section;}

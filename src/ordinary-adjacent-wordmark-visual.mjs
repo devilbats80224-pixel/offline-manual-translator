@@ -10,6 +10,11 @@ const box=ps=>[Math.min(...ps.map(p=>p[0])),Math.min(...ps.map(p=>p[1])),Math.ma
 const valid=q=>Array.isArray(q)&&q.length===4&&q.every(Number.isFinite)&&q[0]<q[2]&&q[1]<q[3];
 const same=(a,b)=>a.length===b.length&&a.every((x,i)=>x===b[i]);
 const project=(q,v)=>box([[q[0],q[1]],[q[0],q[3]],[q[2],q[1]],[q[2],q[3]]].map(p=>v.convertToViewportPoint(...p)));
+// Display y-down rectangle back to its authored PDF coordinates. All
+// four corners are required for orthogonal page rotations.
+export function actualAdjacentArtworkPdfRect(viewport,q){
+ try{if(!valid(q)||typeof viewport?.convertToPdfPoint!=='function')return null;const result=box([[q[0],q[1]],[q[0],q[3]],[q[2],q[1]],[q[2],q[3]]].map(p=>viewport.convertToPdfPoint(...p)));return valid(result)?result:null;}catch{return null;}
+}
 const matrixBox=([a,b,c,d,e,f])=>box([[e,f],[e+a,f+b],[e+c,f+d],[e+a+c,f+b+d]]);
 const read=(objects,name)=>new Promise(resolve=>{try{objects.get(name,resolve);}catch{resolve(null);}});
 // These bounds are protection only, never source membership or a glyph
