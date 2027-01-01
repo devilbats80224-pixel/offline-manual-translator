@@ -18,10 +18,11 @@ test('parallel source is hosted-only and requires conservative known capacity',(
  for(const changed of [{cores:3},{free:5*1024**3},{cpuMax:'200000 100000'},{cpuMax:''},{memoryMax:'6442450944',memoryCurrent:'1024'},{memoryCurrent:'unknown'},{memoryHigh:'6442450944',memoryCurrent:'1'},{os:'darwin'}])assert.equal(pairSourceParallelAdmission(env,{...adequate,...changed}),false);
 });
 const partialReceipt={sourcePages:373,hashOnlyRecords:1941,approvedCompleteHits:26,actualLookups:1960,held:7,negatives:14,novel:1,reviewedWholeParagraphs:{groups:10},automaticStore:false,paintAuthority:false};
-const receipt={...partialReceipt,approvedCompleteModeHits:{ordinary:26,sop:26},committedContextRows:2,oldPlacementHeld:1,commitNegatives:6,fallbackCommitObserved:1,reloadedLookup:2,
- fallbackHits:147,fallbackModes:{ordinary:147,sop:147},fallbackNegative:4,reviewedConflictContextHits:3,
- reviewedWholeParagraphs:{groups:10,members:13,legacyMembers:22,archivePages:7,provider:0,negatives:5,route:'current-source-reviewed-archive',sourceOnly:true,paintAuthority:false,automaticStore:false},
- modeHits:{ordinary:3,sop:3},bulkHits:302,bulkModeHits:{ordinary:2,sop:2},residualHits:244,residualModeHits:{ordinary:4,sop:4},
+// Synthetic complete child contract, not a claimed actual corpus split.
+const receipt={...partialReceipt,historicalContextualBackfill:1,actualLookups:1950,exactSourceOnlyHits:10,exactSourceOnlyBulk:3,exactSourceOnlyResidual:2,exactSourceOnlyRevised:1,approvedCompleteHits:24,approvedSourceOnlyHits:2,approvedCompleteModeHits:{ordinary:26,sop:26},committedContextRows:2,oldPlacementHeld:1,commitNegatives:6,fallbackCommitObserved:1,reloadedLookup:2,
+ fallbackHits:147,fallbackModes:{ordinary:147,sop:147},fallbackNegative:4,reviewedConflictContextHits:0,resolvedRpsContext:{owners:3,provider:0,wrongScopeNegatives:9,contextNegatives:6,genuineConflict:1},
+ reviewedWholeParagraphs:{groups:10,members:13,legacyMembers:22,archivePages:7,retainedNativeGroups:1,provider:0,negatives:8,route:'current-source-reviewed-archive',sourceOnly:true,paintAuthority:false,automaticStore:false},
+ modeHits:{ordinary:3,sop:3},bulkHits:299,bulkModeHits:{ordinary:2,sop:2},residualHits:242,residualModeHits:{ordinary:4,sop:4},
  occurrenceHits:62,occurrenceModeHits:{ordinary:4,sop:4},closedHits:83,closedModeHits:{ordinary:5,sop:5},recoveryHits:2,recoveryModeHits:{ordinary:1,sop:1},
  equipmentHits:27,equipmentModeHits:{ordinary:2,sop:2},navigationHits:41,navigationModeHits:{ordinary:5,sop:5},finalFiniteHits:6,finalFiniteModeHits:{ordinary:3,sop:3},
  contextualLabelHits:14,contextualLabelModeHits:{ordinary:8,sop:8}};
@@ -50,7 +51,7 @@ test('nonzero, missing or incomplete child receipt can never qualify',async()=>{
 });
 test('successful child exit cannot qualify a partial or altered full witness receipt',async()=>{
  const {commitNegatives,...missing}=receipt;
- const invalid=[partialReceipt,missing,{...receipt,unverified:true},{...receipt,bulkHits:301},{...receipt,approvedCompleteModeHits:{ordinary:26}},{...receipt,fallbackModes:{ordinary:147,sop:'147'}},{...receipt,reviewedWholeParagraphs:{...receipt.reviewedWholeParagraphs,provider:1}},{...receipt,reviewedWholeParagraphs:{...receipt.reviewedWholeParagraphs,automaticStore:true}},{...receipt,reviewedWholeParagraphs:{...receipt.reviewedWholeParagraphs,route:'old-fragmented-route'}}];
+ const invalid=[partialReceipt,missing,{...receipt,unverified:true},{...receipt,bulkHits:301},{...receipt,exactSourceOnlyHits:9},{...receipt,approvedSourceOnlyHits:1},{...receipt,exactSourceOnlyRevised:11},{...receipt,reviewedConflictContextHits:3},{...receipt,resolvedRpsContext:{...receipt.resolvedRpsContext,provider:1}},{...receipt,approvedCompleteModeHits:{ordinary:26}},{...receipt,fallbackModes:{ordinary:147,sop:'147'}},{...receipt,reviewedWholeParagraphs:{...receipt.reviewedWholeParagraphs,provider:1}},{...receipt,reviewedWholeParagraphs:{...receipt.reviewedWholeParagraphs,automaticStore:true}},{...receipt,reviewedWholeParagraphs:{...receipt.reviewedWholeParagraphs,route:'old-fragmented-route'}}];
  for(const value of invalid){
   const c=realChild('console.log('+JSON.stringify(JSON.stringify(value))+')'),job=startReviewedPairSourceChild('invented-source-root',{spawnImpl:c.spawnImpl,installSignals:false,writeLog:()=>{}});
   try{await assert.rejects(job.finish(),/receipt incomplete/u);assert.equal(c.child.exitCode,0);}finally{await job.close();}

@@ -60,17 +60,27 @@ function exactReceipt(value){
  // These exact fields mirror that witness's existing full assertions;
  // a revised corpus/count is a deliberate transport-contract update.
  const both=n=>({ordinary:n,sop:n});
+ // The child separately proves the actual generic association and the
+ // current exact source-only successor. The sole successful coverage census
+ // remains 1960, with the smaller approved, bulk and residual cohorts each
+ // conserved. No source-only successor can be relabeled generic authority.
+ const dynamic=['actualLookups','exactSourceOnlyHits','exactSourceOnlyBulk','exactSourceOnlyResidual','exactSourceOnlyRevised','approvedCompleteHits','approvedSourceOnlyHits','bulkHits','residualHits'];
+ if(!value||dynamic.some(k=>!Number.isSafeInteger(value[k])||value[k]<0)||
+    value.actualLookups+value.exactSourceOnlyHits!==1960||value.approvedCompleteHits+value.approvedSourceOnlyHits!==26||
+    value.bulkHits+value.exactSourceOnlyBulk!==302||value.residualHits+value.exactSourceOnlyResidual!==244||
+    ['exactSourceOnlyBulk','exactSourceOnlyResidual','exactSourceOnlyRevised','approvedSourceOnlyHits'].some(k=>value[k]>value.exactSourceOnlyHits))return false;
  return isDeepStrictEqual(value,{
-  sourcePages:373,hashOnlyRecords:1941,approvedCompleteHits:26,approvedCompleteModeHits:both(26),
+  historicalContextualBackfill:1,sourcePages:373,hashOnlyRecords:1941,approvedCompleteModeHits:both(26),
   committedContextRows:2,oldPlacementHeld:1,commitNegatives:6,fallbackCommitObserved:1,reloadedLookup:2,
-  fallbackHits:147,fallbackModes:both(147),fallbackNegative:4,reviewedConflictContextHits:3,
-  reviewedWholeParagraphs:{groups:10,members:13,legacyMembers:22,archivePages:7,provider:0,negatives:5,route:'current-source-reviewed-archive',sourceOnly:true,paintAuthority:false,automaticStore:false},
-  actualLookups:1960,held:7,novel:1,negatives:14,modeHits:both(3),
-  bulkHits:302,bulkModeHits:both(2),residualHits:244,residualModeHits:both(4),
+  fallbackHits:147,fallbackModes:both(147),fallbackNegative:4,reviewedConflictContextHits:0,resolvedRpsContext:{owners:3,provider:0,wrongScopeNegatives:9,contextNegatives:6,genuineConflict:1},
+  reviewedWholeParagraphs:{groups:10,members:13,legacyMembers:22,archivePages:7,retainedNativeGroups:1,provider:0,negatives:8,route:'current-source-reviewed-archive',sourceOnly:true,paintAuthority:false,automaticStore:false},
+  held:7,novel:1,negatives:14,modeHits:both(3),
+  bulkModeHits:both(2),residualModeHits:both(4),
   occurrenceHits:62,occurrenceModeHits:both(4),closedHits:83,closedModeHits:both(5),
   recoveryHits:2,recoveryModeHits:both(1),equipmentHits:27,equipmentModeHits:both(2),
   navigationHits:41,navigationModeHits:both(5),finalFiniteHits:6,finalFiniteModeHits:both(3),
-  contextualLabelHits:14,contextualLabelModeHits:both(8),automaticStore:false,paintAuthority:false
+  contextualLabelHits:14,contextualLabelModeHits:both(8),automaticStore:false,paintAuthority:false,
+  ...Object.fromEntries(dynamic.map(k=>[k,value[k]]))
  });
 }
 const waitFor=(promise,ms)=>new Promise(resolve=>{const timer=setTimeout(()=>resolve(false),ms);promise.then(()=>{clearTimeout(timer);resolve(true);});});
