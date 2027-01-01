@@ -1,3 +1,4 @@
+import reticleDiagramSources from './current-zero-raster-vector-reading.json' with {type:'json'};
 import {readRpsDiagramLiteralRole} from './rps-maintenance-body.mjs';
 import {nativeItemOwnershipForPage} from './native-item-ownership.mjs';
 import {boundedSourceSHA256} from './bounded-source-sha.mjs';
@@ -58,6 +59,16 @@ const pureNumber=/^(?:[-+−±]?(?:\d+(?:\.\d+)?|\.\d+)(?:\s*[%°℃″′])?)(?
 const ritTeosEdition='5b3e3c74885d505247a36a98916158e555458e61ebc71aae0d40313e8023fbe7';
 const ritTeosPageRows=Object.freeze([26,24,20,14,33,33,26,27]);
 export function verifiedInstitutionHeaderLiteral(source,{documentDigest=null,sourcePage=null,sourceOrdinal=null,nativePageLines=null}={}){
+ if(source!=='RIT'||!Number.isSafeInteger(sourceOrdinal))return false;
+ // The independently reviewed original ASML reticle figure contains two
+ // rotated printed school marks, not separate words to infer/paint. Bind
+ // the exact current whole-page source roster and the actual printed rows;
+ // the existing source-role paths preserve both without an OCR duplicate.
+ const diagram=reticleDiagramSources.entries.find(e=>e.edition===documentDigest&&e.page===sourcePage&&e.disposition==='native-reticle-diagram-archive-only'&&e.vectorRoles?.schoolIdentifierRetained===true&&e.diagramReview?.nativeDiagramIdentifierCount===2);
+ if(source==='RIT'&&diagram&&Array.isArray(nativePageLines)&&nativePageLines.length===diagram.nativeRowsCount){
+  const lines=Array.from({length:nativePageLines.length},(_,i)=>Object.getOwnPropertyDescriptor(nativePageLines,String(i))?.value);
+  if(lines.every(v=>typeof v==='string')&&boundedSourceSHA256(JSON.stringify(lines))===diagram.nativeSourceRowsSHA&&lines.filter(v=>v===source).length===diagram.diagramReview.nativeDiagramIdentifierCount&&lines[sourceOrdinal]===source)return true;
+ }
  if(source!=='RIT'||sourceOrdinal!==0||documentDigest!==ritTeosEdition||!Number.isInteger(sourcePage)||sourcePage<1||sourcePage>ritTeosPageRows.length||
     !Array.isArray(nativePageLines)||nativePageLines.length!==ritTeosPageRows[sourcePage-1])return false;
  const lines=Array.from({length:nativePageLines.length},(_,i)=>Object.getOwnPropertyDescriptor(nativePageLines,String(i))?.value);
