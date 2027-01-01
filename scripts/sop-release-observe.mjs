@@ -1,4 +1,5 @@
 import {execFileSync} from 'node:child_process';
+import {validSharedRuntimeAssets} from './shared-runtime-assets.mjs';
 import {runtimeTreeDigest,classifySopRelease} from './sop-release-scope.mjs';
 const SHA=/^[0-9a-f]{40}$/u,DIGEST=/^[0-9a-f]{64}$/u;
 const official=Object.freeze({
@@ -21,6 +22,10 @@ export function validateLiveManifest(project,live){
  const config=official[project];
  if(!config||!live||typeof live!=='object'||Array.isArray(live))return false;
  const keys=Object.keys(live).sort(),expected=['commit',...config.fields];
+ if(project==='translator'&&(Object.hasOwn(live,'shared_runtime_assets')||Object.hasOwn(live,'offline_html_sha256'))){
+  if(!validSharedRuntimeAssets(live.shared_runtime_assets)||!DIGEST.test(live.offline_html_sha256??''))return false;
+  expected.push('shared_runtime_assets','offline_html_sha256');
+ }
  if(project==='translator'&&Object.hasOwn(live,'illustrated_sop')){
   const m=live.illustrated_sop;
   if(!m||typeof m!=='object'||Array.isArray(m)||!Object.hasOwn(m,'sop/index.html')||!Object.hasOwn(m,'sop/style.css')||Object.keys(m).length>200||
@@ -38,13 +43,13 @@ export async function observeReleaseScope({cwd,project,base,head,fetcher=fetch})
   if(!res.ok||res.url!==url||res.redirected)return hold('missing-live-release');
   // Bound response before accepting JSON; prevent unknown payload or invalid SHA.
   const reader=res.body.getReader();let size=0,parts=[];
-  try{for(;;){const {done,value}=await reader.read();if(done)break;size+=value.length;if(size>8192)throw Error('Unbounded release manifest');parts.push(value);}}finally{await reader.cancel();}
+  try{for(;;){const {done,value}=await reader.read();if(done)break;size+=value.length;if(size>1024*1024)throw Error('Unbounded release manifest');parts.push(value);}}finally{await reader.cancel();}
   const live=JSON.parse(Buffer.concat(parts).toString('utf8'));
   if(!validateLiveManifest(project,live))return hold('invalid-live-release');
   const liveTree=readGitTree(cwd,live.commit),digest=runtimeTreeDigest(liveTree);
   // This is only eligibility observation. The subsequent package/publish stage must stream
   // and check exact official runtime artifact bytes and verify guide package+all actual device views.
   const scope=classifySopRelease({base,head,live:live.commit,baseTree:readGitTree(cwd,base),headTree:readGitTree(cwd,head),liveTree,liveRuntimeTree:digest,baseAncestor:ancestor(cwd,base,head),liveAncestor:ancestor(cwd,live.commit,head),sameProject:true,manifestAttested:true});
-  return scope.lane==='docs-candidate'?Object.freeze({...scope,runtimePin:Object.freeze(Object.fromEntries(['commit',...config.fields].map(k=>[k,live[k]])))}):scope;
+  return scope.lane==='docs-candidate'?Object.freeze({...scope,runtimePin:Object.freeze(Object.fromEntries(['commit',...config.fields,...(live.shared_runtime_assets?['offline_html_sha256','shared_runtime_assets']:[])].map(k=>[k,live[k]])))}):scope;
  }catch{return hold('release-or-tree-unavailable');}
 }

@@ -58,7 +58,9 @@ import {reviewedPdfPageProof} from './reviewed-pdf-page-proof.mjs';
 import {semiconductorNames} from './semiconductor-names.mjs';
 import {chamberContexts,detectDocumentChamber,resolveChamberComponentDraft,resolveChamberMethodDraft,resolveChamberEvaluationDraft} from './chamber-context.mjs';
 import {defaultTerms} from './glossary.mjs';
-import {openOCR} from './ocr-engine.mjs';
+import {openOCR as openEmbeddedOCR} from './ocr-engine.mjs';
+import {hasHostedSharedRuntime,loadHostedAssetGroup} from './hosted-shared-runtime.mjs';
+const openOCR=async()=>{if(hasHostedSharedRuntime())await loadHostedAssetGroup('ocr');return openEmbeddedOCR();};
 import {prefetchImagePages,scanImageGroups,chooseImageLanes,createDocumentOCRSession} from './image-prefetch.mjs';
 import {noConfirmedImageText,keepImageReading,imageReviewReport,imageReviewNotice,imagePlacementDisposition} from './image-review.mjs';
 import {openEngine,createAuxiliaryEngine} from './engine.mjs';
@@ -3348,7 +3350,7 @@ if(!fullSopOffline){
   }
  });
 }else $('storage-open').hidden=true;
-status(__LITE__?'選擇文件後將使用裝置端翻譯。':'選擇文件後自動開始；本檔已內嵌語言模型，不用連網下載。');redraw();
+status(__LITE__?'選擇文件後將使用裝置端翻譯。':hasHostedSharedRuntime()?'選擇文件後自動開始；需要時載入公共本機翻譯資源，原稿不離裝置。':'選擇文件後自動開始；本檔已內嵌語言模型，不用連網下載。');redraw();
 
 const surprise=$('title-surprise'),surpriseTrigger=$('title-surprise-trigger'),surpriseImage=$('title-surprise-image');
 surpriseTrigger.onclick=()=>{

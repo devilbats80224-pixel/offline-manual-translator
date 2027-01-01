@@ -1,3 +1,4 @@
+import {hasHostedSharedRuntime,loadHostedAssetGroup,waitForHostedBoot} from './hosted-shared-runtime.mjs';
 // The visible controls load before the ONNX scripts in a streamed single
 // file. A script element can already exist with only a partial textContent.
 // Only the build-owned marker after both ONNX blocks proves the bytes arrived.
@@ -30,6 +31,7 @@ function waitForEmbeddedPackage(){
 export function openPackagedEngine(open,progress,signal){
  if(signal?.aborted)return Promise.reject(new DOMException('已暫停','AbortError'));
  if(packedAssetsReady())return open(progress);
+ if(hasHostedSharedRuntime()){progress?.('waiting-for-package');return loadHostedAssetGroup('translation').then(()=>{if(signal?.aborted)throw new DOMException('已暫停','AbortError');return open(progress);});}
  progress?.('waiting-for-package');
  return new Promise((resolve,reject)=>{
   let cancelled=false;
@@ -54,6 +56,7 @@ export function openPackagedEngine(open,progress,signal){
 // for the existing package marker and the parser to finish before painting;
 // never create a model worker merely to check an alias.
 export function waitForVisualReusePackage(progress){
+ if(hasHostedSharedRuntime())return waitForHostedBoot();
  if(document.readyState!=='loading')return Promise.resolve();
  progress?.('waiting-for-package');
  return openPackagedEngine(()=>{

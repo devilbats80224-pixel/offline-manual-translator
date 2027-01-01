@@ -1,3 +1,4 @@
+import {stagedSharedPaths,serveStagedShared} from './hosted-shared-assets.mjs';
 import assert from 'node:assert/strict';
 import {createServer} from 'node:http';
 import {performance} from 'node:perf_hooks';
@@ -25,12 +26,13 @@ const bundleDelayOverride=process.env.SOP_TEST_SLOW_COLD_BUNDLE;
 assert.ok(bundleDelayOverride===undefined||['0','1'].includes(bundleDelayOverride),'Invalid cold bundle delay override.');
 const slowColdBundle=bundleDelayOverride===undefined?holdHeader:bundleDelayOverride==='1';
 const htmlPath=process.env.PAPERFLOW_TEST_HTML??'dist/維修手冊_離線翻譯.html';
-const staged=candidateNative?JSON.parse(await readFile(join(dirname(htmlPath),'build.json'),'utf8')):null;
+const staged=(candidateNative||process.env.PAPERFLOW_TEST_HTML)?JSON.parse(await readFile(join(dirname(htmlPath),'build.json'),'utf8')):null;
 if(staged){
  assert.match(staged.sop_full_sha256,/^[a-f0-9]{64}$/u);
  assert.match(staged.commit,/^[a-f0-9]{40}$/u);
  if(process.env.GITHUB_SHA)assert.equal(staged.commit,process.env.GITHUB_SHA);
 }
+const stagedShared=staged?.shared_runtime_assets?stagedSharedPaths(staged):new Map();
 const translationMarker=Buffer.from('<script type="application/octet-stream" data-translation-worker>');
 const ocrMarker=Buffer.from('<script type="application/octet-stream" data-ocr="worker.js">');
 const headEndMarker=Buffer.from('">');
@@ -48,6 +50,7 @@ try{
  if(candidateNative)assert.ok(head.includes('data-sop-native-host-preview="verified-v1"'),'Expected exact staged release receiver.');
  if(legacyNative)assert.ok(!head.includes('data-sop-native-host-preview'),'Legacy renderer must remain off.');
  header=Buffer.from(head.includes('data-sop-full-bridge="v1"')?head:localFullSopBundle(head));
+ if(stagedShared.size){const content=await readFile(htmlPath,'utf8'),matches=[...content.matchAll(/<script referrerpolicy="no-referrer" src="http:\/\/127\.0\.0\.1:[0-9]+\/offline-manual-translator\/assets\/runtime\/[a-f0-9]{64}\.js" integrity="sha256-[^"]+"><\/script>/gu)];assert.equal(matches.length,2);cut=Buffer.byteLength(content.slice(0,matches[1].index));ocrAt=size;}else{
  const scratch=Buffer.alloc(65536+128);
  let carried=0;
  for(let filePos=0;filePos<size&&ocrAt===-1;){
@@ -61,7 +64,7 @@ try{
   carried=Math.min(search.length,128);
   search.copy(scratch,0,search.length-carried);
   filePos+=n;
- }
+ }}
  assert.ok(cut>headerEnd&&cut<ocrAt);
 }finally{await fileHandle.close();}
 const encodedBytes=size-headerEnd+header.length;
@@ -76,6 +79,7 @@ const nodeEpoch=()=>Math.round(performance.timeOrigin+performance.now());
 const nodeLoopStart=performance.eventLoopUtilization();
 const externalAtStart=process.memoryUsage().external;
 const server=createServer((q,r)=>{
+ if(serveStagedShared(stagedShared,dirname(htmlPath),q,r))return;
  if(q.method!=='GET')return r.writeHead(405).end();
  if(q.url==='/sop-browser/'){http.parent=true;return r.writeHead(200,{'content-type':'text/html'}).end('<!doctype html><html><body></body></html>');}
  if(q.url!=='/offline-manual-translator/sop-full.html?sopPageFocus=1'||http.child)return r.writeHead(404).end();
@@ -103,7 +107,7 @@ const server=createServer((q,r)=>{
   r.end();
  })().catch(e=>{if(!abort.signal.aborted){http.failure=e.code??e.name;r.destroy();}});
 });
-await new Promise(r=>server.listen(0,'127.0.0.1',r));
+await new Promise(r=>server.listen(stagedShared.size?Number(process.env.PAPERFLOW_STAGE_TEST_PORT):0,'127.0.0.1',r));
 const base='http://127.0.0.1:'+server.address().port;
 let browser;
 try{
@@ -112,7 +116,7 @@ try{
  const outside=[];
  // The two loopback GETs are served only by this fixture. Keep them out of
  // the interception callback; any external HTTP(S) is still blocked.
- const isFixture=url=>url.origin===base&&['/sop-browser/','/offline-manual-translator/sop-full.html?sopPageFocus=1'].includes(url.pathname+url.search);
+ const isFixture=url=>url.origin===base&&(['/sop-browser/','/offline-manual-translator/sop-full.html?sopPageFocus=1'].includes(url.pathname+url.search)||stagedShared.has(url.pathname)&&!url.search);
  ctx.on('request',request=>{
   const url=new URL(request.url());
   if(/^https?:$/u.test(url.protocol)&&(!isFixture(url)||request.method()!=='GET'))outside.push(request.method());
