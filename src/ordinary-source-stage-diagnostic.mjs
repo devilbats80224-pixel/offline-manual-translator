@@ -21,3 +21,14 @@ export function ordinarySourceStage(stage){
   console.info('paperflow-source-stage',stage);
  }catch{/* Passive observation only; never changes route or current proof. */}
 }
+
+// Optional mixed-background counters only. Fixed schema excludes text, paths,
+// absolute geometry, pixels, arbitrary error strings and document identity.
+const mixedFitReasons=new Set(['backdrop','source-vacancy','canvas','plan','ink-role','empty-run','alpha-outside','complete','exception']);
+export function ordinaryMixedFitDiagnostic({segment,reason,supports,sourceWritable,blocked,measured}={}){
+ try{
+  if(Object.getOwnPropertyDescriptor(globalThis,'__paperflowSourceStageDiagnostics')?.value!==true||!['white','yellow','other'].includes(segment)||!mixedFitReasons.has(reason))return;
+  if(![supports,sourceWritable,blocked,measured].every(n=>Number.isSafeInteger(n)&&n>=0))return;
+  console.info('paperflow-mixed-fit',JSON.stringify({segment,reason,supports,sourceWritable,blocked,measured}));
+ }catch{/* observation does not change placement */}
+}

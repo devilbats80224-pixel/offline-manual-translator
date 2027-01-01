@@ -101,6 +101,20 @@ test('mixed authored warning has exact ordered target spans on their own backdro
  for(let y=0;y<h;y++)for(let x=0;x<w;x++)if(mark(x,y))for(const a of [original,clean,host])a.set([0,112,192,255],(y*w+x)*4);
  const args={target,supports,width:w,height:h,sourceOriginal:original,clean,clearedHost:host,baseStyle:{...style,ink:'#0070c0',bold:true},nominalSize:19,selectedAuthoredBacking:true,allowAuthoredColorVacancy:true,protectedVector:(x,y)=>x>=218&&x<650&&y>=40&&y<90,blocked:mark,current:()=>true,createCanvas,fontFamily:'"Noto Sans CJK TC",sans-serif',includeTargetProof:true};
  const got=reflowOrdinaryMixedBackdropTarget({...args,segments:proof});assert.ok(got);assert.equal(got.lines.join(''),target);assert.equal(got.targetProof.plan.lines.map(x=>x.text).join(''),target);
+ const flag='__paperflowSourceStageDiagnostics',oldFlag=Object.getOwnPropertyDescriptor(globalThis,flag),oldInfo=console.info,events=[];
+ try{
+  console.info=(kind,record)=>{if(kind==='paperflow-mixed-fit')events.push(JSON.parse(record));};
+  assert.deepEqual(reflowOrdinaryMixedBackdropTarget({...args,segments:proof}),got);assert.equal(events.length,0);
+  Object.defineProperty(globalThis,flag,{value:true,configurable:true});
+  assert.deepEqual(reflowOrdinaryMixedBackdropTarget({...args,segments:proof}),got);
+  assert.deepEqual(events.map(x=>[x.segment,x.reason]),[['white','complete'],['yellow','complete']]);
+  assert.ok(events.every(x=>x.supports>0&&x.sourceWritable>0&&x.blocked>=0&&Object.keys(x).sort().join(',')==='blocked,measured,reason,segment,sourceWritable,supports'));
+  events.length=0;
+  assert.equal(reflowOrdinaryMixedBackdropTarget({...args,segments:proof,blocked:(x,y)=>y>=40||mark(x,y)}),null);
+  assert.equal(events.at(-1).segment,'yellow');assert.notEqual(events.at(-1).reason,'complete');
+  assert.equal(events.at(-1).sourceWritable,0);
+ }finally{console.info=oldInfo;if(oldFlag)Object.defineProperty(globalThis,flag,oldFlag);else delete globalThis[flag];}
+
  assert.ok(got.segmentBoxes[0][3]<=40);assert.ok(got.segmentBoxes[1][1]>=40&&got.segmentBoxes[1][3]<=90);
  for(let y=0;y<h;y++)for(let x=0;x<w;x++)if(mark(x,y)){const k=(y*w+x)*4;assert.deepEqual(got.pixels.slice(k,k+4),host.slice(k,k+4));}
  assert.equal(reflowOrdinaryMixedBackdropTarget({...args,segments:proof.map(x=>({...x,backdrop:0xffffff}))}),null);

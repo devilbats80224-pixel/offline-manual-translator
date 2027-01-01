@@ -1,4 +1,4 @@
-import {ordinarySourceStage} from './ordinary-source-stage-diagnostic.mjs';
+import {ordinarySourceStage,ordinaryMixedFitDiagnostic} from './ordinary-source-stage-diagnostic.mjs';
 // One ordinary visual target route after independent current source ownership
 // and selected-source removal. Geometry and actual vacancy choose the writing
 // area; the target's line count, widths, and alpha coverage are not required
@@ -78,6 +78,9 @@ export function ordinaryLocalVacantArea({area,sourceScopes,viewport,before,host,
 // glyph metrics once per style/size and changes line count as needed,
 // before any actual target paint happens.
 export function reflowOrdinaryLocalTarget({target,supports,width:w,height:h,sourceOriginal,clean,clearedHost,baseStyle,styles=[],nominalSize,blocked=()=>false,current,createCanvas,fontFamily,selectedAuthoredBacking=false,allowAuthoredColorVacancy=false,protectedVector=()=>false,startY=null,minimumSize=null,includeTargetProof=false,requiredBackdrop=null}={}){
+ const diagnostic=requiredBackdrop!==null&&Object.getOwnPropertyDescriptor(globalThis,'__paperflowSourceStageDiagnostics')?.value===true;
+ let writableCount=0,blockedCount=0,measuredCount=0;
+ const note=reason=>{if(diagnostic)ordinaryMixedFitDiagnostic({segment:requiredBackdrop===16777215?'white':requiredBackdrop===16776960?'yellow':'other',reason,supports:supports?.length??0,sourceWritable:writableCount,blocked:blockedCount,measured:measuredCount});};
  try{
   if(!Number.isSafeInteger(w)||!Number.isSafeInteger(h)||w<1||h<1||!Number.isSafeInteger(w*h*4)||
     ![sourceOriginal,clean,clearedHost].every(p=>p instanceof Uint8ClampedArray&&p.length===w*h*4)||
@@ -93,7 +96,7 @@ export function reflowOrdinaryLocalTarget({target,supports,width:w,height:h,sour
   const owned=(x,y)=>supports.some(q=>x>=q[0]&&x<q[2]&&y>=q[1]&&y<q[3]);
   let backdrop=allowAuthoredColorVacancy&&selectedAuthoredBacking?commonSourceBackdrop(clean,clearedHost,w,h,supports,blocked):16777215;
   if([baseStyle,...styles].some(v=>typeof v?.ink==='string'&&parseInt(v.ink.slice(1),16)===backdrop))backdrop=16777215;
-  if(requiredBackdrop!==null&&backdrop!==requiredBackdrop)return null;
+  if(requiredBackdrop!==null&&backdrop!==requiredBackdrop){note('backdrop');return null;}
   const originalVacant=k=>backgroundAt(sourceOriginal,k,backdrop);
   // A vector bounding box may be its authored solid fill, not an
   // obstruction at every pixel. Only the uniquely measured same opaque
@@ -108,6 +111,7 @@ export function reflowOrdinaryLocalTarget({target,supports,width:w,height:h,sour
   for(let y=0;y<h;y++){let row=0,originalRow=0;for(let x=0;x<w;x++){
    const k=(y*w+x)*4,occupied=!targetWritable(x,y,k),at=(y+1)*stride+x+1;
    if(!occupied&&!sourceWritable&&owned(x,y))sourceWritable=true;
+   if(diagnostic){if(!occupied&&owned(x,y))writableCount++;if(occupied&&blocked(x,y))blockedCount++;}
    row+=Number(occupied);originalRow+=Number(occupied||!originalVacant(k));free[at]=free[at-stride]+row;originalFree[at]=originalFree[at-stride]+originalRow;
   }}
   // A detached blank margin does not authorize a target when no part of
@@ -115,13 +119,13 @@ export function reflowOrdinaryLocalTarget({target,supports,width:w,height:h,sour
   // admit that support; a foreign/occluded source cannot simply shrink into
   // an unrelated corner. Contiguous expansion remains available afterward.
   ordinarySourceStage('local-occupancy-end');
-  if(!sourceWritable)return null;
+  if(!sourceWritable){note('source-vacancy');return null;}
   const actualVacant=(q,original=false)=>{
    const [l,t,r,b]=down(q);if(l<1||t<1||r>w-1||b>h-1||l>=r||t>=b)return false;
    const a=original?originalFree:free;return a[b*stride+r]-a[t*stride+r]-a[b*stride+l]+a[t*stride+l]===0;
   };
   const maskCanvas=createCanvas(w,h),g=maskCanvas?.getContext('2d',{willReadFrequently:true});
-  if(!g||maskCanvas.width!==w||maskCanvas.height!==h)return null;
+  if(!g||maskCanvas.width!==w||maskCanvas.height!==h){note('canvas');return null;}
   const font=(size,style)=>(style.italic?'italic ':'')+(style.bold?'bold ':'')+size+'px '+fontFamily;
   const measure=(text,size,style)=>{g.font=font(size,style);const m=g.measureText(text);return {width:m.width,left:m.actualBoundingBoxLeft,right:m.actualBoundingBoxRight,ascent:m.actualBoundingBoxAscent,descent:m.actualBoundingBoxDescent};};
   ordinarySourceStage('local-plan-enter');
@@ -147,12 +151,13 @@ export function reflowOrdinaryLocalTarget({target,supports,width:w,height:h,sour
     }
     return rect(best)?[best]:[];
    });
+   measuredCount=measured.length;
    if(measured.length&&current())plan=fit(measured);
   }
   ordinarySourceStage('local-plan-end');
-  if(!plan?.complete||plan.lines.map(l=>l.text).join('')!==target||!current())return null;
+  if(!plan?.complete||plan.lines.map(l=>l.text).join('')!==target||!current()){note('plan');return null;}
   const runs=plan.lines.flatMap(l=>l.runs.map(r=>({r,x:l.x+r.advance,y:h-l.y,size:l.size}))),colors=[...new Set(runs.filter(q=>q.r.text.trim()).map(q=>q.r.ink))],out=clearedHost.slice();
-  if(!colors.length)return null;
+  if(!colors.length){note('ink-role');return null;}
   const inkCoverage=includeTargetProof===true?new Uint8Array(w*h):null;let count=0,x0=w,y0=h,x1=0,y1=0;
   // The coverage mask is monochrome independent of authored ink. Draw
   // each exact color role once; its actual alpha is then composited using
@@ -161,23 +166,24 @@ export function reflowOrdinaryLocalTarget({target,supports,width:w,height:h,sour
   ordinarySourceStage('local-mask-enter');
   for(const ink of colors){
    const rgb=ink.match(/^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/iu)?.slice(1).map(x=>parseInt(x,16));
-   if(!rgb||!rgb.some(v=>v<255)||!current())return null;
+   if(!rgb||!rgb.some(v=>v<255)||!current()){note('ink-role');return null;}
    g.clearRect(0,0,w,h);g.fillStyle='#000000';g.textAlign='left';g.textBaseline='alphabetic';
    const roleRuns=runs.filter(q=>q.r.ink===ink&&q.r.text.trim());for(const {r,x,y,size} of roleRuns){g.font=font(size,r);g.fillText(r.text,x,y);}
    const coverage=g.getImageData(0,0,w,h).data;
    for(const {r,x,y,size} of roleRuns){const m=measure(r.text,size,r),l=Math.max(0,Math.floor(x-m.left)-1),t=Math.max(0,Math.floor(y-m.ascent)-1),rr=Math.min(w,Math.ceil(x+m.right)+1),b=Math.min(h,Math.ceil(y+m.descent)+1);let inked=false;
     for(let yy=t;yy<b&&!inked;yy++)for(let xx=l;xx<rr;xx++)if(coverage[(yy*w+xx)*4+3]){inked=true;break;}
-    if(!inked)return null;
+    if(!inked){note('empty-run');return null;}
    }
    for(let k=0;k<coverage.length;k+=4){const alpha=coverage[k+3];if(!alpha)continue;const x=k/4%w,y=Math.floor(k/4/w);
-    if(x<1||y<1||x>=w-1||y>=h-1||!targetWritable(x,y,k))return null;
+    if(x<1||y<1||x>=w-1||y>=h-1||!targetWritable(x,y,k)){note('alpha-outside');return null;}
     for(let c=0;c<3;c++)out[k+c]=Math.round((rgb[c]*alpha+out[k+c]*(255-alpha))/255);
     if(inkCoverage)inkCoverage[k/4]=1;count++;x0=Math.min(x0,x);y0=Math.min(y0,y);x1=Math.max(x1,x+1);y1=Math.max(y1,y+1);
    }
   }
   ordinarySourceStage('local-mask-end');
+  note(count>=8&&current()?'complete':'empty-run');
   return count>=8&&current()?{pixels:out,count,box:[x0,y0,x1,y1],lines:plan.lines.map(l=>l.text),size:plan.size,sourceLineCount:plan.sourceLineCount,targetLineCount:plan.targetLineCount,...(inkCoverage?{targetProof:{plan,ink:inkCoverage}}:{})}:null;
- }catch{return null;}
+ }catch{note('exception');return null;}
 }
 
 
