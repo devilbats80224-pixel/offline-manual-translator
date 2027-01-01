@@ -35,12 +35,12 @@ test('all cold iPhone original checks have independent execution and failure sem
  assert.ok(iphone);
  const phase=iphone.split('      - name: Require every check assigned to this mobile lane\n')[1].split('      - name: Record independently passed native WebKit retrieval\n')[0];
  const run=phase.split('        run: |\n')[1].replace(/^          /gmu,'').trim();
- const keys=['MOBILE_INTEGRITY','MOBILE_BROWSER','NATIVE_SOURCE_TRACE','WEBKIT_HOST','CATALOG','KNOWN','AUTOMATIC','AUTOMATIC_DEFAULT','CONTEXT','PUBLIC_FALLBACK','STREAMING','SOP','CONSENT','RECTANGLE','NATIVE_PDF_WORKER','CONTEXTUAL_PACK'];
+ const keys=['MOBILE_INTEGRITY','MOBILE_BROWSER','NATIVE_SOURCE_TRACE','WEBKIT_HOST','CATALOG','KNOWN','AUTOMATIC','AUTOMATIC_DEFAULT','NATIVE_COMMON_FORMATS','NATIVE_IMAGE_EPUB','CONTEXT','PUBLIC_FALLBACK','STREAMING','SOP','CONSENT','RECTANGLE','NATIVE_PDF_WORKER','CONTEXTUAL_PACK'];
  const env={LANE:'all',ENGINE:'webkit',GITHUB_STEP_SUMMARY:'/dev/null',...Object.fromEntries(keys.map(k=>[k,'success']))};
  const check=(e)=>spawnSync('/bin/bash',['-c',run],{env:e,timeout:2000}).status;
  assert.equal(check(env),0);
  for(const k of keys)for(const state of ['failure','skipped','cancelled',''])assert.equal(check({...env,[k]:state}),1,k+' '+state);
- for(const id of ['mobile_catalog','mobile_known','mobile_automatic_memory','mobile_automatic_default','mobile_context','mobile_context_public_fallback','model_streaming_mobile','sop_bridge_mobile','mobile_excerpt_status','standalone_native_region','mobile_native_pdf_worker','mobile_contextual_pack']){
+ for(const id of ['mobile_catalog','mobile_known','mobile_automatic_memory','mobile_automatic_default','mobile_native_common_formats','mobile_native_image_epub','mobile_context','mobile_context_public_fallback','model_streaming_mobile','sop_bridge_mobile','mobile_excerpt_status','standalone_native_region','mobile_native_pdf_worker','mobile_contextual_pack']){
   const step=iphone.split(/^      - name: /mu).find(x=>x.includes('id: '+id+'\n'));
   assert.ok(step.includes("!cancelled() && steps.mobile_browser.outcome == 'success'"));
   assert.ok(step.includes('working-directory: iphone-cold'));
