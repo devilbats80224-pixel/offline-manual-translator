@@ -22,7 +22,7 @@ const conditions=[
 const physicalFitInability=/\b(?:stylus|probe|wafer|part|component) will not fit (?:into|in|through|within) (?:the|a|an) (?:feature|opening|aperture|slot|hole|recess|chamber)\b/giu;
 const operationalPolarity=(s,zh)=>[...s.matchAll(zh?
  /(?:不得|禁止|切勿|勿|不可(?!靠)|不應|不要|不必|無需|無須|無法|不(?:清潔|擦拭|檢查|移動|轉動|安裝|拆除|使用|沖洗|乾燥))/gu:
- /\b(?:do\s+not|never|must\s+not|shall\s+not|should\s+not|need\s+not|no\s+need\s+to|not\s+able\s+to|cannot|can['’]t)\b/giu)].length;
+ /\b(?:do\s+not|never|must\s+not|shall\s+not|should\s+not|need\s+not|no\s+need\s+to|(?:not\s+able\s+to|will\s+not\s+be\s+able\s+to)|cannot|can['’]t)\b/giu)].length;
 const directionRoles=(s,zh)=>{
  const re=zh? /逆時針|順時針|向左|往左|向右|往右|向內|往內|向外|往外|(?:由|從|自)上(?:往|而|到|至|向)下|向上|往上|向下|(?<!前)往下|(?<=前)往下(?!一(?:個|頁|層|步|項|站|張|筆))|(?:由|從|自)後(?:往|而|向|到|至)前/gu:
  /\b(?:counter[ -]?clockwise|anti[ -]?clockwise|clockwise|(?:move|turn|slide|push|pull)\s+(?:to\s+the\s+)?(?:left|right)|inwards?|outwards?|upwards?|downwards?|top[- ]\s*(?:to[- ]\s*(?:bottom|bo�om|down)|down)|back[- ](?:to[- ])?front|(?:slide\s+(?:[A-Za-z0-9-]+[®™]?\s+){1,5}down\s+into|scrub\s+down\s+into|work(?:ing)?\s+from\s+(?:the\s+)?highest\s+point\s+down)|(?:lift(?:ing)?(?!\s+ring\s+wipe[- ]down\b)|lower(?:ing)?|tilt(?:ing)?|turn(?:ing)?|rotat(?:e|ing)|mov(?:e|ing)|scroll(?:ing)?)\s+(?:the\s+)?(?:[A-Za-z]+\s+){0,3}(?:straight\s+)?(?:up|down))\b/giu;
@@ -84,7 +84,7 @@ function conditionalNoVariationPreference(source,target){
  try{
   const en=/^if\s+(you|we)\s+do\s+not\s+want\s+any\s+variations?\s*,\s*set\s+(?:the\s+)?increment\s+to\s+zero[.]$/iu;
   const opposite=/^if\s+(?:you|we)\s+(?:do\s+)?want\s+any\s+variations?\s*,\s*set\s+(?:the\s+)?increment\s+to\s+zero[.]$/iu;
-  const zh=/^(?:如果|若|假如|倘若)\s*(?:(您|你|我們)\s*)?不希望有任何變異[，,]\s*請?(?:將)?增量設定為零。$/u;
+  const zh=/^(?:如果|若|假如|倘若)\s*(?:(您|你|我們)\s*)?不希望有任何變異[，,]\s*請?(?:將)?增量設(?:定)?(?:為|成)零。$/u;
   if(source.length>2400||target.length>4800||!target.includes('不希望')||!/\bif\s+(?:you|we)\s+(?:do\s+not\s+|(?:do\s+)?)want\s+any\s+variations?\b/iu.test(source)||typeof Intl.Segmenter!=='function')return 0;
   const sentences=(lang,s)=>Array.from(new Intl.Segmenter(lang,{granularity:'sentence'}).segment(s),v=>v.segment.trim()).filter(Boolean);
   const left=sentences('en',source),right=sentences('zh-Hant',target);
@@ -580,8 +580,8 @@ function descriptiveProseRoles(source,target){
   else invalid=true;
  }
  if(/\buntil all MiraWIPES® no longer remove any more deposition\b/iu.test(source)){
-  if(/(?:直到|直至)[^。；]{0,75}(?:無法再|再也無法|不再)(?:擦下|去除|清除)沉積物/u.test(target)){
-   if(/(?:直到|直至)[^。；]{0,75}(?:無法再|再也無法)(?:擦下|去除|清除)沉積物/u.test(target))polarity++;
+  if(/(?:直到|直至)[^。；]{0,75}(?:無法再|再也無法|不再)(?:擦下|擦除|擦掉|去除|清除)(?:任何|更多)?沉積物/u.test(target)){
+   if(/(?:直到|直至)[^。；]{0,75}(?:無法再|再也無法)(?:擦下|擦除|擦掉|去除|清除)(?:任何|更多)?沉積物/u.test(target))polarity++;
   }else invalid=true;
  }
  return {polarity,conditional,preference,invalid};
@@ -608,7 +608,7 @@ export function conditionScreen(source,target,adjacent=null){
  // when this exact English role is present; other sources retain old rules.
  const ceased=noLongerAbilityRole(source,target);if(ceased<0)return false;
  const ceasedIdioms=ceased?[...target.matchAll(/不再(?=[ \t]*(?:從腔室(?:內|中)?[ \t]*)?(?:擦下|擦除|擦掉|去除|清除|移除|除去))/gu)].length:0;
- const fit=[...source.matchAll(physicalFitInability)].length,inability=[...source.matchAll(/\bnot\s+able\s+to\b/giu)].length+ceased,aliases=(inability+fit?[...target.matchAll(/未能|不能/gu)].length:0)+ceasedIdioms;
+ const fit=[...source.matchAll(physicalFitInability)].length,inability=[...source.matchAll(/\b(?:not\s+able\s+to|will\s+not\s+be\s+able\s+to)\b/giu)].length+ceased,aliases=(inability+fit?[...target.matchAll(/未能|不能/gu)].length:0)+ceasedIdioms;
  if(fit&&[...target.matchAll(/(?:無法|未能|不能)[ \t]*(?:進入|穿過|放入|置入|裝入|嵌入)/gu)].length<fit)return false;
  if(inability+fit&&[...target.matchAll(/無法|未能|不能/gu)].length+ceasedIdioms<inability+fit)return false;
  const preference=conditionalNoVariationPreference(source,target),absentBarcode=conditionalAbsentPrintedBarcode(source,target);if(preference<0||absentBarcode<0)return false;
@@ -622,7 +622,14 @@ export function conditionScreen(source,target,adjacent=null){
   if(!/(?:如|若|如果|倘若|假如)\s*(?:有|可|能|取得|備有|能夠取得|現場有|現場備有)/u.test(clause)||/(?:有需要|必要|需求)/u.test(clause))return false;
  }
  const prose=descriptiveProseRoles(source,target),lithography=descriptiveEquipmentRoles(source,target);if(prose.invalid||lithography.invalid)return false;
- const sourceCount=operationalPolarity(source,false)+lithography.polarity+prose.polarity-prose.preference+fit+ceased-preference-absentBarcode+noConditioning+eliminatedUse+natural.polarity+inactive+unreachable+exactNatural.polarity,targetCount=operationalPolarity(target,true)+aliases+orientation.alias+lithography.alias;
+ // Actual care-not-to-touch surface caution: match both the affirmative
+ // avoidance and explicit negative Chinese forms without guessing polarity.
+ let reticleCarePolarity=0;
+ if(/\b(?:use care|take care|be careful) not to touch the surface of the reticle\b/iu.test(source)){
+  const care=target.match(/(?:勿|不要|不得|禁止|不可|不應|避免)(?:觸碰|碰觸|接觸)光罩(?:的)?表面/u);
+  if(!care)return false;reticleCarePolarity=operationalPolarity(care[0],true);
+ }
+ const sourceCount=operationalPolarity(source,false)+reticleCarePolarity+lithography.polarity+prose.polarity-prose.preference+fit+ceased-preference-absentBarcode+noConditioning+eliminatedUse+natural.polarity+inactive+unreachable+exactNatural.polarity,targetCount=operationalPolarity(target,true)+aliases+orientation.alias+lithography.alias;
  const completedWhen=Math.max(completedWhenAfterCondition(source,target)+completedUiWhenCondition(source,target),exactCompletedOperationPrefix(source,target))+exactParallelTwistPull(source,target);
  const markerWidth=necessaryMarkerWidthCondition(source,target);
  // The exact marker-width role was already separately specified. A generic
