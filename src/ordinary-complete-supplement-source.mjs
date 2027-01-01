@@ -14,7 +14,7 @@ import {boundedSourceSHA256 as sha} from './bounded-source-sha.mjs';
 import localCatalogue from './public-local-native-group-reading.json' with {type:'json'};
 import {readExactLocalNativeGroup} from './local-native-group-reading.mjs';
 import {printedNumericInvariant} from './printed-literal-policy.mjs';
-import {readOrdinaryReviewedRetainedGroupClaims,isOrdinaryReviewedRetainedGroupClaim} from './ordinary-reviewed-retained-group.mjs';
+import {readOrdinaryReviewedRetainedGroupClaims,isOrdinaryReviewedRetainedGroupClaim,captureCompactBodyUnresolved} from './ordinary-reviewed-retained-group.mjs';
 const termSnapshot=terms=>terms instanceof Map?JSON.stringify([[...terms],[...terms.userKeys??[]]]):null;
 const sourceHasUserKey=(source,terms)=>terms?.userKeys instanceof Set&&[...terms.userKeys].some(k=>typeof k==='string'&&k.trim()&&source.toLowerCase().includes(k.trim().toLowerCase()));
 const localAuthority=new WeakMap(),issuedCompleteGroupSets=new WeakMap();
@@ -30,7 +30,8 @@ const overlappingInstalled=(g,installed)=>installed.some(x=>x.ordinals.some(n=>g
 
 function currentLocalCompleteSupplementGroups({doc,section,body,terms,current,blocked=()=>false,installedGroups=[]}={}){
  try{
-  if(localCatalogue.schema!=='exact-local-native-group-reading-v1'||!localCatalogue.sourceOnly||localCatalogue.paintAuthority!==false||localCatalogue.automaticStore!==false||localCatalogue.saveAuthority!==false||current?.()!==true||doc?.sections?.[section.p-1]!==section||!Array.isArray(body?.lines)||!Array.isArray(body.result)||!Array.isArray(body.unresolved))return [];
+  if(localCatalogue.schema!=='exact-local-native-group-reading-v1'||!localCatalogue.sourceOnly||localCatalogue.paintAuthority!==false||localCatalogue.automaticStore!==false||localCatalogue.saveAuthority!==false||current?.()!==true||doc?.sections?.[section.p-1]!==section||!Array.isArray(body?.lines)||!Array.isArray(body.result))return [];
+  const status=captureCompactBodyUnresolved(body);if(!status)return [];
   const candidates=[...localCatalogue.groups,...readOrdinaryReviewedRetainedGroupClaims({doc,section,body,terms,current,blocked,installedGroups})].filter(g=>g.edition===doc.fileDigest&&g.page===section.p&&Array.isArray(g.ordinals)&&g.ordinals.length>=1&&(g.ordinals.length>1||g.visualRoute==="exact-ordinary-group")&&g.ordinals.length<=6&&!g.sourceVisualCorrection&&g.ordinals.every((n,i)=>Number.isSafeInteger(n)&&n>=0&&(!i||n===g.ordinals[i-1]+1))&&!overlappingInstalled(g,installedGroups));
   const ordinals=[...new Set(candidates.flatMap(g=>g.ordinals))];
   if(!ordinals.length)return [];
@@ -42,7 +43,7 @@ function currentLocalCompleteSupplementGroups({doc,section,body,terms,current,bl
    const reviewed=g.id?.startsWith('reviewed-retained-ordinary-')===true;if(reviewed&&!isOrdinaryReviewedRetainedGroupClaim(g))continue;
    const local=readExactLocalNativeGroup(g,{edition:doc.fileDigest,page:section.p,lines:body.lines,current:()=>current()===true&&(!reviewed||g.current())});
    if(!local?.current()||sourceHasUserKey(whole,terms)||!Array.isArray(g.priorTargetSHA)||g.priorTargetSHA.length!==ids.length||!Array.isArray(g.priorTargets)||g.priorTargets.length!==ids.length||g.priorTargets.some((t,i)=>typeof t!=='string'||sha(t)!==g.priorTargetSHA[i])||units.some((u,i)=>!u||blocked(u)||u.text!==sources[i]||sources[i]!==g.source[i]))continue;
-   const alternate=g.raisedCelsius?.actualFragmentTargets,alternateSHAs=g.raisedCelsius?.actualFragmentTargetSHA,alternateCurrent=Array.isArray(alternate)&&alternate.length===ids.length&&Array.isArray(alternateSHAs)&&same(alternate.map(sha),alternateSHAs);const values=ids.map(n=>[body.result[n],body.unresolved[n],section.units[n].tr]),allowed=(n,i)=>body.lines[n]===sources[i]&&(values[i][1]===true?values[i][2]===null&&(values[i][0]===sources[i]||reviewed&&(sha(values[i][0])===g.priorTargetSHA[i]||values[i][0]===projectRequiredTerminology(sources[i],g.priorTargets[i],terms)||alternateCurrent&&values[i][0]===alternate[i])):(values[i][0]===values[i][2]||reviewed&&values[i][2]===null)&&(sha(values[i][0])===g.priorTargetSHA[i]||values[i][0]===projectRequiredTerminology(sources[i],g.priorTargets[i],terms)||alternateCurrent&&values[i][0]===alternate[i]));
+   const alternate=g.raisedCelsius?.actualFragmentTargets,alternateSHAs=g.raisedCelsius?.actualFragmentTargetSHA,alternateCurrent=Array.isArray(alternate)&&alternate.length===ids.length&&Array.isArray(alternateSHAs)&&same(alternate.map(sha),alternateSHAs);const values=ids.map(n=>[body.result[n],status.at(n),section.units[n].tr]),allowed=(n,i)=>body.lines[n]===sources[i]&&(values[i][1]===true?values[i][2]===null&&(values[i][0]===sources[i]||reviewed&&(sha(values[i][0])===g.priorTargetSHA[i]||values[i][0]===projectRequiredTerminology(sources[i],g.priorTargets[i],terms)||alternateCurrent&&values[i][0]===alternate[i])):(values[i][0]===values[i][2]||reviewed&&values[i][2]===null)&&(sha(values[i][0])===g.priorTargetSHA[i]||values[i][0]===projectRequiredTerminology(sources[i],g.priorTargets[i],terms)||alternateCurrent&&values[i][0]===alternate[i]));
    if(!ids.every(allowed))continue;
    const receipts=ids.map(n=>memberships.get(n)),owners=receipts.map((r,i)=>readNativeOwnedMultilineLineIndicesAndOwner(r,{doc,page:section.p,ordinal:ids[i]})?.owner);
    if(owners.some((o,i)=>!o||o.sourceSHA!==sha(sources[i])||!same(o,census.rows[ids[i]])))continue;
@@ -50,7 +51,7 @@ function currentLocalCompleteSupplementGroups({doc,section,body,terms,current,bl
    const degree=raisedCelsiusWitness(g,section,owners);if(g.raisedCelsius&&!degree?.current())continue;const qaSource=degree?.qaSource??whole,target=projectRequiredTerminology(qaSource,local.targetLines.join(''),terms),stamp=termSnapshot(terms);
    if(typeof target!=='string'||!target||!/\p{Script=Han}/u.test(target)||!printedNumericInvariant(qaSource,target).exact)continue;
    let valid=true;
-   const live=()=>{try{return valid=valid&&current()===true&&local.current()&&(!degree||degree.current())&&doc.sections[section.p-1]===section&&doc.fileDigest===g.edition&&termSnapshot(terms)===stamp&&!sourceHasUserKey(whole,terms)&&ids.every((n,i)=>section.units[n]===units[i]&&!blocked(units[i])&&body.lines[n]===sources[i]&&same([body.result[n],body.unresolved[n],units[i].tr],values[i])&&receipts[i].current());}catch{return valid=false;}};
+   const live=()=>{try{return valid=valid&&current()===true&&status.current(ids)&&local.current()&&(!degree||degree.current())&&doc.sections[section.p-1]===section&&doc.fileDigest===g.edition&&termSnapshot(terms)===stamp&&!sourceHasUserKey(whole,terms)&&ids.every((n,i)=>section.units[n]===units[i]&&!blocked(units[i])&&body.lines[n]===sources[i]&&same([body.result[n],status.at(n),units[i].tr],values[i])&&receipts[i].current());}catch{return valid=false;}};
    if(!live())continue;
    const out=Object.freeze({ordinals:ids,source:whole,target,current:live,localVisualOnly:true,requiredWholeReading:g.requiredWholeReading===true});localAuthority.set(out,Object.freeze({memberships:receipts,owners,layout:g.layout,targetLines:local.targetLines,sourceLiteralWitness:g.sourceLiteralWitness??null,qaSource:degree?.qaSource,current:live}));groups.push(out);
   }
@@ -62,14 +63,15 @@ const freeze=a=>Object.freeze(a.slice()),receipts=new WeakMap();
 // Current installed whole source reading, not an approval or paint receipt.
 export function currentOrdinaryCompleteSupplementGroups({doc,section,body,terms,current,blocked=()=>false}={}){
  try{if(current?.()!==true||doc.sections[section.p-1]!==section)return [];
+  const status=captureCompactBodyUnresolved(body);if(!status)return [];
   const installed=doc.publicReconstructedBodyReadingAt?.(section.p),allInstalled=readPublicReconstructedFullRawGroups(installed,{doc,page:section.p}),out=[];
   for(const g of allInstalled){
    if(!g.exactSupplementalWhole||!g.current())continue;
-   const ordinals=g.ordinals,units=ordinals.map(n=>section.units[n]),sources=units.map(u=>u.orig),values=ordinals.map(n=>[body.result[n],body.unresolved[n],section.units[n].tr]);
+   const ordinals=g.ordinals,units=ordinals.map(n=>section.units[n]),sources=units.map(u=>u.orig),values=ordinals.map(n=>[body.result[n],status.at(n),section.units[n].tr]);
    if(units.some(blocked)||sources.join(' ')!==g.source||!ordinals.every((n,i)=>body.lines[n]===sources[i]&&units[i].text===sources[i]&&(values[i][1]===true?typeof values[i][0]==='string'&&values[i][2]===null:values[i][0]===values[i][2])))continue;
    const prior=readCommittedExactSupplementalWhole({doc,body,ordinals}),target=projectRequiredTerminology(g.source,prior?.target??g.expectedTarget??installed.readings.find(r=>r.source===g.source&&r.sourceSHA===g.sourceSHA)?.target,terms);
    if(typeof target!=='string'||!target||!/\p{Script=Han}/u.test(target))continue;
-   let valid=true;const live=()=>{try{return valid=valid&&current()===true&&g.current()&&(!prior||prior.current())&&doc.sections[section.p-1]===section&&ordinals.every((n,i)=>section.units[n]===units[i]&&!blocked(units[i])&&body.lines[n]===sources[i]&&same([body.result[n],body.unresolved[n],units[i].tr],values[i]));}catch{return valid=false;}};
+   let valid=true;const live=()=>{try{return valid=valid&&current()===true&&status.current(ordinals)&&g.current()&&(!prior||prior.current())&&doc.sections[section.p-1]===section&&ordinals.every((n,i)=>section.units[n]===units[i]&&!blocked(units[i])&&body.lines[n]===sources[i]&&same([body.result[n],status.at(n),units[i].tr],values[i]));}catch{return valid=false;}};
    if(live())out.push(Object.freeze({ordinals,source:g.source,target,current:live}));
   }const groups=Object.freeze([...out,...currentLocalCompleteSupplementGroups({doc,section,body,terms,current,blocked,installedGroups:allInstalled})]);issuedCompleteGroupSets.set(groups,{doc,section,body});return groups;
  }catch{return [];}
@@ -205,7 +207,8 @@ function localPhysicalRows(rows,raw){
 export async function prepareOrdinaryCompleteSupplementSource({doc,section,body,ordinals,target,terms=null,source,edition,sourceSession,OPS,current}={}){
  try{
   if(typeof current!=='function'||current()!==true||typeof target!=='string'||!target||doc?.fileDigest!==edition||doc.sections?.[section?.p-1]!==section||
-   !Array.isArray(ordinals)||ordinals.length<1||ordinals.length>6||ordinals.some((n,i)=>!Number.isSafeInteger(n)||n<0||i&&n!==ordinals[i-1]+1)||!body||!Array.isArray(body.lines)||!Array.isArray(body.result)||!Array.isArray(body.unresolved))return null;
+   !Array.isArray(ordinals)||ordinals.length<1||ordinals.length>6||ordinals.some((n,i)=>!Number.isSafeInteger(n)||n<0||i&&n!==ordinals[i-1]+1)||!body||!Array.isArray(body.lines)||!Array.isArray(body.result))return null;
+  const status=captureCompactBodyUnresolved(body);if(!status)return null;
   const members=freeze(ordinals),units=members.map(n=>section.units[n]),sources=units.map(u=>u?.orig),translations=units.map(u=>u?.tr),whole=sources.join(' '),sourceSHA=sha(whole);
   if(sources.some((s,i)=>typeof s!=='string'||units[i].text!==s)||members.some((n,i)=>body.lines[n]!==sources[i]))return null;
   const installed=doc.publicReconstructedBodyReadingAt?.(section.p),allInstalled=readPublicReconstructedFullRawGroups(installed,{doc,page:section.p}),group=allInstalled.filter(g=>g.exactSupplementalWhole&&g.current()&&g.source===whole&&g.sourceSHA===sourceSHA&&same(g.ordinals,members));
@@ -225,10 +228,10 @@ export async function prepareOrdinaryCompleteSupplementSource({doc,section,body,
    if(!localProof?.current())return null;exactTarget=()=>local.current()&&target===local.target;
   }
   if(!exactTarget()||committed&&!committed.current())return null;
-  const bodyRefs=[body.lines,body.result,body.unresolved],bodyRows=()=>members.map(n=>[body.lines[n],body.result[n],body.unresolved[n]]),bodyStamp=JSON.stringify(bodyRows()),termStamp=terms instanceof Map?JSON.stringify([[...terms],[...terms.userKeys??[]]]):null;
+  const bodyRefs=[body.lines,body.result],bodyRows=()=>members.map(n=>[body.lines[n],body.result[n],status.at(n)]),bodyStamp=JSON.stringify(bodyRows()),termStamp=terms instanceof Map?JSON.stringify([[...terms],[...terms.userKeys??[]]]):null;
   const sourceReader=doc.publicReconstructedBodyReadingAt;
   let logicalValid=true;const logicalCurrent=()=>{try{const now=doc.publicReconstructedBodyReadingAt?.(section.p),sourceCurrent=local?localProof?.current()===true&&local.current():now?.readings.includes(reading[0])&&group[0].current();return logicalValid=Boolean(logicalValid&&current()===true&&doc.sections[section.p-1]===section&&doc.publicReconstructedBodyReadingAt===sourceReader&&sourceCurrent&&(!committed||committed.current())&&exactTarget()&&
-    (terms instanceof Map?JSON.stringify([[...terms],[...terms.userKeys??[]]]):null)===termStamp&&body.lines===bodyRefs[0]&&body.result===bodyRefs[1]&&body.unresolved===bodyRefs[2]&&JSON.stringify(bodyRows())===bodyStamp&&members.every((n,i)=>section.units[n]===units[i]&&units[i].orig===sources[i]&&units[i].tr===translations[i]));}catch{return logicalValid=false;}};
+    (terms instanceof Map?JSON.stringify([[...terms],[...terms.userKeys??[]]]):null)===termStamp&&body.lines===bodyRefs[0]&&body.result===bodyRefs[1]&&status.current(members)&&JSON.stringify(bodyRows())===bodyStamp&&members.every((n,i)=>section.units[n]===units[i]&&units[i].orig===sources[i]&&units[i].tr===translations[i]));}catch{return logicalValid=false;}};
   let valid=true;
   if(!logicalCurrent())return null;
   const a=await acquireAdaptivePreviewSourcePage(sourceSession,{doc,source,page:section.p,edition});
@@ -281,8 +284,9 @@ export function readOrdinaryCompleteSupplementSource(token){const r=receipts.get
 export function captureOrdinarySupplementVisualBody({doc,section,body,terms,rows,current,preparedGroups}={}){
  try{
  const prepared=issuedCompleteGroupSets.get(preparedGroups),groups=prepared?.doc===doc&&prepared.section===section&&prepared.body===body&&current()&&preparedGroups.every(g=>g.current())?preparedGroups:currentOrdinaryCompleteSupplementGroups({doc,section,body,terms,current});
- const used=new Set(),picked=[],result=body.result.slice(),unresolved=body.unresolved.slice();
+ const status=captureCompactBodyUnresolved(body);if(!status)return null;
+ const used=new Set(),picked=[],result=body.result.slice(),unresolved=status.copy();
  for(const g of groups){const hit=rows.filter(r=>r.source===g.source&&r.translation===g.target&&same(r.memberOrdinals,g.ordinals)&&r.boxes?.length);if(hit.length!==1||g.ordinals.some(n=>used.has(n)))continue;g.ordinals.forEach((n,i)=>{used.add(n);result[n]=i?'':g.target;unresolved[n]=false;});picked.push(g);}
- if(!picked.length)return null;const effective={...body,result,unresolved};let valid=true;const live=()=>{try{return valid=valid&&current()===true&&picked.every(g=>g.current());}catch{return valid=false;}};return live()?Object.freeze({effective,current:live,groups:Object.freeze(picked)}):null;
+ if(!picked.length)return null;const effective={...body,result,unresolved};let valid=true;const live=()=>{try{return valid=valid&&current()===true&&status.current([...used])&&picked.every(g=>g.current());}catch{return valid=false;}};return live()?Object.freeze({effective,current:live,groups:Object.freeze(picked)}):null;
  }catch{return null;}
 }

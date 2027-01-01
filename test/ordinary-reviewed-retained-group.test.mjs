@@ -53,3 +53,21 @@ test('actual complete-source clauses cannot be falsely complete merely because e
   body.result[ordinals[0]]='使用者自訂內容';assert.equal(g.current(),false);assert.equal(readOrdinaryReviewedRetainedGroupClaims(args).some(g=>g.ordinals[0]===ordinals[0]),false);
  }
 });
+
+test('real all-resolved compact BODY omits unresolved; complete whole source group still required, and malformed present states refuse',()=>{
+ for(const [id,page,ids,targets] of [
+  ['foamtec-05',1,[4,5],['消除使用 Scotch-Brite™* 研磨布與陶瓷刮刀從','CMP 設備']],
+  ['foamtec-03',1,[17,18,19],['使用豐美國際，耗時 1-2 小時','高','精密預防保養技術']],
+  ['foamtec-33',5,[13,14,15],['圖 16 與 17：FT831 手柄搭配 280Grit','鑽石研磨頭（Diamond ScrubTIP®）','附加']],
+  ['tel-lithius-pm',8,[11,12,13],['將顯影模組恢復至正常運作狀態，並重複','步驟','1 – 9，以處理其餘顯影模組。']]
+ ]){
+  const p=packs.find(x=>x.id===id),r=p.body[page-1],section={p:page,units:r.lines.map(orig=>({orig,text:orig}))},doc={fileDigest:p.rawSHA,sections:Array.from({length:p.pages},(_,i)=>i+1===page?section:{p:i+1})},body={label:r.label,lines:r.lines.slice(),result:r.result.slice(),review:false,caution:false},terms=parseGlossary(glossarySeed);ids.forEach((n,i)=>body.result[n]=targets[i]);
+  const args={doc,section,body,terms,current:()=>true},has=()=>readOrdinaryReviewedRetainedGroupClaims(args).find(g=>g.ordinals.join()===ids.join());
+  const g=has();assert.ok(g?.current(),id);assert.equal(g.requiredWholeReading,true);
+  // A newly introduced malformed descriptor cannot use compact all-false.
+  Object.defineProperty(body,'unresolved',{value:undefined,writable:true,configurable:true});assert.equal(g.current(),false);assert.equal(has(),undefined);
+  delete body.unresolved;Object.defineProperty(body,'unresolved',{get(){assert.fail('must not invoke accessor')},configurable:true});assert.equal(has(),undefined);
+  delete body.unresolved;Object.setPrototypeOf(body,{unresolved:[]});assert.equal(has(),undefined);Object.setPrototypeOf(body,Object.prototype);
+  body.unresolved=body.lines.map(()=>false);const valid=has();assert.ok(valid?.current());body.unresolved[ids[0]]=undefined;assert.equal(valid.current(),false);assert.equal(has(),undefined);
+ }
+});

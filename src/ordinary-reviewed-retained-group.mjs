@@ -16,6 +16,24 @@ import {admitsDomainSentence} from './domain-candidate-admission.mjs';
 import {acceptsApprovedEtchText} from './etch-equipment-terms.mjs';
 import {acceptsApprovedBrandText} from './approved-consumable-brands.mjs';
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+// BODY uses a compact all-resolved shape: absent own unresolved is not
+// missing source evidence. Only genuine absence, or a dense boolean array,
+// is admissible. Never invoke an accessor or inherit a caller property.
+// Later changes to the selected flags or representation revoke the lease.
+export function captureCompactBodyUnresolved(body){
+ try{
+  const lines=Object.getOwnPropertyDescriptor(body,'lines')?.value,n=lines?.length,d=Object.getOwnPropertyDescriptor(body,'unresolved');
+  if(!Array.isArray(lines)||!Number.isSafeInteger(n)||(!d&&'unresolved' in body)||d&&(!Object.hasOwn(d,'value')||!Array.isArray(d.value)||d.value.length!==n))return null;
+  const flags=d?.value,ownBool=i=>{const q=Object.getOwnPropertyDescriptor(flags,String(i));return q&&Object.hasOwn(q,'value')&&typeof q.value==='boolean'?q.value:undefined;};
+  const values=Array.from({length:n},(_,i)=>flags===undefined?false:ownBool(i));if(values.some(v=>typeof v!=='boolean'))return null;
+  let valid=true;const current=(selected=[])=>{try{
+   if(!valid)return false;
+   const now=Object.getOwnPropertyDescriptor(body,'unresolved'),sameShape=!d?now===undefined&&!('unresolved' in body):!!now&&Object.hasOwn(now,'value')&&now.value===flags&&flags.length===n&&['writable','enumerable','configurable'].every(k=>d[k]===now[k]);
+   return valid=Object.getOwnPropertyDescriptor(body,'lines')?.value===lines&&lines.length===n&&sameShape&&selected.every(i=>Number.isSafeInteger(i)&&i>=0&&i<n&&(flags===undefined||ownBool(i)===values[i]));
+  }catch{return valid=false;}};
+  return current()?Object.freeze({at:i=>values[i],copy:()=>values.slice(),current}):null;
+ }catch{return null;}
+}
 // Immutable exact old target and current reviewed whole-source identities,
 // only actual missing source groups, never unrelated other reviewed shapes.
 const pins=new Map([
@@ -87,20 +105,21 @@ const issued=new WeakSet();
 export const isOrdinaryReviewedRetainedGroupClaim=r=>issued.has(r)&&r.current()===true;
 export function readOrdinaryReviewedRetainedGroupClaims({doc,section,body,terms,current,blocked=()=>false,installedGroups=[]}={}){
  try{
-  if(current?.()!==true||doc.sections[section.p-1]!==section||!Array.isArray(body?.lines)||!Array.isArray(body.result)||!Array.isArray(body.unresolved)||!(terms instanceof Map))return [];
+  if(current?.()!==true||doc.sections[section.p-1]!==section||!Array.isArray(body?.lines)||!Array.isArray(body.result)||!(terms instanceof Map))return [];
+  const status=captureCompactBodyUnresolved(body);if(!status)return [];
   const records=known.get(doc.fileDigest+':'+section.p);if(!records?.length)return [];
   const pack=packs.find(p=>p.rawSHA===doc.fileDigest),old=pack?.body[section.p-1];if(!old||pack.pages!==doc.sections.length||!same(body.lines,old.lines)||section.units.length!==body.lines.length)return [];
   const refs=section.units,recordsOut=[];
   for(const {p,g,pin,closedOperationalRole=false,captionRole=false,completeFragmentRole=false} of records){
    const ids=g.rows.map(r=>r.index),source=ids.map(i=>body.lines[i]),whole=source.join(' '),neighbors=[ids[0]-1,ids.at(-1)+1].filter(n=>n>=0&&n<body.lines.length),target=projectRequiredTerminology(whole,g.target,terms);
-   if(p.pageCount!==pack.pages||ids.some((n,i)=>i&&n!==ids[i-1]+1)||installedGroups.some(x=>x.ordinals.some(n=>ids.includes(n)))||!closedOperationalRole&&!completeFragmentRole&&!ids.some(n=>body.unresolved[n]===true)||sha(whole)!==g.sourceSHA||g.rows.some((r,i)=>r.sourceSHA!==sha(source[i]))||sha(body.lines[neighbors[0]])!==g.previousSHA||(closedOperationalRole&&g.nextSHA===null?ids.at(-1)!==body.lines.length-1:sha(body.lines[neighbors[1]])!==g.nextSHA))continue;
+   if(p.pageCount!==pack.pages||ids.some((n,i)=>i&&n!==ids[i-1]+1)||installedGroups.some(x=>x.ordinals.some(n=>ids.includes(n)))||!closedOperationalRole&&!completeFragmentRole&&!ids.some(n=>status.at(n)===true)||sha(whole)!==g.sourceSHA||g.rows.some((r,i)=>r.sourceSHA!==sha(source[i]))||sha(body.lines[neighbors[0]])!==g.previousSHA||(closedOperationalRole&&g.nextSHA===null?ids.at(-1)!==body.lines.length-1:sha(body.lines[neighbors[1]])!==g.nextSHA))continue;
    const oldTargets=ids.map(n=>old.result[n]),observedTargets=ids.map(n=>body.result[n]);
    const priorTargets=completeFragmentRole?observedTargets:oldTargets;
    if(completeFragmentRole?!(same(observedTargets,oldTargets)||same(observedTargets.map(sha),pin[1])):(!same(priorTargets.map(sha),pin[1])||captionRole&&!same(observedTargets,priorTargets)))continue;
    const targetValid=()=>printedNumericInvariant(whole,target).exact&&!translationIssues(whole,target,true).length&&admitsDomainSentence(whole,target)&&conditionScreen(whole,target)&&exactBrandOrder(whole,target)&&acceptsApprovedEtchText(whole,target)&&acceptsApprovedBrandText(whole,target);
    const intent=captureReviewedReconstructedTermIntent(terms,whole);if(!intent||!targetValid())continue;
    const indices=[...ids,...neighbors],units=indices.map(i=>refs[i]),values=indices.map(i=>body.lines[i]),termStamp=JSON.stringify([...terms]);let active=true;
-   const live=()=>{try{return active=active&&current()===true&&doc.sections[section.p-1]===section&&section.units===refs&&terms instanceof Map&&intent()&&JSON.stringify([...terms])===termStamp&&indices.every((i,k)=>refs[i]===units[k]&&refs[i]?.orig===values[k]&&refs[i]?.text===values[k]&&body.lines[i]===values[k]&&!blocked(refs[i]))&&(!(captionRole||completeFragmentRole)||ids.every((n,i)=>body.result[n]===priorTargets[i]))&&(completeFragmentRole||closedOperationalRole&&(captionRole?readPublisherClosedFigureCaption:readPublisherClosedMaintenanceProcedure)(whole)===g.target||ids.some(n=>body.unresolved[n]===true));}catch{return active=false;}};
+   const live=()=>{try{return active=active&&current()===true&&status.current(ids)&&doc.sections[section.p-1]===section&&section.units===refs&&terms instanceof Map&&intent()&&JSON.stringify([...terms])===termStamp&&indices.every((i,k)=>refs[i]===units[k]&&refs[i]?.orig===values[k]&&refs[i]?.text===values[k]&&body.lines[i]===values[k]&&!blocked(refs[i]))&&(!(captionRole||completeFragmentRole)||ids.every((n,i)=>body.result[n]===priorTargets[i]))&&(completeFragmentRole||closedOperationalRole&&(captionRole?readPublisherClosedFigureCaption:readPublisherClosedMaintenanceProcedure)(whole)===g.target||ids.some(n=>status.at(n)===true));}catch{return active=false;}};
    if(!live())continue;
    const r=Object.freeze({id:'reviewed-retained-ordinary-'+g.sourceSHA.slice(0,12),edition:doc.fileDigest,page:section.p,ordinals:Object.freeze(ids),source:Object.freeze(source),sourceSHA:Object.freeze(g.rows.map(r=>r.sourceSHA)),targetLines:Object.freeze([g.target]),layout:'grouped-paragraph',requiredWholeReading:captionRole||completeFragmentRole,priorTargets:Object.freeze(priorTargets),priorTargetSHA:Object.freeze(priorTargets.map(sha)),current:live,sourceOnly:true,paintAuthority:false,saveAuthority:false});issued.add(r);recordsOut.push(r);
   }
