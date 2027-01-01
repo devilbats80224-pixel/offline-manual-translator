@@ -177,3 +177,15 @@ test('immediate page observer reads only exact private current page association,
  assert.equal(readTranslationAssociationPageEvidence(x.doc,x.entry,2),null);
  x.entry.result[0]='foreign';assert.equal(readTranslationAssociationPageEvidence(x.doc,x.entry,1),null);
 });
+
+test('complete source-owned page and history above former row/page caps remain valid, changed source is rejected',async()=>{
+ const n=1501,lines=Array.from({length:n},(_,i)=>'Source line '+i),result=lines.map((_,i)=>'譯文 '+i),units=lines.map((text,i)=>({text,orig:text,boxes:[{x:1,y:i,w:30,h:1}]})),section={p:1,units},doc={fileDigest:'a'.repeat(64),sections:[section]},entry={lines,result},revision=['terms'];
+ const token=captureImageCoverageContext(doc,1,revision),rows=units.map((unit,i)=>({unit,source:lines[i],target:result[i],disposition:'source-only'}));
+ assert.equal(await sealTranslationAssociationPage({doc,section,entry,rows,token,revision,readRevision:()=>revision,current:()=>true,verify:()=>false}),true);
+ const evidence=readTranslationAssociationEvidence(doc,[entry]);assert.equal(evidence[0].rows.length,n);assert.deepEqual(historyAssociationEvidence(evidence,doc.fileDigest,[entry]),evidence);
+ const page=Object.freeze({...evidence[0],rows:[evidence[0].rows[0]]}),longBody=Array.from({length:401},()=>({result:['譯文']}));
+ const many=Array.from({length:401},(_,i)=>({...page,page:i+1}));
+ assert.equal(historyAssociationEvidence(many,doc.fileDigest,longBody).length,401);
+ assert.equal(historyAssociationEvidence([...many.slice(0,-1),{...many.at(-1),page:402}],doc.fileDigest,longBody),undefined);
+ units[0].text='changed';assert.deepEqual(readTranslationAssociationEvidence(doc,[entry]),[]);
+});

@@ -25,8 +25,8 @@ const cleanArray=a=>arrayShell(a)&&denseOwnDataArray(a)&&!('toJSON' in a)&&Refle
 // External containers are read only via validated own descriptors. The
 // final admission uses these private snapshots, not caller array methods,
 // accessors or repeated reads of proposal fields after the source proof.
-function arraySnapshot(array,limit){
- if(!cleanArray(array)||array.length>limit)return null;
+function arraySnapshot(array){
+ if(!cleanArray(array))return null;
  const refs=[];for(let i=0;i<array.length;i++)refs.push(ownData(array,String(i)).value);
  return {refs,current:()=>cleanArray(array)&&array.length===refs.length&&refs.every((v,i)=>ownData(array,String(i))?.value===v)};
 }
@@ -51,7 +51,7 @@ const rowDataOwn=(entry,rows)=>{
 // member rows may still be original/unplaced; no target split is invented.
 // Only private live readers authenticate the independently reviewed target.
 async function sealApprovedWholeRelations({doc,section,entry,identities,pageSHA,approvedAssociations,committedReadings,splitProjection,live}){
- const page=section.p,approved=currentApprovedCompleteAssociationReadings(approvedAssociations,doc,page),committed=arraySnapshot(committedReadings,1500);
+ const page=section.p,approved=currentApprovedCompleteAssociationReadings(approvedAssociations,doc,page),committed=arraySnapshot(committedReadings);
  if(!committed)return [];
  const candidates=[...approved,...committed.refs.flatMap(r=>{const a=currentApprovedCommittedParagraphReading(r,doc,page);return a&&a.ordinals.every(n=>entry.lines[n]===entry.result[n]&&entry.unresolved?.[n]===true)?[a]:[];}),...currentApprovedNativeReviewedSplitReadings(splitProjection,{doc,body:entry})];
  const groups=[];
@@ -111,7 +111,7 @@ export function readImmediateTranslationAssociationOwner(receipt,{doc,page,ordin
 }
 export async function sealTranslationAssociationPage({doc,section,entry,rows,token,revision,readRevision,current,verify,approvedAssociations=null,committedReadings=[],splitProjection=null}={}){
  try{
-  if(!hex(doc?.fileDigest)||!denseOwnDataArray(rows)||rows.length!==section?.units?.length||rows.length>1500||!denseOwnDataArray(entry?.lines)||!denseOwnDataArray(entry?.result)||entry.lines.length!==rows.length||entry.result.length!==rows.length||typeof verify!=='function')return false;
+  if(!hex(doc?.fileDigest)||!denseOwnDataArray(rows)||rows.length!==section?.units?.length||!denseOwnDataArray(entry?.lines)||!denseOwnDataArray(entry?.result)||entry.lines.length!==rows.length||entry.result.length!==rows.length||typeof verify!=='function')return false;
   const edition=doc.fileDigest,page=section.p,stamp=snap(entry),refs=rows.slice(),rowStamp=JSON.stringify(rows.map(r=>[r.source,r.target,r.disposition])),sourceGraph=JSON.stringify(nativeSourceGraph(section));
   const rowCurrent=()=>doc.fileDigest===edition&&doc.sections[page-1]===section&&snap(entry)===stamp&&JSON.stringify(rows.map(r=>[r.source,r.target,r.disposition]))===rowStamp&&rows.every((r,i)=>r===refs[i]&&r.unit===section.units[i]&&r.source===entry.lines[i]&&r.source===r.unit.text&&r.target===entry.result[i]);
   // Exact context receipts bind the actual row and all relevant own-data
@@ -173,7 +173,7 @@ export async function sealTranslationAssociationPage({doc,section,entry,rows,tok
   const whole=approvedAssociations||committedReadings.length||splitProjection?await sealApprovedWholeRelations({doc,section,entry,identities,pageSHA,approvedAssociations,committedReadings,splitProjection,live}):[];
   if(!live())return false;
   const receiptCurrent=()=>sourceCurrent()&&reviewedCurrent()&&contextDataCurrent();
-  const committedInput=arraySnapshot(committedReadings,1500);if(!committedInput)return false;
+  const committedInput=arraySnapshot(committedReadings);if(!committedInput)return false;
   const candidates=committedInput.refs.flatMap(reading=>{
    const a=currentCommittedNativeWholeCandidate(reading,doc,page);
    return a&&a.ordinals.every(n=>entry.lines[n]===entry.result[n]&&entry.unresolved?.[n]===true)?[a]:[];
@@ -205,7 +205,7 @@ function receiptSequenceEvaluation(doc,records,inputCurrent=()=>true){
 }
 export function readTranslationAssociationEvidence(doc,entries){
  try{
-  const entryInput=arraySnapshot(entries,400);if(!entryInput)return [];
+  const entryInput=arraySnapshot(entries);if(!entryInput)return [];
   const records=entryInput.refs.map((entry,i)=>{const r=receipts.get(entry);return r?.doc===doc&&r.evidence.edition===ownData(doc,'fileDigest')?.value&&r.evidence.page===i+1?r:null;});
   // Run approved group current predicates before the terminal row/source
   // evaluation. A held group never grants or revokes the generic proposal.
@@ -301,7 +301,7 @@ export function translationAssociationProposalCurrent({doc,entry,page,ordinal,so
 }
 export function translationAssociationProposalsEvaluation(doc,entries,proposals){
  try{
-  const entryInput=arraySnapshot(entries,400),proposalInput=arraySnapshot(proposals,25000);
+  const entryInput=arraySnapshot(entries),proposalInput=arraySnapshot(proposals);
   if(!entryInput||!proposalInput)return {current:[],graphScans:0};
   const snapshots=proposalInput.refs.map(proposalSnapshot);
   if(snapshots.some(x=>!x))return {current:proposalInput.refs.map(()=>false),graphScans:0};
@@ -319,10 +319,10 @@ export function translationAssociationProposalsCurrent(doc,entries,proposals){
 // recreates the private live receipt and cannot approve or reuse a reading.
 export function historyAssociationEvidence(value,edition,body){
  if(value===undefined)return undefined;
- if(!denseOwnDataArray(value)||value.length>400)return undefined;
- const seen=new Set(),out=[];let total=0;
+ if(!denseOwnDataArray(value))return undefined;
+ const seen=new Set(),out=[];
  for(const p of value){
-  if(!p||p.edition!==edition||!hex(p.pageSHA)||!Number.isSafeInteger(p.page)||p.page<1||p.page>body.length||seen.has(p.page)||p.automaticStore!==false||p.paintAuthority!==false||!denseOwnDataArray(p.rows)||p.rows.length!==body[p.page-1]?.result?.length||(total+=p.rows.length)>25000)return undefined;
+  if(!p||p.edition!==edition||!hex(p.pageSHA)||!Number.isSafeInteger(p.page)||p.page<1||p.page>body.length||seen.has(p.page)||p.automaticStore!==false||p.paintAuthority!==false||!denseOwnDataArray(p.rows)||p.rows.length!==body[p.page-1]?.result?.length)return undefined;
   seen.add(p.page);const rows=[];
   for(const [i,r] of p.rows.entries()){if(!r||r.ordinal!==i||!hex(r.sourceSHA)||!hex(r.targetSHA)||!stateNames.has(r.state))return undefined;const reviewedContext=ownData(r,'reviewedContext')?.value;
    if(r.state==='existing-reviewed-seed-context'&&!reviewedContext)return undefined;
@@ -330,11 +330,11 @@ export function historyAssociationEvidence(value,edition,body){
    rows.push({ordinal:i,sourceSHA:r.sourceSHA,targetSHA:r.targetSHA,state:r.state,...(reviewedContext?{reviewedContext:{contextSHA:reviewedContext.contextSHA,reviewEvidenceSHA:reviewedContext.reviewEvidenceSHA}}:{})});}
   const whole=[];
   if(Object.hasOwn(p,'whole')){
-   if(!cleanArray(p.whole)||p.whole.length>1500)return undefined;
+   if(!cleanArray(p.whole))return undefined;
    const seenGroups=new Set(),seenMembers=new Set();
    for(const g of p.whole){
     if(!g||g.state!=='approved-current-whole-reading'||!hex(g.sourceSHA)||!hex(g.targetSHA)||!hex(g.contextSHA)||g.sourceSHA===g.targetSHA||
-      g.automaticStore!==false||g.paintAuthority!==false||('sourceRole' in g&&ownData(g,'sourceRole')?.value!=='reviewed-damaged-logical-reading')||!cleanArray(g.members)||!g.members.length||g.members.length>24)return undefined;
+      g.automaticStore!==false||g.paintAuthority!==false||('sourceRole' in g&&ownData(g,'sourceRole')?.value!=='reviewed-damaged-logical-reading')||!cleanArray(g.members)||!g.members.length||g.members.length>rows.length)return undefined;
     const members=[];
     for(const m of g.members){if(!m||!Number.isSafeInteger(m.ordinal)||m.ordinal<0||m.ordinal>=rows.length||m.sourceSHA!==rows[m.ordinal].sourceSHA||members.length&&m.ordinal<=members.at(-1).ordinal)return undefined;members.push({ordinal:m.ordinal,sourceSHA:m.sourceSHA});}
     const key=JSON.stringify(members);if(seenGroups.has(key)||members.some(m=>seenMembers.has(m.ordinal)))return undefined;seenGroups.add(key);for(const m of members)seenMembers.add(m.ordinal);

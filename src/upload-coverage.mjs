@@ -369,7 +369,7 @@ export function sealedOwnPageSourceContextCurrent(token,doc,page,revision){
 // external callback participates in the shared evaluation. Count actual
 // full graph computations for regression metadata, never for admission.
 export function pageSourceContextsEvaluation(doc,requests){
- if(!denseOwnDataArray(requests)||requests.length>400)return {current:[],graphScans:0};
+ if(!denseOwnDataArray(requests))return {current:[],graphScans:0};
  if(!nativeAssociationGraphOwn(doc))return {current:requests.map(()=>false),graphScans:0};
  const prepared=requests.map(q=>{
   if(!q||Object.getPrototypeOf(q)!==Object.prototype)return null;
