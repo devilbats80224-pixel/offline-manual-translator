@@ -21,10 +21,11 @@ try{
  const page=await ctx.newPage();page.on('pageerror',e=>errors.push(e.name));
  await page.goto(pathToFileURL(resolve(process.env.LEGACY_PREVIEW_HTML??'dist/維修手冊_離線翻譯.html')).href,{timeout:120000});
  await page.evaluate(rows=>{for(const id of ['public-auto','public-sentence-enable']){const el=document.getElementById(id);if(el){el.checked=false;el.dispatchEvent(new Event('change'));}}const terms=document.getElementById('terms');terms.value+='\n'+rows.map(([s,t])=>s+' = '+t).join('\n');terms.dispatchEvent(new Event('change'));},Object.values(cases).map(x=>[x.source,x.target]));
- const inputs=await Promise.all(fixtures.map(async f=>{const b=await readFile(new URL('./fixtures/legacy-office/'+f.name,import.meta.url));assert.equal(H(b),f.sha256);return {name:f.name,mimeType:'application/octet-stream',buffer:b};}));
+ const previewFixtures=fixtures.filter(f=>f.format!=='ppt');
+ const inputs=await Promise.all(previewFixtures.map(async f=>{const b=await readFile(new URL('./fixtures/legacy-office/'+f.name,import.meta.url));assert.equal(H(b),f.sha256);return {name:f.name,mimeType:'application/octet-stream',buffer:b};}));
  await page.locator('#file').setInputFiles(inputs);
- await page.waitForFunction(n=>document.querySelectorAll('#queue .doc-tab').length===n&&[...document.querySelectorAll('#queue .doc-tab')].every(x=>x.dataset.stage==='ready')&&document.querySelector('#stop').disabled,fixtures.length,{timeout:180000});
- for(const f of fixtures){
+ await page.waitForFunction(n=>document.querySelectorAll('#queue .doc-tab').length===n&&[...document.querySelectorAll('#queue .doc-tab')].every(x=>x.dataset.stage==='ready')&&document.querySelector('#stop').disabled,previewFixtures.length,{timeout:180000});
+ for(const f of previewFixtures){
   const c=cases[f.format];await page.locator('.doc-tab').filter({hasText:f.name}).click();await page.locator('#office-compare-open').click();
   const panel=page.locator('#office-compare');await panel.waitFor({state:'visible'});const q=JSON.parse(await panel.getAttribute('data-receipt'));assert.equal(q.type,c.type);assert.ok(q.sourceMapped>0&&q.translatedVisible>0);assert.equal(q.originalFormatVerified,false);
   const before=page.locator('#office-compare-before'),after=page.locator('#office-compare-after');assert.ok((await before.textContent()).includes(c.source));assert.ok((await after.textContent()).includes(c.target));

@@ -40,6 +40,7 @@ test('legacy admission no longer rejects genuine extensions, but same-format dow
  // the actual browser preview is tested separately on packaged product.
  const doc=await openLegacyLayout(file,'xls',{readEngine:asset,openModern(bytes,type){assert.equal(type,'xlsx');assert.ok(unzipSync(bytes)['xl/workbook.xml']);return {sections:[],notes:'native adapter',renderOfficeComparison(){},async export(){serialized++;return new Blob([bytes]);}};}});
  assert.equal(doc.outputExtension,'xls');assert.equal(doc.sameFormatExportAvailable,false);await assert.rejects(doc.export(),/同格式匯出引擎尚未驗證/u);assert.equal(serialized,0);
+ const ppt=new Uint8Array(await readFile(new URL('./fixtures/legacy-office/basic.ppt',import.meta.url)));await assert.rejects(openLegacyLayout(ppt,'ppt',{readEngine:asset,openModern(){assert.fail('unverified normalized slide hierarchy must not become visible');}}),/投影片順序與擁有權/u);
 });
 
 test('native PDF build resolver refuses foreign legacy Office host imports and has exact stub fingerprint',async()=>{

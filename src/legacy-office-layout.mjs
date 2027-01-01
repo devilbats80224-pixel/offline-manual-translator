@@ -42,6 +42,10 @@ export async function convertLegacyOffice(bytes,type,{readEngine=installedBytes}
 }
 export async function openLegacyLayout(bytes,type,{openModern,readEngine}={}){
  if(typeof openModern!=='function')throw Error('缺少現代 Office 預覽介面。');
+ // The pinned legacy PPT reader can conflate master, notes and older
+ // persist objects with actual slides. Do not display those as source pages
+ // until genuine logical slide ownership is independently verified.
+ if(type==='ppt')throw Error('舊版 PPT 原始投影片順序與擁有權尚未完整核對，暫不提供近似預覽；原始檔未更動。');
  const normalized=await convertLegacyOffice(bytes,type,{...(readEngine?{readEngine}:{})});
  const d=await openModern(normalized.bytes,normalized.outputExtension);
  if(!d||!Array.isArray(d.sections)||typeof d.renderOfficeComparison!=='function'||typeof d.export!=='function')throw Error('舊版 Office 轉換未建立可預覽文件。');
