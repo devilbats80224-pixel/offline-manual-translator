@@ -6,7 +6,7 @@ import {readRecoveredReviewedPreviewPage} from '../src/recovered-reviewed-previe
 import {readEarlyBundledDraft,readBundledCompletedVisualFrame} from '../src/reviewed-results-pack.mjs';
 import * as validators from '../src/reviewed-adjacent-graphic-label.mjs';
 const H=x=>createHash('sha256').update(x).digest('hex');
-const fixtures=[['foamtec-08',1,5],['foamtec-08',11,2],['foamtec-11',1,3],['foamtec-26',1,11],['foamtec-27',1,11],['foamtec-01',1,8],['foamtec-07',1,6],['foamtec-35',1,3],['tel-lithius-pm',17,2]];
+const fixtures=[['foamtec-08',1,5],['foamtec-08',11,2],['foamtec-11',1,3],['foamtec-26',1,11],['foamtec-27',1,11],['foamtec-01',1,8],['foamtec-07',1,6],['foamtec-35',1,3],['tel-lithius-pm',17,2],['foamtec-02',1,11]];
 test('three actual source-bound notes restore all body and graphic readings without old OCR catalogue membership',async()=>{
  for(const [id,page,graphicCount] of fixtures){
   const p=packs.find(x=>x.id===id),q=readRecoveredReviewedPreviewPage(p,page);assert.ok(q,id+':'+page);
@@ -15,6 +15,7 @@ test('three actual source-bound notes restore all body and graphic readings with
   const g=q.record.localGraphicReview,contexts=await Promise.all([f.before,f.after].map(async bytes=>{const im=await loadImage(Buffer.from(bytes)),cv=createCanvas(im.width,im.height),ctx=cv.getContext('2d');ctx.drawImage(im,0,0);return ctx;}));
   for(const owner of g.preservedOwners){const [x,y,r,b]=owner.framePhotoBox;for(const ctx of contexts)assert.equal(H(ctx.getImageData(x,y,r-x,b-y).data),owner.sourcePhotoRGBASHA);}
   for(const note of q.record.graphics){const [x,y,r,b]=note.boxes[0];assert.equal(H(contexts[0].getImageData(x,y,r-x,b-y).data),note.originalCropSHA);assert.equal(H(contexts[1].getImageData(x,y,r-x,b-y).data),note.afterCropSHA);}
+  if(id==='foamtec-02'){assert.equal(q.body.lines.length,27);assert.deepEqual(q.body.lines.filter(v=>/HT4754|HT4536D|HT4513PD|HT5790S/.test(v)),['• (1) HT4754 UltraSOLV® Sponge','• (1) HT4536D-10-1 360 Grit Diamond ScrubPAD','• (1) HT4513PD-10-1 1350 Grit Diamond ScrubPAD','• (1) HT5790S-25 MiraWIPES®']);assert.ok(q.body.result.every(v=>!/HT4754UH|HT4536DUH|HHT4513|HHT5790/.test(v)));}
   assert.ok(g.partialOriginalMarks.every(v=>v.automaticStore===false));
   for(const mark of g.partialOriginalMarks)assert.ok(!associations.pairs.some(a=>a.sourceSHA===H(mark.visibleFragment)&&a.origins.some(o=>o.edition===p.rawSHA&&o.page===page)));
   if(id==='foamtec-08'&&page===1){for(const [first,last] of [[2,3],[4,5]]){const source=q.body.lines.slice(first,last+1).join(' '),target=q.body.result.slice(first,last+1).join('');assert.ok(associations.pairs.some(a=>a.sourceSHA===H(source)&&a.targetSHA===H(target)&&a.origins.some(o=>o.edition===p.rawSHA&&o.page===page&&o.kind==='body-group')));}}
