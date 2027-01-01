@@ -21,3 +21,24 @@ test('actual unchanged internal GoTo and direct Dest annotations retain own sour
  const sealed=planVisualDraftSourceLinks({sourcePage:b,frame:frames[1],current:()=>true});assert.ok(sealed);assert.equal(Object.isFrozen(sealed[0].destination),true);assert.equal(Object.isFrozen(sealed[0].destination.args),true);
  const wrong=doc.context.register(doc.context.obj({Bogus:1}));direct.set(N('Dest'),doc.context.obj([wrong,N('XYZ'),17,177,null]));assert.equal(planVisualDraftSourceLinks({sourcePage:b,frame:frames[1],current:()=>true}),null,'only actual current source page reference is valid');
 });
+
+test('exact actually mounted Foamtec19 p5 archive retains all six original URI links on current readable targets',async()=>{
+ const {PDFRef}=await import('pdf-lib'),{default:packs}=await import('../src/public-draft-result-pack.json',{with:{type:'json'}}),{readEarlyBundledDraft,readBundledCompletedVisualFrame}=await import('../src/reviewed-results-pack.mjs'),{default:records}=await import('../src/current-reviewed-archive-link-placements.json',{with:{type:'json'}}),record=records[0],p=packs.find(x=>x.rawSHA===record.edition),prior=readEarlyBundledDraft({sha:p.rawSHA,bytes:p.rawBytes,recipe:p.recipe}),f=await readBundledCompletedVisualFrame(prior,5,{body:prior.body[4],image:prior.images[4],current:()=>true});
+ assert.equal(H(f.before),record.beforeSHA);assert.equal(H(f.after),record.afterSHA);
+ const frame={page:5,width:612,height:792,rotation:0,canvasWidth:928,canvasHeight:1200,sourceSHA:p.rawSHA,originalPNG:f.before,originalPNGSHA:f.beforeSHA,png:f.after,pngSHA:f.afterSHA,rows:f.rows,layout:f.layout,current:()=>true};
+ const d=await PDFDocument.create(),page=d.addPage([612,792]),refs=[],urls=['http://www.foamtecintlwcc.com/VacuumChamberWipers','http://www.foamtecintlwcc.com/content.cfm?n=ParticleCounts','http://www.foamtecintlwcc.com/content.cfm?n=ValueAnalysiss'];
+ // Actual independent retained original six URI ids/rect/flags are replayed
+ // into a small source dictionary fixture, no original PDF re-reading.
+ for(const [i,r]of record.links.entries()){const url=urls[i<3?0:i<5?1:2];assert.equal(H(url),r.uriSHA);const ref=PDFRef.of(Number(r.sourceId.slice(0,-1)),0),dict=d.context.obj({Type:'Annot',Subtype:'Link',Rect:r.sourceRect,A:{S:'URI',URI:PDFString.of(url)},F:4,Border:[0,0,0]});d.context.assign(ref,dict);refs.push(ref);}
+ page.node.set(N('Annots'),d.context.obj(refs));
+ const plan=planVisualDraftSourceLinks({sourcePage:page,frame,current:()=>true});assert.equal(plan?.length,6);
+ for(const [i,r]of record.links.entries()){assert.equal(plan[i].sourceId,r.sourceId);assert.equal(H(plan[i].url),r.uriSHA);assert.deepEqual(plan[i].sourceRect,r.sourceRect);assert.notDeepEqual(plan[i].targetRect,r.sourceRect);}
+ const {copyVisualDraftSourceLinks}=await import('../src/visual-draft-source-links.mjs'),out=await PDFDocument.create(),target=out.addPage([612,792]);assert.equal(copyVisualDraftSourceLinks({sourcePage:page,targetPage:target,frame,current:()=>true,preparedPlan:plan}).length,6);const reopened=await PDFDocument.load(await out.save()),links=reopened.getPage(0).node.Annots().asArray();assert.equal(links.length,6);
+ for(const [i,ref]of links.entries()){const q=reopened.context.lookup(ref),u=q.lookup(N('A')).lookup(N('URI'));assert.equal(H(u.decodeText()),record.links[i].uriSHA);assert.equal(q.lookup(N('F')).asNumber(),4);assert.equal(q.has(N('AP')),false);}
+ assert.equal(planVisualDraftSourceLinks({sourcePage:page,frame:{...frame,pngSHA:'f'.repeat(64)},current:()=>true}),null);
+ assert.equal(planVisualDraftSourceLinks({sourcePage:page,frame:{...frame,png:frame.originalPNG},current:()=>true}),null);
+ assert.equal(planVisualDraftSourceLinks({sourcePage:page,frame:{...frame,rows:frame.rows.map(q=>q.rowId===11?{...q,translation:q.translation.replace('HT5790S','HT5791S')}:q)},current:()=>true}),null);
+ const bad=d.context.lookup(refs[0]),a=bad.lookup(N('A')),oldUrl=a.lookup(N('URI'));a.set(N('URI'),PDFString.of('https://example.test/wrong'));assert.equal(planVisualDraftSourceLinks({sourcePage:page,frame,current:()=>true}),null);a.set(N('URI'),oldUrl);
+ const oldRect=bad.lookup(N('Rect'));bad.set(N('Rect'),d.context.obj([1,1,4,4]));assert.equal(planVisualDraftSourceLinks({sourcePage:page,frame,current:()=>true}),null);bad.set(N('Rect'),oldRect);
+ bad.set(N('AP'),d.context.obj({}));assert.equal(planVisualDraftSourceLinks({sourcePage:page,frame,current:()=>true}),null);
+});

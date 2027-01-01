@@ -1,0 +1,203 @@
+[
+  {
+    "schema": "reviewed-current-exact-archive-link-placement-v1",
+    "edition": "8fa2fec27191a146a9feb853a75358577f2d98c53d8b8761e81326b3e7785869",
+    "page": 5,
+    "sourceReviewRosterSHA": "498dfc2aafee8c5449599349c0537d9543cf2d03352ddb55de0e2244c207406a",
+    "archiveProofSHA": "ddc08064b4925f101a0ab48c9750a400e0e6505135241791fe7f7f29f358dd54",
+    "beforeSHA": "7bee85a95e7405044c9d9dd5910e99e7e5c5a7de78e781f74acf57d8ec545d8c",
+    "afterSHA": "39c9d24f0683b4e74ed8d999a89b4787263a6d878279f81fa7a27191d7dfc2fa",
+    "geometry": [
+      612,
+      792,
+      928,
+      1200,
+      0
+    ],
+    "sourceOnly": true,
+    "paintAuthority": false,
+    "saveAuthority": false,
+    "links": [
+      {
+        "sourceId": "23R",
+        "uriSHA": "ca5996f419714104cd1c3c68271de36535ca49a1571aacdf2a2ec3edc40039eb",
+        "sourceRect": [
+          199.26,
+          495.876,
+          247.218,
+          510.768
+        ],
+        "flags": 4,
+        "sourceText": "HT5790S",
+        "targetText": "HT5790S",
+        "rowId": 11,
+        "rowSourceSHA": "85367cb3e9e0f9a940c3cd72b3f441e765ffbee8fdd204aeefb5bca0a9cbd246",
+        "rowTargetSHA": "ca5b88a76956c47550084d2d106b54bc1e419dae2556865ffbd58fe86aad3e50",
+        "sourcePixelBox": [
+          302,
+          426,
+          375,
+          449
+        ],
+        "targetPixelBox": [
+          400,
+          427,
+          490,
+          449
+        ],
+        "sourceCropRGBASHA": "10b7b80aa675ec83398dcbfcbdc120a09ceccd587f7cb6b5436f8b3dbc990862",
+        "targetCropRGBASHA": "5b9ad076a4fdb97aa65d66177b6708ec93b19c09f46d7693185a81e91d3bdcdf"
+      },
+      {
+        "sourceId": "24R",
+        "uriSHA": "ca5996f419714104cd1c3c68271de36535ca49a1571aacdf2a2ec3edc40039eb",
+        "sourceRect": [
+          204.72,
+          109.236,
+          252.753,
+          124.128
+        ],
+        "flags": 4,
+        "sourceText": "HT5790S",
+        "targetText": "HT5790S",
+        "rowId": 19,
+        "rowSourceSHA": "7becac8dbbdde0ae574410c62ae6c1befa9a292fb53923f0ab240d0cdfc704bf",
+        "rowTargetSHA": "615695c179e799812c7488228b95dd4841e96190141ffcf44462697321335db9",
+        "sourcePixelBox": [
+          310,
+          1011,
+          384,
+          1035
+        ],
+        "targetPixelBox": [
+          424,
+          1011,
+          508,
+          1029
+        ],
+        "sourceCropRGBASHA": "4807d0e10b4ef6572097abd74a672db284b200e8ba33393d52c125eca3db443b",
+        "targetCropRGBASHA": "b6bfa4cb7a8ff9cb3f10b9b2e9ee3fd21c9b1dfdfd5040cba501d3db701ee8ac"
+      },
+      {
+        "sourceId": "25R",
+        "uriSHA": "ca5996f419714104cd1c3c68271de36535ca49a1571aacdf2a2ec3edc40039eb",
+        "sourceRect": [
+          491.04,
+          321.806,
+          537.005,
+          333.9
+        ],
+        "flags": 4,
+        "sourceText": "HT5790S",
+        "targetText": "HT5790S",
+        "rowId": 16,
+        "rowSourceSHA": "4366d1016d810ef37e6143b3aec803a96a317c85e73d1366b27c835028efede0",
+        "rowTargetSHA": "f090cb3be3502b3eed06ae4741697efe1382f6945a0f6f35d93068db88c90a07",
+        "sourcePixelBox": [
+          744,
+          694,
+          815,
+          713
+        ],
+        "targetPixelBox": [
+          673,
+          713,
+          747,
+          732
+        ],
+        "sourceCropRGBASHA": "8146f2a0015a7eef8797562ef18035dfae2e6c9e13a27fcfd83441c6afcb32fb",
+        "targetCropRGBASHA": "7f6559b9c585e455d42569be5944d41b00fcc966738846ecf99a48edc8ba5db6"
+      },
+      {
+        "sourceId": "26R",
+        "uriSHA": "2ee81ca9e785cad07a1650bbe1dd4855a4597ab4d0005f661da5b50035fe77e1",
+        "sourceRect": [
+          389.04,
+          187.745,
+          442.861,
+          204.306
+        ],
+        "flags": 4,
+        "sourceText": "DEFECT",
+        "targetText": "缺陷",
+        "rowId": 17,
+        "rowSourceSHA": "9e6fb1e0590da6e6cf3782df5db34425867aa41c887e9a06ffa87ca779820ca4",
+        "rowTargetSHA": "17d6e226db4c3614afe110ce4b762497201dc5f31330fa3ba0a75d4e7f339217",
+        "sourcePixelBox": [
+          589,
+          890,
+          672,
+          916
+        ],
+        "targetPixelBox": [
+          231,
+          917,
+          271,
+          938
+        ],
+        "sourceCropRGBASHA": "6d418205230a70e7052ffaada33487e6d876f89f62833e6c7948661980cd165d",
+        "targetCropRGBASHA": "90322ffe25e5b292fe79274dc30c6bd526aa6909cada99cd149c9ad1eb6ee19f"
+      },
+      {
+        "sourceId": "27R",
+        "uriSHA": "2ee81ca9e785cad07a1650bbe1dd4855a4597ab4d0005f661da5b50035fe77e1",
+        "sourceRect": [
+          153.0,
+          171.965,
+          232.836,
+          188.526
+        ],
+        "flags": 4,
+        "sourceText": "REDUCTION",
+        "targetText": "減少",
+        "rowId": 17,
+        "rowSourceSHA": "9e6fb1e0590da6e6cf3782df5db34425867aa41c887e9a06ffa87ca779820ca4",
+        "rowTargetSHA": "17d6e226db4c3614afe110ce4b762497201dc5f31330fa3ba0a75d4e7f339217",
+        "sourcePixelBox": [
+          232,
+          914,
+          354,
+          940
+        ],
+        "targetPixelBox": [
+          604,
+          891,
+          650,
+          915
+        ],
+        "sourceCropRGBASHA": "53f8b31aedd5b10ed5aef61055c28ed681d446829dca6685a4a7e437f3cd4b34",
+        "targetCropRGBASHA": "d9516832f175ed26a637f0347ea9f475a321bacd0d7f96f5e2c762522cb3943e"
+      },
+      {
+        "sourceId": "28R",
+        "uriSHA": "0583330d8f7e0dd6b2fa2938645e6bb8f543f24bb3a656be08b595f9d0a611fc",
+        "sourceRect": [
+          264.72,
+          171.965,
+          451.395,
+          188.526
+        ],
+        "flags": 4,
+        "sourceText": "IMPROVED TOOL RECOVERY",
+        "targetText": "改善復機",
+        "rowId": 17,
+        "rowSourceSHA": "9e6fb1e0590da6e6cf3782df5db34425867aa41c887e9a06ffa87ca779820ca4",
+        "rowTargetSHA": "17d6e226db4c3614afe110ce4b762497201dc5f31330fa3ba0a75d4e7f339217",
+        "sourcePixelBox": [
+          401,
+          914,
+          685,
+          940
+        ],
+        "targetPixelBox": [
+          291,
+          917,
+          370,
+          938
+        ],
+        "sourceCropRGBASHA": "1288d112863ae88d00001c4e1a730c2a6170992ede312dc192764cc759eb09ee",
+        "targetCropRGBASHA": "1da400a38c81d653d6aeddafc182f8115d080078a672bc5dfae4eb645498efd6"
+      }
+    ]
+  }
+]
