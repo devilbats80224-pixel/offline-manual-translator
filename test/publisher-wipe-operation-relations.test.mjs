@@ -43,3 +43,16 @@ test('wet setup/source role cases reject the actual model failure family and ret
  for(const bad of [cases[0][0].replace('approved','unauthorized'),cases[1][0].replace('1/3','2/3'),cases[2][0].replace('DI water','IPA'),cases[3][0],cases[5][0].replace('800 Grit','360 Grit')])assert.equal(readPublisherWipeOperationRelation(bad,{}),null);
  const split=['entire HDP dome','c.) Continue to rinse out UltraSOLV® Sponge until entire dome has been','effectively wiped out'];assert.match(readApprovedDomainRelation(split[1],split),/直到整個圓頂$/u);assert.equal(readApprovedDomainRelation(split[2],split),'確實擦拭乾淨。');assert.equal(readApprovedDomainRelation(split[1],split.slice(1)),null);
 });
+
+test('complete final wipe warning keeps LAM 9600 before HT5790S and every physical chamber in Chinese',async()=>{
+ const {printedNumericInvariant}=await import('../src/printed-literal-policy.mjs');
+ const {conditionScreen,exactBrandOrder}=await import('../src/whole-source-operational-screen.mjs');
+ const source='This important step must be effectively followed in order to achieve the maximum efficiency of tool recovery and performance. Continue to wipe-down all of the effected PM areas within the ETCH Chamber repeatedly until all MiraWIPES® no longer remove any more deposition. Ensure to wipe down all spare parts, including quartz pieces, ceramic rings and chamber shields that are placed back into the LAM 9600 Metal ETCH Chamber using additional IPA dampened HT5790S MiraWIPES®';
+ const ctx={maintenanceContext:true,nativePageLines:['IMPORTANT:',source,'Fig 9a: Current fab wiper after completely wiping LAM 9600']},target=readPublisherWipeOperationRelation(source,ctx);
+ const expected='務必確實執行這項重要步驟，以達到最佳機台復機效率與效能。反覆擦拭蝕刻腔室內所有受 PM 影響區域，直到所有 MiraWIPES® 高纖無塵布都不再去除沉積物。凡須放回 LAM 9600 金屬蝕刻腔室內的備用零件，包括石英部件、陶瓷環和腔室遮罩，均務必使用另外以 IPA 沾濕的 HT5790S MiraWIPES® 高纖無塵布擦拭。';
+ assert.equal(target,expected);
+ assert.ok(printedNumericInvariant(source,target).exact);
+ assert.ok(conditionScreen(source,target));assert.ok(exactBrandOrder(source,target));assert.deepEqual(translationIssues(source,target,true),[]);
+ const actual=await renderText(source,new Map(),no,ctx);assert.equal(actual.text,expected);assert.equal(await verifySavedProcedure(source,actual.text,new Map(),ctx),true);
+ for(const changed of [source.replace('no longer remove','still remove'),source.replace('IPA dampened','DI water dampened'),source.replace('HT5790S','HT5791S')])assert.equal(readPublisherWipeOperationRelation(changed,ctx),null);
+});
