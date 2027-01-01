@@ -11,6 +11,7 @@ import {installPublisherInferenceWitness} from './publisher-inference-witness.mj
 import {oxsOrdinaryArchiveLane,readCurrentOxsArchive,verifyOxsArchivePairs,verifyOxsMountedFrame,verifyOxsArchiveOutput} from './oxs-current-archive-proof.mjs';
 import {installPreviewSchedulingTrace,recordPreviewSchedulingConsole,previewSchedulingPhases as fixedPreviewPhases} from './preview-scheduling-witness.mjs';
 import {atomicPrimaryHostStage,atomicPrimaryHostRasterEvidence} from '../src/pdf-native-atomic-primary-wire.mjs';
+import {atomicIndependentRasterFailure} from './atomic-preview-failure-summary.mjs';
 import {prepareAtomicPrimaryNativeSource} from '../src/pdf-native-primary-group-source.mjs';
 import {readFo13PreviewFrames,independentFo13CleanPreviewProof,independentlyCompareFo13Frames} from './fo13-clean-preview-proof.mjs';
 import {nativeRasterHeadingReproof} from '../src/native-raster-heading-reproof.mjs';
@@ -1004,7 +1005,9 @@ async function verifyAtomicPreview(ui){
  }
  let actualDiagnostic;try{actualDiagnostic=JSON.parse(dims.diag??'null');}catch{}
  const rasterEvidence=atomicPrimaryHostRasterEvidence(actualDiagnostic?.rasterEvidence);
- need(actualDiagnostic?.hostStage==='host-proved'&&rasterEvidence?.length===2&&rasterEvidence.every((r,i)=>r.defaultCandidate.shared===0&&(r.defaultCandidate.state==='pass'&&r.defaultCandidate.outside===0||r.sourceRemoval?.unexplainedExterior===0&&r.defaultCandidate.outside===r.sourceRemoval.fringe.reduce((a,b)=>a+b,0)&&(i===0||r.defaultCandidate.outside===0))),'atomic independent actual ordinary renderer exterior evidence');
+ const independentlyProved=actualDiagnostic?.hostStage==='host-proved'&&rasterEvidence?.length===2&&rasterEvidence.every((r,i)=>r.defaultCandidate.shared===0&&(r.defaultCandidate.state==='pass'&&r.defaultCandidate.outside===0||r.sourceRemoval?.unexplainedExterior===0&&r.defaultCandidate.outside===r.sourceRemoval.fringe.reduce((a,b)=>a+b,0)&&(i===0||r.defaultCandidate.outside===0)));
+ if(!independentlyProved)firstVisualFailure=atomicIndependentRasterFailure(actualDiagnostic);
+ need(independentlyProved,'atomic independent actual ordinary renderer exterior evidence');
  console.log(JSON.stringify({stage:'atomic-primary-dual-renderer',lane,hostStage:'host-proved',rasterEvidence}));
  const boxes=plan.omitted.binding.scopes.map(q=>exactPreviewPdfPixels(q,viewport,dims.width,dims.height));need(boxes.every(Boolean),'atomic exact scope viewport');
  const halos=atomicScopeHalos(boxes,dims.width,dims.height),pixels=await ui.evaluate(previewRasterChanges,{boxes:[...boxes,...halos],width:dims.width,height:dims.height,page:7,compactStart:3+halos.length});

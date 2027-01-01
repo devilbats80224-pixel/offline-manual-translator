@@ -89,3 +89,24 @@ test('source-only fringe typed diagnostic must conserve exact exterior and canno
  assert.deepEqual(atomicPrimaryHostRasterEvidence([d,second]),[d,second]);
  for(const mutate of [x=>x[0].sourceRemoval.fringe[0]++,x=>x[0].sourceRemoval.unexplainedExterior=1,x=>x[0].sourceRemoval.sourceChroma=2_000_000,x=>x[0].sourceRemoval.raw='no',x=>x[0].sourceRemoval.fringe.pop()]){const v=structuredClone([d,second]);mutate(v);assert.equal(atomicPrimaryHostRasterEvidence(v),null);}
 });
+
+test('RIT current preview failure reports the first typed independent exterior reason, never arbitrary source text',async()=>{
+ const {atomicIndependentRasterFailure}=await import('./atomic-preview-failure-summary.mjs');
+ const f=fixtures(),a=atomicPrimaryDeltaEvidence(f.defaultOriginal,f.defaultClean,scopes),b=atomicPrimaryDeltaEvidence(f.defaultOriginal,f.defaultCandidate,scopes),valid=[1,1.5].map(scale=>({scale,defaultOmission:a,defaultCandidate:b}));
+ const cases=[
+  [null,'diagnostic-missing'],
+  [{},'host-stage-missing'],
+  [{hostStage:'private source string',rasterEvidence:valid},'host-stage-not-proved'],
+  [{hostStage:'host-proved'},'raster-evidence-missing'],
+  [{hostStage:'host-proved',rasterEvidence:[valid[0]]},'raster-evidence-invalid'],
+  [{hostStage:'host-proved',rasterEvidence:[{...valid[0],defaultCandidate:{state:'shared',outside:0,shared:1,owned:[40,40]}},valid[1]]},'candidate-shared'],
+  [{hostStage:'host-proved',rasterEvidence:[valid[0],{...valid[1],defaultCandidate:{state:'foreign',outside:1,shared:0,owned:[40,40]}}]},'candidate-exterior-unproved'],
+  [{hostStage:'host-proved',rasterEvidence:[{...valid[0],defaultCandidate:{state:'ink-count',outside:0,shared:0,owned:[1,40]}},valid[1]]},'candidate-ink-unproved'],
+ ];
+ for(const [diag,reason] of cases){const summary=atomicIndependentRasterFailure(diag);assert.equal(summary.case,'atomic-independent-renderer-exterior');assert.equal(summary.page,7);assert.equal(summary.actual.reason,reason);assert.doesNotMatch(JSON.stringify(summary),/private source string/);}
+ const summary=atomicIndependentRasterFailure(cases.find(([,reason])=>reason==='candidate-exterior-unproved')[0]);assert.deepEqual(summary.actual,{reason:'candidate-exterior-unproved',hostStage:'host-proved',scale:1.5,state:'foreign',outside:1,shared:0});
+ assert.equal(atomicIndependentRasterFailure({hostStage:'host-proved',rasterEvidence:valid}),null);
+ const {args}=visibilityFixture(),fringe={scale:1,defaultOmission:atomicPrimaryDeltaEvidence(args.original,args.clean,scopes),defaultCandidate:atomicPrimaryDeltaEvidence(args.original,args.candidate,scopes),sourceRemoval:proveAtomicDefaultSourceRemoval(args)};
+ assert.equal(atomicIndependentRasterFailure({hostStage:'host-proved',rasterEvidence:[fringe,valid[1]]}),null,'existing independently attributed source-only exterior remains accepted');
+ const runner=await readFile(new URL('./public-technical-phrase-browser.mjs',import.meta.url),'utf8');assert.match(runner,/if\(!independentlyProved\)firstVisualFailure=atomicIndependentRasterFailure\(actualDiagnostic\);\s+need\(independentlyProved,'atomic independent actual ordinary renderer exterior evidence'\);/u);
+});
