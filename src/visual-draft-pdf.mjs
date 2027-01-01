@@ -4,6 +4,7 @@
 // is not native PDF omission, original object preservation, or Save proof.
 import{PDFDocument,PDFName,PDFDict,PDFArray,PDFRef,PDFStream,PDFPageLeaf,degrees}from'pdf-lib';
 import {isCapturedVisualDraftFrame} from './pdf-preview-scope.mjs';
+import {copyVisualDraftSourceLinks} from './visual-draft-source-links.mjs';
 const N=PDFName.of,limit=512*1024*1024;
 const H=async x=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',x)),v=>v.toString(16).padStart(2,'0')).join('');
 const hex=(x,n)=>x.toString(16).toUpperCase().padStart(n,'0');
@@ -48,7 +49,7 @@ function independentNativePageGraph(base,page){
  }
  return true;
 }
-export async function composeCurrentVisualDraftPdf({frames,sourceSHA,current,nativeBase}={}){
+export async function composeCurrentVisualDraftPdf({frames,sourceSHA,current,nativeBase,originalSource}={}){
  if(!Array.isArray(frames)||!frames.length||frames.length>2048||!exactDigest(sourceSHA)||typeof current!=='function')return null;
  const snapshot=frames.slice(),mixed=nativeBase!==undefined;
  const baseBytes=mixed?nativeBase?.bytes:null,baseSHA=mixed?nativeBase?.sha:null,baseCount=mixed?nativeBase?.pageCount:snapshot.length,baseCurrent=mixed?nativeBase?.current:null;
@@ -57,15 +58,19 @@ export async function composeCurrentVisualDraftPdf({frames,sourceSHA,current,nat
  // page leases. Check the current document and each frame at admission, at
  // its own work boundaries, and once again for every frame before publication.
  // Never extend this scheduling to arbitrary frame objects or mixed native data.
+ const originalBytes=originalSource?.bytes,originalCurrent=originalSource?.current;
+ if(originalSource!==undefined&&(!(originalBytes instanceof Uint8Array)||originalSource.sha!==sourceSHA||typeof originalCurrent!=='function'))return null;
+ if(snapshot.some(f=>f.layout?.some(r=>r.kind==='ordinary-linked-inline-product'&&r.sourceLinkId!==undefined))&&!originalSource)return null;
  const scoped=!mixed&&snapshot.every(isCapturedVisualDraftFrame);
- let active=true;const live=(frame=null,final=false)=>{try{return active=active&&current()===true&&frames.length===snapshot.length&&snapshot.every((f,i)=>frames[i]===f&&typeof f.current==='function')&&((!scoped||final)?snapshot.every(f=>f.current()===true):(!frame||frame.current()===true))&&(!mixed||nativeBase.bytes===baseBytes&&nativeBase.sha===baseSHA&&nativeBase.sourceSHA===sourceSHA&&nativeBase.pageCount===baseCount&&nativeBase.current===baseCurrent&&baseCurrent()===true);}catch{return active=false;}};
+ let active=true;const live=(frame=null,final=false)=>{try{return active=active&&current()===true&&frames.length===snapshot.length&&snapshot.every((f,i)=>frames[i]===f&&typeof f.current==='function')&&((!scoped||final)?snapshot.every(f=>f.current()===true):(!frame||frame.current()===true))&&(!originalSource||originalSource.bytes===originalBytes&&originalSource.sha===sourceSHA&&originalSource.current===originalCurrent&&originalCurrent()===true)&&(!mixed||nativeBase.bytes===baseBytes&&nativeBase.sha===baseSHA&&nativeBase.sourceSHA===sourceSHA&&nativeBase.pageCount===baseCount&&nativeBase.current===baseCurrent&&baseCurrent()===true);}catch{return active=false;}};
  if(!live(null,true))return null;
  try{
   const doc=await PDFDocument.create();doc.setTitle('繁中視覺草稿（未核准的原位匯出）');doc.setSubject('依當前原位預覽組成的草稿；非原生可驗證 PDF 修訂。');
+  let originalDoc=null;if(originalSource){const raw=originalBytes.slice();if(await H(raw)!==sourceSHA||!live())return null;originalDoc=await PDFDocument.load(raw,{updateMetadata:false,throwOnInvalidObject:true});if(originalDoc.getPageCount()!==baseCount||!live())return null;}
   const byPage=new Map();for(const [i,f] of snapshot.entries()){
    const p=f?.page;if(!Number.isSafeInteger(p)||p<1||p>baseCount||byPage.has(p)||!mixed&&p!==i+1)return null;byPage.set(p,f);
   }
-  const nativePages=[],visualPages=[...byPage.keys()].sort((a,b)=>a-b),copies=new Map();let total=0,selectableRows=0;
+  const nativePages=[],visualPages=[...byPage.keys()].sort((a,b)=>a-b),copies=new Map(),sourceLinks=[];let total=0,selectableRows=0;
   if(mixed){
    const sealed=baseBytes.slice();if(await H(sealed)!==baseSHA||!live())return null;
    const base=await PDFDocument.load(sealed,{updateMetadata:false,throwOnInvalidObject:true});if(!live()||base.getPageCount()!==baseCount)return null;
@@ -100,9 +105,10 @@ export async function composeCurrentVisualDraftPdf({frames,sourceSHA,current,nat
     selectableRows++;
    }
    if(commands.length){const ref=doc.context.register(doc.context.flateStream(ascii(commands.join(''))));page.node.addContentStream(ref);}
+   if(originalDoc){if(f.sourceSHA!==sourceSHA||!exactDigest(f.originalPNGSHA)||!(f.originalPNG instanceof Uint8Array)||await H(f.originalPNG)!==f.originalPNGSHA||!live(f))return null;const links=copyVisualDraftSourceLinks({sourcePage:originalDoc.getPage(ordinal-1),targetPage:page,frame:f,current:()=>live(f)});if(!links)return null;sourceLinks.push(...links.map(x=>({page:ordinal,...x})));}
    if(!live(f)||await H(png)!==pngSHA||!live(f))return null;
   }
-  const bytes=await doc.save({useObjectStreams:false});if(!live()||mixed&&await H(baseBytes)!==baseSHA||!live(null,true)||doc.getPageCount()!==baseCount)return null;
-  return Object.freeze({bytes,visualDraft:true,saveVerified:false,selectableRows,pageCount:baseCount,sourceSHA,...(mixed?{mixedVisualDraft:nativePages.length>0,nativePages:Object.freeze(nativePages),visualPages:Object.freeze(visualPages)}:{})});
+  const bytes=await doc.save({useObjectStreams:false});if(!live()||mixed&&await H(baseBytes)!==baseSHA||originalSource&&await H(originalBytes)!==sourceSHA||!live(null,true)||doc.getPageCount()!==baseCount)return null;
+  return Object.freeze({bytes,visualDraft:true,saveVerified:false,selectableRows,pageCount:baseCount,sourceSHA,...(originalSource?{sourceLinkCount:sourceLinks.length,sourceLinks:Object.freeze(sourceLinks)}:{}),...(mixed?{mixedVisualDraft:nativePages.length>0,nativePages:Object.freeze(nativePages),visualPages:Object.freeze(visualPages)}:{})});
  }catch{return null;}
 }

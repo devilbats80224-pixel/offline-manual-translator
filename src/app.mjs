@@ -3465,7 +3465,8 @@ async function exportResult(j,generation,writeCurrent=()=>generation?.current(),
       const frames=collected?.frames;
       if(live()&&frames?.length===doc.sections.length&&frames.every((f,i)=>currentFullSopVisualArchiveFrame(f,{job:j,page:i+1}))){
         const {composeCurrentVisualDraftPdf}=await import('./visual-draft-pdf.mjs');
-        const draft=await composeCurrentVisualDraftPdf({frames,sourceSHA:doc.fileDigest,current:live});
+        const originalSource={bytes:new Uint8Array(doc.originalBytes()),sha:doc.fileDigest,current:live};
+        const draft=await composeCurrentVisualDraftPdf({frames,sourceSHA:doc.fileDigest,current:live,originalSource});
         if(draft?.visualDraft===true&&draft.saveVerified===false&&live()&&frames.every(f=>f.current())){
           observe('visual-draft-current');
           return {blob:new Blob([draft.bytes],{type:'application/pdf'}),...mixedVisualDraftReport({layout:[],overflow:[]},frames),visualDraft:true,saveVerified:false,selectableRows:draft.selectableRows};
@@ -3593,7 +3594,8 @@ async function exportResult(j,generation,writeCurrent=()=>generation?.current(),
           if(!visualFrames.length)return {blob:new Blob([bytes],{type:'application/pdf'}),layout:[],overflow:[],saveVerified:false};
           nativeBase={bytes,sha,sourceSHA:doc.fileDigest,pageCount:doc.sections.length,current:()=>live()&&unchanged.every(f=>unchangedNativeVisualPage(j,f,live))};
         }
-        const draft=await composeCurrentVisualDraftPdf({frames:visualFrames,sourceSHA:doc.fileDigest,current:live,...(nativeBase?{nativeBase}:{})});
+        const originalSource={bytes:new Uint8Array(doc.originalBytes()),sha:doc.fileDigest,current:live};
+        const draft=await composeCurrentVisualDraftPdf({frames:visualFrames,sourceSHA:doc.fileDigest,current:live,originalSource,...(nativeBase?{nativeBase}:{})});
         const finalizeStarted=performance.now(),ready=draft?.visualDraft===true&&draft.saveVerified===false&&current()&&reservation.current()&&frames.every(f=>f.current());
         try{$('save').dataset.visualDraftAssemblyTiming=JSON.stringify({collection:Math.round(composeStarted-assemblyStarted),historyWriteMs:Math.round(historyWriteMs),compose:Math.round(finalizeStarted-composeStarted),finalCheck:Math.round(performance.now()-finalizeStarted)});}catch{}
         if(ready){
@@ -3694,7 +3696,8 @@ async function exportResult(j,generation,writeCurrent=()=>generation?.current(),
         if(!frames||required.some(page=>!frames.some(f=>f.page===page&&f.current()))||!mixedLive())throw Error('目前的原位預覽無法安全匯出；請重新開啟文件後再試。');
         const nativeBase={bytes,sha,sourceSHA:doc.fileDigest,pageCount:doc.sections.length,current:mixedLive};
         const {composeCurrentVisualDraftPdf}=await import('./visual-draft-pdf.mjs');
-        const draft=await composeCurrentVisualDraftPdf({frames,sourceSHA:doc.fileDigest,current:mixedLive,nativeBase});
+        const originalSource={bytes:new Uint8Array(doc.originalBytes()),sha:doc.fileDigest,current:mixedLive};
+        const draft=await composeCurrentVisualDraftPdf({frames,sourceSHA:doc.fileDigest,current:mixedLive,nativeBase,originalSource});
         if(draft?.visualDraft!==true||draft.saveVerified!==false||!mixedLive()||!frames.every(f=>f.current()))throw Error('目前的原位預覽無法安全匯出；請重新開啟文件後再試。');
         observe('visual-draft-current');
         const report=mixedVisualDraftReport(result,frames,{body:expectedBody,nativeText:nativeObservation.pages});
@@ -4598,9 +4601,9 @@ async function downloadEarlyCompletedVisualDraft(j){
    const v=f?.geometry?.viewBox;
    if(!f?.current()||!Array.isArray(f.rows)||!Array.isArray(v)||v[0]!==0||v[1]!==0||f.geometry.userUnit!==1)return false;
    sourceSHA??=f.edition;if(f.edition!==sourceSHA)return false;
-   frames.push({page,width:v[2]-v[0],height:v[3]-v[1],rotation:f.geometry.rotation,canvasWidth:f.width,canvasHeight:f.height,png:f.after,pngSHA:f.afterSHA,rows:f.rows,current:f.current});
+   frames.push({page,width:v[2]-v[0],height:v[3]-v[1],rotation:f.geometry.rotation,canvasWidth:f.width,canvasHeight:f.height,png:f.after,pngSHA:f.afterSHA,originalPNG:f.before,originalPNGSHA:f.beforeSHA,sourceSHA:f.edition,rows:f.rows,layout:f.layout,current:f.current});
   }
-  const {composeCurrentVisualDraftPdf}=await import('./visual-draft-pdf.mjs'),draft=await composeCurrentVisualDraftPdf({frames,sourceSHA,current:live});
+  const {composeCurrentVisualDraftPdf}=await import('./visual-draft-pdf.mjs'),originalSource={bytes:new Uint8Array(await j.file.arrayBuffer()),sha:sourceSHA,current:live},draft=await composeCurrentVisualDraftPdf({frames,sourceSHA,current:live,originalSource});
   if(draft?.visualDraft!==true||draft.saveVerified!==false||!live())return false;
   save(new Blob([draft.bytes],{type:'application/pdf'}),translatedName(j.file,'_繁中_原位視覺草稿.pdf'));
   status('已匯出同一原稿已完成的原位視覺草稿；有位置證據的文字可搜尋，頁面為影像、非原生可編輯 PDF。維修仍須核對核准原文。');return true;

@@ -156,7 +156,7 @@ const domainGraph=await build({entryPoints:['approved-domain-relations'],bundle:
 // reject these too, since they do not trigger static onResolve callbacks.
 if(domainGraph.outputFiles.length!==1||/\b(?:import|require|__require)\s*\(/u.test(domainGraph.outputFiles[0].text))throw Error('核准翻譯詞庫不可使用未封存的動態匯入');
 for(const name of [...domainRecipeSources.keys()].sort())if(!semanticFiles.includes(name))semanticFiles.push(name);
-semanticFiles.push('mozilla-operational-equivalence');
+semanticFiles.push('mozilla-operational-equivalence','visual-draft-source-links');
 if(mozilla)semanticFiles.push('engine-mozilla-core','mozilla-model-result','mozilla-literal-rebind','mozilla-owner-batch');
 if(syntheticPublic)semanticFiles.push('semantic-contextual-review-contract','domain-candidate-admission','private-semantic-reading','public-synthetic-semantic-session','public-synthetic-semantic-config');
 const portions=await Promise.all(semanticFiles.map(n=>domainRecipeSources.get(n)??readFile('src/'+n+'.mjs','utf8')));
