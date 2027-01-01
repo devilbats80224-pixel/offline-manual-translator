@@ -1,3 +1,6 @@
+import {validateHistoricalCaptureProposal} from './retained-accepted-callback-archive.mjs';
+import qualifiedFrameSupersessions from './public-qualified-frame-supersession-proof.json' with {type:'json'};
+import {resolveQualifiedFrameSupersession} from './qualified-frame-supersession.mjs';
 import {readExactFo13OriginalGraphicPage} from './fo13-exact-original-graphic-archive.mjs';
 import visibleOutlineRebinds from './retained-visible-outline-prefix-rebind.json' with {type:'json'};
 import exactOutlinePin from './exact-authored-outline-source-pin.json' with {type:'json'};
@@ -268,7 +271,8 @@ function rebindRetainedSingletonOutline(pack,page,prior){
  }catch{return null;}
 }
 export function readRetainedSearchablePage(pack,page){
- return rebindRetainedSingletonOutline(pack,page,applyInheritedLocalTerminologyCorrection(pack,page,readHistoricalRetainedSearchablePage(pack,page)));
+ const prior=rebindRetainedSingletonOutline(pack,page,applyInheritedLocalTerminologyCorrection(pack,page,readHistoricalRetainedSearchablePage(pack,page)));
+ return qualifiedFrameSupersessions.entries.length?resolveQualifiedFrameSupersession({pack,page,prior,registry:qualifiedFrameSupersessions,validate:validateHistoricalCaptureProposal}):prior;
 }
 export function readRetainedSearchableFrameProof(frame,pack){
  try{

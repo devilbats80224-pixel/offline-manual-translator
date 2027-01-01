@@ -68,7 +68,16 @@ function validateCapturedGraphicReview(q,pack){
  return true;
 }
 function readHistoricalCapturePage(pack,page){
- const q=historicalCaptureRecords.find(r=>r.edition===pack?.rawSHA&&r.page===page),historical=pack?.nativeSkeleton?.[page-1],old=pack?.body?.[page-1],oldImage=pack?.images?.[page-1],variant=q?.effectiveTailArchive?readExactAuthoredTailVariant(pack,page):null,native=variant?.section??historical;
+ const q=historicalCaptureRecords.find(r=>r.edition===pack?.rawSHA&&r.page===page);
+ return validateHistoricalCaptureProposal(pack,page,q);
+}
+// Publisher-side validation only. An uninstalled proposal cannot acquire
+// a runtime frame receipt: the installed reader still exclusively selects
+// pinned historicalCaptureRecords, and installed bytes remain separately
+// bound by readRetainedSearchableFrameProof.
+export function validateHistoricalCaptureProposal(pack,page,q){
+ const historical=pack?.nativeSkeleton?.[page-1],old=pack?.body?.[page-1],oldImage=pack?.images?.[page-1],variant=q?.effectiveTailArchive?readExactAuthoredTailVariant(pack,page):null,native=variant?.section??historical;
+ if(q?.schema!=='reviewed-existing-complete-preview-v1'||q.edition!==pack?.rawSHA||q.page!==page)return null;
  if(q&&hasExactAuthoredTailVariant(pack.rawSHA,page)!==!!variant)return null;
  if(variant&&(!q.effectiveTailArchive||q.effectiveTailArchive.kind!=='actual-current-authored-source-callback-archive-v1'||q.effectiveTailArchive.effectiveNativeSHA!==h(variant.section)||q.effectiveTailArchive.effectiveBodySHA!==h(variant.body)||q.effectiveTailArchive.historicalNativeSHA!==h(historical)))return null;
  if(!q||!native||!old||!oldImage||!authority(q)||pack.paintAuthority!==false||pack.automaticStore!==false||pack.rawBytes!==q.rawBytes||pack.pages!==q.documentPageCount||pack.captureSHA!==q.sourceCaptureSHA||pack.nativeSkeletonSHA!==q.nativeSkeletonSHA||h(native)!==q.nativePageSHA||h(old)!==q.oldBodySHA||h(oldImage)!==q.oldImageSHA||!same(native.view.viewBox,q.geometry.viewBox)||native.view.rotation!==q.geometry.rotation||native.view.userUnit!==q.geometry.userUnit||!same(native.units.map(u=>u.orig),q.body.lines)||!same(native.units.map(u=>u.text),q.body.lines))return null;
