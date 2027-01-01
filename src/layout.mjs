@@ -9,7 +9,7 @@ import {readFreshReviewedGraphicNotes,readFreshReviewedUISourceCells,hasFreshRev
 import {geometryFitSizes} from './geometry-fit-sizes.mjs';
 import {prepareClosedWhiteCaption,closedCaptionFragmentParts,ordinaryIndependentStrokeFootprints} from './ordinary-closed-caption.mjs';
 import {preserveUntranslatedSourceTiles} from './ordinary-source-literal-retention.mjs';
-import {hasReviewedVisiblePhotoCaption,prepareReviewedVisiblePhotoCaption,currentReviewedVisibleCaptionBodyOwner} from './reviewed-visible-photo-caption.mjs';
+import {hasReviewedVisiblePhotoCaption,hasReviewedVisibleNativeCaptionGroup,prepareReviewedVisiblePhotoCaption,currentReviewedVisibleCaptionBodyOwner} from './reviewed-visible-photo-caption.mjs';
 import {hasOrdinaryDirectFlatLabels,prepareOrdinaryDirectFlatLabels} from './ordinary-direct-flat-label-visual.mjs';
 import {prepareOrdinaryReviewedUIVisual,currentReviewedUIDisplayOwners,supersededReviewedUISourceFragment,currentReviewedUITinyFragment,reviewedUITinyFragmentInkCollapsed} from './ordinary-reviewed-ui-source-visual.mjs';
 import {prepareOrdinaryAdjacentWordmarkVisual,prepareOrdinaryAdjacentProductVisual,prepareOrdinaryFreshSourceNotesVisual,isOrdinaryAdjacentArtworkStage,actualAdjacentArtworkPdfRect,bindCurrentNativeAdjacentCaption} from './ordinary-adjacent-wordmark-visual.mjs';
@@ -4517,6 +4517,18 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
         // source ink on the genuine white clean page is replaced. Empty
         // conservative neighboring text boxes do not block the group itself.
         const uniformBomPainted=new Set();let bomRaw,bomTrace;
+        // Exact multi-owner photographed native labels must be committed as
+        // one associated reading before any ordinary singleton changes their
+        // source anchor. This is an independent visual note, never native Save.
+        if(direct&&!explicitSave&&!basePreviewOnly&&!exactOwnerLedger&&artworkControl.nativeOrdinaryVisualDraftOverlay===true&&nativeRegion&&canvasViewport?.rotation===0&&sourcePlaneInputCurrent()&&hasReviewedVisibleNativeCaptionGroup(exactEdition,s.p)){
+          const current=()=>pendingCurrent()&&!artwork.stopped()&&sourcePlaneInputCurrent(),captionBody=artworkControl.nativeRetainedOrdinaryBody?.[s.p-1];
+          const caption=await prepareReviewedVisiblePhotoCaption({source:uploadBytes,doc:sourceOwnerDocument,section:s,page:originalPage,list:opList,raw:await readOriginalRaw(),OPS:pdfjs.OPS,viewport:canvasViewport,before:directCanvases[0],host:target,createCanvas:(w,h)=>Object.assign(document.createElement('canvas'),{width:w,height:h}),annotations:await readOriginalAnnotations(),current,blocked:u=>artworkControl.nativeRetainedOrdinaryBlocked?.(s.p,s.units.indexOf(u))!==false});
+          const owner=caption?.nativeBodyOwner,ready=()=>owner?.memberOrdinals?.length>1&&currentReviewedVisibleCaptionBodyOwner(owner,{body:captionBody,rows:nativeRegion.rows,placements:nativeRegion.placements});
+          if(caption?.current()&&ready()&&caption.commit()&&caption.current()&&ready()){
+            const q=caption.captionBox,p1=canvasViewport.convertToPdfPoint(q[0],q[3]),p2=canvasViewport.convertToPdfPoint(q[2],q[1]),box=[p1[0],p1[1],p2[0],p2[1]];
+            nativeRegion.protectedPaint.push(q);nativeRegion.placements.push({...owner,boxes:[q.slice()],previewOnly:true,saveVerified:false});owner.memberOrdinals.forEach(i=>uniformBomPainted.add(s.units[i]));layout.push({page:s.p,state:'preview-only',kind:'reviewed-visible-native-source-adjacent-caption',source:owner.source,translation:owner.translation,box,previewOnly:true,saveVerified:false});adaptivePreviewGuards.push(caption.current);adaptiveNote('reviewed-visible-native-caption-group-current');
+          }else adaptiveNote('reviewed-visible-native-caption-group-held');
+        }
         // Adjacent labels with interleaved raised marks are one independently
         // selected source cohort, before ordinary singleton painting can
         // consume a member. The same parsed source lease is reused below.
@@ -4542,7 +4554,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
         // any singleton can consume a member.
         if(wholeSupplementRoute==='current'||(backgroundOrdinaryVisual&&!displayRows.length||atomicSupplement)&&direct&&!explicitSave&&!basePreviewOnly&&!exactOwnerLedger&&!genericPageToken&&!scoped.length&&supplementSourceLease&&nativeRegion&&canvasViewport?.rotation===0&&exactEdition&&earlyLabelCover?.current()){
           const oldEarlyRoute=backgroundOrdinaryVisual&&!displayRows.length||atomicSupplement;
-          const currentRows=(oldEarlyRoute?earlyLabelCover.localMultilineRows??[]:[]).filter(r=>r.current()&&!nativeRegion.placements.some(p=>p.rowId===r.ordinal)),cohorts=atomicSupplement?[]:ordinaryAdjacentSelectedLabelCohorts(currentRows);
+          const currentRows=(oldEarlyRoute?earlyLabelCover.localMultilineRows??[]:[]).filter(r=>r.current()&&!nativeRegion.placements.some(p=>p.rowId===r.ordinal||p.memberOrdinals?.includes(r.ordinal))),cohorts=atomicSupplement?[]:ordinaryAdjacentSelectedLabelCohorts(currentRows);
           const recoveredGroups=atomicSupplement?[]:currentRows.flatMap(r=>{const g=readNativeRunInCelsiusPhysicalGroup(s,r.ordinal);return g?.current()&&g.ordinal===r.ordinal&&g.members.every(n=>currentRows.some(x=>x.ordinal===n&&x.unit.tr===x.target))?[g]:[]});
           const supplementalGroups=(earlyLabelCover.supplementalGroups??[]).filter(r=>ordinarySupplementOffer(r,{section:s,placements:nativeRegion.placements,atomicRemainder:atomicSupplement?atomicRemainder:null}));
           if(wholeSupplementRoute==='current')adaptiveNote(supplementalGroups.length?'complete-supplement-route-current':'complete-supplement-owner-held');
@@ -5769,8 +5781,8 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
         const independentWhiteForeign=independentWhiteStrokes&&Array.isArray(photoRegions)?[...independentWhiteStrokes.map(r=>physical(r.box,1)),...photoRegions.map(q=>physical(q,1))].filter(b=>b[0]<b[2]&&b[1]<b[3]):null;
         const paintLocalReading=async(reading,sourceBytes,sourceSession,priorPending=null,allowDependency=true)=>{
             const {ordinal:rowId,unit,source,target:translation}=reading;
-            if(s.units[rowId]!==unit||!reading.current()||nativeRegion.placements.some(p=>p.rowId===rowId)){adaptiveNote('local-multiline-owner-skipped');return false;}
-            const live=()=>pendingCurrent()&&!artwork.stopped()&&(ordinaryLocalOperation?ordinaryLocalOperation.current():localCover.current())&&reading.current()&&s.units[rowId]===unit&&!nativeRegion.placements.some(p=>p.rowId===rowId);
+            if(s.units[rowId]!==unit||!reading.current()||nativeRegion.placements.some(p=>p.rowId===rowId||p.memberOrdinals?.includes(rowId))){adaptiveNote('local-multiline-owner-skipped');return false;}
+            const live=()=>pendingCurrent()&&!artwork.stopped()&&(ordinaryLocalOperation?ordinaryLocalOperation.current():localCover.current())&&reading.current()&&s.units[rowId]===unit&&!nativeRegion.placements.some(p=>p.rowId===rowId||p.memberOrdinals?.includes(rowId));
             if(!live())return false;
             // A current strict raster/owner band is hard protection, not
             // an opportunity to try a competing image-label writer.
@@ -6147,7 +6159,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
           if(uiCommitted)adaptiveNote('reviewed-ui-committed');if(uiCommitHeld)adaptiveNote('reviewed-ui-commit-held');
          }
         }
-        if(direct&&!explicitSave&&artworkControl.nativeOrdinaryVisualDraftOverlay===true&&nativeRegion&&canvasViewport?.rotation===0&&sourcePlaneInputCurrent()&&hasReviewedVisiblePhotoCaption(exactEdition,s.p)){
+        if(direct&&!explicitSave&&artworkControl.nativeOrdinaryVisualDraftOverlay===true&&nativeRegion&&canvasViewport?.rotation===0&&sourcePlaneInputCurrent()&&hasReviewedVisiblePhotoCaption(exactEdition,s.p)&&!hasReviewedVisibleNativeCaptionGroup(exactEdition,s.p)){
           const current=()=>pendingCurrent()&&!artwork.stopped()&&sourcePlaneInputCurrent();
           const caption=await prepareReviewedVisiblePhotoCaption({source:uploadBytes,doc:sourceOwnerDocument,section:s,page:originalPage,list:opList,raw:await readOriginalRaw(),OPS:pdfjs.OPS,viewport:canvasViewport,before:directCanvases[0],host:target,createCanvas:(w,h)=>Object.assign(document.createElement('canvas'),{width:w,height:h}),annotations:await readOriginalAnnotations(),current,blocked:u=>artworkControl.nativeRetainedOrdinaryBlocked?.(s.p,s.units.indexOf(u))!==false});
           const captionOwner=caption?.nativeBodyOwner,captionBody=artworkControl.nativeRetainedOrdinaryBody?.[s.p-1];

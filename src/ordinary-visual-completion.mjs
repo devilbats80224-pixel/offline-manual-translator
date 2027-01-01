@@ -25,6 +25,7 @@ import {boundedSourceSHA256 as sourceHash} from './bounded-source-sha.mjs';
 import {ordinaryExactGraphicFragmentCoverage} from './exact-graphic-fragment-intake.mjs';
 import {currentApprovedSeparateWholeVisualReading} from './ordinary-complete-supplement-source.mjs';
 import {readAcceptedPageAssociation,readPositiveApprovedSense} from './reviewed-accepted-page-associations.mjs';
+import {prepareExactRecoveredRetainedBodyReading} from './exact-recovered-retained-body-reading.mjs';
 import phrasePack from './public-technical-phrase-pack.json' with {type:'json'};
 // Scheduling only: snapshots and current source custody are supplied by the
 // independent page renderer. No translation, paint, or native Save authority.
@@ -144,7 +145,7 @@ const physicalBoxes=boxes=>Array.isArray(boxes)&&boxes.length>0&&boxes.every(b=>
 // current mounted preview reading. This only classifies source reading
 // evidence, never native Save, physical original-operator removal or a
 // completed page. The existing frame current guard holds the actual paint.
-export function readCurrentMountedRecoveredReadingOrdinals(frame,body,nativeSection){
+export function readCurrentMountedRecoveredReadingOrdinals(frame,body,nativeSection,{doc,terms,readings,current,blocked=()=>false,fallbacks}={}){
  try{
   if(frame?.partial===true||frame?.sourceOnly!==true||frame?.saveVerified!==false||frame.current?.()!==true||nativeSection?.p!==frame.page||!Array.isArray(frame.rows)||!Array.isArray(frame.layout)||!Array.isArray(body?.lines)||!Array.isArray(body.result)||body.lines.length!==body.result.length||nativeSection.units.length!==body.lines.length)return [];
   const owners=nativeItemOwnershipForPage(nativeSection);if(!owners)return [];
@@ -158,7 +159,18 @@ export function readCurrentMountedRecoveredReadingOrdinals(frame,body,nativeSect
    const source=is.map(i=>body.lines[i]).join(' '),target=row.translation,scope={edition:frame.sourceSHA,page:frame.page,kind:is.length===1?'body':'body-group'};
    if(exactRowsFor(is,source,target).length!==1||frame.layout.filter(l=>l.page===frame.page&&l.kind==='ordinary-exact-recovered-placement'&&l.state==='preview-only'&&l.previewOnly===true&&l.saveVerified===false&&l.source===source&&l.translation===target).length!==1)continue;
    const exact=readAcceptedPageAssociation({...scope,source}),positive=readPositiveApprovedSense(source,scope);
-   if(!exact||positive?.scope!=='exact-source-origin'||exact.sourceSHA!==sourceHash(source)||exact.targetSHA!==sourceHash(target)||exact.translation!==target||positive.targetSHA!==exact.targetSHA)continue;
+   const approved=exact&&positive?.scope==='exact-source-origin'&&exact.sourceSHA===sourceHash(source)&&exact.targetSHA===sourceHash(target)&&exact.translation===target&&positive.targetSHA===exact.targetSHA;
+   if(!approved){
+    // A previously reviewed recovered logical source may not have a raw
+    // source association (the extraction contains damaged ligatures).
+    // Reuse only the live private glyph token and existing independently
+    // reviewed source/target reading, not a newly learned malformed key.
+    if(exact||is.length!==1||doc?.sections?.[frame.page-1]!==nativeSection||doc.fileDigest!==frame.sourceSHA||!(terms instanceof Map)||current?.()!==true||!(fallbacks instanceof Map)||!Array.isArray(readings))continue;
+    const i=is[0],unit=nativeSection.units[i],matches=readings.filter(r=>r.page===frame.page&&r.ordinal===i&&r.token);
+    if(matches.length!==1)continue;const proof=prepareExactRecoveredRetainedBodyReading({token:matches[0].token,doc,page:frame.page,unit,terms,current,blocked:(u,s)=>u!==unit||blocked(s,i)});
+    if(!proof?.current()||proof.originalSourceSHA!==sourceHash(source)||proof.logicalSourceSHA!==sourceHash(proof.source)||proof.source.includes('�')||proof.text!==target||proof.targetSHA!==sourceHash(target)||proof.sourceOnly!==true||proof.review!==true||proof.paintAuthority!==false||proof.saveAuthority!==false)continue;
+    fallbacks.set(i,proof);
+   }
    // A separately mounted continuation may already complete this approved
    // source fragment. When an exact curated full phrase binds these members,
    // require its complete adjacent source/target and visible owned tail.
@@ -175,10 +187,10 @@ export function readCurrentMountedRecoveredReadingOrdinals(frame,body,nativeSect
 // A captured exact recovered owner is already physically present. Project its
 // accepted current reading into the effective publisher body, not the raw
 // native extraction. This does not establish native editing or Save authority.
-export function captureOrdinaryMountedRecoveredVisualBody({doc,page,frame,body,baseProjection=null,terms,current,blocked=()=>false}={}){
+export function captureOrdinaryMountedRecoveredVisualBody({doc,page,frame,body,baseProjection=null,terms,readings=[],current,blocked=()=>false}={}){
  try{
   const section=doc?.sections?.[page-1];if(doc?.fileDigest!==frame?.sourceSHA||!(terms instanceof Map)||current?.()!==true||!section)return null;
-  const seal=captureVisualInspectionCurrent(page,frame,body,null),ready=new Set(readCurrentMountedRecoveredReadingOrdinals(frame,body,section));
+  const seal=captureVisualInspectionCurrent(page,frame,body,null),fallbacks=new Map(),ready=new Set(readCurrentMountedRecoveredReadingOrdinals(frame,body,section,{doc,terms,readings,current,blocked,fallbacks}));
   if(!seal?.()||!ready.size)return null;
   const original=baseProjection?.effective??body;if(baseProjection&&baseProjection.current?.()!==true)return null;
   if(original.lines!==body.lines&&(!Array.isArray(original.lines)||original.lines.length!==body.lines.length||original.lines.some((s,i)=>s!==body.lines[i])))return null;
@@ -188,15 +200,16 @@ export function captureOrdinaryMountedRecoveredVisualBody({doc,page,frame,body,b
   for(const row of frame.rows){
    const is=row.memberOrdinals??[row.rowId],source=row.source,target=row.translation;
    if(!is.length||!is.every(i=>ready.has(i))||blocked(source,is[0])||is.some(i=>blocked(body.lines[i],i)))continue;
-   if(!printedNumericInvariant(source,target).exact||!conditionScreen(source,target)||translationIssues(source,target,true).length||!currentRequiredReadingEquivalent(source,target,projectRequiredTerminology(source,target,terms,{nativePageLines:body.lines,retainHeldReading:true}),terms))continue;
+   const logical=is.length===1?fallbacks.get(is[0])?.source??source:source;
+   if(!printedNumericInvariant(logical,target).exact||!conditionScreen(logical,target)||translationIssues(logical,target,true).length||!currentRequiredReadingEquivalent(logical,target,projectRequiredTerminology(logical,target,terms,{nativePageLines:body.lines,retainHeldReading:true}),terms))continue;
    if(is.some((i,k)=>unresolved[i]===false&&result[i]!== (k?'':target)))continue;
    if(!is.some(i=>unresolved[i]))continue;
-   is.forEach((i,k)=>{result[i]=k?'':target;unresolved[i]=false;});picked.push({is,source});
+   is.forEach((i,k)=>{result[i]=k?'':target;unresolved[i]=false;});picked.push({is,source,logicalProof:is.length===1?fallbacks.get(is[0])??null:null});
   }
   if(!picked.length)return null;
   const ownership=captureNativeItemOwnershipRowsForDocument(doc,page,picked.flatMap(r=>r.is));if(!ownership||ownership.size!==picked.flatMap(r=>r.is).length)return null;
   const effective={...original,lines:body.lines,result,unresolved},derived=captureDerivedFigure(effective),termStamp=JSON.stringify([...terms]),termKeys=[terms.userKeys,terms.conflicts],termKeyStamp=JSON.stringify(termKeys.map(s=>s instanceof Set?[...s]:null));let valid=true;
-  const live=()=>{try{return valid=valid&&current()===true&&doc.sections[page-1]===section&&doc.fileDigest===frame.sourceSHA&&seal()&&derived()&&JSON.stringify([...terms])===termStamp&&termKeys[0]===terms.userKeys&&termKeys[1]===terms.conflicts&&JSON.stringify(termKeys.map(s=>s instanceof Set?[...s]:null))===termKeyStamp&&(!baseProjection||baseProjection.current()===true)&&[...ownership.values()].every(x=>x.current())&&picked.every(r=>!blocked(r.source,r.is[0])&&r.is.every(i=>!blocked(body.lines[i],i)));}catch{return valid=false;}};
+  const live=()=>{try{return valid=valid&&current()===true&&doc.sections[page-1]===section&&doc.fileDigest===frame.sourceSHA&&seal()&&derived()&&JSON.stringify([...terms])===termStamp&&termKeys[0]===terms.userKeys&&termKeys[1]===terms.conflicts&&JSON.stringify(termKeys.map(s=>s instanceof Set?[...s]:null))===termKeyStamp&&(!baseProjection||baseProjection.current()===true)&&[...ownership.values()].every(x=>x.current())&&picked.every(r=>!blocked(r.source,r.is[0])&&(!r.logicalProof||r.logicalProof.current()===true&&!blocked(r.logicalProof.source,r.is[0]))&&r.is.every(i=>!blocked(body.lines[i],i)));}catch{return valid=false;}};
   return live()?Object.freeze({effective,current:live}):null;
  }catch{return null;}
 }
