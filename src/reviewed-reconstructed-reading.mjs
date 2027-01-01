@@ -33,6 +33,18 @@ function relation(pin,source,original,group){
  }else if(pin[3]!==original||pin[4]!==sourceSHA)return null;
  const text=reviewedReadingTargets[targetSHA],reproved=recoveredMaintenanceReading(source);
  if(!text||sha(text)!==targetSHA)return null;
+ // The previously approved TEL OXS title still contained the old English
+ // Chamber literal. The current grammar now reads 腔室; independently
+ // witnessed exact raw and recovered source identify the complete current
+ // accepted title, not a guessed replacement or a general dictionary hit.
+ if(!group&&pin[0]==='74e5101041acbe79c79ffbb571f20b04756fec4f42e5b6223520d47c49321e03'&&pin[1]===1&&pin[2]===0&&
+  targetSHA==='705164578e58d7b54a9940e17c3714ad26c35aa19b3866162fb73835e82cae01'&&reproved?.role==='heading'&&
+  reproved.text==='*TEL OXS® 模組的真空腔室濕式清潔預防保養流程'){
+  const matches=knownRecovered.witnessedRecords.filter(r=>r[0]===pin[0]&&r[1]===pin[1]&&r[2]===pin[2]&&r[4]===original&&r[5]===sourceSHA&&r[6]==='426e981b8f93136da615f417fa6fef272694f40432373063a4564c4321c97d22');
+  const archive=matches.length===1?knownRecovered.targets[matches[0][6]]:null;
+  if(sha(archive)!==matches[0]?.[6]||!printedNumericInvariant(source,archive).exact||translationIssues(source,archive,true).length||!admitsDomainSentence(source,archive)||!conditionScreen(source,archive)||!exactBrandOrder(source,archive))return null;
+  return Object.freeze({kind:'bundled-reviewed-complete-reading',edition:pin[0],page:pin[1],ordinal:pin[2],text:archive,sourceSHA,targetSHA:matches[0][6],priorTargetSHA:targetSHA,retainedArchive:true,sourceOnly:true,paintAuthority:false,automaticStore:false});
+ }
  // The exact TEL OXS purpose note has a separately independently reviewed
  // native recovered archive reading. Preserve that current approved target,
  // not a newly regenerated paraphrase of complementary role grammar.
