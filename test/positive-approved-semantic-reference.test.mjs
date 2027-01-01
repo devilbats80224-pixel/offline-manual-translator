@@ -5,8 +5,8 @@ const terms=()=>parseGlossary(defaultTerms('fab')),src='Using proper procedures 
 test('exact positive reference index binds current accepted pair order; no duplicated translation or negative candidates',async()=>{
  const raw=await readFile(new URL('../src/reviewed-accepted-page-associations.json',import.meta.url));
  assert.equal(positive.associationFileSHA,createHash('sha256').update(raw).digest('hex'));assert.equal(positive.associationLedgerSHA,pack.ledgerSHA);
- const bit=Buffer.from(positive.eligibleBits,'base64');assert.equal(Array.from(bit).reduce((n,v)=>n+v.toString(2).replace(/0/gu,'').length,0),3755);
- assert.equal(Object.keys(positive.canonicalRefs).length,3532);assert.equal(positive.scopeRequired.length,124);assert.equal(positive.pairCount,3802);assert.equal(positive.canonicalCountAudit,4566);assert.ok(Object.values(positive.canonicalRefs).every(i=>Number.isSafeInteger(i)&&i<pack.pairs.length&&(bit[i>>3]&(1<<(i%8)))));
+ const bit=Buffer.from(positive.eligibleBits,'base64');assert.equal(Array.from(bit).reduce((n,v)=>n+v.toString(2).replace(/0/gu,'').length,0),3758);
+ assert.equal(Object.keys(positive.canonicalRefs).length,3535);assert.equal(positive.scopeRequired.length,124);assert.equal(positive.pairCount,3805);assert.equal(positive.canonicalCountAudit,4569);assert.ok(Object.values(positive.canonicalRefs).every(i=>Number.isSafeInteger(i)&&i<pack.pairs.length&&(bit[i>>3]&(1<<(i%8)))));
  assert.equal(positive.paintAuthority,false);assert.equal(positive.saveAuthority,false);assert.equal(positive.automaticStore,false);assert.ok(!JSON.stringify(positive).includes(target));
 });
 test('known positive semantic source goes directly to correct reading before model; unapproved context does not fabricate',async()=>{
@@ -40,4 +40,24 @@ test('final corrected full phrases are the only positive source candidates, old 
  const source=corp.body[0].lines[7]+' '+corp.body[1].lines[0],p=readPositiveApprovedSense(source);assert.equal(p.candidateCount,1);assert.match(p.translation,/由雷射干涉儀控制的可程式化光罩製作曝光系統，起初使用主光罩/u);assert.doesNotMatch(p.translation,/控制系統用於製作光罩的曝光系統/u);assert.equal(readPositiveApprovedSense(source,{edition:corp.rawSHA,page:1,kind:'body-group'}).translation,p.translation);assert.equal(readPositiveApprovedSense(corp.body[1].lines[0]),null);
  for(const h of [klaHistory,cornellHistory])for(const r of h.retiredPairs)assert.ok(!pack.pairs.some(p=>p.sourceSHA===r.sourceSHA&&p.targetSHA===r.targetSHA));
  assert.equal(readPositiveApprovedSense('Man Load').status,'approved-scope-required');assert.equal(readPositiveApprovedSense('Man Load',{edition:utah.rawSHA,page:5,kind:'body'}).translation,'手動裝卸');assert.equal(readPositiveApprovedSense('Man Load',{edition:az.rawSHA,page:6,kind:'body'}).translation,'手動裝載');
+});
+
+import fresh from '../src/fresh-qualified-native-source-association-proof.json' with {type:'json'};
+import {verifyFreshSourceAssociationProof,installFreshSourceAssociationCustody} from '../scripts/install-fresh-source-association-custody.mjs';
+import {readAcceptedPageAssociation,acceptedReviewedContextualSeedsForPage} from '../src/reviewed-accepted-page-associations.mjs';
+test('actual fresh source-owner custody installs complete approved meanings without granting old frame authority or ambiguous source scopes',()=>{
+ const H=x=>createHash('sha256').update(x).digest('hex');
+ assert.equal(fresh.proofs.length,4);
+ let superseded=0,added=0;
+ for(const row of fresh.proofs){const {evidenceSHA,...q}=row;assert.ok(verifyFreshSourceAssociationProof(q));assert.equal(H(JSON.stringify(q)),evidenceSHA);
+  const hit=readAcceptedPageAssociation(q);assert.equal(hit?.translation,q.target);assert.equal(hit?.evidenceSHA,evidenceSHA);assert.equal(hit?.paintAuthority,false);assert.equal(hit?.saveAuthority,false);assert.equal(hit?.automaticStore,false);
+  const sense=readPositiveApprovedSense(q.source,q);assert.equal(sense?.translation,q.target);assert.equal(sense?.scope,'exact-source-origin');assert.equal(sense?.candidateCount,1);
+  assert.equal(readAcceptedPageAssociation({...q,source:q.source+' extra'}),null);
+  if(q.kind==='body-group')assert.notEqual(readAcceptedPageAssociation({...q,source:q.members[0].source})?.translation,q.target);
+  if(q.superseded){superseded++;assert.ok(!acceptedReviewedContextualSeedsForPage(q.edition,q.page).some(s=>s.unitSha===q.sourceSHA&&s.targetSha===q.superseded.targetSHA));assert.ok(!pack.pairs.find(p=>p.sourceSHA===q.sourceSHA&&p.targetSHA===q.superseded.targetSHA).origins.some(o=>o.edition===q.edition&&o.page===q.page&&o.kind===q.kind));}
+  else{added++;assert.equal(readPositiveApprovedSense(q.source)?.translation,q.target);}
+  for(const bad of [{...q,sourceRosterSHA:'0'.repeat(64)},{...q,target:q.target+'錯'},{...q,members:q.members.map((m,i)=>i===0?{...m,membershipCurrent:false}:m)},{...q,paintAuthority:true}])assert.equal(verifyFreshSourceAssociationProof(bad),false);
+ }
+ assert.equal(added,3);assert.equal(superseded,1);
+ const [row]=fresh.proofs;assert.throws(()=>installFreshSourceAssociationCustody({pack,index:positive,proofs:[row],packSHA:positive.associationFileSHA}),/scope collision/);
 });

@@ -2,6 +2,7 @@
 // Source text remains in existing authorized evidence, target text remains
 // in the single installed accepted association pack.
 import {readFile,writeFile} from 'node:fs/promises';import {createHash} from 'node:crypto';import {resolve,join} from 'node:path';
+import {verifyFreshSourceAssociationProof} from './install-fresh-source-association-custody.mjs';
 const [auditDir,outFile='src/positive-approved-semantic-reference-index.json',deltaEvidence]=process.argv.slice(2);
 if(!auditDir)throw Error('Expected the existing independently audited source catalogue directory');
 const H=x=>createHash('sha256').update(x).digest('hex'),N=x=>x.normalize('NFKC').toLowerCase().replace(/\s+/gu,' ').trim(),T=x=>x.normalize('NFKC').replace(/\s+/gu,' ').trim();
@@ -24,6 +25,16 @@ if(census.associationSHA!==finalSHA){
   for(const m of q.members){const key=roleKey(q.edition,m.page,m.kind,m.ordinal),r=sourceRows.get(key);if(!r||H(r.source)!==m.sourceSHA)throw Error('Current source member mismatch');sources.push(r.source);if(H(r.target)===m.targetSHA)targets.push(r.target);else{const corrected=correctedRows.get(key);if(!corrected||corrected.source!==r.source||corrected.oldTarget!==r.target||H(corrected.target)!==m.targetSHA||corrected.afterSHA!==m.frame.afterSHA)throw Error('Current corrected target member mismatch');targets.push(corrected.target);}}
   const source=sources.join(' '),readTarget=targets.join('');if(H(source)!==q.sourceSHA||H(readTarget)!==q.currentReadingTargetSHA||H(p.translation)!==q.targetSHA||p.translation.replace(/\s+/gu,'')!==readTarget.replace(/\s+/gu,''))throw Error('Complete current delta source/target mismatch');
   const origin={edition:q.edition,page:q.page,kind:q.kind,evidenceSHA};proofsByOrigin.set(pairKey(q)+':'+originKey(origin),q);proofByPair.set(pairKey(q),source);
+ }
+ // Independently retained fresh source/capture receipts can admit exact
+ // semantic text without superseding historical visual archive bytes.
+ const fresh=JSON.parse(await readFile('src/fresh-qualified-native-source-association-proof.json','utf8'));
+ if(fresh.schema!=='fresh-qualified-native-source-association-proof-pack-v1')throw Error('Fresh source proof schema');
+ for(const row of fresh.proofs){const {evidenceSHA,...q}=row;if(!verifyFreshSourceAssociationProof(q)||H(JSON.stringify(q))!==evidenceSHA)throw Error('Fresh source owner proof digest');
+  const p=currentByPair.get(pairKey(q)),origin={edition:q.edition,page:q.page,kind:q.kind,evidenceSHA};
+  if(!p||p.translation!==q.target||!p.origins.some(o=>originKey(o)===originKey(origin)))throw Error('Fresh source association origin unbound');
+  if(q.superseded){const old=currentByPair.get(q.sourceSHA+':'+q.superseded.targetSHA);if(!old||old.translation!==q.superseded.translation||old.origins.some(o=>originKey(o)===originKey(q.superseded.origin))||pack.seeds.some(s=>s.edition===q.edition&&s.page===q.page&&s.unitSha===q.sourceSHA&&s.targetSha===q.superseded.targetSHA))throw Error('Fresh superseded origin still active');}
+  proofsByOrigin.set(pairKey(q)+':'+originKey(origin),q);proofByPair.set(pairKey(q),q.source);
  }
  for(const x of baseline){if(!currentByPair.has(pairKey(x))){const r=retired.get(pairKey(x));if(!r||r.translation!==x.target)throw Error('Prior approved relationship disappeared without exact correction custody');retiredCanonicalKeys.add(N(x.source));}}
  for(const p of pack.pairs){const k=pairKey(p),old=oldByPair.get(k);const oldOrigins=new Set((old?.origins??[]).map(originKey));for(const o of p.origins)if(!oldOrigins.has(originKey(o))&&!proofsByOrigin.has(k+':'+originKey(o)))throw Error('Current new origin not independently source-bound');
