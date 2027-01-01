@@ -37,3 +37,19 @@ test('actual Fo33 split captions use the complete figure meaning once despite ea
  body.result[10]='使用者已校正';assert.equal(groups[0].current(),false);assert.equal(readOrdinaryReviewedRetainedGroupClaims(args).some(g=>g.ordinals[0]===10),false);
  section.units[15].orig=section.units[15].text='detached';assert.equal(groups[1].current(),false);
 });
+
+test('actual complete-source clauses cannot be falsely complete merely because every split row has a nonempty translation',()=>{
+ const examples=[
+  ['foamtec-05',1,[4,5],['消除使用 Scotch-Brite™* 研磨布與陶瓷刮刀從','CMP 設備'],/去除 CMP 設備上的鎢／氧化物研磨液所衍生的問題/u],
+  ['foamtec-03',1,[17,18,19],['使用豐美國際，耗時 1-2 小時','高','精密預防保養技術'],/高精密度預防保養（PM）技術/u],
+  ['tel-lithius-pm',8,[11,12,13],['將顯影模組恢復至正常運作狀態，並重複','步驟','1 – 9，以處理其餘顯影模組。'],/重複\s*步驟\s*1 – 9/u]
+ ];
+ for(const [id,page,ordinals,observed,meaning] of examples){
+  const p=packs.find(x=>x.id===id),r=p.body[page-1],section={p:page,units:r.lines.map(orig=>({orig,text:orig}))},doc={fileDigest:p.rawSHA,sections:Array.from({length:p.pages},(_,i)=>i+1===page?section:{p:i+1})},body={...r,result:r.result.slice(),unresolved:r.unresolved.map(()=>false)},terms=parseGlossary(glossarySeed);
+  ordinals.forEach((n,i)=>body.result[n]=observed[i]);
+  const args={doc,section,body,terms,current:()=>true};
+  const g=readOrdinaryReviewedRetainedGroupClaims(args).find(g=>JSON.stringify(g.ordinals)===JSON.stringify(ordinals));
+  assert.ok(g?.current(),id);assert.equal(g.requiredWholeReading,true);assert.match(g.targetLines.join(''),meaning);assert.equal(g.paintAuthority,false);
+  body.result[ordinals[0]]='使用者自訂內容';assert.equal(g.current(),false);assert.equal(readOrdinaryReviewedRetainedGroupClaims(args).some(g=>g.ordinals[0]===ordinals[0]),false);
+ }
+});
