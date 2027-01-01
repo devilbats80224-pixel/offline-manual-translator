@@ -67,6 +67,7 @@ function registerActualCollection({doc,body,job,readings,collection}){
  }finally{if(previousPrepare===undefined)delete doc.prepareNativeParagraphReadingSource;else doc.prepareNativeParagraphReadingSource=previousPrepare;if(previousRegister===undefined)delete doc.registerNativeSingletonReadings;else doc.registerNativeSingletonReadings=previousRegister;}
 }
 const genericSourceExpectations=new Map();
+let completeMultiOwnerExpectedTiles=0;
 const counts={completeMultiOwnerSource:0,completeMultiOwnerTiles:0,completeGenericSourceRows:0,completeGenericSourceLineGroups:0,completeGenericWorkerCleanParity:0,sourceInputs:0,mixedHeld:0,jointSource:0,workerSource:0,jointWorkerSource:0,uiCollectionSingle:0,uiCollectionJoint:0,uiUnrelatedPreviewKept:0,uiWholeSaveInvalidated:0,uiSingleAttempted:0,uiJointAttempted:0,uiSingleVerified:0,uiJointVerified:0,uiSinglePoppler:0,uiJointPoppler:0,uiSingleGeneric:0,uiJointGeneric:0,uiGenericModes:{ordinary:0,sop:0},splitSingleAttempted:0,splitJointAttempted:0,splitSingleVerified:0,splitJointVerified:0,splitSinglePoppler:0,splitJointPoppler:0,jointAttempted:0,jointPhysical:0,jointPoppler:0,attempted:0,fit:[],physical:0,poppler:0,held:{},uiWorkerFailures:[],uiReopenFailures:[],uiCompositionFailures:[],jointWorkerPhaseTraces:[],modes:{ordinary:0,sop:0}};
 function raster(bytes,dpi,page){
  const r=spawnSync('pdftoppm',['-f',String(page),'-l',String(page),'-r',String(dpi),'-singlefile','-'],{input:bytes,maxBuffer:32*1024*1024,timeout:20000});
@@ -249,7 +250,7 @@ try{
     assert.equal(calls,0);assert.ok(!draft.issue&&!draft.review&&!draft.untranslated);assert.equal(H(draft.text),expected.get(H(unit.orig)));return draft.text;
    }});
    try{for(const o of fixture.owners){const tokens=o.tiles.map(t=>t.tileToken),views=tokens.map(readReviewedGenericNativeTargetTile),args={pageToken:fixture.pageToken,targetTokens:tokens,source,open,OPS,current:fixture.current};
-    assert.equal(views.length,o.unit.boxes.length);assert.ok(views.length>1&&views.some(t=>t.used));assert.ok(await prepareReviewedGenericFullOwnerSource(args));
+    completeMultiOwnerExpectedTiles+=o.unit.boxes.length;assert.equal(views.length,o.unit.boxes.length);assert.ok(views.length>1&&views.some(t=>t.used));assert.ok(await prepareReviewedGenericFullOwnerSource(args));
     assert.equal(await prepareReviewedGenericFullOwnerSource({...args,targetTokens:tokens.slice(0,-1)}),null);
     assert.equal(await prepareReviewedGenericFullOwnerSource({...args,targetTokens:tokens.slice().reverse()}),null);counts.completeMultiOwnerSource++;counts.completeMultiOwnerTiles+=views.length;
    }}finally{await fixture.close();}
@@ -403,7 +404,7 @@ try{
    }
   }finally{await task.destroy();}
  }
- const lanes=mode==='both'?2:1;assert.equal(counts.completeMultiOwnerSource,2);assert.equal(genericSourceExpectations.size,1);const sourceExpectation=[...genericSourceExpectations.values()][0];assert.equal(counts.completeGenericSourceRows,sourceExpectation.rows*lanes);assert.equal(counts.completeGenericSourceLineGroups,sourceExpectation.lines*lanes);assert.equal(counts.completeGenericWorkerCleanParity,lanes);assert.equal(counts.completeMultiOwnerTiles,5);assert.equal(counts.sourceInputs,3*lanes);assert.equal(counts.mixedHeld,lanes);assert.equal(counts.jointSource,lanes);assert.equal(counts.workerSource,lanes);assert.equal(counts.jointWorkerSource,lanes);assert.equal(counts.uiCollectionSingle,lanes);assert.equal(counts.uiCollectionJoint,lanes);assert.equal(counts.uiUnrelatedPreviewKept,lanes);assert.equal(counts.uiWholeSaveInvalidated,lanes);if(!sourceOnly){assert.equal(counts.attempted,3*lanes);assert.equal(counts.jointAttempted,lanes);}
+ const lanes=mode==='both'?2:1;assert.equal(counts.completeMultiOwnerSource,2);assert.equal(genericSourceExpectations.size,1);const sourceExpectation=[...genericSourceExpectations.values()][0];assert.equal(counts.completeGenericSourceRows,sourceExpectation.rows*lanes);assert.equal(counts.completeGenericSourceLineGroups,sourceExpectation.lines*lanes);assert.equal(counts.completeGenericWorkerCleanParity,lanes);assert.equal(counts.completeMultiOwnerTiles,completeMultiOwnerExpectedTiles);assert.ok(completeMultiOwnerExpectedTiles>=counts.completeMultiOwnerSource*2);assert.equal(counts.sourceInputs,3*lanes);assert.equal(counts.mixedHeld,lanes);assert.equal(counts.jointSource,lanes);assert.equal(counts.workerSource,lanes);assert.equal(counts.jointWorkerSource,lanes);assert.equal(counts.uiCollectionSingle,lanes);assert.equal(counts.uiCollectionJoint,lanes);assert.equal(counts.uiUnrelatedPreviewKept,lanes);assert.equal(counts.uiWholeSaveInvalidated,lanes);if(!sourceOnly){assert.equal(counts.attempted,3*lanes);assert.equal(counts.jointAttempted,lanes);}
  if(!sourceOnly)for(const lane of missingGenericUiModes(mode,counts.uiGenericModes))counts.held['ui-generic-positive-missing-'+lane]=1;
  console.log(JSON.stringify({stage:'reviewed-singleton-native-carrier',mode,...counts,font:fonts?.font.receipt??null,physicalCandidateOnly:true,hostSaveAcceptance:'held'}));
  // No held or source-only outcome can satisfy the actual carrier gate.

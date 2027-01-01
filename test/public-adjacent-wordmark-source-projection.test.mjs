@@ -38,7 +38,9 @@ test('actual Fo22 exact pre-wordmark sibling claim does not suppress the indepen
 test('actual restore projects known logo only after current image override reconciliation, before publishing and binding',async()=>{
  const {readFile}=await import('node:fs/promises'),app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8');
  const start=app.indexOf('const images=await Promise.all(prior.images.map'),end=app.indexOf('publishLazyPreparedDraftRows(j,plans,images,priorPrepared)',start),part=app.slice(start,end);
- assert.ok(start>=0&&end>start);const hooks=part.match(/projectKnownAdjacentWordmarkReading\(/gu)??[];assert.equal(hooks.length,1);assert.ok(part.indexOf('const fresh=await resolveChanged(line,change')<part.indexOf('projectKnownAdjacentWordmarkReading('));assert.ok(part.indexOf('if(!valid())return null;')<part.indexOf('projectKnownAdjacentWordmarkReading('));assert.ok(app.indexOf('bindBundledEmbeddedImagePreview({doc,page:i+1',end)>end);
+ assert.ok(start>=0&&end>start);const hooks=part.match(/projectCanonicalBundledImageSource\(/gu)??[];assert.equal(hooks.length,1);assert.ok(part.indexOf('const fresh=await resolveChanged(line,change')<part.indexOf('projectCanonicalBundledImageSource('));assert.ok(part.indexOf('if(!valid())return null;')<part.indexOf('projectCanonicalBundledImageSource('));assert.ok(app.indexOf('bindBundledEmbeddedImagePreview({doc,page:i+1',end)>end);
+ const actual=fixture('foamtec-05'),projected=reading.projectCanonicalBundledImageSource(actual);assert.equal(projected.result[projected.lines.indexOf('Foamtec International')],'豐美國際');
+ const edited=fixture('foamtec-05');edited.section.result[edited.section.lines.indexOf('Foamtec')]='自訂品牌';assert.equal(reading.projectCanonicalBundledImageSource(edited),edited.section);
 });
 
 const retainedVariants=process.env.FO16_RESOURCE_FIXTURE;
