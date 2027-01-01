@@ -93,3 +93,22 @@ test('authenticated exact OXS archive retains all approved lockout/source-photo 
  assert.deepEqual(await verifyOxsArchiveOutput(a,output.bytes),{rows:92,protectedRows:36,pages:7});
  }finally{reservation.release();}
 });
+
+test('exact Utah/Arizona previously mounted private source frames are immediately reusable by authenticated visual-only Save',async()=>{
+ for(const id of ['kla-tencor-utah','kla-arizona-p15']){
+  const {p,prior,job,env}=await input(id),reading=prepareAuthenticatedFullSopArchiveReading(env);assert.ok(reading?.current());publish(job,prior,reading);
+  const eligible=()=>eligibleFullSopVisualArchive({job,prior,authenticated:true,defaults:true});assert.equal(eligible(),true);
+  const generation=captureOrdinaryVisualQueueGeneration(job,()=>['terms']);assert.ok(generation);
+  let reads=0;const reader=createCurrentOrdinaryArchiveReader({eligible,captureLease:()=>()=>generation.current(),readReceipt:async(...args)=>{
+   reads++;const {readBundledCompletedVisualFrame}=await import('../src/reviewed-results-pack.mjs');return readBundledCompletedVisualFrame(...args);
+  }});
+  const q={generation,frames:new Map(),complete:new Set(),attempted:new Set(),pageEvidence:new Map()};
+  for(let page=1;page<=p.pages;page++){const f=await reader.read(job,page);assert.ok(commitCurrentOrdinaryArchiveFrame({reader,queue:q,frame:f,page,body:job.sections[page-1],image:job.imageSections[page-1]}));}
+  const gathered=await collectVisualDraftFramesInOrder({pageCount:p.pages,current:()=>generation.current()&&eligible(),canRenderMissing:()=>false,render:()=>assert.fail('no repeat renderer'),reuse:(page,workCurrent)=>{const f=q.frames.get(page);return workCurrent()&&currentFullSopVisualArchiveFrame(f,{job,page})?f:null;}});
+  assert.equal(gathered?.workers,0);assert.equal(gathered.frames.length,p.pages);assert.equal(reads,p.pages);
+  assert.ok(gathered.frames.every((f,i)=>f===q.frames.get(i+1)&&f.sourceSHA===p.rawSHA&&f.paintAuthority===false&&f.saveAuthority===false));
+ }
+ const app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8');const save=app.slice(app.indexOf('async function exportResult('),app.indexOf('const visualCandidate='));
+ assert.match(save,/if\(preparedNative&&current\(\)&&reservation\.current\(\)&&!\(fullSopOffline&&authenticatedSopVisualArchiveEligible\(j\)\)\)/u);
+ assert.match(save,/currentFullSopVisualArchiveFrame\(mounted,\{job:j,page\}\)\)return mounted/u);
+});
