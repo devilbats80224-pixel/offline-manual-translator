@@ -159,3 +159,27 @@ test('complete selected paragraph clears every actual source line when a shorter
  assert.equal(prepareClosedWhiteCaption({...args,foreign:[...foreign,[78,89,88,100]]}),null,'a foreign owner in the selected lower source cannot authorize erasure');
  assert.equal(prepareClosedWhiteCaption({...args,current:()=>false}),null);
 });
+
+test('complete selected multi-line white transaction preserves the exact independently continuous antialiased source divider',async()=>{
+ const {createCanvas}=await import('@napi-rs/canvas');
+ const {prepareClosedWhiteCaption,independentWhiteRasterRules}=await import('../src/ordinary-closed-caption.mjs');
+ const width=600,height=140,before=createCanvas(width,height),g=before.getContext('2d'),host=createCanvas(width,height).getContext('2d');
+ g.fillStyle='white';g.fillRect(0,0,width,height);g.fillStyle='black';g.font='20px sans-serif';g.fillText('Semiconductor & Microsystems',44,62);g.fillText('Fabrication Laboratory',44,99);g.fillText('Revision: A',365,99);
+ // Actual authored raster rule occupies the selected lower fringe, spans
+ // both ends of the complete native envelope, and has exact AA values.
+ g.fillStyle='#bfbfbf';g.fillRect(38,107,520,1);g.fillStyle='#404040';g.fillRect(38,108,520,1);
+ // A real selected dark descender touches, but does not change, the
+ // independently continuous rule. Its adjacent source ink must clear.
+ g.fillStyle='black';g.fillRect(285,100,2,7);
+ const boxes=[[40,40,360,74],[40,72,300,108]],foreign=[[360,80,500,105]],source='Semiconductor & Microsystems Fabrication Laboratory',translation='半導體與微系統製造實驗室';
+ host.drawImage(before,0,0);const initial=host.getImageData(0,0,width,height).data;
+ const rules=[[38,107,558,108],[38,108,558,109]];
+ const args={before,host,boxes,foreign,source,translation,unboxed:true,createCanvas,current:()=>true},p=prepareClosedWhiteCaption(args);assert.ok(p?.commit());
+ const after=host.getImageData(0,0,width,height).data;for(const q of rules){for(let y=q[1];y<q[3];y++)for(let x=q[0];x<q[2];x++){const k=(y*width+x)*4;assert.deepEqual(after.subarray(k,k+4),initial.subarray(k,k+4),'complete original rule RGBA retained');}}
+ for(let y=80;y<107;y++)for(let x=40;x<300;x++){const k=(y*width+x)*4;if(initial[k]<246)assert.equal(after[k],255,'all source glyphs removed, including adjacent descender');}
+ for(let y=80;y<105;y++)for(let x=360;x<500;x++){const k=(y*width+x)*4;assert.deepEqual(after.subarray(k,k+4),initial.subarray(k,k+4));}
+ p.rollback();assert.deepEqual(host.getImageData(0,0,width,height).data,initial);
+ assert.deepEqual(independentWhiteRasterRules({original:initial,host:initial,width,height,boxes}),rules);
+ host.fillStyle='white';host.fillRect(250,108,1,1);assert.equal(prepareClosedWhiteCaption(args),null,'prior modified independent rule cannot be hidden');
+ const altered=initial.slice();altered.set([0,0,0,255],(108*width+285)*4);const suspect=independentWhiteRasterRules({original:altered,host:altered,width,height,boxes});assert.deepEqual(suspect,[[38,107,558,108]],'nonuniform selected intersection is not a verified rule');
+});

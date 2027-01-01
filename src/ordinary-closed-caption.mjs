@@ -127,7 +127,7 @@ export function whiteBodyGroupOwnerRegion({original,host,width:W,height:H,source
 // already-painted line. Restrict the new text to the actual disjoint white
 // area and clear only the unchanged source glyph components connected to it
 // outside that area. Never repaint the neighboring translated line.
-export function trimmedWhiteBodyOwnerRegion({original,host,width:W,height:H,boxes,foreign=[],source,target,extend=false}={}){
+export function trimmedWhiteBodyOwnerRegion({original,host,width:W,height:H,boxes,foreign=[],source,target,extend=false,retainedRuleProof=null}={}){
  if(!Number.isSafeInteger(W)||!Number.isSafeInteger(H)||original?.length!==W*H*4||host?.length!==W*H*4||!boxes?.length||!boxes.every(valid)||!foreign.every(valid))return null;
  const full=[Math.floor(Math.min(...boxes.map(q=>q[0])))-2,Math.floor(Math.min(...boxes.map(q=>q[1])))-2,Math.ceil(Math.max(...boxes.map(q=>q[2])))+2,Math.ceil(Math.max(...boxes.map(q=>q[3])))+2];
  if(!valid(full)||full[0]<0||full[1]<0||full[2]>W||full[3]>H)return null;
@@ -144,8 +144,50 @@ export function trimmedWhiteBodyOwnerRegion({original,host,width:W,height:H,boxe
  const protectedAt=(x,y)=>foreign.some(q=>x>=q[0]&&x<q[2]&&y>=q[1]&&y<q[3]);
  const ink=(x,y)=>{if(x<l||x>=r||y<t||y>=b||!belongs(x,y))return false;const z=(y*W+x)*4;return Math.min(original[z],original[z+1],original[z+2])<246&&[0,1,2,3].every(j=>original[z+j]===host[z+j]);};
  for(let y=t;y<b;y++)for(let x=l;x<r;x++){const k=((y-t)*w+x-l)*4,i=(y*W+x)*4;background.set(host.subarray(i,i+4),k);if(inMain(x,y)){background.set([255,255,255,255],k);if((y===top||y===bottom-1)&&ink(x,y)){seen[k/4]=1;queue.push([x,y]);}}}
- for(let k=0;k<queue.length;k++){const [x,y]=queue[k];for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){if(!dx&&!dy)continue;const X=x+dx,Y=y+dy;if(inMain(X,Y)||!ink(X,Y))continue;const i=(Y-t)*w+X-l;if(seen[i])continue;if(protectedAt(X,Y))return null;seen[i]=1;queue.push([X,Y]);background.set([255,255,255,255],i*4);}}
+ for(let k=0;k<queue.length;k++){const [x,y]=queue[k];for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){if(!dx&&!dy)continue;const X=x+dx,Y=y+dy;if(inMain(X,Y)||!ink(X,Y))continue;const i=(Y-t)*w+X-l;if(seen[i])continue;if(protectedAt(X,Y)){if(currentIndependentWhiteRuleAt(retainedRuleProof,original,host,X,Y))continue;return null;}seen[i]=1;queue.push([X,Y]);background.set([255,255,255,255],i*4);}}
  return {...base,region:[l,t,r,b],paintArea:base.region,background};
+}
+// A genuine authored rule can be emitted as a filled thin path rather
+// than a PDF stroke. Its original opaque grayscale run crosses the entire
+// selected source envelope and continues into independent exterior on
+// BOTH sides; it therefore cannot be owned by this paragraph. Protect the
+// exact current original run, including its anti-aliased edge. No inferred
+// vector width, copied target, or guessed replacement line is needed.
+export function independentWhiteRasterRules({original,host,width:W,height:H,boxes}={}){
+ try{
+  if(!Number.isSafeInteger(W)||!Number.isSafeInteger(H)||original?.length!==W*H*4||host?.length!==W*H*4||!Array.isArray(boxes)||boxes.length<2||!boxes.every(valid))return null;
+  const l=Math.floor(Math.min(...boxes.map(q=>q[0]))),r=Math.ceil(Math.max(...boxes.map(q=>q[2]))),t=Math.max(0,Math.floor(Math.min(...boxes.map(q=>q[1])))-2),b=Math.min(H,Math.ceil(Math.max(...boxes.map(q=>q[3])))+2);
+  if(l<1||r>=W||l>=r||t>=b)return [];
+  const ink=(x,y)=>{const i=(y*W+x)*4;return original[i+3]===255&&original[i]===original[i+1]&&original[i]===original[i+2]&&original[i]!==255;};
+  const out=[];
+  for(let y=t;y<b;y++){
+   // Start in the actual source envelope, not in unrelated page art.
+   let a=l,z=l;if(!ink(l,y))continue;
+   while(a>0&&ink(a-1,y))a--;
+   while(z<W&&ink(z,y))z++;
+   if(a>=l||z<=r)continue;
+   // The exact interior is a uniform authored strip extending beyond
+   // the selected source on both sides. A touching glyph with its own
+   // distinguishable pixels cannot be silently classified as this rule.
+   const shade=original[(y*W+l)*4];let uniform=true;
+   for(let x=l-1;x<=r;x++)if(original[(y*W+x)*4]!==shade){uniform=false;break;}
+   if(!uniform)continue;
+   // If the independently anchored rule has already changed, never hide
+   // that conflicting current paint by overwriting it with old pixels.
+   for(let x=a;x<z;x++){const k=(y*W+x)*4;if([0,1,2,3].some(j=>original[k+j]!==host[k+j]))return null;}
+   out.push([a,y,z,y+1]);
+  }
+  return out;
+ }catch{return null;}
+}
+const independentWhiteRuleProofs=new WeakSet();
+function captureIndependentWhiteRuleProof(args){
+ const rules=independentWhiteRasterRules(args);if(!rules)return null;
+ const proof=Object.freeze({original:args.original,host:args.host,rules:Object.freeze(rules.map(q=>Object.freeze(q.slice())))});
+ independentWhiteRuleProofs.add(proof);return proof;
+}
+function currentIndependentWhiteRuleAt(proof,original,host,x,y){
+ return independentWhiteRuleProofs.has(proof)&&proof.original===original&&proof.host===host&&proof.rules.some(q=>x>=q[0]&&x<q[2]&&y>=q[1]&&y<q[3]);
 }
 // A clipped union can retain an entire shorter source line when a
 // foreign owner occupies only the extra width of a wider earlier line.
@@ -168,11 +210,11 @@ function completeWhiteSourceClear({original,host,width:W,height:H,boxes,foreign,
 // Reuse existing independently measured per-line clearance. Reconcile
 // only changes proved by each one-line transaction into the same original
 // current host; the union is storage geometry, not a white paint region.
-export function disjointWhiteBodyOwnerRegion({original,host,width:W,height:H,boxes,foreign=[],source,target,extend=false}={}){
+export function disjointWhiteBodyOwnerRegion({original,host,width:W,height:H,boxes,foreign=[],source,target,extend=false,retainedRuleProof=null}={}){
  try{
   if(!Array.isArray(boxes)||boxes.length<2||!boxes.every(valid)||!foreign.every(valid))return null;
   const proofs=boxes.map((box,i)=>{
-   const args={original,host,width:W,height:H,boxes:[box],foreign:[...foreign,...boxes.filter((_,j)=>i!==j)],source,target,extend};
+   const args={original,host,width:W,height:H,boxes:[box],foreign:[...foreign,...boxes.filter((_,j)=>i!==j)],source,target,extend,retainedRuleProof};
    return whiteBodyOwnerRegion(args)??trimmedWhiteBodyOwnerRegion(args);
   });
   if(proofs.some(p=>!p||p.blueCodes?.length||p.inkColor||p.bold!==proofs[0].bold))return null;
@@ -239,7 +281,10 @@ export function prepareClosedWhiteCaption({before,host,boxes,foreign=[],translat
  try{
   if(typeof translation!=='string'||!/\p{Script=Han}/u.test(translation)||parts&&(!Array.isArray(parts)||parts.length<2||parts.some(t=>typeof t!=='string'||!t.trim())||parts.join(' ')!==translation)||!current?.()||!before||!host)return null;
   const W=before.width,H=before.height;if(host.canvas.width!==W||host.canvas.height!==H)return null;
-  const original=before.getContext('2d').getImageData(0,0,W,H),prior=host.getImageData(0,0,W,H),args={original:original.data,host:prior.data,width:W,height:H,boxes,foreign,source,target:translation,extend};const proof=unboxed?(sourceGroup?whiteBodyGroupOwnerRegion({original:original.data,host:prior.data,width:W,height:H,sourceBoxes:sourceGroup.sourceBoxes,currentBoxes:sourceGroup.currentBoxes,foreign,source,target:translation}):whiteBodyOwnerRegion({original:original.data,host:prior.data,width:W,height:H,boxes,foreign,source,target:translation,extend})??(()=>{const trimmed=trimmedWhiteBodyOwnerRegion(args);return trimmed&&completeWhiteSourceClear({...args,proof:trimmed})?trimmed:disjointWhiteBodyOwnerRegion(args);})()??highlightedBodyOwnerRegion({original:original.data,host:prior.data,width:W,height:H,boxes,foreign,source,target:translation})):null,region=unboxed?proof?.region:closedWhiteCaptionRegion({original:original.data,host:prior.data,width:W,height:H,boxes,foreign});
+  const original=before.getContext('2d').getImageData(0,0,W,H),prior=host.getImageData(0,0,W,H);
+  let retainedRuleProof=null;
+  if(unboxed&&!sourceGroup&&boxes?.length>1){retainedRuleProof=captureIndependentWhiteRuleProof({original:original.data,host:prior.data,width:W,height:H,boxes});if(!retainedRuleProof)return null;foreign=[...foreign,...retainedRuleProof.rules];}
+  const args={original:original.data,host:prior.data,width:W,height:H,boxes,foreign,source,target:translation,extend,retainedRuleProof};const proof=unboxed?(sourceGroup?whiteBodyGroupOwnerRegion({original:original.data,host:prior.data,width:W,height:H,sourceBoxes:sourceGroup.sourceBoxes,currentBoxes:sourceGroup.currentBoxes,foreign,source,target:translation}):whiteBodyOwnerRegion({original:original.data,host:prior.data,width:W,height:H,boxes,foreign,source,target:translation,extend})??(()=>{const trimmed=trimmedWhiteBodyOwnerRegion(args);return trimmed&&completeWhiteSourceClear({...args,proof:trimmed})?trimmed:disjointWhiteBodyOwnerRegion(args);})()??highlightedBodyOwnerRegion({original:original.data,host:prior.data,width:W,height:H,boxes,foreign,source,target:translation})):null,region=unboxed?proof?.region:closedWhiteCaptionRegion({original:original.data,host:prior.data,width:W,height:H,boxes,foreign});
   if(!region)return null;
   const [x,y,x1,y1]=region,w=x1-x,h=y1-y,canvas=createCanvas(w,h),ctx=canvas.getContext('2d');
   const natural=Math.max(1,Math.floor(Math.min(...boxes.map(q=>q[3]-q[1]))*.86));
