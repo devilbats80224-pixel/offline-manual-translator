@@ -5,8 +5,8 @@ const terms=()=>parseGlossary(defaultTerms('fab')),src='Using proper procedures 
 test('exact positive reference index binds current accepted pair order; no duplicated translation or negative candidates',async()=>{
  const raw=await readFile(new URL('../src/reviewed-accepted-page-associations.json',import.meta.url));
  assert.equal(positive.associationFileSHA,createHash('sha256').update(raw).digest('hex'));assert.equal(positive.associationLedgerSHA,pack.ledgerSHA);
- const bit=Buffer.from(positive.eligibleBits,'base64');assert.equal(Array.from(bit).reduce((n,v)=>n+v.toString(2).replace(/0/gu,'').length,0),3759);
- assert.equal(Object.keys(positive.canonicalRefs).length,3535);assert.equal(positive.scopeRequired.length,125);assert.equal(positive.pairCount,3806);assert.equal(positive.canonicalCountAudit,4568);assert.ok(Object.values(positive.canonicalRefs).every(i=>Number.isSafeInteger(i)&&i<pack.pairs.length&&(bit[i>>3]&(1<<(i%8)))));
+ const bit=Buffer.from(positive.eligibleBits,'base64');assert.equal(Array.from(bit).reduce((n,v)=>n+v.toString(2).replace(/0/gu,'').length,0),3760);
+ assert.equal(Object.keys(positive.canonicalRefs).length,3536);assert.equal(positive.scopeRequired.length,125);assert.equal(positive.pairCount,3807);assert.equal(positive.canonicalCountAudit,4569);assert.ok(Object.values(positive.canonicalRefs).every(i=>Number.isSafeInteger(i)&&i<pack.pairs.length&&(bit[i>>3]&(1<<(i%8)))));
  assert.equal(positive.paintAuthority,false);assert.equal(positive.saveAuthority,false);assert.equal(positive.automaticStore,false);assert.ok(!JSON.stringify(positive).includes(target));
 });
 test('known positive semantic source goes directly to correct reading before model; unapproved context does not fabricate',async()=>{
@@ -47,7 +47,7 @@ import {verifyFreshSourceAssociationProof,installFreshSourceAssociationCustody} 
 import {readAcceptedPageAssociation,acceptedReviewedContextualSeedsForPage} from '../src/reviewed-accepted-page-associations.mjs';
 test('actual fresh source-owner custody installs complete approved meanings without granting old frame authority or ambiguous source scopes',()=>{
  const H=x=>createHash('sha256').update(x).digest('hex');
- assert.equal(fresh.proofs.length,4);
+ assert.equal(fresh.proofs.length,5);
  let superseded=0,added=0;
  for(const row of fresh.proofs){const {evidenceSHA,...q}=row;assert.ok(verifyFreshSourceAssociationProof(q));assert.equal(H(JSON.stringify(q)),evidenceSHA);
   const hit=readAcceptedPageAssociation(q);assert.equal(hit?.translation,q.target);assert.equal(hit?.evidenceSHA,evidenceSHA);assert.equal(hit?.paintAuthority,false);assert.equal(hit?.saveAuthority,false);assert.equal(hit?.automaticStore,false);
@@ -58,7 +58,7 @@ test('actual fresh source-owner custody installs complete approved meanings with
   else{added++;assert.equal(readPositiveApprovedSense(q.source)?.translation,q.target);}
   for(const bad of [{...q,sourceRosterSHA:'0'.repeat(64)},{...q,target:q.target+'錯'},{...q,members:q.members.map((m,i)=>i===0?{...m,membershipCurrent:false}:m)},{...q,paintAuthority:true}])assert.equal(verifyFreshSourceAssociationProof(bad),false);
  }
- assert.equal(added,3);assert.equal(superseded,1);
+ assert.equal(added,4);assert.equal(superseded,1);
  const [row]=fresh.proofs;assert.throws(()=>installFreshSourceAssociationCustody({pack,index:positive,proofs:[row],packSHA:positive.associationFileSHA}),/scope collision/);
 });
 
@@ -113,4 +113,13 @@ test('authored whole-source routing never sends current approved senses to uncon
  assert.deepEqual(calls,[prompt]);assert.equal(result.text,'檢查晶圓與光罩，在電漿調理後於25 nm使用AB-12345。');assert.notEqual(result.untranslated,true);
  const rejected=[];const invalid=await renderText(source,terms(),async input=>{rejected.push(input);assert.ok(!/\b(?:Wafer|Reticle|PLASMA)\b/u.test(input));return '檢查薄餅與網格，使用血漿。';},opts);
  assert.ok(rejected.length>0);assert.equal(invalid.untranslated,true);assert.equal(invalid.text,'Inspect 晶圓 and 光罩 after 電漿 conditioning at 25 nm with AB-12345.');
+});
+
+test('qualified Fo14 bucket lid owner keeps complete stable-base and spill-proof meaning in one exact current scope',()=>{
+ const row=fresh.proofs.find(q=>q.evidenceSHA==='2b2d86b97cdcf6ed2fd7d84fd627772fa8a3f260974f5f3186dcd0b0d1f14428');
+ assert.ok(row);const d=manuals.find(x=>x.id==='foamtec-14');assert.equal(row.edition,d.rawSHA);assert.equal(row.page,2);assert.equal(row.members[0].ordinal,18);assert.deepEqual(row.members[0].rawNativeIndices,[64,66,67]);assert.equal(row.source,d.body[1].lines[18]);assert.equal(row.target,d.body[1].result[18]);assert.match(row.target,/底部更加穩固.*防止液體溢漏/u);
+ assert.equal(pack.pairs.filter(p=>p.sourceSHA===row.sourceSHA).length,1);
+ assert.equal(readAcceptedPageAssociation(row).translation,row.target);assert.equal(readAcceptedPageAssociation({...row,page:3}),null);
+ assert.equal(readAcceptedPageAssociation({...row,source:row.source.slice(0,-1)}),null);
+ assert.equal(readPositiveApprovedSense(row.source).translation,row.target);
 });
