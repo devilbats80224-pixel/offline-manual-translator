@@ -55,6 +55,10 @@ import {sealTranslationAssociationPage,readTranslationAssociationEvidence,transl
 import {verifyReviewedNativeParagraphSource} from './reviewed-native-paragraph-source-fixture.mjs';
 import {reviewedNativeParagraphPins} from '../src/reviewed-native-paragraph-pins.mjs';
 const H=x=>createHash('sha256').update(x).digest('hex'),J=x=>H(JSON.stringify(x));
+// Only prose can move from a historical deterministic route to independently
+// authenticated current native source-only text. Typed labels/roles retain
+// their own distinct authority gates.
+export function historicalSourceOnlyProseState(r){return ['verified-relation','context-verified-relation'].includes(r?.state)||r?.state==='page-local-context-verified'&&r.role==='complete-native-prose';}
 export function selectReviewedPairFixtureOwnerGraph(section,records){
  const matches=s=>records.every(r=>s.units[r.ordinal-1]&&H(s.units[r.ordinal-1].orig)===r.sourceSHA);
  if(matches(section))return {section,legacy:null};
@@ -314,7 +318,7 @@ export async function verifyReviewedPairAppPublicFixture(root,{occurrenceOnly=fa
     const u=units[r.ordinal-1];assert.equal(H(u.orig),r.sourceSHA);if(approvedComplete.has(r))assert.equal(H(r.target),r.targetSHA);else assert.equal(r.target,null);if(r.profile!==null){assert.equal(r.profile,profile);assert.equal(r.scope,scope);}
     const receipt=receipts.get(u);
     if(r.state==='source-only'){assert.equal(receipt,undefined);held++;continue;}
-    if(!receipt&&['verified-relation','context-verified-relation'].includes(r.state)&&!occurrence.has(r)){
+    if(!receipt&&historicalSourceOnlyProseState(r)&&!occurrence.has(r)){
      // Current exact native ownership supersedes the historical general
      // route only when an independently approved current source-origin
      // target is proven by current source geometry and no-model output.
