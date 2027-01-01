@@ -132,3 +132,18 @@ test('Fo30 current exact original photo roster preserves printed IPA only, never
  x.named[1].operatorIndex++;assert.equal(r.current(),false);x.named[1].operatorIndex--;assert.equal(r.current(),false);
  const other=fixture('foamtec-30',2),before=fresh.readFreshReviewedGraphicSource(other.req);assert.ok(before?.current());other.inventory.vector=false;assert.equal(before.current(),false);assert.equal(fresh.readFreshReviewedGraphicSource(other.req),null);other.inventory.vector=true;assert.equal(before.current(),false);
 });
+test('exact retained original photo census and vector wordmark source are readable without claiming a new physical placement',()=>{
+ for(const [id,page] of [['foamtec-14',2],...[1,2,5,6,7].map(p=>['tel-oxs-appnote',p])]){
+  const p=packs.find(x=>x.id===id),c=catalogue.pages.find(x=>x.edition===p.rawSHA&&x.page===page),raster=c.sourceOwners.map(x=>x.box.slice()),named=c.sourceOwners.map(x=>{const [,w,h]=x.key.match(/^rgba:(\d+)x(\d+):/);return {operatorIndex:x.operatorIndex,width:+w,height:+h,anchor:x.box.slice()}}),inventory={annotation:false,annotationUnknown:false,unboundRaster:false,rasterCount:raster.length};
+  const doc={fileDigest:p.rawSHA,sections:structuredClone(p.nativeSkeleton),rasterAt:()=>raster,namedRasterOwnersAt:()=>named,graphicInventoryAt:()=>inventory},revision=['current'],req={doc,page,bytes:p.rawBytes,current:()=>true,overridden:()=>false,revision};
+  assert.equal(fresh.hasFreshReviewedGraphicSourcePage(p.rawSHA,page),true,id+':'+page);
+  const result=fresh.readFreshReviewedGraphicSource(req);assert.ok(result?.current(),id+':'+page);
+  assert.deepEqual(result.section.lines,['Foamtec International','Wilshire Contamination Control Division']);assert.deepEqual(result.section.result,['豐美國際','Wilshire 污染管制部']);
+  assert.equal(result.section.imageReview.graphicSourceUnknown,0);assert.equal(result.section.imageReview.unplaced,2);assert.equal(result.paintAuthority,false);assert.equal(result.saveAuthority,false);assert.equal(result.automaticStore,false);
+  assert.equal(fresh.readFreshReviewedGraphicNotes(result.section,{doc,page}).groups.length,0);
+  assert.ok(fresh.readFreshReviewedGraphicSourceCoverage(result.section,{doc,page,revision})?.current());
+  assert.equal(fresh.readFreshReviewedGraphicSource({...req,overridden:()=>true}),null);
+  assert.equal(fresh.readFreshReviewedGraphicSource({...req,bytes:p.rawBytes+1}),null);
+  named[0].anchor[0]++;assert.equal(result.current(),false);assert.equal(fresh.readFreshReviewedGraphicSource(req),null);
+ }
+});

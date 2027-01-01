@@ -14,11 +14,38 @@ import {currentPhotoSourceDisposition,hasCurrentPhotoSourceDispositionPage,corre
 import {printedNumericInvariant} from './printed-literal-policy.mjs';
 import labelPins from './reviewed-adjacent-graphic-label-pins.json' with {type:'json'};
 import {boundedSourceSHA256 as sourceHash} from './bounded-source-sha.mjs';
+import packs from './public-draft-result-pack.json' with {type:'json'};
+import {readRetainedOxsCombinedPage} from './retained-oxs-combined-archive.mjs';
+import {readRetainedSearchablePage} from './retained-searchable-archive.mjs';
+import {hasReviewedVectorWordmark} from './reviewed-vector-wordmark-caption.mjs';
 const sha=x=>typeof x==='string'&&/^[a-f0-9]{64}$/u.test(x),same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 const near=(a,b)=>Array.isArray(a)&&Array.isArray(b)&&a.length===4&&b.length===4&&a.every((v,i)=>Number.isFinite(v)&&Number.isFinite(b[i])&&Math.abs(v-b[i])<=.0001);
 const sourceEntries=[...a1.entries,...a2.entries,...a3.entries],legacyEntries=catalogue.legacyWordmarkFullSourceReviews??[];
 const sourceNoteKeys=new Set([...coverSources.entries,...legacyEntries,...sourceEntries.filter(e=>Array.isArray(e.sourceReviewEvidence?.sourceGraphicRows))].map(e=>e.edition+':'+e.page));
-export const hasFreshReviewedGraphicSourcePage=(edition,page)=>sourceNoteKeys.has(edition+':'+page)||hasCurrentPhotoSourceDispositionPage(edition,page);
+const wordmarkRows=[['Foamtec International','豐美國際'],['Wilshire Contamination Control Division','Wilshire 污染管制部']];
+function retainedVectorSource(edition,page){
+ if(!hasReviewedVectorWordmark(edition,page))return null;
+ const pack=packs.find(p=>p.rawSHA===edition),c=catalogue.pages.find(p=>p.edition===edition&&p.page===page);
+ if(!pack||!c||c.sourceOnly!==true||c.rotation!==0||c.unmatched!==0||c.unknown!==1||c.observedCount!==c.sourceOwners?.length||c.negativeObserved!==c.sourceOwners.length)return null;
+ const proof=readRetainedOxsCombinedPage(pack,page)??readRetainedSearchablePage(pack,page),r=proof?.record,im=proof?.images,photos=r?.photos,graphics=r?.imageRows??r?.graphics;
+ if(!Array.isArray(photos)||photos.length!==c.sourceOwners.length||!photos.length||!same(graphics?.map(v=>[v.source,v.target]),wordmarkRows)||!same(im?.lines,wordmarkRows.map(v=>v[0]))||!same(im?.result,wordmarkRows.map(v=>v[1]))||im.unresolved.some(Boolean)||im.imageReview?.images!==photos.length||im.imageReview.graphicSourceUnknown!==0||im.imageReview.uncertain!==0||im.imageReview.untranslated!==0)return null;
+ // Source photo geometry is independently preserved in the pinned archive;
+ // the old frame itself is not used. Exact edition plus a one-to-one source
+ // roster must agree with every current original raster owner.
+ const view=pack.nativeSkeleton?.[page-1]?.view,used=new Set();
+ if(!Array.isArray(view?.viewBox)||view.viewBox.length!==4||view.viewBox[0]!==0||view.viewBox[1]!==0||!Number.isFinite(view.height)||view.height<=0||!Number.isFinite(view.width)||view.width<=0||!same(view.viewBox,[0,0,view.width,view.height])||view.rotation!==0)return null;
+ for(const o of c.sourceOwners){
+  if(o.state!=='negative-unverified'||!/^rgba:\d+x\d+:[a-f0-9]{64}$/u.test(o.key)||!Array.isArray(o.box)||!o.box.every(Number.isFinite))return null;
+  const expected=[o.box[0],view.height-o.box[3],o.box[2],view.height-o.box[1]];
+  const matches=photos.map((p,i)=>({p,i})).filter(({p,i})=>!used.has(i)&&(
+   Array.isArray(p.sourceBox)?near(p.sourceBox,expected):
+   p.role==='preserved-photo-tile'&&p.changedPixels===0&&sha(p.sourceCropRGBASHA)&&p.sourceCropRGBASHA===p.afterCropRGBASHA&&Array.isArray(p.interiorPixelBox)&&p.interiorPixelBox.every(Number.isSafeInteger)&&Number.isSafeInteger(r.height)&&r.height>0&&p.interiorPixelBox[0]>=expected[0]*r.height/view.height&&p.interiorPixelBox[1]>=expected[1]*r.height/view.height&&p.interiorPixelBox[2]<=expected[2]*r.height/view.height&&p.interiorPixelBox[3]<=expected[3]*r.height/view.height
+  ));
+  if(matches.length!==1)return null;used.add(matches[0].i);
+ }
+ return {c,pack};
+}
+export const hasFreshReviewedGraphicSourcePage=(edition,page)=>sourceNoteKeys.has(edition+':'+page)||hasCurrentPhotoSourceDispositionPage(edition,page)||!!retainedVectorSource(edition,page);
 const sourceNotes=new WeakMap();
 const legacyRole='exact-existing-wordmark-reading',newRole='original-visible-graphic-reading-adjacent-target';
 const protectedRoles=new Set(['source-photo-preserve-original','original-camera-date-literal-preserve','verified-no-independent-readable-text','equipment-photo-printed-identifiers-and-distant-unreadable-marks-preserve','equipment-photo-printed-model-or-distant-unreadable-mark-preserve','equipment-photo-no-independent-readable-text']);
@@ -86,6 +113,21 @@ export function readFreshReviewedGraphicSource({doc,page,bytes,current,overridde
    section=correctReviewedCameraLiteralReading(section,photo)??section;
    const stamp=JSON.stringify(section);let valid=true;const live=()=>{try{return valid=valid&&stable()&&photo.current()&&JSON.stringify(section)===stamp&&rows.every(r=>!overridden(r.source));}catch{return valid=false;}};
    if(!live())return null;sourceNotes.set(section,{doc,page,edition,revisionPin,groups:Object.freeze([]),rows:Object.freeze(rows.map(r=>Object.freeze({...r,literal:true}))),reviewedCount:photo.reviewedCount,live});
+   return Object.freeze({section,current:live,sourceOnly:true,paintAuthority:false,saveAuthority:false,automaticStore:false});
+  }
+  const vector=retainedVectorSource(edition,page);
+  if(vector){
+   const owners=vector.c.sourceOwners,raster=doc.rasterAt?.(page),named=doc.namedRasterOwnersAt?.(page),rows=wordmarkRows.map(([source,target])=>({source,target,literal:false}));
+   if(vector.pack.rawBytes!==bytes||vector.pack.pages!==sections.length||inventory.rasterCount!==owners.length||!Array.isArray(raster)||!Array.isArray(named)||raster.length!==owners.length||named.length!==owners.length||rows.some(r=>overridden(r.source)))return null;
+   const used=new Set(),boxes=new Set();
+   for(const o of owners){
+    const [,w,h]=o.key.match(/^rgba:(\d+)x(\d+):/u),i=named.findIndex((n,i)=>!used.has(i)&&n.operatorIndex===o.operatorIndex&&n.width===+w&&n.height===+h&&near(n.anchor,o.box)),b=raster.findIndex((q,i)=>!boxes.has(i)&&near(q,o.box));
+    if(i<0||b<0)return null;used.add(i);boxes.add(b);
+   }
+   const section=noteSection(page,owners.length,rows),ownerStamp=JSON.stringify([raster,named,inventory]),stamp=JSON.stringify(section);let valid=true;
+   const live=()=>{try{return valid=valid&&stable()&&doc.rasterAt(page)===raster&&doc.namedRasterOwnersAt(page)===named&&JSON.stringify([raster,named,inventory])===ownerStamp&&JSON.stringify(section)===stamp&&rows.every(r=>!overridden(r.source));}catch{return valid=false;}};
+   if(!live())return null;
+   sourceNotes.set(section,{doc,page,edition,revisionPin,groups:Object.freeze([]),rows:Object.freeze(rows.map(Object.freeze)),reviewedCount:owners.length,live});
    return Object.freeze({section,current:live,sourceOnly:true,paintAuthority:false,saveAuthority:false,automaticStore:false});
   }
   // Independently inspected original visible rows. The source evidence

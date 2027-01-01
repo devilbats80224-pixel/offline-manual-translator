@@ -109,6 +109,29 @@ export function prepareExactRecoveredRetainedGroups({doc,section,byUnit,terms,cu
  return Object.freeze(out);
 }
 
+// A still-current complete, source-qualified whole group may reserve its
+// genuine physical members before generic partial reading selection. Never
+// split the known target; existing independent member/user authority wins.
+export function prepareExactApprovedRecoveredWholeReservations({doc,section,byUnit,terms,current,blocked,independent}={}){
+ const out=[];
+ try{
+  if(!(byUnit instanceof Map)||!(terms instanceof Map)||typeof current!=='function'||typeof blocked!=='function'||typeof independent!=='function'||current()!==true||doc.sections[section.p-1]!==section)return out;
+  const scope={edition:doc.fileDigest,page:section.p,kind:'body-group'},claims=[...byUnit.values()],cohort=new Set();
+  for(const [first] of section.units.entries()){
+   const pin=groupPins.get(JSON.stringify([doc.fileDigest,section.p,first]));if(!pin)continue;
+   const members=pin.members.map(m=>section.units[m[0]]);if(members.some((u,k)=>!u||u.orig!==u.text||sha(u.orig)!==pin.members[k][1]||cohort.has(u)||u.orig.includes('�')&&!byUnit.has(u))||!members.some(u=>u.orig.includes('�')))continue;
+   const raw=members.map(u=>u.orig).join(' '),exact=readAcceptedPageAssociation({...scope,source:raw}),positive=readPositiveApprovedSense(raw,scope);
+   if(!exact||positive?.scope!=='exact-source-origin'||exact.targetSHA!==pin.targetSHA||exact.translation!==pin.text||positive.targetSHA!==exact.targetSHA||
+      section.units.filter((_,i)=>section.units.slice(i,i+members.length).map(u=>u.orig).join(' ')===raw).length!==1)continue;
+   let valid=true;const live=()=>{try{return valid=valid&&current()===true&&doc.sections[section.p-1]===section&&members.every((u,k)=>section.units[pin.members[k][0]]===u&&u.orig===u.text&&sha(u.orig)===pin.members[k][1]&&!independent(u)&&!blocked(u,u.orig)&&!blocked(u,raw)&&!readAcceptedPageAssociation({edition:scope.edition,page:scope.page,kind:'body',source:u.orig}));}catch{return valid=false;}};
+   if(!live())continue;
+   const token=prepareAdjacentLogicalReading({doc,page:section.p,first,count:pin.members.length,claims,current:live}),reading=token&&prepareExactRecoveredRetainedGroupReading({token,doc,terms,current:live,blocked});
+   if(!reading?.current()||reading.targetSHA!==exact.targetSHA||!live())continue;
+   members.forEach(u=>cohort.add(u));out.push(Object.freeze({...reading,current:()=>live()&&reading.current()&&live()}));
+  }
+ }catch{return [];}
+ return Object.freeze(out);
+}
 // Current exact known intact source rows; do not turn a generic Before
 // token into a global cleaning-label dictionary entry. The edition/page/
 // ordinal and exact source, independent live owner/term guard are required.

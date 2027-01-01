@@ -36,3 +36,14 @@ test('terminal source-reading holds are reported before Save reopens a parser or
  assert.deepEqual(held(j),[2,4]);live=false;assert.deepEqual(held(j),[]);
  const click=src.slice(src.indexOf("$('save').onclick=async()=>{"));assert.ok(click.indexOf('currentOrdinarySourceHeldForSave(selectedOrdinaryJob)')<click.indexOf('reserveDocumentExport(observe)'));
 });
+test('current retained source reading is not a missing translation; physical holds remain for the native Save route',async()=>{
+ const src=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8'),a=src.indexOf('function currentOrdinarySourceHeldForSave('),b=src.indexOf('async function stopOrdinaryVisualCompletion(',a);
+ const edition='a'.repeat(64),pngSHA='b'.repeat(64),originalPNGSHA='c'.repeat(64);let live=true;
+ const doc={fileDigest:edition,sections:[{p:1},{p:2},{p:3},{p:4},{p:5},{p:6}]},j={doc};
+ const base={bodyUnresolved:[1,2],retainedReadingComplete:[1,2],retainedReadingNeedsReview:[],bodyPlacementMissing:[2],pngSHA,originalPNGSHA,rendered:true,partial:false};
+ const frames=new Map([1,2,3,4,5].map(page=>[page,{page,sourceSHA:edition,pngSHA,originalPNGSHA,partial:false,current:()=>live}]));
+ const q={doc,generation:{current:()=>true},attempted:new Set([1,2,3,4,5]),complete:new Set(),frames,pageEvidence:new Map([[1,base],[2,{...base,retainedReadingComplete:[1]}],[3,{...base,bodyTranslationMissing:[2]}],[4,{...base,retainedReadingNeedsReview:[2]}],[5,{...base,imageReviewHeld:true}],[6,{...base,bodyTranslationMissing:[1]}]])};
+ const held=new Function('ordinaryVisualCompletionStates',src.slice(a,b)+'return currentOrdinarySourceHeldForSave;')(new WeakMap([[j,q]]));
+ assert.deepEqual(held(j),[2,3,4,5]);assert.equal(q.complete.size,0);
+ frames.get(1).pngSHA='d'.repeat(64);assert.deepEqual(held(j),[1,2,3,4,5]);frames.get(1).pngSHA=pngSHA;live=false;assert.deepEqual(held(j),[1,2,3,4,5]);
+});

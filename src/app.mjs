@@ -68,6 +68,7 @@ import {nativeSourceGraph} from './source-graphic-inventory.mjs';
 import {recoveredMaintenanceReading} from './recovered-maintenance-reading.mjs';
 import {restoreReconstructedReadingPage} from './reconstructed-history-reading.mjs';
 import {readSplitClipNativeInput,splitClipHeldPhysicalDraft,translateSplitClipLogicalInput,prepareOrdinaryExactRecoveredRoleReading,readSplitClipLogicalDraft,readSplitClipLogicalOutcome,readSplitClipLogicalIdentity,readSplitClipPrintedManufacturer,prepareAdjacentLogicalReading,readAdjacentLogicalReading,readAdjacentLogicalIntactMember,translateAdjacentLogicalReading,readAdjacentLogicalDraft} from './native-split-clip-runtime.mjs';
+import {prepareExactApprovedRecoveredWholeReservations} from './exact-recovered-retained-body-reading.mjs';
 import {resolveReviewedLogicalSource} from './logical-contextual-source.mjs';
 import {reviewedLogicalRolePin,reviewedLogicalRoleProjection} from './logical-role-source.mjs';
 import {resolveReviewedRasterPage,combineReviewedRasterNotes} from './private-reviewed-raster-association.mjs';
@@ -945,11 +946,17 @@ function currentOrdinarySourceHeldForSave(j){
  try{
   const q=ordinaryVisualCompletionStates.get(j),doc=j?.doc;
   if(!doc||q?.doc!==doc||q.generation?.current()!==true)return [];
-  const sourceFields=['bodyTranslationMissing','bodyReadingHeld','bodyRequiredReadingCorrections','imageReadingHeld','imageRequiredReadingCorrections','bodyUnresolved','imageUnresolved'];
+  const sourceFields=['bodyTranslationMissing','bodyReadingHeld','bodyRequiredReadingCorrections','imageReadingHeld','imageRequiredReadingCorrections','imageUnresolved','retainedReadingNeedsReview'];
   return doc.sections.map(s=>s.p).filter(p=>{
    if(!q.attempted.has(p)||q.complete.has(p))return false;
    const e=q.pageEvidence.get(p);
-   return e&&e.partial!==true&&(e.imageReviewHeld===true||sourceFields.some(k=>Array.isArray(e[k])&&e[k].length>0));
+   if(!e||e.partial===true)return false;
+   if(e.imageReviewHeld===true||sourceFields.some(k=>Array.isArray(e[k])&&e[k].length>0))return true;
+   if(!Array.isArray(e.bodyUnresolved)||!e.bodyUnresolved.length)return false;
+   // Source-complete retained reading still needs independent physical
+   // proof; never mistake its raw native unresolved bit for missing Chinese.
+   const f=q.frames?.get(p);
+   return !(e.rendered===true&&f?.current?.()===true&&f.partial!==true&&f.page===p&&f.sourceSHA===doc.fileDigest&&/^[a-f0-9]{64}$/u.test(e.pngSHA??'')&&/^[a-f0-9]{64}$/u.test(e.originalPNGSHA??'')&&f.pngSHA===e.pngSHA&&f.originalPNGSHA===e.originalPNGSHA&&Array.isArray(e.retainedReadingComplete)&&e.bodyUnresolved.every(i=>Number.isSafeInteger(i)&&i>=0&&e.retainedReadingComplete.includes(i)));
   });
  }catch{return [];}
 }
@@ -6330,6 +6337,21 @@ async function translateJobs(selection=jobs,{focusPage=0,bodyFigurePrefetch=null
         // source conflict. One whole group target; old physical rows unchanged.
         const logicalGroupSourceBlocked=source=>Boolean(sourceConflictFor(source,catalog,terms))||
          reviewedMemoryOverridePresent(correctionSnapshot,scope,exactScope,source)||reviewedMemoryOverridePresent(activePrivateEntriesFor(j),scope,exactScope,source);
+        // Exact current full source authority precedes generic historical
+        // partial drafts. Reserve both the intact prefix and damaged tail
+        // only when no already independent current source/user owner exists.
+        if(ordinaryRetainedSingles instanceof Map&&splitClipByUnit.size){
+         const independent=new Set(s.units.filter(u=>splitClipOwners.has(u)||ordinaryRetainedSingles.has(u)||acceptedBodyReadings.has(u)||freshRotatedOwners.has(u)||syntheticTargets.has(u)||recoveredTargets.has(u)||publicSeedReadings.has(u)||bundledBackfillReadings.has(u)||recoveredHistoricalOwners.has(u)||builtIn.has(u)||reviewedMemory.actions.has(u)||batchReadings.has(u)||privateRows?.get(u)!=null||publicTechnicalPhraseReading(publicTechnical,u)||verifiedRecoveryForPdfUnit(s,u,coverageDoc.fileDigest)||currentFilenameFooter(j,u,renderContext,s.units.indexOf(u),terms,correctionSnapshot)||verifiedInstitutionHeaderLiteral(u.text,{...renderContext,sourceOrdinal:s.units.indexOf(u)})));
+         const blocked=(u,source)=>batchOverridden(u)||logicalGroupSourceBlocked(source)||findScopedCorrection(correctionSnapshot,scope,source)!==null||findScopedCorrection(correctionSnapshot,exactScope,source)!==null||reviewedMemoryOverridePresent(privateEntriesFor(j),scope,exactScope,source);
+         const exactGroups=prepareExactApprovedRecoveredWholeReservations({doc:coverageDoc,section:s,byUnit:splitClipByUnit,terms,current:splitClipCurrent,blocked,independent:u=>independent.has(u)});
+         for(const r of exactGroups){
+          if(!r.current())continue;const members=r.ordinals.map(i=>s.units[i]);let retained=false;
+          for(const u of members)if(!splitClipByUnit.has(u)&&memoryOption.checkbox.checked&&await currentAutomaticHit(u)){retained=true;break;}
+          if(retained||!r.current()||members.some(u=>splitClipOwners.has(u)))continue;
+          const owner=Object.freeze({group:r.token,reviewed:null,current:()=>r.current()&&readAdjacentLogicalReading(r.token,coverageDoc)===r.token});
+          for(const u of members)splitClipOwners.set(u,owner);
+         }
+        }
         const splitClipTechnicalBlocked=(u,source)=>ordinaryRetainedSingles?.has(u)||splitClipOwners.has(u)||batchOverridden(u)||logicalGroupSourceBlocked(source)||
          findScopedCorrection(correctionSnapshot,scope,source)!==null||findScopedCorrection(correctionSnapshot,exactScope,source)!==null||
          !compatibleReviewedParagraphTerms(terms,j.profile,source)||[...(terms.userKeys??[])].some(k=>typeof k!=='string'||!k.length||source.toLowerCase().includes(k.toLowerCase()));
