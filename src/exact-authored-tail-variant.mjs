@@ -1,3 +1,4 @@
+import {layoutMarkerEdition,readAuthoredLayoutMarkerVariant,verifyAuthoredLayoutMarkerProjection} from './native-authored-layout-marker.mjs';
 // Source-only effective reading for two independently recovered printed tail
 // owners. The captured original pack and whole-document skeleton/archives
 // remain immutable. This is not native source, paint, learning or Save authority.
@@ -26,8 +27,8 @@ const pins=[
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b),digest=a=>sha(JSON.stringify(a));
 const allPins=[...pins,...temperaturePins,...supplierPins,clockPin,outlinePin,...ritOutlinePins];
 const selected=(edition,page)=>allPins.find(p=>p.edition===edition&&(page===undefined||p.page===page));
-export const exactAuthoredTailPages=edition=>allPins.filter(p=>p.edition===edition).map(p=>p.page);
-export function hasExactAuthoredTailVariant(edition,page){return !!selected(edition,page);}
+export const exactAuthoredTailPages=edition=>edition===layoutMarkerEdition?[1]:allPins.filter(p=>p.edition===edition).map(p=>p.page);
+export function hasExactAuthoredTailVariant(edition,page){return edition===layoutMarkerEdition&&page===1||!!selected(edition,page);}
 // A verified same-cardinality source correction can retain other archived
 // reading groups. The caller still checks each original member's source and
 // target; this does not admit changed members or confer paint/Save authority.
@@ -39,6 +40,7 @@ export function matchesExactTailUnchangedReadingPage(edition,page,oldSHA,sources
 // match. Copy old boxes unchanged and append exactly the authored new line.
 export function readExactAuthoredTailVariant(pack,page){
  try{
+  if(pack?.rawSHA===layoutMarkerEdition)return readAuthoredLayoutMarkerVariant(pack,page);
   const p=selected(pack?.rawSHA,page);if(!p||pack.edition!==p.identity||pack.rawBytes!==p.bytes||pack.pages!==p.count||pack.nativeSkeletonSHA!==p.oldSkeleton||pack.paintAuthority!==false||pack.automaticStore!==false)return null;
   const old=pack.nativeSkeleton?.[p.page-1],body=pack.body?.[p.page-1];
   if(p.schema==='exact-authored-outline-source-v1')return effectiveOutlineVariant(p,old,body);
@@ -146,6 +148,7 @@ export function captureCurrentAuthoredOutlineSource({edition,page,section}={}){
 // native raw-object custody, not arbitrary geometry or caller strings.
 export function verifyCurrentAuthoredTailVariant({edition,page,raw,section}={}){
  try{
+  if(edition===layoutMarkerEdition&&page===1)return verifyAuthoredLayoutMarkerProjection(raw,section);
   const p=selected(edition,page);if(!p||p.page!==page||section?.p!==page||raw?.items?.length!==p.rawCount||digest(raw.items.map(x=>[x.str,x.transform,x.width,x.height,x.dir,x.hasEOL]))!==p.rawGraph||digest(section.units.map(u=>u.orig))!==p.currentSource||section.units.some(u=>u.orig!==u.text))return false;
   if(p.schema==='exact-authored-outline-source-v1')return verifyOutlineVariant(p,raw,section);
   const legacy=(p.inlineClock?readNativePreClockOwnerMap:p.split?readNativePreSopHeadingOwnerMap:readNativeRecoveredLegacyOwnerMap)(raw,section),actual=nativeItemOwnershipForPage(section),previous=legacy&&nativeItemOwnershipForPage(legacy.legacy),n=p.ordinal,d=p.oldOwners.length;
