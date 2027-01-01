@@ -65,6 +65,25 @@ export function fo13TargetParts(target){
  if(H(parts[0])!=='449ef4167d2c36aa32053d88959a5bdf971f5f69088b5f2480e2e71c889846a1'||H(parts[1])!=='45daa8edbb8f44a1395d390601cf7aa6fe5a420d30b319b4cff55de11b0d14d4')return null;
  return Object.freeze(parts);
 }
+// The independently read original owner fixes its protected source
+// geometry. The target painter may move inside that owner, but cannot
+// substitute or remove its recorded source-exclusion evidence.
+const protectedTileGeometry=new WeakMap();
+const tileGeometryStamp=row=>JSON.stringify([row.box,row.original,row.localized,row.placement,row.inkExclusion]);
+export function bindFo13ProtectedTileGeometry(row,{edition,page}={}){
+ try{
+  if(edition!==fo13NativeEdition||![4,5].includes(page)||!Array.isArray(row?.box)||!Array.isArray(row.inkExclusion)||
+     row.inkExclusion.some(r=>!Array.isArray(r)||r.length!==4||!r.every(Number.isFinite)||r[0]>=r[2]||r[1]>=r[3])||
+     ![row.placement?.x,row.placement?.y,row.placement?.size].every(Number.isFinite))return null;
+  const i=page===4?(same(row.box,fo13Page4Scope)?0:-1):fo13NativeScopes.findIndex(b=>same(row.box,b));
+  const targets=['449ef4167d2c36aa32053d88959a5bdf971f5f69088b5f2480e2e71c889846a1','45daa8edbb8f44a1395d390601cf7aa6fe5a420d30b319b4cff55de11b0d14d4'];
+  if(i<0||H(row.original)!==(page===4?fo13Page4Source:fo13LineHashes[i])||H(row.localized)!==(page===4?fo13Page4Target:targets[i]))return null;
+  const token=Object.freeze({});protectedTileGeometry.set(token,tileGeometryStamp(row));return token;
+ }catch{return null;}
+}
+export function fo13ProtectedTileGeometryCurrent(row){
+ try{return !!row?.fo13ProtectedTileGeometry&&protectedTileGeometry.get(row.fo13ProtectedTileGeometry)===tileGeometryStamp(row);}catch{return false;}
+}
 export function exactFo13NativeRequest(sourceSha,page){
  if(sourceSha!==fo13NativeEdition||!keys(page,['pageNumber','view','displayRotation','rows'])||page.pageNumber!==5||page.displayRotation!==0||
     !dense(page.view,4)||!view.every((v,i)=>own(page.view,String(i))===v)||!dense(page.rows,1))return false;

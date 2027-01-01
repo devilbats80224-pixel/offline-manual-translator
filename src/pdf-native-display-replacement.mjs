@@ -14,7 +14,7 @@ import {proveAtomicDefaultSourceRemoval} from './pdf-native-atomic-removal-proof
 import {paintAtomicPrimaryMixedCandidate,verifyMixedCarrierOccurrenceReadback,measureAtomicPrimaryMemberLines} from './pdf-native-mixed-primary-carrier.mjs';
 import {sameAtomicPrimaryResourceSubset,sameAtomicPrimaryNonselectedPages} from './pdf-native-resource-witness.mjs';
 import {samePreservedRasterOriginalSubset} from './pdf-preserved-raster-resource-closure.mjs';
-import {fo13NativeEdition,fo13CanonicalSource,fo13CanonicalTarget,fo13NativeScopes,fo13LineHashes,fo13OperatorGroups,fo13RasterSHA,fo13TargetParts,exactFo13NativeRequest,fo13ProtectedOverlap,fo13RasterBounds,sealFo13Source,sameFo13Source,fo13Page4Source,fo13Page4Target,fo13Page4Scope,fo13Page4Operators,fo13Page4RasterBounds,fo13Page4RasterSHA,exactFo13Page4Request} from './public-fo13-native-binding.mjs';
+import {bindFo13ProtectedTileGeometry,fo13NativeEdition,fo13CanonicalSource,fo13CanonicalTarget,fo13NativeScopes,fo13LineHashes,fo13OperatorGroups,fo13RasterSHA,fo13TargetParts,exactFo13NativeRequest,fo13ProtectedOverlap,fo13RasterBounds,sealFo13Source,sameFo13Source,fo13Page4Source,fo13Page4Target,fo13Page4Scope,fo13Page4Operators,fo13Page4RasterBounds,fo13Page4RasterSHA,exactFo13Page4Request} from './public-fo13-native-binding.mjs';
 import {preparePublicTechnicalPhrasePage,publicTechnicalPhraseReading} from './public-technical-phrases.mjs';
 import {rasterBounds} from './pdf-image-bounds.mjs';
 import {boundedSourceSHA256 as textSHA} from './bounded-source-sha.mjs';
@@ -880,7 +880,7 @@ export async function readFo13NativeCandidateInputs({source,sourceSha,request,op
    // Keep the original baseline and scope. A sub-point inward origin is
    // needed by the unchanged 2px antialiasing border, not a larger box.
    const inkExclusion=roundedFo13InkExclusions(rasters,box,[page.getViewport({scale:1}),page.getViewport({scale:1.5})]);if(!inkExclusion)return null;
-   rows.push({box,original,localized:parts[i],placement:{x:p.x+.75,y:p.y,size:p.h},ink:style.ink,traits,inkExclusion});
+   const tile={box,original,localized:parts[i],placement:{x:p.x+.75,y:p.y,size:p.h},ink:style.ink,traits,inkExclusion},geometry=bindFo13ProtectedTileGeometry(tile,{edition:sourceSha,page:5});if(!geometry)return null;rows.push({...tile,fo13ProtectedTileGeometry:geometry});
   }
   if(!live())return null;
   admitted={rows,rasters,sourceOnly:true,paintAuthority:false};
@@ -1051,7 +1051,7 @@ export async function readFo13Page4CandidateInputs({source,sourceSha,request,ope
   if(style?.ink!=='#000000'||!style.font||!same([item.transform[4],item.transform[5],item.width,item.height],[p.x,p.y,p.w,p.h]))return null;
   const traits=pdfFontTraits(page.commonObjs.get(style.font));if(traits.bold||traits.italic)return null;
   const inkExclusion=roundedFo13InkExclusions(rasters,fo13Page4Scope,[page.getViewport({scale:1}),page.getViewport({scale:1.5})]);if(!inkExclusion)return null;
-  const result={rows:[{box:fo13Page4Scope.slice(),original:row.original,localized:row.localized,placement:{x:p.x+.75,y:p.y,size:p.h},ink:style.ink,traits,inkExclusion}],rasters,sourceOnly:true,paintAuthority:false};
+  const tile={box:fo13Page4Scope.slice(),original:row.original,localized:row.localized,placement:{x:p.x+.75,y:p.y,size:p.h},ink:style.ink,traits,inkExclusion},geometry=bindFo13ProtectedTileGeometry(tile,{edition:fo13NativeEdition,page:4});if(!geometry)return null;const result={rows:[{...tile,fo13ProtectedTileGeometry:geometry}],rasters,sourceOnly:true,paintAuthority:false};
   await task.destroy();task=null;return live()?result:null;
  }catch{return null;}finally{await task?.destroy().catch(()=>{});}
 }

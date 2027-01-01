@@ -212,8 +212,8 @@ export async function verifyFo13NativeOmission({source,open,OPS}){
  assert.equal(phases.at(-1),'pixel-proof');assert.equal(H(painted.bytes),painted.binding.sha);
  const attribution=readFo13RasterAttribution(painted.rasterAttribution);assert.ok(attribution,'missing exact worker original-to-clean/final raster attribution');
  assert.ok(painted.binding.changes.length===2&&painted.binding.changes.every(v=>['removed','written','finalDelta'].every(k=>v[k].length===2&&v[k].every(n=>n>=20))));
- // The shifted fit cannot bypass a protected rectangle, or be used by
- // an ordinary row which has no explicit overlapping protected-ink bound.
+ // A legitimate inward fit cannot replace or erase the exact source
+ // protected geometry or the original source placement evidence.
  const row=admitted.rows[1],paintArgs={omissionPdf:result.bytes,omissionSha:result.binding.sha,pageNumber:5,displayRotation:0};
  for(const bad of [{...row,inkExclusion:[row.box.slice()]},{...row,inkExclusion:[],placement:{...row.placement,y:row.box[1]+.1}}]){
   assert.equal(await paintDisplayNativeCjkCandidate({...paintArgs,rows:[{...bad,createCanvas}]}),null);

@@ -114,3 +114,51 @@ test('display-native transparent foreground and carrier share exact content, fon
  const final=await appendDisplayScopedPageCarriers({visiblePdf:proof.visiblePdf,visibleSha:sha(proof.visiblePdf),pageNumber:1,displayRotation:90,rows:proof.rows});
  assert.ok(final);assert.equal(await paintDisplayNativeCjkCandidate({...args,displayRotation:270}),null);
 });
+
+test('source-protected display proves actual boundary ink without clipping, retries only target paint and rejects protected collision',async t=>{
+ const {paintDisplayNativeCjkCandidate,appendDisplayScopedPageCarriers}=await import('../src/pdf-native-chinese-carrier.mjs');
+ let canvas;try{canvas=await import('@napi-rs/canvas');}catch{t.skip('PDF.js installed without optional native canvas');return;}
+ const pdf=await PDFDocument.create();pdf.addPage([180,100]);const omissionPdf=await pdf.save(),localized='中文確認',box=[10,10,90,30],width=320,height=80,placement={x:12,y:17,size:11};
+ // Synthetic antialias seam: actual ink differs from the measured nominal
+ // box. The first optical cell is still genuinely inside the source owner.
+ // A padded proof must reject an escaped or protected pixel rather than
+ // clip it away. All ordinary glyphs and PNG encoding remain actual canvas.
+ const actual=async(mode,inkExclusion=[])=>{
+  let targetPaints=0;const stages=[],createCanvas=(w,h)=>{const c=canvas.createCanvas(w,h),g=c.getContext('2d'),fill=g.fillText.bind(g);g.fillText=(text,x,y,...rest)=>{
+   fill(text,x,y,...rest);if(text!==localized)return;targetPaints++;
+   const gx=(w-width)/2,gy=(h-height)/2;
+   const px=mode==='outside'?-1:mode==='retry'&&targetPaints===1?-1:1;
+   g.fillRect(gx+px,gy+Math.floor(height/2),1,1);
+  };c.toBlob=f=>void c.encode('png').then(x=>f(new Blob([x],{type:'image/png'})));return c;};
+  const result=await paintDisplayNativeCjkCandidate({omissionPdf,omissionSha:sha(omissionPdf),pageNumber:1,displayRotation:0,rows:[{box,localized,placement,ink:'#000000',traits:{bold:false,italic:false},createCanvas,inkExclusion}],onStage:s=>stages.push(s)});
+  return {result,stages,targetPaints};
+ };
+ const edge=await actual('inside');assert.ok(edge.result,'fully proven actual interior ink is not a refusal solely for an old 2-cell margin');
+ assert.equal(edge.targetPaints,1);assert.deepEqual(edge.result.rows[0].box,box);
+ const retry=await actual('retry');assert.ok(retry.result,'a refused realized target fit must try another geometrically valid candidate');assert.ok(retry.targetPaints>1);
+ assert.ok(await appendDisplayScopedPageCarriers({visiblePdf:retry.result.visiblePdf,visibleSha:sha(retry.result.visiblePdf),pageNumber:1,displayRotation:0,rows:retry.result.rows}));
+ const outside=await actual('outside');assert.equal(outside.result,null);assert.ok(outside.stages.includes('visible-ink-boundary'));
+ const protectedInk=await actual('inside',[[10,19.5,10.5,20.5]]);assert.equal(protectedInk.result,null);assert.ok(protectedInk.stages.includes('visible-ink-boundary'));
+});
+
+test('exact approved Fo13 p5 two target rows use genuine protected-aware geometry and searchable carriers',async t=>{
+ const {paintDisplayNativeCjkCandidate,appendDisplayScopedPageCarriers}=await import('../src/pdf-native-chinese-carrier.mjs');
+ const {fo13CanonicalTarget,fo13TargetParts,fo13NativeScopes,fo13RasterBounds,fo13NativeEdition,fo13LineHashes,bindFo13ProtectedTileGeometry,fo13ProtectedTileGeometryCurrent}=await import('../src/public-fo13-native-binding.mjs');
+ const {roundedFo13InkExclusions}=await import('../src/pdf-native-display-replacement.mjs');
+ const {default:pack}=await import('../src/reviewed-accepted-page-associations.json',{with:{type:'json'}});
+ let canvas;try{canvas=await import('@napi-rs/canvas');}catch{t.skip('PDF.js installed without optional native canvas');return;}
+ const pdf=await PDFDocument.create();for(let i=0;i<6;i++)pdf.addPage([612,792]);const omissionPdf=await pdf.save(),target=pack.pairs.find(p=>p.targetSHA===fo13CanonicalTarget).translation,parts=fo13TargetParts(target),orig=[[117.02351999999982,488.8704],[117.03455999999971,475.90944]];
+ const view=k=>({scale:k,rotation:0,viewBox:[0,0,612,792],transform:[k,0,0,-k,0,792*k],width:612*k,height:792*k});
+ const createCanvas=(w,h)=>{const c=canvas.createCanvas(w,h);c.toBlob=f=>void c.encode('png').then(x=>f(new Blob([x],{type:'image/png'})));return c;};
+ const sourceLines=['Finally Utilize an N2 gun to blow into the inlet and outlet of the RPS unit for','approximately 3-5 minutes to ensure comprehensive drying.'];assert.deepEqual(sourceLines.map(sha),fo13LineHashes);
+ const rows=parts.map((localized,i)=>{const box=fo13NativeScopes[i].slice(),row={box,original:sourceLines[i],localized,placement:{x:orig[i][0]+.75,y:orig[i][1],size:11.04},ink:'#000000',traits:{bold:false,italic:false},createCanvas,inkExclusion:roundedFo13InkExclusions(fo13RasterBounds,box,[view(1),view(1.5)])};const token=bindFo13ProtectedTileGeometry(row,{edition:fo13NativeEdition,page:5});assert.ok(token);assert.equal(bindFo13ProtectedTileGeometry(row,{edition:'0'.repeat(64),page:5}),null);assert.equal(bindFo13ProtectedTileGeometry({...row,original:'unrelated'},{edition:fo13NativeEdition,page:5}),null);return {...row,fo13ProtectedTileGeometry:token};});
+ const args={omissionPdf,omissionSha:sha(omissionPdf),pageNumber:5,displayRotation:0,rows},proof=await paintDisplayNativeCjkCandidate(args);assert.ok(proof);assert.equal(proof.rows.length,2);
+ assert.equal(sha(proof.rows.map(r=>r.localized).join(' ')),fo13CanonicalTarget);assert.deepEqual(proof.rows.map(r=>r.box),fo13NativeScopes);assert.equal(proof.rows[1].placement.x,rows[1].placement.x);
+ // The source baseline is a preference rather than an artificial movement
+ // limit. The nearby image's proven border still cannot receive any ink.
+ const second=proof.rows[1].placement;assert.ok(second.y>=fo13NativeScopes[1][1]&&second.y<=fo13NativeScopes[1][3]);
+ const final=await appendDisplayScopedPageCarriers({visiblePdf:proof.visiblePdf,visibleSha:sha(proof.visiblePdf),pageNumber:5,displayRotation:0,rows:proof.rows});assert.ok(final);
+ const {getDocument}=await import('pdfjs-dist/legacy/build/pdf.mjs');const task=getDocument({data:final.slice(),disableFontFace:true,useSystemFonts:false,isEvalSupported:false});try{const p=await(await task.promise).getPage(5),text=await p.getTextContent();assert.deepEqual(text.items.map(r=>r.str).filter(Boolean),parts);}finally{await task.destroy();}
+ assert.ok(fo13ProtectedTileGeometryCurrent(rows[1]));
+ for(const bad of [{...rows[1],inkExclusion:[rows[1].box.slice()]},{...rows[1],inkExclusion:[],placement:{...rows[1].placement,y:rows[1].box[1]+.1}},{...rows[1],fo13ProtectedTileGeometry:rows[0].fo13ProtectedTileGeometry}]){assert.equal(fo13ProtectedTileGeometryCurrent(bad),false);assert.equal(await paintDisplayNativeCjkCandidate({...args,rows:[rows[0],bad]}),null);}
+});

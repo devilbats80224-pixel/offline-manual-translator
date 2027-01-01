@@ -1,3 +1,4 @@
+import {fo13ProtectedTileGeometryCurrent} from './public-fo13-native-binding.mjs';
 import {reviewedFixedBytes,copyReviewedFixedBytes,equalReviewedFixedBytes} from './native-reviewed-fixed-bytes.mjs';
 import {readReviewedDamagedAuthoredInkRows,readReviewedDamagedCanvasRowAlpha,reviewedDamagedAuthoredInkRowsCurrent,readReviewedDamagedAuthoredInkSegments,reviewedDamagedAuthoredInkAdaptiveCurrent} from './native-logical-role-page-omission.mjs';
 import {encodeNativeStraightAlphaPng} from './native-straight-alpha-png.mjs';
@@ -681,6 +682,44 @@ async function paintAuthenticatedRetainedRows(options,selected){
  if(combined.some(r=>index(r)<0)||new Set(combined.map(index)).size!==options.rows.length)return null;
  return {visiblePdf:vector.bytes,rows:combined.sort((a,b)=>index(a)-index(b))};
 }
+// Source-protected target tile: position by actual available geometry, not a
+// fixed movement allowance or an antialias margin. The padded trial is an
+// observation surface only; no ink outside the exact original owner can be
+// copied into the PDF. It also proves that boundary ink was not clipped.
+function protectedDisplayBaselines({y,points,left,right,ascent,descent,bottom,top,exclusion}){
+ const low=bottom+Math.max(descent,points*.2),high=top-Math.max(ascent,points*.9);
+ if(![low,high].every(Number.isFinite)||low>high)return [];
+ const clamp=v=>Math.max(low,Math.min(high,v)),candidates=[clamp(y),low,high];
+ for(const r of exclusion)if(Math.min(r[2],right)>Math.max(r[0],left)){
+  // Include exact geometric boundary and its next representable optical
+  // cell, because actual paint bearings can differ from measureText.
+  candidates.push(clamp(r[3]+descent),clamp(r[3]+descent+1/opticalScale),clamp(r[1]-ascent),clamp(r[1]-ascent-1/opticalScale));
+ }
+ return [...new Set(candidates)].sort((a,b)=>Math.abs(a-y)-Math.abs(b-y));
+}
+function proveProtectedDisplayTile({createCanvas,width,height,start,baseline,points,actual,font,localized,ink,L,B,exclusion,output}){
+ let trial;
+ try{
+  // The gutter is an observation area based on actual measured glyph
+  // bearings. Its size is not an acceptance threshold or a printed crop.
+  const gutter=Math.ceil(Math.max(points*opticalScale,Math.abs(actual.actualBoundingBoxLeft),Math.abs(actual.actualBoundingBoxAscent),Math.abs(actual.actualBoundingBoxDescent),1))+1;
+  trial=createCanvas(width+2*gutter,height+2*gutter);const g=trial.getContext('2d',{willReadFrequently:true});
+  g.font=font;g.textAlign='left';g.textBaseline='alphabetic';g.fillStyle=ink;g.fillText(localized,start+gutter,baseline+gutter);
+  const w=trial.width,h=trial.height,full=g.getImageData(0,0,w,h).data;let count=0;
+  for(let k=3;k<full.length;k+=4)if(full[k]){
+   const i=(k-3)/4,x=i%w-gutter,y=Math.floor(i/w)-gutter;
+   if(x<0||x>=width||y<0||y>=height)return null; // measured ink escaped actual owner
+   const l=L+x/opticalScale,r=L+(x+1)/opticalScale,b=B+(height-y-1)/opticalScale,t=B+(height-y)/opticalScale;
+   if(exclusion.some(q=>Math.min(r,q[2])>Math.max(l,q[0])&&Math.min(t,q[3])>Math.max(b,q[1])))return null;
+   count++;
+  }
+  if(!count)return null;
+  const interior=g.getImageData(gutter,gutter,width,height);output.clearRect(0,0,width,height);output.putImageData(interior,0,0);
+  const result=output.getImageData(0,0,width,height).data;
+  if(result.length!==interior.data.length||result.some((v,i)=>v!==interior.data[i]))return null;
+  return result;
+ }catch{return null;}finally{if(trial)trial.width=trial.height=1;}
+}
 async function paintDisplayNativeCjk({omissionPdf,omissionSha,pageNumber,displayRotation,rows,signal,onStage,telCompositeTarget,legacyPrimaryTrademarkLease,legacyPrimaryEmphasisLease,reviewedDamagedAuthoredInk,reviewedDamagedPreviewOnly=false,reviewedDamagedCanvasOnly=false}={},appendOnly=false){
  const legacy=legacyPrimaryTrademarkLease!==undefined,emphasis=legacyPrimaryEmphasisLease!==undefined,damaged=reviewedDamagedAuthoredInk!==undefined;
  const note=stage=>{try{onStage?.(stage);}catch{}};
@@ -697,7 +736,8 @@ async function paintDisplayNativeCjk({omissionPdf,omissionSha,pageNumber,display
  const canCondenseTel=!!optical;
  if(telCompositeTarget!==undefined&&!optical){note('visible-tel-fit-scope');return null;}
  if(optical)rows=optical.rows;
- const current=()=> (!optical||optical.current())&&(!legacy||legacyPrimaryTrademarkCurrent(legacyPrimaryTrademarkLease))&&(!emphasis||legacyPrimaryEmphasisCurrent(legacyPrimaryEmphasisLease));
+ const protectedRows=rows.filter(r=>r?.fo13ProtectedTileGeometry!==undefined).map(row=>({row,token:row.fo13ProtectedTileGeometry}));
+ const current=()=> protectedRows.every(({row,token})=>rows.includes(row)&&row.fo13ProtectedTileGeometry===token&&fo13ProtectedTileGeometryCurrent(row))&&(!optical||optical.current())&&(!legacy||legacyPrimaryTrademarkCurrent(legacyPrimaryTrademarkLease))&&(!emphasis||legacyPrimaryEmphasisCurrent(legacyPrimaryEmphasisLease));
  try{
   if(!current())return null;
   const actualSha=reviewedDamagedCanvasOnly?omissionSha:await sha(omissionPdf);if(!current()||reviewedDamagedCanvasOnly&&!reviewedDamagedAuthoredInkRowsCurrent(reviewedDamagedAuthoredInk))return null;
@@ -735,15 +775,17 @@ async function paintDisplayNativeCjk({omissionPdf,omissionSha,pageNumber,display
    try{
     canvas=createCanvas(width,height);
     const g=canvas.getContext('2d',{willReadFrequently:true});
-    let fit;
+    let fit,guardedPixels,guardedRasterRefused=false;
     const exclusion=row.inkExclusion;
     if(exclusion&&(displayRotation!==0||!Array.isArray(exclusion)||exclusion.some(r=>!rect(r))))return null;
+    if(row.fo13ProtectedTileGeometry!==undefined&&!fo13ProtectedTileGeometryCurrent(row))return null;
+    const guarded=Array.isArray(exclusion)&&!segments&&!canCondenseTel&&!damaged&&!legacy&&!emphasis&&displayRotation===0;
     const floor=displayRotation===0?8:6;
     // Preserve the source baseline over every existing font-size attempt.
     // Only an explicit overlapping protected-ink boundary permits a tiny
     // inward alternative derived from actual glyph bearings; scope and
     // independent exact protected pixel checks remain unchanged.
-    attempts:for(const move of exclusion?.length?[false,true]:[false])for(const widthFactor of canCondenseTel?telCompositeWidthFactors:[1]){
+    attempts:for(const move of !guarded&&exclusion?.length?[false,true]:[false])for(const widthFactor of canCondenseTel?telCompositeWidthFactors:[1]){
      for(const points of nativeDisplayPointAttempts(size,floor)){
       // The independently pinned TEL composite proof admits its exact
       // witnessed typography only. Generic rows continue below the old
@@ -776,20 +818,23 @@ async function paintDisplayNativeCjk({omissionPdf,omissionSha,pageNumber,display
       const left=x-actual.actualBoundingBoxLeft/opticalScale,right=x+actual.actualBoundingBoxRight/opticalScale;
       const ascent=actual.actualBoundingBoxAscent/opticalScale,descent=actual.actualBoundingBoxDescent/opticalScale;
       const intersecting=(exclusion??[]).filter(r=>Math.min(r[2],right)>Math.max(r[0],left));
-      const candidates=move?intersecting.filter(r=>Math.min(r[3],y+ascent)>Math.max(r[1],y-descent)).flatMap(r=>[r[3]+descent+.5,r[1]-ascent-.5])
+      const candidates=guarded?protectedDisplayBaselines({y,points,left,right,ascent,descent,bottom:B,top:B+height/opticalScale,exclusion}):move?intersecting.filter(r=>Math.min(r[3],y+ascent)>Math.max(r[1],y-descent)).flatMap(r=>[r[3]+descent+.5,r[1]-ascent-.5])
        .filter(v=>Math.abs(v-y)>0&&Math.abs(v-y)<=2).sort((a,b)=>Math.abs(a-y)-Math.abs(b-y)):[y];
       for(const fittedY of candidates){
-       if(intersecting.some(r=>Math.min(r[3],fittedY+ascent)>Math.max(r[1],fittedY-descent)))continue;
+       if(!guarded&&intersecting.some(r=>Math.min(r[3],fittedY+ascent)>Math.max(r[1],fittedY-descent)))continue;
        const fittedBaseline=baseline-(fittedY-y)*opticalScale;
-       if(start-actual.actualBoundingBoxLeft*widthFactor<2||start+Math.max(actual.width,actual.actualBoundingBoxRight)*widthFactor>width-2||
-          fittedBaseline-actual.actualBoundingBoxAscent<2||fittedBaseline+actual.actualBoundingBoxDescent>height-2||
-          !displayGlyphInside(box,{x,y:fittedY},total,points,matrix))continue;
+       if(!displayGlyphInside(box,{x,y:fittedY},total,points,matrix)||!guarded&&(start-actual.actualBoundingBoxLeft*widthFactor<2||start+Math.max(actual.width,actual.actualBoundingBoxRight)*widthFactor>width-2||
+          fittedBaseline-actual.actualBoundingBoxAscent<2||fittedBaseline+actual.actualBoundingBoxDescent>height-2))continue;
+       if(guarded){
+        guardedPixels=proveProtectedDisplayTile({createCanvas,width,height,start,baseline:fittedBaseline,points,actual,font:g.font,localized,ink,L,B,exclusion,output:g});
+        if(!guardedPixels){guardedRasterRefused=true;continue;}
+       }
        fit={points,metrics,widthFactor,y:fittedY,baseline:fittedBaseline,paintRuns,selectable:!adaptive&&selectable};break attempts;
       }
      }
     }
-    if(!fit){/* legacy wire diagnostic enum; generic size has no floor */note('visible-fit-floor');return null;}
-    g.clearRect(0,0,width,height);g.fillStyle=ink;g.textAlign='left';g.textBaseline='alphabetic';
+    if(!fit){/* legacy wire diagnostic enum; generic size has no floor */note(guardedRasterRefused?'visible-ink-boundary':'visible-fit-floor');return null;}
+    if(!guarded){g.clearRect(0,0,width,height);g.fillStyle=ink;g.textAlign='left';g.textBaseline='alphabetic';
     if(fit.paintRuns){
      // Independent same-face normal control for the exact emphasized run.
      // A font fallback that visually loses the bold role is not sufficient.
@@ -798,13 +843,13 @@ async function paintDisplayNativeCjk({omissionPdf,omissionSha,pageNumber,display
      }
      for(const run of fit.paintRuns){g.font=run.font;g.fillStyle=run.ink;g.fillText(run.text,start+run.pen,fit.baseline);}
     }else if(fit.widthFactor===1)g.fillText(localized,start,fit.baseline);
-    else {g.save();g.translate(start,fit.baseline);g.scale(fit.widthFactor,1);g.fillText(localized,0,0);g.restore();}
-    const pixels=g.getImageData(0,0,width,height).data;
+    else {g.save();g.translate(start,fit.baseline);g.scale(fit.widthFactor,1);g.fillText(localized,0,0);g.restore();}}
+    const pixels=guardedPixels??g.getImageData(0,0,width,height).data;
     if(damaged&&!reviewedFixedBytes(pixels,true))return null;
     let count=0;
     for(let i=3;i<pixels.length;i+=4)if(pixels[i]){
      const xx=(i-3)/4%width,yy=Math.floor((i-3)/4/width);
-     if(xx<2||xx>=width-2||yy<2||yy>=height-2){note('visible-ink-boundary');return null;}count++;
+     if(!guarded&&(xx<2||xx>=width-2||yy<2||yy>=height-2)){note('visible-ink-boundary');return null;}count++;
     }
     if(count<12||count>width*height*.55){note('visible-ink-density');return null;}
     let pngBytes;
