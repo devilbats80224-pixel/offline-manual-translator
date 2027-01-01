@@ -93,3 +93,14 @@ test('fresh adjacent owner selection distinguishes actual same-size independent 
  const invoke=new Function('readFreshReviewedGraphicNotes','prepareOrdinaryAdjacentArtworkVisual','planMeasuredReviewedSourceNotes',text.slice(a,b).replace('export ','')+'return prepareOrdinaryFreshSourceNotesVisual;')(()=>({groups,current:()=>true}),(_args,policy)=>candidates.filter(x=>policy.dimensions(x.width,x.height)&&policy.ownerMatch(x)),planMeasuredReviewedSourceNotes);
  for(const g of groups)assert.deepEqual(invoke({operatorIndex:g.operatorIndex}),[g]);assert.match(text,/namedOrthogonalRasterPlacements\(list,OPS\)\.filter\(x=>policy\.dimensions\(x\.width,x\.height\)&&\(!policy\.ownerMatch\|\|policy\.ownerMatch\(x\)\)\)/u);
 });
+
+test('Fo26 source-owned packaging labels may use verified destination space larger than the photograph height',async()=>{
+ const {createCanvas}=await import('@napi-rs/canvas'),{planMeasuredReviewedSourceNotes,composeAdjacentArtworkInk}=await import('../src/ordinary-adjacent-wordmark-visual.mjs');
+ const x=fixture('foamtec-26'),r=fresh.readFreshReviewedGraphicSource(x.req),group=fresh.readFreshReviewedGraphicNotes(r.section,{doc:x.doc,page:1}).groups[0],anchor=[100,20,500,40],proof={anchor,rows:group.rows,current:r.current},pageBounds=[0,0,600,300],occupied=[anchor,[100,0,500,10]];
+ const ctx=createCanvas(1,1).getContext('2d'),measure=(text,size)=>{ctx.font=size+'px sans-serif';return ctx.measureText(text);};
+ const plan=planMeasuredReviewedSourceNotes({proof,occupied,pageBounds,measure});assert.ok(plan);assert.ok(plan.size>(anchor[3]-anchor[1])/group.rows.length,'actual vacant destination, not source picture height, governs text size');
+ const [l,b,rr,t]=plan.box,w=Math.floor(rr)-Math.ceil(l),h=Math.floor(t)-Math.ceil(b),g=createCanvas(w,h).getContext('2d');g.font=plan.size+'px sans-serif';g.textBaseline='alphabetic';g.textAlign='center';g.fillStyle='black';for(const [i,row]of plan.lines.entries()){const m=g.measureText(row.text);g.fillText(row.text,w/2,h*(i+.5)/plan.lines.length+(m.actualBoundingBoxAscent-m.actualBoundingBoxDescent)/2);}
+ for(const row of group.rows)assert.equal(plan.lines.filter(l=>l.source===row.source).map(l=>l.text).join('').replace(/\s/gu,''),row.translation.replace(/\s/gu,''));
+ const prior=new Uint8ClampedArray(w*h*4).fill(255),original=prior.slice(),mask=g.getImageData(0,0,w,h).data,out=prior.slice(),result=composeAdjacentArtworkInk({prior,original,mask,out,width:w,height:h,lines:plan.lines.length});assert.ok(result.counts?.every(n=>n>0),JSON.stringify({result,plan}));
+ const k=mask.findIndex((v,i)=>i%4===3&&v>0);original[k-3]=0;assert.equal(composeAdjacentArtworkInk({prior,original,mask,out,width:w,height:h,lines:plan.lines.length}).held,'target-backing');
+});

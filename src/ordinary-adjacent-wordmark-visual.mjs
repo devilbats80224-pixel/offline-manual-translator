@@ -55,13 +55,34 @@ export function planMeasuredReviewedSourceNotes({proof,occupied,pageBounds,measu
   let best=null;
   for(const q of rectangles){
    if(!valid(q)||q[0]<L||q[1]<B||q[2]>R||q[3]>T||occupied.some(o=>overlap(o,q)))continue;
-   const width=q[2]-q[0]-2*gap,lineHeight=(q[3]-q[1])/rowCount;if(width<=0||lineHeight<=2)continue;
-   const unit=proof.rows.map(row=>measure(row.translation,1));if(unit.some(m=>!m||![m.width,m.actualBoundingBoxAscent,m.actualBoundingBoxDescent].every(Number.isFinite)||m.width<=0||m.actualBoundingBoxAscent+m.actualBoundingBoxDescent<=0))continue;
-   const upper=Math.min((t-b)/rowCount,lineHeight-2,...unit.map(m=>Math.min(width/m.width,(lineHeight-2)/(m.actualBoundingBoxAscent+m.actualBoundingBoxDescent))));
+   const width=q[2]-q[0]-2*gap,height=q[3]-q[1];if(width<=0||height<=2)continue;
+   const tokenise=text=>text.match(/[^\s\p{Script=Han}]+|\p{Script=Han}|\s+/gu)??[];
+   const validMeasure=m=>m&&[m.width,m.actualBoundingBoxAscent,m.actualBoundingBoxDescent].every(Number.isFinite)&&m.width>0&&m.actualBoundingBoxAscent+m.actualBoundingBoxDescent>0;
+   const tokens=proof.rows.map(row=>tokenise(row.translation));
+   const unit=tokens.flatMap(parts=>parts.filter(x=>x.trim()).map(x=>measure(x,1)));
+   if(!unit.length||unit.some(m=>!validMeasure(m)))continue;
+   // Destination geometry governs fitting; source image height is irrelevant.
+   // Keep alphanumeric product names intact, allow natural whitespace/Han wraps.
+   const upper=Math.min(height/rowCount,...unit.map(m=>width/m.width));
    for(let size=upper;size>0;size*=.875){
     if(best&&size<=best.size)break;
-    const ok=proof.rows.every(row=>{const m=measure(row.translation,size);return m&&[m.width,m.actualBoundingBoxAscent,m.actualBoundingBoxDescent].every(Number.isFinite)&&m.width>0&&m.width<=width&&m.actualBoundingBoxAscent+m.actualBoundingBoxDescent>0&&m.actualBoundingBoxAscent+m.actualBoundingBoxDescent<=lineHeight-2;});
-    if(ok){best={box:q,size,rows:proof.rows};break;}if(size*.875===size)break;
+    const lines=[];let invalid=false;
+    for(const [i,row] of proof.rows.entries()){
+     let line='';
+     for(const token of tokens[i]){
+      const text=(line+token).trim(),m=text?measure(text,size):null;
+      if(m&&m.width>width){
+       if(!line.trim()||!validMeasure(measure(token.trim(),size))||measure(token.trim(),size).width>width){invalid=true;break;}
+       lines.push({...row,text:line.trim()});line=token.trim();
+      }else line+=token;
+     }
+     if(invalid)break;if(line.trim())lines.push({...row,text:line.trim()});else{invalid=true;break;}
+    }
+    const lineHeight=height/lines.length;
+    if(!invalid&&lineHeight>2&&lines.every(row=>{const m=measure(row.text,size);return validMeasure(m)&&m.width<=width&&m.actualBoundingBoxAscent+m.actualBoundingBoxDescent<=lineHeight-2;})){
+     best={box:q,size,rows:proof.rows,lines};break;
+    }
+    if(size*.875===size)break;
    }
   }return proof.current()?best:null;
  }catch{return null;}
@@ -112,8 +133,8 @@ async function prepareOrdinaryAdjacentArtworkVisual({source,page,list,OPS,viewpo
   // Only actual new glyph support needs a safe original/current backing.
   // Existing unrelated ink outside that support is retained byte-for-byte;
   // do not reject a whole otherwise vacant rectangle merely for it.
-  local=createCanvas(w,h);const g=local.getContext('2d',{willReadFrequently:true});g.font='bold '+fit.size*s+'px '+family;g.textAlign='center';g.textBaseline='middle';
-  const displayRows=fit.lines??fit.rows.map(r=>({...r,text:r.translation}));for(const [i,row]of displayRows.entries()){g.fillStyle=row.ink;g.fillText(row.text,w/2,h*(i+.5)/displayRows.length);}
+  local=createCanvas(w,h);const g=local.getContext('2d',{willReadFrequently:true});g.font='bold '+fit.size*s+'px '+family;g.textAlign='center';g.textBaseline='alphabetic';
+  const displayRows=fit.lines??fit.rows.map(r=>({...r,text:r.translation}));for(const [i,row]of displayRows.entries()){const m=g.measureText(row.text);g.fillStyle=row.ink;g.fillText(row.text,w/2,h*(i+.5)/displayRows.length+(m.actualBoundingBoxAscent-m.actualBoundingBoxDescent)/2);}
   const mask=g.getImageData(0,0,w,h).data,out=host.createImageData(w,h),ink=composeAdjacentArtworkInk({prior:prior.data,original:original.data,mask,out:out.data,width:w,height:h,lines:displayRows.length});
   if(ink.held)return hold(ink.held);const counts=ink.counts;
   if(counts.some(n=>n<20)||!proof.current())return hold('target-ink');
