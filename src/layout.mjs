@@ -1,3 +1,4 @@
+import {geometryFitSizes} from './geometry-fit-sizes.mjs';
 import {prepareClosedWhiteCaption,closedCaptionFragmentParts} from './ordinary-closed-caption.mjs';
 import {preserveUntranslatedSourceTiles} from './ordinary-source-literal-retention.mjs';
 import {hasReviewedVisiblePhotoCaption,prepareReviewedVisiblePhotoCaption} from './reviewed-visible-photo-caption.mjs';
@@ -3142,7 +3143,6 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
           if(!traits){onRefusal?.('font-traits-unconfirmed');return null;}
           return {ink,left,top,width:right-left,height:bottom-top,background:p.clean.canvas,...traits};
         }
-        let smallFlatHighProofs=0;
         async function replaceFlatOcrLabel(source,translation,box,figure,reject,draftCurrent=null,draftFrame=null,draftNeighbors=null,draftWords=[],sourceKind="raster",paperWordFit=false,exactSourceFragment=null){
           if(draftCurrent&&(!direct||!draftCurrent()))return reject('flat-draft-current-held');
           const originalDraftBox=box;let sourceEdgeProof=null,edgeSeal=null,snap=null;
@@ -3172,7 +3172,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
           // the independent high+mounted source mask and actual fitted ink.
           const outsideLegacyFlatSize=sourceKind!=='vector'&&(h>28||w<14||w>165);
           const measuredDraftSize=!!draftCurrent&&(outsideLegacyFlatSize||!!exactSourceFragment);
-          if(!/^[\p{L}\d][^\r\n]{1,84}$/u.test(source)||/[\r\n]/u.test(translation)||outsideLegacyFlatSize&&!measuredDraftSize)return reject('flat-source-size');
+          if(!/^[\p{L}\d][^\r\n]*$/u.test(source)||typeof translation!=='string'||!translation.trim()||/[\r\n]/u.test(translation)||!(w>0&&h>0))return reject('flat-source-size');
           const nativePageLines=s.units.map(u=>u.orig);
           let draftProtected=[];
           const textRects=s.units.flatMap(line=>line.boxes.map(u=>[u.x-1,u.y-u.h*.25-1,u.x+u.w+1,u.y+u.h+1]));
@@ -3191,7 +3191,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
             expansionOwners=[...(draftCurrent?draftNeighbors:[]),...committedCaptions,...textRects,...photoRegions.filter(q=>q!==figure),...labelBoxes.filter(q=>q!==candidate).map(q=>q.box),...annotationOwners,...vectorMarks.map(q=>q.box),...stampedRegions];
             expanded=smallFlatLabelFrame({box,figure,source,translation,nativePageLines,protectedBoxes:expansionOwners});
             if(!expanded)return reject('flat-small-owner-held');
-            rect=expanded.rect;w=rect[2]-rect[0];h=8;
+            rect=expanded.rect;w=rect[2]-rect[0];h=rect[3]-rect[1];
           }
           if(rect.some((x,i)=>i<2?x<figure[i]:x>figure[i]))return reject('flat-owner-boundary');
           const overlap=q=>Math.min(q[2],rect[2])>Math.max(q[0],rect[0])&&Math.min(q[3],rect[3])>Math.max(q[1],rect[1]);
@@ -3212,7 +3212,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
             return inward?[Math.ceil(a[0]),Math.ceil(a[1]),Math.floor(z[0]),Math.floor(z[1])]:[Math.floor(a[0]),Math.floor(a[1]),Math.ceil(z[0]),Math.ceil(z[1])];
           };
           const [x,y,X0,Y0]=coords(pv,rect),pw=X0-x,ph=Y0-y;
-          if(x<0||y<0||X0>proof.width||Y0>proof.height||pw<=0||ph<=0||!measuredDraftSize&&sourceKind!=='vector'&&(pw<14||ph<12)||measuredDraftSize&&pw*ph>350000)return reject('flat-pixel-size');
+          if(x<0||y<0||X0>proof.width||Y0>proof.height||pw<=0||ph<=0)return reject('flat-pixel-size');
           let lowReason;
           const original=context.getImageData(x,y,pw,ph).data;
           let colors=(expanded?inspectLowFlatLabelBackdrop:ocrFlatLabelBackdrop)(original,pw,ph,r=>{lowReason=r;});
@@ -3290,8 +3290,6 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
             // new paint authority or an excuse for different source ink.
             const probe=smallFlatProofBounds({frame:expanded,figure,protectedBoxes:expansionOwners});
             if(!probe||!live())return reject('flat-small-owner-held');
-            if(smallFlatHighProofs>=4)return reject('flat-small-proof-budget-held');
-            smallFlatHighProofs++;
             const planes=[];
             for(const scale of [4,5.4,8.1]){
               const view=originalPage.getViewport({scale}),[X,Y,R,B]=coords(view,probe),W=R-X,H=B-Y;
@@ -3334,7 +3332,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
               }
             }
             if(highColors.length!==2||highColors[0].ink.some((v,i)=>Math.abs(v-highColors[1].ink[i])>7)||!live())return reject('flat-small-ink-color-held');
-            colors=highColors[0];expanded=refined;rect=refined.rect;w=rect[2]-rect[0];h=Math.max(8,rect[3]-rect[1]);
+            colors=highColors[0];expanded=refined;rect=refined.rect;w=rect[2]-rect[0];h=rect[3]-rect[1];
 
           }
           const c=document.createElement('canvas'), px=3;
@@ -3404,7 +3402,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
         async function replaceRotatedOcrLabel(source,translation,box,figure,reviewedFigure,reject){
           const rotation=originalPage.rotate??0;
           if(direct||!page||typeof source!=='string'||typeof translation!=='string'||
-            !/^[\p{L}\d*＊][^\r\n]{1,84}$/u.test(source)||!/^[^\r\n]{1,70}$/u.test(translation)||
+            !/^[\p{L}\d*＊][^\r\n]*$/u.test(source)||!/^[^\r\n]+$/u.test(translation)||
             !/\p{Script=Han}/u.test(translation))return reject('rotated-source-unverified');
           const same=(a,b)=>Array.isArray(a)&&Array.isArray(b)&&a.length===4&&b.length===4&&a.every((x,i)=>Math.abs(x-b[i])<1e-6);
           const sourceBound=x=>x.text===source&&same(x.box,box);
@@ -3475,17 +3473,17 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
             const area=masked?window:[0,0,w,h], width=area[2]-area[0],height=area[3]-area[1];
             const midX=(area[0]+area[2])/2,midY=(area[1]+area[3])/2;
             const displayLines=wordmark??[translation],lineHeight=height/displayLines.length;
-            let size=Math.min(13*pv.scale,lineHeight-4);
+            let size=null;const nominal=Math.min(13*pv.scale,lineHeight-4);
             g.textAlign='center';g.textBaseline='middle';
-            for(;size>=6*pv.scale;size-=.25*pv.scale){
-              g.font=size+'px "PingFang TC","Microsoft JhengHei","Noto Sans CJK TC",sans-serif';
+            for(const candidate of geometryFitSizes(nominal,{preferred:6*pv.scale,step:.25*pv.scale,absoluteGrid:false,coordinateExtent:Math.max(w,h)})){
+              g.font=candidate+'px "PingFang TC","Microsoft JhengHei","Noto Sans CJK TC",sans-serif';
               if(displayLines.every(text=>{
                 const metrics=g.measureText(text);
-                return metrics.width<=width-6&&metrics.actualBoundingBoxLeft<=width/2-2&&metrics.actualBoundingBoxRight<=width/2-2&&
+                return metrics.width>0&&metrics.actualBoundingBoxAscent+metrics.actualBoundingBoxDescent>0&&metrics.width<=width-6&&metrics.actualBoundingBoxLeft<=width/2-2&&metrics.actualBoundingBoxRight<=width/2-2&&
                   metrics.actualBoundingBoxAscent<=lineHeight/2-2&&metrics.actualBoundingBoxDescent<=lineHeight/2-2;
-              }))break;
+              })){size=candidate;break;}
             }
-            if(size<6*pv.scale)return reject('rotated-type-fit');
+            if(size===null)return reject('rotated-type-fit');
             if(masked)g.clearRect(0,0,w,h);
             else{g.fillStyle='rgb('+colors.background.join(',')+')';g.fillRect(0,0,w,h);}
             g.fillStyle='rgb('+((wordmark?reviewed.glyphInk:colors?.ink)??reviewed.glyphInk).join(',')+')';
@@ -4098,18 +4096,18 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
             }
             stage('target-geometry');
             const [left,top,right,bottom]=kept,w=right-left,h=bottom-top,pdfBounds=displayRectPdfBounds(kept,pv);
-            if(w<8||h<10||!pdfBounds)return false;
+            if(w<=0||h<=0||!pdfBounds)return false;
             stampCanvas.width=w;stampCanvas.height=h;
             const g=stampCanvas.getContext('2d');
             g.fillStyle='#fff';g.fillRect(0,0,w,h);g.fillStyle='#000';g.textBaseline='middle';
             stage('target-fit');
-            let size=Math.min(frame.displayHeight*.78,h-5);
-            for(;size>=6*pv.scale;size-=.25*pv.scale){
-              g.font=size+'px "PingFang TC","Microsoft JhengHei","Noto Sans CJK TC",sans-serif';
+            let size=null;const nominal=Math.min(frame.displayHeight*.78,h-5);
+            for(const candidate of geometryFitSizes(nominal,{preferred:6*pv.scale,step:.25*pv.scale,absoluteGrid:false,coordinateExtent:Math.max(w,h)})){
+              g.font=candidate+'px "PingFang TC","Microsoft JhengHei","Noto Sans CJK TC",sans-serif';
               const m=g.measureText(target);
-              if(m.width<=w-6&&m.actualBoundingBoxAscent<=h/2-2&&m.actualBoundingBoxDescent<=h/2-2)break;
+              if(m.width>0&&m.actualBoundingBoxAscent+m.actualBoundingBoxDescent>0&&m.width<=w-6&&m.actualBoundingBoxAscent<=h/2-2&&m.actualBoundingBoxDescent<=h/2-2){size=candidate;break;}
             }
-            if(size<6*pv.scale)return false;
+            if(size===null)return false;
             stage('target-stamp');
             g.fillText(target,3,h/2);
             const blob=await new Promise(resolve=>stampCanvas.toBlob(resolve,'image/png'));
