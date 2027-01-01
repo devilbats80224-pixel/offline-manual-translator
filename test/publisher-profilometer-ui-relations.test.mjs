@@ -48,12 +48,14 @@ test('printed icon-adjacent text can translate without naming or drawing the ori
 test('actual corresponding KLA native source pages correct the equipment recipe reference and preserve the authored italic title only',async()=>{
  const {default:packs}=await import('../src/public-draft-result-pack.json',{with:{type:'json'}});
  const {readEarlyBundledDraft,readBundledNativeSkeleton}=await import('../src/reviewed-results-pack.mjs');
+ const {readRetainedSearchablePage}=await import('../src/retained-searchable-archive.mjs');
  const {projectRequiredTerminology}=await import('../src/required-chamber-terminology.mjs');
  const {ordinaryRequiredBodyRepairPlan}=await import('../src/ordinary-visual-completion.mjs');
  const {pdfEmphasisPlan}=await import('../src/pdf-style.mjs');
  const {projectProfilometerDefaultRecipeAuthoredStyles,readOrdinaryFlexibleAuthoredSpans}=await import('../src/native-adaptive-authored-font.mjs');
  for(const [id,page,ordinal] of [['kla-tencor-utah',3,10],['kla-arizona-p15',4,9]]){
-  const d=packs.find(p=>p.id===id),body=d.body[page-1],source=body.lines[ordinal],old=body.result[ordinal],target=old.replace('食譜','配方'),terms=new Map(),context={nativePageLines:body.lines,documentDigest:d.rawSHA,sourcePage:page};
+  const d=packs.find(p=>p.id===id),body=d.body[page-1],source=body.lines[ordinal],old=body.result[ordinal],priorProof=readRetainedSearchablePage(d,page),correction=priorProof.record.localCorrection.proof.changes.find(c=>c.ordinal===ordinal&&c.source===source&&c.oldTarget===old),target=correction.target,span=target.slice(target.indexOf('表 1')),terms=new Map(),context={nativePageLines:body.lines,documentDigest:d.rawSHA,sourcePage:page};
+  assert.equal(priorProof.body.result[ordinal],target);assert.equal(priorProof.record.localCorrection.proof.pixelsOutsideOwnersChanged,0);
   assert.notEqual(old,target);assert.equal(projectRequiredTerminology(source,old,terms,context),target);
   assert.equal(readApprovedDomainRelation(source,body.lines,context),target);
   assert.ok(ordinaryRequiredBodyRepairPlan({body:{lines:body.lines,result:body.result},terms}).some(r=>r.ordinal===ordinal&&r.target===target));
@@ -73,12 +75,12 @@ test('actual corresponding KLA native source pages correct the equipment recipe 
   const runs=raw.map((r,i)=>({...r,bold:false,italic:i===2,ink:'rgb(0, 0, 0)'}));
   const opts={singleLine:true,source,edition:d.rawSHA,page,ordinal:ordinal+1,nativePageLines:body.lines};
   const plan=pdfEmphasisPlan(runs,target,opts);
-  assert.deepEqual(plan?.spans,[{target:'表1,預設配方',bold:false,italic:true,ink:'rgb(0, 0, 0)'}]);
+  assert.deepEqual(plan?.spans,[{target:span,bold:false,italic:true,ink:'rgb(0, 0, 0)'}]);
   assert.equal(pdfEmphasisPlan(runs,old,opts),null);
   assert.equal(pdfEmphasisPlan(runs,target,{...opts,nativePageLines:wrong}),null);
   const showRuns=runs.map(r=>({...r,ink:'#000000'})),args={source,target,runs:showRuns,nativePageLines:body.lines,edition:d.rawSHA,page};
   const mapped=projectProfilometerDefaultRecipeAuthoredStyles(args);
-  assert.deepEqual(mapped?.spans,[{start:target.indexOf('表1,預設配方'),end:target.length,bold:false,italic:true,ink:'#000000'}]);
+  assert.deepEqual(mapped?.spans,[{start:target.indexOf(span),end:target.length,bold:false,italic:true,ink:'#000000'}]);
   assert.equal(projectProfilometerDefaultRecipeAuthoredStyles({...args,runs:showRuns.map(r=>({...r,italic:false}))}),null);
   assert.equal(projectProfilometerDefaultRecipeAuthoredStyles({...args,nativePageLines:wrong}),null);
   assert.equal(readOrdinaryFlexibleAuthoredSpans({...args,roleProof:{roles:showRuns,current:()=>true}}),null,'forged role proof cannot paint');

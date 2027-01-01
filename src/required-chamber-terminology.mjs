@@ -322,7 +322,7 @@ export function projectRequiredTerminology(source,target,terms=null,readingOptio
  if(typeof source==='string'&&typeof target==='string'&&Array.isArray(readingOptions.nativePageLines)){
   const lines=readingOptions.nativePageLines,unmodified=rx=>![terms?.userKeys,terms?.conflicts].some(set=>set instanceof Set&&[...set].some(k=>typeof k==='string'&&rx.test(k)));
   const recipe=readCurrentProfilometerDefaultRecipeReference(source,lines,{edition:readingOptions.documentDigest,page:readingOptions.sourcePage});
-  if(recipe&&target===recipe.target.replace('配方','食譜')&&unmodified(/\brecipe\b|配方|食譜/iu)&&printedNumericInvariant(source,recipe.target).exact&&conditionScreen(source,recipe.target))return recipe.target;
+  if(recipe&&target==='6.2.3.3 依照特徵大小/深度設定參數。請參閱表1,預設食譜'&&unmodified(/\brecipe\b|配方|食譜/iu)&&printedNumericInvariant(source,recipe.target).exact&&conditionScreen(source,recipe.target))return recipe.target;
   if(target==='ROPS 平平列'&&readRpsDiagramLiteralRole(source,lines)===source&&unmodified(/\bRPS\b/iu))return source;
   const cool=source.match(/^Fig(?:ure)?\s+(\d+): Wiping down entire cool ring[.]?$/iu);
   let repaired=null;

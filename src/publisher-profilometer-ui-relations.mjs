@@ -112,8 +112,8 @@ export function readPublisherProfilometerUi(t,ctx){
 // full exact current page digest distinguishes it from an unrelated recipe
 // or a guessed table/control caption; no native paint authority is issued.
 const defaultRecipeReferenceSources=new Map([
- ['f534328bd2d1f3bbb1f85bcb0f025110e3f38e5dc238742ef100488ecfe1a793',{page:3,sha:'6aab143bf291f72f7742aeee93091ab0561afee4c1e630936ce15143b58b60dd'}],
- ['762f9b40602d95fa60be69bd7094c1480b1be0c69bebaa07485eb61db71a16d3',{page:4,sha:'433aa9fad6ca9e8ccbe136ccbcee479141f29e3a95bbffd1efe0138476f83b0c'}]
+ ['f534328bd2d1f3bbb1f85bcb0f025110e3f38e5dc238742ef100488ecfe1a793',{page:3,sha:'6aab143bf291f72f7742aeee93091ab0561afee4c1e630936ce15143b58b60dd',target:'6.2.3.3 依特徵大小及深度設定參數。參見表 1，預設配方',targetSpan:'表 1，預設配方'}],
+ ['762f9b40602d95fa60be69bd7094c1480b1be0c69bebaa07485eb61db71a16d3',{page:4,sha:'433aa9fad6ca9e8ccbe136ccbcee479141f29e3a95bbffd1efe0138476f83b0c',target:'6.2.3.3 依特徵尺寸／深度設定參數。參見表 1：預設配方',targetSpan:'表 1：預設配方'}]
 ]);
 export const defaultRecipeReferenceSource='6.2.3.3 Set the parameters according to feature size/depth. See Table 1, Default Recipe';
 export function readCurrentProfilometerDefaultRecipeReference(source,lines,{edition,page}={}){
@@ -121,6 +121,6 @@ export function readCurrentProfilometerDefaultRecipeReference(source,lines,{edit
  const i=lines.indexOf(source);
  if(i<2||lines.lastIndexOf(source)!==i||lines[i-2]!=='6.2.3.1 Go to the Recipe menu.'||lines[i-1]!=='6.2.3.2 Select New.'||lines[i+1]!=='Parameters.'||lines[i+2]!=='6.2.3.4 Go to the Recipe menu.'||lines[i+3]!=='6.2.3.5 Select Save As to save your new recipe.')return null;
  const sha=boundedSourceSHA256(JSON.stringify(lines)),pins=edition===undefined?[...defaultRecipeReferenceSources.values()]:[defaultRecipeReferenceSources.get(edition)];
- if(!pins.some(p=>p?.sha===sha&&(page===undefined||page===p.page)))return null;
- return Object.freeze({source,target:'6.2.3.3 依照特徵大小/深度設定參數。請參閱表1,預設配方',sourceSpan:'Table 1, Default Recipe',targetSpan:'表1,預設配方'});
+ const pin=pins.find(p=>p?.sha===sha&&(page===undefined||page===p.page));if(!pin)return null;
+ return Object.freeze({source,target:pin.target,sourceSpan:'Table 1, Default Recipe',targetSpan:pin.targetSpan});
 }
