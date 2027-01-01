@@ -1,4 +1,4 @@
-// Ordinary current source-derived archive only. No native/SOP Save authority.
+// Current source-derived visual archive in ordinary or authenticated whole-SOP preview. No native Save authority.
 import {createHash} from 'node:crypto';
 import {PDFDocument,PDFName,PDFDict,PDFRawStream,decodePDFRawStream} from 'pdf-lib';
 import {getDocument,VerbosityLevel} from 'pdfjs-dist/legacy/build/pdf.mjs';
@@ -15,8 +15,8 @@ const H=x=>createHash('sha256').update(x).digest('hex'),N=PDFName.of;
 const need=(ok,code)=>{if(!ok){const e=Error(code);e.archiveFailure={code,page:2};throw e;}};
 const norm=x=>String(x??'').replace(/\s+/gu,'').normalize('NFC');
 const issued=new WeakMap();
-export async function readOrdinaryCurrentUrlArchive({sha,bytes,pages,ordinary}){
- if(!ordinary)return null;
+export async function readOrdinaryCurrentUrlArchive({sha,bytes,pages,ordinary,authenticatedSop=false}){
+ if(ordinary!==true&&authenticatedSop!==true)return null;
  const pack=packs.find(p=>p.rawSHA===sha),known=publicTrailingUrlRows(sha);
  if(!known||pack?.rawBytes!==bytes||pack.pages!==pages)return null;
  const q=readRetainedSearchablePage(pack,2);if(!q)return null;
@@ -24,7 +24,7 @@ export async function readOrdinaryCurrentUrlArchive({sha,bytes,pages,ordinary}){
  if(pairs.some(x=>!x)||new Set(pairs.map(x=>x.index)).size!==pairs.length)return null;
  const {source,target}=pairs[0];
  const a=readEarlyBundledDraft({sha,bytes,recipe:pack.recipe});
- need(a?.completedFramePages.includes(2),'ordinary current URL archive page missing');
+ need(a?.completedFramePages.includes(2)&&(!authenticatedSop||a.completedFramePages.length===pages),'current URL archive page missing');
  const body=a.body[1],image=a.images[1],f=await readBundledCompletedVisualFrame(a,2,{current:()=>true,body,image});
  const proof=f&&readVerifiedInstalledVisualArchive(f,{page:2,body,image});
  need(proof?.current()&&proof.edition===sha&&f.current()&&f.sourceOnly===true&&f.saveAuthority===false&&f.paintAuthority===false&&f.automaticStore===false&&f.saveVerified===false&&H(f.before)===q.record.beforeSHA&&H(f.after)===q.record.afterSHA,'ordinary authenticated URL archive');
@@ -148,6 +148,9 @@ export async function verifyOrdinaryUrlArchiveOutput(archive,output){
  const a=issued.get(archive),{f}=archive;need(a?.proof.current()&&f.current(),'current ordinary archive output receipt');
  const pdf=await PDFDocument.load(output,{updateMetadata:false});need(pdf.getPageCount()===a.pages&&pdf.getTitle()?.includes('視覺草稿')&&pdf.getSubject()?.includes('非原生'),'explicit ordinary visual output');
  const p=pdf.getPage(1),size=p.getSize(),xs=p.node.Resources().lookup(N('XObject'));need(size.width===612&&size.height===792&&p.getRotation().angle===0&&xs instanceof PDFDict,'ordinary archive output geometry');
+ const content=p.node.Contents(),primary=content?.lookup(0),media=p.getMediaBox(),crop=p.getCropBox();
+ need(xs.keys().length===1&&media.x===0&&media.y===0&&crop.x===0&&crop.y===0&&media.width===size.width&&media.height===size.height&&crop.width===size.width&&crop.height===size.height&&primary instanceof PDFRawStream&&new TextDecoder().decode(decodePDFRawStream(primary).decode()).trim()===['q','1 0 0 1 0 0 cm','1 0 0 1 0 0 cm',size.width+' 0 0 '+size.height+' 0 0 cm','1 0 0 1 0 0 cm',String(xs.keys()[0])+' Do','Q'].join('\n'),'exact current URL archive full-page raster placement and no foreign paint');
+
  const images=xs.entries().map(([,r])=>pdf.context.lookup(r)).filter(x=>x instanceof PDFRawStream&&String(x.dict.get(N('Subtype')))==='/Image');need(images.length===1&&xs.keys().length===1,'ordinary output exact visible image');
  const im=images[0],w=im.dict.lookup(N('Width')).asNumber(),h=im.dict.lookup(N('Height')).asNumber(),rgb=decodePDFRawStream(im).decode();need(w===f.width&&h===f.height&&rgb.length===w*h*3,'ordinary output embedded RGB geometry');
  const target=await pngPixels(f.after,w,h),before=await pngPixels(f.before,w,h);let changed=0;for(let i=0,j=0;i<target.length;i+=4,j+=3)if(target[i]!==rgb[j]||target[i+1]!==rgb[j+1]||target[i+2]!==rgb[j+2]||target[i+3]!==255)changed++;

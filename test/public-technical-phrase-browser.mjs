@@ -69,7 +69,7 @@ const scopedArchive=await readScopedVerifiedOrdinaryArchive({lane,sha:row.sha256
 const fo17Archive=await readCurrentFo17OrdinaryArchive({lane,sha:row.sha256,bytes:row.bytes,pages:row.pages});
 const oxsArchive=oxsOrdinaryArchiveLane(lane,row.sha256)?await readCurrentOxsArchive({sha:row.sha256,bytes:row.bytes,pages:row.pages}):null;
 const rasterArchive=currentCompleteRasterArchiveLane(lane,row.sha256)?await readCurrentCompleteRasterArchive({sha:row.sha256,bytes:row.bytes,pages:row.pages}):null;
-const urlArchive=isUrl&&!isSop?await readOrdinaryCurrentUrlArchive({sha:row.sha256,bytes:row.bytes,pages:row.pages,ordinary:true}):null;
+const urlArchive=isUrl?await readOrdinaryCurrentUrlArchive({sha:row.sha256,bytes:row.bytes,pages:row.pages,ordinary:!isSop,authenticatedSop:isSop}):null;
 const isTelComposite=row.sha256===telCompositeEdition, telCanonical=isTelComposite?reconstructedPack.find(r=>r.edition===row.sha256&&r.page===1)?.members.find(r=>r.index===13):null;
 need(!isTelComposite||telCanonical?.targetSHA==='1d0c3387573b099eea7b9d894b9a868efbf22c52df37ff4bc73b5cffc913586c','exact TEL composite reading');
 const groups=isAtomic||isMit||isUrl||isRaster||isReconstructed||isBom?[]:pack.filter(g=>g.edition===row.sha256);const imageClaims=isAtomic||isMit||isUrl||isReconstructed||isBom?[]:[...publicTechnicalImageClaims,...publicImageReadingCatalog].filter(c=>c.edition===row.sha256),reconstructed=isReconstructed?reconstructedPack.filter(g=>g.edition===row.sha256):[];need(isAtomic?row.sha256==='311eb23235d25c57912cfc20ee2da7ae811d9ce074e8abdb2bb16e2fa25973d9'&&row.pages===11:isMit?row.sha256==='27a4f231981ad978c7444bee3bb00f7639e58ea40c6e3ae715046323bec72b1b'&&row.pages===2:isUrl?!!publicTrailingUrlRows(row.sha256):isBom?hasExactNativeBomLane(reconstructedPack,row.sha256,{fo17:isFo17}):isReconstructed?reconstructed.length>0:isRaster?imageClaims.length>0:groups.length,'expected public technical groups');
@@ -1089,7 +1089,7 @@ try{
    const actual=await view.evaluate(()=>({before:document.getElementById('pdf-compare-before').toDataURL('image/png').split(',')[1],after:document.getElementById('pdf-compare-after').toDataURL('image/png').split(',')[1]}));const proof=await verifyFo17OrdinaryMountedFrame(fo17Archive,actual);previewRowsChanged=proof.rows;protectedPreviewRows=proof.protectedRows;
   }else if(isBom){stage='exact-bom-original-position-preview';await verifyBomPreview(view,c);}
   else if(urlArchive){
-   stage='actual-current-ordinary-url-archive-preview';if(!await view.locator('#pdf-compare').isVisible())await view.locator('#pdf-compare-open').click({timeout:15000});
+   stage='actual-current-url-archive-preview';if(!await view.locator('#pdf-compare').isVisible())await view.locator('#pdf-compare-open').click({timeout:15000});
    const select=view.locator('#pdf-compare-page');if(await select.inputValue()!=='2')await select.selectOption('2');
    await view.waitForFunction(()=>{const d=document.getElementById('pdf-compare-stage')?.dataset;return d?.page==='2'&&d.ready==='true'&&d.imagesReady==='true'&&d.updating!=='true'&&(d.earlyDraft==='true'||d.visualDraftSnapshot==='true');},null,{timeout:60000});
    const actual=await view.evaluate(()=>({before:document.getElementById('pdf-compare-before').toDataURL('image/png').split(',')[1],after:document.getElementById('pdf-compare-after').toDataURL('image/png').split(',')[1]}));const proof=await verifyOrdinaryUrlMountedFrame(urlArchive,actual);protectedPreviewRows=proof.protectedRows;previewRowsChanged=proof.rows;

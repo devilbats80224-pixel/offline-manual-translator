@@ -1,0 +1,59 @@
+import test from'node:test';
+import assert from'node:assert/strict';
+import {readFile} from'node:fs/promises';
+import {createHash} from'node:crypto';
+import {getDocument,VerbosityLevel}from'pdfjs-dist/legacy/build/pdf.mjs';
+import packs from'../src/public-draft-result-pack.json'with{type:'json'};
+import{readEarlyBundledDraft,readBundledNativeSkeleton}from'../src/reviewed-results-pack.mjs';
+import{prepareAuthenticatedFullSopArchiveReading,eligibleFullSopVisualArchive,currentFullSopVisualArchiveFrame}from'../src/sop-current-visual-archive-route.mjs';
+import{captureDocumentRenderGeneration,captureOrdinaryVisualQueueGeneration}from'../src/current-render-generation.mjs';
+import{capturePdfPageRenderGeneration,captureBundledVisualDraftFrameForSave,reservePdfPreviewForSave,collectVisualDraftFramesInOrder}from'../src/pdf-preview-scope.mjs';
+import{composeCurrentVisualDraftPdf}from'../src/visual-draft-pdf.mjs';
+import{createCurrentOrdinaryArchiveReader,commitCurrentOrdinaryArchiveFrame}from'../src/ordinary-current-archive-reader.mjs';
+import{canMountCompletedArchiveBeforeNativeHydration,resolveOrdinaryArchiveMountRoute}from'../src/ordinary-archive-mount-route.mjs';
+import{publicTrailingUrlRows}from'../src/public-trailing-url-host-intent.mjs';
+import{readOrdinaryCurrentUrlArchive,verifyOrdinaryUrlMountedFrame,verifyOrdinaryUrlArchiveOutput}from'./public-url-current-archive-proof.mjs';
+
+async function input(id){
+ const p=packs.find(x=>x.id===id),pin={sha:p.rawSHA,bytes:p.rawBytes,recipe:p.recipe},prior=readEarlyBundledDraft(pin),{sections}=await readBundledNativeSkeleton(prior.lazySource,pin),doc={fileDigest:p.rawSHA,sections,renderComparison(){assert.fail('archive must not rerender');}},job={doc,file:{size:p.rawBytes},sections:[],imageSections:[],repairs:[],glossary:'terms'};
+ const overrides={body:prior.body.map(r=>r.lines.map(()=>null)),images:prior.images.map(r=>r.lines.map(()=>null))};
+ const env={job,prior,authenticated:true,defaults:true,overrides,blocked:()=>false,current:()=>true};return {p,pin,prior,job,env};
+}
+function publish(job,prior,proof){job.sections=proof.body;job.imageSections=proof.images;job.bundledDraftPrior=prior;job.bundledDraftRevision=prior.revision;job.reviewedPackCheck='draft';}
+test('exact authenticated URL visual archive resolves real current searchable Save for the four former standalone-native-item failures',async()=>{
+ for(const [id,owners] of [['foamtec-31',2],['foamtec-32',1],['foamtec-35',5],['tel-unity-drm',5]]){
+  const {p,pin,prior,job,env}=await input(id),reading=prepareAuthenticatedFullSopArchiveReading(env);assert.ok(reading?.current(),id);publish(job,prior,reading);
+  const eligible=()=>eligibleFullSopVisualArchive({job,prior,authenticated:true,defaults:true});
+  assert.equal(eligible(),true);assert.equal(await readOrdinaryCurrentUrlArchive({...pin,pages:p.pages,ordinary:false}),null);
+  const a=await readOrdinaryCurrentUrlArchive({...pin,pages:p.pages,ordinary:false,authenticatedSop:true});assert.ok(a,id);
+  const visual=await verifyOrdinaryUrlMountedFrame(a,{before:Buffer.from(a.f.before).toString('base64'),after:Buffer.from(a.f.after).toString('base64')});assert.equal(visual.protectedRows,owners);
+  const generation=captureDocumentRenderGeneration(job,()=>['terms']);assert.ok(generation);const current=()=>generation.current()&&eligible();const reservation=reservePdfPreviewForSave(job,{current},current);assert.ok(reservation);assert.equal(await reservation.ready(),true);
+  try{
+   const collected=await collectVisualDraftFramesInOrder({pageCount:p.pages,current,canRenderMissing:()=>false,render:()=>assert.fail('no render'),reuse:async(page,workCurrent)=>{const f=await captureBundledVisualDraftFrameForSave({job,page,reservation,figureRevision:()=>['terms'],workCurrent,protectedSourcePages:[]});return currentFullSopVisualArchiveFrame(f,{job,page})?f:null;}});
+   assert.equal(collected.workers,0);assert.equal(collected.frames.length,p.pages);
+   const output=await composeCurrentVisualDraftPdf({frames:collected.frames,sourceSHA:p.rawSHA,current});assert.equal(output.visualDraft,true);assert.equal(output.saveVerified,false);
+   const reopened=await verifyOrdinaryUrlArchiveOutput(a,output.bytes);assert.equal(reopened.protectedRows,owners);assert.equal(reopened.rows,a.f.rows.length);
+   // The previous strict-native oracle demanded one standalone URL item.
+   // The current exact visual archive has the known URL inside its precise
+   // searchable approved instruction, not a separately native-painted URL.
+   const known=publicTrailingUrlRows(p.rawSHA)[0],original=a.body.lines.find(s=>createHash('sha256').update(s).digest('hex')===known.sourceSHA);assert.ok(known&&original);
+   const literal=original.match(/https?:\/\/[^\s]+$/u)?.[0];assert.ok(literal);
+   const t=getDocument({data:new Uint8Array(output.bytes),verbosity:VerbosityLevel.ERRORS});try{const doc=await t.promise,page=await doc.getPage(2),raw=await page.getTextContent();assert.equal(raw.items.filter(x=>x.str===literal).length,0,'old standalone native URL gate rejects actual visual-only source archive');}finally{await t.destroy();}
+  }finally{reservation.release();}
+ }
+});
+
+test('Fo10 exact current reading source admits one private current archive mount before native hydration; native BOM roles stay strict',async()=>{
+ const {p,prior,job,env}=await input('foamtec-10'),reading=prepareAuthenticatedFullSopArchiveReading(env);assert.ok(reading?.current());publish(job,prior,reading);
+ const eligible=()=>eligibleFullSopVisualArchive({job,prior,authenticated:true,defaults:true});
+ const generation=captureOrdinaryVisualQueueGeneration(job,()=>['terms']);assert.ok(generation);
+ const reader=createCurrentOrdinaryArchiveReader({eligible,captureLease:(j,page)=>{const g=capturePdfPageRenderGeneration(j,page,undefined,{figureRevision:()=>['terms']});return ()=>generation.current()&&g?.current()===true;}});
+ const q={generation,frames:new Map(),complete:new Set(),attempted:new Set(),pageEvidence:new Map()};
+ const f=await reader.read(job,1);assert.ok(f?.current());assert.ok(commitCurrentOrdinaryArchiveFrame({reader,queue:q,frame:f,page:1,body:job.sections[0],image:job.imageSections[0]}));
+ assert.equal(canMountCompletedArchiveBeforeNativeHydration({queue:q,page:1,body:job.sections[0],image:job.imageSections[0],current:()=>true}),true);
+ assert.equal(resolveOrdinaryArchiveMountRoute({frame:f,page:1,body:job.sections[0],image:job.imageSections[0],nativeProofRequested:true}),'strict-native-probe');
+ assert.equal(f.archiveReceipt.paintAuthority,false);assert.equal(f.archiveReceipt.saveAuthority,false);
+ for(const id of ['foamtec-11','foamtec-17']){const b=await input(id);assert.equal(prepareAuthenticatedFullSopArchiveReading(b.env),null,id);publish(b.job,b.prior,b.prior);assert.equal(eligibleFullSopVisualArchive({job:b.job,prior:b.prior,authenticated:true,defaults:true}),false,id);}
+ const app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8'),start=app.indexOf('async function mountOrdinaryVisualCompletionFrame'),end=app.indexOf('function refreshPdfPreviewProgress',start),mount=app.slice(start,end);assert.match(mount,/stage\.dataset\.visualDraftSnapshot='true'/);
+ const runner=await readFile(new URL('./public-technical-phrase-browser.mjs',import.meta.url),'utf8');assert.match(runner,/ordinary:!isSop,authenticatedSop:isSop/);assert.match(runner,/else if\(isFo17\)await verifyFo17Output\(output\);else if\(isBom\)await verifyBomOutput\(output\)/);
+});
