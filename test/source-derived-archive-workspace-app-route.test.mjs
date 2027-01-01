@@ -31,7 +31,7 @@ test('actual addOne exact portable workspace path selects current installed read
 test('early exact archive stamps the actual source-derived document glossary before portable save',async()=>{
  const app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8'),start=app.indexOf('const readingBody=projectEarlyTrailingUrlBody(raw.sha,prior.body)'),end=app.indexOf("j.reviewedPackCheck='draft-early';return j;",start);
  assert.ok(start>=0&&end>start);
- const route=app.slice(start,end);assert.match(route,/j\.profile=detectDocumentProfile\(prior\.body\.map\([\s\S]*?text/);assert.match(route,/j\.glossary=j\.imageGlossary=activeGlossary\(j\)/);
+ const route=app.slice(start,end);assert.match(route,/const profile=detectDocumentProfile\(prior\.body\.map\([\s\S]*?text/);assert.match(route,/j\.profile=profile/);assert.match(route,/j\.glossary=j\.imageGlossary=activeGlossary\(j\)/);
  const {detectDocumentProfile}=await import('../src/document-profile.mjs'),{automaticGlossaryForProfile}=await import('../src/automatic-workflow.mjs'),{defaultTerms}=await import('../src/glossary.mjs');
  for(const id of ['tel-oxs-appnote','asml-cornell-job-programming']){
   const p=packs.find(x=>x.id===id),prior=readEarlyBundledDraft({sha:p.rawSHA,bytes:p.rawBytes,recipe:p.recipe});

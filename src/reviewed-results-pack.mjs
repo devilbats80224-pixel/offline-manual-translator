@@ -762,6 +762,24 @@ export function readCurrentSourceDerivedArchiveWorkspace({prior,documentSHA,sect
   currentWorkspaceArchiveBindings.set(receipt,{prior,documentSHA,sections,body,images});return receipt;
  }catch{return null;}
 }
+// A complete exact portable workspace may use the already authenticated
+// canonical source archive before the eager PDF parser. The skeleton is
+// source metadata only; every stored body/image and current local scope
+// still has to match the independently issued current installed archive.
+// No native geometry, approval, paint, Save or Store token is returned.
+export async function readCompleteCurrentArchiveWorkspaceEarly({prior,sha,bytes,recipe,storedBody,storedImages,prepareScope,current}={}){
+ try{
+  if(typeof current!=='function'||current()!==true||typeof prepareScope!=='function'||!prior?.lazySource||prior.revision!==recipe||prior.completedFramePages?.length!==prior.body?.length)return null;
+  const source=await readBundledNativeSkeleton(prior.lazySource,{sha,bytes,recipe});
+  if(!source||source.sha!==sha||current()!==true)return null;
+  const scope=prepareScope(source.sections);
+  if(!scope||typeof scope.current!=='function'||scope.current()!==true||typeof scope.blocked!=='function')return null;
+  const receipt=readCurrentSourceDerivedArchiveWorkspace({prior,documentSHA:sha,sections:source.sections,storedBody,storedImages,overrides:scope.overrides,blocked:scope.blocked,current});
+  let live=true;const valid=()=>{try{return live=live&&current()===true&&scope.current()===true&&receipt?.current()===true&&scope.current()===true;}catch{return live=false;}};
+  if(!valid())return null;
+  return Object.freeze({body:receipt.body,images:receipt.images,current:valid,sourceOnly:true,paintAuthority:false,saveAuthority:false,automaticStore:false});
+ }catch{return null;}
+}
 // This is only stale OCR-reading readiness retirement. The exact issued
 // workspace, source sections, published body/image identities and independently
 // reviewed original graphical owner must all remain current; no pixels, native

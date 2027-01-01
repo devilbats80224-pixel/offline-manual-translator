@@ -113,7 +113,7 @@ import {revalidateReviewedPdfPage,captureReviewedMemorySource,reviewedMemoryOver
 import {readPublicReconstructedPrimaryGroups,readReviewedCompleteNativeGroup,readReviewedCompleteNativeSingleton,readReviewedCrossPageCurrent,publicReviewedCrossPageSourcePages,publicReviewedNativeGroupPages,publicReconstructedBodyPages,hasCurrentClosedNativeWholeRecipe} from './public-reconstructed-body-reading.mjs';
 import {preparePublicTechnicalPhrasePage,publicTechnicalPhraseReading,bindPublicSplitClipPrimaryReadings,commitPublicPrimaryBodyReadings,readPublicPrimaryBodyReading} from './public-technical-phrases.mjs';
 import {hasPublicTechnicalImagePage,exactPublicTechnicalImageClaim,recoverPublicTechnicalImageLabel,publicTechnicalImageTarget,revalidatePublicTechnicalImageSection,reconcilePublicTechnicalImageAfterFresh,holdPublicTechnicalImageSection} from './public-technical-image.mjs';
-import {applyReviewedResult,applyPartialReviewedResult,readBundledDraftResult,readEarlyBundledDraft,preloadCanonicalInstalledDraftFrames,retainedInstalledImageReading,retainedInstalledBodySource,readBundledFigureReadingDisposition,readVerifiedInstalledVisualArchive,readCurrentSourceDerivedArchiveRestorePage,readCurrentArchiveCoveredReadings,readCurrentSourceDerivedArchiveUnchangedRows,readCurrentSourceDerivedArchiveWorkspace,readCurrentPartialSourceDerivedArchiveWorkspace} from './reviewed-results-pack.mjs';
+import {applyReviewedResult,applyPartialReviewedResult,readBundledDraftResult,readEarlyBundledDraft,preloadCanonicalInstalledDraftFrames,retainedInstalledImageReading,retainedInstalledBodySource,readBundledFigureReadingDisposition,readVerifiedInstalledVisualArchive,readCurrentSourceDerivedArchiveRestorePage,readCurrentArchiveCoveredReadings,readCurrentSourceDerivedArchiveUnchangedRows,readCurrentSourceDerivedArchiveWorkspace,readCompleteCurrentArchiveWorkspaceEarly,readCurrentPartialSourceDerivedArchiveWorkspace} from './reviewed-results-pack.mjs';
 import {reviewedGraphicScope} from './source-graphic-inventory.mjs';
 import {reviewedFigurePlan,reviewedWordmarkPageMaySkipScan,exactReviewedRawPhotoProof,dedupeReviewedWordmarkPaint} from './reviewed-figure-scope.mjs';
 import {prepareReviewedPreviewAtlas,readSiteAtlas,validateAtlasImages,paintAtlasImages} from './reviewed-preview-atlas.mjs';
@@ -4568,7 +4568,8 @@ async function addOne(file,receipt=[],glossary='',imageSections=[],imageGlossary
   const report=(message,bad=false)=>{if(!resume?.quiet||current===j)status(message,bad);};
   report('讀取 '+file.name+'…');if(!resume&&loading&&!fullSopOffline)showQueue();
   try{
-    if(!resume&&!__LITE__&&!fullSopOffline&&!syntheticPublic&&automatic&&!nativeHostPreview&&file.name.toLowerCase().endsWith('.pdf')&&$('profile').value==='auto'&&$('terms').value===defaultTerms('auto')&&!corrections.length&&(!memoryOption.checkbox.checked||hasOnlyBundledVerifiedContextualMemory(automaticMemory))){
+    const workspaceRestore=workOptions.workspaceRestore===true&&!automatic&&receipt.length>0&&imageSections.length>0&&!repairs.length;
+    if(!resume&&!__LITE__&&!fullSopOffline&&!syntheticPublic&&(automatic||workspaceRestore)&&!nativeHostPreview&&file.name.toLowerCase().endsWith('.pdf')&&$('profile').value==='auto'&&$('terms').value===defaultTerms('auto')&&!corrections.length&&(!memoryOption.checkbox.checked||hasOnlyBundledVerifiedContextualMemory(automaticMemory))){
      const raw=await prepareDeferredPdfUpload(file);rawUpload=raw?.token??null;
      if(j.retainedPreviewPlan&&(raw?.sha!==j.retainedPreviewPlan.sha||raw.bytes!==j.retainedPreviewPlan.bytes))throw Error('原稿與指定續做頁的來源不符。');
      const recipe=document.querySelector('meta[name="paperflow-build"]')?.content;if(raw)await preloadCanonicalInstalledDraftFrames({sha:raw.sha,bytes:raw.bytes,recipe});const prior=raw&&readEarlyBundledDraft({sha:raw.sha,bytes:raw.bytes,recipe});
@@ -4577,9 +4578,29 @@ async function addOne(file,receipt=[],glossary='',imageSections=[],imageGlossary
       // classification input as the later native parser. Preserve its
       // actual glossary stamp in a portable snapshot even when no native
       // hydration was needed to preview or save the installed archive.
-      j.profile=detectDocumentProfile(prior.body.map(row=>({units:row.lines.map(text=>({text}))})));
-      j.glossary=j.imageGlossary=activeGlossary(j);
-      j.earlyDraft={prior,rawUpload,current,readingBody};j.ordinaryExactFigureReadiness=createOrdinaryExactPublicFigureReadiness({edition:raw.sha,prior,current});j.sections=readingBody;j.imageSections=prior.images;j.repairs=[];j.reviewedPackCheck='draft-early';return j;}
+      const profile=detectDocumentProfile(prior.body.map(row=>({units:row.lines.map(text=>({text}))})));
+      const workspaceArchive=workspaceRestore&&readingBody===prior.body?await readCompleteCurrentArchiveWorkspaceEarly({prior,sha:raw.sha,bytes:raw.bytes,recipe,storedBody:receipt,storedImages:imageSections,current,prepareScope:sections=>{
+       if(detectDocumentProfile(sections)!==profile)return null;
+       const stamp=automaticGlossaryForProfile(profile,$('terms').value);
+       if(glossary!==stamp||imageGlossary!==stamp)return null;
+       const sourceConsumables=deriveConsumableTerms(sections),catalog=publicCatalog.apply(sourceConsumables,sections,raw.sha),reviewed=reviewedCorpusTerms(sections,raw.sha);
+       const resolution=resolveScopedLexicalTerms({defaults:parseGlossary(defaultTerms(profile)),current:parseGlossary(stamp),catalogue:catalog,reviewed,reviewedAuthoritative:!!verifiedPublicSource(raw.sha)});
+       const termMap=resolution.terms,scoped=detectCorrectionScope(sections,profile),exactScope=fileCorrectionScope(profile,raw.sha),scope=profile==='fab'&&scoped?.includes(':')?scoped:exactScope;
+       const overrides=retainedDraftOverridePlan({edition:raw.sha,body:prior.body,images:prior.images,terms:termMap,corrections,scope,exactScope,memory:memoryOption.checkbox.checked?automaticMemory:[]});
+       const blocked=source=>Boolean(catalogConflict(source,catalog)||scopedLexicalConflict(source,resolution));
+       const catalogRevision=catalogStamp(catalog);
+       return {overrides,blocked,current:()=>current()&&catalogStamp(publicCatalog.apply(sourceConsumables,sections,raw.sha))===catalogRevision};
+      }}):null;
+      if(automatic||workspaceArchive?.current()){
+       const earlyCurrent=automatic?current:()=>current()&&workspaceArchive.current();
+       const figureReadiness=createOrdinaryExactPublicFigureReadiness({edition:raw.sha,prior,current:earlyCurrent});
+       if(automatic||!figureReadiness?.blocked(prior.images)){
+        j.profile=profile;
+        j.glossary=j.imageGlossary=activeGlossary(j);
+        j.earlyDraft={prior,rawUpload,current:earlyCurrent,readingBody,workspaceCurrent:workspaceArchive?.current};j.ordinaryExactFigureReadiness=figureReadiness;j.sections=readingBody;j.imageSections=prior.images;j.repairs=[];j.reviewedPackCheck='draft-early';return j;
+       }
+      }
+     }
     }
     if(!resume&&j.retainedPreviewPlan)throw Error('指定續做頁需有同版既有草稿；請使用一般翻譯流程。');
     if(historyStore)try{const h=await historyStore.snapshot();j.historyLegacyBlocked=h.legacyBlocked;j.historyGeneration=h.generation;}catch{}
@@ -7786,8 +7807,8 @@ $('workspace-open').onchange=async e=>{if(syntheticPublic)return;
     $('profile').value=lastPreset='auto';$('terms').value=normalizeAutomaticGlossary(state.preset,state.glossary);
     let primed=0,failed=0;
     for(const j of state.jobs){
-      const restored=await addOne(j.file,j.sections,j.glossary,j.imageSections,j.imageGlossary,j.repairs);
-      if(!restored?.doc||restored.error){failed++;continue;}
+      const restored=await addOne(j.file,j.sections,j.glossary,j.imageSections,j.imageGlossary,j.repairs,false,0,null,null,{workspaceRestore:true});
+      if(restored?.error||!restored?.doc&&!restored?.earlyDraft?.workspaceCurrent?.()){failed++;continue;}
       if(await saveRepeat(restored,{fromSnapshot:true}))primed++;
     }
     if(failed)status('有 '+failed+' 份工作快照未能讀回。已讀回 '+(state.jobs.length-failed)+' 份；請查看各文件的原始讀取結果。',true);
