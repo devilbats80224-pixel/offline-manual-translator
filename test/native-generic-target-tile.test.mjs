@@ -93,3 +93,9 @@ test('canonical generic target draw uses separate fresh explicit readback contex
  const changed=backing.slice();changed[3]=0;assert.equal(paintCanonicalReviewedGenericTarget({canvas:createCanvas(width,height),backing:changed,run,baseline,maxWidth}),null,'nonopaque independent backing refused');
  for(const c of [a,b,foreign])c.width=c.height=0;
 });
+
+test('actual generic ownership still authenticates measured font below the former fixed ratio, never invalid or foreign draw',async()=>{
+ const f=await makeInventedGenericTargetTileFixture({ratio:.55});try{
+  for(const p of f.pages){const t=readReviewedGenericNativeTargetTile(p.tileToken);assert.ok(t);const a=p.args;assert.equal(a.draw.size/a.draw.box.h,.55);assert.equal(await prepareReviewedGenericNativeTargetTile({...a,draw:{...a.draw,size:0}}),null);assert.equal(await prepareReviewedGenericNativeTargetTile({...a,draw:{...a.draw,s:'其他'}}),null);}
+ }finally{await f.close();}
+});
