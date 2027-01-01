@@ -151,3 +151,23 @@ test('current approved complete Rainbow introduction preserves the one whole nat
  assert.equal(old.sha,g.targetSHA);assert.equal(current.sha,'1dc13fb61dff2b7b3ecfad6ace47e2a0ef9a3fd5eb52293b6e552ff41177f44f');assert.equal(H(current.text),current.sha);assert.equal(current.historicalTargetSHA,old.sha);assert.match(current.text,/鋁矽合金/u);assert.equal(current.sourceGlossary.length,1);
  assert.equal(selectCurrentAcceptedWholeTarget({...p,nativeSHA:'a'.repeat(64)},g,source,old),null);assert.equal(selectCurrentAcceptedWholeTarget(p,g,source+'?',old),null);assert.equal(selectCurrentAcceptedWholeTarget(p,{...g,rows:g.rows.slice(0,1)},source,old),null);
 });
+
+test('native physical fixture independently binds the three superseded target pins to their exact accepted current source',async()=>{
+ const {reviewedSingletonPhysicalFixtures}=await import('./native-reviewed-singleton-physical-source-fixture.mjs');
+ const {selectCurrentAcceptedSingletonTarget,selectReviewedActiveTargetVariant}=await import('../src/public-reconstructed-body-reading.mjs');
+ const cases=[
+ ['foamtec-15',1,2,'65322a76df5004967a941bf5362f2444033fb3d657ad9bcf695321ec32108a3e','53b534d3b266f99de4485951401b7491b4b83e634a53836ed80e5801a623d6e9'],
+ ['foamtec-15',2,19,'86cfb2ded980afc5e8791a43de2703612706935d0741980b02b7ef4842578960','ddd8c5a009731a8a7a3c9e5f144d7ab4cb08ed6ff09eaec031e16ed21a85d107'],
+ ['tel-oxs-sop',1,2,'577d94a67555031872a6f513ca57f473c21d03f7cfc9bf464c573c91baf4490d','9b61c4c6b9903bfdf25f89f58f1aa17cf332aa033900bad2494332e9d27fe45a']
+ ];
+ for(const [id,page,index,sourceSHA,targetSHA] of cases){
+  const entry=retainedDrafts.find(x=>x.id===id),section=entry.nativeSkeleton[page-1],unit=section.units.find(u=>H(u.orig)===sourceSHA);assert.ok(unit);
+  const source=unit.orig,pins=[...pack.pages,...pack.sourceShapeVariants].filter(p=>p.edition===entry.rawSHA&&p.page===page),groups=pins.flatMap(p=>p.groups.filter(g=>g.singletonBeforeProvider&&g.sourceSHA===sourceSHA).map(g=>({p,g})));assert.ok(groups.length>0);
+  for(const {p,g} of groups){
+   const active=selectReviewedActiveTargetVariant(p,g,source),current=selectCurrentAcceptedSingletonTarget(p,g,source,active);
+   assert.equal(current.sha,targetSHA);assert.equal(H(current.text),targetSHA);assert.equal(current.historicalTargetSHA,g.targetSHA);
+   assert.equal(selectCurrentAcceptedSingletonTarget(p,g,source+' extra',active),null);
+  }
+  const physical=reviewedSingletonPhysicalFixtures.find(e=>e.id===id&&e.page===page&&e.index===index);assert.equal(physical.target,targetSHA.slice(0,8));assert.equal(physical.sourceSHA,sourceSHA);assert.equal(physical.currentTargetSHA,targetSHA);
+ }
+});

@@ -16,15 +16,16 @@ import {exactRectVectorSourceWitness,exactRectVectorSourcesEqual,rectVectorDisjo
 import {reviewedGenericNativeTileBounds} from '../src/native-generic-target-tile.mjs';
 import {prepareReviewedSingletonEffectiveStyle,reviewedSingletonEffectiveStyleCurrent} from '../src/native-reviewed-singleton-effective-style.mjs';
 const H=x=>createHash('sha256').update(x).digest('hex');
-const expected=[
- {id:'foamtec-15',page:1,index:2,target:'3b5f863f',operators:9,rawItems:7,protected:81,old:false},
+export const reviewedSingletonPhysicalFixtures=[
+ {id:'foamtec-15',page:1,index:2,target:'53b534d3',sourceSHA:'65322a76df5004967a941bf5362f2444033fb3d657ad9bcf695321ec32108a3e',currentTargetSHA:'53b534d3b266f99de4485951401b7491b4b83e634a53836ed80e5801a623d6e9',operators:9,rawItems:7,protected:81,old:false},
  {id:'foamtec-15',page:1,index:4,target:'69dfd724',operators:4,rawItems:4,protected:84,old:false},
- {id:'tel-oxs-sop',page:1,index:2,target:'0be3f5de',operators:7,rawItems:5,protected:40,old:false},
- {id:'foamtec-15',page:2,index:19,target:'6ed6e31a',operators:2,rawItems:2,protected:103,old:true},
+ {id:'tel-oxs-sop',page:1,index:2,target:'9b61c4c6',sourceSHA:'577d94a67555031872a6f513ca57f473c21d03f7cfc9bf464c573c91baf4490d',currentTargetSHA:'9b61c4c6b9903bfdf25f89f58f1aa17cf332aa033900bad2494332e9d27fe45a',operators:7,rawItems:5,protected:40,old:false},
+ {id:'foamtec-15',page:2,index:19,target:'ddd8c5a0',sourceSHA:'86cfb2ded980afc5e8791a43de2703612706935d0741980b02b7ef4842578960',currentTargetSHA:'ddd8c5a009731a8a7a3c9e5f144d7ab4cb08ed6ff09eaec031e16ed21a85d107',operators:2,rawItems:2,protected:103,old:true},
  // Real vector conflict and raster-bearing page remain held.
  {id:'tel-unity-drm',page:3,index:11,target:'e9db3b48',held:true},
  {id:'foamtec-03',page:2,index:6,target:'3fa96b75',held:true},
 ];
+const expected=reviewedSingletonPhysicalFixtures;
 export async function verifyReviewedSingletonPhysicalSourceFixture(root){
  root=await realpath(root);const manifestBytes=await readFile(join(root,'manifest.json'));assert.equal(H(manifestBytes),'18712042fed9d8f5d6cf903f365b2892f6be934f14910747b55de0e0e0e498a5');const manifest=JSON.parse(manifestBytes).rows;
  const open=data=>getDocument({data,disableFontFace:true,useSystemFonts:false,isEvalSupported:false,fontExtraProperties:true,verbosity:VerbosityLevel.ERRORS});
@@ -74,11 +75,11 @@ export async function verifyReviewedSingletonPhysicalSourceFixture(root){
      const oldSections=sections.slice();oldSections[e.page-1]=legacy.legacy;
      const oldToken=await preparePublicReconstructedBodyReading({source,edition:sourceSha,pageCount:pdf.numPages,raw,section:legacy.legacy,sections:oldSections}),oldDoc={fileDigest:sourceSha,sections:oldSections,renderComparison:true,nativeSourceItemAt:bindNativeItemOwnershipDocument(oldSections,sourceSha),publicReconstructedBodyReadingAt:p=>p===e.page?readPublicReconstructedBodyReading(oldToken):null};
      const oldGroup=reviewedNativeSingletonGroupsForPage(oldDoc,e.page-1,{profile:pin.profile,scope:pin.scope}).find(g=>g.members[0].ordinal===e.index);assert.ok(oldGroup);
-     const oldTarget=readPublicReconstructedBodyReading(oldToken).readings.find(r=>r.reviewedCompleteNativeGroup&&r.source===oldGroup.source).target;assert.equal(H(oldTarget).slice(0,8),e.target);
+     const oldTarget=readPublicReconstructedBodyReading(oldToken).readings.find(r=>r.reviewedCompleteNativeGroup&&r.source===oldGroup.source).target;assert.equal(H(oldTarget).slice(0,8),e.target);if(e.currentTargetSHA){assert.equal(H(oldGroup.source),e.sourceSHA);assert.equal(H(oldTarget),e.currentTargetSHA);}
      assert.equal(await prepareNativeParagraphPhysicalSource({source,sourceSha,doc:oldDoc,group:oldGroup,open,OPS}),null);assert.ok(legacy.current());held++;continue;
     }
     assert.ok(group,'actual reviewed singleton source '+id+':'+e.page+':'+e.index+' is missing');
-    const target=readPublicReconstructedBodyReading(token).readings.find(r=>r.reviewedCompleteNativeGroup&&r.source===group.source).target;assert.equal(H(target).slice(0,8),e.target);
+    const target=readPublicReconstructedBodyReading(token).readings.find(r=>r.reviewedCompleteNativeGroup&&r.source===group.source).target;assert.equal(H(target).slice(0,8),e.target);if(e.currentTargetSHA){assert.equal(H(group.source),e.sourceSHA);assert.equal(H(target),e.currentTargetSHA);}
     const args={source,sourceSha,doc,group,open,OPS},plan=await prepareNativeParagraphPhysicalSource(args);
     if(e.held){assert.equal(plan,null);held++;continue;}
     const targets=section.units[e.index].boxes.map(b=>({scope:[b.x,b.y-b.h*.22,b.x+b.w,b.y+b.h*.88],original:b.text})),omissionArgs={source,sourceSha,open,OPS,pageNumber:e.page,targets,displayRotation:0};
