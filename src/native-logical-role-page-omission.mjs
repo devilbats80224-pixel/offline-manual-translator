@@ -11,7 +11,7 @@ import {reviewedFixedBytes,copyReviewedFixedBytes,equalReviewedFixedBytes} from 
 import {PDFDocument,PDFName,PDFArray,PDFRef,PDFRawStream} from 'pdf-lib';
 import {readNativeReviewedDamagedPhysicalSource,readNativeReviewedDamagedOriginalInspection,reviewedDamagedSourceSharesCurrent} from './native-reviewed-damaged-physical-source.mjs';
 import {reviewedLogicalRolePins,reviewedLogicalRoleTargets} from './logical-role-source-pins.mjs';
-import {extractNativePdfPageText} from './native-page-text.mjs';
+import {extractNativePdfPageText,readNativeSeedLegacyOwnerMap} from './native-page-text.mjs';
 import {sourceInkFont} from './native-artwork-source.mjs';
 import {readRetainedNativeUltraSolvBom} from './supply-labels.mjs';
 import {nativeItemOwnershipForPage,nativeOwnedLineIndicesForPage} from './native-item-ownership.mjs';
@@ -155,8 +155,21 @@ async function inspect(open,OPS,source,pageNumber,withSource=false,rawSeal=false
    const lineMembership=pin.privateTarget?nativeOwnedLineIndicesForPage(section,pin.ordinal,raw):null;
    targets.push({ordinal:pin.ordinal,operatorIndices:pin.operators,rawIndices:owner.indices,target,targetSHA:pin.targetSHA,...(pin.privateTarget?{originalSourceSHA:m.originalSourceSHA,logicalSource:proof.source,logicalSourceSHA:m.logicalSourceSHA}:{}),protectedSource:geometry.protectedSource,...(geometry.background?{background:geometry.background}:{}),lines:unit.boxes.map((b,i)=>({original:b.text,scope:geometry.scopes[i],placement:{x:b.x,y:b.y,size:b.h},...(pin.privateTarget?{exactOwnedShow:lineMembership&&ownedTranscript?.line(lineMembership[i],b.text),ownedShowDiagnostics:ownedTranscript?.diagnostics??null}: {})}))});
   }
-  const pageSha=sha(JSON.stringify(section.units.map(u=>[u.text,u.boxes.map(b=>[b.x,b.y,b.w,b.h].map(n=>Math.round(n*1000))),u.boxes.map(b=>b.noOverlay===true)])));
-  if(pins.some(p=>p.pageSHA!==pageSha))return null;
+  const pageDigest=s=>sha(JSON.stringify(s.units.map(u=>[u.text,u.boxes.map(b=>[b.x,b.y,b.w,b.h].map(n=>Math.round(n*1000))),u.boxes.map(b=>b.noOverlay===true)])));
+  const pageSha=pageDigest(section);
+  if(pins.some(p=>p.pageSHA!==pageSha)){
+   // A public historical source-only pin may predate an unrelated,
+   // parser-authenticated native grouping improvement. The current rows
+   // already proved exact source, geometry, raw indices and operators above;
+   // require the whole historical page digest and the parser's exact
+   // unchanged-owner mapping into these same selected current ordinals.
+   // Private reviewed intent must still bind the actual current page.
+   if(privateTargets)return null;
+   const historical=readNativeSeedLegacyOwnerMap(section);
+   if(!historical?.current())return null;
+   const historicalPageSha=pageDigest(historical.legacy);
+   if(pins.some(p=>p.pageSHA!==historicalPageSha||!same(historical.map([p.ordinal]),[p.ordinal]))||!historical.current())return null;
+  }
   return {transcript,items,view:page.view,rotation:page.rotate,pages:pdf.numPages,targets,...(sealRaw?{rawOperatorList}:{})};
  }catch{return null;}finally{await task?.destroy().catch(()=>{});}
 }

@@ -1,5 +1,5 @@
-import {mayHaveFo10TiledCover,projectFo10TiledCover} from './fo10-tiled-cover-source.mjs';
-import {mayHaveAuthoredLayoutMarkers,projectAuthoredLayoutMarkers} from './native-authored-layout-marker.mjs';
+import {mayHaveFo10TiledCover,projectFo10TiledCover,verifyFo10TiledCover} from './fo10-tiled-cover-source.mjs';
+import {mayHaveAuthoredLayoutMarkers,projectAuthoredLayoutMarkers,verifyAuthoredLayoutMarkerProjection} from './native-authored-layout-marker.mjs';
 import {nativeAuthoredOutlinePrefixes,isNativeOutlineMeasuredContinuation} from './native-outline-prefix.mjs';
 import {nativeLineSourceProjection,recordNativeItemOwnership,nativeItemOwnershipForPage,nativeOwnedLineIndicesForPage,captureNativeRawGraphLease} from './native-item-ownership.mjs';
 import {nativeTemperatureRangeSource} from './native-temperature-range-source.mjs';
@@ -36,7 +36,7 @@ export async function extractNativePdfPageText({pg,raw,view,p,OPS}={}){
       // verifying a prior exact native catalogue can request it. Both
       // projections use the same initially read PDF.js raw items/operators.
       const outlinePrefixes=rotatedPage?new Map():nativeAuthoredOutlinePrefixes(raw.items);
-      let authoredExpanded=false,sopHeadingSplit=false,clockExpanded=false,outlineExpanded=false;
+      let authoredExpanded=false,sopHeadingSplit=false,clockExpanded=false,outlineExpanded=false,markerProjected=false,tiledCoverProjected=false;
       function project(selectedRows,selectedRunIn,authored=true,splitSopHeading=true,includeClock=true,includeOutline=true){
       const units=[],lineBindings=new Map(),rangeLines=new Set(),clockLines=new Set(),outlineLines=new Set();
       const rawIndices=new Map();
@@ -117,7 +117,15 @@ export async function extractNativePdfPageText({pg,raw,view,p,OPS}={}){
       const section={label:'PDF 第 '+p+' 頁',p,view,units:paragraph};
       recordNativeRaisedDegreeGroups(raw,section);
       if(selectedRunIn.length)recordNativeRunInCelsiusSourceGroups(raw,section,selectedRunIn);
-      if(authored&&operatorList){projectAuthoredLayoutMarkers(raw,section,operatorList,OPS);projectFo10TiledCover(raw,section,operatorList,OPS);}
+      if(authored&&operatorList){
+        // The exact operator-backed authored projection changes the current
+        // source graph, just like a recovered paragraph. Preserve the lazy
+        // parser-authenticated historical graph for old source catalogue
+        // verification; it never grants current paint or target authority.
+        markerProjected=projectAuthoredLayoutMarkers(raw,section,operatorList,OPS);
+        tiledCoverProjected=projectFo10TiledCover(raw,section,operatorList,OPS);
+        if(markerProjected||tiledCoverProjected)authoredExpanded=true;
+      }
       recordNativeItemOwnership(raw,section,lineBindings);
       if(authored&&expandedOwners.size){
         const owners=new Map();
@@ -133,7 +141,11 @@ export async function extractNativePdfPageText({pg,raw,view,p,OPS}={}){
       if(outlineExpanded)outlinePreviousProjection.set(section,{raw,section,recovery,authored:true,build:()=>project(provedRows,admittedRunIn,true,true,true,false),legacy:null,seedRawCurrent:captureNativeRawGraphLease(raw)});
       if(clockExpanded)clockPreviousProjection.set(section,{raw,section,recovery,authored:true,build:()=>project(provedRows,admittedRunIn,true,true,false),legacy:null,seedRawCurrent:captureNativeRawGraphLease(raw)});
       if(sopHeadingSplit)sopHeadingPreviousProjection.set(section,{raw,section,recovery,authored:true,build:()=>project(provedRows,admittedRunIn,true,false),legacy:null,seedRawCurrent:captureNativeRawGraphLease(raw)});
-      if(authoredExpanded||admittedRunIn.length&&recovery.length)legacyProjection.set(section,{raw,section,recovery,authored:authoredExpanded,build:()=>project(legacyRows,[],false),legacy:null,seedRawCurrent:captureNativeRawGraphLease(raw),seedMap:undefined});
+      if(authoredExpanded||admittedRunIn.length&&recovery.length){
+        const rawCurrent=captureNativeRawGraphLease(raw);
+        const seedRawCurrent=()=>rawCurrent()&&(!markerProjected||verifyAuthoredLayoutMarkerProjection(raw,section))&&(!tiledCoverProjected||verifyFo10TiledCover(raw,section));
+        legacyProjection.set(section,{raw,section,recovery,authored:authoredExpanded,build:()=>project(legacyRows,[],false),legacy:null,seedRawCurrent,seedMap:undefined});
+      }
       return {section,operatorList};
 }
 

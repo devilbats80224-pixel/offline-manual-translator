@@ -13,7 +13,7 @@ import {exactNonpaintingPageClips,reviewedLogicalRoleGeometryCensus} from '../sr
 import {readNativePageResourceWitness,sameAtomicPrimaryNonselectedPages} from '../src/pdf-native-resource-witness.mjs';
 import {readPreservedRasterResourceClosure} from '../src/pdf-preserved-raster-resource-closure.mjs';
 import {getDocument,OPS,VerbosityLevel} from 'pdfjs-dist/legacy/build/pdf.mjs';
-import {extractNativePdfPageText} from '../src/native-page-text.mjs';
+import {extractNativePdfPageText,readNativeSeedLegacyOwnerMap} from '../src/native-page-text.mjs';
 import {captureSplitClipNativePage,bindSplitClipNativePage,prepareSplitClipNativeInputs,readSplitClipNativeInput} from '../src/native-split-clip-runtime.mjs';
 import {reviewedLogicalRolePin,reviewedLogicalRoleProjection} from '../src/logical-role-source.mjs';
 import {reviewedMemoryOverridePresent} from '../src/reviewed-memory-revalidation.mjs';
@@ -33,7 +33,7 @@ function cloneContentReference(pdf,page){
 export async function verifyNativeLogicalRoleSourceFixture(root,{physicalCandidate}={}){
  assert.equal(H(await readFile(path.join(root,'manifest.json'))),'18712042fed9d8f5d6cf903f365b2892f6be934f14910747b55de0e0e0e498a5');
  assert.equal(reviewedLogicalRolePins.length,28);
- let count=0,atomic=0,negatives=0,geometryRows=0,geometryClear=0,geometryHeld=0,geometryNegative=0,resourceOrdinary=0,resourcePreserved=0,resourceExact=0,preservationPages=0,preservationRows=0,preservationOldHeld=0,preservationNegatives=0,omissionPages=0,omissionRows=0,omissionOldHeld=0,omissionNegatives=0;const targets=new Set();
+ let count=0,atomic=0,negatives=0,geometryRows=0,geometryClear=0,geometryHeld=0,geometryNegative=0,resourceOrdinary=0,resourcePreserved=0,resourceExact=0,preservationPages=0,preservationRows=0,preservationOldHeld=0,preservationNegatives=0,omissionPages=0,omissionRows=0,omissionOldHeld=0,omissionNegatives=0,historicalOmissionPages=0;const targets=new Set();
  for(const [id,edition] of [['foamtec-14','6b257c08507a149d252142216543f372a3c835b7af2f9fb9fba6625834a596e7'],['tel-oxs-appnote','74e5101041acbe79c79ffbb571f20b04756fec4f42e5b6223520d47c49321e03']]){
   const bytes=await readFile(path.join(root,'fixtures',id+'.pdf'));assert.equal(H(bytes),edition);
   const base={useSystemFonts:false,isEvalSupported:false,verbosity:VerbosityLevel.ERRORS},task=getDocument({...base,data:new Uint8Array(bytes)}),sections=[],candidates=new Map(),pins=reviewedLogicalRolePins.filter(p=>p.edition===edition);
@@ -61,6 +61,12 @@ export async function verifyNativeLogicalRoleSourceFixture(root,{physicalCandida
         }
        }
        if(clearOnPage){
+        const digest=s=>H(JSON.stringify(s.units.map(u=>[u.text,u.boxes.map(b=>[b.x,b.y,b.w,b.h].map(n=>Math.round(n*1000))),u.boxes.map(b=>b.noOverlay===true)]))),selected=single.filter(pin=>clearOrdinals.includes(pin.ordinal));
+        if(selected.some(pin=>pin.pageSHA!==digest(section))){
+         const old=readNativeSeedLegacyOwnerMap(section);assert.ok(old?.current(),'historical source-only omission requires parser-authenticated owner graph');
+         for(const pin of selected){assert.equal(digest(old.legacy),pin.pageSHA);assert.deepEqual(old.map([pin.ordinal]),[pin.ordinal]);}
+         historicalOmissionPages++;
+        }
         // Existing full-file omission limit must still refuse the original.
         // New source-only lane uses bounded selected-page streams, not a
         // full-file worker waiver. Both probe and omission require resource
@@ -165,9 +171,10 @@ export async function verifyNativeLogicalRoleSourceFixture(root,{physicalCandida
    }
   }finally{await task.destroy();}
  }
+ assert.ok(historicalOmissionPages>=1);
  assert.equal(count,28);assert.equal(atomic,8);assert.equal(targets.size,10);
  assert.deepEqual({geometryRows,geometryClear,geometryHeld,geometryNegative,resourceOrdinary,resourcePreserved,resourceExact},{geometryRows:20,geometryClear:13,geometryHeld:7,geometryNegative:5,resourceOrdinary:0,resourcePreserved:0,resourceExact:1});
  assert.deepEqual({preservationPages,preservationRows,preservationOldHeld,preservationNegatives},{preservationPages:9,preservationRows:13,preservationOldHeld:9,preservationNegatives:8});
  assert.deepEqual({omissionPages,omissionRows,omissionOldHeld,omissionNegatives},{omissionPages:9,omissionRows:13,omissionOldHeld:9,omissionNegatives:6});
- return {count,atomic,uniqueTargets:targets.size,negatives,geometryRows,geometryClear,geometryHeld,geometryNegative,resourceOrdinary,resourcePreserved,resourceExact,preservationPages,preservationRows,preservationOldHeld,preservationNegatives,omissionPages,omissionRows,omissionOldHeld,omissionNegatives,sourceOnly:true,paintAuthority:false,automaticStore:false};
+ return {count,atomic,uniqueTargets:targets.size,negatives,geometryRows,geometryClear,geometryHeld,geometryNegative,resourceOrdinary,resourcePreserved,resourceExact,preservationPages,preservationRows,preservationOldHeld,preservationNegatives,omissionPages,omissionRows,omissionOldHeld,omissionNegatives,historicalOmissionPages,sourceOnly:true,paintAuthority:false,automaticStore:false};
 }
