@@ -1,3 +1,5 @@
+import {canonicalMiraWipeReading} from './approved-domain-relations.mjs';
+import {acceptsApprovedBrandText} from './approved-consumable-brands.mjs';
 import {publisherEquipmentUiChamberLabels} from './publisher-equipment-ui-relations.mjs';
 import {repairPrintedAbrasiveGrades,normalizeEmbeddedDiamondGrade} from './printed-abrasive-grade.mjs';
 import {projectReviewedSupplierMaintenanceRole} from './reviewed-supplier-maintenance-roles.mjs';
@@ -356,6 +358,12 @@ export function projectRequiredTerminology(source,target,terms=null,readingOptio
  // isolated letter itself a valid translated role.
  if(typeof source==='string'&&/^[A-Z][.]$/u.test(source)&&target===source[0]+'。'&&!(terms?.userKeys instanceof Set&&terms.userKeys.has(source.toLowerCase())))return source;
  if(typeof source==='string'&&/^WASTE ACCUMULATED$/iu.test(source.trim())&&target==='廢棄物已濫用'&&!(terms?.userKeys instanceof Set&&[...terms.userKeys].some(k=>typeof k==='string'&&/\b(?:waste|accumulated)\b/iu.test(k))))return '累積的廢棄物';
+ // User-approved cloth identity applies to exact branded source only.
+ // Held/archived readings also require this lexical projection, so an old
+ // visual frame cannot silently keep a superseded equipment material name.
+ const miraOverride=[terms?.userKeys,terms?.conflicts].some(set=>set instanceof Set&&[...set].some(k=>typeof k==='string'&&/\b(?:mirawipes?|wipers?|cloths?)\b/iu.test(k)));
+ const mira=miraOverride?target:canonicalMiraWipeReading(source,target);
+ if(mira!==target&&acceptsApprovedBrandText(source,mira)&&printedNumericInvariant(source,mira).exact&&exactBrandOrder(source,mira)&&conditionScreen(source,mira)&&!translationIssues(source,mira,true).some(x=>!translationIssues(source,target,true).includes(x)))target=mira;
  const corrected=projectCurrentExactRetainedOperationalCorrection(source,target,terms);
  let fixed=corrected;const grade=repairPrintedAbrasiveGrades(source,corrected);
  if(grade!==corrected){const before=printedNumericInvariant(source,corrected),after=printedNumericInvariant(source,grade);if(after.abrasiveGradesMatch&&['identifiersMatch','valuesMatch','operatorsMatch','measurementsMatch','unitPairsMatch'].every(k=>!before[k]||after[k])&&!translationIssues(source,grade,true).some(x=>!translationIssues(source,corrected,true).includes(x)))fixed=grade;}

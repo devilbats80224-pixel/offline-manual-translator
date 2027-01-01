@@ -1,3 +1,7 @@
+import {canonicalMiraWipeReading} from './approved-domain-relations.mjs';
+import {readAcceptedPageAssociation,readPositiveApprovedSense} from './reviewed-accepted-page-associations.mjs';
+import {conditionScreen,exactBrandOrder} from './whole-source-operational-screen.mjs';
+import {acceptsApprovedBrandText} from './approved-consumable-brands.mjs';
 // A reviewed document-local TM record remains a reading candidate, not
 // permanent authority over a newer exact independently verified relation.
 // Recheck stale printed-identity readings, never repair with inference.
@@ -18,9 +22,10 @@ const hold=(source,prior)=>Object.freeze({prior,draft:Object.freeze({text:prior,
 // than the original archived TM bytes. Only the newly typed complete
 // material-role defect admits the same independently re-proved action.
 export function reviewedMemoryShouldRefresh(action,source,saved){
- return !!action&&typeof saved==='string'&&(saved===action.prior||translationIssues(source,saved,true).includes('mirawipe-material-role'));
+ return !!action&&typeof saved==='string'&&(saved===action.prior||staleMira(source,saved)||translationIssues(source,saved,true).includes('mirawipe-material-role'));
 }
-const staleRole=(source,target)=>translationIssues(source,target,true).some(issue=>issue==='changed-trademark'||issue==='mirawipe-material-role');
+const staleMira=(source,target)=>typeof target==='string'&&canonicalMiraWipeReading(source,target)!==target;
+const staleRole=(source,target)=>staleMira(source,target)||translationIssues(source,target,true).some(issue=>issue==='changed-trademark'||issue==='mirawipe-material-role');
 const clean=(s,r)=>r?.verifiedProcedure===true&&!r.review&&!r.issue&&!r.untranslated&&!r.pageBoundRecovery&&
  typeof r.text==='string'&&/\p{Script=Han}/u.test(r.text)&&admitsDomainSentence(s,r.text)&&
  printedNumericInvariant(s,r.text).exact&&!translationIssues(s,r.text,true).length;
@@ -61,6 +66,22 @@ export function captureReviewedMemorySource({doc,section,terms,profile,current,r
 export async function revalidatePrintedIdentityCandidate({source,prior,terms,profile,context,current}={}){
  if(typeof source!=='string'||typeof prior!=='string'||!staleRole(source,prior))return null;
  if(typeof current!=='function'||!current())throw Error('Reviewed source context changed');
+ // An older exact reviewed reading may have used the generic cloth
+ // designation. The current exact approved source-origin pair is stronger
+ // than that stale candidate, but not a verified procedure or paint grant.
+ if(staleMira(source,prior)){
+  const override=[terms?.userKeys,terms?.conflicts].some(set=>set instanceof Set&&[...set].some(k=>typeof k==='string'&&/\b(?:mirawipes?|wipers?|cloths?)\b/iu.test(k)));
+  const edition=context?.documentDigest,page=context?.sourcePage,ordinal=context?.sourceOrdinal;
+  if(override)return hold(source,prior);
+  if((profile==='fab'||profile==='litho')&&Number.isSafeInteger(ordinal)&&context?.nativePageLines?.[ordinal]===source&&context.nativePageLines.filter(s=>s===source).length===1){
+   const r=readAcceptedPageAssociation({edition,page,kind:'body',source}),positive=r&&readPositiveApprovedSense(source,{edition,page,kind:'body'}),t=r?.translation;
+   if(r&&positive?.scope==='exact-source-origin'&&positive.targetSHA===r.targetSHA&&canonicalMiraWipeReading(source,t)===t&&acceptsApprovedBrandText(source,t)&&printedNumericInvariant(source,t).exact&&conditionScreen(source,t)&&exactBrandOrder(source,t)&&admitsDomainSentence(source,t)&&!translationIssues(source,t,true).length&&current())
+    return Object.freeze({prior,draft:Object.freeze({text:t,caution:preserveInstruction(source),review:false,verifiedProcedure:false,sourceOnlyCandidate:true,pageBoundRecovery:true,reviewedMemoryRefresh:true})});
+  }
+  // An unrelated source has no exact pair authority. Keep the preexisting
+  // deterministic current procedure reproof, never use the model.
+
+ }
  const prove=async map=>{let invoked=false;try{
   const r=await renderText(source,map,()=>{invoked=true;throw Error('Reviewed memory cannot invoke inference');},context);
   return !invoked&&clean(source,r)?r:null;

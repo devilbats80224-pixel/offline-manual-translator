@@ -1,0 +1,21 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+import {readAcceptedPageAssociation} from '../src/reviewed-accepted-page-associations.mjs';
+import {projectRequiredTerminology} from '../src/required-chamber-terminology.mjs';
+import {revalidatePrintedIdentityCandidate,reviewedMemoryShouldRefresh} from '../src/reviewed-memory-revalidation.mjs';
+import {parseGlossary} from '../src/core.mjs';import {defaultTerms} from '../src/glossary.mjs';
+const source='With DI water saturated MiraWIPE® proceed to wipe down the entire DPS® Chamber, that includes all areas throughout the chamber walls and all areas outside of the DPS® Chamber, including top and bottom of DPS® Chamber (See Fig 18 & 19)';
+const prior='用浸透去離子水的 MiraWIPE® 擦拭布把整個 DPS® 腔體擦過一遍，包含全部內壁，以及腔體外側、頂部和底部（見圖 18、19）。';
+const edition='4431086f75505db82509604209c2d959cff6cc6fc897aa3b67170e91cb85fc61',context={documentDigest:edition,sourcePage:6,sourceOrdinal:0,nativePageLines:[source],maintenanceContext:true,documentMaintenanceContext:true};
+test('actual source-specific current approved MiraWIPE role supersedes stale archived cloth word without inference or paint',async()=>{
+ const terms=parseGlossary(defaultTerms('fab')),approved=readAcceptedPageAssociation({edition,page:6,kind:'body',source});
+ assert.equal(approved.targetSHA,'ac8682c757d4dd14ca1df92329ff5e9f1b238085be3de0537817582ca5aa2935');
+ assert.equal(projectRequiredTerminology(source,prior,terms),prior,'old reading also lost repeated DPS®; a lexical projection alone is not whole-source approval');
+ assert.equal(projectRequiredTerminology('Use MiraWIPE® to wipe the chamber.','使用 MiraWIPE® 擦拭布擦拭腔室。',terms),'使用 MiraWIPE® 高纖無塵布擦拭腔室。');
+ const r=await revalidatePrintedIdentityCandidate({source,prior,terms,profile:'fab',context,current:()=>true});
+ assert.equal(r?.draft.text,approved.translation);assert.equal(r.draft.review,false);assert.equal(r.draft.sourceOnlyCandidate,true);
+ assert.equal(r.draft.verifiedProcedure,false);assert.equal(reviewedMemoryShouldRefresh(r,source,prior),true);
+ const manual=new Map(terms);manual.userKeys=new Set(['mirawipe']);assert.equal(projectRequiredTerminology(source,prior,manual),prior);
+ const foreign=await revalidatePrintedIdentityCandidate({source,prior,terms,profile:'fab',context:{...context,documentDigest:'0'.repeat(64)},current:()=>true});assert.notEqual(foreign?.draft.text,approved.translation);
+ const overridden=await revalidatePrintedIdentityCandidate({source,prior,terms:manual,profile:'fab',context,current:()=>true});assert.notEqual(overridden?.draft.text,approved.translation);
+ assert.equal(projectRequiredTerminology('Wipe with a standard cloth.','使用擦拭布。',terms),'使用擦拭布。');
+});
