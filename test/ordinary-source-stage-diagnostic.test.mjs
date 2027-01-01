@@ -20,3 +20,9 @@ test('opted-in live ordinary target emits immediate closed stages even before a 
   Object.defineProperty(globalThis,flag,{get(){throw Error('must not invoke flag getter')},configurable:true});seen.length=0;assert.ok(reflowOrdinaryLocalTarget(args));assert.deepEqual(seen,[]);
  }finally{console.info=info;if(orig)Object.defineProperty(globalThis,flag,orig);else delete globalThis[flag];}
 });
+
+test('opt-in live ordinary diagnostic recognizes only the exact emitted local target refusal stages',async()=>{
+ const {ordinarySourceStage}=await import('../src/ordinary-source-stage-diagnostic.mjs'),flag='__paperflowSourceStageDiagnostics',orig=Object.getOwnPropertyDescriptor(globalThis,flag),info=console.info,seen=[],reasons=['input','backdrop','source-vacancy','canvas','plan','ink-role','empty-run','alpha-outside','exception'];
+ try{Object.defineProperty(globalThis,flag,{value:true,configurable:true});console.info=(...a)=>seen.push(a);for(const reason of reasons)ordinarySourceStage('local-multiline-target-fit-'+reason+'-held');ordinarySourceStage('local-multiline-target-fit-private-held');assert.deepEqual(seen,reasons.map(r=>['paperflow-source-stage','local-multiline-target-fit-'+r+'-held']));}
+ finally{console.info=info;if(orig)Object.defineProperty(globalThis,flag,orig);else delete globalThis[flag];}
+});

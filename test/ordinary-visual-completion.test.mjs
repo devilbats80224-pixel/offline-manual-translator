@@ -312,3 +312,15 @@ test('real compact resolved BODY source from current Chamber and Buffer captures
   assert.equal(applyOrdinaryRequiredBodyRepairs({body,section,terms,current:()=>true}).length,0);
  }
 });
+
+test('persisted ordinary visual evidence retains the exact closed local target refusal subtype even after later owner noise',async()=>{
+ const {ordinaryVisualStageEvidence,appendOrdinaryVisualStageEvidence}=await import('../src/ordinary-visual-completion.mjs');
+ const reasons=['input','backdrop','source-vacancy','canvas','plan','ink-role','empty-run','alpha-outside','exception'],stages=[];
+ for(let i=0;i<48;i++)appendOrdinaryVisualStageEvidence(stages,ordinaryVisualStageEvidence({stage:'ordinary-owner-1-attempted'},i));
+ for(const [i,reason]of reasons.entries()){const stage='local-multiline-target-fit-'+reason+'-held',entry=ordinaryVisualStageEvidence({stage,source:'private text',geometry:[1,2,3,4]},50+i);assert.deepEqual(entry,{stage,elapsedMs:50+i});appendOrdinaryVisualStageEvidence(stages,entry);appendOrdinaryVisualStageEvidence(stages,{stage,elapsedMs:100+i});}
+ for(let i=0;i<100;i++)appendOrdinaryVisualStageEvidence(stages,ordinaryVisualStageEvidence({stage:'ordinary-owner-2-attempted'},200+i));
+ assert.deepEqual(stages.filter(e=>e.stage.startsWith('local-multiline-target-fit-')),reasons.map((r,i)=>({stage:'local-multiline-target-fit-'+r+'-held',elapsedMs:50+i})));
+ assert.equal(ordinaryVisualStageEvidence({stage:'local-multiline-target-fit-private-held'},10),null);
+ assert.equal(ordinaryVisualStageEvidence({stage:'local-multiline-target-fit-plan-held private'},10),null);
+ assert.doesNotMatch(JSON.stringify(stages),/private|geometry/);
+});
