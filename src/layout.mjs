@@ -36,7 +36,7 @@ import {renderOrdinaryDisjointOwnerPage,renderOrdinaryOwnedWhiteLabelPreview,com
 import {beginAdaptiveRecordedRender,finishAdaptiveRecordedOriginalFrame} from './native-recovered-display-binding.mjs';
 import {copyReviewedFixedBytes,equalReviewedFixedBytes,reviewedFixedByteLength} from './native-reviewed-fixed-bytes.mjs';
 import {captureNativeVectorPriorOwner,createNativeGraphicOwnerReuse,bindNativeGraphicDisplayFrame} from './native-vector-optical-protection.mjs';
-import {borrowAdaptivePreviewSource,createAdaptivePreviewSourceSession,readAdaptivePreviewSessionSource,closeAdaptivePreviewSourceSession,readAdaptiveUploadSourcePage,retainedAdaptiveUploadPage,readRetainedAdaptiveUploadPageScene,canShareAdaptiveUploadSource} from './adaptive-preview-source-session.mjs';
+import {borrowAdaptivePreviewSource,createAdaptivePreviewSourceSession,readAdaptivePreviewSessionSource,closeAdaptivePreviewSourceSession,readAdaptiveUploadSourcePage,retainedAdaptiveUploadPage,readRetainedAdaptiveUploadPageScene,readRetainedAdaptiveUploadPageRaw,canShareAdaptiveUploadSource} from './adaptive-preview-source-session.mjs';
 import {prepareOrdinaryPrimaryAdaptiveSource,ordinaryAdaptivePrimarySourceCurrent,prepareReviewedNativeParagraphAdaptiveSource,prepareReviewedCompletePairAdaptiveSource,prepareOrdinaryDraftNativeParagraphAdaptiveSource,prepareRecoveredRunInAdaptiveSource} from './native-ordinary-primary-adaptive-source.mjs';
 import {prepareAdaptiveParagraphPreviewCandidate,verifyAdaptiveParagraphHostPreview,mergeAdaptiveParagraphHostPreview,carryAdaptiveBodyPreviewOwner,readAdaptiveParagraphPreviewReceipt,bindAdaptivePlacementObservation,bindAdaptiveGroupPlacementObservation} from './pdf-adaptive-paragraph-carrier.mjs';
 import {retainedDamagedPreviewEligible,readReviewedDamagedPreviewSubset,createReviewedDamagedHostCollection,renderReviewedDamagedHostPreview,mergeReviewedDamagedHostPreview,readReusableReviewedDamagedBodyPreview,collectReviewedPreviewHardFootprints,saveReviewedDamagedHost} from './native-reviewed-damaged-host.mjs';
@@ -2602,7 +2602,8 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
         }
         const reusableOrdinaryScene=direct&&!explicitSave&&artworkControl.nativeOrdinaryVisualDraftOverlay===true&&!genericPageToken&&!scoped.length&&!displayRows.length&&sourcePlaneInputCurrent();
         const retainedPageScene=reusableOrdinaryScene?readRetainedAdaptiveUploadPageScene({directLease:directOriginalLease,source:uploadBytes,edition:inventoryEdition,page:originalPage,section:s}):null;
-        ordinaryRetainedSceneCurrent=retainedPageScene?.current??null;
+        const retainedRawScene=!retainedPageScene&&reusableOrdinaryScene?readRetainedAdaptiveUploadPageRaw({directLease:directOriginalLease,source:uploadBytes,edition:inventoryEdition,page:originalPage,section:s}):null;
+        ordinaryRetainedSceneCurrent=retainedPageScene?.current??retainedRawScene?.current??null;
         // This cache owns only immutable original page metadata in this
         // private compose call. The strict displayRows route is safe to
         // share the same raw source but never borrows an ordinary scene or
@@ -2610,7 +2611,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
         // uploaded source; an exclusive unleased compose is local only.
         const sourceMetadataCurrent=()=>pendingCurrent()&&!artwork.stopped()&&!artworkControl.signal?.aborted&&sections[s.p-1]===s&&originalPage.pageNumber===s.p&&sourceDoc.annotationStorage?.size===0&&(!directOriginalLease||sourcePlaneInputCurrent());
         const metadataReader=createCurrentOriginalPageMetadataReaders({page:originalPage,enabled:direct&&!explicitSave&&!genericPageToken&&sourceMetadataCurrent(),current:sourceMetadataCurrent});
-        const readOriginalRaw=()=>retainedPageScene?Promise.resolve(retainedPageScene.raw):metadataReader.raw();
+        const readOriginalRaw=()=>retainedPageScene?Promise.resolve(retainedPageScene.raw):retainedRawScene?(retainedRawScene.current()?Promise.resolve(retainedRawScene.raw):Promise.reject(Error('ordinary-retained-source-raw-held'))):metadataReader.raw();
         const readOriginalAnnotations=()=>retainedPageScene?Promise.resolve(retainedPageScene.annotations):metadataReader.anyAnnotations();
         const readOriginalDisplayAnnotations=()=>metadataReader.displayAnnotations();
         const opList=retainedPageScene?.list??await originalPage.getOperatorList();
