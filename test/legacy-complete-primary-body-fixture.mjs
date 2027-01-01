@@ -31,10 +31,10 @@ const cases=[["foamtec-21",[[3,8,"88f2bf2e2c0c9ebf458f29c21ce9cf76bfe0ac132e4239
 // below, even when the Chinese text happens to be identical.
 export const legacyCompletePrimaryCases=cases;
 export async function observeLegacyInitialReading(source,terms,context){
- const sentinel=Error('closed actual provider boundary'),approved=readPositiveApprovedSense(source);let providerCalls=0,out;
+ const sentinel=Error('closed actual provider boundary'),generic=readPositiveApprovedSense(source);let providerCalls=0,out;
  try{out=await renderText(source,terms,()=>{providerCalls++;throw sentinel;},context);}
- catch(error){assert.equal(error,sentinel);assert.notEqual(approved?.status,'approved-sense','current approved source may not fall through to provider');assert.equal(providerCalls,1);return {providerBoundary:1,sourceOnly:0};}
- assert.equal(providerCalls,0);assert.equal(approved?.status,'approved-sense');
+ catch(error){assert.equal(error,sentinel);assert.notEqual(generic?.status,'approved-sense','current approved source may not fall through to provider');assert.equal(providerCalls,1);return {providerBoundary:1,sourceOnly:0};}
+ assert.equal(providerCalls,0);const approved=out?.positiveApprovedSense==='exact-source-origin'?readPositiveApprovedSense(source,{edition:context.documentDigest,page:context.sourcePage,kind:'body'}):generic;assert.equal(approved?.status,'approved-sense');
  assert.equal(out?.sourceOnlyCandidate,true);assert.equal(out.verifiedProcedure,false);assert.equal(out.positiveApprovedSense,approved.scope);
  assert.equal(out.review,approved.scope!=='exact-source-origin');assert.equal(out.text,approved.translation);assert.ok(!out.untranslated&&!out.issue);
  assert.ok(printedNumericInvariant(source,out.text).exact&&conditionScreen(source,out.text)&&exactBrandOrder(source,out.text));

@@ -1,3 +1,4 @@
+import {ordinarySourceStage} from '../src/ordinary-source-stage-diagnostic.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createReviewedSingletonCompositionTrace} from '../src/native-reviewed-singleton-carrier.mjs';
@@ -105,18 +106,18 @@ test('mixed stale plus competing native rejection or cleanup failure always keep
  assert.ok(start>=0&&end>start,'actual settlement and final lease boundary must be present');
  const AsyncFunction=Object.getPrototypeOf(async function(){}).constructor;
  const phaseStart=layout.indexOf('const uiLayoutPhase='),phaseEnd=layout.indexOf('if(uiCheckpoint)await uiCheckpoint();',phaseStart);assert.ok(phaseStart>=0&&phaseEnd>phaseStart);const phaseLine=layout.slice(phaseStart,phaseEnd);
- const invoke=new AsyncFunction('settleNativeWhiteProcedureAttempt','direct','directSource','compose','alternate',
+ const invoke=new AsyncFunction('ordinarySourceStage','settleNativeWhiteProcedureAttempt','direct','directSource','compose','alternate',
   'pdfjs','pipePDF','documentBuffer','procedureGuards','staleProcedure','retainedGenericFinalCurrent','const uiCheckpoint=null,artworkControl={},visualLane=null;'+phaseLine+layout.slice(start,end).trimEnd().replace(/\n    \}$/u,''));
  for(const direct of [true,false]){
   let live=true,cleanup=0;
   const compose=async()=>{await Promise.resolve();return rejected;},dispose=async()=>{live=false;cleanup++;};
-  const result=await invoke(settleNativeWhiteProcedureAttempt,direct,{withDocument:compose},compose,{destroy:dispose},
+  const result=await invoke(ordinarySourceStage,settleNativeWhiteProcedureAttempt,direct,{withDocument:compose},compose,{destroy:dispose},
    {getDocument:()=>({promise:Promise.resolve({}),destroy:dispose})},()=>({}),new ArrayBuffer(0),[()=>live],stale,null);
   assert.equal(result,stale);assert.equal(cleanup,1);
   for(const invalidate of [false,true]){
    let retainedLive=true,retainedCleanup=0;
    const good=async()=>ok,discard=async()=>{if(invalidate)retainedLive=false;retainedCleanup++;};
-   const retained=await invoke(settleNativeWhiteProcedureAttempt,direct,{withDocument:good},good,{destroy:discard},
+   const retained=await invoke(ordinarySourceStage,settleNativeWhiteProcedureAttempt,direct,{withDocument:good},good,{destroy:discard},
     {getDocument:()=>({promise:Promise.resolve({}),destroy:discard})},()=>({}),new ArrayBuffer(0),[()=>true],stale,()=>retainedLive);
    assert.equal(retained,invalidate?stale:ok);assert.equal(retainedCleanup,1);
   }
