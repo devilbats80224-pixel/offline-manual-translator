@@ -54,18 +54,19 @@ test('fresh local canvas paints based on typed text, with no extra or irrelevant
  assert.equal(await paintNativeCjkCandidate({...args,box:[42,42,44,48]}),null);
 });
 
-test('a different render font fits the same guarded source box at a bounded measured size or safely refuses',async()=>{
+test('a different render font fits the same guarded source box by measured geometry without a source-relative floor',async()=>{
  const {fitNativeCjkRow}=await import('../src/pdf-native-chinese-carrier.mjs');
  const c={font:'',measureText(s){const size=Number(this.font.split('px')[0]);return {width:s.length*size*.96,
   actualBoundingBoxLeft:0,actualBoundingBoxRight:s.length*size*.96,actualBoundingBoxAscent:size*.7,actualBoundingBoxDescent:size*.1};}};
  const input={context:c,width:176,height:80,left:4,baseline:48,size:11.2,localized:'內容短句',
   parts:[{role:'body',text:'內容短句'}]};
  const fit=fitNativeCjkRow(input);
- assert.ok(fit?.size<11.2&&fit.size>=9.856);
+ assert.ok(fit?.size<11.2);
  assert.equal(fit.line[0].left,4);
  assert.ok(fit.line[0].left+fit.line[0].width<=175);
- assert.equal(fitNativeCjkRow({...input,width:140}),null);
- assert.equal(fitNativeCjkRow({...input,baseline:8}),null);
+ const narrower=fitNativeCjkRow({...input,width:140});assert.ok(narrower?.size<9.856);assert.ok(narrower.line[0].left+narrower.line[0].width<=139);
+ const short=fitNativeCjkRow({...input,baseline:8});assert.ok(short?.size<8);assert.equal(fitNativeCjkRow({...input,baseline:0}),null);
+ const large=fitNativeCjkRow({...input,size:22,width:400,height:120,baseline:80});assert.ok(large?.size>18);
 });
 
 test('opaque patch opt-in refuses when backing proof fails and never opens the ordinary PNG route',async t=>{

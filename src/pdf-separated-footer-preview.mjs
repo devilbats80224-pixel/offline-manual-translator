@@ -1,3 +1,4 @@
+import {geometryFontSizeAttempts} from './pdf-native-chinese-carrier.mjs';
 // Preview-only source custody: page numbering and a separated trademark notice
 // are distinct authored runs, even if row segmentation deliberately joins them.
 export function pdfSeparatedFooterNumberPlan({page,source,target,runs,items}){
@@ -40,7 +41,7 @@ export function findSeparatedFooterBlankSlot({source,host,width:w,height:h,left,
 }
 export async function prepareSeparatedFooterLocalPreview({plan,page,list,OPS,before,target,viewport,current,createCanvas}={}){
  const made=[];try{
-  if(!plan?.raw||!plan?.box||!plan.target||/[\r\n]/u.test(plan.target)||!current()||page.rotate!==0||before===target.canvas||before.width!==target.canvas.width||before.height!==target.canvas.height||!viewport?.scale||viewport.scale>2)return null;
+  if(!plan?.raw||!plan?.box||!plan.target||/[\r\n]/u.test(plan.target)||!current()||page.rotate!==0||before===target.canvas||before.width!==target.canvas.width||before.height!==target.canvas.height||!Number.isFinite(viewport?.scale)||viewport.scale<=0)return null;
   const [minX,minY,maxX,maxY]=viewport.viewBox??page.view??[];const b=plan.box;
   if(![minX,minY,maxX,maxY].every(Number.isFinite)||b.y-minY> (maxY-minY)*.12||b.y-minY<12)return null;
   const scope=[b.x,b.y-b.h*.22,b.x+b.w,b.y+b.h*.88];
@@ -75,7 +76,8 @@ export async function prepareSeparatedFooterLocalPreview({plan,page,list,OPS,bef
   const start=Math.max(localScope[3]+1,sourceBox[3]-t+3),left=sourceBox[0]-l,right=sourceBox[2]-l;
   const accept=q=>!annotations.some(a=>{const k=project(a);return k[0]<l+q[2]&&k[2]>l+q[0]&&k[1]<t+q[3]&&k[3]>t+q[1];});
   let slot=null,size=0,metrics=null;
-  for(const q of [1,.95,.9,.85,.8]){size=b.h*viewport.scale*q;ctx.font=font(size);metrics=ctx.measureText(plan.target);const a=metrics.actualBoundingBoxAscent,d=metrics.actualBoundingBoxDescent;if(!Number.isFinite(a)||!Number.isFinite(d)||!Number.isFinite(metrics.width)||metrics.width+4>right-left)continue;
+  const nominal=b.h*viewport.scale;
+  for(const chosen of geometryFontSizeAttempts(nominal,[.95,.9,.85,.8].map(q=>nominal*q))){size=chosen;ctx.font=font(size);metrics=ctx.measureText(plan.target);const a=metrics.actualBoundingBoxAscent,d=metrics.actualBoundingBoxDescent;if(!Number.isFinite(a)||!Number.isFinite(d)||!Number.isFinite(metrics.width)||a+d<=0||metrics.width<=0||metrics.width+4>right-left)continue;
    slot=findSeparatedFooterBlankSlot({source:original,host:merged.pixels,width:w,height:h,left,right,start,bottom:h,boxHeight:Math.ceil(a+d)+4,accept});if(slot)break;
   }
   if(!slot||!current())return null;

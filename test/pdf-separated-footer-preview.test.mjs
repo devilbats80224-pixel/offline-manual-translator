@@ -63,7 +63,8 @@ test('real PDF.js local source omission retains red outline and moves footer onl
   const doc=await task.promise,page=await doc.getPage(1),list=await page.getOperatorList(),items=(await page.getTextContent()).items;
   const n=items.find(i=>i.str==='1'),tail=items.find(i=>i.str===t.str),plan=pdfSeparatedFooterNumberPlan({page:1,source:'1 '+tail.str,target:'1 *Producer® 為應用材料公司的註冊商標。',runs:[run(n),run(tail)],items});
   assert.ok(plan);
-  const vp=page.getViewport({scale:1.5}),b=plan.box,[x,y]=vp.convertToViewportPoint(b.x,b.y+b.h*.88),[X]=vp.convertToViewportPoint(b.x+b.w,b.y-b.h*.22);
+  for(const scale of [1.5,2.2]){
+  const vp=page.getViewport({scale}),b=plan.box,[x,y]=vp.convertToViewportPoint(b.x,b.y+b.h*.88),[X]=vp.convertToViewportPoint(b.x+b.w,b.y-b.h*.22);
   const l=Math.floor(x)-2,t0=Math.floor(y)-2,r=Math.ceil(X)+2,bottom=Math.ceil(vp.height)-3,w=r-l,h=bottom-t0;
   const tile=createCanvas(w,h),g=tile.getContext('2d',{alpha:true,colorSpace:'srgb',willReadFrequently:true});
   await page.render({canvas:tile,canvasContext:g,viewport:vp,transform:[1,0,0,1,-l,-t0],background:'white'}).promise;
@@ -84,5 +85,6 @@ test('real PDF.js local source omission retains red outline and moves footer onl
    if(out.subarray(i,i+4).some((v,j)=>v!==original.data[i+j]))diff++;}
   assert.ok(red>0&&diff>50,JSON.stringify({red,diff}));
   assert.equal(await prepareSeparatedFooterLocalPreview({plan,page,list,OPS,before,target,viewport:vp,current:()=>false,createCanvas}),null);
+  }
  }finally{await task.destroy();}
 });

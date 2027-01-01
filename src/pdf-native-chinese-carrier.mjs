@@ -23,6 +23,22 @@ export const reviewedLogicalVisibleGlyphSupported=(ch,reviewed=false)=>typeof ch
 const sameRect=(x,y)=>x.every((v,i)=>v===y[i]);
 const fontKey=N('LocalVerifiedCjkText'),alphaKey=N('LocalVerifiedCjkAlpha');
 const boundedNumber=x=>Number.isFinite(x)&&Math.abs(x)<16384;
+// PDF serialization itself uses five fractional digits; zero-size output
+// cannot carry any glyph. No minimum points/ratio or maximum typography is
+// inferred from a source font. All actual bounds and ink checks remain.
+const positivePdfSize=x=>Number.isFinite(x)&&Number(x.toFixed(5))>0;
+const positiveGlyphMetric=x=>Number.isFinite(x)&&Math.round(x*1000)>0&&Number.isSafeInteger(Math.round(x*1000));
+// Preferred source-typography attempts first, then keep shrinking only
+// toward representable positive geometry. The factors are search spacing,
+// not limits; a failed candidate never authorizes clipping or invisible ink.
+export function* geometryFontSizeAttempts(size,preferred=[]){
+ if(!positivePdfSize(size))return;
+ let last=size;yield last;
+ for(const value of preferred){if(positivePdfSize(value)&&value<last){last=value;yield last;}}
+ // Coarser search once a source row has already exhausted normal sizes;
+ // preserve the actual positive glyph/paint proof at every candidate.
+ while(positivePdfSize(last)){const next=last*(last>1?.9:.5);if(!positivePdfSize(next)||next>=last)return;last=next;yield last;}
+}
 
 async function rawStream(doc,ref,expected){
  const stream=doc.context.lookup(ref);
@@ -99,12 +115,12 @@ export async function stageNativeCjkCarrier({visiblePdf,visibleSha,omissionDecod
     localized.length>96||!Array.from(localized).every(c=>c.length===1&&word(c))||
     !/\p{Script=Han}/u.test(localized)||localized.trim()!==localized)return null;
  const bytes=visiblePdf.slice(),bounds=box.slice(),mark=underline.slice(),{x,y,size}=placement??{};
- if(![...bounds,...mark,x,y,size].every(boundedNumber)||size<5||size>18||x<bounds[0]||
+ if(![...bounds,...mark,x,y,size].every(boundedNumber)||!positivePdfSize(size)||x<bounds[0]||
     y-size*.2<bounds[1]||y+size*.9>bounds[3])return null;
  try{
   if(await sha(bytes)!==visibleSha)return null;
   const metrics=new Map([...new Set(localized)].map(c=>[c,Math.round(measure(c)*1000)]));
-  if([...metrics.values()].some(v=>!Number.isFinite(v)||v<110||v>1800)||
+  if([...metrics.values()].some(v=>!Number.isSafeInteger(v)||v<=0)||
      x+Array.from(localized).reduce((n,c)=>n+metrics.get(c),0)*size/1000>bounds[2])return null;
   const doc=await PDFDocument.load(bytes,{updateMetadata:false,throwOnInvalidObject:true});
   if(doc.getPageCount()>2048||pageNumber>doc.getPageCount())return null;
@@ -137,14 +153,14 @@ const opticalScale=4;
 // separate selectable carrier still refuses an ambiguous width map.
 export function measureReviewedLogicalRoleOpticalRow({context,text,points,traits,segments,previewOnly=false}={}){
  try{
-  if(!context||typeof context.measureText!=='function'||typeof text!=='string'||!text||!Number.isFinite(points)||points<8||points>40||typeof traits?.bold!=='boolean'||typeof traits?.italic!=='boolean')return null;
+  if(!context||typeof context.measureText!=='function'||typeof text!=='string'||!text||!positivePdfSize(points)||typeof traits?.bold!=='boolean'||typeof traits?.italic!=='boolean')return null;
   const mixed=Array.isArray(segments)&&segments.length>0,parts=mixed?segments:[{text,traits}];
   if(parts.map(p=>p.text).join('')!==text||parts.some(p=>typeof p.text!=='string'||!p.text||typeof p.traits?.bold!=='boolean'||typeof p.traits?.italic!=='boolean'))return null;
   const px=points*opticalScale,metrics=new Map(),runs=[];let pen=0,left=Infinity,right=-Infinity,ascent=mixed?0:-Infinity,descent=mixed?0:-Infinity,carrier=0,selectable=true;
   for(const part of parts){
    const font=(part.traits.italic?'italic ':'')+(part.traits.bold?'bold ':'')+px+'px '+cjkFont;context.font=font;
    const m=context.measureText(part.text);if(![m.width,m.actualBoundingBoxLeft,m.actualBoundingBoxRight,m.actualBoundingBoxAscent,m.actualBoundingBoxDescent].every(Number.isFinite)||m.width<0)return null;
-   for(const ch of part.text){const v=context.measureText(ch).width/px;if(!Number.isFinite(v)||v<.110||v>1.8)return null;
+   for(const ch of part.text){const v=context.measureText(ch).width/px;if(!positiveGlyphMetric(v))return null;
     if(metrics.has(ch)&&metrics.get(ch)!==v){selectable=false;if(!previewOnly)return null;}else metrics.set(ch,v);
     carrier+=Math.round(v*1000);
    }
@@ -156,31 +172,30 @@ export function measureReviewedLogicalRoleOpticalRow({context,text,points,traits
 }
 const paintModes={body:'#171717',markedSku:'#0070c0'};
 
-// Select the largest font whose actual raster ink and future Unicode advances
+// Select a source-preferred font whose actual raster ink and future Unicode advances
 // both fit. Neither overdraw, cropping, changed scope nor native-only success
-// is a fallback. The small allowed reduction is relative to source typography.
+// is a fallback. The measured geometry, not a source-relative cutoff, decides.
 export function fitNativeCjkRow({context,width,height,left,baseline,size,localized,parts}={}){
  if(!context||typeof context.measureText!=='function'||typeof localized!=='string'||!Array.isArray(parts)||
-    ![width,height,left,baseline,size].every(Number.isFinite)||size<8||size>18)return null;
- const min=Math.max(8,size*.88),step=.2;
- for(let k=0;k<=12;k++){
-  const chosen=Math.max(min,size-k*step),px=chosen*opticalScale;
+    ![width,height,left,baseline,size].every(Number.isFinite)||!positivePdfSize(size)||left<0||baseline<=1||baseline>=height-1||width<=left+1)return null;
+ const nominal=Array.from({length:12},(_,i)=>size-(i+1)*.2);
+ for(const chosen of geometryFontSizeAttempts(size,nominal)){
+  const px=chosen*opticalScale;
   context.font=px+'px '+cjkFont;context.textBaseline='alphabetic';
   const metrics=new Map([...new Set(localized)].map(ch=>[ch,context.measureText(ch).width/px]));
-  if([...metrics.values()].some(n=>!Number.isFinite(n)||n<.11||n>1.8))return null;
+  if([...metrics.values()].some(n=>!positiveGlyphMetric(n)))return null;
   const advance=Array.from(localized).reduce((n,ch)=>n+Math.round(metrics.get(ch)*1000),0)*px/1000;
   const line=[];let pen=left,valid=left+advance<=width-1;
   for(const p of parts){
    const m=context.measureText(p.text);
    if(![m.width,m.actualBoundingBoxLeft,m.actualBoundingBoxRight,m.actualBoundingBoxAscent,m.actualBoundingBoxDescent].every(Number.isFinite))return null;
-   if(pen-m.actualBoundingBoxLeft<1||pen+Math.max(m.width,m.actualBoundingBoxRight)>width-1||
+   if((p.text.trim()&&m.actualBoundingBoxAscent+m.actualBoundingBoxDescent<=0)||pen-m.actualBoundingBoxLeft<1||pen+Math.max(m.width,m.actualBoundingBoxRight)>width-1||
       baseline-m.actualBoundingBoxAscent<1||baseline+m.actualBoundingBoxDescent>height-1||
       p.role==='markedSku'&&baseline+1.6*opticalScale>height-1){valid=false;break;}
    line.push({text:p.text,role:p.role,left:pen,width:m.width});
    pen+=m.width;
   }
   if(valid)return {line,metrics,size:chosen};
-  if(chosen===min)break;
  }
  return null;
 }
@@ -198,8 +213,8 @@ async function paintCanvasForeground({box,localized,segments,placement,createCan
  if(!parts.every(p=>typeof p?.text==='string'&&p.text.length&&Object.hasOwn(paintModes,p.role)&&
     (p.role!=='markedSku'||/^[A-Z][A-Z0-9]{2,27}$/u.test(p.text)))||
     parts.map(p=>p.text).join('')!==localized||parts.filter(p=>p.role==='markedSku').length>1||
-    ![...scope,x,y,size].every(boundedNumber)||x<scope[0]||y-size*.3<scope[1]||y+size>scope[3])return null;
- if(size<5||size>18||scope[2]-scope[0]>800||scope[3]-scope[1]>120)return null;
+    ![...scope,x,y,size].every(boundedNumber)||x<scope[0]||y<=scope[1]||y>=scope[3])return null;
+ if(!positivePdfSize(size)||scope[2]-scope[0]>800||scope[3]-scope[1]>120)return null;
  const width=Math.floor((scope[2]-scope[0])*opticalScale),height=Math.floor((scope[3]-scope[1])*opticalScale);
  if(width<1||height<1||width*height>2_000_000)return null;
  let canvas,kept=false;
@@ -296,11 +311,11 @@ export async function appendScopedPageCarriers({visiblePdf,visibleSha,pageNumber
    if(!rect(box)||typeof measure!=='function'||typeof localized!=='string'||localized.length>96||localized.trim()!==localized||
       !Array.from(localized).every(ch=>ch.length===1&&(word(ch)||/^[•●"”″™，]$/u.test(ch)||legacy&&ch==='*'&&legacyPrimaryTrademarkRowCurrent(legacyPrimaryTrademarkLease,row)))||!/\p{Script=Han}/u.test(localized))return null;
    const scope=box.slice(),{x,y,size}=placement??{},pieces=Array.isArray(lines)?lines:[{text:localized,x,y}];
-   if(![...scope,size].every(boundedNumber)||size<5||size>18||!pieces.length||pieces.length>6||
+   if(![...scope,size].every(boundedNumber)||!positivePdfSize(size)||!pieces.length||pieces.length>6||
       pieces.map(line=>line?.text).join('')!==localized||pieces.some(line=>!line?.text||
        ![line.x,line.y].every(boundedNumber)||(!matrix&&(line.x<scope[0]||line.y-size*.2<scope[1]||line.y+size*.9>scope[3]))))return null;
    const metrics=new Map([...new Set(localized)].map(ch=>[ch,Math.round(measure(ch)*1000)]));
-   if([...metrics.values()].some(v=>!Number.isFinite(v)||v<110||v>1800)||
+   if([...metrics.values()].some(v=>!Number.isSafeInteger(v)||v<=0)||
       pieces.some(line=>{
        const width=Array.from(line.text).reduce((n,c)=>n+metrics.get(c),0)*size/1000;
        return matrix?!displayGlyphInside(scope,line,width,size,matrix):line.x+width>scope[2];
@@ -372,7 +387,7 @@ async function prepareScopedNativePaint({box,localized,placement,createCanvas,op
  if(!rect(box)||typeof createCanvas!=='function'||typeof localized!=='string'||localized.length>96||
     !Array.from(localized).every(ch=>ch.length===1&&(word(ch)||/^[•●"”″™，]$/u.test(ch)))||!/\p{Script=Han}/u.test(localized))return null;
  const scope=box.slice(),{x,y,size}=placement??{};
- if(![...scope,x,y,size].every(boundedNumber)||x<scope[0]||size<8||size>18)return null;
+ if(![...scope,x,y,size].every(boundedNumber)||x<scope[0]||!positivePdfSize(size))return null;
  const width=Math.floor((scope[2]-scope[0])*opticalScale),height=Math.floor((scope[3]-scope[1])*opticalScale);
  if(width<1||height<1||width*height>2_000_000)return null;
  const tokens=localized.match(/[A-Za-z0-9][A-Za-z0-9./%°-]*|./gu);
@@ -389,13 +404,17 @@ async function prepareScopedNativePaint({box,localized,placement,createCanvas,op
   let widthFactor=1;
   const paint=line=>{c.save();c.translate((line.x-scope[0])*opticalScale,(scope[3]-line.y)*opticalScale);c.scale(widthFactor,1);c.fillText(line.text,0,0);c.restore();};
   let layout;
-  attempts:for(const factor of canCondense?[1,.95,.9,.85]:[1]){
-  widthFactor=factor;
-  for(let point=size;point>=Math.max(8,size*.86)-.01;point-=.25){
+  attempts:for(const point of nativeDisplayPointAttempts(size,8)){
    const px=point*opticalScale;
    c.font=px+'px '+cjkFont;
+   const available=(scope[2]-x)*opticalScale-1,measured=c.measureText(localized),advance=measured.width;
+   if(!(available>0)||!Number.isFinite(advance)||advance<=0||measured.actualBoundingBoxAscent+measured.actualBoundingBoxDescent<=0)return null;
+   const slots=Math.max(1,Math.min(tokens.length,Math.floor((scope[3]-scope[1])/(point*1.07))));
+   const factors=canCondense?[...new Set([1,...Array.from({length:slots},(_,i)=>Math.min(1,available*(i+1)/advance))])].filter(f=>f>0).sort((a,b)=>b-a):[1];
+   for(const factor of factors){
+   widthFactor=factor;
    const metrics=new Map([...new Set(localized)].map(ch=>[ch,c.measureText(ch).width/px*widthFactor]));
-   if([...metrics.values()].some(n=>!Number.isFinite(n)||n<.11||n>1.8))return null;
+   if([...metrics.values()].some(n=>!positiveGlyphMetric(n)))continue;
    for(const leading of typeof openPaper==='function'?[1.07,1.15,1.23]:[1.07]){
    const offsets=typeof quietPaper==='function'?[[0,0],[0,-.5],[0,.5],[0,-1],[0,1],
      [0,-1.5],[0,1.5],[.7,-.7],[.7,.7],[1.15,-1.15],[1.15,1.15]]:[[0,0]];
@@ -427,10 +446,10 @@ async function prepareScopedNativePaint({box,localized,placement,createCanvas,op
    const lines=rows.map((text,i)=>({text,x:startFor(i),y:baseline-i*point*leading}));
    if(lines.some(line=>{
     const base=(scope[3]-line.y)*opticalScale,m=c.measureText(line.text);
-    return base-m.actualBoundingBoxAscent<1||base+m.actualBoundingBoxDescent>height-1||
+    return m.actualBoundingBoxAscent+m.actualBoundingBoxDescent<=0||base-m.actualBoundingBoxAscent<1||base+m.actualBoundingBoxDescent>height-1||
        line.y-point*.2<scope[1]||line.y+point*.9>scope[3];
    }))continue;
-   if(typeof quietPaper==='function'&&(!canCondense||factor!==1)){
+   if(typeof quietPaper==='function'){
     c.clearRect(0,0,width,height);
     for(const line of lines)paint(line);
     if(!quietPaper(canvas,scope,width/opticalScale,height/opticalScale))continue;
@@ -541,15 +560,13 @@ async function paintBatchedScopedPageCjkCandidate({omissionPdf,omissionSha,pageN
  }catch{return null;}
 }
 
-// Preserve every existing quarter-point size in its original order, then
-// try the already permitted exact floor once if the start's fractional
-// offset never lands on it. No smaller font, geometry or paint exception.
-export function* nativeDisplayPointAttempts(size,floor){
- const start=Math.min(size,18);
- if(!Number.isFinite(start)||!Number.isFinite(floor)||floor<=0||start<floor)return;
- let last;
- for(let points=start;points>=floor;points-=.25){last=points;yield points;}
- if(last!==floor)yield floor;
+// Preserve the source-relative quarter-point sequence and its historical
+// waypoint, then continue measured geometry fitting below it. A nominal
+// source font larger than 18 points starts at its actual source size.
+export function* nativeDisplayPointAttempts(size,waypoint){
+ if(!positivePdfSize(size))return;
+ const preferred=function*(){if(positivePdfSize(waypoint)&&waypoint<size){for(let p=size-Math.max(.25,(size-18)/20);p>waypoint;p-=Math.max(.25,(p-18)/20))yield p;yield waypoint;}};
+ yield* geometryFontSizeAttempts(size,preferred());
 }
 
 // This visible foreground is drawn only on the physically omitted native PDF.
@@ -708,7 +725,7 @@ async function paintDisplayNativeCjk({omissionPdf,omissionSha,pageNumber,display
       !Array.from(localized).every(ch=>reviewedLogicalVisibleGlyphSupported(ch,damaged)||legacy&&ch==='*'&&legacyPrimaryTrademarkRowCurrent(legacyPrimaryTrademarkLease,row))||!adaptive&&!/\p{Script=Han}/u.test(localized)||
       !/^#[\da-f]{6}$/iu.test(ink??'')||typeof traits?.bold!=='boolean'||typeof traits?.italic!=='boolean'||typeof createCanvas!=='function'){if(canCondenseTel)note('visible-tel-member-admission');if(damaged)note('visible-damaged-row-held');return null;}
    const [L,B,R,T]=box,{x,y,size}=placement??{};
-   if(![...box,x,y,size].every(boundedNumber)||size<6||size>40){if(canCondenseTel)note('visible-tel-member-admission');return null;}
+   if(![...box,x,y,size].every(boundedNumber)||!positivePdfSize(size)){if(canCondenseTel)note('visible-tel-member-admission');return null;}
    const anchors={0:[L,B],90:[R,B],180:[R,T],270:[L,T]},[ax,ay]=anchors[displayRotation];
    const width=Math.floor((displayRotation===90||displayRotation===270?T-B:R-L)*opticalScale);
    const height=Math.floor((displayRotation===90||displayRotation===270?R-L:T-B)*opticalScale);
@@ -728,6 +745,10 @@ async function paintDisplayNativeCjk({omissionPdf,omissionSha,pageNumber,display
     // independent exact protected pixel checks remain unchanged.
     attempts:for(const move of exclusion?.length?[false,true]:[false])for(const widthFactor of canCondenseTel?telCompositeWidthFactors:[1]){
      for(const points of nativeDisplayPointAttempts(size,floor)){
+      // The independently pinned TEL composite proof admits its exact
+      // witnessed typography only. Generic rows continue below the old
+      // preferred point; no substitute TEL proof is manufactured here.
+      if(canCondenseTel&&points<floor)break;
       const px=points*opticalScale;
       g.font=(traits.italic?'italic ':'')+(traits.bold?'bold ':'')+px+'px '+cjkFont;
       let actual,metrics,paintRuns=null,reviewedCarrier=null,selectable=true;
@@ -749,7 +770,8 @@ async function paintDisplayNativeCjk({omissionPdf,omissionSha,pageNumber,display
        actual={width:pen,actualBoundingBoxLeft:-left,actualBoundingBoxRight:right,actualBoundingBoxAscent:ascent,actualBoundingBoxDescent:descent};
       }
       if(![actual.width,actual.actualBoundingBoxLeft,actual.actualBoundingBoxRight,actual.actualBoundingBoxAscent,actual.actualBoundingBoxDescent].every(Number.isFinite)||
-         [...metrics.values()].some(v=>!Number.isFinite(v)||v<.110||v>1.8))continue;
+         [...metrics.values()].some(v=>!positiveGlyphMetric(v)))continue;
+      if(localized.trim()&&actual.actualBoundingBoxAscent+actual.actualBoundingBoxDescent<=0)break;
       const total=adaptive?actual.width/opticalScale:reviewedCarrier??Array.from(localized).reduce((n,ch)=>n+Math.round(metrics.get(ch)*1000),0)*points/1000;
       const left=x-actual.actualBoundingBoxLeft/opticalScale,right=x+actual.actualBoundingBoxRight/opticalScale;
       const ascent=actual.actualBoundingBoxAscent/opticalScale,descent=actual.actualBoundingBoxDescent/opticalScale;
@@ -766,7 +788,7 @@ async function paintDisplayNativeCjk({omissionPdf,omissionSha,pageNumber,display
       }
      }
     }
-    if(!fit){note('visible-fit-floor');return null;}
+    if(!fit){/* legacy wire diagnostic enum; generic size has no floor */note('visible-fit-floor');return null;}
     g.clearRect(0,0,width,height);g.fillStyle=ink;g.textAlign='left';g.textBaseline='alphabetic';
     if(fit.paintRuns){
      // Independent same-face normal control for the exact emphasized run.
@@ -795,7 +817,7 @@ async function paintDisplayNativeCjk({omissionPdf,omissionSha,pageNumber,display
        g.font=run.font;let prefix='';const startAdvance=cumulative;
        for(const ch of Array.from(run.text)){prefix+=ch;cumulative=startAdvance+g.measureText(prefix).width*fit.widthFactor;const rounded=Math.round(cumulative/(fit.points*opticalScale)*1000);advances.push(rounded-prior);prior=rounded;}
       }
-      const searchable=advances.length===Array.from(localized).length&&advances.every(v=>Number.isSafeInteger(v)&&v>=110&&v<=1800);
+      const searchable=advances.length===Array.from(localized).length&&advances.every(v=>Number.isSafeInteger(v)&&v>0);
       outputs.push(Object.freeze({box:Object.freeze(box.slice()),localized,placement:Object.freeze({x,y:fit.y,size:fit.points}),advances:searchable?Object.freeze(advances):null,selectable:false}));continue;
      }
      if(!await damageCurrent())return null;
@@ -862,7 +884,7 @@ async function paintDisplayNativeCjk({omissionPdf,omissionSha,pageNumber,display
 function planBoundedNativeGlyphOutline({glyph,path,basis,advance,box,placement}={}){
  try{
   if(typeof glyph!=='string'||glyph.length!==1||typeof path!=='string'||path.length<8||path.length>16384||!rect(box)||
-     ![basis?.x,basis?.y,basis?.size,placement?.x,placement?.y,placement?.size,advance].every(boundedNumber)||basis.size<=0||basis.size>2048||placement.size<8||placement.size>18||advance<.11||advance>1.8)return null;
+     ![basis?.x,basis?.y,basis?.size,placement?.x,placement?.y,placement?.size,advance].every(boundedNumber)||basis.size<=0||basis.size>2048||!positivePdfSize(placement.size)||!positiveGlyphMetric(advance))return null;
   const tokens=path.match(/[MCLZ]|[-+]?(?:\d+(?:\.\d*)?|\.\d+)/gu);if(!tokens||tokens.join('')!==path.replace(/\s/gu,'')||tokens.length>1536)return null;
   const scale=placement.size/basis.size,x=placement.x-basis.x*scale,y=placement.y+basis.y*scale;
   if(!displayGlyphInside(box,placement,advance*placement.size,placement.size,displayMatrix(0)))return null;
@@ -919,7 +941,7 @@ export function planAuthenticatedNativeRetainedTextOutline(row){
  try{
   const {box,localized,placement,ink,traits,retainedNativeLiteral}=row??{};
   if(retainedNativeLiteral!==true||typeof localized!=='string'||localized.length<1||localized.length>96||localized.trim()!==localized||!/\p{Script=Han}/u.test(localized)||
-     !rect(box)||ink!=='#000000'||traits?.bold!==false||traits?.italic!==false||![placement?.x,placement?.y,placement?.size].every(boundedNumber)||placement.size<8||placement.size>18)return null;
+     !rect(box)||ink!=='#000000'||traits?.bold!==false||traits?.italic!==false||![placement?.x,placement?.y,placement?.size].every(boundedNumber)||!positivePdfSize(placement.size))return null;
   const outlines=[],metrics=new Map();let x=placement.x,commands=0;
   for(const glyph of localized){
    const entry=readAuthenticatedNativeConnectiveOutline(glyph);if(!entry)return null;metrics.set(glyph,entry.advance);

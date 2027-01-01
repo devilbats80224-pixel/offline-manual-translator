@@ -14,7 +14,7 @@ import {uprightTrailingUrlSourcePlan} from './native-artwork-source.mjs';
 import {publicTrailingUrlRows,currentTrailingUrlReading} from './public-trailing-url-host-intent.mjs';
 import {sourceGraphicInventory} from './source-graphic-inventory.mjs';
 import {pdfVectorMarks} from './pdf-style.mjs';
-import {scopedCjkGlyphCoverage} from './pdf-native-chinese-carrier.mjs';
+import {scopedCjkGlyphCoverage,geometryFontSizeAttempts} from './pdf-native-chinese-carrier.mjs';
 import {capturePassivePreviewLinkScopes} from './passive-preview-link-scope.mjs';
 import {printedNumericInvariant} from './printed-literal-policy.mjs';
 import {translationIssues} from './translation-quality.mjs';
@@ -332,7 +332,7 @@ export async function prepareNativeLocalMultilinePreview({unit,committedTarget=u
   if(!current()||page.rotate!==0||!source||!/^[a-f0-9]{64}$/u.test(edition)||typeof orig!=='string'||typeof translated!=='string'||orig===translated||!/[\p{Script=Han}]/u.test(translated)||!Array.isArray(boxes)||boxes.length<1||boxes.length>(ordinaryVisual?24:6)||boxes.some(b=>b.noOverlay||!b.text||!Number.isFinite(b.h)||b.h<6||!ordinaryVisual&&b.h>20)||boxes.map(b=>b.text).join(' ')!==orig||!printedNumericInvariant(orig,translated).exact||translationIssues(orig,translated,context.maintenanceContext).length||!admitsDomainSentence(orig,translated,context)||!conditionScreen(orig,translated,adjacent)||!exactBrandOrder(orig,translated)||!acceptsApprovedEtchText(orig,translated)||!acceptsApprovedBrandText(orig,translated,context))return hold("semantic");
   // Ordinary complete uniform authored-color text, not heading, table,
   // diagram, overlapping original glyphs or arbitrary colored authored art.
-  if(before===target.canvas||before.width!==target.canvas.width||before.height!==target.canvas.height||viewport.scale>1.8||viewport.rotation!==0)return hold("viewport");
+  if(before===target.canvas||before.width!==target.canvas.width||before.height!==target.canvas.height||(!Number.isFinite(viewport.scale)||viewport.scale<=0)||viewport.rotation!==0)return hold("viewport");
   const shared=sourceSession?await acquireAdaptivePreviewSourcePage(sourceSession,{source,page:page.pageNumber,edition}):null;
   const retainedSource=!!shared&&shared.page===page&&shared.list===list&&shared.current();
   const ordinaryScene=ordinaryVisual===true&&retainedSource?currentOrdinaryVisualOperatorScene(shared,{page,list}):null;
@@ -529,10 +529,11 @@ export async function prepareNativeLocalMultilinePreview({unit,committedTarget=u
   }else{
   const c=make(),g=c.getContext('2d');const font=(size,bold=role.bold)=>(role.italic?'italic ':'')+(bold?'bold ':'')+size+'px "PingFang TC","Microsoft JhengHei","Noto Sans CJK TC",sans-serif';
   const fits=pixels=>{let count=0;for(let k=0;k<pixels.length;k+=4){if(!pixels[k+3])continue;const x=(k/4)%w,y=Math.floor(k/4/w);if(x<1||y<1||x>=w-1||y>=h-1||blocked(x,y)||!white(clean,k)||!white(merged.pixels,k))return false;count++;}return count>=30;};
-  // Like the ordinary local owner lane, keep one font size and permit
-  // only a tiny baseline move inside the same bounded source crop.
-  for(const q of [1,.95,.9,.85,.8]){
-   size=Math.min(...boxes.map(b=>b.h))*viewport.scale*q;g.font=font(size);lines=fitNativeLocalLines(translated,boxes.map(b=>b.w*viewport.scale-2),(x,start)=>{if(!mixed)return g.measureText(x).width;const end=start+x.length,edges=[...new Set([start,end,...mixed.spans.flatMap(s=>[s.start,s.end]).filter(n=>n>start&&n<end)])].sort((a,b)=>a-b);let width=0;for(let j=1;j<edges.length;j++){const a=edges[j-1],b=edges[j],style=mixed.spans.find(s=>s.start<=a&&s.end>=b);g.font=font(size,style?.bold??false);width+=g.measureText(translated.slice(a,b)).width;}return width;});if(!lines)continue;
+  // Maintain one coherent font size, then tune to actual available room.
+  // No source-relative floor; exact measured ink/foreign protection below.
+  const nominal=Math.min(...boxes.map(b=>b.h))*viewport.scale;
+  for(const chosen of geometryFontSizeAttempts(nominal,[.95,.9,.85,.8].map(q=>nominal*q))){
+   size=chosen;g.font=font(size);lines=fitNativeLocalLines(translated,boxes.map(b=>b.w*viewport.scale-2),(x,start)=>{if(!mixed)return g.measureText(x).width;const end=start+x.length,edges=[...new Set([start,end,...mixed.spans.flatMap(s=>[s.start,s.end]).filter(n=>n>start&&n<end)])].sort((a,b)=>a-b);let width=0;for(let j=1;j<edges.length;j++){const a=edges[j-1],b=edges[j],style=mixed.spans.find(s=>s.start<=a&&s.end>=b);g.font=font(size,style?.bold??false);width+=g.measureText(translated.slice(a,b)).width;}return width;});if(!lines)continue;
    for(const dy of vectorPixels.length||overlappingBacking?[0,-1,-2,1,2]:[0]){
     g.clearRect(0,0,w,h);g.font=font(size);g.fillStyle=role.ink;g.textAlign='left';g.textBaseline='alphabetic';
     let at=0,targetRoles=[];
@@ -707,7 +708,7 @@ export function ordinaryLocalSourceLineHeightAllowed(box,ordinaryScene){
 export async function prepareOrdinaryWhiteParagraphPreview({readings,doc,section,sourceSession,page,edition,list,OPS,before,host,viewport,cleanProof,protectedBoxes,createCanvas,current,onStage,ordinarySingleDraw=false}={}){
  const made=[],note=p=>{try{onStage?.('white-paragraph-'+p);}catch{}},hold=p=>{note(p+'-held');return null;};
  try{
-  if(!Array.isArray(readings)||!readings.length||readings.length>2||readings.length===2&&!adjacentWhiteRows(...readings)||!doc||doc.fileDigest!==edition||doc.sections?.[section?.p-1]!==section||!sourceSession||page?.pageNumber!==section.p||!cleanProof?.clean?.canvas||!cleanProof?.pv||!before||!host||before===host.canvas||before.width!==host.canvas.width||before.height!==host.canvas.height||viewport.rotation!==0||!Number.isFinite(viewport.scale)||viewport.scale>1.8||!Array.isArray(protectedBoxes)||!protectedBoxes.every(whiteRect)||typeof createCanvas!=='function'||typeof current!=='function')return hold('input');
+  if(!Array.isArray(readings)||!readings.length||readings.length>2||readings.length===2&&!adjacentWhiteRows(...readings)||!doc||doc.fileDigest!==edition||doc.sections?.[section?.p-1]!==section||!sourceSession||page?.pageNumber!==section.p||!cleanProof?.clean?.canvas||!cleanProof?.pv||!before||!host||before===host.canvas||before.width!==host.canvas.width||before.height!==host.canvas.height||viewport.rotation!==0||!Number.isFinite(viewport.scale)||viewport.scale<=0||!Array.isArray(protectedBoxes)||!protectedBoxes.every(whiteRect)||typeof createCanvas!=='function'||typeof current!=='function')return hold('input');
   const source=readAdaptivePreviewSessionSource(sourceSession,{doc,page:section.p,edition});if(!source)return hold('source-current');
   const fixedProtected=JSON.stringify(protectedBoxes);
   // A genuine primary or reviewed *single* source reading can be placed
@@ -827,7 +828,8 @@ export async function prepareOrdinaryWhiteParagraphPreview({readings,doc,section
    const bands=supports.slice(at,at+row.lines.length);at+=row.lines.length;
    const width=bands.map(b=>Math.max(0,w-2-Math.max(0,b[0]))),text=row.reading.target;
    let plan=null;
-   for(let attempt=0;attempt<8&&!plan;attempt++){const size=Math.min(...row.lines.map(l=>l.box.h))*viewport.scale*Math.pow(.96,attempt);if(size<Math.min(...row.lines.map(l=>l.box.h))*viewport.scale*.75)break;
+   const nominal=Math.min(...row.lines.map(l=>l.box.h))*viewport.scale;
+   for(const size of geometryFontSizeAttempts(nominal,Array.from({length:7},(_,i)=>nominal*Math.pow(.96,i+1)))){if(plan)break;
     const fontAt=(bold)=>`${bold?'bold ':''}${size}px ${font}`;
     const measure=(value)=>{g.font=fontAt(row.style.bold||!!row.style.prefix);return g.measureText(value).width;};
     const wrapped=fitNativeLocalLines(text,width,measure);if(!wrapped)continue;let index=0,linesPlan=[];
