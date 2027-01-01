@@ -404,6 +404,15 @@ function naturalMaintenanceConditions(source,target){
 // not an if-trigger. No competing or trailing conditional clause can use
 // this alias to omit its actual condition.
 function operationalChoiceIfCount(source,target){
+ // The scanner's displayed XY origin is an exhaustive choice of start,
+ // center or end, not a conditional safety action. Accept only the same
+ // three authored positions in the same order and the exact XY owner.
+ const originChoice=/^(?:[a-z]\.\s+)?Show position:\s*Determine if the origin in the XY screen is the start, center, or end of a scan\.$/iu;
+ if(originChoice.test(source)){
+  const zh=/^(?:[a-z]\.\s*)?顯示位置(?:（Show position）|\(Show position\))?[：:]\s*(?:決定|判斷|確認|判定)\s*XY\s*畫面(?:中)?的原點(?:是|為|位於)掃描(?:的)?起點[、，,]中心(?:點)?(?:或|還是)終點。$/u;
+  return zh.test(target)&&printedNumericInvariant(source,target).exact&&exactBrandOrder(source,target)?1:0;
+ }
+
  const en=/^You must first decide if you want to perform ([^,.!?]+)\.$/iu;
  const zh=/^(?:您|你)?必須先決定是否要?[^，。！？]+。$/u;
  return en.test(source)&&zh.test(target)&&[...source.matchAll(/\bif\b/giu)].length===1&&[...target.matchAll(/是否/gu)].length===1&&!/[不無未沒]/u.test(target)&&!/(?:如果|若|假如|倘若)/u.test(target)&&printedNumericInvariant(source,target).exact&&exactBrandOrder(source,target)?1:0;
