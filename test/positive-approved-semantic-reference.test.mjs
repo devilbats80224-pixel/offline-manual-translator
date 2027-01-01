@@ -23,3 +23,12 @@ test('local edited terminology is not silently overwritten by installed positive
  assert.equal((await renderText('Target',terms(),()=>{throw Error('no inference');},{maintenanceContext:true})).text,'靶材');
  assert.equal((await renderText('Target',parseGlossary(defaultTerms('litho')),()=>{throw Error('no inference');},{maintenanceContext:true})).text,'標靶');
 });
+import {build} from 'esbuild';import {runInNewContext} from 'node:vm';import {coreDraftCataloguePlugin} from '../scripts/core-draft-catalog-pack.mjs';
+test('actual packaged approved data is lossless and inflates only on first access',async()=>{
+ const output=await build({stdin:{contents:"import a from './reviewed-accepted-page-associations.json';import b from './positive-approved-semantic-reference-index.json';globalThis.approved={a,b};",resolveDir:process.cwd()+'/src'},bundle:true,write:false,platform:'browser',format:'iife',plugins:[coreDraftCataloguePlugin()]});
+ const decoded=[];const vm={atob:s=>{decoded.push(s.length);return atob(s);},TextDecoder,TextEncoder};
+ runInNewContext('Object.defineProperty(Uint8Array,"fromBase64",{value:undefined,configurable:true});\n'+output.outputFiles[0].text,vm);
+ assert.equal(decoded.length,0,'no approved data decoded on module startup');const {a,b}=vm.approved;
+ assert.equal(a.ledgerSHA,pack.ledgerSHA);assert.equal(decoded.length,1);assert.equal(a.pairs.length,pack.pairs.length);assert.equal(decoded.length,1);assert.equal(JSON.stringify(a.pairs),JSON.stringify(pack.pairs));
+ assert.equal(b.associationFileSHA,positive.associationFileSHA);assert.equal(decoded.length,2);assert.equal(JSON.stringify(b.canonicalRefs),JSON.stringify(positive.canonicalRefs));assert.equal(decoded.length,2);
+});
