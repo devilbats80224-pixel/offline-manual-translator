@@ -41,7 +41,7 @@ export function screenReading(source,target,{unresolved=false,maintenance=false,
  if(typeof target!=='string'||!target.trim())return {state:'missing-target',issues:[]};
  if(unresolved)return {state:'unresolved-target',issues:[]};
  const printedRole=reconstructedPrintedRoleScreen(source,target);if(printedRole&&!printedRole.accepted)return {state:'quality-screen',issues:[printedRole.reason]};
- if(source!==target&&verifiedPublicFilenameFooterLiteral(source,{documentDigest,sourcePage,sourceOrdinal,nativePageLines,nativePageUnits,nativePageRotation,nativePageView,nativeSectionRef}))return {state:'quality-screen',issues:['printed-filename-footer-changed']};
+ if(source!==target&&verifiedPublicFilenameFooterLiteral(source,{documentDigest,sourcePage,sourceOrdinal,nativePageLines,nativePageUnits,nativePageRotation,nativePageView,nativeSectionRef,nativeDocumentRef}))return {state:'quality-screen',issues:['printed-filename-footer-changed']};
  if(source!==target&&verifiedInstitutionHeaderLiteral(source,{documentDigest,sourcePage,sourceOrdinal,nativePageLines}))return {state:'quality-screen',issues:['printed-institution-header-changed']};
  const literalContext={maintenanceContext:maintenance,nativePageLines,documentDigest,sourcePage,sourceOrdinal,nativePageUnits,nativePageRotation,nativePageView,nativeDocumentRef,nativeSectionRef};
  if(source!==target&&verifiedScopedCorpusEquipmentLiteral(source,literalContext))return {state:'quality-screen',issues:['printed-equipment-title-changed']};

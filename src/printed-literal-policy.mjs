@@ -36,6 +36,20 @@ export function printedSafeLabelRole(source,{maintenanceContext=false}={}){
  if(maintenanceContext&&/^HT4500-LAMHP1$/iu.test(t))return 'known-context-part';
  return null;
 }
+// Independently delimited printed filename inside an instruction. The
+// filename alone is an exact literal, never the enclosing operation.
+export function quotedPrintedFilenameSpans(text){
+ if(typeof text!=='string')return [];
+ return [...text.matchAll(/"([^"\r\n]+\.(?:docx?|pdf|pptx?|xlsx?))"|“([^”\r\n]+\.(?:docx?|pdf|pptx?|xlsx?))”|「([^」\r\n]+\.(?:docx?|pdf|pptx?|xlsx?))」/giu)].flatMap(m=>{
+  const value=m.slice(1).find(Boolean);return value===value.trim()?[{start:m.index+1,end:m.index+1+value.length,old:value,value,printedFilename:true}]:[];
+ });
+}
+function exactQuotedFilenameOrder(source,target){
+ const hits=quotedPrintedFilenameSpans(source);let at=0;
+ for(const {value} of hits){const found=target.indexOf(value,at);if(found<0)return false;at=found+value.length;}
+ for(const value of new Set(hits.map(h=>h.value))){const count=hits.filter(h=>h.value===value).length;if(target.split(value).length-1!==count)return false;}
+ return true;
+}
 export const unscopedPrintedSymbol=source=>typeof source==='string'&&/^[A-Z][.]?$/u.test(source.trim());
 const pureNumber=/^(?:[-+−±]?(?:\d+(?:\.\d+)?|\.\d+)(?:\s*[%°℃″′])?)(?:\s*[-–/,.:]\s*\d+(?:\.\d+)?)*$/u;
 // Exact publisher evidence from the fixed public RIT TEOS edition. This is
@@ -91,7 +105,7 @@ export function printedLiteralPolicy(source,{maintenanceContext=false,nativePage
  if(!role&&verifiedScopedCorpusEquipmentLiteral(source,{nativeDocumentRef,nativeSectionRef,nativePageUnits,nativePageLines,documentDigest,sourcePage,sourceOrdinal}))role='verified-scope-equipment-title';
  if(!role&&verifiedNativePairedEquipmentModel(source,{documentDigest,sourcePage,sourceOrdinal,nativePageLines,nativePageUnits,nativePageRotation,nativePageView,nativeSectionRef}))role='verified-native-paired-equipment-model';
  if(!role&&verifiedInstitutionHeaderLiteral(source,{documentDigest,sourcePage,sourceOrdinal,nativePageLines}))role='verified-institution-header';
- if(!role&&verifiedPublicFilenameFooterLiteral(source,{documentDigest,sourcePage,sourceOrdinal,nativePageLines,nativePageUnits,nativePageRotation,nativePageView,nativeSectionRef}))role='verified-public-filename-footer';
+ if(!role&&verifiedPublicFilenameFooterLiteral(source,{documentDigest,sourcePage,sourceOrdinal,nativePageLines,nativePageUnits,nativePageRotation,nativePageView,nativeSectionRef,nativeDocumentRef}))role='verified-public-filename-footer';
  if(!role&&verifiedNativeChamberSuffixLiteral(source,{sourcePage,sourceOrdinal,nativePageLines,nativePageUnits,nativePageRotation,nativePageView,nativeSectionRef}))role='verified-native-chamber-letter-suffix';
  if(!role&&unscopedPrintedSymbol(source)){role='unscoped-symbol';approved=false;}
  // A complete standalone structured printed code needs no language change.
@@ -281,5 +295,5 @@ export function printedNumericInvariant(source,target,context=null){
  const literalMatrixRow=/^[+-]?\d+(?:\.\d+)?(?:\s+[A-Z][0-9]+){2,}$/u.test(source.trim())&&source.trim()===target.trim();
  const literalRangeResolution=source===target&&readPublisherRangeResolutionLiteral(source,context?.nativePageUnits,context?.sourceOrdinal)===source;
  const unresolvedUnitRole=!literalMatrixRow&&!literalRangeResolution&&[...expected.unitPairs,...actual.unitPairs].some(([,unit])=>unit==='gallon'||unit==='barrel'||unit==='fluid-ounce'||unit==='unresolved-compound');
- return Object.freeze({expected,actual,identifiersMatch,valuesMatch,operatorsMatch,measurementsMatch,unitPairsMatch,abrasiveGradesMatch,rawOrderMatch,roleOrderReview,unresolvedUnitRole,inchDimensionsMatch,exact:figure.match&&equipment.match&&reference.match&&packaging.match&&inchDimensionsMatch&&lexical.match&&abrasiveGradesMatch&&identifiersMatch&&valuesMatch&&operatorsMatch&&measurementsMatch&&unitPairsMatch&&!roleOrderReview&&!unresolvedUnitRole});
+ return Object.freeze({expected,actual,identifiersMatch,valuesMatch,operatorsMatch,measurementsMatch,unitPairsMatch,abrasiveGradesMatch,rawOrderMatch,roleOrderReview,unresolvedUnitRole,inchDimensionsMatch,exact:exactQuotedFilenameOrder(source,target)&&figure.match&&equipment.match&&reference.match&&packaging.match&&inchDimensionsMatch&&lexical.match&&abrasiveGradesMatch&&identifiersMatch&&valuesMatch&&operatorsMatch&&measurementsMatch&&unitPairsMatch&&!roleOrderReview&&!unresolvedUnitRole});
 }

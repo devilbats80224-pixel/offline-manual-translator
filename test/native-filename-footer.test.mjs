@@ -120,3 +120,30 @@ test('four retained exact recurring footer source graphs require their own nativ
   b.y+=1;assert.equal(verifiedPublicFilenameFooterLiteral(source,ctx),false);
  }
 });
+
+test('same-edition recurring footer source can use another independently verified page with actual current native owner',async()=>{
+ const {default:manuals}=await import('../src/public-draft-result-pack.json',{with:{type:'json'}}),{readEarlyBundledDraft,readBundledNativeSkeleton}=await import('../src/reviewed-results-pack.mjs'),{recordNativeItemOwnership,bindNativeItemOwnershipDocument}=await import('../src/native-item-ownership.mjs'),{screenReading}=await import('../src/upload-coverage.mjs'),{renderText}=await import('../src/core.mjs'),{printedLiteralPolicy}=await import('../src/printed-literal-policy.mjs');
+ const m=manuals.find(x=>x.id==='tel-unity-drm'),prior=readEarlyBundledDraft({sha:m.rawSHA,bytes:m.rawBytes,recipe:m.recipe}),{sections}=await readBundledNativeSkeleton(prior.lazySource,{sha:m.rawSHA,bytes:m.rawBytes,recipe:m.recipe}),s=sections[0],i=2,u=s.units[i],[b]=u.boxes,source=u.orig;
+ const priorPin=catalog.find(r=>r.document===m.id&&r.page===4);assert.equal(H(source),priorPin.sourceSHA);assert.equal(H(JSON.stringify([[b.x,b.y,b.w,b.h,b.noOverlay===true]])),priorPin.boxSHA);assert.equal(catalog.some(r=>r.document===m.id&&r.page===1),false);
+ // Current source/box is from actual retained original extraction. The
+ // isolated test recreates a controlled synthetic private raw receipt;
+ // production requires the live native parser's document/owner binding.
+ const doc={fileDigest:m.rawSHA,sections,nativeSourceItemAt:bindNativeItemOwnershipDocument(sections,m.rawSHA)},ctx={nativeDocumentRef:doc,documentDigest:m.rawSHA,sourcePage:1,sourceOrdinal:i,nativePageLines:s.units.map(u=>u.orig),nativePageUnits:s.units,nativePageView:s.view,nativePageRotation:s.view.rotation,nativeSectionRef:s};
+ assert.equal(verifiedPublicFilenameFooterLiteral(source,ctx),false,'copied source graph alone cannot establish literal role');
+ const raw={items:[{str:source,dir:'ltr',transform:[b.h,0,0,b.h,b.x,b.y],width:b.w,height:b.h,hasEOL:true,fontName:b.styleRuns[0].fontName}]};recordNativeItemOwnership(raw,s,new Map([[b,[0]]]));
+ assert.equal(verifiedPublicFilenameFooterLiteral(source,ctx),true);
+ const wrong=source.replace('Chamber','腔室');assert.equal(screenReading(source,wrong,ctx).state,'quality-screen');assert.equal(screenReading(source,source,ctx).state,'exact-printed-literal');assert.equal(printedLiteralPolicy(source,ctx).role,'verified-public-filename-footer');assert.equal((await renderText(source,new Map(),()=>assert.fail('no model for literal'),ctx)).text,source);
+ assert.equal(verifiedPublicFilenameFooterLiteral('Open '+source,ctx),false);assert.equal(printedLiteralPolicy('Open '+source,ctx).approved,false);assert.equal(verifiedPublicFilenameFooterLiteral(source,{...ctx,nativeDocumentRef:null}),false);assert.equal(verifiedPublicFilenameFooterLiteral(source,{...ctx,documentDigest:'0'.repeat(64)}),false);
+ assert.equal(verifiedPublicFilenameFooterLiteral(source,{...ctx,sourcePage:2}),false);
+ const other=s.units[3].boxes[0],oldX=other.x,oldY=other.y;other.x=b.x;other.y=b.y;assert.equal(verifiedPublicFilenameFooterLiteral(source,ctx),false,'foreign coincident source must hold');other.x=oldX;other.y=oldY;
+ b.y+=1;assert.equal(verifiedPublicFilenameFooterLiteral(source,ctx),false);
+});
+
+test('quoted printed filename is one protected span, never an exemption for the enclosing instruction',async()=>{
+ const {tokens,protect}=await import('../src/core.mjs'),{printedLiteralPolicy,printedNumericInvariant}=await import('../src/printed-literal-policy.mjs');
+ const filename='TEL Unity 2 DRM Chamber PM 110310.docx',source='Open "'+filename+'" after the chamber cools.',target='腔室冷卻後，開啟「'+filename+'」。',terms=new Map([['chamber','腔室']]);
+ const spans=tokens(source,terms),one=spans.find(s=>s.printedFilename);
+ assert.equal(one?.old,filename);assert.equal(one.value,filename);assert.equal(spans.filter(s=>s.start>=one.start&&s.end<=one.end).length,1);
+ assert.ok(protect(source,terms).seq.some(([,value])=>value===filename));assert.equal(printedLiteralPolicy(source).approved,false);
+ assert.equal(printedNumericInvariant(source,target).exact,true);assert.equal(printedNumericInvariant(source,target.replace('Chamber','腔室')).exact,false);assert.equal(printedNumericInvariant(source,target+filename).exact,false);
+});

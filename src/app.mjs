@@ -244,7 +244,7 @@ function currentFilenameFooter(job,unit,context,index,terms,correctionSet=correc
   if(!doc||!data(doc,'renderComparison')||doc!==data(context,'nativeDocumentRef')||section!==data(context,'nativeSectionRef')||data(doc,'fileDigest')!==data(context,'documentDigest')||data(section,'p')!==page||view!==data(context,'nativePageView')||data(view,'rotation')!==data(context,'nativePageRotation')||corrections!==correctionSet||data(units,String(index))!==unit||units!==data(context,'nativePageUnits')||typeof source!=='string')return false;
   // The explicit ordinal is supplied by the caller; do not spread an
   // arbitrary context object or invoke an accessor while verifying it.
-  const proofContext={documentDigest:data(context,'documentDigest'),sourcePage:page,sourceOrdinal:index,nativePageLines:data(context,'nativePageLines'),nativePageUnits:units,nativePageRotation:data(view,'rotation'),nativePageView:view,nativeSectionRef:section};
+  const proofContext={documentDigest:data(context,'documentDigest'),sourcePage:page,sourceOrdinal:index,nativePageLines:data(context,'nativePageLines'),nativePageUnits:units,nativePageRotation:data(view,'rotation'),nativePageView:view,nativeSectionRef:section,nativeDocumentRef:doc};
   return verifiedPublicFilenameFooterLiteral(source,proofContext)&&!reviewedMemoryOverridePresent(correctionSet,memoryScopeFor(job),fileCorrectionScope(scopeFor(job),doc.fileDigest),source)&&!sourceConflictFor(source,job.docConsumables,terms)&&
    findScopedCorrection(correctionSet,memoryScopeFor(job),source)===null&&findScopedCorrection(correctionSet,fileCorrectionScope(scopeFor(job),doc.fileDigest),source)===null;
  }catch{return false;}
@@ -6504,6 +6504,10 @@ async function translateJobs(selection=jobs,{focusPage=0,bodyFigurePrefetch=null
            if(!current())throw Error('完整旋轉頁原始文字或用語已變更。');
            return {u,a:{text:u.text,caution:true,review:true,untranslated:true,sourceOnlyCandidate:true,historicalSourceOnly:true},remembered:null,builtinText:null,autoHit:null,fallbackCurrent:current,freshRotatedGroup};
           }
+          if(currentFilenameFooter(j,u,renderContext,s.units.indexOf(u),terms,correctionSnapshot)){
+            const ordinal=s.units.indexOf(u),sourceFooterCurrent=captureFilenameFooterCurrent(j,u,renderContext,ordinal,terms,correctionSnapshot);
+            return {u,a:{text:u.text,caution:false,review:false,sourceFilenameFooter:true,sourceFooterCurrent},remembered:null,builtinText:null,autoHit:null};
+          }
           const groupOwner=splitClipOwners.get(u)?.group?splitClipOwners.get(u):null;
           const splitClipTechnical=publicTechnicalPhraseReading(publicTechnical,u);
           if(splitClipTechnical?.splitClipPrimary===true&&!splitClipOwners.has(u)){
@@ -6564,10 +6568,6 @@ async function translateJobs(selection=jobs,{focusPage=0,bodyFigurePrefetch=null
           const fullRaw=fullRawDrafts.get(u);
           if(fullRaw){if(!fullRaw.current())throw Error('原始整組文字或用語已變更。');return {u,a:{text:u.text,caution:true,review:true,untranslated:true,issue:'native-full-raw-group-draft',sourceOnlyCandidate:true,nativeRawReconstructedBody:true},remembered:null,builtinText:null,autoHit:null,fullRawDraft:fullRaw,fallbackCurrent:fullRaw.current};}
 
-          if(currentFilenameFooter(j,u,renderContext,s.units.indexOf(u),terms,correctionSnapshot)){
-            const ordinal=s.units.indexOf(u),sourceFooterCurrent=captureFilenameFooterCurrent(j,u,renderContext,ordinal,terms,correctionSnapshot);
-            return {u,a:{text:u.text,caution:false,review:false,sourceFilenameFooter:true,sourceFooterCurrent},remembered:null,builtinText:null,autoHit:null};
-          }
           if(verifiedInstitutionHeaderLiteral(u.text,{...renderContext,sourceOrdinal:s.units.indexOf(u)}))
             return {u,a:{text:u.text,caution:false,review:false,sourceInstitutionHeader:true},remembered:null,builtinText:null,autoHit:null};
           const feed=readCassetteFeedLimit(u.text,j.cassetteFeedContext);

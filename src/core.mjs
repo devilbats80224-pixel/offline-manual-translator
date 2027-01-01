@@ -10,7 +10,7 @@ import {readScopedVerifiedCatalogueLabel} from './scoped-lexical-resolution.mjs'
 import {readClosedOcrWholeMeaning} from './ocr-closed-context.mjs';
 import {nativeItemOwnershipForDocument,nativeTypedRoleOwnershipForDocument} from './native-item-ownership.mjs';
 import {verifiedPublicFilenameFooterLiteral} from './native-filename-footer.mjs';
-import {renderPrintedPageLabel,printedSafeLabelRole,printedLiteralPolicy,printedNumericInvariant,unscopedPrintedSymbol,verifiedInstitutionHeaderLiteral,verifiedNativeChamberSuffixLiteral} from './printed-literal-policy.mjs';
+import {renderPrintedPageLabel,printedSafeLabelRole,printedLiteralPolicy,printedNumericInvariant,quotedPrintedFilenameSpans,unscopedPrintedSymbol,verifiedInstitutionHeaderLiteral,verifiedNativeChamberSuffixLiteral} from './printed-literal-policy.mjs';
 import {equipmentModelSpans,catalogModelSpans,exactCatalogModelLabel} from './domain-source-sense.mjs';
 import {publicTechnicalPhraseForSource} from './public-technical-phrases.mjs';
 import {defaultTerms} from './glossary.mjs';
@@ -94,7 +94,7 @@ export function tokens(text, terms) {
   const workpiece='(?:wafer|reticle|photo\\s*mask|mask|cassette|FOUP|SMIF\\s+box)(?:s|es)?';
   const action='(?<workpieceAction>load|unload)(?=\\s+(?:(?:the|a|an|this|that|any|all)\\s+)?'+workpiece+'\\b)';
   const rx = new RegExp('(?<![A-Za-z0-9])(?:'+[action,...needles,fig,part,qty].join('|')+')(?![A-Za-z0-9])','giu');
-  const protectedModels=equipmentModelSpans(text),models=[...protectedModels,...catalogModelSpans(text).filter(x=>!protectedModels.some(m=>m.start<x.end&&m.end>x.start))];
+  const filenames=quotedPrintedFilenameSpans(text),protectedModels=equipmentModelSpans(text).filter(x=>!filenames.some(m=>m.start<x.end&&m.end>x.start)),models=[...filenames,...protectedModels,...catalogModelSpans(text).filter(x=>![...filenames,...protectedModels].some(m=>m.start<x.end&&m.end>x.start))];
   const grades=printedAbrasiveGradeSpans(text).filter(g=>!models.some(m=>m.start<g.end&&m.end>g.start));
   const ordinary=[...text.matchAll(rx)].filter(m=>![...models,...grades].some(x=>x.start<m.index+m[0].length&&x.end>m.index)).map(m=>({
     start:m.index,end:m.index+m[0].length,old:m[0],
@@ -1262,7 +1262,7 @@ async function renderTextInternal(source,terms,call,{maintenanceContext:fromPage
     const held=guardDomainSenseDraft(source,{text:source,caution,review:true});
     if(held.untranslated&&held.issue==='printed-equipment-model-identity')return held;
   }
-  const lockedTerminology=lockedModel||spans.some(({old})=>approvedBrandTerm(old)||approvedEtchEquipmentTerm(old)||approvedDomainTerm(old,terms)||!scanLimit&&approvedMechanicalTerm(old));
+  const lockedTerminology=lockedModel||spans.some(({printedFilename})=>printedFilename===true)||spans.some(({old})=>approvedBrandTerm(old)||approvedEtchEquipmentTerm(old)||approvedDomainTerm(old,terms)||!scanLimit&&approvedMechanicalTerm(old));
   const modelIssues=target=>{const issues=translationIssues(source,target,fromPage);if(!printedNumericInvariant(source,target).exact)issues.push('printed-numeric-order-screen');if(lockedModel&&modelProseEcho(source,target,modelSpans,spans))issues.push('printed-model-prose-echo');return issues;};
   const simpleDraft=resolveSimpleOperationalDraft(source,terms,{maintenanceContext:fromPage});if(simpleDraft&&!modelIssues(simpleDraft.text).length)return simpleDraft;
   // Exact approved semantic candidates precede generative decoding. Current

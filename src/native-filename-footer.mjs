@@ -2,7 +2,7 @@
 // A syntactically similar filename or a bare digest is not literal authority.
 import catalog from './native-filename-footer-catalog.json' with {type:'json'};
 import {boundedSourceSHA256 as sha} from './bounded-source-sha.mjs';
-import {nativeItemOwnershipForPage} from './native-item-ownership.mjs';
+import {nativeItemOwnershipForPage,captureNativeItemOwnershipRowForDocument} from './native-item-ownership.mjs';
 import {readNativeSeedLegacyOwnerMap} from './native-page-text.mjs';
 const own=(o,k)=>{const d=Object.getOwnPropertyDescriptor(o,k);return d&&Object.hasOwn(d,'value')?d.value:undefined;};
 const dense=(a,n)=>Array.isArray(a)&&Object.getPrototypeOf(a)===Array.prototype&&own(a,'length')===n&&Reflect.ownKeys(a).length===n+1&&Array.from({length:n},(_,i)=>own(a,String(i))!==undefined).every(Boolean);
@@ -79,9 +79,31 @@ function exactFooterGraph(source,context){
  const owner=nativeItemOwnershipForPage(section)?.rows[r.index];
  return owner?.role==='native-extraction-source-items-only'&&owner.ordinal===r.index&&owner.sourceSHA===r.sourceSHA&&owner.indices.length===1&&owner.lineItemSHAs.length===1;
 }
+// A reviewed footer repeated on another page of the same original
+// edition retains its role without an extra page-specific text snapshot.
+// Its live raw item owner, exact authored box and prior independently
+// established geometry are mandatory; a filename-looking sentence or a
+// copied native skeleton can never become literal authority.
+function recurringNativeFooter(source,context){
+ if(typeof source!=='string'||!/^.+\.(?:docx?|pdf|pptx?|xlsx?)$/iu.test(source))return false;
+ const edition=own(context,'documentDigest'),page=own(context,'sourcePage'),index=own(context,'sourceOrdinal'),doc=own(context,'nativeDocumentRef'),section=own(context,'nativeSectionRef'),units=own(context,'nativePageUnits'),lines=own(context,'nativePageLines'),view=own(context,'nativePageView');
+ if(typeof edition!=='string'||!Number.isSafeInteger(page)||page<1||!Number.isSafeInteger(index)||index<0||own(doc,'fileDigest')!==edition||
+  own(own(doc,'sections'),String(page-1))!==section||own(section,'p')!==page||own(section,'units')!==units||own(section,'view')!==view||
+  !dense(units,units?.length)||!dense(lines,units.length)||lines[index]!==source||lines.filter(s=>s===source).length!==1)return false;
+ const sourceSHA=sha(source),candidates=[...byPage.values()].filter(r=>!r.retainedExactSourceOwner&&r.edition===edition&&r.page!==page&&r.sourceSHA===sourceSHA&&!Object.hasOwn(r,'trailingPrintedPage'));
+ if(!candidates.length)return false;
+ const graph=nativeGraph(context,{count:units.length,index});if(!graph)return false;
+ const boxSHA=sha(JSON.stringify(graph.selected)),owner=captureNativeItemOwnershipRowForDocument(doc,page,index);
+ if(!owner?.current()||owner.owner.role!=='native-extraction-source-items-only'||owner.owner.sourceSHA!==sourceSHA||owner.owner.indices.length!==1||owner.owner.lineItemSHAs.length!==1)return false;
+ // The catalog's sourceGeometrySHA uses its historical canonical owner
+ // graph, not the private native item's different geometry fingerprint.
+ // Compare the same exact authored box encoding from the prior witness;
+ // the live private owner separately verifies its actual raw geometry.
+ return candidates.some(r=>r.boxSHA===boxSHA)&&owner.current();
+}
 export function verifiedPublicFilenameFooterLiteral(source,context={}){
  try{
-  if(exactFooterGraph(source,context))return true;
+  if(exactFooterGraph(source,context)||recurringNativeFooter(source,context))return true;
   // An independently recovered native paragraph may have changed the page
   // graph while the original footer owner is byte-for-byte unchanged.
   // Use only the parser's private raw-member remap, not caller skeletons,
