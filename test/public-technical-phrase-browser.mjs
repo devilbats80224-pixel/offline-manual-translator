@@ -1,5 +1,5 @@
 import {startSopCurrentReading} from './sop-current-reading-start.mjs';
-import {readScopedVerifiedOrdinaryArchive,verifyScopedOrdinaryArchivePairs,verifyScopedOrdinaryMountedFrame,verifyScopedOrdinaryArchiveOutput} from './current-verified-ordinary-archive-proof.mjs';
+import {readScopedVerifiedOrdinaryArchive,verifyScopedOrdinaryArchivePairs,verifyScopedOrdinaryMountedFrame,verifyScopedOrdinaryArchiveOutput,readVerifiedInsertedGraphicPage,verifyInsertedGraphicOutputPage} from './current-verified-ordinary-archive-proof.mjs';
 import {readCurrentFo10Archive,verifyFo10MountedCover,verifyFo10SavedCover}from'./current-foam10-archive-proof.mjs';
 import {readCurrentFo17OrdinaryArchive,verifyFo17OrdinaryMountedFrame,verifyFo17OrdinaryArchiveOutput,verifyFo17ArchivePairs} from './current-fo17-ordinary-archive-proof.mjs';
 import{currentCompleteRasterArchiveLane,readCurrentCompleteRasterArchive,verifyCurrentCompleteRasterPairs,previousImageClaimObservation,verifyCurrentCompleteRasterMountedFrame,verifyCurrentCompleteRasterOutput}from'./current-complete-raster-archive-proof.mjs';
@@ -827,6 +827,17 @@ async function verifyOutput(output){
    const [x,y]=await Promise.all([original.getPage(p),saved.getPage(p)]);
    try{
     need(JSON.stringify([x.view,x.rotate])===JSON.stringify([y.view,y.rotate]),'reopened page geometry changed');nativeGeometryPages++;
+    // The old Fo33 p6 Reset claim was source-only until the independently
+    // reviewed adjacent label was installed. Verify the exact current source
+    // page and saved raster/search carrier, including all unchanged photo
+    // owners; keep the ordinary tests for every other page unchanged.
+    if(isRaster&&docId==='foamtec-33'&&p===6){
+     const current=await readVerifiedInsertedGraphicPage({sha:row.sha256,bytes:row.bytes,pages:row.pages,page:p});
+     const proof=await verifyInsertedGraphicOutputPage(current,output,p);
+     const actual=String((await y.getTextContent()).items.map(x=>x.str??'').join(' ')).replace(/\s+/gu,'');
+     need(current.graphics.every(g=>actual.includes(g.target.replace(/\s+/gu,''))),'independently reopened exact translated graphic text');
+     protectedSavedRows+=proof.protectedRows;savedRowsChanged+=proof.rows;continue;
+    }
     const selected=groups.filter(g=>g.page===p),protectedSpecs=protectedRegionSpecs(p),protectedRegions=protectedSpecs.map(r=>normalizedBox(r.box)),compact=compactBoxes(p);if(!selected.length&&!protectedRegions.length&&!compact.length&&!(isTelComposite&&p===1))continue;
     const boxes=await sourceRegions(p);let before,after;
     try{before=raster(input,p);after=raster(output,p);}catch(e){firstVisualFailure={case:'saved-independent-raster',page:p,dpi:isRaster?144:72};throw e;}
