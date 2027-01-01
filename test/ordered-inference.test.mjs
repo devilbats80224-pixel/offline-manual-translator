@@ -35,11 +35,9 @@ test('abort and real processing failure are not swallowed or retried',async()=>{
  assert.deepEqual(seen,[['a',0],['b',1]]);
 });
 
-test('auxiliary eligibility is bounded and serial for weak or tiny devices',async()=>{
+test('auxiliary eligibility is device resource based, not source size',async()=>{
  const {allowAuxiliaryInference:ok}=await import('../src/ordered-inference.mjs');
- const medium={bytes:3000000,pages:18,cores:6,memory:undefined};
- assert.equal(ok(medium),true);
- for(const patch of [{bytes:17*1024*1024},{cores:2},{cores:4},{pages:7},{pages:27},{memory:2},{memory:NaN}]){
-  assert.equal(ok({...medium,...patch}),false);
- }
+ const medium={bytes:3000000,pages:18,cores:6,memory:8};
+ for(const patch of [{},{bytes:17*1024*1024},{pages:1},{pages:27}])assert.equal(ok({...medium,...patch}),true);
+ for(const patch of [{cores:2},{memory:2},{memory:NaN},{memory:undefined}])assert.equal(ok({...medium,...patch}),false);
 });

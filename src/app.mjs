@@ -13,7 +13,7 @@ import {retainedMissingReadingExclusions,retainedDeterministicReadingExclusions,
 import {captureCurrentLocalMultilineReadings} from './pdf-local-multiline-preview.mjs';
 import {retainedDraftOverridePlan,captureRetainedDamagedSourceDraftPlan} from './retained-draft-local-overrides.mjs';
 import {prepareBundledHistoricalDraftPage} from './public-historical-draft-reading.mjs';
-import {createAdaptivePageWorkController,nativePageWorkCost} from './bounded-page-work.mjs';
+import {createAdaptivePageWorkController,nativePageWorkCost,readBrowserPagePressure} from './bounded-page-work.mjs';
 import {ordinaryCommittedPageReady,runSharedOrdinaryVisualCompletion,inspectOrdinaryVisualPage,ordinaryVisualPartialEvidence,ordinaryVisualStageEvidence,appendOrdinaryVisualStageEvidence,ordinaryRequiredBodyRepairPlan,applyOrdinaryRequiredBodyRepairs,currentRequiredReadingEquivalent,createOrdinaryVisualBoundaryCheck} from './ordinary-visual-completion.mjs';
 import {resolveOrdinaryArchiveMountRoute,canMountCompletedArchiveBeforeNativeHydration} from './ordinary-archive-mount-route.mjs';
 import {createCurrentOrdinaryArchiveReader,commitCurrentOrdinaryArchiveFrame} from './ordinary-current-archive-reader.mjs';
@@ -138,7 +138,8 @@ import {runDocumentWork,createSharedModelDispatch,documentWorkWidth} from './mul
 import {ordinaryArchivePreparationSlots,isAutomaticRetainedArchivePreview} from './partial-archive-preparation-budget.mjs';
 import {createRawFigureJob,closeRawFigureJob,beginRawFigureCandidate,finishRawFigureCandidate} from './raw-figure-model-candidate.mjs';
 import {openPackagedEngine,waitForVisualReusePackage} from './embedded-model-package.mjs';
-import {runOrderedInference,SecondaryInferenceError,allowAuxiliaryInference} from './ordered-inference.mjs';
+import {runOrderedInference} from './ordered-inference.mjs';
+import {createAdaptiveModelPool,modelPoolCapacity,embeddedModelBytes} from './adaptive-model-pool.mjs';
 import {createMozillaPageBatch,runOrderedMozillaOwners,chooseMozillaOwnerWindow,createAdaptiveMozillaOwnerController,mozillaOwnerWorkCost} from './mozilla-owner-batch.mjs';
 import {readNativeOcrLineDuplicate,reviewedNativeOcrDuplicateBody,hasNativeLayeredTitleSource,reviewedNativeLayeredTitleLiteral,currentNativeLayeredTitleLiteral} from './native-ocr-line-duplicate.mjs';
 import {readNativeOldProcedureCell} from './native-old-procedure-cell.mjs';
@@ -328,7 +329,7 @@ const bodyWorkOwners=new Set(),ordinaryInitialReadOwners=new Set(),earlyImageWor
 let earlyImageWorkResources={count:0,bytes:0};
 let ordinaryMultiFileAdmission=false,ordinarySharedVisualCeiling=null;
 const documentWorkActive=j=>bodyWorkOwners.has(j)||earlyImageWorkOwners.has(j)||running===j;
-let multiBodyTransport=null,independentBatchExport=null,earlyVisualExportBusy=false;
+let multiBodyTransport=null,sharedBodyPool=null,independentBatchExport=null,earlyVisualExportBusy=false;
 const dispatchDocumentModel=(work,signal)=>multiBodyTransport?multiBodyTransport(work,signal):work();
 const documentResourceOptions=(rows)=>({cores:navigator.hardwareConcurrency,memory:navigator.deviceMemory,bytes:rows.reduce((n,j)=>n+(j.file??j).size,0)});
 let pendingImagePrefetch=null;
@@ -4197,7 +4198,11 @@ async function translateOnDemand(text,signal,provenance,rawFigureAttempt=null){
   if(signal?.aborted)throw new DOMException('已暫停','AbortError');
   const engine=await ensureEngine();
   if(signal?.aborted)throw new DOMException('已暫停','AbortError');
-  try{return await dispatchDocumentModel(()=>engine.translate(text,{signal,provenance,...(rawFigureAttempt?{rawFigureAttempt}:{})}),signal);}
+  try{
+   const primary=()=>engine.translate(text,{signal,provenance,...(rawFigureAttempt?{rawFigureAttempt}:{})});
+   if(sharedBodyPool&&!rawFigureAttempt&&['body','body-conflict'].includes(provenance?.area))return await sharedBodyPool.body(primary,client=>client.translate(text,{signal,provenance}),signal);
+   return await dispatchDocumentModel(primary,signal);
+  }
   catch(error){
    if(!signal?.aborted&&['transport','runtime-state','timeout'].includes(engineErrorKind(error))&&session===engine){try{engine.close?.();}catch{}session=null;recordEngineDiagnostic('inference',error,'manual-retry-needed');}
    throw error;
@@ -6045,30 +6050,25 @@ async function translateJobs(selection=jobs,{focusPage=0,bodyFigurePrefetch=null
   const signal=halt.signal;
   const multi=Boolean(bodyFigureBatch?.multiDocument&&pending.length>1&&!focusPage&&!one);
   const readyFigures=prepareMultiFigures?.(signal)??null;
-  if(multi||readyFigures)multiBodyTransport=createSharedModelDispatch();
+  const vectorEngine=typeof __MOZILLA_ENGINE__!=='undefined'&&__MOZILLA_ENGINE__;
+  let packedModelBytes=0;
+  const inferenceResources=()=>({cores:navigator.hardwareConcurrency,memoryGiB:navigator.deviceMemory,
+   packedModelBytes:packedModelBytes||(packedModelBytes=embeddedModelBytes(document.querySelectorAll('script[data-resource]'))),pressure:readBrowserPagePressure()});
+  if(!__LITE__&&!vectorEngine&&!syntheticPublic&&!one&&!focusPage){
+   sharedBodyPool=createAdaptiveModelPool({resources:inferenceResources,
+    openAuxiliary:async()=>{const owner=createAuxiliaryEngine();try{return {client:await openPackagedEngine(owner.open,undefined,signal),close:()=>owner.close()};}catch(error){owner.close();throw error;}},
+    recoverable:error=>['transport','runtime-state','timeout'].includes(engineErrorKind(error))});
+   multiBodyTransport=sharedBodyPool.primary;
+  }else if(multi||readyFigures)multiBodyTransport=createSharedModelDispatch();
   if(readyFigures)for(const job of selection)readyFigures.notify(job);
   const processDocument=async j=>{
   delete j.translationError;clearOrdinaryBodyFailure(j);
   const bodyAttemptDoc=j.doc;let bodyStage='body-start',bodyStagePage=j.sections.length+1;
-  let extra=null,extraSession,extraUnavailable=multi,ownerModelBatch=null,beforeFreshBodyProvider=null;
-  const releaseExtra=()=>{extra?.close();extra=null;extraSession=null;};
-  signal.addEventListener('abort',releaseExtra,{once:true});
+  let ownerModelBatch=null,beforeFreshBodyProvider=null;
   async function translateDraft(text,lane,provenance){
    if(beforeFreshBodyProvider)await beforeFreshBodyProvider();
-   if(lane===0){if(ownerModelBatch&&['body','body-conflict'].includes(provenance?.area)&&provenance.source&&typeof provenance.source==='object'&&provenance.context&&typeof provenance.context==='object')return ownerModelBatch.request(text,provenance);return translateOnDemand(text,signal,provenance);}
-   if(signal.aborted)throw new DOMException('已暫停','AbortError');
-   if(extraUnavailable)throw new SecondaryInferenceError('本機第二引擎不可用。');
-   try{
-    extra??=createAuxiliaryEngine();
-    extraSession??=(__LITE__?extra.open():openPackagedEngine(extra.open,undefined,signal));
-    const client=await extraSession;
-    if(signal.aborted)throw new DOMException('已暫停','AbortError');
-    return await client.translate(text,{signal,provenance});
-   }catch(error){
-    if(signal.aborted||error?.code==='MOZILLA_EMPTY_TARGET')throw error;
-    extraUnavailable=true;releaseExtra();
-    throw new SecondaryInferenceError('本機第二引擎不可用，改由主要引擎接手。',{cause:error});
-   }
+   if(ownerModelBatch&&['body','body-conflict'].includes(provenance?.area)&&provenance.source&&typeof provenance.source==='object'&&provenance.context&&typeof provenance.context==='object')return ownerModelBatch.request(text,provenance);
+   return translateOnDemand(text,signal,provenance);
   }
   bodyWorkOwners.add(j);running??=j;
   try{
@@ -6097,7 +6097,7 @@ async function translateJobs(selection=jobs,{focusPage=0,bodyFigurePrefetch=null
       const nativeVectorSession=typeof __MOZILLA_ENGINE__!=='undefined'&&__MOZILLA_ENGINE__&&!syntheticPublic;
       const ownerWindow=chooseMozillaOwnerWindow(resourceOptions),ownerScheduler=createAdaptiveMozillaOwnerController({...resourceOptions,owners:j.doc.sections.reduce((n,s)=>n+(s.units?.length??0),0)});
       const canPair=i=>!focus&&!__LITE__&&!one&&i>0&&!!j.doc.renderComparison&&draftWidthAt(i)>1;
-      const canParallelInference=i=>canPair(i)&&(nativeVectorSession||!extraUnavailable&&allowAuxiliaryInference({bytes:j.file.size,pages:j.doc.sections.length,cores:navigator.hardwareConcurrency,memory:navigator.deviceMemory}));
+      const canParallelInference=i=>canPair(i)&&(nativeVectorSession||sharedBodyPool&&modelPoolCapacity(inferenceResources())>1);
       const pageRevision=()=>[activeGlossary(j),catalogStamp(j.docConsumables),catalogStamp(j.reviewedTerms),corrections,memoryScopeFor(j),chamberScopeFor(j)];
       const reusesAhead=new Map();
       const batchIndex=syntheticPublic?null:await bundledReviewedPairIndex();
@@ -7133,7 +7133,7 @@ async function translateJobs(selection=jobs,{focusPage=0,bodyFigurePrefetch=null
         await new Promise(r=>setTimeout(r,0));
         }finally{stopNativeBodyWarm();}
       }
-  }catch(error){if(!signal.aborted&&!cancelled&&j.doc===bodyAttemptDoc){recordOrdinaryBodyFailure(j,{stage:bodyStage,page:bodyStagePage,error,expectedDoc:bodyAttemptDoc});j.translationError=typeof error?.message==='string'&&error.message?error.message:'正文處理未完成';}throw error;}finally{signal.removeEventListener('abort',releaseExtra);releaseExtra();bodyWorkOwners.delete(j);readyFigures?.notify(j);if(running===j)running=bodyWorkOwners.values().next().value??null;clearPendingRawCanonicalCards(j);showQueue();setButtons();scheduleOrdinaryVisualCompletion(j);}
+  }catch(error){if(!signal.aborted&&!cancelled&&j.doc===bodyAttemptDoc){recordOrdinaryBodyFailure(j,{stage:bodyStage,page:bodyStagePage,error,expectedDoc:bodyAttemptDoc});j.translationError=typeof error?.message==='string'&&error.message?error.message:'正文處理未完成';}throw error;}finally{bodyWorkOwners.delete(j);readyFigures?.notify(j);if(running===j)running=bodyWorkOwners.values().next().value??null;clearPendingRawCanonicalCards(j);showQueue();setButtons();scheduleOrdinaryVisualCompletion(j);}
   };
   try{
     if(multi)await runDocumentWork(pending,{...documentResourceOptions(pending),signal,externalActive:()=>({count:ordinaryVisualActiveResources.count+earlyImageWorkResources.count,bytes:ordinaryVisualActiveResources.bytes+earlyImageWorkResources.bytes}),work:async job=>{try{await processDocument(job);}catch(e){if(signal.aborted||cancelled)throw e;showQueue();}}});
@@ -7145,7 +7145,7 @@ async function translateJobs(selection=jobs,{focusPage=0,bodyFigurePrefetch=null
     if(completion?.processState==='processed-incomplete')status('文字處理已完成，但仍有待補譯、圖字或原位核對項目。可查看來源清冊並匯出草稿。');
     else status((jobs.some(x=>x.doc?.scannedPages?.length)?'已處理文字層；掃描頁另列圖片對照。':jobs.some(x=>x.incomplete)?'文字層已處理，有些片段保留原文待確認。':jobs.length===1?'已處理文字層。':'本批已處理文字層。')+'可切換文件查看，並匯出原格式。');
   }catch(e){status(cancelled||e.name==='AbortError'?'已暫停。保留已完成頁面，可以繼續。':'翻譯未完成：'+e.message+'。已完成部分仍保留。',!cancelled);}
-  finally{await readyFigures?.finish();multiBodyTransport=null;running=null;halt=null;clearPendingRawCanonicalCards();persistLearning();redraw();}
+  finally{await readyFigures?.finish();await sharedBodyPool?.close();sharedBodyPool=null;multiBodyTransport=null;running=null;halt=null;clearPendingRawCanonicalCards();persistLearning();redraw();}
 }
 // Full SOP is deliberately manual-start. Only the authenticated whole-document
 // handoff may reuse an exact installed reading on the user's explicit Go.

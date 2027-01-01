@@ -31,11 +31,7 @@ export async function runOrderedInference(input,run,{parallel=false,signal}={}){
  abort();return output;
 }
 
-export function allowAuxiliaryInference({bytes,pages,cores,memory}){
- if(!Number.isFinite(bytes)||bytes<=0||bytes>16*1024*1024||
-   !Number.isInteger(pages)||pages<8||pages>26||
-   !Number.isFinite(cores)||cores<4)return false;
- // WebKit does not provide a memory estimate; on that path require more
- // reported cores rather than inferring free memory from the file size.
- return memory==null?cores>=6:Number.isFinite(memory)&&memory>=4;
+// Only device resources decide eligibility, never source byte/page limits.
+export function allowAuxiliaryInference({cores,memory}){
+ return Number.isFinite(cores)&&cores>=4&&Number.isFinite(memory)&&memory>=4;
 }
