@@ -86,3 +86,9 @@ test('four independently qualified current complete source members replace sole 
  }
  const header="PM PROCEDURE USING FOAMTEC'S PM KIT (CONT’D):",first=currentRevision.proofs[0];assert.equal(readAcceptedPageAssociation({edition:first.edition,page:first.page,kind:'body',source:header})?.translation,'使用豐美國際保養套件的保養程序（續）：');
 });
+test('Fo01 actual video-link source moves only its exact approved origin; other known scopes remain and step 1 was already correct',()=>{
+ const [q]=currentRevision.scopeTransfers;assert.equal(currentRevision.scopeTransfers.length,1);assert.ok(verifyQualifiedSemanticRevision(q));
+ const a=readAcceptedPageAssociation(q);assert.equal(a?.translation,q.target);assert.equal(a?.evidenceSHA,q.evidenceSHA);assert.equal(readPositiveApprovedSense(q.source,q)?.translation,q.target);assert.equal(readPositiveApprovedSense(q.source)?.status,'approved-scope-required');
+ const old=pack.pairs.find(p=>p.sourceSHA===q.sourceSHA&&p.targetSHA===q.retired.targetSHA);assert.deepEqual(old.origins,q.retired.origins.filter(o=>o.edition!==q.edition));for(const origin of old.origins){assert.equal(readAcceptedPageAssociation({...origin,source:q.source})?.translation,old.translation);}
+ const step1=readAcceptedPageAssociation({source:src,edition:q.edition,page:q.page,kind:'body'});assert.equal(step1?.translation,target);
+});
