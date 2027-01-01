@@ -1,5 +1,5 @@
 import {verifyReviewedSingletonSource} from './reviewed-native-singleton-source-fixture.mjs';
-import {verifyReviewedGroupAssociations} from './reviewed-group-association-source-fixture.mjs';
+import {verifyReviewedGroupAssociations,currentGroupExpectation} from './reviewed-group-association-source-fixture.mjs';
 // The existing mandatory public-source fixture calls this with the actual
 // untouched native page. No browser, inference, original text publication or
 // physical target segmentation.
@@ -27,10 +27,10 @@ export async function verifyReviewedCompleteNativeSource({doc,args,proof}){
  const associations=await verifyReviewedGroupAssociations(doc,pin,proof,args.source);
  const s=args.section,newRows=proof.readings.filter(r=>r.reviewedCompleteNativeGroup);
  if(reviewed.pages.some(p=>p.edition===pin.edition&&p.groups.some(g=>g.beforeProvider))){const step=await verifyReviewedShortStepSource(doc,app,proof,pin);assert.equal(step.groups,pin.groups.some(g=>g.beforeProvider)?1:0);}
- assert.deepEqual(newRows.map(r=>r.targetSHA),pin.groups.map(r=>r.targetSHA));
+ assert.deepEqual(newRows.map(r=>r.targetSHA),pin.groups.map(r=>currentGroupExpectation(pin,r).targetSHA));
  assert.equal(readPublicReconstructedPrimaryGroups(proof,{edition:args.edition,section:s,sections:doc.sections}),null);
  let members=0;
- for(const [i,g] of pin.groups.entries()){
+ for(const [i,g] of pin.groups.map(g=>currentGroupExpectation(pin,g)).entries()){
   const source=g.rows.map(r=>s.units[r.index].text).join(' '),r=newRows[i];
   assert.equal(H(source),g.sourceSHA);assert.equal(H(r.target),g.targetSHA);assert.equal(r.source,source);
   assert.ok(printedNumericInvariant(source,r.target).exact);assert.ok(admitsDomainSentence(source,r.target));assert.deepEqual(translationIssues(source,r.target,true),[]);
@@ -42,7 +42,7 @@ export async function verifyReviewedCompleteNativeSource({doc,args,proof}){
  assert.ok(start>0&&end>start);let revision=0,override=null;
  const bindings={coverageRevision:()=>[revision],termsFor:()=>new Map(),memoryScopeFor:()=> 'fab',fileCorrectionScope:()=> 'fab:document-'+args.edition,scopeFor:()=> 'fab',sourceConflictFor:()=>false,findScopedCorrection:(_c,_scope,t)=>t===override?'owner correction':null,corrections:[],guardDomainSenseDraft,readPublicReconstructedPrimaryGroups,readPublicPrimaryBodyReading};
  const run=new Function(...Object.keys(bindings),app.slice(start,end)+'return reconstructedBodySection;')(...Object.values(bindings));
- const card=await run(job,body);assert.ok(!card||card.current());assert.equal(JSON.stringify(body),before);const visible=(card?.section.result??[]).map(H);assert.ok(pin.groups.every(g=>visible.includes(g.targetSHA)===Boolean(g.beforeProvider&&!g.associationSourceGlossary||g.singletonBeforeProvider)));
+ const card=await run(job,body);assert.ok(!card||card.current());assert.equal(JSON.stringify(body),before);const visible=(card?.section.result??[]).map(H);assert.ok(pin.groups.every(g=>visible.includes(currentGroupExpectation(pin,g).targetSHA)===Boolean(g.beforeProvider&&!g.associationSourceGlossary||g.singletonBeforeProvider)));
  let negatives=singleton.negatives;
  const supersession=pin.groups.find(g=>g.supersedes);
  if(supersession){
