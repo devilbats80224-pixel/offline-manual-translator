@@ -397,11 +397,11 @@ function nativeSkeletonDigest(pack){
 const sameBytes=(a,b)=>equalReviewedFixedBytes(a,b);
 const pngCrcTable=Uint32Array.from({length:256},(_,i)=>{for(let k=0;k<8;k++)i=(i&1)?0xedb88320^(i>>>1):i>>>1;return i>>>0;});
 const exactArray=(a,b)=>Array.isArray(a)&&Array.isArray(b)&&a.length===b.length&&a.every((v,i)=>v===b[i]);
-const finiteNumber=n=>typeof n==='number'&&Number.isFinite(n)&&Math.abs(n)<1e6;
+const finiteNumber=n=>typeof n==='number'&&Number.isFinite(n);
 const frozenTree=x=>{if(x&&typeof x==='object'&&!Object.isFrozen(x)){for(const v of Object.values(x))frozenTree(v);Object.freeze(x);}return x;};
 export function completedVisualFrameGeometry(view){
  try{const {viewBox,rotation=0,userUnit=1}=view??{};
-  return Array.isArray(viewBox)&&viewBox.length===4&&viewBox.every(finiteNumber)&&viewBox[2]>viewBox[0]&&viewBox[3]>viewBox[1]&&[0,90,180,270].includes(rotation)&&finiteNumber(userUnit)&&userUnit>0?{viewBox:viewBox.slice(),rotation,userUnit}:null;
+  return Array.isArray(viewBox)&&viewBox.length===4&&viewBox.every(finiteNumber)&&Number.isFinite(viewBox[2]-viewBox[0])&&Number.isFinite(viewBox[3]-viewBox[1])&&viewBox[2]>viewBox[0]&&viewBox[3]>viewBox[1]&&[0,90,180,270].includes(rotation)&&finiteNumber(userUnit)&&userUnit>0?{viewBox:viewBox.slice(),rotation,userUnit}:null;
  }catch{return null;}
 }
 // The normalized receipt is shared by publisher and installed reader. A
@@ -472,10 +472,10 @@ function decodeCompletedPng(s,w,h){
 function completedFrameRows(f,body,concealedOrdinals=[]){
  const groups=readOrdinaryArchiveProjectedGroups(body);
  if(f.rows===undefined)return groups?false:null;
- if(!Array.isArray(f.rows)||f.rows.length>3000)return false;
+ if(!Array.isArray(f.rows))return false;
  const seen=new Set(),members=new Set(),out=[];
  for(const r of f.rows){
-  if(!r||Reflect.ownKeys(r).length!==5||!['rowId','source','translation','memberOrdinals','boxes'].every(k=>Object.hasOwn(r,k))||!Number.isSafeInteger(r.rowId)||seen.has(r.rowId)||typeof r.source!=='string'||typeof r.translation!=='string'||!r.translation.trim()||r.translation.length>8000||!Array.isArray(r.memberOrdinals)||!r.memberOrdinals.length||r.memberOrdinals.length>64||!r.memberOrdinals.includes(r.rowId)||r.memberOrdinals.some((i,k)=>!Number.isSafeInteger(i)||i<0||i>=body.lines.length||members.has(i)||k>0&&i!==r.memberOrdinals[k-1]+1)||!Array.isArray(r.boxes)||!r.boxes.length||r.boxes.length>64)return false;
+  if(!r||Reflect.ownKeys(r).length!==5||!['rowId','source','translation','memberOrdinals','boxes'].every(k=>Object.hasOwn(r,k))||!Number.isSafeInteger(r.rowId)||seen.has(r.rowId)||typeof r.source!=='string'||typeof r.translation!=='string'||!r.translation.trim()||!Array.isArray(r.memberOrdinals)||!r.memberOrdinals.length||!r.memberOrdinals.includes(r.rowId)||r.memberOrdinals.some((i,k)=>!Number.isSafeInteger(i)||i<0||i>=body.lines.length||members.has(i)||k>0&&i!==r.memberOrdinals[k-1]+1)||!Array.isArray(r.boxes)||!r.boxes.length)return false;
   const sources=r.memberOrdinals.map(i=>body.lines[i]);
   if(r.source!==sources.join(' ')||!ordinaryArchiveFrameRowMatches(body,r)||r.boxes.some(b=>!Array.isArray(b)||b.length!==4||!b.every(finiteNumber)||b[0]<0||b[1]<0||b[2]>f.width||b[3]>f.height||b[2]<=b[0]||b[3]<=b[1]))return false;
   seen.add(r.rowId);r.memberOrdinals.forEach(i=>members.add(i));
@@ -495,9 +495,9 @@ export function captureVisualDraftLayoutMetadata(xs){
  return Object.freeze((Array.isArray(xs)?xs:[]).map(x=>Object.freeze(Object.fromEntries(layoutScalarKeys.filter(k=>['string','number','boolean'].includes(typeof x?.[k])&&(typeof x[k]!=='number'||Number.isFinite(x[k]))).map(k=>[k,x[k]]).concat(layoutGeometryKeys.flatMap(k=>layoutRect(x?.[k])?[[k,Object.freeze(x[k].slice())]]:[]))))));
 }
 export function validateCompletedVisualLayoutMetadata(layout,page){
- if(!Array.isArray(layout)||layout.length>8000)return null;
+ if(!Array.isArray(layout))return null;
  for(const r of layout){
-  if(!r||typeof r!=='object'||Array.isArray(r)||Reflect.ownKeys(r).some(k=>!metadataKeys.has(k)||!Object.hasOwn(Object.getOwnPropertyDescriptor(r,k)??{},'value')||(layoutGeometryKeys.includes(k)?!layoutRect(r[k]):!['string','number','boolean'].includes(typeof r[k])||typeof r[k]==='string'&&r[k].length>100000||typeof r[k]==='number'&&!Number.isFinite(r[k])))||r.page!==undefined&&r.page!==page||r.saveVerified===true||typeof r.state==='string'&&/(?:held|unplaced|overflow|untranslated|not-run)/iu.test(r.state))return null;
+  if(!r||typeof r!=='object'||Array.isArray(r)||Reflect.ownKeys(r).some(k=>!metadataKeys.has(k)||!Object.hasOwn(Object.getOwnPropertyDescriptor(r,k)??{},'value')||(layoutGeometryKeys.includes(k)?!layoutRect(r[k]):!['string','number','boolean'].includes(typeof r[k])||typeof r[k]==='number'&&!Number.isFinite(r[k])))||r.page!==undefined&&r.page!==page||r.saveVerified===true||typeof r.state==='string'&&/(?:held|unplaced|overflow|untranslated|not-run)/iu.test(r.state))return null;
   if(['sourceRowOrdinal','fragmentIndex','sourceMaskPixels'].some(k=>r[k]!==undefined&&(!Number.isSafeInteger(r[k])||r[k]<0)))return null;
   if(r.sourceFragmentOnly===true&&(r.state!=='ocr-image-text-replaced'||r.tightMask!==true||r.previewDraft!==true||r.semanticApproved!==false||r.saveVerified!==false||!Number.isSafeInteger(r.sourceRowOrdinal)||!Number.isSafeInteger(r.fragmentIndex)||!Number.isSafeInteger(r.sourceMaskPixels)||r.sourceMaskPixels<=0||!layoutGeometryKeys.every(k=>layoutRect(r[k])&&r[k][0]<r[k][2]&&r[k][1]<r[k][3])||r.blocker!==undefined))return null;
  }

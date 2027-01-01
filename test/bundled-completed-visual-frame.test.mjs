@@ -206,3 +206,10 @@ test('complete visual archive keeps source-owner metadata from the captured fram
  const local=await createBundledCompletedVisualFrameRecord({...args,layout:[label]});assert.ok(local,'the source-only layout snapshot may be retained');assert.deepEqual(validateCompletedVisualFrameRecord(local,p).layout,[label]);assert.equal(local.paintAuthority,false);assert.equal(local.saveAuthority,false);
  for(const bad of [{...label,saveVerified:true},{...label,semanticApproved:true},{...label,anchor:[1,2,3]},{...label,sourceRowOrdinal:-1},{...label,sourceMaskPixels:0},{...label,state:'image-caption-unplaced'}])assert.equal(await createBundledCompletedVisualFrameRecord({...args,layout:[bad]}),null);
 });
+
+test('source-owned frame metadata admits real geometry above old member-box and metadata limits, rejects foreign coordinates and Save grants',async()=>{
+ const boxes=Array.from({length:65},(_,i)=>[i/5,0,i/5+.1,1]),rows=[{rowId:0,source:body.lines[0],translation:body.result[0],memberOrdinals:[0],boxes}],layout=Array.from({length:8001},(_,i)=>({page,state:'adjusted',fragmentIndex:i,source:'x'.repeat(i===0?100001:1)}));
+ const f=await createBundledCompletedVisualFrameRecord({...args,rows,layout});assert.ok(f);assert.equal(validateCompletedVisualFrameRecord(f,p).layout.length,8001);
+ const wrong=structuredClone(f);wrong.rows[0].boxes[64][2]=f.width+1;assert.equal(validateCompletedVisualFrameRecord(wrong,p),null);
+ const forged=structuredClone(f);forged.layout[8000].saveVerified=true;assert.equal(validateCompletedVisualFrameRecord(forged,p),null);
+});

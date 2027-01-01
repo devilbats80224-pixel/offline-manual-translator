@@ -95,7 +95,7 @@ import {acceptedSopOpen} from './sop-pdf-bridge.mjs';
 import {p15CursorReading} from './verified-p15-cursor.mjs';
 import {documentDisallowsEgress} from './document-egress-scope.mjs';
 import {readOnlineDraftMemory,serializeOnlineDraftMemory,captureOnlineDraftContext,reusableOnlineDraft,makeOnlineDraft,mergeOnlineDrafts,captureLocalObservedDraftContext,makeLocalObservedDraft,localObservedDraftProposalCurrent,localObservedDraftCandidates,changeLocalObservedDraft} from './online-draft-memory.mjs';
-import {createPortableBackup,readPortableBackup,authorizePortableMemory,portableBackupLimit} from './local-portable-backup.mjs';
+import {createPortableBackup,readPortableBackup,authorizePortableMemory} from './local-portable-backup.mjs';
 import {fixedWorkflowPreference,normalizeAutomaticGlossary,automaticGlossaryForProfile,createAutomaticStorageProtection} from './automatic-workflow.mjs';
 import {normalizeApprovedOfficeDraft,staleOfficeAliasDraft,officePublicDraftSense} from './office-draft-recovery.mjs';
 import {createOrdinaryEquipmentLookup,ordinaryEquipmentPlan,ordinaryProvider,ordinarySearchLink,supportsOrdinaryBatch} from './ordinary-equipment-lookup.mjs';
@@ -172,7 +172,7 @@ import {deriveConsumableTerms,bundledConsumableGuide,catalogConflict} from './do
 import {cleaningPhraseGuide} from './cleaning-context.mjs';
 import {boxFromPoints,repairNotes,repairCard,rememberRepair} from './region-repair.mjs';
 import {memoryKey,rememberCorrection,hasScopedCorrections,findScopedCorrection,isReviewedCorrection,detectCorrectionScope,fileCorrectionScope,isLegacyCorrection,readCorrections,serializeCorrections,mergeCorrections,correctionsMarkdown} from './translation-memory.mjs';
-import {makeWorkspace,readWorkspace,readReceipt,workspaceName,workspaceReceiptFailure,workspaceEntriesLimit} from './workspace.mjs';
+import {makeWorkspace,readWorkspace,readReceipt,workspaceName,workspaceReceiptFailure} from './workspace.mjs';
 import {repeatKey,repeatKeyCandidates,repeatPageProofs,repeatAutomaticScope,findRepeatPages,revalidateChangedRepeatBody,hasRepeatAliases,readRepeatCache,readRepeatStorage,clearRepeatStorage,removeRepeatStorage,commitRepeatStorage,isRepeatStorageCurrent,isRepeatReuseCurrent,repeatStoragePayloadKey,packRepeat,inflateRepeat} from './repeat-cache.mjs';
 import {learningKey,addLearningHints,pendingTermHints,readLearningQueue,serializeLearningQueue} from './learning-queue.mjs';
 import {pendingVerifiedAssociationCount,retainPendingVerifiedAssociation,clearResolvedPendingVerifiedAssociation,clearPendingVerifiedAssociations} from './pending-verified-association.mjs';
@@ -324,7 +324,6 @@ function fillBundledReference(){
  list('reference-procedures',cleaningPhraseGuide);
 }
 fillBundledReference();
-const LIMIT=workspaceEntriesLimit;
 const bodyWorkOwners=new Set(),ordinaryInitialReadOwners=new Set(),earlyImageWorkOwners=new Set();
 let earlyImageWorkResources={count:0,bytes:0};
 let ordinaryMultiFileAdmission=false,ordinarySharedVisualCeiling=null;
@@ -586,14 +585,11 @@ function legacyVettedPayload(){
  return {corrections,automatic:get(automaticMemoryKey)};
 }
 function validateVettedPayload(value){
- const clean=(raw,read,serialize)=>{try{return raw?serialize(read(raw)):'';}catch{return '';}};
+ const clean=(raw,read,serialize)=>{if(raw==null||raw==='')return '';if(typeof raw!=='string')throw Error('本機記憶格式不符。');return serialize(read(raw));};
  let glossary='';
- try{const parsed=JSON.parse(value?.glossary??'null');
-  if(['auto','fab','litho'].includes(parsed?.preset)&&typeof parsed.terms==='string'&&parsed.terms.length<=100_000&&parseGlossary(parsed.terms).size<=2000)
-   glossary=JSON.stringify({preset:parsed.preset,terms:parsed.terms});
- }catch{}
+ if(value?.glossary){const parsed=JSON.parse(value.glossary);if(!['auto','fab','litho'].includes(parsed?.preset)||typeof parsed.terms!=='string')throw Error('本機詞庫格式不符。');glossary=JSON.stringify({preset:parsed.preset,terms:parsed.terms});}
  return {corrections:clean(value?.corrections,raw=>readCorrections(raw,{contextual:'trusted-local'}),serializeCorrections),
-  automatic:clean(value?.automatic,readAutomaticMemory,serializeAutomaticMemory),drafts:clean(value?.drafts,readOnlineDraftMemory,serializeOnlineDraftMemory),glossary};
+  automatic:clean(value?.automatic,raw=>{const input=JSON.parse(raw),rows=readAutomaticMemory(raw);if(input?.version!==1||!Array.isArray(input.rows)||input.rows.length!==rows.length)throw Error('本機自動句庫格式不符。');return rows;},serializeAutomaticMemory),drafts:clean(value?.drafts,readOnlineDraftMemory,serializeOnlineDraftMemory),glossary};
 }
 const vettedMemory=fullSopOffline?null:createDurableMemory({move:indexedMemoryIO(globalThis.indexedDB),seed:legacyVettedPayload,validate:validateVettedPayload});
 const protectStorageOnce=createAutomaticStorageProtection();
@@ -709,7 +705,7 @@ function refreshMemory(){
  const matches=current?.privateSlotMatches&&current.privateSlotMatches.corrections===corrections&&
   current.privateSlotMatches.glossary===activeGlossary(current)&&current.privateSlotMatches.catalogue===current.docConsumables&&memoryOption.checkbox.checked
   ?Array.from(current.privateSlotMatches.pages.values()).reduce((a,b)=>a+b,0):0;
- $('memory-count').textContent='本機 '+(ordinary.length-legacy)+' 筆可套用的修正（手動），'+learned.eligible+' 筆自動驗過的句子。'+(slots?' 原文件位置修正已匯入 '+slots+' 筆；這份文件本次已套用 '+matches+' 筆。':'')+(legacy?' '+legacy+' 筆舊記錄缺少機型或文件，只供參考。':'')+(learned.blocked?' '+learned.blocked+' 筆有衝突，不會套用。':'')+(learned.full?' 自動句庫已滿，仍沿用已驗證的句子，但不再新增。':'')+' 共用核對句庫本次精確命中 '+(current?.batchMemoryHits??0)+' 筆；缺少上下文或仍待核對的不自動套用。';
+ $('memory-count').textContent='本機 '+(ordinary.length-legacy)+' 筆可套用的修正（手動），'+learned.eligible+' 筆自動驗過的句子。'+(slots?' 原文件位置修正已匯入 '+slots+' 筆；這份文件本次已套用 '+matches+' 筆。':'')+(legacy?' '+legacy+' 筆舊記錄缺少機型或文件，只供參考。':'')+(learned.blocked?' '+learned.blocked+' 筆有衝突，不會套用。':'')+' 共用核對句庫本次精確命中 '+(current?.batchMemoryHits??0)+' 筆；缺少上下文或仍待核對的不自動套用。';
  const localDraftCount=onlineDraftMemory.filter(row=>row?.kind==='local-observed-v1'&&row.status==='draft').length;
  if(localDraftCount)$('memory-count').textContent+=' '+localDraftCount+' 筆本機草稿（待核，不作核准詞庫）。';
  if(current?.localObservedDraftHits)$('memory-count').textContent+=' 本次相符未核草稿 '+current.localObservedDraftHits+' 筆，可在詞庫檢查。';
@@ -768,7 +764,6 @@ async function saveManualGlossary(){
  if(fullSopOffline||memoryPending||!memoryOption.checkbox.checked)return;
  const terms=$('terms').value,preset=$('profile').value;
  try{
-  if(terms.length>100_000||parseGlossary(terms).size>2000)throw Error('bounds');
   const exact=JSON.stringify({preset,terms}),readback=await vettedMemory.save({glossary:exact});if(readback?.data?.glossary!==exact)throw Error('Glossary readback');
   if(automaticMemoryBasis)automaticMemoryBasis=Object.freeze({...automaticMemoryBasis,glossary:exact});queueFolderBackup();
   $('memory-status').textContent='自訂術語已在本機保存。';
@@ -782,7 +777,6 @@ $('memory-import').onchange=async e=>{
  const f=e.target.files?.[0];e.target.value='';
  if(!f||loading||running||activeBatch||memoryPending)return;
  try{
-  if(f.size>2_000_000)throw Error('修正檔太大。');
   const raw=await f.text(),before=corrections.length;
   let skippedPurged=0,skippedRecycled=0;
   const safeIncoming=async rows=>{const result=await filterCorrectionImport(rows,await vettedMemory.peek());skippedPurged+=result.purged;skippedRecycled+=result.recycled;return result.rows;};
@@ -812,7 +806,6 @@ $('memory-import').onchange=async e=>{
  }catch(err){$('memory-status').textContent=err.message;}
 };
 
-const totalBytes=()=>jobs.reduce((x,j)=>x+j.file.size,0);
 const finished=j=>!!j?.doc && !j.error && j.sections.length===j.doc.sections.length;
 const ocrReady=j=>Boolean(j?.doc?.scanIllustrations && j.imageSections?.length===j.doc.sections.length&&!j.publicTechnicalImagePending?.size);
 const awaitingImages=j=>Boolean((j?.autoOcr||j?.publicTechnicalImagePending?.size)&&!ocrReady(j));
@@ -1463,7 +1456,7 @@ $('portable-backup-export').onclick=async event=>{
   const raw=await createPortableBackup({history,memory,publicLearned:publicCatalog.exportPortable(),build:historyRecipe()});
   save(new Blob([raw],{type:'application/json;charset=utf-8'}),'翻譯翻譯_完整本機備份.json');
   portableStatus('已匯出本機資料；不含未保存在工具中的原始文件。');
- }catch{portableStatus('未能確認完整備份，原資料保留。');}
+ }catch(e){portableStatus((e instanceof RangeError||e?.name==='QuotaExceededError'?'目前裝置記憶體或儲存空間不足，未能完成備份。':'未能確認完整備份，')+'原資料保留。');}
  finally{portableBusy=false;portableButtons();}
 };
 $('portable-backup-import').onchange=async e=>{
@@ -1472,7 +1465,6 @@ $('portable-backup-import').onchange=async e=>{
  portableBusy=true;portableButtons();portableStatus('檢查備份…');
  let historyResult=null,memoryResult=null;
  try{
-  if(file.size>portableBackupLimit)throw Error('Backup too large');
   const raw=await file.text(),first=JSON.parse(raw);
   if(first?.schema==='paperflow-corrections-v1'){
    await $('memory-import').onchange({target:{files:[file],value:''}});
@@ -1856,7 +1848,7 @@ function setButtons(){
   $('pdf-compare-open').disabled=syntheticPublic&&(!finished(current)||!syntheticFixtureCurrent(current))||loading||!previewReadyCount(current);
   if(compareJob===current)syncPdfPreviewOptions(current);
   $('save').disabled=!documentSaveAvailable(current);$('reading').disabled=syntheticPublic||loading||awaitingImages(current)||(!finished(current)&&!ocrReady(current));$('prep').disabled=loading||!!running||!!activeBatch||!!session;
-  $('file').disabled=syntheticPublicChild||memoryPending||loading||!!running||!!activeBatch||jobs.length>=LIMIT;$('terms').disabled=memoryPending||loading||!!running||!!activeBatch;$('profile').disabled=$('terms').disabled;
+  $('file').disabled=syntheticPublicChild||memoryPending||loading||!!running||!!activeBatch;$('terms').disabled=memoryPending||loading||!!running||!!activeBatch;$('profile').disabled=$('terms').disabled;
   $('page-step').disabled=loading||!!running||!!activeBatch;
   $('ocr').hidden=__LITE__||!current?.doc?.scanIllustrations;
   $('ocr').disabled=syntheticPublic||loading||!!running||!!activeBatch||!current?.doc?.scanIllustrations;
@@ -3229,7 +3221,7 @@ function showBox(box){
 }
 async function renderPatch(source,j){
  const terms=termsFor(j,activeGlossary(j)),lines=source.split(/\r?\n/u).filter(t=>t.trim());
- if(!lines.length||source.length>1400||lines.length>25)throw Error('請只框選一小段字，並核對原文。');
+ if(!lines.length)throw Error('所選原文沒有可翻譯文字。');
  const out=[];let review=false;
  for(const line of lines){
    for(const piece of modelInputForOwnedSource(line,()=>splitLong(line),typeof __MOZILLA_ENGINE__!=='undefined'&&__MOZILLA_ENGINE__)){
@@ -3270,13 +3262,13 @@ async function recognizeManualRegion(j,p,box,ticket){
    crop=await j.doc.regionCanvas(p,box);worker=await openOCR();
    let lines=await worker.recognize(crop,11);
    if(!lines.some(x=>x.confidence>=32&&typeof x.text==='string'&&/[A-Za-z]/u.test(x.text)))lines=await worker.recognize(crop,7);
-   const source=lines.filter(x=>x.confidence>=32&&typeof x.text==='string'&&/[A-Za-z]/u.test(x.text)).map(x=>x.text.trim()).join('\n').slice(0,1400);
+   const source=lines.filter(x=>x.confidence>=32&&typeof x.text==='string'&&/[A-Za-z]/u.test(x.text)).map(x=>x.text.trim()).join('\n');
    if(compareJob!==j||ticket!==compareTicket||!repairDraft)return;
    $('region-source').value=source;
    if(!source){$('region-status').textContent='沒有讀到清楚的英文。可重新小範圍框選，或自己輸入原文再翻。';return;}
    const r=await renderPatch(source,j);
    if(compareJob!==j||ticket!==compareTicket||!repairDraft)return;
-   $('region-translation').value=r.translation.slice(0,2200);
+   $('region-translation').value=r.translation;
    $('region-status').textContent='這是獨立的手動辨識草稿，不會取代畫面或整份譯稿；如要保存請先核對。';
  }catch(e){if(compareJob===j&&ticket===compareTicket)$('region-status').textContent=e.message;}
  finally{
@@ -3294,7 +3286,7 @@ $('region-translate').onclick=async()=>{
   if(!await prepareEngine())throw Error('本機翻譯引擎未就緒。');
   const r=await renderPatch($('region-source').value.trim(),a.j);
   if(repairDraft!==a)return;
-  $('region-translation').value=r.translation.slice(0,2200);
+  $('region-translation').value=r.translation;
   $('region-status').textContent='已重翻框選文字，請核對後再存。';
  }catch(e){if(repairDraft===a)$('region-status').textContent=e.message;}
  finally{regionBusy=false;setButtons();}
@@ -5151,9 +5143,6 @@ async function addOne(file,receipt=[],glossary='',imageSections=[],imageGlossary
 async function addFiles(files,{fullSopPage=0,nativeHostPreview=null,previewPlans=null}={}){
   if(!fullSopOffline)await memoryBootstrap;
   if(loading||running||activeBatch||!files?.length)return;
-  const available=LIMIT-jobs.length;
-  if(files.length>available){status('一次工作可排入 '+LIMIT+' 份文件；超過請另開一批。實際同時處理數會依裝置調整。',true);return;}
-  if(totalBytes()+Array.from(files).reduce((s,f)=>s+f.size,0)>125*1024*1024){status('同批文件合計超過 125 MB，請分批。',true);return;}
   loading=true;setButtons();
   const added=[];
   const automatic=!fullSopOffline&&$('auto-start').checked&&!$('page-step').checked;
@@ -5190,7 +5179,7 @@ async function addFiles(files,{fullSopPage=0,nativeHostPreview=null,previewPlans
 // No new source or arbitrary external URL is accepted; omitted pages never
 // count as rendered/complete. Normal file selection remains unchanged.
 if(!__LITE__&&!fullSopOffline&&!syntheticPublic)Object.defineProperty(window,'requestRetainedPreviewPages',{configurable:false,value:async (entries,{capturePage,checkpointPage}={})=>{
- if(!Array.isArray(entries)||!entries.length||entries.length>LIMIT||loading||running||activeBatch||!$('auto-start').checked||$('page-step').checked||capturePage!==undefined&&typeof capturePage!=='function'||checkpointPage!==undefined&&typeof checkpointPage!=='function')return false;
+ if(!Array.isArray(entries)||!entries.length||loading||running||activeBatch||!$('auto-start').checked||$('page-step').checked||capturePage!==undefined&&typeof capturePage!=='function'||checkpointPage!==undefined&&typeof checkpointPage!=='function')return false;
  const plans=new Map();
  for(const e of entries){const file=e?.file;if(!(file instanceof File)||plans.has(file))return false;
   const plan=retainedPreviewPagePlan({sha:e.sha,bytes:file.size,documentPages:e.documentPages,pages:e.pages,verifyOrigin:verifiedCanonicalPublicSourceOrigin});
@@ -5250,7 +5239,7 @@ async function collectCommittedContextualPage(job,entry,page,sourceProof,revisio
  const rows=currentContextualLearningRows(doc,entry,page),groups=[...readCommittedExactSupplementalGroups({doc,body:entry}),...currentNativeWholeContextualLearningRows(doc,entry,page)];if((!rows.length&&!groups.length)||!current())return;
  const queue=contextualLearningQueues.get(job)??[];contextualLearningQueues.set(job,queue);
  const context=maintenanceRenderingContext(doc,page-1,chamberScopeFor(job),undefined,job.cassetteFeedContext,job.automaticScope);
- for(const row of rows){if(!current()||queue.length>=5000)return;const u=section.units[row.unit];
+ for(const row of rows){if(!current())return;const u=section.units[row.unit];
   const immediate=immediateContextualTokens.get(job)?.get(u);if(immediate?.target===row.translation&&readVerifiedContextualLearning(immediate.token)){if(!queue.includes(immediate.token))queue.push(immediate.token);continue;}
   const existingGenericMemory=()=>{const existingRows=automaticMemory,existingBytes=serializeAutomaticMemory(existingRows),existingBasis=automaticMemoryBasis;
    let memoryLive=true;return {rows:existingRows,current:()=>memoryLive=memoryLive&&automaticMemory===existingRows&&automaticMemoryBasis===existingBasis&&serializeAutomaticMemory(existingRows)===existingBytes};};
@@ -5258,7 +5247,7 @@ async function collectCommittedContextualPage(job,entry,page,sourceProof,revisio
   if(token&&current())queue.push(token);
  }
  for(const group of groups){
-  if(!current()||queue.length>=5000||!group.current())return;
+  if(!current()||!group.current())return;
   const immediate=immediateContextualTokens.get(job)?.get('group:'+page+':'+group.ordinals.join(','));if(immediate?.target===group.target&&readVerifiedContextualLearning(immediate.token)){if(!queue.includes(immediate.token))queue.push(immediate.token);continue;}
   const groupBlocked=(u,source)=>blocked(u)||!!sourceConflictFor(source,catalog,terms)||reviewedMemoryOverridePresent(refs,scope,exactScope,source)||reviewedMemoryOverridePresent(activePrivateEntriesFor(job),scope,exactScope,source)||findScopedCorrection(refs,scope,source)!==null||findScopedCorrection(refs,exactScope,source)!==null;
   const token=await prepareVerifiedContextualGroupLearning({doc,page,ordinals:group.ordinals,source:group.source,profile,terms,context,sourceProof,readRevision:()=>coverageRevision(job),current,blocked:groupBlocked},{body:entry,target:group.target});

@@ -4,7 +4,7 @@ import {validateLocalMemoryRecycle,validateCorrectionTombstones,guardCorrectionP
 export const durableMemoryName='paperflow-vetted-memory-v1';
 const store='memory', key='vetted', version=1;
 const folderId=x=>typeof x==='string'&&/^[a-f0-9-]{36}$/u.test(x),sha=x=>typeof x==='string'&&/^[a-f0-9]{64}$/u.test(x);
-function checkedFences(raw){if(raw===undefined)return [];if(!Array.isArray(raw)||raw.length>30||!raw.every(x=>folderId(x.folderId)&&Number.isSafeInteger(x.floor)&&x.floor>=1&&sha(x.beforeDigest))||new Set(raw.map(x=>x.folderId)).size!==raw.length)throw Error('Invalid recycle backup fence');return raw.map(({folderId,floor,beforeDigest})=>({folderId,floor,beforeDigest}));}
+function checkedFences(raw){if(raw===undefined)return [];if(!Array.isArray(raw)||!raw.every(x=>folderId(x.folderId)&&Number.isSafeInteger(x.floor)&&x.floor>=1&&sha(x.beforeDigest))||new Set(raw.map(x=>x.folderId)).size!==raw.length)throw Error('Invalid recycle backup fence');return raw.map(({folderId,floor,beforeDigest})=>({folderId,floor,beforeDigest}));}
 
 export function indexedMemoryIO(factory){
  const open=()=>new Promise((ok,no)=>{
@@ -33,7 +33,7 @@ export function indexedMemoryIO(factory){
   });}finally{db.close();}
  };
 }
-// Replace only bounded vetted payloads. A failed compare-and-swap never silently
+// Replace only validated vetted payloads. A failed compare-and-swap never silently
 // overwrites another tab, including a clear tombstone.
 export function createDurableMemory({move,seed,validate}){
  let state,tail=Promise.resolve();

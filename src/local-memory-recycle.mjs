@@ -6,9 +6,9 @@ import {customGlossaryRows,updateGlossaryText} from './manual-glossary-editor.mj
 import {readCorrections,serializeCorrections} from './translation-memory.mjs';
 import {readAutomaticMemory,serializeAutomaticMemory} from './automatic-translation-memory.mjs';
 const presets=new Set(['auto','fab','litho']);
-const uid=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/u,maxRows=3000,maxBytes=6*1024*1024;
+const uid=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/u;
 const invalid=message=>new DOMException(message,'InvalidStateError');
-const text=(value,max)=>typeof value==='string'&&value.length>0&&value.length<=max;
+const text=value=>typeof value==='string'&&value.length>0;
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 const correctionSlot=x=>JSON.stringify([x.scope,Boolean(x.association),x.association?.page,x.source,x.association?.role==='rotated-raster'?['rotated-raster',x.association.box]:null]);
 const normalizedCorrection=x=>readCorrections(serializeCorrections([x]),{contextual:'trusted-local'})[0];
@@ -24,7 +24,7 @@ export async function correctionSlotDigest(record){
 const slotHash=/^[a-f0-9]{64}$/u;
 export function validateCorrectionTombstones(raw){
  if(raw===undefined)return [];
- if(!Array.isArray(raw)||raw.length>10000||!raw.every(x=>typeof x==='string'&&slotHash.test(x))||new Set(raw).size!==raw.length)throw invalid('永久刪除記錄容量或格式不符。');
+ if(!Array.isArray(raw)||!raw.every(x=>typeof x==='string'&&slotHash.test(x))||new Set(raw).size!==raw.length)throw invalid('永久刪除記錄容量或格式不符。');
  return [...raw];
 }
 export async function filterCorrectionImport(records,state){
@@ -70,7 +70,7 @@ function checked(row){
  if(!row||!uid.test(row.id??'')||!Number.isSafeInteger(row.deletedAt)||row.deletedAt<0)throw invalid('回收紀錄格式不符。');
  let value;
  if(row.kind==='custom'){
-  const x=row.value;if(!presets.has(x?.preset)||!text(x.source,100000)||!text(x.target,100000)||/[=\r\n]/u.test(x.source)||/[\r\n]/u.test(x.target))throw invalid('自訂詞回收格式不符。');
+  const x=row.value;if(!presets.has(x?.preset)||!text(x.source)||!text(x.target)||/[=\r\n]/u.test(x.source)||/[\r\n]/u.test(x.target))throw invalid('自訂詞回收格式不符。');
   value={preset:x.preset,source:x.source,target:x.target};
  }else if(row.kind==='correction'){
   value=normalizedCorrection(row.value);if(!value)throw invalid('核對譯句格式不符。');
@@ -83,8 +83,8 @@ function checked(row){
 }
 export function validateLocalMemoryRecycle(raw){
  if(raw===undefined)return [];
- if(!Array.isArray(raw)||raw.length>maxRows)throw invalid('回收區容量或格式不符。');
- const rows=raw.map(checked);if(new Set(rows.map(x=>x.id)).size!==rows.length||new TextEncoder().encode(JSON.stringify(rows)).length>maxBytes)throw invalid('回收區容量已滿；尚未刪除原資料。');return rows;
+ if(!Array.isArray(raw))throw invalid('回收區容量或格式不符。');
+ const rows=raw.map(checked);if(new Set(rows.map(x=>x.id)).size!==rows.length)throw invalid('回收區包含重複紀錄；尚未刪除原資料。');return rows;
 }
 function append(rows,kind,value,{uuid,now}){return validateLocalMemoryRecycle([...rows,{id:uuid(),deletedAt:now(),kind,value}]);}
 function selected(rows,id,deletedAt){const row=rows.find(x=>x.id===id&&x.deletedAt===deletedAt);if(!row)throw invalid('回收紀錄已變更。');return row;}

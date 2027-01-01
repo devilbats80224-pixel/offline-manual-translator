@@ -32,12 +32,11 @@ function checkedAutomaticExcerptDraft(source,target){
  for(const re of [/\b(?:MiraWIPE|PFA)\b/gu,/(?<![\w.-])(?:0|[1-9]\d{0,3})(?:\.\d{1,3})? s\b/gu])if(match(source,re)!==match(target,re))return null;
  return target;
 }
-const limit=1000;
 export function readOnlineDraftMemory(raw){
  if(!raw)return [];
- if(typeof raw!=='string'||raw.length>1_000_000)throw Error('Online draft data too large');
+ if(typeof raw!=='string')throw Error('Online draft data invalid');
  const parsed=JSON.parse(raw);
- if(parsed?.version!==1||!Array.isArray(parsed.rows)||parsed.rows.length>limit)throw Error('Online draft data invalid');
+ if(parsed?.version!==1||!Array.isArray(parsed.rows))throw Error('Online draft data invalid');
  const out=[],seen=new Set();
  for(const r of parsed.rows){
   if(r?.kind==='local-observed-v1'){
@@ -87,13 +86,11 @@ export function makeOnlineDraft(context,target,terms){
 }
 export function mergeOnlineDrafts(base,proposals){
  const map=new Map(base.map(x=>[x.key,x]));
- let length=serializeOnlineDraftMemory([...map.values()]).length;
- for(const r of proposals)if(!map.has(r.key)&&map.size<limit&&(r.kind!==localKind||localObservedDraftProposalCurrent(r))){
+ for(const r of proposals)if(!map.has(r.key)&&(r.kind!==localKind||localObservedDraftProposalCurrent(r))){
   try{
    const [checked]=readOnlineDraftMemory(serializeOnlineDraftMemory([r]));
-   const added=JSON.stringify(checked).length+Number(map.size>0);
-   if(length+added<=1_000_000){map.set(checked.key,r);length+=added;}
-  }catch{/* Preserve existing records and deletion fences at capacity. */}
+   map.set(checked.key,r);
+  }catch{/* Preserve existing records and deletion fences when a proposal is invalid. */}
  }
  return [...map.values()];
 }

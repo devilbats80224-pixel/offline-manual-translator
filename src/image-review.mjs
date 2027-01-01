@@ -49,7 +49,7 @@ export function checkedImageReview(value){
  if(value?.deferred!==undefined)keys.push('deferred');
  if(value?.graphicSourceUnknown!==undefined)keys.push('graphicSourceUnknown');
  if(value?.nativeDuplicate!==undefined)keys.push('nativeDuplicate');
- if(!value||Object.keys(value).length!==keys.length||keys.some(k=>!Number.isSafeInteger(value[k])||value[k]<0||value[k]>100000)||value.untranslated+(value.unplaced??0)+(value.deferred??0)>value.labels)
+ if(!value||Object.keys(value).length!==keys.length||keys.some(k=>!Number.isSafeInteger(value[k])||value[k]<0)||!Number.isSafeInteger(value.untranslated+(value.unplaced??0)+(value.deferred??0))||value.untranslated+(value.unplaced??0)+(value.deferred??0)>value.labels)
    throw Error('快照內的圖片辨識狀態不符。');
  return Object.fromEntries(keys.map(k=>[k,value[k]]));
 }

@@ -362,3 +362,22 @@ test('completed visual pages live in one exact history row, preserve only unchan
  assert.equal((await h.importPortable(portable,{generation})).skipped,1);assert.equal(await h.readVisualPage(x,2),null);
  assert.ok(validateCompletedVisualFrameRecord(captures[1],pack,{allowLocalCapture:true}));
 });
+
+test('actual source-bound native preview and both portable paths retain every frame beyond the former 24-page storage cutoff',async()=>{
+ const {createBundledCompletedVisualFrameRecord}=await import('../src/reviewed-results-pack.mjs');
+ const {backupDocumentDTO}=await import('../src/local-document-backup.mjs');
+ const {deflateSync}=await import('node:zlib');
+ const png=color=>{const table=Uint32Array.from({length:256},(_,i)=>{for(let k=0;k<8;k++)i=i&1?0xedb88320^(i>>>1):i>>>1;return i>>>0;});const chunk=(name,data)=>{const type=Buffer.from(name),buf=Buffer.concat([type,data]),head=Buffer.alloc(4),tail=Buffer.alloc(4);let c=0xffffffff;for(const x of buf)c=table[(c^x)&255]^(c>>>8);head.writeUInt32BE(data.length);tail.writeUInt32BE((c^0xffffffff)>>>0);return Buffer.concat([head,buf,tail]);};const ih=Buffer.alloc(13);ih.writeUInt32BE(1,0);ih.writeUInt32BE(1,4);ih[8]=8;ih[9]=2;return new Uint8Array(Buffer.concat([Buffer.from([137,80,78,71,13,10,26,10]),chunk('IHDR',ih),chunk('IDAT',deflateSync(Buffer.from([0,color,color,color]))),chunk('IEND',Buffer.alloc(0))]));};
+ const pages=Array.from({length:25},(_,i)=>i+1),geometry={viewBox:[0,0,1,1],rotation:0,userUnit:1},x=doc(25,{status:'draft',body:pages.map(p=>({label:'PDF 第 '+p+' 頁',lines:['Source '+p],result:['譯文 '+p]})),images:pages.map(p=>({label:'PDF 第 '+p+' 頁 · 圖片辨識待校（無）',lines:[],result:[],imageReview:{images:0,labels:0,uncertain:0,untranslated:0}}))});
+ const nativeSkeleton=x.body.map((r,i)=>({p:i+1,label:r.label,view:geometry,units:r.lines.map(text=>({orig:text,text,boxes:[]}))})),pack={rawSHA:x.fileDigest,rawBytes:1024,recipe:x.recipe,pages:25,body:x.body,images:x.images,nativeSkeleton,nativeSkeletonSHA:sha(JSON.stringify(nativeSkeleton))},h=store().open();await h.save(x,{generation:0});
+ const capture=async page=>createBundledCompletedVisualFrameRecord({pack,page,geometry,width:1,height:1,before:png(255),after:png(130+page),rows:[{rowId:0,source:x.body[page-1].lines[0],translation:x.body[page-1].result[0],memberOrdinals:[0],boxes:[[0,0,1,1]]}],captureRecipe:x.recipe,packageSHA:null,localCapture:true});
+ const opts=page=>({generation:0,current:()=>true,source:{sha:x.fileDigest,bytes:1024},body:x.body[page-1],image:x.images[page-1],geometry});
+ for(const page of pages){const frame=await capture(page);assert.ok(frame);assert.equal((await h.saveVisualPage(x,frame,opts(page))).saved,true);}
+ const saved=await h.get(x);assert.equal(saved.record.visualPages.length,25);assert.deepEqual((await h.exportPortable()).rows[0].visualPages,saved.record.visualPages);assert.deepEqual(backupDocumentDTO(saved.record).visualPages,saved.record.visualPages);
+ const frame=await capture(25);assert.deepEqual(await h.readVisualPage(x,25),frame);assert.equal((await h.saveVisualPage(x,{...frame,afterSHA:'0'.repeat(64)},opts(25))).reason,'digest');
+});
+
+test('full source receipt SHA-256 above former short-input ceiling equals standard digest without changing bounded authority callers',async()=>{
+ const {exactSourceSHA256,boundedSourceSHA256}=await import('../src/bounded-source-sha.mjs');
+ const payload='完整原始來源'.repeat(20000);assert.ok(payload.length>65536);assert.equal(exactSourceSHA256(payload),sha(payload));assert.equal(boundedSourceSHA256(payload),null);
+});

@@ -144,7 +144,7 @@ export function readVerifiedContextualLearning(token){const r=tokens.get(token);
 // only proposals for the independently current exact source key; verify
 // current semantics first, then the normal page commit creates authority.
 function pendingKeyCompatible(memory,key,target){
- try{if(!Array.isArray(memory)||memory.length>5000)return false;let count=0;
+ try{if(!Array.isArray(memory))return false;let count=0;
   for(let i=0;i<memory.length;i++){const row=own(memory,String(i))?.value,k=own(row,'key')?.value;if(typeof k!=='string')return false;if(k!==key)continue;
    if(++count>1||own(row,'blocked')?.value===true||own(row,'translation')?.value!==target)return false;
   }return true;
@@ -292,7 +292,7 @@ async function exactGroupSourceContext({doc,page,ordinals,source,profile,terms,c
 // blocked flag, foreign equivalent row or duplicate key stays revoked.
 function captureGroupMemoryTarget(memory,key){
  try{
-  if(!Array.isArray(memory)||memory.length>5000||Object.getPrototypeOf(memory)!==Array.prototype)return null;
+  if(!Array.isArray(memory)||Object.getPrototypeOf(memory)!==Array.prototype)return null;
   const refs=[],keys=[];let match=null,index=-1;
   for(let i=0;i<memory.length;i++){
    const d=own(memory,String(i)),row=d?.value,k=own(row,'key');if(!d||!k||!hex(k.value))return null;

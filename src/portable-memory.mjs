@@ -4,7 +4,6 @@ import {readAutomaticMemory,serializeAutomaticMemory} from './automatic-translat
 import {appendVerifiedContextualBackfill} from './verified-contextual-backfill.mjs';
 import {validateLocalMemoryRecycle,validateCorrectionTombstones,filterCorrectionImport,correctionSlotDigest} from './local-memory-recycle.mjs';
 import {reconfirmStoredContextualRows} from './private-contextual-reviewed-batch.mjs';
-import {parseGlossary} from './core.mjs';
 const invalid=()=>new DOMException('本機備份詞庫資料不符。','DataError');
 const rows=raw=>raw?readCorrections(raw,{contextual:'transport-only',retainInactiveSense:true}):[];
 const packed=list=>list.length?serializeCorrections(list):'';
@@ -12,13 +11,14 @@ const sha=x=>typeof x==='string'&&/^[a-f0-9]{64}$/u.test(x);
 export function portableMemoryDTO(raw){
  if(!raw||raw.version!==1||!Number.isSafeInteger(raw.revision)||raw.revision<1||typeof raw.cleared!=='boolean'||raw.draftsCleared!==undefined&&raw.draftsCleared!==true||!raw.data)throw invalid();
  const {corrections='',automatic='',glossary=''}=raw.data;
- if(typeof corrections!=='string'||typeof automatic!=='string'||typeof glossary!=='string'||automatic.length>2_000_000||glossary.length>110000)throw invalid();
+ if(typeof corrections!=='string'||typeof automatic!=='string'||typeof glossary!=='string')throw invalid();
  const c=rows(corrections),a=automatic?readAutomaticMemory(automatic):[];
+ if(automatic){const shape=JSON.parse(automatic);if(shape?.version!==1||!Array.isArray(shape.rows)||shape.rows.length!==a.length)throw invalid();}
  const drafts=raw.data.drafts===undefined?undefined:raw.data.drafts?serializeOnlineDraftMemory(readOnlineDraftMemory(raw.data.drafts)):'';
- let g='';if(glossary){const x=JSON.parse(glossary);if(!['auto','fab','litho'].includes(x?.preset)||typeof x.terms!=='string'||x.terms.length>100000||parseGlossary(x.terms).size>2000)throw invalid();g=JSON.stringify({preset:x.preset,terms:x.terms});}
+ let g='';if(glossary){const x=JSON.parse(glossary);if(!['auto','fab','litho'].includes(x?.preset)||typeof x.terms!=='string')throw invalid();g=JSON.stringify({preset:x.preset,terms:x.terms});}
  const recycle=validateLocalMemoryRecycle(raw.recycle),correctionTombstones=validateCorrectionTombstones(raw.correctionTombstones);
  const recycleFences=raw.recycleFences??[];
- if(!Array.isArray(recycleFences)||recycleFences.length>30||!recycleFences.every(x=>typeof x?.folderId==='string'&&/^[a-f0-9-]{36}$/u.test(x.folderId)&&Number.isSafeInteger(x.floor)&&x.floor>=1&&sha(x.beforeDigest))||new Set(recycleFences.map(x=>x.folderId)).size!==recycleFences.length)throw invalid();
+ if(!Array.isArray(recycleFences)||!recycleFences.every(x=>typeof x?.folderId==='string'&&/^[a-f0-9-]{36}$/u.test(x.folderId)&&Number.isSafeInteger(x.floor)&&x.floor>=1&&sha(x.beforeDigest))||new Set(recycleFences.map(x=>x.folderId)).size!==recycleFences.length)throw invalid();
  return {version:1,revision:raw.revision,cleared:raw.cleared,data:{corrections:packed(c),automatic:a.length?serializeAutomaticMemory(a):'',glossary:g,...(drafts===undefined?{}:{drafts})},...(raw.draftsCleared?{draftsCleared:true}:{}),...(recycle.length?{recycle}:{}),...(correctionTombstones.length?{correctionTombstones}:{}),...(recycleFences.length?{recycleFences:recycleFences.map(({folderId,floor,beforeDigest})=>({folderId,floor,beforeDigest}))}:{})};
 }
 const contextual=x=>x?.association?.version===2;

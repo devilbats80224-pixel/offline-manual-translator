@@ -119,7 +119,7 @@ import {createPreviewSourcePlaneCache,previewSourcePlaneRoute,createCurrentOrigi
 import {indexPdfPageFonts} from './pdf-preview-fonts.mjs';
 import {pdfInk,yaleInkDiagnosticScope,pdfFontTraits,pdfEmphasisPlan,reviewedKlaBoldPlan,bindReviewedKlaBoldRow,pdfTabInkPair,pdfFeedControlInkPair,pdfTrailingLinkPlan,pdfCurrentTrailingLinkDraftPlacement,pdfKitSkuPlan,attachedVectorMarks,pdfClearHighlightTail,pdfVectorMarks,pdfNativeNamedSupplyTail,nativeNamedSupplyTailAttemptKind,pdfNativeLegacyTipTail,pdfNativeLegacyAlternatePad,pdfNativeLegacyDescriptiveTail,hasNativeLegacySkuInk,pdfNativeSupplyPaperProof,pdfSupplyAnchor,pdfInlineSkuMarks,pdfNativeBoundSkuInkSplit,prepareNativeCountedSkuInkSource,nativeCountedSkuInkRuns,pdfCaptionSkuDialect,pdfPartialSkuDecoration,pdfRepeatedSkuDecoration,pdfSkuMarkOverlapsAnnotation,pdfNativePathKnockoutFilter,pdfNativePathKnockoutProof,pdfProvedNativeMarkInTile} from './pdf-style.mjs';
 import {EmbeddedPdfBinaryData} from './pdf-local-codecs.mjs';
-import {unzipSync,zipSync,strToU8,strFromU8} from 'fflate';
+import {unzipSync,Unzip,UnzipInflate,zipSync,strToU8,strFromU8} from 'fflate';
 import {PDFDocument,degrees,rgb as pdfRgb,pushGraphicsState,popGraphicsState,rectangle,clip,endPath} from 'pdf-lib';
 import {opposingTileSeamPlan,whiteOpposingClipMargin} from './pdf-opposing-tile-seam.mjs';
 import {all,pdfjs} from './read.mjs';
@@ -136,7 +136,6 @@ import {estimatedLines,officeReflowRisk,pdfWrapAtoms,fitPdfRows,fitLargestMeasur
 import {pptxPart,orderedPptxSlides} from './pptx-paths.mjs';
 import {createOfficeOriginalLayoutPreview} from './office-original-preview.mjs';
 import {createOfficeSourceAdapter} from './office-source.mjs';
-const limit=160*1024*1024;
 const childs=(a,n)=>Array.from(a.children).filter(x=>x.localName===n);
 const at=(a,n)=>Array.from(a.attributes).find(x=>x.localName===n)?.value;
 function xml(bytes,name){
@@ -147,12 +146,34 @@ function xml(bytes,name){
   return doc;
 }
 function zip(buf){
-  let bytes=0;
-  return unzipSync(new Uint8Array(buf),{filter:m=>{
-    if(m.name.length>512||m.name.split('/').includes('..'))throw Error('Office 檔含異常路徑。');
-    if((bytes+=m.originalSize)>limit)throw Error('Office 檔解壓超過 160 MB。');
-    return true;
+  const input=new Uint8Array(buf),members=new Map(),out=Object.create(null);let declared=0;
+  // Read only the central directory first; fflate additionally checks actual
+  // compressed ranges and DEFLATE's maximum possible expansion ratio.
+  unzipSync(input,{filter:m=>{
+    if(typeof m.name!=='string'||!m.name||m.name.includes('\0')||m.name.includes('\\')||m.name.startsWith('/')||/^[A-Za-z]:/u.test(m.name)||m.name.split('/').includes('..')||members.has(m.name))throw Error('Office 檔含異常路徑。');
+    if(!Number.isSafeInteger(m.originalSize)||m.originalSize<0||!Number.isSafeInteger(m.size)||m.size<0||![0,8].includes(m.compression)||m.compression===0&&m.size!==m.originalSize||m.originalSize>Number.MAX_SAFE_INTEGER-declared)throw Error('Office 檔解壓長度不符。');
+    declared+=m.originalSize;members.set(m.name,m);return false;
   }});
+  const seen=new Set();let received=0;
+  const read=new Unzip(file=>{
+    const m=members.get(file.name);if(!m||seen.has(file.name)||file.compression!==m.compression||file.size!==undefined&&file.size!==m.size||file.originalSize!==undefined&&file.originalSize!==m.originalSize)throw Error('Office 檔解壓長度或成員不符。');
+    seen.add(file.name);const chunks=[];let length=0;
+    file.ondata=(error,chunk,final)=>{
+      if(error)throw error;
+      if(!(chunk instanceof Uint8Array)||chunk.length>m.originalSize-length||chunk.length>declared-received)throw Error('Office 檔解壓長度不符。');
+      length+=chunk.length;received+=chunk.length;if(chunk.length)chunks.push(chunk);
+      if(!final)return;
+      if(length!==m.originalSize)throw Error('Office 檔解壓長度不符。');
+      // Allocation is per real member, only after exact streamed size.
+      const bytes=new Uint8Array(length);let offset=0;for(const c of chunks){bytes.set(c,offset);offset+=c.length;}out[file.name]=bytes;chunks.length=0;
+    };file.start();
+  });read.register(UnzipInflate);
+  // Small compressed chunks bound each transient expansion; this is work
+  // scheduling, not a file, page or total decompressed size restriction.
+  try{const chunkSize=16*1024;for(let i=0;i<input.length;i+=chunkSize)read.push(input.subarray(i,i+chunkSize),i+chunkSize>=input.length);}
+  catch(error){if(error instanceof RangeError)throw Error('目前裝置無法配置 Office 檔案所需記憶體；原檔未更動。',{cause:error});throw error;}
+  if(received!==declared||Object.keys(out).length!==members.size)throw Error('Office 檔解壓長度或成員不符。');
+  return out;
 }
 function group(rows,label,N){
   const out=[];
@@ -6108,7 +6129,7 @@ export async function prepareDeferredPdfUpload(file){
 export async function openLayout(file,progress,{allowOcr=false,identify=false,reviewedNativeReplacement=null,nativeReplacementProducer=null,nativeHostPreview=null,rawUpload=null,lazyDraftToken=null,initialPage=1,maxPagePreparationWidth}={}){
   const type=file.name.split('.').at(-1).toLowerCase();
   if(!['pdf','docx','pptx','xlsx','txt'].includes(type))throw Error('只支援 PDF、DOCX、PPTX、XLSX、TXT（UTF-8）；舊 Office 檔請先另存。');
-  if(file.size>60*1024*1024)throw Error('檔案超過 60 MB，請先分冊。');
+  if(!Number.isSafeInteger(file.size)||file.size<=0)throw Error('檔案長度不符。');
   const prepared=rawUpload&&deferredPdfUploads.get(rawUpload);
   const same=prepared?.file===file&&prepared.bytes.byteLength===file.size;
   if(same)deferredPdfUploads.delete(rawUpload);

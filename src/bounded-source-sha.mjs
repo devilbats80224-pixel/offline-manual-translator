@@ -2,7 +2,16 @@
 // No storage, network, source disclosure, or authority by itself.
 export function boundedSourceSHA256(text){
  if(typeof text!=='string'||text.length>65536)return null;
- const input=new TextEncoder().encode(text);if(input.length>262144)return null;
+ const input=new TextEncoder().encode(text);if(input.length>262144)return null;return sha256Bytes(input);
+}
+// Full exact source receipt hashing is independent of bounded semantic
+// callers. The SHA-256 length field is 64-bit; no arbitrary text cutoff.
+export function exactSourceSHA256(text){
+ if(typeof text!=='string')return null;
+ return sha256Bytes(new TextEncoder().encode(text));
+}
+function sha256Bytes(input){
+ if(!Number.isSafeInteger(input.length*8))return null;
  const k=[
   0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,
   0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,
@@ -17,7 +26,7 @@ export function boundedSourceSHA256(text){
   bytes=new Uint8Array(Math.ceil((input.length+9)/64)*64),view=new DataView(bytes.buffer),w=new Uint32Array(64),
   rot=(x,n)=>(x>>>n)|(x<<(32-n));
  bytes.set(input);
- bytes[input.length]=0x80;view.setUint32(bytes.length-4,input.length*8);
+ bytes[input.length]=0x80;const bits=input.length*8;view.setUint32(bytes.length-8,Math.floor(bits/0x100000000));view.setUint32(bytes.length-4,bits>>>0);
  for(let p=0;p<bytes.length;p+=64){
   for(let i=0;i<16;i++)w[i]=view.getUint32(p+4*i);
   for(let i=16;i<64;i++){const a=w[i-15],b=w[i-2];w[i]=(w[i-16]+(rot(a,7)^rot(a,18)^(a>>>3))+w[i-7]+(rot(b,17)^rot(b,19)^(b>>>10)))>>>0;}

@@ -76,20 +76,20 @@ test('repeat occurrences cannot consume the candidate budget for a new verified 
  assert.equal(await m.getAutomaticTranslation(memory,same,unique.source,verify),unique.translation);
 });
 
-test('capacity stays visible and a verified conflict remains blocked even at capacity',async()=>{
+test('verified rows grow beyond old capacity; conflicting exact key remains blocked',async()=>{
  const m=await import('../src/automatic-translation-memory.mjs');
  let storage=[];
  for(let i=0;i<3;i++)storage=await m.learnFinishedTranslations(storage,Array.from({length:80},(_,n)=>({...proposal,source:'Inspect the shield and chamber in sample '+(80*i+n),translation:'檢查樣品 '+(80*i+n)+' 的護罩與腔室。'})),{completed:true,verify:async()=>true});
- assert.deepEqual(m.automaticMemoryStatus(storage),{eligible:240,blocked:0,remaining:4760,full:false});
+ assert.deepEqual(m.automaticMemoryStatus(storage),{eligible:240,blocked:0,remaining:null,full:false});
  // Existing verified rows and a full valid synthetic backing bank. No
  // unnoticed eviction at the expanded backup-compatible row limit.
  storage=[...storage,...Array.from({length:4760},(_,i)=>({key:(i+1).toString(16).padStart(64,'0'),translation:'既有核對譯文'}))];
- assert.deepEqual(m.automaticMemoryStatus(storage),{eligible:5000,blocked:0,remaining:0,full:true});
+ assert.deepEqual(m.automaticMemoryStatus(storage),{eligible:5000,blocked:0,remaining:null,full:false});
  const extra=await m.learnFinishedTranslations(storage,[proposal],{completed:true,verify:async()=>true});
- assert.equal(extra,storage);
+ assert.equal(extra.length,5001);assert.equal(m.readAutomaticMemory(m.serializeAutomaticMemory(extra)).length,5001);
  const conflict={...proposal,source:'Inspect the shield and chamber in sample 3',translation:'清潔樣品 3 的腔室。'};
- const flagged=await m.learnFinishedTranslations(storage,[conflict],{completed:true,verify:async()=>true});
- assert.deepEqual(m.automaticMemoryStatus(flagged),{eligible:4999,blocked:1,remaining:0,full:true});
+ const flagged=await m.learnFinishedTranslations(extra,[conflict],{completed:true,verify:async()=>true});
+ assert.deepEqual(m.automaticMemoryStatus(flagged),{eligible:5000,blocked:1,remaining:null,full:false});
  assert.equal(await m.getAutomaticTranslation(flagged,same,conflict.source,async()=>true),null);
 });
 

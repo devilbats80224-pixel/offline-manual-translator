@@ -11,9 +11,8 @@ import {nativeItemOwnershipForDocumentPages} from './native-item-ownership.mjs';
 import {nativeSourceGraph,validNativeSource,denseOwnDataArray} from './source-graphic-inventory.mjs';
 import {printedNumericInvariant} from './printed-literal-policy.mjs';
 export const automaticMemoryKey='paperflow.verified-automatic-sentences.v1';
-// Match the existing local backup envelope (5000 rows / two million
-// JSON characters), not its old arbitrary 240-row subset. No eviction.
-const limit=5000,serializedLimit=2_000_000, sha=/^[a-f0-9]{64}$/u;
+// Retain all verified rows; actual persistent storage reports quota failures.
+const sha=/^[a-f0-9]{64}$/u;
 const norm=s=>s.trim().replace(/\s+/gu,' ');
 const quality=(source,target,scope)=>admitsDomainSentence(source,target)&&!translationIssues(source,target,true).length&&(!editionScope.test(scope??'')||printedNumericInvariant(source,target).exact);
 const acceptable=t=>typeof t==='string'&&t.length<=760&&/\p{Script=Han}/u.test(t);
@@ -135,11 +134,10 @@ function disambiguatedHome(source){
 const admissible=(scope,source)=>readNativeTypedRole(source)?.occurrenceOnly!==true&&(recognized(scope)||editionScope.test(scope??'')&&completeLocalSource(source))&&typeof source==='string'&&source.length<=420&&!sensitive.test(source)&&!scopeOfTitle(norm(source.normalize('NFKC')))&&disambiguatedHome(source)&&
  (source.match(/[A-Za-z]+/gu)??[]).length>=4;
 export const automaticReuseSourceEligible=(scope,source)=>admissible(scope,source);
-const completeQueues=new WeakSet();
 export const newAutomaticProposals=()=>({rows:[],seen:new Set()});
-export function newAutomaticBatchProposals(){const q=newAutomaticProposals();completeQueues.add(q);return q;}
+export const newAutomaticBatchProposals=newAutomaticProposals;
 export function offerAutomaticProposal(queue,row){
- if(queue.rows.length>=(completeQueues.has(queue)?25000:80)||!admissible(row?.scope,row?.source)||!acceptable(row?.translation)||!quality(row.source,row.translation,row.scope))return;
+ if(!admissible(row?.scope,row?.source)||!acceptable(row?.translation)||!quality(row.source,row.translation,row.scope))return;
  const signature=JSON.stringify([row.scope,norm(row.source),row.translation]);
  if(queue.seen.has(signature))return;
  queue.seen.add(signature);
@@ -147,7 +145,7 @@ export function offerAutomaticProposal(queue,row){
 }
 export function automaticMemoryStatus(memory){
  const blocked=memory.filter(x=>x.blocked).length;
- return {eligible:memory.length-blocked,blocked,remaining:Math.max(0,limit-memory.length),full:memory.length>=limit||serializeAutomaticMemory(memory).length>=serializedLimit};
+ return {eligible:memory.length-blocked,blocked,remaining:null,full:false};
 }
 async function keyFor(scope,source){
  if(!admissible(scope,source)||!globalThis.crypto?.subtle)return null;
@@ -186,9 +184,9 @@ export async function captureAutomaticMemberMemory(memory,scope,sources,{context
 }
 export function readAutomaticMemory(json){
  try{
-  if(typeof json!=='string'||json.length>serializedLimit)return [];
+  if(typeof json!=='string')return [];
   const {version,rows}=JSON.parse(json);
-  if(version!==1||!Array.isArray(rows)||rows.length>limit)return [];
+  if(version!==1||!Array.isArray(rows))return [];
   const entries=[],seen=new Set();
   for(const row of rows){
    if(!sha.test(row?.key??'')||seen.has(row.key))return [];seen.add(row.key);
@@ -202,13 +200,12 @@ export function readAutomaticMemory(json){
 export const serializeAutomaticMemory=rows=>JSON.stringify({version:1,rows});
 export async function learnFinishedTranslations(base,proposals,{completed,verify,allowed=()=>true,completeBatch=false,onReport,sourceGuard}){
  if(!completed||!allowed()||typeof verify!=='function'||!proposals?.length)return base;
- if(completeBatch&&(!Array.isArray(proposals)||proposals.length>25000))return base;
+ if(!Array.isArray(proposals))return base;
  let memory=base;
  const index=new Map(base.map((r,i)=>[r.key,i]));
- let used=serializeAutomaticMemory(base).length;
  const queue=completeBatch?newAutomaticBatchProposals():newAutomaticProposals();
  const report={input:proposals.length,eligible:0,alreadyBound:0,duplicateOrHeld:0,reproofRejected:0,capacityHeld:0,newPairs:0,conflictBlocked:0};
- for(const row of proposals){if(!completeBatch&&queue.rows.length>=80)break;offerAutomaticProposal(queue,row);}
+ for(const row of proposals)offerAutomaticProposal(queue,row);
  report.eligible=queue.rows.length;report.duplicateOrHeld=report.input-report.eligible;
  for(const row of queue.rows){
   if(!acceptable(row.translation)||!editionAllowed(row.scope,row.source,sourceGuard))continue;
@@ -218,33 +215,29 @@ export async function learnFinishedTranslations(base,proposals,{completed,verify
   const position=index.get(key),old=position===undefined?undefined:memory[position];
   if(old?.blocked){report.duplicateOrHeld++;continue;}
   if(old?.translation===row.translation){report.alreadyBound++;continue;}
-  // Full storage does not grant eviction rights or skip conflict handling.
-  // Only existing keys may still be re-proved after the fixed capacity.
-  const addition={key,translation:row.translation},addedSize=JSON.stringify(addition).length+(memory.length?1:0);
-  if(!old&&(memory.length>=limit||used+addedSize>serializedLimit)){report.capacityHeld++;continue;}
+  const addition={key,translation:row.translation};
   let verified=false;try{verified=await verify(row.source,row.translation,row)===true;}catch{}
   if(!allowed()||!editionAllowed(row.scope,row.source,sourceGuard))return base;
   if(!verified){report.reproofRejected++;continue;}
   if(old&&equivalentVerifiedRinseOutcome(row.source,old.translation,row.translation)){report.alreadyBound++;continue;}
-  if(old){const blocked={key,blocked:true};if(memory===base)memory=base.slice();memory[position]=blocked;used+=JSON.stringify(blocked).length-JSON.stringify(old).length;report.conflictBlocked++;continue;}
-  if(memory.length>=limit||used+addedSize>serializedLimit){report.capacityHeld++;continue;}
-  if(memory===base)memory=base.slice();index.set(key,memory.length);memory.push(addition);used+=addedSize;report.newPairs++;
+  if(old){const blocked={key,blocked:true};if(memory===base)memory=base.slice();memory[position]=blocked;report.conflictBlocked++;continue;}
+  if(memory===base)memory=base.slice();index.set(key,memory.length);memory.push(addition);report.newPairs++;
  }
  if(completeBatch&&allowed()&&typeof onReport==='function'){const oldKeys=new Set(base.map(r=>r.key));report.newPairs=memory.filter(r=>!r.blocked&&!oldKeys.has(r.key)).length;onReport(Object.freeze(report));}
  return memory;
 }
-// Domain-separated occurrence keys share the existing bounded local payload
+// Domain-separated occurrence keys share the existing validated local payload
 // and single CAS writer. They can never match a generic phrase key.
-export function learnNativeTypedOccurrenceTranslations(base,tokens,options={}){return learnExactOccurrenceTranslations(base,tokens,readNativeTypedOccurrence,512,options,false);}
-export function learnVerifiedContextualTranslations(base,tokens,options={}){return learnExactOccurrenceTranslations(base,tokens,readVerifiedContextualLearning,5000,options,true);}
+export function learnNativeTypedOccurrenceTranslations(base,tokens,options={}){return learnExactOccurrenceTranslations(base,tokens,readNativeTypedOccurrence,options,false);}
+export function learnVerifiedContextualTranslations(base,tokens,options={}){return learnExactOccurrenceTranslations(base,tokens,readVerifiedContextualLearning,options,true);}
 export function verifiedContextualAssociationResolved(memory,token){
  const r=readVerifiedContextualLearning(token);if(!r||!Array.isArray(memory))return false;
  const old=memory.find(x=>x.key===r.key);return !!old&&(old.blocked===true||old.translation===r.text||!!r.genericSource&&equivalentVerifiedRinseOutcome(r.genericSource,old.translation,r.text));
 }
-function learnExactOccurrenceTranslations(base,tokens,read,cap,{allowed=()=>true,onReport}={},contextual=false){
+function learnExactOccurrenceTranslations(base,tokens,read,{allowed=()=>true,onReport}={},contextual=false){
  const report={input:tokens?.length??0,eligible:0,alreadyBound:0,duplicateOrHeld:0,reproofRejected:0,capacityHeld:0,newPairs:0,conflictBlocked:0};
- if(!Array.isArray(tokens)||tokens.length>cap||!allowed())return base;
- let memory=base,used=serializeAutomaticMemory(base).length;
+ if(!Array.isArray(tokens)||!allowed())return base;
+ let memory=base;
  const index=new Map(base.map((r,i)=>[r.key,i])),seen=new Map(),records=[];
  for(const token of tokens){
   const r=read(token);if(!r||!acceptable(r.text))return base;
@@ -259,11 +252,10 @@ function learnExactOccurrenceTranslations(base,tokens,read,cap,{allowed=()=>true
   if(old?.blocked){report.duplicateOrHeld++;continue;}
   if(old?.translation===r.text||old&&r.genericSource&&equivalentVerifiedRinseOutcome(r.genericSource,old.translation,r.text)){report.alreadyBound++;continue;}
   if(old){
-   const blocked={key:r.key,blocked:true};if(memory===base)memory=base.slice();memory[position]=blocked;used+=JSON.stringify(blocked).length-JSON.stringify(old).length;report.conflictBlocked++;continue;
+   const blocked={key:r.key,blocked:true};if(memory===base)memory=base.slice();memory[position]=blocked;report.conflictBlocked++;continue;
   }
-  const addition={key:r.key,translation:r.text},size=JSON.stringify(addition).length+(memory.length?1:0);
-  if(memory.length>=limit||used+size>serializedLimit){report.capacityHeld++;continue;}
-  if(memory===base)memory=base.slice();index.set(r.key,memory.length);memory.push(addition);used+=size;report.newPairs++;
+  const addition={key:r.key,translation:r.text};
+  if(memory===base)memory=base.slice();index.set(r.key,memory.length);memory.push(addition);report.newPairs++;
  }
  if(!live())return base;
  onReport?.(Object.freeze(report));return live()?memory:base;

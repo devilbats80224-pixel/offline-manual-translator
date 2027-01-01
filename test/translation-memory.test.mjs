@@ -130,3 +130,11 @@ test('actual explicit correction editors distinguish retained session-only appro
  assert.match(source,/hint\.textContent=await explicitCorrectionMessage\(/u);
  assert.match(source,/\$\('region-status'\)\.textContent=await explicitCorrectionMessage\(/u);
 });
+
+test('verified explicit corrections retain more than the previous 500 rows without dropping conflicting source identity',async()=>{
+ const {readCorrections,serializeCorrections,rememberCorrection}=await import('../src/translation-memory.mjs');
+ const rows=Array.from({length:501},(_,i)=>({scope:'fab',source:'Inspect the shield and chamber in sample '+i,translation:'檢查樣品 '+i+' 的護罩與腔室。'}));
+ const restored=readCorrections(serializeCorrections(rows));assert.equal(restored.length,501);assert.deepEqual(restored,rows);
+ const next=rememberCorrection(restored,{...rows[0],translation:'檢查樣品 0 的腔室與護罩。'});assert.equal(next.length,501);assert.equal(next[0].translation,'檢查樣品 0 的腔室與護罩。');
+ assert.throws(()=>rememberCorrection(restored,{...rows[0],translation:'檢查樣品 99 的護罩與腔室。'}),/核對/);
+});

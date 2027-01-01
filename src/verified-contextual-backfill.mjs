@@ -45,14 +45,13 @@ export function hasOnlyBundledVerifiedContextualMemory(rows){
 // Existing local precedence, caps and explicit clear remain intact. An
 // existing different/blocked key is held, never overwritten by a seed.
 export function appendVerifiedContextualBackfill(rows){
- const admitted=verifiedRows();if(!admitted||!Array.isArray(rows)||rows.length>5000)return null;
- const serialized=serializeAutomaticMemory(rows);if(serialized.length>2000000||JSON.stringify(readAutomaticMemory(serialized))!==JSON.stringify(rows))return null;
- const seen=new Map(rows.map(r=>[r.key,r])),next=rows.slice();let bytes=serialized.length;
+ const admitted=verifiedRows();if(!admitted||!Array.isArray(rows))return null;
+ const serialized=serializeAutomaticMemory(rows);if(JSON.stringify(readAutomaticMemory(serialized))!==JSON.stringify(rows))return null;
+ const seen=new Map(rows.map(r=>[r.key,r])),next=rows.slice();
  const report={schema:'contextual-backfill-v1',eligible:admitted.length,inserted:0,alreadyBound:0,conflictHeld:0,capacityHeld:0,durableReadback:false,changed:false};
  for(const r of admitted){
   const old=seen.get(r.key);if(old){if(!old.blocked&&old.translation===r.translation)report.alreadyBound++;else report.conflictHeld++;continue;}
-  const extra=JSON.stringify(r).length+(next.length?1:0);if(next.length>=5000||bytes+extra>2000000){report.capacityHeld++;continue;}
-  next.push(r);seen.set(r.key,r);bytes+=extra;report.inserted++;
+  next.push(r);seen.set(r.key,r);report.inserted++;
  }
  return {rows:report.inserted?next:rows,report:Object.freeze(report)};
 }

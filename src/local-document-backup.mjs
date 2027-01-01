@@ -4,30 +4,30 @@ import {repairNotes} from './region-repair.mjs';
 import {readCorrections} from './translation-memory.mjs';
 
 export const localBackupFiles=Object.freeze({marker:'paperflow-local-backup-v1.json',slots:['paperflow-data-a.v1.json','paperflow-data-b.v1.json']});
-const schema='paperflow-local-backup-v1', cap=48*1024*1024;
+const schema='paperflow-local-backup-v1';
 const id=x=>typeof x==='string'&&/^[0-9a-f]{64}$/u.test(x);
 const folderId=x=>typeof x==='string'&&/^[a-f0-9-]{36}$/u.test(x);
 const int=x=>Number.isSafeInteger(x)&&x>=0;
-const string=(x,n)=>typeof x==='string'&&x.length<=n;
+const string=x=>typeof x==='string';
 const check=(predicate,message)=>{if(!predicate)throw new DOMException(message,'DataError');};
 const boxes=x=>Array.isArray(x)&&x.length===4&&x.every(Number.isFinite);
 const states=['adjusted','decoration-aligned','decoration-tail-trimmed','image-caption','ocr-image-text-replaced','image-text-replaced','not-visible'];
 export function backupDocumentDTO(r){
- check(r?.state==='saved'&&['approved','draft'].includes(r.status)&&id(r.key)&&id(r.fileDigest)&&id(r.recipe)&&string(r.name,512)&&['pdf','docx','pptx','xlsx','txt'].includes(r.type)&&int(r.createdAt)&&int(r.updatedAt)&&Array.isArray(r.body)&&Array.isArray(r.images)&&Array.isArray(r.layout)&&r.layout.length<=100000, '備份只接受已驗證的文件紀錄。');
+ check(r?.state==='saved'&&['approved','draft'].includes(r.status)&&id(r.key)&&id(r.fileDigest)&&id(r.recipe)&&string(r.name)&&['pdf','docx','pptx','xlsx','txt'].includes(r.type)&&int(r.createdAt)&&int(r.updatedAt)&&Array.isArray(r.body)&&Array.isArray(r.images)&&Array.isArray(r.layout), '備份只接受已驗證的文件紀錄。');
  const body=readReceipt(r.body.map(q=>({...q,lines:q.result.map(()=>'' )}))).map(({lines,...x})=>x);
  const images=readReceipt(r.images);
  const repairs=repairNotes(r.repairs??[],Math.max(body.length,images.length));
  check(body.length+images.length>0,'備份不接受空白紀錄。');
  const flagged=[...body,...images].some(q=>q.review||q.caution||q.unresolved?.some(Boolean)||[q.imageReview?.uncertain,q.imageReview?.untranslated,q.imageReview?.unplaced,q.imageReview?.deferred].some(x=>x>0));
  const layout=r.layout.map(q=>{
-  check(q&&string(q.state,1024),'無效的排版紀錄。');
+  check(q&&string(q.state),'無效的排版紀錄。');
   const out={state:q.state};
   for(const k of ['page','line','index','sourceWidth','translatedWidth','capacity','actual','limit','lineCount','fontSize','fontPoints','fontPercent','ratio','width','usedLines','originalLines','linesAtOriginalSize'])if(Number.isFinite(q[k]))out[k]=q[k];
-  for(const k of ['kind','reason','location','translation','identifier'])if(string(q[k],1024))out[k]=q[k];
+  for(const k of ['kind','reason','location','translation','identifier'])if(string(q[k]))out[k]=q[k];
   for(const k of ['box','sourceBox','anchor'])if(boxes(q[k]))out[k]=[...q[k]];
   if(q.anchor&&!Array.isArray(q.anchor)&&Number.isFinite(q.anchor.x)&&Number.isFinite(q.anchor.y))out.anchor={x:q.anchor.x,y:q.anchor.y};
-  if(Array.isArray(q.boxes)&&q.boxes.length<=300&&q.boxes.every(boxes))out.boxes=q.boxes.map(x=>[...x]);
-  if(Array.isArray(q.renderedLines)&&q.renderedLines.length<=300&&q.renderedLines.every(x=>string(x,3000)))out.renderedLines=[...q.renderedLines];
+  if(q.boxes!==undefined){check(Array.isArray(q.boxes)&&q.boxes.every(boxes),'無效的排版位置紀錄。');out.boxes=q.boxes.map(x=>[...x]);}
+  if(q.renderedLines!==undefined){check(Array.isArray(q.renderedLines)&&q.renderedLines.every(string),'無效的排版文字紀錄。');out.renderedLines=[...q.renderedLines];}
   return out;
  });
  const exportMeta={type:r.type,requiresOriginal:true};
@@ -40,19 +40,19 @@ export function backupDocumentDTO(r){
 function termsDTO(t){
  if(t===null)return null;
  check(t?.version===1&&int(t.revision)&&t.cleared===false,'只接受既有已驗證術語資料。');
- const parse=(n,size,empty)=>{
-  const raw=t.data?.[n];check(string(raw,size),'術語備份格式不符。');return raw?JSON.parse(raw):empty;
+ const parse=(n,empty)=>{
+  const raw=t.data?.[n];check(string(raw),'術語備份格式不符。');return raw?JSON.parse(raw):empty;
  };
- const c=parse('corrections',2_000_000,{schema:'paperflow-corrections-v1',items:[]}),a=parse('automatic',2_000_000,{version:1,rows:[]}),g=parse('glossary',110_000,null);
+ const c=parse('corrections',{schema:'paperflow-corrections-v1',items:[]}),a=parse('automatic',{version:1,rows:[]}),g=parse('glossary',null);
  const reviewed=c?.reviewedSlots===undefined?[]:c.reviewedSlots;
- check(c?.schema==='paperflow-corrections-v1'&&Array.isArray(c.items)&&Array.isArray(reviewed)&&c.items.length+reviewed.length<=500&&
-  c.items.every(x=>x?.association===undefined&&string(x?.scope,256)&&string(x.source,4000)&&string(x.translation,5000)&&x.source&&x.translation),
+ check(c?.schema==='paperflow-corrections-v1'&&Array.isArray(c.items)&&Array.isArray(reviewed)&&
+  c.items.every(x=>x?.association===undefined&&string(x?.scope)&&string(x.source)&&string(x.translation)&&x.source&&x.translation),
   '人工已驗證術語格式不符。');
  let reviewedSlots=[];
  try{if(reviewed.length)reviewedSlots=readCorrections(JSON.stringify({schema:c.schema,items:[],reviewedSlots:reviewed}),{contextual:'transport-only'});}
  catch{check(false,'原文件位置修正格式不符。');}
- check(a.version===1&&Array.isArray(a.rows)&&a.rows.length<=5000&&unique(a.rows.map(x=>x?.key))&&a.rows.every(x=>x.blocked===true||string(x.translation,5000)&&x.translation),'已驗證自動詞句格式不符。');
- check(g===null||['auto','fab','litho'].includes(g.preset)&&string(g.terms,100000)&&g.terms.split('\n').length<=2000,'本機詞庫格式不符。');
+ check(a.version===1&&Array.isArray(a.rows)&&unique(a.rows.map(x=>x?.key))&&a.rows.every(x=>x.blocked===true||string(x.translation)&&x.translation),'已驗證自動詞句格式不符。');
+ check(g===null||['auto','fab','litho'].includes(g.preset)&&string(g.terms),'本機詞庫格式不符。');
  return {version:1,revision:t.revision,cleared:false,data:{
   corrections:JSON.stringify({schema:c.schema,items:c.items.map(({scope,source,translation})=>({scope,source,translation})),...(reviewedSlots.length?{reviewedSlots}:{})}),
   automatic:JSON.stringify({version:1,rows:a.rows.map(({key,translation,blocked})=>blocked===true?{key,blocked:true}:{key,translation})}),
@@ -61,7 +61,7 @@ function termsDTO(t){
 }
 function unique(data){return Array.isArray(data)&&data.every(id)&&new Set(data).size===data.length;}
 function stateDTO(x){
- check(x&&int(x.epoch)&&Array.isArray(x.documents)&&x.documents.length<=20000,'文件備份格式不符。');
+ check(x&&int(x.epoch)&&Array.isArray(x.documents),'文件備份格式不符。');
  const documents=x.documents.map(backupDocumentDTO);
  check(unique(documents.map(d=>d.key)),'不接受重複文件鍵。');
  return {epoch:x.epoch,documents,terms:termsDTO(x.terms??null)};
@@ -72,21 +72,19 @@ const digest=async x=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-
 export const backupTermsDigest=record=>digest(json(termsDTO(record)));
 const encode=async(type,value)=>{
  const payload=json(value);
- check(textEncoder.encode(payload).length<cap,'備份已超過單份快照容量；保留上次成功資料。');
  const envelope=json({schema,type,payload,sha256:await digest(payload)});
- check(textEncoder.encode(envelope).length<cap+1024,'備份已超過單份快照容量；保留上次成功資料。');
  return envelope;
 };
 async function decode(type,raw){
- check(string(raw,cap+1024)&&textEncoder.encode(raw).length<cap+1024,'備份內容太大。');
+ check(string(raw),'備份內容格式不符。');
  const e=JSON.parse(raw);
- check(e?.schema===schema&&e.type===type&&string(e.payload,cap)&&id(e.sha256)&&await digest(e.payload)===e.sha256,'備份驗證失敗。');
+ check(e?.schema===schema&&e.type===type&&string(e.payload)&&id(e.sha256)&&await digest(e.payload)===e.sha256,'備份驗證失敗。');
  return JSON.parse(e.payload);
 }
 const missing=e=>e?.name==='NotFoundError';
 async function byName(d,n){try{return await d.getFileHandle(n);}catch(e){if(missing(e))return null;throw e;}}
 async function readHandle(h){
- const f=await h.getFile();check(f.size<cap+1024,'備份檔案太大。');return f.text();
+ const f=await h.getFile();return f.text();
 }
 async function writeReadBack(d,n,value){
  const h=await d.getFileHandle(n,{create:true});
@@ -124,7 +122,7 @@ export function makeLocalBackup({directory,lock}={}){
     const v=await decode('snapshot',await readHandle(h));
     check(int(v.sequence)&&v.sequence>0,'備份序號無效。');
     list.push({i,sequence:v.sequence,savedAt:int(v.savedAt)?v.savedAt:null,state:stateDTO(v.state)});
-   }catch(e){if(e?.name==='NotAllowedError')throw e;}
+   }catch(e){if(e instanceof RangeError||['NotAllowedError','QuotaExceededError','NotReadableError'].includes(e?.name))throw e;}
   }
   return list.sort((a,b)=>b.sequence-a.sequence);
  }
@@ -164,7 +162,6 @@ export function makeLocalBackup({directory,lock}={}){
     check(!old||old.fileDigest===r.fileDigest&&old.recipe===r.recipe,'本機備份文件身分不符。');
     if(!old||old.updatedAt<r.updatedAt)docs.set(r.key,r);
    }
-   check(docs.size<=20000,'備份已超過單份快照容量；保留上次成功資料。');
    state.documents=[...docs.values()];
    if((prior.terms?.revision??0)>(state.terms?.revision??0))state.terms=prior.terms;
    const n=names[latest?.i===0?1:0];
@@ -195,7 +192,6 @@ export function makeLocalBackup({directory,lock}={}){
    check(includeDrafts||restored.every(x=>x.status==='approved'),'尚未同意備份待校對草稿。');
    const list=await slots(),latest=list[0],prior=visible(latest?.state,b),docs=new Map(prior.documents.map(r=>[r.key,r]));
    for(const r of restored){const old=docs.get(r.key);check(!old||(old.fileDigest===r.fileDigest&&old.recipe===r.recipe&&old.updatedAt<=r.updatedAt&&(old.updatedAt<r.updatedAt||json(old)===json(r))),'備份已有不同或更新的譯稿，未覆寫。');docs.set(r.key,r);}
-   check(docs.size<=20000,'備份已超過容量。');
    // Write and verify the exact new snapshot before releasing the soft-deletion
    // barrier. A crash between writes remains hidden, so no old row resurfaces.
    const state={epoch:b.epoch,documents:[...docs.values()],terms:prior.terms},sequence=(latest?.sequence??0)+1;

@@ -4,7 +4,7 @@ import {boxFromPoints,repairNotes} from '../src/region-repair.mjs';
 test('selection is normalized, handles reverse and off-page drags, rejects taps',()=>{
  const r={left:20,top:100,width:400,height:500};
  assert.deepEqual(boxFromPoints(r,[500,600],[120,200]),{x:.25,y:.2,w:.75,h:.8});
- assert.equal(boxFromPoints(r,[20,100],[21,101]),null);
+ assert.ok(boxFromPoints(r,[20,100],[21,101]));assert.equal(boxFromPoints(r,[20,100],[20,100]),null);
 });
 test('fixed snippets retain their page position and reject an out-of-page crop',()=>{
  const a={page:3,box:{x:.1,y:.2,w:.3,h:.4},source:'HEATER',translation:'加熱器'};
@@ -34,4 +34,16 @@ test('a crop binds through the viewport transform to a unique original raster an
  assert.equal(matchingOcrRepair(valid,[131,295,166,305],b),false);
  assert.equal(matchingOcrRepair(valid,[130,312,169,325],a),false);
  assert.equal(pdfRepairRegion(note,view,[a,[110,280,190,320]]).figure,null);
+});
+
+test('actual manual patch route receives and returns all lines beyond old source and target truncation',async()=>{
+ const {readFileSync}=await import('node:fs'),app=readFileSync(new URL('../src/app.mjs',import.meta.url),'utf8'),shell=readFileSync(new URL('../src/shell.html',import.meta.url),'utf8');
+ const start=app.indexOf('async function renderPatch(source,j)'),end=app.indexOf('async function recognizeRegion(',start);assert.ok(start>=0&&end>start);
+ const seen=[],renderPatch=new Function('termsFor','activeGlossary','modelInputForOwnedSource','sourceConflictFor','renderText','splitLong',app.slice(start,end)+'\nreturn renderPatch;')(()=>new Map(),()=>'',x=>[x],()=>false,async piece=>{seen.push(piece);return {text:'繁中 '+piece};},x=>[x]);
+ const lines=Array.from({length:40},(_,i)=>'Read the entire original operation source line '+i+' with complete visible content.');
+ const source=lines.join('\n');assert.ok(source.length>1400);
+ const result=await renderPatch(source,{});assert.deepEqual(seen,lines);assert.equal(result.translation,lines.map(x=>'繁中 '+x).join('\n'));assert.ok(result.translation.length>2200);
+ await assert.rejects(renderPatch(' \n ',{}),/沒有可翻譯文字/);
+ assert.doesNotMatch(shell,/<textarea id="region-(?:source|translation)"[^>]*maxlength/u);
+ assert.doesNotMatch(app,/r\.translation\.slice\(0,2200\)|\.join\('\\n'\)\.slice\(0,1400\)|jobs\.length>=LIMIT|entries\.length>LIMIT/u);
 });

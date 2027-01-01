@@ -3,7 +3,7 @@ import {canonicalMiraWipeReading} from './approved-domain-relations.mjs';
 import {sourceSlotBinding} from './private-reviewed-source-association.mjs';
 import {reviewedRasterAssociation,validReviewedRasterWords} from './private-reviewed-raster-association.mjs';
 import {translationIssues} from './translation-quality.mjs';
-const schema='paperflow-corrections-v1', limit=500;
+const schema='paperflow-corrections-v1';
 const normalize=s=>s.trim().replace(/\s+/gu,' ');
 const modelTitles=[
  {scope:'fab:amat-p5000-pecvd',label:'AMAT P5000／PE-CVD',match:/^(?:(?:AMAT|Applied Materials)\s+)?P5000\s+PE[- ]?CVD\s+(?:SOP|operating procedures?)[:.]?$/iu},
@@ -38,7 +38,7 @@ export const memoryKey='paperflow.private-corrections.v1';
 function check(item,{retainInactiveSense=false}={}){
  const quality=(source,target)=>translationIssues(source,target).filter(x=>!retainInactiveSense||!isUnrelatedDomainSenseIssue(x));
  const {scope,source,translation}=item??{};
- if(!scopes.has(scope)&&!docScope.test(scope)||typeof source!=='string'||source.length>1400||typeof translation!=='string'||translation.length>2200)
+ if(!scopes.has(scope)&&!docScope.test(scope)||typeof source!=='string'||typeof translation!=='string')
    throw Error('修正檔的文句或適用情境不符。');
  if(item?.association?.role==='rotated-raster'){
    const raster=reviewedRasterAssociation(item.association,scope);
@@ -63,7 +63,6 @@ const reviewedKey=x=>JSON.stringify(x.association?.role==='rotated-raster'
  :[x.scope,x.association?.page,x.source]);
 export function rememberCorrection(items,entry){
  const next=check(entry),at=items.findIndex(x=>Boolean(x.association)===Boolean(next.association)&&reviewedKey(x)===reviewedKey(next));
- if(at<0&&items.length>=limit)throw Error('修正已達 500 筆，請先管理或另存修正檔。');
  if(at<0)return [...items,next];
  return items.map((x,i)=>i===at?next:x);
 }
@@ -82,14 +81,10 @@ export function isReviewedCorrection(items,scope,source,candidate){
  return typeof candidate==='string'&&exact!==null&&canonicalMiraWipeReading(source,exact)===canonicalMiraWipeReading(source,equipmentModelSpans(source).length?candidate:normalize(candidate));
 }
 function mergeCorrectionRows(local,incoming,{retainInactiveSense=false}={}){
- let list=[...local];
+ const list=[...local],key=x=>JSON.stringify([Boolean(x.association),reviewedKey(x)]),seen=new Set(list.map(key));
  for(const entry of incoming){
    const item=check(entry,{retainInactiveSense});
-   const existing=list.some(x=>Boolean(x.association)===Boolean(item.association)&&reviewedKey(x)===reviewedKey(item));
-   if(!existing){
-    if(list.length>=limit)throw Error('修正已達 500 筆，請先管理或另存修正檔。');
-    list=[...list,item];
-   }
+   const k=key(item);if(!seen.has(k)){seen.add(k);list.push(item);}
  }
  return list;
 }
@@ -101,10 +96,10 @@ export function serializeCorrections(values){
  return JSON.stringify({schema,items,...(reviewedSlots.length?{reviewedSlots}:{})},null,2);
 }
 export function readCorrections(json,{contextual='deny',retainInactiveSense=false}={}){
- if(typeof json!=='string'||json.length>2_000_000)throw Error('修正檔太大。');
+ if(typeof json!=='string')throw Error('修正檔格式不符。');
  const m=JSON.parse(json);
  const slots=m.reviewedSlots===undefined?[]:m.reviewedSlots;
- if(m.schema!==schema||!Array.isArray(m.items)||!Array.isArray(slots)||m.items.length+slots.length>limit||
+ if(m.schema!==schema||!Array.isArray(m.items)||!Array.isArray(slots)||
    m.items.some(x=>x?.association!==undefined)||slots.some(x=>!x?.association))
   throw Error('無法讀取修正檔。');
  if(slots.some(x=>x.association?.version===2)&&!['trusted-local','transport-only'].includes(contextual))throw Error('整批原位譯文必須核對批次指紋後明確匯入。');

@@ -169,3 +169,11 @@ test('hosted no-private-storage assertion excludes only the exact boolean public
   store[raw]='payload';assert.deepEqual(await actual({evaluate:cb=>cb()}),[...expected,raw]);
  }
 });
+
+test('portable memory keeps actual 5001 verified stored rows and 2001 glossary terms without hidden truncation',async()=>{
+ const {portableMemoryDTO}=await import('../src/portable-memory.mjs');
+ const rows=Array.from({length:5001},(_,i)=>({key:(i+1).toString(16).padStart(64,'0'),translation:'核對譯文'})),terms=Array.from({length:2001},(_,i)=>'part'+i+' = 料件'+i).join('\n');
+ const record={version:1,revision:1,cleared:false,data:{corrections:'',automatic:JSON.stringify({version:1,rows}),glossary:JSON.stringify({preset:'auto',terms})}};
+ const checked=portableMemoryDTO(record);assert.equal(JSON.parse(checked.data.automatic).rows.length,5001);assert.equal(JSON.parse(checked.data.glossary).terms,terms);
+ const malformed=structuredClone(record);malformed.data.automatic=JSON.stringify({version:1,rows:[...rows,rows[0]]});assert.throws(()=>portableMemoryDTO(malformed),/備份詞庫資料不符/);
+});

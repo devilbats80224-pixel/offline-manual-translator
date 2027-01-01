@@ -136,3 +136,10 @@ test('interrupted explicit folder restoration keeps prior deletion barrier; retr
  assert.deepEqual((await f.open().load()).documents,[]);
  f.fail('');await b.applyRecycleRestore({epoch:0,documents:[{...a,updatedAt:a.updatedAt+1}]});assert.equal((await b.load()).documents[0].key,a.key);
 });
+
+test('full backup retains actual long layout strings and all valid source boxes rather than silently omitting above old limits',async()=>{
+ const f=folder(),b=f.open();await b.initialize();
+ const a=row(1),boxes=Array.from({length:301},(_,i)=>[i,0,i+1,1]),renderedLines=Array.from({length:301},(_,i)=>'繁中'.repeat(i===0?1501:1));
+ a.layout=[{state:'adjusted',translation:'譯'.repeat(1025),boxes,renderedLines}];await b.save(snap([a]));assert.deepEqual((await b.load()).documents[0].layout,a.layout);
+ const bad=structuredClone(a);bad.layout[0].boxes[0]=[0,0,Infinity,1];await assert.rejects(b.save(snap([bad])),{name:'DataError'});assert.deepEqual((await b.load()).documents[0].layout,a.layout);
+});
