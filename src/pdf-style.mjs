@@ -778,7 +778,7 @@ export function pdfNativeNamedSupplyTail(operators,ops,marks,items,box,source,tr
 // Both identified brand operators must leave exact blank paper in the crop.
 // No surrounding/native glyph, colored object or clipped stroke can be erased.
 export function pdfNativeSupplyPaperProof(normal,paper,knockout,w,h){
- if(!Number.isSafeInteger(w)||!Number.isSafeInteger(h)||w<2||h<2||w*h>10000||
+ if(!Number.isSafeInteger(w)||!Number.isSafeInteger(h)||w<2||h<2||!Number.isSafeInteger(w*h*4)||
     normal?.length!==w*h*4||paper?.length!==normal.length||knockout?.length!==normal.length)return false;
  let replaced=0;
  for(let i=0;i<normal.length;i+=4){

@@ -80,11 +80,11 @@ export async function spliceOrdinaryStampedPage({source,sourceSHA,output,pageNum
   const r=page.node.Resources(),cloned=r.clone(c.context),fonts=r.lookup(N('Font'));if(!(fonts instanceof PDFDict))return null;cloned.set(N('Font'),fonts.clone(c.context));page.node.set(N('Resources'),cloned);
   const commands=[],plans=[];let next=0;
   for(const row of snap){
-   const {x,y,width,height}=row.stampBox,size=Number(Math.max(.1,Math.min(14,height*.78)).toFixed(6)),baseline=y+Math.max(0,(height-size)*.5),length=[...row.localized].length;
+   const {x,y,width,height}=row.stampBox,size=Number((height*.78).toFixed(6)),baseline=y+Math.max(0,(height-size)*.5),length=[...row.localized].length;
    // Round the invisible carrier inward, not the user's native or painted
    // geometry. No exterior tolerance, no modification to the stamp pixels.
    const px=Math.ceil(x*1e6)/1e6,py=Number(baseline.toFixed(6)),scale=Math.floor((x+width-px)/length/size*100*1e8)/1e8;
-   let id;while(next<10000){id=next++;if(!cloned.lookup(N('Font')).has(N('VisualDraftSearch'+id)))break;id=undefined;}if(id===undefined||!Number.isFinite(scale)||scale<.000001||scale>100000)return null;
+   let id;while(next<10000){id=next++;if(!cloned.lookup(N('Font')).has(N('VisualDraftSearch'+id)))break;id=undefined;}if(id===undefined||!Number.isFinite(scale)||size<=0||scale<=0||!/^[0-9]+(?:\.[0-9]+)?$/u.test(scale.toFixed(8)))return null;
    const f=attachSearchFont(c,page,row.localized,id);if(!f)return null;
    plans.push({text:row.localized,x:px,y:py,size,right:x+width,bottom:y,top:y+height});commands.push('q BT '+f.key+' '+size.toFixed(6)+' Tf '+scale.toFixed(8)+' Tz 3 Tr 1 0 0 1 '+px.toFixed(6)+' '+py.toFixed(6)+' Tm <'+f.encoded+'> Tj ET Q\n');
   }

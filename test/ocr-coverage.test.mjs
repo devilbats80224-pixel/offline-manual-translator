@@ -205,8 +205,10 @@ test('partial owner fresh source viewport preserves exact original crop projecti
  const [x,y]=[200,500],cropPoint=[x*plan.zoom+frame.transform[4],y*plan.zoom+frame.transform[5]];
  assert.ok(Math.abs(cropPoint[0]/plan.zoom+plan.x-x)<1e-9);
  assert.ok(Math.abs(cropPoint[1]/plan.zoom+plan.y-y)<1e-9);
- for(const bad of [{...plan,partialOwner:false},{...plan,zoom:4},{...plan,x:-1},{...plan,w:2201},{...plan,ownerBounds:{...owner,x:0}},{...plan,x:NaN}])assert.equal(partialOwnerSourceCropFrame(bad,view),null);
- assert.equal(partialOwnerSourceCropFrame(plan,{...view,scale:3}),null);
+ for(const bad of [{...plan,partialOwner:false},{...plan,zoom:0},{...plan,x:-1},{...plan,w:2201},{...plan,ownerBounds:{...owner,x:0}},{...plan,x:NaN}])assert.equal(partialOwnerSourceCropFrame(bad,view),null);
+ assert.ok(partialOwnerSourceCropFrame({...plan,zoom:4},view));
+ assert.ok(partialOwnerSourceCropFrame(plan,{...view,scale:3}));
+ assert.equal(partialOwnerSourceCropFrame(plan,{...view,scale:Infinity}),null);
 });
 
 test('one residual owner crop excludes known label and leaves other disjoint bands explicitly held',async()=>{
@@ -442,7 +444,8 @@ test('ordinary and suspect recognition crop renders actual source scale instead 
  const point={x0:18,y0:30,x1:60,y1:45};
  assert.deepEqual(projectOcrRows([{text:'Valve',bbox:point}],plan)[0].bbox,{x0:plan.x+18/plan.zoom,y0:plan.y+30/plan.zoom,x1:plan.x+60/plan.zoom,y1:plan.y+45/plan.zoom});
  assert.equal(originalImageSourceCropFrame({...plan,x:-1},view),null);
- assert.equal(originalImageSourceCropFrame({...plan,zoom:20},view),null);
+ const larger=originalImageSourceCropFrame({...plan,zoom:20},view);assert.ok(larger.width>1441&&larger.scale===40);
+ assert.equal(originalImageSourceCropFrame({...plan,zoom:Number.MAX_VALUE},view),null);
  assert.equal(originalImageSourceCropFrame({...plan,w:900},view),null);
  const [suspect]=planSuspectCrops([{rect:{x:120,y:220,w:50,h:12},confidence:12}],[],800,1000);
  assert.ok(originalImageSourceCropFrame(suspect,view));

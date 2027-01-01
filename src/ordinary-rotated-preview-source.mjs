@@ -7,6 +7,7 @@ import {adjacentOperatorSnapshot,captureAdjacentOperatorCurrent} from './rotated
 import {bindOrdinaryPreviewDisplayShows,recoveredNativeDisplayTaskFinished} from './native-recovered-display-binding.mjs';
 import {bindAdaptiveGroupedAlphaPaintFilter,bindAdaptiveAlphaPaintFilter,bindAdaptiveRecoveredAlphaPaintFilter} from './pdf-native-display-replacement.mjs';
 import {rasterBounds} from './pdf-image-bounds.mjs';
+import {geometryFontSizeAttempts} from './pdf-native-chinese-carrier.mjs';
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b),compact=t=>t.normalize('NFC').replace(/\s/gu,''),valid=q=>Array.isArray(q)&&q.length===4&&q.every(Number.isFinite)&&q[0]<q[2]&&q[1]<q[3];
 const box=q=>[Math.min(...q.map(x=>x[0])),Math.min(...q.map(x=>x[1])),Math.max(...q.map(x=>x[0])),Math.max(...q.map(x=>x[1]))];
 const project=(q,v)=>box([[q[0],q[1]],[q[0],q[3]],[q[2],q[1]],[q[2],q[3]]].map(p=>v.convertToViewportPoint(...p)));
@@ -242,7 +243,7 @@ export function classifyRotatedOrdinarySourceDelta({width:W,height:H,selected,ha
 // Exact source band fallback, ordinary visual only. The caller supplies the
 // independently selected-only clean backing and protected/foreign geometry.
 // This helper does not confer source or native authority.
-export function fitRotatedOrdinarySourceBands({r,q,W,H,hard,other,committed,nominal,min,viewport,font,make,base,forbidden}={}){
+export function fitRotatedOrdinarySourceBands({r,q,W,H,hard,other,committed,nominal,viewport,font,make,base,forbidden}={}){
  const white=(data,k)=>data[k]===255&&data[k+1]===255&&data[k+2]===255&&data[k+3]===255;let target=null;
  const bands=[];
  for(const b of r.supports.slice().sort((a,b)=>a[1]-b[1]||a[0]-b[0])){
@@ -262,14 +263,14 @@ export function fitRotatedOrdinarySourceBands({r,q,W,H,hard,other,committed,nomi
   for(const x of obstacles)if(x[1]<b[3]&&b[1]<x[3])ranges=ranges.flatMap(([l,r])=>x[2]<=l||r<=x[0]?[[l,r]]:[...(l<x[0]?[[l,x[0]]]:[]),...(x[2]<r?[[x[2],r]]:[])]);
   const center=(b[0]+b[2])/2;return ranges.filter(([l,r])=>r-l>=4).sort((a,c)=>(Number(c[0]<=center&&center<c[1])-Number(a[0]<=center&&center<a[1]))||(c[1]-c[0])-(a[1]-a[0])).map(([l,r])=>[l,b[1],r,b[3],center]);
  });
- for(const right of [q[2],Math.min(W,q[2]+Math.min(200*viewport.scale,(q[2]-q[0])*2))]){
+ for(const right of [...new Set([W,q[2]])]){
   let rows=slots(right).map((choices,i)=>({choices,role:roles.find(r=>r.row===i)??null,row:i}));
   // A foreign mark embedded in one original horizontal line partitions it
   // into two actual independent vacancies. The Latin source token is bound
   // to the slot before the mark; the remaining target uses only the slot
   // after it. This preserves the actual printed trademark next to its brand.
   if(bands.length===1&&roles.length===1&&roles[0].mark){const a=roles[0],c=rows[0].choices;rows=[{choices:c.filter(x=>x[2]<=a.mark[0]),role:a,row:0},{choices:c.filter(x=>x[0]>=a.mark[2]),role:null,row:1}];}
-  for(let size=Math.min(nominal,...bands.map(b=>(b[3]-b[1])/1.2));size>=min;size-=viewport.scale){
+  for(const size of geometryFontSizeAttempts(Math.min(nominal,...bands.map(b=>(b[3]-b[1])/1.2)))){
    ctx.font=size+'px "'+font+'"';ctx.clearRect(0,0,W,H);const boxes=[],texts=[];let at=0,failed=false;
    for(const [rowIndex,entry]of rows.entries()){
     if(at===parts.length){if(rows.slice(rowIndex).some(e=>e.role))failed=true;break;}
@@ -317,24 +318,24 @@ export async function prepareRotatedOrdinaryVisualPreview({plan,page,list,OPS,vi
   for(const [i,r]of plan.selected.entries()){
    if(invalid.has(i)||!changed[i].length){held.push({ordinals:r.ordinals,stage:'protected-source'});continue;}
    const base=output.data.slice();for(const k of changed[i])base.set(cleaned.subarray(k,k+4),k);
-   const q=r.scope,nominal=Math.min(32*viewport.scale,q[3]-q[1]),min=8*viewport.scale;let target=null;
+   const q=r.scope,sourceHeights=r.supports.map(s=>s[3]-s[1]).filter(h=>Number.isFinite(h)&&h>0).sort((a,b)=>a-b),nominal=sourceHeights[Math.floor(sourceHeights.length/2)]??q[3]-q[1];let target=null;
    const other=plan.selected.filter(x=>x!==r).map(x=>x.scope),forbidden=(x,y)=>blocked(x,y)||other.some(r=>contains(r,x,y))||committed.some(r=>contains(r,x,y));
    // Candidate vacancies widen only into independently observed white
    // backing, within the existing source neighbourhood; no hard crop
    // growth permits overwriting neighbouring native or raster owners.
-   const areas=[q,[q[0],q[1],Math.min(W,q[2]+Math.min(200*viewport.scale,(q[2]-q[0])*2)),q[3]]];
+   const areas=[[q[0],q[1],W,q[3]],q];
    // An interleaved foreign printed literal keeps the source bands first;
    // a centered rectangle must not detach the original model/mark from
    // the meaningful target just because a very small font happens to fit.
-   if(r.literalAnchors?.length||hard.some(b=>overlap(b,q)))target=fitRotatedOrdinarySourceBands({r,q,W,H,hard,other,committed,nominal,min,viewport,font,make,base,forbidden});
+   if(r.literalAnchors?.length||hard.some(b=>overlap(b,q)))target=fitRotatedOrdinarySourceBands({r,q,W,H,hard,other,committed,nominal,viewport,font,make,base,forbidden});
    for(const area of target||r.literalAnchors?.length?[]:areas){if(!valid(area)||area[0]<0||area[1]<0||area[2]>W||area[3]>H)continue;const [L,T,R,B]=area,w=R-L,h=B-T,layer=make(w,h),ctx=layer.getContext('2d',{willReadFrequently:true});ctx.fillStyle='#000000';ctx.textBaseline='alphabetic';
-    for(let size=nominal;size>=min;size-=viewport.scale){ctx.font=size+'px "'+font+'"';const lines=[];let line='';for(const ch of Array.from(r.target)){if(line&&ctx.measureText(line+ch).width>w-2){lines.push(line);line=ch;}else line+=ch;}if(line)lines.push(line);const lh=Math.ceil(size*1.2),height=lh*lines.length;if(!lines.length||height>h||lines.join('')!==r.target||lines.some(s=>ctx.measureText(s).width>w-2))continue;
+    for(const size of geometryFontSizeAttempts(nominal)){ctx.font=size+'px "'+font+'"';const lines=[];let line='';for(const ch of Array.from(r.target)){if(line&&ctx.measureText(line+ch).width>w-2){lines.push(line);line=ch;}else line+=ch;}if(line)lines.push(line);const lh=Math.ceil(size*1.2),height=lh*lines.length;if(!lines.length||height>h||lines.join('')!==r.target||lines.some(s=>ctx.measureText(s).width>w-2))continue;
      const boxes=[];ctx.clearRect(0,0,w,h);for(const [n,s]of lines.entries()){const x=1,y=Math.floor((h-height)/2+size+lh*n),m=ctx.measureText(s);ctx.fillText(s,x,y);boxes.push([L+Math.floor(x-m.actualBoundingBoxLeft),T+Math.floor(y-m.actualBoundingBoxAscent),L+Math.ceil(x+m.actualBoundingBoxRight),T+Math.ceil(y+m.actualBoundingBoxDescent)]);}
      const mask=ctx.getImageData(0,0,w,h).data,ink=[];let bad=false;for(let k=0;k<mask.length;k+=4){if(!mask[k+3])continue;const x=L+k/4%w,y=T+Math.floor(k/4/w),j=(y*W+x)*4;if(forbidden(x,y)||!white(base,j)||!boxes.some(b=>contains(b,x,y))){bad=true;break;}ink.push([j,mask[k+3]]);}
      if(!bad&&ink.length>=30&&boxes.every(valid)){target={ink,boxes,size};break;}
     }if(target)break;
    }
-   if(!target)target=fitRotatedOrdinarySourceBands({r,q,W,H,hard,other,committed,nominal,min,viewport,font,make,base,forbidden});
+   if(!target)target=fitRotatedOrdinarySourceBands({r,q,W,H,hard,other,committed,nominal,viewport,font,make,base,forbidden});
    if(!target){held.push({ordinals:r.ordinals,stage:'target-fit'});continue;}
    for(const [k,a]of target.ink){base[k]=base[k+1]=base[k+2]=255-a;}
    output.data.set(base);committed.push(...target.boxes);placements.push({ordinal:r.ordinals[0],ordinals:r.ordinals.slice(),source:r.source,target:r.target,boxes:target.boxes,size:target.size/viewport.scale,sourcePixels:changed[i].length,sourceFringePixels:fringePixels[i],targetPixels:target.ink.length});

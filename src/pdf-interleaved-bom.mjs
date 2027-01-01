@@ -158,7 +158,7 @@ export function planRecoveredBomPaint(box,source,translation,items){
 }
 
 export function verifyBomPaintPixels(normal,clean,w,h,blocks){
- if(normal?.length!==w*h*4||clean?.length!==normal.length||!Number.isSafeInteger(w)||!Number.isSafeInteger(h)||w*h>50000)return false;
+ if(normal?.length!==w*h*4||clean?.length!==normal.length||!Number.isSafeInteger(w)||!Number.isSafeInteger(h)||w<1||h<1||!Number.isSafeInteger(w*h*4))return false;
  const contains=(x,y)=>blocks.some(([l,t,r,b])=>x>=l&&x<r&&y>=t&&y<b);
  let ink=0,touched=0;
  for(let y=0;y<h;y++)for(let x=0;x<w;x++){

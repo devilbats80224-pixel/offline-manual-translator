@@ -95,7 +95,7 @@ export async function provePdfRegionLayers(page,{list,items,v,box,OPS,makeCanvas
  const {x:fx,y:fy,w:fw,h:fh}=box,x=Math.floor(fx),y=Math.floor(fy);
  const w=Math.ceil(fx+fw)-x,h=Math.ceil(fy+fh)-y;
  if(typeof page.render!=='function'||!optionalContentConfigPromise||v.width*v.height>4_000_000||
-    w*h>100_000||x+w>v.width||y+h>v.height)return null;
+    !Number.isSafeInteger(w*h*4)||x+w>v.width||y+h>v.height)return null;
  const names=['dependency','save','restore','transform','beginText','endText','setFont','setCharSpacing',
   'setWordSpacing','setTextMatrix','moveText','setLeadingMoveText','setFillRGBColor','setStrokeRGBColor',
   'setLineWidth','setLineCap','setMiterLimit','setLineJoin','setFlatness','beginMarkedContentProps','endMarkedContent',

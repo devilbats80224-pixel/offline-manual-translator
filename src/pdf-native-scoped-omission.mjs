@@ -198,14 +198,14 @@ function capture(page,list,OPS,displayRotation,allowHelveticaDefault=false,style
 
   }
   const eligible=box(bounds)&&orientation&&
-    s.mode===0&&s.size>0&&s.size<=180&&s.scale>0&&s.scale<=200&&bounded(units)&&
+    s.mode===0&&Number.isFinite(s.size)&&s.size>0&&Number.isFinite(s.scale)&&s.scale>0&&bounded(units)&&
     nativeOmissionUsesIdentityMatrix(s.font,s.fontId,singleRenderedFont===true);
   const style=styleProof&&s.ink&&typeof s.font?.name==='string'&&s.font.name&&s.font.missingFile===false?{ink:s.ink,font:s.font.name,...pdfFontTraits(s.font)}:null;
   let glyphs;
   if(glyphGeometry&&eligible&&orientation&&b0===0&&c0===0&&b1===0&&c1===0){const factor=s.size*s.scale/100000;let cursor=0;glyphs=[];
    for(const g of glyph){if(typeof g==='number'){cursor-=g;continue;}const origin=x*a1+y*c1+x1,left=origin+cursor*factor*a0*a1,right=origin+(cursor+g.width)*factor*a0*a1;
     glyphs.push({text:g.unicode??'',left,right});cursor+=g.width+(s.spacing+(g.isSpace?s.word:0))*1000/s.size;}}
-  out.push({i,text,eligible,units,bounds,...(ordinaryRotated?{ordinaryVisualEligible:box(bounds)&&visualDirection&&s.mode===0&&s.size>0&&s.size<=180&&s.scale>0&&s.scale<=200&&bounded(units)&&!!style&&nativeOmissionUsesIdentityMatrix(s.font,s.fontId,singleRenderedFont===true)}:{}),...(styleProof?{style}:{}),...(glyphs?{glyphs}:{}),...(rotatedGlyphs?{rotatedGlyphs}:{})});
+  out.push({i,text,eligible,units,bounds,...(ordinaryRotated?{ordinaryVisualEligible:box(bounds)&&visualDirection&&s.mode===0&&Number.isFinite(s.size)&&s.size>0&&Number.isFinite(s.scale)&&s.scale>0&&bounded(units)&&!!style&&nativeOmissionUsesIdentityMatrix(s.font,s.fontId,singleRenderedFont===true)}:{}),...(styleProof?{style}:{}),...(glyphs?{glyphs}:{}),...(rotatedGlyphs?{rotatedGlyphs}:{})});
   s.cx+=advance;
  }
  return !stack.length?{out,modes}:null;

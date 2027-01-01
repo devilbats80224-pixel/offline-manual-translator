@@ -1388,7 +1388,7 @@ export async function verifyBackgroundPdfPage(job,page,allocate,{current,shouldC
   owned=canvases.slice();for(const c of owned)committedBackgroundCanvas.add(c);
   const report=await runPdfPreviewExport(job,generation,()=>!operating(),()=>true,async signal=>{
    const pdf=await doc.export(previewImageNotes(job,page,figure),job.repairs,page,canvases,{signal,shouldStop:()=>signal.aborted||!operating(),nativeScopedPreview:true,nativeReviewedCurrent:inputCurrent,nativeOrdinaryAdaptiveCover:cover});
-   if(!operating()||signal.aborted||pdf?.direct!==true||pdf.blob!==null||canvases.some(c=>c.isConnected!==false||!Number.isSafeInteger(c.width)||!Number.isSafeInteger(c.height)||c.width<1||c.height<1||c.width*c.height>16_000_000)||canvases[0].width!==canvases[1].width||canvases[0].height!==canvases[1].height)return null;
+   if(!operating()||signal.aborted||pdf?.direct!==true||pdf.blob!==null||canvases.some(c=>c.isConnected!==false||!Number.isSafeInteger(c.width)||!Number.isSafeInteger(c.height)||c.width<1||c.height<1||!Number.isSafeInteger(c.width*c.height*4))||canvases[0].width!==canvases[1].width||canvases[0].height!==canvases[1].height)return null;
    const d=Object.getOwnPropertyDescriptor(pdf,'nativeOrdinaryAdaptiveCurrent');
    const physicalCurrent=()=>Object.hasOwn(d??{},'value')&&typeof d.value==='function'&&Object.getOwnPropertyDescriptor(pdf,'nativeOrdinaryAdaptiveCurrent')?.value===d.value&&d.value()===true&&Object.getOwnPropertyDescriptor(pdf,'nativeOrdinaryAdaptiveCurrent')?.value===d.value;
    if(!physicalCurrent()||!operating())return null;

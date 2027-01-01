@@ -615,23 +615,23 @@ export function takeOwnerContinuationRecord(record){
 // page at the requested scale. This is OCR input, not a placement proof.
 export function originalImageSourceCropFrame(plan,view){
  if(!plan||!view||![plan.x,plan.y,plan.w,plan.h].every(Number.isSafeInteger)||
-    plan.x<0||plan.y<0||plan.w<1||plan.h<1||!Number.isFinite(view.scale)||view.scale<=0||view.scale>2.5||
+    plan.x<0||plan.y<0||plan.w<1||plan.h<1||!Number.isFinite(view.scale)||view.scale<=0||
     !Number.isFinite(view.width)||!Number.isFinite(view.height)||view.width<=0||view.height<=0||
     plan.x+plan.w>Math.ceil(view.width)||plan.y+plan.h>Math.ceil(view.height)||
-    !Number.isFinite(plan.zoom)||plan.zoom<1.18||plan.zoom>3.5)return null;
+    !Number.isFinite(plan.zoom)||plan.zoom<=0)return null;
  const width=Math.ceil(plan.w*plan.zoom),height=Math.ceil(plan.h*plan.zoom);
- if(width>1441||height>1441)return null;
+ if(!Number.isSafeInteger(width)||!Number.isSafeInteger(height)||width<1||height<1||!Number.isSafeInteger(width*height*4)||!Number.isFinite(view.scale*plan.zoom))return null;
  return {width,height,scale:view.scale*plan.zoom,transform:[1,0,0,1,-plan.x*plan.zoom,-plan.y*plan.zoom]};
 }
 // Re-render only the already scheduled partial-owner crop from immutable
 // source PDF pixels. The first-page raster is a lower-resolution observation,
 // not the source of a fresh high-resolution crop.
 export function partialOwnerSourceCropFrame(plan,view){
- if(plan?.partialOwner!==true||!view||!Number.isFinite(view.scale)||view.scale<=0||view.scale>2.5||
+ if(plan?.partialOwner!==true||!view||!Number.isFinite(view.scale)||view.scale<=0||
     !Number.isFinite(view.width)||!Number.isFinite(view.height)||view.width<=0||view.height<=0||
-    ![plan.x,plan.y,plan.w,plan.h].every(Number.isSafeInteger)||plan.x<0||plan.y<0||plan.w<28||plan.h<20||
+    ![plan.x,plan.y,plan.w,plan.h].every(Number.isSafeInteger)||plan.x<0||plan.y<0||plan.w<1||plan.h<1||
     plan.x+plan.w>Math.ceil(view.width)||plan.y+plan.h>Math.ceil(view.height)||
-    !Number.isFinite(plan.zoom)||plan.zoom<1.18||plan.zoom>3||!valid(plan.ownerBounds)||!valid(plan.residualBounds)||!valid(plan.excludedKnownBounds)||
+    !Number.isFinite(plan.zoom)||plan.zoom<=0||!valid(plan.ownerBounds)||!valid(plan.residualBounds)||!valid(plan.excludedKnownBounds)||
     !contains(plan.ownerBounds,plan.residualBounds)||!contains(plan.ownerBounds,plan.excludedKnownBounds)||
     ![plan.x,plan.y,plan.w,plan.h].every((v,i)=>v===[plan.residualBounds.x,plan.residualBounds.y,plan.residualBounds.w,plan.residualBounds.h][i])||
     overlap(plan.residualBounds,plan.excludedKnownBounds)>0||!Array.isArray(plan.unscannedResidualBounds)||plan.unscannedResidualBounds.length>3||
@@ -643,7 +643,7 @@ export function partialOwnerSourceCropFrame(plan,view){
  if(!valid(rasterizedOwner)||partition.some(r=>![r.x,r.y,r.w,r.h].every(Number.isSafeInteger)||!contains(rasterizedOwner,r))||
     partition.reduce((sum,r)=>sum+area(r),0)!==area(rasterizedOwner))return null;
  const width=Math.ceil(plan.w*plan.zoom),height=Math.ceil(plan.h*plan.zoom);
- if(width>1441||height>1441)return null;
+ if(!Number.isSafeInteger(width)||!Number.isSafeInteger(height)||width<1||height<1||!Number.isSafeInteger(width*height*4)||!Number.isFinite(view.scale*plan.zoom))return null;
  return {width,height,scale:view.scale*plan.zoom,transform:[1,0,0,1,-plan.x*plan.zoom,-plan.y*plan.zoom]};
 }
 // One extra source-only request may use a spare *existing* partial-owner
@@ -687,7 +687,7 @@ export function prepareMaskedOwnerGap(context,{initialImagePlans,completedPlans,
  }catch{return null;}
 }
 export function maskedOwnerGapFrame(plan,view,labels){
- try{const p=maskedGapPlans.get(plan);if(!p||p.view!==view||usedMaskedGapPlans.has(plan)||!p.live(labels)||!Number.isFinite(view?.scale)||view.scale<=0||view.scale>2.5||Math.ceil(view.width)!==stripData(p.context,'width')||Math.ceil(view.height)!==stripData(p.context,'height'))return null;
+ try{const p=maskedGapPlans.get(plan);if(!p||p.view!==view||usedMaskedGapPlans.has(plan)||!p.live(labels)||!Number.isFinite(view?.scale)||view.scale<=0||Math.ceil(view.width)!==stripData(p.context,'width')||Math.ceil(view.height)!==stripData(p.context,'height'))return null;
   return Object.freeze({width:p.width,height:p.height,scale:view.scale*plan.zoom,transform:Object.freeze([1,0,0,1,-plan.x*plan.zoom,-plan.y*plan.zoom]),masks:p.masks});
  }catch{return null;}
 }

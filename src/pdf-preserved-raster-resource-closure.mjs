@@ -14,7 +14,7 @@ function imageShape(img,mask=false){
  if(keys(d).some(k=>!allowed.includes(k))||s(d.get(N('Type')))!=='/XObject'||s(d.get(N('Subtype')))!=='/Image'||
     integer(d.get(N('BitsPerComponent')))!==8||s(d.get(N('ColorSpace')))!==(mask?'/DeviceGray':'/DeviceRGB'))return null;
  const width=integer(d.get(N('Width'))),height=integer(d.get(N('Height'))),length=integer(d.get(N('Length')));
- if(!width||!height||width<1||height<1||width>8192||height>8192||width*height>8*1024*1024||
+ if(!width||!height||width<1||height<1||!Number.isSafeInteger(width*height*4)||
     !length||length!==img.getContents().length||length>512*1024||
     !(mask?['/FlateDecode']:['/FlateDecode','/DCTDecode']).includes(s(d.get(N('Filter')))))return null;
  const interpolate=d.get(N('Interpolate'));

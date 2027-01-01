@@ -36,7 +36,7 @@ export function validCurrentRasterWitness({pdfjs,canvas,cropHash},legacy,witness
 }
 export function reviewedEmbeddedOwner(value){
  if(!value||Object.keys(value).sort().join()!=='digest,height,matrix,width'||!hex.test(value.digest??'')||
-  ![value.width,value.height].every(x=>Number.isSafeInteger(x)&&x>=12&&x<=2048)||value.width*value.height>1000000||
+  ![value.width,value.height].every(x=>Number.isSafeInteger(x)&&x>0)||!Number.isSafeInteger(value.width*value.height*4)||
   value.matrix?.length!==6||!value.matrix.every(x=>Number.isFinite(x)&&Math.abs(x)<=16384))return null;
  const [a,b,c,d]=value.matrix,axis=(x,y)=>(Math.abs(x)<1e-7)!==(Math.abs(y)<1e-7);
  return axis(a,b)&&axis(c,d)&&a*d-b*c>1e-7?{...value,matrix:value.matrix.slice()}:null;
