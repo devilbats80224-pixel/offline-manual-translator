@@ -10,6 +10,7 @@ import {PDFDocument,PDFName,PDFDict,PDFRawStream,decodePDFRawStream} from 'pdf-l
 import {createCanvas,loadImage} from '@napi-rs/canvas';
 import {getDocument,VerbosityLevel} from 'pdfjs-dist/legacy/build/pdf.mjs';
 import {validateCompletedVisualFrameRecord} from '../src/reviewed-results-pack.mjs';
+import {readRetainedSearchablePage} from '../src/retained-searchable-archive.mjs';
 import {readRetainedGraphicSearchRows} from '../src/retained-graphic-search.mjs';
 import {installPublisherInferenceWitness} from './publisher-inference-witness.mjs';
 const H=x=>createHash('sha256').update(x).digest('hex'),N=PDFName.of;
@@ -112,7 +113,7 @@ try{
   need(w===f.width&&h===f.height&&rgb.length===w*h*3,'exact embedded RGB geometry',{page:f.page});
   const a=await pngPixels(Buffer.from(f.after,'base64'),w,h);let changed=0;for(let i=0,j=0;i<a.length;i+=4,j+=3)if(a[i]!==rgb[j]||a[i+1]!==rgb[j+1]||a[i+2]!==rgb[j+2]||a[i+3]!==255)changed++;
   need(changed===0,'download embedded RGB drift',{page:f.page,changed});
-  const graphic=readRetainedGraphicSearchRows({pack,frame:f,image:pack.images[f.page-1],bodyRows:f.rows,sourceDerivedProofSHA:pack.sourceWordmarkCaptionReview?.page===f.page?pack.sourceWordmarkCaptionReview.captionEvidenceSHA:undefined}),searchRows=[...f.rows,...graphic];
+  const graphic=readRetainedGraphicSearchRows({pack,frame:f,image:f.retainedSearchableProofSHA?readRetainedSearchablePage(pack,f.page).images:pack.images[f.page-1],bodyRows:f.rows,sourceDerivedProofSHA:f.retainedSearchableProofSHA??(pack.sourceWordmarkCaptionReview?.page===f.page?pack.sourceWordmarkCaptionReview.captionEvidenceSHA:undefined)}),searchRows=[...f.rows,...graphic];
   need(graphic.length===(f.page===1?3:0),'exact actual graphic caption search rows',{page:f.page,actual:graphic.length});
   rowCount+=verifyExactSearchCarrier(p,searchRows,f.page);const selected=await doc.getPage(f.page),items=(await selected.getTextContent()).items.map(x=>x.str??''),joint=norm(items.join(' '));
   const missing=searchRows.filter(r=>!joint.includes(norm(r.translation))).map(r=>r.rowId),replacedOld=searchRows.filter(r=>norm(r.source)!==norm(r.translation)&&norm(r.source).length>=10&&joint.includes(norm(r.source))).map(r=>r.rowId),literals=f.rows.filter(r=>r.source===r.translation);

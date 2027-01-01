@@ -506,7 +506,18 @@ export function validateCompletedVisualFrameRecord(f,p,{body,image,geometry,allo
  try{
   if(!completedFrameHeader(f,p,{allowLocalCapture}))return null;
   const caption=p.sourceWordmarkCaptionReview;
-  if(caption?.page===f.page&&f.localCapture!==true&&(!validateInstalledWordmarkCaptionReview(p)||f.beforeSHA!==caption.beforeSHA||f.afterSHA!==caption.afterSHA||f.afterCaptureSHA!==caption.afterSHA||f.packageSHA!==caption.basePackageSHA||f.captureRecipe!==caption.baseCaptureRecipe))return null;
+  if(caption?.page===f.page&&f.localCapture!==true){
+   if(!validateInstalledWordmarkCaptionReview(p))return null;
+   const historical=f.beforeSHA===caption.beforeSHA&&f.afterSHA===caption.afterSHA&&f.afterCaptureSHA===caption.afterSHA&&f.packageSHA===caption.basePackageSHA&&f.captureRecipe===caption.baseCaptureRecipe;
+   if(!historical){
+    // An independently captured later complete frame can preserve the exact
+    // already approved source wordmark and all three readable translations.
+    // The original historical caption pin is still required; never force
+    // its obsolete capture/layout bytes on a later independently bound frame.
+    const current=readRetainedSearchableFrameProof(f,p),q=current?.record,review=q?.existingGraphicReview,image=p.images?.[f.page-1];
+    if(!review||review.schema!=='actual-existing-complete-adjacent-graphic-source-v1'||q.graphics?.length!==3||q.graphics.some(x=>x.ownerRGBA!==caption.sourceAsset.rgbaSHA)||JSON.stringify(current.images.lines)!==JSON.stringify(image.lines)||JSON.stringify(current.images.result)!==JSON.stringify(image.result))return null;
+   }
+  }
 
   const retained=readSourceDerivedPage(p,f.page,f),sourceSection=retained?.effectiveSourceVariant??p.nativeSkeleton?.[f.page-1];
   const sourceGeometry=completedVisualFrameGeometry(sourceSection?.view),storedGeometry=completedVisualFrameGeometry(f.geometry),currentGeometry=completedVisualFrameGeometry(geometry??sourceGeometry);

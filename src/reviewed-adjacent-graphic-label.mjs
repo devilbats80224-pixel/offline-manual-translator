@@ -44,3 +44,18 @@ export function validateRecoveredPreservedPhotoMetadata({q,source,photos,regions
   return true;
  }catch{return false;}
 }
+
+// A complete actual preview can already contain the correct adjacent
+// labels. Preserve it unchanged; do not require a fabricated local edit
+// simply to qualify the existing proof. Source and visible ink are bound
+// as integrity evidence, not a layout/pixel-equality target.
+export function validateExistingCompleteAdjacentGraphic({q,source,cat,pack}){
+ try{
+  const g=q.existingGraphicReview,e=source.sourceReviewEvidence,rows=q.graphics;
+  if(!g||g.schema!=='actual-existing-complete-adjacent-graphic-source-v1'||g.sourceOnly!==true||g.automaticStore!==false||g.paintAuthority!==false||g.saveAuthority!==false||!cat||g.beforeSHA!==q.beforeSHA||g.afterSHA!==q.afterSHA||g.actualCaptureSHA!==q.actualCaptureSHA||e.existingGraphicReviewSHA!==H(g)||g.sourceCatalogPageSHA!==H(cat)||g.priorImageReadingSHA!==H(pack.images?.[q.page-1])||g.inkReviewSHA!==H(rows)||!Array.isArray(rows)||rows.length!==q.image.imageReview.labels||!same(e.sourceGraphicRows,rows.map(x=>({source:x.source,target:x.target,ownerRGBA:x.ownerRGBA,ownerXref:x.ownerXref})))||g.preservedOwners?.length!==source.objects.length||source.objects.length!==cat.sourceOwners.length)return false;
+  const [l,b,r,t]=q.geometry.viewBox,sx=q.width/(r-l),sy=q.height/(t-b),occupied=q.rows.flatMap(x=>x.boxes);
+  for(const [i,o]of source.objects.entries()){const x=g.preservedOwners[i],c=cat.sourceOwners[i],box=[Math.floor((o.box[0]-l)*sx),Math.floor((t-o.box[3])*sy),Math.ceil((o.box[2]-l)*sx),Math.ceil((t-o.box[1])*sy)];if(c.key.split(':').at(-1)!==o.rgbaSHA||c.operatorIndex!==o.operatorIndex||!same(c.box,o.box)||x.xref!==o.xref||x.assetSHA!==o.rgbaSHA||x.rawAssetSHA!==o.rawAssetSHA||!same(x.framePhotoBox,box)||!hex(x.sourcePhotoRGBASHA)||x.sourcePhotoRGBASHA!==x.afterPhotoRGBASHA)return false;}
+  for(const [i,x]of rows.entries()){const o=source.objects.find(v=>v.xref===x.ownerXref&&v.rgbaSHA===x.ownerRGBA);if(!o||x.source!==q.image.lines[i]||x.target!==q.image.result[i]||x.source===x.target||!within(x.sourceAssetBox,[0,0,o.width,o.height])||!hex(x.sourceAssetCropSHA)||!hex(x.priorCropSHA)||!hex(x.originalCropSHA)||x.priorCropSHA!==x.afterCropSHA||x.originalCropSHA===x.afterCropSHA||!Number.isSafeInteger(x.inkPixels)||x.inkPixels<1||!x.boxes?.length||x.boxes.some(b=>!within(b,[0,0,q.width,q.height])||occupied.some(v=>overlap(v,b))||g.preservedOwners.some(v=>overlap(v.framePhotoBox,b)))||!x.boxes.some(b=>within(x.inkBounds,b)))return false;occupied.push(...x.boxes);}
+  return true;
+ }catch{return false;}
+}

@@ -5,6 +5,7 @@ import {readReviewedAcceptedCallbackBatchPage} from './retained-accepted-callbac
 // bands must agree. This never grants native paint, semantic or Save authority.
 import proof from './public-retained-graphic-search-proof.json' with {type:'json'};
 import {readRetainedSearchablePage} from './retained-searchable-archive.mjs';
+import {completedVisualFrameReadingStamp} from './reviewed-results-pack.mjs';
 import {boundedSourceSHA256 as sha} from './bounded-source-sha.mjs';
 const pin='f0dc903319f412b929b7d1284404c48383afb386cf4a427b81c8f19bb56a25f8';
 const valid=proof.schema==='exact-retained-graphic-search-v1'&&proof.sourceOnly===true&&proof.paintAuthority===false&&proof.saveAuthority===false&&proof.automaticStore===false&&Array.isArray(proof.records)&&proof.records.every(r=>/^[a-f0-9]{64}$/u.test(sha(JSON.stringify(r))??''))&&sha(JSON.stringify({...proof,records:proof.records.map(r=>sha(JSON.stringify(r)))}))===pin;
@@ -26,10 +27,10 @@ export function readRetainedGraphicSearchRows({pack,frame,image,bodyRows,sourceD
   // captures carry their exact graphic custody in the same page proof.
   // No separate legacy graphic manifest or second drawing is necessary.
   const actualWordmark=!historicalCallback&&sourceDerivedProofSHA&&image.lines?.length?readRetainedSearchablePage(pack,frame.page):null;
-  if(actualWordmark?.record.actualWordmarkReview||actualWordmark?.record.localAdjacentPhoto||actualWordmark?.record.localTypedCorrection||actualWordmark?.record.localGraphicReview||actualWordmark?.record.localInstitutionWordmark){
+  if(actualWordmark?.record.actualWordmarkReview||actualWordmark?.record.localAdjacentPhoto||actualWordmark?.record.localTypedCorrection||actualWordmark?.record.localGraphicReview||actualWordmark?.record.localInstitutionWordmark||actualWordmark?.record.existingGraphicReview){
    const r=actualWordmark.record,graphics=r.graphics,clocks=r.localTypedCorrection?.kind==='exact-reviewed-provisional-typed-body-local-correction-v1'?r.localTypedCorrection.originalClockRows.map(x=>x.text):[],offset=clocks.length;
    if(clocks.some((x,i)=>image.lines[i]!==x||image.result[i]!==x))return [];
-   if(actualWordmark.proofSHA!==sourceDerivedProofSHA||frame.retainedSearchableProofSHA!==actualWordmark.proofSHA||frame.captureRecipe!==actualWordmark.proofSHA||frame.beforeSHA!==r.beforeSHA||frame.afterSHA!==r.afterSHA||frame.packageSHA!==r.basePackageSHA||bodyRows.length!==actualWordmark.rows.length||bodyRows.some((b,i)=>{const a=actualWordmark.rows[i];return b.rowId!==a.rowId||b.source!==a.source||b.translation!==a.translation||JSON.stringify(b.memberOrdinals)!==JSON.stringify(a.memberOrdinals)||JSON.stringify(b.boxes)!==JSON.stringify(a.boxes);})||graphics.length+offset!==image.lines.length||graphics.length+offset!==image.result.length||image.unresolved?.some(Boolean)||graphics.some((g,i)=>g.source!==image.lines[i+offset]||g.target!==image.result[i+offset]))return [];
+   if(frame.imageSHA!==sha(completedVisualFrameReadingStamp(actualWordmark.images,{image:true}))||frame.bodySHA!==sha(completedVisualFrameReadingStamp(actualWordmark.body))||actualWordmark.proofSHA!==sourceDerivedProofSHA||frame.retainedSearchableProofSHA!==actualWordmark.proofSHA||frame.captureRecipe!==actualWordmark.proofSHA||frame.beforeSHA!==r.beforeSHA||frame.afterSHA!==r.afterSHA||frame.packageSHA!==r.basePackageSHA||bodyRows.length!==actualWordmark.rows.length||bodyRows.some((b,i)=>{const a=actualWordmark.rows[i];return b.rowId!==a.rowId||b.source!==a.source||b.translation!==a.translation||JSON.stringify(b.memberOrdinals)!==JSON.stringify(a.memberOrdinals)||JSON.stringify(b.boxes)!==JSON.stringify(a.boxes);})||graphics.length+offset!==image.lines.length||graphics.length+offset!==image.result.length||image.unresolved?.some(Boolean)||graphics.some((g,i)=>g.source!==image.lines[i+offset]||g.target!==image.result[i+offset]))return [];
    return graphics.map((g,i)=>({rowId:'graphic:'+i,source:g.source,translation:g.target,boxes:g.boxes.map(b=>b.slice())}));
   }
   if(callback?.record.graphics.length){

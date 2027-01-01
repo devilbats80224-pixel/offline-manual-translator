@@ -55,3 +55,8 @@ test('actual Cornell history is one complete reading across the extracted Perkin
  const prior=readEarlyBundledDraft({sha:p.rawSHA,bytes:p.rawBytes,recipe:p.recipe}),body=prior.body[0],image=prior.images[0],f=await readBundledCompletedVisualFrame(prior,page,{body,image,geometry:p.nativeSkeleton[0].view,current:()=>true});
  assert.ok(f?.current());assert.equal(f.afterSHA,q.record.afterSHA);assert.ok(readVerifiedInstalledVisualArchive(f,{page,body,image}));
 });
+test('RPS kit cleaning heavy buildup and speciality tools reaching edge and ignitor are complementary descriptive roles',()=>{
+ const source="Foamtec's specially designed RPS Kit products are tailored for cleaning heavy buildup, while their specialty tools make it easy to access the RPS edge and ignitor areas.";
+ const target='Foamtec 專門設計的 RPS 清潔套組適合清除大量堆積物，專用工具可輕鬆接觸 RPS 邊緣和點火器部位。';
+ assert.equal(conditionScreen(source,target),true);assert.equal(conditionScreen(source,target.replace('邊緣和點火器','入口和出口')),false);assert.equal(conditionScreen(source,target.replace('清除大量堆積物','清除少量堆積物')),false);
+});

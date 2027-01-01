@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import packs from '../src/public-draft-result-pack.json' with {type:'json'};
 import {readReceipt} from '../src/workspace.mjs';
+import {readRetainedSearchablePage} from '../src/retained-searchable-archive.mjs';
 import frames from '../src/public-draft-first-preview.mjs';
 import {completedVisualFrameReadingStamp,validateInstalledWordmarkCaptionReview,validateCompletedVisualFrameRecord,readEarlyBundledDraft} from '../src/reviewed-results-pack.mjs';
 test('Fo13 exact original bitmap review separates translated diagram, preserved manufacturer marks and explicitly unreadable original fragments',()=>{
@@ -25,11 +26,20 @@ test('ordinary source reading classification matches all exact current raster ge
 
 test('Fo13 source-backed local logo amendment preserves older body and source evidence, never a prior-package generated claim',()=>{
  const p=packs.find(x=>x.id==='foamtec-13'),r=p.sourceWordmarkCaptionReview,f=frames.find(x=>x.edition===p.rawSHA&&x.page===1&&x.schema==='public-draft-page-frame-v1');
- assert.ok(validateInstalledWordmarkCaptionReview(p));assert.ok(validateCompletedVisualFrameRecord(f,p));assert.equal(f.bodySHA,'6d5ff9d54069c31043512193051e38cd2b00f036f8ff1aee2413df46b560efcc');assert.equal(f.rows.length,23);
- assert.equal(r.sourceRenders,0);assert.equal(r.outsidePixels,0);assert.equal(r.originalLogoChangedPixels,0);assert.equal(f.afterSHA,r.afterSHA);assert.equal(f.packageSHA,r.basePackageSHA);assert.deepEqual(r.oldImageReceipt.result,['Foamtec','International','cleaning critical surfaces']);
+ assert.ok(validateInstalledWordmarkCaptionReview(p));assert.ok(validateCompletedVisualFrameRecord(f,p));const q=readRetainedSearchablePage(p,1);assert.ok(q?.record?.existingGraphicReview);assert.equal(f.retainedSearchableProofSHA,q.proofSHA);assert.deepEqual(f.rows,q.rows);assert.equal(f.rows.length,23);
+ assert.equal(r.sourceRenders,0);assert.equal(r.outsidePixels,0);assert.equal(r.originalLogoChangedPixels,0);assert.equal(f.afterSHA,q.record.afterSHA);assert.equal(f.packageSHA,q.basePackageSHA);assert.notEqual(f.afterSHA,r.afterSHA);assert.deepEqual(r.oldImageReceipt.result,['Foamtec','International','cleaning critical surfaces']);
  assert.equal(validateCompletedVisualFrameRecord({...f,afterSHA:r.priorAfterSHA,afterCaptureSHA:r.priorAfterSHA},p),null);
  for(const mutate of [x=>x.images[0].result[0]='其他',x=>x.sourceWordmarkCaptionReview.sourceAsset.maskSHA='0'.repeat(64),x=>x.sourceWordmarkCaptionReview.paintAuthority=true,x=>x.sourceWordmarkCaptionReview.outsidePixels=1]){
   const copy=structuredClone(p);mutate(copy);assert.equal(validateInstalledWordmarkCaptionReview(copy),false);
  }
  const early=readEarlyBundledDraft({sha:p.rawSHA,bytes:p.rawBytes,recipe:p.recipe});assert.deepEqual(early.completedFramePages,[1,2,3,4,5,6]);assert.deepEqual(early.images[0].result,p.images[0].result);
+});
+import {validateExistingCompleteAdjacentGraphic} from '../src/reviewed-adjacent-graphic-label.mjs';
+import sourceRecords from '../src/current-photo-source-reading-a1-third.json' with{type:'json'};
+import graphicCatalog from '../src/public-embedded-image-draft-catalog.json' with{type:'json'};
+test('Fo13 subsequent real complete preview preserves all original photos and exactly the existing approved logo labels without editing any pixels',()=>{
+ const p=packs.find(x=>x.id==='foamtec-13'),q=readRetainedSearchablePage(p,1).record,source=sourceRecords.entries.find(x=>x.edition===p.rawSHA&&x.page===1),cat=graphicCatalog.pages.find(x=>x.edition===p.rawSHA&&x.page===1),args={q,source,cat,pack:p};
+ assert.equal(validateExistingCompleteAdjacentGraphic(args),true);assert.equal(q.localCorrection,undefined);assert.equal(q.afterSHA,'f9b8d5268f0c74c488953feeca76ef6f34a0f041150e1a34e468574a30c205dc');assert.ok(q.existingGraphicReview.preservedOwners.every(x=>x.sourcePhotoRGBASHA===x.afterPhotoRGBASHA));assert.ok(q.graphics.every(x=>x.priorCropSHA===x.afterCropSHA));
+ for(const mutate of [r=>r.graphics[0].source='invented label',r=>r.graphics[0].ownerXref=655,r=>r.graphics[0].boxes=[[0,0,1,1]],r=>r.existingGraphicReview.preservedOwners[0].afterPhotoRGBASHA='0'.repeat(64)]){
+ const foreign=structuredClone(q);mutate(foreign);assert.equal(validateExistingCompleteAdjacentGraphic({...args,q:foreign}),false);}
 });
