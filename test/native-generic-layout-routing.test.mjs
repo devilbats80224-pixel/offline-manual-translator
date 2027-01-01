@@ -1,3 +1,4 @@
+import {readFreshReviewedUISourceCells} from '../src/fresh-reviewed-graphic-source.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
@@ -22,8 +23,8 @@ const open=(data,extra={})=>getDocument({data,disableFontFace:true,useSystemFont
 test('actual layout route chooses exact disjoint and single same-page set; mixed exact full ledger and foreign artwork not admitted',()=>{
  const code=piece('const workPages=[],paintable=', '        if(eligible&&genericMode){');
  const hasDraftGraphic=layout.split('\n').find(l=>l.includes('const hasDraftGraphic=p=>'));assert.ok(hasDraftGraphic);
- const plan=new Function('sections','genericWorker','ocrNotes','repairs','imageGeometry','readPublicPrimaryBodyReading','exactPublicTechnicalImageClaim','bulkImageClaimsAt','exactEdition', 'pdfPreviewSections','previewPage','composition','draftGraphicLease','hasCurrentExactGraphicFragmentReading', 'let genericMode=null;'+hasDraftGraphic+code+'return {eligible,workPages,genericMode};');
- const args=(targetPages,workerPages,artwork=[])=>[Array.from({length:3},(_,i)=>({p:i+1,view:{rotation:0},units:[{orig:'LABEL',tr:targetPages.includes(i+1)?'標籤':null}]})),{pages:workerPages},[],artwork,new Map(),()=>null,()=>null,()=>[],null,(sections,page)=>page===null?sections:sections.filter(s=>s.p===page),null,createReviewedSingletonCompositionTrace().begin(),null,hasCurrentExactGraphicFragmentReading];
+ const plan=new Function('sections','genericWorker','ocrNotes','repairs','imageGeometry','readPublicPrimaryBodyReading','exactPublicTechnicalImageClaim','bulkImageClaimsAt','exactEdition', 'pdfPreviewSections','previewPage','composition','draftGraphicLease','hasCurrentExactGraphicFragmentReading','readFreshReviewedUISourceCells','sourceOwnerDocument', 'let genericMode=null;'+hasDraftGraphic+code+'return {eligible,workPages,genericMode};');
+ const args=(targetPages,workerPages,artwork=[])=>[Array.from({length:3},(_,i)=>({p:i+1,view:{rotation:0},units:[{orig:'LABEL',tr:targetPages.includes(i+1)?'標籤':null}]})),{pages:workerPages},[],artwork,new Map(),()=>null,()=>null,()=>[],null,(sections,page)=>page===null?sections:sections.filter(s=>s.p===page),null,createReviewedSingletonCompositionTrace().begin(),null,hasCurrentExactGraphicFragmentReading,readFreshReviewedUISourceCells,{sections:[]}];
  assert.deepEqual(plan(...args([2,3],[1])),{eligible:true,workPages:[2,3],genericMode:'disjoint'});
  assert.deepEqual(plan(...args([1],[1])),{eligible:true,workPages:[1],genericMode:'same-page'});
  assert.deepEqual(plan(...args([1,2],[1])),{eligible:true,workPages:[1,2],genericMode:'mixed'});
