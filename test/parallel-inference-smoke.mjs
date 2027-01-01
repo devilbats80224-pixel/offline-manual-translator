@@ -59,7 +59,9 @@ try{
         window.revisionProbe={count:document.querySelector('#count').textContent};
         document.querySelector('#memory-clear').click();
        }
-       setTimeout(()=>{if(!this.terminated)this.onmessage({data:{type:'result',id:data.id,...error?{error:'Synthetic auxiliary failure'}:{value:'此文件夾中有一段中文說明。'}}});},2);
+       // Simulate a genuine worker channel failure rather than a semantic
+       // error result; only this unacknowledged owner may be retried.
+       setTimeout(()=>{if(!this.terminated){if(error)this.onerror?.({message:'Synthetic auxiliary transport failure'});else this.onmessage({data:{type:'result',id:data.id,value:'此文件夾中有一段中文說明。'}});}},2);
       },
       terminate(){this.terminated=true;window.audit.push({name,type:'stop'});}
      };

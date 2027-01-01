@@ -37,7 +37,7 @@ function call(type,rest={},provenance){
   const giveUp=inference?setTimeout(()=>{
    if(owner!==worker||!waiting.has(id))return;
    const error=Error('本機翻譯執行緒已啟動，但譯文未回傳，已保留原稿。');
-   error.code=inferenceSilence;
+   error.name='TimeoutError';error.code=inferenceSilence;
    closeWorker(error);
   },Math.min(26000,12000+inferenceLength*40)):null;
   const settle=fn=>value=>{clearTimeout(giveUp);fn(value);};
@@ -86,7 +86,10 @@ function startAttempt(progress){
    waiting.delete(data.id);if(data.error){const e=Error(data.error);if(['MARIAN_INPUT_TOKEN_LIMIT','MARIAN_OUTPUT_TOKEN_LIMIT','MARIAN_TARGET_TOKEN_CONFLICT','MARIAN_MODEL_CONTRACT','MOZILLA_EMPTY_TARGET'].includes(data.errorCode))e.code=data.errorCode;p.reject(e);}else p.resolve(data.value);
   }
  };
- current.onerror=()=>{if(current===worker)closeWorker('本機翻譯執行緒無法啟動。',{release:!initializing});};
+ // The Worker error event is a transport failure, not a model result.
+ // Keep ordinary semantic error replies (including explicit model error
+ // codes) untyped so only a vanished auxiliary request may be retried.
+ current.onerror=()=>{if(current===worker){const error=Error('本機翻譯執行緒無法啟動。');error.name='NetworkError';closeWorker(error,{release:!initializing});}};
  return call('prepare',{resources:[...assets.keys()]}).then(result=>{
   initializing=false;
   if(current===worker){clearTimeout(bootTimer);bootTimer=null;}

@@ -188,6 +188,25 @@ test('in-page WebKit fallback decompresses one embedded asset at a time',async()
  assert.deepEqual(begun,['encoder','decoder']);
 });
 
+test('actual auxiliary worker transport loss recovers through primary once, not a semantic result',async()=>{
+ const c=context(),first=c.load(),main=c.workers[0];main.emit({type:'result',id:main.sent[0].m.id,value:true});const primary=await first;
+ const {createAdaptiveModelPool}=await import('../src/adaptive-model-pool.mjs');
+ const pool=createAdaptiveModelPool({resources:()=>({cores:8,memoryGiB:8,packedModelBytes:80*1024*1024}),openAuxiliary:async()=>{
+  const owner=c.auxiliary(),opening=owner.open(),w=c.workers.at(-1);w.emit({type:'result',id:w.sent[0].m.id,value:true});return {client:await opening,close:owner.close};
+ },recoverable:e=>['NetworkError','InvalidStateError','TimeoutError'].includes(e.name)});
+ const tick=()=>new Promise(r=>setImmediate(r));
+ const wait=pool.primary(()=>primary.translate('primary'));await tick();
+ const work=pool.body(()=>primary.translate('retry exact owner'),aux=>aux.translate('retry exact owner'));const caught=work.catch(e=>e);await tick();
+ const aux=c.workers.at(-1);assert.notEqual(aux,main);assert.equal(aux.sent.at(-1).m.text,'retry exact owner');
+ aux.onerror();await tick();assert.equal(aux.terminated,true);
+ main.emit({type:'result',id:main.sent.at(-1).m.id,value:'先完成'});await wait;await tick();
+ assert.equal(main.sent.at(-1).m.text,'retry exact owner','actual channel failure must retry only the exact unresolved owner');
+ main.emit({type:'result',id:main.sent.at(-1).m.id,value:'完成'});assert.equal(await caught,'完成');await pool.close();
+ const separate=c.auxiliary(),opening=separate.open(),w=c.workers.at(-1);w.emit({type:'result',id:w.sent[0].m.id,value:true});const semantic=await opening;
+ const bad=semantic.translate('semantic owner');await tick();w.emit({type:'result',id:w.sent.at(-1).m.id,error:'semantic failure',errorCode:'MARIAN_TARGET_TOKEN_CONFLICT'});
+ await assert.rejects(bad,{name:'Error',code:'MARIAN_TARGET_TOKEN_CONFLICT'});assert.equal(w.terminated,undefined,'a semantic reply is not a dead transport');
+ const silent=semantic.translate('unanswered owner');await tick();c.fire();await assert.rejects(silent,{name:'TimeoutError',code:'EMBEDDED_WASM_TRANSLATE_NO_REPLY'});assert.equal(w.terminated,true);separate.close();assert.equal(main.terminated,undefined);
+});
 test('an auxiliary timeout does not start a third worker or kill the primary',async()=>{
  const c=context(true);
  const main=c.load(),primary=c.workers[0],p=primary.sent.shift().m;
