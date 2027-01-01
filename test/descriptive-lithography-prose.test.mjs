@@ -65,3 +65,9 @@ test('previous complete Cornell history remains semantically valid for alternati
  assert.ok(pin);assert.match(pin.target,/未能達到晶圓各位置所需的對準精度/);assert.match(pin.target,/不具備補償.*正交性變化的能力/);
  assert.equal(conditionScreen(row.source,pin.target),true);for(const t of [pin.target.replace('未能達到','能達到'),pin.target.replace('不具備','具備'),pin.target.replace('比例及正交性','曝光劑量')])assert.equal(conditionScreen(row.source,t),false);
 });
+test('GDSII export loses layer names upon completed export; valid after phrasing is not a missing when condition',()=>{
+ const source='When the CAD data is exported as a GDSII file any layer names will be lost, so be certain that you know which GDS layer numbers correspond to each reticle you want to make.';
+ const target='CAD 資料匯出成 GDSII 檔案後，所有圖層名稱都會遺失，因此務必確認各曝光光罩對應的 GDS 圖層編號。';
+ assert.equal(conditionScreen(source,target),true);
+ for(const t of [target.replace('檔案後','檔案前'),target.replace('都會遺失','都會保留'),target.replace('圖層名稱','圖層編號')])assert.equal(conditionScreen(source,t),false);
+});

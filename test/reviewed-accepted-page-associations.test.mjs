@@ -124,3 +124,12 @@ test('Fo10 current actual package uses complete known labels but never learns cl
  assert.equal(readAcceptedPageAssociation({edition,page,kind:'image',source:'Resists abrasion-related fiber generation.'})?.translation,'減少磨耗造成的纖維脫落。');
  for(const source of ['MiraWIPE® W…','Effectively removes embedded particles and re…','Contaminat… / Control Divis…'])assert.equal(readAcceptedPageAssociation({edition,page,kind:'image',source}),null);
 });
+test('verified original headers and completed alignment prose are learned without the OCR axis or incomplete page continuation',()=>{
+ const c=manuals.find(x=>x.id==='asml-cornell-stepper-training'),a=manuals.find(x=>x.id==='kla-arizona-p15');
+ assert.equal(readAcceptedPageAssociation({edition:c.rawSHA,page:5,kind:'body',source:'Alignment'})?.translation,'對準');
+ assert.equal(readAcceptedPageAssociation({edition:a.rawSHA,page:1,kind:'body',source:'1. Scope'})?.translation,'1. 適用範圍');
+ assert.equal(readAcceptedPageAssociation({edition:a.rawSHA,page:1,kind:'body',source:'2. Table of Contents'})?.translation,'2. 目錄');
+ assert.equal(readAcceptedPageAssociation({edition:c.rawSHA,page:5,kind:'image',source:'+Х'}),null);
+ const s=c.body[4].lines[6];assert.equal(readAcceptedPageAssociation({edition:c.rawSHA,page:5,kind:'body',source:s}),null);
+ assert.match(readAcceptedPageAssociation({edition:c.rawSHA,page:5,kind:'body-group',source:s.split(' Each one of the steppers uses a different set of')[0]})?.translation,/光罩對準與晶圓對準/u);
+});

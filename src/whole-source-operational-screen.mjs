@@ -521,7 +521,7 @@ function exactNaturalOperationalRoles(source,target){
  // coordinated "nor can" is a real second prohibition, not a redundant glyph.
 function descriptiveEquipmentRoles(source,target){
  let temporal=0,polarity=0,alias=0,invalid=false;
- const pair=(en,zh,kind)=>{if(!en.test(source))return;const match=zh.exec(target);if(!match){invalid=true;return;}if(kind==='contrast')temporal++;else {polarity++;if(kind==='capability'&&!operationalPolarity(match[0],true))alias++;}};
+ const pair=(en,zh,kind)=>{if(!en.test(source))return;const match=zh.exec(target);if(!match){invalid=true;return;}if(kind==='contrast'||kind==='completed-export')temporal++;else {polarity++;if(kind==='capability'&&!operationalPolarity(match[0],true))alias++;}};
  pair(/\bDUV photoresists cannot be used with i-line or g-line exposure tools, nor can i-line or g-line resist be used at 248nm\b/iu,
  /DUV\s*光阻(?:不可|不得|禁止)用於\s*i-line\s*(?:或|及)\s*g-line\s*曝光設備[，,；;]\s*i-line\s*(?:或|及)\s*g-line\s*光阻(?:也|亦)?(?:不可|不得|禁止)用於\s*248\s*nm/u,'polarity');
  pair(/\bGCA steppers both use a 5[”"] reticle while the ASML uses a 6[”"] reticle/iu,
@@ -536,6 +536,8 @@ function descriptiveEquipmentRoles(source,target){
  /接觸式光罩對準機(?:無法|未能|不能)(?:獲得|達到|實現)(?:足夠(?:的)?\s*(?:整片|全片)?晶圓對準(?:精度|準確度)|晶圓各位置(?:所需|必要)(?:的)?對準(?:精度|準確度))/u,'capability');
  pair(/\bno ability to compensate for scaling and orthogonality changes caused by processing or introduced by mask making variations\b/iu,
  /(?:(?:無法|未能|不能)補償(?:製程(?:造成|導致)|製程變異)(?:或|及)光罩製作(?:差異|變異)(?:引入|造成|導致)(?:的)?(?:比例|縮放)(?:與|及|和)正交性變化|(?:不具備|沒有|缺乏)補償製程(?:或|及)光罩製作(?:差異|變異)(?:引入|造成|導致)(?:的)?(?:比例|縮放)(?:與|及|和)正交性變化(?:的)?能力)/u,'capability');
+ pair(/\bwhen the CAD data is exported as a GDSII file any layer names will be lost\b/iu,
+ /CAD\s*資料(?:匯出|輸出)(?:成|為|至)\s*GDSII\s*檔案(?:之)?後[，,]\s*(?:所有|任何)圖層名稱(?:都|皆|均)?(?:會|將)遺失/u,'completed-export');
  pair(/\bFoamtec's specially designed RPS Kit products are tailored for cleaning heavy buildup, while their specialty tools make it easy to access the RPS edge and ignitor areas/iu,
  /Foamtec\s*(?:專門|專為|特別)(?:設計)?的\s*RPS\s*清潔套(?:組|件)(?:適合|專供|用於)(?:清除|清潔|去除)大量堆積物[，,；;]\s*(?:而)?專用工具(?:可|能|可輕鬆|能輕鬆)(?:接觸|到達|深入)\s*RPS\s*邊緣(?:和|及|與)點火器(?:部位|區域)/u,'contrast');
  return {temporal,polarity,alias,invalid};
