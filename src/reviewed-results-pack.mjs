@@ -5,6 +5,7 @@ import {readRetainedSearchablePage,readRetainedSearchableFrameProof} from './ret
 import {readRetainedOxsCombinedPage,readRetainedOxsCombinedFrameProof} from './retained-oxs-combined-archive.mjs';
 import {publicImageReadingCatalog as currentImageClaims} from './public-technical-image-reading-catalog.mjs';
 import {publicTechnicalImageClaims} from './public-technical-image-claim.mjs';
+import {publicCompositedSourceGroups} from './public-composited-source-claims.mjs';
 import currentPhotoSources from './current-photo-source-reading-a1-third.json' with {type:'json'};
 
 import {readOrdinaryArchiveProjectedGroups,ordinaryArchiveFrameRowMatches,cloneCurrentOrdinaryArchiveProjection} from './ordinary-archive-body.mjs';
@@ -590,7 +591,52 @@ function registerCompletedVisualFrames(prior,p,frames){
 const retainedClaimEquivalent=(c,target)=>target===c.target||
  c.group==='oxs-lockout-composited'&&c.source==='EQUIPMENT LOCKED OUT'&&c.target==='設備已能源隔離上鎖（EQUIPMENT LOCKED OUT）'&&target==='原標籤：設備已能源隔離上鎖'||
  c.group==='oxs-package-composited'&&c.source==='UltraSOLV® ScrubPAD'&&c.target==='UltraSOLV® 清潔研磨墊（ScrubPAD）'&&target==='UltraSOLV® 研磨墊';
+// An originally cropped, composited strip claim can be superseded by a later
+// independently approved whole-photo owner carrying the very same source.
+// The exact local original crop was verified against both owner and claim
+// RGBA hashes; this is source-reading coverage, never native paint/Save.
+const retainedCompositeClaimPins=Object.freeze([Object.freeze({
+ claimSHA:'714c046acf1a4b9df11ef6f562ad7f1905e054d50004e5a52c2e948effc1c3f6',
+ groupSHA:'df4db827db9061b1ab4cc13e4926cf98cbf02edb3359c07cafaf2939ccc74fb1',
+ sourceReviewSHA:'4381e1aa9e170d4270426c5863fba1d94b35dbf6cda6baa3f4685f4652518ca9',
+ ownerInventorySHA:'099abb089685887695913f7f372c4a7733398d90d83a3fd3fa8c7425e4cac549',
+ ownerId:'stripes:6032d2a4cfa15539e63c725a70503198fbf487742b991bb3efdcf65a4a6f9436',
+ ownerRGBA:'a976e677f35ad96f384ccada1df618a7e59635a81acdefb0843d5c9113270043',
+ oldCrop:Object.freeze([170,117,246,174]),oldCropRGBA:'98dec33a05817be0db659a1d96766922a26df39b29d18e75a4915046b0fee8bd',
+ currentCrop:Object.freeze([170,117,242,176]),currentCropRGBA:'b40e53ad857717b001395add8223613bd454bcd59be1fd5a096bd2bd2b66012d',
+ graphicSHA:'0e878c907885c60ea281bb687e922f6275b6f50447c472c7361230b7801489d7',
+ graphicReviewSHA:'bf0c5202035b76794118e01ddc5d2a366b54f6e127c3a0c64ec5ac7057636d33',
+ currentTargetSHA:'3c51de0b346e3bd96b11fa762a9859fc9cd8051208670f92eec6e19de8a06be9'
+})]);
+function retainedCompositeOwnerCoversClaim(retained,claim){
+ try{
+  if(!currentImageClaims.includes(claim)||claim.proofKind!=='ordered-strip-composited-reading-only')return false;
+  const h=x=>boundedSourceSHA256(JSON.stringify(x)),pin=retainedCompositeClaimPins.find(p=>p.claimSHA===h(claim)),record=retained?.record,review=record?.localGraphicReview;
+  if(!pin||record?.edition!==claim.edition||record.page!==claim.page||record.geometry?.rotation!==claim.rotation||record.sourceReviewSHA!==pin.sourceReviewSHA||
+   review?.schema!=='actual-current-source-owned-graphic-notes-v1'||review.sourceOnly!==true||review.automaticStore!==false||review.paintAuthority!==false||review.saveAuthority!==false||h(review)!==pin.graphicReviewSHA)return false;
+  const group=publicCompositedSourceGroups.find(g=>g.id===claim.group&&g.edition===claim.edition&&g.page===claim.page&&g.rotation===claim.rotation&&g.sourceGeometrySHA===claim.sourceGeometrySHA&&g.kind==='strip-all'&&g.claims.includes(claim));
+  const source=currentPhotoSources.entries.find(s=>s.edition===claim.edition&&s.page===claim.page&&h(s)===pin.sourceReviewSHA),proof=source?.compositeRasterProof;
+  if(!group||h(group)!==pin.groupSHA||proof?.schema!=='exact-contiguous-original-raster-strips-v1'||proof.ownersSHA!==pin.ownerInventorySHA||h(source.objects)!==pin.ownerInventorySHA||review.sourceInventorySHA!==pin.ownerInventorySHA)return false;
+  const owners=source.objects.filter(o=>o.ownerId===pin.ownerId&&o.rgbaSHA===pin.ownerRGBA&&o.ownerType==='contiguous-inline-raster-strips');
+  if(owners.length!==1)return false;const owner=owners[0],b=owner.box,a=claim.anchor,crop=pin.oldCrop;
+  const near=(x,y)=>Number.isFinite(x)&&Number.isFinite(y)&&Math.abs(x-y)<=1e-6;
+  const sx=(b[2]-b[0])/owner.width,sy=(b[3]-b[1])/owner.height;
+  if(!Array.isArray(owner.parts)||owner.parts.length!==owner.height||!exactArray(claim.regionPixels,[0,0,claim.width,claim.height])||
+   ![(a[0]-b[0])/sx,(b[3]-a[3])/sy,(a[2]-b[0])/sx,(b[3]-a[1])/sy].every((x,i)=>near(x,crop[i]))||
+   crop[2]-crop[0]!==claim.width||crop[3]-crop[1]!==claim.height||claim.rgbaSHA!==pin.oldCropRGBA||claim.regionRGBAsha!==pin.oldCropRGBA||group.owners.length!==claim.height)return false;
+  // Exact contiguous original strips and physical subregion; no OCR or
+  // approximate coordinate/word matching may create this supersession.
+  if(!group.owners.every((g,i)=>{const part=owner.parts[crop[1]+i];return Array.isArray(part)&&part[0]===g.operatorIndex&&part[4]===g.rgbaSHA&&exactArray(g.dimensions,[owner.width,1])&&near(g.anchor[0],b[0])&&near(g.anchor[2],b[2])&&near(g.anchor[1],part[2])&&near(g.anchor[3],part[3])&&g.opaque===true&&g.regions?.length===1&&exactArray(g.regions[0].rawPixelBox,[crop[0],0,crop[2],1])&&g.regions[0].subRegionOpaque===true;}))return false;
+  const preserved=review.preservedOwners?.filter(o=>o.ownerId===owner.ownerId&&o.assetSHA===owner.rgbaSHA&&o.rawAssetSHA===owner.rawAssetSHA&&o.sourcePhotoRGBASHA===o.afterPhotoRGBASHA);
+  const graphics=record.graphics?.filter(g=>h(g)===pin.graphicSHA&&g.ownerId===owner.ownerId&&g.ownerRGBA===owner.rgbaSHA&&g.source===claim.source&&exactArray(g.sourceAssetBox,pin.currentCrop)&&g.sourceAssetCropSHA===pin.currentCropRGBA&&boundedSourceSHA256(g.target)===pin.currentTargetSHA);
+  if(preserved?.length!==1||graphics?.length!==1)return false;const target=graphics[0].target,images=retained.images;
+  // Only the redundant exact original parenthetical is omitted, never a
+  // changed technical term or arbitrary older source claim.
+  return (claim.target===target||claim.target===target+'（'+claim.source+'）')&&images.lines.filter((x,i)=>x===claim.source&&images.result[i]===target&&images.unresolved?.[i]!==true).length===1;
+ }catch{return false;}
+}
 function retainedOwnerCoversClaim(retained,claim){
+ if(retainedCompositeOwnerCoversClaim(retained,claim))return true;
  const rows=retained?.record?.imageRows;if(!Array.isArray(rows)||!currentImageClaims.includes(claim))return false;
  const key='rgba:'+claim.width+'x'+claim.height+':'+claim.rgbaSHA;
  const exact=rows.filter(r=>{
