@@ -274,6 +274,14 @@ export async function verifyReviewedPairAppPublicFixture(root,{occurrenceOnly=fa
     const receipt=receipts.get(u);
     if(r.state==='source-only'){assert.equal(receipt,undefined);held++;continue;}
     assert.ok(receipt,'active native relation must hit '+r.edition.slice(0,8)+':'+r.page+':'+r.ordinal+':'+r.state);
+    if(r.edition==='5b3e3c74885d505247a36a98916158e555458e61ebc71aae0d40313e8023fbe7'&&r.page===3&&[8,10].includes(r.ordinal)){
+     const {proveCurrentClosedLabelAlias}=await import('../src/reviewed-current-closed-label-alias.mjs');
+     assert.notEqual(receipt.contextSHA,r.contextSHA);assert.equal(H(receipt.text),r.targetSHA);assert.ok(receipt.current());
+     assert.ok(proveCurrentClosedLabelAlias(r,doc,u,receipt.contextSHA)?.current());
+     assert.equal(proveCurrentClosedLabelAlias(r,{...doc,fileDigest:'f'.repeat(64)},u,receipt.contextSHA),null);
+     assert.equal(proveCurrentClosedLabelAlias(r,doc,u,'0'.repeat(64)),null);
+     assert.equal(proveCurrentClosedLabelAlias({...r,role:'named-equipment-procedure-title'},doc,u,receipt.contextSHA),null);
+    }
     // The current Fo35 logical grouping does not change the independently
     // re-proved closed header/operation label source or meaning. A current
     // context receipt must be distinct from its historical context hash.

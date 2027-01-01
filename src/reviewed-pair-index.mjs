@@ -260,7 +260,7 @@ export async function lookupReviewedPairs(index,document,units,{verifyRelation,t
     let contextSHA=contexts.get(signature);
     if(contextSHA===undefined){contextSHA=await contextFor(d,i,sourceSHA,r);if(!requestCurrent()||!d.live())return null;contexts.set(signature,contextSHA);}
     if(contextSHA!==r.contextSHA){
-     const alias=approved(r)&&(r.state==='typed-label-verified'||r.state==='typed-role-verified'&&r.role==='document-section-heading')&&r.edition===document.edition&&r.page===entry.page&&r.ordinal===entry.ordinal&&ix.verifyClosedLabelAlias?.(r,d.document,unit,contextSHA);
+     const alias=approved(r)&&(r.state==='typed-label-verified'||r.state==='typed-role-verified'&&r.role==='document-section-heading'||r.state==='context-verified-relation'&&r.role==='complete-native-prose')&&r.edition===document.edition&&r.page===entry.page&&r.ordinal===entry.ordinal&&ix.verifyClosedLabelAlias?.(r,d.document,unit,contextSHA);
      if(alias&&alias.current()&&alias.contextSHA===contextSHA&&!ix.conflicts.has(contextKey(r))){contextMatched=true;matched.push(r);currentAliases.set(r,alias);}
      continue;
     }contextMatched=true;
