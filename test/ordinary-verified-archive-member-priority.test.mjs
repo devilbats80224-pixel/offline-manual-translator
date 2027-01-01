@@ -24,3 +24,17 @@ test('current exact archived whole UI/caption and damaged procedure source reuse
   const first=groups[0][0],last=groups[0].at(-1),selected=out.get(s.units[first]);s.units[last].orig=s.units[last].text='Changed source';assert.equal(selected.current(),false);
  }
 });
+
+test('actual Stepper p5–p6 approved cross-page source keeps before any reticles clause without learning a fragment',()=>{
+ const p=packs.find(x=>x.id==='asml-cornell-stepper-training'),pages=[5,6],archives=pages.map(n=>readRetainedSearchablePage(p,n)),sections=Array.from({length:p.pages},(_,i)=>({p:i+1})),terms=parseGlossary(glossarySeed);
+ for(const [i,n] of pages.entries()){sections[n-1]=structuredClone(archives[i].effectiveSourceVariant??p.nativeSkeleton[n-1]);assert.deepEqual(sections[n-1].units.map(u=>u.orig),archives[i].body.lines);}
+ const doc={fileDigest:p.rawSHA,sections,nativeSourceItemAt:bindNativeItemOwnershipDocument(sections,p.rawSHA)},left=sections[4],right=sections[5],members=[left.units.at(-1),right.units[0]],source=members.map(u=>u.orig).join(' '),approved=readAcceptedPageAssociation({edition:p.rawSHA,page:5,kind:'body-group',source}),args={doc,section:right,terms,current:()=>true};
+ assert.ok(approved);assert.match(approved.translation,/在製作任何光罩之前/);
+ assert.equal(prepareApprovedWholeNativeCorrectionMembers(args).has(members[1]),false,'copied skeleton is not real source ownership');
+ for(const [s,u] of [[left,members[0]],[right,members[1]]]){const items=[],bindings=new Map();for(const b of u.boxes){bindings.set(b,[items.length]);items.push({str:b.text,dir:'ltr',transform:[b.h,0,0,b.h,b.x,b.y],width:b.w,height:b.h,hasEOL:true,fontName:b.styleRuns[0].fontName});}recordNativeItemOwnership({items},s,bindings);}
+ const got=prepareApprovedWholeNativeCorrectionMembers(args).get(members[1]);assert.ok(got?.current());assert.equal(got.text,archives[1].body.result[0]);assert.equal(got.text,'對準標記。務必在製作任何光罩之前先規劃對準策略，以免重複作業。');
+ assert.equal(got.wholeTarget,approved.translation);assert.equal(got.automaticStore,false);assert.equal(got.paintAuthority,false);assert.equal(got.saveAuthority,false);
+ assert.equal(prepareApprovedWholeNativeCorrectionMembers({...args,blocked:u=>u===members[0]}).has(members[1]),false);
+ assert.equal(prepareApprovedWholeNativeCorrectionMembers({...args,archiveBlocked:u=>u===members[1]}).has(members[1]),false);
+ members[0].orig=members[0].text='Changed preceding source';assert.equal(got.current(),false);
+});
