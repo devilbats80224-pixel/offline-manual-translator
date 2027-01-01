@@ -1,3 +1,5 @@
+import {nativeOriginalReadable} from '../src/native-original-readable.mjs';
+import {documentFormatAccepted} from "../src/document-formats.mjs";
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
@@ -36,7 +38,7 @@ test('actual PDF.js transferred fallback buffer retains only the same exact sour
  assert.ok(readStart>0&&readEnd>readStart&&openEnd>b);
  let transferred=0;
  const parse=async bytes=>{const length=bytes.byteLength,task=getDocument({data:new Uint8Array(bytes),verbosity:VerbosityLevel.ERRORS});try{const doc=await task.promise;assert.equal(bytes.byteLength,0,'real PDF.js transfer detaches original buffer');transferred++;assert.ok(length>0);return {sections:Array.from({length:doc.numPages},()=>({units:[{}]}))};}finally{await task.destroy();}};
- const bindings={strFromU8:v=>new TextDecoder().decode(v),beginPdfUploadIdentity:()=>{throw Error('controlled fallback must not open bounded native identity');},canonicalPublicSourceByteCandidate:()=>false,pdf:parse,explicitOrdinaryPublicSource:(digest,bytes,pages)=>digest===sha&&bytes===record.bytes&&pages===record.pages?record:null,bindNativeRaisedDegreeDocument:()=>{},bindFreshRotatedRetainedDocument};
+ const bindings={nativeOriginalReadable,documentFormatAccepted,strFromU8:v=>new TextDecoder().decode(v),beginPdfUploadIdentity:()=>{throw Error('controlled fallback must not open bounded native identity');},canonicalPublicSourceByteCandidate:()=>false,pdf:parse,explicitOrdinaryPublicSource:(digest,bytes,pages)=>digest===sha&&bytes===record.bytes&&pages===record.pages?record:null,bindNativeRaisedDegreeDocument:()=>{},bindFreshRotatedRetainedDocument};
  const {open,origin}=new Function(...Object.keys(bindings),'const ordinaryPublicLayoutOrigins=new WeakMap(),deferredPdfUploads=new WeakMap();'+source.slice(readStart,readEnd).replace('export function','function')+source.slice(b,openEnd).replace('export async function','async function')+'return {open:openLayout,origin:readOrdinaryPublicLayoutOrigin};')(...Object.values(bindings));
  const opts={identify:true,nativeHostPreview:{open(){}}}; // The real non-uploadDirect layout entry, like a large PDF, transfers its input.
  const doc=await open(file,()=>{},opts);assert.equal(transferred,1);assert.equal(doc.fileDigest,sha);assert.equal(origin(doc,file),record);

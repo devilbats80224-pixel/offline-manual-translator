@@ -1,3 +1,5 @@
+import legacyOfficePins from '../src/legacy-office-pins.json' with {type:'json'};
+import legacyXlsCfbPins from '../src/legacy-xls-cfb-pins.json' with {type:'json'};
 import test from 'node:test';import assert from 'node:assert/strict';import {readFile} from 'node:fs/promises';import {gunzipSync} from 'node:zlib';import {encodeLiteReadingCatalogue} from '../scripts/lite-catalog-pack.mjs';import {coreDraftCatalogues} from '../scripts/core-draft-catalog-pack.mjs';
 test('all actual full-product draft catalogues have lossless compact transport and no change to reading contents',async()=>{
  for(const f of coreDraftCatalogues){const raw=await readFile(f,'utf8'),packed=encodeLiteReadingCatalogue(raw);assert.deepEqual(JSON.parse(gunzipSync(Buffer.from(packed,'base64')).toString()),JSON.parse(raw));assert.ok(packed.length<raw.length);}
@@ -24,7 +26,7 @@ test('formal actual recipe reuses all 51 exact retained reading editions without
  const sf=script.indexOf('const lock='),end=script.indexOf('const auditedLegacyRecipe=',sf);
  const nativeSerif=await verifiedPackagerSerifIdentity(script,readFile);
  const codec=await readFile('node_modules/pdfjs-dist/wasm/jbig2.wasm');
- const buildRecipe=await new Function('lite','mozilla','syntheticPublic','codec','nativeSerif','readFile','createHash','build','return (async()=>{'+script.slice(sf,end)+'return recipe;})()')(false,false,false,codec,nativeSerif,readFile,createHash,build);
+ const buildRecipe=await new Function('lite','mozilla','syntheticPublic','codec','nativeSerif','legacyOfficePins','legacyXlsCfbPins','readFile','createHash','build','return (async()=>{'+script.slice(sf,end)+'return recipe;})()')(false,false,false,codec,nativeSerif,legacyOfficePins,legacyXlsCfbPins,readFile,createHash,build);
  assert.match(buildRecipe,/^[a-f0-9]{64}$/);
  assert.ok(script.indexOf('const recipe=')<script.indexOf('const out=await build({entryPoints:'));
  // Use the real build's inert edition transport. The previous test put

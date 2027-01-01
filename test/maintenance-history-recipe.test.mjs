@@ -1,3 +1,5 @@
+import legacyOfficePins from '../src/legacy-office-pins.json' with {type:'json'};
+import legacyXlsCfbPins from '../src/legacy-xls-cfb-pins.json' with {type:'json'};
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {readFile} from 'node:fs/promises';
@@ -9,14 +11,14 @@ import {packagerFixtureRead,verifiedPackagerSerifIdentity} from './packager-seri
 
 const pinnedFile='src/maintenance-headings.mjs';
 const files=path=>readFile(new URL('../'+path,import.meta.url),'utf8');
-async function buildIdentity(lite,overrides={},syntheticPublic=false){
+async function buildIdentity(lite,overrides={},syntheticPublic=false,officePins={legacyOfficePins,legacyXlsCfbPins}){
  const packager=await files('build.mjs');
  const first=packager.indexOf('const semanticFiles='),last=packager.indexOf('const auditedLegacyRecipe=');
  assert.ok(first>=0&&last>first,'exercise the exact semantic identity code in the real packager');
  const read=packagerFixtureRead(overrides),nativeSerif=await verifiedPackagerSerifIdentity(packager,read);
  const recipe=runInNewContext('(async()=>{'+packager.slice(first,last)+'return recipe;})()',{
   readFile:read,
-  createHash,build,RegExp,lite,syntheticPublic,mozilla:false,codec:{length:7},lock:{},ocrAssets:{},nativeSerif
+  createHash,build,RegExp,lite,syntheticPublic,mozilla:false,codec:{length:7},lock:{},ocrAssets:{},nativeSerif,...officePins
  });
  return await recipe;
 }
@@ -179,4 +181,14 @@ test('exact authenticated compact Serif manifest and binary assets participate i
  }
  const wrongScope=structuredClone(manifest);wrongScope.scopeSHA='0'.repeat(64);
  await assert.rejects(buildIdentity(false,{[manifestPath]:JSON.stringify(wrongScope)}),/Native reviewed Serif scope mismatch/u);
+});
+
+test('each authenticated legacy Office adapter manifest independently changes the full and lite semantic recipe',async()=>{
+ for(const lite of [false,true]){
+  const pins={legacyOfficePins,legacyXlsCfbPins},baseline=await buildIdentity(lite);
+  for(const key of Object.keys(pins)){
+   const changed=structuredClone(pins[key]),name=Object.keys(changed.files)[0];changed.files[name].sha256='0'.repeat(64);
+   assert.notEqual(await buildIdentity(lite,{},false,{...pins,[key]:changed}),baseline,key);
+  }
+ }
 });
