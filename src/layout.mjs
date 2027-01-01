@@ -1785,7 +1785,8 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
        const section=sections[page-1],live=()=>this===result&&this.fileDigest===inventoryEdition&&sections[page-1]===section;
        const atomic=atomicPrimaryHostIntent(inventoryEdition,section,live,true),bom=prepareDualBomMarkerPlan({edition:inventoryEdition,section,read:readPublicPrimaryBodyReading});
        const scoped=typeof nativeReplacementProducer==='function'&&documentBuffer.byteLength<=8*1024*1024?captureScopedSaveSourceIntent(this,live):null;
-       return live()&&(atomic?.current()===true||bom?.current()===true||hasPublicTrailingUrlPage(inventoryEdition,section)||scoped?.section===section&&scoped.current()===true);
+       const fo13=inventoryEdition===fo13NativeEdition?(page===5?fo13HostReading({edition:inventoryEdition,sections,section,revision:u=>fo13Revisions.get(u)??0,current:live}):page===4?fo13Page4HostReading({edition:inventoryEdition,sections,section,revision:u=>fo13Revisions.get(u)??0,current:live}):null):null;
+       return live()&&(atomic?.current()===true||bom?.current()===true||fo13?.current()===true||hasPublicTrailingUrlPage(inventoryEdition,section)||scoped?.section===section&&scoped.current()===true);
       }catch{return false;}
     },
     nativeNormalPreviewRevision(page){return this===result&&this.fileDigest===inventoryEdition?normalPreviewContinuation.revision(page):null;},
@@ -2061,7 +2062,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
     // Actual current protected roles require their original scoped/display
     // producer. The optional legacy progressive continuation suppresses that
     // producer while pending, so do not run that two-frame mode for them.
-    const protectedCurrent=managedNormal&&(atomicStart?.current()===true||urlStart?.current()===true||publicBomStart.some(p=>p.current()===true));
+    const protectedCurrent=managedNormal&&(atomicStart?.current()===true||urlStart?.current()===true||fo13Start?.current()===true||fo13Page4Start?.current()===true||publicBomStart.some(p=>p.current()===true));
     const normalChoice=!basePreviewOnly&&managedNormal&&!fo17Start.length&&!explicitNative&&!protectedCurrent?normalPreviewContinuation.request(previewPage,artworkControl.nativeNormalPreviewRevision,artworkControl.nativeNormalPreviewReady):null;
     const previousScope=!backgroundOrdinaryVisual&&!basePreviewOnly&&!normalChoice&&!explicitNative&&!fo17Start.length&&typeof nativeReplacementProducer==='function'&&documentBuffer.byteLength<=8*1024*1024?captureNormalNativePreviewScope(sections,previewPage):null;
     uiLayoutPhase('ui-layout-legacy-start');

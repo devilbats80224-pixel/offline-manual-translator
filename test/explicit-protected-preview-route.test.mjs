@@ -32,7 +32,7 @@ test('actual source scheduling helper is bound to real current document, exact s
  const lo=layout.indexOf('requiresCurrentNativePreview(page){'),hi=layout.indexOf('    nativeNormalPreviewRevision(page)',lo),code=layout.slice(lo,hi);
  const sections=[{p:1},{p:2}],hydratedNativePages=new Set([1]);let role=true;
  const body=new Function('sections','hydratedNativePages','role',`
- const inventoryEdition='e',lazySkeleton=true,readPublicPrimaryBodyReading=()=>null,atomicPrimaryHostIntent=(edition,s,current)=>role()&&s.p===1?{current}:null,prepareDualBomMarkerPlan=()=>null,hasPublicTrailingUrlPage=()=>false;
+ const inventoryEdition='e',fo13NativeEdition='other',nativeReplacementProducer=null,lazySkeleton=true,readPublicPrimaryBodyReading=()=>null,atomicPrimaryHostIntent=(edition,s,current)=>role()&&s.p===1?{current}:null,prepareDualBomMarkerPlan=()=>null,hasPublicTrailingUrlPage=()=>false;
  const result={fileDigest:inventoryEdition,${code}};return result;`);
  const doc=body(sections,hydratedNativePages,()=>role);assert.equal(doc.requiresCurrentNativePreview(1),true);assert.equal(doc.requiresCurrentNativePreview(2),false);assert.equal(doc.requiresCurrentNativePreview.call({...doc},1),false);role=false;assert.equal(doc.requiresCurrentNativePreview(1),false);
 });
@@ -74,4 +74,25 @@ test('actual exact same-content resumed PDF mounts the full ready frame first an
  assert.equal(route(2,false,{imagesReady:false,bodyOnly:true}),true,'restored origin still does not bypass pending figures');
  j.resumed=false;assert.equal(route(2,false),true,'genuinely new unknown page retains progressive first display');
  j.resumed=true;j.sections[0].result[0]='修改';assert.equal(first.generation.current(),false);assert.notEqual((await request(1,true)).canvases[1],first.canvases[1]);
+});
+
+test('actual exact Fo13 native source owner protects its complete first preview and existing scoped worker from unrelated progressive normal admission',async()=>{
+ const {fo13NativeEdition,fo13HostReading,fo13Page4HostReading}=await import('../src/public-fo13-native-binding.mjs');
+ const packs=JSON.parse(await readFile(new URL('../src/public-draft-result-pack.json',import.meta.url),'utf8')),technical=JSON.parse(await readFile(new URL('../src/public-technical-phrase-pack.json',import.meta.url),'utf8'));
+ const p=packs.find(x=>x.id==='foamtec-13'),sections=p.nativeSkeleton.map(s=>({...s,units:s.units.map(u=>({...u,tr:null}))}));
+ const lo=layout.indexOf('requiresCurrentNativePreview(page){'),hi=layout.indexOf('    nativeNormalPreviewRevision(page)',lo),code=layout.slice(lo,hi);
+ const env={sections,inventoryEdition:p.rawSHA,lazySkeleton:false,hydratedNativePages:new Set(),atomicPrimaryHostIntent:()=>null,prepareDualBomMarkerPlan:()=>null,readPublicPrimaryBodyReading:()=>null,hasPublicTrailingUrlPage:()=>false,nativeReplacementProducer:null,fo13NativeEdition,fo13HostReading,fo13Page4HostReading,fo13Revisions:new WeakMap()};
+ const doc=new Function(...Object.keys(env),'const result={fileDigest:inventoryEdition,'+code+'};return result;')(...Object.values(env));
+ const lines=layout.match(/const protectedCurrent=managedNormal[^\n]+;/u)?.[0]+'\n'+layout.match(/const normalChoice=[^\n]+;/u)?.[0];
+ const normal=(fo13Start,fo13Page4Start,managedNormal=true)=>{let calls=0;const b={managedNormal,fo13Start,fo13Page4Start,atomicStart:null,urlStart:null,publicBomStart:[],fo17Start:[],basePreviewOnly:false,explicitNative:null,previewPage:5,artworkControl:{},normalPreviewContinuation:{request(){calls++;return {pending:true};}}};return {choice:new Function(...Object.keys(b),lines+'return normalChoice;')(...Object.values(b)),calls};};
+ for(const [page,index,bind] of [[4,11,fo13Page4HostReading],[5,8,fo13HostReading]]){
+   const u=sections[page-1].units[index],target=technical.find(r=>r.edition===p.rawSHA&&r.page===page).rows.find(r=>r.index===index).target;
+   assert.equal(doc.requiresCurrentNativePreview(page),false);
+   u.tr=target;const receipt=bind({edition:p.rawSHA,sections,section:sections[page-1],revision:()=>0,current:()=>true});assert.ok(receipt?.current());
+   assert.equal(doc.requiresCurrentNativePreview(page),true,'exact actual current protected native owner cannot be bypassed by first base frame');
+   assert.deepEqual(normal(page===5?receipt:null,page===4?receipt:null),{choice:null,calls:0});
+   assert.equal(doc.requiresCurrentNativePreview(3),false);assert.equal(doc.requiresCurrentNativePreview.call({...doc},page),false);
+   u.tr=target+'!';assert.equal(receipt.current(),false);assert.equal(doc.requiresCurrentNativePreview(page),false);assert.deepEqual(normal(page===5?receipt:null,page===4?receipt:null),{choice:{pending:true},calls:1});
+   u.tr=null;
+ }
 });
