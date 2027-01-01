@@ -111,6 +111,7 @@ const {hostedPairSourceParallelReady,startReviewedPairSourceChild}=await import(
 const pairSourceChild=hostedPairSourceParallelReady()?startReviewedPairSourceChild(root):null;
 try{
 console.log(JSON.stringify({stage:'reviewed-pair-source-schedule',mode:pairSourceChild?'parallel':'serial'}));
+console.log(JSON.stringify({currentAcceptedNativeOwnerPriority:await (await import('./current-accepted-native-owner-priority-fixture.mjs')).verifyCurrentAcceptedNativeOwnerPriority(root)}));
 console.log(JSON.stringify({deterministicProtectedSource:await verifyDeterministicProtectedSourceFixture(root)}));
 console.log(JSON.stringify({nativeRasterHeadingReproofSource:await verifyNativeRasterHeadingReproofSource(root)}));
 console.log(JSON.stringify({preservedRasterResourceSource:await verifyPreservedRasterResourceSource(root)}));

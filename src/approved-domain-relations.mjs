@@ -270,3 +270,18 @@ export function refreshApprovedDomainReading(source,candidate,lines,context={}){
  const fixed=readApprovedDomainRelation(source,lines,context);
  return fixed===null?(renderUnscopedRobotAxisHomeDraft(source,{...context,nativePageLines:lines})?.text??canonicalMiraWipeReading(source,candidate)):fixed;
 }
+
+// A detached continuation/compound control is not a complete positive
+// lexical sense even if one previous page approved it with its neighbors.
+// Its existing contextual role reader remains the independent authority.
+export const firstUserCycleRoles=Object.freeze({
+ first:/^(\d+(?:\.\d+){1,4}) The first person to use the tool should do a Full Shutdown and then a Full Startup$/u,
+ reason:'to clear out any errors in the system.',
+ menu:'1-Start-Up/ Shut-Down',
+ commands:'3-Shut-Down (Full) and select Start 2-Start-Up (Full) and select Start',
+});
+export function requiresIndependentApprovedSourceRole(source){
+ if(typeof source!=='string')return true;
+ const t=source.trim(),r=firstUserCycleRoles;
+ return r.first.test(t)||[r.reason,r.menu,r.commands].includes(t)||/^DEFECTS FROM\b/iu.test(t);
+}

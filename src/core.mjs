@@ -1,4 +1,4 @@
-import {readPositiveApprovedSense} from './reviewed-accepted-page-associations.mjs';
+import {readPositiveApprovedSense,prepareAcceptedNativeBodyPage} from './reviewed-accepted-page-associations.mjs';
 import {printedAbrasiveGradeSpans,rebindPrintedAbrasiveGrades,repairPrintedAbrasiveGrades} from './printed-abrasive-grade.mjs';
 import {ordinaryExcerptLocalDraft,ordinaryExcerptRole,acceptsOrdinaryExcerptRoleTarget} from './ordinary-excerpt-roles.mjs';
 import {rebindMozillaPrintedUnits} from './mozilla-literal-rebind.mjs';
@@ -15,7 +15,7 @@ import {equipmentModelSpans,catalogModelSpans,exactCatalogModelLabel} from './do
 import {publicTechnicalPhraseForSource} from './public-technical-phrases.mjs';
 import {defaultTerms} from './glossary.mjs';
 import {domainCandidateIndex,guardDomainSenseDraft,approvedMechanicalTerm,withReviewedMechanicalTerms,admitsDomainSentence} from './domain-candidate-admission.mjs';
-import {approvedDomainTerm,withApprovedDomainTerms,readApprovedDomainRelation,canonicalMiraWipeReading} from './approved-domain-relations.mjs';
+import {firstUserCycleRoles,requiresIndependentApprovedSourceRole,approvedDomainTerm,withApprovedDomainTerms,readApprovedDomainRelation,canonicalMiraWipeReading} from './approved-domain-relations.mjs';
 import {projectRequiredTerminology} from './required-chamber-terminology.mjs';
 import {readRpsMaintenanceBody} from './rps-maintenance-body.mjs';
 import {readVerifiedMaintenanceLiteral} from './verified-maintenance-literals.mjs';
@@ -503,10 +503,7 @@ const navigationTerms=new Map(Object.entries({
 // Bind the printed menu sequence to its full same-page condition and reason.
 function readFirstUserFullCycle(source,nativePageLines){
   if(!Array.isArray(nativePageLines)||typeof source!=='string')return null;
-  const first=/^(\d+(?:\.\d+){1,4}) The first person to use the tool should do a Full Shutdown and then a Full Startup$/u;
-  const reason='to clear out any errors in the system.';
-  const menu='1-Start-Up/ Shut-Down';
-  const commands='3-Shut-Down (Full) and select Start 2-Start-Up (Full) and select Start';
+  const {first,reason,menu,commands}=firstUserCycleRoles;
   const clean=s=>typeof s==='string'?s.trim():'';
   const target=clean(source);
   if(!first.test(target)&&![reason,menu,commands].includes(target))return null;
@@ -1167,6 +1164,16 @@ async function renderTextInternal(source,terms,call,{maintenanceContext:fromPage
     const what=catalogIdentity(shown[1],terms);
     if(what!==null)return {text:'圖中顯示'+what+'。',caution,review:false};
   }
+  // Reuse a genuinely current complete source owner before figure address
+  // parsing strips context or sends a caption fragment to the model.
+  if(!relevantUserOrConflict&&!requiresIndependentApprovedSourceRole(source)&&nativeDocumentRef&&nativeSectionRef&&Array.isArray(nativePageUnits)){
+   const matches=nativePageUnits.flatMap((u,i)=>u.orig===source&&u.text===source?[i]:[]),i=Number.isSafeInteger(sourceOrdinal)?sourceOrdinal:matches.length===1?matches[0]:-1,u=nativePageUnits[i];
+   if(u&&matches.length===1&&matches[0]===i){
+    const context={nativeDocumentRef,nativeSectionRef,nativePageUnits,nativePageView,nativePageRotation,nativePageLines,documentDigest,sourcePage};
+    const approved=prepareAcceptedNativeBodyPage({doc:nativeDocumentRef,section:nativeSectionRef,terms,context,current:()=>true,blocked:()=>false,ordinals:[i]}).get(u);
+    if(approved?.current())return {text:approved.text,caution,review:false,verifiedProcedure:false,sourceOnlyCandidate:true,positiveApprovedSense:'exact-source-origin'};
+   }
+  }
   // Figure addresses are document metadata, not words for the sentence engine.
   // Translate the attached clause intact, then render its address without inference.
   const figureIds=String.raw`\d+[a-z]?(?:\s*(?:,\s*(?:&|and)|&|and|,|[-–])\s*\d+[a-z]?)*`;
@@ -1255,11 +1262,12 @@ async function renderTextInternal(source,terms,call,{maintenanceContext:fromPage
   // Exact approved semantic candidates precede generative decoding. Current
   // user edits/conflicts stay in the existing lexical route; historical
   // source approval is never promoted to native/paint/Store authority.
-  if(!relevantUserOrConflict){
-   const section=nativeDocumentRef?.sections?.[sourcePage-1],ownedSource=section&&section===nativeSectionRef&&section.units===nativePageUnits&&nativeDocumentRef.fileDigest===documentDigest&&nativePageLines?.some(x=>x===source)&&section.units.some(u=>u.orig===source&&u.text===source);
-   const positive=readPositiveApprovedSense(source,ownedSource?{edition:documentDigest,page:sourcePage,kind:'body'}:{});
+  if(!relevantUserOrConflict&&!requiresIndependentApprovedSourceRole(source)){
+   const positive=readPositiveApprovedSense(source);
    if(positive?.status==='approved-sense')return {text:positive.translation,caution,review:positive.scope!=='exact-source-origin',verifiedProcedure:false,sourceOnlyCandidate:true,positiveApprovedSense:positive.scope};
-   if(positive?.status==='approved-scope-required')return {text:source,caution,review:true,untranslated:true,verifiedProcedure:false,issue:'approved-positive-source-scope-required'};
+   // A scoped historical sense is not a verdict on an unrelated current
+   // source. Continue through the existing context-aware ordinary reading.
+
   }
 
   // A physically authenticated complete native owner already is the

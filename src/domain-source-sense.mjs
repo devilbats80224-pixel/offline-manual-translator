@@ -38,7 +38,8 @@ const trackBrand=/\bclean(?:[ \t]+)?track\b/iu;
 const modelContext=/\b(?:TEL|Tokyo Electron|wafers?|equipment|models?|machines?|tools?|coaters?|developers?|maintenance|inspections?|inspect|PM|chambers?|semiconductor|modules?|service|repair|operations?)\b/iu;
 const lithiusWrongSense=/利硫磷/u,cleantrackWrongSense=/清[潔洁]軌道/u;
 const literalModelIssue='printed-equipment-model-identity';
-export const knownPrintedEquipmentModel=source=>typeof source==='string'&&!/[\u0000-\u001f\u007f]/u.test(source)&&(source.trim()==='TEL LITHIUS CLEANTRACK'||exactOfficialName.test(source.trim())&&!approvedLithiusCatalogDescription(source));
+const knownLamModel=/^LAM[ \t]+(?:2300|4520|490|9400)$/iu;
+export const knownPrintedEquipmentModel=source=>typeof source==='string'&&!/[\u0000-\u001f\u007f]/u.test(source)&&(knownLamModel.test(source.trim())||source.trim()==='TEL LITHIUS CLEANTRACK'||exactOfficialName.test(source.trim())&&!approvedLithiusCatalogDescription(source));
 // An exact official name must not consume just a prefix of a different
 // joined model. Preserve a joined identifier or known adjacent series
 // suffix as one opaque source token, without granting a catalogue gloss.

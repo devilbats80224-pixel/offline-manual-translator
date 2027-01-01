@@ -45,6 +45,7 @@ export function readApprovedMaterialCaptionRelation(t,ctx){
  if((m=b.match(/^Decel Column after being wiped with (UltraSOLV[®™]?) Sponge$/iu)))return p+'使用 '+m[1]+' 無塵清潔海綿擦拭後的減速柱。';
  if((m=b.match(/^(ErgoSCRUB[®™]?) w\/(\d+ Grit) (Diamond ScrubDISK[®™]?) scrubbing decel column$/iu)))return p+'使用裝有 '+m[2]+' 鑽石研磨圓片（'+m[3]+'）的 '+m[1]+' 握柄刷洗減速柱。';
  if((m=b.match(/^Additional deposition (MiraSWAB[®™]?) was able to remove from openings$/iu)))return p+'用 '+m[1]+' 清潔棉棒從開口處另外去除的沉積物。';
+ if((m=b.match(/^Lightly dampened (UltraSOLV[®™]?) Sponge preparing to wipe chamber liner[.]?$/iu)))return p+'準備用稍微沾濕的 '+m[1]+' 無塵清潔海綿擦拭腔室內襯。';
  if((m=b.match(/^Lightly dampened (UltraSOLV[®™]?) Sponge removing loose buildup on top of hot plate$/iu)))return p+'使用微濕的 '+m[1]+' 無塵清潔海綿去除加熱盤頂部鬆動的堆積物。';
  if((m=b.match(/^Placing (MiraSWABS?[®™]?) into a (MiraWIPE[®™]?) and saturating with IPA$/iu)))return p+'將 '+m[1]+' 清潔棉棒放入 '+m[2]+' 高纖無塵布中，再用 IPA 浸透。';
  if((m=b.match(/^Excess water droplets left behind using standard fab wipe with DI Water$/iu)))return p+'使用廠內一般擦拭布搭配去離子水後留下的多餘水滴。';

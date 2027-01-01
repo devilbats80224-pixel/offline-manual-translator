@@ -37,14 +37,14 @@ import {readOrdinaryFastPagePlacementObservation} from './ordinary-rendered-page
 import {localBodyFailureProbe,recordCommittedLocalBodyFailures} from './local-body-failure-observation.mjs';
 import {prepareContextBatchPage,contextBatchDraft,prepareReviewedConflictAssociation,beginReviewedConflictAssociationCommit} from './reviewed-pair-app-bridge.mjs';
 import {readReviewedPublicContextualSeedPage,beginReviewedPublicSeedCommit} from './reviewed-public-contextual-seed.mjs';
-import {readAcceptedPageAssociation} from './reviewed-accepted-page-associations.mjs';
+import {readAcceptedPageAssociation,prepareAcceptedNativeBodyPage} from './reviewed-accepted-page-associations.mjs';
 import {beginReviewedPairCommit} from './reviewed-pair-index.mjs';
 import {bundledReviewedPairIndex,matchesBundledApprovedCompleteNativeProse} from './reviewed-pair-bundled.mjs';
 import {captureOrdinaryVisualQueueGeneration,captureDocumentRenderGeneration,publishLazyPreparedDraftRows,currentDocumentExport,capturePageRenderGeneration,captureReviewedFigureInput,captureDerivedFigure,retainReviewedFigure,bindCommittedRenderFrame,committedRenderFrameGeneration,committedRenderFrameCurrent,combineMountedPageRenderGenerations,effectiveFigureInput,stagedFigurePreviewCurrent,retainStagedFigurePreview,clearStagedFigurePreviews,requireCurrentRenderGeneration,StaleRenderGenerationError} from './current-render-generation.mjs';
 import {publicTrailingUrlDiagnostic,projectEarlyTrailingUrlBody} from './public-trailing-url-host-intent.mjs';
 import {fo13NativeEdition,publicFo13Diagnostic} from './public-fo13-native-binding.mjs';
 import {hasReviewedNativeOcrPage,readOriginalNativeOcrReading,replaceFreshNativeOcrSection} from './reviewed-native-ocr-reading.mjs';
-import {verifiedInstitutionHeaderLiteral,printedNumericInvariant,printedLiteralPolicy} from './printed-literal-policy.mjs';
+import {verifiedInstitutionHeaderLiteral,printedNumericInvariant,printedLiteralPolicy,printedSafeLabelRole} from './printed-literal-policy.mjs';
 import {figureNumericDraftCurrent,figureNumericRetryEligible} from './figure-numeric-draft-policy.mjs';
 import {verifiedPublicFilenameFooterLiteral} from './native-filename-footer.mjs';
 import {publicSyntheticEnabled,createPublicSyntheticBinding,publicSyntheticCurrent,publicSyntheticRows,retirePublicSynthetic,openPublicSyntheticParent,openPublicSyntheticChild} from './public-synthetic-semantic-session.mjs';
@@ -6163,11 +6163,18 @@ async function translateJobs(selection=jobs,{focusPage=0,bodyFigurePrefetch=null
         let preflight=preparedDocumentRelations.get(index);preparedDocumentRelations.delete(index);
         if(!preflight?.batchCurrent())preflight=await preparePageRelations(index);
         const {s,revision,coverageDoc,automaticRevision,alternatePageContext,officeContext,officeCurrent,glossary,catalogKey,reviewedKey,correctionSnapshot,scope,chamber,catalog,terms,cacheStamp,cache,draftRevisionKey,pageSources,renderContext,maintenance,reviewedMemory,builtIn,publicTechnical,exactScope,batchTerms,batchSession,batchSessionState,batchSelectionEpoch,selectionCurrent,batchContextCurrent,batchCurrent,knownPrivateSlot,knownPrivateHold,batchOwnerOverridden,batchOverridden,pairCommitCurrent,batchReadings,recoveredTargets,publicSeedReadings,bundledBackfillReadings,freshPublicSeed,batchDraft,syntheticTargets,privateRows}=preflight;
+        // Approved current whole-owner text wins over a source-only
+        // historical alignment, including a one-member recovered group.
+        // Do not discard a physically stronger current split/native owner.
+        const acceptedBodyReadings=!syntheticPublic&&alternatePageContext?prepareAcceptedNativeBodyPage({doc:coverageDoc,section:s,terms,context:renderContext,
+         current:batchCurrent,blocked:(u,accepted)=>batchOverridden(u)||batchReadings.has(u)||publicSeedReadings.has(u)||bundledBackfillReadings.has(u)||builtIn.has(u)||reviewedMemory.actions.has(u)||publicTechnicalPhraseReading(publicTechnical,u)||privateRows?.get(u)!=null||
+           (()=>{const canonical=readApprovedDomainRelation(u.text,renderContext.nativePageLines,renderContext);return canonical!==null&&canonical!==accepted?.translation;})()}):new Map();
+        const closedOwnerReading=u=>!!acceptedBodyReadings.get(u)?.current()||readApprovedDomainRelation(u.text,renderContext.nativePageLines,renderContext)!==null||printedSafeLabelRole(u.text)==='known-equipment-model';
         const historicalDraftPage=!syntheticPublic&&!__LITE__&&alternatePageContext?prepareBundledHistoricalDraftPage({doc:coverageDoc,section:s,terms,current:()=>batchCurrent()&&pageSourceContextCurrent(alternatePageContext,coverageDoc,s.p,coverageRevision(j)),blocked:batchOverridden,maintenance}):null;
         const historicalDraftReadings=new Map(s.units.flatMap(u=>{const r=historicalDraftPage?.readUnit(u);return r?.current()?[[u,r]]:[];}));
         const recoveredHistoricalOwners=new Map();
         for(const group of historicalDraftPage?.readRecoveredGroups?.()??[]){
-         if(!group.current()||group.indices.some(i=>{const u=s.units[i];return !u||batchOverridden(u)||publicSeedReadings.has(u)||bundledBackfillReadings.has(u)||builtIn.has(u)||reviewedMemory.actions.has(u)||batchReadings.has(u)||publicTechnicalPhraseReading(publicTechnical,u);}))continue;
+         if(!group.current()||group.indices.some(i=>{const u=s.units[i];return !u||batchOverridden(u)||publicSeedReadings.has(u)||bundledBackfillReadings.has(u)||builtIn.has(u)||reviewedMemory.actions.has(u)||batchReadings.has(u)||publicTechnicalPhraseReading(publicTechnical,u)||closedOwnerReading(u);}))continue;
          for(const i of group.indices)recoveredHistoricalOwners.set(s.units[i],group);
         }
 
@@ -6264,7 +6271,7 @@ async function translateJobs(selection=jobs,{focusPage=0,bodyFigurePrefetch=null
           break;
          }
         }
-        const paragraphBlocked=(u,caption=null)=>splitClipUnits.has(u)||recoveredTargets.has(u)||publicSeedReadings.has(u)||bundledBackfillReadings.has(u)||historicalDraftReadings.has(u)||recoveredHistoricalOwners.has(u)||batchOverridden(u)||sourceConflictFor(u.text,catalog,terms)||renderUnscopedRobotAxisHomeDraft(u.text,renderContext)||publicTechnicalPhraseReading(publicTechnical,u)||builtIn.has(u)||reviewedMemory.actions.has(u)||batchReadings.has(u)||privateRows?.get(u)!=null||
+        const paragraphBlocked=(u,caption=null)=>splitClipUnits.has(u)||acceptedBodyReadings.has(u)||recoveredTargets.has(u)||publicSeedReadings.has(u)||bundledBackfillReadings.has(u)||historicalDraftReadings.has(u)||recoveredHistoricalOwners.has(u)||batchOverridden(u)||sourceConflictFor(u.text,catalog,terms)||renderUnscopedRobotAxisHomeDraft(u.text,renderContext)||publicTechnicalPhraseReading(publicTechnical,u)||builtIn.has(u)||reviewedMemory.actions.has(u)||batchReadings.has(u)||privateRows?.get(u)!=null||
           readApprovedDomainRelation(u.text,renderContext.nativePageLines,renderContext)!==null&&(!caption||!closedPublisherCaptionMember(caption,u))||verifiedRecoveryForPdfUnit(s,u,coverageDoc.fileDigest)||readCassetteFeedLimit(u.text,j.cassetteFeedContext)?.verifiedProcedure||
           exactVerifiedEquipmentLabel(u.text,terms,renderContext.nativePageLines)||resolveVerifiedWipeDraft(u.text,renderContext)||verifiedNativeMaintenanceObjective(u.text,renderContext.nativePageLines,null)||
           resolveVerifiedAbrasiveBathDraft(u.text,renderContext)||resolveChamberComponentDraft(u.text,renderContext.nativePageLines,null)||resolveChamberMethodDraft(u.text,renderContext.nativePageLines,null)||
@@ -6408,6 +6415,8 @@ async function translateJobs(selection=jobs,{focusPage=0,bodyFigurePrefetch=null
             const logicalAttempt=attemptIdentity?Object.freeze({token,...attemptIdentity,current:attemptCurrent,observe:observeAttempt}):null;
             return {...held,splitClipInput:permitted?token:null,splitClipCurrent,logicalOwner,logicalAttempt};
           }
+          const acceptedBody=acceptedBodyReadings.get(u);
+          if(acceptedBody?.current()&&!conflict)return {u,a:{text:acceptedBody.text,caution:preserveInstruction(u.text),review:false,verifiedProcedure:false,sourceOnlyCandidate:true},remembered:null,builtinText:null,autoHit:null,fallbackCurrent:acceptedBody.current};
           const recoveredHistorical=recoveredHistoricalOwners.get(u);
           if(recoveredHistorical?.current()&&!conflict)return {u,a:{text:u.text,caution:true,review:true,verifiedProcedure:false,pageBoundRecovery:true,sourceOnlyCandidate:true,historicalSourceOnly:true},remembered:null,builtinText:null,autoHit:null,fallbackCurrent:recoveredHistorical.current};
           const grouped=await paragraphDraft(u,lane);if(grouped!==undefined)return grouped;
@@ -6459,6 +6468,7 @@ async function translateJobs(selection=jobs,{focusPage=0,bodyFigurePrefetch=null
             const automaticReading=await currentAutomaticHit(u,domainReading),autoHit=automaticReading?.text??null;
             return {u,a:{text:autoHit??domainReading,caution:preserveInstruction(u.text),review:false,verifiedProcedure:true},remembered:null,builtinText:null,autoHit,automaticCurrent:automaticReading?.current};
           }
+          if(printedSafeLabelRole(u.text)==='known-equipment-model'&&!batchOverridden(u))return {u,a:{text:u.text,caution:false,review:false},remembered:null,builtinText:null,autoHit:null};
           const foreignHome=renderUnscopedRobotAxisHomeDraft(u.text,renderContext);
           if(foreignHome)return {u,a:foreignHome,remembered:null,builtinText:null,autoHit:null};
           const source=u.text,ordinal=s.units.indexOf(u);
