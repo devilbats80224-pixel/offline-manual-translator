@@ -3,7 +3,9 @@ import {build} from 'esbuild';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
+import {createNativePptFixtures} from './fixtures/legacy-office/native-ppt-fixtures.mjs';
 const ppt=await readFile(new URL('./fixtures/legacy-office/basic.ppt',import.meta.url)),pptSHA=createHash('sha256').update(ppt).digest('hex');assert.equal(pptSHA,'e8fd4c38ad72ce3735acbca0b60dd5870fb60f819c169e3947d166f4f1bcc79d');
+const heldPpt=createNativePptFixtures(ppt).held.bytes,heldPptSHA=createHash('sha256').update(heldPpt).digest('hex');
 const code=await build({stdin:{contents:`
  import {zipSync,unzipSync,strToU8,strFromU8} from 'fflate';
  import {odfLayout} from './src/local-odf-layout.mjs';
@@ -25,7 +27,8 @@ const code=await build({stdin:{contents:`
   doc.sections[0].units[0].put('測試標題');doc.sections[1].units[0].put('第二頁標題');
   const before=document.createElement('div'),after=document.createElement('div');document.body.append(before,after);const receipt=doc.renderOfficeComparison({before,after}),out=await doc.export(),binary=new Uint8Array(await out.blob.arrayBuffer()),reopened=createNativePptSource(binary);
   const actual={source:before.textContent,target:after.textContent,slides:before.querySelectorAll('.office-preview-slide').length,shapes:after.querySelectorAll('.office-preview-slide-shape').length,receipt,save:doc.sameFormatExportAvailable,mime:out.blob.type,magic:[...binary.slice(0,8)],reopened:reopened.slides.map(s=>({id:s.id,title:s.texts[0].source,notes:s.notes}))};
-  doc.sections[1].units[1].put('樣式待核對');actual.unsupportedHeld=!doc.sameFormatExportAvailable;try{await doc.export();actual.unsupportedHeld=false}catch{}doc.closeOfficePreview();return actual;
+  doc.sections[1].units[1].put('第二頁內容');doc.sections[0].units[2].put('講者備忘稿');const extra=createNativePptSource(new Uint8Array(await (await doc.export()).blob.arrayBuffer()));actual.spellingOwners=extra.slides[1].texts[1].source==='第二頁內容'&&extra.slides[0].notes[0]==='講者備忘稿';doc.closeOfficePreview();
+  const mixed=nativePptLayout(Uint8Array.from(atob('${heldPpt.toString('base64')}'),c=>c.charCodeAt(0)),'${heldPptSHA}');mixed.fileDigest='${heldPptSHA}';mixed.sections[1].units[1].put('晶圓');actual.unsupportedHeld=!mixed.sameFormatExportAvailable;try{await mixed.export();actual.unsupportedHeld=false}catch{}mixed.closeOfficePreview();return actual;
  };
  window.probe=async()=>{
   const result=[];for(const type of ['odt','ods','odp']){
@@ -46,6 +49,6 @@ const code=await build({stdin:{contents:`
 const browser=await chromium.launch({headless:true,...(process.env.COMMON_DOCUMENT_CHROMIUM?{executablePath:process.env.COMMON_DOCUMENT_CHROMIUM}:{})});
 try{const page=await browser.newPage();const network=[];page.on('request',r=>network.push(r.url()));await page.setContent('<html><body></body></html>');await page.addScriptTag({content:code.outputFiles[0].text});const rows=await page.evaluate(()=>window.probe());
  assert.equal(rows.length,9);for(const r of rows){assert.match(r.source,/Wafer/u);assert.match(r.target,/晶圓/u);assert.match(r.reopen,/晶圓/u);assert.equal(r.receipt.translatedVisible,1);if(['odt','ods','odp'].includes(r.type)){assert.ok(r.styles&&r.photo);assert.match(r.xml,/晶圓/u);if(r.type==='ods'){assert.match(r.xml,/of:=SUM/u);assert.equal(r.table,1);}else{assert.equal(r.sourceImages,1);assert.equal(r.targetImages,1);}}}
- const ppt=await page.evaluate(()=>window.pptProbe());assert.equal(ppt.slides,2);assert.equal(ppt.shapes,4);assert.match(ppt.source,/This is a test title/u);assert.match(ppt.target,/測試標題/u);assert.equal(ppt.receipt.translatedVisible,2);assert.equal(ppt.save,true);assert.equal(ppt.mime,'application/vnd.ms-powerpoint');assert.deepEqual(ppt.magic,[208,207,17,224,161,177,26,225]);assert.deepEqual(ppt.reopened,[{id:256,title:'測試標題',notes:['These are the notes for page 1']},{id:257,title:'第二頁標題',notes:['These are the notes on page two, again lacking formatting']}]);assert.equal(ppt.unsupportedHeld,true);console.log(JSON.stringify({format:'ppt',actualLogicalSlides:2,nativeShapeOwners:4,sourceTargetPreview:true,nativeReopen:true,styledOwnerHeld:true}));
+ const ppt=await page.evaluate(()=>window.pptProbe());assert.equal(ppt.slides,2);assert.equal(ppt.shapes,4);assert.match(ppt.source,/This is a test title/u);assert.match(ppt.target,/測試標題/u);assert.equal(ppt.receipt.translatedVisible,2);assert.equal(ppt.save,true);assert.equal(ppt.mime,'application/vnd.ms-powerpoint');assert.deepEqual(ppt.magic,[208,207,17,224,161,177,26,225]);assert.deepEqual(ppt.reopened,[{id:256,title:'測試標題',notes:['These are the notes for page 1']},{id:257,title:'第二頁標題',notes:['These are the notes on page two, again lacking formatting']}]);assert.equal(ppt.unsupportedHeld,true);assert.equal(ppt.spellingOwners,true);console.log(JSON.stringify({format:'ppt',actualLogicalSlides:2,nativeShapeOwners:4,sourceTargetPreview:true,nativeReopen:true,styledOwnerHeld:true}));
  assert.deepEqual(network.filter(u=>/^https?:/u.test(u)),[]);console.log(JSON.stringify(rows.map(({xml,...r})=>r),null,2));
 }finally{await browser.close();}
