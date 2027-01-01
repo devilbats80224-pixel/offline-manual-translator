@@ -1,4 +1,4 @@
-import {reviewedGenericTileRefusalReason,reviewedGenericTileDrawStateCategory} from './native-generic-target-tile.mjs';
+import {reviewedGenericTileRefusalReason,reviewedGenericTileDrawStateCategory,reviewedGenericGroupBindingRefusalReasons} from './native-generic-target-tile.mjs';
 // Candidate only. Exact reviewed committed reading, source omission and
 // effective source style are prerequisites, not native placement permission.
 // Existing strict uniform role and normal blue-SKU routes remain separate.
@@ -242,7 +242,7 @@ function reviewedGenericTileDiagnostic(detail){
   return pixelDiagnostic?Object.freeze({...d,pixelDiagnostic}):null;
  }catch{return null;}
 }
-const genericGroupRefusalReasons=new Set(['vector-source','compact-target','expanded-target','emphasis-owner','draw-owner-count','binding-unproved']);
+const genericGroupRefusalReasons=new Set(['vector-source','compact-target','expanded-target','emphasis-owner','draw-owner-count','binding-unproved',...reviewedGenericGroupBindingRefusalReasons]);
 export function reviewedGenericGroupRefusalReason(value){return genericGroupRefusalReasons.has(value)?value:null;}
 export function reviewedSingletonCompositionDiagnostic(stage,detail){
  try{

@@ -1,3 +1,4 @@
+export const atomicIntentHoldStages=Object.freeze(['section','group-role','group-proof','ownership','member','marker','translation','member-owner','wire','live','exception'].map(reason=>'ui-layout-atomic-intent-'+reason+'-held'));
 // Development-only diagnostic, disabled unless the isolated test page owns
 // an explicit boolean opt-in. A console event is sent immediately, before
 // the next synchronous source/placement operation can block the event loop.

@@ -1132,22 +1132,30 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
   // replaced whole-document snapshots. All exact candidates on each source
   // page are admitted together; no silent subset on row budget exhaustion.
   let atomicPrimaryRevision=0;
-  function atomicPrimaryHostIntent(edition,section,current,routingOnly=false){
+  function atomicPrimaryHostIntent(edition,section,current,routingOnly=false,onHold){
+    const hold=reason=>{try{onHold?.(reason);}catch{}return null;};
     try{
-      if(typeof __LITE__!=='undefined'&&__LITE__||!section||sections[section.p-1]!==section||(section.view.rotation??0)!==0)return null;
+      if(typeof __LITE__!=='undefined'&&__LITE__||!section||sections[section.p-1]!==section||(section.view.rotation??0)!==0)return hold('ui-layout-atomic-intent-section-held');
       const read=()=>{const p=reconstructedBodyProofs.get(section.p);return p?.edition===edition&&p.section===section?readPublicReconstructedPrimaryGroups(readPublicReconstructedBodyReading(p.token),{edition,section,sections}):null;};
       const groups=read(),eligible=groups?.filter(g=>g.nativeOnly===true&&g.rows.length>=2&&g.rows.every(r=>r.literal===false));
-      if(eligible?.length!==1)return null;
+      if(eligible?.length!==1)return hold(groups?'ui-layout-atomic-intent-group-role-held':'ui-layout-atomic-intent-group-proof-held');
       const group=eligible[0],units=group.rows.map(r=>section.units[r.index]),markers=units.map(readPublicPrimaryBodyReading),ownership=nativeItemOwnershipForPage(section);
-      if(!ownership||units.some((u,i)=>{const r=group.rows[i],m=markers[i],item=ownership.rows[r.index];return !u||!m||m.primaryOnly!==true||m.group!==group.group||m.sourceSHA!==r.sourceSHA||m.targetSHA!==r.targetSHA||m.text!==r.target||m.literal!==false||u.tr||item?.sourceSHA!==r.sourceSHA||item.lineItemSHAs.length!==u.boxes.length;}))return null;
+      if(!ownership)return hold('ui-layout-atomic-intent-ownership-held');
+      let memberHold=null;const memberFailed=units.some((u,i)=>{const r=group.rows[i],m=markers[i],item=ownership.rows[r.index];
+       if(!u){memberHold='ui-layout-atomic-intent-member-held';return true;}
+       if(!m||m.primaryOnly!==true||m.group!==group.group||m.sourceSHA!==r.sourceSHA||m.targetSHA!==r.targetSHA||m.text!==r.target||m.literal!==false){memberHold='ui-layout-atomic-intent-marker-held';return true;}
+       if(u.tr){memberHold='ui-layout-atomic-intent-translation-held';return true;}
+       if(item?.sourceSHA!==r.sourceSHA||item.lineItemSHAs.length!==u.boxes.length){memberHold='ui-layout-atomic-intent-member-owner-held';return true;}
+       return false;
+      });if(memberFailed)return hold(memberHold);
       const request={pageNumber:section.p,view:section.view.viewBox.slice(),displayRotation:0,atomicPrimary:{group:group.group,revision:routingOnly?1:++atomicPrimaryRevision},rows:group.rows.map((r,i)=>({rowIndex:r.index,original:units[i].orig,localized:r.target,boxes:units[i].boxes.map(({x,y,w,h})=>({x,y,w,h}))}))};
-      const bound=atomicPrimaryWireRequest(edition,request);if(!bound)return null;
+      const bound=atomicPrimaryWireRequest(edition,request);if(!bound)return hold('ui-layout-atomic-intent-wire-held');
       const refs=()=>[section,section.units,section.view,section.view.viewBox,...section.units.flatMap(u=>[u,u.boxes,...u.boxes])],captured=refs();
       const snapshot=()=>JSON.stringify([section.p,section.view.viewBox,section.view.rotation,section.units.map(u=>[u.orig,u.text,u.boxes.map(b=>[b.x,b.y,b.w,b.h,b.noOverlay,b.text])]),nativeItemOwnershipForPage(section)]);
       const state=snapshot(),revisions=units.map(renderUnitRevision);let valid=true;
       const live=()=>{try{valid=valid&&current()&&sections[section.p-1]===section&&read()===groups&&refs().length===captured.length&&refs().every((x,i)=>x===captured[i])&&snapshot()===state&&units.every((u,i)=>!u.tr&&readPublicPrimaryBodyReading(u)===markers[i]&&renderUnitRevision(u)===revisions[i]);return valid;}catch{valid=false;return false;}};
-      return live()?{section,units,request,bound,current:live}:null;
-    }catch{return null;}
+      return live()?{section,units,request,bound,current:live}:hold('ui-layout-atomic-intent-live-held');
+    }catch{return hold('ui-layout-atomic-intent-exception-held');}
   }
   let legacyPrimarySingleRevision=0;
   function legacyPrimarySingleIntent(edition,section,current,routingOnly=false){
@@ -2047,7 +2055,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
     // Capture any live compact group before asynchronous review begins.
     // Even a worker refusal cannot turn a superseded group into an ordinary
     // fallback after its original marker has changed.
-    const atomicCandidates=strictAdmissionSections.map(s=>atomicPrimaryHostIntent(exactEdition,s,()=>!artwork.stopped()&&!artworkControl.signal?.aborted)).filter(Boolean);
+    const atomicCandidates=strictAdmissionSections.map(s=>atomicPrimaryHostIntent(exactEdition,s,()=>!artwork.stopped()&&!artworkControl.signal?.aborted,false,previewPage===s.p?uiLayoutPhase:undefined)).filter(Boolean);
     const atomicStart=atomicCandidates.length===1?atomicCandidates[0]:null;
     uiLayoutPhase(backgroundOrdinaryVisual?'ui-layout-atomic-background-deferred':atomicStart?'ui-layout-atomic-intent-current':'ui-layout-atomic-intent-held');
     const legacySingleCandidates=strictAdmissionSections.map(s=>legacyPrimarySingleIntent(exactEdition,s,()=>!artwork.stopped()&&!artworkControl.signal?.aborted)).filter(Boolean);
@@ -5285,8 +5293,8 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
           if(genericPageToken&&t.boxes.length>1){
             const vectorScopes=readReviewedGenericNativeVectorScopes(genericPageToken);
             if(!vectorScopes||compact||expanded||emphasis||draw.length!==t.boxes.length){return rejectGenericOwner('generic-stamp-group-held',!vectorScopes?'vector-source':compact?'compact-target':expanded?'expanded-target':emphasis?'emphasis-owner':'draw-owner-count');}
-            genericTargetGroup=bindReviewedGenericNativeTargetGroup({doc:sourceOwnerDocument,page:s.p,ordinal:rowId,draw,current:()=>savedCurrent()&&styleCurrent()});
-            if(!genericTargetGroup){return rejectGenericOwner('generic-stamp-group-held','binding-unproved');}
+            let groupRefusal='binding-unproved';genericTargetGroup=bindReviewedGenericNativeTargetGroup({doc:sourceOwnerDocument,page:s.p,ordinal:rowId,draw,current:()=>savedCurrent()&&styleCurrent(),onRefusal:r=>{groupRefusal=r;}});
+            if(!genericTargetGroup){return rejectGenericOwner('generic-stamp-group-held',groupRefusal);}
           }
           const nativeTiles=[],finalUnderlines=[];
           const repeatedSet=new Set([...(repeatedMarks??[]),...inlineMarks.filter(m=>m.linkedPreview)]);

@@ -64,3 +64,19 @@ test('style scope diagnostic forwards only opaque current owner identity and rej
   for(const q of [{...correct,styleOwner:{...correct.styleOwner,source:'private'}},{...correct,phase:'ui-layout-ordinary-fast-source-style-held'},{...correct,styleOwner:{...correct.styleOwner,scope:0}}])assert.equal(recordPreviewSchedulingConsole(outside,'paperflow-qa-preview-phase:'+JSON.stringify(q)),false);
  }finally{globalThis.window=oldWindow;globalThis.document=oldDocument;console.debug=oldConsole;}
 });
+
+test('actual atomic intent first refusal is finite and survives a blocked later frame',async()=>{
+ const {readFile}=await import('node:fs/promises'),{atomicIntentHoldStages}=await import('../src/ordinary-source-stage-diagnostic.mjs'),{recordPreviewSchedulingConsole}=await import('./preview-scheduling-witness.mjs');
+ const layout=await readFile(new URL('../src/layout.mjs',import.meta.url),'utf8'),lo=layout.indexOf('function atomicPrimaryHostIntent('),hi=layout.indexOf('let legacyPrimarySingleRevision',lo);assert.ok(lo>=0&&hi>lo);
+ const source=layout.slice(lo,hi),compile=new Function('sections','reconstructedBodyProofs','readPublicReconstructedPrimaryGroups','readPublicReconstructedBodyReading','readPublicPrimaryBodyReading','nativeItemOwnershipForPage','atomicPrimaryWireRequest','renderUnitRevision','let atomicPrimaryRevision=0;'+source+'return atomicPrimaryHostIntent;');
+ const u=()=>({orig:'source',text:'source',tr:null,boxes:[{x:1,y:2,w:3,h:4,text:'source'}]}),a=u(),b=u(),s={p:1,view:{rotation:0,viewBox:[0,0,100,100]},units:[a,b]},edition='a'.repeat(64),group={group:'closed',nativeOnly:true,rows:[0,1].map(index=>({index,sourceSHA:'b'.repeat(64),targetSHA:'c'.repeat(64),target:'文字',literal:false}))},groups=[group],markers=new Map([a,b].map(u=>[u,{primaryOnly:true,group:'closed',sourceSHA:'b'.repeat(64),targetSHA:'c'.repeat(64),text:'文字',literal:false}])),owner={rows:[a,b].map(()=>({sourceSHA:'b'.repeat(64),lineItemSHAs:['line']}))};
+ const run=({proof=true,read=groups,owned=owner,wire=true,current=true,mutate=null}={})=>{const seen=[],undo=mutate?.(),f=compile([s],new Map(proof?[[1,{edition,section:s,token:{}}]]:[]),()=>read,()=>({}),u=>markers.get(u),()=>owned,()=>wire?{}:null,()=>0);try{return {value:f(edition,s,()=>current,true,r=>seen.push(r)),seen};}finally{undo?.();}};
+ const cases=[[{proof:false},'group-proof'],[{read:[]},'group-role'],[{owned:null},'ownership'],[{mutate(){const old=markers.get(a);markers.delete(a);return()=>markers.set(a,old);}},'marker'],[{mutate(){a.tr='other';return()=>{a.tr=null;};}},'translation'],[{owned:{rows:[{},owner.rows[1]]}},'member-owner'],[{wire:false},'wire'],[{current:false},'live']];
+ for(const [config,why] of cases){const r=run(config),phase='ui-layout-atomic-intent-'+why+'-held';assert.equal(r.value,null);assert.deepEqual(r.seen,[phase]);assert.ok(atomicIntentHoldStages.includes(phase));}
+ const ok=run();assert.ok(ok.value.current());assert.deepEqual(ok.seen,[]);
+ const rows=[],prefix='paperflow-qa-preview-phase:',first={page:7,ticket:2,phase:'ui-layout-atomic-intent-marker-held',at:1};assert.equal(recordPreviewSchedulingConsole(rows,prefix+JSON.stringify(first)),true);
+ for(let i=0;i<50;i++)assert.ok(recordPreviewSchedulingConsole(rows,prefix+JSON.stringify({page:7,ticket:2,phase:'ui-layout-ordinary-start',at:i+2})));
+ assert.equal(rows.length,24);assert.ok(rows.some(r=>r.phase===first.phase));assert.equal(rows.at(-1).at,51);
+ assert.equal(recordPreviewSchedulingConsole(rows,prefix+JSON.stringify({...first,phase:'ui-layout-atomic-intent-private-source-held'})),false);
+ assert.equal(recordPreviewSchedulingConsole(rows,prefix+JSON.stringify({...first,source:'private'})),false);
+});
