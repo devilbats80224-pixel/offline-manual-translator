@@ -7,7 +7,7 @@ import {captureReviewedAdjacentNativeBoundary} from './public-reconstructed-body
 import {readOrdinaryArchiveProjectedGroups} from './ordinary-archive-body.mjs';
 import {readRetainedSearchablePage} from './retained-searchable-archive.mjs';
 import {readPublisherClosedMaintenanceProcedure,readPublisherClosedFigureCaption} from './publisher-equipment-ui-relations.mjs';
-import {readAcceptedPageAssociation,readPositiveApprovedSense} from './reviewed-accepted-page-associations.mjs';
+import {readAcceptedPageAssociation,readPositiveApprovedSense,acceptedBodyGroupTargetsForPage} from './reviewed-accepted-page-associations.mjs';
 import correctedArchive from './retained-local-terminology-corrections.json' with {type:'json'};
 import {captureNativeOwnedOrdinaryLineMemberships,readNativeOwnedMultilineLineIndicesAndOwner} from './native-item-ownership.mjs';
 import localCatalogue from './public-local-native-group-reading.json' with {type:'json'};
@@ -223,8 +223,26 @@ export function readOrdinaryReviewedRetainedGroupClaims({doc,section,body,terms,
   if(archive&&same(archive.body.lines,body.lines)&&refs.every((u,i)=>u?.orig===body.lines[i]&&u.text===body.lines[i])){
    const check=(source,target)=>printedNumericInvariant(source,target).exact&&!translationIssues(source,target,true).length&&admitsDomainSentence(source,target)&&conditionScreen(source,target)&&exactBrandOrder(source,target)&&acceptsApprovedEtchText(source,target)&&acceptsApprovedBrandText(source,target);
    const occupied=ids=>records.some(x=>x.g.rows.some(r=>ids.includes(r.index)))||[...recordsOut,...installedGroups,...localCatalogue.groups.filter(g=>g.edition===edition&&g.page===section.p)].some(x=>x.ordinals.some(n=>ids.includes(n)));
-   for(const row of archive.rows){
-    const ids=row.memberOrdinals,source=ids?.map(n=>body.lines[n]);if(!Array.isArray(ids)||ids.length<2||row.rowId!==ids[0]||ids.some((n,i)=>!Number.isSafeInteger(n)||n<0||n>=refs.length||i&&n!==ids[i-1]+1)||occupied(ids)||source.join(' ')!==row.source)continue;
+   // Some approved complete semantic groups were independently mounted as
+   // separate physical archive rows. Join only consecutive singleton owners
+   // whose exact targets spell an existing scoped whole target, including its
+   // original inter-member spaces. No search over unrelated source phrases.
+   const targets=acceptedBodyGroupTargetsForPage(edition,section.p),joined=[];
+   for(let start=0;start<archive.rows.length;start++){
+    const first=archive.rows[start];if(first.memberOrdinals.length!==1)continue;
+    let tight='',spaced='',prefixes=targets;const ids=[];
+    for(let k=start;k<archive.rows.length;k++){
+     const part=archive.rows[k],n=part.rowId;if(part.memberOrdinals.length!==1||part.memberOrdinals[0]!==n||ids.length&&n!==ids.at(-1)+1||part.source!==body.lines[n])break;
+     ids.push(n);tight+=part.translation;spaced+=(ids.length===1?'':' ')+part.translation;
+     prefixes=prefixes.filter(t=>t.startsWith(tight)||t.startsWith(spaced));if(!prefixes.length)break;
+     if(ids.length>1){const whole=ids.map(i=>body.lines[i]).join(' '),a=readAcceptedPageAssociation({edition,page:section.p,kind:'body-group',source:whole});
+      if(a&&(a.translation===tight||a.translation===spaced)&&prefixes.includes(a.translation))joined.push({rowId:ids[0],memberOrdinals:ids.slice(),source:whole,translation:a.translation});
+     }
+    }
+   }
+   const candidates=[...archive.rows,...joined];
+   for(const row of candidates){
+    const ids=row.memberOrdinals,source=ids?.map(n=>body.lines[n]);if(!Array.isArray(ids)||ids.length<2||row.rowId!==ids[0]||ids.some((n,i)=>!Number.isSafeInteger(n)||n<0||n>=refs.length||i&&n!==ids[i-1]+1)||occupied(ids)||candidates.some(other=>other!==row&&other.memberOrdinals.length>1&&other.memberOrdinals.some(n=>ids.includes(n)))||source.join(' ')!==row.source)continue;
     const whole=row.source,scope={edition,page:section.p,kind:'body-group'},accepted=readAcceptedPageAssociation({...scope,source:whole}),positive=readPositiveApprovedSense(whole,scope),target=row.translation,sourceSHA=sha(whole),targetSHA=sha(target),priorTargets=ids.map(n=>body.result[n]);
     if(!accepted||positive?.scope!=='exact-source-origin'||accepted.targetSHA!==targetSHA||positive.targetSHA!==targetSHA||accepted.translation!==target||positive.translation!==target||!check(whole,target)||projectRequiredTerminology(whole,target,terms)!==target||priorTargets.some(t=>typeof t!=='string')||!ids.some(n=>status.at(n))&&check(whole,priorTargets.join(' '))&&ids.every((n,i)=>check(source[i],priorTargets[i])))continue;
     const intent=captureReviewedReconstructedTermIntent(terms,whole),units=refs.slice(),lines=body.lines,termStamp=JSON.stringify([...terms]),conflict=()=>[...(terms.conflicts??[]),...(terms.userKeys??[])].some(k=>typeof k!=='string'||!k.trim()||whole.toLowerCase().includes(k.toLowerCase()));let active=true;

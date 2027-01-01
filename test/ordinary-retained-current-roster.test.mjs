@@ -22,3 +22,17 @@ test('actual independently verified archived whole readings are reusable only on
   assert.deepEqual(readOrdinaryReviewedRetainedGroupClaims({...args,doc:{...doc,fileDigest:'0'.repeat(64)}}),[]);
  }
 });
+test('exact separately mounted current archive members may spell the complete approved reading verbatim, never unrelated adjacent text',()=>{
+ const cases=[['asml-cornell-stepper-training',6,[5,6]],['foamtec-18',5,[14,15,16]],['uic-kla-p7',5,[6,7,8]],['yale-kla-p7',4,[16,17]],['rit-asml',6,[16,17]],['rit-asml',8,[10,11]]];
+ for(const [id,page,ids] of cases){
+  const p=packs.find(x=>x.id===id),a=readRetainedSearchablePage(p,page),lines=a.body.lines.slice(),body={lines,result:a.body.result.slice(),unresolved:lines.map(()=>false)},section={p:page,units:lines.map(orig=>({orig,text:orig}))},doc={fileDigest:p.rawSHA,sections:Array.from({length:p.pages},(_,i)=>i+1===page?section:{p:i+1})},terms=parseGlossary(glossarySeed),parts=ids.map(i=>a.rows.find(r=>r.rowId===i));
+  assert.ok(parts.every((r,i)=>r.memberOrdinals.join()===String(ids[i])&&r.source===lines[ids[i]]));
+  const scope={edition:p.rawSHA,page,kind:'body-group'},source=ids.map(i=>lines[i]).join(' '),approved=readAcceptedPageAssociation({...scope,source}),positive=readPositiveApprovedSense(source,scope);
+  assert.ok(['',' '].some(sep=>parts.map(r=>r.translation).join(sep)===approved.translation));assert.equal(positive.scope,'exact-source-origin');assert.equal(positive.targetSHA,approved.targetSHA);
+  for(const i of ids){body.result[i]=lines[i];body.unresolved[i]=true;}
+  let blocked=false;const args={doc,section,body,terms,current:()=>true,blockedGroup:u=>blocked&&u===section.units[ids[0]]},find=()=>readOrdinaryReviewedRetainedGroupClaims(args).find(g=>g.ordinals.join()===ids.join()),g=find();
+  assert.ok(g?.current(),id+':'+page);assert.equal(g.targetLines[0],approved.translation);assert.equal(g.automaticStore,false);assert.equal(g.paintAuthority,false);assert.equal(g.saveAuthority,false);assert.equal(g.requiredWholeReading,true);
+  assert.ok(!readOrdinaryReviewedRetainedGroupClaims({...args,installedGroups:[{ordinals:[ids.at(-1)]}]}).some(x=>x.ordinals.join()===ids.join()));blocked=true;assert.equal(g.current(),false);assert.equal(find(),undefined);blocked=false;
+  const part=section.units[ids.at(-1)];part.orig=part.text=lines[ids.at(-1)]='Foreign source';assert.equal(find(),undefined);
+ }
+});

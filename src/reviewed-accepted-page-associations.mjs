@@ -20,7 +20,7 @@ const pageKey=(e,p)=>e+':'+p;
 let compiled;
 function index(){
  if(compiled)return compiled;
- const pairs=new Map(),origins=new Map(),seeds=new Map(),pairIndices=new Map();
+ const pairs=new Map(),origins=new Map(),seeds=new Map(),pairIndices=new Map(),wholeByPage=new Map();
  if(pack.schema!=='accepted-page-associations-v1'||!hex(pack.ledgerSHA))throw Error('Invalid accepted association pack');
  for(const [index,p] of pack.pairs.entries()){
   const k=pairKey(p.sourceSHA,p.targetSHA);
@@ -31,6 +31,7 @@ function index(){
    const k=pageKey(o.edition,o.page)+':'+o.kind+':'+p.sourceSHA, list=origins.get(k)??[];
    if(list.some(x=>x.p===p))throw Error('Duplicate source origin');
    list.push({p,o});origins.set(k,list);
+   if(o.kind==='body-group'){const key=pageKey(o.edition,o.page),groups=wholeByPage.get(key)??[];groups.push({p,o});wholeByPage.set(key,groups);}
   }
  }
  for(const s of pack.seeds){
@@ -39,7 +40,7 @@ function index(){
   const list=seeds.get(k)??[];if(list.some(x=>x.unitSha===s.unitSha))throw Error('Ambiguous seed');
   list.push(s);seeds.set(k,list);
  }
- return compiled={pairs,origins,seeds,pairIndices};
+ return compiled={pairs,origins,seeds,pairIndices,wholeByPage};
 }
 function targetCurrent(p){return boundedSourceSHA256(p.translation)===p.targetSHA;}
 // Source-semantic revisions supersede the effective installed association,
@@ -69,6 +70,14 @@ export function readAcceptedPageAssociation({edition,page,kind,source}={}){
  const list=index().origins.get(pageKey(edition,page)+':'+kind+':'+s);
  if(list?.length!==1||!targetCurrent(list[0].p))return null;
  const {p:prior,o}=list[0],p=effectivePair(prior,o,source);if(!p)return null;return Object.freeze({sourceSHA:p.sourceSHA,targetSHA:p.targetSHA,translation:p.translation,evidenceSHA:p.semanticCorrection?.evidenceSHA??o.evidenceSHA,...(p.semanticCorrection?{semanticCorrection:true,priorTargetSHA:prior.targetSHA,priorEvidenceSHA:o.evidenceSHA}:{}),edition,page,kind,paintAuthority:false,saveAuthority:false,automaticStore:false});
+}
+// Page-scoped approved whole target candidates for exact retained native
+// owner-vector reconstruction. These are only candidate target prefixes;
+// callers still rebind the complete current source SHA and approved origin.
+export function acceptedBodyGroupTargetsForPage(edition,page){
+ try{if(!hex(edition)||!Number.isSafeInteger(page)||!positiveIndex())return [];
+ const ix=index();return Object.freeze((ix.wholeByPage.get(pageKey(edition,page))??[]).flatMap(({p,o})=>{const effective=effectivePair(p,o),n=ix.pairIndices.get(pairKey(p.sourceSHA,p.targetSHA));return effective&&eligible(n)&&targetCurrent(effective)&&(ix.origins.get(pageKey(edition,page)+':body-group:'+p.sourceSHA)?.length===1)?[effective.translation]:[];}));}
+ catch{return [];}
 }
 export function acceptedReviewedContextualSeedsForPage(edition,page){
  const i=index();return (i.seeds.get(pageKey(edition,page))??[]).flatMap(s=>{const p=i.pairs.get(pairKey(s.unitSha,s.targetSha));return targetCurrent(p)&&!semanticCorrections.has(pairKey(p.sourceSHA,p.targetSHA))?[Object.freeze({...s,translation:p.translation})]:[];});
