@@ -37,6 +37,25 @@ const union=qs=>[Math.min(...qs.map(q=>q[0])),Math.min(...qs.map(q=>q[1])),Math.
 const overlap=(a,b)=>a[0]<b[2]&&b[0]<a[2]&&a[1]<b[3]&&b[1]<a[3];
 const inside=(a,b)=>a[0]>=b[0]&&a[1]>=b[1]&&a[2]<=b[2]&&a[3]<=b[3];
 const box=b=>[b.x,b.y-b.h*.22,b.x+b.w,b.y+b.h*.88];
+// Resolve the exact same independently owned physical line for the source-only
+// cohort and its actual painter. A raised authored trademark belongs to its
+// real raw item, whether the paragraph has one line or several. This grants
+// no canvas, style, source omission, foreign owner or Save authority.
+export function resolveOrdinaryWholeShowLine({rows,scope,line,raw,indices,view}={}){
+ try{
+  const identity=compileNativeMicroUnitIdentity(line?.text);if(!identity||identity.unitCount>0||!valid(scope)||!valid(view)||!inside(scope,view))return null;
+  let refusal,detail,matched=matchBoundedNativeLineShows(rows,scope,line.text,{microIdentity:true,onRefusal:(a,b)=>{refusal=a;detail=b;}}),resolved=scope;
+  if(matched?.length===0&&refusal==='m7'&&detail==='n10'){
+   const moved=matchOwnedShiftedNativeLineShows(rows,scope,line,raw,indices)??matchOwnedMixedBaselineLineShows(rows,scope,line,raw,indices);
+   if(moved&&inside(moved.scope,view)){resolved=moved.scope;matched=moved.matches;}
+  }
+  const fi=matched?.length===0?matchOwnedNativeFiLigatureLineShows(rows,resolved,line,raw,indices):null;if(fi)matched=fi.matches;
+  if(matched?.length!==1)return null;
+  const shows=matched[0].map(n=>rows[n]),spelling=shows.map(r=>r.text).join('');
+  if(!shows.every(q=>q.eligible)||!identity.exact(fi?spelling.replace(/\uFB01/gu,'fi'):spelling))return null;
+  return {scope:resolved,matches:matched,shows,fi:!!fi};
+ }catch{return null;}
+}
 const own=(o,k)=>Object.getOwnPropertyDescriptor(o??{},k)?.value;
 const stableLine=(page,ordinal,tile,b,indices,raw)=>sha(JSON.stringify(['native-line-source-v1',page,ordinal,tile,JSON.stringify(['text','orig','x','y','w','h','noOverlay'].map(k=>own(b,k))),indices,indices.map(i=>['str','dir','transform','width','height','hasEOL'].map(k=>own(raw.items[i],k)))]));
 const font='"PingFang TC","Microsoft JhengHei","Noto Sans CJK TC",sans-serif';
@@ -170,10 +189,11 @@ function ordinaryCompatibleCohort(selected,shared,OPS,viewport,protectedBoxes){
    if(!genuine||proof?.sourceSHA!==owner.sourceSHA||proof.geometrySHA!==owner.owner.geometrySHA||!same(proof.indices,owner.owner.indices)||!same(genuine.boxes.map(box),owner.unit.boxes.map(box))||genuine.boxes.length!==owner.membership.lines.length)continue;
    const lines=[],ids=[],indices=[];let validOwner=true;
    for(const [i,b] of genuine.boxes.entries()){
-    const line=owner.membership.lines[i],scope=box(b),identity=compileNativeMicroUnitIdentity(b.text),matches=identity&&matchBoundedNativeLineShows(trace.out,scope,b.text,{microIdentity:true});
-    if(!identity||identity.unitCount>0||matches?.length!==1||stableLine(independent.p,owner.ordinal,i,b,line.indices,raw)!==line.stableLineSHA){validOwner=false;break;}
-    const shows=matches[0].map(n=>trace.out[n]);if(!ordinaryVisualSelectedModeZeroShowsDisjoint(trace,shows.map(q=>q.i))||shows.some(q=>!q.eligible)||!identity.exact(shows.map(r=>r.text).join(''))){validOwner=false;break;}
-    lines.push(scope);ids.push(...shows.map(r=>r.i));indices.push(...line.indices);
+    const line=owner.membership.lines[i];
+    if(stableLine(independent.p,owner.ordinal,i,b,line.indices,raw)!==line.stableLineSHA){validOwner=false;break;}
+    const match=resolveOrdinaryWholeShowLine({rows:trace.out,scope:box(b),line:b,raw:raw.items,indices:line.indices,view:view.viewBox});
+    if(!match||!ordinaryVisualSelectedModeZeroShowsDisjoint(trace,match.shows.map(q=>q.i))){validOwner=false;break;}
+    const {shows,scope}=match;lines.push(scope);ids.push(...shows.map(r=>r.i));indices.push(...line.indices);
    }
    if(!validOwner||!lines.length||ids.some((n,i)=>i&&n<=ids[i-1])||indices.some((n,i)=>i&&n<=indices[i-1])||!link.disjoint(lines))continue;
    const marks=proveAtomicSelectedUnderlineMarks({list,OPS,trace,selectedShows:ids,view:view.viewBox});if(!marks||marks.length)continue;
@@ -223,14 +243,12 @@ export async function renderOrdinaryDisjointOwnerPage({doc,section,rows,terms,so
    if(!genuine||proof?.sourceSHA!==owner.sourceSHA||proof.geometrySHA!==owner.owner.geometrySHA||!same(proof.indices,owner.owner.indices)||!same(genuine.boxes.map(box),owner.unit.boxes.map(box))||genuine.boxes.length!==owner.membership.lines.length)return hold('source-owner');
    const lineStart=flatLines.length;
    for(const [i,b] of genuine.boxes.entries()){
-    const line=owner.membership.lines[i];let scope=box(b);
+    const line=owner.membership.lines[i];
     if(stableLine(page,owner.ordinal,i,b,line.indices,raw)!==line.stableLineSHA)return hold('source-line');
-    const identity=compileNativeMicroUnitIdentity(b.text);let refusal,detail,matched=identity&&matchBoundedNativeLineShows(trace.out,scope,b.text,{microIdentity:true,onRefusal:(a,b)=>{refusal=a;detail=b;}});
-    if(matched?.length===0&&refusal==='m7'&&detail==='n10'){const m=(allowExactAuthoredLiteral===true&&rows.length>1&&owner.singleNativeLine===true?matchOwnedShiftedNativeLineShows(trace.out,scope,b,raw.items,line.indices):null)??matchOwnedMixedBaselineLineShows(trace.out,scope,b,raw.items,line.indices);if(m&&inside(m.scope,view.viewBox)){scope=m.scope;matched=m.matches;}}
-    const fi=matched?.length===0?matchOwnedNativeFiLigatureLineShows(trace.out,scope,b,raw.items,line.indices):null;if(fi)matched=fi.matches;
-    if(!matched||matched.length!==1||identity.unitCount>0)return hold('source-show');
-    const shows=matched[0].map(n=>trace.out[n]),ids=shows.map(q=>q.i),spelling=shows.map(r=>r.text).join('');
-    if(!ordinaryVisualSelectedModeZeroShowsDisjoint(trace,ids)||shows.some(q=>!q.eligible)||ids.some(n=>used.has(n))||!identity.exact(fi?spelling.replace(/\uFB01/gu,'fi'):spelling))return hold('source-show');
+    const match=resolveOrdinaryWholeShowLine({rows:trace.out,scope:box(b),line:b,raw:raw.items,indices:line.indices,view:view.viewBox});
+    if(!match)return hold('source-show');
+    const {scope,shows,fi}=match,ids=shows.map(q=>q.i);
+    if(!ordinaryVisualSelectedModeZeroShowsDisjoint(trace,ids)||ids.some(n=>used.has(n)))return hold('source-show');
     ids.forEach(n=>used.add(n));flatLines.push({scope,ids,shows,source:b.text,fi:!!fi,aliases:new Set(line.indices.map(n=>raw.items[n].fontName))});indices.push(...line.indices);showIndices.push(...ids);
    }
    selections.push({row,owner,first:lineStart,count:flatLines.length-lineStart});
