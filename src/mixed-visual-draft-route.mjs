@@ -13,9 +13,11 @@ export function mixedVisualDraftPages({pageCount,layout,overflow,known,cachedPag
   .filter(r=>Number.isSafeInteger(r.page)&&r.page>=1&&r.page<=pageCount&&han(r.translation)&&r.translation!==r.source).map(r=>r.page));
  return [...pending].filter(p=>!protectedSourcePages.includes(p)&&!native.has(p)&&(known===true||current.has(p))).sort((a,b)=>a-b);
 }
-export function mixedVisualDraftReport(native,frames,observed=null){
+export function mixedVisualDraftReport(native,frames,observed=null,sourceLinkRefusals=[]){
+ const held=new Set(sourceLinkRefusals.filter(r=>r?.reason==='source-link-placement-unconfirmed'&&r.originalSourceRetained===true&&Number.isSafeInteger(r.page)&&r.page>0).map(r=>r.page));frames=frames.filter(f=>!held.has(f.page));
  const pages=new Set(frames.map(f=>f.page)),layout=frames.flatMap(f=>f.layout??[]),shown=new Set(layout.filter(placed).map(key));
- const result={layout:[...(native.layout??[]).filter(r=>!pages.has(r.page)),...layout],overflow:[...(native.overflow??[]).filter(r=>!pages.has(r.page)),...frames.flatMap(f=>f.overflow??[]).filter(r=>!shown.has(key(r)))]};
+ const result={layout:[...(native.layout??[]).filter(r=>!pages.has(r.page)&&!held.has(r.page)),...layout],overflow:[...(native.overflow??[]).filter(r=>!pages.has(r.page)&&!held.has(r.page)),...frames.flatMap(f=>f.overflow??[]).filter(r=>!shown.has(key(r)))]};
+ if(held.size){result.heldOriginalPages=[...held].sort((a,b)=>a-b);for(const page of result.heldOriginalPages){const row={page,kind:'original-source-link-held',state:'source-link-placement-unconfirmed',source:'原始頁面',translation:'',reason:'原始連結與目前譯文的位置尚未核對，此頁保留原始 PDF 與全部原始連結，未視為翻譯完成。',saveVerified:false};result.layout.push(row);result.overflow.push(row);}}
  if(!observed)return result;
  // Also disclose silent source/target gaps that the native fallback did
  // not put in its own layout report. A visually placed but non-searchable
@@ -23,7 +25,7 @@ export function mixedVisualDraftReport(native,frames,observed=null){
  const existing=new Set(result.overflow.map(key)),byPage=new Map(frames.map(f=>[f.page,f]));
  const add=r=>{if(existing.has(key(r)))return;existing.add(key(r));result.layout.push(r);result.overflow.push(r);};
  for(const [i,expected] of observed.body.entries()){
-  const page=i+1,frame=byPage.get(page),text=norm(frame?frame.rows.map(r=>r.translation).join(' '):observed.nativeText[i]?.text),seen=new Map();
+  const page=i+1;if(held.has(page))continue;const frame=byPage.get(page),text=norm(frame?frame.rows.map(r=>r.translation).join(' '):observed.nativeText[i]?.text),seen=new Map();
   for(const row of expected){const target=norm(row.target);if(row.unresolved===true||!han(target)||target===norm(row.source))continue;
    const count=(seen.get(target)??0)+1;seen.set(target,count);if(hasOccurrences(text,target,count))continue;
    const actual=result.layout.some(r=>r.page===page&&placed(r)&&norm(r.source)===norm(row.source)&&norm(r.translation)===target);

@@ -36,10 +36,12 @@ function continuousTargetStroke(a,b,f,r){
  return false;
 }
 function rowForCode(frame,code,box){const hits=frame.rows.filter(r=>typeof r.source==='string'&&typeof r.translation==='string'&&r.source.includes(code)&&r.translation.includes(code)&&r.boxes.some(b=>overlap(b,box)));return hits.length===1?hits[0]:null;}
+const preparedLinks=new WeakMap();
+const sealLinkPlan=(out,sourcePage,frame,current)=>{const sealed=Object.freeze(out.map(x=>Object.freeze({...x,sourceRect:Object.freeze(x.sourceRect.slice()),targetRect:Object.freeze(x.targetRect.slice())})));preparedLinks.set(sealed,{sourcePage,frame,current});return sealed;};
 export function planVisualDraftSourceLinks({sourcePage,frame,current}={}){
  try{
   if(typeof current!=='function'||!current()||!sourcePage||!frame)return null;const annots=sourcePage.node.Annots();const moved=(frame.layout??[]).filter(r=>r.kind==='ordinary-linked-inline-product'&&r.state==='decoration-aligned'&&r.sourceLinkId!==undefined);
-  if(!annots)return moved.length?null:[];if(!(annots instanceof PDFArray))return null;if(!annots.size())return moved.length?null:[];
+  if(!annots)return moved.length?null:sealLinkPlan([],sourcePage,frame,current);if(!(annots instanceof PDFArray))return null;if(!annots.size())return moved.length?null:sealLinkPlan([],sourcePage,frame,current);
   const {x,y,width,height}=sourcePage.getMediaBox(),crop=sourcePage.getCropBox(),w=frame.canvasWidth,h=frame.canvasHeight;
   if(frame.rotation!==0||sourcePage.getRotation().angle!==0||x!==0||y!==0||crop.x!==0||crop.y!==0||crop.width!==width||crop.height!==height||width!==frame.width||height!==frame.height)return null;
   const bounds=[0,0,width,height],a=pixels(frame.originalPNG,w,h),b=pixels(frame.png,w,h);if(!a||!b||!current())return null;
@@ -52,12 +54,12 @@ export function planVisualDraftSourceLinks({sourcePage,frame,current}={}){
    }else{const info=pixelInfo(a,b,w,h,toPixel(old,frame));if(!info?.sourceInk||info.changed!==0)return null;}
    if(out.some(l=>overlap(l.targetRect,target)))return null;out.push({sourceId:id,sourceRect:old.slice(),targetRect:target.slice(),url,dict:d});
   }
-  if(moved.some(q=>!handled.has(q.sourceLinkId))||!current())return null;return out;
+  if(moved.some(q=>!handled.has(q.sourceLinkId))||!current())return null;return sealLinkPlan(out,sourcePage,frame,current);
  }catch{return null;}
 }
-export function copyVisualDraftSourceLinks({sourcePage,targetPage,frame,current}={}){
+export function copyVisualDraftSourceLinks({sourcePage,targetPage,frame,current,preparedPlan}={}){
  try{
-  const plan=planVisualDraftSourceLinks({sourcePage,frame,current});if(!plan)return null;if(!plan.length)return [];
+  const issued=preparedLinks.get(preparedPlan);const plan=preparedPlan===undefined?planVisualDraftSourceLinks({sourcePage,frame,current}):issued?.sourcePage===sourcePage&&issued.frame===frame&&issued.current()&&current()?preparedPlan:null;if(!plan)return null;if(!plan.length)return [];
   const copier=PDFObjectCopier.for(sourcePage.doc.context,targetPage.doc.context),context=targetPage.doc.context,refs=[];
   for(const item of plan){const d=context.obj({});for(const [k,v]of item.dict.entries()){
     const name=k.decodeText();if(name==='Rect'||name==='StructParent')continue; // visual page has no inherited tagged-structure tree

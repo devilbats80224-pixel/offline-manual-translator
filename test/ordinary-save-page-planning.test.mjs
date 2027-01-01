@@ -187,10 +187,10 @@ test('fresh completed two-page preview Save assembles exact current searchable f
  const code=app.slice(a,b).replaceAll("await import('./visual-draft-pdf.mjs')","await suppliedPdfComposer()");
  const stage={dataset:{page:'2',ready:'true',imagesReady:'true',updating:'false'}},control={dataset:{}},calls=[];
  const {PDFDocument}=await import('pdf-lib'),actualOriginal=await PDFDocument.create();actualOriginal.addPage([300,400]);actualOriginal.addPage([300,400]);const actualSourceBytes=await actualOriginal.save(),sourceSHA=createHash('sha256').update(actualSourceBytes).digest('hex'),targets=['耐酸手套 25片','清潔檢查'],row=page=>({page,hasStrictIntent:false,allCurrentTranslatedRowsCovered:false,sourceOnly:true,paintAuthority:false});
- let live=true;const doc={fileDigest:sourceSHA,originalBytes:()=>actualSourceBytes,sections:[{p:1},{p:2}],renderComparison:true,
+ let live=true,fileReads=0;const doc={fileDigest:sourceSHA,sections:[{p:1},{p:2}],renderComparison:true,
   async hasCurrentStrictNativeSaveRoute({audit}){calls.push(audit?'audit':'whole');return audit?{pages:[row(1),row(2)]}:false;},
   async export(){calls.push('native-render');throw Error('unexpected native reprocessing');}};
- const j={doc,sections:targets.map(t=>({lines:['English'],result:[t]})),imageSections:[{lines:[],result:[]},{lines:[],result:[]}],repairs:[]},states=new WeakMap();
+ const j={doc,file:{size:actualSourceBytes.length,arrayBuffer:async()=>{fileReads++;return actualSourceBytes.buffer.slice(actualSourceBytes.byteOffset,actualSourceBytes.byteOffset+actualSourceBytes.byteLength);}},sections:targets.map(t=>({lines:['English'],result:[t]})),imageSections:[{lines:[],result:[]},{lines:[],result:[]}],repairs:[]},states=new WeakMap();
  const frames=targets.map((translation,i)=>{const c=createCanvas(300,400),ctx=c.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,300,400);ctx.fillStyle='#c22222';ctx.fillRect(5,10,20,21);const png=new Uint8Array(c.toBuffer('image/png'));return {page:i+1,sourceSHA,sourceOnly:true,saveVerified:false,width:300,height:400,rotation:0,canvasWidth:300,canvasHeight:400,png,pngSHA:createHash('sha256').update(png).digest('hex'),originalPNG:png,originalPNGSHA:createHash('sha256').update(png).digest('hex'),rows:[{rowId:0,source:'English',translation,boxes:[[25,35,170,56]]}],current:()=>live};});
  const q={doc,generation:{current:()=>live},complete:new Set([1,2]),attempted:new Set([1,2]),frames:new Map(frames.map(f=>[f.page,f]))};states.set(j,q);
  const fail=()=>{throw Error('unexpected repeat preview operation');};
@@ -201,11 +201,15 @@ test('fresh completed two-page preview Save assembles exact current searchable f
   captureMountedGraphicVisualDraftForSave:fail,capturePdfVisualDraftFrameForSave:fail,captureBundledVisualDraftFrameForSave:fail,
   collectVisualDraftFramesInOrder,mixedVisualDraftReport,suppliedPdfComposer:async()=>({composeCurrentVisualDraftPdf})};
  const run=new Function(...Object.keys(deps),code+'return exportResult;')(...Object.values(deps));
- const out=await run(j,{doc},()=>live);assert.deepEqual(calls,['audit']);assert.equal(out.visualDraft,true);assert.equal(out.saveVerified,false);assert.equal(out.selectableRows,2);
+ const out=await run(j,{doc},()=>live);assert.deepEqual(calls,['audit']);assert.equal(fileReads,1,'actual PDF facade has no originalBytes method; read admitted original File once');assert.equal(out.visualDraft,true);assert.equal(out.saveVerified,false);assert.equal(out.selectableRows,2);
  const task=getDocument({data:new Uint8Array(await out.blob.arrayBuffer()),verbosity:VerbosityLevel.ERRORS}),reopened=await task.promise;
  try{assert.equal(reopened.numPages,2);for(const [i,target] of targets.entries()){const p=await reopened.getPage(i+1),text=(await p.getTextContent()).items.map(x=>x.str).join('');assert.equal(text,target);assert.doesNotMatch(text,/English/u);}}finally{await task.destroy();}
  // Partial, foreign or stale background work is not an all-complete shortcut.
  for(const invalidate of [()=>q.complete.delete(1),()=>q.frames.set(1,{...frames[0],sourceSHA:'b'.repeat(64)}),()=>q.frames.set(1,{...frames[0],partial:true})]){
   q.complete=new Set([1,2]);q.frames.set(1,frames[0]);invalidate();await assert.rejects(run(j,{doc},()=>live),/原位預覽無法安全匯出/);
  }
+});
+test('actual current PDF facade has no originalBytes method; exact admitted File supplies ordinary and strict visual composer source once',async()=>{
+ const app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8'),layout=await readFile(new URL('../src/layout.mjs',import.meta.url),'utf8'),a=app.indexOf('async function currentVisualOriginalSource('),b=app.indexOf('async function exportResult(',a);assert.ok(a>=0&&b>a);const read=new Function(app.slice(a,b)+'return currentVisualOriginalSource;')();assert.match(layout,/pdfPreviewSession\(\{[\s\S]*?originalBytes:\(\)=>documentBuffer\.slice\(0\)/u);assert.doesNotMatch(app.slice(b,app.indexOf('let sopWarmComparison',b)),/doc\.originalBytes\(/u);assert.match(app.slice(b,app.indexOf('let sopWarmComparison',b)),/currentVisualOriginalSource\(j,doc,live\)/u);
+ const bytes=new Uint8Array([3,1,4]),doc={fileDigest:'a'.repeat(64),sections:[{p:1}]};let reads=0,live=true;const file={arrayBuffer:async()=>{reads++;return bytes.buffer.slice(0);}},j={doc,file};assert.equal(doc.originalBytes,undefined);const result=await read(j,doc,()=>live);assert.deepEqual(result.bytes,bytes);assert.equal(reads,1);assert.equal(result.sha,doc.fileDigest);assert.equal(result.current(),true);const reused=await read(j,doc,()=>live,bytes);assert.equal(reused.bytes,bytes);assert.equal(reads,1);j.file={arrayBuffer:async()=>bytes.buffer};assert.equal(result.current(),false);j.file={arrayBuffer:async()=>{j.file=file;return bytes.buffer;}};assert.equal(await read(j,doc,()=>live),null);live=false;assert.equal(await read(j,doc,()=>live),null);
 });

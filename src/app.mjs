@@ -3434,6 +3434,16 @@ function visualDraftPageTiming(pageCount,publish,now=()=>performance.now()){
   publish(JSON.stringify(events));
  }catch{/* passive only */}};
 }
+// The PDF facade deliberately exposes no originalBytes() method. Read the
+// already admitted original File locally (or its already authenticated
+// exact native-base bytes), then bind its identity for the composer. No
+// retrieval, OCR, renderer repeat, or source authority is granted here.
+function visualDraftSourceLinkObserver(){let firstHeld=null;return detail=>{try{if(!firstHeld&&/(?:held|unconfirmed|exception)$/u.test(detail.stage))firstHeld=detail;$('save').dataset.visualDraftLinkStage=JSON.stringify({firstHeld,last:detail});}catch{}};}
+async function currentVisualOriginalSource(j,doc,current,reusedBytes=null){
+ try{const file=j?.file,sha=doc?.fileDigest,live=()=>current()===true&&j.doc===doc&&j.file===file&&doc.fileDigest===sha;if(!file||typeof file.arrayBuffer!=='function'||!/^[a-f0-9]{64}$/u.test(sha??'')||!live())return null;
+  const bytes=reusedBytes instanceof Uint8Array?reusedBytes:new Uint8Array(await file.arrayBuffer());if(!bytes.length||!live())return null;return {bytes,sha,current:live};
+ }catch{return null;}
+}
 async function exportResult(j,generation,writeCurrent=()=>generation?.current(),observe=()=>{},draftHandoff=null){
   if(!j.doc.renderComparison)return j.doc.export(j.imageSections);
   const reservation=reservePdfPreviewForSave(j,generation,writeCurrent);
@@ -3465,8 +3475,8 @@ async function exportResult(j,generation,writeCurrent=()=>generation?.current(),
       const frames=collected?.frames;
       if(live()&&frames?.length===doc.sections.length&&frames.every((f,i)=>currentFullSopVisualArchiveFrame(f,{job:j,page:i+1}))){
         const {composeCurrentVisualDraftPdf}=await import('./visual-draft-pdf.mjs');
-        const originalSource={bytes:new Uint8Array(doc.originalBytes()),sha:doc.fileDigest,current:live};
-        const draft=await composeCurrentVisualDraftPdf({frames,sourceSHA:doc.fileDigest,current:live,originalSource});
+        const originalSource=await currentVisualOriginalSource(j,doc,live),onStage=visualDraftSourceLinkObserver();if(!originalSource){observe('visual-draft-original-source-held');throw new StaleRenderGenerationError();}
+        const draft=await composeCurrentVisualDraftPdf({frames,sourceSHA:doc.fileDigest,current:live,originalSource,onStage});
         if(draft?.visualDraft===true&&draft.saveVerified===false&&live()&&frames.every(f=>f.current())){
           observe('visual-draft-current');
           return {blob:new Blob([draft.bytes],{type:'application/pdf'}),...mixedVisualDraftReport({layout:[],overflow:[]},frames),visualDraft:true,saveVerified:false,selectableRows:draft.selectableRows};
@@ -3594,13 +3604,14 @@ async function exportResult(j,generation,writeCurrent=()=>generation?.current(),
           if(!visualFrames.length)return {blob:new Blob([bytes],{type:'application/pdf'}),layout:[],overflow:[],saveVerified:false};
           nativeBase={bytes,sha,sourceSHA:doc.fileDigest,pageCount:doc.sections.length,current:()=>live()&&unchanged.every(f=>unchangedNativeVisualPage(j,f,live))};
         }
-        const originalSource={bytes:new Uint8Array(doc.originalBytes()),sha:doc.fileDigest,current:live};
-        const draft=await composeCurrentVisualDraftPdf({frames:visualFrames,sourceSHA:doc.fileDigest,current:live,originalSource,...(nativeBase?{nativeBase}:{})});
+        const originalSource=await currentVisualOriginalSource(j,doc,live,nativeBase?.bytes),onStage=visualDraftSourceLinkObserver();
+        if(!originalSource){observe('visual-draft-original-source-held');throw new StaleRenderGenerationError();}
+        const draft=await composeCurrentVisualDraftPdf({frames:visualFrames,sourceSHA:doc.fileDigest,current:live,originalSource,allowOriginalLinkFallback:true,onStage,...(nativeBase?{nativeBase}:{})});
         const finalizeStarted=performance.now(),ready=draft?.visualDraft===true&&draft.saveVerified===false&&current()&&reservation.current()&&frames.every(f=>f.current());
         try{$('save').dataset.visualDraftAssemblyTiming=JSON.stringify({collection:Math.round(composeStarted-assemblyStarted),historyWriteMs:Math.round(historyWriteMs),compose:Math.round(finalizeStarted-composeStarted),finalCheck:Math.round(performance.now()-finalizeStarted)});}catch{}
         if(ready){
           observe('visual-draft-current');
-          return {blob:new Blob([draft.bytes],{type:'application/pdf'}),...mixedVisualDraftReport({layout:[],overflow:[]},frames),visualDraft:true,saveVerified:false,selectableRows:draft.selectableRows};
+          return {blob:new Blob([draft.bytes],{type:'application/pdf'}),...mixedVisualDraftReport({layout:[],overflow:[]},frames,null,draft.sourceLinkRefusals),visualDraft:true,mixedVisualDraft:draft.mixedVisualDraft===true,saveVerified:false,selectableRows:draft.selectableRows};
         }
         observe('visual-draft-compose-held');
       }else observe('visual-draft-frame-held');
@@ -3696,12 +3707,13 @@ async function exportResult(j,generation,writeCurrent=()=>generation?.current(),
         if(!frames||required.some(page=>!frames.some(f=>f.page===page&&f.current()))||!mixedLive())throw Error('目前的原位預覽無法安全匯出；請重新開啟文件後再試。');
         const nativeBase={bytes,sha,sourceSHA:doc.fileDigest,pageCount:doc.sections.length,current:mixedLive};
         const {composeCurrentVisualDraftPdf}=await import('./visual-draft-pdf.mjs');
-        const originalSource={bytes:new Uint8Array(doc.originalBytes()),sha:doc.fileDigest,current:mixedLive};
-        const draft=await composeCurrentVisualDraftPdf({frames,sourceSHA:doc.fileDigest,current:mixedLive,nativeBase,originalSource});
+        const originalSource=await currentVisualOriginalSource(j,doc,mixedLive),onStage=visualDraftSourceLinkObserver();
+        if(!originalSource){observe('visual-draft-original-source-held');throw new StaleRenderGenerationError();}
+        const draft=await composeCurrentVisualDraftPdf({frames,sourceSHA:doc.fileDigest,current:mixedLive,nativeBase,originalSource,allowOriginalLinkFallback:true,onStage});
         if(draft?.visualDraft!==true||draft.saveVerified!==false||!mixedLive()||!frames.every(f=>f.current()))throw Error('目前的原位預覽無法安全匯出；請重新開啟文件後再試。');
         observe('visual-draft-current');
-        const report=mixedVisualDraftReport(result,frames,{body:expectedBody,nativeText:nativeObservation.pages});
-        try{$('save').dataset.visualDraftFrameReuse=JSON.stringify({reused:frames.filter(f=>f.reusedCurrentPreview===true).map(f=>f.page),fresh:frames.filter(f=>f.reusedCurrentPreview!==true).map(f=>f.page),workers:collected.workers,maxActive,independentOrdinary:[...independentOrdinary].sort((a,b)=>a-b),nativePages:draft.nativePages,visualPages:draft.visualPages});}catch{}
+        const report=mixedVisualDraftReport(result,frames,{body:expectedBody,nativeText:nativeObservation.pages},draft.sourceLinkRefusals);
+        try{$('save').dataset.visualDraftFrameReuse=JSON.stringify({reused:frames.filter(f=>f.reusedCurrentPreview===true).map(f=>f.page),fresh:frames.filter(f=>f.reusedCurrentPreview!==true).map(f=>f.page),workers:collected.workers,maxActive,independentOrdinary:[...independentOrdinary].sort((a,b)=>a-b),nativePages:draft.nativePages,visualPages:draft.visualPages,heldOriginalPages:draft.heldOriginalPages??[]});}catch{}
         return {blob:new Blob([draft.bytes],{type:'application/pdf'}),...report,visualDraft:true,mixedVisualDraft:draft.mixedVisualDraft===true,saveVerified:false,selectableRows:draft.selectableRows};
       }
     }
@@ -4603,10 +4615,10 @@ async function downloadEarlyCompletedVisualDraft(j){
    sourceSHA??=f.edition;if(f.edition!==sourceSHA)return false;
    frames.push({page,width:v[2]-v[0],height:v[3]-v[1],rotation:f.geometry.rotation,canvasWidth:f.width,canvasHeight:f.height,png:f.after,pngSHA:f.afterSHA,originalPNG:f.before,originalPNGSHA:f.beforeSHA,sourceSHA:f.edition,rows:f.rows,layout:f.layout,current:f.current});
   }
-  const {composeCurrentVisualDraftPdf}=await import('./visual-draft-pdf.mjs'),originalSource={bytes:new Uint8Array(await j.file.arrayBuffer()),sha:sourceSHA,current:live},draft=await composeCurrentVisualDraftPdf({frames,sourceSHA,current:live,originalSource});
+  const {composeCurrentVisualDraftPdf}=await import('./visual-draft-pdf.mjs'),file=j.file,originalSource={bytes:new Uint8Array(await file.arrayBuffer()),sha:sourceSHA,current:()=>live()&&j.file===file},draft=await composeCurrentVisualDraftPdf({frames,sourceSHA,current:live,originalSource,allowOriginalLinkFallback:true});
   if(draft?.visualDraft!==true||draft.saveVerified!==false||!live())return false;
-  save(new Blob([draft.bytes],{type:'application/pdf'}),translatedName(j.file,'_繁中_原位視覺草稿.pdf'));
-  status('已匯出同一原稿已完成的原位視覺草稿；有位置證據的文字可搜尋，頁面為影像、非原生可編輯 PDF。維修仍須核對核准原文。');return true;
+  const held=draft.heldOriginalPages??[];save(new Blob([draft.bytes],{type:'application/pdf'}),translatedName(j.file,held.length?'_繁中_原頁待核對草稿.pdf':'_繁中_原位視覺草稿.pdf'));
+  status(held.length?'已匯出部分原位草稿；第 '+held.join('、')+' 頁因原始連結位置未核對，保留原始 PDF 與全部原始連結，這些頁面尚未翻譯完成。':'已匯出同一原稿已完成的原位視覺草稿；有位置證據的文字可搜尋，頁面為影像、非原生可編輯 PDF。維修仍須核對核准原文。');return true;
  }catch{return false;}finally{earlyVisualExportBusy=false;if(!independent)loading=false;setButtons();}
 }
 // Only an incomplete archive needs live source hydration. The already
@@ -8004,7 +8016,7 @@ $('save').onclick=async()=>{
     if(stage==='native-export-fallback-composition-held'){
       if($('save')===control&&!control.dataset.exportComposition)control.dataset.exportComposition=JSON.stringify(detail);
     }else control.dataset.exportStage=stage;
-  }catch{}};delete control.dataset.exportFailure;delete control.dataset.visualDraftFrameReuse;delete control.dataset.visualDraftPageTiming;delete control.dataset.visualDraftAssemblyTiming;delete control.dataset.mixedDraftPlan;delete control.dataset.ordinaryNativePagePlan;delete control.dataset.visualPageHistory;
+  }catch{}};delete control.dataset.exportFailure;delete control.dataset.visualDraftLinkStage;delete control.dataset.visualDraftFrameReuse;delete control.dataset.visualDraftPageTiming;delete control.dataset.visualDraftAssemblyTiming;delete control.dataset.mixedDraftPlan;delete control.dataset.ordinaryNativePagePlan;delete control.dataset.visualPageHistory;
   const intent=await reserveDocumentExport(observe);if(!intent)return;
   delete control.dataset.exportComposition;
   const {job:j,epoch:saveSelectionEpoch,generation,context:coverageContext}=intent;
@@ -8055,7 +8067,7 @@ $('save').onclick=async()=>{
     const gaps=untranslatedParagraphs(j.sections).filter(x=>!retainedRows.has(x.section+':'+x.unit)&&!currentOrdinaryReadings.has(x.section+':'+x.unit));
     const coverage=uploadCoverage(j.doc,j.sections,j.imageSections,{maintenance:documentMaintenanceFor(j.doc),revision:coverageRevision(j),reviewedBitmapReading:typeof readBundledFigureReadingDisposition==='function'&&!fullSopOffline?(page,inventory)=>(typeof readReviewedZeroRasterVectorDisposition==='function'?readReviewedZeroRasterVectorDisposition(j.doc,page,{bytes:j.file.size,inventory}):null)??readRetrospectiveReviewedPhotoDisposition(j.doc,page,{bytes:j.file.size,inventory})??readBundledFigureReadingDisposition(j.doc,page,{bytes:j.file.size,inventory}):undefined});
     const sourceScreenPending=coverage.body-(coverage.counts['reading-screen-clear']??0)-(coverage.counts['exact-printed-literal']??0),graphicReadingPending=Math.max(0,coverage.graphicSourceUnknown-(coverage.graphicReadingReviewedPages?.length??0));
-    const suffix=out.mixedVisualDraft===true?'_繁中_原位混合草稿':out.visualDraft===true?'_繁中_原位視覺草稿':j.overflow.length?draftSuffix(j.sections,j.overflow.length):(imageNotice||graphicReadingPending)?'_繁中_圖中文字待校對':(gaps.length||sourceScreenPending)?'_繁中_有待補譯':j.protected&&!j.incomplete?'_繁中_保留操作原文':draftSuffix(j.sections,0);
+    const suffix=out.heldOriginalPages?.length?'_繁中_原頁待核對草稿':out.mixedVisualDraft===true?'_繁中_原位混合草稿':out.visualDraft===true?'_繁中_原位視覺草稿':j.overflow.length?draftSuffix(j.sections,j.overflow.length):(imageNotice||graphicReadingPending)?'_繁中_圖中文字待校對':(gaps.length||sourceScreenPending)?'_繁中_有待補譯':j.protected&&!j.incomplete?'_繁中_保留操作原文':draftSuffix(j.sections,0);
     // The visible layout report belongs to this download, not to the later IndexedDB commit.
     if(syntheticPublic&&(!await syntheticOutputCurrent(j,'save')||current!==j))throw Error('Synthetic source held');
     requireDocumentExportIntent(intent);
@@ -8074,6 +8086,7 @@ $('save').onclick=async()=>{
     if(retained.members)status($('status').textContent+' 已載入 '+retained.groups+' 組既有完整閱讀資料（'+retained.readingNeedsReview+' 個來源成員待校對），原位另驗，不列為未翻譯。');
     if(imageNotice)status($('status').textContent+' '+imageNotice);
     if(graphicReadingPending||sourceScreenPending)status($('status').textContent+' 來源／譯文檢查尚有 '+sourceScreenPending+' 段及 '+graphicReadingPending+' 頁圖像範圍待核對。');
+    if(out.heldOriginalPages?.length)status($('status').textContent+' 第 '+out.heldOriginalPages.join('、')+' 頁因原始連結位置未核對，保留原始 PDF 與全部原始連結，這些頁面尚未翻譯完成。');
     if(!intent.independent)await saveHistory(j,post);post('history-returned');
   }catch(e){try{control.dataset.exportFailure=e instanceof StaleRenderGenerationError?'stale':'exception';}catch{}status('匯出失敗：'+e.message,true);}
   finally{if(intent.independent){if(independentBatchExport===intent)independentBatchExport=null;}else loading=false;post('redraw-entered');redraw(post);post('redraw-returned');post('late-retry-entered');void retrySettledEvidence();post('late-retry-dispatched');}
