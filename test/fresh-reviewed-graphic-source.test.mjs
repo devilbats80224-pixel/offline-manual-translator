@@ -247,3 +247,19 @@ test('fresh existing opaque graphic notes bind independently decoded exact sourc
  live=false;assert.equal(await verifyFreshSourceNoteDecodedOwner(args),null);c.width=c.height=0;
  const uic=fixture('uic-kla-p7',6),r=fresh.readFreshReviewedGraphicSource(uic.req),notes=fresh.readFreshReviewedGraphicNotes(r.section,{doc:uic.doc,page:6});assert.ok(notes.current());assert.equal(notes.groups.length,4);assert.deepEqual(notes.groups.flatMap(g=>g.rows.map(r=>r.source)),['UIC Nanotechnology UNIVERSITY OF ILLINOIS AT CHICAGO Core Facility COLLEGE OF ENGINEERING','CALC','STATS','File']);assert.ok(notes.groups.every(g=>g.decodedOpaque===true&&g.rgbaSHA===g.assetSHA&&g.originalRGBSHA.length===64));uic.stop();assert.equal(notes.current(),false);
 });
+
+test('actual UIC independent controls stay in their own quoted native action band rather than the next numbered instruction',async()=>{
+ const {readAdjacentSourceControlActionBand,planMeasuredReviewedSourceNotes}=await import('../src/ordinary-adjacent-wordmark-visual.mjs'),{createCanvas}=await import('@napi-rs/canvas'),x=fixture('uic-kla-p7',6),r=fresh.readFreshReviewedGraphicSource(x.req),notes=fresh.readFreshReviewedGraphicNotes(r.section,{doc:x.doc,page:6});
+ const controls=notes.groups.filter(g=>['CALC','STATS','File'].includes(g.rows[0].source));assert.equal(controls.length,3);
+ for(const [i,g]of controls.entries()){const a=readAdjacentSourceControlActionBand({doc:x.doc,page:6,group:g,current:notes.current});assert.ok(a?.current());assert.equal(a.ordinal,[0,2,3][i]);assert.ok(a.band[1]<=g.anchor[1]&&g.anchor[3]<=a.band[3]);}
+ const wordmark=notes.groups.find(g=>g.rows[0].source.startsWith('UIC Nanotechnology'));assert.equal(readAdjacentSourceControlActionBand({doc:x.doc,page:6,group:wordmark,current:notes.current}),null);
+ const group=controls[1],action=readAdjacentSourceControlActionBand({doc:x.doc,page:6,group,current:notes.current});
+ // Actual 1ccc published STATS target fell below its own source control
+ // into the next File→Save action. Source geometry, not a pixel threshold.
+ const old=[310.2,601.26,337.92,614.46];assert.ok(old[1]<action.band[1]);assert.equal(action.band[1],611.5);assert.equal(action.nextOrdinal,3);
+ const c=createCanvas(1,1),g=c.getContext('2d'),measure=(text,size)=>{g.font='bold '+size+'px sans-serif';return g.measureText(text);};
+ const occupied=[group.anchor,[90.024,645.58,446.92544,656.62],[90.024,600.46,299.38472,611.5]],plan=planMeasuredReviewedSourceNotes({proof:{anchor:group.anchor,rows:group.rows,actionBand:action.band,current:action.current},occupied,pageBounds:[0,0,612,792],measure,authoredSize:11.04});
+ assert.ok(plan);assert.ok(plan.box[1]>=action.band[1]&&plan.box[3]<=action.band[3]);assert.ok(plan.box[2]<=group.anchor[0]||plan.box[0]>=group.anchor[2]);assert.ok(plan.box[1]<group.anchor[3]&&plan.box[3]>group.anchor[1]);
+ assert.equal(planMeasuredReviewedSourceNotes({proof:{anchor:group.anchor,rows:group.rows,actionBand:action.band,current:action.current},occupied:[action.band],pageBounds:[0,0,612,792],measure,authoredSize:11.04}),null);
+ const u=x.doc.sections[5].units[2],oldOrig=u.orig;u.orig=u.orig.replace('Stats','Another control');assert.equal(action.current(),false);assert.equal(readAdjacentSourceControlActionBand({doc:x.doc,page:6,group,current:notes.current}),null);u.orig=oldOrig;assert.equal(action.current(),false);c.width=c.height=0;
+});

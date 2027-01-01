@@ -48,22 +48,60 @@ export function prepareOrdinaryAdjacentProductVisual(args){return prepareOrdinar
 // like an adjacent wordmark. The actual immutable PDF and referenced image
 // are independently verified; there is no target-coordinate/pixel reuse.
 const sourceDigests=new WeakMap();
+// A printed control and the actual immediately preceding numbered native
+// instruction can independently establish a local action band. Quoted
+// source text must agree exactly (case alone is immaterial for UI labels),
+// and the control must be geometrically inside that instruction column.
+// The next authored action, not a numeric distance, bounds the destination.
+export function readAdjacentSourceControlActionBand({doc,page,group,current}={}){
+ try{
+  if(!current?.()||group?.rows?.length!==1||!valid(group.anchor))return null;
+  const sections=doc?.sections,section=sections?.[page-1],units=section?.units,view=section?.view?.viewBox;
+  if(!Array.isArray(units)||!valid(view))return null;
+  const canon=s=>s.normalize('NFKC').trim().toLocaleLowerCase('en-US'),label=canon(group.rows[0].source),[l,b,r,t]=group.anchor;
+  const shape=()=>units.flatMap((u,i)=>{
+   if(typeof u?.orig!=='string'||!/^\s*\d+\.\s/u.test(u.orig)||!Array.isArray(u.boxes)||!u.boxes.length)return [];
+   const rects=u.boxes.map(v=>[v.x,v.y,v.x+v.w,v.y+v.h]);if(!rects.every(valid))return [];
+   return [{i,orig:u.orig,rect:box(rects.flatMap(q=>[[q[0],q[1]],[q[2],q[3]]]))}];
+  }),rows=shape(),above=rows.filter(v=>v.rect[1]>=t&&v.rect[0]<(l+r)/2&&(l+r)/2<v.rect[2]).sort((a,b)=>a.rect[1]-b.rect[1]);
+  const action=above[0];if(!action||above[1]?.rect[1]===action.rect[1]||![...action.orig.matchAll(/[“"]([^”"]+)[”"]/gu)].some(m=>canon(m[1])===label))return null;
+  const next=rows.filter(v=>v.rect[3]<=b&&v.rect[0]<action.rect[2]&&action.rect[0]<v.rect[2]).sort((a,b)=>b.rect[3]-a.rect[3])[0];
+  const band=[Math.max(view[0],Math.min(action.rect[0],l)),Math.max(view[1],next?.rect[3]??view[1]),Math.min(view[2],Math.max(action.rect[2],r)),Math.min(view[3],action.rect[1])];
+  if(!valid(band)||l<band[0]||b<band[1]||r>band[2]||t>band[3])return null;
+  const stamp=JSON.stringify(rows);let live=true;const exact=()=>{try{return live=live&&current()===true&&doc.sections===sections&&sections[page-1]===section&&section.units===units&&JSON.stringify(shape())===stamp;}catch{return live=false;}};
+  return exact()?Object.freeze({band:Object.freeze(band),ordinal:action.i,nextOrdinal:next?.i??null,current:exact}):null;
+ }catch{return null;}
+}
+
 export function planMeasuredReviewedSourceNotes({proof,occupied,pageBounds,measure,authoredSize=null}={}){
  try{
   if(!proof?.current()||!valid(proof.anchor)||!valid(pageBounds)||!Array.isArray(occupied)||!occupied.every(valid)||!proof.rows?.length)return null;
-  const [l,b,r,t]=proof.anchor,[L,B,R,T]=pageBounds,gap=3,overlap=(a,b)=>a[0]<b[2]&&b[0]<a[2]&&a[1]<b[3]&&b[1]<a[3],rowCount=proof.rows.length;
+  const action=valid(proof.actionBand)?proof.actionBand:null,limits=action?[Math.max(pageBounds[0],action[0]),Math.max(pageBounds[1],action[1]),Math.min(pageBounds[2],action[2]),Math.min(pageBounds[3],action[3])]:pageBounds;
+  if(!valid(limits))return null;
+  const [l,b,r,t]=proof.anchor,[L,B,R,T]=limits,gap=3,overlap=(a,b)=>a[0]<b[2]&&b[0]<a[2]&&a[1]<b[3]&&b[1]<a[3],rowCount=proof.rows.length;
   const xBand=occupied.filter(q=>q[0]<r&&l<q[2]),yBand=occupied.filter(q=>q[1]<t&&b<q[3]);
   const rectangles=[
-   [l,Math.max(B+gap,...xBand.filter(q=>q[3]<=b).map(q=>q[3]+gap)),r,b-gap],
-   [l,t+gap,r,Math.min(T-gap,...xBand.filter(q=>q[1]>=t).map(q=>q[1]-gap))],
-   [Math.max(L+gap,...yBand.filter(q=>q[2]<=l).map(q=>q[2]+gap)),b,l-gap,t],
-   [r+gap,b,Math.min(R-gap,...yBand.filter(q=>q[0]>=r).map(q=>q[0]-gap)),t]
+   {side:0,q:[l,Math.max(B+gap,...xBand.filter(q=>q[3]<=b).map(q=>q[3]+gap)),r,b-gap]},
+   {side:1,q:[l,t+gap,r,Math.min(T-gap,...xBand.filter(q=>q[1]>=t).map(q=>q[1]-gap))]},
+   {side:2,q:[Math.max(L+gap,...yBand.filter(q=>q[2]<=l).map(q=>q[2]+gap)),b,l-gap,t]},
+   {side:3,q:[r+gap,b,Math.min(R-gap,...yBand.filter(q=>q[0]>=r).map(q=>q[0]-gap)),t]}
   ];
+  if(action){
+   // Work with the actual occupied edges, not one large rectangle that
+   // may be invalid because an unrelated row just touches its outer end.
+   // A horizontally adjacent clear sub-band stays aligned with the control.
+   const edges=Array.from(new Set([b,t,...yBand.flatMap(q=>[Math.max(b,q[1]),Math.min(t,q[3])]).filter(v=>v>b&&v<t)])).sort((a,b)=>a-b);
+   for(let i=0;i<edges.length-1;i++)for(let j=i+1;j<edges.length;j++){
+    const lo=edges[i],hi=edges[j],band=occupied.filter(q=>q[1]<hi&&lo<q[3]);
+    const left=band.filter(q=>q[0]<l-gap&&q[2]>L).reduce((a,q)=>Math.max(a,q[2]+gap),L+gap),right=band.filter(q=>q[2]>r+gap&&q[0]<R).reduce((a,q)=>Math.min(a,q[0]-gap),R-gap);
+    rectangles.push({side:2,q:[left,lo,l-gap,hi]},{side:3,q:[r+gap,lo,right,hi]});
+   }
+  }
   const context=valid(proof.contextAnchor)?proof.contextAnchor:proof.anchor,styled=Number.isFinite(authoredSize)&&authoredSize>0||Number.isFinite(proof.sourceCaptionSize)&&proof.sourceCaptionSize>0;
   const preferred=Number.isFinite(authoredSize)&&authoredSize>0?authoredSize:proof.sourceCaptionSize;
   const center=[(context[0]+context[2])/2,(context[1]+context[3])/2],distance=q=>Math.hypot((q[0]+q[2])/2-center[0],(q[1]+q[3])/2-center[1]);
   let best=null;
-  for(const [side,q] of rectangles.entries()){
+  for(const {side,q} of rectangles){
    if(!valid(q)||q[0]<L||q[1]<B||q[2]>R||q[3]>T||occupied.some(o=>overlap(o,q)))continue;
    const width=q[2]-q[0]-2*gap,height=q[3]-q[1];if(width<=0||height<=2)continue;
    const tokenise=text=>text.match(/[^\s\p{Script=Han}]+|\p{Script=Han}|\s+/gu)??[];
@@ -79,7 +117,7 @@ export function planMeasuredReviewedSourceNotes({proof,occupied,pageBounds,measu
    const upper=Math.min(height/rowCount,...unit.map(m=>width/m.width));
    const start=styled?Math.min(upper,preferred):upper;
    for(let size=start;size>0;size*=.875){
-    if(best&&size<best.size)break;
+    if(best&&size<best.size&&(!action||best.sideRank===(side>=2?1:0)))break;
     const lines=[];let invalid=false;
     for(const [i,row] of proof.rows.entries()){
      let line='';
@@ -104,7 +142,8 @@ export function planMeasuredReviewedSourceNotes({proof,occupied,pageBounds,measu
       const y=side===0?q[3]-h:side===1?q[1]:Math.max(q[1],Math.min(q[3]-h,center[1]-h/2));
       fitted=[x,y,x+w,y+h];
      }
-     if(!best||size>best.size||size===best.size&&(lines.length<best.lines.length||lines.length===best.lines.length&&distance(fitted)<distance(best.box)))best={box:fitted,size,rows:proof.rows,lines};
+     const sideRank=action&&side>=2?1:0;
+     if(!best||sideRank>best.sideRank||sideRank===best.sideRank&&(size>best.size||size===best.size&&(lines.length<best.lines.length||lines.length===best.lines.length&&distance(fitted)<distance(best.box))))best={box:fitted,size,rows:proof.rows,lines,sideRank};
      break;
     }
     if(size*.875===size)break;
@@ -147,7 +186,8 @@ export function prepareOrdinaryFreshSourceNotesVisual(args={}){
    const contextual=crops.length===group.rows.length&&crops.length>0&&crops.every(q=>valid(q)&&q[0]>=0&&q[1]>=0&&q[2]<=group.width&&q[3]<=group.height)&&Array.isArray(p.matrix)&&p.matrix.length===6&&p.matrix.every(Number.isFinite);
    let contextAnchor=null,sourceCaptionSize=null;
    if(contextual){const [a,b,c,d,e,f]=p.matrix,points=q=>[[q[0],q[1]],[q[0],q[3]],[q[2],q[1]],[q[2],q[3]]].map(([x,y])=>[e+a*x/group.width+c*(1-y/group.height),f+b*x/group.width+d*(1-y/group.height)]);contextAnchor=box(crops.flatMap(points));sourceCaptionSize=Math.max(...crops.map((q,i)=>(box(points(q))[3]-box(points(q))[1])/group.rows[i].source.split(/\s+\/\s+/u).length));}
-   return Object.freeze({anchor:raw.anchor,rows:group.rows,...(valid(contextAnchor)?{contextAnchor:Object.freeze(contextAnchor),sourceCaptionSize}:{}),current:exact,sourceOnly:true,paintAuthority:false,saveAuthority:false});
+   const action=readAdjacentSourceControlActionBand({doc:args.doc,page:input.page,group,current:exact});
+   return Object.freeze({anchor:raw.anchor,rows:group.rows,...(valid(contextAnchor)?{contextAnchor:Object.freeze(contextAnchor),sourceCaptionSize}:{}),...(action?{actionBand:action.band}:{}),current:()=>exact()&&(!action||action.current()),sourceOnly:true,paintAuthority:false,saveAuthority:false});
   }catch{return null;}
  }});
 }
@@ -169,7 +209,7 @@ async function prepareOrdinaryAdjacentArtworkVisual({source,page,list,OPS,viewpo
   const rawBoxes=raw.items.filter(x=>x.str?.trim()).map(x=>ordinaryAdjacentProtectedTextRect(x,viewport,raw.styles));
   if(!rawBoxes.every(valid)||annotations.some(a=>!valid(a.rect))||bodyPlacements.some(r=>!Array.isArray(r.boxes)||!r.boxes.every(valid)))return hold('source-geometry');note('source-geometry-current');
   const occupied=[...rasters.map(q=>project(q,viewport)),...rawBoxes,...annotations.map(a=>project(a.rect,viewport)),...bodyPlacements.flatMap(r=>r.boxes)].map(display);
-  const displayProof={anchor:display(project(proof.anchor,viewport)),rows:proof.rows,current:proof.current,...(valid(proof.contextAnchor)?{contextAnchor:display(project(proof.contextAnchor,viewport)),sourceCaptionSize:proof.sourceCaptionSize}: {})};
+  const displayProof={anchor:display(project(proof.anchor,viewport)),rows:proof.rows,current:proof.current,...(valid(proof.contextAnchor)?{contextAnchor:display(project(proof.contextAnchor,viewport)),sourceCaptionSize:proof.sourceCaptionSize}: {}),...(valid(proof.actionBand)?{actionBand:display(project(proof.actionBand,viewport))}:{})};
   // Derive ordinary annotation typography from the actual source native
   // text, not from its position, available margin size or a numeric cap.
   const sourceSizes=raw.items.filter(x=>x.str?.trim()&&x.transform?.length===6).map(x=>Math.hypot(x.transform[2],x.transform[3])).filter(x=>Number.isFinite(x)&&x>0).sort((a,b)=>a-b);
