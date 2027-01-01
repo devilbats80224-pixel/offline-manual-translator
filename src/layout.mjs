@@ -1,9 +1,10 @@
+import {readFreshReviewedGraphicNotes} from './fresh-reviewed-graphic-source.mjs';
 import {geometryFitSizes} from './geometry-fit-sizes.mjs';
 import {prepareClosedWhiteCaption,closedCaptionFragmentParts} from './ordinary-closed-caption.mjs';
 import {preserveUntranslatedSourceTiles} from './ordinary-source-literal-retention.mjs';
 import {hasReviewedVisiblePhotoCaption,prepareReviewedVisiblePhotoCaption} from './reviewed-visible-photo-caption.mjs';
 import {hasOrdinaryDirectFlatLabels,prepareOrdinaryDirectFlatLabels} from './ordinary-direct-flat-label-visual.mjs';
-import {prepareOrdinaryAdjacentWordmarkVisual,prepareOrdinaryAdjacentProductVisual,isOrdinaryAdjacentArtworkStage} from './ordinary-adjacent-wordmark-visual.mjs';
+import {prepareOrdinaryAdjacentWordmarkVisual,prepareOrdinaryAdjacentProductVisual,prepareOrdinaryFreshSourceNotesVisual,isOrdinaryAdjacentArtworkStage} from './ordinary-adjacent-wordmark-visual.mjs';
 import {adjacentProductLabelDimensions} from './reviewed-adjacent-product-label.mjs';
 import {deferOrdinaryOptionalNativeFallback} from './ordinary-native-fallback-policy.mjs';
 import {prepareOrdinaryExactRecoveredVisual} from './ordinary-exact-recovered-visual.mjs';
@@ -2687,7 +2688,18 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
             nativeRegion.protectedPaint.push(q);committedCaptions.push(box);for(const row of wordmark.rows)layout.push({page:s.p,state:'image-caption',kind:'reviewed-adjacent-wordmark',source:row.source,translation:row.translation,box,previewOnly:true,saveVerified:false});
           }else if(wordmark)adaptiveNote('adjacent-wordmark-commit-held');
         }
-        if(direct&&!explicitSave&&artworkControl.nativeOrdinaryVisualDraftOverlay===true&&originalPage.rotate===0&&sourcePlaneInputCurrent()&&(geometry?.uprightNamed??namedUprightRasterPlacements(opList,pdfjs.OPS)).some(x=>notes&&adjacentProductLabelDimensions(x.width,x.height,notes))){
+        const freshNotes=direct&&!explicitSave&&artworkControl.nativeOrdinaryVisualDraftOverlay===true&&originalPage.rotate===0&&sourcePlaneInputCurrent()?readFreshReviewedGraphicNotes(notes,{doc:sourceOwnerDocument,page:s.p}):null;
+        if(freshNotes?.groups.length){
+          for(const group of freshNotes.groups){
+            const current=()=>pendingCurrent()&&!artwork.stopped()&&sourcePlaneInputCurrent()&&freshNotes.current();
+            if(!current())break;
+            const product=await prepareOrdinaryFreshSourceNotesVisual({doc:sourceOwnerDocument,operatorIndex:group.operatorIndex,reading:notes,source:documentBuffer,page:originalPage,list:opList,OPS:pdfjs.OPS,viewport:canvasViewport,raw:await readOriginalRaw(),bodyPlacements:[...nativeRegion.placements,...nativeRegion.protectedPaint.map(b=>({boxes:[b]}))],before:directCanvases[0],host:target,createCanvas:(w,h)=>Object.assign(document.createElement('canvas'),{width:w,height:h}),current,annotations:await readOriginalAnnotations(),onStage:adaptiveNote});
+            if(product?.current()&&product.commit()&&product.current()){
+              adaptiveNote('adjacent-product-committed');const q=product.box,p1=canvasViewport.convertToPdfPoint(q[0],q[3]),p2=canvasViewport.convertToPdfPoint(q[2],q[1]),box=[p1[0],p1[1],p2[0],p2[1]];
+              nativeRegion.protectedPaint.push(q);committedCaptions.push(box);for(const row of product.rows)layout.push({page:s.p,state:'image-caption',kind:'reviewed-adjacent-product-label',source:row.source,translation:row.translation,box,previewOnly:true,saveVerified:false});adaptivePreviewGuards.push(product.current);
+            }else adaptiveNote('adjacent-product-commit-held');
+          }
+        }else if(direct&&!explicitSave&&artworkControl.nativeOrdinaryVisualDraftOverlay===true&&originalPage.rotate===0&&sourcePlaneInputCurrent()&&(geometry?.uprightNamed??namedUprightRasterPlacements(opList,pdfjs.OPS)).some(x=>notes&&adjacentProductLabelDimensions(x.width,x.height,notes))){
           const current=()=>pendingCurrent()&&!artwork.stopped()&&sourcePlaneInputCurrent();
           const product=await prepareOrdinaryAdjacentProductVisual({reading:notes,source:documentBuffer,page:originalPage,list:opList,OPS:pdfjs.OPS,viewport:canvasViewport,raw:await readOriginalRaw(),bodyPlacements:[...nativeRegion.placements,...nativeRegion.protectedPaint.map(b=>({boxes:[b]}))],before:directCanvases[0],host:target,createCanvas:(w,h)=>Object.assign(document.createElement('canvas'),{width:w,height:h}),current,annotations:await readOriginalAnnotations(),onStage:adaptiveNote});
           const completeCurrentReading=product?.rows.every(row=>notes?.lines?.filter(s=>s===row.source).length===1&&notes.result[notes.lines.indexOf(row.source)]===row.translation&&notes.unresolved?.[notes.lines.indexOf(row.source)]===false);

@@ -2,7 +2,8 @@
 // independently of display orientation; a caption never replaces its pixels.
 import {rasterBounds,namedOrthogonalRasterPlacements} from './pdf-image-bounds.mjs';
 import {rotatedOrdinaryRawDisplayRect} from './ordinary-rotated-preview-source.mjs';
-import {adjacentWordmarkDimensions,bindAdjacentWordmarkArtwork,planAdjacentWordmarkCaption,planAdjacentWordmarkWrappedCaption} from './reviewed-adjacent-wordmark.mjs';
+import {adjacentWordmarkDimensions,bindAdjacentWordmarkArtwork,planAdjacentWordmarkCaption,planAdjacentWordmarkWrappedCaption,readAdjacentRawImageIdentity} from './reviewed-adjacent-wordmark.mjs';
+import {readFreshReviewedGraphicNotes} from './fresh-reviewed-graphic-source.mjs';
 import {adjacentProductLabelDimensions,bindAdjacentProductLabelArtwork} from './reviewed-adjacent-product-label.mjs';
 const box=ps=>[Math.min(...ps.map(p=>p[0])),Math.min(...ps.map(p=>p[1])),Math.max(...ps.map(p=>p[0])),Math.max(...ps.map(p=>p[1]))];
 const valid=q=>Array.isArray(q)&&q.length===4&&q.every(Number.isFinite)&&q[0]<q[2]&&q[1]<q[3];
@@ -36,6 +37,53 @@ export const isOrdinaryAdjacentArtworkStage=stage=>typeof stage==='string'&&/^ad
 
 export function prepareOrdinaryAdjacentWordmarkVisual(args){return prepareOrdinaryAdjacentArtworkVisual(args,{name:'wordmark',dimensions:adjacentWordmarkDimensions,bind:bindAdjacentWordmarkArtwork});}
 export function prepareOrdinaryAdjacentProductVisual(args){return prepareOrdinaryAdjacentArtworkVisual(args,{name:'product',dimensions:(w,h)=>adjacentProductLabelDimensions(w,h,args?.reading),bind:proof=>bindAdjacentProductLabelArtwork({...proof,reading:args?.reading})});}
+// A source-owned package note can use the original verified artwork just
+// like an adjacent wordmark. The actual immutable PDF and referenced image
+// are independently verified; there is no target-coordinate/pixel reuse.
+const sourceDigests=new WeakMap();
+export function planMeasuredReviewedSourceNotes({proof,occupied,pageBounds,measure}={}){
+ try{
+  if(!proof?.current()||!valid(proof.anchor)||!valid(pageBounds)||!Array.isArray(occupied)||!occupied.every(valid)||!proof.rows?.length)return null;
+  const [l,b,r,t]=proof.anchor,[L,B,R,T]=pageBounds,gap=3,overlap=(a,b)=>a[0]<b[2]&&b[0]<a[2]&&a[1]<b[3]&&b[1]<a[3],rowCount=proof.rows.length;
+  const xBand=occupied.filter(q=>q[0]<r&&l<q[2]),yBand=occupied.filter(q=>q[1]<t&&b<q[3]);
+  const rectangles=[
+   [l,Math.max(B+gap,...xBand.filter(q=>q[3]<=b).map(q=>q[3]+gap)),r,b-gap],
+   [l,t+gap,r,Math.min(T-gap,...xBand.filter(q=>q[1]>=t).map(q=>q[1]-gap))],
+   [Math.max(L+gap,...yBand.filter(q=>q[2]<=l).map(q=>q[2]+gap)),b,l-gap,t],
+   [r+gap,b,Math.min(R-gap,...yBand.filter(q=>q[0]>=r).map(q=>q[0]-gap)),t]
+  ];
+  let best=null;
+  for(const q of rectangles){
+   if(!valid(q)||q[0]<L||q[1]<B||q[2]>R||q[3]>T||occupied.some(o=>overlap(o,q)))continue;
+   const width=q[2]-q[0]-2*gap,lineHeight=(q[3]-q[1])/rowCount;if(width<=0||lineHeight<=2)continue;
+   const unit=proof.rows.map(row=>measure(row.translation,1));if(unit.some(m=>!m||![m.width,m.actualBoundingBoxAscent,m.actualBoundingBoxDescent].every(Number.isFinite)||m.width<=0||m.actualBoundingBoxAscent+m.actualBoundingBoxDescent<=0))continue;
+   const upper=Math.min((t-b)/rowCount,lineHeight-2,...unit.map(m=>Math.min(width/m.width,(lineHeight-2)/(m.actualBoundingBoxAscent+m.actualBoundingBoxDescent))));
+   for(let size=upper;size>0;size*=.875){
+    if(best&&size<=best.size)break;
+    const ok=proof.rows.every(row=>{const m=measure(row.translation,size);return m&&[m.width,m.actualBoundingBoxAscent,m.actualBoundingBoxDescent].every(Number.isFinite)&&m.width>0&&m.width<=width&&m.actualBoundingBoxAscent+m.actualBoundingBoxDescent>0&&m.actualBoundingBoxAscent+m.actualBoundingBoxDescent<=lineHeight-2;});
+    if(ok){best={box:q,size,rows:proof.rows};break;}if(size*.875===size)break;
+   }
+  }return proof.current()?best:null;
+ }catch{return null;}
+}
+export function prepareOrdinaryFreshSourceNotesVisual(args={}){
+ const reviewed=readFreshReviewedGraphicNotes(args.reading,{doc:args.doc,page:args.page?.pageNumber});
+ const group=reviewed?.groups.find(g=>g.operatorIndex===args.operatorIndex);
+ if(!group||!reviewed.current())return null;
+ const exact=()=>reviewed.current()&&args.current()===true;
+ return prepareOrdinaryAdjacentArtworkVisual({...args,current:exact},{name:'product',dimensions:(w,h)=>w===group.width&&h===group.height,plan:planMeasuredReviewedSourceNotes,bind:async input=>{
+  try{
+   const p=input.placement,near=(a,b)=>a.length===4&&b.length===4&&a.every((v,i)=>Math.abs(v-b[i])<=.0001);
+   if(!exact()||p.operatorIndex!==group.operatorIndex||String(input.rawImage?.ref)!==String(group.ref)||!near(p.anchor,group.anchor))return null;
+   // Seal the original whole-source bytes once per actual private source,
+   // then authenticate its actual referenced image/operator membership.
+   let digest=sourceDigests.get(input.source);if(!digest){digest=crypto.subtle.digest('SHA-256',input.source).then(b=>Array.from(new Uint8Array(b),x=>x.toString(16).padStart(2,'0')).join(''));sourceDigests.set(input.source,digest);}
+   if(await digest!==reviewed.edition||!exact())return null;
+   const raw=await readAdjacentRawImageIdentity(input);if(!raw||!exact())return null;
+   return Object.freeze({anchor:raw.anchor,rows:group.rows,current:exact,sourceOnly:true,paintAuthority:false,saveAuthority:false});
+  }catch{return null;}
+ }});
+}
 async function prepareOrdinaryAdjacentArtworkVisual({source,page,list,OPS,viewport,raw,bodyPlacements=[],before,host,createCanvas,current,annotations=[],onStage}={},policy){
 
  const note=s=>{try{const stage='adjacent-'+policy.name+'-'+s;if(isOrdinaryAdjacentArtworkStage(stage))onStage?.(stage);}catch{}},hold=s=>{note(s+'-held');return null;};
@@ -56,7 +104,7 @@ async function prepareOrdinaryAdjacentArtworkVisual({source,page,list,OPS,viewpo
   const occupied=[...rasters.map(q=>project(q,viewport)),...rawBoxes,...annotations.map(a=>project(a.rect,viewport)),...bodyPlacements.flatMap(r=>r.boxes)].map(display);
   const displayProof={anchor:display(project(proof.anchor,viewport)),rows:proof.rows,current:proof.current};
   measure=createCanvas(1,1);const m=measure.getContext('2d'),family='"Noto Sans CJK TC","PingFang TC","Microsoft JhengHei",sans-serif';
-  note('target-fit-start');const options={proof:displayProof,occupied,pageBounds:[0,0,viewport.width/s,viewport.height/s],measure:(text,size)=>{m.font='bold '+size+'px '+family;return m.measureText(text);}};const fit=planAdjacentWordmarkCaption(options)??planAdjacentWordmarkWrappedCaption(options);
+  note('target-fit-start');const options={proof:displayProof,occupied,pageBounds:[0,0,viewport.width/s,viewport.height/s],measure:(text,size)=>{m.font='bold '+size+'px '+family;return m.measureText(text);}};const fit=policy.plan?policy.plan(options):planAdjacentWordmarkCaption(options)??planAdjacentWordmarkWrappedCaption(options);
   if(!fit)return hold('target-fit');note('target-fit-current');
   const [l,b,r,t]=fit.box,q=[Math.ceil(l*s),Math.ceil(viewport.height-t*s),Math.floor(r*s),Math.floor(viewport.height-b*s)],w=q[2]-q[0],h=q[3]-q[1];
   if(!valid(q)||q[0]<0||q[1]<0||q[2]>W||q[3]>H)return hold('target-geometry');

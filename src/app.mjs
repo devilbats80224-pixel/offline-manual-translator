@@ -1,3 +1,4 @@
+import {readFreshReviewedGraphicSource,readFreshReviewedGraphicSourceCoverage,hasFreshReviewedGraphicSourcePage} from './fresh-reviewed-graphic-source.mjs';
 import {createOrdinaryExactPublicFigureReadiness,retireCurrentWorkspaceArchiveImagePending} from './ordinary-exact-public-figure-readiness.mjs';
 import {readRetrospectiveReviewedPhotoDisposition,correctReviewedCameraLiteralReading,reconcileReviewedNativeContamination} from './retrospective-photo-reading.mjs';
 import {readReviewedZeroRasterVectorDisposition,clearReviewedZeroRasterVectorImageReview} from './current-zero-raster-vector-reading.mjs';
@@ -7278,8 +7279,17 @@ async function scanImageRange(job,first,last,consume,shouldStop,ocr,lane=0,force
  // ordered consumption; this is not a source or correction change.
  const knownReadingDocument=job.doc,knownReadingFile=job.file,knownReadingScope=memoryScopeFor(job),knownReadingRevision=coverageRevision(job);
  const knownReadingCurrent=()=>{try{const revision=coverageRevision(job);return !cancelled&&job.doc===knownReadingDocument&&job.file===knownReadingFile&&memoryScopeFor(job)===knownReadingScope&&Array.isArray(knownReadingRevision)&&Array.isArray(revision)&&knownReadingRevision.length===revision.length&&knownReadingRevision.every((v,i)=>Object.is(v,revision[i]))&&!fullSopOffline&&!syntheticPublic&&$('profile').value==='auto'&&$('terms').value===defaultTerms('auto')&&!hasScopedCorrections(corrections,memoryScopeFor(job))&&!exactPrivateSlotsFor(job);}catch{return false;}};
+ const freshReadMemo=new Map();
+ const freshReadAt=i=>{
+  if(stopped()||forceFresh||reviewedNativeOcrPage(job,i)||isPublicTechnicalImagePage(job,i)||bulkClaimAt(job,i).length||!knownReadingCurrent()||!job.doc.graphicInventoryAt?.(i)||!hasFreshReviewedGraphicSourcePage(job.doc.fileDigest,i))return null;
+  if(!freshReadMemo.has(i)){
+   const terms=termsFor(job),fence=bulkSourceFence(job,i,terms);
+   freshReadMemo.set(i,readFreshReviewedGraphicSource({doc:job.doc,page:i,bytes:job.file.size,current:()=>knownReadingCurrent()&&fence.current(),overridden:source=>fence.overridden({source})||reviewedMemoryOverridePresent(activePrivateEntriesFor(job),memoryScopeFor(job),fileCorrectionScope(scopeFor(job),job.doc.fileDigest),source)}));
+  }
+  const proof=freshReadMemo.get(i);return proof?.current()?proof:null;
+ };
  const bundledReadAt=i=>!stopped()&&!forceFresh&&!reviewedNativeOcrPage(job,i)&&!isPublicTechnicalImagePage(job,i)&&!bulkClaimAt(job,i).length&&knownReadingCurrent()?readBundledEmbeddedImageDraftPage({doc:job.doc,page:i,bytes:job.file.size,current:knownReadingCurrent}):null;
- if(forceFresh||!reusable&&!reviewed?.size&&!wordmarks?.size&&!Array.from({length:last-first+1},(_,i)=>first+i).some(i=>bundledReadAt(i)))return await run(first,last);
+ if(forceFresh||!reusable&&!reviewed?.size&&!wordmarks?.size&&!Array.from({length:last-first+1},(_,i)=>first+i).some(i=>freshReadAt(i)||bundledReadAt(i)))return await run(first,last);
  const savedAt=i=>job.pageReuse?.current&&!job.pageReuse.current()?null:reviewedNativeOcrPage(job,i)||isPublicTechnicalImagePage(job,i)&&job.publicTechnicalImagePending?.has(i)?null:reusable?.[i-1];
  const photoOnlyAt=i=>reviewedNativeOcrPage(job,i)||isPublicTechnicalImagePage(job,i)||bulkClaimAt(job,i).length?null:reviewed?.get(i);
  const markAt=i=>{
@@ -7287,6 +7297,7 @@ async function scanImageRange(job,first,last,consume,shouldStop,ocr,lane=0,force
   const mark=wordmarks?.get(i);return reviewedWordmarkPageMaySkipScan(mark,job.doc.graphicInventoryAt?.(i))?mark:null;
  };
  for(let page=first;page<=last&&!stopped();){
+  const fresh=freshReadAt(page);if(fresh?.current()){await consume(page++,{freshSourceReading:fresh});continue;}
   const section=savedAt(page);
   if(section){await consume(page++,{savedSection:section});continue;}
   const mark=markAt(page);
@@ -7296,7 +7307,7 @@ async function scanImageRange(job,first,last,consume,shouldStop,ocr,lane=0,force
   const bundled=bundledReadAt(page);
   if(bundled?.current()){await consume(page++,{savedSection:bundled.section,bundledSourceReading:bundled});continue;}
   const lo=page++;
-  while(page<=last&&!savedAt(page)&&!photoOnlyAt(page)&&!markAt(page)&&!bundledReadAt(page))page++;
+  while(page<=last&&!savedAt(page)&&!photoOnlyAt(page)&&!markAt(page)&&!freshReadAt(page)&&!bundledReadAt(page))page++;
   await run(lo,page-1);
  }
 }
@@ -7369,6 +7380,12 @@ async function translateImages(j,prefetch=null,{focusPage=0,focusBody=null,bodyI
         requireConfirmation();
         if(confirmationCurrent&&(data.savedSection||reviewedNativeOcrPage(j,index)||isPublicTechnicalImagePage(j,index)||bulkClaimAt(j,index).length||graphicSourceUnknownAt(j.doc.fileDigest,index)))throw Error('原始圖字辨識範圍或用語已變動，請重新辨識。');
         const reviewedRevisit=!focus&&index<start&&reviewedNativeOcrPage(j,index);
+        if(data.freshSourceReading){
+         const f=data.freshSourceReading,section=f.section,proof=readFreshReviewedGraphicSourceCoverage(section,{doc:j.doc,page:index});
+         if(focus||reviewedRevisit||!f.current()||!proof?.current())throw Error('原始圖字來源已變動。');
+         for(const [ordinal,row]of proof.rows.entries()){const state=row.literal?'exact-printed-literal':screenReading(row.source,row.target,{unresolved:false}).state;noteImmediateSemanticComparison(j,{kind:'image',page:index,ordinal,source:row.source,target:row.target,state,unresolved:false,ownerBound:true});}
+         store(index,section,null,()=>!stopped()&&f.current()&&proof.current());return;
+        }
         if(data.savedSection){
          if(reviewedRevisit)return; // Old page remains held until an original scan proves the exact reading.
          $('progress').dataset.reusedImages=String(Number($('progress').dataset.reusedImages??0)+1);

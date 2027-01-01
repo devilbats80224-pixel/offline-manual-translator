@@ -1,0 +1,53 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+import packs from '../src/public-draft-result-pack.json' with {type:'json'};
+import catalogue from '../src/public-embedded-image-draft-catalog.json' with {type:'json'};
+import a1 from '../src/current-photo-source-reading-a1.json' with {type:'json'};
+import a2 from '../src/current-photo-source-reading-a1-second.json' with {type:'json'};
+import a3 from '../src/current-photo-source-reading-a1-third.json' with {type:'json'};
+import camera from '../src/current-camera-source-corrections.json' with {type:'json'};
+import contam from '../src/current-photo-native-contamination-corrections.json' with {type:'json'};
+import * as fresh from '../src/fresh-reviewed-graphic-source.mjs';
+const sources=[...a1.entries,...a2.entries,...a3.entries,...camera.entries.map(e=>e.sourceRecord),...contam.entries.map(e=>e.sourceRecord)];
+function fixture(id,page=1){const p=packs.find(x=>x.id===id),source=catalogue.legacyWordmarkFullSourceReviews.find(x=>x.edition===p.rawSHA&&x.page===page)??sources.find(x=>x.edition===p.rawSHA&&x.page===page),owners=source.owners??source.objects;
+ const sections=structuredClone(p.nativeSkeleton),raster=owners.map(r=>r.box.slice()),named=owners.map(o=>({operatorIndex:o.operatorIndex,width:o.width,height:o.height,anchor:o.box.slice()})),inventory={...source.inventory};
+ const doc={fileDigest:p.rawSHA,sections,rasterAt:()=>raster,namedRasterOwnersAt:()=>named,graphicInventoryAt:()=>inventory};let live=true;const req={doc,page,bytes:p.rawBytes,current:()=>live,overridden:()=>false};return{req,doc,source,raster,named,inventory,stop:()=>live=false};}
+test('fresh complete reviewed original owner source corrects corrupt wordmark and packaging OCR, without translated frame or placement grants',()=>{
+ for(const id of ['foamtec-25','foamtec-26','foamtec-27','foamtec-29','foamtec-30','foamtec-31']){
+  const x=fixture(id),r=fresh.readFreshReviewedGraphicSource(x.req);assert.ok(r?.current(),id);const s=r.section;
+  const count=['foamtec-26','foamtec-27'].includes(id)?11:3;
+  assert.equal(s.lines.length,count,id);assert.deepEqual(s.lines.slice(-3),['Foamtec International','Wilshire Contamination Control Division','cleaning critical surfaces']);assert.equal(s.imageReview.unplaced,count);
+  assert.equal(s.imageReview.graphicSourceUnknown,0);assert.ok(s.unresolved.every(v=>!v));assert.equal(r.paintAuthority,false);assert.equal(r.saveAuthority,false);assert.equal(s.labelBoxes,undefined);
+  if(count===11)assert.deepEqual(s.lines.slice(0,8),['MiraWIPE Wiper','UltraSOLV Sponge','UltraSOLV ScrubPAD','Part No.','Desc.','Size','Qty','Lot Number']);
+  assert.equal(fresh.readFreshReviewedGraphicSource({...x.req,overridden:()=>true}),null);
+  assert.equal(fresh.readFreshReviewedGraphicSource({...x.req,bytes:x.req.bytes+1}),null);
+  x.named[0].anchor[0]++;assert.equal(r.current(),false);x.named[0].anchor[0]--;assert.equal(r.current(),false);
+ }
+});
+test('exact current camera and no-independent photo source skip duplicate OCR without copying historic output or inventing date digits',()=>{
+ for(const [id,page,count]of [['foamtec-29',8,2],['foamtec-31',2,0]]){
+  const x=fixture(id,page),r=fresh.readFreshReviewedGraphicSource(x.req);assert.ok(r?.current(),id);assert.equal(r.section.imageReview.labels,count);assert.equal(r.section.imageReview.unplaced,0);assert.equal(r.section.imageReview.graphicSourceUnknown,0);
+  if(count)assert.deepEqual(r.section.lines,['FEB 28 2007','FEB']);assert.deepEqual(r.section.lines,r.section.result.map((s,i)=>count?s:r.section.lines[i]));x.stop();assert.equal(r.current(),false);
+ }
+});
+test('actual scan range selects source-only fresh route before stale saved OCR; source coverage remains live after worker EOF',async()=>{
+ const {readFile}=await import('node:fs/promises'),{prefetchImagePages}=await import('../src/image-prefetch.mjs'),{imageCoverage,uploadCoverage}=await import('../src/upload-coverage.mjs');
+ const app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8'),from=app.indexOf('async function scanImageRange('),to=app.indexOf('function appendImageSection(',from),x=fixture('foamtec-26');
+ let epoch=0,glossary='default',scans=0;const correctionSet=[],terms=new Map(),job={doc:x.doc,file:{size:x.req.bytes},docConsumables:{},reviewedPhotoOnly:new Map(),reviewedWordmarks:new Map()};x.doc.scanIllustrations=()=>{scans++;return null;};
+ const env={readFreshReviewedGraphicSource:fresh.readFreshReviewedGraphicSource,hasFreshReviewedGraphicSourcePage:fresh.hasFreshReviewedGraphicSourcePage,readBundledEmbeddedImageDraftPage:()=>{assert.fail('old damaged source OCR must not be selected');},termsFor:()=>terms,bulkSourceFence:()=>{const e=epoch;return {current:()=>e===epoch,overridden:()=>false}},reviewedMemoryOverridePresent:()=>false,activePrivateEntriesFor:()=>[],fileCorrectionScope:()=> 'scope',activeGlossary:()=>glossary,catalogStamp:()=>'',current:job,fullSopOffline:false,syntheticPublic:false,corrections:correctionSet,cancelled:false,
+  $:id=>({value:id==='profile'?'auto':glossary,dataset:{}}),defaultTerms:()=> 'default',hasScopedCorrections:()=>false,memoryScopeFor:()=> 'scope',scopeFor:()=> 'scope',exactPrivateSlotsFor:()=>false,coverageRevision:()=>[glossary,epoch,correctionSet],reviewedNativeOcrPage:()=>false,isPublicTechnicalImagePage:()=>false,bulkClaimAt:()=>[],graphicSourceUnknownAt:()=>0,reviewedWordmarkPageMaySkipScan:()=>false};
+ const scan=new Function(...Object.keys(env),app.slice(from,to)+'return scanImageRange;')(...Object.values(env)),controller=new AbortController(),done=Promise.withResolvers();
+ const prefetch=prefetchImagePages(async emit=>{try{await scan(job,1,1,emit,()=>false,{signal:controller.signal});}finally{controller.abort();done.resolve();}},{owner:job});
+ try{await done.promise;const data=await prefetch.take(1);assert.ok(data?.freshSourceReading?.current());assert.equal(data.savedSection,undefined);assert.equal(scans,0);
+ const proof=data.freshSourceReading,coverage=imageCoverage(x.doc,1,proof.section,[]);assert.equal(coverage.length,11);assert.ok(coverage.every(r=>r.ownerBound===true&&r.placement==='reading-only'));const count=uploadCoverage(x.doc,[],[proof.section]);assert.equal(count.imageOwnerBound,11);assert.ok(count.graphicReadingReviewedPages.includes(1));assert.equal(count.visualAccepted,false);
+ epoch++;assert.equal(proof.current(),false);assert.equal(imageCoverage(x.doc,1,proof.section,[]),null);
+ }finally{await prefetch.close();}
+});
+test('fresh measured package notes fit actual available adjacent geometry and reject occupied exterior',async()=>{
+ const {createCanvas}=await import('@napi-rs/canvas'),{planMeasuredReviewedSourceNotes,composeAdjacentArtworkInk}=await import('../src/ordinary-adjacent-wordmark-visual.mjs');
+ const x=fixture('foamtec-26'),r=fresh.readFreshReviewedGraphicSource(x.req),notes=fresh.readFreshReviewedGraphicNotes(r.section,{doc:x.doc,page:1}),group=notes.groups[0];assert.equal(group.rows.length,8);assert.equal(fresh.readFreshReviewedGraphicNotes(structuredClone(r.section),{doc:x.doc,page:1}),null);
+ const anchor=[150,100,350,250],occupied=[anchor,[0,260,600,280],[0,70,600,90]],pageBounds=[0,0,600,300],canvas=createCanvas(1,1),ctx=canvas.getContext('2d'),proof={anchor,rows:group.rows,current:notes.current};
+ const measure=(text,size)=>{ctx.font=size+'px sans-serif';return ctx.measureText(text);},plan=planMeasuredReviewedSourceNotes({proof,occupied,pageBounds,measure});assert.ok(plan);assert.deepEqual(plan.rows,group.rows);assert.ok(occupied.every(q=>!(q[0]<plan.box[2]&&plan.box[0]<q[2]&&q[1]<plan.box[3]&&plan.box[1]<q[3])));
+ assert.equal(planMeasuredReviewedSourceNotes({proof,occupied:[pageBounds],pageBounds,measure}),null);
+ const w=400,h=240,g=createCanvas(w,h).getContext('2d');g.font='13px sans-serif';g.fillStyle='black';g.textBaseline='middle';for(const [i,row]of group.rows.entries())g.fillText(row.translation,3,h*(i+.5)/group.rows.length);
+ const prior=new Uint8ClampedArray(w*h*4).fill(255),original=prior.slice(),mask=g.getImageData(0,0,w,h).data,out=prior.slice();const a=composeAdjacentArtworkInk({prior,original,mask,out,width:w,height:h,lines:group.rows.length});assert.ok(a.counts?.every(n=>n>0));const at=mask.findIndex((v,i)=>i%4===3&&v>0);assert.ok(at>=0);original[at-3]=0;assert.equal(composeAdjacentArtworkInk({prior,original,mask,out,width:w,height:h,lines:group.rows.length}).held,'target-backing');
+});
