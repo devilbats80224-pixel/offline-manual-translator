@@ -1,3 +1,4 @@
+import {unmountedCurrentVisualDraft} from './unmounted-current-visual-draft-fixture.mjs';
 import {readRetainedReadingCoverage} from '../src/retained-reading-alignment.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -41,7 +42,7 @@ test('actual post-download operations publish bounded closed timing without repl
   let ticks=0,proofCalls=0;
   const evidence=[{invented:true}],identity={key:'invented'},intent={job,epoch:1,generation:null,context:{},current:()=>true};
   class StaleRenderGenerationError extends Error{}
-  const env={cancelBackgroundPdfVisualPages:async()=>{},activeNativeUiRenderTicket:null,pdfPreviewSaveReserved:()=>false,jobs:[job],__LITE__:false,documentWorkActive:()=>false,cancelled:false,$:element,current:job,loading:true,compareJob:null,syntheticPublic:false,StaleRenderGenerationError,
+  const env={currentIndependentMountedVisualDraft:unmountedCurrentVisualDraft(app),cancelBackgroundPdfVisualPages:async()=>{},activeNativeUiRenderTicket:null,pdfPreviewSaveReserved:()=>false,jobs:[job],__LITE__:false,documentWorkActive:()=>false,cancelled:false,$:element,current:job,loading:true,compareJob:null,syntheticPublic:false,StaleRenderGenerationError,
    reserveDocumentExport:async()=>intent,requireDocumentExportIntent:()=>{if(scenario==='stale')throw new StaleRenderGenerationError();},setButtons:()=>calls.push('buttons'),status:()=>{},exportResult:async()=>({blob}),uploadOutputReceipts:new WeakMap(),outputCoverageCurrent:()=>true,coverageRevision:()=>[],imageReviewNotice:()=>'',imageReviewReport:()=>[],readRetainedReadingCoverage,untranslatedParagraphs:()=>[],uploadCoverage:()=>({body:0,counts:{},graphicSourceUnknown:0}),documentMaintenanceFor:()=>false,draftSuffix:()=>'',showLayoutResult:()=>{},save:out=>{assert.equal(out,blob);calls.push('download');},translatedName:()=>'',retrySettledEvidence:async()=>{calls.push('retry');},
    fullSopOffline:false,historyOption:{checkbox:{checked:scenario!=='history-disabled'}},readyDocument:()=>true,activeGlossary:()=>job.glossary,historyIdentity:async()=>identity,readTranslationAssociationEvidence:()=>{calls.push('proof');return scenario==='history-drift'&&proofCalls++>0?[]:evidence;},
    historyStore:{save:async(value,opts)=>{assert.equal(value.associationEvidence,evidence);calls.push('store');const current=opts.associationCurrent();assert.equal(current,scenario!=='history-drift');if(scenario==='cap')for(let i=0;i<20;i++)assert.equal(opts.associationCurrent(),true);return {saved:current};},get:async()=>{calls.push('readback');return {record:{associationEvidence:evidence},generation:1};}},
