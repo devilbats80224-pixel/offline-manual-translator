@@ -288,3 +288,37 @@ test('actual Cornell p1 nested held Machine Constants fragment requires exact cu
  for(const bad of [{...lease,current:()=>false},{...lease,rows:[exact,exact]},{...lease,rows:[{...exact,target:'其他'}]},{...lease,rows:[{...exact,box:[1,2,3,4]}]},{...lease,rows:[{...exact,preserveOriginal:true}]}])assert.equal(supersededReviewedUISourceFragment(fragment,cell,{lease:bad,section}),false);
  assert.equal(supersededReviewedUISourceFragment(fragment,{...cell,translation:'錯誤'},{lease,section}),false);
 });
+
+test('actual UIC p5 LEVEL edge cell is contained by its source-derived current raster envelope, not the continuous anchor',async()=>{
+ const {ordinaryVisualPageEvidence}=await import('../src/ordinary-visual-completion.mjs'),{reviewedUISourceCellRect,currentReviewedUICellBox}=await import('../src/ordinary-reviewed-ui-source-visual.mjs');
+ const s=sources.entries.find(r=>r.id==='uic-kla-p7'&&r.page===5),p=packs.find(p=>p.rawSHA===s.edition),raster=s.objects.map(o=>o.box.slice()),named=s.objects.map(o=>({operatorIndex:o.operatorIndex,width:o.width,height:o.height,anchor:o.box.slice()})),doc={fileDigest:p.rawSHA,sections:p.nativeSkeleton,graphicInventoryAt:()=>s.inventory,rasterAt:()=>raster,namedRasterOwnersAt:()=>named};
+ const image=fresh.readFreshReviewedGraphicSource({doc,page:5,bytes:p.rawBytes,current:()=>true,overridden:()=>false}).section,proof=fresh.readFreshReviewedUISourceCells(image,{doc,page:5});
+ const owner=proof.owners.find(o=>o.operatorIndex===1061),cell=owner.cells.find(c=>c.ordinal===1),nativeSection=doc.sections[4],view=nativeSection.view;
+ assert.equal(cell.source,'LEVEL');assert.equal(cell.target,'調平');assert.deepEqual(view.viewBox,[0,0,612,792]);
+ const box=[310.20000000000005,238.92000000000002,336.6,252.12],sourceBox=reviewedUISourceCellRect(owner,cell);
+ const scale=1200/792,viewport={rotation:0,convertToViewportPoint:(x,y)=>[x*scale,(792-y)*scale]};
+ assert.deepEqual(currentReviewedUICellBox(owner,cell,viewport),[470,818,510,838]);assert.ok(box[0]<owner.anchor[0]);
+ const record={page:5,kind:'reviewed-ui-source-cell',state:'ocr-image-text-replaced',source:cell.source,translation:cell.target,sourceRowOrdinal:cell.ordinal,sourceOperatorIndex:owner.operatorIndex,sourceBox,anchor:owner.anchor,box,previewOnly:true,saveVerified:false};
+ const body={lines:[],result:[],unresolved:[]},frame={page:5,sourceSHA:p.rawSHA,rows:[],layout:[record],overflow:[],sourceOnly:true,saveVerified:false,current:()=>true,width:612,height:792,rotation:0,canvasWidth:928,canvasHeight:1200};
+ const check=()=>ordinaryVisualPageEvidence(5,frame,body,image,0,[],[],nativeSection,doc).imagePlacementMissing;
+ assert.equal(check().includes(1),false);
+ for(const bad of [{...record,box:[box[0]-1,box[1],box[2],box[3]]},{...record,box:[box[0],box[1],owner.anchor[2]+1,box[3]]},{...record,sourceOperatorIndex:1062},{...record,sourceBox:[1,2,3,4]},{...record,translation:'錯誤'}]){frame.layout=[bad];assert.equal(check().includes(1),true);}
+ frame.layout=[record,record];assert.equal(check().includes(1),true);
+ frame.layout=[record];frame.canvasWidth=1000;assert.equal(check().includes(1),true);
+ frame.canvasWidth=928;frame.rotation=90;assert.equal(check().includes(1),true);
+});
+
+test('actual Cornell p4 Report bottom-edge cell uses the same source raster envelope, not a page-specific exception',async()=>{
+ const {ordinaryVisualPageEvidence}=await import('../src/ordinary-visual-completion.mjs'),{reviewedUISourceCellRect,currentReviewedUICellBox}=await import('../src/ordinary-reviewed-ui-source-visual.mjs');
+ const s=sources.entries.find(r=>r.id==='asml-cornell-job-programming'&&r.page===4),p=packs.find(p=>p.rawSHA===s.edition),raster=s.objects.map(o=>o.box.slice()),named=s.objects.map(o=>({operatorIndex:o.operatorIndex,width:o.width,height:o.height,anchor:o.box.slice()})),doc={fileDigest:p.rawSHA,sections:p.nativeSkeleton,graphicInventoryAt:()=>s.inventory,rasterAt:()=>raster,namedRasterOwnersAt:()=>named};
+ const image=fresh.readFreshReviewedGraphicSource({doc,page:4,bytes:p.rawBytes,current:()=>true,overridden:()=>false}).section,proof=fresh.readFreshReviewedUISourceCells(image,{doc,page:4}),owner=proof.owners.find(o=>o.operatorIndex===545),cell=owner.cells.find(c=>c.ordinal===41);
+ assert.equal(cell.source,'Report');assert.equal(cell.target,'報表');
+ const box=[91.08000000000001,409.2000000000001,117.48,417.12000000000006],scale=1200/792,viewport={rotation:0,convertToViewportPoint:(x,y)=>[x*scale,(792-y)*scale]};
+ assert.deepEqual(currentReviewedUICellBox(owner,cell,viewport),[138,568,178,580]);assert.ok(box[1]<owner.anchor[1]);
+ const record={page:4,kind:'reviewed-ui-source-cell',state:'ocr-image-text-replaced',source:cell.source,translation:cell.target,sourceRowOrdinal:cell.ordinal,sourceOperatorIndex:owner.operatorIndex,sourceBox:reviewedUISourceCellRect(owner,cell),anchor:owner.anchor,box,previewOnly:true,saveVerified:false};
+ const body={lines:[],result:[],unresolved:[]},frame={page:4,sourceSHA:p.rawSHA,rows:[],layout:[record],overflow:[],sourceOnly:true,saveVerified:false,current:()=>true,width:612,height:792,rotation:0,canvasWidth:928,canvasHeight:1200};
+ const check=()=>ordinaryVisualPageEvidence(4,frame,body,image,0,[],[],doc.sections[3],doc).imagePlacementMissing;
+ assert.equal(check().includes(41),false);
+ frame.layout=[{...record,box:[box[0],box[1]-0.66,box[2],box[3]]}];assert.equal(check().includes(41),true);
+ frame.layout=[{...record,sourceOperatorIndex:owner.operatorIndex+1}];assert.equal(check().includes(41),true);
+});

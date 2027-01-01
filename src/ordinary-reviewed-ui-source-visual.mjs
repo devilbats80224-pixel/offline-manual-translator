@@ -53,6 +53,32 @@ export function currentReviewedUICellBox(owner,cell,viewport){
   return rect(q)?Object.freeze(q):null;
  }catch{return null;}
 }
+// The source painter works on integer display pixels, not a continuous PDF
+// rectangle. The floor/ceil owner projection can legitimately include an edge
+// pixel whose inverse PDF rectangle lies just outside that continuous owner.
+// Admit only a rectangle on the actual current display grid contained by the
+// same source cell's projection; no coordinate tolerance in PDF points and
+// no permission to paint new pixels. Unsupported geometry remains held.
+export function currentReviewedUIRasterCellContains({owner,cell,box,frame,view}={}){
+ try{
+  if(!rect(box)||!rect(view?.viewBox)||view.rotation!==0||frame?.rotation!==0)return false;
+  const [l,b,r,t]=view.viewBox,w=r-l,h=t-b,cw=frame.canvasWidth,ch=frame.canvasHeight;
+  if(frame.width!==w||frame.height!==h||!imageSize(cw,ch))return false;
+  // The integer canvas encloses the actual upright page. The limiting axis
+  // fixes its scale; confirm the other axis is the same ceil-projected page.
+  const scale=Math.min(cw/w,ch/h);
+  if(!(scale>0)||Math.ceil(w*scale)!==cw||Math.ceil(h*scale)!==ch)return false;
+  const viewport={rotation:0,convertToViewportPoint:(x,y)=>[(x-l)*scale,(t-y)*scale]};
+  const q=currentReviewedUICellBox(owner,cell,viewport);
+  if(!q||!inBox(q,cw,ch))return false;
+  const a=viewport.convertToViewportPoint(box[0],box[3]),z=viewport.convertToViewportPoint(box[2],box[1]),p=[...a,...z];
+  // Round-trip inverse PDF coordinates involve subtraction/multiplication.
+  // Accept only actual integer raster edges up to their floating arithmetic
+  // roundoff, not an empirical pixel margin or an arbitrary source-box gap.
+  const pixels=p.map(Math.round),roundoff=Number.EPSILON*Math.max(1,Math.abs(l*scale),Math.abs(t*scale),cw,ch)*4;
+  return p.every((v,i)=>Math.abs(v-pixels[i])<=roundoff)&&inBox(pixels,cw,ch)&&pixels[0]>=q[0]&&pixels[1]>=q[1]&&pixels[2]<=q[2]&&pixels[3]<=q[3];
+ }catch{return false;}
+}
 // The exact independently reviewed source cell is the only replaceable
 // region. Existing flat-backdrop validation remains conservative; target
 // ink may never cross any source pixels it classifies as protected.
