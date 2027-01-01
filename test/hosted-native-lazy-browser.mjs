@@ -9,7 +9,9 @@ const H=x=>createHash('sha256').update(x).digest('hex'),compact=s=>s.replace(/\s
 const moduleSource=await build({stdin:{contents:`import {ensureHostedNativeAsset} from './src/hosted-shared-runtime.mjs';import {inspectNativeReviewedSerifAssets} from './src/native-reviewed-serif-fonts.mjs';globalThis.nativeLazyTestProbe={ensureHostedNativeAsset,inspectNativeReviewedSerifAssets};`,resolveDir:process.cwd()},bundle:true,write:false,platform:'browser',format:'iife'});
 
 async function saveNative(page){
- const fixture=await makeNativeWorkerBrowserFixture();const t=performance.now();
+ // The independent neighbor is a real printed measurement, not an
+ // arbitrary untranslated English sentence in a whole-document test.
+ const fixture=await makeNativeWorkerBrowserFixture('A',{scopeOnly:true});const t=performance.now();
  for(const id of ['public-auto','public-sentence-enable'])await page.locator('#'+id).evaluate(e=>{e.checked=false;e.dispatchEvent(new Event('change'));});
  await page.locator('#file').setInputFiles({name:'Native-Save-Synthetic.pdf',mimeType:'application/pdf',buffer:fixture});
  await page.waitForFunction(s=>document.querySelector('#results')?.textContent.includes(s)&&!document.querySelector('#save')?.disabled,localizedA,{timeout:35000});
@@ -27,7 +29,7 @@ async function saveNative(page){
  try{const pdf=await task.promise;assert.equal(pdf.numPages,1);const text=compact((await (await pdf.getPage(1)).getTextContent()).items.map(x=>x.str).join(''));
  assert.ok(text.includes(compact(localizedA)),'download retains actual translated text');
  assert.ok(!text.includes('Wipedowntheaffectedchamberarea'),'old source is not duplicated in translated target');
- assert.ok(text.includes('Nearbytextremainsuntouched')&&text.includes('HT2345'),'unaffected neighbor and part number remain');
+ assert.ok(text.includes('607nm')&&text.includes('HT2345'),'unaffected neighbor and part number remain');
  }finally{await task.destroy();}
  return {readyMs,saveMs};
 }

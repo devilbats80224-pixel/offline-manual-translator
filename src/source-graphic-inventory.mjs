@@ -47,7 +47,7 @@ function nativeUnderlineOnlyCount(list,ops,nativePage){
      !denseOwnDataArray(list?.fnArray)||!denseOwnDataArray(list.argsArray)||list.fnArray.length!==list.argsArray.length||
      list.fnArray.length>100000||items.length>10000||![ops.beginText,ops.endText,ops.showText,ops.constructPath,ops.fill,ops.eoFill].every(Number.isInteger))return 0;
   const data=(o,k)=>{const d=o&&Object.getOwnPropertyDescriptor(o,k);return d&&Object.hasOwn(d,'value')?d.value:undefined;};
-  const simple=new Set(['beginText','endText','showText','setFont','setTextMatrix','setCharSpacing','setWordSpacing','moveText','setLeadingMoveText','setLeading','nextLine','setHScale','setTextRise','beginMarkedContent','beginMarkedContentProps','endMarkedContent','dependency','constructPath'].map(k=>ops[k]).filter(Number.isInteger));
+  const simple=new Set(['beginText','endText','showText','setFont','setTextMatrix','setFillRGBColor','setCharSpacing','setWordSpacing','moveText','setLeadingMoveText','setLeading','nextLine','setHScale','setTextRise','beginMarkedContent','beginMarkedContentProps','endMarkedContent','dependency','constructPath'].map(k=>ops[k]).filter(Number.isInteger));
   const bad=s=>[...s].some(c=>!(/\s/u.test(c))&&/[\uFFFD\p{Co}\p{Cc}\p{Cf}\p{Cs}]/u.test(c)),normalized=s=>s.replace(/\s/gu,'');
   const native=[],text=[];
   for(const item of items){
@@ -68,6 +68,10 @@ function nativeUnderlineOnlyCount(list,ops,nativePage){
    if(op===ops.beginMarkedContent||op===ops.beginMarkedContentProps){markedDepth++;continue;}
    if(op===ops.endMarkedContent){if(markedDepth<1)return 0;markedDepth--;continue;}
    const args=list.argsArray[i];
+   // PDF.js normalizes authored fill colour to one exact RGB literal. A
+   // colour switch changes the existing native ink style, not its geometry
+   // or source ownership. All subsequent SHOW/rectangle checks still apply.
+   if(op===ops.setFillRGBColor){if(!denseOwnDataArray(args)||args.length!==1||typeof args[0]!=='string'||!/^#[0-9a-f]{6}$/iu.test(args[0]))return 0;continue;}
    if(op===ops.showText){
     if(!inText||!denseOwnDataArray(args)||args.length!==1||!denseOwnDataArray(args[0]))return 0;
     for(const glyph of args[0]){
