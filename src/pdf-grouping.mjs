@@ -44,10 +44,31 @@ export function sharesPdfAlignment(a,b){
  if(Math.abs(a.x-b.x)<=12)return true;
  return Math.min(a.w,b.w)>=225&&Math.min(a.w,b.w)>=Math.max(a.w,b.w)*.72&&Math.abs((a.x+a.w/2)-(b.x+b.w/2))<=8;
 }
-export function isPdfRaisedTrademark(prior,run){
+export function isPdfRaisedTrademark(prior,run,{authoredHigh=true}={}){
+ if(!prior?.transform||!run?.transform)return false;
  const rise=run.transform[5]-prior.transform[5],gap=run.transform[4]-prior.transform[4]-prior.width;
- return /[\p{L}\d]$/u.test(prior.str.trim())&&/^[®™℠]$/u.test(run.str.trim())&&rise>1&&rise<=prior.height*.67
-  &&gap>=-2&&gap<=Math.max(4,prior.height*.36)&&run.height<=prior.height*.85;
+ if(!/[\p{L}\d]$/u.test(prior.str.trim())||!/^[®™℠]$/u.test(run.str.trim())||rise<=0)return false;
+ const legacy=rise>1&&rise<=prior.height*.67&&gap>=-2&&gap<=Math.max(4,prior.height*.36)&&run.height<=prior.height*.85;
+ if(legacy)return true;
+ // High authored register marks can sit near the preceding em top. Their
+ // baseline is still in that same glyph interval, and the exact adjacent
+ // edge and font prove ownership; a remote mark/next column cannot join.
+ return authoredHigh&&prior.dir==='ltr'&&run.dir==='ltr'&&prior.fontName===run.fontName&&typeof prior.fontName==='string'&&
+  [...prior.transform,...run.transform,prior.width,prior.height,run.width,run.height].every(Number.isFinite)&&
+  prior.transform[1]===0&&prior.transform[2]===0&&run.transform[1]===0&&run.transform[2]===0&&
+  prior.transform[0]>0&&prior.transform[3]>0&&run.transform[0]>0&&run.transform[3]>0&&
+  run.height>0&&run.height<prior.height&&run.width>0&&rise<prior.height&&Math.abs(gap)<.001;
+}
+// This is one publisher's complete important-note sentence, not four
+// independently meaningful operations. Geometry/actual raw ownership is
+// checked at the native projection call site; this grammar alone is not
+// a source or paint authority.
+export function isPdfMarkedPublisherFinalWipeGroup(lines){
+ if(!/^IMPORTANT NOTE:?$/iu.test(lines[0]??'')||!/^NOTE:$/iu.test(lines.at(-1)??''))return false;
+ const source=lines.slice(1,-1).join(' ');
+ return /^THE USE OF HT[0-9A-Z-]+ MiraWIPES[®™] DURING FINAL WIPE PORTION OF PROCEDURE IS A CRITICAL STEP TO EFFECTIVELY REMOVE PARTICLE DEFECTS FROM THE LAM \d+ METAL ETCH CHAMBER$/u.test(source)||
+  /^MUST USE HT[0-9A-Z-]+ MiraWIPES[®™] DURING FINAL WIPE PORTION OF PROCEDURE TO EFFECTIVELY REMOVE PARTICLE DEFECTS FROM DEGAS CHAMBER$/u.test(source)||
+  /^THE USE OF HT[0-9A-Z-]+ MiraWIPES[®™] DURING FINAL WIPE PORTION OF PROCEDURE IS A CRITICAL STEP TO EFFECTIVELY REMOVING PARTICLE DEFECTS FROM LAM \d+ METAL ETCH$/u.test(source);
 }
 export const isPdfFigureTail=text=>/^\d+[a-z]?(?:\s*(?:,|&|and|[-–])\s*\d+[a-z]?)*\s*\)\s*\.?$/iu.test(text.trim());
 // A wrapped source list may start its last physical line with a separator.

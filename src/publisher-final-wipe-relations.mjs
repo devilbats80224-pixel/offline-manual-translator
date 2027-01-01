@@ -27,8 +27,10 @@ function dependentFinalWipePair(rows){
  return null;
 }
 function group(rows){
+ if(rows.length===1){const required=rows[0].match(/^MUST USE (HT[0-9A-Z-]+ MiraWIPES[®™]) DURING FINAL WIPE PORTION OF PROCEDURE TO EFFECTIVELY REMOVE PARTICLE DEFECTS FROM DEGAS CHAMBER$/u);if(required)return ['務必在最終擦拭程序中使用 '+required[1]+' 高纖無塵布，有效去除 Degas 腔室內的粒子缺陷。'];}
  const m=rows[0]?.match(materials);if(!m)return null;
  const mat=begin(m),tail=m[3],lead='在最終擦拭程序中使用 '+mat+'，',critical='是有效去除',end='粒子缺陷的關鍵步驟。';
+ if(rows.length===1&&m[1].endsWith('®')&&!m[2]){const q=tail.match(/^ DURING FINAL WIPE PORTION OF PROCEDURE IS A CRITICAL STEP TO EFFECTIVELY REMOVE PARTICLE DEFECTS FROM THE LAM (\d+) METAL ETCH CHAMBER$/u);if(q)return ['使用 '+mat+'進行最終擦拭程序，是有效去除 LAM '+q[1]+' 金屬蝕刻腔室粒子缺陷的關鍵步驟。'];const m9600=tail.match(/^ DURING FINAL WIPE PORTION OF PROCEDURE IS A CRITICAL STEP TO EFFECTIVELY REMOVING PARTICLE DEFECTS FROM LAM (\d+) METAL ETCH$/u);if(m9600)return ['使用 '+mat+'進行最終擦拭程序，是有效去除 LAM '+m9600[1]+' 金屬蝕刻設備的粒子缺陷的關鍵步驟。'];}
  if(rows.length===1){const q=tail.match(/^ DURING (?:THE )?FINAL WIPE (?:PROCEDURE|PORTION OF THE PROCEDURE) IS A CRITICAL STEP TO EFFECTIVELY REMOVE PARTICLE DEFECTS(?: FROM (.+))?$/u);if(!q)return null;const object=q[1]?target(q[1]):'';return q[1]&&!object?null:[lead+critical+(object?object+' 的':'')+end];}
  if(rows.length===2){
   if(tail===' DURING THE FINAL WIPE PROCEDURE IS A CRITICAL STEP TO EFFECTIVELY REMOVE PARTICLE DEFECTS FROM THE'&&rows[1]==='DPS® CHAMBER')return [lead+critical+' ','DPS® 腔室粒子缺陷的關鍵步驟。'];

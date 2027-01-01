@@ -1,3 +1,4 @@
+import {readCurrentRaisedMarkSourceVariant} from './current-raised-mark-source-variant.mjs';
 import {projectCurrentSourceScreenToolbar} from './current-source-screen-toolbar.mjs';
 import {hasExactAuthoredTailVariant,readExactAuthoredTailVariant,exactAuthoredTailPages} from './exact-authored-tail-variant.mjs';
 import {readRetainedGraphicSearchRows} from './retained-graphic-search.mjs';
@@ -284,21 +285,21 @@ const editableInstalledReceipt=(pack,kind)=>{
  return privateInstalledPacks.has(pack)?structuredClone(rows):rows;
 };
 
-function installedReadingResult(value,pack,packs,frames){
+function installedReadingResult(value,pack,packs,frames,currentSourceVariants=[]){
  if(packs===installedDraftPacks){
   const captureImageRows=()=>value.images.map(row=>({lines:[...row.lines],result:[...row.result],flags:row.unresolved?.slice()??row.lines.map(()=>false)}));
   const historicalImageRows=captureImageRows();
-  const variants=new Map(installedTailVariants(pack).map(v=>[v.page,v])),effectiveBody=pack.body.map((r,i)=>variants.get(i+1)?.body??r);
+  const variants=new Map([...installedTailVariants(pack),...currentSourceVariants].map(v=>[v.page,v])),effectiveBody=pack.body.map((r,i)=>variants.get(i+1)?.body??r);
   retainedBodyEvidence.set(value,{edition:pack.rawSHA,recipe:pack.recipe,lines:effectiveBody.map(row=>Object.freeze([...row.lines])),targets:effectiveBody.map(row=>Object.freeze([...row.result])),flags:effectiveBody.map(row=>Object.freeze(row.unresolved?.slice()??row.lines.map(()=>false)))});
   const installed=readInstalledDraftFrames(pack.rawSHA);
   if(frames===undefined||frames===installed){
    for(const f of installed){
-    if(f.edition!==pack.rawSHA||(f.retainedCombinedProofSHA===undefined&&f.retainedSearchableProofSHA===undefined)||!completedFrameHeader(f,pack))continue;
+    if(variants.get(f.page)?.requiresFreshVisual||f.edition!==pack.rawSHA||(f.retainedCombinedProofSHA===undefined&&f.retainedSearchableProofSHA===undefined)||!completedFrameHeader(f,pack))continue;
     const q=readSourceDerivedPage(pack,f.page,f);if(!q||variants.has(f.page)&&!q.effectiveSourceVariant)continue;
     const body=cloneCurrentOrdinaryArchiveProjection(q.body);if(!body)continue;value.body[f.page-1]=body;value.images[f.page-1]=structuredClone(q.images);
     if(variants.has(f.page)){const proof=retainedBodyEvidence.get(value);proof.targets[f.page-1]=Object.freeze([...body.result]);proof.flags[f.page-1]=Object.freeze(body.unresolved.slice());}
    }
-   registerCompletedVisualFrames(value,pack,variants.size?installed.filter(f=>!variants.has(f.page)||completedFrameHeader(f,pack)&&readSourceDerivedPage(pack,f.page,f)?.effectiveSourceVariant):installed);
+   registerCompletedVisualFrames(value,pack,variants.size?installed.filter(f=>!variants.has(f.page)||!variants.get(f.page)?.requiresFreshVisual&&completedFrameHeader(f,pack)&&readSourceDerivedPage(pack,f.page,f)?.effectiveSourceVariant):installed);
   }
   // Source-derived installed graphic readings can intentionally refine the
   // old OCR target. Bind the exact active immutable projection for future
@@ -347,10 +348,12 @@ export function readBundledDraftResult({source,origin,sections,recipe,packs=inst
  if(!validateInstalledWordmarkCaptionReview(pack)||!validateInstalledImageReadingCorrections(pack)||!validateInstalledBodyReadingAmendments(pack)||!validateInstalledVisualSourceReview(pack)||!validateInstalledPartialVisualSourceReview(pack))return null;
  try{
   const body=editableInstalledReceipt(pack,'body'),images=editableInstalledReceipt(pack,'images');
+  const variants=privateInstalledPacks.has(pack)?sections.map(section=>readCurrentRaisedMarkSourceVariant(pack,section)).filter(Boolean):[];
+  for(const variant of variants)body[variant.page-1]=readReceipt([variant.body])[0];
   if(body.length!==sections.length||images.length!==sections.length||
    body.some((r,i)=>r.label!==sections[i]?.label||r.lines.length!==sections[i].units.length||r.lines.some((x,k)=>x!==sections[i].units[k].text||x!==sections[i].units[k].orig))||
    images.some((r,i)=>!r.label.startsWith('PDF 第 '+(i+1)+' 頁 · 圖片辨識待校（')))return null;
-  return installedReadingResult({body,images,revision:pack.recipe,distribution:'draft',automaticStore:false,paintAuthority:false},pack,packs);
+  return installedReadingResult({body,images,revision:pack.recipe,distribution:'draft',automaticStore:false,paintAuthority:false},pack,packs,undefined,variants);
  }catch{return null;}
 }
 

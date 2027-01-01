@@ -245,3 +245,29 @@ test('actual raised trademark source uses base raw height even when aggregated b
  assert.equal(matching.matchBoundedNativeLineShows(rows,q,b.text,{microIdentity:true}).length,0);const result=matching.matchOwnedShiftedNativeLineShows(rows,q,b,raw,[0,1,2]);assert.ok(result);assert.deepEqual(result.matches,[[0,1,2]]);
  assert.equal(matching.matchOwnedShiftedNativeLineShows(rows,q,b,raw,[0,2]),null);assert.equal(matching.matchOwnedShiftedNativeLineShows(rows,q,b,[...raw,{...raw[1],str:'®'}],[0,1,2]),null);
 });
+
+test('high authored registered marks join real contiguous physical owner, not neighboring font or distant mark',async()=>{
+ const {isPdfRaisedTrademark}=await import('../src/pdf-grouping.mjs');
+ const prior={str:'MiraWIPES',dir:'ltr',fontName:'same',width:67.74,height:12,transform:[12,0,0,12,189.54,363.12]},mark={str:'®',dir:'ltr',fontName:'same',width:7.41342,height:7.98,transform:[7.98,0,0,7.98,257.28,372.6]};
+ assert.ok(isPdfRaisedTrademark(prior,mark));assert.equal(isPdfRaisedTrademark(prior,mark,{authoredHigh:false}),false);
+ for(const changed of [{...mark,fontName:'foreign'},{...mark,transform:[7.98,0,0,7.98,258.28,372.6]},{...mark,transform:[7.98,0,0,7.98,257.28,375.2]},{...mark,transform:[7.98,1,0,7.98,257.28,372.6]}])assert.equal(isPdfRaisedTrademark(prior,changed),false);
+});
+test('four actual original high registered marks rebind source groups and current reading without mounting historical changed-page frames',{skip:!retained},async()=>{
+ const {readFile}=await import('node:fs/promises'),{dirname,join}=await import('node:path'),{createHash}=await import('node:crypto'),{getDocument,OPS,VerbosityLevel}=await import('pdfjs-dist/legacy/build/pdf.mjs');
+ const {extractNativePdfPageText}=await import('../src/native-page-text.mjs'),{readCurrentRaisedMarkSourceVariant}=await import('../src/current-raised-mark-source-variant.mjs'),{nativeItemOwnershipForPage}=await import('../src/native-item-ownership.mjs'),{readEarlyBundledDraft,readBundledNativeSkeleton,readBundledDraftResult,retainedInstalledBodyDraft}=await import('../src/reviewed-results-pack.mjs'),{verifiedCanonicalPublicSourceOrigin}=await import('../src/verified-public-query.mjs');
+ const packs=JSON.parse(await readFile(new URL('../src/public-draft-result-pack.json',import.meta.url)));
+ for(const [id,pageNo,n,owners] of [['foamtec-07',11,5,[27,29,31,32,33,34,36,38]],['foamtec-19',2,7,[24,26,28,29,30,31]],['foamtec-26',6,10,[28,30,31,32,33,34]],['foamtec-30',5,5,[11,13,15,16,17,18,20,22]]]){
+  const pack=packs.find(p=>p.id===id),bytes=new Uint8Array(await readFile(join(dirname(retained),id+'.pdf'))),edition=createHash('sha256').update(bytes).digest('hex');assert.equal(edition,pack.rawSHA);
+  const task=getDocument({data:bytes.slice(),disableFontFace:true,fontExtraProperties:true,verbosity:VerbosityLevel.ERRORS});
+  try{
+   const pg=await(await task.promise).getPage(pageNo),raw=await pg.getTextContent(),{section}=await extractNativePdfPageText({pg,raw,view:pg.getViewport({scale:1}),p:pageNo,OPS});
+   const v=readCurrentRaisedMarkSourceVariant(pack,section);assert.ok(v,id);assert.equal(v.requiresFreshVisual,true);assert.equal(v.paintAuthority,false);
+   assert.deepEqual(nativeItemOwnershipForPage(section).rows[n].indices,owners);assert.ok(v.body.lines[n].includes('®'));assert.ok(v.body.result[n].includes('®'));
+   const damaged=structuredClone(pack);damaged.body[pageNo-1].result[n]+='x';assert.equal(readCurrentRaisedMarkSourceVariant(damaged,section),null);assert.equal(readCurrentRaisedMarkSourceVariant(pack,{...section}),null);
+   const args={sha:edition,bytes:bytes.length,recipe:pack.recipe},early=readEarlyBundledDraft(args),skeleton=early?await readBundledNativeSkeleton(early.lazySource,args):null,{readExactAuthoredTailVariant}=await import('../src/exact-authored-tail-variant.mjs'),sections=skeleton?.sections.slice()??pack.nativeSkeleton.map((s,i)=>readExactAuthoredTailVariant(pack,i+1)?.section??s);
+   sections[pageNo-1]=section;const origin=verifiedCanonicalPublicSourceOrigin(edition,bytes.length,pack.pages),actual=readBundledDraftResult({origin,sections,recipe:pack.recipe});
+   assert.ok(actual,id);assert.deepEqual(actual.body[pageNo-1].lines,v.body.lines);assert.equal(actual.body[pageNo-1].result[n],v.body.result[n]);assert.equal(retainedInstalledBodyDraft(actual,edition,pageNo,n,v.body.lines[n])?.target,v.body.result[n]);assert.equal(actual.completedFramePages?.includes(pageNo),false,'historical changed page not mounted as fresh result');
+   if(early)assert.deepEqual(pack.body[pageNo-1].lines,early.body[pageNo-1].lines,'historical source reading remains separately auditable');
+  }finally{await task.destroy();}
+ }
+});

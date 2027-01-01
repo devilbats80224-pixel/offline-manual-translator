@@ -7,7 +7,7 @@ import {recordNativeRaisedDegreeGroups} from './native-raised-degree-groups.mjs'
 import {recoverNativeRunInCelsiusSourceRows,recordNativeRunInCelsiusSourceGroups,nativeRunInCelsiusSourceGroups} from './native-run-in-celsius-source.mjs';
 import {mayHaveNativeInterleavedBomRows,nativeRepeatedBomGlyphs,recoverNativeInterleavedBomRows} from './pdf-interleaved-bom.mjs';
 import {mayHaveInterleavedSupplyReads,recoverInterleavedSupplyReads} from './pdf-interleaved-supply-rows.mjs';
-import {isPdfSuperscriptOrdinal,isPdfRaisedTrademark,isPdfRaisedUnitExponent,pdfRaisedUnitExponentText,isPdfWrappedReference,isPdfFigureTail,isPdfLeadingFigureTail,isPdfAuthoredLeadingFigureTail,isPdfAuthoredUnloadingCaptionTail,isPdfAuthoredCompactCaptionTail,isPdfAuthoredCenteredCompoundTail,isPdfAuthoredStandaloneSopHeading,isPdfCompactNumericCaptionTail,isPdfCompactCaptionModelIdentity,isPdfCaptionContinuation,isPdfBoundedDiCaptionTail,isPdfStackedMaintenanceLabel,isPdfStackedDiamondGritLabel,isPdfMaintenanceTimeRow,isPdfContentsRow,isPdfAuthoredAdjacentClock,hasPdfColumnBreak,sharesPdfAlignment,isPdfJustifiedWordGap,canJoinPdfSupplyRows,joinPdfDiWaterPlacement,isPdfNumberedContinuation,isPdfRestrictionContinuation,isPdfTechnicalPhraseContinuation,isPdfEliminationContinuation,blocksPdfCrossColumnElimination,isPdfUnfinishedClauseContinuation,recognizesPdfDowntimeContinuation,isPdfCenteredDowntimeObjectiveContinuation,startsPdfIndependentRow,isPdfAuthoredProseContinuation} from './pdf-grouping.mjs';
+import {isPdfSuperscriptOrdinal,isPdfRaisedTrademark,isPdfMarkedPublisherFinalWipeGroup,isPdfRaisedUnitExponent,pdfRaisedUnitExponentText,isPdfWrappedReference,isPdfFigureTail,isPdfLeadingFigureTail,isPdfAuthoredLeadingFigureTail,isPdfAuthoredUnloadingCaptionTail,isPdfAuthoredCompactCaptionTail,isPdfAuthoredCenteredCompoundTail,isPdfAuthoredStandaloneSopHeading,isPdfCompactNumericCaptionTail,isPdfCompactCaptionModelIdentity,isPdfCaptionContinuation,isPdfBoundedDiCaptionTail,isPdfStackedMaintenanceLabel,isPdfStackedDiamondGritLabel,isPdfMaintenanceTimeRow,isPdfContentsRow,isPdfAuthoredAdjacentClock,hasPdfColumnBreak,sharesPdfAlignment,isPdfJustifiedWordGap,canJoinPdfSupplyRows,joinPdfDiWaterPlacement,isPdfNumberedContinuation,isPdfRestrictionContinuation,isPdfTechnicalPhraseContinuation,isPdfEliminationContinuation,blocksPdfCrossColumnElimination,isPdfUnfinishedClauseContinuation,recognizesPdfDowntimeContinuation,isPdfCenteredDowntimeObjectiveContinuation,startsPdfIndependentRow,isPdfAuthoredProseContinuation} from './pdf-grouping.mjs';
 const legacyProjection=new WeakMap(),sopHeadingPreviousProjection=new WeakMap(),clockPreviousProjection=new WeakMap(),outlinePreviousProjection=new WeakMap(),authoredProseOwners=new WeakMap();
 const latin=t=>/[A-Za-z]/u.test(t);
 export async function extractNativePdfPageText({pg,raw,view,p,OPS}={}){
@@ -38,19 +38,19 @@ export async function extractNativePdfPageText({pg,raw,view,p,OPS}={}){
       const outlinePrefixes=rotatedPage?new Map():nativeAuthoredOutlinePrefixes(raw.items);
       let authoredExpanded=false,sopHeadingSplit=false,clockExpanded=false,outlineExpanded=false,markerProjected=false,tiledCoverProjected=false;
       function project(selectedRows,selectedRunIn,authored=true,splitSopHeading=true,includeClock=true,includeOutline=true){
-      const units=[],lineBindings=new Map(),rangeLines=new Set(),clockLines=new Set(),outlineLines=new Set();
+      const units=[],lineBindings=new Map(),rangeLines=new Set(),clockLines=new Set(),outlineLines=new Set(),highMarkHeights=new Map();
       const rawIndices=new Map();
       for(const [i,item] of raw.items.entries())rawIndices.set(item,rawIndices.has(item)?null:i);
-      let line=[],clockInLine=false,outlineInLine=false;
+      let line=[],clockInLine=false,outlineInLine=false,highMarkInLine=false;
       function flush(){
         if(!line.length)return;
         const physical=nativeLineSourceProjection(line),t=physical.text,start=line[0];
         if((latin(t)||isPdfFigureTail(t)||isPdfLeadingFigureTail(t)||authored&&isPdfCompactNumericCaptionTail(t)&&isPdfCompactCaptionModelIdentity(units.at(-1)?.text,t,units.map(x=>x.text)))&&t.length&&start.dir!=='rtl') {
           const noOverlay=line.some(unsupportedRun);
           const unit={...physical,noOverlay,styleRuns:line.filter(k=>/[\p{L}\d]/u.test(k.str)).map(k=>({text:k.str,fontName:k.fontName,x:k.transform[4],y:k.transform[5],w:k.width})),tr:null,put(s){this.tr=s;}};
-          units.push(unit);lineBindings.set(unit,line.map(k=>rawIndices.get(k)));if(clockInLine)clockLines.add(unit);if(outlineInLine)outlineLines.add(unit);
+          units.push(unit);lineBindings.set(unit,line.map(k=>rawIndices.get(k)));if(highMarkInLine)highMarkHeights.set(unit,start.height);if(clockInLine)clockLines.add(unit);if(outlineInLine)outlineLines.add(unit);
         }
-        line=[];clockInLine=false;outlineInLine=false;
+        line=[];clockInLine=false;outlineInLine=false;highMarkInLine=false;
       }
       const provedStarts=new Map(selectedRows.map(r=>[r.indices[0],r]));
       const provedIndices=new Set(selectedRows.flatMap(r=>r.indices));
@@ -83,10 +83,13 @@ export async function extractNativePdfPageText({pg,raw,view,p,OPS}={}){
         if(clock){clockInLine=true;clockExpanded=true;authoredExpanded=true;}
         const outline=authored&&includeOutline&&line.length===1&&outlinePrefixes.get(b)===a;
         if(outline){outlineExpanded=true;authoredExpanded=true;outlineInLine=true;}
-        const superscript=prior&&(isPdfSuperscriptOrdinal(prior,k)||isPdfRaisedTrademark(prior,k)||isPdfRaisedUnitExponent(prior,k));
+        const highMark=prior&&authored&&isPdfRaisedTrademark(prior,k)&&!isPdfRaisedTrademark(prior,k,{authoredHigh:false});
+        if(highMark){authoredExpanded=true;highMarkInLine=true;}
+        const superscript=prior&&(isPdfSuperscriptOrdinal(prior,k)||isPdfRaisedTrademark(prior,k,{authoredHigh:authored})||isPdfRaisedUnitExponent(prior,k));
         if(prior&&!clock&&!outline&&!superscript&&(unsupportedRun(prior)!==unsupportedRun(k)||Math.abs(lastBody.transform[5]-k.transform[5])>2 || k.transform[4]<prior.transform[4]-2 || (k.transform[4]>prior.transform[4]+prior.width+Math.max(11,prior.height*1.5)&&!isPdfJustifiedWordGap(runs,runIndex,lastBody))||hasPdfColumnBreak(prior,k,line.map(x=>x.str).join(' '))))flush();
         if(k.str.trim())line.push(k);
-        if(k.hasEOL)flush();
+        const after=runs[runIndex+1],continuesHighMark=highMark&&after?.str?.trim()&&after.fontName===lastBody.fontName&&after.transform[5]===lastBody.transform[5]&&after.transform[4]>=k.transform[4]+k.width&&after.transform[4]-(k.transform[4]+k.width)<=after.height;
+        if(k.hasEOL&&!continuesHighMark)flush();
       }
       flush();
       const paragraph=[],expandedOwners=new Set(),nativePageLines=units.map(x=>x.text);
@@ -107,12 +110,33 @@ export async function extractNativePdfPageText({pg,raw,view,p,OPS}={}){
         if(standalone){authoredExpanded=true;sopHeadingSplit=true;}
         const eligible=old&&!clockLines.has(old)&&!standalone&&!rangeLines.has(old)&&!rangeLines.has(line)&&!last.exactBathPlacement&&!isPdfMaintenanceTimeRow(line.text)&&!/^PM Kit P\/N:/iu.test(line.text)&&canJoinPdfSupplyRows(old,line)&&!blocksPdfCrossColumnElimination(old,line)&&!old.noOverlay&&!line.noOverlay&&!isPdfContentsRow(last.text)&&!isPdfContentsRow(line.text);
         const numericCaption=isPdfCompactNumericCaptionTail(line.text);
-        const priorCan=eligible&&!numericCaption&&(downtimeTail?isPdfCenteredDowntimeObjectiveContinuation(paragraph.at(-2),last,line):isPdfUnfinishedClauseContinuation(old,line,last.boxes.length)||last.boxes.length<6&&(isPdfEliminationContinuation(old,line)||isPdfNumberedContinuation(old,line)||isPdfRestrictionContinuation(old,line)||isPdfWrappedReference({...old,text:last.text},line)||isPdfCaptionContinuation({...old,text:last.text},line)||isPdfTechnicalPhraseContinuation({...old,text:last.text},line)||isPdfStackedMaintenanceLabel({...old,text:last.text},line)||(last.boxes.length===1&&isPdfStackedDiamondGritLabel(old,line))||!isPdfFigureTail(line.text)&&sharesPdfAlignment(old,line)&&dy>=Math.min(old.h,line.h)*.68&&dy<=Math.max(old.h,line.h)*1.8
-          &&Math.abs(old.h-line.h)<3&&old.w>=48&&line.w>=32&&!/[.!?。:：]$/u.test(last.text.trim())&&!/\b(?:technique|procedure|instructions)$/iu.test(last.text.trim())&&!startsPdfIndependentRow(line.text)));
+        const highBody=highMarkHeights.get(old),highContinuation=highBody&&exactAdjacent()&&isPdfAuthoredProseContinuation({...last,boxes:last.boxes.map(b=>b===old?{...b,h:highBody}:b)},line);
+        const priorCan=eligible&&!numericCaption&&(highContinuation||(downtimeTail?isPdfCenteredDowntimeObjectiveContinuation(paragraph.at(-2),last,line):isPdfUnfinishedClauseContinuation(old,line,last.boxes.length)||last.boxes.length<6&&(isPdfEliminationContinuation(old,line)||isPdfNumberedContinuation(old,line)||isPdfRestrictionContinuation(old,line)||isPdfWrappedReference({...old,text:last.text},line)||isPdfCaptionContinuation({...old,text:last.text},line)||isPdfTechnicalPhraseContinuation({...old,text:last.text},line)||isPdfStackedMaintenanceLabel({...old,text:last.text},line)||(last.boxes.length===1&&isPdfStackedDiamondGritLabel(old,line))||!isPdfFigureTail(line.text)&&sharesPdfAlignment(old,line)&&dy>=Math.min(old.h,line.h)*.68&&dy<=Math.max(old.h,line.h)*1.8
+          &&Math.abs(old.h-line.h)<3&&old.w>=48&&line.w>=32&&!/[.!?。:：]$/u.test(last.text.trim())&&!/\b(?:technique|procedure|instructions)$/iu.test(last.text.trim())&&!startsPdfIndependentRow(line.text))));
         const expanded=authored&&eligible&&!priorCan&&exactAdjacent()&&(outlineLines.has(last?.boxes?.[0])&&isNativeOutlineMeasuredContinuation(last,line)||(!numericCaption&&isPdfAuthoredProseContinuation(last,line,{bareOutline: outlineLines.has(last?.boxes?.[0])}))||last.boxes.length<6&&(isPdfAuthoredCompactCaptionTail({...old,text:last.text},line,{sourceAdjacent:true,nativePageLines})||isPdfAuthoredCenteredCompoundTail({...old,text:last.text},line,{sourceAdjacent:true})||isPdfBoundedDiCaptionTail({...old,text:last.text},line,{sourceAdjacent:true})||isPdfAuthoredLeadingFigureTail({...old,text:last.text},line,{sourceAdjacent:true})||isPdfAuthoredUnloadingCaptionTail({...old,text:last.text},line,{sourceAdjacent:true})));
         if(expanded||clockLines.has(line)&&priorCan){authoredExpanded=true;expandedOwners.add(last);}
         if(priorCan||expanded){last.boxes.push(line);last.text+=' '+line.text;last.orig=last.text;}
         else if(latin(line.text)){const unit={text:line.text,orig:line.text,boxes:[line],tr:null,put(v){this.tr=v;}};paragraph.push(unit);if(rangeLines.has(line)||clockLines.has(line)||outlineLines.has(line))expandedOwners.add(unit);}
+      }
+      // The native PDF may mark a high registered sign as a line break,
+      // then place the remainder beside it. Both are members of one
+      // authored note; preserve all four actual original boxes to let the
+      // current compositor reflow the whole target in the note's real area.
+      if(authored&&!rotatedPage)for(let i=1;i+2<paragraph.length;i++){
+       const count=[2,3].find(n=>i+n<paragraph.length&&isPdfMarkedPublisherFinalWipeGroup(paragraph.slice(i-1,i+n+1).map(u=>u.orig)));
+       if(!count)continue;
+       const cohort=paragraph.slice(i,i+count),lines=cohort.flatMap(u=>u.boxes);
+       if(lines.some(b=>b.noOverlay))continue;
+       const indices=lines.map(line=>lineBindings.get(line));
+       if(indices.some(row=>!row?.length||!row.every(Number.isSafeInteger)))continue;
+       const flat=indices.flat(),runs=flat.map(n=>raw.items[n]);
+       if(flat.some((n,j)=>j&&(n<=flat[j-1]||raw.items.slice(flat[j-1]+1,n).some(r=>r.str?.trim()))))continue;
+       const first=indices[0].map(n=>raw.items[n]);
+       if(!first.some((r,j)=>j>0&&isPdfRaisedTrademark(first[j-1],r))||runs.some(r=>r.dir!=='ltr'||r.fontName!==first[0].fontName))continue;
+       const center=q=>q.x+q.w/2;
+       if(lines.some((q,j)=>j&&(!(q.y<lines[j-1].y)||Math.abs(center(q)-center(lines[0]))>1)))continue;
+       const text=cohort.map(u=>u.orig).join(' '),joined={text,orig:text,boxes:lines,tr:null,put(v){this.tr=v;}};
+       paragraph.splice(i,count,joined);expandedOwners.add(joined);authoredExpanded=true;
       }
       const section={label:'PDF 第 '+p+' 頁',p,view,units:paragraph};
       recordNativeRaisedDegreeGroups(raw,section);
