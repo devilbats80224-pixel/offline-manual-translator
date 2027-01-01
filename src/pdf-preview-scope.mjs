@@ -5,7 +5,7 @@ import {ordinaryVisualBodyCoverage,inspectOrdinaryVisualPage} from './ordinary-v
 import {createOrdinaryVisualBoundaryCheck} from './ordinary-visual-boundary.mjs';
 import {readOrdinaryArchiveBody} from './ordinary-archive-body.mjs';
 import {equalReviewedFixedBytes} from './native-reviewed-fixed-bytes.mjs';
-import {readBundledCompletedVisualFrame,captureVisualDraftLayoutMetadata} from './reviewed-results-pack.mjs';
+import {readBundledCompletedVisualFrame,readVerifiedInstalledVisualArchive,captureVisualDraftLayoutMetadata} from './reviewed-results-pack.mjs';
 export {captureVisualDraftLayoutMetadata} from './reviewed-results-pack.mjs';
 import {renderUnitRevision} from './render-unit-revision.mjs';
 import {readGraphicDraftPreview} from './graphic-draft-preview.mjs';
@@ -982,6 +982,18 @@ export function currentVisualDraftReport({section,body,rows,layout,overflow,page
 const capturedVisualDraftFrames=new WeakSet();
 function sealCapturedVisualDraftFrame(frame){const value=Object.freeze(frame);capturedVisualDraftFrames.add(value);return value;}
 export const isCapturedVisualDraftFrame=frame=>capturedVisualDraftFrames.has(frame);
+// A verified installed visual archive already owns the exact current source,
+// target and pixels. Preserve its private receipt and expose the same
+// immutable source-only frame to both mounted preview and Save collectors.
+export function captureCurrentInstalledArchiveFrame(receipt,{page,body,image,current}={}){
+ try{
+  const proof=readVerifiedInstalledVisualArchive(receipt,{page,body,image}),v=receipt?.geometry?.viewBox;
+  if(!proof?.current()||receipt.page!==page||receipt.sourceOnly!==true||receipt.paintAuthority!==false||receipt.saveAuthority!==false||receipt.saveVerified!==false||!Array.isArray(v)||v.length!==4||v[0]!==0||v[1]!==0||receipt.geometry.userUnit!==1||!Array.isArray(receipt.rows)||typeof current!=='function')return null;
+  let valid=true;const live=()=>{try{return valid=valid&&current()===true&&receipt.current()===true&&proof.current()===true;}catch{return valid=false;}};
+  return live()?sealCapturedVisualDraftFrame({page,width:v[2]-v[0],height:v[3]-v[1],rotation:receipt.geometry.rotation,canvasWidth:receipt.width,canvasHeight:receipt.height,png:receipt.after,pngSHA:receipt.afterSHA,originalPNG:receipt.before,originalPNGSHA:receipt.beforeSHA,rows:receipt.rows,layout:receipt.layout,overflow:receipt.overflow,sourceSHA:receipt.edition,current:live,archiveReceipt:receipt,reusedArchive:true,reusedCurrentPreview:true,sourceOnly:true,paintAuthority:false,saveAuthority:false,saveVerified:false}):null;
+ }catch{return null;}
+}
+
 // A current source-reading projection may narrow a genuine captured frame;
 // it may not replace its byte/geometry/row identity or manufacture a private
 // frame from a structural copy. The original frame remains authoritative.

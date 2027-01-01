@@ -1,4 +1,5 @@
 import {readBundledCompletedVisualFrame,readVerifiedInstalledVisualArchive} from './reviewed-results-pack.mjs';
+import {captureCurrentInstalledArchiveFrame} from './pdf-preview-scope.mjs';
 
 // A private read lease belongs to the exact document, source section,
 // body/figure identities, geometry and lexical/repair revision, not to
@@ -27,7 +28,7 @@ export function createCurrentOrdinaryArchiveReader({eligible,captureLease,readRe
      if(!live())return null;
      const f=await readReceipt(prior,page,{current:live,body,image,geometry}),p=readVerifiedInstalledVisualArchive(f,{page,body,image});
      if(!f?.current()||f.edition!==edition||!p?.current()||!live()||!Array.isArray(f.rows))return null;
-     const frame=Object.freeze({page,png:f.after,originalPNG:f.before,pngSHA:f.afterSHA,originalPNGSHA:f.beforeSHA,canvasWidth:f.width,canvasHeight:f.height,rows:f.rows,layout:f.layout,overflow:f.overflow,current:f.current,archiveReceipt:f,reusedArchive:true,saveVerified:false,sourceOnly:true});
+     const frame=captureCurrentInstalledArchiveFrame(f,{page,body,image,current:live});if(!frame)return null;
      frames.set(frame,{page,body,image,proof:p});return frame;
     }).catch(()=>null).then(frame=>{if(!frame&&m.get(page)===issued)m.delete(page);return frame;});
    }
