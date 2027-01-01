@@ -1,7 +1,7 @@
 // Exact source-owned UI cell preview; never a previous translated bitmap,
 // adjacent product caption, or native/Save authority.
 import {readFreshReviewedUISourceCells} from './fresh-reviewed-graphic-source.mjs';
-import {ordinaryFlatLabelBackdrop} from './ordinary-direct-flat-label-visual.mjs';
+import {reviewedUISourceCellBackdrop} from './ordinary-direct-flat-label-visual.mjs';
 import {geometryFitSizes} from './geometry-fit-sizes.mjs';
 import {scopedCjkGlyphCoverage} from './pdf-native-chinese-carrier.mjs';
 const eq=(a,b)=>a?.length===b?.length&&a.every((v,i)=>v===b[i]),rect=q=>Array.isArray(q)&&q.length===4&&q.every(Number.isFinite)&&q[0]<q[2]&&q[1]<q[3],near=(a,b)=>rect(a)&&rect(b)&&a.every((v,i)=>Math.abs(v-b[i])<1e-6),overlap=(a,b)=>a[0]<b[2]&&b[0]<a[2]&&a[1]<b[3]&&b[1]<a[3],hash=async b=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',b)),v=>v.toString(16).padStart(2,'0')).join('');
@@ -55,8 +55,8 @@ export function composeReviewedUICell(prior,mask,backdrop){
  }
  return sourceInk&&targetInk&&changed?out:null;
 }
-export async function prepareOrdinaryReviewedUIVisual({doc,page,reading,placements,rasters,readImage,viewport,before,host,protectedPixels=[],createCanvas,current}={}){
- const result=[];
+export async function prepareOrdinaryReviewedUIVisual({doc,page,reading,placements,rasters,readImage,viewport,before,host,protectedPixels=[],createCanvas,current,onHold}={}){
+ const result=[],held=(cell,reason)=>{try{onHold?.(cell.ordinal,reason);}catch{}};
  try{
   const proof=readFreshReviewedUISourceCells(reading,{doc,page}),live=()=>current?.()===true&&proof?.current()===true;
   if(!live()||!Array.isArray(placements)||!Array.isArray(rasters)||!rasters.every(rect)||!Array.isArray(protectedPixels)||!protectedPixels.every(rect)||typeof readImage!=='function'||typeof createCanvas!=='function'||!host?.canvas||before===host.canvas||before.width!==host.canvas.width||before.height!==host.canvas.height||viewport?.rotation!==0||!scopedCjkGlyphCoverage(createCanvas))return null;
@@ -71,12 +71,12 @@ export async function prepareOrdinaryReviewedUIVisual({doc,page,reading,placemen
    for(const cell of owner.cells){
     if(!live())return null;
     const q=currentReviewedUICellBox(owner,cell,viewport);
-    if(!q||!inBox(q,W,H)||occupied.some(r=>overlap(q,r))||foreign.some(r=>overlap(q,r)))continue;
+    if(!q||!inBox(q,W,H)||occupied.some(r=>overlap(q,r))||foreign.some(r=>overlap(q,r))){held(cell,"foreign-or-geometry");continue;}
     const cropped=cropRGBA(asset,owner.width,cell.assetBox);
-    if(await hash(cropped)!==cell.assetCropSHA||cropped.some((v,i)=>i%4===3&&v!==255)||!live())continue;
+    if(await hash(cropped)!==cell.assetCropSHA||cropped.some((v,i)=>i%4===3&&v!==255)||!live()){held(cell,"asset-crop");continue;}
     const [x,y,r,b]=q,w=r-x,h=b-y,a=original.getImageData(x,y,w,h),prior=host.getImageData(x,y,w,h);
-    if(!eq(a.data,prior.data))continue;
-    const backdrop=ordinaryFlatLabelBackdrop(a.data,w,h);if(!backdrop)continue;
+    if(!eq(a.data,prior.data)){held(cell,"host-changed");continue;}
+    const backdrop=reviewedUISourceCellBackdrop(a.data,w,h);if(!backdrop){held(cell,"backdrop");continue;}
     const canvas=createCanvas(w,h);let composed=null;
     try{
      const g=canvas.getContext('2d',{willReadFrequently:true}),lines=cell.target.split('\n'),band=h/lines.length;
@@ -92,7 +92,7 @@ export async function prepareOrdinaryReviewedUIVisual({doc,page,reading,placemen
       composed=composeReviewedUICell(prior.data,mask,backdrop);if(composed)break;
      }
     }finally{canvas.width=canvas.height=0;}
-    if(!composed||!live())continue;
+    if(!composed||!live()){held(cell,"target-fit-or-current");continue;}
     const out=host.createImageData(w,h);out.data.set(composed);
     const originalStamp=a.data.slice(),hostStamp=prior.data.slice(),targetStamp=composed.slice();let committed=false,valid=true;
     const currentCell=()=>{try{return valid=valid&&live()&&eq(original.getImageData(x,y,w,h).data,originalStamp)&&eq(host.getImageData(x,y,w,h).data,committed?targetStamp:hostStamp);}catch{return valid=false;}};

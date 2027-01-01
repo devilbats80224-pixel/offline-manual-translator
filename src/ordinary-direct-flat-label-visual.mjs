@@ -20,9 +20,14 @@ function median(a){a.sort((x,y)=>x-y);return a[Math.floor(a.length/2)];}
 // Its border must be nearly flat and light or gray/yellow; every non-flat
 // pixel must be darker than the backing. This rules out opaque imagery,
 // arrow controls, colored artwork, and arbitrary patterned crop fills.
-export function ordinaryFlatLabelBackdrop(data,w,h){
+export function ordinaryFlatLabelBackdrop(data,w,h){return flatLabelBackdrop(data,w,h,false);}
+// Exact independently authenticated UI cell only: positive source ink and
+// actual interior/edge protection, rather than absolute crop dimensions.
+export function reviewedUISourceCellBackdrop(data,w,h){return flatLabelBackdrop(data,w,h,true);}
+function flatLabelBackdrop(data,w,h,authenticated){
  try{
- if(!px(w,h)||w<10||h<7||data?.length!==4*w*h)return null;
+ if(!px(w,h)||(!authenticated&&(w<10||h<7))||data?.length!==4*w*h)return null;
+ if(authenticated&&(w<=2||h<=2))return null; // no interior for unclipped target
  const channels=[[],[],[]],pix=(x,y)=>(y*w+x)*4;
  for(let i=0;i<data.length;i+=4){if(data[i+3]!==255)return null;for(let c=0;c<3;c++)channels[c].push(data[i+c]);}
  const bg=channels.map(median);
@@ -48,7 +53,7 @@ export function ordinaryFlatLabelBackdrop(data,w,h){
    }
  }
  // Other lines spanning a crop edge are not a reviewed interior stroke.
- if(edgeInk>edgeCount*.40||near<w*h*.48||ink<8||ink>w*h*.48)return null;
+ if(edgeInk>edgeCount*.40||near<w*h*.48||(authenticated?ink<=0:ink<8)||ink>w*h*.48)return null;
  for(const run of [Array.from({length:w},(_,i)=>mask[i]),Array.from({length:w},(_,i)=>mask[(h-1)*w+i]),Array.from({length:h},(_,i)=>mask[i*w]),Array.from({length:h},(_,i)=>mask[i*w+w-1])]){
   let count=0;for(const x of run){count=x?count+1:0;if(count>Math.max(7,run.length*.65))return null;}
  }

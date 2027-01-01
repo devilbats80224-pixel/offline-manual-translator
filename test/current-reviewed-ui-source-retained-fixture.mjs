@@ -19,12 +19,12 @@ for(const v of owners){const path=dirs.map(d=>join(d,v.file)).find(fs.existsSync
 const scale=q.height/(q.geometry.viewBox[3]-q.geometry.viewBox[1]),viewport={rotation:0,convertToViewportPoint:(x,y)=>[(x-q.geometry.viewBox[0])*scale,(q.geometry.viewBox[3]-y)*scale]};
 let live=true;
 const args={doc,page:q.page,reading:f.section,placements:named,rasters:raster,readImage:p=>assets.get(p.operatorIndex),viewport,before,host,protectedPixels:q.rows.flatMap(r=>r.boxes),createCanvas,current:()=>live};
-const r=await prepareOrdinaryReviewedUIVisual(args);assert.ok(r?.length);assert.equal(r.length,45);
+const held=[];const r=await prepareOrdinaryReviewedUIVisual({...args,onHold:(ordinal,reason)=>held.push({ordinal,reason})});assert.ok(r?.length);assert.equal(r.length,45);
 assert.equal((await prepareOrdinaryReviewedUIVisual({...args,readImage:p=>({...assets.get(p.operatorIndex),ref:'9R'})})).length,0);
 assert.equal((await prepareOrdinaryReviewedUIVisual({...args,protectedPixels:[[0,0,target.width,target.height]]})).length,0);
 let done=0;for(const v of r){assert.equal(v.saveAuthority,false);assert.ok(v.current()&&v.commit()&&v.current());done++;}
 const fin=host.getImageData(0,0,target.width,target.height).data,changed=r.map(()=>0);let outside=0;
 for(let i=0;i<fin.length;i+=4){if(fin.subarray(i,i+4).every((v,k)=>v===prior[i+k]))continue;const x=i/4%target.width,y=Math.floor(i/4/target.width),j=r.findIndex(z=>z.box[0]<=x&&x<z.box[2]&&z.box[1]<=y&&y<z.box[3]);if(j<0)outside++;else changed[j]++;}
 assert.equal(outside,0);assert.ok(changed.every(n=>n>0));assert.equal(H(host.getImageData(0,0,target.width,target.height).data),H(fin));live=false;assert.ok(r.every(v=>!v.current()));
-console.log(JSON.stringify({source:q.beforeSHA,host:q.afterSHA,done,rows:s.sourceReviewEvidence.sourceGraphicRows.length,changed:changed.reduce((a,b)=>a+b,0),outside,sourceRenders:0,models:0,saveAuthority:false}));
+console.log(JSON.stringify({source:q.beforeSHA,host:q.afterSHA,done,held,rows:s.sourceReviewEvidence.sourceGraphicRows.length,changed:changed.reduce((a,b)=>a+b,0),outside,sourceRenders:0,models:0,saveAuthority:false}));
 before.width=before.height=target.width=target.height=0;

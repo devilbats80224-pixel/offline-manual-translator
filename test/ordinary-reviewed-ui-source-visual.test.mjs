@@ -44,3 +44,15 @@ test('current completion binds duplicate UI words to their exact source operator
  frame.layout=[record,record];assert.equal(check().includes(cell.ordinal),true);
  frame.layout=[{...record,box:[0,0,10,10]}];assert.equal(check().includes(cell.ordinal),true);
 });
+
+test('authenticated tiny source crop uses actual positive ink and clean edge, not legacy absolute dimensions/count',async()=>{
+ const {ordinaryFlatLabelBackdrop,reviewedUISourceCellBackdrop:reviewed}=await import('../src/ordinary-direct-flat-label-visual.mjs'),reviewedUISourceCellBackdrop=reviewed??ordinaryFlatLabelBackdrop;
+ const w=7,h=5,rgba=new Uint8Array(w*h*4).fill(255);
+ for(const [x,y] of [[2,2],[3,2],[4,2]])rgba.set([20,20,20,255],(y*w+x)*4);
+ assert.equal(ordinaryFlatLabelBackdrop(rgba,w,h),null);
+ const proof=reviewedUISourceCellBackdrop(rgba,w,h);assert.ok(proof);assert.equal(proof.ink,3);
+ const empty=new Uint8Array(w*h*4).fill(255);assert.equal(reviewedUISourceCellBackdrop(empty,w,h),null);
+ const wrong=rgba.slice();wrong.set([0,0,255,255],(2*w+3)*4);assert.equal(reviewedUISourceCellBackdrop(wrong,w,h),null);
+ const transparent=rgba.slice();transparent[3]=0;assert.equal(reviewedUISourceCellBackdrop(transparent,w,h),null);
+ const edge=rgba.slice();for(let y=0;y<2;y++)for(let x=0;x<w;x++)edge.set([0,0,0,255],(y*w+x)*4);assert.equal(reviewedUISourceCellBackdrop(edge,w,h),null);
+});
