@@ -1,7 +1,8 @@
 // Exact source frame asset transport. The source data remains draft-only;
 // neither this manifest nor its generated provider grants paint authority.
 import {createHash} from 'node:crypto';
-import {readFile,writeFile,unlink} from 'node:fs/promises';
+import {readFile,writeFile,unlink,open,mkdtemp,rename,rmdir} from 'node:fs/promises';
+import {applyQualifiedFrameEditionDeltas} from './qualified-frame-replacement-delta.mjs';
 import path from 'node:path';
 import {pathToFileURL} from 'node:url';
 const digest=/^[a-f0-9]{64}$/u;
@@ -88,6 +89,64 @@ export async function writeSourcePreviewShards({input,sourceRows,sourceDir='src'
  for(const s of prior?.shards??[])if(!files.has(s.file))await unlink(path.join(sourceDir,s.file));
  return manifest;
 }
+// Incremental exact source frame replacement uses the same manifest/order
+// as the aggregate writer. Verify current shard bytes and global ordered
+// SHA, compute the new ordered digest from raw record bytes, and write
+// only affected edition shards. Never assemble the entire image archive.
+export async function writeSourcePreviewShardDeltas({sourceDir='src',deltas,expectedManifestSHA}={}){
+ need(Array.isArray(deltas)&&deltas.length>0&&digest.test(expectedManifestSHA),'qualified delta input');
+ const manifestPath=path.join(sourceDir,manifestName),beforeManifest=await readFile(manifestPath),before=JSON.parse(beforeManifest),groups=checkManifest(before);
+ need(hash(beforeManifest)===expectedManifestSHA,'current exact manifest');
+ const provider=await readFile(path.join(sourceDir,providerName),'utf8');
+ need(provider===sourcePreviewProvider(before),'generated provider binding');
+ const byEdition=new Map(),keys=new Set();
+ for(const d of deltas){const k=d?.edition+':'+d?.page;need(groups.has(d?.edition)&&!keys.has(k),'one current edition/page delta');keys.add(k);const a=byEdition.get(d.edition)??[];a.push(d);byEdition.set(d.edition,a);}
+ const positions=new Map(),changes=new Map(),nextShards=[],handles=new Map(),temp=await mkdtemp(path.join(sourceDir,'.qualified-frame-delta-')),staged=[];
+ try{
+  // One shard at a time, canonical record bytes must agree with installed
+  // compact JSON. Keep offsets, not decoded base64 frame copies.
+  for(const s of groups.values()){
+   const file=path.join(sourceDir,s.file),raw=await readFile(file);
+   need(raw.length===s.bytes&&hash(raw)===s.sha256,'exact raw shard bytes');
+   const rows=JSON.parse(raw.toString('utf8'));need(Array.isArray(rows)&&rows.length===s.count&&rows.every(r=>r?.edition===s.edition),'edition/count');
+   let offset=1;const offsets=[];
+   for(const row of rows){const bytes=Buffer.from(JSON.stringify(row));need(raw.subarray(offset,offset+bytes.length).equals(bytes)&&raw[offset+bytes.length]===(offset+bytes.length===raw.length-1?93:44),'canonical exact record bytes');offsets.push({offset,length:bytes.length});offset+=bytes.length+1;}
+   need(offset===raw.length,'canonical array boundary');positions.set(s.edition,offsets);handles.set(s.edition,await open(file,'r'));
+   const delta=byEdition.get(s.edition);if(!delta){nextShards.push(s);continue;}
+   const next=applyQualifiedFrameEditionDeltas(rows,delta);need(next&&next.length===rows.length,'exact previous frame replacement');
+   const buffers=next.map((r,i)=>{if(r===rows[i])return raw.subarray(offsets[i].offset,offsets[i].offset+offsets[i].length);const b=Buffer.from(JSON.stringify(r));changes.set(s.edition+':'+i,b);return b;});
+   const parts=[Buffer.from('[')];for(const [i,b]of buffers.entries()){if(i)parts.push(Buffer.from(','));parts.push(b);}parts.push(Buffer.from(']'));
+   const updated=Buffer.concat(parts);need(updated.length<maxBytes,'edition shard exceeds source asset size ceiling');
+   const save=path.join(temp,s.file);await writeFile(save,updated);staged.push({file:s.file,save});nextShards.push({...s,bytes:updated.length,sha256:hash(updated)});
+  }
+  need(changes.size===deltas.length&&staged.length===byEdition.size,'exact affected frame count');
+  // Existing global order interleaves editions. Read each old record
+  // once in that order; share untouched bytes for BOTH old and new
+  // digest, substituting only the exact staged new record bytes.
+  const oldHash=createHash('sha256').update('['),newHash=createHash('sha256').update('[');
+  for(const [j,[edition,i]]of before.order.entries()){
+   if(j){oldHash.update(',');newHash.update(',');}
+   const r=positions.get(edition)?.[i],fh=handles.get(edition);need(r&&fh,'exact ordered record offset');
+   const bytes=Buffer.allocUnsafe(r.length);let at=0;while(at<bytes.length){const got=await fh.read(bytes,at,bytes.length-at,r.offset+at);need(got.bytesRead>0,'ordered source record truncated');at+=got.bytesRead;}
+   oldHash.update(bytes);newHash.update(changes.get(edition+':'+i)??bytes);
+  }
+  oldHash.update(']');newHash.update(']');need(oldHash.digest('hex')===before.orderedSHA,'exact original global order');
+  const manifest={...before,orderedSHA:newHash.digest('hex'),shards:nextShards};checkManifest(manifest);
+  need(sourcePreviewProvider(manifest)===provider,'unchanged source provider and ordering');
+  for(const a of staged){const raw=await readFile(a.save),s=nextShards.find(s=>s.file===a.file);need(raw.length===s.bytes&&hash(raw)===s.sha256,'staged exact shard bytes');}
+  const newManifest=path.join(temp,manifestName);await writeFile(newManifest,JSON.stringify(manifest)+'\n');staged.push({file:manifestName,save:newManifest});
+  for(const fh of handles.values())await fh.close();handles.clear();
+  // The caller commits the registry and these source assets atomically
+  // on an isolated Git branch. Do not write any file before all checks.
+  for(const a of staged)await rename(a.save,path.join(sourceDir,a.file));
+  return {manifest,updatedFrames:changes.size,updatedShards:nextShards.filter(s=>s.sha256!==groups.get(s.edition).sha256).map(s=>s.file),unchangedShards:nextShards.length-staged.length+1};
+ }finally{
+  for(const fh of handles.values())await fh.close().catch(()=>{});
+  for(const a of staged)await unlink(a.save).catch(e=>{if(e.code!=='ENOENT')throw e;});
+  await rmdir(temp).catch(e=>{if(e.code!=='ENOENT')throw e;});
+ }
+}
+
 if(process.argv[1]&&pathToFileURL(path.resolve(process.argv[1])).href===import.meta.url){
  const input=process.argv[2]??path.join('src',aggregateName);
  const m=await writeSourcePreviewShards({input});

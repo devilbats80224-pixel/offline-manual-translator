@@ -42,3 +42,18 @@ test('adding one exact edition frame does not rewrite the independently verified
   assert.notEqual((await stat(changed)).mtimeMs,time);assert.deepEqual(await readSourcePreviewShards(dir),next);
  }finally{await rm(dir,{recursive:true,force:true});}
 });
+
+import {writeSourcePreviewShardDeltas}from'../scripts/source-preview-shards.mjs';
+test('qualified per-page delta updates only affected edition, verifies exact interleaved prior and next hashes',async()=>{
+ const dir=await mkdtemp(path.join(process.cwd(),'.qualified-frame-delta-test-'));
+ try{
+  const oldRows=[{schema:'public-draft-page-frame-v1',edition:a,page:1,text:'甲 "quote" \\ 設備'},{schema:'public-draft-page-frame-v1',edition:b,page:2,text:'乙'},{schema:'public-draft-page-frame-v1',edition:a,page:3,text:'丙'}];
+  await writeSourcePreviewShards({sourceRows:oldRows,sourceDir:dir});
+  const replaced={...oldRows[0],text:'甲新版',retainedSearchableProofSHA:'c'.repeat(64)},d={schema:'one-exact-qualified-frame-replacement-delta-v1',sourceOnly:true,automaticStore:false,paintAuthority:false,saveAuthority:false,installedArchiveAuthority:false,edition:a,page:1,oldFrameSHA:hash(JSON.stringify(oldRows[0])),newFrameSHA:hash(JSON.stringify(replaced)),newProofSHA:replaced.retainedSearchableProofSHA,replacementFrame:replaced};
+  const manifest=path.join(dir,manifestName),other=path.join(dir,shardName(b)),oldManifest=await readFile(manifest),oldOther=await readFile(other);await utimes(other,1000,1000);const mtime=(await stat(other)).mtimeMs,provider=await readFile(path.join(dir,providerName));
+  const result=await writeSourcePreviewShardDeltas({sourceDir:dir,deltas:[d],expectedManifestSHA:hash(oldManifest)});
+  assert.deepEqual(result.updatedShards,[shardName(a)]);assert.equal(result.updatedFrames,1);assert.equal(result.unchangedShards,1);assert.deepEqual(await readSourcePreviewShards(dir),[replaced,...oldRows.slice(1)]);assert.deepEqual(await readFile(other),oldOther);assert.equal((await stat(other)).mtimeMs,mtime);assert.deepEqual(await readFile(path.join(dir,providerName)),provider);
+  const newer=await readFile(manifest);await assert.rejects(writeSourcePreviewShardDeltas({sourceDir:dir,deltas:[d],expectedManifestSHA:hash(newer)}),/exact previous frame replacement/);assert.deepEqual(await readFile(manifest),newer);
+  await assert.rejects(writeSourcePreviewShardDeltas({sourceDir:dir,deltas:[d],expectedManifestSHA:hash(oldManifest)}),/current exact manifest/);
+ }finally{await rm(dir,{recursive:true,force:true});}
+});
