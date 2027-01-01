@@ -1,4 +1,4 @@
-import {ordinarySourceStage} from './ordinary-source-stage-diagnostic.mjs';
+import {ordinarySourceStage,isRetainedPhysicalStage} from './ordinary-source-stage-diagnostic.mjs';
 import {selectCurrentIntactOrdinaryReading} from './ordinary-current-intact-reading.mjs';
 // Ordinary draft-only placement for exact authenticated recovered readings.
 // One selected-only source render, retained actual source/host pixels. No
@@ -78,7 +78,7 @@ export function currentAtomicOrdinaryRemainder({displayPage,displayRows,atomicSt
  }catch{return null;}
 }
 export async function prepareOrdinaryExactRecoveredVisual({doc,section,page,raw,list,OPS,byUnit,terms,body=null,selectedOrdinals=null,readPlacedTail=null,readPrimary=()=>null,approvedReadings=[],viewport,before,host,createCanvas,annotations=[],protectedBoxes=[],postCommit=()=>true,font='Noto Sans CJK TC',blocked,current,onStage}={}){
- const note=x=>{try{onStage?.(x);}catch{}},hold=x=>{note(x);return null;},held=[],made=[];
+ const note=x=>{try{onStage?.(x);}catch{}},hold=x=>{const stage='retained-physical-'+(x.startsWith('source-exterior-pixel-')?'source-exterior':x)+'-held';if(isRetainedPhysicalStage(stage))note(stage);note(x);return null;},held=[],made=[];
  try{
   if(!current?.()||typeof blocked!=='function'||typeof postCommit!=='function'||!Array.isArray(protectedBoxes)||protectedBoxes.some(q=>!rect(q)||!q.every(Number.isSafeInteger)||q[0]<0||q[1]<0||q[2]>before.width||q[3]>before.height)||!(byUnit instanceof Map)||doc.sections[section.p-1]!==section||page.pageNumber!==section.p||page.rotate!==0||!same(page.getViewport({scale:viewport.scale}).transform,viewport.transform)||before===host.canvas||before.width!==host.canvas.width||before.height!==host.canvas.height||before.width!==Math.ceil(viewport.width)||before.height!==Math.ceil(viewport.height))return hold('scene');
   ordinarySourceStage('shared-source-enter');
@@ -139,7 +139,7 @@ export async function prepareOrdinaryExactRecoveredVisual({doc,section,page,raw,
    const reading=selected?.reading??recovered??known??(!token&&!u.orig.includes('\ufffd')&&candidate&&printedNumericInvariant(candidate.source,candidate.text).exact&&admitsDomainSentence(candidate.source,candidate.text)&&conditionScreen(candidate.source,candidate.text)&&exactBrandOrder(candidate.source,candidate.text)?candidate:null);
    if(!reading)continue;add([i],reading,[gather(i,u,!!recovered)]);
   }
-  if(!rows.length)return hold('no-source-owners');
+  if(!rows.length){const first=held[0]?.stage,stage='retained-physical-'+first+'-held';if(isRetainedPhysicalStage(stage))note(stage);return hold('no-source-owners');}
   const groups=rows.flatMap(r=>r.lines.map(l=>l.ids)).sort((a,b)=>a[0]-b[0]),hashes=reviewedSingletonSelectedRawSHAs(list,OPS,groups);
   if(!hashes)return hold('show-hash');
   const geometry=atomicSourceProtectedGeometry(raw,allRaw,list,viewport.viewBox,OPS,{fillGeometry:true,records:true,retainOrthogonalVectorText:true}),raster=rasterBounds(list,OPS);

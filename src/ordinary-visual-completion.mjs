@@ -1,3 +1,4 @@
+import {isRetainedPhysicalStage} from './ordinary-source-stage-diagnostic.mjs';
 import {readRpsDiagramLiteralRole} from './rps-maintenance-body.mjs';
 import {isCurrentRetainedOrdinaryGroup} from './retained-reading-alignment.mjs';
 import {readComparisonFigureCaption} from './supply-labels.mjs';
@@ -394,7 +395,7 @@ export function ordinaryVisualStageEvidence(event,elapsedMs){
  const bom=/^ui-layout-ordinary-bom-(?:group-eligible|fit-current|fit-held|held-(?:source|link|geometry|separator|anchor|blocker|right|dimensions|white|fit|target|stamp|exception))$/u;
  const multiline=/^local-multiline-(?:shared-selected-clean-current|source-lines-current|natural-target-current|numbered-procedure-role-current|flexible-authored-current|selected-omission-(?:source-current|(?:local-outside|opacity|protected-backing|host-selected-current|source-coverage)-held)|(?:semantic|viewport|trace|source-height|raw-line|show-match|show-identity|source-current|marks|foreign-geometry|authored-roles|authored-alias|crop-geometry|local-original|local-clean|recorded-source-current|mounted-source|target-fit|target-current|target-backing|host-current|prior-overlap|host-protection|exception)-held|committed)$/u;
  const fast=/^ordinary-fast-(?:(?:input|owner|owner-current|source-page|source-compatible-cohort|source-trace|source-owner|source-line|source-show|source-order|source-link-overlap|source-marks|source-graphics|source-protection|source-roles|source-ink|target-fit)-held|source-ready|target-ready|committed)$/u;
- const category=isOrdinaryAdjacentArtworkStage(stage)||known.test(stage)||local.test(stage)||group.test(stage)||ownerAttempt.test(stage)||bom.test(stage)||multiline.test(stage)||fast.test(stage)?stage:stage==='compose-start'||stage==='compose-end'?stage:/(?:source|owner)-(?:held|prepare|ready|current|start|end)/u.test(stage)?'source-owner':/(?:target|fit)-(?:held|ready|current|start|end)/u.test(stage)?'target-fit':/(?:commit|compose|paint)-(?:held|ready|current|start|end)/u.test(stage)?'paint-commit':null;
+ const category=isRetainedPhysicalStage(stage)||isOrdinaryAdjacentArtworkStage(stage)||known.test(stage)||local.test(stage)||group.test(stage)||ownerAttempt.test(stage)||bom.test(stage)||multiline.test(stage)||fast.test(stage)?stage:stage==='compose-start'||stage==='compose-end'?stage:/(?:source|owner)-(?:held|prepare|ready|current|start|end)/u.test(stage)?'source-owner':/(?:target|fit)-(?:held|ready|current|start|end)/u.test(stage)?'target-fit':/(?:commit|compose|paint)-(?:held|ready|current|start|end)/u.test(stage)?'paint-commit':null;
  return category?{stage:category,elapsedMs:Math.max(0,Math.round(elapsedMs))}:null;
 }
 
@@ -402,8 +403,9 @@ export function ordinaryVisualStageEvidence(event,elapsedMs){
 // placement emits more than the bounded page evidence capacity.
 export function appendOrdinaryVisualStageEvidence(stages,entry){
  if(!entry)return;
- if(isOrdinaryAdjacentArtworkStage(entry.stage)&&stages.some(x=>x.stage===entry.stage))return;
- if(stages.length>=48){let victim=stages.findIndex((x,i)=>i>=32&&!isOrdinaryAdjacentArtworkStage(x.stage));if(victim<0)victim=stages.findIndex(x=>!isOrdinaryAdjacentArtworkStage(x.stage));if(victim<0)return;stages.splice(victim,1);}
+ const essential=x=>isOrdinaryAdjacentArtworkStage(x)||isRetainedPhysicalStage(x);
+ if(essential(entry.stage)&&stages.some(x=>x.stage===entry.stage))return;
+ if(stages.length>=48){let victim=stages.findIndex((x,i)=>i>=32&&!essential(x.stage));if(victim<0)victim=stages.findIndex(x=>!essential(x.stage));if(victim<0)return;stages.splice(victim,1);}
  stages.push(entry);
 }
 
