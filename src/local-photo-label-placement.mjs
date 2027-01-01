@@ -10,7 +10,7 @@ export function exactPhotoNoteEvidence(claim,scope){
  return !!claim&&!!scope&&digest(claim.edition)&&digest(claim.assetSHA)&&claim.edition===scope.edition&&claim.page===scope.page&&claim.ownerKey===scope.ownerKey&&claim.operatorIndex===scope.operatorIndex&&claim.assetSHA===scope.assetSHA&&(claim.maskSHA??null)===(scope.maskSHA??null)&&(claim.maskSHA==null||digest(claim.maskSHA))&&Array.isArray(claim.ownerBox)&&claim.ownerBox.length===4&&Array.isArray(scope.ownerBox)&&scope.ownerBox.length===4&&claim.ownerBox.every((v,i)=>Number.isFinite(v)&&Math.abs(v-scope.ownerBox[i])<1e-6)&&Array.isArray(claim.lines)&&claim.lines.length>0&&claim.lines.every(v=>typeof v==='string'&&v.length>0);
 }
 const intersectArea=(a,b)=>Math.max(0,Math.min(a[2],b[2])-Math.max(a[0],b[0]))*Math.max(0,Math.min(a[3],b[3])-Math.max(a[1],b[1]));
-export function buildNearPhotoLabelPlan({pixels,width,height,protectedRects=[],groups=[],measureText,fontSize,minFontSize=12,margin=6,padding=4,threshold=246}={}){
+export function buildNearPhotoLabelPlan({pixels,width,height,protectedRects=[],groups=[],measureText,fontSize,minFontSize=12,margin=6,padding=4,threshold=246,preferSourceAttachment=false}={}){
  if(!Number.isInteger(width)||!Number.isInteger(height)||width<=0||height<=0||!Number.isSafeInteger(width*height)||width*height>0xffffffff||!(pixels instanceof Uint8ClampedArray||pixels instanceof Uint8Array)||pixels.length!==width*height*4||typeof measureText!=='function'||!Array.isArray(groups)||!Array.isArray(protectedRects)||!protectedRects.every(r=>validRect(r,width,height)))return [];
  const stride=width+1,sum=new Uint32Array(stride*(height+1));
  for(let y=0;y<height;y++){let row=0;for(let x=0;x<width;x++){const p=(y*width+x)*4;row+=pixels[p+3]<250||Math.min(pixels[p],pixels[p+1],pixels[p+2])<threshold?1:0;const k=(y+1)*stride+x+1;sum[k]=sum[k-stride]+row;}}
@@ -43,22 +43,24 @@ export function buildNearPhotoLabelPlan({pixels,width,height,protectedRects=[],g
     if(dimensions.has(key))continue;dimensions.add(key);
     if(w>width-2*margin||h>height-2*margin)continue;
     const [l,t,r,b]=figure,cx=(l+r)/2,cy=(t+b)/2;let best=null;
-    const attached=rr=>{
-     if(!g.compact||g.relaxedAttachment===true||!validRect(g.ownerBounds,width,height))return true;
+    const sourceAttachment=rr=>{
+     if(!validRect(g.ownerBounds,width,height))return null;
      const [ol,ot,or,ob]=g.ownerBounds,ix0=Math.max(l,rr[0]),ix1=Math.min(r,rr[2]),iy0=Math.max(t,rr[1]),iy1=Math.min(b,rr[3]);
      // A source-adjacent group must have an unbroken visible paper
      // connection toward its own output. Crossing intervening authored
      // body text/foreign drawing is not a nearby placement.
      const corridors=[];
-     if(ix0<ix1&&rr[3]<=ot)corridors.push([ix0,rr[3],ix1,ot]);
-     if(ix0<ix1&&rr[1]>=ob)corridors.push([ix0,ob,ix1,rr[1]]);
-     if(iy0<iy1&&rr[2]<=ol)corridors.push([rr[2],iy0,ol,iy1]);
-     if(iy0<iy1&&rr[0]>=or)corridors.push([or,iy0,rr[0],iy1]);
-     return corridors.some(q=>q[0]===q[2]||q[1]===q[3]||validRect(q,width,height)&&!ink(q)&&!fixed.some(v=>overlap(q,v)));
+     const sides=[Math.max(0,t-ot),Math.max(0,ob-b),Math.max(0,l-ol),Math.max(0,or-r)],nearest=Math.min(...sides);
+     if(ix0<ix1&&rr[3]<=ot)corridors.push([[ix0,rr[3],ix1,ot],sides[0]]);
+     if(ix0<ix1&&rr[1]>=ob)corridors.push([[ix0,ob,ix1,rr[1]],sides[1]]);
+     if(iy0<iy1&&rr[2]<=ol)corridors.push([[rr[2],iy0,ol,iy1],sides[2]]);
+     if(iy0<iy1&&rr[0]>=or)corridors.push([[or,iy0,rr[0],iy1],sides[3]]);
+     const connected=corridors.filter(([q])=>q[0]===q[2]||q[1]===q[3]||validRect(q,width,height)&&!ink(q)&&!fixed.some(v=>overlap(q,v)));
+     return connected.length?{facing:connected.some(([,d])=>d===nearest),edgeDistance:Math.min(...connected.map(([,d])=>d))}:null;
     };
-    const consider=(x,y)=>{const rr=[x,y,x+w,y+h];if(!safe(rr)||!attached(rr))return false;const vertical=Math.max(0,Math.min(rr[3],b)-Math.max(rr[1],t)),horizontal=Math.max(0,Math.min(rr[2],r)-Math.max(rr[0],l));
+    const consider=(x,y)=>{const rr=[x,y,x+w,y+h];if(!safe(rr))return false;const attachment=sourceAttachment(rr),connected=!!attachment,facing=attachment?.facing===true;if(g.compact&&g.relaxedAttachment!==true&&validRect(g.ownerBounds,width,height)&&!connected)return false;const vertical=Math.max(0,Math.min(rr[3],b)-Math.max(rr[1],t)),horizontal=Math.max(0,Math.min(rr[2],r)-Math.max(rr[0],l));
      const dist=Math.hypot((x+w/2)-cx,(y+h/2)-cy),score=dist-.45*Math.max(vertical,horizontal);
-     if(!best||score<best.score)best={id:g.id,box:rr,lines:lines.slice(),fontSize:f,lineHeight:lh,padding,score,owner:figure.slice(),...(slots?{slots}: {})};return true;};
+     if(!best||(preferSourceAttachment&&facing!==best.sourceFacing?facing:preferSourceAttachment&&connected!==best.sourceAttached?connected:score<best.score))best={id:g.id,box:rr,lines:lines.slice(),fontSize:f,lineHeight:lh,padding,score,owner:figure.slice(),sourceAttached:connected,sourceFacing:facing,...(slots?{slots}: {})};return true;};
     // For compact source-bound controls start at the real outer owner
     // boundary; the direct source cell is often deep inside the figure.
     const [sl,st,sr,sb]=g.compact&&validRect(g.ownerBounds,width,height)?g.ownerBounds:figure;
@@ -77,7 +79,7 @@ export function buildNearPhotoLabelPlan({pixels,width,height,protectedRects=[],g
       if(best)break;
      }
     }
-    if(best&&(!bestForFont||best.score<bestForFont.score))bestForFont=best;
+    if(best&&(!bestForFont||(preferSourceAttachment&&best.sourceFacing!==bestForFont.sourceFacing?best.sourceFacing:preferSourceAttachment&&best.sourceAttached!==bestForFont.sourceAttached?best.sourceAttached:best.score<bestForFont.score)))bestForFont=best;
    }
    if(bestForFont){selected=bestForFont;break;}
   }
@@ -108,7 +110,7 @@ export function mapOwnedDirectLabel(claim,scope,viewport,label){
 // Actual ordinary preview fallback, never an original-photo replacement or
 // Save permission. Inspect the two already-mounted planes once, then commit
 // only the selected blank local rectangle. No new page render or recognition.
-export function placeVerifiedAdjacentPhotoReadings({before,host,groups,strategies,protectedRects,createCanvas,current,acceptLine}){
+export function placeVerifiedAdjacentPhotoReadings({before,host,groups,strategies,protectedRects,createCanvas,current,acceptLine,preferSourceAttachment=false}){
  const receipts=[];let measure;
  try{
   const W=before.width,H=before.height,original=before.getContext('2d',{willReadFrequently:true});
@@ -117,6 +119,22 @@ export function placeVerifiedAdjacentPhotoReadings({before,host,groups,strategie
   for(let i=0;i<b.length;i++)occupancy[i]=Math.min(a[i],b[i]);
   measure=createCanvas(1,1);const m=measure.getContext('2d'),measureText=(text,size)=>{m.font=size+'px "Noto Sans CJK TC", "PingFang TC", "Microsoft JhengHei", sans-serif';return m.measureText(text).width;};
   const same=(x,y)=>x.length===y.length&&x.every((v,i)=>v===y[i]),byId=new Map(groups.map(g=>[g.id,g])),allSourceKeys=new Set(groups.flatMap(g=>g.memberKeys??[g.id])),choices=Array.isArray(strategies)&&strategies.length?strategies.map(ids=>ids.map(id=>byId.get(id)).filter(Boolean)):[groups],cache=new Map();
+  const prepare=n=>{
+    const [x,y,r,t]=n.box,w=r-x,h=t-y,g=byId.get(n.id),cacheKey=JSON.stringify([n.id,n.box,n.fontSize,n.slots??null,n.sourceAttached,n.sourceFacing]);if(!g)return null;
+    if(cache.has(cacheKey)){const saved=cache.get(cacheKey);return saved;}
+    const src=original.getImageData(x,y,w,h),prior=host.getImageData(x,y,w,h);
+    if(src.data.some(v=>v<246)||prior.data.some(v=>v<246)){cache.set(cacheKey,null);return null;}
+    let prepared=null;const local=createCanvas(w,h);
+    try{
+     const ctx=local.getContext('2d',{willReadFrequently:true});ctx.putImageData(prior,0,0);
+     if(!paintNearPhotoLabelPlan(ctx,[{...n,box:[0,0,w,h]}],current))return null;
+     const out=ctx.getImageData(0,0,w,h);if(same(out.data,prior.data)||!current())return null;
+     const lineBoxes=n.slots?n.slots.map(s=>Object.freeze([x+s.box[0],y+s.box[1],x+s.box[2],y+s.box[3]])):n.lines.map((_,i)=>Object.freeze([x,y+n.padding+i*n.lineHeight,r,Math.min(t,y+n.padding+(i+1)*n.lineHeight)]));
+     const lineOK=lineBoxes.every((q,i)=>{const nw=q[2]-q[0],nh=q[3]-q[1],p=new Uint8ClampedArray(nw*nh*4),v=new Uint8ClampedArray(p.length);for(let yy=0;yy<nh;yy++){const z=((q[1]-y+yy)*w+q[0]-x)*4;p.set(prior.data.subarray(z,z+nw*4),yy*nw*4);v.set(out.data.subarray(z,z+nw*4),yy*nw*4);}return !same(p,v)&&(!acceptLine||acceptLine(g,i,{prior:p,target:v,width:nw,height:nh})===true);});
+     if(!lineOK)return null;
+     prepared={g,n,src,prior,out,lineBoxes};return prepared;
+    }finally{cache.set(cacheKey,prepared);local.width=local.height=0;}
+  };
   let best=[],bestCount=-1;
   // Local note alternatives share the same actual page observations.
   // Compare real successfully rendered owner coverage before changing the
@@ -124,33 +142,32 @@ export function placeVerifiedAdjacentPhotoReadings({before,host,groups,strategie
   // No second source/PDF render, OCR, or repeated accepted note paint.
   for(const candidates of choices){
    if(!current())break;const plan=buildNearPhotoLabelPlan({pixels:occupancy,width:W,height:H,groups:candidates,protectedRects,measureText}),trial=[];
-   for(const n of plan){
-    if(!current())break;
-    const [x,y,r,t]=n.box,w=r-x,h=t-y,g=byId.get(n.id),cacheKey=JSON.stringify([n.id,n.box,n.fontSize,n.slots??null]);if(!g)continue;
-    if(cache.has(cacheKey)){const saved=cache.get(cacheKey);if(saved)trial.push(saved);continue;}
-    const src=original.getImageData(x,y,w,h),prior=host.getImageData(x,y,w,h);
-    if(src.data.some(v=>v<246)||prior.data.some(v=>v<246)){cache.set(cacheKey,null);continue;}
-    let prepared=null;const local=createCanvas(w,h);
-    try{
-     const ctx=local.getContext('2d',{willReadFrequently:true});ctx.putImageData(prior,0,0);
-     if(!paintNearPhotoLabelPlan(ctx,[{...n,box:[0,0,w,h]}],current))continue;
-     const out=ctx.getImageData(0,0,w,h);if(same(out.data,prior.data)||!current())continue;
-     const lineBoxes=n.slots?n.slots.map(s=>Object.freeze([x+s.box[0],y+s.box[1],x+s.box[2],y+s.box[3]])):n.lines.map((_,i)=>Object.freeze([x,y+n.padding+i*n.lineHeight,r,Math.min(t,y+n.padding+(i+1)*n.lineHeight)]));
-     const lineOK=lineBoxes.every((q,i)=>{const nw=q[2]-q[0],nh=q[3]-q[1],p=new Uint8ClampedArray(nw*nh*4),v=new Uint8ClampedArray(p.length);for(let yy=0;yy<nh;yy++){const z=((q[1]-y+yy)*w+q[0]-x)*4;p.set(prior.data.subarray(z,z+nw*4),yy*nw*4);v.set(out.data.subarray(z,z+nw*4),yy*nw*4);}return !same(p,v)&&(!acceptLine||acceptLine(g,i,{prior:p,target:v,width:nw,height:nh})===true);});
-     if(!lineOK)continue;
-     prepared={g,n,src,prior,out,lineBoxes};trial.push(prepared);
-    }finally{cache.set(cacheKey,prepared);local.width=local.height=0;}
-   }
+   for(const n of plan){if(!current())break;const v=prepare(n);if(v)trial.push(v);}
    const count=new Set(trial.flatMap(v=>v.g.memberKeys??[v.g.id])).size;
    if(count>bestCount){best=trial;bestCount=count;}
-   if(bestCount===allSourceKeys.size)break; // complete preferred actual plan
+   if(bestCount===allSourceKeys.size)break;
+  }
+  // Keep the coherent maximum-coverage plan unchanged. Only an actually
+  // detached note may be relocated, using the same exact member scope, actual
+  // source-facing available paper and all other planned notes as obstacles.
+  // A failed relocation retains the valid original note, never loses coverage.
+  if(preferSourceAttachment)for(let i=0;i<best.length;i++){
+   const old=best[i];if(old.n.sourceAttached||!current())continue;
+   const keys=old.g.memberKeys??[old.g.id],sameMembers=g=>{const v=g.memberKeys??[g.id];return v.length===keys.length&&keys.every(k=>v.includes(k));};
+   const alternatives=groups.filter(g=>g.compact&&sameMembers(g)),fixed=[...protectedRects,...best.filter((_,j)=>j!==i).map(v=>v.n.box)];let replacement=null;
+   for(const candidate of alternatives){
+    const alternative=buildNearPhotoLabelPlan({pixels:occupancy,width:W,height:H,groups:[candidate],protectedRects:fixed,measureText,preferSourceAttachment:true})[0];
+    if(!alternative?.sourceAttached||!alternative.sourceFacing)continue;
+    const v=prepare(alternative);if(v){replacement=v;break;}
+   }
+   if(replacement)best[i]=replacement;
   }
   for(const {g,n,src,prior,out,lineBoxes} of best){
    if(!current())break;const [x,y,r,t]=n.box,w=r-x,h=t-y;
    if(!same(src.data,original.getImageData(x,y,w,h).data)||!same(prior.data,host.getImageData(x,y,w,h).data))continue;
    host.putImageData(out,x,y);
    if(!current()||!same(src.data,original.getImageData(x,y,w,h).data)||!same(out.data,host.getImageData(x,y,w,h).data)){host.putImageData(prior,x,y);continue;}
-   receipts.push(Object.freeze({id:n.id,box:Object.freeze(n.box.slice()),lineBoxes:Object.freeze(lineBoxes),previewOnly:true,saveAuthority:false}));
+   receipts.push(Object.freeze({id:n.id,box:Object.freeze(n.box.slice()),lineBoxes:Object.freeze(lineBoxes),sourceAttached:n.sourceAttached,previewOnly:true,saveAuthority:false}));
   }
   return receipts;
  }catch{return receipts;}finally{if(measure)measure.width=measure.height=0;}

@@ -81,3 +81,12 @@ test('reviewed source panel uses preferred readable subset rather than collapsin
  const base=g.getImageData(0,0,366,51),sourceMembers=[{text:'Roughness Waviness = 粗糙度 / 波紋度',sourcePixels:[255,490,332,525]},{text:'Roll Off Width Analysis = 邊緣滾降寬度分析',sourcePixels:[255,722,332,753]},{text:'Recommended Maximum (mg) = 建議最大值 (mg)',sourcePixels:[543,597,622,625]}];
  const r=prepareVerifiedInternalUIPanelNotes({panel,base,createCanvas,current:()=>true,pageWidth:928,sourceMembers});assert.ok(r);assert.equal(r.memberIndices.length,2);assert.equal(r.fontSize,14,'normal measured note preference, remaining source owner stays eligible elsewhere');assert.equal(new Set(r.memberIndices).size,2);assert.ok(r.memberIndices.includes(1));
 });
+
+test('complete remote reading does not preempt complete locally attached wrapped alternative for a verified UI control',async()=>{
+ const {createCanvas}=await import('@napi-rs/canvas'),{placeVerifiedAdjacentPhotoReadings}=await import('../src/local-photo-label-placement.mjs');
+ const width=400,height=330,before=createCanvas(width,height),host=createCanvas(width,height),owner=[180,35,390,170],figure=[181,81,230,100],paint=c=>{const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,width,height);g.fillStyle='#333';g.fillRect(180,35,210,135);g.fillRect(0,0,width,35);g.fillRect(0,180,width,12);};paint(before);paint(host);
+ const lines=['Roughness Waviness ＝ 粗糙度 / 波紋度'],memberKeys=['source-control'];
+ const a={id:'remote-unwrapped',figure,ownerBounds:owner,memberKeys,lines},b={id:'local-wrapped',figure,ownerBounds:owner,memberKeys,lines,compact:true,relaxedAttachment:true};
+ const got=placeVerifiedAdjacentPhotoReadings({before,host:host.getContext('2d'),protectedRects:[owner,[0,180,width,192]],groups:[a,b],strategies:[[a.id],[b.id]],preferSourceAttachment:true,createCanvas,current:()=>true});
+ assert.deepEqual(got.map(x=>x.id),[b.id]);assert.ok(got[0].box[2]<=owner[0],'actual left source control connected without intervening body');assert.ok(got[0].box[1]<figure[3]&&got[0].box[3]>figure[1]);
+});

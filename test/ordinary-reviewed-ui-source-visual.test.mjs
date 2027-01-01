@@ -368,3 +368,24 @@ test('actual Cornell p1 tiny Start-Up fragment is an exact current source UI own
  assert.equal(reviewedUITinyFragmentInkCollapsed({origin,planned,host:{mask,background:[255,255,255]},width,height}),true);
  assert.equal(reviewedUITinyFragmentInkCollapsed({origin,planned:origin,host:{mask,background:[255,255,255]},width,height}),false);
 });
+
+test('exact current lower legend includes its dotted backup source reading as one adjacent group only, and cannot authorize different source geometry',async()=>{
+ const {reviewedUIAdjacentLegendGroup}=await import('../src/ordinary-reviewed-ui-source-visual.mjs');
+ const s=sources.entries.find(r=>r.id==='asml-cornell-job-programming'&&r.page===6),p=packs.find(p=>p.rawSHA===s.edition),raster=s.objects.map(o=>o.box.slice()),named=s.objects.map(o=>({operatorIndex:o.operatorIndex,width:o.width,height:o.height,anchor:o.box.slice()})),doc={fileDigest:p.rawSHA,sections:p.nativeSkeleton,graphicInventoryAt:()=>s.inventory,rasterAt:()=>raster,namedRasterOwnersAt:()=>named};
+ const image=fresh.readFreshReviewedGraphicSource({doc,page:6,bytes:p.rawBytes,current:()=>true,overridden:()=>false}).section,proof=fresh.readFreshReviewedUISourceCells(image,{doc,page:6}),owner=proof.owners[0],group=reviewedUIAdjacentLegendGroup({proof,owner,cell:owner.cells.find(c=>c.ordinal===44)});
+ assert.equal(owner.cells.find(c=>c.ordinal===44).source,'Backup Mark dotted');assert.ok(group);
+ for(const ordinal of [48,49,50,51])assert.equal(reviewedUIAdjacentLegendGroup({proof,owner,cell:owner.cells.find(c=>c.ordinal===ordinal)}),group);
+ assert.equal(reviewedUIAdjacentLegendGroup({proof,owner,cell:owner.cells.find(c=>c.ordinal===45)}),null);
+ assert.equal(reviewedUIAdjacentLegendGroup({proof:{...proof,page:7},owner,cell:owner.cells.find(c=>c.ordinal===44)}),null);
+ named[0].operatorIndex++;assert.equal(reviewedUIAdjacentLegendGroup({proof,owner,cell:owner.cells.find(c=>c.ordinal===44)}),null);
+});
+
+test('new exact Cornell source panes distinguish the alignment and report readings from required controls and unreviewed owner text',async()=>{
+ const {reviewedUIInnerPanelContains,reviewedUISourceCellRect}=await import('../src/ordinary-reviewed-ui-source-visual.mjs'),{default:pins}=await import('../src/public-reviewed-ui-blank-panels.json',{with:{type:'json'}});
+ const s=sources.entries.find(r=>r.id==='asml-cornell-job-programming'&&r.page===4),p=packs.find(p=>p.rawSHA===s.edition),raster=s.objects.map(o=>o.box.slice()),named=s.objects.map(o=>({operatorIndex:o.operatorIndex,width:o.width,height:o.height,anchor:o.box.slice()})),doc={fileDigest:p.rawSHA,sections:p.nativeSkeleton,graphicInventoryAt:()=>s.inventory,rasterAt:()=>raster,namedRasterOwnersAt:()=>named};
+ const image=fresh.readFreshReviewedGraphicSource({doc,page:4,bytes:p.rawBytes,current:()=>true,overridden:()=>false}).section,proof=fresh.readFreshReviewedUISourceCells(image,{doc,page:4}),owner=proof.owners[0];
+ for(const ordinal of [25,42]){
+  const cell=owner.cells.find(c=>c.ordinal===ordinal),pin=pins.panels.find(x=>x.edition===proof.edition&&x.page===4&&x.readings.some(r=>r.ordinal===ordinal));assert.ok(pin);const panel=reviewedUISourceCellRect(owner,{assetBox:pin.assetBox}),box=[panel[0]+1,panel[1]+1,panel[2]-1,panel[3]-1];
+  assert.equal(reviewedUIInnerPanelContains({proof,owner,cell,box}),true);assert.equal(reviewedUIInnerPanelContains({proof,owner,cell,box:reviewedUISourceCellRect(owner,cell)}),false);assert.equal(reviewedUIInnerPanelContains({proof,owner,cell:owner.cells[0],box}),false);
+ }
+});

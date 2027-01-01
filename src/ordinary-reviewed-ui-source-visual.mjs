@@ -234,6 +234,13 @@ function currentReviewedBlankPanels(proof,owner){
  if(reviewedPanels.schema!=='reviewed-unused-ui-dialog-panel-source-v1'||reviewedPanels.sourceOnly!==true||reviewedPanels.paintAuthority!==false||reviewedPanels.saveAuthority!==false||proof?.current?.()!==true||proof.cameraControlAdjacent===true||!proof.owners?.includes(owner))return [];
  return reviewedPanels.panels.filter(pin=>pin.edition===proof.edition&&pin.page===proof.page&&pin.operatorIndex===owner.operatorIndex&&pin.ownerRGBA===owner.rgbaSHA&&near(pin.ownerAnchor,owner.anchor)&&pin.ownerWidth===owner.width&&pin.ownerHeight===owner.height&&pin.role==='reviewed-unused-dialog-pane'&&inBox(pin.assetBox,owner.width,owner.height)&&!owner.cells.some(c=>overlap(c.assetBox,pin.assetBox))&&pin.readings.every(r=>owner.cells.filter(c=>c.ordinal===r.ordinal&&sourceHash(c.source)===r.sourceSHA&&sourceHash(c.target)===r.targetSHA).length===1));
 }
+// A source-reviewed adjacent reading group is layout preference only;
+// it never changes an authored graphic, direct legend paint, or Save authority.
+export function reviewedUIAdjacentLegendGroup({proof,owner,cell}={}){
+ if(proof?.current?.()!==true||proof.cameraControlAdjacent===true||!proof.owners?.includes(owner)||!owner?.cells?.includes(cell)||reviewedPanels.sourceOnly!==true||reviewedPanels.paintAuthority!==false||reviewedPanels.saveAuthority!==false)return null;
+ const hits=(reviewedPanels.adjacentGroups??[]).filter(pin=>pin.role==='reviewed-original-adjacent-legend'&&pin.edition===proof.edition&&pin.page===proof.page&&pin.operatorIndex===owner.operatorIndex&&pin.ownerRGBA===owner.rgbaSHA&&near(pin.ownerAnchor,owner.anchor)&&pin.readings.some(r=>r.ordinal===cell.ordinal)&&new Set(pin.readings.map(r=>r.ordinal)).size===pin.readings.length&&pin.readings.every(r=>owner.cells.filter(c=>c.ordinal===r.ordinal&&sourceHash(c.source)===r.sourceSHA&&sourceHash(c.target)===r.targetSHA).length===1));
+ return hits.length===1?JSON.stringify(hits[0].readings.map(r=>r.ordinal)):null;
+}
 export function reviewedUIInnerPanelContains({proof,owner,cell,box}={}){
  if(!rect(box)||!owner?.cells?.includes(cell))return false;
  const hits=currentReviewedBlankPanels(proof,owner).filter(pin=>pin.readings.some(r=>r.ordinal===cell.ordinal)&&(()=>{const p=reviewedUISourceCellRect(owner,{assetBox:pin.assetBox});return p&&box[0]>=p[0]&&box[1]>=p[1]&&box[2]<=p[2]&&box[3]<=p[3];})());
@@ -382,7 +389,7 @@ export async function prepareOrdinaryReviewedUIVisual({doc,page,reading,placemen
     // English, including actionable button labels, and the textured
     // screenshot backing. Only adjacent bilingual paper ink is attempted,
     // after the same source asset/crop and current host checks.
-    const preserveAndRead=(sourceSupport=0)=>adjacent.push({owner,cell,sourcePixels:q,sourceStamp:a.data.slice(),sourceSupport,legendGroup:claimedLegend.get(cell.ordinal),camera:proof.cameraControlAdjacent===true});
+    const preserveAndRead=(sourceSupport=0)=>adjacent.push({owner,cell,sourcePixels:q,sourceStamp:a.data.slice(),sourceSupport,legendGroup:reviewedUIAdjacentLegendGroup({proof,owner,cell})??claimedLegend.get(cell.ordinal),camera:proof.cameraControlAdjacent===true});
     if(proof.cameraControlAdjacent||claimed.has(cell.ordinal)||sourceProtected){preserveAndRead();continue;}
     const role=currentBackingRole(proof.edition,page,owner,cell);
     let protectedTop=0;
@@ -467,7 +474,7 @@ export async function prepareOrdinaryReviewedUIVisual({doc,page,reading,placemen
     }
     const remaining=adjacent.filter(a=>!placedInside.has(a));
     const {groups,strategies}=reviewedUIAdjacentStrategies(remaining,project,clamp);
-    const placed=placeVerifiedAdjacentPhotoReadings({before,host:g,groups,strategies,protectedRects,createCanvas,current:live,acceptLine:(group,i,{prior,target,width,height})=>{
+    const placed=placeVerifiedAdjacentPhotoReadings({before,host:g,groups,strategies,protectedRects,createCanvas,current:live,preferSourceAttachment:remaining.some(a=>!a.camera),acceptLine:(group,i,{prior,target,width,height})=>{
      const sourceSupport=group.members[i].sourceSupport;
      return !sourceSupport||reviewedUIInkSupport(target,width,height,{mask:new Uint8Array(width*height).fill(1),pixelColors:prior})>=sourceSupport;
     }});
