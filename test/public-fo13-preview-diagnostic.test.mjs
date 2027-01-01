@@ -290,3 +290,11 @@ test('exact p5 foreign exterior remains held and emits the first actual distant 
  const row={page:5,intent:true,direct:true,enabled:true,stage:'worker-verified',gate:'worker-ready',workerStage:'not-dispatched',pageStage:'worker-verified',host:'direct-witness-foreign-exterior',placed:0,fallback:true,hostMatchedExterior:{gap:0,near:0,distant:2},hostMatchedExteriorFirst:role};assert.deepEqual(publicFo13Diagnostic(row),row);
  for(const bad of [{...role,x:918},{...role,sourceTone:'raw private source'},{...role,unitCandidates:[3,3]},{...role,rasterCandidates:[7]}])assert.equal(publicFo13Diagnostic({...row,hostMatchedExteriorFirst:bad}).hostMatchedExteriorFirst,undefined);
 });
+
+test('current default viewport Fo13 owner delta receipt uses actual frame dimensions, never a matched-scale-only gate',()=>{
+ const row={page:4,intent:true,direct:true,enabled:true,stage:'worker-verified',gate:'worker-ready',workerStage:'pixel-proof',pageStage:'worker-verified',host:'direct-witness-proved',placed:1,fallback:false},d={owners:2,count:19,width:928,height:1200,sha:'a'.repeat(64)};
+ assert.deepEqual(publicFo13Diagnostic({...row,hostGenericPaint:d})?.hostGenericPaint,d);
+ const big={...d,width:2000,height:1600,count:2000000};assert.deepEqual(publicFo13Diagnostic({...row,hostGenericPaint:big})?.hostGenericPaint,big,'actual frame extent, not fixed matched pixel cap');
+ for(const modified of [{...d,width:0},{...d,count:928*1200+1},{...d,height:NaN},{...d,owners:0},{...d,sha:'wrong'},{...d,raw:'forged'}])assert.equal(publicFo13Diagnostic({...row,hostGenericPaint:modified})?.hostGenericPaint,undefined);
+ for(const bad of [{placed:0},{fallback:true},{intent:false},{direct:false},{stage:'not-dispatched'},{host:'protected-crop-held'}])assert.equal(publicFo13Diagnostic({...row,...bad,hostGenericPaint:d})?.hostGenericPaint,undefined);
+});

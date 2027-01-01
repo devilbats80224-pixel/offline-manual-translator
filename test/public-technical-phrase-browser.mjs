@@ -687,7 +687,7 @@ async function verifyPreview(view,hostContext){
    const scopes=page===4?[fo13Page4Scope]:fo13NativeScopes,rasters=page===4?fo13Page4RasterBounds:fo13RasterBounds;
    if(!fo13DirectSource){firstVisualFailure={case:'fo13-current-native-source-receipt',page,expected:rasters.length,actual:0};throw Error('Fo13 current exact native source receipt held');}
    const proof=await verifyFo13IndependentCleanPreview(view,hostContext,width,height,scopes.map(project),rasters.map(project),fo13GenericReceipt,page,chosen.scale);
-   if(!proof?.proof){firstVisualFailure={case:'fo13-independent-clean-protected-preview',page,expected:rasters.length,actual:0,phase:proof?.stage??'unknown'};throw Error('Fo13 independent clean protected preview held');}
+   if(!proof?.proof){firstVisualFailure={case:'fo13-independent-clean-protected-preview',page,expected:rasters.length,actual:0,phase:proof?.stage??'unknown',...(proof?.issue?{issue:proof.issue}:{})};throw Error('Fo13 independent clean protected preview held');}
    protectedPreviewRows+=rasters.length;
   }
   const protectedResults=pixels.slice(native.length,native.length+protectedRegions.length),preserved=protectedResults.filter(n=>n.exactChanged===0).length;

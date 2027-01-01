@@ -583,24 +583,24 @@ export function beginCommittedOwnerDeltaLedger({target,sourceScopes,protectedSco
  try{
   const w=target.canvas.width,h=target.canvas.height,read=()=>target.getImageData(0,0,w,h).data,valid=r=>Array.isArray(r)&&r.length===4&&r.every(Number.isSafeInteger)&&r[0]>=0&&r[1]>=0&&r[2]<=w&&r[3]<=h&&r[0]<r[2]&&r[1]<r[3];
   if(!Number.isSafeInteger(w)||!Number.isSafeInteger(h)||w<1||h<1||!Number.isSafeInteger(w*h*4)||!sourceScopes?.length||!protectedScopes?.length||![...sourceScopes,...protectedScopes].every(valid)||!current())return null;
-  const initial=read();if(!reviewedFixedBytes(initial,true))return null;let expected=new Uint8ClampedArray(initial),owners=0;
+  const initial=read();if(!reviewedFixedBytes(initial,true))return null;let expected=new Uint8ClampedArray(initial),owners=0,changedBound=0;
   const same=(a,b)=>equalReviewedFixedBytes(a,b,true),inside=(q,x,y)=>q[0]<=x&&x<q[2]&&q[1]<=y&&y<q[3],changed=(a,b,k)=>a[k]!==b[k]||a[k+1]!==b[k+1]||a[k+2]!==b[k+2]||a[k+3]!==b[k+3];
   return {
    accept(before,after,boxes){
-    if(!current()||!same(before,expected)||!reviewedFixedBytes(after,true)||after.length!==expected.length||!Array.isArray(boxes)||boxes.length>512||!boxes.every(valid))return false;
+    if(!current()||!same(before,expected)||!reviewedFixedBytes(after,true)||after.length!==expected.length||!Array.isArray(boxes)||!boxes.every(valid))return false;
     let changes=0;
     for(let i=0;i<w*h;i++){const k=i*4;if(!changed(before,after,k))continue;const x=i%w,y=Math.floor(i/w);
      if(!boxes.some(q=>inside(q,x,y))||[...sourceScopes,...protectedScopes].some(q=>inside(q,x,y)))return false;changes++;
     }
-    if(changes){if(owners>=300)return false;owners++;expected=new Uint8ClampedArray(after);}
+    if(changes){if(!Number.isSafeInteger(owners+1))return false;owners++;changedBound=Math.min(w*h,changedBound+changes);expected=new Uint8ClampedArray(after);}
     return true;
    },
    async seal(){
     if(!current()||!same(read(),expected))return null;
-    const packed=new Uint8Array(w*h*12),view=new DataView(packed.buffer);let count=0;
+    const packed=new Uint8Array(changedBound*12),view=new DataView(packed.buffer);let count=0;
     for(let i=0;i<w*h;i++){const k=i*4;if(!changed(initial,expected,k))continue;
      const x=i%w,y=Math.floor(i/w);if([...sourceScopes,...protectedScopes].some(q=>inside(q,x,y)))return null;
-     const at=count++*12;view.setUint32(at,i);packed.set(initial.subarray(k,k+4),at+4);packed.set(expected.subarray(k,k+4),at+8);
+     if(count>=changedBound)return null;const at=count++*12;view.setUint32(at,i);packed.set(initial.subarray(k,k+4),at+4);packed.set(expected.subarray(k,k+4),at+8);
     }
     const sha=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',packed.subarray(0,count*12))),n=>n.toString(16).padStart(2,'0')).join('');
     return current()&&same(read(),expected)?{owners,count,sha}:null;

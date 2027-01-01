@@ -2694,9 +2694,14 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
         // boolean success controls placement, counters and fallback readings.
         // A held owner returns false before the caller records placement.
         const ownerFrameTarget=target;
-        const exactOwnerLedger=protectBodyOwners&&(displayPage?.reviewedSingleton||(displayPage?.fo13TwoLine===true||displayPage?.fo13PageFour===true)&&Array.isArray(scopedDirect.protectedRemoval))?
-          beginCommittedOwnerDeltaLedger({target:ownerFrameTarget,sourceScopes:scopedDirect.ranges,protectedScopes:ownerFootprints,current:()=>pendingCurrent()&&!artwork.stopped()&&(directCanvases[1]===ownerFrameTarget.canvas||ordinaryVisualOverlay?.carrier===ownerFrameTarget.canvas&&ordinaryVisualOverlay.canvas===directCanvases[1])}):null;
-        if(protectBodyOwners&&(displayPage?.reviewedSingleton||(displayPage?.fo13TwoLine===true||displayPage?.fo13PageFour===true)&&Array.isArray(scopedDirect.protectedRemoval))&&!exactOwnerLedger)return rejected;
+        // A verified Fo13 default frame has the same strict native-owner
+        // transactions as its independently matched alternate viewport. No
+        // later ordinary owner may alter the original protected photo/raster
+        // bytes or claim paint outside its exact committed owner footprint.
+        const exactLedgerRequired=protectBodyOwners&&(displayPage?.reviewedSingleton||fo13Page);
+        const exactOwnerLedger=exactLedgerRequired?
+          beginCommittedOwnerDeltaLedger({target:ownerFrameTarget,sourceScopes:scopedDirect.ranges,protectedScopes:[...ownerFootprints,...(fo13Page?fo13PageRasters.map(q=>physical(q)):[])],current:()=>pendingCurrent()&&!artwork.stopped()&&(directCanvases[1]===ownerFrameTarget.canvas||ordinaryVisualOverlay?.carrier===ownerFrameTarget.canvas&&ordinaryVisualOverlay.canvas===directCanvases[1])}):null;
+        if(exactLedgerRequired&&!exactOwnerLedger)return rejected;
         const ownerCommitProof=lengths=>exactOwnerLedger?(before,after)=>exactOwnerLedger.accept(before,after,[
           ...stampedRegions.slice(lengths[2]).map(q=>physical(q)),
           ...nativeRegion.placements.slice(lengths[4]).flatMap(r=>r.boxes??[]),
@@ -5701,7 +5706,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
           const delta=await exactOwnerLedger.seal();
           if(!pendingCurrent()||artwork.stopped())return staleProcedure;
           if(!delta)return rejected;
-          const pageTrace=scopedDiagnostic?.displayTrace?.pages.find(p=>p.page===s.p);if(pageTrace)pageTrace.hostGenericPaint=delta;
+          const pageTrace=scopedDiagnostic?.displayTrace?.pages.find(p=>p.page===s.p);if(pageTrace)pageTrace.hostGenericPaint=fo13Page?{...delta,width:ownerFrameTarget.canvas.width,height:ownerFrameTarget.canvas.height}:delta;
         }
         if(direct&&displayRows.length){
          if(!scopedDirect?.check()||compositePage&&!telProtectedPixels?.()||urlProtectedPixels.some(check=>!check())){if(scopedDiagnostic?.url&&s.p===2)scopedDiagnostic.url.host='post-stamp-witness-held';if(fo13Page&&scopedDiagnostic?.displayTrace)scopedDiagnostic.displayTrace.host={page:s.p,stage:'post-stamp-witness-held'};return rejected;}
@@ -5781,10 +5786,10 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
         // continuation, after previous paints and before adaptive owners.
         const localCover=artworkControl.nativeOrdinaryAdaptiveCover,ordinaryLocalOperation=artworkControl.nativeOrdinaryVisualDraftOverlay===true&&!explicitSave&&!exactOwnerLedger&&localCover?readOrdinaryAdaptiveCoverOperation(localCover):null;
         const ordinaryLocalVisual=backgroundOrdinaryVisual||!!ordinaryLocalOperation&&direct&&!explicitSave&&!exactOwnerLedger&&!genericPageToken;
-        // Only an already sealed, real omitted two-line host may accept a
+        // Only an already sealed, independently proved Fo13 host may accept a
         // late disjoint local owner through its original strict ledger. The
         // reviewed singleton path and all native Save routes stay unchanged.
-        const lateLocalLedger=exactOwnerLedger&&displayPage?.fo13TwoLine===true&&!displayPage?.reviewedSingleton?exactOwnerLedger:null;
+        const lateLocalLedger=exactOwnerLedger&&fo13Page&&!displayPage?.reviewedSingleton?exactOwnerLedger:null;
         let lateLocalCommitted=false;
         const deferredLocalOwners=[],foreignDependentLocalOwners=new Map();
         // The independent PDF source strokes/raster are not text owners.
@@ -5888,11 +5893,11 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
           const delta=await lateLocalLedger.seal();
           if(!pendingCurrent()||artwork.stopped())return staleProcedure;
           if(!delta||!retainedPreviewProtectedCurrent())return rejected;
-          const pageTrace=scopedDiagnostic?.displayTrace?.pages.find(p=>p.page===s.p);if(pageTrace)pageTrace.hostGenericPaint=delta;
+          const pageTrace=scopedDiagnostic?.displayTrace?.pages.find(p=>p.page===s.p);if(pageTrace)pageTrace.hostGenericPaint=fo13Page?{...delta,width:ownerFrameTarget.canvas.width,height:ownerFrameTarget.canvas.height}:delta;
         }
         // Ordinary visual draft only: never change the strict native carrier
         // or attach its full-raster receipt to an independently edited clone.
-        if(artworkControl.nativeOrdinaryVisualDraftOverlay===true&&direct&&!explicitSave&&!basePreviewOnly&&lateLocalLedger&&directOriginalLease&&nativeRegion&&canvasViewport?.rotation===0&&!adaptiveHostContextHeld&&!genericCollector&&!graphicDisplayOwners.length&&localCover?.page===s.p&&localCover.current()){
+        if(artworkControl.nativeOrdinaryVisualDraftOverlay===true&&direct&&!explicitSave&&!basePreviewOnly&&lateLocalLedger&&displayPage?.fo13TwoLine===true&&directOriginalLease&&nativeRegion&&canvasViewport?.rotation===0&&!adaptiveHostContextHeld&&!genericCollector&&!graphicDisplayOwners.length&&localCover?.page===s.p&&localCover.current()){
           const raster=fo13PageRasters.map(q=>physical(q)),intersects=(a,b)=>a[0]<b[2]&&b[0]<a[2]&&a[1]<b[3]&&b[1]<a[3];
           const rows=localCover.rows.filter(r=>r.ordinaryDraftOwner&&!r.group&&!r.recoveredRunIn&&!r.reviewedCompletePair&&!nativeRegion.placements.some(p=>p.rowId===r.ordinal)&&nativeRegion.rows[r.ordinal]?.boxes?.some(a=>raster.some(b=>intersects(a,b))));
           if(rows.length){
@@ -6295,7 +6300,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
           ...(p?.hostDefaultExterior?{hostDefaultExterior:p.hostDefaultExterior}:{}),...(p?.hostMatchedExterior?{hostMatchedExterior:p.hostMatchedExterior}:{}),
           ...(p?.hostDefaultExteriorFirst?{hostDefaultExteriorFirst:p.hostDefaultExteriorFirst}:{}),...(p?.hostMatchedExteriorFirst?{hostMatchedExteriorFirst:p.hostMatchedExteriorFirst}:{}),
           ...(p?.hostMatchedProtected?{hostMatchedProtected:p.hostMatchedProtected}:{}),...(p?.hostP5Recovery?{hostP5Recovery:p.hostP5Recovery}:{}),...(p?.hostP5PixelIssue?{hostP5PixelIssue:p.hostP5PixelIssue}:{}),
-          ...(p?.hostPreviewScale===1.5&&placed===(f.page===4?1:2)&&!trace?.fallback?{hostPreviewScale:1.5,...(p.hostOmissionBound===true?{hostOmissionBound:true,...(p.hostLiveOwnerClean===true?{hostLiveOwnerClean:true}:{}),...(p.hostExteriorRestored?{hostExteriorRestored:p.hostExteriorRestored}:{}),...(p.hostGenericPaint?{hostGenericPaint:p.hostGenericPaint}:{})}:{})}:{})});
+          ...(p?.hostPreviewScale===1.5&&placed===(f.page===4?1:2)&&!trace?.fallback?{hostPreviewScale:1.5,...(p.hostOmissionBound===true?{hostOmissionBound:true,...(p.hostLiveOwnerClean===true?{hostLiveOwnerClean:true}:{}),...(p.hostExteriorRestored?{hostExteriorRestored:p.hostExteriorRestored}:{})}:{})}:{}),...(p?.hostGenericPaint?{hostGenericPaint:p.hostGenericPaint}:{})});
       }
       if(scopedDiagnostic?.displayTrace)layout.push({kind:ordinaryVisualOverlay?'native-underlying-carrier-display-boundary':'native-display-boundary',...(ordinaryVisualOverlay?{previewOnly:true,saveVerified:false,underlyingOnly:true}:{}),state:'diagnostic',...scopedDiagnostic.displayTrace});
       if(scopedDiagnostic)layout.push({kind:ordinaryVisualOverlay?'native-underlying-carrier-scoped-boundary':'native-scoped-boundary',...(ordinaryVisualOverlay?{previewOnly:true,saveVerified:false,underlyingOnly:true}:{}),state:'diagnostic',

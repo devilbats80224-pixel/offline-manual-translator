@@ -13,7 +13,7 @@ export async function readFo13PreviewFrames({width,height,page}){
 export async function independentFo13CleanPreviewProof({source,omitted,pdfModule,workerModule,jbig,comparisonSource,rebaseSource,sourceSHA,frames,width,height,scopes,rasters,genericReceipt,page=5,sourceScale}){
  const decode=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
  const urls=[],moduleURL=s=>{const u=URL.createObjectURL(new Blob([s],{type:'text/javascript'}));urls.push(u);return u;};
- const tasks=[],canvases=[];let stage='frame-input';const held=stage=>({stage,proof:null});
+ const tasks=[],canvases=[];let stage='frame-input',issue=null;const held=stage=>({stage,proof:null,...(issue?{issue}:{})});
  try{
   if(!Number.isSafeInteger(width)||!Number.isSafeInteger(height)||width<1||height<1||!Number.isSafeInteger(width*height*4)||!Number.isFinite(sourceScale)||sourceScale<=0||!frames.original||!frames.final)return held(stage);
   const original=decode(frames.original),actual=decode(frames.final);
@@ -72,12 +72,14 @@ export async function independentFo13CleanPreviewProof({source,omitted,pdfModule
   stage='source-owner-rebase';const rebased=rebaseIndependentFo13Source({original,independentlyOriginal,independentlyClean:clean,width,height,scopes,rasters,page,sourceBound:frames.sourceCurrent===true,onHeld:reason=>{stage=reason;}});
   if(!rebased)return held(stage);clean=rebased.clean;
   stage='source-protected-delta';
-  const proof=independentlyCompareFo13Frames({original,clean,actual,width,height,scopes,rasters,page,allowGeneric:!!genericReceipt,onHeld:reason=>{stage=reason;}});
+  const proof=independentlyCompareFo13Frames({original,clean,actual,width,height,scopes,rasters,page,allowGeneric:!!genericReceipt,onHeld:(reason,detail)=>{stage=reason;issue=detail??null;}});
   if(!proof)return held(stage);
   stage='committed-generic-delta';
   if(genericReceipt){
    const bytes=proof.genericBytes,sha=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),n=>n.toString(16).padStart(2,'0')).join('');
-   if(genericReceipt.count!==bytes.length/12||genericReceipt.sha!==sha||bytes.length&&!genericReceipt.owners)return held(stage);
+   if((genericReceipt.width!==undefined||genericReceipt.height!==undefined)&&(genericReceipt.width!==width||genericReceipt.height!==height)||genericReceipt.count!==bytes.length/12||genericReceipt.sha!==sha||bytes.length&&!genericReceipt.owners){
+    const first=bytes.length?new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength).getUint32(0):null;issue={expectedCount:genericReceipt.count,actualCount:bytes.length/12,...(first===null?{}:{firstActualExterior:{x:first%width,y:Math.floor(first/width)}})};return held(stage);
+   }
    delete proof.genericBytes;proof.genericChanged=genericReceipt.count;
   }
   return {stage:'proved',proof};
@@ -88,7 +90,7 @@ export async function independentFo13CleanPreviewProof({source,omitted,pdfModule
 // protected pixel compares to the independently omitted original, not merely
 // count similarity or arbitrary masked exclusion.
 export function independentlyCompareFo13Frames({original,clean,actual,width,height,scopes,rasters,page=5,allowGeneric=false,onHeld}){
- const fail=reason=>{onHeld?.(reason);return null;};
+ const fail=(reason,detail)=>{onHeld?.(reason,detail);return null;};
  const spec=page===4?[1,5,0,0]:page===5?[2,7,5,1]:null;if(!spec)return fail('comparison-shape');
  const [owners,rasterCount,overlapRaster,overlapOwner]=spec;
  const same=[0,1,2,3],diff=(a,b,p)=>same.some(i=>a[p+i]!==b[p+i]),has=(r,x,y)=>r[0]<=x&&x<r[2]&&r[1]<=y&&y<r[3];
@@ -100,13 +102,13 @@ export function independentlyCompareFo13Frames({original,clean,actual,width,heig
  for(let y=0;y<height;y++)for(let x=0;x<width;x++){
   const p=(y*width+x)*4,a=diff(original,clean,p),b=diff(clean,actual,p),c=diff(original,actual,p);if(!a&&!b&&!c)continue;
   const owner=scopes.map(q=>has(q,x,y)),n=owner.filter(Boolean).length,i=owner.indexOf(true);
-  if(a&&n!==1)return fail('source-omission-foreign'); // full original→clean proof stays exact
+  if(a&&n!==1)return fail('source-omission-foreign',{x,y,width,height,sourceChanged:a,targetChanged:b}); // full original→clean proof stays exact
   if(n===1){if(a)removed[i]++;if(b)written[i]++;}
   for(let j=0;j<rasters.length;j++)if(has(rasters[j],x,y)){
-   if(b||a&&(j!==overlapRaster||i!==overlapOwner))return fail('protected-raster-delta');if(a)protectedChanges[j]++;
+   if(b||a&&(j!==overlapRaster||i!==overlapOwner))return fail('protected-raster-delta',{x,y,width,height,raster:j,sourceChanged:a,targetChanged:b});if(a)protectedChanges[j]++;
   }
   if(n!==1){
-   if(n!==0||!allowGeneric||a||!b||!c)return fail('unexplained-exterior-delta');
+   if(n!==0||!allowGeneric||a||!b||!c)return fail('unexplained-exterior-delta',{x,y,width,height,sourceChanged:a,targetChanged:b});
    const at=count++*12;records.setUint32(at,p/4);packed.set(original.subarray(p,p+4),at+4);packed.set(actual.subarray(p,p+4),at+8);
   }
  }
