@@ -230,3 +230,20 @@ test('reviewed original F4 URI source-only roster requires complete exact curren
  for(const mutate of [a=>a.hasAppearance=true,a=>a.annotationFlags=0,a=>a.id='24R',a=>a.rect[0]++,a=>a.unsafeUrl+='wrong',a=>a.contentsObj={str:'comment'},a=>a.actions={},a=>a.action='named',a=>a.url='javascript:alert(1)',a=>a.borderStyle.width=1]){const fake=structuredClone(annotations);mutate(fake[0]);assert.equal(matchReviewedOriginalPassiveLinks(fake,view,pin),null);}
  assert.equal(matchReviewedOriginalPassiveLinks([...annotations,...annotations],view,pin),null);annotations[0].rect[0]++;assert.equal(p.current(),false);annotations[0].rect[0]--;assert.equal(p.current(),false);
 });
+
+test('fresh existing opaque graphic notes bind independently decoded exact source identity without demanding a JPEG stream',async()=>{
+ const {createCanvas}=await import('@napi-rs/canvas'),{PDFDocument}=await import('pdf-lib'),{createHash}=await import('node:crypto'),{readAdjacentRawImageIdentity}=await import('../src/reviewed-adjacent-wordmark.mjs'),{verifyFreshSourceNoteDecodedOwner}=await import('../src/ordinary-adjacent-wordmark-visual.mjs'),H=b=>createHash('sha256').update(b).digest('hex');
+ const c=createCanvas(3,2),g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,3,2);g.fillStyle='#141414';g.fillRect(1,0,1,1);const data=g.getImageData(0,0,3,2).data,rgb=new Uint8Array(18);for(let i=0;i<6;i++)rgb.set(data.subarray(4*i,4*i+3),3*i);
+ const pdf=await PDFDocument.create(),page=pdf.addPage([20,20]),image=await pdf.embedPng(c.toBuffer('image/png'));page.drawImage(image,{x:2,y:3,width:3,height:2});const bytes=await pdf.save(),source=bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength),ref=image.ref.objectNumber+'R',anchor=[2,3,5,5],placement={width:3,height:2,anchor,operatorIndex:7},rawImage={ref,width:3,height:2,data},raster=[anchor],group={operatorIndex:7,width:3,height:2,anchor,ref,assetSHA:H(data),rgbaSHA:H(data),originalRGBSHA:H(rgb),decodedOpaque:true};let live=true;const current=()=>live;
+ // Genuine PNG/Flate native source, old generic adjacent verifier demanded
+ // DCT or a separately pinned compressed Flate stream. Exact decoded
+ // identity is already independently available for this source role.
+ assert.equal(await readAdjacentRawImageIdentity({source,page:1,placement,rawImage,raster,current}),null);
+ const args={group,placement,rawImage,raster,current,createCanvas};assert.ok(await verifyFreshSourceNoteDecodedOwner(args));
+ assert.equal(await verifyFreshSourceNoteDecodedOwner({...args,placement:{...placement,operatorIndex:8}}),null);
+ assert.equal(await verifyFreshSourceNoteDecodedOwner({...args,raster:[anchor,anchor]}),null);
+ assert.equal(await verifyFreshSourceNoteDecodedOwner({...args,rawImage:{...rawImage,ref:'999R'}}),null);
+ const changed=data.slice();changed[0]^=1;assert.equal(await verifyFreshSourceNoteDecodedOwner({...args,rawImage:{...rawImage,data:changed}}),null);
+ live=false;assert.equal(await verifyFreshSourceNoteDecodedOwner(args),null);c.width=c.height=0;
+ const uic=fixture('uic-kla-p7',6),r=fresh.readFreshReviewedGraphicSource(uic.req),notes=fresh.readFreshReviewedGraphicNotes(r.section,{doc:uic.doc,page:6});assert.ok(notes.current());assert.equal(notes.groups.length,4);assert.deepEqual(notes.groups.flatMap(g=>g.rows.map(r=>r.source)),['UIC Nanotechnology UNIVERSITY OF ILLINOIS AT CHICAGO Core Facility COLLEGE OF ENGINEERING','CALC','STATS','File']);assert.ok(notes.groups.every(g=>g.decodedOpaque===true&&g.rgbaSHA===g.assetSHA&&g.originalRGBSHA.length===64));uic.stop();assert.equal(notes.current(),false);
+});
