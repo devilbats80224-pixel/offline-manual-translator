@@ -1,3 +1,4 @@
+import {currentAtomicOrdinaryRemainder} from '../src/ordinary-exact-recovered-visual.mjs';
 import {verifyAtomicPrimaryNativeHostCandidate} from '../src/pdf-native-display-replacement.mjs';
 import {atomicPrimaryWireRequest,atomicPrimaryWireProof,atomicPrimaryHostStage} from '../src/pdf-native-atomic-primary-wire.mjs';
 import {boundedScopedSaveWorkerRequest,createNativePdfWorkerClient,isNativeWorkerReceipt} from '../src/pdf-native-worker-boundary.mjs';
@@ -115,6 +116,14 @@ export async function verifyAtomicPrimaryNativeSource({args,entry}){
  assert.deepEqual(plan.omitted.binding.soleOverprintModeResourceClosure,{digest:'eab1dec4551afc01e6ee9cea4e187fa3d8112b3decabd07319965909b23b7a83',refs:18,bytes:17535});
  assert.deepEqual(plan.omitted.binding.sourceStyles.map(g=>g.map(r=>r.operatorIndex)),[[170,172,175,178,181],[186,189,192,195],[200,202]]);
  assert.ok(Array.isArray(plan.protectedSource)&&plan.protectedSource.length>0&&plan.protectedSource.every(q=>q.length===4&&q.every(Number.isFinite)&&q[0]<q[2]&&q[1]<q[3]),'independent original native/vector protection geometry');
+ // Reuse this actual source plan's exact atomic owner roster to test
+ // the early disjoint ordinary admission. A source-only worker plan by
+ // itself is still not host proof; the separate protected-host witness
+ // must be current (here the route interface is tested without a render).
+ const units=request.rows.map(r=>section.units[r.rowIndex]),displayRows=request.rows.flatMap((r,i)=>r.boxes.map((_,line)=>({unit:units[i],kind:'atomic-primary',line,current:()=>true}))),[vx,vy,vR,vT]=request.view,routeWidth=Math.ceil((vR-vx)*1.5),routeHeight=Math.ceil((vT-vy)*1.5),ranges=plan.omitted.binding.scopes.map(q=>[Math.floor((q[0]-vx)*1.5),Math.floor((vT-q[3])*1.5),Math.ceil((q[2]-vx)*1.5),Math.ceil((vT-q[1])*1.5)]);
+ const displayPage={page:section.p,atomicPrimary:true,rows:displayRows},atomicStart={section,units,current:()=>true},scopedDirect={ranges},guard=()=>true,routeArgs={displayPage,displayRows,atomicStart,scopedDirect,ownerFootprints:ranges,verifyProtectedOwners:guard,width:routeWidth,height:routeHeight},route=currentAtomicOrdinaryRemainder(routeArgs);
+ assert.ok(route?.current());assert.equal(route.protectedBoxes.length,2*ranges.length);assert.deepEqual(section.units.filter(u=>route.owns(u)),units);assert.equal(section.units.filter(u=>!route.owns(u)).length,section.units.length-units.length);
+ assert.equal(currentAtomicOrdinaryRemainder({...routeArgs,verifyProtectedOwners:()=>false}),null);assert.equal(currentAtomicOrdinaryRemainder({...routeArgs,displayPage:{...displayPage,atomicPrimary:false}}),null);assert.equal(currentAtomicOrdinaryRemainder({...routeArgs,displayRows:[...displayRows,{unit:section.units[0],kind:'atomic-primary',current:()=>true}]}),null);assert.equal(currentAtomicOrdinaryRemainder({...routeArgs,ownerFootprints:[[0,0,routeWidth+1,routeHeight]]}),null);
  assert.equal(plan.omitted.binding.operators,11);assert.equal(H(plan.omitted.bytes),plan.omitted.binding.sha);
  assert.deepEqual(plan.members.map(m=>[m.rowIndex,m.sourceSHA,m.targetSHA,m.scopes.length]),entry.primaryGroups[0].rows.map((r,i)=>[r.index,r.sourceSHA,r.targetSHA,i+1]));
  assert.deepEqual(plan.members.map(m=>m.spans.map(s=>[s.start,s.end,s.sourceSHA.slice(0,8)])),[[[22,31,'35f9896e'],[40,47,'d440eff3']],[[13,37,'61f32a51'],[56,62,'4ac709aa']]]);

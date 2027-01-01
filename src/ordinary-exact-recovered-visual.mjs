@@ -65,10 +65,21 @@ export function captureOrdinaryMountedOwnerScopes({host,final,before=null,origin
   return Object.freeze({ownerCurrent,current:()=>validSource()&&[...receipts.values()].map(check=>check()).every(Boolean),visualDraftOnly:true,saveAuthority:false});
  }catch{return null;}
 }
-export async function prepareOrdinaryExactRecoveredVisual({doc,section,page,raw,list,OPS,byUnit,terms,body=null,selectedOrdinals=null,readPlacedTail=null,readPrimary=()=>null,approvedReadings=[],viewport,before,host,createCanvas,annotations=[],font='Noto Sans CJK TC',blocked,current,onStage}={}){
+// Route admission only for a current already proved atomic-primary host.
+// The caller's independent actual viewport witness stays the authority.
+// No generic display-page or unrelated carrier may borrow this route.
+export function currentAtomicOrdinaryRemainder({displayPage,displayRows,atomicStart,scopedDirect,ownerFootprints,verifyProtectedOwners,width,height}={}){
+ try{
+  if(displayPage?.atomicPrimary!==true||displayPage.page!==atomicStart?.section?.p||!atomicStart?.current?.()||!Array.isArray(atomicStart.units)||!atomicStart.units.length||!Array.isArray(displayRows)||!displayRows.length||!Array.isArray(displayPage.rows)||displayPage.rows.length!==displayRows.length||displayPage.rows.some((r,i)=>r!==displayRows[i])||!Array.isArray(scopedDirect?.ranges)||scopedDirect.ranges.length!==displayRows.length||!Array.isArray(ownerFootprints)||!ownerFootprints.length||typeof verifyProtectedOwners!=='function'||verifyProtectedOwners()!==true)return null;
+  const owned=new Set(atomicStart.units);if(displayRows.some(r=>r.kind!=='atomic-primary'||!owned.has(r.unit)||r.current?.()!==true)||atomicStart.units.some(u=>!displayRows.some(r=>r.unit===u)))return null;
+  const boxes=[...scopedDirect.ranges,...ownerFootprints].map(q=>Object.freeze(q.slice()));if(boxes.some(q=>!rect(q)||!q.every(Number.isSafeInteger)||q[0]<0||q[1]<0||q[2]>width||q[3]>height))return null;
+  return Object.freeze({protectedBoxes:Object.freeze(boxes),owns:u=>owned.has(u),current:()=>atomicStart.current()===true&&displayRows.every(r=>r.current()===true),postCommit:verifyProtectedOwners});
+ }catch{return null;}
+}
+export async function prepareOrdinaryExactRecoveredVisual({doc,section,page,raw,list,OPS,byUnit,terms,body=null,selectedOrdinals=null,readPlacedTail=null,readPrimary=()=>null,approvedReadings=[],viewport,before,host,createCanvas,annotations=[],protectedBoxes=[],postCommit=()=>true,font='Noto Sans CJK TC',blocked,current,onStage}={}){
  const note=x=>{try{onStage?.(x);}catch{}},hold=x=>{note(x);return null;},held=[],made=[];
  try{
-  if(!current?.()||typeof blocked!=='function'||!(byUnit instanceof Map)||doc.sections[section.p-1]!==section||page.pageNumber!==section.p||page.rotate!==0||!same(page.getViewport({scale:viewport.scale}).transform,viewport.transform)||before===host.canvas||before.width!==host.canvas.width||before.height!==host.canvas.height||before.width!==Math.ceil(viewport.width)||before.height!==Math.ceil(viewport.height))return hold('scene');
+  if(!current?.()||typeof blocked!=='function'||typeof postCommit!=='function'||!Array.isArray(protectedBoxes)||protectedBoxes.some(q=>!rect(q)||!q.every(Number.isSafeInteger)||q[0]<0||q[1]<0||q[2]>before.width||q[3]>before.height)||!(byUnit instanceof Map)||doc.sections[section.p-1]!==section||page.pageNumber!==section.p||page.rotate!==0||!same(page.getViewport({scale:viewport.scale}).transform,viewport.transform)||before===host.canvas||before.width!==host.canvas.width||before.height!==host.canvas.height||before.width!==Math.ceil(viewport.width)||before.height!==Math.ceil(viewport.height))return hold('scene');
   const owners=nativeItemOwnershipForPage(section),seal=adjacentOperatorSnapshot(list,{retainCurrent:true}),opCurrent=seal&&captureAdjacentOperatorCurrent(list,seal),stamp=JSON.stringify(raw.items),trace=captureBoundedNativeLogicalStyleTranscript(page,list,OPS);
   if(!owners||!opCurrent||!trace||trace.modes.length)return hold('source-transcript');
   const rows=[],used=new Set(),allRaw=new Set();
@@ -135,7 +146,7 @@ export async function prepareOrdinaryExactRecoveredVisual({doc,section,page,raw,
   // alpha-only transaction; foreign text/raster/annotations are protected
   // geometrically as well. Vector envelopes do not substitute for actual
   // painted ink on independently white target pixels.
-  const hard=[...geometry.filter(r=>r.kind!=='vector').map(r=>r.scope),...raster,...annotations.map(a=>a.rect)].map(q=>project(q,viewport)),protectedAt=(x,y)=>hard.some(q=>contains(q,x,y));
+  const hard=[...geometry.filter(r=>r.kind!=='vector').map(r=>r.scope),...raster,...annotations.map(a=>a.rect)].map(q=>project(q,viewport)).concat(protectedBoxes),protectedAt=(x,y)=>hard.some(q=>contains(q,x,y));
   const W=before.width,H=before.height,old=before.getContext('2d').getImageData(0,0,W,H),prior=host.getImageData(0,0,W,H),make=(w,h)=>{const c=createCanvas(w,h);if(!c||c===before||c===host.canvas||made.includes(c)||c.width!==w||c.height!==h)throw Error('canvas');made.push(c);return c;};let active=true;
   const live=()=>{try{return active=active&&current()&&opCurrent()&&JSON.stringify(raw.items)===stamp&&rows.every(r=>r.reading.current());}catch{return active=false;}};
   // One shared selected-only clean plane at the exact retained display
@@ -210,7 +221,8 @@ export async function prepareOrdinaryExactRecoveredVisual({doc,section,page,raw,
    // Whole-host equality remains mandatory at the atomic commit boundary.
    // Subsequent independent ordinary paints are checked only against each
    // actual mounted owner's exact source/target union, not the whole host.
-   if(!sourceCurrent()||!eq(host.getImageData(0,0,W,H).data,final)){host.putImageData(prior,0,0);return false;}
+   let protectedCurrent=false;try{protectedCurrent=postCommit()===true;}catch{}
+   if(!sourceCurrent()||!eq(host.getImageData(0,0,W,H).data,final)||!protectedCurrent){host.putImageData(prior,0,0);return false;}
    mounted=captureOrdinaryMountedOwnerScopes({host,final,before,original:source,placements,current:live});if(!mounted?.current()){host.putImageData(prior,0,0);return false;}return true;};
   return {placements,held,current:stillCurrent,mountedOwnerCurrent:ordinal=>committedOnce&&mounted?.ownerCurrent(ordinal)===true,commit,visualDraftOnly:true,saveAuthority:false,sourceRenders:0,cleanRenders:1,protectedExteriorDelta:0};
  }catch{return hold('exception');}finally{for(const c of made){c.width=0;c.height=0;}}

@@ -7,7 +7,7 @@ import {hasOrdinaryDirectFlatLabels,prepareOrdinaryDirectFlatLabels} from './ord
 import {prepareOrdinaryAdjacentWordmarkVisual,prepareOrdinaryAdjacentProductVisual,prepareOrdinaryFreshSourceNotesVisual,isOrdinaryAdjacentArtworkStage} from './ordinary-adjacent-wordmark-visual.mjs';
 import {adjacentProductLabelDimensions} from './reviewed-adjacent-product-label.mjs';
 import {deferOrdinaryOptionalNativeFallback} from './ordinary-native-fallback-policy.mjs';
-import {prepareOrdinaryExactRecoveredVisual} from './ordinary-exact-recovered-visual.mjs';
+import {prepareOrdinaryExactRecoveredVisual,currentAtomicOrdinaryRemainder} from './ordinary-exact-recovered-visual.mjs';
 import {hasReviewedVectorWordmark,prepareReviewedVectorWordmarkCaption} from './reviewed-vector-wordmark-caption.mjs';
 import {exactPhotoNoteEvidence,buildNearPhotoLabelPlan,paintNearPhotoLabelPlan,placeVerifiedAdjacentPhotoReadings} from './local-photo-label-placement.mjs';
 import localPhotoLabels from './public-local-photo-labels.json' with {type:'json'};
@@ -4480,14 +4480,16 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
           }
         }
         // Ordinary direct source owners can be composed as one selected
-        // clean plane before legacy per-row layout. No native carrier or
-        // protected scoped display is replaced by this visual-only route.
-        if(direct&&!explicitSave&&!basePreviewOnly&&!exactOwnerLedger&&!genericPageToken&&!scoped.length&&!displayRows.length&&directOriginalLease&&nativeRegion&&originalPage.rotate===0&&earlyLabelCover?.current()&&(backgroundOrdinaryVisual||artworkControl.nativeOrdinaryVisualDraftOverlay===true)){
-          const rows=(earlyLabelCover.localMultilineRows??[]).filter(r=>r.current()&&r.unit.tr===r.target&&!readPublicPrimaryBodyReading(r.unit)&&!nativeRegion.placements.some(p=>p.rowId===r.ordinal||p.memberOrdinals?.includes(r.ordinal))&&!readNativeRunInCelsiusPhysicalGroup(s,r.ordinal)?.current()&&!(earlyLabelCover.supplementalGroups??[]).some(g=>g.ordinals.includes(r.ordinal)));
+        // clean plane before legacy per-row layout. A verified atomic-primary
+        // host may carry its independently disjoint remaining owners here
+        // without sending all of them through the later individual painter.
+        const atomicRemainder=direct&&scopedPreview&&!explicitSave&&!basePreviewOnly&&!exactOwnerLedger&&!genericPageToken&&!scoped.length&&protectBodyOwners&&displayPage?.atomicPrimary?currentAtomicOrdinaryRemainder({displayPage,displayRows,atomicStart,scopedDirect,ownerFootprints,verifyProtectedOwners,width:target.canvas.width,height:target.canvas.height}):null;
+        if(direct&&!explicitSave&&!basePreviewOnly&&!exactOwnerLedger&&!genericPageToken&&!scoped.length&&(!displayRows.length||atomicRemainder)&&directOriginalLease&&nativeRegion&&originalPage.rotate===0&&earlyLabelCover?.current()&&(backgroundOrdinaryVisual||artworkControl.nativeOrdinaryVisualDraftOverlay===true||!!atomicRemainder)){
+          const rows=(earlyLabelCover.localMultilineRows??[]).filter(r=>!atomicRemainder?.owns(r.unit)&&r.current()&&r.unit.tr===r.target&&!readPublicPrimaryBodyReading(r.unit)&&!nativeRegion.placements.some(p=>p.rowId===r.ordinal||p.memberOrdinals?.includes(r.ordinal))&&!readNativeRunInCelsiusPhysicalGroup(s,r.ordinal)?.current()&&!(earlyLabelCover.supplementalGroups??[]).some(g=>g.ordinals.includes(r.ordinal)));
           if(rows.length>=2&&sourcePlaneInputCurrent()){
-            const op=readOrdinaryAdaptiveCoverOperation(earlyLabelCover),stable=()=>pendingCurrent()&&!artwork.stopped()&&sourcePlaneInputCurrent()&&(op?op.current():earlyLabelCover.current()),byOrdinal=new Map(rows.map(r=>[r.ordinal,r]));
+            const op=readOrdinaryAdaptiveCoverOperation(earlyLabelCover),stable=()=>pendingCurrent()&&!artwork.stopped()&&sourcePlaneInputCurrent()&&(!atomicRemainder||atomicRemainder.current())&&(op?op.current():earlyLabelCover.current()),byOrdinal=new Map(rows.map(r=>[r.ordinal,r]));
             ordinaryAttempt(rows.map(r=>r.ordinal));
-            const batch=await prepareOrdinaryExactRecoveredVisual({doc:sourceOwnerDocument,section:s,page:originalPage,raw:await readOriginalRaw(),list:opList,OPS:pdfjs.OPS,byUnit:new Map(),terms:earlyLabelCover.terms,body:artworkControl.nativeRetainedOrdinaryBody??[...Array(s.p-1).fill(null),earlyLabelCover.body],selectedOrdinals:rows.map(r=>r.ordinal),viewport:canvasViewport,before:directCanvases[0],host:target,createCanvas:(w,h)=>Object.assign(document.createElement('canvas'),{width:w,height:h}),annotations:await readOriginalAnnotations(),blocked:u=>!byOrdinal.get(s.units.indexOf(u))?.current(),current:stable,onStage:adaptiveNote});
+            const batch=await prepareOrdinaryExactRecoveredVisual({doc:sourceOwnerDocument,section:s,page:originalPage,raw:await readOriginalRaw(),list:opList,OPS:pdfjs.OPS,byUnit:new Map(),terms:earlyLabelCover.terms,body:artworkControl.nativeRetainedOrdinaryBody??[...Array(s.p-1).fill(null),earlyLabelCover.body],selectedOrdinals:rows.map(r=>r.ordinal),viewport:canvasViewport,before:directCanvases[0],host:target,createCanvas:(w,h)=>Object.assign(document.createElement('canvas'),{width:w,height:h}),annotations:await readOriginalAnnotations(),protectedBoxes:atomicRemainder?.protectedBoxes??[],postCommit:atomicRemainder?.postCommit??(()=>true),blocked:u=>atomicRemainder?.owns(u)||!byOrdinal.get(s.units.indexOf(u))?.current(),current:stable,onStage:adaptiveNote});
             if(batch?.current()&&batch.commit()&&batch.current()){
               for(const p of batch.placements){const memberOrdinals=p.ordinals??[p.ordinal],record={rowId:p.ordinal,source:memberOrdinals.map(i=>s.units[i].orig).join(' '),translation:p.target,memberOrdinals,boxes:p.boxes,previewOnly:true,saveVerified:false};nativeRegion.placements.push(record);memberOrdinals.forEach(i=>uniformBomPainted.add(s.units[i]));layout.push({page:s.p,state:'preview-only',kind:'ordinary-shared-selected-source-preview',source:record.source,translation:record.translation,previewOnly:true,saveVerified:false});}
               ordinaryCoverPainted=true;adaptivePreviewGuards.push(batch.current);adaptiveNote('ordinary-fast-layout-current');
