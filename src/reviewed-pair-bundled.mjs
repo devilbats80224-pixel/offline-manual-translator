@@ -1,3 +1,4 @@
+import {approvedCompleteContextAlias} from './reviewed-approved-native-context-alias.mjs';
 import {proveCurrentClosedLabelAlias} from './reviewed-current-closed-label-alias.mjs';
 // Exact public-source deterministic relation proofs independently reviewed
 // against the original native groups. Deterministic records carry only source/context/target hashes
@@ -1227,7 +1228,7 @@ let index;
 export function bundledReviewedPairIndex(){
  // This exact bundled registry is the only authority; not local storage,
  // imported JSON, a typed QA row, or an external result.
- return index??=(buildReviewedPairIndex(allReviewed,{verifyReview:r=>pins.get(JSON.stringify(r))??null,verifyApprovedOccurrence:approvedCompleteOccurrence,verifyApprovedFallback:verifiedPriorTargetOccurrence,verifyCurrentLexicalTarget:proveCurrentReviewedLexicalTarget,verifyClosedLabelAlias:proveCurrentClosedLabelAlias}));
+ return index??=(buildReviewedPairIndex(allReviewed,{verifyReview:r=>pins.get(JSON.stringify(r))??null,verifyApprovedOccurrence:approvedCompleteOccurrence,verifyApprovedFallback:verifiedPriorTargetOccurrence,verifyCurrentLexicalTarget:proveCurrentReviewedLexicalTarget,verifyClosedLabelAlias:proveCurrentClosedLabelAlias,verifyApprovedContextAlias:approvedCompleteContextAlias}));
 }
 // Only this immutable trusted bundled index may authorize the current
 // exact reviewed occurrence for the separate physical source candidate.

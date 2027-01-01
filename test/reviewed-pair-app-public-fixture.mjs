@@ -125,6 +125,24 @@ export async function verifyReviewedConflictRelation({app,index,doc,section,unit
  }finally{if(unit.tr!==old)unit.put(old);}
  return {active:1,provider,review:true,automaticStore:false,paintAuthority:false};
 }
+export async function verifyCornellRegroupedApprovedNote({r,doc,u,receipt}){
+     const {approvedCompleteContextAlias}=await import('../src/reviewed-approved-native-context-alias.mjs');
+     const currentHash='70479f0aadea15f45aa5bf96d5b68dbdab5cd067a417fb0d194d23d92895e494';
+     assert.equal(receipt.contextSHA,currentHash);assert.equal(receipt.text,r.target);assert.ok(receipt.current());
+     assert.ok(/^Important:/iu.test(u.orig)&&/substrates?/iu.test(u.orig)&&/Focus\/Dose Matrix/u.test(u.orig)&&/Exposure Array/u.test(u.orig));
+     assert.ok(receipt.text.includes('測試所用的基板必須與產品基板相同')&&receipt.text.includes('實際元件製程')&&receipt.text.includes('解析度測試圖樣光罩')&&receipt.text.includes('受測層實際要使用的光罩'));
+     const proof=await approvedCompleteContextAlias(r,doc,u,currentHash);assert.ok(proof?.current());
+     assert.equal(await approvedCompleteContextAlias(r,doc,u,'0'.repeat(64)),null);
+     assert.equal(await approvedCompleteContextAlias({...r,targetSHA:'0'.repeat(64)},doc,u,currentHash),null);
+     assert.equal(await approvedCompleteContextAlias(r,{...doc,fileDigest:'0'.repeat(64)},u,currentHash),null);
+     const cloned={...doc,sections:doc.sections.map(s=>({...s,units:s.units.map(v=>({...v,boxes:v.boxes.map(b=>({...b}))}))}))};
+     assert.equal(await approvedCompleteContextAlias(r,cloned,cloned.sections[11].units[0],currentHash),null);
+     const earlier=doc.sections[10],unitsBefore=earlier.units;
+     try{earlier.units=unitsBefore.slice();earlier.units[earlier.units.length-1]={...unitsBefore.at(-1)};assert.equal(proof.current(),false);}finally{earlier.units=unitsBefore;}
+     assert.equal(proof.current(),false);
+     // The parser's legacy lease is sticky by design; use the alias proof
+     // without mutating the live fixture's native owner graph elsewhere.
+}
 export async function verifyReviewedPairAppPublicFixture(root,{occurrenceOnly=false,precisionOnly=false,closedOnly=false,newOnly=false,recoveryOnly=false,equipmentOnly=false,navigationOnly=false,finalFiniteOnly=false,contextualLabelOnly=false,approvedCompleteOnly=false}={}){
  const manifest=await readFile(path.join(root,'manifest.json'));
  assert.equal(H(manifest),'18712042fed9d8f5d6cf903f365b2892f6be934f14910747b55de0e0e0e498a5');
@@ -327,6 +345,7 @@ export async function verifyReviewedPairAppPublicFixture(root,{occurrenceOnly=fa
      const cloned={...doc,sections:doc.sections.map(s=>({...s,units:s.units.map(v=>({...v,boxes:v.boxes.map(b=>({...b}))}))}))};const clonedSection=cloned.sections[page-1],clonedUnit=clonedSection.units[10];
      const rejected=await prepareContextBatchPage(index,{...args,doc:cloned,units:clonedSection.units,context:{...context,nativeDocumentRef:cloned,nativeSectionRef:clonedSection,nativePageUnits:clonedSection.units}});assert.equal(rejected.has(clonedUnit),false);
     }
+    if(r.edition==='00f31ba740ad48291f44630b04535e649f3be106ac801ed7151176736abeb042'&&r.page===12&&r.ordinal===1&&r.state==='approved-complete')await verifyCornellRegroupedApprovedNote({r,doc,u,receipt});
     const contextSuccessor=currentContextSuccessors.find(s=>s.recordSHA===J(r));
     const currentTargetSHA=contextSuccessor&&receipt.contextSHA!==contextSuccessor.contextSHA?null:currentReviewedLexicalTargetSHA(r),expectedTargetSHA=currentTargetSHA??r.targetSHA;
     if(r.page===1&&r.role==='vacuum-chamber-noun'&&['fc1db5e63dbbd88707c247779d1a218aec441c8764069e7e9646553e3f3d0e1f','40328dda117a2b4d8c16b962d95bfd19b814cace4ca0a4451d2b436721e4d00bb'].includes(r.edition)){assert.notEqual(receipt.contextSHA,r.contextSHA);assert.equal(receipt.text,'真空腔室：');}
@@ -478,10 +497,10 @@ export async function verifyReviewedPairAppPublicFixture(root,{occurrenceOnly=fa
     const exact=await prepareContextBatchPage(index,{...args,terms:currentApprovedTerms.terms,overridden:u=>Boolean(catalogConflict(u.text,approvedCatalogue)??scopedLexicalConflict(u.text,currentApprovedTerms))});
     const selected=records.filter(r=>approvedComplete.has(r)),entry=durableEntries[page-1],revision=['exact durable reviewed context'],token=captureImageCoverageContext(doc,page,revision),matched=new Map();
     for(const pin of selected){
-     const u=units[pin.ordinal-1],hit=exact.get(u);assert.ok(hit?.current());assert.equal(hit.targetSHA,pin.targetSHA);assert.equal(hit.contextSHA,pin.contextSHA);
+     const u=units[pin.ordinal-1],hit=exact.get(u);assert.ok(hit?.current());assert.equal(hit.targetSHA,pin.targetSHA);const expectedContext=pin.edition.startsWith('00f31ba7')&&pin.page===12&&pin.ordinal===1?'70479f0aadea15f45aa5bf96d5b68dbdab5cd067a417fb0d194d23d92895e494':pin.contextSHA;assert.equal(hit.contextSHA,expectedContext);
      const rows=[];commitPair(token,false,hit,doc,u,contextBatchDraft(hit,u).a,{association:{pairCommitCurrent:()=>{durableMutation?.(page,pin.ordinal-1);return durableLive;}}},beginReviewedPairCommit,false,rows,'existing-reviewed-context');
      assert.ok(rows[0].proofCurrent());entry.result[pin.ordinal-1]=hit.text;matched.set(u,rows[0]);
-     durablePublished.push({page,ordinal:pin.ordinal-1,sourceSHA:pin.sourceSHA,targetSHA:pin.targetSHA,contextSHA:pin.contextSHA,reviewEvidenceSHA:pin.reviewEvidenceSHA});
+     durablePublished.push({page,ordinal:pin.ordinal-1,sourceSHA:pin.sourceSHA,targetSHA:pin.targetSHA,contextSHA:expectedContext,reviewEvidenceSHA:pin.reviewEvidenceSHA});
     }
     const rows=units.map(u=>matched.has(u)?{...matched.get(u)}:Object.freeze({unit:u,source:u.orig,target:u.orig,disposition:'untranslated'}));
     durableProofRows.push({page,ordinal:rows.findIndex(r=>r.disposition==='existing-reviewed-context'),row:rows.find(r=>r.disposition==='existing-reviewed-context')});
