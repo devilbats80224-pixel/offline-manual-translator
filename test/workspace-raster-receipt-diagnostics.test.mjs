@@ -79,3 +79,13 @@ test('ordinary PDF Save explicit handler refusal immediately ends required brows
  await assert.rejects(api.run(),e=>e.name==='PdfSaveHeld');
  assert.ok(checked);assert.equal(listeners.size,0);assert.equal(api.failure().after.saveFailure,'exception');assert.equal(api.failure().received,false);
 });
+
+test('actual Save failure evidence includes closed existing page holds even when all nine row counters are empty',async()=>{
+ const source=await readFile(new URL('./public-technical-phrase-browser.mjs',import.meta.url),'utf8'),a=source.indexOf('async function actionState('),b=source.indexOf('async function downloaded(',a);assert.ok(a>=0&&b>a);
+ const pageEvidence=[{page:7,rendered:true,partial:false,imageReviewHeld:false,counts:{holds:2},holds:[{state:'image-caption-unplaced',body:[],image:[6],raw:'private'},{state:'other',body:[],image:[],source:'private'}],retainedPlacementPending:[12],stages:[{stage:'ui-layout-ordinary-end',elapsedMs:20},{stage:'private raw',elapsedMs:21},{stage:'compose-end',elapsedMs:23}]}];
+ const el={dataset:{exportFailure:'exception',exportStage:'visual-draft-frame-held'},disabled:false,hidden:false,getBoundingClientRect:()=>({x:0,y:0,width:100,height:40,right:100,bottom:40}),ownerDocument:{elementFromPoint:()=>null},contains:()=>false,closest:()=>null};
+ const document={querySelector:()=>el,getElementById:id=>id==='count'?{dataset:{ordinaryVisualPageEvidence:JSON.stringify(pageEvidence)}}:null};
+ const actionState=new Function('document','innerWidth','innerHeight',source.slice(a,b)+'\nreturn actionState;')(document,1000,1000);
+ const state=await actionState({evaluate:async(fn,id)=>fn(id)},'#save');assert.equal(state.saveFailure,'exception');assert.equal(state.saveStage,'visual-draft-frame-held');
+ const hold=state.savePageHolds[0];assert.equal(hold.page,7);assert.equal(hold.counts.holds,2);assert.equal(hold.counts.retainedPlacementPending,1);assert.deepEqual(hold.holdStates,{'image-caption-unplaced':1,other:1});assert.deepEqual(hold.stages,[{stage:'ui-layout-ordinary-end',elapsedMs:20},{stage:'compose-end',elapsedMs:23}]);assert.equal(JSON.stringify(hold).includes('private'),false);
+});
