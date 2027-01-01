@@ -38,3 +38,13 @@ test('exact Fo04 original caption source bands prefer contiguous local whitespac
  const got=fitRotatedOrdinarySourceBands({...args,W,H,q,r,hard,nominal:31,base:new Uint8ClampedArray(W*H*4).fill(255),font:'Arial',forbidden:(x,y)=>hard.some(b=>contains(b,x,y))});
  assert.ok(got);assert.equal(got.texts.join('').replace(/\s/gu,''),r.target.replace(/\s/gu,''));assert.ok(got.boxes.every(b=>b[2]<=245),'source caption must not jump across protected equipment photograph into unrelated far-right blank area');
 });
+test('actual rotated glyph mask takes its own real alpha bounds, not estimated text metrics; foreign ink remains forbidden',async()=>{
+ const {actualRotatedTargetInk}=await import('../src/ordinary-rotated-preview-source.mjs');
+ const width=20,height=12,base=new Uint8ClampedArray(width*height*4).fill(255),mask=new Uint8ClampedArray(width*height*4);
+ // A real anti-alias edge is outside ideal glyph metrics but inside the actual
+ // authored writing slot. Its exact visible pixels define the returned box.
+ for(const [x,y]of [[3,3],[4,3],[8,4],[9,4],[15,8],[16,8]])mask[(y*width+x)*4+3]=128;
+ const slots=[[2,2,12,6],[13,7,18,10]],args={mask,base,width,height,left:0,top:0,canvasWidth:width,slots,forbidden:()=>false};
+ const got=actualRotatedTargetInk(args);assert.ok(got);assert.deepEqual(got.boxes,[[3,3,10,5],[15,8,17,9]]);assert.equal(got.ink.length,6);
+ assert.equal(actualRotatedTargetInk({...args,forbidden:(x,y)=>x===9&&y===4}),null);
+});
