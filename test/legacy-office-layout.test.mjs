@@ -4,6 +4,7 @@ import {readFile} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 import {unzipSync,strFromU8} from 'fflate';
 import {convertLegacyOffice,openLegacyLayout,legacyOfficeOutputExtension} from '../src/legacy-office-layout.mjs';
+import {documentFormatAccepted} from '../src/document-formats.mjs';
 import pins from '../src/legacy-office-pins.json' with {type:'json'};
 import fixtures from './fixtures/legacy-office/manifest.json' with {type:'json'};
 const H=x=>createHash('sha256').update(x).digest('hex'),root=new URL('../',import.meta.url);
@@ -12,7 +13,7 @@ test('pinned small legacy WASM and glue have exact vendor identities, no WASM ne
  for(const [name,p] of Object.entries(pins.files)){const bytes=await readFile(new URL(name,root));assert.equal(bytes.length,p.bytes);assert.equal(H(bytes),p.sha256);}
  const imports=WebAssembly.Module.imports(await WebAssembly.compile(await asset()));assert.deepEqual(imports,[{module:'./index_bg.js',name:'__wbindgen_cast_0000000000000001',kind:'function'}]);
 });
-test('actual OLE Word, Excel and PowerPoint sources normalize locally and carry real text, table/cell/slide structure',async()=>{
+test('actual OLE Word/Excel normalize locally; PowerPoint converter defect is observed, not accepted',async()=>{
  let reads=0;const readEngine=async()=>{reads++;return asset();};const cases={doc:{ext:'docx',part:'word/document.xml',text:'Cell 1,1',check:x=>{assert.equal((x.match(/<w:tr>/gu)??[]).length,2);assert.equal((x.match(/<w:tc>/gu)??[]).length,6);assert.match(x,/This text is below the table/u);}},xls:{ext:'xlsx',part:'xl/worksheets/sheet1.xml',text:'replaceMe',check:(x,z)=>{assert.match(x,/<c r="A1" t="inlineStr" s="15">/u);assert.ok(z['xl/worksheets/sheet3.xml']);assert.ok(z['xl/styles.xml']);}},ppt:{ext:'pptx',part:'ppt/slides/slide1.xml',text:'This is a test title',check:(x,z)=>{assert.match(x,/<a:xfrm>/u);assert.ok(z['ppt/slides/slide7.xml']);assert.ok(z['ppt/presentation.xml']);}}};
  const originalFetch=globalThis.fetch;globalThis.fetch=()=>{throw Error('No transport for legacy input');};
  try{
@@ -30,9 +31,9 @@ test('actual OLE Word, Excel and PowerPoint sources normalize locally and carry 
 
 test('legacy admission no longer rejects genuine extensions, but same-format download is explicitly held until true writer',async()=>{
  const app=await readFile(new URL('src/layout.mjs',root),'utf8'),start=app.indexOf('  const type=file.name.split',app.indexOf('export async function openLayout(')),end=app.indexOf('  if(!Number.isSafeInteger(file.size)',start);assert.ok(start>0&&end>start);
- const admission=new Function('file','legacyOfficeOutputExtension',app.slice(start,end)+'return type;');
- for(const ext of ['doc','xls','ppt'])assert.equal(admission({name:'legacy.'+ext},legacyOfficeOutputExtension),ext);
- assert.throws(()=>admission({name:'legacy.exe'},legacyOfficeOutputExtension));
+ const admission=new Function('file','legacyOfficeOutputExtension','documentFormatAccepted',app.slice(start,end)+'return type;');
+ for(const ext of ['doc','xls','ppt'])assert.equal(admission({name:'legacy.'+ext},legacyOfficeOutputExtension,documentFormatAccepted),ext);
+ assert.throws(()=>admission({name:'legacy.exe'},legacyOfficeOutputExtension,documentFormatAccepted));
  const file=new Uint8Array(await readFile(new URL('./fixtures/legacy-office/simple.xls',import.meta.url)));let serialized=0;
  // Actual verified conversion precedes the existing file-local OOXML
  // adapter interface. This stub asserts only the adapter routing and that a
