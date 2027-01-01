@@ -93,3 +93,13 @@ test('ordinary owner timing includes paired ordinal and rejects missing or priva
   for(const row of [missing,bad])assert.equal(recordPreviewSchedulingConsole(outside,'paperflow-qa-preview-phase:'+JSON.stringify(row)),false);
  }finally{globalThis.window=oldWindow;globalThis.document=oldDocument;console.debug=oldConsole;}
 });
+test('closed ordinary boundary and group/row substages reach external witness without source or owner detail',async()=>{
+ const {installPreviewSchedulingTrace,recordPreviewSchedulingConsole,previewSchedulingPhases}=await import('./preview-scheduling-witness.mjs');
+ const phases=['remainder-start','remainder-end','initial-groups-start','initial-groups-end','row-loop-start','row-loop-end'].map(x=>'ui-layout-ordinary-'+x);
+ const oldWindow=globalThis.window,oldDocument=globalThis.document,oldConsole=console.debug;const messages=[],outside=[];let receive;
+ globalThis.window={};globalThis.document={addEventListener(type,cb){assert.equal(type,'paperflow-preview-ui-phase');receive=cb;}};console.debug=text=>messages.push(text);
+ try{installPreviewSchedulingTrace(previewSchedulingPhases);for(const phase of phases)receive({target:{id:'pdf-compare-stage'},detail:{page:7,ticket:3,phase,at:1}});
+  assert.equal(messages.length,phases.length);for(const msg of messages)assert.equal(recordPreviewSchedulingConsole(outside,msg),true);assert.deepEqual(outside.map(x=>x.phase),phases);
+  assert.equal(recordPreviewSchedulingConsole(outside,'paperflow-qa-preview-phase:'+JSON.stringify({page:7,ticket:3,phase:'ui-layout-ordinary-private',at:1})),false);
+ }finally{globalThis.window=oldWindow;globalThis.document=oldDocument;console.debug=oldConsole;}
+});

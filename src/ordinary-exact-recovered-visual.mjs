@@ -69,13 +69,29 @@ export function captureOrdinaryMountedOwnerScopes({host,final,before=null,origin
 // Route admission only for a current already proved atomic-primary host.
 // The caller's independent actual viewport witness stays the authority.
 // No generic display-page or unrelated carrier may borrow this route.
-export function currentAtomicOrdinaryRemainder({displayPage,displayRows,atomicStart,scopedDirect,ownerFootprints,verifyProtectedOwners,width,height}={}){
+function atomicOrdinaryRemainder({displayPage,displayRows,atomicStart,scopedDirect,ownerFootprints,verifyProtectedOwners,width,height}={}){
  try{
-  if(displayPage?.atomicPrimary!==true||displayPage.page!==atomicStart?.section?.p||!atomicStart?.current?.()||!Array.isArray(atomicStart.units)||!atomicStart.units.length||!Array.isArray(displayRows)||!displayRows.length||!Array.isArray(displayPage.rows)||displayPage.rows.length!==displayRows.length||displayPage.rows.some((r,i)=>r!==displayRows[i])||!Array.isArray(scopedDirect?.ranges)||scopedDirect.ranges.length!==displayRows.length||!Array.isArray(ownerFootprints)||!ownerFootprints.length||typeof verifyProtectedOwners!=='function'||verifyProtectedOwners()!==true)return null;
+  if(displayPage?.atomicPrimary!==true||displayPage.page!==atomicStart?.section?.p||!atomicStart?.current?.()||!Array.isArray(atomicStart.units)||!atomicStart.units.length||!Array.isArray(displayRows)||!displayRows.length||!Array.isArray(displayPage.rows)||displayPage.rows.length!==displayRows.length||displayPage.rows.some((r,i)=>r!==displayRows[i])||!Array.isArray(scopedDirect?.ranges)||scopedDirect.ranges.length!==displayRows.length||!Array.isArray(ownerFootprints)||!ownerFootprints.length||typeof verifyProtectedOwners!=='function')return null;
   const owned=new Set(atomicStart.units);if(displayRows.some(r=>r.kind!=='atomic-primary'||!owned.has(r.unit)||r.current?.()!==true)||atomicStart.units.some(u=>!displayRows.some(r=>r.unit===u)))return null;
   const boxes=[...scopedDirect.ranges,...ownerFootprints].map(q=>Object.freeze(q.slice()));if(boxes.some(q=>!rect(q)||!q.every(Number.isSafeInteger)||q[0]<0||q[1]<0||q[2]>width||q[3]>height))return null;
-  return Object.freeze({protectedBoxes:Object.freeze(boxes),owns:u=>owned.has(u),current:()=>atomicStart.current()===true&&displayRows.every(r=>r.current()===true),postCommit:verifyProtectedOwners});
+  let active=true;const current=()=>{try{return active=active&&atomicStart.current()===true&&displayRows.every(r=>r.current()===true);}catch{return active=false;}};
+  const postCommit=()=>{try{return active=active&&verifyProtectedOwners()===true;}catch{return active=false;}};
+  return Object.freeze({protectedBoxes:Object.freeze(boxes),owns:u=>owned.has(u),current,postCommit});
  }catch{return null;}
+}
+// Existing standalone admission keeps its independent actual pixel witness.
+export function currentAtomicOrdinaryRemainder(args){
+ try{const route=atomicOrdinaryRemainder(args);return route&&args.verifyProtectedOwners()===true?route:null;}catch{return null;}
+}
+// The ordinary composer previously checked the same atomic pre-body witness
+// twice with an observer between. Perform exactly one current pixel check
+// AFTER the boundary observer, then construct the route synchronously.
+// No caller-supplied boolean or stale witness can bypass the actual callback.
+export function inspectAtomicOrdinaryProtectedBoundary(args){
+ try{
+  const protectedCurrent=typeof args?.verifyProtectedOwners==='function'&&args.verifyProtectedOwners()===true;
+  return Object.freeze({protectedCurrent,remainder:protectedCurrent?atomicOrdinaryRemainder(args):null});
+ }catch{return Object.freeze({protectedCurrent:false,remainder:null});}
 }
 // Only live complete source groups disjoint from the actual protected atomic
 // owner can be offered. Existing placement of ANY member refuses the group.

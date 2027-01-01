@@ -34,3 +34,15 @@ test('an unissued prepared source claim cannot open the native render path even 
  const section={p:1,units:[{orig:'first',text:'first',tr:null},{orig:'second',text:'second',tr:null}]},edition='a'.repeat(64),doc={fileDigest:edition,sections:[section]},body={lines:['first','second'],result:['first','second'],unresolved:[true,true]},terms=new Map(),current=()=>true,preparedReading={current,source:'first second',target:'完整中文',ordinals:[0,1]};
  assert.equal(await prepareOrdinaryCompleteSupplementSource({doc,section,body,terms,current,ordinals:[0,1],target:preparedReading.target,edition,preparedReading,sourceSession:{}}),null);
 });
+test('combined atomic pre-body protected boundary checks actual pixels once after the stage observer, never reuses a changed witness',async()=>{
+ const {inspectAtomicOrdinaryProtectedBoundary,currentAtomicOrdinaryRemainder}=await import('../src/ordinary-exact-recovered-visual.mjs');
+ const c=createCanvas(12,12),ctx=c.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,12,12);const before=ctx.getImageData(0,0,12,12).data;let checks=0;
+ const verifyProtectedOwners=()=>{checks++;return ctx.getImageData(0,0,12,12).data.every((v,i)=>v===before[i]);};
+ const unit={},section={p:7,units:[unit,{}]},row={unit,kind:'atomic-primary',current:()=>true},displayRows=[row],args={displayPage:{page:7,atomicPrimary:true,rows:displayRows},displayRows,atomicStart:{section,units:[unit],current:()=>true},scopedDirect:{ranges:[[0,0,3,3]]},ownerFootprints:[[0,0,4,4]],verifyProtectedOwners,width:12,height:12};
+ assert.ok(verifyProtectedOwners());assert.ok(currentAtomicOrdinaryRemainder(args));assert.equal(checks,2,'legacy exact pre-body and atomic route inspect same current pixels twice');
+ checks=0;const boundary=inspectAtomicOrdinaryProtectedBoundary(args);assert.equal(boundary.protectedCurrent,true);assert.ok(boundary.remainder.current());assert.equal(checks,1);
+ ctx.fillStyle='#f00';ctx.fillRect(1,1,1,1);assert.equal(boundary.remainder.postCommit(),false);assert.equal(checks,2);
+ ctx.fillStyle='#fff';ctx.fillRect(1,1,1,1);assert.equal(boundary.remainder.postCommit(),false,'detected changed witness cannot revive');
+ const mutationObserver=()=>{ctx.fillStyle='#000';ctx.fillRect(2,2,1,1);};mutationObserver();checks=0;const changed=inspectAtomicOrdinaryProtectedBoundary(args);assert.equal(changed.protectedCurrent,false);assert.equal(changed.remainder,null);assert.equal(checks,1);
+ ctx.fillStyle='#fff';ctx.fillRect(2,2,1,1);checks=0;const foreign=inspectAtomicOrdinaryProtectedBoundary({...args,displayRows:[{...row}]});assert.equal(foreign.protectedCurrent,true);assert.equal(foreign.remainder,null);assert.equal(checks,1);
+});
