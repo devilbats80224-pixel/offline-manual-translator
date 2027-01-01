@@ -130,3 +130,26 @@ test('live technical source proof rechecks exact references and fields without r
   [()=>{u.orig='Foreign source'},()=>{u.orig=u.text}]
  ]){apply();assert.equal(probe.live(state),false);restore();assert.equal(probe.live(state),true);}
 });
+
+test('complete source and exact native pin rosters are not rejected by arbitrary counts',async()=>{
+ const {readFile}=await import('node:fs/promises'),{contextualPageDigest}=await import('../src/private-contextual-reviewed-batch.mjs');
+ const src=await readFile(new URL('../src/public-technical-phrases.mjs',import.meta.url),'utf8');
+ const pre=src.slice(src.indexOf('const hex='),src.indexOf('// Only the independently'));
+ const pin=src.slice(src.indexOf('function ownerPin('),src.indexOf('const normalizedWords='));
+ const snapshot=src.slice(src.indexOf('function pageSnapshot('),src.indexOf('// Revalidate the complete earlier'));
+ const probe=new Function(pre+pin+snapshot+'return {dense,ownerPin,pageSnapshot,live};')();
+ const section={p:401,view:{rotation:0},units:Array.from({length:1501},(_,i)=>({text:'Source '+i,orig:'Source '+i,boxes:Array.from({length:i===1500?21:1},(_,j)=>({x:j*10,y:i*2,w:8,h:1}))}))};
+ const doc={fileDigest:'a'.repeat(64),sections:Array.from({length:401},()=>({}))};doc.sections[400]=section;
+ const state=probe.pageSnapshot(doc,section);assert.ok(state,'actual dense 401 page / 1501 row / 21 box source shape');
+ assert.equal(probe.live(state),true);
+ const digest=await contextualPageDigest({p:state.p,view:{rotation:0},units:state.snapshot});assert.match(digest,/^[a-f0-9]{64}$/);assert.equal(await contextualPageDigest(section),digest);
+ const pinData={geometrySHA:'a'.repeat(64),indices:Array.from({length:33},(_,i)=>i),terms:Array.from({length:33},(_,i)=>['term'+i,'詞'+i])};
+ assert.equal(probe.ownerPin(pinData),true);
+ for(const bad of [{...pinData,indices:[0,0]},{...pinData,terms:[['key','值','extra']]},{...pinData,terms:[['key','值'],['key','異']]}])assert.equal(probe.ownerPin(bad),false);
+ assert.equal(probe.dense(Array.from({length:31},()=>null)),true);
+ let accessed=0;Object.defineProperty(section.units,1500,{get(){accessed++;return null;},configurable:true});assert.equal(probe.live(state),false);assert.equal(accessed,0);assert.equal(probe.pageSnapshot(doc,section),null);
+ const original=state.rows[1500];Object.defineProperty(section.units,1500,{value:original,writable:true,enumerable:true,configurable:true});
+ original.boxes[20].x+=1;assert.equal(probe.live(state),false);assert.notEqual(await contextualPageDigest(section),digest);
+ original.boxes[20].x-=1;assert.equal(probe.live(state),true);
+ delete doc.sections[399];assert.equal(probe.live(state),false);assert.equal(probe.pageSnapshot(doc,section),null);
+});

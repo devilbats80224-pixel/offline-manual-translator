@@ -22,7 +22,7 @@ freeze(pack);
 const digest=async x=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(x))),v=>v.toString(16).padStart(2,'0')).join('');
 const hex=s=>typeof s==='string'&&/^[a-f0-9]{64}$/.test(s);
 const own=(x,k)=>{const d=Object.getOwnPropertyDescriptor(x,k);return !!d&&Object.hasOwn(d,'value');};
-function dense(a,max){if(!Array.isArray(a)||a.length>max||Reflect.ownKeys(a).length!==a.length+1)return false;for(let i=0;i<a.length;i++)if(!own(a,String(i)))return false;return true;}
+function dense(a){if(!Array.isArray(a)||Reflect.ownKeys(a).length!==a.length+1)return false;for(let i=0;i<a.length;i++)if(!own(a,String(i)))return false;return true;}
 // Only the independently source-bound raised-degree group may contain these
 // literal glyphs. The regular row validator/quality gate still applies.
 function exactRaisedDegree(g){
@@ -49,7 +49,7 @@ export function completePublicProcedureCandidate(source,target){
   acceptsApprovedEtchText(source,target)&&acceptsApprovedBrandText(source,target);
 }
 // Optional strict original-item witness for reviewed body/action captions.
-function ownerPin(o){return o&&Object.keys(o).length===3&&hex(o.geometrySHA)&&dense(o.indices,32)&&o.indices.length>0&&o.indices.every((n,i)=>Number.isSafeInteger(n)&&n>=0&&(!i||n>o.indices[i-1]))&&dense(o.terms,32)&&o.terms.every(v=>dense(v,2)&&v.length===2&&typeof v[0]==='string'&&v[0]===v[0].toLowerCase()&&typeof v[1]==='string'&&v[1].length>0)&&new Set(o.terms.map(v=>v[0])).size===o.terms.length;}
+function ownerPin(o){return o&&Object.keys(o).length===3&&hex(o.geometrySHA)&&dense(o.indices)&&o.indices.length>0&&o.indices.every((n,i)=>Number.isSafeInteger(n)&&n>=0&&(!i||n>o.indices[i-1]))&&dense(o.terms)&&o.terms.every(v=>dense(v)&&v.length===2&&typeof v[0]==='string'&&v[0]===v[0].toLowerCase()&&typeof v[1]==='string'&&v[1].length>0)&&new Set(o.terms.map(v=>v[0])).size===o.terms.length;}
 const normalizedWords=s=>typeof s==='string'?s.toLowerCase().replace(/[^a-z0-9]+/gu,' ').trim():'';
 function ownerTermStamp(source,pin,terms){
  if(terms===null)return '[]';
@@ -103,7 +103,7 @@ function legacyGlossaryCurrent(source,pin,terms){
 }
 const byEdition=new Map();
 for(const group of pack){
- if(!hex(group.edition)||!hex(group.pageSHA)||group.rotation!==0||!Number.isSafeInteger(group.pageCount)||!Number.isSafeInteger(group.page)||group.page<1||group.page>group.pageCount||typeof group.group!=='string'||!dense(group.rows,30)||!group.rows.length||group.rows.some(r=>!Number.isSafeInteger(r.index)||r.index<0||!hex(r.sourceSHA)||!hex(r.targetSHA)||typeof r.target!=='string'||Object.hasOwn(r,'nativeOwner')&&!ownerPin(r.nativeOwner)))throw Error('invalid public technical phrase pack');
+ if(!hex(group.edition)||!hex(group.pageSHA)||group.rotation!==0||!Number.isSafeInteger(group.pageCount)||!Number.isSafeInteger(group.page)||group.page<1||group.page>group.pageCount||typeof group.group!=='string'||!dense(group.rows)||!group.rows.length||group.rows.some(r=>!Number.isSafeInteger(r.index)||r.index<0||!hex(r.sourceSHA)||!hex(r.targetSHA)||typeof r.target!=='string'||Object.hasOwn(r,'nativeOwner')&&!ownerPin(r.nativeOwner)))throw Error('invalid public technical phrase pack');
  const edition=byEdition.get(group.edition)??new Map(),groups=edition.get(group.page)??[];
  if(groups.some(g=>g.pageCount!==group.pageCount||g.pageSHA!==group.pageSHA||g.group===group.group||g.rows.some(r=>group.rows.some(s=>s.index===r.index))))throw Error('ambiguous public technical phrase group');
  if(new Set(group.rows.map(r=>r.index)).size!==group.rows.length)throw Error('duplicate source member');
@@ -114,11 +114,11 @@ for(const group of pack){
 export const publicTechnicalPhraseStats=Object.freeze({editions:byEdition.size,groups:pack.length,positions:pack.reduce((n,g)=>n+g.rows.length,0)});
 export function hasPublicTechnicalPhrasePage(edition,page){return byEdition.get(edition)?.has(page)===true;}
 function pageSnapshot(doc,section){
- if(!doc||!own(doc,'fileDigest')||!own(doc,'sections')||!hex(doc.fileDigest)||!dense(doc.sections,400)||!section||!own(section,'p')||!own(section,'view')||!own(section,'units')||!Number.isSafeInteger(section.p)||!section.view||!own(section.view,'rotation')||section.view.rotation!==0||doc.sections[section.p-1]!==section||!dense(section.units,1500)||!section.units.length)return null;
+ if(!doc||!own(doc,'fileDigest')||!own(doc,'sections')||!hex(doc.fileDigest)||!dense(doc.sections)||!section||!own(section,'p')||!own(section,'view')||!own(section,'units')||!Number.isSafeInteger(section.p)||!section.view||!own(section.view,'rotation')||section.view.rotation!==0||doc.sections[section.p-1]!==section||!dense(section.units)||!section.units.length)return null;
  const units=section.units,rows=units.slice(),boxes=[];
  const snapshot=[];
  for(const u of rows){
-  if(!u||!['text','orig','boxes'].every(k=>own(u,k))||typeof u.text!=='string'||u.orig!==u.text||!dense(u.boxes,20)||!u.boxes.length)return null;
+  if(!u||!['text','orig','boxes'].every(k=>own(u,k))||typeof u.text!=='string'||u.orig!==u.text||!dense(u.boxes)||!u.boxes.length)return null;
   boxes.push(u.boxes);const b=[];
   for(const v of u.boxes){
    if(!v||!['x','y','w','h'].every(k=>own(v,k)&&typeof v[k]==='number'&&Number.isFinite(v[k]))||v.w<=0||v.h<=0||Object.hasOwn(v,'noOverlay')&&(!own(v,'noOverlay')||typeof v.noOverlay!=='boolean'))return null;
@@ -136,14 +136,14 @@ function live(state){
  try{
   const {doc,section}=state;
   if(!doc||!own(doc,'fileDigest')||!own(doc,'sections')||!hex(doc.fileDigest)||doc.fileDigest!==state.edition||
-    doc.sections!==state.sections||!dense(doc.sections,400)||doc.sections.length!==state.pageCount||
+    doc.sections!==state.sections||!dense(doc.sections)||doc.sections.length!==state.pageCount||
     !section||!own(section,'p')||!own(section,'view')||!own(section,'units')||!Number.isSafeInteger(section.p)||section.p!==state.p||
     !section.view||!own(section.view,'rotation')||section.view.rotation!==0||section.view!==state.view||doc.sections[section.p-1]!==section||
-    section.units!==state.units||!dense(section.units,1500)||!section.units.length||section.units.length!==state.rows.length)return false;
+    section.units!==state.units||!dense(section.units)||!section.units.length||section.units.length!==state.rows.length)return false;
   for(let i=0;i<section.units.length;i++){
    const u=section.units[i],prior=state.snapshot[i];
    if(u!==state.rows[i]||!u||!['text','orig','boxes'].every(k=>own(u,k))||typeof u.text!=='string'||u.orig!==u.text||
-     u.text!==prior.text||u.orig!==prior.orig||u.boxes!==state.boxes[i]||!dense(u.boxes,20)||!u.boxes.length||u.boxes.length!==prior.boxes.length)return false;
+     u.text!==prior.text||u.orig!==prior.orig||u.boxes!==state.boxes[i]||!dense(u.boxes)||!u.boxes.length||u.boxes.length!==prior.boxes.length)return false;
    for(let j=0;j<u.boxes.length;j++){
     const v=u.boxes[j],b=prior.boxes[j];
     if(v!==state.boxRefs[i][j]||!v||!['x','y','w','h'].every(k=>own(v,k)&&typeof v[k]==='number'&&Number.isFinite(v[k]))||
@@ -155,9 +155,9 @@ function live(state){
  }catch{return false;}
 }
 // Revalidate the complete earlier technical page against the parser-private
-// legacy projection. An unrelated newly joined prose owner may exceed the
-// old contextual digest's eight-box bound; this does not grant that owner,
-// or a detached/caller-supplied old page, any technical reading.
+// legacy projection. A newly joined owner must still match the complete
+// original source and exact geometry; neither an unrelated owner nor a
+// detached/caller-supplied old page receives a technical reading.
 export async function rebindLegacyPublicTechnicalGroups(groups,doc,section){
  try{
   const state=pageSnapshot(doc,section);if(!state)return [];
@@ -173,7 +173,7 @@ export async function rebindLegacyPublicTechnicalGroups(groups,doc,section){
    if(!mapped||mapped.length!==indices.length)continue;
    const same=indices.every((k,i)=>{
     const old=prior.snapshot[k],now=state.snapshot[mapped[i]];
-    return old&&now&&now.boxes.length<=8&&JSON.stringify(old)===JSON.stringify(now)&&boundedSourceSHA256(old.text)===g.rows[i].sourceSHA;
+    return old&&now&&JSON.stringify(old)===JSON.stringify(now)&&boundedSourceSHA256(old.text)===g.rows[i].sourceSHA;
    });
    if(!same)continue;
    let valid=true;const current=()=>{if(!valid)return false;try{return valid=live(state)&&live(prior)&&mapping.current()&&live(state);}catch{return valid=false;}};
@@ -208,7 +208,7 @@ export async function preparePublicTechnicalPhrasePage(doc,section,{overridden=(
    const collected=[];
    for(const r of g.rows){
     const unit=state.snapshot[r.index];
-    if(!unit||unit.boxes.length>8||!ownerCurrent(section,r,terms)||unit.boxes.some(b=>b.noOverlay)||await digest(unit.text)!==r.sourceSHA||!live(state)||ownerGuard&&!ownerGuard()||await digest(r.target)!==r.targetSHA||!live(state)||ownerGuard&&!ownerGuard()||translationIssues(unit.text,r.target,true).length||!acceptsApprovedEtchText(unit.text,r.target)||!acceptsApprovedBrandText(unit.text,r.target)||g.completeProcedure===true&&!completePublicProcedureCandidate(unit.text,r.target)){collected.length=0;break;}
+    if(!unit||!ownerCurrent(section,r,terms)||unit.boxes.some(b=>b.noOverlay)||await digest(unit.text)!==r.sourceSHA||!live(state)||ownerGuard&&!ownerGuard()||await digest(r.target)!==r.targetSHA||!live(state)||ownerGuard&&!ownerGuard()||translationIssues(unit.text,r.target,true).length||!acceptsApprovedEtchText(unit.text,r.target)||!acceptsApprovedBrandText(unit.text,r.target)||g.completeProcedure===true&&!completePublicProcedureCandidate(unit.text,r.target)){collected.length=0;break;}
     collected.push([state.rows[r.index],Object.freeze({text:r.target,group:g.group,sourceSHA:r.sourceSHA,targetSHA:r.targetSHA,sourceOnly:true,review:true,paintAuthority:false,ownerApproved:false})]);
    }
    if(collected.length===g.rows.length&&!members.some(overridden)&&live(state)&&(!ownerGuard||ownerGuard()))for(const [u,r] of collected){readings.set(u,r);groupsByUnit.set(u,members);if(ownerGuard)ownerPins.set(u,ownerGuard);}
@@ -273,7 +273,7 @@ export function publicTechnicalPhraseReading(token,unit){
 }
 export function publicTechnicalPhraseForSource(token,source,context={},terms=null){
  try{
-  const t=tokens.get(token);if(t&&!live(t.state)){for(const guard of t.ownerPins.values())guard();return null;}if(!t||typeof source!=='string'||context.documentDigest!==t.state.edition||context.sourcePage!==t.state.p||!dense(context.nativePageLines,1500)||context.nativePageLines.length!==t.state.rows.length||context.nativePageLines.some((s,i)=>s!==t.state.rows[i].text))return null;
+  const t=tokens.get(token);if(t&&!live(t.state)){for(const guard of t.ownerPins.values())guard();return null;}if(!t||typeof source!=='string'||context.documentDigest!==t.state.edition||context.sourcePage!==t.state.p||!dense(context.nativePageLines)||context.nativePageLines.length!==t.state.rows.length||context.nativePageLines.some((s,i)=>s!==t.state.rows[i].text))return null;
   const units=t.state.rows.filter(u=>u.text===source);if(units.length!==1)return null;
   if(t.ownerPins.has(units[0])&&!t.ownerPins.get(units[0])(terms))return null;
   const reading=publicTechnicalPhraseReading(token,units[0]);
@@ -331,7 +331,7 @@ export function capturePublicPrimaryBodyReadingSet(entries){
 }
 export function commitPublicPrimaryBodyReadings(token,entries){
  try{
-  const t=tokens.get(token);if(!t||!dense(entries,1500)||entries.length!==t.primaryUnits.size||!entries.length||new Set(entries.map(e=>e.u)).size!==entries.length||entries.some(({u,reading})=>!t.primaryUnits.has(u)||publicTechnicalPhraseReading(token,u)!==reading||typeof u.put!=='function'))return false;
+  const t=tokens.get(token);if(!t||!dense(entries)||entries.length!==t.primaryUnits.size||!entries.length||new Set(entries.map(e=>e.u)).size!==entries.length||entries.some(({u,reading})=>!t.primaryUnits.has(u)||publicTechnicalPhraseReading(token,u)!==reading||typeof u.put!=='function'))return false;
   for(const {u} of entries){clearPublicPrimaryBodyReading(u);u.put(null);}
   if(entries.some(({u,reading})=>!!u.tr||publicTechnicalPhraseReading(token,u)!==reading))return false;
   const marked=new Set(),staged=[];
