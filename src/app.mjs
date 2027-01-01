@@ -1,3 +1,4 @@
+import {documentInputAccept,documentOutputExtension} from './document-formats.mjs';
 import {ordinarySourceStage,ordinaryFastHoldStages,ordinaryStyleScopeWitness} from './ordinary-source-stage-diagnostic.mjs';
 import {hasExactGraphicFragmentPage,readExactCurrentGraphicSourceDraft,prepareCurrentExactGraphicFragmentIntake} from './exact-graphic-fragment-intake.mjs';
 import {publicAppCachePolicy} from './public-app-cache.mjs';
@@ -1828,7 +1829,7 @@ async function saveRepeat(j,{fromSnapshot=false}={}){
  }catch{return false;}
 }
 function documentSaveAvailable(job){
- return !job?.opening&&!job?.ordinaryReconstructedReadingPending?.size&&!job?.ordinaryExactFigureReadiness?.blocked(job.imageSections)&&!loading&&!queuedExport&&(typeof independentBatchExport==='undefined'||!independentBatchExport)&&(!running||!!activeBatch)&&readyDocument(job)&&(!syntheticPublic||syntheticFixtureCurrent(job));
+ return job?.doc?.sameFormatExportAvailable!==false&&!job?.opening&&!job?.ordinaryReconstructedReadingPending?.size&&!job?.ordinaryExactFigureReadiness?.blocked(job.imageSections)&&!loading&&!queuedExport&&(typeof independentBatchExport==='undefined'||!independentBatchExport)&&(!running||!!activeBatch)&&readyDocument(job)&&(!syntheticPublic||syntheticFixtureCurrent(job));
 }
 // The batch owns its entire lifetime, including early memory learning and
 // final history. A ready Save may queue, but never starts another writer.
@@ -8152,7 +8153,7 @@ $('save').onclick=async()=>{
   try{delete control.dataset.exportPostDownloadTiming;}catch{}
   try{
     requireDocumentExportIntent(intent);
-    setButtons();status('在本機重建 '+j.file.name+' 的格式…');
+    setButtons();status('在本機儲存現有譯文 '+j.file.name+'…');
     requireDocumentExportIntent(intent);
     const out=await exportResult(j,generation,intent.current,observe,draftHandoff,independentMounted);
     const observeOutput=stage=>{if(out&&typeof out==='object')observe(stage);};
@@ -8164,7 +8165,7 @@ $('save').onclick=async()=>{
      uploadOutputReceipts.set(j,{context:coverageContext,generation,selectionEpoch:saveSelectionEpoch,overflow:j.overflow.length,layoutRows:j.layout.length});
     else uploadOutputReceipts.delete(j);
     observeOutput('native-output-coverage-entered');
-    const ext=j.file.name.split('.').at(-1).toLowerCase();
+    const ext=documentOutputExtension(j.file.name.split('.').at(-1),j.doc);
     const imageNotice=imageReviewNotice(imageReviewReport(j.imageSections));
     const retained=readRetainedReadingCoverage({edition:j.doc.fileDigest,body:j.sections}),retainedRows=new Set(retained.exclusions.map(x=>x.section+':'+x.unit)),currentOrdinaryReadings=new Set();
     // An actual source-bound approved reading is not missing translation

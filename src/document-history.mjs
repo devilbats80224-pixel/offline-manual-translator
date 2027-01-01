@@ -1,3 +1,4 @@
+import {documentFormatAccepted} from './document-formats.mjs';
 import {projectOrdinaryArchiveBody,readOrdinaryArchiveBodyForStore,readOrdinaryArchiveProjectedGroups,ordinaryArchiveFrameRowMatches} from './ordinary-archive-body.mjs';
 import {historyAssociationEvidence,historyAssociationTargetsMatch,liveWholeHistoryEvidenceCurrent} from './translation-time-association.mjs';
 import {packRepeat,inflateRepeat,repeatKey} from './repeat-cache.mjs';
@@ -38,7 +39,7 @@ function legacyRecord(row){
   repairs:repairNotes(row.value.repairs??[],Math.max(body.length,images.length)),status:'draft',layout:[],exportMeta:{requiresOriginal:true}};
 }
 function savedRecord(input,at){
- if(!id(input?.key)||!id(input.fileDigest)||!id(input.recipe)||!['pdf','docx','pptx','xlsx','txt'].includes(input.type)||
+ if(!id(input?.key)||!id(input.fileDigest)||!id(input.recipe)||!documentFormatAccepted(input.type)||
     typeof input.name!=='string'||!input.name||input.completed!==true||!['approved','draft'].includes(input.status))
   throw TypeError('只儲存已處理完、可識別檔案與翻譯設定的紀錄。');
  const rows=packRepeat(input.body,input.images??[],input.repairs??[]);

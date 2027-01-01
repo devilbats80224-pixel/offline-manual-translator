@@ -21,7 +21,8 @@ test('UTF-8 BOM and every original CRLF/LF/CR line separator survive independent
 test('malformed UTF-8, binary controls and empty text are rejected explicitly; BOM-free text remains BOM-free',async()=>{
  const {plainTextLayout}=await import('../src/plain-text-layout.mjs');
  assert.throws(()=>plainTextLayout(Uint8Array.of(0xc3,0x28)),/UTF-8/u);
- assert.throws(()=>plainTextLayout(Uint8Array.of(0xff,0xfe,0x41,0x00)),/UTF-8/u);
+ assert.throws(()=>plainTextLayout(Uint8Array.of(0xff,0xfe,0x41)),/UTF-16/u);
+ const utf16=plainTextLayout(Uint8Array.of(0xff,0xfe,0x41,0x00));utf16.sections[0].units[0].put('晶');assert.deepEqual(await bytes((await utf16.export()).blob),Uint8Array.of(0xff,0xfe,0x76,0x66));
  assert.throws(()=>plainTextLayout(encode('hello\u0000world')),/純文字|控制字元/u);
  assert.throws(()=>plainTextLayout(encode(' \r\n')),/空白/u);
  const d=plainTextLayout(encode('Wafer\n'));d.sections[0].units[0].put('晶圓');

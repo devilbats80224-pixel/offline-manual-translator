@@ -59,6 +59,11 @@ import {bindContextualEmphasisRow,bindPairedReservationNativeIntent} from './pdf
 import {bindNativeRaisedDegreeDocument} from './native-raised-degree-groups.mjs';
 import {fo13NativeDispatchGate,fo13NativeEdition,fo13HostReading,exactFo13NativeScopes,fo13RasterBounds,fo13Page4HostReading,exactFo13Page4Scopes,fo13Page4RasterBounds} from './public-fo13-native-binding.mjs';
 import {plainTextLayout} from './plain-text-layout.mjs';
+import {documentFormatAccepted} from './document-formats.mjs';
+import {delimitedLayout} from './local-delimited-layout.mjs';
+import {odfLayout} from './local-odf-layout.mjs';
+import {htmlLayout,markdownLayout} from './local-markup-layout.mjs';
+import {rtfLayout} from './local-rtf-layout.mjs';
 import {orderedWordTextSpans} from './word-text-spans.mjs';
 import {publicCompositedSourceGroups} from './public-composited-source-claims.mjs';
 import {mayReviewNativeOcrPage,hasReviewedNativeOcrPage,observeOriginalNativeOcrReadings} from './reviewed-native-ocr-reading.mjs';
@@ -6318,7 +6323,7 @@ export async function prepareDeferredPdfUpload(file){
 }
 export async function openLayout(file,progress,{allowOcr=false,identify=false,reviewedNativeReplacement=null,nativeReplacementProducer=null,nativeHostPreview=null,rawUpload=null,lazyDraftToken=null,initialPage=1,maxPagePreparationWidth}={}){
   const type=file.name.split('.').at(-1).toLowerCase();
-  if(!['pdf','docx','pptx','xlsx','txt'].includes(type))throw Error('只支援 PDF、DOCX、PPTX、XLSX、TXT（UTF-8）；舊 Office 檔請先另存。');
+  if(!documentFormatAccepted(type))throw Error('目前未支援這種文件格式。');
   if(!Number.isSafeInteger(file.size)||file.size<=0)throw Error('檔案長度不符。');
   const prepared=rawUpload&&deferredPdfUploads.get(rawUpload);
   const same=prepared?.file===file&&prepared.bytes.byteLength===file.size;
@@ -6334,8 +6339,8 @@ export async function openLayout(file,progress,{allowOcr=false,identify=false,re
     .then(v=>Array.from(new Uint8Array(v),x=>x.toString(16).padStart(2,'0')).join('')).catch(()=>null):null);
   if(type==='pdf'&&(!strFromU8(new Uint8Array(bytes).slice(0,8)).startsWith('%PDF-')))throw Error('不是可辨識的 PDF。');
   const lazySkeleton=type==='pdf'&&lazyDraftToken&&digest?await readBundledNativeSkeleton(lazyDraftToken,{sha:await digest,bytes:sourceByteLength,recipe:document.querySelector('meta[name="paperflow-build"]')?.content}):null;
-  const d=type==='pdf'?await pdf(bytes,progress,allowOcr,identify,digest,reviewedNativeReplacement,nativeReplacementProducer,nativeHostPreview,uploadIdentity?.token??null,lazySkeleton,initialPage,maxPagePreparationWidth):type==='pptx'?presentation(bytes):type==='txt'?plainTextLayout(bytes):office(bytes,type);
-  if(d.sections.length===0||(!d.sections.some(s=>s.units.length)&&!(allowOcr&&(d.scannedPages?.length||d.graphicOcrSource===true)))){if(type==='pdf')await d.closeComparison?.();throw Error('沒有可翻譯的文字。');}
+  const d=type==='pdf'?await pdf(bytes,progress,allowOcr,identify,digest,reviewedNativeReplacement,nativeReplacementProducer,nativeHostPreview,uploadIdentity?.token??null,lazySkeleton,initialPage,maxPagePreparationWidth):type==='pptx'?presentation(bytes):['txt','log'].includes(type)?plainTextLayout(bytes):['csv','tsv'].includes(type)?delimitedLayout(bytes,type):['odt','ods','odp'].includes(type)?odfLayout(bytes,type,{zip,xml}):['md','markdown'].includes(type)?markdownLayout(bytes,type):['htm','html'].includes(type)?htmlLayout(bytes,type):type==='rtf'?rtfLayout(bytes):office(bytes,type);
+  if(d.sections.length===0||(!d.sections.some(s=>s.units.length)&&d.previewKind!=='local-structured'&&!(allowOcr&&(d.scannedPages?.length||d.graphicOcrSource===true)))){if(type==='pdf')await d.closeComparison?.();throw Error('沒有可翻譯的文字。');}
   if(digest)d.fileDigest=await digest;
   if(type==='pdf'){
    const publicRecord=explicitOrdinaryPublicSource(d.fileDigest,sourceByteLength,d.sections.length);
