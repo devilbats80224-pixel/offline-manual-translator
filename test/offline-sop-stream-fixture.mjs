@@ -20,3 +20,20 @@ export async function offlineSopStreamFixture(path){
   await pipeline(createReadStream(path,{start:prefix.start}),res);
  };
 }
+
+// Use the actual Pages stage transforms without writing duplicate packages.
+// All shared responses are canonical SHA-pinned assets of this exact candidate.
+export async function hostedSopFixture(path,origin){
+ const {readFile}=await import('node:fs/promises');
+ const {splitSharedFrames}=await import('../scripts/shared-frame-assets.mjs');
+ const {splitSharedRuntime}=await import('../scripts/shared-runtime-assets.mjs');
+ const root=origin+'/offline-manual-translator/assets/';
+ const frames=splitSharedFrames(await readFile(path),{assetRoot:root+'core-frames/'});
+ const runtime=splitSharedRuntime(frames.html,{assetRoot:root+'runtime/'});
+ const sharedRoot=[frames.assetRoot,runtime.assetRoot].filter(Boolean).join(' '),html=Buffer.from(localSopBundle(runtime.html,{sharedRoot}));
+ const assets=new Map();
+ for(const {name,payload} of frames.entries.values())assets.set('/offline-manual-translator/assets/core-frames/'+name,payload);
+ for(const {name,value} of runtime.entries.values())assets.set('/offline-manual-translator/assets/runtime/'+name,value);
+ const send=(res,bytes,type)=>res.writeHead(200,{'content-type':type,'content-length':bytes.length}).end(bytes);
+ return {serveBundle:res=>send(res,html,'text/html;charset=utf-8'),isAsset:path=>assets.has(path),serveAsset:(path,res)=>send(res,assets.get(path),path.endsWith('.js')?'text/javascript;charset=utf-8':'application/octet-stream')};
+}
