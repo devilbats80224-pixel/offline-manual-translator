@@ -1,5 +1,5 @@
 import {boundedSourceSHA256} from './bounded-source-sha.mjs';
-import {captureOrdinaryUnpaintedLinkSource} from './passive-preview-link-scope.mjs';
+import {captureOrdinaryUnpaintedLinkSource,capturePassivePreviewLinkScopes} from './passive-preview-link-scope.mjs';
 import {currentGraphicContextCropMembers,takeNativeOverlapProjection,currentNativeOverlapProjection} from './ocr-coverage.mjs';
 // This is a source census, not a claim that vector paint is text, or that OCR
 // returning zero/only one label proves visual source completeness.
@@ -171,12 +171,38 @@ function nativeRectilinearTableCount(list,ops,nativePage){
 }
 // Compact actual operator/source fingerprint only for zero-raster source
 // candidates. A copied inventory cannot supply this independent provenance.
+// Actual ordinary source-only annotation census, independent of whether
+// the page also contains a raster. Only non-painted passive navigation is
+// covered; a comment, form, appearance or unknown action cannot be treated
+// as no independent graphic text. The actual upload already supplies the
+// raw items, operator list and annotations, so there is no second read.
+const ordinaryGraphicLinkSources=new WeakMap();
+export function readOrdinaryGraphicLinkSource(inventory){const p=ordinaryGraphicLinkSources.get(inventory);return p?.current()?p:null;}
+function bindOrdinaryGraphicLinkSource(inventory,list,ops,nativePage){
+ try{
+  const annotations=nativePage?.annotations,page=nativePage?.viewBox;
+  if(inventory.annotation!==true||inventory.annotationUnknown||inventory.unboundRaster||nativePage?.rotation!==0||!Array.isArray(annotations)||annotations.length!==inventory.annotationCount||!annotations.length||list.fnArray.includes(ops.beginAnnotation))return null;
+  const refs=annotations.slice(),plain=refs.filter(a=>a?.annotationFlags===0),printed=refs.filter(a=>a?.annotationFlags===4);
+  const passiveDestination=a=>{
+   if(a?.contentsObj?.str||a?.titleObj?.str||a?.action!==undefined||a?.actions!==undefined)return false;
+   if(typeof a.url==='string'&&a.dest===undefined&&(a.unsafeUrl===undefined||a.unsafeUrl===a.url)){try{const u=new URL(a.url);return ['http:','https:'].includes(u.protocol)&&!!u.hostname&&!u.username&&!u.password;}catch{return false;}}
+   if(a.url!==undefined||a.unsafeUrl!==undefined)return false;
+   if(typeof a.dest==='string')return a.dest.trim()===a.dest&&!!a.dest&&!/[\u0000-\u001f\u007f]/u.test(a.dest);
+   return Array.isArray(a.dest)&&a.dest.length>=2&&Number.isSafeInteger(a.dest[0]?.num)&&a.dest[0].num>0&&Number.isSafeInteger(a.dest[0]?.gen)&&a.dest[0].gen>=0&&typeof a.dest[1]?.name==='string'&&['XYZ','Fit','FitH','FitV','FitR','FitB','FitBH','FitBV'].includes(a.dest[1].name)&&a.dest.slice(2).every(v=>v===null||Number.isFinite(v));
+  };
+  if(plain.length+printed.length!==refs.length||plain.some(a=>!passiveDestination(a)))return null;
+  const passive=plain.length?capturePassivePreviewLinkScopes(plain,page):null,links=printed.length?captureOrdinaryUnpaintedLinkSource(printed,page,nativePage.items):null;
+  if(plain.length&&!passive||printed.length&&!links)return null;
+  let valid=true;const current=()=>{try{return valid=valid&&nativePage.annotations===annotations&&annotations.length===refs.length&&refs.every((a,i)=>annotations[i]===a)&&(!passive||passive.current())&&(!links||links.current());}catch{return valid=false;}};
+  const p=Object.freeze({linkCount:refs.length,current,sourceOnly:true,paintAuthority:false,saveAuthority:false,...(!plain.length&&links?{linkSHA:links.linkSHA}:{})});if(!current())return null;ordinaryGraphicLinkSources.set(inventory,p);return p;
+ }catch{return null;}
+}
 const zeroRasterVectorFingerprints=new WeakMap();
 export function readZeroRasterVectorFingerprint(inventory){const p=zeroRasterVectorFingerprints.get(inventory);return p&&(!p.links||p.links.current())?p:null;}
-function bindZeroRasterVectorFingerprint(inventory,list,ops,nativePage){
+function bindZeroRasterVectorFingerprint(inventory,list,ops,nativePage,sourceLinks){
  try{
   if(inventory.rasterCount!==0||inventory.annotationUnknown||inventory.unboundRaster||nativePage?.rotation!==0||!Array.isArray(nativePage.items)||!Array.isArray(list.argsArray)||list.fnArray.length!==list.argsArray.length)return;
-  const links=inventory.annotation&&!list.fnArray.includes(ops.beginAnnotation)&&nativePage.annotations?.length===inventory.annotationCount?captureOrdinaryUnpaintedLinkSource(nativePage.annotations,nativePage.viewBox,nativePage.items):null;
+  const links=inventory.annotation&&sourceLinks?.linkSHA?sourceLinks:null;
   if(inventory.annotation&&!links)return;
   const externalPaint=new Set(vectorPaintNames.map(n=>ops[n]).filter(Number.isInteger));
   if(list.fnArray.some(n=>externalPaint.has(n)))return;
@@ -210,7 +236,7 @@ export function sourceGraphicInventory(operatorList,ops,raster,paintReceipts=[],
  const tiny=raster.filter(([l,b,r,t])=>r-l<12||t-b<12).length;
  const nativeDecorationCount=vector&&!annotation&&!annotationUnknown&&!unboundRaster&&raster.length===0?(nativeUnderlineOnlyCount(operatorList,ops,nativePage)||nativeRectilinearTableCount(operatorList,ops,nativePage)):0;
  const inventory=Object.freeze({vector,annotation,annotationCount:annotationUnknown?null:annotationCount,annotationUnknown,rasterCount:raster.length,tiny,unboundRaster,...(nativeDecorationCount?{nativeDecorationCount}:{}),needsQuickScan:vector&&!nativeDecorationCount||annotation||annotationUnknown||unboundRaster||raster.length>0});
- if(nativeDecorationCount)nativeDecorationInventories.add(inventory);bindZeroRasterVectorFingerprint(inventory,operatorList,ops,nativePage);return inventory;
+ if(nativeDecorationCount)nativeDecorationInventories.add(inventory);const sourceLinks=bindOrdinaryGraphicLinkSource(inventory,operatorList,ops,nativePage);bindZeroRasterVectorFingerprint(inventory,operatorList,ops,nativePage,sourceLinks);return inventory;
 }
 // Record the actual scan work and owner binding, not just recognized count.
 // This is page-local metadata; exact named photo/wordmark closure is the

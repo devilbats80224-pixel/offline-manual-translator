@@ -206,3 +206,19 @@ test('current exact reviewed original alignment diagrams, native caption overlay
   assert.equal(fresh.readFreshReviewedGraphicSource({...req,bytes:req.bytes+1}),null);x.named[0].operatorIndex++;assert.equal(p.current(),false);assert.equal(fresh.readFreshReviewedGraphicSource(req),null);
  }
 });
+test('independently reviewed original photo/graphic roster with current passive navigation only clears source review, never unknown/painted annotations',async()=>{
+ const {OPS}=await import('pdfjs-dist/legacy/build/pdf.mjs'),{sourceGraphicInventory}=await import('../src/source-graphic-inventory.mjs');
+ for(const [id,page] of [['foamtec-19',1],['foamtec-19',5],['tel-lithius-pm',5]]){
+  const x=fixture(id,page),n=x.source.inventory.annotationCount,view=x.doc.sections[page-1].view.viewBox,annotations=Array.from({length:n},(_,i)=>({annotationType:2,subtype:'Link',annotationFlags:0,hasAppearance:false,hasOwnCanvas:false,rotation:0,isEditable:false,borderStyle:{width:0},id:'fixture-link-'+i,rect:[10+i*2,10,11+i*2,11],url:'https://example.invalid/reference'}));
+  // Synthetic passive-link shapes exercise the exact real private source
+  // inventory admission; these are NOT a claim of the source PDF link URI.
+  const list={fnArray:[OPS.fill,...x.raster.map(()=>OPS.paintImageXObject)],argsArray:[[],...x.raster.map(()=>[])]},receipts=x.raster.map((_,i)=>({operatorIndex:i+1,malformed:false,expected:1,bound:1}));
+  const inv=a=>sourceGraphicInventory(list,OPS,x.raster,receipts,a.length,{annotations:a,items:[],viewBox:view,rotation:0});
+  let inventory=inv(annotations);assert.deepEqual(inventory,x.source.inventory);x.doc.graphicInventoryAt=()=>inventory;
+  const p=fresh.readFreshReviewedGraphicSource(x.req);assert.ok(p?.current(),id+':'+page);assert.equal(p.section.imageReview.graphicSourceUnknown,0);assert.equal(p.paintAuthority,false);assert.equal(p.saveAuthority,false);
+  annotations[0].hasAppearance=true;assert.equal(p.current(),false);assert.equal(fresh.readFreshReviewedGraphicSource(x.req),null);
+  const bad=structuredClone(annotations);bad[0].hasAppearance=false;bad[0].subtype='Text';inventory=inv(bad);assert.equal(fresh.readFreshReviewedGraphicSource(x.req),null);
+  const plain=structuredClone(annotations);plain[0].hasAppearance=false;inventory={...inv(plain)};assert.equal(fresh.readFreshReviewedGraphicSource(x.req),null,'copied counts are not live annotation proof');
+  const unknown=structuredClone(plain);unknown[0].url='javascript:alert(1)';inventory=inv(unknown);assert.equal(fresh.readFreshReviewedGraphicSource(x.req),null,'unknown action is not passive navigation');
+ }
+});
