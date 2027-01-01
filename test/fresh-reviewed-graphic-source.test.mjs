@@ -263,3 +263,49 @@ test('actual UIC independent controls stay in their own quoted native action ban
  assert.equal(planMeasuredReviewedSourceNotes({proof:{anchor:group.anchor,rows:group.rows,actionBand:action.band,current:action.current},occupied:[action.band],pageBounds:[0,0,612,792],measure,authoredSize:11.04}),null);
  const u=x.doc.sections[5].units[2],oldOrig=u.orig;u.orig=u.orig.replace('Stats','Another control');assert.equal(action.current(),false);assert.equal(readAdjacentSourceControlActionBand({doc:x.doc,page:6,group,current:notes.current}),null);u.orig=oldOrig;assert.equal(action.current(),false);c.width=c.height=0;
 });
+
+test('current exact Arizona eight source-cell proof subsumes the two older bilingual whole-owner readings only when each current cell is bound',()=>{
+ const x=fixture('kla-arizona-p15',8);
+ const p=fresh.readFreshReviewedGraphicSource(x.req);
+ assert.ok(p?.current());assert.equal(p.section.imageReview.graphicSourceUnknown,0);assert.equal(p.section.lines.length,12);
+ assert.equal(p.section.result[p.section.lines.indexOf('START')],'開始');assert.equal(p.section.result[p.section.lines.indexOf('Help')],'說明');
+ assert.equal(fresh.readFreshReviewedUISourceCells(p.section,{doc:x.doc,page:8}).owners[0].cells.length,12);
+ assert.equal(p.paintAuthority,false);assert.equal(p.saveAuthority,false);
+ assert.equal(fresh.readFreshReviewedGraphicSource({...x.req,overridden:s=>s==='START'}),null);
+ x.named[0].operatorIndex++;assert.equal(p.current(),false);assert.equal(fresh.readFreshReviewedGraphicSource(x.req),null);
+});
+
+test('exact Fo13 original indexed wordmark and retained equipment brand admit reviewed reading, not photo paint',async()=>{
+ const {OPS}=await import('pdfjs-dist/legacy/build/pdf.mjs'),{sourceGraphicInventory}=await import('../src/source-graphic-inventory.mjs');
+ const x=fixture('foamtec-13',1),view=x.doc.sections[0].view.viewBox,annotations=[{annotationType:2,subtype:'Link',annotationFlags:0,hasAppearance:false,hasOwnCanvas:false,rotation:0,isEditable:false,borderStyle:{width:0},id:'fixture-link',rect:[10,10,11,11],url:'https://example.invalid/reference'}];
+ const list={fnArray:[OPS.fill,...x.raster.map(()=>OPS.paintImageXObject)],argsArray:[[],...x.raster.map(()=>[])]},receipts=x.raster.map((_,i)=>({operatorIndex:i+1,malformed:false,expected:1,bound:1}));
+ const inv=sourceGraphicInventory(list,OPS,x.raster,receipts,annotations.length,{annotations,items:[],viewBox:view,rotation:0});assert.deepEqual(inv,x.source.inventory);x.doc.graphicInventoryAt=()=>inv;
+ const p=fresh.readFreshReviewedGraphicSource(x.req);assert.ok(p?.current());assert.equal(p.section.imageReview.graphicSourceUnknown,0);assert.equal(p.section.lines.length,3);
+ assert.deepEqual(p.section.lines,['Foamtec International','Wilshire Contamination Control Division','cleaning critical surfaces']);
+ assert.equal(fresh.readFreshReviewedGraphicNotes(p.section,{doc:x.doc,page:1}).groups.length,0);assert.equal(p.paintAuthority,false);assert.equal(p.saveAuthority,false);
+ assert.equal(fresh.readFreshReviewedGraphicSource({...x.req,overridden:s=>s==='cleaning critical surfaces'}),null);
+ x.named[1].anchor[0]++;assert.equal(p.current(),false);assert.equal(fresh.readFreshReviewedGraphicSource(x.req),null);
+});
+
+test('old bulk UI claims cannot be consumed by a foreign/changed target, duplicate source cell or unrelated owner region',async()=>{
+ const x=fixture('kla-arizona-p15',8),{publicBulkImageClaims}=await import('../src/public-technical-image-claim.mjs'),{readRecoveredReviewedPreviewPage}=await import('../src/recovered-reviewed-preview.mjs');
+ const c=publicBulkImageClaims(x.doc.fileDigest,8,0),p=readRecoveredReviewedPreviewPage(packs.find(p=>p.id==='kla-arizona-p15'),8).record,owners=x.source.objects;
+ assert.equal(fresh.coveredOlderBulkUICells(c,owners,p.graphics),true);
+ for(const mutate of [a=>a[0].target='停止',a=>a[0].operatorIndex++,a=>a[0].regionPixels=[0,0,30,30],a=>a[0].group='foreign',a=>a.push({...a[0]})]){
+  const a=structuredClone(c);mutate(a);assert.equal(fresh.coveredOlderBulkUICells(a,owners,p.graphics),false);
+ }
+ const r=structuredClone(p.graphics);r.push(r.find(a=>a.source==='START'));assert.equal(fresh.coveredOlderBulkUICells(c,owners,r),false);
+});
+
+test('actual scan range admits exact complete reconciled UI roster before older bulk OCR without invoking the worker',async()=>{
+ const {readFile}=await import('node:fs/promises'),{publicBulkImageClaims}=await import('../src/public-technical-image-claim.mjs');
+ const app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8'),from=app.indexOf('async function scanImageRange('),to=app.indexOf('function appendImageSection(',from),x=fixture('kla-arizona-p15',8),terms=new Map(),job={doc:x.doc,file:{size:x.req.bytes},docConsumables:{},reviewedPhotoOnly:new Map(),reviewedWordmarks:new Map()};
+ x.doc.scanIllustrations=()=>{assert.fail('exact complete current source must not be rescanned');};
+ const env={readFreshReviewedGraphicSource:fresh.readFreshReviewedGraphicSource,hasFreshReviewedGraphicSourcePage:fresh.hasFreshReviewedGraphicSourcePage,hasFreshReviewedUISourcePage:fresh.hasFreshReviewedUISourcePage,readBundledEmbeddedImageDraftPage:()=>assert.fail('old OCR cannot preempt current source'),termsFor:()=>terms,bulkSourceFence:()=>({current:()=>true,overridden:()=>false}),reviewedMemoryOverridePresent:()=>false,activePrivateEntriesFor:()=>[],fileCorrectionScope:()=> 'scope',activeGlossary:()=> 'default',catalogStamp:()=>'',current:job,fullSopOffline:false,syntheticPublic:false,corrections:[],cancelled:false,
+  $:id=>({value:id==='profile'?'auto':'default',dataset:{}}),defaultTerms:()=> 'default',hasScopedCorrections:()=>false,memoryScopeFor:()=> 'scope',scopeFor:()=> 'scope',exactPrivateSlotsFor:()=>false,coverageRevision:()=>['current'],reviewedNativeOcrPage:()=>false,isPublicTechnicalImagePage:()=>false,bulkClaimAt:(_,i)=>publicBulkImageClaims(x.doc.fileDigest,i,0),graphicSourceUnknownAt:()=>0,reviewedWordmarkPageMaySkipScan:()=>false};
+ const source=app.slice(from,to),previous=source.replace('bulkClaimAt(job,i).length&&!hasFreshReviewedUISourcePage(job.doc.fileDigest,i)','bulkClaimAt(job,i).length');assert.notEqual(source,previous);
+ const bind=s=>new Function(...Object.keys(env),s+'return scanImageRange;')(...Object.values(env));
+ await assert.rejects(bind(previous)(job,8,8,()=>assert.fail('old route cannot publish current proof'),()=>false,{signal:new AbortController().signal}),/exact complete current source must not be rescanned/);
+ const scan=bind(source);let got;await scan(job,8,8,(page,data)=>{assert.equal(page,8);got=data},()=>false,{signal:new AbortController().signal});
+ assert.ok(got?.freshSourceReading?.current());assert.equal(got.freshSourceReading.section.lines.length,12);assert.equal(got.savedSection,undefined);
+});

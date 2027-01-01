@@ -23,7 +23,7 @@ import {hasReviewedVectorWordmark} from './reviewed-vector-wordmark-caption.mjs'
 import {readReviewedVisiblePhotoGraphicSource} from './reviewed-visible-photo-caption.mjs';
 import {readRecoveredReviewedPreviewPage} from './recovered-reviewed-preview.mjs';
 import {projectRequiredTerminology} from './required-chamber-terminology.mjs';
-import {hasAnyPublicImageReadingPage} from './public-technical-image-claim.mjs';
+import {hasAnyPublicImageReadingPage,hasPublicTechnicalImagePage,publicBulkImageClaims} from './public-technical-image-claim.mjs';
 import {hasReviewedNativeOcrPage} from './reviewed-native-ocr-reading.mjs';
 const sha=x=>typeof x==='string'&&/^[a-f0-9]{64}$/u.test(x),same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 const near=(a,b)=>Array.isArray(a)&&Array.isArray(b)&&a.length===4&&b.length===4&&a.every((v,i)=>Number.isFinite(v)&&Number.isFinite(b[i])&&Math.abs(v-b[i])<=.0001);
@@ -90,6 +90,36 @@ function canonicalizeReviewedWordmarkFragments(readings,owners){
  return readings.flatMap(r=>{const rows=replaced.get(r.owner);if(!rows)return [r];if(emitted.has(r.owner))return [];emitted.add(r.owner);return rows;});
 }
 const noAuthority=e=>e?.sourceOnly===true&&e.semanticApproved===false&&e.automaticStore===false&&e.paintAuthority===false&&e.saveAuthority===false;
+// Independently inspected original indexed wordmark with transparent source
+// pixels. This is a reading-only disposition; the existing adjacent painter
+// separately rechecks exact raw palette/soft-mask/stream and never replaces it.
+function exactPreservedWordmarkSource(e,o){
+ return e.id==='foamtec-13'&&e.edition==='fb13fa4bc3db01823fa9c11b8425efb7b217bf77f2fb5c4f4c368acbede93899'&&e.page===1&&o.disposition==='original-visible-wordmark-existing-adjacent-approved-caption'&&o.xref===651&&o.operatorIndex===932&&o.width===703&&o.height===347&&o.opaque===false&&o.nonOpaquePixels===191902&&o.rgbaSHA==='1bf4e22dc28a2aab8bafe81f462bd18a3dcec68496740fd9c7ad197b11c6152d'&&o.originalRGBSHA==='4ba301d39085da24af2e1d100e79f627f0e0d5de2b34f0fd80934fe66803bb67'&&o.rawAssetSHA==='39cd3c71b71581d375c4a07c6a20616ad3f229cda3d712dbdea6120cec9e5724'&&same(e.sourceReviewEvidence.sourceGraphicRows.map(r=>[r.source,r.target,r.ownerRGBA,r.ownerXref]),adjacentWordmarkRows.map(r=>[r.source,r.translation,o.rgbaSHA,o.xref]));
+}
+function exactPreservedEquipmentBrand(e,o){
+ return e.id==='foamtec-13'&&e.edition==='fb13fa4bc3db01823fa9c11b8425efb7b217bf77f2fb5c4f4c368acbede93899'&&e.page===1&&o.disposition==='equipment-photo-applied-materials-original-brand-preserved'&&o.xref===653&&o.operatorIndex===947&&o.width===324&&o.height===421&&o.rgbaSHA==='efe1daa6cdeeaea137c0a02bc2632067863d8140007be3d0e0c5c20616d58e47'&&o.originalRGBSHA==='45e405ce7cf8a7717d2babc60bdff109f5ca243b9d6a132b564e5b82a952405f'&&o.rawAssetSHA==='e760f86a62765b4c35e3ac4eb70304a5961938e81f256f0dee42cf8032d9e303';
+}
+// The earlier owner reading may have the original English control spelling
+// appended to the exact same Chinese target. A whole, independently reviewed
+// UI-localization roster supersedes this reading only if every older member
+// resolves to one unique owned source cell. Protected-context/native claims
+// and actual divergent meaning are not relaxed.
+export function coveredOlderBulkUICells(claims,owners,graphics){
+ if(!Array.isArray(claims)||!Array.isArray(owners)||!Array.isArray(graphics))return false;
+ const used=new Set(),rect=b=>Array.isArray(b)&&b.length===4&&b.every(Number.isSafeInteger)&&b[0]<b[2]&&b[1]<b[3];
+ return claims.every(c=>{
+  if(c.group!==null||c.proofKind||c.contextProof||c.nativeRegionClear||!rect(c.regionPixels))return false;
+  const own=owners.filter(o=>o.disposition==='exact-source-ui-control-graphic-localized-not-physical-photo'&&o.operatorIndex===c.operatorIndex&&o.width===c.width&&o.height===c.height&&o.rgbaSHA===c.rgbaSHA&&near(o.box,c.anchor));
+  if(own.length!==1)return false;
+  const owner=own[0],matches=graphics.filter(r=>r.ownerRGBA===owner.rgbaSHA&&r.ownerXref===owner.xref&&r.source===c.source&&rect(r.sourceAssetBox)&&sha(r.sourceAssetCropSHA));
+  if(matches.length!==1||used.has(matches[0]))return false;const r=matches[0],b=r.sourceAssetBox,a=c.regionPixels;
+  // Each cell center lies within the independently observed original
+  // reading region; likewise its region center remains inside the cell.
+  const inside=(p,q)=>(p[0]+p[2])/2>=q[0]&&(p[0]+p[2])/2<=q[2]&&(p[1]+p[3])/2>=q[1]&&(p[1]+p[3])/2<=q[3];
+  if(!inside(a,b)||!inside(b,a)||!(c.target===r.target||c.target===r.target+'（'+r.source+'）'))return false;
+  used.add(r);return true;
+ });
+}
 const noteSection=(page,count,rows)=>({label:`PDF 第 ${page} 頁 · 圖片辨識`,lines:rows.length?rows.map(r=>r.source):['本頁無可確認的圖中文字。'],result:rows.length?rows.map(r=>r.target):['已核對原照片可辨內容，保留原圖。'],unresolved:(rows.length?rows:[{}]).map(()=>false),review:false,caution:false,imageReview:{images:count,labels:rows.length,uncertain:0,untranslated:0,unplaced:rows.filter(r=>r.source!==r.target).length,graphicSourceUnknown:0}});
 function exactOriginalSourceCatalog(e){
  try{
@@ -186,7 +216,7 @@ export function readFreshReviewedGraphicSource({doc,page,bytes,current,overridde
   // Prior target frame pixels and placement boxes are never used for painting.
   const uiSources=sourceEntries.filter(e=>e.edition===edition&&e.page===page&&sha(e.sourceReviewEvidence?.currentUILocalizationSHA));
   if(uiSources.length){
-   if(uiSources.length!==1||hasAnyPublicImageReadingPage(edition,page,native.view.rotation)||hasReviewedNativeOcrPage(edition,page,native.view.rotation))return null;
+   if(uiSources.length!==1||hasPublicTechnicalImagePage(edition,page,native.view.rotation)||hasReviewedNativeOcrPage(edition,page,native.view.rotation))return null;
    const e=uiSources[0],pack=packs.find(p=>p.rawSHA===edition),owners=e.objects,raster=doc.rasterAt?.(page),named=doc.namedRasterOwnersAt?.(page);
    if(!pack||!noAuthority(e)||e.sourceMatches!==true||e.sourceBytes!==bytes||e.pageCount!==sections.length||e.rotation!==native.view.rotation||!same(e.view,native.view.viewBox)||!Array.isArray(owners)||!owners.length||!e.inventory||Object.entries(e.inventory).some(([k,v])=>inventory[k]!==v)||inventory.rasterCount!==owners.length||!Array.isArray(raster)||!Array.isArray(named)||raster.length!==owners.length||named.length!==owners.length)return null;
    const roster=(used=new Set(),boxes=new Set())=>owners.every(o=>{
@@ -197,6 +227,7 @@ export function readFreshReviewedGraphicSource({doc,page,bytes,current,overridde
    if(!roster())return null;
    const prior=readRecoveredReviewedPreviewPage(pack,page),record=prior?.record,g=record?.localGraphicReview,observed=e.sourceReviewEvidence.sourceGraphicRows;
    if(g?.schema!=='actual-current-source-ui-localization-v1'||!Array.isArray(observed)||!observed.length||!Array.isArray(record.graphics)||!same(record.graphics.map(r=>({source:r.source,target:r.target,ownerRGBA:r.ownerRGBA,ownerXref:r.ownerXref})),observed)||!same(record.geometry.viewBox,native.view.viewBox)||record.geometry.rotation!==native.view.rotation||record.image.imageReview.images!==owners.length)return null;
+   if(hasAnyPublicImageReadingPage(edition,page,native.view.rotation)&&!(e.id==='kla-arizona-p15'&&page===8&&e.sourceReviewEvidence.currentUILocalizationSHA==='10cc49dec0c1a4e802cc2b1f365c6d3c5db05e6d4d601b3ccfd589950c4b0f70'&&coveredOlderBulkUICells(publicBulkImageClaims(edition,page,native.view.rotation),owners,record.graphics)))return null;
    const rows=observed.map(r=>Object.freeze({source:r.source,target:r.target,literal:false}));
    const readingsCurrent=()=>rows.every(r=>typeof r.source==='string'&&r.source.trim()&&typeof r.target==='string'&&r.target.trim()&&r.source!==r.target&&printedNumericInvariant(r.source,r.target).exact&&projectRequiredTerminology(r.source,r.target)===r.target&&!overridden(r.source));
    if(!readingsCurrent())return null;
@@ -218,13 +249,13 @@ export function readFreshReviewedGraphicSource({doc,page,bytes,current,overridde
   // target PNGs. The older raw OCR section is deliberately not read.
   const candidates=[...legacyEntries.filter(e=>e.edition===edition&&e.page===page&&e.schema==='exact-original-wordmark-and-photo-source-review-v1'),...sourceEntries.filter(e=>e.edition===edition&&e.page===page&&Array.isArray(e.sourceReviewEvidence?.sourceGraphicRows))];
   if(candidates.length!==1)return null;
-  const e=candidates[0],legacy=e.schema==='exact-original-wordmark-and-photo-source-review-v1',owners=legacy?e.owners:e.objects,role=o=>legacy?o.role:o.disposition;
+  const e=candidates[0],legacy=e.schema==='exact-original-wordmark-and-photo-source-review-v1',owners=legacy?e.owners:e.objects,role=o=>legacy?o.role:exactPreservedWordmarkSource(e,o)?newRole:exactPreservedEquipmentBrand(e,o)?'source-photo-preserve-original':o.disposition;
   if(!noAuthority(e)||!legacy&&e.sourceMatches!==true&&!exactOriginalSourceCatalog(e)||e.sourceBytes!==bytes||e.pageCount!==sections.length||!e.inventory||Object.entries(e.inventory).some(([k,v])=>inventory[k]!==v)||!Array.isArray(owners)||!owners.length||inventory.rasterCount!==owners.length||!sha(e.vectorReview?.sourcePathSHA)||!Number.isSafeInteger(e.vectorReview.count)||e.vectorReview.count<1)return null;
   const raster=doc.rasterAt?.(page),named=doc.namedRasterOwnersAt?.(page);
   if(!Array.isArray(raster)||!Array.isArray(named)||raster.length!==owners.length||named.length!==owners.length)return null;
   const used=new Set(),boxes=new Set();
   const actual=owners.map(o=>{
-   if(!sha(o.rgbaSHA)||!sha(o.originalRGBSHA)||!(o.opaque===true&&o.nonOpaquePixels===0||exactIndexedGraphicSourceOwner(o))||![o.operatorIndex,o.width,o.height].every(Number.isSafeInteger)||o.width<=0||o.height<=0||![legacyRole,newRole].includes(role(o))&&!protectedRoles.has(role(o)))return null;
+   if(!sha(o.rgbaSHA)||!sha(o.originalRGBSHA)||!(o.opaque===true&&o.nonOpaquePixels===0||exactIndexedGraphicSourceOwner(o)||exactPreservedWordmarkSource(e,o))||![o.operatorIndex,o.width,o.height].every(Number.isSafeInteger)||o.width<=0||o.height<=0||![legacyRole,newRole].includes(role(o))&&!protectedRoles.has(role(o)))return null;
    const index=named.findIndex((n,i)=>!used.has(i)&&n.operatorIndex===o.operatorIndex&&n.width===o.width&&n.height===o.height&&near(n.anchor,o.box)),b=raster.findIndex((q,i)=>!boxes.has(i)&&near(q,o.box));
    if(index<0||b<0)return null;used.add(index);boxes.add(b);return {o,n:named[index]};
   });

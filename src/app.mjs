@@ -5,7 +5,7 @@ import {hasExactGraphicFragmentPage,readExactCurrentGraphicSourceDraft,prepareCu
 import {publicAppCachePolicy} from './public-app-cache.mjs';
 import {unchangedNativeVisualPage} from './unchanged-native-visual-page.mjs';
 import {readFreshRotatedRetainedSource,projectFreshRotatedRetainedBody} from './ordinary-rotated-preview-source.mjs';
-import {readFreshReviewedGraphicSource,readFreshReviewedGraphicSourceCoverage,hasFreshReviewedGraphicSourcePage} from './fresh-reviewed-graphic-source.mjs';
+import {readFreshReviewedGraphicSource,readFreshReviewedGraphicSourceCoverage,hasFreshReviewedGraphicSourcePage,hasFreshReviewedUISourcePage} from './fresh-reviewed-graphic-source.mjs';
 import {createOrdinaryExactPublicFigureReadiness,retireCurrentWorkspaceArchiveImagePending} from './ordinary-exact-public-figure-readiness.mjs';
 import {readRetrospectiveReviewedPhotoDisposition,correctReviewedCameraLiteralReading,reconcileReviewedNativeContamination} from './retrospective-photo-reading.mjs';
 import {readReviewedZeroRasterVectorDisposition,clearReviewedZeroRasterVectorImageReview} from './current-zero-raster-vector-reading.mjs';
@@ -7582,7 +7582,7 @@ async function scanImageRange(job,first,last,consume,shouldStop,ocr,lane=0,force
  const knownReadingCurrent=()=>{try{const revision=coverageRevision(job);return !cancelled&&job.doc===knownReadingDocument&&job.file===knownReadingFile&&memoryScopeFor(job)===knownReadingScope&&Array.isArray(knownReadingRevision)&&Array.isArray(revision)&&knownReadingRevision.length===revision.length&&knownReadingRevision.every((v,i)=>Object.is(v,revision[i]))&&!fullSopOffline&&!syntheticPublic&&$('profile').value==='auto'&&$('terms').value===defaultTerms('auto')&&!hasScopedCorrections(corrections,memoryScopeFor(job))&&!exactPrivateSlotsFor(job);}catch{return false;}};
  const freshReadMemo=new Map();
  const freshReadAt=i=>{
-  if(stopped()||forceFresh||reviewedNativeOcrPage(job,i)||isPublicTechnicalImagePage(job,i)||bulkClaimAt(job,i).length||!knownReadingCurrent()||!job.doc.graphicInventoryAt?.(i)||!hasFreshReviewedGraphicSourcePage(job.doc.fileDigest,i))return null;
+  if(stopped()||forceFresh||reviewedNativeOcrPage(job,i)||isPublicTechnicalImagePage(job,i)||bulkClaimAt(job,i).length&&!hasFreshReviewedUISourcePage(job.doc.fileDigest,i)||!knownReadingCurrent()||!job.doc.graphicInventoryAt?.(i)||!hasFreshReviewedGraphicSourcePage(job.doc.fileDigest,i))return null;
   if(!freshReadMemo.has(i)){
    const terms=termsFor(job),fence=bulkSourceFence(job,i,terms);
    freshReadMemo.set(i,readFreshReviewedGraphicSource({doc:job.doc,page:i,bytes:job.file.size,revision:knownReadingRevision,current:()=>knownReadingCurrent()&&fence.current(),overridden:source=>fence.overridden({source})||reviewedMemoryOverridePresent(activePrivateEntriesFor(job),memoryScopeFor(job),fileCorrectionScope(scopeFor(job),job.doc.fileDigest),source)}));
