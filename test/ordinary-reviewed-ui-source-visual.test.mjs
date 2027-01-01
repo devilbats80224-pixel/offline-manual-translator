@@ -225,3 +225,37 @@ test('exact current camera UI adjacent bilingual note must bind each source cell
  assert.equal(validateCompletedVisualLayoutMetadata([{...record,saveVerified:true}],8),null);
  frame.layout=[record];named[0].operatorIndex++;assert.equal(check().includes(cell.ordinal),true,'lost source token cannot reuse generic image receipt');
 });
+
+test('current UI direct ink cannot become barely visible dots instead of a legible original control; source relative on actual backing',async()=>{
+ const {reviewedUIInkSupport}=await import('../src/ordinary-reviewed-ui-source-visual.mjs');
+ const w=10,h=8,white=new Uint8ClampedArray(w*h*4).fill(255),source=white.slice(),dots=white.slice(),legible=white.slice(),backdrop={mask:new Uint8Array(w*h).fill(1),color:[255,255,255,255]};
+ const ink=(a,x,y,v)=>a.set([v,v,v,255],(y*w+x)*4);
+ for(let y=2;y<7;y++){ink(source,2,y,20);ink(legible,4,y,20);}
+ ink(dots,3,4,180);ink(dots,6,4,180);
+ assert.ok(reviewedUIInkSupport(source,w,h,backdrop)>reviewedUIInkSupport(dots,w,h,backdrop));
+ assert.equal(reviewedUIInkSupport(source,w,h,backdrop),reviewedUIInkSupport(legible,w,h,backdrop));
+ backdrop.mask[2*w+2]=0; assert.ok(reviewedUIInkSupport(source,w,h,backdrop)<reviewedUIInkSupport(legible,w,h,backdrop));
+});
+
+test('actual Cornell p13 source fragment can be superseded only by complete current exact committed source cell',async()=>{
+ const {supersededReviewedUISourceFragment}=await import('../src/ordinary-reviewed-ui-source-visual.mjs');
+ const anchor=[141.75,394.5045002,470.0228165,673.1044922];
+ const fragment={page:13,state:'image-caption-unplaced',blocker:'flat-draft-owner-held',sourceFragmentOnly:true,sourceRowOrdinal:16,fragmentIndex:0,source:'Alignment Mode',translation:'對準模式',sourceBox:[144.88922092281422,551.9740608956522,201.39519753346994,558.7035293014493],anchor};
+ const cell={page:13,kind:'reviewed-ui-source-cell',state:'ocr-image-text-replaced',previewOnly:true,saveVerified:false,sourceRowOrdinal:16,sourceOperatorIndex:269,source:fragment.source,translation:fragment.translation,sourceBox:[143.99230065915302,551.525429668599,212.15824069740438,560.0494229826087],anchor};
+ assert.equal(supersededReviewedUISourceFragment(fragment,cell),true);
+ for(const bad of [{...cell,page:12},{...cell,sourceRowOrdinal:15},{...cell,sourceOperatorIndex:undefined},{...cell,anchor:[0,0,1,1]},{...cell,sourceBox:[0,0,1,1]},{...cell,translation:'錯誤'},{...cell,kind:'reviewed-ui-adjacent-source-cell'},{...cell,state:'image-caption-unplaced'}])assert.equal(supersededReviewedUISourceFragment(fragment,bad),false);
+ assert.equal(supersededReviewedUISourceFragment({...fragment,blocker:'unknown-source'},cell),false);
+});
+
+test('non-camera exact reviewed Cornell control may use actual adjacent readable paper, never unrelated owner or inside artwork',async()=>{
+ const {ordinaryVisualPageEvidence}=await import('../src/ordinary-visual-completion.mjs'),{reviewedUISourceCellRect}=await import('../src/ordinary-reviewed-ui-source-visual.mjs');
+ const s=sources.entries.find(r=>r.id==='asml-cornell-job-programming'&&r.page===8),p=packs.find(p=>p.rawSHA===s.edition),raster=s.objects.map(o=>o.box.slice()),named=s.objects.map(o=>({operatorIndex:o.operatorIndex,width:o.width,height:o.height,anchor:o.box.slice()})),doc={fileDigest:p.rawSHA,sections:p.nativeSkeleton,graphicInventoryAt:()=>s.inventory,rasterAt:()=>raster,namedRasterOwnersAt:()=>named};
+ const image=fresh.readFreshReviewedGraphicSource({doc,page:8,bytes:p.rawBytes,current:()=>true,overridden:()=>false}).section,proof=fresh.readFreshReviewedUISourceCells(image,{doc,page:8});
+ assert.notEqual(proof.cameraControlAdjacent,true);const owner=proof.owners.find(o=>o.cells.some(c=>c.source==='Apply')),cell=owner.cells.find(c=>c.source==='Apply');
+ const record={page:8,kind:'reviewed-ui-adjacent-source-cell',state:'image-caption',source:cell.source,translation:cell.target,sourceRowOrdinal:cell.ordinal,sourceOperatorIndex:owner.operatorIndex,sourceBox:reviewedUISourceCellRect(owner,cell),anchor:owner.anchor,box:[15,500,70,515],previewOnly:true,saveVerified:false};
+ const body={lines:[],result:[],unresolved:[]},frame={page:8,sourceSHA:p.rawSHA,rows:[],layout:[record],overflow:[],sourceOnly:true,saveVerified:false,current:()=>true};
+ const check=()=>ordinaryVisualPageEvidence(8,frame,body,image,0,[],[],doc.sections[7],doc).imagePlacementMissing;
+ assert.equal(check().includes(cell.ordinal),false);
+ for(const bad of [{...record,box:record.sourceBox},{...record,sourceOperatorIndex:owner.operatorIndex+1},{...record,sourceBox:[1,2,3,4]},{...record,translation:'錯誤'}]){frame.layout=[bad];assert.equal(check().includes(cell.ordinal),true);}
+ frame.layout=[record,record];assert.equal(check().includes(cell.ordinal),true);
+});

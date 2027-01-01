@@ -11,7 +11,7 @@ import {prepareClosedWhiteCaption,closedCaptionFragmentParts,ordinaryIndependent
 import {preserveUntranslatedSourceTiles} from './ordinary-source-literal-retention.mjs';
 import {hasReviewedVisiblePhotoCaption,prepareReviewedVisiblePhotoCaption} from './reviewed-visible-photo-caption.mjs';
 import {hasOrdinaryDirectFlatLabels,prepareOrdinaryDirectFlatLabels} from './ordinary-direct-flat-label-visual.mjs';
-import {prepareOrdinaryReviewedUIVisual,currentReviewedUIDisplayOwners} from './ordinary-reviewed-ui-source-visual.mjs';
+import {prepareOrdinaryReviewedUIVisual,currentReviewedUIDisplayOwners,supersededReviewedUISourceFragment} from './ordinary-reviewed-ui-source-visual.mjs';
 import {prepareOrdinaryAdjacentWordmarkVisual,prepareOrdinaryAdjacentProductVisual,prepareOrdinaryFreshSourceNotesVisual,isOrdinaryAdjacentArtworkStage,actualAdjacentArtworkPdfRect} from './ordinary-adjacent-wordmark-visual.mjs';
 import {adjacentProductLabelDimensions} from './reviewed-adjacent-product-label.mjs';
 import {deferOrdinaryOptionalNativeFallback} from './ordinary-native-fallback-policy.mjs';
@@ -6068,7 +6068,8 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
            // Adjacent lines share one actual atomic note tile; keep its
            // independent guard/footprint once, not once per bilingual row.
            if(prior===undefined){nativeRegion.protectedPaint.push(...(row.protectedBoxes??[q]));adaptivePreviewGuards.push(row.current);}
-           committedCaptions.push(box);layout.push({page:s.p,state:row.adjacent?'image-caption':'ocr-image-text-replaced',kind:row.adjacent?'reviewed-ui-adjacent-source-cell':'reviewed-ui-source-cell',source:row.source,translation:row.translation,sourceBox:row.sourceBox,anchor:row.anchor,sourceRowOrdinal:row.ordinal,sourceOperatorIndex:row.operatorIndex,box,previewOnly:true,saveVerified:false});
+           committedCaptions.push(box);const record={page:s.p,state:row.adjacent?'image-caption':'ocr-image-text-replaced',kind:row.adjacent?'reviewed-ui-adjacent-source-cell':'reviewed-ui-source-cell',source:row.source,translation:row.translation,sourceBox:row.sourceBox,anchor:row.anchor,sourceRowOrdinal:row.ordinal,sourceOperatorIndex:row.operatorIndex,box,previewOnly:true,saveVerified:false};
+           for(const a of [layout,overflow])for(let i=a.length-1;i>=0;i--)if(supersededReviewedUISourceFragment(a[i],record))a.splice(i,1);layout.push(record);
           }
           if(uiCommitted)adaptiveNote('reviewed-ui-committed');if(uiCommitHeld)adaptiveNote('reviewed-ui-commit-held');
          }

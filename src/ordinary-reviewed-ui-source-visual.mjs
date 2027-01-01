@@ -126,6 +126,34 @@ export function composeReviewedUICell(prior,mask,backdrop){
  }
  return sourceInk&&targetInk&&changed?out:null;
 }
+// Effective vertical ink support on the independently authenticated original
+// backing. This is not a font-size/pixel acceptance cap: if a direct rendering
+// has less visible support than the source label, preserve the source control
+// and attempt its exact bilingual reading in neighbouring available paper.
+export function reviewedUIInkSupport(data,width,height,backdrop,top=0,bottom=height){
+ if(data?.length!==width*height*4||!backdrop||top<0||bottom>height||top>=bottom)return 0;
+ let support=0;
+ for(let y=top;y<bottom;y++){
+  let peak=0;
+  for(let x=0;x<width;x++){
+   const i=y*width+x,k=i*4;if(!backdrop.mask[i])continue;
+   const bg=backdrop.pixelColors?.subarray(k,k+4)??backdrop.color;if(!bg)continue;
+   peak=Math.max(peak,Math.abs(data[k]-bg[0]),Math.abs(data[k+1]-bg[1]),Math.abs(data[k+2]-bg[2]));
+  }
+  support+=peak;
+ }
+ return support;
+}
+// A previously held OCR fragment can be superseded only by the actual
+// committed, exact complete source-cell occurrence containing that fragment.
+// No text-only or cross-owner cancellation of unrelated graphic failures.
+export function supersededReviewedUISourceFragment(fragment,cell){
+ const contains=(a,b)=>rect(a)&&rect(b)&&a[0]<=b[0]&&a[1]<=b[1]&&a[2]>=b[2]&&a[3]>=b[3];
+ return fragment?.state==='image-caption-unplaced'&&fragment.sourceFragmentOnly===true&&fragment.blocker==='flat-draft-owner-held'&&
+  cell?.kind==='reviewed-ui-source-cell'&&cell.state==='ocr-image-text-replaced'&&cell.previewOnly===true&&cell.saveVerified===false&&
+  fragment.page===cell.page&&Number.isSafeInteger(fragment.sourceRowOrdinal)&&fragment.sourceRowOrdinal===cell.sourceRowOrdinal&&Number.isSafeInteger(cell.sourceOperatorIndex)&&
+  fragment.source===cell.source&&fragment.translation===cell.translation&&near(fragment.anchor,cell.anchor)&&contains(cell.sourceBox,fragment.sourceBox);
+}
 // Resource names belong to the current display operator list, not the
 // independently authenticated inventory list. The latter still controls the
 // reviewed source token, while the displayed owner is independently matched.
@@ -191,8 +219,9 @@ export async function prepareOrdinaryReviewedUIVisual({doc,page,reading,placemen
      const projectAsset=assetBox=>currentReviewedUICellBox(owner,{assetBox},viewport),inside=(a,b)=>a&&b&&a[0]>=b[0]&&a[1]>=b[1]&&a[2]<=b[2]&&a[3]<=b[3];
      const regions=pin.regions.map(r=>projectAsset(r.assetBox)),members=pin.members.map(r=>({pin:r,cell:owner.cells.find(c=>c.ordinal===r.ordinal&&c.assetCropSHA===r.assetCropSHA)}));
      // This exact reviewed group exists because the original individual
-     // boxes cannot provide readable target text. A failed group remains
-     // visibly/source held rather than fall back to the known tiny result.
+     // boxes cannot provide readable target text. A failed group must
+     // preserve its original swatches and use a source-checked nearby
+     // translation, rather than the known tiny direct replacement.
      if(members.every(m=>m.cell)&&new Set(members.map(m=>m.cell.ordinal)).size===members.length)for(const m of members)claimed.add(m.cell.ordinal);
      if(regions.some(q=>!q||!inBox(q,W,H)||occupied.some(r=>overlap(q,r))||foreign.some(r=>overlap(q,r)))||members.some(m=>!m.cell||grouped.has(m.cell.ordinal))||new Set(members.map(m=>m.cell.ordinal)).size!==members.length||owner.cells.some(c=>!members.some(m=>m.cell===c)&&regions.some(q=>overlap(q,projectAsset(c.assetBox)??q)))){stage('legend-geometry-held');continue;}
      const isTitle=pin.kind==='title'||pin.kind==='value';
@@ -229,11 +258,11 @@ export async function prepareOrdinaryReviewedUIVisual({doc,page,reading,placemen
     }
    }
    for(const cell of owner.cells){
-    if(claimed.has(cell.ordinal))continue;
+    if(grouped.has(cell.ordinal))continue;
     if(!live())return null;
     const q=currentReviewedUICellBox(owner,cell,viewport);
     if(!q||!inBox(q,W,H)){held(cell,"cell-geometry");continue;}
-    if(occupied.some(r=>overlap(q,r))){held(cell,"protected-overlap");continue;}
+    const sourceProtected=occupied.some(r=>overlap(q,r));
     if(foreign.some(r=>overlap(q,r))){held(cell,"foreign-overlap");continue;}
     const cropped=cropRGBA(asset,owner.width,cell.assetBox);
     if(await hash(cropped)!==cell.assetCropSHA||cropped.some((v,i)=>i%4===3&&v!==255)||!live()){held(cell,"asset-crop");continue;}
@@ -243,7 +272,8 @@ export async function prepareOrdinaryReviewedUIVisual({doc,page,reading,placemen
     // English, including actionable button labels, and the textured
     // screenshot backing. Only adjacent bilingual paper ink is attempted,
     // after the same source asset/crop and current host checks.
-    if(proof.cameraControlAdjacent){adjacent.push({owner,cell,sourcePixels:q,sourceStamp:a.data.slice()});continue;}
+    const preserveAndRead=(sourceSupport=0)=>adjacent.push({owner,cell,sourcePixels:q,sourceStamp:a.data.slice(),sourceSupport});
+    if(proof.cameraControlAdjacent||claimed.has(cell.ordinal)||sourceProtected){preserveAndRead();continue;}
     const role=currentBackingRole(proof.edition,page,owner,cell);
     let protectedTop=0;
     if(role?.topBoundary){
@@ -264,7 +294,7 @@ export async function prepareOrdinaryReviewedUIVisual({doc,page,reading,placemen
      sampled=sampledReviewedUIRowBackdrop({role,raw:cropped,display:a.data,width:w,height:h,rawStrips,displayStrips});
     }
     const backdrop=role?.role==='sampled-row-source-text-only'?sampled:role?reviewedOriginalUITextBackdrop({role,raw:cropped,rawWidth:cell.assetBox[2]-cell.assetBox[0],rawHeight:cell.assetBox[3]-cell.assetBox[1],display:a.data,width:w,height:h,protectedTop}):reviewedUISourceCellBackdrop(a.data,w,h);
-    if(!backdrop){held(cell,"backdrop");continue;}if(role)stage('reviewed-backing-current');
+    if(!backdrop){preserveAndRead();continue;}if(role)stage('reviewed-backing-current');
     const canvas=createCanvas(w,h);let composed=null;
     try{
      const g=canvas.getContext('2d',{willReadFrequently:true}),lines=cell.target.split('\n'),top=backdrop.protectedTop??0,band=(h-top)/lines.length;
@@ -287,7 +317,11 @@ export async function prepareOrdinaryReviewedUIVisual({doc,page,reading,placemen
      }
     }finally{canvas.width=canvas.height=0;}
     if(!live()){held(cell,"current-held");continue;}
-    if(!composed){held(cell,"target-fit-held");continue;}
+    if(!composed){preserveAndRead();continue;}
+    const sourceSupport=reviewedUIInkSupport(a.data,w,h,backdrop);
+    const lineCount=cell.target.split('\n').length,inkTop=backdrop.protectedTop??0;
+    const targetSupports=Array.from({length:lineCount},(_,i)=>reviewedUIInkSupport(composed,w,h,backdrop,Math.floor(inkTop+(h-inkTop)*i/lineCount),Math.floor(inkTop+(h-inkTop)*(i+1)/lineCount)));
+    if(sourceSupport>0&&targetSupports.some(v=>v<sourceSupport)){preserveAndRead(sourceSupport);stage('source-relative-adjacent');continue;}
     const out=host.createImageData(w,h);out.data.set(composed);
     const originalStamp=a.data.slice(),hostStamp=prior.data.slice(),targetStamp=composed.slice();let committed=false,valid=true;
     const currentCell=()=>{try{return valid=valid&&live()&&eq(original.getImageData(x,y,w,h).data,originalStamp)&&eq(host.getImageData(x,y,w,h).data,committed?targetStamp:hostStamp);}catch{return valid=false;}};
@@ -318,6 +352,8 @@ export async function prepareOrdinaryReviewedUIVisual({doc,page,reading,placemen
      const {members}=group,r=placed.find(v=>v.id===group.id);
      if(!r||r.lineBoxes?.length!==members.length||!live()){for(const {cell} of members)held(cell,'backdrop');continue;}
      const q=r.box,[x,y,right,bottom]=q,w=right-x,h=bottom-y,originalStamp=original.getImageData(x,y,w,h).data.slice(),prior=host.getImageData(x,y,w,h),out=g.getImageData(x,y,w,h),targetStamp=out.data.slice(),hostStamp=prior.data.slice();
+     const noteSupport=(box)=>{const [l,t,rr,bb]=box,nw=rr-l,nh=bb-t,priorLine=host.getImageData(l,t,nw,nh).data,targetLine=g.getImageData(l,t,nw,nh).data;return reviewedUIInkSupport(targetLine,nw,nh,{mask:new Uint8Array(nw*nh).fill(1),pixelColors:priorLine});};
+     if(members.some((a,i)=>a.sourceSupport>0&&noteSupport(r.lineBoxes[i])<a.sourceSupport)){for(const {cell} of members)held(cell,'target-fit-held');continue;}
      if(eq(targetStamp,hostStamp)||protectedRects.some(b=>overlap(q,b))){for(const {cell} of members)held(cell,'protected-overlap');continue;}
      let valid=true,committed=false;
      const sourceCurrent=()=>members.every(({sourcePixels:[sx,sy,sr,sb],sourceStamp})=>eq(original.getImageData(sx,sy,sr-sx,sb-sy).data,sourceStamp)&&eq(host.getImageData(sx,sy,sr-sx,sb-sy).data,sourceStamp));

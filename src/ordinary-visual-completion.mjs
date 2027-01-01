@@ -301,7 +301,7 @@ function ordinaryVisualBlockStatus(frame,body,image,nativeSection,terms=null,req
    const raster=nativeDocumentRef?.rasterAt?.(frame?.page),disjoint=(a,b)=>a[2]<=b[0]||b[2]<=a[0]||a[3]<=b[1]||b[3]<=a[1];
    const placements=layout.filter(r=>r.page===frame?.page&&r.sourceRowOrdinal===i&&r.sourceOperatorIndex===ui.owner.operatorIndex&&r.source===source&&r.translation===target&&sameRect(r.sourceBox,sourceBox)&&sameRect(r.anchor,ui.owner.anchor)&&physicalBoxes([r.box])&&r.previewOnly===true&&r.saveVerified===false&&(
     r.kind==='reviewed-ui-source-cell'&&r.state==='ocr-image-text-replaced'&&r.box[0]>=ui.owner.anchor[0]&&r.box[1]>=ui.owner.anchor[1]&&r.box[2]<=ui.owner.anchor[2]&&r.box[3]<=ui.owner.anchor[3]||
-    uiProof.cameraControlAdjacent===true&&r.kind==='reviewed-ui-adjacent-source-cell'&&r.state==='image-caption'&&Array.isArray(raster)&&raster.length>0&&raster.every(b=>physicalBoxes([b])&&disjoint(r.box,b))
+    r.kind==='reviewed-ui-adjacent-source-cell'&&r.state==='image-caption'&&Array.isArray(raster)&&raster.length>0&&raster.every(b=>physicalBoxes([b])&&disjoint(r.box,b))
    ));
    if(placements.length!==1)imageMissing.push(i);continue;
   }
