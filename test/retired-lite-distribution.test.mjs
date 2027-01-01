@@ -60,7 +60,13 @@ test('workflow builds and cold-tests both independent lanes and still does not p
  assert.match(yml,/ref: \$\{\{ steps\.browser-lite-source-pin\.outputs\.commit \}\}\s+path: \.retained-lite-source/u);
  assert.match(yml,/node scripts\/retained-lite-lane\.mjs smoke && node test\/shared-no-model-fixture-browser\.mjs/u);
  for(const f of ['shared-no-model-fixture-browser.mjs','rotated-reviewed-packaged-browser.mjs','chamber-component-cache-browser.mjs','domain-active-sense-packaged-browser.mjs','format-smoke.mjs','pdf-pair-smoke.mjs','native-worker-normal-package-browser.mjs','public-publisher-save-browser.mjs','public-catalog-smoke.mjs'])assert.ok(yml.includes(f),f);
- assert.equal(yml.split('test/rotated-reviewed-packaged-browser.mjs webkit').length,3);assert.match(yml,/retention-days: 1/u);
+ // This is a native WebKit case, not a second unreachable Android branch.
+ const ios=yml.split('      - name: Isolate cold iPhone workspace and browser state\n')[1]?.split(/^  public-publisher-shard:/mu)[0]??'',android=yml.split(/^  mobile-android-lanes:\s*$/mu)[1]?.split(/^  mobile-retrieval:/mu)[0]??'',desktop=yml.split(/^  browser:\s*$/mu)[1]?.split(/^  mobile:/mu)[0]??'';
+ const reviewed=ios.split('id: mobile_known\n')[1]?.split('      - name: ')[0]??'';
+ assert.match(reviewed,/PROFILE: ios-webkit[\s\S]*working-directory: iphone-cold[\s\S]*node test\/rotated-reviewed-packaged-browser\.mjs webkit/u);
+ assert.equal(ios.split('test/rotated-reviewed-packaged-browser.mjs webkit').length,2);
+ assert.doesNotMatch(android,/rotated-reviewed-packaged-browser\.mjs webkit/u);
+ assert.match(desktop,/node test\/rotated-reviewed-packaged-browser\.mjs && node test\/chamber-component-cache-browser\.mjs/u);assert.match(yml,/retention-days: 1/u);
  const README=await readFile('README.md','utf8');assert.match(README,/--lite.*5 MB/u);assert.match(README,/--ci-test-fixture.*不是輕量版/u);
  const stage=await readFile('scripts/stage-pages.mjs','utf8');assert.match(stage,/stagePages\(resolve\('dist\/維修手冊_離線翻譯.html'\)/u);assert.doesNotMatch(stage,/ci-no-model-test-fixture/u);
 });

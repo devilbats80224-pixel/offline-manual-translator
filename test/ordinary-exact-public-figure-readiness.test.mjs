@@ -30,7 +30,16 @@ test('ordinary early source path does not publish stale exact reading as Save-re
  assert.match(src,/if\(plans\[i\]\.unhydrated&&!exactFigureNeedsWork\)return \{\.\.\.x,review:true\}/u);
  assert.match(src,/const section=await revalidatePublicImageSaved\(j,i\+1/u);
  assert.match(src,/if\(archive\?\.current\(\)&&!exactFigureReadiness\?\.has\(s\.p\)\)/u);
- assert.match(src,/createOrdinaryExactPublicFigureReadiness\(\{edition:raw\.sha,prior,current\}\)/u);
+ const start=src.indexOf('const earlyCurrent=automatic?current:'),end=src.indexOf('if(automatic||!figureReadiness?.blocked(prior.images))',start);assert.ok(start>=0&&end>start);
+ const route=src.slice(start,end);assert.match(route,/createOrdinaryExactPublicFigureReadiness\(\{edition:raw\.sha,prior,current:earlyCurrent\}\)/u);
+ const {createOrdinaryExactPublicFigureReadiness}=await import('../src/ordinary-exact-public-figure-readiness.mjs');
+ const {p,prior}=fixture(fixtures[0]),stale=structuredClone(prior),raw={sha:p.rawSHA};let originalLive=true,workspaceLive=true;
+ const run=new Function('automatic','current','workspaceArchive','raw','prior','createOrdinaryExactPublicFigureReadiness',route+'return {earlyCurrent,figureReadiness};');
+ const open=(automatic)=>run(automatic,()=>originalLive,{current:()=>workspaceLive},raw,stale,createOrdinaryExactPublicFigureReadiness);
+ const workspace=open(false),normal=open(true);assert.ok(workspace.figureReadiness.blocked(stale.images));assert.ok(normal.figureReadiness.blocked(stale.images));
+ workspaceLive=false;assert.equal(workspace.earlyCurrent(),false);assert.equal(workspace.figureReadiness.active(stale),false);assert.equal(normal.earlyCurrent(),true);
+ originalLive=false;assert.equal(normal.earlyCurrent(),false);assert.equal(normal.figureReadiness.active(stale),false);
+ assert.match(src,/j\.earlyDraft=\{prior,rawUpload,current:earlyCurrent,readingBody,workspaceCurrent:workspaceArchive\?\.current\};j\.ordinaryExactFigureReadiness=figureReadiness/u);
  assert.match(src,/if\(prior&&j\.earlyDraft\?\.current\(\)\)j\.ordinaryExactFigureReadiness=createOrdinaryExactPublicFigureReadiness\(\{edition:j\.doc\.fileDigest,prior,current:j\.earlyDraft\.current\}\);\s*if\(prior&&await restoreEarlyArchiveOnCurrentParser\(\{job:j,prior,entry:resume\?\.exactArchive,restore:restoreBundledDraftReading\}\)\)/u);
 });
 
