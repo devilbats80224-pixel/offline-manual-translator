@@ -1,0 +1,164 @@
+{
+  "schema": "exact-partial-original-raster-disposition-v1",
+  "edition": "fb13fa4bc3db01823fa9c11b8425efb7b217bf77f2fb5c4f4c368acbede93899",
+  "page": 5,
+  "sourceBytes": 862581,
+  "pageCount": 6,
+  "sourceReceiptSHA": "92b7560d8855210c29a23ba705942a450abc4858b60242ea7940a36a02be43b5",
+  "visualInspectionSHA": "7a1aab087b1a04ab25917dafbb1e0bbbec62536aaf0f359dda660bd7c5f9cf9e",
+  "owners": [
+    {
+      "operatorIndex": 756,
+      "width": 450,
+      "height": 335,
+      "rgbaSHA": "e305c3110a3207a7d7b22ef4aec7e7d0397ae9fc5603b6cbb8c33ba4e18ac495",
+      "box": [
+        117.1000748,
+        531.047423,
+        264.5000666,
+        640.6942749
+      ],
+      "matrix": [
+        147.3999918,
+        0,
+        0,
+        109.6468519,
+        117.1000748,
+        531.047423
+      ],
+      "role": "original-warning-text-unreadable-preserve"
+    },
+    {
+      "operatorIndex": 781,
+      "width": 406,
+      "height": 300,
+      "rgbaSHA": "180e29309baee8fddd01dd8e0e71fa2737014790af8c99dd10594d9fb9c345d4",
+      "box": [
+        118.3500671,
+        214.8118548,
+        251.3500537,
+        313.0454712
+      ],
+      "matrix": [
+        132.9999866,
+        0,
+        0,
+        98.2336164,
+        118.3500671,
+        214.8118548
+      ],
+      "role": "no-independent-readable-text-preserve"
+    },
+    {
+      "operatorIndex": 795,
+      "width": 450,
+      "height": 180,
+      "rgbaSHA": "80e560e56b01cd66934eced79a79458a63da0af352fdd5ca25c4eb59f9660789",
+      "box": [
+        115.8999176,
+        108.3459719,
+        319.8878543,
+        198.29595940000002
+      ],
+      "matrix": [
+        203.9879367,
+        0,
+        0,
+        89.9499875,
+        115.8999176,
+        108.3459719
+      ],
+      "role": "original-warning-text-unreadable-preserve"
+    },
+    {
+      "operatorIndex": 836,
+      "width": 233,
+      "height": 184,
+      "rgbaSHA": "7ed9fc484bcc16bf08c55a3dbb9107a3b8f9133ad2623eb328a48d0dd914f86d",
+      "box": [
+        143.4999847,
+        398.6948726,
+        219.8499852,
+        458.994873
+      ],
+      "matrix": [
+        76.3500005,
+        0,
+        0,
+        60.3000004,
+        143.4999847,
+        398.6948726
+      ],
+      "role": "no-independent-readable-text-preserve"
+    },
+    {
+      "operatorIndex": 959,
+      "width": 233,
+      "height": 184,
+      "rgbaSHA": "7ed9fc484bcc16bf08c55a3dbb9107a3b8f9133ad2623eb328a48d0dd914f86d",
+      "box": [
+        427.2499681,
+        401.6949158,
+        503.5999756,
+        461.9949217
+      ],
+      "matrix": [
+        -76.3500075,
+        0,
+        0,
+        -60.3000059,
+        503.5999756,
+        461.9949217
+      ],
+      "role": "no-independent-readable-text-preserve"
+    },
+    {
+      "operatorIndex": 1066,
+      "width": 97,
+      "height": 70,
+      "rgbaSHA": "b50fb095ceed6a2584c63bcb87c5d35db211607baa5306bb5910dd7715d45906",
+      "box": [
+        103.8909238,
+        436.9428509,
+        145.2997076,
+        474.7468262
+      ],
+      "matrix": [
+        -29.8452212,
+        -15.4137098,
+        -11.5635626,
+        22.3902655,
+        145.2997076,
+        452.3565607
+      ],
+      "role": "no-independent-readable-text-preserve"
+    },
+    {
+      "operatorIndex": 1080,
+      "width": 97,
+      "height": 70,
+      "rgbaSHA": "b50fb095ceed6a2584c63bcb87c5d35db211607baa5306bb5910dd7715d45906",
+      "box": [
+        498.0700828,
+        381.03771279999995,
+        539.0181047,
+        417.9522095
+      ],
+      "matrix": [
+        29.8433306,
+        -15.4127341,
+        11.1046913,
+        21.5017626,
+        498.0700828,
+        396.4504469
+      ],
+      "role": "no-independent-readable-text-preserve"
+    }
+  ],
+  "sourceOnly": true,
+  "sourceComplete": false,
+  "semanticApproved": false,
+  "automaticStore": false,
+  "paintAuthority": false,
+  "saveAuthority": false
+}

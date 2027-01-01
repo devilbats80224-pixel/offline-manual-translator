@@ -1,0 +1,21 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readBundledEmbeddedImageDraftPage} from '../src/public-embedded-image-draft-reading.mjs';
+import original from '../src/fo13-partial-original-photo-source.json' with {type:'json'};
+import catalogue from '../src/public-embedded-image-draft-catalog.json' with {type:'json'};
+test('Fo13 actual retained seven immutable original owner occurrences reuse only independently inspected source, preserving both unreadable warning photos',()=>{
+ const p=catalogue.pages.find(q=>q.edition===original.edition&&q.page===5);
+ const raster=p.sourceOwners.map(o=>o.box.slice()),sections=Array.from({length:6},(_,i)=>({p:i+1,view:{rotation:0}}));
+ const doc={fileDigest:p.edition,sections,rasterAt:()=>raster};
+ let current=true;const req={doc,page:5,bytes:862581,current:()=>current},r=readBundledEmbeddedImageDraftPage(req);
+ assert.ok(r?.current());assert.equal(r.partialOriginalSource.sourceComplete,false);
+ assert.deepEqual(r.partialOriginalSource.owners.filter(o=>o.role==='original-warning-text-unreadable-preserve').map(o=>o.operatorIndex),[756,795]);
+ assert.deepEqual(r.partialOriginalSource.owners.filter(o=>o.role==='no-independent-readable-text-preserve').map(o=>o.operatorIndex),[781,836,959,1066,1080]);
+ assert.equal(r.section.imageReview.graphicSourceUnknown,1);assert.equal(r.section.imageReview.labels,0);assert.equal(r.section.review,true);
+ assert.match(r.section.result[0],/2 張.*無法辨讀/);assert.equal(r.paintAuthority,false);assert.equal(r.automaticStore,false);assert.equal(r.partialOriginalSource.saveAuthority,false);
+ assert.equal(readBundledEmbeddedImageDraftPage({...req,doc:{...doc,rasterAt:()=>[...raster,raster[0]]}}),null);
+ assert.equal(readBundledEmbeddedImageDraftPage({...req,doc:{...doc,rasterAt:()=>undefined}}),null);
+ assert.equal(readBundledEmbeddedImageDraftPage({...req,bytes:862582}),null);
+ raster[2][0]++;assert.equal(r.current(),false);raster[2][0]--;assert.equal(r.current(),false);
+ const newProof=readBundledEmbeddedImageDraftPage(req);assert.ok(newProof?.current());current=false;assert.equal(newProof.current(),false);
+});

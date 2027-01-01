@@ -1,3 +1,5 @@
+import fo13PartialSource from './fo13-partial-original-photo-source.json' with {type:'json'};
+import {boundedSourceSHA256} from './bounded-source-sha.mjs';
 import catalogue from './public-embedded-image-draft-catalog.json' with {type:'json'};
 import coverSourceReview from './current-reviewed-cover-graphic-source.json' with {type:'json'};
 import {verifiedCanonicalPublicSourceOrigin} from './verified-public-query.mjs';
@@ -14,6 +16,25 @@ const lookup=(edition,page)=>{
  if(!pages){pages=new Map();if(catalogue.schema==='public-exact-embedded-image-reading-v1'&&catalogue.semanticApproved===false&&catalogue.automaticStore===false&&catalogue.paintAuthority===false)for(const r of catalogue.pages){const k=r.edition+':'+r.page,a=pages.get(k)??[];a.push(r);pages.set(k,a);}}
  const a=pages.get(edition+':'+page)??[];return a.length===1?a[0]:null;
 };
+// The exact partial source review is not a complete-page source witness.
+// Preserve warning photos and the page's unknown flag even though the
+// other original owner occurrences were inspected at native resolution.
+function partialOriginalPhotoReading(r,doc,page,bytes,raster,reading){
+ const e=fo13PartialSource;
+ if(r.edition!==e.edition||page!==e.page)return undefined;
+ const pin='32564bb8cc6da0a82afedaf12a97f23d763a6222004667fd04864a4c31cb80a9';
+ if(boundedSourceSHA256(JSON.stringify(e))!==pin||e.sourceBytes!==bytes||e.pageCount!==doc.sections.length||!Array.isArray(raster)||raster.length!==e.owners.length||r.sourceOwners.length!==e.owners.length||r.unmatched!==0||reading.review!==true||reading.imageReview?.graphicSourceUnknown!==1||reading.imageReview?.images!==e.owners.length||reading.imageReview?.labels!==0)return null;
+ const sameMatrix=(a,b)=>Array.isArray(a)&&Array.isArray(b)&&a.length===6&&b.length===6&&a.every((x,i)=>Number.isFinite(x)&&x===b[i]);
+ const matches=()=>doc.rasterAt?.(page)===raster&&raster.length===e.owners.length&&e.owners.every((o,i)=>{
+  const q=r.sourceOwners[i];
+  return q.operatorIndex===o.operatorIndex&&q.key===`rgba:${o.width}x${o.height}:${o.rgbaSHA}`&&sameBox(q.box,o.box)&&sameMatrix(q.matrix,o.matrix)&&raster.filter(b=>sameBox(b,o.box)).length===1;
+ });
+ if(!matches())return null;
+ const owners=Object.freeze(e.owners.map(o=>Object.freeze({...o,box:Object.freeze(o.box.slice()),matrix:Object.freeze(o.matrix.slice())})));
+ reading.result[0]='已核對 5 個原圖位置，無可辨識的待翻圖字；另有 2 張設備照片的警示文字因原圖解析度不足而無法辨讀，保留原圖，不推測內容。';
+ const proof=Object.freeze({edition:e.edition,page,owners,sourceOnly:true,sourceComplete:false,semanticApproved:false,automaticStore:false,paintAuthority:false,saveAuthority:false});
+ return {proof,matches};
+}
 // This source reading comes from previously observed exact original bitmap
 // SHA and source owner matrices, not a recognition/pixel-placement receipt.
 // Same raw document bytes and normalized current page identity are required.
@@ -27,8 +48,9 @@ export function readBundledEmbeddedImageDraftPage({doc,page,bytes,current,allowU
   const raster=doc.rasterAt?.(page);
   if(Array.isArray(raster)&&r.sourceOwners.some(o=>!raster.some(b=>sameBox(o.box,b))))return null;
   const reading=readReceipt([r.section])[0];if(reading.labelBoxes?.length||reading.imageAnchor||reading.publicImageSourceReadings?.length||current()!==true||doc.fileDigest!==edition||doc.sections[page-1]!==section)return null;
-  let valid=true;const live=()=>{try{return valid=valid&&current()===true&&doc.fileDigest===edition&&doc.sections[page-1]===section;}catch{return valid=false;}};
-  return live()?Object.freeze({section:reading,current:live,sourceOnly:true,observedCount:r.observedCount,unmatched:r.unmatched,negativeObserved:r.negativeObserved,paintAuthority:false,automaticStore:false}):null;
+  const partial=partialOriginalPhotoReading(r,doc,page,bytes,raster,reading);if(partial===null)return null;
+  let valid=true;const live=()=>{try{return valid=valid&&current()===true&&doc.fileDigest===edition&&doc.sections[page-1]===section&&(!partial||partial.matches());}catch{return valid=false;}};
+  return live()?Object.freeze({section:reading,current:live,sourceOnly:true,observedCount:r.observedCount,unmatched:r.unmatched,negativeObserved:r.negativeObserved,...(partial?{partialOriginalSource:partial.proof}:{}),paintAuthority:false,automaticStore:false}):null;
  }catch{return null;}
 }
 
