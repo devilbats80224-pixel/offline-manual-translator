@@ -14,18 +14,19 @@ export function pendingVerifiedAssociationCount(storage){
 export async function readPendingVerifiedAssociationCandidates(storage,key){
  try{if(!hex.test(key))return [];const records=[],start=prefix+key+':';
   for(let i=0;i<storage.length;i++){const k=storage.key(i);if(!validKey(k)||!k.startsWith(start))continue;
-   const raw=storage.getItem(k),parsed=JSON.parse(raw);if(!parsed||Object.keys(parsed).length!==1||typeof parsed.target!=='string'||parsed.target.length>760||!parsed.target||await digest(parsed.target)!==k.slice(start.length)||storage.getItem(k)!==raw)continue;
+   const raw=storage.getItem(k),parsed=JSON.parse(raw);if(!parsed||Object.keys(parsed).length!==1||typeof parsed.target!=='string'||!parsed.target||await digest(parsed.target)!==k.slice(start.length)||storage.getItem(k)!==raw)continue;
    let live=true;const current=()=>{try{return live=live&&storage.getItem(k)===raw;}catch{return live=false;}};
    records.push(Object.freeze({text:parsed.target,current}));
   }return records;
  }catch{return [];}
 }
 export async function retainPendingVerifiedAssociation(storage,token){
- try{const r=readVerifiedContextualLearning(token);if(!r||!hex.test(r.key)||typeof r.text!=='string'||r.text.length>760)return false;
+ try{const r=readVerifiedContextualLearning(token);if(!r||!hex.test(r.key)||typeof r.text!=='string'||!r.text)return false;
   const targetSHA=await digest(r.text),key=prefix+r.key+':'+targetSHA,value=JSON.stringify({target:r.text});
   if(!r.current())return false;
   if(storage.getItem(key)===value)return r.current();
-  const count=pendingVerifiedAssociationCount(storage);if(count===null||count>=5000)return false;
+  // Exact storage write/readback is the limit; counting all unrelated
+  // pending records per owner makes batch learning needlessly quadratic.
   storage.setItem(key,value);return storage.getItem(key)===value&&r.current();
  }catch{return false;}
 }

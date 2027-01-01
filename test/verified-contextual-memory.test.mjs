@@ -11,7 +11,7 @@ import {sealTranslationAssociationPage,readTranslationAssociationEvidence,transl
 import {prepareVerifiedContextualLearning,lookupVerifiedContextualMemory,readVerifiedContextualLearning,prepareVerifiedContextualGroupLearning,reprovePendingVerifiedContextualProposal} from '../src/verified-contextual-memory.mjs';
 import {readCommittedExactSupplementalGroups} from '../src/native-main-body-projection.mjs';
 import {learnVerifiedContextualTranslations,readAutomaticMemory,serializeAutomaticMemory,getAutomaticTranslation,verifiedContextualAssociationResolved} from '../src/automatic-translation-memory.mjs';
-import {pendingVerifiedAssociationCount,retainPendingVerifiedAssociation,clearResolvedPendingVerifiedAssociation,clearPendingVerifiedAssociations} from '../src/pending-verified-association.mjs';
+import {pendingVerifiedAssociationCount,readPendingVerifiedAssociationCandidates,retainPendingVerifiedAssociation,clearResolvedPendingVerifiedAssociation,clearPendingVerifiedAssociations} from '../src/pending-verified-association.mjs';
 // Existing reviewed contextual relation; test source geometry is invented,
 // not an assertion of real PDF placement or all-manual completion.
 const source='MiraWIPES® are the key step for defect reduction and improved tool recovery',target='使用高纖無塵布（MiraWIPES®）是減少缺陷並改善復機的關鍵步驟。';
@@ -257,4 +257,23 @@ test('current paragraph revision tracks exact contextual member and whole candid
  assert.equal(same([...learned,{key:'b'.repeat(64),translation:'無關內容'}]),true);
  assert.equal(same([{key:learned[0].key,blocked:true}]),false);
  assert.equal(same([{key:learned[0].key,translation:'不同譯文'}]),false);
+});
+
+// Real storage failure, not a chosen count or translated paragraph length,
+// determines whether durable recovery is possible. The untrusted candidates
+// still require exact digests and independent current source verification.
+test('verified recovery intents remain durable beyond former pending-count and target-size limits',async()=>{
+ const x=fixture();assert.equal(await sealTranslationAssociationPage(x),true);
+ const token=await prepareVerifiedContextualLearning(x.input,{entry:x.entry,target});assert.ok(token);
+ const prefix='paperflow.verified-association-pending.v1:',disk=new Map();
+ const storage={get length(){return disk.size;},key:i=>[...disk.keys()][i]??null,getItem:k=>disk.get(k)??null,setItem:(k,v)=>disk.set(k,v),removeItem:k=>disk.delete(k)};
+ for(let i=0;i<5000;i++)disk.set(prefix+i.toString(16).padStart(64,'0')+':'+ 'a'.repeat(64),'{}');
+ assert.equal(await retainPendingVerifiedAssociation(storage,token),true);assert.equal(pendingVerifiedAssociationCount(storage),5001);
+ const long='本段是待核對的完整技術描述。'.repeat(70),key='e'.repeat(64),targetSHA=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(long))),n=>n.toString(16).padStart(2,'0')).join('');
+ storage.setItem(prefix+key+':'+targetSHA,JSON.stringify({target:long}));
+ const [candidate]=await readPendingVerifiedAssociationCandidates(storage,key);assert.equal(candidate?.text,long);assert.equal(candidate.current(),true);
+ storage.setItem(prefix+key+':'+targetSHA,JSON.stringify({target:long+'改'}));assert.equal(candidate.current(),false);assert.deepEqual(await readPendingVerifiedAssociationCandidates(storage,key),[]);
+ const rows=[{key,translation:long}];assert.deepEqual(readAutomaticMemory(serializeAutomaticMemory(rows)),rows);
+ storage.setItem=()=>{throw new Error('QuotaExceededError');};
+ const other=fixture({sourceText:'Once the etch is complete, transfer the wafers back into the cassette.',targetText:'蝕刻完成後，將這些晶圓移回晶圓盒。',edition:'d'.repeat(64)});assert.equal(await sealTranslationAssociationPage(other),true);const otherToken=await prepareVerifiedContextualLearning(other.input,{entry:other.entry,target:other.entry.result[other.index]});assert.ok(otherToken);assert.equal(await retainPendingVerifiedAssociation(storage,otherToken),false);
 });

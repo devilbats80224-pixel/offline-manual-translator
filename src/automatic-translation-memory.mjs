@@ -15,7 +15,7 @@ export const automaticMemoryKey='paperflow.verified-automatic-sentences.v1';
 const sha=/^[a-f0-9]{64}$/u;
 const norm=s=>s.trim().replace(/\s+/gu,' ');
 const quality=(source,target,scope)=>admitsDomainSentence(source,target)&&!translationIssues(source,target,true).length&&(!editionScope.test(scope??'')||printedNumericInvariant(source,target).exact);
-const acceptable=t=>typeof t==='string'&&t.length<=760&&/\p{Script=Han}/u.test(t);
+const acceptable=t=>typeof t==='string'&&/\p{Script=Han}/u.test(t);
 const sensitive=/\b(?:password|passcode|api[- ]?key|secret token|private key|username|login credentials)\b|(?:https?:\/\/|www\.)/iu;
 const extraTitles=[
  ['fab:tel-g5-rie-pc',/^TFT-LCD G5 TEL RIE-PC CHAMBER(?: PLATE (?:&|AND) WALL CLEAN(?: PM PROCEDURE(?:\s*\(CONT[’']?D\))?)?)?[:.]?$/iu],

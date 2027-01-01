@@ -22,7 +22,7 @@ const tokens=new WeakMap(),hex=x=>typeof x==='string'&&/^[a-f0-9]{64}$/u.test(x)
 const own=(o,k)=>{const d=o&&Object.getOwnPropertyDescriptor(o,k);return d&&Object.hasOwn(d,'value')?d:null;};
 const H=async s=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s))),b=>b.toString(16).padStart(2,'0')).join('');
 const completeSource=s=>typeof s==='string'&&s.length<=1400&&(s.match(/[A-Za-z]+/gu)??[]).length>=4&&!/[\u0000-\u001f\u007f\ufffd]/u.test(s)&&!/\b(?:password|passcode|api[- ]?key|secret token|private key|username|login credentials)\b|https?:\/\/|www\./iu.test(s);
-const targetOK=(s,t)=>typeof t==='string'&&t.length<=760&&s!==t&&/\p{Script=Han}/u.test(t)&&admitsDomainSentence(s,t)&&printedNumericInvariant(s,t).exact&&!translationIssues(s,t,true).length;
+const targetOK=(s,t)=>typeof t==='string'&&s!==t&&/\p{Script=Han}/u.test(t)&&admitsDomainSentence(s,t)&&printedNumericInvariant(s,t).exact&&!translationIssues(s,t,true).length;
 function captureTerms(terms,source){
  try{
   if(Object.getPrototypeOf(terms)!==Map.prototype)return null;
