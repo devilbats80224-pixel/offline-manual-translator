@@ -42,3 +42,16 @@ test('the actual corrected lithography archive provides native scoped seed readb
   if(page===13){assert.equal(readAcceptedPageAssociation({edition:p.rawSHA,page,kind:'body',source:q.body.lines[6]}),null);assert.equal(readAcceptedPageAssociation({edition:p.rawSHA,page,kind:'body-group',source:'These skills will be important, and'}),null);}
  }
 });
+test('historical contact aligner lacks both alignment precision and compensation, not two operator prohibitions',()=>{
+ const source='However, contact mask aligners could not achieve adequate alignment across wafers as they had no ability to compensate for scaling and orthogonality changes caused by processing or introduced by mask making variations.';
+ const target='然而，接觸式光罩對準機無法獲得足夠的整片晶圓對準精度，因為無法補償製程造成或光罩製作差異引入的比例與正交性變化。';
+ assert.equal(conditionScreen(source,target),true);
+ for(const t of [target.replace('無法獲得','可以獲得'),target.replace('無法補償','可以補償'),target.replace('比例與正交性','曝光劑量')])assert.equal(conditionScreen(source,t),false);
+});
+test('actual Cornell history is one complete reading across the extracted Perkin / Elmer boundary',async()=>{
+ const p=packs.find(x=>x.id==='asml-cornell-stepper-training'),page=1,q=readRecoveredReviewedPreviewPage(p,page);assert.ok(q);
+ const row=q.rows.find(x=>x.rowId===4);assert.deepEqual(row.memberOrdinals,[4,5]);assert.match(row.source,/Perkin Elmer developed/);assert.match(row.translation,/Perkin Elmer 開發 Micralign 1:1/);assert.equal(q.body.result[5],'');assert.ok(!q.body.unresolved.some(Boolean));assert.ok(conditionScreen(row.source,row.translation));
+ const g=q.record.localCorrection.nativeSource.nativeAuthoredContinuationGroups[0];assert.deepEqual(g.memberOrdinals,[4,5]);assert.equal(g.rawIndices.length,2);assert.ok(g.rawIndices.flat().every((x,i,a)=>!i||x>a[i-1]));const bad=structuredClone(p);bad.body[0].result[5]='不相符的原譯文';assert.equal(readRecoveredReviewedPreviewPage(bad,page),null);
+ const prior=readEarlyBundledDraft({sha:p.rawSHA,bytes:p.rawBytes,recipe:p.recipe}),body=prior.body[0],image=prior.images[0],f=await readBundledCompletedVisualFrame(prior,page,{body,image,geometry:p.nativeSkeleton[0].view,current:()=>true});
+ assert.ok(f?.current());assert.equal(f.afterSHA,q.record.afterSHA);assert.ok(readVerifiedInstalledVisualArchive(f,{page,body,image}));
+});

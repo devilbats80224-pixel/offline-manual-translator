@@ -532,6 +532,10 @@ function descriptiveLithographyRoles(source,target){
  /(?:所示|圖中)(?:的)?陣列(?:遵循|依照|採用)\s*GCA\s*(?:規則|協定|程序)[，,；;]\s*(?:而|但)\s*ASML\s*軟體(?:運作|操作)(?:略有|稍有|稍微)不同/u,'contrast');
  pair(/\buse of optical microscopes, while for DUV processing the use of SEM inspection is required/iu,
  /(?:使用|包括|包含)\s*光學顯微鏡[^。；;]*[，,；;]\s*(?:而)?\s*DUV\s*製程(?:則)?(?:需|須|必須)(?:要)?使用\s*SEM\s*檢查/u,'contrast');
+ pair(/\bcontact mask aligners could not achieve adequate alignment across wafers\b/iu,
+ /接觸式光罩對準機(?:無法|未能|不能)(?:獲得|達到|實現)足夠(?:的)?\s*(?:整片|全片)?晶圓對準(?:精度|準確度)/u,'polarity');
+ pair(/\bno ability to compensate for scaling and orthogonality changes caused by processing or introduced by mask making variations\b/iu,
+ /(?:無法|未能|不能)補償(?:製程(?:造成|導致)|製程變異)(?:或|及)光罩製作(?:差異|變異)(?:引入|造成|導致)(?:的)?(?:比例|縮放)(?:與|及|和)正交性變化/u,'polarity');
  return {temporal,polarity,invalid};
 }
 function descriptiveProseRoles(source,target){
