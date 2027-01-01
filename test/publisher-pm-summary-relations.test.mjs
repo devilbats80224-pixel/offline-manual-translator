@@ -27,7 +27,7 @@ test('compatible PM objective roles require exact heading, equipment and complet
  assert.match(readApprovedDomainRelation(next,pair),/^H2O2（雙氧水）.*有害廢棄物/u);
  assert.equal(readApprovedDomainRelation(next,['OBJECTIVE:',first.replace('ELIMINATING','USING'),next,'Vacuum Chamber:']),null);
  for(const [machine,mark] of [['AMAT WXZ/WXP CHAMBER','AMAT WXZ/WXP Chamber'],['AMAT 5500 TXZ®','AMAT 5500 TXZ®'],['AMAT 5500 TxZ®','AMAT 5500 TxZ®']]){const row='TO EFFECTIVELY PM THE '+machine+' IN A TIMELY MANNER, WHILE IMPROVING TOOL RECOVERY AND PARTICLE PERFORMANCE';assert.ok(readPublisherPmSummaryRelation(row,{prev:'OBJECTIVE:',next:'Vacuum Chamber:'}).includes(mark));}
- const ordinal='TO EFFECTIVELY PM THE APPLIED MATERIALS®* ENDURA® PVD DEGAS CHAMBER 3RD GENERATION HEATER IN A TIMELY MANNER WHILE IMPROVING TOOL RECOVERY AND EXTENDING THE MEAN TIME BETWEEN CLEANS (MTBC)';assert.match(readPublisherPmSummaryRelation(ordinal,{prev:'OBJECTIVE:',next:'Vacuum Chamber:'}),/3RD 代加熱器/u);
+ const ordinal='TO EFFECTIVELY PM THE APPLIED MATERIALS®* ENDURA® PVD DEGAS CHAMBER 3RD GENERATION HEATER IN A TIMELY MANNER WHILE IMPROVING TOOL RECOVERY AND EXTENDING THE MEAN TIME BETWEEN CLEANS (MTBC)';assert.match(readPublisherPmSummaryRelation(ordinal,{prev:'OBJECTIVE:',next:'Vacuum Chamber:'}),/第 3 代加熱器/u);
 });
 
 
@@ -35,8 +35,8 @@ test('printed generation role preserves exact ordinal and quality gate catches c
  const source='TO EFFECTIVELY PM THE APPLIED MATERIALS®* ENDURA® PVD DEGAS CHAMBER 1ST GENERATION HEATER IN A TIMELY AND EFFECTIVE MANNER WHILE IMPROVING TOOL RECOVERY AND EXTENDING THE MEAN TIME BETWEEN CLEANS (MTBC)';
  const ctx={nativePageLines:['OBJECTIVE:',source,'VACUUM CHAMBER:'],maintenanceContext:true};
  const r=await renderText(source,new Map(),noModel,ctx);
- assert.match(r.text,/1ST 代加熱器/u);assert.deepEqual(translationIssues(source,r.text,true),[]);
- assert.ok(translationIssues(source,r.text.replace('1ST','3RD'),true).includes('number-mismatch'));
+ assert.match(r.text,/第 1 代加熱器/u);assert.deepEqual(translationIssues(source,r.text,true),[]);
+ assert.ok(translationIssues(source,r.text.replace('第 1','第 3'),true).includes('number-mismatch'));
  assert.equal(await verifySavedProcedure(source,r.text,new Map(),ctx),true);
 });
 

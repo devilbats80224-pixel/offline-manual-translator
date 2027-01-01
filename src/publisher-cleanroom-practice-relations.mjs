@@ -44,7 +44,7 @@ export function readPublisherCleanroomPractice(t,ctx){
  if((m=t.match(/^Continue use of (HT\d+[A-Z0-9-]*) swabs until contamination is no longer visible on swab\.$/u)))return '繼續使用 '+m[1]+' 無塵棉棒，直到棉棒上不再可見污染物。';
  if((m=t.match(/^Step (\d+): Vacuum the perimeter of the heater chuck$/u)))return '步驟 '+m[1]+'：對加熱器承載盤周邊進行吸塵。';
  if((m=t.match(/^Now perform steps (\d+) thru (\d+) on the other Chamber Heater\.$/u)))return '接著對另一個腔室加熱器執行步驟 '+m[1]+' 至 '+m[2]+'。';
- if((m=t.match(/^Interval: PM Degas Chamber every (\d+ days) \(~(\d+) wafers\)$/u)))return '週期：Degas 腔室每 '+m[1]+' 保養一次（約 '+m[2]+' 片晶圓）。';
+ if((m=t.match(/^Interval: PM Degas Chamber every (\d+) days \(~(\d+) wafers\)$/u)))return '週期：除氣腔室每 '+m[1]+' 天保養一次（約 '+m[2]+' 片晶圓）。';
  if((m=t.match(/^Use (?:proper procedures|same procedures described above) to lightly dampen (25pk|HT\d+[A-Z0-9-]*) (MiraWIPE) with DI Water$/u)))return (t.includes('same procedures')?'使用上述相同程序':'使用正確程序')+'，以去離子水稍微沾濕 '+m[1]+' '+m[2]+' 高纖無塵布。';
  const splits=[
  ['2. Place the UltraSOLV® Sponge, 360 and 800 Grit Diamond ScrubPADs into the pail to','saturate.','2. 將 UltraSOLV® 無塵清潔海綿及 360 與 800 Grit 鑽石研磨墊（ScrubPADs）放進桶中，','使其完全浸透。'],

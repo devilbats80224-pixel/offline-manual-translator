@@ -4,8 +4,8 @@
 const equipment=new Map([
  ['AMAT DPS® CHAMBER','AMAT DPS® Chamber'],['AMAT WXZ/WXP CHAMBER','AMAT WxZ/WxP Chamber'],
  ['AMAT ENDURA® CVD / PVD LID','AMAT ENDURA® CVD / PVD 上蓋'],
- ['APPLIED MATERIALS®* ENDURA® PVD DEGAS CHAMBER 1ST GENERATION HEATER','APPLIED MATERIALS®* ENDURA® PVD Degas Chamber 1ST 代加熱器'],
- ['APPLIED MATERIALS®* ENDURA® PVD DEGAS CHAMBER 3RD GENERATION HEATER','APPLIED MATERIALS®* ENDURA® PVD Degas Chamber 3rd 代加熱器'],
+ ['APPLIED MATERIALS®* ENDURA® PVD DEGAS CHAMBER 1ST GENERATION HEATER','APPLIED MATERIALS®* ENDURA® PVD 除氣腔室第 1 代加熱器'],
+ ['APPLIED MATERIALS®* ENDURA® PVD DEGAS CHAMBER 3RD GENERATION HEATER','APPLIED MATERIALS®* ENDURA® PVD 除氣腔室第 3 代加熱器'],
  ['AMAT ETCH','AMAT 蝕刻設備'],['APPLIED MATERIALS®* QUANTUM® X PROCESS CHAMBER','APPLIED MATERIALS®* QUANTUM® X 製程 Chamber'],
  ['AMAT 5500 TXZ®','AMAT 5500 TxZ®'],['APPLIED MATERIALS QUANTUM – X™ PROCESS CHAMBER','APPLIED MATERIALS QUANTUM – X™ 製程 Chamber'],
  ['APPLIED MATERIALS®* XGEN CVD POLY CHAMBER','APPLIED MATERIALS®* XGEN CVD 多晶矽 Chamber'],
@@ -40,7 +40,9 @@ function objective(t){const m=t?.match(/^TO EFFECTIVELY PM THE (.+?) IN A TIMELY
  // The equipment map selects meaning only. Original identifiers and marks
  // carry their actual case; Chamber is the chosen domain display word.
  const token=/[A-Za-z0-9]+(?:[-/][A-Za-z0-9]+)*[®™*]*/gu,sourceTokens=m[1].match(token)??[];let ambiguous=false;
- const name=template.replace(token,v=>{if(v==='Chamber')return v;const matches=[...new Set(sourceTokens.filter(x=>up(x)===up(v)))];if(matches.length!==1){ambiguous=true;return v;}return matches[0];});
+ const name=template.replace(token,v=>{if(v==='Chamber')return v;
+  if(/^[13]$/u.test(v)&&sourceTokens.some(x=>up(x)===v+(v==='1'?'ST':'RD')))return v;
+  const matches=[...new Set(sourceTokens.filter(x=>up(x)===up(v)))];if(matches.length!==1){ambiguous=true;return v;}return matches[0];});
  return ambiguous?null:{name,tail:m[2].toUpperCase()};
 }
 export function readPublisherPmSummaryRelation(t,ctx){
