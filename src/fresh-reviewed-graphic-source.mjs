@@ -19,6 +19,10 @@ import {readRetainedOxsCombinedPage} from './retained-oxs-combined-archive.mjs';
 import {readRetainedSearchablePage} from './retained-searchable-archive.mjs';
 import {hasReviewedVectorWordmark} from './reviewed-vector-wordmark-caption.mjs';
 import {readReviewedVisiblePhotoGraphicSource} from './reviewed-visible-photo-caption.mjs';
+import {readRecoveredReviewedPreviewPage} from './recovered-reviewed-preview.mjs';
+import {projectRequiredTerminology} from './required-chamber-terminology.mjs';
+import {hasAnyPublicImageReadingPage} from './public-technical-image-claim.mjs';
+import {hasReviewedNativeOcrPage} from './reviewed-native-ocr-reading.mjs';
 const sha=x=>typeof x==='string'&&/^[a-f0-9]{64}$/u.test(x),same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 const near=(a,b)=>Array.isArray(a)&&Array.isArray(b)&&a.length===4&&b.length===4&&a.every((v,i)=>Number.isFinite(v)&&Number.isFinite(b[i])&&Math.abs(v-b[i])<=.0001);
 const sourceEntries=[...a1.entries,...a2.entries,...a3.entries],legacyEntries=catalogue.legacyWordmarkFullSourceReviews??[];
@@ -162,6 +166,32 @@ export function readFreshReviewedGraphicSource({doc,page,bytes,current,overridde
    const live=()=>{try{return valid=valid&&stable()&&vector.nativeOverlapCurrent(native)&&doc.rasterAt(page)===raster&&doc.namedRasterOwnersAt(page)===named&&JSON.stringify([raster,named,inventory])===ownerStamp&&JSON.stringify(section)===stamp&&rows.every(r=>!overridden(r.source));}catch{return valid=false;}};
    if(!live())return null;
    sourceNotes.set(section,{doc,page,edition,revisionPin,groups:Object.freeze([]),rows:Object.freeze(rows.map(Object.freeze)),reviewedCount:owners.length,live});
+   return Object.freeze({section,current:live,sourceOnly:true,paintAuthority:false,saveAuthority:false,automaticStore:false});
+  }
+  // Reviewed UI cells are a different role from adjacent product notes.
+  // Reprove the independently sealed source/reading/owner metadata, bind the
+  // whole current original roster, and retain repeated true cells separately.
+  // Prior target frame pixels and placement boxes are never used for painting.
+  const uiSources=sourceEntries.filter(e=>e.edition===edition&&e.page===page&&sha(e.sourceReviewEvidence?.currentUILocalizationSHA));
+  if(uiSources.length){
+   if(uiSources.length!==1||hasAnyPublicImageReadingPage(edition,page,native.view.rotation)||hasReviewedNativeOcrPage(edition,page,native.view.rotation))return null;
+   const e=uiSources[0],pack=packs.find(p=>p.rawSHA===edition),owners=e.objects,raster=doc.rasterAt?.(page),named=doc.namedRasterOwnersAt?.(page);
+   if(!pack||!noAuthority(e)||e.sourceMatches!==true||e.sourceBytes!==bytes||e.pageCount!==sections.length||e.rotation!==native.view.rotation||!same(e.view,native.view.viewBox)||!Array.isArray(owners)||!owners.length||!e.inventory||Object.entries(e.inventory).some(([k,v])=>inventory[k]!==v)||inventory.rasterCount!==owners.length||!Array.isArray(raster)||!Array.isArray(named)||raster.length!==owners.length||named.length!==owners.length)return null;
+   const roster=(used=new Set(),boxes=new Set())=>owners.every(o=>{
+    if(!sha(o.rgbaSHA)||!sha(o.originalRGBSHA)||!sha(o.rawAssetSHA)||!Number.isSafeInteger(o.operatorIndex)||!Number.isSafeInteger(o.width)||o.width<=0||!Number.isSafeInteger(o.height)||o.height<=0)return false;
+    const i=named.findIndex((n,i)=>!used.has(i)&&n.operatorIndex===o.operatorIndex&&n.width===o.width&&n.height===o.height&&near(n.anchor,o.box)),b=raster.findIndex((q,i)=>!boxes.has(i)&&near(q,o.box));
+    if(i<0||b<0)return false;used.add(i);boxes.add(b);return true;
+   });
+   if(!roster())return null;
+   const prior=readRecoveredReviewedPreviewPage(pack,page),record=prior?.record,g=record?.localGraphicReview,observed=e.sourceReviewEvidence.sourceGraphicRows;
+   if(g?.schema!=='actual-current-source-ui-localization-v1'||!Array.isArray(observed)||!observed.length||!Array.isArray(record.graphics)||!same(record.graphics.map(r=>({source:r.source,target:r.target,ownerRGBA:r.ownerRGBA,ownerXref:r.ownerXref})),observed)||!same(record.geometry.viewBox,native.view.viewBox)||record.geometry.rotation!==native.view.rotation||record.image.imageReview.images!==owners.length)return null;
+   const rows=observed.map(r=>Object.freeze({source:r.source,target:r.target,literal:false}));
+   const readingsCurrent=()=>rows.every(r=>typeof r.source==='string'&&r.source.trim()&&typeof r.target==='string'&&r.target.trim()&&r.source!==r.target&&printedNumericInvariant(r.source,r.target).exact&&projectRequiredTerminology(r.source,r.target)===r.target&&!overridden(r.source));
+   if(!readingsCurrent())return null;
+   const section=noteSection(page,owners.length,rows),ownerStamp=JSON.stringify([raster,named,inventory]),stamp=JSON.stringify(section);let valid=true;
+   const live=()=>{try{return valid=valid&&stable()&&doc.rasterAt(page)===raster&&doc.namedRasterOwnersAt(page)===named&&JSON.stringify([raster,named,inventory])===ownerStamp&&JSON.stringify(section)===stamp&&readingsCurrent();}catch{return valid=false;}};
+   if(!live())return null;
+   sourceNotes.set(section,{doc,page,edition,revisionPin,groups:Object.freeze([]),rows:Object.freeze(rows),reviewedCount:owners.length,live});
    return Object.freeze({section,current:live,sourceOnly:true,paintAuthority:false,saveAuthority:false,automaticStore:false});
   }
   // Independently inspected original visible rows. The source evidence

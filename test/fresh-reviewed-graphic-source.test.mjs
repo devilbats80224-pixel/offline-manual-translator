@@ -173,3 +173,25 @@ test('actual retained original Fo35 whole corporate wordmark consumes only exact
  x.named.find(o=>o.operatorIndex===588).anchor[0]++;assert.equal(p.current(),false);assert.equal(fresh.readFreshReviewedGraphicSource(req),null);
  x.named.find(o=>o.operatorIndex===588).anchor[0]--;assert.equal(p.current(),false);
 });
+
+test('independently validated current UI source rows are admitted from exact whole original owner rosters, never prior target paint',async()=>{
+ const {readRecoveredReviewedPreviewPage}=await import('../src/recovered-reviewed-preview.mjs'),{hasAnyPublicImageReadingPage}=await import('../src/public-technical-image-claim.mjs'),{imageCoverage}=await import('../src/upload-coverage.mjs');
+ const candidates=a3.entries.filter(e=>/^(?:uic-kla-p7|yale-kla-p7|asml-cornell-(?:job-programming|stepper-training))$/u.test(e.id)&&e.sourceReviewEvidence?.currentUILocalizationSHA);
+ let pages=0,rows=0;
+ for(const s of candidates){
+  const x=fixture(s.id,s.page),pack=packs.find(p=>p.rawSHA===s.edition),prior=readRecoveredReviewedPreviewPage(pack,s.page);assert.ok(prior?.record,s.id+':'+s.page);
+  const req={...x.req,revision:['current-ui']},proof=fresh.readFreshReviewedGraphicSource(req);
+  if(s.inventory.rasterCount!==s.objects.length||hasAnyPublicImageReadingPage(s.edition,s.page,0)){assert.equal(proof,null,'incomplete owner roster and independently active current UI claims are still held');continue;}
+  assert.ok(proof?.current(),s.id+':'+s.page);
+  assert.deepEqual(proof.section.lines,s.sourceReviewEvidence.sourceGraphicRows.map(r=>r.source));assert.deepEqual(proof.section.result,s.sourceReviewEvidence.sourceGraphicRows.map(r=>r.target));
+  assert.equal(proof.section.imageReview.unplaced,proof.section.lines.length,'no physical paint grant from old target metadata');
+  assert.equal(proof.paintAuthority,false);assert.equal(proof.saveAuthority,false);assert.equal(proof.section.labelBoxes,undefined);
+  const note=fresh.readFreshReviewedGraphicNotes(proof.section,{doc:x.doc,page:s.page});assert.equal(note.groups.length,0,'no mistaken product caption route for UI');
+  assert.equal(fresh.readFreshReviewedGraphicSourceCoverage(proof.section,{doc:x.doc,page:s.page,revision:req.revision}).rows.length,proof.section.lines.length);
+  assert.ok(imageCoverage(x.doc,s.page,proof.section,req.revision).every(r=>r.state==='reading-screen-clear'&&r.ownerBound===true&&r.placement==='reading-only'));
+  assert.equal(fresh.readFreshReviewedGraphicSource({...req,overridden:source=>source===proof.section.lines[0]}),null);
+  x.named[0].anchor[0]++;assert.equal(proof.current(),false);assert.equal(fresh.readFreshReviewedGraphicSource(req),null);x.named[0].anchor[0]--;assert.equal(proof.current(),false);
+  pages++;rows+=proof.section.lines.length;
+ }
+ assert.equal(pages,21);assert.equal(rows,673);
+});
