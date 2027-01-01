@@ -1,4 +1,4 @@
-import {createOrdinaryExactPublicFigureReadiness} from './ordinary-exact-public-figure-readiness.mjs';
+import {createOrdinaryExactPublicFigureReadiness,retireCurrentWorkspaceArchiveImagePending} from './ordinary-exact-public-figure-readiness.mjs';
 import {readRetrospectiveReviewedPhotoDisposition,correctReviewedCameraLiteralReading,reconcileReviewedNativeContamination} from './retrospective-photo-reading.mjs';
 import {readReviewedZeroRasterVectorDisposition,clearReviewedZeroRasterVectorImageReview} from './current-zero-raster-vector-reading.mjs';
 import {captureOrdinarySupplementVisualBody,currentOrdinaryCompleteSupplementGroups} from './ordinary-complete-supplement-source.mjs';
@@ -4405,6 +4405,7 @@ async function restoreBundledDraftReading(j,prior,{explicitNativeAll=false,works
  j.glossary=j.imageGlossary=stamp;j.bundledDraftRevision=prior.revision;j.bundledDraftPrior=prior;j.reviewedPackCheck='draft';
  for(const [i,plan] of plans.entries())if(!plan.unhydrated&&!plan.already&&!plan.archive){const section=images[i];bindBundledEmbeddedImagePreview({doc,page:i+1,bytes:j.file.size,section,maintenance:maintenanceRenderingContext(doc,i,chamberScopeFor(j),maint,j.cassetteFeedContext,j.automaticScope),current:()=>valid()&&j.imageSections[i]===section});}
  if(priorPrepared){j.lazyDraftPrior=prior;j.lazyPreparedPages=priorPrepared;plans.forEach((p,i)=>{if(!p.unhydrated)priorPrepared.add(i+1);});}
+ if(archiveWorkspace)retireCurrentWorkspaceArchiveImagePending({job:j,prior,workspace:archiveWorkspace,current:valid});
  if(exactFigureWasPending&&!exactFigureReadiness.blocked(j.imageSections)&&current===j&&!j.opening){showCurrent();setButtons();}
  return true;
 }

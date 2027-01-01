@@ -2,7 +2,9 @@
 // A verified original source worker still supplies all changed claim rows.
 import {publicTechnicalImageClaims} from './public-technical-image-claim.mjs';
 import {publicImageReadingCatalog} from './public-technical-image-reading-catalog.mjs';
-import {hasCurrentSourceDerivedImageClaim,hasCurrentSourceDerivedImageOwnerReview} from './reviewed-results-pack.mjs';
+import {hasCurrentSourceDerivedImageClaim,hasCurrentSourceDerivedImageOwnerReview,currentSourceDerivedWorkspaceImageOwner} from './reviewed-results-pack.mjs';
+import {exactPublicTechnicalImageClaim} from './public-technical-image.mjs';
+import {hasReviewedNativeOcrPage} from './reviewed-native-ocr-reading.mjs';
 const claimsByEdition=new Map();
 for(const claim of [...publicTechnicalImageClaims,...publicImageReadingCatalog]){
  let pages=claimsByEdition.get(claim.edition);if(!pages)claimsByEdition.set(claim.edition,pages=new Map());
@@ -45,4 +47,23 @@ export function createOrdinaryExactPublicFigureReadiness({edition,prior,current}
    return pending.size>0;
   }
  });
+}
+
+// An exact portable workspace already contains the independently reviewed
+// source-derived figure reading. Do not leave its superseded single OCR
+// pending marker hostage to optional later canvas decoding/mounting.
+export function retireCurrentWorkspaceArchiveImagePending({job,prior,workspace,current}={}){
+ try{
+  const doc=job?.doc,pending=job?.publicTechnicalImagePending;
+  if(!(pending instanceof Set)||!pending.size||job.bundledDraftPrior&&job.bundledDraftPrior!==prior||!workspace?.current()||typeof current!=='function'||!current())return 0;
+  let retired=0;
+  for(const page of pending){
+   if(!Number.isSafeInteger(page)||page<1||doc.sections[page-1]?.p!==page)continue;
+   const rotation=doc.sections[page-1].view?.rotation??0,claim=exactPublicTechnicalImageClaim(doc.fileDigest,page,rotation);
+   if(!claim||hasReviewedNativeOcrPage(doc.fileDigest,page,rotation))continue;
+   const body=job.sections[page-1],image=job.imageSections[page-1];
+   if(!currentSourceDerivedWorkspaceImageOwner({workspace,prior,documentSHA:doc.fileDigest,sections:doc.sections,page,body,image,claim}))continue;
+   if(current()&&job.doc===doc&&job.publicTechnicalImagePending===pending&&job.sections[page-1]===body&&job.imageSections[page-1]===image&&currentSourceDerivedWorkspaceImageOwner({workspace,prior,documentSHA:doc.fileDigest,sections:doc.sections,page,body,image,claim})&&pending.delete(page))retired++;
+  }return retired;
+ }catch{return 0;}
 }

@@ -680,6 +680,7 @@ export function readCurrentSourceDerivedArchiveUnchangedRows({prior,documentSHA,
  // Any custom edit, missing row, changed scope or partial archive takes the
  // ordinary workspace validation path. Never trust the incoming receipt as
  // paint, approval or native Save authority.
+const currentWorkspaceArchiveBindings=new WeakMap();
 export function readCurrentSourceDerivedArchiveWorkspace({prior,documentSHA,sections,storedBody,storedImages,overrides,blocked,current}={}){
  try{
   if(!current?.()||!Array.isArray(sections)||!sections.length||sections.length!==prior?.body?.length||sections.length!==storedBody?.length||sections.length!==storedImages?.length||prior.completedFramePages?.length!==sections.length||typeof blocked!=='function')return null;
@@ -688,9 +689,22 @@ export function readCurrentSourceDerivedArchiveWorkspace({prior,documentSHA,sect
   const portable=(row,image)=>{const q=(image?exportImageReceipt:exportBodyReceipt)([row])[0];const {review,caution,...rest}=q;return JSON.stringify({...rest,unresolved:rest.unresolved??rest.lines.map(()=>false)});};
   const body=pages.map(p=>p.body),images=pages.map(p=>p.image),bodyStamps=body.map(r=>portable(r,false)),imageStamps=images.map(r=>portable(r,true));
   if(storedBody.some((r,i)=>portable(r,false)!==bodyStamps[i])||storedImages.some((r,i)=>portable(r,true)!==imageStamps[i]))return null;
-  let live=true;const valid=()=>{try{return live=live&&current()===true&&pages.every((p,i)=>p.current()&&sections[i]?.p===i+1&&portable(storedBody[i],false)===bodyStamps[i]&&portable(storedImages[i],true)===imageStamps[i]);}catch{return live=false;}};
-  return valid()?Object.freeze({body,images,current:valid,sourceOnly:true,paintAuthority:false,saveAuthority:false}):null;
+  const sectionRefs=sections.slice();let live=true;const valid=()=>{try{return live=live&&current()===true&&sections.length===sectionRefs.length&&pages.every((p,i)=>p.current()&&sections[i]===sectionRefs[i]&&sections[i]?.p===i+1&&portable(storedBody[i],false)===bodyStamps[i]&&portable(storedImages[i],true)===imageStamps[i]);}catch{return live=false;}};
+  if(!valid())return null;const receipt=Object.freeze({body,images,current:valid,sourceOnly:true,paintAuthority:false,saveAuthority:false});
+  currentWorkspaceArchiveBindings.set(receipt,{prior,documentSHA,sections,body,images});return receipt;
  }catch{return null;}
+}
+// This is only stale OCR-reading readiness retirement. The exact issued
+// workspace, source sections, published body/image identities and independently
+// reviewed original graphical owner must all remain current; no pixels, native
+// paint, semantic approval, Save or Store authority are returned.
+export function currentSourceDerivedWorkspaceImageOwner({workspace,prior,documentSHA,sections,page,body,image,claim}={}){
+ try{
+  const p=currentWorkspaceArchiveBindings.get(workspace);
+  if(!p||p.prior!==prior||p.documentSHA!==documentSHA||p.sections!==sections||!Number.isSafeInteger(page)||page<1||p.body[page-1]!==body||p.images[page-1]!==image||
+     prior.body[page-1]!==body||prior.images[page-1]!==image||claim?.edition!==documentSHA||claim.page!==page||!workspace.current())return false;
+  return hasCurrentSourceDerivedImageOwnerReview(prior,documentSHA,page,claim)&&workspace.current();
+ }catch{return false;}
 }
 // Partial portable workspace restores only independently exact archived pages.
 // Nonarchived or edited pages retain their normal stored-receipt validation;
