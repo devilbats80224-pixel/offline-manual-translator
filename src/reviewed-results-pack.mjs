@@ -638,7 +638,18 @@ export function hasCurrentSourceDerivedImageOwnerReview(prior,edition,page,claim
 // hydration. This is reading/bitmap custody, not native paint or Save.
 // The private issued registry, exact section text and geometry, and active
 // local override plan must all agree; an arbitrary caller row is not enough.
-export function readCurrentSourceDerivedArchiveRestorePage({prior,documentSHA,section,bodyOverrides,imageOverrides,blocked,current}={}){
+// A private source-current archive page can also retire an older alternate
+// reading of the identical complete source. This is only reading display,
+// never native/paint/Save/store authority, and does not hide unmatched text.
+const currentArchiveCoveredReadings=new WeakMap();
+export function readCurrentArchiveCoveredReadings({prior,documentSHA,section,body,image}={}){
+ try{
+  const binding=currentArchiveCoveredReadings.get(body);
+  if(!binding||binding.prior!==prior||binding.documentSHA!==documentSHA||binding.section!==section||binding.image!==image||!binding.current())return null;
+  return binding;
+ }catch{return null;}
+}
+export function readCurrentSourceDerivedArchiveRestorePage({prior,documentSHA,section,bodyOverrides,imageOverrides,blocked,current,registerReadingCoverage=true}={}){
  try{
   const issued=completedVisualFrames.get(prior),page=section?.p,f=issued?.records.get(page),pack=issued?.pack;
   if(!f||!current?.()||typeof blocked!=='function'||issued.edition!==documentSHA||prior.revision!==issued.recipe||f.retainedSearchableProofSHA===undefined&&f.retainedCombinedProofSHA===undefined)return null;
@@ -651,7 +662,18 @@ export function readCurrentSourceDerivedArchiveRestorePage({prior,documentSHA,se
   if(!bodyStamp||!imageStamp||bodyStamp!==completedVisualFrameReadingStamp(retained.body)||imageStamp!==completedVisualFrameReadingStamp(retained.images,{image:true})||boundedSourceSHA256(bodyStamp)!==f.bodySHA||boundedSourceSHA256(imageStamp)!==f.imageSHA)return null;
   const groups=readOrdinaryArchiveProjectedGroups(body)??[];if(groups.some(g=>blocked(g.ordinals.map(i=>body.lines[i]).join(' '))))return null;
   const live=()=>{try{return current()===true&&completedVisualFrames.get(prior)===issued&&prior.body[page-1]===body&&prior.images[page-1]===image&&completedVisualFrameReadingStamp(body)===bodyStamp&&completedVisualFrameReadingStamp(image,{image:true})===imageStamp&&JSON.stringify(completedVisualFrameGeometry(section.view))===JSON.stringify(geometry)&&section.units.every((u,i)=>u.orig===source.units[i].orig&&u.text===source.units[i].text)&&variantGeometryCurrent();}catch{return false;}};
-  return live()?Object.freeze({body,image,current:live}):null;
+  if(!live())return null;
+  const rows=registerReadingCoverage?completedFrameRows(f,body,retained.concealedOrdinals??[]):null;
+  if(Array.isArray(rows)){
+   const covered=new Map();for(const r of rows)if(r.memberOrdinals.every(i=>body.unresolved?.[i]!==true)){
+    const previous=covered.get(r.source);if(previous===undefined)covered.set(r.source,r.translation);else if(previous!==r.translation)covered.set(r.source,null);
+   }
+   let active=true;const currentReading=()=>{try{return active=active&&live();}catch{return active=false;}};
+   currentArchiveCoveredReadings.set(body,Object.freeze({prior,documentSHA,section,image,current:currentReading,covers:(source,alternateTarget)=>{
+    const target=covered.get(source);return typeof target==='string'&&(target!==source||alternateTarget===source)&&!blocked(source)&&currentReading();
+   },sourceOnly:true,paintAuthority:false,saveAuthority:false,automaticStore:false}));
+  }
+  return Object.freeze({body,image,current:live});
  }catch{return null;}
 }
 // A scoped text/figure edit invalidates the old full frame but does not
@@ -663,7 +685,7 @@ export function readCurrentSourceDerivedArchiveUnchangedRows({prior,documentSHA,
   const stored=prior?.body?.[section?.p-1],images=prior?.images?.[section?.p-1];
   if(!stored||!images||typeof blocked!=='function'||!Array.isArray(bodyOverrides)||bodyOverrides.length!==stored.lines.length||!Array.isArray(imageOverrides)||imageOverrides.length!==images.lines.length)return null;
   if(!bodyOverrides.some(Boolean)&&!imageOverrides.some(Boolean)&&![...stored.lines,...images.lines].some(blocked))return null;
-  const proof=readCurrentSourceDerivedArchiveRestorePage({prior,documentSHA,section,bodyOverrides:stored.lines.map(()=>null),imageOverrides:images.lines.map(()=>null),blocked:()=>false,current});
+  const proof=readCurrentSourceDerivedArchiveRestorePage({prior,documentSHA,section,bodyOverrides:stored.lines.map(()=>null),imageOverrides:images.lines.map(()=>null),blocked:()=>false,current,registerReadingCoverage:false});
   if(!proof?.current())return null;const members=new Set((readOrdinaryArchiveProjectedGroups(proof.body)??[]).flatMap(g=>g.ordinals));
   const live=()=>proof.current()===true&&current()===true;
   const read=(ordinal,source,target)=>{try{

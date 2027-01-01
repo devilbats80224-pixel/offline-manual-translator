@@ -112,7 +112,7 @@ import {revalidateReviewedPdfPage,captureReviewedMemorySource,reviewedMemoryOver
 import {readPublicReconstructedPrimaryGroups,readReviewedCompleteNativeGroup,readReviewedCompleteNativeSingleton,readReviewedCrossPageCurrent,publicReviewedCrossPageSourcePages,publicReviewedNativeGroupPages,publicReconstructedBodyPages,hasCurrentClosedNativeWholeRecipe} from './public-reconstructed-body-reading.mjs';
 import {preparePublicTechnicalPhrasePage,publicTechnicalPhraseReading,bindPublicSplitClipPrimaryReadings,commitPublicPrimaryBodyReadings,readPublicPrimaryBodyReading} from './public-technical-phrases.mjs';
 import {hasPublicTechnicalImagePage,exactPublicTechnicalImageClaim,recoverPublicTechnicalImageLabel,publicTechnicalImageTarget,revalidatePublicTechnicalImageSection,reconcilePublicTechnicalImageAfterFresh,holdPublicTechnicalImageSection} from './public-technical-image.mjs';
-import {applyReviewedResult,applyPartialReviewedResult,readBundledDraftResult,readEarlyBundledDraft,preloadCanonicalInstalledDraftFrames,retainedInstalledImageReading,retainedInstalledBodySource,readBundledFigureReadingDisposition,readVerifiedInstalledVisualArchive,readCurrentSourceDerivedArchiveRestorePage,readCurrentSourceDerivedArchiveUnchangedRows,readCurrentSourceDerivedArchiveWorkspace,readCurrentPartialSourceDerivedArchiveWorkspace} from './reviewed-results-pack.mjs';
+import {applyReviewedResult,applyPartialReviewedResult,readBundledDraftResult,readEarlyBundledDraft,preloadCanonicalInstalledDraftFrames,retainedInstalledImageReading,retainedInstalledBodySource,readBundledFigureReadingDisposition,readVerifiedInstalledVisualArchive,readCurrentSourceDerivedArchiveRestorePage,readCurrentArchiveCoveredReadings,readCurrentSourceDerivedArchiveUnchangedRows,readCurrentSourceDerivedArchiveWorkspace,readCurrentPartialSourceDerivedArchiveWorkspace} from './reviewed-results-pack.mjs';
 import {reviewedGraphicScope} from './source-graphic-inventory.mjs';
 import {reviewedFigurePlan,reviewedWordmarkPageMaySkipScan,exactReviewedRawPhotoProof,dedupeReviewedWordmarkPaint} from './reviewed-figure-scope.mjs';
 import {prepareReviewedPreviewAtlas,readSiteAtlas,validateAtlasImages,paintAtlasImages} from './reviewed-preview-atlas.mjs';
@@ -1936,8 +1936,16 @@ async function reconstructedBodySection(j,body){
   const activeAssociations=new Map(associated?.active.map(r=>[r.reading,r])??[]),usedAssociations=[];
   const mainRaw=proof.hasRawNativeOwnerGroups===true?mainBodyProjection(j,body):null,rawDuplicates=mainRaw?.current()?mainRaw.rawReconstructedReadings??[]:[];
   const rawDuplicateCurrent=()=>!rawDuplicates.length||mainRaw.current();
+  const archiveCoverage=j.bundledDraftPrior&&!fullSopOffline?readCurrentArchiveCoveredReadings({prior:j.bundledDraftPrior,documentSHA:doc.fileDigest,section:sourcePage,body,image:j.imageSections[page-1]}):null;
+  const archivedAlternates=[];
+  const archiveCovers=r=>{if(!archiveCoverage?.covers(r.source,r.target))return false;archivedAlternates.push(r);return true;};
+  const archiveCurrent=()=>!archivedAlternates.length||archiveCoverage.current()&&archivedAlternates.every(r=>archiveCoverage.covers(r.source,r.target));
   const lines=[],result=[],readingRecords=[];
   for(const [member,r] of proof.readings.entries()){
+   // A reopened eager PDF exposes historical alternate readings that the
+   // initial ordinary archive already represents. Retire only the exact
+   // current independently accepted source, not adjacent/unknown readings.
+   if(archiveCovers(r))continue;
    if(rawDuplicates.includes(r))continue;
    if(skipped.some(g=>g.member===member)||shortDuplicates.has(r))continue;
    if(proof.supersededReadings?.includes(r)){
@@ -1962,6 +1970,7 @@ async function reconstructedBodySection(j,body){
   // any relevant glossary intent take precedence over this draft.
   const usedDurations=[];
   for(const r of proof.durationReadings??[]){
+   if(archiveCovers(r))continue;
    const sources=[r.source,...r.indices.map(i=>sourcePage.units[i]?.text)],session=j.sessionContextualEntries,profile=j.profile;
    let valid=true;
    const durationCurrent=()=>{if(!valid)return false;try{
@@ -1973,8 +1982,8 @@ async function reconstructedBodySection(j,body){
    if(!durationCurrent()||guardDomainSenseDraft(r.source,{text:r.target}).issue)continue;
    usedDurations.push(durationCurrent);lines.push(r.source);result.push(r.target);readingRecords.push(null);
   }
-  if(!current()||!skipped.every(committed)||!shortCurrent()||!usedAssociations.every(r=>r.current())||!usedDurations.every(f=>f())||!rawDuplicateCurrent()||!lines.length)return null;
-  return {records:Object.freeze(readingRecords),current:()=>current()&&skipped.every(committed)&&shortCurrent()&&usedAssociations.every(r=>r.current())&&usedDurations.every(f=>f())&&rawDuplicateCurrent(),section:{label:'PDF 第 '+page+' 頁 · 核對來源閱讀（原圖未覆蓋）',lines,result,review:true,caution:true}};
+  if(!current()||!skipped.every(committed)||!shortCurrent()||!usedAssociations.every(r=>r.current())||!usedDurations.every(f=>f())||!rawDuplicateCurrent()||!archiveCurrent()||!lines.length)return null;
+  return {records:Object.freeze(readingRecords),current:()=>current()&&skipped.every(committed)&&shortCurrent()&&usedAssociations.every(r=>r.current())&&usedDurations.every(f=>f())&&rawDuplicateCurrent()&&archiveCurrent(),section:{label:'PDF 第 '+page+' 頁 · 核對來源閱讀（原圖未覆蓋）',lines,result,review:true,caution:true}};
  }catch{return null;}
 }
 // Whole source paragraph readings are separate from the physical-row
