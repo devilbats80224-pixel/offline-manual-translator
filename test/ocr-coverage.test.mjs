@@ -386,13 +386,14 @@ test('actual consume guard permits a fresh direct fallback after queue close, no
  assert.ok(a>=0&&b>a);
  const execute=new Function('data','sourcePrefetch','takeHeldConfirmationRecord','takeOwnerContinuationRecord','bindOwnerContinuationRecord','stickyHeldConfirmationCurrent','captureImageCoverageContext','pageSourceContextCurrent','imageJobDocument','imageJobRevision','imageDocumentContext','index','current','nativeSelectionEpoch','running','j','imageWorkCurrent','stopped','coverageRevision',raw.slice(a,b)+'requireConfirmation();return requireConfirmation;');
  const unit={text:'Invented source',orig:'Invented source',boxes:[{x:10,y:10,w:20,h:8}]},doc={fileDigest:'a'.repeat(64),sections:[{p:1,units:[unit]}],renderComparison(){}},job={doc};
- const revision=['current terms'],whole=captureDocumentSourceContext(doc);assert.ok(whole);let canceled=false;
+ const revision=['current terms'],whole=captureDocumentSourceContext(doc);assert.ok(whole);let canceled=false,activeJob=job;
  const closed=prefetchImagePages(async()=>{});await closed.close();assert.equal(closed.current(),false);
  const record=()=>{const r={labels:[],sourceCoverage:{ownerContinuation:{completed:1}}};assert.equal(bindOwnerContinuationRecord(r,()=>true),true);return r;};
- const invoke=(data,origin)=>execute(data,origin,takeHeldConfirmationRecord,takeOwnerContinuationRecord,bindOwnerContinuationRecord,stickyHeldConfirmationCurrent,captureImageCoverageContext,pageSourceContextCurrent,doc,revision,whole,1,job,3,job,job,()=>true,()=>canceled,()=>revision);
+ const invoke=(data,origin)=>execute(data,origin,takeHeldConfirmationRecord,takeOwnerContinuationRecord,bindOwnerContinuationRecord,stickyHeldConfirmationCurrent,captureImageCoverageContext,pageSourceContextCurrent,doc,revision,whole,1,job,3,job,job,()=>activeJob===job,()=>canceled,()=>revision);
  const current=invoke(record(),null);assert.doesNotThrow(current,'fresh fallback ignores unrelated closed prefetch');
  assert.throws(()=>invoke(record(),closed),/原始圖字辨識範圍或用語已變動/u);
  unit.boxes[0].x++;assert.throws(current,/原始圖字辨識範圍或用語已變動/u);unit.boxes[0].x--;assert.throws(current,/原始圖字辨識範圍或用語已變動/u);
+ const moved=invoke(record(),null);activeJob={};assert.throws(moved,/原始圖字辨識範圍或用語已變動/u);activeJob=job;assert.throws(moved,/原始圖字辨識範圍或用語已變動/u);
  const fresh=invoke(record(),null);canceled=true;assert.throws(fresh,/原始圖字辨識範圍或用語已變動/u);
 });
 
