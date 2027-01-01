@@ -20,6 +20,7 @@ import {printedNumericInvariant} from './printed-literal-policy.mjs';
 import {acceptsApprovedBrandText} from './approved-consumable-brands.mjs';
 import {acceptsApprovedEtchText} from './etch-equipment-terms.mjs';
 import {conditionScreen,exactBrandOrder} from './whole-source-operational-screen.mjs';
+import {projectRequiredTerminology} from './required-chamber-terminology.mjs';
 const key=(edition,page,ordinal)=>JSON.stringify([edition,page,ordinal]);
 const single=new Map(singleReadingPins.map(r=>[key(...r.slice(0,3)),r]));
 const adjacent=new Map(adjacentReadingPins.map(r=>[key(...r.slice(0,3)),r]));
@@ -48,13 +49,36 @@ function relation(pin,source,original,group){
   sourceSHA,targetSHA,sourceOnly:true,paintAuthority:false,automaticStore:false});
  priorRelations.add(result);return result;
 }
-export function reviewedReconstructedSingle({edition,page,ordinal,originalSourceSHA,source}){
- return relation(single.get(key(edition,page,ordinal)),source,originalSourceSHA,null);
+// An exact independently reviewed historical whole group can become a
+// single native owner when extraction joins its lines. Bind the new raw
+// source and the independently recovered whole logical source to that exact
+// previous approved group; no ordinal shift/fuzzy or arbitrary FFFD repair.
+const mergedOwnerVariants=new Map([[key('6b257c08507a149d252142216543f372a3c835b7af2f9fb9fba6625834a596e7',1,2),Object.freeze({
+ rawSHA:'27062301e1e2a40a574a3e079ae178d35bede15f7deee1eb18ac597f0784c961',wholeSHA:'6e5c9881e23d3867f7266d8101c0a6bf09d9069c69ca0f67750e8cc712e0e7e9',oldFirst:2,priorTargetSHA:'d9d202f3065d3049f36d5c7ab9e440015297afeb7526f934ec185bf1708d0318',targetSHA:'f76c0c8b580e8e1e98abce31dda2d0b02e1645a4fb93f97385ff1f9760e793b2'
+})]]);
+export function hasReviewedMergedOwnerVariant({edition,page,ordinal,originalSourceSHA,source}){
+ const p=mergedOwnerVariants.get(key(edition,page,ordinal));return !!p&&originalSourceSHA===p.rawSHA&&sha(source)===p.wholeSHA;
+}
+function mergedOwnerRelation({edition,page,ordinal,originalSourceSHA,source,terms}){
+ try{
+  const p=mergedOwnerVariants.get(key(edition,page,ordinal)),old=p&&adjacent.get(key(edition,page,p.oldFirst));
+  if(!p||!old||originalSourceSHA!==p.rawSHA||sha(source)!==p.wholeSHA||old[3]!==p.wholeSHA||old[4]!==p.priorTargetSHA||!(terms instanceof Map)||Object.getPrototypeOf(terms)!==Map.prototype)return null;
+  const prior=reviewedReadingTargets[p.priorTargetSHA],text=projectRequiredTerminology(source,prior,terms),stamp=JSON.stringify([...Map.prototype.entries.call(terms)]),descriptor=Object.getOwnPropertyDescriptor(terms,'userKeys'),keys=descriptor?.value;
+  if(sha(prior)!==p.priorTargetSHA||sha(text)!==p.targetSHA||!printedNumericInvariant(source,text).exact||translationIssues(source,text,true).length||!admitsDomainSentence(source,text)||!conditionScreen(source,text)||!exactBrandOrder(source,text)||!acceptsApprovedBrandText(source,text)||!acceptsApprovedEtchText(source,text))return null;
+  const relevant=k=>typeof k!=='string'||!k.trim()||source.toLowerCase().includes(k.toLowerCase());
+  let valid=true;const current=()=>{if(!valid)return false;try{const d=Object.getOwnPropertyDescriptor(terms,'userKeys');return valid=JSON.stringify([...Map.prototype.entries.call(terms)])===stamp&&!!d===!!descriptor&&(!d||Object.hasOwn(d,'value')&&d.value===keys)&&(keys===undefined||keys instanceof Set&&Object.getPrototypeOf(keys)===Set.prototype&&![...Set.prototype.values.call(keys)].some(relevant))&&projectRequiredTerminology(source,text,terms)===text;}catch{return valid=false;}};
+  return current()?Object.freeze({kind:'bundled-reviewed-complete-reading',edition,page,ordinal,sourceSHA:p.wholeSHA,targetSHA:p.targetSHA,priorTargetSHA:p.priorTargetSHA,text,mergedOwnerVariant:true,sourceOnly:true,paintAuthority:false,automaticStore:false,current}):null;
+ }catch{return null;}
+}
+export function reviewedReconstructedSingle({edition,page,ordinal,originalSourceSHA,source,terms}){
+ return relation(single.get(key(edition,page,ordinal)),source,originalSourceSHA,null)??mergedOwnerRelation({edition,page,ordinal,originalSourceSHA,source,terms});
 }
 // Pure competition predicate; absence is not a grant. A known exact
 // source pin whose canonical target cannot be re-proved remains a hold.
 export function reviewedReconstructedSingleTargetCompatible({edition,page,ordinal,originalSourceSHA,source,targetSHA}){
  try{
+  const merged=mergedOwnerVariants.get(key(edition,page,ordinal));
+  if(merged&&hasReviewedMergedOwnerVariant({edition,page,ordinal,originalSourceSHA,source}))return targetSHA===merged.targetSHA;
   const pin=single.get(key(edition,page,ordinal));
   if(!pin||pin[3]!==originalSourceSHA||pin[4]!==sha(source))return true;
   return relation(pin,source,originalSourceSHA,null)?.targetSHA===targetSHA;

@@ -61,7 +61,7 @@ export async function restoreReconstructedReadingPage({doc,section,byUnit,owners
  }
  for(const [u,token] of byUnit){
   const p=proof(u);
-  if(!eligible(u)||p?.kind!=='damaged-ligature'||blocked(u,p.source)||(!reviewedReconstructedSingle({edition:doc.fileDigest,page:section.p,ordinal:p.ordinal,originalSourceSHA:p.originalSourceSHA,source:p.source})&&!hasReviewedComparisonCaptionCandidate(token,doc,section.p,u)))continue;
+  if(!eligible(u)||p?.kind!=='damaged-ligature'||blocked(u,p.source)||(!reviewedReconstructedSingle({edition:doc.fileDigest,page:section.p,ordinal:p.ordinal,originalSourceSHA:p.originalSourceSHA,source:p.source,terms})&&!hasReviewedComparisonCaptionCandidate(token,doc,section.p,u)))continue;
   const termIntent=captureReviewedReconstructedTermIntent(terms,p.source);if(!termIntent)continue;
   let valid=true;
   const live=()=>{try{return valid=valid&&current()&&termIntent()&&!!proof(u)&&!blocked(u,u.orig)&&!blocked(u,p.source);}catch{return valid=false;}};

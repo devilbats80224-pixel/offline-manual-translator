@@ -9,7 +9,7 @@ import {defaultTerms} from './glossary.mjs';
 import {parseGlossary} from './core.mjs';
 import {publicPrimaryBodyReadingMarkPresent} from './public-technical-phrases.mjs';
 import {boundedSourceSHA256 as sha} from './bounded-source-sha.mjs';
-import {readNativeReviewedSplitBodyProjection} from './native-reviewed-split-body-projection.mjs';
+import {readNativeReviewedSplitBodyProjection,currentApprovedNativeReviewedSplitReadings} from './native-reviewed-split-body-projection.mjs';
 // This is an exact current semantic display projection, not a new row target,
 // physical owner, acceptance or saved history. Original result/unresolved/units
 // never change. Empty continuation slots are display only.
@@ -262,10 +262,25 @@ export function prepareNativeMainBodyProjection({doc,body,records,current,splitP
     selected.every(({reading,proof})=>!revoked.has(reading)&&proof.current()&&proof.ordinals.every(i=>units[i]?.text===lines[i]&&raw[i]===lines[i]&&unresolved[i]===true));
    const splitValid=!split||split.current();let rawValid=rawSelected.every(({r,live})=>!revoked.has(r.reading)&&live());ordinaryValid=ordinaryValid&&current()===true&&bodyCurrent();rawValid=rawValid&&rawSelected.every(({r})=>r.ordinals.every(i=>rawNativeOwnerUnresolved(units[i])));valid=ordinaryValid&&splitValid&&rawValid;if(!rawValid||!ordinaryValid)for(const {r} of rawSelected)revoked.add(r.reading);
   }catch{valid=false;for(const {r} of rawSelected)revoked.add(r.reading);}if(!ordinaryValid)for(const {reading} of selected)revoked.add(reading);return valid;};
-  if(!live())return null;const proof=Object.freeze({current:live,records:Object.freeze(selected.map(x=>x.reading)),groups:Object.freeze(groups),...(rawSelected.length?{rawReconstructedGroups:Object.freeze(rawReconstructedGroups),rawReconstructedReadings:Object.freeze(rawSelected.map(({r})=>r.reading))}:{}),...(split?{splitGroups:split.splitGroups}:{}),raw:Object.freeze(raw.slice()),result:Object.freeze(results)});mainBodyProofs.set(proof,{doc,body});return proof;
+  if(!live())return null;const proof=Object.freeze({current:live,records:Object.freeze(selected.map(x=>x.reading)),groups:Object.freeze(groups),...(rawSelected.length?{rawReconstructedGroups:Object.freeze(rawReconstructedGroups),rawReconstructedReadings:Object.freeze(rawSelected.map(({r})=>r.reading))}:{}),...(split?{splitGroups:split.splitGroups}:{}),raw:Object.freeze(raw.slice()),result:Object.freeze(results)});mainBodyProofs.set(proof,{doc,body,split});return proof;
  }catch{return null;}
 }
 
 export function readNativeMainBodyProjection(proof,doc,body){
  try{const r=mainBodyProofs.get(proof);return r?.doc===doc&&r.body===body&&proof.current()?proof:null;}catch{return null;}
+}
+
+// This is only the independently re-proved source reading disposition;
+// the raw/unresolved body and current original-position paint gates stay
+// unchanged. Do not classify a caller-made group or a stale main view.
+export function readNativeMainSplitReadingEvidence(proof,doc,body,page,hostCurrent){
+ try{
+  if(typeof hostCurrent!=='function'||hostCurrent()!==true||!readNativeMainBodyProjection(proof,doc,body)||doc.sections[page-1]?.label!==body.label)return [];
+  const split=mainBodyProofs.get(proof)?.split;
+  if(!split)return [];
+  const readings=currentApprovedNativeReviewedSplitReadings(split,{doc,body});
+  let valid=true;const current=()=>{try{return valid=valid&&hostCurrent()===true&&readNativeMainBodyProjection(proof,doc,body)===proof&&hostCurrent()===true;}catch{return valid=false;}};
+  const groups=readings.map(r=>Object.freeze({page,indices:r.ordinals,sourceSHA:sha(r.source),targetSHA:sha(r.text),disposition:'reading-complete',sourceOnly:true,paintAuthority:false,automaticStore:false,saveAuthority:false,current:()=>current()&&r.current()}));
+  return current()?Object.freeze(groups):[];
+ }catch{return [];}
 }

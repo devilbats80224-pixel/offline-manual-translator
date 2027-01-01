@@ -15,7 +15,7 @@ import {parseGlossary,renderText} from './core.mjs';
 import {defaultTerms} from './glossary.mjs';
 import {admitsDomainSentence,guardDomainSenseDraft} from './domain-candidate-admission.mjs';
 import {recoveredMaintenanceReading} from './recovered-maintenance-reading.mjs';
-import {reviewedReconstructedSingle,reviewedReconstructedGroup,currentReviewedReconstructedCatalogue,reviewedReconstructedSingleTargetCompatible} from './reviewed-reconstructed-reading.mjs';
+import {reviewedReconstructedSingle,hasReviewedMergedOwnerVariant,reviewedReconstructedGroup,currentReviewedReconstructedCatalogue,reviewedReconstructedSingleTargetCompatible} from './reviewed-reconstructed-reading.mjs';
 import {completeParagraphParts,screenClosedSourceOnlyDraft,screenRecoveredStructuredSourceOnlyDraft,compatibleReviewedParagraphTerms} from './source-semantic-group.mjs';
 import {detectDocumentProfile} from './document-profile.mjs';
 import {maintenanceContext} from './translation-quality.mjs';
@@ -368,11 +368,14 @@ export async function translateSplitClipLogicalInput(token,doc,page,unit,{terms,
  // relation is stronger than that heuristic, but only at its original
  // edition/page/owner and with current relevant glossary compatibility.
  const maintenance=context?.maintenanceContext||context?.documentMaintenanceContext;
- let relation=reviewedReconstructedSingle({edition:doc.fileDigest,page,ordinal:proof.ordinal,originalSourceSHA:proof.originalSourceSHA,source});
+ let relation=reviewedReconstructedSingle({edition:doc.fileDigest,page,ordinal:proof.ordinal,originalSourceSHA:proof.originalSourceSHA,source,terms});
  let catalogueReading=null,archiveReading=null;
+ if(!relation&&hasReviewedMergedOwnerVariant({edition:doc.fileDigest,page,ordinal:proof.ordinal,originalSourceSHA:proof.originalSourceSHA,source})){attempt.state='active-override-or-source-conflict-held';return null;}
  if(relation){
   if(!maintenance&&!exactReviewedReconstructedContext(doc,page,context)){attempt.state='source-context-held';return null;}
-  if(relation.retainedArchive){
+  if(relation.mergedOwnerVariant){
+   if(!relation.current()||!exactReviewedReconstructedContext(doc,page,context)){attempt.state='source-context-held';return null;}
+  }else if(relation.retainedArchive){
    if(!exactReviewedReconstructedContext(doc,page,context)){attempt.state='source-context-held';return null;}
    archiveReading=prepareExactRecoveredRetainedBodyReading({token,doc,page,unit,terms,current,blocked:()=>false});
    if(!archiveReading?.current()||archiveReading.targetSHA!==relation.targetSHA||archiveReading.text!==relation.text||!compatibleReviewedParagraphTerms(terms,detectDocumentProfile(doc.sections),source)){attempt.state='active-override-or-source-conflict-held';return null;}
@@ -385,7 +388,7 @@ export async function translateSplitClipLogicalInput(token,doc,page,unit,{terms,
  }
  const comparisonRelation=!relation?await prepareComparisonCaptionRelation(token,doc,page,unit,proof,{terms,context,current,companionCurrent}):null;
  if(comparisonRelation)relation=comparisonRelation;
- const deterministic=archiveReading??comparisonRelation??(maintenance?recoveredMaintenanceReading(source):relation);
+ const deterministic=archiveReading??comparisonRelation??(relation?.mergedOwnerVariant?relation:null)??(maintenance?recoveredMaintenanceReading(source):relation);
  if(source.length>550||source.includes('\ufffd')||!deterministic&&((source.match(/[A-Za-z]{2,}/gu)?.length??0)<4||completeParagraphParts(source)?.length!==1)){attempt.state='source-not-admissible';return null;}
  const section=doc.sections[page-1],lines=section.units.map(u=>u.text);
  if(!same(context?.nativePageLines,lines)||context.documentDigest!==doc.fileDigest||context.sourcePage!==page||lines[proof.ordinal]!==unit.orig){attempt.state='source-context-held';return null;}
@@ -397,7 +400,7 @@ export async function translateSplitClipLogicalInput(token,doc,page,unit,{terms,
   nativeAdjacentPageLines:context.nativeAdjacentPageLines,nativePageLines:Object.freeze(logicalLines),nativeDocumentLines:logicalDocumentLines?Object.freeze(logicalDocumentLines):null,
   allowSentenceRetry:false,allowInstructionRetry:false,verifiedFailedAnchorRetry:null,contextualRetry:null};
  let valid=true,requests=0,providerFailed=false,retryHeld=false;
- const live=()=>{if(!valid)return false;try{valid=(catalogueReading?catalogueReading.current():current()&&!!readSplitClipNativeInput(token,doc,page,unit))&&(!archiveReading||archiveReading.current())&&(!comparisonRelation||comparisonRelation.current())&&JSON.stringify([...terms])===termStamp&&contextStamp()===contextBytes;}catch{valid=false;}return valid;};
+ const live=()=>{if(!valid)return false;try{valid=(catalogueReading?catalogueReading.current():current()&&!!readSplitClipNativeInput(token,doc,page,unit))&&(!archiveReading||archiveReading.current())&&(!comparisonRelation||comparisonRelation.current())&&(!relation?.mergedOwnerVariant||relation.current())&&JSON.stringify([...terms])===termStamp&&contextStamp()===contextBytes;}catch{valid=false;}return valid;};
  const record={live,terms,context,target:null,promise:null};logicalDrafts.set(token,record);
  // This is already a sticky exact source, terms and context guard.
  attempt.live=live;
@@ -413,7 +416,7 @@ export async function translateSplitClipLogicalInput(token,doc,page,unit,{terms,
    if(!live()||!answer||answer.untranslated||answer.issue||typeof answer.text!=='string'||!answer.text.trim()||
      answer.text===source||!/[\p{Script=Han}]/u.test(answer.text)||guardDomainSenseDraft(source,answer).issue||
      screenReading(source,answer.text,{maintenance:logicalContext.maintenanceContext,nativePageLines:logicalContext.nativePageLines}).state!=='reading-screen-clear'||
-     !admitsDomainSentence(source,answer.text)||!(archiveReading?archiveReading.current()&&answer.text===archiveReading.text&&screenClosedSourceOnlyDraft(source,answer.text,{maintenance:logicalContext.maintenanceContext}):comparisonRelation?comparisonRelation.current()&&answer.text===comparisonRelation.text:catalogueReading?catalogueReading.current()&&answer.text===catalogueReading.text:deterministic?screenRecoveredStructuredSourceOnlyDraft(source,answer.text,{maintenance:logicalContext.maintenanceContext}):screenClosedSourceOnlyDraft(source,answer.text,{maintenance:logicalContext.maintenanceContext}))){attempt.state=providerFailed?'provider-attempt-failed':retryHeld?'draft-retry-budget-held':requests?'draft-attempted-qa-reject':'provider-not-asked';return null;}
+     !admitsDomainSentence(source,answer.text)||!(archiveReading?archiveReading.current()&&answer.text===archiveReading.text&&screenClosedSourceOnlyDraft(source,answer.text,{maintenance:logicalContext.maintenanceContext}):comparisonRelation?comparisonRelation.current()&&answer.text===comparisonRelation.text:relation?.mergedOwnerVariant?relation.current()&&answer.text===relation.text&&screenClosedSourceOnlyDraft(source,answer.text,{maintenance:logicalContext.maintenanceContext}):catalogueReading?catalogueReading.current()&&answer.text===catalogueReading.text:deterministic?screenRecoveredStructuredSourceOnlyDraft(source,answer.text,{maintenance:logicalContext.maintenanceContext}):screenClosedSourceOnlyDraft(source,answer.text,{maintenance:logicalContext.maintenanceContext}))){attempt.state=providerFailed?'provider-attempt-failed':retryHeld?'draft-retry-budget-held':requests?'draft-attempted-qa-reject':'provider-not-asked';return null;}
    const targetSHA=boundedSourceSHA256(answer.text);
    if(!targetSHA||!live())return null;
    attempt.state='screened';

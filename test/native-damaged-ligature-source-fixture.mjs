@@ -78,7 +78,7 @@ export async function verifyNativeDamagedLigatureRuntimeFixture(root){
  const same=(a,b)=>Array.isArray(a)&&Array.isArray(b)&&a.length===b.length&&a.every((v,i)=>v===b[i]);
  const providerInputRegistry=new WeakMap();
  const observeInput=(token,doc,page,unit)=>{const proof=readSplitClipNativeInput(token,doc,page,unit);if(proof)providerInputRegistry.set(token,{doc,page,row:{unit,sourceSHA:proof.sourceSHA}});return proof;};
- const providerBindings={draftInputs:providerInputRegistry,readSplitClipNativeInput:observeInput,nativeItemOwnershipForPage,boundedSourceSHA256,renderText,screenReading,admitsDomainSentence,guardDomainSenseDraft,recoveredMaintenanceReading,completeParagraphParts,screenClosedSourceOnlyDraft,screenRecoveredStructuredSourceOnlyDraft,compatibleReviewedParagraphTerms,detectDocumentProfile,maintenanceContext,same,reviewedReconstructedSingle:()=>null};
+ const providerBindings={draftInputs:providerInputRegistry,readSplitClipNativeInput:observeInput,nativeItemOwnershipForPage,boundedSourceSHA256,renderText,screenReading,admitsDomainSentence,guardDomainSenseDraft,recoveredMaintenanceReading,completeParagraphParts,screenClosedSourceOnlyDraft,screenRecoveredStructuredSourceOnlyDraft,compatibleReviewedParagraphTerms,detectDocumentProfile,maintenanceContext,same,reviewedReconstructedSingle:()=>null,hasReviewedMergedOwnerVariant:()=>false};
  const providerRuntime=new Function(...Object.keys(providerBindings),runtimeCode.slice(start,end).replaceAll('export function ','function ').replaceAll('export async function ','async function ')+'return {translateSplitClipLogicalInput,readSplitClipLogicalDraft,readSplitClipLogicalOutcome};')(...Object.values(providerBindings));
 
  const logicalBindingRows=[];
@@ -134,7 +134,7 @@ export async function verifyNativeDamagedLigatureRuntimeFixture(root){
       const runtime=await readFile(new URL('../src/reviewed-reconstructed-reading.mjs',import.meta.url),'utf8'),a=runtime.indexOf('export function reviewedReconstructedSingleTargetCompatible('),b=runtime.indexOf('export function reviewedReconstructedGroup(',a);
       assert.ok(a>0&&b>a);
       const pin=['invented-edition',1,2,'a'.repeat(64),'b'.repeat(64),'c'.repeat(64)];
-      const guard=new Function('single','key','sha','relation',runtime.slice(a,b).replace('export function ','function ')+'return reviewedReconstructedSingleTargetCompatible;')(new Map([['known',pin]]),()=> 'known',()=>pin[4],()=>null);
+      const guard=new Function('single','key','sha','relation','mergedOwnerVariants','hasReviewedMergedOwnerVariant',runtime.slice(a,b).replace('export function ','function ')+'return reviewedReconstructedSingleTargetCompatible;')(new Map([['known',pin]]),()=> 'known',()=>pin[4],()=>null,new Map(),()=>false);
       assert.equal(guard({edition:pin[0],page:1,ordinal:2,originalSourceSHA:pin[3],source:'invented source',targetSHA:pin[5]}),false,'known exact pin whose reproof refused cannot permit old target');
       assert.equal(guard({edition:pin[0],page:1,ordinal:2,originalSourceSHA:'d'.repeat(64),source:'other invented source',targetSHA:pin[5]}),true,'unrelated source is not a known exact pin');
      }

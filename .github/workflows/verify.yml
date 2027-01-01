@@ -1869,6 +1869,9 @@ jobs:
           node test/fresh-rotated-retained-source.mjs fixed-public-fixtures/fixtures/foamtec-04.pdf
           node test/ordinary-rotated-retained-fo04-source.mjs fixed-public-fixtures/fixtures/foamtec-04.pdf
           node test/ordinary-rotated-visual-fo04-fixture.mjs fixed-public-fixtures/fixtures/foamtec-04.pdf
+      - name: Exact merged native damaged-owner source and current reading evidence
+        if: matrix.lane == 'ordinary'
+        run: node test/fresh-damaged-reviewed-reading-evidence.mjs fixed-public-fixtures
       - name: Exact paired BOM native omission proof
         if: startsWith(matrix.lane, 'native-bom-foam11-')
         run: node test/reconstructed-bom-omission-fixture.mjs fixed-public-fixtures/fixtures/foamtec-11.pdf
