@@ -377,7 +377,9 @@ test('actual figure owner compares before unrelated unresolved label and does no
   const args={doc:x.doc,page:1,source:'Clean area',target:'清潔區域',unresolved:false,maintenance:false},read=readImmediateGraphicReading(receipt,args);assert.equal(read?.paintAuthority,false);assert.equal(read?.automaticStore,false);
   assert.equal(readImmediateGraphicReading({},args),null);assert.equal(readImmediateGraphicReading(receipt,{...args,target:'錯誤'}),null);
   compare.observeGraphic(labels[1],{ordinal:0,...args,ownerBound:true,placement:'candidate'});assert.equal(observations[0].graphicSemanticReceipt,receipt);assert.equal(notes.length,1);
-  release();await result;assert.equal(notes.length,2);
-  labels[1].box[0]=999;assert.equal(readImmediateGraphicReading(receipt,args),null);labels[1].box[0]=9;assert.equal(readImmediateGraphicReading(receipt,args),null);
+  release();const resolved=await result;assert.equal(notes.length,2);
+  const finalRows=[{...observations[0]},{ordinal:1,...resolved[0].row,ownerBound:false,placement:'unplaced',graphicSemanticReceipt:resolved[0].receipt,immediateScreen:{state:'forged'}}];
+  assert.equal(recordImageCoverage(x.doc,1,x.section,finalRows,x.options),true);assert.equal(imageCoverage(x.doc,1,x.section,x.revision)[0].state,'reading-screen-clear');assert.equal(imageCoverage(x.doc,1,x.section,x.revision)[1].state,'reading-screen-clear');
+  labels[1].box[0]=999;assert.equal(readImmediateGraphicReading(receipt,args),null);labels[1].box[0]=9;assert.equal(readImmediateGraphicReading(receipt,args),null);assert.equal(imageCoverage(x.doc,1,x.section,x.revision)[0].state,'reading-screen-clear','committed exact page owns its transferred screen without retaining the temporary OCR roster');
  }finally{release();await result;}
 });

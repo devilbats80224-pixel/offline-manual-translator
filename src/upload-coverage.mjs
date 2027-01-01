@@ -497,7 +497,15 @@ export function recordImageCoverage(doc,page,section,observations,{context,revis
  if(sourceObservations===null||sourceObservations.some(i=>observations[i]?.unresolved!==true||observations[i].ownerBound!==false||observations[i].placement!=='reading-only'))return false;
  if(observations.filter(r=>r.retainedNativeTitle!==undefined||r.placement==='printed-literal-preserved').length>1||observations.some(r=>r.retainedNativeTitle!==undefined||r.placement==='printed-literal-preserved'?r.placement!=='printed-literal-preserved'||r.ownerBound!==true||r.unresolved!==false||!currentNativeLayeredTitleLiteral(r.retainedNativeTitle,doc,page,r.source,r.target,true):false))return false;
  const bytes=imageSectionBytes(section);if(bytes===null)return false;
- const receipt={context,bytes,observations:observations.map(r=>({...r})),diagnostics:Object.freeze({empty:diagnostics.empty,uncertainRows:diagnostics.uncertainRows,sourceHeld:diagnostics.sourceHeld,untranslated:diagnostics.untranslated})};
+ // Transfer only the authenticated per-owner screen into the existing exact
+ // completed image receipt. Later reads use this immutable comparison, not
+ // retained OCR label graphs or repeated source/target lexical screening.
+ const committedRows=observations.map(r=>{
+  const {graphicSemanticReceipt,immediateScreen:ignored,...row}=r;
+  const evidence=readImmediateGraphicReading(graphicSemanticReceipt,{doc,page,source:row.source,target:row.target,unresolved:row.unresolved,maintenance:Boolean(row.maintenance)});
+  return {...row,...(evidence?{immediateScreen:Object.freeze({state:evidence.state,issues:evidence.issues})}:{})};
+ });
+ const receipt={context,bytes,observations:committedRows,diagnostics:Object.freeze({empty:diagnostics.empty,uncertainRows:diagnostics.uncertainRows,sourceHeld:diagnostics.sourceHeld,untranslated:diagnostics.untranslated})};
  imageObservations.set(section,receipt);
  // Transient OCR ownership is required through the actual exact source
  // receipt. Only that committed section can thereafter use durable current.
@@ -514,7 +522,7 @@ function readImageCoverage(doc,page,section,revision,memo){
  const receipt=section&&imageObservations.get(section);
  if(!receipt||!pageContextCurrent(receipt.context,doc,page,revision,memo)||receipt.bytes!==imageSectionBytes(section))return null;
  return receipt.observations.map(r=>({edition:doc.fileDigest,page,ordinal:r.ordinal,
-  ...(r.retainedNativeTitle!==undefined?currentNativeLayeredTitleLiteral(r.retainedNativeTitle,doc,page,r.source,r.target)?{state:'exact-printed-literal',issues:[]}:{state:'source-unknown',issues:[]}:(()=>{const immediate=readImmediateGraphicReading(r.graphicSemanticReceipt,{doc,page,source:r.source,target:r.target,unresolved:r.unresolved,maintenance:Boolean(r.maintenance)});return immediate?{state:immediate.state,issues:immediate.issues}:screenReading(r.source,r.target,{unresolved:r.unresolved,maintenance:r.maintenance});})()),
+  ...(r.retainedNativeTitle!==undefined?currentNativeLayeredTitleLiteral(r.retainedNativeTitle,doc,page,r.source,r.target)?{state:'exact-printed-literal',issues:[]}:{state:'source-unknown',issues:[]}:(r.immediateScreen??screenReading(r.source,r.target,{unresolved:r.unresolved,maintenance:r.maintenance}))),
   placement:r.placement,ownerBound:r.ownerBound,...(validGraphicSourceOwnerReason(r)?{sourceOwnerKind:r.sourceOwnerKind,sourceOwnerReason:r.sourceOwnerReason}:{}),placementReason:imagePlacementReasonCodes.includes(r.placementReason)?r.placementReason:"special-reading",previewReason:graphicDraftReasonCodes.includes(r.previewReason)?r.previewReason:"not-attempted"}));
 }
 const validGraphicSourceOwnerReason=r=>graphicSourceOwnerReasonCodes.includes(r.sourceOwnerReason)&&((r.ownerBound===true&&['raster-current','vector-current'].includes(r.sourceOwnerReason)&&r.sourceOwnerKind===r.sourceOwnerReason.split('-')[0])||(r.ownerBound===false&&((r.sourceOwnerReason==='native-duplicate'&&r.sourceOwnerKind==='native-duplicate')||r.sourceOwnerKind==='unbound'&&!['vector-current','raster-current','native-duplicate'].includes(r.sourceOwnerReason))));
