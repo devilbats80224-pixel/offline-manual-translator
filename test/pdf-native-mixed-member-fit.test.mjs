@@ -20,10 +20,11 @@ import {exactMixedCarrierReadback,mixedCarrierLineReceipt} from '../src/pdf-nati
 test('real legacy owner predicate misses internal spacing and contained wrong width; mixed carrier demands exact ordered advances',async()=>{
  const src=await readFile(new URL('../src/pdf-native-display-replacement.mjs',import.meta.url),'utf8');
  const start=src.indexOf('function carrierOwner('),end=src.indexOf('// Painter exclusions',start);
- const legacy=new Function('flat','number','matrix','range','inside',src.slice(start,end)+'return carrierOwner;')(
+ const legacy=new Function('flat','number','matrix','range','inside','positivePaintedSize',src.slice(start,end)+'return carrierOwner;')(
   x=>String(x??'').normalize('NFC').replace(/\s+/gu,''),x=>Number.isFinite(x)&&Math.abs(x)<16384,
   ()=>[1,0,0,1],p=>[Math.min(...p.map(x=>x[0])),Math.min(...p.map(x=>x[1])),Math.max(...p.map(x=>x[0])),Math.max(...p.map(x=>x[1]))],
-  (a,b,e=0)=>a[0]>=b[0]-e&&a[1]>=b[1]-e&&a[2]<=b[2]+e&&a[3]<=b[3]+e);
+  (a,b,e=0)=>a[0]>=b[0]-e&&a[1]>=b[1]-e&&a[2]<=b[2]+e&&a[3]<=b[3]+e,
+  row=>Number.isFinite(row?.placement?.size)&&row.placement.size>0);
  const text='A A 中文A',line={localized:text,placement:{x:20,y:50,size:10},box:[19,47,100,60],glyphs:[]};
  let cursor=20;for(const [i,c] of [...text].entries()){const bold=i===2,advance=c==='A'?(bold?640:480):c===' '?250:900;line.glyphs.push({text:c,bold,italic:false,advance,x:cursor});cursor+=advance*.01;}
  const expected=mixedCarrierLineReceipt(line),tr=[10,0,0,10,20,50];

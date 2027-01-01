@@ -8,8 +8,9 @@ const sha=async b=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256
 const outline={glyph:'或',path:'M2 2L7 2C8 3 8 6 7 7L2 7Z',basis:{x:0,y:10,size:10},advance:1,box:[2,3,20,22],placement:{x:4,y:8,size:10}};
 test('bounded closed vector geometry is source-only and forbids outlying control points and foreign commands',()=>{
  const p=planBoundedNativeHanOutline(outline);assert.ok(p);assert.equal(p.paintAuthority,false);assert.equal(p.commands,5);
+ const smaller=planBoundedNativeHanOutline({...outline,placement:{...outline.placement,size:7}});assert.ok(smaller);assert.equal(smaller.paintAuthority,false);assert.equal(smaller.scale,.7);
  for(const path of ['M2 2L7 2C100 3 8 6 7 7L2 7Z','M2 2L7 2C8 3 8 6 7 7L2 7','M2 2L7 2M8 3L8 6Z','M2 2Q7 2 7 7Z','M2 2L7 2L7 7Z q','M2 2L7 2L7 7Z<image/>','M2 2C7 2 7 7 Z','M2 2L7 2L7 7ZZ'])assert.equal(planBoundedNativeHanOutline({...outline,path}),null);
- for(const bad of [{glyph:'或及'},{glyph:'A'},{advance:4},{placement:{...outline.placement,size:7}},{box:[2,3,10,22]}])assert.equal(planBoundedNativeHanOutline({...outline,...bad}),null);
+ for(const bad of [{glyph:'或及'},{glyph:'A'},{advance:4},{placement:{...outline.placement,size:0}},{box:[2,3,10,22]}])assert.equal(planBoundedNativeHanOutline({...outline,...bad}),null);
 });
 test('append one fresh vector stream preserving all old resources and pages; modified source/target/current refuse',async()=>{
  const d=await PDFDocument.create();for(let i=0;i<2;i++){const p=d.addPage([40,30]);p.node.set(N('Contents'),d.context.obj([d.context.register(d.context.flateStream('q Q'))]));p.node.set(N('Resources'),d.context.obj({Font:{}}));}const visiblePdf=await d.save({useObjectStreams:false}),visibleSha=await sha(visiblePdf),args={visiblePdf,visibleSha,pageNumber:1,outline,current:()=>true};

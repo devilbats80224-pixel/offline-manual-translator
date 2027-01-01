@@ -63,10 +63,17 @@ export function reflowOrdinaryLocalTarget({target,supports,width:w,height:h,sour
   const owned=(x,y)=>supports.some(q=>x>=q[0]&&x<q[2]&&y>=q[1]&&y<q[3]);
   const targetWritable=(x,y,k)=>!blocked(x,y)&&(white(clean,k)&&white(clearedHost,k)||selectedAuthoredBacking&&owned(x,y)&&clean[k+3]===255&&clearedHost[k+3]===255&&([0,1,2,3].every(i=>clean[k+i]===clearedHost[k+i])||[0,1,2,3].every(i=>sourceOriginal[k+i]===clearedHost[k+i])));
   const stride=w+1,free=new Uint32Array(stride*(h+1)),originalFree=new Uint32Array(free.length);
+  let sourceWritable=false;
   for(let y=0;y<h;y++){let row=0,originalRow=0;for(let x=0;x<w;x++){
    const k=(y*w+x)*4,occupied=!targetWritable(x,y,k),at=(y+1)*stride+x+1;
+   if(!occupied&&!sourceWritable&&owned(x,y))sourceWritable=true;
    row+=Number(occupied);originalRow+=Number(occupied||!white(sourceOriginal,k));free[at]=free[at-stride]+row;originalFree[at]=originalFree[at-stride]+originalRow;
   }}
+  // A detached blank margin does not authorize a target when no part of
+  // its own authored support is writable. Authentic selected backing can
+  // admit that support; a foreign/occluded source cannot simply shrink into
+  // an unrelated corner. Contiguous expansion remains available afterward.
+  if(!sourceWritable)return null;
   const actualVacant=(q,original=false)=>{
    const [l,t,r,b]=down(q);if(l<1||t<1||r>w-1||b>h-1||l>=r||t>=b)return false;
    const a=original?originalFree:free;return a[b*stride+r]-a[t*stride+r]-a[b*stride+l]+a[t*stride+l]===0;

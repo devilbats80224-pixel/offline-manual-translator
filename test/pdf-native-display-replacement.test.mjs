@@ -33,10 +33,15 @@ test('actual display replacement with offset CropBox is searchable, visually gua
  assert.ok(end[0]>start[0]);assert.ok(Math.abs(end[1]-start[1])<.1);
  assert.ok(proof.binding.changes.every(x=>x.removed[0]>=20&&x.written[0]>=20&&x.finalDelta[0]>=20));
 });
-test('too-short oriented source remains unresolved rather than shrinking below native display floor',async()=>{
+test('shorter oriented source fits complete readable target without a fixed display floor',async()=>{
  const source=await sourceFixture(false,12),before=await read(source),item=before.items.find(x=>x.str==='ScrubPAD');assert.ok(item);
  const phases=[];const result=await prepareDisplayNativePageReplacement({source,sourceSha:sha(source),pageNumber:1,displayRotation:90,targets:[{original:item.str,localized:'清潔研磨墊（ScrubPAD）',box:{x:item.transform[4],y:item.transform[5],w:item.width,h:item.height}}],open,OPS,createCanvas,onStage:x=>phases.push(x)});
- assert.equal(result,null);assert.ok(phases.includes('visible-paint'),'valid source reaches existing readable fit guard');
+ assert.ok(result,'actual visible and searchable replacement: '+phases.at(-1));
+ const after=await read(result.bytes),translated=after.items.find(x=>x.str==='清潔研磨墊（ScrubPAD）');
+ assert.ok(translated);assert.equal(after.items.some(x=>x.str==='ScrubPAD'),false);
+ assert.deepEqual(after.items.find(x=>x.str==='ScrubPADs').transform,before.items.find(x=>x.str==='ScrubPADs').transform);
+ assert.deepEqual(after.page,before.page);assert.equal(after.rotation,90);
+ assert.ok(result.binding.changes.every(x=>x.removed[0]>0&&x.written[0]>0&&x.finalDelta[0]>0));
 });
 test('ambiguous duplicate source or invented target has no visible/native replacement',async()=>{
  const source=await sourceFixture(true),before=await read(source),item=before.items.find(x=>x.str==='ScrubPAD'),box={x:item.transform[4],y:item.transform[5],w:item.width,h:item.height};

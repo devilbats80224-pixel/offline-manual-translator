@@ -199,9 +199,10 @@ test('actual in-place raster branch routes wide current labels to measured sourc
  const {readFile}=await import('node:fs/promises'),src=await readFile(new URL('../src/layout.mjs',import.meta.url),'utf8');
  const start=src.indexOf('const outsideLegacyFlatSize='),end=src.indexOf('const nativePageLines=',start);
  assert.ok(start>0&&end>start);
- const gate=new Function('source','translation','sourceKind','w','h','draftCurrent','reject',src.slice(start,end)+'return {measuredDraftSize};');
+ const gate=new Function('source','translation','sourceKind','w','h','draftCurrent','reject','exactSourceFragment',src.slice(start,end)+'return {measuredDraftSize};');
  const args=['DEGAS HEATER','除氣加熱器','raster',200,22],reject=reason=>({reason});
- assert.deepEqual(gate(...args,null,reject),{reason:'flat-source-size'});
+ assert.deepEqual(gate(...args,null,reject),{measuredDraftSize:false});
+ assert.deepEqual(gate('DEGAS HEATER','除氣加熱器','raster',0,22,()=>true,reject),{reason:'flat-source-size'});
  assert.deepEqual(gate(...args,()=>true,reject),{measuredDraftSize:true});
  assert.deepEqual(gate(...args.slice(0,4),29,()=>true,reject),{measuredDraftSize:true});
  assert.deepEqual(gate('DEGAS HEATER','除氣\n加熱器','raster',200,22,()=>true,reject),{reason:'flat-source-size'});
