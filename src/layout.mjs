@@ -6058,7 +6058,18 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
           const protectedPixels=[...nativeRegion.protectedPaint,...nativeRegion.placements.flatMap(p=>p.boxes??[]),...[...nativeText,...vectorMarks.map(v=>v.box),...annotationBoxes,...committedCaptions,...stampedRegions].map(([l,b,r,t])=>pixelBox({x:l,y:b,width:r-l,height:t-b}))].map(q=>[Math.max(0,q[0]),Math.max(0,q[1]),Math.min(W,q[2]),Math.min(H,q[3])]).filter(q=>q[0]<q[2]&&q[1]<q[3]);
           const displayOwners=currentReviewedUIDisplayOwners(opList,pdfjs.OPS);
           const cells=await prepareOrdinaryReviewedUIVisual({doc:sourceOwnerDocument,page:s.p,reading:notes,placements:displayOwners?.placements,rasters:displayOwners?.rasters,readImage:p=>artwork.read(p.name.startsWith('g_')?originalPage.commonObjs:originalPage.objs,p.name),viewport:canvasViewport,before:directCanvases[0],host:target,protectedPixels,createCanvas:(w,h)=>Object.assign(document.createElement('canvas'),{width:w,height:h}),current,onStage:adaptiveNote});
-          let uiCommitted=false,uiCommitHeld=false;for(const row of cells??[]){if(!row.current()||!row.commit()||!row.current()){uiCommitHeld=true;continue;}uiCommitted=true;const q=row.box,p1=canvasViewport.convertToPdfPoint(q[0],q[3]),p2=canvasViewport.convertToPdfPoint(q[2],q[1]),box=[p1[0],p1[1],p2[0],p2[1]];nativeRegion.protectedPaint.push(...(row.protectedBoxes??[q]));committedCaptions.push(box);layout.push({page:s.p,state:'ocr-image-text-replaced',kind:'reviewed-ui-source-cell',source:row.source,translation:row.translation,sourceBox:row.sourceBox,anchor:row.anchor,sourceRowOrdinal:row.ordinal,sourceOperatorIndex:row.operatorIndex,box,previewOnly:true,saveVerified:false});adaptivePreviewGuards.push(row.current);}
+          let uiCommitted=false,uiCommitHeld=false;const uiAdjacentGroups=new Map();
+          for(const row of cells??[]){
+           const prior=row.adjacent?uiAdjacentGroups.get(row.commit):undefined;
+           const committed=prior??(row.current()&&row.commit()&&row.current());
+           if(row.adjacent&&prior===undefined)uiAdjacentGroups.set(row.commit,committed);
+           if(!committed){uiCommitHeld=true;continue;}uiCommitted=true;
+           const q=row.box,p1=canvasViewport.convertToPdfPoint(q[0],q[3]),p2=canvasViewport.convertToPdfPoint(q[2],q[1]),box=[p1[0],p1[1],p2[0],p2[1]];
+           // Adjacent lines share one actual atomic note tile; keep its
+           // independent guard/footprint once, not once per bilingual row.
+           if(prior===undefined){nativeRegion.protectedPaint.push(...(row.protectedBoxes??[q]));adaptivePreviewGuards.push(row.current);}
+           committedCaptions.push(box);layout.push({page:s.p,state:row.adjacent?'image-caption':'ocr-image-text-replaced',kind:row.adjacent?'reviewed-ui-adjacent-source-cell':'reviewed-ui-source-cell',source:row.source,translation:row.translation,sourceBox:row.sourceBox,anchor:row.anchor,sourceRowOrdinal:row.ordinal,sourceOperatorIndex:row.operatorIndex,box,previewOnly:true,saveVerified:false});
+          }
           if(uiCommitted)adaptiveNote('reviewed-ui-committed');if(uiCommitHeld)adaptiveNote('reviewed-ui-commit-held');
          }
         }

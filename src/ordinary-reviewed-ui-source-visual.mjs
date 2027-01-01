@@ -7,6 +7,7 @@ import reviewedBacking from './public-reviewed-ui-text-backing.json' with {type:
 import {reviewedUISourceCellBackdrop} from './ordinary-direct-flat-label-visual.mjs';
 import {namedUprightRasterPlacements,rasterBounds} from './pdf-image-bounds.mjs';
 import {geometryFitSizes} from './geometry-fit-sizes.mjs';
+import {placeVerifiedAdjacentPhotoReadings} from './local-photo-label-placement.mjs';
 import {scopedCjkGlyphCoverage} from './pdf-native-chinese-carrier.mjs';
 const eq=(a,b)=>a?.length===b?.length&&a.every((v,i)=>v===b[i]),rect=q=>Array.isArray(q)&&q.length===4&&q.every(Number.isFinite)&&q[0]<q[2]&&q[1]<q[3],near=(a,b)=>rect(a)&&rect(b)&&a.every((v,i)=>Math.abs(v-b[i])<1e-6),overlap=(a,b)=>a[0]<b[2]&&b[0]<a[2]&&a[1]<b[3]&&b[1]<a[3],hash=async b=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',b)),v=>v.toString(16).padStart(2,'0')).join('');
 const inBox=(q,w,h)=>rect(q)&&q.every(Number.isSafeInteger)&&q[0]>=0&&q[1]>=0&&q[2]<=w&&q[3]<=h;
@@ -162,7 +163,7 @@ export async function verifiedInvisibleUIDisplayRasters({owners,placements,raste
  return result;
 }
 export async function prepareOrdinaryReviewedUIVisual({doc,page,reading,placements,rasters,readImage,viewport,before,host,protectedPixels=[],createCanvas,current,onHold,onStage}={}){
- const result=[],observed=new Set(),stage=reason=>{if(!observed.has(reason)){observed.add(reason);try{onStage?.('reviewed-ui-'+reason);}catch{}}},held=(cell,reason)=>{stage(reason);try{onHold?.(cell.ordinal,reason);}catch{}};
+ const result=[],adjacent=[],observed=new Set(),stage=reason=>{if(!observed.has(reason)){observed.add(reason);try{onStage?.('reviewed-ui-'+reason);}catch{}}},held=(cell,reason)=>{stage(reason);try{onHold?.(cell.ordinal,reason);}catch{}};
  try{
   const proof=readFreshReviewedUISourceCells(reading,{doc,page}),live=()=>current?.()===true&&proof?.current()===true;
   if(!proof){stage('proof-held');return null;}
@@ -238,6 +239,11 @@ export async function prepareOrdinaryReviewedUIVisual({doc,page,reading,placemen
     if(await hash(cropped)!==cell.assetCropSHA||cropped.some((v,i)=>i%4===3&&v!==255)||!live()){held(cell,"asset-crop");continue;}
     const [x,y,r,b]=q,w=r-x,h=b-y,a=original.getImageData(x,y,w,h),prior=host.getImageData(x,y,w,h);
     if(!eq(a.data,prior.data)){held(cell,"host-changed");continue;}
+    // Photo-captured original controls retain their actual interface
+    // English, including actionable button labels, and the textured
+    // screenshot backing. Only adjacent bilingual paper ink is attempted,
+    // after the same source asset/crop and current host checks.
+    if(proof.cameraControlAdjacent){adjacent.push({owner,cell,sourcePixels:q,sourceStamp:a.data.slice()});continue;}
     const role=currentBackingRole(proof.edition,page,owner,cell);
     let protectedTop=0;
     if(role?.topBoundary){
@@ -288,6 +294,39 @@ export async function prepareOrdinaryReviewedUIVisual({doc,page,reading,placemen
     const commit=()=>{if(committed||!currentCell())return false;host.putImageData(out,x,y);committed=true;if(!currentCell()){host.putImageData(prior,x,y);return false;}return true;};
     if(currentCell()){result.push(Object.freeze({ordinal:cell.ordinal,source:cell.source,translation:cell.target,operatorIndex:owner.operatorIndex,sourceBox:reviewedUISourceCellRect(owner,cell),anchor:owner.anchor,box:q,current:currentCell,commit,previewOnly:true,saveAuthority:false}));occupied.push(q);}
    }
+  }
+  if(adjacent.length&&live()){
+   const scratch=createCanvas(W,H);
+   try{
+    const g=scratch.getContext('2d',{willReadFrequently:true});g.drawImage(host.canvas,0,0);
+    const clamp=q=>[Math.max(0,q[0]),Math.max(0,q[1]),Math.min(W,q[2]),Math.min(H,q[3])];
+    const protectedRects=[...occupied,...rasters.map(project)].map(clamp).filter(q=>inBox(q,W,H));
+    // Cells on the same authored menu band stay in source order. The
+    // measured adjacent-paper planner chooses the actual available space;
+    // no fixed number of labels/rows, and notes never scatter across the
+    // page merely to satisfy independent per-cell placement.
+    const bands=new Map();
+    for(const a of adjacent){const b=a.cell.assetBox,key=JSON.stringify([a.owner.operatorIndex,b[1],b[3]]);
+     const group=bands.get(key)??[];group.push(a);bands.set(key,group);}
+    const groups=[...bands.entries()].map(([id,members])=>{
+     members.sort((a,b)=>a.cell.assetBox[0]-b.cell.assetBox[0]);
+     const figure=members.map(a=>a.sourcePixels).reduce((a,b)=>[Math.min(a[0],b[0]),Math.min(a[1],b[1]),Math.max(a[2],b[2]),Math.max(a[3],b[3])]);
+     return {id,members,figure,lines:members.map(({cell})=>cell.source+' ＝ '+cell.target)};
+    });
+    const placed=placeVerifiedAdjacentPhotoReadings({before,host:g,groups,protectedRects,createCanvas,current:live});
+    for(const group of groups){
+     const {members}=group,r=placed.find(v=>v.id===group.id);
+     if(!r||r.lineBoxes?.length!==members.length||!live()){for(const {cell} of members)held(cell,'backdrop');continue;}
+     const q=r.box,[x,y,right,bottom]=q,w=right-x,h=bottom-y,originalStamp=original.getImageData(x,y,w,h).data.slice(),prior=host.getImageData(x,y,w,h),out=g.getImageData(x,y,w,h),targetStamp=out.data.slice(),hostStamp=prior.data.slice();
+     if(eq(targetStamp,hostStamp)||protectedRects.some(b=>overlap(q,b))){for(const {cell} of members)held(cell,'protected-overlap');continue;}
+     let valid=true,committed=false;
+     const sourceCurrent=()=>members.every(({sourcePixels:[sx,sy,sr,sb],sourceStamp})=>eq(original.getImageData(sx,sy,sr-sx,sb-sy).data,sourceStamp)&&eq(host.getImageData(sx,sy,sr-sx,sb-sy).data,sourceStamp));
+     const guard=()=>{try{return valid=valid&&live()&&sourceCurrent()&&eq(original.getImageData(x,y,w,h).data,originalStamp)&&eq(host.getImageData(x,y,w,h).data,committed?targetStamp:hostStamp);}catch{return valid=false;}};
+     const commit=()=>{if(!guard())return false;if(committed)return true;host.putImageData(out,x,y);committed=true;if(!guard()){host.putImageData(prior,x,y);return false;}return true;};
+     if(!guard()){for(const {cell} of members)held(cell,'host-changed');continue;}
+     for(const [i,{owner,cell}]of members.entries())result.push(Object.freeze({ordinal:cell.ordinal,source:cell.source,translation:cell.target,operatorIndex:owner.operatorIndex,sourceBox:reviewedUISourceCellRect(owner,cell),anchor:owner.anchor,box:r.lineBoxes[i],protectedBoxes:Object.freeze([q]),adjacent:true,current:guard,commit,previewOnly:true,saveAuthority:false}));
+    }
+   }finally{scratch.width=scratch.height=0;}
   }
   stage(result.length?'prepared':'no-cells');return live()?Object.freeze(result):null;
  }catch{stage('exception-held');return null;}

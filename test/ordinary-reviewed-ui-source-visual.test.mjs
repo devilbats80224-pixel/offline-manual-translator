@@ -206,3 +206,22 @@ test('actual Arizona current source proof excludes only the one exact all-zero-a
  // A stale actual source token cannot be revived by restoring a rectangle.
  named[1].operatorIndex++;assert.equal(proof.current(),false);named[1].operatorIndex--;assert.equal(proof.current(),false);assert.equal(foreign(await verifiedInvisibleUIDisplayRasters(args)),12);
 });
+
+test('exact current camera UI adjacent bilingual note must bind each source cell and lie outside all original raster owners',async()=>{
+ const {ordinaryVisualPageEvidence}=await import('../src/ordinary-visual-completion.mjs'),{reviewedUISourceCellRect}=await import('../src/ordinary-reviewed-ui-source-visual.mjs'),{validateCompletedVisualLayoutMetadata}=await import('../src/reviewed-results-pack.mjs');
+ const s=sources.entries.find(r=>r.id==='kla-arizona-p15'&&r.page===8),p=packs.find(p=>p.rawSHA===s.edition),raster=s.objects.map(o=>o.box.slice()),named=s.objects.map(o=>({operatorIndex:o.operatorIndex,width:o.width,height:o.height,anchor:o.box.slice()})),doc={fileDigest:p.rawSHA,sections:p.nativeSkeleton,graphicInventoryAt:()=>s.inventory,rasterAt:()=>raster,namedRasterOwnersAt:()=>named};
+ const image=fresh.readFreshReviewedGraphicSource({doc,page:8,bytes:p.rawBytes,current:()=>true,overridden:()=>false}).section,proof=fresh.readFreshReviewedUISourceCells(image,{doc,page:8});assert.equal(proof.cameraControlAdjacent,true);
+ const owner=proof.owners[0],cell=owner.cells[0],record={page:8,kind:'reviewed-ui-adjacent-source-cell',state:'image-caption',source:cell.source,translation:cell.target,sourceRowOrdinal:cell.ordinal,sourceOperatorIndex:owner.operatorIndex,sourceBox:reviewedUISourceCellRect(owner,cell),anchor:owner.anchor,box:[70,650,130,665],previewOnly:true,saveVerified:false};
+ const body={lines:[],result:[],unresolved:[]},frame={page:8,sourceSHA:p.rawSHA,rows:[],layout:[record],overflow:[],sourceOnly:true,saveVerified:false,current:()=>true};
+ const check=()=>ordinaryVisualPageEvidence(8,frame,body,image,0,[],[],doc.sections[7],doc).imagePlacementMissing;
+ assert.deepEqual(validateCompletedVisualLayoutMetadata([record],8),[record]);assert.equal(check().includes(cell.ordinal),false);
+ // Inside the actual screenshot or the invisible raster's geometric bounds,
+ // duplicate receipts, different source geometry or foreign row never count.
+ for(const bad of [{...record,box:record.sourceBox},{...record,box:[137,530,180,550]},{...record,sourceBox:[1,2,3,4]},{...record,sourceOperatorIndex:owner.operatorIndex+1},{...record,translation:'錯誤'}]){
+  frame.layout=[bad];assert.equal(check().includes(cell.ordinal),true);
+ }
+ frame.layout=[record,record];assert.equal(check().includes(cell.ordinal),true);
+ assert.equal(validateCompletedVisualLayoutMetadata([{...record,box:record.sourceBox}],8),null);
+ assert.equal(validateCompletedVisualLayoutMetadata([{...record,saveVerified:true}],8),null);
+ frame.layout=[record];named[0].operatorIndex++;assert.equal(check().includes(cell.ordinal),true,'lost source token cannot reuse generic image receipt');
+});

@@ -246,7 +246,8 @@ export function readFreshReviewedGraphicSource({doc,page,bytes,current,overridde
     const pin=e.sourceReviewEvidence.invisibleSourceRasterOwners.find(r=>r.operatorIndex===o.operatorIndex);
     return Object.freeze({operatorIndex:o.operatorIndex,ref:String(o.xref)+'R',width:o.width,height:o.height,anchor:Object.freeze(o.box.slice()),rgbaSHA:o.rgbaSHA,rawAssetSHA:o.rawAssetSHA,alphaPlaneSHA:pin.alphaPlaneSHA});
    });
-   sourceNotes.set(section,{doc,page,edition,revisionPin,groups:Object.freeze([]),uiOwners:Object.freeze(uiOwners),invisibleOwners:Object.freeze(invisibleOwners),rows:Object.freeze(rows),reviewedCount:owners.length,live});
+   const cameraControlAdjacent=e.id==='kla-arizona-p15'&&page===8&&e.sourceReviewEvidence.currentUILocalizationSHA==='10cc49dec0c1a4e802cc2b1f365c6d3c5db05e6d4d601b3ccfd589950c4b0f70';
+   sourceNotes.set(section,{doc,page,edition,revisionPin,groups:Object.freeze([]),uiOwners:Object.freeze(uiOwners),invisibleOwners:Object.freeze(invisibleOwners),cameraControlAdjacent,rows:Object.freeze(rows),reviewedCount:owners.length,live});
    return Object.freeze({section,current:live,sourceOnly:true,paintAuthority:false,saveAuthority:false,automaticStore:false});
   }
   // Independently inspected original visible rows. The source evidence
@@ -295,7 +296,7 @@ export function readFreshReviewedGraphicNotes(section,{doc,page}={}){
 export function reviewedUISourceDecoderOptions(edition){return sourceEntries.some(e=>e.edition===edition&&sha(e.sourceReviewEvidence?.currentUILocalizationSHA))?{isOffscreenCanvasSupported:false,isImageDecoderSupported:false}:{};}
 export function hasFreshReviewedUISourcePage(edition,page){return sourceEntries.some(e=>e.edition===edition&&e.page===page&&sha(e.sourceReviewEvidence?.currentUILocalizationSHA));}
 export function readFreshReviewedUISourceCells(section,{doc,page}={}){
- try{const r=sourceNotes.get(section);return r?.uiOwners?.length&&r.doc===doc&&r.page===page&&r.live()?Object.freeze({edition:r.edition,owners:r.uiOwners,invisibleOwners:r.invisibleOwners,current:r.live,sourceOnly:true,paintAuthority:false,saveAuthority:false}):null;}catch{return null;}
+ try{const r=sourceNotes.get(section);return r?.uiOwners?.length&&r.doc===doc&&r.page===page&&r.live()?Object.freeze({edition:r.edition,owners:r.uiOwners,invisibleOwners:r.invisibleOwners,cameraControlAdjacent:r.cameraControlAdjacent===true,current:r.live,sourceOnly:true,paintAuthority:false,saveAuthority:false}):null;}catch{return null;}
 }
 
 export function readFreshReviewedGraphicSourceCoverage(section,{doc,page,revision}={}){
