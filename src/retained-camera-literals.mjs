@@ -6,7 +6,7 @@ const hex=s=>typeof s==='string'&&/^[a-f0-9]{64}$/u.test(s),int=Number.isSafeInt
 const keys=(o,k)=>o&&Object.keys(o).length===k.length&&k.every(x=>Object.hasOwn(o,x));
 const box=b=>Array.isArray(b)&&b.length===4&&b.every(int)&&b[0]>=0&&b[1]>=0&&b[2]>b[0]&&b[3]>b[1];
 const contains=(a,b)=>a[0]<=b[0]&&a[1]<=b[1]&&a[2]>=b[2]&&a[3]>=b[3];
-const cameraDateTime=s=>typeof s==='string'&&(/^(?:\d{4}\/\d{1,2}\/\d{1,2} +\d{1,2}:\d{2}|\d{1,2}:\d{2})$/u.test(s)||/^(?:JAN|FEB|MAR|APR|MAY|JUN|JUL|AUG|SEP|OCT|NOV|DEC) (?:0?[1-9]|[12]\d|3[01]) \d{4}$/iu.test(s)||/^(?:\d{4}\/(?:\d{0,2}(?:\/\d{0,2})?)?(?: +\d{0,2}(?::\d{0,2})?)?…|… +\d{1,2}:\d{2})$/u.test(s));
+const cameraDateTime=s=>typeof s==='string'&&(/^(?:\d{4}\/\d{1,2}\/\d{1,2} +\d{1,2}:\d{2}|\d{1,2}:\d{2})$/u.test(s)||/^\d{4}\/[01]…\/(?:0?[1-9]|[12]\d|3[01]) (?:[01]?\d|2[0-3]):[0-5]\d$/u.test(s)||/^(?:JAN|FEB|MAR|APR|MAY|JUN|JUL|AUG|SEP|OCT|NOV|DEC) (?:0?[1-9]|[12]\d|3[01]) \d{4}$/iu.test(s)||/^(?:\d{4}\/(?:\d{0,2}(?:\/\d{0,2})?)?(?: +\d{0,2}(?::\d{0,2})?)?…|… +\d{1,2}:\d{2})$/u.test(s));
 const markKeys=['ordinal','source','sourceSHA','resultSHA','xref','assetSHA','rawAssetSHA','sourceCropRGBASHA','afterCropRGBASHA','sourceStampPixelBox','sourceStampRGBASHA','afterStampRGBASHA','disposition','visibleTarget','searchAuthority'];
 export function readExactRetainedCameraLiterals({q,oldImage}={}){
  try{

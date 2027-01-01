@@ -18,3 +18,9 @@ test('source-bound photographed month-label camera date is a literal, not a miss
  assert.ok(readExactRetainedCameraLiterals(bind('FEB 28 2007')));
  for(const v of ['FEG 28 2007','FER 28 2007','FEB 28 2007Ś','FEB 32 2007','FEB 00 2007','FEB 28 200'])assert.equal(readExactRetainedCameraLiterals(bind(v)),null);
 });
+
+test('a partly glare-obscured original numeric date keeps the visible year, partial month, day and time without inventing a digit',()=>{
+ const a=fixture(4),r=a.q.cameraLiteralOriginal[0],bind=v=>{const h=createHash('sha256').update(v).digest('hex');r.source=v;r.sourceSHA=h;r.resultSHA=h;a.oldImage.lines[0]=v;a.oldImage.result[0]=v;return readExactRetainedCameraLiterals(a);};
+ assert.ok(bind('2007/0…/28 16:33'));
+ for(const v of ['2007/0X/28 16:33','2007/0…/28 RESET','1/0…/28 16:33'])assert.equal(bind(v),null);
+});
