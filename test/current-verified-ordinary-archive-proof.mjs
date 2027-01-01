@@ -7,6 +7,8 @@ import packs from'../src/public-draft-result-pack.json'with{type:'json'};
 import s3 from'../src/current-photo-source-reading-a1-third.json'with{type:'json'};
 import s2 from'../src/current-photo-source-reading-a1-second.json'with{type:'json'};
 import s1 from'../src/current-photo-source-reading-a1.json'with{type:'json'};
+import embeddedImageCatalog from'../src/public-embedded-image-draft-catalog.json'with{type:'json'};
+import {publicImageReadingCatalog} from'../src/public-technical-image-reading-catalog.mjs';
 import{readRecoveredReviewedPreviewPage}from'../src/recovered-reviewed-preview.mjs';
 import{readRetainedSearchablePage}from'../src/retained-searchable-archive.mjs';
 import{readEarlyBundledDraft,readBundledCompletedVisualFrame,readVerifiedInstalledVisualArchive}from'../src/reviewed-results-pack.mjs';
@@ -67,12 +69,40 @@ export async function readVerifiedInsertedGraphicPage({sha,bytes,pages,page}){
  need(proof?.current()&&proof.edition===sha&&f.current()&&f.saveAuthority===false&&f.paintAuthority===false&&H(f.before)===q.record.beforeSHA&&H(f.after)===q.record.afterSHA,'independent current inserted graphic frame',{page});
  const owners=protectedOwners(p,f,q.record,true),r=q.record.localGraphicReview,graphic=q.record.localCorrection?.proof?.graphicRegions;
  need(Array.isArray(graphic)&&graphic.length>0&&graphic.every(g=>f.graphicRows.some(x=>x.source===g.source&&x.translation===g.target&&x.boxes?.some(b=>JSON.stringify(b)===JSON.stringify(g.region)))),'exact approved graphic reading/position',{page});
- return {f,proof,owners,edition:sha,graphics:graphic};
+ return {f,proof,owners,edition:sha,pages,graphics:graphic};
+}
+// A retained adjacent photo-caption archive is verified at its actual
+// approved source scale, not against a higher-DPI resampling of the raw PDF.
+// Every original photo, including the old source-reading rectangle, remains
+// unchanged. The independently approved translated label is outside it.
+export async function readVerifiedRetainedAdjacentGraphicPage({sha,bytes,pages,page}){
+ const p=packs.find(x=>x.rawSHA===sha);need(p?.rawBytes===bytes&&p.pages===pages,'exact retained adjacent graphic source identity',{page});
+ const prior=readEarlyBundledDraft({sha,bytes,recipe:p.recipe}),q=readRetainedSearchablePage(p,page),r=q?.record,a=r?.localAdjacentPhoto;
+ need(a?.schema==='exact-retained-local-adjacent-photo-caption-v1'&&a.sourceOnly===true&&a.automaticStore===false&&a.paintAuthority===false&&a.saveAuthority===false&&a.exteriorChanged===0&&a.beforeSHA===r.beforeSHA&&a.afterSHA===r.afterSHA,'exact retained adjacent graphic receipt',{page});
+ const c=publicImageReadingCatalog.filter(x=>x.edition===sha&&x.page===page&&x.operatorIndex===a.sourceOwnerIndex&&x.rgbaSHA===a.sourceOwnerSHA&&x.source===a.source&&x.target===a.target&&JSON.stringify(x.sourceReadingBox)===JSON.stringify(a.sourceReadingBox));
+ const source=embeddedImageCatalog.pages.filter(x=>x.edition===sha&&x.page===page&&J(x)===a.sourceCatalogPageSHA&&x.sourceOnly===true);
+ need(c.length===1&&source.length===1&&JSON.stringify(source[0].sourceOwners)===JSON.stringify(a.sourceReviewOwners)&&Array.isArray(r.photos)&&r.photos.length===source[0].sourceOwners.length&&r.photos.every(o=>source[0].sourceOwners.filter(v=>v.operatorIndex===o.operatorIndex&&v.key.endsWith(':'+o.assetSHA)).length===1),'exact original source photo operator/asset provenance',{page});
+ const body=prior?.body[page-1],image=prior?.images[page-1],f=await readBundledCompletedVisualFrame(prior,page,{body,image,current:()=>true}),proof=f&&readVerifiedInstalledVisualArchive(f,{page,body,image});
+ need(proof?.current()&&proof.edition===sha&&f.current()&&f.saveAuthority===false&&f.paintAuthority===false&&H(f.before)===r.beforeSHA&&H(f.after)===r.afterSHA,'independent current adjacent graphic frame',{page});
+ const owners=protectedOwners(p,f,r,false),claim=c[0],sourceRegion=project(f,claim.sourceReadingBox),photo=r.photos.find(o=>o.operatorIndex===claim.operatorIndex&&o.assetSHA===claim.rgbaSHA),graphic=r.graphics.filter(g=>g.source===claim.source&&g.target===claim.target);
+ const overlap=(x,y)=>x[0]<y[2]&&y[0]<x[2]&&x[1]<y[3]&&y[1]<x[3];
+ need(validBox(sourceRegion,f)&&photo&&photo.interiorPixelBox[0]<=sourceRegion[0]&&photo.interiorPixelBox[1]<=sourceRegion[1]&&photo.interiorPixelBox[2]>=sourceRegion[2]&&photo.interiorPixelBox[3]>=sourceRegion[3]&&graphic.length===1&&validBox(graphic[0].region,f)&&!overlap(sourceRegion,graphic[0].region)&&graphic[0].boxes.every(b=>validBox(b,f)&&!overlap(sourceRegion,b))&&f.graphicRows.some(g=>g.source===claim.source&&g.translation===claim.target&&JSON.stringify(g.boxes)===JSON.stringify(graphic[0].boxes)),'exact adjacent caption is disjoint from all protected source reading pixels',{page});
+ // The source reading rectangle is independently checked in addition to
+ // its complete protected original photo and every other original photo.
+ owners.push({box:sourceRegion,changed:0,rects:[]});
+ const original=await pngPixels(f.before,f.width,f.height),target=await pngPixels(f.after,f.width,f.height);
+ verifyOwnerPixels(f,owners,original,target);
+ return {f,proof,owners,edition:sha,pages,graphics:graphic};
 }
 export async function verifyInsertedGraphicOutputPage(a,output,page){
  const {f,proof,owners,edition}=a;need(f.page===page&&f.current()&&proof.current()&&proof.edition===edition,'exact current inserted graphic receipt',{page});
- const pdf=await PDFDocument.load(output,{updateMetadata:false}),p=pdf.getPage(page-1),xs=p.node.Resources().lookup(N('XObject'));need(pdf.getTitle()?.includes('視覺草稿')&&pdf.getSubject()?.includes('非原生')&&xs instanceof PDFDict,'current inserted graphic visual draft',{page});
+ const pdf=await PDFDocument.load(output,{updateMetadata:false}),p=pdf.getPage(page-1),xs=p.node.Resources().lookup(N('XObject')),size=p.getSize();need(pdf.getPageCount()===a.pages&&pdf.getTitle()?.includes('視覺草稿')&&pdf.getSubject()?.includes('非原生')&&xs instanceof PDFDict&&size.width===f.geometry.viewBox[2]-f.geometry.viewBox[0]&&size.height===f.geometry.viewBox[3]-f.geometry.viewBox[1]&&p.getRotation().angle===f.geometry.rotation,'current inserted graphic visual draft',{page});
  const imgs=xs.entries().map(([,ref])=>pdf.context.lookup(ref)).filter(x=>x instanceof PDFRawStream&&String(x.dict.get(N('Subtype')))==='/Image');need(imgs.length===1&&xs.keys().length===1,'one archived visible page image',{page});
+ // These current adjacent source receipts are upright and use the exact
+ // full-page visual frame. Also verify the visible drawing stream: a
+ // correct embedded RGB image cannot conceal foreign paint or movement.
+ const content=p.node.Contents(),primary=content?.lookup(0),media=p.getMediaBox(),crop=p.getCropBox();
+ const imageName=String(xs.keys()[0]);need(f.geometry.rotation===0&&media.x===0&&media.y===0&&crop.x===0&&crop.y===0&&media.width===size.width&&media.height===size.height&&crop.width===size.width&&crop.height===size.height&&primary instanceof PDFRawStream&&new TextDecoder().decode(decodePDFRawStream(primary).decode()).trim()===['q','1 0 0 1 0 0 cm','1 0 0 1 0 0 cm',size.width+' 0 0 '+size.height+' 0 0 cm','1 0 0 1 0 0 cm',imageName+' Do','Q'].join('\n'),'exact source page visible raster placement and no foreign paint',{page});
  const im=imgs[0],w=im.dict.lookup(N('Width')).asNumber(),h=im.dict.lookup(N('Height')).asNumber(),rgb=decodePDFRawStream(im).decode();need(w===f.width&&h===f.height&&rgb.length===w*h*3,'exact inserted graphic output geometry',{page});
  const original=await pngPixels(f.before,w,h),target=await pngPixels(f.after,w,h);let different=0;for(let i=0,j=0;i<target.length;i+=4,j+=3)if(target[i]!==rgb[j]||target[i+1]!==rgb[j+1]||target[i+2]!==rgb[j+2]||target[i+3]!==255)different++;
  need(different===0,'actual inserted graphic output differs from exact current archive',{page,different});

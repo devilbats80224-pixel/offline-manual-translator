@@ -1,5 +1,5 @@
 import {startSopCurrentReading} from './sop-current-reading-start.mjs';
-import {readScopedVerifiedOrdinaryArchive,verifyScopedOrdinaryArchivePairs,verifyScopedOrdinaryMountedFrame,verifyScopedOrdinaryArchiveOutput,readVerifiedInsertedGraphicPage,verifyInsertedGraphicOutputPage} from './current-verified-ordinary-archive-proof.mjs';
+import {readScopedVerifiedOrdinaryArchive,verifyScopedOrdinaryArchivePairs,verifyScopedOrdinaryMountedFrame,verifyScopedOrdinaryArchiveOutput,readVerifiedInsertedGraphicPage,readVerifiedRetainedAdjacentGraphicPage,verifyInsertedGraphicOutputPage} from './current-verified-ordinary-archive-proof.mjs';
 import {readCurrentFo10Archive,verifyFo10MountedCover,verifyFo10SavedCover}from'./current-foam10-archive-proof.mjs';
 import {readCurrentFo17OrdinaryArchive,verifyFo17OrdinaryMountedFrame,verifyFo17OrdinaryArchiveOutput,verifyFo17ArchivePairs} from './current-fo17-ordinary-archive-proof.mjs';
 import{currentCompleteRasterArchiveLane,readCurrentCompleteRasterArchive,verifyCurrentCompleteRasterPairs,previousImageClaimObservation,verifyCurrentCompleteRasterMountedFrame,verifyCurrentCompleteRasterOutput}from'./current-complete-raster-archive-proof.mjs';
@@ -832,8 +832,12 @@ async function verifyOutput(output){
     // reviewed adjacent label was installed. Verify the exact current source
     // page and saved raster/search carrier, including all unchanged photo
     // owners; keep the ordinary tests for every other page unchanged.
-    if(isRaster&&docId==='foamtec-33'&&p===6){
-     const current=await readVerifiedInsertedGraphicPage({sha:row.sha256,bytes:row.bytes,pages:row.pages,page:p});
+    // The exact retained adjacent 99% IPA label on Fo33 p12 has a
+    // separate approved same-scale source/target proof. The older 144dpi
+    // raw→resampled comparison is not a valid unchanged-photo comparator.
+    if(isRaster&&docId==='foamtec-33'&&(p===6||p===12)){
+     const read=p===6?readVerifiedInsertedGraphicPage:readVerifiedRetainedAdjacentGraphicPage;
+     const current=await read({sha:row.sha256,bytes:row.bytes,pages:row.pages,page:p});
      const proof=await verifyInsertedGraphicOutputPage(current,output,p);
      const actual=String((await y.getTextContent()).items.map(x=>x.str??'').join(' ')).replace(/\s+/gu,'');
      need(current.graphics.every(g=>actual.includes(g.target.replace(/\s+/gu,''))),'independently reopened exact translated graphic text');
