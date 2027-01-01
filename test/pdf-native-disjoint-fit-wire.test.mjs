@@ -16,10 +16,10 @@ test('one exact native fit wire shape and immutable proof, no host or paint gran
  const safe=boundedScopedSaveWorkerRequest({source:new TextEncoder().encode('%PDF-1.7\nsynthetic'),sourceSha:edition,scopedPage:packet},'a'.repeat(64));
  assert.ok(safe);assert.deepEqual(safe.scopedPage,packet);assert.equal(isNativeWorkerReceipt({...proof,read:()=>new Uint8Array()}),false);
 });
-test('foreign revision, source/target, accessor, multiple rows, smaller size or authority rejected',()=>{
+test('foreign revision, source/target, accessor, multiple rows, nonpositive size or authority rejected',()=>{
  for(const bad of [{...packet,nativeFit:{revision:0}},{...packet,rows:[row,row]},{...packet,displayRotation:90},{...packet,rows:[{...row,boxes:[{...box,get x(){throw Error('not invoked');}}]}]},{...packet,atomicPrimary:{}}])assert.equal(disjointFitWireRequest(edition,bad),null);
  assert.equal(disjointFitWireRequest('0'.repeat(64),packet),null);
- for(const bad of [{...proof,hostAdmitted:true},{...proof,paintAuthority:true},{...proof,revision:2},{...proof,targetSHA:'0'.repeat(64)},{...proof,sourceScope:[0,0,100,100]},{...proof,placement:{...proof.placement,size:7.99}},{...proof,placement:{...proof.placement,x:10.1}},{...proof,advances:[1000]}])assert.equal(disjointFitWireProof(packet,edition,scopes,proofs,bad),null);
+ for(const bad of [{...proof,hostAdmitted:true},{...proof,paintAuthority:true},{...proof,revision:2},{...proof,targetSHA:'0'.repeat(64)},{...proof,sourceScope:[0,0,100,100]},{...proof,placement:{...proof.placement,size:0}},{...proof,placement:{...proof.placement,x:10.1}},{...proof,advances:[1000]}])assert.equal(disjointFitWireProof(packet,edition,scopes,proofs,bad),null);
  assert.equal(disjointFitWireProof(packet,edition,scopes,[proofs[0]],proof),null);
 });
 

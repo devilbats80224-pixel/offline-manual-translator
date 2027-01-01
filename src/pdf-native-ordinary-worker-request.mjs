@@ -24,7 +24,7 @@ export function boundedNativeWorkerRequest({source,sourceSha,plan,allPageUnits,r
     !box(plan.scope)||!Array.isArray(allPageUnits)||allPageUnits.length<1||allPageUnits.length>192||
     !Array.isArray(plan.segments)||plan.segments.length!==3||!/^HT\d{3,6}$/u.test(plan.code??''))return null;
  const {x,y,size}=plan.placement??{};
- if(![x,y,size].every(finite)||size<8||size>18||!contained(x,y,plan.scope)||
+ if(![x,y,size].every(finite)||size<=0||!contained(x,y,plan.scope)||y-size*.2<plan.scope[1]||y+size*.9>plan.scope[3]||
     plan.scope[2]-plan.scope[0]>640||plan.scope[3]-plan.scope[1]>95||
     !/^wipe(?:\s*-\s*|\s+)down the affected chamber area using /iu.test(plan.source)||
     readVerifiedCleaningClause(plan.source)!==plan.localized)return null;

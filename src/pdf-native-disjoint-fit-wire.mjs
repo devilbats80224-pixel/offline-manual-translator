@@ -30,8 +30,8 @@ export function disjointFitWireProof(request,edition,scopes,proofs,p){
    p.revision!==r.nativeFit.revision||p.rowIndex!==r.rows[0].rowIndex||p.sourceSHA!==textSHA(r.rows[0].original)||p.targetSHA!==textSHA(r.rows[0].localized)||
    !rect(p.sourceScope)||!rect(p.placementScope)||!contains(r.view,p.placementScope)||!contains(p.placementScope,p.sourceScope)||!arr(scopes,1)||!rect(scopes[0])||!same(scopes[0],p.placementScope)||
    !data(p.placement,['x','y','size'])||![p.placement.x,p.placement.y,p.placement.size].every(num)||p.placement.x!==r.rows[0].boxes[0].x||p.placement.y!==r.rows[0].boxes[0].y||
-   p.placement.size<8||p.placement.size>Math.min(18,r.rows[0].boxes[0].h)||!arr(p.advances,Array.from(r.rows[0].localized).length)||p.advances.some(n=>!integer(n,110,1800))||
-   !num(p.requiredPx)||p.requiredPx<=0||typeof p.measuredFenceUsed!=='boolean'||p.sourceOnly!==true||p.hostAdmitted!==false||p.paintAuthority!==false||
+   p.placement.size<=0||p.placement.size>r.rows[0].boxes[0].h||p.placement.y-p.placement.size*.2<p.placementScope[1]||p.placement.y+p.placement.size*.9>p.placementScope[3]||!arr(p.advances,Array.from(r.rows[0].localized).length)||p.advances.some(n=>!integer(n,110,1800))||
+   p.placement.x<p.placementScope[0]||p.placement.x+p.advances.reduce((n,a)=>n+a,0)*p.placement.size/1000>p.placementScope[2]||!num(p.requiredPx)||p.requiredPx<=0||typeof p.measuredFenceUsed!=='boolean'||p.sourceOnly!==true||p.hostAdmitted!==false||p.paintAuthority!==false||
    !arr(proofs,2)||proofs.some((q,i)=>!data(q,['scale','removed','written','finalDelta'])||q.scale!==[1,1.5][i]||['removed','written','finalDelta'].some(k=>!arr(q[k],1)||!integer(q[k][0],20,2_000_000))))return null;
   return {...p,sourceScope:p.sourceScope.slice(),placementScope:p.placementScope.slice(),placement:{...p.placement},advances:p.advances.slice()};
  }catch{return null;}

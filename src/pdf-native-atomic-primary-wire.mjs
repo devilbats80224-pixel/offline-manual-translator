@@ -24,7 +24,7 @@ export function atomicPrimaryWireRequest(edition,p){
    if(!data(r,['rowIndex','original','localized','boxes'])||r.rowIndex!==expected.index||expected.literal!==false||typeof r.original!=='string'||r.original.length>240||
     typeof r.localized!=='string'||r.localized.length>96||sha(r.original)!==expected.sourceSHA||sha(r.localized)!==expected.targetSHA||r.localized!==expected.target||!dense(r.boxes,1,3))return null;
    const boxes=[];
-   for(const b of r.boxes){if(!data(b,['x','y','w','h'])||![b.x,b.y,b.w,b.h,b.x+b.w,b.y+b.h].every(num)||b.w<=0||b.h<8||b.h>18)return null;
+   for(const b of r.boxes){if(!data(b,['x','y','w','h'])||![b.x,b.y,b.w,b.h,b.x+b.w,b.y+b.h].every(num)||b.w<=0||b.h<=0)return null;
     const q=scope(b);if(!box(q)||q[0]<p.view[0]||q[1]<p.view[1]||q[2]>p.view[2]||q[3]>p.view[3]||scopes.some(t=>overlap(t,q)))return null;scopes.push(q);boxes.push({x:b.x,y:b.y,w:b.w,h:b.h});}
    rows.push({rowIndex:r.rowIndex,original:r.original,localized:r.localized,boxes});
   }
@@ -40,7 +40,7 @@ export function atomicPrimaryWireProof(p,edition,scopes,proofs,receipt){
    const m=receipt.members[i];if(!data(m,['rowIndex','sourceSHA','targetSHA','scopes','boldSpans'])||m.rowIndex!==r.rowIndex||m.sourceSHA!==sha(r.original)||m.targetSHA!==sha(r.localized)||m.scopes!==r.boxes.length||!int(m.boldSpans,1,12))return null;
    let offset=0;for(const b of r.boxes){
     const l=receipt.lines[ix++];if(!data(l,['rowIndex','targetSHA','chars','width','placement','advances'])||l.rowIndex!==r.rowIndex||!int(l.chars,1,r.localized.length-offset)||!hash(l.targetSHA)||sha(r.localized.slice(offset,offset+l.chars))!==l.targetSHA||
-     !num(l.width)||l.width<=0||!data(l.placement,['x','y','size'])||![l.placement.x,l.placement.y,l.placement.size].every(num)||l.placement.size<8||l.placement.size>b.h||!dense(l.advances,l.chars)||l.advances.some(x=>!int(x,110,1800)))return null;
+     !num(l.width)||l.width<=0||!data(l.placement,['x','y','size'])||![l.placement.x,l.placement.y,l.placement.size].every(num)||l.placement.size<=0||l.placement.size>b.h||!dense(l.advances,l.chars)||l.advances.some(x=>!int(x,110,1800)))return null;
     const q=scope(b),{x,y,size}=l.placement;if(x!==b.x+.75||y!==b.y||x+l.width>q[2]||y-size*.2<q[1]||y+size*.9>q[3]||Math.abs(l.width-l.advances.reduce((a,v)=>a+v,0)*size/1000)>1e-6)return null;offset+=l.chars;
    }
    if(offset!==r.localized.length)return null;

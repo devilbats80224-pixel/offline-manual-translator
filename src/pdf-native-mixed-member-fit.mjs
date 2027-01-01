@@ -21,12 +21,15 @@ export function fitMixedNativeMember({target,spans,scopes,placements,measure}={}
   if(typeof target!=='string'||target.length<1||target.length>96||target.trim()!==target||!han.test(target)||Array.from(target).some(c=>c.length!==1||!allowed.test(c))||
      !Array.isArray(spans)||!spans.length||spans.length>12||!Array.isArray(scopes)||scopes.length<1||scopes.length>3||!Array.isArray(placements)||placements.length!==scopes.length||typeof measure!=='function')return null;
   if(spans.some((s,i)=>!Number.isSafeInteger(s?.start)||!Number.isSafeInteger(s?.end)||s.start<0||s.end>target.length||s.start>=s.end||i>0&&s.start<spans[i-1].end||s.bold!==true||s.italic!==false))return null;
-  if(scopes.some((q,i)=>!rectangle(q)||!placements[i]||![placements[i].x,placements[i].y,placements[i].size].every(number)||placements[i].size<8||placements[i].size>18||
+  if(scopes.some((q,i)=>!rectangle(q)||q[2]-q[0]<=1.25||!placements[i]||![placements[i].x,placements[i].y,placements[i].size].every(number)||placements[i].size<=0||
     placements[i].x!==q[0]||placements[i].y<q[1]||placements[i].y>q[3]||i>0&&(placements[i].y>=placements[i-1].y||q[3]>scopes[i-1][1])))return null;
-  const canBreak=atomBoundaries(target,spans),styleAt=i=>spans.some(s=>i>=s.start&&i<s.end),top=Math.min(...placements.map(p=>p.size),18);
-  // Match the existing native display floor and quarter-point progression;
-  // preserve the baseline, and use only its existing small inward inset.
-  for(let points=top;points>=8;points-=.25){
+  const canBreak=atomBoundaries(target,spans),styleAt=i=>spans.some(s=>i>=s.start&&i<s.end),top=Math.min(...placements.map(p=>p.size));
+  // Use requested source geometry, not a global font floor or ceiling.
+  // Preserve the existing quarter-point progression at normal scales; large
+  // fonts contract proportionally and fractional fits remain measurable.
+  // All trials use actual ordered glyph metrics and unchanged line fences.
+  const smaller=points=>points>.25?points-Math.max(.25,points*.01):points/2;
+  for(let points=top;points>0;points=smaller(points)){
    const cache=new Map(),glyphs=[];
    for(let i=0;i<target.length;i++){
     const c=target[i],bold=styleAt(i),key=String(bold)+c;
@@ -72,12 +75,12 @@ export function fitMixedNativeMember({target,spans,scopes,placements,measure}={}
 // character/width pair. Audit the actual reopened string and its *ordered*
 // per-occurrence advances, never a whitespace-normalized or merely contained
 // search item. 0.08pt matches the existing PDF.js numeric transform tolerance
-// and is far below one permitted glyph/space at the unchanged 8pt floor.
+// and is additionally bounded by the actual smallest allowed glyph scale.
 export const mixedCarrierReadbackTolerance=.08;
 export function mixedCarrierLineReceipt(line){
  try{
   const {localized,glyphs,placement,box}=line??{}, {x,y,size}=placement??{};
-  if(typeof localized!=='string'||!localized.length||!Array.isArray(glyphs)||glyphs.length!==localized.length||!rectangle(box)||![x,y,size].every(number)||size<8||size>18||y-size*.2<box[1]||y+size*.9>box[3]||x<box[0])return null;
+  if(typeof localized!=='string'||!localized.length||!Array.isArray(glyphs)||glyphs.length!==localized.length||!rectangle(box)||![x,y,size].every(number)||size<=0||y-size*.2<box[1]||y+size*.9>box[3]||x<box[0])return null;
   let units=0;
   for(const [i,g] of glyphs.entries()){
    if(g?.text!==localized[i]||typeof g.bold!=='boolean'||g.italic!==false||!Number.isSafeInteger(g.advance)||g.advance<110||g.advance>1800||!number(g.x)||Math.abs(g.x-(x+units*size/1000))>1e-6)return null;
@@ -89,7 +92,7 @@ export function mixedCarrierLineReceipt(line){
 }
 export function exactMixedCarrierReadback(item,line){
  try{
-  const expected=mixedCarrierLineReceipt(line),[text,tr,w,h]=item??[],{x,y,size}=line?.placement??{},e=mixedCarrierReadbackTolerance;
+  const expected=mixedCarrierLineReceipt(line),[text,tr,w,h]=item??[],{x,y,size}=line?.placement??{},e=Math.min(mixedCarrierReadbackTolerance,size*.0275);
   return !!expected&&text===line.localized&&Array.isArray(tr)&&tr.length===6&&tr.every(number)&&[w,h].every(number)&&w>0&&h>0&&
    [size,0,0,size,x,y].every((v,i)=>Math.abs(tr[i]-v)<=e)&&Math.abs(w-expected.width)<=e&&
    tr[4]>=line.box[0]-e&&tr[4]+w<=line.box[2]+e&&tr[5]-size*.2>=line.box[1]-e&&tr[5]+size*.9<=line.box[3]+e;
