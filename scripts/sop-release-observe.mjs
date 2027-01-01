@@ -24,6 +24,8 @@ export function validateLiveManifest(project,live){
  if(!config||!live||typeof live!=='object'||Array.isArray(live))return false;
  const keys=Object.keys(live).sort(),expected=['commit',...config.fields];
  if(project==='translator'&&Object.hasOwn(live,'shared_runtime_assets')){if(!validSharedRuntimeAssets(live.shared_runtime_assets))return false;expected.push('shared_runtime_assets');}
+ if(project==='translator'&&Object.hasOwn(live,'offline_html_sha256')){if(!validSharedRuntimeAssets(live.shared_runtime_assets)||!DIGEST.test(live.offline_html_sha256??''))return false;expected.push('offline_html_sha256');}
+ if(project==='translator'&&Object.hasOwn(live,'offline_delivery')){if(live.offline_delivery!=='assembled-v1'||!DIGEST.test(live.offline_html_sha256??'')||!Number.isSafeInteger(live.offline_html_bytes)||live.offline_html_bytes<1)return false;expected.push('offline_delivery','offline_html_bytes');}
  if(project==='translator'&&Object.hasOwn(live,'shared_frame_assets')){if(!validSharedFrameAssets(live.shared_frame_assets))return false;expected.push('shared_frame_assets');}
  if(project==='translator'&&Object.hasOwn(live,'illustrated_sop')){
   const m=live.illustrated_sop;
@@ -49,6 +51,6 @@ export async function observeReleaseScope({cwd,project,base,head,fetcher=fetch})
   // This is only eligibility observation. The subsequent package/publish stage must stream
   // and check exact official runtime artifact bytes and verify guide package+all actual device views.
   const scope=classifySopRelease({base,head,live:live.commit,baseTree:readGitTree(cwd,base),headTree:readGitTree(cwd,head),liveTree,liveRuntimeTree:digest,baseAncestor:ancestor(cwd,base,head),liveAncestor:ancestor(cwd,live.commit,head),sameProject:true,manifestAttested:true});
-  return scope.lane==='docs-candidate'?Object.freeze({...scope,runtimePin:Object.freeze(Object.fromEntries(['commit',...config.fields,...(live.shared_frame_assets?['shared_frame_assets']:[]),...(live.shared_runtime_assets?['shared_runtime_assets']:[])].map(k=>[k,live[k]])))}):scope;
+  return scope.lane==='docs-candidate'?Object.freeze({...scope,runtimePin:Object.freeze(Object.fromEntries(['commit',...config.fields,...(live.shared_frame_assets?['shared_frame_assets']:[]),...(live.shared_runtime_assets?['shared_runtime_assets']:[]),...(live.offline_html_sha256?['offline_html_sha256']:[]),...(live.offline_delivery?['offline_delivery','offline_html_bytes']:[])].map(k=>[k,live[k]])))}):scope;
  }catch{return hold('release-or-tree-unavailable');}
 }

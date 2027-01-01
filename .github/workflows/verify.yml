@@ -443,7 +443,16 @@ jobs:
       - name: Run cold hosted subpath and staged SOP fixture
         id: hosted
         if: matrix.lane == 'all' || matrix.lane == 'hosted'
-        run: set -o pipefail; (node test/simple-utility-browser.mjs desktop-chromium && node test/hosted-smoke.mjs) 2>&1 | tee hosted-desktop.log
+        run: |
+          set -o pipefail
+          {
+            node test/simple-utility-browser.mjs desktop-chromium &&
+            node test/hosted-smoke.mjs &&
+            node test/assembled-offline-download-browser.mjs &&
+            PAPERFLOW_STAGE_TEST_PORT=48768 node scripts/stage-pages.mjs dist/production-transport-browser &&
+            node test/production-runtime-browser.mjs dist/production-transport-browser --android-only &&
+            node test/production-runtime-browser.mjs dist/production-transport-browser --unknown
+          } 2>&1 | tee hosted-desktop.log
       - name: Actual automatic workflow, private-safe excerpt and complete portable backup
         id: automatic-default-desktop
         if: matrix.runner == 'ubuntu-24.04'
@@ -1675,7 +1684,7 @@ jobs:
           TMPDIR: ${{ runner.temp }}/iphone-cold-tmp
           PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/iphone-cold-webkit
         working-directory: iphone-cold
-        run: set -o pipefail; (node test/private-contextual-reviewed-packaged-browser.mjs webkit && node test/sop-contextual-session-packaged-browser.mjs webkit) 2>&1 | tee contextual-pack-mobile.log
+        run: set -o pipefail; (node test/private-contextual-reviewed-packaged-browser.mjs webkit && node test/sop-contextual-session-packaged-browser.mjs webkit && node test/assembled-offline-download-browser.mjs --ios-webkit) 2>&1 | tee contextual-pack-mobile.log
       - name: Require every check assigned to this mobile lane
         if: always()
         id: mobile_required
@@ -2428,8 +2437,8 @@ jobs:
               curl --fail --silent --show-error --max-time 30 "$base/sop-contextual-session-v1.mjs?v=$GITHUB_SHA" > "$RUNNER_TEMP/paperflow-contextual.mjs" &&
               test "$(sha256sum "$RUNNER_TEMP/paperflow-contextual.mjs" | cut -d' ' -f1)" = "$contextual" &&
               node scripts/stage-illustrated-sop.mjs --readback pages-output "$base" &&
-              node --input-type=module -e 'import {verifyLiveLaunchAssets} from "./scripts/pages-launch-icons.mjs"; await verifyLiveLaunchAssets(process.argv[1]);' "$base" &&
-              node --input-type=module -e 'import {readFile} from "node:fs/promises";import {verifyLiveSharedFrames} from "./scripts/shared-frame-assets.mjs";await verifyLiveSharedFrames(process.argv[1],JSON.parse(await readFile("pages-output/build.json","utf8")));' "$base"; then
+              node scripts/verify-live-shared-runtime.mjs pages-output --shared-only &&
+              node --input-type=module -e 'import {verifyLiveLaunchAssets} from "./scripts/pages-launch-icons.mjs"; await verifyLiveLaunchAssets(process.argv[1]);' "$base"; then
               printf 'GitHub Pages served the same HTML that passed all required browser checks.\n' >> "$GITHUB_STEP_SUMMARY"
               exit 0
             fi
@@ -2521,8 +2530,8 @@ jobs:
             sleep "$delay"
             if curl -fsS --max-time 30 "$base/guide-build.json?v=$GITHUB_SHA" | cmp -s - pages-output/guide-build.json &&
                node scripts/stage-illustrated-sop.mjs --readback pages-output "$base" &&
-              node --input-type=module -e 'import {verifyLiveLaunchAssets} from "./scripts/pages-launch-icons.mjs"; await verifyLiveLaunchAssets(process.argv[1]);' "$base" &&
-              node --input-type=module -e 'import {readFile} from "node:fs/promises";import {verifyLiveSharedFrames} from "./scripts/shared-frame-assets.mjs";await verifyLiveSharedFrames(process.argv[1],JSON.parse(await readFile("pages-output/build.json","utf8")));' "$base"; then
+              node scripts/verify-live-shared-runtime.mjs pages-output --shared-only &&
+              node --input-type=module -e 'import {verifyLiveLaunchAssets} from "./scripts/pages-launch-icons.mjs"; await verifyLiveLaunchAssets(process.argv[1]);' "$base"; then
               for file in index.html sop-pdf.html sop-full.html sop-contextual-session-v1.mjs; do
                 expected="$(sha256sum "pages-output/$file" | cut -d' ' -f1)"
                 actual="$(curl -fsS --max-time 180 "$base/$file?v=$GITHUB_SHA" | sha256sum | cut -d' ' -f1)"

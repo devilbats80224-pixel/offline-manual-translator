@@ -7,6 +7,8 @@ import {pathToFileURL} from 'node:url';
 import {splitSharedRuntime,writeSharedRuntime} from './shared-runtime-assets.mjs';
 import {splitSharedFrames,writeSharedFrames,sharedFrameRoot,checkPagesSize} from './shared-frame-assets.mjs';
 import {launchHtml,stripLaunchHtml,writeLaunchAssets} from './pages-launch-icons.mjs';
+import {buildSharedOfflineRecipe} from './offline-shared-recipe.mjs';
+import {hostedOfflineDownloadBootstrap} from './hosted-offline-download.mjs';
 
 function offlineSopBundle(html,mode,{verifiedHostPreview=false,sharedRoot=null}={}){
  let count=0, roots=0;
@@ -31,19 +33,23 @@ export async function stagePages(bundle,dest,commit,{assetRoot=sharedFrameRoot}=
  const original=await readFile(bundle);
  // Preserve the established local-only SOP validation before inspecting new root-only metadata.
  const split=splitSharedFrames(original,{assetRoot}),common=splitSharedRuntime(split.html,{assetRoot:assetRoot.replace(/core-frames\/$/u,'runtime/')}),runtime=common.html,sharedRoot=[split.assetRoot,common.assetRoot].filter(Boolean).join(' ')||null;
- const bridge=offlineSopBundle(runtime,'pdf',{sharedRoot}),root=launchHtml(runtime);
- if(stripLaunchHtml(root)!==runtime)throw Error('Root launch metadata changed tested runtime');
+ const assembled=split.assets&&common.assets?buildSharedOfflineRecipe(original,split,common):null;
+ const offline=common.assets?assembled?'<p><a id="paperflow-offline-download" href="#paperflow-offline-progress" download>下載完整離線單檔</a> <span id="paperflow-offline-progress" role="status"></span></p><script type="application/json" id="paperflow-offline-recipe">'+JSON.stringify(assembled)+'</script><script>'+hostedOfflineDownloadBootstrap()+'</script>':'<p><a href="offline.html" download>下載完整離線單檔</a></p>':'';
+ const rootRuntime=offline?runtime.replace('</main>',offline+'</main>'):runtime;
+ if(offline&&rootRuntime===runtime)throw Error('Exact offline download placement unavailable');
+ const bridge=offlineSopBundle(runtime,'pdf',{sharedRoot}),root=launchHtml(rootRuntime);
+ if(stripLaunchHtml(root)!==rootRuntime)throw Error('Root launch metadata changed tested runtime');
  const full=offlineSopBundle(runtime,'full',{verifiedHostPreview:true,sharedRoot});
  // GitHub Pages has a real 1 GB site limit; count the actual staged product bytes once.
- const size=Buffer.byteLength(root)+Buffer.byteLength(bridge)+Buffer.byteLength(full)+sessionBytes.length+Object.values(split.assets??{}).reduce((n,v)=>n+v.bytes,0)+Object.values(common.assets??{}).reduce((n,v)=>n+v.bytes,0);
+ const size=Buffer.byteLength(root)+Buffer.byteLength(bridge)+Buffer.byteLength(full)+sessionBytes.length+(common.assets&&!assembled?original.length:0)+Object.values(split.assets??{}).reduce((n,v)=>n+v.bytes,0)+Object.values(common.assets??{}).reduce((n,v)=>n+v.bytes,0);
  if(size>1_000_000_000)throw Error('Actual shared Pages runtime exceeds GitHub Pages 1 GB limit: '+size);
- await writeFile(index,root,{flag:'wx'});await writeLaunchAssets(dest);await writeSharedFrames(dest,split);await writeSharedRuntime(dest,common);
+ await writeFile(index,root,{flag:'wx'});await writeLaunchAssets(dest);await writeSharedFrames(dest,split);await writeSharedRuntime(dest,common);if(common.assets&&!assembled)await copyFile(bundle,join(dest,'offline.html'));
  const hash=createHash('sha256');
  for await(const chunk of createReadStream(index))hash.update(chunk);
  await writeFile(join(dest,'sop-pdf.html'),bridge,{flag:'wx'});
  await writeFile(join(dest,'sop-full.html'),full,{flag:'wx'});
  await writeFile(join(dest,'sop-contextual-session-v1.mjs'),sessionBytes,{flag:'wx'});
- await writeFile(join(dest,'build.json'),JSON.stringify({commit,index_sha256:hash.digest('hex'),sop_pdf_sha256:createHash('sha256').update(bridge).digest('hex'),sop_full_sha256:createHash('sha256').update(full).digest('hex'),sop_contextual_session_sha256:createHash('sha256').update(sessionBytes).digest('hex'),...(split.assets?{shared_frame_assets:split.assets}:{}),...(common.assets?{shared_runtime_assets:common.assets}:{})})+'\n',{flag:'wx'});
+ await writeFile(join(dest,'build.json'),JSON.stringify({commit,index_sha256:hash.digest('hex'),sop_pdf_sha256:createHash('sha256').update(bridge).digest('hex'),sop_full_sha256:createHash('sha256').update(full).digest('hex'),sop_contextual_session_sha256:createHash('sha256').update(sessionBytes).digest('hex'),...(split.assets?{shared_frame_assets:split.assets}:{}),...(common.assets?{shared_runtime_assets:common.assets,offline_html_sha256:createHash('sha256').update(original).digest('hex')}:{}),...(assembled?{offline_delivery:'assembled-v1',offline_html_bytes:assembled.bytes}:{})})+'\n',{flag:'wx'});
  await checkPagesSize(dest);
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(resolve(process.argv[1])).href){

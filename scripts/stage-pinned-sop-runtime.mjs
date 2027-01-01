@@ -13,7 +13,8 @@ import {launchFiles,launchHead,assertLaunchBytes} from './pages-launch-icons.mjs
 const ROOT='https://devilbats80224-pixel.github.io/offline-manual-translator/';
 const ASSETS=Object.freeze({ 'index.html':'index_sha256','sop-pdf.html':'sop_pdf_sha256','sop-full.html':'sop_full_sha256','sop-contextual-session-v1.mjs':'sop_contextual_session_sha256'});
 const keyset=['commit',...Object.values(ASSETS)];
-const runtimeOnly=m=>Object.fromEntries([...keyset,...(m.shared_frame_assets?['shared_frame_assets']:[]),...(m.shared_runtime_assets?['shared_runtime_assets']:[])].map(k=>[k,m[k]]));
+const runtimeKeys=m=>[...keyset,...(Object.hasOwn(m,'shared_frame_assets')?['shared_frame_assets']:[]),...(Object.hasOwn(m,'shared_runtime_assets')?['shared_runtime_assets']:[]),...(Object.hasOwn(m,'offline_html_sha256')?['offline_html_sha256']:[]),...(Object.hasOwn(m,'offline_delivery')?['offline_delivery','offline_html_bytes']:[])];
+const runtimeOnly=m=>Object.fromEntries(runtimeKeys(m).map(k=>[k,m[k]]));
 async function get(fetcher,name){
  const url=ROOT+name,r=await fetcher(url,{redirect:'error',cache:'no-store',signal:AbortSignal.timeout(180000)});
  if(!r.ok||r.redirected||r.url!==url||!r.body)throw Error('Official runtime read failed: '+name);
@@ -30,18 +31,18 @@ export const stagePinnedTranslatorRuntime=options=>stagePinned(options,false);
 export const stagePinnedTranslatorGuideRoot=options=>stagePinned(options,true);
 async function stagePinned({dest,expectedRuntime,fetcher=fetch},rootOnly){
  // Snapshot exact data properties before any awaited fetch; a mutable caller cannot switch pins mid-stage.
- if(!expectedRuntime||typeof expectedRuntime!=='object'||Array.isArray(expectedRuntime)||Object.keys(expectedRuntime).length!==(keyset.length+Number(Object.hasOwn(expectedRuntime,'shared_frame_assets'))+Number(Object.hasOwn(expectedRuntime,'shared_runtime_assets'))))throw Error('Exact observed runtime required');
- const data=keyset.map(k=>Object.getOwnPropertyDescriptor(expectedRuntime,k));
- if(data.some(d=>!d||!Object.hasOwn(d,'value')||typeof d.value!=='string'))throw Error('Exact observed runtime required');
- const descriptor=Object.getOwnPropertyDescriptor(expectedRuntime,'shared_frame_assets'),runtimeDesc=Object.getOwnPropertyDescriptor(expectedRuntime,'shared_runtime_assets');
- if(descriptor&&(!Object.hasOwn(descriptor,'value')||!validSharedFrameAssets(descriptor.value)))throw Error('Exact observed shared frame identity required');
- if(runtimeDesc&&(!Object.hasOwn(runtimeDesc,'value')||!validSharedRuntimeAssets(runtimeDesc.value)))throw Error('Exact observed shared runtime identity required');
- const pin=Object.freeze({...Object.fromEntries(keyset.map((k,i)=>[k,data[i].value])),...(descriptor?{shared_frame_assets:structuredClone(descriptor.value)}:{}),...(runtimeDesc?{shared_runtime_assets:structuredClone(runtimeDesc.value)}:{})});
+ if(!expectedRuntime||typeof expectedRuntime!=='object'||Array.isArray(expectedRuntime)||Object.keys(expectedRuntime).length!==runtimeKeys(expectedRuntime).length)throw Error('Exact observed runtime required');
+ const keys=runtimeKeys(expectedRuntime),data=keys.map(k=>Object.getOwnPropertyDescriptor(expectedRuntime,k));
+ if(data.some(d=>!d||!Object.hasOwn(d,'value')))throw Error('Exact observed runtime required');
+ const raw=Object.fromEntries(keys.map((k,i)=>[k,data[i].value]));
+ if(!validateLiveManifest('translator',raw))throw Error('Exact observed runtime required');
+ const pin=Object.freeze(structuredClone(raw));
  if(!validateLiveManifest('translator',pin))throw Error('Exact observed runtime required');
  const matches=m=>JSON.stringify(pin)===JSON.stringify(runtimeOnly(m));
  if(!matches(await current(fetcher)))throw Error('Official runtime changed before stage');
  await mkdir(dest); // no overwrite/merge into an existing directory
  const selected=Object.entries(ASSETS).filter(([name])=>!rootOnly||name==='index.html');
+ if(!rootOnly&&pin.offline_html_sha256&&!pin.offline_delivery)selected.push(['offline.html','offline_html_sha256']);
  for(const [name,key] of selected){
   const r=await get(fetcher,name),h=createHash('sha256');let n=0;
   const meter=new Transform({transform(chunk,_enc,done){n+=chunk.length;h.update(chunk);done(null,chunk);}});

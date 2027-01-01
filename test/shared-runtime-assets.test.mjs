@@ -36,3 +36,60 @@ test('actual pinned legacy converter is a single lazy same-site binary; malforme
  assert.throws(()=>splitSharedRuntime(candidate.replace(tag,tag+tag)),/Invalid native asset groups/u);
  assert.throws(()=>splitSharedRuntime(candidate.replace(tag,tag.replace(p.sha256,'0'.repeat(64)))),/Invalid exact legacy Office asset/u);
 });
+
+test('staged website has one exact shared store and explicit standalone download; docs staging and live readback pin all bytes',async()=>{
+ const {mkdtemp,writeFile,readFile,rm}=await import('node:fs/promises'),{tmpdir}=await import('node:os'),{join}=await import('node:path');
+ const {stagePages}=await import('../scripts/stage-pages.mjs');
+ const {stagePinnedTranslatorRuntime}=await import('../scripts/stage-pinned-sop-runtime.mjs');
+ const {verifyLiveSharedRuntime}=await import('../scripts/verify-live-shared-runtime.mjs');
+ const dir=await mkdtemp(join(tmpdir(),'shared-production-runtime-'));
+ try{
+  const original=html.replace('<template id=', '<main>fixture</main><template id='),bundle=join(dir,'bundle.html'),site=join(dir,'site');
+  await writeFile(bundle,original);await writeFile(join(dir,'sop-contextual-session-v1.mjs'),'export const proof=1;');
+  await stagePages(bundle,site,'1'.repeat(40));
+  const m=JSON.parse(await readFile(join(site,'build.json'),'utf8'));
+  assert.equal(m.offline_html_sha256,H(original));assert.equal(await readFile(join(site,'offline.html'),'utf8'),original);
+  for(const n of ['index.html','sop-pdf.html','sop-full.html']){
+   const page=await readFile(join(site,n),'utf8');assert.equal([...page.matchAll(/assets\/runtime\/[a-f0-9]{64}\.js/g)].length,2);
+   assert.doesNotMatch(page,/data-translation-assets-ready/u);assert.ok(!page.includes(p.toString('base64')));
+   if(n==='index.html')assert.match(page,/href="offline.html" download/u);
+   else assert.match(page,/connect-src blob: data: https:\/\/devilbats80224-pixel\.github\.io\/offline-manual-translator\/assets\/runtime\//u);
+  }
+  const fixture=async url=>{const name=new URL(url).pathname.split('/offline-manual-translator/')[1];const response=new Response(await readFile(join(site,name)));Object.defineProperty(response,'url',{value:url});return response;};
+  await verifyLiveSharedRuntime(site,fixture);
+  const copied=join(dir,'copy');await stagePinnedTranslatorRuntime({dest:copied,expectedRuntime:m,fetcher:fixture});
+  assert.deepEqual(await readFile(join(copied,'offline.html')),await readFile(bundle));
+  for(const name of Object.keys(m.shared_runtime_assets))assert.deepEqual(await readFile(join(copied,'assets/runtime',name)),await readFile(join(site,'assets/runtime',name)));
+ }finally{await rm(dir,{recursive:true,force:true});}
+});
+
+test('assembled offline recipe reconstructs byte-for-byte from the one shared store; direct main remains supported',async()=>{
+ const {mkdtemp,writeFile,readFile,rm,stat}=await import('node:fs/promises'),{join}=await import('node:path');
+ const {stagePages}=await import('../scripts/stage-pages.mjs'),{stagePinnedTranslatorRuntime}=await import('../scripts/stage-pinned-sop-runtime.mjs'),{offlineDownloadParts}=await import('../scripts/hosted-offline-download.mjs'),{verifyLiveSharedRuntime}=await import('../scripts/verify-live-shared-runtime.mjs');
+ const dir=await mkdtemp(join(process.cwd(),'.assembled-offline-'));
+ try{
+  const frame=gzipSync('actual frame payload'.repeat(900)),edition='b'.repeat(64),tag='<script type="application/octet-stream" data-core-frame-edition="'+edition+'">'+frame.toString('base64')+'</script>\n';
+  const original=html.replace('<template id=', '<main>繁體中文😀</main><template id=').replace('</html>',tag+'</html>'),bundle=join(dir,'bundle.html'),site=join(dir,'site');
+  await writeFile(bundle,original);await writeFile(join(dir,'sop-contextual-session-v1.mjs'),'export const proof=1;');
+  await stagePages(bundle,site,'1'.repeat(40));
+  const m=JSON.parse(await readFile(join(site,'build.json'),'utf8')),index=await readFile(join(site,'index.html'),'utf8');
+  assert.equal(m.offline_html_sha256,H(original));assert.equal(m.offline_delivery,'assembled-v1');assert.equal(m.offline_html_bytes,Buffer.byteLength(original));
+  await assert.rejects(stat(join(site,'offline.html')),/ENOENT/);
+  assert.match(index,/id="paperflow-offline-download"/u);
+  assert.ok(!index.includes(frame.toString('base64')));
+  const recipe=JSON.parse(index.match(/<script type="application\/json" id="paperflow-offline-recipe">([^<]+)<\/script>/u)[1]);
+  const sourceURL='https://devilbats80224-pixel.github.io',fixture=async url=>{const name=new URL(url).pathname.split('/offline-manual-translator/')[1];const response=new Response(await readFile(join(site,name)));Object.defineProperty(response,'url',{value:url});return response;};
+  const env={location:{origin:sourceURL},crypto:globalThis.crypto,fetch:fixture,Response,Blob,DecompressionStream,btoa},out=[];
+  await offlineDownloadParts(recipe,env,()=>{},bytes=>out.push(bytes));
+  assert.deepEqual(Buffer.concat(out),Buffer.from(original));assert.equal(recipe.sha256,m.offline_html_sha256);
+  const corrupted={...env,fetch:async url=>{const response=await fixture(url),bytes=new Uint8Array(await response.arrayBuffer());bytes[0]^=1;const changed=new Response(bytes);Object.defineProperty(changed,'url',{value:url});return changed;}},none=[];
+  await assert.rejects(offlineDownloadParts(recipe,corrupted,()=>{},b=>none.push(b)),/指紋不符/u);assert.deepEqual(none,[]);
+  const calls=[];await verifyLiveSharedRuntime(site,async url=>{calls.push(url);return fixture(url);},{primaryAlreadyAssigned:true});
+  assert.equal(calls.length,new Set(calls).size);assert.equal(calls.filter(u=>u.includes('/assets/core-frames/')).length,Object.keys(m.shared_frame_assets).length);assert.equal(calls.filter(u=>u.includes('/assets/runtime/')).length,Object.keys(m.shared_runtime_assets).length);assert.ok(!calls.some(u=>u.endsWith('/index.html')));
+  const copy=join(dir,'copy');await stagePinnedTranslatorRuntime({dest:copy,expectedRuntime:m,fetcher:fixture});
+  assert.deepEqual(await readFile(join(copy,'build.json')),await readFile(join(site,'build.json')));
+  await assert.rejects(stat(join(copy,'offline.html')),/ENOENT/);
+  for(const name of Object.keys(m.shared_runtime_assets))assert.deepEqual(await readFile(join(copy,'assets/runtime',name)),await readFile(join(site,'assets/runtime',name)));
+  for(const name of Object.keys(m.shared_frame_assets))assert.deepEqual(await readFile(join(copy,'assets/core-frames',name)),await readFile(join(site,'assets/core-frames',name)));
+ }finally{await rm(dir,{recursive:true,force:true});}
+});
