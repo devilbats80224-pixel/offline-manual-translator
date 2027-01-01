@@ -187,3 +187,22 @@ test('sampled authored UI row gradient uses two exact independent matching strip
  assert.equal(sampledReviewedUIRowBackdrop({...args,raw:Uint8Array.of(1,2,3,255)}),null);
  const glyph=Uint8Array.from([0,0,0,255,0,0,0,0,0,0,0,0,0,0,0,0]);assert.ok(composeReviewedUICell(display,glyph,back));
 });
+
+test('actual Arizona current source proof excludes only the one exact all-zero-alpha foreign occurrence, not an opaque/translucent or unknown paint',async()=>{
+ const s=sources.entries.find(r=>r.id==='kla-arizona-p15'&&r.page===8),p=packs.find(p=>p.rawSHA===s.edition),raster=s.objects.map(o=>o.box.slice()),named=s.objects.map(o=>({operatorIndex:o.operatorIndex,width:o.width,height:o.height,anchor:o.box.slice()})),doc={fileDigest:p.rawSHA,sections:p.nativeSkeleton,graphicInventoryAt:()=>s.inventory,rasterAt:()=>raster,namedRasterOwnersAt:()=>named};
+ const reading=fresh.readFreshReviewedGraphicSource({doc,page:8,bytes:p.rawBytes,current:()=>true,overridden:()=>false}),proof=fresh.readFreshReviewedUISourceCells(reading.section,{doc,page:8}),{verifiedInvisibleUIDisplayRasters,reviewedUISourceCellRect}=await import('../src/ordinary-reviewed-ui-source-visual.mjs');
+ assert.equal(proof.owners[0].cells.length,12);assert.equal(proof.invisibleOwners.length,1);
+ const pin=proof.invisibleOwners[0],outer=raster[1],data=new Uint8Array(pin.width*pin.height*4),image={width:pin.width,height:pin.height,ref:pin.ref,data},overlap=(a,b)=>a[0]<b[2]&&b[0]<a[2]&&a[1]<b[3]&&b[1]<a[3];
+ const args={owners:proof.invisibleOwners,placements:named,rasters:raster,readImage:async()=>image,current:proof.current};
+ const foreign=excluded=>proof.owners[0].cells.filter(c=>raster.filter(r=>r!==raster[0]&&!excluded.has(r)).some(r=>overlap(reviewedUISourceCellRect(proof.owners[0],c),r))).length;
+ assert.equal(foreign(new Set()),12,'old unconditional foreign rectangle blocks all actual source cells');
+ const excluded=await verifiedInvisibleUIDisplayRasters(args);assert.deepEqual([...excluded],[outer]);assert.equal(foreign(excluded),0);
+ // A single visible alpha sample, foreign ref, duplicate or wrong source
+ // plane, RGB-only data and absent source role all retain the obstacle.
+ data[3]=1;assert.equal(foreign(await verifiedInvisibleUIDisplayRasters(args)),12);data[3]=0;data[0]=37;assert.equal(foreign(await verifiedInvisibleUIDisplayRasters(args)),0,'transparent RGB has no visible paint');
+ for(const bad of [{...args,readImage:async()=>({...image,ref:'foreign'})},{...args,readImage:async()=>({...image,data:new Uint8Array(pin.width*pin.height*3)})},{...args,owners:[{...pin,alphaPlaneSHA:'a'.repeat(64)}]},{...args,placements:[...named,named[1]]},{...args,rasters:[...raster,outer.slice()]},{...args,owners:[]},{...args,current:()=>false}]){
+  assert.equal(foreign(await verifiedInvisibleUIDisplayRasters(bad)),12);
+ }
+ // A stale actual source token cannot be revived by restoring a rectangle.
+ named[1].operatorIndex++;assert.equal(proof.current(),false);named[1].operatorIndex--;assert.equal(proof.current(),false);assert.equal(foreign(await verifiedInvisibleUIDisplayRasters(args)),12);
+});

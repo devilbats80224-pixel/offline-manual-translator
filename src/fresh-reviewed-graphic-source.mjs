@@ -20,6 +20,7 @@ import packs from './public-draft-result-pack.json' with {type:'json'};
 import {readRetainedOxsCombinedPage} from './retained-oxs-combined-archive.mjs';
 import {readRetainedSearchablePage} from './retained-searchable-archive.mjs';
 import {hasReviewedVectorWordmark} from './reviewed-vector-wordmark-caption.mjs';
+import {reviewedInvisibleSourceRaster} from './reviewed-adjacent-graphic-label.mjs';
 import {readReviewedVisiblePhotoGraphicSource} from './reviewed-visible-photo-caption.mjs';
 import {readRecoveredReviewedPreviewPage} from './recovered-reviewed-preview.mjs';
 import {projectRequiredTerminology} from './required-chamber-terminology.mjs';
@@ -241,7 +242,11 @@ export function readFreshReviewedGraphicSource({doc,page,bytes,current,overridde
     operatorIndex:o.operatorIndex,ref:String(o.xref)+'R',width:o.width,height:o.height,anchor:Object.freeze(o.box.slice()),rgbaSHA:o.rgbaSHA,originalRGBSHA:o.originalRGBSHA,
     cells:Object.freeze(record.graphics.flatMap((r,ordinal)=>r.ownerXref===o.xref&&r.ownerRGBA===o.rgbaSHA?[Object.freeze({ordinal,source:r.source,target:r.target,assetBox:Object.freeze(r.sourceAssetBox.slice()),assetCropSHA:r.sourceAssetCropSHA})]:[]))
    }));
-   sourceNotes.set(section,{doc,page,edition,revisionPin,groups:Object.freeze([]),uiOwners:Object.freeze(uiOwners),rows:Object.freeze(rows),reviewedCount:owners.length,live});
+   const invisibleOwners=owners.filter(o=>reviewedInvisibleSourceRaster(e,o)).map(o=>{
+    const pin=e.sourceReviewEvidence.invisibleSourceRasterOwners.find(r=>r.operatorIndex===o.operatorIndex);
+    return Object.freeze({operatorIndex:o.operatorIndex,ref:String(o.xref)+'R',width:o.width,height:o.height,anchor:Object.freeze(o.box.slice()),rgbaSHA:o.rgbaSHA,rawAssetSHA:o.rawAssetSHA,alphaPlaneSHA:pin.alphaPlaneSHA});
+   });
+   sourceNotes.set(section,{doc,page,edition,revisionPin,groups:Object.freeze([]),uiOwners:Object.freeze(uiOwners),invisibleOwners:Object.freeze(invisibleOwners),rows:Object.freeze(rows),reviewedCount:owners.length,live});
    return Object.freeze({section,current:live,sourceOnly:true,paintAuthority:false,saveAuthority:false,automaticStore:false});
   }
   // Independently inspected original visible rows. The source evidence
@@ -290,7 +295,7 @@ export function readFreshReviewedGraphicNotes(section,{doc,page}={}){
 export function reviewedUISourceDecoderOptions(edition){return sourceEntries.some(e=>e.edition===edition&&sha(e.sourceReviewEvidence?.currentUILocalizationSHA))?{isOffscreenCanvasSupported:false,isImageDecoderSupported:false}:{};}
 export function hasFreshReviewedUISourcePage(edition,page){return sourceEntries.some(e=>e.edition===edition&&e.page===page&&sha(e.sourceReviewEvidence?.currentUILocalizationSHA));}
 export function readFreshReviewedUISourceCells(section,{doc,page}={}){
- try{const r=sourceNotes.get(section);return r?.uiOwners?.length&&r.doc===doc&&r.page===page&&r.live()?Object.freeze({edition:r.edition,owners:r.uiOwners,current:r.live,sourceOnly:true,paintAuthority:false,saveAuthority:false}):null;}catch{return null;}
+ try{const r=sourceNotes.get(section);return r?.uiOwners?.length&&r.doc===doc&&r.page===page&&r.live()?Object.freeze({edition:r.edition,owners:r.uiOwners,invisibleOwners:r.invisibleOwners,current:r.live,sourceOnly:true,paintAuthority:false,saveAuthority:false}):null;}catch{return null;}
 }
 
 export function readFreshReviewedGraphicSourceCoverage(section,{doc,page,revision}={}){

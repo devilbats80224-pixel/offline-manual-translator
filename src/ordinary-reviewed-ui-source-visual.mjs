@@ -131,6 +131,36 @@ export function composeReviewedUICell(prior,mask,backdrop){
 export function currentReviewedUIDisplayOwners(list,OPS){
  try{return {placements:namedUprightRasterPlacements(list,OPS),rasters:rasterBounds(list,OPS)};}catch{return null;}
 }
+// A zero-alpha original paint occurrence has no visible owner. Its
+// independently reviewed source role alone does not retire a foreign raster:
+// the actual named display resource must carry exactly the same complete
+// zero-alpha plane. Hidden RGB can legitimately be premultiplied by a
+// transfer/bitmap decoder; transparent RGB is not visible paint.
+export async function verifiedInvisibleUIDisplayRasters({owners,placements,rasters,readImage,createCanvas,current}={}){
+ const result=new Set();
+ if(!Array.isArray(owners)||!Array.isArray(placements)||!Array.isArray(rasters)||typeof readImage!=='function'||typeof current!=='function')return result;
+ for(const o of owners){
+  let scratch;
+  try{
+   if(!current()||!imageSize(o.width,o.height)||!/^[a-f0-9]{64}$/u.test(o.alphaPlaneSHA??''))continue;
+   const candidates=placements.filter(p=>p.operatorIndex===o.operatorIndex&&p.width===o.width&&p.height===o.height&&near(p.anchor,o.anchor)),matching=rasters.filter(r=>near(r,o.anchor));
+   if(candidates.length!==1||matching.length!==1||placements.filter(p=>near(p.anchor,o.anchor)).length!==1)continue;
+   const image=await readImage(candidates[0]);if(!current()||image?.width!==o.width||image?.height!==o.height||String(image.ref)!==o.ref)continue;
+   const n=o.width*o.height;let data=image.data;
+   if(data?.length!==n*4&&image.bitmap){
+    const bm=image.bitmap;if((bm.displayWidth??bm.width)!==o.width||(bm.displayHeight??bm.height)!==o.height)continue;
+    scratch=createCanvas(o.width,o.height);const ctx=scratch.getContext('2d',{willReadFrequently:true});ctx.drawImage(bm,0,0);data=ctx.getImageData(0,0,o.width,o.height).data;
+   }
+   // No RGB-only decoding or uncertain alpha assumption.
+   if(!(data instanceof Uint8Array||data instanceof Uint8ClampedArray)||data.length!==n*4)continue;
+   const alpha=new Uint8Array(n);let invisible=true;
+   for(let i=0;i<n;i++){alpha[i]=data[i*4+3];if(alpha[i]!==0){invisible=false;break;}}
+   if(!invisible||await hash(alpha)!==o.alphaPlaneSHA||!current())continue;
+   result.add(matching[0]);
+  }catch{/* Keep an unproved occurrence foreign. */}finally{if(scratch)scratch.width=scratch.height=0;}
+ }
+ return result;
+}
 export async function prepareOrdinaryReviewedUIVisual({doc,page,reading,placements,rasters,readImage,viewport,before,host,protectedPixels=[],createCanvas,current,onHold,onStage}={}){
  const result=[],observed=new Set(),stage=reason=>{if(!observed.has(reason)){observed.add(reason);try{onStage?.('reviewed-ui-'+reason);}catch{}}},held=(cell,reason)=>{stage(reason);try{onHold?.(cell.ordinal,reason);}catch{}};
  try{
@@ -142,6 +172,8 @@ export async function prepareOrdinaryReviewedUIVisual({doc,page,reading,placemen
   stage('entered');
   const W=before.width,H=before.height,original=before.getContext('2d',{willReadFrequently:true}),occupied=protectedPixels.slice(),font='"Noto Sans CJK TC","PingFang TC","Microsoft JhengHei",sans-serif';
   const project=q=>{const a=viewport.convertToViewportPoint(q[0],q[3]),b=viewport.convertToViewportPoint(q[2],q[1]);return [Math.floor(a[0]),Math.floor(a[1]),Math.ceil(b[0]),Math.ceil(b[1])];};
+  const invisible=await verifiedInvisibleUIDisplayRasters({owners:proof.invisibleOwners,placements,rasters,readImage,createCanvas,current:live});
+  if(!live())return null;
   for(const owner of proof.owners){
    if(!live())return null;
    const candidates=placements.filter(p=>p.operatorIndex===owner.operatorIndex&&p.width===owner.width&&p.height===owner.height&&near(p.anchor,owner.anchor)),matching=rasters.filter(r=>near(r,owner.anchor));
@@ -151,7 +183,7 @@ export async function prepareOrdinaryReviewedUIVisual({doc,page,reading,placemen
    if(String(image.ref)!==owner.ref){stage('resource-ref-held');continue;}
    const asset=await verifyReviewedUISourceAsset(owner,image,createCanvas,stage);if(!asset){stage('resource-decode-held');continue;}if(!live()){stage('current-held');continue;}
    stage('owner-current');
-   const foreign=rasters.filter(r=>r!==matching[0]).map(project);
+   const foreign=rasters.filter(r=>r!==matching[0]&&!invisible.has(r)).map(project);
    const grouped=new Set(),claimed=new Set();
    if(reviewedLegends.schema==='reviewed-source-ui-legend-reflow-v1'&&reviewedLegends.sourceOnly===true&&reviewedLegends.paintAuthority===false&&reviewedLegends.saveAuthority===false){
     for(const pin of reviewedLegends.groups.filter(v=>v.edition===proof.edition&&v.page===page&&v.operatorIndex===owner.operatorIndex&&v.ownerRGBA===owner.rgbaSHA)){
