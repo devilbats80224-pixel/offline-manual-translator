@@ -1670,6 +1670,17 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
         if(typeof nativeReplacementProducer==='function'&&documentBuffer.byteLength<=8*1024*1024){
           const scoped=captureScopedSaveSourceIntent(this,live);
           if(check(scoped)&&add(scoped.section,'scoped-save',scoped,scoped.rows))return strict();
+          // The already eligible normal preview owner belongs to the same
+          // source-only Save routing audit. Its independent native worker
+          // result is still required; explicit Save drains/reuses the
+          // incumbent continuation rather than starting a second operation.
+          const normal=pickNormalNativeCandidate(sections,null);
+          const normalSection=normal&&sections[normal.pageNumber-1];
+          if(normalSection&&selected.includes(normalSection)&&nativeOnce?.admission===JSON.stringify(normal)&&nativeOnce.current()){
+            const scope=captureNormalNativePreviewScope(sections,normal.pageNumber);
+            const unit=normalSection.units.find(u=>u.orig===normal.source&&u.tr===normal.localized);
+            if(unit&&check(scope)&&add(normalSection,'normal-native',scope,unitRows(normalSection,[unit])))return strict();
+          }
         }
         for(const section of selected){
           const compact=prepareFo17CompactMarkerPlan({edition,section,read:readPublicPrimaryBodyReading});

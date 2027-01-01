@@ -8,13 +8,16 @@ import {fo17CompactEdition,prepareFo17CompactMarkerPlan} from '../src/public-fo1
 import {preparePublicTrailingUrlHostIntent,hasPublicTrailingUrlPage,publicTrailingUrlRows} from '../src/public-trailing-url-host-intent.mjs';
 import {fo13HostReading,fo13Page4HostReading} from '../src/public-fo13-native-binding.mjs';
 import {projectRetainedDraftAlignment} from '../src/retained-reading-alignment.mjs';
+import {pickNormalNativeCandidate,captureNormalNativePreviewScope} from '../src/pdf-native-layout-plan.mjs';
+import {nativeWorkerFixturePlan} from './native-worker-browser-fixture.mjs';
+import {currentOrdinarySaveRoute} from '../src/mixed-visual-draft-route.mjs';
 import {prepareDualBomMarkerPlan} from '../src/public-dual-bom-descriptor.mjs';
 const source=await readFile(new URL('../src/layout.mjs',import.meta.url),'utf8');
 const method=source.match(/    async hasCurrentStrictNativeSaveRoute[\s\S]*?\n    },\n    async readCurrentNativeOutputText/)?.[0]?.split('\n    async readCurrentNativeOutputText')[0]?.trim().replace(/^async /,'async function ').replace(/,$/,'');
 function harness({edition=fo17CompactEdition,section,allSections,read,overrides={}}={}){
  const sections=allSections??[section??{p:1,view:{rotation:0},units:[]}],result={sections,fileDigest:edition};
  const none=()=>null;
- const bindings={result,sections,inventoryEdition:edition,lazySkeleton:false,hydratedNativePages:new Set(),prepareFo17CompactMarkerPlan,prepareDualBomMarkerPlan,readPublicPrimaryBodyReading:read??none,fo13HostReading:none,fo13Page4HostReading:none,fo13Revisions:new WeakMap(),imageGeometry:new Map(),bindReviewedKlaBoldRow:none,klaBoldRevisions:new WeakMap(),bindPairedReservationNativeIntent:none,contextualStyleRevisions:new WeakMap(),readReviewedContextualNative:none,hitsRaster:()=>false,verifiedNativeHeading:none,documentBuffer:{byteLength:1},telCompositeBytes:2,prepareTelCompositeHostPlan:none,nativePageReviewFor:none,reviewedReplacement:null,reviewedSingletonPages:{hasCurrentSelection:()=>false,currentSourceSelection:()=>null},reviewedDamagedHosts:{capture:none},atomicPrimaryHostIntent:none,legacyPrimarySingleIntent:none,legacyPrimaryMultiIntent:none,nativeReplacementProducer:none,captureScopedSaveSourceIntent:none,disjointFitHostIntent:async()=>null,hasPublicTrailingUrlPage:()=>false,preparePublicTrailingUrlHostIntent:async()=>null,...overrides};
+ const bindings={result,sections,inventoryEdition:edition,lazySkeleton:false,hydratedNativePages:new Set(),prepareFo17CompactMarkerPlan,prepareDualBomMarkerPlan,readPublicPrimaryBodyReading:read??none,fo13HostReading:none,fo13Page4HostReading:none,fo13Revisions:new WeakMap(),imageGeometry:new Map(),bindReviewedKlaBoldRow:none,klaBoldRevisions:new WeakMap(),bindPairedReservationNativeIntent:none,contextualStyleRevisions:new WeakMap(),readReviewedContextualNative:none,hitsRaster:()=>false,verifiedNativeHeading:none,documentBuffer:{byteLength:1},telCompositeBytes:2,prepareTelCompositeHostPlan:none,nativePageReviewFor:none,reviewedReplacement:null,reviewedSingletonPages:{hasCurrentSelection:()=>false,currentSourceSelection:()=>null},reviewedDamagedHosts:{capture:none},atomicPrimaryHostIntent:none,legacyPrimarySingleIntent:none,legacyPrimaryMultiIntent:none,nativeReplacementProducer:none,captureScopedSaveSourceIntent:none,pickNormalNativeCandidate,captureNormalNativePreviewScope,nativeOnce:null,disjointFitHostIntent:async()=>null,hasPublicTrailingUrlPage:()=>false,preparePublicTrailingUrlHostIntent:async()=>null,...overrides};
  assert.ok(method,'ordinary Save must consult the actual existing private native source route');
  result.hasCurrentStrictNativeSaveRoute=new Function(...Object.keys(bindings),'return ('+method+')')(...Object.values(bindings));
  return result;
@@ -118,4 +121,26 @@ test('exact existing scoped Save source plan admits its own page and exact curre
  const a=await make().hasCurrentStrictNativeSaveRoute({...operation,audit:true});
  assert.deepEqual(a.pages[0].nativeOnlySourceRows,[{kind:'scoped-save',ordinals:[0]}]);assert.equal(a.pages[1].hasStrictIntent,false);assert.equal(workerCalls,0);
  sourceCurrent=false;assert.deepEqual((await make().hasCurrentStrictNativeSaveRoute({...operation,audit:true})).pages[0].intents,[]);
+});
+
+
+test('current ordinary Save keeps the unique normal native source review eligible instead of prematurely exporting the mounted visual fallback',async()=>{
+ const {plan}=nativeWorkerFixturePlan(),unit={orig:plan.source,tr:plan.localized,text:plan.source,boxes:plan.unit.boxes.map(x=>({...x}))},literal={orig:'607 nm',tr:null,text:'607 nm',boxes:[{text:'607 nm',x:60,y:595,w:43.2,h:12}]};
+ const section={p:1,view:{rotation:0,viewBox:[0,0,612,792]},units:[unit,literal]},sections=[section];let calls=0;
+ const candidate=pickNormalNativeCandidate(sections,null),scope=captureNormalNativePreviewScope(sections,1);assert.ok(candidate&&scope);
+ const doc=harness({allSections:sections,overrides:{nativeOnce:{admission:JSON.stringify(candidate),current:scope.current},nativeReplacementProducer:()=>{calls++;throw Error('source eligibility must not dispatch a second worker')}}});
+ const audit=await doc.hasCurrentStrictNativeSaveRoute({...operation,audit:true});
+ assert.equal(audit.pages[0].hasStrictIntent,true);
+ assert.deepEqual(audit.pages[0].coveredRows,[{ordinal:0,source:plan.source,target:plan.localized}]);
+ assert.equal(audit.pages[0].sourceOnly,true);assert.equal(audit.pages[0].paintAuthority,false);
+ assert.equal(currentOrdinarySaveRoute({audit,selectedPage:1,hasCurrentFrame:true,images:[false]}).route,'native');
+ assert.equal(calls,0);
+ const notStarted=harness({allSections:sections,overrides:{nativeReplacementProducer:()=>{calls++;throw Error('unrelated source audit must not start native work')}}});
+ const ordinary=await notStarted.hasCurrentStrictNativeSaveRoute({...operation,audit:true});
+ assert.equal(ordinary.pages[0].hasStrictIntent,false);
+ assert.equal(currentOrdinarySaveRoute({audit:ordinary,selectedPage:1,hasCurrentFrame:true,images:[false]}).route,'visual');
+ unit.tr=plan.localized+'!';const held=await doc.hasCurrentStrictNativeSaveRoute({...operation,audit:true});
+ assert.equal(held.pages[0].hasStrictIntent,false);
+ assert.equal(currentOrdinarySaveRoute({audit:held,selectedPage:1,hasCurrentFrame:true,images:[false]}).route,'visual');
+ assert.equal(calls,0);
 });
