@@ -25,7 +25,8 @@ test('same exact source session proves independent native owners from one raw re
 
  const source=new Uint8Array(await d.save({useObjectStreams:false})),edition=H(source),viewBox=[0,0,240,120],doc={fileDigest:edition,sections:[]},scale=1.2,current=()=>true;
  assert.equal(canShareAdaptiveUploadSource({identify:true,edition,byteLength:source.length}),true,'unseen exact synthetic uploaded identity shares the parser, not a catalogue membership');
- for(const bad of [{identify:false},{edition:'not-a-digest'},{byteLength:8*1024*1024+1},{lite:true},{host:true}])assert.equal(canShareAdaptiveUploadSource({identify:true,edition,byteLength:source.length,...bad}),false);
+ assert.equal(canShareAdaptiveUploadSource({identify:true,edition,byteLength:8*1024*1024+1}),true,'source reuse has no arbitrary upload byte ceiling');
+ for(const bad of [{identify:false},{edition:'not-a-digest'},{byteLength:13},{byteLength:NaN},{byteLength:1.5},{lite:true},{host:true}])assert.equal(canShareAdaptiveUploadSource({identify:true,edition,byteLength:source.length,...bad}),false);
  const counters=()=>({opens:0,text:0,ops:0,renders:0,destroy:0}),old=counters(),now=counters();
  const counted=(counts)=>(bytes,extra={})=>{
   counts.opens++;const task=getDocument({data:new Uint8Array(bytes),disableFontFace:false,fontExtraProperties:true,useSystemFonts:false,standardFontDataUrl:fileURLToPath(new URL('../node_modules/pdfjs-dist/standard_fonts/',import.meta.url)),verbosity:VerbosityLevel.ERRORS,...extra});
