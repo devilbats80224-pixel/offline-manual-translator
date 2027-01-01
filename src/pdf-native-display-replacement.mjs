@@ -114,6 +114,13 @@ export async function readReviewedSingletonHostPageAtScale(open,bytes,pageNumber
 }
 // Actual web viewport only; never an admissible native Save scale.
 const reviewedVisiblePreviewFrameGeometry=new WeakMap();
+// Preview follows its actual mounted viewport. Keep only positive, exactly
+// representable dimensions; allocation/render failure is a real hold, not
+// a nominal zoom or side-length limit. Native Save proof scales stay fixed.
+const actualViewportGeometry=(w,h)=>Number.isSafeInteger(w)&&Number.isSafeInteger(h)&&w>0&&h>0&&Number.isSafeInteger(w*h*4);
+const visibleByteGeometry=Number.MAX_SAFE_INTEGER/4;
+const allocateVisibleCanvas=(createCanvas,w,h)=>{if(!actualViewportGeometry(w,h))throw Error('visible-preview-bounds');const c=createCanvas(w,h);if(!c||c.width!==w||c.height!==h)throw Error('visible-preview-allocation');return c;};
+const positivePaintedSize=row=>Number.isFinite(row?.placement?.size)&&row.placement.size>0;
 // Only the actual independently opened PDF.js page can mint this viewport
 // geometry. Source/clean frame buffers are still independently sealed by
 // the vacancy and physical compositor; no supplied transform is authority.
@@ -121,26 +128,26 @@ export function readReviewedVisiblePreviewFrameGeometry(frame){
  try{const r=reviewedVisiblePreviewFrameGeometry.get(frame);return r?.current()===true?r.view:null;}catch{return null;}
 }
 export async function readReviewedVisiblePreviewPageAtScale(open,bytes,pageNumber,createCanvas,signal,scale,onStage){
- if(!Number.isFinite(scale)||scale<=0||scale>1.8)return null;
- const boundedCanvas=(w,h)=>{if(!Number.isSafeInteger(w)||!Number.isSafeInteger(h)||w>1200||h>1200)throw Error('visible-preview-bounds');return createCanvas(w,h);};
- try{return await readPageScales(open,bytes,pageNumber,boundedCanvas,signal,true,true,onStage,undefined,[scale],1_440_000,null,null,true);}catch{return null;}
+ if(!Number.isFinite(scale)||scale<=0)return null;
+ const boundedCanvas=(w,h)=>allocateVisibleCanvas(createCanvas,w,h);
+ try{return await readPageScales(open,bytes,pageNumber,boundedCanvas,signal,true,true,onStage,undefined,[scale],visibleByteGeometry,null,null,true);}catch{return null;}
 }
 // The already independently authenticated target-only glyph layer uses one
 // immutable PDF.js parse for four/five real separate Canvas renders. No
 // original/clean document, native Save, or other source route uses this.
 export async function readReviewedVisibleGlyphLayerPagesAtScale({open,bytes,createCanvas,signal,scale,colored=false,current}={}){
  let task;try{
-  if(typeof open!=='function'||typeof createCanvas!=='function'||typeof current!=='function'||!reviewedFixedBytes(bytes)||!bytes.length||bytes.length>8*1024*1024||!Number.isFinite(scale)||scale<=0||scale>1.8)return null;
+  if(typeof open!=='function'||typeof createCanvas!=='function'||typeof current!=='function'||!reviewedFixedBytes(bytes)||!bytes.length||bytes.length>8*1024*1024||!Number.isFinite(scale)||scale<=0)return null;
   const sealed=copyReviewedFixedBytes(bytes),numbers=colored===true?[1,2,2,3,4]:[1,2,2,3],count=colored===true?4:3;
   let valid=true;const live=async()=>{try{return valid=valid&&!signal?.aborted&&equalReviewedFixedBytes(bytes,sealed)&&await current()===true&&!signal?.aborted&&equalReviewedFixedBytes(bytes,sealed);}catch{return valid=false;}};
   if(!await live())return null;
   task=open(copyReviewedFixedBytes(sealed));const doc=await task.promise;
   if(doc.numPages!==count||!await live())return null;
-  const seen=new WeakSet(),boundedCanvas=(w,h)=>{if(!Number.isSafeInteger(w)||!Number.isSafeInteger(h)||w>1200||h>1200)throw Error('visible-preview-bounds');const c=createCanvas(w,h);if(!c||seen.has(c))throw Error('visible-preview-canvas-alias');seen.add(c);return c;},results=[];
+  const seen=new WeakSet(),boundedCanvas=(w,h)=>{const c=allocateVisibleCanvas(createCanvas,w,h);if(seen.has(c))throw Error('visible-preview-canvas-alias');seen.add(c);return c;},results=[];
   // The preceding post-read fence is also the next pre-read fence:
   // no caller callback or await occurs between these two points.
   for(const number of numbers){
-   const q=await readPageScales(open,sealed,number,boundedCanvas,signal,true,true,undefined,undefined,[scale],1_440_000,null,null,true,{doc});
+   const q=await readPageScales(open,sealed,number,boundedCanvas,signal,true,true,undefined,undefined,[scale],visibleByteGeometry,null,null,true,{doc});
    if(!q||q.pages!==count||q.renders.length!==1||q.rawItems.length!==0||!await live())return null;
    results.push(q);
   }
@@ -155,13 +162,13 @@ export async function readReviewedVisibleGlyphLayerPagesAtScale({open,bytes,crea
 export async function prepareAdaptiveDirectGlyphLayerRenderSession({open,layer,createCanvas,signal,scale,rows,view,transform,current}={}){
  let task,owned=false;
  try{
-  if(typeof open!=='function'||typeof createCanvas!=='function'||typeof current!=='function'||typeof layer?.current!=='function'||!reviewedFixedBytes(layer.bytes)||!Number.isSafeInteger(rows)||rows<1||rows>24||!Array.isArray(view)||view.length!==4||!Array.isArray(transform)||transform.length!==6||!Number.isFinite(scale)||scale<=0||scale>1.8)return null;
+  if(typeof open!=='function'||typeof createCanvas!=='function'||typeof current!=='function'||typeof layer?.current!=='function'||!reviewedFixedBytes(layer.bytes)||!Number.isSafeInteger(rows)||rows<1||rows>24||!Array.isArray(view)||view.length!==4||!Array.isArray(transform)||transform.length!==6||!Number.isFinite(scale)||scale<=0)return null;
   const bytes=layer.bytes,sealed=copyReviewedFixedBytes(bytes),v=view.slice(),t=transform.slice(),count=rows+3,seen=new WeakSet();let valid=true,closed=false,next=0;
   const fixed=()=>!closed&&!signal?.aborted&&layer.bytes===bytes&&equalReviewedFixedBytes(bytes,sealed)&&same(view,v)&&same(transform,t);
   const live=()=>{try{return valid=valid&&fixed()&&layer.current()===true&&current()===true&&fixed();}catch{return valid=false;}};
   if(!live())return null;task=open(copyReviewedFixedBytes(sealed));const doc=await task.promise;if(doc.numPages!==count||!live())return null;
-  const boundedCanvas=(w,h)=>{if(!Number.isSafeInteger(w)||!Number.isSafeInteger(h)||w>1200||h>1200)throw Error('direct-layer-bounds');const c=createCanvas(w,h);if(!c||seen.has(c))throw Error('direct-layer-canvas-alias');seen.add(c);return c;};
-  const read=async number=>{if(!live())return null;const q=await readPageScales(open,sealed,number,boundedCanvas,signal,true,true,undefined,undefined,[scale],1_440_000,null,null,true,{doc});return q&&q.pages===count&&q.rotation===0&&same(q.view,v)&&q.renders.length===1&&q.rawItems.length===0&&same(q.renders[0].viewportTransform,t)&&live()?q.renders[0]:null;};
+  const boundedCanvas=(w,h)=>{const c=allocateVisibleCanvas(createCanvas,w,h);if(seen.has(c))throw Error('direct-layer-canvas-alias');seen.add(c);return c;};
+  const read=async number=>{if(!live())return null;const q=await readPageScales(open,sealed,number,boundedCanvas,signal,true,true,undefined,undefined,[scale],visibleByteGeometry,null,null,true,{doc});return q&&q.pages===count&&q.rotation===0&&same(q.view,v)&&q.renders.length===1&&q.rawItems.length===0&&same(q.renders[0].viewportTransform,t)&&live()?q.renders[0]:null;};
   const a=await read(1),b=a&&await read(2),black=b&&await read(3);if(!a||!b||!black||!live())return null;
   const close=async()=>{if(closed)return;closed=true;const q=task;task=null;await q?.destroy().catch(()=>{});};
   const readIsolated=async i=>{if(i!==next||i<0||i>=rows||!live())return null;next++;return read(i+4);};
@@ -173,9 +180,9 @@ export async function prepareAdaptiveDirectGlyphLayerRenderSession({open,layer,c
 // conservative recorded glyph bounds, including its own clip transform,
 // are not inferred from text widths or the derivative PDF.
 export async function readAdaptiveAuthoredSourcePageAtScale(open,bytes,pageNumber,createCanvas,signal,scale,proof,onStage){
- if(!Number.isFinite(scale)||scale<=0||scale>1.8||!proof)return null;
- const boundedCanvas=(w,h)=>{if(!Number.isSafeInteger(w)||!Number.isSafeInteger(h)||w>1200||h>1200)throw Error('visible-preview-bounds');return createCanvas(w,h);};
- try{return await readPageScales(open,bytes,pageNumber,boundedCanvas,signal,true,true,onStage,undefined,[scale],1_440_000,proof);}catch{return null;}
+ if(!Number.isFinite(scale)||scale<=0||!proof)return null;
+ const boundedCanvas=(w,h)=>allocateVisibleCanvas(createCanvas,w,h);
+ try{return await readPageScales(open,bytes,pageNumber,boundedCanvas,signal,true,true,onStage,undefined,[scale],visibleByteGeometry,proof);}catch{return null;}
 }
 
 // A recorded authored Preview readback may retain its own independently
@@ -190,12 +197,12 @@ export async function releaseRetainedAdaptiveAuthoredReadback(readback){
 }
 export async function readRetainedAdaptiveAuthoredSourcePageAtScale(open,source,pageNumber,createCanvas,signal,scale,proof,current,onStage,sourceSession=null){
  try{
-  if(!reviewedFixedBytes(source)||!Number.isFinite(scale)||scale<=0||scale>1.8||!proof||typeof current!=='function')return null;
+  if(!reviewedFixedBytes(source)||!Number.isFinite(scale)||scale<=0||!proof||typeof current!=='function')return null;
   const sealed=copyReviewedFixedBytes(source);let valid=true;
   const sourceCurrent=()=>{try{return valid=valid&&!signal?.aborted&&equalReviewedFixedBytes(source,sealed)&&current()===true&&equalReviewedFixedBytes(source,sealed);}catch{return valid=false;}};
   if(!sourceCurrent()||await hash(sealed)!==proof.sourceSha||!sourceCurrent())return null;
   const shared=sourceSession?await readAdaptivePreviewSourceForRender(sourceSession,{source,page:pageNumber,edition:proof.sourceSha}):null;if(sourceSession&&!shared)return null;
-  const boundedCanvas=(w,h)=>{if(!Number.isSafeInteger(w)||!Number.isSafeInteger(h)||w>1200||h>1200)throw Error('visible-preview-bounds');return createCanvas(w,h);};
+  const boundedCanvas=(w,h)=>allocateVisibleCanvas(createCanvas,w,h);
   const retain=(readback,task,page,vp,operators)=>{
    const frame=readback.renders[0],pixels=frame.pixels,point=frame.point,w=frame.w,h=frame.h,transform=vp.transform.slice();
    if(readback.renders.length!==1||!reviewedFixedBytes(pixels,true)||pixels.length!==w*h*4||!Array.isArray(frame.sourcePaintSupport))return false;
@@ -219,7 +226,7 @@ export async function readRetainedAdaptiveAuthoredSourcePageAtScale(open,source,
    if(!r.live())return false;retainedAdaptiveAuthoredReadbacks.set(readback,r);issuedAdaptiveAuthoredReadbacks.add(readback);return true;
   };
   const stage=s=>{if(sourceCurrent()){try{onStage?.(s);}finally{sourceCurrent();}}};
-  const readback=await readPageScales(open,sealed,pageNumber,boundedCanvas,signal,true,true,stage,undefined,[scale],1_440_000,proof,retain,false,null,shared);
+  const readback=await readPageScales(open,sealed,pageNumber,boundedCanvas,signal,true,true,stage,undefined,[scale],visibleByteGeometry,proof,retain,false,null,shared);
   if(!readback||!retainedAdaptiveAuthoredReadbacks.get(readback)?.live()){await releaseRetainedAdaptiveAuthoredReadback(readback);return null;}return readback;
  }catch{return null;}
 }
@@ -289,12 +296,12 @@ export function bindAdaptiveGroupedAlphaPaintFilter(groups,operatorCount,showOpC
 export function prepareAdaptiveSourceCrop({original,scopes}={}){
  try{
   const own=(o,k)=>{const d=o&&Object.getOwnPropertyDescriptor(o,k);return d&&Object.hasOwn(d,'value')?d.value:undefined;},w=own(original,'w'),h=own(original,'h'),pixels=own(original,'pixels'),point=own(original,'point'),view=p=>reviewedFixedBytes(p,true)?new Uint8Array(p.buffer,p.byteOffset,p.byteLength):null;
-  if(!Number.isSafeInteger(w)||!Number.isSafeInteger(h)||w<1||h<1||w*h>1440000||!reviewedFixedBytes(pixels,true)||pixels.length!==w*h*4||typeof point!=='function'||!Array.isArray(scopes)||!scopes.length||scopes.length>24)return null;
+  if(!actualViewportGeometry(w,h)||!reviewedFixedBytes(pixels,true)||pixels.length!==w*h*4||typeof point!=='function'||!Array.isArray(scopes)||!scopes.length||scopes.length>24)return null;
   const sealed=copyReviewedFixedBytes(pixels,true),scopeSnapshot=scopes.map(q=>{if(!Array.isArray(q)||q.length!==4||q.some(x=>!Number.isFinite(x))||q[0]>=q[2]||q[1]>=q[3])throw Error('scope');return q.slice();}),points=scopeSnapshot.flatMap(q=>[[q[0],q[1]],[q[2],q[3]]].map(x=>point(...x)));
   if(points.some(q=>!Array.isArray(q)||q.length!==2||q.some(x=>!Number.isFinite(x)))||!equalReviewedFixedBytes(view(pixels),sealed)||!same(scopeSnapshot,scopes))return null;
   const bounds=pair=>[Math.floor(Math.min(...pair.map(q=>q[0]))),Math.floor(Math.min(...pair.map(q=>q[1]))),Math.ceil(Math.max(...pair.map(q=>q[0]))),Math.ceil(Math.max(...pair.map(q=>q[1])))];
   const [l,top,r,bottom]=bounds(points),width=r-l,height=bottom-top,linePoints=scopeSnapshot.map((_q,i)=>points.slice(i*2,i*2+2).map(q=>q.slice())),lineBounds=linePoints.map(bounds);
-  if(l<0||top<0||r>w||bottom>h||width<1||height<1||width>1200||height>1200)return null;
+  if(l<0||top<0||r>w||bottom>h||!actualViewportGeometry(width,height))return null;
   const expected=new Uint8Array(width*height*4);for(let y=0;y<height;y++)expected.set(sealed.subarray(((top+y)*w+l)*4,((top+y)*w+r)*4),y*width*4);
   let valid=true,baseline=false;const current=()=>{try{return valid=valid&&own(original,'pixels')===pixels&&own(original,'w')===w&&own(original,'h')===h&&own(original,'point')===point&&same(scopeSnapshot,scopes)&&equalReviewedFixedBytes(view(pixels),sealed);}catch{return valid=false;}};
   const checked=rgba=>reviewedFixedBytes(rgba,true)&&rgba.length===expected.length;
@@ -333,7 +340,7 @@ export function prepareAdaptiveSourceCrop({original,scopes}={}){
 // Neither path accepts a changed source baseline.
 export async function prepareAdaptiveSourceBaselineViewport({page,vp,createCanvas,original,crop,current,stage}={}){
  const own=(o,k)=>{const d=o&&Object.getOwnPropertyDescriptor(o,k);return d&&Object.hasOwn(d,'value')?d.value:undefined;},w=own(original,'w'),h=own(original,'h'),pixels=own(original,'pixels'),point=own(original,'point');
- if(!Number.isSafeInteger(w)||!Number.isSafeInteger(h)||w!==Math.ceil(vp?.width)||h!==Math.ceil(vp?.height)||w<1||h<1||w>1200||h>1200||w*h>1440000||!reviewedFixedBytes(pixels,true)||pixels.length!==w*h*4||typeof point!=='function'||!crop?.current()||typeof current!=='function'||typeof stage!=='function')return null;
+ if(!actualViewportGeometry(w,h)||w!==Math.ceil(vp?.width)||h!==Math.ceil(vp?.height)||!reviewedFixedBytes(pixels,true)||pixels.length!==w*h*4||typeof point!=='function'||!crop?.current()||typeof current!=='function'||typeof stage!=='function')return null;
  const sealed=copyReviewedFixedBytes(pixels,true);let valid=true;
  const samePixels=(a,b)=>reviewedFixedBytes(a,true)&&reviewedFixedBytes(b,true)&&equalReviewedFixedBytes(new Uint8Array(a.buffer,a.byteOffset,a.byteLength),new Uint8Array(b.buffer,b.byteOffset,b.byteLength));
  const originalCurrent=()=>{try{return valid=valid&&crop.current()&&own(original,'pixels')===pixels&&own(original,'w')===w&&own(original,'h')===h&&own(original,'point')===point&&reviewedFixedBytes(pixels,true)&&equalReviewedFixedBytes(new Uint8Array(pixels.buffer,pixels.byteOffset,pixels.byteLength),sealed)&&current()===true&&crop.current()&&own(original,'pixels')===pixels&&own(original,'w')===w&&own(original,'h')===h&&own(original,'point')===point&&reviewedFixedBytes(pixels,true)&&equalReviewedFixedBytes(new Uint8Array(pixels.buffer,pixels.byteOffset,pixels.byteLength),sealed);}catch{return valid=false;}};
@@ -382,7 +389,7 @@ export async function prepareAdaptiveAuthoredSourceFilterSession({open,source,pa
  let task,page,busy=false,closed=false,stageCurrent=()=>false;
  const stage=s=>{if(!stageCurrent())return false;try{onStage?.(s);}catch{}return stageCurrent();};
  try{
-  if(!reviewedFixedBytes(source)||typeof open!=='function'||typeof createCanvas!=='function'||typeof current!=='function'||!proof||!expected||!Number.isFinite(scale)||scale<=0||scale>1.8)return null;
+  if(!reviewedFixedBytes(source)||typeof open!=='function'||typeof createCanvas!=='function'||typeof current!=='function'||!proof||!expected||!Number.isFinite(scale)||scale<=0)return null;
   const sealed=copyReviewedFixedBytes(source);let valid=true;
   const retained=retainedAdaptiveAuthoredReadbacks.get(expected);
   if(!retained&&issuedAdaptiveAuthoredReadbacks.has(expected))return null;
@@ -407,7 +414,7 @@ export async function prepareAdaptiveAuthoredSourceFilterSession({open,source,pa
   }else{const all=(await page.getTextContent()).items;items=all.filter(i=>typeof i.str==='string'&&i.str.trim()).map(i=>[i.str,i.transform,i.width,i.height]);list=await page.getOperatorList();}
   const w=Math.ceil(vp.width),h=Math.ceil(vp.height);
   const {sourceShowGroups,sourceShowHashes,sourceOperatorCount,sourceShowOpCode}=proof;
-  if(docsPages!==expected.pages||page.rotate!==expected.rotation||!same(page.view,expected.view)||!same(items,expected.items)||!live()||!Number.isSafeInteger(w)||!Number.isSafeInteger(h)||w<1||h<1||w>1200||h>1200||w*h>1440000||
+  if(docsPages!==expected.pages||page.rotate!==expected.rotation||!same(page.view,expected.view)||!same(items,expected.items)||!live()||!actualViewportGeometry(w,h)||
    !Array.isArray(sourceShowGroups)||!sourceShowGroups.length||sourceShowGroups.length>24||list.fnArray.length!==sourceOperatorCount||!same(reviewedSingletonSelectedRawSHAs(list,{showText:sourceShowOpCode},sourceShowGroups),sourceShowHashes))return null;
   const recovered=proof.ownerRole==='native-run-in-celsius-complete-source'||Boolean(ordinaryRecordedDisplay(proof)),displayBinding=native?.displayBinding;
   if(recovered&&(!retained||!displayBinding?.current()||proof.sourceUnderlineGroups?.flat().length))return null;
@@ -524,7 +531,7 @@ export async function prepareAdaptiveOpticalTargetFilterSession({open,visible,vi
  let task,page,closed=false,busy=false,stageCurrent=()=>false;
  const stage=s=>{if(!stageCurrent())return false;try{onStage?.(s);}catch{}return stageCurrent();};
  try{
-  if(!reviewedFixedBytes(visible)||typeof open!=='function'||typeof createCanvas!=='function'||typeof current!=='function'||!expected||!Array.isArray(opticalTiles)||!opticalTiles.length||opticalTiles.length>24||!Array.isArray(targetScopes)||targetScopes.length!==opticalTiles.length||!Number.isSafeInteger(sourceRasterCount)||sourceRasterCount<0||!OPS||!Number.isFinite(scale)||scale<=0||scale>1.8)return null;
+  if(!reviewedFixedBytes(visible)||typeof open!=='function'||typeof createCanvas!=='function'||typeof current!=='function'||!expected||!Array.isArray(opticalTiles)||!opticalTiles.length||opticalTiles.length>24||!Array.isArray(targetScopes)||targetScopes.length!==opticalTiles.length||!Number.isSafeInteger(sourceRasterCount)||sourceRasterCount<0||!OPS||!Number.isFinite(scale)||scale<=0)return null;
   const sealed=copyReviewedFixedBytes(visible);let valid=true;
   const live=()=>{try{return valid=valid&&!closed&&!signal?.aborted&&equalReviewedFixedBytes(visible,sealed)&&current()===true&&equalReviewedFixedBytes(visible,sealed);}catch{return valid=false;}};
   stageCurrent=live;if(!live()||await hash(sealed)!==visibleSha||!stage('target-filter-open'))return null;
@@ -570,7 +577,7 @@ export async function prepareAdaptiveOpticalTargetFilterSession({open,visible,vi
 export function composeAdaptiveOpticalImage({isolated,clean,scope,background,authoredInkPolicy=null,authoredTarget=null}={}){
  try{
   const own=(o,k)=>{const d=o&&Object.getOwnPropertyDescriptor(o,k);return d&&Object.hasOwn(d,'value')?d.value:undefined;},w=own(clean,'w'),h=own(clean,'h'),a=own(clean,'pixels'),b=own(isolated,'pixels'),point=own(clean,'point'),otherPoint=own(isolated,'point');
-  if(w!==own(isolated,'w')||h!==own(isolated,'h')||!Number.isSafeInteger(w)||!Number.isSafeInteger(h)||w<1||h<1||w*h>1440000||!reviewedFixedBytes(a,true)||!reviewedFixedBytes(b,true)||a.length!==w*h*4||b.length!==a.length||typeof point!=='function'||typeof otherPoint!=='function'||!Array.isArray(scope)||scope.length!==4||!scope.every(Number.isFinite)||!Array.isArray(background)||background.length!==4||background.some(v=>!Number.isInteger(v)||v<0||v>255)||background[3]!==255)return null;
+  if(w!==own(isolated,'w')||h!==own(isolated,'h')||!actualViewportGeometry(w,h)||!reviewedFixedBytes(a,true)||!reviewedFixedBytes(b,true)||a.length!==w*h*4||b.length!==a.length||typeof point!=='function'||typeof otherPoint!=='function'||!Array.isArray(scope)||scope.length!==4||!scope.every(Number.isFinite)||!Array.isArray(background)||background.length!==4||background.some(v=>!Number.isInteger(v)||v<0||v>255)||background[3]!==255)return null;
   const aa=copyReviewedFixedBytes(a,true),bb=copyReviewedFixedBytes(b,true),scopeCopy=scope.slice(),bg=background.slice(),p1=point(scopeCopy[0],scopeCopy[1]),p2=point(scopeCopy[2],scopeCopy[3]);if(!same(p1,otherPoint(scopeCopy[0],scopeCopy[1]))||!same(p2,otherPoint(scopeCopy[2],scopeCopy[3]))||!same(scope,scopeCopy)||!same(background,bg))return null;
   const q=[Math.floor(Math.min(p1[0],p2[0])),Math.floor(Math.min(p1[1],p2[1])),Math.ceil(Math.max(p1[0],p2[0])),Math.ceil(Math.max(p1[1],p2[1]))],out=new Uint8ClampedArray(aa);let changed=0;
   for(let k=0;k<bb.length;k+=4){if(bg.every((z,j)=>bb[k+j]===z))continue;const x=k/4%w,y=Math.floor(k/4/w);if(x<q[0]||x>=q[2]||y<q[1]||y>=q[3]||bb[k+3]!==255||bg.some((z,j)=>aa[k+j]!==z))return null;out.set(bb.subarray(k,k+4),k);changed++;}
@@ -616,7 +623,7 @@ async function mintExactTransparentTarget({frame,baseline,white,page,viewport,w,
 export async function prepareAdaptiveOpticalTargetImageSession({open,clean,cleanSha,visible,visibleSha,pageNumber,createCanvas,signal,scale,expected,expectedClean,opticalTiles,targetScopes,sourceRasterCount,OPS,authoredBackground,current,onStage,imageToken,authoredInkPolicy=null,authoredTarget=null,ordinarySourceToken=null}={}){
  let task,closed=false,busy=false,stageCurrent=()=>false;const stage=s=>{if(!stageCurrent())return false;try{onStage?.(s);}catch{}return stageCurrent();};
  try{
-  if(!reviewedFixedBytes(clean)||!reviewedFixedBytes(visible)||typeof open!=='function'||typeof createCanvas!=='function'||typeof current!=='function'||!expected||!expectedClean||!Array.isArray(opticalTiles)||!opticalTiles.length||opticalTiles.length>24||!Array.isArray(targetScopes)||targetScopes.length!==opticalTiles.length||!Number.isSafeInteger(sourceRasterCount)||sourceRasterCount<0||!OPS||!Number.isFinite(scale)||scale<=0||scale>1.8)return null;
+  if(!reviewedFixedBytes(clean)||!reviewedFixedBytes(visible)||typeof open!=='function'||typeof createCanvas!=='function'||typeof current!=='function'||!expected||!expectedClean||!Array.isArray(opticalTiles)||!opticalTiles.length||opticalTiles.length>24||!Array.isArray(targetScopes)||targetScopes.length!==opticalTiles.length||!Number.isSafeInteger(sourceRasterCount)||sourceRasterCount<0||!OPS||!Number.isFinite(scale)||scale<=0)return null;
   const a=copyReviewedFixedBytes(clean),b=copyReviewedFixedBytes(visible),tiles=JSON.parse(JSON.stringify(opticalTiles)),scopes=JSON.parse(JSON.stringify(targetScopes)),bg=authoredBackground?.slice(),ops={...OPS};
   if(!Array.isArray(bg)||bg.length!==4||bg[3]!==255||bg.some(v=>!Number.isInteger(v)||v<0||v>255)||Object.values(ops).some(v=>!Number.isSafeInteger(v)))return null;
   const frameLease=expectedFrame=>{const frame=expectedFrame.renders?.[0],p=frame?.pixels,point=frame?.point,w=frame?.w,h=frame?.h,stamp=JSON.stringify([expectedFrame.items,expectedFrame.view,expectedFrame.pages,expectedFrame.rotation,w,h]);if(!reviewedFixedBytes(p,true)||typeof point!=='function'||!Number.isSafeInteger(w)||!Number.isSafeInteger(h)||p.length!==w*h*4)return null;const sealed=copyReviewedFixedBytes(p,true);
@@ -798,11 +805,11 @@ export function preservedRasterHeadingPixels(before,clean,visible,scope){
 }
 function sameFrame(a,b){return a.w===b.w&&a.h===b.h&&a.pixels.length===b.pixels.length&&a.pixels.every((v,i)=>v===b.pixels[i]);}
 export function carrierOwner(item,rows,rotation){
- const [text,tr,w,h]=item;if(!Array.isArray(tr)||tr.length!==6||!tr.every(number)||![w,h].every(number))return -1;
+ const [text,tr,w,h]=item;if(!Array.isArray(tr)||tr.length!==6||!tr.every(number)||![w,h].every(number)||w<=0||h<=0)return -1;
  const axis=matrix(rotation),owners=[];
  for(const [i,row] of rows.entries()){
   const {x,y,size}=row.placement;
-  if(flat(text)!==flat(row.localized)||tr.slice(0,4).some((v,j)=>Math.abs(v-axis[j]*size)>.08)||
+  if(!positivePaintedSize(row)||flat(text)!==flat(row.localized)||tr.slice(0,4).some((v,j)=>Math.abs(v-axis[j]*size)>.08)||
      Math.abs(tr[4]-x)>.08||Math.abs(tr[5]-y)>.08)continue;
   const [a,b,c,d]=axis;
   const rect=range([[0,-size*.2],[w,-size*.2],[0,size*.9],[w,size*.9]].map(([u,v])=>[x+a*u+c*v,y+b*u+d*v]));
@@ -1082,14 +1089,17 @@ export async function prepareFo13Page4NativeCandidate({source,sourceSha,original
  }catch{return null;}
 }
 
-// Internal measured-only alternative to the old relative cap; the old
-// candidate is unchanged. Measure the existing native carrier's exact 8pt
-// glyph width and choose only the minimal extra quarter-point right edge.
-// Never stretch glyphs, lower the floor or accept a caller width estimate.
-export function minimalMeasuredNativeFitScope(plan,metrics){
+// Prefer the existing source-profile measured width and minimal extra
+// quarter-point right edge when that exact original vacancy is proved.
+// The original owner can instead use a smaller measured font. Never extend
+// into foreign ink or accept a caller width estimate.
+function validDisjointFitGeometry(plan){
  const a=plan?.placementScope,b=plan?.measuredFenceScope,p=plan?.placement;
- if(!Array.isArray(a)||!Array.isArray(b)||a.length!==4||b.length!==4||![...a,...b,p?.x,metrics?.requiredPx].every(Number.isFinite)||metrics.requiredPx<=0||
-  a[0]!==b[0]||a[1]!==b[1]||a[3]!==b[3]||b[2]<a[2]||p.x<a[0]||p.x>=a[2])return null;
+ return Array.isArray(a)&&Array.isArray(b)&&a.length===4&&b.length===4&&[...a,...b,p?.x].every(Number.isFinite)&&a[0]<a[2]&&a[1]<a[3]&&a[0]===b[0]&&a[1]===b[1]&&a[3]===b[3]&&b[2]>=a[2]&&p.x>=a[0]&&p.x<a[2];
+}
+export function minimalMeasuredNativeFitScope(plan,metrics){
+ if(!validDisjointFitGeometry(plan)||!Number.isFinite(metrics?.requiredPx)||metrics.requiredPx<=0)return null;
+ const a=plan.placementScope,b=plan.measuredFenceScope,p=plan.placement;
  const start=(p.x-a[0])*4,need=Math.ceil(start+metrics.requiredPx+2);
  if(need<=Math.floor((a[2]-a[0])*4))return a.slice();
  const right=a[0]+need/4;
@@ -1113,18 +1123,26 @@ export function exactDisjointFitExtensionVacancy(before,clean,base,expanded){
   for(let j=0;j<4;j++)if(before.pixels[k+j]!==255||clean.pixels[k+j]!==255)return false;}
  return true;
 }
+export function selectMeasuredNativeFitScope(plan,metrics,before,clean){
+ if(!validDisjointFitGeometry(plan)||!Number.isFinite(metrics?.requiredPx)||metrics.requiredPx<=0||!Array.isArray(before)||!before.length||!Array.isArray(clean)||clean.length!==before.length)return null;
+ const preferred=minimalMeasuredNativeFitScope(plan,metrics),base=plan.placementScope;
+ if(preferred&&before.every((r,i)=>exactDisjointFitExtensionVacancy(r,clean[i],base,preferred)))return preferred;
+ // No extension: actual glyph metrics, renderer and independent final
+ // protected pixels still decide whether the original source owner fits.
+ return base.slice();
+}
 function measuredDisjointFitMetrics(plan,target,createCanvas){
  let c;try{
   c=createCanvas(8,8);const g=c.getContext('2d');
   g.font=(plan.traits.italic?'italic ':'')+(plan.traits.bold?'bold ':'')+'32px "PingFang TC","Microsoft JhengHei","Noto Sans CJK TC",sans-serif';
   const m=g.measureText(target),carrier=Array.from(target).map(ch=>g.measureText(ch).width/32);
-  if(![m.width,m.actualBoundingBoxRight,m.actualBoundingBoxLeft,...carrier].every(Number.isFinite)||carrier.some(x=>x<.110||x>1.8))return null;
+  if(![m.width,m.actualBoundingBoxRight,m.actualBoundingBoxLeft,...carrier].every(Number.isFinite)||carrier.some(x=>!Number.isSafeInteger(Math.round(x*1000))||Math.round(x*1000)<=0))return null;
   return {requiredPx:Math.max(m.width,m.actualBoundingBoxRight,carrier.reduce((n,x)=>n+Math.round(x*1000),0)*32/1000)};
  }catch{return null;}finally{if(c)c.width=c.height=1;}
 }
 
-// Separate one-row verified fit candidate. Reuse the existing native
-// carrier's 8pt floor and dual-scale actual source/clean/visible/final
+// Separate one-row verified fit candidate. Reuse actual native carrier
+// measured geometry and dual-scale source/clean/visible/final
 // proof. Source-only geometry is never enough to return a worker receipt.
 export async function prepareNativeFitDisjointReplacement({source,sourceSha,pageNumber,rowIndex,original,target,expectedBox,open,OPS,createCanvas,signal,onStage}={}){
  if(typeof createCanvas!=='function'||signal?.aborted||!(source instanceof Uint8Array)||Object.getPrototypeOf(source)!==Uint8Array.prototype||['length','buffer','byteLength','byteOffset','slice','constructor'].some(k=>Object.hasOwn(source,k))||source.length>8*1024*1024)return null;
@@ -1143,9 +1161,8 @@ export async function prepareNativeFitDisjointReplacement({source,sourceSha,page
   if(!before||!clean||before.rotation!==0||clean.rotation!==0||before.pages!==clean.pages||!same(before.view,clean.view)||!current())return null;
   const removed=before.renders.map((r,i)=>delta(r,clean.renders[i],[sourceScope]));if(removed.some(x=>!x))return null;
   const metrics=measuredDisjointFitMetrics(plan,target,createCanvas);
-  const scope=minimalMeasuredNativeFitScope(plan,metrics);
-  if(!scope){note('disjoint-fit-measured-fence-floor');return null;}
-  if(!before.renders.every((r,i)=>exactDisjointFitExtensionVacancy(r,clean.renders[i],plan.placementScope,scope))){note('disjoint-fit-measured-fence-not-vacant');return null;}
+  const scope=selectMeasuredNativeFitScope(plan,metrics,before.renders,clean.renders);
+  if(!scope)return null;
   note('disjoint-fit-visible');
   const painted=await paintDisplayNativeCjkCandidate({omissionPdf:omitted,omissionSha:plan.omissionSha,pageNumber,displayRotation:0,
    rows:[{box:scope,localized:target,placement:plan.placement,ink:plan.ink,traits:plan.traits,createCanvas}],signal,onStage:note});
@@ -1233,8 +1250,8 @@ export async function verifyNativeFitDisjointHostCandidate({source,sourceSha,req
   plan=await prepareNativeFitDisjointSource({source,sourceSha,pageNumber:wire.pageNumber,rowIndex:r.rowIndex,original:r.original,target:r.localized,expectedBox:r.boxes[0],open,OPS,signal});
   const omitted=plan&&readNativeFitDisjointOmission(plan,source);
   if(!plan||!omitted||!live()||!same(plan.sourceScope,p.sourceScope)||plan.sourceSHA!==p.sourceSHA||plan.targetSHA!==p.targetSHA)return hold('fit-host-source-held');
-  const metrics=measuredDisjointFitMetrics(plan,r.localized,createCanvas),scope=minimalMeasuredNativeFitScope(plan,metrics);
-  if(!scope||!same(scope,p.placementScope)||metrics.requiredPx!==p.requiredPx||(scope[2]>plan.placementScope[2])!==p.measuredFenceUsed)return hold('fit-host-measured-scope-held');
+  const metrics=measuredDisjointFitMetrics(plan,r.localized,createCanvas),preferred=minimalMeasuredNativeFitScope(plan,metrics),scope=p.measuredFenceUsed?preferred:(validDisjointFitGeometry(plan)?plan.placementScope:null);
+  if(!scope||!same(scope,p.placementScope)||metrics?.requiredPx!==p.requiredPx||(scope[2]>plan.placementScope[2])!==p.measuredFenceUsed)return hold('fit-host-measured-scope-held');
   stage('fit-host-expected-foreground');
   const expected=await paintDisplayNativeCjkCandidate({omissionPdf:omitted,omissionSha:plan.omissionSha,pageNumber:wire.pageNumber,displayRotation:0,
    rows:[{box:scope,localized:r.localized,placement:plan.placement,ink:plan.ink,traits:plan.traits,createCanvas}],signal});
@@ -1522,7 +1539,7 @@ export async function prepareTrailingUrlNativeReplacement({source,sourceSha,page
   note('trailing-url-visible');
   const painted=await paintDisplayNativeCjkCandidate({omissionPdf:omitted.bytes,omissionSha:omitted.binding.sha,pageNumber,displayRotation:0,
    rows:[{box:scope.slice(),localized:plan.prefixTarget,placement,ink:plan.prefixInk,traits:plan.traits,createCanvas}],signal});
-  if(!painted||!live()||painted.rows.length!==1||painted.rows[0].placement.size<8)return null;
+  if(!painted||!live()||painted.rows.length!==1||!positivePaintedSize(painted.rows[0]))return null;
   const visibleSha=await hash(painted.visiblePdf);if(!live())return null;
   note('trailing-url-carrier');
   const bytes=await appendDisplayScopedPageCarriers({visiblePdf:painted.visiblePdf,visibleSha,pageNumber,displayRotation:0,rows:painted.rows,signal});
@@ -1649,7 +1666,7 @@ export async function prepareMixedTrailingUrlNativeReplacement({source,sourceSha
   if([before,clean].some(r=>r.pages!==sourcePlan.pageCount||r.rotation!==0||!same(r.view,sourcePlan.view)))return null;
   note('mixed-joint-visible');
   const painted=await paintDisplayNativeCjkCandidate({omissionPdf:omitted.bytes,omissionSha:omitted.binding.sha,pageNumber,displayRotation:0,rows:bound.map(r=>r.paint),signal,onStage:note});
-  if(!painted||!live()||painted.rows.length!==bound.length||painted.rows.some(r=>r.placement.size<8))return null;
+  if(!painted||!live()||painted.rows.length!==bound.length||painted.rows.some(r=>!positivePaintedSize(r)))return null;
   const visibleSha=await hash(painted.visiblePdf);if(!live())return null;
   note('mixed-joint-carrier');
   const bytes=await appendDisplayScopedPageCarriers({visiblePdf:painted.visiblePdf,visibleSha,pageNumber,displayRotation:0,rows:painted.rows,signal});
