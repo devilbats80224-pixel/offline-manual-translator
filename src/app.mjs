@@ -1,4 +1,4 @@
-import {ordinarySourceStage,ordinaryFastHoldStages} from './ordinary-source-stage-diagnostic.mjs';
+import {ordinarySourceStage,ordinaryFastHoldStages,ordinaryStyleScopeWitness} from './ordinary-source-stage-diagnostic.mjs';
 import {hasExactGraphicFragmentPage,readExactCurrentGraphicSourceDraft,prepareCurrentExactGraphicFragmentIntake} from './exact-graphic-fragment-intake.mjs';
 import {publicAppCachePolicy} from './public-app-cache.mjs';
 import {unchangedNativeVisualPage} from './unchanged-native-visual-page.mjs';
@@ -3766,7 +3766,7 @@ async function renderComparisonPage({preserveVisible=false,retryGeneration=false
      // the source transaction rechecks its exact live proof afterward.
      stage.dispatchEvent(new CustomEvent('paperflow-preview-ui-omission-phases',{detail:{page:p,ticket,phases:recorded}}));return;
     }
-    if(nativeUiPreviewPhases.has(phase))stage.dispatchEvent(new CustomEvent('paperflow-preview-ui-phase',{detail:{page:p,ticket,phase,at:now}}));
+    if(nativeUiPreviewPhases.has(phase)){const styleOwner=recorded&&phase.startsWith('ui-layout-ordinary-fast-source-style-')?ordinaryStyleScopeWitness(phase,recorded):null;stage.dispatchEvent(new CustomEvent('paperflow-preview-ui-phase',{detail:{page:p,ticket,phase,at:now,...(styleOwner?{styleOwner}:{})}}));}
    }catch{/* passive observation only */}
   };
   uiPhase('ui-selected');

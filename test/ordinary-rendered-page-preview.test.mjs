@@ -358,9 +358,11 @@ test('actual ordinary previews follow valid display geometry rather than fixed z
 
 test('exact same live neutral owner and SHOWs reuse only deterministic style refusal; fallback/stale source stays held',async()=>{
  const f=await fixture('style-held');try{
+  const scopes=[],stage=f.input.onStage;f.input.onStage=(phase,detail)=>{stage(phase);if(detail)scopes.push({phase,detail});};
   const initial=sha(pix(f.input.after));assert.equal(await renderOrdinaryDisjointOwnerPage(f.input),null);assert.ok(f.stages.includes('ordinary-fast-source-style-held'),f.stages.join(','));
   assert.ok(f.stages.some(s=>/^ordinary-fast-source-style-p[467]$/u.test(s)),f.stages.join(','));
   f.stages.length=0;assert.equal(await renderOrdinaryDisjointOwnerPage(f.input),null);assert.ok(f.stages.includes('ordinary-fast-source-style-refusal-reused'),f.stages.join(','));assert.equal(sha(pix(f.input.after)),initial);
+  assert.equal(scopes.length,2);assert.deepEqual(scopes[0].detail,scopes[1].detail);assert.deepEqual(Object.keys(scopes[0].detail),['ordinal','session','scope','selected']);assert.equal(scopes[0].detail.ordinal,f.input.rows[0].ordinal);assert.equal(scopes[0].detail.selected,1);
   f.input.section.units[f.input.rows[0].ordinal].tr+='改';f.stages.length=0;assert.equal(await renderOrdinaryDisjointOwnerPage(f.input),null);assert.ok(!f.stages.includes('ordinary-fast-source-style-refusal-reused'));assert.equal(sha(pix(f.input.after)),initial);
  }finally{await f.close();}
 });

@@ -32,3 +32,13 @@ export function ordinaryMixedFitDiagnostic({segment,reason,supports,sourceWritab
   console.info('paperflow-mixed-fit',JSON.stringify({segment,reason,supports,sourceWritable,blocked,measured}));
  }catch{/* observation does not change placement */}
 }
+
+// Opaque short-lived owner IDs, never source characters, targets or hashes.
+export function ordinaryStyleScopeWitness(phase,detail){
+ try{
+  if(!/^ui-layout-ordinary-fast-source-style-(?:p[467]|refusal-reused)$/u.test(phase)||!detail||Object.keys(detail).length!==4)return null;
+  const {ordinal,session,scope,selected}=detail;
+  if(![ordinal,session,scope,selected].every(Number.isSafeInteger)||ordinal<0||session<1||scope<1||selected<1)return null;
+  return {ordinal,session,scope,selected};
+ }catch{return null;}
+}

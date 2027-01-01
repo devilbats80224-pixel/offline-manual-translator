@@ -1,4 +1,4 @@
-import {ordinaryFastHoldStages} from '../src/ordinary-source-stage-diagnostic.mjs';
+import {ordinaryFastHoldStages,ordinaryStyleScopeWitness} from '../src/ordinary-source-stage-diagnostic.mjs';
 // Passive bounded preview trace. The test collector runs outside the page,
 // so a blocked renderer cannot erase its last confirmed phase by refusing
 // the later evaluate. No document content or arbitrary strings pass.
@@ -9,7 +9,12 @@ export function installPreviewSchedulingTrace(allowedPhases){
  document.addEventListener('paperflow-preview-ui-phase',e=>{
   const {page,ticket,phase,at}=e.detail??{};
   if(e.target?.id!=='pdf-compare-stage'||!allowed.has(phase)||!Number.isSafeInteger(page)||page<1||page>400||!Number.isSafeInteger(ticket)||ticket<1||!Number.isSafeInteger(at)||at<0||at>Math.floor(performance.now()))return;
-  const row={page,ticket,phase,at};rows.push(row);if(rows.length>24)rows.shift();
+  const raw=e.detail?.styleOwner;let styleOwner=null;
+  if(raw!==undefined&&/^ui-layout-ordinary-fast-source-style-(?:p[467]|refusal-reused)$/u.test(phase)&&raw&&Object.keys(raw).length===4){
+   const {ordinal,session,scope,selected}=raw;if([ordinal,session,scope,selected].every(Number.isSafeInteger)&&ordinal>=0&&session>=1&&scope>=1&&selected>=1)styleOwner={ordinal,session,scope,selected};
+  }
+  if(raw!==undefined&&!styleOwner)return;
+  const row={page,ticket,phase,at,...(styleOwner?{styleOwner}:{})};rows.push(row);if(rows.length>24)rows.shift();
   try{console.debug('paperflow-qa-preview-phase:'+JSON.stringify(row));}catch{}
  },true);
 }
@@ -17,9 +22,11 @@ const allowed=new Set(previewSchedulingPhases);
 export function recordPreviewSchedulingConsole(rows,text){
  const prefix='paperflow-qa-preview-phase:';
  try{
-  if(!Array.isArray(rows)||typeof text!=='string'||text.length>200||!text.startsWith(prefix))return false;
+  if(!Array.isArray(rows)||typeof text!=='string'||text.length>350||!text.startsWith(prefix))return false;
   const q=JSON.parse(text.slice(prefix.length));
-  if(!q||Object.keys(q).length!==4||!allowed.has(q.phase)||!Number.isSafeInteger(q.page)||q.page<1||q.page>400||!Number.isSafeInteger(q.ticket)||q.ticket<1||!Number.isSafeInteger(q.at)||q.at<0||q.at>3600000)return false;
-  rows.push({page:q.page,ticket:q.ticket,phase:q.phase,at:q.at});if(rows.length>24)rows.shift();return true;
+  if(!q||![4,5].includes(Object.keys(q).length)||!allowed.has(q.phase)||!Number.isSafeInteger(q.page)||q.page<1||q.page>400||!Number.isSafeInteger(q.ticket)||q.ticket<1||!Number.isSafeInteger(q.at)||q.at<0||q.at>3600000)return false;
+  const styleOwner=ordinaryStyleScopeWitness(q.phase,q.styleOwner);
+  if(Object.keys(q).length===5&&!styleOwner||Object.keys(q).length===4&&q.styleOwner!==undefined)return false;
+  rows.push({page:q.page,ticket:q.ticket,phase:q.phase,at:q.at,...(styleOwner?{styleOwner}:{})});if(rows.length>24)rows.shift();return true;
  }catch{return false;}
 }

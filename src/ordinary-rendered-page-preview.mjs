@@ -67,9 +67,20 @@ const stageName='ordinary-fast-',fastFrames=new WeakMap();
 // never memoize an owner-current or resource failure, nor a colored or
 // context-dependent style route. Other independent fallbacks stay enabled.
 const ordinaryStyleRefusals=new WeakMap(),deterministicStyleRefusals=new Set(['p4','p6','p7']);
-function ordinaryStyleIdentity(selection,lines){
- try{if(!selection?.owner||isPublisherResidueToolReflowSource(selection.owner.source)||!lines.length||lines.some(l=>!l.shows?.length))return null;
+function ordinaryStyleIdentity(selection,lines,{diagnostic=false}={}){
+ try{if(!selection?.owner||!diagnostic&&isPublisherResidueToolReflowSource(selection.owner.source)||!lines.length||lines.some(l=>!l.shows?.length))return null;
   return sha(JSON.stringify([selection.owner.sourceSHA,selection.owner.targetSHA,selection.owner.page,selection.owner.ordinal,lines.map(l=>[l.scope,l.ids,l.source,l.fi,l.shows.map(q=>[q.i,q.text,q.bounds,q.style])])]));
+ }catch{return null;}
+}
+// Diagnostic identity lives only inside the source session. Its exact
+// original/target/SHOW signature never appears in the emitted receipt.
+const styleDiagnosticSessions=new WeakMap();let styleDiagnosticSessionOrdinal=0;
+function styleScopeObservation(session,selection,lines,selected){
+ try{const signature=ordinaryStyleIdentity(selection,lines,{diagnostic:true});if(!signature)return null;
+  let r=styleDiagnosticSessions.get(session);if(!r){r={id:++styleDiagnosticSessionOrdinal,owners:new WeakMap(),next:0};styleDiagnosticSessions.set(session,r);}
+  let scopes=r.owners.get(selection.owner);if(!scopes){scopes=new Map();r.owners.set(selection.owner,scopes);}
+  let scope=scopes.get(signature);if(!scope){scope=++r.next;scopes.set(signature,scope);}
+  return {ordinal:selection.owner.ordinal,session:r.id,scope,selected};
  }catch{return null;}
 }
 function retainedStyleRefusal(session,shared,selection,lines,live){
@@ -185,7 +196,7 @@ export async function readOrdinaryCompatibleSourceRows({doc,section,rows,terms,s
 }
 export async function renderOrdinaryDisjointOwnerPage({doc,section,rows,terms,sourceSession,before,after,viewport,protectedBoxes,createCanvas,OPS,current,postCommit,signal,onStage,allowExactAuthoredLiteral=false}={}){
  const made=[];let committed=false,base=null,afterCtx=null;
- const note=(phase)=>{try{onStage?.(stageName+phase);}catch{}};
+ const note=(phase,detail)=>{try{onStage?.(stageName+phase,detail);}catch{}};
  const hold=phase=>{note(phase+'-held');return null;};
  try{
   if(!doc||doc.sections?.[section?.p-1]!==section||!sourceSession||!Array.isArray(rows)||!rows.length||rows.length>12||typeof current!=='function'||typeof postCommit!=='function'||typeof createCanvas!=='function'||!Array.isArray(protectedBoxes)||!protectedBoxes.every(valid)||before===after||before.width!==after.width||before.height!==after.height||signal?.aborted)return hold('input');
@@ -232,7 +243,7 @@ export async function renderOrdinaryDisjointOwnerPage({doc,section,rows,terms,so
   if(!native||inventory.unboundRaster!==false||inventory.rasterCount!==raster.length)return hold('source-graphics');
   const protectedScopes=[...native.map(r=>r.scope),...raster,...linkProof.scopes];
   if(protectedScopes.some(q=>!valid(q)))return hold('source-protection');
-  for(const o of selections){const lines=flatLines.slice(o.first,o.first+o.count),prior=retainedStyleRefusal(sourceSession,shared,o,lines,live);if(prior){note('source-style-refusal-reused');return hold('source-style');}}
+  for(const o of selections){const lines=flatLines.slice(o.first,o.first+o.count),prior=retainedStyleRefusal(sourceSession,shared,o,lines,live);if(prior){note('source-style-refusal-reused',styleScopeObservation(sourceSession,o,lines,selected.length));return hold('source-style');}}
   const authored=await proveAdaptiveAuthoredShowFonts({source,sourceSha:edition,pageNumber:page,page:pg,list,OPS,indices:showIndices,adaptiveDecorationResources:raster.length>0,sourceSession,current:live});
   if(!authored||authored.roles.length!==showIndices.length||!live()||!shared.current())return hold('source-roles');
   const roles=new Map(authored.roles.map(r=>[r.index,r]));
@@ -249,7 +260,7 @@ export async function renderOrdinaryDisjointOwnerPage({doc,section,rows,terms,so
     const reading=ownAuthored&&(resolveUniformAdaptiveParagraphStyles({source:o.owner.source,target:o.owner.target,authoredProof:ownAuthored,current:live})??resolveExactAuthoredLiteralStyles({source:o.owner.source,target:o.owner.target,authoredProof:ownAuthored,current:live}));
     if(reading){o.styles=reading.plan;o.inkPolicy=reading.token;}
    }
-   if(!o.styles){if(!colored&&runs.every(r=>r.ink==='#000000'))retainStyleRefusal(sourceSession,shared,o,lines,styleRefusal,live);if(deterministicStyleRefusals.has(styleRefusal))note('source-style-'+styleRefusal);return hold('source-style');}
+   if(!o.styles){if(!colored&&runs.every(r=>r.ink==='#000000'))retainStyleRefusal(sourceSession,shared,o,lines,styleRefusal,live);if(deterministicStyleRefusals.has(styleRefusal))note('source-style-'+styleRefusal,styleScopeObservation(sourceSession,o,lines,selected.length));return hold('source-style');}
   }
   const vp=pg.getViewport({scale});if(!same(vp.transform,transform)||Math.ceil(vp.width)!==W||Math.ceil(vp.height)!==H)return hold('viewport');
   const retained=readAdaptiveRecordedOriginalFrame({page:pg,canvas:before,viewport:vp});

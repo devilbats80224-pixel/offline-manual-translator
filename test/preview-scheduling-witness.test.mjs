@@ -51,3 +51,16 @@ test('actual ordinary fast painter typed holds reach external witness without ar
  }
  assert.equal(recordPreviewSchedulingConsole(rows,prefix+JSON.stringify({page:7,ticket:1,at:100,phase:'ui-layout-ordinary-fast-private-content-held'})),false);
 });
+
+test('style scope diagnostic forwards only opaque current owner identity and rejects private or unrelated variant',async()=>{
+ const {installPreviewSchedulingTrace,recordPreviewSchedulingConsole,previewSchedulingPhases}=await import('./preview-scheduling-witness.mjs');
+ const oldWindow=globalThis.window,oldDocument=globalThis.document,oldConsole=console.debug,messages=[],outside=[];let receive;
+ globalThis.window={};globalThis.document={addEventListener(type,cb){receive=cb;}};console.debug=text=>messages.push(text);
+ try{
+  installPreviewSchedulingTrace(previewSchedulingPhases);
+  const correct={page:7,ticket:2,phase:'ui-layout-ordinary-fast-source-style-p6',at:0,styleOwner:{ordinal:19,session:2,scope:3,selected:5}},send=detail=>receive({target:{id:'pdf-compare-stage'},detail});
+  send(correct);send({...correct,styleOwner:{...correct.styleOwner,source:'private'}});send({...correct,phase:'ui-layout-ordinary-fast-source-style-held'});send({...correct,styleOwner:{...correct.styleOwner,ordinal:-1}});
+  assert.equal(messages.length,1);assert.ok(recordPreviewSchedulingConsole(outside,messages[0]));assert.deepEqual(outside,[correct]);
+  for(const q of [{...correct,styleOwner:{...correct.styleOwner,source:'private'}},{...correct,phase:'ui-layout-ordinary-fast-source-style-held'},{...correct,styleOwner:{...correct.styleOwner,scope:0}}])assert.equal(recordPreviewSchedulingConsole(outside,'paperflow-qa-preview-phase:'+JSON.stringify(q)),false);
+ }finally{globalThis.window=oldWindow;globalThis.document=oldDocument;console.debug=oldConsole;}
+});
