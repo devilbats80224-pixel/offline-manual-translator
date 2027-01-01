@@ -33,7 +33,12 @@ export async function verifyNativeRasterHeadingReproofSource(root){
    const {x,y,w,h}=unit.boxes[0],box={x,y,w,h},input={source,target,box,current:()=>true},config={page,raw,list,OPS,viewport,rotation:0};
    let model=0;
    const old=await renderText(source,parseGlossary(defaultTerms('fab')),async()=>{model++;return '';},{maintenanceContext:true,documentMaintenanceContext:true,allowSentenceRetry:false,allowInstructionRetry:false,nativePageLines:raw.items.filter(i=>typeof i.str==='string').map(i=>i.str)});
-   assert.ok(model||old.issue||old.untranslated||old.text.replace(/\s/gu,'')!==target.replace(/\s/gu,''));
+   // Current exact source reading can now be deterministic before raster
+   // placement. Do not turn successful translation into a regression.
+   // The independent original physical owner still has to re-prove below.
+   const sameReading=old.text.replace(/\s/gu,'')===target.replace(/\s/gu,'');
+   if(p===7){assert.ok(sameReading);assert.equal(H(old.text),targetSha);assert.equal(model,0);assert.equal(Boolean(old.issue||old.untranslated||old.verifiedProcedure),false);}
+   else assert.ok((old.issue||old.untranslated)&&!sameReading);
    const prove=nativeRasterHeadingReproof(config);const bound=await prove(input);assert.equal(bound?.frame.only,show);positives++;
    const owner=list.fnArray.findIndex((op,i)=>op===OPS.paintImageXObject&&i<show&&i=== (p===6?674:236));assert.ok(owner>=0);
    const oldOp=list.fnArray[owner];list.fnArray[owner]=OPS.endText;assert.equal(await prove(input),null);list.fnArray[owner]=oldOp;negatives++;
@@ -49,7 +54,10 @@ export async function verifyNativeRasterHeadingReproofSource(root){
    assert.equal(await nativeRasterHeadingReproof({...config,list:await foreign.getOperatorList()})(input),null);negatives++;
    let canvas=0,stages=[];const controller=new AbortController();
    const worker=await prepareDisplayNativePageReplacement({source:new Uint8Array(bytes),sourceSha:edition,pageNumber:p,displayRotation:0,targets:[{kind:'display',original:source,localized:target,box}],open,OPS,signal:controller.signal,createCanvas:()=>{canvas++;throw Error('source-only fixture')},onStage:s=>{stages.push(s);if(s==='omission-raster')controller.abort()}});
-   assert.equal(worker,null);assert.equal(canvas,0);assert.ok(stages.includes('source-omission'));assert.ok(stages.includes('omission-raster'),JSON.stringify(stages));physicalHeld++;
+   assert.equal(worker,null);assert.equal(canvas,0);assert.ok(stages.includes('source-omission'));if(p===6)assert.ok(stages.includes('omission-raster'),JSON.stringify(stages));
+   else {assert.equal(stages.at(-1),'omission-source-resource');assert.equal(stages.includes('omission-raster'),false);assert.equal((await prove(input))?.frame.only,show);}
+   // Source-only proof does not confer physical output/Save authority.
+   physicalHeld++;
    page.cleanup();foreign.cleanup();
   }
  }finally{await task.destroy()}
