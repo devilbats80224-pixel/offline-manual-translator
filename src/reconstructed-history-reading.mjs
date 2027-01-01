@@ -3,7 +3,7 @@
 // tokens, exact current contextual pin, and all competing authorities
 // must be checked. A restored group owns no physical paint or memory.
 import {prepareAdjacentLogicalReading,readAdjacentLogicalReading,readAdjacentLogicalIntactMember,
- readSplitClipNativeInput,translateSplitClipLogicalInput,translateAdjacentLogicalReading,hasReviewedComparisonCaptionCandidate} from './native-split-clip-runtime.mjs';
+ readSplitClipNativeInput,translateSplitClipLogicalInput,translateAdjacentLogicalReading,hasReviewedComparisonCaptionCandidate,prepareOrdinaryExactRecoveredRoleReading} from './native-split-clip-runtime.mjs';
 import {reviewedReconstructedSingle,reviewedReconstructedGroup} from './reviewed-reconstructed-reading.mjs';
 const noInference=()=>{throw Error('history cannot invoke inference');};
 // A same-value explicitly edited relevant term is still current user
@@ -61,11 +61,17 @@ export async function restoreReconstructedReadingPage({doc,section,byUnit,owners
  }
  for(const [u,token] of byUnit){
   const p=proof(u);
-  if(!eligible(u)||p?.kind!=='damaged-ligature'||blocked(u,p.source)||(!reviewedReconstructedSingle({edition:doc.fileDigest,page:section.p,ordinal:p.ordinal,originalSourceSHA:p.originalSourceSHA,source:p.source,terms})&&!hasReviewedComparisonCaptionCandidate(token,doc,section.p,u)))continue;
+  if(!eligible(u)||p?.kind!=='damaged-ligature'||blocked(u,p.source))continue;
+  const relation=reviewedReconstructedSingle({edition:doc.fileDigest,page:section.p,ordinal:p.ordinal,originalSourceSHA:p.originalSourceSHA,source:p.source,terms}),comparison=hasReviewedComparisonCaptionCandidate(token,doc,section.p,u);
   const termIntent=captureReviewedReconstructedTermIntent(terms,p.source);if(!termIntent)continue;
   let valid=true;
   const live=()=>{try{return valid=valid&&current()&&termIntent()&&!!proof(u)&&!blocked(u,u.orig)&&!blocked(u,p.source);}catch{return valid=false;}};
-  const reading=await translateSplitClipLogicalInput(token,doc,section.p,u,{terms,context,current:live,translate:noInference,companionCurrent:mate=>live()&&units.includes(mate)&&!blocked(mate,mate.orig)});
+  // A prior closed grammar pin can be obsolete after a confirmed source
+  // reading changes. Use the existing exact local source-bound recovered
+  // role transaction, never the old target or an inferred fragment.
+  const retained=!relation&&!comparison?prepareOrdinaryExactRecoveredRoleReading({token,doc,page:section.p,unit:u,terms,context,current:live,blocked}):null;
+  if(!relation&&!comparison&&!retained)continue;
+  const reading=await translateSplitClipLogicalInput(token,doc,section.p,u,{terms,context,current:live,translate:noInference,companionCurrent:mate=>live()&&units.includes(mate)&&!blocked(mate,mate.orig),...(retained?{ordinaryRetainedReading:true,requiredRetainedReading:retained}:{})});
   if(reading?.reviewedRelation&&live()&&storedCurrent()){claimed.add(u);records.push({token,page:section.p,ordinal:p.ordinal,source:p.source,sourceSHA:p.sourceSHA,logicalOwner:null});}
  }
  if(!current()||!storedCurrent())throw Error('原始字形來源已變更。');

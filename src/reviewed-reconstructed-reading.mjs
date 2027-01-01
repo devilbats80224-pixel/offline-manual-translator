@@ -43,7 +43,7 @@ function relation(pin,source,original,group){
   const matches=knownRecovered.witnessedRecords.filter(r=>r[0]===pin[0]&&r[1]===pin[1]&&r[2]===pin[2]&&r[4]===original&&r[5]===sourceSHA&&r[6]==='426e981b8f93136da615f417fa6fef272694f40432373063a4564c4321c97d22');
   const archive=matches.length===1?knownRecovered.targets[matches[0][6]]:null;
   if(sha(archive)!==matches[0]?.[6]||!printedNumericInvariant(source,archive).exact||translationIssues(source,archive,true).length||!admitsDomainSentence(source,archive)||!conditionScreen(source,archive)||!exactBrandOrder(source,archive))return null;
-  return Object.freeze({kind:'bundled-reviewed-complete-reading',edition:pin[0],page:pin[1],ordinal:pin[2],text:archive,sourceSHA,targetSHA:matches[0][6],priorTargetSHA:targetSHA,retainedArchive:true,sourceOnly:true,paintAuthority:false,automaticStore:false});
+  return Object.freeze({kind:'bundled-reviewed-complete-reading',edition:pin[0],page:pin[1],ordinal:pin[2],text:archive,sourceSHA,targetSHA:matches[0][6],priorTargetSHA:targetSHA,retainedArchive:true,retainedReadingOnly:true,sourceOnly:true,paintAuthority:false,automaticStore:false});
  }
  // The exact TEL OXS purpose note has a separately independently reviewed
  // native recovered archive reading. Preserve that current approved target,
