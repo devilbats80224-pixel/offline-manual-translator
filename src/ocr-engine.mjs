@@ -32,18 +32,9 @@ async function acquireWorkerPackage(){
  };
  try{return {...await slot.ready,release};}catch(error){release();throw error;}
 }
-// One parser-owned readiness wait per current standalone document. The
-// ordinary route has no guessed transfer duration; actual parser completion
-// or the build marker with missing bytes is the terminal package boundary.
-const standaloneWaits=new WeakMap();
-function waitForStandaloneOCR(doc){
- let pending=standaloneWaits.get(doc);if(pending)return pending;
- pending=waitForPackedOCR({doc,deadline:null}).finally(()=>{if(standaloneWaits.get(doc)===pending)standaloneWaits.delete(doc);});
- standaloneWaits.set(doc,pending);return pending;
-}
 export async function openOCR(){
  if(hasHostedSharedRuntime())try{await loadHostedAssetGroup('ocr');}catch(error){throw tagOCRFailure(error,'runtime-assets');}
- else try{await waitForStandaloneOCR(document);}catch(error){throw tagOCRFailure(error,globalThis.Tesseract?.createWorker?'embedded-package':'frontend-unavailable');}
+ else try{await waitForPackedOCR();}catch(error){throw tagOCRFailure(error,globalThis.Tesseract?.createWorker?'embedded-package':'frontend-unavailable');}
  if(!globalThis.Tesseract?.createWorker)throw tagOCRFailure(Error('這一版未附離線圖片辨識'),'frontend-unavailable');
  let packet;try{packet=await acquireWorkerPackage();}catch(error){throw tagOCRFailure(error,'embedded-package');}
  const {root,blob,release}=packet;

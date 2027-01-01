@@ -46,9 +46,9 @@ test('actual OCR session waits for the full offline package and never creates a 
  const run=async({offline,cancel=false,replace=false})=>{
   let release,opened=0,waits=0,closed=0;
   const ready=new Promise(ok=>release=ok),controller=new AbortController(),j={doc:{}};
-  const make=(open)=>({signal:controller.signal,close(){closed++;},recognize:open});
-  const invoke=new Function('fullSopOffline','createDocumentOCRSession','waitForPackedOCR','openOCR','activeDocumentOCR','currentPdfPreviewRecognitionPage','subscribePdfPreviewRecognitionPriority','notePdfPreviewRecognitionDeferred',
-   segment+'return withDocumentOCR;')(offline,make,()=>{waits++;return ready;},async()=>{opened++;return true;},new WeakMap(),currentPdfPreviewRecognitionPage,subscribePdfPreviewRecognitionPriority,notePdfPreviewRecognitionDeferred);
+  const make=(open)=>({signal:controller.signal,close(){closed++;},recognize:open,failure:()=>null});
+  const invoke=new Function('fullSopOffline','createDocumentOCRSession','waitForPackedOCR','openOCR','activeDocumentOCR','currentPdfPreviewRecognitionPage','subscribePdfPreviewRecognitionPriority','notePdfPreviewRecognitionDeferred','cancelled','syntheticPublic','recordOrdinaryFigureFailure',
+   segment+'return withDocumentOCR;')(offline,make,()=>{waits++;return ready;},async()=>{opened++;return true;},new WeakMap(),currentPdfPreviewRecognitionPage,subscribePdfPreviewRecognitionPriority,notePdfPreviewRecognitionDeferred,false,false,()=>{});
   const done=invoke(j,controller.signal,scope=>scope.recognize());
   await Promise.resolve();
   if(offline)assert.equal(opened,0);
