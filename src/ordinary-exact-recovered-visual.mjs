@@ -130,8 +130,9 @@ export async function prepareOrdinaryExactRecoveredVisual({doc,section,page,raw,
    if(!membership||membership.length!==u.boxes.length||!same(membership.flat(),owner.indices)){note('retained-physical-source-membership-held');return {hold:'raw-owner'};}
    const lines=[];for(const [j,b]of u.boxes.entries()){
     const q=scope(b),matches=matchOrdinaryRecoveredLatinLine(trace.out,q,b.text),actual=matches?.length===1?matches[0].map(k=>trace.out[k]):null;
-    if(!actual?.length||!ordinaryVisualSelectedModeZeroShowsDisjoint(trace,actual.map(r=>r.i))||compact(membership[j].map(k=>raw.items[k].str).join(''))!==compact(b.text)||actual.some(r=>!r.style||!rect(r.bounds)||!r.eligible||used.has(r.i)))break;
-    const inks=new Set(actual.map(r=>r.style.ink));if(inks.size!==1||!/^#[0-9a-f]{6}$/iu.test(actual[0].style.ink))break;
+    if(!actual?.length||!ordinaryVisualSelectedModeZeroShowsDisjoint(trace,actual.map(r=>r.i))||compact(membership[j].map(k=>raw.items[k].str).join(''))!==compact(b.text)||actual.some(r=>!rect(r.bounds)||!r.eligible||used.has(r.i)))break;
+    if(actual.some(r=>!r.style))return {hold:'show-style'};
+    const inks=new Set(actual.map(r=>r.style.ink));if(inks.size!==1||!/^#[0-9a-f]{6}$/iu.test(actual[0].style.ink))return {hold:'show-style'};
     const ids=actual.map(r=>r.i),supports=actual.map(r=>project(r.bounds,viewport));lines.push({ids,supports,q:project(q,viewport),style:actual[0].style,styles:actual.map(r=>r.style),text:b.text});
    }
    if(lines.length!==u.boxes.length||requireDamaged&&(!proof.operators.every(n=>lines.some(r=>r.ids.includes(n)))||proof.rawIndices.some(n=>!owner.indices.includes(n))))return {hold:'show-owner'};
