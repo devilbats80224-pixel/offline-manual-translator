@@ -7,6 +7,9 @@ import CFB from '../src/vendor/cfb-legacy-office/index.mjs';
 import pin from '../src/legacy-xls-cfb-pins.json' with {type:'json'};
 import {createNativeXlsSource,createLegacyXlsPreviewBinding} from '../src/legacy-xls-native.mjs';
 import {bindLocalStructuredOfficeSource} from '../src/office-source-registry.mjs';
+import {createOfficeSourceAdapter} from '../src/office-source.mjs';
+import {nativeOriginalReadable} from '../src/native-original-readable.mjs';
+import {openLegacyLayout} from '../src/legacy-office-layout.mjs';
 import init,{convertLegacyToOoxml} from '../src/vendor/zrimo-legacy-office/index.mjs';
 const root=new URL('../',import.meta.url),H=b=>createHash('sha256').update(b).digest('hex'),source=await readFile(new URL('test/fixtures/legacy-office/simple.xls',root)),edition=H(source),target='測試儲存格原位翻譯';
 await init({module_or_path:await readFile(new URL('assets/vendor/zrimo-legacy-office/index_bg.wasm',root))});
@@ -41,4 +44,27 @@ test('actual source-bound current preview registry exports native without OOXML 
  a.doc.fileDigest='f'.repeat(64);assert.throws(()=>bound.export());a.doc.fileDigest=edition;a.doc.sections[0].units=[{...a.unit}];assert.throws(()=>bound.export());
  for(const [ref,style,src] of [['A2',15,'replaceMe'],['A1',14,'replaceMe'],['A1',15,'foreign']]){const q=createLegacyXlsPreviewBinding(source,edition),d=make();q.workbook(ar,parse);q.cell('xl/worksheets/sheet1.xml',ref,style,src,d.unit);assert.equal(q.bind(d.doc),null);}
  const q=createLegacyXlsPreviewBinding(source,edition),d=make();q.workbook(ar,parse);q.cell('xl/worksheets/sheet1.xml','A1',15,'replaceMe',d.unit);q.unsupported();assert.equal(q.bind(d.doc),null);
+});
+
+test('actual native Chinese-only XLS reopen retains final writer identity before original-only source proof',async()=>{
+ const output=createNativeXlsSource(source).serialize([{sheet:'Sheet1',ref:'A1',source:'replaceMe',target}]),digest=H(output);
+ const oldSerializer=globalThis.XMLSerializer;globalThis.XMLSerializer=class{serializeToString(n){return JSON.stringify([n.localName,n.value,n.children.map(c=>this.serializeToString(c))]);}};
+ const ownerFixture=()=>{class E{constructor(localName,value='',children=[]){this.localName=localName;this.value=value;this.children=children;for(const c of children)c.parentElement=this;}get textContent(){return this.value+this.children.map(c=>c.textContent).join('');}contains(n){return n===this||this.children.some(c=>c.contains(n));}cloneNode(){return new E(this.localName,this.value,this.children.map(c=>c.cloneNode()));}getAttributeNS(){return null;}getElementsByTagNameNS(){return [];}}
+ const t=new E('t',target),cell=new E('c','',[t]),root=new E('worksheet','',[cell]),document={documentElement:root};for(const n of [root,cell,t])n.ownerDocument=document;
+ const adapter=createOfficeSourceAdapter('xlsx');assert.equal(adapter.register('xl/worksheets/sheet1.xml',cell,[t],{replaceable:true}),null);
+ const d={sections:[{label:'Excel 原文',units:[]}],fileDigest:digest,renderOfficeComparison(){},async export(){throw Error('modern serialization prohibited');}};
+ return {adapter,t,d};};
+ const node=(attrs,attributes=[])=>({getAttribute:k=>attrs[k]??null,attributes}),sheets=['Sheet1','Sheet2','Sheet3'].map((name,i)=>node({name},[{localName:'id',namespaceURI:'urn:example/relationships',value:'rId'+(i+1)}])),rels=sheets.map((_,i)=>node({Id:'rId'+(i+1),Target:'worksheets/sheet'+(i+1)+'.xml',Type:'urn:relationships/worksheet'}));
+ const ar=Object.fromEntries(['xl/workbook.xml','xl/_rels/workbook.xml.rels',...sheets.map((_,i)=>'xl/worksheets/sheet'+(i+1)+'.xml')].map(p=>[p,p])),parse=p=>({getElementsByTagNameNS:(_ns,n)=>p==='xl/workbook.xml'&&n==='sheet'?sheets:p==='xl/_rels/workbook.xml.rels'&&n==='Relationship'?rels:[]});
+ const bindRows=writer=>{writer.workbook(ar,parse);writer.cell('xl/worksheets/sheet1.xml','A1',15,target,null);};
+ try{
+  // Actual old ordering, same genuine native bytes and original source receipt.
+  const old=ownerFixture(),w=createLegacyXlsPreviewBinding(output,digest);bindRows(w);old.adapter.bind(old.d);assert.equal(nativeOriginalReadable(old.d),true);
+  const late=w.bind(old.d);old.d.export=async()=>late.export();old.d.sameFormatExportAvailable=true;assert.equal(nativeOriginalReadable(old.d),false,'old actual late exporter invalidates immutable proof');
+  let current;
+  const fixed=await openLegacyLayout(output,'xls',{sourceDigest:Promise.resolve(digest),readEngine:async()=>new Uint8Array(await readFile(new URL('assets/vendor/zrimo-legacy-office/index_bg.wasm',root))),openModern(modern,type,writer){assert.equal(type,'xlsx');assert.ok(strFromU8(unzipSync(modern)['xl/worksheets/sheet1.xml']).includes(target));current=ownerFixture();bindRows(writer);return current.adapter.bind(current.d,d=>writer.finalize(d));}});
+  assert.equal(fixed,current.d);assert.equal(fixed.sameFormatExportAvailable,true);assert.equal(nativeOriginalReadable(fixed),true);assert.equal(createNativeXlsSource(new Uint8Array(await (await fixed.export()).blob.arrayBuffer())).cells[0].text,target);
+  const original=fixed.export;fixed.export=async()=>({blob:new Blob()});assert.equal(nativeOriginalReadable(fixed),false);fixed.export=original;assert.equal(nativeOriginalReadable(fixed),false,'exporter ABA cannot restore invalid proof');
+  const again=ownerFixture(),writer=createLegacyXlsPreviewBinding(output,digest);bindRows(writer);again.adapter.bind(again.d,d=>writer.finalize(d));assert.equal(nativeOriginalReadable(again.d),true);again.t.value='其他';assert.equal(nativeOriginalReadable(again.d),false,'changed actual original cell invalidates proof');
+ }finally{globalThis.XMLSerializer=oldSerializer;}
 });

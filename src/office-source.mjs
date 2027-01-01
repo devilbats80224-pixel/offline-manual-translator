@@ -115,13 +115,16 @@ export function createOfficeSourceAdapter(format){
   records.set(unit,r);units.add(unit);privateRows.push({unit,part,nodes: nodes.slice(),source});return unit;
  }
  function protect(unit){const r=records.get(unit);if(!units.has(unit)||!r?.current())throw Error('Office 原始保護文字已變更');r.protected=true;}
- function bind(doc){
+ function bind(doc,finalizeDocument=null){
   if(documents.has(doc))throw Error('Office 來源已綁定');
   const sections=doc.sections,pages=sections.map(section=>({section,label:section.label,unitArray:section.units,units:section.units.slice(),puts:section.units.map(u=>u.put)}));
   const all=pages.flatMap(p=>p.units);
   if(all.length!==units.size||new Set(all).size!==units.size||all.some(u=>!units.has(u)))throw Error('Office 來源不完整');
   let valid=true;
   documents.set(doc,{current(){try{return valid=valid&&doc.sections===sections&&doc.sections.length===pages.length&&pages.every((p,i)=>p.section===doc.sections[i]&&own(p.section,'label',p.label)&&own(p.section,'units',p.unitArray)&&equal(p.section.units,p.units)&&p.units.every((u,i)=>own(u,'put',p.puts[i])));}catch{return valid=false;}},pages});
+  // Any native-format exporter must be installed before the original-only
+  // proof captures method identity. Never rebind or refresh an existing proof.
+  if(finalizeDocument!==null){if(typeof finalizeDocument!=='function')throw Error('Office 匯出綁定不符');finalizeDocument(doc);if(!documents.get(doc)?.current())throw Error('Office 來源已變更');}
   return !units.size?bindNativeOriginalReadable(doc,{hasReadable:originalOwners.length>0,sourceCurrent:()=>documents.get(doc)?.current()===true&&originalOwners.every(current=>current())}):doc;
  }
  function attachPreview(candidate){

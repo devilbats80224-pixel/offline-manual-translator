@@ -260,7 +260,7 @@ function office(buffer,type,legacyXls=null){
       const layout=chunks.flatMap(s=>s.units.flatMap((u,i)=>u.officePlacement==='held-style-or-protected'?[{location:s.label+' · 文字 '+(i+1),state:'office-style-placement-held'}]:u.reflow?[{location:s.label+' · 文字 '+(i+1),state:'office-reflow-risk',...u.reflow}]:[]));
       return {blob:new Blob([zipSync(output,{level:6})],{type:mime+(type==='docx'?'wordprocessingml.document':'spreadsheetml.sheet')}),layout};
     }
-  });
+  },legacyXls?doc=>legacyXls.finalize(doc):null);
 }
 function presentation(buffer){
  const ar=zip(buffer), changes=new Map(), sections=[], source=createOfficeSourceAdapter('pptx');

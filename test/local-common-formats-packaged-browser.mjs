@@ -53,14 +53,15 @@ fixtures.push({type:'xls',mime:'application/vnd.ms-excel',buffer:Buffer.from(leg
  const actual=createNativeXlsSource(bytes);assert.deepEqual(actual.sheets,legacyNative.sheets);assert.deepEqual(actual.cells,[{sheet:'Sheet1',ref:'A1',xf:15,text:'晶圓'}]);
  const z=unzipSync(convertLegacyToOoxml(bytes,'xls')),xml=strFromU8(z['xl/worksheets/sheet1.xml']);assert.match(xml,/>晶圓</u);assert.doesNotMatch(xml,/>Wafer</u);assert.ok(z['xl/worksheets/sheet2.xml']&&z['xl/worksheets/sheet3.xml']);
 }});
+if(process.argv[3]==='xls-only'){const only=fixtures.filter(f=>f.type==='xls');assert.equal(only.length,1);fixtures.splice(0,fixtures.length,...only);}
 const serve=createServer((q,r)=>{
  if(q.url!=='/'||q.method!=='GET')return r.writeHead(404).end();
  r.writeHead(200,{'content-type':'text/html;charset=utf-8'});createReadStream(process.env.PAPERFLOW_TEST_HTML??'dist/維修手冊_離線翻譯.html').pipe(r);
 });
 serve.listen(0,'127.0.0.1');await once(serve,'listening');const origin='http://127.0.0.1:'+serve.address().port+'/';
-let browser,context,stage='start',which='all';
+let browser,context,stage='start',which='all',unexpectedExit=null,closing=false;
 try{
- browser=await (ios?webkit:chromium).launch(ios?{}:{executablePath:process.env.CHROME_PATH});
+ browser=await (ios?webkit:chromium).launch(ios?{}:{executablePath:process.env.CHROME_PATH});browser.on('disconnected',()=>{if(!closing)unexpectedExit='browser-disconnected';});
  context=await browser.newContext({...ios?devices['iPhone 13']:profile==='android-chromium'?devices['Pixel 7']:{},acceptDownloads:true,serviceWorkers:'block'});
  const outward=[],errors=[];
  await context.route(/^https?:/u,r=>r.request().isNavigationRequest()&&r.request().url()===origin?r.continue():(outward.push(new URL(r.request().url()).origin),r.abort()));
@@ -78,7 +79,7 @@ try{
    return post.call(this,m,...args);
   };
  });
- const p=await context.newPage();p.on('pageerror',e=>errors.push(e.name));
+ const p=await context.newPage();p.on('pageerror',e=>errors.push(e.name));p.on('crash',()=>{if(!closing)unexpectedExit='page-crashed';});p.on('close',()=>{if(!closing&&!unexpectedExit)unexpectedExit='page-closed';});
  await p.goto(origin,{timeout:60000});
  const input=p.locator('#file'),compare=p.locator('#office-compare-open'),panel=p.locator('#office-compare'),before=p.locator('#office-compare-before'),after=p.locator('#office-compare-after');
  const names=fixtures.map(x=>'synthetic-native.'+x.type);
@@ -109,9 +110,10 @@ try{
  }
  stage='native-reopen-batch';which='all';
  await input.setInputFiles(reopened);
- await p.waitForFunction(n=>[...document.querySelectorAll('#queue .doc-tab')].filter(x=>x.textContent.startsWith('reopened-native.')).length===n&&[...document.querySelectorAll('#queue .doc-tab')].filter(x=>x.textContent.startsWith('reopened-native.')).every(x=>x.dataset.stage==='ready'&&x.dataset.processing==='ready')&&document.querySelector('#stop').disabled,reopened.length,{timeout:90000});
+ await p.waitForFunction(n=>{const rows=[...document.querySelectorAll('#queue .doc-tab')].filter(x=>x.textContent.startsWith('reopened-native.'));return rows.some(x=>x.dataset.processing==='error')||rows.length===n&&rows.every(x=>x.dataset.stage==='ready'&&x.dataset.processing==='ready')&&document.querySelector('#stop').disabled;},reopened.length,{timeout:90000});
+ const reopenStates=await p.evaluate(()=>[...document.querySelectorAll('#queue .doc-tab')].filter(x=>x.textContent.startsWith('reopened-native.')).map(x=>({stage:x.dataset.stage,processing:x.dataset.processing})));assert.equal(reopenStates.length,reopened.length);assert.ok(reopenStates.every(x=>x.stage==='ready'&&x.processing==='ready'),'native reopen reached non-ready terminal state '+JSON.stringify(reopenStates));
  for(const f of fixtures){which=f.type;stage='reopened-native-preview';await p.locator('.doc-tab').filter({hasText:'reopened-native.'+f.type}).click();await expect(compare).toBeEnabled();await compare.click();await panel.waitFor({state:'visible'});if(profile!=='desktop'){await p.locator('#office-compare-source').click();await expect(before).toBeVisible();}assert.match(await before.textContent(),/晶圓/u,'reopen genuine downloaded native source');await expect(p.locator('#save')).toBeEnabled({timeout:15000});await expect(p.locator('.doc-tab').filter({hasText:'reopened-native.'+f.type})).toContainText('原文可預覽／儲存');await p.locator('#office-compare-close').click();}
  assert.equal((await p.evaluate(()=>window.__nativeDocumentWork.translate)),0,'known approved source uses no model translation');
  assert.deepEqual(outward,[]);assert.deepEqual(errors,[]);console.log(JSON.stringify({profile,formats:fixtures.length,actualNativeReopen:fixtures.length,modelTranslation:0,outward:0,pageErrors:0}));
-}catch(error){console.error(JSON.stringify({profile,format:which,stage,expected:'current native upload/preview/export/reopen and no repeated source work',actual:error.name,firstFailure:error.message}));throw error;}
-finally{await context?.close();await browser?.close();serve.closeAllConnections();await new Promise(r=>serve.close(r));}
+}catch(error){console.error(JSON.stringify({profile,format:which,stage,expected:'current native upload/preview/export/reopen and no repeated source work',actual:error.name,firstFailure:error.message,unexpectedExit}));throw error;}
+finally{closing=true;await context?.close();await browser?.close();serve.closeAllConnections();await new Promise(r=>serve.close(r));}

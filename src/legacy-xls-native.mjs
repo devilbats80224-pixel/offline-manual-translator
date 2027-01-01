@@ -67,13 +67,15 @@ const desc=(n,name)=>Array.from(n?.getElementsByTagNameNS('*',name)??[]),attr=(n
 export function createLegacyXlsPreviewBinding(bytes,edition){
  if(typeof edition!=='string'||!/^[a-f0-9]{64}$/u.test(edition))return null;
  let native;try{native=createNativeXlsSource(bytes);}catch{return null;}
- let parts=null,invalid=false;const rows=new Map(),expected=new Map(native.cells.map(c=>[key(c.sheet,c.ref),c]));
+ let parts=null,invalid=false,finalized=null;const rows=new Map(),expected=new Map(native.cells.map(c=>[key(c.sheet,c.ref),c]));
  return Object.freeze({
  workbook(ar,parse){try{const w=parse(ar['xl/workbook.xml'],'xl/workbook.xml'),r=parse(ar['xl/_rels/workbook.xml.rels'],'xl/_rels/workbook.xml.rels'),rels=new Map();
  for(const n of desc(r,'Relationship')){const id=attr(n,'Id'),target=attr(n,'Target'),type=attr(n,'Type');if(type?.endsWith('/worksheet')&&attr(n,'TargetMode')!=='External'){check(id&&!rels.has(id)&&typeof target==='string');const path=target.startsWith('/xl/')?target.slice(1):'xl/'+target;check(/^xl\/worksheets\/[^/]+\.xml$/u.test(path)&&ar[path]);rels.set(id,path);}}
  const sheets=desc(w,'sheet'),names=sheets.map(n=>attr(n,'name'));check(equal(names,native.sheets));parts=new Map();for(const n of sheets){const id=Array.from(n.attributes).find(a=>a.localName==='id'&&/\/relationships$/u.test(a.namespaceURI??''))?.value,path=rels.get(id);check(path&&!parts.has(path));parts.set(path,attr(n,'name'));}check(parts.size===rels.size);}catch{invalid=true;}},
  cell(part,ref,style,text,unit){try{check(parts?.has(part));const k=key(parts.get(part),ref),want=expected.get(k);check(want&&!rows.has(k)&&want.xf===Number(style??0)&&want.text===text&&(!/[A-Za-z]/u.test(text)||unit&&readOfficeSourceUnit(unit)?.source===text));rows.set(k,{want,unit});}catch{invalid=true;}},
  unsupported(){invalid=true;},
+ finalize(doc){if(finalized)return;const writer=this.bind(doc);if(!writer)return;const exporter=async()=>writer.export();doc.export=exporter;doc.outputExtension='xls';doc.legacyOriginalType='xls';doc.sameFormatExportAvailable=true;finalized={doc,exporter};},
+ isFinalized(doc){return finalized?.doc===doc&&doc.export===finalized.exporter&&doc.sameFormatExportAvailable===true&&documents.get(doc)?.current()===true;},
  bind(doc){if(invalid||!parts||rows.size!==expected.size||!documents.get(doc)?.current())return null;const units=doc.sections.flatMap(s=>s.units),mapped=[...rows.values()].map(r=>r.unit).filter(Boolean);if(units.length!==mapped.length||new Set(mapped).size!==units.length||units.some(u=>!mapped.includes(u)))return null;
  return Object.freeze({export(){check(doc.fileDigest===edition&&documents.get(doc)?.current());const edits=[];for(const {want,unit} of rows.values()){if(!unit)continue;const c=readOfficeSourceUnit(unit);check(c?.source===want.text);if(c.placement==='native-draft-set'){check(typeof c.target==='string'&&unit.tr===c.target);edits.push({sheet:want.sheet,ref:want.ref,source:want.text,target:c.target});}else check(c.placement==='original'&&(!c.target||c.target===want.text));}return {blob:new Blob([native.serialize(edits)],{type:'application/vnd.ms-excel'}),layout:[]};}});
  }});
