@@ -86,3 +86,19 @@ test('actual corresponding KLA native source pages correct the equipment recipe 
   assert.equal(readOrdinaryFlexibleAuthoredSpans({...args,roleProof:{roles:showRuns,current:()=>true}}),null,'forged role proof cannot paint');
  }
 });
+
+test('reviewed actual Yale recipe-editor profile and stage control respect adjacent printed icon ownership',async()=>{
+ const {default:packs}=await import('../src/public-draft-result-pack.json',{with:{type:'json'}});
+ const {readRetainedSearchablePage}=await import('../src/retained-searchable-archive.mjs');
+ const {readPublisherProfilometerUi}=await import('../src/publisher-profilometer-ui-relations.mjs');
+ const d=packs.find(p=>p.id==='yale-kla-p7'),archive=readRetainedSearchablePage(d,4),lines=archive.body.lines;
+ for(const n of [10,11,12,13,14]){
+  const source=lines[n],target=archive.rows.find(r=>r.rowId===n).translation,ctx={prev3:lines[n-3],prev2:lines[n-2],prev:lines[n-1],next:lines[n+1],next2:lines[n+2],next3:lines[n+3]};
+  assert.equal(readPublisherProfilometerUi(source,ctx),target);
+  assert.equal(readApprovedDomainRelation(source,lines),target);
+  assert.equal(readPublisherProfilometerUi(source,{...ctx,prev:'unrelated user account'}),null);
+  const wrong=lines.slice();wrong[n-1]='unrelated user account';assert.equal(readApprovedDomainRelation(source,wrong),null);
+  const r=await renderText(source,new Map(),no,{nativePageLines:lines,maintenanceContext:true});
+  assert.equal(r.text,target);
+ }
+});

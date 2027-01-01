@@ -6,7 +6,7 @@ import {prepareApprovedWholeNativeCorrectionMembers} from '../src/ordinary-revie
 import {readAcceptedPageAssociation} from '../src/reviewed-accepted-page-associations.mjs';
 import {parseGlossary,glossarySeed} from '../src/core.mjs';
 test('current exact archived whole UI/caption and damaged procedure source reuses its independently verified member vector before inference',()=>{
- for(const [id,page,groups] of [['amat-p5000-rit-teos',5,[[12,13],[18,19]]],['foamtec-18',5,[[14,15,16]]],['foamtec-20',5,[[12,13]]]]){
+ for(const [id,page,groups] of [['amat-p5000-rit-teos',5,[[12,13],[18,19]]],['foamtec-18',5,[[14,15,16]]],['foamtec-20',5,[[12,13]]],['yale-kla-p7',4,[[16,17]]]]){
   const p=packs.find(x=>x.id===id),archive=readRetainedSearchablePage(p,page),s=structuredClone(archive.effectiveSourceVariant??p.nativeSkeleton[page-1]),sections=Array.from({length:p.pages},(_,i)=>i+1===page?s:{p:i+1}),doc={fileDigest:p.rawSHA,sections,nativeSourceItemAt:bindNativeItemOwnershipDocument(sections,p.rawSHA)},items=[],bindings=new Map(),terms=parseGlossary(glossarySeed),args={doc,section:s,terms,current:()=>true};
   assert.deepEqual(s.units.map(u=>u.orig),archive.body.lines);
   assert.equal(prepareApprovedWholeNativeCorrectionMembers(args).size,0,'copied source graph is not a private raw-owner proof');

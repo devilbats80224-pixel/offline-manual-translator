@@ -20,6 +20,17 @@ export function readPublisherProfilometerUi(t,ctx){
  if(t==='2. Navigate to the Control Stage screen by pressing “Stage Control ( )" button.'&&ctx.prev==='right corner.'&&ctx.prev2==='1. Save the data as desired, then exit the Analysis screen by clicking the X button in the top'&&ctx.next==='3. Press "MAN LOAD (')
   return '2. 按下平台控制（Stage Control）鍵，進入控制平台畫面。';
 
+ // The recipe editor's four separately printed cells straddle the
+ // original icons. This exact contextual sequence is not a user profile,
+ // food recipe or stage of a process. Never name the unprinted icons.
+ const profileRows=['KLA P-7 Contact Profiler SOP','i. Profile Type: Determines whether the recipe is for peaks (','), valleys (','), or','both (','5. Once the scanning parameters are determined, press the "Stage Control ( )" button to return to the stage control screen.','Loading the sample:','1. Check if the the stage is in the sample-loading position. If the stage is not in the loading position, press "MAN LOAD ('];
+ const profileTargets=['i. 輪廓類型：決定配方適用於凸峰（','）、凹谷（','）或','兩者（','5. 確定掃描參數後，按下「Stage Control（載台控制）」（）按鈕，回到載台控制畫面。'];
+ const profileIndex=profileRows.indexOf(t);
+ if(profileIndex>=1&&profileIndex<=5){
+  const available=[ctx.prev3,ctx.prev2,ctx.prev,t,ctx.next,ctx.next2,ctx.next3];
+  if(available.every((v,j)=>{const expected=profileRows[profileIndex+j-3];return expected===undefined||v===expected;}))return profileTargets[profileIndex-1];
+ }
+
  // Native text around two independently printed inline controls. Only
  // the visible text pieces are translated here: the image lane owns each
  // actual button and its reading. Never supply an inferred button label.
