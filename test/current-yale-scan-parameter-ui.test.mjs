@@ -1,0 +1,13 @@
+import test from 'node:test';import assert from 'node:assert/strict';import{createHash}from'node:crypto';
+import packs from '../src/public-draft-result-pack.json' with {type:'json'};import records from '../src/recovered-reviewed-preview-data.mjs';
+const H=x=>createHash('sha256').update(x).digest('hex'),pack=packs.find(x=>x.id==='yale-kla-p7'),page=3,q=records.find(x=>x.edition===pack.rawSHA&&x.page===page);
+test('actual Yale scan-parameter panel has localized UI, source values, radio selection and arrow preserved, and complete scan safety direction',async()=>{
+ const {readEarlyBundledDraft,readBundledCompletedVisualFrame,readVerifiedInstalledVisualArchive}=await import('../src/reviewed-results-pack.mjs');const {createCanvas,loadImage}=await import('@napi-rs/canvas');
+ const prior=readEarlyBundledDraft({sha:pack.rawSHA,bytes:pack.rawBytes,recipe:pack.recipe}),body=prior.body[page-1],image=prior.images[page-1];assert.ok(prior.completedFramePages.includes(page));
+ const f=await readBundledCompletedVisualFrame(prior,page,{body,image,geometry:pack.nativeSkeleton[page-1].view,current:()=>true});assert.ok(f?.current());assert.equal(f.saveAuthority,false);assert.equal(f.paintAuthority,false);assert.equal(H(f.after),q.afterSHA);assert.equal(f.graphicRows.length,38);assert.ok(readVerifiedInstalledVisualArchive(f,{page,body,image})?.current());
+ assert.match(body.result[17],/起點、中心點或終點/);assert.match(body.result[20],/由左至右掃描.*180 度/);assert.match(body.result[12],/不得用他人的製程配方覆蓋/);
+ const contexts=await Promise.all([f.before,f.after].map(async bytes=>{const im=await loadImage(Buffer.from(bytes)),cv=createCanvas(im.width,im.height),ctx=cv.getContext('2d');ctx.drawImage(im,0,0);return ctx;}));
+ const ol=(a,b)=>a[0]<b[2]&&b[0]<a[2]&&a[1]<b[3]&&b[1]<a[3];for(const box of [[172,16,239,31],[173,70,241,114],[176,142,241,159],[382,117,394,153],[174,191,242,224],[334,191,403,225],[173,247,240,278],[333,247,401,266],[173,289,240,328]])assert.ok(q.graphics.every(r=>!ol(r.sourceAssetBox,box)),'protected source numeric/input/arrow state unchanged');
+ for(const o of q.localGraphicReview.screenOwners){const[x,y,r,b]=o.sourceFrameBox,w=r-x,h=b-y,mask=new Uint8Array(w*h);for(const v of q.graphics.filter(v=>v.ownerXref===o.ownerXref)){const[a,z,c,d]=v.boxes[0];for(let j=z-y;j<d-y;j++)mask.fill(1,j*w+a-x,j*w+c-x);}
+ for(const [i,ctx]of contexts.entries()){const rgba=ctx.getImageData(x,y,w,h).data;assert.equal(H(rgba),i?o.afterFrameRGBA:o.sourceFrameRGBA);const keep=Buffer.alloc((w*h-o.regionPixelCount)*4);let k=0;for(let n=0;n<mask.length;n++)if(!mask[n]){keep.set(rgba.subarray(n*4,n*4+4),k);k+=4;}assert.equal(k,keep.length);assert.equal(H(keep),i?o.afterNontextRGBA:o.sourceNontextRGBA);}}
+});
