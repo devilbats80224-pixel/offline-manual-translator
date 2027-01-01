@@ -24,7 +24,7 @@ const operationalPolarity=(s,zh)=>[...s.matchAll(zh?
  /(?:不得|禁止|切勿|勿|不可(?!靠)|不應|不要|不必|無需|無須|無法|不(?:清潔|擦拭|檢查|移動|轉動|安裝|拆除|使用|沖洗|乾燥))/gu:
  /\b(?:do\s+not|never|must\s+not|shall\s+not|should\s+not|need\s+not|no\s+need\s+to|not\s+able\s+to|cannot|can['’]t)\b/giu)].length;
 const directionRoles=(s,zh)=>{
- const re=zh? /逆時針|順時針|向左|往左|向右|往右|向內|往內|向外|往外|(?:由|從|自)上(?:往|而|到|至|向)下|向上|往上|向下|往下|(?:由|從|自)後(?:往|而|向|到|至)前/gu:
+ const re=zh? /逆時針|順時針|向左|往左|向右|往右|向內|往內|向外|往外|(?:由|從|自)上(?:往|而|到|至|向)下|向上|往上|向下|(?<!前)往下|(?<=前)往下(?!一(?:個|頁|層|步|項|站|張|筆))|(?:由|從|自)後(?:往|而|向|到|至)前/gu:
  /\b(?:counter[ -]?clockwise|anti[ -]?clockwise|clockwise|(?:move|turn|slide|push|pull)\s+(?:to\s+the\s+)?(?:left|right)|inwards?|outwards?|upwards?|downwards?|top[- ]\s*(?:to[- ]\s*(?:bottom|bo�om|down)|down)|back[- ](?:to[- ])?front|(?:slide\s+(?:[A-Za-z0-9-]+[®™]?\s+){1,5}down\s+into|scrub\s+down\s+into|work(?:ing)?\s+from\s+(?:the\s+)?highest\s+point\s+down)|(?:lift(?:ing)?(?!\s+ring\s+wipe[- ]down\b)|lower(?:ing)?|tilt(?:ing)?|turn(?:ing)?|rotat(?:e|ing)|mov(?:e|ing)|scroll(?:ing)?)\s+(?:the\s+)?(?:[A-Za-z]+\s+){0,3}(?:straight\s+)?(?:up|down))\b/giu;
  return Array.from(s.matchAll(re),m=>{
  const x=m[0].toLowerCase();

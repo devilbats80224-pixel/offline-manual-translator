@@ -20,3 +20,11 @@ test('if-not continuation keeps a required action positive rather than reversing
  assert.equal(conditionScreen(source,'確認冰水機上方水桶內的水位接近標示線；若未達標示線，請使用橘色注水旋鈕加水。'),true);
  assert.equal(conditionScreen(source,'確認冰水機上方水桶內的水位接近標示線；若未達，請勿使用橘色注水旋鈕加水。'),false);
 });
+
+test('next-layer navigation is not a physical downward direction',()=>{
+ const source='At Layer, click Next for the next Layer. Click Exit when finished.';
+ assert.equal(conditionScreen(source,'在圖層（Layer）欄位點選「下一個（Next）」，前往下一個圖層。完成後點選「離開（Exit）」。'),true);
+ assert.equal(conditionScreen(source,'在圖層（Layer）欄位點選「下一個（Next）」，往下移動。完成後點選「離開（Exit）」。'),false);
+ assert.equal(conditionScreen(source,'在圖層欄位點選 Next（下一個），前往下一個圖層。完成前點選 Exit（離開）。'),false);
+ assert.equal(conditionScreen('Rotate MiniMOP Head down.','往下轉動 MiniMOP 拖把頭。'),true);
+});
