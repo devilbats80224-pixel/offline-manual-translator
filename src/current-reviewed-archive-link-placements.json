@@ -2968,5 +2968,137 @@
         "targetCropRGBASHA": "05cacd468d9d42b6f30cabd268b73642b55e8da90724d75437c3f85a043a1e8f"
       }
     ]
+  },
+  {
+    "schema": "reviewed-current-exact-archive-link-placement-v1",
+    "edition": "8fa2fec27191a146a9feb853a75358577f2d98c53d8b8761e81326b3e7785869",
+    "page": 6,
+    "sourceReviewRosterSHA": "09de019810e8703f42a75d171a0aa89bea2b58c40e0807a54076899823cf95a5",
+    "archiveProofSHA": "ec63810fcdee3fd88ecfcad1c06dceeac7dc4949ccaf81b6ef7df845eeee7569",
+    "beforeSHA": "217c1a422f651495683672607552ff2f909fd7ed7410ed89240c027743af435b",
+    "afterSHA": "872f885ce948bc1ba353d430f12a08f11ed11372cbe39d4656762c5a0df251a6",
+    "geometry": [
+      612,
+      792,
+      928,
+      1200,
+      0
+    ],
+    "sourceOnly": true,
+    "paintAuthority": false,
+    "saveAuthority": false,
+    "links": [
+      {
+        "sourceId": "39R",
+        "uriSHA": "ca5996f419714104cd1c3c68271de36535ca49a1571aacdf2a2ec3edc40039eb",
+        "sourceRect": [
+          303.3,
+          555.276,
+          351.258,
+          570.168
+        ],
+        "flags": 4,
+        "sourcePixelBox": [
+          459,
+          336,
+          533,
+          359
+        ],
+        "sourceCropRGBASHA": "b7dbcc9928015fe83f537d54c83fec9a84d7a330e57c58d1cab2c5172095ba9c",
+        "sourceText": "HT5790S",
+        "targetText": "HT5790S",
+        "rowId": 7,
+        "rowSourceSHA": "8d78faefe5ebbc214aec3128c62228d138407c99fb2a9f903634a2f37ac46ef1",
+        "rowTargetSHA": "2c79d5b2303b17a5147ba73826ffc3f65b7b9048a4655bacd896b1d8914fdd6b",
+        "targetPixelBox": [
+          523,
+          316,
+          603,
+          337
+        ],
+        "targetCropRGBASHA": "161e2011111d9bc9a22ff72d0afc6e7dbe4a267bf5d52c8784a44870428ce7d2"
+      }
+    ]
+  },
+  {
+    "schema": "reviewed-current-exact-archive-link-placement-v1",
+    "edition": "8fa2fec27191a146a9feb853a75358577f2d98c53d8b8761e81326b3e7785869",
+    "page": 7,
+    "sourceReviewRosterSHA": "4676d4835e90ecf42bd3501773482d7a603bc7df6134f6f98ea9526e5553a632",
+    "archiveProofSHA": "0824fdcf3f42bbbb2c5ea5347651e955b17f03afec759f661975aa6c2cb0abe0",
+    "beforeSHA": "e04f52f255cacc33586a05082a2a90f178c90211bedcbd2b3c985e4d3b56a1b0",
+    "afterSHA": "a7022ea6b3428d3eaeb9854641c559f09fee038905be184f6284b785d1f7adee",
+    "geometry": [
+      612,
+      792,
+      928,
+      1200,
+      0
+    ],
+    "sourceOnly": true,
+    "paintAuthority": false,
+    "saveAuthority": false,
+    "links": [
+      {
+        "sourceId": "45R",
+        "uriSHA": "ca5996f419714104cd1c3c68271de36535ca49a1571aacdf2a2ec3edc40039eb",
+        "sourceRect": [
+          135,
+          639.756,
+          182.958,
+          654.648
+        ],
+        "flags": 4,
+        "sourcePixelBox": [
+          204,
+          208,
+          278,
+          231
+        ],
+        "sourceCropRGBASHA": "4e58d91eb7b057c6ab00662e4c801ab38574bddfa97d4d586b14f2497e1dbf04",
+        "sourceText": "HT5790S",
+        "targetText": "HT5790S",
+        "rowId": 5,
+        "rowSourceSHA": "b822a8b8e76899fc0cf3a08ec23e9502d6873b6ae7adb7b76c314b425f432555",
+        "rowTargetSHA": "64b39f505872b001609a2bf861da90903cb5feddb9df83459d6bad9d8aeb9447",
+        "targetPixelBox": [
+          351,
+          189,
+          428,
+          208
+        ],
+        "targetCropRGBASHA": "60adcecf760183bad03e53df4c63b8522a17a396cb238826ce26108d6a9950df"
+      },
+      {
+        "sourceId": "46R",
+        "uriSHA": "ca5996f419714104cd1c3c68271de36535ca49a1571aacdf2a2ec3edc40039eb",
+        "sourceRect": [
+          289.26,
+          581.856,
+          343.885,
+          597.12
+        ],
+        "flags": 4,
+        "sourcePixelBox": [
+          438,
+          295,
+          522,
+          319
+        ],
+        "sourceCropRGBASHA": "5ce6b5e6273c36e2d2bfdcbca6045ee6af66aaf1d89d243797095776e440aa32",
+        "sourceText": "HT5790S",
+        "targetText": "HT5790S",
+        "rowId": 7,
+        "rowSourceSHA": "a2416d59a6f9bbf136f82b0015705d407f82f56b87c731f53264d6e4c9d4ee88",
+        "rowTargetSHA": "a3e7a0f18e770acc6a31c40522e91b9c3fdff37b3d6d74c774e57775ad84f76a",
+        "targetPixelBox": [
+          621,
+          255,
+          701,
+          276
+        ],
+        "targetCropRGBASHA": "1a1a75675c405238896cc24473f926effdd7dd8596254cc8f6af62217ad669ae"
+      }
+    ]
   }
 ]
