@@ -128,7 +128,7 @@ test('mixed stale plus competing native rejection or cleanup failure always keep
 test('explicit generic unsupported owner rolls back as rejection, never masks genuine stale custody',async()=>{
  const {beginProtectedOwnerPdf,protectedOwnerPdfCommitState,stageProtectedOwnerPdfCommit}=await import('../src/pdf-native-scoped-layout.mjs');
  const source=readFileSync(new URL('../src/native-generic-commit-collector.mjs',import.meta.url),'utf8'),layout=readFileSync(new URL('../src/layout.mjs',import.meta.url),'utf8');
- const from=source.indexOf('const max='),to=source.indexOf('export function createReviewedGenericCommitCollector(');assert.ok(from>=0&&to>from);
+ const from=source.indexOf('const hex='),to=source.indexOf('export function createReviewedGenericCommitCollector(');assert.ok(from>=0&&to>from);
  class PDFDocument{}
  const makeView=scale=>({viewBox:[0,0,100,100],rotation:0,userUnit:1,scale,transform:[scale,0,0,-scale,0,100*scale],convertToViewportPoint:(x,y)=>[x*scale,100*scale-y*scale],clone:({scale})=>makeView(scale)});
  const build=new Function('PDFDocument','beginProtectedOwnerPdf','protectedOwnerPdfCommitState','captureReviewedGenericNativeTransactionOwner','fastExactPhysicalSourceBytesEqual',source.slice(from).replaceAll('export ','')+'return createReviewedGenericCommitCollector;');

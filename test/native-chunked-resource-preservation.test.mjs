@@ -70,13 +70,13 @@ test('bounded damaged multi-page graph preserves full old graph, exact layer has
 });
 
 test('bounded host lease snapshots before await and rereads genuine host after external current callback, sticky byte drift',async()=>{
- const {readFile}=await import('node:fs/promises'),fixed=await import('../src/native-reviewed-fixed-bytes.mjs'),code=await readFile(new URL('../src/native-original-resource-preservation.mjs',import.meta.url),'utf8'),a=code.indexOf('export async function joinBoundedReviewedDamagedCarrierLayers('),b=code.indexOf('// A distinct bounded source-only path',a);
+ const {readFile}=await import('node:fs/promises'),fixed=await import('../src/native-reviewed-fixed-bytes.mjs'),code=await readFile(new URL('../src/native-original-resource-preservation.mjs',import.meta.url),'utf8'),a=code.indexOf('async function joinReviewedDamagedCarrierLayers('),b=code.indexOf('// A distinct bounded source-only path',a);
  assert.ok(a>=0&&b>a);
  const wrapper=code.slice(a,b).replace('export async function','async function').replace("await import('./native-reviewed-damaged-host.mjs')",'await readHostModule()'),sourceSha='0'.repeat(64);
  const setup=()=>{
   const source=new Uint8Array([1,2,3]),doc={fileDigest:sourceSha},host={},parts=[1,2].map(page=>({page,clean:new Uint8Array([page]),visible:new Uint8Array([page]),final:new Uint8Array([page])})),token={binding:{sourceSha,pageNumber:1}},state={live:true,join:0,read:0,callback:0,copies:0},reader=(h,d,s)=>{state.read++;return state.live&&h===host&&d===doc&&s===source?token:null;},readHostModule=async()=>({readReviewedDamagedHostBoundCarrier:reader,readReviewedDamagedHostBoundCarriers:()=>null});
   const instrumented={...fixed,copyReviewedFixedBytes:value=>{state.copies++;return fixed.copyReviewedFixedBytes(value);}};
-  const run=(callback,hook=readHostModule,joinHook=async(_args,_budget,_bindings,snapshot)=>{state.join++;assert.notEqual(snapshot.source,source);assert.notEqual(snapshot.parts[0].clean,parts[0].clean);return {sourceOnly:true};},d=doc)=>new Function(...Object.keys(instrumented),'limit','contentBytes','chunkDeadlineMs','readHostModule','joinMultiPageCarrierLayers',wrapper+'\nreturn joinBoundedReviewedDamagedCarrierLayers;')(...Object.values(instrumented),16*1024*1024,65536,5000,hook,joinHook)({host,doc:d,source,sourceSha,parts,current:()=>{state.callback++;return callback();}});
+  const run=(callback,hook=readHostModule,joinHook=async(_args,_budget,_bindings,snapshot)=>{state.join++;assert.notEqual(snapshot.source,source);assert.notEqual(snapshot.parts[0].clean,parts[0].clean);return {sourceOnly:true};},d=doc)=>new Function(...Object.keys(instrumented),'limit','contentBytes','chunkDeadlineMs','readHostModule','joinMultiPageCarrierLayers',wrapper+'\nreturn joinReviewedDamagedCarrierLayers;')(...Object.values(instrumented),16*1024*1024,65536,5000,hook,joinHook)({host,doc:d,source,sourceSha,parts,current:()=>{state.callback++;return callback();}});
   return {source,doc,host,parts,state,run,readHostModule};
  };
  const good=setup();assert.ok(await good.run(()=>true));assert.equal(good.state.join,1);assert.equal(good.state.copies,7);
