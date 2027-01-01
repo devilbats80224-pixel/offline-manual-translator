@@ -14,7 +14,7 @@ import {installPreviewSchedulingTrace,recordPreviewSchedulingConsole,previewSche
 import {atomicPrimaryHostStage,atomicPrimaryHostRasterEvidence} from '../src/pdf-native-atomic-primary-wire.mjs';
 import {atomicIndependentRasterFailure,atomicPreviewWaitFailure} from './atomic-preview-failure-summary.mjs';
 import {prepareAtomicPrimaryNativeSource} from '../src/pdf-native-primary-group-source.mjs';
-import {readFo13PreviewFrames,independentFo13CleanPreviewProof,independentlyCompareFo13Frames} from './fo13-clean-preview-proof.mjs';
+import {readFo13PreviewFrames,independentFo13CleanPreviewProof,independentlyCompareFo13Frames,rebaseIndependentFo13Source} from './fo13-clean-preview-proof.mjs';
 import {nativeRasterHeadingReproof} from '../src/native-raster-heading-reproof.mjs';
 import {verifiedNativeHeading} from '../src/native-contextual-heading.mjs';
 import {fenceDisplayScope} from '../src/display-neighbor-fence.mjs';
@@ -639,11 +639,11 @@ async function verifyFo13IndependentCleanPreview(view,hostContext,width,height,s
  }finally{await task.destroy();}
  phase='source-omission';const omitted=await prepareSourceBoundPageOmission({source:new Uint8Array(input),sourceSha:row.sha256,pageNumber:page,displayRotation:0,targets,open,OPS});
  need(omitted?.binding.operators===(page===4?3:9),'Fo13 independent preview source omission');
- phase='actual-frame-read';const frames=await view.evaluate(readFo13PreviewFrames,{width,height});
+ phase='actual-frame-read';const frames=await view.evaluate(readFo13PreviewFrames,{width,height,page});
  phase='pinned-module-read';
  const [pdfModule,workerModule,jbig]=await Promise.all([readFile('node_modules/pdfjs-dist/legacy/build/pdf.mjs','utf8'),readFile('node_modules/pdfjs-dist/legacy/build/pdf.worker.mjs','utf8'),readFile('node_modules/pdfjs-dist/wasm/jbig2.wasm')]);
  phase='independent-context-page';isolated=await hostContext.newPage();
- phase='independent-page-navigation';await isolated.goto(base+'/fo13-independent-proof/');phase='independent-browser-evaluate';return await isolated.evaluate(independentFo13CleanPreviewProof,{source:input.toString('base64'),omitted:Buffer.from(omitted.bytes).toString('base64'),pdfModule,workerModule,jbig:jbig.toString('base64'),comparisonSource:independentlyCompareFo13Frames.toString(),frames,width,height,scopes,rasters,genericReceipt,page,sourceStroke,sourceLiveOwnerClean});}
+ phase='independent-page-navigation';await isolated.goto(base+'/fo13-independent-proof/');phase='independent-browser-evaluate';return await isolated.evaluate(independentFo13CleanPreviewProof,{source:input.toString('base64'),omitted:Buffer.from(omitted.bytes).toString('base64'),pdfModule,workerModule,jbig:jbig.toString('base64'),comparisonSource:independentlyCompareFo13Frames.toString(),rebaseSource:rebaseIndependentFo13Source.toString(),sourceSHA:row.sha256,frames,width,height,scopes,rasters,genericReceipt,page,sourceStroke,sourceLiveOwnerClean});}
  catch{return {stage:phase,proof:null};}
  finally{await isolated?.close().catch(()=>{});}
 }

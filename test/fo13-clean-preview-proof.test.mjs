@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {ownedOmissionRasterProof,projectFo13HostOwnerOnlyFrames,scopedFo13OriginalExteriorWitness,scopedOwnedOmissionCanvasWitness,scopedDirectCanvasWitness,beginCommittedOwnerDeltaLedger} from '../src/pdf-native-scoped-layout.mjs';
 import {independentlyCompareFo13Frames} from './fo13-clean-preview-proof.mjs';
+import * as independentProof from './fo13-clean-preview-proof.mjs';
 test('source-owned removal over exact protected image is accepted only against independent clean frame, never arbitrary protected delta',()=>{
  const width=30,height=30,scopes=[[1,1,12,10],[1,12,12,23]],rasters=Array.from({length:7},(_,i)=>i===5?[1,13,3,16]:[20,i*3,22,i*3+2]);
  const make=()=>new Uint8ClampedArray(width*height*4).fill(255),original=make(),clean=make(),final=make();
@@ -51,8 +52,8 @@ import {readFileSync} from 'node:fs';
 test('actual independent Fo13 harness uses enclosing BrowserContext for both Page and SOP Frame; earliest bounded phase survives failures',async()=>{
  const script=readFileSync(new URL('./public-technical-phrase-browser.mjs',import.meta.url),'utf8');
  const start=script.indexOf('async function verifyFo13IndependentCleanPreview('),end=script.indexOf('async function verifyPreview(',start);assert.ok(start>=0&&end>start);
- const run=new Function('env',`const {getDocument,VerbosityLevel,input,H,fo13LineHashes,fo13NativeScopes,prepareSourceBoundPageOmission,row,OPS,need,readFo13PreviewFrames,readFile,base,independentFo13CleanPreviewProof,independentlyCompareFo13Frames}=env; ${script.slice(start,end)} return verifyFo13IndependentCleanPreview;`);
- const input=Buffer.from('synthetic'),env={input,VerbosityLevel:{ERRORS:0},H:x=>x,fo13LineHashes:['first','second'],fo13NativeScopes:[[0,0,1,1],[1,1,2,2]],getDocument:()=>({promise:Promise.resolve({getPage:async()=>({getTextContent:async()=>({items:Array.from({length:21},(_,i)=>({str:i===19?'first':'second'}))})})}),destroy:async()=>{}}),prepareSourceBoundPageOmission:async()=>({binding:{operators:9},bytes:input}),row:{sha256:'synthetic'},OPS:{},need:(v)=>{if(!v)throw Error('held');},readFo13PreviewFrames:()=>{},readFile:async()=>input,base:'http://localhost',independentFo13CleanPreviewProof:()=>{},independentlyCompareFo13Frames:()=>{}};
+ const run=new Function('env',`const {getDocument,VerbosityLevel,input,H,fo13LineHashes,fo13NativeScopes,prepareSourceBoundPageOmission,row,OPS,need,readFo13PreviewFrames,readFile,base,independentFo13CleanPreviewProof,independentlyCompareFo13Frames,rebaseIndependentFo13Source}=env; ${script.slice(start,end)} return verifyFo13IndependentCleanPreview;`);
+ const input=Buffer.from('synthetic'),env={input,VerbosityLevel:{ERRORS:0},H:x=>x,fo13LineHashes:['first','second'],fo13NativeScopes:[[0,0,1,1],[1,1,2,2]],getDocument:()=>({promise:Promise.resolve({getPage:async()=>({getTextContent:async()=>({items:Array.from({length:21},(_,i)=>({str:i===19?'first':'second'}))})})}),destroy:async()=>{}}),prepareSourceBoundPageOmission:async()=>({binding:{operators:9},bytes:input}),row:{sha256:'synthetic'},OPS:{},need:(v)=>{if(!v)throw Error('held');},readFo13PreviewFrames:()=>{},readFile:async()=>input,base:'http://localhost',independentFo13CleanPreviewProof:()=>{},independentlyCompareFo13Frames:()=>{},rebaseIndependentFo13Source:()=>{}};
  const verify=run(env),frame={evaluate:async()=>({original:'frame',final:'frame'})}; // no context() method, just like SOP Frame
  let closed=0;
  const context={newPage:async()=>({goto:async()=>{},evaluate:async()=>({stage:'proved',proof:{actual:7}}),close:async()=>{closed++;}})};
@@ -113,4 +114,33 @@ test('real Canvas transaction adopts only exact native owner tiles and preserves
  assert.notDeepEqual(originalForeign,priorForeign);let proof=scopedFo13OriginalExteriorWitness(args);
  assert.ok(proof?.check());assert.equal(proof.exteriorRestored,1);assert.deepEqual(z.getImageData(16,3,1,1).data,originalForeign);assert.deepEqual(a.getImageData(0,0,width,height).data,source);
  z.fillStyle='#000';z.fillRect(16,3,1,1);assert.equal(proof.check(),false);z.putImageData(a.getImageData(16,3,1,1),16,3);assert.ok(proof.check());z.fillRect(22,1,1,1);assert.equal(proof.check(),false);live=false;assert.equal(scopedFo13OriginalExteriorWitness(args),null);
+});
+
+
+test('independent exact Fo13 native source identity rebases the selected original glyph removal without blanket renderer byte equality',()=>{
+ const make=()=>new Uint8Array(30*30*4).fill(255),width=30,height=30,scopes=[[1,1,12,12]],rasters=[[1,2,2,5],...[0,1,2,3].map(i=>[20,i*4,22,i*4+2])],original=make(),independentlyOriginal=make(),independentlyClean=make(),actual=make(),put=(a,x,y,v)=>a.set(v,(y*width+x)*4);
+ for(let y=2;y<7;y++)for(let x=1;x<6;x++){put(original,x,y,[96,96,96,255]);put(independentlyOriginal,x,y,[0,0,0,255]);}
+ for(let y=2;y<7;y++)for(let x=7;x<12;x++)put(actual,x,y,[0,0,0,255]);
+ for(const [i,r] of rasters.entries())if(i){const [x,y]=r;for(const a of [original,independentlyOriginal,independentlyClean,actual])put(a,x,y,[25,80,130,255]);}
+ // Old whole-frame parity fails from a legitimate unrelated renderer tone.
+ put(original,29,29,[180,180,180,255]);put(actual,29,29,[180,180,180,255]);put(independentlyOriginal,29,29,[179,179,179,255]);put(independentlyClean,29,29,[179,179,179,255]);
+ assert.notDeepEqual(original,independentlyOriginal);
+ const rebase=independentProof.rebaseIndependentFo13Source;assert.equal(typeof rebase,'function');
+ const args={original,independentlyOriginal,independentlyClean,width,height,scopes,rasters,page:4,sourceBound:true};
+ const p=rebase(args);assert.ok(p);assert.deepEqual(p.clean.slice((29*width+29)*4),original.slice((29*width+29)*4));
+ assert.deepEqual(independentlyCompareFo13Frames({original,clean:p.clean,actual,width,height,scopes,rasters,page:4}),{removed:[25],written:[25],protectedChanges:[3,0,0,0,0]});
+ assert.equal(rebase({...args,sourceBound:false}),null);
+ const missing=original.slice();put(missing,20,0,[255,255,255,255]);assert.equal(rebase({...args,original:missing}),null);
+ const foreign=independentlyClean.slice();put(foreign,15,15,[0,0,0,255]);assert.equal(rebase({...args,independentlyClean:foreign}),null);
+ const wrong=original.slice();put(wrong,1,2,[96,20,96,255]);assert.equal(rebase({...args,original:wrong}),null);
+ const removed=original.slice();for(let y=2;y<7;y++)for(let x=1;x<6;x++)put(removed,x,y,[255,255,255,255]);assert.equal(rebase({...args,original:removed}),null);
+ const damaged=actual.slice();put(damaged,20,0,[0,0,0,255]);assert.equal(independentlyCompareFo13Frames({original,clean:p.clean,actual:damaged,width,height,scopes,rasters,page:4}),null);
+});
+
+test('live original source custody is captured only from the exact current mounted Fo13 frame',async()=>{
+ const fn=new Function('document','btoa','return '+independentProof.readFo13PreviewFrames.toString()),pixels=new Uint8ClampedArray(4).fill(255),canvas={width:1,height:1,getContext:()=>({getImageData:()=>({data:pixels})})},proof={page:4,direct:true,host:'direct-witness-proved',placed:1,fallback:false,hostOmissionBound:true,hostLiveOwnerClean:true};
+ const dataset={page:'4',ready:'true',imagesReady:'true',updating:'false',renderPath:'direct',fo13Proof:JSON.stringify(proof)},get=()=>fn({getElementById:id=>id==='pdf-compare-stage'?{dataset}:canvas},v=>Buffer.from(v,'binary').toString('base64'))({width:1,height:1,page:4});
+ assert.equal((await get()).sourceCurrent,true);
+ for(const p of [{page:5},{fallback:true},{hostLiveOwnerClean:false},{host:'direct-witness-foreign-exterior'}]){dataset.fo13Proof=JSON.stringify({...proof,...p});assert.equal((await get()).sourceCurrent,false);}
+ dataset.fo13Proof=JSON.stringify(proof);dataset.page='5';assert.equal((await get()).sourceCurrent,false);
 });
