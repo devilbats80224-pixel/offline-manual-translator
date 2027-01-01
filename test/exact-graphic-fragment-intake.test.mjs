@@ -275,3 +275,27 @@ test('all previously independently reviewed exact toolbar scopes include preserv
   assert.equal(result.labels.filter(x=>result.reading(x)?.source===old.source).length,1);
  }
 });
+
+test('actual current adjacent Cornell labels retain every source-owned display cell without blocking each other on shared padding',()=>{
+ const scale=1200/792,view={scale,rotation:0,offsetX:0,offsetY:0,transform:[scale,0,0,-scale,0,1200],convertToViewportPoint:(x,y)=>[x*scale,1200-y*scale],convertToPdfPoint:(x,y)=>[x/scale,(1200-y)/scale]};
+ const pixel=q=>[...view.convertToViewportPoint(q[0],q[3]),...view.convertToViewportPoint(q[2],q[1])].map((v,i)=>i<2?Math.floor(v):Math.ceil(v));
+ const overlap=(a,b)=>a[0]<b[2]&&a[2]>b[0]&&a[1]<b[3]&&a[3]>b[1],contains=(a,b)=>b.every((v,i)=>i<2?v>=a[i]:v<=a[i]);
+ // Actual e9 current preview geometry: all these source-fragment records
+ // refused flat-draft-protected-held, not a synthetic OCR line count.
+ const actual=[[2,[[6,0],[8,0],[9,0],[12,0]],[]],[12,[[6,0],[6,1],[7,0],[7,1],[8,0],[8,1],[9,0],[9,1]],[]],[13,[[5,1],[6,0],[7,0],[17,0]],[[7,0]]],[14,[[3,0],[4,0],[9,0],[20,0],[22,0],[24,0],[25,0],[26,0]],[[4,0],[9,0],[25,0],[26,0]]]];
+ let safe=0,held=0;
+ for(const [page,rows,stillHeld] of actual){
+  const claim=claims.find(c=>c.edition==='4f74d88ed8030adbb936d67c044069529dcc050c03f96acb92bef320d00b4e5f'&&c.page===page),[x0,y0,x1,y1]=claim.anchor,project=([l,t,r,b])=>[x0+l/claim.width*(x1-x0),y1-b/claim.height*(y1-y0),x0+r/claim.width*(x1-x0),y1-t/claim.height*(y1-y0)];
+  const fragments=claim.groups.flatMap(g=>g.fragments.map((f,i)=>({ordinal:g.ordinal,index:i,box:project(f.sourcePixels),frame:project(f.framePixels)})));
+  for(const [ordinal,index] of rows){
+   const own=fragments.find(f=>f.ordinal===ordinal&&f.index===index),neighbors=fragments.filter(f=>f!==own).map(f=>f.frame),old=exactFragmentPixelCellFrame(own.frame,own.box,view);
+   assert.ok(old&&neighbors.some(q=>overlap(old.rect,q)),'real prior frame intersects a different protected original crop');
+   const current=exactFragmentPixelCellFrame(own.frame,own.box,view,neighbors);
+   if(stillHeld.some(([o,i])=>o===ordinal&&i===index)){assert.equal(current,null);assert.ok(neighbors.some(q=>overlap(pixel(own.box),pixel(q))));held++;continue;}
+   assert.ok(current);assert.ok(contains(old.pixel,current.pixel)&&contains(current.pixel,pixel(own.box)));assert.ok(neighbors.every(q=>!overlap(current.rect,q)&&!overlap(current.pixel,pixel(q))));
+   assert.notDeepEqual(current.pixel,old.pixel,'only shared optional margin removed');safe++;
+   assert.equal(exactFragmentPixelCellFrame(own.frame,own.box,view,[...neighbors,own.box]),null,'foreign source sharing owned cells is never released');
+  }
+ }
+ assert.equal(safe,19);assert.equal(held,5);
+});

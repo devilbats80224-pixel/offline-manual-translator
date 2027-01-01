@@ -75,14 +75,30 @@ async function validateSourceAsset(claim,section,pixels,active){
 // antialiased source ink; floor/ceil select exactly the intersecting cells,
 // no extra whole pixel. This is geometry only -- the source mask pair and
 // protected target transaction still independently prove the actual pixels.
-export function exactFragmentPixelCellFrame(frame,source,view){
+export function exactFragmentPixelCellFrame(frame,source,view,protectedFrames=[]){
  try{
   const valid=q=>Array.isArray(q)&&q.length===4&&q.every(Number.isFinite)&&q[2]>q[0]&&q[3]>q[1];
   if(!valid(frame)||!valid(source)||!contains(frame,source)||view?.rotation!==0||view.offsetX!==0||view.offsetY!==0||!(view.scale>0)||!Array.isArray(view.transform)||view.transform.length!==6||view.transform[0]!==view.scale||view.transform[1]!==0||view.transform[2]!==0||view.transform[3]!==-view.scale)return null;
   const project=q=>[...view.convertToViewportPoint(q[0],q[3]),...view.convertToViewportPoint(q[2],q[1])];
   const f=project(frame);if(!valid(f))return null;
-  const pixel=f.map((v,i)=>i<2?Math.floor(v):Math.ceil(v));
-  if(!pixel.every(Number.isSafeInteger)||!valid(pixel)||pixel.some((v,i)=>Math.abs(v-f[i])>=1))return null;
+  const cells=q=>q.map((v,i)=>i<2?Math.floor(v):Math.ceil(v)),original=cells(f),sourceCells=cells(project(source));
+  if(!original.every(Number.isSafeInteger)||!valid(original)||original.some((v,i)=>Math.abs(v-f[i])>=1)||!valid(sourceCells)||!contains(original,sourceCells)||!Array.isArray(protectedFrames)||protectedFrames.some(q=>!valid(q)))return null;
+  // Two independently disjoint native crops may map onto a shared
+  // display cell. Retain every cell of this source's actual ink extent;
+  // remove only optional padding where it overlaps another owner's
+  // rounded physical crop. This does not release a foreign protection.
+  // If the other owner shares a required source cell, hold instead.
+  let pixel=original.slice();
+  const protectedCells=protectedFrames.map(q=>cells(project(q)));
+  if(protectedCells.some(q=>!valid(q)||!q.every(Number.isSafeInteger)||overlap(sourceCells,q)))return null;
+  const area=q=>(q[2]-q[0])*(q[3]-q[1]);
+  for(const q of protectedCells){
+   if(!overlap(pixel,q))continue;
+   const trims=[[pixel[0],pixel[1],q[0],pixel[3]],[q[2],pixel[1],pixel[2],pixel[3]],[pixel[0],pixel[1],pixel[2],q[1]],[pixel[0],q[3],pixel[2],pixel[3]]].filter(r=>valid(r)&&contains(pixel,r)&&contains(r,sourceCells)&&!overlap(r,q)).sort((a,b)=>area(b)-area(a));
+   if(!trims.length)return null;
+   pixel=trims[0];
+  }
+  if(!contains(original,pixel)||!contains(pixel,sourceCells)||protectedCells.some(q=>overlap(pixel,q)))return null;
   const [l,t,r,b]=pixel,e=1e-7,rect=[...view.convertToPdfPoint(l+e,b-e),...view.convertToPdfPoint(r-e,t+e)];
   if(!valid(rect)||!contains(rect,source)||!equal(project(rect).map((v,i)=>i<2?Math.floor(v):Math.ceil(v)),pixel))return null;
   return Object.freeze({rect:Object.freeze(rect),pixel:Object.freeze(pixel)});
@@ -100,7 +116,7 @@ export function exactGraphicFragmentOwnsOcrCandidate(lease,candidate,fragment=nu
  }catch{return false;}
 }
 export function readExactGraphicFragmentHostFrame(fragment,frame,source,view){
- try{const live=exactFragmentRows.get(fragment);return live?.()===true&&fragment.frame===frame&&fragment.box===source?exactFragmentPixelCellFrame(frame,source,view):null;}catch{return null;}
+ try{const live=exactFragmentRows.get(fragment);return live?.()===true&&fragment.frame===frame&&fragment.box===source?exactFragmentPixelCellFrame(frame,source,view,fragment.neighbors):null;}catch{return null;}
 }
 // Independently inspected original crop, never new OCR or a paint pin.
 // Keep the exact printed UltraSOLV® brand and the untouched lower row.

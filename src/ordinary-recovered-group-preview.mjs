@@ -1,3 +1,4 @@
+import {ordinaryInlineEmphasisRequired,bindOrdinaryInlineEmphasis,bindOrdinaryInlineEmphasisDisplay,clearOrdinaryInlineEmphasis} from './ordinary-inline-emphasis-source.mjs';
 import {ordinarySourceStage} from './ordinary-source-stage-diagnostic.mjs';
 import {ordinaryLocalVacantArea,reflowOrdinaryLocalTarget,reflowOrdinaryMixedBackdropTarget} from './ordinary-local-target-reflow.mjs';
 import {reconcileRetainedSelectedSourceCrop,quantizedOrdinaryAuthoredInk} from './ordinary-selected-source-delta.mjs';
@@ -46,6 +47,8 @@ async function prepareMeasuredWholeGroup({doc,section,ordinal,body,ordinals,targ
   const shows=proof.selectedShows.map(id=>trace.out.find(r=>r.i===id));if(!hashes||shows.some(r=>!r?.eligible||!rect(r.bounds))||!live())return hold('show');
   const geometry=readOrdinarySourceSceneGeometry(a,new Set(proof.selectedRawIndices),viewport.viewBox,OPS),native=geometry?.native,rasters=geometry?.raster,links=geometry?.links;
   if(!native||!links?.current())return hold('inventory');
+  const inline=ordinaryInlineEmphasisRequired({edition,page:section.p,proof})?bindOrdinaryInlineEmphasis({edition,page:section.p,proof,list:a.list,raw:a.raw,OPS,native}):null;
+  if(inline===false)return hold('inline-emphasis-source');
   const project=q=>{const [l,t]=viewport.convertToViewportPoint(q[0],q[3]),[r,b]=viewport.convertToViewportPoint(q[2],q[1]);return [Math.floor(l),Math.floor(t),Math.ceil(r),Math.ceil(b)];},toPDF=q=>{const a=viewport.convertToPdfPoint(q[0],q[3]),b=viewport.convertToPdfPoint(q[2],q[1]);return [a[0],a[1],b[0],b[1]];};
   const supports=shows.map(r=>project(r.bounds)),sourceRect=union([...scopes.map(project),...supports]),minimal=[sourceRect[0]-1,sourceRect[1]-1,sourceRect[2]+1,sourceRect[3]+1];
   const protectedScopes=[...native.filter(r=>r.kind!=='vector').map(r=>r.scope),...rasters,...links.scopes,...protect.map(toPDF)],hard=protectedScopes.map(project),blocked=(x,y)=>hard.some(q=>contains(q,x,y));
@@ -60,18 +63,21 @@ async function prepareMeasuredWholeGroup({doc,section,ordinal,body,ordinals,targ
   if(L<0||T<0||R>before.width||B>before.height||!Number.isSafeInteger(w*h*4)||!links.disjoint(scopes)||rasters.some(r=>overlap(project(r),crop)))return hold('crop');
   const original=before.getContext('2d').getImageData(L,T,w,h),prior=host.getImageData(L,T,w,h),base=new Uint8ClampedArray(prior.data);
   const make=()=>{const c=createCanvas(w,h);if(c===before||c===host.canvas||made.includes(c)||c.width!==w||c.height!==h)throw Error('canvas');made.push(c);return c;};
-  const clean=make(),g=clean.getContext('2d',{willReadFrequently:true});let binding=null,alpha=null,display=null,failed=false;
-  const filter=(i,list)=>{if(failed)return false;if(!binding){display=list;binding=bindOrdinaryPreviewDisplayShows({sourceList:a.list,displayList:list,ops:OPS,groups,hashes});alpha=binding&&(supplement&&binding.groups.length===1&&binding.groups[0].length<=24?bindAdaptiveAlphaPaintFilter(binding.groups[0],binding.count,OPS.showText,g):bindAdaptiveGroupedAlphaPaintFilter(binding.groups,binding.count,OPS.showText,g));}if(!binding?.sameList(list)||!alpha){failed=true;return false;}return alpha.filter(i,list);};
+  const clean=make(),g=clean.getContext('2d',{willReadFrequently:true});let binding=null,alpha=null,display=null,failed=false,inlineDisplay=null,inlineOmitted=false;
+  const filter=(i,list)=>{if(failed)return false;if(!binding){display=list;binding=bindOrdinaryPreviewDisplayShows({sourceList:a.list,displayList:list,ops:OPS,groups,hashes});alpha=binding&&(supplement&&binding.groups.length===1&&binding.groups[0].length<=24?bindAdaptiveAlphaPaintFilter(binding.groups[0],binding.count,OPS.showText,g):bindAdaptiveGroupedAlphaPaintFilter(binding.groups,binding.count,OPS.showText,g));}if(!binding?.sameList(list)||!alpha){failed=true;return false;}if(inline&&inlineDisplay===null){inlineDisplay=bindOrdinaryInlineEmphasisDisplay(inline,list,OPS,binding.groups.flat());if(inlineDisplay===null){failed=true;return false;}}const allow=alpha.filter(i,list);if(inline&&i===inlineDisplay){inlineOmitted=true;return false;}return allow;};
   const lv=a.page.getViewport({scale:viewport.scale,offsetX:-L,offsetY:-T});let task;
   ordinarySourceStage('whole-selected-render-enter');
   try{task=a.page.render({canvas:clean,viewport:lv,background:'white',operationsFilter:filter});task.onContinue=resume=>{const deadline=Date.now()+3000;const wait=()=>{if(task._internalRenderTask?.operatorList?.lastChunk===true){resume();return;}if(Date.now()>deadline){failed=true;task.cancel();return;}setTimeout(wait,0);};wait();};await task.promise;}finally{alpha?.restore();}
   ordinarySourceStage('whole-selected-render-end');
-  if(failed||!binding?.current()||!alpha?.complete()||!recoveredNativeDisplayTaskFinished(task,a.page,clean,lv,filter,display)||!live()){return hold('renderer');}
+  if(failed||inline&&!inlineOmitted||!binding?.current()||!alpha?.complete()||!recoveredNativeDisplayTaskFinished(task,a.page,clean,lv,filter,display)||!live()){return hold('renderer');}
   ordinarySourceStage('whole-source-delta-enter');
   const cleaned=g.getImageData(0,0,w,h).data;let removed=0;
+  const inlineCleared=inline?clearOrdinaryInlineEmphasis({binding:inline,original:original.data,prior:prior.data,base,clean:cleaned,width:w,height:h,L,T,project,blocked,current:live}):null;
+  if(inline&&!inlineCleared)return hold('inline-emphasis-source-pixels');
+  const inlineOffsets=new Set(inlineCleared?.offsets??[]);
   let retainedForeign=0,foreignHeld=false,fallbackRoles=null,edgeDeltas=[];
   for(let k=0;k<cleaned.length;k+=4){
-   if(eq(cleaned.subarray(k,k+4),original.data.subarray(k,k+4)))continue;
+   if(inlineOffsets.has(k)||eq(cleaned.subarray(k,k+4),original.data.subarray(k,k+4)))continue;
    const x=L+k/4%w,y=T+Math.floor(k/4/w),inSupport=supports.some(q=>contains(q,x,y)),foreign=blocked(x,y);
    // An independently source-bound local owner may retain a known foreign
    // neighbour even when crop rasterization differed there. It is outside
@@ -101,9 +107,10 @@ async function prepareMeasuredWholeGroup({doc,section,ordinal,body,ordinals,targ
    const delta=reconcileRetainedSelectedSourceCrop({original:original.data,clean:cleaned,width:w,height:h,L,T,rows:inkRows,protectedPixels:[...hard,...native.filter(r=>r.kind==='vector').map(r=>project(r.scope))]});
    if(!delta||!fallbackRoles.current()||!live())return hold(foreignHeld?'foreign-source-pixel':'empty');
    base.set(prior.data);removed=0;
-   for(let k=0;k<delta.pixels.length;k+=4){if(eq(delta.pixels.subarray(k,k+4),original.data.subarray(k,k+4)))continue;if(!eq(prior.data.subarray(k,k+4),original.data.subarray(k,k+4)))return hold('source-host');base.set(delta.pixels.subarray(k,k+4),k);removed++;}
+   for(let k=0;k<delta.pixels.length;k+=4){if(inlineOffsets.has(k)||eq(delta.pixels.subarray(k,k+4),original.data.subarray(k,k+4)))continue;if(!eq(prior.data.subarray(k,k+4),original.data.subarray(k,k+4)))return hold('source-host');base.set(delta.pixels.subarray(k,k+4),k);removed++;}
    retainedForeign=delta.ignoredExteriorPixels;note('retained-owner-source-current');
   }
+  if(inlineCleared){for(const k of inlineCleared.offsets)base.set(cleaned.subarray(k,k+4),k);supports.push(inlineCleared.box);removed+=inlineCleared.removed;note('inline-emphasis-source-current');}
   ordinarySourceStage('whole-source-delta-end');
   if(!removed)return hold('empty');note('selected-clean-current');
   ordinarySourceStage('whole-target-plan-enter');
@@ -114,7 +121,7 @@ async function prepareMeasuredWholeGroup({doc,section,ordinal,body,ordinals,targ
    // above is unchanged. Do not require a wholly empty rectangular margin
    // around the new target or reproduce original English row count.
    const localScopes=scopes.map(project).map(q=>[q[0]-L,q[1]-T,q[2]-L,q[3]-T]);
-   const vector=native.filter(r=>r.kind==='vector').map(r=>project(r.scope));
+   const vector=native.filter(r=>r.kind==='vector'&&r.index!==inline?.index).map(r=>project(r.scope));
    const pixelSame=(a,b,k)=>a[k]===b[k]&&a[k+1]===b[k+1]&&a[k+2]===b[k+2]&&a[k+3]===b[k+3];
    const targetBlocked=(x,y)=>{
     const px=L+x,py=T+y,k=(y*w+x)*4;
@@ -127,7 +134,7 @@ async function prepareMeasuredWholeGroup({doc,section,ordinal,body,ordinals,targ
    const exactClean=new Uint8ClampedArray(original.data);
    for(let k=0;k<base.length;k+=4)if(!pixelSame(base,prior.data,k))exactClean.set(base.subarray(k,k+4),k);
    const natural=(proof.backdropSegments?reflowOrdinaryMixedBackdropTarget:reflowOrdinaryLocalTarget)({segments:proof.backdropSegments,target:proof.target,supports:localScopes,width:w,height:h,sourceOriginal:original.data,
-    clean:exactClean,clearedHost:base,baseStyle:proof.stylePlan.baseStyle,styles:proof.stylePlan.styles,
+    clean:exactClean,clearedHost:base,baseStyle:proof.stylePlan.baseStyle,styles:inline?[...proof.stylePlan.styles,inline.style].sort((a,b)=>a.start-b.start):proof.stylePlan.styles,
     nominalSize:Math.min(...proof.rows.map(r=>r.h))*viewport.scale,selectedAuthoredBacking:true,allowAuthoredColorVacancy:true,protectedVector:(x,y)=>vector.some(q=>contains(q,L+x,T+y)),
     blocked:targetBlocked,current:live,createCanvas:(W,H)=>{if(W!==w||H!==h)throw Error('canvas size');return make();},
     fontFamily:font,includeTargetProof:true});

@@ -1,7 +1,7 @@
 import {ordinarySourceStage,ordinaryFastHoldStages,isRetainedPhysicalStage} from './ordinary-source-stage-diagnostic.mjs';
 import {readFreshReviewedGraphicNotes} from './fresh-reviewed-graphic-source.mjs';
 import {geometryFitSizes} from './geometry-fit-sizes.mjs';
-import {prepareClosedWhiteCaption,closedCaptionFragmentParts} from './ordinary-closed-caption.mjs';
+import {prepareClosedWhiteCaption,closedCaptionFragmentParts,ordinaryIndependentStrokeFootprints} from './ordinary-closed-caption.mjs';
 import {preserveUntranslatedSourceTiles} from './ordinary-source-literal-retention.mjs';
 import {hasReviewedVisiblePhotoCaption,prepareReviewedVisiblePhotoCaption} from './reviewed-visible-photo-caption.mjs';
 import {hasOrdinaryDirectFlatLabels,prepareOrdinaryDirectFlatLabels} from './ordinary-direct-flat-label-visual.mjs';
@@ -5526,6 +5526,11 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
         const lateLocalLedger=exactOwnerLedger&&displayPage?.fo13TwoLine===true&&!displayPage?.reviewedSingleton?exactOwnerLedger:null;
         let lateLocalCommitted=false;
         const deferredLocalOwners=[];
+        // The independent PDF source strokes/raster are not text owners.
+        // Keep their actual viewport footprints outside white-caption
+        // transactions, including clipped duplicate rules.
+        const independentWhiteStrokes=ordinaryLocalVisual?ordinaryIndependentStrokeFootprints(opList,pdfjs.OPS):null;
+        const independentWhiteForeign=independentWhiteStrokes&&Array.isArray(photoRegions)?[...independentWhiteStrokes.map(r=>physical(r.box,1)),...photoRegions.map(q=>physical(q,1))].filter(b=>b[0]<b[2]&&b[1]<b[3]):null;
         const paintLocalReading=async(reading,sourceBytes,sourceSession,priorPending=null)=>{
             const {ordinal:rowId,unit,source,target:translation}=reading;
             if(s.units[rowId]!==unit||!reading.current()||nativeRegion.placements.some(p=>p.rowId===rowId)){adaptiveNote('local-multiline-owner-skipped');return false;}
@@ -5541,13 +5546,13 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
             // raster lane rejects its neighboring artwork. Use the actual
             // source-owned white caption interior once, without replaying
             // the page or matching English line widths.
-            if(ordinaryLocalVisual&&!lateLocalLedger&&!exactOwnerLedger){
+            if(ordinaryLocalVisual&&!lateLocalLedger&&!exactOwnerLedger&&independentWhiteForeign){
               const owner=nativeRegion.rows[rowId],unboxed=!/^Fig(?:ure)?\.?\s*\d/iu.test(source);
               const following=(localCover.localMultilineRows??[]).find(r=>r.ordinal===rowId+1&&r.current()&&s.units[r.ordinal]===r.unit&&r.unit.tr===r.target&&!nativeRegion.placements.some(p=>p.rowId===r.ordinal));
               const parts=following&&closedCaptionFragmentParts({source,target:translation},following);
               if(parts&&owner?.source===source){
                 const ids=[rowId,following.ordinal],second=nativeRegion.rows[following.ordinal],groupLive=()=>live()&&following.current()&&s.units[following.ordinal]===following.unit&&!nativeRegion.placements.some(p=>ids.includes(p.rowId));
-                const foreign=nativeRegion.rows.filter(r=>!ids.includes(r.rowId)).flatMap(r=>r.boxes??[]).concat(nativeRegion.placements.flatMap(r=>r.boxes??[]));
+                const foreign=nativeRegion.rows.filter(r=>!ids.includes(r.rowId)).flatMap(r=>r.boxes??[]).concat(nativeRegion.placements.flatMap(r=>r.boxes??[]),independentWhiteForeign);
                 const group=second?.source===following.source&&prepareClosedWhiteCaption({before,host,boxes:[...owner.boxes,...second.boxes],foreign,translation:parts.join(' '),parts,createCanvas:(w,h)=>Object.assign(document.createElement('canvas'),{width:w,height:h}),current:groupLive});
                 if(group?.commit()){
                   if(!groupLive()||!retainedPreviewProtectedCurrent()||(priorPending&&!adaptivePreviewGuards.every(check=>check())))group.rollback();
@@ -5566,7 +5571,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
                 }
               }
 
-              const foreign=nativeRegion.rows.filter(r=>r.rowId!==rowId).flatMap(r=>r.boxes??[]).concat(nativeRegion.placements.flatMap(r=>r.boxes??[]));
+              const foreign=nativeRegion.rows.filter(r=>r.rowId!==rowId).flatMap(r=>r.boxes??[]).concat(nativeRegion.placements.flatMap(r=>r.boxes??[]),independentWhiteForeign);
               const closed=owner?.source===source&&prepareClosedWhiteCaption({before,host,boxes:owner.boxes,foreign,translation,source,unboxed,createCanvas:(w,h)=>Object.assign(document.createElement('canvas'),{width:w,height:h}),current:live});
               if(closed&&closed.commit()){
                 if(!live()||!retainedPreviewProtectedCurrent()||(priorPending&&!adaptivePreviewGuards.every(check=>check())))closed.rollback();

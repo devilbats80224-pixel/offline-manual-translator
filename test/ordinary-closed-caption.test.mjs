@@ -103,3 +103,38 @@ test('ordinary unboxed body defaults to measured blank continuation instead of r
  const original=before.getContext('2d').getImageData(0,0,W,H).data,after=host.getImageData(0,0,W,H).data;
  for(let y=0;y<H;y++)for(let x=natural.region[2];x<W;x++){const i=(y*W+x)*4;assert.deepEqual(after.subarray(i,i+4),original.subarray(i,i+4));}
 });
+
+test('independent authored stroke footprint supplies foreign rule geometry without a width gate',async()=>{
+ const {ordinaryIndependentStrokeFootprints,whiteBodyOwnerRegion,trimmedWhiteBodyOwnerRegion}=await import('../src/ordinary-closed-caption.mjs');
+ const OPS=Object.fromEntries(['save','restore','transform','setLineWidth','setStrokeRGBColor','setStrokeGray','constructPath','stroke','fill'].map((k,i)=>[k,i+1]));
+ const list={fnArray:[],argsArray:[]},op=(k,a=null)=>{list.fnArray.push(OPS[k]);list.argsArray.push(a);};
+ const line=({x=10,y=30,width=3,color='#000000',draw='stroke'}={})=>{op('save');op('transform',[1,0,0,1,x,y]);op('setStrokeRGBColor',[color]);op('setLineWidth',[width]);op('constructPath',[OPS[draw],[[0,0,0,1,70,0]],[0,0,70,0]]);op('restore');};
+ line();line();line({y:56,width:8});line({y:42,color:'#ffffff'});line({y:12,draw:'fill'});
+ const strokes=ordinaryIndependentStrokeFootprints(list,OPS);
+ assert.deepEqual(strokes.map(r=>r.box),[[8.5,28.5,81.5,31.5],[6,52,84,60]]);
+ assert.equal(strokes[0].indices.length,2);
+ assert.equal(ordinaryIndependentStrokeFootprints({...list,fnArray:list.fnArray.slice(1)},OPS),null);
+ // A real black independent rule lies inside the conservative text box.
+ // The old region clears it. The new source footprint trims the paint
+ // area, preserves all rule pixels, and keeps the independent text region.
+ const pixels=new Uint8ClampedArray(W*H*4).fill(255);
+ const dark=(x,y)=>pixels.set([0,0,0,255],(y*W+x)*4);
+ for(let y=17;y<23;y++)for(let x=21;x<65;x++)if((x+y)%3===0)dark(x,y);
+ for(let y=29;y<32;y++)for(let x=10;x<80;x++)dark(x,y);
+ const args={original:pixels,host:pixels,width:W,height:H,boxes:[[13,14,78,29]],foreign:[],source:'Clean component.',target:'清潔零件。',extend:false};
+ const old=whiteBodyOwnerRegion(args);assert.ok(old);assert.ok(old.region[3]>29);
+ const foreign=strokes.map(({box})=>[Math.floor(box[0]),Math.floor(box[1]),Math.ceil(box[2]),Math.ceil(box[3])]);
+ const fixed=whiteBodyOwnerRegion({...args,foreign})??trimmedWhiteBodyOwnerRegion({...args,foreign});
+ assert.ok(fixed?.background);assert.equal(fixed.paintArea[3],28);
+ // Rule ending inside the conservative two-pixel owner fringe must
+ // still protect its complete band and leave the true source editable.
+ const fringe=trimmedWhiteBodyOwnerRegion({...args,boxes:[[13,14,78,32]],foreign:[foreign[0]]});
+ assert.ok(fringe?.background);assert.equal(fringe.paintArea[3],28);
+
+ for(let y=29;y<Math.min(32,fixed.region[3]);y++)for(let x=Math.max(10,fixed.region[0]);x<Math.min(80,fixed.region[2]);x++){
+  const i=((y-fixed.region[1])*(fixed.region[2]-fixed.region[0])+x-fixed.region[0])*4;
+  assert.deepEqual([...fixed.background.subarray(i,i+4)],[0,0,0,255]);
+ }
+ // Unknown coloured artwork remains foreign, never a new paint grant.
+ assert.equal(whiteBodyOwnerRegion({...args,foreign:[[25,18,35,21]]}),null);
+});

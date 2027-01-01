@@ -122,6 +122,12 @@ test('mixed authored warning has exact ordered target spans on their own backdro
  // Colored edge pixels cannot become a false fixed left alignment.
  for(let y=40;y<90;y++)for(let x=218;x<231;x++)for(const a of [original,clean,host])a.set(x===230?[255,255,191,255]:[255,255,255,255],(y*w+x)*4);
  const inside=reflowOrdinaryMixedBackdropTarget({...args,segments:proof});assert.ok(inside);assert.equal(inside.lines.join(''),target);assert.ok(inside.segmentBoxes[1][0]>=231);
+ const start=target.indexOf('更多'),underlineStyle={start,end:start+2,bold:true,italic:false,ink:'#0070c0',underlineOffset:.07000894368489696,underlineThickness:.09999974568684895};
+ const emphasized=reflowOrdinaryMixedBackdropTarget({...args,segments:proof,styles:[underlineStyle]});
+ assert.ok(emphasized);assert.equal(emphasized.lines.join(''),target);
+ const styled=emphasized.targetProof.plan.lines.flatMap(l=>l.runs.filter(r=>r.underlineOffset!==undefined).map(r=>({r,l})));assert.equal(styled.map(x=>x.r.text).join(''),'更多');
+ for(const {r,l} of styled){const x0=Math.floor(l.x+r.advance),x1=Math.ceil(l.x+r.advance+r.width),y0=Math.floor(h-l.y+l.size*r.underlineOffset),y1=Math.ceil(h-l.y+l.size*(r.underlineOffset+r.underlineThickness));let painted=0;for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++)painted+=emphasized.targetProof.ink[y*w+x];assert.ok(painted>0,'authored underline has actual rendered alpha on its semantic span');}
+
  // Browser rasterizer can paint the actual glyph mask beyond TextMetrics.
  // Keep the same exact measured text widths, but shift the authentic glyph
  // alpha toward the unavailable authored edge. The old fit rejected all;

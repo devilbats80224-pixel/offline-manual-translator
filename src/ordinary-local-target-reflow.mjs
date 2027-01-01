@@ -171,7 +171,7 @@ export function reflowOrdinaryLocalTarget({target,supports,width:w,height:h,sour
    const rgb=ink.match(/^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/iu)?.slice(1).map(x=>parseInt(x,16));
    if(!rgb||!rgb.some(v=>v<255)||!current()){note('ink-role');return null;}
    g.clearRect(0,0,w,h);g.fillStyle='#000000';g.textAlign='left';g.textBaseline='alphabetic';
-   const roleRuns=runs.filter(q=>q.r.ink===ink&&q.r.text.trim());for(const {r,x,y,size} of roleRuns){g.font=font(size,r);g.fillText(r.text,x,y);}
+   const roleRuns=runs.filter(q=>q.r.ink===ink&&q.r.text.trim());for(const {r,x,y,size} of roleRuns){g.font=font(size,r);g.fillText(r.text,x,y);if(r.underlineOffset!==undefined)g.fillRect(x,y+size*r.underlineOffset,r.width,size*r.underlineThickness);}
    const coverage=g.getImageData(0,0,w,h).data;
    for(const {r,x,y,size} of roleRuns){const m=measure(r.text,size,r),l=Math.max(0,Math.floor(x-m.left)-1),t=Math.max(0,Math.floor(y-m.ascent)-1),rr=Math.min(w,Math.ceil(x+m.right)+1),b=Math.min(h,Math.ceil(y+m.descent)+1);let inked=false;
     for(let yy=t;yy<b&&!inked;yy++)for(let xx=l;xx<rr;xx++)if(coverage[(yy*w+xx)*4+3]){inked=true;break;}

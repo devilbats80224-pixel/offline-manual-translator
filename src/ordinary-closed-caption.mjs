@@ -3,6 +3,44 @@
 // line-count/width-match requirement. All original artwork stays untouched.
 const valid=b=>Array.isArray(b)&&b.length===4&&b.every(Number.isFinite)&&b[0]<b[2]&&b[1]<b[3];
 const overlaps=(a,b)=>a[0]<b[2]&&b[0]<a[2]&&a[1]<b[3]&&b[1]<a[3];
+// Independent authored stroked segments are foreign to a white-body text
+// replacement. Unlike the existing filled/typed underline classifier, a
+// real stroked rule has its own paint operator and its measured line width;
+// a three-point rule (or any other valid width) is not a text-size limit.
+// Conservative full cap/affine bounds are protection only, never paint.
+export function ordinaryIndependentStrokeFootprints(list,OPS){
+ try{
+  if(!Array.isArray(list?.fnArray)||!Array.isArray(list?.argsArray)||list.fnArray.length!==list.argsArray.length)return null;
+  const stack=[],unique=new Map();let m=[1,0,0,1,0,0],width=1,stroke='#000000';
+  for(const [i,k] of list.fnArray.entries()){
+   const a=list.argsArray[i];
+   if(k===OPS.save){stack.push({m,width,stroke});continue;}
+   if(k===OPS.restore){const old=stack.pop();if(!old)return null;({m,width,stroke}=old);continue;}
+   if(k===OPS.transform){if(!a||a.length!==6||!Array.from(a).every(Number.isFinite))return null;const [s,b,c,d,e,f]=m,[g,h,j,l,x,y]=a;m=[s*g+c*h,b*g+d*h,s*j+c*l,b*j+d*l,s*x+c*y+e,b*x+d*y+f];continue;}
+   if(k===OPS.setLineWidth){if(!Number.isFinite(a?.[0])||a[0]<0)return null;width=a[0];continue;}
+   if(k===OPS.setStrokeRGBColor||k===OPS.setStrokeGray){stroke=a?.[0];continue;}
+   if(k!==OPS.constructPath||a?.[0]!==OPS.stroke)continue;
+   const path=a[1]?.[0],raw=a[2];
+   // Exact PDF.js path shape: one move and one straight line, including
+   // the equivalent repeated move. No filled glyph/underline ownership
+   // is inferred here, and no path is selected by a visual size threshold.
+   if(a[1]?.length!==1||!path||!raw||raw.length!==4||!Array.from(raw).every(Number.isFinite)||path[0]!==0)continue;
+   const n=path.length===6&&path[3]===1?3:path.length===9&&path[3]===0&&path[6]===1&&path[1]===path[4]&&path[2]===path[5]?6:-1;
+   if(n<0||![path[1],path[2],path[n+1],path[n+2]].every(Number.isFinite))continue;
+   const [x,y,X,Y]=[path[1],path[2],path[n+1],path[n+2]];
+   if(x===X&&y===Y||!Array.from(raw).every((v,j)=>v===[Math.min(x,X),Math.min(y,Y),Math.max(x,X),Math.max(y,Y)][j]))continue;
+   if(stroke==='#ffffff')continue;
+   const project=(u,v)=>[m[0]*u+m[2]*v+m[4],m[1]*u+m[3]*v+m[5]],p=project(x,y),q=project(X,Y),dx=width*Math.hypot(m[0],m[2])/2,dy=width*Math.hypot(m[1],m[3])/2;
+   // A zero-width PDF hairline has a one-device-pixel stroke. Retain its
+   // exact centre geometry for the viewport's independent raster fringe.
+   const box=[Math.min(p[0],q[0])-dx,Math.min(p[1],q[1])-dy,Math.max(p[0],q[0])+dx,Math.max(p[1],q[1])+dy];
+   if(!box.every(Number.isFinite))return null;
+   const key=JSON.stringify(box),old=unique.get(key);if(old)old.indices.push(i);else unique.set(key,{box,indices:[i]});
+  }
+  if(stack.length)return null;
+  return [...unique.values()];
+ }catch{return null;}
+}
 export function closedWhiteCaptionRegion({original,host,width:W,height:H,boxes,foreign=[]}={}){
  if(!Number.isSafeInteger(W)||!Number.isSafeInteger(H)||W<1||H<1||original?.length!==W*H*4||host?.length!==W*H*4||!Array.isArray(boxes)||!boxes.length||!boxes.every(valid)||!foreign.every(valid))return null;
  const [a,b,c,d]=[Math.floor(Math.min(...boxes.map(x=>x[0]))),Math.floor(Math.min(...boxes.map(x=>x[1]))),Math.ceil(Math.max(...boxes.map(x=>x[2]))),Math.ceil(Math.max(...boxes.map(x=>x[3])))];
@@ -93,7 +131,11 @@ export function trimmedWhiteBodyOwnerRegion({original,host,width:W,height:H,boxe
  if(!Number.isSafeInteger(W)||!Number.isSafeInteger(H)||original?.length!==W*H*4||host?.length!==W*H*4||!boxes?.length||!boxes.every(valid)||!foreign.every(valid))return null;
  const full=[Math.floor(Math.min(...boxes.map(q=>q[0])))-2,Math.floor(Math.min(...boxes.map(q=>q[1])))-2,Math.ceil(Math.max(...boxes.map(q=>q[2])))+2,Math.ceil(Math.max(...boxes.map(q=>q[3])))+2];
  if(!valid(full)||full[0]<0||full[1]<0||full[2]>W||full[3]>H)return null;
- let top=full[1],bottom=full[3];for(const q of foreign){if(!overlaps(q,full))continue;if(q[1]<=full[1]&&q[3]<full[3])top=Math.max(top,Math.ceil(q[3]));else if(q[3]>=full[3]&&q[1]>full[1])bottom=Math.min(bottom,Math.floor(q[1]));else return null;}
+ // The two-pixel source fringe is not part of the owner. A foreign
+ // band reaching the actual owner edge may stop inside this fringe; trim
+ // the paint at the band, preserving the remainder and foreign pixels.
+ const sourceTop=Math.min(...boxes.map(q=>q[1])),sourceBottom=Math.max(...boxes.map(q=>q[3]));
+ let top=full[1],bottom=full[3];for(const q of foreign){if(!overlaps(q,full))continue;if(q[1]<=sourceTop&&q[3]<full[3])top=Math.max(top,Math.ceil(q[3]));else if(q[3]>=sourceBottom&&q[1]>full[1])bottom=Math.min(bottom,Math.floor(q[1]));else return null;}
  if(top===full[1]&&bottom===full[3]||top>=bottom)return null;
  const base=whiteBodyOwnerRegion({original,host,width:W,height:H,boxes,foreign,source,target,extend,explicitRegion:[full[0],top,full[2],bottom]});if(!base)return null;
  const [l,t,r,b]=[full[0],full[1],base.region[2],full[3]],w=r-l,h=b-t,background=new Uint8ClampedArray(w*h*4),seen=new Uint8Array(w*h),queue=[];
