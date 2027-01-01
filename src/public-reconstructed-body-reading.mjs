@@ -486,6 +486,22 @@ export function selectCurrentAcceptedSingletonTarget(pin,group,source,active){
   return {text,sha:current.targetSHA,historicalTargetSHA:group.targetSHA,policy:'accepted-page-source-owner-v1',evidenceSHA:current.evidenceSHA};
  }catch{return null;}
 }
+// The complete Rainbow introduction is one source-owned paragraph,
+// not its independently nonsensical aluminum/silicon fragments. Its older
+// native pin has the same approved sense; the current accepted complete
+// relationship and exact corpus lexical occurrence supply current wording.
+const currentAcceptedWholeScopes=new Map([
+ ['27a4f231981ad978c7444bee3bb00f7639e58ea40c6e3ae715046323bec72b1b:1:383cd47b7ac3315b0c9c6f4a038bff06db0c822a90bb267e0c414b5d22eaa6ce',Object.freeze({historicalTargetSHA:'bc550a4c2e3ba583c78b9ca8b9fbe675162e13bd3165cc64aa73dc7c8fc2baa8',nativeSHA:'e661ef4f5fa7b327daeb84684031066c4e18369cf125a9c46385a0a2ff4664c9',members:Object.freeze([7,8]),sourceGlossary:Object.freeze([Object.freeze({keySHA:'01d1c9ae2d7d37aeb9c24b0759ee17fe7ce8490004f55c4cd5101618a985f7a2',valueSHA:'2c9aab26f0f7e86bd185f08e844879e8c99e5ed4638c8ffd93a726d5518dccee',targetTermSHA:'2c9aab26f0f7e86bd185f08e844879e8c99e5ed4638c8ffd93a726d5518dccee',kind:'reviewed-scoped-source-lexical',scopeSHA:'726c56e09ffb0fef36efa915228c01b2db4f4ad93651488d9b5fa5e43a74f742'})])})]
+]);
+export function selectCurrentAcceptedWholeTarget(pin,group,source,active){
+ try{
+  const binding=currentAcceptedWholeScopes.get(pin.edition+':'+pin.page+':'+group.sourceSHA);if(!binding)return active;
+  if(!active||pin.nativeSHA!==binding.nativeSHA||group.targetSHA!==binding.historicalTargetSHA||group.rows.length!==binding.members.length||!group.rows.every((r,i)=>r.index===binding.members[i])||boundedSourceSHA256(source)!==group.sourceSHA||boundedSourceSHA256(group.target)!==group.targetSHA)return null;
+  const current=readAcceptedPageAssociation({edition:pin.edition,page:pin.page,kind:'body-group',source}),text=current?.translation;
+  if(!current||current.sourceSHA!==group.sourceSHA||typeof text!=='string'||current.targetSHA!==boundedSourceSHA256(text)||projectRequiredTerminology(source,text)!==text||!printedNumericInvariant(source,text).exact||translationIssues(source,text,true).length||!admitsDomainSentence(source,text)||!acceptsApprovedBrandText(source,text)||!acceptsApprovedEtchText(source,text)||!conditionScreen(source,text)||!exactBrandOrder(source,text))return null;
+  return {text,sha:current.targetSHA,historicalTargetSHA:group.targetSHA,policy:'accepted-page-source-owner-v1',evidenceSHA:current.evidenceSHA,sourceGlossary:binding.sourceGlossary};
+ }catch{return null;}
+}
 // When only unrelated native grouping changed, the current independently
 // proved owner can inherit the exact already-reviewed whole-source role.
 // The historic page hash is not a new output requirement: all selected
@@ -572,10 +588,10 @@ function reviewedCompleteNativeGroups(pin,g,s,occupied,priorReadings,current,sec
   if(Object.hasOwn(q,'singletonBeforeProvider')&&(!validReviewedSingletonRole(q.singletonBeforeProvider,g.edition)||indices.length!==1||prior||Object.hasOwn(q,'beforeProvider')))return null;
   if(Object.hasOwn(q,'singleMemberMainRole')&&(!own(q,'singleMemberMainRole')||!['closed-standalone-v1','closed-paragraph-v1','numbered-complete-v1','numbered-colon-v1','numbered-batch-field-v1','reviewed-typed-label-v1'].includes(q.singleMemberMainRole)||indices.length!==1||prior||Object.hasOwn(q,'beforeProvider')||Object.hasOwn(q,'singletonBeforeProvider')||Object.hasOwn(q,'closedFragmentRole')))return null;
   if(Object.hasOwn(q,'associationSourceGlossary')&&(!own(q,'associationSourceGlossary')||q.beforeProvider&&!scopedShort||q.singletonBeforeProvider||prior||!validReviewedSourceGlossary(q.associationSourceGlossary,true)))return null;
-  const active=selectCurrentAcceptedSingletonTarget(pin,q,source,selectReviewedActiveTargetVariant(pin,q,source));if(!active)return null;
+  const active=selectCurrentAcceptedWholeTarget(pin,q,source,selectCurrentAcceptedSingletonTarget(pin,q,source,selectReviewedActiveTargetVariant(pin,q,source)));if(!active)return null;
   const retainedLegacyWhole=retainedCompleteNativeWholeRole(g,q,s,fontNames,source);
   const reading=Object.freeze({source,sourceSHA:q.sourceSHA,target:active.text,targetSHA:active.sha,...(active.historicalTargetSHA?{historicalTargetSHA:active.historicalTargetSHA,targetTerminologyVariant:active.policy??'required-terminology-v1',...(active.evidenceSHA?{acceptedEvidenceSHA:active.evidenceSHA}:{})}:{}),index:null,sourceOnly:true,review:true,paintAuthority:false,ownerApproved:false,automaticStore:false,reviewedCompleteNativeGroup:true,reviewedAssociationRequired:(!q.beforeProvider||scopedShort)&&!q.singletonBeforeProvider});
-  readings.push(reading);reviewedGroups.push(Object.freeze({reading,indices:Object.freeze(indices.slice()),beforeProvider:q.beforeProvider??null,singletonBeforeProvider:q.singletonBeforeProvider??null,associationSourceGlossary:q.associationSourceGlossary?Object.freeze(q.associationSourceGlossary.map(p=>Object.freeze({...p}))):null,supersedes:prior,...(atomic||edgeScope||captionScope?{atomicSemanticScope:atomic?q.atomicSemanticRole.scope:edgeScope??captionScope}:{}),...(captionScope?{typedCaptionRole:true}:{}),...(q.singleMemberMainRole?{singleMemberMainRole:q.singleMemberMainRole}:{}),...(retainedLegacyWhole?{legacyCompleteRole:true}:{}),...(closed?{closedFragmentRole:closed.role,qaSource:closed.qaSource,legacyCompleteRole:true}:{})}));
+  readings.push(reading);reviewedGroups.push(Object.freeze({reading,indices:Object.freeze(indices.slice()),beforeProvider:q.beforeProvider??null,singletonBeforeProvider:q.singletonBeforeProvider??null,associationSourceGlossary:active.sourceGlossary??(q.associationSourceGlossary?Object.freeze(q.associationSourceGlossary.map(p=>Object.freeze({...p}))):null),supersedes:prior,...(atomic||edgeScope||captionScope?{atomicSemanticScope:atomic?q.atomicSemanticRole.scope:edgeScope??captionScope}:{}),...(captionScope?{typedCaptionRole:true}:{}),...(q.singleMemberMainRole?{singleMemberMainRole:q.singleMemberMainRole}:{}),...(retainedLegacyWhole?{legacyCompleteRole:true}:{}),...(closed?{closedFragmentRole:closed.role,qaSource:closed.qaSource,legacyCompleteRole:true}:{})}));
  }
  const boundCurrent=()=>{
   if(!ownerCurrent())return false;

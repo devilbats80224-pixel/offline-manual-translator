@@ -144,3 +144,10 @@ test('current accepted singleton reading supersedes old wording only for its exa
  }
  assert.deepEqual([...checked].sort(),[...expected.keys()].sort());
 });
+
+test('current approved complete Rainbow introduction preserves the one whole native source and its exact reviewed glossary context',async()=>{
+ const {selectCurrentAcceptedWholeTarget,selectReviewedActiveTargetVariant}=await import('../src/public-reconstructed-body-reading.mjs');
+ const p=pack.sourceShapeVariants.find(v=>v.edition==='27a4f231981ad978c7444bee3bb00f7639e58ea40c6e3ae715046323bec72b1b'),g=p.groups.find(g=>g.sourceSHA.startsWith('383cd47b7ac3'));const body=retainedDrafts.find(x=>x.rawSHA===p.edition).body[0],source=g.rows.map(r=>body.lines[r.index]).join(' '),old=selectReviewedActiveTargetVariant(p,g,source),current=selectCurrentAcceptedWholeTarget(p,g,source,old);
+ assert.equal(old.sha,g.targetSHA);assert.equal(current.sha,'1dc13fb61dff2b7b3ecfad6ace47e2a0ef9a3fd5eb52293b6e552ff41177f44f');assert.equal(H(current.text),current.sha);assert.equal(current.historicalTargetSHA,old.sha);assert.match(current.text,/鋁矽合金/u);assert.equal(current.sourceGlossary.length,1);
+ assert.equal(selectCurrentAcceptedWholeTarget({...p,nativeSHA:'a'.repeat(64)},g,source,old),null);assert.equal(selectCurrentAcceptedWholeTarget(p,g,source+'?',old),null);assert.equal(selectCurrentAcceptedWholeTarget(p,{...g,rows:g.rows.slice(0,1)},source,old),null);
+});
