@@ -63,6 +63,16 @@ export function isPdfRaisedTrademark(prior,run,{authoredHigh=true}={}){
 // independently meaningful operations. Geometry/actual raw ownership is
 // checked at the native projection call site; this grammar alone is not
 // a source or paint authority.
+// A printed footnote marker belongs to the brand only when it has an
+// exact local adjacent registered-symbol owner and the actual corresponding
+// footnote exists on this same page. Do not attach a remote asterisk.
+export function isPdfAttachedTrademarkFootnote(brand,registered,marker,rawItems){
+ if(!isPdfRaisedTrademark(brand,registered)||marker?.str?.trim()!=='*'||!Array.isArray(rawItems)||registered.str.trim()!=='®'||
+  marker.dir!=='ltr'||registered.dir!=='ltr'||!marker.transform||!registered.transform||![...marker.transform,...registered.transform,marker.width,marker.height,registered.width].every(Number.isFinite))return false;
+ const a=registered.transform,b=marker.transform,edge=a[4]+registered.width;
+ if(a[1]!==0||a[2]!==0||b[1]!==0||b[2]!==0||marker.width<=0||marker.height<=0||Math.abs(a[5]-b[5])>.001||Math.abs(edge-b[4])>.005)return false;
+ const name=brand.str.trim();return rawItems.filter(r=>typeof r?.str==='string'&&r.str.trimStart().startsWith('*'+name+' is a registered trademark of ')).length===1;
+}
 export function isPdfMarkedPublisherFinalWipeGroup(lines){
  if(!/^IMPORTANT NOTE:?$/iu.test(lines[0]??'')||!/^NOTE:$/iu.test(lines.at(-1)??''))return false;
  const source=lines.slice(1,-1).join(' ');

@@ -20,6 +20,7 @@ function figures(t){const m=t.match(/^(.*?)(?:\s*\(See Fig(?:ure)?s?\.?\s+(\d+[a
 export function readPublisherPrepRelation(t,ctx){
  if(!ctx)return null;
  let m;
+ if(t==='Using all safety procedures and guidelines, prepare AMAT 5200 Centura®* HDP Tool for chamber scrub')return '遵循所有安全程序與準則，準備 AMAT 5200 Centura®* HDP 設備以進行腔室刷洗。';
  if((m=t.match(/^Using proper procedures and safety guidelines,? (.+)$/iu))){
   const pair=figures(m[1]);if(!pair)return null;const [b,fig]=pair;
   if((m=b.match(/^(shutdown and prepare|shutdown, vent and prep|(?:properly )?prepare) (.+?) for (Dome Scrub PM|wet clean|Heater clean|the chamber scrub|PM)$/iu))){const e=equipment.get(m[2].toUpperCase()),p=purposes.get(m[3].toUpperCase());if(!e||!p)return null;const name=literalCase(m[2],e);if(!name)return null;const action=/^shutdown, vent/iu.test(m[1])?'停機、破真空並準備 ': /^shutdown/iu.test(m[1])?'停機並準備 ':'準備 ';return prefix+action+name+' 進行'+p+fig+'。';}

@@ -534,6 +534,7 @@ export function readOrdinaryFlexibleAuthoredSpans({source,target,roleProof}={}){
    if(!/(?:稍|略|微|輕|少量)[\p{Script=Han} ]{0,8}(?:濕|潤|沾)|微濕|沾少量|少許/u.test(target))return null;
    claim(m,/(?:稍微|略微|稍稍|略為|稍加|輕微|輕輕|微微)(?:沾濕|潤濕|濕潤|打濕)|微濕|稍濕|略濕/gu);
   }
+  for(const m of source.matchAll(/\bsafety procedures and guidelines\b/giu))if(!claim(m,/安全程序(?:及|與|和)(?:規範|指引|準則|指南|守則|規則)/gu,true))return null;
   for(const m of source.matchAll(/\bsafety guidelines\b/giu))claim(m,/安全(?:規範|指引|準則|指南|守則|規則)/gu);
   for(const m of source.matchAll(/\bTHOROUGH AND EFFECTIVE FINAL WIPE(?:-DOWN)?\b/giu)){
    const st=styleAt(m.index,m.index+m[0].length),a=[...target.matchAll(/徹底且有效地|徹底有效地|徹底並有效地|徹底而有效地/gu)],b=[...target.matchAll(/最終擦拭|最後一道擦拭|最終一道擦拭/gu)];
