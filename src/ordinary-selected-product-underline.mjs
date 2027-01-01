@@ -48,12 +48,30 @@ export function mergeOrdinarySelectedProductUnderlineStyles(styles,base,bindings
   out.push({...traits,...s,bold:!!traits.bold,italic:!!traits.italic});
  }return out.sort((a,b)=>a.start-b.start);
 }
-export function clearOrdinarySelectedProductUnderline({binding,original,prior,base,clean,width:w,height:h,L,T,project,blocked,current}={}){
+// At the fractional endpoint of a horizontal authored rectangle, independent
+// source and opaque-white backing raster contributions can each be rounded
+// before they are combined. Prove that exact discrete result with one common
+// real coverage, not a per-channel numerical tolerance. The normal interior
+// ink test remains the original single-rounding proof.
+function quantizedSeparateWhiteAuthoredInk(p,ink){
+ if(p[3]!==255||p.slice(0,3).every(v=>v===255))return false;
+ for(let back=0;back<=255;back++){
+  const parts=ink.map((v,i)=>p[i]-back);if(parts.some((v,i)=>v<0||v>ink[i]))continue;
+  let lo=Math.max(0,1-(back+.5)/255),hi=Math.min(1,1-(back-.5)/255);
+  for(let i=0;i<3;i++){const v=ink[i];if(!v){if(parts[i]!==0){lo=1;hi=0;}continue;}lo=Math.max(lo,(parts[i]-.5)/v);hi=Math.min(hi,(parts[i]+.5)/v);}
+  if(lo>hi)continue;
+  if([lo,(lo+hi)/2,hi].some(a=>Math.round(255*(1-a))===back&&ink.every((v,i)=>Math.round(v*a)+back===p[i])))return true;
+ }
+ return false;
+}
+export function clearOrdinarySelectedProductUnderline({binding,original,prior,base,clean,width:w,height:h,L,T,project,projectExact,blocked,current}={}){
  try{if(!current()||![original,prior,base,clean].every(a=>a instanceof Uint8ClampedArray&&a.length===w*h*4))return null;
   const box=project(binding.sourceBox),[l,t,r,b]=box.map((v,i)=>v-(i%2?T:L)),color=binding.ink.slice(1).match(/../gu).map(v=>parseInt(v,16)),white=[255,255,255,255],offsets=[];
   if(l<0||t<0||r>w||b>h||l>=r||t>=b)return null;
+  const exact=typeof projectExact==='function'?projectExact(binding.sourceBox):null,endpoints=rect(exact)&&same(box,exact.map((v,i)=>i<2?Math.floor(v):Math.ceil(v)))&&exact[2]-exact[0]>exact[3]-exact[1];
+  const fractionalEndpoint=(x,y)=>endpoints&&x<exact[2]&&x+1>exact[0]&&y<exact[3]&&y+1>exact[1]&&(x<exact[0]||x+1>exact[2]);
   for(let y=t;y<b;y++)for(let x=l;x<r;x++){const k=(y*w+x)*4,old=original.subarray(k,k+4),after=clean.subarray(k,k+4);if(same(old,after))continue;
-   if(blocked(L+x,T+y)||!same(old,prior.subarray(k,k+4))||!same(old,base.subarray(k,k+4))||!same(after,white)||!quantizedOrdinaryAuthoredInk(old,after,color))return null;offsets.push(k);}
+   if(blocked(L+x,T+y)||!same(old,prior.subarray(k,k+4))||!same(old,base.subarray(k,k+4))||!same(after,white)||!quantizedOrdinaryAuthoredInk(old,after,color)&&!(fractionalEndpoint(L+x,T+y)&&quantizedSeparateWhiteAuthoredInk(old,color)))return null;offsets.push(k);}
   return offsets.length&&current()?Object.freeze({box:Object.freeze(box),offsets:Object.freeze(offsets),removed:offsets.length}):null;
  }catch{return null;}
 }
