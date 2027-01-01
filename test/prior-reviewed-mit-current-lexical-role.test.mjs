@@ -28,3 +28,8 @@ test('exact reviewed MIT source-role terms accept approved equivalent wording wi
  assert.equal(fixture(examples[1][0],1,'foamtec-02').capture(examples[1][1]),null);
  const valid=f.capture(examples[1][1]);assert.ok(valid);f.terms.userKeys.add('entrance load lock');assert.equal(f.capture(examples[1][1]),null);assert.equal(valid(),false);f.terms.userKeys.delete('entrance load lock');assert.equal(valid(),false);
 });
+
+test('actual Rainbow RF power reading retains newly approved exact domain sense without treating it as a competing correction',()=>{
+ const f=fixture('e. The processing gasses are turned on and stabilized, then the RF power turns and the process begins.');const target='e. 開啟製程氣體並使其穩定，接著開啟 RF 射頻電源，製程隨即開始。';
+ assert.equal(f.terms.get('rf power'),'射頻電源');const live=f.capture(target);assert.ok(live?.());assert.equal(f.capture(target.replace('射頻電源','電池')),null);f.terms.userKeys.add('rf power');assert.equal(live(),false);assert.equal(f.capture(target),null);
+});

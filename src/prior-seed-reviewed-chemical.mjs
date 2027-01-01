@@ -31,6 +31,7 @@ const reviewedScopedRoles=Object.freeze({
  'transfer arm':mitRole('傳送手臂'),
  'entrance load lock':mitRole('入口裝載室',['入口端真空裝載室']),
  'transfer pressure':mitRole('傳送壓力'),
+ 'rf power':mitRole('射頻電源'),
  'exit load lock':mitRole('出口裝載室',['出口端真空裝載室','出口端（電漿）真空裝載室']),
  'rinse station':mitRole('沖洗站'),
  'wet passivation':mitRole('濕式鈍化'),

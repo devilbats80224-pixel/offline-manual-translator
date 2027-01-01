@@ -21,12 +21,21 @@ const fields=['scope','edition','page','unitSha','targetSha','pageSha','reviewSh
 const key=r=>JSON.stringify([r.edition,r.page,r.unitSha]);
 let checked=null;
 const seedReceipts=new WeakMap(),committedSeedAssociations=new WeakMap();
+// Source extraction grouping changed the same MIT edition's logical page
+// digest. The already reviewed target remains byte-identical; actual current
+// native source boxes and both neighbors independently reprove this binding.
+// Leave the historic row intact for provenance; no inherited paint authority.
+export function currentReviewedPublicSeedBinding(r){
+ if(r?.edition==='27a4f231981ad978c7444bee3bb00f7639e58ea40c6e3ae715046323bec72b1b'&&r.page===1&&r.scope==='fab:document-'+r.edition&&r.unitSha==='e05993064adc5028dd852cb959d0de806e526f5d9831ba8fb84b902b21fe20d2'&&r.targetSha==='f7dd735324009cc9ec9a50f9e53299f38a4e7492ac4c52b5a91a9b2cb628a5ec'&&r.pageSha==='b592a14ac17a18ae9be9cd1c18e35c0f937e0eb0d8e06c63e5582d1ba069c00e'&&r.reviewSha==='ebd82d8c577dceaee97b790e885892271dfa8558440826bcaa37e74e855a9a70'&&boundedSourceSHA256(r.translation)===r.targetSha)return Object.freeze({...r,pageSha:'d44990730d795b276f284a288bb9a4b1f908e122756dc52a0cb4f6258198b846',reviewSha:'4b66ee8df2c5653838d78c0147f74074523f505b38207995f28cdc7b0b9a1b2b'});
+ return r;
+}
+
 function compiled(){
  if(checked!==null)return checked;
  const index=new Map(),seen=new Set();if(pack?.schema!=='reviewed-public-contextual-seed-v1'||!Array.isArray(pack.rows)||pack.rows.length>500)return checked=false;
  for(const r of pack.rows){
   if(Object.keys(r).length!==fields.length||fields.some(k=>!Object.hasOwn(r,k))||![r.edition,r.unitSha,r.targetSha,r.pageSha,r.reviewSha].every(hex)||!['fab:document-','litho:document-'].some(s=>r.scope===s+r.edition)||!Number.isSafeInteger(r.page)||r.page<1||r.page>400||typeof r.translation!=='string'||r.translation.length>2200||!/[\p{Script=Han}]/u.test(r.translation)||boundedSourceSHA256(r.translation)!==r.targetSha||seen.has(key(r)))return checked=false;
-  seen.add(key(r));const row=Object.freeze({...r}),k=r.edition+':'+r.page,list=index.get(k)??[];list.push(row);index.set(k,list);
+  seen.add(key(r));const row=Object.freeze({...currentReviewedPublicSeedBinding(r)}),k=r.edition+':'+r.page,list=index.get(k)??[];list.push(row);index.set(k,list);
  }
  return checked=index;
 }
