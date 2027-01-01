@@ -14,7 +14,7 @@ import {planAdaptivePdfParagraph} from './pdf-paragraph-reflow.mjs';
 import {reviewedEquipmentEmphasisRanges} from './pdf-contextual-emphasis.mjs';
 import {adjacentOperatorSnapshot} from './rotated-native-frame.mjs';
 import {boundedSourceSHA256} from './bounded-source-sha.mjs';
-import {nativeDisplayPointAttempts} from './pdf-native-chinese-carrier.mjs';
+import {geometryFitSizes} from './geometry-fit-sizes.mjs';
 const sha=async b=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',b)),x=>x.toString(16).padStart(2,'0')).join('');
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 const bytes=v=>v instanceof Uint8Array&&Object.getPrototypeOf(v)===Uint8Array.prototype&&ArrayBuffer.isView(v)&&!['length','byteLength','byteOffset','buffer','slice','constructor'].some(k=>Object.hasOwn(v,k));
@@ -58,7 +58,7 @@ function paragraphShape(doc,group,independentSource=false){
  });
  if(rows.some(r=>!r)||rows.map(r=>r.source).join(' ')!==group.source)return null;
  const lines=rows.flatMap(r=>r.lines),selected=rows.flatMap(r=>r.indices),scopes=lines.map(scope),view=section.view.viewBox;
- if(lines.length<(singleton?1:2)||lines.length>24||!box(view)||selected.some((n,i)=>i>0&&n<=selected[i-1])||lines.some(l=>typeof l.source!=='string'||!l.source.trim()||l.source.length>300||l.h<8||l.h>18)||
+ if(lines.length<(singleton?1:2)||lines.length>24||!box(view)||selected.some((n,i)=>i>0&&n<=selected[i-1])||lines.some(l=>typeof l.source!=='string'||!l.source.trim()||l.source.length>300||!finite(l.h)||l.h<=0)||
     scopes.some((q,i)=>!box(q)||!inside(q,view)||scopes.some((r,j)=>i!==j&&overlap(q,r))))return null;
  // lineItemSHAs include PDF.js process-local font ids. Each source owner
  // independently verifies them in its own extraction. Cross-task comparison
@@ -127,7 +127,7 @@ export async function prepareNativeParagraphPhysicalSource({source,sourceSha,doc
 // bytes and bind every actual bold span to one ordered approved target range.
 export function reviewedNativeEmphasisBoundary(left,right,lineHeight){
  try{
-  if(!left||!right||typeof left.text!=='string'||typeof right.text!=='string'||!left.text||!right.text||!box(left.bounds)||!box(right.bounds)||!finite(lineHeight)||lineHeight<8||lineHeight>18||Math.abs(left.bounds[1]-right.bounds[1])>.25||Math.abs(left.bounds[3]-right.bounds[3])>.25)return false;
+  if(!left||!right||typeof left.text!=='string'||typeof right.text!=='string'||!left.text||!right.text||!box(left.bounds)||!box(right.bounds)||!finite(lineHeight)||lineHeight<=0||Math.abs(left.bounds[1]-right.bounds[1])>.25||Math.abs(left.bounds[3]-right.bounds[3])>.25)return false;
   const gap=right.bounds[0]-left.bounds[2];if(gap<-.25)return false;
   // For two word glyph edges, only a measured native spacing boundary
   // suffices. Merely changing font/style does not create a word boundary.
@@ -291,10 +291,10 @@ export function prepareReviewedCompleteGroupTargetFlow({emphasis,measure,current
   // Try the highest permitted common point cap first. Do not choose the
   // smallest fonts just to pack all target into fewer original lines.
   let rows=null;
-  for(const cap of nativeDisplayPointAttempts(Math.max(...plan.lines.map(l=>l.h)),8)){rows=solve(0,0,cap);if(rows)break;}
+  for(const cap of geometryFitSizes(Math.max(...plan.lines.map(l=>l.h)),{preferred:8,absoluteGrid:false,coordinateExtent:Math.max(...plan.scopes.flat().map(Math.abs))})){rows=solve(0,0,cap);if(rows)break;}
   if(!rows||!live()||rows.length!==plan.lines.length||!rows.some(r=>r.used)||rows.map(r=>target.slice(r.start,r.end)).join('')!==target||
     rows.some((r,i)=>r.line!==i||!same(r.scope,plan.scopes[i])||r.used!==Boolean(r.runs.length)||r.sha!==boundedSourceSHA256(target.slice(r.start,r.end))||i&&r.start!==rows[i-1].end)||
-    rows.flatMap(r=>r.runs).some((r,i,a)=>r.sha!==boundedSourceSHA256(target.slice(r.start,r.end))||i&&r.start!==a[i-1].end||![r.x,r.y,r.size,r.width,r.carrier].every(finite)||r.width<=0||r.carrier<=0||r.size<8||!emphasis.segments.some(seg=>seg.bold===r.bold&&seg.start<=r.start&&seg.end>=r.end)))return null;
+    rows.flatMap(r=>r.runs).some((r,i,a)=>r.sha!==boundedSourceSHA256(target.slice(r.start,r.end))||i&&r.start!==a[i-1].end||![r.x,r.y,r.size,r.width,r.carrier].every(finite)||r.width<=0||r.carrier<=0||r.size<=0||!emphasis.segments.some(seg=>seg.bold===r.bold&&seg.start<=r.start&&seg.end>=r.end)))return null;
   const token=freeze({edition:emphasis.edition,page:emphasis.page,members:emphasis.members.slice(),sourceSHA:emphasis.sourceSHA,targetSHA:emphasis.targetSHA,sourcePlanSHA:emphasis.sourcePlanSHA,styleTranscriptSHA:emphasis.styleTranscriptSHA,rows,fontFamily:'Noto Serif CJK TC',fontAuthority:false,sourceOnly:true,paintAuthority:false,physicalAcceptance:'held'});
   groupTargetFlows.set(token,{current:live,valid:true});return reviewedCompleteGroupTargetFlowCurrent(token)?token:null;
  }catch{return null;}
@@ -307,12 +307,12 @@ export function probeNativeParagraphFlow(plan,target,measure){
  try{
   if(!nativeParagraphPhysicalSourceCurrent(plan)||typeof target!=='string'||!target.trim()||target.length>3000||/[\r\n\u2028\u2029]/u.test(target)||typeof measure!=='function')return null;
   const atoms=pdfWrapAtoms(target);if(atoms.join('')!==target||!atoms.length||atoms.length>3000)return null;
-  for(const ratio of [1,.93,.86,.79,.72,.65]){
+  const nominal=Math.max(...plan.lines.map(l=>l.h));for(const cap of geometryFitSizes(nominal,{preferred:nominal*.65,preferredCandidates:[.93,.86,.79,.72,.65].map(r=>nominal*r),coordinateExtent:Math.max(...plan.scopes.flat().map(Math.abs))})){const ratio=cap/nominal;
    let at=0;const lines=[];
    for(const b of plan.lines){
-    const size=b.h*ratio,width=b.w-.6;if(size<8||width<=0)break;
+    const size=b.h*ratio,width=b.w-.6;if(!finite(size)||size<=0||width<=0)break;
     let text='';
-    while(at<atoms.length){const n=measure(text+atoms[at],size);if(!finite(n)||n<0)return null;if(n>width)break;text+=atoms[at++];}
+    while(at<atoms.length){const n=measure(text+atoms[at],size);if(!finite(n)||n<=0)return null;if(n>width)break;text+=atoms[at++];}
     lines.push({x:b.x,y:b.y,size,text});
    }
    if(!nativeParagraphPhysicalSourceCurrent(plan))return null;

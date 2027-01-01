@@ -1,10 +1,11 @@
+import {geometryFitSizes} from './geometry-fit-sizes.mjs';
 import {reviewedFixedBytes,copyReviewedFixedBytes,equalReviewedFixedBytes} from './native-reviewed-fixed-bytes.mjs';
 import {prepareNativeAuthoredColorWitness,verifyReviewedDirectSaveImages,prepareReviewedDirectGlyphLayerPdf} from './native-authored-color-witness.mjs';
 // Hosted candidate only: one current exact reviewed role page. No app
 // placement, Save or memory promotion. Ordinary workers retain their budgets.
 import {readNativeLogicalRolePaintInputs,nativeLogicalRolePageOmissionCurrent,nativeReviewedDamagedPageOmissionCurrent,captureReviewedDamagedAuthoredInkRows,readReviewedDamagedAuthoredInkSegments,prepareReviewedDamagedAdaptivePaintPlan,reviewedDamagedAdaptivePaintPlanCurrent,reviewedDamagedAuthoredInkRowsCurrent,readReviewedDamagedCombinedVisibility,reviewedDamagedSemanticEmphasisSegments,retainedLiteralAnchor} from './native-logical-role-page-omission.mjs';
 import {proveBoundedNativeRoleCarrierPreservation} from './native-original-resource-preservation.mjs';
-import {paintAppendOnlyNativeLogicalRoleCandidate,paintReviewedDamagedCanvasTiles,buildReviewedDamagedDirectSave,readReviewedDamagedCanvasTiles,readReviewedDamagedOpticalTiles,appendDisplayScopedPageCarriers,nativeDisplayPointAttempts,measureReviewedLogicalRoleOpticalRow} from './pdf-native-chinese-carrier.mjs';
+import {paintAppendOnlyNativeLogicalRoleCandidate,paintReviewedDamagedCanvasTiles,buildReviewedDamagedDirectSave,readReviewedDamagedCanvasTiles,readReviewedDamagedOpticalTiles,appendDisplayScopedPageCarriers,measureReviewedLogicalRoleOpticalRow} from './pdf-native-chinese-carrier.mjs';
 import {proveNativeLogicalRoleSourceInkRenderScale,proveNativeReviewedDamagedCompositorScale,proveReviewedDamagedAdaptiveCompositorScale,proveReviewedDamagedBackgroundCompositorScale,independentNativeParagraphFrames} from './native-paragraph-physical-runtime.mjs';
 import {readPage,readReviewedSingletonPageAtScale,readReviewedSingletonHostPageAtScale,readReviewedVisiblePreviewPageAtScale,readReviewedVisiblePreviewFrameGeometry,readReviewedVisibleGlyphLayerPagesAtScale,carrierOwner} from './pdf-native-display-replacement.mjs';
 import {pdfWrapAtoms} from './layout-report.mjs';
@@ -15,7 +16,7 @@ const box=q=>Array.isArray(q)&&q.length===4&&q.every(Number.isFinite)&&q[0]<q[2]
 const overlap=(a,b)=>Math.min(a[2],b[2])>Math.max(a[0],b[0])&&Math.min(a[3],b[3])>Math.max(a[1],b[1]);
 // Fallback when a greedy maximum prefix strands a later whole atom or
 // whitespace at the next source line. Preserve old successful plans. Search
-// only the original ordered slots, existing 8pt attempts and exact atoms.
+// only the original ordered slots, measured point attempts and exact atoms.
 // A failed state is memoized; a deterministic measurement budget bounds
 // malformed or unusually long inputs without a new rendering or inference.
 // The real painter allocates a floor-rounded 4x optical tile. Apply its
@@ -24,12 +25,13 @@ export function reviewedRoleOpticalFit(scope,p,size,m){
  const R=scope[0]+Math.floor((scope[2]-scope[0])*4)/4,T=scope[1]+Math.floor((scope[3]-scope[1])*4)/4;
  return p.x-m.left>=scope[0]+.5&&p.x+Math.max(m.width,m.right)<=R-.5&&p.x+m.carrier<=scope[2]&&p.y-m.descent>=scope[1]+.5&&p.y+m.ascent<=T-.5&&p.y-size*.2>=scope[1]&&p.y+size*.9<=scope[3];
 }
-function recoverReviewedRoleFlow(atoms,lines,measure,opticalRaster=false){
+function* roleSizes(size,scope,allowBelowPreferred){for(const n of geometryFitSizes(size,{preferred:8,absoluteGrid:false,coordinateExtent:Math.max(...scope.map(Math.abs))})){if(!allowBelowPreferred&&n<Math.min(size,8))break;yield n;}}
+function recoverReviewedRoleFlow(atoms,lines,measure,opticalRaster=false,allowBelowPreferred=false){
  const failed=new Set();let remaining=24000;
  const fit=(text,size,l)=>{
   if(--remaining<0)throw Error('fit-search-budget');
   const {scope,placement:original,traits}=l,p={...original,x:original.x+.75},m=measure(text,size,traits);
-  if(!m||![m.width,m.left,m.right,m.ascent,m.descent,m.carrier].every(Number.isFinite)||m.width<0||m.carrier<0)throw Error('fit-measurement');
+  if(!m||![m.width,m.left,m.right,m.ascent,m.descent,m.carrier].every(Number.isFinite)||m.width<=0||m.carrier<=0||m.ascent<0||m.descent<0||m.ascent+m.descent<=0)throw Error('fit-measurement');
   return opticalRaster?reviewedRoleOpticalFit(scope,p,size,m):p.x-m.left>=scope[0]+.5&&p.x+Math.max(m.width,m.right,m.carrier)<=scope[2]-.5&&p.y-m.descent>=scope[1]+.5&&p.y+m.ascent<=scope[3]-.5&&p.y-size*.2>=scope[1]&&p.y+size*.9<=scope[3];
  };
  function solve(slot,at){
@@ -39,7 +41,7 @@ function recoverReviewedRoleFlow(atoms,lines,measure,opticalRaster=false){
   const l=lines[slot],choices=new Map();
   // A later valid boundary must not require trimming an original space.
   // No splitting or synthesizing a protected atom, and no moving anchors.
-  for(const size of nativeDisplayPointAttempts(l.placement.size,8)){
+  for(const size of roleSizes(l.placement.size,l.scope,allowBelowPreferred)){
    let text='';
    for(let n=at;n<atoms.length;n++){
     text+=atoms[n];
@@ -60,8 +62,13 @@ function recoverReviewedRoleFlow(atoms,lines,measure,opticalRaster=false){
  return solve(0,0);
 }
 // Complete reviewed target flow; line slices are only physical flow, never
-// individual source/target associations. No expansion or reduction below 8pt.
+// individual source/target associations. No expansion outside the proven original scopes.
 export function planReviewedRoleTargetFlow(groups,measure,{opticalRaster=false}={}){
+ // First preserve a readable source-sized multi-line solution. Only if no
+ // complete geometry exists in that preferred range explore smaller ink.
+ return reviewedRoleTargetFlowAt(groups,measure,opticalRaster,false)??reviewedRoleTargetFlowAt(groups,measure,opticalRaster,true);
+}
+function reviewedRoleTargetFlowAt(groups,measure,opticalRaster,allowBelowPreferred){
  try{
   if(!Array.isArray(groups)||!groups.length||groups.length>4||typeof measure!=='function')return null;
   const slots=[],rows=[];
@@ -73,12 +80,12 @@ export function planReviewedRoleTargetFlow(groups,measure,{opticalRaster=false}=
    for(const l of g.lines){
     const {scope,placement:original,traits}=l;
     const p=original&&{...original,x:original.x+.75};
-    if(!box(scope)||![p?.x,p?.y,p?.size].every(Number.isFinite)||p.size<8||p.size>18||!/^#[0-9a-f]{6}$/u.test(l.ink??'')||Math.max(...[1,3,5].map(i=>parseInt(l.ink.slice(i,i+2),16)))>200||typeof traits?.bold!=='boolean'||typeof traits?.italic!=='boolean'||slots.some(s=>overlap(s.scope,scope)))return null;
+    if(!box(scope)||![p?.x,p?.y,p?.size].every(Number.isFinite)||p.size<=0||!/^#[0-9a-f]{6}$/u.test(l.ink??'')||Math.max(...[1,3,5].map(i=>parseInt(l.ink.slice(i,i+2),16)))>200||typeof traits?.bold!=='boolean'||typeof traits?.italic!=='boolean'||slots.some(s=>overlap(s.scope,scope)))return null;
     let chosen=null;
-    if(at<atoms.length)for(const size of nativeDisplayPointAttempts(p.size,8)){
+    if(at<atoms.length)for(const size of roleSizes(p.size,scope,allowBelowPreferred)){
      let text='',n=at;
      while(n<atoms.length){const next=text+atoms[n];const m=measureGroup(next,size,traits);
-      if(!m||![m.width,m.left,m.right,m.ascent,m.descent,m.carrier].every(Number.isFinite)||m.width<0||m.carrier<0)return null;
+      if(!m||![m.width,m.left,m.right,m.ascent,m.descent,m.carrier].every(Number.isFinite)||m.width<=0||m.carrier<=0||m.ascent<0||m.descent<0||m.ascent+m.descent<=0)return null;
       if(opticalRaster?!reviewedRoleOpticalFit(scope,p,size,m):p.x-m.left<scope[0]+.5||p.x+Math.max(m.width,m.right,m.carrier)>scope[2]-.5||p.y-m.descent<scope[1]+.5||p.y+m.ascent>scope[3]-.5||p.y-size*.2<scope[1]||p.y+size*.9>scope[3])break;
       text=next;n++;
       if(text.trim()===text&&/\p{Script=Han}/u.test(text)&&(!chosen||n>chosen.n))chosen={text,n,size};
@@ -89,7 +96,7 @@ export function planReviewedRoleTargetFlow(groups,measure,{opticalRaster=false}=
     if(chosen){rows.push({box:scope.slice(),localized:chosen.text,placement:{x:p.x,y:p.y,size:chosen.size},ink:l.ink,traits:{...traits},ordinal:g.ordinal});at=chosen.n;}
    }
    if(at!==atoms.length){
-    const recovered=recoverReviewedRoleFlow(atoms,g.lines,measureGroup,opticalRaster);if(!recovered)return null;
+    const recovered=recoverReviewedRoleFlow(atoms,g.lines,measureGroup,opticalRaster,allowBelowPreferred);if(!recovered)return null;
     rows.length=rowStart;slots.length=slotStart;
     for(const [i,l] of g.lines.entries()){
      const c=recovered[i],{scope,placement:p,traits}=l;
@@ -183,7 +190,7 @@ export function proveNativeLogicalRoleCarrierSequence(clean,visible,final,rows,o
   const additions=final.rawItems.slice(clean.rawItems.length);let at=0;
   for(const [i,row] of rows.entries()){
    const {localized,placement:p,measure}=row??{};
-   if(typeof localized!=='string'||!localized.trim()||localized.length>96||typeof measure!=='function'||![p?.x,p?.y,p?.size].every(Number.isFinite)||p.size<8)return hold('carrier-row-shape');
+   if(typeof localized!=='string'||!localized.trim()||localized.length>96||typeof measure!=='function'||![p?.x,p?.y,p?.size].every(Number.isFinite)||p.size<=0)return hold('carrier-row-shape');
    let text='',advance=0,first=null,last=null;
    while(at<additions.length&&text!==localized){
     const item=additions[at++];if(!Array.isArray(item)||item.length!==4)return hold('carrier-fragment-shape');

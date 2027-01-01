@@ -1,3 +1,4 @@
+import {geometryFitSizes} from './geometry-fit-sizes.mjs';
 // Only a single native black label, emitted by one directly bound PDF text
 // operation. The raster's bounding rectangle is never sufficient evidence.
 export function nativeBlackLabelOp(source,box,items,list,ops,{reading}={}){
@@ -78,7 +79,7 @@ export function nativeFigureCaptionPlan({source,target,box,items,opList,ops}={})
  if(!src||!tr||src[1].toLowerCase()!==tr[1].toLowerCase()||!/[\p{Script=Han}]/u.test(tr[2])||
     /\d|[\r\n]/u.test(tr[2])||target.length>75||
     !Array.isArray(items)||!opList||!ops||!box||box.noOverlay||![box.x,box.y,box.w,box.h].every(Number.isFinite)||
-    box.w<30||box.w>200||box.h<8||box.h>18)return null;
+    box.w<=0||box.h<=0)return null;
  // Preserve short printed controller acronyms such as XY rather than treating
  // them as license to invent or remove a body label.
  const acronyms=src[2].match(/\b[A-Z]{2,3}\b/gu)??[];
@@ -156,9 +157,9 @@ export function nativeCaptionCropProof(normal,filtered,W,H,{x,y,w,h}={}){
 }
 
 export function nativeFigureCaptionFit({width,height,left,baseline,pointSize,scale}={},measure){
- if(![width,height,left,baseline,pointSize,scale].every(Number.isFinite)||scale<=0||pointSize<8||
+ if(![width,height,left,baseline,pointSize,scale].every(Number.isFinite)||scale<=0||pointSize<=0||
     left<2||baseline<2||left>=width-2||baseline>=height-2)return null;
- for(let points=pointSize;points>=8;points-=.25){
+ for(const points of geometryFitSizes(pointSize,{preferred:8,absoluteGrid:false,coordinateExtent:Math.max(width,height)/scale})){
    const px=points*scale,m=measure(px);
    if(!m||![m.width,m.left,m.right,m.ascent,m.descent].every(Number.isFinite)||m.width<=0||m.ascent+m.descent<=0)continue;
    if(left-m.left>=2&&left+Math.max(m.width,m.right)<=width-2&&

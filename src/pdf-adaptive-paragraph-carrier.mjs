@@ -66,7 +66,7 @@ export async function rasterizeAdaptiveStyledRows({rows,createCanvas,current,enc
   for(const row of rows){
    let canvas;try{
     const [l,b,r,t]=row.box,{x,y,size}=row.placement,w=Math.floor((r-l)*4),h=Math.floor((t-b)*4);
-    if(size<5||size>18||w<12||h<12||w*h>300000||!Array.isArray(row.runs)||!row.runs.length||row.runs.map(v=>v.text).join('')!==row.localized||row.runs.some(v=>!allowed(v.ink))||!current())return null;
+    if(![l,b,r,t,x,y,size].every(Number.isFinite)||size<=0||!Number.isSafeInteger(w)||!Number.isSafeInteger(h)||w<12||h<12||w*h>300000||!Array.isArray(row.runs)||!row.runs.length||row.runs.map(v=>v.text).join('')!==row.localized||row.runs.some(v=>!allowed(v.ink))||!current())return null;
     canvas=createCanvas(w,h);if(!canvas||used.has(canvas))return null;used.add(canvas);const g=canvas.getContext('2d',{willReadFrequently:true}),at=(x-l)*4,baseline=h-(y-b)*4;
     g.textAlign='left';g.textBaseline='alphabetic';
     const combined=new Map(),segments=[],underlines=[];let conflicting=false,pen=0;
@@ -178,7 +178,7 @@ export function matchesAdaptivePreviewLineContract(lines,target,authoredInkPolic
   if(typeof target!=='string'||!target||target.trim()!==target||!Array.isArray(lines)||!lines.length)return false;const policy=authoredInkPolicy?readRecoveredAuthoredInkPolicy(authoredInkPolicy,target):null;if(authoredInkPolicy&&!policy)return false;
   let at=0;
   for(const [i,l] of lines.entries()){
-   if(!l||typeof l.text!=='string'||!l.text.trim()||!Number.isFinite(l.size)||l.size<5||l.start!==at||l.end!==at+l.text.length||target.slice(at,l.end)!==l.text||
+   if(!l||typeof l.text!=='string'||!l.text.trim()||!Number.isFinite(l.size)||l.size<=0||l.start!==at||l.end!==at+l.text.length||target.slice(at,l.end)!==l.text||
     /^\s/u.test(l.text)||(/[\s]$/u.test(l.text)&&(i===lines.length-1||!l.text.endsWith(' ')||l.text.replace(/ +$/u,'').trim()!==l.text.replace(/ +$/u,'')))||
     !Array.isArray(l.runs)||!l.runs.length)return false;
    let runAt=at;

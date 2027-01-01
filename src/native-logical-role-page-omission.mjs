@@ -417,12 +417,12 @@ export async function prepareReviewedDamagedAdaptivePaintPlan({groups,omission,s
   const rows=[],segments=[],sourceScopes=[],sourceInks=[],sourceBackgrounds=[],targetBackgrounds=[],targetScopes=[],owners=[];
   for(const g of groups){
    if(!live())return null;const first=g.lines[0],ink=first?.ink,nominalSize=Math.min(...g.lines.map(l=>l.placement.size));
-   if(!first||!Number.isFinite(nominalSize)||nominalSize<8||g.lines.some(l=>!Number.isFinite(l.placement.size)||l.ink!==ink||!same(l.traits,first.traits)))return null;
+   if(!first||!Number.isFinite(nominalSize)||nominalSize<=0||g.lines.some(l=>!Number.isFinite(l.placement.size)||l.ink!==ink||!same(l.traits,first.traits)))return null;
    const bg=g.background?.ink??'#ffffff',{vacancy,fast}=vacancyFor(bg);if(g.background&&(g.background.foreground!==ink||!g.lines.every(l=>vacancy.isVacant(l.scope,[l.scope]))))return null;
    const sources=g.lines.map(l=>l.scope),baseStyle={...first.traits,ink},styles=[];
    if(g.emphasis){const spans=g.emphasis.spans??[{span:g.emphasis.span,spanSHA:g.emphasis.spanSHA,start:g.target.indexOf(g.emphasis.span),end:g.target.indexOf(g.emphasis.span)+g.emphasis.span.length}];let end=0;for(const s of spans){if(!Number.isSafeInteger(s.start)||!Number.isSafeInteger(s.end)||s.start<end||s.end<=s.start||g.target.slice(s.start,s.end)!==s.span||g.target.split(s.span).length!==2||sha(s.span)!==s.spanSHA)return null;styles.push({start:s.start,end:s.end,bold:true,italic:false,ink});end=s.end;}}
    const protectedScopes=[...g.protectedSource,...targetScopes];
-   const flow=planAdaptivePdfParagraph({target:g.target,sourceScopes:sources,page:g.background?.box??pageScope,protectedScopes,nominalSize,minSize:Math.max(8,Math.min(nominalSize,nominalSize*.85)),baseStyle,styles,measure,isVacant:q=>vacancy.isVacant(q,sources),current:fast?()=>valid&&r.valid&&omitted.valid&&same(page,pageScope):live,memoizedMeasurement:!!fast,fullVacantOwnerArea:!!fast});
+   const flow=planAdaptivePdfParagraph({target:g.target,sourceScopes:sources,page:g.background?.box??pageScope,protectedScopes,nominalSize,minSize:nominalSize*.85,baseStyle,styles,measure,isVacant:q=>vacancy.isVacant(q,sources),current:fast?()=>valid&&r.valid&&omitted.valid&&same(page,pageScope):live,memoizedMeasurement:!!fast,fullVacantOwnerArea:!!fast});
    if(!flow||flow.lines.map(l=>l.text).join('')!==g.target||!live())return null;
    for(const l of g.lines){sourceScopes.push(l.scope.slice());sourceInks.push(l.ink);sourceBackgrounds.push(bg);}
    const start=rows.length;
@@ -454,7 +454,7 @@ export async function captureReviewedDamagedAuthoredInkRows({groups,rows,omissio
   if(adaptive){for(const row of rows){if(typeof row.createCanvas!=='function'||indexes.has(row))return null;indexes.add(row);ordered.push(row);count++;}}
   else for(const g of groups){const selected=rows.filter(row=>row.ordinal===g.ordinal);if(!selected.length||selected.map(row=>row.localized).join('')!==g.target||g.emphasis&&(g.emphasis.spans||selected.filter(row=>row.localized.includes(g.emphasis.span)).length!==1))return null;
    let previous=-1;for(const row of selected){const i=g.lines.findIndex(l=>same(l.scope,row.box));if(i<=previous)return null;previous=i;const l=g.lines[i],p=row.placement;
-    if(indexes.has(row)||typeof row.createCanvas!=='function'||typeof row.localized!=='string'||!row.localized.length||row.ink!==l.ink||!same(row.traits,l.traits)||!p||![p.x,p.y,p.size].every(Number.isFinite)||(p.x!==l.placement.x&&p.x!==l.placement.x+.75)||p.y!==l.placement.y||p.size<8||p.size>l.placement.size)return null;
+    if(indexes.has(row)||typeof row.createCanvas!=='function'||typeof row.localized!=='string'||!row.localized.length||row.ink!==l.ink||!same(row.traits,l.traits)||!p||![p.x,p.y,p.size].every(Number.isFinite)||(p.x!==l.placement.x&&p.x!==l.placement.x+.75)||p.y!==l.placement.y||p.size<=0||p.size>l.placement.size)return null;
     indexes.add(row);ordered.push(row);count++;
    }
   }

@@ -35,8 +35,8 @@ export async function verifyNativeParagraphPhysicalSourceFixture(root){
    assert.equal(nativeParagraphPhysicalSourceCurrent(plan),true);assert.equal(nativeParagraphPhysicalSourceCurrent({...plan}),false);negatives++;
    const synthetic='測試完整段落文字，50 mm 保持原樣。'.repeat(12),measure=(s,size)=>[...s].length*size;
    const fit=probeNativeParagraphFlow(plan,synthetic,measure);assert.ok(fit);assert.equal(fit.lines.map(l=>l.text).join(''),synthetic);
-   assert.ok(fit.lines.every(l=>l.size>=8));assert.equal(fit.paintAuthority,false);assert.equal(fit.physicalAcceptance,'held');
-   assert.equal(probeNativeParagraphFlow(plan,'A'.repeat(500),measure),null);negatives++;
+   assert.ok(fit.lines.every(l=>Number.isFinite(l.size)&&l.size>0));assert.equal(fit.paintAuthority,false);assert.equal(fit.physicalAcceptance,'held');
+   assert.equal(probeNativeParagraphFlow(plan,'A'.repeat(500),()=>1000000),null);negatives++;
    assert.equal(probeNativeParagraphFlow(plan,synthetic,()=>Infinity),null);negatives++;
    assert.equal(await prepareNativeParagraphPhysicalSource({...args,group:{...group}}),null);negatives++;
    assert.equal(await prepareNativeParagraphPhysicalSource({...args,sourceSha:'a'.repeat(64)}),null);negatives++;

@@ -4,10 +4,10 @@ import {planReviewedRoleTargetFlow,reviewedDamagedCarrierRowsForPlan,proveReview
 import {proveNativeLogicalRoleRenderScale,proveNativeLogicalRoleSourceInkRenderScale,proveNativeReviewedDamagedCompositorScale,proveNativeParagraphRenderScale} from '../src/native-paragraph-physical-runtime.mjs';
 const line=(scope=[0,0,100,20])=>({scope,placement:{x:scope[0],y:scope[1]+5,size:12},ink:'#000000',traits:{bold:false,italic:false}});
 const measure=(text,size)=>({width:text.length*size,left:0,right:text.length*size,ascent:size*.7,descent:size*.1,carrier:text.length*size});
-test('complete reviewed target fits only owned scopes with exact lossless flow and 8pt floor',()=>{
+test('complete reviewed target fits only measured owned scopes with exact lossless flow',()=>{
  const g={ordinal:0,target:'測試內容',lines:[line()]},p=planReviewedRoleTargetFlow([g],measure);
- assert.ok(p);assert.equal(p.rows.map(r=>r.localized).join(''),g.target);assert.ok(p.rows.every(r=>r.placement.size>=8));
- for(const groups of [[{...g,lines:[line([0,0,8,20])]}],[{...g,lines:[{...line(),ink:'#ff0000'}]}],[g,{...g,ordinal:1}],[{...g,lines:[{...line(),placement:{x:0,y:5,size:7}}]}]])assert.equal(planReviewedRoleTargetFlow(groups,measure),null);
+ assert.ok(p);assert.equal(p.rows.map(r=>r.localized).join(''),g.target);assert.ok(p.rows.every(r=>r.placement.size>0));
+ for(const groups of [[{...g,lines:[line([0,0,1,20])]}],[{...g,lines:[{...line(),ink:'#ff0000'}]}],[g,{...g,ordinal:1}],[{...g,lines:[{...line(),placement:{x:0,y:5,size:0}}]}]])assert.equal(planReviewedRoleTargetFlow(groups,measure),null);const small=planReviewedRoleTargetFlow([{...g,lines:[{...line(),placement:{x:0,y:5,size:7}}]}],measure);assert.equal(small.rows[0].placement.size,7);const narrow=planReviewedRoleTargetFlow([{...g,lines:[line([0,0,8,20])]}],measure);assert.ok(narrow.rows[0].placement.size>0&&narrow.rows[0].placement.size<8);assert.equal(narrow.rows[0].localized,g.target);
  assert.equal(planReviewedRoleTargetFlow([g],()=>null),null);
 });
 test('single role strict independent original-clean-visible-carrier pixels do not lower paragraph gate',()=>{
@@ -118,7 +118,7 @@ test('bounded reviewed flow recovery preserves whitespace and protected atoms wh
  assert.equal(plan.rows[0].localized,'甲乙丙');assert.equal(plan.rows[1].localized,'丁 Food 戊己');
  assert.deepEqual(plan.rows.map(r=>r.box),lines.map(l=>l.scope));
  assert.ok(plan.rows.every(r=>r.localized.trim()===r.localized&&r.placement.size>=8&&r.placement.x===.75));
- assert.equal(planReviewedRoleTargetFlow([{...g,lines:[lines[0],line([0,25,20,45])]}],measure),null);
+ const fallback=planReviewedRoleTargetFlow([{...g,lines:[lines[0],line([0,25,20,45])]}],measure);assert.ok(fallback.rows.some(r=>r.placement.size<8));assert.equal(fallback.rows.map(r=>r.localized).join(''),target);assert.equal(planReviewedRoleTargetFlow([{...g,lines:[lines[0],line([0,25,20,45])]}],()=>({width:1000,left:0,right:1000,ascent:1,descent:1,carrier:1000})),null);
  assert.equal(planReviewedRoleTargetFlow([{...g,lines:[lines[0],{...lines[1],scope:[0,15,100,35]}]}],measure),null);
  assert.equal(planReviewedRoleTargetFlow([{...g,target:'甲乙丙丁 100 mm 戊己'}],()=>({width:0,left:0,right:0,ascent:NaN,descent:0,carrier:0})),null);
 });
