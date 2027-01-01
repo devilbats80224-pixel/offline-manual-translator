@@ -3,6 +3,7 @@ import {createHash} from 'node:crypto';
 import {PDFDocument,PDFName,PDFDict,PDFRawStream,decodePDFRawStream} from 'pdf-lib';
 import {getDocument,VerbosityLevel} from 'pdfjs-dist/legacy/build/pdf.mjs';
 import packs from '../src/public-draft-result-pack.json' with {type:'json'};
+import embeddedImageCatalog from '../src/public-embedded-image-draft-catalog.json' with {type:'json'};
 import currentPhotoSources from '../src/current-photo-source-reading-a1-third.json' with {type:'json'};
 import priorPhotoSources from '../src/current-photo-source-reading-a1-second.json' with {type:'json'};
 import firstPhotoSources from '../src/current-photo-source-reading-a1.json' with {type:'json'};
@@ -97,6 +98,22 @@ function protectedPhotoOwners(record,f){
   need(src.sourceOnly===true&&src.paintAuthority===false&&src.automaticStore===false&&src.saveAuthority===false&&src.sourceBytes===record.rawBytes&&src.pageCount===record.documentPageCount&&src.inventory?.unboundRaster===false&&src.inventory?.annotationUnknown===false&&src.objects.length===4&&src.objects.every(o=>['equipment-photo-no-independent-readable-text','equipment-photo-distant-unreadable-background-preserve'].includes(o.disposition)),'exact Fo23 original photo inventory incomplete');
   const [l,b,rp,t]=record.geometry.viewBox,sx=f.width/(rp-l),sy=f.height/(t-b);
   return src.objects.map(o=>({xref:o.xref,interiorPixelBox:[Math.ceil((o.box[0]-l)*sx),Math.ceil((t-o.box[3])*sy),Math.floor((o.box[2]-l)*sx),Math.floor((t-o.box[1])*sy)],changedPixels:0}));
+ }
+ // Older independent full-page captures may carry source owner proofs in
+ // the original embedded-image inventory or in a separately hashed authored
+ // review. Authenticate both receipt and actual source/target pixels.
+ if(record.page===2&&record.photoOnly===true&&record.graphics?.length===0&&record.independentReview?.schema==='independent-current-page-source-and-output-review-v1'){
+  const r=record.independentReview;need(r.independentlyAccepted===true&&r.edition===record.edition&&r.page===record.page&&r.beforeSHA===record.beforeSHA&&r.afterSHA===record.afterSHA,'independent current photo capture absent');
+  let objects=null;
+  if(record.edition==='59d42b5af1b75860e635233d988bef6182cba92b07302a07b9a68f3d7009244a'){
+   const p=embeddedImageCatalog.pages.find(x=>x.edition===record.edition&&x.page===record.page);
+   need(p&&H(JSON.stringify(p))==='42d8de4bed72a08f37d233d919ce5c68ef7aecbbc511a6f99f6482e3e43c4e08'&&p.sourceOnly===true&&p.sourceOwners.length===7&&p.unmatched===0&&r.allSourceImageAndBodyReadingHolds===0&&record.image.imageReview.images===7&&record.image.imageReview.graphicSourceUnknown===0,'exact independently accepted Fo33 photo owner inventory');
+   objects=p.sourceOwners.map(o=>({xref:o.operatorIndex,box:o.box}));
+  }else if(record.edition==='d2285e0fd8031c9102a7ea459e99b65864cef64b176aa470b36d1b3aad61e5e3'){
+   const a=record.priorAuthoredPhotoReview,src=a?.sourceRecord;
+   need(a&&H(JSON.stringify(a))===record.sourcePhotoEvidenceRecordSHA&&src?.edition===record.edition&&src.page===record.page&&src.sourceBytes===record.rawBytes&&src.pageCount===record.documentPageCount&&src.sourceOnly===true&&src.paintAuthority===false&&src.saveAuthority===false&&src.automaticStore===false&&src.inventory?.unboundRaster===false&&src.inventory?.annotationUnknown===false&&src.objects.length===2&&src.objects.every(o=>o.disposition==='equipment-photo-no-independent-readable-text')&&r.bodyPlacementMissing?.length===0,'exact independently accepted Fo31 photo owner receipt');objects=src.objects;
+  }
+  if(objects){const [l,b,rp,t]=record.geometry.viewBox,sx=f.width/(rp-l),sy=f.height/(t-b);return objects.map(o=>({xref:o.xref,interiorPixelBox:[Math.ceil((o.box[0]-l)*sx),Math.ceil((t-o.box[3])*sy),Math.floor((o.box[2]-l)*sx),Math.floor((t-o.box[1])*sy)],changedPixels:0}));}
  }
  need(false,'unsupported exact ordinary photo proof schema');
 }
