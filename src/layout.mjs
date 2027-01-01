@@ -1,3 +1,4 @@
+import {bindOrdinaryLinkedInlineSku,proveOrdinaryLinkedSkuCrop,prepareOrdinaryLinkedSkuAnnotationRelocation} from './ordinary-linked-inline-sku.mjs';
 import {ordinarySourceStage,ordinaryFastHoldStages,isRetainedPhysicalStage} from './ordinary-source-stage-diagnostic.mjs';
 import {readFreshReviewedGraphicNotes} from './fresh-reviewed-graphic-source.mjs';
 import {geometryFitSizes} from './geometry-fit-sizes.mjs';
@@ -4973,7 +4974,8 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
           const inlineCandidates=t.boxes.flatMap(b=>pdfInlineSkuMarks(vectorMarks,styledRuns(b),b,t.tr));
           let inlineMarks=[];
           if(inlineCandidates.length){
-            annotationBoxes??=(await readOriginalDisplayAnnotations()).map(a=>a.rect).filter(a=>Array.isArray(a)&&a.length===4);
+            const sourceLinkAnnotations=await readOriginalDisplayAnnotations();
+            annotationBoxes??=sourceLinkAnnotations.map(a=>a.rect).filter(a=>Array.isArray(a)&&a.length===4);
             const height=Math.max(...t.boxes.map(b=>b.h));
             const overlaps=item=>annotationBoxes.some(q=>pdfSkuMarkOverlapsAnnotation(item,q,height));
             const verified=inlineCandidates.filter(m=>m.provenCombined);
@@ -5001,7 +5003,43 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
                 overflow.push(record);layout.push(record);continue;
               }
             }
-            inlineMarks=inlineCandidates.filter(m=>!overlaps(m));
+            // The annotation guard must not leave an orphan when the very
+            // same exact printed product code moves with its approved row.
+            // Direct visual preview relocates the exact source stroke. The
+            // ordinary explicit PDF Save also binds and moves its native
+            // annotation; separately reviewed/native routes retain their own
+            // unchanged authority and source/target checks.
+            const linked=inlineCandidates.filter(m=>overlaps(m));
+            if(linked.length){
+              nativeLabelItems??=(await readOriginalRaw()).items;
+              for(const m of linked){
+                const proof=bindOrdinaryLinkedInlineSku({candidate:m,source:t.orig,target:t.tr,rawItems:nativeLabelItems,operators:opList,OPS:pdfjs.OPS,annotations:sourceLinkAnnotations});
+                if(!proof)continue;
+                if(genericPageToken||originalPage.rotate!==0||!direct&&(!explicitSave||review||!page))continue;
+                const linkSave=!direct&&explicitSave&&!review&&page?prepareOrdinaryLinkedSkuAnnotationRelocation({page,binding:proof,current:()=>pendingCurrent()&&!artwork.stopped()&&styleCurrent()&&savedCurrent()}):null;
+                if(!direct&&!linkSave){m.linkedPreviewHeld=true;continue;}
+                const sourcePlane=direct?{pv:canvasViewport,proof:directCanvases[0],context:directCanvases[0].getContext('2d')}:await getPageProof();
+                if(!sourcePlane||!styleCurrent()||!savedCurrent())return staleProcedure;
+                const pv=sourcePlane.pv,[l,b,r,top]=proof.sourceBox,[px,py]=pv.convertToViewportPoint(l,top),[pr,pb]=pv.convertToViewportPoint(r,b);
+                const X=Math.floor(px),Y=Math.floor(py),W=Math.ceil(pr)-X,H=Math.ceil(pb)-Y;
+                if(X<0||Y<0||W<1||H<1||X+W>sourcePlane.proof.width||Y+H>sourcePlane.proof.height||!direct&&stampedRegions.some(q=>q[0]<r&&q[2]>l&&q[1]<top&&q[3]>b)){m.linkedPreviewHeld=true;continue;}
+                const plan=pdfNativePathKnockoutFilter(opList,proof.index,pdfjs.OPS.constructPath),local=document.createElement('canvas');local.width=W;local.height=H;
+                if(!plan){m.linkedPreviewHeld=true;continue;}
+                try{
+                  const viewport=originalPage.getViewport({scale:pv.scale,rotation:pv.rotation,offsetX:-X,offsetY:-Y});
+                  await originalPage.render({canvas:local,viewport,background:'white',operationsFilter:plan.filter}).promise;
+                  if(!styleCurrent()||!savedCurrent())return staleProcedure;
+                  const [a,z]=pv.convertToPdfPoint(X,Y+H),[c,d]=pv.convertToPdfPoint(X+W,Y),original=sourcePlane.context.getImageData(X,Y,W,H).data;
+                  const localProof=plan.unique()&&proveOrdinaryLinkedSkuCrop({binding:proof,original,host:direct?directCanvases[1].getContext('2d').getImageData(X,Y,W,H).data:original,omitted:local.getContext('2d').getImageData(0,0,W,H).data,width:W,height:H,sourceRect:[a,z,c,d]});
+                  if(localProof){m.linkedPreview=proof;m.linkAnnotation=linkSave;m.knockoutRect={x:a,y:z,width:c-a,height:d-z};}
+                  else m.linkedPreviewHeld=true;
+                }finally{local.width=local.height=1;}
+              }
+              if(linked.some(m=>m.linkedPreviewHeld)){
+                const record={page:s.p,source:t.orig,translation:t.tr,state:'style-unresolved',reason:'原生料號連結範圍尚未與新字位置核對，保留原行供校對',originalLines:t.boxes.length,usedLines:null,fontPercent:null};overflow.push(record);layout.push(record);continue;
+              }
+            }
+            inlineMarks=inlineCandidates.filter(m=>!overlaps(m)||m.linkedPreview);
           }
           let countedSkuProof=null;
           if(!klaBoldBinding&&!contextualActive&&t.boxes.length===1&&inlineMarks.some(m=>m.provenCombined&&m.knockoutPad)){
@@ -5164,8 +5202,9 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
             if(!genericTargetGroup){return rejectGenericOwner('generic-stamp-group-held','binding-unproved');}
           }
           const nativeTiles=[],finalUnderlines=[];
-          const repeatedSet=new Set(repeatedMarks??[]);
-          const removedUnderlines=Array.from(repeatedSet,({mark,knockoutPad:pad})=>{
+          const repeatedSet=new Set([...(repeatedMarks??[]),...inlineMarks.filter(m=>m.linkedPreview)]);
+          const removedUnderlines=Array.from(repeatedSet,({mark,knockoutPad:pad,knockoutRect})=>{
+            if(knockoutRect)return knockoutRect;
             const [l,b,r,t]=mark.box;
             return {x:l-pad,y:b-pad,width:r-l+2*pad,height:t-b+2*pad};
           });
@@ -5344,7 +5383,17 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
                 const [,bottom,,top]=m.mark.box;
                 const y=inkBaseline+(m.baseY-top)*scale;
                 if(repeatedSet.has(m)){
-                  finalUnderlines.push({ink:m.mark.ink,rect:{
+                  let targetLinkBox=null;
+                  if(m.linkedPreview){
+                    const metrics=g.measureText(run.v),xx=run.at+shift,ye=y+(top-bottom)*scale,l=Math.floor(xx),rr=Math.ceil(xx+run.width),tt=Math.floor(y),bb=Math.ceil(ye);
+                    if(l<0||tt<0||rr>c.width||bb>c.height||l>=rr||tt>=bb||g.getImageData(l,tt,rr-l,bb-tt).data.some(v=>v!==255))return rejected;
+                    targetLinkBox=[box.x+(xx-Math.max(0,metrics.actualBoundingBoxLeft))/scale,
+                      baseline+(c.height-Math.max(ye,inkBaseline+metrics.actualBoundingBoxDescent))/scale,
+                      box.x+(xx+Math.max(run.width,metrics.actualBoundingBoxRight))/scale,
+                      baseline+(c.height-(inkBaseline-metrics.actualBoundingBoxAscent))/scale];
+                    if(!targetLinkBox.every(Number.isFinite))return rejected;
+                  }
+                  finalUnderlines.push({ink:m.mark.ink,linkedPreview:m.linkedPreview,linkAnnotation:m.linkAnnotation,targetLinkBox,rect:{
                     x:box.x+(run.at+shift)/scale,
                     y:baseline+(c.height-y)/scale-(top-bottom),
                     width:run.width/scale,height:top-bottom}});
@@ -5382,7 +5431,19 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
           }
           if(!styleCurrent())return staleProcedure;
           // Ensure no later line tile can cover a relocated native rule.
-          for(const {ink,rect} of finalUnderlines)paintProvedMark(rect,ink);
+          for(const {ink,rect,linkedPreview,linkAnnotation,targetLinkBox} of finalUnderlines){
+            if(linkedPreview){
+              if(direct){
+                const [x,y,w,h]=targetBox(rect),l=Math.floor(x),t=Math.floor(y),r=Math.ceil(x+w),b=Math.ceil(y+h);
+                if(l<0||t<0||r>target.canvas.width||b>target.canvas.height||l>=r||t>=b||target.getImageData(l,t,r-l,b-t).data.some(v=>v!==255))return rejected;
+              }else{
+                if(!linkAnnotation?.current()||!linkAnnotation.apply(targetLinkBox)||!linkAnnotation.readback())return rejected;
+                procedureGuards.push(linkAnnotation.readback);
+              }
+              layout.push({page:s.p,kind:'ordinary-linked-inline-product',state:'decoration-aligned',source:linkedPreview.code,translation:linkedPreview.code,sourceLinkId:linkedPreview.linkId,sourceLinkBox:linkedPreview.sourceLinkBox,sourceLinkUrl:linkedPreview.linkUrl,targetLinkBox,targetUnderlineBox:[rect.x,rect.y,rect.x+rect.width,rect.y+rect.height],previewOnly:direct,saveVerified:false});
+            }
+            paintProvedMark(rect,ink);
+          }
           if(direct&&nativeTiles.length)nativeRegion.placements.push({rowId,source:t.orig,translation:t.tr,boxes:nativeTiles});
           ordinaryStampCommitted=!!ordinaryStampRow&&!pdfOwner;
           }catch(error){ownerFailed=true;if(genericCollector)noteGeneric('generic-stamp-exception-held');throw error;}
