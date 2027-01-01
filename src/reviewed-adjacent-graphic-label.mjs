@@ -115,7 +115,14 @@ export function validateCurrentSourceUILocalization({q,source,pack,photos,region
   const occupied=[...regions,...q.rows.flatMap(x=>x.boxes)],valueCounts=new Map(),pageBounds=[0,0,q.width,q.height];
   for(const [i,v]of owners.entries()){
    const o=source.objects[i],b=v.sourceFrameBox,area=(b[2]-b[0])*(b[3]-b[1]);
-   if(!o||o.disposition!=='exact-source-ui-control-graphic-localized-not-physical-photo'||v.ownerXref!==o.xref||v.assetSHA!==o.rgbaSHA||v.rawAssetSHA!==o.rawAssetSHA||!same(b,photos[i])||!within(b,pageBounds)||!hex(v.sourceFrameRGBA)||!hex(v.afterFrameRGBA)||v.sourceFrameRGBA===v.afterFrameRGBA||!hex(v.sourceNontextRGBA)||v.sourceNontextRGBA!==v.afterNontextRGBA||!Number.isSafeInteger(v.preservedPixelCount)||v.preservedPixelCount<=0||!Number.isSafeInteger(v.regionPixelCount)||v.regionPixelCount<=0||v.preservedPixelCount+v.regionPixelCount!==area||occupied.some(a=>overlap(a,b)))return false;
+   if(!o||v.ownerXref!==o.xref||v.assetSHA!==o.rgbaSHA||v.rawAssetSHA!==o.rawAssetSHA||!same(b,photos[i])||!within(b,pageBounds)||!hex(v.sourceFrameRGBA)||!hex(v.afterFrameRGBA)||!hex(v.sourceNontextRGBA)||v.sourceNontextRGBA!==v.afterNontextRGBA||!Number.isSafeInteger(v.preservedPixelCount)||v.preservedPixelCount<=0||!Number.isSafeInteger(v.regionPixelCount)||v.regionPixelCount<0||v.preservedPixelCount+v.regionPixelCount!==area||occupied.some(a=>overlap(a,b)))return false;
+   // Mixed source pages may preserve actual photos, logos and physical
+   // control pictograms verbatim. This branch cannot host any localized
+   // label, and the complete original/after crop hash must be the *same*
+   // nontext witness for every pixel of the exact original owner.
+   if(o.disposition==='exact-source-protected-raster-preserved-without-localization'){
+    if(v.regionPixelCount!==0||v.preservedPixelCount!==area||v.sourceFrameRGBA!==v.afterFrameRGBA||v.sourceFrameRGBA!==v.sourceNontextRGBA||rows.some(r=>r.ownerXref===o.xref))return false;
+   }else if(o.disposition!=='exact-source-ui-control-graphic-localized-not-physical-photo'||v.regionPixelCount<=0||v.sourceFrameRGBA===v.afterFrameRGBA)return false;
    valueCounts.set(o.xref,0);
   }
   for(const [i,v]of rows.entries()){
