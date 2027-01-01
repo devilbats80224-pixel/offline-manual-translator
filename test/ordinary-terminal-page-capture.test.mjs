@@ -53,3 +53,11 @@ test('provisional checkpoints hold fabricated, unselected, stale, partial, compl
  const x=fixture();x.queue.complete.clear();x.proof.complete=false;const p=api.createCanonicalPublisherCapture({verifyOrigin:()=>true,eligible:()=>true});assert.equal(p.scheduleCheckpoint(x),false);
  let received;p.registerCheckpoint(x.plan,lease=>{x.frame.current=()=>false;received=lease.read();return true});assert.equal(p.scheduleCheckpoint(x),true);await x.queue.publisherWrites;assert.equal(received,null);assert.equal(x.queue.checkpointPublisher.get(1),'held');
 });
+test('a rendered complete inspection with independently pending source reading may persist only a held local checkpoint',async()=>{
+ const x=fixture(),records=[],p=api.createCanonicalPublisherCapture({verifyOrigin:()=>true,eligible:()=>true});
+ x.queue.complete.clear();x.job.publicTechnicalImagePending=new Set([1]);assert.equal(x.proof.complete,true);
+ p.register(x.plan,()=>assert.fail('pending source reading reached complete callback'));p.registerCheckpoint(x.plan,lease=>{records.push(lease.read());return true});
+ assert.equal(p.schedule(x),false);assert.equal(p.scheduleCheckpoint(x),true);await x.queue.publisherWrites;
+ assert.equal(records.length,1);assert.equal(records[0].accepted,false);assert.equal(records[0].complete,false);assert.equal(records[0].sourceReviewPending,true);assert.equal(records[0].saveAuthority,false);assert.equal(x.queue.checkpointPublisher.get(1),'persisted');
+ const y=fixture();y.queue.complete.clear();y.job.publicTechnicalImagePending=new Set([1]);const blocked=api.createCanonicalPublisherCapture({verifyOrigin:()=>true,eligible:()=>true});let out;blocked.registerCheckpoint(y.plan,lease=>{y.job.publicTechnicalImagePending.clear();out=lease.read();return true});assert.equal(blocked.scheduleCheckpoint(y),true);await y.queue.publisherWrites;assert.equal(out,null);assert.equal(y.queue.checkpointPublisher.get(1),'held');
+});

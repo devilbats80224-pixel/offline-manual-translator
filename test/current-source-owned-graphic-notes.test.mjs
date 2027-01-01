@@ -42,3 +42,8 @@ test('actual Lithius caption preserves original photographs and renders complete
  const draft=readEarlyBundledDraft({sha:p.rawSHA,bytes:p.rawBytes,recipe:p.recipe}),f=await readBundledCompletedVisualFrame(draft,page,{current:()=>true});assert.ok(f?.current());assert.equal(H(f.after),q.record.afterSHA);
  for(const {framePhotoBox:[x,y,r,b],sourcePhotoRGBASHA} of q.record.localGraphicReview.preservedOwners){for(const bytes of [f.before,f.after]){const im=await loadImage(Buffer.from(bytes)),cv=createCanvas(im.width,im.height),ctx=cv.getContext('2d');ctx.drawImage(im,0,0);assert.equal(H(ctx.getImageData(x,y,r-x,b-y).data),sourcePhotoRGBASHA);}}
 });
+test('previously unavailable Lithius page four is exact current-source photo closure, not a new OCR guess',async()=>{
+ const p=packs.find(x=>x.id==='tel-lithius-pm'),q=readRecoveredReviewedPreviewPage(p,4);assert.ok(q);assert.equal(q.record.cameraLiteralClosure.sourcePhotoReview.length,5);assert.equal(q.record.cameraLiteralClosure.cameraLiteralOriginal.length,0);assert.equal(q.images.imageReview.graphicSourceUnknown,0);
+ const prior=readEarlyBundledDraft({sha:p.rawSHA,bytes:p.rawBytes,recipe:p.recipe}),f=await readBundledCompletedVisualFrame(prior,4,{current:()=>true});assert.ok(f?.current());assert.equal(f.saveAuthority,false);assert.equal(H(f.after),q.record.afterSHA);assert.equal(q.body.lines.length,15);
+ for(const bytes of [f.before,f.after]){const im=await loadImage(Buffer.from(bytes)),cv=createCanvas(im.width,im.height),ctx=cv.getContext('2d');ctx.drawImage(im,0,0);for(const o of q.record.cameraLiteralClosure.photos){const [x,y,r,b]=o.rect;assert.equal(H(ctx.getImageData(x,y,r-x,b-y).data),o.sourceCropRGBASHA);}}
+});

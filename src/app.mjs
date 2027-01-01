@@ -1062,7 +1062,7 @@ async function drainSharedOrdinaryVisualCompletion(){
     q.pageEvidence.set(page,verifiedArchive?{...verifiedArchive.evidence,elapsedMs:Math.round(elapsedMs)}:inspection.evidence);
     if(visible?.current()){q.frames.set(page,visible);if(verifiedArchive?.current()||!j.publicTechnicalImagePending?.has(page)&&inspection?.complete&&inspection.current()){
       q.complete.add(page);scheduleCanonicalPageCapture(j,q,page,visible,rawBody,body,image,verifiedArchive??inspection,!!verifiedArchive);
-     }else if(inspection?.complete===false&&inspection.current()&&publisherPageCapture.checkpointRequested(j.retainedPreviewPlan)){
+     }else if(inspection?.current()&&(inspection.complete===false||j.publicTechnicalImagePending?.has(page))&&publisherPageCapture.checkpointRequested(j.retainedPreviewPlan)){
       publisherPageCapture.scheduleCheckpoint({job:j,queue:q,page,frame:visible,rawBody,body,image,proof:inspection,recipe:historyRecipe(),queueCurrent:()=>ordinaryVisualCompletionStates.get(j)===q,notify:()=>{if(ordinaryVisualCompletionStates.get(j)===q)publishOrdinaryVisualCompletion(j,q);}});
      }
      q.firstMs??=Math.round(performance.now()-q.started);
