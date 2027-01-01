@@ -1,6 +1,7 @@
 // Exact source-owned UI cell preview; never a previous translated bitmap,
 // adjacent product caption, or native/Save authority.
 import {readFreshReviewedUISourceCells} from './fresh-reviewed-graphic-source.mjs';
+import reviewedBacking from './public-reviewed-ui-text-backing.json' with {type:'json'};
 import {reviewedUISourceCellBackdrop} from './ordinary-direct-flat-label-visual.mjs';
 import {namedUprightRasterPlacements,rasterBounds} from './pdf-image-bounds.mjs';
 import {geometryFitSizes} from './geometry-fit-sizes.mjs';
@@ -52,6 +53,45 @@ export function currentReviewedUICellBox(owner,cell,viewport){
 // The exact independently reviewed source cell is the only replaceable
 // region. Existing flat-backdrop validation remains conservative; target
 // ink may never cross any source pixels it classifies as protected.
+const pixel=(data,w,x,y)=>data.subarray((y*w+x)*4,(y*w+x)*4+4),rgba=(rgb)=>Array.isArray(rgb)&&rgb.length===3&&rgb.every(x=>Number.isInteger(x)&&x>=0&&x<=255)?Uint8Array.of(...rgb,255):null;
+function currentBackingRole(edition,page,owner,cell){
+ if(reviewedBacking.schema!=='reviewed-original-ui-text-backing-v1'||reviewedBacking.sourceOnly!==true||reviewedBacking.paintAuthority!==false||reviewedBacking.saveAuthority!==false)return null;
+ const pins=reviewedBacking.cells.filter(r=>r.edition===edition&&r.page===page&&r.operatorIndex===owner.operatorIndex&&r.ordinal===cell.ordinal&&r.ownerRGBA===owner.rgbaSHA&&r.assetCropSHA===cell.assetCropSHA);
+ return pins.length===1?pins[0]:null;
+}
+// This helper measures backing on a source-role-reviewed text-only cell.
+// It supplies no independent paint authority. Caller must first bind exact
+// decoded owner/crop hashes, actual original/host and foreign protection.
+export function reviewedOriginalUITextBackdrop({role,raw,rawWidth:rw,rawHeight:rh,display,width:w,height:h}={}){
+ try{
+  if(!imageSize(rw,rh)||!imageSize(w,h)||w<=2||h<=2||rw<=1||rh<=1||raw?.length!==rw*rh*4||display?.length!==w*h*4||raw.some((x,i)=>i%4===3&&x!==255)||display.some((x,i)=>i%4===3&&x!==255))return null;
+  const ink=rgba(role?.inkRGB);if(!ink)return null;
+  const contains=(data,color)=>{for(let i=0;i<data.length;i+=4)if(eq(data.subarray(i,i+4),color))return true;return false;};
+  if(!contains(raw,ink))return null;
+  const mask=new Uint8Array(w*h),colors=new Uint8Array(w*h*4);let sourceInk=false;
+  if(role.role==='flat-red-source-text-only'){
+   const bg=rgba(role.backgroundRGB);if(!bg||ink[0]<=Math.max(ink[1],ink[2])||eq(bg,ink))return null;
+   // A fully observed source interpolation patch is evidence of actual flat
+   // backing, not an absolute ink-count or crop-size acceptance rule.
+   let patch=false;for(let y=0;y<rh-1&&!patch;y++)for(let x=0;x<rw-1;x++)if([pixel(raw,rw,x,y),pixel(raw,rw,x+1,y),pixel(raw,rw,x,y+1),pixel(raw,rw,x+1,y+1)].every(v=>eq(v,bg))){patch=true;break;}
+   if(!patch)return null;
+   const boundary=(data,width,height)=>[Array.from({length:width},(_,x)=>pixel(data,width,x,0)),Array.from({length:width},(_,x)=>pixel(data,width,x,height-1)),Array.from({length:height},(_,y)=>pixel(data,width,0,y)),Array.from({length:height},(_,y)=>pixel(data,width,width-1,y))];
+   const edges=boundary(display,w,h);if(!edges.some(e=>e.some(v=>eq(v,bg))))return null;
+   // An actual continuous independent divider cannot be cleared as text.
+   if([...edges,...boundary(raw,rw,rh)].some(e=>!eq(e[0],bg)&&e.every(p=>eq(p,e[0]))))return null;
+   for(let i=0;i<display.length;i+=4){const q=display.subarray(i,i+4);if(q[0]>Math.max(q[1],q[2])&&!eq(q,bg))sourceInk=true;colors.set(bg,i);mask[i/4]=1;}
+  }else if(role.role==='row-backed-dark-source-text-only'){
+   // Exact bilateral backing within each actual raw row AND each display
+   // row; do not invent a gradient or infer a missing edge sample.
+   for(let y=0;y<rh;y++)if(!eq(pixel(raw,rw,0,y),pixel(raw,rw,rw-1,y)))return null;
+   for(let y=0;y<h;y++){
+    const bg=pixel(display,w,0,y);if(!eq(bg,pixel(display,w,w-1,y))||ink.slice(0,3).every((v,i)=>v>=bg[i]))return null;
+    for(let x=0;x<w;x++){const i=(y*w+x)*4,q=pixel(display,w,x,y);colors.set(bg,i);if(x>0&&x<w-1){mask[y*w+x]=1;if(q.slice(0,3).every((v,i)=>v<bg[i]))sourceInk=true;}}
+   }
+  }else return null;
+  return sourceInk?Object.freeze({mask,pixelColors:colors,inkColor:Object.freeze(Array.from(ink.slice(0,3)))}):null;
+ }catch{return null;}
+}
 export function composeReviewedUICell(prior,mask,backdrop){
  if(!backdrop||!prior?.length||prior.length!==mask?.length||backdrop.mask.length*4!==prior.length)return null;
  const out=new Uint8ClampedArray(prior);let changed=0,sourceInk=false,targetInk=false;
@@ -59,8 +99,9 @@ export function composeReviewedUICell(prior,mask,backdrop){
   if(prior[k+3]!==255)return null;
   if(!backdrop.mask[k/4]){if(mask[k+3])return null;continue;}
   const alpha=mask[k+3];if(alpha)targetInk=true;
-  if(backdrop.color.slice(0,3).some((v,i)=>prior[k+i]!==v))sourceInk=true;
-  for(let i=0;i<3;i++)out[k+i]=Math.round((1-alpha/255)*backdrop.color[i]+alpha/255*mask[k+i]);
+  const bg=backdrop.pixelColors?.subarray(k,k+4)??backdrop.color;if(!bg||bg.length!==4)return null;
+  if(bg.slice(0,3).some((v,i)=>prior[k+i]!==v))sourceInk=true;
+  for(let i=0;i<3;i++)out[k+i]=Math.round((1-alpha/255)*bg[i]+alpha/255*mask[k+i]);
   if(!eq(out.subarray(k,k+4),prior.subarray(k,k+4)))changed++;
  }
  return sourceInk&&targetInk&&changed?out:null;
@@ -102,12 +143,14 @@ export async function prepareOrdinaryReviewedUIVisual({doc,page,reading,placemen
     if(await hash(cropped)!==cell.assetCropSHA||cropped.some((v,i)=>i%4===3&&v!==255)||!live()){held(cell,"asset-crop");continue;}
     const [x,y,r,b]=q,w=r-x,h=b-y,a=original.getImageData(x,y,w,h),prior=host.getImageData(x,y,w,h);
     if(!eq(a.data,prior.data)){held(cell,"host-changed");continue;}
-    const backdrop=reviewedUISourceCellBackdrop(a.data,w,h);if(!backdrop){held(cell,"backdrop");continue;}
+    const role=currentBackingRole(proof.edition,page,owner,cell);
+    const backdrop=role?reviewedOriginalUITextBackdrop({role,raw:cropped,rawWidth:cell.assetBox[2]-cell.assetBox[0],rawHeight:cell.assetBox[3]-cell.assetBox[1],display:a.data,width:w,height:h}):reviewedUISourceCellBackdrop(a.data,w,h);
+    if(!backdrop){held(cell,"backdrop");continue;}if(role)stage('reviewed-backing-current');
     const canvas=createCanvas(w,h);let composed=null;
     try{
      const g=canvas.getContext('2d',{willReadFrequently:true}),lines=cell.target.split('\n'),band=h/lines.length;
      for(const size of geometryFitSizes(band,{preferred:band,coordinateExtent:Math.max(w,h)})){
-      g.clearRect(0,0,w,h);g.font=size+'px '+font;g.textAlign='center';g.textBaseline='alphabetic';g.fillStyle='#141414';
+      g.clearRect(0,0,w,h);g.font=size+'px '+font;g.textAlign='center';g.textBaseline='alphabetic';g.fillStyle=backdrop.inkColor?'rgb('+backdrop.inkColor.join(',')+')':'#141414';
       const metrics=lines.map(line=>g.measureText(line));if(metrics.some(m=>!Number.isFinite(m.width)||m.width<=0||m.actualBoundingBoxAscent+m.actualBoundingBoxDescent<=0))break;
       if(metrics.some(m=>![m.actualBoundingBoxLeft,m.actualBoundingBoxRight,m.actualBoundingBoxAscent,m.actualBoundingBoxDescent].every(Number.isFinite)||m.actualBoundingBoxLeft>=w/2||m.actualBoundingBoxRight>=w/2||m.actualBoundingBoxAscent+m.actualBoundingBoxDescent>=band))continue;
       for(const [i,line]of lines.entries()){const m=metrics[i];g.fillText(line,w/2,h*(i+.5)/lines.length+(m.actualBoundingBoxAscent-m.actualBoundingBoxDescent)/2);}
