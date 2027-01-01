@@ -137,6 +137,10 @@ test('matched Fo13 viewport indication is closed, exact and only reports actuall
  const row={page:5,intent:true,direct:true,enabled:true,stage:'worker-verified',gate:'worker-ready',workerStage:'pixel-proof',pageStage:'worker-verified',host:'direct-witness-proved',placed:2,fallback:false,hostDefaultExterior:{gap:1,near:0,distant:0},hostPreviewScale:1.5};
  assert.deepEqual(publicFo13Diagnostic(row),row);
  assert.deepEqual(publicFo13Diagnostic({...row,page:4,placed:1}),{...row,page:4,placed:1});
+ const p4={...row,page:4,placed:1,hostOmissionBound:true,hostGenericPaint:{owners:1,count:3,sha:'a'.repeat(64)}};
+ assert.deepEqual(publicFo13Diagnostic(p4),p4);
+ assert.equal(publicFo13Diagnostic({...p4,fallback:true})?.hostOmissionBound,undefined);
+
  for(const changed of [{fallback:true},{page:4,placed:2},{placed:0},{direct:false},{host:'protected-crop-held'},{hostPreviewScale:1.515},{hostDefaultExterior:{gap:0,near:0,distant:0}},{hostDefaultExterior:{gap:2_000_001,near:0,distant:0}},{hostDefaultExterior:{gap:1,near:0,distant:0,raw:'hidden'}},{hostMatchedExterior:{gap:0,near:1,distant:0}}])assert.equal(publicFo13Diagnostic({...row,...changed})?.hostPreviewScale,undefined);
 });
 test('actual host fallback renders both same live canvases at proven scale before choosing viewport; stale or protected hold never adopts',async()=>{
@@ -144,7 +148,7 @@ test('actual host fallback renders both same live canvases at proven scale befor
  const headingStart=layout.indexOf('const headingHost=displayPage?.preservedRasterHeading===true;'),start=headingStart>=0?headingStart:layout.indexOf('const fo13Trace=fo13Page?'),end=layout.indexOf('// The lite package never embeds',start);
  assert.ok(start>=0&&end>start);
  const run=new Function('env','scopedDirectCanvasWitness','exactFo13NativeScopes','exactFo13Page4Scopes',
-  `return (async()=>{let {scopedDiagnostic,fo13Page,s,activeEdition,fo13NativeEdition,displayPage,scoped,displayRows,canvasNativeRows,pendingCurrent,artwork,directCanvases,before,after,canvasViewport,originalPage,next,fo13PageRasters,fo13Start,rejected,staleProcedure}=env;let scopedDirect; const artworkControl={},explicitSave=false; ${layout.slice(start,end)} return {canvasViewport,scopedDirect};})();`);
+  `return (async()=>{let {scopedDiagnostic,fo13Page,s,activeEdition,fo13NativeEdition,displayPage,scoped,displayRows,canvasNativeRows,pendingCurrent,artwork,directCanvases,before,after,canvasViewport,originalPage,next,fo13PageRasters,fo13Start,fo13Page4Start,rejected,staleProcedure}=env;let scopedDirect; const artworkControl={},explicitSave=false; ${layout.slice(start,end)} return {canvasViewport,scopedDirect};})();`);
  const {fo13NativeEdition,exactFo13NativeScopes,exactFo13Page4Scopes,fo13Page4Scope,fo13Page4RasterBounds}=await import('../src/public-fo13-native-binding.mjs');
  const create=(mode='green')=>{
   let live=true;const calls=[],before={width:928,height:1200},after={width:928,height:1200},pageTrace={page:5};

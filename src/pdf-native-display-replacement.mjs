@@ -961,15 +961,16 @@ export function protectedRasterTransitionCounts(original,clean,final,rasters){
 // authority: the independent source pixels and resource closure must still
 // agree with the actual visible host frame before it can be used.
 export async function prepareFo13HostCleanSource({source,request,open,OPS,signal,current}={}){
- const live=()=>!signal?.aborted&&typeof current==='function'&&current()&&exactFo13NativeRequest(fo13NativeEdition,request);
+ const page=request?.pageNumber,profile=page===4?{valid:()=>exactFo13Page4Request(fo13NativeEdition,request,fo13NativeEdition),read:readFo13Page4CandidateInputs,operators:3,scopes:[fo13Page4Scope]}:page===5?{valid:()=>exactFo13NativeRequest(fo13NativeEdition,request),read:readFo13NativeCandidateInputs,operators:9,scopes:fo13NativeScopes}:null;
+ const live=()=>!!profile&&!signal?.aborted&&typeof current==='function'&&current()&&profile.valid();
  try{
   if(!live())return null;
   const sealed=sealFo13Source(source);if(!sealed||!live())return null;
-  const plan=await readFo13NativeCandidateInputs({source:sealed,sourceSha:fo13NativeEdition,request,open,OPS,signal});
+  const plan=await profile.read({source:sealed,sourceSha:fo13NativeEdition,request,open,OPS,signal});
   if(!plan||!live()||!sameFo13Source(source,sealed))return null;
   const targets=plan.rows.map(r=>({original:r.original,scope:r.box.slice()}));
-  const omitted=await prepareDisplayBoundPageOmission({source:sealed,sourceSha:fo13NativeEdition,open,OPS,pageNumber:5,displayRotation:0,targets});
-  if(!live()||!sameFo13Source(source,sealed)||!omitted||omitted.binding.sourceSha!==fo13NativeEdition||omitted.binding.operators!==9||!same(omitted.binding.scopes,fo13NativeScopes))return null;
+  const omitted=await prepareDisplayBoundPageOmission({source:sealed,sourceSha:fo13NativeEdition,open,OPS,pageNumber:page,displayRotation:0,targets});
+  if(!live()||!sameFo13Source(source,sealed)||!omitted||omitted.binding.sourceSha!==fo13NativeEdition||omitted.binding.operators!==profile.operators||!same(omitted.binding.scopes,profile.scopes))return null;
   if(await hash(omitted.bytes)!==omitted.binding.sha||!live()||!sameFo13Source(source,sealed))return null;
   return omitted;
  }catch{return null;}

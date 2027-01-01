@@ -60,3 +60,22 @@ test('actual independent Fo13 harness uses enclosing BrowserContext for both Pag
  assert.deepEqual(await verify(frame,{newPage:async()=>{throw Error('private raw error');}},918,1188,[],[],null),{stage:'independent-context-page',proof:null});
  assert.deepEqual(await verify({evaluate:async()=>{throw Error('private raw error');}},context,918,1188,[],[],null),{stage:'actual-frame-read',proof:null});
 });
+
+test('page4 exact native descender omission holds all protected image pixels to independent clean source',()=>{
+ const width=30,height=30,scopes=[[1,1,12,12]],rasters=[[1,2,2,5],...[0,1,2,3].map(i=>[20,i*3,22,i*3+2])];
+ const make=()=>new Uint8ClampedArray(width*height*4).fill(255),original=make(),clean=make(),final=make(),put=(a,x,y,v=0)=>a[(y*width+x)*4]=v;
+ for(let y=2;y<7;y++)for(let x=1;x<6;x++)put(original,x,y);
+ for(let y=2;y<7;y++)for(let x=7;x<12;x++)put(final,x,y);
+ const args={original,clean,final,width,height,scopes,rasters,page:4};
+ const verify=()=>({runtime:ownedOmissionRasterProof(args),independent:independentlyCompareFo13Frames({...args,actual:final})});
+ assert.deepEqual(verify(),{runtime:{omitted:[25],written:[25],protectedRemoval:[3,0,0,0,0]},independent:{removed:[25],written:[25],protectedChanges:[3,0,0,0,0]}});
+ const view={scale:1,convertToViewportPoint:(x,y)=>[x,height-y]},toPdf=q=>[q[0],height-q[3],q[2],height-q[1]],canvas=pixels=>({width,height,getContext:()=>({getImageData:()=>({data:pixels.slice()})})});
+ const before=canvas(original),after=canvas(final),omission=canvas(clean);
+ assert.equal(scopedDirectCanvasWitness(before,after,scopes.map(toPdf),view,undefined,rasters.map(toPdf)),null);
+ const witnessed=scopedOwnedOmissionCanvasWitness(before,omission,after,scopes.map(toPdf),view,rasters.map(toPdf),4);assert.ok(witnessed?.check());
+ assert.equal(scopedOwnedOmissionCanvasWitness(before,omission,after,scopes.map(toPdf),view,rasters.map(toPdf),5),null);
+ for(const [frame,x,y] of [[final,1,2],[clean,18,18],[final,20,1],[original,20,1]]){
+  const at=(y*width+x)*4,old=frame[at];frame[at]=old===0?1:0;assert.deepEqual(verify(),{runtime:null,independent:null});frame[at]=old;
+ }
+ put(final,1,2);assert.equal(witnessed.check(),false);
+});

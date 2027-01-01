@@ -2419,8 +2419,9 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
                   if(fo13Trace)fo13Trace.host={page:s.p,stage};if(fo13PageTrace&&detail){if(stage==='protected-crop-held')fo13PageTrace.hostMatchedProtected=detail.protectedChanged;else fo13PageTrace.hostMatchedExterior=detail;}
                 },fo13PageRasters,fo13PageTrace&&s.p===5?point=>{fo13PageTrace.hostMatchedExteriorFirst=fo13ExteriorSourcePoint(point,{edition:activeEdition,section:s,viewport:matched});}:undefined);
                 if(!current())return staleProcedure;
-                if(s.p===5&&!scopedDirect&&fo13Trace?.host?.stage==='protected-crop-held'&&fo13Start?.current()){
-                  const source=new Uint8Array(documentBuffer.slice(0)),request={pageNumber:5,view:s.view.viewBox.slice(),displayRotation:0,rows:[fo13Start.row]},live=()=>current()&&fo13Start.current();
+                const omissionStart=s.p===4?fo13Page4Start:s.p===5?fo13Start:null;
+                if(!scopedDirect&&fo13Trace?.host?.stage==='protected-crop-held'&&omissionStart?.current()){
+                  const source=new Uint8Array(documentBuffer.slice(0)),request={pageNumber:s.p,view:s.view.viewBox.slice(),displayRotation:0,rows:[omissionStart.row]},live=()=>current()&&omissionStart.current();
                   const open=data=>pdfjs.getDocument({...pipePDF(),data:new Uint8Array(data)});
                   const clean=await prepareFo13HostCleanSource({source,request,open,OPS:pdfjs.OPS,signal:artworkControl.signal,current:live});
                   if(!live())return staleProcedure;
@@ -2428,11 +2429,11 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
                     const task=open(clean.bytes),tile=document.createElement('canvas');tile.width=before.width;tile.height=before.height;
                     try{
                       const doc=await task.promise;if(!live())return staleProcedure;
-                      const page=await doc.getPage(5);if(!live())return staleProcedure;
+                      const page=await doc.getPage(s.p);if(!live())return staleProcedure;
                       const v=page.getViewport({scale});
                       if(doc.numPages!==6||page.rotate!==0||v.transform.some((n,i)=>n!==matched.transform[i]))return rejected;
                       await page.render({canvas:tile,viewport:v,background:'white'}).promise;if(!live())return staleProcedure;
-                      scopedDirect=scopedOwnedOmissionCanvasWitness(before,tile,after,nativeScopes,matched,fo13PageRasters);
+                      scopedDirect=scopedOwnedOmissionCanvasWitness(before,tile,after,nativeScopes,matched,fo13PageRasters,s.p);
                       if(scopedDirect&&fo13PageTrace)fo13PageTrace.hostOmissionBound=true;
                     }finally{tile.width=tile.height=1;await task.destroy();}
                   }
@@ -2669,9 +2670,9 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
         // boolean success controls placement, counters and fallback readings.
         // A held owner returns false before the caller records placement.
         const ownerFrameTarget=target;
-        const exactOwnerLedger=protectBodyOwners&&(displayPage?.reviewedSingleton||displayPage?.fo13TwoLine===true&&Array.isArray(scopedDirect.protectedRemoval))?
+        const exactOwnerLedger=protectBodyOwners&&(displayPage?.reviewedSingleton||(displayPage?.fo13TwoLine===true||displayPage?.fo13PageFour===true)&&Array.isArray(scopedDirect.protectedRemoval))?
           beginCommittedOwnerDeltaLedger({target:ownerFrameTarget,sourceScopes:scopedDirect.ranges,protectedScopes:ownerFootprints,current:()=>pendingCurrent()&&!artwork.stopped()&&(directCanvases[1]===ownerFrameTarget.canvas||ordinaryVisualOverlay?.carrier===ownerFrameTarget.canvas&&ordinaryVisualOverlay.canvas===directCanvases[1])}):null;
-        if(protectBodyOwners&&(displayPage?.reviewedSingleton||displayPage?.fo13TwoLine===true&&Array.isArray(scopedDirect.protectedRemoval))&&!exactOwnerLedger)return rejected;
+        if(protectBodyOwners&&(displayPage?.reviewedSingleton||(displayPage?.fo13TwoLine===true||displayPage?.fo13PageFour===true)&&Array.isArray(scopedDirect.protectedRemoval))&&!exactOwnerLedger)return rejected;
         const ownerCommitProof=lengths=>exactOwnerLedger?(before,after)=>exactOwnerLedger.accept(before,after,[
           ...stampedRegions.slice(lengths[2]).map(q=>physical(q)),
           ...nativeRegion.placements.slice(lengths[4]).flatMap(r=>r.boxes??[]),

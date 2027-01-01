@@ -624,21 +624,26 @@ async function verifyBomPreview(view,hostContext){
  }else requireBomPixels(proof,'actual-bom-preview-original-position');
  previewRowsChanged+=2;protectedPreviewRows+=isFo17?7:4;
 }
-async function verifyFo13IndependentCleanPreview(view,hostContext,width,height,scopes,rasters,genericReceipt){
+async function verifyFo13IndependentCleanPreview(view,hostContext,width,height,scopes,rasters,genericReceipt,page=5){
  let phase='source-read',isolated;try{
  const open=data=>getDocument({data:new Uint8Array(data),disableFontFace:true,useSystemFonts:false,isEvalSupported:false,verbosity:VerbosityLevel.ERRORS});
  const task=open(input);let targets;
- try{const doc=await task.promise,pg=await doc.getPage(5),raw=await pg.getTextContent();
-  targets=[19,20].map((i,k)=>({original:raw.items[i].str.trim(),scope:fo13NativeScopes[k].slice()}));
-  need(targets.every((r,i)=>H(r.original)===fo13LineHashes[i]),'Fo13 exact independent preview source lines');
+ try{const doc=await task.promise,pg=await doc.getPage(page),raw=await pg.getTextContent();
+  if(page===4){
+   const matches=raw.items.filter(r=>typeof r.str==='string'&&H(r.str.trim())===fo13Page4Source);need(matches.length===1,'Fo13 page4 exact independent original source line');
+   targets=[{original:matches[0].str.trim(),scope:fo13Page4Scope.slice()}];
+  }else{
+   targets=[19,20].map((i,k)=>({original:raw.items[i].str.trim(),scope:fo13NativeScopes[k].slice()}));
+   need(targets.every((r,i)=>H(r.original)===fo13LineHashes[i]),'Fo13 exact independent preview source lines');
+  }
  }finally{await task.destroy();}
- phase='source-omission';const omitted=await prepareSourceBoundPageOmission({source:new Uint8Array(input),sourceSha:row.sha256,pageNumber:5,displayRotation:0,targets,open,OPS});
- need(omitted?.binding.operators===9,'Fo13 independent preview source omission');
+ phase='source-omission';const omitted=await prepareSourceBoundPageOmission({source:new Uint8Array(input),sourceSha:row.sha256,pageNumber:page,displayRotation:0,targets,open,OPS});
+ need(omitted?.binding.operators===(page===4?3:9),'Fo13 independent preview source omission');
  phase='actual-frame-read';const frames=await view.evaluate(readFo13PreviewFrames,{width,height});
  phase='pinned-module-read';
  const [pdfModule,workerModule,jbig]=await Promise.all([readFile('node_modules/pdfjs-dist/legacy/build/pdf.mjs','utf8'),readFile('node_modules/pdfjs-dist/legacy/build/pdf.worker.mjs','utf8'),readFile('node_modules/pdfjs-dist/wasm/jbig2.wasm')]);
  phase='independent-context-page';isolated=await hostContext.newPage();
- phase='independent-page-navigation';await isolated.goto(base+'/fo13-independent-proof/');phase='independent-browser-evaluate';return await isolated.evaluate(independentFo13CleanPreviewProof,{source:input.toString('base64'),omitted:Buffer.from(omitted.bytes).toString('base64'),pdfModule,workerModule,jbig:jbig.toString('base64'),comparisonSource:independentlyCompareFo13Frames.toString(),frames,width,height,scopes,rasters,genericReceipt});}
+ phase='independent-page-navigation';await isolated.goto(base+'/fo13-independent-proof/');phase='independent-browser-evaluate';return await isolated.evaluate(independentFo13CleanPreviewProof,{source:input.toString('base64'),omitted:Buffer.from(omitted.bytes).toString('base64'),pdfModule,workerModule,jbig:jbig.toString('base64'),comparisonSource:independentlyCompareFo13Frames.toString(),frames,width,height,scopes,rasters,genericReceipt,page});}
  catch{return {stage:phase,proof:null};}
  finally{await isolated?.close().catch(()=>{});}
 }
@@ -676,9 +681,10 @@ async function verifyPreview(view,hostContext){
    }
    throw Error('original-position preview pixels unchanged');}
   if(fo13CleanProtected){
-   const proof=await verifyFo13IndependentCleanPreview(view,hostContext,width,height,fo13NativeScopes.map(project),fo13RasterBounds.map(project),fo13GenericReceipt);
-   if(!proof?.proof){firstVisualFailure={case:'fo13-independent-clean-protected-preview',page,expected:7,actual:0,phase:proof?.stage??'unknown'};throw Error('Fo13 independent clean protected preview held');}
-   protectedPreviewRows+=7;
+   const scopes=page===4?[fo13Page4Scope]:fo13NativeScopes,rasters=page===4?fo13Page4RasterBounds:fo13RasterBounds;
+   const proof=await verifyFo13IndependentCleanPreview(view,hostContext,width,height,scopes.map(project),rasters.map(project),fo13GenericReceipt,page);
+   if(!proof?.proof){firstVisualFailure={case:'fo13-independent-clean-protected-preview',page,expected:rasters.length,actual:0,phase:proof?.stage??'unknown'};throw Error('Fo13 independent clean protected preview held');}
+   protectedPreviewRows+=rasters.length;
   }
   const protectedResults=pixels.slice(native.length,native.length+protectedRegions.length),preserved=protectedResults.filter(n=>n.exactChanged===0).length;
   if(preserved!==protectedRegions.length){const i=protectedResults.findIndex(n=>n.exactChanged!==0);firstVisualFailure={case:'protected-preview-pixels',page,regionIndex:i,sourceBox:protectedRegions[i],pixelBox:protectedPixels[i],expected:0,actual:protectedResults[i].exactChanged};throw Error('protected control preview pixels changed');}protectedPreviewRows+=preserved;

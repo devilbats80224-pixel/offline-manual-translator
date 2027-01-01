@@ -239,6 +239,9 @@ async function verifyFo13Page4Source({source,prior,priorRequest,painted,open,OPS
  const opts={source:original,sourceSha:fo13NativeEdition,request,open,OPS};const admitted4=await readFo13Page4CandidateInputs(opts);assert.ok(admitted4);assert.deepEqual(admitted4.rows[0].inkExclusion,[[107,56,171.33333333333334,98]]);
  const args={source:original,sourceSha:fo13NativeEdition,pageNumber:4,displayRotation:0,targets,open,OPS};
  const r=await prepareSourceBoundPageOmission(args);assert.ok(r);assert.equal(r.binding.operators,3);assert.equal(r.binding.changedStreams,1);assert.equal(exactFo13Page4Scopes(r.binding.scopes),true);assert.equal(await sameFo13NonselectedPages(doc,await PDFDocument.load(r.bytes,{updateMetadata:false,throwOnInvalidObject:true})),true);
+ const hostClean4=await prepareFo13HostCleanSource({...opts,current:()=>true});assert.ok(hostClean4);assert.equal(hostClean4.binding.operators,3);assert.equal(hostClean4.binding.sha,r.binding.sha);assert.deepEqual(hostClean4.bytes,r.bytes);
+ let forbiddenOpen=0;for(const change of [{current:()=>false},{request:{...request,pageNumber:3}},{request:{...request,rows:[{...request.rows[0],localized:'foreign'}]}}])assert.equal(await prepareFo13HostCleanSource({...opts,current:()=>true,open:()=>{forbiddenOpen++;throw Error('unbound p4');},...change}),null);assert.equal(forbiddenOpen,0);
+
  const derivative={source:prior.bytes,sourceSha:prior.binding.sha,fo13Page4Original:original};
  assert.equal(await sameFo13NonselectedPages(doc,await PDFDocument.load(prior.bytes,{updateMetadata:false,throwOnInvalidObject:true}),5),true);
  assert.equal(boundedScopedSaveWorkerRequest({source:prior.bytes,sourceSha:prior.binding.sha,contextualEdition:fo13NativeEdition,contextualOriginal:original,scopedPage:request},version),null);
