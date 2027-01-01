@@ -418,3 +418,13 @@ export function bindBundledEmbeddedImagePreview({doc,page,bytes,section,current,
   return items.length>0&&live()&&bindGraphicDraftPreview(section,items);
  }catch{return false;}
 }
+
+// The exact same source projection is shared before fresh manual storage
+// and lazy canonical restoration. Unknown artwork and local overrides
+// remain fenced by the individual exact source-owner projectors.
+export function projectCanonicalBundledImageSource({doc,page,bytes,section,current}={}){
+ if(current?.()!==true)return section;
+ const projected=projectKnownAdjacentWordmarkReading({doc,page,bytes,section,current});
+ const product=projectKnownAdjacentProductReading({doc,page,bytes,section:projected,current});
+ return current()?projectReviewedCoverGraphicSource({doc,page,bytes,section:product,current}):section;
+}

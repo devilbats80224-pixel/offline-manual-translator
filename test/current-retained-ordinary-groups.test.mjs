@@ -45,3 +45,13 @@ test('ordinary reading records cannot be forged, drifted, moved across editions/
  let blocked=false,live=true;const r4=readCurrentRetainedOrdinaryGroups({...args,current:()=>live,blocked:(_p,k)=>blocked&&k===i}).find(x=>x.indices.includes(i));blocked=true;assert.equal(r4.current(),false);blocked=false;assert.equal(r4.current(),false);
  const r5=readCurrentRetainedOrdinaryGroups({...args,current:()=>live}).find(x=>x.indices.includes(i));live=false;assert.equal(r5.current(),false);live=true;assert.equal(r5.current(),false);
 });
+
+test('actual Fo04 recovered logical group requires current issued source proof and actual unique physical placement, not concatenated duplicated native text',async()=>{
+ const {ordinaryVisualBodyCoverage}=await import('../src/ordinary-visual-completion.mjs');const {currentVisualDraftReport}=await import('../src/pdf-preview-scope.mjs');
+ const {doc,body}=setup('foamtec-04'),page=1,raw=body[0],section=doc.sections[0],groups=readCurrentRetainedOrdinaryGroups({doc,page,body,current:()=>true}),g=groups.find(x=>x.indices[0]===0);assert.ok(g?.current());assert.notEqual(g.source.replace(/\s/gu,''),g.memberSources.join('').replace(/\s/gu,''));
+ const row={rowId:0,source:g.source,translation:g.target,memberOrdinals:g.indices,boxes:[[206,129,638,171]]};
+ assert.equal(ordinaryVisualBodyCoverage([row],raw).matched.size,0);assert.equal(ordinaryVisualBodyCoverage([row],raw,[{...g}]).matched.size,0);assert.equal(ordinaryVisualBodyCoverage([row],structuredClone(raw),[g]).matched.size,0);
+ const c=ordinaryVisualBodyCoverage([row],raw,[g]);assert.ok(g.indices.every(i=>c.matched.get(i)===row));assert.equal(ordinaryVisualBodyCoverage([row,{...row}],raw,[g]).search.size,0);
+ const held={page,source:raw.lines[0],translation:raw.result[0],state:'output-reading-pending'};const report=currentVisualDraftReport({section,body:raw,rows:[row],layout:[held],overflow:[held],page,retainedGroups:[g]});assert.ok(!report.overflow.some(h=>h.source===held.source&&h.translation===held.translation));
+ raw.result[0]='使用者更正';assert.equal(g.current(),false);assert.equal(ordinaryVisualBodyCoverage([row],raw,[g]).matched.size,0);
+});

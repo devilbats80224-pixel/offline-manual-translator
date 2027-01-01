@@ -14,7 +14,8 @@ import {acceptsApprovedEtchText} from './etch-equipment-terms.mjs';
 import {acceptsApprovedBrandText} from './approved-consumable-brands.mjs';
 const norm=x=>typeof x==='string'?x.replace(/\s+/gu,' ').trim():'';
 const hex=x=>typeof x==='string'&&/^[a-f0-9]{64}$/u.test(x);
-const byEditionPage=new Map(),existingByPage=new Map(),directByPage=new Map(),clearanceByPage=new Map(),correctionByPage=new Map(),currentRetainedMarkers=new WeakSet();
+const byEditionPage=new Map(),existingByPage=new Map(),directByPage=new Map(),clearanceByPage=new Map(),correctionByPage=new Map(),currentRetainedMarkers=new WeakSet(),currentRetainedGroupProofs=new WeakMap();
+export function isCurrentRetainedOrdinaryGroup(proof,body){try{return currentRetainedGroupProofs.get(proof)?.row===body&&proof.current()===true;}catch{return false;}}
 const push=(map,r)=>{const k=r.edition+':'+r.page,a=map.get(k)??[];a.push(r);map.set(k,a);};
 const needsReview=(source,target,prior=false,conditionEvidence=null)=>{
  const conditionMatched=conditionEvidence?.reviewOnly===true&&conditionEvidence.sourceSHA===sha(source)&&conditionEvidence.targetSHA===sha(target)&&typeof conditionEvidence.source==='string'&&typeof conditionEvidence.target==='string'&&source.includes(conditionEvidence.source)&&target.includes(conditionEvidence.target);
@@ -199,7 +200,7 @@ export function readCurrentRetainedOrdinaryGroups({doc,page,body,current,blocked
    };
    if(!live())continue;
    const literal=g.kind==='literal'||g.kind==='literal-group';
-   out.push(Object.freeze({edition,page,indices:g.indices,memberSources:Object.freeze(g.indices.map(i=>sources[i])),source:g.source,target:g.target,sourceSHA:g.sourceSHA,targetSHA:g.targetSHA,kind:g.kind,needsReview:g.needsReview,literal,disposition:literal?'literal':g.needsReview?'reading-needs-review':'reading-complete',sourceOnly:true,semanticApproved:false,automaticStore:false,paintAuthority:false,saveAuthority:false,current:live}));
+   const proof=Object.freeze({edition,page,indices:g.indices,memberSources:Object.freeze(g.indices.map(i=>sources[i])),source:g.source,target:g.target,sourceSHA:g.sourceSHA,targetSHA:g.targetSHA,kind:g.kind,needsReview:g.needsReview,literal,disposition:literal?'literal':g.needsReview?'reading-needs-review':'reading-complete',sourceOnly:true,semanticApproved:false,automaticStore:false,paintAuthority:false,saveAuthority:false,current:live});currentRetainedGroupProofs.set(proof,{row,section});out.push(proof);
   }
   return exactPage()?Object.freeze(out):Object.freeze([]);
  }catch{return Object.freeze([]);}

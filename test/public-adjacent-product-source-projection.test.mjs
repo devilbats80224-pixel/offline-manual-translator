@@ -32,7 +32,7 @@ test('actual Fo23 independently observed package headings supplement only the pr
 });
 test('actual source route projects product after verified wordmark and checks current reading before protected adjacent paint',async()=>{
  const {readFile}=await import('node:fs/promises');const app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8'),layout=await readFile(new URL('../src/layout.mjs',import.meta.url),'utf8');
- assert.match(app,/const projected=projectKnownAdjacentWordmarkReading\(.*?\);\s*const product=projectKnownAdjacentProductReading\(.*?\);\s*return projectReviewedCoverGraphicSource\(/u);const at=layout.indexOf('const product=await prepareOrdinaryAdjacentProductVisual'),end=layout.indexOf('reviewed-adjacent-product-label',at),part=layout.slice(at,end);assert.ok(at>=0&&end>at);assert.match(part,/nativeRegion\.protectedPaint\.map/u);assert.match(part,/completeCurrentReading&&product\.commit\(\)&&product\.current\(\)/u);
+ assert.match(app,/return projectCanonicalBundledImageSource\(/u);const source=await readFile(new URL('../src/public-embedded-image-draft-reading.mjs',import.meta.url),'utf8');assert.match(source,/const projected=projectKnownAdjacentWordmarkReading\(.*?\);\s*const product=projectKnownAdjacentProductReading\(.*?\);\s*return current\(\)\?projectReviewedCoverGraphicSource\(/u);const at=layout.indexOf('const product=await prepareOrdinaryAdjacentProductVisual'),end=layout.indexOf('reviewed-adjacent-product-label',at),part=layout.slice(at,end);assert.ok(at>=0&&end>at);assert.match(part,/nativeRegion\.protectedPaint\.map/u);assert.match(part,/completeCurrentReading&&product\.commit\(\)&&product\.current\(\)/u);
 });
 
 test('three independently visible original package owners supplement old OCR without closing residual source uncertainty',()=>{
@@ -108,4 +108,10 @@ test('actual orthogonal Fo04 retained wordmark projects exact four split OCR row
    const bad=fixture('foamtec-04',page);mutate(bad);assert.equal(reading.projectKnownAdjacentWordmarkReading(bad),bad.section);
   }
  }
+});
+
+test('manual fresh bundled source and lazy source share one exact graphic projection before image storage',async()=>{
+ const {readFile}=await import('node:fs/promises');const app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8');const i=app.indexOf('if(data.savedSection){'),j=app.indexOf('let publicImageToken',i),branch=app.slice(i,j);
+ assert.equal(typeof reading.projectCanonicalBundledImageSource,'function');assert.match(branch,/data\.bundledSourceReading\?\.current\(\).*?projectCanonicalBundledImageSource\(/su);assert.match(branch,/store\(index,projected,/u);
+ const req=fixture('foamtec-04',1),got=reading.projectCanonicalBundledImageSource(req);assert.equal(got.lines[0],'Foamtec International');assert.equal(got.imageReview.graphicSourceUnknown,1);const bad={...req,current:()=>false};assert.equal(reading.projectCanonicalBundledImageSource(bad),req.section);
 });
