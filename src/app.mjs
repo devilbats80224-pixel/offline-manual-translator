@@ -3027,9 +3027,9 @@ function liveReader(j,{sync=false,force=false,row=null,page=null,scan=null,immed
 const currentNativeCompletionNotes=new WeakMap(),nativeDocumentPlacementQueues=new WeakMap();
 let activeNativeUiRenderTicket=null,pendingInitialNativePreview=null;
 const attemptedDeferredNativeFrames=new WeakSet();
-function inspectCurrentNativePageCompletion(j,page,live,readPlacement,checkpoint=null){
+function inspectCurrentNativePageCompletion(j,page,live,readPlacement,checkpoint=null,auditPhase=null){
  const doc=j.doc,entry=j.sections[page-1];
- const args={doc,entry,page,current:live,readCoverage:checkpoint?(current,cooperate)=>pageCoverageYielding(doc,page-1,entry,{maintenance:documentMaintenanceFor(doc),current,checkpoint:cooperate}):()=>pageCoverage(doc,page-1,entry,{maintenance:documentMaintenanceFor(doc)}),readAssociation:()=>readTranslationAssociationPageEvidence(doc,entry,page),readParagraphs:()=>nativeParagraphObservation(j,entry),readPlacement};
+ const args={doc,entry,page,current:live,readCoverage:checkpoint?(current,cooperate)=>pageCoverageYielding(doc,page-1,entry,{maintenance:documentMaintenanceFor(doc),current,checkpoint:cooperate}):()=>pageCoverage(doc,page-1,entry,{maintenance:documentMaintenanceFor(doc)}),readAssociation:()=>readTranslationAssociationPageEvidence(doc,entry,page),readParagraphs:()=>nativeParagraphObservation(j,entry),readPlacement,onPhase:auditPhase};
  return checkpoint?observeCurrentNativePageYielding(args,checkpoint):observeCurrentNativePage(args);
 }
 function nativePlacementQueue(j){
@@ -3111,7 +3111,7 @@ async function drainNativePlacementVerification(j,q){
  }
 }
 
-function publishCurrentNativePageCompletion(j,page,{preview=false,cover=null,checkpoint=null}={}){
+function publishCurrentNativePageCompletion(j,page,{preview=false,cover=null,checkpoint=null,auditPhase=null}={}){
  try{
   if(preview&&j){currentNativeCompletionNotes.delete(j);delete $('pdf-compare-stage').dataset.currentNativePageCompletion;}
   if(__LITE__||!j?.doc?.renderComparison||!Number.isSafeInteger(page)||page<1||j.glossary!==activeGlossary(j)){if(!preview)refreshNativePlacementPassive(j,page,null);return null;}
@@ -3140,7 +3140,7 @@ function publishCurrentNativePageCompletion(j,page,{preview=false,cover=null,che
   }
   return report;
   };
-  if(checkpoint)return Promise.resolve(inspectCurrentNativePageCompletion(j,page,live,readPlacement,checkpoint)).then(finish,()=>null);
+  if(checkpoint)return Promise.resolve(inspectCurrentNativePageCompletion(j,page,live,readPlacement,checkpoint,auditPhase)).then(finish,()=>null);
   return finish(inspectCurrentNativePageCompletion(j,page,live,readPlacement));
  }catch{if(!preview)refreshNativePlacementPassive(j,page,null);return null;}
 }
@@ -3915,7 +3915,9 @@ function deferMountedNativeBodyCompletion(j,page,cover,ticket,generation,before,
     return new Promise(resolve=>setTimeout(()=>resolve(resume()),0));
    };
    mountedCompletionAudits.retain(live,async()=>{if(await checkpoint(true)!==true||!live())return;uiPhase('ui-completion-audit-start');
-    await publishCurrentNativePageCompletion(j,page,{preview:true,cover,checkpoint});
+    const auditPhase=phase=>{if(live()&&/^(?:coverage|association|paragraphs|placement|finish)-(?:entered|returned)$/u.test(phase))stage.dataset.mountedCompletionAudit=JSON.stringify({page,ticket,phase});};
+    delete stage.dataset.mountedCompletionAudit;
+    await publishCurrentNativePageCompletion(j,page,{preview:true,cover,checkpoint,auditPhase});
     if(!live())return;uiPhase('ui-completion-audit-end');$('pdf-compare-note').textContent=previewPartial(j,page)+(stage.dataset.pageNote??'')+currentNativeCompletionNoteFor(j,page);
    });drainMountedCompletionAudit();
   });});return true;

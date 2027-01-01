@@ -96,3 +96,9 @@ test('current scope identity accepts all genuinely changed dense source and cove
  cover.rows[39].target='已確認新譯文 1';assert.equal(claimChangedPreviewRepair(job,1,cover,()=>true),false,'historical input never retried');
  cover.rows[39].target='新來源';assert.equal(claimChangedPreviewRepair(job,1,cover,()=>false),false);
 });
+
+test('passive current-page audit exposes the exact entered/returned phase on refusal without accepting any result',async()=>{
+ const f=fixture(),phases=[];const args={...f.args,readAssociation:()=>{throw Error('private diagnostic payload');},onPhase:code=>phases.push(code)};
+ assert.equal(await observeCurrentNativePageYielding(args,async()=>true),null);
+ assert.deepEqual(phases,['coverage-entered','coverage-returned','association-entered']);
+});

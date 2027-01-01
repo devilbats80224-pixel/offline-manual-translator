@@ -89,3 +89,25 @@ test('actual Save failure evidence includes closed existing page holds even when
  const state=await actionState({evaluate:async(fn,id)=>fn(id)},'#save');assert.equal(state.saveFailure,'exception');assert.equal(state.saveStage,'visual-draft-frame-held');
  const hold=state.savePageHolds[0];assert.equal(hold.page,7);assert.equal(hold.counts.holds,2);assert.equal(hold.counts.retainedPlacementPending,1);assert.deepEqual(hold.holdStates,{'image-caption-unplaced':1,other:1});assert.deepEqual(hold.stages,[{stage:'ui-layout-ordinary-end',elapsedMs:20},{stage:'compose-end',elapsedMs:23}]);assert.equal(JSON.stringify(hold).includes('private'),false);
 });
+
+test('publisher Save reports only closed mounted audit, actual input events and exact archive link refusal codes',async()=>{
+ const source=await readFile(new URL('./public-technical-phrase-browser.mjs',import.meta.url),'utf8'),a=source.indexOf('async function actionState('),b=source.indexOf('async function downloaded(',a);assert.ok(a>=0&&b>a);
+ const el={dataset:{exportStage:'download-issued',completeArchiveHold:'eligible-pending:2'},disabled:false,hidden:false,getBoundingClientRect:()=>({x:0,y:0,width:100,height:40,right:100,bottom:40}),ownerDocument:{elementFromPoint:()=>null},contains:()=>false,closest:()=>null};
+ const stage={dataset:{page:'2',mountedCompletionAudit:JSON.stringify({page:2,ticket:7,phase:'association-entered',secret:'private'}),ready:'true',imagesReady:'true'}};
+ const document={querySelector:()=>el,getElementById:id=>id==='pdf-compare-stage'?stage:null};
+ const read=new Function('document','innerWidth','innerHeight','window',source.slice(a,b)+'\nreturn actionState;')(document,1000,1000,{__qaSaveInput:{pointerdown:1,click:0,secret:'private'}});
+ const got=await read({evaluate:async(fn,id)=>fn(id)},'#save');
+ assert.deepEqual(got.mountedAudit,{page:2,ticket:7,phase:'association-entered'});assert.deepEqual(got.saveInput,{pointerdown:1,click:0});assert.equal(got.completeArchiveHold,'eligible-pending:2');assert.equal(JSON.stringify(got).includes('private'),false);
+ stage.dataset.mountedCompletionAudit=JSON.stringify({page:1,ticket:7,phase:'private'});assert.equal((await read({evaluate:async(fn,id)=>fn(id)},'#save')).mountedAudit,undefined);
+});
+
+test('native URL output failure reports exact missing literal versus its source placement without exposing strings',async()=>{
+ const source=await readFile(new URL('./public-technical-phrase-browser.mjs',import.meta.url),'utf8'),a=source.indexOf('async function verifyUrlOutput('),b=source.indexOf('async function verifyFo17Output(',a);assert.ok(a>=0&&b>a);
+ const sample={url:'https://private.example/path',box:[0,10,100,30],baseline:20},row={pages:7};
+ const make=new Function('urlSourceInfo','getDocument','VerbosityLevel','row','need',`let firstVisualFailure=null;\n${source.slice(a,b)}\nreturn {run:()=>verifyUrlOutput(new Uint8Array([1])),failure:()=>firstVisualFailure};`);
+ for(const [items,kind] of [[[],'literal-multiplicity'],[[{str:sample.url,transform:[0,0,0,0,5,55],height:2,width:5}],'literal-placement']]){
+  const page={rotate:0,view:[0,0,612,792],getTextContent:async()=>({items})},pdf={numPages:7,getPage:async()=>page},task={promise:Promise.resolve(pdf),destroy:async()=>{}};
+  const api=make(async()=>({rows:[sample]}),()=>task,{ERRORS:0},row,(x)=>{if(!x)throw Error('held');});await assert.rejects(api.run(),/held/u);
+  const failure=api.failure();assert.equal(failure.case,'save-native-url-'+kind);assert.equal(failure.page,2);assert.equal(failure.actualExact,items.length);assert.equal(JSON.stringify(failure).includes('private'),false);
+ }
+});
