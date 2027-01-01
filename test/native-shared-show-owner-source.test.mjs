@@ -80,3 +80,13 @@ test('actual Fo07 raised registered mark belongs to a distinct current owner; on
  assert.equal(captureOrdinaryForeignOwnerDependency({...args,raster:[native[0].scope]}),null);assert.equal(captureOrdinaryForeignOwnerDependency({...args,links:[native[0].scope]}),null);assert.equal(captureOrdinaryForeignOwnerDependency({...args,native:[{...native[0],index:4}]}),null);assert.equal(captureOrdinaryForeignOwnerDependency({...args,sharedSources:[]}),null);
  sourceCurrent=false;assert.equal(dependency.committed([placed]),false);sourceCurrent=true;assert.equal(dependency.current(),false);
 });
+
+test('independently owned contiguous raw item can cross native SHOW spelling boundary while protecting preceding colon',()=>{
+ // Real raw/SHOW geometry from current independent retained source proof;
+ // sentence replaced with synthetic text preserving the exact split shape.
+ const q=[126.0528,586.62,558.0252,599.8199999999999],raw=[{str:':',dir:'ltr',transform:[12,0,0,12,92.46,589.26],width:4.248,height:12,hasEOL:false},{str:' ',dir:'ltr',transform:[12,0,0,12,96.708,589.26],width:2.4454,height:0,hasEOL:false},{str:'Confirm A lightly scrub B',dir:'ltr',transform:[12,0,0,12,126.0528,589.26],width:431.9724,height:12,hasEOL:true}];
+ const box={text:raw[2].str,x:126.0528,y:589.26,w:431.97240000000005,h:12},rows=[{i:201,text:': Confirm A li',eligible:true,bounds:[92.4600146484375,586.61998046875,337.5192146484376,599.81998046875]},{i:205,text:'ghtly scrub B ',eligible:true,bounds:[337.5000146484375,586.61998046875,558.0252146484377,599.81998046875]}];
+ const current=()=>true,resolve=(a=rows,b=raw,c=box,d=[2])=>matchOwnedSharedShowLine(a,q,c,b,d,current),p=resolve();assert.ok(p?.current());assert.equal(p.paintAuthority,false);assert.equal(p.saveAuthority,false);assert.deepEqual(p.entries.map(x=>x.operatorIndex),[201,205]);assert.deepEqual(p.entries.map(x=>x.roleText),['Confirm A li','ghtly scrub B']);assert.deepEqual(p.foreign.map(x=>x.text),[':']);assert.equal(p.entries[0].selectedBounds[0],126.0528);
+ for(const edited of [rows.map((r,i)=>i===1?{...r,bounds:[400,586.61998046875,558.0252146484377,599.81998046875]}:r),rows.map((r,i)=>i===1?{...r,bounds:[337.5000146484375,583,558.0252146484377,596]}:r),rows.map((r,i)=>i===1?{...r,text:'WRONG'}:r),[...rows,...rows]])assert.equal(resolve(edited),null);
+ assert.equal(resolve(rows,raw.map((r,i)=>i===0?{...r,str:'X'}:r)),null);assert.equal(resolve(rows,raw.map((r,i)=>i===0?{...r,transform:[12,0,0,12,126.0528,589.26]}:r)),null);assert.equal(resolve(rows,raw,box,[0,2]),null);raw[2].str+='X';assert.equal(p.current(),false);
+});

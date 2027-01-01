@@ -33,8 +33,14 @@ export function matchOwnedSharedShowLine(rows,scope,box,raw,indices,current=()=>
   const matches=[];
   for(let a=0;a<rows.length;a++){
    const first=rows[a],t=normal(first?.text),lead=pieces[0].rawText;
-   if(!first?.eligible||!rect(first.bounds)||!t||!contains(first.bounds,pieces[0].rect))continue;
-   for(let off=t.indexOf(lead);off>=0;off=t.indexOf(lead,off+1)){
+   if(!first?.eligible||!rect(first.bounds)||!t)continue;
+   const firstRaw=pieces[0].rect,contained=contains(first.bounds,firstRaw),crossesStart=firstRaw[0]>=first.bounds[0]-.25&&firstRaw[0]<first.bounds[2]&&firstRaw[2]>first.bounds[2]&&firstRaw[1]>=first.bounds[1]-.25&&firstRaw[3]<=first.bounds[3]+.25;
+   if(!contained&&!crossesStart)continue;
+   // A single exact raw text item may span two consecutive renderer SHOWs.
+   // Candidate offsets must match the full first-item spelling or its actual
+   // initial SHOW segment; no partial raw spelling is accepted on its own.
+   const offsets=[];for(let j=0;j<t.length;j++){const tail=t.slice(j);if(tail.startsWith(lead)||crossesStart&&lead.startsWith(tail))offsets.push(j);}
+   for(const off of offsets){
     const prefix=t.slice(0,off);let joined='',end=a,valid=true;const used=[];
     for(;end<rows.length;end++){const s=rows[end],x=normal(s?.text);if(!x)continue;if(!s.eligible||!rect(s.bounds)){valid=false;break;}const prior=joined.length;joined+=x;used.push({rowIndex:end,show:s,start:prior,end:joined.length,raw:x});
      const currentText=joined.slice(off);if(currentText.length>=rawText.length){if(!currentText.startsWith(rawText))valid=false;break;}if(!rawText.startsWith(currentText)){valid=false;break;}
@@ -44,16 +50,27 @@ export function matchOwnedSharedShowLine(rows,scope,box,raw,indices,current=()=>
     if(!prefix&&!suffix)continue; // Whole SHOW routes remain unchanged.
     for(const row of used){
      const left=Math.max(row.start,off)-off,right=Math.min(row.end,off+rawText.length)-off;if(left>=right){valid=false;break;}
-     const selected=pieces.filter(p=>p.start>=left&&p.end<=right);if(!selected.length||selected[0].start!==left||selected.at(-1).end!==right){valid=false;break;}
-     // Raw text items have exact extractor intervals. Trailing whitespace
-     // may expand a raw item beyond visible SHOW ink, never another glyph.
-     if(selected.some(p=>p.rect[0]<row.show.bounds[0]-.25||p.rect[1]<row.show.bounds[1]-.25||p.rect[3]>row.show.bounds[3]+.25||p.rect[2]>row.show.bounds[2]+.25&&p.raw.str===p.raw.str.trimEnd())){valid=false;break;}
-     const before=row.rowIndex===a?prefix:'',after=row.rowIndex===end?suffix:'',rawBounds=union(selected.map(p=>p.rect));
+     const selected=pieces.filter(p=>p.start<right&&p.end>left);if(!selected.length||selected[0].start>left||selected.at(-1).end<right){valid=false;break;}
+     // A raw item spanning consecutive SHOWs is never split by guessed
+     // character widths. Its internal cut is supplied solely by the actual
+     // adjacent native SHOW boundary, same complete raw spelling, and the
+     // true raw item's containing horizontal/vertical extent. A disjoint
+     // or displaced renderer run is not a continuation of the same item.
+     const slices=[];for(const p of selected){
+      const q=p.rect,g=row.show.bounds,crossLeft=p.start<left,crossRight=p.end>right,previous=used[used.indexOf(row)-1],next=used[used.indexOf(row)+1];
+      const joins=(a,b)=>a&&b&&Math.abs(a.bounds[2]-b.bounds[0])<=.25&&Math.abs(a.bounds[1]-b.bounds[1])<=.25&&Math.abs(a.bounds[3]-b.bounds[3])<=.25;
+      if(q[1]<g[1]-.25||q[3]>g[3]+.25||(!crossLeft&&q[0]<g[0]-.25)||(!crossRight&&q[2]>g[2]+.25&&p.raw.str===p.raw.str.trimEnd())||crossLeft&&(!joins(previous?.show,row.show)||q[0]>=g[0]||q[2]<=g[0])||crossRight&&(!joins(row.show,next?.show)||q[2]<=g[2]||q[0]>=g[2])){valid=false;break;}
+      const start=Math.max(p.start,left)-p.start,stop=Math.min(p.end,right)-p.start,sourceText=p.sourceText.slice(start,stop),rawText=p.rawText.slice(start,stop),bounds=[crossLeft?g[0]:q[0],q[1],crossRight?g[2]:q[2],q[3]];
+      if(!rect(bounds)||sourceText.length!==rawText.length){valid=false;break;}
+      slices.push({sourceText,rect:bounds});
+     }
+     if(!valid||!slices.length)break;
+     const before=row.rowIndex===a?prefix:'',after=row.rowIndex===end?suffix:'',rawBounds=union(slices.map(p=>p.rect));
      const selectedBounds=[before?Math.max(rawBounds[0],row.show.bounds[0]):row.show.bounds[0],row.show.bounds[1],after?Math.min(rawBounds[2],row.show.bounds[2]):row.show.bounds[2],row.show.bounds[3]];
      if(!rect(selectedBounds)){valid=false;break;}
      const pre=adjacent(indices[0]-1,-1,before,row.show,selectedBounds),post=adjacent(indices.at(-1)+1,1,after,row.show,selectedBounds);
      if(!pre||!post){valid=false;break;}foreign.push(...pre,...post);
-     const sourceText=selected.map(p=>p.sourceText).join(''),selectedRaw=rawText.slice(left,right),spelling=row.show.text.normalize('NFC'),at=[];
+     const sourceText=slices.map(p=>p.sourceText).join(''),selectedRaw=rawText.slice(left,right),spelling=row.show.text.normalize('NFC'),at=[];
      for(let i=0;i<spelling.length;i++)if(!/\s/u.test(spelling[i]))at.push(i);
      const from=left+off-row.start,to=right+off-row.start;
      if(sourceText.length!==selectedRaw.length||from<0||to>at.length){valid=false;break;}
