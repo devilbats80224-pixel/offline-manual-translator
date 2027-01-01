@@ -15,6 +15,8 @@ test('native worker excludes the host graphic producer and its source-only data,
  for(const f of catalogues){assert.ok(Object.hasOwn(old.metafile.inputs,f));assert.equal(Object.hasOwn(current.metafile.inputs,f),false);}
  assert.ok(old.outputFiles[0].contents.length>current.outputFiles[0].contents.length);
  assert.deepEqual(Object.keys(current.metafile.inputs).filter(f=>f.startsWith('src/')&&!exact.includes(f)),[]);
+ assert.ok(Object.hasOwn(current.metafile.inputs,'src/fo13-source-stroke-inventory.mjs'));assert.ok(exact.includes('src/fo13-source-stroke-inventory.mjs'));
+ assert.ok(recipe.slice(recipe.indexOf('const semanticFiles='),recipe.indexOf('const domainRecipeSources=')).includes("'fo13-source-stroke-inventory'"));
  assert.deepEqual(Object.keys(unavailable).sort(),['currentReviewedUIDisplayOwners','currentReviewedUITinyFragment','hasFreshReviewedUISourcePage','prepareOrdinaryReviewedUIVisual','readFreshReviewedGraphicNotes','readFreshReviewedGraphicSourceCoverage','readFreshReviewedUISourceCells','reviewedUIAdjacentTargetOnly','reviewedUIInnerPanelContains','reviewedUISourceDecoderOptions','reviewedUITinyFragmentInkCollapsed']);
  const fake={sourceOnly:true,current:()=>true,groups:[{}],revision:[1]};
  assert.equal(unavailable.currentReviewedUITinyFragment(fake),false);assert.equal(unavailable.reviewedUITinyFragmentInkCollapsed(fake),false);assert.equal(unavailable.reviewedUIInnerPanelContains(fake),false);assert.equal(unavailable.reviewedUIAdjacentTargetOnly(fake),false);
