@@ -1,3 +1,4 @@
+import {tagOCRFailure} from './ocr-first-failure.mjs';
 import {hasHostedSharedRuntime,loadHostedAssetGroup} from './hosted-shared-runtime.mjs';
 const decode=s=>Uint8Array.fromBase64?Uint8Array.fromBase64(s):Uint8Array.from(atob(s),x=>x.charCodeAt(0));
 const asset=name=>{
@@ -31,9 +32,10 @@ async function acquireWorkerPackage(){
  try{return {...await slot.ready,release};}catch(error){release();throw error;}
 }
 export async function openOCR(){
- if(hasHostedSharedRuntime())await loadHostedAssetGroup('ocr');
- if(!globalThis.Tesseract?.createWorker)throw Error('這一版未附離線圖片辨識');
- const {root,blob,release}=await acquireWorkerPackage();
+ if(hasHostedSharedRuntime())try{await loadHostedAssetGroup('ocr');}catch(error){throw tagOCRFailure(error,'runtime-assets');}
+ if(!globalThis.Tesseract?.createWorker)throw tagOCRFailure(Error('這一版未附離線圖片辨識'),'frontend-unavailable');
+ let packet;try{packet=await acquireWorkerPackage();}catch(error){throw tagOCRFailure(error,'embedded-package');}
+ const {root,blob,release}=packet;
  try{
   const w=await globalThis.Tesseract.createWorker('eng',1,{workerPath:blob,workerBlobURL:false,langPath:root,cacheMethod:'none'});
   return {async recognize(canvas,mode=11){
@@ -42,5 +44,5 @@ export async function openOCR(){
     return (data.blocks??[]).flatMap(b=>b.paragraphs.flatMap(p=>p.lines));
    },async close(){try{await w.terminate();}finally{release();}}
   };
- }catch(e){release();throw e;}
+ }catch(e){release();throw tagOCRFailure(e,'worker-initialize');}
 }

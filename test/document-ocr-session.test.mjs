@@ -168,3 +168,20 @@ test('current production illustrated source render starts the same session warm 
  const start=layout.indexOf('async function scanIllustrationRange'),skip=layout.indexOf('if(!illustratedPages.includes(index))',start),render=layout.indexOf("observe?.('render',index",skip),actual=layout.indexOf('await sourceRenderTask.promise',render),whole=layout.indexOf("observe?.('whole-image',index",actual),recognize=layout.indexOf('return recognize(canvas)',whole);
  assert.ok(start<skip&&skip<render&&render<actual&&actual<whole&&whole<recognize);
 });
+
+test('failed original OCR boot remains typed through prefetch, without reopening the failed source; independent source stays healthy',async()=>{
+ const {readOCRFailure}=await import('../src/ocr-first-failure.mjs');let opens=0,healthy=0;
+ const failed=image.prefetchImagePages(async(emit,signal)=>{
+  const owner=need()(async()=>{opens++;throw Error('private source message');},signal);
+  try{owner.prepare(0);await owner.recognize(0,1,11,false,1);emit(1,{});}finally{owner.close();}
+ });
+ const other=image.prefetchImagePages(async(emit,signal)=>{
+  const owner=need()(async()=>({recognize:()=>{healthy++;return []},close(){}}),signal);
+  try{await owner.recognize(0,2,11,false,2);emit(2,{labels:[]});}finally{owner.close();}
+ });
+ assert.equal(await failed.take(1),null);
+ assert.deepEqual(readOCRFailure(failed.failure()),{stage:'worker-initialize',kind:'error',page:1});
+ assert.equal(JSON.stringify(readOCRFailure(failed.failure())).includes('private source'),false);
+ await failed.close();assert.equal(opens,1);
+ assert.deepEqual(await other.take(2),{labels:[]});await other.close();assert.equal(healthy,1);
+});

@@ -1,3 +1,4 @@
+import {tagOCRFailure,readOCRFailure} from './ocr-first-failure.mjs';
 import {createAdaptivePageWorkController,chooseNativePagePreparationWidth,nativePageWorkCost} from './bounded-page-work.mjs';
 // Stash only plain recognized rows, not PDF pages, bitmaps, or model sessions.
 // Keep the OCR workers bounded upstream and the translation engine downstream.
@@ -11,7 +12,7 @@ export function chooseBatchImagePrefetchOwner(jobs,selected,{enabled,onePage,fin
 }
 export function prefetchImagePages(produce,{maxBytes=1_500_000,owner=null}={}){
  const controller=new AbortController(),ready=new Map(),waiters=new Set();
- let bytes=0,done=false,revoked=false,ownerValid=true;
+ let bytes=0,done=false,revoked=false,ownerValid=true,firstFailure=null;
  const sourceDocument=owner?.doc??null,sourceSections=sourceDocument?.sections;
  const ownedBy=job=>{if(!owner||job!==owner)return false;return ownerValid=ownerValid&&!revoked&&owner.doc===sourceDocument&&sourceDocument?.sections===sourceSections;};
  const signal=controller.signal;
@@ -26,9 +27,10 @@ export function prefetchImagePages(produce,{maxBytes=1_500_000,owner=null}={}){
    ready.set(page,{data,size});wake();return true;
  };
  const settled=Promise.resolve().then(()=>{if(sourceCurrent()&&!signal.aborted)return produce(emit,signal);})
-   .catch(()=>{}).finally(()=>{done=true;wake();});
+   .catch(error=>{if(!firstFailure&&readOCRFailure(error))firstFailure=error;}).finally(()=>{done=true;wake();});
  return {
    ownedBy,
+   failure(){return done?firstFailure:null;},
    hasReady(page){return sourceCurrent()&&Number.isSafeInteger(page)&&ready.has(page);},
    readyPages(){return sourceCurrent()?[...ready.keys()].filter(Number.isSafeInteger).sort((a,b)=>a-b):[];},
    // The live body scheduler may consume its already-ready next ordered
@@ -369,7 +371,7 @@ function createForegroundRecognitionGate(priority,signal,stopped){
 }
 export function createDocumentOCRSession(open,upstream,priority){
  const controller=new AbortController(),signal=controller.signal;
- const lanes=new Map(),memo=createExactCropRecognitionMemo(),rasterResources=new Map();
+ const lanes=new Map(),memo=createExactCropRecognitionMemo(),rasterResources=new Map();let firstFailure=null;
  const stopped=()=>new DOMException('已停止本次圖片辨識','AbortError');
  const gate=createForegroundRecognitionGate(priority,signal,stopped);
  function dispose(slot){
@@ -412,7 +414,7 @@ export function createDocumentOCRSession(open,upstream,priority){
     slot.worker=worker;
     if(signal.aborted){dispose(slot);throw stopped();}
     return worker;
-   }).then(worker=>{report(true);if(signal.aborted){dispose(slot);throw stopped();}return worker;},error=>{report(false);throw error;});
+   }).then(worker=>{report(true);if(signal.aborted){dispose(slot);throw stopped();}return worker;},error=>{report(false);throw tagOCRFailure(error,'worker-initialize');});
    // A speculative boot may reject while the source render is still in
    // flight. Consume only the unhandled-report branch; recognize awaits
    // this same original promise and preserves the existing failure/close.
@@ -435,7 +437,7 @@ export function createDocumentOCRSession(open,upstream,priority){
   r.observed=true;r.peakBytes=Math.max(r.peakBytes,r.base+r.crop);return true;
  }
  function releaseRaster(lane,page){const r=rasterResources.get(lane);if(!r||r.page!==page)return {observed:false,peakBytes:0};rasterResources.delete(lane);return {observed:r.observed,peakBytes:r.peakBytes};}
- return {signal,close,cropReuseHits:memo.hits,noteRaster,releaseRaster,resources:()=>({workerLanes:[...lanes.keys()],rasters:[...rasterResources.values()].map(r=>({lane:r.lane,page:r.page,bytes:r.base+r.crop,peakBytes:r.peakBytes}))}),
+ return {signal,close,failure:()=>firstFailure,cropReuseHits:memo.hits,noteRaster,releaseRaster,resources:()=>({workerLanes:[...lanes.keys()],rasters:[...rasterResources.values()].map(r=>({lane:r.lane,page:r.page,bytes:r.base+r.crop,peakBytes:r.peakBytes}))}),
  // Called only once the actual illustrated source enters its render.
  // This overlaps the same lazy worker startup with the required PDF
  // render; no recognition, worker reuse across documents, or readiness
@@ -456,12 +458,12 @@ export function createDocumentOCRSession(open,upstream,priority){
   if(slot.busy){release?.();throw new Error('同一圖片辨識工作不能同時處理兩個區域');}
   slot.busy=true;
   try{
-   const worker=await awaitActive(slot.boot);
+   let worker;try{worker=await awaitActive(slot.boot);}catch(error){throw tagOCRFailure(error,'worker-initialize',page);}
    if(signal.aborted)throw stopped();
-   const rows=await awaitActive(worker.recognize(canvas,mode));
+   let rows;try{rows=await awaitActive(worker.recognize(canvas,mode));}catch(error){throw tagOCRFailure(error,'worker-recognize',page);}
    if(frame&&!signal.aborted)memo.save(frame,canvas,mode,rows);
    return rows;
-  }catch(error){close();throw error;}
+  }catch(error){if(!firstFailure&&readOCRFailure(error))firstFailure=error;close();throw error;}
   finally{slot.busy=false;release?.();}
  }};
 }

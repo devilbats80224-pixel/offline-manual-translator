@@ -85,3 +85,21 @@ test('actual multi document body path preserves first typed owner failure and dr
  assert.match(app,/b\.dataset\.bodyFailure=JSON\.stringify\(bodyFailure\)/u);
  assert.match(app,/catch\(e\)\{if\(signal\.aborted\|\|cancelled\)throw e;showQueue\(\);\}/u);
 });
+
+test('typed figure error remains independent of committed body and visible pages, exact document only',async()=>{
+ const {tagOCRFailure}=await import('../src/ocr-first-failure.mjs'),x=fixture();
+ const error=tagOCRFailure(Error('private OCR path'), 'worker-initialize',3);
+ assert.equal(api.ordinaryFigureFailureReceipt({}),null);
+ assert.deepEqual(api.recordOrdinaryFigureFailure(x.job,error),{stage:'worker-initialize',kind:'error',page:3});
+ assert.equal(api.ordinaryFigureFailureHold(x.job),null,'independent body may still be processing');
+ x.job.sections=x.job.doc.sections.slice();x.job.imageSections=[{}];
+ const hold=api.ordinaryFigureFailureHold(x.job);assert.deepEqual(hold.held,[3,4]);assert.deepEqual(hold.pending,[1]);
+ const terminal=api.ordinaryVisualTerminalSummary(x.job,x.queue);assert.deepEqual(terminal.complete,[1]);assert.deepEqual(terminal.held,[3,4]);assert.deepEqual(terminal.pending,[]);
+ assert.equal(api.ordinaryFigureFailureError(x.job),error);assert.ok(!JSON.stringify(api.ordinaryFigureFailureReceipt(x.job)).includes('private'));
+ x.job.doc={...x.job.doc};assert.equal(api.ordinaryFigureFailureReceipt(x.job),null);assert.equal(api.ordinaryFigureFailureHold(x.job),null);
+ api.clearOrdinaryFigureFailure(x.job);
+ const app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8');
+ assert.match(app,/const failure=prefetch\.failure\(\);if\(failure\)throw failure/u);
+ assert.match(app,/const failed=ordinaryFigureFailureError\(j\);if\(failed&&!prefetch\)/u);
+ assert.match(app,/if\(cancelled\|\|\$\('status'\)\.dataset\.bad==='true'&&!ordinaryFigureFailureReceipt\(job\)\)break/u);
+});

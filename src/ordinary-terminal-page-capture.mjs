@@ -1,3 +1,4 @@
+import {readOCRFailure} from './ocr-first-failure.mjs';
 // Content-free terminal accounting and explicit local capture of a selected,
 // authenticated public edition. Neither is approval, native paint or Save.
 // A caller never receives an arbitrary normal upload or unverified page.
@@ -34,9 +35,24 @@ export function ordinaryBodyFailureHold(job){const receipt=ordinaryBodyFailureRe
  const pages=ids(job,{doc});return {complete:[],held:pages.slice(),pending:[],persistence:Object.fromEntries(pages.map(p=>[p,'not-written'])),publisher:{},checkpointPublisher:{}};
 }
 
+// An OCR terminal failure does not erase already committed figure pages.
+const figureFailures=new WeakMap();
+export function recordOrdinaryFigureFailure(job,error,expectedDoc=job?.doc){
+ const doc=job?.doc,receipt=readOCRFailure(error);if(!doc||doc!==expectedDoc||!receipt)return null;
+ const prior=figureFailures.get(job);if(prior?.doc===doc)return prior.receipt;
+ figureFailures.set(job,{doc,receipt,error});return receipt;
+}
+export function clearOrdinaryFigureFailure(job){figureFailures.delete(job);}
+export function ordinaryFigureFailureReceipt(job){const q=figureFailures.get(job);return q&&q.doc===job?.doc?q.receipt:null;}
+export function ordinaryFigureFailureError(job){const q=figureFailures.get(job);return q&&q.doc===job?.doc?q.error:null;}
+export function ordinaryFigureFailureHold(job){
+ const receipt=ordinaryFigureFailureReceipt(job),doc=job?.doc;if(!receipt||!Array.isArray(doc?.sections)||job.sections?.length!==doc.sections.length)return null;
+ const pages=ids(job,{doc}),held=pages.filter(p=>p>(job.imageSections?.length??0));
+ return {complete:[],held,pending:pages.filter(p=>!held.includes(p)),persistence:Object.fromEntries(held.map(p=>[p,'not-written'])),publisher:{},checkpointPublisher:{}};
+}
 export function ordinaryVisualTerminalSummary(job,q){
- const pages=ids(job,q),failed=ordinaryBodyFailureReceipt(job),complete=[],held=[],pending=[],persistence={},publisher={},checkpointPublisher={};
- for(const p of pages){if(q.complete.has(p)&&q.frames.has(p)&&q.frames.get(p).partial!==true)complete.push(p);else if(q.attempted.has(p))held.push(p);else if(failed&&p>job.sections.length){held.push(p);persistence[p]='not-written';}else pending.push(p);
+ const pages=ids(job,q),failed=ordinaryBodyFailureReceipt(job),figureFailed=ordinaryFigureFailureHold(job),complete=[],held=[],pending=[],persistence={},publisher={},checkpointPublisher={};
+ for(const p of pages){if(q.complete.has(p)&&q.frames.has(p)&&q.frames.get(p).partial!==true)complete.push(p);else if(q.attempted.has(p))held.push(p);else if(failed&&p>job.sections.length||figureFailed&&p>(job.imageSections?.length??0)){held.push(p);persistence[p]='not-written';}else pending.push(p);
   const s=q.persistence?.get(p),c=q.publisher?.get(p);if(persistStages.has(s))persistence[p]=s;if(publisherStages.has(c))publisher[p]=c;const k=q.checkpointPublisher?.get(p);if(publisherStages.has(k))checkpointPublisher[p]=k;}
  return {complete,held,pending,persistence,publisher,...(q.checkpointPublisher?{checkpointPublisher}:{})};
 }
