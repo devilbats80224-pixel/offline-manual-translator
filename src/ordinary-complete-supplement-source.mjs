@@ -95,7 +95,7 @@ function currentLocalCompleteSupplementGroups({doc,section,body,terms,current,bl
 export function currentApprovedSeparateWholeVisualReading(g,{body,frameRows,nativeSection}={}){
  try{
   const proof=localAuthority.get(g),targets=proof?.approvedSeparateTargets,ids=g?.ordinals;
-  if(!proof||!proof.current()||!Array.isArray(targets)||targets.length!==ids.length||nativeSection!==proof.section||!Array.isArray(frameRows)||!Array.isArray(body?.lines)||!Array.isArray(body.result)||ids.map(n=>body.lines[n]).join(' ')!==g.source||targets.join('')!==g.target||ids.some((n,i)=>body.unresolved?.[n]||body.result[n]!==targets[i]||nativeSection.units[n]?.orig!==body.lines[n]||!proof.memberships[i].current()))return false;
+  if(!proof||!proof.current()||!Array.isArray(targets)||targets.length!==ids.length||nativeSection!==proof.section||!Array.isArray(frameRows)||!Array.isArray(body?.lines)||!Array.isArray(body.result)||ids.map(n=>body.lines[n]).join(' ')!==g.source||!['',' '].some(sep=>targets.join(sep)===g.target)||ids.some((n,i)=>body.unresolved?.[n]||body.result[n]!==targets[i]||nativeSection.units[n]?.orig!==body.lines[n]||!proof.memberships[i].current()))return false;
   const owners=frameRows.filter(r=>ids.includes(r.rowId)||r.memberOrdinals?.some(n=>ids.includes(n)));
   if(owners.length!==ids.length)return false;
   const physical=b=>Array.isArray(b)&&b.length===4&&b.every(Number.isFinite)&&b[0]<b[2]&&b[1]<b[3];
