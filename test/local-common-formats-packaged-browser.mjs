@@ -9,7 +9,7 @@ import {createNativeDocSource} from '../src/legacy-doc-native.mjs';
 import {createNativeDocFixtures} from './fixtures/legacy-office/native-doc-fixtures.mjs';
 import {createNativePptSource} from '../src/legacy-ppt-native.mjs';
 import CFB from '../src/vendor/cfb-legacy-office/index.mjs';
-import {createNativePptFixtures} from './fixtures/legacy-office/native-ppt-fixtures.mjs';
+import {createNativePptFixtures,inspectNativePptCurrent} from './fixtures/legacy-office/native-ppt-fixtures.mjs';
 import initLegacy,{convertLegacyToOoxml} from '../src/vendor/zrimo-legacy-office/index.mjs';
 import {chromium,webkit,devices,expect} from '@playwright/test';
 import {zipSync,unzipSync,strToU8,strFromU8} from 'fflate';
@@ -69,6 +69,11 @@ const authoredPpt=createNativePptFixtures(await readFile(new URL('./fixtures/leg
 fixtures.push({type:'ppt',mime:'application/vnd.ms-powerpoint',buffer:nativePpt.bytes,verify(bytes){
  assert.equal(bytes.subarray(0,8).toString('hex'),'d0cf11e0a1b11ae1');
  const original=createNativePptSource(nativePpt.bytes),output=createNativePptSource(bytes);assert.deepEqual(output.slides.map(s=>s.id),[256,257]);const expected=structuredClone(original.slides);expected[0].texts[0].source='晶圓';expected[1].texts[0].source='腔室';expected[0].notes[0]='腔室';assert.deepEqual(output.slides,expected);assert.deepEqual(output.shapeStyle(256,0),{fontWeight:'bold'});
+ const proof=inspectNativePptCurrent(bytes),beforeProof=inspectNativePptCurrent(nativePpt.bytes);
+ for(const [before,after] of [[beforeProof.shapes[2],proof.shapes[2]],[beforeProof.notesRows[0],proof.notesRows[0]]]){
+  const old=beforeProof.bytes(before.records.find(r=>r.kind===0xfaa)),next=proof.bytes(after.records.find(r=>r.kind===0xfaa));assert.equal(old.length,18);assert.equal(old.readUInt32LE(0)+old.readUInt32LE(8),'Chamber'.length+1);assert.equal(next.length,10);assert.equal(next.readUInt32LE(0),'腔室'.length+1);assert.equal(next.readUInt32LE(4),1);assert.equal(next.readUInt16LE(8),0);
+ }
+
  const a=CFB.read(nativePpt.bytes,{type:'array'}),b=CFB.read(bytes,{type:'array'}),paths=q=>q.FullPaths.filter((p,i)=>q.FileIndex[i].type===2).sort();assert.deepEqual(paths(b),paths(a));for(const path of paths(a)){const src=Buffer.from(CFB.find(a,path).content),out=Buffer.from(CFB.find(b,path).content);if(path.endsWith('/PowerPoint Document'))assert.deepEqual(out.subarray(0,src.length),src);else if(path.endsWith('/Current User')){assert.deepEqual(out.subarray(0,16),src.subarray(0,16));assert.deepEqual(out.subarray(20),src.subarray(20));}else assert.deepEqual(out,src);}
 }});
 if(['xls-only','ppt-only','doc-only'].includes(process.argv[3])){const type=process.argv[3].slice(0,-5),only=fixtures.filter(f=>f.type===type);assert.equal(only.length,1);fixtures.splice(0,fixtures.length,...only);}

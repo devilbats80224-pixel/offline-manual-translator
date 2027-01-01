@@ -5,7 +5,7 @@ import {createHash} from 'node:crypto';
 import CFB from '../src/vendor/cfb-legacy-office/index.mjs';
 import {createNativePptSource} from '../src/legacy-ppt-native.mjs';
 import {openLegacyLayout} from '../src/legacy-office-layout.mjs';
-import {createNativePptFixtures} from './fixtures/legacy-office/native-ppt-fixtures.mjs';
+import {createNativePptFixtures,inspectNativePptCurrent as inspectCurrent} from './fixtures/legacy-office/native-ppt-fixtures.mjs';
 const source=await readFile(new URL('./fixtures/legacy-office/basic.ppt',import.meta.url)),H=x=>createHash('sha256').update(x).digest('hex'),edition=H(source);
 const wanted=[
  {id:256,ref:4,notes:['These are the notes for page 1'],texts:[{index:0,role:6,source:'This is a test title',editable:true,geometry:{shapeId:2050,left:432,top:1342,right:5328,bottom:2268}},{index:1,role:5,source:'This is a test subtitle\rThis is on page 1',editable:true,geometry:{shapeId:2051,left:864,top:2448,right:4896,bottom:3552}}]},
@@ -48,17 +48,6 @@ test('genuine newly authored native PPT browser fixtures have known supported ow
  }
 });
 
-// Independent binary record reader for acceptance, not the production
-// serializer/parser. Follow only current UserEdit/PersistDirectory chain.
-function inspectCurrent(bytes){
- const c=CFB.read(bytes,{type:'array'}),doc=Buffer.from(CFB.find(c,'PowerPoint Document').content),user=Buffer.from(CFB.find(c,'Current User').content),map=new Map();
- const rec=o=>({o,kind:doc.readUInt16LE(o+2),flags:doc.readUInt16LE(o),body:o+8,end:o+8+doc.readUInt32LE(o+4)}),kids=r=>{const x=[];for(let p=r.body;p<r.end;){const v=rec(p);assert.ok(v.end<=r.end);x.push(v);p=v.end;}return x;};let rootId;
- for(let p=user.readUInt32LE(16);p;){const e=rec(p),dir=rec(doc.readUInt32LE(e.body+12));rootId??=doc.readUInt32LE(e.body+16);for(let j=dir.body;j<dir.end;){const f=doc.readUInt32LE(j);j+=4;for(let i=0;i<f>>>20;i++,j+=4)if(!map.has((f&0xfffff)+i))map.set((f&0xfffff)+i,doc.readUInt32LE(j));}p=doc.readUInt32LE(e.body+8);}
- const root=rec(map.get(rootId)),current=kids(root),list=current.find(r=>r.kind===0xff0&&r.flags===15),notes=current.find(r=>r.kind===0xff0&&r.flags===47);
- let slide;const shapes=[];for(const r of kids(list)){if(r.kind===1011){slide=doc.readUInt32LE(r.body+12);continue;}if(r.kind===3999){shapes.push({id:slide,records:[]});continue;}shapes.at(-1).records.push(r);}
- const notesRows=kids(notes).map(r=>{const id=doc.readUInt32LE(r.body+12),ref=doc.readUInt32LE(r.body),n=rec(map.get(ref)),leaves=[];const visit=x=>{if((x.flags&15)===15)kids(x).forEach(visit);else leaves.push(x);};visit(n);return {id,ref,records:leaves};});
- return {doc,user,shapes,notesRows,bytes:r=>doc.subarray(r.body,r.end),recordMap:map};
-}
 test('exact native spelling-only source and actual uniform/mixed style record grammar, independent current readback',()=>{
  const old=inspectCurrent(source),n=createNativePptSource(source);
  for(const [r,expected] of [[old.shapes[3],76],[old.notesRows[0],31],[old.notesRows[1],58]]){const p=old.bytes(r.records.find(x=>x.kind===0xfaa));let sum=0;for(let i=0;i<p.length;){sum+=p.readUInt32LE(i);const mask=p.readUInt32LE(i+4);assert.ok(mask===0||mask===1);if(mask===1)assert.equal(p.readUInt16LE(i+8),0);i+=mask?10:8;}assert.equal(sum,expected);}
@@ -71,6 +60,6 @@ test('exact native spelling-only source and actual uniform/mixed style record gr
  const c=CFB.read(source,{type:'array'}),w=CFB.find(c,'PowerPoint Document'),b=Buffer.from(w.content),record=old.shapes[3].records.find(x=>x.kind===0xfaa);b.writeUInt32LE(2,record.body+12);b.writeUInt16LE(0x409,record.body+16);w.content=b;w.size=b.length;
  const foreign=createNativePptSource(CFB.write(c,{type:'array'}));assert.equal(foreign.slides[1].texts[1].editable,false);assert.throws(()=>foreign.serialize([changes[0]]));
  const f=createNativePptFixtures(source),u=createNativePptSource(f.uniform.bytes),raw=inspectCurrent(f.uniform.bytes),style=raw.bytes(raw.shapes[0].records.find(r=>r.kind===0xfa1));assert.equal(style.length,20);assert.equal(style.readUInt32LE(0),6);assert.equal(style.readUInt32LE(10),6);assert.equal(style.readUInt32LE(14),1);assert.equal(style.readUInt16LE(18),1);
- const result=inspectCurrent(u.serialize([{slideId:256,index:0,source:'Wafer',target:'晶圓'},{slideId:256,note:true,index:0,source:'Chamber',target:'腔室'}])),updated=result.bytes(result.shapes[0].records.find(r=>r.kind===0xfa1));assert.equal(updated.readUInt32LE(0),3);assert.equal(updated.readUInt32LE(10),3);assert.deepEqual(updated.subarray(4,10),style.subarray(4,10));assert.deepEqual(updated.subarray(14),style.subarray(14));assert.equal(result.bytes(result.notesRows[0].records.find(r=>r.kind===4000)).toString('utf16le'),'腔室');
+ const result=inspectCurrent(u.serialize([{slideId:256,index:0,source:'Wafer',target:'晶圓'},{slideId:256,note:true,index:0,source:'Chamber',target:'腔室'}])),updated=result.bytes(result.shapes[0].records.find(r=>r.kind===0xfa1));assert.equal(updated.readUInt32LE(0),3);assert.equal(updated.readUInt32LE(10),3);assert.deepEqual(updated.subarray(4,10),style.subarray(4,10));assert.deepEqual(updated.subarray(14),style.subarray(14));assert.equal(result.bytes(result.notesRows[0].records.find(r=>r.kind===4000)).toString('utf16le'),'腔室');const special=result.bytes(result.notesRows[0].records.find(r=>r.kind===0xfaa));assert.equal(special.length,10);assert.equal(special.readUInt32LE(0),3);assert.equal(special.readUInt32LE(4),1);assert.equal(special.readUInt16LE(8),0);
  const mixed=inspectCurrent(f.held.bytes);for(const row of [mixed.shapes[3],mixed.notesRows[0]]){const x=mixed.bytes(row.records.find(r=>r.kind===0xfa1));assert.equal(x.length,28);assert.equal(x.readUInt32LE(10),2);assert.equal(x.readUInt32LE(14),1);assert.equal(x.readUInt16LE(18),1);assert.equal(x.readUInt32LE(24),0);assert.equal(x.readUInt32LE(10)+x.readUInt32LE(20),x.readUInt32LE(0));}
 });
