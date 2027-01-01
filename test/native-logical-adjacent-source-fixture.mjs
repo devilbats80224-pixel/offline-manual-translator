@@ -49,8 +49,10 @@ export async function verifyAdjacentLogicalSourceFixture(root){
     // The real app guard must notice raw correction presence even when the
     // active lookup filters a wrong-sense row. No user corrections are read.
     const app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8');
-    const start=app.indexOf('        const logicalGroupSourceBlocked='),end=app.indexOf('        const logicalGroupClaims=',start);
-    assert.ok(start>=0&&end>start);
+    const start=app.indexOf('        const logicalGroupSourceBlocked='),sourceGuardEnd=app.indexOf('        // Exact current full source authority',start),blockedStart=app.indexOf('        const logicalGroupBlocked=',sourceGuardEnd),end=app.indexOf('        const logicalGroupClaims=',blockedStart);
+    // Project just the two synchronous source-presence guards under test.
+    // The intervening real async owner reservation has its own fixture.
+    assert.ok(start>=0&&sourceGuardEnd>start&&blockedStart>sourceGuardEnd&&end>blockedStart);
     const scope='fixture-named',exactScope='fixture-exact';
     const memberSource=claims.map(t=>readSplitClipNativeInput(t,doc,page,member)).find(Boolean)?.source;
     assert.ok(memberSource);
@@ -63,7 +65,7 @@ export async function verifyAdjacentLogicalSourceFixture(root){
      const entries=new Function('fullSopOffline','memoryOption','corrections','unrelatedDomainSenseIssues',app.slice(activeStart,activeEnd)+'return {activePrivateEntriesFor,privateEntriesFor};')(fullSopOffline,{checkbox:{checked}},where==='ordinary-off'?[row]:where==='private'?privateRows:rows,unrelatedDomainSenseIssues);
      if(where==='sop-rejected'){assert.ok(unrelatedDomainSenseIssues(source,row.translation).length);assert.equal(entries.privateEntriesFor(j).length,0);assert.equal(entries.activePrivateEntriesFor(j)[0],row);}
      if(where==='ordinary-off')assert.equal(entries.activePrivateEntriesFor(j).length,0);
-     const guard=new Function('sourceConflictFor','catalog','terms','reviewedMemoryOverridePresent','correctionSnapshot','scope','exactScope','privateEntriesFor','activePrivateEntriesFor','j','splitClipOwners','batchOverridden','splitClipByUnit','readSplitClipNativeInput','coverageDoc','s','const publicTechnical=null,publicTechnicalPhraseReading=()=>null,ordinaryRetainedSingles=null;'+app.slice(start,app.indexOf('        const splitClipTechnicalBlocked=',start))+app.slice(app.indexOf('        const logicalGroupBlocked=',start),end)+'return {logicalGroupSourceBlocked,logicalGroupBlocked};')(()=>null,null,null,reviewedMemoryOverridePresent,rows,scope,exactScope,entries.privateEntriesFor,entries.activePrivateEntriesFor,j,new Map(),()=>false,new Map([[member,claims.find(t=>readSplitClipNativeInput(t,doc,page,member))]]),readSplitClipNativeInput,doc,section);
+     const guard=new Function('sourceConflictFor','catalog','terms','reviewedMemoryOverridePresent','correctionSnapshot','scope','exactScope','privateEntriesFor','activePrivateEntriesFor','j','splitClipOwners','batchOverridden','splitClipByUnit','readSplitClipNativeInput','coverageDoc','s','const publicTechnical=null,publicTechnicalPhraseReading=()=>null,ordinaryRetainedSingles=null;'+app.slice(start,sourceGuardEnd)+app.slice(blockedStart,end)+'return {logicalGroupSourceBlocked,logicalGroupBlocked};')(()=>null,null,null,reviewedMemoryOverridePresent,rows,scope,exactScope,entries.privateEntriesFor,entries.activePrivateEntriesFor,j,new Map(),()=>false,new Map([[member,claims.find(t=>readSplitClipNativeInput(t,doc,page,member))]]),readSplitClipNativeInput,doc,section);
      assert.equal(guard.logicalGroupSourceBlocked(source),where!=='ordinary-off');
      assert.equal(guard.logicalGroupBlocked(member),source===memberSource&&where!=='ordinary-off');
      // The very same pre-provider callback is held for an active refused
