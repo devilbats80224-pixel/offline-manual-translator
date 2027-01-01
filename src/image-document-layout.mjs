@@ -95,12 +95,16 @@ function recognizeRows(frame,raw){
   const box=rect(original.bbox,frame.width,frame.height);if(!box){held.push(text);continue;}
   const words=(original.words??[]).map(v=>rect(v?.bbox,frame.width,frame.height));const wordBoxes=words.every(Boolean)?words:[],confidence=typeof original.confidence==='number'&&Number.isFinite(original.confidence)?original.confidence:null;
   const unit={orig:text,text,tr:null,reviewed:!/[A-Za-z]/u.test(text),put(value){this.reviewed=typeof value==='string';this.tr=typeof value==='string'&&value!==text?value:null;}};
-  rows.push({unit,box,wordBoxes,confidence});
+  rows.push({unit,source:text,box,wordBoxes,confidence});
  }
  return {rows,held};
 }
+function imageTargetStamp(record){
+ if(!record.rows.every(r=>r.unit?.orig===r.source&&r.unit.text===r.source))return null;
+ return JSON.stringify(record.rows.map(r=>[r.unit.tr,r.unit.reviewed]));
+}
 function imageTarget(frame,record,makeCanvas){
- const stamp=JSON.stringify(record.rows.map(r=>r.unit.tr));if(record.targetStamp===stamp&&record.target)return record.target;
+ const stamp=imageTargetStamp(record);if(stamp===null)throw Error('圖片來源文字已變動，無法使用舊的圖片預覽。');if(record.targetStamp===stamp&&record.target)return record.target;
  const prior=record.target?.canvas,output=requiredCanvas(makeCanvas,frame.width,frame.height),g=output.getContext('2d',{willReadFrequently:true});
  g.drawImage(frame,0,0);const source=frame.getContext('2d',{willReadFrequently:true}).getImageData(0,0,frame.width,frame.height),visible=new Set(),notes=[];
  for(const [i,r] of record.rows.entries()){
@@ -146,8 +150,10 @@ export async function imageDocumentLayout(input,type,{allowOcr=false,progress=()
  const sections=records.map((record,i)=>({label:'圖片第 '+(i+1)+' 頁',units:record.rows.map(r=>r.unit)}));
  const status=()=>[...(ocrError?[ocrError]:[]),...(!decoded.completeFrames?['瀏覽器只提供目前可解碼的靜態畫面；其他影格／頁面未驗證。']:[]),...records.flatMap((r,i)=>[...(r.error?['第 '+(i+1)+' 頁：'+r.error]:[]),...(r.held.length?['第 '+(i+1)+' 頁部分 OCR 位置未確認。']:[]),...(!r.error&&!r.rows.length?['第 '+(i+1)+' 頁沒有辨識到可定位文字。']:[])])];
  const notes='原圖完整保留；OCR 為本機辨識草稿。只在具來源像素與位置證據時原位覆蓋；其餘譯文附在圖下，不遮蓋原圖。'+status().join(' ');
- const prepareImagePreview=()=>{if(closed)throw Error('原始圖片已關閉。');return records.map((record,i)=>imageTarget(frames[i],record,makeCanvas));};
- return {sections,graphicOcrSource:true,notes,outputExtension:type,previewKind:'image-document',prepareImagePreview,
+ const prepareImagePreviewPage=index=>{if(closed||!Number.isSafeInteger(index)||index<0||index>=records.length)throw Error('原始圖片頁面已關閉或來源不符。');return imageTarget(frames[index],records[index],makeCanvas);};
+ const prepareImagePreview=()=>records.map((_,i)=>prepareImagePreviewPage(i));
+ const readImagePreview=()=>{if(closed)return null;const current=records.map(r=>{const stamp=imageTargetStamp(r);return stamp!==null&&r.targetStamp===stamp&&r.target?.canvas?r.target:null;});return current.every(Boolean)?current:null;};
+ return {sections,graphicOcrSource:true,notes,outputExtension:type,previewKind:'image-document',prepareImagePreview,prepareImagePreviewPage,imagePreviewCurrent:()=>!!readImagePreview(),imagePreviewRevision:()=>JSON.stringify(records.map(imageTargetStamp)),
   renderOfficeComparison({before,after,current=()=>true}={}){
    try{
     if(closed||!current()||!before||!after)return null;before.replaceChildren();after.replaceChildren();
@@ -169,15 +175,17 @@ export async function imageDocumentLayout(input,type,{allowOcr=false,progress=()
   closeOfficePreview(){if(url){URL.revokeObjectURL(url);url=null;}},
   closeComparison(){closed=true;if(url)URL.revokeObjectURL(url);url=null;for(const f of frames)f.width=f.height=0;for(const r of records)if(r.target?.canvas)r.target.canvas.width=r.target.canvas.height=0;},
   async exportImageReading(){
-   if(closed)throw Error('原始圖片已關閉。');
-   const uri=sourceUri(bytes,media),content=frames.map((frame,i)=>{const record=records[i],target=imageTarget(frame,record,makeCanvas);return '<section><h2>圖片 '+(i+1)+'</h2><img alt="繁中圖片草稿" src="'+target.canvas.toDataURL('image/png')+'"><ol>'+record.rows.map((r,j)=>'<li><b>'+escapeText(r.unit.text)+'</b><br>'+escapeText(r.unit.tr??r.unit.text)+(target.visible.has(j)?'':'（原圖保留／文字對照）')+'</li>').join('')+'</ol>'+record.held.map(t=>'<p>位置待核對：'+escapeText(t)+'</p>').join('')+'</section>';}).join('');
+   const previews=readImagePreview();if(!previews)throw Error('目前圖片尚未建立可用的當前預覽，不能在匯出時重新處理。');
+   const uri=sourceUri(bytes,media),content=frames.map((frame,i)=>{const record=records[i],target=previews[i];return '<section><h2>圖片 '+(i+1)+'</h2><img alt="繁中圖片草稿" src="'+target.canvas.toDataURL('image/png')+'"><ol>'+record.rows.map((r,j)=>'<li><b>'+escapeText(r.unit.text)+'</b><br>'+escapeText(r.unit.tr??r.unit.text)+(target.visible.has(j)?'':'（原圖保留／文字對照）')+'</li>').join('')+'</ol>'+record.held.map(t=>'<p>位置待核對：'+escapeText(t)+'</p>').join('')+'</section>';}).join('');
    const result='<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>圖片繁中閱讀草稿</title><style>body{font:16px system-ui;max-width:1000px;margin:auto;padding:1em}img{max-width:100%;height:auto}</style><h1>圖片繁中閱讀草稿</h1><p>'+escapeText(notes)+'</p><p><a href="'+uri+'" download="original.'+type+'">下載完整原始圖片</a></p><img src="'+uri+'" alt="完整原始圖片">'+content+'</html>';
    return {blob:new Blob([result],{type:'text/html;charset=utf-8'}),layout:[],overflow:[],imageReadingDraft:true,visualDraft:false};
   },
   async export(){
    // Reuse the already prepared current preview; target cache is keyed by
    // exact translation vector, never rerun recognition or translate on Save.
-   const previews=prepareImagePreview(),held=records.some((r,i)=>r.error||r.held.length||r.rows.some((q,j)=>!q.unit.reviewed||q.unit.tr&&!previews[i].visible.has(j)));
+   if(closed)throw Error('原始圖片已關閉。');
+   const previews=readImagePreview();if(!previews)throw Error('目前圖片譯文尚未建立可用的當前預覽，不能在儲存時重新處理。');
+   const held=records.some((r,i)=>r.error||r.held.length||r.rows.some((q,j)=>!q.unit.reviewed||q.unit.tr&&!previews[i].visible.has(j)));
    if(!decoded.completeFrames||held)throw Error('圖片尚有未驗證影格、辨識或原位譯文；不可當作完成的同格式譯圖匯出，請使用中英閱讀草稿。');
    if(records.every(r=>r.rows.every(q=>!q.unit.tr)))return {blob,layout:[],overflow:[]};
    const currentStamp=JSON.stringify(records.map(r=>r.rows.map(q=>[q.unit.tr,q.unit.reviewed]))),asFrames=()=>previews.map(p=>({width:p.canvas.width,height:p.canvas.height,rgba:p.canvas.getContext('2d').getImageData(0,0,p.canvas.width,p.canvas.height).data}));
@@ -207,7 +215,7 @@ export async function imageDocumentLayout(input,type,{allowOcr=false,progress=()
    // pixels. The user's same-format output request does not require a
    // second permission, or impossible pixel identity after a lossy codec.
    if(!equal&&!['jpg','jpeg','webp'].includes(type)&&!(type==='gif'&&protectedGif))throw Error('無損圖片或 GIF 未改動原圖像素重新開啟不符。');
-   if(closed||currentStamp!==JSON.stringify(records.map(r=>r.rows.map(q=>[q.unit.tr,q.unit.reviewed]))))throw Error('譯文已變動，不能匯出舊畫面。');
+   const currentPreviews=readImagePreview();if(closed||!currentPreviews||currentPreviews.some((p,i)=>p!==previews[i])||currentStamp!==JSON.stringify(records.map(r=>r.rows.map(q=>[q.unit.tr,q.unit.reviewed]))))throw Error('譯文已變動，不能匯出舊畫面。');
    return {blob:result,layout:[],overflow:[],imagePreviewReused:true,imagePixelsExact:equal,imageCodecNotice:!equal?type==='gif'?'GIF 譯文色彩依原格式色盤表示，未改動原圖像素保留。':'已維持原圖片格式，高品質編碼可能有該格式本身的壓縮差異。':''};
   }
  };

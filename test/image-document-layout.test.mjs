@@ -59,7 +59,7 @@ test('same-type BMP, GIF and multi-page TIFF writers reopen losslessly, invalid 
 
 test('same-type JPEG output cannot silently substitute PNG even when input is JPEG',async()=>{
  const bytes=image().toBuffer('image/jpeg'),common={allowOcr:true,makeCanvas:make,decode:blob=>decodeLocalImageFrames(blob,{makeCanvas:make,Decoder:null,bitmap:decodeBitmap}),openRecognizer:async()=>({recognize:async()=>fakeRows,close:async()=>{}})};
- const wrong=await imageDocumentLayout(bytes,'jpg',{...common,encodeNative:async(c)=>new Blob([c.toBuffer('image/png')],{type:'image/jpeg'})});wrong.sections[0].units[0].put('使用');
+ const wrong=await imageDocumentLayout(bytes,'jpg',{...common,encodeNative:async(c)=>new Blob([c.toBuffer('image/png')],{type:'image/jpeg'})});wrong.sections[0].units[0].put('使用');wrong.prepareImagePreviewPage(0);
  // Some lossy originals have no exact flat mask. That genuine source
  // hold must be reported instead of writing a mismatched JPEG extension.
  await assert.rejects(wrong.export(),/原位譯文|編碼/);
@@ -81,4 +81,16 @@ test('GIF only quantizes newly changed pixels when original colors consume the i
  const actual=await decodeLocalImageFrames(new Blob([encodeGif([target],{sourceFrames:[source]})],{type:'image/gif'}),{makeCanvas:make,Decoder:null,bitmap:decodeBitmap});
  const p=actual.frames[0].getContext('2d').getImageData(0,0,257,1).data;
  assert.deepEqual([...p.subarray(0,256*4)],[...source.rgba.subarray(0,256*4)]);assert.notDeepEqual([...p.subarray(256*4)],[...source.rgba.subarray(256*4)]);
+});
+
+test('Save cannot prepare a new image target: exact committed preview is required and the encoder receives that same canvas',async()=>{
+ let canvases=0,encodes=0,ocr=0,lastEncoderCanvas;
+ const makeCount=(w,h)=>{canvases++;return make(w,h);},d=await imageDocumentLayout(png,'png',{allowOcr:true,makeCanvas:makeCount,decode:blob=>decodeLocalImageFrames(blob,{makeCanvas:makeCount,Decoder:null,bitmap:decodeBitmap}),openRecognizer:async()=>({recognize:async()=>{ocr++;return fakeRows;},close:async()=>{}}),encodeNative:async(c,type)=>{encodes++;lastEncoderCanvas=c;return new Blob([c.toBuffer(type)],{type});}});
+ const unit=d.sections[0].units[0];unit.put('使用');assert.equal(d.imagePreviewCurrent(),false);
+ let before=canvases;await assert.rejects(d.export(),/尚未建立/);assert.equal(canvases,before);assert.equal(encodes,0);
+ d.prepareImagePreviewPage(0);assert.equal(d.imagePreviewCurrent(),true);
+ const src=node('before'),dst=node('after');d.renderOfficeComparison({before:src,after:dst});const cached=dst.children[0].children[1];before=canvases;
+ const output=await d.export();assert.equal(lastEncoderCanvas,cached);assert.equal(output.imagePreviewReused,true);assert.equal(canvases,before+1,'only independent encoded-image reopen allocates a canvas; no target painting');assert.equal(ocr,1);
+ unit.put('採用');assert.equal(d.imagePreviewCurrent(),false);before=canvases;await assert.rejects(d.export(),/尚未建立/);assert.equal(canvases,before);assert.equal(encodes,1);
+ d.prepareImagePreviewPage(0);assert.equal(d.imagePreviewCurrent(),true);unit.orig='changed source';before=canvases;assert.equal(d.imagePreviewCurrent(),false);await assert.rejects(d.export(),/尚未建立/);assert.equal(canvases,before);assert.equal(ocr,1);
 });
