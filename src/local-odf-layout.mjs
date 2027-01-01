@@ -96,5 +96,6 @@ export function odfLayout(bytes,type,{zip,xml}){
   }
   blocks(host,model);
  }
- return createLocalStructuredDocument({format:type,sections,draw,coverageHeld:['odf-native-pagination-approximate'],notes:'ODF 本機原文／譯文預覽，保留實際文字、表格、投影片與可讀的檔內圖片；未驗證的複雜樣式保留原文，完整譯文另列。原始封裝不變更。',write(){const output={mimetype:[ar.mimetype,{level:0}]};for(const [k,v] of Object.entries(ar))if(k!=='mimetype')output[k]=k==='content.xml'?strToU8(serialized(content)):v;return {blob:new Blob([zipSync(output,{level:6})],{type:mime[type]})};}});
+ const sourceHasUnknown=()=>find(root,'draw','image').some(n=>{const path=pathSafe(a(n,'xlink','href'));return !path||!imageType(path)||!ar[path];})||find(root,'draw','object').length>0||find(root,'draw','plugin').length>0;
+ return createLocalStructuredDocument({format:type,sections,draw,sourceHasUnknown,coverageHeld:['odf-native-pagination-approximate'],notes:'ODF 本機原文／譯文預覽，保留實際文字、表格、投影片與可讀的檔內圖片；未驗證的複雜樣式保留原文，完整譯文另列。原始封裝不變更。',write(){const output={mimetype:[ar.mimetype,{level:0}]};for(const [k,v] of Object.entries(ar))if(k!=='mimetype')output[k]=k==='content.xml'?strToU8(serialized(content)):v;return {blob:new Blob([zipSync(output,{level:6})],{type:mime[type]})};}});
 }

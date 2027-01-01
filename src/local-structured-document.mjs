@@ -1,8 +1,10 @@
+import {bindNativeOriginalReadable} from './native-original-readable.mjs';
+import {documents} from './office-source-registry.mjs';
 import {bindLocalStructuredOfficeSource} from './office-source-registry.mjs';
 import {readOfficeSourceUnit} from './office-source-registry.mjs';
 // Immutable per-owner source and privately held target, shared by rich local
 // text readers. The renderer only constructs inert DOM using text nodes.
-export function createLocalStructuredDocument({format,sections,draw,write,notes='',outputExtension=format,coverageHeld=[]}){
+export function createLocalStructuredDocument({format,sections,draw,write,notes='',outputExtension=format,coverageHeld=[],sourceHasUnknown=()=>false}){
  const items=[],blocks=[],assets=new Set(),flagSet=new Set(coverageHeld);
  const modelSections=sections.map((s,i)=>{
   const units=[];
@@ -43,5 +45,6 @@ export function createLocalStructuredDocument({format,sections,draw,write,notes=
   const value=await write({models:modelSections.map(s=>s.model),held,blocks});
   return {...value,layout:[...(value.layout??[]),...held.map(()=>({state:'office-style-placement-held',location:'本機文件原有樣式'}))]};
  }};
- return bindLocalStructuredOfficeSource(doc,items,format);
+ bindLocalStructuredOfficeSource(doc,items,format);
+ return items.length===0?bindNativeOriginalReadable(doc,{hasReadable:!sourceHasUnknown()&&blocks.some(r=>r.source.trim()&&!/[A-Za-z]/u.test(r.source)),sourceCurrent:()=>!sourceHasUnknown()&&documents.get(doc)?.current()===true}):doc;
 }

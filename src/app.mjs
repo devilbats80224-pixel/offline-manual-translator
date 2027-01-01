@@ -1,3 +1,4 @@
+import {originalNativeReading,originalNativeReadingCurrent} from './native-original-readable.mjs';
 import {documentInputAccept,documentOutputExtension} from './document-formats.mjs';
 import {ordinarySourceStage,ordinaryFastHoldStages,ordinaryStyleScopeWitness} from './ordinary-source-stage-diagnostic.mjs';
 import {hasExactGraphicFragmentPage,readExactCurrentGraphicSourceDraft,prepareCurrentExactGraphicFragmentIntake} from './exact-graphic-fragment-intake.mjs';
@@ -1810,7 +1811,8 @@ const fullSopDocumentImageReview=(j,fullPage)=>Boolean(fullSopOffline&&!__LITE__
 
 // Processed draft readiness is not a semantic or paint acceptance. For
 // documents with no native English rows the image path is their only work.
-const readyDocument=j=>Boolean(j?.doc&&!j.error&&!awaitingImages(j)&&(finished(j)||j.doc.hasEnglish===false&&ocrReady(j)));
+const originalOnlyCurrent=j=>j?.originalOnlySource===j?.doc&&originalNativeReadingCurrent(j.doc,j.sections)&&!j.incomplete&&!j.imageSections?.length&&!j.autoOcr;
+const readyDocument=j=>Boolean(j?.doc&&!j.error&&!awaitingImages(j)&&(j.originalOnlySource?originalOnlyCurrent(j):finished(j)||j.doc.hasEnglish===false&&ocrReady(j)));
 async function saveRepeat(j,{fromSnapshot=false}={}){
  if(fullSopOffline||j.storedQualityHeld||!$('repeat-enabled').checked||!readyDocument(j)||j.error||j.resumed||j.publicResultRevision||j.catalogMixed)return false;
  if(fromSnapshot&&automaticImageReview(j)&&!ocrReady(j))return false;
@@ -1936,7 +1938,7 @@ function showQueue(){
     if(j.doc?.lazyNativeGeometry)b.dataset.nativeHydratedPages=String(j.doc.sections.filter(s=>j.doc.nativePageHydrated(s.p)).length);
     if(j.reviewedPhotoOnly?.size)b.dataset.photoOnly=String(j.reviewedPhotoOnly.size);
     const draft=j.incomplete||j.protected||j.overflow?.length||j.sections.some(s=>s.review)||j.imageSections?.some(keepImageReading);
-    const activity=j.error?'無法讀取':earlyHeld?'原稿來源待核對':figureHeld?'圖片辨識待繼續':j.translationError?'待繼續':documentWorkActive(j)?'處理中':awaitingImages(j)?'等待辨識圖片':ready?(draft?'草稿待校對':'譯稿可預覽'):j.doc?.hasEnglish===false?'掃描檔':'等待';
+    const activity=j.error?'無法讀取':earlyHeld?'原稿來源待核對':figureHeld?'圖片辨識待繼續':j.translationError?'待繼續':documentWorkActive(j)?'處理中':awaitingImages(j)?'等待辨識圖片':ready?(originalOnlyCurrent(j)?'原文可預覽／儲存':draft?'草稿待校對':'譯稿可預覽'):j.doc?.hasEnglish===false?'掃描檔':'等待';
     b.textContent=j.file.name+' · '+activity+' '+j.sections.length+'/'+(j.doc?.sections.length??j.earlyDraft?.prior.body.length??'?');const visual=ordinaryVisualCompletionStates.get(j);if(visual?.generation?.current()){b.dataset.visualReady=String(visual.frames.size);b.dataset.visualComplete=String(visual.complete.size);b.dataset.visualTotal=String(visual.doc.sections.length);b.dataset.visualPeak=String(visual.peak);b.dataset.visualTerminalPages=JSON.stringify(ordinaryVisualTerminalSummary(j,visual));const last=[...visual.pageEvidence.values()].at(-1);if(last)b.dataset.visualLastPageEvidence=JSON.stringify(last);b.textContent=j.file.name+' · 原位預覽 '+visual.frames.size+'/'+visual.doc.sections.length;}else if(bodyHeld){b.dataset.visualReady='0';b.dataset.visualComplete='0';b.dataset.visualTerminalPages=JSON.stringify(bodyHeld);}else if(figureHeld){b.dataset.visualReady='0';b.dataset.visualComplete='0';b.dataset.visualTerminalPages=JSON.stringify(figureHeld);}else if(earlyHeld){b.dataset.visualReady='0';b.dataset.visualComplete='0';b.dataset.visualPrepare='archive-source-held';b.dataset.visualTerminalPages=JSON.stringify(earlyHeld);}else if(j.earlyDraft&&!j.doc&&j.retainedPreviewPlan){b.dataset.visualReady='0';b.dataset.visualComplete='0';b.dataset.visualPrepare=j.earlyDraft.materializing?'archive-source-preparing':'archive-source-queued';b.dataset.visualTerminalPages=JSON.stringify({complete:[],held:[],pending:j.retainedPreviewPlan.pages,persistence:{},publisher:{},checkpointPublisher:{}});}if(j.translationError)b.title='尚未完成：'+j.translationError;else if(recognized)b.title='已配對：'+recognized.title;
     b.addEventListener('click',()=>{current=j;redraw();openPdfPreview(j,{automatic:true,background:false});});
     const x=document.createElement('button');x.className='remove';x.type='button';x.setAttribute('aria-label','移除 '+j.file.name);x.disabled=loading||!!running||!!activeBatch;x.textContent='移除';x.onclick=()=>{publicCatalog.forget(j.doc?.sections);jobs=jobs.filter(k=>k!==j);if(current===j)current=jobs[0]??null;redraw();};
@@ -4836,6 +4838,8 @@ async function addOne(file,receipt=[],glossary='',imageSections=[],imageGlossary
     j.automaticScope=detectAutomaticMemoryScopeForDocument(j.doc,j.profile);
     j.contextChamber=detectDocumentChamber(j.doc.sections,j.profile);
     j.cassetteFeedContext=cassetteFeedProcedureContext(j.doc.sections,j.doc.publicManual);
+    const originalReading=!receipt.length&&!imageSections.length&&!repairs.length&&originalNativeReading(j.doc);
+    if(originalReading){j.sections=originalReading;j.imageSections=[];j.repairs=[];j.glossary=j.imageGlossary=activeGlossary(j);j.originalOnlySource=j.doc;return j;}
     if(syntheticPublicParent){
      if(jobs.length!==1){j.error='Synthetic fixture only';return j;}
      j.syntheticBinding=await publicFixtureBinding(j);
@@ -5309,6 +5313,7 @@ async function addFiles(files,{fullSopPage=0,nativeHostPreview=null,previewPlans
   if(!$('auto-start').checked||$('page-step').checked||!added.some(j=>j.doc))return;
   const eligible=added.filter(j=>j.doc);
   if(eligible.every(readyDocument)){
+    if(eligible.every(originalOnlyCurrent)){status('原文無需翻譯；直接預覽或儲存原格式，未進行辨識或翻譯。');return;}
     for(const job of eligible){startPublicFor(job);queuePublicMaintenance(job);if(job.historyLegacy||job.officeDraftRefreshed||job.resumed&&!job.historyRestored)await saveHistory(job);}
     status(eligible.some(j=>j.sourceConflictReconciled)?'已沿用核對過的頁面；品名依原文翻譯，料號與數值照錄，請查看需要核對的段落。':eligible.every(j=>j.bundledDraftRevision)?'已直接沿用內建同版正文與圖字草稿，未重新翻譯或辨識。未確認圖字仍保留原圖。':eligible.every(j=>j.publicResultRevision)?(eligible.some(j=>j.incomplete)?'已套用網站已校對內容；有些段落仍需完成中文核對，請查看提示。':'已直接顯示網站內建的已校對譯文，未重新翻譯或辨識。'):'已沿用這份原檔上次的本機翻譯結果，未重新翻譯或辨識。仍有未確認的內容時，請核對原文。');
     for(const job of eligible)if(/^[a-f0-9]{64}$/u.test(job.doc?.fileDigest??'')){
@@ -8194,7 +8199,7 @@ $('save').onclick=async()=>{
     const gaps=untranslatedParagraphs(j.sections).filter(x=>!retainedRows.has(x.section+':'+x.unit)&&!currentOrdinaryReadings.has(x.section+':'+x.unit));
     const coverage=uploadCoverage(j.doc,j.sections,j.imageSections,{maintenance:documentMaintenanceFor(j.doc),revision:coverageRevision(j),reviewedBitmapReading:typeof readBundledFigureReadingDisposition==='function'&&!fullSopOffline?(page,inventory)=>(typeof readReviewedZeroRasterVectorDisposition==='function'?readReviewedZeroRasterVectorDisposition(j.doc,page,{bytes:j.file.size,inventory}):null)??readRetrospectiveReviewedPhotoDisposition(j.doc,page,{bytes:j.file.size,inventory})??readBundledFigureReadingDisposition(j.doc,page,{bytes:j.file.size,inventory}):undefined});
     const sourceScreenPending=coverage.body-(coverage.counts['reading-screen-clear']??0)-(coverage.counts['exact-printed-literal']??0),graphicReadingPending=Math.max(0,coverage.graphicSourceUnknown-(coverage.graphicReadingReviewedPages?.length??0));
-    const suffix=(out.heldOriginalPages?.length||out.retainedOriginalDraftPages?.length)?'_繁中_原頁待核對草稿':out.mixedVisualDraft===true?'_繁中_原位混合草稿':out.visualDraft===true?'_繁中_原位視覺草稿':j.overflow.length?draftSuffix(j.sections,j.overflow.length):(imageNotice||graphicReadingPending)?'_繁中_圖中文字待校對':(gaps.length||sourceScreenPending)?'_繁中_有待補譯':j.protected&&!j.incomplete?'_繁中_保留操作原文':draftSuffix(j.sections,0);
+    const suffix=originalOnlyCurrent(j)?'_原文_保留格式':(out.heldOriginalPages?.length||out.retainedOriginalDraftPages?.length)?'_繁中_原頁待核對草稿':out.mixedVisualDraft===true?'_繁中_原位混合草稿':out.visualDraft===true?'_繁中_原位視覺草稿':j.overflow.length?draftSuffix(j.sections,j.overflow.length):(imageNotice||graphicReadingPending)?'_繁中_圖中文字待校對':(gaps.length||sourceScreenPending)?'_繁中_有待補譯':j.protected&&!j.incomplete?'_繁中_保留操作原文':draftSuffix(j.sections,0);
     // The visible layout report belongs to this download, not to the later IndexedDB commit.
     if(syntheticPublic&&(!await syntheticOutputCurrent(j,'save')||current!==j))throw Error('Synthetic source held');
     requireDocumentExportIntent(intent);
@@ -8203,7 +8208,7 @@ $('save').onclick=async()=>{
     requireDocumentExportIntent(intent);
     observeOutput('native-download-entered');
     save(out.blob??out,translatedName(j.file,suffix+'.'+ext));observe('download-issued');post('download-issued');
-    status(out.mixedVisualDraft===true?'已匯出原位混合草稿：已驗原生頁保留原生；其他原位預覽頁為影像，有位置證據的文字可搜尋。維修仍須核對核准原文。':out.visualDraft===true?'已匯出原位視覺草稿。頁面外觀沿用現行預覽；有位置證據的文字可搜尋，頁面仍為影像、非原生可編輯 PDF。維修仍須核對核准原文。':j.overflow.length?'已匯出 PDF 草稿；'+j.overflow.length+' 處保留原文（版面放不下、非水平文字或避免蓋住原圖）。':imageNotice?'已匯出待校對稿。':suffix.endsWith('待校對')?'已匯出待校對稿。請先核對預覽中標示的原文。':'已匯出。維修仍須核對核准的原文。');
+    status(originalOnlyCurrent(j)?'已儲存原始內容及原格式；未進行翻譯或辨識。':out.mixedVisualDraft===true?'已匯出原位混合草稿：已驗原生頁保留原生；其他原位預覽頁為影像，有位置證據的文字可搜尋。維修仍須核對核准原文。':out.visualDraft===true?'已匯出原位視覺草稿。頁面外觀沿用現行預覽；有位置證據的文字可搜尋，頁面仍為影像、非原生可編輯 PDF。維修仍須核對核准原文。':j.overflow.length?'已匯出 PDF 草稿；'+j.overflow.length+' 處保留原文（版面放不下、非水平文字或避免蓋住原圖）。':imageNotice?'已匯出待校對稿。':suffix.endsWith('待校對')?'已匯出待校對稿。請先核對預覽中標示的原文。':'已匯出。維修仍須核對核准的原文。');
     if(out.imageCodecNotice)status($('status').textContent+' '+out.imageCodecNotice);
     if(gaps.length){
      const readingReview=gaps.filter(x=>/\p{Script=Han}/u.test(j.sections?.[x.section-1]?.result?.[x.unit-1]??'')).length,missing=gaps.length-readingReview;

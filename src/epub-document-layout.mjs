@@ -1,6 +1,7 @@
 // Local EPUB 2/3 reader: package manifest/spine and XHTML entries only.
 // Source XML assets never execute as a webpage. The EPUB export writes the
 // same current per-source text nodes and preserves every unmodified member.
+import {bindNativeOriginalReadable} from './native-original-readable.mjs';
 import {zipSync,strToU8} from 'fflate';
 const XHTML='http://www.w3.org/1999/xhtml',media='application/epub+zip';
 const same=(a,b)=>a.length===b.length&&a.every((v,i)=>v===b[i]);
@@ -88,7 +89,9 @@ export function epubDocumentLayout(input,{readZip}={}){
  const sections=records.map(r=>({label:r.label,units:r.units.map(v=>v.unit)}));
  let closed=false,urls=[];const dispose=()=>{for(const x of urls)URL.revokeObjectURL(x);urls=[];};
  const sourceCurrent=()=>!closed&&records.every(r=>r.targetBody.ownerDocument===r.doc&&r.units.every(v=>v.node.ownerDocument===r.doc&&r.targetBody.contains(v.node)&&v.unit.orig===v.raw.trim()&&v.unit.text===v.unit.orig&&v.node.data===v.expected()));
- return {sections,outputExtension:'epub',previewKind:'epub-document',graphicOcrSource:true,notes:'本機 EPUB 可重排閱讀預覽；書頁依原始目錄順序，保留原始資源與結構。互動、外部連結、樣式或無法安全呈現的圖形不執行，仍留於原型 EPUB。',
+ const unknownImage=records.some(r=>Array.from(r.targetBody.getElementsByTagNameNS('*','img')).some(n=>{const path=localEpubMember(r.path,n.getAttribute('src')),item=byPath.get(path);return !path||!item||!safeImage.has(item.type)||!archive[path];}));
+ const hasEnglish=sections.some(s=>s.units.some(u=>/[A-Za-z]/u.test(u.text)));
+ const doc={sections,outputExtension:'epub',previewKind:'epub-document',hasEnglish,graphicOcrSource:unknownImage,notes:'本機 EPUB 可重排閱讀預覽；書頁依原始目錄順序，保留原始資源與結構。互動、外部連結、樣式或無法安全呈現的圖形不執行，仍留於原型 EPUB。',
   renderOfficeComparison({before,after,current=()=>true}={}){
    if(!sourceCurrent()||!current()||!before||!after)return null;dispose();before.replaceChildren();after.replaceChildren();
    const held=new Set(['可重排版面近似預覽，完整原 CSS 保留在 EPUB']),translatedUnits=sections.flatMap(s=>s.units).filter(u=>u.tr).length,sourceUnits=sections.reduce((n,s)=>n+s.units.length,0);
@@ -103,4 +106,5 @@ export function epubDocumentLayout(input,{readZip}={}){
    return {blob:new Blob([updates.size?encodeCurrentEpubArchive(archive,updates):original],{type:media}),layout:[],overflow:[]};
   }
  };
+ return !hasEnglish&&!unknownImage?bindNativeOriginalReadable(doc,{hasReadable:sections.some(s=>s.units.some(u=>u.text.trim())),sourceCurrent}):doc;
 }

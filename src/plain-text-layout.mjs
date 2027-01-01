@@ -1,3 +1,4 @@
+import {bindNativeOriginalReadable} from './native-original-readable.mjs';
 // Plain text is a distinct, byte-local format. Keep the original BOM and
 // each line's terminator separately from the translated line's content.
 import {decodeLocalText} from './local-text-encoding.mjs';
@@ -55,5 +56,5 @@ export function plainTextLayout(input){
       own(units,String(k),unit)&&own(unit,'text',text)&&own(unit,'put',put)));
   }catch{return live=false;}
  });
- return doc;
+ return bindNativeOriginalReadable(doc,{hasReadable:lines.some(r=>r.text.trim()),sourceCurrent:()=>plainTextSourceCurrent(doc)===true});
 }

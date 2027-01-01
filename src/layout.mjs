@@ -62,6 +62,7 @@ import {bindContextualEmphasisRow,bindPairedReservationNativeIntent} from './pdf
 import {bindNativeRaisedDegreeDocument} from './native-raised-degree-groups.mjs';
 import {fo13NativeDispatchGate,fo13NativeEdition,fo13HostReading,exactFo13NativeScopes,fo13RasterBounds,fo13Page4HostReading,exactFo13Page4Scopes,fo13Page4RasterBounds} from './public-fo13-native-binding.mjs';
 import {plainTextLayout} from './plain-text-layout.mjs';
+import {nativeOriginalReadable} from './native-original-readable.mjs';
 import {documentFormatAccepted} from './document-formats.mjs';
 import {delimitedLayout} from './local-delimited-layout.mjs';
 import {odfLayout} from './local-odf-layout.mjs';
@@ -246,7 +247,7 @@ function office(buffer,type){
     chunks.push(...group(items,label, type==='docx'?10:18));
   }
   for(const i of protectedShared){if(i>=shared.length)throw Error('Excel 公式共用文字索引無效');if(shared[i])source.protect(shared[i]);}
-  if(!chunks.length)throw Error('找不到可翻的英文文字；圖片上的文字不屬於文件文字層。');
+  if(!chunks.length)chunks.push({label:type==='docx'?'Word 原文':'Excel 原文',units:[]});
   const preview=createOfficeOriginalLayoutPreview({archive:ar,type,parseXml:xml,working:updates});source.attachPreview(preview);
   return source.bind({
     renderOfficeComparison:source.renderOfficeComparison,officePreviewReceipt:source.officePreviewReceipt,closeOfficePreview:source.closeOfficePreview,
@@ -298,6 +299,7 @@ function presentation(buffer){
    if(notes.length>1)throw Error('PowerPoint 講者備忘稿關聯不符。');
    if(notes.length)collect(pptxPart(slide,notes[0],'ppt/notesSlides/'),label+' · 講者備忘稿');
  }
+ if(!sections.length)sections.push({label:'PowerPoint 原文',units:[]});
  const preview=createOfficeOriginalLayoutPreview({archive:ar,type:'pptx',parseXml:xml,working:changes,orderedSlides:slides});source.attachPreview(preview);
  return source.bind({
    renderOfficeComparison:source.renderOfficeComparison,officePreviewReceipt:source.officePreviewReceipt,closeOfficePreview:source.closeOfficePreview,
@@ -6343,7 +6345,7 @@ export async function openLayout(file,progress,{allowOcr=false,identify=false,re
   if(type==='pdf'&&(!strFromU8(new Uint8Array(bytes).slice(0,8)).startsWith('%PDF-')))throw Error('不是可辨識的 PDF。');
   const lazySkeleton=type==='pdf'&&lazyDraftToken&&digest?await readBundledNativeSkeleton(lazyDraftToken,{sha:await digest,bytes:sourceByteLength,recipe:document.querySelector('meta[name="paperflow-build"]')?.content}):null;
   const d=type==='pdf'?await pdf(bytes,progress,allowOcr,identify,digest,reviewedNativeReplacement,nativeReplacementProducer,nativeHostPreview,uploadIdentity?.token??null,lazySkeleton,initialPage,maxPagePreparationWidth):type==='pptx'?presentation(bytes):['txt','log'].includes(type)?plainTextLayout(bytes):['csv','tsv'].includes(type)?delimitedLayout(bytes,type):['odt','ods','odp'].includes(type)?odfLayout(bytes,type,{zip,xml}):['md','markdown'].includes(type)?markdownLayout(bytes,type):['htm','html'].includes(type)?htmlLayout(bytes,type):type==='rtf'?rtfLayout(bytes):legacyOfficeOutputExtension(type)?await openLegacyLayout(bytes,type,{openModern:(data,modern)=>modern==='pptx'?presentation(data):office(data,modern)}):imageDocumentTypes.includes(type)?await imageDocumentLayout(bytes,type,{allowOcr,progress}):type==='epub'?epubDocumentLayout(bytes,{readZip:zip}):office(bytes,type);
-  if(!['local-structured','image-document','epub-document'].includes(d.previewKind)&&(d.sections.length===0||(!d.sections.some(s=>s.units.length)&&!(allowOcr&&(d.scannedPages?.length||d.graphicOcrSource===true))))){if(type==='pdf')await d.closeComparison?.();throw Error('沒有可翻譯的文字。');}
+  if(!nativeOriginalReadable(d)&&!['local-structured','image-document','epub-document'].includes(d.previewKind)&&(d.sections.length===0||(!d.sections.some(s=>s.units.length)&&!(allowOcr&&(d.scannedPages?.length||d.graphicOcrSource===true))))){if(type==='pdf')await d.closeComparison?.();throw Error('沒有可翻譯的文字。');}
   if(digest)d.fileDigest=await digest;
   if(type==='pdf'){
    const publicRecord=explicitOrdinaryPublicSource(d.fileDigest,sourceByteLength,d.sections.length);

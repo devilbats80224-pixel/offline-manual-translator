@@ -2,6 +2,7 @@
 // logical text owner is one translation input; style mapping is independent.
 import {alignOfficeGlossaryRuns,prepareOfficeStyleMarkerPlan,restoreOfficeStyleMarkers} from './office-style-alignment.mjs';
 import {printedLiteralPolicy} from './printed-literal-policy.mjs';
+import {bindNativeOriginalReadable} from './native-original-readable.mjs';
 import {boundedSourceSHA256} from './bounded-source-sha.mjs';
 import {records,documents,readOfficeSourceUnit} from './office-source-registry.mjs';
 export {readOfficeSourceUnit,bindLocalStructuredOfficeSource} from './office-source-registry.mjs';
@@ -66,14 +67,14 @@ const space='http://www.w3.org/XML/1998/namespace';
 const restore=(n,text,preserve)=>{n.textContent=text;if(preserve===null)n.removeAttributeNS(space,'space');else n.setAttributeNS(space,'xml:space',preserve);};
 export function createOfficeSourceAdapter(format){
  if(!['docx','pptx','xlsx'].includes(format))throw Error('未知 Office 文件格式');
- const units=new Set(),owners=new Set(),privateRows=[];let preview=null,previewFailed=false;
+ const units=new Set(),owners=new Set(),privateRows=[],originalOwners=[];let preview=null,previewFailed=false;
  function register(part,owner,nodes,{styleKey,replaceable=false,sourceText=null}={}){
   if(typeof part!=='string'||!owner||!Array.isArray(nodes)||!nodes.length||owners.has(owner)||
    new Set(nodes).size!==nodes.length||nodes.some(n=>!owner.contains(n)||typeof n.textContent!=='string'))throw Error('Office 原始文字擁有者無法識別');
   const ownerRoot=owner.ownerDocument?.documentElement;if(!ownerRoot?.contains(owner))throw Error('Office 原始文件已脫離');
   const ownerPath=nodePath(owner),original=nodes.map(n=>n.textContent),spaces=nodes.map(n=>n.getAttributeNS(space,'space'));
   const runs=nodes.map((n,i)=>Object.freeze({path:Object.freeze(nodePath(n)),text:original[i],style:String(styleKey?.(n)??'')}));
-  const source=sourceText??officeOwnerText(owner,nodes);if(typeof source!=='string'||!/[A-Za-z]/u.test(source))return null;
+  const source=sourceText??officeOwnerText(owner,nodes);if(typeof source!=='string')return null;if(!/[A-Za-z]/u.test(source)){if(source.trim()){const snapshot=serialize(owner);originalOwners.push(()=>owner.ownerDocument?.documentElement===ownerRoot&&ownerRoot.contains(owner)&&equal(nodePath(owner),ownerPath)&&serialize(owner)===snapshot);}return null;}
   const routable=replaceable&&source===original.join(''),styleSafe=routable&&runs.every(x=>x.style===runs[0].style);
   const locator=JSON.stringify([format,part,ownerPath,runs,source]),id=boundedSourceSHA256(locator);
   if(!id)throw Error('Office 原始文字超過可驗證範圍');
@@ -121,7 +122,7 @@ export function createOfficeSourceAdapter(format){
   if(all.length!==units.size||new Set(all).size!==units.size||all.some(u=>!units.has(u)))throw Error('Office 來源不完整');
   let valid=true;
   documents.set(doc,{current(){try{return valid=valid&&doc.sections===sections&&doc.sections.length===pages.length&&pages.every((p,i)=>p.section===doc.sections[i]&&own(p.section,'label',p.label)&&own(p.section,'units',p.unitArray)&&equal(p.section.units,p.units)&&p.units.every((u,i)=>own(u,'put',p.puts[i])));}catch{return valid=false;}},pages});
-  return doc;
+  return !units.size?bindNativeOriginalReadable(doc,{hasReadable:originalOwners.length>0,sourceCurrent:()=>documents.get(doc)?.current()===true&&originalOwners.every(current=>current())}):doc;
  }
  function attachPreview(candidate){
   if(preview||!candidate||typeof candidate.track!=='function'||typeof candidate.notify!=='function')throw Error('Office 預覽來源無法綁定');
