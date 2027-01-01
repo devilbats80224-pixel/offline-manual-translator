@@ -71,3 +71,16 @@ test('real all-resolved compact BODY omits unresolved; complete whole source gro
   body.unresolved=body.lines.map(()=>false);const valid=has();assert.ok(valid?.current());body.unresolved[ids[0]]=undefined;assert.equal(valid.current(),false);assert.equal(has(),undefined);
  }
 });
+
+test('actual split final warning, caption and procedure lines remain one complete reviewed source owner, not a tiny detached last word',()=>{
+ for(const [id,page,ids,targets,meaning] of [
+  ['foamtec-31',3,[14,15],['務必確實執行這項重要步驟，以達到最佳機台復機效率與效能。反覆擦拭蝕刻腔室內所有受 PM 影響區域，直到所有 MIRAWIPES® 高纖無塵布都不再去除任何','沉積物。'],/不再去除任何沉積物/u],
+  ['foamtec-32',4,[14,15],['圖 5：卸除研磨墊上沾附的殘留物','至 UltraSOLV® 無塵清潔海綿上。'],/圖 5：.*UltraSOLV® 無塵清潔海綿/u],
+  ['foamtec-20',6,[6,7],['由於 QUANTUM–X™ 製程腔室對微粒非常敏感，務必','完整遵循 Foamtec International 最終擦拭程序，以最大化機台復機效益。'],/務必\s*完整遵循.*復機效益/u],
+  ['foamtec-10',7,[6,7],['整根陶瓷減速柱使用 UltraSOLV® 泡棉擦拭片擦拭後，以 異丙醇（IPA） 沾濕 HT5790S MiraWIPES® 高纖無塵布，對整根減速柱進行徹底且有效的最終擦拭，著重於未使用 UltraSOLV® 泡棉','擦拭布擦拭的金屬區域。'],/重點清潔未使用 UltraSOLV®.*金屬區域/u]
+ ]){
+ const p=packs.find(x=>x.id===id),r=p.body[page-1],section={p:page,units:r.lines.map(orig=>({orig,text:orig}))},doc={fileDigest:p.rawSHA,sections:Array.from({length:p.pages},(_,i)=>i+1===page?section:{p:i+1})},body={label:r.label,lines:r.lines.slice(),result:r.result.slice(),review:false,caution:false},terms=parseGlossary(glossarySeed);ids.forEach((n,i)=>body.result[n]=targets[i]);
+ const args={doc,section,body,terms,current:()=>true},find=()=>readOrdinaryReviewedRetainedGroupClaims(args).find(g=>g.ordinals.join()===ids.join()),g=find();assert.ok(g?.current(),id);assert.equal(g.requiredWholeReading,true);assert.match(g.targetLines.join(''),meaning);assert.equal(g.paintAuthority,false);
+ body.result[ids.at(-1)]='使用者已改寫';assert.equal(g.current(),false);assert.equal(find(),undefined);
+ }
+});
