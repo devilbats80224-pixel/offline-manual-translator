@@ -114,7 +114,7 @@ test('actual app incremental collection, durable retry, reopen and cross-documen
   failCount=externalMatch?1:generic?2:0;await active.api.flushCommittedContextualPages(active.job);assert.equal(failCount,0);
   if(mode==='ordinary'){assert.equal(retains,1,'same current key and target retain only one durable pending intent');assert.equal(clears,1,'same exact resolved intent clears once, not once per duplicate token');}
   if(externalMatch){assert.equal(writes,0,'the actual own save failed');assert.equal(active.api.memory().length,1,'independent matching durable row resolves the queue');assert.equal(pendingVerifiedAssociationCount(storage),0);await active.api.finalizeIncrementalGenericCompletion(active.job);assert.notEqual(active.job.associationBatchState,'readback-confirmed','other writer exact bytes cannot attest a fresh own pair');continue;}
-  if(capacity){assert.equal(writes,1);assert.equal(active.api.memory().length,5000);assert.equal(pendingVerifiedAssociationCount(storage),1,'actual app preserves the capacity-held candidate after partial successful write');assert.equal(active.timers.length,0,'full capacity is not retried blindly');await active.api.flushCommittedContextualPages(active.job);assert.equal(writes,1);assert.equal(pendingVerifiedAssociationCount(storage),1);continue;}
+  if(capacity){assert.equal(writes,1);assert.equal(active.api.memory().length,5001);assert.equal(pendingVerifiedAssociationCount(storage),0,'both verified candidates durably recorded above the former arbitrary limit');assert.equal(active.timers.length,0,'successful full write is not retried');await active.api.flushCommittedContextualPages(active.job);assert.equal(writes,1);assert.equal(pendingVerifiedAssociationCount(storage),0);continue;}
   if(generic){
    assert.equal(writes,0);await active.api.finalizeIncrementalGenericCompletion(active.job);assert.notEqual(active.job.associationBatchState,'readback-confirmed','failed CAS cannot earn fresh generic terminal credit');assert.equal(pendingVerifiedAssociationCount(storage),1,'actual two failed writes retain current intent');assert.equal(active.timers.length,1);
    if(mode==='generic-retry'){active.timers.shift()();await active.api.flushCommittedContextualPages(active.job,false);}
@@ -161,15 +161,15 @@ test('reopened exact existing generic semantic target does not mint a second con
  assert.equal(await prepareVerifiedContextualLearning({...input,existingGenericMemory:()=>({rows,current:()=>false})},candidate),null);
 });
 
-test('mixed capacity success keeps the other actual verified pending intent until fresh proof can bind it',async()=>{
+test('both actual verified pending intents survive the former artificial capacity limit',async()=>{
  const one=fixture(),two=fixture({sourceText:'Once the etch is complete, transfer the wafers back into the cassette.',targetText:'蝕刻完成後，將這些晶圓移回晶圓盒。',edition:'d'.repeat(64)});assert.equal(await sealTranslationAssociationPage(one),true);assert.equal(await sealTranslationAssociationPage(two),true);
  const tokens=await Promise.all([one,two].map(x=>prepareVerifiedContextualLearning(x.input,{entry:x.entry,target:x.entry.result[x.index]})));assert.ok(tokens.every(Boolean));assert.notEqual(readVerifiedContextualLearning(tokens[0]).key,readVerifiedContextualLearning(tokens[1]).key);
  const disk=new Map(),storage={get length(){return disk.size;},key:i=>[...disk.keys()][i]??null,getItem:k=>disk.get(k)??null,setItem:(k,v)=>disk.set(k,v),removeItem:k=>disk.delete(k)};
  for(const token of tokens)assert.equal(await retainPendingVerifiedAssociation(storage,token),true);assert.equal(pendingVerifiedAssociationCount(storage),2);
  const base=Array.from({length:4999},(_,i)=>({key:i.toString(16).padStart(64,'0'),translation:'已核對。'}));let report;
- const next=learnVerifiedContextualTranslations(base,tokens,{onReport:r=>{report=r;}});assert.equal(next.length,5000);assert.equal(report.capacityHeld,1);
- assert.equal(await clearResolvedPendingVerifiedAssociation(storage,next,tokens[0]),true);assert.equal(await clearResolvedPendingVerifiedAssociation(storage,next,tokens[1]),false);assert.equal(pendingVerifiedAssociationCount(storage),1);
- assert.equal(await retainPendingVerifiedAssociation(storage,{}),false);assert.equal(await clearResolvedPendingVerifiedAssociation(storage,next,{}),false);assert.equal(pendingVerifiedAssociationCount(storage),1);assert.equal(clearPendingVerifiedAssociations(storage),true);assert.equal(pendingVerifiedAssociationCount(storage),0);
+ const next=learnVerifiedContextualTranslations(base,tokens,{onReport:r=>{report=r;}});assert.equal(next.length,5001);assert.equal(report.capacityHeld,0);
+ assert.equal(await clearResolvedPendingVerifiedAssociation(storage,next,tokens[0]),true);assert.equal(await clearResolvedPendingVerifiedAssociation(storage,next,tokens[1]),true);assert.equal(pendingVerifiedAssociationCount(storage),0);
+ assert.equal(await retainPendingVerifiedAssociation(storage,{}),false);assert.equal(await clearResolvedPendingVerifiedAssociation(storage,next,{}),false);assert.equal(pendingVerifiedAssociationCount(storage),0);assert.equal(clearPendingVerifiedAssociations(storage),true);assert.equal(pendingVerifiedAssociationCount(storage),0);
 });
 
 test('revision and sealed association callbacks cannot return valid stale terms then restore a learning receipt',async()=>{
