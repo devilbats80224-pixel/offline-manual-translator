@@ -1,6 +1,6 @@
 import {readCurrentRetainedOrdinaryGroups} from './retained-reading-alignment.mjs';
 import {readReviewedSingletonFinalPreview} from './native-reviewed-singleton-carrier.mjs';
-import {captureOrdinarySupplementVisualBody} from './ordinary-complete-supplement-source.mjs';
+import {captureOrdinarySupplementVisualBody,currentApprovedSeparateWholeVisualReading} from './ordinary-complete-supplement-source.mjs';
 import {ordinaryVisualBodyCoverage,inspectOrdinaryVisualPage} from './ordinary-visual-completion.mjs';
 import {createOrdinaryVisualBoundaryCheck} from './ordinary-visual-boundary.mjs';
 import {readOrdinaryArchiveBody} from './ordinary-archive-body.mjs';
@@ -593,6 +593,26 @@ function deliveredAdaptiveOwnersCover(expected,delivered,page){
  const needed=deliveredAdaptiveOwnerSignature(expected,page);
  return needed!==null&&(!needed.length||Array.isArray(delivered)&&needed.every(row=>delivered.includes(row)));
 }
+// An offered supplemental signature proves delivery intent, not that the
+// foreground (without the dedicated background visual lane) committed this
+// whole owner. Only the actual mounted source/target record or independently
+// approved complete separate owner placement can avoid the necessary one
+// background attempt. Existing genuine background attempts remain reusable.
+export function cachedForegroundSupplementalOwnersMounted({cover,page,nativeRegion,nativeSection,body}={}){
+ try{
+  if(cover==null)return true;
+  if(cover.page!==page||!currentDamagedPreviewCover(cover))return false;
+  const groups=cover.supplementalGroups??[];if(!Array.isArray(groups))return false;if(!groups.length)return true;
+  const rows=nativeRegion?.placements;if(!Array.isArray(rows))return false;
+  const same=(a,b)=>Array.isArray(a)&&Array.isArray(b)&&a.length===b.length&&a.every((x,i)=>x===b[i]);
+  const physical=b=>Array.isArray(b)&&b.length===4&&b.every(Number.isFinite)&&b[0]<b[2]&&b[1]<b[3];
+  return groups.every(g=>{
+   if(typeof g?.current!=='function'||!g.current()||!Array.isArray(g.ordinals)||!g.ordinals.length)return false;
+   const hits=rows.filter(r=>r.wholeNativeGroup===true&&r.rowId===g.ordinals[0]&&same(r.memberOrdinals,g.ordinals)&&r.source===g.source&&r.translation===g.target&&Array.isArray(r.boxes)&&r.boxes.length&&r.boxes.every(physical));
+   return hits.length===1||hits.length===0&&currentApprovedSeparateWholeVisualReading(g,{body,frameRows:rows,nativeSection});
+  })&&currentDamagedPreviewCover(cover);
+ }catch{return false;}
+}
 // Each exact cached render owns its finite authored phase history. A
 // subsequent same-page, same-generation caller receives that actual
 // history and future phases, not the stale comparison ticket's callback.
@@ -1123,7 +1143,7 @@ export async function captureBackgroundPdfVisualPage({job,page,allocate,figureRe
   if(!boundary.terminal())return null;
   const state=directFrames.get(job),cached=state?.cache.get(page);
   let frame=null,regionSeal=null,reused=false,captureCurrent=operating,finalCapture=null;const ordinaryOriginal={};
-  if(cached&&!cached.pending&&cached.generation.current()===true&&cached.draftRegionSeal?.current()===true&&cached.scope[0]===doc&&cached.scope[1]===body&&cached.scope[2]===figure&&cached.scope[3]===job.repairs&&cached.scope[4]===job.glossary&&cached.scope[5]===true&&cached.scope[11]===false&&cached.scope[13]===false&&cached.visualDraftOverlay===true&&deliveredAdaptiveOwnersCover(expectedCover,cached.deliveredAdaptiveSignature,page)){
+  if(cached&&!cached.pending&&cached.generation.current()===true&&cached.draftRegionSeal?.current()===true&&cached.scope[0]===doc&&cached.scope[1]===body&&cached.scope[2]===figure&&cached.scope[3]===job.repairs&&cached.scope[4]===job.glossary&&cached.scope[5]===true&&cached.scope[11]===false&&cached.scope[13]===false&&cached.visualDraftOverlay===true&&deliveredAdaptiveOwnersCover(expectedCover,cached.deliveredAdaptiveSignature,page)&&cachedForegroundSupplementalOwnersMounted({cover:expectedCover,page,nativeRegion:cached.draftRegionSeal.value,nativeSection:section,body})){
    const f=await cached.promise;
    if(f?.pdf?.direct===true&&f.pdf.blob===null&&operating()&&state.cache.get(page)===cached&&cached.generation.current()===true&&cached.draftRegionSeal.current()===true){frame=f;regionSeal=cached.draftRegionSeal;reused=true;signature=cached.deliveredAdaptiveSignature;captureCurrent=()=>operating()&&directFrames.get(job)===state&&state.cache.get(page)===cached&&cached.generation.current()===true&&regionSeal.current()===true;}
   }

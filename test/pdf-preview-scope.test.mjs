@@ -1047,3 +1047,29 @@ test('new current supplemental whole owner cannot reuse previous visual frame mi
  const next=await scope.captureBackgroundPdfVisualPage({...base,cover});assert.ok(next?.current());assert.equal(calls,2);assert.notEqual(next.pngSHA,old.pngSHA);assert.equal(scope.readBackgroundPdfVisualPage(job,1,{expectedCover:cover}),next);
  const changed={...cover,supplementalGroups:[{...cover.supplementalGroups[0],target:'其他譯文'}]};assert.equal(scope.readBackgroundPdfVisualPage(job,1,{expectedCover:changed}),null);live=false;assert.equal(scope.readBackgroundPdfVisualPage(job,1,{expectedCover:cover}),null);
 });
+
+test('a foreground cache offered the current whole group is not proof of actual mounted painting',async()=>{
+ const {cachedForegroundSupplementalOwnersMounted}=await import('../src/pdf-preview-scope.mjs');const source='New Procedure: whole source',target='新版流程：完整譯文。',group={ordinals:[20,21],source,target,current:()=>true},cover={page:1,supplementalGroups:[group],current:()=>true};
+ const row={rowId:20,memberOrdinals:[20,21],wholeNativeGroup:true,source,translation:target,boxes:[[10,10,200,40]]};
+ const missing={placements:[{...row,memberOrdinals:[20],wholeNativeGroup:false}]};
+ assert.equal(cachedForegroundSupplementalOwnersMounted({cover,page:1,nativeRegion:missing}),false);
+ assert.equal(cachedForegroundSupplementalOwnersMounted({cover,page:1,nativeRegion:{placements:[row]}}),true);
+ assert.equal(cachedForegroundSupplementalOwnersMounted({cover,page:1,nativeRegion:{placements:[row,row]}}),false);
+ assert.equal(cachedForegroundSupplementalOwnersMounted({cover,page:1,nativeRegion:{placements:[{...row,translation:'其他'}]}}),false);
+ assert.equal(cachedForegroundSupplementalOwnersMounted({cover:null,page:1,nativeRegion:missing}),true);
+});
+
+test('foreground cache offered but did not paint supplemental group uses one actual background attempt',async()=>{
+ const scope=await import('../src/pdf-preview-scope.mjs'),{createCanvas}=await import('@napi-rs/canvas');
+ const allocate=()=>Array.from({length:2},()=>{const c=createCanvas(24,16);c.toBlob=cb=>cb(new Blob([c.toBuffer('image/png')],{type:'image/png'}));return c;});
+ const units=['Safety: keep hands away','Report problems immediately.'].map(orig=>({orig,text:orig,tr:null})),section={p:1,view:{viewBox:[0,0,24,16],rotation:0},units},body={lines:units.map(u=>u.orig),result:units.map(u=>u.orig),unresolved:[true,true]};
+ const source=body.lines.join(' '),target='安全：雙手遠離。發生問題立即通報。',cover={page:1,rows:[],localMultilineRows:[],supplementalGroups:[{ordinals:[0,1],source,target,current:()=>true}],current:()=>true};
+ let foreground=0,background=0;function frame(canvases,paint){for(const c of canvases){const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,24,16);g.fillStyle='#000';g.fillRect(1,1,6,2);g.fillRect(1,9,6,2);}const placements=[];
+ if(paint){const g=canvases[1].getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,24,16);g.fillStyle='#000';g.fillRect(2,3,10,2);g.fillRect(2,11,9,2);placements.push({rowId:0,memberOrdinals:[0,1],wholeNativeGroup:true,source,translation:target,boxes:[[0,0,14,6],[0,8,14,14]]});}
+ return {direct:true,blob:null,nativeRegion:{width:24,height:16,rows:units.map((u,rowId)=>({rowId,source:u.orig,boxes:[[0,rowId*8,14,rowId*8+6]]})),placements,protectedPaint:[]}};}
+ const doc={fileDigest:'9'.repeat(64),sections:[section],async export(_im,_r,_p,canvases,control){foreground++;assert.equal(control.nativeOrdinaryAdaptiveCover,cover);return frame(canvases,false);},openVisualDraftPageWorker(){return {close:async()=>{},async exportPage(_p,_notes,_repairs,canvases,control){background++;assert.equal(control.nativeOrdinaryAdaptiveCover,cover);return frame(canvases,true);}};}};
+ const job={doc,sections:[body],imageSections:[],repairs:[],glossary:'g'},figureRevision=()=>['g'];
+ const cached=await scope.getPdfDirectPreview(job,1,allocate,{nativeScopedPreview:true,nativeOrdinaryVisualDraftOverlay:true,nativeOrdinaryAdaptiveCover:cover,figureRevision});assert.ok(cached?.generation.current());assert.equal(foreground,1);assert.equal(background,0);
+ const args={job,page:1,allocate,figureRevision,current:()=>true,cover},mounted=await scope.captureBackgroundPdfVisualPage(args);assert.ok(mounted?.current());assert.equal(background,1);assert.equal(mounted.reusedCurrentPreview,false);assert.deepEqual(mounted.rows[0].memberOrdinals,[0,1]);assert.equal(mounted.rows[0].translation,target);
+ assert.equal(await scope.captureBackgroundPdfVisualPage(args),mounted);assert.equal(background,1,'no duplicate background paint after actual group mounted');
+});
