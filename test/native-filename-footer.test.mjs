@@ -159,3 +159,13 @@ test('quoted printed filename is one protected span, never an exemption for the 
  assert.ok(protect(source,terms).seq.some(([,value])=>value===filename));assert.equal(printedLiteralPolicy(source).approved,false);
  assert.equal(printedNumericInvariant(source,target).exact,true);assert.equal(printedNumericInvariant(source,target.replace('Chamber','腔室')).exact,false);assert.equal(printedNumericInvariant(source,target+filename).exact,false);
 });
+
+test('optional recurring document owner must return no match before independent legacy footer remap',async()=>{
+ const app=await readFile(new URL('../src/native-filename-footer.mjs',import.meta.url),'utf8'),start=app.indexOf('const own='),end=app.indexOf('\nconst dense=',start),a=app.indexOf('function recurringNativeFooter('),b=app.indexOf('export function verifiedPublicFilenameFooterLiteral(',a);assert.ok(start>=0&&end>start&&a>=0&&b>a);
+ const run=new Function(app.slice(start,end)+'\n'+app.slice(a,b)+'\nreturn recurringNativeFooter;')(),source='Invented source.docx',lines=[source],units=[{orig:source,text:source}],view={},section={p:1,units,view},context={documentDigest:'a'.repeat(64),sourcePage:1,sourceOrdinal:0,nativeSectionRef:section,nativePageUnits:units,nativePageLines:lines,nativePageView:view};
+ // No document, and a document without sections, are not recurring-owner
+ // authority. They must not throw and prevent the independent legacy path.
+ assert.equal(run(source,context),false);
+ assert.equal(run(source,{...context,nativeDocumentRef:{fileDigest:context.documentDigest}}),false);
+ assert.equal(verifiedPublicFilenameFooterLiteral(source,context),false,'unproved synthetic source still cannot admit');
+});

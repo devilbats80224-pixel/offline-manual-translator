@@ -87,8 +87,13 @@ function exactFooterGraph(source,context){
 function recurringNativeFooter(source,context){
  if(typeof source!=='string'||!/^.+\.(?:docx?|pdf|pptx?|xlsx?)$/iu.test(source))return false;
  const edition=own(context,'documentDigest'),page=own(context,'sourcePage'),index=own(context,'sourceOrdinal'),doc=own(context,'nativeDocumentRef'),section=own(context,'nativeSectionRef'),units=own(context,'nativePageUnits'),lines=own(context,'nativePageLines'),view=own(context,'nativePageView');
+ // An optional recurring-owner context may be absent while the genuine
+ // parser-owned legacy regrouping remains available. Do not throw before
+ // that independent exact source proof gets its own admission check.
+ if(!doc||!section||!units||!lines||!view)return false;
+ const sections=own(doc,'sections');if(!sections)return false;
  if(typeof edition!=='string'||!Number.isSafeInteger(page)||page<1||!Number.isSafeInteger(index)||index<0||own(doc,'fileDigest')!==edition||
-  own(own(doc,'sections'),String(page-1))!==section||own(section,'p')!==page||own(section,'units')!==units||own(section,'view')!==view||
+  own(sections,String(page-1))!==section||own(section,'p')!==page||own(section,'units')!==units||own(section,'view')!==view||
   !dense(units,units?.length)||!dense(lines,units.length)||lines[index]!==source||lines.filter(s=>s===source).length!==1)return false;
  const sourceSHA=sha(source),candidates=[...byPage.values()].filter(r=>!r.retainedExactSourceOwner&&r.edition===edition&&r.page!==page&&r.sourceSHA===sourceSHA&&!Object.hasOwn(r,'trailingPrintedPage'));
  if(!candidates.length)return false;

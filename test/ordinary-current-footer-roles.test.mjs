@@ -15,6 +15,7 @@ test('exact real Fo31/Fo32/Fo34 regrouped page-two footers preserve unchanged cu
    assert.ok(old?.current());assert.ok(section.units.length<pin.count);assert.equal(old.legacy.units.length,pin.count);
    const [i]=old.map([pin.index]),source=section.units[i].orig,ctx={documentDigest:edition,sourcePage:2,sourceOrdinal:i,nativePageLines:section.units.map(u=>u.orig),nativePageUnits:section.units,nativePageRotation:section.view.rotation,nativePageView:section.view,nativeSectionRef:section};
    assert.ok(verifiedPublicFilenameFooterLiteral(source,ctx),id+' current footer');
+   assert.ok(verifiedPublicFilenameFooterLiteral(source,{...ctx,nativeDocumentRef:{fileDigest:edition}}),id+' private regrouping remains independent of absent optional recurrence sections');
    assert.equal(printedLiteralPolicy(source,ctx).role,'verified-public-filename-footer');
    const clone=JSON.parse(JSON.stringify(section));assert.equal(verifiedPublicFilenameFooterLiteral(source,{...ctx,nativeSectionRef:clone,nativePageUnits:clone.units,nativePageView:clone.view}),false);
    assert.equal(verifiedPublicFilenameFooterLiteral(source,{...ctx,documentDigest:'0'.repeat(64)}),false);
