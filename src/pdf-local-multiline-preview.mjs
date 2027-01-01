@@ -1,3 +1,4 @@
+import {ordinaryAuthoredUnderlineCandidate,bindOrdinaryAuthoredUnderline,bindOrdinaryAuthoredUnderlineDisplay,ordinaryUnderlineTargetStyles} from './ordinary-authored-inline-underline.mjs';
 import {readOrdinarySourceSceneGeometry} from './ordinary-source-scene-geometry.mjs';
 import {acquireAdaptivePreviewSourcePage,readAdaptivePreviewSessionSource,currentOrdinaryVisualOperatorScene} from './adaptive-preview-source-session.mjs';
 // Local native multiline preview. Exact original SHOW paint only; the
@@ -399,7 +400,7 @@ export async function prepareNativeLocalMultilinePreview({unit,committedTarget=u
   // Vector paths are not removed: their actual independently rendered
   // backing is preserved exactly, including genuine underline pixels.
   const foreign=[...(native??[]).filter(q=>q.kind!=='vector').map(q=>q.scope),...raster,...(trailingUrl?[trailingUrl.url.bounds]:[])];
-  const vectors=(native??[]).filter(q=>q.kind==='vector').map(q=>q.scope);
+  let vectors=(native??[]).filter(q=>q.kind==='vector').map(q=>q.scope);
   if(!native||!links?.current()||!links.disjoint([area])||!current())return hold("foreign-geometry");
   const overlappingBacking=foreign.some(q=>scopes.some(s=>overlap(q,s)));
   // The independently current ordinary source scene already owns every
@@ -419,13 +420,18 @@ export async function prepareNativeLocalMultilinePreview({unit,committedTarget=u
   const exactMixed=numbered||(ordinaryRoleProof&&(marks.length===0||markedFigure)&&readOrdinaryExactSkuInkSpans({source:orig,target:translated,roleProof:ordinaryRoleProof}));
   const flexible=!exactMixed&&!trailingUrl&&ordinaryScene&&membership?.current()&&ordinaryRoleProof&&readOrdinaryFlexibleAuthoredSpans({source:orig,target:translated,roleProof:ordinaryRoleProof});
   const mixed=exactMixed||flexible;
+  const inlineHint=ordinaryScene&&membership?.current()&&ordinaryAuthoredUnderlineCandidate({edition,page:page.pageNumber,source:orig,target:translated,boxes,marks:pdfVectorMarks(list,OPS)});
+  const inline=inlineHint&&ordinaryRoleProof?.current()?bindOrdinaryAuthoredUnderline({edition,page:page.pageNumber,source:orig,target:translated,list,OPS,trace:trace.out,selected:ids,roles:ordinaryRoleProof.roles,annotations}):null;
+  if(inlineHint&&(!inline?.length||inline.some(m=>!native.some(q=>q.kind==='vector'&&q.index===m.index))))return hold('inline-authored-source');
+  if(inline?.length)vectors=native.filter(q=>q.kind==='vector'&&!inline.some(m=>m.index===q.index)).map(q=>q.scope);
+
   // The terminal source-only predicate admits mixed/URL roles exclusively.
   // Do not invoke the strict PDF/font parser when that predicate is impossible.
-  if(sourceRoleOnly&&!mixed&&!trailingUrl)return hold("source-role-unadmitted");
-  const authored=mixed||trailingUrl?ordinaryRoleProof:await proveAdaptiveAuthoredShowFonts({source,sourceSha:edition,pageNumber:page.pageNumber,page,list,OPS,indices:ids,adaptiveDecorationResources:raster.length>0,sourceSession:retainedSource?sourceSession:null,current});
+  if(sourceRoleOnly&&!mixed&&!trailingUrl&&!inline?.length)return hold("source-role-unadmitted");
+  const authored=mixed||trailingUrl||inline?.length?ordinaryRoleProof:await proveAdaptiveAuthoredShowFonts({source,sourceSha:edition,pageNumber:page.pageNumber,page,list,OPS,indices:ids,adaptiveDecorationResources:raster.length>0,sourceSession:retainedSource?sourceSession:null,current});
   const role=mixed?mixed.baseStyle:authored?.roles?.[0];
   if(!role||!authored||authored.roles.length!==ids.length||authored.roles.some((r,i)=>r.index!==ids[i]||!mixed&&(r.ink!==role.ink||r.bold!==role.bold||r.italic!==role.italic))||!mixed&&!['#000000','#ff0000','#0000ff'].includes(role.ink)||!current())return hold('authored-roles');
-  if(mixed||trailingUrl){current=()=>roleCurrent()&&(mixed?mixed.current():ordinaryRoleProof.current());if(mixed)note(flexible?'flexible-authored-current':numbered?'numbered-procedure-role-current':'mixed-sku-current');if(!current())return hold('source-current');}
+  if(mixed||trailingUrl||inline?.length){current=()=>roleCurrent()&&(mixed?mixed.current():ordinaryRoleProof.current());if(mixed)note(flexible?'flexible-authored-current':numbered?'numbered-procedure-role-current':'mixed-sku-current');if(!current())return hold('source-current');}
   const rgb=role.ink.slice(1).match(/../g).map(v=>parseInt(v,16));
   for(const [i,g] of groups.entries()){
    const rawAliases=new Set(rawLines[i].map(n=>items[n].fontName)),showAliases=new Set(g.map(n=>authored.roles.find(r=>r.index===n)?.renderedFont));
@@ -434,7 +440,7 @@ export async function prepareNativeLocalMultilinePreview({unit,committedTarget=u
   // Before a competing ordinary carrier can shorten this same owner, allow
   // the exact source/target and authored mixed role to be checked without
   // creating a canvas, rendering, or granting any placement authority.
-  if(sourceRoleOnly)return ordinaryScene&&membership?.current()&&(mixed?.current?.()||trailingUrl&&ordinaryRoleProof?.current())&&current()?Object.freeze({current,sourceOnly:true,paintAuthority:false,saveAuthority:false}):null;
+  if(sourceRoleOnly)return ordinaryScene&&membership?.current()&&(mixed?.current?.()||(trailingUrl||inline?.length)&&ordinaryRoleProof?.current())&&current()?Object.freeze({current,sourceOnly:true,paintAuthority:false,saveAuthority:false,inlineAuthored:!!inline?.length}):null;
   const naturalOrdinary=!!(ordinaryScene&&membership?.current()&&!trailingUrl);
   if(naturalOrdinary){
    const extended=ordinaryLocalVacantArea({area,sourceScopes:scopes,viewport,before,host:target,foreign:[...foreign,...(links.scopes??[])],nominalSize:Math.min(...boxes.map(b=>b.h)),allowAuthoredColorVacancy:true});
@@ -450,10 +456,10 @@ export async function prepareNativeLocalMultilinePreview({unit,committedTarget=u
   const read=ctx=>ctx.getImageData(L,T,w,h),originalCtx=before.getContext('2d'),snapshot=read(originalCtx),attrs=originalCtx.getContextAttributes?.(),hashes=ordinaryScene?ordinarySelectedShowHashes(ordinaryScene,{page,list,OPS,groups}):reviewedSingletonSelectedRawSHAs(list,OPS,groups);
   if(!hashes)return null;
   const plane=async omit=>{
-   const c=make(),g=c.getContext('2d',{alpha:attrs?.alpha??true,colorSpace:attrs?.colorSpace??'srgb',willReadFrequently:true});let binding=null,alpha=null,valid=true;
-   const filter=(i,actual)=>{if(!valid)return false;if(!binding){binding=(ordinaryScene?bindOrdinaryPreviewDisplayShows:bindRecoveredNativeDisplayShows)({sourceList:list,displayList:actual,ops:OPS,groups,hashes});alpha=binding&&(binding.groups.length===1?bindAdaptiveAlphaPaintFilter(binding.groups[0],binding.count,OPS.showText,g):bindAdaptiveGroupedAlphaPaintFilter(binding.groups,binding.count,OPS.showText,g));}if(!binding?.sameList(actual)||!alpha){valid=false;return false;}return alpha.filter(i,actual);};
+   const c=make(),g=c.getContext('2d',{alpha:attrs?.alpha??true,colorSpace:attrs?.colorSpace??'srgb',willReadFrequently:true});let binding=null,alpha=null,valid=true,inlinePaths=null,seenInline=new Set();
+   const filter=(i,actual)=>{if(!valid)return false;if(!binding){binding=(ordinaryScene?bindOrdinaryPreviewDisplayShows:bindRecoveredNativeDisplayShows)({sourceList:list,displayList:actual,ops:OPS,groups,hashes});alpha=binding&&(binding.groups.length===1?bindAdaptiveAlphaPaintFilter(binding.groups[0],binding.count,OPS.showText,g):bindAdaptiveGroupedAlphaPaintFilter(binding.groups,binding.count,OPS.showText,g));if(inline?.length)inlinePaths=binding&&bindOrdinaryAuthoredUnderlineDisplay(inline,groups,binding,actual,OPS);}if(!binding?.sameList(actual)||!alpha||inline?.length&&!inlinePaths){valid=false;return false;}const pass=alpha.filter(i,actual);if(inlinePaths?.has(i)){seenInline.add(i);return false;}return pass;};
    try{await page.render({canvas:c,viewport,transform:[1,0,0,1,-L,-T],background:'white',...(omit?{operationsFilter:filter}:{})}).promise;}finally{alpha?.restore();}
-   if(!current()||omit&&(!valid||!binding?.current()||!alpha?.complete()))return null;return g.getImageData(0,0,w,h).data;
+   if(!current()||omit&&(!valid||!binding?.current()||!alpha?.complete()||inline?.length&&seenInline.size!==inlinePaths?.size))return null;return g.getImageData(0,0,w,h).data;
   };
   const supports=scopes.map(q=>{const [x,y]=viewport.convertToViewportPoint(q[0],q[3]),[X,Y]=viewport.convertToViewportPoint(q[2],q[1]);return [Math.max(1,Math.floor(x)-L-1),Math.max(1,Math.floor(y)-T-1),Math.min(w-1,Math.ceil(X)-L+1),Math.min(h-1,Math.ceil(Y)-T+1)];});
   // If one-pixel quantization halos touch between adjacent lines, split only
@@ -472,7 +478,7 @@ export async function prepareNativeLocalMultilinePreview({unit,committedTarget=u
    urlBefore=readUrl(originalCtx);if(!eq(urlBefore,readUrl(target)))return hold('mounted-source');
   }
   const host=read(target);let old,clean,merged;
-  const sharedClean=!trailingUrl&&ordinaryScene&&ordinarySharedCleanCrop(ordinaryCleanToken,{scene:ordinaryScene,page,list,viewport,L,T,R,B});
+  const sharedClean=!inline?.length&&!trailingUrl&&ordinaryScene&&ordinarySharedCleanCrop(ordinaryCleanToken,{scene:ordinaryScene,page,list,viewport,L,T,R,B});
   if(!mixedInk&&sharedClean&&current()){
    // The strict merge rejects any delta outside the selected source supports
    // (including a neighbouring glyph). Shared clean never uses the weaker
@@ -528,6 +534,13 @@ export async function prepareNativeLocalMultilinePreview({unit,committedTarget=u
    merged=mergeExactNativeMultilineBacking({mounted:snapshot.data,localOriginal:old,clean,host:host.data,width:w,height:h,supports,palette:[role.ink]});
    if(merged)note('selected-source-backing-current');
   }
+  if(inline?.length){
+   if(!merged||!old||!clean)return hold('inline-authored-clean');
+   for(const m of inline){const q=pixelRegions([m.sourceBox])[0];if(!q||q[0]<0||q[1]<0||q[2]>w||q[3]>h)return hold('inline-authored-scope');let changed=0;
+    for(let y=q[1];y<q[3];y++)for(let x=q[0];x<q[2];x++){const k=(y*w+x)*4;if(blocked(x,y)||!eq(old.subarray(k,k+4),snapshot.data.subarray(k,k+4))||!white(clean,k))return hold('inline-authored-protected');if(!eq(old.subarray(k,k+4),clean.subarray(k,k+4))){if(!eq(merged.pixels.subarray(k,k+4),clean.subarray(k,k+4)))return hold('inline-authored-uncleared');changed++;}}
+    if(!changed)return hold('inline-authored-empty');
+   }
+  }
   if(!merged||merged.changed<30)return hold('mounted-source');
   note(eq(old,snapshot.data)?'source-exact':'mounted-source-current');
   let size=0,lines=null,glyphs=null,mixedTarget=null;
@@ -535,7 +548,7 @@ export async function prepareNativeLocalMultilinePreview({unit,committedTarget=u
    // Native text/links remain hard obstacles. A genuine selected authored
    // label may overlay its own original photograph, not any neighboring art.
    const targetBlocked=(x,y)=>foreignTextPixels.some(q=>contains(q,x,y))||blocked(x,y)&&!supports.some(q=>contains(q,x,y));
-   const natural=reflowOrdinaryLocalTarget({target:translated,supports,width:w,height:h,sourceOriginal:snapshot.data,clean,clearedHost:merged.pixels,baseStyle:mixed?.baseStyle??{ink:role.ink,bold:role.bold,italic:role.italic},styles:mixed?.spans??[],nominalSize:Math.min(...boxes.map(b=>b.h))*viewport.scale,blocked:targetBlocked,selectedAuthoredBacking:true,allowAuthoredColorVacancy:true,current,createCanvas:(W,H)=>{if(W!==w||H!==h)throw Error('target canvas');return make();},fontFamily:'"PingFang TC","Microsoft JhengHei","Noto Sans CJK TC",sans-serif'});
+   const natural=reflowOrdinaryLocalTarget({target:translated,supports,width:w,height:h,sourceOriginal:snapshot.data,clean,clearedHost:merged.pixels,baseStyle:mixed?.baseStyle??{ink:role.ink,bold:role.bold,italic:role.italic},styles:inline?.length?ordinaryUnderlineTargetStyles(mixed?.baseStyle??{ink:role.ink,bold:role.bold,italic:role.italic},mixed?.spans??[],inline,translated):mixed?.spans??[],nominalSize:Math.min(...boxes.map(b=>b.h))*viewport.scale,blocked:targetBlocked,selectedAuthoredBacking:true,allowAuthoredColorVacancy:true,current,createCanvas:(W,H)=>{if(W!==w||H!==h)throw Error('target canvas');return make();},fontFamily:'"PingFang TC","Microsoft JhengHei","Noto Sans CJK TC",sans-serif'});
    if(!natural)return hold('target-fit');
    mixedTarget=natural;lines=natural.lines;glyphs=true;note('natural-target-current');
   }else{
@@ -757,6 +770,7 @@ export async function prepareOrdinaryWhiteParagraphPreview({readings,doc,section
   if(!active()||!printedNumericInvariant(readings.map(r=>r.source).join(' '),readings.map(r=>r.target).join(' ')).exact)return hold('reading');
   const shared=await acquireAdaptivePreviewSourcePage(sourceSession,{source,page:section.p,edition,doc});if(!shared?.current()||shared.page!==page||shared.list!==list)return hold('source-page');
   const raw=shared.raw,ordinaryScene=ordinarySingleDraw===true?currentOrdinaryVisualOperatorScene(shared,{page,list}):null,trace=ordinaryScene?captureOrdinaryVisualLogicalSourceTranscript(page,list,OPS,ordinaryScene):captureBoundedNativeLogicalOmissionTranscript(page,list,OPS),links=capturePassivePreviewLinkScopes(shared.annotations,viewport.viewBox);if(!trace||trace.modes.length||!links?.current()||!active())return hold('source-trace');
+  if(ordinaryScene&&readings.some(r=>ordinaryAuthoredUnderlineCandidate({edition,page:section.p,source:r.source,target:r.target,boxes:r.unit.boxes,marks:pdfVectorMarks(list,OPS)})))return hold('authored-inline-local-owner');
   const typed=readings.length===1&&(ordinaryNumericFigureSource(readings[0].source)||typedFigureSource(readings[0].source)&&readAcceptedPageAssociation({edition,page:section.p,kind:'body',source:readings[0].source})?.translation===readings[0].target);
   const selected=[],ids=[],lines=[],members=[];
   for(const reading of readings){
