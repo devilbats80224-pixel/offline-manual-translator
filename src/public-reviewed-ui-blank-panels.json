@@ -1,0 +1,385 @@
+{
+  "schema": "reviewed-unused-ui-dialog-panel-source-v1",
+  "sourceOnly": true,
+  "paintAuthority": false,
+  "saveAuthority": false,
+  "panels": [
+    {
+      "edition": "4f74d88ed8030adbb936d67c044069529dcc050c03f96acb92bef320d00b4e5f",
+      "page": 1,
+      "operatorIndex": 106,
+      "ownerRGBA": "1b81f780ef155e7a0c0860b2069f42332827248335680a14c9f4e0f5f914ef58",
+      "ownerAnchor": [
+        141.4999847,
+        259.8923547,
+        470.4999706,
+        631.3671265
+      ],
+      "ownerWidth": 732,
+      "ownerHeight": 826,
+      "role": "reviewed-unused-dialog-pane",
+      "assetBox": [
+        24,
+        69,
+        250,
+        581
+      ],
+      "observedSourceDisplayRGBA": [
+        243,
+        248,
+        242,
+        255
+      ],
+      "sourceBeforePNG": "cfb7d0c7b0c9fbaa2a17a5f6a9ffbaaa1a6447fec34f918bd84d1f78eb10e028",
+      "readings": [
+        {
+          "ordinal": 11,
+          "sourceSHA": "9cbb9990a2da3641673247f9131f953ceebeaa40acdbd8584bf50cf9b1378aee",
+          "targetSHA": "94eee9ab60926f329e85dc69ba54646e815beacdd9741f988f89239f03d8a6d0"
+        }
+      ]
+    },
+    {
+      "edition": "4f74d88ed8030adbb936d67c044069529dcc050c03f96acb92bef320d00b4e5f",
+      "page": 6,
+      "operatorIndex": 192,
+      "ownerRGBA": "c4866951b63db5d4093bf0fc1ac38929532250ed018e203205dd429b973b50ba",
+      "ownerAnchor": [
+        90.0000153,
+        386.7627734,
+        521.9727372,
+        704.2627564
+      ],
+      "ownerWidth": 1124,
+      "ownerHeight": 826,
+      "role": "reviewed-unused-dialog-pane",
+      "assetBox": [
+        25,
+        588,
+        710,
+        815
+      ],
+      "observedSourceDisplayRGBA": [
+        245,
+        247,
+        244,
+        255
+      ],
+      "sourceBeforePNG": "474d407585cf0d8e9ab0246c2fc8b362d8cb730376aed3a0d2ee1d3614eed5e6",
+      "readings": [
+        {
+          "ordinal": 24,
+          "sourceSHA": "9c924478fb6eb179ba4842e65b6f55e2f7586ef057ed32b268cfc29fb6cde6b1",
+          "targetSHA": "80aebb12aecb7f8c57f75f6667b991316abbf2a0930fa44d793543f02bf0fdbe"
+        },
+        {
+          "ordinal": 25,
+          "sourceSHA": "b8159ce9d7fb0839046f79c831f2c00ed42ae2111fb0addb6e8d7459fd15c35a",
+          "targetSHA": "a55c9cb2191166a9322b2c9d8bfd3d1a0c68ac5abd928dc1f1723927780be0bc"
+        },
+        {
+          "ordinal": 27,
+          "sourceSHA": "3c757ae9dda952a7bd0ba976b528c2608040457a5ae4fd8d79fc090ea456736b",
+          "targetSHA": "58cc643c3c0d4d5669a6acf718175555e70480993b6d5cca21afb9af1133940e"
+        },
+        {
+          "ordinal": 32,
+          "sourceSHA": "578004458a88cbe3f4e30add743f0d4d443d408ec879de02da48b029ca92e5f9",
+          "targetSHA": "c775b9a887f66f27018f21984228015aa281331eb327ed9649a7c135ac5b299d"
+        },
+        {
+          "ordinal": 38,
+          "sourceSHA": "bac621d9719612f8b1132488dede10b4a38bf73d56279c5e49cca09623d90cc7",
+          "targetSHA": "06bfd423fc3a2f820b34343e4eab9e0105cb1ba78d2dc65b8c465ab16a4e9102"
+        }
+      ]
+    },
+    {
+      "edition": "4f74d88ed8030adbb936d67c044069529dcc050c03f96acb92bef320d00b4e5f",
+      "page": 8,
+      "operatorIndex": 184,
+      "ownerRGBA": "da046996ee98074b35262e99a70fb25bb7cbcd7028f2b06a7e5434ee34441419",
+      "ownerAnchor": [
+        89.9999924,
+        363.5045065,
+        521.9999581,
+        673.1044922
+      ],
+      "ownerWidth": 1152,
+      "ownerHeight": 826,
+      "role": "reviewed-unused-dialog-pane",
+      "assetBox": [
+        25,
+        422,
+        719,
+        472
+      ],
+      "observedSourceDisplayRGBA": [
+        245,
+        247,
+        244,
+        255
+      ],
+      "sourceBeforePNG": "4e21a949b45008747a715d1cad0a98d09d9b6cdf88e13b8f73938fd79e7221b1",
+      "readings": [
+        {
+          "ordinal": 14,
+          "sourceSHA": "b657a13be49fddf994cedeb2c5368a05f908e5f6f01803d8f2e65266bf43fd12",
+          "targetSHA": "7596d34d1038d988f8dc0648c5c265d0d3d82b3eb801a281f6d30b31337361e7"
+        },
+        {
+          "ordinal": 15,
+          "sourceSHA": "f8e8d1753db092d8d48fad580393fbf5eb3825aa5ff59812e6937240aa5623ae",
+          "targetSHA": "fd53b03c6b7ceecddfbbde1915885e6cac7f1351dcd513ade8e9bd6a792a82fd"
+        },
+        {
+          "ordinal": 17,
+          "sourceSHA": "ed60603857f311460c39c096a34606dc4a174c21a0af2330b9dc334cc5384121",
+          "targetSHA": "9f04af7d13d201eaef88bed59f9779db09d2a9c109d72f8b53d51b28c83519c6"
+        },
+        {
+          "ordinal": 18,
+          "sourceSHA": "70e0b3dd5fc8fbc722b3a031dd104bb0f7ec8916710781f4202f10b30333a575",
+          "targetSHA": "f9efaf304c1c3f5eb8a7725a62a0bea62a1b9c2cb3b46cb1619489c36497fd33"
+        },
+        {
+          "ordinal": 19,
+          "sourceSHA": "656d3bea772f8bd1489aca7f301209b51ee9d3e76c7af09d5b965611da5c9473",
+          "targetSHA": "475bbfe281b3e82ad7dde44faf39a4264e6e4945f60668e3418613558a379e87"
+        },
+        {
+          "ordinal": 21,
+          "sourceSHA": "185e948e6b11a6669e79c52df5f24dd9409525796249de1656b6cb325d28bd0a",
+          "targetSHA": "39a3eb40375993be0cf3600b0482861df19a7eea239aa55c20674479511333b3"
+        }
+      ]
+    },
+    {
+      "edition": "4f74d88ed8030adbb936d67c044069529dcc050c03f96acb92bef320d00b4e5f",
+      "page": 8,
+      "operatorIndex": 184,
+      "ownerRGBA": "da046996ee98074b35262e99a70fb25bb7cbcd7028f2b06a7e5434ee34441419",
+      "ownerAnchor": [
+        89.9999924,
+        363.5045065,
+        521.9999581,
+        673.1044922
+      ],
+      "ownerWidth": 1152,
+      "ownerHeight": 826,
+      "role": "reviewed-unused-dialog-pane",
+      "assetBox": [
+        755,
+        493,
+        1123,
+        790
+      ],
+      "observedSourceDisplayRGBA": [
+        255,
+        255,
+        255,
+        255
+      ],
+      "sourceBeforePNG": "4e21a949b45008747a715d1cad0a98d09d9b6cdf88e13b8f73938fd79e7221b1",
+      "readings": [
+        {
+          "ordinal": 14,
+          "sourceSHA": "b657a13be49fddf994cedeb2c5368a05f908e5f6f01803d8f2e65266bf43fd12",
+          "targetSHA": "7596d34d1038d988f8dc0648c5c265d0d3d82b3eb801a281f6d30b31337361e7"
+        },
+        {
+          "ordinal": 15,
+          "sourceSHA": "f8e8d1753db092d8d48fad580393fbf5eb3825aa5ff59812e6937240aa5623ae",
+          "targetSHA": "fd53b03c6b7ceecddfbbde1915885e6cac7f1351dcd513ade8e9bd6a792a82fd"
+        },
+        {
+          "ordinal": 17,
+          "sourceSHA": "ed60603857f311460c39c096a34606dc4a174c21a0af2330b9dc334cc5384121",
+          "targetSHA": "9f04af7d13d201eaef88bed59f9779db09d2a9c109d72f8b53d51b28c83519c6"
+        },
+        {
+          "ordinal": 18,
+          "sourceSHA": "70e0b3dd5fc8fbc722b3a031dd104bb0f7ec8916710781f4202f10b30333a575",
+          "targetSHA": "f9efaf304c1c3f5eb8a7725a62a0bea62a1b9c2cb3b46cb1619489c36497fd33"
+        },
+        {
+          "ordinal": 19,
+          "sourceSHA": "656d3bea772f8bd1489aca7f301209b51ee9d3e76c7af09d5b965611da5c9473",
+          "targetSHA": "475bbfe281b3e82ad7dde44faf39a4264e6e4945f60668e3418613558a379e87"
+        },
+        {
+          "ordinal": 21,
+          "sourceSHA": "185e948e6b11a6669e79c52df5f24dd9409525796249de1656b6cb325d28bd0a",
+          "targetSHA": "39a3eb40375993be0cf3600b0482861df19a7eea239aa55c20674479511333b3"
+        },
+        {
+          "ordinal": 25,
+          "sourceSHA": "79cf6a3fa31cc5bf846b203077a1a88c0ef9fcdea5529c4419ecf61f65066025",
+          "targetSHA": "508e125a90725c33d735052cfb2d614bce59b369156e034e645ac6faf8632a86"
+        },
+        {
+          "ordinal": 26,
+          "sourceSHA": "d66f9bb81494a883e58e65c83f074b9f89cd2041c3769c823659b29f82a2d8d1",
+          "targetSHA": "ef13fe83309972bdbee48e394cbd1483758fe104012efbe992784c096dd35e7c"
+        }
+      ]
+    },
+    {
+      "edition": "4f74d88ed8030adbb936d67c044069529dcc050c03f96acb92bef320d00b4e5f",
+      "page": 8,
+      "operatorIndex": 184,
+      "ownerRGBA": "da046996ee98074b35262e99a70fb25bb7cbcd7028f2b06a7e5434ee34441419",
+      "ownerAnchor": [
+        89.9999924,
+        363.5045065,
+        521.9999581,
+        673.1044922
+      ],
+      "ownerWidth": 1152,
+      "ownerHeight": 826,
+      "role": "reviewed-unused-dialog-pane",
+      "assetBox": [
+        25,
+        695,
+        719,
+        755
+      ],
+      "observedSourceDisplayRGBA": [
+        245,
+        247,
+        244,
+        255
+      ],
+      "sourceBeforePNG": "4e21a949b45008747a715d1cad0a98d09d9b6cdf88e13b8f73938fd79e7221b1",
+      "readings": [
+        {
+          "ordinal": 30,
+          "sourceSHA": "1424cd1ed8e7505a91eaf68ea29b0a857f4984d261050a873679818dcb41a299",
+          "targetSHA": "bd418874469cd19ab6d4d2271f5516d4505cbd88652c29dd8976e70d4e3d715c"
+        },
+        {
+          "ordinal": 31,
+          "sourceSHA": "c4715367538abc7fa0c2cbadafdd2e4cc11a793bbe3ec1d73b63ed7a698938b2",
+          "targetSHA": "15e2843111241c1452ed1aaf8619f8e28c75f5830f8e08c8881d88ce425228b4"
+        },
+        {
+          "ordinal": 33,
+          "sourceSHA": "c7af8c047bfd2ff50f3cd0c6aed160e8da0993faed475edd61f2e3bb60a3ca11",
+          "targetSHA": "293a928e37207ff92f46c86c24ba6cd799fba5a579307c263f3f392f349dd998"
+        }
+      ]
+    },
+    {
+      "edition": "4f74d88ed8030adbb936d67c044069529dcc050c03f96acb92bef320d00b4e5f",
+      "page": 10,
+      "operatorIndex": 229,
+      "ownerRGBA": "1778486403dc26544444f43d5b95a8bf98eaa07216497f8be9c15b2358b7bf86",
+      "ownerAnchor": [
+        90,
+        342.6545055,
+        521.9607582,
+        673.1044922000001
+      ],
+      "ownerWidth": 1152,
+      "ownerHeight": 881,
+      "role": "reviewed-unused-dialog-pane",
+      "assetBox": [
+        16,
+        554,
+        719,
+        808
+      ],
+      "observedSourceDisplayRGBA": [
+        245,
+        247,
+        244,
+        255
+      ],
+      "sourceBeforePNG": "ba51036bc6ec79d8417df8aae57950c5b5db91064be938d93497b27a5162d192",
+      "readings": [
+        {
+          "ordinal": 19,
+          "sourceSHA": "79c11b25f28031cd9fd06fab9ae7201d3d0f01f92bdfb8946ea6a091159d7c23",
+          "targetSHA": "3a8a7baa081a06406722b3eb12f64b84eb959d55d5ce920f6312365dd6c135d0"
+        },
+        {
+          "ordinal": 23,
+          "sourceSHA": "578004458a88cbe3f4e30add743f0d4d443d408ec879de02da48b029ca92e5f9",
+          "targetSHA": "c775b9a887f66f27018f21984228015aa281331eb327ed9649a7c135ac5b299d"
+        },
+        {
+          "ordinal": 29,
+          "sourceSHA": "53e8110b30e9e2d3014099d7b99317badef67cbb2304de5bf260c655b2e6a808",
+          "targetSHA": "19f43e6a05c00f5fdf2cdae24ee10df82a3ca57d626e964534163b7edb51bc64"
+        }
+      ]
+    },
+    {
+      "edition": "74d40a3588a7d5680a89357920155c187bb904dede174113593b8ba2abbe0a7c",
+      "page": 3,
+      "operatorIndex": 563,
+      "ownerRGBA": "135beafa792752e3a4b6499f949dfb66fcc2cf0eb0a43d27ec2f94ccc6b21f67",
+      "ownerAnchor": [
+        167.25,
+        292.4212267,
+        480.7499751,
+        582.6712035999999
+      ],
+      "ownerWidth": 418,
+      "ownerHeight": 387,
+      "role": "reviewed-unused-dialog-pane",
+      "assetBox": [
+        90,
+        337,
+        411,
+        382
+      ],
+      "observedSourceDisplayRGBA": [
+        240,
+        240,
+        240,
+        255
+      ],
+      "sourceBeforePNG": "200f71c21c4dc57a395493d94a42f8509a9a8fd4a2fec231b1e2ab54035e6e61",
+      "readings": [
+        {
+          "ordinal": 5,
+          "sourceSHA": "afea4482ef3e143fad973cfae1ea5f8f3d5d24c8ff1805c44ccf413d8c26345e",
+          "targetSHA": "451ce59cd177b6b6cc48f7c3e2d8017b573c56a185f3963052e68cb18503bfaf"
+        },
+        {
+          "ordinal": 12,
+          "sourceSHA": "d5b3c9bb3a532007545221baeedf2ff0484a0aba04bca399639c95db717e7c2a",
+          "targetSHA": "08b38f46751aaf782f6411792159075c3bd28604822358789c066bc1a3a3b5b1"
+        },
+        {
+          "ordinal": 34,
+          "sourceSHA": "902be5538f049d08c7ff7e4c50a5a483c4fad9a34c39f89c1dd64d890eca0d13",
+          "targetSHA": "cb232c600afbe35c230ff24ab59eabaca16f5af02d79735fbec673114ef7415c"
+        }
+      ]
+    }
+  ],
+  "tinyFragments": [
+    {
+      "edition": "4f74d88ed8030adbb936d67c044069529dcc050c03f96acb92bef320d00b4e5f",
+      "page": 1,
+      "operatorIndex": 106,
+      "ownerRGBA": "1b81f780ef155e7a0c0860b2069f42332827248335680a14c9f4e0f5f914ef58",
+      "ordinal": 11,
+      "fragmentIndex": 0,
+      "fragmentSourceSHA": "fa7a996113955d974ce7b5708fe2e0601f1a58f2e52b0d722056d4303e282d5a",
+      "fragmentTargetSHA": "8ee88e940b95c93161e7e73bb2dc175b9de17fadd27a4db908adae002f340965",
+      "fragmentSourceBox": [
+        278.13385862568305,
+        491.501927916707,
+        350.9453309150273,
+        498.2478378162228
+      ],
+      "wholeSourceSHA": "9cbb9990a2da3641673247f9131f953ceebeaa40acdbd8584bf50cf9b1378aee",
+      "wholeTargetSHA": "94eee9ab60926f329e85dc69ba54646e815beacdd9741f988f89239f03d8a6d0",
+      "observedBeforePNG": "cfb7d0c7b0c9fbaa2a17a5f6a9ffbaaa1a6447fec34f918bd84d1f78eb10e028",
+      "observedTinyAfterPNG": "dfe9146a936a1a159952fcc62fa2b21edb49b6abfe662a30e8ea18a06c3b04f2"
+    }
+  ]
+}

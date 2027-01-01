@@ -68,3 +68,16 @@ test('joint candidate alternatives assign each exact source owner once and fall 
  assert.deepEqual(preferred.map(r=>r.id),['compact'],'one coherent complete source group, no duplicate fallback notes');
 
 });
+
+test('actual measured source-owned uniform dialog panel note keeps its own footprint and rejects changed backing',async()=>{
+ const {createCanvas}=await import('@napi-rs/canvas'),{prepareVerifiedInternalUIPanelNotes}=await import('../src/local-photo-label-placement.mjs'),panel=[20,40,310,130],c=createCanvas(290,90),g=c.getContext('2d');g.fillStyle='rgb(245,247,244)';g.fillRect(0,0,290,90);
+ const base=g.getImageData(0,0,290,90),args={panel,base,createCanvas,current:()=>true,pageWidth:928,sourceMembers:[{text:'Report = 報表',sourcePixels:[70,20,120,35]},{text:'View Marks Exposure = 檢視標記曝光',sourcePixels:[125,20,250,35]}]};
+ const r=prepareVerifiedInternalUIPanelNotes(args);assert.ok(r);assert.equal(r.lineBoxes.length,2);assert.ok(r.box[0]>=panel[0]&&r.box[1]>=panel[1]&&r.box[2]<=panel[2]&&r.box[3]<=panel[3]);assert.ok(r.out.data.some((v,i)=>v!==r.prior.data[i]));
+ base.data[4]++;assert.equal(prepareVerifiedInternalUIPanelNotes(args),null);
+});
+
+test('reviewed source panel uses preferred readable subset rather than collapsing all labels; other readings remain available for exterior fallback',async()=>{
+ const {createCanvas}=await import('@napi-rs/canvas'),{prepareVerifiedInternalUIPanelNotes}=await import('../src/local-photo-label-placement.mjs'),panel=[355,700,721,751],c=createCanvas(366,51),g=c.getContext('2d');g.fillStyle='rgb(240,240,240)';g.fillRect(0,0,366,51);
+ const base=g.getImageData(0,0,366,51),sourceMembers=[{text:'Roughness Waviness = 粗糙度 / 波紋度',sourcePixels:[255,490,332,525]},{text:'Roll Off Width Analysis = 邊緣滾降寬度分析',sourcePixels:[255,722,332,753]},{text:'Recommended Maximum (mg) = 建議最大值 (mg)',sourcePixels:[543,597,622,625]}];
+ const r=prepareVerifiedInternalUIPanelNotes({panel,base,createCanvas,current:()=>true,pageWidth:928,sourceMembers});assert.ok(r);assert.equal(r.memberIndices.length,2);assert.equal(r.fontSize,14,'normal measured note preference, remaining source owner stays eligible elsewhere');assert.equal(new Set(r.memberIndices).size,2);assert.ok(r.memberIndices.includes(1));
+});

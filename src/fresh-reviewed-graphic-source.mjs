@@ -296,7 +296,7 @@ export function readFreshReviewedGraphicNotes(section,{doc,page}={}){
 export function reviewedUISourceDecoderOptions(edition){return sourceEntries.some(e=>e.edition===edition&&sha(e.sourceReviewEvidence?.currentUILocalizationSHA))?{isOffscreenCanvasSupported:false,isImageDecoderSupported:false}:{};}
 export function hasFreshReviewedUISourcePage(edition,page){return sourceEntries.some(e=>e.edition===edition&&e.page===page&&sha(e.sourceReviewEvidence?.currentUILocalizationSHA));}
 export function readFreshReviewedUISourceCells(section,{doc,page}={}){
- try{const r=sourceNotes.get(section);return r?.uiOwners?.length&&r.doc===doc&&r.page===page&&r.live()?Object.freeze({edition:r.edition,owners:r.uiOwners,invisibleOwners:r.invisibleOwners,cameraControlAdjacent:r.cameraControlAdjacent===true,current:r.live,sourceOnly:true,paintAuthority:false,saveAuthority:false}):null;}catch{return null;}
+ try{const r=sourceNotes.get(section);return r?.uiOwners?.length&&r.doc===doc&&r.page===page&&r.live()?Object.freeze({edition:r.edition,page:r.page,owners:r.uiOwners,invisibleOwners:r.invisibleOwners,cameraControlAdjacent:r.cameraControlAdjacent===true,current:r.live,sourceOnly:true,paintAuthority:false,saveAuthority:false}):null;}catch{return null;}
 }
 
 export function readFreshReviewedGraphicSourceCoverage(section,{doc,page,revision}={}){

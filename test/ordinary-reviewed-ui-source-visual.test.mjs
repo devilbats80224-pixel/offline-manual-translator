@@ -322,3 +322,49 @@ test('actual Cornell p4 Report bottom-edge cell uses the same source raster enve
  frame.layout=[{...record,box:[box[0],box[1]-0.66,box[2],box[3]]}];assert.equal(check().includes(41),true);
  frame.layout=[{...record,sourceOperatorIndex:owner.operatorIndex+1}];assert.equal(check().includes(41),true);
 });
+
+test('exact reviewed Cornell blank dialog pane is an additional source-owned preview scope, not controls, chart or unrelated source cells',()=>{
+ const s=sources.entries.find(r=>r.id==='asml-cornell-job-programming'&&r.page===10),p=packs.find(p=>p.rawSHA===s.edition),raster=s.objects.map(o=>o.box.slice()),named=s.objects.map(o=>({operatorIndex:o.operatorIndex,width:o.width,height:o.height,anchor:o.box.slice()})),doc={fileDigest:p.rawSHA,sections:p.nativeSkeleton,graphicInventoryAt:()=>s.inventory,rasterAt:()=>raster,namedRasterOwnersAt:()=>named};
+ const image=fresh.readFreshReviewedGraphicSource({doc,page:10,bytes:p.rawBytes,current:()=>true,overridden:()=>false}).section,proof=fresh.readFreshReviewedUISourceCells(image,{doc,page:10}),owner=proof.owners[0],cell=owner.cells.find(c=>c.ordinal===29);
+ assert.equal(cell.source,'View Marks Exposure');
+ return Promise.all([import('../src/ordinary-reviewed-ui-source-visual.mjs'),import('../src/ordinary-visual-completion.mjs'),import('../src/reviewed-results-pack.mjs')]).then(([{reviewedUIInnerPanelContains,reviewedUISourceCellRect},{ordinaryVisualPageEvidence},{validateCompletedVisualLayoutMetadata}])=>{
+  // Exact unused lower-left pane from current original source asset coordinates.
+  const panel=reviewedUISourceCellRect(owner,{assetBox:[16,554,719,808]}),box=[panel[0]+5,panel[1]+5,panel[0]+100,panel[1]+20];
+  assert.equal(reviewedUIInnerPanelContains({proof,owner,cell,box}),true);
+  assert.equal(reviewedUIInnerPanelContains({proof,owner,cell,box:reviewedUISourceCellRect(owner,cell)}),false);
+  assert.equal(reviewedUIInnerPanelContains({proof,owner,cell:owner.cells[0],box}),false);
+  assert.equal(reviewedUIInnerPanelContains({proof:{...proof,page:8},owner,cell,box}),false);
+  const record={page:10,kind:'reviewed-ui-inner-source-cell',state:'image-caption',source:cell.source,translation:cell.target,sourceRowOrdinal:cell.ordinal,sourceOperatorIndex:owner.operatorIndex,sourceBox:reviewedUISourceCellRect(owner,cell),anchor:owner.anchor,box,previewOnly:true,saveVerified:false};
+  const body={lines:[],result:[],unresolved:[]},frame={page:10,sourceSHA:p.rawSHA,rows:[],layout:[record],overflow:[],sourceOnly:true,saveVerified:false,current:()=>true};
+  const check=()=>ordinaryVisualPageEvidence(10,frame,body,image,0,[],[],doc.sections[9],doc).imagePlacementMissing;
+  assert.equal(check().includes(cell.ordinal),false);assert.ok(validateCompletedVisualLayoutMetadata([record],10));
+  for(const r of [{...record,box:record.sourceBox},{...record,box:[owner.anchor[2]-5,owner.anchor[1]+30,owner.anchor[2]-1,owner.anchor[1]+40]},{...record,translation:'錯誤'},{...record,sourceOperatorIndex:owner.operatorIndex+1}]){frame.layout=[r];assert.equal(check().includes(cell.ordinal),true);}
+  frame.layout=[record,record];assert.equal(check().includes(cell.ordinal),true);
+  named[0].operatorIndex++;assert.equal(reviewedUIInnerPanelContains({proof,owner,cell,box}),false);
+ });
+});
+
+test('actual source-backed dialog panel refuses one changed raw or host pixel, transparency and wrong background, without a brightness cutoff',async()=>{
+ const {verifiedReviewedUIBlankPanelPixels}=await import('../src/ordinary-reviewed-ui-source-visual.mjs');
+ const rgba=[200,210,205,255],raw=new Uint8Array(24);for(let i=0;i<raw.length;i+=4)raw.set(rgba,i);
+ const source=raw.slice(0,8),args={raw,rawWidth:3,assetBox:[1,0,2,2],source,host:source.slice(),expectedRGBA:rgba};
+ assert.equal(verifiedReviewedUIBlankPanelPixels(args),true);
+ const changed=raw.slice();changed[4]++;assert.equal(verifiedReviewedUIBlankPanelPixels({...args,raw:changed}),false);
+ const foreign=args.host.slice();foreign[0]++;assert.equal(verifiedReviewedUIBlankPanelPixels({...args,host:foreign}),false);
+ assert.equal(verifiedReviewedUIBlankPanelPixels({...args,expectedRGBA:[240,240,240,255]}),false);
+ const transparent=raw.slice();transparent[7]=0;assert.equal(verifiedReviewedUIBlankPanelPixels({...args,raw:transparent}),false);
+});
+
+test('actual Cornell p1 tiny Start-Up fragment is an exact current source UI owner, not arbitrary fragment or font-size gate',async()=>{
+ const {currentReviewedUITinyFragment,reviewedUITinyFragmentInkCollapsed}=await import('../src/ordinary-reviewed-ui-source-visual.mjs');
+ const s=sources.entries.find(r=>r.id==='asml-cornell-job-programming'&&r.page===1),p=packs.find(p=>p.rawSHA===s.edition),raster=s.objects.map(o=>o.box.slice()),named=s.objects.map(o=>({operatorIndex:o.operatorIndex,width:o.width,height:o.height,anchor:o.box.slice()})),doc={fileDigest:p.rawSHA,sections:p.nativeSkeleton,graphicInventoryAt:()=>s.inventory,rasterAt:()=>raster,namedRasterOwnersAt:()=>named};
+ const section=fresh.readFreshReviewedGraphicSource({doc,page:1,bytes:p.rawBytes,current:()=>true,overridden:()=>false}).section,proof=fresh.readFreshReviewedUISourceCells(section,{doc,page:1}),fragment={ordinal:11,fragmentIndex:0,source:'Start-Up/Shut-Down',target:'啟動／關機',box:[278.13385862568305,491.501927916707,350.9453309150273,498.2478378162228],figure:proof.owners[0].anchor},lease={rows:[fragment],current:()=>true};
+ assert.equal(currentReviewedUITinyFragment({proof,fragment,lease}),true);
+ assert.equal(currentReviewedUITinyFragment({proof,fragment,lease:{...lease,rows:[fragment,{...fragment}]}}),false);
+ assert.equal(currentReviewedUITinyFragment({proof,fragment:{...fragment,target:'錯誤'},lease}),false);
+ const width=6,height=5,origin=new Uint8ClampedArray(width*height*4).fill(255),planned=origin.slice(),mask=new Uint8Array(width*height);
+ for(let y=1;y<4;y++){const i=y*width+2;origin.set([20,20,20,255],i*4);mask[i]=1;}
+ planned.set([180,180,180,255],(2*width+2)*4);
+ assert.equal(reviewedUITinyFragmentInkCollapsed({origin,planned,host:{mask,background:[255,255,255]},width,height}),true);
+ assert.equal(reviewedUITinyFragmentInkCollapsed({origin,planned:origin,host:{mask,background:[255,255,255]},width,height}),false);
+});

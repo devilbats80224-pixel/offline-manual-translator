@@ -155,3 +155,64 @@ export function placeVerifiedAdjacentPhotoReadings({before,host,groups,strategie
   return receipts;
  }catch{return receipts;}finally{if(measure)measure.width=measure.height=0;}
 }
+
+// Place a source-labelled note inside a separately authenticated, genuinely
+// unused dialog pane. Caller proves full original UI asset, raw uniform panel,
+// current original/host pixels and all required/control/foreign footprints.
+// This function only measures and paints a detached local tile; never edits a
+// photo/control or grants source/Save authority.
+export function prepareVerifiedInternalUIPanelNotes({panel,sourceMembers,base,createCanvas,current,acceptLine,pageWidth}={}){
+ let scratch,measure;
+ try{
+  if(!Array.isArray(panel)||panel.length!==4||!panel.every(Number.isInteger)||!Array.isArray(sourceMembers)||!sourceMembers.length||typeof createCanvas!=='function'||current?.()!==true)return null;
+  const [l,t,r,b]=panel,W=r-l,H=b-t;if(W<=0||H<=0||base?.width!==W||base?.height!==H||base.data?.length!==W*H*4)return null;
+  // Exact source/host uniform proof is not a lightness/contrast cutoff.
+  const rgba=base.data.slice(0,4);if(rgba[3]!==255||base.data.some((v,i)=>v!==rgba[i%4]))return null;
+  const texts=sourceMembers.map(v=>v.text);
+  if(texts.some(v=>typeof v!=='string'||!v))return null;
+  measure=createCanvas(1,1);const m=measure.getContext('2d'),family='"Noto Sans CJK TC", "PingFang TC", "Microsoft JhengHei", sans-serif';
+  const pad=4,nominal=14*Math.max(1,Number(pageWidth)/928||1),seen=new Set();
+  const wrap=(text,width,f)=>{
+   const tokens=text.match(/[\p{Script=Han}]|[-–/＝]|[^\s\p{Script=Han}–/＝-]+|\s+/gu)??[],parts=[];let line='';m.font=f+'px '+family;
+   const fits=t=>{const x=m.measureText(t);return Number.isFinite(x.width)&&x.width<=width;};
+   for(const token of tokens){if(fits(line+token)){line+=token;continue;}if(!line.trim()||!fits(token.trimStart()))return null;parts.push(line.trimEnd());line=token.trimStart();}
+   if(line.trim())parts.push(line.trimEnd());return parts.length?parts:null;
+  };
+  const all=texts.map((_,i)=>i),cx=(l+r)/2,cy=(t+b)/2,near=all.slice().sort((i,j)=>{const d=k=>{const q=sourceMembers[k].sourcePixels;return Math.hypot((q[0]+q[2])/2-cx,(q[1]+q[3])/2-cy);};return d(i)-d(j);});
+  const sizes=function*(){yield Math.min(nominal,H);if(H>nominal)for(const f of geometryFitSizes(H,{preferred:nominal,step:Math.max(1,nominal/64),coordinateExtent:Math.max(W,H)}))if(f>nominal)yield f;for(const f of geometryFitSizes(Math.min(nominal,H),{preferred:Number.MIN_VALUE,coordinateExtent:Math.max(W,H)}))if(f<Math.min(nominal,H))yield f;};
+  for(const f of sizes()){
+   // At the preferred readable note style, try all actual measured row /
+   // column alternatives. If the whole cohort cannot fit, keep as many
+   // nearby notes as fit without shrinking every reading; unresolved
+   // source members remain available to the ordinary exterior planner.
+   const lh=Math.ceil(f*1.34);m.font=f+'px '+family;
+   const short=all.slice().sort((i,j)=>m.measureText(texts[i]).width-m.measureText(texts[j]).width);
+   for(let count=all.length;count>0;count--){
+    const candidates=[];
+    for(const order of [all,near,short]){
+     const indexes=order.slice(0,count).sort((a,b)=>a-b),selection=texts.filter((_,i)=>indexes.includes(i)),memberFig=indexes.map(i=>sourceMembers[i].sourcePixels).reduce((a,b)=>[Math.min(a[0],b[0]),Math.min(a[1],b[1]),Math.max(a[2],b[2]),Math.max(a[3],b[3])]);
+     for(let cols=1;cols<=selection.length;cols++){
+      const slotWidth=Math.floor((W-2*pad)/cols);if(slotWidth<=2*pad)continue;
+      const rows=selection.map(text=>wrap(text,slotWidth-2*pad,f));if(rows.some(v=>!v))continue;
+      let y=pad;const slots=[];for(let i=0;i<rows.length;i+=cols){const n=Math.min(cols,rows.length-i),height=Math.max(...rows.slice(i,i+n).map(a=>a.length*lh));for(let j=0;j<n;j++)slots.push({box:[pad+j*slotWidth,y,pad+(j+1)*slotWidth,y+rows[i+j].length*lh],textLines:rows[i+j]});y+=height;}
+      const h=y+pad,w=pad+Math.min(cols,rows.length)*slotWidth+pad,key=JSON.stringify([indexes,f,w,h,slots.map(v=>v.box)]);
+      if(h>H||w>W||seen.has(key))continue;seen.add(key);
+      const x=Math.round(Math.max(l,Math.min(r-w,(memberFig[0]+memberFig[2]-w)/2))),yy=Math.round(Math.max(t,Math.min(b-h,(memberFig[1]+memberFig[3]-h)/2))),dist=Math.hypot(x+w/2-(memberFig[0]+memberFig[2])/2,yy+h/2-(memberFig[1]+memberFig[3])/2);
+      candidates.push({box:[x,yy,x+w,yy+h],lines:selection,slots,fontSize:f,lineHeight:lh,padding:pad,dist,memberIndices:indexes});
+     }
+    }
+    for(const best of candidates.sort((a,b)=>a.dist-b.dist)){
+     const [x,y,X,Y]=best.box,w=X-x,h=Y-y;
+     scratch=createCanvas(w,h);try{
+      const g=scratch.getContext('2d',{willReadFrequently:true}),prior=g.createImageData(w,h);for(let i=0;i<prior.data.length;i+=4)prior.data.set(rgba,i);g.putImageData(prior,0,0);
+      if(!paintNearPhotoLabelPlan(g,[{...best,box:[0,0,w,h]}],current))continue;
+      const out=g.getImageData(0,0,w,h),lineBoxes=best.slots.map(s=>[x+s.box[0],y+s.box[1],x+s.box[2],y+s.box[3]]);
+      let good=true;for(const [i,q] of lineBoxes.entries()){const nw=q[2]-q[0],nh=q[3]-q[1],p=new Uint8ClampedArray(nw*nh*4),v=new Uint8ClampedArray(p.length);for(let yy=0;yy<nh;yy++){const z=((q[1]-y+yy)*w+q[0]-x)*4;p.set(prior.data.subarray(z,z+nw*4),yy*nw*4);v.set(out.data.subarray(z,z+nw*4),yy*nw*4);}if(p.every((k,j)=>k===v[j])||acceptLine&&acceptLine(best.memberIndices[i],{prior:p,target:v,width:nw,height:nh})!==true){good=false;break;}}
+      if(good&&current())return {box:best.box,lineBoxes,prior,out,memberIndices:best.memberIndices,fontSize:f,previewOnly:true,saveAuthority:false};
+     }finally{scratch.width=scratch.height=0;scratch=null;}
+    }
+   }
+  }
+  return null;
+ }catch{return null;}finally{if(scratch)scratch.width=scratch.height=0;if(measure)measure.width=measure.height=0;}
+}

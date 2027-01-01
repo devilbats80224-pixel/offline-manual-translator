@@ -7,7 +7,9 @@ import reviewedBacking from './public-reviewed-ui-text-backing.json' with {type:
 import {reviewedUISourceCellBackdrop} from './ordinary-direct-flat-label-visual.mjs';
 import {namedUprightRasterPlacements,rasterBounds} from './pdf-image-bounds.mjs';
 import {geometryFitSizes} from './geometry-fit-sizes.mjs';
-import {placeVerifiedAdjacentPhotoReadings} from './local-photo-label-placement.mjs';
+import {placeVerifiedAdjacentPhotoReadings,prepareVerifiedInternalUIPanelNotes} from './local-photo-label-placement.mjs';
+import reviewedPanels from './public-reviewed-ui-blank-panels.json' with {type:'json'};
+import {boundedSourceSHA256 as sourceHash} from './bounded-source-sha.mjs';
 import {scopedCjkGlyphCoverage} from './pdf-native-chinese-carrier.mjs';
 const eq=(a,b)=>a?.length===b?.length&&a.every((v,i)=>v===b[i]),rect=q=>Array.isArray(q)&&q.length===4&&q.every(Number.isFinite)&&q[0]<q[2]&&q[1]<q[3],near=(a,b)=>rect(a)&&rect(b)&&a.every((v,i)=>Math.abs(v-b[i])<1e-6),overlap=(a,b)=>a[0]<b[2]&&b[0]<a[2]&&a[1]<b[3]&&b[1]<a[3],hash=async b=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',b)),v=>v.toString(16).padStart(2,'0')).join('');
 const inBox=(q,w,h)=>rect(q)&&q.every(Number.isSafeInteger)&&q[0]>=0&&q[1]>=0&&q[2]<=w&&q[3]<=h;
@@ -175,7 +177,7 @@ export function reviewedUIInkSupport(data,width,height,backdrop,top=0,bottom=hei
 // No text-only or cross-owner cancellation of unrelated graphic failures.
 export function supersededReviewedUISourceFragment(fragment,cell,{lease,section}={}){
  const contains=(a,b)=>rect(a)&&rect(b)&&a[0]<=b[0]&&a[1]<=b[1]&&a[2]>=b[2]&&a[3]>=b[3];
- const direct=cell?.kind==='reviewed-ui-source-cell'&&cell.state==='ocr-image-text-replaced',adjacent=cell?.kind==='reviewed-ui-adjacent-source-cell'&&cell.state==='image-caption';
+ const direct=cell?.kind==='reviewed-ui-source-cell'&&cell.state==='ocr-image-text-replaced',adjacent=['reviewed-ui-adjacent-source-cell','reviewed-ui-inner-source-cell'].includes(cell?.kind)&&cell.state==='image-caption';
  const whole=fragment?.state==='image-caption-unplaced'&&fragment.sourceFragmentOnly===true&&
   (direct||adjacent)&&cell.previewOnly===true&&cell.saveVerified===false&&
   fragment.page===cell.page&&Number.isSafeInteger(fragment.sourceRowOrdinal)&&fragment.sourceRowOrdinal===cell.sourceRowOrdinal&&Number.isSafeInteger(cell.sourceOperatorIndex)&&
@@ -185,7 +187,7 @@ export function supersededReviewedUISourceFragment(fragment,cell,{lease,section}
  // A nested legacy source fragment is not retired by substring equality.
  // It must still be uniquely present in the actual live source-fragment
  // lease for this exact complete approved owner and physical occurrence.
- if(!['flat-tight-target-held','flat-tight-host-held','flat-draft-owner-held'].includes(fragment.blocker)||!lease?.current?.()||!Number.isSafeInteger(fragment.fragmentIndex)||section?.lines?.[cell.sourceRowOrdinal]!==cell.source||section?.result?.[cell.sourceRowOrdinal]!==cell.translation)return false;
+ if(!['flat-tight-target-held','flat-tight-host-held','flat-draft-owner-held','reviewed-ui-source-legibility-held'].includes(fragment.blocker)||!lease?.current?.()||!Number.isSafeInteger(fragment.fragmentIndex)||section?.lines?.[cell.sourceRowOrdinal]!==cell.source||section?.result?.[cell.sourceRowOrdinal]!==cell.translation)return false;
  const exact=lease.rows?.filter(r=>r.ordinal===cell.sourceRowOrdinal&&r.fragmentIndex===fragment.fragmentIndex&&r.source===fragment.source&&r.target===fragment.translation&&near(r.box,fragment.sourceBox)&&near(r.figure,fragment.anchor)&&r.preserveOriginal!==true);
  return exact?.length===1&&lease.current()===true;
 }
@@ -225,6 +227,40 @@ export async function verifiedInvisibleUIDisplayRasters({owners,placements,raste
  }
  return result;
 }
+// Independently reviewed nonessential original UI pane, never generic
+// photo backing. The exact bound owner and complete current source/target
+// cell roster must agree before any geometry is considered.
+function currentReviewedBlankPanels(proof,owner){
+ if(reviewedPanels.schema!=='reviewed-unused-ui-dialog-panel-source-v1'||reviewedPanels.sourceOnly!==true||reviewedPanels.paintAuthority!==false||reviewedPanels.saveAuthority!==false||proof?.current?.()!==true||proof.cameraControlAdjacent===true||!proof.owners?.includes(owner))return [];
+ return reviewedPanels.panels.filter(pin=>pin.edition===proof.edition&&pin.page===proof.page&&pin.operatorIndex===owner.operatorIndex&&pin.ownerRGBA===owner.rgbaSHA&&near(pin.ownerAnchor,owner.anchor)&&pin.ownerWidth===owner.width&&pin.ownerHeight===owner.height&&pin.role==='reviewed-unused-dialog-pane'&&inBox(pin.assetBox,owner.width,owner.height)&&!owner.cells.some(c=>overlap(c.assetBox,pin.assetBox))&&pin.readings.every(r=>owner.cells.filter(c=>c.ordinal===r.ordinal&&sourceHash(c.source)===r.sourceSHA&&sourceHash(c.target)===r.targetSHA).length===1));
+}
+export function reviewedUIInnerPanelContains({proof,owner,cell,box}={}){
+ if(!rect(box)||!owner?.cells?.includes(cell))return false;
+ const hits=currentReviewedBlankPanels(proof,owner).filter(pin=>pin.readings.some(r=>r.ordinal===cell.ordinal)&&(()=>{const p=reviewedUISourceCellRect(owner,{assetBox:pin.assetBox});return p&&box[0]>=p[0]&&box[1]>=p[1]&&box[2]<=p[2]&&box[3]<=p[3];})());
+ return hits.length===1;
+}
+// Exact decoded source panel and actual projected original/host pixels
+// must all be opaque flat backing. A single different/occupied pixel or
+// overlap with a required source footprint prevents local panel painting.
+export function verifiedReviewedUIBlankPanelPixels({raw,rawWidth,assetBox,source,host,expectedRGBA}={}){
+ if(!raw||!Number.isSafeInteger(rawWidth)||rawWidth<=0||raw.length%(rawWidth*4)||!inBox(assetBox,rawWidth,raw.length/(rawWidth*4))||!source?.length||source.length!==host?.length||!eq(source,host)||source.length%4)return false;
+ const crop=cropRGBA(raw,rawWidth,assetBox),rgba=crop.subarray(0,4);
+ return rgba[3]===255&&(!expectedRGBA||eq(rgba,expectedRGBA))&&crop.every((v,i)=>v===rgba[i%4])&&source.every((v,i)=>v===rgba[i%4]);
+}
+export function currentReviewedUITinyFragment({proof,fragment,lease}={}){
+ if(proof?.current?.()!==true||lease?.current?.()!==true||!fragment||!lease.rows?.includes(fragment)||lease.rows.filter(r=>r.ordinal===fragment.ordinal).length!==1)return false;
+ const pins=reviewedPanels.tinyFragments.filter(r=>r.edition===proof.edition&&r.page===proof.page&&r.ordinal===fragment.ordinal&&r.fragmentIndex===fragment.fragmentIndex&&sourceHash(fragment.source)===r.fragmentSourceSHA&&sourceHash(fragment.target)===r.fragmentTargetSHA&&near(fragment.box,r.fragmentSourceBox));
+ if(pins.length!==1)return false;const pin=pins[0],hits=proof.owners.flatMap(owner=>owner.operatorIndex===pin.operatorIndex&&owner.rgbaSHA===pin.ownerRGBA&&near(fragment.figure,owner.anchor)?owner.cells.filter(cell=>cell.ordinal===fragment.ordinal&&sourceHash(cell.source)===pin.wholeSourceSHA&&sourceHash(cell.target)===pin.wholeTargetSHA).map(cell=>({owner,cell})):[]);
+ if(hits.length!==1)return false;const {owner,cell}=hits[0],q=reviewedUISourceCellRect(owner,cell);return !!q&&fragment.box[0]>=q[0]&&fragment.box[1]>=q[1]&&fragment.box[2]<=q[2]&&fragment.box[3]<=q[3]&&currentReviewedBlankPanels(proof,owner).some(p=>p.readings.some(r=>r.ordinal===cell.ordinal));
+}
+export function reviewedUITinyFragmentInkCollapsed({origin,planned,host,width,height}={}){
+ if(origin?.length!==width*height*4||origin.length!==planned?.length||host?.mask?.length!==width*height)return false;
+ const cleaned=new Uint8ClampedArray(origin),bg=host.background;
+ for(let i=0;i<host.mask.length;i++)if(host.mask[i]){const k=i*4,back=host.mode==='varied'?host.replacement?.subarray(k,k+4):bg;if(!back||back.length<3)return false;cleaned[k]=back[0];cleaned[k+1]=back[1];cleaned[k+2]=back[2];}
+ const backdrop={mask:new Uint8Array(width*height).fill(1),pixelColors:cleaned};
+ const source=reviewedUIInkSupport(origin,width,height,backdrop),target=reviewedUIInkSupport(planned,width,height,backdrop);
+ return source>0&&target<source;
+}
 // Source role controls the preferred compact cluster; the page planner
 // may also use the earlier exact authored row or individual source owner
 // when the coherent tile cannot fit. These are competing placements of
@@ -257,7 +293,7 @@ export function reviewedUIAdjacentStrategies(adjacent,project,clamp){
  return {groups:[...compact,...legacy,...single],strategies:[ids([...essential,...legacy,...single]),ids([...essential,...rest,...legacy,...single]),ids([...legacy,...single]),ids(single)]};
 }
 export async function prepareOrdinaryReviewedUIVisual({doc,page,reading,placements,rasters,readImage,viewport,before,host,protectedPixels=[],createCanvas,current,onHold,onStage}={}){
- const result=[],adjacent=[],observed=new Set(),stage=reason=>{if(!observed.has(reason)){observed.add(reason);try{onStage?.('reviewed-ui-'+reason);}catch{}}},held=(cell,reason)=>{stage(reason);try{onHold?.(cell.ordinal,reason);}catch{}};
+ const result=[],adjacent=[],panels=[],observed=new Set(),stage=reason=>{if(!observed.has(reason)){observed.add(reason);try{onStage?.('reviewed-ui-'+reason);}catch{}}},held=(cell,reason)=>{stage(reason);try{onHold?.(cell.ordinal,reason);}catch{}};
  try{
   const proof=readFreshReviewedUISourceCells(reading,{doc,page}),live=()=>current?.()===true&&proof?.current()===true;
   if(!proof){stage('proof-held');return null;}
@@ -279,6 +315,14 @@ export async function prepareOrdinaryReviewedUIVisual({doc,page,reading,placemen
    const asset=await verifyReviewedUISourceAsset(owner,image,createCanvas,stage);if(!asset){stage('resource-decode-held');continue;}if(!live()){stage('current-held');continue;}
    stage('owner-current');
    const foreign=rasters.filter(r=>r!==matching[0]&&!invisible.has(r)).map(project);
+   const blankPins=currentReviewedBlankPanels(proof,owner);if(!blankPins.length&&reviewedPanels.panels.some(p=>p.edition===proof.edition&&p.page===proof.page&&p.operatorIndex===owner.operatorIndex))stage('inner-panel-role-held');
+   for(const pin of blankPins){
+    const q=currentReviewedUICellBox(owner,{assetBox:pin.assetBox},viewport);
+    if(!q||!inBox(q,W,H)||foreign.some(r=>overlap(q,r))||occupied.some(r=>overlap(q,r))){stage('inner-panel-protected-held');continue;}
+    const [x,y,r,b]=q,source=original.getImageData(x,y,r-x,b-y).data,prior=host.getImageData(x,y,r-x,b-y).data;
+    if(!eq(source,prior)){stage('inner-panel-current-held');continue;}
+    if(verifiedReviewedUIBlankPanelPixels({raw:asset,rawWidth:owner.width,assetBox:pin.assetBox,source,host:prior,expectedRGBA:pin.observedSourceDisplayRGBA})&&live()){panels.push({pin,owner,q,stamp:source.slice()});stage('inner-panel-source-current');}else stage('inner-panel-source-held');
+   }
    const grouped=new Set(),claimed=new Set(),claimedLegend=new Map();
    if(reviewedLegends.schema==='reviewed-source-ui-legend-reflow-v1'&&reviewedLegends.sourceOnly===true&&reviewedLegends.paintAuthority===false&&reviewedLegends.saveAuthority===false){
     for(const pin of reviewedLegends.groups.filter(v=>v.edition===proof.edition&&v.page===page&&v.operatorIndex===owner.operatorIndex&&v.ownerRGBA===owner.rgbaSHA)){
@@ -405,13 +449,30 @@ export async function prepareOrdinaryReviewedUIVisual({doc,page,reading,placemen
     // measured adjacent-paper planner chooses the actual available space;
     // no fixed number of labels/rows, and notes never scatter across the
     // page merely to satisfy independent per-cell placement.
-    const {groups,strategies}=reviewedUIAdjacentStrategies(adjacent,project,clamp);
+    const placedInside=new Set();
+    for(const panel of panels){
+     const {pin,owner,q,stamp}=panel,members=pin.readings.flatMap(v=>adjacent.filter(a=>a.owner===owner&&a.cell.ordinal===v.ordinal&&!placedInside.has(a)));
+     if(!members.length||occupied.some(r=>overlap(q,r))||!live())continue;
+     const [px,py,pr,pb]=q,base=host.getImageData(px,py,pr-px,pb-py);
+     if(!eq(base.data,stamp)||!eq(original.getImageData(px,py,pr-px,pb-py).data,stamp))continue;
+     const inputs=members.map(a=>({text:a.cell.source+' ＝ '+a.cell.target,sourcePixels:a.sourcePixels}));
+     const plan=prepareVerifiedInternalUIPanelNotes({panel:q,sourceMembers:inputs,base,createCanvas,current:live,pageWidth:W,acceptLine:(i,{prior,target,width,height})=>!members[i].sourceSupport||reviewedUIInkSupport(target,width,height,{mask:new Uint8Array(width*height).fill(1),pixelColors:prior})>=members[i].sourceSupport});
+     if(!plan||!live()){stage('inner-panel-fit-held');continue;}const selected=plan.memberIndices.map(i=>members[i]);if(selected.some(a=>!a))continue;const [x,y,r,b]=plan.box,w=r-x,h=b-y,originalStamp=original.getImageData(x,y,w,h).data.slice(),hostStamp=plan.prior.data.slice(),targetStamp=plan.out.data.slice();
+     const sourceCurrent=()=>selected.every(({sourcePixels:[sx,sy,sr,sb],sourceStamp})=>eq(original.getImageData(sx,sy,sr-sx,sb-sy).data,sourceStamp)&&eq(host.getImageData(sx,sy,sr-sx,sb-sy).data,sourceStamp));
+     let valid=true,committed=false;const guard=()=>{try{return valid=valid&&live()&&sourceCurrent()&&eq(original.getImageData(px,py,pr-px,pb-py).data,stamp)&&eq(original.getImageData(x,y,w,h).data,originalStamp)&&eq(host.getImageData(x,y,w,h).data,committed?targetStamp:hostStamp);}catch{return valid=false;}};
+     const commit=()=>{if(!guard())return false;if(committed)return true;host.putImageData(plan.out,x,y);committed=true;if(!guard()){host.putImageData(plan.prior,x,y);return false;}return true;};
+     if(!guard()||plan.lineBoxes.length!==selected.length)continue;
+     for(const [i,a]of selected.entries()){const {owner,cell}=a;placedInside.add(a);result.push(Object.freeze({ordinal:cell.ordinal,source:cell.source,translation:cell.target,operatorIndex:owner.operatorIndex,sourceBox:reviewedUISourceCellRect(owner,cell),anchor:owner.anchor,box:plan.lineBoxes[i],protectedBoxes:Object.freeze([plan.box]),adjacent:true,inner:true,current:guard,commit,previewOnly:true,saveAuthority:false}));}
+     occupied.push(plan.box);stage('inner-panel-prepared');
+    }
+    const remaining=adjacent.filter(a=>!placedInside.has(a));
+    const {groups,strategies}=reviewedUIAdjacentStrategies(remaining,project,clamp);
     const placed=placeVerifiedAdjacentPhotoReadings({before,host:g,groups,strategies,protectedRects,createCanvas,current:live,acceptLine:(group,i,{prior,target,width,height})=>{
      const sourceSupport=group.members[i].sourceSupport;
      return !sourceSupport||reviewedUIInkSupport(target,width,height,{mask:new Uint8Array(width*height).fill(1),pixelColors:prior})>=sourceSupport;
     }});
     const used=new Set(placed.flatMap(r=>groups.find(g=>g.id===r.id)?.memberKeys??[]));
-    for(const a of adjacent)if(!used.has(a.owner.operatorIndex+':'+a.cell.ordinal))held(a.cell,'target-fit-held');
+    for(const a of remaining)if(!used.has(a.owner.operatorIndex+':'+a.cell.ordinal))held(a.cell,'target-fit-held');
     for(const group of groups){
      const {members}=group,r=placed.find(v=>v.id===group.id);
      if(!r)continue;if(r.lineBoxes?.length!==members.length||!live()){for(const {cell} of members)held(cell,'backdrop');continue;}

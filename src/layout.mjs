@@ -11,7 +11,7 @@ import {prepareClosedWhiteCaption,closedCaptionFragmentParts,ordinaryIndependent
 import {preserveUntranslatedSourceTiles} from './ordinary-source-literal-retention.mjs';
 import {hasReviewedVisiblePhotoCaption,prepareReviewedVisiblePhotoCaption} from './reviewed-visible-photo-caption.mjs';
 import {hasOrdinaryDirectFlatLabels,prepareOrdinaryDirectFlatLabels} from './ordinary-direct-flat-label-visual.mjs';
-import {prepareOrdinaryReviewedUIVisual,currentReviewedUIDisplayOwners,supersededReviewedUISourceFragment} from './ordinary-reviewed-ui-source-visual.mjs';
+import {prepareOrdinaryReviewedUIVisual,currentReviewedUIDisplayOwners,supersededReviewedUISourceFragment,currentReviewedUITinyFragment,reviewedUITinyFragmentInkCollapsed} from './ordinary-reviewed-ui-source-visual.mjs';
 import {prepareOrdinaryAdjacentWordmarkVisual,prepareOrdinaryAdjacentProductVisual,prepareOrdinaryFreshSourceNotesVisual,isOrdinaryAdjacentArtworkStage,actualAdjacentArtworkPdfRect} from './ordinary-adjacent-wordmark-visual.mjs';
 import {adjacentProductLabelDimensions} from './reviewed-adjacent-product-label.mjs';
 import {deferOrdinaryOptionalNativeFallback} from './ordinary-native-fallback-policy.mjs';
@@ -3332,7 +3332,8 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
             const pairCurrent=()=>sourceCanvas===directCanvases[0]&&highPlane.current()&&hostPlane.current()&&draftCurrent()&&highPlane.current()&&hostPlane.current();
             const graphicKey=JSON.stringify([source,translation,sourceKind,paperWordFit,exactSourceFragment?.controlRole??null,box,figure,draftFrame,draftWords,draftNeighbors,rect,draftProtected,region,highPlane.origin,hostPlane.origin,highPlane.args.frame,highPlane.args.source,highPlane.args.words,hostPlane.args.frame,hostPlane.args.source,hostPlane.args.words]);
             if(!basePreviewOnly&&!graphicOwnerReuseAttempted&&graphicReuseContext&&sourcePlaneReuse){graphicOwnerReuseAttempted=true;const lease=sourcePlaneReuse.graphicLease();if(lease)graphicOwnerReuse=previewGraphicOwners.take({...graphicReuseContext,plane:lease});else previewGraphicOwners.clear();}
-            const reused=graphicOwnerReuse&&ownerTarget.canvas===directCanvases[1]?graphicOwnerReuse.read({key:graphicKey,region,high:highPlane.args.pixels,current:pairCurrent,after:ownerTarget.canvas}):null;
+            const reviewedTiny=!!exactSourceFragment&&currentReviewedUITinyFragment({proof:reviewedUISource,fragment:exactSourceFragment,lease:exactFragmentLease});
+            const reused=!reviewedTiny&&graphicOwnerReuse&&ownerTarget.canvas===directCanvases[1]?graphicOwnerReuse.read({key:graphicKey,region,high:highPlane.args.pixels,current:pairCurrent,after:ownerTarget.canvas}):null;
             const masks=reused?null:proveOwnedGraphicMaskPair({high:highPlane,host:hostPlane,sourceBox:box,wordBoxes:draftWords,frameBox:rect,current:pairCurrent});
             const high=masks?{...masks.high,current:highPlane.current}:null,host=masks?{...masks.host,current:hostPlane.current}:null;
             if(!reused){
@@ -3344,6 +3345,12 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
             if(!sourceCurrent()||!origin.every((v,i)=>v===actualBefore[i]))return reject('flat-tight-current-held');
             const composed=reused?null:composeOwnedTightGraphicTarget({host:host.value,translation,createCanvas:(width,height)=>Object.assign(document.createElement('canvas'),{width,height}),current:sourceCurrent,disabledControl:exactSourceFragment?.controlRole==='disabled-stippled'});
             if(!reused&&!composed||!sourceCurrent())return reject('flat-tight-target-held');
+            // The exact current approved full UI cell can preserve its source
+            // button and use the verified unused pane instead of painting
+            // unreadable collapsed legacy glyphs. Compare actual source
+            // owned ink against the rendered candidate before any write.
+            if(reviewedTiny&&currentReviewedUITinyFragment({proof:reviewedUISource,fragment:exactSourceFragment,lease:exactFragmentLease})&&reviewedUITinyFragmentInkCollapsed({origin,planned:composed.pixels,host:host.value,width:rw,height:rh}))return reject('reviewed-ui-source-legibility-held');
+
             if(redVectorCandidates.length&&!reused&&(!host?.value?.ink||Math.max(...host.value.ink)-Math.min(...host.value.ink)>8))return reject('flat-tight-target-held');
             // Known visually red arrows are not black word ink. Their whole
             // rectangular bounds may cover an otherwise blank paper area;
@@ -6075,7 +6082,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
            // Adjacent lines share one actual atomic note tile; keep its
            // independent guard/footprint once, not once per bilingual row.
            if(prior===undefined){nativeRegion.protectedPaint.push(...(row.protectedBoxes??[q]));adaptivePreviewGuards.push(row.current);}
-           committedCaptions.push(box);const record={page:s.p,state:row.adjacent?'image-caption':'ocr-image-text-replaced',kind:row.adjacent?'reviewed-ui-adjacent-source-cell':'reviewed-ui-source-cell',source:row.source,translation:row.translation,sourceBox:row.sourceBox,anchor:row.anchor,sourceRowOrdinal:row.ordinal,sourceOperatorIndex:row.operatorIndex,box,previewOnly:true,saveVerified:false};
+           committedCaptions.push(box);const record={page:s.p,state:row.adjacent?'image-caption':'ocr-image-text-replaced',kind:row.inner?'reviewed-ui-inner-source-cell':row.adjacent?'reviewed-ui-adjacent-source-cell':'reviewed-ui-source-cell',source:row.source,translation:row.translation,sourceBox:row.sourceBox,anchor:row.anchor,sourceRowOrdinal:row.ordinal,sourceOperatorIndex:row.operatorIndex,box,previewOnly:true,saveVerified:false};
            for(const a of [layout,overflow])for(let i=a.length-1;i>=0;i--)if(supersededReviewedUISourceFragment(a[i],record,{lease:exactFragmentLease,section:notes}))a.splice(i,1);layout.push(record);
           }
           if(uiCommitted)adaptiveNote('reviewed-ui-committed');if(uiCommitHeld)adaptiveNote('reviewed-ui-commit-held');
