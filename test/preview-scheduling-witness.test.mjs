@@ -112,8 +112,8 @@ test('in-flight RIT atomic host proof stage and fixture earliest failure survive
  const rows=[];for(const phase of phases)assert.equal(recordPreviewSchedulingConsole(rows,'paperflow-qa-preview-phase:'+JSON.stringify({page:7,ticket:2,phase,at:0})),true);assert.deepEqual(rows.map(r=>r.phase),phases);
  const layout=await readFile(new URL('../src/layout.mjs',import.meta.url),'utf8');assert.match(layout,/onStage:stage=>\{if\(pageTrace\)pageTrace\.atomicHostStage=stage;const observed=atomicPrimaryHostPreviewPhase\(stage\);if\(observed\)phase\(observed\);\}/u);
  const {atomicPreviewWaitFailure}=await import('./atomic-preview-failure-summary.mjs');
- const fixture=await readFile(new URL('./public-technical-phrase-browser.mjs',import.meta.url),'utf8'),first=fixture.indexOf('async function verifyAtomicPreview(ui,hostContext){'),last=fixture.indexOf('async function verifyAtomicOutput(output){',first),run=new Function('atomicSourceInfo','atomicPreviewWaitFailure',`let firstVisualFailure;const previewSchedulingOutside=new WeakMap(),atomicCrashedPages=new WeakSet();${fixture.slice(first,last)}return (async()=>{try{await verifyAtomicPreview({},{});}catch{}return firstVisualFailure;})();`);
- assert.deepEqual(await run(async()=>{throw Error('private arbitrary source error');},atomicPreviewWaitFailure),{case:'atomic-preview-stage',page:7,phase:'exact-source-plan',reason:'other-runtime-error',lastHostStage:'unknown',ticket:null});
+ const fixture=await readFile(new URL('./public-technical-phrase-browser.mjs',import.meta.url),'utf8'),first=fixture.indexOf('async function verifyAtomicPreview(ui,hostContext){'),last=fixture.indexOf('async function verifyAtomicOutput(output){',first),run=new Function('atomicSourceInfo','atomicPreviewWaitFailure',`let firstVisualFailure;const previewSchedulingOutside=new WeakMap(),atomicCrashedPages=new WeakSet(),atomicClosedContexts=new WeakSet(),atomicLifecycle=[],browser={isConnected:()=>true},wallStart=performance.now();${fixture.slice(first,last)}return (async()=>{try{await verifyAtomicPreview({},{});}catch{}return firstVisualFailure;})();`);
+ const result=await run(async()=>{throw Error('private arbitrary source error');},atomicPreviewWaitFailure);assert.ok(Number.isSafeInteger(result.elapsedMs));delete result.elapsedMs;assert.deepEqual(result,{case:'atomic-preview-stage',page:7,phase:'exact-source-plan',reason:'other-runtime-error',lastHostStage:'unknown',ticket:null,browserConnected:true,contextClosed:false});
 });
 
 test('atomic ordinary supplementary owner stages carry only current ticket, ordinal and existing deep boundary',async()=>{
@@ -140,4 +140,14 @@ test('closed atomic host proof survives later ordinary owner phases and reports 
  assert.equal(r.lastHostStage,'host-proved');
  assert.deepEqual(r.lastOrdinary,{phase:'ui-layout-ordinary-owner-atomic-supplement-whole-target-plan-start',ordinal:26});
  assert.equal(rows.length,24);
+});
+
+
+test('actual atomic browser closure discriminates transport, context, page and renderer before fixture cleanup without raw diagnostics',async()=>{
+ const {atomicBrowserLifecycle,atomicPreviewWaitFailure}=await import('./atomic-preview-failure-summary.mjs');
+ const rows=[{kind:'browser-launched',elapsedMs:1},{kind:'page-closed',elapsedMs:31000},{kind:'browser-disconnected',elapsedMs:31001},{kind:'private path',elapsedMs:31002},{kind:'page-crashed',elapsedMs:31002,text:'private raw'}];
+ assert.deepEqual(atomicBrowserLifecycle(rows),rows.slice(0,3));
+ const error=new Error('Target page, context or browser has been closed'),phase='wait-current-preview';
+ for(const [state,reason] of [[{browserConnected:false,contextClosed:true,frameDetached:true},'browser-disconnected'],[{browserConnected:true,contextClosed:true},'context-closed'],[{browserConnected:true,pageClosed:true},'page-closed'],[{browserConnected:true,frameDetached:true},'frame-detached'],[{browserConnected:false,crashed:true},'page-crash']]){const r=atomicPreviewWaitFailure({error,phase,state:{...state,elapsedMs:31002,lifecycle:rows}});assert.equal(r.reason,reason);assert.deepEqual(r.lifecycle,rows.slice(0,3));assert.equal(r.elapsedMs,31002);}
+ const {readFile}=await import('node:fs/promises'),fixture=await readFile(new URL('./public-technical-phrase-browser.mjs',import.meta.url),'utf8');assert.match(fixture,/browser\.on\('disconnected',\(\)=>noteAtomicLifecycle\('browser-disconnected'\)\)/);assert.match(fixture,/finally\{noteAtomicLifecycle\('fixture-context-close'\);await c\.close\(\);\}/);
 });
