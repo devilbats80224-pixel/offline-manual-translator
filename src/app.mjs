@@ -23,7 +23,7 @@ import {eligibleCurrentMountedVisualDraftReading} from './current-mounted-visual
 import {ordinaryCommittedPageReady,runSharedOrdinaryVisualCompletion,inspectOrdinaryVisualPage,ordinaryVisualPartialEvidence,ordinaryVisualStageEvidence,appendOrdinaryVisualStageEvidence,ordinaryRequiredBodyRepairPlan,applyOrdinaryRequiredBodyRepairs,captureOrdinaryMountedRecoveredVisualBody,currentRequiredReadingEquivalent,createOrdinaryVisualBoundaryCheck} from './ordinary-visual-completion.mjs';
 import {resolveOrdinaryArchiveMountRoute,canMountCompletedArchiveBeforeNativeHydration,canMountCurrentCapturedOrdinaryBeforeNativeHydration} from './ordinary-archive-mount-route.mjs';
 import {createCurrentOrdinaryArchiveReader,commitCurrentOrdinaryArchiveFrame} from './ordinary-current-archive-reader.mjs';
-import {eligibleFullSopVisualArchive,currentFullSopVisualArchiveFrame,currentCompleteInstalledArchiveFrames,prepareAuthenticatedFullSopArchiveReading,canPrepareAuthenticatedFullSopArchivePage,authenticatedPartialSopVisualArchivePlan} from './sop-current-visual-archive-route.mjs';
+import {eligibleFullSopVisualArchive,currentFullSopVisualArchiveFrame,currentCompleteInstalledArchiveFrames,eligibleCurrentInstalledVisualArchive,prepareAuthenticatedFullSopArchiveReading,canPrepareAuthenticatedFullSopArchivePage,authenticatedPartialSopVisualArchivePlan} from './sop-current-visual-archive-route.mjs';
 import {ordinaryVisualTerminalSummary,ordinaryEarlyMaterializationHold,recordOrdinaryBodyFailure,clearOrdinaryBodyFailure,ordinaryBodyFailureReceipt,ordinaryBodyFailureHold,recordOrdinaryFigureFailure,clearOrdinaryFigureFailure,ordinaryFigureFailureReceipt,ordinaryFigureFailureError,ordinaryFigureFailureHold,earlyArchiveSourceHoldReason,restoreEarlyArchiveOnCurrentParser,createCanonicalPublisherCapture} from './ordinary-terminal-page-capture.mjs';
 import {planOrdinaryReviewedGroupSource,pendingOrdinaryReconstructedPrimaryPages,ordinaryReconstructedPrimaryPagesCurrent,selectedOrdinaryReconstructedPending,firstOrdinarySelectedSourcePage,ordinarySelectedPrimaryHeld} from './ordinary-reviewed-group-source-plan.mjs';
 import {captureOrdinaryDraftNativeOwner,captureOrdinarySingleLineDraftNativeOwner,readOrdinaryDraftNativeOwner,bindOrdinaryAdaptiveCoverOperation} from './ordinary-native-draft-owner.mjs';
@@ -124,7 +124,7 @@ import {revalidateReviewedPdfPage,captureReviewedMemorySource,reviewedMemoryOver
 import {readPublicReconstructedPrimaryGroups,readReviewedCompleteNativeGroup,readReviewedCompleteNativeSingleton,readReviewedCrossPageCurrent,publicReviewedCrossPageSourcePages,publicReviewedNativeGroupPages,publicReconstructedBodyPages,hasCurrentClosedNativeWholeRecipe} from './public-reconstructed-body-reading.mjs';
 import {preparePublicTechnicalPhrasePage,publicTechnicalPhraseReading,bindPublicSplitClipPrimaryReadings,commitPublicPrimaryBodyReadings,readPublicPrimaryBodyReading} from './public-technical-phrases.mjs';
 import {hasPublicTechnicalImagePage,exactPublicTechnicalImageClaim,recoverPublicTechnicalImageLabel,publicTechnicalImageTarget,revalidatePublicTechnicalImageSection,reconcilePublicTechnicalImageAfterFresh,holdPublicTechnicalImageSection} from './public-technical-image.mjs';
-import {applyReviewedResult,applyPartialReviewedResult,readBundledDraftResult,readEarlyBundledDraft,readInstalledFragmentSourceSection,preloadCanonicalInstalledDraftFrames,retainedInstalledImageReading,retainedInstalledBodySource,readBundledFigureReadingDisposition,readVerifiedInstalledVisualArchive,readCurrentSourceDerivedArchiveRestorePage,readCurrentArchiveCoveredReadings,readCurrentSourceDerivedArchiveUnchangedRows,readCurrentSourceDerivedArchiveWorkspace,readCompleteCurrentArchiveWorkspaceEarly,readCurrentPartialSourceDerivedArchiveWorkspace} from './reviewed-results-pack.mjs';
+import {applyReviewedResult,applyPartialReviewedResult,readBundledDraftResult,readEarlyBundledDraft,readInstalledFragmentSourceSection,preloadCanonicalInstalledDraftFrames,retainedInstalledImageReading,retainedInstalledBodySource,readBundledFigureReadingDisposition,readVerifiedInstalledVisualArchive,hasCurrentVerifiedAdjacentArchiveImageReadings,readCurrentSourceDerivedArchiveRestorePage,readCurrentArchiveCoveredReadings,readCurrentSourceDerivedArchiveUnchangedRows,readCurrentSourceDerivedArchiveWorkspace,readCompleteCurrentArchiveWorkspaceEarly,readCurrentPartialSourceDerivedArchiveWorkspace} from './reviewed-results-pack.mjs';
 import {reviewedGraphicScope} from './source-graphic-inventory.mjs';
 import {reviewedFigurePlan,reviewedWordmarkPageMaySkipScan,exactReviewedRawPhotoProof,dedupeReviewedWordmarkPaint} from './reviewed-figure-scope.mjs';
 import {prepareReviewedPreviewAtlas,readSiteAtlas,validateAtlasImages,paintAtlasImages} from './reviewed-preview-atlas.mjs';
@@ -911,7 +911,7 @@ function currentCompleteArchiveFrames(j,current){
   if(!current())return hold('job-current');
   if(fullSopOffline&&!authenticatedSopVisualArchiveEligible(j,undefined,hold))return null;
   const q=ordinaryVisualCompletionStates.get(j),prior=j.bundledDraftPrior;
-  const frames=currentCompleteInstalledArchiveFrames({job:j,queue:q,prior,current,onHold:hold});
+  const frames=currentCompleteInstalledArchiveFrames({job:j,queue:q,prior,current,onHold:hold,ordinaryVerifiedAdjacent:!fullSopOffline});
   if(!frames)return null;
   for(const f of frames)if(!currentOrdinaryArchiveReader.proof(f,{page:f.page,body:j.sections[f.page-1],image:j.imageSections[f.page-1]})?.current())return hold('reader-proof',f.page);
   return frames;
@@ -3574,7 +3574,17 @@ function currentOrdinaryMountedVisualDraftFrames(j,selectedPage,protectedSourceP
 // documents retain the existing reservation and export path.
 function currentIndependentMountedVisualDraft(j,current){
  try{
-  const doc=j?.doc;if(!doc?.renderComparison||__LITE__||fullSopOffline||syntheticPublic||j.reviewedAtlas||j.bundledDraftRevision&&j.reviewedPackCheck==='draft'||j.historyVisualPages>0||!current()||j.imageSections.some(e=>e?.publicImageSourceReadings?.length))return [];
+  const doc=j?.doc;if(!doc?.renderComparison||__LITE__||fullSopOffline||syntheticPublic||j.reviewedAtlas||!current())return [];
+  // A mounted verified archive selected by the user can be exported even
+  // while other pages are waiting for their current source. Only its exact
+  // privately owned visual proof qualifies; strict native input remains.
+  if(j.bundledDraftRevision&&j.reviewedPackCheck==='draft'){
+   const q=ordinaryVisualCompletionStates.get(j),prior=j.bundledDraftPrior,stage=$('pdf-compare-stage'),selected=Number(stage.dataset.page);
+   if(!q||q.doc!==doc||q.generation?.current()!==true||q.complete.size>=doc.sections.length||stage.dataset.ready!=='true'||stage.dataset.imagesReady!=='true'||stage.dataset.updating==='true'||Number($('pdf-compare-page').value)!==selected||!q.mountedVisualDraftFrames?.has(selected)||!hasCurrentVerifiedAdjacentArchiveImageReadings(prior,selected,j.imageSections[selected-1]))return [];
+   const frames=[...q.mountedVisualDraftFrames].filter(([page,f])=>q.frames.get(page)===f&&q.complete.has(page)&&q.strictPreviewPages.get(page)!==true&&eligibleCurrentInstalledVisualArchive({job:j,prior,page,ordinaryVerifiedAdjacent:true})&&currentOrdinaryArchiveReader.proof(f,{page,body:j.sections[page-1],image:j.imageSections[page-1]})?.current()===true&&f?.current()===true).map(([,f])=>f).sort((a,b)=>a.page-b.page);
+   return current()&&frames.some(f=>f.page===selected)?frames:[];
+  }
+  if(j.historyVisualPages>0||j.imageSections.some(e=>e?.publicImageSourceReadings?.length))return [];
   return currentOrdinaryMountedVisualDraftFrames(j,null,[],current);
  }catch{return [];}
 }
@@ -4850,7 +4860,7 @@ async function openEarlyDraftPreview(j,page=1,{automatic=false}={}){
 async function downloadEarlyCompletedVisualDraft(j){
  const entry=j?.earlyDraft,prior=entry?.prior,count=prior?.body.length;
  const independent=Boolean(activeBatch?.multiDocument&&!documentWorkActive(j));
- if(fullSopOffline||syntheticPublic||__LITE__||loading||earlyVisualExportBusy||(!independent&&(running||activeBatch))||j!==current||j.doc||!entry?.current()||!Number.isSafeInteger(count)||count<1||count>24||prior.completedFramePages?.length!==count||prior.images.some(r=>r.publicImageSourceReadings?.length)||prior.body.some(r=>r.nativeLabelReadings?.length||r.nativeStepReadings?.length))return false;
+ if(fullSopOffline||syntheticPublic||__LITE__||loading||earlyVisualExportBusy||(!independent&&(running||activeBatch))||j!==current||j.doc||!entry?.current()||!Number.isSafeInteger(count)||count<1||count>24||prior.completedFramePages?.length!==count||prior.images.some((r,i)=>r.publicImageSourceReadings?.length&&!hasCurrentVerifiedAdjacentArchiveImageReadings(prior,i+1,j.imageSections[i]))||prior.body.some(r=>r.nativeLabelReadings?.length||r.nativeStepReadings?.length))return false;
  const epoch=nativeSelectionEpoch,live=()=>j===current&&j.earlyDraft===entry&&!j.doc&&entry.current()&&jobs.includes(j)&&nativeSelectionEpoch===epoch&&(independent?!documentWorkActive(j):!running&&!activeBatch)&&!cancelled;
  earlyVisualExportBusy=true;if(!independent)loading=true;setButtons();
  try{
@@ -4858,7 +4868,7 @@ async function downloadEarlyCompletedVisualDraft(j){
   for(let page=1;page<=count;page++){
    const f=await readBundledCompletedVisualFrame(prior,page,{current:live,body:j.sections[page-1],image:j.imageSections[page-1]});
    const v=f?.geometry?.viewBox;
-   if(!f?.current()||!Array.isArray(f.rows)||!Array.isArray(v)||v[0]!==0||v[1]!==0||f.geometry.userUnit!==1)return false;
+   if(!f?.current()||!Array.isArray(f.rows)||!Array.isArray(v)||v[0]!==0||v[1]!==0||f.geometry.userUnit!==1||prior.images[page-1].publicImageSourceReadings?.length&&(!hasCurrentVerifiedAdjacentArchiveImageReadings(prior,page,j.imageSections[page-1])||!readVerifiedInstalledVisualArchive(f,{page,body:j.sections[page-1],image:j.imageSections[page-1]})?.current()))return false;
    sourceSHA??=f.edition;if(f.edition!==sourceSHA)return false;
    frames.push({page,width:v[2]-v[0],height:v[3]-v[1],rotation:f.geometry.rotation,canvasWidth:f.width,canvasHeight:f.height,png:f.after,pngSHA:f.afterSHA,originalPNG:f.before,originalPNGSHA:f.beforeSHA,sourceSHA:f.edition,rows:f.rows,layout:f.layout,current:f.current});
   }

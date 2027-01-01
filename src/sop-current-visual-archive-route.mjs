@@ -1,4 +1,4 @@
-import {readVerifiedInstalledVisualArchive,readCurrentSourceDerivedArchiveWorkspace,currentSourceDerivedWorkspaceImageOwner,readCurrentSourceArchiveOrigin,readCurrentSourceArchivePageSet} from './reviewed-results-pack.mjs';
+import {readVerifiedInstalledVisualArchive,hasCurrentVerifiedAdjacentArchiveImageReadings,readCurrentSourceDerivedArchiveWorkspace,currentSourceDerivedWorkspaceImageOwner,readCurrentSourceArchiveOrigin,readCurrentSourceArchivePageSet} from './reviewed-results-pack.mjs';
 import {exactPublicTechnicalImageClaim} from './public-technical-image.mjs';
 import {hasReviewedNativeOcrPage} from './reviewed-native-ocr-reading.mjs';
 import {isCapturedVisualDraftFrame} from './pdf-preview-scope.mjs';
@@ -26,7 +26,7 @@ export function eligibleFullSopVisualArchive({job,prior,authenticated,defaults,o
 }
 // Source contract for an immutable current installed visual archive shared
 // by both entries. This is deliberately separate from SOP authentication.
-export function eligibleCurrentInstalledVisualArchive({job,prior,page,onHold}={}){
+export function eligibleCurrentInstalledVisualArchive({job,prior,page,onHold,ordinaryVerifiedAdjacent=false}={}){
  const hold=(reason,p)=>{try{onHold?.(reason,p);}catch{}return false;};
  try{
   const sections=job?.doc?.sections,body=job?.sections,images=job?.imageSections;
@@ -35,7 +35,7 @@ export function eligibleCurrentInstalledVisualArchive({job,prior,page,onHold}={}
   if(job.reviewedPackCheck!=='draft'||job.reviewedAtlas)return hold('eligible-pack');
   if(job.repairs?.length||job.sessionContextualEntries?.length)return hold('eligible-local');
   if(!Array.isArray(sections)||!sections.length||sections.length!==body?.length||sections.length!==images?.length||sections.length!==prior.body?.length||sections.length!==prior.images?.length||!Array.isArray(prior.completedFramePages))return hold('eligible-sections');
-  const protectedRow=(r,i)=>r?.nativeLabelReadings?.length||r?.nativeStepReadings?.length||r?.publicImageSourceReadings?.length||!prior.completedFramePages.includes(i+1);
+  const protectedRow=(r,i)=>r?.nativeLabelReadings?.length||r?.nativeStepReadings?.length||r?.publicImageSourceReadings?.length&&!(ordinaryVerifiedAdjacent===true&&hasCurrentVerifiedAdjacentArchiveImageReadings(prior,i+1,r))||!prior.completedFramePages.includes(i+1);
   if(page!==undefined){
    if(!Number.isSafeInteger(page)||page<1||page>sections.length)return hold('eligible-page');
    if(!readCurrentSourceArchiveOrigin(prior,job.doc.fileDigest,job.file?.size))return hold('eligible-origin',page);
@@ -64,14 +64,14 @@ export function authenticatedPartialSopVisualArchivePlan({job,prior,authenticate
 // All current privately issued frame objects must survive the same live
 // source/body/figure generation. No archived-looking clone, partial page,
 // absent sibling or strict native owner can bypass hydration or placement.
-export function currentCompleteInstalledArchiveFrames({job,queue,prior,current,onHold}={}){
+export function currentCompleteInstalledArchiveFrames({job,queue,prior,current,onHold,ordinaryVerifiedAdjacent=false}={}){
  const hold=(reason,page)=>{try{onHold?.(reason,page);}catch{}return null;};
  try{
   const doc=job?.doc;
   if(typeof current!=='function'||!current())return hold('current');
   if(queue?.doc!==doc)return hold('queue-document');
   if(queue.generation?.current()!==true)return hold('queue-generation');
-  if(!eligibleCurrentInstalledVisualArchive({job,prior,onHold}))return null;
+  if(!eligibleCurrentInstalledVisualArchive({job,prior,onHold,ordinaryVerifiedAdjacent}))return null;
   if(!readCurrentSourceArchiveOrigin(prior,doc.fileDigest,job.file?.size))return hold('source-origin');
   const frames=[];
   for(const {p} of doc.sections){

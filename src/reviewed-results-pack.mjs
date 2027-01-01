@@ -700,6 +700,33 @@ export function hasCurrentSourceDerivedImageClaim(prior,edition,page,claim){
   return !!retained&&!!stamp&&stamp===completedVisualFrameReadingStamp(retained.images,{image:true})&&boundedSourceSHA256(stamp)===f.imageSHA&&retainedOwnerCoversClaim(retained,claim);
  }catch{return false;}
 }
+// An adjacent source label may already be fully positioned in an independently
+// accepted ordinary archive. Verify the actual protected photo and exact
+// source marker, not just the serialized marker or a native intent. The
+// strict native/SOP paths are not granted Save authority by this receipt.
+export function hasCurrentVerifiedAdjacentArchiveImageReadings(prior,page,image){
+ try{
+  const issued=completedVisualFrames.get(prior),f=issued?.records.get(page),markers=image?.publicImageSourceReadings;
+  if(!f||prior.revision!==issued.recipe||!Array.isArray(markers)||!markers.length)return false;
+  const retained=readSourceDerivedPage(issued.pack,page,f),r=retained?.record,stamp=completedVisualFrameReadingStamp(image,{image:true});
+  if(!r||r.sourcePhotoKind!=='current-adjacent-graphic-source-review'||r.sourceOnly!==true||r.automaticStore!==false||r.paintAuthority!==false||r.saveAuthority!==false||r.protectedDelta!==0||r.exteriorDelta!==0||
+     !stamp||stamp!==completedVisualFrameReadingStamp(prior.images[page-1],{image:true})||stamp!==completedVisualFrameReadingStamp(retained.images,{image:true})||boundedSourceSHA256(stamp)!==f.imageSHA||
+     r.sourceReview?.edition!==issued.edition||r.sourceReview?.page!==page||r.sourceReview?.rawBytes!==issued.pack.rawBytes||r.sourceReview?.pageCount!==issued.pack.pages||r.sourceReview.inventory?.annotationUnknown!==false||r.sourceReview.inventory?.unboundRaster!==false||
+     !Array.isArray(r.sourceReview.objects)||!Array.isArray(r.photos)||!Array.isArray(r.graphics)||r.photos.length!==r.sourceReview.objects.length)return false;
+  const photoProof=(o)=>r.photos.filter(p=>p.xref===o.xref&&p.assetSHA===o.rgbaSHA&&exactArray(p.sourceBox,o.box)&&p.changedPixels===0&&digest.test(p.sourceCropRGBASHA??'')&&p.sourceCropRGBASHA===p.afterCropRGBASHA);
+  if(r.sourceReview.objects.some(o=>photoProof(o).length!==1))return false;
+  const seen=new Set();
+  for(const m of markers){
+   const i=m?.i;if(!Number.isSafeInteger(i)||i<0||i>=image.lines.length||seen.has(i)||image.unresolved?.[i]===true)return false;seen.add(i);
+   const claims=currentImageClaims.filter(c=>c.edition===issued.edition&&c.page===page&&c.rotation===f.geometry.rotation&&c.photoAdjacentReading===true&&c.rgbaSHA===m.owner&&exactArray(c.sourceReadingBox,m.box)&&c.source===image.lines[i]&&c.target===image.result[i]);
+   if(claims.length!==1)return false;const c=claims[0],o=r.sourceReview.objects.filter(o=>o.operatorIndex===c.operatorIndex&&o.rgbaSHA===c.rgbaSHA&&o.width===c.width&&o.height===c.height&&exactArray(o.box,c.anchor));
+   if(o.length!==1||photoProof(o[0]).length!==1)return false;
+   const g=r.graphics.filter(g=>g.ordinal===i&&g.sourceOwner===m.owner&&exactArray(g.sourceBox,m.box)&&g.source===c.source&&g.target===c.target&&g.priorWhite===true&&Array.isArray(g.boxes)&&g.boxes.length>0&&Array.isArray(g.changedInkPixels)&&g.changedInkPixels.length===g.boxes.length&&g.changedInkPixels.every(x=>Number.isSafeInteger(x)&&x>0)&&Array.isArray(g.afterCropRGBASHA)&&g.afterCropRGBASHA.length===g.boxes.length&&g.afterCropRGBASHA.every(x=>digest.test(x)));
+   if(g.length!==1)return false;
+  }
+  return true;
+ }catch{return false;}
+}
 // A complete independently reviewed current graphic owner supersedes its old
 // provisional OCR rows. This is archive reading custody, not approval of the
 // older target, a new source label, or a paint/Store/Save receipt.
