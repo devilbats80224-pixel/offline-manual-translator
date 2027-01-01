@@ -222,3 +222,22 @@ test('large actual-sized RGBA composition and projection retain exact protected 
  assert.equal(mergeReviewedDamagedPreviewPixels(original,base,visible,width,height,[[100,100,101,101]]),null);
  const bad=delta.merged.slice();bad[0]=10;assert.equal(await projectReviewedDamagedMergedRegions({...args,merged:bad}),null);
 });
+
+test('damaged full source admission has no artificial owner, source-byte, page-count, raw-item or operator count ceiling',async()=>{
+ const {createHash}=await import('node:crypto'),{boundedSourceSHA256:sha}=await import('../src/bounded-source-sha.mjs');
+ const src=await readFile(new URL('../src/native-reviewed-damaged-physical-source.mjs',import.meta.url),'utf8'),code=src.replace(/^import .*?;$/gm,'').replace(/^export /gm,'');
+ // Controlled source pipeline seam: no external original, PDF reparse,
+ // raster or native-painted output. Exact byte custody is real.
+ const source=new Uint8Array(16*1024*1024+1),edition=createHash('sha256').update(source).digest('hex'),count=5,page=25,units=Array.from({length:count},(_,i)=>({orig:'Source � '+i,text:'Source � '+i,tr:null,boxes:[{x:1,y:10+i*20,w:20,h:10,noOverlay:false}]}));
+ const section={p:page,label:'25',view:{rotation:0},units},doc={fileDigest:edition,sections:Array.from({length:page},(_,i)=>i+1===page?section:{p:i+1,label:String(i+1)})};
+ const lines=units.map(u=>u.orig),body={label:section.label,lines,result:lines.slice(),unresolved:lines.map(()=>true)},ordinals=lines.map((_,i)=>i),targets=lines.map((_,i)=>'譯文 '+i),view={splitGroups:ordinals.map(i=>({members:[{page,ordinal:i+1,originalSourceSHA:sha(lines[i]),logicalSourceSHA:sha('Logical '+i)}],sourceSHA:sha('Logical '+i),targetSHA:sha(targets[i])})),result:targets};
+ const owners=lines.map((s,i)=>({role:'native-extraction-source-items-only',sourceSHA:sha(s),geometrySHA:'geometry'+i,indices:[i]}));
+ const list={fnArray:Array.from({length:6001},(_,i)=>i),argsArray:Array.from({length:6001},()=>[])},raw={items:Array.from({length:1501},(_,i)=>({str:i<count?lines[i]:''}))};
+ let calls=0,closes=0,geometryConflict=false;const open=bytes=>{calls++;assert.equal(bytes.length,source.length);return {promise:Promise.resolve({numPages:page,getPage:async n=>{assert.equal(n,page);return {rotate:0,getViewport:()=>({}),getOperatorList:async()=>list,getTextContent:async()=>raw,getAnnotations:async()=>[]};}}),destroy:async()=>{closes++;}};};
+ const deps={readNativeMainBodyProjection:(v,d,b)=>v===view&&d===doc&&b===body?v:null,nativeItemOwnershipForDocument:()=>({rows:owners}),nativeItemOwnershipForPage:()=>({rows:owners}),denseOwnDataArray,plainBytes:reviewedFixedBytes,copyReviewedFixedBytes,equalBytes:equalReviewedFixedBytes,sha,extractNativePdfPageText:async()=>({section}),recoverNativeDamagedLigatureSource:({unit})=>{const i=units.indexOf(unit);return {source:'Logical '+i,occurrences:[{rawIndex:i,operator:i}]};},reviewedLogicalRoleGeometryCensus:({memberOrdinals:[i]})=>({scopes:[[1,10+i*20,21,20+i*20]],protectedSource:[],conflicts:geometryConflict?[0]:[]})};
+ const api=new Function(...Object.keys(deps),code+'\nreturn {captureNativeReviewedDamagedPhysicalIntent,prepareNativeReviewedDamagedPhysicalSource,readNativeReviewedDamagedPhysicalSource};')(...Object.values(deps));
+ let live=true;const current=()=>live,holds=[];const intent=api.captureNativeReviewedDamagedPhysicalIntent({doc,body,view,ordinals,current,onHold:r=>holds.push(r)});assert.ok(intent);assert.deepEqual(intent.ordinals,ordinals);
+ const proof=await api.prepareNativeReviewedDamagedPhysicalSource({intent,source,open,OPS:{},current,onHold:r=>holds.push(r)});assert.ok(proof,holds.join(","));assert.deepEqual(proof.targets.map(t=>t.ordinal),ordinals);assert.equal(proof.paintAuthority,false);assert.deepEqual([calls,closes],[1,1]);assert.deepEqual(holds,[]);
+ geometryConflict=true;assert.equal(await api.prepareNativeReviewedDamagedPhysicalSource({intent,source,open,OPS:{},current,onHold:r=>holds.push(r)}),null);assert.equal(holds.at(-1),'source-geometry-protected-conflict');
+ assert.equal(api.captureNativeReviewedDamagedPhysicalIntent({doc,body,view,ordinals:[0,1,2,3,3],current}),null);live=false;assert.equal(api.readNativeReviewedDamagedPhysicalSource(proof,{intent,source}),null);
+});

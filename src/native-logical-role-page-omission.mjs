@@ -37,7 +37,7 @@ const MAX_CONTENT=65536,MAX_SLOTS=192,MAX_SOURCE=16*1024*1024;
 // never physical/paint authority.
 export function compileExactNativeOwnedShowTranscript(items,out){
  try{
-  if(!dense(items)||!dense(out)||!items.length||!out.length||items.length>1500||out.length>192)return null;
+  if(!dense(items)||!dense(out)||!items.length||!out.length)return null;
   const get=(o,k)=>{const d=Object.getOwnPropertyDescriptor(o,k);if(d&&!Object.hasOwn(d,'value'))throw Error('native-show-data');return d?.value;};
   const raw=items.map(r=>{const t=get(r,'str');if(t!==undefined&&typeof t!=='string')throw Error('native-show-text');return t??'';});
   const shown=out.map((r,i)=>{const t=get(r,'text'),op=get(r,'i'),eligible=get(r,'eligible');if(typeof t!=='string'||!Number.isSafeInteger(op)||op<0||i&&op<=get(out[i-1],'i')||typeof eligible!=='boolean')throw Error('native-show-proof');return t;});
@@ -131,7 +131,7 @@ async function inspect(open,OPS,source,pageNumber,withSource=false,rawSeal=false
   // Reopen every raw-sealed native proof in the same explicit proof mode;
   // ordinary document display and nonreviewed reads remain unchanged.
   const sealRaw=rawSeal||!!withSource?.reviewed;task=open(source.slice(),...(sealRaw?[{disableFontFace:true,fontExtraProperties:true}]:[]));const pdf=await task.promise,page=await pdf.getPage(pageNumber),list=await page.getOperatorList(),raw=await page.getTextContent(),transcript=captureBoundedNativeLogicalOmissionTranscript(page,list,OPS);
-  if(!transcript||list.fnArray.length>6000||pdf.numPages>24||raw.items.length>1500)return null;
+  if(!transcript||!dense(list.fnArray)||!dense(raw.items))return null;
   const rawOperatorList=sealRaw?adjacentOperatorSnapshot(list)?.list:null;if(sealRaw&&!rawOperatorList)return null;
   const items=raw.items.filter(x=>typeof x.str==='string').map(x=>[x.str,x.transform,x.width,x.height]);
   if(!withSource)return {transcript,items,view:page.view,rotation:page.rotate,pages:pdf.numPages,...(rawSeal?{rawOperatorList}:{})};
@@ -197,7 +197,7 @@ export async function prepareReviewedLogicalRolePageOmission({source,sourceSha,p
  const hold=(stage,ordinal,detail)=>{flush();try{onHold?.(stage,ordinal,detail);}catch{}return null;};
  try{
   const privateRequested=reviewedDamagedSource!==undefined||reviewedDamagedIntent!==undefined;
-  if(!(privateRequested?reviewedFixedBytes(source):plainBytes(source))||source.length<1||source.length>MAX_SOURCE||!/^[a-f0-9]{64}$/u.test(sourceSha??'')||!Number.isSafeInteger(pageNumber)||pageNumber<1||pageNumber>24||!dense(ordinals)||!ordinals.length||ordinals.length>4||ordinals.some((n,i)=>!Number.isSafeInteger(n)||n<0||i&&n<=ordinals[i-1])||typeof open!=='function'||!OPS||typeof current!=='function')return hold('omission-input');
+  if(!(privateRequested?reviewedFixedBytes(source):plainBytes(source))||source.length<1||!privateRequested&&source.length>MAX_SOURCE||!/^[a-f0-9]{64}$/u.test(sourceSha??'')||!Number.isSafeInteger(pageNumber)||pageNumber<1||!privateRequested&&pageNumber>24||!dense(ordinals)||!ordinals.length||!privateRequested&&ordinals.length>4||ordinals.some((n,i)=>!Number.isSafeInteger(n)||n<0||i&&n<=ordinals[i-1])||typeof open!=='function'||!OPS||typeof current!=='function')return hold('omission-input');
   const sealed=privateRequested?copyReviewedFixedBytes(source):source.slice(),selectedOrdinals=ordinals.slice();let valid=true;
   const sameOrdinals=()=>dense(ordinals)&&same(ordinals,selectedOrdinals),sameReviewedInput=()=>equalReviewedFixedBytes(source,sealed)&&sameOrdinals();
   const reviewed=privateRequested?readNativeReviewedDamagedPhysicalSource(reviewedDamagedSource,{intent:reviewedDamagedIntent,source}):null;if(privateRequested&&(!reviewed||!sameReviewedInput()))return hold('omission-input-proof');
@@ -215,7 +215,7 @@ export async function prepareReviewedLogicalRolePageOmission({source,sourceSha,p
   }catch{return valid=false;}};
   if(!live()||await hash(sealed)!==sourceSha||!live())return hold('omission-current');note('omission-input-current');
   const pdf=await PDFDocument.load(sealed,{updateMetadata:false,throwOnInvalidObject:true}),c=await content(pdf,pageNumber);if(!c||!live())return hold('omission-content');note('omission-content-ready');
-  const tokens=tokenize(c.text),slots=tokens&&quotedShowOps(tokens);if(!slots?.length||slots.length>MAX_SLOTS||tokens.some(t=>["'",'"','Tr'].includes(t.word)))return hold('omission-slots');
+  const tokens=tokenize(c.text),slots=tokens&&quotedShowOps(tokens);if(!slots?.length||!privateRequested&&slots.length>MAX_SLOTS||tokens.some(t=>["'",'"','Tr'].includes(t.word)))return hold('omission-slots');
   const original=reviewed?readNativeReviewedDamagedOriginalInspection(reviewedDamagedSource,{intent:reviewedDamagedIntent,source,open,OPS}):null;
   let before=null;
   if(original){
@@ -433,7 +433,7 @@ export async function prepareReviewedDamagedAdaptivePaintPlan({groups,omission,s
    }
    owners.push({ordinal:g.ordinal,sourceScopes:sources.map(q=>q.slice()),targetScopes:flow.targetScopes.map(q=>q.slice()),start,end:rows.length});
   }
-  if(!rows.length||rows.length>24||!live()||!await nativeReviewedDamagedPageOmissionCurrent(omission,source)||!live())return null;
+  if(!rows.length||!live()||!await nativeReviewedDamagedPageOmissionCurrent(omission,source)||!live())return null;
   const plan=freezePlain({rows,slots:rows.map(r=>({scope:r.box,used:true,ink:r.ink})),sourceScopes,sourceInks,targetScopes,owners,...(groups.some(g=>g.background)?{sourceBackgrounds,targetBackgrounds,backgrounds:groups.filter(g=>g.background).map(g=>g.background)}:{}),adaptive:true,sourceOnly:true,paintAuthority:false});
   freezePlain(segments);reviewedDamagedAdaptivePlans.set(plan,{groups,omission,source,segments,live});return plan;
  }catch{return null;}

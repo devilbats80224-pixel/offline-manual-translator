@@ -214,7 +214,7 @@ function capture(page,list,OPS,displayRotation,allowHelveticaDefault=false,style
 // no graphics exception or paint grant. A separate source-only caller must
 // independently bind raw content slots and preserved original resources.
 export function captureBoundedNativeLogicalOmissionTranscript(page,list,OPS,{glyphGeometry=false}={}){
- try{return page?.rotate===0&&Array.isArray(list?.fnArray)&&list.fnArray.length<=6000?capture(page,list,OPS,0,false,false,glyphGeometry):null;}
+ try{return page?.rotate===0&&Array.isArray(list?.fnArray)?capture(page,list,OPS,0,false,false,glyphGeometry):null;}
  catch{return null;}
 }
 // The ordinary visual source scene is already completely leased from the
@@ -237,7 +237,7 @@ export function captureRotatedOrdinaryLogicalSourceTranscript(page,list,OPS,{dis
  try{return [90,180,270].includes(page?.rotate)&&Array.isArray(list?.fnArray)&&list.fnArray.length<=6000?capture(page,list,OPS,page.rotate,false,true,distinctGlyphGeometry===true,true):null;}catch{return null;}
 }
 export function captureBoundedNativeLogicalStyleTranscript(page,list,OPS){
- try{return page?.rotate===0&&Array.isArray(list?.fnArray)&&list.fnArray.length<=6000?capture(page,list,OPS,0,false,true):null;}
+ try{return page?.rotate===0&&Array.isArray(list?.fnArray)?capture(page,list,OPS,0,false,true):null;}
  catch{return null;}
 }
 // The independently decoded source/probe carry the exact selected show

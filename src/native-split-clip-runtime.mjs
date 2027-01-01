@@ -433,7 +433,7 @@ export async function translateSplitClipLogicalInput(token,doc,page,unit,{terms,
  const comparisonRelation=!relation?await prepareComparisonCaptionRelation(token,doc,page,unit,proof,{terms,context,current,companionCurrent}):null;
  if(comparisonRelation)relation=comparisonRelation;
  const deterministic=archiveReading??comparisonRelation??(relation?.mergedOwnerVariant?relation:null)??(maintenance?recoveredMaintenanceReading(source):relation);
- if(source.length>550||source.includes('\ufffd')||!deterministic&&((source.match(/[A-Za-z]{2,}/gu)?.length??0)<4||completeParagraphParts(source)?.length!==1)){attempt.state='source-not-admissible';return null;}
+ if(source.includes('\ufffd')||!deterministic&&(source.length>550||(source.match(/[A-Za-z]{2,}/gu)?.length??0)<4||completeParagraphParts(source)?.length!==1)){attempt.state='source-not-admissible';return null;}
  const section=doc.sections[page-1],lines=section.units.map(u=>u.text);
  if(!same(context?.nativePageLines,lines)||context.documentDigest!==doc.fileDigest||context.sourcePage!==page||lines[proof.ordinal]!==unit.orig){attempt.state='source-context-held';return null;}
  const termStamp=JSON.stringify([...terms]),contextStamp=()=>JSON.stringify([context.nativePageLines,context.nativeAdjacentPageLines,context.nativeDocumentLines,context.maintenanceContext,context.documentMaintenanceContext,context.chamberScope,context.cassetteFeedContext,context.documentScope,context.documentDigest,context.sourcePage]),contextBytes=contextStamp(),logicalLines=lines.slice();logicalLines[proof.ordinal]=source;

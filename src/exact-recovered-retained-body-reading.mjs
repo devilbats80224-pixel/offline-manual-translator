@@ -7,6 +7,7 @@ import {boundedSourceSHA256 as sha} from './bounded-source-sha.mjs';
 import {printedNumericInvariant} from './printed-literal-policy.mjs';
 import {admitsDomainSentence} from './domain-candidate-admission.mjs';
 import {projectRequiredTerminology} from './required-chamber-terminology.mjs';
+import {readAcceptedPageAssociation,readPositiveApprovedSense} from './reviewed-accepted-page-associations.mjs';
 import {conditionScreen,exactBrandOrder} from './whole-source-operational-screen.mjs';
 const edition='6b257c08507a149d252142216543f372a3c835b7af2f9fb9fba6625834a596e7';
 // Only complete genuine public source targets, independently recovered from
@@ -45,9 +46,20 @@ export function prepareExactRecoveredRetainedBodyReading({token,doc,page,unit,te
   if(typeof current!=='function'||typeof blocked!=='function'||!(terms instanceof Map)||!current())return null;
   const proof=readSplitClipNativeInput(token,doc,page,unit),identity=readSplitClipLogicalIdentity(token,doc,page,unit);
   if(!identity||proof?.kind!=='damaged-ligature'||doc.sections[page-1].units[identity.ordinal]!==unit||identity.originalSourceSHA!==sha(unit.orig))return null;
-  const key=JSON.stringify([identity.edition,page,identity.ordinal]),pin=pins.get(key)??knownPins.get(key);
+  const key=JSON.stringify([identity.edition,page,identity.ordinal]),section=doc.sections[page-1],raw=unit.orig,readCurrentOrigin=()=>{
+   if(section.units.filter(u=>u.orig===raw).length!==1)return null;
+   const r=readAcceptedPageAssociation({edition:identity.edition,page,kind:'body',source:raw}),positive=r&&readPositiveApprovedSense(raw,{edition:identity.edition,page,kind:'body'});
+   return positive?.scope==='exact-source-origin'&&positive.targetSHA===r.targetSHA&&r.sourceSHA===identity.originalSourceSHA?r:null;
+  };
+  const exactOrigin=readCurrentOrigin(),cataloguePin=pins.get(key)??knownPins.get(key);
+  // The logical source spelling comes only from the independently minted
+  // current glyph recovery token. The complete approved relation is already
+  // bound to the exact raw occurrence; no new spelling or fragment is learned.
+  const compatiblePin=!cataloguePin||cataloguePin.originalSourceSHA===identity.originalSourceSHA&&cataloguePin.logicalSourceSHA===identity.logicalSourceSHA&&cataloguePin.targetSHA===exactOrigin?.targetSHA;
+  const approvedFallback=exactOrigin&&compatiblePin&&(!cataloguePin||cataloguePin.ownerSHA&&cataloguePin.ownerSHA!==identity.ownerSHA)?Object.freeze({originalSourceSHA:identity.originalSourceSHA,logicalSourceSHA:identity.logicalSourceSHA,text:exactOrigin.translation,targetSHA:exactOrigin.targetSHA}):null;
+  const pin=approvedFallback??cataloguePin;
   if(!pin||!hex(identity.ownerSHA)||pin.ownerSHA&&pin.ownerSHA!==identity.ownerSHA||['originalSourceSHA','logicalSourceSHA'].some(k=>pin[k]!==identity[k])||sha(proof.source)!==pin.logicalSourceSHA)return null;
-  const context=contexts.get(key),neighbor=context&&doc.sections[page-1].units[context[3]],contextCurrent=()=>!context||neighbor&&doc.sections[page-1].units[context[3]]===neighbor&&neighbor.orig===context[6]&&sha(neighbor.orig)===context[4]&&sha(context[7])===context[5]&&!blocked(neighbor,neighbor.orig);
+  const context=contexts.get(key),neighbor=context&&doc.sections[page-1].units[context[3]],originCurrent=()=>{if(!approvedFallback)return true;const r=readCurrentOrigin();return r?.targetSHA===exactOrigin.targetSHA&&r.evidenceSHA===exactOrigin.evidenceSHA&&r.translation===exactOrigin.translation;},contextCurrent=()=>originCurrent()&&(!context||neighbor&&doc.sections[page-1].units[context[3]]===neighbor&&neighbor.orig===context[6]&&sha(neighbor.orig)===context[4]&&sha(context[7])===context[5]&&!blocked(neighbor,neighbor.orig));
   if(!contextCurrent())return null;
   const source=proof.source,text=pin.text,termIntent=captureReviewedReconstructedTermIntent(terms,source),stamp=JSON.stringify([...Map.prototype.entries.call(terms)]);
   if(!termIntent||!printedNumericInvariant(source,text).exact||!admitsDomainSentence(source,text)||!conditionScreen(source,text)||!exactBrandOrder(source,text)||projectRequiredTerminology(source,text,terms)!==text)return null;
@@ -55,7 +67,7 @@ export function prepareExactRecoveredRetainedBodyReading({token,doc,page,unit,te
    const now=readSplitClipLogicalIdentity(token,doc,page,unit),read=readSplitClipNativeInput(token,doc,page,unit);
    return valid=current()===true&&contextCurrent()&&termIntent()&&JSON.stringify([...Map.prototype.entries.call(terms)])===stamp&&!blocked(unit,unit.orig)&&!blocked(unit,source)&&now?.edition===identity.edition&&now?.page===page&&now?.ordinal===identity.ordinal&&now.ownerSHA===identity.ownerSHA&&['originalSourceSHA','logicalSourceSHA'].every(k=>now[k]===pin[k])&&read?.source===source&&current()===true;
   }catch{return valid=false;}};
-  return live()?Object.freeze({...identity,source,text,sourceSHA:pin.logicalSourceSHA,targetSHA:pin.targetSHA,sourceOnly:true,review:true,semanticAccepted:false,paintAuthority:false,saveAuthority:false,automaticStore:false,oldMemoryEligible:false,current:live}):null;
+  return live()?Object.freeze({...identity,source,text,sourceSHA:pin.logicalSourceSHA,targetSHA:pin.targetSHA,sourceOnly:true,review:true,semanticAccepted:false,paintAuthority:false,saveAuthority:false,automaticStore:false,oldMemoryEligible:false,...(approvedFallback?{sourceApprovedExactOrigin:true,sourceEvidenceSHA:exactOrigin.evidenceSHA}:{}),current:live}):null;
  }catch{return null;}
 }
 

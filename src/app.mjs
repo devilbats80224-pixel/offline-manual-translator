@@ -1056,7 +1056,7 @@ async function drainSharedOrdinaryVisualCompletion(){
     const pageStart=preflightStarted,stages=preflightStages;let lastPublished=-Infinity;
     const observe=entry=>{if(!entry)return;appendOrdinaryVisualStageEvidence(stages,entry);if(entry.elapsedMs-lastPublished>=500||entry.stage.endsWith('-end')){lastPublished=entry.elapsedMs;const tab=[...$('queue').querySelectorAll('.doc-tab')].find(b=>b.dataset.job===j.id);if(tab)tab.dataset.visualActivePhase=JSON.stringify({page,...entry});}};
     observe({stage:'owner-cover-start',elapsedMs:Math.round(performance.now()-pageStart)});const cover=prepareOrdinaryAdaptivePreviewCover(j,page,surface);if(cover?.supplementalGroups)item.entry.preparedGroups.set(page,cover.supplementalGroups);observe({stage:'owner-cover-end',elapsedMs:Math.round(performance.now()-pageStart)});
-    const damagedCover=prepareReviewedDamagedExportCover(j,page);observe({stage:'damaged-cover-end',elapsedMs:Math.round(performance.now()-pageStart)});
+    const damagedCover=prepareReviewedDamagedExportCover(j,page,stage=>observe({stage,elapsedMs:Math.round(performance.now()-pageStart)}));observe({stage:'damaged-cover-end',elapsedMs:Math.round(performance.now()-pageStart)});
     return captureBackgroundPdfVisualPage({job:j,page,allocate:()=>[document.createElement('canvas'),document.createElement('canvas')],figureRevision:()=>coverageRevision(j),cover,damagedCover,retainedOrdinaryBlocked:ordinaryArchiveReadOptions(j).blocked,retainedOrdinaryTerms:termsFor(j),retainedOrdinarySplitReadings:nativeSplitClipReadings.get(j.sections[page-1])??[],current:()=>live()&&workCurrent(),pageCurrent:stable,signal:controller.signal,batchToken,onProgress:async frame=>{if(!live()||frame?.partial!==true||!Array.isArray(frame.rows))return;const old=q.frames.get(page);if(old&&(!old.partial||old.rows.length>=frame.rows.length))return;
       const evidence=ordinaryVisualPartialEvidence(page,frame,doc.fileDigest,performance.now()-pageStart,stages);if(!evidence)return;
       q.frames.set(page,frame);q.firstMs??=Math.round(performance.now()-q.started);q.pageEvidence.set(page,evidence);publishOrdinaryVisualCompletion(j,q);
@@ -2097,7 +2097,7 @@ async function prepareLogicalOwnerPage(j,{doc,section,byUnit,terms,context,revis
    const rolePin=reviewedLogicalRolePin(doc,section.p,unit),role=rolePin?reviewedLogicalRoleProjection({doc,page:section.p,unit,tokens:[{token,page:section.p,unit}]}):null;
    const matching=e=>e.scope===exactScope&&(e.source===proof.source||role&&e.source===role.source)&&e.association?.version===2&&e.association.edition===doc.fileDigest&&e.association.page===section.p;
    const known=active.filter(matching),usable=entries.filter(matching);
-   if(rolePin||known.length)selected.push({unit,token,proof,rolePin,role,known,usable:rolePin&&!role?false:known.length===0?!!role:known.length===1&&usable.length===1&&known[0]===usable[0]&&(!role||known[0].source===role.source)});
+   if(rolePin||known.length||ordinaryRetainedSingles instanceof Map)selected.push({unit,token,proof,rolePin,role,known,usable:rolePin&&!role?false:known.length===0?!!role:known.length===1&&usable.length===1&&known[0]===usable[0]&&(!role||known[0].source===role.source)});
   }
   if(!selected.length)return out;
   // Preserve correction precedence on both old physical and new logical
@@ -2113,10 +2113,11 @@ async function prepareLogicalOwnerPage(j,{doc,section,byUnit,terms,context,revis
    // bundled logical role even when no user-owned slot existed. Reserve it
    // only with the genuine whole role projection, exact current retained row
    // witness and the same current override fence (including other members).
-   if(ordinaryRetainedSingles instanceof Map&&rolePin&&role&&known.length===0){
-    const blocked=(u,logical)=>overridden(u,logical)||overridden(unit,role.source)||role.members.slice(1).some(m=>{const member=doc.sections[m.page-1]?.units[m.ordinal];return !member||overridden(member,member.orig);});
+   if(ordinaryRetainedSingles instanceof Map&&(!rolePin||role)&&known.length===0){
+    const blocked=(u,logical)=>overridden(u,logical)||!!role&&(overridden(unit,role.source)||role.members.slice(1).some(m=>{const member=doc.sections[m.page-1]?.units[m.ordinal];return !member||overridden(member,member.orig);}));
     const retained=prepareOrdinaryExactRecoveredRoleReading({token,doc,page:section.p,unit,terms,context,current:live,blocked});
     if(retained?.current()){ordinaryRetainedSingles.set(unit,retained);continue;}
+    if(!rolePin&&!known.length)continue;
    }
    // A wrong-sense or ambiguous active slot is known-but-refused, not an
    // absent slot entitled to another model call. No extra source work.
@@ -2378,30 +2379,31 @@ function prepareOrdinaryAdaptivePreviewCover(j,page,surface,onStage){
   bindOrdinaryAdaptiveCoverOperation(cover,{structureCurrent,rowCurrent});map.set(key,cover);while(map.size>4)map.delete(map.keys().next().value);return cover;
  }catch{return held('adaptive-cover-exception-held');}finally{ordinarySourceStage('cover-end');}
 }
-function prepareReviewedDamagedExportCover(j,page=null){
+function prepareReviewedDamagedExportCover(j,page=null,onHold){
+ const hold=reason=>{try{onHold?.('damaged-cover-'+reason+'-held');}catch{}return null;};
  try{
   const doc=j.doc,all=j.sections,selected=page===null?doc.sections:[doc.sections[page-1]],snap=[];
   let cache=reviewedDamagedExportCovers.get(j);if(!cache){cache=new Map();reviewedDamagedExportCovers.set(j,cache);}const prior=cache.get(page);if(prior?.current())return prior;cache.delete(page);
   const found=[];let valid=true;
   for(const s of selected){
-   if(!s)return null;const matches=all.filter(b=>b.label===s.label);if(matches.length!==1)return null;
+   if(!s)return hold('page');const matches=all.filter(b=>b.label===s.label);if(matches.length!==1)return hold('body');
    const body=matches[0],paragraphs=nativeParagraphReadings.get(body),split=nativeSplitClipReadings.get(body);
-   if(paragraphs?.length||doc.publicCrossPageReviewedReadingAt?.(s.p)||s.p>1&&doc.publicCrossPageReviewedReadingAt?.(s.p-1))return null;
-   if(split?.length){const view=currentReviewedDamagedBodyView(j,body);if(found.length>=4||!view?.current()||view.groups.length||!view.splitGroups?.length||view.splitGroups.some(g=>g.members.length!==1))return null;
+   if(paragraphs?.length||doc.publicCrossPageReviewedReadingAt?.(s.p)||s.p>1&&doc.publicCrossPageReviewedReadingAt?.(s.p-1))return hold('competing-owner');
+   if(split?.length){const view=currentReviewedDamagedBodyView(j,body);if(!view?.current())return hold('projection');if(view.groups.length||!view.splitGroups?.length||view.splitGroups.some(g=>g.members.length!==1))return hold('group-role');
     let previewSubset=null;
     if(view.splitGroups.length!==split.length){
-     if(page===null||page!==s.p)return null;
+     if(page===null||page!==s.p)return hold('subset');
      previewSubset=captureReviewedDamagedPreviewSubset({doc,body,view,records:split,current:()=>j.doc===doc&&j.sections===all&&doc.sections[s.p-1]===s&&all.includes(body)&&nativeSplitClipReadings.get(body)===split});
-     if(!previewSubset)return null;
+     if(!previewSubset)return hold('subset');
     }
     found.push(Object.freeze({page:s.p,view,body,previewSubset}));}
    snap.push({s,body,paragraphs,split});
   }
-  if(!found.length)return null;Object.freeze(found);
+  if(!found.length)return selected.some(s=>s?.units?.some(u=>u.orig?.includes('\ufffd')))?hold('no-reading'):null;Object.freeze(found);
   const registered=()=>found.every(f=>doc.nativeReviewedDamagedBodyViewCurrent?.(f.body,f.view)===true&&(!f.previewSubset||readReviewedDamagedPreviewSubset(f.previewSubset,doc,f.view)===f.previewSubset));
   const live=()=>{try{return valid=valid&&j.doc===doc&&j.sections===all&&registered()&&snap.every(x=>doc.sections[x.s.p-1]===x.s&&all.filter(b=>b.label===x.body.label).length===1&&all.includes(x.body)&&nativeParagraphReadings.get(x.body)===x.paragraphs&&nativeSplitClipReadings.get(x.body)===x.split&&!doc.publicCrossPageReviewedReadingAt?.(x.s.p)&&!(x.s.p>1&&doc.publicCrossPageReviewedReadingAt?.(x.s.p-1)))&&registered();}catch{return valid=false;}};
-  if(!live())return null;const cover=Object.freeze({selection:page,pages:Object.freeze(found.map(f=>Object.freeze({page:f.page,view:f.view}))),...(found.length===1?{page:found[0].page,view:found[0].view,...(found[0].previewSubset?{previewSubset:found[0].previewSubset}:{})}:{}),current:live});cache.set(page,cover);while(cache.size>3)cache.delete(cache.keys().next().value);return cover;
- }catch{return null;}
+  if(!live())return hold('current');const cover=Object.freeze({selection:page,pages:Object.freeze(found.map(f=>Object.freeze({page:f.page,view:f.view}))),...(found.length===1?{page:found[0].page,view:found[0].view,...(found[0].previewSubset?{previewSubset:found[0].previewSubset}:{})}:{}),current:live});cache.set(page,cover);while(cache.size>3)cache.delete(cache.keys().next().value);return cover;
+ }catch{return hold('exception');}
 }
 function clearMainBodyProjection(record){
  const {pre,note,body}=record;
@@ -6476,6 +6478,14 @@ async function translateJobs(selection=jobs,{focusPage=0,bodyFigurePrefetch=null
             const token=splitClipByUnit.get(u)??null,held=splitClipHeldPhysicalDraft(u,token,coverageDoc,s.p);
             if(!held)throw Error('原始字形證據已失效。');
             const reading=token&&readSplitClipNativeInput(token,coverageDoc,s.p,u);
+            // A complete exact approved raw occurrence can supply reading
+            // text when native glyph reconstruction is independently held.
+            // Native placement stays unresolved and no logical token is
+            // invented. Genuine existing group/proof retains precedence.
+            if(!reading&&!groupOwner&&u.orig.includes('\ufffd')&&!conflict){
+             const approvedRaw=acceptedBodyReadings.get(u);
+             if(approvedRaw?.current()&&approvedRaw.kind==='body')return {...held,a:Object.freeze({...held.a,text:approvedRaw.text,issue:'native-approved-damaged-reading-physical-held'}),splitClipInput:null,splitClipCurrent,fallbackCurrent:approvedRaw.current};
+            }
             // The logical input is a review-only reading candidate. Current
             // user/source conflicts suppress even that separate draft input.
             const intactMember=!reading&&groupOwner?.current()?readAdjacentLogicalIntactMember(groupOwner.group,coverageDoc,s.p,u):null;

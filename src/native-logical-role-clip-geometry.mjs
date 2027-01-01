@@ -48,12 +48,12 @@ export function exactNonpaintingPageClips(list,view,OPS,{partial=false}={}){
 // Callers cannot use this result to remove an operator or paint pixels.
 export function reviewedLogicalRoleGeometryCensus({section,raw,list,OPS,memberOrdinals,annotationCount,selectedOperators=null}={}){
  try{
-  if(section?.view?.rotation!==0||!dense(memberOrdinals)||!memberOrdinals.length||memberOrdinals.length>4||
+  if(section?.view?.rotation!==0||!dense(memberOrdinals)||!memberOrdinals.length||
     memberOrdinals.some((n,i)=>!Number.isSafeInteger(n)||n<0||i>0&&n!==memberOrdinals[i-1]+1))return null;
   const owners=nativeItemOwnershipForPage(section)?.rows,view=section.view.viewBox,selected=[],scopes=[];
   for(const n of memberOrdinals){const u=section.units[n],o=owners?.[n];if(!u||o?.role!=='native-extraction-source-items-only'||u.orig!==u.text||sha(u.orig)!==o.sourceSHA||o.indices.some(i=>selected.length&&i<=selected.at(-1))||u.boxes.some(b=>b.noOverlay!==false))return null;
    selected.push(...o.indices);scopes.push(...u.boxes.map(b=>[b.x,b.y-b.h*.22,b.x+b.w,b.y+b.h*.88]));}
-  if(!scopes.length||scopes.length>24||!scopes.every(q=>rect(q)&&q[0]>=view[0]&&q[1]>=view[1]&&q[2]<=view[2]&&q[3]<=view[3])||scopes.some((q,i)=>scopes.some((r,j)=>i!==j&&overlap(q,r))))return null;
+  if(!scopes.length||!scopes.every(q=>rect(q)&&q[0]>=view[0]&&q[1]>=view[1]&&q[2]<=view[2]&&q[3]<=view[3])||scopes.some((q,i)=>scopes.some((r,j)=>i!==j&&overlap(q,r))))return null;
   const clips=exactNonpaintingPageClips(list,view,OPS);if(!clips)return null;
   const original=atomicSourceProtectedGeometry(raw,new Set(selected),list,view,OPS);
   // This shallow copy is only consumed by the protected-geometry census.

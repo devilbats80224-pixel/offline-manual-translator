@@ -46,3 +46,27 @@ test('actual retained Fo14 and TEL approved source pins route ordinary single re
  assert.match(app,/logicalGroupBlocked=u=>ordinaryRetainedSingles\?\.has\(u\)/);
  assert.match(app,/requiredRetainedReading:retainedSingle\?\?null/);
 });
+
+test('current exact damaged source origin survives prior task-local owner ID only with independently recovered identical complete logical source',async()=>{
+ const {readAcceptedPageAssociation,readPositiveApprovedSense}=await import('../src/reviewed-accepted-page-associations.mjs'),{captureReviewedReconstructedTermIntent}=await import('../src/reconstructed-history-reading.mjs'),{printedNumericInvariant}=await import('../src/printed-literal-policy.mjs'),{admitsDomainSentence}=await import('../src/domain-candidate-admission.mjs'),{projectRequiredTerminology}=await import('../src/required-chamber-terminology.mjs'),{conditionScreen,exactBrandOrder}=await import('../src/whole-source-operational-screen.mjs'),{parseGlossary}=await import('../src/core.mjs'),{defaultTerms}=await import('../src/glossary.mjs');
+ const m=pack.find(x=>x.id==='foamtec-14'),section=structuredClone(m.nativeSkeleton[1]),page=2,ordinal=11,unit=section.units[ordinal],doc={fileDigest:m.rawSHA,sections:[{},section]},token={},logical='3.0 Preparation',raw=unit.orig;
+ // Existing authored glyph recovery hash for this exact Fo14 source is
+ // independently pinned; controlled token seam does not claim new physical proof.
+ assert.equal(H(logical),'0431dbae3d0284470b1600f43d9fbbc1c465d46d515b87b1cf87f0ec4b4d6e64');assert.equal(H(raw),'e7218884ca5dbc80b2287c630964c8e50c0dd202970c39b1f874ccff95e679be');
+ const identity={edition:m.rawSHA,page,ordinal,ownerSHA:'f'.repeat(64),originalSourceSHA:H(raw),logicalSourceSHA:H(logical)};
+ let active=true,blocked=false;const source=readFileSync(new URL('../src/exact-recovered-retained-body-reading.mjs',import.meta.url),'utf8'),code=source.replace(/^import .*?;$/gm,'').replace(/^export /gm,'');
+ const deps={knownCatalogue:catalogue,readSplitClipNativeInput:(t,d,p,u)=>active&&t===token&&d===doc&&p===page&&u===unit?{kind:'damaged-ligature',source:logical}:null,readSplitClipLogicalIdentity:(t,d,p,u)=>active&&t===token&&d===doc&&p===page&&u===unit?identity:null,captureReviewedReconstructedTermIntent,sha:H,printedNumericInvariant,admitsDomainSentence,projectRequiredTerminology,readAcceptedPageAssociation,readPositiveApprovedSense,conditionScreen,exactBrandOrder};
+ const fn=new Function(...Object.keys(deps),code+'\nreturn prepareExactRecoveredRetainedBodyReading;')(...Object.values(deps)),terms=parseGlossary(defaultTerms('fab')),args={token,doc,page,unit,terms,current:()=>active,blocked:()=>blocked};
+ const result=fn(args);assert.equal(result?.text,'3.0 準備工作');assert.equal(result?.sourceApprovedExactOrigin,true);assert.equal(result?.paintAuthority,false);assert.equal(result?.saveAuthority,false);assert.equal(result?.automaticStore,false);assert.equal(fn({...args,token:{}}),null);
+ blocked=true;assert.equal(result.current(),false);assert.equal(fn(args),null);blocked=false;assert.equal(result.current(),false);active=false;assert.equal(fn(args),null);
+});
+
+test('actual Fo14 known damaged source without glyph proof gives approved text but preserves unresolved physical owner and no provider',async()=>{
+ const {readAcceptedPageAssociation}=await import('../src/reviewed-accepted-page-associations.mjs'),m=pack.find(x=>x.id==='foamtec-14'),unit=structuredClone(m.nativeSkeleton[0].units[1]),source=unit.orig;
+ const exact=readAcceptedPageAssociation({edition:m.rawSHA,page:1,kind:'body',source});assert.equal(exact.translation,'1.0 目的');
+ const start=app.indexOf('const groupOwner=splitClipOwners.get(u)?.group?'),end=app.indexOf('const grouped=await paragraphDraft(',start);let active=true;
+ const invoke=new AsyncFunction('u','splitClipOwners','splitClipUnits','splitClipCurrent','splitClipByUnit','splitClipHeldPhysicalDraft','coverageDoc','s','acceptedBodyReadings','conflict','publicTechnicalPhraseReading','readSplitClipNativeInput','publicTechnical','nativeSplitClip','acceptedCurrent','const fullSopOffline=false,ordinaryRetainedSingles=null;'+app.slice(start,end)+'return null;');
+ const run=async conflict=>invoke(unit,new Map(),new Set([unit]),()=>true,new Map(),()=>({u:unit,a:{text:source,caution:true,review:true,untranslated:true,nativeSplitClip:true,sourceOnlyCandidate:true},remembered:null,builtinText:null,autoHit:null}),{},{p:1},new Map([[unit,{...exact,text:exact.translation,current:()=>active}]]),conflict,()=>null,()=>null,null,null,null);
+ const got=await run(false);assert.equal(got.a.text,exact.translation);assert.equal(got.a.untranslated,true);assert.equal(got.a.nativeSplitClip,true);assert.equal(got.a.sourceOnlyCandidate,true);assert.equal(got.splitClipInput,null);assert.equal(got.fallbackCurrent(),true);assert.equal(unit.tr,null);
+ active=false;assert.equal(got.fallbackCurrent(),false);
+});

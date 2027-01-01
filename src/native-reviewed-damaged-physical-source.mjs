@@ -16,24 +16,24 @@ const exactArray=a=>Array.isArray(a)&&Object.getPrototypeOf(a)===Array.prototype
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 const hash=async b=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',b)),x=>x.toString(16).padStart(2,'0')).join('');
 import {reviewedFixedBytes as plainBytes,copyReviewedFixedBytes,equalReviewedFixedBytes as equalBytes} from './native-reviewed-fixed-bytes.mjs';
-const MAX_SOURCE=16*1024*1024,intents=new WeakMap(),proofs=new WeakMap();
+const intents=new WeakMap(),proofs=new WeakMap();
 const pageSHA=s=>sha(JSON.stringify(s.units.map(u=>[u.text,u.boxes.map(b=>[b.x,b.y,b.w,b.h].map(n=>Math.round(n*1000))),u.boxes.map(b=>b.noOverlay===true)])));
 const exactBoxes=u=>u.boxes.map(b=>[b.x,b.y,b.w,b.h,b.noOverlay===true]);
 export function captureNativeReviewedDamagedPhysicalIntent({doc,body,view,ordinals,current=()=>false,onHold}={}){
  const hold=(stage,ordinal)=>{try{onHold?.(stage,ordinal);}catch{}return null;};
  try{
-  if(typeof current!=='function'||current()!==true||readNativeMainBodyProjection(view,doc,body)!==view||!exactArray(ordinals)||!ordinals.length||ordinals.length>4||
+  if(typeof current!=='function'||current()!==true||readNativeMainBodyProjection(view,doc,body)!==view||!exactArray(ordinals)||!ordinals.length||
     ordinals.some((n,i)=>!Number.isSafeInteger(n)||n<0||i&&n<=ordinals[i-1])||!view.splitGroups?.length||!/^[a-f0-9]{64}$/u.test(doc.fileDigest))return hold('intent-input');
   const pages=doc.sections.filter(s=>s.label===body.label);if(pages.length!==1)return hold('intent-page');
   const section=pages[0],page=section.p,units=section.units,sourceSha=doc.fileDigest,capturedPageSHA=pageSHA(section),owners=nativeItemOwnershipForDocument(doc,page);
-  if(!owners||!capturedPageSHA||doc.sections[page-1]!==section||section.view.rotation!==0)return hold('intent-owner-page');
+  if(!owners||!capturedPageSHA||ordinals.some(i=>i>=units.length)||doc.sections[page-1]!==section||section.view.rotation!==0)return hold('intent-owner-page');
   const rows=[],used=new Set();
   for(const i of ordinals){
    const matches=view.splitGroups.filter(g=>g.members.length===1&&g.members[0].page===page&&g.members[0].ordinal===i+1);
    if(matches.length!==1)return hold('intent-group',i);const g=matches[0],m=g.members[0],u=units[i],owner=owners.rows[i],target=view.result[i];
    if(!u||u.tr||u.orig!==u.text||!u.orig.includes('�')||body.lines[i]!==u.orig||body.result[i]!==u.orig||body.unresolved?.[i]!==true||
     owner?.role!=='native-extraction-source-items-only'||owner.sourceSHA!==m.originalSourceSHA||sha(u.orig)!==m.originalSourceSHA||g.sourceSHA!==m.logicalSourceSHA||sha(target)!==g.targetSHA||
-    owner.indices.some(n=>used.has(n))||!owner.indices.length||!u.boxes.length||u.boxes.length>20||u.boxes.some(b=>b.noOverlay!==false))return hold('intent-raw-owner',i);
+    owner.indices.some(n=>used.has(n))||!owner.indices.length||!u.boxes.length||u.boxes.some(b=>b.noOverlay!==false))return hold('intent-raw-owner',i);
    for(const n of owner.indices)used.add(n);
    rows.push({ordinal:i,u,ownerStamp:JSON.stringify(owner),originalSourceSHA:m.originalSourceSHA,logicalSourceSHA:m.logicalSourceSHA,targetSHA:g.targetSHA,target,geometrySHA:owner.geometrySHA,rawIndices:owner.indices.slice(),boxes:exactBoxes(u)});
   }
@@ -51,9 +51,9 @@ export function captureNativeReviewedDamagedPhysicalIntent({doc,body,view,ordina
 // captured here. Unsupported raw forms continue through the old reopen.
 function captureOriginalItems(raw){
  try{
-  if(!exactArray(raw?.items)||raw.items.length>1500)return null;let chars=0;const items=[],rawItems=[];
+  if(!exactArray(raw?.items))return null;const items=[],rawItems=[];
   for(const item of raw.items){const d=Object.getOwnPropertyDescriptor(item,'str');if(d&&!Object.hasOwn(d,'value'))return null;
-   if(d?.value===undefined){rawItems.push({});continue;}const text=d.value;if(typeof text!=='string'||(chars+=text.length)>65536)return null;
+   if(d?.value===undefined){rawItems.push({});continue;}const text=d.value;if(typeof text!=='string')return null;
    const fields=['transform','width','height'].map(k=>{const x=Object.getOwnPropertyDescriptor(item,k);if(!x||!Object.hasOwn(x,'value'))throw Error('original-items');return x.value;});
    const [m,w,h]=fields;if(!exactArray(m)||m.length!==6||!m.every(Number.isFinite)||!Number.isFinite(w)||!Number.isFinite(h))return null;
    rawItems.push({str:text});items.push([text,m.slice(),w,h]);
@@ -72,7 +72,7 @@ export async function prepareNativeReviewedDamagedPhysicalSource({intent,source,
  let task;
  const hold=(stage,ordinal)=>{try{onHold?.(stage,ordinal);}catch{}return null;};
  try{
-  const r=intents.get(intent);if(!r||typeof current!=='function'||typeof open!=='function'||!OPS||!plainBytes(source)||!source.length||source.length>MAX_SOURCE)return hold('source-input');
+  const r=intents.get(intent);if(!r||typeof current!=='function'||typeof open!=='function'||!OPS||!plainBytes(source)||!source.length)return hold('source-input');
   const sealed=copyReviewedFixedBytes(source),sameHost=r.hostCurrent===current;let valid=true;
   // Both policies remain represented. Only private literal callback
   // identity can avoid invoking the very same host policy twice at a
@@ -80,10 +80,10 @@ export async function prepareNativeReviewedDamagedPhysicalSource({intent,source,
   const live=()=>{if(!valid)return false;try{return valid=equalBytes(source,sealed)&&(sameHost||current()===true&&equalBytes(source,sealed))&&r.live()&&equalBytes(source,sealed);}catch{return valid=false;}};
   if(!live())return hold('source-input');
   if(!live()||await hash(sealed)!==intent.sourceSha||!live())return hold('source-seal');
-  task=open(sealed.slice(),{disableFontFace:true,fontExtraProperties:true});const pdf=await task.promise;if(!live()||pdf.numPages!==r.doc.sections.length||pdf.numPages>24)return hold('source-document');
+  task=open(sealed.slice(),{disableFontFace:true,fontExtraProperties:true});const pdf=await task.promise;if(!live()||pdf.numPages!==r.doc.sections.length)return hold('source-document');
   const page=await pdf.getPage(intent.page);if(!live()||page.rotate!==0)return hold('source-page');
-  const list=await page.getOperatorList();if(!live()||list.fnArray.length>6000)return hold('source-operators');
-  const raw=await page.getTextContent();if(!live()||raw.items.length>1500)return hold('source-raw-items');
+  const list=await page.getOperatorList();if(!live()||!exactArray(list?.fnArray)||!exactArray(list.argsArray)||list.argsArray.length!==list.fnArray.length)return hold('source-operators');
+  const raw=await page.getTextContent();if(!live()||!exactArray(raw?.items))return hold('source-raw-items');
   let inspection=reuseOriginalInspection===true?captureOriginalInspection({page,pdf,list,raw,OPS}):null;
   const annotations=await page.getAnnotations({intent:'any'});if(!live()||!Array.isArray(annotations)||annotations.length)return hold('source-annotations');
   const {section}=await extractNativePdfPageText({pg:page,raw,view:page.getViewport({scale:1}),p:intent.page,OPS});if(!live()||pageSHA(section)!==r.capturedPageSHA)return hold('source-page-identity');

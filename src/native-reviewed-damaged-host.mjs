@@ -23,7 +23,7 @@ function snapshotRegistration(doc,body,view){
  if(!Number.isSafeInteger(page)||sections[page-1]!==section)return null;
  const units=own(section,'units'),unitRefs=snapshotArray(units),lines=own(body,'lines'),raw=own(body,'result'),unresolved=own(body,'unresolved'),lineCopy=snapshotArray(lines),rawCopy=snapshotArray(raw),unresolvedCopy=snapshotArray(unresolved);
  const groups=own(view,'splitGroups'),groupRefs=snapshotArray(groups),ordinaryGroups=own(view,'groups'),ordinaryRefs=snapshotArray(ordinaryGroups),target=own(view,'result'),targets=snapshotArray(target);
- if(ordinaryRefs.length||!groupRefs.length||groupRefs.length>4||unitRefs.length!==lineCopy.length||rawCopy.length!==lineCopy.length||unresolvedCopy.length!==lineCopy.length||targets.length!==lineCopy.length)return null;
+ if(ordinaryRefs.length||!groupRefs.length||unitRefs.length!==lineCopy.length||rawCopy.length!==lineCopy.length||unresolvedCopy.length!==lineCopy.length||targets.length!==lineCopy.length)return null;
  const records=groupRefs.map(g=>{if(own(g,'retainedReadingOnly',true)===true)throw Error('host-reading-only');const members=own(g,'members'),memberRefs=snapshotArray(members);if(memberRefs.length!==1)throw Error('host-member');const m=memberRefs[0],ordinal=own(m,'ordinal')-1;if(own(m,'page')!==page||!Number.isSafeInteger(ordinal)||ordinal<0||ordinal>=units.length)throw Error('host-member');return {g,members,memberRefs,m,ordinal,sourceSHA:own(g,'sourceSHA'),targetSHA:own(g,'targetSHA'),originalSHA:own(m,'originalSourceSHA'),logicalSHA:own(m,'logicalSourceSHA')};});
  const ordinals=records.map(r=>r.ordinal).sort((a,b)=>a-b);if(new Set(ordinals).size!==ordinals.length)return null;
  const rowData=unitRefs.map(u=>{const boxes=own(u,'boxes'),boxRefs=snapshotArray(boxes),boxValues=boxRefs.map(b=>['x','y','w','h','noOverlay','text'].map(k=>own(b,k,true)));return {u,boxes,boxRefs,boxValues,orig:own(u,'orig'),text:own(u,'text'),tr:own(u,'tr',true)};});
@@ -38,7 +38,7 @@ function snapshotRegistration(doc,body,view){
 const previewSubsets=new WeakMap();
 export function captureReviewedDamagedPreviewSubset({doc,body,view,records,current=()=>false}={}){
  try{
-  if(typeof current!=='function'||!exactArray(records)||records.length>32)return null;
+  if(typeof current!=='function'||!exactArray(records))return null;
   const snap=snapshotRegistration(doc,body,view);if(!snap||records.length<=snap.ordinals.length)return null;
   const refs=snapshotArray(records),selected=new Set(snap.ordinals),seen=new Set(),retained=new Set(),rows=[],ownerOrdinals=new Set();
   const structural=()=>snap.structural()&&arrayCurrent(records,refs)&&rows.every(r=>own(r.record,'page')===snap.page&&own(r.record,'ordinal')===r.ordinal&&own(r.record,'token')===r.token&&own(r.record,'source')===r.source&&own(r.record,'sourceSHA')===r.sourceSHA&&own(r.record,'logicalOwner',true)===r.logicalOwner&&(!r.reviewed||own(r.logicalOwner,'reviewed')===r.reviewed&&own(r.reviewed,'members')===r.members&&arrayCurrent(r.members,r.memberRefs)&&JSON.stringify(r.members)===r.memberStamp&&own(r.reviewed,'sourceSHA')===r.reviewedSourceSHA&&own(r.reviewed,'targetSHA')===r.reviewedTargetSHA&&own(r.reviewed,'text')===r.reviewedText&&own(r.logicalOwner,'current')===r.ownerCheck&&own(r.reviewed,'current')===r.reviewedCheck));
@@ -112,7 +112,7 @@ export function createReviewedDamagedHostCollection(){
     const sections=own(doc,'sections'),sectionRefs=snapshotArray(sections),selected=selection===null?sectionRefs.map((s,i)=>{if(own(s,'p')!==i+1)throw Error('host-page');return i+1;}):[selection];
     if(!selected.length||!sections[selected.at(-1)-1])return null;
     const coverSelection=own(cover,'selection'),coverPages=own(cover,'pages'),coverRefs=snapshotArray(coverPages),coverCurrent=own(cover,'current');
-    if(coverSelection!==selection||typeof coverCurrent!=='function'||coverRefs.length<2||coverRefs.length>4)return null;
+    if(coverSelection!==selection||typeof coverCurrent!=='function'||coverRefs.length<2)return null;
     const coverRows=coverRefs.map(v=>({entry:v,page:own(v,'page'),view:own(v,'view')}));
     if(coverRows.some((v,i)=>!selected.includes(v.page)||i&&coverRows[i-1].page>=v.page))return null;
     const registrationsForScope=()=>selected.map(p=>pages.get(p)).filter(t=>registrations.get(t)?.doc===doc);
@@ -162,7 +162,7 @@ function reviewedHostSourceCurrent({source,sourceSha,sourceSeal,doc,requested,se
 async function prepareRetainedHostPreview(r,current,options={}){
  try{
   const {source,sourceSha,ordinaryOrdinals,signal}=options;
-  if(!reviewedFixedBytes(source)||source.byteLength>16*1024*1024||sourceSha!==own(r.doc,'fileDigest')||!exactArray(ordinaryOrdinals)||ordinaryOrdinals.length)return null;
+  if(!reviewedFixedBytes(source)||sourceSha!==own(r.doc,'fileDigest')||!exactArray(ordinaryOrdinals)||ordinaryOrdinals.length)return null;
   const all=r.ordinals,seal=copyReviewedFixedBytes(source),requested=ordinaryOrdinals;
   const live=retainedPreviewSourceCurrent(source,seal,requested,sourceSha,signal,current);
   let selected=all;
@@ -194,7 +194,7 @@ async function prepareHost(r,current,{source,sourceSha,ordinaryOrdinals,open,OPS
  const hold=(stage,ordinal)=>{if(previewOnly){try{onOwnerHold?.(stage,ordinal);}catch{}note(stage);}return null;};
  const report=(stage,ordinal)=>{if(previewOnly){try{onOwnerHold?.(stage,ordinal);}catch{}note(stage);}};
  try{
-  if(!reviewedFixedBytes(source)||source.byteLength>16*1024*1024||sourceSha!==own(r.doc,'fileDigest')||!exactArray(ordinaryOrdinals)||ordinaryOrdinals.length>1||r.ordinals.length+ordinaryOrdinals.length>4)return hold('host-input-held');
+  if(!reviewedFixedBytes(source)||sourceSha!==own(r.doc,'fileDigest')||!exactArray(ordinaryOrdinals)||ordinaryOrdinals.length>1)return hold('host-input-held');
   const sourceSeal=sharedSourceSeal??copyReviewedFixedBytes(source),requested=ordinaryOrdinals,selected=Object.freeze(snapshotArray(requested));
   if(selected.some(i=>!Number.isSafeInteger(i)||i<0||i>=r.section.units.length))return hold('host-input-held');
   const ordinary=selected.map(i=>r.section.units[i]);if(ordinary.some((u,i)=>!u||r.ordinals.includes(selected[i])||u.tr===null||typeof u.tr!=='string'||u.tr===u.orig||r.body.lines[selected[i]]!==u.orig||r.body.result[selected[i]]!==u.tr||r.body.unresolved?.[selected[i]]===true))return hold('host-input-held');
@@ -233,7 +233,7 @@ async function prepareHost(r,current,{source,sourceSha,ordinaryOrdinals,open,OPS
 }
 async function prepareHostCollection(doc,rows,scope,current,{source,sourceSha,ordinaryByPage,open,OPS,createCanvas,signal,onStage}={}){
  try{
-  if(!reviewedFixedBytes(source)||source.byteLength>16*1024*1024||sourceSha!==own(doc,'fileDigest')||!exactArray(ordinaryByPage)||ordinaryByPage.length!==rows.length)return null;
+  if(!reviewedFixedBytes(source)||sourceSha!==own(doc,'fileDigest')||!exactArray(ordinaryByPage)||ordinaryByPage.length!==rows.length)return null;
   const originalRows=snapshotArray(ordinaryByPage),plans=originalRows.map((entry,i)=>{const page=own(entry,'page'),ordinals=own(entry,'ordinals'),selected=snapshotArray(ordinals);if(page!==rows[i].page||selected.length>1||selected.some(n=>!Number.isSafeInteger(n)||n<0))throw Error('host-plan');return {entry,page,ordinals,selected};});
   const seal=copyReviewedFixedBytes(source),structural=()=>equalReviewedFixedBytes(source,seal)&&own(doc,'fileDigest')===sourceSha&&arrayCurrent(ordinaryByPage,originalRows)&&plans.every(p=>own(p.entry,'page')===p.page&&own(p.entry,'ordinals')===p.ordinals&&arrayCurrent(p.ordinals,p.selected));
   let valid=true;const live=()=>{try{return valid=valid&&!signal?.aborted&&structural()&&current()===true&&structural();}catch{return valid=false;}};
@@ -349,10 +349,10 @@ export function unionReviewedDamagedRegions(rects){
 }
 export async function projectReviewedDamagedMergedRegions({original,base,merged,width,height,groups,changed,onRefusal}={}){
  const hold=reason=>{try{onRefusal?.(reason);}catch{}return null;};try{
-  if(![original,base,merged].every(p=>reviewedFixedBytes(p)&&p.length===width*height*4)||!Array.isArray(groups)||!groups.length||groups.length>4||!Number.isSafeInteger(width)||!Number.isSafeInteger(height)||width<1||height<1||!Number.isSafeInteger(width*height*4))return hold("region-shape");
+  if(![original,base,merged].every(p=>reviewedFixedBytes(p)&&p.length===width*height*4)||!Array.isArray(groups)||!groups.length||!Number.isSafeInteger(width)||!Number.isSafeInteger(height)||width<1||height<1||!Number.isSafeInteger(width*height*4))return hold("region-shape");
   const seen=new Set(),rects=[],out=[];let sum=0;
   for(const g of groups){
-   if(!Number.isSafeInteger(g.ordinal)||g.ordinal<0||seen.has(g.ordinal)||![g.sourceSHA,g.targetSHA].every(h=>typeof h==='string'&&/^[a-f0-9]{64}$/u.test(h))||!Array.isArray(g.rects)||!g.rects.length||g.rects.length>24)return hold('region-shape');
+   if(!Number.isSafeInteger(g.ordinal)||g.ordinal<0||seen.has(g.ordinal)||![g.sourceSHA,g.targetSHA].every(h=>typeof h==='string'&&/^[a-f0-9]{64}$/u.test(h))||!Array.isArray(g.rects)||!g.rects.length)return hold('region-shape');
    seen.add(g.ordinal);let count=0;const before=[],after=[];
    const ownRects=[];
    const intersection=(a,b)=>{const r=[Math.max(a[0],b[0]),Math.max(a[1],b[1]),Math.min(a[2],b[2]),Math.min(a[3],b[3])];return r[0]<r[2]&&r[1]<r[3]?r:null;};
@@ -366,7 +366,7 @@ export async function projectReviewedDamagedMergedRegions({original,base,merged,
      pieces=pieces.flatMap(q=>subtract(q,prior));
     }ownRects.push(...pieces);
    }
-   if(!ownRects.length||ownRects.length>24)return hold('region-shape');
+   if(!ownRects.length)return hold('region-shape');
    for(const q of ownRects){
     rects.push(q);const a=new Uint8Array((q[2]-q[0])*(q[3]-q[1])*3),b=new Uint8Array(a.length);let k=0;
     for(let y=q[1];y<q[3];y++)for(let x=q[0];x<q[2];x++){const i=(y*width+x)*4;if(original[i+3]!==255||base[i+3]!==255||merged[i+3]!==255)return hold('region-shape');

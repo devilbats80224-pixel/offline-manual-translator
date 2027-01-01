@@ -70,10 +70,10 @@ export function planReviewedRoleTargetFlow(groups,measure,{opticalRaster=false}=
 }
 function reviewedRoleTargetFlowAt(groups,measure,opticalRaster,allowBelowPreferred){
  try{
-  if(!Array.isArray(groups)||!groups.length||groups.length>4||typeof measure!=='function')return null;
+  if(!Array.isArray(groups)||!groups.length||typeof measure!=='function')return null;
   const slots=[],rows=[];
   for(const g of groups){
-   if(g.emphasis?.spans||typeof g.target!=='string'||!g.target.trim()||g.target.length>300||!Array.isArray(g.lines)||!g.lines.length||g.lines.length>4)return null;
+   if(g.emphasis?.spans||typeof g.target!=='string'||!g.target.trim()||!Array.isArray(g.lines)||!g.lines.length)return null;
    const atoms=pdfWrapAtoms(g.target,g.emphasis?[g.emphasis.span]:[]);if(atoms.join('')!==g.target||!atoms.length)return null;
    const measureGroup=(text,size,traits)=>measure(text,size,traits,g.emphasis?reviewedDamagedSemanticEmphasisSegments(text,g.emphasis,traits,g.lines[0].ink):null);
    let at=0;const slotStart=slots.length,rowStart=rows.length;
@@ -195,7 +195,7 @@ export function proveNativeLogicalRoleCarrierSequence(clean,visible,final,rows,o
  const hold=reason=>{try{onRefusal?.(reason);}catch{}return false;};
  try{
   const bound=f=>Array.isArray(f?.items)&&Array.isArray(f.rawItems)&&f.rawItems.every(item=>Array.isArray(item)&&item.length===4&&typeof item[0]==='string'&&item[0].length>0)&&same(f.items,f.rawItems.filter(item=>item[0].trim()));
-  if(![clean,visible,final].every(bound)||!Array.isArray(rows)||!rows.length||rows.length>24)return hold('native-shape');
+  if(![clean,visible,final].every(bound)||!Array.isArray(rows)||!rows.length)return hold('native-shape');
   if(!same(clean.items,visible.items)||!same(clean.rawItems,visible.rawItems))return hold('visible-native-changed');
   if(!same(clean.rawItems,final.rawItems.slice(0,clean.rawItems.length)))return hold('original-native-changed');
   const additions=final.rawItems.slice(clean.rawItems.length);let at=0;
@@ -387,7 +387,7 @@ const directGlyphLayerFrames=new WeakSet();
 export function proveReviewedDamagedDirectCanvas({layers=null,original,clean,actualTiles,independentTiles,sourceScopes,targetScopes,sourceInks,protectedSource,sourceBackgrounds=null,targetBackgrounds=null,createCanvas,current=()=>false,onRefusal}={}){
  const note=reason=>{try{onRefusal?.(reason);}catch{}};let valid=true;
  try{
-  if(!independentNativeParagraphFrames([original,clean])||typeof createCanvas!=='function'||typeof current!=='function'||!Array.isArray(actualTiles)||!Array.isArray(independentTiles)||!actualTiles.length||actualTiles.length!==independentTiles.length||actualTiles.length>24||actualTiles.length!==targetScopes?.length)return null;
+  if(!independentNativeParagraphFrames([original,clean])||typeof createCanvas!=='function'||typeof current!=='function'||!Array.isArray(actualTiles)||!Array.isArray(independentTiles)||!actualTiles.length||actualTiles.length!==independentTiles.length||actualTiles.length!==targetScopes?.length)return null;
   const w=original.w,h=original.h;if(w!==clean.w||h!==clean.h||w<1||h<1||!Number.isSafeInteger(w)||!Number.isSafeInteger(h)||!Number.isSafeInteger(w*h*4)||original.pixels.length!==w*h*4||clean.pixels.length!==w*h*4)return null;
   const typed=Object.getPrototypeOf(Uint8ClampedArray.prototype),get=k=>Object.getOwnPropertyDescriptor(typed,k).get,buffer=get('buffer'),offset=get('byteOffset'),length=get('byteLength');
   const view=p=>reviewedFixedBytes(p,true)?new Uint8Array(buffer.call(p),offset.call(p),length.call(p)):null;
