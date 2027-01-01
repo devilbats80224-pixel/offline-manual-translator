@@ -35,7 +35,7 @@ import path from 'node:path';
 import {chromium} from '@playwright/test';
 import {getDocument,OPS,VerbosityLevel} from 'pdfjs-dist/legacy/build/pdf.mjs';
 import {extractNativePdfPageText,readNativeSeedLegacyOwnerMap} from '../src/native-page-text.mjs';
-import {localFullSopBundle} from '../scripts/stage-pages.mjs';
+import {localFullSopByteBridge} from './local-sop-byte-bridge.mjs';
 import pack from '../src/public-technical-phrase-pack.json' with {type:'json'};
 import reconstructedPack from '../src/public-reconstructed-body-catalog.json' with {type:'json'};
 import {publicImageReadingCatalog,publicGraphicSourceUnknown} from '../src/public-technical-image-reading-catalog.mjs';
@@ -72,7 +72,7 @@ let exactCurrentReconstructedRoleStamp=null;
 const localCandidate=process.env.CI!=='true'&&process.env.PAPERFLOW_LOCAL_CANDIDATE_HTML;
 const htmlPath=path.resolve(localCandidate||'dist/維修手冊_離線翻譯.html'),html=await readFile(htmlPath),manifest=localCandidate?null:await readFile('dist/SHA256SUMS','utf8'),assetSha=localCandidate?process.env.PAPERFLOW_LOCAL_CANDIDATE_SHA:manifest.split('\n').find(x=>x.endsWith('  維修手冊_離線翻譯.html'))?.split(' ')[0];
 need(assetSha===H(html),'actual package digest');
-const sop=isSop?Buffer.from(localFullSopBundle(html.toString('utf8'),{verifiedHostPreview:true})):null;
+const sop=isSop?localFullSopByteBridge(html,{verifiedHostPreview:true}):null;
 const retainedBundle=isFo17&&!fo17Archive?await buildRetainedIndependentPreview():null;
 const retainedPdfRoot=isFo17?path.dirname(path.dirname(path.dirname(createRequire(import.meta.url).resolve('pdfjs-dist/legacy/build/pdf.mjs')))):null;
 const retainedAsset=p=>/^\/(?:legacy\/build\/pdf(?:\.worker)?\.mjs|standard_fonts\/[A-Za-z0-9_.-]+|wasm\/[A-Za-z0-9_.-]+)$/u.test(p);
@@ -86,7 +86,7 @@ const server=createServer(async(q,r)=>{
  if(isFo13&&q.url==='/fo13-independent-proof/')return r.writeHead(200,{'Content-Type':'text/html','Cache-Control':'no-store'}).end('<!doctype html><html><body></body></html>');
  if(q.url==='/')return r.writeHead(200,{'Content-Type':'text/html','Cache-Control':'no-store'}).end(html);
  if(q.url==='/sop-browser/'&&sop)return r.writeHead(200,{'Content-Type':'text/html','Cache-Control':'no-store'}).end('<!doctype html><html><body></body></html>');
- if(q.url==='/offline-manual-translator/sop-full.html'&&sop)return r.writeHead(200,{'Content-Type':'text/html','Cache-Control':'no-store'}).end(sop);
+ if(q.url==='/offline-manual-translator/sop-full.html'&&sop){r.writeHead(200,{'Content-Type':'text/html','Cache-Control':'no-store','Content-Length':sop.bytes});r.write(sop.prefix);return r.end(sop.tail);}
  r.writeHead(404).end();
 });
 server.listen(0,'127.0.0.1');await once(server,'listening');const base='http://127.0.0.1:'+server.address().port;
