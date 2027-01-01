@@ -52,7 +52,7 @@ async function prepareMeasuredWholeGroup({doc,section,ordinal,body,ordinals,targ
   if(inline===false)return hold('inline-emphasis-source');
   const productUnderlines=supplement&&!proof.distinctTargetLines?bindOrdinarySelectedProductUnderlines({list:a.list,OPS,trace,selectedShows:proof.selectedShows,source:proof.source,target:proof.target,annotations:a.annotations,native}):[];
   if(productUnderlines===null)return hold('product-underline-source');
-  const project=q=>{const [l,t]=viewport.convertToViewportPoint(q[0],q[3]),[r,b]=viewport.convertToViewportPoint(q[2],q[1]);return [Math.floor(l),Math.floor(t),Math.ceil(r),Math.ceil(b)];},toPDF=q=>{const a=viewport.convertToPdfPoint(q[0],q[3]),b=viewport.convertToPdfPoint(q[2],q[1]);return [a[0],a[1],b[0],b[1]];};
+  const projectExact=q=>{const [l,t]=viewport.convertToViewportPoint(q[0],q[3]),[r,b]=viewport.convertToViewportPoint(q[2],q[1]);return [l,t,r,b];},project=q=>projectExact(q).map((v,i)=>i<2?Math.floor(v):Math.ceil(v)),toPDF=q=>{const a=viewport.convertToPdfPoint(q[0],q[3]),b=viewport.convertToPdfPoint(q[2],q[1]);return [a[0],a[1],b[0],b[1]];};
   const supports=shows.map(r=>project(r.bounds)),sourceRect=union([...scopes.map(project),...supports,...productUnderlines.map(x=>project(x.sourceBox))]),minimal=[sourceRect[0]-1,sourceRect[1]-1,sourceRect[2]+1,sourceRect[3]+1];
   const protectedScopes=[...native.filter(r=>r.kind!=='vector').map(r=>r.scope),...rasters,...links.scopes,...protect.map(toPDF)],hard=protectedScopes.map(project),blocked=(x,y)=>hard.some(q=>contains(q,x,y));
   ordinarySourceStage('whole-scene-end');
@@ -77,7 +77,7 @@ async function prepareMeasuredWholeGroup({doc,section,ordinal,body,ordinals,targ
   const cleaned=g.getImageData(0,0,w,h).data;let removed=0;
   const inlineCleared=inline?clearOrdinaryInlineEmphasis({binding:inline,original:original.data,prior:prior.data,base,clean:cleaned,width:w,height:h,L,T,project,blocked,current:live}):null;
   if(inline&&!inlineCleared)return hold('inline-emphasis-source-pixels');
-  const productCleared=productUnderlines.map(binding=>clearOrdinarySelectedProductUnderline({binding,original:original.data,prior:prior.data,base,clean:cleaned,width:w,height:h,L,T,project,blocked,current:live}));if(productCleared.some(x=>!x))return hold('product-underline-source-pixels');
+  const productCleared=productUnderlines.map(binding=>clearOrdinarySelectedProductUnderline({binding,original:original.data,prior:prior.data,base,clean:cleaned,width:w,height:h,L,T,project,projectExact,blocked,current:live}));if(productCleared.some(x=>!x))return hold('product-underline-source-pixels');
   const inlineOffsets=new Set([...(inlineCleared?.offsets??[]),...productCleared.flatMap(x=>x.offsets)]);
   let retainedForeign=0,foreignHeld=false,fallbackRoles=null,edgeDeltas=[];
   for(let k=0;k<cleaned.length;k+=4){

@@ -46,3 +46,20 @@ test('actual whole-source omission and existing measured target reflow share exa
  assert.match(s,/styles=mergeOrdinarySelectedProductUnderlineStyles/u);
  assert.deepEqual(ordinaryVisualStageEvidence({stage:'complete-supplement-product-underline-source-pixels-held'},17),{stage:'complete-supplement-product-underline-source-pixels-held',elapsedMs:17});
 });
+test('actual Fo18p5 source right fractional vector edge uses two separately quantized premultiplied contributions, never interior or foreign',()=>{
+ // Exact original 7a3e3906… at x555,y1044 is RGBA 204/226/243/255;
+ // interior x484..554 is 0/112/192; x482 belongs to separate black path.
+ const binding=bindOrdinarySelectedProductUnderlines(fixture())[0],L=482,T=1043,w=75,h=2;
+ const exact=[483.1783211930708,1043.743110423177,555.1998048294345,1044.924926755445],project=()=>[483,1043,556,1045],projectExact=()=>exact;
+ const original=new Uint8ClampedArray(w*h*4).fill(255),at=(x,y)=>((y-T)*w+x-L)*4,edge=at(555,1044),inside=at(500,1044),black=at(482,1044);
+ original.set([73,73,73,255],black);original.set([205,205,205,255],at(482,1043));
+ const sourceRows=[[1043,[202,225,242,255],[191,219,239,255],[242,248,252,255]],[1044,[45,137,203,255],[0,112,192,255],[204,226,243,255]]],offsets=[];
+ for(const [y,left,fill,right] of sourceRows)for(let x=483;x<=555;x++){const k=at(x,y);original.set(x===483?left:x===555?right:fill,k);offsets.push(k);}
+ const clean=original.slice();for(const k of offsets)clean.set([255,255,255,255],k);
+ const args={binding,original,prior:original.slice(),base:original.slice(),clean,width:w,height:h,L,T,project,projectExact,blocked:()=>false,current:()=>true};
+ assert.equal(offsets.length,146);assert.deepEqual(clearOrdinarySelectedProductUnderline(args)?.offsets,offsets);
+ const wrong=original.slice();wrong.set([204,226,243,255],inside);assert.equal(clearOrdinarySelectedProductUnderline({...args,original:wrong,prior:wrong.slice(),base:wrong.slice()}),null);
+ const red=original.slice();red.set([204,243,226,255],edge);assert.equal(clearOrdinarySelectedProductUnderline({...args,original:red,prior:red.slice(),base:red.slice()}),null);
+ assert.equal(clearOrdinarySelectedProductUnderline({...args,blocked:(x,y)=>x===555&&y===1044}),null);
+ const differentClean=clean.slice();differentClean.set([255,254,255,255],edge);assert.equal(clearOrdinarySelectedProductUnderline({...args,clean:differentClean}),null);
+});
