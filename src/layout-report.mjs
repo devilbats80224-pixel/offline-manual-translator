@@ -96,7 +96,9 @@ export function contiguousUniformBomGroups(units){
   const b=u?.boxes?.[0],pair=countedBomReadingPair(u?.orig,u?.tr,b);
   return pair&&u.boxes.length===1&&!b.noOverlay&&[b.x,b.y,b.w,b.h].every(Number.isFinite)&&b.h>=8?{unit:u,box:b}:null;
  };
- let group=[];const close=()=>{if(group.length>=3)groups.push(group);group=[];};
+ // A single genuine counted owner is also a complete typography cohort.
+ // Source/SKU ownership and protected ink are verified by the painter.
+ let group=[];const close=()=>{if(group.length)groups.push(group);group=[];};
  for(const u of units){const r=parse(u),last=group.at(-1);if(!r){close();continue;}
   if(last&&(Math.abs(r.box.x-last.box.x)>1.5||last.box.y-r.box.y<Math.min(r.box.h,last.box.h)*.75||last.box.y-r.box.y>Math.max(r.box.h,last.box.h)*1.6||Math.abs(r.box.h-last.box.h)>2))close();group.push(r);
  }close();return groups;

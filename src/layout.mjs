@@ -4552,9 +4552,13 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
               }
               if(part)expected=part.expected;
               else{
+               // The independent ordinary lane needs the exact selected
+               // raw-source owner even if a legacy styled-run separator is
+               // used. Group size never supplies missing source authority.
+               if(independent&&(!owner||!countedBomRawOwnerScope(bomRaw,owner.indices,unit.orig)))return groupHeld('native-owner');
                // Keep the existing originally-supported exact bullet route
-               // as a fallback; newly admitted markerless/legacy rows
-               // require the independent glyph boundary above.
+               // as a fallback; markerless/legacy rows require the
+               // independent glyph boundary above.
                part=pdfSupplyAnchor(runs,unit.orig,unit.tr);
                if(!part)return groupHeld('link');
                const tail=runs[part.run];m.font=(tail.italic?'italic ':'')+(tail.bold?'bold ':'')+b.h*px+'px '+family;

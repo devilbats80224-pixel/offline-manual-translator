@@ -54,3 +54,24 @@ test('actual Fo03 and Fo09 source last counted row has foreign below-list blocke
   }finally{await task.destroy();}
  }
 });
+
+test('actual Fo35 final two counted owners independently prove the raw SKU glyph boundary; preceding prose remains foreign',{skip:!process.env.FO16_RESOURCE_FIXTURE},async()=>{
+ const {readFile}=await import('node:fs/promises'),{dirname,join}=await import('node:path'),{createHash}=await import('node:crypto'),{getDocument,OPS,VerbosityLevel}=await import('pdfjs-dist/legacy/build/pdf.mjs');
+ const {extractNativePdfPageText}=await import('../src/native-page-text.mjs'),{nativeItemOwnershipForPage}=await import('../src/native-item-ownership.mjs'),{captureBoundedNativeLogicalOmissionTranscript}=await import('../src/pdf-native-scoped-omission.mjs'),{contiguousUniformBomGroups}=await import('../src/layout-report.mjs'),{default:packs}=await import('../src/public-draft-result-pack.json',{with:{type:'json'}}),bom=await import('../src/native-recovered-line-matching.mjs');
+ const p=packs.find(x=>x.id==='foamtec-35'),bytes=new Uint8Array(await readFile(join(dirname(process.env.FO16_RESOURCE_FIXTURE),'foamtec-35.pdf')));assert.equal(createHash('sha256').update(bytes).digest('hex'),p.rawSHA);
+ const task=getDocument({data:bytes,disableFontFace:true,useSystemFonts:false,isEvalSupported:false,verbosity:VerbosityLevel.ERRORS});
+ try{
+  const pg=await (await task.promise).getPage(1),raw=await pg.getTextContent(),list=await pg.getOperatorList(),{section:s}=await extractNativePdfPageText({pg,raw,view:pg.getViewport({scale:1}),p:1,OPS}),owner=nativeItemOwnershipForPage(s),trace=captureBoundedNativeLogicalOmissionTranscript(pg,list,OPS,{glyphGeometry:true});
+  for(const [i,u] of s.units.entries()){assert.equal(u.orig,p.body[0].lines[i]);u.put(p.body[0].result[i]);}
+  const group=contiguousUniformBomGroups(s.units).find(g=>g[0].unit===s.units[26]);assert.deepEqual(group?.map(r=>s.units.indexOf(r.unit)),[26,27]);
+  for(const {unit,box:b} of group){
+   const i=s.units.indexOf(unit),indices=owner.rows[i].indices,scope=[b.x,b.y-b.h*.22,b.x+b.w,b.y+b.h*.88];
+   assert.ok(bom.countedBomRawOwnerScope(raw.items,indices,unit.orig));
+   const anchor=bom.readOwnedCountedSkuGlyphAnchor(trace.out,scope,b,raw.items,indices,unit.orig,unit.tr);assert.ok(anchor,'actual selected quantity/SKU glyph gap '+i);
+   assert.equal(anchor.code,i===26?'HT1000':'HT5790S-25');
+   assert.equal(bom.readOwnedCountedSkuGlyphAnchor(trace.out,scope,b,raw.items,owner.rows[25].indices,unit.orig,unit.tr),null);
+   assert.equal(bom.readOwnedCountedSkuGlyphAnchor(trace.out,scope,b,raw.items,indices,unit.orig,unit.tr.replace(anchor.code,'HT9999')),null);
+  }
+  assert.equal(pg.recordedBBoxes,null,'source only; no original render or claimed target placement');
+ }finally{await task.destroy();}
+});
