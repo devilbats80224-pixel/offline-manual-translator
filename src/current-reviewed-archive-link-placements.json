@@ -3100,5 +3100,280 @@
         "targetCropRGBASHA": "1a1a75675c405238896cc24473f926effdd7dd8596254cc8f6af62217ad669ae"
       }
     ]
+  },
+  {
+    "schema": "reviewed-current-exact-archive-link-placement-v1",
+    "edition": "1e08aa896827a0c5a06e2613b4bb6e219e44bd714dcf86987429a4cc84d64122",
+    "page": 5,
+    "geometry": [
+      612,
+      792,
+      928,
+      1200,
+      0
+    ],
+    "beforeSHA": "1ac6dcc0e35fbafabddec8e9541a64da82ec70ee677a82ef532c13143888139a",
+    "afterSHA": "c44c05fc7e62a6eea73ef1f8883caa4359a6ecca396c2ef78d84875feb48a11a",
+    "sourceOnly": true,
+    "paintAuthority": false,
+    "saveAuthority": false,
+    "links": [
+      {
+        "sourceId": "273R",
+        "flags": null,
+        "sourceRawRect": [
+          198,
+          93,
+          527,
+          83
+        ],
+        "sourceRect": [
+          198,
+          83,
+          527,
+          93
+        ],
+        "uriSHA": "4d2f1fbee6208ee52987a7e9fb143e10d8d1f35b41eed8a837afcb6b3a793228",
+        "sourcePixelBox": [
+          300,
+          1059,
+          800,
+          1075
+        ],
+        "targetPixelBox": [
+          319,
+          1060,
+          793,
+          1079
+        ],
+        "sourceCropRGBASHA": "33c4c20d221f38cb6f199ca9c19d382c9199725d02aee2eb852a7e0670a67f8d",
+        "targetCropRGBASHA": "368362d3976248a5b59f37ed9cb38bc6e2ce274c03daa1d4e97ae5f92ad341f0",
+        "rowId": 12,
+        "rowSourceSHA": "bcf524c60b2b9855a0aafcc7af5a6e8898209aab59d622b52ae24e14084ebd5b",
+        "rowTargetSHA": "90a741fff8e758b3052f85e48a4ecefce9c60f9bbee6078e2aa9f1f6b63afa83",
+        "sourceText": "http://www.foamtecintlwcc.com/video/lightly-dampen-mirawipe",
+        "targetText": "http://www.foamtecintlwcc.com/video/lightly-dampen-mirawipe"
+      }
+    ]
+  },
+  {
+    "schema": "reviewed-current-exact-archive-link-placement-v1",
+    "edition": "1e08aa896827a0c5a06e2613b4bb6e219e44bd714dcf86987429a4cc84d64122",
+    "page": 10,
+    "geometry": [
+      612,
+      792,
+      928,
+      1200,
+      0
+    ],
+    "beforeSHA": "16df2c5568684d1cfcf72bf5af9edfc352cce3bd2d5739945044f15f2102d263",
+    "afterSHA": "308c1bbcb9a752f2b74c3068bde55c90e5cd78592cecdbfa49db3c6003961b6c",
+    "sourceOnly": true,
+    "paintAuthority": false,
+    "saveAuthority": false,
+    "links": [
+      {
+        "sourceId": "275R",
+        "flags": null,
+        "sourceRawRect": [
+          198,
+          388,
+          527,
+          378
+        ],
+        "sourceRect": [
+          198,
+          378,
+          527,
+          388
+        ],
+        "uriSHA": "4d2f1fbee6208ee52987a7e9fb143e10d8d1f35b41eed8a837afcb6b3a793228",
+        "sourcePixelBox": [
+          300,
+          612,
+          800,
+          628
+        ],
+        "targetPixelBox": [
+          319,
+          614,
+          793,
+          632
+        ],
+        "sourceCropRGBASHA": "d51500129fe37e782caedb52fcae52bb9561aabd50ac071acedd7cd83f8b2606",
+        "targetCropRGBASHA": "042e1a7ec67d1cfe80e94b8ef17347f92c8155d0269e70e9e24224ea18402e92",
+        "rowId": 9,
+        "rowSourceSHA": "bcf524c60b2b9855a0aafcc7af5a6e8898209aab59d622b52ae24e14084ebd5b",
+        "rowTargetSHA": "90a741fff8e758b3052f85e48a4ecefce9c60f9bbee6078e2aa9f1f6b63afa83",
+        "sourceText": "http://www.foamtecintlwcc.com/video/lightly-dampen-mirawipe",
+        "targetText": "http://www.foamtecintlwcc.com/video/lightly-dampen-mirawipe"
+      }
+    ]
+  },
+  {
+    "schema": "reviewed-current-exact-archive-link-placement-v1",
+    "edition": "1e08aa896827a0c5a06e2613b4bb6e219e44bd714dcf86987429a4cc84d64122",
+    "page": 13,
+    "geometry": [
+      612,
+      792,
+      928,
+      1200,
+      0
+    ],
+    "beforeSHA": "8913b802af001e410ab17e444b80626e0154aaa555d63bf79d7c2348905aaaca",
+    "afterSHA": "a6bf92e799e47bf3bac96a815bc4e1ad95880e6a82fd293599c3de4dd8f9a692",
+    "sourceOnly": true,
+    "paintAuthority": false,
+    "saveAuthority": false,
+    "links": [
+      {
+        "sourceId": "277R",
+        "flags": null,
+        "sourceRawRect": [
+          198,
+          104,
+          527,
+          94
+        ],
+        "sourceRect": [
+          198,
+          94,
+          527,
+          104
+        ],
+        "uriSHA": "4d2f1fbee6208ee52987a7e9fb143e10d8d1f35b41eed8a837afcb6b3a793228",
+        "sourcePixelBox": [
+          300,
+          1042,
+          800,
+          1058
+        ],
+        "targetPixelBox": [
+          301,
+          1047,
+          792,
+          1062
+        ],
+        "sourceCropRGBASHA": "96501a07d146b7499b5ff6e6df96922bd1af2df6b5e4c8969d8b600f739b3865",
+        "targetCropRGBASHA": "0b55b97cea6db0d45013be817711919bdd72a0e6e7299b1b1bcc442850d1c4ae",
+        "rowId": 10,
+        "rowSourceSHA": "bcf524c60b2b9855a0aafcc7af5a6e8898209aab59d622b52ae24e14084ebd5b",
+        "rowTargetSHA": "90a741fff8e758b3052f85e48a4ecefce9c60f9bbee6078e2aa9f1f6b63afa83",
+        "sourceText": "http://www.foamtecintlwcc.com/video/lightly-dampen-mirawipe",
+        "targetText": "http://www.foamtecintlwcc.com/video/lightly-dampen-mirawipe"
+      }
+    ]
+  },
+  {
+    "schema": "reviewed-current-exact-archive-link-placement-v1",
+    "edition": "1e08aa896827a0c5a06e2613b4bb6e219e44bd714dcf86987429a4cc84d64122",
+    "page": 16,
+    "geometry": [
+      612,
+      792,
+      928,
+      1200,
+      0
+    ],
+    "beforeSHA": "fdf1f262a328bda37817e7d40740893bbf3e690373f31caa1bbdac50ddc12f6c",
+    "afterSHA": "6a3e6d67d2f84211c713e019066bce900109965224bb78994d21df6191d3a2da",
+    "sourceOnly": true,
+    "paintAuthority": false,
+    "saveAuthority": false,
+    "links": [
+      {
+        "sourceId": "279R",
+        "flags": null,
+        "sourceRawRect": [
+          198,
+          329,
+          527,
+          319
+        ],
+        "sourceRect": [
+          198,
+          319,
+          527,
+          329
+        ],
+        "uriSHA": "4d2f1fbee6208ee52987a7e9fb143e10d8d1f35b41eed8a837afcb6b3a793228",
+        "sourcePixelBox": [
+          300,
+          701,
+          800,
+          717
+        ],
+        "targetPixelBox": [
+          319,
+          702,
+          793,
+          721
+        ],
+        "sourceCropRGBASHA": "33c4c20d221f38cb6f199ca9c19d382c9199725d02aee2eb852a7e0670a67f8d",
+        "targetCropRGBASHA": "ae14c2d645370abd8fc5aa094b2ac2b1a777f05803b0157f852e1e23df50df05",
+        "rowId": 7,
+        "rowSourceSHA": "bcf524c60b2b9855a0aafcc7af5a6e8898209aab59d622b52ae24e14084ebd5b",
+        "rowTargetSHA": "90a741fff8e758b3052f85e48a4ecefce9c60f9bbee6078e2aa9f1f6b63afa83",
+        "sourceText": "http://www.foamtecintlwcc.com/video/lightly-dampen-mirawipe",
+        "targetText": "http://www.foamtecintlwcc.com/video/lightly-dampen-mirawipe"
+      }
+    ]
+  },
+  {
+    "schema": "reviewed-current-exact-archive-link-placement-v1",
+    "edition": "1e08aa896827a0c5a06e2613b4bb6e219e44bd714dcf86987429a4cc84d64122",
+    "page": 17,
+    "geometry": [
+      612,
+      792,
+      928,
+      1200,
+      0
+    ],
+    "beforeSHA": "cb371a9b05db65d5e5ec45f03349398cf38e5ab006f474904c31dc43ba4c2a31",
+    "afterSHA": "0053e45b4fe57610e8445862c79f4bb6a934a29c01baac27087258956e2d2b95",
+    "sourceOnly": true,
+    "paintAuthority": false,
+    "saveAuthority": false,
+    "links": [
+      {
+        "sourceId": "281R",
+        "flags": null,
+        "sourceRawRect": [
+          198,
+          643,
+          527,
+          633
+        ],
+        "sourceRect": [
+          198,
+          633,
+          527,
+          643
+        ],
+        "uriSHA": "4d2f1fbee6208ee52987a7e9fb143e10d8d1f35b41eed8a837afcb6b3a793228",
+        "sourcePixelBox": [
+          300,
+          225,
+          800,
+          241
+        ],
+        "targetPixelBox": [
+          319,
+          226,
+          793,
+          245
+        ],
+        "sourceCropRGBASHA": "33c4c20d221f38cb6f199ca9c19d382c9199725d02aee2eb852a7e0670a67f8d",
+        "targetCropRGBASHA": "8177ddc1d71c0732cccdce9c514abfbc5b1baa58304bea95fa21a4987aa58535",
+        "rowId": 6,
+        "rowSourceSHA": "bcf524c60b2b9855a0aafcc7af5a6e8898209aab59d622b52ae24e14084ebd5b",
+        "rowTargetSHA": "90a741fff8e758b3052f85e48a4ecefce9c60f9bbee6078e2aa9f1f6b63afa83",
+        "sourceText": "http://www.foamtecintlwcc.com/video/lightly-dampen-mirawipe",
+        "targetText": "http://www.foamtecintlwcc.com/video/lightly-dampen-mirawipe"
+      }
+    ]
   }
 ]

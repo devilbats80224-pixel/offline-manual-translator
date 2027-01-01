@@ -111,3 +111,19 @@ test('Foamtec19 p6 and p7 retain three native code links at their exact visible 
   assert.equal(planVisualDraftSourceLinks({sourcePage:page,frame:{...frame,png:frame.originalPNG},current:()=>true}),null);assert.equal(planVisualDraftSourceLinks({sourcePage:page,frame:{...frame,rows:frame.rows.map(r=>r.rowId===source[0][2]?{...r,translation:r.translation.replace('HT5790S','HT5791S')}:r)},current:()=>true}),null);
  }
 });
+
+test('five exact Lithius archived passive URI placements normalize authored inverted corners and preserve absent annotation flags',async()=>{
+ const {PDFRef}=await import('pdf-lib'),{readEarlyBundledDraft,readBundledCompletedVisualFrame}=await import('../src/reviewed-results-pack.mjs'),{default:packs}=await import('../src/public-draft-result-pack.json',{with:{type:'json'}}),{default:pins}=await import('../src/current-reviewed-archive-link-placements.json',{with:{type:'json'}}),{copyVisualDraftSourceLinks}=await import('../src/visual-draft-source-links.mjs');
+ const edition='1e08aa896827a0c5a06e2613b4bb6e219e44bd714dcf86987429a4cc84d64122',p=packs.find(x=>x.rawSHA===edition),prior=readEarlyBundledDraft({sha:p.rawSHA,bytes:p.rawBytes,recipe:p.recipe}),records=pins.filter(x=>x.edition===edition),url='http://www.foamtecintlwcc.com/video/lightly-dampen-mirawipe';
+ assert.deepEqual(records.map(x=>x.page),[5,10,13,16,17]);
+ const source=await PDFDocument.create(),out=await PDFDocument.create();
+ for(const r of records){
+  const l=r.links[0],f=await readBundledCompletedVisualFrame(prior,r.page,{current:()=>true,body:prior.body[r.page-1],image:prior.images[r.page-1]}),frame={page:r.page,width:612,height:792,rotation:0,canvasWidth:928,canvasHeight:1200,sourceSHA:edition,originalPNG:f.before,originalPNGSHA:f.beforeSHA,png:f.after,pngSHA:f.afterSHA,rows:f.rows,layout:f.layout,current:()=>true};
+  const page=source.addPage([612,792]),target=out.addPage([612,792]),ref=PDFRef.of(Number(l.sourceId.slice(0,-1)),0),dict=source.context.obj({Subtype:'Link',Rect:l.sourceRawRect,A:{S:'URI',URI:PDFString.of(url)},BS:{W:0}});source.context.assign(ref,dict);page.node.set(N('Annots'),source.context.obj([ref]));
+  const plan=planVisualDraftSourceLinks({sourcePage:page,frame,current:()=>true});assert.equal(plan?.length,1);assert.equal(H(plan[0].url),l.uriSHA);assert.deepEqual(plan[0].sourceRect,l.sourceRect);assert.equal(copyVisualDraftSourceLinks({sourcePage:page,targetPage:target,frame,current:()=>true,preparedPlan:plan})?.length,1);
+  const blankCanvas=createCanvas(928,1200);blankCanvas.getContext('2d').fillStyle='white';blankCanvas.getContext('2d').fillRect(0,0,928,1200);
+  for(const bad of [{...frame,pngSHA:'a'.repeat(64)},{...frame,png:new Uint8Array(blankCanvas.toBuffer('image/png'))},{...frame,rows:frame.rows.map(q=>q.rowId===l.rowId?{...q,translation:q.translation+'錯誤'}:q)}])assert.equal(planVisualDraftSourceLinks({sourcePage:page,frame:bad,current:()=>true}),null);
+  dict.set(N('F'),source.context.obj(4));assert.equal(planVisualDraftSourceLinks({sourcePage:page,frame,current:()=>true}),null);dict.delete(N('F'));dict.set(N('Rect'),source.context.obj(l.sourceRect));assert.equal(planVisualDraftSourceLinks({sourcePage:page,frame,current:()=>true}),null);dict.set(N('Rect'),source.context.obj(l.sourceRawRect));
+ }
+ const reopened=await PDFDocument.load(await out.save());for(const [i,p] of reopened.getPages().entries()){const dict=reopened.context.lookup(p.node.Annots().get(0),PDFDict),l=records[i].links[0];assert.equal(dict.has(N('F')),false);assert.equal(dict.lookup(N('A')).lookup(N('URI')).decodeText(),url);const r=dict.lookup(N('Rect')).asArray().map(x=>x.asNumber());assert.ok(r[0]<r[2]&&r[1]<r[3]);assert.notDeepEqual(r,l.sourceRect);}
+});

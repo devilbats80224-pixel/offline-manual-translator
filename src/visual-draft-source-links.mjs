@@ -10,7 +10,8 @@ const rect=r=>Array.isArray(r)&&r.length===4&&r.every(Number.isFinite)&&r[0]<r[2
 const same=(a,b)=>a?.length===b?.length&&a.every((v,i)=>v===b[i]),overlap=(a,b)=>a[0]<b[2]&&b[0]<a[2]&&a[1]<b[3]&&b[1]<a[3],contains=(a,b)=>a[0]<=b[0]&&a[1]<=b[1]&&a[2]>=b[2]&&a[3]>=b[3];
 const approvedKeys=new Set(['Rect','Subtype','BS','A','Dest','F','H','StructParent','Border','Type','C','Contents','NM','P']);
 const sourceId=r=>r instanceof PDFRef?r.objectNumber+'R'+(r.generationNumber?String(r.generationNumber):''):null;
-function readRect(d){const a=d.lookupMaybe(N('Rect'),PDFArray);if(a?.size()!==4)return null;const r=a.asArray().map(x=>x instanceof PDFNumber?x.asNumber():NaN);return rect(r)?r:null;}
+function rawRect(d){const a=d.lookupMaybe(N('Rect'),PDFArray);if(a?.size()!==4)return null;const r=a.asArray().map(x=>x instanceof PDFNumber?x.asNumber():NaN);return r.every(Number.isFinite)?r:null;}
+function readRect(d){const raw=rawRect(d);if(!raw)return null;const r=[Math.min(raw[0],raw[2]),Math.min(raw[1],raw[3]),Math.max(raw[0],raw[2]),Math.max(raw[1],raw[3])];return rect(r)?r:null;}
 const number=v=>v instanceof PDFNumber, name=v=>v instanceof PDFName,text=v=>v instanceof PDFString||v instanceof PDFHexString, numericArray=v=>v instanceof PDFArray&&v.asArray().every(x=>number(x)||x instanceof PDFArray&&x.asArray().every(number));
 // Only explicit local destination arrays are supported. No named destination,
  // external action or arbitrary object graph may be inferred or copied.
@@ -75,9 +76,9 @@ function rgbaCropSHA(p,w,h,box){
 }
 function readCurrentArchiveLinkTarget(record,{id,d,old,url,destination,frame,a,b,sourcePage,current}){
  try{
-  if(!record||!current()||Boolean(url)===Boolean(destination)||d.has(N('AP'))||d.has(N('AA'))||d.has(N('Contents'))||d.lookupMaybe(N('F'),PDFNumber)?.asNumber()!==4)return null;
+  if(!record||!current()||Boolean(url)===Boolean(destination)||d.has(N('AP'))||d.has(N('AA'))||d.has(N('Contents')))return null;
   const links=record.links.filter(r=>r.sourceId===id);if(links.length!==1)return null;const r=links[0];
-  if(r.flags!==4||!same(r.sourceRect,old)||(destination?typeof r.uriSHA!=='undefined'||exactSourceSHA256(JSON.stringify(r.destination))!==r.destinationSHA||exactSourceSHA256(JSON.stringify(destination))!==r.destinationSHA:typeof r.destinationSHA!=='undefined'||exactSourceSHA256(url)!==r.uriSHA)||!same(toPixel(old,frame),r.sourcePixelBox))return null;
+  if((r.flags===null?d.has(N('F')):r.flags!==4||d.lookupMaybe(N('F'),PDFNumber)?.asNumber()!==r.flags)||(r.sourceRawRect!==undefined&&!same(r.sourceRawRect,rawRect(d)))||!same(r.sourceRect,old)||(destination?typeof r.uriSHA!=='undefined'||exactSourceSHA256(JSON.stringify(r.destination))!==r.destinationSHA||exactSourceSHA256(JSON.stringify(destination))!==r.destinationSHA:typeof r.destinationSHA!=='undefined'||exactSourceSHA256(url)!==r.uriSHA)||!same(toPixel(old,frame),r.sourcePixelBox))return null;
   // An original passive URI may intentionally have no visible owner. Only
   // the exact reviewed current archive can preserve that original rectangle.
   if(r.unchangedBlankPassiveURI===true){
@@ -103,7 +104,7 @@ export function planVisualDraftSourceLinks({sourcePage,frame,current,onHeld}={})
   if(frame.rotation!==0||sourcePage.getRotation().angle!==0||x!==0||y!==0||crop.x!==0||crop.y!==0||crop.width!==width||crop.height!==height||width!==frame.width||height!==frame.height)return null;
   const bounds=[0,0,width,height],a=pixels(frame.originalPNG,w,h),b=pixels(frame.png,w,h);if(!a||!b||!current())return null;
   const archivePlacement=exactCurrentArchiveLinkPlacement(frame,annots.size()),out=[],handled=new Set();for(const ref of annots.asArray()){
-   const id=sourceId(ref),d=sourcePage.doc.context.lookupMaybe(ref,PDFDict),old=d&&readRect(d),url=d&&readUri(d),destination=d&&readLocalDestination(d,sourcePage.doc);if(!id||!old||!url&&!destination||!safeOriginalAnnotationFields(d,sourcePage)||!contains(bounds,old)||handled.has(id))return held('source-link-kind-or-destination-unconfirmed');handled.add(id);
+   const id=sourceId(ref),d=sourcePage.doc.context.lookupMaybe(ref,PDFDict),old=d&&readRect(d),url=d&&readUri(d),destination=d&&readLocalDestination(d,sourcePage.doc);if(!id||!old||!url&&!destination||!safeOriginalAnnotationFields(d,sourcePage)||!contains(bounds,old)||handled.has(id))return held('source-link-kind-or-destination-unconfirmed');if(!same(rawRect(d),old)&&!archivePlacement)return held('source-link-reversed-rectangle-unconfirmed');handled.add(id);
    const candidates=moved.filter(q=>q.sourceLinkId===id);let target=old;
    if(candidates.length){if(destination)return held('internal-link-target-placement-unconfirmed');if(candidates.length!==1)return null;const q=candidates[0],code=q.source;
     if(q.previewOnly!==true||q.saveVerified!==false||typeof code!=='string'||code!==q.translation||!same(q.sourceLinkBox,old)||q.sourceLinkUrl!==url||!rect(q.targetLinkBox)||!rect(q.targetUnderlineBox)||!contains(bounds,q.targetLinkBox)||!contains(q.targetLinkBox,q.targetUnderlineBox)||!rowForCode(frame,code,toPixel(q.targetLinkBox,frame)))return null;
