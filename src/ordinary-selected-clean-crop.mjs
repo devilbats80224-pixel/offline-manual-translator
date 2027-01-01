@@ -7,7 +7,7 @@ import {mergeCurrentOrdinarySelectedSource} from './pdf-local-multiline-preview.
 // no native output or target-paint authority is established by this receipt.
 import {acquireAdaptivePreviewSourcePage,currentOrdinaryVisualOperatorScene} from './adaptive-preview-source-session.mjs';
 import {captureOrdinaryVisualLogicalSourceTranscript,reviewedSingletonSelectedRawSHAs} from './pdf-native-scoped-omission.mjs';
-import {matchBoundedNativeLineShows,matchOwnedShiftedNativeLineShows} from './native-recovered-line-matching.mjs';
+import {matchBoundedNativeLineShows,matchOwnedShiftedNativeLineShows,matchOwnedMixedBaselineLineShows} from './native-recovered-line-matching.mjs';
 import {bindOrdinaryPreviewDisplayShows,recoveredNativeDisplayTaskFinished} from './native-recovered-display-binding.mjs';
 import {bindAdaptiveGroupedAlphaPaintFilter,bindAdaptiveAlphaPaintFilter} from './pdf-native-display-replacement.mjs';
 
@@ -33,7 +33,7 @@ export async function prepareOrdinarySelectedCleanCrop({doc,section,source,editi
    const u=units[i],other=a.independent.units[n],owner=a.proofRows[n],b=other?.boxes?.[0];
    if(!u||!b||u.boxes.length!==1||other.boxes.length!==1||b.noOverlay||u.boxes[0].noOverlay||u.orig!==other.orig||u.text!==other.text||!same(['text','orig','x','y','w','h'].map(k=>u.boxes[0][k]),['text','orig','x','y','w','h'].map(k=>b[k]))||!owner?.indices?.length||owner.indices.some(j=>selected.includes(j))||compact(owner.indices.map(j=>a.raw.items[j].str).join(''))!==compact(b.text))return hold('owner');
    let scope=[b.x,b.y-b.h*.22,b.x+b.w,b.y+b.h*.88],refusal,detail,groups=matchBoundedNativeLineShows(trace.out,scope,b.text,{microIdentity:true,onRefusal:(x,y)=>{refusal=x;detail=y;}});
-   if(groups?.length===0&&refusal==='m7'&&detail==='n10'){const shifted=matchOwnedShiftedNativeLineShows(trace.out,scope,b,a.raw.items,owner.indices);if(shifted){scope=shifted.scope;groups=shifted.matches;}}
+   if(groups?.length===0&&refusal==='m7'&&detail==='n10'){const shifted=matchOwnedShiftedNativeLineShows(trace.out,scope,b,a.raw.items,owner.indices)??matchOwnedMixedBaselineLineShows(trace.out,scope,b,a.raw.items,owner.indices);if(shifted){scope=shifted.scope;groups=shifted.matches;}}
    if(groups?.length!==1||!rect(scope))return hold('show');
    const shows=groups[0].map(j=>trace.out[j]);if(shows.some(r=>!r.eligible||!rect(r.bounds)))return hold('show');
    rows.push(Object.freeze({ordinal:n,scope:freezes(scope),raw:freezes(owner.indices),shows:freezes(shows.map(r=>r.i)),bounds:freezes(shows.map(r=>freezes(r.bounds)))}));selected.push(...owner.indices);
