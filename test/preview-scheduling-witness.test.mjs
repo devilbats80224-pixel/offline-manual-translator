@@ -115,3 +115,29 @@ test('in-flight RIT atomic host proof stage and fixture earliest failure survive
  const fixture=await readFile(new URL('./public-technical-phrase-browser.mjs',import.meta.url),'utf8'),first=fixture.indexOf('async function verifyAtomicPreview(ui,hostContext){'),last=fixture.indexOf('async function verifyAtomicOutput(output){',first),run=new Function('atomicSourceInfo','atomicPreviewWaitFailure',`let firstVisualFailure;const previewSchedulingOutside=new WeakMap(),atomicCrashedPages=new WeakSet();${fixture.slice(first,last)}return (async()=>{try{await verifyAtomicPreview({},{});}catch{}return firstVisualFailure;})();`);
  assert.deepEqual(await run(async()=>{throw Error('private arbitrary source error');},atomicPreviewWaitFailure),{case:'atomic-preview-stage',page:7,phase:'exact-source-plan',reason:'other-runtime-error',lastHostStage:'unknown',ticket:null});
 });
+
+test('atomic ordinary supplementary owner stages carry only current ticket, ordinal and existing deep boundary',async()=>{
+ const {atomicOrdinarySupplementBoundaryPhase,ordinaryOwnerTimingStages}=await import('../src/ordinary-source-stage-diagnostic.mjs');
+ const {recordPreviewSchedulingConsole,previewSchedulingPhases}=await import('./preview-scheduling-witness.mjs');
+ const stages=['whole-source-enter','whole-source-end','whole-scene-enter','whole-vacancy-enter','whole-selected-render-enter','whole-source-delta-enter','whole-target-plan-enter','whole-output-proof-end'];
+ const phases=stages.map(atomicOrdinarySupplementBoundaryPhase),outside=[];
+ assert.ok(phases.every(p=>ordinaryOwnerTimingStages.includes(p)&&previewSchedulingPhases.includes(p)));
+ for(const phase of phases)assert.equal(recordPreviewSchedulingConsole(outside,'paperflow-qa-preview-phase:'+JSON.stringify({page:7,ticket:2,phase,at:1,timingOwner:{ordinal:9}})),true);
+ assert.deepEqual(outside.map(r=>r.timingOwner.ordinal),Array(phases.length).fill(9));
+ assert.equal(atomicOrdinarySupplementBoundaryPhase('private source string'),null);
+ assert.equal(recordPreviewSchedulingConsole(outside,'paperflow-qa-preview-phase:'+JSON.stringify({page:7,ticket:2,phase:phases[0],at:1,timingOwner:{ordinal:9,source:'private source string'}})),false);
+});
+
+test('closed atomic host proof survives later ordinary owner phases and reports last matching group',async()=>{
+ const {atomicOrdinarySupplementBoundaryPhase,atomicOrdinaryAdmissionPhases}=await import('../src/ordinary-source-stage-diagnostic.mjs');
+ const {recordPreviewSchedulingConsole}=await import('./preview-scheduling-witness.mjs');
+ const {atomicPreviewWaitFailure}=await import('./atomic-preview-failure-summary.mjs');
+ const rows=[],push=(phase,ordinal,ticket=2)=>assert.equal(recordPreviewSchedulingConsole(rows,'paperflow-qa-preview-phase:'+JSON.stringify({page:7,ticket,phase,at:1,...(ordinal===undefined?{}:{timingOwner:{ordinal}})})),true);
+ push('ui-layout-atomic-proof-host-proved');
+ for(const p of atomicOrdinaryAdmissionPhases)push(p);
+ for(let i=0;i<30;i++)push(atomicOrdinarySupplementBoundaryPhase(i===29?'whole-target-plan-enter':'whole-source-enter'),i===29?26:9);
+ const r=atomicPreviewWaitFailure({error:new Error('Target page, context or browser has been closed'),phase:'wait-current-preview',stages:rows});
+ assert.equal(r.lastHostStage,'host-proved');
+ assert.deepEqual(r.lastOrdinary,{phase:'ui-layout-ordinary-owner-atomic-supplement-whole-target-plan-start',ordinal:26});
+ assert.equal(rows.length,24);
+});

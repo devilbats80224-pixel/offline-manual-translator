@@ -30,17 +30,18 @@ const white=(a,k)=>a[k]===255&&a[k+1]===255&&a[k+2]===255&&a[k+3]===255;
 const font='"PingFang TC","Microsoft JhengHei","Noto Sans CJK TC",sans-serif';
 export async function prepareOrdinaryRecoveredGroupPreview(args={}){return prepareMeasuredWholeGroup(args,false);}
 export async function prepareOrdinaryCompleteSupplementPreview(args={}){return prepareMeasuredWholeGroup(args,true);}
-async function prepareMeasuredWholeGroup({doc,section,ordinal,body,ordinals,target,terms,preparedReading=null,source,edition,sourceSession,OPS,viewport,before,host,protectedBoxes=[],createCanvas,current,onStage}={},supplement=false){
+async function prepareMeasuredWholeGroup({doc,section,ordinal,body,ordinals,target,terms,preparedReading=null,source,edition,sourceSession,OPS,viewport,before,host,protectedBoxes=[],createCanvas,current,onStage,onBoundary}={},supplement=false){
+ const boundary=stage=>{ordinarySourceStage(stage);try{onBoundary?.(stage);}catch{/* Closed observer cannot alter placement. */}};
  const made=[],note=x=>{try{onStage?.((supplement?'complete-supplement-':'recovered-group-')+x);}catch{}},hold=x=>{note(x+'-held');return null;};
  try{
   if(typeof current!=='function'||current()!==true||!host?.canvas||host.canvas===before||before.width!==host.canvas.width||before.height!==host.canvas.height||!Array.isArray(protectedBoxes)||protectedBoxes.some(q=>!rect(q))||!scopedCjkGlyphCoverage(createCanvas))return hold('input');
-  ordinarySourceStage('whole-source-enter');
+  boundary('whole-source-enter');
   const protect=protectedBoxes.map(q=>q.slice()),proof=supplement?await prepareOrdinaryCompleteSupplementSource({doc,section,body,ordinals,target,terms,preparedReading,source,edition,sourceSession,OPS,current}):await prepareOrdinaryRecoveredGroupSource({doc,section,ordinal,source,edition,sourceSession,OPS,current});
-  ordinarySourceStage('whole-source-end');
+  boundary('whole-source-end');
   if(!proof?.current()||(supplement?readOrdinaryCompleteSupplementSource(proof.token):readOrdinaryRecoveredGroupSource(proof.token))!==proof)return hold('source');
   const units=proof.members.map(n=>section.units[n]),targets=supplement?[proof.target]:proof.memberTargets,sources=units.map(u=>u.orig),readingSources=supplement?[proof.qaSource??proof.source]:sources,originalTranslations=units.map(u=>u.tr);
   if(targets.some((t,i)=>! /\p{Script=Han}/u.test(t)||!printedNumericInvariant(readingSources[i],t).exact||translationIssues(readingSources[i],t,true).length||!admitsDomainSentence(readingSources[i],t,{maintenanceContext:true})||!conditionScreen(readingSources[i],t)||!exactBrandOrder(readingSources[i],t)||!acceptsApprovedEtchText(readingSources[i],t)||!acceptsApprovedBrandText(readingSources[i],t,{maintenanceContext:true})))return hold('reading');
-  ordinarySourceStage('whole-scene-enter');
+  boundary('whole-scene-enter');
   const a=await acquireAdaptivePreviewSourcePage(sourceSession,{doc,source,page:section.p,edition}),trace=a&&captureOrdinaryVisualLogicalSourceTranscript(a.page,a.list,OPS,a);
   if(!a?.current()||!trace||!proof.current()||viewport.rotation!==0||!same(a.page.getViewport({scale:viewport.scale}).transform,viewport.transform))return hold('scene');
   let valid=true;const cheap=()=>valid&&current()===true&&doc.sections[section.p-1]===section&&units.every((u,i)=>section.units[proof.members[i]]===u&&u.orig===sources[i]&&u.tr===originalTranslations[i])&&same(protect,protectedBoxes),live=()=>{try{return valid=Boolean(cheap()&&proof.current()&&a.current());}catch{return valid=false;}};
@@ -55,13 +56,13 @@ async function prepareMeasuredWholeGroup({doc,section,ordinal,body,ordinals,targ
   const projectExact=q=>{const [l,t]=viewport.convertToViewportPoint(q[0],q[3]),[r,b]=viewport.convertToViewportPoint(q[2],q[1]);return [l,t,r,b];},project=q=>projectExact(q).map((v,i)=>i<2?Math.floor(v):Math.ceil(v)),toPDF=q=>{const a=viewport.convertToPdfPoint(q[0],q[3]),b=viewport.convertToPdfPoint(q[2],q[1]);return [a[0],a[1],b[0],b[1]];};
   const supports=shows.map(r=>project(r.bounds)),sourceRect=union([...scopes.map(project),...supports,...productUnderlines.map(x=>project(x.sourceBox))]),minimal=[sourceRect[0]-1,sourceRect[1]-1,sourceRect[2]+1,sourceRect[3]+1];
   const protectedScopes=[...native.filter(r=>r.kind!=='vector').map(r=>r.scope),...rasters,...links.scopes,...protect.map(toPDF)],hard=protectedScopes.map(project),blocked=(x,y)=>hard.some(q=>contains(q,x,y));
-  ordinarySourceStage('whole-scene-end');
-  ordinarySourceStage('whole-vacancy-enter');
+  boundary('whole-scene-end');
+  boundary('whole-vacancy-enter');
   let crop=minimal;
   // A whole proved logical owner may reflow into genuinely vacant paper;
   // independent printed-role rows retain their separate source anchors.
   if(!proof.distinctTargetLines){const area=ordinaryLocalVacantArea({area:toPDF(minimal),sourceScopes:scopes,viewport,before,host,foreign:protectedScopes,nominalSize:Math.min(...proof.rows.map(r=>r.h)),allowAuthoredColorVacancy:true});if(area&&links.disjoint([area]))crop=project(area);}
-  ordinarySourceStage('whole-vacancy-end');
+  boundary('whole-vacancy-end');
   const [L,T,R,B]=crop,w=R-L,h=B-T;
   if(L<0||T<0||R>before.width||B>before.height||!Number.isSafeInteger(w*h*4)||!links.disjoint(scopes)||rasters.some(r=>overlap(project(r),crop)))return hold('crop');
   const original=before.getContext('2d').getImageData(L,T,w,h),prior=host.getImageData(L,T,w,h),base=new Uint8ClampedArray(prior.data);
@@ -69,11 +70,11 @@ async function prepareMeasuredWholeGroup({doc,section,ordinal,body,ordinals,targ
   const clean=make(),g=clean.getContext('2d',{willReadFrequently:true});let binding=null,alpha=null,display=null,failed=false,inlineDisplay=null,inlineOmitted=false,productDisplay=null,productOmitted=new Set();
   const filter=(i,list)=>{if(failed)return false;if(!binding){display=list;binding=bindOrdinaryPreviewDisplayShows({sourceList:a.list,displayList:list,ops:OPS,groups,hashes});alpha=binding&&(supplement&&binding.groups.length===1&&binding.groups[0].length<=24?bindAdaptiveAlphaPaintFilter(binding.groups[0],binding.count,OPS.showText,g):bindAdaptiveGroupedAlphaPaintFilter(binding.groups,binding.count,OPS.showText,g));}if(!binding?.sameList(list)||!alpha){failed=true;return false;}if(inline&&inlineDisplay===null){inlineDisplay=bindOrdinaryInlineEmphasisDisplay(inline,list,OPS,binding.groups.flat());if(inlineDisplay===null){failed=true;return false;}}if(productUnderlines.length&&productDisplay===null){productDisplay=productUnderlines.map(x=>bindOrdinarySelectedProductUnderlineDisplay(x,list,OPS,binding.groups.flat()));if(productDisplay.some(x=>x===null)||new Set(productDisplay).size!==productDisplay.length){failed=true;return false;}}const allow=alpha.filter(i,list);if(productDisplay?.includes(i)){productOmitted.add(i);return false;}if(inline&&i===inlineDisplay){inlineOmitted=true;return false;}return allow;};
   const lv=a.page.getViewport({scale:viewport.scale,offsetX:-L,offsetY:-T});let task;
-  ordinarySourceStage('whole-selected-render-enter');
+  boundary('whole-selected-render-enter');
   try{task=a.page.render({canvas:clean,viewport:lv,background:'white',operationsFilter:filter});task.onContinue=resume=>{const deadline=Date.now()+3000;const wait=()=>{if(task._internalRenderTask?.operatorList?.lastChunk===true){resume();return;}if(Date.now()>deadline){failed=true;task.cancel();return;}setTimeout(wait,0);};wait();};await task.promise;}finally{alpha?.restore();}
-  ordinarySourceStage('whole-selected-render-end');
+  boundary('whole-selected-render-end');
   if(failed||inline&&!inlineOmitted||productOmitted.size!==productUnderlines.length||!binding?.current()||!alpha?.complete()||!recoveredNativeDisplayTaskFinished(task,a.page,clean,lv,filter,display)||!live()){return hold('renderer');}
-  ordinarySourceStage('whole-source-delta-enter');
+  boundary('whole-source-delta-enter');
   const cleaned=g.getImageData(0,0,w,h).data;let removed=0;
   const inlineCleared=inline?clearOrdinaryInlineEmphasis({binding:inline,original:original.data,prior:prior.data,base,clean:cleaned,width:w,height:h,L,T,project,blocked,current:live}):null;
   if(inline&&!inlineCleared)return hold('inline-emphasis-source-pixels');
@@ -117,9 +118,9 @@ async function prepareMeasuredWholeGroup({doc,section,ordinal,body,ordinals,targ
   }
   if(inlineCleared){for(const k of inlineCleared.offsets)base.set(cleaned.subarray(k,k+4),k);supports.push(inlineCleared.box);removed+=inlineCleared.removed;note('inline-emphasis-source-current');}
   for(const mark of productCleared){for(const k of mark.offsets)base.set(cleaned.subarray(k,k+4),k);supports.push(mark.box);removed+=mark.removed;}if(productCleared.length)note('product-underline-source-current');
-  ordinarySourceStage('whole-source-delta-end');
+  boundary('whole-source-delta-end');
   if(!removed)return hold('empty');note('selected-clean-current');
-  ordinarySourceStage('whole-target-plan-enter');
+  boundary('whole-target-plan-enter');
   let plan,members,counts,output,inkAt,naturalTarget;
   if(supplement&&!proof.distinctTargetLines){
    // Whole ordinary groups share the same actual-ink reflow path as
@@ -208,8 +209,8 @@ async function prepareMeasuredWholeGroup({doc,section,ordinal,body,ordinals,targ
   const mask=naturalTarget?null:ctx.getImageData(0,0,w,h).data;counts=members.map(()=>0);output=host.createImageData(w,h);output.data.set(naturalTarget?naturalTarget.pixels:base);inkAt=k=>naturalTarget?naturalTarget.targetProof.ink[k/4]===1:mask[k+3]!==0;
   for(let k=0;k<base.length;k+=4){if(!inkAt(k))continue;const alpha=mask?.[k+3];const x=L+k/4%w,y=T+Math.floor(k/4/w),m=members.flatMap((qs,i)=>qs.some(q=>contains(q,x,y))?[i]:[]);if(m.length!==1||blocked(x,y)||!white(base,k))return hold('foreign-target-pixel');counts[m[0]]++;if(mask)for(let c=0;c<3;c++)output.data[k+c]=Math.round((mask[k+c]*alpha+255*(255-alpha))/255);}
   }
-  ordinarySourceStage('whole-target-plan-end');
-  ordinarySourceStage('whole-output-proof-enter');
+  boundary('whole-target-plan-end');
+  boundary('whole-output-proof-enter');
   if(counts.some(n=>n<30)||!live()||!eq(host.getImageData(L,T,w,h).data,prior.data))return hold('current');
   const stamp=output.data.slice(),priorStamp=prior.data.slice(),readbackCurrent=()=>{try{return live()&&(!fallbackRoles||fallbackRoles.current())&&links.current()&&eq(host.getImageData(L,T,w,h).data,stamp);}catch{return false;}};
   const preparedCurrent=()=>{try{return live()&&(!fallbackRoles||fallbackRoles.current())&&links.current()&&eq(output.data,stamp)&&eq(host.getImageData(L,T,w,h).data,priorStamp);}catch{return false;}};
@@ -219,7 +220,7 @@ async function prepareMeasuredWholeGroup({doc,section,ordinal,body,ordinals,targ
    const old=new Uint8ClampedArray(original.data);let mounted=true;const mountedCurrent=()=>{try{if(!mounted||current()!==true||fallbackRoles&&!edgeDeltas.length&&!fallbackRoles.current()||supplement&&proof.mountedLogicalCurrent?.()!==true||section!==doc.sections[section.p-1]||!units.every((u,i)=>section.units[proof.members[i]]===u&&u.orig===sources[i]&&u.tr===originalTranslations[i])||!eq(before.getContext('2d').getImageData(L,T,w,h).data,old))return mounted=false;const now=host.getImageData(L,T,w,h).data;return mounted=owned.every(([k,r,g,b,a])=>now[k]===r&&now[k+1]===g&&now[k+2]===b&&now[k+3]===a);}catch{return mounted=false;}};
    return mountedCurrent()?Object.freeze({current:mountedCurrent,placements:Object.freeze(placements),visualDraftOnly:true,saveAuthority:false}):null;
   };
-  ordinarySourceStage('whole-output-proof-end');
+  boundary('whole-output-proof-end');
   note('prepared');return Object.freeze({x:L,y:T,imageData:output,placements:Object.freeze(placements),boxes:Object.freeze([...supports,...members.flat()]),current:preparedCurrent,readbackCurrent,sealMounted,visualDraftOnly:true,paintAuthority:false,saveAuthority:false,removed,retainedForeign,plan});
  }catch{return hold('exception');}finally{for(const c of made)c.width=c.height=1;}
 }

@@ -1,3 +1,4 @@
+import {atomicOrdinaryAdmissionPhases,ordinaryOwnerTimingStages,ordinaryOwnerTimingWitness} from '../src/ordinary-source-stage-diagnostic.mjs';
 import {atomicPrimaryHostRasterEvidence,atomicPrimaryHostStage} from '../src/pdf-native-atomic-primary-wire.mjs';
 
 // Failure-only projection for the existing RIT actual renderer assertion.
@@ -35,5 +36,7 @@ export function atomicPreviewWaitFailure({error,phase,stages,state}={}){
    /\bevaluation failed\b|\bevaluation error\b|\bjavascript error\b/iu.test(message)?'evaluation-failed':'other-runtime-error';
  const source=Array.isArray(stages)?stages.filter(r=>r?.page===7&&Number.isSafeInteger(r.ticket)&&r.ticket>0):[],ticket=source.length?Math.max(...source.map(r=>r.ticket)):null;
  const prefix='ui-layout-atomic-proof-',steps=source.filter(r=>r.ticket===ticket&&typeof r.phase==='string'&&r.phase.startsWith(prefix)).map(r=>atomicPrimaryHostStage(r.phase.slice(prefix.length))).filter(r=>r!=='unknown');
- return {case:'atomic-preview-stage',page:7,phase:phases.has(phase)?phase:'unknown',reason,lastHostStage:steps.at(-1)??'unknown',ticket};
+ const ordinary=source.filter(r=>r.ticket===ticket&&(atomicOrdinaryAdmissionPhases.includes(r.phase)||ordinaryOwnerTimingStages.includes(r.phase)&&r.phase.startsWith('ui-layout-ordinary-owner-atomic-supplement-')&&ordinaryOwnerTimingWitness(r.phase,r.timingOwner))).at(-1);
+ const lastOrdinary=ordinary?{phase:ordinary.phase,...(ordinary.timingOwner?{ordinal:ordinary.timingOwner.ordinal}:{})}:null;
+ return {case:'atomic-preview-stage',page:7,phase:phases.has(phase)?phase:'unknown',reason,lastHostStage:steps.at(-1)??'unknown',ticket,...(lastOrdinary?{lastOrdinary}:{})};
 }

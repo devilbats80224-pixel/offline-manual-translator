@@ -63,7 +63,14 @@ export function ordinaryStyleScopeWitness(phase,detail){
 
 // Passive monotonic UI phase pairs for the existing ordinary owner route.
 // Only ordinal and closed phase survive; no document content is emitted.
-export const ordinaryOwnerTimingStages=Object.freeze(['owner','transaction','figure-caption','white-procedure','white-island','near-caption','source-plane','source-font','style','stamp'].flatMap(kind=>['start','end'].map(edge=>'ui-layout-ordinary-owner-'+kind+'-'+edge)));
+export const atomicOrdinaryAdmissionPhases=Object.freeze(['route-start','route-end','session-start','session-end'].map(r=>'ui-layout-atomic-ordinary-'+r));
+const atomicOrdinarySupplementBoundaries=Object.freeze(['source','scene','vacancy','selected-render','source-delta','target-plan','output-proof'].flatMap(kind=>['enter','end'].map(edge=>'whole-'+kind+'-'+edge)));
+const atomicSupplementPhaseSet=new Set(atomicOrdinarySupplementBoundaries);
+export function atomicOrdinarySupplementBoundaryPhase(stage){
+ if(!atomicSupplementPhaseSet.has(stage))return null;
+ return 'ui-layout-ordinary-owner-atomic-supplement-'+stage.replace(/-enter$/u,'-start');
+}
+export const ordinaryOwnerTimingStages=Object.freeze([...['owner','transaction','figure-caption','white-procedure','white-island','near-caption','source-plane','source-font','style','stamp','atomic-supplement'].flatMap(kind=>['start','end'].map(edge=>'ui-layout-ordinary-owner-'+kind+'-'+edge)),...atomicOrdinarySupplementBoundaries.map(atomicOrdinarySupplementBoundaryPhase)]);
 const ordinaryOwnerTimingStageSet=new Set(ordinaryOwnerTimingStages);
 export function ordinaryOwnerTimingWitness(phase,detail){
  try{if(!ordinaryOwnerTimingStageSet.has(phase)||!detail||Object.keys(detail).length!==1||!Number.isSafeInteger(detail.ordinal)||detail.ordinal<0)return null;return {ordinal:detail.ordinal};}catch{return null;}
