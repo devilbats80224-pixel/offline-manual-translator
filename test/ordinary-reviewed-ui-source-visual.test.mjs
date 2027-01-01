@@ -389,3 +389,17 @@ test('new exact Cornell source panes distinguish the alignment and report readin
   assert.equal(reviewedUIInnerPanelContains({proof,owner,cell,box}),true);assert.equal(reviewedUIInnerPanelContains({proof,owner,cell,box:reviewedUISourceCellRect(owner,cell)}),false);assert.equal(reviewedUIInnerPanelContains({proof,owner,cell:owner.cells[0],box}),false);
  }
 });
+
+test('exact original visible source label allows target-only note only on its clear source-facing side',async()=>{
+ const {reviewedUIAdjacentTargetOnly}=await import('../src/ordinary-reviewed-ui-source-visual.mjs');
+ const s=sources.entries.find(r=>r.id==='yale-kla-p7'&&r.page===3),p=packs.find(p=>p.rawSHA===s.edition),raster=s.objects.map(o=>o.box.slice()),named=s.objects.map(o=>({operatorIndex:o.operatorIndex,width:o.width,height:o.height,anchor:o.box.slice()})),doc={fileDigest:p.rawSHA,sections:p.nativeSkeleton,graphicInventoryAt:()=>s.inventory,rasterAt:()=>raster,namedRasterOwnersAt:()=>named};
+ const image=fresh.readFreshReviewedGraphicSource({doc,page:3,bytes:p.rawBytes,current:()=>true,overridden:()=>false}).section,proof=fresh.readFreshReviewedUISourceCells(image,{doc,page:3}),owner=proof.owners.find(o=>o.operatorIndex===563),cell=owner.cells.find(c=>c.ordinal===5);
+ assert.equal(reviewedUIAdjacentTargetOnly({proof,owner,cell}),true);assert.equal(reviewedUIAdjacentTargetOnly({proof,owner,cell:owner.cells[0]}),false);
+ const {reviewedUISourceCellRect}=await import('../src/ordinary-reviewed-ui-source-visual.mjs'),{validateCompletedVisualLayoutMetadata}=await import('../src/reviewed-results-pack.mjs'),sourceBox=reviewedUISourceCellRect(owner,cell),box=[141*.66,792-513*.66,247*.66,792-486*.66];
+ assert.equal(reviewedUIAdjacentTargetOnly({proof,owner,cell,box}),true);assert.equal(reviewedUIAdjacentTargetOnly({proof,owner,cell,box:[owner.anchor[2]+1,sourceBox[1],owner.anchor[2]+30,sourceBox[3]]}),false);
+ const r={page:3,kind:'reviewed-ui-adjacent-source-cell',state:'image-caption',source:cell.source,translation:cell.target,sourceRowOrdinal:cell.ordinal,sourceOperatorIndex:owner.operatorIndex,sourceBox,anchor:owner.anchor,box,previewOnly:true,saveVerified:false,sourceTargetOnlyNote:true};
+ assert.ok(validateCompletedVisualLayoutMetadata([r],3));assert.equal(validateCompletedVisualLayoutMetadata([{...r,kind:'reviewed-ui-source-cell',state:'ocr-image-text-replaced'}],3),null);
+ assert.equal(reviewedUIAdjacentTargetOnly({proof:{...proof,page:4},owner,cell}),false);
+ assert.equal(reviewedUIAdjacentTargetOnly({proof,owner,cell:{...cell,target:'錯誤'}}),false);
+ named.find(o=>o.operatorIndex===563).anchor[0]++;assert.equal(reviewedUIAdjacentTargetOnly({proof,owner,cell}),false);
+});

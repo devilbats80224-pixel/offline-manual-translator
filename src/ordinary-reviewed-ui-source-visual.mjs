@@ -241,6 +241,21 @@ export function reviewedUIAdjacentLegendGroup({proof,owner,cell}={}){
  const hits=(reviewedPanels.adjacentGroups??[]).filter(pin=>pin.role==='reviewed-original-adjacent-legend'&&pin.edition===proof.edition&&pin.page===proof.page&&pin.operatorIndex===owner.operatorIndex&&pin.ownerRGBA===owner.rgbaSHA&&near(pin.ownerAnchor,owner.anchor)&&pin.readings.some(r=>r.ordinal===cell.ordinal)&&new Set(pin.readings.map(r=>r.ordinal)).size===pin.readings.length&&pin.readings.every(r=>owner.cells.filter(c=>c.ordinal===r.ordinal&&sourceHash(c.source)===r.sourceSHA&&sourceHash(c.target)===r.targetSHA).length===1));
  return hits.length===1?JSON.stringify(hits[0].readings.map(r=>r.ordinal)):null;
 }
+// Only a fully visible, independently reviewed source control may use a
+// short target-only note. Keep its original source pixels and source-facing
+// corridor unambiguous; no wider class of source text acquires authority.
+export function reviewedUIAdjacentTargetOnly({proof,owner,cell,box}={}){
+ if(proof?.current?.()!==true||proof.cameraControlAdjacent===true||!proof.owners?.includes(owner)||!owner?.cells?.includes(cell)||reviewedPanels.sourceOnly!==true||reviewedPanels.paintAuthority!==false||reviewedPanels.saveAuthority!==false)return false;
+ const pins=(reviewedPanels.targetOnlyNotes??[]).filter(pin=>pin.role==='reviewed-original-visible-source-control-target-only-adjacent'&&pin.edition===proof.edition&&pin.page===proof.page&&pin.operatorIndex===owner.operatorIndex&&pin.ownerRGBA===owner.rgbaSHA&&near(pin.ownerAnchor,owner.anchor)&&pin.ordinal===cell.ordinal&&pin.assetCropSHA===cell.assetCropSHA&&pin.sourceSHA===sourceHash(cell.source)&&pin.targetSHA===sourceHash(cell.target));
+ if(pins.length!==1||!inBox(cell.assetBox,owner.width,owner.height))return false;
+ const [l,t,r,b]=cell.assetBox,dist=[t,owner.height-b,l,owner.width-r],nearSide=Math.min(...dist),corridors=[[l,0,r,t],[l,b,r,owner.height],[0,t,l,b],[r,t,owner.width,b]],safe=dist.map((d,i)=>d===nearSide&&!owner.cells.some(other=>other!==cell&&rect(corridors[i])&&overlap(corridors[i],other.assetBox)));
+ if(!safe.some(Boolean))return false;
+ if(box===undefined)return true;
+ const source=reviewedUISourceCellRect(owner,cell),a=owner.anchor;
+ if(!rect(box)||!source)return false;
+ const x=Math.max(source[0],box[0])<Math.min(source[2],box[2]),y=Math.max(source[1],box[1])<Math.min(source[3],box[3]);
+ return safe[0]&&x&&box[1]>=a[3]||safe[1]&&x&&box[3]<=a[1]||safe[2]&&y&&box[2]<=a[0]||safe[3]&&y&&box[0]>=a[2];
+}
 export function reviewedUIInnerPanelContains({proof,owner,cell,box}={}){
  if(!rect(box)||!owner?.cells?.includes(cell))return false;
  const hits=currentReviewedBlankPanels(proof,owner).filter(pin=>pin.readings.some(r=>r.ordinal===cell.ordinal)&&(()=>{const p=reviewedUISourceCellRect(owner,{assetBox:pin.assetBox});return p&&box[0]>=p[0]&&box[1]>=p[1]&&box[2]<=p[2]&&box[3]<=p[3];})());
@@ -287,6 +302,7 @@ export function reviewedUIAdjacentStrategies(adjacent,project,clamp){
  const compact=bands.map((members,i)=>make(members,'compact-'+i,{compact:!members[0].camera})).sort((a,b)=>Number(!!b.members[0].legendGroup)-Number(!!a.members[0].legendGroup)||b.members.length-a.members.length);
  const legacy=[...legacyBands.values()].map((members,i)=>make(members,'authored-band-'+i));
  const single=adjacent.map((a,i)=>make([a],'individual-'+i,{compact:!a.camera,relaxedAttachment:true}));
+ const targetOnly=adjacent.flatMap((a,i)=>a.targetOnly?[{...make([a],'target-only-'+i,{compact:true}),lines:[a.cell.target],targetOnly:true,sourceFacingOnly:true}]:[]);
  // Existing camera source group/geometry remains unchanged.
  if(adjacent.every(a=>a.camera))return {groups:legacy,strategies:[legacy.map(g=>g.id)]};
  const ids=a=>a.map(g=>g.id);
@@ -297,7 +313,7 @@ export function reviewedUIAdjacentStrategies(adjacent,project,clamp){
   if(long)focus.add(long);if(toolbar)focus.add(toolbar);else if(top)focus.add(top);
  }
  const essential=[...focus],rest=compact.filter(g=>!focus.has(g));
- return {groups:[...compact,...legacy,...single],strategies:[ids([...essential,...legacy,...single]),ids([...essential,...rest,...legacy,...single]),ids([...legacy,...single]),ids(single)]};
+ return {groups:[...compact,...legacy,...single,...targetOnly],strategies:[ids([...essential,...legacy,...single]),ids([...essential,...rest,...legacy,...single]),ids([...legacy,...single]),ids(single)]};
 }
 export async function prepareOrdinaryReviewedUIVisual({doc,page,reading,placements,rasters,readImage,viewport,before,host,protectedPixels=[],createCanvas,current,onHold,onStage}={}){
  const result=[],adjacent=[],panels=[],observed=new Set(),stage=reason=>{if(!observed.has(reason)){observed.add(reason);try{onStage?.('reviewed-ui-'+reason);}catch{}}},held=(cell,reason)=>{stage(reason);try{onHold?.(cell.ordinal,reason);}catch{}};
@@ -389,7 +405,7 @@ export async function prepareOrdinaryReviewedUIVisual({doc,page,reading,placemen
     // English, including actionable button labels, and the textured
     // screenshot backing. Only adjacent bilingual paper ink is attempted,
     // after the same source asset/crop and current host checks.
-    const preserveAndRead=(sourceSupport=0)=>adjacent.push({owner,cell,sourcePixels:q,sourceStamp:a.data.slice(),sourceSupport,legendGroup:reviewedUIAdjacentLegendGroup({proof,owner,cell})??claimedLegend.get(cell.ordinal),camera:proof.cameraControlAdjacent===true});
+    const preserveAndRead=(sourceSupport=0)=>adjacent.push({owner,cell,sourcePixels:q,sourceStamp:a.data.slice(),sourceSupport,targetOnly:reviewedUIAdjacentTargetOnly({proof,owner,cell}),legendGroup:reviewedUIAdjacentLegendGroup({proof,owner,cell})??claimedLegend.get(cell.ordinal),camera:proof.cameraControlAdjacent===true});
     if(proof.cameraControlAdjacent||claimed.has(cell.ordinal)||sourceProtected){preserveAndRead();continue;}
     const role=currentBackingRole(proof.edition,page,owner,cell);
     let protectedTop=0;
@@ -463,7 +479,7 @@ export async function prepareOrdinaryReviewedUIVisual({doc,page,reading,placemen
      const [px,py,pr,pb]=q,base=host.getImageData(px,py,pr-px,pb-py);
      if(!eq(base.data,stamp)||!eq(original.getImageData(px,py,pr-px,pb-py).data,stamp))continue;
      const inputs=members.map(a=>({text:a.cell.source+' ＝ '+a.cell.target,sourcePixels:a.sourcePixels}));
-     const plan=prepareVerifiedInternalUIPanelNotes({panel:q,sourceMembers:inputs,base,createCanvas,current:live,pageWidth:W,acceptLine:(i,{prior,target,width,height})=>!members[i].sourceSupport||reviewedUIInkSupport(target,width,height,{mask:new Uint8Array(width*height).fill(1),pixelColors:prior})>=members[i].sourceSupport});
+     const plan=prepareVerifiedInternalUIPanelNotes({panel:q,sourceMembers:inputs,base,createCanvas,current:live,pageWidth:W,preferWholeSourceGroup:pin.layoutRole==='reviewed-complete-related-source-note-group',acceptLine:(i,{prior,target,width,height})=>!members[i].sourceSupport||reviewedUIInkSupport(target,width,height,{mask:new Uint8Array(width*height).fill(1),pixelColors:prior})>=members[i].sourceSupport});
      if(!plan||!live()){stage('inner-panel-fit-held');continue;}const selected=plan.memberIndices.map(i=>members[i]);if(selected.some(a=>!a))continue;const [x,y,r,b]=plan.box,w=r-x,h=b-y,originalStamp=original.getImageData(x,y,w,h).data.slice(),hostStamp=plan.prior.data.slice(),targetStamp=plan.out.data.slice();
      const sourceCurrent=()=>selected.every(({sourcePixels:[sx,sy,sr,sb],sourceStamp})=>eq(original.getImageData(sx,sy,sr-sx,sb-sy).data,sourceStamp)&&eq(host.getImageData(sx,sy,sr-sx,sb-sy).data,sourceStamp));
      let valid=true,committed=false;const guard=()=>{try{return valid=valid&&live()&&sourceCurrent()&&eq(original.getImageData(px,py,pr-px,pb-py).data,stamp)&&eq(original.getImageData(x,y,w,h).data,originalStamp)&&eq(host.getImageData(x,y,w,h).data,committed?targetStamp:hostStamp);}catch{return valid=false;}};
@@ -476,7 +492,11 @@ export async function prepareOrdinaryReviewedUIVisual({doc,page,reading,placemen
     const {groups,strategies}=reviewedUIAdjacentStrategies(remaining,project,clamp);
     const placed=placeVerifiedAdjacentPhotoReadings({before,host:g,groups,strategies,protectedRects,createCanvas,current:live,preferSourceAttachment:remaining.some(a=>!a.camera),acceptLine:(group,i,{prior,target,width,height})=>{
      const sourceSupport=group.members[i].sourceSupport;
-     return !sourceSupport||reviewedUIInkSupport(target,width,height,{mask:new Uint8Array(width*height).fill(1),pixelColors:prior})>=sourceSupport;
+     // Original visible source and exact source-facing target already remain
+     // intact; do not compare a short one-line translation to redundant
+     // source lines as an acceptance cap. The actual local painter still
+     // measures every glyph, forbids clipping and preserves the current note style.
+     return group.targetOnly===true||!sourceSupport||reviewedUIInkSupport(target,width,height,{mask:new Uint8Array(width*height).fill(1),pixelColors:prior})>=sourceSupport;
     }});
     const used=new Set(placed.flatMap(r=>groups.find(g=>g.id===r.id)?.memberKeys??[]));
     for(const a of remaining)if(!used.has(a.owner.operatorIndex+':'+a.cell.ordinal))held(a.cell,'target-fit-held');
@@ -491,7 +511,7 @@ export async function prepareOrdinaryReviewedUIVisual({doc,page,reading,placemen
      const guard=()=>{try{return valid=valid&&live()&&sourceCurrent()&&eq(original.getImageData(x,y,w,h).data,originalStamp)&&eq(host.getImageData(x,y,w,h).data,committed?targetStamp:hostStamp);}catch{return valid=false;}};
      const commit=()=>{if(!guard())return false;if(committed)return true;host.putImageData(out,x,y);committed=true;if(!guard()){host.putImageData(prior,x,y);return false;}return true;};
      if(!guard()){for(const {cell} of members)held(cell,'host-changed');continue;}
-     for(const [i,{owner,cell}]of members.entries())result.push(Object.freeze({ordinal:cell.ordinal,source:cell.source,translation:cell.target,operatorIndex:owner.operatorIndex,sourceBox:reviewedUISourceCellRect(owner,cell),anchor:owner.anchor,box:r.lineBoxes[i],protectedBoxes:Object.freeze([q]),adjacent:true,current:guard,commit,previewOnly:true,saveAuthority:false}));
+     for(const [i,{owner,cell}]of members.entries())result.push(Object.freeze({ordinal:cell.ordinal,source:cell.source,translation:cell.target,operatorIndex:owner.operatorIndex,sourceBox:reviewedUISourceCellRect(owner,cell),anchor:owner.anchor,box:r.lineBoxes[i],protectedBoxes:Object.freeze([q]),adjacent:true,targetOnly:group.targetOnly===true,current:guard,commit,previewOnly:true,saveAuthority:false}));
     }
    }finally{scratch.width=scratch.height=0;}
   }

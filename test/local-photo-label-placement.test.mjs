@@ -90,3 +90,18 @@ test('complete remote reading does not preempt complete locally attached wrapped
  const got=placeVerifiedAdjacentPhotoReadings({before,host:host.getContext('2d'),protectedRects:[owner,[0,180,width,192]],groups:[a,b],strategies:[[a.id],[b.id]],preferSourceAttachment:true,createCanvas,current:()=>true});
  assert.deepEqual(got.map(x=>x.id),[b.id]);assert.ok(got[0].box[2]<=owner[0],'actual left source control connected without intervening body');assert.ok(got[0].box[1]<figure[3]&&got[0].box[3]>figure[1]);
 });
+
+test('short exact target-only reading can occupy the original visible control-facing margin without repeating English',async()=>{
+ const {createCanvas}=await import('@napi-rs/canvas'),{placeVerifiedAdjacentPhotoReadings}=await import('../src/local-photo-label-placement.mjs');
+ const width=400,height=330,before=createCanvas(width,height),host=createCanvas(width,height),owner=[180,35,390,170],figure=[181,81,230,100],paint=c=>{const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,width,height);g.fillStyle='#333';g.fillRect(180,35,210,135);g.fillRect(0,0,width,35);g.fillRect(0,180,width,12);};paint(before);paint(host);
+ const memberKeys=['source-control'],a={id:'remote-bilingual',figure,ownerBounds:owner,memberKeys,lines:['Roughness Waviness ＝ 粗糙度／波紋度']},b={id:'local-target-only',figure,ownerBounds:owner,memberKeys,lines:['粗糙度／波紋度'],compact:true,targetOnly:true,sourceFacingOnly:true};
+ const got=placeVerifiedAdjacentPhotoReadings({before,host:host.getContext('2d'),protectedRects:[owner,[0,180,width,192]],groups:[a,b],strategies:[[a.id]],preferSourceAttachment:true,createCanvas,current:()=>true,acceptLine:()=>true});
+ assert.deepEqual(got.map(x=>x.id),[b.id]);assert.ok(got[0].sourceAttached);assert.ok(got[0].box[2]<=owner[0]);assert.ok(got[0].box[1]<figure[3]&&got[0].box[3]>figure[1]);
+});
+
+test('verified same action and report group can use its available panel complete instead of unnecessarily leaving one detached',async()=>{
+ const {createCanvas}=await import('@napi-rs/canvas'),{prepareVerifiedInternalUIPanelNotes}=await import('../src/local-photo-label-placement.mjs'),panel=[144,571,547,614],c=createCanvas(403,43),g=c.getContext('2d');g.fillStyle='rgb(245,247,244)';g.fillRect(0,0,403,43);
+ const args={panel,base:g.getImageData(0,0,403,43),createCanvas,current:()=>true,pageWidth:928,sourceMembers:[{text:'Draw Wafer ＝ 繪製晶圓',sourcePixels:[221,539,279,547]},{text:'Draw Cell ＝ 繪製單元',sourcePixels:[406,539,458,547]},{text:'View Distribution ＝ 檢視分布',sourcePixels:[221,559,315,567]}]};
+ const a=prepareVerifiedInternalUIPanelNotes(args);assert.ok(a.memberIndices.length<3);
+ const b=prepareVerifiedInternalUIPanelNotes({...args,preferWholeSourceGroup:true});assert.deepEqual(b.memberIndices,[0,1,2]);assert.ok(b.lineBoxes.every(q=>q[0]>=panel[0]&&q[1]>=panel[1]&&q[2]<=panel[2]&&q[3]<=panel[3]));
+});

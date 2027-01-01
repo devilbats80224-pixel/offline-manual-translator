@@ -436,8 +436,14 @@
           "ordinal": 25,
           "sourceSHA": "28bb668e898beff0d9af0bb22bbfbd2db23872fa0826ce9b51b87322e522b9eb",
           "targetSHA": "fe0e9c6c84aec4fa9d6e40d2ed2922f9a9635981ee3b8f99146a113d47c5591b"
+        },
+        {
+          "ordinal": 26,
+          "sourceSHA": "f28812f929c6352b078311579a247d2fb8d9cb28fcff80eb8d9fbdb707df25df",
+          "targetSHA": "e343c79518feb55a131af7f769dddf011f182abba073111eec4f5a10d7f2eee0"
         }
-      ]
+      ],
+      "layoutRole": "reviewed-complete-related-source-note-group"
     },
     {
       "edition": "4f74d88ed8030adbb936d67c044069529dcc050c03f96acb92bef320d00b4e5f",
@@ -527,7 +533,8 @@
           "sourceSHA": "b69ec5eb8225240ee1827aff2e8faf0af312deabf66d4668416964c785b4acd8",
           "targetSHA": "2028b5457e3c6749bb2a0f9396392348928d83d52947fefb100f55f801e5da14"
         }
-      ]
+      ],
+      "layoutRole": "reviewed-complete-related-source-note-group"
     },
     {
       "edition": "4f74d88ed8030adbb936d67c044069529dcc050c03f96acb92bef320d00b4e5f",
@@ -606,41 +613,6 @@
       "assetBox": [
         15,
         688,
-        437,
-        762
-      ],
-      "observedSourceDisplayRGBA": [
-        245,
-        247,
-        244,
-        255
-      ],
-      "sourceBeforePNG": "4e21a949b45008747a715d1cad0a98d09d9b6cdf88e13b8f73938fd79e7221b1",
-      "readings": [
-        {
-          "ordinal": 33,
-          "sourceSHA": "c7af8c047bfd2ff50f3cd0c6aed160e8da0993faed475edd61f2e3bb60a3ca11",
-          "targetSHA": "293a928e37207ff92f46c86c24ba6cd799fba5a579307c263f3f392f349dd998"
-        }
-      ]
-    },
-    {
-      "edition": "4f74d88ed8030adbb936d67c044069529dcc050c03f96acb92bef320d00b4e5f",
-      "page": 8,
-      "operatorIndex": 184,
-      "ownerRGBA": "da046996ee98074b35262e99a70fb25bb7cbcd7028f2b06a7e5434ee34441419",
-      "ownerAnchor": [
-        89.9999924,
-        363.5045065,
-        521.9999581,
-        673.1044922
-      ],
-      "ownerWidth": 1152,
-      "ownerHeight": 826,
-      "role": "reviewed-unused-dialog-pane",
-      "assetBox": [
-        440,
-        688,
         722,
         762
       ],
@@ -661,8 +633,14 @@
           "ordinal": 31,
           "sourceSHA": "c4715367538abc7fa0c2cbadafdd2e4cc11a793bbe3ec1d73b63ed7a698938b2",
           "targetSHA": "15e2843111241c1452ed1aaf8619f8e28c75f5830f8e08c8881d88ce425228b4"
+        },
+        {
+          "ordinal": 33,
+          "sourceSHA": "c7af8c047bfd2ff50f3cd0c6aed160e8da0993faed475edd61f2e3bb60a3ca11",
+          "targetSHA": "293a928e37207ff92f46c86c24ba6cd799fba5a579307c263f3f392f349dd998"
         }
-      ]
+      ],
+      "layoutRole": "reviewed-complete-related-source-note-group"
     }
   ],
   "tinyFragments": [
@@ -727,6 +705,58 @@
           "sourceSHA": "1f7066c44f6523f8614579e7081f25132141de3c9ddc8b27a1993e70c5191b1e",
           "targetSHA": "1f7637502de9f9dd86c3acb9bcd3bbfc8ee3f03aa10284231cc27d43741d1778"
         }
+      ]
+    }
+  ],
+  "targetOnlyNotes": [
+    {
+      "edition": "74d40a3588a7d5680a89357920155c187bb904dede174113593b8ba2abbe0a7c",
+      "page": 3,
+      "operatorIndex": 563,
+      "ownerRGBA": "135beafa792752e3a4b6499f949dfb66fcc2cf0eb0a43d27ec2f94ccc6b21f67",
+      "ownerAnchor": [
+        167.25,
+        292.4212267,
+        480.7499751,
+        582.6712035999999
+      ],
+      "ordinal": 5,
+      "sourceSHA": "afea4482ef3e143fad973cfae1ea5f8f3d5d24c8ff1805c44ccf413d8c26345e",
+      "targetSHA": "451ce59cd177b6b6cc48f7c3e2d8017b573c56a185f3963052e68cb18503bfaf",
+      "assetCropSHA": "125cd6aa6511e908b2bc3289314bc0a9b33abecacc11efb7659e556ac51eddc8",
+      "role": "reviewed-original-visible-source-control-target-only-adjacent",
+      "observedSourceBeforePNG": "200f71c21c4dc57a395493d94a42f8509a9a8fd4a2fec231b1e2ab54035e6e61",
+      "observedOriginalSourceStampSHA": "53af88b3fbbce42772a1948e9a0b1987ca45550683cd6964ccb44d3a53fb4f8e",
+      "observedVisibleSourcePixels": [
+        262,
+        494,
+        327,
+        517
+      ]
+    },
+    {
+      "edition": "4f74d88ed8030adbb936d67c044069529dcc050c03f96acb92bef320d00b4e5f",
+      "page": 8,
+      "operatorIndex": 184,
+      "ownerRGBA": "da046996ee98074b35262e99a70fb25bb7cbcd7028f2b06a7e5434ee34441419",
+      "ownerAnchor": [
+        89.9999924,
+        363.5045065,
+        521.9999581,
+        673.1044922
+      ],
+      "ordinal": 17,
+      "sourceSHA": "ed60603857f311460c39c096a34606dc4a174c21a0af2330b9dc334cc5384121",
+      "targetSHA": "9f04af7d13d201eaef88bed59f9779db09d2a9c109d72f8b53d51b28c83519c6",
+      "assetCropSHA": "1be3640ae8ab7b418c4aec8b7e24b0e44de5255c69ded50686e05335049e1897",
+      "role": "reviewed-original-visible-source-control-target-only-adjacent",
+      "observedSourceBeforePNG": "4e21a949b45008747a715d1cad0a98d09d9b6cdf88e13b8f73938fd79e7221b1",
+      "observedOriginalSourceStampSHA": "7b23ec060b3ccc96197b12c702040fb17d33e6622bf1a76e34f624cc0b43cf8c",
+      "observedVisibleSourcePixels": [
+        139,
+        363,
+        267,
+        374
       ]
     }
   ]

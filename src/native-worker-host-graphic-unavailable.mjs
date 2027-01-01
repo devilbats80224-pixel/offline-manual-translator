@@ -12,3 +12,5 @@ export const currentReviewedUIDisplayOwners=()=>null;
 export const currentReviewedUITinyFragment=()=>false;
 export const reviewedUITinyFragmentInkCollapsed=()=>false;
 export const reviewedUIInnerPanelContains=()=>false;
+
+export const reviewedUIAdjacentTargetOnly=()=>false;

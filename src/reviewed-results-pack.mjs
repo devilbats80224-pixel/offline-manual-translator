@@ -503,7 +503,7 @@ function completedFrameRows(f,body,concealedOrdinals=[]){
 }
 // One metadata contract for live snapshots, archive storage and readback.
 // It preserves proved source ownership, not Save or paint authorization.
-const layoutScalarKeys=['page','kind','state','source','translation','reason','previewOnly','saveVerified','blocker','sourceFragmentOnly','sourceRowOrdinal','sourceOperatorIndex','fragmentIndex','sourceControlRole','tightMask','previewDraft','sourceMaskPixels','semanticApproved'];
+const layoutScalarKeys=['page','kind','state','source','translation','reason','previewOnly','saveVerified','blocker','sourceFragmentOnly','sourceTargetOnlyNote','sourceRowOrdinal','sourceOperatorIndex','fragmentIndex','sourceControlRole','tightMask','previewDraft','sourceMaskPixels','semanticApproved'];
 const layoutGeometryKeys=['sourceBox','box','anchor'],linkedVisualScalarKeys=['sourceLinkId','sourceLinkUrl'],linkedVisualGeometryKeys=['sourceLinkBox','targetLinkBox','targetUnderlineBox'],metadataKeys=new Set([...layoutScalarKeys,...layoutGeometryKeys,...linkedVisualScalarKeys,...linkedVisualGeometryKeys]);
 const layoutRect=r=>Array.isArray(r)&&r.length===4&&r.every(Number.isFinite);
 export function captureVisualDraftLayoutMetadata(xs){
@@ -517,6 +517,7 @@ export function validateCompletedVisualLayoutMetadata(layout,page){
   if(r.sourceOperatorIndex!==undefined||['reviewed-ui-source-cell','reviewed-ui-adjacent-source-cell','reviewed-ui-inner-source-cell'].includes(r.kind)){
    const direct=r.kind==='reviewed-ui-source-cell'&&r.state==='ocr-image-text-replaced',adjacent=r.kind==='reviewed-ui-adjacent-source-cell'&&r.state==='image-caption',inner=r.kind==='reviewed-ui-inner-source-cell'&&r.state==='image-caption';
    if(!direct&&!adjacent&&!inner||r.previewOnly!==true||r.saveVerified!==false||!Number.isSafeInteger(r.sourceRowOrdinal)||!Number.isSafeInteger(r.sourceOperatorIndex)||!layoutGeometryKeys.every(k=>layoutRect(r[k])&&r[k][0]<r[k][2]&&r[k][1]<r[k][3]))return null;
+   if(r.sourceTargetOnlyNote!==undefined&&(!adjacent||r.sourceTargetOnlyNote!==true))return null;
    if(adjacent&&r.box[0]<r.anchor[2]&&r.anchor[0]<r.box[2]&&r.box[1]<r.anchor[3]&&r.anchor[1]<r.box[3])return null;
    if(inner&&(r.box[0]<r.anchor[0]||r.box[1]<r.anchor[1]||r.box[2]>r.anchor[2]||r.box[3]>r.anchor[3]||r.box[0]<r.sourceBox[2]&&r.sourceBox[0]<r.box[2]&&r.box[1]<r.sourceBox[3]&&r.sourceBox[1]<r.box[3]))return null;
   }

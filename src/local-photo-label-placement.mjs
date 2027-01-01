@@ -58,7 +58,7 @@ export function buildNearPhotoLabelPlan({pixels,width,height,protectedRects=[],g
      const connected=corridors.filter(([q])=>q[0]===q[2]||q[1]===q[3]||validRect(q,width,height)&&!ink(q)&&!fixed.some(v=>overlap(q,v)));
      return connected.length?{facing:connected.some(([,d])=>d===nearest),edgeDistance:Math.min(...connected.map(([,d])=>d))}:null;
     };
-    const consider=(x,y)=>{const rr=[x,y,x+w,y+h];if(!safe(rr))return false;const attachment=sourceAttachment(rr),connected=!!attachment,facing=attachment?.facing===true;if(g.compact&&g.relaxedAttachment!==true&&validRect(g.ownerBounds,width,height)&&!connected)return false;const vertical=Math.max(0,Math.min(rr[3],b)-Math.max(rr[1],t)),horizontal=Math.max(0,Math.min(rr[2],r)-Math.max(rr[0],l));
+    const consider=(x,y)=>{const rr=[x,y,x+w,y+h];if(!safe(rr))return false;const attachment=sourceAttachment(rr),connected=!!attachment,facing=attachment?.facing===true;if(g.sourceFacingOnly===true&&!facing)return false;if(g.compact&&g.relaxedAttachment!==true&&validRect(g.ownerBounds,width,height)&&!connected)return false;const vertical=Math.max(0,Math.min(rr[3],b)-Math.max(rr[1],t)),horizontal=Math.max(0,Math.min(rr[2],r)-Math.max(rr[0],l));
      const dist=Math.hypot((x+w/2)-cx,(y+h/2)-cy),score=dist-.45*Math.max(vertical,horizontal);
      if(!best||(preferSourceAttachment&&facing!==best.sourceFacing?facing:preferSourceAttachment&&connected!==best.sourceAttached?connected:score<best.score))best={id:g.id,box:rr,lines:lines.slice(),fontSize:f,lineHeight:lh,padding,score,owner:figure.slice(),sourceAttached:connected,sourceFacing:facing,...(slots?{slots}: {})};return true;};
     // For compact source-bound controls start at the real outer owner
@@ -152,12 +152,12 @@ export function placeVerifiedAdjacentPhotoReadings({before,host,groups,strategie
   // source-facing available paper and all other planned notes as obstacles.
   // A failed relocation retains the valid original note, never loses coverage.
   if(preferSourceAttachment)for(let i=0;i<best.length;i++){
-   const old=best[i];if(old.n.sourceAttached||!current())continue;
+   const old=best[i];if(!current())continue;
    const keys=old.g.memberKeys??[old.g.id],sameMembers=g=>{const v=g.memberKeys??[g.id];return v.length===keys.length&&keys.every(k=>v.includes(k));};
-   const alternatives=groups.filter(g=>g.compact&&sameMembers(g)),fixed=[...protectedRects,...best.filter((_,j)=>j!==i).map(v=>v.n.box)];let replacement=null;
+   const alternatives=groups.filter(g=>g.compact&&sameMembers(g)&&(!old.n.sourceAttached||g.targetOnly)).sort((a,b)=>Number(!!b.targetOnly)-Number(!!a.targetOnly)),fixed=[...protectedRects,...best.filter((_,j)=>j!==i).map(v=>v.n.box)];let replacement=null;
    for(const candidate of alternatives){
-    const alternative=buildNearPhotoLabelPlan({pixels:occupancy,width:W,height:H,groups:[candidate],protectedRects:fixed,measureText,preferSourceAttachment:true})[0];
-    if(!alternative?.sourceAttached||!alternative.sourceFacing)continue;
+    const alternative=buildNearPhotoLabelPlan({pixels:occupancy,width:W,height:H,groups:[candidate],protectedRects:fixed,measureText,preferSourceAttachment:true,...(candidate.targetOnly?{fontSize:Math.max(old.n.fontSize,14*Math.max(1,W/928))}:{})})[0];
+    if(!alternative?.sourceAttached||!alternative.sourceFacing||candidate.targetOnly&&(alternative.fontSize<old.n.fontSize||old.n.sourceAttached&&alternative.fontSize<=old.n.fontSize))continue;
     const v=prepare(alternative);if(v){replacement=v;break;}
    }
    if(replacement)best[i]=replacement;
@@ -178,7 +178,7 @@ export function placeVerifiedAdjacentPhotoReadings({before,host,groups,strategie
 // current original/host pixels and all required/control/foreign footprints.
 // This function only measures and paints a detached local tile; never edits a
 // photo/control or grants source/Save authority.
-export function prepareVerifiedInternalUIPanelNotes({panel,sourceMembers,base,createCanvas,current,acceptLine,pageWidth}={}){
+export function prepareVerifiedInternalUIPanelNotes({panel,sourceMembers,base,createCanvas,current,acceptLine,pageWidth,preferWholeSourceGroup=false}={}){
  let scratch,measure;
  try{
   if(!Array.isArray(panel)||panel.length!==4||!panel.every(Number.isInteger)||!Array.isArray(sourceMembers)||!sourceMembers.length||typeof createCanvas!=='function'||current?.()!==true)return null;
@@ -197,22 +197,25 @@ export function prepareVerifiedInternalUIPanelNotes({panel,sourceMembers,base,cr
   };
   const all=texts.map((_,i)=>i),cx=(l+r)/2,cy=(t+b)/2,near=all.slice().sort((i,j)=>{const d=k=>{const q=sourceMembers[k].sourcePixels;return Math.hypot((q[0]+q[2])/2-cx,(q[1]+q[3])/2-cy);};return d(i)-d(j);});
   const sizes=function*(){yield Math.min(nominal,H);if(H>nominal)for(const f of geometryFitSizes(H,{preferred:nominal,step:Math.max(1,nominal/64),coordinateExtent:Math.max(W,H)}))if(f>nominal)yield f;for(const f of geometryFitSizes(Math.min(nominal,H),{preferred:Number.MIN_VALUE,coordinateExtent:Math.max(W,H)}))if(f<Math.min(nominal,H))yield f;};
-  for(const f of sizes()){
+  const attempts=function*(){if(preferWholeSourceGroup)for(const f of sizes())yield [f,[all.length]];for(const f of sizes())yield [f,all.map((_,i)=>all.length-i)];};
+  for(const [f,counts] of attempts()){
    // At the preferred readable note style, try all actual measured row /
    // column alternatives. If the whole cohort cannot fit, keep as many
    // nearby notes as fit without shrinking every reading; unresolved
    // source members remain available to the ordinary exterior planner.
    const lh=Math.ceil(f*1.34);m.font=f+'px '+family;
    const short=all.slice().sort((i,j)=>m.measureText(texts[i]).width-m.measureText(texts[j]).width);
-   for(let count=all.length;count>0;count--){
+   for(const count of counts){
     const candidates=[];
     for(const order of [all,near,short]){
      const indexes=order.slice(0,count).sort((a,b)=>a-b),selection=texts.filter((_,i)=>indexes.includes(i)),memberFig=indexes.map(i=>sourceMembers[i].sourcePixels).reduce((a,b)=>[Math.min(a[0],b[0]),Math.min(a[1],b[1]),Math.max(a[2],b[2]),Math.max(a[3],b[3])]);
-     for(let cols=1;cols<=selection.length;cols++){
+     for(let cols=1;cols<=selection.length;cols++)for(const natural of (preferWholeSourceGroup?[false,true]:[false])){
       const slotWidth=Math.floor((W-2*pad)/cols);if(slotWidth<=2*pad)continue;
-      const rows=selection.map(text=>wrap(text,slotWidth-2*pad,f));if(rows.some(v=>!v))continue;
-      let y=pad;const slots=[];for(let i=0;i<rows.length;i+=cols){const n=Math.min(cols,rows.length-i),height=Math.max(...rows.slice(i,i+n).map(a=>a.length*lh));for(let j=0;j<n;j++)slots.push({box:[pad+j*slotWidth,y,pad+(j+1)*slotWidth,y+rows[i+j].length*lh],textLines:rows[i+j]});y+=height;}
-      const h=y+pad,w=pad+Math.min(cols,rows.length)*slotWidth+pad,key=JSON.stringify([indexes,f,w,h,slots.map(v=>v.box)]);
+      const widths=selection.map(t=>natural?Math.min(W-2*pad,Math.ceil(m.measureText(t).width)+2*pad):slotWidth);
+      if(natural&&Array.from({length:Math.ceil(widths.length/cols)},(_,i)=>widths.slice(i*cols,(i+1)*cols).reduce((a,b)=>a+b,0)).some(v=>v>W-2*pad))continue;
+      const rows=selection.map((text,i)=>wrap(text,widths[i]-2*pad,f));if(rows.some(v=>!v))continue;
+      let y=pad,maxWidth=0;const slots=[];for(let i=0;i<rows.length;i+=cols){const n=Math.min(cols,rows.length-i),height=Math.max(...rows.slice(i,i+n).map(a=>a.length*lh));let x=pad;for(let j=0;j<n;j++){const z=x+widths[i+j];slots.push({box:[x,y,z,y+rows[i+j].length*lh],textLines:rows[i+j]});x=z;}maxWidth=Math.max(maxWidth,x);y+=height;}
+      const h=y+pad,w=maxWidth+pad,key=JSON.stringify([indexes,f,w,h,slots.map(v=>v.box)]);
       if(h>H||w>W||seen.has(key))continue;seen.add(key);
       const x=Math.round(Math.max(l,Math.min(r-w,(memberFig[0]+memberFig[2]-w)/2))),yy=Math.round(Math.max(t,Math.min(b-h,(memberFig[1]+memberFig[3]-h)/2))),dist=Math.hypot(x+w/2-(memberFig[0]+memberFig[2])/2,yy+h/2-(memberFig[1]+memberFig[3])/2);
       candidates.push({box:[x,yy,x+w,yy+h],lines:selection,slots,fontSize:f,lineHeight:lh,padding:pad,dist,memberIndices:indexes});

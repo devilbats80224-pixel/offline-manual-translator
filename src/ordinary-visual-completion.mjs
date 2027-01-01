@@ -1,7 +1,7 @@
 import {currentRequiredReadingEquivalent} from './current-required-reading-equivalence.mjs';
 export {currentRequiredReadingEquivalent} from './current-required-reading-equivalence.mjs';
 import {readFreshReviewedUISourceCells} from './fresh-reviewed-graphic-source.mjs';
-import {reviewedUISourceCellRect,currentReviewedUIRasterCellContains,reviewedUIInnerPanelContains} from './ordinary-reviewed-ui-source-visual.mjs';
+import {reviewedUISourceCellRect,currentReviewedUIRasterCellContains,reviewedUIInnerPanelContains,reviewedUIAdjacentTargetOnly} from './ordinary-reviewed-ui-source-visual.mjs';
 import {captureCompactBodyUnresolved,readApprovedArchivedUiRoleRepairs} from './ordinary-reviewed-retained-group.mjs';
 import {sourceBoundReviewedOperationalContinuation} from './ordinary-reviewed-operational-continuation.mjs';
 import {isRetainedPhysicalStage,ordinaryLocalTargetFitHoldStages} from './ordinary-source-stage-diagnostic.mjs';
@@ -306,7 +306,7 @@ function ordinaryVisualBlockStatus(frame,body,image,nativeSection,terms=null,req
    const placements=layout.filter(r=>r.page===frame?.page&&r.sourceRowOrdinal===i&&r.sourceOperatorIndex===ui.owner.operatorIndex&&r.source===source&&r.translation===target&&sameRect(r.sourceBox,sourceBox)&&sameRect(r.anchor,ui.owner.anchor)&&physicalBoxes([r.box])&&r.previewOnly===true&&r.saveVerified===false&&(
     r.kind==='reviewed-ui-source-cell'&&r.state==='ocr-image-text-replaced'&&(r.box[0]>=ui.owner.anchor[0]&&r.box[1]>=ui.owner.anchor[1]&&r.box[2]<=ui.owner.anchor[2]&&r.box[3]<=ui.owner.anchor[3]||currentReviewedUIRasterCellContains({owner:ui.owner,cell:ui.cell,box:r.box,frame,view:nativeSection?.view}))||
     r.kind==='reviewed-ui-inner-source-cell'&&r.state==='image-caption'&&reviewedUIInnerPanelContains({proof:uiProof,owner:ui.owner,cell:ui.cell,box:r.box})||
-    r.kind==='reviewed-ui-adjacent-source-cell'&&r.state==='image-caption'&&Array.isArray(raster)&&raster.length>0&&raster.every(b=>physicalBoxes([b])&&disjoint(r.box,b))
+    r.kind==='reviewed-ui-adjacent-source-cell'&&r.state==='image-caption'&&(r.sourceTargetOnlyNote!==true||reviewedUIAdjacentTargetOnly({proof:uiProof,owner:ui.owner,cell:ui.cell,box:r.box}))&&Array.isArray(raster)&&raster.length>0&&raster.every(b=>physicalBoxes([b])&&disjoint(r.box,b))
    ));
    if(placements.length!==1&&!(placements.length===0&&fragment?.placed))imageMissing.push(i);continue;
   }
