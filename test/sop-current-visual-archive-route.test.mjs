@@ -5,7 +5,7 @@ import packs from '../src/public-draft-result-pack.json' with {type:'json'};
 import {readEarlyBundledDraft,readBundledNativeSkeleton} from '../src/reviewed-results-pack.mjs';
 import {eligibleFullSopVisualArchive,currentFullSopVisualArchiveFrame} from '../src/sop-current-visual-archive-route.mjs';
 import {captureDocumentRenderGeneration} from '../src/current-render-generation.mjs';
-import {captureBundledVisualDraftFrameForSave,reservePdfPreviewForSave} from '../src/pdf-preview-scope.mjs';
+import {captureBundledVisualDraftFrameForSave,reservePdfPreviewForSave,collectVisualDraftFramesInOrder} from '../src/pdf-preview-scope.mjs';
 import {composeCurrentVisualDraftPdf} from '../src/visual-draft-pdf.mjs';
 import {readCurrentFo10Archive,verifyFo10SavedCover} from './current-foam10-archive-proof.mjs';
 
@@ -21,8 +21,8 @@ test('authenticated full-SOP exact Fo10 source has separate visual-only Save; ed
  let live=true;const current=()=>live&&generation.current()&&eligible();
  const reservation=reservePdfPreviewForSave(job,{current},current);assert.ok(reservation);assert.equal(await reservation.ready(),true);
  try{
-  const frames=await Promise.all(sections.map(s=>captureBundledVisualDraftFrameForSave({job,page:s.p,reservation,figureRevision:()=>['terms'],workCurrent:current,protectedSourcePages:[]})));
-  assert.equal(frames.length,7);assert.ok(frames.every((f,i)=>currentFullSopVisualArchiveFrame(f,{job,page:i+1})));assert.equal(currentFullSopVisualArchiveFrame({...frames[0]},{job,page:1}),false,'caller clone is not a private save snapshot');
+  const gathered=await collectVisualDraftFramesInOrder({pageCount:sections.length,current,canRenderMissing:()=>false,render:()=>{assert.fail('SOP archive cannot render missing pages');},reuse:async(page,workCurrent)=>{const f=await captureBundledVisualDraftFrameForSave({job,page,reservation,figureRevision:()=>['terms'],workCurrent,protectedSourcePages:[]});return currentFullSopVisualArchiveFrame(f,{job,page})?f:null;}});
+  const {frames}=gathered;assert.equal(gathered.workers,0);assert.equal(frames.length,7);assert.ok(frames.every((f,i)=>currentFullSopVisualArchiveFrame(f,{job,page:i+1})));assert.equal(currentFullSopVisualArchiveFrame({...frames[0]},{job,page:1}),false,'caller clone is not a private save snapshot');
   const draft=await composeCurrentVisualDraftPdf({frames,sourceSHA:p.rawSHA,current});assert.equal(draft.visualDraft,true);assert.equal(draft.saveVerified,false);assert.equal(draft.pageCount,7);
   assert.deepEqual(await verifyFo10SavedCover(await readCurrentFo10Archive({sha:p.rawSHA,bytes:p.rawBytes,pages:p.pages,sop:true}),draft.bytes),{rows:31,protectedRows:6});
   live=false;assert.equal(currentFullSopVisualArchiveFrame(frames[0],{job,page:1}),false);
@@ -32,6 +32,7 @@ test('authenticated full-SOP exact Fo10 source has separate visual-only Save; ed
  assert.match(preview,/const archiveRoute=!fullSopOffline\|\|authenticatedSopVisualArchiveEligible\(j,p\)/u);
  const save=app.slice(app.indexOf('async function exportResult('),app.indexOf('// not a native placement'));
  assert.ok(save.indexOf('if(fullSopOffline&&authenticatedSopVisualArchiveEligible(j))')>0&&save.indexOf('if(fullSopOffline&&authenticatedSopVisualArchiveEligible(j))')<save.indexOf('const visualCandidate='));
+ assert.match(save,/canRenderMissing:\(\)=>false,render:\(\)=>null/u);
  assert.match(save,/frames\.every\(\(f,i\)=>currentFullSopVisualArchiveFrame\(f,\{job:j,page:i\+1\}\)\)/u);
  assert.match(save,/doc\.export\(notes,j\.repairs,null,null,\{signal:[\s\S]+?nativeExplicitSave:true/u);
 });

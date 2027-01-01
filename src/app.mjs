@@ -3397,8 +3397,10 @@ async function exportResult(j,generation,writeCurrent=()=>generation?.current(),
     // native-only pages must continue the existing strict source path.
     if(fullSopOffline&&authenticatedSopVisualArchiveEligible(j)){
       const live=()=>current()&&reservation.current()&&authenticatedSopVisualArchiveEligible(j);
-      const frames=await Promise.all(doc.sections.map(s=>captureBundledVisualDraftFrameForSave({job:j,page:s.p,reservation,figureRevision:()=>coverageRevision(j),workCurrent:live,protectedSourcePages:[]})));
-      if(live()&&frames.every((f,i)=>currentFullSopVisualArchiveFrame(f,{job:j,page:i+1}))){
+      const collected=await collectVisualDraftFramesInOrder({pageCount:doc.sections.length,current:live,canRenderMissing:()=>false,render:()=>null,
+        reuse:async(page,workCurrent)=>{const frame=await captureBundledVisualDraftFrameForSave({job:j,page,reservation,figureRevision:()=>coverageRevision(j),workCurrent,protectedSourcePages:[]});return currentFullSopVisualArchiveFrame(frame,{job:j,page})?frame:null;}});
+      const frames=collected?.frames;
+      if(live()&&frames?.length===doc.sections.length&&frames.every((f,i)=>currentFullSopVisualArchiveFrame(f,{job:j,page:i+1}))){
         const {composeCurrentVisualDraftPdf}=await import('./visual-draft-pdf.mjs');
         const draft=await composeCurrentVisualDraftPdf({frames,sourceSHA:doc.fileDigest,current:live});
         if(draft?.visualDraft===true&&draft.saveVerified===false&&live()&&frames.every(f=>f.current())){
@@ -3709,7 +3711,7 @@ async function renderComparisonPage({preserveVisible=false,retryGeneration=false
   if(!reserved&&!pdfPreviewSaveReserved()&&archiveRoute&&!__LITE__&&!syntheticPublic&&canMountCompletedArchiveBeforeNativeHydration({queue:archivedQueue,page:p,body:j.sections[p-1],image:j.imageSections[p-1],current:uiCurrent})){
    clearCanonicalRegion();delete stage.dataset.currentNativePageCompletion;currentNativeCompletionNotes.delete(j);
    stage.dataset.ready='false';delete stage.dataset.updating;delete stage.dataset.page;delete stage.dataset.nativeBodyOnly;setRegionMode(false);
-   if(await mountOrdinaryVisualCompletionFrame(j,p,stage,uiCurrent,{explicitSelection})){scheduleOrdinaryVisualCompletion(j);return;}
+   if(await mountOrdinaryVisualCompletionFrame(j,p,stage,uiCurrent,{explicitSelection})){if(!fullSopOffline)scheduleOrdinaryVisualCompletion(j);return;}
    if(!uiCurrent())return;
   }
   if(j.lazyDraftPrior&&!j.lazyPreparedPages?.has(p)){
