@@ -4359,6 +4359,51 @@
           }
         }
       ]
+    },
+    {
+      "edition": "d206f100d3cb7a3fb0a4dcc83fff9445fd30f68af1dc46c418e5686e5506d3fb",
+      "page": 1,
+      "pageCount": 3,
+      "rotation": 0,
+      "rawCount": 81,
+      "rawSHA": "28c2865bf36aa7a912bc31097dd66e8742b1f27bb21f4b5680e3442d897d5be0",
+      "nativeSHA": "140fee49ebe6380e5f82f83d76bdacd737d00c412513505a2817a0b248c33b18",
+      "fontPartitionSHA": "94695dc4cf0de4e4b67857b28e6a0c8fdfefab8b3f36b949e6e962ddbc47f2b2",
+      "groups": [
+        {
+          "rows": [
+            {
+              "index": 13,
+              "sourceSHA": "602224bb3ad3da3059da504199150de7d14a1fce668a5963c33a36f9d5adff5f",
+              "ownerSHA": "3e3acccdd33466794466fe1ceaa9698934c95321e8c8c49587d08134e0addf0d"
+            }
+          ],
+          "sourceSHA": "602224bb3ad3da3059da504199150de7d14a1fce668a5963c33a36f9d5adff5f",
+          "targetSHA": "7c8ee7a56d251d589f6324d7f79a9f4f37c7e603bdc272e8f52e2aff2c48ef28",
+          "target": "1. 安全準備：在開始腔室清潔前，遵循所有相關安全與程序指引。",
+          "previousSHA": "cf2befb0f1a62829287ee4fda7df90334ccdc12a1ba046fff131fb81381e3bbd",
+          "nextSHA": "79837c0db18964c187d0824b6d9b7c12c541a958f88a851e768e7e3fdc2627b5",
+          "singleMemberMainRole": "numbered-complete-v1"
+        },
+        {
+          "sourceSHA": "577d94a67555031872a6f513ca57f473c21d03f7cfc9bf464c573c91baf4490d",
+          "targetSHA": "0be3f5de4a4873808841ffefa8a25e8b36a489f254a96191df113d198fa5a6bd",
+          "target": "本文件旨在提供 Tokyo Electron Limited 氧化層蝕刻系統（TEL OXS）機台的詳細預防性保養（PM）程序，重點為使用 Foamtec 真空腔室清潔產品清潔真空腔室，以提升機台稼動時間、首次復機成功率及微粒表現。",
+          "previousSHA": "3b20adc3b2ce1c15ea6880c3151baabea06f5ba9132c18a9b969fc5299a7d655",
+          "nextSHA": "5f0dd6049de1132ee8ec9dc4224b986ec12408024bfd1cfc017b1588d39670c9",
+          "rows": [
+            {
+              "index": 2,
+              "sourceSHA": "577d94a67555031872a6f513ca57f473c21d03f7cfc9bf464c573c91baf4490d",
+              "ownerSHA": "961f51d666756de485ec7c528ad24d86b469a54ae311ed78b096b080be939798"
+            }
+          ],
+          "singletonBeforeProvider": {
+            "profile": "fab",
+            "scope": "fab:edition-local-d206f100d3cb7a3fb0a4dcc83fff9445fd30f68af1dc46c418e5686e5506d3fb"
+          }
+        }
+      ]
     }
   ],
   "activeTargetVariants": [

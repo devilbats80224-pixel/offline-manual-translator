@@ -19,7 +19,7 @@ const H=x=>createHash('sha256').update(x).digest('hex');
 const expected=[
  {id:'foamtec-15',page:1,index:2,target:'3b5f863f',operators:9,rawItems:7,protected:81,old:false},
  {id:'foamtec-15',page:1,index:4,target:'69dfd724',operators:4,rawItems:4,protected:84,old:false},
- {id:'tel-oxs-sop',page:1,index:1,target:'0be3f5de',operators:7,rawItems:5,protected:40,old:false},
+ {id:'tel-oxs-sop',page:1,index:2,target:'0be3f5de',operators:7,rawItems:5,protected:40,old:false},
  {id:'foamtec-15',page:2,index:19,target:'6ed6e31a',operators:2,rawItems:2,protected:103,old:true},
  // Real vector conflict and raster-bearing page remain held.
  {id:'tel-unity-drm',page:3,index:11,target:'e9db3b48',held:true},
@@ -91,18 +91,23 @@ export async function verifyReviewedSingletonPhysicalSourceFixture(root){
      // occurrence is now independently attributed to its original raw
      // offset despite an unrelated standard fi presentation glyph.
      // Original and worker-clean proofs must still agree, not just return.
+     // The current exact source separates Objective from the title; the original
+     // raw items, operator coverage, and historical reading all remain intact.
+     assert.equal(section.units[1].orig,'Objective');
+     assert.equal(H(section.units[e.index].orig),'577d94a67555031872a6f513ca57f473c21d03f7cfc9bf464c573c91baf4490d');
+     assert.ok(readPublicReconstructedBodyReading(token).readings.some(r=>r.reviewedCompleteNativeGroup&&r.target==='1. 安全準備：在開始腔室清潔前，遵循所有相關安全與程序指引。'));
      const box=b=>[b.x,b.y-b.h*.22,b.x+b.w,b.y+b.h],overlap=(a,b)=>Math.min(a[2],b[2])>Math.max(a[0],b[0])&&Math.min(a[3],b[3])>Math.max(a[1],b[1]),eligible=section.units.flatMap((u,i)=>i!==e.index&&u.boxes.length===1&&!u.boxes[0].noOverlay&&!plan.scopes.some(w=>overlap(w,box(u.boxes[0])))?[{ordinal:i,scope:box(u.boxes[0]),original:u.orig}]:[]);
-     assert.deepEqual(eligible.map(q=>q.ordinal),[2,4,5,6,7,8,9,10,11,13,15]);
+     assert.deepEqual(eligible.map(q=>q.ordinal),[1,3,5,6,7,8,9,10,11,12,14,16]);
      const legacy=readNativeRecoveredLegacyOwnerMap(raw,section);assert.ok(legacy?.current());
      const priorRows=nativeItemOwnershipForPage(legacy.legacy).rows.filter(r=>r.ordinal!==1),currentRows=nativeItemOwnershipForPage(section).rows.filter(r=>r.ordinal!==e.index);
      assert.deepEqual(currentRows.flatMap(r=>r.indices),priorRows.flatMap(r=>r.indices));
      assert.deepEqual(currentRows.flatMap(r=>r.lineItemSHAs),priorRows.flatMap(r=>r.lineItemSHAs));
      const allCurrent=section.units.flatMap((u,i)=>i!==e.index?u.boxes.map(b=>({ordinal:i,scope:box(b),original:b.text})):[]);
-     assert.equal(allCurrent.length,24);assert.equal(new Set(allCurrent.map(x=>x.ordinal)).size,16);
+     assert.equal(allCurrent.length,24);assert.equal(new Set(allCurrent.map(x=>x.ordinal)).size,17);
      const normal=s=>s.normalize('NFC').replace(/\s/gu,''),transcript=captureBoundedNativeLogicalOmissionTranscript(pg,await pg.getOperatorList(),OPS),search=normal(raw.items.filter(x=>typeof x.str==='string').map(x=>x.str).join('')),operators=normal(transcript.out.map(x=>x.text).join(''));
-     assert.notEqual(search,operators);assert.equal(operators.replace(/\uFB01/gu,'fi'),search);assert.equal(search.split(normal(section.units[11].orig)).length-1,2);
+     assert.notEqual(search,operators);assert.equal(operators.replace(/\uFB01/gu,'fi'),search);assert.equal(search.split(normal(section.units[12].orig)).length-1,2);
      const proof=targets=>preparePureNativeOwnerVisibility({source,sourceSha,pageNumber:e.page,targets,open,OPS,current:()=>nativeParagraphPhysicalSourceCurrent(plan)}),workerProof=targets=>preparePureNativeOwnerVisibility({source:plan.omitted.bytes,sourceSha:plan.omitted.binding.sha,pageNumber:e.page,targets,open,OPS,current:()=>nativeParagraphPhysicalSourceCurrent(plan)});
-     const firstFive=eligible.slice(0,5).map(({scope,original})=>({scope,original})),a=await proof(firstFive),b=await workerProof(firstFive);
+     const firstFive=eligible.filter(q=>q.original!=='Objective').slice(0,5).map(({scope,original})=>({scope,original})),a=await proof(firstFive),b=await workerProof(firstFive);
      assert.ok(a&&b);assert.deepEqual(a.selectedRawSHAs,b.selectedRawSHAs);assert.equal(a.selectedOperatorGroups.flat().length,19);assert.ok(a.selectedOperatorGroups.flat().every(i=>!plan.omitted.binding.selectedOperatorGroups.flat().includes(i)));
      const all=allCurrent.map(({scope,original})=>({scope,original})),full=await proof(all),clean=await workerProof(all);
      assert.ok(full&&clean,'exact original and worker-clean source proof required');
@@ -111,8 +116,8 @@ export async function verifyReviewedSingletonPhysicalSourceFixture(root){
      const originalCohort=[[60],[140,148],[157,164,168,172,176,180],[189,196,200,204,208,214],[223,230,234,238],[247,254],[263,270,274,278],[287,294,298,302],[313],[324,334,343],[345],[357,367,376],[389]];assert.equal(full.selectedOperatorGroups.flat().length,56);assert.ok(originalCohort.flat().every(op=>full.selectedOperatorGroups.flat().includes(op)));
      assert.deepEqual(clean.selectedRawSHAs,full.selectedRawSHAs);assert.ok(full.selectedOperatorGroups.flat().every(i=>!plan.omitted.binding.selectedOperatorGroups.flat().includes(i)));
      assert.equal(full.sourceOnly,true);assert.equal(full.paintAuthority,false);assert.equal(full.physicalAcceptance,'held');
-     const duplicate=allCurrent.find(q=>q.ordinal===11),exact=await proof([duplicate]);assert.ok(exact);
-     assert.deepEqual(exact.selectedOrdinals,[11]);assert.deepEqual(exact.selectedOperatorGroups,[[313]]);assert.deepEqual(exact.selectedRawSHAs,[full.selectedRawSHAs[allCurrent.findIndex(q=>q.ordinal===11)]]);
+     const duplicate=allCurrent.find(q=>q.ordinal===12),exact=await proof([duplicate]);assert.ok(exact);
+     assert.deepEqual(exact.selectedOrdinals,[12]);assert.deepEqual(exact.selectedOperatorGroups,[[313]]);assert.deepEqual(exact.selectedRawSHAs,[full.selectedRawSHAs[allCurrent.findIndex(q=>q.ordinal===12)]]);
      assert.equal(await proof([duplicate,{...duplicate,scope:duplicate.scope.slice()}]),null);
      assert.equal(await proof([{...duplicate,scope:duplicate.scope.map((v,i)=>i===0?v+.25:v)}]),null);
      assert.equal(await proof([{...duplicate,original:duplicate.original+'?'}]),null);
