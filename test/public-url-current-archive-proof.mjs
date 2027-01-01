@@ -3,6 +3,9 @@ import {createHash} from 'node:crypto';
 import {PDFDocument,PDFName,PDFDict,PDFRawStream,decodePDFRawStream} from 'pdf-lib';
 import {getDocument,VerbosityLevel} from 'pdfjs-dist/legacy/build/pdf.mjs';
 import packs from '../src/public-draft-result-pack.json' with {type:'json'};
+import currentPhotoSources from '../src/current-photo-source-reading-a1-third.json' with {type:'json'};
+import priorPhotoSources from '../src/current-photo-source-reading-a1-second.json' with {type:'json'};
+import firstPhotoSources from '../src/current-photo-source-reading-a1.json' with {type:'json'};
 import {publicTrailingUrlRows, currentTrailingUrlReading} from '../src/public-trailing-url-host-intent.mjs';
 import {readEarlyBundledDraft,readBundledCompletedVisualFrame,readVerifiedInstalledVisualArchive} from '../src/reviewed-results-pack.mjs';
 import {readRetainedSearchablePage} from '../src/retained-searchable-archive.mjs';
@@ -60,17 +63,50 @@ export function currentUrlMountedPlacementComplete(receipt,pairs,edition){
     a?.schema!=='adaptive-owner-preview-placement-v1'||a.edition!==edition||a.page!==2||!Array.isArray(a.rows)||!Array.isArray(pairs)||!pairs.length)return false;
  return pairs.every(p=>Number.isSafeInteger(p?.index)&&typeof p.source==='string'&&typeof p.target==='string'&&a.rows.filter(r=>r.ordinal===p.index&&r.sourceSha===H(p.source)&&r.targetSha===H(p.target)).length===1);
 }
+// The archive now carries several source-owned proof schemas. Interpret the
+// actual authenticated record, not a legacy optional photos property. All
+// image interiors remain physically checked; unknown owners still fail.
+function protectedPhotoOwners(record,f){
+ if(Array.isArray(record.photos)&&record.photos.length)return record.photos;
+ const camera=record.cameraLiteralClosure?.photos;
+ if(Array.isArray(camera)&&camera.length){
+  need(camera.every(v=>v.role==='preserved-photo-tile'&&v.changedPixels===0&&v.sourceCropRGBASHA===v.afterCropRGBASHA),'camera photo proof not immutable');
+  return camera;
+ }
+ const graphic=record.localGraphicReview,owners=graphic?.preservedOwners??graphic?.insertedGraphic?.preservedOwners;
+ if(Array.isArray(owners)&&owners.length){
+  need(owners.every(v=>v.sourcePhotoRGBASHA===v.afterPhotoRGBASHA),'source graphic photo proof not immutable');
+  return owners.map(v=>({xref:v.xref,interiorPixelBox:v.framePhotoBox,sourceCropRGBASHA:v.sourcePhotoRGBASHA,afterCropRGBASHA:v.afterPhotoRGBASHA,changedPixels:0}));
+ }
+ if(record.localCorrection?.sourceKind==='native-photo'&&record.photoOnly===true&&Array.isArray(record.graphics)&&!record.graphics.length){
+  const sources=[...currentPhotoSources.entries,...priorPhotoSources.entries,...firstPhotoSources.entries].filter(v=>v.edition===record.edition&&v.page===record.page&&H(JSON.stringify(v))===record.sourceReviewSHA);
+  need(sources.length===1,'exact native photo source receipt absent');const src=sources[0];
+  need(src.sourceMatches!==false&&src.sourceOnly===true&&src.paintAuthority===false&&src.automaticStore===false&&src.saveAuthority===false&&src.sourceBytes===record.rawBytes&&src.pageCount===record.documentPageCount&&src.inventory?.unboundRaster===false&&src.inventory?.annotationUnknown===false&&Array.isArray(src.objects)&&src.objects.length===record.image?.imageReview?.images&&src.objects.every(v=>v.disposition==='equipment-photo-no-independent-readable-text'),'current native photo inventory incomplete');
+  const [l,b,r,t]=record.geometry.viewBox,sx=f.width/(r-l),sy=f.height/(t-b);
+  return src.objects.map(o=>({xref:o.xref,interiorPixelBox:[Math.floor((o.box[0]-l)*sx),Math.floor((t-o.box[3])*sy),Math.ceil((o.box[2]-l)*sx),Math.ceil((t-o.box[1])*sy)],changedPixels:0}));
+ }
+ need(false,'unsupported exact ordinary photo proof schema');
+}
+function cropDigest(pixels,width,box){
+ const [x,y,r,b]=box,h=createHash('sha256');
+ for(let j=y;j<b;j++)h.update(pixels.subarray((j*width+x)*4,(j*width+r)*4));
+ return h.digest('hex');
+}
 async function protectedPhotoProof(archive,original,target){
  const p=issued.get(archive),{f}=archive;need(p?.proof.current()&&f.current(),'current ordinary archive photo receipt');
- for(const photo of p.q.record.photos){
+ const owners=protectedPhotoOwners(p.q.record,f);need(owners.length>0,'no protected source photo');
+ for(const photo of owners){
   const b=photo.interiorPixelBox,allowed=photo.localGraphicRects??[];let changed=0,protectedChanged=0;
+  need(Array.isArray(b)&&b.length===4&&b.every(Number.isInteger)&&b[0]>=0&&b[1]>=0&&b[2]<=f.width&&b[3]<=f.height&&b[0]<b[2]&&b[1]<b[3],'exact photo geometry absent');
+  if(photo.sourceCropRGBASHA)need(cropDigest(original,f.width,b)===photo.sourceCropRGBASHA,'original photo crop hash changed');
+  if(photo.afterCropRGBASHA)need(cropDigest(target,f.width,b)===photo.afterCropRGBASHA,'actual after photo crop hash changed');
   for(let y=b[1];y<b[3];y++)for(let x=b[0];x<b[2];x++){
    const i=(y*f.width+x)*4;if(original[i]===target[i]&&original[i+1]===target[i+1]&&original[i+2]===target[i+2]&&original[i+3]===target[i+3])continue;
    changed++;if(!allowed.some(({rect:r})=>x>=r[0]&&x<r[2]&&y>=r[1]&&y<r[3]))protectedChanged++;
   }
   need(changed===photo.changedPixels&&protectedChanged===0,'ordinary actual protected photo exterior changed');
  }
- return p.q.record.photos.length;
+ return owners.length;
 }
 export async function verifyOrdinaryUrlMountedFrame(archive,actual){
  const p=issued.get(archive),{f}=archive;need(p?.proof.current()&&f.current(),'current ordinary archive mount receipt');
