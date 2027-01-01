@@ -130,3 +130,17 @@ test('source-reviewed row backing preserves exact bilateral edges and refuses un
  const wrong=a.slice();wrong[(2*w)*4]++;assert.equal(measured({...input,display:wrong}),null);assert.equal(measured({...input,raw:wrong}),null);
  target.set(ink,(3*w)*4);assert.equal(composeReviewedUICell(a,target,backing),null);
 });
+
+test('reviewed title row backing restores local bright compression fringe without sacrificing authored bold text fit',async()=>{
+ const {reviewedOriginalUITextBackdrop,composeReviewedUICell}=await import('../src/ordinary-reviewed-ui-source-visual.mjs'),{reviewedUISourceCellBackdrop}=await import('../src/ordinary-direct-flat-label-visual.mjs');
+ const w=25,h=9,ink=[0,1,0,255],a=new Uint8Array(w*h*4);
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++)a.set(y===h-1?[242,244,241,255]:[221,223,220,255],(y*w+x)*4);
+ for(let x=3;x<10;x++)a.set(ink,(3*w+x)*4);a.set([255,255,255,255],(4*w+15)*4);
+ const legacy=reviewedUISourceCellBackdrop(a,w,h);assert.ok(legacy);assert.equal(legacy.mask[4*w+15],0);
+ const target=new Uint8Array(a.length);target.set(ink,(4*w+15)*4);
+ assert.equal(composeReviewedUICell(a,target,legacy),null,'old target placement had to shrink away from actual source-cell compression fringe');
+ const scoped=reviewedOriginalUITextBackdrop({role:{role:'row-backed-dark-source-text-only',inkRGB:ink.slice(0,3),sourceWeight:'bold'},raw:a,rawWidth:w,rawHeight:h,display:a,width:w,height:h});
+ assert.equal(scoped.sourceWeight,'bold');const out=composeReviewedUICell(a,target,scoped);assert.ok(out);assert.deepEqual(Array.from(out.subarray((4*w+15)*4,(4*w+16)*4)),ink);
+ assert.deepEqual(Array.from(out.subarray((h-1)*w*4)),Array.from(a.subarray((h-1)*w*4)),'measured title bottom bevel is unchanged');
+ const foreign=a.slice();foreign[(2*w)*4]++;assert.equal(reviewedOriginalUITextBackdrop({role:{role:'row-backed-dark-source-text-only',inkRGB:ink.slice(0,3),sourceWeight:'bold'},raw:a,rawWidth:w,rawHeight:h,display:foreign,width:w,height:h}),null);
+});

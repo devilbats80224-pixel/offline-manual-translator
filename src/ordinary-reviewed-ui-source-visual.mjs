@@ -89,7 +89,7 @@ export function reviewedOriginalUITextBackdrop({role,raw,rawWidth:rw,rawHeight:r
     for(let x=0;x<w;x++){const i=(y*w+x)*4,q=pixel(display,w,x,y);colors.set(bg,i);if(x>0&&x<w-1){mask[y*w+x]=1;if(q.slice(0,3).every((v,i)=>v<bg[i]))sourceInk=true;}}
    }
   }else return null;
-  return sourceInk?Object.freeze({mask,pixelColors:colors,inkColor:Object.freeze(Array.from(ink.slice(0,3)))}):null;
+  return sourceInk?Object.freeze({mask,pixelColors:colors,inkColor:Object.freeze(Array.from(ink.slice(0,3))),...(role.sourceWeight==='bold'?{sourceWeight:'bold'}:{})}):null;
  }catch{return null;}
 }
 export function composeReviewedUICell(prior,mask,backdrop){
@@ -149,8 +149,13 @@ export async function prepareOrdinaryReviewedUIVisual({doc,page,reading,placemen
     const canvas=createCanvas(w,h);let composed=null;
     try{
      const g=canvas.getContext('2d',{willReadFrequently:true}),lines=cell.target.split('\n'),band=h/lines.length;
-     for(const size of geometryFitSizes(band,{preferred:band,coordinateExtent:Math.max(w,h)})){
-      g.clearRect(0,0,w,h);g.font=size+'px '+font;g.textAlign='center';g.textBaseline='alphabetic';g.fillStyle=backdrop.inkColor?'rgb('+backdrop.inkColor.join(',')+')':'#141414';
+     // Keep the authored source weight where it is independently
+     // reviewed. Search the measured geometry more finely before falling
+     // back to the existing continuously decreasing representable sizes;
+     // there is no minimum or maximum font acceptance gate.
+     const preferred=backdrop.sourceWeight==='bold'?Number.MIN_VALUE:band;
+     for(const size of geometryFitSizes(band,{preferred,coordinateExtent:Math.max(w,h)})){
+      g.clearRect(0,0,w,h);g.font=(backdrop.sourceWeight==='bold'?'bold ':'')+size+'px '+font;g.textAlign='center';g.textBaseline='alphabetic';g.fillStyle=backdrop.inkColor?'rgb('+backdrop.inkColor.join(',')+')':'#141414';
       const metrics=lines.map(line=>g.measureText(line));if(metrics.some(m=>!Number.isFinite(m.width)||m.width<=0||m.actualBoundingBoxAscent+m.actualBoundingBoxDescent<=0))break;
       if(metrics.some(m=>![m.actualBoundingBoxLeft,m.actualBoundingBoxRight,m.actualBoundingBoxAscent,m.actualBoundingBoxDescent].every(Number.isFinite)||m.actualBoundingBoxLeft>=w/2||m.actualBoundingBoxRight>=w/2||m.actualBoundingBoxAscent+m.actualBoundingBoxDescent>=band))continue;
       for(const [i,line]of lines.entries()){const m=metrics[i];g.fillText(line,w/2,h*(i+.5)/lines.length+(m.actualBoundingBoxAscent-m.actualBoundingBoxDescent)/2);}
