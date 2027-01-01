@@ -22,29 +22,51 @@ export function eligibleFullSopVisualArchive({job,prior,authenticated,defaults,o
 }
 // Source contract for an immutable current installed visual archive shared
 // by both entries. This is deliberately separate from SOP authentication.
-export function eligibleCurrentInstalledVisualArchive({job,prior,page}={}){
+export function eligibleCurrentInstalledVisualArchive({job,prior,page,onHold}={}){
+ const hold=(reason,p)=>{try{onHold?.(reason,p);}catch{}return false;};
  try{
   const sections=job?.doc?.sections,body=job?.sections,images=job?.imageSections;
-  if(strictNativeSource(job?.doc?.fileDigest)||!prior||job.bundledDraftPrior!==prior||job.bundledDraftRevision!==prior.revision||job.reviewedPackCheck!=='draft'||job.reviewedAtlas||job.repairs?.length||job.sessionContextualEntries?.length||!Array.isArray(sections)||!sections.length||sections.length!==body?.length||sections.length!==images?.length||sections.length!==prior.body?.length||sections.length!==prior.images?.length||!Array.isArray(prior.completedFramePages))return false;
+  if(strictNativeSource(job?.doc?.fileDigest))return hold('eligible-strict');
+  if(!prior||job.bundledDraftPrior!==prior||job.bundledDraftRevision!==prior.revision)return hold('eligible-prior');
+  if(job.reviewedPackCheck!=='draft'||job.reviewedAtlas)return hold('eligible-pack');
+  if(job.repairs?.length||job.sessionContextualEntries?.length)return hold('eligible-local');
+  if(!Array.isArray(sections)||!sections.length||sections.length!==body?.length||sections.length!==images?.length||sections.length!==prior.body?.length||sections.length!==prior.images?.length||!Array.isArray(prior.completedFramePages))return hold('eligible-sections');
   const protectedRow=(r,i)=>r?.nativeLabelReadings?.length||r?.nativeStepReadings?.length||r?.publicImageSourceReadings?.length||!prior.completedFramePages.includes(i+1);
   if(page!==undefined){
-   if(!Number.isSafeInteger(page)||page<1||page>sections.length||!readCurrentSourceArchiveOrigin(prior,job.doc.fileDigest,job.file?.size)||job.publicTechnicalImagePending!==undefined&&(!(job.publicTechnicalImagePending instanceof Set)||job.publicTechnicalImagePending.has(page)))return false;
-   return ![body,images,prior.body,prior.images].some(rs=>protectedRow(rs[page-1],page-1));
+   if(!Number.isSafeInteger(page)||page<1||page>sections.length)return hold('eligible-page');
+   if(!readCurrentSourceArchiveOrigin(prior,job.doc.fileDigest,job.file?.size))return hold('eligible-origin',page);
+   if(job.publicTechnicalImagePending!==undefined&&(!(job.publicTechnicalImagePending instanceof Set)||job.publicTechnicalImagePending.has(page)))return hold('eligible-pending',page);
+   return ![body,images,prior.body,prior.images].some(rs=>protectedRow(rs[page-1],page-1))||hold('eligible-protected-row',page);
   }
-  return prior.completedFramePages.length===sections.length&&![body,images,prior.body,prior.images].some(rs=>rs.some(protectedRow));
- }catch{return false;}
+  if(prior.completedFramePages.length!==sections.length)return hold('eligible-frame-count');
+  for(let i=0;i<sections.length;i++)if([body,images,prior.body,prior.images].some(rs=>protectedRow(rs[i],i)))return hold('eligible-protected-row',i+1);
+  return true;
+ }catch{return hold('eligible-exception');}
 }
 // All current privately issued frame objects must survive the same live
 // source/body/figure generation. No archived-looking clone, partial page,
 // absent sibling or strict native owner can bypass hydration or placement.
-export function currentCompleteInstalledArchiveFrames({job,queue,prior,current}={}){
+export function currentCompleteInstalledArchiveFrames({job,queue,prior,current,onHold}={}){
+ const hold=(reason,page)=>{try{onHold?.(reason,page);}catch{}return null;};
  try{
   const doc=job?.doc;
-  if(typeof current!=='function'||!current()||queue?.doc!==doc||queue.generation?.current()!==true||!eligibleCurrentInstalledVisualArchive({job,prior}))return null;
-  if(!readCurrentSourceArchiveOrigin(prior,doc.fileDigest,job.file?.size))return null;
-  const frames=doc.sections.map(({p})=>queue.complete.has(p)&&queue.strictPreviewPages?.get(p)!==true?queue.frames.get(p):null);
-  return frames.length===doc.sections.length&&frames.every((f,i)=>currentFullSopVisualArchiveFrame(f,{job,page:i+1}))&&current()&&queue.generation.current()?Object.freeze(frames):null;
- }catch{return null;}
+  if(typeof current!=='function'||!current())return hold('current');
+  if(queue?.doc!==doc)return hold('queue-document');
+  if(queue.generation?.current()!==true)return hold('queue-generation');
+  if(!eligibleCurrentInstalledVisualArchive({job,prior,onHold}))return null;
+  if(!readCurrentSourceArchiveOrigin(prior,doc.fileDigest,job.file?.size))return hold('source-origin');
+  const frames=[];
+  for(const {p} of doc.sections){
+   if(!queue.complete.has(p))return hold('page-incomplete',p);
+   if(queue.strictPreviewPages?.get(p)===true)return hold('strict-page',p);
+   const f=queue.frames.get(p);
+   if(!f)return hold('page-frame-absent',p);
+   if(!currentFullSopVisualArchiveFrame(f,{job,page:p,onHold}))return null;
+   frames.push(f);
+  }
+  if(!current()||queue.generation.current()!==true)return hold('final-current');
+  return Object.freeze(frames);
+ }catch{return hold('exception');}
 }
 // An unrelated current native source variant (e.g. newly joined caption)
 // requires its own fresh rendering, not repeated rendering of independent
@@ -88,11 +110,19 @@ export function prepareAuthenticatedFullSopArchiveReading({job,prior,authenticat
 // The same exact original/target bytes and independently searchable current
 // owner receipt are mandatory. The private installed frame cannot be replaced
 // with an equivalent-looking ordinary render, a clone or a caller assertion.
-export function currentFullSopVisualArchiveFrame(frame,{job,page}={}){
+export function currentFullSopVisualArchiveFrame(frame,{job,page,onHold}={}){
+ const hold=reason=>{try{onHold?.(reason,page);}catch{}return false;};
  try{
-  if(!isCapturedVisualDraftFrame(frame)||frame?.page!==page||frame.sourceOnly!==true||frame.saveVerified!==false||frame.current?.()!==true||frame.reusedArchive!==true||!frame.archiveReceipt)return false;
+  if(!isCapturedVisualDraftFrame(frame))return hold('frame-brand');
+  if(frame?.page!==page)return hold('frame-page');
+  if(frame.sourceOnly!==true||frame.saveVerified!==false||frame.reusedArchive!==true)return hold('frame-role');
+  if(frame.current?.()!==true)return hold('frame-current');
   const receipt=frame.archiveReceipt;
-  return receipt.edition===job.doc.fileDigest&&receipt.rawBytes===job.file.size&&receipt.recipe===job.bundledDraftRevision&&receipt.sourceOnly===true&&receipt.paintAuthority===false&&receipt.saveAuthority===false&&receipt.saveVerified===false&&
-   frame.png===receipt.after&&frame.originalPNG===receipt.before&&frame.pngSHA===receipt.afterSHA&&frame.originalPNGSHA===receipt.beforeSHA&&Array.isArray(receipt.rows)&&frame.rows===receipt.rows&&readVerifiedInstalledVisualArchive(receipt,{page,body:job.sections[page-1],image:job.imageSections[page-1]})?.current()===true;
- }catch{return false;}
+  if(!receipt)return hold('frame-receipt');
+  if(receipt.edition!==job.doc.fileDigest||receipt.rawBytes!==job.file.size||receipt.recipe!==job.bundledDraftRevision)return hold('receipt-source');
+  if(receipt.sourceOnly!==true||receipt.paintAuthority!==false||receipt.saveAuthority!==false||receipt.saveVerified!==false)return hold('receipt-role');
+  if(frame.png!==receipt.after||frame.originalPNG!==receipt.before||frame.pngSHA!==receipt.afterSHA||frame.originalPNGSHA!==receipt.beforeSHA)return hold('receipt-frame');
+  if(!Array.isArray(receipt.rows)||frame.rows!==receipt.rows)return hold('receipt-rows');
+  return readVerifiedInstalledVisualArchive(receipt,{page,body:job.sections[page-1],image:job.imageSections[page-1]})?.current()===true||hold('receipt-reading');
+ }catch{return hold('frame-exception');}
 }
