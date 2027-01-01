@@ -41,3 +41,13 @@ test('legacy admission no longer rejects genuine extensions, but same-format dow
  const doc=await openLegacyLayout(file,'xls',{readEngine:asset,openModern(bytes,type){assert.equal(type,'xlsx');assert.ok(unzipSync(bytes)['xl/workbook.xml']);return {sections:[],notes:'native adapter',renderOfficeComparison(){},async export(){serialized++;return new Blob([bytes]);}};}});
  assert.equal(doc.outputExtension,'xls');assert.equal(doc.sameFormatExportAvailable,false);await assert.rejects(doc.export(),/同格式匯出引擎尚未驗證/u);assert.equal(serialized,0);
 });
+
+test('native PDF build resolver refuses foreign legacy Office host imports and has exact stub fingerprint',async()=>{
+ const {nativeWorkerHostGraphicFence}=await import('../scripts/native-worker-host-graphic-fence.mjs'),{fileURLToPath}=await import('node:url'),{runInNewContext}=await import('node:vm'),p=fileURLToPath(new URL('../src/',import.meta.url)),callbacks=[];
+ nativeWorkerHostGraphicFence().setup({onResolve(opts,fn){callbacks.push({opts,fn});}});
+ const rule=callbacks.find(x=>x.opts.filter.test('./legacy-office-layout.mjs'));assert.ok(rule);
+ const resolved=rule.fn({path:'./legacy-office-layout.mjs',resolveDir:p,importer:p+'layout.mjs'});assert.equal(resolved.path,p+'native-worker-legacy-office-unavailable.mjs');
+ assert.ok(rule.fn({path:'./legacy-office-layout.mjs',resolveDir:p,importer:p+'pdf-native-worker.mjs'}).errors.length);
+ const stub=await import('../src/native-worker-legacy-office-unavailable.mjs');assert.equal(stub.legacyOfficeOutputExtension('doc'),null);await assert.rejects(stub.openLegacyLayout(),/PDF worker/u);
+ const recipe=await readFile(new URL('../build.mjs',import.meta.url),'utf8'),lo=recipe.indexOf('const nativeWorkerFiles='),hi=recipe.indexOf('if(new Set(nativeWorkerFiles)',lo);assert.ok(runInNewContext(recipe.slice(lo,hi)+'\nnativeWorkerFiles;').includes('src/native-worker-legacy-office-unavailable.mjs'));
+});
