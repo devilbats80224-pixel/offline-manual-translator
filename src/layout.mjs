@@ -2614,7 +2614,8 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
         }
         const reusableOrdinaryScene=direct&&!explicitSave&&artworkControl.nativeOrdinaryVisualDraftOverlay===true&&!genericPageToken&&!scoped.length&&!displayRows.length&&sourcePlaneInputCurrent();
         const retainedPageScene=reusableOrdinaryScene?readRetainedAdaptiveUploadPageScene({directLease:directOriginalLease,source:uploadBytes,edition:inventoryEdition,page:originalPage,section:s}):null;
-        const retainedRawScene=!retainedPageScene&&reusableOrdinaryScene?readRetainedAdaptiveUploadPageRaw({directLease:directOriginalLease,source:uploadBytes,edition:inventoryEdition,page:originalPage,section:s}):null;
+        const retainedRawScene=!retainedPageScene&&reusableOrdinaryScene?readRetainedAdaptiveUploadPageRaw({directLease:directOriginalLease,source:uploadBytes,edition:inventoryEdition,page:originalPage,section:s,onStage:adaptiveNote}):null;
+        if(direct&&!explicitSave&&artworkControl.nativeOrdinaryVisualDraftOverlay===true&&!reusableOrdinaryScene)adaptiveNote(!directOriginalLease?'retained-raw-cache-route-lease-held':genericPageToken?'retained-raw-cache-route-generic-held':scoped.length||displayRows.length?'retained-raw-cache-route-native-held':'retained-raw-cache-route-source-held');
         ordinaryRetainedSceneCurrent=retainedPageScene?.current??retainedRawScene?.current??null;
         // This cache owns only immutable original page metadata in this
         // private compose call. The strict displayRows route is safe to

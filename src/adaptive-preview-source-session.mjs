@@ -145,13 +145,18 @@ export function readRetainedAdaptiveUploadPageScene({directLease,source,edition,
 // Ordinary-only source metadata. This does not retain image/paint resources,
 // change native ownership, or issue native/Save authority. Every consumer
 // still independently verifies its live operator, geometry and foreign ink.
-export function readRetainedAdaptiveUploadPageRaw({directLease,source,edition,page,section}={}){
+export function readRetainedAdaptiveUploadPageRaw({directLease,source,edition,page,section,onStage}={}){
+ const held=reason=>{try{onStage?.('retained-raw-cache-'+reason+'-held');}catch{}return null;};
  try{
-  const pdf=readPdfDirectOriginalLease(directLease,{source,edition}),saved=pdf&&uploadRawPages.get(pdf)?.get(page?.pageNumber);
-  if(!saved||saved.edition!==edition||saved.page!==page||saved.section!==section||saved.sections[page.pageNumber-1]!==section||section.p!==page.pageNumber||page.rotate!==0||!saved.current())return null;
+  const pdf=readPdfDirectOriginalLease(directLease,{source,edition});if(!pdf)return held('lease');
+  const saved=uploadRawPages.get(pdf)?.get(page?.pageNumber);if(!saved)return held('absent');
+  if(saved.edition!==edition)return held('edition');
+  if(saved.page!==page||page.rotate!==0)return held('page');
+  if(saved.section!==section||saved.sections[page.pageNumber-1]!==section||section.p!==page.pageNumber)return held('section');
+  if(!saved.current())return held('source-seal');
   let valid=true;const current=()=>{if(!valid)return false;try{return valid=readPdfDirectOriginalLease(directLease,{source,edition})===pdf&&uploadRawPages.get(pdf)?.get(page.pageNumber)===saved&&saved.sections[page.pageNumber-1]===section&&section.p===page.pageNumber&&page.rotate===0&&saved.current();}catch{return valid=false;}};
-  return current()?Object.freeze({raw:saved.raw,current,sourceOnly:true,paintAuthority:false,saveAuthority:false}):null;
- }catch{return null;}
+  return current()?Object.freeze({raw:saved.raw,current,sourceOnly:true,paintAuthority:false,saveAuthority:false}):held('current');
+ }catch{return held('exception');}
 }
 // A private upload view may avoid a redundant full ArrayBuffer copy only
 // while the actual selected direct parser holds the exact immutable source.
