@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
-import {createAdaptivePreviewSourceSession,readAdaptivePreviewSessionSource,acquireAdaptivePreviewSourcePage,closeAdaptivePreviewSourceSession,readAdaptiveUploadSourcePage,retainedAdaptiveUploadPage,canShareAdaptiveUploadSource} from '../src/adaptive-preview-source-session.mjs';
+import {createAdaptivePreviewSourceSession,readAdaptivePreviewSessionSource,acquireAdaptivePreviewSourcePage,closeAdaptivePreviewSourceSession,readAdaptiveUploadSourcePage,retainedAdaptiveUploadPage,canShareAdaptiveUploadSource,readRetainedAdaptiveUploadPageRaw,readRetainedAdaptiveUploadPageScene} from '../src/adaptive-preview-source-session.mjs';
 import {pdfDirectSourceSession} from '../src/pdf-preview-session.mjs';
 import {extractNativePdfPageText} from '../src/native-page-text.mjs';
 import {readRetainedAdaptiveAuthoredSourcePageAtScale,prepareAdaptiveAuthoredSourceFilterSession} from '../src/pdf-native-display-replacement.mjs';
@@ -181,4 +181,18 @@ test('actual synthetic SOP atomic host gets its distinct sealed original source 
   assert.equal(readAtomicHostOriginalProof(saved,{doc:{},edition}),null);assert.equal(opens,1);
  }finally{await host.close();}
  const bad=pdfAtomicHostOriginalSourceSession({sourceBytes:source,readEdition:()=> 'e'.repeat(64),openSource:()=>assert.fail('wrong source opened')});assert.equal(await bad.withDocument(()=>true,()=>assert.fail('wrong source painted')),null);await bad.close();
+});
+
+// Actual independent source metadata may remain available even when its
+// optional compound scene (annotations/operator graph) could not qualify.
+// Ordinary native owner uses exact initial raw, never reads it a second time.
+test('ordinary raw-only live upload source retained independently of unavailable full source scene',async()=>{
+ const {PDFDocument,StandardFonts}=await import('pdf-lib'),{getDocument,OPS}=await import('pdfjs-dist/legacy/build/pdf.mjs');
+ const d=await PDFDocument.create(),p=d.addPage([240,120]),font=await d.embedFont(StandardFonts.Helvetica);p.drawText('Synthetic current source owner',{x:24,y:80,size:12,font});p.drawText('Protected adjacent source',{x:24,y:38,size:12,font});
+ const source=new Uint8Array(await d.save()),edition=H(source),sections=[],open=data=>getDocument({data:new Uint8Array(data),disableFontFace:true,useSystemFonts:false}),direct=pdfDirectSourceSession({open:()=>open(source),sourceBytes:source,readEdition:()=>edition,openSource:open});
+ let first,storedSection,sourcePage,rawReads=0;
+ try{await direct.withDocument(async(pdf,lease)=>{sourcePage=await pdf.getPage(1);const read=sourcePage.getTextContent.bind(sourcePage);sourcePage.getTextContent=(...a)=>{rawReads++;return read(...a);};sourcePage.getAnnotations=async()=>{throw Error('optional independent annotation scene unavailable');};first=await readAdaptiveUploadSourcePage({directLease:lease,source,edition,page:1,sections,OPS});assert.ok(first);assert.equal(first.retained,false);sections.push(storedSection=first.extracted.section);assert.equal(rawReads,1);});
+ await direct.withDocument(async(pdf,lease)=>{const args={directLease:lease,source,edition,page:await pdf.getPage(1),section:storedSection};assert.equal(args.page,sourcePage);assert.equal(readRetainedAdaptiveUploadPageScene(args),null);const raw=readRetainedAdaptiveUploadPageRaw(args);assert.ok(raw?.current());assert.equal(raw.raw,first.raw);assert.equal(raw.sourceOnly,true);assert.equal(raw.paintAuthority,false);assert.equal(raw.saveAuthority,false);assert.equal(rawReads,1);assert.equal(readRetainedAdaptiveUploadPageRaw({...args,edition:'0'.repeat(64)}),null);assert.equal(readRetainedAdaptiveUploadPageRaw({...args,section:{...storedSection}}),null);assert.equal(readRetainedAdaptiveUploadPageRaw({...args,page:{pageNumber:1}}),null);const old=first.raw.items[0].str;first.raw.items[0].str+='x';assert.equal(raw.current(),false);first.raw.items[0].str=old;assert.equal(raw.current(),false);assert.equal(readRetainedAdaptiveUploadPageRaw(args),null);});
+ }finally{await direct.close();}
+ assert.equal(rawReads,1);
 });

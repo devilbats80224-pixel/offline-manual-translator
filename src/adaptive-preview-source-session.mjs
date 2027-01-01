@@ -5,10 +5,10 @@ import {capturePassivePreviewLinkScopes} from './passive-preview-link-scope.mjs'
 import {reviewedFixedBytes,copyReviewedFixedBytes,equalReviewedFixedBytes} from './native-reviewed-fixed-bytes.mjs';
 import {adjacentOperatorSnapshot,captureAdjacentOperatorCurrent} from './rotated-native-frame.mjs';
 import {extractNativePdfPageText} from './native-page-text.mjs';
-import {nativeItemOwnershipForPage} from './native-item-ownership.mjs';
+import {nativeItemOwnershipForPage,captureNativeRawGraphLease} from './native-item-ownership.mjs';
 import {readPdfDirectOriginalLease} from './pdf-preview-session.mjs';
 import {createOrdinaryVisualBoundaryCheck} from './ordinary-visual-boundary.mjs';
-const sessions=new WeakMap(),uploadPages=new WeakMap();
+const sessions=new WeakMap(),uploadPages=new WeakMap(),uploadRawPages=new WeakMap();
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 const hash=async bytes=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),n=>n.toString(16).padStart(2,'0')).join('');
 const own=(o,k)=>Object.getOwnPropertyDescriptor(o??{},k)?.value;
@@ -99,6 +99,14 @@ export async function readAdaptiveUploadSourcePage({directLease,source,edition,p
   // Reuse the genuine returned list rather than call getOperatorList twice.
   const extracted=await extractNativePdfPageText({pg,raw,view,p:page,OPS}),independent=extracted?.section;
   if(!independent||!current())return null;
+  // Initial native raw source custody is independent of optional full scene
+  // proof (operator graph, annotations, raster geometry). Do not discard the
+  // already authenticated extraction merely because another component held.
+  const nativeRawCurrent=rawCurrent??captureNativeRawGraphLease(raw);
+  if(pg.rotate===0&&nativeRawCurrent?.()===true&&nativeItemOwnershipForPage(independent)?.rows.some(r=>r?.role==='native-extraction-source-items-only'&&r.indices?.length)){
+   let saved=uploadRawPages.get(pdf);if(!saved){saved=new Map();uploadRawPages.set(pdf,saved);}
+   saved.set(page,Object.freeze({edition,sections,section:independent,page:pg,raw,current:nativeRawCurrent}));
+  }
   const list=extracted.operatorList??await pg.getOperatorList();
   let annotations=null;try{annotations=await pg.getAnnotations({intent:'any'});}catch{/* Unsupported annotation state keeps old selected route. */}
   if(!current())return null;
@@ -132,6 +140,17 @@ export function readRetainedAdaptiveUploadPageScene({directLease,source,edition,
   if(!saved||saved.edition!==edition||saved.data.page!==page||saved.data.independent!==section||!saved.structural())return null;
   let valid=true;const current=()=>{try{return valid=valid&&saved.structural()&&readPdfDirectOriginalLease(directLease,{source,edition})===pdf;}catch{return valid=false;}};
   return current()?Object.freeze({raw:saved.data.raw,list:saved.data.list,annotations:saved.data.annotations,current,sourceOnly:true,paintAuthority:false,saveAuthority:false}):null;
+ }catch{return null;}
+}
+// Ordinary-only source metadata. This does not retain image/paint resources,
+// change native ownership, or issue native/Save authority. Every consumer
+// still independently verifies its live operator, geometry and foreign ink.
+export function readRetainedAdaptiveUploadPageRaw({directLease,source,edition,page,section}={}){
+ try{
+  const pdf=readPdfDirectOriginalLease(directLease,{source,edition}),saved=pdf&&uploadRawPages.get(pdf)?.get(page?.pageNumber);
+  if(!saved||saved.edition!==edition||saved.page!==page||saved.section!==section||saved.sections[page.pageNumber-1]!==section||section.p!==page.pageNumber||page.rotate!==0||!saved.current())return null;
+  let valid=true;const current=()=>{if(!valid)return false;try{return valid=readPdfDirectOriginalLease(directLease,{source,edition})===pdf&&uploadRawPages.get(pdf)?.get(page.pageNumber)===saved&&saved.sections[page.pageNumber-1]===section&&section.p===page.pageNumber&&page.rotate===0&&saved.current();}catch{return valid=false;}};
+  return current()?Object.freeze({raw:saved.raw,current,sourceOnly:true,paintAuthority:false,saveAuthority:false}):null;
  }catch{return null;}
 }
 // A private upload view may avoid a redundant full ArrayBuffer copy only
