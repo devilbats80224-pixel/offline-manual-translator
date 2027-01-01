@@ -2,7 +2,7 @@
 // A verified original source worker still supplies all changed claim rows.
 import {publicTechnicalImageClaims} from './public-technical-image-claim.mjs';
 import {publicImageReadingCatalog} from './public-technical-image-reading-catalog.mjs';
-import {hasCurrentSourceDerivedImageClaim} from './reviewed-results-pack.mjs';
+import {hasCurrentSourceDerivedImageClaim,hasCurrentSourceDerivedImageOwnerReview} from './reviewed-results-pack.mjs';
 const claimsByEdition=new Map();
 for(const claim of [...publicTechnicalImageClaims,...publicImageReadingCatalog]){
  let pages=claimsByEdition.get(claim.edition);if(!pages)claimsByEdition.set(claim.edition,pages=new Map());
@@ -22,7 +22,7 @@ export function createOrdinaryExactPublicFigureReadiness({edition,prior,current}
  const known=claimsByEdition.get(edition),images=prior?.images,required=new Map(),pending=new Set(),recorded=new Map();
  const active=p=>{try{return p===prior&&typeof current==='function'&&current()===true&&prior.images===images;}catch{return false;}};
  if(!known||!Array.isArray(images)||!active(prior))return null;
- for(const [page,claims] of known){const stale=claims.filter(c=>pair(images[page-1],c)===null&&!hasCurrentSourceDerivedImageClaim(prior,edition,page,c));if(stale.length){required.set(page,{claims,stale});pending.add(page);}}
+ for(const [page,claims] of known){const stale=claims.filter(c=>pair(images[page-1],c)===null&&!hasCurrentSourceDerivedImageClaim(prior,edition,page,c)&&!hasCurrentSourceDerivedImageOwnerReview(prior,edition,page,c));if(stale.length){required.set(page,{claims,stale});pending.add(page);}}
  if(!pending.size)return null;
  const needs=page=>active(prior)&&pending.has(page);
  const retained=(page,section)=>{

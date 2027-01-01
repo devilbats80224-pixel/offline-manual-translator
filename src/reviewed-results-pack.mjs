@@ -4,6 +4,9 @@ import {readRetainedGraphicSearchRows} from './retained-graphic-search.mjs';
 import {readRetainedSearchablePage,readRetainedSearchableFrameProof} from './retained-searchable-archive.mjs';
 import {readRetainedOxsCombinedPage,readRetainedOxsCombinedFrameProof} from './retained-oxs-combined-archive.mjs';
 import {publicImageReadingCatalog as currentImageClaims} from './public-technical-image-reading-catalog.mjs';
+import {publicTechnicalImageClaims} from './public-technical-image-claim.mjs';
+import currentPhotoSources from './current-photo-source-reading-a1-third.json' with {type:'json'};
+
 import {readOrdinaryArchiveProjectedGroups,ordinaryArchiveFrameRowMatches,cloneCurrentOrdinaryArchiveProjection} from './ordinary-archive-body.mjs';
 import {equalReviewedFixedBytes} from './native-reviewed-fixed-bytes.mjs';
 import {boundedSourceSHA256} from './bounded-source-sha.mjs';
@@ -606,6 +609,31 @@ export function hasCurrentSourceDerivedImageClaim(prior,edition,page,claim){
   return !!retained&&!!stamp&&stamp===completedVisualFrameReadingStamp(retained.images,{image:true})&&boundedSourceSHA256(stamp)===f.imageSHA&&retainedOwnerCoversClaim(retained,claim);
  }catch{return false;}
 }
+// A complete independently reviewed current graphic owner supersedes its old
+// provisional OCR rows. This is archive reading custody, not approval of the
+// older target, a new source label, or a paint/Store/Save receipt.
+function reviewedOwnerCoversClaim(retained,claim){
+ const q=retained?.record,g=q?.localGraphicReview;
+ if(!q||!g||q.edition!==claim.edition||q.page!==claim.page||q.geometry?.rotation!==claim.rotation||
+  !['actual-current-source-owned-graphic-notes-v1','actual-current-source-ui-localization-v1'].includes(g.schema)||
+  g.sourceOnly!==true||g.automaticStore!==false||g.paintAuthority!==false||g.saveAuthority!==false)return false;
+ const source=currentPhotoSources.entries.find(s=>s.edition===q.edition&&s.page===q.page&&boundedSourceSHA256(JSON.stringify(s))===q.sourceReviewSHA);
+ const close=(a,b)=>Array.isArray(a)&&Array.isArray(b)&&a.length===4&&b.length===4&&a.every((v,i)=>Number.isFinite(v)&&Number.isFinite(b[i])&&Math.abs(v-b[i])<=1e-6);
+ const owners=source?.objects?.filter(o=>o.rgbaSHA===claim.rgbaSHA&&o.operatorIndex===claim.operatorIndex&&o.width===claim.width&&o.height===claim.height&&close(o.box,claim.anchor));
+ if(owners?.length!==1)return false;
+ const owner=owners[0],b=claim.sourceReadingBox,a=owner.box;
+ if(!Array.isArray(b)||b.length!==4||!b.every(Number.isFinite)||b[2]<=b[0]||b[3]<=b[1]||b[0]<a[0]-1e-6||b[1]<a[1]-1e-6||b[2]>a[2]+1e-6||b[3]>a[3]+1e-6)return false;
+ const proof=g.schema==='actual-current-source-ui-localization-v1'?g.screenOwners:g.preservedOwners;
+ return Array.isArray(proof)&&proof.filter(o=>(o.ownerXref??o.xref)===owner.xref&&o.assetSHA===owner.rgbaSHA&&o.rawAssetSHA===owner.rawAssetSHA&&o.noVisiblePaint!==true&&(o.ownerOperatorIndex===undefined||o.ownerOperatorIndex===owner.operatorIndex)).length===1;
+}
+export function hasCurrentSourceDerivedImageOwnerReview(prior,edition,page,claim){
+ try{
+  const issued=completedVisualFrames.get(prior),f=issued?.records.get(page);
+  if(!f||issued.edition!==edition||prior.revision!==issued.recipe||claim.edition!==edition||claim.page!==page||claim.rotation!==f.geometry?.rotation||(!currentImageClaims.includes(claim)&&!publicTechnicalImageClaims.includes(claim)))return false;
+  const retained=readSourceDerivedPage(issued.pack,page,f),image=prior.images[page-1],stamp=completedVisualFrameReadingStamp(image,{image:true});
+  return !!retained&&!!stamp&&stamp===completedVisualFrameReadingStamp(retained.images,{image:true})&&boundedSourceSHA256(stamp)===f.imageSHA&&reviewedOwnerCoversClaim(retained,claim);
+ }catch{return false;}
+}
 // Preserve a current installed source-derived frame through lazy source
 // hydration. This is reading/bitmap custody, not native paint or Save.
 // The private issued registry, exact section text and geometry, and active
@@ -618,7 +646,7 @@ export function readCurrentSourceDerivedArchiveRestorePage({prior,documentSHA,se
   const variantGeometryCurrent=()=>!retained?.effectiveSourceVariant&&!retained?.record?.localSupplierCorrection||section.units.length===source.units.length&&section.units.every((u,i)=>Array.isArray(u.boxes)&&u.boxes.length===source.units[i].boxes.length&&u.boxes.every((b,j)=>{const a=source.units[i].boxes[j];return ['x','y','w','h'].every(k=>finiteNumber(b[k])&&Math.abs(b[k]-a[k])<1e-7)&&b.text===a.text&&b.orig===a.orig&&!!b.noOverlay===!!a.noOverlay;}));
   if(!body||!image||!geometry||JSON.stringify(geometry)!==JSON.stringify(completedVisualFrameGeometry(f.geometry))||!source||!Array.isArray(section.units)||section.units.length!==source.units.length||body.lines.length!==source.units.length||section.units.some((u,i)=>u.orig!==source.units[i].orig||u.text!==source.units[i].text||body.lines[i]!==u.orig)||!Array.isArray(bodyOverrides)||bodyOverrides.length!==body.lines.length||bodyOverrides.some(Boolean)||!Array.isArray(imageOverrides)||imageOverrides.length!==image.lines.length||imageOverrides.some(Boolean)||[...body.lines,...image.lines].some(blocked))return null;
   if(!retained||!retained.searchRows&&!retained.rows||!variantGeometryCurrent())return null;
-  if(currentImageClaims.some(c=>c.edition===documentSHA&&c.page===page&&retainedOwnerCoversClaim(retained,c)&&blocked(c.source)))return null;
+  if([...currentImageClaims,...publicTechnicalImageClaims].some(c=>c.edition===documentSHA&&c.page===page&&(retainedOwnerCoversClaim(retained,c)||reviewedOwnerCoversClaim(retained,c))&&blocked(c.source)))return null;
   const bodyStamp=completedVisualFrameReadingStamp(body),imageStamp=completedVisualFrameReadingStamp(image,{image:true});
   if(!bodyStamp||!imageStamp||bodyStamp!==completedVisualFrameReadingStamp(retained.body)||imageStamp!==completedVisualFrameReadingStamp(retained.images,{image:true})||boundedSourceSHA256(bodyStamp)!==f.bodySHA||boundedSourceSHA256(imageStamp)!==f.imageSHA)return null;
   const groups=readOrdinaryArchiveProjectedGroups(body)??[];if(groups.some(g=>blocked(g.ordinals.map(i=>body.lines[i]).join(' '))))return null;
