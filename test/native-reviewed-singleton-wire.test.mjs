@@ -137,12 +137,15 @@ test('actual singleton Preview dataset emits only the closed worker-stage vocabu
  assert.match(ui,/workerStage:reviewedSingletonWorkerDiagnosticStage\(saveStage\?\.workerStage\)/u);assert.match(ui,/workerStage:reviewedSingletonWorkerDiagnosticStage\(visual\?\.workerStage\)/u);assert.match(runner,/const workerStage=reviewedSingletonWorkerDiagnosticStage\(actual.workerStage\)/u);
 });
 
-test('opt-in exact private scoped phase observations survive timeout without becoming a worker reply',async()=>{
+test('opt-in exact private scoped phase observations survive timeout without becoming a worker reply',async t=>{
+ // The 20ms deadline is a simulated worker clock, not a performance gate
+ // on shared CI runners. Advance only the two explicit timeout cases.
+ t.mock.timers.enable({apis:['setTimeout']});
  const {reviewedSingletonPhaseRecipeSHA,readReviewedSingletonPhaseTrace}=await import('../src/pdf-native-worker-boundary.mjs');
  const {projectSingletonPhaseTrace}=await import('./native-reviewed-singleton-packaged-split.mjs');
  let channel,sent,kills=0;const x=fixture(),client=createNativePdfWorkerClient({version,deadline:20,newChannel:()=>channel={port1:{start(){},close(){}},port2:{close(){}}},start:()=>({postMessage(r){sent=r;},terminate(){kills++;}})});
  const stages=[];const input={...x.input,onStage:s=>stages.push(s)};
- const old=client(input);await Promise.resolve();assert.equal(Object.hasOwn(sent,'reviewedSingletonPhaseTrace'),false);assert.equal(await old,null);assert.deepEqual(stages.splice(0),['worker-timeout']);assert.equal(globalThis.__takeReviewedSingletonPhaseTrace,undefined);
+ const old=client(input);await Promise.resolve();assert.equal(Object.hasOwn(sent,'reviewedSingletonPhaseTrace'),false);t.mock.timers.tick(20);assert.equal(await old,null);assert.deepEqual(stages.splice(0),['worker-timeout']);assert.equal(globalThis.__takeReviewedSingletonPhaseTrace,undefined);
  globalThis.__observeReviewedSingletonWorkerPhases=true;
  try{
   const pending=client(input);await Promise.resolve();assert.equal(sent.reviewedSingletonPhaseTrace,true);const actual=sent,deliver=channel.port1.onmessage;
@@ -150,7 +153,7 @@ test('opt-in exact private scoped phase observations survive timeout without bec
   const phase={kind:'singleton-phase-trace',...identity,stage:'singleton-source-wire',elapsedMs:3};assert.deepEqual(readReviewedSingletonPhaseTrace(phase,identity),{stage:phase.stage,workerElapsedMs:3});
   for(const wrong of [{nonce:'f'.repeat(32)},{pageNumber:2},{revision:2},{sourceSha:'f'.repeat(64)},{recipeSHA:'f'.repeat(64)},{stage:'private raw marker'},{elapsedMs:-1},{extra:'private'}])deliver({data:{...phase,...wrong}});
   deliver({data:phase});deliver({data:phase});deliver({data:{...phase,stage:'singleton-carrier-independent-outline-1-original-render',elapsedMs:4}});deliver({data:{...phase,stage:'singleton-source-native',elapsedMs:2}});
-  assert.equal(await pending,null);assert.deepEqual(stages.splice(0),['worker-timeout']);assert.equal(kills,2);
+  t.mock.timers.tick(20);assert.equal(await pending,null);assert.deepEqual(stages.splice(0),['worker-timeout']);assert.equal(kills,2);
   deliver({data:{...phase,stage:'singleton-source-context',elapsedMs:5}});
   const records=globalThis.__takeReviewedSingletonPhaseTrace(),projected=projectSingletonPhaseTrace(records,x.input.scopedPage,1);
   assert.deepEqual(projected.map(p=>[p.stage,p.workerElapsedMs]),[[phase.stage,3],['singleton-carrier-independent-outline-1-original-render',4]]);assert.doesNotMatch(JSON.stringify(projected),/nonce|sourceSha|recipeSHA|private/);assert.deepEqual(projectSingletonPhaseTrace(records,x.input.scopedPage,2),[]);
@@ -206,8 +209,9 @@ test('actual export boundary distinguishes refused output types without changing
  const prepareReviewedDamagedExportCover=new Function('const reviewedDamagedExportCovers=new WeakMap();'+app.slice(coverA,coverB)+'return prepareReviewedDamagedExportCover;')();
  assert.equal(prepareReviewedDamagedExportCover({doc:{sections:[]},sections:[]}),null);
  const timingA=app.indexOf('function visualDraftPageTiming('),timingB=app.indexOf('async function exportResult(',timingA);assert.ok(timingA>=0&&timingB>timingA);
- const make=new Function('reservePdfPreviewForSave','currentDocumentExport','corrections','running','halt','reviewedSingletonCompositionDiagnostic','prepareReviewedDamagedExportCover','fullSopOffline','__LITE__',app.slice(timingA,timingB)+app.slice(from,to)+'\nreturn exportResult;');
- const exportResult=make(()=>({ready:async()=>true,current:()=>true,release(){}}),currentDocumentExport,[],null,null,reviewedSingletonCompositionDiagnostic,prepareReviewedDamagedExportCover,true,false);
+ const {eligibleFullSopVisualArchive}=await import('../src/sop-current-visual-archive-route.mjs');
+ const make=new Function('reservePdfPreviewForSave','currentDocumentExport','corrections','running','halt','reviewedSingletonCompositionDiagnostic','prepareReviewedDamagedExportCover','fullSopOffline','__LITE__','authenticatedSopVisualArchiveEligible',app.slice(timingA,timingB)+app.slice(from,to)+'\nreturn exportResult;');
+ const exportResult=make(()=>({ready:async()=>true,current:()=>true,release(){}}),currentDocumentExport,[],null,null,reviewedSingletonCompositionDiagnostic,prepareReviewedDamagedExportCover,true,false,job=>eligibleFullSopVisualArchive({job,prior:job.bundledDraftPrior,authenticated:false,defaults:false}));
  const sentinel=Symbol('private'),good={blob:new Blob(['invented'])};
  for(const [value,stage] of [[null,'native-export-null-held'],[sentinel,'native-export-rejected-held'],[1,'native-export-invalid-held'],[good,'native-export-returned']]){
   const stages=[],doc={sections:[],renderComparison:true,export:async()=>value},job={doc,sections:[],imageSections:[]},generation={doc,current:()=>true};
