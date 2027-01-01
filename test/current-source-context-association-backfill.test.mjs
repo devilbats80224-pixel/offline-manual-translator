@@ -55,3 +55,16 @@ test('Fo35 current qualified adjacent wordmark adds one complete source origin w
  assert.equal(verifyCurrentQualifiedGraphicOriginMembership(q,pack,[{...original,origins:p.origins}]),false);
  assert.equal(readAcceptedPageAssociation({...scope,source:q.source+' other'}),null);assert.equal(readAcceptedPageAssociation({...scope,edition:'0'.repeat(64),source:q.source}),null);
 });
+
+test('actual corrected Stepper p6 member stays scoped to its proved cross-page source group, never a global fragment',async()=>{
+ const {readPositiveApprovedSense}=await import('../src/reviewed-accepted-page-associations.mjs'),q=proofs.proofs.find(x=>x.scopeOnly===true),parent=proofs.proofs.find(x=>x.evidenceSHA===q.parentGroupEvidenceSHA);
+ assert.equal(proofs.proofs.filter(x=>x.scopeOnly===true).length,1);
+ assert.equal(q.page,6);assert.equal(q.qualifiedCaptureSHA,'e3bd1485751914b000d3d35c89939350c5797d6bb80529f6a7c4a204cbf867a2');assert.equal(q.qualifiedReviewSHA,'42e21ea00586689222bbb40596d884a63431468881bf0094de8063a8376e5251');
+ assert.equal(parent.kind,'body-group');assert.equal(parent.edition,q.edition);assert.deepEqual(parent.members.find(x=>x.page===6&&x.ordinal===0),q.members[0]);
+ const source='alignment marks. Be certain to design your alignment strategy well in advance of making any reticles to avoid having to duplicate your efforts.',target='對準標記。務必在製作任何光罩之前先規劃對準策略，以免重複作業。';
+ assert.equal(H(source),q.sourceSHA);assert.equal(H(target),q.targetSHA);
+ assert.equal(readAcceptedPageAssociation({edition:q.edition,page:q.page,kind:q.kind,source})?.translation,target);
+ const hit=readPositiveApprovedSense(source,{edition:q.edition,page:q.page,kind:q.kind});assert.equal(hit.translation,target);assert.equal(hit.scope,'exact-source-origin');assert.equal(hit.paintAuthority,false);assert.equal(hit.saveAuthority,false);assert.equal(hit.automaticStore,false);
+ assert.equal(readPositiveApprovedSense(source)?.status,'approved-scope-required');assert.equal(readPositiveApprovedSense(source,{edition:q.edition,page:5,kind:q.kind})?.status,'approved-scope-required');
+ assert.equal(readAcceptedPageAssociation({edition:q.edition,page:q.page,kind:q.kind,source:source+' other'}),null);
+});

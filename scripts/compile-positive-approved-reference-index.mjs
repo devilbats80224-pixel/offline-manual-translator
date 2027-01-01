@@ -15,7 +15,7 @@ const census=await read('all-approved-semantic-default-audit-receipt.json'),inde
 if(independent.eligibleRelationshipsCovered!==census.trainEligibleCurrentPairs||independent.reservedHeldoutOverlap!==0||independent.newPublicCandidatesIncluded!==0)throw Error('Exact current source independent audit required');
 const baseline=await readLines('all-current-association-audit.jsonl'),canon=await readLines('raw-model-canonical-known-probe-plan.jsonl'),clusters=await read('all-approved-ambiguity-clusters.json');
 if(baseline.length!==census.currentAssociationPairs||baseline.filter(x=>x.status==='verified-train-eligible').length!==independent.eligibleRelationshipsCovered||canon.length!==independent.canonicalInputs)throw Error('Original exact audit count mismatch');
-const current=[],newKeys=new Set(),retiredCanonicalKeys=new Set(),pairKey=x=>x.sourceSHA+':'+x.targetSHA,originKey=o=>[o.edition,o.page,o.kind,o.evidenceSHA].join(':'),oldByPair=new Map(baseline.map(x=>[pairKey(x),x])),currentByPair=new Map(pack.pairs.map(x=>[pairKey(x),x]));
+const current=[],newKeys=new Set(),retiredCanonicalKeys=new Set(),scopeOnlyKeys=new Set(),pairKey=x=>x.sourceSHA+':'+x.targetSHA,originKey=o=>[o.edition,o.page,o.kind,o.evidenceSHA].join(':'),oldByPair=new Map(baseline.map(x=>[pairKey(x),x])),currentByPair=new Map(pack.pairs.map(x=>[pairKey(x),x]));
 if(oldByPair.size!==baseline.length||currentByPair.size!==pack.pairs.length)throw Error('Duplicate audited relationship');
 const finalSHA=H(packBytes);
 if(census.associationSHA!==finalSHA){
@@ -25,9 +25,11 @@ if(census.associationSHA!==finalSHA){
  if(archive.summary.associationSHA!==census.associationSHA||archive.summary.docs!==51||archive.summary.pages!==384||proofPack.schema!=='current-source-context-association-proof-pack-v1'||custody.some(v=>v.sourceOnly!==true||v.semanticApproved!==false))throw Error('Current delta source custody mismatch');
  const roleKey=(edition,page,kind,ordinal)=>[edition,page,kind,ordinal].join(':'),sourceRows=new Map(archive.rows.map(r=>[roleKey(r.edition,r.page,r.kind,r.ordinal),r])),correctedRows=new Map(corrections.flatMap(c=>c.rows.map(r=>[roleKey(c.edition,c.page,'body',r.ordinal),{...r,afterSHA:c.afterSHA}]))),retired=new Map(custody.flatMap(x=>x.retiredPairs).map(x=>[pairKey(x),x])),proofsByOrigin=new Map(),proofByPair=new Map();
  for(const q of proofPack.proofs){const {evidenceSHA,...w}=q;if(H(JSON.stringify(w))!==evidenceSHA)throw Error('Current delta proof digest');const p=currentByPair.get(pairKey(q));if(!p||!p.origins.some(o=>o.edition===q.edition&&o.page===q.page&&o.kind===q.kind&&o.evidenceSHA===evidenceSHA))throw Error('Unbound current delta proof');const sources=[],targets=[];
+  if(q.scopeOnly===true){const parent=proofPack.proofs.find(x=>x.evidenceSHA===q.parentGroupEvidenceSHA);if(q.kind!=='body'||q.members?.length!==1||!parent||parent.scopeOnly===true||parent.kind!=='body-group'||parent.edition!==q.edition||!parent.members.some(m=>m.page!==parent.page)||!parent.members.some(m=>JSON.stringify(m)===JSON.stringify(q.members[0]))||q.members[0].page!==q.page||!/^([a-f0-9]{64})$/u.test(q.qualifiedCaptureSHA??'')||!/^([a-f0-9]{64})$/u.test(q.qualifiedReviewSHA??''))throw Error('Scoped complete source group member not bound');}
+
   for(const m of q.members){const key=roleKey(q.edition,m.page,m.kind,m.ordinal),r=sourceRows.get(key);if(!r||H(r.source)!==m.sourceSHA)throw Error('Current source member mismatch');sources.push(r.source);if(H(r.target)===m.targetSHA)targets.push(r.target);else{const corrected=correctedRows.get(key);if(!corrected||corrected.source!==r.source||corrected.oldTarget!==r.target||H(corrected.target)!==m.targetSHA||corrected.afterSHA!==m.frame.afterSHA)throw Error('Current corrected target member mismatch');targets.push(corrected.target);}}
   const source=sources.join(' '),readTarget=targets.join('');if(H(source)!==q.sourceSHA||H(readTarget)!==q.currentReadingTargetSHA||H(p.translation)!==q.targetSHA||p.translation.replace(/\s+/gu,'')!==readTarget.replace(/\s+/gu,''))throw Error('Complete current delta source/target mismatch');
-  const origin={edition:q.edition,page:q.page,kind:q.kind,evidenceSHA};proofsByOrigin.set(pairKey(q)+':'+originKey(origin),q);proofByPair.set(pairKey(q),source);
+  const origin={edition:q.edition,page:q.page,kind:q.kind,evidenceSHA};proofsByOrigin.set(pairKey(q)+':'+originKey(origin),q);proofByPair.set(pairKey(q),source);if(q.scopeOnly===true)scopeOnlyKeys.add(N(source));
  }
  // A current qualified adjacent graphic may be a complete source where
  // the old archived OCR held only a fragment. This separately authenticated
@@ -68,8 +70,8 @@ for(const x of current){
  if(x.status!=='verified-train-eligible')continue;eligible.add(index);const k=N(x.source),rows=by.get(k)??[];rows.push(x);by.set(k,rows);
 }
 const retainedEligible=baseline.filter(x=>x.status==='verified-train-eligible'&&currentByPair.has(pairKey(x))).length;if(eligible.size!==retainedEligible+newKeys.size)throw Error('Final eligible count mismatch');
-const refs={},scope=new Set(clusters.map(c=>H(c.sourceKey))),originalCanon=new Map(canon.map(x=>[N(x.input),x]));
-for(const x of canon){const k=N(x.input),match=by.get(k)?.find(p=>T(p.target)===T(x.expected));if(match)refs[H(k)]=ordinal.get(match.sourceSHA+':'+match.targetSHA);}
+const refs={},scope=new Set([...clusters.map(c=>H(c.sourceKey)),...Array.from(scopeOnlyKeys,H)]),originalCanon=new Map(canon.map(x=>[N(x.input),x]));
+for(const x of canon){const k=N(x.input),match=by.get(k)?.find(p=>T(p.target)===T(x.expected));if(match&&!scope.has(H(k)))refs[H(k)]=ordinal.get(match.sourceSHA+':'+match.targetSHA);}
 for(const k of new Set(current.filter(x=>newKeys.has(pairKey(x))).map(x=>N(x.source)))){
  const key=H(k);if(scope.has(key))continue;const rows=by.get(k)??[],targets=new Set(rows.map(x=>T(x.target)));
  if(targets.size!==1){delete refs[key];scope.add(key);continue;}
