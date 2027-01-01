@@ -1,0 +1,37 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import packs from '../src/public-draft-result-pack.json' with {type:'json'};
+import {readEarlyBundledDraft,readBundledNativeSkeleton} from '../src/reviewed-results-pack.mjs';
+import {eligibleFullSopVisualArchive,currentFullSopVisualArchiveFrame} from '../src/sop-current-visual-archive-route.mjs';
+import {captureDocumentRenderGeneration} from '../src/current-render-generation.mjs';
+import {captureBundledVisualDraftFrameForSave,reservePdfPreviewForSave} from '../src/pdf-preview-scope.mjs';
+import {composeCurrentVisualDraftPdf} from '../src/visual-draft-pdf.mjs';
+import {readCurrentFo10Archive,verifyFo10SavedCover} from './current-foam10-archive-proof.mjs';
+
+test('authenticated full-SOP exact Fo10 source has separate visual-only Save; edited/owner/native intents are not admitted',async()=>{
+ const p=packs.find(x=>x.id==='foamtec-10'),args={sha:p.rawSHA,bytes:p.rawBytes,recipe:p.recipe};
+ const prior=readEarlyBundledDraft(args),{sections}=await readBundledNativeSkeleton(prior.lazySource,args);
+ const doc={fileDigest:p.rawSHA,sections,renderComparison(){throw Error('actual archive should not render');}},job={doc,file:{size:p.rawBytes},sections:prior.body,imageSections:prior.images,bundledDraftPrior:prior,bundledDraftRevision:prior.revision,reviewedPackCheck:'draft',repairs:[],glossary:'terms'};
+ const request={job,prior,authenticated:true,defaults:true},eligible=(more={})=>eligibleFullSopVisualArchive({...request,...more});
+ assert.equal(eligible(),true);assert.equal(eligible({authenticated:false}),false);assert.equal(eligible({defaults:false}),false);assert.equal(eligible({ownerSession:true}),false);
+ for(const variant of [{...job,repairs:[{}]},{...job,sessionContextualEntries:[{}]},{...job,bundledDraftRevision:'wrong'},{...job,sections:job.sections.slice(1)},{...job,sections:job.sections.map((r,i)=>i? r:{...r,nativeStepReadings:[{}]})},{...job,imageSections:job.imageSections.map((r,i)=>i?r:{...r,publicImageSourceReadings:[{}]})}])assert.equal(eligible({job:variant}),false);
+ assert.equal(eligible({prior:structuredClone(prior)}),false);
+ const generation=captureDocumentRenderGeneration(job,()=>['terms']);assert.ok(generation);
+ let live=true;const current=()=>live&&generation.current()&&eligible();
+ const reservation=reservePdfPreviewForSave(job,{current},current);assert.ok(reservation);assert.equal(await reservation.ready(),true);
+ try{
+  const frames=await Promise.all(sections.map(s=>captureBundledVisualDraftFrameForSave({job,page:s.p,reservation,figureRevision:()=>['terms'],workCurrent:current,protectedSourcePages:[]})));
+  assert.equal(frames.length,7);assert.ok(frames.every((f,i)=>currentFullSopVisualArchiveFrame(f,{job,page:i+1})));assert.equal(currentFullSopVisualArchiveFrame({...frames[0]},{job,page:1}),false,'caller clone is not a private save snapshot');
+  const draft=await composeCurrentVisualDraftPdf({frames,sourceSHA:p.rawSHA,current});assert.equal(draft.visualDraft,true);assert.equal(draft.saveVerified,false);assert.equal(draft.pageCount,7);
+  assert.deepEqual(await verifyFo10SavedCover(await readCurrentFo10Archive({sha:p.rawSHA,bytes:p.rawBytes,pages:p.pages,sop:true}),draft.bytes),{rows:31,protectedRows:6});
+  live=false;assert.equal(currentFullSopVisualArchiveFrame(frames[0],{job,page:1}),false);
+ }finally{reservation.release();}
+ const app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8');
+ const preview=app.slice(app.indexOf('async function renderComparisonPage('),app.indexOf('function save(blob,name)'));
+ assert.match(preview,/const archiveRoute=!fullSopOffline\|\|authenticatedSopVisualArchiveEligible\(j,p\)/u);
+ const save=app.slice(app.indexOf('async function exportResult('),app.indexOf('// not a native placement'));
+ assert.ok(save.indexOf('if(fullSopOffline&&authenticatedSopVisualArchiveEligible(j))')>0&&save.indexOf('if(fullSopOffline&&authenticatedSopVisualArchiveEligible(j))')<save.indexOf('const visualCandidate='));
+ assert.match(save,/frames\.every\(\(f,i\)=>currentFullSopVisualArchiveFrame\(f,\{job:j,page:i\+1\}\)\)/u);
+ assert.match(save,/doc\.export\(notes,j\.repairs,null,null,\{signal:[\s\S]+?nativeExplicitSave:true/u);
+});

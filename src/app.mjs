@@ -13,6 +13,7 @@ import {createAdaptivePageWorkController,nativePageWorkCost} from './bounded-pag
 import {ordinaryCommittedPageReady,runSharedOrdinaryVisualCompletion,inspectOrdinaryVisualPage,ordinaryVisualPartialEvidence,ordinaryVisualStageEvidence,appendOrdinaryVisualStageEvidence,ordinaryRequiredBodyRepairPlan,applyOrdinaryRequiredBodyRepairs,currentRequiredReadingEquivalent,createOrdinaryVisualBoundaryCheck} from './ordinary-visual-completion.mjs';
 import {resolveOrdinaryArchiveMountRoute,canMountCompletedArchiveBeforeNativeHydration} from './ordinary-archive-mount-route.mjs';
 import {createCurrentOrdinaryArchiveReader,commitCurrentOrdinaryArchiveFrame} from './ordinary-current-archive-reader.mjs';
+import {eligibleFullSopVisualArchive,currentFullSopVisualArchiveFrame} from './sop-current-visual-archive-route.mjs';
 import {ordinaryVisualTerminalSummary,ordinaryEarlyMaterializationHold,earlyArchiveSourceHoldReason,restoreEarlyArchiveOnCurrentParser,createCanonicalPublisherCapture} from './ordinary-terminal-page-capture.mjs';
 import {planOrdinaryReviewedGroupSource,pendingOrdinaryReconstructedPrimaryPages,ordinaryReconstructedPrimaryPagesCurrent,selectedOrdinaryReconstructedPending,firstOrdinarySelectedSourcePage,ordinarySelectedPrimaryHeld} from './ordinary-reviewed-group-source-plan.mjs';
 import {captureOrdinaryDraftNativeOwner,captureOrdinarySingleLineDraftNativeOwner,readOrdinaryDraftNativeOwner,bindOrdinaryAdaptiveCoverOperation} from './ordinary-native-draft-owner.mjs';
@@ -857,9 +858,16 @@ function ensureOrdinaryVisualQueue(j){
  }
  return q;
 }
+// Keep authenticated full-SOP visual reuse separate from native Save. The
+// exact live reading/default scope must still match the private archive.
+function authenticatedSopVisualArchiveEligible(j,page){
+ return fullSopReceiver&&fullSopOffline&&!syntheticPublic&&!__LITE__&&!cancelled&&eligibleFullSopVisualArchive({job:j,prior:j?.bundledDraftPrior,page,
+  authenticated:authenticatedFullSopDraftJobs.has(j)&&jobs.length===1&&jobs[0]===j,ownerSession:contextualSopReceiver,
+  defaults:$('profile').value==='auto'&&$('terms').value===defaultTerms('auto')&&!$('page-step').checked&&!corrections.length&&!exactPrivateSlotsFor(j)&&j.glossary===activeGlossary(j)&&!j.doc?.scannedPages?.length});
+}
 const currentOrdinaryArchiveReader=createCurrentOrdinaryArchiveReader({
  eligible:(j,page)=>{
-  if(!jobs.includes(j)||fullSopOffline||syntheticPublic||__LITE__||cancelled||j.glossary!==activeGlossary(j))return false;
+  if(!jobs.includes(j)||fullSopOffline&&!authenticatedSopVisualArchiveEligible(j,page)||syntheticPublic||__LITE__||cancelled||j.glossary!==activeGlossary(j))return false;
   const body=j.sections[page-1],image=j.imageSections[page-1],terms=termsFor(j),scope=memoryScopeFor(j),exactScope=fileCorrectionScope(scopeFor(j),j.doc.fileDigest),memory=activePrivateEntriesFor(j);
   if(!body||!image)return false;
   const keys=[...(terms.userKeys??[])],sources=[...body.lines,...image.lines];
@@ -878,6 +886,7 @@ const currentOrdinaryArchiveReader=createCurrentOrdinaryArchiveReader({
 function publishCurrentOrdinaryArchive(j,q,page,frame,elapsedMs=0){
  if(ordinaryVisualCompletionStates.get(j)!==q)return false;
  return commitCurrentOrdinaryArchiveFrame({reader:currentOrdinaryArchiveReader,queue:q,frame,page,body:j.sections[page-1],image:j.imageSections[page-1],elapsedMs,publish:proof=>{
+  if(fullSopOffline){publishOrdinaryVisualCompletion(j,q);return;}
   j.publicTechnicalImagePending?.delete(page);q.persistence.set(page,'installed-archive');q.firstMs??=Math.round(performance.now()-q.started);scheduleCanonicalPageCapture(j,q,page,frame,j.sections[page-1],j.sections[page-1],j.imageSections[page-1],proof,true);publishOrdinaryVisualCompletion(j,q);
  }});
 }
@@ -3383,6 +3392,22 @@ async function exportResult(j,generation,writeCurrent=()=>generation?.current(),
       requireCurrentRenderGeneration(generation);
     }
     if(!current()||!reservation.current())throw new StaleRenderGenerationError();
+    // Full-SOP generic PDF download can use a complete independently verified
+    // visual-only archive, not native Save. Unknown, edited, owner-session or
+    // native-only pages must continue the existing strict source path.
+    if(fullSopOffline&&authenticatedSopVisualArchiveEligible(j)){
+      const live=()=>current()&&reservation.current()&&authenticatedSopVisualArchiveEligible(j);
+      const frames=await Promise.all(doc.sections.map(s=>captureBundledVisualDraftFrameForSave({job:j,page:s.p,reservation,figureRevision:()=>coverageRevision(j),workCurrent:live,protectedSourcePages:[]})));
+      if(live()&&frames.every((f,i)=>currentFullSopVisualArchiveFrame(f,{job:j,page:i+1}))){
+        const {composeCurrentVisualDraftPdf}=await import('./visual-draft-pdf.mjs');
+        const draft=await composeCurrentVisualDraftPdf({frames,sourceSHA:doc.fileDigest,current:live});
+        if(draft?.visualDraft===true&&draft.saveVerified===false&&live()&&frames.every(f=>f.current())){
+          observe('visual-draft-current');
+          return {blob:new Blob([draft.bytes],{type:'application/pdf'}),...mixedVisualDraftReport({layout:[],overflow:[]},frames),visualDraft:true,saveVerified:false,selectableRows:draft.selectableRows};
+        }
+      }
+      if(!current()||!reservation.current())throw new StaleRenderGenerationError();
+    }
     // Known bundled ordinary readings and a newly uploaded ordinary PDF
     // with an actually mounted current OCR-draft glyph both share the same
     // original-position draft export. Neither supplies native Save authority.
@@ -3667,10 +3692,12 @@ async function renderComparisonPage({preserveVisible=false,retryGeneration=false
   // A privately issued current complete ordinary archive is already tied
   // to this exact source. Hydrating an unselected native section replaces
   // its identity and needlessly revokes the completed frame before mount.
-  // Native Save/SOP, reserved operations and stale frames retain the
-  // existing source/strict path below.
+  // Native intent, unproved SOP, reserved operations and stale frames retain
+  // the existing source/strict path below. Authenticated full SOP may read
+  // the same complete private, explicitly non-native visual archive.
+  const archiveRoute=!fullSopOffline||authenticatedSopVisualArchiveEligible(j,p);
   let archivedQueue=ordinaryVisualCompletionStates.get(j);
-  if(!reserved&&!fullSopOffline&&!__LITE__&&!syntheticPublic&&(!canMountCompletedArchiveBeforeNativeHydration({queue:archivedQueue,page:p,body:j.sections[p-1],image:j.imageSections[p-1],current:uiCurrent}))&&(j.bundledDraftPrior??j.lazyDraftPrior)?.completedFramePages?.includes(p)){
+  if(!reserved&&archiveRoute&&!__LITE__&&!syntheticPublic&&(!canMountCompletedArchiveBeforeNativeHydration({queue:archivedQueue,page:p,body:j.sections[p-1],image:j.imageSections[p-1],current:uiCurrent}))&&(j.bundledDraftPrior??j.lazyDraftPrior)?.completedFramePages?.includes(p)){
    archivedQueue=ensureOrdinaryVisualQueue(j);archivedQueue.generation??=captureOrdinaryVisualQueueGeneration(j,coverageRevision);
    if(archivedQueue.generation?.current()){
     if(stage.dataset.page!==String(p)){stage.dataset.ready='false';$('pdf-compare-note').textContent='正在讀取已完成的第 '+p+' 頁…';}
@@ -3679,7 +3706,7 @@ async function renderComparisonPage({preserveVisible=false,retryGeneration=false
     if(f)publishCurrentOrdinaryArchive(j,archivedQueue,p,f,performance.now()-archiveStart);
    }
   }
-  if(!reserved&&!pdfPreviewSaveReserved()&&!fullSopOffline&&!__LITE__&&!syntheticPublic&&canMountCompletedArchiveBeforeNativeHydration({queue:archivedQueue,page:p,body:j.sections[p-1],image:j.imageSections[p-1],current:uiCurrent})){
+  if(!reserved&&!pdfPreviewSaveReserved()&&archiveRoute&&!__LITE__&&!syntheticPublic&&canMountCompletedArchiveBeforeNativeHydration({queue:archivedQueue,page:p,body:j.sections[p-1],image:j.imageSections[p-1],current:uiCurrent})){
    clearCanonicalRegion();delete stage.dataset.currentNativePageCompletion;currentNativeCompletionNotes.delete(j);
    stage.dataset.ready='false';delete stage.dataset.updating;delete stage.dataset.page;delete stage.dataset.nativeBodyOnly;setRegionMode(false);
    if(await mountOrdinaryVisualCompletionFrame(j,p,stage,uiCurrent,{explicitSelection})){scheduleOrdinaryVisualCompletion(j);return;}
