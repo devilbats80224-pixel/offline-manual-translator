@@ -281,7 +281,11 @@ test('actual app shared grouped reader schedules complete source once, never pub
  const run=new Function('bindings', 'const {paragraphByUnit,paragraphPromises,coverageRevision,j,signal,coverageDoc,index,s,automaticRevision,terms,batchTerms,batchSession,batchSessionState,paragraphMemory,paragraphMemoryStamp,captureAutomaticMemberMemory,serializeAutomaticMemory,pageSourceContextCurrent,alternatePageContext,paragraphBlocked,currentAutomaticHit,nativeParagraphMemberEstablished,splitLong,completeParagraphParts,translateNativeContinuedParagraph,maintenance,renderText,translateDraft,requestMeta,renderContext,acceptsApprovedEtchText,acceptsApprovedBrandText,memoryOption,logicalGroupSourceBlocked,lookupVerifiedContextualGroupMemory}=bindings;let automaticMemory=bindings.automaticMemory;const historicalDraftPage=null;'+app.slice(start,end)+'return {draft:paragraphDraft,replaceMemory:value=>{automaticMemory=value;}};');
  let calls=0,automaticHits=0,blocked=false;const memory=[];
  const bindings={paragraphByUnit:new Map(members.map(u=>[u,{group,members}])),paragraphPromises:new Map(),coverageRevision:()=>revision,j:{doc:d},signal:{aborted:false},coverageDoc:d,index:0,s:p,automaticRevision:revision.slice(),terms,batchTerms:'[]',batchSession:undefined,batchSessionState:'null',automaticMemory:memory,paragraphMemory:memory,paragraphMemoryStamp:serializeAutomaticMemory(memory),serializeAutomaticMemory,captureAutomaticMemberMemory,pageSourceContextCurrent,alternatePageContext:token,paragraphBlocked:()=>blocked,nativeParagraphMemberEstablished,splitLong,completeParagraphParts,currentAutomaticHit:async()=>{automaticHits++;return blocked?{text:'已核對'}:null;},translateNativeContinuedParagraph,maintenance:false,renderText:async(part,_terms,call)=>{calls++;assert.equal(part,group.source);await call(part,'primary');return {text:target};},translateDraft:async()=>null,requestMeta:()=>({}),renderContext:{},acceptsApprovedEtchText:()=>true,acceptsApprovedBrandText:()=>true,memoryOption:{checkbox:{checked:false}}};
- const {draft,replaceMemory}=run(bindings),values=await Promise.all(members.map(u=>draft(u,0)));
+ let parallelReader;
+ const priorHit=bindings.currentAutomaticHit;
+ bindings.currentAutomaticHit=async u=>{if(automaticHits===0)parallelReader.replaceMemory([{key:'b'.repeat(64),translation:'無關內容'}]);return priorHit(u);};
+ parallelReader=run(bindings);
+ const {draft,replaceMemory}=parallelReader,values=await Promise.all(members.map(u=>draft(u,0)));
  assert.equal(calls,1);assert.equal(automaticHits,2);assert.equal(values[0].nativeParagraph,values[1].nativeParagraph);
  assert.ok(values.every(x=>x.a.text===x.u.text&&x.a.untranslated&&x.a.sourceOnlyCandidate&&x.nativeParagraph.paintAuthority===false));
  assert.ok(p.units.every(u=>u.tr===null));
@@ -318,7 +322,7 @@ test('actual app shared grouped reader schedules complete source once, never pub
  actualPhysical.nativeParagraphReadings.set(body,Object.freeze([reading]));actualPhysical.registerNativeParagraphPhysicalReadings(bindings.j,body);
  const [physical]=actualPhysical.nativeParagraphPhysicalReadingsFor(bindings.j,body);assert.equal(nativeParagraphPhysicalReadingCurrent(physical),true);assert.equal(physical.paintAuthority,false);
  body.result[0]='foreign';assert.equal(nativeParagraphPhysicalReadingCurrent(physical),false);body.result[0]=body.lines[0];assert.equal(nativeParagraphPhysicalReadingCurrent(physical),false);
- assert.match(app,/j.sections.push\(entry\);\s*registerNativeParagraphPhysicalReadings\(j,entry\);[\s\S]{0,450}scheduleOrdinaryVisualCompletion\(j\);readyFigures\?\.notify\(j\);\s*if\(associationToken&&drafts.some\(d=>d.localObservedFresh===true\)\)await collectLocalObservedBodyDrafts\(j,associationDoc,s,entry,drafts,associationToken\);/u);
+ assert.match(app,/j.sections.push\(entry\);\s*registerNativeParagraphPhysicalReadings\(j,entry\);[\s\S]{0,450}publishCurrentNativePageCompletion\(j,s.p\);\s*scheduleOrdinaryVisualCompletion\(j\);readyFigures\?\.notify\(j\);\s*if\(associationToken&&drafts.some\(d=>d.localObservedFresh===true\)\)await collectLocalObservedBodyDrafts\(j,associationDoc,s,entry,drafts,associationToken\);/u);
  assert.ok(view.nativeParagraphSection(bindings.j,body)?.current());
  view.nativeParagraphAttempts.set(body,Object.freeze([{group,reading,current:values[0].paragraphReadCurrent}]));
  assert.deepEqual(view.nativeParagraphObservation(bindings.j,body),[{members:[{page:1,ordinal:1},{page:1,ordinal:2}],status:'whole-reading-screened',source:group.source,target}]);
@@ -328,7 +332,7 @@ test('actual app shared grouped reader schedules complete source once, never pub
  body.result[0]='foreign';assert.deepEqual(view.nativeParagraphObservation(bindings.j,body),[{members:[{page:1,ordinal:1},{page:1,ordinal:2}],status:'whole-reading-unbound',source:null,target:null}]);body.result[0]=body.lines[0];assert.equal(view.nativeParagraphObservation(bindings.j,body)[0].status,'whole-reading-unbound');
  view.nativeParagraphAttempts.set(body,Object.freeze([{group,reading,current:values[0].paragraphReadCurrent}]));
  const after=[{key:'b'.repeat(64),translation:'無關內容'}];replaceMemory(after);
- assert.equal(values[0].paragraphCurrent(),false);
+ assert.equal(values[0].paragraphCurrent(),true);
  assert.equal(view.nativeParagraphSection(bindings.j,body)?.section.result[0],target);
  // Execute the actual reading-export handler and actual native supplemental
  // selector together. The projection callback is controlled here so this

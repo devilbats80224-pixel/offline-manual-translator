@@ -242,3 +242,19 @@ test('actual owner worker verifies and journals complete source before unresolve
   assert.equal(readVerifiedContextualLearning(earlyToken),null);u.text=source;assert.equal(readVerifiedContextualLearning(earlyToken),null);
  }finally{release();await result;}
 });
+
+test('current paragraph revision tracks exact contextual member and whole candidate keys without revoking unrelated learned rows',async()=>{
+ const x=fixture(),{contextualParagraphRevisionKeys}=await import('../src/verified-contextual-memory.mjs'),{captureAutomaticMemberMemory}=await import('../src/automatic-translation-memory.mjs');
+ assert.equal(await sealTranslationAssociationPage(x),true);
+ const token=await prepareVerifiedContextualLearning(x.input,{entry:x.entry,target});assert.ok(token);
+ const learned=learnVerifiedContextualTranslations([],[token]);assert.equal(learned.length,1);
+ const contextualParagraph={doc:x.doc,page:1,ordinals:[x.index],source,profile:x.input.profile,terms:x.input.terms,context:x.input.context};
+ const keys=await contextualParagraphRevisionKeys(contextualParagraph);assert.ok(keys.includes(learned[0].key));
+ const current=await captureAutomaticMemberMemory([],x.input.context.automaticMemoryScope,[source],{contextualParagraph});
+ assert.equal(current([{key:'b'.repeat(64),translation:'無關內容'}]),true);
+ assert.equal(current(learned),false);
+ const same=await captureAutomaticMemberMemory(learned,x.input.context.automaticMemoryScope,[source],{contextualParagraph});
+ assert.equal(same([...learned,{key:'b'.repeat(64),translation:'無關內容'}]),true);
+ assert.equal(same([{key:learned[0].key,blocked:true}]),false);
+ assert.equal(same([{key:learned[0].key,translation:'不同譯文'}]),false);
+});

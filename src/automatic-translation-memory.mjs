@@ -169,14 +169,18 @@ export async function captureCurrentAutomaticRelationKey(doc,scope,source,target
 }
 // Capture just the durable keys relevant to this exact source scope. The
 // caller separately checks native source and terms/correction revision.
-export async function captureAutomaticMemberMemory(memory,scope,sources){
+export async function captureAutomaticMemberMemory(memory,scope,sources,{contextualParagraph=null}={}){
  if(!Array.isArray(memory)||!Array.isArray(sources)||!sources.length)return null;
  const keys=new Set();
  for(const source of sources){
   if(!admissible(scope,source))continue;
   const key=await keyFor(scope,source);if(key===null)return null;keys.add(key);
  }
- const projection=rows=>JSON.stringify(rows.filter(r=>keys.has(r.key)));
+ if(contextualParagraph){
+  const {contextualParagraphRevisionKeys}=await import('./verified-contextual-memory.mjs');
+  for(const key of await contextualParagraphRevisionKeys(contextualParagraph))keys.add(key);
+ }
+ const projection=rows=>JSON.stringify(rows.filter(r=>keys.has(r.key)).map(r=>({key:r.key,...(r.blocked===true?{blocked:true}:{translation:r.translation})})).sort((a,b)=>a.key.localeCompare(b.key)));
  const before=projection(memory);
  return rows=>{try{return Array.isArray(rows)&&projection(rows)===before;}catch{return false;}};
 }

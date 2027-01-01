@@ -6223,11 +6223,11 @@ async function translateJobs(selection=jobs,{focusPage=0,bodyFigurePrefetch=null
          for(const i of group.indices)recoveredHistoricalOwners.set(s.units[i],group);
         }
 
-        async function currentAutomaticHit(u,canonical=null){
+        async function currentAutomaticHit(u,canonical=null,relevantMemoryCurrent=null){
           if(!memoryOption.checkbox.checked||!automaticMemory.length||
              findScopedCorrection(correctionSnapshot,scope,u.text)!==null||findScopedCorrection(correctionSnapshot,exactScope,u.text)!==null)return null;
           if(!syntheticPublic&&coverageDoc.renderComparison&&alternatePageContext&&!batchOverridden(u)){
-           const stored=automaticMemory,ledger=serializeAutomaticMemory(stored),current=()=>batchCurrent()&&selectionCurrent()&&memoryOption.checkbox.checked&&automaticMemory===stored&&serializeAutomaticMemory(stored)===ledger;
+           const stored=automaticMemory,ledger=serializeAutomaticMemory(stored),current=()=>batchCurrent()&&selectionCurrent()&&memoryOption.checkbox.checked&&(relevantMemoryCurrent?relevantMemoryCurrent():automaticMemory===stored&&serializeAutomaticMemory(stored)===ledger);
            const exact=await lookupVerifiedContextualMemory(stored,{doc:coverageDoc,page:s.p,unit:u,profile:j.profile,terms,context:renderContext,sourceProof:alternatePageContext,readRevision:()=>coverageRevision(j),current,blocked:()=>batchOverridden(u)},canonical);
            if(exact)return exact;
           }
@@ -6252,7 +6252,7 @@ async function translateJobs(selection=jobs,{focusPage=0,bodyFigurePrefetch=null
               JSON.stringify([...terms])===termBytes&&
               findScopedCorrection(correctionSnapshot,scope,source)===null&&findScopedCorrection(correctionSnapshot,exactScope,source)===null;
           };
-          const current=()=>authorityCurrent()&&memoryOption.checkbox.checked&&automaticMemory===stored&&serializeAutomaticMemory(stored)===ledger;
+          const current=()=>authorityCurrent()&&memoryOption.checkbox.checked&&(relevantMemoryCurrent?relevantMemoryCurrent():automaticMemory===stored&&serializeAutomaticMemory(stored)===ledger);
           const candidate=await getAutomaticTranslation(stored,namedScope,source,(original,translation)=>
             (canonical===null||translation===canonical)&&verifyAutomaticRelation(original,translation,terms,renderContext),currentSource);
           if(!authorityCurrent())throw Error('查證資料在翻譯中更新，請繼續以套用最新詞庫');
@@ -6341,7 +6341,6 @@ async function translateJobs(selection=jobs,{focusPage=0,bodyFigurePrefetch=null
          }
          return current();
         });
-        const paragraphMemory=paragraphGroups.length?automaticMemory:null,paragraphMemoryStamp=paragraphMemory?serializeAutomaticMemory(paragraphMemory):null;
         for(const g of paragraphGroups){
          const members=g.members.map(m=>s.units[m.ordinal]),caption=prepareClosedPublisherCaptionGroup({doc:coverageDoc,group:g,context:renderContext,current:()=>batchContextCurrent()&&selectionCurrent()})??await prepareReviewedClosedFragmentGroup({doc:coverageDoc,group:g,context:renderContext,terms,current:()=>batchContextCurrent()&&selectionCurrent()});
          if(g.members.some(m=>m.page!==s.p)||members.some(u=>!u||paragraphBlocked(u,caption))||sourceConflictFor(g.source,catalog,terms))continue;
@@ -6377,8 +6376,15 @@ async function translateJobs(selection=jobs,{focusPage=0,bodyFigurePrefetch=null
          if(!pending){
           const paragraphProfile=j.profile,paragraphScope=j.automaticScope;
           const paragraphSourceCurrent=()=>{try{const now=coverageRevision(j);return j.doc===coverageDoc&&coverageDoc.sections[index]===s&&j.profile===paragraphProfile&&j.automaticScope===paragraphScope&&(!shortCurrent||shortCurrent())&&Array.isArray(now)&&now.length===automaticRevision.length&&now.every((v,k)=>v===automaticRevision[k])&&JSON.stringify([...terms])===batchTerms&&j.sessionContextualEntries===batchSession&&JSON.stringify(j.sessionContextualEntries??null)===batchSessionState&&pageSourceContextCurrent(alternatePageContext,coverageDoc,s.p,now)&&members.every(unit=>!paragraphBlocked(unit,caption))&&(!caption||caption.current());}catch{return false;}};
-          const paragraphCurrent=()=>!signal.aborted&&paragraphSourceCurrent()&&automaticMemory===paragraphMemory&&serializeAutomaticMemory(automaticMemory)===paragraphMemoryStamp;
+          const paragraphMemory=automaticMemory;
           pending=(async()=>{
+           if(members.some(unit=>paragraphBlocked(unit,caption)))return undefined;
+           const contextualParagraph={doc:coverageDoc,page:s.p,ordinals:group.members.map(m=>m.ordinal),source:group.source,profile:paragraphProfile,terms,context:renderContext};
+           const relevantMemory=await captureAutomaticMemberMemory(paragraphMemory,paragraphScope,[...members.map(unit=>unit.text),group.source],{contextualParagraph});
+           let memoryCurrent=true;
+           const paragraphReadCurrent=()=>memoryCurrent=memoryCurrent&&paragraphSourceCurrent()&&!!relevantMemory&&relevantMemory(automaticMemory);
+           const paragraphCurrent=()=>!signal.aborted&&paragraphReadCurrent();
+           if(!paragraphCurrent())throw Error('原始段落來源或用語已變更，請重新翻譯。');
            // Use the actual ordinary core renderer with a closed inference
            // boundary for every original member, including its exact
            // sentence chunks. No alternate, provider or learning occurs here.
@@ -6390,13 +6396,10 @@ async function translateJobs(selection=jobs,{focusPage=0,bodyFigurePrefetch=null
              for(const part of parts)if(!await nativeParagraphMemberEstablished(part,terms,renderContext)){allEstablished=false;break;}
              if(allEstablished)return undefined;
             }
-            if(await currentAutomaticHit(unit))return undefined;
+            if(await currentAutomaticHit(unit,null,paragraphCurrent))return undefined;
             if(!paragraphCurrent())throw Error('原始段落來源或用語已變更，請重新翻譯。');
            }
            if(!paragraphCurrent())throw Error('原始段落來源或用語已變更，請重新翻譯。');
-           const relevantMemory=await captureAutomaticMemberMemory(paragraphMemory,j.automaticScope,members.map(unit=>unit.text));
-           if(!relevantMemory||!paragraphCurrent())throw Error('原始段落來源或用語已變更，請重新翻譯。');
-           const paragraphReadCurrent=()=>paragraphSourceCurrent()&&relevantMemory(automaticMemory);
            let failure=null;
            const groupMemoryInput={doc:coverageDoc,page:s.p,ordinals:group.members.map(m=>m.ordinal),source:group.source,nativeGroup:group,profile:paragraphProfile,terms,context:renderContext,sourceProof:alternatePageContext,readRevision:()=>coverageRevision(j),current:paragraphCurrent,blocked:(unit,source)=>paragraphBlocked(unit,caption)||logicalGroupSourceBlocked(source)};
            const contextualWhole=paragraphMemory.length&&group.members.every(m=>m.page===s.p)&&memoryOption.checkbox.checked?await lookupVerifiedContextualGroupMemory(paragraphMemory,groupMemoryInput):null;

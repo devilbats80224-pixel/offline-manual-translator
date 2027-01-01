@@ -222,6 +222,22 @@ function nativeWholeOwnerCurrent(doc,page,list,reviewedSingleton=false){
   return current()?current:null;
  }catch{return null;}
 }
+// Derive only the current candidate keys that can affect this paragraph's
+// member/whole semantic lookup. This is a negative revision fence, NOT
+// source admission, a memory hit, learning, or paint authority. The existing
+// exact source/lexical/owner lookup still independently proves every use.
+export async function contextualParagraphRevisionKeys({doc,page,ordinals,source,profile,terms,context}={}){
+ try{
+  const units=doc?.sections?.[page-1]?.units;if(!Array.isArray(units)||!Array.isArray(ordinals)||!ordinals.length||ordinals.some((i,k)=>!Number.isSafeInteger(i)||i<0||i>=units.length||k&&i!==ordinals[k-1]+1)||ordinals.map(i=>units[i].orig).join(' ')!==source)return [];
+  const candidates=[];
+  for(const i of ordinals){const member=units[i].orig,label=verifiedTaiwanTechnicalLabel(member,context?.nativePageLines,terms),lexical=captureTerms(terms,member),bytes=lexical&&contextBytes(doc,page,i,context,profile,lexical.stamp,label);if(bytes?.key)candidates.push(bytes.key);}
+  const lexical=captureTerms(terms,source),whole=lexical&&groupContextBytes(doc,page,ordinals,source,context,profile,lexical.stamp);if(whole?.key)candidates.push(whole.key);
+  // Reviewed singleton uses the exact ordinary member key in some routes.
+  // Both source-qualified candidate forms stay within this one owner.
+  if(lexical&&ordinals.length===1){const key=contextBytes(doc,page,ordinals[0],context,profile,lexical.stamp)?.key;if(key)candidates.push(key);}
+  return await Promise.all([...new Set(candidates.filter(k=>k.length<=65536))].map(H));
+ }catch{return [];}
+}
 async function exactGroupSourceContext({doc,page,ordinals,source,profile,terms,context,sourceProof,readRevision,current,blocked,nativeGroup}={},committedNative=null){
  try{
   if(!doc?.renderComparison||!hex(doc.fileDigest)||!Number.isSafeInteger(page)||page<1||doc.scannedPages?.includes(page)||!['fab','litho'].includes(profile)||detectDocumentProfile(doc.sections)!==profile||
