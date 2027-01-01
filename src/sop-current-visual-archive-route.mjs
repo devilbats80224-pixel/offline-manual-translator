@@ -1,4 +1,4 @@
-import {readVerifiedInstalledVisualArchive,readCurrentSourceDerivedArchiveWorkspace,currentSourceDerivedWorkspaceImageOwner,readCurrentSourceArchiveOrigin} from './reviewed-results-pack.mjs';
+import {readVerifiedInstalledVisualArchive,readCurrentSourceDerivedArchiveWorkspace,currentSourceDerivedWorkspaceImageOwner,readCurrentSourceArchiveOrigin,readCurrentSourceArchivePageSet} from './reviewed-results-pack.mjs';
 import {exactPublicTechnicalImageClaim} from './public-technical-image.mjs';
 import {hasReviewedNativeOcrPage} from './reviewed-native-ocr-reading.mjs';
 import {isCapturedVisualDraftFrame} from './pdf-preview-scope.mjs';
@@ -46,6 +46,20 @@ export function eligibleCurrentInstalledVisualArchive({job,prior,page,onHold}={}
   for(let i=0;i<sections.length;i++)if([body,images,prior.body,prior.images].some(rs=>protectedRow(rs[i],i)))return hold('eligible-protected-row',i+1);
   return true;
  }catch{return hold('eligible-exception');}
+}
+// A current live parser can invalidate exactly one historical page frame
+// (e.g. a recovered raised trademark). Preserve the independent siblings;
+// the missing page remains original/explicitly held unless a separately
+// verified current mounted frame is actually available. No new render.
+export function authenticatedPartialSopVisualArchivePlan({job,prior,authenticated,defaults,ownerSession=false}={}){
+ try{
+  const doc=job?.doc;
+  if(authenticated!==true||defaults!==true||ownerSession||strictNativeSource(doc?.fileDigest)||!Array.isArray(doc?.sections)||!doc.sections.length)return null;
+  const archivePages=readCurrentSourceArchivePageSet(prior,doc.fileDigest,job.file?.size);
+  if(!archivePages?.length||archivePages.length>=doc.sections.length||archivePages.some(page=>!eligibleFullSopVisualArchive({job,prior,authenticated,defaults,ownerSession,page})))return null;
+  const heldPages=doc.sections.map((s,i)=>s.p===i+1?s.p:null).filter(p=>!archivePages.includes(p));if(heldPages.includes(null)||!heldPages.length)return null;
+  return Object.freeze({archivePages,heldPages:Object.freeze(heldPages),sourceOnly:true,paintAuthority:false,saveAuthority:false});
+ }catch{return null;}
 }
 // All current privately issued frame objects must survive the same live
 // source/body/figure generation. No archived-looking clone, partial page,

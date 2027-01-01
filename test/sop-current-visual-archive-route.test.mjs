@@ -49,3 +49,21 @@ test('authenticated Fo26 archive hold distinguishes session/defaults from exact 
  assert.equal(run({job:changed,page:2}),true);assert.deepEqual(holds,[]);
  assert.equal(run({job:{...job,bundledDraftPrior:null}}),false);assert.deepEqual(holds.pop(),['eligible-prior',undefined]);
 });
+
+test('authenticated real partial archive carries only privately issued source-current siblings, never an old missing page',async()=>{
+ const {authenticatedPartialSopVisualArchivePlan}=await import('../src/sop-current-visual-archive-route.mjs');
+ const p=packs.find(x=>x.id==='foamtec-28'),args={sha:p.rawSHA,bytes:p.rawBytes,recipe:p.recipe},prior=readEarlyBundledDraft(args),{sections}=await readBundledNativeSkeleton(prior.lazySource,args),doc={fileDigest:p.rawSHA,sections,renderComparison(){assert.fail('current installed sibling must not render');}},job={doc,file:{size:p.rawBytes},sections:prior.body,imageSections:prior.images,bundledDraftPrior:prior,bundledDraftRevision:prior.revision,reviewedPackCheck:'draft',repairs:[],glossary:'terms'};
+ const options={job,prior,authenticated:true,defaults:true},plan=authenticatedPartialSopVisualArchivePlan(options);assert.ok(plan);assert.equal(eligibleFullSopVisualArchive(options),false);
+ assert.equal(plan.archivePages.length,4);assert.equal(plan.heldPages.length,1);assert.deepEqual([...plan.archivePages,...plan.heldPages].sort((a,b)=>a-b),[1,2,3,4,5]);
+ assert.equal(plan.paintAuthority,false);assert.equal(plan.saveAuthority,false);
+ for(const bad of [{authenticated:false},{defaults:false},{ownerSession:true},{job:{...job,repairs:[{}]}},{job:{...job,bundledDraftRevision:'other'}},{job:{...job,file:{size:p.rawBytes+1}}},{prior:structuredClone(prior)}])assert.equal(authenticatedPartialSopVisualArchivePlan({...options,...bad}),null);
+ const old=prior.completedFramePages;prior.completedFramePages=Object.freeze([...old,plan.heldPages[0]].sort((a,b)=>a-b));assert.equal(authenticatedPartialSopVisualArchivePlan(options),null);prior.completedFramePages=old;
+ const generation=captureDocumentRenderGeneration(job,()=>['terms']);assert.ok(generation);let live=true;
+ const current=()=>live&&generation.current()&&!!authenticatedPartialSopVisualArchivePlan(options),reservation=reservePdfPreviewForSave(job,{current},current);assert.ok(reservation);assert.equal(await reservation.ready(),true);
+ try{
+  const collected=await collectVisualDraftFramesInOrder({pageCount:sections.length,pages:plan.archivePages,current,canRenderMissing:()=>false,render:()=>assert.fail('old missing page must never rerender'),reuse:async(page,workCurrent)=>{const f=await captureBundledVisualDraftFrameForSave({job,page,reservation,figureRevision:()=>['terms'],workCurrent,protectedSourcePages:[]});return currentFullSopVisualArchiveFrame(f,{job,page})?f:null;}});
+  assert.deepEqual(collected.frames.map(f=>f.page),plan.archivePages);assert.equal(collected.workers,0);
+  assert.equal(await captureBundledVisualDraftFrameForSave({job,page:plan.heldPages[0],reservation,figureRevision:()=>['terms'],workCurrent:current,protectedSourcePages:[]}),null);
+  live=false;assert.ok(collected.frames.every(f=>f.current()===false));
+ }finally{reservation.release();}
+});

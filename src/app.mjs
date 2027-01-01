@@ -23,7 +23,7 @@ import {eligibleCurrentMountedVisualDraftReading} from './current-mounted-visual
 import {ordinaryCommittedPageReady,runSharedOrdinaryVisualCompletion,inspectOrdinaryVisualPage,ordinaryVisualPartialEvidence,ordinaryVisualStageEvidence,appendOrdinaryVisualStageEvidence,ordinaryRequiredBodyRepairPlan,applyOrdinaryRequiredBodyRepairs,currentRequiredReadingEquivalent,createOrdinaryVisualBoundaryCheck} from './ordinary-visual-completion.mjs';
 import {resolveOrdinaryArchiveMountRoute,canMountCompletedArchiveBeforeNativeHydration,canMountCurrentCapturedOrdinaryBeforeNativeHydration} from './ordinary-archive-mount-route.mjs';
 import {createCurrentOrdinaryArchiveReader,commitCurrentOrdinaryArchiveFrame} from './ordinary-current-archive-reader.mjs';
-import {eligibleFullSopVisualArchive,currentFullSopVisualArchiveFrame,currentCompleteInstalledArchiveFrames,prepareAuthenticatedFullSopArchiveReading,canPrepareAuthenticatedFullSopArchivePage} from './sop-current-visual-archive-route.mjs';
+import {eligibleFullSopVisualArchive,currentFullSopVisualArchiveFrame,currentCompleteInstalledArchiveFrames,prepareAuthenticatedFullSopArchiveReading,canPrepareAuthenticatedFullSopArchivePage,authenticatedPartialSopVisualArchivePlan} from './sop-current-visual-archive-route.mjs';
 import {ordinaryVisualTerminalSummary,ordinaryEarlyMaterializationHold,recordOrdinaryBodyFailure,clearOrdinaryBodyFailure,ordinaryBodyFailureReceipt,ordinaryBodyFailureHold,recordOrdinaryFigureFailure,clearOrdinaryFigureFailure,ordinaryFigureFailureReceipt,ordinaryFigureFailureError,ordinaryFigureFailureHold,earlyArchiveSourceHoldReason,restoreEarlyArchiveOnCurrentParser,createCanonicalPublisherCapture} from './ordinary-terminal-page-capture.mjs';
 import {planOrdinaryReviewedGroupSource,pendingOrdinaryReconstructedPrimaryPages,ordinaryReconstructedPrimaryPagesCurrent,selectedOrdinaryReconstructedPending,firstOrdinarySelectedSourcePage,ordinarySelectedPrimaryHeld} from './ordinary-reviewed-group-source-plan.mjs';
 import {captureOrdinaryDraftNativeOwner,captureOrdinarySingleLineDraftNativeOwner,readOrdinaryDraftNativeOwner,bindOrdinaryAdaptiveCoverOperation} from './ordinary-native-draft-owner.mjs';
@@ -871,6 +871,12 @@ function ensureOrdinaryVisualQueue(j){
 function authenticatedSopVisualArchiveEligible(j,page,onHold){
  if(!fullSopReceiver||!fullSopOffline||syntheticPublic||__LITE__||cancelled){try{onHold?.('sop-receiver-mode',page);}catch{}return false;}
  return eligibleFullSopVisualArchive({job:j,prior:j?.bundledDraftPrior,page,onHold,
+  authenticated:authenticatedFullSopDraftJobs.has(j)&&jobs.length===1&&jobs[0]===j,ownerSession:contextualSopReceiver,
+  defaults:$('profile').value==='auto'&&$('terms').value===defaultTerms('auto')&&!$('page-step').checked&&!corrections.length&&!exactPrivateSlotsFor(j)&&j.glossary===activeGlossary(j)&&!j.doc?.scannedPages?.length});
+}
+function currentAuthenticatedPartialSopArchive(j){
+ if(!fullSopReceiver||!fullSopOffline||syntheticPublic||__LITE__||cancelled)return null;
+ return authenticatedPartialSopVisualArchivePlan({job:j,prior:j?.bundledDraftPrior,
   authenticated:authenticatedFullSopDraftJobs.has(j)&&jobs.length===1&&jobs[0]===j,ownerSession:contextualSopReceiver,
   defaults:$('profile').value==='auto'&&$('terms').value===defaultTerms('auto')&&!$('page-step').checked&&!corrections.length&&!exactPrivateSlotsFor(j)&&j.glossary===activeGlossary(j)&&!j.doc?.scannedPages?.length});
 }
@@ -3634,6 +3640,49 @@ async function exportResult(j,generation,writeCurrent=()=>generation?.current(),
       }
       if(!current()||!reservation.current())throw new StaleRenderGenerationError();
       if(preparedNative&&current()&&reservation.current()){observe('native-preview-artifact-reused');return preparedNative;}
+    }
+    // A source-current archive may have only one changed native source
+    // page. Do not discard its independent current preview siblings, or
+    // rerender those verified images through an unrelated native exporter.
+    // Missing pages must already have a current complete preview. A normal
+    // full-SOP Save does not silently substitute an unfinished original page.
+    const sopPartial=fullSopOffline?currentAuthenticatedPartialSopArchive(j):null;
+    if(sopPartial){
+      const samePlan=()=>{const now=currentAuthenticatedPartialSopArchive(j);return now&&now.archivePages.length===sopPartial.archivePages.length&&now.archivePages.every((p,i)=>p===sopPartial.archivePages[i])&&now.heldPages.length===sopPartial.heldPages.length&&now.heldPages.every((p,i)=>p===sopPartial.heldPages[i]);};
+      const live=()=>current()&&reservation.current()&&j.doc===doc&&!!samePlan();
+      const collected=await collectVisualDraftFramesInOrder({pageCount:doc.sections.length,pages:sopPartial.archivePages,canRenderMissing:()=>false,render:()=>null,current:live,
+        reuse:async(page,workCurrent)=>{
+         const q=ordinaryVisualCompletionStates.get(j),mounted=q?.doc===doc&&q.generation?.current()===true&&q.complete.has(page)?q.frames.get(page):null;
+         if(workCurrent()&&currentFullSopVisualArchiveFrame(mounted,{job:j,page}))return mounted;
+         const f=await captureBundledVisualDraftFrameForSave({job:j,page,reservation,figureRevision:()=>coverageRevision(j),workCurrent,protectedSourcePages:[]});return currentFullSopVisualArchiveFrame(f,{job:j,page})?f:null;
+        }});
+      if(!collected?.frames||!live())throw Error('目前已核對的預覽有變動，未改用其他原稿內容匯出。');
+      const frames=collected.frames.slice(),freshFrames=[];
+      for(const page of sopPartial.heldPages){
+       if(!live())throw new StaleRenderGenerationError();
+       const b=j.sections[page-1],im=j.imageSections[page-1];
+       if(!b||!im||b.nativeLabelReadings?.length||b.nativeStepReadings?.length||im.publicImageSourceReadings?.length)continue;
+       const frame=await capturePdfVisualDraftFrameForSave({job:j,page,reservation,allocate:()=>[document.createElement('canvas'),document.createElement('canvas')],figureRevision:()=>coverageRevision(j),workCurrent:live,reuseOnly:true,expectedCover:prepareOrdinaryAdaptivePreviewCover(j,page,matchMedia('(max-width: 767px)').matches?'mobile':'normal')});
+       if(!frame||!live()||frame.reusedCurrentPreview!==true||frame.reusedArchive===true)continue;
+       const proof=inspectOrdinaryVisualPage({page,frame,body:b,image:im,nativeSection:doc.sections[page-1],nativeDocumentRef:doc});
+       if(!proof.complete||!proof.current())continue;
+       freshFrames.push({frame,proof,body:b,image:im});frames.push(frame);
+      }
+      frames.sort((a,b)=>a.page-b.page);
+      const finalCurrent=()=>live()&&collected.frames.every(f=>currentFullSopVisualArchiveFrame(f,{job:j,page:f.page}))&&freshFrames.every(r=>j.sections[r.frame.page-1]===r.body&&j.imageSections[r.frame.page-1]===r.image&&r.proof.current());
+      if(!finalCurrent())throw new StaleRenderGenerationError();
+      const heldPages=doc.sections.map(s=>s.p).filter(page=>!frames.some(f=>f.page===page));
+      if(heldPages.length){
+       observe('visual-draft-frame-held');
+       throw Error('第 '+heldPages.join('、')+' 頁仍未確認完整原位譯文，保留已核對預覽，尚未匯出完整 PDF。');
+      }
+      const originalSource=await currentVisualOriginalSource(j,doc,finalCurrent);if(!originalSource||!finalCurrent())throw new StaleRenderGenerationError();
+      const {composeCurrentVisualDraftPdf}=await import('./visual-draft-pdf.mjs');observe('visual-draft-pdf-compose-entered');
+      const draft=await composeCurrentVisualDraftPdf({frames,sourceSHA:doc.fileDigest,current:finalCurrent,originalSource,onStage:visualDraftSourceLinkObserver()});
+      if(!draft?.visualDraft||draft.saveVerified!==false||draft.heldOriginalPages?.length||!finalCurrent())throw Error('目前原位預覽或原頁連結尚未完整核對，未改用不同的原文匯出。');
+      const report=mixedVisualDraftReport({layout:[],overflow:[]},frames,null,draft.sourceLinkRefusals);
+      observe('visual-draft-current');
+      return {blob:new Blob([draft.bytes],{type:'application/pdf'}),...report,visualDraft:true,mixedVisualDraft:draft.mixedVisualDraft===true,saveVerified:false,selectableRows:draft.selectableRows};
     }
     // Known bundled ordinary readings and a newly uploaded ordinary PDF
     // with an actually mounted current OCR-draft glyph both share the same

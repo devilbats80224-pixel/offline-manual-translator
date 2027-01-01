@@ -270,6 +270,29 @@ test('actual original high registered marks and linked footnote rebind source gr
    sections[pageNo-1]=section;const origin=verifiedCanonicalPublicSourceOrigin(edition,bytes.length,pack.pages),actual=readBundledDraftResult({origin,sections,recipe:pack.recipe});
    assert.ok(actual,id);assert.deepEqual(actual.body[pageNo-1].lines,v.body.lines);assert.equal(actual.body[pageNo-1].result[n],v.body.result[n]);assert.equal(retainedInstalledBodyDraft(actual,edition,pageNo,n,v.body.lines[n])?.target,v.body.result[n]);assert.equal(actual.completedFramePages?.includes(pageNo),false,'historical changed page not mounted as fresh result');
    if(early)assert.deepEqual(pack.body[pageNo-1].lines,early.body[pageNo-1].lines,'historical source reading remains separately auditable');
+   if(id==='foamtec-26'){
+    // Same already-read actual original bytes and current native variant.
+    // No extra source file read, recognition or renderer. The genuine
+    // unchanged p2 archive remains visible/searchable while p6 is explicitly
+    // an original page until a separate actual current visual proves it.
+    const {authenticatedPartialSopVisualArchivePlan,currentFullSopVisualArchiveFrame}=await import('../src/sop-current-visual-archive-route.mjs'),{captureDocumentRenderGeneration}=await import('../src/current-render-generation.mjs'),{reservePdfPreviewForSave,captureBundledVisualDraftFrameForSave,collectVisualDraftFramesInOrder}=await import('../src/pdf-preview-scope.mjs'),{composeCurrentVisualDraftPdf}=await import('../src/visual-draft-pdf.mjs'),{readOrdinaryCurrentUrlArchive,verifyCurrentUrlSavedOutput}=await import('./public-url-current-archive-proof.mjs');
+    const doc={fileDigest:edition,sections,renderComparison(){assert.fail('verified sibling must not be repainted');}},job={doc,file:{size:bytes.length},sections:actual.body,imageSections:actual.images,bundledDraftPrior:actual,bundledDraftRevision:actual.revision,reviewedPackCheck:'draft',repairs:[],glossary:'terms'},options={job,prior:actual,authenticated:true,defaults:true};
+    const plan=authenticatedPartialSopVisualArchivePlan(options);assert.deepEqual(plan?.archivePages,[1,2,3,4,5,7]);assert.deepEqual(plan?.heldPages,[6]);
+    const generation=captureDocumentRenderGeneration(job,()=>['terms']);assert.ok(generation);const live=()=>generation.current()&&!!authenticatedPartialSopVisualArchivePlan(options),reservation=reservePdfPreviewForSave(job,{current:live},live);assert.ok(reservation);
+    try{
+     assert.equal(await reservation.ready(),true);
+     const collected=await collectVisualDraftFramesInOrder({pageCount:sections.length,pages:plan.archivePages,current:live,canRenderMissing:()=>false,render:()=>assert.fail('no sibling rerender'),reuse:async(page,workCurrent)=>{const f=await captureBundledVisualDraftFrameForSave({job,page,reservation,figureRevision:()=>['terms'],workCurrent,protectedSourcePages:[]});return currentFullSopVisualArchiveFrame(f,{job,page})?f:null;}});
+     assert.deepEqual(collected?.frames.map(f=>f.page),plan.archivePages);assert.equal(collected.workers,0);
+     assert.equal(await captureBundledVisualDraftFrameForSave({job,page:6,reservation,figureRevision:()=>['terms'],workCurrent:live,protectedSourcePages:[]}),null);
+     const originalSource={bytes,sha:edition,current:live},draft=await composeCurrentVisualDraftPdf({frames:collected.frames,sourceSHA:edition,current:live,originalSource,nativeBase:{bytes,sha:edition,sourceSHA:edition,pageCount:sections.length,current:live}});
+     assert.ok(draft?.visualDraft);assert.deepEqual(draft.nativePages,[6]);assert.deepEqual(draft.visualPages,[1,2,3,4,5,7]);assert.equal(draft.saveVerified,false);
+     const url=await readOrdinaryCurrentUrlArchive({sha:edition,bytes:bytes.length,pages:sections.length,authenticatedSop:true}),saved=await verifyCurrentUrlSavedOutput(url,draft.bytes,{verifyNative:()=>assert.fail('actual p2 visual archive must be reused')});assert.ok(saved.rows>0&&saved.protectedRows>0);assert.equal(saved.route,'visual');
+     // The actual missing p6 is not labelled complete; same native source
+     // page contents and geometry remain selectable/unchanged after copy.
+     const outputTask=getDocument({data:draft.bytes.slice(),disableFontFace:true,isEvalSupported:false,verbosity:VerbosityLevel.ERRORS});
+     try{const reopened=await(await outputTask.promise).getPage(6);assert.deepEqual(reopened.view,pg.view);assert.equal(reopened.rotate,pg.rotate);assert.deepEqual((await reopened.getTextContent()).items.map(x=>x.str),(raw.items).map(x=>x.str));}finally{await outputTask.destroy();}
+    }finally{reservation.release();}
+   }
   }finally{await task.destroy();}
  }
 });

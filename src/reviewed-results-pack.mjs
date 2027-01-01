@@ -799,6 +799,17 @@ export function readCurrentSourceArchiveOrigin(prior,documentSHA,rawBytes){
   return !!pack&&issued.edition===documentSHA&&issued.recipe===prior.revision&&pack.rawSHA===documentSHA&&pack.rawBytes===rawBytes&&matchesCanonicalPublicRawOrigin(pack,verifiedCanonicalPublicSourceOrigin(documentSHA,rawBytes,pack.pages),pack.pages);
  }catch{return false;}
 }
+// Exact private archive membership, not caller-controlled public page
+// numbers. A partial source-current archive can preserve its independently
+// registered frames without implying that the missing page is translated.
+export function readCurrentSourceArchivePageSet(prior,documentSHA,rawBytes){
+ try{
+  if(!readCurrentSourceArchiveOrigin(prior,documentSHA,rawBytes))return null;
+  const issued=completedVisualFrames.get(prior),pages=[...issued.records.keys()].sort((a,b)=>a-b);
+  if(!Array.isArray(prior.completedFramePages)||pages.length!==prior.completedFramePages.length||!pages.every((p,i)=>p===prior.completedFramePages[i]))return null;
+  return Object.freeze(pages);
+ }catch{return null;}
+}
 export function readCurrentSourceDerivedArchiveWorkspace({prior,documentSHA,sections,storedBody,storedImages,overrides,blocked,current}={}){
  try{
   if(!current?.()||!Array.isArray(sections)||!sections.length||sections.length!==prior?.body?.length||sections.length!==storedBody?.length||sections.length!==storedImages?.length||prior.completedFramePages?.length!==sections.length||typeof blocked!=='function')return null;
