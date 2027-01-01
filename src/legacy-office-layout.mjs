@@ -5,6 +5,7 @@ import pin from './legacy-office-pins.json' with {type:'json'};
 import {hasHostedSharedRuntime,loadHostedAssetGroup} from './hosted-shared-runtime.mjs';
 import {unzipSync} from 'fflate';
 import {createLegacyXlsPreviewBinding} from './legacy-xls-native.mjs';
+import {nativePptLayout} from './legacy-ppt-native.mjs';
 const wasmPin=pin.files['assets/vendor/zrimo-legacy-office/index_bg.wasm'];
 const magic=[0xd0,0xcf,0x11,0xe0,0xa1,0xb1,0x1a,0xe1];
 const modern=Object.freeze({doc:'docx',xls:'xlsx',ppt:'pptx'});
@@ -43,10 +44,9 @@ export async function convertLegacyOffice(bytes,type,{readEngine=installedBytes}
 }
 export async function openLegacyLayout(bytes,type,{openModern,readEngine,sourceDigest}={}){
  if(typeof openModern!=='function')throw Error('缺少現代 Office 預覽介面。');
- // The pinned legacy PPT reader can conflate master, notes and older
- // persist objects with actual slides. Do not display those as source pages
- // until genuine logical slide ownership is independently verified.
- if(type==='ppt')throw Error('舊版 PPT 原始投影片順序與擁有權尚未完整核對，暫不提供近似預覽；原始檔未更動。');
+ // PPT is never normalized by the old parser: only the current native
+ // persist/shape graph can identify actual presentation slides.
+ if(type==='ppt'){const edition=sourceDigest?await sourceDigest:null;if(!edition)throw Error('舊版 PPT 原始投影片來源未核對。');return nativePptLayout(bytes,edition);}
  const normalized=await convertLegacyOffice(bytes,type,{...(readEngine?{readEngine}:{})});
  const edition=type==='xls'&&sourceDigest?await sourceDigest:null;
  const nativeXls=edition?createLegacyXlsPreviewBinding(bytes,edition):null;
