@@ -158,3 +158,18 @@ test('exact source photograph occluded warning and native-overlap photo owners n
   assert.equal(result.current(),false);assert.equal(fresh.readFreshReviewedGraphicSource(req),null);
  }
 });
+
+test('actual retained original Fo35 whole corporate wordmark consumes only exact same-owner historical fragment and keeps current independent photos',()=>{
+ const x=fixture('foamtec-35'),req={...x.req,revision:['wordmark-current']},p=fresh.readFreshReviewedGraphicSource(req);
+ assert.ok(p?.current());assert.deepEqual(p.section.lines,['Foamtec International','Wilshire Contamination Control Division','cleaning critical surfaces']);
+ assert.deepEqual(p.section.result,['豐美國際','Wilshire 污染管制部','清潔關鍵表面']);assert.equal(p.section.imageReview.images,3);
+ assert.equal(p.section.imageReview.unplaced,3);assert.equal(p.section.imageReview.graphicSourceUnknown,0);
+ assert.equal(fresh.readFreshReviewedGraphicNotes(p.section,{doc:x.doc,page:1}).groups.length,0,'no second product caption for the same corporate artwork');
+ const coverage=fresh.readFreshReviewedGraphicSourceCoverage(p.section,{doc:x.doc,page:1,revision:req.revision});assert.ok(coverage?.current());assert.equal(coverage.rows.length,3);
+ assert.equal(fresh.readFreshReviewedGraphicSource({...req,overridden:s=>s==='International'}),null,'old fragment user override is not ignored');
+ assert.equal(fresh.readFreshReviewedGraphicSource({...req,overridden:s=>s==='Foamtec International'}),null);
+ assert.equal(fresh.readFreshReviewedGraphicNotes(p.section,{doc:{...x.doc},page:1}),null);
+ let override=false;const mutable=fresh.readFreshReviewedGraphicSource({...req,overridden:s=>override&&s==='International'});assert.ok(mutable?.current());override=true;assert.equal(mutable.current(),false);override=false;assert.equal(mutable.current(),false);
+ x.named.find(o=>o.operatorIndex===588).anchor[0]++;assert.equal(p.current(),false);assert.equal(fresh.readFreshReviewedGraphicSource(req),null);
+ x.named.find(o=>o.operatorIndex===588).anchor[0]--;assert.equal(p.current(),false);
+});

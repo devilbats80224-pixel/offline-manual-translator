@@ -63,6 +63,26 @@ export const hasFreshReviewedGraphicSourcePage=(edition,page)=>sourceNoteKeys.ha
 const sourceNotes=new WeakMap();
 const legacyRole='exact-existing-wordmark-reading',newRole='original-visible-graphic-reading-adjacent-target';
 const protectedRoles=new Set(['source-photo-preserve-original','original-camera-date-literal-preserve','verified-no-independent-readable-text','equipment-photo-printed-identifiers-and-distant-unreadable-marks-preserve','equipment-photo-printed-model-or-distant-unreadable-mark-preserve','equipment-photo-no-independent-readable-text']);
+// Independently inspected complete original wordmark variants. The exact
+// retained decoded source identity is separate from the compressed source
+// proof checked again by the physical wordmark renderer. Never use size or
+// an English word alone to consume a source observation.
+const reviewedFragmentWordmarks=Object.freeze([
+ Object.freeze({width:333,height:162,rgbaSHA:'0822a18cd1b123014e99f9cbd1e28e4f0ab3950977872b08178d6066e78d9086',originalRGBSHA:'6d1a362a20c677441690da1b8414bb51cab94e982022c854c05041edcffb25b9',rawAssetSHA:'81e477733f90c2cb6ed4cd941642bf7c306744b650e8c7ba957011c1845115fb',prior:Object.freeze([Object.freeze(['International','國際']),Object.freeze(['Wilshire Contamination Control Division','Wilshire 污染管制部']),Object.freeze(['cleaning critical surfaces','清潔關鍵表面'])])})
+]);
+function canonicalizeReviewedWordmarkFragments(readings,owners){
+ const replaced=new Map();
+ for(const {o} of owners){
+  const pin=reviewedFragmentWordmarks.find(v=>v.width===o.width&&v.height===o.height&&v.rgbaSHA===o.rgbaSHA&&v.originalRGBSHA===o.originalRGBSHA&&v.rawAssetSHA===o.rawAssetSHA);
+  if(!pin)continue;
+  const own=readings.filter(r=>r.owner===o);
+  if(!same(own.map(r=>[r.source,r.target]),pin.prior))continue;
+  replaced.set(o,Object.freeze(adjacentWordmarkRows.map(r=>({source:r.source,target:r.translation,owner:o}))));
+ }
+ if(!replaced.size)return readings;
+ const emitted=new Set();
+ return readings.flatMap(r=>{const rows=replaced.get(r.owner);if(!rows)return [r];if(emitted.has(r.owner))return [];emitted.add(r.owner);return rows;});
+}
 const noAuthority=e=>e?.sourceOnly===true&&e.semanticApproved===false&&e.automaticStore===false&&e.paintAuthority===false&&e.saveAuthority===false;
 const noteSection=(page,count,rows)=>({label:`PDF 第 ${page} 頁 · 圖片辨識`,lines:rows.length?rows.map(r=>r.source):['本頁無可確認的圖中文字。'],result:rows.length?rows.map(r=>r.target):['已核對原照片可辨內容，保留原圖。'],unresolved:(rows.length?rows:[{}]).map(()=>false),review:false,caution:false,imageReview:{images:count,labels:rows.length,uncertain:0,untranslated:0,unplaced:rows.filter(r=>r.source!==r.target).length,graphicSourceUnknown:0}});
 function exactOriginalSourceCatalog(e){
@@ -161,13 +181,17 @@ export function readFreshReviewedGraphicSource({doc,page,bytes,current,overridde
   });
   if(actual.some(a=>!a))return null;
   const visible=actual.filter(a=>[legacyRole,newRole].includes(role(a.o)));
-  const rows=legacy?visible.length===1?adjacentWordmarkRows.map(r=>({source:r.source,target:r.translation,owner:visible[0].o})):null:e.sourceReviewEvidence.sourceGraphicRows.map(r=>{
+  const observedRows=legacy?visible.length===1?adjacentWordmarkRows.map(r=>({source:r.source,target:r.translation,owner:visible[0].o})):null:e.sourceReviewEvidence.sourceGraphicRows.map(r=>{
    const matching=visible.filter(a=>String(a.o.xref)===String(r.ownerXref)&&a.o.rgbaSHA===r.ownerRGBA);
    return matching.length===1?{source:r.source,target:r.target,owner:matching[0].o}:null;
   });
-  if(!rows?.length||rows.some(r=>!r||typeof r.source!=='string'||typeof r.target!=='string'||!r.source.trim()||!/\p{Script=Han}/u.test(r.target)||r.source===r.target||r.source.includes('…')&&!exactPartialSourceReading(e,r,native)||r.source.includes('\ufffd')||!printedNumericInvariant(r.source,r.target).exact||overridden(r.source))||new Set(rows.map(r=>JSON.stringify([r.owner.operatorIndex,r.source]))).size!==rows.length||visible.some(a=>!rows.some(r=>r.owner===a.o)))return null;
+  if(!observedRows?.length||observedRows.some(r=>!r||typeof r.source!=='string'||typeof r.target!=='string'||!r.source.trim()||!/\p{Script=Han}/u.test(r.target)||r.source===r.target||r.source.includes('…')&&!exactPartialSourceReading(e,r,native)||r.source.includes('\ufffd')||!printedNumericInvariant(r.source,r.target).exact||overridden(r.source))||new Set(observedRows.map(r=>JSON.stringify([r.owner.operatorIndex,r.source]))).size!==observedRows.length||visible.some(a=>!observedRows.some(r=>r.owner===a.o)))return null;
+  const rows=canonicalizeReviewedWordmarkFragments(observedRows,visible);
+  const requiredReadings=rows===observedRows?rows:[...observedRows,...rows];
+  const currentReadings=()=>requiredReadings.every(r=>!overridden(r.source)&&(!r.source.includes('…')||exactPartialSourceReading(e,r,native)));
+  if(rows!==observedRows&&!currentReadings())return null;
   const section=noteSection(page,owners.length,rows),ownerStamp=JSON.stringify([raster,named,inventory]),stamp=JSON.stringify(section);let valid=true;
-  const live=()=>{try{return valid=valid&&stable()&&doc.rasterAt(page)===raster&&doc.namedRasterOwnersAt(page)===named&&JSON.stringify([raster,named,inventory])===ownerStamp&&JSON.stringify(section)===stamp&&rows.every(r=>!overridden(r.source)&&(!r.source.includes('…')||exactPartialSourceReading(e,r,native)));}catch{return valid=false;}};
+  const live=()=>{try{return valid=valid&&stable()&&doc.rasterAt(page)===raster&&doc.namedRasterOwnersAt(page)===named&&JSON.stringify([raster,named,inventory])===ownerStamp&&JSON.stringify(section)===stamp&&currentReadings();}catch{return valid=false;}};
   if(!live())return null;
   // These source-owner notes can be rendered afresh only by an independent
   // current original-artwork verifier. The wordmark stays in its existing
