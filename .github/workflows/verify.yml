@@ -238,7 +238,7 @@ jobs:
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
-      max-parallel: 4
+      # Separate GitHub-hosted VMs: schedule as many as available.
       matrix:
         shard: [0, 1, 2, 3, 4, 5, 6, 7]
     defaults:

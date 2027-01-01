@@ -15,8 +15,8 @@ function assertFontUnitGate(wf){
  assert.deepEqual(font.match(/^    needs:.*$/gmu),['    needs: release-scope']);assert.match(font,/needs.release-scope.outputs.lane != 'docs-candidate'/u);assert.doesNotMatch(font,/continue-on-error/mu);
  assert.match(font,/runs-on: ubuntu-24\.04\s+timeout-minutes: 12/u);
  assert.doesNotMatch(font,/npm test|Unit cases and regressions/u);
- assert.match(units,/name: Authenticated Ubuntu CJK unit shard .*\s+needs: ubuntu-font\s+runs-on: ubuntu-24\.04\s+strategy:\s+fail-fast: false\s+max-parallel: 4\s+matrix:\s+shard: \[0, 1, 2, 3, 4, 5, 6, 7\]/u);
- assert.doesNotMatch(units,/timeout-minutes:|^    if:|^        if: (?!failure\(\))/mu);
+ assert.match(units,/name: Authenticated Ubuntu CJK unit shard .*\s+needs: ubuntu-font\s+runs-on: ubuntu-24\.04\s+strategy:\s+fail-fast: false\s+# Separate GitHub-hosted VMs:[^\n]+\s+matrix:\s+shard: \[0, 1, 2, 3, 4, 5, 6, 7\]/u);
+ assert.doesNotMatch(units,/max-parallel:|timeout-minutes:|^    if:|^        if: (?!failure\(\))/mu);
  assert.match(unitGate,/name: Authenticated Ubuntu CJK font and unit regressions\s+needs: \[ubuntu-font, ubuntu-unit-shards\]/u);
  assert.match(unitGate,/if: \$\{\{ always\(\) && needs\.ubuntu-font\.result != 'skipped' \}\}/u);
  assert.match(unitGate,/FONT_RESULT: \$\{\{ needs\.ubuntu-font\.result \}\}\s+SHARD_RESULT: \$\{\{ needs\.ubuntu-unit-shards\.result \}\}\s+run: test "\$FONT_RESULT" = success && test "\$SHARD_RESULT" = success/u);
@@ -80,6 +80,7 @@ test('independent required font job preserves exact unit gates and the immutable
   mutate('node scripts/ubuntu-unit-shards.mjs run','true # ignored shard'),
   mutate('shard: [0, 1, 2, 3, 4, 5, 6, 7]','shard: [0, 1, 2, 3, 4, 5, 6]'),
   mutate('fail-fast: false','fail-fast: true'),
+  mutate('fail-fast: false','fail-fast: false\n      max-parallel: 4'),
   mutateLane(gateStart,gateEnd,'test "$SHARD_RESULT" = success','true'),
   mutateLane(gateStart,gateEnd,'node scripts/ubuntu-unit-shards.mjs verify','true # skipped proof'),
   mutateLane(gateStart,gateEnd,'digest-mismatch: error','digest-mismatch: warn'),

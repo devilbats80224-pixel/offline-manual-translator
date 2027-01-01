@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {fileURLToPath} from 'node:url';
 import {join} from 'node:path';
 import {globSync,mkdtempSync,mkdirSync,writeFileSync,readFileSync,existsSync,renameSync,rmSync} from 'node:fs';
-import {shardIds,unitShardPlan,executeUnitShard,verifyUnitShardReceipts} from '../scripts/ubuntu-unit-shards.mjs';
+import {shardIds,unitShardPlan,executeUnitShard,verifyUnitShardReceipts,unitWorkerConcurrency} from '../scripts/ubuntu-unit-shards.mjs';
 const root=fileURLToPath(new URL('../',import.meta.url));
 test('all actual npm test files are assigned exactly once across every nonempty shard',()=>{
  const expected=globSync('test/*.test.mjs',{cwd:root}).sort();
@@ -31,4 +31,14 @@ test('actually executed tiny shards issue receipts only on native success; aggre
   writeFileSync(join(dir,'case-0.test.mjs'),content.replace('equal(1,1)','equal(1,2)'));
   const bad=join(tmp,'bad.json');assert.throws(()=>executeUnitShard(tmp,0,identity,bad),/Unit shard failed/);assert.equal(existsSync(bad),false);
  }finally{rmSync(tmp,{recursive:true});}
+});
+
+test('unit workers follow actual CPU and available memory, never a fixed worker count',()=>{
+ const GiB=1024**3;
+ assert.equal(unitWorkerConcurrency({cpu:4,availableBytes:16*GiB,files:100}),2);
+ assert.equal(unitWorkerConcurrency({cpu:8,availableBytes:48*GiB,files:100}),8);
+ assert.equal(unitWorkerConcurrency({cpu:2,availableBytes:8*GiB,files:100}),1);
+ assert.equal(unitWorkerConcurrency({cpu:4,availableBytes:5*GiB,files:100}),1);
+ assert.equal(unitWorkerConcurrency({cpu:12,availableBytes:96*GiB,files:3}),3);
+ assert.equal(unitWorkerConcurrency({cpu:2,availableBytes:0,files:5}),1);
 });

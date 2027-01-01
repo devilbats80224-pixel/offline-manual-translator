@@ -5,6 +5,7 @@ import {resolve,join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {spawnSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
+import {availableParallelism} from 'node:os';
 import assert from 'node:assert/strict';
 export const shardIds=Object.freeze([0,1,2,3,4,5,6,7]);
 export function unitShardPlan(root){
@@ -18,15 +19,27 @@ export function unitShardPlan(root){
  return shards;
 }
 const sha=x=>createHash('sha256').update(x).digest('hex');
+// An existing native typography regression was observed reaching 6 GiB
+// RSS in a real isolated local process. This is a measured conservative
+// per-worker headroom estimate, not a file/test limit or claimed peak.
+// Node's availableMemory observes process/container availability; all
+// files still run even if only one worker fits. No fixed worker ceiling.
+const observedHeavyWorkerBytes=6*1024**3;
+export function unitWorkerConcurrency({cpu=availableParallelism(),availableBytes=process.availableMemory(),files}={}){
+ assert.ok(Number.isSafeInteger(files)&&files>0,'No unit files to execute');
+ const cores=Number.isSafeInteger(cpu)&&cpu>0?cpu:1;
+ const memory=Number.isFinite(availableBytes)&&availableBytes>0?Math.max(1,Math.floor(availableBytes/observedHeavyWorkerBytes)):1;
+ return Math.min(files,cores,memory);
+}
+
 const receipt=(plan,id,identity)=>({schema:'ubuntu-unit-shard-v1',...identity,id,manifestSHA:sha(JSON.stringify(plan.flat().sort())),files:plan[id],status:'success'});
 export function executeUnitShard(root,id,identity,output){
  assert.ok(shardIds.includes(id),'Unknown unit shard');
- const plan=unitShardPlan(root),files=plan[id];
- console.log('Unit shard '+id+': '+files.length+' exact test files');
- // Native runner retains existing test discovery/execution, with bounded
- // local workers; the independent hosted jobs provide coarse parallelism.
+ const plan=unitShardPlan(root),files=plan[id],cpu=availableParallelism(),availableBytes=process.availableMemory(),workers=unitWorkerConcurrency({cpu,availableBytes,files:files.length});
+ console.log('Unit shard '+id+': '+files.length+' exact test files; available CPU='+cpu+', memory bytes='+availableBytes+', workers='+workers);
+ // Native runner retains all assigned files, with resource-derived workers.
  const env={...process.env};delete env.NODE_TEST_CONTEXT;
- const result=spawnSync(process.execPath,['--test','--test-concurrency=2','--test-reporter=tap',...files],{cwd:root,stdio:'inherit',env});
+ const result=spawnSync(process.execPath,['--test','--test-concurrency='+workers,'--test-reporter=tap',...files],{cwd:root,stdio:'inherit',env});
  if(result.error)throw result.error;
  assert.equal(result.signal,null,'Unit shard interrupted by '+result.signal);
  assert.equal(result.status,0,'Unit shard failed; inspect first failing TAP case above');
