@@ -8,7 +8,6 @@ import {readRetainedSearchablePage}from'../src/retained-searchable-archive.mjs';
 import s1 from '../src/current-photo-source-reading-a1.json'with{type:'json'};
 import s2 from '../src/current-photo-source-reading-a1-second.json'with{type:'json'};
 import s3 from '../src/current-photo-source-reading-a1-third.json'with{type:'json'};
-import {readRecoveredReviewedPreviewPage}from'../src/recovered-reviewed-preview.mjs';
 import {readEarlyBundledDraft,readBundledCompletedVisualFrame,readVerifiedInstalledVisualArchive}from'../src/reviewed-results-pack.mjs';
 import {pngPixels,rgbaDiff,verifyExactSearchCarrier}from'./oxs-current-archive-proof.mjs';
 const H=x=>createHash('sha256').update(x).digest('hex'),N=PDFName.of,norm=x=>String(x??'').replace(/\s+/gu,'').normalize('NFC');
@@ -38,7 +37,11 @@ export async function readCurrentCompleteRasterArchive({sha,bytes,pages}){
  const prior=readEarlyBundledDraft({sha,bytes,recipe:p.recipe});need(prior?.completedFramePages.join(',')===Array.from({length:pages},(_,i)=>i+1).join(','),'all exact current archive frames');
  const frames=[];
  for(let page=1;page<=pages;page++){
-  const q=readRecoveredReviewedPreviewPage(p,page)??readRetainedSearchablePage(p,page),body=prior.body[page-1],image=prior.images[page-1],f=await readBundledCompletedVisualFrame(prior,page,{body,image,current:()=>true});
+  // Current archive reader composes the immutable recovered receipt with
+  // independently reviewed local terminology/visible-owner successors.
+  // A historical recovered snapshot is not the current target and cannot
+  // serve as fallback if a current successor fails validation.
+  const q=readRetainedSearchablePage(p,page),body=prior.body[page-1],image=prior.images[page-1],f=await readBundledCompletedVisualFrame(prior,page,{body,image,current:()=>true});
   need(q&&f?.current()&&readVerifiedInstalledVisualArchive(f,{page,body,image})?.current()&&f.saveAuthority===false&&f.paintAuthority===false&&f.automaticStore===false&&f.saveVerified===false&&H(f.before)===q.record.beforeSHA&&H(f.after)===q.record.afterSHA,'independent current archive source/target/physical frame',{page});
   const g=q.record.localGraphicReview,source=sources.find(x=>x.edition===sha&&x.page===page&&H(JSON.stringify(x))===q.record.sourceReviewSHA);
   let owners=[];

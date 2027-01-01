@@ -1,5 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
+import {readRecoveredReviewedPreviewPage} from '../src/recovered-reviewed-preview.mjs';
+import corrections from '../src/retained-local-terminology-corrections.json' with {type:'json'};
 import {currentCompleteRasterArchiveLane,readCurrentCompleteRasterArchive,verifyCurrentCompleteRasterPairs,previousImageClaimObservation,verifyCurrentCompleteRasterMountedFrame} from './current-complete-raster-archive-proof.mjs';
 import packs from '../src/public-draft-result-pack.json' with {type:'json'};
 test('ordinary and authenticated SOP entries use the same independently approved current raster readings, not obsolete historical target spelling',async()=>{
@@ -32,4 +35,26 @@ test('TEOS current HOT BOX owner preserves photographs and exact approved curren
  wrong[4].target[1]='熱箱啟動按鈕';assert.throws(()=>verifyCurrentCompleteRasterPairs(wrong,a.images,'image'),/archive exact current reading/);
  for(const {f} of a.frames){const mounted={before:Buffer.from(f.before).toString('base64'),after:Buffer.from(f.after).toString('base64')};assert.deepEqual(await verifyCurrentCompleteRasterMountedFrame(a,mounted,f.page),{rows:f.rows.length,protectedRows:a.frames[f.page-1].owners.length});}
  const f=a.frames[3].f;await assert.rejects(()=>verifyCurrentCompleteRasterMountedFrame(a,{before:Buffer.from(f.before).toString('base64'),after:Buffer.from(f.before).toString('base64')},4),/actual mounted source\/target archive frame changed/);
+});
+
+
+// The two current cursor-average source paragraphs use the actual preserved
+// original PNG and independently reviewed local corrected target PNG.
+// Recovering the prior immutable receipt is audit evidence, never current.
+test('Utah and Arizona raster lanes use exact local current cursor successor and reject historical target',async()=>{
+ const H=x=>createHash('sha256').update(x).digest('hex'),newText='7.2.5 進行平均量測時，可將每條游標線拆分為兩條，分別量測每組兩條游標線之間的平均高度。';
+ for(const [id,page] of [['kla-tencor-utah',4],['kla-arizona-p15',5]]){
+  const p=packs.find(x=>x.id===id),c=corrections.find(x=>x.edition===p.rawSHA&&x.page===page),old=readRecoveredReviewedPreviewPage(p,page);
+  assert.ok(c&&old);assert.equal(old.proofSHA,c.priorArchiveProofSHA);assert.equal(old.record.beforeSHA,c.priorBeforeSHA);assert.equal(old.record.afterSHA,c.priorAfterSHA);
+  const a=await readCurrentCompleteRasterArchive({sha:p.rawSHA,bytes:p.rawBytes,pages:p.pages}),{f,q,owners}=a.frames[page-1];
+  assert.equal(q.record.priorArchiveProofSHA,old.proofSHA);assert.equal(q.proofSHA,H(JSON.stringify(c)));assert.equal(H(f.before),old.record.beforeSHA);assert.equal(H(f.after),c.afterSHA);assert.notEqual(H(f.after),old.record.afterSHA);assert.equal(c.exteriorChanged,0);assert.equal(c.foreignChanged,0);
+  assert.deepEqual(q.body.lines,old.body.lines);assert.deepEqual(q.images,old.images);assert.equal(q.body.result.slice(17,19).join(''),newText);
+  for(const [i,row] of q.body.result.entries())if(i!==17&&i!==18)assert.equal(row,old.body.result[i]);
+  const actual=Object.fromEntries(a.body.map((r,i)=>[i+1,{source:r.lines,target:r.result}]));
+  assert.equal(verifyCurrentCompleteRasterPairs(actual,a.body,'body'),a.body.reduce((n,r)=>n+r.lines.length,0));
+  const stale=structuredClone(actual);stale[page].target.splice(17,2,...old.body.result.slice(17,19));
+  assert.throws(()=>verifyCurrentCompleteRasterPairs(stale,a.body,'body'),/archive exact current reading/);
+  assert.deepEqual(await verifyCurrentCompleteRasterMountedFrame(a,{before:Buffer.from(f.before).toString('base64'),after:Buffer.from(f.after).toString('base64')},page),{rows:f.rows.length,protectedRows:owners.length});
+  await assert.rejects(()=>verifyCurrentCompleteRasterMountedFrame(a,{before:Buffer.from(f.before).toString('base64'),after:Buffer.from(f.before).toString('base64')},page),/actual mounted source\/target archive frame changed/);
+ }
 });
