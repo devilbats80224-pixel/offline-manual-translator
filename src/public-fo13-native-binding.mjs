@@ -1,7 +1,7 @@
 import {boundedSourceSHA256 as H} from './bounded-source-sha.mjs';
 export const fo13NativeEdition='fb13fa4bc3db01823fa9c11b8425efb7b217bf77f2fb5c4f4c368acbede93899';
 export const fo13CanonicalSource='c074aff7b2c3c0361b17281175e790a1226ef3f60bbf787617f6e61963218312';
-export const fo13CanonicalTarget='f8aa32f74be3bb087c1c0500831bde26898e29f69d52ddccf1cbd3054e2de647';
+export const fo13CanonicalTarget='bf118b7e9964bf3c31dd69aa4d8f7a5c9e978817ea69db94c2b81ab516b0a322';
 export const fo13Page4Source='ccb8167ccdf39dc59e4efe21b1adc055c83ed9cb646e0227bd5e85d20e4108b6';
 export const fo13Page4Target='77a9b943aaf75d997c94fcf5c3a8924c2b86a33b0f6bd3c81fae98b62ed8a94d';
 export const fo13Page4Scope=Object.freeze([117.007,97.512,478.848,109.657]);
@@ -57,9 +57,12 @@ const dense=(a,n)=>Array.isArray(a)&&Object.getPrototypeOf(a)===Array.prototype&
 const keys=(o,names)=>o&&Object.getPrototypeOf(o)===Object.prototype&&Reflect.ownKeys(o).length===names.length&&names.every(k=>Object.hasOwn(Object.getOwnPropertyDescriptor(o,k)??{},'value'));
 const exactBox=(b,i)=>keys(b,['x','y','w','h'])&&Object.keys(boxes[i]).every(k=>b[k]===boxes[i][k]);
 export function fo13TargetParts(target){
- if(H(target)!==fo13CanonicalTarget||target.length!==43||target[28]!==' ')return null;
- const parts=[target.slice(0,28),target.slice(29)];
- if(H(parts[0])!=='de16430a15f4dc99811516509952bc7eafd06bf09625050b18f7bfeed8918ac9'||H(parts[1])!=='81783fd942342c40a86e482dbf41be350a566af30740ea777cfff556f78909f9')return null;
+ if(H(target)!==fo13CanonicalTarget)return null;
+ // Current exact approved source wording retains the printed duration.
+ // Split at the semantic duration boundary, not an arbitrary character cap.
+ const at=target.indexOf(' 3-5 分鐘');if(at<0)return null;
+ const parts=[target.slice(0,at),target.slice(at+1)];
+ if(H(parts[0])!=='449ef4167d2c36aa32053d88959a5bdf971f5f69088b5f2480e2e71c889846a1'||H(parts[1])!=='45daa8edbb8f44a1395d390601cf7aa6fe5a420d30b319b4cff55de11b0d14d4')return null;
  return Object.freeze(parts);
 }
 export function exactFo13NativeRequest(sourceSha,page){

@@ -1568,8 +1568,8 @@
       {
         "index": 8,
         "sourceSHA": "c074aff7b2c3c0361b17281175e790a1226ef3f60bbf787617f6e61963218312",
-        "target": "最後，使用 N2 氣槍向 RPS 裝置的入口與出口吹氣約 3-5 分鐘，確保完全乾燥。",
-        "targetSHA": "f8aa32f74be3bb087c1c0500831bde26898e29f69d52ddccf1cbd3054e2de647"
+        "target": "最後使用 N2 氮氣槍對 RPS 單元的入口與出口吹氣約 3-5 分鐘，確保徹底乾燥。",
+        "targetSHA": "bf118b7e9964bf3c31dd69aa4d8f7a5c9e978817ea69db94c2b81ab516b0a322"
       }
     ]
   },

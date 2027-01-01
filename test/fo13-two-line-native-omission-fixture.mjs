@@ -1,7 +1,8 @@
 import {rasterBounds,hitsRaster} from '../src/pdf-image-bounds.mjs';
 import {renderText,parseGlossary} from '../src/core.mjs';
+import {readPositiveApprovedSense} from '../src/reviewed-accepted-page-associations.mjs';
 import {defaultTerms} from '../src/glossary.mjs';
-import {fo13HostReading,exactFo13NativeRequest,exactFo13NativeScopes,fo13TargetParts,fo13ProtectedOverlap,fo13Page4HostReading,exactFo13Page4Request,exactFo13Page4Scopes,fo13Page4Source,fo13Page4Target,fo13Page4Scope,readFo13RasterAttribution} from '../src/public-fo13-native-binding.mjs';
+import {fo13CanonicalTarget,fo13HostReading,exactFo13NativeRequest,exactFo13NativeScopes,fo13TargetParts,fo13ProtectedOverlap,fo13Page4HostReading,exactFo13Page4Request,exactFo13Page4Scopes,fo13Page4Source,fo13Page4Target,fo13Page4Scope,readFo13RasterAttribution} from '../src/public-fo13-native-binding.mjs';
 import {readFo13NativeCandidateInputs,prepareFo13HostCleanSource,prepareFo13TwoLineNativeCandidate,prepareFo13Page4NativeCandidate,readFo13Page4CandidateInputs,fo13ProtectedForegroundUnchanged} from '../src/pdf-native-display-replacement.mjs';
 import {boundedScopedSaveWorkerRequest,createNativePdfWorkerClient,isNativeWorkerReceipt} from '../src/pdf-native-worker-boundary.mjs';
 // Actual original native-only omission; never a rendered or exported page.
@@ -66,7 +67,7 @@ export async function verifyFo13NativeOmission({source,open,OPS}){
   const sourceDoc={fileDigest:fo13NativeEdition,sections:Array.from({length:6},(_,i)=>({p:i+1}))};sourceDoc.sections[4]=section;
   const u=section.units[8];assert.equal(H(u.orig),'c074aff7b2c3c0361b17281175e790a1226ef3f60bbf787617f6e61963218312');
   const reading=publicTechnicalPhraseReading(await preparePublicTechnicalPhrasePage(sourceDoc,section),u);
-  assert.equal(reading?.targetSHA,'f8aa32f74be3bb087c1c0500831bde26898e29f69d52ddccf1cbd3054e2de647');assert.equal(reading?.sourceOnly,true);assert.equal(reading?.paintAuthority,false);
+  assert.equal(reading?.targetSHA,fo13CanonicalTarget);const approved=readPositiveApprovedSense(u.orig,{edition:fo13NativeEdition,page:5,kind:'body'});assert.equal(approved?.scope,'exact-source-origin');assert.equal(approved.sourceSHA,H(u.orig));assert.equal(approved.targetSHA,reading.targetSHA);assert.equal(approved.translation,reading.text);assert.equal(approved.paintAuthority,false);assert.equal(fo13TargetParts('最後，使用 N2 氣槍向 RPS 裝置的入口與出口吹氣約 3-5 分鐘，確保完全乾燥。'),null,'superseded target cannot mint current native paint authority');assert.equal(reading?.sourceOnly,true);assert.equal(reading?.paintAuthority,false);
   u.put(reading.text);
   let revision=0,active=true;
   const binding=fo13HostReading({edition:fo13NativeEdition,section,sections:sourceDoc.sections,revision:()=>revision,current:()=>active});
@@ -112,7 +113,7 @@ export async function verifyFo13NativeOmission({source,open,OPS}){
   const blocked=await preparePublicTechnicalPhrasePage(sourceDoc,section,{overridden:r=>r===u});assert.equal(publicTechnicalPhraseReading(blocked,u),null);
 
   // Actual same-page intersecting generic rows do not have a
-  // deterministic reviewed native target; a preliminary geometry candidate
+  // deterministic reviewed native paint target; a preliminary geometry candidate
   // must not prevent this exact group from being tested independently.
   const raster=rasterBounds(list,OPS),nativePageLines=raw.items.filter(q=>typeof q.str==='string').map(q=>q.str);
   const other=section.units.flatMap((q,i)=>q.boxes.length===1&&hitsRaster(q.boxes,raster,1)?[i]:[]);
@@ -121,7 +122,7 @@ export async function verifyFo13NativeOmission({source,open,OPS}){
   const protect=[...fo13NativeScopes.map(q=>project(q)),...raster.map(q=>project(q,1))],intersects=(a,b)=>Math.min(a[2],b[2])>Math.max(a[0],b[0])&&Math.min(a[3],b[3])>Math.max(a[1],b[1]);
   assert.deepEqual(section.units.flatMap((q,i)=>i!==8&&q.boxes.some(b=>protect.some(t=>intersects(t,project([b.x,b.y-b.h*.22,b.x+b.w,b.y+b.h]))))?[i]:[]),[6,13,14,16,17,18,19,20,21]);
 
-  for(const i of other){let calls=0;const result=await renderText(section.units[i].orig,parseGlossary(defaultTerms('fab')),async()=>{calls++;return '';},{maintenanceContext:true,documentMaintenanceContext:true,allowSentenceRetry:false,allowInstructionRetry:false,nativePageLines});assert.ok(calls||result.issue||result.untranslated);}
+  for(const i of other){let calls=0;const result=await renderText(section.units[i].orig,parseGlossary(defaultTerms('fab')),async()=>{calls++;return '';},{maintenanceContext:true,documentMaintenanceContext:true,allowSentenceRetry:false,allowInstructionRetry:false,nativePageLines});if(!calls&&!result.issue&&!result.untranslated){const approved=readPositiveApprovedSense(section.units[i].orig);assert.equal(approved?.scope,'unique-approved-technical-sense');assert.equal(result.text,approved.translation);assert.equal(result.sourceOnlyCandidate,true);assert.equal(result.verifiedProcedure,false);assert.equal(result.review,true);assert.equal(approved.paintAuthority,false);assert.equal(approved.saveAuthority,false);assert.equal(approved.automaticStore,false);}else assert.ok(calls||result.issue||result.untranslated);}
   const actualShows=list.fnArray.slice(225,280).flatMap((op,i)=>op===OPS.showText?[i+225]:[]);
   assert.deepEqual(actualShows,[228,232,234,238,241,245,249,252,255,259,263,267,271,274,279]);
   const selected=groups.flat();
