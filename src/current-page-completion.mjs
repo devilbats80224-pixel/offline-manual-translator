@@ -1,7 +1,7 @@
 import {readNativeRunInCelsiusPhysicalRows,readNativeRunInCelsiusPhysicalGroup} from './native-run-in-celsius-source.mjs';
 // One page's actual in-product source/read/association/Preview evidence.
 // Output is diagnostic state only, never translation, placement or storage authority.
-import {boundedSourceSHA256 as sha} from './bounded-source-sha.mjs';
+import {boundedSourceSHA256 as sha,exactSourceSHA256} from './bounded-source-sha.mjs';
 import {previewRepairVisualFigure} from './pdf-preview-scope.mjs';
 import {atomicPrimaryHostRasterEvidence} from './pdf-native-atomic-primary-wire.mjs';
 const hex=s=>typeof s==='string'&&/^[a-f0-9]{64}$/u.test(s);
@@ -119,8 +119,8 @@ function scope(job,page,cover,figureRevision){
   const doc=job.doc,body=job.sections[page-1],figure=previewRepairVisualFigure(job,page,figureRevision);
   if(!body||body.lines?.length!==body.result?.length||doc.sections[page-1]?.p!==page)return null;
   const coverRows=cover?.rows??[];
-  if(!Array.isArray(coverRows)||coverRows.length>32)return null;
-  const compact=value=>{const bytes=JSON.stringify(value);if(bytes.length>2_000_000)return null;const chunks=[];for(let i=0;i<bytes.length;i+=16384)chunks.push(sha(bytes.slice(i,i+16384)));return sha(JSON.stringify([bytes.length,chunks]));};
+  if(!Array.isArray(coverRows))return null;
+  const compact=value=>exactSourceSHA256(JSON.stringify(value));
   const content=compact([body.lines,body.result,body.unresolved,figure]),coverStamp=compact(coverRows.map(r=>[r.ordinal,r.source,r.target,r.group?.role??null,r.group?.ordinals??null]));
   if(!hex(content)||!hex(coverStamp))return null;const stamp=sha(JSON.stringify([content,coverStamp]));
   return hex(stamp)?{doc,stamp,content,hasCover:coverRows.length>0}:null;
@@ -129,15 +129,15 @@ function scope(job,page,cover,figureRevision){
 export function noteCurrentPreviewAttempt(job,page,cover,figureRevision){
  const q=scope(job,page,cover,figureRevision);if(!q)return false;
  let map=refreshes.get(job);if(!map){map=new Map();refreshes.set(job,map);}
- let row=map.get(page);if(!row||row.doc!==q.doc){row={doc:q.doc,last:q.stamp,content:q.content,seen:new Set([q.stamp]),automatic:0};map.set(page,row);}
- else{row.last=q.stamp;row.content=q.content;if(row.seen.size<24)row.seen.add(q.stamp);else row.automatic=2;}
+ let row=map.get(page);if(!row||row.doc!==q.doc){row={doc:q.doc,last:q.stamp,content:q.content,seen:new Set([q.stamp])};map.set(page,row);}
+ else{row.last=q.stamp;row.content=q.content;row.seen.add(q.stamp);}
  return true;
 }
 export function claimChangedPreviewRepair(job,page,cover,current,figureRevision){
  const q=scope(job,page,cover,figureRevision),row=refreshes.get(job)?.get(page);
- if(!q||!row||row.doc!==q.doc||row.last===q.stamp||row.seen.has(q.stamp)||row.automatic>=2||!q.hasCover&&q.content===row.content||typeof current!=='function')return false;
+ if(!q||!row||row.doc!==q.doc||row.last===q.stamp||row.seen.has(q.stamp)||!q.hasCover&&q.content===row.content||typeof current!=='function')return false;
  try{if(current()!==true)return false;const fresh=scope(job,page,cover,figureRevision);if(fresh?.doc!==q.doc||fresh.stamp!==q.stamp)return false;}catch{return false;}
- row.seen.add(q.stamp);row.last=q.stamp;row.content=q.content;row.automatic++;return true;
+ row.seen.add(q.stamp);row.last=q.stamp;row.content=q.content;return true;
 }
 
 
@@ -155,7 +155,7 @@ export function claimBackgroundPlacementAttempt(job,page,cover,current){
  const old=refreshes.get(job)?.get(page);if(old&&old.doc===q.doc)return claimChangedPreviewRepair(job,page,cover,current);
  try{if(current()!==true)return false;const again=scope(job,page,cover);if(again?.doc!==q.doc||again.stamp!==q.stamp)return false;}catch{return false;}
  if(!noteCurrentPreviewAttempt(job,page,cover))return false;
- refreshes.get(job).get(page).automatic=1;return true;
+ return true;
 }
 
 

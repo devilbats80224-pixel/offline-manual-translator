@@ -317,10 +317,10 @@ test('actual asynchronously queued Save click retains the reserved source genera
  const extract=(a,b)=>{const start=app.indexOf(a),end=app.indexOf(b,start);assert.ok(start>=0&&end>start);return app.slice(start,end);};
  const reserve=extract('function documentSaveAvailable(','function setButtons()'),handler=extract("$('save').onclick=async()=>{","$('reading').onclick");
  for(const scenario of ['direct','direct-running','queued','handoff-microtask','download-await','future-selection']){
-  const {job,a}=unseen();job.file={name:'synthetic.pdf'};const events=new Map(),batchDone=Promise.withResolvers(),exportDone=Promise.withResolvers(),exportEntered=Promise.withResolvers(),calls=[];
+  const {job,a}=unseen();job.file={name:'synthetic.pdf'};const events=new Map(),batchDone=Promise.withResolvers(),exportDone=Promise.withResolvers(),exportEntered=Promise.withResolvers(),calls=[];let auditDrains=0;
   const $=id=>{if(!events.has(id))events.set(id,{dataset:{},textContent:''});return events.get(id);};
   const activeBatch=scenario.startsWith('direct')?null:{completed:false,success:false,done:batchDone.promise};
-  const env={current:job,jobs:[job],nativeSelectionEpoch:7,cancelled:false,loading:false,running:scenario==='direct-running'?job:null,activeBatch,queuedExport:null,ordinarySaveHandoffPending:false,ordinarySaveWaitingJob:null,waitForSelectedOrdinarySavePages:async()=>true,currentOrdinarySourceHeldForSave:()=>[],scheduleOrdinaryVisualCompletion:()=>{},scheduleUnselectedPartialArchives:()=>{},syntheticPublic:false,syntheticFixtureCurrent:()=>true,$,
+  const env={current:job,jobs:[job],nativeSelectionEpoch:7,cancelled:false,loading:false,running:scenario==='direct-running'?job:null,activeBatch,queuedExport:null,ordinarySaveHandoffPending:false,ordinarySaveWaitingJob:null,waitForSelectedOrdinarySavePages:async()=>true,currentOrdinarySourceHeldForSave:()=>[],scheduleOrdinaryVisualCompletion:()=>{},scheduleUnselectedPartialArchives:()=>{},drainMountedCompletionAudit:()=>{auditDrains++;},syntheticPublic:false,syntheticFixtureCurrent:()=>true,$,
    readyDocument:()=>true,captureDocumentRenderGeneration,requireCurrentRenderGeneration,StaleRenderGenerationError,captureOutputCoverageContext,outputCoverageCurrent,coverageRevision:readRevision,
    setButtons:()=>{},redraw:()=>{},retrySettledEvidence:async()=>{calls.push('retry');},status:()=>{},
    exportResult:async(j,g)=>{assert.equal(j,job);assert.equal(g.current(),true);calls.push('export');exportEntered.resolve();if(scenario==='download-await'||scenario==='future-selection')await exportDone.promise;return {overflow:[],layout:[],blob:new Blob(['synthetic'])};},
@@ -331,7 +331,7 @@ test('actual asynchronously queued Save click retains the reserved source genera
   if(scenario==='download-await'||scenario==='future-selection'){await exportEntered.promise;if(scenario==='future-selection')x.select();else{a.tr='更新';job.sections[0].result[0]='更新';}exportDone.resolve();}
   await work;assert.deepEqual(x.state(),{active:false,queued:false,loading:false},scenario);
   const expected=scenario==='direct-running'?[]:scenario==='handoff-microtask'?['retry']:scenario==='download-await'||scenario==='future-selection'?['export','retry']:['export','download','history','retry'];
-  assert.deepEqual(calls,expected,scenario);
+  assert.deepEqual(calls,expected,scenario);assert.equal(auditDrains,1,'release of actual Save handoff drains deferred read-only audit');
   const stage=$('save').dataset.exportStage;
   assert.equal(stage,scenario==='direct-running'?'intent-unavailable':scenario==='handoff-microtask'?'intent-acquired':scenario==='download-await'||scenario==='future-selection'?'native-export-result-ready':'download-issued',scenario);
   if(['handoff-microtask','download-await','future-selection'].includes(scenario))assert.equal($('save').dataset.exportFailure,'stale');
@@ -442,11 +442,11 @@ test('actual Save click after progressive image completion drains revoked previe
  const app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8'),extract=(a,b)=>app.slice(app.indexOf(a),app.indexOf(b,app.indexOf(a)));
  const orchestration=extract('function documentSaveAvailable(','function setButtons()')+extract('function visualDraftPageTiming(','let sopWarmComparison')+extract("$('save').onclick=async()=>{","$('reading').onclick");
  for(const scenario of ['stable','stale-abort','background-abort','selection','source','cancelled-intent']){
-  const {job}=unseen(),events=new Map(),calls=[],replies=[],observed=[];job.file={name:'synthetic.pdf'};let channel;
+  const {job}=unseen(),events=new Map(),calls=[],replies=[],observed=[];let auditDrains=0;job.file={name:'synthetic.pdf'};let channel;
   const client=createNativePdfWorkerClient({version,newChannel:()=>channel={port1:{start(){},close(){}},port2:{close(){}}},start:()=>({terminate(){},postMessage(r){const port=channel.port1;replies.push(()=>port.onmessage?.({data:{kind:'singleton-scoped-reviewed',version,nonce:r.nonce,sourceSha,pageNumber:1,bytes,clean,visible,binding}}));}})});
   job.doc.export=async(images,_rep,p,cs,control)=>{calls.push(p===null?'save':'preview');const receipt=await client({...input,signal:['stale-abort','background-abort'].includes(scenario)?control?.signal:undefined});if(p!==null&&['stale-abort','background-abort'].includes(scenario)){assert.equal(receipt,null);return {direct:!!cs};}assert.ok(isNativeWorkerReceipt(receipt));if(p===null){assert.equal(images[0].result[0],'最新圖字');observed.push(receipt);}return {direct:!!cs,receipt,blob:new Blob([bytes]),layout:[],overflow:[]};};
   const $=id=>{if(!events.has(id))events.set(id,{dataset:{},textContent:''});return events.get(id);};
-  const env={current:job,jobs:[job],nativeSelectionEpoch:7,cancelled:false,loading:false,running:null,activeBatch:null,queuedExport:null,ordinarySaveHandoffPending:false,ordinarySaveWaitingJob:null,waitForSelectedOrdinarySavePages:async()=>true,currentOrdinarySourceHeldForSave:()=>[],scheduleOrdinaryVisualCompletion:()=>{},scheduleUnselectedPartialArchives:()=>{},syntheticPublic:false,syntheticFixtureCurrent:()=>true,fullSopOffline:false,__LITE__:false,$,prepareReviewedDamagedExportCover:noReviewedCover,
+  const env={current:job,jobs:[job],nativeSelectionEpoch:7,cancelled:false,loading:false,running:null,activeBatch:null,queuedExport:null,ordinarySaveHandoffPending:false,ordinarySaveWaitingJob:null,waitForSelectedOrdinarySavePages:async()=>true,currentOrdinarySourceHeldForSave:()=>[],scheduleOrdinaryVisualCompletion:()=>{},scheduleUnselectedPartialArchives:()=>{},drainMountedCompletionAudit:()=>{auditDrains++;},syntheticPublic:false,syntheticFixtureCurrent:()=>true,fullSopOffline:false,__LITE__:false,$,prepareReviewedDamagedExportCover:noReviewedCover,
    readyDocument:()=>true,captureDocumentRenderGeneration,requireCurrentRenderGeneration,StaleRenderGenerationError,captureOutputCoverageContext,outputCoverageCurrent,coverageRevision:readRevision,
    currentDocumentExport,reservePdfPreviewForSave,corrections:[],reviewedRasterNotes:async(_j,_p,v)=>v,halt:null,
    setButtons:()=>{},redraw:()=>{},retrySettledEvidence:async()=>{},status:(msg,bad)=>{if(bad)observed.push('held');},
@@ -467,7 +467,7 @@ test('actual Save click after progressive image completion drains revoked previe
    await new Promise(r=>setImmediate(r));
    if(['stable','stale-abort','background-abort'].includes(scenario)){assert.deepEqual(calls,['preview','save']);replies[1]();await work;assert.equal(observed.length,2);assert.ok(isNativeWorkerReceipt(observed[0]));assert.equal(observed[1],'download');}
    else {await work;assert.deepEqual(calls,['preview']);assert.deepEqual(observed,['held']);}
-   assert.equal(ui.loading(),false);
+   assert.equal(ui.loading(),false);assert.equal(auditDrains,1,'release of actual Save handoff drains deferred read-only audit');
   }finally{for(const reply of replies)reply();await preview.catch(()=>{});await work.catch(()=>{});}
  }
 });

@@ -41,7 +41,9 @@ test('a fresh current body, figure or group cover is automatically retried once 
  assert.equal(claimChangedPreviewRepair(job,1,{...reviewed,rows:[...reviewed.rows]},()=>true),false);
  assert.equal(claimChangedPreviewRepair(job,1,null,()=>true),false);
  job.imageSections[0]={lines:['Graphic'],result:['圖示']};assert.equal(claimChangedPreviewRepair(job,1,reviewed,()=>true),true);
- job.imageSections[0]={lines:['Other'],result:['其他']};assert.equal(claimChangedPreviewRepair(job,1,reviewed,()=>true),false,'max two automatic changed inputs');
+ job.imageSections[0]={lines:['Other'],result:['其他']};assert.equal(claimChangedPreviewRepair(job,1,reviewed,()=>true),true,'a third genuinely changed source/figure can be processed');
+ assert.equal(claimChangedPreviewRepair(job,1,reviewed,()=>true),false,'same input never repeats');
+ job.imageSections[0]={lines:['Graphic'],result:['圖示']};assert.equal(claimChangedPreviewRepair(job,1,reviewed,()=>true),false,'previously tried source cannot return as new');
 });
 test('physical work may proceed for exact complete approved cover despite held association; no target or matching owner no work',async()=>{
  const {hasCurrentPlacementWork,claimBackgroundPlacementAttempt}=await import('../src/current-page-completion.mjs'),f=fixture();
@@ -83,4 +85,14 @@ test('mounted read-only audit yields to actual Save waiting, handoff and reserva
  assert.equal(evaluate(states),true);for(const key of ['loading','running','activeBatch','ordinarySaveWaitingJob','ordinarySaveHandoffPending'])assert.equal(evaluate({...states,[key]:true}),false,key);
  assert.equal(evaluate({...states,pdfPreviewSaveReserved:()=>true}),false);
  assert.ok(s.includes('ordinarySaveHandoffPending=false;drainMountedCompletionAudit();'));
+});
+
+test('current scope identity accepts all genuinely changed dense source and cover rows, without repeated retries',()=>{
+ const {doc,entry}=fixture(),job={doc,sections:[entry],imageSections:[null]},cover={rows:Array.from({length:40},(_,i)=>({ordinal:i,source:'source '+i,target:'譯文 '+i}))};
+ entry.lines[0]='A'.repeat(1_050_000);entry.result[0]='B'.repeat(1_050_000);
+ assert.equal(noteCurrentPreviewAttempt(job,1,cover),true);
+ entry.lines[0]='now compact';entry.result[0]='目前文字';
+ for(let i=0;i<27;i++){cover.rows[39].target='已確認新譯文 '+i;assert.equal(claimChangedPreviewRepair(job,1,cover,()=>true),true);assert.equal(claimChangedPreviewRepair(job,1,cover,()=>true),false);}
+ cover.rows[39].target='已確認新譯文 1';assert.equal(claimChangedPreviewRepair(job,1,cover,()=>true),false,'historical input never retried');
+ cover.rows[39].target='新來源';assert.equal(claimChangedPreviewRepair(job,1,cover,()=>false),false);
 });
