@@ -382,3 +382,19 @@ test('colored warning and staggered source bands search measured vacant target g
  for(const line of natural.lines){assert.ok(line.scope[0]>=area[0]);assert.ok(line.scope[3]<=area[3]);}
  assert.equal(planOrdinaryBackedParagraph({...options,current:()=>false},yellow),null);
 });
+
+test('actual MIT terminal author source measured in-page crop is not rejected by an arbitrary pixel-allocation threshold',async()=>{
+ const {ordinaryLocalCropAdmissible}=await import('../src/pdf-local-multiline-preview.mjs');
+ // Exact current MIT page-2 original source SHOWs, viewport 1200/792,
+ // no raster/source/annotation foreign owner intersects this local author field.
+ const area=[60.06,335.28000000000003,611.82,477.18000000000006],pixelBounds=[91,476,928,692],pageSize=[928,1200],shows=[
+ [62.34000015258789,462.6443976593018,96.58442272491456,474.7223971557617],
+ [96.59979472427369,462.6443976593018,157.37848419036865,474.7223971557617],
+ [157.37958219032288,462.6443976593018,259.03022195243835,474.7223971557617]].map(bounds=>({bounds}));
+ const args={area,pixelBounds,pageSize,shows,naturalOrdinary:true};
+ assert.equal((pixelBounds[2]-pixelBounds[0])*(pixelBounds[3]-pixelBounds[1]),180792);
+ assert.equal(ordinaryLocalCropAdmissible(args),true);
+ assert.equal(ordinaryLocalCropAdmissible({...args,pixelBounds:[91,476,929,692]}),false);
+ assert.equal(ordinaryLocalCropAdmissible({...args,shows:[...shows,{bounds:[1,1,2,2]}]}),false);
+ assert.equal(ordinaryLocalCropAdmissible({...args,pixelBounds:[91,476,91,692]}),false);
+});

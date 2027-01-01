@@ -320,6 +320,17 @@ export function projectOrdinarySharedSelectedClean({mounted,clean,width:w,height
   return counts.every(n=>n>0)?result:null;
  }catch{return null;}
 }
+export function ordinaryLocalCropAdmissible({area,pixelBounds,pageSize,shows,naturalOrdinary=false}={}){
+ try{if(!Array.isArray(pixelBounds)||pixelBounds.length!==4||!pixelBounds.every(Number.isSafeInteger)||!Array.isArray(pageSize)||pageSize.length!==2||!pageSize.every(x=>Number.isSafeInteger(x)&&x>0)||!Array.isArray(area)||area.length!==4||!area.every(Number.isFinite)||area[0]>=area[2]||area[1]>=area[3]||!Array.isArray(shows)||!shows.length)return false;
+ const [L,T,R,B]=pixelBounds,[width,height]=pageSize,w=R-L,h=B-T;
+ // The ordinary source-owned route already has the actual source scene
+ // and exact mounted original. A real in-page crop may exceed the old
+ // fixed allocation threshold (including a one-pixel viewport roundtrip).
+ // Actual omission, protected ink and target fit remain independent.
+ if(L<0||T<0||R>width||B>height||w<=0||h<=0||!naturalOrdinary&&(w<20||h<12||w*h>90000||h>160))return false;
+ return shows.every(s=>Array.isArray(s?.bounds)&&s.bounds.length===4&&s.bounds.every(Number.isFinite)&&s.bounds[0]<s.bounds[2]&&s.bounds[1]<s.bounds[3]&&s.bounds[0]>=area[0]&&s.bounds[1]>=area[1]&&s.bounds[2]<=area[2]&&s.bounds[3]<=area[3]);
+ }catch{return false;}
+}
 export async function prepareNativeLocalMultilinePreview({unit,committedTarget=unit?.tr,source,sourceSession=null,sourceDocument=null,sourceSection=null,sourceOrdinal=null,edition,page,list,OPS,before,target,viewport,current,createCanvas,onStage,context={maintenanceContext:true},ordinaryVisual=false,ordinaryCleanToken=null,sourceRoleOnly=false}={}){
  const made=[],note=p=>{try{onStage?.("local-multiline-"+p);}catch{}},hold=p=>{note(p+"-held");return null;};try{
   note("begin");
@@ -429,7 +440,7 @@ export async function prepareNativeLocalMultilinePreview({unit,committedTarget=u
    if(extended&&links.disjoint([extended]))area=extended;
   }
   const [l0,t0]=viewport.convertToViewportPoint(area[0],area[3]),[r0,b0]=viewport.convertToViewportPoint(area[2],area[1]),L=Math.floor(l0),T=Math.floor(t0),R=Math.ceil(r0),B=Math.ceil(b0),w=R-L,h=B-T;
-  if(L<0||T<0||R>before.width||B>before.height||w<20||h<12||w*h>(naturalOrdinary?180000:90000)||h>(naturalOrdinary?360:160)||allShows.some(s=>s.bounds[0]<area[0]||s.bounds[1]<area[1]||s.bounds[2]>area[2]||s.bounds[3]>area[3]))return hold("crop-geometry");
+  if(!ordinaryLocalCropAdmissible({area,pixelBounds:[L,T,R,B],pageSize:[before.width,before.height],shows:allShows,naturalOrdinary}))return hold("crop-geometry");
   const pixelRegions=regions=>regions.filter(q=>overlap(q,area)).map(q=>{const a=viewport.convertToViewportPoint(q[0],q[3]),b=viewport.convertToViewportPoint(q[2],q[1]);return [Math.floor(a[0])-L,Math.floor(a[1])-T,Math.ceil(b[0])-L,Math.ceil(b[1])-T];});
   const protectedPixels=pixelRegions(foreign),vectorPixels=pixelRegions(vectors),foreignTextPixels=pixelRegions([...(native??[]).filter(q=>q.kind!=='vector').map(q=>q.scope),...(trailingUrl?[trailingUrl.url.bounds]:[]),...(links.scopes??[])]);
   const contains=(q,x,y)=>x>=q[0]&&x<q[2]&&y>=q[1]&&y<q[3];
