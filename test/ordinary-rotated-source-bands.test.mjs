@@ -32,3 +32,9 @@ test('rotated actual body owner remains current after disjoint independently com
  host=initial.slice();const stale=capture();host[24]=0;assert.equal(stale.current(),false,'cannot overwrite a different host before own commit');
  host=initial.slice();const oldSource=capture();host=stamp.slice();assert.ok(oldSource.markCommitted());source[0]=0;assert.equal(oldSource.current(),false,'whole source original custody stays exact');
 });
+
+test('exact Fo04 original caption source bands prefer contiguous local whitespace before crossing protected equipment photograph',()=>{
+ const W=1200,H=928,q=[82,299,206,493],hard=[[182,331,203,362],[113,364,175,395],[245,218,965,758]],r={supports:[[107,299,182,330],[85,331,183,362],[91,397,136,428],[135,397,158,428],[104,397,120,428],[157,397,173,428],[157,397,189,428],[188,397,198,428],[105,430,183,461],[82,462,126,493],[132,462,206,493]],target:'AMAT Centura 腔室濕式清潔前。',literalAnchors:[{text:'Centura',mark:'®',box:hard[0],bandBox:[85,331,183,362]}]};
+ const got=fitRotatedOrdinarySourceBands({...args,W,H,q,r,hard,nominal:31,base:new Uint8ClampedArray(W*H*4).fill(255),font:'Arial',forbidden:(x,y)=>hard.some(b=>contains(b,x,y))});
+ assert.ok(got);assert.equal(got.texts.join('').replace(/\s/gu,''),r.target.replace(/\s/gu,''));assert.ok(got.boxes.every(b=>b[2]<=245),'source caption must not jump across protected equipment photograph into unrelated far-right blank area');
+});

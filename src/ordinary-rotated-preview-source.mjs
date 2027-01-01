@@ -243,12 +243,16 @@ export function classifyRotatedOrdinarySourceDelta({width:W,height:H,selected,ha
 // Exact source band fallback, ordinary visual only. The caller supplies the
 // independently selected-only clean backing and protected/foreign geometry.
 // This helper does not confer source or native authority.
+// Use line envelopes, not duplicate/fragment individual SHOW heights.
+export function rotatedOrdinarySourceLineEnvelopes(supports){
+ const bands=[];
+ for(const b of supports.slice().sort((a,b)=>a[1]-b[1]||a[0]-b[0])){
+  const last=bands.at(-1);if(last&&b[1]<last[3]){last[0]=Math.min(last[0],b[0]);last[1]=Math.min(last[1],b[1]);last[2]=Math.max(last[2],b[2]);last[3]=Math.max(last[3],b[3]);}else bands.push(b.slice());
+ }return bands;
+}
 export function fitRotatedOrdinarySourceBands({r,q,W,H,hard,other,committed,nominal,viewport,font,make,base,forbidden}={}){
  const white=(data,k)=>data[k]===255&&data[k+1]===255&&data[k+2]===255&&data[k+3]===255;let target=null;
- const bands=[];
- for(const b of r.supports.slice().sort((a,b)=>a[1]-b[1]||a[0]-b[0])){
-  const last=bands.at(-1);if(last&&b[1]<last[3]){last[0]=Math.min(last[0],b[0]);last[1]=Math.min(last[1],b[1]);last[2]=Math.max(last[2],b[2]);last[3]=Math.max(last[3],b[3]);}else bands.push(b.slice());
- }
+ const bands=rotatedOrdinarySourceLineEnvelopes(r.supports);
  const anchors=r.literalAnchors??[];if((bands.length<2&&!anchors.length)||bands.length>24)return null;
  const parts=r.target.match(/[^\s\p{Script=Han}]+|\p{Script=Han}|\s+/gu)??[],obstacles=[...hard,...other,...committed],layer=make(W,H),ctx=layer.getContext('2d',{willReadFrequently:true});ctx.fillStyle='#000000';ctx.textBaseline='alphabetic';
  const bound=[];
@@ -263,14 +267,18 @@ export function fitRotatedOrdinarySourceBands({r,q,W,H,hard,other,committed,nomi
   for(const x of obstacles)if(x[1]<b[3]&&b[1]<x[3])ranges=ranges.flatMap(([l,r])=>x[2]<=l||r<=x[0]?[[l,r]]:[...(l<x[0]?[[l,x[0]]]:[]),...(x[2]<r?[[x[2],r]]:[])]);
   const center=(b[0]+b[2])/2;return ranges.filter(([l,r])=>r-l>=4).sort((a,c)=>(Number(c[0]<=center&&center<c[1])-Number(a[0]<=center&&center<a[1]))||(c[1]-c[0])-(a[1]-a[0])).map(([l,r])=>[l,b[1],r,b[3],center]);
  });
- for(const right of [...new Set([W,q[2]])]){
+ // A protected neighbouring artwork separates otherwise blank page
+ // space. Keep the caption in the actual contiguous source neighbourhood;
+ // extending through the photo to a far-side vacancy detaches the reading.
+ const neighbourRight=Math.min(W,...obstacles.filter(o=>o[0]>=q[2]&&o[1]<q[3]&&q[1]<o[3]).map(o=>o[0]));
+ for(const right of [...new Set([neighbourRight,q[2]])]){
   let rows=slots(right).map((choices,i)=>({choices,role:roles.find(r=>r.row===i)??null,row:i}));
   // A foreign mark embedded in one original horizontal line partitions it
   // into two actual independent vacancies. The Latin source token is bound
   // to the slot before the mark; the remaining target uses only the slot
   // after it. This preserves the actual printed trademark next to its brand.
   if(bands.length===1&&roles.length===1&&roles[0].mark){const a=roles[0],c=rows[0].choices;rows=[{choices:c.filter(x=>x[2]<=a.mark[0]),role:a,row:0},{choices:c.filter(x=>x[0]>=a.mark[2]),role:null,row:1}];}
-  for(const size of geometryFontSizeAttempts(Math.min(nominal,...bands.map(b=>(b[3]-b[1])/1.2)))){
+  for(const size of geometryFontSizeAttempts(Math.min(nominal,bands.map(b=>(b[3]-b[1])/1.2).sort((a,b)=>a-b)[Math.floor(bands.length/2)]))){
    ctx.font=size+'px "'+font+'"';ctx.clearRect(0,0,W,H);const boxes=[],texts=[];let at=0,failed=false;
    for(const [rowIndex,entry]of rows.entries()){
     if(at===parts.length){if(rows.slice(rowIndex).some(e=>e.role))failed=true;break;}
@@ -335,7 +343,7 @@ export async function prepareRotatedOrdinaryVisualPreview({plan,page,list,OPS,vi
   for(const [i,r]of plan.selected.entries()){
    if(invalid.has(i)||!changed[i].length){held.push({ordinals:r.ordinals,stage:'protected-source'});continue;}
    const base=output.data.slice();for(const k of changed[i])base.set(cleaned.subarray(k,k+4),k);
-   const q=r.scope,sourceHeights=r.supports.map(s=>s[3]-s[1]).filter(h=>Number.isFinite(h)&&h>0).sort((a,b)=>a-b),nominal=sourceHeights[Math.floor(sourceHeights.length/2)]??q[3]-q[1];let target=null;
+   const q=r.scope,sourceHeights=rotatedOrdinarySourceLineEnvelopes(r.supports).map(s=>s[3]-s[1]).filter(h=>Number.isFinite(h)&&h>0).sort((a,b)=>a-b),nominal=sourceHeights[Math.floor(sourceHeights.length/2)]??q[3]-q[1];let target=null;
    const other=plan.selected.filter(x=>x!==r).map(x=>x.scope),forbidden=(x,y)=>blocked(x,y)||other.some(r=>contains(r,x,y))||committed.some(r=>contains(r,x,y));
    // Candidate vacancies widen only into independently observed white
    // backing, within the existing source neighbourhood; no hard crop
