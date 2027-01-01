@@ -48,3 +48,15 @@ test('partial retained recovered body exposes only a closed owner refusal and no
  assert.deepEqual(seen,cases.map(x=>['paperflow-source-stage','retained-physical-owner-7-'+x+'-held']));}
  finally{console.info=info;if(orig)Object.defineProperty(globalThis,flag,orig);else delete globalThis[flag];}
 });
+
+test('adaptive final proof emits only the first closed owner stage and never rechecks or authorizes a refusal', async()=>{
+ const {finalAdaptiveGuardsCurrent,adaptiveFinalGuardStages}=await import('../src/ordinary-source-stage-diagnostic.mjs');
+ const call=[],seen=[],one=()=>{call.push(1);return true;},two=()=>{call.push(2);return false;},three=()=>{call.push(3);return true;};
+ const names=new WeakMap([[one,'atomic-supplement'],[two,'atomic-primary-protected'],[three,'private source']]);
+ assert.equal(finalAdaptiveGuardsCurrent([one,two,three],names,x=>seen.push(x)),false);
+ assert.deepEqual(call,[1,2]);assert.deepEqual(seen,['ui-layout-adaptive-final-atomic-primary-protected-held']);assert.ok(adaptiveFinalGuardStages.includes(seen[0]));
+ const bad=()=>{throw Error('private raw source')};names.set(bad,'arbitrary private');
+ assert.throws(()=>finalAdaptiveGuardsCurrent([bad],names,x=>seen.push(x)),/private raw source/);
+ assert.equal(seen.at(-1),'ui-layout-adaptive-final-other-held');
+ assert.equal(finalAdaptiveGuardsCurrent([two],names,()=>{throw Error('observer unavailable')}),false);
+});

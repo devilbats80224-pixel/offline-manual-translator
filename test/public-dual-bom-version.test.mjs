@@ -30,7 +30,7 @@ test('stale compact BOM reviews never fall through to ordinary composition',asyn
  const src=await text('src/layout.mjs');
  const a=src.indexOf('    const pendingCurrent='),b=src.indexOf('    if(!pendingCurrent()){observeGeneric(',a);
  assert.ok(a>0&&b>a,'exact pending-current gate must exist');
- const constructGate=new Function('pending','singletonPending','publicBomStartCurrent','telStartCurrent','urlCurrent','klaBoldStartCurrent','fo13Current','fitCurrent','atomicCurrent','visualAdmissionCurrent',src.slice(a,b)+'return pendingCurrent;');
+ const constructGate=new Function('pending','singletonPending','publicBomStartCurrent','telStartCurrent','urlCurrent','klaBoldStartCurrent','fo13Current','fitCurrent','atomicCurrent','visualAdmissionCurrent','joinedFo13',src.slice(a,b)+'return pendingCurrent;');
  const gate=(pending,publicBomStartCurrent,urlCurrent=()=>true,klaBoldStartCurrent=()=>true,fo13Current=()=>true,fitCurrent=()=>true,atomicCurrent=()=>true)=>constructGate(pending,null,publicBomStartCurrent,()=>true,urlCurrent,klaBoldStartCurrent,fo13Current,fitCurrent,atomicCurrent,()=>true);
  assert.equal(constructGate(null,null,()=>true,()=>false,()=>true,()=>true,()=>true,()=>true,()=>true,()=>true)(),false,'TEL stale guard stays independent');
  let live=true;const pending={displayPages:[{rows:[{kind:'public-bom',current:()=>live}]}]};
@@ -41,6 +41,7 @@ test('stale compact BOM reviews never fall through to ordinary composition',asyn
  assert.equal(gate(null,()=>true,()=>true,()=>true,()=>false)(),false,'Fo13 initial custody rejects stale after refusal');
  assert.equal(gate(null,()=>true,()=>true,()=>true,()=>true,()=>false)(),false,'fit custody stays independent');
  assert.equal(gate(null,()=>true,()=>true,()=>true,()=>true,()=>true,()=>false)(),false,'atomic custody stays independent');
+ assert.equal(constructGate(null,null,()=>true,()=>true,()=>true,()=>true,()=>true,()=>true,()=>true,()=>true,{current:()=>false})(),false,'stale joined native receipt cannot fall through');
  for(const kind of ['trailing-url-prefix','trailing-url-companion','fo13-two-line','atomic-primary','disjoint-fit']){
   let urlLive=true;const urlPending={displayPages:[{rows:[{kind,current:()=>urlLive}]}]};
   assert.equal(gate(urlPending,()=>true)(),true,kind);urlLive=false;assert.equal(gate(urlPending,()=>true)(),false,kind);

@@ -298,3 +298,41 @@ test('current default viewport Fo13 owner delta receipt uses actual frame dimens
  for(const modified of [{...d,width:0},{...d,count:928*1200+1},{...d,height:NaN},{...d,owners:0},{...d,sha:'wrong'},{...d,raw:'forged'}])assert.equal(publicFo13Diagnostic({...row,hostGenericPaint:modified})?.hostGenericPaint,undefined);
  for(const bad of [{placed:0},{fallback:true},{intent:false},{direct:false},{stage:'not-dispatched'},{host:'protected-crop-held'}])assert.equal(publicFo13Diagnostic({...row,...bad,hostGenericPaint:d})?.hostGenericPaint,undefined);
 });
+
+test('Fo13 actual old Save English source-only layout cannot be issued as native complete; exact independent native scoped rows remain accepted',async()=>{
+ const {currentFo13NativeSaveOwners,createFo13NativePreviewCustody}=await import('../src/fo13-native-preview-custody.mjs');
+ const start=(p)=>({section:{p},unit:{orig:'original-'+p},row:{localized:'核准譯文'+p},current:()=>true});
+ const a=start(4),b=start(5),starts=[a,b],boundary=(p,placed)=>({page:p,kind:'native-fo13-boundary',placed,intent:true,direct:false,enabled:true,fallback:false}),carrier=(s)=>({page:s.section.p,kind:'native-searchable-scoped-review',state:'adjusted',source:s.unit.orig,translation:s.row.localized});
+ const old={blob:new Blob(['old native source English']),direct:false,layout:[boundary(4,0),boundary(5,0),{page:4,source:a.unit.orig,translation:a.row.localized,state:'unsupported-layout',kind:'fo13-native-proof-pending'},{page:5,source:b.unit.orig,translation:b.row.localized,state:'unsupported-layout',kind:'fo13-native-proof-pending'}]};
+ assert.equal(currentFo13NativeSaveOwners(old,starts),false);
+ const good={...old,layout:[boundary(4,1),boundary(5,2),carrier(a),carrier(b),carrier(b)]};
+ assert.equal(currentFo13NativeSaveOwners(good,starts),true);
+ for(const rows of [good.layout.slice(0,-1),[...good.layout,{...old.layout[2]}],good.layout.map(r=>r.page===4&&r.kind==='native-searchable-scoped-review'?{...r,previewOnly:true}:r),good.layout.map(r=>r.page===4&&r.kind==='native-fo13-boundary'?{...r,fallback:true}:r),good.layout.map(r=>r.page===5&&r.kind==='native-searchable-scoped-review'?{...r,translation:'錯譯'}:r)])assert.equal(currentFo13NativeSaveOwners({...good,layout:rows},starts),false);
+ const unbranded=createFo13NativePreviewCustody({revision:()=>0});
+ assert.equal(unbranded.remember({start:a,receipt:{sourceSha:fo13NativeEdition,pageNumber:4},previewCurrent:()=>true}),false);
+ assert.equal(await unbranded.join({source:new Uint8Array(14),page4:a,page5:b,current:()=>true}),null);
+ const layout=await readFile(new URL('../src/layout.mjs',import.meta.url),'utf8');
+ assert.match(layout,/joinedFo13=explicitSave&&fo13Start&&fo13Page4Start\?await fo13PreviewCustody\.join/u);
+ assert.match(layout,/if\(explicitSave&&fo13Start&&fo13Page4Start&&!joinedFo13\)\{observeGeneric\('native-export-null-fo13-preview-artifact-held'\);return null;\}/u);
+ assert.match(layout,/if\(joinedFo13&&\(s===fo13Start\.section\|\|s===fo13Page4Start\.section\)\)\{[\s\S]*?continue;/u);
+ assert.match(layout,/if\(explicitSave&&\(fo13Start\|\|fo13Page4Start\)\)\{observeGeneric\('native-export-null-fo13-owner-held'\);return null;\}/u);
+});
+
+test('protected native preparation requests exact source owner pages without selection and reuses same current receipt; only changed held source resumes',async()=>{
+ const {nextStrictNativePreviewPreparation}=await import('../src/strict-native-preview-preparation.mjs');
+ const completed=new Set(),doc={sections:Array.from({length:6},(_,i)=>({p:i+1})),nativePreviewPreparationPages:()=>[4,5],nativePreviewPreparationReady:p=>completed.has(p)};
+ const j={doc},state=new WeakMap(),ready=()=>true;
+ assert.equal(nextStrictNativePreviewPreparation([j],state,ready).page,4);
+ assert.equal(nextStrictNativePreviewPreparation([j],state,(_j,p)=>p===4),null,'both current source inputs must be ready before painting');
+ completed.add(4);assert.equal(nextStrictNativePreviewPreparation([j],state,ready).page,5);
+ let same=true;state.set(j,{doc,held:new Map([[5,{current:()=>same}]])});assert.equal(nextStrictNativePreviewPreparation([j],state,ready),null,'terminal unchanged refusal is not repeatedly rendered');
+ same=false;assert.equal(nextStrictNativePreviewPreparation([j],state,ready).page,5);completed.add(5);assert.equal(nextStrictNativePreviewPreparation([j],state,ready),null);
+ const app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8'),preview=await readFile(new URL('../src/pdf-preview-scope.mjs',import.meta.url),'utf8');
+ assert.match(app,/function scheduleOrdinaryVisualCompletion\(j\)\{[\s\S]*?scheduleStrictNativePreviewPreparation\(/u);
+ assert.match(app,/for\(const p of pages\)if\(!await ensureOrdinaryVisualSource\(j,doc,p\)/u);
+ assert.match(app,/const frame=await getPdfDirectPreview\(j,page,[\s\S]*?nativeScopedPreview:true,nativeOrdinaryVisualDraftOverlay:!fullSopOffline,background:true/u);
+ assert.match(app,/const settledFull=protectedPrepared\?\?/u);
+ assert.match(app,/const ordinaryReadyCover=!protectedPrepared&&/u);
+ assert.match(app,/return strictNativePreparationReady\(job\)&&job\?\.doc\?\.sameFormatExportAvailable/u);
+ assert.match(preview,/const protectedPreparationPages=job\.doc\.nativePreviewPreparationPages\?\.\(\)\?\?\[\];/u);
+});

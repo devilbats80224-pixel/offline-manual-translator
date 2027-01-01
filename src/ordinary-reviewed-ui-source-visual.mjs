@@ -256,6 +256,130 @@ export function reviewedUIAdjacentTargetOnly({proof,owner,cell,box}={}){
  const x=Math.max(source[0],box[0])<Math.min(source[2],box[2]),y=Math.max(source[1],box[1])<Math.min(source[3],box[3]);
  return safe[0]&&x&&box[1]>=a[3]||safe[1]&&x&&box[3]<=a[1]||safe[2]&&y&&box[2]<=a[0]||safe[3]&&y&&box[0]>=a[2];
 }
+// Exact authored menu/parameter labels have a verified replaceable text
+// cell. Natural target line wrapping is a layout choice only. The retained
+// source owner/crop, actual host, background and protected ink are still
+// authenticated by the ordinary source-cell compositor before this runs.
+export function reviewedUINaturalTargetRole({proof,owner,cell}={}){
+ if(proof?.current?.()!==true||proof.cameraControlAdjacent===true||!proof.owners?.includes(owner)||!owner?.cells?.includes(cell)||reviewedPanels.sourceOnly!==true||reviewedPanels.paintAuthority!==false||reviewedPanels.saveAuthority!==false)return null;
+ const hits=(reviewedPanels.naturalTargetCells??[]).filter(pin=>['reviewed-authored-ui-menu-button-label','reviewed-authored-ui-parameter-label','reviewed-authored-ui-selected-control','reviewed-authored-ui-parameter-table-row'].includes(pin.role)&&pin.edition===proof.edition&&pin.page===proof.page&&pin.operatorIndex===owner.operatorIndex&&pin.ownerRGBA===owner.rgbaSHA&&near(pin.ownerAnchor,owner.anchor)&&pin.ordinal===cell.ordinal&&pin.assetCropSHA===cell.assetCropSHA&&pin.sourceSHA===sourceHash(cell.source)&&pin.targetSHA===sourceHash(cell.target));
+ return hits.length===1&&inBox(cell.assetBox,owner.width,owner.height)?hits[0].role:null;
+}
+function naturalLabelTokens(text){
+ // Keep exact ASCII model/unit/abbreviation runs intact. The natural CJK
+ // word boundaries are preferred; if a whole CJK word cannot fit, its real
+ // code points remain candidate wrap boundaries without altering text.
+ try{
+  if(typeof Intl?.Segmenter==='function')return [...new Intl.Segmenter('zh-Hant',{granularity:'word'}).segment(text)].map(x=>x.segment);
+ }catch{}
+ return text.match(/[\p{Script=Han}]|[^\p{Script=Han}\s]+|\s+/gu)??[];
+}
+export function fitNaturalReviewedUITarget({target,prior,backdrop,width:w,height:h,createCanvas,font='"Noto Sans CJK TC","PingFang TC","Microsoft JhengHei",sans-serif'}={}){
+ if(typeof target!=='string'||!target.trim()||!imageSize(w,h)||prior?.length!==w*h*4||!backdrop||typeof createCanvas!=='function')return null;
+ const top=backdrop.protectedTop??0;if(top<0||top>=h)return null;
+ let canvas;
+ try{
+  canvas=createCanvas(w,h);const g=canvas.getContext('2d',{willReadFrequently:true}),paragraphs=target.split('\n'),maxHeight=h-top;
+  const horizontal=line=>{const m=g.measureText(line.trim()),left=m.actualBoundingBoxLeft,right=m.actualBoundingBoxRight,ascent=m.actualBoundingBoxAscent,descent=m.actualBoundingBoxDescent,anchor=backdrop.sourceAlignment==='left'?Math.max(1,backdrop.sourceInkLeft)+left:w/2;
+   return [left,right,ascent,descent,anchor].every(Number.isFinite)&&m.width>0&&ascent+descent>0&&anchor-left>0&&anchor+right<w?{m,anchor}:null;};
+  const wrap=paragraph=>{
+   const text=paragraph.trim();if(!text)return null;
+   if(horizontal(paragraph))return [paragraph];
+   const concepts=paragraph.match(/[^／/]+(?:[／/]|$)/gu);
+   if(concepts?.length>1&&concepts.join('')===paragraph)return concepts.every(x=>horizontal(x))?concepts:null;
+   const tokens=naturalLabelTokens(paragraph);
+   // Parenthesized engineering literals remain intact. Join the Segmenter
+   // output into ASCII runs around parentheses/units before measuring.
+   const units=[];for(const v of tokens){if(units.length&&/^[\x20-\x7E]+$/u.test(v)&&/^[\x20-\x7E]+$/u.test(units.at(-1)))units[units.length-1]+=v;else units.push(v);}
+   let line='',lines=[];
+   for(const token of units){if(horizontal(line+token)||!(line+token).trim()){line+=token;continue;}
+    if(line.trim()){lines.push(line);line='';}
+    if(horizontal(token)||!token.trim()){line=token;continue;}
+    if(!/^[\p{Script=Han}]+$/u.test(token))return null;
+    for(const v of token){if(horizontal(line+v)){line+=v;continue;}if(line.trim())lines.push(line);if(!horizontal(v))return null;line=v;}
+   }
+   if(line.trim())lines.push(line);return lines.length&&lines.join('')===paragraph?lines:null;
+  };
+  // Measure the largest visible complete target candidate, with no source
+  // line-count, fixed font, or summed source-ink per-target-line requirement.
+  for(const size of geometryFitSizes(maxHeight,{preferred:Number.MIN_VALUE,coordinateExtent:Math.max(w,h)})){
+   g.font=(backdrop.sourceWeight==='bold'?'bold ':'')+size+'px '+font;g.textAlign=backdrop.sourceAlignment==='left'?'left':'center';g.textBaseline='alphabetic';g.fillStyle=backdrop.inkColor?'rgb('+backdrop.inkColor.join(',')+')':'#141414';
+   const parts=paragraphs.map(wrap);if(parts.some(a=>!a))continue;
+   const lines=parts.flat(),band=maxHeight/lines.length,metrics=lines.map(horizontal);
+   if(metrics.some(x=>!x||x.m.actualBoundingBoxAscent+x.m.actualBoundingBoxDescent>=band))continue;
+   g.clearRect(0,0,w,h);for(const [i,line]of lines.entries()){const {m,anchor}=metrics[i];g.fillText(line.trim(),anchor,top+band*(i+.5)+(m.actualBoundingBoxAscent-m.actualBoundingBoxDescent)/2);}
+   const mask=g.getImageData(0,0,w,h).data,visible=Array(lines.length).fill(false);let clipped=false;
+   for(let k=3;k<mask.length;k+=4)if(mask[k]){const x=(k-3)/4%w,y=Math.floor((k-3)/4/w);visible[Math.min(lines.length-1,Math.max(0,Math.floor((y-top)/band)))]=true;if(x===0||x===w-1||y<top||y===0||y===h-1)clipped=true;}
+   if(!visible.some(Boolean))break;
+   if(clipped||!visible.every(Boolean))continue;
+   const pixels=composeReviewedUICell(prior,mask,backdrop);if(!pixels)continue;
+   // The exact full target spelling is retained; only whitespace at a
+   // visual line boundary may move to the next row.
+   if(lines.join('')!==paragraphs.join(''))continue;
+   return Object.freeze({pixels,lines:Object.freeze(lines.slice()),size,complete:true});
+  }
+  return null;
+ }catch{return null;}finally{if(canvas)canvas.width=canvas.height=0;}
+}
+// Current authored parameter rows require readable adjacent target labels
+// rather than compressed re-rasterized CJK inside a tiny original row.
+// Measure the actual source-facing paper beside this exact UI owner. The
+// original row intervals define independent placement bands, so all values,
+// source controls, and the row-to-meaning association remain visible.
+export function prepareReviewedSourceFacingUITableRows({proof,owner,members,viewport,before,host,protectedRects=[],createCanvas,current}={}){
+ const out=[];let scratch;
+ try{
+  const live=()=>current?.()===true&&proof?.current?.()===true;
+  if(!live()||!Array.isArray(members)||!members.length||!proof.owners?.includes(owner)||!host?.canvas||before===host.canvas||before.width!==host.canvas.width||before.height!==host.canvas.height||!protectedRects.every(rect))return out;
+  const original=before.getContext('2d',{willReadFrequently:true}),W=before.width,H=before.height,ownerPixels=currentReviewedUICellBox(owner,{assetBox:[0,0,owner.width,owner.height]},viewport);
+  if(!ownerPixels||!inBox(ownerPixels,W,H))return out;
+  const rows=members.slice().sort((a,b)=>a.sourcePixels[1]-b.sourcePixels[1]);
+  if(rows.some(a=>a.owner!==owner||reviewedUINaturalTargetRole({proof,owner,cell:a.cell})!=='reviewed-authored-ui-parameter-table-row'||!reviewedUIAdjacentTargetOnly({proof,owner,cell:a.cell})||!eq(currentReviewedUICellBox(owner,a.cell,viewport),a.sourcePixels)))return out;
+  const sideOf=({cell})=>{const [l,t,r,b]=cell.assetBox,d=[t,owner.height-b,l,owner.width-r],m=Math.min(...d);return d[3]===m?'right':d[2]===m?'left':null;};
+  const side=sideOf(rows[0]);if(!side||rows.some(a=>sideOf(a)!==side))return out;
+  const centers=rows.map(a=>(a.sourcePixels[1]+a.sourcePixels[3])/2);if(centers.some((y,i)=>i&&y<=centers[i-1]))return out;
+  const gFont='"Noto Sans CJK TC","PingFang TC","Microsoft JhengHei",sans-serif';scratch=createCanvas(1,1);const measure=scratch.getContext('2d');
+  const occupied=protectedRects.slice(),paper=(a,b,color)=>a.length===b.length&&a.length>0&&eq(a,b)&&a.every((v,i)=>v===color[i%4]);
+  for(const [i,a]of rows.entries()){
+   if(!live())return [];
+   const [sx,sy,sr,sb]=a.sourcePixels,source=original.getImageData(sx,sy,sr-sx,sb-sy),sourceCurrent=()=>live()&&eq(source.data,a.sourceStamp)&&eq(original.getImageData(sx,sy,sr-sx,sb-sy).data,a.sourceStamp)&&eq(host.getImageData(sx,sy,sr-sx,sb-sy).data,a.sourceStamp);
+   if(!sourceCurrent())continue;
+   const y=Math.max(ownerPixels[1],i?Math.round((centers[i-1]+centers[i])/2):Math.floor(centers[i]-(centers[i+1]!==undefined?(centers[i+1]-centers[i])/2:(sb-sy)/2)));
+   const bottom=Math.min(ownerPixels[3],i+1<rows.length?Math.round((centers[i]+centers[i+1])/2):Math.ceil(centers[i]+(i?(centers[i]-centers[i-1])/2:(sb-sy)/2)));
+   const h=bottom-y;if(h<=0||y>=sb||bottom<=sy)continue;
+   const edge=side==='right'?ownerPixels[2]:ownerPixels[0],edgePixel=side==='right'?edge:edge-1;
+   if(edgePixel<0||edgePixel>=W)continue;
+   const color=original.getImageData(edgePixel,y,1,1).data;if(color[3]!==255)continue;
+   // Every candidate column belongs to the same actual blank paper in
+   // both mounted planes and must stay outside all protected owners.
+   let available=0;
+   for(let xx=edgePixel;xx>=0&&xx<W;xx+=side==='right'?1:-1){
+    const q=[xx,y,xx+1,bottom];if(occupied.some(z=>overlap(q,z))||!paper(original.getImageData(xx,y,1,h).data,host.getImageData(xx,y,1,h).data,color))break;available++;
+   }
+   if(!available)continue;
+   for(const size of geometryFitSizes(h,{preferred:Number.MIN_VALUE,coordinateExtent:Math.max(W,H)})){
+    measure.font=size+'px '+gFont;const m=measure.measureText(a.cell.target),ascent=m.actualBoundingBoxAscent,descent=m.actualBoundingBoxDescent,left=m.actualBoundingBoxLeft,right=m.actualBoundingBoxRight;
+    if(![ascent,descent,left,right,m.width].every(Number.isFinite)||m.width<=0||ascent+descent<=0)break;
+    const w=Math.ceil(left+right)+2;if(w<=0||w>available||ascent+descent>=h)continue;
+    const x=side==='right'?edge:edge-w,q=[x,y,x+w,bottom];if(!inBox(q,W,H)||occupied.some(z=>overlap(q,z)))continue;
+    const base=host.getImageData(x,y,w,h),originalStamp=original.getImageData(x,y,w,h).data.slice();
+    if(!paper(originalStamp,base.data,color))continue;
+    const tile=createCanvas(w,h);
+    try{
+     const g=tile.getContext('2d',{willReadFrequently:true});g.font=size+'px '+gFont;g.fillStyle='#1c3746';g.textAlign='left';g.textBaseline='alphabetic';g.fillText(a.cell.target,1+left,h/2+(ascent-descent)/2);
+     const mask=g.getImageData(0,0,w,h).data;let visible=false,clipped=false;for(let j=3;j<mask.length;j+=4)if(mask[j]){visible=true;const xx=(j-3)/4%w,yy=Math.floor((j-3)/4/w);if(xx===0||xx===w-1||yy===0||yy===h-1)clipped=true;}
+     if(!visible)break;if(clipped)continue;
+     g.clearRect(0,0,w,h);g.putImageData(base,0,0);g.font=size+'px '+gFont;g.fillStyle='#1c3746';g.textAlign='left';g.textBaseline='alphabetic';g.fillText(a.cell.target,1+left,h/2+(ascent-descent)/2);
+     const target=g.getImageData(0,0,w,h),hostStamp=base.data.slice(),targetStamp=target.data.slice();let committed=false,valid=true;
+     const guard=()=>{try{return valid=valid&&sourceCurrent()&&eq(original.getImageData(x,y,w,h).data,originalStamp)&&eq(host.getImageData(x,y,w,h).data,committed?targetStamp:hostStamp);}catch{return valid=false;}};
+     const commit=()=>{if(!guard())return false;if(committed)return true;host.putImageData(target,x,y);committed=true;if(!guard()){host.putImageData(base,x,y);return false;}return true;};
+     if(guard()&&!eq(hostStamp,targetStamp)){out.push(Object.freeze({member:a,box:Object.freeze(q),fontSize:size,current:guard,commit}));occupied.push(q);break;}
+    }finally{tile.width=tile.height=0;}
+   }
+  }
+  return live()?Object.freeze(out):[];
+ }catch{return [];}finally{if(scratch)scratch.width=scratch.height=0;}
+}
 export function reviewedUIInnerPanelContains({proof,owner,cell,box}={}){
  if(!rect(box)||!owner?.cells?.includes(cell))return false;
  const hits=currentReviewedBlankPanels(proof,owner).filter(pin=>pin.readings.some(r=>r.ordinal===cell.ordinal)&&(()=>{const p=reviewedUISourceCellRect(owner,{assetBox:pin.assetBox});return p&&box[0]>=p[0]&&box[1]>=p[1]&&box[2]<=p[2]&&box[3]<=p[3];})());
@@ -288,8 +412,8 @@ export function reviewedUITinyFragmentInkCollapsed({origin,planned,host,width,he
 // when the coherent tile cannot fit. These are competing placements of
 // the SAME readings, not additional notes or different source authority.
 export function reviewedUIAdjacentStrategies(adjacent,project,clamp){
- const bands=[],legacyBands=new Map();
- for(const a of adjacent){
+ const bands=[],legacyBands=new Map(),preferred=adjacent.filter(a=>a.targetOnlyPreferred===true),ordinary=adjacent.filter(a=>a.targetOnlyPreferred!==true);
+ for(const a of ordinary){
   const b=a.cell.assetBox,key=JSON.stringify([a.owner.operatorIndex,b[1],b[3]]),legacy=legacyBands.get(key)??[];legacy.push(a);legacyBands.set(key,legacy);
   const matches=bands.filter(g=>g[0].owner===a.owner&&(a.legendGroup?g[0].legendGroup===a.legendGroup:!g[0].legendGroup&&g.some(v=>{const q=v.cell.assetBox;return a.camera?q[1]===b[1]&&q[3]===b[3]:Math.max(q[1],b[1])<Math.min(q[3],b[3]);})));
   if(!matches.length)bands.push([a]);else{matches[0].push(a);for(const g of matches.slice(1)){matches[0].push(...g);bands.splice(bands.indexOf(g),1);}}
@@ -301,11 +425,12 @@ export function reviewedUIAdjacentStrategies(adjacent,project,clamp){
  };
  const compact=bands.map((members,i)=>make(members,'compact-'+i,{compact:!members[0].camera})).sort((a,b)=>Number(!!b.members[0].legendGroup)-Number(!!a.members[0].legendGroup)||b.members.length-a.members.length);
  const legacy=[...legacyBands.values()].map((members,i)=>make(members,'authored-band-'+i));
- const single=adjacent.map((a,i)=>make([a],'individual-'+i,{compact:!a.camera,relaxedAttachment:true}));
+ const single=ordinary.map((a,i)=>make([a],'individual-'+i,{compact:!a.camera,relaxedAttachment:true}));
  const targetOnly=adjacent.flatMap((a,i)=>a.targetOnly?[{...make([a],'target-only-'+i,{compact:true}),lines:[a.cell.target],targetOnly:true,sourceFacingOnly:true}]:[]);
  // Existing camera source group/geometry remains unchanged.
  if(adjacent.every(a=>a.camera))return {groups:legacy,strategies:[legacy.map(g=>g.id)]};
- const ids=a=>a.map(g=>g.id);
+ const preferredGroups=targetOnly.filter(g=>preferred.includes(g.members[0]));
+ const ids=a=>[...preferredGroups,...a].map(g=>g.id);
  const focus=new Set(compact.filter(g=>g.members[0].legendGroup));
  for(const owner of new Set(adjacent.map(a=>a.owner))){
   const mine=compact.filter(g=>g.members[0].owner===owner),top=mine.filter(g=>g.members.length>1&&!g.members[0].legendGroup).sort((a,b)=>a.figure[1]-b.figure[1])[0],long=mine.filter(g=>g.members.length===1).sort((a,b)=>b.lines[0].length-a.lines[0].length)[0];
@@ -405,11 +530,13 @@ export async function prepareOrdinaryReviewedUIVisual({doc,page,reading,placemen
     // English, including actionable button labels, and the textured
     // screenshot backing. Only adjacent bilingual paper ink is attempted,
     // after the same source asset/crop and current host checks.
+    const naturalRole=reviewedUINaturalTargetRole({proof,owner,cell});
     const preserveAndRead=(sourceSupport=0)=>{
      const targetOnly=reviewedUIAdjacentTargetOnly({proof,owner,cell});
      if((reviewedPanels.targetOnlyNotes??[]).some(pin=>pin.edition===proof.edition&&pin.page===page&&pin.operatorIndex===owner.operatorIndex&&pin.ordinal===cell.ordinal))stage(targetOnly?'target-only-role-current':'target-only-role-held');
-     adjacent.push({owner,cell,sourcePixels:q,sourceStamp:a.data.slice(),sourceSupport,targetOnly,legendGroup:reviewedUIAdjacentLegendGroup({proof,owner,cell})??claimedLegend.get(cell.ordinal),camera:proof.cameraControlAdjacent===true});
+     adjacent.push({owner,cell,sourcePixels:q,sourceStamp:a.data.slice(),sourceSupport,targetOnly,targetOnlyPreferred:targetOnly&&naturalRole==='reviewed-authored-ui-selected-control',sourceFacingTable:targetOnly&&naturalRole==='reviewed-authored-ui-parameter-table-row',legendGroup:reviewedUIAdjacentLegendGroup({proof,owner,cell})??claimedLegend.get(cell.ordinal),camera:proof.cameraControlAdjacent===true});
     };
+    if(['reviewed-authored-ui-selected-control','reviewed-authored-ui-parameter-table-row'].includes(naturalRole)){preserveAndRead();continue;}
     if(proof.cameraControlAdjacent||claimed.has(cell.ordinal)||sourceProtected){preserveAndRead();continue;}
     const role=currentBackingRole(proof.edition,page,owner,cell);
     let protectedTop=0;
@@ -455,10 +582,14 @@ export async function prepareOrdinaryReviewedUIVisual({doc,page,reading,placemen
      }
     }finally{canvas.width=canvas.height=0;}
     if(!live()){held(cell,"current-held");continue;}
-    if(!composed){preserveAndRead(sourceSupport);continue;}
     const lineCount=cell.target.split('\n').length,inkTop=backdrop.protectedTop??0;
-    const targetSupports=Array.from({length:lineCount},(_,i)=>reviewedUIInkSupport(composed,w,h,backdrop,Math.floor(inkTop+(h-inkTop)*i/lineCount),Math.floor(inkTop+(h-inkTop)*(i+1)/lineCount)));
-    if(sourceSupport>0&&targetSupports.some(v=>v<sourceSupport)){preserveAndRead(sourceSupport);stage('source-relative-adjacent');continue;}
+    const targetSupports=composed?Array.from({length:lineCount},(_,i)=>reviewedUIInkSupport(composed,w,h,backdrop,Math.floor(inkTop+(h-inkTop)*i/lineCount),Math.floor(inkTop+(h-inkTop)*(i+1)/lineCount))):[];
+    const sourceRelativeHeld=sourceSupport>0&&targetSupports.some(v=>v<sourceSupport);
+    if((!composed||sourceRelativeHeld)&&naturalRole){
+     const natural=fitNaturalReviewedUITarget({target:cell.target,prior:prior.data,backdrop,width:w,height:h,createCanvas,font});
+     if(natural?.complete&&live()){composed=natural.pixels;stage('natural-target-wrap-current');}
+     else{preserveAndRead(sourceSupport);stage('natural-target-wrap-held');continue;}
+    }else if(!composed||sourceRelativeHeld){preserveAndRead(sourceSupport);if(sourceRelativeHeld)stage('source-relative-adjacent');continue;}
     const out=host.createImageData(w,h);out.data.set(composed);
     const originalStamp=a.data.slice(),hostStamp=prior.data.slice(),targetStamp=composed.slice();let committed=false,valid=true;
     const currentCell=()=>{try{return valid=valid&&live()&&eq(original.getImageData(x,y,w,h).data,originalStamp)&&eq(host.getImageData(x,y,w,h).data,committed?targetStamp:hostStamp);}catch{return valid=false;}};
@@ -467,6 +598,13 @@ export async function prepareOrdinaryReviewedUIVisual({doc,page,reading,placemen
    }
   }
   if(adjacent.length&&live()){
+   const table=adjacent.filter(a=>a.sourceFacingTable),tablePlaced=new Set();
+   for(const owner of new Set(table.map(a=>a.owner))){
+    const members=table.filter(a=>a.owner===owner),plans=prepareReviewedSourceFacingUITableRows({proof,owner,members,viewport,before,host,protectedRects:[...occupied,...rasters.map(project)].filter(q=>inBox(q,W,H)),createCanvas,current:live});
+    for(const plan of plans){const a=plan.member,{cell}=a;tablePlaced.add(a);occupied.push(plan.box);result.push(Object.freeze({ordinal:cell.ordinal,source:cell.source,translation:cell.target,operatorIndex:owner.operatorIndex,sourceBox:reviewedUISourceCellRect(owner,cell),anchor:owner.anchor,box:plan.box,protectedBoxes:Object.freeze([plan.box]),adjacent:true,targetOnly:true,current:plan.current,commit:plan.commit,previewOnly:true,saveAuthority:false}));}
+   }
+   if(tablePlaced.size)stage('source-facing-table-prepared');
+   for(const a of table)if(!tablePlaced.has(a))held(a.cell,'target-fit-held');
    const scratch=createCanvas(W,H);
    try{
     const g=scratch.getContext('2d',{willReadFrequently:true});g.drawImage(host.canvas,0,0);
@@ -492,7 +630,7 @@ export async function prepareOrdinaryReviewedUIVisual({doc,page,reading,placemen
      for(const [i,a]of selected.entries()){const {owner,cell}=a;placedInside.add(a);result.push(Object.freeze({ordinal:cell.ordinal,source:cell.source,translation:cell.target,operatorIndex:owner.operatorIndex,sourceBox:reviewedUISourceCellRect(owner,cell),anchor:owner.anchor,box:plan.lineBoxes[i],protectedBoxes:Object.freeze([plan.box]),adjacent:true,inner:true,current:guard,commit,previewOnly:true,saveAuthority:false}));}
      occupied.push(plan.box);stage('inner-panel-prepared');
     }
-    const remaining=adjacent.filter(a=>!placedInside.has(a));
+    const remaining=adjacent.filter(a=>!placedInside.has(a)&&!a.sourceFacingTable);
     const {groups,strategies}=reviewedUIAdjacentStrategies(remaining,project,clamp);
     const placed=placeVerifiedAdjacentPhotoReadings({before,host:g,groups,strategies,protectedRects,createCanvas,current:live,preferSourceAttachment:remaining.some(a=>!a.camera),onTargetOnlyStage:reason=>stage('target-only-'+reason),acceptLine:(group,i,{prior,target,width,height})=>{
      const sourceSupport=group.members[i].sourceSupport;

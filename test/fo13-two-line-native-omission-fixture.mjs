@@ -1,3 +1,5 @@
+import {proveNativeGenericOmissionPreservation} from '../src/native-original-resource-preservation.mjs';
+import {createFo13NativePreviewCustody} from '../src/fo13-native-preview-custody.mjs';
 import {fo13ExteriorStroke942SHA,fo13ExteriorStroke942Scope} from '../src/fo13-source-stroke-inventory.mjs';
 import {verifyFo13Page5CurrentOwnerCrops} from './fo13-live-owner-source-crop.mjs';
 import {fo13Page4CurrentOwnerFilter,prepareFo13Page4CurrentOwnerClean} from '../src/fo13-current-owner-clean.mjs';
@@ -277,6 +279,7 @@ async function verifyFo13Page4Source({source,prior,priorRequest,painted,open,OPS
  const args={source:original,sourceSha:fo13NativeEdition,pageNumber:4,displayRotation:0,targets,open,OPS};
  const r=await prepareSourceBoundPageOmission(args);assert.ok(r);assert.equal(r.binding.operators,3);assert.equal(r.binding.changedStreams,1);assert.equal(exactFo13Page4Scopes(r.binding.scopes),true);assert.equal(await sameFo13NonselectedPages(doc,await PDFDocument.load(r.bytes,{updateMetadata:false,throwOnInvalidObject:true})),true);
  const hostClean4=await prepareFo13HostCleanSource({...opts,current:()=>true});assert.ok(hostClean4);assert.equal(hostClean4.binding.operators,3);assert.equal(hostClean4.binding.sha,r.binding.sha);assert.deepEqual(hostClean4.bytes,r.bytes);
+ assert.equal((await proveNativeGenericOmissionPreservation({source:original,sourceSha:fo13NativeEdition,candidate:r.bytes,selectedPage:4,current:()=>true}))?.candidateSHA,r.binding.sha,'actual source graph uses exact generic preservation, not legacy bounded native object inventory');
  let forbiddenOpen=0;for(const change of [{current:()=>false},{request:{...request,pageNumber:3}},{request:{...request,rows:[{...request.rows[0],localized:'foreign'}]}}])assert.equal(await prepareFo13HostCleanSource({...opts,current:()=>true,open:()=>{forbiddenOpen++;throw Error('unbound p4');},...change}),null);assert.equal(forbiddenOpen,0);
 
  const derivative={source:prior.bytes,sourceSha:prior.binding.sha,fo13Page4Original:original};
@@ -303,5 +306,45 @@ async function verifyFo13Page4Source({source,prior,priorRequest,painted,open,OPS
  const phases=[],jointPaint=await prepareFo13Page4NativeCandidate({source:painted.bytes,sourceSha:painted.binding.sha,original,priorPage5:painted,request,open,OPS,createCanvas,onStage:p=>phases.push(p)});
  assert.ok(jointPaint,'exact Fo13 chained page4 native paint: '+phases.join(' / '));assert.equal(phases.at(-1),'pixel-proof');
  assert.equal(H(jointPaint.bytes),jointPaint.binding.sha);assert.ok(jointPaint.binding.changes.length===2&&jointPaint.binding.changes.every(v=>['removed','written','finalDelta'].every(k=>v[k].length===1&&v[k].every(n=>n>=20))));
- return {nativeOmission:true,operators:3,unverifiedPriorRejected:true,forgedPageRejected:true,jointWireProof:true,workerSourceAdmission:true,physicalPlacement:false,nativePaintProof:jointPaint.binding.changes};
+ // New material route: independent selected p4/p5 worker artifacts
+ // already have exact original omission, visible ink and native readback.
+ // Reuse their bytes as a whole Save graph, not another painter invocation.
+ const standalone4=await prepareFo13Page4NativeCandidate({...opts,createCanvas});assert.ok(standalone4,'independent p4 current native preview artifact');
+ assert.equal(H(standalone4.cleanBytes),standalone4.cleanSha);
+ const brand=async(p,artifact,cleanLayer=null)=>{
+  const scopedPage=p===4?request:priorRequest;let channel;
+  const client=createNativePdfWorkerClient({version,newChannel:()=>channel={port1:{start(){},close(){}},port2:{close(){}}},start:()=>({terminate(){},postMessage(req){channel.port1.onmessage({data:{kind:'scoped-reviewed',version,nonce:req.nonce,sourceSha:fo13NativeEdition,finalSha:artifact.binding.sha,bytes:artifact.bytes,pageNumber:p,displayRotation:0,scopes:artifact.binding.scopes,proofs:artifact.binding.changes,...(cleanLayer?{fo13Clean:cleanLayer}:{})}});}})});
+  return client({source:original,sourceSha:fo13NativeEdition,...(p===4?{contextualEdition:fo13NativeEdition}:{}),scopedPage});
+ };
+ const worker4=await brand(4,standalone4,{bytes:standalone4.cleanBytes,sha:standalone4.cleanSha}),worker5=await brand(5,painted);
+ assert.ok(isNativeWorkerReceipt(worker4)&&isNativeWorkerReceipt(worker5)&&worker4.readFo13Clean);
+ assert.equal(await brand(4,standalone4,{bytes:standalone4.cleanBytes,sha:'0'.repeat(64)}),null,'altered clean custody cannot be branded');
+ assert.equal(await brand(5,painted,{bytes:standalone4.cleanBytes,sha:standalone4.cleanSha}),null,'foreign page clean payload rejected');
+ const start=(r)=>({section:{p:r.pageNumber,view:{viewBox:r.view}},unit:{orig:r.rows[0].original},row:r.rows[0],current:()=>true}),a=start(request),b=start(priorRequest);
+ let epoch=0;const keeper=createFo13NativePreviewCustody({revision:()=>epoch});
+ assert.equal(keeper.remember({start:a,receipt:worker4,previewCurrent:()=>false}),false);
+ assert.equal(keeper.remember({start:a,receipt:worker5,previewCurrent:()=>true}),false);
+ assert.equal(keeper.remember({start:a,receipt:worker4,previewCurrent:()=>true}),true);
+ assert.equal(keeper.remember({start:b,receipt:worker5,previewCurrent:()=>true}),true);
+ const joined=await keeper.join({source:original,page4:a,page5:b,current:()=>true});assert.ok(joined?.current(),'same current verified source owner artifacts join without native painter');
+ const bytes=joined.read();assert.equal(H(bytes),joined.finalSha);const finalDoc=await PDFDocument.load(bytes,{updateMetadata:false,throwOnInvalidObject:true});assert.equal(finalDoc.getPageCount(),6);
+ assert.equal(await sameFo13OriginalResourceSubset(finalDoc,4,'carrier'),true);assert.equal(await sameFo13OriginalResourceSubset(finalDoc,5,'carrier'),true);
+ const tasks=[open(bytes.slice()),open(standalone4.bytes.slice()),open(painted.bytes.slice())];
+ try{
+  const [merged,p4,p5]=await Promise.all(tasks.map(t=>t.promise));
+  for(const [n,priorDoc] of [[4,p4],[5,p5]]){
+   const [x,y]=await Promise.all([merged.getPage(n),priorDoc.getPage(n)]),[xt,yt]=await Promise.all([x.getTextContent(),y.getTextContent()]);
+   const items=r=>r.items.map(i=>[i.str,i.transform,i.width,i.height]);assert.deepEqual(items(xt),items(yt),'all prior native searchable rows unchanged in joined page');
+   const view=x.getViewport({scale:1}),other=y.getViewport({scale:1});assert.deepEqual([view.width,view.height,view.transform],[other.width,other.height,other.transform]);
+   const cx=createCanvas(Math.ceil(view.width),Math.ceil(view.height)),cy=createCanvas(Math.ceil(other.width),Math.ceil(other.height));
+   try{await x.render({canvas:cx,viewport:view,background:'white'}).promise;await y.render({canvas:cy,viewport:other,background:'white'}).promise;
+    assert.deepEqual(cx.getContext('2d').getImageData(0,0,cx.width,cx.height).data,cy.getContext('2d').getImageData(0,0,cy.width,cy.height).data,'same already rendered native target and protected original pixels preserved across structural join');
+   }finally{cx.width=cx.height=cy.width=cy.height=1;x.cleanup();y.cleanup();}
+  }
+ }finally{await Promise.all(tasks.map(t=>t.destroy()));}
+ assert.equal(await keeper.join({source:original,page4:{...a,unit:{...a.unit}},page5:b,current:()=>true}),null,'foreign source row identity rejected');
+ assert.equal(await keeper.join({source:original,page4:{...a,row:{...a.row,localized:'錯誤'}},page5:b,current:()=>true}),null,'changed target rejected');
+ epoch++;assert.equal(joined.current(),false);assert.equal(await keeper.join({source:original,page4:a,page5:b,current:()=>true}),null,'stale source owner revision rejected');
+
+ return {nativeOmission:true,operators:3,unverifiedPriorRejected:true,forgedPageRejected:true,jointWireProof:true,retainedPreviewNativeJoin:true,workerSourceAdmission:true,physicalPlacement:false,nativePaintProof:jointPaint.binding.changes};
 }

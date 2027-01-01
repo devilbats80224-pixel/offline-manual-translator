@@ -403,3 +403,44 @@ test('exact original visible source label allows target-only note only on its cl
  assert.equal(reviewedUIAdjacentTargetOnly({proof,owner,cell:{...cell,target:'錯誤'}}),false);
  named.find(o=>o.operatorIndex===563).anchor[0]++;assert.equal(reviewedUIAdjacentTargetOnly({proof,owner,cell}),false);
 });
+
+test('exact reviewed UIC natural target scope permits complete measured source-owned button/table wraps, never foreign source or changed target',async()=>{
+ const {reviewedUINaturalTargetRole,fitNaturalReviewedUITarget}=await import('../src/ordinary-reviewed-ui-source-visual.mjs'),{createCanvas}=await import('@napi-rs/canvas');
+ const ed=sources.entries.find(r=>r.id==='uic-kla-p7'&&r.page===2),p=packs.find(p=>p.rawSHA===ed.edition),raster=ed.objects.map(o=>o.box.slice()),named=ed.objects.map(o=>({operatorIndex:o.operatorIndex,width:o.width,height:o.height,anchor:o.box.slice()})),doc={fileDigest:p.rawSHA,sections:p.nativeSkeleton,graphicInventoryAt:()=>ed.inventory,rasterAt:()=>raster,namedRasterOwnersAt:()=>named};
+ let live=true;const f=fresh.readFreshReviewedGraphicSource({doc,page:2,bytes:p.rawBytes,current:()=>live,overridden:()=>false}),proof=fresh.readFreshReviewedUISourceCells(f.section,{doc,page:2});
+ const owner=proof.owners.find(o=>o.cells.some(c=>c.ordinal===13)),cell=owner.cells.find(c=>c.ordinal===13);
+ assert.equal(reviewedUINaturalTargetRole({proof,owner,cell}),'reviewed-authored-ui-menu-button-label');
+ assert.equal(reviewedUINaturalTargetRole({proof,owner,cell:{...cell,target:'錯誤'}}),null);
+ assert.equal(reviewedUINaturalTargetRole({proof,owner:{...owner,operatorIndex:999},cell}),null);
+ assert.equal(reviewedUINaturalTargetRole({proof,owner,cell:owner.cells.find(c=>c.ordinal===12)}),null,'unchanged previously viable cell not promoted');
+ const w=73,h=30,prior=new Uint8ClampedArray(w*h*4).fill(255);prior.set([20,20,20,255],(10*w+10)*4);const backdrop={color:[255,255,255,255],mask:new Uint8Array(w*h).fill(1)};
+ const one=fitNaturalReviewedUITarget({target:cell.target,prior,backdrop,width:w,height:h,createCanvas});assert.ok(one?.complete);assert.equal(one.lines.join(''),cell.target);assert.ok(one.lines.length>1,'actual two-concept menu can use multiple target lines without fixed width');
+ const protectedMask=new Uint8Array(w*h);protectedMask[10*w+10]=1;
+ assert.equal(fitNaturalReviewedUITarget({target:cell.target,prior,backdrop:{...backdrop,mask:protectedMask},width:w,height:h,createCanvas}),null);
+ live=false;assert.equal(reviewedUINaturalTargetRole({proof,owner,cell}),null);
+});
+
+test('source-reviewed UIC parameter table uses adjacent aligned target rows and preserves original control ink; selected focus prefers target-only before old bilingual placement',async()=>{
+ const {prepareReviewedSourceFacingUITableRows,reviewedUINaturalTargetRole,reviewedUIAdjacentTargetOnly,currentReviewedUICellBox,reviewedUIAdjacentStrategies,reviewedUISourceCellRect}=await import('../src/ordinary-reviewed-ui-source-visual.mjs'),{ordinaryVisualPageEvidence}=await import('../src/ordinary-visual-completion.mjs'),{createCanvas}=await import('@napi-rs/canvas');
+ const p=packs.find(p=>p.id==='uic-kla-p7'),page=3,ed=sources.entries.find(r=>r.edition===p.rawSHA&&r.page===page),raster=ed.objects.map(o=>o.box.slice()),named=ed.objects.map(o=>({operatorIndex:o.operatorIndex,width:o.width,height:o.height,anchor:o.box.slice()})),doc={fileDigest:p.rawSHA,sections:p.nativeSkeleton,graphicInventoryAt:()=>ed.inventory,rasterAt:()=>raster,namedRasterOwnersAt:()=>named};
+ let live=true;const freshSource=fresh.readFreshReviewedGraphicSource({doc,page,bytes:p.rawBytes,current:()=>live,overridden:()=>false}),proof=fresh.readFreshReviewedUISourceCells(freshSource.section,{doc,page}),owner=proof.owners.find(o=>o.cells.some(c=>c.ordinal===84)),cells=owner.cells.filter(c=>c.ordinal>=84&&c.ordinal<=93);
+ const viewport={rotation:0,convertToViewportPoint:(x,y)=>[x*1200/792,(792-y)*1200/792]},before=createCanvas(928,1200),host=createCanvas(928,1200),orig=before.getContext('2d'),g=host.getContext('2d');
+ orig.fillStyle='white';orig.fillRect(0,0,928,1200);const sourceBox=currentReviewedUICellBox(owner,{assetBox:[0,0,owner.width,owner.height]},viewport);orig.fillStyle='#eee';orig.fillRect(sourceBox[0],sourceBox[1],sourceBox[2]-sourceBox[0],sourceBox[3]-sourceBox[1]);orig.fillStyle='#141414';orig.font='7px sans-serif';
+ for(const c of cells){const [x,y,r,b]=currentReviewedUICellBox(owner,c,viewport);orig.fillText(c.source,x+1,b-1);}
+ g.drawImage(before,0,0);const members=cells.map(cell=>{const sourcePixels=currentReviewedUICellBox(owner,cell,viewport),[x,y,r,b]=sourcePixels;return {owner,cell,sourcePixels,sourceStamp:orig.getImageData(x,y,r-x,b-y).data.slice(),sourceFacingTable:true,targetOnly:true,camera:false};});
+ const args={proof,owner,members,viewport,before,host:g,protectedRects:[sourceBox],createCanvas,current:()=>live};
+ assert.ok(members.every(a=>reviewedUINaturalTargetRole({proof,owner,cell:a.cell})==='reviewed-authored-ui-parameter-table-row'&&reviewedUIAdjacentTargetOnly({proof,owner,cell:a.cell})));
+ const notes=prepareReviewedSourceFacingUITableRows(args);assert.equal(notes.length,10);
+ for(const n of notes){assert.ok(n.current()&&n.commit()&&n.current());assert.ok(n.box[0]>=sourceBox[2]);const [x,y,r,b]=n.member.sourcePixels;assert.ok(n.box[1]<b&&n.box[3]>y);assert.deepEqual(g.getImageData(x,y,r-x,b-y).data,n.member.sourceStamp);}
+ const scale=1200/792,toPDF=q=>[q[0]/scale,792-q[3]/scale,q[2]/scale,792-q[1]/scale],layout=notes.map(n=>({page,kind:'reviewed-ui-adjacent-source-cell',state:'image-caption',source:n.member.cell.source,translation:n.member.cell.target,sourceRowOrdinal:n.member.cell.ordinal,sourceOperatorIndex:owner.operatorIndex,sourceBox:reviewedUISourceCellRect(owner,n.member.cell),anchor:owner.anchor,box:toPDF(n.box),sourceTargetOnlyNote:true,previewOnly:true,saveVerified:false}));
+ const frame={page,sourceSHA:p.rawSHA,rows:[],layout,overflow:[],sourceOnly:true,saveVerified:false,current:()=>live},body={lines:[],result:[],unresolved:[]};
+ const missing=()=>ordinaryVisualPageEvidence(page,frame,body,freshSource.section,0,[],[],doc.sections[page-1],doc).imagePlacementMissing;
+ assert.ok(cells.every(c=>!missing().includes(c.ordinal)));frame.layout=[{...layout[0],box:[0,0,10,10]},...layout.slice(1)];assert.ok(missing().includes(cells[0].ordinal));
+ g.drawImage(before,0,0);assert.equal(prepareReviewedSourceFacingUITableRows({...args,protectedRects:[[0,0,928,1200]]}).length,0);
+ const first=members[0],foreign={...first,cell:{...first.cell,target:'錯誤'}};assert.equal(prepareReviewedSourceFacingUITableRows({...args,members:[foreign,...members.slice(1)]}).length,0);
+ live=false;assert.ok(notes.every(n=>!n.current()));assert.equal(prepareReviewedSourceFacingUITableRows(args).length,0);
+ // This exact selected-focus source must enter the target-only planning
+ // choices even if the previous redundant bilingual note never fit.
+ const focus={owner:{operatorIndex:5,anchor:[100,100,200,200]},cell:{ordinal:7,assetBox:[5,8,20,20],source:'Scan Parameter Definition',target:'掃描參數定義'},sourcePixels:[105,110,130,123],targetOnly:true,targetOnlyPreferred:true,camera:false};
+ const q=reviewedUIAdjacentStrategies([focus],x=>x,x=>x);assert.equal(q.groups.length,1);assert.equal(q.groups[0].targetOnly,true);assert.ok(q.strategies.every(s=>s.length===1&&s[0]===q.groups[0].id));assert.deepEqual(q.groups[0].lines,['掃描參數定義']);
+});

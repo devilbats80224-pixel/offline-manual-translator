@@ -237,9 +237,19 @@ function fo13PriorProof(data,request){
  return urlDataKeys(proof,['sourceSha','finalSha','pageNumber','displayRotation','scopes','proofs'])&&proof.sourceSha===fo13NativeEdition&&hash(proof.finalSha)&&proof.finalSha!==proof.sourceSha&&proof.finalSha!==data.finalSha&&proof.pageNumber===5&&proof.displayRotation===0&&exactFo13NativeScopes(proof.scopes)&&urlDense(proof.proofs,2)&&proof.proofs.every((q,i)=>urlDataKeys(q,['scale','removed','written','finalDelta'])&&q.scale===[1,1.5][i]&&['removed','written','finalDelta'].every(k=>urlDense(q[k],2)&&q[k].every(n=>integer(n,20,2_000_000))));
 }
 function sameSingletonReply(data,request,nonce,version,proof){return JSON.stringify(reviewedSingletonWorkerReply(data,request,nonce,version))===JSON.stringify(proof);}
+// The clean source is already produced and independently verified by the
+// exact native page-4 worker; only it may accompany this private local reply.
+function fo13CleanReply(data,request){
+ try{
+  const c=Object.getOwnPropertyDescriptor(data,'fo13Clean');
+  if(!c)return true; // existing verified page receipt is still valid; no join custody
+  if(request.sourceSha!==fo13NativeEdition||request.priorFo13Page||request.scopedPage?.pageNumber!==4||request.scopedPage.rows?.length!==1||request.scopedPage.rows[0].kind!=='fo13-page4'||!Object.hasOwn(c,'value'))return false;
+  return urlDataKeys(c.value,['bytes','sha'])&&pdf(c.value.bytes,maxOutput)&&hash(c.value.sha)&&c.value.sha!==request.sourceSha&&c.value.sha!==data.finalSha;
+ }catch{return false;}
+}
 function matchReply(data,request,nonce){
  if(request.scopedPage?.nativeSingleton)return !!reviewedSingletonWorkerReply(data,request,nonce,request.version);
- if(!fo13PriorProof(data,request))return false;
+ if(!fo13PriorProof(data,request)||!fo13CleanReply(data,request))return false;
  if(request.scopedPage?.nativeFit){
   const p=request.scopedPage;
   return urlDataKeys(data,['kind','version','nonce','bytes','sourceSha','finalSha','pageNumber','displayRotation','scopes','proofs','nativeFitProof'])&&data.kind==='scoped-reviewed'&&data.nonce===nonce&&data.version===request.version&&data.sourceSha===request.sourceSha&&data.pageNumber===p.pageNumber&&data.displayRotation===0&&hash(data.finalSha)&&data.finalSha!==data.sourceSha&&pdf(data.bytes,maxOutput)&&!!disjointFitWireProof(p,request.sourceSha,data.scopes,data.proofs,data.nativeFitProof);
@@ -456,6 +466,7 @@ export function createNativePdfWorkerClient({version,start,newChannel=()=>new Me
        reportScoped(boundNoOp?data.stage:'worker-reply-admission',pixel);done(null);return;
       }
       const snapshot=data.bytes.slice(),finalSha=data.finalSha;
+      const fo13CleanLayer=data.fo13Clean?{bytes:data.fo13Clean.bytes.slice(),sha:data.fo13Clean.sha}:null;
       const fractional=safe.fractionalPreview?readFractionalReply(data.fractional,safe,finalSha):null;
       if(safe.fractionalPreview?!fractional:data.fractional!==undefined){done(null);return;}
       const proofs=safe.scopedPage?data.proofs.map(p=>Object.freeze({scale:p.scale,removed:Object.freeze(p.removed.slice()),
@@ -475,6 +486,7 @@ export function createNativePdfWorkerClient({version,start,newChannel=()=>new Me
       const protectedScope=safe.scopedPage?.rows[0]?.kind==='tel-composite'?Object.freeze(data.protectedScope.slice()):null;
       const telFit=protectedScope?Object.freeze(data.telFit.map(r=>Object.freeze({...r}))):null;
       try{
+       if(fo13CleanLayer&&(await sha(fo13CleanLayer.bytes)!==fo13CleanLayer.sha||!fo13CleanReply(data,safe)||data.fo13Clean?.sha!==fo13CleanLayer.sha||await sha(data.fo13Clean.bytes)!==fo13CleanLayer.sha)){done(null);return;}
        if(await sha(snapshot)!==finalSha||progress&&!progress.current()||urlReceipt&&(!exactUrlWorkerReply(data,safe,nonce)||data.urlProof.rows.some((r,i)=>JSON.stringify(r.scope)!==JSON.stringify(urlReceipt.rows[i].scope)||JSON.stringify(r.protectedScope)!==JSON.stringify(urlReceipt.rows[i].protectedScope))||JSON.stringify(data.proofs)!==JSON.stringify(proofs))){done(null);return;}
        if(['fo13-two-line','fo13-page4'].includes(safe.scopedPage?.rows[0]?.kind)&&(!matchReply(data,safe,nonce)||JSON.stringify(data.scopes)!==JSON.stringify(scopes)||JSON.stringify(data.proofs)!==JSON.stringify(proofs)||priorFo13&&JSON.stringify(data.fo13Prior)!==JSON.stringify(priorFo13))){done(null);return;}
        if(fo17&&(!exactFo17CompactReply(data)||JSON.stringify(data.canonicalRows)!==JSON.stringify(fo17Meta.canonicalRows)||JSON.stringify(data.measuredPoints)!==JSON.stringify(fo17Meta.measuredPoints)||data.sourceOmissionSHA!==fo17Meta.sourceOmissionSHA||JSON.stringify(data.scopes)!==JSON.stringify(scopes)||JSON.stringify(data.proofs)!==JSON.stringify(proofs))){done(null);return;}
@@ -483,7 +495,7 @@ export function createNativePdfWorkerClient({version,start,newChannel=()=>new Me
        if(safe.scopedPage?.rows?.[0]?.kind==='legacy-primary-multiline'&&(!primaryMulti||!matchReply(data,safe,nonce)||JSON.stringify(data.legacyPrimaryMultiProof)!==JSON.stringify(primaryMulti)||JSON.stringify(data.scopes)!==JSON.stringify(scopes)||JSON.stringify(data.proofs)!==JSON.stringify(proofs))){done(null);return;}
        if(primarySingle&&(!matchReply(data,safe,nonce)||JSON.stringify(data.legacyPrimaryProof)!==JSON.stringify(primarySingle)||JSON.stringify(data.scopes)!==JSON.stringify(scopes)||JSON.stringify(data.proofs)!==JSON.stringify(proofs))){done(null);return;}
        const currentRasterAttribution=fo13RasterAttribution&&JSON.stringify(readFo13RasterAttribution(Object.getOwnPropertyDescriptor(data,'fo13RasterAttribution')?.value))===JSON.stringify(fo13RasterAttribution)?fo13RasterAttribution:null;
-       const receipt=Object.freeze({...(primaryMulti?{legacyPrimaryMultiProof:primaryMulti}:{}),...(primarySingle?{legacyPrimaryProof:primarySingle}:{}),...(nativeFit?{nativeFit:freezeDisjointFitProof(nativeFit)}:{}),...(atomicPrimary?{atomicPrimary:deepFreezeAtomicPrimary(atomicPrimary)}:{}),...(currentRasterAttribution?{fo13RasterAttribution:currentRasterAttribution}:{}),...(priorFo13?{fo13Prior:Object.freeze({ ...priorFo13,scopes:Object.freeze(priorFo13.scopes.map(r=>Object.freeze(r))),proofs:Object.freeze(priorFo13.proofs.map(q=>Object.freeze({scale:q.scale,removed:Object.freeze(q.removed),written:Object.freeze(q.written),finalDelta:Object.freeze(q.finalDelta)})))})}:{}),...(fo17Meta??{}),...(urlReceipt?{urlReceipt}:{}),sourceSha:safe.sourceSha,finalSha,pageNumber:safe.scopedPage?.pageNumber??safe.plan.pageNumber,version,...(scopes?{scopes}:{}),...(protectedScope?{composite:true,protectedScope,telFit}:{}),...(safe.scopedPage?.displayRotation!==undefined?{displayRotation:safe.scopedPage.displayRotation}:{}),
+       const receipt=Object.freeze({...(primaryMulti?{legacyPrimaryMultiProof:primaryMulti}:{}),...(primarySingle?{legacyPrimaryProof:primarySingle}:{}),...(nativeFit?{nativeFit:freezeDisjointFitProof(nativeFit)}:{}),...(atomicPrimary?{atomicPrimary:deepFreezeAtomicPrimary(atomicPrimary)}:{}),...(currentRasterAttribution?{fo13RasterAttribution:currentRasterAttribution}:{}),...(fo13CleanLayer?{readFo13Clean:()=>({bytes:fo13CleanLayer.bytes.slice(),sha:fo13CleanLayer.sha})}:{}),...(priorFo13?{fo13Prior:Object.freeze({ ...priorFo13,scopes:Object.freeze(priorFo13.scopes.map(r=>Object.freeze(r))),proofs:Object.freeze(priorFo13.proofs.map(q=>Object.freeze({scale:q.scale,removed:Object.freeze(q.removed),written:Object.freeze(q.written),finalDelta:Object.freeze(q.finalDelta)})))})}:{}),...(fo17Meta??{}),...(urlReceipt?{urlReceipt}:{}),sourceSha:safe.sourceSha,finalSha,pageNumber:safe.scopedPage?.pageNumber??safe.plan.pageNumber,version,...(scopes?{scopes}:{}),...(protectedScope?{composite:true,protectedScope,telFit}:{}),...(safe.scopedPage?.displayRotation!==undefined?{displayRotation:safe.scopedPage.displayRotation}:{}),
         proofs:Object.freeze(proofs),fractionalRequired:safe.fractionalPreview,read:()=>snapshot.slice()});
        if(finished||signal?.aborted){done(null);return;}
        verifiedWorkerReplies.add(receipt);

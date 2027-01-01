@@ -1116,7 +1116,7 @@ export async function prepareFo13Page4NativeCandidate({source,sourceSha,original
    changes.push({scale,removed:removed[i],...proof});
   }
   try{if(!await sameFo13NonselectedPages(await PDFDocument.load(sealed,{updateMetadata:false,throwOnInvalidObject:true}),await PDFDocument.load(final,{updateMetadata:false,throwOnInvalidObject:true}))){note('fo13-other-page-graph-held');return null;}}catch{note('fo13-other-page-graph-held');return null;}
-  const sha=await hash(final);if(!live())return null;return {bytes:final,binding:{sourceSha,pageNumber:4,displayRotation:0,scopes,sha,changes}};
+  const sha=await hash(final);if(!live())return null;return {bytes:final,binding:{sourceSha,pageNumber:4,displayRotation:0,scopes,sha,changes},cleanBytes:omitted.bytes,cleanSha:omitted.binding.sha};
  }catch{return null;}
 }
 

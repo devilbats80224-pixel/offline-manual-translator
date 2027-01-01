@@ -230,14 +230,17 @@ function capture(page,list,OPS,displayRotation,allowHelveticaDefault=false,style
  return !stack.length?{out,modes,...(foreignPaint.length?{foreignPaint}: {})}:refuse("unclosed-save");
 }
 // Ordinary visual selected-SHOW omission may encounter authored foreign
-// fill/stroke text elsewhere on the same page. These are paint-only modes;
-// unlike modes 3–7 they cannot hide or change the clipping state. The
+// fill/stroke text elsewhere on the same page. Mode 3 is neither paint nor
+// clipping; a genuine current ordinary trace may retain unrelated invisible
+// SHOWs untouched. Modes 4–7 alter clipping, and remain inadmissible. The
 // authenticated scene still owns the complete operator list, and EVERY
 // selected SHOW must pass its existing mode-zero eligible/current owner
 // check before actual source/clean/host protected pixels can be compared.
 // No permission is conveyed to a native Save or strict omission producer.
 export function ordinaryVisualTracePaintModesAllowed(trace,authenticatedOrdinary=false){
- return !!trace&&Array.isArray(trace.modes)&&(trace.modes.length===0||authenticatedOrdinary===true&&trace.modes.every(m=>Array.isArray(m)&&m.length===2&&Number.isSafeInteger(m[0])&&m[0]>=0&&[0,1,2].includes(m[1]))&&(trace.foreignPaint??[]).every(r=>Number.isSafeInteger(r.i)&&[1,2].includes(r.mode)&&finiteScope(r.scope)));
+ const scene=ordinaryPrivateTranscripts.get(trace);
+ const invisible=authenticatedOrdinary===true&&Array.isArray(trace?.modes)&&trace.modes.some(m=>m?.[1]===3)&&!!currentOrdinaryVisualOperatorScene(scene,{page:scene?.page,list:scene?.list});
+ return !!trace&&Array.isArray(trace.modes)&&(trace.modes.length===0||authenticatedOrdinary===true&&trace.modes.every(m=>Array.isArray(m)&&m.length===2&&Number.isSafeInteger(m[0])&&m[0]>=0&&([0,1,2].includes(m[1])||m[1]===3&&invisible))&&(trace.foreignPaint??[]).every(r=>Number.isSafeInteger(r.i)&&[1,2].includes(r.mode)&&finiteScope(r.scope)));
 }
 export function ordinaryVisualSelectedModeZeroShowsDisjoint(trace,ids){
  try{
@@ -259,7 +262,7 @@ export function captureBoundedNativeLogicalOmissionTranscript(page,list,OPS,{gly
 // genuine uploaded parser (including large scenes verified in bounded
 // chunks). Read that native source transcript once for coordinate/ink
 // layout only. Strict omission/Save still uses its existing bound.
-const ordinaryVisualTranscripts=new WeakMap();
+const ordinaryVisualTranscripts=new WeakMap(),ordinaryPrivateTranscripts=new WeakMap();
 export function captureOrdinaryVisualLogicalSourceTranscript(page,list,OPS,scene,{onRefusal=()=>{}}={}){
  const refuse=reason=>{try{onRefusal(reason);}catch{}return null;};
  try{
@@ -271,7 +274,7 @@ export function captureOrdinaryVisualLogicalSourceTranscript(page,list,OPS,scene
   const transcript=capture(page,list,OPS,0,false,false,false,false,true,true,onRefusal);if(!transcript)return null;
   if(!currentOrdinaryVisualOperatorScene(scene,{page,list}))return refuse("source-current");
   const freeze=v=>{if(v&&typeof v==='object'&&!Object.isFrozen(v)){Object.values(v).forEach(freeze);Object.freeze(v);}return v;};freeze(transcript);
-  ordinaryVisualTranscripts.set(scene,{OPS,transcript});return transcript;
+  ordinaryVisualTranscripts.set(scene,{OPS,transcript});ordinaryPrivateTranscripts.set(transcript,scene);return transcript;
  }catch{return refuse("source-exception");}
 }
 // Rotated ordinary preview reads the same parsed logical transcript in its

@@ -22,10 +22,10 @@ test('actual synthetic native source has one complete colored SKU and a large au
  return ctx.register(ctx.obj({Type:'Font',Subtype:'TrueType',BaseFont:name,FirstChar:32,LastChar:255,Widths:widths,Encoding:'WinAnsiEncoding',FontDescriptor:descriptor}));};
  const font=await makeFont('Regular'),boldFont=await makeFont('Bold');p.node.set(N('Resources'),ctx.obj({Font:{F1:font,F2:boldFont}}));
  p.node.set(N('Contents'),ctx.register(ctx.flateStream('BT /F1 5 Tf 50 275 Td 0 Tr (iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii) Tj ET\nBT /F1 22 Tf 50 230 Td (AMAT CMP) Tj ET\nBT /F2 12 Tf 50 190 Td 1 0 0 rg (Inspect) Tj /F1 12 Tf 0 0 0 rg ( the ) Tj 0 .439215686 .752941177 rg (HT1700) Tj 0 0 0 rg ( after use.) Tj ET\nBT /F1 12 Tf 50 150 Td (Clean ) Tj 0 .439215686 .752941177 rg (HT1700) Tj 0 0 0 rg ( after use.) Tj ET\nBT /F1 12 Tf 50 105 Td (Clean ) Tj 0 .439215686 .752941177 rg (HT1700) Tj 0 0 0 rg (-5 after use.) Tj ET\nBT /F1 12 Tf 50 60 Td (\\225 ) Tj /F2 12 Tf (ScrubCLEAN\\256 Sponge) Tj /F1 12 Tf ( \\226 Effectively cleans Lexan panels.) Tj ET\nBT /F2 12 Tf 50 28 Td (Fig 6b:) Tj /F1 12 Tf ( wipe using ) Tj 0 .439215686 .752941177 rg (HT5790S) Tj 0 0 0 rg ( cleaner.) Tj ET\nBT /F1 12 Tf 50 10 Td (Use ) Tj /F2 12 Tf (LIGHTLY DAMPENED) Tj /F1 12 Tf ( ) Tj 0 .439215686 .752941177 rg (HT4754) Tj 0 0 0 rg ( sponge.) Tj ET')));
- const p2=d.addPage([480,300]);p2.node.set(N('Resources'),ctx.obj({Font:{F1:font}}));p2.node.set(N('Contents'),ctx.register(ctx.flateStream('BT /F1 12 Tf 30 250 Td 2 Tr (Nonzero authored mode) Tj ET\nBT /F1 12 Tf 30 180 Td 0 Tr (Clean HT1700 after use.) Tj ET')));
+ const p2=d.addPage([480,300]);p2.node.set(N('Resources'),ctx.obj({Font:{F1:font}}));p2.node.set(N('Contents'),ctx.register(ctx.flateStream('BT /F1 12 Tf 30 250 Td 2 Tr (Nonzero authored mode) Tj ET\nBT /F1 12 Tf 30 210 Td 3 Tr (Invisible foreign bullet) Tj ET\nBT /F1 12 Tf 30 180 Td 0 Tr (Clean HT1700 after use.) Tj ET\nBT /F1 12 Tf 30 100 Td 3 Tr ET')));
  const source=new Uint8Array(await d.save()),edition=createHash('sha256').update(source).digest('hex'),identity=beginPdfUploadIdentity(source);assert.equal(await identity.digest,edition);
  const open=(data,extra={})=>getDocument({data:new Uint8Array(data),verbosity:VerbosityLevel.ERRORS,disableFontFace:false,fontExtraProperties:true,...extra});
- const direct=pdfDirectSourceSession({open:()=>open(source),sourceBytes:source,readEdition:()=>edition,uploadIdentity:identity.token,openSource:open});let doc;
+ const direct=pdfDirectSourceSession({open:()=>open(source),sourceBytes:source,readEdition:()=>edition,uploadIdentity:identity.token,openSource:open});let doc,invisibleTrace;
  try{
  await direct.withDocument(async(pdf,lease)=>{const sections=[{p:1},{p:2}];doc={fileDigest:edition,sections};for(const p of [1,2]){const a=await readAdaptiveUploadSourcePage({directLease:lease,source,edition,page:p,sections,OPS});assert.ok(a?.retained);sections[p-1]=a.extracted.section;}doc.nativeSourceItemAt=bindNativeItemOwnershipDocument(sections,edition);});
  await direct.withDocumentShared(async(pdf,lease)=>{const page=await pdf.getPage(1),session=createAdaptivePreviewSourceSession({doc,source,page:1,edition,open,OPS,directLease:lease,borrowedPage:page,ordinaryVisual:true});assert.ok(session);try{
@@ -76,23 +76,27 @@ test('actual synthetic native source has one complete colored SKU and a large au
  await direct.withDocumentShared(async(pdf,lease)=>{
   const page=await pdf.getPage(2),session=createAdaptivePreviewSourceSession({doc,source,page:2,edition,open,OPS,directLease:lease,borrowedPage:page,ordinaryVisual:true});assert.ok(session);
   try{const a=await acquireAdaptivePreviewSourcePage(session,{doc,source,page:2,edition});assert.ok(a?.current());
-   const t=captureOrdinaryVisualLogicalSourceTranscript(page,a.list,OPS,a);assert.ok(t);assert.deepEqual(t.modes.map(m=>m[1]),[2]);assert.equal(t.out.find(r=>r.text==='Nonzero authored mode')?.eligible,false);
+   const t=captureOrdinaryVisualLogicalSourceTranscript(page,a.list,OPS,a);assert.ok(t);invisibleTrace=t;assert.deepEqual(t.modes.map(m=>m[1]).slice(0,2),[2,3]);assert.equal(t.out.find(r=>r.text==='Nonzero authored mode')?.eligible,false);
    // Actual PDF-authored independent mode-zero owner and genuine foreign
    // stroke/fill mode have different SHOW admission. Former page-global
    // rejection blocked even the clean source; ordinary live source proof
    // now admits the separate exact selected mode-zero owner only.
    const foreign=t.out.find(r=>r.text==='Nonzero authored mode'),selected=t.out.find(r=>r.text==='Clean HT1700 after use.');
-   assert.ok(selected?.eligible);assert.equal(ordinaryVisualTracePaintModesAllowed(t,false),false);assert.equal(ordinaryVisualTracePaintModesAllowed(t,true),true);
+   const invisible=t.out.find(r=>r.text==='Invisible foreign bullet');assert.ok(invisible&&!invisible.eligible);assert.equal(ordinaryVisualSelectedModeZeroShowsDisjoint(t,[invisible.i]),false);assert.equal(ordinaryVisualSelectedModeZeroShowsDisjoint(t,[selected.i,invisible.i]),false);assert.ok(selected?.eligible);assert.equal(ordinaryVisualTracePaintModesAllowed(t,false),false);assert.equal(ordinaryVisualTracePaintModesAllowed(t,true),true);
    assert.ok(t.foreignPaint?.length===1);assert.equal(ordinaryVisualSelectedModeZeroShowsDisjoint(t,[selected.i]),true);assert.equal(ordinaryVisualSelectedModeZeroShowsDisjoint(t,[foreign.i]),false);
    assert.equal(ordinaryVisualSelectedModeZeroShowsDisjoint({...t,foreignPaint:[{...t.foreignPaint[0],scope:selected.bounds.slice()}]},[selected.i]),false,'actual foreign paint overlaps selected source scope');
    const selectedRole=await readOrdinaryWhiteRenderedShowRoles({source,pageNumber:2,page,list:a.list,OPS,indices:[selected.i],edition,sourceSession:session,current:()=>true,ordinaryAuthoredInk:true});
    assert.equal(selectedRole?.roles[0].text,selected.text);assert.equal(selectedRole?.paintAuthority,false);assert.equal(selectedRole?.saveAuthority,false);
    assert.equal(await readOrdinaryWhiteRenderedShowRoles({source,pageNumber:2,page,list:a.list,OPS,indices:[foreign.i],edition,sourceSession:session,current:()=>true,ordinaryAuthoredInk:true}),null);
    assert.equal(await readOrdinaryWhiteRenderedShowRoles({source,pageNumber:2,page,list:a.list,OPS,indices:[selected.i,foreign.i],edition,sourceSession:session,current:()=>true,ordinaryAuthoredInk:true}),null);
+   assert.equal(await readOrdinaryWhiteRenderedShowRoles({source,pageNumber:2,page,list:a.list,OPS,indices:[invisible.i],edition,sourceSession:session,current:()=>true,ordinaryAuthoredInk:true}),null);
+   assert.equal(await readOrdinaryWhiteRenderedShowRoles({source,pageNumber:2,page,list:a.list,OPS,indices:[selected.i,invisible.i],edition,sourceSession:session,current:()=>true,ordinaryAuthoredInk:true}),null);
+   assert.equal(ordinaryVisualTracePaintModesAllowed({...t},true),false,'clone cannot authenticate invisible source');
    for(const mode of [3,4,5,6,7,8,-1])assert.equal(ordinaryVisualTracePaintModesAllowed({...t,modes:[[foreign.i,mode]]},true),false);
 
    assert.equal(captureOrdinaryVisualLogicalSourceTranscript(page,a.list,OPS,{...a}),null,'caller clone never admits ordinary source');
   }finally{await closeAdaptivePreviewSourceSession(session);}
  });
  }finally{await direct.close();}
+ assert.equal(ordinaryVisualTracePaintModesAllowed(invisibleTrace,true),false,'closed source lease cannot admit old invisible mode');
 });

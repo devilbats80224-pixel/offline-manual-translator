@@ -758,6 +758,637 @@
         267,
         374
       ]
+    },
+    {
+      "edition": "1fc24e00b119b576b8fe56a7b13c539096d820d99dc533d3c910b3b56aa44f51",
+      "page": 2,
+      "operatorIndex": 422,
+      "ownerRGBA": "98fe0a807b9c47ef5a3faf8386583ca4331e5334327ec66ec352c91249dc536c",
+      "ownerAnchor": [
+        108,
+        325.71,
+        491.96,
+        699.8599999999999
+      ],
+      "ordinal": 7,
+      "assetCropSHA": "a726d1c6520e37aa91a64c476fddfe06233d1115b41162012acad1e200c3313e",
+      "sourceSHA": "b72cbfffe4af0fa47ba50dce95a79f175aa8c90882b30ed1c01df51c315b372f",
+      "targetSHA": "64477f3a23ba40f3518fde5ff728354d9d7bf5926c922adf7ac3450071cceb0b",
+      "role": "reviewed-original-visible-source-control-target-only-adjacent"
+    },
+    {
+      "edition": "1fc24e00b119b576b8fe56a7b13c539096d820d99dc533d3c910b3b56aa44f51",
+      "page": 3,
+      "operatorIndex": 783,
+      "ownerRGBA": "3fa2d82482ac93da4daaee4dfd1f4e8671643d24c922d891f7badbb83292f9aa",
+      "ownerAnchor": [
+        345.2,
+        271.51,
+        499.69,
+        553.96
+      ],
+      "ordinal": 84,
+      "assetCropSHA": "9c454e0b000193b5938581b30d2c027e1c2c1a74ff237b32d8a22930b68d1a49",
+      "sourceSHA": "f25071611ad4efa5230c15b18269baf8d61b064168a6f6484b1d3e41f7e4a538",
+      "targetSHA": "970f53b1782cdb635f6190ad20f0b229cf108abdc5acf722dd2339cac7eaf029",
+      "role": "reviewed-original-visible-source-control-target-only-adjacent"
+    },
+    {
+      "edition": "1fc24e00b119b576b8fe56a7b13c539096d820d99dc533d3c910b3b56aa44f51",
+      "page": 3,
+      "operatorIndex": 783,
+      "ownerRGBA": "3fa2d82482ac93da4daaee4dfd1f4e8671643d24c922d891f7badbb83292f9aa",
+      "ownerAnchor": [
+        345.2,
+        271.51,
+        499.69,
+        553.96
+      ],
+      "ordinal": 85,
+      "assetCropSHA": "285dc6f17728b0ba697c9c0c197eb8eb3498d2d0d7ebf51fe2417376338fb68d",
+      "sourceSHA": "3988005bd144b936874df8521c55beb5140d98a2f7fecec6e8aabbcd9617b766",
+      "targetSHA": "74073a9eb90650d73ecf1596989548b249b4ea71af0486fbb0cc09c2b0ae4cf0",
+      "role": "reviewed-original-visible-source-control-target-only-adjacent"
+    },
+    {
+      "edition": "1fc24e00b119b576b8fe56a7b13c539096d820d99dc533d3c910b3b56aa44f51",
+      "page": 3,
+      "operatorIndex": 783,
+      "ownerRGBA": "3fa2d82482ac93da4daaee4dfd1f4e8671643d24c922d891f7badbb83292f9aa",
+      "ownerAnchor": [
+        345.2,
+        271.51,
+        499.69,
+        553.96
+      ],
+      "ordinal": 86,
+      "assetCropSHA": "2028976a6682e4e90ebd6b2cf71e0457c31f3722f02fdef94e697a3bde3de503",
+      "sourceSHA": "f61865256a418dd8bd6badab6c22a5f5ef07601a5eee26c9ffdcb830924476cf",
+      "targetSHA": "f4441a2ff0f0709c47c4663e6a305b882dc9d719fb567cf180c9f69bb6a9d178",
+      "role": "reviewed-original-visible-source-control-target-only-adjacent"
+    },
+    {
+      "edition": "1fc24e00b119b576b8fe56a7b13c539096d820d99dc533d3c910b3b56aa44f51",
+      "page": 3,
+      "operatorIndex": 783,
+      "ownerRGBA": "3fa2d82482ac93da4daaee4dfd1f4e8671643d24c922d891f7badbb83292f9aa",
+      "ownerAnchor": [
+        345.2,
+        271.51,
+        499.69,
+        553.96
+      ],
+      "ordinal": 87,
+      "assetCropSHA": "25ea700555d72eb97fa66ccc99a7c9f195a04b8d0397fc1e27ef082d2ba62213",
+      "sourceSHA": "5b56ff6b82a28dfca2c9bab29b8df40786c069484427490345af3f1c1d368be3",
+      "targetSHA": "d71b4414559510411d2d91d809fa9a9cb6463e6724452c27e383fe3ec4384c67",
+      "role": "reviewed-original-visible-source-control-target-only-adjacent"
+    },
+    {
+      "edition": "1fc24e00b119b576b8fe56a7b13c539096d820d99dc533d3c910b3b56aa44f51",
+      "page": 3,
+      "operatorIndex": 783,
+      "ownerRGBA": "3fa2d82482ac93da4daaee4dfd1f4e8671643d24c922d891f7badbb83292f9aa",
+      "ownerAnchor": [
+        345.2,
+        271.51,
+        499.69,
+        553.96
+      ],
+      "ordinal": 88,
+      "assetCropSHA": "6ebbf0add9046825acc38b4c93d591a4fbd892964c7c4ffe31da9d161960fb17",
+      "sourceSHA": "9814f728803230dc0cf1ffb26aeea15b99eba1e3ba31bafd3de0742bfe902450",
+      "targetSHA": "67190aa1fae05e58f4563eb0c059a78f864591da6be756b31a0774e9601a550c",
+      "role": "reviewed-original-visible-source-control-target-only-adjacent"
+    },
+    {
+      "edition": "1fc24e00b119b576b8fe56a7b13c539096d820d99dc533d3c910b3b56aa44f51",
+      "page": 3,
+      "operatorIndex": 783,
+      "ownerRGBA": "3fa2d82482ac93da4daaee4dfd1f4e8671643d24c922d891f7badbb83292f9aa",
+      "ownerAnchor": [
+        345.2,
+        271.51,
+        499.69,
+        553.96
+      ],
+      "ordinal": 89,
+      "assetCropSHA": "ee8c244d521aa320941a6c34ba4dcabfe78f4389f564cb896c4bab50812e1deb",
+      "sourceSHA": "fb05014d98e0e78b8a22051872351f4c6c9cecf51683e04f27087696bc082687",
+      "targetSHA": "0affa928b47cbc378c99fddfa11a5bba68869f673c188bdcb045af66608b493d",
+      "role": "reviewed-original-visible-source-control-target-only-adjacent"
+    },
+    {
+      "edition": "1fc24e00b119b576b8fe56a7b13c539096d820d99dc533d3c910b3b56aa44f51",
+      "page": 3,
+      "operatorIndex": 783,
+      "ownerRGBA": "3fa2d82482ac93da4daaee4dfd1f4e8671643d24c922d891f7badbb83292f9aa",
+      "ownerAnchor": [
+        345.2,
+        271.51,
+        499.69,
+        553.96
+      ],
+      "ordinal": 90,
+      "assetCropSHA": "d011c3877b7779f5e5367bcf4ed27653c01a9f242034914b0bfed0222781243c",
+      "sourceSHA": "dc7da2234b92007a53739635db3d3c5fb7735c47044532497dd89b74dfdb336b",
+      "targetSHA": "8f0030f0f1db397b625ad46dacee358b5b3b2438b6a2852618a45b2d26922d26",
+      "role": "reviewed-original-visible-source-control-target-only-adjacent"
+    },
+    {
+      "edition": "1fc24e00b119b576b8fe56a7b13c539096d820d99dc533d3c910b3b56aa44f51",
+      "page": 3,
+      "operatorIndex": 783,
+      "ownerRGBA": "3fa2d82482ac93da4daaee4dfd1f4e8671643d24c922d891f7badbb83292f9aa",
+      "ownerAnchor": [
+        345.2,
+        271.51,
+        499.69,
+        553.96
+      ],
+      "ordinal": 91,
+      "assetCropSHA": "a0afa6ab61de706ddae1ecc5e6c29e2d42f0edd8f3024ace7d02f93b4fd9629f",
+      "sourceSHA": "7544a733b971e6f13ea99978f3c45fe201e2b786870f00fa2e139d272a6e00e4",
+      "targetSHA": "7ccb351c37a72032c9a1aef299ecd3ed50f15d417c884fbf25f874a42aa04e86",
+      "role": "reviewed-original-visible-source-control-target-only-adjacent"
+    },
+    {
+      "edition": "1fc24e00b119b576b8fe56a7b13c539096d820d99dc533d3c910b3b56aa44f51",
+      "page": 3,
+      "operatorIndex": 783,
+      "ownerRGBA": "3fa2d82482ac93da4daaee4dfd1f4e8671643d24c922d891f7badbb83292f9aa",
+      "ownerAnchor": [
+        345.2,
+        271.51,
+        499.69,
+        553.96
+      ],
+      "ordinal": 92,
+      "assetCropSHA": "3a4213fe621aecf22cc27dbe2786acdd8b8664c029230fc279085e4850349c59",
+      "sourceSHA": "92ef39decca3c9a0226fce66aa1fd21c1eddff76a98dde54de1f77bfa41c34cc",
+      "targetSHA": "6669c900a89e300e28cf9a2caed241e2f585967f710e4ab9aa0fbf0da9807df2",
+      "role": "reviewed-original-visible-source-control-target-only-adjacent"
+    },
+    {
+      "edition": "1fc24e00b119b576b8fe56a7b13c539096d820d99dc533d3c910b3b56aa44f51",
+      "page": 3,
+      "operatorIndex": 783,
+      "ownerRGBA": "3fa2d82482ac93da4daaee4dfd1f4e8671643d24c922d891f7badbb83292f9aa",
+      "ownerAnchor": [
+        345.2,
+        271.51,
+        499.69,
+        553.96
+      ],
+      "ordinal": 93,
+      "assetCropSHA": "6c28f7a3b0a7355e4b3b4d905caef98f116a3bbb630c38c111c64ce73e765263",
+      "sourceSHA": "41f992c7a1f3032a1001f8891113b9bf629abd529d2d9b08099b0c8592d013ef",
+      "targetSHA": "9b5be90dcccf92cf30e62057417f315f11c924bd08ee8f1813afee306afabd04",
+      "role": "reviewed-original-visible-source-control-target-only-adjacent"
+    }
+  ],
+  "naturalTargetCells": [
+    {
+      "edition": "1fc24e00b119b576b8fe56a7b13c539096d820d99dc533d3c910b3b56aa44f51",
+      "page": 2,
+      "operatorIndex": 422,
+      "ownerRGBA": "98fe0a807b9c47ef5a3faf8386583ca4331e5334327ec66ec352c91249dc536c",
+      "ownerAnchor": [
+        108,
+        325.71,
+        491.96,
+        699.8599999999999
+      ],
+      "ordinal": 7,
+      "assetCropSHA": "a726d1c6520e37aa91a64c476fddfe06233d1115b41162012acad1e200c3313e",
+      "sourceSHA": "b72cbfffe4af0fa47ba50dce95a79f175aa8c90882b30ed1c01df51c315b372f",
+      "targetSHA": "64477f3a23ba40f3518fde5ff728354d9d7bf5926c922adf7ac3450071cceb0b",
+      "role": "reviewed-authored-ui-selected-control"
+    },
+    {
+      "edition": "1fc24e00b119b576b8fe56a7b13c539096d820d99dc533d3c910b3b56aa44f51",
+      "page": 2,
+      "operatorIndex": 422,
+      "ownerRGBA": "98fe0a807b9c47ef5a3faf8386583ca4331e5334327ec66ec352c91249dc536c",
+      "ownerAnchor": [
+        108,
+        325.71,
+        491.96,
+        699.8599999999999
+      ],
+      "ordinal": 9,
+      "assetCropSHA": "1628c0c518e60465cc321325d0aa415ac6e868fa8b3ce43b003c7c555ca5b135",
+      "sourceSHA": "8c1a0995fc4867528eb3f3f26205640b646d6e03b4ecc549ae73d969de01b1c1",
+      "targetSHA": "1f921a44375cd1f461b49715ffba2d75b0e77bfcef068287bc46501ef7449af4",
+      "role": "reviewed-authored-ui-menu-button-label"
+    },
+    {
+      "edition": "1fc24e00b119b576b8fe56a7b13c539096d820d99dc533d3c910b3b56aa44f51",
+      "page": 2,
+      "operatorIndex": 422,
+      "ownerRGBA": "98fe0a807b9c47ef5a3faf8386583ca4331e5334327ec66ec352c91249dc536c",
+      "ownerAnchor": [
+        108,
+        325.71,
+        491.96,
+        699.8599999999999
+      ],
+      "ordinal": 11,
+      "assetCropSHA": "9106362c58ac5f366a888e78c1773481b4e8c09e5decdbe713ca0c9f214cf54d",
+      "sourceSHA": "728283d4c3a406618f40229380e1cb56ef644f0d8625eeedfbef71d8ebb658ed",
+      "targetSHA": "68a158246c58cf5373dabdbaf95318246e1fb98e7c60f506bce300b413ae95b9",
+      "role": "reviewed-authored-ui-menu-button-label"
+    },
+    {
+      "edition": "1fc24e00b119b576b8fe56a7b13c539096d820d99dc533d3c910b3b56aa44f51",
+      "page": 2,
+      "operatorIndex": 422,
+      "ownerRGBA": "98fe0a807b9c47ef5a3faf8386583ca4331e5334327ec66ec352c91249dc536c",
+      "ownerAnchor": [
+        108,
+        325.71,
+        491.96,
+        699.8599999999999
+      ],
+      "ordinal": 13,
+      "assetCropSHA": "a0014027a77b84cea5d152ce41e14ccee199a0e9e4cf6a63a923bb686e1292ce",
+      "sourceSHA": "0a3a0eeac5d460f1aaf0d7cff82303763ed520275c9fd2c4374e3757e920b425",
+      "targetSHA": "304ea23a7f85f6e22cd0c9dd3b67ea5f07e4024d68fed1714177a587cd1cfd13",
+      "role": "reviewed-authored-ui-menu-button-label"
+    },
+    {
+      "edition": "1fc24e00b119b576b8fe56a7b13c539096d820d99dc533d3c910b3b56aa44f51",
+      "page": 2,
+      "operatorIndex": 422,
+      "ownerRGBA": "98fe0a807b9c47ef5a3faf8386583ca4331e5334327ec66ec352c91249dc536c",
+      "ownerAnchor": [
+        108,
+        325.71,
+        491.96,
+        699.8599999999999
+      ],
+      "ordinal": 14,
+      "assetCropSHA": "2c7512e9eb72c21e82318a442e1e0b4591c7c87ba2b53708e948824cc08e25f5",
+      "sourceSHA": "8d93525e7a59562ebdb9ddcf590d5533a7768ef64c686395828c2d01d80b139a",
+      "targetSHA": "80ff1c5d6dec9317a1d47f94975949e788b424a0ba1f6076624c9af133988b1f",
+      "role": "reviewed-authored-ui-menu-button-label"
+    },
+    {
+      "edition": "1fc24e00b119b576b8fe56a7b13c539096d820d99dc533d3c910b3b56aa44f51",
+      "page": 2,
+      "operatorIndex": 422,
+      "ownerRGBA": "98fe0a807b9c47ef5a3faf8386583ca4331e5334327ec66ec352c91249dc536c",
+      "ownerAnchor": [
+        108,
+        325.71,
+        491.96,
+        699.8599999999999
+      ],
+      "ordinal": 15,
+      "assetCropSHA": "fb1b36708587d4d8f499fd001fce002de462001eb112c9517d5ff076e928f125",
+      "sourceSHA": "d357f7891d2729aec703c01ef02ee8b2d89ace09a3c53b6608d66371c090188d",
+      "targetSHA": "d5f3c1436178cf0aa6a5887ca8cc10475c2bcf6ea86f83758d2cd8121ba78a74",
+      "role": "reviewed-authored-ui-menu-button-label"
+    },
+    {
+      "edition": "1fc24e00b119b576b8fe56a7b13c539096d820d99dc533d3c910b3b56aa44f51",
+      "page": 2,
+      "operatorIndex": 422,
+      "ownerRGBA": "98fe0a807b9c47ef5a3faf8386583ca4331e5334327ec66ec352c91249dc536c",
+      "ownerAnchor": [
+        108,
+        325.71,
+        491.96,
+        699.8599999999999
+      ],
+      "ordinal": 16,
+      "assetCropSHA": "7d88e7b652aebe61d91f1549ff5c8ba249896b550d60a6d1f04165bb72fdbdf9",
+      "sourceSHA": "8432cc19630f69fda9dd43435825c5afffec74d81959e44d2440bbda36bde1f5",
+      "targetSHA": "65df48a80c975158a19480f19c456ae4add3c2621e0e4620ac53b08d4db7d2f3",
+      "role": "reviewed-authored-ui-menu-button-label"
+    },
+    {
+      "edition": "1fc24e00b119b576b8fe56a7b13c539096d820d99dc533d3c910b3b56aa44f51",
+      "page": 2,
+      "operatorIndex": 422,
+      "ownerRGBA": "98fe0a807b9c47ef5a3faf8386583ca4331e5334327ec66ec352c91249dc536c",
+      "ownerAnchor": [
+        108,
+        325.71,
+        491.96,
+        699.8599999999999
+      ],
+      "ordinal": 17,
+      "assetCropSHA": "10874565000623f6a94ed42aadbdb08d82bfa9a5f37525fe2b2d1c516b70de2c",
+      "sourceSHA": "2acabb2489ec111e73d83fec74400bf7fa7de488916212e94382b16842e55b22",
+      "targetSHA": "7de63c9c418ff94144aee6a242b50e1d0d9e345c18a0dfc7c3f58a66cd9702b8",
+      "role": "reviewed-authored-ui-menu-button-label"
+    },
+    {
+      "edition": "1fc24e00b119b576b8fe56a7b13c539096d820d99dc533d3c910b3b56aa44f51",
+      "page": 2,
+      "operatorIndex": 429,
+      "ownerRGBA": "834d51062f10c397448cadf0c8aa060a4d092e41e69176a57cc902eb4c3bcc77",
+      "ownerAnchor": [
+        216,
+        219.68,
+        431.3,
+        281.177
+      ],
+      "ordinal": 45,
+      "assetCropSHA": "f3dd07033a4b5c5b45e76f5ab0c67416f222a07947de1f9327eb679f002342d0",
+      "sourceSHA": "57523b14865d8a24dea5a4c30b7359c91ee314832493c6c07fbfb544dac2ad48",
+      "targetSHA": "b5eba32ebf4a88b94a25e201ae6ced7d1c8deef78f56e6aa16eff1ba0e8e367b",
+      "role": "reviewed-authored-ui-parameter-label"
+    },
+    {
+      "edition": "1fc24e00b119b576b8fe56a7b13c539096d820d99dc533d3c910b3b56aa44f51",
+      "page": 3,
+      "operatorIndex": 776,
+      "ownerRGBA": "f86ac7633aa2cf1748ddc475faf46860653381d6e9bd0a7f67054a574f27b753",
+      "ownerAnchor": [
+        108,
+        271.51,
+        335.24,
+        553.96
+      ],
+      "ordinal": 25,
+      "assetCropSHA": "a0014027a77b84cea5d152ce41e14ccee199a0e9e4cf6a63a923bb686e1292ce",
+      "sourceSHA": "0a3a0eeac5d460f1aaf0d7cff82303763ed520275c9fd2c4374e3757e920b425",
+      "targetSHA": "304ea23a7f85f6e22cd0c9dd3b67ea5f07e4024d68fed1714177a587cd1cfd13",
+      "role": "reviewed-authored-ui-menu-button-label"
+    },
+    {
+      "edition": "1fc24e00b119b576b8fe56a7b13c539096d820d99dc533d3c910b3b56aa44f51",
+      "page": 3,
+      "operatorIndex": 783,
+      "ownerRGBA": "3fa2d82482ac93da4daaee4dfd1f4e8671643d24c922d891f7badbb83292f9aa",
+      "ownerAnchor": [
+        345.2,
+        271.51,
+        499.69,
+        553.96
+      ],
+      "ordinal": 67,
+      "assetCropSHA": "6f7fd27c17c46c340f0303ac0906e0db112351f58408e30e5d358cd14028bd65",
+      "sourceSHA": "04d9c6ac0139528033cbc016963f7eeaa2617e8a2a0986e03c0f5e06a0621e84",
+      "targetSHA": "f63f1eb2ce0dc93d7d680c8a7d376c1822af0fc579462fa4e05b8b5fa81dd0e2",
+      "role": "reviewed-authored-ui-menu-button-label"
+    },
+    {
+      "edition": "1fc24e00b119b576b8fe56a7b13c539096d820d99dc533d3c910b3b56aa44f51",
+      "page": 3,
+      "operatorIndex": 783,
+      "ownerRGBA": "3fa2d82482ac93da4daaee4dfd1f4e8671643d24c922d891f7badbb83292f9aa",
+      "ownerAnchor": [
+        345.2,
+        271.51,
+        499.69,
+        553.96
+      ],
+      "ordinal": 68,
+      "assetCropSHA": "1628c0c518e60465cc321325d0aa415ac6e868fa8b3ce43b003c7c555ca5b135",
+      "sourceSHA": "8c1a0995fc4867528eb3f3f26205640b646d6e03b4ecc549ae73d969de01b1c1",
+      "targetSHA": "1f921a44375cd1f461b49715ffba2d75b0e77bfcef068287bc46501ef7449af4",
+      "role": "reviewed-authored-ui-menu-button-label"
+    },
+    {
+      "edition": "1fc24e00b119b576b8fe56a7b13c539096d820d99dc533d3c910b3b56aa44f51",
+      "page": 3,
+      "operatorIndex": 783,
+      "ownerRGBA": "3fa2d82482ac93da4daaee4dfd1f4e8671643d24c922d891f7badbb83292f9aa",
+      "ownerAnchor": [
+        345.2,
+        271.51,
+        499.69,
+        553.96
+      ],
+      "ordinal": 73,
+      "assetCropSHA": "2c7512e9eb72c21e82318a442e1e0b4591c7c87ba2b53708e948824cc08e25f5",
+      "sourceSHA": "8d93525e7a59562ebdb9ddcf590d5533a7768ef64c686395828c2d01d80b139a",
+      "targetSHA": "80ff1c5d6dec9317a1d47f94975949e788b424a0ba1f6076624c9af133988b1f",
+      "role": "reviewed-authored-ui-menu-button-label"
+    },
+    {
+      "edition": "1fc24e00b119b576b8fe56a7b13c539096d820d99dc533d3c910b3b56aa44f51",
+      "page": 3,
+      "operatorIndex": 783,
+      "ownerRGBA": "3fa2d82482ac93da4daaee4dfd1f4e8671643d24c922d891f7badbb83292f9aa",
+      "ownerAnchor": [
+        345.2,
+        271.51,
+        499.69,
+        553.96
+      ],
+      "ordinal": 74,
+      "assetCropSHA": "fb1b36708587d4d8f499fd001fce002de462001eb112c9517d5ff076e928f125",
+      "sourceSHA": "d357f7891d2729aec703c01ef02ee8b2d89ace09a3c53b6608d66371c090188d",
+      "targetSHA": "d5f3c1436178cf0aa6a5887ca8cc10475c2bcf6ea86f83758d2cd8121ba78a74",
+      "role": "reviewed-authored-ui-menu-button-label"
+    },
+    {
+      "edition": "1fc24e00b119b576b8fe56a7b13c539096d820d99dc533d3c910b3b56aa44f51",
+      "page": 3,
+      "operatorIndex": 783,
+      "ownerRGBA": "3fa2d82482ac93da4daaee4dfd1f4e8671643d24c922d891f7badbb83292f9aa",
+      "ownerAnchor": [
+        345.2,
+        271.51,
+        499.69,
+        553.96
+      ],
+      "ordinal": 75,
+      "assetCropSHA": "7d88e7b652aebe61d91f1549ff5c8ba249896b550d60a6d1f04165bb72fdbdf9",
+      "sourceSHA": "8432cc19630f69fda9dd43435825c5afffec74d81959e44d2440bbda36bde1f5",
+      "targetSHA": "65df48a80c975158a19480f19c456ae4add3c2621e0e4620ac53b08d4db7d2f3",
+      "role": "reviewed-authored-ui-menu-button-label"
+    },
+    {
+      "edition": "1fc24e00b119b576b8fe56a7b13c539096d820d99dc533d3c910b3b56aa44f51",
+      "page": 3,
+      "operatorIndex": 783,
+      "ownerRGBA": "3fa2d82482ac93da4daaee4dfd1f4e8671643d24c922d891f7badbb83292f9aa",
+      "ownerAnchor": [
+        345.2,
+        271.51,
+        499.69,
+        553.96
+      ],
+      "ordinal": 76,
+      "assetCropSHA": "10874565000623f6a94ed42aadbdb08d82bfa9a5f37525fe2b2d1c516b70de2c",
+      "sourceSHA": "2acabb2489ec111e73d83fec74400bf7fa7de488916212e94382b16842e55b22",
+      "targetSHA": "7de63c9c418ff94144aee6a242b50e1d0d9e345c18a0dfc7c3f58a66cd9702b8",
+      "role": "reviewed-authored-ui-menu-button-label"
+    },
+    {
+      "edition": "1fc24e00b119b576b8fe56a7b13c539096d820d99dc533d3c910b3b56aa44f51",
+      "page": 3,
+      "operatorIndex": 783,
+      "ownerRGBA": "3fa2d82482ac93da4daaee4dfd1f4e8671643d24c922d891f7badbb83292f9aa",
+      "ownerAnchor": [
+        345.2,
+        271.51,
+        499.69,
+        553.96
+      ],
+      "ordinal": 84,
+      "assetCropSHA": "9c454e0b000193b5938581b30d2c027e1c2c1a74ff237b32d8a22930b68d1a49",
+      "sourceSHA": "f25071611ad4efa5230c15b18269baf8d61b064168a6f6484b1d3e41f7e4a538",
+      "targetSHA": "970f53b1782cdb635f6190ad20f0b229cf108abdc5acf722dd2339cac7eaf029",
+      "role": "reviewed-authored-ui-parameter-table-row"
+    },
+    {
+      "edition": "1fc24e00b119b576b8fe56a7b13c539096d820d99dc533d3c910b3b56aa44f51",
+      "page": 3,
+      "operatorIndex": 783,
+      "ownerRGBA": "3fa2d82482ac93da4daaee4dfd1f4e8671643d24c922d891f7badbb83292f9aa",
+      "ownerAnchor": [
+        345.2,
+        271.51,
+        499.69,
+        553.96
+      ],
+      "ordinal": 85,
+      "assetCropSHA": "285dc6f17728b0ba697c9c0c197eb8eb3498d2d0d7ebf51fe2417376338fb68d",
+      "sourceSHA": "3988005bd144b936874df8521c55beb5140d98a2f7fecec6e8aabbcd9617b766",
+      "targetSHA": "74073a9eb90650d73ecf1596989548b249b4ea71af0486fbb0cc09c2b0ae4cf0",
+      "role": "reviewed-authored-ui-parameter-table-row"
+    },
+    {
+      "edition": "1fc24e00b119b576b8fe56a7b13c539096d820d99dc533d3c910b3b56aa44f51",
+      "page": 3,
+      "operatorIndex": 783,
+      "ownerRGBA": "3fa2d82482ac93da4daaee4dfd1f4e8671643d24c922d891f7badbb83292f9aa",
+      "ownerAnchor": [
+        345.2,
+        271.51,
+        499.69,
+        553.96
+      ],
+      "ordinal": 86,
+      "assetCropSHA": "2028976a6682e4e90ebd6b2cf71e0457c31f3722f02fdef94e697a3bde3de503",
+      "sourceSHA": "f61865256a418dd8bd6badab6c22a5f5ef07601a5eee26c9ffdcb830924476cf",
+      "targetSHA": "f4441a2ff0f0709c47c4663e6a305b882dc9d719fb567cf180c9f69bb6a9d178",
+      "role": "reviewed-authored-ui-parameter-table-row"
+    },
+    {
+      "edition": "1fc24e00b119b576b8fe56a7b13c539096d820d99dc533d3c910b3b56aa44f51",
+      "page": 3,
+      "operatorIndex": 783,
+      "ownerRGBA": "3fa2d82482ac93da4daaee4dfd1f4e8671643d24c922d891f7badbb83292f9aa",
+      "ownerAnchor": [
+        345.2,
+        271.51,
+        499.69,
+        553.96
+      ],
+      "ordinal": 87,
+      "assetCropSHA": "25ea700555d72eb97fa66ccc99a7c9f195a04b8d0397fc1e27ef082d2ba62213",
+      "sourceSHA": "5b56ff6b82a28dfca2c9bab29b8df40786c069484427490345af3f1c1d368be3",
+      "targetSHA": "d71b4414559510411d2d91d809fa9a9cb6463e6724452c27e383fe3ec4384c67",
+      "role": "reviewed-authored-ui-parameter-table-row"
+    },
+    {
+      "edition": "1fc24e00b119b576b8fe56a7b13c539096d820d99dc533d3c910b3b56aa44f51",
+      "page": 3,
+      "operatorIndex": 783,
+      "ownerRGBA": "3fa2d82482ac93da4daaee4dfd1f4e8671643d24c922d891f7badbb83292f9aa",
+      "ownerAnchor": [
+        345.2,
+        271.51,
+        499.69,
+        553.96
+      ],
+      "ordinal": 88,
+      "assetCropSHA": "6ebbf0add9046825acc38b4c93d591a4fbd892964c7c4ffe31da9d161960fb17",
+      "sourceSHA": "9814f728803230dc0cf1ffb26aeea15b99eba1e3ba31bafd3de0742bfe902450",
+      "targetSHA": "67190aa1fae05e58f4563eb0c059a78f864591da6be756b31a0774e9601a550c",
+      "role": "reviewed-authored-ui-parameter-table-row"
+    },
+    {
+      "edition": "1fc24e00b119b576b8fe56a7b13c539096d820d99dc533d3c910b3b56aa44f51",
+      "page": 3,
+      "operatorIndex": 783,
+      "ownerRGBA": "3fa2d82482ac93da4daaee4dfd1f4e8671643d24c922d891f7badbb83292f9aa",
+      "ownerAnchor": [
+        345.2,
+        271.51,
+        499.69,
+        553.96
+      ],
+      "ordinal": 89,
+      "assetCropSHA": "ee8c244d521aa320941a6c34ba4dcabfe78f4389f564cb896c4bab50812e1deb",
+      "sourceSHA": "fb05014d98e0e78b8a22051872351f4c6c9cecf51683e04f27087696bc082687",
+      "targetSHA": "0affa928b47cbc378c99fddfa11a5bba68869f673c188bdcb045af66608b493d",
+      "role": "reviewed-authored-ui-parameter-table-row"
+    },
+    {
+      "edition": "1fc24e00b119b576b8fe56a7b13c539096d820d99dc533d3c910b3b56aa44f51",
+      "page": 3,
+      "operatorIndex": 783,
+      "ownerRGBA": "3fa2d82482ac93da4daaee4dfd1f4e8671643d24c922d891f7badbb83292f9aa",
+      "ownerAnchor": [
+        345.2,
+        271.51,
+        499.69,
+        553.96
+      ],
+      "ordinal": 90,
+      "assetCropSHA": "d011c3877b7779f5e5367bcf4ed27653c01a9f242034914b0bfed0222781243c",
+      "sourceSHA": "dc7da2234b92007a53739635db3d3c5fb7735c47044532497dd89b74dfdb336b",
+      "targetSHA": "8f0030f0f1db397b625ad46dacee358b5b3b2438b6a2852618a45b2d26922d26",
+      "role": "reviewed-authored-ui-parameter-table-row"
+    },
+    {
+      "edition": "1fc24e00b119b576b8fe56a7b13c539096d820d99dc533d3c910b3b56aa44f51",
+      "page": 3,
+      "operatorIndex": 783,
+      "ownerRGBA": "3fa2d82482ac93da4daaee4dfd1f4e8671643d24c922d891f7badbb83292f9aa",
+      "ownerAnchor": [
+        345.2,
+        271.51,
+        499.69,
+        553.96
+      ],
+      "ordinal": 91,
+      "assetCropSHA": "a0afa6ab61de706ddae1ecc5e6c29e2d42f0edd8f3024ace7d02f93b4fd9629f",
+      "sourceSHA": "7544a733b971e6f13ea99978f3c45fe201e2b786870f00fa2e139d272a6e00e4",
+      "targetSHA": "7ccb351c37a72032c9a1aef299ecd3ed50f15d417c884fbf25f874a42aa04e86",
+      "role": "reviewed-authored-ui-parameter-table-row"
+    },
+    {
+      "edition": "1fc24e00b119b576b8fe56a7b13c539096d820d99dc533d3c910b3b56aa44f51",
+      "page": 3,
+      "operatorIndex": 783,
+      "ownerRGBA": "3fa2d82482ac93da4daaee4dfd1f4e8671643d24c922d891f7badbb83292f9aa",
+      "ownerAnchor": [
+        345.2,
+        271.51,
+        499.69,
+        553.96
+      ],
+      "ordinal": 92,
+      "assetCropSHA": "3a4213fe621aecf22cc27dbe2786acdd8b8664c029230fc279085e4850349c59",
+      "sourceSHA": "92ef39decca3c9a0226fce66aa1fd21c1eddff76a98dde54de1f77bfa41c34cc",
+      "targetSHA": "6669c900a89e300e28cf9a2caed241e2f585967f710e4ab9aa0fbf0da9807df2",
+      "role": "reviewed-authored-ui-parameter-table-row"
+    },
+    {
+      "edition": "1fc24e00b119b576b8fe56a7b13c539096d820d99dc533d3c910b3b56aa44f51",
+      "page": 3,
+      "operatorIndex": 783,
+      "ownerRGBA": "3fa2d82482ac93da4daaee4dfd1f4e8671643d24c922d891f7badbb83292f9aa",
+      "ownerAnchor": [
+        345.2,
+        271.51,
+        499.69,
+        553.96
+      ],
+      "ordinal": 93,
+      "assetCropSHA": "6c28f7a3b0a7355e4b3b4d905caef98f116a3bbb630c38c111c64ce73e765263",
+      "sourceSHA": "41f992c7a1f3032a1001f8891113b9bf629abd529d2d9b08099b0c8592d013ef",
+      "targetSHA": "9b5be90dcccf92cf30e62057417f315f11c924bd08ee8f1813afee306afabd04",
+      "role": "reviewed-authored-ui-parameter-table-row"
     }
   ]
 }

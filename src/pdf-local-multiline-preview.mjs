@@ -390,8 +390,9 @@ export async function prepareNativeLocalMultilinePreview({unit,committedTarget=u
   // separate document or raw text when the shared ordinary scene is absent.
   if(sourceRoleOnly&&!ordinaryScene)return hold("source-role-scene");
   const raw=retainedSource?shared.raw:await page.getTextContent(),items=raw.items,trace=ordinaryScene?captureOrdinaryVisualLogicalSourceTranscript(page,list,OPS,ordinaryScene,{onRefusal:reason=>note("trace-"+reason+"-held")}):captureBoundedNativeLogicalOmissionTranscript(page,list,OPS);
-  if(trace?.modes.length)note("trace-nonzero-mode-held");
-  if(!ordinaryVisualTracePaintModesAllowed(trace,!!ordinaryScene)||!current())return hold("trace");
+  const traceAllowed=ordinaryVisualTracePaintModesAllowed(trace,!!ordinaryScene);
+  if(!traceAllowed&&trace?.modes.length)note("trace-nonzero-mode-held");
+  if(!traceAllowed||!current())return hold("trace");
   const membership=sourceDocument?.fileDigest===edition?resolveLocalNativeLineMembership({doc:sourceDocument,section:sourceSection,ordinal:sourceOrdinal,unit,raw}):null;
   if(sourceRoleOnly&&!membership?.current())return hold("source-role-membership");
   if(membership){const callerCurrent=current;current=()=>callerCurrent()&&membership.current();}

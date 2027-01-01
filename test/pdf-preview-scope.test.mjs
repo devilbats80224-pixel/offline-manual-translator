@@ -969,10 +969,10 @@ test('selected ordinary direct frame retains actual temporary source lease custo
    if(variant==='changed-canvas')cv[1].getContext('2d').clearRect(7,7,1,1);
    returned=variant==='alternate'?{...pdf}:pdf;return returned;
   });}};
-  const job={doc,sections:[body],imageSections:[],repairs:[],glossary:'g'},opts={nativeScopedPreview:true,nativeOrdinaryVisualDraftOverlay:variant!=='strict',nativeOrdinaryAdaptiveCover:cover,nativeReviewedDamagedCover:variant==='damaged'?cover:null,figureRevision:()=>['g']};
+  const phases=[];const job={doc,sections:[body],imageSections:[],repairs:[],glossary:'g'},opts={nativeScopedPreview:true,nativeOrdinaryVisualDraftOverlay:variant!=='strict',nativeOrdinaryAdaptiveCover:cover,nativeReviewedDamagedCover:variant==='damaged'?cover:null,figureRevision:()=>['g'],uiCurrent:()=>true,uiPhase:stage=>phases.push(stage)};
   try{
    const request=scope.getPdfDirectPreview(job,1,allocate,opts);
-   if(variant!=='valid'){await assert.rejects(request,undefined,variant);continue;}
+   if(variant!=='valid'){await assert.rejects(request,undefined,variant);const expected={'alternate':'ui-direct-selected-result-held','changed-region':'ui-direct-selected-current-region-held','changed-descriptor':'ui-direct-selected-current-descriptor-held','changed-canvas':'ui-direct-selected-current-pixels-held','revoked':'ui-direct-selected-capture-native-held'}[variant];if(expected)assert.ok(phases.includes(expected),variant+': '+phases.join(','));continue;}
    const frame=await request;
    assert.equal(witness(),false,'actual temporary parser lease has ended');assert.equal(frame.pdf,returned);assert.equal(frame.canvases,canvases);assert.equal(frame.pdf.nativeOrdinaryAdaptiveCurrent(),false,'native authority is not extended');assert.ok(frame.generation.current());
    assert.equal(await scope.getPdfDirectPreview(job,1,allocate,opts),frame);assert.equal(calls,1);
