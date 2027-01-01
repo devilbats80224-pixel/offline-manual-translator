@@ -102,3 +102,20 @@ test('reviewed actual Yale recipe-editor profile and stage control respect adjac
   assert.equal(r.text,target);
  }
 });
+
+test('actual Yale p3 toolbar source owners use the reviewed technical recipe reading and preserve the original inline icon gap',async()=>{
+ const {readCurrentProfilometerToolbarRecipe}=await import('../src/publisher-profilometer-ui-relations.mjs'),{readApprovedDomainRelation}=await import('../src/approved-domain-relations.mjs'),{readEarlyBundledDraft}=await import('../src/reviewed-results-pack.mjs');
+ const {renderText,parseGlossary}=await import('../src/core.mjs'),{defaultTerms}=await import('../src/glossary.mjs'),data=(await import('../src/public-draft-result-pack.json',{with:{type:'json'}})).default,d=data.find(x=>x.id==='yale-kla-p7'),prior=readEarlyBundledDraft({sha:d.rawSHA,bytes:d.rawBytes,recipe:d.recipe}),body=prior.body[2],lines=body.lines;
+ const context={edition:d.rawSHA,page:3},opts={maintenanceContext:true,documentDigest:d.rawSHA,sourcePage:3,nativePageLines:lines},expected=['3. 工具列上有建立新配方、載入／儲存配方的按鈕（','）。可載入先前建立的掃描配方，或自行建立。'];
+ // Prior actual accepted reading supplies the prose exactly; the closing
+ // punctuation is an authored source mark adjacent to the retained icons.
+ assert.equal(expected[0],body.result[10]);assert.equal(expected[1].slice(2),body.result[11]);
+ assert.ok(lines[10].endsWith('(')&&lines[11].startsWith(').'));
+ const terms=parseGlossary(defaultTerms('fab'));let calls=0;
+ for(const [offset,target]of expected.entries()){const source=lines[10+offset],hit=readCurrentProfilometerToolbarRecipe(source,lines,context);assert.equal(hit?.target,target);assert.equal(hit?.paintAuthority,false);assert.equal(hit?.automaticStore,false);assert.equal(readApprovedDomainRelation(source,lines,opts),target);
+  const r=await renderText(source,terms,()=>{calls++;throw Error('known current source must not use model');},opts);assert.equal(r.text,target);assert.ok(!r.text.includes('食譜'));
+  for(const scope of [{edition:'0'.repeat(64),page:3},{edition:d.rawSHA,page:4},{}])assert.equal(readCurrentProfilometerToolbarRecipe(source,lines,scope),null);
+  const alternate=lines.slice();alternate[12]+=' unrelated';assert.equal(readCurrentProfilometerToolbarRecipe(source,alternate,context),null);assert.equal(readCurrentProfilometerToolbarRecipe(source+' other',lines,context),null);
+ }
+ assert.equal(calls,0);
+});

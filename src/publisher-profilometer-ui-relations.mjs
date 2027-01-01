@@ -135,3 +135,20 @@ export function readCurrentProfilometerDefaultRecipeReference(source,lines,{edit
  const pin=pins.find(p=>p?.sha===sha&&(page===undefined||page===p.page));if(!pin)return null;
  return Object.freeze({source,target:pin.target,sourceSpan:'Table 1, Default Recipe',targetSpan:pin.targetSpan});
 }
+
+// Exact reviewed source-page reading at the authored three-toolbar-icon
+// gap. Its two native owners are a contextual pair, not standalone global
+// translations. Preserve authored opening/closing punctuation around the
+// independently retained original icons; no inferred icon labels.
+const toolbarRecipeScope=Object.freeze({
+ edition:'74d40a3588a7d5680a89357920155c187bb904dede174113593b8ba2abbe0a7c',page:3,
+ sha:'85f071f741e947c2dbd8216832f190e2db8184ea97a436c2076f9304f06ce0b4',
+ sources:Object.freeze(['3. On the toolbar, you can find buttons to create a new recipe or to load/save the recipe (','). You may load the previously made scan recipe or create your own.']),
+ targets:Object.freeze(['3. 工具列上有建立新配方、載入／儲存配方的按鈕（','）。可載入先前建立的掃描配方，或自行建立。'])
+});
+export function readCurrentProfilometerToolbarRecipe(source,lines,{edition,page}={}){
+ if(edition!==toolbarRecipeScope.edition||page!==toolbarRecipeScope.page||!Array.isArray(lines)||!lines.every(v=>typeof v==='string')||boundedSourceSHA256(JSON.stringify(lines))!==toolbarRecipeScope.sha)return null;
+ const at=toolbarRecipeScope.sources.indexOf(source);
+ if(at<0||lines[10+at]!==source||lines.lastIndexOf(source)!==10+at)return null;
+ return Object.freeze({source,target:toolbarRecipeScope.targets[at],sourceOnly:true,paintAuthority:false,saveAuthority:false,automaticStore:false});
+}

@@ -15,6 +15,7 @@ import {equipmentModelSpans,catalogModelSpans,exactCatalogModelLabel} from './do
 import {publicTechnicalPhraseForSource} from './public-technical-phrases.mjs';
 import {defaultTerms} from './glossary.mjs';
 import {domainCandidateIndex,guardDomainSenseDraft,approvedMechanicalTerm,withReviewedMechanicalTerms,admitsDomainSentence} from './domain-candidate-admission.mjs';
+import {readCurrentProfilometerToolbarRecipe} from './publisher-profilometer-ui-relations.mjs';
 import {firstUserCycleRoles,requiresIndependentApprovedSourceRole,approvedDomainTerm,withApprovedDomainTerms,readApprovedDomainRelation,canonicalMiraWipeReading} from './approved-domain-relations.mjs';
 import {projectRequiredTerminology} from './required-chamber-terminology.mjs';
 import {readRpsMaintenanceBody} from './rps-maintenance-body.mjs';
@@ -1030,7 +1031,7 @@ async function renderTextInternal(source,terms,call,{maintenanceContext:fromPage
   const exactModel=exactCatalogModelLabel(source);
   if(exactModel!==null)return {text:exactModel,caution:false,review:false};
   const reviewedDomain=readApprovedDomainRelation(source,nativePageLines,{documentDigest,sourcePage,nativeAdjacentPageLines,documentScope});
-  if(reviewedDomain!==null)return {text:reviewedDomain,caution:preserveInstruction(source),review:false,verifiedProcedure:true};
+  if(reviewedDomain!==null&&!(relevantUserOrConflict&&readCurrentProfilometerToolbarRecipe(source,nativePageLines,{edition:documentDigest,page:sourcePage})))return {text:reviewedDomain,caution:preserveInstruction(source),review:false,verifiedProcedure:true};
   const nativeOccurrence=readNativeTypedRole(source);
   if(nativeOccurrence?.occurrenceOnly===true&&!(terms.userKeys instanceof Set&&[...terms.userKeys].some(k=>typeof k==='string'&&k&&source.toLowerCase().includes(k.toLowerCase())))&&
     printedNumericInvariant(source,nativeOccurrence.target).exact&&!translationIssues(source,nativeOccurrence.target,true).length&&admitsDomainSentence(source,nativeOccurrence.target)){
