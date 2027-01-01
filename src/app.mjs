@@ -4678,7 +4678,7 @@ async function restoreBundledDraftReading(j,prior,{explicitNativeAll=false,works
    // independently approved current readings. Reuse the untouched source
    // owner directly; do not re-run the saved-procedure translator for it.
    const previous=!special?.primaryOnly&&untouchedArchive?.read(k,u.text,result[k]);
-   if(previous&&currentRequiredReadingEquivalent(u.text,previous.target,currentReviewed??projectRequiredTerminology(u.text,previous.target,termMap,{nativePageLines:context.nativePageLines,retainHeldReading:true}),termMap)&&printedNumericInvariant(u.text,previous.target).exact&&conditionScreen(u.text,previous.target)&&!translationIssues(u.text,previous.target,context.maintenanceContext).length&&!guardDomainSenseDraft(u.text,{text:previous.target}).issue){
+   if(previous&&currentRequiredReadingEquivalent(u.text,previous.target,currentReviewed??projectRequiredTerminology(u.text,previous.target,termMap,{nativePageLines:context.nativePageLines,retainHeldReading:true}),termMap)&&printedNumericInvariant(u.text,previous.target).exact&&conditionScreen(u.text,previous.target)&&!regionIssues(u.text,previous.target,context.maintenanceContext).length&&!guardDomainSenseDraft(u.text,{text:previous.target}).issue){
     result[k]=previous.target;unresolved[k]=false;if(previous.target!==u.text)stage.push({u,text:previous.target});continue;
    }
    // Preserve the reviewed source authority, while the current displayed
