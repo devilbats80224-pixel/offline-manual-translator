@@ -172,5 +172,13 @@ test('staggered actual Foamtec08 p11 note geometry admits measured right writing
  assert.equal(p.size,args.nominalSize,'actual measured right writing band fits at authored size; no unnecessary shrink');
  assert.ok(p.box[0]>=283);
  for(let y=0;y<height;y++)for(let x=0;x<width;x++)if(blocked(x,y)){const k=(y*width+x)*4;assert.deepEqual(p.pixels.slice(k,k+4),host.slice(k,k+4));assert.equal(p.targetProof.ink[k/4],0);}
+ // The same actual source geometry must tolerate the browser's real
+ // authored mask extending past otherwise correct TextMetrics. Shift the
+ // entire actual glyph mask, never discard alpha or recolor foreign ink.
+ const shiftedCanvas=(W,H)=>{const canvas=createCanvas(W,H),ctx=canvas.getContext('2d'),draw=ctx.fillText.bind(ctx);ctx.fillText=(text,x,y,...rest)=>draw(text,x-8,y,...rest);return canvas;};
+ const displaced=reflowOrdinaryLocalTarget({...args,createCanvas:shiftedCanvas});
+ assert.ok(displaced,'actual selected source mask fits its measured vacant band');
+ assert.equal(displaced.lines.join(''),target);assert.equal(displaced.count,p.count);
+ for(let y=0;y<height;y++)for(let x=0;x<width;x++)if(blocked(x,y)){const k=(y*width+x)*4;assert.deepEqual(displaced.pixels.slice(k,k+4),host.slice(k,k+4));assert.equal(displaced.targetProof.ink[k/4],0);}
  assert.equal(reflowOrdinaryLocalTarget({...args,blocked:()=>true}),null);
 });

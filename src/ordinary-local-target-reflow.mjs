@@ -190,7 +190,7 @@ export function reflowOrdinaryLocalTarget({target,supports,width:w,height:h,sour
   const runs=plan.lines.flatMap(l=>l.runs.map(r=>({r,x:l.x+r.advance,y:h-l.y,size:l.size}))),colors=[...new Set(runs.filter(q=>q.r.text.trim()).map(q=>q.r.ink))],out=clearedHost.slice();
   if(!colors.length){note('ink-role');return null;}
   const inkCoverage=includeTargetProof===true?new Uint8Array(w*h):null;let count=0,x0=w,y0=h,x1=0,y1=0;
-  const mixedMasks=requiredBackdrop!==null?[]:null;let initialConflict=false;
+  const mixedMasks=requiredBackdrop!==null||selectedAuthoredBacking?[]:null;let initialConflict=false;
   const writeInk=(k,alpha,rgb)=>{for(let c=0;c<3;c++)out[k+c]=Math.round((rgb[c]*alpha+out[k+c]*(255-alpha))/255);if(inkCoverage)inkCoverage[k/4]=1;count++;};
   // The coverage mask is monochrome independent of authored ink. Draw
   // each exact color role once; its actual alpha is then composited using
@@ -218,7 +218,7 @@ export function reflowOrdinaryLocalTarget({target,supports,width:w,height:h,sour
    }
   }
   // The browser's real alpha can extend beyond its reported glyph metrics.
-  // For a reviewed authored field, use the measured ink bounds to align the
+  // For an independently omitted selected authored field, use the measured ink bounds to align the
   // full mask into a source-owned safe rectangle. Keep every alpha sample,
   // style and reading in its original relative order. No new PDF draw,
   // guessed padding, pixel deletion, or grant to overwrite protected content.
