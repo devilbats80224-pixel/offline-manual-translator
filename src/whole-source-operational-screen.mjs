@@ -640,7 +640,14 @@ export function conditionScreen(source,target,adjacent=null){
   const care=target.match(/(?:勿|不要|不得|禁止|不可|不應|避免)(?:觸碰|碰觸|接觸)光罩(?:的)?表面/u);
   if(!care)return false;reticleCarePolarity=operationalPolarity(care[0],true);
  }
- const sourceCount=operationalPolarity(source,false)+reticleCarePolarity+lithography.polarity+prose.polarity-prose.preference+fit+ceased-preference-absentBarcode+noConditioning+eliminatedUse+natural.polarity+inactive+unreachable+exactNatural.polarity,targetCount=operationalPolarity(target,true)+aliases+orientation.alias+lithography.alias;
+ // An explicitly allowed sample-material list followed by “may not use”
+ // is a prohibition, not speculative inability. Preserve both materials,
+ // the forbidden holder types, the stage and the prohibition in order.
+ const materialRestriction=/\bonly flat wafers and flat glass are allowed[.]\s*you may not use dishes or other holders on the stage[.]/iu.test(source);
+ const materialTarget=materialRestriction?target.match(/(?:僅|只)(?:可|能|允許|限)[^。；]{0,12}平整(?:的)?晶圓(?:及|與|和|或)(?:平板|平整(?:的)?)玻璃[^。；]{0,6}[。；]\s*(?:(?:不得|不可|禁止|切勿|勿)在(?:樣品)?載台(?:上)?使用|(?:樣品)?載台(?:上)?(?:不允許|不得|不可|禁止)使用)(?:皿盤|盤皿|容器|培養皿)(?:或|及|以及)(?:其他)?(?:樣品)?固定座/u):null;
+ if(materialRestriction&&!materialTarget)return false;
+ const materialAlias=materialTarget&&operationalPolarity(materialTarget[0],true)===0?1:0;
+ const sourceCount=operationalPolarity(source,false)+(materialRestriction?1:0)+reticleCarePolarity+lithography.polarity+prose.polarity-prose.preference+fit+ceased-preference-absentBarcode+noConditioning+eliminatedUse+natural.polarity+inactive+unreachable+exactNatural.polarity,targetCount=operationalPolarity(target,true)+materialAlias+aliases+orientation.alias+lithography.alias;
  const completedWhen=Math.max(completedWhenAfterCondition(source,target)+completedUiWhenCondition(source,target),exactCompletedOperationPrefix(source,target))+exactParallelTwistPull(source,target);
  const markerWidth=necessaryMarkerWidthCondition(source,target);
  // The exact marker-width role was already separately specified. A generic

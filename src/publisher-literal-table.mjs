@@ -73,3 +73,25 @@ export function readPublisherLiteralTable(source,lines){
  }
  return null;
 }
+
+// The original Utah Tencor table prints a paired vertical range/resolution
+// setting, not a physical quotient and not an ampere conversion. Admit only
+// the exact unchanged print in its complete, native table-cell role.
+export function readPublisherRangeResolutionLiteral(source,units,ordinal){
+ try{
+  const code='327um/0.1953125A',block=['Table 1, Default Recipe Parameters','Scan Length','Scan Speed','Sampling Rate','Multiscan Avg.','Stylus Force','Contact Speed','Range/Resolution',code,'Profile Type','-I¯I_I-','8. Revision History'];
+  if(source!==code||!Array.isArray(units)||!Number.isSafeInteger(ordinal)||units[ordinal]?.orig!==code)return null;
+  const rows=units.map(u=>u?.orig);if(rows.filter(x=>x===code).length!==1)return null;
+  const at=findBlock(rows,block);if(at.length!==1||ordinal!==at[0]+8)return null;
+  const selected=units.slice(at[0],at[0]+block.length),box=selected.map((u,i)=>{
+   if(u.orig!==block[i]||u.text!==u.orig||!Array.isArray(u.boxes)||u.boxes.length!==1)return null;
+   const b=u.boxes[0];return b?.noOverlay===false&&[b.x,b.y,b.w,b.h].every(Number.isFinite)&&b.w>0&&b.h>0?b:null;
+  });if(box.some(b=>!b))return null;
+  // Independently visible same-row left label/right setting and following
+  // Profile Type cell, with the ordered preceding parameter labels.
+  const paired=(l,r)=>l.y===r.y&&l.h===r.h&&l.x+l.w<r.x;
+  if(!paired(box[7],box[8])||!paired(box[9],box[10])||box[8].x<box[7].x+box[7].w||
+     ![0,1,2,3,4,5,6,7,9,11].every((n,i,a)=>i===0||box[a[i-1]].y>box[n].y))return null;
+  return source;
+ }catch{return null;}
+}

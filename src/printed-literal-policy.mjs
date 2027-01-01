@@ -7,7 +7,7 @@ import {verifiedPublicFilenameFooterLiteral} from './native-filename-footer.mjs'
 // preserved, but their identity still requires independent context review.
 import {isStandalonePrintedNotation,printedEngineeringLiteralRanges,explicitNumberUnitPairs,stripCompoundExponents} from './operation-bindings.mjs';
 import {knownPrintedEquipmentModel} from './domain-source-sense.mjs';
-import {readPublisherLiteralTable} from './publisher-literal-table.mjs';
+import {readPublisherLiteralTable,readPublisherRangeResolutionLiteral} from './publisher-literal-table.mjs';
 import {verifiedScopedCorpusEquipmentLiteral} from './maintenance-title-roles.mjs';
 // Localize the complete printed page label without changing its printed
 // page number or total (including leading zeroes). Not a PDF page counter,
@@ -239,7 +239,7 @@ function referenceStepperModelQualification(source,target){
  const m='PAS '+a[1]+' model '+a[2]+' model';
  return {source:source.replace(a[0],m),target:target.replace(b[0],m),match:true};
 }
-export function printedNumericInvariant(source,target){
+export function printedNumericInvariant(source,target,context=null){
  const figure=figureRangeQualification(source,target),equipment=numberedEquipmentListQualification(figure.source,figure.target),reference=referenceStepperModelQualification(equipment.source,equipment.target),lexical=lexicalNumericQualification(reference.source,reference.target),left=protectedNumbers(lexical.source),right=protectedNumbers(lexical.target);
  const inchRoles=inchDimensionRoles(source),inchDimensionsMatch=!inchRoles.length||same(inchRoles,inchDimensionRoles(target));
  const witness=({identifiers,quantities})=>Object.freeze({identifiers,values:Object.freeze(printedNumericTokens(stripCompoundExponents(quantities))),operators:Object.freeze(operators(quantities)),measurements:Object.freeze(measurements(quantities)),unitPairs:Object.freeze(explicitNumberUnitPairs(quantities))});
@@ -266,6 +266,7 @@ export function printedNumericInvariant(source,target){
  // for review; no generic translation or silent conversion earns acceptance.
  // Letter-coded matrix coordinates such as A1 A2 are not amperes.
  const literalMatrixRow=/^[+-]?\d+(?:\.\d+)?(?:\s+[A-Z][0-9]+){2,}$/u.test(source.trim())&&source.trim()===target.trim();
- const unresolvedUnitRole=!literalMatrixRow&&[...expected.unitPairs,...actual.unitPairs].some(([,unit])=>unit==='gallon'||unit==='barrel'||unit==='fluid-ounce'||unit==='unresolved-compound');
+ const literalRangeResolution=source===target&&readPublisherRangeResolutionLiteral(source,context?.nativePageUnits,context?.sourceOrdinal)===source;
+ const unresolvedUnitRole=!literalMatrixRow&&!literalRangeResolution&&[...expected.unitPairs,...actual.unitPairs].some(([,unit])=>unit==='gallon'||unit==='barrel'||unit==='fluid-ounce'||unit==='unresolved-compound');
  return Object.freeze({expected,actual,identifiersMatch,valuesMatch,operatorsMatch,measurementsMatch,unitPairsMatch,abrasiveGradesMatch,rawOrderMatch,roleOrderReview,unresolvedUnitRole,inchDimensionsMatch,exact:figure.match&&equipment.match&&reference.match&&inchDimensionsMatch&&lexical.match&&abrasiveGradesMatch&&identifiersMatch&&valuesMatch&&operatorsMatch&&measurementsMatch&&unitPairsMatch&&!roleOrderReview&&!unresolvedUnitRole});
 }

@@ -1,7 +1,7 @@
 import test from'node:test';import assert from'node:assert/strict';import{createHash}from'node:crypto';import{createCanvas,loadImage}from'@napi-rs/canvas';
 import packs from'../src/public-draft-result-pack.json'with{type:'json'};import sources from'../src/current-photo-source-reading-a1-third.json'with{type:'json'};
 import{readRecoveredReviewedPreviewPage}from'../src/recovered-reviewed-preview.mjs';import{readEarlyBundledDraft,readBundledCompletedVisualFrame}from'../src/reviewed-results-pack.mjs';import{validateCurrentSourceOwnedGraphicNotes}from'../src/reviewed-adjacent-graphic-label.mjs';
-const H=x=>createHash('sha256').update(x).digest('hex'),p=packs.find(x=>x.id==='kla-tencor-utah'),cases=[[3,1,5],[5,10,10],[6,32,10]];
+const H=x=>createHash('sha256').update(x).digest('hex'),p=packs.find(x=>x.id==='kla-tencor-utah'),cases=[[3,1,5],[5,10,10],[6,32,10],[7,8,5]];
 test('Utah exact current source photographs and complete reading notes, no native paint or Save authority',()=>{
  for(const [page,labels,owners]of cases){const q=readRecoveredReviewedPreviewPage(p,page);assert.ok(q,'current exact Utah '+page);const r=q.record,g=r.localGraphicReview,proof=r.localCorrection.proof,s=sources.entries.find(x=>x.edition===p.rawSHA&&x.page===page),photos=g.preservedOwners.map(x=>x.framePhotoBox),regions=[...proof.changes.map(x=>x.region),...(proof.groupChanges??[]).map(x=>x.region)];
   assert.equal(r.graphics.length,labels);assert.equal(g.preservedOwners.length,owners);assert.equal(proof.pixelsOutsideOwnersChanged,0);assert.equal(r.sourceOnly,true);assert.equal(r.automaticStore,false);assert.equal(r.paintAuthority,false);assert.equal(r.saveAuthority,false);assert.equal(validateCurrentSourceOwnedGraphicNotes({q:r,source:s,pack:p,photos,regions}),true);
