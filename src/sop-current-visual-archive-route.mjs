@@ -18,9 +18,14 @@ const strictNativeSource=edition=>edition===dualBomEdition||edition===fo17Compac
 // permission to publish arbitrary/edited source, and never admits owner
 // sessions, synthetic input, or native label/step/image source-only intents.
 export function eligibleFullSopVisualArchive({job,prior,authenticated,defaults,ownerSession=false,page}={}){
+ return authenticated===true&&defaults===true&&!ownerSession&&eligibleCurrentInstalledVisualArchive({job,prior,page});
+}
+// Source contract for an immutable current installed visual archive shared
+// by both entries. This is deliberately separate from SOP authentication.
+export function eligibleCurrentInstalledVisualArchive({job,prior,page}={}){
  try{
   const sections=job?.doc?.sections,body=job?.sections,images=job?.imageSections;
-  if(authenticated!==true||defaults!==true||ownerSession||strictNativeSource(job?.doc?.fileDigest)||!prior||job.bundledDraftPrior!==prior||job.bundledDraftRevision!==prior.revision||job.reviewedPackCheck!=='draft'||job.reviewedAtlas||job.repairs?.length||job.sessionContextualEntries?.length||!Array.isArray(sections)||!sections.length||sections.length!==body?.length||sections.length!==images?.length||sections.length!==prior.body?.length||sections.length!==prior.images?.length||!Array.isArray(prior.completedFramePages))return false;
+  if(strictNativeSource(job?.doc?.fileDigest)||!prior||job.bundledDraftPrior!==prior||job.bundledDraftRevision!==prior.revision||job.reviewedPackCheck!=='draft'||job.reviewedAtlas||job.repairs?.length||job.sessionContextualEntries?.length||!Array.isArray(sections)||!sections.length||sections.length!==body?.length||sections.length!==images?.length||sections.length!==prior.body?.length||sections.length!==prior.images?.length||!Array.isArray(prior.completedFramePages))return false;
   const protectedRow=(r,i)=>r?.nativeLabelReadings?.length||r?.nativeStepReadings?.length||r?.publicImageSourceReadings?.length||!prior.completedFramePages.includes(i+1);
   if(page!==undefined){
    if(!Number.isSafeInteger(page)||page<1||page>sections.length||!readCurrentSourceArchiveOrigin(prior,job.doc.fileDigest,job.file?.size)||job.publicTechnicalImagePending!==undefined&&(!(job.publicTechnicalImagePending instanceof Set)||job.publicTechnicalImagePending.has(page)))return false;
@@ -28,6 +33,18 @@ export function eligibleFullSopVisualArchive({job,prior,authenticated,defaults,o
   }
   return prior.completedFramePages.length===sections.length&&![body,images,prior.body,prior.images].some(rs=>rs.some(protectedRow));
  }catch{return false;}
+}
+// All current privately issued frame objects must survive the same live
+// source/body/figure generation. No archived-looking clone, partial page,
+// absent sibling or strict native owner can bypass hydration or placement.
+export function currentCompleteInstalledArchiveFrames({job,queue,prior,current}={}){
+ try{
+  const doc=job?.doc;
+  if(typeof current!=='function'||!current()||queue?.doc!==doc||queue.generation?.current()!==true||!eligibleCurrentInstalledVisualArchive({job,prior}))return null;
+  if(!readCurrentSourceArchiveOrigin(prior,doc.fileDigest,job.file?.size))return null;
+  const frames=doc.sections.map(({p})=>queue.complete.has(p)?queue.frames.get(p):null);
+  return frames.length===doc.sections.length&&frames.every((f,i)=>currentFullSopVisualArchiveFrame(f,{job,page:i+1}))&&current()&&queue.generation.current()?Object.freeze(frames):null;
+ }catch{return null;}
 }
 // An unrelated current native source variant (e.g. newly joined caption)
 // requires its own fresh rendering, not repeated rendering of independent
