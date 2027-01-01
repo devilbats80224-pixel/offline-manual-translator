@@ -610,16 +610,16 @@ test('actual retained BODY-only committed witness survives distinct figure updat
  stage.dataset.imagesReady='false';stage.dataset.nativeBodyOnly='true';stage.dataset.updating='true';live=false;handler();assert.equal(stage.dataset.bodyPreviewFrameObservation,undefined);assert.equal(stage.dataset.previewFrameObservation,undefined);
 });
 test('actual mounted BODY and full direct completion audit do not block first browser paint; stale after first frame never publishes',async()=>{
- const {bindCommittedRenderFrame,committedRenderFrameCurrent}=await import('../src/current-render-generation.mjs');
+ const {bindCommittedRenderFrame,committedRenderFrameCurrent,committedRenderFramePairCurrent}=await import('../src/current-render-generation.mjs');
  const app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8'),lo=app.indexOf('function deferMountedNativeBodyCompletion('),hi=app.indexOf('const nativeUiPreviewPhases=',lo);
  assert.ok(lo>=0&&hi>lo);
- const callbacks=[],phases=[],job={doc:{}},stage={dataset:{page:'2',ready:'true',nativeBodyOnly:'true',imagesReady:'false',pageNote:'已核正文'}},before={},after={},note={textContent:''},select={value:'2'};let current=true,audits=0;
- const generation={current:()=>current};for(const c of [before,after])bindCommittedRenderFrame(c,generation);
+ const callbacks=[],phases=[],job={doc:{}},stage={dataset:{page:'2',ready:'true',nativeBodyOnly:'true',imagesReady:'false',pageNote:'已核正文'}},before={},after={},note={textContent:''},select={value:'2'};let current=true,audits=0,currentReads=0;
+ const generation={current:()=>{currentReads++;return current;}};for(const c of [before,after])bindCommittedRenderFrame(c,generation);
  const $=id=>({'pdf-compare-stage':stage,'pdf-compare-before':before,'pdf-compare-after':after,'pdf-compare-note':note,'pdf-compare-page':select}[id]);
  const {createMountedCompletionAuditQueue}=await import('../src/current-page-completion.mjs');const mountedCompletionAudits=createMountedCompletionAuditQueue();let idle=false;const mountedCompletionAuditIdle=()=>idle,drainMountedCompletionAudit=()=>mountedCompletionAudits.drain(idle);
- const bindings={$: $,current:job,compareJob:job,compareTicket:7,committedRenderFrameCurrent,mountedCompletionAudits,mountedCompletionAuditIdle,drainMountedCompletionAudit,requestAnimationFrame:cb=>callbacks.push(cb),publishCurrentNativePageCompletion:()=>audits++,previewPartial:()=>'',currentNativeCompletionNoteFor:()=>''};
+ const bindings={$: $,current:job,compareJob:job,compareTicket:7,committedRenderFrameCurrent,committedRenderFramePairCurrent,mountedCompletionAudits,mountedCompletionAuditIdle,drainMountedCompletionAudit,requestAnimationFrame:cb=>callbacks.push(cb),publishCurrentNativePageCompletion:()=>audits++,previewPartial:()=>'',currentNativeCompletionNoteFor:()=>''};
  const defer=new Function('pendingMountedBodyPaints',...Object.keys(bindings),app.slice(lo,hi)+'return deferMountedNativeBodyCompletion;')(new WeakMap(),...Object.values(bindings));
- defer(job,2,null,7,generation,before,after,p=>phases.push(p));assert.equal(audits,0);assert.equal(callbacks.length,1);
+ currentReads=0;defer(job,2,null,7,generation,before,after,p=>phases.push(p));assert.equal(currentReads,1,"one exact current generation per mounted pair admission");assert.equal(audits,0);assert.equal(callbacks.length,1);
  callbacks.shift()();assert.equal(audits,0);assert.equal(callbacks.length,1);callbacks.shift()();assert.equal(audits,0);assert.deepEqual(phases,['ui-first-paint']);
  await new Promise(resolve=>setTimeout(resolve,5));assert.equal(audits,0,'actual active batch does not begin audit');idle=true;drainMountedCompletionAudit();await new Promise(resolve=>setTimeout(resolve,5));assert.equal(audits,1);assert.equal(note.textContent,'已核正文');
  assert.deepEqual(phases,['ui-first-paint','ui-completion-audit-start','ui-completion-audit-end']);
@@ -788,4 +788,19 @@ test('actual SOP bridge page request is prioritized as explicit native selection
  render();assert.deepEqual(calls,[],'Unready page does not start an invalid selection');
  select.options[0].disabled=false;render();
  assert.equal(select.value,'1');assert.deepEqual(calls,[['promote',j,1],['render',{explicitSelection:true}]]);
+});
+
+test('one mounted before/after pair checks a combined physical/source lease once with post-callback current binding and no reuse',async()=>{
+ const {bindCommittedRenderFrame,committedRenderFramePairCurrent,combineMountedPageRenderGenerations}=await import('../src/current-render-generation.mjs');
+ const before={},after={},third={};let sourceReads=0,physicalReads=0,current=true;
+ const original={current(){sourceReads++;return current;}},physical={current(){physicalReads++;return current;}},g=combineMountedPageRenderGenerations(original,physical);
+ bindCommittedRenderFrame(before,g);bindCommittedRenderFrame(after,g);sourceReads=physicalReads=0;
+ assert.equal(committedRenderFramePairCurrent(before,after,g),true);assert.deepEqual([sourceReads,physicalReads],[2,1],'one complete combined guard, not two identical guards');
+ assert.equal(committedRenderFramePairCurrent(before,third,g),false);assert.equal(committedRenderFramePairCurrent(before,before,g),false);assert.deepEqual([sourceReads,physicalReads],[2,1]);
+ assert.equal(committedRenderFramePairCurrent(before,after,g),true);assert.deepEqual([sourceReads,physicalReads],[4,2],'no caching between boundaries');
+ current=false;assert.equal(committedRenderFramePairCurrent(before,after,g),false);current=true;assert.equal(committedRenderFramePairCurrent(before,after,g),false,'observed stale remains sticky');
+ const b={},a={},foreign={current:()=>true};let replace=false,reads=0;
+ const callback={current(){reads++;if(replace)bindCommittedRenderFrame(b,foreign);return true;}};
+ bindCommittedRenderFrame(b,callback);bindCommittedRenderFrame(a,callback);replace=true;reads=0;
+ assert.equal(committedRenderFramePairCurrent(b,a,callback),false,'first actual canvas rebound during callback');assert.equal(reads,1);
 });
