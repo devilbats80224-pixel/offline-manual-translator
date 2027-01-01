@@ -1110,11 +1110,20 @@ async function mountOrdinaryVisualCompletionFrame(j,p,stage,uiCurrent,{explicitS
   if(!q.strictPreviewPages.has(p)){const strict=await j.doc.hasCurrentStrictNativeSaveRoute({page:p,current:()=>uiCurrent()&&f.current()&&q.generation.current(),damagedCover:prepareReviewedDamagedExportCover(j,p)});if(!uiCurrent()||!f.current()||strict===null)return false;q.strictPreviewPages.set(p,strict===true);}
   if(q.strictPreviewPages.get(p))return false;
  }
+ // The same private source/physical frame lease must follow the actual
+ // mounted canvases. SOP validates this lease before publishing the next
+ // bitmap; attaching an unbound canvas causes an endless background remount.
  let before,after;try{
+  const pageGeneration=capturePdfPageRenderGeneration(j,p,undefined,{figureRevision:()=>coverageRevision(j)});
+  if(!pageGeneration?.current())return false;
+  const generation=combineMountedPageRenderGenerations(pageGeneration,Object.freeze({current:()=>uiCurrent()&&ordinaryVisualCompletionStates.get(j)===q&&q.frames.get(p)===f&&q.generation?.current()===true&&f.current()===true}));
+  if(!generation.current())return false;
   [before,after]=await Promise.all([f.originalPNG,f.png].map(bytes=>createImageBitmap(new Blob([bytes],{type:'image/png'}))));
-  if(!f.current()||!uiCurrent()||before.width!==f.canvasWidth||before.height!==f.canvasHeight||after.width!==f.canvasWidth||after.height!==f.canvasHeight)return false;
-  for(const [id,image] of [['pdf-compare-before',before],['pdf-compare-after',after]]){const canvas=document.createElement('canvas');canvas.width=image.width;canvas.height=image.height;canvas.getContext('2d').drawImage(image,0,0);canvas.id=id;$(id).replaceWith(canvas);}
-  if(!uiCurrent()||!f.current())return false;
+  if(!generation.current()||before.width!==f.canvasWidth||before.height!==f.canvasHeight||after.width!==f.canvasWidth||after.height!==f.canvasHeight)return false;
+  const canvases=[['pdf-compare-before',before],['pdf-compare-after',after]].map(([id,image])=>{const canvas=document.createElement('canvas');canvas.width=image.width;canvas.height=image.height;canvas.getContext('2d').drawImage(image,0,0);canvas.id=id;bindCommittedRenderFrame(canvas,generation);return canvas;});
+  if(!generation.current())return false;
+  for(const canvas of canvases)$(canvas.id).replaceWith(canvas);
+  if(!generation.current())return false;
   for(const key of Object.keys(stage.dataset))delete stage.dataset[key];
   stage.dataset.region='false';stage.dataset.ready='true';stage.dataset.page=String(p);stage.dataset.imagesReady='true';stage.dataset.updating='false';stage.dataset.nativeProofDeferred='true';stage.dataset.visualDraftSnapshot='true';stage.dataset.renderPath='visual-draft-snapshot';
   delete stage.dataset.nativeBodyOnly;delete stage.dataset.atomicPrimaryProof;delete stage.dataset.reviewedSingletonStage;
