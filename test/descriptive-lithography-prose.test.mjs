@@ -60,3 +60,8 @@ test('RPS kit cleaning heavy buildup and speciality tools reaching edge and igni
  const target='Foamtec 專門設計的 RPS 清潔套組適合清除大量堆積物，專用工具可輕鬆接觸 RPS 邊緣和點火器部位。';
  assert.equal(conditionScreen(source,target),true);assert.equal(conditionScreen(source,target.replace('邊緣和點火器','入口和出口')),false);assert.equal(conditionScreen(source,target.replace('清除大量堆積物','清除少量堆積物')),false);
 });
+test('previous complete Cornell history remains semantically valid for alternative negative capability wording',async()=>{
+ const {reviewedNativeParagraphPins}=await import('../src/reviewed-native-paragraph-pins.mjs');const p=packs.find(x=>x.id==='asml-cornell-stepper-training'),q=readRecoveredReviewedPreviewPage(p,1),row=q.rows.find(x=>x.rowId===4),pin=reviewedNativeParagraphPins.find(x=>x.edition===p.rawSHA&&x.page===1);
+ assert.ok(pin);assert.match(pin.target,/未能達到晶圓各位置所需的對準精度/);assert.match(pin.target,/不具備補償.*正交性變化的能力/);
+ assert.equal(conditionScreen(row.source,pin.target),true);for(const t of [pin.target.replace('未能達到','能達到'),pin.target.replace('不具備','具備'),pin.target.replace('比例及正交性','曝光劑量')])assert.equal(conditionScreen(row.source,t),false);
+});
