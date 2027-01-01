@@ -1,3 +1,4 @@
+import {currentArchiveFramesFixture} from './unmounted-current-visual-draft-fixture.mjs';
 import test from'node:test';
 import assert from'node:assert/strict';
 import {readFile} from'node:fs/promises';
@@ -115,18 +116,20 @@ test('exact Utah/Arizona previously mounted private source frames are immediatel
 
 test('complete mounted exact archive Save click preserves source identities rather than hydrating and rewriting all native pages',async()=>{
  const {currentCompleteInstalledArchiveFrames}=await import('../src/sop-current-visual-archive-route.mjs');
+ const sourceApp=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8');
  for(const id of ['kla-tencor-utah','kla-arizona-p15']){
   const {p,prior,job,env}=await input(id),reading=prepareAuthenticatedFullSopArchiveReading(env);assert.ok(reading?.current());publish(job,prior,reading);
   const generation=captureOrdinaryVisualQueueGeneration(job,()=>['terms']);let active=true,reads=0;const current=()=>active&&generation.current();
   const reader=createCurrentOrdinaryArchiveReader({eligible:()=>true,captureLease:()=>current,readReceipt:async(...args)=>{reads++;const {readBundledCompletedVisualFrame}=await import('../src/reviewed-results-pack.mjs');return readBundledCompletedVisualFrame(...args);}});
   const q={doc:job.doc,generation,frames:new Map(),complete:new Set(),attempted:new Set(),pageEvidence:new Map()};
   for(let page=1;page<=p.pages;page++){const frame=await reader.read(job,page);assert.ok(commitCurrentOrdinaryArchiveFrame({reader,queue:q,frame,page,body:job.sections[page-1],image:job.imageSections[page-1]}));}
-  const frames=currentCompleteInstalledArchiveFrames({job,queue:q,prior,current});assert.equal(frames.length,p.pages);assert.ok(frames.every((f,i)=>q.frames.get(i+1)===f));assert.equal(reads,p.pages);
-  q.complete.delete(1);assert.equal(currentCompleteInstalledArchiveFrames({job,queue:q,prior,current}),null);q.complete.add(1);
+  const actualGuard=currentArchiveFramesFixture(sourceApp,{queue:new WeakMap([[job,q]]),reader,jobs:[job]});
+  const frames=currentCompleteInstalledArchiveFrames({job,queue:q,prior,current});assert.deepEqual(actualGuard(job,current),frames);assert.equal(frames.length,p.pages);assert.ok(frames.every((f,i)=>q.frames.get(i+1)===f));assert.equal(reads,p.pages);
+  q.complete.delete(1);assert.equal(currentCompleteInstalledArchiveFrames({job,queue:q,prior,current}),null);assert.equal(actualGuard(job,current),null);q.complete.add(1);
   q.strictPreviewPages=new Map([[1,true]]);assert.equal(currentCompleteInstalledArchiveFrames({job,queue:q,prior,current}),null);q.strictPreviewPages.clear();
   const f=q.frames.get(1);q.frames.set(1,{...f});assert.equal(currentCompleteInstalledArchiveFrames({job,queue:q,prior,current}),null);q.frames.set(1,f);
   const output=await composeCurrentVisualDraftPdf({frames,sourceSHA:p.rawSHA,current});assert.ok(output.visualDraft);assert.equal(output.pageCount,p.pages);assert.equal(output.saveVerified,false);assert.equal(reads,p.pages);
-  active=false;assert.equal(currentCompleteInstalledArchiveFrames({job,queue:q,prior,current}),null);
+  active=false;assert.equal(currentCompleteInstalledArchiveFrames({job,queue:q,prior,current}),null);assert.equal(actualGuard(job,current),null);
  }
  const app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8'),click=app.slice(app.indexOf("$('save').onclick=async()=>"),app.indexOf('let draftHandoff=null')+2500);
  assert.match(click,/if\(current\?\.lazyDraftPrior&&!currentCompleteArchiveFrames\(current,/u);
