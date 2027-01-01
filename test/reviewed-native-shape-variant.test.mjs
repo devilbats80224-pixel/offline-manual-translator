@@ -135,8 +135,10 @@ test('current accepted singleton reading supersedes old wording only for its exa
     const doc={fileDigest:p.edition,sections,scannedPages:[],renderComparison(){}},context={nativeDocumentRef:doc,nativeSectionRef:section,nativePageUnits:section.units,nativePageView:section.view,nativePageRotation:section.view.rotation,nativePageLines:section.units.map(u=>u.orig),nativeDocumentLines:sections.flatMap(s=>s.units.map(u=>u.orig)),documentDigest:p.edition,sourcePage:p.page,documentScope:'fab:edition-local-'+p.edition,sourceOrdinal:section.units.indexOf(unit),maintenanceContext:true,documentMaintenanceContext:true};
     const terms=parseGlossary(defaultTerms('fab'));
     assert.equal(await nativeParagraphMemberEstablished(source,terms,context),true);
-    assert.equal(await nativeParagraphMemberEstablished(source,terms,{...context,reviewedSingletonTarget:current.text}),false);
-    assert.equal(await nativeParagraphMemberEstablished(source,terms,{...context,reviewedSingletonTarget:'不同的未核准譯文'}),true);
+    for(const owner of ['reviewedSingletonTarget','equivalentPrimaryTarget']){
+     assert.equal(await nativeParagraphMemberEstablished(source,terms,{...context,[owner]:current.text}),false);
+     assert.equal(await nativeParagraphMemberEstablished(source,terms,{...context,[owner]:'不同的未核准譯文'}),true);
+    }
    }
   }
  }

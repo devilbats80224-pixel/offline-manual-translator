@@ -856,9 +856,9 @@ export async function nativeParagraphMemberEstablished(source,terms,options={}){
    verifiedFailedAnchorRetry:null,contextualRetry:null,[compactRetryBudgetKey]:{used:false}});
   // Independently authenticated physical owners may coexist with the same
   // complete current semantic reading, never a competing sense or real hold.
-  if(typeof equivalentPrimaryTarget==='string'&&result?.text===equivalentPrimaryTarget&&!result.untranslated&&!result.issue&&
-    (!result.review||['exact-source-origin','unique-approved-technical-sense'].includes(result.positiveApprovedSense)))return false;
-  if(typeof reviewedSingletonTarget==='string'&&result?.review===false&&!result.untranslated&&!result.issue&&result.text===reviewedSingletonTarget)return false;
+  const sameCurrentReading=target=>typeof target==='string'&&result?.text===target&&!result.untranslated&&!result.issue&&
+    (!result.review||result.sourceOnlyCandidate===true&&['exact-source-origin','unique-approved-technical-sense'].includes(result.positiveApprovedSense));
+  if(sameCurrentReading(equivalentPrimaryTarget)||sameCurrentReading(reviewedSingletonTarget))return false;
   return true;
  }catch(error){return error!==unavailable;}
 }
