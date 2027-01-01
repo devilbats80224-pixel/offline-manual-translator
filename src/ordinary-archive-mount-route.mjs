@@ -1,10 +1,12 @@
 import {readVerifiedInstalledVisualArchive} from './reviewed-results-pack.mjs';
+import {isCapturedVisualDraftFrame} from './pdf-preview-scope.mjs';
+import {eligibleCurrentMountedVisualDraftReading} from './current-mounted-visual-draft-save.mjs';
 
 // Selecting a tab/page in the ordinary visual comparison is not native
 // export intent. Only the privately issued current exact archive may bypass
 // redundant strict-native preview probing. A fabricated flag, stale proof,
 // changed body/image, or replaced pixels cannot authorize a retained mount.
-export function resolveOrdinaryArchiveMountRoute({frame,page,body,image,explicitSelection=false,nativeProofRequested=false}={}){
+export function resolveOrdinaryArchiveMountRoute({frame,page,body,image,section,edition,evidence,explicitSelection=false,nativeProofRequested=false,protectedSource=false}={}){
  try{
   if(!frame||frame.page!==page||frame.current?.()!==true)return 'stale';
   if(nativeProofRequested)return 'strict-native-probe';
@@ -13,6 +15,11 @@ export function resolveOrdinaryArchiveMountRoute({frame,page,body,image,explicit
    frame.pngSHA===receipt.afterSHA&&frame.originalPNGSHA===receipt.beforeSHA&&frame.canvasWidth===receipt.width&&frame.canvasHeight===receipt.height&&
    frame.rows===receipt.rows&&frame.layout===receipt.layout&&frame.overflow===receipt.overflow&&
    readVerifiedInstalledVisualArchive(receipt,{page,body,image})?.current())return 'source-derived-archive';
+  // A background-produced current physical frame has the same ordinary
+  // visual authority when its exact current readings and placements are
+  // independently complete. A native source intent alone is not a
+  // different or better Preview; native Save remains separately guarded.
+  if(!protectedSource&&isCapturedVisualDraftFrame(frame)&&eligibleCurrentMountedVisualDraftReading({frame,page,body,image,section,edition,evidence}))return 'source-derived-captured';
   return explicitSelection?'strict-native-probe':'ordinary-cached';
  }catch{return 'stale';}
 }
@@ -25,5 +32,16 @@ export function canMountCompletedArchiveBeforeNativeHydration({queue,page,body,i
  try{
   if(current?.()!==true||queue?.generation?.current()!==true||queue.complete?.has(page)!==true)return false;
   return resolveOrdinaryArchiveMountRoute({frame:queue.frames?.get(page),page,body,image,explicitSelection:false})==='source-derived-archive';
+ }catch{return false;}
+}
+
+// No drain or native hydration for an already complete ordinary captured
+// reading, even if the raw native ledger intentionally remains unresolved.
+// The actual current queue, frame brand, source and all placement evidence
+// are rechecked by the same route before the mounted canvases are issued.
+export function canMountCurrentCapturedOrdinaryBeforeNativeHydration({queue,page,body,image,section,edition,current,protectedSource=false}={}){
+ try{
+  if(current?.()!==true||queue?.generation?.current()!==true||queue.attempted?.has(page)!==true)return false;
+  return resolveOrdinaryArchiveMountRoute({frame:queue.frames?.get(page),page,body,image,section,edition,evidence:queue.pageEvidence?.get(page),protectedSource})==='source-derived-captured';
  }catch{return false;}
 }
