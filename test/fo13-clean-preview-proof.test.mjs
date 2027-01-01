@@ -167,3 +167,13 @@ test('every current direct Fo13 native frame, including default viewport, must i
  assert.match(slice,/if\(!fo13DirectSource\)/);
  const fixture=await readFile(new URL('./fo13-clean-preview-proof.mjs',import.meta.url),'utf8');assert.match(fixture,/getViewport\(\{scale:sourceScale\}\)/);assert.doesNotMatch(fixture,/width!==918\|\|height!==1188/);
 });
+
+test('actual sourceRegions preserves both genuine default and alternate PDF.js scale for independent Fo13 render',async()=>{
+ const script=readFileSync(new URL('./public-technical-phrase-browser.mjs',import.meta.url),'utf8'),start=script.indexOf('async function sourceRegions('),end=script.indexOf('let bomGeometry;',start);
+ const bind=new Function('env',`const {getDocument,input,VerbosityLevel,extractNativePdfPageText,OPS,groups,isFo13,isTelComposite}=env;${script.slice(start,end)}return sourceRegions;`);
+ const getViewport=({scale})=>({scale,width:612*scale,height:792*scale,transform:[scale,0,0,-scale,0,792*scale]});
+ const pg={getViewport,rotate:0,getTextContent:async()=>({items:[]}),cleanup(){}},source=bind({getDocument:()=>({promise:Promise.resolve({getPage:async()=>pg}),destroy:async()=>{}}),input:new Uint8Array(),VerbosityLevel:{ERRORS:0},extractNativePdfPageText:async()=>({section:{units:[]}}),OPS:{},groups:[],isFo13:true,isTelComposite:false});
+ const {viewport,matchedViewport}=await source(4,{preview:true});assert.equal(viewport.scale,1200/792);assert.equal(matchedViewport.scale,1.5);assert.deepEqual([Math.ceil(viewport.width),Math.ceil(viewport.height)],[928,1200]);assert.deepEqual([Math.ceil(matchedViewport.width),Math.ceil(matchedViewport.height)],[918,1188]);
+ for(const v of [viewport,matchedViewport]){const independent=getViewport({scale:v.scale});assert.deepEqual([independent.width,independent.height,independent.transform],[v.width,v.height,v.transform]);}
+ const proof=await import('./fo13-clean-preview-proof.mjs'),body=proof.independentFo13CleanPreviewProof.toString(),check=body.match(/const viewportMatches=v=>([^;]+);/u);assert.ok(check);const matches=new Function('v','width','height','sourceScale','return '+check[1]);assert.equal(matches(getViewport({scale:1.5}),928,1200,1.5),false);assert.equal(matches(getViewport({scale:1.5}),918,1188,undefined),false);assert.equal(matches(getViewport({scale:1.5}),918,1188,1.5),true);assert.equal(matches(getViewport({scale:1200/792}),928,1200,1200/792),true);assert.deepEqual(await proof.independentFo13CleanPreviewProof({source:'',frames:{original:'AAAAAA==',final:'AAAAAA=='},width:1,height:1}),{stage:'frame-input',proof:null});
+});

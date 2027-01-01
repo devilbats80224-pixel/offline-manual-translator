@@ -412,7 +412,7 @@ async function sourceRegions(page,{preview=false}={}){
    if(!preview)return regions;
    const v=pg.getViewport({scale:Math.min(1.8,1200/Math.max(view.width,view.height))});
    const matched=isFo13&&(page===4||page===5)&&view.width===612&&view.height===792&&pg.rotate===0?pg.getViewport({scale:1.5}):null;
-   return {regions,viewport:{width:v.width,height:v.height,transform:Array.from(v.transform)},...(matched?{matchedViewport:{width:matched.width,height:matched.height,transform:Array.from(matched.transform)}}:{})};
+   return {regions,viewport:{scale:v.scale,width:v.width,height:v.height,transform:Array.from(v.transform)},...(matched?{matchedViewport:{scale:matched.scale,width:matched.width,height:matched.height,transform:Array.from(matched.transform)}}:{})};
   }finally{pg.cleanup();}
  }finally{await task.destroy();}
 }
@@ -626,7 +626,7 @@ async function verifyBomPreview(view,hostContext){
  }else requireBomPixels(proof,'actual-bom-preview-original-position');
  previewRowsChanged+=2;protectedPreviewRows+=isFo17?7:4;
 }
-async function verifyFo13IndependentCleanPreview(view,hostContext,width,height,scopes,rasters,genericReceipt,page=5,sourceScale=1.5){
+async function verifyFo13IndependentCleanPreview(view,hostContext,width,height,scopes,rasters,genericReceipt,page=5,sourceScale){
  let phase='source-read',isolated;try{
  const open=data=>getDocument({data:new Uint8Array(data),disableFontFace:true,useSystemFonts:false,isEvalSupported:false,verbosity:VerbosityLevel.ERRORS});
  const task=open(input);let targets;

@@ -10,7 +10,7 @@ export async function readFo13PreviewFrames({width,height,page}){
  const sourceCurrent=stage?.dataset.page===String(page)&&stage.dataset.ready==='true'&&stage.dataset.imagesReady==='true'&&stage.dataset.updating!=='true'&&stage.dataset.renderPath==='direct'&&d?.page===page&&d.direct===true&&d.host==='direct-witness-proved'&&d.placed===(page===4?1:2)&&d.fallback===false&&d.intent===true&&d.enabled===true&&d.stage==='worker-verified'&&d.pageStage==='worker-verified';
  return {original:get('pdf-compare-before'),final:get('pdf-compare-after'),sourceCurrent};
 }
-export async function independentFo13CleanPreviewProof({source,omitted,pdfModule,workerModule,jbig,comparisonSource,rebaseSource,sourceSHA,frames,width,height,scopes,rasters,genericReceipt,page=5,sourceScale=1.5}){
+export async function independentFo13CleanPreviewProof({source,omitted,pdfModule,workerModule,jbig,comparisonSource,rebaseSource,sourceSHA,frames,width,height,scopes,rasters,genericReceipt,page=5,sourceScale}){
  const decode=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
  const urls=[],moduleURL=s=>{const u=URL.createObjectURL(new Blob([s],{type:'text/javascript'}));urls.push(u);return u;};
  const tasks=[],canvases=[];let stage='frame-input';const held=stage=>({stage,proof:null});
@@ -25,6 +25,7 @@ export async function independentFo13CleanPreviewProof({source,omitted,pdfModule
   const codec=decode(jbig);
   class BinaryDataFactory{async fetch({kind,filename}){if(kind==='wasmUrl'&&filename==='jbig2.wasm')return codec.slice();throw Error('unavailable fixture codec');}}
   let originalPage,independentlyOriginal;
+  const viewportMatches=v=>Number.isFinite(sourceScale)&&sourceScale>0&&v.scale===sourceScale&&Math.ceil(v.width)===width&&Math.ceil(v.height)===height;
   const digest=async value=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(value))),n=>n.toString(16).padStart(2,'0')).join('');
   const render=async(bytes,liveOwner=false)=>{
    let pg,filter,complete=()=>true;
@@ -55,7 +56,7 @@ export async function independentFo13CleanPreviewProof({source,omitted,pdfModule
     pg=await doc.getPage(page);originalPage??=pg;
    }
    const v=pg.getViewport({scale:sourceScale});
-   if(pg.rotate!==0||Math.ceil(v.width)!==width||Math.ceil(v.height)!==height)throw Error('fixture viewport');
+   if(pg.rotate!==0||!viewportMatches(v))throw Error('fixture viewport');
    const canvas=document.createElement('canvas');canvases.push(canvas);canvas.width=width;canvas.height=height;
    await pg.render({canvas,viewport:v,background:'white',...(filter?{operationsFilter:filter}:{})}).promise;
    if(!complete())throw Error('fixture source owner incomplete');
