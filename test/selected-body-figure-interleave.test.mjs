@@ -6,7 +6,7 @@ import {prefetchImagePages,createOrderedImageCommitBuffer} from '../src/image-pr
 
 test('actual selected body safe boundary consumes exact ready source with same active lock, no worker or whole body barrier',async()=>{
  const source=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8'),begin=source.indexOf('const bodyFigureInterleaves=new WeakMap(),bodyFigureStageBuffers=new WeakMap();'),end=source.indexOf('async function runBatch(eligible)',begin);assert.ok(begin>0&&end>begin);
- assert.match(source,/await translateJobs\(eligible,\{bodyFigurePrefetch:prefetch,bodyFigureBatch:batchToken\}\)/u);
+ assert.match(source,/await translateJobs\(eligible,\{bodyFigurePrefetch:prefetch,bodyFigureBatch:batchToken,prepareMultiFigures:batchToken.multiDocument\?signal=>createMultiReadyFigureCoordinator\(batchToken,eligible,signal\):null\}\)/u);
  assert.match(source,/for\(let i=focus\?\.start\?\?j.sections.length;i<stopAt;i\+\+\)\{[\s\S]{0,600}if\(\(!earlySelectedRelation\|\|relationBarrier.complete\(\)\)&&!focus&&!one&&bodyFigurePrefetch\?\.ownedBy\(j\)===true&&bodyFigureBatch\)await consumeReadySelectedFigureDuringBody\(j,signal,bodyFigurePrefetch,bodyFigureBatch\)/u);
  const controller=new AbortController(),batch={},doc={hasEnglish:true,scanIllustrations(){},sections:[{p:1},{p:2},{p:3}]},entry={lines:['source1'],result:['translated1']},j={doc,sections:[entry],imageSections:[],imageGlossary:'stamp'},selected={value:'1'},events=[];
  let emit,finish;const pending=new Promise(r=>finish=r),prefetch=prefetchImagePages(async f=>{emit=f;await pending;},{owner:j});await Promise.resolve();
@@ -26,7 +26,7 @@ test('actual selected body safe boundary consumes exact ready source with same a
  // The genuine consumer shares normal guarded append and does not scan or
  // close the prefetch when an earlier body boundary owns an already-ready item.
  const consumer=source.slice(source.indexOf('async function translateImages'),source.indexOf("$('ocr').onclick"));
- const early=consumer.slice(consumer.indexOf('if(early){\n     // This exact source'),consumer.indexOf('// An old snapshot'));
+ const earlyStart=consumer.indexOf('// This exact source'),earlyEnd=consumer.indexOf('// An old snapshot',earlyStart);assert.ok(earlyStart>=0&&earlyEnd>earlyStart);const early=consumer.slice(earlyStart,earlyEnd);
  assert.match(early,/prefetch.takeReadyNow\(early.page,\(p,data\)=>early.live\(\)&&\s*\(p===j.imageSections.length\+1\|\|staged.canStage\(p\)\)&&\(!early.ordinaryOnly\|\|ordinaryReadyFigureForAhead\(j,p,data\)\)\)/u);assert.match(early,/await consume\(item.page,item.data,prefetch\)/u);assert.doesNotMatch(early,/scanImageRange|prefetch.close|withDocumentOCR/u);
- assert.match(consumer,/if\(early\)return await consumeSession\(\{signal:early.signal\}\);\s*return await withDocumentOCR/u);assert.match(consumer,/finally\{if\(!early\)\{clearStagedFigurePreviews\(j\);if\(prefetch\)bodyFigureStageBuffers.delete\(prefetch\);\}closeRawFigureJob\(rawFigureJob\);if\(!early\)\{running=null;halt=null;/u);
+ assert.match(consumer,/if\(early\)return await consumeSession\(early.ocr\?\?\{signal:early.signal\}\);\s*return await withDocumentOCR/u);assert.match(consumer,/finally\{if\(!early\)\{clearStagedFigurePreviews\(j\);if\(prefetch\)bodyFigureStageBuffers.delete\(prefetch\);\}closeRawFigureJob\(rawFigureJob\);if\(!early\)\{running=null;halt=null;/u);
 });

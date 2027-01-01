@@ -30,7 +30,7 @@ export async function verifyActualImageCommitCoalescence(app){
    if(page!==null){counts.refresh++;assert.ok(ledger.refreshPage(page,j.sections[page],j.imageSections[page],revision));}
    counts.snapshots++;latest=ledger.snapshot({bodyFinished:true});assert.ok(latest);return latest;
   };
-  const common={j,current:j,liveReader,$:()=>({append(){counts.cards++;}}),card:s=>s,showImageProgress:()=>{},offerProgressivePreview:()=>{counts.preview++;},publishCurrentNativePageCompletion:()=>{},scheduleOrdinaryVisualCompletion:()=>{}};
+  const common={j,current:j,early:null,liveReader,$:()=>({append(){counts.cards++;}}),card:s=>s,showImageProgress:()=>{},offerProgressivePreview:()=>{counts.preview++;},publishCurrentNativePageCompletion:()=>{},scheduleOrdinaryVisualCompletion:()=>{}};
   const create=(index)=>{
    const section={label:'image',lines:['AFTER'],result:['之後'],unresolved:[false],imageReview:{images:1,labels:1,uncertain:0,untranslated:0,unplaced:1}};
    const observations=[{ordinal:0,source:'AFTER',target:'之後',ownerBound:false,placement:'unplaced'}];
