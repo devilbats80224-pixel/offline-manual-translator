@@ -25,6 +25,11 @@ test('asset validation requires original opaque image and every independent fram
  const group={ordinal:0,sourceSHA:h(source),targetSHA:h(target),fragments:[f]};
  const claim={width,height,groups:[group],rawImageSHA:h(pixels),readingOnly:true,paintAuthority:false,automaticStore:false,saveAuthority:false};
  assert.equal(await validateExactGraphicFragmentAsset(claim,section,pixels),true);
+ const scope=[0,0,5,4],scopeBytes=new Uint8Array(5*4*4).fill(255);
+ const scoped={...claim,groups:[{...group,sourceScopePixels:scope,sourceScopeRGBAsha:h(scopeBytes)}]};
+ assert.equal(await validateExactGraphicFragmentAsset(scoped,section,pixels),true);
+ assert.equal(await validateExactGraphicFragmentAsset({...scoped,groups:[{...scoped.groups[0],sourceScopeRGBAsha:'0'.repeat(64)}]},section,pixels),false);
+ assert.equal(validateExactGraphicFragmentGroup({...scoped.groups[0],sourceScopePixels:[0,0,2,2]},section,width,height),null);
  const altered=pixels.slice();altered[(1*width+1)*4]=0;
  assert.equal(await validateExactGraphicFragmentAsset(claim,section,altered),false);
  assert.equal(await validateExactGraphicFragmentAsset({...claim,rawImageSHA:h(altered)},section,altered),false);
@@ -231,13 +236,17 @@ test('current original Cornell screenshot groups are admitted before corrupt OCR
   const intake=prepareCurrentExactGraphicFragmentIntake(args);assert.ok(intake?.current());assert.equal(intake.labels.includes(exact),false);
   const row=intake.labels.find(x=>intake.reading(x)?.source===section.lines[knownOrdinal]);assert.ok(row);
   assert.equal(intake.reading(row).target,section.result[knownOrdinal]);assert.ok(!intake.reading(foreign));assert.ok(intake.labels.includes(foreign)&&intake.labels.includes(unbound));
-  const observed=intake.labels.find(x=>x.text===badText);assert.ok(intake.held(observed));assert.equal(observed.sourceGroupedObservation,true);assert.equal(intake.reading(observed),null);
+  assert.ok(intake.consumed(malformed));assert.equal(intake.labels.some(x=>x.text===badText),false);assert.equal(intake.reading(malformed),null);assert.equal(intake.consumed(foreign),false);
   // Execute the real producer's source-first branch and verify it cannot
   // fall through to the generic model, even when OCR spelling was wrong.
   const app=readFileSync(new URL('../src/app.mjs',import.meta.url),'utf8'),begin=app.indexOf('if(fragmentIntake&&!fragmentIntake.current())throw Error('),end=app.indexOf('if(x.lowConfidenceSourceObservation===true)',begin);
   assert.ok(begin>0&&end>begin&&app.indexOf('prepareCurrentExactGraphicFragmentIntake({doc:coverageDoc')<app.indexOf('const ocrContext=captureOcrSourceContext(data.labels);',app.indexOf('prepareCurrentExactGraphicFragmentIntake({doc:coverageDoc')));
   const run=new Function('fragmentIntake','data','alternateSourceCurrent','observeGraphic','const lines=[],result=[],unresolved=[],closedOcrGuards=[],publicImageOcrObservations=[];let unplaced=0,sourceObservationUncertain=0,provider=0;for(const x of data.labels){'+app.slice(begin,end)+'provider++;}return {lines,result,unresolved,publicImageOcrObservations,sourceObservationUncertain,provider};');
-  const produced=run(intake,{labels:[row,observed]},()=>true,()=>{});assert.deepEqual(produced.lines,[row.text,badText]);assert.deepEqual(produced.result,[intake.reading(row).target,badText]);assert.deepEqual(produced.unresolved,[false,true]);assert.deepEqual(produced.publicImageOcrObservations,[1]);assert.equal(produced.sourceObservationUncertain,1);assert.equal(produced.provider,0);
+  const produced=run(intake,{labels:[row]},()=>true,()=>{});assert.deepEqual(produced.lines,[row.text]);assert.deepEqual(produced.result,[intake.reading(row).target]);assert.deepEqual(produced.unresolved,[false]);assert.deepEqual(produced.publicImageOcrObservations,[]);assert.equal(produced.sourceObservationUncertain,0);assert.equal(produced.provider,0);
+  const full={...malformed,box:project(g.sourceScopePixels)},straddle={...full,box:[full.box[0],full.box[1]-20,full.box[2],full.box[3]]};
+  const fullIntake=prepareCurrentExactGraphicFragmentIntake({...args,labels:[full,straddle,unbound]});assert.ok(fullIntake?.consumed(full));assert.ok(fullIntake.labels.includes(straddle));assert.ok(fullIntake.labels.includes(unbound));assert.equal(fullIntake.consumed(straddle),false);
+  const toolbar=claim.groups.find(q=>q.fragments.some(f=>f.source==='Accept')),toolbarBox=project(toolbar.sourceScopePixels),toolbarNoise={...malformed,text:'Accept ) Exit ) Print ) Cud Hdl, Mat HA1) Stop)',box:toolbarBox};
+  const toolbarIntake=prepareCurrentExactGraphicFragmentIntake({...args,labels:[toolbarNoise]});assert.ok(toolbarIntake?.consumed(toolbarNoise));assert.equal(toolbarIntake.labels.includes(toolbarNoise),false);
 
   const reordered={lines:['independent unknown',row.text],result:['independent unknown',intake.reading(row).target],unresolved:[true,false]};
   const actual=g.fragments.map((f,i)=>({page,state:'ocr-image-text-replaced',sourceFragmentOnly:true,sourceRowOrdinal:1,fragmentIndex:i,source:f.source,translation:f.target,sourceBox:project(f.sourcePixels),anchor:claim.anchor,box:project(f.framePixels),tightMask:true,previewDraft:true,sourceMaskPixels:10,semanticApproved:false,saveVerified:false,...(f.controlRole?{sourceControlRole:f.controlRole}:{})}));
@@ -250,5 +259,19 @@ test('current original Cornell screenshot groups are admitted before corrupt OCR
   const blocked=prepareCurrentExactGraphicFragmentIntake({...args,overridden:source=>source===row.text});assert.ok(!blocked?.labels.some(x=>blocked.reading(x)?.source===row.text));
   named[0].operatorIndex++;assert.equal(intake.current(),false);assert.equal(prepareCurrentExactGraphicFragmentIntake(args),null);named[0].operatorIndex--;assert.equal(intake.current(),false);
   const fresh=prepareCurrentExactGraphicFragmentIntake(args);assert.ok(fresh?.current());active=false;assert.equal(fresh.current(),false);assert.equal(fresh.reading(row),null);
+ }
+});
+
+test('all previously independently reviewed exact toolbar scopes include preserved middle identifiers while foreign and overlapping source rows remain separate',async()=>{
+ const {prepareCurrentExactGraphicFragmentIntake}=await import('../src/exact-graphic-fragment-intake.mjs'),{readCurrentSourceScreenToolbarCatalogue}=await import('../src/current-source-screen-toolbar.mjs'),{readInstalledFragmentSourceSection}=await import('../src/reviewed-results-pack.mjs');
+ const original=pack.find(p=>p.id==='asml-cornell-job-programming'),edition=original.rawSHA;
+ for(const old of readCurrentSourceScreenToolbarCatalogue(edition)){
+  const claim=claims.find(c=>c.edition===edition&&c.page===old.page&&c.operatorIndex===old.owner.operatorIndex&&c.rawImageSHA===old.owner.pdfjsRGBA),g=claim.groups.find(g=>g.sourceSHA===h(old.source)&&g.targetSHA===h(old.target));assert.ok(g.sourceScopeRGBAsha);
+  const sections=Array.from({length:original.pages},(_,i)=>({p:i+1,view:{rotation:0}})),named=[{operatorIndex:claim.operatorIndex,width:claim.width,height:claim.height,anchor:claim.anchor.slice()}],raster=[claim.anchor.slice()],doc={fileDigest:edition,sections,namedRasterOwnersAt:()=>named,rasterAt:()=>raster};
+  const section=readInstalledFragmentSourceSection(doc,old.page,original.rawBytes),[l,b,r,t]=claim.anchor,project=([x,y,X,Y])=>[l+x/claim.width*(r-l),t-Y/claim.height*(t-b),l+X/claim.width*(r-l),t-y/claim.height*(t-b)];
+  const inside={kind:'label',text:'Cmcl Hdl | Mat HA1',figure:claim.anchor,box:project(g.sourceScopePixels)},outside={...inside,box:[l,b,l+2,b+2]},partial={...inside,box:[inside.box[0],inside.box[1],inside.box[2],inside.box[3]+30]},foreign={...inside,figure:[0,0,1,1]};
+  const result=prepareCurrentExactGraphicFragmentIntake({doc,page:old.page,bytes:original.rawBytes,section,labels:[inside,outside,foreign,partial],current:()=>true});
+  assert.ok(result?.consumed(inside));assert.ok(result.labels.includes(outside)&&result.labels.includes(foreign)&&result.labels.includes(partial));
+  assert.equal(result.labels.filter(x=>result.reading(x)?.source===old.source).length,1);
  }
 });

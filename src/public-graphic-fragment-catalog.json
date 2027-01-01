@@ -529,7 +529,14 @@
             ],
             "frameRGBAsha": "fc8c68eea07be3ce2270d5e21ab1c11693116b1d6fef48fa1fa4c36eff9dbb47"
           }
-        ]
+        ],
+        "sourceScopePixels": [
+          22,
+          29,
+          824,
+          49
+        ],
+        "sourceScopeRGBAsha": "f808b80088818dccefa3ef9973c9c117e79723fdc9394094a1027af2cf9409ea"
       }
     ],
     "readingOnly": true,
@@ -633,7 +640,14 @@
             ],
             "frameRGBAsha": "6693356b88df47661e374e79adfe84d0d9984540daa7042dc4a577bc973364b0"
           }
-        ]
+        ],
+        "sourceScopePixels": [
+          230,
+          0,
+          524,
+          19
+        ],
+        "sourceScopeRGBAsha": "3bae30cdc886ebd607c0251c4720303b39a1b82fce102b4654a7183d94ea6013"
       },
       {
         "ordinal": 2,
@@ -681,7 +695,14 @@
             ],
             "frameRGBAsha": "0ed17348f086090386a491162d81ccf735f3992390b949a918518127d8c7a9a5"
           }
-        ]
+        ],
+        "sourceScopePixels": [
+          3,
+          81,
+          102,
+          103
+        ],
+        "sourceScopeRGBAsha": "8bc0406eb20ac0cf111ac80f6ca933b40388478985cd218eedd59a47ffe4aef1"
       },
       {
         "ordinal": 3,
@@ -729,7 +750,14 @@
             ],
             "frameRGBAsha": "e653720255051e1e7107a0b7596b69ef77a4a750cfb269ba80e21055a3e76ea7"
           }
-        ]
+        ],
+        "sourceScopePixels": [
+          3,
+          114,
+          172,
+          135
+        ],
+        "sourceScopeRGBAsha": "3294293fc6b648b53420c9866f4e1210f705974516fed79dad2348807495931b"
       },
       {
         "ordinal": 4,
@@ -771,7 +799,14 @@
             ],
             "frameRGBAsha": "92b1bb0511105ef33859f989c02518ad44c68363a237c53e4761433693d57836"
           }
-        ]
+        ],
+        "sourceScopePixels": [
+          12,
+          135,
+          80,
+          154
+        ],
+        "sourceScopeRGBAsha": "50bd99be169633a118c697ef58d1a23c7126657408c35d37bc6a5f1e9857c942"
       },
       {
         "ordinal": 5,
@@ -819,7 +854,14 @@
             ],
             "frameRGBAsha": "f5693a5ab4eb591d97a451fe3a7c22105a0f9c82d7299b57cdbb23050b5e41f0"
           }
-        ]
+        ],
+        "sourceScopePixels": [
+          3,
+          166,
+          201,
+          186
+        ],
+        "sourceScopeRGBAsha": "8815acc2dd9756ed608b7d1719d6f9854d69b5a7578266b956df7c5cea32c977"
       },
       {
         "ordinal": 6,
@@ -867,7 +909,14 @@
             ],
             "frameRGBAsha": "122cd4231701b10589bf3bc71c96184bd393fbfe5d68cc772ec083f2c938ac98"
           }
-        ]
+        ],
+        "sourceScopePixels": [
+          20,
+          218,
+          254,
+          239
+        ],
+        "sourceScopeRGBAsha": "60922d3abc396e50c6e8ef8c42f2bbceac0c690f383d875e2b6dd76337375b6f"
       },
       {
         "ordinal": 7,
@@ -915,7 +964,14 @@
             ],
             "frameRGBAsha": "fb7c96ea1f031cad7682bbc4dd07655b4155ceec3978c5e0d9fc80935f8fc026"
           }
-        ]
+        ],
+        "sourceScopePixels": [
+          3,
+          252,
+          122,
+          272
+        ],
+        "sourceScopeRGBAsha": "96496c1290fe4f9fd4fb92128b7ce2119e9df0164f114ce6e31b79968fbddb58"
       },
       {
         "ordinal": 8,
@@ -957,7 +1013,14 @@
             ],
             "frameRGBAsha": "07b63fb02b069050e470f5ec855e24ae02add00c4cd44378ef80cc1d8f1f6465"
           }
-        ]
+        ],
+        "sourceScopePixels": [
+          20,
+          271,
+          265,
+          288
+        ],
+        "sourceScopeRGBAsha": "19b799e7ae57baafbc0518ce090edd4e59956f9da2d1816bc162e49c293f0b38"
       },
       {
         "ordinal": 9,
@@ -999,7 +1062,14 @@
             ],
             "frameRGBAsha": "6437d2982a35e9780ec1cc85dff66fbd49d99dc8478b1ceecfb7f0147bb4ecc3"
           }
-        ]
+        ],
+        "sourceScopePixels": [
+          20,
+          287,
+          385,
+          305
+        ],
+        "sourceScopeRGBAsha": "3bf7185c83c0af0e3de85fc74f0870f49f4067ee4f50cedc88336db8c05dec09"
       },
       {
         "ordinal": 10,
@@ -1047,7 +1117,14 @@
             ],
             "frameRGBAsha": "5566041c43d18e38158c949ccae2db87f0e29b92489eb623614200eb429d4754"
           }
-        ]
+        ],
+        "sourceScopePixels": [
+          20,
+          321,
+          300,
+          341
+        ],
+        "sourceScopeRGBAsha": "50d2aaf526f560ab9f124eb8670b73da84ba013fa56cd72dd5987b145622eb6f"
       },
       {
         "ordinal": 11,
@@ -1130,7 +1207,14 @@
             ],
             "frameRGBAsha": "325d06967b90aee3d9663c57dd45da177f48785f91a3a073440ad9a202626c36"
           }
-        ]
+        ],
+        "sourceScopePixels": [
+          3,
+          352,
+          328,
+          374
+        ],
+        "sourceScopeRGBAsha": "6c0949236132d6efe5fd1f7a8a1d37d3838ff55a943205b0950c11afefd4d22b"
       },
       {
         "ordinal": 12,
@@ -1178,7 +1262,14 @@
             ],
             "frameRGBAsha": "bd6560bbd185f0340012d0703312353c60a212b26d38cf350d41e0e0e846acdd"
           }
-        ]
+        ],
+        "sourceScopePixels": [
+          20,
+          201,
+          249,
+          220
+        ],
+        "sourceScopeRGBAsha": "163750925de65374576547051a77d3bf29e66f10808cdd039de921772c557666"
       },
       {
         "ordinal": 13,
@@ -1226,7 +1317,14 @@
             ],
             "frameRGBAsha": "d3adaf778460d5a8050024612a8195a9b4e1adabbb20847d3ae080bb40f9c047"
           }
-        ]
+        ],
+        "sourceScopePixels": [
+          20,
+          184,
+          365,
+          202
+        ],
+        "sourceScopeRGBAsha": "523adb63b26c2f9844e4bbd3e71b4381ed02e7bcde4fdf6a8b40573b7d0104c3"
       },
       {
         "ordinal": 14,
@@ -1268,7 +1366,14 @@
             ],
             "frameRGBAsha": "ffdf32877f8dd2e4612aa8a46a2e5e10f2e2545cb0f638a708c857b4ff0c5a62"
           }
-        ]
+        ],
+        "sourceScopePixels": [
+          20,
+          305,
+          243,
+          322
+        ],
+        "sourceScopeRGBAsha": "7c93afaf0d4f04f65f3368e9115e20df3b4316f6afeddaf94f57418a72fec6e4"
       },
       {
         "ordinal": 1,
@@ -1486,7 +1591,14 @@
             ],
             "frameRGBAsha": "5bdc2c59df6315550d2d020fedb2ddfb2fb7dcb5b1e70a5ae84e569395eec987"
           }
-        ]
+        ],
+        "sourceScopePixels": [
+          20,
+          24,
+          686,
+          53
+        ],
+        "sourceScopeRGBAsha": "8e159e3a5f82813c15296bde116f11c8f67ee1bd60d8175e2ae6ac8e4b9a360e"
       }
     ],
     "readingOnly": true,
@@ -1555,7 +1667,14 @@
             ],
             "frameRGBAsha": "6e1dba440ca8d6b5f6f11ea668f9138bf0e0fff429d7b1baae70da4fd6c9f08d"
           }
-        ]
+        ],
+        "sourceScopePixels": [
+          315,
+          200,
+          410,
+          228
+        ],
+        "sourceScopeRGBAsha": "84b754e0f68b670051cab336aba66e4808368f06c12b7b1558f5a4fb6a2f555a"
       },
       {
         "ordinal": 2,
@@ -1597,7 +1716,14 @@
             ],
             "frameRGBAsha": "737e89d82afc3afff6e71bf3cd4ddf524534409b217062bedc9c1ecf738fa1ad"
           }
-        ]
+        ],
+        "sourceScopePixels": [
+          258,
+          252,
+          345,
+          279
+        ],
+        "sourceScopeRGBAsha": "dcc8bcab0f8af9bf63b26ab794478329a11392c06fe00c5c19fc6c85b5e3a3c0"
       },
       {
         "ordinal": 3,
@@ -1639,7 +1765,14 @@
             ],
             "frameRGBAsha": "1a6dccf07581e8e20d94ef9424df9e09901bf931e6818500f409335ef19b37d2"
           }
-        ]
+        ],
+        "sourceScopePixels": [
+          258,
+          286,
+          475,
+          312
+        ],
+        "sourceScopeRGBAsha": "45f560e42a14372b438fba4616db2cff9c492da19c8d55ff4ef5e3a47d01d8f9"
       },
       {
         "ordinal": 4,
@@ -1687,7 +1820,14 @@
             ],
             "frameRGBAsha": "f48e6ec0f7af203efda88b0ef6712b65944961787b9bb704ec3fa81de18da010"
           }
-        ]
+        ],
+        "sourceScopePixels": [
+          258,
+          320,
+          427,
+          347
+        ],
+        "sourceScopeRGBAsha": "88395b40028d98edc5a8eb4a48befdac750aa9576b1a1049b37fdbe2b1643f43"
       },
       {
         "ordinal": 5,
@@ -1735,7 +1875,14 @@
             ],
             "frameRGBAsha": "870f53131936e699aa5ee92224571c45912d3d412edec71be1642a19c78364a5"
           }
-        ]
+        ],
+        "sourceScopePixels": [
+          258,
+          354,
+          467,
+          380
+        ],
+        "sourceScopeRGBAsha": "3337ac89ef8b79ec69e60e3f633cd87d2db0764bee90ac122062aed51c05f0ff"
       },
       {
         "ordinal": 6,
@@ -1783,7 +1930,14 @@
             ],
             "frameRGBAsha": "3d118546a9f19c34ded2733540e25d382d7322adbd35ee3401e88514a59414c4"
           }
-        ]
+        ],
+        "sourceScopePixels": [
+          258,
+          388,
+          437,
+          414
+        ],
+        "sourceScopeRGBAsha": "8cc088e9b9d9b22c5a5b3a3edf5cfdd90085542e115e3f1ba5f8adf313935681"
       },
       {
         "ordinal": 7,
@@ -1825,7 +1979,14 @@
             ],
             "frameRGBAsha": "564f04be1b9db1be0862f9c8e2a6711189571a74ad93ab548d49b996ae6cc4cb"
           }
-        ]
+        ],
+        "sourceScopePixels": [
+          258,
+          422,
+          428,
+          448
+        ],
+        "sourceScopeRGBAsha": "aaa9f016ca00a12b8788a3fbd405f4da45e1d5c71adb215428459f19df545525"
       },
       {
         "ordinal": 8,
@@ -1873,7 +2034,14 @@
             ],
             "frameRGBAsha": "a7dcae882975f71829cb3e5df7aaa00af1c124fa5d2d8723c3cc7bc8ef8bba19"
           }
-        ]
+        ],
+        "sourceScopePixels": [
+          258,
+          456,
+          419,
+          482
+        ],
+        "sourceScopeRGBAsha": "20582524ca0b25179f30979a203c19377c4aa6069b93add46fd93b196021511c"
       },
       {
         "ordinal": 9,
@@ -1921,7 +2089,14 @@
             ],
             "frameRGBAsha": "3901c7dd1d5e4d5a6c5b7aa8af6d0e92742edaddff5a18232eba880024cc7e07"
           }
-        ]
+        ],
+        "sourceScopePixels": [
+          258,
+          490,
+          468,
+          516
+        ],
+        "sourceScopeRGBAsha": "eced77f5815d1db27999e21f4e22c8db5dd1ce9cceddb99ef5afece0e38900b3"
       },
       {
         "ordinal": 10,
@@ -1963,7 +2138,14 @@
             ],
             "frameRGBAsha": "afc0465587bfa98147edd34ec4c651c7d740051244aff29abd188e6c3b055f88"
           }
-        ]
+        ],
+        "sourceScopePixels": [
+          258,
+          524,
+          419,
+          551
+        ],
+        "sourceScopeRGBAsha": "c891cfe4af9fb5c59e2961365f0773930468759d4df18daff6e1f6a86cdf5568"
       },
       {
         "ordinal": 11,
@@ -2011,7 +2193,14 @@
             ],
             "frameRGBAsha": "2eb137e124f99bdbacce76c181769bafcac4b8018a9d91a04eb00f63390e5126"
           }
-        ]
+        ],
+        "sourceScopePixels": [
+          258,
+          589,
+          428,
+          617
+        ],
+        "sourceScopeRGBAsha": "1b95b0c18009f3c30ae9ea1a3cc60383c27894aeec4a134652e771628f562a0b"
       },
       {
         "ordinal": 12,
@@ -2230,7 +2419,14 @@
             ],
             "frameRGBAsha": "86192aee222f9f4dd906a5951e172c2e02a98c8f25a2dbe8ed450915e7aee28f"
           }
-        ]
+        ],
+        "sourceScopePixels": [
+          20,
+          25,
+          686,
+          53
+        ],
+        "sourceScopeRGBAsha": "af2af098deccee68466b6be3a2346662f7219bb3f33a8dee94c6892168e67650"
       }
     ],
     "readingOnly": true,
@@ -2703,7 +2899,14 @@
             ],
             "frameRGBAsha": "5bdc2c59df6315550d2d020fedb2ddfb2fb7dcb5b1e70a5ae84e569395eec987"
           }
-        ]
+        ],
+        "sourceScopePixels": [
+          22,
+          27,
+          658,
+          46
+        ],
+        "sourceScopeRGBAsha": "21abe7a283ef4633c25a43c24c19e849079d65f55ccc116e05579f7f27b79e8e"
       }
     ],
     "readingOnly": true,
@@ -3580,7 +3783,14 @@
             ],
             "frameRGBAsha": "5bdc2c59df6315550d2d020fedb2ddfb2fb7dcb5b1e70a5ae84e569395eec987"
           }
-        ]
+        ],
+        "sourceScopePixels": [
+          22,
+          27,
+          658,
+          46
+        ],
+        "sourceScopeRGBAsha": "21abe7a283ef4633c25a43c24c19e849079d65f55ccc116e05579f7f27b79e8e"
       }
     ],
     "readingOnly": true,
@@ -4275,7 +4485,14 @@
             ],
             "frameRGBAsha": "5bdc2c59df6315550d2d020fedb2ddfb2fb7dcb5b1e70a5ae84e569395eec987"
           }
-        ]
+        ],
+        "sourceScopePixels": [
+          22,
+          27,
+          658,
+          46
+        ],
+        "sourceScopeRGBAsha": "21abe7a283ef4633c25a43c24c19e849079d65f55ccc116e05579f7f27b79e8e"
       }
     ],
     "readingOnly": true,
@@ -5091,7 +5308,14 @@
             ],
             "frameRGBAsha": "86192aee222f9f4dd906a5951e172c2e02a98c8f25a2dbe8ed450915e7aee28f"
           }
-        ]
+        ],
+        "sourceScopePixels": [
+          22,
+          29,
+          658,
+          48
+        ],
+        "sourceScopeRGBAsha": "6fdc476a604f0cce0eb308d8b059920ef0d688aa29fe21e3cde40a6d54dbef9e"
       }
     ],
     "readingOnly": true,
@@ -5906,7 +6130,14 @@
             ],
             "frameRGBAsha": "65f2a0d5b8559633dbcede88fa2b8ef77e457b02939c179b4d5a41b77a262133"
           }
-        ]
+        ],
+        "sourceScopePixels": [
+          22,
+          28,
+          821,
+          48
+        ],
+        "sourceScopeRGBAsha": "eab5fd1797348d19f3fefc93d42cb3a3869df0237424c238e91fe4493a6db923"
       }
     ],
     "readingOnly": true,
@@ -6218,7 +6449,14 @@
             ],
             "frameRGBAsha": "da4c7417fb27d352dc00d2755e7e0827da4339bdf2a88103a832ca566afab2ab"
           }
-        ]
+        ],
+        "sourceScopePixels": [
+          22,
+          29,
+          824,
+          49
+        ],
+        "sourceScopeRGBAsha": "e1ad3c33067ad6fa81ba149a1c5d637e658045396e3447e0ef62ab0eb4f4f4c0"
       }
     ],
     "readingOnly": true,

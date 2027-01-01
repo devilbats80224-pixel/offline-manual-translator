@@ -7591,7 +7591,7 @@ async function translateImages(j,prefetch=null,{focusPage=0,focusBody=null,bodyI
          const ownerCurrent=()=>live=live&&activeGlossary(j)===stamp&&data.labels===sourceLabels&&alternateSourceCurrent();
          const vectorCurrent=()=>executing=executing&&ownerCurrent()&&(!fragmentIntake||fragmentIntake.current())&&!stopped()&&!signal.aborted&&imageWorkCurrent()&&halt?.signal===signal&&ownerCurrent();
          const known=x=>{
-          if(fragmentIntake?.reading(x)||fragmentIntake?.held(x))return true;
+          if(fragmentIntake?.reading(x))return true;
           if(x.lowConfidenceSourceObservation===true)return false;
           if(x.bulkImageSourceHeld===true||x.sourceGroupedObservation===true||x.kind==='reference'||closedOcrReadings.has(x)||hasNativeLayeredTitleSource(x,coverageDoc,index)||readNativeOcrLineDuplicate(x,coverageDoc,index))return true;
           const learned=canonicalMiraWipeReading(x.text,findScopedCorrection(corrections,memoryScopeFor(j),x.text));
@@ -7637,11 +7637,6 @@ async function translateImages(j,prefetch=null,{focusPage=0,focusBody=null,bodyI
            closedOcrGuards.push(fragmentIntake.current);
            observeGraphic(x,{ordinal:lines.length,source:exactFragmentReading.source,target:exactFragmentReading.target,ownerBound:true,sourceOwnerKind:'raster',sourceOwnerReason:'raster-current',placement:'reading-only',unresolved:false});
            lines.push(exactFragmentReading.source);result.push(exactFragmentReading.target);unresolved.push(false);unplaced++;continue;
-          }
-          if(fragmentIntake?.held(x)){
-           if(!alternateSourceCurrent()||!fragmentIntake.current())throw Error('圖中文字閱讀來源或詞庫已變動，請重新處理此頁。');
-           closedOcrGuards.push(fragmentIntake.current);
-           const ordinal=lines.length;observeGraphic(x,{ordinal,source:x.text,target:x.text,ownerBound:false,placement:'reading-only',unresolved:true});publicImageOcrObservations.push(ordinal);sourceObservationUncertain++;lines.push(x.text);result.push(x.text);unresolved.push(true);continue;
           }
           if(x.lowConfidenceSourceObservation===true){
            const source=x.text,vectorObservation=x.lowConfidenceVectorObservation===true,ordinal=data.labels.indexOf(x),localLines=coverageDoc.sections[index-1]?.units.map(u=>u.text)??[];

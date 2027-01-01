@@ -45,6 +45,9 @@ export function validateExactGraphicFragmentGroup(group,section,width,height){
       frames.some(r=>overlap(r,f.framePixels)))return null;
    si=f.sourceRange[1];ti=f.targetRange[1];frames.push(f.framePixels);
   }
+  if(group.sourceScopePixels!==undefined||group.sourceScopeRGBAsha!==undefined){
+   if(!rect(group.sourceScopePixels,width,height)||!digest(group.sourceScopeRGBAsha)||frames.some(f=>!contains(group.sourceScopePixels,f)))return null;
+  }
   return literal(source.slice(si))===literal(target.slice(ti))?{source,target}:null;
  }catch{return null;}
 }
@@ -61,6 +64,7 @@ async function validateSourceAsset(claim,section,pixels,active){
   for(const g of groups){
    const mapped=active.find(x=>(x.canonicalOrdinal??x.ordinal)===g.ordinal);
    if(seen.has(g.ordinal)||(mapped&&!validateExactGraphicFragmentGroup(mapped,section,width,height)))return false;seen.add(g.ordinal);
+   if(g.sourceScopePixels!==undefined&&(!rect(g.sourceScopePixels,width,height)||await hash(cut(data,width,g.sourceScopePixels))!==g.sourceScopeRGBAsha))return false;
    for(const f of g.fragments){if(!rect(f.framePixels,width,height)||frames.some(r=>overlap(r,f.framePixels))||await hash(cut(data,width,f.framePixels))!==f.frameRGBAsha)return false;frames.push(f.framePixels);}
   }
   return equal(section.lines,snapshot)&&equal(section.result,targets)&&equal(section.unresolved,flags)&&pixels.every((v,i)=>v===data[i]);
@@ -206,33 +210,40 @@ export function prepareCurrentExactGraphicFragmentIntake({doc,page,bytes,section
     if(!reading||overridden(reading.source)||groups.filter(x=>x.sourceSHA===g.sourceSHA&&x.targetSHA===g.targetSHA).length!==1)continue;
     const boxes=g.fragments.map(f=>project(f.sourcePixels)),box=merge(boxes),frames=g.fragments.map(f=>project(f.framePixels));
     const label=Object.freeze({kind:'label',text:reading.source,box:Object.freeze(box),figure:Object.freeze(c.anchor.slice())});
-    candidates.push({label,reading,c,g,boxes,frames,dx,dy});rows.set(label,reading);
+    candidates.push({label,reading,c,g,boxes,frames,scope:g.sourceScopePixels?project(g.sourceScopePixels):null,dx,dy});rows.set(label,reading);
    }
   }
   if(!candidates.length)return null;
   const original=labels.slice(),labelStamp=JSON.stringify(original.map(x=>[x.text,x.box,x.figure,x.kind,x.readingOnly])),sourceRefs=[section.lines,section.result,section.unresolved],sourceValues=sourceRefs.map(x=>x.slice());let valid=true;
   const live=()=>{try{return valid=valid&&current()===true&&doc.fileDigest===edition&&doc.sections[page-1]===native&&doc.namedRasterOwnersAt(page)===named&&doc.rasterAt(page)===raster&&labels.length===original.length&&original.every((x,i)=>labels[i]===x)&&JSON.stringify(original.map(x=>[x.text,x.box,x.figure,x.kind,x.readingOnly]))===labelStamp&&section.lines===sourceRefs[0]&&section.result===sourceRefs[1]&&section.unresolved===sourceRefs[2]&&sourceRefs.every((x,i)=>equal(x,sourceValues[i]))&&[...new Set(candidates.map(q=>q.c))].every(c=>named.filter(n=>sameUprightRasterPlacement(n,c)).length===1&&raster.filter(a=>sameRect(a,c.anchor)).length===1)&&candidates.every(({reading})=>!overridden(reading.source));}catch{return valid=false;}};
-  const selected=[],held=new Set();
+  const selected=[],consumed=new Set();
   for(const x of original){
    if(x?.kind!=='label'||!validBox(x.box)||overridden(x.text)){selected.push(x);continue;}
-   const hits=candidates.filter(q=>{
-    if(!sameRect(x.figure,q.c.anchor))return false;
-    const expanded=[x.box[0]-q.dx,x.box[1]-q.dy,x.box[2]+q.dx,x.box[3]+q.dy];
-    const whole=q.boxes.every(b=>contains(expanded,b))&&x.box[1]>=q.label.box[1]-2*q.dy&&x.box[3]<=q.label.box[3]+2*q.dy;
-    const fragment=q.frames.some(b=>contains([b[0]-q.dx,b[1]-q.dy,b[2]+q.dx,b[3]+q.dy],x.box));
-    return whole||fragment;
+   const candidatesAtSource=candidates.filter(q=>sameRect(x.figure,q.c.anchor));
+   const hits=candidatesAtSource.filter(q=>{
+    // Independently reviewed complete source scope includes unchanged
+    // printed prefixes/suffixes and literal toolbar cells. An OCR error
+    // wholly inside that exact original row is not a second obligation.
+    // The fallback scope is only an individual independently bound
+    // translated source frame, never a guessed whole row or its gaps.
+    const pad=b=>[b[0]-q.dx,b[1]-q.dy,b[2]+q.dx,b[3]+q.dy];
+    return q.scope?contains(pad(q.scope),x.box):q.frames.some(b=>contains(pad(b),x.box))||x.text===q.reading.source&&contains(pad(merge(q.frames)),x.box)&&q.boxes.every(b=>contains(pad(x.box),b));
    });
-   if(hits.length!==1){selected.push(x);continue;}
-   const q=hits[0],expanded=[x.box[0]-q.dx,x.box[1]-q.dy,x.box[2]+q.dx,x.box[3]+q.dy];
-   if(x.text===q.reading.source&&q.boxes.every(b=>contains(expanded,b)))continue; // exact current known duplicate
-   if(q.g.fragments.some((f,i)=>x.text===f.source&&contains(expanded,q.boxes[i])&&contains([q.frames[i][0]-q.dx,q.frames[i][1]-q.dy,q.frames[i][2]+q.dx,q.frames[i][3]+q.dy],x.box)))continue;
-   // OCR differs from an independently proved original reading. Retain
-   // the separate observation; never invent a translation from its noise.
-   // Unrelated, unbound and partial crops continue through ordinary OCR.
-   const observation=Object.freeze({...x,sourceGroupedObservation:true});selected.push(observation);held.add(observation);
+   if(hits.length===1){
+    const q=hits[0];
+    // A crop straddling a different translated original source frame
+    // cannot be erased merely because its OCR spelling matches.
+    const [l,b,r,t]=q.c.anchor,project=([x,y,X,Y])=>[l+x*q.dx,t-Y*q.dy,l+X*q.dx,t-y*q.dy];
+    if(!q.c.groups.some(g=>g!==q.g&&g.fragments.some(f=>overlap(project(f.sourcePixels),x.box)))){
+     consumed.add(x);continue;
+    }
+   }
+   // No whole/cell ownership proved. Preserve the unchanged independent
+   // OCR observation and its ordinary source/recognition path.
+   selected.push(x);
   }
   const output=Object.freeze([...candidates.map(q=>q.label),...selected]);
-  return live()?Object.freeze({labels:output,current:live,reading:x=>live()?rows.get(x)??null:null,held:x=>live()&&held.has(x)}):null;
+  return live()?Object.freeze({labels:output,current:live,reading:x=>live()?rows.get(x)??null:null,consumed:x=>live()&&consumed.has(x)}):null;
  }catch{return null;}
 }
 // A fresh, exactly transcribed source may use its independently reviewed
