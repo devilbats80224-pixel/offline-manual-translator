@@ -1,12 +1,16 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import packs from '../src/public-draft-result-pack.json' with {type:'json'};
-import {readEarlyBundledDraft} from '../src/reviewed-results-pack.mjs';
+import {readEarlyBundledDraft,readBundledCompletedVisualFrame} from '../src/reviewed-results-pack.mjs';
 import * as source from '../src/ordinary-reviewed-group-source-plan.mjs';
 import {retainedPreviewPagePlan} from '../src/ordinary-retained-preview-plan.mjs';
-test('exact Fo18 p5 targeted resume must not preflight unrelated p1 or release full native Save',()=>{
+test('exact Fo18 p5 targeted resume accepts verified p1 but must not preflight it when its archive is unavailable or grant native Save',async()=>{
  const p=packs.find(x=>x.id==='foamtec-18'),prior=readEarlyBundledDraft({sha:p.rawSHA,bytes:p.rawBytes,recipe:p.recipe});
- assert.ok(prior);assert.deepEqual(prior.completedFramePages,[2,3,5]);assert.equal(prior.paintAuthority,false);assert.equal(prior.automaticStore,false);
- const pending=new Set(source.pendingOrdinaryReconstructedPrimaryPages({doc:{fileDigest:p.rawSHA,sections:p.nativeSkeleton,lazyNativeGeometry:true},prior,archiveCurrent:page=>prior.completedFramePages.includes(page)}));
+ assert.ok(prior);assert.deepEqual(prior.completedFramePages,[1,2,3,5]);assert.equal(prior.paintAuthority,false);assert.equal(prior.automaticStore,false);
+ const doc={fileDigest:p.rawSHA,sections:p.nativeSkeleton,lazyNativeGeometry:true};
+ const frame=await readBundledCompletedVisualFrame(prior,1,{current:()=>true});assert.ok(frame?.current());assert.equal(frame.paintAuthority,false);assert.equal(frame.saveAuthority,false);assert.equal(frame.automaticStore,false);
+ assert.deepEqual(source.pendingOrdinaryReconstructedPrimaryPages({doc,prior,archiveCurrent:page=>prior.completedFramePages.includes(page)}),[],'verified current p1 needs no redundant preflight');
+ // Exercise the genuine installed p1 owner without its verified archive.
+ const pending=new Set(source.pendingOrdinaryReconstructedPrimaryPages({doc,prior,archiveCurrent:page=>page!==1&&prior.completedFramePages.includes(page)}));
  assert.deepEqual([...pending],[1],'actual current installed source group p1, not requested p5');
  const resume=pages=>retainedPreviewPagePlan({sha:p.rawSHA,bytes:p.rawBytes,documentPages:p.pages,pages,verifyOrigin:()=>true});
  const select=source.selectedOrdinaryReconstructedPending??(j=>j.ordinaryReconstructedReadingPending);
