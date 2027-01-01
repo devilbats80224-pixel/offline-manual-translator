@@ -1,4 +1,5 @@
 import {localFullSopByteBridge,sendExactPackageBody,packagedNativeWorker} from './local-sop-byte-bridge.mjs';
+import {bindLocalReviewedProbe} from './local-reviewed-probe-blob.mjs';
 // Hosted actual packaged worker channel + independent host renderer.
 // The probe is a test-only browser bundle; it never replaces a worker reply,
 // renderer, model, source text or normal app handler. It consumes the
@@ -163,39 +164,39 @@ export async function createPackagedSingletonSplitProbe(mode,glyphMetrics){
   }catch{return {...result,workerInvoked,hostInvoked,stage};}
  };
  `}})).outputFiles[0].contents;
- // The exact probe grows with the reviewed source pack. Stream its bytes
- // once over this private loopback instead of cloning a huge CDP init string
- // into both the tiny SOP parent and the actual receiver.
- const script=Buffer.from(compiled.buffer,compiled.byteOffset,compiled.byteLength),probePath='/__qa-singleton-'+H(script)+'.js';
+ // The exact probe grows with the reviewed source pack. Stream bounded
+ // test-only byte chunks to the real receiver as an allowed blob script.
+ const script=Buffer.from(compiled.buffer,compiled.byteOffset,compiled.byteLength);
  const parent=Buffer.from('<!doctype html><meta charset="utf-8"><script>window.ready=false;addEventListener("message",e=>{const f=document.querySelector("iframe");if(e.origin===location.origin&&e.source===f?.contentWindow&&e.data?.type==="sop:full-ready:v1"&&/^[0-9a-f]{32}$/.test(e.data.nonce)){window.ready=true;window.readyNonce=e.data.nonce;}});</script><iframe src="/offline-manual-translator/sop-full.html"></iframe>');
  const parentPath=mode==='sop'?'/sop-browser/':'/';
- const server=createServer((q,r)=>{if(q.method==='GET'&&q.url===probePath)return sendExactPackageBody(r.writeHead(200,{'Content-Type':'application/javascript','Cache-Control':'no-store'}),script);const b=q.method!=='GET'?null:q.url===parentPath?(mode==='ordinary'?html:parent):q.url==='/offline-manual-translator/sop-full.html'&&mode==='sop'?bytes:null;return b?sendExactPackageBody(r.writeHead(200,{'Content-Type':'text/html','Cache-Control':'no-store'}),b):r.writeHead(404).end();});
+ const server=createServer((q,r)=>{const b=q.method!=='GET'?null:q.url===parentPath?(mode==='ordinary'?html:parent):q.url==='/offline-manual-translator/sop-full.html'&&mode==='sop'?bytes:null;return b?sendExactPackageBody(r.writeHead(200,{'Content-Type':'text/html','Cache-Control':'no-store'}),b):r.writeHead(404).end();});
  server.listen(0,'127.0.0.1');await once(server,'listening');
  const base='http://127.0.0.1:'+server.address().port;let browser,context,outward=0,bootstrapStage='browser-launch';
- const loadProbe=async view=>{await view.waitForFunction(v=>document.querySelector('script[data-native-pdf-worker]')?.dataset.nativePdfWorker===v,workerVersion,{timeout:120000});const handle=await view.addScriptTag({url:base+probePath});await handle.dispose();await view.waitForFunction(()=>typeof globalThis.__reviewedSingletonSplitProbe==='function',null,{timeout:120000});};
+ const expectedView=base+(mode==='sop'?'/offline-manual-translator/sop-full.html':parentPath);
+ const loadProbe=async (view,install)=>{await view.waitForFunction(v=>document.querySelector('script[data-native-pdf-worker]')?.dataset.nativePdfWorker===v,workerVersion,{timeout:120000});await install(view);await view.waitForFunction(()=>typeof globalThis.__reviewedSingletonSplitProbe==='function',null,{timeout:120000});};
  try{
-  browser=await chromium.launch();bootstrapStage='browser-context';context=await browser.newContext({serviceWorkers:'block'});
-  await context.route(/^https?:/u,r=>{const q=r.request(),u=new URL(q.url());if(q.method()==='GET'&&u.origin===base&&((q.isNavigationRequest()&&[parentPath,'/offline-manual-translator/sop-full.html'].includes(u.pathname))||(!q.isNavigationRequest()&&q.resourceType()==='script'&&u.pathname===probePath&&!u.search)))return r.continue();outward++;return r.abort();});
+  browser=await chromium.launch();bootstrapStage='browser-context';context=await browser.newContext({serviceWorkers:'block'});const installProbe=await bindLocalReviewedProbe(context,script,expectedView);
+  await context.route(/^https?:/u,r=>{const q=r.request(),u=new URL(q.url());if(q.method()==='GET'&&u.origin===base&&q.isNavigationRequest()&&[parentPath,'/offline-manual-translator/sop-full.html'].includes(u.pathname))return r.continue();outward++;return r.abort();});
   await context.routeWebSocket('**/*',async s=>{outward++;await s.close();});
   bootstrapStage='parent-navigation';const page=await context.newPage();await page.goto(base+parentPath,{waitUntil:'commit',timeout:120000});
   let frame=page;
   if(mode==='sop'){bootstrapStage='sop-parent-ready';await page.waitForFunction(()=>window.ready===true,null,{timeout:120000});frame=page.frames().find(f=>f.url()===base+'/offline-manual-translator/sop-full.html');assert.ok(frame);}
-  bootstrapStage='packed-worker-ready';await loadProbe(frame);
+  bootstrapStage='packed-worker-ready';await loadProbe(frame,installProbe);
   bootstrapStage='reviewed-serif-package';const compactAssets=await frame.evaluate(()=>globalThis.__inspectReviewedSerifPackage());assert.ok(compactAssets&&compactAssets.faces.length===2&&compactAssets.paintAuthority===false);for(const face of compactAssets.faces){const bytes=await readFile('assets/native-reviewed-serif-'+face.role.toLowerCase()+'.otf');assert.equal(H(bytes),face.sha);assert.equal(bytes.length,face.bytes);}console.log(JSON.stringify({stage:'reviewed-serif-packaged-custody',mode,schema:compactAssets.schema,scopeSHA:compactAssets.scopeSHA,faces:compactAssets.faces,paintAuthority:false}));
   async function runUi({source,sourceSha,wire,pages,previewOnly=false,mobilePreview=false}){
    const ui=await browser.newContext({acceptDownloads:true,serviceWorkers:'block',...(previewOnly===true&&mobilePreview===true?{viewport:{width:390,height:844},deviceScaleFactor:2,hasTouch:true,isMobile:true}:{})});let outward=0,stage='upload',view=null,pointerComplete=false,downloadObserved=false,pageCrashed=false,pageClosed=false,frameDetached=false;const workerPhases={save:[],preview:[]};let fallbackComposition=null;
    const captureTrace=async phase=>{try{if(view)workerPhases[phase]=projectSingletonPhaseTrace(await view.evaluate(()=>globalThis.__takeReviewedSingletonPhaseTrace?.()??[]),wire);}catch{}};
    try{
-    await ui.addInitScript(installSingletonReceiptObserver,sourceSha);
-    await ui.route(/^https?:/u,r=>{const q=r.request(),u=new URL(q.url());if(q.method()==='GET'&&u.origin===base&&((q.isNavigationRequest()&&[parentPath,'/offline-manual-translator/sop-full.html'].includes(u.pathname))||(!q.isNavigationRequest()&&q.resourceType()==='script'&&u.pathname===probePath&&!u.search)))return r.continue();outward++;return r.abort();});
+    await ui.addInitScript(installSingletonReceiptObserver,sourceSha);const installUiProbe=await bindLocalReviewedProbe(ui,script,expectedView);
+    await ui.route(/^https?:/u,r=>{const q=r.request(),u=new URL(q.url());if(q.method()==='GET'&&u.origin===base&&q.isNavigationRequest()&&[parentPath,'/offline-manual-translator/sop-full.html'].includes(u.pathname))return r.continue();outward++;return r.abort();});
     await ui.routeWebSocket('**/*',async socket=>{outward++;await socket.close();});
     const p=await ui.newPage();p.on('crash',()=>{pageCrashed=true;});p.on('close',()=>{pageClosed=true;});p.on('framedetached',frame=>{if(frame===view)frameDetached=true;});await p.goto(base+parentPath,{waitUntil:'commit',timeout:120000});view=p;
     const disable=async v=>{for(const id of ['#public-auto','#public-sentence-enable','#page-step'])await v.locator(id).evaluate(e=>{e.checked=false;e.dispatchEvent(new Event('change'));});};
     if(mode==='ordinary'){
-     await loadProbe(view);await disable(view);await view.locator('#file').setInputFiles({name:'public-reviewed-singleton.pdf',mimeType:'application/pdf',buffer:Buffer.from(source)});
+     await loadProbe(view,installUiProbe);await disable(view);await view.locator('#file').setInputFiles({name:'public-reviewed-singleton.pdf',mimeType:'application/pdf',buffer:Buffer.from(source)});
     }else{
      await p.waitForFunction(()=>window.ready===true,null,{timeout:120000});
-     view=p.frames().find(f=>f.url()===base+'/offline-manual-translator/sop-full.html');assert.ok(view);await loadProbe(view);
+     view=p.frames().find(f=>f.url()===base+'/offline-manual-translator/sop-full.html');assert.ok(view);await loadProbe(view,installUiProbe);
      await p.evaluate(bytes=>{const f=document.querySelector('iframe'),c=new MessageChannel(),id='0123456789abcdef0123456789abcdef';window.qaTerminal=null;window.qaPort=c.port1;c.port1.onmessage=({data})=>{if(data?.id===id&&['sop:full-accepted:v1','sop:full-error:v1'].includes(data.type))window.qaTerminal=data.type;};c.port1.start();f.contentWindow.postMessage({type:'sop:full-open:v1',id,nonce:window.readyNonce,page:1,file:new File([Uint8Array.from(atob(bytes),c=>c.charCodeAt(0))],'public-reviewed-singleton.pdf',{type:'application/pdf'})},location.origin,[c.port2]);},Buffer.from(source.buffer,source.byteOffset,source.byteLength).toString('base64'));
      await p.waitForFunction(()=>window.qaTerminal!==null,null,{timeout:120000});assert.equal(await p.evaluate(()=>window.qaTerminal),'sop:full-accepted:v1');await disable(view);await view.locator('#go').click({timeout:15000});
     }

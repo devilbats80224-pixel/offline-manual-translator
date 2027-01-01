@@ -20,9 +20,10 @@ test('singleton hosted lanes use the production SOP parent pathname',async()=>{
  assert.match(source,/q\.url===parentPath\?\(mode==='ordinary'\?html:parent\)/u);
  assert.equal((source.match(/\[parentPath,'\/offline-manual-translator\/sop-full\.html'\]\.includes\(u\.pathname\)/gu)??[]).length,2);
  assert.doesNotMatch(source,/addInitScript\(\{content:compiled\}/u);
- assert.match(source,/probePath='\/__qa-singleton-'\+H\(script\)\+'\.js'/u);
- assert.equal((source.match(/q\.resourceType\(\)==='script'&&u\.pathname===probePath&&!u\.search/gu)??[]).length,2);
- assert.match(source,/view\.addScriptTag\(\{url:base\+probePath\}\)/u);
+ assert.doesNotMatch(source,/bypassCSP|probePath|addScriptTag\(/u);
+ assert.match(source,/bindLocalReviewedProbe\(context,script,expectedView\)/u);
+ assert.match(source,/bindLocalReviewedProbe\(ui,script,expectedView\)/u);
+ assert.match(source,/await install\(view\)/u);
  assert.match(source,/typeof globalThis\.__reviewedSingletonSplitProbe==='function'/u);
  assert.equal((source.match(/\.goto\(base\+parentPath,\{waitUntil:'commit',timeout:120000\}\)/gu)??[]).length,2);
 });
