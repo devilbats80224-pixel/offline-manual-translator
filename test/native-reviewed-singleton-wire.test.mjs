@@ -379,7 +379,8 @@ test('actual composition-held diagnostic survives original attempt, fallback, Sa
  assert.deepEqual(fallbackCounts.uiCompositionFailures,[{kind:'joint',boundary:'save-fallback',...expected}]);assert.equal(fallbackCounts.held['ui-joint-save-pointer-complete-native-export-fallback-entered-timeout'],1);
  for(const detail of [{plan:'raw text',stage:'generic-materialize'},{plan:'generic-plan-ready',stage:'raw text'},{...expected,raw:'private'},null,[]])assert.equal(reviewedSingletonCompositionDiagnostic('composition-held',detail),null);
  for(const bad of [{...tile,reason:'raw text'},{...tile,sourceSHA:'private'},{...tile,ordinal:-1},{...tile,tile:24},{...tile,page:0},{...tile,raw:'private'},{...tile,get reason(){throw Error('accessor')}}])assert.equal(reviewedSingletonCompositionDiagnostic('composition-held',{...expected,tile:bad}),null);assert.equal(reviewedSingletonCompositionDiagnostic('composition-held',{...expected,stage:'generic-stamp-group-held'}),null);assert.deepEqual(reviewedSingletonCompositionDiagnostic('composition-held',{plan:expected.plan,stage:expected.stage}),{plan:expected.plan,stage:expected.stage});
- assert.equal(reviewedSingletonCompositionDiagnostic('preview-proved',expected),null);assert.equal(reviewedSingletonCompositionDiagnostic('composition-held',{get plan(){throw Error('accessor')},stage:expected.stage}),null);
+ assert.equal(reviewedSingletonCompositionDiagnostic('preview-proved',expected),null);
+ assert.equal(reviewedSingletonCompositionDiagnostic('composition-held',{get plan(){throw Error('accessor')},stage:expected.stage}),null);
 });
 
 // Execute the actual candidate-plan gate with changing currentness. The
@@ -461,7 +462,7 @@ test('preview-only short lane uses actual independent visible proof before any S
  const held=await run(false);assert.equal(held.previewVerified,false);assert.equal(held.saveVerified,false);assert.equal(held.stage,'visible-independent-held');assert.equal(release,1);
 });
 
-test('bounded genuine tile mismatch counters retain exact native composition identity without granting paint authority',async()=>{
+test('actual genuine tile mismatch counters retain exact native composition identity without granting paint authority',async()=>{
  const {reviewedGenericTilePixelDiagnostic}=await import('../src/native-generic-target-tile.mjs');
  const {createReviewedSingletonCompositionTrace,reviewedSingletonCompositionDiagnostic}=await import('../src/native-reviewed-singleton-carrier.mjs');
  const clean=new Uint8ClampedArray(16).fill(255),target=clean.slice(),actual=clean.slice(),backing=clean.slice();
@@ -474,7 +475,15 @@ test('bounded genuine tile mismatch counters retain exact native composition ide
  assert.deepEqual(trace.read('composition-held'),expected);
  assert.deepEqual(reviewedSingletonCompositionDiagnostic('composition-held',JSON.parse(JSON.stringify(expected))),expected);
  assert.equal(reviewedSingletonCompositionDiagnostic('preview-proved',expected),null);
- for(const bad of [{...pixelDiagnostic,raw:'private'},{...pixelDiagnostic,first:'target-glyph-or-state'},{...pixelDiagnostic,targetPixels:65537},{...pixelDiagnostic,alphaPixels:3},{...pixelDiagnostic,outsideExpectedInk:3},{...pixelDiagnostic,backingPixels:-1},{...pixelDiagnostic,maxChannelDelta:256},{...pixelDiagnostic,get first(){throw Error('accessor')}}])
+ // Real typed pixel planes above the former arbitrary count still report
+ // only aggregate diagnostics. No raw pixels or physical approval.
+ const width=257,height=256,largeClean=new Uint8ClampedArray(width*height*4).fill(255),largeTarget=largeClean.slice();
+ for(let i=0;i<largeTarget.length;i+=4)largeTarget[i]=0;
+ const large=reviewedGenericTilePixelDiagnostic({backing:largeClean.slice(),clean:largeClean,target:largeTarget,actual:largeClean.slice(),width,height});
+ assert.equal(large.targetPixels,width*height);assert.ok(large.targetPixels>65536);assert.equal(large.outsideExpectedInk,0);
+ const largePayload={...expected,tile:{...tile,pixelDiagnostic:large}};assert.deepEqual(reviewedSingletonCompositionDiagnostic('composition-held',largePayload),largePayload);assert.equal(reviewedSingletonCompositionDiagnostic('preview-proved',largePayload),null);
+
+ for(const bad of [{...pixelDiagnostic,raw:'private'},{...pixelDiagnostic,first:'target-glyph-or-state'},{...pixelDiagnostic,targetPixels:Number.MAX_SAFE_INTEGER+1},{...pixelDiagnostic,alphaPixels:3},{...pixelDiagnostic,outsideExpectedInk:3},{...pixelDiagnostic,backingPixels:-1},{...pixelDiagnostic,maxChannelDelta:256},{...pixelDiagnostic,get first(){throw Error('accessor')}}])
   assert.equal(reviewedSingletonCompositionDiagnostic('composition-held',{...expected,tile:{...tile,pixelDiagnostic:bad}}),null);
  assert.equal(reviewedSingletonCompositionDiagnostic('composition-held',{...expected,tile:{...tile,reason:'font-role'}}),null);
  const legacy={...tile};delete legacy.pixelDiagnostic;assert.deepEqual(reviewedSingletonCompositionDiagnostic('composition-held',{...expected,tile:legacy}),{...expected,tile:legacy});

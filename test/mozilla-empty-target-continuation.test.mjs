@@ -30,12 +30,18 @@ test('one genuine empty complete source can recover only distinct ordered comple
 
 test('shared candidate auxiliary lane forwards typed empty status instead of reissuing the same source',async()=>{
  const app=await (await import('node:fs/promises')).readFile(new URL('../src/app.mjs',import.meta.url),'utf8');
- const a=app.indexOf('  async function translateDraft('),b=app.indexOf('  bodyWorkOwners.add(j);running??=j;',a);
- assert.ok(a>=0&&b>a);
- const fn=new Function('signal','translateOnDemand','createAuxiliaryEngine','__LITE__','openPackagedEngine','SecondaryInferenceError','releaseExtra','let extra=null,extraSession,extraUnavailable=false,beforeFreshBodyProvider=null,ownerModelBatch=null;const j={},bodyWorkOwners=new Set();let running=null;'+app.slice(a,b)+'return translateDraft;');
- let calls=0,release=0;const signal=new AbortController().signal,error=Object.assign(Error('actual typed empty'),{code:'MOZILLA_EMPTY_TARGET'});
- const session={translate:async()=>{calls++;throw error;}},translate=fn(signal,()=>{throw Error('unexpected primary retry');},()=>({open:async()=>session}),false,async open=>open(),class extends Error{},()=>release++);
- await assert.rejects(()=>translate('same exact source',1,{}),e=>e===error);assert.equal(calls,1);assert.equal(release,0);
+ const a=app.indexOf('  async function translateDraft('),b=app.indexOf('  bodyWorkOwners.add(j);running??=j;',a),route=app.indexOf('async function translateOnDemand('),routeEnd=app.indexOf('async function prepareEngine()',route),kindStart=app.indexOf('const engineErrorKind='),kindEnd=app.indexOf('function recordEngineDiagnostic(',kindStart);
+ assert.ok(a>=0&&b>a&&route>=0&&routeEnd>route&&kindStart>=0&&kindEnd>kindStart);
+ const {createAdaptiveModelPool}=await import('../src/adaptive-model-pool.mjs'),signal=new AbortController().signal,error=Object.assign(Error('actual typed empty'),{code:'MOZILLA_EMPTY_TARGET'});
+ const kind=new Function('liteCapabilityMessage',app.slice(kindStart,kindEnd)+'return engineErrorKind;')(()=>''),hold=Promise.withResolvers();
+ let calls=0,opens=0,closed=0,primary=0,diagnostic=0;
+ const pool=createAdaptiveModelPool({resources:()=>({cores:8,memoryGiB:8,packedModelBytes:80*1024*1024}),openAuxiliary:async()=>{opens++;return {client:{translate:async(text,opts)=>{assert.equal(text,'same exact source');assert.equal(opts.provenance.area,'body');calls++;throw error;}},close:()=>closed++};},recoverable:e=>['transport','runtime-state','timeout'].includes(kind(e))});
+ const occupied=pool.primary(()=>hold.promise);
+ const engine={translate:async()=>{primary++;throw Error('unexpected primary retry');},close:()=>{throw Error('unexpected engine close');}};
+ const onDemand=new Function('ensureEngine','sharedBodyPool','dispatchDocumentModel','engineErrorKind','session','recordEngineDiagnostic',app.slice(route,routeEnd)+'return translateOnDemand;')(async()=>engine,pool,()=>{throw Error('unexpected primary dispatch');},kind,engine,()=>diagnostic++);
+ const translate=new Function('signal','translateOnDemand','let beforeFreshBodyProvider=null,ownerModelBatch=null;'+app.slice(a,b)+'return translateDraft;')(signal,onDemand);
+ try{await assert.rejects(()=>translate('same exact source',1,{area:'body'}),e=>e===error);assert.equal(calls,1);assert.equal(opens,1);assert.equal(primary,0);assert.equal(diagnostic,0);assert.equal(closed,0);}finally{hold.resolve();await occupied;await pool.close();}
+ assert.equal(closed,1);
 });
 
 test('repeated identical complete sentence only one distinct request; returned drafts detached and issues held',async()=>{

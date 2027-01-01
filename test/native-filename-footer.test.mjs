@@ -34,7 +34,14 @@ test('footer source and digest dependencies are in both actual native worker ver
  }
  assert.match(packager,/'native-filename-footer','bounded-source-sha','native-filename-footer-lite'/);
  assert.match(packager,/nativeFilenameFooterPack=await readFile\('src\/native-filename-footer-catalog\.json'/);
- assert.match(packager,/publicTechnicalPack,publicReconstructedBodyPack,reviewedCompleteNativePack,contextualBackfillPack,nativeFilenameFooterPack,historicalDraftCatalogueSHA,exactNaerApproved/);
+ // Evaluate the actual recipe expression rather than pinning adjacent
+ // catalogue ordering; every independent source dependency must perturb it.
+ const start=packager.indexOf("const recipe=createHash('sha256').update(JSON.stringify([");const end=packager.indexOf('const auditedLegacyRecipe=',start);assert.ok(start>=0&&end>start);
+ const semanticFiles=await Promise.all([path('src/native-filename-footer.mjs'),path('src/bounded-source-sha.mjs')]),footer=await path('src/native-filename-footer-catalog.json'),layout=await path('src/layout.mjs');
+ const inputs={createHash,readFile:async f=>path(f),lite:false,codec:[],mozilla:false,mozillaPins:null,lock:'lock',ocrAssets:[],nativeSerif:'serif',semanticFiles,canonicalFragmentDecoderSHA:'decoder',portions:[],positiveApprovedIndex:'positive',publicTechnicalPack:'technical',publicReconstructedBodyPack:'reconstructed',reviewedCompleteNativePack:'complete',contextualBackfillPack:'contextual',nativeFilenameFooterPack:footer,reviewedLegacyProductRolePack:'legacy-product',historicalDraftCatalogueSHA:'historical',exactNaerApproved:'naer',layout,officeStart:layout.indexOf('function zip(buf){'),officePreview:layout.indexOf('  const preview=createOfficeOriginalLayoutPreview('),presentationStart:layout.indexOf('function presentation(buffer)'),presentationPreview:layout.indexOf(' const preview=createOfficeOriginalLayoutPreview('),nativeStart:layout.indexOf('async function pdf(buffer,'),b:layout.indexOf('  async function regionCanvas('),entryStart:layout.indexOf('export async function openLayout(file,progress,'),entryEnd:layout.indexOf('export async function openSopVerifiedRegion(')};
+ const recipe=changed=>runInNewContext('(async()=>{'+packager.slice(start,end)+'return recipe;})()',{...inputs,...changed});
+ const base=await recipe({});assert.notEqual(await recipe({nativeFilenameFooterPack:footer+'\n'}),base);for(const i of [0,1])assert.notEqual(await recipe({semanticFiles:semanticFiles.map((v,j)=>j===i?v+'\n':v)}),base);
+ assert.notEqual(await recipe({reviewedLegacyProductRolePack:'changed'}),base);
 });
 test('fresh, restore and partial actual app branches preserve original footer without paint/hints and recheck live commit',async()=>{
  const app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8');
