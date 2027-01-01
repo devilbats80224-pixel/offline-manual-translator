@@ -216,7 +216,7 @@ async function paintCanvasForeground({box,localized,segments,placement,createCan
     ![...scope,x,y,size].every(boundedNumber)||x<scope[0]||y<=scope[1]||y>=scope[3])return null;
  if(!positivePdfSize(size)||scope[2]-scope[0]>800||scope[3]-scope[1]>120)return null;
  const width=Math.floor((scope[2]-scope[0])*opticalScale),height=Math.floor((scope[3]-scope[1])*opticalScale);
- if(width<1||height<1||width*height>2_000_000)return null;
+ if(width<1||height<1||!Number.isSafeInteger(width*height*4))return null;
  let canvas,kept=false;
  try{
   canvas=createCanvas(width,height);if(canvas.width!==width||canvas.height!==height||typeof canvas.toBlob!=='function')return null;
@@ -389,7 +389,7 @@ async function prepareScopedNativePaint({box,localized,placement,createCanvas,op
  const scope=box.slice(),{x,y,size}=placement??{};
  if(![...scope,x,y,size].every(boundedNumber)||x<scope[0]||!positivePdfSize(size))return null;
  const width=Math.floor((scope[2]-scope[0])*opticalScale),height=Math.floor((scope[3]-scope[1])*opticalScale);
- if(width<1||height<1||width*height>2_000_000)return null;
+ if(width<1||height<1||!Number.isSafeInteger(width*height*4))return null;
  const tokens=localized.match(/[A-Za-z0-9][A-Za-z0-9./%°-]*|./gu);
  let canvas;
  try{
@@ -729,7 +729,7 @@ async function paintDisplayNativeCjk({omissionPdf,omissionSha,pageNumber,display
    const anchors={0:[L,B],90:[R,B],180:[R,T],270:[L,T]},[ax,ay]=anchors[displayRotation];
    const width=Math.floor((displayRotation===90||displayRotation===270?T-B:R-L)*opticalScale);
    const height=Math.floor((displayRotation===90||displayRotation===270?R-L:T-B)*opticalScale);
-   if(width<12||height<12||width*height>300000){if(canCondenseTel)note('visible-tel-member-admission');return null;}
+   if(width<1||height<1||!Number.isSafeInteger(width*height*4)){if(canCondenseTel)note('visible-tel-member-admission');return null;}
    const start=((x-ax)*a+(y-ay)*b)*opticalScale,baseline=height-((x-ax)*c+(y-ay)*d)*opticalScale;
    let canvas;
    try{

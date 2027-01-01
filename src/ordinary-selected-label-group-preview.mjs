@@ -60,7 +60,7 @@ export async function prepareOrdinarySelectedLabelGroupPreview({doc,section,sour
   // A cohort can have a real photo beside its upper rows but a wider
   // vacant line below it. Keep actual photo geometry blocked per line,
   // rather than forcing every target line into the narrowest crop width.
-  const R=Math.max(initialRight,Math.min(before.width-1,L+Math.floor(180000/h))),w=R-L;if(w*h>180000||L>SL||T>ST||R<SR||B<SB||w<=0||h<=0)return hold('extent');
+  const R=Math.max(initialRight,before.width-1),w=R-L;if(!Number.isSafeInteger(w*h*4)||L>SL||T>ST||R<SR||B<SB||w<=0||h<=0)return hold('extent');
   const original=before.getContext('2d').getImageData(L,T,w,h),prior=host.getImageData(L,T,w,h),clean=new Uint8ClampedArray(original.data);let base=new Uint8ClampedArray(prior.data);
   const cleaned=proof.clean.getContext('2d').getImageData(0,0,SR-SL,SB-ST).data,hard=foreign.map(project);
   const blocked=(x,y)=>hard.some(q=>within(q,L+x,T+y));

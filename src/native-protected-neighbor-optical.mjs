@@ -44,7 +44,7 @@ const isHash=s=>typeof s==='string'&&/^[a-f0-9]{64}$/u.test(s);
 const immutable=v=>{if(v&&typeof v==='object'){for(const x of Object.values(v))immutable(x);Object.freeze(v);}return v;};
 function captureFrame(r){
  const w=own(r,'w'),h=own(r,'h'),pixels=own(r,'pixels'),point=own(r,'point'),transform=own(r,'viewportTransform');
- if(!Number.isSafeInteger(w)||!Number.isSafeInteger(h)||w<1||h<1||w*h>1440000||!reviewedFixedBytes(pixels,true)||pixels.length!==w*h*4||typeof point!=='function'||!Array.isArray(transform)||transform.length!==6||!transform.every(Number.isFinite))return null;
+ if(!Number.isSafeInteger(w)||!Number.isSafeInteger(h)||w<1||h<1||!Number.isSafeInteger(w*h*4)||!reviewedFixedBytes(pixels,true)||pixels.length!==w*h*4||typeof point!=='function'||!Array.isArray(transform)||transform.length!==6||!transform.every(Number.isFinite))return null;
  const copy=copyReviewedFixedBytes(pixels,true),stamp=sealData(transform);if(!stamp)return null;
  const fixed=()=>own(r,'w')===w&&own(r,'h')===h&&own(r,'pixels')===pixels&&own(r,'point')===point&&own(r,'viewportTransform')===transform&&stamp()&&reviewedFixedBytes(pixels,true)&&equalReviewedFixedBytes(viewBytes(pixels),copy);
  return {w,h,copy,buffer:backing(pixels),transform:transform.slice(),fixed};

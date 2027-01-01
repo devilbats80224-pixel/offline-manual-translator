@@ -14,7 +14,7 @@ async function read(open,source,pageNumber,createCanvas,scales,signal){
   for(const scale of scales){
    if(signal?.aborted)return null;
    const vp=page.getViewport({scale}),w=Math.ceil(vp.width),h=Math.ceil(vp.height);
-   if(!(w>0&&h>0&&w*h<=2_000_000))return null;
+   if(!(w>0&&h>0&&Number.isSafeInteger(w*h*4)))return null;
    const canvas=createCanvas(w,h);
    try{
     await page.render({canvas,viewport:vp,background:'white'}).promise;
@@ -71,7 +71,7 @@ export function quietMaterialTile(frames,createCanvas,tile,scope,width,height){
  for(const frame of frames){
   const [x,y]=frame.point(scope[0],scope[3]),[right,bottom]=frame.point(scope[0]+width,scope[3]-height);
   const left=Math.floor(x),top=Math.floor(y),w=Math.ceil(right)-left,h=Math.ceil(bottom)-top;
-  if(w<1||h<1||left<0||top<0||left+w>frame.w||top+h>frame.h||w*h>300000)return false;
+  if(w<1||h<1||left<0||top<0||left+w>frame.w||top+h>frame.h||!Number.isSafeInteger(w*h*4))return false;
   const mask=createCanvas(w,h);
   try{
    const g=mask.getContext('2d',{willReadFrequently:true});

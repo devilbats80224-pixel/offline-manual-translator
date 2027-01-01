@@ -56,7 +56,7 @@ export function fo17CompactProtectedPreview(before,after,viewport){
   if(!before||!after||before.width!==after.width||before.height!==after.height||typeof viewport?.convertToViewportPoint!=='function')return false;
   const project=q=>{const a=viewport.convertToViewportPoint(q[0],q[3]),b=viewport.convertToViewportPoint(q[2],q[1]);return [Math.floor(a[0]),Math.floor(a[1]),Math.ceil(b[0]),Math.ceil(b[1])];};
   const [L,T,R,B]=project(fo17CompactProtectedBand()),masks=fo17CompactScopes().map(project),w=R-L,h=B-T;
-  if(L<0||T<0||R>before.width||B>before.height||w<=0||h<=0||w*h>300000)return false;
+  if(L<0||T<0||R>before.width||B>before.height||w<=0||h<=0||!Number.isSafeInteger(w*h*4))return false;
   const a=before.getContext('2d',{willReadFrequently:true}).getImageData(L,T,w,h).data,b=after.getContext('2d',{willReadFrequently:true}).getImageData(L,T,w,h).data;
   for(let y=T;y<B;y++)for(let x=L;x<R;x++){if(masks.some(q=>x>=q[0]&&x<q[2]&&y>=q[1]&&y<q[3]))continue;const i=((y-T)*w+x-L)*4;for(let c=0;c<4;c++)if(a[i+c]!==b[i+c])return false;}
   return true;

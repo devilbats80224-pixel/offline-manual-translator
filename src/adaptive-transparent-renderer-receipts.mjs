@@ -14,7 +14,7 @@ export function createAdaptiveTransparentRendererReceipts(){
  const mint=({frame,baseline,white,transparent,replayed,scope,background,owner,policy,target,row,current})=>{
   try{
    const w=own(frame,'w'),h=own(frame,'h'),p=pixels(frame),base=pixels(baseline),q=scope.slice(),b=background.slice(),pp=points(frame,q);
-   if(!owner||!policy||!Number.isSafeInteger(row)||row<0||typeof current!=='function'||!Number.isSafeInteger(w)||!Number.isSafeInteger(h)||w<1||h<1||w*h>1440000||own(baseline,'w')!==w||own(baseline,'h')!==h||!p||!base||![p,base,white,transparent,replayed].every(x=>reviewedFixedBytes(x,true)&&x.length===w*h*4)||!same(pp,points(baseline,q))||b.length!==4||b[3]!==255)return false;
+   if(!owner||!policy||!Number.isSafeInteger(row)||row<0||typeof current!=='function'||!Number.isSafeInteger(w)||!Number.isSafeInteger(h)||w<1||h<1||!Number.isSafeInteger(w*h*4)||own(baseline,'w')!==w||own(baseline,'h')!==h||!p||!base||![p,base,white,transparent,replayed].every(x=>reviewedFixedBytes(x,true)&&x.length===w*h*4)||!same(pp,points(baseline,q))||b.length!==4||b[3]!==255)return false;
    const [l,t,r,d]=[Math.floor(Math.min(...pp.map(v=>v[0]))),Math.floor(Math.min(...pp.map(v=>v[1]))),Math.ceil(Math.max(...pp.map(v=>v[0]))),Math.ceil(Math.max(...pp.map(v=>v[1])))];
    if(![l,t,r,d].every(Number.isSafeInteger)||l<0||t<0||r>w||d>h||l>=r||t>=d)return false;
    const sealed=copyReviewedFixedBytes(p,true),initial=copyReviewedFixedBytes(base,true),ww=copyReviewedFixedBytes(white,true),tt=copyReviewedFixedBytes(transparent,true),rr=copyReviewedFixedBytes(replayed,true);

@@ -130,12 +130,12 @@ test('one exact tiny glyph-only PDF independently preserves optical alpha/color 
  independent.alpha[0]^=1;assert.equal(layer.current(),false);independent.alpha[0]^=1;assert.equal(layer.current(),false);
 });
 
-test('tiny direct glyph layer accepts actual painter page-bound long and tall tiles without changing area or geometry limits',async()=>{
+test('direct glyph layer accepts actual painter page-bound long, tall and large tiles without arbitrary area limits',async()=>{
  const {prepareReviewedDirectGlyphLayerPdf:prepare}=await import('../src/native-authored-color-witness.mjs');
  const tile=(width,height,x=10,y=20)=>{const alpha=new Uint8Array(width*height);alpha.fill(255,4,Math.min(alpha.length,44));return {width,height,x,y,drawWidth:width/4,drawHeight:height/4,ink:'#2c2e35',alpha};};
  const make=(w,h,x=10,y=20)=>({actualTiles:[tile(w,h,x,y)],independentTiles:[tile(w,h,x,y)],view:[0,0,612,792],current:()=>true});
- for(const [w,h] of [[2004,12],[24,404]]){const p=await prepare(make(w,h));assert.ok(p?.current());assert.equal(p.saveAuthority,false);}
- for(const [w,h,x,y,reason] of [[2450,12,0,20,'tile-axis'],[2004,12,112,20,'tile-geometry'],[2000,151,10,20,'tile-area']]){let phase;assert.equal(await prepare({...make(w,h,x,y),onRefusal:r=>phase=r}),null);assert.equal(phase,reason);}
+ for(const [w,h] of [[2004,12],[24,404],[2000,151]]){const p=await prepare(make(w,h));assert.ok(p?.current());assert.equal(p.saveAuthority,false);}
+ for(const [w,h,x,y,reason] of [[2450,12,0,20,'tile-axis'],[2004,12,112,20,'tile-geometry']]){let phase;assert.equal(await prepare({...make(w,h,x,y),onRefusal:r=>phase=r}),null);assert.equal(phase,reason);}
  const v=make(2004,12);v.independentTiles[0].alpha[4]=0;let phase;assert.equal(await prepare({...v,onRefusal:r=>phase=r}),null);assert.equal(phase,'independent-alpha');
 });
 

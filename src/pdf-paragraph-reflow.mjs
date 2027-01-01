@@ -192,7 +192,7 @@ export function prepareAdaptiveParagraphVacancy(frames,authoredBackground=[255,2
   const seen=new Set(),background=authoredBackground.slice(),records=[];
   for(const pair of frames){
    const a=ownData(pair,'before'),b=ownData(pair,'clean'),w=ownData(a,'w'),h=ownData(a,'h'),ap=ownData(a,'pixels'),bp=ownData(b,'pixels'),pa=ownData(a,'point'),pb=ownData(b,'point');
-   if(!a||!b||a===b||w!==ownData(b,'w')||h!==ownData(b,'h')||!Number.isSafeInteger(w)||!Number.isSafeInteger(h)||w<1||h<1||w*h>13_000_000||
+   if(!a||!b||a===b||w!==ownData(b,'w')||h!==ownData(b,'h')||!Number.isSafeInteger(w)||!Number.isSafeInteger(h)||w<1||h<1||!Number.isSafeInteger(w*h*4)||
       typeof pa!=='function'||typeof pb!=='function'||!reviewedFixedBytes(ap,true)||!reviewedFixedBytes(bp,true)||lengthGet.call(ap)!==w*h*4||lengthGet.call(bp)!==w*h*4)return null;
    for(const p of [ap,bp]){const backing=bufferGet.call(p);if(seen.has(backing))return null;seen.add(backing);}
    records.push({pair,a,b,w,h,ap,bp,pa,pb,as:clampedCopy(ap),bs:clampedCopy(bp)});
@@ -222,7 +222,7 @@ export function prepareAdaptiveParagraphPixelOccupancy({before,clean,beforeGeome
  try{
   if(!beforeGeometry||!cleanGeometry||typeof beforeGeometry.current!=='function'||typeof cleanGeometry.current!=='function'||!Array.isArray(background)||background.length!==4||background.some(v=>!Number.isInteger(v)||v<0||v>255)||background[3]!==255)return null;
   const a=before,b=clean,w=ownData(a,'w'),h=ownData(a,'h'),ap=ownData(a,'pixels'),bp=ownData(b,'pixels'),pa=ownData(a,'point'),pb=ownData(b,'point'),transform=beforeGeometry.transform;
-  if(!a||!b||a===b||w!==ownData(b,'w')||h!==ownData(b,'h')||!Number.isSafeInteger(w)||!Number.isSafeInteger(h)||w<1||h<1||w*h>1440000||
+  if(!a||!b||a===b||w!==ownData(b,'w')||h!==ownData(b,'h')||!Number.isSafeInteger(w)||!Number.isSafeInteger(h)||w<1||h<1||!Number.isSafeInteger(w*h*4)||
     !reviewedFixedBytes(ap,true)||!reviewedFixedBytes(bp,true)||lengthGet.call(ap)!==w*h*4||lengthGet.call(bp)!==w*h*4||bufferGet.call(ap)===bufferGet.call(bp)||typeof pa!=='function'||typeof pb!=='function'||
     !Array.isArray(transform)||transform.length!==6||transform.some(v=>!finite(v))||JSON.stringify(transform)!==JSON.stringify(cleanGeometry.transform)||beforeGeometry.current()!==true||cleanGeometry.current()!==true)return null;
   const sealedTransform=transform.slice(),as=clampedCopy(ap),bs=clampedCopy(bp),stride=w+1,bg=background.slice();let valid=true;
@@ -333,7 +333,7 @@ function exactAdaptiveTargetLineDelta(a,c,v,p,W,H,q,blocked,sourceQ,background,m
 function adaptiveSplitSourceFrames({original,clean,visible,isolated,scope,protectedScopes=[],sourceScopes=[],authoredBackground,current}){
  try{
   const W=ownData(original,'w'),H=ownData(original,'h'),frames=[original,clean,...(visible?[visible]:[]),...(isolated?[isolated]:[])],records=[],seen=new Set();
-  if(!Number.isSafeInteger(W)||!Number.isSafeInteger(H)||W<1||H<1||W*H>1440000||typeof current!=='function'||!Array.isArray(authoredBackground)||authoredBackground.length!==4||authoredBackground.some(v=>!Number.isInteger(v)||v<0||v>255)||authoredBackground[3]!==255||!authoredBackground.slice(0,3).some(Boolean)||!Array.isArray(protectedScopes)||!Array.isArray(sourceScopes)||scope&&(!rect(scope)||[...protectedScopes,...sourceScopes].some(q=>!rect(q))))return null;
+  if(!Number.isSafeInteger(W)||!Number.isSafeInteger(H)||W<1||H<1||!Number.isSafeInteger(W*H*4)||typeof current!=='function'||!Array.isArray(authoredBackground)||authoredBackground.length!==4||authoredBackground.some(v=>!Number.isInteger(v)||v<0||v>255)||authoredBackground[3]!==255||!authoredBackground.slice(0,3).some(Boolean)||!Array.isArray(protectedScopes)||!Array.isArray(sourceScopes)||scope&&(!rect(scope)||[...protectedScopes,...sourceScopes].some(q=>!rect(q))))return null;
   for(const f of frames){const p=ownData(f,'pixels'),point=ownData(f,'point');if(ownData(f,'w')!==W||ownData(f,'h')!==H||!reviewedFixedBytes(p,true)||lengthGet.call(p)!==W*H*4||seen.has(bufferGet.call(p))||typeof point!=='function')return null;seen.add(bufferGet.call(p));records.push({f,p,point,pixels:clampedCopy(p)});}
   let valid=true;const live=()=>{try{const sameFrames=()=>records.every(r=>ownData(r.f,'pixels')===r.p&&ownData(r.f,'w')===W&&ownData(r.f,'h')===H&&ownData(r.f,'point')===r.point&&equalClamped(r.p,r.pixels));return valid=valid&&sameFrames()&&current()===true&&sameFrames();}catch{return valid=false;}};
   const project=q=>{const pp=[[q[0],q[1]],[q[0],q[3]],[q[2],q[1]],[q[2],q[3]]].map(v=>{const a=records[0].point(...v);if(!Array.isArray(a)||a.length!==2||!a.every(finite)||!live()||records.slice(1).some(r=>JSON.stringify(r.point(...v))!==JSON.stringify(a)||!live()))throw Error('split-source-geometry');return a;});return [Math.floor(Math.min(...pp.map(v=>v[0]))),Math.floor(Math.min(...pp.map(v=>v[1]))),Math.ceil(Math.max(...pp.map(v=>v[0]))),Math.ceil(Math.max(...pp.map(v=>v[1])))];};
@@ -422,7 +422,7 @@ export async function proveAdaptiveParagraphFramesStreaming({plan,original,clean
   const exactRowsCurrent=()=>!recoveredSourceRows||recoveredOpticalSourceRowsCurrent(recoveredSourceRows,{original,clean,sourceScopes:plan.sourceScopes,ordinaryDraftSourceToken});
   if(exactOrdinary&&(!recoveredSourceRows||!ordinaryCurrent())||recoveredSourceRows&&(!policy&&!exactOrdinary||!exactRowsCurrent()))return refuse('admission','recovered-optical-source-current');
   const underlyingClean=!!recoveredSourceRows&&!exactOrdinary;
-  const W=own(original,'w'),H=own(original,'h');if(!Number.isSafeInteger(W)||!Number.isSafeInteger(H)||W<1||H<1||W*H>13_000_000)return refuse('geometry','frame-dimensions');
+  const W=own(original,'w'),H=own(original,'h');if(!Number.isSafeInteger(W)||!Number.isSafeInteger(H)||W<1||H<1||!Number.isSafeInteger(W*H*4))return refuse('geometry','frame-dimensions');
   const srcScopes=plan.sourceScopes.map(q=>q.slice()),dstScopes=plan.targetScopes.map(q=>q.slice()),protect=protectedScopes.map(q=>q.slice()),background=authoredBackground.slice();
   const extra=dstScopes.flatMap(q=>unowned(q,srcScopes)),allScopes=[...srcScopes,...dstScopes,...protect,...extra];
   if(allScopes.some(q=>!rect(q)))return refuse('geometry','scope-rectangles');
@@ -498,7 +498,7 @@ export async function proveAdaptiveParagraphFramesStreaming({plan,original,clean
 export function deriveAdaptiveParagraphBackdrop({before,clean,sourceScopes,recoveredSourceRows=null,ordinaryDraftSourceToken=null}={}){
  try{
   const w=ownData(before,'w'),h=ownData(before,'h'),a=ownData(before,'pixels'),b=ownData(clean,'pixels'),pa=ownData(before,'point'),pb=ownData(clean,'point');
-  if(!before||!clean||before===clean||w!==ownData(clean,'w')||h!==ownData(clean,'h')||!Number.isSafeInteger(w)||!Number.isSafeInteger(h)||w<1||h<1||w*h>13_000_000||
+  if(!before||!clean||before===clean||w!==ownData(clean,'w')||h!==ownData(clean,'h')||!Number.isSafeInteger(w)||!Number.isSafeInteger(h)||w<1||h<1||!Number.isSafeInteger(w*h*4)||
     !reviewedFixedBytes(a,true)||!reviewedFixedBytes(b,true)||lengthGet.call(a)!==w*h*4||lengthGet.call(b)!==w*h*4||bufferGet.call(a)===bufferGet.call(b)||
     typeof pa!=='function'||typeof pb!=='function'||!Array.isArray(sourceScopes)||!sourceScopes.length||sourceScopes.some(q=>!rect(q)))return null;
   const aa=clampedCopy(a),bb=clampedCopy(b);
@@ -525,7 +525,7 @@ export function deriveAdaptiveParagraphBackdrop({before,clean,sourceScopes,recov
 export function clipAdaptivePreviewFrame({original,derived,scopes,protectedScopes=[],expectedExterior=null,retainVacancy=false}={}){
  try{
   const w=ownData(original,'w'),h=ownData(original,'h'),a=ownData(original,'pixels'),b=ownData(derived,'pixels'),pa=ownData(original,'point'),pb=ownData(derived,'point');
-  if(!Number.isSafeInteger(w)||!Number.isSafeInteger(h)||w<1||h<1||w*h>1440000||w!==ownData(derived,'w')||h!==ownData(derived,'h')||!reviewedFixedBytes(a,true)||!reviewedFixedBytes(b,true)||lengthGet.call(a)!==w*h*4||lengthGet.call(b)!==w*h*4||bufferGet.call(a)===bufferGet.call(b)||typeof pa!=='function'||typeof pb!=='function'||!Array.isArray(scopes)||!scopes.length||!Array.isArray(protectedScopes)||[...scopes,...protectedScopes].some(q=>!rect(q)))return null;
+  if(!Number.isSafeInteger(w)||!Number.isSafeInteger(h)||w<1||h<1||!Number.isSafeInteger(w*h*4)||w!==ownData(derived,'w')||h!==ownData(derived,'h')||!reviewedFixedBytes(a,true)||!reviewedFixedBytes(b,true)||lengthGet.call(a)!==w*h*4||lengthGet.call(b)!==w*h*4||bufferGet.call(a)===bufferGet.call(b)||typeof pa!=='function'||typeof pb!=='function'||!Array.isArray(scopes)||!scopes.length||!Array.isArray(protectedScopes)||[...scopes,...protectedScopes].some(q=>!rect(q)))return null;
   const control=expectedExterior?ownData(expectedExterior,'pixels'):null,pc=expectedExterior?ownData(expectedExterior,'point'):null;
   if(expectedExterior&&(w!==ownData(expectedExterior,'w')||h!==ownData(expectedExterior,'h')||!reviewedFixedBytes(control,true)||lengthGet.call(control)!==w*h*4||typeof pc!=='function'))return null;
   const aa=clampedCopy(a),bb=clampedCopy(b),cc=expectedExterior?clampedCopy(control):null,project=q=>{const v=[[q[0],q[1]],[q[2],q[3]]].map(x=>{const u=pa(...x),v=pb(...x);if(!Array.isArray(u)||u.length!==2||!u.every(finite)||JSON.stringify(u)!==JSON.stringify(v)||pc&&JSON.stringify(u)!==JSON.stringify(pc(...x)))throw Error('geometry');return u;});return [Math.floor(Math.min(v[0][0],v[1][0])),Math.floor(Math.min(v[0][1],v[1][1])),Math.ceil(Math.max(v[0][0],v[1][0])),Math.ceil(Math.max(v[0][1],v[1][1]))];};
@@ -586,7 +586,7 @@ export function deriveRecoveredRecordedSourceScopes(args={}){
 export function deriveAdaptiveMeasuredSourceScopes({sourceScopes,sourcePaintSupport,protectedScopes=[],page,original,clean,current}={}){
  try{
   const w=ownData(original,'w'),h=ownData(original,'h'),a=ownData(original,'pixels'),b=ownData(clean,'pixels'),pa=ownData(original,'point'),pb=ownData(clean,'point');
-  if(!Number.isSafeInteger(w)||!Number.isSafeInteger(h)||w<1||h<1||w*h>1440000||w!==ownData(clean,'w')||h!==ownData(clean,'h')||!reviewedFixedBytes(a,true)||!reviewedFixedBytes(b,true)||lengthGet.call(a)!==w*h*4||lengthGet.call(b)!==w*h*4||bufferGet.call(a)===bufferGet.call(b)||typeof pa!=='function'||typeof pb!=='function'||typeof current!=='function'||!rect(page)||!Array.isArray(sourceScopes)||!sourceScopes.length||sourceScopes.length>24||!Array.isArray(sourcePaintSupport)||sourcePaintSupport.length!==sourceScopes.length||!Array.isArray(protectedScopes)||protectedScopes.length>6000)return null;
+  if(!Number.isSafeInteger(w)||!Number.isSafeInteger(h)||w<1||h<1||!Number.isSafeInteger(w*h*4)||w!==ownData(clean,'w')||h!==ownData(clean,'h')||!reviewedFixedBytes(a,true)||!reviewedFixedBytes(b,true)||lengthGet.call(a)!==w*h*4||lengthGet.call(b)!==w*h*4||bufferGet.call(a)===bufferGet.call(b)||typeof pa!=='function'||typeof pb!=='function'||typeof current!=='function'||!rect(page)||!Array.isArray(sourceScopes)||!sourceScopes.length||sourceScopes.length>24||!Array.isArray(sourcePaintSupport)||sourcePaintSupport.length!==sourceScopes.length||!Array.isArray(protectedScopes)||protectedScopes.length>6000)return null;
   if(sourceScopes.some((q,i)=>!rect(q)||!inside(q,page)||sourceScopes.some((v,j)=>i!==j&&overlap(q,v)))||protectedScopes.some(q=>!rect(q))||sourcePaintSupport.some(g=>!Array.isArray(g)||!g.length||g.length>24||g.some(q=>!rect(q)||!inside(q,page)||JSON.stringify(q)===JSON.stringify(page))))return null;
   const aa=clampedCopy(a),bb=clampedCopy(b),geo=JSON.stringify([sourceScopes,sourcePaintSupport,protectedScopes,page]),geometrySha=boundedSourceSHA256(geo);
   if(!geometrySha)return null;

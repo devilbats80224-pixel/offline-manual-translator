@@ -460,7 +460,7 @@ export function reviewedSingletonCarrierSource(input){
 // Identical strict alpha/source/target/protected/exterior checks and floors;
 // five-scale normal worker dimensions, not the existing dual-scale cap.
 export function proveReviewedSingletonRenderScale(input,scale,onRefusal){
- if(![1,1.8,2.7,4,5].includes(scale)||input?.original?.w>4096||input?.original?.h>4096)return null;
+ if(![1,1.8,2.7,4,5].includes(scale))return null;
  return proveOwnedNativeRenderScale(input,1,Array.isArray(input?.scopes)?input.scopes.map(()=> '#000000'):null,onRefusal,13_000_000);
 }
 

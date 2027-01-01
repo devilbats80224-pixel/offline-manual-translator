@@ -708,7 +708,7 @@ async function readPageScales(open,bytes,pageNumber,createCanvas,signal,whiteBac
   for(const scale of scales){
    if(signal?.aborted)return null;
    stage('viewport');const vp=page.getViewport({scale}),w=Math.ceil(vp.width),h=Math.ceil(vp.height);
-   if(!(w>0&&h>0&&w*h<=maxPixels)||maxPixels===13_000_000&&(w>4096||h>4096))return null;
+   if(!(w>0&&h>0&&Number.isSafeInteger(w*h*4)))return null;
    stage('canvas');const canvas=createCanvas(w,h);
    try{
     const urlContext=whiteBackedAlpha?prepareTrailingUrlRasterContext(canvas):null;
@@ -934,7 +934,7 @@ export function proveFo13PixelScale(original,clean,visible,final,scopes,rasters,
 export function protectedRasterTransitionCounts(original,clean,final,rasters){
  try{
   const frames=[original,clean,final],{w,h}=original;
-  if(!Number.isSafeInteger(w)||!Number.isSafeInteger(h)||w<1||h<1||w*h>2_000_000||
+  if(!Number.isSafeInteger(w)||!Number.isSafeInteger(h)||w<1||h<1||!Number.isSafeInteger(w*h*4)||
      frames.some(f=>f?.w!==w||f.h!==h||f.pixels?.length!==w*h*4||typeof f.point!=='function')||
      !Array.isArray(rasters)||rasters.length!==7)return null;
   const differs=(a,b,k)=>[0,1,2,3].some(j=>a.pixels[k+j]!==b.pixels[k+j]);

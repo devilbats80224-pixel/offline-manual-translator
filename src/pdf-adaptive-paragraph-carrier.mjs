@@ -66,7 +66,7 @@ export async function rasterizeAdaptiveStyledRows({rows,createCanvas,current,enc
   for(const row of rows){
    let canvas;try{
     const [l,b,r,t]=row.box,{x,y,size}=row.placement,w=Math.floor((r-l)*4),h=Math.floor((t-b)*4);
-    if(![l,b,r,t,x,y,size].every(Number.isFinite)||size<=0||!Number.isSafeInteger(w)||!Number.isSafeInteger(h)||w<12||h<12||w*h>300000||!Array.isArray(row.runs)||!row.runs.length||row.runs.map(v=>v.text).join('')!==row.localized||row.runs.some(v=>!allowed(v.ink))||!current())return null;
+    if(![l,b,r,t,x,y,size].every(Number.isFinite)||size<=0||!Number.isSafeInteger(w)||!Number.isSafeInteger(h)||w<1||h<1||!Number.isSafeInteger(w*h*4)||!Array.isArray(row.runs)||!row.runs.length||row.runs.map(v=>v.text).join('')!==row.localized||row.runs.some(v=>!allowed(v.ink))||!current())return null;
     canvas=createCanvas(w,h);if(!canvas||used.has(canvas))return null;used.add(canvas);const g=canvas.getContext('2d',{willReadFrequently:true}),at=(x-l)*4,baseline=h-(y-b)*4;
     g.textAlign='left';g.textBaseline='alphabetic';
     const combined=new Map(),segments=[],underlines=[];let conflicting=false,pen=0;
@@ -250,7 +250,7 @@ export function composeAdaptiveWhiteGlyphLayer(clean,layer){
  try{
   const w=ownData(clean,'w'),h=ownData(clean,'h'),a=ownData(clean,'pixels'),b=ownData(layer,'pixels'),point=ownData(clean,'point');
   const transform=ownData(clean,'viewportTransform');if(!Array.isArray(transform)||transform.length!==6||!transform.every(Number.isFinite))return null;
-  if(!Number.isSafeInteger(w)||!Number.isSafeInteger(h)||w<1||h<1||w*h>1440000||ownData(layer,'w')!==w||ownData(layer,'h')!==h||!reviewedFixedBytes(a,true)||!reviewedFixedBytes(b,true)||a.length!==w*h*4||b.length!==a.length||a.buffer===b.buffer||typeof point!=='function'||!same(ownData(clean,'viewportTransform'),ownData(layer,'viewportTransform')))return null;
+  if(!Number.isSafeInteger(w)||!Number.isSafeInteger(h)||w<1||h<1||!Number.isSafeInteger(w*h*4)||ownData(layer,'w')!==w||ownData(layer,'h')!==h||!reviewedFixedBytes(a,true)||!reviewedFixedBytes(b,true)||a.length!==w*h*4||b.length!==a.length||a.buffer===b.buffer||typeof point!=='function'||!same(ownData(clean,'viewportTransform'),ownData(layer,'viewportTransform')))return null;
   const original=copyReviewedFixedBytes(a,true),target=copyReviewedFixedBytes(b,true),out=new Uint8ClampedArray(original);let changed=0;
   for(let k=0;k<target.length;k+=4){
    if(target[k+3]!==255||target[k]!==target[k+1]||target[k]!==target[k+2])return null;
@@ -633,7 +633,7 @@ export async function verifyAdaptiveParagraphHostPreview({candidate,source,befor
 // remains the last whole-frame proof, not a collection of partial claims.
 export function captureAdaptiveOwnerPixelScope({original,expected,width,height,scopes,transform,readBefore,readAfter,current}={}){
  try{
-  if(!reviewedFixedBytes(original)||!reviewedFixedBytes(expected)||!Number.isSafeInteger(width)||!Number.isSafeInteger(height)||width<1||height<1||width*height>1440000||lengthGet.call(original)!==width*height*4||lengthGet.call(expected)!==lengthGet.call(original)||!Array.isArray(scopes)||!scopes.length||scopes.length>40||!Array.isArray(transform)||transform.length!==6||!transform.every(Number.isFinite)||transform[0]<=0||transform[1]!==0||transform[2]!==0||transform[3]>=0||typeof readBefore!=='function'||typeof readAfter!=='function'||typeof current!=='function')return null;
+  if(!reviewedFixedBytes(original)||!reviewedFixedBytes(expected)||!Number.isSafeInteger(width)||!Number.isSafeInteger(height)||width<1||height<1||!Number.isSafeInteger(width*height*4)||lengthGet.call(original)!==width*height*4||lengthGet.call(expected)!==lengthGet.call(original)||!Array.isArray(scopes)||!scopes.length||scopes.length>40||!Array.isArray(transform)||transform.length!==6||!transform.every(Number.isFinite)||transform[0]<=0||transform[1]!==0||transform[2]!==0||transform[3]>=0||typeof readBefore!=='function'||typeof readAfter!=='function'||typeof current!=='function')return null;
   const [a,,,d,e,f]=transform,rects=scopes.map(q=>{if(!Array.isArray(q)||q.length!==4||!q.every(Number.isFinite)||q[0]>=q[2]||q[1]>=q[3])throw Error('scope');return [Math.max(0,Math.floor(a*q[0]+e)),Math.max(0,Math.floor(d*q[3]+f)),Math.min(width,Math.ceil(a*q[2]+e)),Math.min(height,Math.ceil(d*q[1]+f))];});
   if(rects.some(q=>q[0]>=q[2]||q[1]>=q[3]))return null;
   const inside=(x,y)=>rects.some(q=>x>=q[0]&&x<q[2]&&y>=q[1]&&y<q[3]);
@@ -683,7 +683,7 @@ export async function mergeAdaptiveParagraphHostPreview({candidate,source,before
   if(!r||r.stage!=='preview'||r.source!==source||!r.valid||!['normal','sop','mobile'].includes(surface)||before===after||before?.width!==after?.width||before?.height!==after?.height||
    !Array.isArray(protectedBoxes)||protectedBoxes.length>2048||typeof open!=='function'||typeof createCanvas!=='function'||typeof current!=='function'||typeof postCommit!=='function'||signal?.aborted)return held('adaptive-host-input-held');
   const width=before.width,height=before.height,own=(a,i)=>Object.getOwnPropertyDescriptor(a,String(i))?.value,refs=Array.from({length:protectedBoxes.length},(_,i)=>own(protectedBoxes,i)),boxes=refs.map(q=>{if(!Array.isArray(q)||q.length!==4)throw Error('protected');const b=Array.from({length:4},(_,i)=>own(q,i));if(!b.every(Number.isFinite)||b[0]>=b[2]||b[1]>=b[3])throw Error('protected');return b;});
-  if(!Number.isSafeInteger(width)||!Number.isSafeInteger(height)||width<1||height<1||width*height>1440000)return held('adaptive-host-input-held');
+  if(!Number.isSafeInteger(width)||!Number.isSafeInteger(height)||width<1||height<1||!Number.isSafeInteger(width*height*4))return held('adaptive-host-input-held');
   const read=c=>copyReviewedFixedBytes(c.getContext('2d',{willReadFrequently:true}).getImageData(0,0,width,height).data,true),original=read(before),base=read(after);
   const beforeRef=before,afterRef=after,transform=viewport?.transform?.slice();let valid=true,expectedAfter=base;
   const structural=()=>before===beforeRef&&after===afterRef&&before.width===width&&before.height===height&&after.width===width&&after.height===height&&viewport.scale===scale&&same(viewport.transform,transform)&&protectedBoxes.length===refs.length&&refs.every((q,i)=>own(protectedBoxes,i)===q&&boxes[i].every((v,j)=>own(q,j)===v));

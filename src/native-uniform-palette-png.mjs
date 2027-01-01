@@ -13,7 +13,7 @@ function chunk(type,data){
 }
 export function encodeNativeUniformPalettePng({pixels,width,height,ink,current}={}){
  try{
-  if(!reviewedFixedBytes(pixels)||!Number.isSafeInteger(width)||!Number.isSafeInteger(height)||width<1||height<1||width*height>300000||pixels.length!==width*height*4||typeof current!=='function'||!/^#[0-9a-f]{6}$/u.test(ink)||current()!==true)return null;
+  if(!reviewedFixedBytes(pixels)||!Number.isSafeInteger(width)||!Number.isSafeInteger(height)||width<1||height<1||!Number.isSafeInteger(width*height*4)||pixels.length!==width*height*4||typeof current!=='function'||!/^#[0-9a-f]{6}$/u.test(ink)||current()!==true)return null;
   const sealed=copyReviewedFixedBytes(pixels),rgb=ink.slice(1).match(/../gu).map(x=>parseInt(x,16)),scan=new Uint8Array(height*(1+width*4));
   let nonzero=0;for(let y=0;y<height;y++)for(let x=0;x<width;x++){
    const i=(y*width+x)*4,o=y*(1+width*4)+1+x*4,a=sealed[i+3];

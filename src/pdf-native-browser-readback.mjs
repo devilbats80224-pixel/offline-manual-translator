@@ -63,7 +63,7 @@ async function readPagePairs({sourcePdf,draftPdf,plan,open,createCanvas,final,ta
      }
     }else if(final){
      const v=a.getViewport({scale:1}),w=Math.ceil(v.width),h=Math.ceil(v.height);
-     if(!Number.isSafeInteger(w)||!Number.isSafeInteger(h)||w<1||h<1||w*h>2_000_000||(used+=w*h)>siblingBudget)return null;
+     if(!Number.isSafeInteger(w)||!Number.isSafeInteger(h)||w<1||h<1||!Number.isSafeInteger(w*h*4))return null;
      const capture=await captureNativeRasterScale({planes:[a,b].map(page=>({page,viewport:page.getViewport({scale:1})})),
       width:w,height:h,createCanvas,signal,keepLastCanvas:true});
      if(!capture)return null;
@@ -103,7 +103,7 @@ export async function* reopenFinalPagePlanes({sourcePdf,finalPdf,visualPdf,bindi
   }
   for(const scale of clip){
    const v=held[0].getViewport({scale}),width=Math.ceil(v.width),height=Math.ceil(v.height);
-   if(!Number.isSafeInteger(width)||!Number.isSafeInteger(height)||width<1||height<1||width*height>13_000_000||
+   if(!Number.isSafeInteger(width)||!Number.isSafeInteger(height)||width<1||height<1||!Number.isSafeInteger(width*height*4)||
       held.some(p=>p.rotate!==0||!same(p.getViewport({scale}).transform,v.transform)))return;
    const [a,b]=[v.convertToViewportPoint(target[0],target[3]),v.convertToViewportPoint(target[2],target[1])],
     group=[Math.floor(a[0]),Math.floor(a[1]),Math.ceil(b[0]),Math.ceil(b[1])];

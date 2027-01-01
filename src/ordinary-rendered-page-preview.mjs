@@ -393,7 +393,7 @@ export async function renderOrdinaryDisjointOwnerPage({doc,section,rows,terms,so
 // This pure pixel check confers no source or host authority.
 export function reconcileOrdinaryWhiteLabelSourceInk({localOriginal,localClean,mounted,w,h,allowMismatch=false,sourceAllowed,extraAllowed}={}){
  try{
-  if(!Number.isSafeInteger(w)||!Number.isSafeInteger(h)||w<1||h<1||w>190||h>40||![localOriginal,localClean,mounted].every(a=>reviewedFixedBytes(a,true)&&a.length===w*h*4)||typeof sourceAllowed!=='function'||typeof extraAllowed!=='function')return null;
+  if(!Number.isSafeInteger(w)||!Number.isSafeInteger(h)||w<1||h<1||![localOriginal,localClean,mounted].every(a=>reviewedFixedBytes(a,true)&&a.length===w*h*4)||typeof sourceAllowed!=='function'||typeof extraAllowed!=='function')return null;
   const red=(p,i)=>p[i]===255&&p[i+1]===p[i+2]&&p[i+1]<255&&p[i+3]===255,lo=wordData(localOriginal),lc=wordData(localClean),mo=wordData(mounted),mask=new Uint8Array(w*h),out=new Uint8ClampedArray(copyReviewedFixedBytes(mounted,true));let localCount=0,hostCount=0,extraCount=0,mismatchCount=0,bounds=[w,h,0,0];
   for(let k=0;k<lo.length;k++)if(lo[k]!==lc[k]){
    const x=k%w,y=Math.floor(k/w),i=k*4;if(!red(localOriginal,i)||!opaqueWhite(localClean,i)||!sourceAllowed(x,y))return null;mask[k]=1;localCount++;
@@ -428,7 +428,7 @@ export function reconcileOrdinaryWhiteLabelSourceInk({localOriginal,localClean,m
 // does not authorize a rectangle fill or advance native Save authority.
 export function reconcileOrdinaryLocalOwnerInk({localOriginal,localClean,mounted,w,h,palette,allowMismatch=false,sourceAllowed,extraAllowed}={}){
  try{
-  if(!Number.isSafeInteger(w)||!Number.isSafeInteger(h)||w<1||h<1||w>1000||h>55||![localOriginal,localClean,mounted].every(a=>reviewedFixedBytes(a,true)&&a.length===w*h*4)||!Array.isArray(palette)||!palette.length||palette.length>8||palette.some(s=>!/^#[0-9a-f]{6}$/u.test(s))||typeof sourceAllowed!=='function'||typeof extraAllowed!=='function')return null;
+  if(!Number.isSafeInteger(w)||!Number.isSafeInteger(h)||w<1||h<1||![localOriginal,localClean,mounted].every(a=>reviewedFixedBytes(a,true)&&a.length===w*h*4)||!Array.isArray(palette)||!palette.length||palette.length>8||palette.some(s=>!/^#[0-9a-f]{6}$/u.test(s))||typeof sourceAllowed!=='function'||typeof extraAllowed!=='function')return null;
   const inks=palette.map(s=>[1,3,5].map(i=>parseInt(s.slice(i,i+2),16))),lo=wordData(localOriginal),lc=wordData(localClean),mo=wordData(mounted),mask=new Uint8Array(w*h),out=new Uint8ClampedArray(copyReviewedFixedBytes(mounted,true));let localCount=0,hostCount=0,mismatchCount=0,bounds=[w,h,0,0];
   // Exact measured source foreground over its unchanged backing (at most
   // one integer rounding level per channel, no free color tolerance).
@@ -605,7 +605,7 @@ export async function renderOrdinaryOwnedWhiteLabelPreview({doc,section,rows,ter
   const foreign=[...native.filter(r=>r.kind!=='vector').map(r=>r.scope),...raster,...linkProof.scopes,...fixedBoxes.map(toPdf)];
   const vacancy=ordinaryLocalVacantArea({area:cropScope,sourceScopes:[toPdf(owned)],viewport:vp,before,host:after.getContext('2d'),foreign,nominalSize:b.h});
   let targetRect=rect;if(vacancy&&linkProof.disjoint([vacancy]))targetRect=union([rect,project(vacancy,vp)]);const [TL,TT,TR,TB]=targetRect,TW=TR-TL,TH=TB-TT;
-  if(!inside(targetRect,[0,0,W,H])||TW*TH>180000||TH>360)return hold('target-crop');
+  if(!inside(targetRect,[0,0,W,H])||!Number.isSafeInteger(TW*TH*4))return hold('target-crop');
   const readTarget=canvas=>canvas.getContext('2d',{willReadFrequently:true}).getImageData(TL,TT,TW,TH).data,wideOriginal=readTarget(before),wideClean=wideOriginal.slice(),wideHost=readTarget(after),originalWords=wordData(original),cleanWords=wordData(actualClean),wideOriginalWords=wordData(wideOriginal),wideCleanWords=wordData(wideClean),wideHostWords=wordData(wideHost);
   // Copy only independently selected source delta, keeping every original
   // unselected pixel in the expanded area intact.

@@ -205,7 +205,7 @@ export function prepareRotatedOrdinarySourcePlan({doc,section,body,page,raw,list
 // only unique, opaque grayscale source ink removed to exact white qualifies.
 // A foreign pixel with no unique owner remains an unproved global failure.
 export function classifyRotatedOrdinarySourceDelta({width:W,height:H,selected,hard,old,cleaned}={}){
- if(!Number.isSafeInteger(W)||!Number.isSafeInteger(H)||W<1||H<1||W*H>2000000||old?.length!==W*H*4||cleaned?.length!==old.length||!selected?.length||!Array.isArray(hard))return null;
+ if(!Number.isSafeInteger(W)||!Number.isSafeInteger(H)||W<1||H<1||!Number.isSafeInteger(W*H*4)||old?.length!==W*H*4||cleaned?.length!==old.length||!selected?.length||!Array.isArray(hard))return null;
  const count=W*H,core=new Int16Array(count),fringe=new Int16Array(count),blocked=new Uint8Array(count),changed=selected.map(()=>[]),fringePixels=selected.map(()=>[]),invalid=new Set(),acceptedFringe=new Int16Array(count),outer=[];
  const fill=(mask,q,id,pad=0)=>{for(let y=Math.max(0,q[1]-pad);y<Math.min(H,q[3]+pad);y++)for(let x=Math.max(0,q[0]-pad);x<Math.min(W,q[2]+pad);x++){const j=y*W+x,v=mask[j];mask[j]=v===0||v===id?id:-1;}};
  for(const [i,r]of selected.entries())for(const q of r.supports){fill(core,q,i+1);fill(fringe,q,i+1,1);}

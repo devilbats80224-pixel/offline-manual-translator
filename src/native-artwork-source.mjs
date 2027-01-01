@@ -144,9 +144,9 @@ function displayFrame({source,target,box,items,list,ops,viewport,rotation}={},co
 // are acceptable. A white mask, bbox overlap alone or a zero-delta is not proof.
 export function nativeArtworkOmissionProof(before,clean,width,height,rect){
  if(!(before instanceof Uint8ClampedArray)||!(clean instanceof Uint8ClampedArray)||!Array.isArray(rect)||rect.length!==4||
-   ![width,height,...rect].every(Number.isSafeInteger)||width<1||height<1||!Number.isSafeInteger(width*height)||width*height>13000000||before.length!==width*height*4||clean.length!==before.length)return false;
+   ![width,height,...rect].every(Number.isSafeInteger)||width<1||height<1||!Number.isSafeInteger(width*height)||!Number.isSafeInteger(width*height*4)||before.length!==width*height*4||clean.length!==before.length)return false;
  const [l,t,r,b]=rect,w=r-l,h=b-t,area=w*h;
- if(l<0||t<0||r>width||b>height||w<12||h<12||area>18000)return false;
+ if(l<0||t<0||r>width||b>height||w<1||h<1||!Number.isSafeInteger(area*4))return false;
  let changed=0;
  for(let i=0;i<before.length;i+=4){
   const x=i/4%width,y=Math.floor(i/(4*width));

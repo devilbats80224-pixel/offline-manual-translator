@@ -223,7 +223,7 @@ function reviewedGenericTilePixelDiagnosticValue(value){
   const names=['backingPixels','targetPixels','alphaPixels','outsideExpectedInk','maxChannelDelta','first'],drawState=!!value&&Object.hasOwn(value,'drawState');
   if(!value||Object.getPrototypeOf(value)!==Object.prototype||Reflect.ownKeys(value).length!==names.length+(drawState?1:0))return null;
   const d=Object.fromEntries(names.map(k=>[k,Object.getOwnPropertyDescriptor(value,k)?.value]));
-  const count=n=>Number.isSafeInteger(n)&&n>=0&&n<=65536;
+  const count=n=>Number.isSafeInteger(n)&&n>=0;
   if(!(d.backingPixels===null||count(d.backingPixels))||!count(d.targetPixels)||d.targetPixels===0||!count(d.alphaPixels)||d.alphaPixels>d.targetPixels||!count(d.outsideExpectedInk)||d.outsideExpectedInk>d.targetPixels||!Number.isSafeInteger(d.maxChannelDelta)||d.maxChannelDelta<1||d.maxChannelDelta>255)return null;
   const first=d.backingPixels===null?'backing-unobserved':d.backingPixels?'backing':'target-glyph-or-state';
   if(d.first!==first)return null;
@@ -325,7 +325,7 @@ export async function verifyReviewedSingletonComposedSave({host,output,stampedSc
 export function reviewedSingletonComposedPixels(x,y,protectedScopes,stamps,onRefusal){
  const hold=s=>{try{onRefusal?.(s);}catch{}return false;};
  try{
-  if(!independentNativeParagraphFrames([x,y])||!Number.isSafeInteger(x.w)||!Number.isSafeInteger(x.h)||x.w<1||x.h<1||x.w*x.h>13_000_000||x.w!==y.w||x.h!==y.h||x.pixels.length!==x.w*x.h*4||x.pixels.length!==y.pixels.length)return hold('pixel-shape');
+  if(!independentNativeParagraphFrames([x,y])||!Number.isSafeInteger(x.w)||!Number.isSafeInteger(x.h)||x.w<1||x.h<1||!Number.isSafeInteger(x.w*x.h*4)||x.w!==y.w||x.h!==y.h||x.pixels.length!==x.w*x.h*4||x.pixels.length!==y.pixels.length)return hold('pixel-shape');
   const valid=q=>Array.isArray(q)&&q.length===4&&q.every(Number.isFinite)&&q[0]<q[2]&&q[1]<q[3];
   if(!Array.isArray(protectedScopes)||!protectedScopes.length||!protectedScopes.every(valid)||!Array.isArray(stamps)||stamps.length>512||!stamps.every(valid))return hold('pixel-geometry');
   const project=(q,halo=0)=>{const [l,t]=x.point(q[0],q[3]),[r,d]=x.point(q[2],q[1]);return [Math.floor(l)-halo,Math.floor(t)-halo,Math.ceil(r)+halo,Math.ceil(d)+halo];};

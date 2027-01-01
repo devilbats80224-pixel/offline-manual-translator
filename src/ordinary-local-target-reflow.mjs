@@ -41,11 +41,11 @@ export function ordinaryLocalVacantArea({area,sourceScopes,viewport,before,host,
   if(!(0<=L&&0<=T&&R<=W&&B<=H&&L<R&&T<B)||!original)return area;
   const protectedPixels=foreign.filter(rect).map(q=>physical(q,viewport)),protectedAt=(x,y)=>protectedPixels.some(q=>x>=q[0]&&x<q[2]&&y>=q[1]&&y<q[3]);
   // Stop at the actual next painted/protected edge, not a fraction of the
-  // source English width. A bounded pixel allocation governs resource use.
+  // source English width. Existing actual canvas bounds govern the search.
   // For staggered color fields a crop may include several distinct rows;
   // a strip only needs measured matching pixels to extend the *crop*.
   // The actual target mask below still checks every pixel and hard owner.
-  const rEdge=Math.min(W-1,L+Math.floor(180000/(B-T)));
+  const rEdge=W-1;
   let backdrop=16777215;
   if(allowAuthoredColorVacancy&&sr>sl&&sb>st&&sl>=L&&st>=T&&sr<=R&&sb<=B){
    const sw=sr-sl,sh=sb-st,a=original.getImageData(sl,st,sw,sh).data,b=host.getImageData(sl,st,sw,sh).data;
@@ -60,7 +60,7 @@ export function ordinaryLocalVacantArea({area,sourceScopes,viewport,before,host,
     if(!open)break;right=Math.max(right,l+x+1);
    }
   }
-  const bEdge=Math.min(H-1,T+360,T+Math.floor(180000/(right-L)));
+  const bEdge=H-1;
   if(sb<bEdge){
    const t=Math.max(T,sb),w=right-L,h=bEdge-t,a=original.getImageData(L,t,w,h).data,b=host.getImageData(L,t,w,h).data;
    for(let y=0;y<h;y++){
@@ -68,7 +68,7 @@ export function ordinaryLocalVacantArea({area,sourceScopes,viewport,before,host,
     if(!open)break;bottom=Math.max(bottom,t+y+1);
    }
   }
-  if((right-L)*(bottom-T)>180000||bottom-T>360)return area;
+  if(!Number.isSafeInteger((right-L)*(bottom-T)*4))return area;
   const extended=toPDF([L,T,right,bottom],viewport);return rect(extended)?extended:area;
  }catch{return area;}
 }
@@ -78,10 +78,10 @@ export function ordinaryLocalVacantArea({area,sourceScopes,viewport,before,host,
 // before any actual target paint happens.
 export function reflowOrdinaryLocalTarget({target,supports,width:w,height:h,sourceOriginal,clean,clearedHost,baseStyle,styles=[],nominalSize,blocked=()=>false,current,createCanvas,fontFamily,selectedAuthoredBacking=false,allowAuthoredColorVacancy=false,startY=null,minimumSize=null,includeTargetProof=false}={}){
  try{
-  if(!Number.isSafeInteger(w)||!Number.isSafeInteger(h)||w<8||h<8||w*h>180000||
+  if(!Number.isSafeInteger(w)||!Number.isSafeInteger(h)||w<1||h<1||!Number.isSafeInteger(w*h*4)||
     ![sourceOriginal,clean,clearedHost].every(p=>p instanceof Uint8ClampedArray&&p.length===w*h*4)||
     !Array.isArray(supports)||!supports.length||supports.some(q=>!rect(q)||q[0]<0||q[1]<0||q[2]>w||q[3]>h)||
-    typeof current!=='function'||!current()||typeof createCanvas!=='function'||typeof fontFamily!=='string'||!finite(nominalSize)||nominalSize<5)return null;
+    typeof current!=='function'||!current()||typeof createCanvas!=='function'||typeof fontFamily!=='string'||!finite(nominalSize)||nominalSize<=0)return null;
   const page=[0,0,w,h],up=q=>[q[0],h-q[3],q[2],h-q[1]],down=q=>[Math.floor(q[0]),Math.floor(h-q[3]),Math.ceil(q[2]),Math.ceil(h-q[1])];
   // One occupancy pass for all plan probes; no rescanning source or host
   // for each candidate line. Buffers are the caller's sealed local copies.

@@ -128,7 +128,7 @@ export async function prepareNativeAuthoredColorWitness({clean,cleanSha,actualVi
   if(!bytes(clean)||!bytes(actualVisible)||clean===actualVisible||backing(clean)===backing(actualVisible)||length(clean)<14||length(clean)>32*1024*1024||length(actualVisible)<14||length(actualVisible)>32*1024*1024||!sha(cleanSha)||!sha(actualVisibleSha)||cleanSha===actualVisibleSha||!integer(pageNumber,1,24)||!Array.isArray(tiles)||!integer(tiles.length,1,24)||!dense(tiles,tiles.length)||typeof current!=='function'||signal?.aborted)return null;
   const cs=copy(clean),vs=copy(actualVisible),snapshot=[];let pixels=0;
   for(const t of tiles){
-   if(!own(t,keys)||!integer(t.width,1,2000)||!integer(t.height,1,400)||t.width*t.height>300000||(pixels+=t.width*t.height)>1200000||![t.x,t.y,t.drawWidth,t.drawHeight].every(finite)||t.drawWidth!==t.width/4||t.drawHeight!==t.height/4||typeof t.ink!=='string'||!/^#[0-9a-f]{6}$/u.test(t.ink)||!bytes(t.alpha)||length(t.alpha)!==t.width*t.height||!any(t.alpha,v=>v>0))return null;
+   if(!own(t,keys)||!integer(t.width,1,0xffffffff)||!integer(t.height,1,0xffffffff)||!Number.isSafeInteger(t.width*t.height*4)||!Number.isSafeInteger((pixels+=t.width*t.height)*4)||![t.x,t.y,t.drawWidth,t.drawHeight].every(finite)||t.drawWidth!==t.width/4||t.drawHeight!==t.height/4||typeof t.ink!=='string'||!/^#[0-9a-f]{6}$/u.test(t.ink)||!bytes(t.alpha)||length(t.alpha)!==t.width*t.height||!any(t.alpha,v=>v>0))return null;
    snapshot.push({...t,alpha:copy(t.alpha),ref:t,alphaRef:t.alpha});
   }
   let valid=true;const live=()=>{if(!valid)return false;try{return valid=!signal?.aborted&&current()===true&&exact(clean,cs)&&exact(actualVisible,vs)&&dense(tiles,snapshot.length)&&snapshot.every((t,i)=>tiles[i]===t.ref&&own(t.ref,keys)&&t.ref.alpha===t.alphaRef&&same(values(t.ref),values(t))&&exact(t.alphaRef,t.alpha));}catch{return valid=false;}};
@@ -192,7 +192,7 @@ export async function prepareReviewedDirectGlyphLayerPdf({actualTiles,independen
   const capture=t=>{
    if(!own(t,keys))reject('shape');
    if(!integer(t.width,1,maxWidth)||!integer(t.height,1,maxHeight))reject('axis');
-   const size=t.width*t.height;if(size>300000)reject('area');if((total+=size)>2400000)reject('aggregate');
+   const size=t.width*t.height;if(!Number.isSafeInteger(size*4))reject('area');if(!Number.isSafeInteger((total+=size)*4))reject('aggregate');
    if(![t.x,t.y,t.drawWidth,t.drawHeight].every(finite)||t.drawWidth!==t.width/4||t.drawHeight!==t.height/4||t.x<v[0]||t.y<v[1]||t.x+t.drawWidth>v[2]||t.y+t.drawHeight>v[3])reject('geometry');
    if(typeof t.ink!=='string'||!/^#[a-f0-9]{6}$/u.test(t.ink))reject('ink');
    if(!bytes(t.alpha)||length(t.alpha)!==size||!any(t.alpha,n=>n>0)||seen.has(backing(t.alpha)))reject('alpha');

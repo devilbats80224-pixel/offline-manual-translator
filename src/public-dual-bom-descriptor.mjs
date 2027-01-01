@@ -131,7 +131,7 @@ export function dualBomProtectedPreview(before,after,viewport){
   };
   const [L,T,R,B]=project(dualBomProtectedBand()),masks=dualBomCellScopes().map(project);
   const w=R-L,h=B-T;
-  if(L<0||T<0||R>before.width||B>before.height||w<=0||h<=0||w*h>300000)return false;
+  if(L<0||T<0||R>before.width||B>before.height||w<=0||h<=0||!Number.isSafeInteger(w*h*4))return false;
   const a=before.getContext('2d',{willReadFrequently:true}).getImageData(L,T,w,h).data;
   const b=after.getContext('2d',{willReadFrequently:true}).getImageData(L,T,w,h).data;
   for(let y=T;y<B;y++)for(let x=L;x<R;x++){

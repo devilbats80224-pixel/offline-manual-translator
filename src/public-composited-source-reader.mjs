@@ -67,7 +67,7 @@ async function groupProof(pg,g,positions,wait,createCanvas){
   const [width,height]=o.dimensions,expected={operatorIndex:o.operatorIndex,anchor:o.anchor,width,height};
   const hits=positions.filter(x=>sameUprightRasterPlacement(x,expected));if(hits.length!==1)return [];
   const x=hits[0],image=await wait.read(x.name.startsWith('g_')?pg.commonObjs:pg.objs,x.name),n=width*height;
-  if(!image||image.bitmap||image.width!==width||image.height!==height||!Number.isSafeInteger(n)||n<=0||n>2_000_000)return [];
+  if(!image||image.bitmap||image.width!==width||image.height!==height||!Number.isSafeInteger(n)||n<=0||!Number.isSafeInteger(n*4))return [];
   let rgba;if(image.data?.length===n*4)rgba=new Uint8Array(image.data);else if(image.data?.length===n*3){rgba=new Uint8Array(n*4);for(let i=0;i<n;i++){rgba.set(image.data.subarray(i*3,i*3+3),i*4);rgba[i*4+3]=255;}}else return [];
   if(await hash(rgba)!==o.rgbaSHA||opaque(rgba)!==o.opaque)return [];
   for(const r of o.regions){const data=cut(rgba,width,height,r.rawPixelBox);if(!data||await hash(data)!==r.rawRegionRGBAsha||opaque(data)!==r.subRegionOpaque)return [];

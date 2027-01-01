@@ -121,7 +121,7 @@ export function proveOwnedTightGraphicMask({pixels,width,height,frame,source,wor
  const held=r=>{note(r);return null;};
  const rect=q=>Array.isArray(q)&&q.length===4&&q.every(Number.isSafeInteger)&&q[0]>=0&&q[1]>=0&&q[2]>q[0]&&q[3]>q[1]&&q[2]<=width&&q[3]<=height;
  const contains=(a,b)=>b.every((v,i)=>i<2?v>=a[i]:v<=a[i]),inside=(q,x,y)=>x>=q[0]&&x<q[2]&&y>=q[1]&&y<q[3];
- if(!Number.isSafeInteger(width)||!Number.isSafeInteger(height)||width<1||height<1||width*height>350000||!(pixels instanceof Uint8ClampedArray)||pixels.length!==width*height*4||!rect(frame)||!rect(source)||!contains(frame,source)||!Array.isArray(words)||words.length>85||words.some(q=>!rect(q)||!contains(source,q)))return held('dimensions');
+ if(!Number.isSafeInteger(width)||!Number.isSafeInteger(height)||width<1||height<1||!Number.isSafeInteger(width*height*4)||!(pixels instanceof Uint8ClampedArray)||pixels.length!==width*height*4||!rect(frame)||!rect(source)||!contains(frame,source)||!Array.isArray(words)||words.length>85||words.some(q=>!rect(q)||!contains(source,q)))return held('dimensions');
  const [l,t,r,b]=frame,w=r-l,h=b-t,rgba=(x,y)=>((y*width+x)*4),sameRGB=(i,c)=>pixels[i]===c[0]&&pixels[i+1]===c[1]&&pixels[i+2]===c[2];
  let background=null;
  // Actual free pixels outside the recognized line, or exact word gaps when
@@ -188,7 +188,7 @@ export function proveOwnedTightGraphicMask({pixels,width,height,frame,source,wor
 export function proveOwnedVariedGraphicMask(args={}){return variedGraphicMask(args);}
 function variedGraphicMask({pixels,width,height,frame,source,words=[],paperWordFit=false,note=()=>{}}={},cross=null){
  const held=r=>{note(r);return null;},rect=q=>Array.isArray(q)&&q.length===4&&q.every(Number.isSafeInteger)&&q[0]>=0&&q[1]>=0&&q[2]>q[0]&&q[3]>q[1]&&q[2]<=width&&q[3]<=height,contains=(a,b)=>b.every((v,i)=>i<2?v>=a[i]:v<=a[i]),inside=(q,x,y)=>x>=q[0]&&x<q[2]&&y>=q[1]&&y<q[3];
- if(!Number.isSafeInteger(width)||!Number.isSafeInteger(height)||width<1||height<1||width*height>350000||!(pixels instanceof Uint8ClampedArray)||pixels.length!==width*height*4||!rect(frame)||!rect(source)||!contains(frame,source)||!Array.isArray(words)||words.length>85||words.some(q=>!rect(q)||!contains(source,q)))return held('dimensions');
+ if(!Number.isSafeInteger(width)||!Number.isSafeInteger(height)||width<1||height<1||!Number.isSafeInteger(width*height*4)||!(pixels instanceof Uint8ClampedArray)||pixels.length!==width*height*4||!rect(frame)||!rect(source)||!contains(frame,source)||!Array.isArray(words)||words.length>85||words.some(q=>!rect(q)||!contains(source,q)))return held('dimensions');
  const [l,t,r,b]=frame,w=r-l,h=b-t,n=w*h,original=new Uint8ClampedArray(n*4),lum=new Uint16Array(n),insideOwner=new Uint8Array(n),wordMembership=new Uint8Array(n),free=[],freePixels=[],channels=[[],[],[]];
  // Exact existing word geometry, once per source cell (not a new margin).
  for(const q of words)for(let y=q[1];y<q[3];y++)wordMembership.fill(1,(y-t)*w+q[0]-l,(y-t)*w+q[2]-l);

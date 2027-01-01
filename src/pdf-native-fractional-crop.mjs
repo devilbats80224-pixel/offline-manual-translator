@@ -22,7 +22,7 @@ function describe(page,scope){
  const base=page.getViewport({scale:1});
  const scale=Math.min(1.8,1200/Math.max(base.width,base.height));
  const viewport=page.getViewport({scale}),width=Math.ceil(viewport.width),height=Math.ceil(viewport.height);
- if(![width,height].every(v=>Number.isSafeInteger(v)&&v>0&&v<=4096)||width*height>13_000_000)return null;
+ if(![width,height].every(v=>Number.isSafeInteger(v)&&v>0)||!Number.isSafeInteger(width*height*4))return null;
  const crop=projectNativePdfRect(viewport,scope,width,height);
  if(!crop||(crop[2]-crop[0])*(crop[3]-crop[1])>cropBudget)return null;
  return {scale,viewport,width,height,crop};

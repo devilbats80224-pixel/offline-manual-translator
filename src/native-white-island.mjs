@@ -48,7 +48,7 @@ export function nativeBlackLabelOp(source,box,items,list,ops,{reading}={}){
  return found.length===1?found[0]:null;
 }
 export function opaquePaperAfterGlyphRemoval(normal,base,width,height,{boundBlackPdfOp=false}={}){
- if(!Number.isSafeInteger(width)||!Number.isSafeInteger(height)||width<12||height<12||width*height>18000||
+ if(!Number.isSafeInteger(width)||!Number.isSafeInteger(height)||width<1||height<1||!Number.isSafeInteger(width*height*4)||
     normal?.length!==width*height*4||base?.length!==normal.length||!base.every(v=>v===255))return false;
  let ink=0;
  for(let i=0;i<normal.length;i+=4){
@@ -145,7 +145,7 @@ export function nativeFigureCaptionPlan({source,target,box,items,opList,ops}={})
 // every painted source pixel outside the strip must be byte-identical.
 export function nativeCaptionCropProof(normal,filtered,W,H,{x,y,w,h}={}){
  if(![W,H,x,y,w,h].every(Number.isSafeInteger)||W<1||H<1||x<0||y<0||x+w>W||y+h>H||
-    w<12||h<12||w*h>18000||normal?.length!==W*H*4||filtered?.length!==normal.length)return false;
+    w<1||h<1||!Number.isSafeInteger(w*h*4)||normal?.length!==W*H*4||filtered?.length!==normal.length)return false;
  const cropA=new Uint8ClampedArray(w*h*4),cropB=new Uint8ClampedArray(w*h*4);
  for(let i=0;i<H;i++){
    const inside=i>=y&&i<y+h,start=i*W*4,first=start+(inside?x:W)*4,final=first+(inside?w:0)*4,end=start+W*4;

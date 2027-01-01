@@ -118,7 +118,7 @@ export async function paintAtomicPrimaryMixedCandidate({plan,createCanvas,signal
   const props=resources.clone(doc.context);props.set(N('XObject'),doc.context.obj({}));page.node.set(N('Resources'),props);
   for(const line of lines){let canvas;try{
    if(!current())return null;const [L,B,R,T]=line.box,w=Math.floor((R-L)*scale),h=Math.floor((T-B)*scale);
-   if(w<12||h<12||w*h>300000)return null;canvas=createCanvas(w,h);const g=canvas.getContext('2d',{willReadFrequently:true});
+   if(w<1||h<1||!Number.isSafeInteger(w*h*4))return null;canvas=createCanvas(w,h);const g=canvas.getContext('2d',{willReadFrequently:true});
    g.clearRect(0,0,w,h);g.textBaseline='alphabetic';g.textAlign='left';g.fillStyle='#000000';
    for(const glyph of line.glyphs){g.font=face(glyph.bold,line.placement.size);g.fillText(glyph.text,(glyph.x-L)*scale,(T-line.placement.y)*scale);}
    const pixels=g.getImageData(0,0,w,h).data;let count=0;

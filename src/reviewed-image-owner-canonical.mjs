@@ -59,7 +59,7 @@ export async function readCanonicalReviewedImageOwnerBatch({source,edition,open,
      const x=hits[0];let owner=owners.get(x.operatorIndex);
      if(!owner){
       const image=await artwork.read(x.name.startsWith('g_')?pg.commonObjs:pg.objs,x.name),count=x.width*x.height;
-      if(!image||image.bitmap||image.width!==x.width||image.height!==x.height||!Number.isSafeInteger(count)||count<=0||count>2_000_000)continue;
+      if(!image||image.bitmap||image.width!==x.width||image.height!==x.height||!Number.isSafeInteger(count)||count<=0||!Number.isSafeInteger(count*4))continue;
       let pixels;
       if(image.data?.length===count*4)pixels=new Uint8Array(image.data);
       else if(image.data?.length===count*3){pixels=new Uint8Array(count*4);for(let i=0;i<count;i++){pixels.set(image.data.subarray(i*3,i*3+3),i*4);pixels[i*4+3]=255;}}

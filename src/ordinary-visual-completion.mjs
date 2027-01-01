@@ -297,7 +297,7 @@ export function ordinaryVisualPartialEvidence(page,frame,edition,elapsedMs,stage
  try{
   if(!frame||frame.partial!==true||typeof frame.current!=='function'||frame.current()!==true)return null;
   const hex=v=>typeof v==='string'&&/^[a-f0-9]{64}$/u.test(v),w=frame.canvasWidth,h=frame.canvasHeight;
-  if(!Number.isSafeInteger(page)||page<1||frame.page!==page||!hex(edition)||frame.sourceSHA!==edition||frame.sourceOnly!==true||frame.saveVerified!==false||!hex(frame.pngSHA)||!hex(frame.originalPNGSHA)||!Number.isSafeInteger(w)||!Number.isSafeInteger(h)||w<1||h<1||w*h>1440000||!Array.isArray(frame.rows)||!frame.rows.length||!Array.isArray(frame.layout)||!Array.isArray(frame.overflow))return null;
+  if(!Number.isSafeInteger(page)||page<1||frame.page!==page||!hex(edition)||frame.sourceSHA!==edition||frame.sourceOnly!==true||frame.saveVerified!==false||!hex(frame.pngSHA)||!hex(frame.originalPNGSHA)||!Number.isSafeInteger(w)||!Number.isSafeInteger(h)||w<1||h<1||!Number.isSafeInteger(w*h*4)||!Array.isArray(frame.rows)||!frame.rows.length||!Array.isArray(frame.layout)||!Array.isArray(frame.overflow))return null;
   return {page,elapsedMs:Number.isFinite(elapsedMs)?Math.max(0,Math.round(elapsedMs)):null,rendered:true,partial:true,assessment:'pending-final',sourceSHA:edition,pngSHA:frame.pngSHA,originalPNGSHA:frame.originalPNGSHA,width:w,height:h,capturedSearchRows:frame.rows.length,capturedLayoutRows:frame.layout.length,capturedOverflowRows:frame.overflow.length,stages:Array.isArray(stages)?stages.slice(0,48):[]};
  }catch{return null;}
 }

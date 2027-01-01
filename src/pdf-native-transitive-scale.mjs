@@ -45,8 +45,8 @@ function unpackDecodedRuns(packed,raw){
 // unnecessary. Every participating PDF still paints its own entire viewport.
 export async function captureNativeTransitiveScale({planes,width,height,group,mode,scale,binding,open,createCanvas,signal,sourceCache,deferPageCleanup=false,timing=false}={}){
  const ownership=mode==='ownership',number=ownership?4:mode==='final'?3:0;
- if(!binding||!Object.isFrozen(binding)||![1,1.8,2.7,4,5].includes(scale)||!Array.isArray(planes)||planes.length!==number||!range(width,1,4096)||!range(height,1,4096)||
-    width*height>13_000_000||!hasRoi(group,width,height)||typeof createCanvas!=='function'||signal?.aborted||
+ if(!binding||!Object.isFrozen(binding)||![1,1.8,2.7,4,5].includes(scale)||!Array.isArray(planes)||planes.length!==number||!Number.isSafeInteger(width)||width<=0||!Number.isSafeInteger(height)||height<=0||
+    !Number.isSafeInteger(width*height*4)||!hasRoi(group,width,height)||typeof createCanvas!=='function'||signal?.aborted||
     planes.some(p=>typeof p?.page?.render!=='function'||Math.ceil(p.viewport?.width)!==width||Math.ceil(p.viewport?.height)!==height))return null;
  const [left,top,right,bottom]=group,cropWidth=right-left,cropHeight=bottom-top;
  const cache=isNativeSourceRasterCache(sourceCache)&&sourceCache.compatible({open,createCanvas})?sourceCache:null;

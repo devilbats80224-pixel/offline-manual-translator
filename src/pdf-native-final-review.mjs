@@ -17,7 +17,7 @@ const normalize=s=>typeof s==='string'?s.normalize('NFC').replace(/\s+/gu,' ').t
 
 function compareFinalLayers({width,height,group,original,visual,final}){
  const readers=[original,visual,final];
- if(![width,height].every(n=>Number.isSafeInteger(n)&&n>0)||width*height>20_000_000||
+ if(![width,height].every(n=>Number.isSafeInteger(n)&&n>0)||!Number.isSafeInteger(width*height*4)||
     !box(group)||!group.every(Number.isSafeInteger)||!encloses([0,0,width,height],group)||
     readers.some(f=>typeof f!=='function'))return null;
  const equals=(a,b,i)=>a[i]===b[i]&&a[i+1]===b[i+1]&&a[i+2]===b[i+2]&&a[i+3]===b[i+3];
@@ -127,7 +127,7 @@ export function overlapsNativeReview(a,b){
  return box(a)&&box(b)&&Math.min(a[2],b[2])>Math.max(a[0],b[0])&&Math.min(a[3],b[3])>Math.max(a[1],b[1]);
 }
 export function placeNativeReviewRaster({width,height,box:scope,original,replacement}){
- if(![width,height].every(n=>Number.isSafeInteger(n)&&n>0)||width*height>20_000_000||
+ if(![width,height].every(n=>Number.isSafeInteger(n)&&n>0)||!Number.isSafeInteger(width*height*4)||
     !box(scope)||!scope.every(Number.isSafeInteger)||!encloses([0,0,width,height],scope))return null;
  let l=width,t=height,r=0,b=0;
  for(let row=0;row<height;row+=32){

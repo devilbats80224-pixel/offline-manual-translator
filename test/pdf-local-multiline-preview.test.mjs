@@ -407,3 +407,16 @@ test('actual MIT terminal author source measured in-page crop is not rejected by
  assert.equal(ordinaryLocalCropAdmissible({...args,shows:[...shows,{bounds:[1,1,2,2]}]}),false);
  assert.equal(ordinaryLocalCropAdmissible({...args,pixelBounds:[91,476,91,692]}),false);
 });
+
+test('actual glyph fit and local paint proof admit a larger verified crop while rejecting protected or mismatched actual backing',async()=>{
+ const {composeOrdinaryNaturalOwner}=await import('../src/pdf-local-multiline-preview.mjs');
+ const width=1000,height=181,clean=new Uint8ClampedArray(width*height*4).fill(255),original=clean.slice(),alpha=new Uint8ClampedArray(clean.length);
+ const k=(x,y)=>(y*width+x)*4;
+ for(let y=10;y<15;y++)for(let x=10;x<17;x++)original.set([0,0,0,255],k(x,y));
+ for(let y=20;y<25;y++)for(let x=20;x<27;x++)alpha.set([0,0,0,255],k(x,y));
+ const host=original.slice(),args={original,host,clean,alpha,width,height,sourceBox:[5,5,30,18],targetBoxes:[[10,18,35,30]]};
+ const result=composeOrdinaryNaturalOwner(args);assert.ok(result);assert.equal(result.pixels[k(10,10)],255);assert.equal(result.pixels[k(20,20)],0);
+ assert.equal(composeOrdinaryNaturalOwner({...args,alpha:alpha.subarray(0,4)}),null);
+ const foreign=clean.slice();foreign.set([0,0,0,255],k(20,20));assert.equal(composeOrdinaryNaturalOwner({...args,clean:foreign}),null);
+ const stale=host.slice();stale.set([25,25,25,255],k(10,10));assert.equal(composeOrdinaryNaturalOwner({...args,host:stale}),null);
+});

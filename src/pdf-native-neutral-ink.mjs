@@ -142,7 +142,7 @@ function relativeResetShowGroup(source,list,ops,resolveFont,rendererVersion){
 // OCR. The original glyph extent owns an actual selected-omission probe only.
 export function planNeutralNativeInk({source,box,items,list,ops,viewport,probe,top,bottom,width,height,resolveFont,rendererVersion}={}){
  try{
-  if(typeof source!=='string'||!source.trim()||source.length>240||!box||!Array.isArray(items)||items.length>60000||!list?.fnArray||list.fnArray.length>60000||!rectangle(probe,width,height)||width*height>4_000_000||!Number.isFinite(top)||!Number.isFinite(bottom))return null;
+  if(typeof source!=='string'||!source.trim()||source.length>240||!box||!Array.isArray(items)||items.length>60000||!list?.fnArray||list.fnArray.length>60000||!rectangle(probe,width,height)||!Number.isSafeInteger(width*height*4)||!Number.isFinite(top)||!Number.isFinite(bottom))return null;
   const matches=items.filter(i=>i?.str===source),item=matches[0],t=item?.transform;
   if(matches.length!==1||item.dir!=='ltr'||!Array.isArray(t)||t.length!==6||t.some(v=>!Number.isFinite(v))||t[0]<=0||t[3]<=0||Math.abs(t[1])>.02||Math.abs(t[2])>.02||!close(t[4],box.x,.2)||!close(t[5],box.y,.2)||!close(item.width,box.w,.5)||!close(item.height,box.h,.24))return null;
   const extent=(x,y,w,h)=>{
@@ -188,7 +188,7 @@ const neutralDark=ink=>{const m=typeof ink==='string'&&ink.match(/^rgb\((\d+), (
 export function recoverNeutralNativeInk({plan,width,height,probe,defaultOriginal,defaultFree,alphaOriginal,alphaFree,alphaSelected}={}){
  try{
   const sealed=plans.get(plan);
-  if(!sealed||sealed.used||sealed.width!==width||sealed.height!==height||!Number.isSafeInteger(width)||!Number.isSafeInteger(height)||width*height>4_000_000||!rectangle(probe,width,height)||!same(probe,sealed.probe)||!rectangle(plan.owned,width,height)||!sealed.selected())return null;
+  if(!sealed||sealed.used||sealed.width!==width||sealed.height!==height||!Number.isSafeInteger(width)||!Number.isSafeInteger(height)||!Number.isSafeInteger(width*height*4)||!rectangle(probe,width,height)||!same(probe,sealed.probe)||!rectangle(plan.owned,width,height)||!sealed.selected())return null;
   sealed.used=true;
   const n=width*height,m=probe[2]*probe[3];if(!rgba(defaultOriginal,m)||!rgba(defaultFree,m)||![alphaOriginal,alphaFree,alphaSelected].every(a=>rgba(a,n)))return null;
   let defaultReason;pdfInk(defaultOriginal,defaultFree,d=>defaultReason=d.reason);if(defaultReason!=='mixed-hue')return null;

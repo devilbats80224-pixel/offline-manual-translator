@@ -51,7 +51,7 @@ export function createNativeStripeBudget(limit=maxArchiveBytes){
  nativeStripeBudgets.add(budget);return budget;
 }
 export function createNativeStripeArchive({width,height,stripeRows=32,budget}={}){
- if(![width,height].every(n=>size(n,1,4096))||width*height>13_000_000||
+ if(![width,height].every(n=>Number.isSafeInteger(n)&&n>0)||!Number.isSafeInteger(width*height*4)||
     !size(stripeRows,1,32)||typeof budget?.reserve!=='function')return null;
  const total=Math.ceil(height/stripeRows),rows=new Map();
  let closed=false;
@@ -224,7 +224,7 @@ export function stripeReader({archive,width,height,stripeRows}){
 // geometry; no digest or tolerance substitutes for comparing RGBA pixels.
 export async function captureNativeRasterScale({planes,width,height,createCanvas,signal,archiveLimit=maxArchiveBytes,usePlatformCodec=false,keepLastCanvas=false}={}){
  if(!Array.isArray(planes)||planes.length<2||planes.length>4||typeof createCanvas!=='function'||
-    ![width,height].every(n=>size(n,1,4096))||width*height>13_000_000||
+    ![width,height].every(n=>Number.isSafeInteger(n)&&n>0)||!Number.isSafeInteger(width*height*4)||
     !planes.every(p=>typeof p?.page?.render==='function'&&safeViewport(width,height,p.viewport))||signal?.aborted)return null;
  const budget=createNativeStripeBudget(archiveLimit),stripeRows=32;
  if(!budget)return null;

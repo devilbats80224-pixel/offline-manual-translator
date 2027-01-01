@@ -26,7 +26,7 @@ export function createOrdinaryPhaseCarryKernel(){
  const equal=(a,b)=>equalReviewedFixedBytes(a,b,true);
  const json=x=>JSON.stringify(x);
  const snap=x=>structuredClone(x);
- const pixels=c=>{const w=c.width,h=c.height,g=c.getContext('2d',{willReadFrequently:true}),a=g.getImageData(0,0,w,h).data;if(!(a instanceof Uint8ClampedArray)||a.length!==w*h*4||w*h>1440000||w<1||h<1)throw Error('ordinary-frame');return a;};
+ const pixels=c=>{const w=c.width,h=c.height,g=c.getContext('2d',{willReadFrequently:true}),a=g.getImageData(0,0,w,h).data;if(!(a instanceof Uint8ClampedArray)||a.length!==w*h*4||!Number.isSafeInteger(w*h*4)||w<1||h<1)throw Error('ordinary-frame');return a;};
  const bounds=(q,w,h)=>Array.isArray(q)&&q.length===4&&q.every(Number.isSafeInteger)&&q[0]>=0&&q[1]>=0&&q[2]<=w&&q[3]<=h&&q[0]<q[2]&&q[1]<q[3];
  const prefix=c=>({rows:snap(c.region.rows),placements:snap(c.region.placements),protectedPaint:snap(c.region.protectedPaint),stamps:snap(c.stamps),layout:snap(c.layout),overflow:snap(c.overflow)});
  const inputs=c=>json(c.section.units.map(u=>[u.orig,u.tr]));

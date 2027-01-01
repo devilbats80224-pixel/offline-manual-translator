@@ -75,7 +75,7 @@ export function readMixedTrailingUrlPixelFailure(value,expectedRows){
 function scaleProof(frames,rows,scale,report){
  const reject=(reason,counts=null,delta=null)=>{report({reason,scale,rows:rows.length,counts,delta});return null;};
  const [a,c,v,f]=frames;
- if(frames.some(x=>!x||!Number.isSafeInteger(x.w)||!Number.isSafeInteger(x.h)||x.w<1||x.h<1||x.w*x.h>2_000_000||
+ if(frames.some(x=>!x||!Number.isSafeInteger(x.w)||!Number.isSafeInteger(x.h)||x.w<1||x.h<1||!Number.isSafeInteger(x.w*x.h*4)||
    !(x.pixels instanceof Uint8Array||x.pixels instanceof Uint8ClampedArray)||x.pixels.length!==x.w*x.h*4||typeof x.point!=='function'||x.w!==a.w||x.h!==a.h))return reject('frame-shape');
  // Every scope corner and retained URL coordinate must match the
  // exact upright affine transform; agreement between nonlinear callbacks

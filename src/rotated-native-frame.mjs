@@ -282,7 +282,7 @@ export async function verifyRotatedInheritedNumericSource({frame,source,sourceSh
    const viewport=page.getViewport({scale}),candidate=rotatedInheritedNativeFrame(item.str,items,list,ops,viewport,page.rotate,resolveFont);
    if(!candidate||candidate.only!==frame.only||!live())return null;
    const [l,t,r,b]=candidate.rect,pad=Math.ceil(scale*2.05)+2,left=Math.max(0,l-pad),top=Math.max(0,t-pad),right=Math.min(Math.ceil(viewport.width),r+pad),bottom=Math.min(Math.ceil(viewport.height),b+pad),w=right-left,h=bottom-top,rect=[l-left,t-top,r-left,b-top];
-   if(w<1||h<1||w*h>400000||(pixels+=w*h)>900000)return null;
+   if(w<1||h<1||!Number.isSafeInteger(w*h*4)||!Number.isSafeInteger((pixels+=w*h)*4))return null;
    const canvases=[];let removed=0;
    try{
     const render=async(p,kind)=>{

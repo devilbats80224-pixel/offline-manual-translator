@@ -353,7 +353,7 @@ function captureSelectedOrdinaryFrameProof(pdf,canvases,inputCurrent){
   const d=Object.getOwnPropertyDescriptor(pdf,'nativeOrdinaryAdaptiveCurrent');
   if(pdf?.direct!==true||pdf.blob!==null||'nativeReviewedDamagedCurrent' in pdf||'ordinaryVisualOverlayCurrent' in pdf||!Object.hasOwn(d??{},'value')||typeof d.value!=='function'||!inputCurrent()||d.value()!==true)return null;
   const region=captureNativeBodyRegion(pdf),[before,after]=canvases,width=before?.width,height=before?.height;
-  if(!region?.current()||!region.value||before===after||width!==after?.width||height!==after?.height||width!==region.value.width||height!==region.value.height||!Number.isSafeInteger(width)||!Number.isSafeInteger(height)||width<1||height<1||width*height>1440000)return null;
+  if(!region?.current()||!region.value||before===after||width!==after?.width||height!==after?.height||width!==region.value.width||height!==region.value.height||!Number.isSafeInteger(width)||!Number.isSafeInteger(height)||width<1||height<1||!Number.isSafeInteger(width*height*4))return null;
   const read=c=>c.getContext('2d',{willReadFrequently:true}).getImageData(0,0,width,height).data;
   const pixels=[new Uint8ClampedArray(read(before)),new Uint8ClampedArray(read(after))],reports=[pdf.layout,pdf.overflow],reportsCurrent=captureDerivedFigure(reports);let valid=true;
   const current=()=>{try{
@@ -861,7 +861,7 @@ export function getPdfDirectPreview(job,page,allocate,{shouldStop,allocateTarget
 // frame. Never duplicate the old English for any replaced owner/member.
 export function collectVisualDraftSearchRows({region,section,beforePixels,afterPixels,width,height}={}){
  try{
-  if(!region||region.width!==width||region.height!==height||!Number.isSafeInteger(width)||!Number.isSafeInteger(height)||width<1||height<1||width*height>1440000||
+  if(!region||region.width!==width||region.height!==height||!Number.isSafeInteger(width)||!Number.isSafeInteger(height)||width<1||height<1||!Number.isSafeInteger(width*height*4)||
    !(beforePixels instanceof Uint8ClampedArray)||!(afterPixels instanceof Uint8ClampedArray)||beforePixels.length!==width*height*4||afterPixels.length!==beforePixels.length||
    !Array.isArray(region.rows)||!Array.isArray(region.placements)||!Array.isArray(section?.units))return null;
   const rect=q=>{
@@ -989,7 +989,7 @@ const visualDraftBytesEqual=(a,b)=>equalReviewedFixedBytes(a,b,a instanceof Uint
 async function snapshotCurrentVisualDraftFrame({frame,regionSeal,section,body,edition,page,live,reusedCurrentPreview,captureCurrent=()=>true,partial=false,supplementContext=null,ordinaryOriginal=null}){
  try{
   const [before,after]=frame.canvases,canvasWidth=before.width,canvasHeight=before.height,view=section.view,rotation=view.rotation??0;
-  if(!regionSeal||before===after||canvasWidth!==after.width||canvasHeight!==after.height||!Number.isSafeInteger(canvasWidth)||!Number.isSafeInteger(canvasHeight)||canvasWidth*canvasHeight>1440000||!canvasWidth||!canvasHeight||![0,90,180,270].includes(rotation))return null;
+  if(!regionSeal||before===after||canvasWidth!==after.width||canvasHeight!==after.height||!Number.isSafeInteger(canvasWidth)||!Number.isSafeInteger(canvasHeight)||!Number.isSafeInteger(canvasWidth*canvasHeight*4)||!canvasWidth||!canvasHeight||![0,90,180,270].includes(rotation))return null;
   const currentFrame=()=>live()&&captureCurrent()===true&&frame.generation.current()===true&&regionSeal.current()===true&&(!frame.pdf.nativeOrdinaryAdaptiveCurrent||selectedOrdinaryFrameCurrent(frame.pdf,frame.canvases)||frame.pdf.nativeOrdinaryAdaptiveCurrent()===true)&&(!frame.pdf.nativeReviewedDamagedCurrent||frame.pdf.nativeReviewedDamagedCurrent()===true);
   if(!currentFrame())return null;
   const read=c=>c.getContext('2d',{willReadFrequently:true}).getImageData(0,0,canvasWidth,canvasHeight).data,

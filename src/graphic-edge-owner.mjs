@@ -26,7 +26,7 @@ export function refineGraphicPaperEdge({frame,source,words=[],view,planes,curren
   const snapshots=[];
   for(const {canvas,view:v} of planes){
    if(!live()||!canvas||v.rotation!==0)return null;const old=window(v,source),keep=window(v,box),w=old[2]-old[0],h=old[3]-old[1];
-   if(!ok(old)||!ok(keep)||w*h>350000||old[0]<0||old[1]<0||old[2]>canvas.width||old[3]>canvas.height)return null;
+   if(!ok(old)||!ok(keep)||!Number.isSafeInteger(w*h*4)||old[0]<0||old[1]<0||old[2]>canvas.width||old[3]>canvas.height)return null;
    const ctx=canvas.getContext('2d',{willReadFrequently:true}),read=()=>ctx.getImageData(old[0],old[1],w,h).data,pixels=read();let dark=0,white=0,excluded=0;
    for(let y=old[1];y<old[3];y++)for(let x=old[0];x<old[2];x++){
     const i=((y-old[1])*w+x-old[0])*4,min=Math.min(pixels[i],pixels[i+1],pixels[i+2]),max=Math.max(pixels[i],pixels[i+1],pixels[i+2]),paper=pixels[i+3]===255&&min>=248&&max-min<=8;

@@ -17,7 +17,7 @@ const same=(a,b)=>Array.isArray(a)&&Array.isArray(b)&&a.length===b.length&&a.eve
 function geometry(id){
  return id&&hash(id.sourceSha)&&hash(id.finalSha)&&id.sourceSha!==id.finalSha&&
   [id.page,id.width,id.height].every(n=>Number.isSafeInteger(n)&&n>0)&&id.page<=24&&
-  id.width<=4096&&id.height<=4096&&id.width*id.height<=13_000_000&&
+  Number.isSafeInteger(id.width*id.height*4)&&
   Array.isArray(id.transform)&&id.transform.length===6&&id.transform.every(v=>Number.isFinite(v)&&Math.abs(v)<=16384)&&
   id.transform[0]>0&&id.transform[3]===-id.transform[0]&&id.transform[1]===0&&id.transform[2]===0;
 }

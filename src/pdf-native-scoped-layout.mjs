@@ -145,7 +145,7 @@ export function fitScopedNeighborInk({scale,width,height,tileBottom,protectedTop
 // translated neighbor; bytes are local to the current export, never logged.
 export function scopedNeighborStampWitness(canvas,bounds,owner){
  const w=canvas?.width,h=canvas?.height;
- if(!validView(bounds)||![w,h].every(Number.isSafeInteger)||w<1||h<1||w*h>65_536||
+ if(!validView(bounds)||![w,h].every(Number.isSafeInteger)||w<1||h<1||!Number.isSafeInteger(w*h*4)||
     ![owner?.rowId,owner?.tile].every(n=>Number.isSafeInteger(n)&&n>=0))return null;
  try{
   const data=canvas.getContext('2d',{willReadFrequently:true}).getImageData(0,0,w,h).data;
@@ -203,7 +203,7 @@ export async function verifyScopedSaveAfterPaint({original,candidate,output,page
   for(const scale of [1,1.5]){
    if(signal?.aborted)return fail('aborted');
    const vp=p.getViewport({scale}),w=Math.ceil(vp.width),h=Math.ceil(vp.height);
-   if(!(w>0&&h>0&&w*h<=2_000_000))return fail('viewport-bounds',{scale});
+   if(!(w>0&&h>0&&Number.isSafeInteger(w*h*4)))return fail('viewport-bounds',{scale});
    const co=createCanvas(w,h),ca=createCanvas(w,h),cb=createCanvas(w,h);
    try{
     await source.render({canvas:co,viewport:vp,background:'white'}).promise;
@@ -258,7 +258,7 @@ export function scopedDirectCanvasWitness(before,after,scopes,viewport,onReason,
  const held=(reason,detail)=>{try{if(detail)onReason?.(reason,detail);else onReason?.(reason);}catch{}return null;};
  if(!before||!after||before.width!==after.width||before.height!==after.height||!Array.isArray(scopes)||!scopes.length)return held('direct-witness-shape');
  const w=before.width,h=before.height;
- if(!w||!h||w*h>2_000_000)return held('direct-witness-shape');
+ if(!w||!h||!Number.isSafeInteger(w*h*4))return held('direct-witness-shape');
  try{
   const read=c=>c.getContext('2d',{willReadFrequently:true}).getImageData(0,0,w,h).data;
   const source=read(before),candidate=read(after);
@@ -319,7 +319,7 @@ export function scopedDirectCanvasWitness(before,after,scopes,viewport,onReason,
 // arbitrary canvas. Every change has exactly one text owner; all raster
 // envelope pixels are identical to the clean, source-only omission.
 export function ownedOmissionRasterProof({original,clean,final,width,height,scopes,rasters}={}){
- if(!Number.isSafeInteger(width)||!Number.isSafeInteger(height)||width<1||height<1||width*height>2_000_000||
+ if(!Number.isSafeInteger(width)||!Number.isSafeInteger(height)||width<1||height<1||!Number.isSafeInteger(width*height*4)||
     [original,clean,final].some(f=>f?.length!==width*height*4)||!Array.isArray(scopes)||scopes.length!==2||!Array.isArray(rasters)||rasters.length!==7)return null;
  const valid=r=>Array.isArray(r)&&r.length===4&&r.every(Number.isSafeInteger)&&r[0]>=0&&r[1]>=0&&r[2]<=width&&r[3]<=height&&r[0]<r[2]&&r[1]<r[3];
  if(![...scopes,...rasters].every(valid))return null;
@@ -374,7 +374,7 @@ export function beginProtectedOwnerCanvas({target,createCanvas,footprints,curren
  try{
   const canvas=target.canvas,w=canvas.width,h=canvas.height;
   const valid=r=>Array.isArray(r)&&r.length===4&&r.every(Number.isSafeInteger)&&r[0]>=0&&r[1]>=0&&r[2]<=w&&r[3]<=h&&r[0]<r[2]&&r[1]<r[3];
-  if(!Number.isSafeInteger(w)||!Number.isSafeInteger(h)||w<1||h<1||w*h>2_000_000||!Array.isArray(footprints)||!footprints.length||!footprints.every(valid)||!current()||!verify())return null;
+  if(!Number.isSafeInteger(w)||!Number.isSafeInteger(h)||w<1||h<1||!Number.isSafeInteger(w*h*4)||!Array.isArray(footprints)||!footprints.length||!footprints.every(valid)||!current()||!verify())return null;
   const read=ctx=>ctx.getImageData(0,0,w,h),baseline=read(target);if(!reviewedFixedBytes(baseline.data,true))return null;
   const attrs=target.getContextAttributes?.(),transform=target.getTransform?.();
   if(!attrs||!transform||target.globalAlpha!==1||target.globalCompositeOperation!=='source-over'||transform.a!==1||transform.b||transform.c||transform.d!==1||transform.e||transform.f)return null;
@@ -526,7 +526,7 @@ export async function attemptProtectedOwnerPdf({transaction,arrays,paint,catchFa
 export function beginCommittedOwnerDeltaLedger({target,sourceScopes,protectedScopes,current}={}){
  try{
   const w=target.canvas.width,h=target.canvas.height,read=()=>target.getImageData(0,0,w,h).data,valid=r=>Array.isArray(r)&&r.length===4&&r.every(Number.isSafeInteger)&&r[0]>=0&&r[1]>=0&&r[2]<=w&&r[3]<=h&&r[0]<r[2]&&r[1]<r[3];
-  if(!Number.isSafeInteger(w)||!Number.isSafeInteger(h)||w<1||h<1||w*h>2_000_000||!sourceScopes?.length||!protectedScopes?.length||![...sourceScopes,...protectedScopes].every(valid)||!current())return null;
+  if(!Number.isSafeInteger(w)||!Number.isSafeInteger(h)||w<1||h<1||!Number.isSafeInteger(w*h*4)||!sourceScopes?.length||!protectedScopes?.length||![...sourceScopes,...protectedScopes].every(valid)||!current())return null;
   const initial=read();if(!reviewedFixedBytes(initial,true))return null;let expected=new Uint8ClampedArray(initial),owners=0;
   const same=(a,b)=>equalReviewedFixedBytes(a,b,true),inside=(q,x,y)=>q[0]<=x&&x<q[2]&&q[1]<=y&&y<q[3],changed=(a,b,k)=>a[k]!==b[k]||a[k+1]!==b[k+1]||a[k+2]!==b[k+2]||a[k+3]!==b[k+3];
   return {
@@ -580,7 +580,7 @@ export function beginCommittedOwnerDeltaLedger({target,sourceScopes,protectedSco
  export function captureIndependentScopedOwner({before,candidate,viewport,scopes,protectedScopes=[],crossProtectedScopes=[],current}={}){
   try{
    const w=before?.width,h=before?.height,tx=scopedOwn(viewport,'transform'),converter=scopedMethod(viewport,'convertToViewportPoint');
-   if(!before||!candidate||before===candidate||candidate.width!==w||candidate.height!==h||!Number.isSafeInteger(w)||!Number.isSafeInteger(h)||w<1||h<1||w*h>2_000_000||!Array.isArray(tx)||tx.length!==6||!tx.every(Number.isFinite)||tx[1]!==0||tx[2]!==0||!(tx[0]>0&&tx[3]<0)||scopedOwn(viewport,'rotation')!==0||!converter||typeof current!=='function'||!Array.isArray(scopes)||!scopes.length||!Array.isArray(protectedScopes)||!Array.isArray(crossProtectedScopes))return null;
+   if(!before||!candidate||before===candidate||candidate.width!==w||candidate.height!==h||!Number.isSafeInteger(w)||!Number.isSafeInteger(h)||w<1||h<1||!Number.isSafeInteger(w*h*4)||!Array.isArray(tx)||tx.length!==6||!tx.every(Number.isFinite)||tx[1]!==0||tx[2]!==0||!(tx[0]>0&&tx[3]<0)||scopedOwn(viewport,'rotation')!==0||!converter||typeof current!=='function'||!Array.isArray(scopes)||!scopes.length||!Array.isArray(protectedScopes)||!Array.isArray(crossProtectedScopes))return null;
    const transform=tx.slice(),project=q=>scopedProject(q,transform,w,h),ownScopes=scopes.map(q=>q.slice()),protectedCopies=protectedScopes.map(q=>q.slice()),crossCopies=crossProtectedScopes.map(q=>q.slice());
    const ranges=ownScopes.map(project),protectedRanges=protectedCopies.map(project),crossRanges=crossCopies.map(project);
    if([...ranges,...protectedRanges,...crossRanges].some(q=>!q))return null;

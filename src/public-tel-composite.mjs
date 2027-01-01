@@ -199,7 +199,7 @@ export function exactTelCompositeFit(fit){
 export function protectTelCompositeCanvas(canvas,viewport){
  try{
   const w=canvas.width,h=canvas.height,ctx=canvas.getContext('2d',{willReadFrequently:true});
-  if(!ctx||!Number.isSafeInteger(w)||!Number.isSafeInteger(h)||w<1||h<1||w*h>2_000_000)return null;
+  if(!ctx||!Number.isSafeInteger(w)||!Number.isSafeInteger(h)||w<1||h<1||!Number.isSafeInteger(w*h*4))return null;
   const regions=[...telCompositeScopes,telCompositeProtectedNeighbor].map(([l,b,r,t])=>{
    const [x,y]=viewport.convertToViewportPoint(l,t),[X,Y]=viewport.convertToViewportPoint(r,b);
    const a=Math.floor(x)-1,c=Math.floor(y)-1,d=Math.ceil(X)+1,e=Math.ceil(Y)+1;

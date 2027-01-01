@@ -25,7 +25,7 @@ const targetFamily='"PingFang TC","Microsoft JhengHei","Noto Sans CJK TC",sans-s
 // Actual generic exporter uses this exact bounded scale and tile formula.
 export const reviewedGenericNativeTileScale=2.5;
 export function reviewedGenericNativeTileBounds(box){
- try{const {x,y,w,h}=box,scale=reviewedGenericNativeTileScale;if(![x,y,w,h].every(Number.isFinite)||w<=0||h<=0||box.noOverlay===true)return null;const width=Math.ceil((w+.4)*scale),height=Math.ceil(h*1.12*scale),bottom=y-h*.22;if(width<1||height<1||width*height>65_536)return null;return Object.freeze({width,height,bounds:Object.freeze([x,bottom,x+width/scale,bottom+height/scale]),allowed:Object.freeze([x,bottom,x+w,y+h])});}catch{return null;}
+ try{const {x,y,w,h}=box,scale=reviewedGenericNativeTileScale;if(![x,y,w,h].every(Number.isFinite)||w<=0||h<=0||box.noOverlay===true)return null;const width=Math.ceil((w+.4)*scale),height=Math.ceil(h*1.12*scale),bottom=y-h*.22;if(width<1||height<1||!Number.isSafeInteger(width*height*4))return null;return Object.freeze({width,height,bounds:Object.freeze([x,bottom,x+width/scale,bottom+height/scale]),allowed:Object.freeze([x,bottom,x+w,y+h])});}catch{return null;}
 }
 // A multi-line target is one current approved translation, not a series of
 // independently translated fragments. The exact existing fit draws every
@@ -73,7 +73,7 @@ export function captureReviewedGenericNativeSourceRaster({originalToken,page,ori
   const o=originals.get(originalToken),a=originalTask?._internalRenderTask,b=cleanTask?._internalRenderTask,viewport=a?.params?.viewport,filter=filters.get(b?._operationsFilter),section=o?.doc.sections?.[page-1],inventory=o?.doc.graphicInventoryAt?.(page);
   if(!o?.live()||current()!==true||!Number.isSafeInteger(page)||page<1||originalPage?.pageNumber!==page||originalPage.rotate!==0||originalPage._transport!==o.originalDocument._transport||section?.p!==page||(!pure(inventory)&&!rectVectorInventory(inventory))||!a||!b||a===b||a.commonObjs!==originalPage.commonObjs||b.commonObjs!==a.commonObjs||a.objs!==originalPage.objs||b.objs!==a.objs||a._pageIndex!==page-1||b._pageIndex!==page-1||a._operationsFilter!==null||filter?.OPS!==OPS||!filter.names.every((k,i)=>OPS[k]===filter.codes[i])||!viewport||b.params.viewport!==viewport||viewport.scale!==2.7||!same(viewport.transform,originalPage.getViewport({scale:2.7}).transform)||!same(originalPage.view,section.view.viewBox)||a.params.background!=='white'||b.params.background!=='white'||a.params.transform!==null||b.params.transform!==null||a.operatorList!==b.operatorList||!a.operatorList?.lastChunk)return null;
   const vector=rectVectorInventory(inventory)&&exactRectVectorSourceWitness({list:a.operatorList,OPS,view:originalPage.view,annotationCount:inventory.annotationCount});if(rectVectorInventory(inventory)&&!vector)return null;
-  const before=a.params.canvas,clean=b.params.canvas,w=Math.ceil(viewport.width),h=Math.ceil(viewport.height);if(!before||!clean||before===clean||before.width!==w||before.height!==h||clean.width!==w||clean.height!==h||w*h>12_000_000)return null;
+  const before=a.params.canvas,clean=b.params.canvas,w=Math.ceil(viewport.width),h=Math.ceil(viewport.height);if(!before||!clean||before===clean||before.width!==w||before.height!==h||clean.width!==w||clean.height!==h||!Number.isSafeInteger(w*h*4))return null;
   const beforeCtx=before.getContext('2d'),cleanCtx=clean.getContext('2d'),beforeAttrs=beforeCtx?.getContextAttributes?.(),cleanAttrs=cleanCtx?.getContextAttributes?.();if(beforeCtx?.canvas!==before||cleanCtx?.canvas!==clean||beforeCtx===cleanCtx||beforeAttrs?.alpha!==false||beforeAttrs.colorSpace!=='srgb'||!same(beforeAttrs,cleanAttrs))return null;
   const taskDone=r=>r.running===false&&r.cancelled===false&&r.graphicsReady===true&&r.operatorList?.lastChunk===true&&r.operatorListIdx===r.operatorList.fnArray.length&&r.operatorList.fnArray.length===r.operatorList.argsArray.length;
   let valid=true;const live=()=>{try{return valid=valid&&o.live()&&current()===true&&o.doc.graphicInventoryAt?.(page)===inventory&&a===originalTask._internalRenderTask&&b===cleanTask._internalRenderTask&&a.params.canvas===before&&b.params.canvas===clean&&a.params.viewport===viewport&&b.params.viewport===viewport&&a._operationsFilter===null&&filters.get(b._operationsFilter)===filter&&a.operatorList===b.operatorList&&taskDone(a)&&taskDone(b)&&before.width===w&&before.height===h&&clean.width===w&&clean.height===h&&before.getContext('2d')===beforeCtx&&clean.getContext('2d')===cleanCtx&&same(beforeCtx.getContextAttributes(),beforeAttrs)&&same(cleanCtx.getContextAttributes(),cleanAttrs);}catch{return valid=false;}};
@@ -85,7 +85,7 @@ export function captureReviewedGenericNativeSourceRaster({originalToken,page,ori
   for(const [ordinal,u] of section.units.entries()){
    if(!u.boxes?.length||u.boxes.length>24)continue;for(const [tile,box] of u.boxes.entries()){const g=reviewedGenericNativeTileBounds(box);if(!g)continue;
    const [l,t]=viewport.convertToViewportPoint(g.bounds[0],g.bounds[3]),[r,b]=viewport.convertToViewportPoint(g.bounds[2],g.bounds[1]),x=Math.max(0,Math.floor(l)-2),y=Math.max(0,Math.floor(t)-2),rw=Math.min(w,Math.ceil(r)+2)-x,rh=Math.min(h,Math.ceil(b)+2)-y;
-   if(rw<1||rh<1||rw*rh>70_000||total+rw*rh>2_000_000)continue;total+=rw*rh;
+   if(rw<1||rh<1||!Number.isSafeInteger((total+rw*rh)*4))continue;total+=rw*rh;
    const first=beforeCtx.getImageData(x,y,rw,rh).data,second=cleanCtx.getImageData(x,y,rw,rh).data;if(!rgba(first)||!rgba(second)||first.length!==rw*rh*4||second.length!==first.length||first.buffer===second.buffer)return null;
    crops.set(ordinal+':'+tile,{x,y,rw,rh,first:first.slice(),second:second.slice(),unit:u,box,geometry:g});
   }}
@@ -129,7 +129,7 @@ const canonicalTargets=new WeakMap();
 export function paintCanonicalReviewedGenericTarget({canvas,backing,run=null,baseline,maxWidth,onRefusal}={}){
  const hold=reason=>{try{onRefusal?.(reason);}catch{}return null;};
  try{
-  const w=canvas?.width,h=canvas?.height;if(!Number.isSafeInteger(w)||!Number.isSafeInteger(h)||w<1||h<1||w*h>65536||canonicalTargets.has(canvas)||!rgba(backing)||backing.length!==w*h*4||baseline!==h*.79||!Number.isFinite(maxWidth)||maxWidth<=0)return hold('canvas-style');
+  const w=canvas?.width,h=canvas?.height;if(!Number.isSafeInteger(w)||!Number.isSafeInteger(h)||w<1||h<1||!Number.isSafeInteger(w*h*4)||canonicalTargets.has(canvas)||!rgba(backing)||backing.length!==w*h*4||baseline!==h*.79||!Number.isFinite(maxWidth)||maxWidth<=0)return hold('canvas-style');
   // These original and target tiles are opaque. Never premultiply/flatten
   // an unexpected source alpha or silently accept a different pixel frame.
   for(let i=3;i<backing.length;i+=4)if(backing[i]!==255)return hold('source-alpha');
@@ -155,7 +155,7 @@ export function paintCanonicalReviewedGenericTarget({canvas,backing,run=null,bas
 // Bounded aggregate counters only; never publish raw pixels or text.
 export function reviewedGenericTilePixelDiagnostic({backing,clean,target,actual,width,height,actualDrawState,replayedDrawState}={}){
  const length=width*height*4;
- if(!Number.isSafeInteger(width)||!Number.isSafeInteger(height)||width<1||height<1||width*height>65536||![clean,target,actual].every(p=>rgba(p)&&p.length===length))return null;
+ if(!Number.isSafeInteger(width)||!Number.isSafeInteger(height)||width<1||height<1||!Number.isSafeInteger(width*height*4)||![clean,target,actual].every(p=>rgba(p)&&p.length===length))return null;
  const observed=rgba(backing)&&backing.length===length;
  let backingPixels=0,targetPixels=0,alphaPixels=0,outsideExpectedInk=0,maxChannelDelta=0;
  for(let i=0;i<length;i+=4){
@@ -190,7 +190,7 @@ export async function prepareReviewedGenericNativeTargetTile({doc,page,ordinal,t
   if(canvas?.width!==geometry.width||canvas.height!==geometry.height||typeof createCanvas!=='function'||style?.background!==r.clean||typeof style.bold!=='boolean'||typeof style.italic!=='boolean')return hold('canvas-style');
   if((used?(run?.v!==target||run.at!==.2):run!==null)||baseline!==geometry.height*.79)return hold('run-baseline');
   const [left,top]=r.viewport.convertToViewportPoint(geometry.bounds[0],geometry.bounds[3]),[right,bottom]=r.viewport.convertToViewportPoint(geometry.bounds[2],geometry.bounds[1]);if(style.left!==left||style.top!==top||style.width!==right-left||style.height!==bottom-top||left<0||top<0||right>r.w||bottom>r.h)return hold('raster-geometry');
-  const x=Math.floor(left),y=Math.floor(top),rw=Math.ceil(right)-x,rh=Math.ceil(bottom)-y;if(rw<1||rh<1||rw*rh>65_536||x+rw>r.w||y+rh>r.h)return hold('crop-bounds');
+  const x=Math.floor(left),y=Math.floor(top),rw=Math.ceil(right)-x,rh=Math.ceil(bottom)-y;if(rw<1||rh<1||!Number.isSafeInteger(rw*rh*4)||x+rw>r.w||y+rh>r.h)return hold('crop-bounds');
   const sealedCrop=r.crops.get(ordinal+':'+tile);if(!sealedCrop||!r.cropCurrent(ordinal,tile)||!r.vectorCurrent())return hold('crop-current');
   const readCrop=plane=>{const out=new Uint8ClampedArray(rw*rh*4);for(let i=0;i<rh;i++){const start=((y-sealedCrop.y+i)*sealedCrop.rw+x-sealedCrop.x)*4;out.set(plane.subarray(start,start+rw*4),i*rw*4);}return out;};
   const normalCrop=readCrop(sealedCrop.first),cleanCrop=readCrop(sealedCrop.second);if(!rgba(normalCrop)||!rgba(cleanCrop)||pdfInk(normalCrop,cleanCrop)!==style.ink||used&&run.ink!==style.ink)return hold('ink-style');

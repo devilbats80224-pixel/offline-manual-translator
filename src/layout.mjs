@@ -914,7 +914,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
       for(const s of sections){
        const pg=await source.getPage(s.p),v=pg.getViewport({scale:1.65});
        const width=Math.ceil(v.width),height=Math.ceil(v.height);
-       if(width*height>4_000_000)return null;
+       if(!Number.isSafeInteger(width*height*4))return null;
        const c=document.createElement('canvas');c.width=width;c.height=height;
        try{
         await pg.render({canvas:c,viewport:v,background:'white'}).promise;
@@ -2284,7 +2284,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
               transform:canvasViewport.transform,scope};
             const regionWidth=scope[2]-scope[0],regionHeight=scope[3]-scope[1];
             const canTryHost=allowHost&&nativeOnce?.recipe?.sourceSha===view.sourceSha&&
-             regionWidth>0&&regionHeight>0&&regionWidth*regionHeight<=200_000&&scope[0]>=0&&scope[1]>=0&&scope[2]<=width&&scope[3]<=height;
+             regionWidth>0&&regionHeight>0&&Number.isSafeInteger(regionWidth*regionHeight*4)&&scope[0]>=0&&scope[1]>=0&&scope[2]<=width&&scope[3]<=height;
             const observed=canTryHost?fractionalRegionOriginalMatches(fractional,view,
              originalContext.getImageData(scope[0],scope[1],regionWidth,regionHeight).data):null;
             const shouldStop=()=>artwork.stopped()||directCanvases[0]!==before;
@@ -2895,7 +2895,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
         async function getPageProof(embedded=false){
           if(!(embedded?embeddedProof:whiteProof)){
             const pv=originalPage.getViewport({scale:embedded?embeddedWordmarkScale:2.7}),kind=embedded?'embedded':'white';
-            if(Math.ceil(pv.width)*Math.ceil(pv.height)>12_000_000)return null;
+            if(!Number.isSafeInteger(Math.ceil(pv.width)*Math.ceil(pv.height)*4))return null;
             const cached=sourcePlaneReuse?await sourcePlaneReuse.read(kind,pv,()=>uiLayoutPhase(embedded?'ui-layout-source-plane-embedded-current':'ui-layout-source-plane-white-current')):null;
             const proof=cached??document.createElement('canvas');let renderTask=null;
             if(!cached){
@@ -2955,7 +2955,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
           if(photoRegions.some(q=>Math.min(e[2],q[2])>Math.max(e[0],q[0])&&Math.min(e[3],q[3])>Math.max(e[1],q[1])))return null;
           const [xx,yy]=p.pv.convertToViewportPoint(e[0],e[3]),[rr,bb]=p.pv.convertToViewportPoint(e[2],e[1]);
           const X=Math.floor(xx),Y=Math.floor(yy),W=Math.ceil(rr)-X,H=Math.ceil(bb)-Y;
-          if(X<0||Y<0||W<1||H<1||W*H>4500||X+W>p.proof.width||Y+H>p.proof.height)return null;
+          if(X<0||Y<0||W<1||H<1||!Number.isSafeInteger(W*H*4)||X+W>p.proof.width||Y+H>p.proof.height)return null;
           const canvas=document.createElement('canvas');
           canvas.width=p.proof.width;canvas.height=p.proof.height;
           try{
@@ -3133,7 +3133,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
           procedureGuards.push(live);
           const work=(async()=>{try{
             const W=p.proof.width,H=p.proof.height,x=Math.floor(left),y=Math.floor(top),probe=[x,y,Math.ceil(right)-x,Math.ceil(bottom)-y];
-            if(W*H>4_000_000||!live())return null;
+            if(!Number.isSafeInteger(W*H*4)||!live())return null;
             nativeLabelItems??=(await readOriginalRaw()).items;
             if(!live())return null;
             const plan=planNeutralNativeInk({source,box,items:nativeLabelItems,list:opList,ops:pdfjs.OPS,viewport:p.pv,probe,top,bottom,width:W,height:H,resolveFont:name=>originalPage.commonObjs.get(name),rendererVersion:pdfjs.version});
@@ -3320,7 +3320,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
             const planes=[];
             for(const scale of [4,5.4,8.1]){
               const view=originalPage.getViewport({scale}),[X,Y,R,B]=coords(view,probe),W=R-X,H=B-Y;
-              if(X<0||Y<0||R>Math.ceil(view.width)||B>Math.ceil(view.height)||W<14||H<12||W*H>350000)return reject('flat-small-white-held');
+              if(X<0||Y<0||R>Math.ceil(view.width)||B>Math.ceil(view.height)||W<=0||H<=0||!Number.isSafeInteger(W*H*4))return reject('flat-small-white-held');
               const c=document.createElement('canvas');c.width=W;c.height=H;
               try{
                 await originalPage.render({canvas:c,viewport:view,transform:[1,0,0,1,-X,-Y],background:'white'}).promise;
@@ -3340,7 +3340,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
             const highColors=[];
             for(const {view,X,Y,W,H,pixels} of planes){
               const [l,t,r,b]=coords(view,refined.rect),width=r-l,height=b-t;
-              if(l<X||t<Y||r>X+W||b>Y+H||width*height>350000)return reject('flat-small-white-held');
+              if(l<X||t<Y||r>X+W||b>Y+H||!Number.isSafeInteger(width*height*4))return reject('flat-small-white-held');
               const selected=new Uint8ClampedArray(width*height*4);
               for(let y=t;y<b;y++){const start=((y-Y)*W+l-X)*4;selected.set(pixels.subarray(start,start+width*4),(y-t)*width*4);}
               const inner=coords(view,refined.base,true).map((v,i)=>v-(i%2?t:l));
@@ -3536,7 +3536,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
           const pts=state==='manual-image-caption'?9:6.5, px=3;
           context.font=pts*px+'px "PingFang TC","Microsoft JhengHei","Noto Sans CJK TC",sans-serif';
           const width=context.measureText(translation).width/px+8;
-          if(width>180)return false;
+          if(!Number.isFinite(width)||width<=0)return false;
           const h=state==='manual-image-caption'?15:11, snapshot=await getPageProof();
           if(!snapshot)return false;
           const {pv,proof,context:pix}=snapshot;
@@ -3823,7 +3823,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
           const [l,t0]=pv.convertToViewportPoint(box.x-1,box.y+box.h+1);
           const [r,b0]=pv.convertToViewportPoint(box.x+box.w+1,box.y-box.h*.34);
           const x=Math.floor(l),y=Math.floor(t0),w=Math.ceil(r)-x,h=Math.ceil(b0)-y;
-          if(x<0||y<0||w<12||h<12||x+w>proof.width||y+h>proof.height||w*h>18000)return false;
+          if(x<0||y<0||w<=0||h<=0||x+w>proof.width||y+h>proof.height||!Number.isSafeInteger(w*h*4))return false;
           const [left,top]=pv.convertToPdfPoint(x,y),[right,bottom]=pv.convertToPdfPoint(x+w,y+h);
           const region=[left,bottom,right,top];
           annotationBoxes??=(await readOriginalDisplayAnnotations()).map(a=>a.rect).filter(a=>Array.isArray(a)&&a.length===4);
@@ -3891,7 +3891,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
           const [l,top0]=pv.convertToViewportPoint(box.x-1,box.y+box.h+1);
           const [r,bottom0]=pv.convertToViewportPoint(box.x+box.w+1,box.y-box.h*.34);
           const x=Math.floor(l),y=Math.floor(top0),w=Math.ceil(r)-x,h=Math.ceil(bottom0)-y;
-          if(x<0||y<0||w<12||h<12||w*h>nativeWhiteProcedureMaxPixels||x+w>proof.width||y+h>proof.height)return false;
+          if(x<0||y<0||w<=0||h<=0||!Number.isSafeInteger(w*h*4)||x+w>proof.width||y+h>proof.height)return false;
           const [left,top]=pv.convertToPdfPoint(x,y),[right,bottom]=pv.convertToPdfPoint(x+w,y+h);
           const region=[left,bottom,right,top],overlaps=([l,b,r,t])=>l<right&&r>left&&b<top&&t>bottom;
           const allAnnotations=nativeWhiteProcedureAnnotationBoxes(await readOriginalAnnotations());
@@ -3949,7 +3949,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
           const [l,t0]=pv.convertToViewportPoint(b.x-.7,b.y+b.h);
           const [r,b0]=pv.convertToViewportPoint(b.x+b.w+.7,b.y-b.h*.30);
           const x=Math.floor(l), y=Math.floor(t0), w=Math.ceil(r)-x,h=Math.ceil(b0)-y;
-          if(x<0||y<0||w<12||h<12||x+w>proof.width||y+h>proof.height||w*h>18000)return false;
+          if(x<0||y<0||w<=0||h<=0||x+w>proof.width||y+h>proof.height||!Number.isSafeInteger(w*h*4))return false;
           const [left,top]=pv.convertToPdfPoint(x,y),[right,bottom]=pv.convertToPdfPoint(x+w,y+h);
           const region=[left,bottom,right,top];
           annotationBoxes??=(await readOriginalDisplayAnnotations()).map(a=>a.rect).filter(a=>Array.isArray(a)&&a.length===4);
@@ -4174,7 +4174,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
           if(pix.length===2)pix[1][3]=pix[0][1];
           const [x,y,r,b]=pix.reduce((a,q)=>[Math.min(a[0],q[0]),Math.min(a[1],q[1]),Math.max(a[2],q[2]),Math.max(a[3],q[3])]);
           const w=r-x,h=b-y;
-          if(x<0||y<0||r>p.proof.width||b>p.proof.height||w<12||h<12||w*h>50000)return false;
+          if(x<0||y<0||r>p.proof.width||b>p.proof.height||w<=0||h<=0||!Number.isSafeInteger(w*h*4))return false;
           const before=p.context.getImageData(x,y,w,h).data,clean=p.clean.context.getImageData(x,y,w,h).data;
           if(!verifyBomPaintPixels(before,clean,w,h,pix.map(q=>q.map((v,i)=>v-(i%2?y:x)))))return false;
           const tiles=pix.map(([l,t,r,b])=>{
@@ -4230,7 +4230,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
             const [left,top]=proof.pv.convertToViewportPoint(rect[0],rect[3]);
             const [right,bottom]=proof.pv.convertToViewportPoint(rect[2],rect[1]);
             const x=Math.ceil(left),y=Math.floor(top),w=Math.floor(right)-x,h=Math.ceil(bottom)-y;
-            if(x<0||y<0||w<20||h<12||w*h>10000||x+w>proof.proof.width||y+h>proof.proof.height)return false;
+            if(x<0||y<0||w<=0||h<=0||!Number.isSafeInteger(w*h*4)||x+w>proof.proof.width||y+h>proof.proof.height)return false;
             const normal=proof.context.getImageData(x,y,w,h).data,clean=proof.clean.context.getImageData(x,y,w,h).data;
             const ink=pdfInk(normal,clean);
             if(ink!=='rgb(0, 0, 0)')return false;
@@ -4333,7 +4333,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
               if(blocked.some(q=>overlap(tile.rect,q)))return false;
               const [lx,ty]=proof.pv.convertToViewportPoint(l,top),[rx,by]=proof.pv.convertToViewportPoint(r,b);
               const x=(tile.ceilLeft?Math.ceil:Math.floor)(lx),y=Math.floor(ty),w=Math.ceil(rx)-x,h=Math.ceil(by)-y;
-              if(w<8||h<12||w*h>30000||x<0||y<0||x+w>proof.proof.width||y+h>proof.proof.height)return false;
+              if(w<=0||h<=0||!Number.isSafeInteger(w*h*4)||x<0||y<0||x+w>proof.proof.width||y+h>proof.proof.height)return false;
               const a=proof.context.getImageData(x,y,w,h).data,clean=proof.clean.context.getImageData(x,y,w,h).data;
               const selective=kept.getImageData(x,y,w,h).data;
               if(!verifyBomPaintPixels(a,clean,w,h,[[0,0,w,h]])||pdfInk(a,clean)!=='rgb(0, 0, 0)'||
@@ -4880,7 +4880,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
                   const prefixRect={x:inkBox.x,y:box.y-box.h*.22,width:cw/scale,height:ch/scale};
                   if(await stamp(c,prefixRect)){
                     if(direct&&!sku&&!exactOwnerLedger&&nativeRegion&&runs.length===2&&Number.isFinite(runs[1]?.w)&&runs[1].w>0){
-                      const prefixBox=pixelBox(prefixRect),urlBox=pixelBox({x:runs[1].x,y:box.y-box.h*.22,width:runs[1].w,height:box.h*1.12}),before=directCanvases[0].getContext('2d'),bounded=q=>q[0]>=0&&q[1]>=0&&q[2]<=before.canvas.width&&q[3]<=before.canvas.height&&(q[2]-q[0])*(q[3]-q[1])<=65536;
+                      const prefixBox=pixelBox(prefixRect),urlBox=pixelBox({x:runs[1].x,y:box.y-box.h*.22,width:runs[1].w,height:box.h*1.12}),before=directCanvases[0].getContext('2d'),bounded=q=>q[0]>=0&&q[1]>=0&&q[2]<=before.canvas.width&&q[3]<=before.canvas.height&&Number.isSafeInteger((q[2]-q[0])*(q[3]-q[1])*4);
                       if(bounded(prefixBox)&&bounded(urlBox)){
                         const read=(ctx,q)=>ctx.getImageData(q[0],q[1],q[2]-q[0],q[3]-q[1]).data,priorPrefix=read(before,prefixBox),priorUrl=read(before,urlBox),finalPrefix=read(target,prefixBox),finalUrl=read(target,urlBox);
                         const boxes=pdfCurrentTrailingLinkDraftPlacement({runs,source:t.orig,target:t.tr,prefixBox,urlBox,beforePrefix:priorPrefix,afterPrefix:finalPrefix,beforeUrl:priorUrl,afterUrl:finalUrl});
@@ -5297,7 +5297,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
             let stampCanvas=c;
             try{
             if(genericPageToken){
-              if(draw.length!==t.boxes.length||box!==t.boxes[i]||(!genericTargetGroup&&(draw.length!==1||line!==t.tr))||compact||expanded||emphasis||opposingSeam||touchesScopedMargin||removedUnderlines.length||finalUnderlines.length||underlines.length||highlights.length||oldInline.length||inlineMarks.length||shift!==0||(line?inkRuns.length!==1:inkRuns.length!==0)||!genericRaster||c.width*c.height>65536){return rejectGenericOwner('generic-stamp-tile-shape-held');}
+              if(draw.length!==t.boxes.length||box!==t.boxes[i]||(!genericTargetGroup&&(draw.length!==1||line!==t.tr))||compact||expanded||emphasis||opposingSeam||touchesScopedMargin||removedUnderlines.length||finalUnderlines.length||underlines.length||highlights.length||oldInline.length||inlineMarks.length||shift!==0||(line?inkRuns.length!==1:inkRuns.length!==0)||!genericRaster||!Number.isSafeInteger(c.width*c.height*4)){return rejectGenericOwner('generic-stamp-tile-shape-held');}
               const backing=g.getImageData(0,0,c.width,c.height).data;
               stampCanvas=Object.assign(document.createElement('canvas'),{width:c.width,height:c.height});
               const actual=paintCanonicalReviewedGenericTarget({canvas:stampCanvas,backing,run:inkRuns[0]??null,baseline:inkBaseline,maxWidth:box.w*scale});

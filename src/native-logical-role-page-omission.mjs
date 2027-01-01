@@ -496,7 +496,7 @@ const reviewedDamagedCanvasRowDrift=new WeakSet();
 export function readReviewedDamagedCanvasRowAlpha(token,{rows,omissionPdf,omissionSha,pageNumber}={},row,pixels,width,height){
  try{
   const r=reviewedDamagedPaintRows.get(token),matches=()=>!!r&&r.rows===rows&&r.omission.bytes===omissionPdf&&r.omission.binding.sha===omissionSha&&r.omission.binding.pageNumber===pageNumber&&r.rows.includes(row);
-  if(!matches()||!reviewedFixedBytes(pixels,true)||reviewedDamagedCanvasRowDrift.has(pixels)||!Number.isSafeInteger(width)||!Number.isSafeInteger(height)||width<1||height<1||width*height>300000||pixels.length!==width*height*4)return null;
+  if(!matches()||!reviewedFixedBytes(pixels,true)||reviewedDamagedCanvasRowDrift.has(pixels)||!Number.isSafeInteger(width)||!Number.isSafeInteger(height)||width<1||height<1||!Number.isSafeInteger(width*height*4)||pixels.length!==width*height*4)return null;
   const sealed=copyReviewedFixedBytes(pixels,true);
   if(!r.sync()||!matches())return null;
   if(!equalReviewedFixedBytes(copyReviewedFixedBytes(pixels,true),sealed)){reviewedDamagedCanvasRowDrift.add(pixels);return null;}

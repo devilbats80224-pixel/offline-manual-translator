@@ -125,7 +125,7 @@ export function finishAdaptiveRecordedRender(token,task){
 const recordedOriginalFrames=new WeakMap();
 export function finishAdaptiveRecordedOriginalFrame(token,task){
  try{const start=adaptiveRecordedStarts.get(token),proof=finishAdaptiveRecordedRender(token,task);if(!start||!proof)return null;
-  const {page,canvas,stamp}=start,w=canvas.width,h=canvas.height;if(!Number.isSafeInteger(w)||!Number.isSafeInteger(h)||w<1||h<1||w*h>1440000)return null;
+  const {page,canvas,stamp}=start,w=canvas.width,h=canvas.height;if(!Number.isSafeInteger(w)||!Number.isSafeInteger(h)||w<1||h<1||!Number.isSafeInteger(w*h*4))return null;
   const pixels=canvas.getContext('2d',{willReadFrequently:true}).getImageData(0,0,w,h).data,bytes=copyReviewedFixedBytes(pixels,true);
   if(!proof.current())return null;recordedOriginalFrames.set(canvas,{page,stamp,w,h,proof,bytes,valid:true});return proof;
  }catch{return null;}

@@ -45,7 +45,7 @@ export async function prepareOrdinarySelectedCleanCrop({doc,section,source,editi
   const project=q=>{const [l,t]=viewport.convertToViewportPoint(q[0],q[3]),[r,b]=viewport.convertToViewportPoint(q[2],q[1]);return [Math.floor(l),Math.floor(t),Math.ceil(r),Math.ceil(b)];};
   const supports=rows.flatMap(r=>r.bounds.map(project)),original=rows.flatMap(r=>[project(r.scope),...r.bounds.map(project)]);
   const crop=[Math.min(...original.map(q=>q[0]))-1,Math.min(...original.map(q=>q[1]))-1,Math.max(...original.map(q=>q[2]))+1,Math.max(...original.map(q=>q[3]))+1], [L,T,R,B]=crop,w=R-L,h=B-T;
-  if(!inside(crop,[0,0,before.width,before.height])||w*h>180000||w<8||h<8||!links.disjoint(rows.map(r=>r.scope))||rasters.some(q=>overlap(project(q),crop)))return hold('crop');
+  if(!inside(crop,[0,0,before.width,before.height])||!Number.isSafeInteger(w*h*4)||w<1||h<1||!links.disjoint(rows.map(r=>r.scope))||rasters.some(q=>overlap(project(q),crop)))return hold('crop');
   const foreign=native.filter(r=>r.kind!=='vector').map(r=>project(r.scope)),protectedPixels=[...foreign,...rasters.map(project),...links.scopes.map(project)];
   const read=()=>before.getContext('2d').getImageData(L,T,w,h).data,old=new Uint8ClampedArray(read()),clean=createCanvas(w,h),g=clean?.getContext('2d',{willReadFrequently:true});
   if(!g||clean===before||clean.width!==w||clean.height!==h)return hold('canvas');

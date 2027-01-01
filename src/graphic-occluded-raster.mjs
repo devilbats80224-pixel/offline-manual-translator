@@ -13,7 +13,7 @@ export async function proveInvisibleEarlierRasterWindow({page,list,ops,figure,fo
   for(const {canvas,view} of planes){
    if(!live()||!canvas||!view)return false;
    const A=view.convertToViewportPoint(rect[0],rect[3]),Z=view.convertToViewportPoint(rect[2],rect[1]),x=Math.floor(A[0]),y=Math.floor(A[1]),w=Math.ceil(Z[0])-x,h=Math.ceil(Z[1])-y;
-   if(![x,y,w,h].every(Number.isSafeInteger)||x<0||y<0||w<1||h<1||x+w>canvas.width||y+h>canvas.height||w*h>350000)return false;
+   if(![x,y,w,h].every(Number.isSafeInteger)||x<0||y<0||w<1||h<1||x+w>canvas.width||y+h>canvas.height||!Number.isSafeInteger(w*h*4))return false;
    const ctx=canvas.getContext('2d',{willReadFrequently:true}),before=ctx.getImageData(x,y,w,h).data,read=()=>ctx.getImageData(x,y,w,h).data,omit=embeddedRasterOmission(claim,ops),local=createCanvas(w,h);
    try{await page.render({canvas:local,viewport:view,transform:[1,0,0,1,-x,-y],background:'white',operationsFilter:omit.filter}).promise;
     if(!live()||!omit.selected()||!sameRgba(before,read()))return false;

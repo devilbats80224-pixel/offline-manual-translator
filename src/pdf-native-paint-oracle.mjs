@@ -75,7 +75,7 @@ async function* reopenPartition({source,owned,omitted,retained,binding,sourceRec
   for(const scale of selected){
    const vp=first.getViewport({scale}),width=Math.ceil(vp.width),height=Math.ceil(vp.height);
    if(!Number.isSafeInteger(width)||!Number.isSafeInteger(height)||width<1||height<1||
-      width>4096||height>4096||width*height>13_000_000)return;
+      !Number.isSafeInteger(width*height*4))return;
    const group=projectNativePdfRect(vp,target,width,height),paperPixels=paper&&projectNativePdfRect(vp,paper,width,height);
    if(!group||paper&&!paperPixels)return;
    const planes=held.map(({page})=>({page,viewport:page.getViewport({scale})}));

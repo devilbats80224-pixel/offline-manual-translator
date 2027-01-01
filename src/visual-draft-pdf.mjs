@@ -80,7 +80,7 @@ export async function composeCurrentVisualDraftPdf({frames,sourceSHA,current,nat
   for(let ordinalIndex=1;ordinalIndex<=baseCount;ordinalIndex++){
    const f=byPage.get(ordinalIndex);if(!f){if(!live()||!copies.has(ordinalIndex))return null;doc.addPage(copies.get(ordinalIndex));continue;}
    const {page:ordinal,width:w,height:h,rotation:r,canvasWidth:pw,canvasHeight:ph,png,pngSHA}=f;
-   if(!live(f)||ordinal!==ordinalIndex||!finite(w,1,14400)||!finite(h,1,14400)||![0,90,180,270].includes(r)||!Number.isSafeInteger(pw)||!Number.isSafeInteger(ph)||pw<1||ph<1||pw*ph>25e6||!pngGeometry(png,pw,ph)||!exactDigest(pngSHA)||!Array.isArray(f.rows)||f.rows.length>3000)return null;
+   if(!live(f)||ordinal!==ordinalIndex||!finite(w,1,14400)||!finite(h,1,14400)||![0,90,180,270].includes(r)||!Number.isSafeInteger(pw)||!Number.isSafeInteger(ph)||pw<1||ph<1||!Number.isSafeInteger(pw*ph*4)||!pngGeometry(png,pw,ph)||!exactDigest(pngSHA)||!Array.isArray(f.rows)||f.rows.length>3000)return null;
    total+=png.length;if(total>limit)return null;const imageBytes=png.slice();if(await H(imageBytes)!==pngSHA||!live(f))return null;
    const rows=f.rows.map(row=>sourceRow(row,pw,ph));if(rows.some(x=>!x)||new Set(rows.map(x=>x.rowId)).size!==rows.length)return null;
    const vw=r%180?h:w,vh=r%180?w:h,page=doc.addPage([w,h]);page.setRotation(degrees(r));

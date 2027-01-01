@@ -55,7 +55,7 @@ export async function prepareSeparatedFooterLocalPreview({plan,page,list,OPS,bef
   const project=q=>{const [l,t]=viewport.convertToViewportPoint(q[0],q[3]),[r,b]=viewport.convertToViewportPoint(q[2],q[1]);return [Math.floor(l),Math.floor(t),Math.ceil(r),Math.ceil(b)];};
   const sourceBox=project(scope),pageEdge=project([minX,minY,maxX,maxY]);
   const l=Math.max(0,sourceBox[0]-2),t=Math.max(0,sourceBox[1]-2),r=Math.min(before.width,sourceBox[2]+2),bottom=Math.min(before.height,pageEdge[3]-3),w=r-l,h=bottom-t;
-  if(w<10||h<10||w*h>90000||h>150||bottom<=sourceBox[3]+8)return null;
+  if(w<1||h<1||!Number.isSafeInteger(w*h*4)||bottom<=sourceBox[3]+8)return null;
   const origin=before.getContext('2d'),attrs=origin.getContextAttributes?.(),snapshot=origin.getImageData(l,t,w,h),localScope=[0,0,w,sourceBox[3]-t+2];
   if(!within(localScope,w,h))return null;
   const make=(width,height)=>{const c=createCanvas(width,height);if(!c||c===before||c===target.canvas||c.width!==width||c.height!==height)throw Error('canvas');made.push(c);return c;};

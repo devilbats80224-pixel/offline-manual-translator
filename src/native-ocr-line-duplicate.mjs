@@ -141,7 +141,7 @@ export async function observeNativeOcrLineDuplicates({doc,page,originalPage,sour
   if(!plans.length&&titleLabels.length!==1)return 0;
   const a=sourceTask?._internalRenderTask,w=sourceCanvas.width,h=sourceCanvas.height;
   if(!finished(a)||a._pageIndex!==page-1||a.commonObjs!==originalPage.commonObjs||a.objs!==originalPage.objs||a.params.canvas!==sourceCanvas||a.params.viewport!==view||a.params.background!=='white'||a.params.transform!==null||a._operationsFilter!==null||
-   !exact(view.transform,originalPage.getViewport({scale:view.scale}).transform)||w!==Math.ceil(view.width)||h!==Math.ceil(view.height)||w*h>5_000_000)return 0;
+   !exact(view.transform,originalPage.getViewport({scale:view.scale}).transform)||w!==Math.ceil(view.width)||h!==Math.ceil(view.height)||!Number.isSafeInteger(w*h*4))return 0;
   if(titleLabels.length===1){const raw=await originalPage.getTextContent();if(current()!==true||!finished(a))return 0;const plan=titlePlan(doc,page,titleLabels[0],view,regions,inventory,raw);if(!plan)return 0;plans.push(plan);}
   const codes=['showText','showSpacedText','nextLineShowText','nextLineSetSpacingShowText'].map(k=>OPS[k]);if(codes.some(x=>!Number.isSafeInteger(x))||new Set(codes).size!==4)return 0;
   const skip=new Set(codes),filter=(i,o)=>!skip.has(o.fnArray[i]);

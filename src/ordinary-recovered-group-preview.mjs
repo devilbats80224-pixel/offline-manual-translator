@@ -50,7 +50,7 @@ async function prepareMeasuredWholeGroup({doc,section,ordinal,body,ordinals,targ
   // independent printed-role rows retain their separate source anchors.
   if(!proof.distinctTargetLines){const area=ordinaryLocalVacantArea({area:toPDF(minimal),sourceScopes:scopes,viewport,before,host,foreign:protectedScopes,nominalSize:Math.min(...proof.rows.map(r=>r.h))});if(area&&links.disjoint([area]))crop=project(area);}
   const [L,T,R,B]=crop,w=R-L,h=B-T;
-  if(L<0||T<0||R>before.width||B>before.height||w*h>180000||!links.disjoint(scopes)||rasters.some(r=>overlap(project(r),crop)))return hold('crop');
+  if(L<0||T<0||R>before.width||B>before.height||!Number.isSafeInteger(w*h*4)||!links.disjoint(scopes)||rasters.some(r=>overlap(project(r),crop)))return hold('crop');
   const original=before.getContext('2d').getImageData(L,T,w,h),prior=host.getImageData(L,T,w,h),base=new Uint8ClampedArray(prior.data);
   const make=()=>{const c=createCanvas(w,h);if(c===before||c===host.canvas||made.includes(c)||c.width!==w||c.height!==h)throw Error('canvas');made.push(c);return c;};
   const clean=make(),g=clean.getContext('2d',{willReadFrequently:true});let binding=null,alpha=null,display=null,failed=false;

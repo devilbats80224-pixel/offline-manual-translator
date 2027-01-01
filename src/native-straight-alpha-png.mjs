@@ -29,7 +29,7 @@ export async function encodeNativeStraightAlphaPng({rgba,width,height,ink,signal
  let reader,writer,writing,raw;
  const abort=()=>{if(reader)void reader.cancel().catch(()=>{});if(writer)void writer.abort().catch(()=>{});};
  try{
-  if(!integer(width,1,2000)||!integer(height,1,400)||width*height>300000||
+  if(!integer(width,1,0xffffffff)||!integer(height,1,0xffffffff)||!Number.isSafeInteger(width*height*4)||
      typeof ink!=='string'||!/^#[0-9a-f]{6}$/u.test(ink)||typeof CompressionStream!=='function'||signal?.aborted)return null;
   const storage=rgbaStorage(rgba,width*height*4);if(!storage)return null;
   const rgb=ink.slice(1).match(/../gu).map(v=>parseInt(v,16)),stride=width*4+1,alpha=new Uint8Array(width*height);

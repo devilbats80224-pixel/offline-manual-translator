@@ -327,7 +327,7 @@ export function ordinaryLocalCropAdmissible({area,pixelBounds,pageSize,shows,nat
  // and exact mounted original. A real in-page crop may exceed the old
  // fixed allocation threshold (including a one-pixel viewport roundtrip).
  // Actual omission, protected ink and target fit remain independent.
- if(L<0||T<0||R>width||B>height||w<=0||h<=0||!naturalOrdinary&&(w<20||h<12||w*h>90000||h>160))return false;
+ if(L<0||T<0||R>width||B>height||w<=0||h<=0||!Number.isSafeInteger(w*h*4))return false;
  return shows.every(s=>Array.isArray(s?.bounds)&&s.bounds.length===4&&s.bounds.every(Number.isFinite)&&s.bounds[0]<s.bounds[2]&&s.bounds[1]<s.bounds[3]&&s.bounds[0]>=area[0]&&s.bounds[1]>=area[1]&&s.bounds[2]<=area[2]&&s.bounds[3]<=area[3]);
  }catch{return false;}
 }
@@ -587,7 +587,7 @@ export function commitProtectedLocalMultilinePreview({prepared,host,ledger,curre
  try{
   if(!prepared?.imageData||typeof prepared.current!=='function'||typeof ledger?.accept!=='function'||typeof current!=='function'||typeof verify!=='function'||current()!==true||prepared.current()!==true||verify()!==true)return false;
   const {width,height}=host.canvas,{x,y,boxes,imageData}=prepared;
-  if(!Number.isSafeInteger(width)||!Number.isSafeInteger(height)||width*height>2e6||!Number.isSafeInteger(x)||!Number.isSafeInteger(y)||x<0||y<0||imageData.width<1||imageData.height<1||x+imageData.width>width||y+imageData.height>height||!Array.isArray(boxes)||!boxes.length)return false;
+  if(!Number.isSafeInteger(width)||!Number.isSafeInteger(height)||!Number.isSafeInteger(width*height*4)||!Number.isSafeInteger(x)||!Number.isSafeInteger(y)||x<0||y<0||imageData.width<1||imageData.height<1||x+imageData.width>width||y+imageData.height>height||!Array.isArray(boxes)||!boxes.length)return false;
   backup=host.getImageData(0,0,width,height);
   if(current()!==true||prepared.current()!==true||verify()!==true)return false;
   changed=true;host.putImageData(imageData,x,y);
@@ -646,7 +646,7 @@ export function readOrdinaryTypedFigureStyles({source,target,roles,marks}={}){
 }
 export function verifyOrdinaryWhiteParagraphPixels({original,host,clean,width:w,height:h,sourceLines,target,targetLines,protectedBoxes=[],sourceColors=[],targetColors=[],onHeld=()=>{}}={}){
  const fail=reason=>{try{onHeld(reason);}catch{}return null;};
- if(!Number.isSafeInteger(w)||!Number.isSafeInteger(h)||w<1||h<1||w*h>180000||![original,host,clean,target].every(p=>p instanceof Uint8ClampedArray&&p.length===w*h*4)||!eq(original,host)||!Array.isArray(sourceLines)||!Array.isArray(targetLines)||!sourceLines.length||!targetLines.length||[...sourceLines,...targetLines,...protectedBoxes].some(q=>!whiteRect(q)))return fail('shape');
+ if(!Number.isSafeInteger(w)||!Number.isSafeInteger(h)||w<1||h<1||!Number.isSafeInteger(w*h*4)||![original,host,clean,target].every(p=>p instanceof Uint8ClampedArray&&p.length===w*h*4)||!eq(original,host)||!Array.isArray(sourceLines)||!Array.isArray(targetLines)||!sourceLines.length||!targetLines.length||[...sourceLines,...targetLines,...protectedBoxes].some(q=>!whiteRect(q)))return fail('shape');
  const sourceCounts=sourceLines.map(()=>0),targetCounts=targetLines.map(()=>0);let sourceInk=0,targetInk=0,targetStrong=0;
  for(let k=0;k<original.length;k+=4){
   const x=(k/4)%w,y=Math.floor(k/(4*w));if(!white(clean,k))return fail('backing');
@@ -670,7 +670,7 @@ export function composeOrdinaryNaturalOwner({original,host,clean,alpha,width:w,h
  const fail=reason=>{try{onHold?.(reason);}catch{}return null;};
  try{
   if(!Array.isArray(background)||background.length!==4||background[3]!==255||!Array.isArray(ink)||ink.length!==3||[...background,...ink].some(v=>!Number.isInteger(v)||v<0||v>255))return fail('palette');
-  if(!Number.isSafeInteger(w)||!Number.isSafeInteger(h)||w<1||h<1||w*h>180000||![original,host,clean,alpha].every(p=>p instanceof Uint8ClampedArray&&p.length===w*h*4)||!whiteRect(sourceBox)||!Array.isArray(targetBoxes)||!targetBoxes.length||targetBoxes.some(q=>!whiteRect(q)))return fail('input');
+  if(!Number.isSafeInteger(w)||!Number.isSafeInteger(h)||w<1||h<1||!Number.isSafeInteger(w*h*4)||![original,host,clean,alpha].every(p=>p instanceof Uint8ClampedArray&&p.length===w*h*4)||!whiteRect(sourceBox)||!Array.isArray(targetBoxes)||!targetBoxes.length||targetBoxes.some(q=>!whiteRect(q)))return fail('input');
   if(targetRoleLayers!==null&&(!Array.isArray(targetRoleLayers)||!targetRoleLayers.length||targetRoleLayers.some(r=>!Array.isArray(r.ink)||r.ink.length!==3||r.ink.some(v=>!Number.isInteger(v)||v<0||v>255)||!(r.alpha instanceof Uint8ClampedArray)||r.alpha.length!==w*h*4)))return fail('target-role-layers');
   const out=host.slice(),lineCounts=targetBoxes.map(()=>0),isBackground=(pixels,k)=>background.every((v,i)=>pixels[k+i]===v);let sourceInk=0,strong=0,targetInk=0;
   for(let k=0;k<original.length;k+=4){const x=k/4%w,y=Math.floor(k/(4*w)),owned=whiteContains(sourceBox,x,y),sourceDelta=original[k]!==clean[k]||original[k+1]!==clean[k+1]||original[k+2]!==clean[k+2]||original[k+3]!==clean[k+3];
@@ -767,7 +767,7 @@ export async function prepareOrdinaryWhiteParagraphPreview({readings,doc,section
   // Exact SHOW support is allowed to reach its raw line envelope. Crop
   // cannot grow into any foreign object, protected paint or other text.
   const sourceRect=clipProject(area,viewport);let rect=sourceRect,[L,T,R,B]=rect,w=R-L,h=B-T;
-  const cropAllowed=(box,nativeArea)=>{const [l,t,r,b]=box,width=r-l,height=b-t;return whiteRect(nativeArea)&&whiteRect(box)&&width>=16&&height>=8&&width*height<=180000&&height<=200&&l>=0&&t>=0&&r<=before.width&&b<=before.height&&links.disjoint([nativeArea])&&!foreign.some(q=>!whiteRect(q)||overlap(clipProject(q,viewport),box))&&!protectedBoxes.some(q=>overlap(q,box));};
+  const cropAllowed=(box,nativeArea)=>{const [l,t,r,b]=box,width=r-l,height=b-t;return whiteRect(nativeArea)&&whiteRect(box)&&width>0&&height>0&&Number.isSafeInteger(width*height*4)&&l>=0&&t>=0&&r<=before.width&&b<=before.height&&links.disjoint([nativeArea])&&!foreign.some(q=>!whiteRect(q)||overlap(clipProject(q,viewport),box))&&!protectedBoxes.some(q=>overlap(q,box));};
   if(!cropAllowed(rect,area))return hold('vacancy-geometry');
   const authored=await readOrdinaryWhiteRenderedShowRoles({source,edition,pageNumber:section.p,page,list,OPS,indices:ids,sourceSession,current:active,typedCallout:typed,ordinaryAuthoredInk:!!ordinaryScene});
   const ordinaryInk=ordinarySingleDraw===true&&!typed&&authored?.roles.length&&authored.roles.every(r=>r.ink===authored.roles[0].ink)&&/^#[0-9a-f]{6}$/iu.test(authored.roles[0].ink)?authored.roles[0].ink:null;

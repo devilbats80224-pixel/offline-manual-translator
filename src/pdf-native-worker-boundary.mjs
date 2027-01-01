@@ -167,13 +167,13 @@ export function boundedScopedSaveWorkerRequest({source,sourceSha,contextualOrigi
 function readFractionalReply(wire,request,finalSha){
  const view=wire?.view;
  if(!view||view.sourceSha!==request.sourceSha||view.finalSha!==finalSha||view.page!==request.plan.pageNumber||
-    !integer(view.width,1,4096)||!integer(view.height,1,4096)||view.width*view.height>13_000_000||
+    !Number.isSafeInteger(view.width)||view.width<1||!Number.isSafeInteger(view.height)||view.height<1||!Number.isSafeInteger(view.width*view.height*4)||
     !box(view.scope)||!view.scope.every(Number.isSafeInteger)||view.scope[0]<0||view.scope[1]<0||
     view.scope[2]>view.width||view.scope[3]>view.height||!Array.isArray(view.transform)||view.transform.length!==6||
     view.transform.some(v=>!finite(v))||view.transform[0]<=0||view.transform[0]!==-view.transform[3]||
     view.transform[1]!==0||view.transform[2]!==0)return null;
  const pixels=(view.scope[2]-view.scope[0])*(view.scope[3]-view.scope[1]);
- if(!integer(pixels,1,200_000)||
+ if(!Number.isSafeInteger(pixels*4)||pixels<1||
     ![wire.host,wire.rgba].every(b=>b instanceof Uint8Array&&b.byteLength===pixels*4&&
     !(typeof SharedArrayBuffer!=='undefined'&&b.buffer instanceof SharedArrayBuffer)))return null;
  return {view:{sourceSha:view.sourceSha,finalSha:view.finalSha,page:view.page,width:view.width,height:view.height,scope:view.scope.slice(),transform:view.transform.slice()},

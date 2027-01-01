@@ -7,7 +7,7 @@ import {readAdjacentRawImageIdentity} from './reviewed-adjacent-wordmark.mjs';
 import {mapOwnedDirectLabel} from './local-photo-label-placement.mjs';
 import {printedNumericInvariant} from './printed-literal-policy.mjs';
 const same=(a,b)=>a?.length===b?.length&&a.every((x,i)=>x===b[i]),box=r=>Array.isArray(r)&&r.length===4&&r.every(Number.isFinite)&&r[0]<r[2]&&r[1]<r[3],overlaps=(a,b)=>a[0]<b[2]&&b[0]<a[2]&&a[1]<b[3]&&b[1]<a[3],hash=async b=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',b)),v=>v.toString(16).padStart(2,'0')).join('');
-const px=(w,h)=>Number.isSafeInteger(w)&&Number.isSafeInteger(h)&&w>0&&h>0&&w*h<=2e6;
+const px=(w,h)=>Number.isSafeInteger(w)&&Number.isSafeInteger(h)&&w>0&&h>0&&Number.isSafeInteger(w*h*4);
 export function hasOrdinaryDirectFlatLabels(edition,page){return claims.owners.some(c=>c.edition===edition&&c.page===page&&c.labels.some(l=>l.mode==='flat-background'));}
 function opaqueRGBA(image,w,h){
  if(!image||image.bitmap||image.width!==w||image.height!==h||!px(w,h))return null;

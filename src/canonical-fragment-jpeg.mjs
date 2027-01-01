@@ -23,7 +23,7 @@ export async function decodeCanonicalFragmentJpeg({source,edition,page,claim,cur
  try{
   if(typeof __LITE__!=='undefined'&&__LITE__||typeof current!=='function'||current()!==true||!(source instanceof Uint8Array)||source.byteLength<14||source.byteLength>8*1024*1024||!digest(edition)||!Number.isSafeInteger(page)||page<1||!digest(claim?.rawImageSHA))return null;
   const {width,height}=claim,n=width*height;
-  if(!Number.isSafeInteger(width)||!Number.isSafeInteger(height)||width<1||height<1||n>2_000_000)return null;
+  if(!Number.isSafeInteger(width)||!Number.isSafeInteger(height)||width<1||height<1||!Number.isSafeInteger(n*4))return null;
   const bytes=new Uint8Array(source),live=()=>current()===true&&source.length===bytes.length&&source.every((v,i)=>v===bytes[i]);
   if(await sha(bytes)!==edition||!live())return null;
   const doc=await PDFDocument.load(bytes,{updateMetadata:false,throwOnInvalidObject:true});if(!live()||page>doc.getPageCount())return null;

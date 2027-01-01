@@ -63,7 +63,7 @@ const sameNativeRefs=(section,refs)=>refs.length===section.units.length&&refs.ev
 const labelGraph=labels=>JSON.stringify(labels.map(x=>[x.text,x.kind,x.confidence,x.rect,x.box,x.figure,x.readingOnly]));
 const observedCrop=async(canvas,r)=>{
  const x=Math.floor(r.x),y=Math.floor(r.y),right=Math.ceil(r.x+r.w),bottom=Math.ceil(r.y+r.h);
- const w=right-x,h=bottom-y;if(![x,y,right,bottom].every(Number.isSafeInteger)||x<0||y<0||right>canvas.width||bottom>canvas.height||w<=0||h<=0||w*h>120000)return null;
+ const w=right-x,h=bottom-y;if(![x,y,right,bottom].every(Number.isSafeInteger)||x<0||y<0||right>canvas.width||bottom>canvas.height||w<=0||h<=0||!Number.isSafeInteger(w*h*4))return null;
  const pixels=canvas.getContext('2d',{willReadFrequently:true})?.getImageData(x,y,w,h)?.data;
  if(!(pixels instanceof Uint8ClampedArray)||pixels.length!==w*h*4)return null;
  let dark=0,light=0;

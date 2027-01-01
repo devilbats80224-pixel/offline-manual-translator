@@ -937,7 +937,7 @@ export async function joinNativeDisjointPartsIntoProvedBase({source,sourceSha,ba
 async function adaptiveImageSignature(doc,ref,isMask=false){
  const N=PDFName.of,stream=ref instanceof PDFRef?doc.context.lookup(ref):null;if(!(stream instanceof PDFRawStream)||String(stream.dict.get(N('Type')))!=='/XObject'||String(stream.dict.get(N('Subtype')))!=='/Image')return null;
  const bytes=stream.getContents(),width=stream.dict.get(N('Width')),height=stream.dict.get(N('Height')),length=stream.dict.get(N('Length'));
- if(!(width instanceof PDFNumber)||!(height instanceof PDFNumber)||!(length instanceof PDFNumber)||length.asNumber()!==bytes.length||width.asNumber()<1||height.asNumber()<1||width.asNumber()*height.asNumber()>300000||bytes.length<1||bytes.length>4*1024*1024)return null;
+ if(!(width instanceof PDFNumber)||!(height instanceof PDFNumber)||!(length instanceof PDFNumber)||length.asNumber()!==bytes.length||width.asNumber()<1||height.asNumber()<1||!Number.isSafeInteger(width.asNumber())||!Number.isSafeInteger(height.asNumber())||!Number.isSafeInteger(width.asNumber()*height.asNumber()*4)||bytes.length<1||bytes.length>4*1024*1024)return null;
  const primitive=v=>{if(v instanceof PDFName||v instanceof PDFNumber||v instanceof PDFBool)return String(v);if(v instanceof PDFArray)return v.asArray().map(primitive);throw Error('unexpected-image-resource');};
  const pairs=[];for(const k of stream.dict.keys().sort((a,b)=>String(a).localeCompare(String(b)))){const name=String(k);if(name==='/Length'||name==='/SMask')continue;pairs.push([name,primitive(stream.dict.get(k))]);}
  const maskRef=stream.dict.get(N('SMask'));if(isMask&&maskRef!==undefined)return null;const mask=maskRef===undefined?null:await adaptiveImageSignature(doc,maskRef,true);
@@ -969,7 +969,7 @@ function adaptiveOpticalGeometry(tiles,view){
   const arr=(a,n)=>{if(!Array.isArray(a)||Object.getPrototypeOf(a)!==Array.prototype||a.length!==n||Reflect.ownKeys(a).length!==n+1)throw Error('optical-geometry');return Array.from({length:n},(_,i)=>own(a,String(i)));};
   const rect=q=>{const a=arr(q,4);if(!a.every(Number.isFinite)||a[0]>=a[2]||a[1]>=a[3])throw Error('optical-geometry');return a;};
   if(!Array.isArray(tiles)||tiles.length<1||tiles.length>24)return null;
-  return {tiles:arr(tiles,tiles.length).map(t=>{if(!t||Object.getPrototypeOf(t)!==Object.prototype||Reflect.ownKeys(t).length!==3)throw Error('optical-geometry');const box=rect(own(t,'box')),width=own(t,'width'),height=own(t,'height');if(!Number.isSafeInteger(width)||!Number.isSafeInteger(height)||width<1||height<1||width*height>300000)throw Error('optical-geometry');return {box,width,height};}),view:rect(view)};
+  return {tiles:arr(tiles,tiles.length).map(t=>{if(!t||Object.getPrototypeOf(t)!==Object.prototype||Reflect.ownKeys(t).length!==3)throw Error('optical-geometry');const box=rect(own(t,'box')),width=own(t,'width'),height=own(t,'height');if(!Number.isSafeInteger(width)||!Number.isSafeInteger(height)||width<1||height<1||!Number.isSafeInteger(width*height*4))throw Error('optical-geometry');return {box,width,height};}),view:rect(view)};
  }catch{return null;}
 }
 // One-use exact structural continuation. No parsed PDF objects escape
