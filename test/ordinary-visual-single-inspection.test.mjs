@@ -61,3 +61,29 @@ test('equivalent current Chinese and natural line changes are accepted, date/pol
  const polarity=make('核對表內日期 12/23。',[[0,0,30,10]],{second:'變更日期。',hash:'f'});assert.equal(polarity.complete,false);assert.deepEqual(polarity.evidence.bodyReadingHeld,[1]);assert.deepEqual(polarity.evidence.imagePlacementMissing,[]);
  const figure=make('核對表內日期 12/23。',[[0,0,30,10]],{wrongFigure:true,hash:'e'});assert.equal(figure.complete,false);assert.deepEqual(figure.evidence.bodyReadingHeld,[]);assert.deepEqual(figure.evidence.imagePlacementMissing,[0]);
 });
+
+test('actual Fo14 exact mounted recovered group reading plus independently placed continuation removes only a translation-missing diagnostic, not native ownership or Save hold',async()=>{
+ const {readAcceptedPageAssociation,readPositiveApprovedSense}=await import('../src/reviewed-accepted-page-associations.mjs');
+ const pack=JSON.parse(await readFile(new URL('../src/public-draft-result-pack.json',import.meta.url),'utf8')),phrasePack=JSON.parse(await readFile(new URL('../src/public-technical-phrase-pack.json',import.meta.url),'utf8'));
+ const edition='6b257c08507a149d252142216543f372a3c835b7af2f9fb9fba6625834a596e7',page=4,m=pack.find(x=>x.rawSHA===edition),section=structuredClone(m.nativeSkeleton[page-1]),body={lines:section.units.map(u=>u.orig),result:section.units.map(u=>u.orig),unresolved:section.units.map(()=>false)};
+ body.unresolved[6]=body.unresolved[7]=true;
+ const scope={edition,page,kind:'body-group'},source=body.lines.slice(6,8).join(' '),approved=readAcceptedPageAssociation({...scope,source}),target=approved.translation,tail=phrasePack.find(g=>g.edition===edition&&g.page===page&&g.rows[0].index===6).rows[2];body.result[8]=tail.target;
+ assert.equal(approved.sourceSHA,'47d43aaf91d755164b6f454edd4dbd8528827248fa2f54c70a1251467d62b7a2');assert.equal(approved.targetSHA,'eb344c7d95f38ff6f0bc940e497a0c323bfc15546e1567911f664ea091eac711');
+ const row={rowId:6,memberOrdinals:[6,7],source,translation:target,boxes:[[1,1,10,10]]},last={rowId:8,memberOrdinals:[8],source:body.lines[8],translation:tail.target,boxes:[[20,1,40,10]]},placement={page,state:'preview-only',kind:'ordinary-exact-recovered-placement',source,translation:target,previewOnly:true,saveVerified:false};
+ let live=true;const frame={page,sourceSHA:edition,sourceOnly:true,saveVerified:false,canvasWidth:928,canvasHeight:1200,rows:[row,last],layout:[placement],overflow:[],current:()=>live};
+ const owners={rows:section.units.map((u,i)=>({role:'native-extraction-source-items-only',sourceSHA:sourceHash(u.orig),indices:[i]}))};
+ const src=await readFile(new URL('../src/ordinary-visual-completion.mjs',import.meta.url),'utf8'),start=src.indexOf('const physicalBoxes='),end=src.indexOf('export function ordinaryVisualBodyCoverage',start);assert.ok(start>=0&&end>start);
+ const code=src.slice(start,end).replace(/\bexport /gu,'');
+ const read=new Function('nativeItemOwnershipForPage','sourceHash','readAcceptedPageAssociation','readPositiveApprovedSense','phrasePack',code+'\nreturn readCurrentMountedRecoveredReadingOrdinals;')(s=>s===section?owners:null,sourceHash,readAcceptedPageAssociation,readPositiveApprovedSense,phrasePack);
+ assert.deepEqual(read(frame,body,section),[6,7]);
+ let old=last.translation;last.translation='其他';assert.deepEqual(read(frame,body,section),[]);last.translation=old;
+ frame.rows.push({...row});assert.deepEqual(read(frame,body,section),[]);frame.rows.pop();
+ owners.rows[7].indices=[6];assert.deepEqual(read(frame,body,section),[]);owners.rows[7].indices=[7];
+ frame.layout=[];assert.deepEqual(read(frame,body,section),[]);frame.layout=[placement];
+ live=false;assert.deepEqual(read(frame,body,section),[]);live=true;
+ const startAll=src.indexOf('const visualNorm='),endAll=src.indexOf('export function ordinaryVisualStageEvidence',startAll),fullCode=src.slice(startAll,endAll).replace(/\bexport (?=function)/gu,'');
+ const deps={printedNumericInvariant,printedLiteralPolicy,translationIssues,maintenanceContext,approvedBrandTerm,acceptsApprovedBrandText,conditionScreen,readVerifiedInstalledVisualArchive,currentNativeRaisedCelsiusLiteral,projectRequiredTerminology,hasCurrentBundledPrintedImageLiteral,hasCurrentBundledInlineControlReading,ordinaryExactGraphicFragmentCoverage,nativeItemOwnershipForPage:s=>s===section?owners:null,sourceHash,hasCurrentReviewedCameraLiteralReading,readComparisonFigureCaption,readPublisherWaferProcessRunPair,readPublisherEquipmentUiRelation,sourceBoundPublisherSplitReading,sourceBoundPublisherHardwareCaptionContinuation,nativeRaisedDegreeGroups,captureCompactBodyUnresolved,readAcceptedPageAssociation,readPositiveApprovedSense,phrasePack};
+ const inspect=new Function(...Object.keys(deps),fullCode+'\nreturn inspectOrdinaryVisualPage;')(...Object.values(deps)),image={lines:[],result:[]},observation=inspect({page,frame,body,image,nativeSection:section});
+ assert.equal(observation.complete,false);assert.deepEqual(observation.evidence.bodyTranslationMissing,[]);assert.deepEqual(observation.evidence.retainedMountedReadingComplete,[6,7]);assert.deepEqual(observation.evidence.bodyUnresolved,[6,7]);assert.deepEqual(observation.evidence.retainedPlacementPending,[6,7]);
+ assert.equal(body.unresolved[6],true);assert.equal(frame.saveVerified,false);
+});
