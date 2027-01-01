@@ -1,0 +1,1 @@
+{"sourcePngSHA":"9fe07e2a4022a4af58b902faa567294c12da3ac90a3e72ef90cf25cd8a6d539a","actualCandidate":"1a1314b5","actualSourceReads":1,"actualOcr":1,"actualModelInferences":0,"actualBeforeTranslatedVisible":0,"line":{"text":"Wafer\n","bbox":{"x0":16,"y0":56,"x1":632,"y1":232},"confidence":88},"wordBoxes":[{"text":"Wafer","bbox":{"x0":16,"y0":56,"x1":496,"y1":184}}]}

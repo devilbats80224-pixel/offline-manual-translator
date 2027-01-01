@@ -1,0 +1,28 @@
+{
+  "package": "@zrimo/viewer",
+  "version": "0.1.2",
+  "integrity": "sha512-dSU48kB7BuK3LJgZ+XYwW9IpTvC6ar0MBeRME6srou567msVMtPjyNW7EHk4tQaPAZ3WrSGtTnq11vkJpSC/og==",
+  "license": "MIT OR Apache-2.0",
+  "files": {
+    "src/vendor/zrimo-legacy-office/index.mjs": {
+      "sha256": "60da5b73ff66c0f70ee3275a8f42f7b50412ee173447409024f46f41d7cbdd6d",
+      "bytes": 9856
+    },
+    "assets/vendor/zrimo-legacy-office/index_bg.wasm": {
+      "sha256": "b58c3cbdb540477fa032dc4c4432569bc8ec6650f4ac52d2b3704d6f4a9d3451",
+      "bytes": 1537364
+    },
+    "assets/vendor/zrimo-legacy-office/LICENSE-APACHE": {
+      "sha256": "1641e64e669719a8ee3e0b44d9e86e135424e2126e4c7048bd4685fb58733bdf",
+      "bytes": 11347
+    },
+    "assets/vendor/zrimo-legacy-office/LICENSE-MIT": {
+      "sha256": "6c9e318fefc069405a6dcb76030cc1598906c671252f0862e1f4c72df05d1c2e",
+      "bytes": 1075
+    },
+    "assets/vendor/zrimo-legacy-office/THIRD_PARTY_NOTICES.md": {
+      "sha256": "eba0466b7a1c61d43a2ac30eab83cc218d6203dd53d93169a7ad2d421f5a6ae2",
+      "bytes": 2268
+    }
+  }
+}

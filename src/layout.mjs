@@ -1,3 +1,6 @@
+import {imageDocumentLayout,imageDocumentTypes} from './image-document-layout.mjs';
+import {epubDocumentLayout} from './epub-document-layout.mjs';
+import {openLegacyLayout,legacyOfficeOutputExtension} from './legacy-office-layout.mjs';
 import {captureScopedNeighborSourceOwner,restoreScopedNeighborSourceClearance} from './scoped-neighbor-source-clearance.mjs';
 import {ordinaryAuthoredUnderlineCandidate} from './ordinary-authored-inline-underline.mjs';
 import {bindOrdinaryLinkedInlineSku,proveOrdinaryLinkedSkuCrop,prepareOrdinaryLinkedSkuAnnotationRelocation} from './ordinary-linked-inline-sku.mjs';
@@ -59,6 +62,12 @@ import {bindContextualEmphasisRow,bindPairedReservationNativeIntent} from './pdf
 import {bindNativeRaisedDegreeDocument} from './native-raised-degree-groups.mjs';
 import {fo13NativeDispatchGate,fo13NativeEdition,fo13HostReading,exactFo13NativeScopes,fo13RasterBounds,fo13Page4HostReading,exactFo13Page4Scopes,fo13Page4RasterBounds} from './public-fo13-native-binding.mjs';
 import {plainTextLayout} from './plain-text-layout.mjs';
+import {nativeOriginalReadable} from './native-original-readable.mjs';
+import {documentFormatAccepted} from './document-formats.mjs';
+import {delimitedLayout} from './local-delimited-layout.mjs';
+import {odfLayout} from './local-odf-layout.mjs';
+import {htmlLayout,markdownLayout} from './local-markup-layout.mjs';
+import {rtfLayout} from './local-rtf-layout.mjs';
 import {orderedWordTextSpans} from './word-text-spans.mjs';
 import {publicCompositedSourceGroups} from './public-composited-source-claims.mjs';
 import {mayReviewNativeOcrPage,hasReviewedNativeOcrPage,observeOriginalNativeOcrReadings} from './reviewed-native-ocr-reading.mjs';
@@ -188,11 +197,12 @@ function group(rows,label,N){
 }
 const latin=t=>/[A-Za-z]/u.test(t);
 const mime='application/vnd.openxmlformats-officedocument.';
-function office(buffer,type){
+function office(buffer,type,legacyXls=null,legacyDoc=null){
   const ar=zip(buffer), updates=new Map(), chunks=[], source=createOfficeSourceAdapter(type), shared=[], protectedShared=new Set();
   const rules=type==='docx'?/^word\/(document|header\d+|footer\d+|footnotes|endnotes)\.xml$/u:/^xl\/(sharedStrings|worksheets\/[^/]+)\.xml$/u;
   const required=type==='docx'?'word/document.xml':'xl/workbook.xml';
   if(!ar[required]||!ar['[Content_Types].xml'])throw Error('不是完整的 '+type.toUpperCase()+' 文件。');
+  legacyXls?.workbook(ar,xml);
   for(const name of Object.keys(ar).filter(x=>rules.test(x)).sort()) {
     const doc=xml(ar[name],name), items=[];
     if(type==='docx'){
@@ -202,7 +212,8 @@ function office(buffer,type){
         const simpleRun=r=>r?.localName==='r'&&Array.from(r.children).every(n=>['rPr','t'].includes(n.localName));
         const simple=Array.from(p.children).every(r=>r.localName==='pPr'||simpleRun(r))&&ts.every(t=>t.parentElement?.localName==='r'&&t.parentElement.parentElement===p);
         const styleKey=t=>{const props=childs(t.parentElement,'rPr')[0];return props?new XMLSerializer().serializeToString(props):'';};
-        if(simple){const u=source.register(name,p,ts,{replaceable:true,styleKey});if(u)items.push(u);continue;}
+        if(simple){const u=source.register(name,p,ts,{replaceable:true,styleKey});const nativeEditable=legacyDoc?.paragraph(name,p.closest('tc')?'cell':'paragraph',ts.map(t=>t.textContent).join(''),u);if(u){if(nativeEditable===false)source.protect(u);items.push(u);}continue;}
+        legacyDoc?.unsupported();
         // Structured inline boundaries get independent native owners. Do not
         // append later runs ahead of a hyperlink or move a role across fields.
         const groups=new Map();for(const t of ts){let owner=t;while(owner.parentElement&&owner.parentElement!==p)owner=owner.parentElement;if(!p.contains(owner)||owner===p)continue;(groups.get(owner)??(groups.set(owner,[]),groups.get(owner))).push(t);}
@@ -212,6 +223,7 @@ function office(buffer,type){
         }
       }
     }else if(name==='xl/sharedStrings.xml'){
+      legacyXls?.unsupported();
       for(const si of all(doc,'si')){
         const ts=all(si,'t').filter(t=>!t.closest('rPh'));
         const u=ts.length?source.register(name,si,ts,{replaceable:Array.from(si.children).every(n=>n.localName==='t'||n.localName==='r'&&Array.from(n.children).every(k=>['rPr','t'].includes(k.localName))),styleKey:t=>{const props=childs(t.parentElement,'rPr')[0];return props?new XMLSerializer().serializeToString(props):'';}}):null;
@@ -220,16 +232,17 @@ function office(buffer,type){
     }else{
       for(const cell of all(doc,'c')){
         // A formula's cached shared string is protected transitively too.
-        if(childs(cell,'f').length){if(at(cell,'t')==='s'){const index=childs(cell,'v')[0]?.textContent;if(/^\d+$/u.test(index??''))protectedShared.add(Number(index));else throw Error('Excel 公式共用文字索引無效');}continue;}
+        if(childs(cell,'f').length){legacyXls?.unsupported();if(at(cell,'t')==='s'){const index=childs(cell,'v')[0]?.textContent;if(/^\d+$/u.test(index??''))protectedShared.add(Number(index));else throw Error('Excel 公式共用文字索引無效');}continue;}
         if(at(cell,'t')==='inlineStr'){
-          const is=childs(cell,'is')[0];if(!is)continue;
+          const is=childs(cell,'is')[0];if(!is){legacyXls?.unsupported();continue;}
           const ts=all(is,'t').filter(t=>!t.closest('rPh'));
-          if(!ts.length)continue;
+          if(!ts.length){legacyXls?.unsupported();continue;}
           const u=source.register(name,cell,ts,{replaceable:Array.from(is.children).every(n=>n.localName==='t'||n.localName==='r'&&Array.from(n.children).every(k=>['rPr','t'].includes(k.localName))),styleKey:t=>{const props=childs(t.parentElement,'rPr')[0];return props?new XMLSerializer().serializeToString(props):'';}});
+          legacyXls?.cell(name,at(cell,'r'),at(cell,'s'),ts.map(t=>t.textContent).join(''),u);
           if(u)items.push(u);
-        } else if(at(cell,'t')==='str'){
+        } else if(at(cell,'t')==='str'){legacyXls?.unsupported();
           const v=childs(cell,'v')[0];if(v){const u=source.register(name,cell,[v],{replaceable:cell.children.length===1});if(u)items.push(u);}
-        }
+        }else if(legacyXls)legacyXls.unsupported();
       }
     }
     for(const u of items){const put=u.put.bind(u);u.put=v=>{u.reflow=typeof v==='string'?officeReflowRisk(u.text,v):null;return put(v);};}
@@ -238,7 +251,7 @@ function office(buffer,type){
     chunks.push(...group(items,label, type==='docx'?10:18));
   }
   for(const i of protectedShared){if(i>=shared.length)throw Error('Excel 公式共用文字索引無效');if(shared[i])source.protect(shared[i]);}
-  if(!chunks.length)throw Error('找不到可翻的英文文字；圖片上的文字不屬於文件文字層。');
+  if(!chunks.length)chunks.push({label:type==='docx'?'Word 原文':'Excel 原文',units:[]});
   const preview=createOfficeOriginalLayoutPreview({archive:ar,type,parseXml:xml,working:updates});source.attachPreview(preview);
   return source.bind({
     renderOfficeComparison:source.renderOfficeComparison,officePreviewReceipt:source.officePreviewReceipt,closeOfficePreview:source.closeOfficePreview,
@@ -248,7 +261,7 @@ function office(buffer,type){
       const layout=chunks.flatMap(s=>s.units.flatMap((u,i)=>u.officePlacement==='held-style-or-protected'?[{location:s.label+' · 文字 '+(i+1),state:'office-style-placement-held'}]:u.reflow?[{location:s.label+' · 文字 '+(i+1),state:'office-reflow-risk',...u.reflow}]:[]));
       return {blob:new Blob([zipSync(output,{level:6})],{type:mime+(type==='docx'?'wordprocessingml.document':'spreadsheetml.sheet')}),layout};
     }
-  });
+  },legacyXls?doc=>legacyXls.finalize(doc):legacyDoc?doc=>legacyDoc.finalize(doc):null);
 }
 function presentation(buffer){
  const ar=zip(buffer), changes=new Map(), sections=[], source=createOfficeSourceAdapter('pptx');
@@ -290,6 +303,7 @@ function presentation(buffer){
    if(notes.length>1)throw Error('PowerPoint 講者備忘稿關聯不符。');
    if(notes.length)collect(pptxPart(slide,notes[0],'ppt/notesSlides/'),label+' · 講者備忘稿');
  }
+ if(!sections.length)sections.push({label:'PowerPoint 原文',units:[]});
  const preview=createOfficeOriginalLayoutPreview({archive:ar,type:'pptx',parseXml:xml,working:changes,orderedSlides:slides});source.attachPreview(preview);
  return source.bind({
    renderOfficeComparison:source.renderOfficeComparison,officePreviewReceipt:source.officePreviewReceipt,closeOfficePreview:source.closeOfficePreview,
@@ -6319,7 +6333,7 @@ export async function prepareDeferredPdfUpload(file){
 }
 export async function openLayout(file,progress,{allowOcr=false,identify=false,reviewedNativeReplacement=null,nativeReplacementProducer=null,nativeHostPreview=null,rawUpload=null,lazyDraftToken=null,initialPage=1,maxPagePreparationWidth}={}){
   const type=file.name.split('.').at(-1).toLowerCase();
-  if(!['pdf','docx','pptx','xlsx','txt'].includes(type))throw Error('只支援 PDF、DOCX、PPTX、XLSX、TXT（UTF-8）；舊 Office 檔請先另存。');
+  if(!documentFormatAccepted(type))throw Error('目前未支援這種文件格式。');
   if(!Number.isSafeInteger(file.size)||file.size<=0)throw Error('檔案長度不符。');
   const prepared=rawUpload&&deferredPdfUploads.get(rawUpload);
   const same=prepared?.file===file&&prepared.bytes.byteLength===file.size;
@@ -6335,8 +6349,8 @@ export async function openLayout(file,progress,{allowOcr=false,identify=false,re
     .then(v=>Array.from(new Uint8Array(v),x=>x.toString(16).padStart(2,'0')).join('')).catch(()=>null):null);
   if(type==='pdf'&&(!strFromU8(new Uint8Array(bytes).slice(0,8)).startsWith('%PDF-')))throw Error('不是可辨識的 PDF。');
   const lazySkeleton=type==='pdf'&&lazyDraftToken&&digest?await readBundledNativeSkeleton(lazyDraftToken,{sha:await digest,bytes:sourceByteLength,recipe:document.querySelector('meta[name="paperflow-build"]')?.content}):null;
-  const d=type==='pdf'?await pdf(bytes,progress,allowOcr,identify,digest,reviewedNativeReplacement,nativeReplacementProducer,nativeHostPreview,uploadIdentity?.token??null,lazySkeleton,initialPage,maxPagePreparationWidth):type==='pptx'?presentation(bytes):type==='txt'?plainTextLayout(bytes):office(bytes,type);
-  if(d.sections.length===0||(!d.sections.some(s=>s.units.length)&&!(allowOcr&&(d.scannedPages?.length||d.graphicOcrSource===true)))){if(type==='pdf')await d.closeComparison?.();throw Error('沒有可翻譯的文字。');}
+  const d=type==='pdf'?await pdf(bytes,progress,allowOcr,identify,digest,reviewedNativeReplacement,nativeReplacementProducer,nativeHostPreview,uploadIdentity?.token??null,lazySkeleton,initialPage,maxPagePreparationWidth):type==='pptx'?presentation(bytes):['txt','log'].includes(type)?plainTextLayout(bytes):['csv','tsv'].includes(type)?delimitedLayout(bytes,type):['odt','ods','odp'].includes(type)?odfLayout(bytes,type,{zip,xml}):['md','markdown'].includes(type)?markdownLayout(bytes,type):['htm','html'].includes(type)?htmlLayout(bytes,type):type==='rtf'?rtfLayout(bytes):legacyOfficeOutputExtension(type)?await openLegacyLayout(bytes,type,{sourceDigest:digest,openModern:(data,modern,legacyXls,legacyDoc)=>modern==='pptx'?presentation(data):office(data,modern,legacyXls,legacyDoc)}):imageDocumentTypes.includes(type)?await imageDocumentLayout(bytes,type,{allowOcr,progress}):type==='epub'?epubDocumentLayout(bytes,{readZip:zip}):office(bytes,type);
+  if(!nativeOriginalReadable(d)&&!['local-structured','image-document','epub-document'].includes(d.previewKind)&&(d.sections.length===0||(!d.sections.some(s=>s.units.length)&&!(allowOcr&&(d.scannedPages?.length||d.graphicOcrSource===true))))){if(type==='pdf')await d.closeComparison?.();throw Error('沒有可翻譯的文字。');}
   if(digest)d.fileDigest=await digest;
   if(type==='pdf'){
    const publicRecord=explicitOrdinaryPublicSource(d.fileDigest,sourceByteLength,d.sections.length);

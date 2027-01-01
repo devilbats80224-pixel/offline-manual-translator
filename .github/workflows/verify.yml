@@ -443,11 +443,23 @@ jobs:
         id: hosted
         if: matrix.lane == 'all' || matrix.lane == 'hosted'
         run: set -o pipefail; (node test/simple-utility-browser.mjs desktop-chromium && node test/hosted-smoke.mjs) 2>&1 | tee hosted-desktop.log
-      - name: Actual automatic workflow, private-safe excerpt, complete portable backup and TXT
+      - name: Actual automatic workflow, private-safe excerpt and complete portable backup
         id: automatic-default-desktop
         if: matrix.runner == 'ubuntu-24.04'
         timeout-minutes: 4
         run: set -o pipefail; (node test/automatic-excerpt-browser.mjs desktop && node test/automatic-ordinary-lookup-browser.mjs desktop && node test/automatic-portable-browser.mjs desktop && node test/plain-text-packaged-browser.mjs desktop) 2>&1 | tee automatic-default-desktop.log
+      - name: Actual native common document source preview on desktop
+        id: native-common-preview-desktop
+        if: ${{ !cancelled() && steps.integrity.outcome == 'success' && steps.chromium.outcome == 'success' && matrix.runner == 'ubuntu-24.04' }}
+        run: set -o pipefail; node test/local-common-document-preview-browser.mjs 2>&1 | tee native-common-preview-desktop.log
+      - name: Actual native common format preview, Save and reopen on desktop
+        id: native-common-formats-desktop
+        if: ${{ !cancelled() && steps.integrity.outcome == 'success' && steps.chromium.outcome == 'success' && matrix.runner == 'ubuntu-24.04' }}
+        run: set -o pipefail; node test/local-common-formats-packaged-browser.mjs desktop 2>&1 | tee native-common-formats-desktop.log
+      - name: Actual native image and EPUB preview, Save and reopen on desktop
+        id: native-image-epub-desktop
+        if: ${{ !cancelled() && steps.integrity.outcome == 'success' && steps.chromium.outcome == 'success' && matrix.runner == 'ubuntu-24.04' }}
+        run: set -o pipefail; node test/image-epub-packaged-browser.mjs desktop 2>&1 | tee native-image-epub-desktop.log
       - name: Actual local unverified draft retention, scoped reuse and Chromium restart
         id: local-observed-draft-package
         if: matrix.runner == 'ubuntu-24.04'
@@ -509,10 +521,14 @@ jobs:
         timeout-minutes: 4
         run: set -o pipefail; node test/durable-vetted-browser.mjs 2>&1 | tee history-restart.log
       - name: Require every check assigned to this desktop lane
+        if: always()
         env:
           LANE: ${{ matrix.lane }}
           HOSTED: ${{ steps.hosted.outcome }}
           AUTOMATIC_DEFAULT_DESKTOP: ${{ steps.automatic-default-desktop.outcome }}
+          NATIVE_COMMON_PREVIEW_DESKTOP: ${{ steps.native-common-preview-desktop.outcome }}
+          NATIVE_COMMON_FORMATS_DESKTOP: ${{ steps.native-common-formats-desktop.outcome }}
+          NATIVE_IMAGE_EPUB_DESKTOP: ${{ steps.native-image-epub-desktop.outcome }}
           LOCAL_OBSERVED_DRAFT_PACKAGE: ${{ steps.local-observed-draft-package.outcome }}
           CATALOG: ${{ steps.catalog.outcome }}
           FORMATS: ${{ steps.cold-formats.outcome }}
@@ -554,7 +570,7 @@ jobs:
             return "$bad"
           }
           require_outcomes "$hosted" HOSTED
-          if [[ "$RUNNER_OS" == Linux ]]; then require_outcomes success AUTOMATIC_DEFAULT_DESKTOP LOCAL_OBSERVED_DRAFT_PACKAGE; else require_outcomes skipped AUTOMATIC_DEFAULT_DESKTOP LOCAL_OBSERVED_DRAFT_PACKAGE; fi
+          if [[ "$RUNNER_OS" == Linux ]]; then require_outcomes success AUTOMATIC_DEFAULT_DESKTOP NATIVE_COMMON_PREVIEW_DESKTOP NATIVE_COMMON_FORMATS_DESKTOP NATIVE_IMAGE_EPUB_DESKTOP LOCAL_OBSERVED_DRAFT_PACKAGE; else require_outcomes skipped AUTOMATIC_DEFAULT_DESKTOP NATIVE_COMMON_PREVIEW_DESKTOP NATIVE_COMMON_FORMATS_DESKTOP NATIVE_IMAGE_EPUB_DESKTOP LOCAL_OBSERVED_DRAFT_PACKAGE; fi
           require_outcomes "$formats" FORMATS
           require_outcomes "$catalog" CATALOG
           require_outcomes "$render_verify" SCAN_LIMIT HISTORY_RESTART
@@ -573,6 +589,9 @@ jobs:
           CHROMIUM: ${{ steps.chromium.outcome }}
           HOSTED: ${{ steps.hosted.outcome }}
           AUTOMATIC_DEFAULT_DESKTOP: ${{ steps.automatic-default-desktop.outcome }}
+          NATIVE_COMMON_PREVIEW_DESKTOP: ${{ steps.native-common-preview-desktop.outcome }}
+          NATIVE_COMMON_FORMATS_DESKTOP: ${{ steps.native-common-formats-desktop.outcome }}
+          NATIVE_IMAGE_EPUB_DESKTOP: ${{ steps.native-image-epub-desktop.outcome }}
           LOCAL_OBSERVED_DRAFT_PACKAGE: ${{ steps.local-observed-draft-package.outcome }}
           FORMATS: ${{ steps.cold-formats.outcome }}
           BROWSER: ${{ steps.browser.outcome }}
@@ -591,6 +610,10 @@ jobs:
             printf '預期：鎖定套件安裝成功；實際：%s。若未完成，後續瀏覽器案例皆未驗證。\n' "$DEPENDENCIES"
             printf '預期：同一產物、選檔後零上傳及斷網匯出；實際：指紋 %s、Chromium %s、網站子路徑 %s、離線文件 %s。\n' "$INTEGRITY" "$CHROMIUM" "$HOSTED" "$BROWSER"
             printf 'Native canonical cases: reuse=%s, white prefix=%s, SKU=%s, controlled wipe=%s.\n' "$CANONICAL_REUSE" "$CANONICAL_PREFIX" "$CANONICAL_SKU" "$CANONICAL_WIPE"
+            printf '常見原始文件預覽=%s、原格式文件預覽／儲存／重開=%s、圖片／EPUB 原格式儲存與重開=%s。預期：實際來源及譯文正確，儲存不重複處理。\n' "$NATIVE_COMMON_PREVIEW_DESKTOP" "$NATIVE_COMMON_FORMATS_DESKTOP" "$NATIVE_IMAGE_EPUB_DESKTOP"
+            for log in native-common-preview-desktop.log native-common-formats-desktop.log native-image-epub-desktop.log; do
+              if [[ -f "$log" ]]; then echo "$log (案例、實際結果及第一失敗原因):"; tail -45 "$log"; fi
+            done
             printf 'Native PDF stages: normal=%s, delayed=%s.\n' "$NATIVE_PDF_WORKER_NORMAL" "$NATIVE_PDF_WORKER_DELAYED"
             if [[ "$NATIVE_PDF_WORKER_NORMAL" == failure || "$NATIVE_PDF_WORKER_NORMAL" == cancelled ]]; then
               echo '預期：正式封裝的原位中文可搜尋，來源不符或不支援時保留原文；實際正常匯出失敗階段如下。'
@@ -755,13 +778,25 @@ jobs:
         env:
           PROFILE: ${{ matrix.profile }}
         run: set -o pipefail; node test/automatic-translation-memory-browser.mjs "$PROFILE" --slow-vetted-open 2>&1 | tee memory-mobile.log
-      - name: Verify actual automatic defaults, portable backup and TXT on Android
+      - name: Verify actual automatic defaults and portable backup on Android
         id: mobile_automatic_default
         if: ${{ !cancelled() && steps.mobile_integrity.outcome == 'success' && steps.mobile_browser.outcome == 'success' && matrix.lane == 'automatic-context' }}
         timeout-minutes: 5
         env:
           PROFILE: ${{ matrix.profile }}
         run: set -o pipefail; (node test/automatic-excerpt-browser.mjs "$PROFILE" && node test/automatic-ordinary-lookup-browser.mjs "$PROFILE" && node test/automatic-portable-browser.mjs "$PROFILE" && node test/plain-text-packaged-browser.mjs "$PROFILE") 2>&1 | tee automatic-default-mobile.log
+      - name: Actual native common format preview, Save and reopen on Android
+        id: mobile_native_common_formats
+        if: ${{ !cancelled() && steps.mobile_integrity.outcome == 'success' && steps.mobile_browser.outcome == 'success' && matrix.lane == 'automatic-context' }}
+        env:
+          PROFILE: ${{ matrix.profile }}
+        run: set -o pipefail; node test/local-common-formats-packaged-browser.mjs "$PROFILE" 2>&1 | tee native-common-formats-mobile.log
+      - name: Actual native image and EPUB preview, Save and reopen on Android
+        id: mobile_native_image_epub
+        if: ${{ !cancelled() && steps.mobile_integrity.outcome == 'success' && steps.mobile_browser.outcome == 'success' && matrix.lane == 'automatic-context' }}
+        env:
+          PROFILE: ${{ matrix.profile }}
+        run: set -o pipefail; node test/image-epub-packaged-browser.mjs "$PROFILE" 2>&1 | tee native-image-epub-mobile.log
       - name: Verify complete and partial mobile PDF context reuse
         id: mobile_context
         if: ${{ !cancelled() && steps.mobile_integrity.outcome == 'success' && steps.mobile_browser.outcome == 'success' && matrix.lane == 'automatic-context' }}
@@ -820,6 +855,8 @@ jobs:
           KNOWN: ${{ steps.mobile_known.outcome }}
           AUTOMATIC: ${{ steps.mobile_automatic_memory.outcome }}
           AUTOMATIC_DEFAULT: ${{ steps.mobile_automatic_default.outcome }}
+          NATIVE_COMMON_FORMATS: ${{ steps.mobile_native_common_formats.outcome }}
+          NATIVE_IMAGE_EPUB: ${{ steps.mobile_native_image_epub.outcome }}
           CONTEXT: ${{ steps.mobile_context.outcome }}
           PUBLIC_FALLBACK: ${{ steps.mobile_context_public_fallback.outcome }}
           STREAMING: ${{ steps.model_streaming_mobile.outcome }}
@@ -850,6 +887,8 @@ jobs:
           KNOWN: ${{ steps.mobile_known_base.outcome == 'success' && steps.mobile_known.outcome || steps.mobile_known_base.outcome }}
           AUTOMATIC: ${{ steps.mobile_automatic_memory.outcome }}
           AUTOMATIC_DEFAULT: ${{ steps.mobile_automatic_default.outcome }}
+          NATIVE_COMMON_FORMATS: ${{ steps.mobile_native_common_formats.outcome }}
+          NATIVE_IMAGE_EPUB: ${{ steps.mobile_native_image_epub.outcome }}
           CONTEXT: ${{ steps.mobile_context.outcome }}
           CONTEXT_PUBLIC: ${{ steps.mobile_context_public_fallback.outcome }}
           SOP_BRIDGE: ${{ steps.sop_bridge_mobile.outcome }}
@@ -862,6 +901,10 @@ jobs:
             printf '預期：第三筆精確命中、重開沿用；新文件已知句不啟動模型、不外傳；完整／部分重用及跨情境防誤用全部通過。實際：產物 %s、瀏覽器 %s、查詞路徑 %s、已知句路徑 %s、自動句庫 %s、PDF 來源情境 %s、公開句驗證 %s、SOP 交接 %s、內嵌模型載入 %s。\n' "$CHECKSUM" "$BROWSER" "$CATALOG" "$KNOWN" "$AUTOMATIC" "$CONTEXT" "$CONTEXT_PUBLIC" "$SOP_BRIDGE" "$MODEL_STREAMING"
             printf '自動補譯、公開術語查證、完整資料備份與 TXT 預期：實際候選全部通過；不傳敏感內容。實際：%s。\n' "$AUTOMATIC_DEFAULT"
             if [[ -f automatic-default-mobile.log ]]; then tail -35 automatic-default-mobile.log; fi
+            printf '原格式文件預覽／儲存／重開=%s、圖片／EPUB 原格式儲存與重開=%s。預期：實際來源及譯文正確且儲存不重複處理。\n' "$NATIVE_COMMON_FORMATS" "$NATIVE_IMAGE_EPUB"
+            for log in native-common-formats-mobile.log native-image-epub-mobile.log; do
+              if [[ -f "$log" ]]; then echo "$log (案例、實際結果及第一失敗原因):"; tail -45 "$log"; fi
+            done
             printf '舊手動補譯相容案例：三筆草稿、拒絕數值誤變及保密內容。實際：%s。\n' "$CONSENTED_EXCERPTS"
             if [[ -f consented-excerpts-mobile.log ]]; then tail -35 consented-excerpts-mobile.log; fi
             printf '原位框選預期：保留原始 3RD、不啟動 OCR、可核對的中譯留在原位且未變框外圖樣；切到半行僅顯示同一份譯稿的局部畫面。實際步驟：%s。\n' "$STANDALONE_NATIVE_REGION"
@@ -1484,7 +1527,7 @@ jobs:
         shell: bash
         working-directory: iphone-cold
         run: set -o pipefail; node test/automatic-translation-memory-browser.mjs "$PROFILE" --slow-vetted-open 2>&1 | tee memory-mobile.log
-      - name: Verify actual automatic defaults, portable backup and TXT on native iPhone WebKit
+      - name: Verify actual automatic defaults and portable backup on native iPhone WebKit
         id: mobile_automatic_default
         if: ${{ !cancelled() && steps.mobile_browser.outcome == 'success' }}
         timeout-minutes: 5
@@ -1495,6 +1538,26 @@ jobs:
         shell: bash
         working-directory: iphone-cold
         run: set -o pipefail; (node test/automatic-excerpt-browser.mjs "$PROFILE" && node test/automatic-ordinary-lookup-browser.mjs "$PROFILE" && node test/automatic-portable-browser.mjs "$PROFILE" && node test/plain-text-packaged-browser.mjs "$PROFILE") 2>&1 | tee automatic-default-mobile.log
+      - name: Actual native common format preview, Save and reopen on native iPhone WebKit
+        id: mobile_native_common_formats
+        if: ${{ !cancelled() && steps.mobile_browser.outcome == 'success' }}
+        env:
+          TMPDIR: ${{ runner.temp }}/iphone-cold-tmp
+          PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/iphone-cold-webkit
+          PROFILE: ios-webkit
+        shell: bash
+        working-directory: iphone-cold
+        run: set -o pipefail; node test/local-common-formats-packaged-browser.mjs "$PROFILE" 2>&1 | tee native-common-formats-mobile.log
+      - name: Actual native image and EPUB preview, Save and reopen on native iPhone WebKit
+        id: mobile_native_image_epub
+        if: ${{ !cancelled() && steps.mobile_browser.outcome == 'success' }}
+        env:
+          TMPDIR: ${{ runner.temp }}/iphone-cold-tmp
+          PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/iphone-cold-webkit
+          PROFILE: ios-webkit
+        shell: bash
+        working-directory: iphone-cold
+        run: set -o pipefail; node test/image-epub-packaged-browser.mjs "$PROFILE" 2>&1 | tee native-image-epub-mobile.log
       - name: Verify complete and partial mobile PDF context reuse
         id: mobile_context
         if: ${{ !cancelled() && steps.mobile_browser.outcome == 'success' }}
@@ -1607,6 +1670,8 @@ jobs:
           KNOWN: ${{ steps.mobile_known_base.outcome == 'success' && steps.mobile_known.outcome || steps.mobile_known_base.outcome }}
           AUTOMATIC: ${{ steps.mobile_automatic_memory.outcome }}
           AUTOMATIC_DEFAULT: ${{ steps.mobile_automatic_default.outcome }}
+          NATIVE_COMMON_FORMATS: ${{ steps.mobile_native_common_formats.outcome }}
+          NATIVE_IMAGE_EPUB: ${{ steps.mobile_native_image_epub.outcome }}
           CONTEXT: ${{ steps.mobile_context.outcome }}
           PUBLIC_FALLBACK: ${{ steps.mobile_context_public_fallback.outcome }}
           STREAMING: ${{ steps.model_streaming_mobile.outcome }}
@@ -1641,7 +1706,7 @@ jobs:
           if [[ "$ENGINE" == webkit ]]; then require_outcomes success CONTEXTUAL_PACK; else require_outcomes skipped CONTEXTUAL_PACK; fi
           require_outcomes "$retrieval" CATALOG KNOWN
           require_outcomes "$preview" AUTOMATIC CONTEXT PUBLIC_FALLBACK STREAMING SOP CONSENT RECTANGLE
-          require_outcomes "$preview" AUTOMATIC_DEFAULT
+          require_outcomes "$preview" AUTOMATIC_DEFAULT NATIVE_COMMON_FORMATS NATIVE_IMAGE_EPUB
       - name: Record independently passed native WebKit retrieval
         id: iphone_record
         if: ${{ !cancelled() && steps.mobile_required.outcome == 'success' }}
@@ -1673,6 +1738,8 @@ jobs:
           KNOWN: ${{ steps.mobile_known_base.outcome == 'success' && steps.mobile_known.outcome || steps.mobile_known_base.outcome }}
           AUTOMATIC: ${{ steps.mobile_automatic_memory.outcome }}
           AUTOMATIC_DEFAULT: ${{ steps.mobile_automatic_default.outcome }}
+          NATIVE_COMMON_FORMATS: ${{ steps.mobile_native_common_formats.outcome }}
+          NATIVE_IMAGE_EPUB: ${{ steps.mobile_native_image_epub.outcome }}
           CONTEXT: ${{ steps.mobile_context.outcome }}
           CONTEXT_PUBLIC: ${{ steps.mobile_context_public_fallback.outcome }}
           SOP_BRIDGE: ${{ steps.sop_bridge_mobile.outcome }}
@@ -1690,6 +1757,10 @@ jobs:
             printf '預期：第三筆精確命中、重開沿用；新文件已知句不啟動模型、不外傳；完整／部分重用及跨情境防誤用全部通過。實際：產物 %s、瀏覽器 %s、查詞路徑 %s、已知句路徑 %s、自動句庫 %s、PDF 來源情境 %s、公開句驗證 %s、SOP 交接 %s、內嵌模型載入 %s。\n' "$CHECKSUM" "$BROWSER" "$CATALOG" "$KNOWN" "$AUTOMATIC" "$CONTEXT" "$CONTEXT_PUBLIC" "$SOP_BRIDGE" "$MODEL_STREAMING"
             printf '自動補譯、公開術語查證、完整資料備份與 TXT 預期：實際候選全部通過；不傳敏感內容。實際：%s。\n' "$AUTOMATIC_DEFAULT"
             if [[ -f automatic-default-mobile.log ]]; then tail -35 automatic-default-mobile.log; fi
+            printf '原格式文件預覽／儲存／重開=%s、圖片／EPUB 原格式儲存與重開=%s。預期：實際來源及譯文正確且儲存不重複處理。\n' "$NATIVE_COMMON_FORMATS" "$NATIVE_IMAGE_EPUB"
+            for log in native-common-formats-mobile.log native-image-epub-mobile.log; do
+              if [[ -f "$log" ]]; then echo "$log (案例、實際結果及第一失敗原因):"; tail -45 "$log"; fi
+            done
             printf '舊手動補譯相容案例：三筆草稿、拒絕數值誤變及保密內容。實際：%s。\n' "$CONSENTED_EXCERPTS"
             if [[ -f consented-excerpts-mobile.log ]]; then tail -35 consented-excerpts-mobile.log; fi
             printf '原位框選預期：保留原始 3RD、不啟動 OCR、可核對的中譯留在原位且未變框外圖樣；切到半行僅顯示同一份譯稿的局部畫面。實際步驟：%s。\n' "$STANDALONE_NATIVE_REGION"
