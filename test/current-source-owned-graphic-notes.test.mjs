@@ -26,3 +26,19 @@ test('three actual source-bound notes restore all body and graphic readings with
   }
  }
 });
+test('current capture can retain an exact already-painted photo label absent from the historical OCR pack',async()=>{
+ const p=packs.find(x=>x.id==='foamtec-22'),page=2,source=sources.entries.find(s=>s.edition===p.rawSHA&&s.page===page);
+ assert.equal(p.images[page-1].imageReview.labels,0);
+ const q=readRecoveredReviewedPreviewPage(p,page);assert.ok(q,'exact actual current-capture Wiper note');
+ assert.deepEqual(q.images.lines,['Wiper']);assert.deepEqual(q.images.result,['擦拭布']);assert.equal(q.record.graphics[0].ownerXref,5);
+ const g=q.record.localGraphicReview,photos=g.preservedOwners.map(o=>o.framePhotoBox),regions=q.record.localCorrection.proof.changes.map(v=>v.region);
+ assert.equal(validators.validateCurrentSourceOwnedGraphicNotes({q:q.record,source,pack:p,photos,regions}),true);
+ for(const mutate of [r=>r.localGraphicReview.capturedImageReading.captureSHA='0'.repeat(64),r=>r.localGraphicReview.capturedImageReading.rows[0].target='不同字',r=>r.graphics[0].priorReadingAuthority='unknown',r=>r.graphics[0].originalIndex=1]){const bad=structuredClone(q.record);mutate(bad);assert.equal(validators.validateCurrentSourceOwnedGraphicNotes({q:bad,source,pack:p,photos,regions}),false);}
+ const draft=readEarlyBundledDraft({sha:p.rawSHA,bytes:p.rawBytes,recipe:p.recipe}),f=await readBundledCompletedVisualFrame(draft,page,{current:()=>true});assert.ok(f?.current());assert.equal(f.graphicRows.length,1);assert.equal(H(f.after),q.record.afterSHA);
+});
+test('actual Lithius caption preserves original photographs and renders complete Fig 32 in Traditional Chinese',async()=>{
+ const p=packs.find(x=>x.id==='tel-lithius-pm'),page=10,q=readRecoveredReviewedPreviewPage(p,page);assert.ok(q);
+ assert.equal(q.body.lines.slice(12,14).join(' '),'Fig 32: FT812C MiniMOP Handle');assert.equal(q.body.result.slice(12,14).join(' '),'圖 32：FT812C MiniMOP 握柄');
+ const draft=readEarlyBundledDraft({sha:p.rawSHA,bytes:p.rawBytes,recipe:p.recipe}),f=await readBundledCompletedVisualFrame(draft,page,{current:()=>true});assert.ok(f?.current());assert.equal(H(f.after),q.record.afterSHA);
+ for(const {framePhotoBox:[x,y,r,b],sourcePhotoRGBASHA} of q.record.localGraphicReview.preservedOwners){for(const bytes of [f.before,f.after]){const im=await loadImage(Buffer.from(bytes)),cv=createCanvas(im.width,im.height),ctx=cv.getContext('2d');ctx.drawImage(im,0,0);assert.equal(H(ctx.getImageData(x,y,r-x,b-y).data),sourcePhotoRGBASHA);}}
+});

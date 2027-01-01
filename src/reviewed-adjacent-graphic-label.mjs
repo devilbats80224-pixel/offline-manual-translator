@@ -82,7 +82,16 @@ export function validateCurrentSourceOwnedGraphicNotes({q,source,pack,photos,reg
    if(v.insertedFromBlank===true){
     const proof=p.graphicRegions[inserts.indexOf(v)];
     if(!proof||proof.source!==v.source||proof.target!==v.target||proof.ownerXref!==v.ownerXref||proof.ownerRGBA!==v.ownerRGBA||!same(proof.sourceAssetBox,v.sourceAssetBox)||!same(proof.region,v.boxes[0])||v.priorCropSHA!==v.originalCropSHA||v.afterCropSHA===v.priorCropSHA)return false;
-   }else if(!Number.isSafeInteger(v.originalIndex)||prior.lines[v.originalIndex]!==v.source||prior.result[v.originalIndex]!==v.target||v.priorCropSHA!==v.afterCropSHA||v.originalCropSHA===v.afterCropSHA)return false;
+   }else{
+    if(!Number.isSafeInteger(v.originalIndex)||v.priorCropSHA!==v.afterCropSHA||v.originalCropSHA===v.afterCropSHA)return false;
+    if(v.priorReadingAuthority==='actual-capture'){
+     const capture=g.capturedImageReading,row=capture?.rows?.[v.originalIndex];
+     // The actual held output can contain an already correct adjacent label
+     // missing from the historical OCR pack. Admit only the exact sealed
+     // current capture row and identical visible ink, not a new inference.
+     if(!capture||capture.captureSHA!==q.actualCaptureSHA||!hex(capture.imageSHA)||e.capturedImageReadingSHA!==H(capture)||row?.index!==v.originalIndex||row.source!==v.source||row.target!==v.target)return false;
+    }else if(v.priorReadingAuthority!==undefined||prior.lines[v.originalIndex]!==v.source||prior.result[v.originalIndex]!==v.target)return false;
+   }
    occupied.push(v.boxes[0]);
   }
   for(const mark of marks){
