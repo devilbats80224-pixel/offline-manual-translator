@@ -96,3 +96,16 @@ test('three more independently observed source packages reuse exact existing and
   }
  }
 });
+
+test('actual orthogonal Fo04 retained wordmark projects exact four split OCR rows as one independently verified three-band source, without granting page or paint authority',()=>{
+ for(const page of [1,6,11]){
+  const req=fixture('foamtec-04',page),old=structuredClone(req.section);assert.equal(req.doc.sections[page-1].view.rotation,90);
+  const got=reading.projectKnownAdjacentWordmarkReading(req);
+  assert.deepEqual(got.lines,['Foamtec International','Wilshire Contamination Control Division','cleaning critical surfaces']);
+  assert.deepEqual(got.result,['豐美國際','Wilshire 污染管制部','清潔關鍵表面']);
+  assert.deepEqual(got.unresolved,[false,false,false]);assert.equal(got.imageReview.graphicSourceUnknown,1);assert.equal(got.imageReview.labels,3);assert.equal(got.imageReview.unplaced,3);assert.deepEqual(req.section,old);
+  for(const mutate of [v=>v.doc.sections[page-1].view.rotation=0,v=>v.current=()=>false,v=>v.section.result[0]='自訂詞',v=>v.section.unresolved[1]=true,v=>v.named.find(x=>x.width===293&&x.height===144).anchor[0]++,v=>v.raster.push(v.raster.find((b,i)=>v.named[i].width===293).slice())]){
+   const bad=fixture('foamtec-04',page);mutate(bad);assert.equal(reading.projectKnownAdjacentWordmarkReading(bad),bad.section);
+  }
+ }
+});

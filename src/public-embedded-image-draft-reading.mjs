@@ -159,7 +159,12 @@ export function projectKnownAdjacentWordmarkReading({doc,page,bytes,section,curr
   const legacy=reconcileLegacyWordmarkScene({doc,page,bytes,section,current});if(legacy)return legacy;
   if(!current?.()||!Array.isArray(section?.lines)||!Array.isArray(section.result)||!Array.isArray(section.unresolved)||section.labelBoxes?.length||section.imageAnchor||section.publicImageOcrObservations?.length)return section;
   const prior=readBundledEmbeddedImageDraftPage({doc,page,bytes,current,allowUnmatched:true}),r=lookup(doc?.fileDigest,page),named=doc?.namedRasterOwnersAt?.(page),raster=doc?.rasterAt?.(page);
-  if(!prior?.current()||!r||!Array.isArray(named)||!Array.isArray(raster)||r.rotation!==0)return section;
+  // The known source owner and its exact raw PDF rectangle are invariant
+  // under orthogonal display rotation. readBundledEmbeddedImageDraftPage
+  // already binds the current page rotation to the catalogue; do not
+  // split a verified three-band wordmark merely because the page turns.
+  // The physical painter and residual source review still decide placement.
+  if(!prior?.current()||!r||!Array.isArray(named)||!Array.isArray(raster)||![0,90,180,270].includes(r.rotation))return section;
   if(r.additionalWordmarkSource)return section.publicImageSourceReadings?.length?section:projectAdditionalReviewedWordmark({doc,page,bytes,section,current,r,prior,named,raster})??section;
   const logos=r.sourceOwners.filter(o=>knownLogoOwners.has(o.key));
   if(logos.length!==1)return section;
