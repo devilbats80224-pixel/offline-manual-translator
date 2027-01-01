@@ -447,7 +447,7 @@ jobs:
         id: automatic-default-desktop
         if: matrix.runner == 'ubuntu-24.04'
         timeout-minutes: 4
-        run: set -o pipefail; (node test/automatic-excerpt-browser.mjs desktop && node test/automatic-ordinary-lookup-browser.mjs desktop && node test/automatic-portable-browser.mjs desktop && node test/plain-text-packaged-browser.mjs desktop && node test/local-common-document-preview-browser.mjs && node test/local-common-formats-packaged-browser.mjs desktop) 2>&1 | tee automatic-default-desktop.log
+        run: set -o pipefail; (node test/automatic-excerpt-browser.mjs desktop && node test/automatic-ordinary-lookup-browser.mjs desktop && node test/automatic-portable-browser.mjs desktop && node test/plain-text-packaged-browser.mjs desktop && node test/local-common-document-preview-browser.mjs && node test/local-common-formats-packaged-browser.mjs desktop && node test/image-epub-packaged-browser.mjs desktop) 2>&1 | tee automatic-default-desktop.log
       - name: Actual local unverified draft retention, scoped reuse and Chromium restart
         id: local-observed-draft-package
         if: matrix.runner == 'ubuntu-24.04'
@@ -761,7 +761,7 @@ jobs:
         timeout-minutes: 5
         env:
           PROFILE: ${{ matrix.profile }}
-        run: set -o pipefail; (node test/automatic-excerpt-browser.mjs "$PROFILE" && node test/automatic-ordinary-lookup-browser.mjs "$PROFILE" && node test/automatic-portable-browser.mjs "$PROFILE" && node test/plain-text-packaged-browser.mjs "$PROFILE" && node test/local-common-formats-packaged-browser.mjs "$PROFILE") 2>&1 | tee automatic-default-mobile.log
+        run: set -o pipefail; (node test/automatic-excerpt-browser.mjs "$PROFILE" && node test/automatic-ordinary-lookup-browser.mjs "$PROFILE" && node test/automatic-portable-browser.mjs "$PROFILE" && node test/plain-text-packaged-browser.mjs "$PROFILE" && node test/local-common-formats-packaged-browser.mjs "$PROFILE" && node test/image-epub-packaged-browser.mjs "$PROFILE") 2>&1 | tee automatic-default-mobile.log
       - name: Verify complete and partial mobile PDF context reuse
         id: mobile_context
         if: ${{ !cancelled() && steps.mobile_integrity.outcome == 'success' && steps.mobile_browser.outcome == 'success' && matrix.lane == 'automatic-context' }}
@@ -1494,7 +1494,7 @@ jobs:
           PROFILE: ios-webkit
         shell: bash
         working-directory: iphone-cold
-        run: set -o pipefail; (node test/automatic-excerpt-browser.mjs "$PROFILE" && node test/automatic-ordinary-lookup-browser.mjs "$PROFILE" && node test/automatic-portable-browser.mjs "$PROFILE" && node test/plain-text-packaged-browser.mjs "$PROFILE" && node test/local-common-formats-packaged-browser.mjs "$PROFILE") 2>&1 | tee automatic-default-mobile.log
+        run: set -o pipefail; (node test/automatic-excerpt-browser.mjs "$PROFILE" && node test/automatic-ordinary-lookup-browser.mjs "$PROFILE" && node test/automatic-portable-browser.mjs "$PROFILE" && node test/plain-text-packaged-browser.mjs "$PROFILE" && node test/local-common-formats-packaged-browser.mjs "$PROFILE" && node test/image-epub-packaged-browser.mjs "$PROFILE") 2>&1 | tee automatic-default-mobile.log
       - name: Verify complete and partial mobile PDF context reuse
         id: mobile_context
         if: ${{ !cancelled() && steps.mobile_browser.outcome == 'success' }}
