@@ -41,13 +41,15 @@ test('cancel arriving during actual receiving PDF reopen destroys its PDF.js tas
   // Covers the same signal crossing prebind/worker and into the actual
   // receiving function, not a second budget or a new AbortController.
   await Promise.resolve();
-  return rereadWorkerNativeTarget({sourcePdf:content,draftPdf:content,plan:{pageCount:1},
+  return rereadWorkerNativeTarget({sourcePdf:content,draftPdf:content,plan:{pageCount:1,pageNumber:1},
    signal,open(){
     opens++;entered();
     return {promise:held,async destroy(){destroys++;release({numPages:1});}};
    }});
  }});
- await opened;job.cancel();
+ // If the real route refuses before open, fail at that boundary rather
+ // than awaiting a callback that the refused route can never invoke.
+ assert.equal(await Promise.race([opened.then(()=>true),job.pending.then(()=>false)]),true,'receiving PDF must open before the native review settles');job.cancel();
  assert.equal(await job.pending,null);
  assert.equal(job.signal.aborted,true);assert.equal(opens,1);assert.equal(destroys,1);
 });
