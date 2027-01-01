@@ -5,6 +5,7 @@
 import {readExactAuthoredTailVariant} from './exact-authored-tail-variant.mjs';
 import {captureReviewedAdjacentNativeBoundary} from './public-reconstructed-body-reading.mjs';
 import {readOrdinaryArchiveProjectedGroups} from './ordinary-archive-body.mjs';
+import {readRetainedSearchablePage} from './retained-searchable-archive.mjs';
 import {readPublisherClosedMaintenanceProcedure,readPublisherClosedFigureCaption} from './publisher-equipment-ui-relations.mjs';
 import {readAcceptedPageAssociation,readPositiveApprovedSense} from './reviewed-accepted-page-associations.mjs';
 import correctedArchive from './retained-local-terminology-corrections.json' with {type:'json'};
@@ -191,11 +192,11 @@ export function readApprovedWholeCorrectionSeparateTargets(r){
  }catch{return null;}
 }
 
-export function readOrdinaryReviewedRetainedGroupClaims({doc,section,body,terms,current,blocked=()=>false,installedGroups=[]}={}){
+export function readOrdinaryReviewedRetainedGroupClaims({doc,section,body,terms,current,blocked=()=>false,blockedGroup=blocked,installedGroups=[]}={}){
  try{
   if(current?.()!==true||doc.sections[section.p-1]!==section||!Array.isArray(body?.lines)||!Array.isArray(body.result)||!(terms instanceof Map))return [];
   const status=captureCompactBodyUnresolved(body);if(!status)return [];
-  const records=known.get(doc.fileDigest+':'+section.p);if(!records?.length)return [];
+  const records=known.get(doc.fileDigest+':'+section.p)??[];
   const pack=packs.find(p=>p.rawSHA===doc.fileDigest),old=pack?.body[section.p-1];if(!old||pack.pages!==doc.sections.length||section.units.length!==body.lines.length)return [];
   const exactRoster=same(body.lines,old.lines),corrected=approvedWholeCorrections.get(doc.fileDigest+':'+section.p);
   const refs=section.units,edition=doc.fileDigest,recordsOut=[];
@@ -213,6 +214,24 @@ export function readOrdinaryReviewedRetainedGroupClaims({doc,section,body,terms,
    const live=()=>{try{return active=active&&current()===true&&status.current(ids)&&doc.fileDigest===edition&&doc.sections[section.p-1]===section&&section.units===refs&&refs.length===body.lines.length&&(g.nextSHA!==null||ids.at(-1)===refs.length-1)&&terms instanceof Map&&intent()&&JSON.stringify([...terms])===termStamp&&indices.every((i,k)=>refs[i]===units[k]&&refs[i]?.orig===values[k]&&refs[i]?.text===values[k]&&body.lines[i]===values[k]&&!blocked(refs[i]))&&(!(captionRole||completeFragmentRole)||ids.every((n,i)=>body.result[n]===priorTargets[i]))&&(!boundary||boundary()===true)&&(!archiveGroup||readOrdinaryArchiveProjectedGroups(body)?.includes(archiveGroup))&&(!scopedAccepted||readAcceptedPageAssociation({edition:doc.fileDigest,page:section.p,kind:'body-group',source:whole})?.targetSHA===scopedAccepted.targetSHA)&&(!currentAccepted||readAcceptedPageAssociation({edition:doc.fileDigest,page:section.p,kind:'body-group',source:whole})?.targetSHA===currentAccepted.targetSHA)&&(!memberCaptionPin||readApprovedCaptionMembers(doc.fileDigest,section.p,source,memberCaptionPin)===g.target)&&(completeFragmentRole||closedOperationalRole&&(captionRole?readPublisherClosedFigureCaption:readPublisherClosedMaintenanceProcedure)(whole)===g.target||ids.some(n=>status.at(n)===true));}catch{return active=false;}};
    if(!live())continue;
    const r=Object.freeze({id:'reviewed-retained-ordinary-'+g.sourceSHA.slice(0,12),edition:doc.fileDigest,page:section.p,ordinals:Object.freeze(ids),source:Object.freeze(source),sourceSHA:Object.freeze(g.rows.map(r=>r.sourceSHA)),targetLines:Object.freeze([wholeTarget]),layout:'grouped-paragraph',requiredWholeReading:captionRole||completeFragmentRole,priorTargets:Object.freeze(priorTargets),priorTargetSHA:Object.freeze(priorTargets.map(sha)),current:live,sourceOnly:true,paintAuthority:false,saveAuthority:false});issued.add(r);recordsOut.push(r);
+  }
+  // Independently verified installed searchable groups are a reusable
+  // source reading, not a page-specific old fragment-vector whitelist. The
+  // full current source roster and both exact source/approved target receipts
+  // must agree; local native ownership and fresh physical proof remain separate.
+  const archive=readRetainedSearchablePage(pack,section.p);
+  if(archive&&same(archive.body.lines,body.lines)&&refs.every((u,i)=>u?.orig===body.lines[i]&&u.text===body.lines[i])){
+   const check=(source,target)=>printedNumericInvariant(source,target).exact&&!translationIssues(source,target,true).length&&admitsDomainSentence(source,target)&&conditionScreen(source,target)&&exactBrandOrder(source,target)&&acceptsApprovedEtchText(source,target)&&acceptsApprovedBrandText(source,target);
+   const occupied=ids=>records.some(x=>x.g.rows.some(r=>ids.includes(r.index)))||[...recordsOut,...installedGroups,...localCatalogue.groups.filter(g=>g.edition===edition&&g.page===section.p)].some(x=>x.ordinals.some(n=>ids.includes(n)));
+   for(const row of archive.rows){
+    const ids=row.memberOrdinals,source=ids?.map(n=>body.lines[n]);if(!Array.isArray(ids)||ids.length<2||row.rowId!==ids[0]||ids.some((n,i)=>!Number.isSafeInteger(n)||n<0||n>=refs.length||i&&n!==ids[i-1]+1)||occupied(ids)||source.join(' ')!==row.source)continue;
+    const whole=row.source,scope={edition,page:section.p,kind:'body-group'},accepted=readAcceptedPageAssociation({...scope,source:whole}),positive=readPositiveApprovedSense(whole,scope),target=row.translation,sourceSHA=sha(whole),targetSHA=sha(target),priorTargets=ids.map(n=>body.result[n]);
+    if(!accepted||positive?.scope!=='exact-source-origin'||accepted.targetSHA!==targetSHA||positive.targetSHA!==targetSHA||accepted.translation!==target||positive.translation!==target||!check(whole,target)||projectRequiredTerminology(whole,target,terms)!==target||priorTargets.some(t=>typeof t!=='string')||!ids.some(n=>status.at(n))&&check(whole,priorTargets.join(' '))&&ids.every((n,i)=>check(source[i],priorTargets[i])))continue;
+    const intent=captureReviewedReconstructedTermIntent(terms,whole),units=refs.slice(),lines=body.lines,termStamp=JSON.stringify([...terms]),conflict=()=>[...(terms.conflicts??[]),...(terms.userKeys??[])].some(k=>typeof k!=='string'||!k.trim()||whole.toLowerCase().includes(k.toLowerCase()));let active=true;
+    const live=()=>{try{return active=active&&current()===true&&status.current(ids)&&doc.fileDigest===edition&&doc.sections[section.p-1]===section&&section.units===refs&&refs.length===units.length&&body.lines===lines&&intent?.()===true&&!conflict()&&JSON.stringify([...terms])===termStamp&&units.every((u,i)=>refs[i]===u&&u.orig===archive.body.lines[i]&&u.text===archive.body.lines[i]&&lines[i]===archive.body.lines[i])&&ids.every((n,i)=>!blockedGroup(refs[n])&&body.result[n]===priorTargets[i])&&readAcceptedPageAssociation({...scope,source:whole})?.targetSHA===targetSHA&&readPositiveApprovedSense(whole,scope)?.targetSHA===targetSHA;}catch{return active=false;}};
+    if(!live())continue;
+    const r=Object.freeze({id:'reviewed-retained-ordinary-'+sourceSHA.slice(0,12),edition,page:section.p,ordinals:Object.freeze(ids.slice()),source:Object.freeze(source),sourceSHA:Object.freeze(source.map(sha)),targetLines:Object.freeze([target]),layout:'grouped-paragraph',requiredWholeReading:ids.some(n=>status.at(n))||!check(whole,priorTargets.join(' ')),priorTargets:Object.freeze(priorTargets),priorTargetSHA:Object.freeze(priorTargets.map(sha)),current:live,sourceOnly:true,paintAuthority:false,saveAuthority:false,automaticStore:false});issued.add(r);recordsOut.push(r);
+   }
   }
   return Object.freeze(recordsOut.filter(r=>!recordsOut.some(q=>q!==r&&q.ordinals.some(n=>r.ordinals.includes(n)))));
  }catch{return [];}

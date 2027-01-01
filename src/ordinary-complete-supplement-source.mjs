@@ -52,11 +52,11 @@ const overlappingInstalled=(g,installed)=>installed.some(x=>x.ordinals.some(n=>g
 
 export function preferEquivalentCurrentWholeSourceGroup(candidateRows){return candidateRows.filter(g=>!candidateRows.some(h=>h!==g&&h.requiredWholeReading===true&&isOrdinaryReviewedRetainedGroupClaim(h)&&!isOrdinaryReviewedRetainedGroupClaim(g)&&same(h.ordinals,g.ordinals)&&same(h.source,g.source)&&same(h.sourceSHA,g.sourceSHA)&&normal(h.targetLines.join(''))===normal(g.targetLines.join(''))));}
 
-function currentLocalCompleteSupplementGroups({doc,section,body,terms,current,blocked=()=>false,installedGroups=[]}={}){
+function currentLocalCompleteSupplementGroups({doc,section,body,terms,current,blocked=()=>false,blockedGroup=blocked,installedGroups=[]}={}){
  try{
   if(localCatalogue.schema!=='exact-local-native-group-reading-v1'||!localCatalogue.sourceOnly||localCatalogue.paintAuthority!==false||localCatalogue.automaticStore!==false||localCatalogue.saveAuthority!==false||current?.()!==true||doc?.sections?.[section.p-1]!==section||!Array.isArray(body?.lines)||!Array.isArray(body.result))return [];
   const status=captureCompactBodyUnresolved(body);if(!status)return [];
-  const candidateRows=[...localCatalogue.groups,...readOrdinaryReviewedRetainedGroupClaims({doc,section,body,terms,current,blocked,installedGroups})].filter(g=>g.edition===doc.fileDigest&&g.page===section.p&&Array.isArray(g.ordinals)&&g.ordinals.length>=1&&(g.ordinals.length>1||g.visualRoute==="exact-ordinary-group")&&g.ordinals.length<=6&&!g.sourceVisualCorrection&&g.ordinals.every((n,i)=>Number.isSafeInteger(n)&&n>=0&&(!i||n===g.ordinals[i-1]+1))&&!overlappingInstalled(g,installedGroups));
+  const candidateRows=[...localCatalogue.groups,...readOrdinaryReviewedRetainedGroupClaims({doc,section,body,terms,current,blocked,blockedGroup,installedGroups})].filter(g=>g.edition===doc.fileDigest&&g.page===section.p&&Array.isArray(g.ordinals)&&g.ordinals.length>=1&&(g.ordinals.length>1||g.visualRoute==="exact-ordinary-group")&&g.ordinals.length<=6&&!g.sourceVisualCorrection&&g.ordinals.every((n,i)=>Number.isSafeInteger(n)&&n>=0&&(!i||n===g.ordinals[i-1]+1))&&!overlappingInstalled(g,installedGroups));
   // Two independent catalogues can identify the exact same physical owner
   // and whole meaning. Prefer the live required-whole reading whose current
   // actual target vector is authenticated; don't reject both as an overlap.
@@ -112,7 +112,7 @@ export function currentApprovedSeparateWholeVisualReading(g,{body,frameRows,nati
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b),normal=s=>s.normalize('NFC').replace(/\s/gu,'');
 const freeze=a=>Object.freeze(a.slice()),receipts=new WeakMap();
 // Current installed whole source reading, not an approval or paint receipt.
-export function currentOrdinaryCompleteSupplementGroups({doc,section,body,terms,current,blocked=()=>false}={}){
+export function currentOrdinaryCompleteSupplementGroups({doc,section,body,terms,current,blocked=()=>false,blockedGroup=blocked}={}){
  try{if(current?.()!==true||doc.sections[section.p-1]!==section)return [];
   const status=captureCompactBodyUnresolved(body);if(!status)return [];
   const installed=doc.publicReconstructedBodyReadingAt?.(section.p),allInstalled=readPublicReconstructedFullRawGroups(installed,{doc,page:section.p}),out=[];
@@ -124,7 +124,7 @@ export function currentOrdinaryCompleteSupplementGroups({doc,section,body,terms,
    if(typeof target!=='string'||!target||!/\p{Script=Han}/u.test(target))continue;
    let valid=true;const live=()=>{try{return valid=valid&&current()===true&&status.current(ordinals)&&g.current()&&(!prior||prior.current())&&doc.sections[section.p-1]===section&&ordinals.every((n,i)=>section.units[n]===units[i]&&!blocked(units[i])&&body.lines[n]===sources[i]&&same([body.result[n],status.at(n),units[i].tr],values[i]));}catch{return valid=false;}};
    if(live())out.push(Object.freeze({ordinals,source:g.source,target,current:live}));
-  }const groups=Object.freeze([...out,...currentLocalCompleteSupplementGroups({doc,section,body,terms,current,blocked,installedGroups:allInstalled})]);issuedCompleteGroupSets.set(groups,{doc,section,body});return groups;
+  }const groups=Object.freeze([...out,...currentLocalCompleteSupplementGroups({doc,section,body,terms,current,blocked,blockedGroup,installedGroups:allInstalled})]);issuedCompleteGroupSets.set(groups,{doc,section,body});return groups;
  }catch{return [];}
 }
 // The actual numbered assembly title is bold, step number and prose are
