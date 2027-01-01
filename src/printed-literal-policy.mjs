@@ -1,3 +1,4 @@
+import {readRpsDiagramLiteralRole} from './rps-maintenance-body.mjs';
 import {nativeItemOwnershipForPage} from './native-item-ownership.mjs';
 import {boundedSourceSHA256} from './bounded-source-sha.mjs';
 import {printedAbrasiveGradesMatch} from './printed-abrasive-grade.mjs';
@@ -86,6 +87,7 @@ export function printedLiteralPolicy(source,{maintenanceContext=false,nativePage
  if(typeof source!=='string'||!source.trim())return Object.freeze({role:null,preserve:false,approved:false});
  const t=source.trim(),label=printedSafeLabelRole(source,{maintenanceContext});
  let role=label,approved=true;
+ if(!role&&documentDigest==='fb13fa4bc3db01823fa9c11b8425efb7b217bf77f2fb5c4f4c368acbede93899'&&sourcePage===5&&Number.isSafeInteger(sourceOrdinal)&&readRpsDiagramLiteralRole(source,nativePageLines,sourceOrdinal)===source)role='verified-native-equipment-diagram-literal';
  if(!role&&verifiedScopedCorpusEquipmentLiteral(source,{nativeDocumentRef,nativeSectionRef,nativePageUnits,nativePageLines,documentDigest,sourcePage,sourceOrdinal}))role='verified-scope-equipment-title';
  if(!role&&verifiedNativePairedEquipmentModel(source,{documentDigest,sourcePage,sourceOrdinal,nativePageLines,nativePageUnits,nativePageRotation,nativePageView,nativeSectionRef}))role='verified-native-paired-equipment-model';
  if(!role&&verifiedInstitutionHeaderLiteral(source,{documentDigest,sourcePage,sourceOrdinal,nativePageLines}))role='verified-institution-header';

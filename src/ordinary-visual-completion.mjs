@@ -1,3 +1,4 @@
+import {readRpsDiagramLiteralRole} from './rps-maintenance-body.mjs';
 import {isCurrentRetainedOrdinaryGroup} from './retained-reading-alignment.mjs';
 import {readComparisonFigureCaption} from './supply-labels.mjs';
 import {readPublisherWaferProcessRunPair,readPublisherEquipmentUiRelation,sourceBoundPublisherSplitReading,sourceBoundPublisherHardwareCaptionContinuation} from './publisher-equipment-ui-relations.mjs';
@@ -97,7 +98,7 @@ export function ordinaryRequiredBodyRepairPlan({body,terms,blocked=()=>false}={}
     continue;
    }
    if(body.unresolved[ordinal]!==false)continue;
-   const target=projectRequiredTerminology(source,oldTarget,terms,{nativePageLines:body.lines,retainHeldReading:true});if(typeof target!=='string'||currentRequiredReadingEquivalent(source,oldTarget,target,terms)||!/\p{Script=Han}/u.test(target)||blocked(source,ordinal)||!printedNumericInvariant(source,target).exact||!conditionScreen(source,target)||translationIssues(source,target,true).some(i=>!translationIssues(source,oldTarget,true).includes(i)))continue;changes.push(Object.freeze({ordinal,source,oldTarget,target}));
+   const target=projectRequiredTerminology(source,oldTarget,terms,{nativePageLines:body.lines,retainHeldReading:true}),retainedLiteral=target===source&&oldTarget==='ROPS 平平列'&&readRpsDiagramLiteralRole(source,body.lines,ordinal)===source;if(typeof target!=='string'||currentRequiredReadingEquivalent(source,oldTarget,target,terms)||!retainedLiteral&&!/\p{Script=Han}/u.test(target)||blocked(source,ordinal)||!printedNumericInvariant(source,target).exact||!conditionScreen(source,target)||translationIssues(source,target,true).some(i=>!translationIssues(source,oldTarget,true).includes(i)))continue;changes.push(Object.freeze({ordinal,source,oldTarget,target,...(retainedLiteral?{retainedLiteral:true}:{})}));
   }return changes;
  }catch{return [];}
 }
@@ -109,6 +110,7 @@ export function applyOrdinaryRequiredBodyRepairs({body,section,terms,current,blo
  try{if(typeof current!=='function'||!current()||!section||!Array.isArray(section.units)||section.units.length!==body?.lines?.length)return [];
   const plan=ordinaryRequiredBodyRepairPlan({body,terms,blocked});if(!plan.length)return [];const owners=nativeItemOwnershipForPage(section);if(!owners)return [];
   const committed=[],handled=new Set(),prepare=r=>{const i=r.ordinal,u=section.units[i],owner=owners.rows[i],value=u?.tr;if(!current()||blocked(r.source,i)||owner?.role!=='native-extraction-source-items-only'||owner.sourceSHA!==sourceHash(r.source)||!owner.indices.length||u.orig!==r.source||u.text!==r.source||!u.boxes?.length||u.boxes.some(b=>b.noOverlay)||body.lines[i]!==r.source||body.result[i]!==r.oldTarget||body.unresolved[i]!==Boolean(r.oldUnresolved)||r.oldUnresolved&&Object.getOwnPropertyDescriptor(body.unresolved,String(i))?.writable!==true||Object.getOwnPropertyDescriptor(body.result,String(i))?.writable!==true||value!=null&&value!==r.oldTarget&&value!==r.target)return null;
+   if(r.retainedLiteral&&(section.p!==5||section.units.some((v,n)=>v.orig!==v.text||v.orig!==body.lines[n])||readRpsDiagramLiteralRole(r.source,body.lines,i)!==r.source))return null;
    const nativeChange=(value===r.oldTarget||r.oldUnresolved&&value==null)&&Object.getOwnPropertyDescriptor(u,'tr')?.writable===true;if((value===r.oldTarget||r.oldUnresolved&&value==null)&&!nativeChange)return null;
    return {r,i,u,owner,nativeChange};};
   const apply=({r,i,u,owner,nativeChange})=>{body.result[i]=r.target;if(r.oldUnresolved)body.unresolved[i]=false;if(nativeChange)u.tr=r.target;committed.push(Object.freeze({ordinal:i,sourceSHA:owner.sourceSHA,targetSHA:sourceHash(r.target)}));};

@@ -60,3 +60,19 @@ export function readRpsMaintenanceBody(source,page){
    '使用 '+last[1]+' '+last[2]+' 帶繩高纖無塵布進行最後一道清潔。';
  return {text,conflict};
 }
+
+// The two printed diagram abbreviations are the same physical equipment
+// name, not two model-generated translations. Require both complete printed
+// diagram sequences, the named unit and actual drying operation on this
+// source page; an arbitrary standalone acronym or prose never inherits it.
+export function readRpsDiagramLiteralRole(source,lines,ordinal=null){
+ try{
+  if(source!=='RPS'||!Array.isArray(lines)||lines.some(s=>typeof s!=='string'))return null;
+  const ids=lines.flatMap((s,i)=>s==='RPS'?[i]:[]);
+  if(ids.length!==2||ordinal!==null&&(!Number.isSafeInteger(ordinal)||!ids.includes(ordinal))||!ids.every(i=>lines[i-1]==='Internal'))return null;
+  const [a,b]=ids;
+  if(b!==a+3||!['outlet','outle'].includes(lines[a+1])||lines[b+1]!=='Inlet'||!lines.slice(0,a).includes('Inlet')||!lines.slice(0,a).includes('outlet'))return null;
+  if(lines.filter(s=>s==='AMAT Producer® SE RPS Unit').length!==1||lines.filter(s=>/^Finally Utilize an N2 gun to blow into the inlet and outlet of the RPS unit for approximately 3-5 minutes to ensure comprehensive drying\.$/u.test(s)).length!==1||lines.filter(s=>/^Fig 11: N2 Gun blowing show the direction of the air movement\.$/u.test(s)).length!==1)return null;
+  return source;
+ }catch{return null;}
+}

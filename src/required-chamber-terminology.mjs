@@ -1,3 +1,4 @@
+import {readRpsDiagramLiteralRole} from './rps-maintenance-body.mjs';
 import {canonicalMiraWipeReading} from './approved-domain-relations.mjs';
 import {acceptsApprovedBrandText} from './approved-consumable-brands.mjs';
 import {publisherEquipmentUiChamberLabels} from './publisher-equipment-ui-relations.mjs';
@@ -290,6 +291,7 @@ export function projectRequiredTerminology(source,target,terms=null,readingOptio
  // and explicit scoped glossary choices.
  if(typeof source==='string'&&typeof target==='string'&&Array.isArray(readingOptions.nativePageLines)){
   const lines=readingOptions.nativePageLines,unmodified=rx=>![terms?.userKeys,terms?.conflicts].some(set=>set instanceof Set&&[...set].some(k=>typeof k==='string'&&rx.test(k)));
+  if(target==='ROPS 平平列'&&readRpsDiagramLiteralRole(source,lines)===source&&unmodified(/\bRPS\b/iu))return source;
   const cool=source.match(/^Fig(?:ure)?\s+(\d+): Wiping down entire cool ring[.]?$/iu);
   let repaired=null;
   if(/^Tool(?: Parts)?:$/iu.test(source)&&/^工具(?:零件)?[：:]$/u.test(target)&&lines.some(x=>/^Surface Build-up:/iu.test(x))&&lines.some(x=>/^Tool Parts:/iu.test(x))&&lines.some(x=>/TEL LITHIUS CLEANTRACK/iu.test(x))&&unmodified(/\btool\b/iu))return /parts/iu.test(source)?'機台零件：':'機台：';
