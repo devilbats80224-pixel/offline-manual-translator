@@ -262,7 +262,7 @@ for(const edition of [...new Set([...pack.map(g=>g.edition),...publicReconstruct
     }
     doc.sections[page-1]=s;
     for(const footer of footerCatalog.filter(x=>x.edition===edition&&x.page===page)){
-     const u=s.units[footer.index],context={documentDigest:edition,sourcePage:page,sourceOrdinal:footer.index,nativePageLines:s.units.map(v=>v.text),nativePageUnits:s.units,nativePageRotation:s.view.rotation,nativePageView:s.view};
+     const u=s.units[footer.index],context={documentDigest:edition,sourcePage:page,sourceOrdinal:footer.index,nativePageLines:s.units.map(v=>v.text),nativePageUnits:s.units,nativePageRotation:s.view.rotation,nativePageView:s.view,nativeSectionRef:s};
      assert.equal(H(u.text),footer.sourceSHA);assert.ok(verifiedPublicFilenameFooterLiteral(u.text,context));
      // The newly proven recurring filename has one exact independently
      // extracted original raw span on every page, not a translated heading.
@@ -274,8 +274,14 @@ for(const edition of [...new Set([...pack.map(g=>g.edition),...publicReconstruct
        return {text:i.str,x,y,w,h,pixelBox,upright:Math.abs(i.transform[1])<.02&&Math.abs(i.transform[2])<.02&&i.transform[0]>0&&i.transform[3]>0};
       });
       const matches=native.flatMap((item,index)=>item.upright&&item.text===u.orig?[index]:[]);assert.equal(matches.length,1);const i=matches[0],item=native[i];
-      assert.equal(H(JSON.stringify(native)),footer.sourceNativeSHA);assert.equal(H(JSON.stringify([pg.view,pg.rotate])),footer.sourceGeometrySHA);
-      assert.equal(H(JSON.stringify({start:i,end:i,itemsSha:H(JSON.stringify([item])),boxes:[[item.x,item.y,item.w,item.h]]})),footer.sourceAnchorSHA);
+      assert.equal(H(JSON.stringify([pg.view,pg.rotate])),footer.sourceGeometrySHA);
+      if(footer.retainedExactSourceOwner===true){
+       const [box]=u.boxes;assert.equal(item.x,box.x);assert.equal(item.y,box.y);assert.equal(item.w,box.w);assert.equal(item.h,box.h);
+       assert.match(footer.retainedCaptureSHA,/^[0-9a-f]{64}$/u);
+      }else{
+       assert.equal(H(JSON.stringify(native)),footer.sourceNativeSHA);
+       assert.equal(H(JSON.stringify({start:i,end:i,itemsSha:H(JSON.stringify([item])),boxes:[[item.x,item.y,item.w,item.h]]})),footer.sourceAnchorSHA);
+      }
      }
 
      assert.ok(printedLiteralPolicy(u.text,context).approved);

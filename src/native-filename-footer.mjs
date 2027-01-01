@@ -2,6 +2,7 @@
 // A syntactically similar filename or a bare digest is not literal authority.
 import catalog from './native-filename-footer-catalog.json' with {type:'json'};
 import {boundedSourceSHA256 as sha} from './bounded-source-sha.mjs';
+import {nativeItemOwnershipForPage} from './native-item-ownership.mjs';
 import {readNativeSeedLegacyOwnerMap} from './native-page-text.mjs';
 const own=(o,k)=>{const d=Object.getOwnPropertyDescriptor(o,k);return d&&Object.hasOwn(d,'value')?d.value:undefined;};
 const dense=(a,n)=>Array.isArray(a)&&Object.getPrototypeOf(a)===Array.prototype&&own(a,'length')===n&&Reflect.ownKeys(a).length===n+1&&Array.from({length:n},(_,i)=>own(a,String(i))!==undefined).every(Boolean);
@@ -66,7 +67,17 @@ function nativeGraph(context,r){
 // learning authority; every caller rechecks before its own commit.
 function exactFooterGraph(source,context){
  const r=publicFilenameFooterSource(source,context);if(!r)return false;
- const graph=nativeGraph(context,r);return !!graph&&sha(JSON.stringify(graph.selected))===r.boxSHA&&sha(JSON.stringify(graph.projection))===r.nativeGraphSHA;
+ const graph=nativeGraph(context,r);if(!graph||sha(JSON.stringify(graph.selected))!==r.boxSHA||sha(JSON.stringify(graph.projection))!==r.nativeGraphSHA)return false;
+ if(r.retainedExactSourceOwner!==true)return true;
+ // Same printed footer and exact authored box already have independent
+ // original raw provenance on another page of this edition. This current
+ // page is admitted only with its own live original extraction owner and
+ // exact full source/geometry graph, not a copied skeleton or filename shape.
+ const prior=[...byPage.values()].find(x=>!x.retainedExactSourceOwner&&x.edition===r.edition&&x.page===r.priorFooterPage&&x.sourceSHA===r.sourceSHA&&x.boxSHA===r.boxSHA&&x.sourceGeometrySHA===r.sourceGeometrySHA);
+ const section=own(context,'nativeSectionRef'),units=own(context,'nativePageUnits'),view=own(context,'nativePageView');
+ if(!prior||!section||own(section,'p')!==r.page||own(section,'units')!==units||own(section,'view')!==view)return false;
+ const owner=nativeItemOwnershipForPage(section)?.rows[r.index];
+ return owner?.role==='native-extraction-source-items-only'&&owner.ordinal===r.index&&owner.sourceSHA===r.sourceSHA&&owner.indices.length===1&&owner.lineItemSHAs.length===1;
 }
 export function verifiedPublicFilenameFooterLiteral(source,context={}){
  try{

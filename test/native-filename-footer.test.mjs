@@ -15,10 +15,10 @@ test('bounded synchronous shared source digest equals independent SHA256, no ove
  assert.equal(boundedSourceSHA256('x'.repeat(65537)),null);
 });
 test('exact footer catalogue only admits source plus complete context and real native geometry, not filename shape',()=>{
- assert.equal(catalog.length,109);assert.equal(new Set(catalog.map(r=>r.edition+':'+r.page+':'+r.index)).size,109);
+ assert.equal(catalog.length,113);assert.equal(new Set(catalog.map(r=>r.edition+':'+r.page+':'+r.index)).size,113);
  const metalFooter=catalog.filter(r=>r.document==='foamtec-35');assert.deepEqual(metalFooter.map(r=>[r.page,r.index]),[[1,2],[2,2],[3,2],[4,2]]);assert.equal(new Set(metalFooter.map(r=>r.sourceSHA)).size,1);assert.equal(new Set(metalFooter.map(r=>r.sourceAnchorSHA)).size,1);assert.equal(new Set(metalFooter.map(r=>r.sourceNativeSHA)).size,4);assert.equal(new Set(metalFooter.map(r=>r.nativeGraphSHA)).size,4);
  for(const r of catalog){
-  for(const key of ['edition','sourceSHA','pageLinesSHA','prevSHA','nextSHA','boxSHA','sourceNativeSHA','sourceGeometrySHA','sourceAnchorSHA','nativeGraphSHA'])assert.match(r[key],/^[a-f0-9]{64}$/u);
+  for(const key of ['edition','sourceSHA','pageLinesSHA','prevSHA','nextSHA','boxSHA','sourceGeometrySHA','nativeGraphSHA',...(r.retainedExactSourceOwner?['retainedCaptureSHA']:['sourceNativeSHA','sourceAnchorSHA'])])assert.match(r[key],/^[a-f0-9]{64}$/u);
   for(const source of ['Unknown.doc','Chamber PM.docx','read file.docx before use','File.pdf\n','https://host.test/file.pdf']){
    const context={documentDigest:r.edition,sourcePage:r.page,sourceOrdinal:r.index,nativePageLines:Array(r.count).fill(source)};
    assert.equal(publicFilenameFooterSource(source,context),null);assert.equal(verifiedPublicFilenameFooterLiteral(source,context),false);
@@ -100,4 +100,23 @@ test('actual fresh page commit never yields between footer proof and result publ
  const combined=setup(true);combined.drafts[2].reviewedMemoryCurrent=()=>combined.live;const combinedEntry=await invoke(combined);assert.equal(combinedEntry.result.length,4);assert.equal(combined.yields,0);assert.equal(combined.puts.length,4);
  const staleMemory=setup(true);staleMemory.drafts[2].reviewedMemoryCurrent=()=>false;await assert.rejects(invoke(staleMemory),/已核對譯文來源已變動/);assert.equal(staleMemory.puts.length,0);
  const normal=setup(false);await invoke(normal);assert.equal(normal.yields,1);assert.equal(normal.puts.length,4);
+});
+
+test('four retained exact recurring footer source graphs require their own native owner rather than translation or arbitrary filename',async()=>{
+ const {screenReading}=await import('../src/upload-coverage.mjs'),{default:manuals}=await import('../src/public-draft-result-pack.json',{with:{type:'json'}}),{recordNativeItemOwnership}=await import('../src/native-item-ownership.mjs'),{printedLiteralPolicy}=await import('../src/printed-literal-policy.mjs'),{renderText}=await import('../src/core.mjs');
+ const m=manuals.find(x=>x.id==='foamtec-33'),pins=catalog.filter(r=>r.retainedExactSourceOwner===true);assert.deepEqual(pins.map(r=>r.page),[3,4,9,10]);
+ for(const pin of pins){
+  // Existing actual retained original source/geometry; controlled synthetic
+  // native owner receipt only for source-policy regression. The public
+  // original-source fixture separately verifies the real raw item in CI.
+  const s=structuredClone(m.nativeSkeleton[pin.page-1]),u=s.units[pin.index],[b]=u.boxes,source=u.orig,ctx={documentDigest:m.rawSHA,sourcePage:pin.page,sourceOrdinal:pin.index,nativePageLines:s.units.map(x=>x.orig),nativePageUnits:s.units,nativePageRotation:s.view.rotation,nativePageView:s.view,nativeSectionRef:s};
+  assert.ok(publicFilenameFooterSource(source,ctx));assert.equal(verifiedPublicFilenameFooterLiteral(source,ctx),false,'copied retained geometry alone is not authority');
+  const item={str:source,dir:'ltr',transform:[b.h,0,0,b.h,b.x,b.y],width:b.w,height:b.h,hasEOL:true,fontName:b.styleRuns[0].fontName};
+  recordNativeItemOwnership({items:[item]},s,new Map([[b,[0]]]));assert.equal(verifiedPublicFilenameFooterLiteral(source,ctx),true);
+  assert.equal(printedLiteralPolicy(source,ctx).preserve,true);assert.equal(screenReading(source,source.replace('Valve','閥'),ctx).state,'quality-screen');assert.equal(screenReading(source,source,ctx).state,'exact-printed-literal');assert.equal((await renderText(source,new Map(),()=>assert.fail('filename requires no provider'),ctx)).text,source);
+  assert.equal(verifiedPublicFilenameFooterLiteral(source,{...ctx,documentDigest:'0'.repeat(64)}),false);
+  assert.equal(verifiedPublicFilenameFooterLiteral(source,{...ctx,sourcePage:pin.page+1}),false);
+  assert.equal(verifiedPublicFilenameFooterLiteral(source+' updated',ctx),false);
+  b.y+=1;assert.equal(verifiedPublicFilenameFooterLiteral(source,ctx),false);
+ }
 });
