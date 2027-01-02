@@ -21,7 +21,7 @@ test('actual app and engine carry passive request provenance separately from sou
  const engine=readFileSync(new URL('../src/engine.mjs',import.meta.url),'utf8'),core=readFileSync(new URL('../src/core.mjs',import.meta.url),'utf8'),app=readFileSync(new URL('../src/app.mjs',import.meta.url),'utf8');
  assert.match(engine,/owner\.postMessage\(\{type,id,\.\.\.rest\}\);if\(type==='translate'\)recordLocalModelRequest\(rest\.text,provenance\)/u);
  assert.match(engine,/call\('translate',\{text:t,\.\.\.\(trainedNative\?\{nativeScope\}:\{\}\)\},opts\?\.provenance\)/u);
- assert.match(engine,/const nativeScope=trainedNative\?trainedMozillaNativeScope\(t,opts\?\.provenance\):undefined/u);
+ assert.match(engine,/const nativeScope=trainedNative\?nativeScopeFor\(t,opts\?\.provenance,snapshot\):undefined/u);assert.match(engine,/trainedMozillaNativeScope\(source,provenance\)/u);assert.match(engine,/captureLocalNativeRequestScope\(source,provenance,snapshot\)/u);
  for(const reason of ['primary','compact-retry','case-retry','anchor-retry','sentence-retry','instruction-retry'])assert.ok(core.includes("'"+reason+"'"));
  for(const area of ['body','body-conflict','figure','figure-conflict','region','restore','late-retry','health'])assert.ok(app.includes("requestMeta('"+area+"'")||app.includes("'"+area+"'"));
 });
