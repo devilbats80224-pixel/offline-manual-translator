@@ -7726,6 +7726,12 @@ async function translateJobs(selection=jobs,{focusPage=0,bodyFigurePrefetch=null
         showQueue();setButtons();offerProgressivePreview(j);
         observeBodyCommitPhase('body-dom-published',s.p);
         if(associationToken){observeBodyCommitPhase('contextual-learning-start',s.p);await collectCommittedContextualPage(j,entry,s.p,associationToken,associationRevision);await flushCommittedContextualPages(j);observeBodyCommitPhase('contextual-learning-end',s.p);}
+        // The final committed body page has no next iteration/transport
+        // boundary. Offer its already-ready exact figure before the body
+        // teardown/redraw and final image session. The existing guarded
+        // consumer never waits for unready data, opens a new OCR worker,
+        // or grants authority to a different owner or incomplete relation.
+        if(i+1===stopAt&&(!earlySelectedRelation||relationBarrier.complete())&&!focus&&!one&&bodyFigurePrefetch?.ownedBy(j)===true&&bodyFigureBatch)await consumeReadySelectedFigureDuringBody(j,signal,bodyFigurePrefetch,bodyFigureBatch);
         await new Promise(r=>setTimeout(r,0));
         }finally{stopNativeBodyWarm();}
       }

@@ -30,3 +30,16 @@ test('actual selected body safe boundary consumes exact ready source with same a
  assert.match(early,/prefetch.takeReadyNow\(early.page,\(p,data\)=>early.live\(\)&&\s*\(p===j.imageSections.length\+1\|\|staged.canStage\(p\)\)&&\(!early.ordinaryOnly\|\|ordinaryReadyFigureForAhead\(j,p,data\)\)\)/u);assert.match(early,/await consume\(item.page,item.data,prefetch\)/u);assert.doesNotMatch(early,/scanImageRange|prefetch.close|withDocumentOCR/u);
  assert.match(consumer,/if\(early\)return await consumeSession\(early.ocr\?\?\{signal:early.signal\}\);\s*return await withDocumentOCR/u);assert.match(consumer,/finally\{if\(!early\)\{clearStagedFigurePreviews\(j\);if\(prefetch\)bodyFigureStageBuffers.delete\(prefetch\);\}closeRawFigureJob\(rawFigureJob\);if\(!early\)\{running=null;halt=null;/u);
 });
+
+test('last exact committed body page admits its already-ready current figure after immediate learning and before terminal redraw/hydration',async()=>{
+ const source=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8'),body=source.slice(source.indexOf('async function translateJobs'),source.indexOf('async function startExplicitFullSopReading'));
+ const start=body.indexOf("observeBodyCommitPhase('contextual-learning-end',s.p);}"),end=body.indexOf('await new Promise(r=>setTimeout(r,0));',start);
+ assert.ok(start>=0&&end>start);const boundary=body.slice(start+("observeBodyCommitPhase('contextual-learning-end',s.p);}").length,end);
+ const run=new Function('i','stopAt','earlySelectedRelation','relationBarrier','focus','one','bodyFigurePrefetch','bodyFigureBatch','j','signal','consumeReadySelectedFigureDuringBody','return (async()=>{'+boundary+'})()');
+ const j={},foreign={},signal=new AbortController().signal,batch={},prefetch={ownedBy:job=>job===j};let calls=0;
+ const consume=async(job,sameSignal,queue,sameBatch)=>{assert.equal(job,j);assert.equal(sameSignal,signal);assert.equal(queue,prefetch);assert.equal(sameBatch,batch);calls++;return false;};
+ await run(0,1,false,{complete:()=>false},null,false,prefetch,batch,j,signal,consume);
+ assert.equal(calls,1,'single final commit must offer ready figure immediately instead of always waiting for terminal body processing');
+ for(const args of [[0,2,false,{complete:()=>true},null,false,prefetch,batch,j],[0,1,true,{complete:()=>false},null,false,prefetch,batch,j],[0,1,false,{complete:()=>true},{},false,prefetch,batch,j],[0,1,false,{complete:()=>true},null,true,prefetch,batch,j],[0,1,false,{complete:()=>true},null,false,prefetch,null,j],[0,1,false,{complete:()=>true},null,false,prefetch,batch,foreign]])await run(...args,signal,consume);
+ assert.equal(calls,1,'other page, incomplete barrier, focused/one-page, foreign owner or missing batch must keep existing route');
+});
