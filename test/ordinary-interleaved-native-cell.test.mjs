@@ -44,3 +44,13 @@ test('actual whole source native line refusal reports exact source owner and phy
  assert.deepEqual(ordinaryVisualStageEvidence({stage,source:'private',target:'private'},9),{stage,elapsedMs:9});
  assert.equal(ordinaryVisualStageEvidence({stage:stage.replace('17','private')},9),null);
 });
+
+test('ordinary local physical composition preserves exact native owner ordinals including a merged same-baseline source pair',async()=>{
+ const {localPhysicalRows}=await import('../src/ordinary-complete-supplement-source.mjs'),{default:packs}=await import('../src/public-draft-result-pack.json',{with:{type:'json'}});
+ const page=packs.find(x=>x.id==='foamtec-03').nativeSkeleton[0],box=page.units[17].boxes[0];
+ const b={...box,x:10,y:100,w:50,h:12},c={...b,text:'High',orig:'High',x:65,w:20},d={...b,text:'Precision PM Technique',orig:'Precision PM Technique',x:10,y:80,w:100};
+ const raw=[{str:b.text},{str:c.text},{str:d.text}],rows=[{ordinal:17,b,indices:[0]},{ordinal:18,b:c,indices:[1]},{ordinal:19,b:d,indices:[2]}];
+ const result=localPhysicalRows(rows,raw);
+ assert.deepEqual(result.map(r=>r.ordinal),[17,19]);
+ assert.deepEqual(result[0].memberOrdinals,[17,18]);assert.deepEqual(result[1].memberOrdinals,[19]);assert.deepEqual(result[0].indices,[0,1]);
+});

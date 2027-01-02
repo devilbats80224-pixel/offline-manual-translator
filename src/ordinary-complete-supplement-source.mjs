@@ -299,7 +299,7 @@ export function composeInterleavedOwnedCellRows(rows,raw,spec){
   return [...rows.slice(0,start),{b,indices,ordinal:pieces[0].ordinal,joined:true},...rows.slice(start+pieces.length)];
  }catch{return null;}
 }
-function localPhysicalRows(rows,raw){
+export function localPhysicalRows(rows,raw){
  try{
   const out=[];
   for(const q of rows){
@@ -311,10 +311,10 @@ function localPhysicalRows(rows,raw){
    const ra=raw[prior?.indices[0]],rb=raw[first],sameRawBaseline=ra&&rb&&Array.isArray(ra.transform)&&Array.isArray(rb.transform)&&ra.transform.slice(0,4).every((v,i)=>v===rb.transform[i])&&Math.abs(ra.transform[5]-rb.transform[5])<.025&&ra.fontName===rb.fontName;
    const sameBaseline=a&&Math.abs(a.y-b.y)<.025&&(Math.abs(a.h-b.h)<.025||sameRawBaseline)&&a.x+a.w<=b.x+.025&&last<first;
    const gap=sameBaseline&&raw[last]?.hasEOL!==true&&raw.slice(last+1,first).every(r=>typeof r?.str==='string'&&!normal(r.str));
-   if(!gap){out.push({b,indices:q.indices.slice(),joined:false});continue;}
+   if(!gap){out.push({b,indices:q.indices.slice(),ordinal:q.ordinal,memberOrdinals:[q.ordinal],joined:false});continue;}
    const merged={...a,text:a.text+' '+b.text,orig:a.orig+' '+b.orig,w:b.x+b.w-a.x,h:Math.max(a.h,b.h)};
    const indices=[...prior.indices,...q.indices];if(normal(indices.map(k=>raw[k].str).join(''))!==normal(merged.text))return null;
-   prior.b=merged;prior.indices=indices;prior.joined=true;
+   prior.b=merged;prior.indices=indices;prior.memberOrdinals.push(q.ordinal);prior.joined=true;
   }
   return out;
  }catch{return null;}
