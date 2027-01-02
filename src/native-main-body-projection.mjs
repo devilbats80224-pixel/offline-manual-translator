@@ -71,7 +71,7 @@ function currentClosedRecipeTerms(g,terms,profile,source){
  for(const [key,value] of [['nitride passivation layer','氮化物鈍化層'],['wet wipe','濕擦']])if(checked.get(key)===value){if(baseline.has(key))checked.set(key,baseline.get(key));else checked.delete(key);}
  return compatibleReviewedParagraphTerms(checked,profile,source);
 }
-export async function prepareReconstructedFullRawDrafts({doc,section,terms,profile,current,committedCurrent,committedWholeCurrent,blocked,established,automatic,translate,lookupWhole,onCanonicalReady}={}){
+export async function prepareReconstructedFullRawDrafts({doc,section,terms,profile,current,committedCurrent,committedWholeCurrent,blocked,blockedApprovedGroup=blocked,established,automatic,translate,lookupWhole,onCanonicalReady}={}){
  const selected=new Map();
  try{
   if(!doc||!section||doc.sections?.[section.p-1]!==section||!(terms instanceof Map)||[current,committedCurrent,blocked,established,automatic,translate].some(f=>typeof f!=='function')||current()!==true)return selected;
@@ -110,6 +110,7 @@ export async function prepareReconstructedFullRawDrafts({doc,section,terms,profi
    // A known exact literal with refused prior custody never falls through to
    // a damaged raw-model guess. Other literal roles are not generalized.
    if(literal&&!canonical)continue;
+   const admissionBlocked=g.approvedCurrentGroup===true?blockedApprovedGroup:blocked;
    const members=g.ordinals.map(i=>units[i]),sources=[g.source,...members.map(u=>u?.orig),...(logicalRole?[prior.source]:[])];
    if(members.some(u=>!u||selected.has(u))||sources.some(source=>typeof source!=='string'||!currentClosedRecipeTerms(g,terms,profile,source)))continue;
    const intents=sources.map(source=>captureReviewedReconstructedTermIntent(terms,source));if(intents.some(f=>!f))continue;
@@ -117,7 +118,7 @@ export async function prepareReconstructedFullRawDrafts({doc,section,terms,profi
    const passive=()=>structural()&&members.every(u=>u.text===u.orig&&rawNativeOwnerUnresolved(u));
    const sourceLive=()=>{if(!valid)return false;try{
     const invoke=f=>passive()&&f()===true&&passive();
-    return valid=invoke(committed?(g.exactSupplementalWhole&&typeof committedWholeCurrent==='function'?committedWholeCurrent:committedCurrent):current)&&invoke(g.current)&&(!literal||invoke(literalCurrent))&&intents.every(f=>invoke(f))&&members.every(u=>invoke(()=>blocked(u,u.orig)===false)&&invoke(()=>blocked(u,g.source)===false)&&(!logicalRole||invoke(()=>blocked(u,prior.source)===false)))&&passive();
+    return valid=invoke(committed?(g.exactSupplementalWhole&&typeof committedWholeCurrent==='function'?committedWholeCurrent:committedCurrent):current)&&invoke(g.current)&&(!literal||invoke(literalCurrent))&&intents.every(f=>invoke(f))&&members.every(u=>invoke(()=>admissionBlocked(u,u.orig)===false)&&invoke(()=>admissionBlocked(u,g.source)===false)&&(!logicalRole||invoke(()=>admissionBlocked(u,prior.source)===false)))&&passive();
    }catch{return valid=false;}};
    const live=()=>{if(!sourceLive())return false;try{return valid=(!lookupLease||lookupLease.current())&&sourceLive();}catch{return valid=false;}};
    if(!live())continue;
@@ -140,7 +141,7 @@ export async function prepareReconstructedFullRawDrafts({doc,section,terms,profi
    }catch{continue;}
    const exactLiteral=canonical&&literal&&literalCurrent()&&draft?.text===readingSource&&screenReading(readingSource,draft.text,{maintenance:true}).state==='exact-printed-literal';
    if(!live()||!draft||draft.untranslated||draft.issue||typeof draft.text!=='string'||g.currentClosedSemantic===true&&(draft.verifiedProcedure!==true||draft.review||draft.text!==g.expectedTarget)||g.exactSupplementalWhole&&!printedNumericInvariant(readingSource,draft.text).exact||(!exactLiteral&&(draft.text===readingSource||!admitsDomainSentence(readingSource,draft.text)||screenReading(readingSource,draft.text,{maintenance:true}).state!=='reading-screen-clear'||logicalRole&&!reconstructedPrintedRoleScreen(prior.source,draft.text)?.accepted))||!live())continue;
-   const token=Object.freeze({current:live,sourceOnly:true,paintAuthority:false,automaticStore:false});
+   const token=Object.freeze({current:live,sourceOnly:true,paintAuthority:false,automaticStore:false,approvedCurrentGroup:g.approvedCurrentGroup===true});
    const state={doc,section,units,members,exactSupplementalWhole:g.exactSupplementalWhole===true,source:readingSource,target:draft.text,ordinals:g.ordinals,canonical,prior:canonical?prior:null,
     role:canonical?logicalRole.role:null,rawSourceSHA:g.sourceSHA,live,passive,pending:()=>!committed,commit(){committed=true;}};
    fullRawDraftTokens.set(token,state);for(const u of members)selected.set(u,token);

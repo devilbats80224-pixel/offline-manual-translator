@@ -1163,7 +1163,7 @@ export function readPublicReconstructedFullRawGroups(proof,{doc,page}={}){
   // proof, not the old catalogue target.
   const sameGroup=(a,b)=>a.source===b.source&&equalRefs(a.ordinals,b.ordinals);
   const conflict=(a,b)=>a.ordinals.some(i=>b.ordinals.includes(i))&&!sameGroup(a,b);
-  return Object.freeze([...direct.filter(x=>!legacy.some(y=>conflict(x,y))),...legacy.filter(x=>!direct.some(y=>conflict(x,y)||sameGroup(x,y)))]);
+  return Object.freeze([...direct.filter(x=>x.approvedCurrentGroup===true||!legacy.some(y=>conflict(x,y))),...legacy.filter(x=>!direct.some(y=>conflict(x,y)||sameGroup(x,y)))]);
  }catch{return [];}
 }
 

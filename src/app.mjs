@@ -6938,6 +6938,16 @@ async function translateJobs(selection=jobs,{focusPage=0,bodyFigurePrefetch=null
          current:()=>batchCurrent()&&rawFullContextCurrent(),committedCurrent:rawFullContextCurrent,committedWholeCurrent:()=>batchContextCurrent()&&selectionCurrent()&&pageSourceContextCurrent(alternatePageContext,coverageDoc,s.p,coverageRevision(j)),
          onCanonicalReady:receipt=>mountPendingRawCanonicalCard(j,s,receipt),
          blocked:(u,source)=>!!(rawReconstructedDrafts.has(u)||paragraphByUnit.has(u)||splitClipOwners.has(u)||paragraphBlocked(u)||batchOwnerOverridden(u)||logicalGroupSourceBlocked(source)||findScopedCorrection(correctionSnapshot,scope,source)!==null||findScopedCorrection(correctionSnapshot,exactScope,source)!==null),
+         // Exact exclusive current native group authority precedes generic older
+         // fragment/catalogue drafts. Independent current native roles, physical
+         // source custody, explicit overrides and genuine conflicts remain protected.
+         blockedApprovedGroup:(u,source)=>!!(splitClipUnits.has(u)||splitClipOwners.has(u)||acceptedBodyReadings.has(u)||recoveredTargets.has(u)||
+          freshRotatedOwners.has(u)||syntheticTargets.has(u)||batchOverridden(u)||logicalGroupSourceBlocked(source)||privateRows?.get(u)!=null||
+          reviewedMemory.actions.has(u)||publicTechnicalPhraseReading(publicTechnical,u)?.primaryOnly===true||
+          findScopedCorrection(correctionSnapshot,scope,source)!==null||findScopedCorrection(correctionSnapshot,exactScope,source)!==null||
+          verifiedRecoveryForPdfUnit(s,u,coverageDoc.fileDigest)||readCassetteFeedLimit(u.text,j.cassetteFeedContext)?.verifiedProcedure||
+          currentFilenameFooter(j,u,renderContext,s.units.indexOf(u),terms,correctionSnapshot)||
+          verifiedInstitutionHeaderLiteral(u.text,{...renderContext,sourceOrdinal:s.units.indexOf(u)})),
          established:async u=>{const unavailable=Error('Whole raw source member requires inference');try{const a=await renderText(u.text,terms,()=>{throw unavailable;},{...renderContext,allowSentenceRetry:false,allowInstructionRetry:false});return !!a&&!a.untranslated&&!a.review&&!a.issue&&typeof a.text==='string'&&['reading-screen-clear','exact-printed-literal'].includes(screenReading(u.text,a.text,{maintenance:true,nativePageLines:renderContext.nativePageLines,documentDigest:coverageDoc.fileDigest,sourcePage:s.p,sourceOrdinal:s.units.indexOf(u),nativePageUnits:s.units,nativeDocumentRef:coverageDoc,nativeSectionRef:s}).state);}catch(e){return e!==unavailable;}},
          automatic:async u=>Boolean(await currentAutomaticHit(u)),
          lookupWhole:async(group,live)=>{if(!memoryOption.checkbox.checked)return null;const input={doc:coverageDoc,page:s.p,ordinals:group.ordinals,source:group.source,profile:j.profile,terms,context:renderContext,sourceProof:alternatePageContext,readRevision:()=>coverageRevision(j),current:live,blocked:(u,source)=>batchOverridden(u)||logicalGroupSourceBlocked(source)};const hit=await lookupVerifiedContextualGroupMemory(automaticMemory,input);if(hit)return hit;
@@ -7060,6 +7070,8 @@ async function translateJobs(selection=jobs,{focusPage=0,bodyFigurePrefetch=null
           }
           const acceptedBody=acceptedBodyReadings.get(u);
           if(acceptedBody?.current()&&!conflict)return {u,a:{text:acceptedBody.text,caution:preserveInstruction(u.text),review:false,verifiedProcedure:false,sourceOnlyCandidate:true},remembered:null,builtinText:null,autoHit:null,fallbackCurrent:acceptedBody.current};
+          const currentWhole=fullRawDrafts.get(u);
+          if(currentWhole?.approvedCurrentGroup===true){if(!currentWhole.current())throw Error('原始整組文字或用語已變更。');return {u,a:{text:u.text,caution:true,review:true,untranslated:true,issue:'native-full-raw-group-draft',sourceOnlyCandidate:true,nativeRawReconstructedBody:true},remembered:null,builtinText:null,autoHit:null,fullRawDraft:currentWhole,fallbackCurrent:currentWhole.current};}
           const recoveredHistorical=recoveredHistoricalOwners.get(u);
           if(recoveredHistorical?.current()&&!conflict)return {u,a:{text:u.text,caution:true,review:true,verifiedProcedure:false,pageBoundRecovery:true,sourceOnlyCandidate:true,historicalSourceOnly:true},remembered:null,builtinText:null,autoHit:null,fallbackCurrent:recoveredHistorical.current};
           const grouped=await paragraphDraft(u,lane);if(grouped!==undefined)return grouped;
