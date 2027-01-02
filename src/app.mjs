@@ -6547,6 +6547,7 @@ async function translateJobs(selection=jobs,{focusPage=0,bodyFigurePrefetch=null
         const cache=sourceBoundDraftMemo(localCache,cacheStamp,alternateDocumentContext);
         const draftRevisionKey=JSON.stringify(automaticRevision);
         const pageSources=s.units.map(u=>u.text),renderContext=maintenanceRenderingContext(j.doc,index,chamber,documentMaintenance,j.cassetteFeedContext,j.automaticScope);
+        renderContext.nativeActiveTerms=terms; // same resolved current lexical owner; not serialized to the worker
         const maintenance=renderContext.maintenanceContext;
         const reviewedMemory=await revalidateReviewedPdfPage({edition:coverageDoc.fileDigest,page:s.p,units:s.units,terms,profile:j.profile,context:renderContext,overridden:u=>reviewedMemoryOverride(j,u)||Boolean(sourceConflictFor(u.text,j.docConsumables,terms)),sourceCurrent:reviewedMemorySource(j,s,terms,()=>!signal.aborted),
          current:()=>j.doc===coverageDoc&&coverageDoc.sections[index]===s&&!signal.aborted&&revision.every((x,i)=>x===pageRevision()[i])});

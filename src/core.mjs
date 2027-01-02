@@ -1303,7 +1303,10 @@ async function renderTextInternal(source,terms,call,{maintenanceContext:fromPage
     // request below is not permitted to reconsider a selected approved sense.
     // Continue through the same source-owned allowed-action transport as
     // ordinary text. Failure to realize that transport remains untranslated.
-    if(!positiveSpanLocked){
+    // Native workers bind current approved source spans before decoding the
+    // original source. Legacy protected marker language is never a valid
+    // native source. Keep the legacy provider's no-raw protected route.
+    if(!positiveSpanLocked||typeof __TRAINED_MOZILLA_NATIVE__!=='undefined'&&__TRAINED_MOZILLA_NATIVE__){
     const rawNatural=await call(source,'primary');
     const natural=rebindPrintedAbrasiveGrades(source,typeof __MOZILLA_ENGINE__!=='undefined'&&__MOZILLA_ENGINE__?normalizeMozillaOperationalReading(source,rebindMozillaPrintedUnits(source,rawNatural)):rawNatural);
     const counts=new Map(),literalCounts=new Map();

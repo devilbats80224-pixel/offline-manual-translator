@@ -121,8 +121,9 @@ try{
  for(const term of ['減少缺陷','缺陷分析','缺陷分類','真空密封'])assert.ok(translated.includes(term), '譯文應沿用 '+term+'；實際：'+translated);
  assert.equal(requests.length,afterLearning,'all four should be reused without another request');
  assert.equal(requests.filter(x=>x.query===novelQuery).length,1,'a second verified matching manual must reuse the locally learned term, not requery it');
- const expectedSupplement=[{query:secondPhrase,langpair:'en|zh-TW',method:'GET',body:null}];
- assert.deepEqual(supplemental,expectedSupplement,'only one new non-sensitive public sentence supplement may be attempted');
+ const nativeModel=await page.locator('script[data-resource="mozilla-native-index"]').count()>0;
+ const expectedSupplement=nativeModel?[]:[{query:secondPhrase,langpair:'en|zh-TW',method:'GET',body:null}];
+ assert.deepEqual(supplemental,expectedSupplement,'complete current source-native reading must reuse known terms without a public request; legacy only allows the exact non-sensitive fallback');
  assert.deepEqual(blocked,[]);
  await page.locator('button.remove').first().click();
  await page.evaluate(()=>{const opt=document.querySelector('#public-auto');opt.checked=false;opt.dispatchEvent(new Event('change'));});

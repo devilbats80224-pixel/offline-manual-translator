@@ -1,3 +1,4 @@
+import {captureVerifiedPublicNativeTerms} from './trained-mozilla-public-term-actions.mjs';
 import {defaultTerms} from './glossary.mjs';
 import {readAcceptedPageAssociation,readTrainedNativeCanonicalTarget,readTrainedNativeCanonicalOrigin} from './reviewed-accepted-page-associations.mjs';
 import {boundedSourceSHA256} from './bounded-source-sha.mjs';
@@ -14,11 +15,13 @@ export function trainedMozillaNativeScope(source,provenance){
  // pass a minimal neighbor witness to the local native worker; no target is
  // transported and no independently unverified sense is admitted.
  const relation=exact&&['body','body-conflict'].includes(provenance.area)?nativePositiveRelationWitness(source,c.nativePageLines,c):null;
- const witness=relation?{protectedRelationWitness:relation}:{};
- if(exact&&c.documentDigest&&Number.isSafeInteger(c.sourcePage)){const role=provenance.area?.startsWith('figure')?'image':provenance.area==='body-group'?'body-group':'body';const p=readAcceptedPageAssociation({edition:c.documentDigest,page:c.sourcePage,kind:role,source});if(p)return {kind:'verified-source-origin',profile:scopes.has(profile)?profile:null,edition:p.edition,page:p.page,role:p.kind,evidenceSHA:p.evidenceSHA,...witness};}
+ const publicTerms=exact&&['body','body-conflict'].includes(provenance.area)?captureVerifiedPublicNativeTerms(source,c,actual):null;
+ const witness={...(relation?{protectedRelationWitness:relation}:{}),...(publicTerms?{publicNativeTermWitness:publicTerms}:{})};
+ if(exact&&c.documentDigest&&Number.isSafeInteger(c.sourcePage)){const role=provenance.area?.startsWith('figure')?'image':provenance.area==='body-group'?'body-group':'body';const p=readAcceptedPageAssociation({edition:c.documentDigest,page:c.sourcePage,kind:role,source});if(p)return {kind:'verified-source-origin',profile:scopes.has(profile)?profile:publicTerms?'fab':null,edition:p.edition,page:p.page,role:p.kind,evidenceSHA:p.evidenceSHA,...witness};}
  if(scopes.has(profile)&&c.documentScope.includes(':'))return {kind:'verified-semiconductor-profile',profile,...witness};
  // A closed source role verified by the existing relation parser does not
  // invent a device profile. It can own only this exact positive relationship.
+ if(publicTerms)return {kind:'verified-semiconductor-profile',profile:'fab',...witness};
  if(relation)return {kind:'verified-source-positive-relation',profile:null,...witness};
  return null;
 }
