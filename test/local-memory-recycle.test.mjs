@@ -70,3 +70,22 @@ test('contextual transport filter preserves unchanged rows and cannot confer own
  assert.equal(await reconfirmStoredContextualRows({entries:unrelated.rows,existing:[],confirm:()=>false}),null);assert.ok((await reconfirmStoredContextualRows({entries:unrelated.rows,existing:[],confirm:()=>true}))[0]);
  const blocked=await filterCorrectionImport(transport,{correctionTombstones:[await correctionSlotDigest(approved[0])]});assert.deepEqual(blocked.rows,[]);assert.equal(blocked.purged,1);
 });
+
+test('select one learned automatic record, keep other records and immutable shared canonical rows; restore and permanent delete remain distinct',async()=>{
+ const {appendVerifiedContextualBackfill}=await import('../src/verified-contextual-backfill.mjs');
+ const {serializeAutomaticMemory,readAutomaticMemory}=await import('../src/automatic-translation-memory.mjs');
+ const shared=appendVerifiedContextualBackfill([]).rows[0];assert.ok(shared);
+ const arow={key:'b'.repeat(64),translation:'本機第一個已核對詞句。'},brow={key:'c'.repeat(64),translation:'本機第二個已核對詞句。'};
+ const f=fixture(),mem=f.make(),o=options();await mem.start();await mem.save({automatic:serializeAutomaticMemory([shared,arow,brow])});
+ await assert.rejects(run(mem,{type:'move-automatic',record:shared},o),/內建共用/u);
+ let result=await run(mem,{type:'move-automatic',record:arow},o);
+ assert.deepEqual(readAutomaticMemory(result.data.automatic),[shared,{key:arow.key,blocked:true},brow]);
+ const r=result.recycle[0];assert.deepEqual(r.value,arow);
+ await assert.rejects(mem.save({automatic:serializeAutomaticMemory([shared,arow,brow])}),/不得由舊資料復活/u);
+ result=await run(mem,{type:'restore',id:r.id,deletedAt:r.deletedAt},o);assert.deepEqual(readAutomaticMemory(result.data.automatic),[shared,arow,brow]);
+ result=await run(mem,{type:'move-all'},o);assert.ok(readAutomaticMemory(result.data.automatic).some(x=>x.key===shared.key&&x.translation===shared.translation));assert.ok(!result.recycle.some(x=>x.kind==='automatic'&&x.value.key===shared.key));
+ const gone=result.recycle.find(x=>x.kind==='automatic'&&x.value.key===arow.key);
+ result=await run(mem,{type:'purge',id:gone.id,deletedAt:gone.deletedAt,confirmed:true},o);
+ assert.ok(readAutomaticMemory(result.data.automatic).some(x=>x.key===arow.key&&x.blocked));
+ assert.ok(!result.recycle.some(x=>x.kind==='automatic'&&x.value.key===arow.key));
+});

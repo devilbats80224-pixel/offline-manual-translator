@@ -8,6 +8,12 @@ export const coreWorkflowDefaults=Object.freeze({
  'public-sentence-enable':true,'page-step':false,'learning-collect':false
 });
 export function fixedWorkflowPreference(id){return Object.hasOwn(coreWorkflowDefaults,id)?coreWorkflowDefaults[id]:undefined;}
+// Immutable non-DOM policy. An isolated receiver has no persistent or public
+// automatic workflow authority, and explicit scoped receivers start their own
+// job. Old localStorage preferences and external UI mutation have no effect.
+export function createCoreWorkflowState({offlineOnly=false}={}){
+ return Object.freeze(Object.fromEntries(Object.entries(coreWorkflowDefaults).map(([id,enabled])=>[id,Object.freeze({checked:offlineOnly?false:enabled})])));
+}
 function withCustomDelta(target,prior,raw){
  const base=parseGlossary(defaultTerms(prior)),incoming=parseGlossary(raw);
  const delta=[...incoming].filter(([k,v])=>base.get(k)!==v);

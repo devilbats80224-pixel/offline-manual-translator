@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {coreWorkflowDefaults,normalizeAutomaticGlossary,automaticGlossaryForProfile,createAutomaticStorageProtection} from '../src/automatic-workflow.mjs';
+import {coreWorkflowDefaults,createCoreWorkflowState,normalizeAutomaticGlossary,automaticGlossaryForProfile,createAutomaticStorageProtection} from '../src/automatic-workflow.mjs';
 import {defaultTerms} from '../src/glossary.mjs';
 import {parseGlossary} from '../src/core.mjs';
 test('normal workflow is fixed and the actual data management view no longer contains choice controls',()=>{
@@ -10,6 +10,15 @@ test('normal workflow is fixed and the actual data management view no longer con
  assert.match(shell,/<button id="settings-open"[^>]+data-open-utility="storage"/);
  assert.doesNotMatch(shell,/id="settings-panel"|id="memory-protect"/);
  assert.deepEqual(Object.values(coreWorkflowDefaults),[true,true,true,true,true,true,true,true,false,false]);
+ for(const id of Object.keys(coreWorkflowDefaults))assert.doesNotMatch(shell,new RegExp('<input[^>]*id="'+id+'"'));
+ const normal=createCoreWorkflowState(),offline=createCoreWorkflowState({offlineOnly:true});
+ assert.deepEqual(Object.fromEntries(Object.entries(normal).map(([id,r])=>[id,r.checked])),coreWorkflowDefaults);
+ assert.ok(Object.values(offline).every(r=>r.checked===false));
+ assert.throws(()=>{normal['public-auto'].checked=false;},TypeError);
+ assert.throws(()=>{normal['memory-enabled'].checked=false;},TypeError);
+ assert.match(shell,/<input id="folder-backup-drafts" type="checkbox">/);assert.doesNotMatch(shell,/<input[^>]*id="profile"/);
+ assert.match(shell,/id="storage-clear-selected"|id="local-memory-list"/);
+
 });
 test('legacy detected-profile glossary migration preserves custom delta only and honors future detected document profile',()=>{
  const old=defaultTerms('litho')+'\nfixture custom = 自訂詞';
@@ -27,4 +36,13 @@ test('browser persistence asks once on trusted normal user action, not startup, 
  let run=make();assert.equal(await run({trusted:false}),false);assert.equal(await run({trusted:true,offlineOnly:true}),false);
  assert.equal(await run({trusted:true}),false);assert.equal(await run({trusted:true}),false);
  run=make();assert.equal(await run({trusted:true}),false);assert.equal(calls,1);
+});
+
+test('actual ordinary policy ignores obsolete stored false and removed event handlers while explicit clear remains',()=>{
+ const app=readFileSync(new URL('../src/app.mjs',import.meta.url),'utf8');
+ assert.match(app,/workflowState=createCoreWorkflowState\(\{offlineOnly:fullSopOffline\}\)/u);
+ assert.match(app,/if\(Object.hasOwn\(workflowState,id\)\)return Object.freeze\(\{checkbox\}\);/u);
+ assert.doesNotMatch(app,/memoryOption\.checkbox\.onchange|historyOption\.checkbox\.onchange|repeatOption\.checkbox\.onchange|onlineMirror\.onchange|savedResults\.onchange/u);
+ assert.match(app,/\$\('memory-clear'\)\.onclick=/u);assert.match(app,/clearHistoryRecords/u);
+ assert.match(app,/mountLocalMemoryInventory/u);assert.match(app,/const scopeFor=j=>j\?\.profile\?\?'fab';/u);assert.doesNotMatch(app,/\$\('profile'\)\.addEventListener|recordLearning\(|pendingTermHints\(/u);
 });

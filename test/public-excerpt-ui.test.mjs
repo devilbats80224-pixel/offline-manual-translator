@@ -133,3 +133,18 @@ test('explicit isolated contextual receiver does not read shared catalog, prefer
  const isolated=initPublicCatalog($,{allowNetwork:false,allowStorage:false});const sections=[{units:[{text:'Check the HT2345 part and chamber.'}]}];isolated.updateDocument(sections);isolated.startFor(sections);await isolated.searchExcerpt({documentDigest:'a'.repeat(64),sections,page:1,text:sections[0].units[0].text});isolated.apply(new Map(),sections,'a'.repeat(64));$('public-auto').onchange();$('public-lookup').onclick();$('public-catalog-clear').onclick();assert.deepEqual(calls,[]);
  initPublicCatalog($,{allowNetwork:false});assert.ok(calls.some(([kind])=>kind==='get'));assert.ok(calls.every(([kind])=>kind==='get'));
 });
+
+test('fixed ordinary catalog has no checkbox and ignores an obsolete saved off preference',async t=>{
+ const mem=new Map([['paperflow.verified-public-catalog.v1.auto.enabled','off']]),elements=new Map(),sent=[];
+ const el=()=>({textContent:'',children:[],addEventListener(){},replaceChildren(...nodes){this.children=nodes;},append(...nodes){this.children.push(...nodes);}});
+ const $=id=>{assert.notEqual(id,'public-auto','fixed workflow must not even access a checkbox');return elements.get(id)??(elements.set(id,el()),elements.get(id));};
+ const originals=new Map(['document','localStorage','fetch'].map(name=>[name,Object.getOwnPropertyDescriptor(globalThis,name)]));
+ t.after(()=>{for(const [name,d] of originals){if(d)Object.defineProperty(globalThis,name,d);else delete globalThis[name];}});
+ Object.defineProperty(globalThis,'document',{configurable:true,value:{createElement:el,createTextNode:text=>({text})}});
+ Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{getItem:k=>mem.get(k)??null,setItem:(k,v)=>mem.set(k,v),removeItem:k=>mem.delete(k)}});
+ Object.defineProperty(globalThis,'fetch',{configurable:true,value:async url=>{sent.push(url);return new Response(JSON.stringify({message:{items:[]}}),{headers:{'content-type':'application/json'}});}});
+ const catalog=initPublicCatalog($,{fixedAutomatic:true});
+ const documentDigest='1bf30f9d194cda0d8a5fc50c148cb735560b0ff50e4353f53737cfd8c7002b82',text='Inspect graphite electrode performance in plasma etch.';
+ await catalog.searchExcerpt({documentDigest,sections:[{units:[{text}]}],page:1,text});assert.equal(sent.length,1);
+ const offline=initPublicCatalog($,{fixedAutomatic:true,allowNetwork:false,allowStorage:false});await offline.searchExcerpt({documentDigest,sections:[{units:[{text}]}],page:1,text});assert.equal(sent.length,1);
+});

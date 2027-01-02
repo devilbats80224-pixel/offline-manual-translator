@@ -69,9 +69,36 @@ export function mountStorageManagement({lookup:$,getStorage,origin,groups,action
  const counters=['history-count','memory-count','repeat-note','learning-storage','learning-count','public-lookup-status','filename','history-status','memory-status','saved-results-note','engine-error-detail'].map($).filter(Boolean);
  if(globalThis.MutationObserver){const observe=new MutationObserver(schedule);for(const el of counters)observe.observe(el,{childList:true,characterData:true,subtree:true});}
  globalThis.addEventListener?.('storage',schedule);
- for(const id of ['saved-results-enabled','memory-enabled','online-lookup-mirror','public-sentence-enable','learning-collect','folder-backup-drafts'])$(id)?.addEventListener('change',schedule);
+ for(const id of ['folder-backup-drafts'])$(id)?.addEventListener('change',schedule);
  $('storage-open')?.addEventListener('click',()=>void refresh({shared:true}));
  $('storage-refresh')?.addEventListener('click',()=>void refresh({shared:true}));
  void refresh();
  return Object.freeze({refresh,schedule});
+}
+
+
+// Select individual user-created records without enumerating shared builtins.
+// Rendering is paginated for UI responsiveness, not a storage or deletion cap.
+export function mountLocalMemoryInventory({lookup:$,readRows,remove,confirmAction=()=>true,pageSize=20}){
+ const list=$('local-memory-list'),search=$('local-memory-search'),count=$('local-memory-count'),previous=$('local-memory-prev'),next=$('local-memory-next'),status=$('local-memory-status');
+ if(!list||!search||!count||!previous||!next||!status)return null;
+ let page=0,busy=false;
+ const render=()=>{
+  const q=search.value.trim().toLocaleLowerCase(),all=readRows(),rows=all.filter(r=>[r.source,r.target,r.label].some(v=>String(v??'').toLocaleLowerCase().includes(q)));
+  page=Math.max(0,Math.min(page,Math.ceil(rows.length/pageSize)-1));
+  count.textContent='本機可清理 '+all.length+' 筆；目前搜尋 '+rows.length+' 筆。';
+  previous.disabled=busy||page===0;next.disabled=busy||(page+1)*pageSize>=rows.length;
+  list.replaceChildren(...rows.slice(page*pageSize,(page+1)*pageSize).map(row=>{
+   const li=document.createElement('li'),text=document.createElement('div'),button=document.createElement('button');
+   text.textContent=[row.label,row.source,row.target].filter(Boolean).join(' · ');button.type='button';button.textContent=row.disposable?'清除暫存':'移至回收區';button.disabled=busy;
+   button.onclick=async()=>{
+    if(busy||!confirmAction(row.disposable?'清除這筆未核補譯暫存？':'將這筆本機紀錄移至回收區？其他本機資料及內建共用詞庫不變。'))return;
+    busy=true;render();try{await remove(row);status.textContent=row.disposable?'已清除這筆暫存。':'已移至回收區。';}
+    catch{status.textContent='未確認變更，請重新讀取資料。';}finally{busy=false;render();}
+   };
+   li.append(text,button);return li;
+  }));
+ };
+ search.addEventListener('input',()=>{page=0;render();});previous.onclick=()=>{page--;render();};next.onclick=()=>{page++;render();};
+ return Object.freeze({render});
 }

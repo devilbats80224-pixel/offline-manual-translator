@@ -29,14 +29,13 @@ export function initPublicCatalog($,{onLearned=()=>{},allowNetwork=true,allowSto
  if(allowStorage)try{rows=renderablePublicRows(JSON.parse(localStorage.getItem(publicCatalogKey)||'[]'));}catch{}
  if(allowStorage)try{chemicals=cleanChemicalIdentities(JSON.parse(localStorage.getItem(publicChemicalKey)||'[]'));}catch{}
  if(allowStorage)try{publicState=loadPublicResearchState(localStorage);}catch{}
- const status=$('public-lookup-status'),sku=$('public-sku'),model=$('public-model'),auto=$('public-auto'),submit=$('public-lookup'),clear=$('public-catalog-clear');
+ const status=$('public-lookup-status'),sku=$('public-sku'),model=$('public-model'),auto=fixedAutomatic?Object.freeze({checked:allowNetwork}):$('public-auto'),submit=$('public-lookup'),clear=$('public-catalog-clear');
  $('lookup-source-scope').textContent='本機設備資料：'+builtInOemSources().join('、')+'。即時上網查料號：目前接入 '+activePublicCatalog.name+' 公開型錄，化學品身分查美國 NIH PubChem；未能翻譯的公開廠商／機型／料號／技術詞句可查 Crossref 與 Wikimedia；一般網頁可另開搜尋，並非全網即時 API。不送原檔或私人上下文。';
  const pref=publicCatalogKey+'.auto.enabled';
- if(fixedAutomatic)auto.checked=allowNetwork;
- else if(allowStorage)try{auto.checked=localStorage.getItem(pref)!=='off';}catch{auto.checked=true;}
- if(!allowNetwork){auto.checked=false;auto.disabled=true;if(discoverySubmit)discoverySubmit.disabled=true;}
+ if(!fixedAutomatic&&allowStorage)try{auto.checked=localStorage.getItem(pref)!=='off';}catch{auto.checked=true;}
+ if(!allowNetwork){if(!fixedAutomatic){auto.checked=false;auto.disabled=true;}if(discoverySubmit)discoverySubmit.disabled=true;}
  if(discoverySubmit)discoverySubmit.onclick=()=>{if(!allowNetwork)return;const claim=prepareNamedPublicResearch({query:discoveryQuery?.value,explicit:true});if(!claim){if(discoveryStatus)discoveryStatus.textContent='請只輸入公開廠商、機型、料號、製程或公開技術詞句，不含私人資料。';return;}if(discoveryWeb){const url=new URL('https://www.google.com/search');url.searchParams.set('q',claim.query);discoveryWeb.href=url.href;discoveryWeb.hidden=false;}return runDiscovery(claim);};
- auto.onchange=()=>{if(!allowNetwork)return;if(!auto.checked){queuedDocuments.clear();discardExcerpts();excerptEpoch++;discovery.cancel();}else drainExcerpts();if(allowStorage)try{localStorage.setItem(pref,auto.checked?'on':'off');}catch{}};
+ if(!fixedAutomatic)auto.onchange=()=>{if(!allowNetwork)return;if(!auto.checked){queuedDocuments.clear();discardExcerpts();excerptEpoch++;discovery.cancel();}else drainExcerpts();if(allowStorage)try{localStorage.setItem(pref,auto.checked?'on':'off');}catch{}};
  const link=(url,title)=>{const a=document.createElement('a');a.href=url;a.target='_blank';a.rel='noopener noreferrer';a.textContent=title;return a;};
  const suggest=()=>{
   const fields=suggestPublicQueries(currentSections,rows.map(x=>x.sku));
