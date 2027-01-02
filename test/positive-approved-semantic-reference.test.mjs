@@ -86,7 +86,7 @@ test('four independently qualified current complete source members replace sole 
    const {evidenceSHA,...candidate}={...q,...delta};assert.equal(verifyQualifiedSemanticRevision({...candidate,evidenceSHA:H(JSON.stringify(candidate))}),false);
   }
  }
- const header="PM PROCEDURE USING FOAMTEC'S PM KIT (CONT’D):",first=currentRevision.proofs[0];assert.equal(readAcceptedPageAssociation({edition:first.edition,page:first.page,kind:'body',source:header})?.translation,'使用豐美國際保養套件的保養程序（續）：');
+ const header="PM PROCEDURE USING FOAMTEC'S PM KIT (CONT’D):",first=currentRevision.proofs[0],historical=pack.pairs.find(p=>p.sourceSHA===H(header)&&p.translation==='使用豐美國際保養套件的保養程序（續）：');assert.ok(historical?.origins.some(o=>o.edition===first.edition&&o.page===first.page));const bits=Buffer.from(positive.eligibleBits,'base64'),historicalOrdinal=pack.pairs.indexOf(historical);assert.equal(bits[historicalOrdinal>>3]&(1<<(historicalOrdinal%8)),0);assert.equal(readAcceptedPageAssociation({edition:first.edition,page:first.page,kind:'body',source:header}),null);
 });
 test('Fo01 actual video-link source moves only its exact approved origin; other known scopes remain and step 1 was already correct',()=>{
  const [q]=currentRevision.scopeTransfers;assert.equal(currentRevision.scopeTransfers.length,1);assert.ok(verifyQualifiedSemanticRevision(q));

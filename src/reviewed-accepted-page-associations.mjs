@@ -29,28 +29,35 @@ const pageKey=(e,p)=>e+':'+p;
 let compiled;
 function index(){
  if(compiled)return compiled;
- const pairs=new Map(),origins=new Map(),seeds=new Map(),pairIndices=new Map(),wholeByPage=new Map();
+ const pairs=new Map(),origins=new Map(),seeds=new Map(),pairIndices=new Map(),wholeByPage=new Map(),inactiveOriginKeys=new Set(),historicalValidation=new Map();
+ if(!positiveIndex())throw Error('Missing current approved source authority');
  if(pack.schema!=='accepted-page-associations-v1'||!hex(pack.ledgerSHA))throw Error('Invalid accepted association pack');
  for(const [index,p] of pack.pairs.entries()){
   const k=pairKey(p.sourceSHA,p.targetSHA);
-  if(!hex(p.sourceSHA)||!hex(p.targetSHA)||typeof p.translation!=='string'||pairs.has(k))throw Error('Duplicate or invalid accepted pair');
-  pairs.set(k,p);pairIndices.set(k,index);
-  if(index===currentUtahFullTitleRecovery.retiredDuplicatePairOrdinal&&currentUtahDuplicateTitleProof(pack))continue;
+  if(!hex(p.sourceSHA)||!hex(p.targetSHA)||typeof p.translation!=='string'||historicalValidation.has(k))throw Error('Duplicate or invalid accepted pair');
+  historicalValidation.set(k,p);
+  const active=eligible(index)&&!(index===currentUtahFullTitleRecovery.retiredDuplicatePairOrdinal&&currentUtahDuplicateTitleProof(pack));
+  if(active){pairs.set(k,p);pairIndices.set(k,index);}
   for(const o of p.origins){
    if(!hex(o.edition)||!hex(o.evidenceSHA)||!Number.isSafeInteger(o.page)||o.page<1||!['body','body-group','image'].includes(o.kind))throw Error('Invalid source origin');
-   const k=pageKey(o.edition,o.page)+':'+o.kind+':'+p.sourceSHA, list=origins.get(k)??[];
+   const k=pageKey(o.edition,o.page)+':'+o.kind+':'+p.sourceSHA;
+   // Private historical records are not active candidates. Retain only the
+   // source-scope hash to prevent fallback into a foreign current meaning.
+   if(!active){inactiveOriginKeys.add(k);continue;}
+   const list=origins.get(k)??[];
    if(list.some(x=>x.p===p))throw Error('Duplicate source origin');
    list.push({p,o});origins.set(k,list);
    if(o.kind==='body-group'){const key=pageKey(o.edition,o.page),groups=wholeByPage.get(key)??[];groups.push({p,o});wholeByPage.set(key,groups);}
   }
  }
  for(const s of pack.seeds){
-  const p=pairs.get(pairKey(s.unitSha,s.targetSha)), k=pageKey(s.edition,s.page);
+  const pair=pairKey(s.unitSha,s.targetSha),p=historicalValidation.get(pair),k=pageKey(s.edition,s.page);
   if(!p||!hex(s.pageSha)||!hex(s.reviewSha)||!p.origins.some(o=>o.kind==='body'&&o.edition===s.edition&&o.page===s.page))throw Error('Seed lacks an accepted source origin');
+  if(!pairs.has(pair))continue;
   const list=seeds.get(k)??[];if(list.some(x=>x.unitSha===s.unitSha))throw Error('Ambiguous seed');
   list.push(s);seeds.set(k,list);
  }
- return compiled={pairs,origins,seeds,pairIndices,wholeByPage};
+ return compiled={pairs,origins,seeds,pairIndices,wholeByPage,inactiveOriginKeys};
 }
 function targetCurrent(p){return boundedSourceSHA256(p.translation)===p.targetSHA;}
 // Source-semantic revisions supersede the effective installed association,
@@ -86,7 +93,7 @@ function effectivePair(p,o=null,source=null){
 }
 
 export function readAcceptedPageAssociation({edition,page,kind,source}={}){
- const s=boundedSourceSHA256(source);if(!s||!hex(edition)||!Number.isSafeInteger(page))return null;
+ const s=boundedSourceSHA256(source);if(!s||!hex(edition)||!Number.isSafeInteger(page)||!positiveIndex())return null;
  const list=index().origins.get(pageKey(edition,page)+':'+kind+':'+s);
  if(list?.length!==1||!targetCurrent(list[0].p))return null;
  const {p:prior,o}=list[0],p=effectivePair(prior,o,source);if(!p)return null;return Object.freeze({sourceSHA:p.sourceSHA,targetSHA:p.targetSHA,translation:p.translation,evidenceSHA:p.semanticCorrection?.evidenceSHA??o.evidenceSHA,...(p.semanticCorrection?{semanticCorrection:true,priorTargetSHA:prior.targetSHA,priorEvidenceSHA:o.evidenceSHA}:{}),edition,page,kind,paintAuthority:false,saveAuthority:false,automaticStore:false});
@@ -121,7 +128,7 @@ export function acceptedBodyGroupTargetsForPage(edition,page){
  catch{return [];}
 }
 export function acceptedReviewedContextualSeedsForPage(edition,page){
- const i=index();return (i.seeds.get(pageKey(edition,page))??[]).flatMap(s=>{const p=i.pairs.get(pairKey(s.unitSha,s.targetSha));return targetCurrent(p)&&!isRetiredFo13FragmentAssociation(p)&&!semanticCorrections.has(pairKey(p.sourceSHA,p.targetSHA))?[Object.freeze({...s,translation:p.translation})]:[];});
+ if(!positiveIndex())return [];const i=index();return (i.seeds.get(pageKey(edition,page))??[]).flatMap(s=>{const p=i.pairs.get(pairKey(s.unitSha,s.targetSha));return targetCurrent(p)&&!isRetiredFo13FragmentAssociation(p)&&!semanticCorrections.has(pairKey(p.sourceSHA,p.targetSHA))?[Object.freeze({...s,translation:p.translation})]:[];});
 }
 
 // Closed positive references are compiled from the existing independently
@@ -143,7 +150,8 @@ const answer=(p,scope)=>Object.freeze({status:'approved-sense',translation:p.tra
 export function readPositiveApprovedSense(source,{edition,page,kind}={}){
  if(typeof source!=='string'||!source.trim()||!positiveIndex())return null;
  if(hex(edition)&&Number.isSafeInteger(page)&&kind){
-  const key=boundedSourceSHA256(source),rows=index().origins.get(pageKey(edition,page)+':'+kind+':'+key);
+  const key=boundedSourceSHA256(source),scopeKey=pageKey(edition,page)+':'+kind+':'+key,ix=index(),rows=ix.origins.get(scopeKey);
+  if(!rows?.length&&ix.inactiveOriginKeys.has(scopeKey))return Object.freeze({status:'approved-scope-required',candidateCount:0});
   // Never turn an unresolved exact source occurrence into an unrelated
   // default. This is positive source admission, not a generated filter.
   if(rows?.length>0){

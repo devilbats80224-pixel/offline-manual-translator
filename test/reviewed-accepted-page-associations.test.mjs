@@ -1,6 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import pack from '../src/reviewed-accepted-page-associations.json' with {type:'json'};
+import positive from '../src/positive-approved-semantic-reference-index.json' with {type:'json'};
 import manuals from '../src/public-draft-result-pack.json' with {type:'json'};
 import {readAcceptedPageAssociation,acceptedReviewedContextualSeedsForPage} from '../src/reviewed-accepted-page-associations.mjs';
 import {isRetiredFo13FragmentAssociation} from '../src/current-fo13-figure-source.mjs';
@@ -24,7 +25,8 @@ test('accepted pairs are globally deduplicated, origins unique, exact native cur
   for(const seed of pack.seeds.filter(r=>r.edition===edition&&r.page===page&&!currentSeeds.has(r.unitSha+':'+r.targetSha))){
    const sources=historical[page-1].units.map(u=>u.orig).filter(u=>typeof u==='string'&&H(u)===seed.unitSha);
    assert.equal(new Set(sources).size,1);
-   const q=readAcceptedPageAssociation({edition,page,kind:'body',source:sources[0]});
+   const q=readAcceptedPageAssociation({edition,page,kind:'body',source:sources[0]}),pairOrdinal=pack.pairs.findIndex(p=>p.sourceSHA===seed.unitSha&&p.targetSHA===seed.targetSha),bits=Buffer.from(positive.eligibleBits,'base64');assert.ok(pairOrdinal>=0);
+   if(!(bits[pairOrdinal>>3]&(1<<(pairOrdinal%8)))){assert.notEqual(q?.targetSHA,seed.targetSha);assert.ok(pack.pairs[pairOrdinal].origins.some(o=>o.edition===edition&&o.page===page&&o.kind==='body'));superseded++;continue;}
    const retired=pack.pairs.find(p=>p.sourceSHA===seed.unitSha&&p.targetSHA===seed.targetSha&&isRetiredFo13FragmentAssociation(p));
    if(retired){assert.equal(q,null);assert.equal(retired.origins[0].edition,edition);assert.equal(retired.origins[0].page,page);superseded++;continue;}
    assert.equal(q?.semanticCorrection,true);assert.equal(q.priorTargetSHA,seed.targetSha);
