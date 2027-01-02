@@ -40,3 +40,10 @@ test('exact current edition lexical occurrence admits only approved Grit spellin
 });
 
 test('active reviewed corpus relation list contains only Grit for all exact graded HT SKU descriptors, not alternate historical 號 entries',()=>{const rows=reviewedCorpusRelationRows(),grades=rows.filter(r=>/^ht\d[a-z0-9]*(?:-[a-z0-9]+)*$/u.test(r.source)&&/^(?:\d{2,4}) Grit /u.test(r.target));assert.ok(grades.length>=30);assert.equal(rows.filter(r=>/^ht\d[a-z0-9]*(?:-[a-z0-9]+)*$/u.test(r.source)&&/^\d{2,4} 號/u.test(r.target)).length,0);assert.ok(grades.some(r=>r.source==='ht4528d'&&r.target==='280 Grit 鑽石研磨墊'));});
+test('all active reviewed corpus rows have one reading per actual equipment scope; unresolved Export Graph alternatives do not enter lookup or relation list',()=>{
+ const rows=reviewedCorpusRelationRows(),scopes=new Map();
+ for(const row of rows){const k=row.context+':'+row.source.toLowerCase(),choices=scopes.get(k)??new Set();choices.add(row.target);scopes.set(k,choices);}
+ assert.deepEqual([...scopes].filter(([,choices])=>choices.size>1).map(([k])=>k),[]);
+ assert.equal(rows.some(r=>r.context==='kla p7'&&r.source==='export graph'),false);
+ const sections=[{units:[{text:'KLA TENCOR P-7'}]}];assert.equal(reviewedCorpusTerms(sections).has('export graph'),false);assert.equal(reviewedCorpusTerms(sections).get('stylus'),'觸針');
+});

@@ -453,7 +453,6 @@ const groups=[
    "leveling cursor": "調平游標",
    "measurement cursor": "量測游標",
    "st height": "段差高度",
-   "export graph": "匯出圖形",
    "automatic calibration": "自動校正"
   }
  ],
@@ -473,7 +472,6 @@ const groups=[
    "meas": "量測",
    "calc": "計算",
    "stats": "統計",
-   "export graph": "匯出圖表",
    "stylus": "觸針",
    "range/resolution": "量測範圍／解析度"
   }
