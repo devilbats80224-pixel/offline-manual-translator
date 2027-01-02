@@ -131,9 +131,9 @@ export function countOrdinaryChangedRegionPixels({original,rendered,regions,widt
  try{
   if(!Number.isSafeInteger(width)||!Number.isSafeInteger(height)||width<1||height<1||!Number.isSafeInteger(width*height*4)||
    !reviewedFixedBytes(original,true)||!reviewedFixedBytes(rendered,true)||original.length!==width*height*4||rendered.length!==original.length||
-   !Array.isArray(regions)||!regions.length||regions.length>25||regions.some(q=>!valid(q)||!q.every(Number.isSafeInteger)||!inside(q,[0,0,width,height])))return null;
+   !Array.isArray(regions)||!regions.length||regions.some(q=>!valid(q)||!q.every(Number.isSafeInteger)||!inside(q,[0,0,width,height])))return null;
   const ow=wordData(original),rw=wordData(rendered),sorted=regions.slice().sort((a,b)=>a[0]-b[0]);
-  const top=Math.min(...sorted.map(q=>q[1])),bottom=Math.max(...sorted.map(q=>q[3]));let changed=0;
+  let top=height,bottom=0;for(const q of sorted){top=Math.min(top,q[1]);bottom=Math.max(bottom,q[3]);}let changed=0;
   for(let y=top;y<bottom;y++){
    let left=-1,right=-1;const count=()=>{for(let cell=y*width+left;cell<y*width+right;cell++)if(ow[cell]!==rw[cell])changed++;};
    for(const q of sorted){if(y<q[1]||y>=q[3])continue;

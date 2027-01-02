@@ -404,3 +404,10 @@ test('detached current owner delta has no arbitrary count of genuine regions or 
  const width=40,height=40,previous=new Uint8ClampedArray(width*height*4).fill(255),next=previous.slice(),regions=Array.from({length:30},(_,i)=>[i,0,i+1,1]);for(let i=0;i<regions.length;i++)next[i*4]=0;
  const protectedBoxes=Array.from({length:4100},()=>[0,2,1,3]);assert.ok(verifyDetachedOrdinaryLabelDelta({previous,next,width,height,regions,protectedBoxes}));assert.equal(verifyDetachedOrdinaryLabelDelta({previous,next,width,height,regions,protectedBoxes:[...protectedBoxes,[0,0,1,1]]}),false);
 });
+test('ordinary region receipt counts all genuine changed owner regions beyond old 25-rectangle gate',()=>{
+ const width=40,height=40,original=new Uint8ClampedArray(width*height*4).fill(255),rendered=original.slice(),regions=[];
+ for(let i=0;i<30;i++){regions.push([i,0,i+1,1]);rendered[i*4]=0;}
+ assert.equal(countOrdinaryChangedRegionPixels({original,rendered,regions,width,height}),30);
+ assert.equal(countOrdinaryChangedRegionPixels({original,rendered,regions:[...regions,[1,0,2,1]],width,height}),30);
+ assert.equal(countOrdinaryChangedRegionPixels({original,rendered,regions:[...regions,[40,0,41,1]],width,height}),null);
+});
