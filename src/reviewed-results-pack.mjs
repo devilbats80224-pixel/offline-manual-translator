@@ -1,3 +1,4 @@
+import {currentReviewedPublicGraphicTarget} from './current-public-graphic-target.mjs';
 import {splitCurrentRitInstalledWholeOwner} from './current-rit-approved-owner-split.mjs';
 import {currentAuthoredInlineFrameRevisions,currentAuthoredInlineSourceScope,retiredAuthoredInlineVisualFrame} from './current-authored-inline-frame-revision.mjs';
 import {isAuditOnlyIncompleteFo13FigureFrame,currentFo13Page4SourceOwnerMatches,currentFo13FigureBodyRepairs} from './current-fo13-figure-source.mjs';
@@ -674,9 +675,7 @@ function registerCompletedVisualFrames(prior,p,frames){
 // readings in one visible local caption. The catalogue claims remain
 // separate for terminology, but the exact current source and identical
 // physical owner do not require a second duplicate visible reading.
-const retainedClaimEquivalent=(c,target)=>target===c.target||
- c.group==='oxs-lockout-composited'&&c.source==='EQUIPMENT LOCKED OUT'&&c.target==='設備已能源隔離上鎖（EQUIPMENT LOCKED OUT）'&&target==='原標籤：設備已能源隔離上鎖'||
- c.group==='oxs-package-composited'&&c.source==='UltraSOLV® ScrubPAD'&&c.target==='UltraSOLV® 清潔研磨墊（ScrubPAD）'&&target==='UltraSOLV® 研磨墊';
+const retainedClaimEquivalent=(c,target)=>target===currentReviewedPublicGraphicTarget(c);
 // An originally cropped, composited strip claim can be superseded by a later
 // independently approved whole-photo owner carrying the very same source.
 // The exact local original crop was verified against both owner and claim
@@ -718,7 +717,7 @@ function retainedCompositeOwnerCoversClaim(retained,claim){
   if(preserved?.length!==1||graphics?.length!==1)return false;const target=graphics[0].target,images=retained.images;
   // Only the redundant exact original parenthetical is omitted, never a
   // changed technical term or arbitrary older source claim.
-  return (claim.target===target||claim.target===target+'（'+claim.source+'）')&&images.lines.filter((x,i)=>x===claim.source&&images.result[i]===target&&images.unresolved?.[i]!==true).length===1;
+  return currentReviewedPublicGraphicTarget(claim)===target&&images.lines.filter((x,i)=>x===claim.source&&images.result[i]===target&&images.unresolved?.[i]!==true).length===1;
  }catch{return false;}
 }
 // Different exact representations of the same original DCT image, not a
@@ -778,10 +777,10 @@ export function hasCurrentVerifiedAdjacentArchiveImageReadings(prior,page,image)
   const seen=new Set();
   for(const m of markers){
    const i=m?.i;if(!Number.isSafeInteger(i)||i<0||i>=image.lines.length||seen.has(i)||image.unresolved?.[i]===true)return false;seen.add(i);
-   const claims=currentImageClaims.filter(c=>c.edition===issued.edition&&c.page===page&&c.rotation===f.geometry.rotation&&c.photoAdjacentReading===true&&c.rgbaSHA===m.owner&&exactArray(c.sourceReadingBox,m.box)&&c.source===image.lines[i]&&c.target===image.result[i]);
+   const claims=currentImageClaims.filter(c=>c.edition===issued.edition&&c.page===page&&c.rotation===f.geometry.rotation&&c.photoAdjacentReading===true&&c.rgbaSHA===m.owner&&exactArray(c.sourceReadingBox,m.box)&&c.source===image.lines[i]&&currentReviewedPublicGraphicTarget(c)===image.result[i]);
    if(claims.length!==1)return false;const c=claims[0],o=r.sourceReview.objects.filter(o=>o.operatorIndex===c.operatorIndex&&o.rgbaSHA===c.rgbaSHA&&o.width===c.width&&o.height===c.height&&exactArray(o.box,c.anchor));
    if(o.length!==1||photoProof(o[0]).length!==1)return false;
-   const g=r.graphics.filter(g=>g.ordinal===i&&g.sourceOwner===m.owner&&exactArray(g.sourceBox,m.box)&&g.source===c.source&&g.target===c.target&&g.priorWhite===true&&Array.isArray(g.boxes)&&g.boxes.length>0&&Array.isArray(g.changedInkPixels)&&g.changedInkPixels.length===g.boxes.length&&g.changedInkPixels.every(x=>Number.isSafeInteger(x)&&x>0)&&Array.isArray(g.afterCropRGBASHA)&&g.afterCropRGBASHA.length===g.boxes.length&&g.afterCropRGBASHA.every(x=>digest.test(x)));
+   const g=r.graphics.filter(g=>g.ordinal===i&&g.sourceOwner===m.owner&&exactArray(g.sourceBox,m.box)&&g.source===c.source&&g.target===currentReviewedPublicGraphicTarget(c)&&g.priorWhite===true&&Array.isArray(g.boxes)&&g.boxes.length>0&&Array.isArray(g.changedInkPixels)&&g.changedInkPixels.length===g.boxes.length&&g.changedInkPixels.every(x=>Number.isSafeInteger(x)&&x>0)&&Array.isArray(g.afterCropRGBASHA)&&g.afterCropRGBASHA.length===g.boxes.length&&g.afterCropRGBASHA.every(x=>digest.test(x)));
    if(g.length!==1)return false;
   }
   return true;

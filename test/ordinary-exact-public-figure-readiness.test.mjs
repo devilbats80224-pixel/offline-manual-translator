@@ -1,3 +1,4 @@
+import {currentReviewedPublicGraphicTarget} from '../src/current-public-graphic-target.mjs';
 import test from 'node:test';import assert from 'node:assert/strict';import {readFile} from 'node:fs/promises';
 import {readEarlyBundledDraft} from '../src/reviewed-results-pack.mjs';
 import pack from '../src/public-draft-result-pack.json' with {type:'json'};
@@ -5,7 +6,7 @@ import {publicTechnicalImageClaims} from '../src/public-technical-image-claim.mj
 const fixtures=[['yale-kla-p7',5,'FOCUS','對焦（FOCUS）'],['kla-tencor-utah',5,'Help','說明（Help）'],['amat-p5000-rit-teos',4,'Hot Box Reset Button','熱箱重設按鈕（Hot Box Reset Button）']];
 const claims=(edition,page)=>[...publicTechnicalImageClaims,...publicImageReadingCatalog].filter(c=>c.edition===edition&&c.page===page);
 const fixture=([id,page,source,target])=>{const p=pack.find(x=>x.id===id),prior=readEarlyBundledDraft({sha:p.rawSHA,bytes:p.rawBytes,recipe:p.recipe});assert.ok(prior);return {p,prior,page,source,target};};
-const markerOutput=(prior,edition,page)=>{const image=structuredClone(prior.images[page-1]);image.publicImageSourceReadings=[];for(const c of claims(edition,page)){let i=image.lines.indexOf(c.source);if(i<0){i=image.lines.length;image.lines.push(c.source);image.result.push(c.target);image.unresolved.push(false);}else{image.result[i]=c.target;image.unresolved[i]=false;}image.publicImageSourceReadings.push({i,owner:c.rgbaSHA,box:c.sourceReadingBox.slice()});}return image;};
+const markerOutput=(prior,edition,page)=>{const image=structuredClone(prior.images[page-1]);image.publicImageSourceReadings=[];for(const c of claims(edition,page)){let i=image.lines.indexOf(c.source);if(i<0){i=image.lines.length;image.lines.push(c.source);image.result.push(currentReviewedPublicGraphicTarget(c));image.unresolved.push(false);}else{image.result[i]=currentReviewedPublicGraphicTarget(c);image.unresolved[i]=false;}image.publicImageSourceReadings.push({i,owner:c.rgbaSHA,box:c.sourceReadingBox.slice()});}return image;};
 test('unbound legacy UI claim rows are stale until actual source-bound current reading is published',async()=>{
  const {createOrdinaryExactPublicFigureReadiness}=await import('../src/ordinary-exact-public-figure-readiness.mjs');
  for(const row of fixtures){const {p,prior:issued,page,source,target}=fixture(row),prior=structuredClone(issued),old=prior.images[page-1];assert.equal(old.lines.filter((s,i)=>s===source&&old.result[i]===target).length,0);

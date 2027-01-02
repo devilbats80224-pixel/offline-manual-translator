@@ -1,3 +1,4 @@
+import {currentReviewedPublicGraphicTarget} from './current-public-graphic-target.mjs';
 // Reading-only exact physical source groups. Tokens are issued only by the
 // actual packaged native worker client; callers cannot authorize a candidate.
 import {publicImageReadingCatalog as catalog,publicImageReadingGroups as groupSizes,publicGraphicSourceUnknown,publicGraphicHeldRegions,publicImageProtectedContexts} from './public-technical-image-reading-catalog.mjs';
@@ -85,7 +86,7 @@ export function recoverBulkPublicImageReadings(token,labels,edition,page,rotatio
 export function bulkPublicImageReading(token,entry){
  const p=entryProofs.get(entry),c=p?.c;
  if(!c||p.token!==token||!catalog.includes(c)||!readVerifiedPublicImageOwner(token,c)||entry.text!==c.source||!entry.readingOnly||entry.box||entry.figure)return null;
- return Object.freeze({target:c.target,marker:sourceMarker(c)});
+ return Object.freeze({target:currentReviewedPublicGraphicTarget(c),marker:sourceMarker(c)});
 }
 // Shared exact saved-source admission for revalidation and linked reading.
 // Every overlapping row must map to one reviewed group member. A same-text
@@ -97,13 +98,13 @@ function disjointSavedPlacement(group,i,markers,boxes){
   const {box,figure}=placements[0];
   return rectangle(box)&&rectangle(figure)&&box[0]>=figure[0]&&box[1]>=figure[1]&&box[2]<=figure[2]&&box[3]<=figure[3]&&!group.some(c=>overlap(box,c.sourceReadingBox));
 }
-function savedGroupStage(group,lines,result,flags,markers,boxes,observations,retainedReading=null){
+function savedGroupStage(group,lines,result,flags,markers,boxes,observations,retainedReading=null,allowHistorical=false){
  const validIndex=i=>Number.isSafeInteger(i)&&i>=0&&i<lines.length;
  const touches=b=>group.some(c=>overlap(b,c.sourceReadingBox));
  const insideMarkers=markers.filter(m=>touches(m.box)),insideBoxes=boxes.filter(b=>touches(b.box));
  const markerMap=new Map(),physicalMap=new Map(),stage=[];
  for(const m of insideMarkers){
-  const match=group.filter(c=>validIndex(m.i)&&m.owner===c.rgbaSHA&&same(m.box,c.sourceReadingBox)&&lines[m.i]===c.source&&result[m.i]===c.target&&!flags[m.i]);
+  const match=group.filter(c=>validIndex(m.i)&&m.owner===c.rgbaSHA&&same(m.box,c.sourceReadingBox)&&lines[m.i]===c.source&&(result[m.i]===currentReviewedPublicGraphicTarget(c)||allowHistorical&&result[m.i]===c.target)&&!flags[m.i]);
   if(match.length!==1||markerMap.has(match[0])||markers.filter(q=>q.i===m.i).length!==1)return null;
   markerMap.set(match[0],m);
  }
@@ -123,14 +124,14 @@ function savedGroupStage(group,lines,result,flags,markers,boxes,observations,ret
   // once while retaining ambiguous extra archival OCR rows as observations.
   // Do not classify an arbitrary workspace duplicate or a second placed
   // occurrence as an observation. Exact current target selects at most one.
-  const exact=prior.filter(n=>result[n]===c.target&&!flags[n]);
+  const exact=prior.filter(n=>result[n]===currentReviewedPublicGraphicTarget(c)&&!flags[n]);
   const ambiguous=prior.length>1&&exact.length===1&&group.filter(x=>x.source===c.source).length===1?prior.filter(n=>n!==exact[0]):[];
   const i=m?.i??physical?.i??(prior.length===1?prior[0]:ambiguous.length?exact[0]:null);
   // The same source can occur elsewhere on a control panel; do not delete
   // that independently placed occurrence. An unplaced duplicate cannot be
   // silently accepted by either the restored or renderer-only path.
   if(lines.some((source,n)=>sourceMatches(c,source)&&n!==i&&!observations.includes(n)&&!ambiguous.includes(n)&&!disjointSavedPlacement(group,n,markers,boxes)))return null;
-  if(m&&!physical&&!boxes.some(b=>b.i===m.i))stage.push({c,i:m.i,retained:true,marker:m});
+  if(m&&!physical&&!boxes.some(b=>b.i===m.i))stage.push({c,i:m.i,retained:result[m.i]===currentReviewedPublicGraphicTarget(c),marker:m});
   else if(!m&&physical&&!markers.some(q=>q.i===physical.i))stage.push({c,i:physical.i,physical});
   else if(!m&&!physical)stage.push({c,i,ambiguous});
   else return null;
@@ -163,7 +164,7 @@ export function revalidateBulkImageSection(token,section,edition,page,rotation,o
   else markers.push(m);
  }
  for(const group of partition(claims)){
-  const stage=completeGroup(token,group,overridden)?savedGroupStage(group,lines,result,flags,oldMarkers,oldBoxes,observations,retainedReading)??[]:[];
+  const stage=completeGroup(token,group,overridden)?savedGroupStage(group,lines,result,flags,oldMarkers,oldBoxes,observations,retainedReading,true)??[]:[];
   if(stage.length!==group.length||new Set(stage.filter(x=>x.i!==null).map(x=>x.i)).size!==stage.filter(x=>x.i!==null).length){
    held+=group.length;
    // An incomplete group or changed authority cannot keep a prior verified
@@ -184,8 +185,8 @@ export function revalidateBulkImageSection(token,section,edition,page,rotation,o
   for(const {c,i,retained,physical,ambiguous=[]} of stage){
    for(const n of ambiguous){holdRow(n);if(!observations.includes(n))observations.push(n);}
    const index=i??lines.length;
-   if(i===null){lines.push(c.source);result.push(c.target);flags.push(false);added++;touched.add(index);}
-   else if(!retained){touched.add(i);lines[i]=c.source;result[i]=c.target;flags[i]=false;}
+   if(i===null){lines.push(c.source);result.push(currentReviewedPublicGraphicTarget(c));flags.push(false);added++;touched.add(index);}
+   else if(!retained){touched.add(i);lines[i]=c.source;result[i]=currentReviewedPublicGraphicTarget(c);flags[i]=false;}
    if(physical){const j=boxes.indexOf(physical);if(j>=0)boxes.splice(j,1);}
    markers.push({i:index,...sourceMarker(c)});
   }
@@ -232,7 +233,7 @@ export function verifiedBulkSavedMarkers(token,section,edition,page,rotation,ove
  return verifiedBulkSavedMembers(token,section,edition,page,rotation,overridden).map(({marker})=>marker);
 }
 export function verifiedBulkSavedReadings(token,section,edition,page,rotation){
- return verifiedBulkSavedMembers(token,section,edition,page,rotation,()=>false).map(({c})=>({page,state:'image-caption-unplaced',blocker:'reviewed-bulk-source-reading-only',source:c.source,translation:c.target,sourceBox:c.sourceReadingBox,anchor:c.anchor,reason:'已核對原圖文字；繁中保留於閱讀對照，原圖不覆蓋。'}));
+ return verifiedBulkSavedMembers(token,section,edition,page,rotation,()=>false).map(({c})=>({page,state:'image-caption-unplaced',blocker:'reviewed-bulk-source-reading-only',source:c.source,translation:currentReviewedPublicGraphicTarget(c),sourceBox:c.sourceReadingBox,anchor:c.anchor,reason:'已核對原圖文字；繁中保留於閱讀對照，原圖不覆蓋。'}));
 }
 
 // A independently visually reviewed original photograph's label may use a
@@ -242,9 +243,9 @@ export function verifiedBulkAdjacentPhotoReadings(token,section,edition,page,rot
  const claims=pageClaims(edition,page,rotation);
  return verifiedBulkSavedMembers(token,section,edition,page,rotation,()=>false).filter(({c,i})=>
   c.photoAdjacentReading===true&&(!c.group||groupSizes[c.group]===1&&claims.filter(q=>q.group===c.group).length===1)&&!c.proofKind&&rotation===0&&claims.filter(q=>same(q.anchor,c.anchor)).length===1&&
-  section.lines[i]===c.source&&section.result[i]===c.target&&section.unresolved?.[i]===false&&
+  section.lines[i]===c.source&&section.result[i]===currentReviewedPublicGraphicTarget(c)&&section.unresolved?.[i]===false&&
   !(section.labelBoxes??[]).some(q=>q.i===i)
- ).map(({c,i})=>Object.freeze({page,ordinal:i,source:c.source,translation:c.target,sourceBox:c.sourceReadingBox,anchor:c.anchor}));
+ ).map(({c,i})=>Object.freeze({page,ordinal:i,source:c.source,translation:currentReviewedPublicGraphicTarget(c),sourceBox:c.sourceReadingBox,anchor:c.anchor}));
 }
 
 // These catalogue groups are independently reviewed screenshot fields or
@@ -263,8 +264,8 @@ export function verifiedBulkAdjacentControlReadings(token,section,edition,page,r
   const standalone=root.nativeControlAdjacentReading===true&&root.nativeRegionClear===true&&!root.group&&group.length===1&&claims.filter(c=>same(c.anchor,root.anchor)).length===1;
   if(!standalone&&(!adjacentControlGroups.has(root.group)||group.length!==groupSizes[root.group])||group.some(c=>c.proofKind||!same(c.anchor,root.anchor)||c.rgbaSHA!==root.rgbaSHA||c.operatorIndex!==root.operatorIndex))continue;
   const staged=group.map(c=>members.find(m=>m.c===c));
-  if(staged.some(m=>!m||!Number.isInteger(m.i)||section.lines[m.i]!==m.c.source||section.result[m.i]!==m.c.target||section.unresolved?.[m.i]!==false||section.lines.filter(v=>v===m.c.source).length!==1))continue;
-  const rows=staged.map(({c,i})=>Object.freeze({page,ordinal:i,source:c.source,translation:c.target,sourceBox:c.sourceReadingBox,anchor:c.anchor}));
+  if(staged.some(m=>!m||!Number.isInteger(m.i)||section.lines[m.i]!==m.c.source||section.result[m.i]!==currentReviewedPublicGraphicTarget(m.c)||section.unresolved?.[m.i]!==false||section.lines.filter(v=>v===m.c.source).length!==1))continue;
+  const rows=staged.map(({c,i})=>Object.freeze({page,ordinal:i,source:c.source,translation:currentReviewedPublicGraphicTarget(c),sourceBox:c.sourceReadingBox,anchor:c.anchor}));
   out.push(Object.freeze({id:standalone?root.sourceSHA:root.group,anchor:root.anchor,members:Object.freeze(rows)}));
  }
  return Object.freeze(out);

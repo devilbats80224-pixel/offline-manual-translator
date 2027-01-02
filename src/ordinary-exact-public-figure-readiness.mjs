@@ -1,3 +1,4 @@
+import {currentReviewedPublicGraphicTarget} from './current-public-graphic-target.mjs';
 // A reading-readiness fence, not a native image source or paint receipt.
 // A verified original source worker still supplies all changed claim rows.
 import {publicTechnicalImageClaims} from './public-technical-image-claim.mjs';
@@ -13,7 +14,7 @@ for(const claim of [...publicTechnicalImageClaims,...publicImageReadingCatalog])
 }
 const pair=(section,c)=>{
  if(!Array.isArray(section?.lines)||!Array.isArray(section.result)||section.lines.length!==section.result.length)return null;
- const found=section.lines.flatMap((s,i)=>s===c.source&&section.result[i]===c.target&&section.unresolved?.[i]!==true?[i]:[]);
+ const found=section.lines.flatMap((s,i)=>s===c.source&&section.result[i]===currentReviewedPublicGraphicTarget(c)&&section.unresolved?.[i]!==true?[i]:[]);
  return found.length===1?found[0]:null;
 };
 const boundMarker=(section,c)=>{
@@ -25,7 +26,7 @@ export function createOrdinaryExactPublicFigureReadiness({edition,prior,current}
  const known=claimsByEdition.get(edition),images=prior?.images,required=new Map(),pending=new Set(),recorded=new Map();
  const active=p=>{try{return p===prior&&typeof current==='function'&&current()===true&&prior.images===images;}catch{return false;}};
  if(!known||!Array.isArray(images)||!active(prior))return null;
- for(const [page,claims] of known){const stale=claims.filter(c=>pair(images[page-1],c)===null&&!hasCurrentSourceDerivedImageClaim(prior,edition,page,c)&&!hasCurrentSourceDerivedImageOwnerReview(prior,edition,page,c));if(stale.length){required.set(page,{claims,stale});pending.add(page);}}
+ for(const [page,claims] of known){const stale=claims.filter(c=>!(currentReviewedPublicGraphicTarget(c)===c.target&&pair(images[page-1],c)!==null)&&!boundMarker(images[page-1],c)&&!hasCurrentSourceDerivedImageClaim(prior,edition,page,c)&&(!hasCurrentSourceDerivedImageOwnerReview(prior,edition,page,c)||currentReviewedPublicGraphicTarget(c)!==c.target&&images[page-1]?.lines?.some((s,i)=>s===c.source&&images[page-1].result[i]===c.target)));if(stale.length){required.set(page,{claims,stale});pending.add(page);}}
  if(!pending.size)return null;
  const needs=page=>active(prior)&&pending.has(page);
  const retained=(page,section)=>{

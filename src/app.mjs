@@ -8477,6 +8477,14 @@ async function translateImages(j,prefetch=null,{focusPage=0,focusBody=null,bodyI
         function observeGraphic(x,row){
          const receipt=compareGraphicOwner(x,row);observations.push(receipt?{...row,graphicSemanticReceipt:receipt}:row);
         }
+        // Source-only public readings have no ordinary OCR figure/box. The
+        // actual native owner token was just authenticated by their private
+        // claim reader, so classify the immediate reading by that proof,
+        // never by invented OCR placement or an absent geometry field.
+        function observeVerifiedPublicGraphic(x,row){
+         if(!focus&&!syntheticPublic)noteImmediateSemanticComparison(j,{kind:'image',page:index,ordinal:data.labels.indexOf(x),source:row.source,target:row.target,state:screenReading(row.source,row.target,{unresolved:false}).state,unresolved:false,ownerBound:true});
+         observations.push(row);
+        }
         const figurePrepared=new Map();
         const figureVector=typeof __MOZILLA_ENGINE__!=='undefined'&&__MOZILLA_ENGINE__&&!syntheticPublic&&!publicImageRecovery&&!bulkRecovery&&!graphicSourceUnknownAt(coverageDoc.fileDigest,index)&&!reviewedNativeOcrPage(j,index)&&!isPublicTechnicalImagePage(j,index)&&!bulkClaims.length;
         if(figureVector){
@@ -8571,14 +8579,14 @@ async function translateImages(j,prefetch=null,{focusPage=0,focusBody=null,bodyI
           if(bulkReading){
            if(!bulkLive())throw Error('圖中文字閱讀來源或詞庫已變動，請重新處理此頁。');
            publicImageSourceReadings.push({i:lines.length,owner:bulkReading.marker.owner,box:[...bulkReading.marker.box]});
-           observeGraphic(x,{ordinal:lines.length,source:x.text,target:bulkReading.target,ownerBound:true,placement:"reading-only",unresolved:false});lines.push(x.text);result.push(bulkReading.target);unresolved.push(false);unplaced++;continue;
+           observeVerifiedPublicGraphic(x,{ordinal:lines.length,source:x.text,target:bulkReading.target,ownerBound:true,placement:"reading-only",unresolved:false});lines.push(x.text);result.push(bulkReading.target);unresolved.push(false);unplaced++;continue;
           }
           if(x.bulkImageSourceHeld===true){const ordinal=lines.length;observeGraphic(x,{ordinal,source:x.text,target:x.text,ownerBound:false,placement:"reading-only",unresolved:true});if(x.bulkImageObservationHeld===true){publicImageOcrObservations.push(ordinal);sourceObservationUncertain++;}else untranslated++;lines.push(x.text);result.push(x.text);unresolved.push(true);continue;}
           const publicImageTarget=publicTechnicalImageTarget(publicImageToken,x);
           if(publicImageTarget!==null&&!publicImageLive()){observeGraphic(x,{ordinal:lines.length,source:x.text,target:x.text,ownerBound:false,placement:"reading-only",unresolved:true});lines.push(x.text);result.push(x.text);unresolved.push(true);untranslated++;continue;}
           if(publicImageTarget!==null){
            publicImageSourceReadings.push({i:lines.length,owner:publicImageRecovery.marker.owner,box:[...publicImageRecovery.marker.box]});
-           observeGraphic(x,{ordinal:lines.length,source:x.text,target:publicImageTarget,ownerBound:true,placement:"reading-only",unresolved:false});lines.push(x.text);result.push(publicImageTarget);unresolved.push(false);unplaced++;continue;
+           observeVerifiedPublicGraphic(x,{ordinal:lines.length,source:x.text,target:publicImageTarget,ownerBound:true,placement:"reading-only",unresolved:false});lines.push(x.text);result.push(publicImageTarget);unresolved.push(false);unplaced++;continue;
           }
           const closedOcr=closedOcrReadings.get(x);
           if(closedOcr){

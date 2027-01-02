@@ -1,3 +1,4 @@
+import {currentReviewedPublicGraphicTarget} from './current-public-graphic-target.mjs';
 import compactWordmarkRoles from './compact-wordmark-original-role.json' with {type:'json'};
 import {readAcceptedPageAssociation,readPositiveApprovedSense} from './reviewed-accepted-page-associations.mjs';
 import orthogonalSourceReview from './fo04-orthogonal-original-source-review.json' with {type:'json'};
@@ -263,7 +264,7 @@ export function projectKnownAdjacentWordmarkReading({doc,page,bytes,section,curr
   for(const row of siblingClaims){
    const i=row?.i;
    if(!Number.isSafeInteger(i)||i<0||i>=at||seen.has(i)||section.unresolved[i]!==false||r.section.unresolved[i]!==false||section.result[i]!==r.section.result[i])return section;
-   const claims=publicImageReadingCatalog.filter(c=>c.edition===doc.fileDigest&&c.page===page&&c.rotation===r.rotation&&c.rgbaSHA===row.owner&&c.source===section.lines[i]&&c.target===section.result[i]&&sameBox(c.sourceReadingBox,row.box));
+   const claims=publicImageReadingCatalog.filter(c=>c.edition===doc.fileDigest&&c.page===page&&c.rotation===r.rotation&&c.rgbaSHA===row.owner&&c.source===section.lines[i]&&currentReviewedPublicGraphicTarget(c)===section.result[i]&&sameBox(c.sourceReadingBox,row.box));
    if(claims.length!==1)return section;
    const c=claims[0],key='rgba:'+c.width+'x'+c.height+':'+c.rgbaSHA;
    const siblings=r.sourceOwners.filter(o=>o!==owner&&o.operatorIndex===c.operatorIndex&&o.key===key&&sameBox(o.box,c.anchor));

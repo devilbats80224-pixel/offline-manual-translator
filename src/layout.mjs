@@ -1,3 +1,4 @@
+import {currentReviewedPublicGraphicTarget} from './current-public-graphic-target.mjs';
 import {createOrdinaryProgressCheckpoint} from './ordinary-progress-checkpoint.mjs';
 import {isCurrentFo13SeparateFigureLabelOwner} from './current-fo13-figure-source.mjs';
 import {prepareOrdinarySelectedCleanCrop} from './ordinary-selected-clean-crop.mjs';
@@ -3797,12 +3798,12 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
         // Exact reviewed control reading: separate from ordinary OCR paint
         // admission and never a new memory or native procedure authority.
         if(exactControl?.regionPixels&&notes?.publicImageSourceReadings?.length){
-          const c=exactControl,markers=notes.publicImageSourceReadings,sourceObservations=notes.publicImageOcrObservations;
+          const c=exactControl,currentTarget=currentReviewedPublicGraphicTarget(c),markers=notes.publicImageSourceReadings,sourceObservations=notes.publicImageOcrObservations;
           const observationBytes=JSON.stringify(readPublicImageOcrObservations(notes));
-          const marker=markers.find(m=>m.owner===c.rgbaSHA&&Array.isArray(m.box)&&m.box.length===4&&m.box.every((v,i)=>v===c.sourceReadingBox[i])&&notes.lines[m.i]===c.source&&notes.result[m.i]===c.target);
-          const currentMarker=()=>!!marker&&observationBytes!=='null'&&notes.publicImageOcrObservations===sourceObservations&&JSON.stringify(readPublicImageOcrObservations(notes))===observationBytes&&notes.publicImageSourceReadings===markers&&markers.filter(m=>m.owner===c.rgbaSHA).length===1&&markers.includes(marker)&&notes.lines[marker.i]===c.source&&notes.result[marker.i]===c.target&&!notes.unresolved?.[marker.i]&&marker.owner===c.rgbaSHA&&marker.box?.length===4&&marker.box.every((v,i)=>v===c.sourceReadingBox[i])&&!(notes.labelBoxes??[]).some(b=>b.i===marker.i)&&!artwork.stopped();
+          const marker=markers.find(m=>m.owner===c.rgbaSHA&&Array.isArray(m.box)&&m.box.length===4&&m.box.every((v,i)=>v===c.sourceReadingBox[i])&&notes.lines[m.i]===c.source&&notes.result[m.i]===currentTarget);
+          const currentMarker=()=>!!marker&&observationBytes!=='null'&&notes.publicImageOcrObservations===sourceObservations&&JSON.stringify(readPublicImageOcrObservations(notes))===observationBytes&&notes.publicImageSourceReadings===markers&&markers.filter(m=>m.owner===c.rgbaSHA).length===1&&markers.includes(marker)&&notes.lines[marker.i]===c.source&&notes.result[marker.i]===currentTarget&&!notes.unresolved?.[marker.i]&&marker.owner===c.rgbaSHA&&marker.box?.length===4&&marker.box.every((v,i)=>v===c.sourceReadingBox[i])&&!(notes.labelBoxes??[]).some(b=>b.i===marker.i)&&!artwork.stopped();
           let compactPainted=false;
-          if(currentMarker()&&c.compactPaint){
+          if(currentMarker()&&c.compactPaint&&currentTarget===c.target){
             const cp=c.compactPaint,token=await preparePublicTechnicalImageSource(s.p,{signal:artworkControl.signal,shouldStop:()=>!currentMarker()});
             const edges=readVerifiedCompactBackdrop(token,c),[l,t,r,b]=cp.pixels,[x0,y0,x1,y1]=c.anchor;
             const rect=[x0+l/c.width*(x1-x0),y1-b/c.height*(y1-y0),x0+r/c.width*(x1-x0),y1-t/c.height*(y1-y0)],w=rect[2]-rect[0],h=rect[3]-rect[1];
@@ -3838,14 +3839,14 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
                   }
                   if(leftInk>=12&&rightInk>=12&&!edgeInk&&currentMarker()){
                     compactPainted=await runProtectedImageOwner(()=>stamp(canvas,{x:rect[0],y:rect[1],width:w,height:h},undefined,undefined,currentMarker));
-                    if(compactPainted){committedCaptions.push(rect);layout.push({page:s.p,state:'ocr-image-text-replaced',source:c.source,translation:cp.text,reading:c.target,sourceBox:c.sourceReadingBox,box:rect,anchor:c.anchor,fontPoints:6,compact:true});}
+                    if(compactPainted){committedCaptions.push(rect);layout.push({page:s.p,state:'ocr-image-text-replaced',source:c.source,translation:cp.text,reading:currentTarget,sourceBox:c.sourceReadingBox,box:rect,anchor:c.anchor,fontPoints:6,compact:true});}
                   }
                 }
               }finally{canvas.width=canvas.height=0;}
             }
           }
           if(currentMarker()&&!compactPainted){
-            const record={page:s.p,state:'image-caption-unplaced',blocker:'reviewed-control-no-safe-fit',source:c.source,translation:c.target,anchor:c.anchor,sourceBox:c.sourceReadingBox,reason:'已核對此控制項；原位空間不足，繁中讀法保留於對照與待排版清單，不覆蓋鄰近按鈕或箭頭。'};
+            const record={page:s.p,state:'image-caption-unplaced',blocker:'reviewed-control-no-safe-fit',source:c.source,translation:currentTarget,anchor:c.anchor,sourceBox:c.sourceReadingBox,reason:'已核對此控制項；原位空間不足，繁中讀法保留於對照與待排版清單，不覆蓋鄰近按鈕或箭頭。'};
             overflow.push(record);layout.push(record);
           }
         }
