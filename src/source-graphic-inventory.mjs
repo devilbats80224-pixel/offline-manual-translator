@@ -1,4 +1,4 @@
-import {boundedSourceSHA256} from './bounded-source-sha.mjs';
+import {boundedSourceSHA256,exactSourceSHA256} from './bounded-source-sha.mjs';
 import {captureOrdinaryUnpaintedLinkSource,capturePassivePreviewLinkScopes} from './passive-preview-link-scope.mjs';
 import {currentGraphicContextCropMembers,takeNativeOverlapProjection,currentNativeOverlapProjection} from './ocr-coverage.mjs';
 // This is a source census, not a claim that vector paint is text, or that OCR
@@ -246,6 +246,24 @@ function bindZeroRasterVectorFingerprint(inventory,list,ops,nativePage,sourceLin
 }
 const nativeDecorationInventories=new WeakSet();
 export function isNativeDecorationOnlyInventory(inventory){return nativeDecorationInventories.has(inventory);}
+// Exact source-only mixed photo/vector closure, limited to independently
+// inspected original p3/p4. Compute once during the existing PDF.js source
+// extraction, not a second PDF parse or render. Opaque old frame bytes are
+// neither required nor imported to the public product.
+const reviewedMixedPhotoEdition='b77de5a6d48c50b209f2e2e325d121d181bf1f6c906e74eb5fbce2162891e7a3';
+const mixedPhotoPathPins=new Map([[3,[21,'d5ad509ec8ff2438f4e12fc4d7031406d186f03b91af47f20fae9383ace29bc2']],[4,[24,'f156813057137af78d4dd2b3a8338934a3e6fc79eb1c1c4cbe154309b0529559']]]);
+const reviewedMixedPhotoPaths=new WeakMap();
+export function readReviewedMixedPhotoPathFingerprint(inventory,edition,page){const p=reviewedMixedPhotoPaths.get(inventory);return p?.edition===edition&&p.page===page?p:null;}
+function bindReviewedMixedPhotoPathFingerprint(inventory,list,ops,nativePage){
+ try{
+  if(nativePage?.edition!==reviewedMixedPhotoEdition||nativePage.rotation!==0||inventory.rasterCount!==4||!inventory.vector||inventory.annotation!==false||inventory.annotationCount!==0||inventory.annotationUnknown||inventory.unboundRaster||!mixedPhotoPathPins.has(nativePage.page))return;
+  const names=Object.fromEntries(Object.entries(ops).map(([k,n])=>[n,k])),rows=[];let fill=null,stroke=null;
+  for(const [i,n] of list.fnArray.entries()){const key=names[n],a=list.argsArray[i];if(key==='setFillRGBColor')fill=a;if(key==='setStrokeRGBColor')stroke=a;if(key==='constructPath'||vectorPaintNames.includes(key))rows.push({i,key,a,fill,stroke});}
+  const [count,expected]=mixedPhotoPathPins.get(nativePage.page),pathSHA=exactSourceSHA256(JSON.stringify(rows));
+  if(rows.length!==count||pathSHA!==expected||rows.some(r=>r.key!=='constructPath'))return;
+  reviewedMixedPhotoPaths.set(inventory,Object.freeze({edition:nativePage.edition,page:nativePage.page,pathCount:count,pathSHA,sourceOnly:true,paintAuthority:false,saveAuthority:false}));
+ }catch{/* Incomplete source proof remains a normal graphic scan. */}
+}
 export function sourceGraphicInventory(operatorList,ops,raster,paintReceipts=[],annotationCount=null,nativePage=null){
  if(!Array.isArray(operatorList?.fnArray)||!Array.isArray(raster)||!raster.every(boxOK))throw new RangeError('Source graphic inventory not readable');
  const ids=new Set(vectorPaintNames.map(n=>ops[n]).filter(Number.isInteger));
@@ -261,7 +279,7 @@ export function sourceGraphicInventory(operatorList,ops,raster,paintReceipts=[],
  const tiny=raster.filter(([l,b,r,t])=>r-l<12||t-b<12).length;
  const nativeDecorationCount=vector&&!annotation&&!annotationUnknown&&!unboundRaster&&raster.length===0?(nativeUnderlineOnlyCount(operatorList,ops,nativePage)||nativeRectilinearTableCount(operatorList,ops,nativePage)):0;
  const inventory=Object.freeze({vector,annotation,annotationCount:annotationUnknown?null:annotationCount,annotationUnknown,rasterCount:raster.length,tiny,unboundRaster,...(nativeDecorationCount?{nativeDecorationCount}:{}),needsQuickScan:vector&&!nativeDecorationCount||annotation||annotationUnknown||unboundRaster||raster.length>0});
- if(nativeDecorationCount)nativeDecorationInventories.add(inventory);const sourceLinks=bindOrdinaryGraphicLinkSource(inventory,operatorList,ops,nativePage);bindZeroRasterVectorFingerprint(inventory,operatorList,ops,nativePage,sourceLinks);return inventory;
+ if(nativeDecorationCount)nativeDecorationInventories.add(inventory);const sourceLinks=bindOrdinaryGraphicLinkSource(inventory,operatorList,ops,nativePage);bindZeroRasterVectorFingerprint(inventory,operatorList,ops,nativePage,sourceLinks);bindReviewedMixedPhotoPathFingerprint(inventory,operatorList,ops,nativePage);return inventory;
 }
 // Record the actual scan work and owner binding, not just recognized count.
 // This is page-local metadata; exact named photo/wordmark closure is the

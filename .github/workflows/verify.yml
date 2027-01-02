@@ -2187,6 +2187,7 @@ jobs:
         timeout-minutes: 3
         run: |
           node test/retrospective-photo-source-fo28-remaining.mjs fixed-public-fixtures/fixtures
+          node test/fo25-mixed-original-photo-source.mjs fixed-public-fixtures/fixtures/foamtec-25.pdf
           node test/current-reviewed-cover-graphic-source-fixture.mjs fixed-public-fixtures/fixtures
           node test/current-compact-wordmark-source-fixture.mjs fixed-public-fixtures/fixtures/foamtec-17.pdf fixed-public-fixtures/fixtures/foamtec-25.pdf
       - name: Actual compact UIC source roles without original frames

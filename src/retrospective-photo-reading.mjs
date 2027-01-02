@@ -1,4 +1,4 @@
-import {readOrdinaryGraphicLinkSource} from './source-graphic-inventory.mjs';
+import {readOrdinaryGraphicLinkSource,readReviewedMixedPhotoPathFingerprint} from './source-graphic-inventory.mjs';
 // Source-reading disposition only; never a native, semantic, paint, Save or archive token.
 // These records are exact authored sources and retained ordinary preview pairs,
 // independently reviewed at original resolution, with direct opaque image owner
@@ -34,8 +34,23 @@ const valid=e=>e.sourceOnly===true&&e.semanticApproved===false&&e.paintAuthority
 // raster bytes; current page inventory and every named owner must match.
 const sourcePhotoRoles=new Set(['equipment-photo-no-independent-readable-text','printed-hardware-identifiers-preserve','existing-chinese-background-label-preserve','equipment-photo-distant-unreadable-background-preserve','printed-camera-timestamp-preserve']);
 const currentPhotoSources=[...sourceOnlyPhotoReview.entries,...additionalSourcePhotoReview.entries,...batchSourcePhotoReview.entries,...soleReviewed.entries,...cameraRows,...contaminationRows];
+const exactFo25MixedSourcePins=new Map([
+ [3,{sourceReviewSHA:'43171b1fdb8805954393d9d389d505b0440f92f28534f147ea8ab6f45fbc9293',nativeRowsSHA:'f9d0f1b9fa399aabebf451a32722e2d57a4ded4a1fe5251538e84984f506d70f',nativeRowsCount:14,pathSHA:'d5ad509ec8ff2438f4e12fc4d7031406d186f03b91af47f20fae9383ace29bc2',pathCount:21}],
+ [4,{sourceReviewSHA:'7c71c5ba7b1c0dc49381893338e8980486444c3a22e45687f3bc5301efd12298',nativeRowsSHA:'052cab70a775d940e8af5a4271e0ce75f4fa2685fce30e478d8c8dd445e3d658',nativeRowsCount:12,pathSHA:'f156813057137af78d4dd2b3a8338934a3e6fc79eb1c1c4cbe154309b0529559',pathCount:24}]]);
+const exactFo25MixedEdition='b77de5a6d48c50b209f2e2e325d121d181bf1f6c906e74eb5fbce2162891e7a3';
+export function readExactReviewedMixedPhotoSource(doc,page,bytes,inventory){
+ try{
+  const edition=doc?.fileDigest,pin=edition===exactFo25MixedEdition?exactFo25MixedSourcePins.get(page):null,e=pin&&entries.find(r=>r.edition===edition&&r.page===page&&r.sourceBytes===bytes),path=readReviewedMixedPhotoPathFingerprint(inventory,edition,page);
+  if(!pin||!e||!valid(e)||sourceHash(JSON.stringify(e))!==pin.sourceReviewSHA||!e.objects.every(o=>o.disposition==='equipment-photo-distant-unreadable-background-preserve')||e.objects.length!==4||e.semanticHeldBodyOrdinals.length||!path||path.pathSHA!==pin.pathSHA||path.pathCount!==pin.pathCount||!matchesCanonicalPublicRawOrigin({id:e.id,rawSHA:edition,rawBytes:bytes},verifiedCanonicalPublicSourceOrigin(edition,bytes,e.pageCount),e.pageCount))return null;
+  const sections=doc.sections,native=sections?.[page-1],units=native?.units,refs=units?.slice(),raster=doc.rasterAt?.(page),named=doc.namedRasterOwnersAt?.(page),stamp=JSON.stringify([inventory,raster,named]),same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+  if(sections?.length!==e.pageCount||native?.p!==page||native.view?.rotation!==0||!same(native.view.viewBox,e.view)||!Array.isArray(units)||units.length!==pin.nativeRowsCount||!closed(raster,4)||!closed(named,4)||!inventory.vector||inventory.annotation!==false||inventory.annotationCount!==0||inventory.annotationUnknown!==false||inventory.unboundRaster!==false||inventory.rasterCount!==4||inventory.tiny!==0)return null;
+  const usedRaster=new Set(),usedNamed=new Set();for(const o of e.objects){const ri=raster.findIndex((r,i)=>!usedRaster.has(i)&&near(r,o.box)),ni=named.findIndex((n,i)=>!usedNamed.has(i)&&n.operatorIndex===o.operatorIndex&&n.width===o.width&&n.height===o.height&&near(n.anchor,o.box));if(ri<0||ni<0)return null;usedRaster.add(ri);usedNamed.add(ni);}
+  let validCurrent=true;const current=()=>{try{return validCurrent=validCurrent&&doc.fileDigest===edition&&doc.sections===sections&&sections[page-1]===native&&native.units===units&&units.length===refs.length&&units.every((u,i)=>u===refs[i]&&u.orig===u.text)&&sourceHash(JSON.stringify(units.map(u=>u.orig)))===pin.nativeRowsSHA&&native.view.rotation===0&&same(native.view.viewBox,e.view)&&doc.graphicInventoryAt(page)===inventory&&doc.rasterAt(page)===raster&&doc.namedRasterOwnersAt(page)===named&&JSON.stringify([inventory,raster,named])===stamp&&readReviewedMixedPhotoPathFingerprint(inventory,edition,page)===path;}catch{return validCurrent=false;}};
+  if(!current())return null;return Object.freeze({page,sourceOnly:true,semanticApproved:false,automaticStore:false,paintAuthority:false,saveAuthority:false,currentPhotoSourceOnly:true,reviewedCount:4,ambiguousOriginal:0,current,sourcePhotoDistantBackgroundOnly:true});
+ }catch{return null;}
+}
 const currentPhotoKeys=new Set(currentPhotoSources.map(e=>e.edition+':'+e.page));
-export const hasCurrentPhotoSourceDispositionPage=(edition,page)=>currentPhotoKeys.has(edition+':'+page);
+export const hasCurrentPhotoSourceDispositionPage=(edition,page)=>currentPhotoKeys.has(edition+':'+page)||edition===exactFo25MixedEdition&&exactFo25MixedSourcePins.has(page);
 // Newer reviewed source-camera records are not a generic permission to
 // disregard photo contents. Bind their exact independently inspected
 // original raster roster to the existing camera closure (source literal
@@ -116,6 +131,7 @@ function currentReviewedOriginalNonTextClosure(e,native){
  }catch{return null;}
 }
 export function currentPhotoSourceDisposition(doc,page,bytes,inventory){
+ const exactMixed=readExactReviewedMixedPhotoSource(doc,page,bytes,inventory);if(exactMixed)return exactMixed;
  const edition=doc?.fileDigest,e=currentPhotoSources.find(r=>r.edition===edition&&r.sourceBytes===bytes&&r.page===page);
  const sha=x=>typeof x==='string'&&/^[a-f0-9]{64}$/u.test(x),cameraClosure=currentExactCameraSourceClosure(e),printedPhotoClosure=currentExactPrintedPhotoClosure(e,sha),equipmentClosure=currentExactEquipmentPhotoLiteralClosure(e),originalNonTextClosure=currentReviewedOriginalNonTextClosure(e,doc?.sections?.[page-1]);
  if(!e||sourceOnlyPhotoReview.schema!=='exact-current-photo-source-reading-only-v1'||additionalSourcePhotoReview.schema!=='exact-current-photo-source-reading-only-v1'||batchSourcePhotoReview.schema!=='exact-current-photo-source-reading-only-v1'||soleReviewed.schema!=='exact-current-photo-source-reading-only-v1'||cameraCorrections.schema!=='exact-source-current-camera-literal-reading-correction-proposal-v1'||nativeContamination.schema!=='exact-source-no-independent-photo-text-with-old-native-ocr-v1'||e.sourceOnly!==true||e.semanticApproved!==false||e.paintAuthority!==false||e.saveAuthority!==false||e.automaticStore!==false||e.rotation!==0||!e.objects.length||e.vectorReview?.disposition!=='native-callout-outline-arrow-underline-only'&&!cameraClosure&&!printedPhotoClosure&&!equipmentClosure&&!originalNonTextClosure||!Number.isSafeInteger(e.vectorReview.count)||e.vectorReview.count<1||!sha(e.vectorReview.sourcePathSHA))return null;

@@ -494,7 +494,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
         const raster=rasterBounds(operatorList??=await pg.getOperatorList(),pdfjs.OPS,{onUprightNamed:q=>{if(allowOcr&&(typeof __LITE__==='undefined'||!__LITE__))uprightNamed.push(q);potentialWordmark||=isRasterWordmarkSize(q.width,q.height)||adjacentWordmarkDimensions(q.width,q.height);},onOrthogonalNamed:q=>{if(allowOcr&&(typeof __LITE__==='undefined'||!__LITE__)&&Math.abs(q.matrix[0])<1e-7&&Math.abs(q.matrix[3])<1e-7)orthogonalNamed.push(q);},onReflectedNamed:q=>{if(allowOcr&&(typeof __LITE__==='undefined'||!__LITE__))protectedReflectedNamed.push(q);},onRasterPaint:row=>paintReceipts.push(row)});
         let annotationCount=null,annotations=null;
         try{annotations=initial?initial.annotations:await pg.getAnnotations({intent:'any'});if(Array.isArray(annotations))annotationCount=annotations.length;}catch{/* Unavailable is unknown. */}
-        const inventory=sourceGraphicInventory(operatorList,pdfjs.OPS,raster,paintReceipts,annotationCount,{items:raw.items,viewBox:view.viewBox,rotation:view.rotation,annotations});
+        const inventory=sourceGraphicInventory(operatorList,pdfjs.OPS,raster,paintReceipts,annotationCount,{items:raw.items,viewBox:view.viewBox,rotation:view.rotation,annotations,edition:uploadedEdition,page:p});
         graphicInventory.set(p,graphicSourceBinding(section,inventory));
         if(allowOcr&&inventory.needsQuickScan){
           if(!illustratedPages.includes(p))illustratedPages.push(p);

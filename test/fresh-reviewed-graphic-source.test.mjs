@@ -456,7 +456,7 @@ test('Fo25 adjacent source coverage is exact and photo-only page five carries no
  assert.ok(r?.current());assert.equal(r.section.imageReview.labels,0);assert.equal(r.section.imageReview.images,3);assert.equal(r.paintAuthority,false);assert.equal(r.saveAuthority,false);
  assert.deepEqual(r.section.lines,['本頁無可確認的獨立待譯圖字。']);assert.deepEqual(r.section.result,['原始設備照片、紅框和箭頭完整保留。']);
  p.named[0].anchor[0]++;assert.equal(r.current(),false);
- for(const page of [3,4])assert.equal(fresh.hasFreshReviewedGraphicSourcePage(e.edition,page),false);
+ for(const page of [3,4])assert.equal(fresh.hasFreshReviewedGraphicSourcePage(e.edition,page),true); // source candidate does not itself issue physical proof
 });
 test('exact Arizona PECVD p2 original toolbar adds eight source-owned adjacent camera rows without closing the unreviewed picture or replacing its 19 prior readings',async()=>{
  const {readAZP2ToolbarSourceRoster,readAZP2LowerSourceRoster}=await import('../src/az-pecvd-p2-toolbar-source-roster.mjs'),pin=readAZP2ToolbarSourceRoster(),lower=readAZP2LowerSourceRoster(),x=fixture('amat-p5000-arizona-pecvd',2),revision=['current'];
