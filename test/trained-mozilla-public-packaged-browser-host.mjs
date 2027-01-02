@@ -1,6 +1,7 @@
 // Actual new packed product worker (not rebuilt old Marian test worker).
 import {packedResources,decodePackedResource} from '../src/packed-resource.mjs';
 import pins from '../src/trained-mozilla-public-release-assets.json' with {type:'json'};
+import exactWholeCases from './fixtures/current-four-native-worker-cases.json' with {type:'json'};
 
 export const syntheticTechnicalCases=[
  {source:'Close the valve before removing the cover. Do not open the door.',checks:[['close',/關閉|關上/u],['valve',/閥/u],['cover',/蓋/u],['order',/之前|前|先|再|然後/u],['negation',/不要|不得|勿|不可|不應/u],['door',/門/u]]},
@@ -38,6 +39,9 @@ globalThis.__trainedPublicPackagedModelProof=async()=>{
    const roles=checks.map(([role,re])=>({role,passed:re.test(text)}));
    outcomes.push({source,text,roles,required:checks.length,clauses:roles.filter(r=>r.passed).length,hasChinese:/\p{Script=Han}/u.test(text),exactNativeAction:result?.exactNativeAction,nativeSteps:result?.nativeSteps??null,provisional:result?.provisional===true,elapsedMs:performance.now()-start});
   }
-  return {known,outcomes,readyMs,requests,oneWorker:true,assets:Object.fromEntries(assets),assetCount:names.length};
+  const exactWholes=[];
+  for(const {id,ordinal,source,sourceSHA,targetSHA,scope} of exactWholeCases){const result=await call('translate',{text:source,nativeScope:scope});exactWholes.push({id,ordinal,sourceSHA,targetSHA,actual:result?.targetSHA,actualSource:result?.targetRef?.sourceSHA,pair:result?.targetRef?.pairOrdinal,exact:result?.exactNativeAction===true,nativeSteps:result?.nativeSteps??0});}
+  const scoped=exactWholeCases.at(-1);let foreign;try{const result=await call('translate',{text:scoped.source,nativeScope:{...scoped.scope,page:scoped.scope.page+1}});foreign={exact:result?.exactNativeAction===true,targetSHA:result?.targetSHA??null};}catch(e){foreign={exact:false,held:true};}
+  return {known,outcomes,exactWholes,foreign,readyMs,requests,oneWorker:true,assets:Object.fromEntries(assets),assetCount:names.length};
  }finally{worker.terminate();URL.revokeObjectURL(url);}
 };

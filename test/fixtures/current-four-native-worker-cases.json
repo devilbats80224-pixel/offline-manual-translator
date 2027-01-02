@@ -1,0 +1,62 @@
+[
+  {
+    "id": "tel-lithius-8",
+    "ordinal": 1431,
+    "source": "Return Developer Module back to normal operating condition and repeat steps 1 – 9 for remaining Developer Modules",
+    "sourceSHA": "be328782f6eca75621cc8e581e97ac4519f493ac39aeb9f3daa0e3338d225107",
+    "targetSHA": "027bdd6a2854f5b1b1b8a953492660e674e36bc0837a7b6363043f96b04dee26",
+    "scope": {
+      "kind": "verified-source-origin",
+      "profile": "litho",
+      "edition": "1e08aa896827a0c5a06e2613b4bb6e219e44bd714dcf86987429a4cc84d64122",
+      "page": 8,
+      "role": "body-group",
+      "evidenceSHA": "a7e0076e50d6c8144894d7fdb2eb5a450bf37ba7f369f72b33c2e5ab73274329"
+    }
+  },
+  {
+    "id": "asml-cornell-stepper-training-role-v8-9-2",
+    "ordinal": 3570,
+    "source": "The alignment system used on the ASML stepper is somewhat different than that on the GCA tools. One interesting difference is that the user does not need to include wafer marks in their pattern design. The ASML can print the PM Marks at locations specified by the user. The advantages are both that the user has less to consider during design, and that the mark locations can be selected independently of any pattern or wafer layout parameters. The etched depth of the PM marks is important and should be as close to 120nm deep as possible (or odd multiples of 120) as the system uses a phase-contrast detection system. Note that some transparent layer marks may cause issues; consult the Photolith staff.",
+    "sourceSHA": "5d2477443bad9de3faaab6eab7f13181e67328ff6178f72e7f680e3742feeed6",
+    "targetSHA": "196fe97c4f7b53786837fe58812e110f8ffa1d8c3fefd5587ba336ca9cce0612",
+    "scope": {
+      "kind": "verified-source-origin",
+      "profile": "litho",
+      "edition": "00f31ba740ad48291f44630b04535e649f3be106ac801ed7151176736abeb042",
+      "page": 9,
+      "role": "body-group",
+      "evidenceSHA": "694d6f35ffc69490968cc3a94673f1d2fef2442551a251f3847407bbf4677cdc"
+    }
+  },
+  {
+    "id": "foamtec-16-role-v8-6-6",
+    "ordinal": 615,
+    "source": "AS THE QUANTUM® X PROCESS CHAMBER IS A VERY PARTICLE SENSITIVE AREA, IT IS CRITICAL TO FOLLOW THE FOAMTEC INTERNATIONAL FINAL WIPE PROCEDURE IN ITS ENTIRETY TO MAXIMIZE TOOL RECOVERY BENEFITS",
+    "sourceSHA": "b8f4445658dd5960ba8d2e41938c3b3569ab833f7ab34572504c5f82fd8bfb08",
+    "targetSHA": "a6ce6bafd79ce5ad2c3e732cd4fc5d5d51143e46fe3469914bcb375060675b7f",
+    "scope": {
+      "kind": "verified-source-origin",
+      "profile": "fab",
+      "edition": "9cc7212b1dedfa326e8af25b61a2944b3e675587e27ac4bf5da8cdf9694a41ac",
+      "page": 6,
+      "role": "body-group",
+      "evidenceSHA": "8dc3554b598a93ffa5792142c45b4ae021296a056a35cb9c833d44f36653378b"
+    }
+  },
+  {
+    "id": "foamtec-20-role-v8-6-7",
+    "ordinal": 3794,
+    "source": "AS THE QUANTUM–X™ PROCESS CHAMBER IS A VERY PARTICLE SENSITIVE AREA, IT IS CRITICAL TO FOLLOW THE FOAMTEC INTERNATIONAL FINAL WIPE PROCEDURE IN ITS ENTIRETY TO MAXIMIZE TOOL RECOVERY BENEFITS",
+    "sourceSHA": "6ad1c5df23ae257c3e63f497b1cf43c4e4c290d3fe6a67e2815eb82f7eb459de",
+    "targetSHA": "d0cd390ba50f96006b5b4874d3481b810d6b57cf91cb1addb7d943604be2375f",
+    "scope": {
+      "kind": "verified-source-origin",
+      "profile": "fab",
+      "edition": "d91b449cd105527989b10349ce1ebc5486de0777a5581ad6c44d63d6eb163286",
+      "page": 6,
+      "role": "body-group",
+      "evidenceSHA": "ac60a9b9c43d2a25cdb99357603890bc006be54d70813f0c59ca20b8e8efdd63"
+    }
+  }
+]
