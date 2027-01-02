@@ -39,3 +39,10 @@ test('stale and observed mutation ABA stay rejected on exact raw and derived rec
 });
 
 test('only absent or exact numeric grayscale SMask identity decode is accepted',async()=>{const d=await PDFDocument.create(),a=v=>d.context.obj(v);assert.equal(exactAdaptiveUniformMaskDecodeIdentity(undefined),true);assert.equal(exactAdaptiveUniformMaskDecodeIdentity(a([0,1])),true);for(const v of [a([1,0]),a([0,.5]),a([0,1,0,1]),a([0]),a([0,1.00001]),PDFName.of('Identity'),[0,1]])assert.equal(exactAdaptiveUniformMaskDecodeIdentity(v),false);});
+
+test('exact renderer replay with a short visible native footprint remains current without a pixel-count minimum',()=>{
+ const a=setup();a.transparent.fill(0);a.white.fill(255);a.raw.pixels.fill(255);a.replayed.fill(255);
+ for(const i of [9,10]){a.transparent.set([0,112,192,192],i*4);for(const b of [a.white,a.raw.pixels,a.replayed])b.set([63,147,208,255],i*4);}
+ const m=createAdaptiveTransparentRendererReceipts();assert.equal(m.mint(a.bind),true);assert.ok(m.consume(a.args)?.current());
+ a.raw.pixels[0]--;assert.equal(m.consume(a.args),null);
+});

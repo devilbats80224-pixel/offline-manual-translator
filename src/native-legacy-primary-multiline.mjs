@@ -213,7 +213,7 @@ export function proveLegacyPrimaryMultiScale({original,isolatedClean,clean,isola
    const b=masks[i];b[0]=Math.min(b[0],x);b[1]=Math.min(b[1],y);b[2]=Math.max(b[2],x+1);b[3]=Math.max(b[3],y+1);
   }
   if(masks.some((q,i)=>!valid(q)||!q.every(Number.isInteger)||!inside(q,[0,0,W,H])||protectedRects.some(p=>overlap(q,p))||masks.some((r,j)=>i!==j&&overlap(q,r))))return fail('mask');
-  if(counts.some((d,i)=>d.removed<20||(ink?d.removedInk:d.removedDark)<8||d.changed<20||(used[i]?d.written<20||(ink?d.projectedInk:d.writtenDark)<8:d.written!==0||d.writtenDark!==0||!!ink&&(d.writtenInk!==0||d.projectedInk!==0))))return fail(ink?'exact-foreground':'dark-foreground');
+  if(counts.some((d,i)=>d.removed===0||(ink?d.removedInk:d.removedDark)===0||d.changed===0||(used[i]?d.written===0||(ink?d.projectedInk:d.writtenDark)===0:d.written!==0||d.writtenDark!==0||!!ink&&(d.writtenInk!==0||d.projectedInk!==0))))return fail(ink?'exact-foreground':'dark-foreground');
   if(role&&role.current()!==true)return null;
   const projectionSHAs=ink?projectionCells.map(p=>sha(JSON.stringify(p))):null;if(ink&&!projectionSHAs.every(hash))return null;
   const record={scale,width:W,height:H,masks,counts,...(ink?{foregroundInk:role.ink,opticalWitnessSHAs,projectionSHAs}:{})};

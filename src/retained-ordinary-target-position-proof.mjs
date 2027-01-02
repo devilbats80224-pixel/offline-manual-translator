@@ -112,7 +112,7 @@ export function recoverRetainedOrdinaryTargetPositions({section,page,raw,list,OP
       if(final[j+3]!==255||rgb.some((v,c)=>Math.round((v*alpha+255*(255-alpha))/255)!==final[j+c])){failed=true;break;}
       count++;if(rgb.some((v,c)=>final[j+c]!==original[j+c]))changed++;
      }
-     if(failed||count<30||changed<10)continue;
+     if(failed||count===0||changed===0)continue;
      // Every pixel inside each measured target glyph box must match the
      // complete predicted white-backed glyph mask. Nonmatching extra ink
      // is not admissible as a searchable target row.

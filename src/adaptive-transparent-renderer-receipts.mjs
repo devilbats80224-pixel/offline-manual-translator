@@ -22,7 +22,7 @@ export function createAdaptiveTransparentRendererReceipts(){
    const alphas=new Uint8Array(w*h);let changed=0,dark=0;
    for(let i=0;i<alphas.length;i++){const k=i*4,x=i%w,y=Math.floor(i/w),a=tt[k+3],ink=b.some((z,j)=>ww[k+j]!==z),delta=[0,1,2,3].some(j=>sealed[k+j]!==initial[k+j]);if(Boolean(a)!==ink||ink!==delta||ww[k+3]!==255)return false;
     if(a){if(x<l||x>=r||y<t||y>=d||b.some((z,j)=>initial[k+j]!==z)||[0,1,2,3].some(j=>sealed[k+j]!==ww[k+j]))return false;changed++;if(a>=192)dark++;alphas[i]=a;}}
-   if(changed<20||dark<8)return false;let valid=true;
+   if(changed===0||dark===0)return false;let valid=true;
    const fixed=()=>own(frame,'w')===w&&own(frame,'h')===h&&own(baseline,'w')===w&&own(baseline,'h')===h&&own(frame,'pixels')===p&&own(baseline,'pixels')===base&&equal(p,sealed)&&equal(base,initial)&&same(points(frame,q),pp)&&same(points(baseline,q),pp);
    const live=()=>{try{return valid=valid&&fixed()&&current()===true&&fixed();}catch{return valid=false;}};
    if(!live()||!equal(white,ww)||!equal(transparent,tt)||!equal(replayed,rr))return false;

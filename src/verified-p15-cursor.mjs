@@ -15,5 +15,5 @@ export function p15CursorPatchSafe(original,withoutText){
   if(a!==255||withoutText[i+3]!==255||Math.min(withoutText[i],withoutText[i+1],withoutText[i+2])<247||Math.max(r,g,b)-Math.min(r,g,b)>12)return false;
   if(Math.max(r,g,b)<175)changed++;
  }
- return changed>=8;
+ return changed>0;
 }

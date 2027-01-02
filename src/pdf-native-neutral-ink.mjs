@@ -196,7 +196,7 @@ export function recoverNeutralNativeInk({plan,width,height,probe,defaultOriginal
   for(let k=0;k<n;k++){const i=k*4;if(alphaOriginal[i]===alphaSelected[i]&&alphaOriginal[i+1]===alphaSelected[i+1]&&alphaOriginal[i+2]===alphaSelected[i+2]&&alphaOriginal[i+3]===alphaSelected[i+3])continue;
    const x=k%width,y=Math.floor(k/width);if(x<l||x>=l+w||y<t||y>=t+h)return null;changed++;
   }
-  if(changed<20)return null;
+  if(changed===0)return null;
   const normal=crop(alphaOriginal,width,probe),free=crop(alphaFree,width,probe),selected=crop(alphaSelected,width,probe);
   if(!same(free,selected)||!same(free,defaultFree))return null;
   const a=pdfInk(normal,free),b=pdfInk(normal,selected);return a===b&&neutralDark(a)?a:null;

@@ -311,3 +311,13 @@ test('independent exact vacancy supports any number of actual source owner rows,
  assert.equal(prepareAdaptiveParagraphVacancy(args).isVacant(q,scopes),true);
  b.pixels[4*(20*70+24)]=0;assert.equal(prepareAdaptiveParagraphVacancy(args).isVacant(q,scopes),false);
 });
+
+test('independent exact row source/target union does not require arbitrary visible pixel counts',()=>{
+ const W=40,H=40,frame=()=>({w:W,h:H,pixels:new Uint8ClampedArray(W*H*4).fill(255),point:(x,y)=>[x,y]}),a=frame(),c=frame(),v=frame(),q=[[2,2,12,12],[15,15,25,25]],bg=[255,255,255,255];
+ const ink=(f,r,offset=1)=>f.pixels.set([0,0,0,255],((r[1]+offset)*W+r[0]+offset)*4);q.forEach(r=>{ink(a,r);ink(v,r,2);});
+ const source=q.map((scope,i)=>{const isolated=frame();q.filter((_,j)=>i!==j).forEach(r=>ink(isolated,r));return proveAdaptiveSourceLineReceipt({original:a,clean:c,isolated,scope,protectedScopes:[],authoredBackground:bg,current:()=>true});});
+ assert.equal(source.every(Boolean),true);assert.equal(aggregateAdaptiveSourceLineReceipts({original:a,clean:c,receipts:source,sourceScopes:q,authoredBackground:bg,current:()=>true}).changed,2);
+ const target=q.map(scope=>{const isolated=frame();ink(isolated,scope,2);return proveAdaptiveTargetLineReceipt({original:a,clean:c,visible:v,isolated,scope,sourceScopes:q,protectedScopes:[],authoredBackground:bg,current:()=>true});});
+ assert.equal(target.every(Boolean),true);assert.equal(aggregateAdaptiveTargetLineReceipts({original:a,clean:c,visible:v,receipts:target,targetScopes:q,sourceScopes:q,authoredBackground:bg,current:()=>true}).changed,2);
+ assert.equal(aggregateAdaptiveTargetLineReceipts({original:a,clean:c,visible:v,receipts:[target[0],target[0]],targetScopes:q,sourceScopes:q,authoredBackground:bg,current:()=>true}),null);
+});
