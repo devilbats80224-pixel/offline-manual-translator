@@ -44,7 +44,7 @@ test('actual retained Fo14 and TEL approved source pins route ordinary single re
   if(pin.members.length===2){const r=await run({corrections:[{scope,source:units[ordinal+1].orig,translation:'自訂'}]});assert.equal(r.reservations.size,0);assert.ok(r.result.has(unit));}
  }
  assert.match(app,/splitClipTechnicalBlocked=\(u,source\)=>ordinaryRetainedSingles\?\.has\(u\)/);
- assert.match(app,/logicalGroupBlocked=u=>ordinaryRetainedSingles\?\.has\(u\)/);
+ assert.match(app,/logicalGroupBlocked=u=>exactRosterReadings\.get\(u\)\?\.current\(\)===true\|\|ordinaryRetainedSingles\?\.has\(u\)/);
  assert.match(app,/requiredRetainedReading:retainedSingle\?\?null/);
 });
 
