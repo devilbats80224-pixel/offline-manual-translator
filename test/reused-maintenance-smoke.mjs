@@ -272,8 +272,13 @@ try{
  // and reopen the original for each page. Read the current same-run
  // Chinese content when returning to an unchanged page.
  const selectCurrent=async number=>{
-  await p.locator('#pdf-compare-stage[data-ready="true"][data-page="'+number+'"]').waitFor({timeout:15000});
-  await p.waitForFunction(currentReusePageReady,{page:Number(number)},{timeout:15000});
+  try{
+   await p.locator('#pdf-compare-stage[data-ready="true"][data-page="'+number+'"]').waitFor({timeout:15000});
+   await p.waitForFunction(currentReusePageReady,{page:Number(number)},{timeout:15000});
+  }catch(error){
+   const diagnostic=await p.evaluate(expectedPage=>{const stage=document.querySelector('#pdf-compare-stage'),tab=document.querySelector('.doc-tab[aria-pressed=true]'),read=key=>{try{return JSON.parse(stage?.dataset[key]??'null');}catch{return null;}},panel=document.querySelector('#pdf-compare');return {expectedPage,selectedPage:Number(document.querySelector('#pdf-compare-page')?.value)||null,panelHidden:panel?.hidden===true,stagePage:Number(stage?.dataset.page)||null,ready:stage?.dataset.ready==='true',updating:stage?.dataset.updating==='true',imageReady:stage?.dataset.imagesReady==='true',job:tab?.dataset.job??null,documentStage:tab?.dataset.stage??null,processing:tab?.dataset.processing??null,readyPages:Number(tab?.dataset.visualReady)||0,completePages:Number(tab?.dataset.visualComplete)||0,open:read('previewOpenDiagnostic'),join:read('previewJoinDiagnostic'),close:read('previewCloseDiagnostic'),mounted:read('mountedCompletionAudit')};},Number(number)).catch(()=>null);
+   console.log('CURRENT_REUSE_PREVIEW_FIRST_FAILURE',JSON.stringify(diagnostic));throw error;
+  }
  };
  const pageReading=async number=>p.locator('#results > section').evaluateAll((xs,n)=>{const page=xs.find(x=>x.querySelector('h3')?.textContent?.match(/^PDF 第 (\d+) 頁/u)?.[1]===String(n));return page?.querySelector('[data-side=translation]')?.textContent??null;},Number(number));
  await selectCurrent(1);const firstReading=await pageReading(1);assert.ok(firstReading?.trim()&&/\p{Script=Han}/u.test(firstReading),'first current preview has readable Chinese content');

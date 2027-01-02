@@ -3506,6 +3506,12 @@ function closeComparison(){
   earlyDraftPreviewJob=null;delete $('pdf-compare-stage').dataset.earlyDraft;
   const j=compareJob;
   compareTicket++;compareJob=null;$('pdf-compare').hidden=true;setRegionMode(false);
+  const stage=$('pdf-compare-stage');
+  // The old canvases are destroyed below. Their display flags must not be
+  // reused by a later document merely because its first page number matches.
+  stage.dataset.ready='false';
+  for(const key of ['page','imagesReady','updating','nativeProofDeferred','nativeBodyOnly','preparedNativeSHA','visualDraftSnapshot','mountedVisualFrameSHA','mountedVisualOriginalSHA','renderPath','layoutPages','pageNote'])delete stage.dataset[key];
+  try{stage.dataset.previewCloseDiagnostic=JSON.stringify({job:/^\d+$/u.test(j?.id??'')?j.id:null,edition:/^[a-f0-9]{64}$/u.test(j?.doc?.fileDigest??'')?j.doc.fileDigest:null,ticket:compareTicket});}catch{}
   if(j){currentNativeCompletionNotes.delete(j);delete $('pdf-compare-stage').dataset.currentNativePageCompletion;if(j===current)delete $('count').dataset.currentNativePageCompletion;}
   clearPdfDirectPreview(j);
   void j?.doc.closeComparison?.();
@@ -4494,13 +4500,26 @@ async function renderComparisonPage({preserveVisible=false,retryGeneration=false
     return;
   }
   if(!fullSopOffline&&!__LITE__&&!syntheticPublic){
+    // Returning before the native render try/finally must settle only this
+    // selected display's transient updating flag. A shared producer keeps
+    // its own live lease, and only a genuinely mounted current pair can
+    // continue to advertise ready.
+    const settleSelectedJoin=()=>{
+     if(!uiCurrent())return;
+     const before=$('pdf-compare-before'),after=$('pdf-compare-after'),prior=committedRenderFrameGeneration(before);
+     const keep=retain&&stage.dataset.ready==='true'&&stage.dataset.page===String(p)&&!$('pdf-compare').hidden&&stage===$('pdf-compare-stage')&&stage.isConnected&&before.isConnected&&after.isConnected&&before.width>0&&before.height>0&&after.width===before.width&&after.height===before.height&&committedRenderFramePairCurrent(before,after,prior);
+     delete stage.dataset.updating;
+     if(!keep){stage.dataset.ready='false';for(const key of ['page','imagesReady','nativeProofDeferred','nativeBodyOnly','preparedNativeSHA','visualDraftSnapshot','mountedVisualFrameSHA','mountedVisualOriginalSHA'])delete stage.dataset[key];}
+    };
     if(background&&sharedOrdinaryVisualRun){
-      await waitForAutomaticOrdinaryPreviewPage(j,p,sharedOrdinaryVisualRun,uiCurrent);
-      if(!uiCurrent()||pdfPreviewSaveReserved())return;
-      if(imagesReady&&await mountOrdinaryVisualCompletionFrame(j,p,stage,uiCurrent,{explicitSelection})){scheduleOrdinaryVisualCompletion(j);return;}
-      if(sharedOrdinaryVisualRun)return;
+      const observeJoin=reason=>{try{if(!uiCurrent())return;stage.dataset.previewJoinDiagnostic=JSON.stringify({reason,job:/^\d+$/u.test(j?.id??'')?j.id:null,edition:/^[a-f0-9]{64}$/u.test(j.doc?.fileDigest??'')?j.doc.fileDigest:null,page:p,ticket:typeof ticket==='number'?ticket:null,current:uiCurrent(),imagesReady,shared:!!sharedOrdinaryVisualRun});}catch{}};
+      observeJoin('join-enter');await waitForAutomaticOrdinaryPreviewPage(j,p,sharedOrdinaryVisualRun,uiCurrent);
+      if(!uiCurrent()||pdfPreviewSaveReserved()){settleSelectedJoin();observeJoin('join-stale-or-save');return;}
+      if(imagesReady&&await mountOrdinaryVisualCompletionFrame(j,p,stage,uiCurrent,{explicitSelection})){observeJoin('join-mounted');scheduleOrdinaryVisualCompletion(j);return;}
+      if(sharedOrdinaryVisualRun){settleSelectedJoin();observeJoin('join-held-current-run');return;}
+      observeJoin('join-run-ended');
     }
-    await stopOrdinaryVisualCompletion(j);if(!uiCurrent()||pdfPreviewSaveReserved())return;
+    await stopOrdinaryVisualCompletion(j);if(!uiCurrent()||pdfPreviewSaveReserved()){settleSelectedJoin();return;}
     if(imagesReady&&await mountOrdinaryVisualCompletionFrame(j,p,stage,uiCurrent,{explicitSelection})){scheduleOrdinaryVisualCompletion(j);return;}
   }
   delete stage.dataset.visualDraftSnapshot;
@@ -4704,6 +4723,8 @@ async function renderComparisonPage({preserveVisible=false,retryGeneration=false
   finally{finishPreviewTiming?.();if(previewTiming&&typeof reportImagePipelineTiming==='function')reportImagePipelineTiming(j,previewTiming);if(activeNativeUiRenderTicket===ticket)activeNativeUiRenderTicket=null;if(pendingInitialNativePreview?.ticket===ticket)pendingInitialNativePreview=null;if(ticket===compareTicket){delete stage.dataset.updating;if(compareJob===j&&current===j&&(normalReviewReady||stage.dataset.ready==='true'&&stage.dataset.page===String(p)&&(stage.dataset.nativeBodyOnly==='true'||stage.dataset.nativeProofDeferred==='true')&&stage.dataset.imagesReady==='false'&&!previewPageWaitingForImages(j,p)))refreshPdfPreviewProgress(j);if(stage.dataset.ready==='true'&&stage.dataset.page===String(p)&&stage.dataset.imagesReady==='true'){j.ordinaryFirstVisualMs??=Math.round(performance.now()-(j.ordinaryVisualStartedAt??performance.now()));scheduleOrdinaryVisualCompletion(j);}scheduleOrdinaryVisualCompletion();scheduleNativePlacementVerification(j);}uiPhase('ui-finished');finishSelectedPreview();}
 }
 function openPdfPreview(j,{automatic=false,background=automatic}={}){
+ const observeAdmission=(reason,page=null)=>{try{if(!j||j!==current)return;const doc=j.doc,stage=$('pdf-compare-stage');stage.dataset.previewOpenDiagnostic=JSON.stringify({reason,job:/^\d+$/u.test(j.id??'')?j.id:null,edition:/^[a-f0-9]{64}$/u.test(doc?.fileDigest??'')?doc.fileDigest:null,page:Number.isSafeInteger(page)?page:null,ticket:compareTicket,comparisonCurrent:compareJob===j,panelHidden:$('pdf-compare').hidden===true,wasOpened:j.previewWasOpened===true,automatic,background});}catch{}};
+ observeAdmission('open-enter');
  if(j?.earlyDraft?.pending&&j.opening)return j.earlyDraft.pending.then(()=>{if(current===j&&j.doc&&!j.error)return openPdfPreview(j,{automatic,background});});
  if(j?.earlyDraft&&!j.doc){
   if(j!==current||loading)return;
@@ -4718,12 +4739,12 @@ function openPdfPreview(j,{automatic=false,background=automatic}={}){
   // The synthetic child cannot open/claim a preview before the parent has
   // authenticated its bitmap and activated the output gate. An early open
   // would leave a non-rendered panel that later clicks treat as already open.
-  if(j!==current||loading||!previewReadyCount(j)||syntheticPublic&&(!finished(j)||!syntheticFixtureCurrent(j)))return;
+  if(j!==current||loading||!previewReadyCount(j)||syntheticPublic&&(!finished(j)||!syntheticFixtureCurrent(j))){observeAdmission('open-not-ready');return;}
   const existing=compareJob===j&&!$('pdf-compare').hidden;
-  if(automatic&&existing&&background)return;
-  if(automatic&&background&&!existing){const page=initialPdfPreviewPage(j,previewReadyCount(j)),explicitSop=fullSopOffline&&j.fullSopPage===page;if(deferAutomaticProtectedNativePreview(j,page,{automatic,background,explicitSop,imagesPending:previewPageWaitingForImages(j,page)}))return;}
-  if(automatic&&background&&isAutomaticRetainedArchivePreview(j)&&ordinaryVisualCompletionEligible(j)&&!ordinaryVisualCompletionStates.get(j)?.frames.get(retainedPreviewFirst(j))?.current()){scheduleOrdinaryVisualCompletion(j);return;}
-  compareJob=j;j.previewWasOpened=true;$('pdf-compare').hidden=false;
+  if(automatic&&existing&&background){observeAdmission('already-open',Number($('pdf-compare-page').value));return;}
+  if(automatic&&background&&!existing){const page=initialPdfPreviewPage(j,previewReadyCount(j)),explicitSop=fullSopOffline&&j.fullSopPage===page;if(deferAutomaticProtectedNativePreview(j,page,{automatic,background,explicitSop,imagesPending:previewPageWaitingForImages(j,page)})){observeAdmission('strict-image-pending',page);return;}}
+  if(automatic&&background&&isAutomaticRetainedArchivePreview(j)&&ordinaryVisualCompletionEligible(j)&&!ordinaryVisualCompletionStates.get(j)?.frames.get(retainedPreviewFirst(j))?.current()){observeAdmission('retained-frame-queued',retainedPreviewFirst(j));scheduleOrdinaryVisualCompletion(j);return;}
+  compareJob=j;j.previewWasOpened=true;$('pdf-compare').hidden=false;observeAdmission('panel-open');
   $('pdf-compare-range').value=automatic?'0':'50';applySplit();
   if(existing){
    if(!background){
