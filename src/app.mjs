@@ -45,6 +45,7 @@ import {prepareNativeTypedOccurrence,readNativeTypedOccurrence,lookupNativeTyped
 import {prepareVerifiedContextualLearning,readVerifiedContextualLearning,lookupVerifiedContextualMemory,prepareVerifiedContextualGroupLearning,lookupVerifiedContextualGroupMemory,reprovePendingVerifiedContextualProposal,reprovePendingVerifiedContextualGroupProposal} from './verified-contextual-memory.mjs';
 import {installVerifiedContextualBackfill,readBundledVerifiedContextualBackfillPage,hasOnlyBundledVerifiedContextualMemory} from './verified-contextual-backfill.mjs';
 import {captureFreshGenericAssociationReceipts,freshGenericAssociationReceiptsCurrent} from './fresh-generic-association-receipt.mjs';
+import {createFreshQaAutomaticProvenance} from './fresh-qa-automatic-provenance.mjs';
 import {retainedNativePreviewDiagnostic} from './native-retained-preview.mjs';
 import {bindNativeParagraphPhysicalReading,nativeParagraphPhysicalReadingCurrent,readReviewedNativeParagraphAdaptiveOwner} from './native-paragraph-physical-runtime.mjs';
 import {stickyHeldConfirmationCurrent,takeHeldConfirmationRecord,takeOwnerContinuationRecord} from './ocr-coverage.mjs';
@@ -907,6 +908,7 @@ const ordinaryVisualCompletionStates=new WeakMap();
 // retain the original global private-memory protection.
 const freshQaIssuedDraftRecords=new WeakSet();
 const authorizedFreshQaCapture=j=>typeof freshAuditPublicJob==='function'&&freshAuditPublicJob(j)===true;
+const freshQaAutomaticProvenance=createFreshQaAutomaticProvenance({bundled:hasOnlyBundledVerifiedContextualMemory,serialize:serializeAutomaticMemory});
 function canonicalPublisherEligibilityReason(j,page){
  if(fullSopOffline||syntheticPublic||__LITE__||cancelled)return 'eligible-mode';
  if(!jobs.includes(j))return 'eligible-job';
@@ -914,7 +916,7 @@ function canonicalPublisherEligibilityReason(j,page){
  if(onlineDraftMemory.length&&!freshQaUnrelatedDrafts(onlineDraftMemory,{edition:j.doc?.fileDigest,page,issued:freshQaIssuedDraftRecords,authorized:authorizedFreshQaCapture(j)}))return 'eligible-online-draft-memory';
  if($('profile').value!=='auto'||$('terms').value!==defaultTerms('auto'))return 'eligible-profile';
  if(corrections.length)return 'eligible-corrections';
- if(memoryOption.checkbox.checked&&!hasOnlyBundledVerifiedContextualMemory(automaticMemory))return 'eligible-automatic-memory';
+ if(memoryOption.checkbox.checked&&!hasOnlyBundledVerifiedContextualMemory(automaticMemory)&&!freshQaAutomaticProvenance.current(automaticMemory,authorizedFreshQaCapture(j)))return 'eligible-automatic-memory';
  if(j.repairs?.length||j.sessionContextualEntries?.length)return 'eligible-job-overrides';
  if(j.glossary!==activeGlossary(j))return 'eligible-glossary';
  if(!retainedPreviewIncludes(j,page))return 'eligible-selection';
@@ -6004,7 +6006,8 @@ async function flushCurrentContextualQueue(job,allowDelayedRetry){
   const base=automaticMemory,bytes=automaticMemoryStoredBytes,basis=automaticMemoryBasis;
   if(!basis)return;const allowed=()=>lease()&&automaticMemory===base&&automaticMemoryStoredBytes===bytes&&automaticMemoryBasis===basis;
   if(!allowed())return;let report;
-  const next=learnVerifiedContextualTranslations(base,tokens,{allowed,onReport:r=>{report=r;}});
+  const qaWrite=typeof authorizedFreshQaCapture==='function'&&authorizedFreshQaCapture(job)?freshQaAutomaticProvenance.stage(base,true):null;
+  const next=learnVerifiedContextualTranslations(base,tokens,{allowed,onReport:r=>{report=r;},onVerifiedRow:qaWrite?.observe});
   if(!allowed())return;capacity=!!report?.capacityHeld;
   const exact=serializeAutomaticMemory(next);
   const publish=async (changed,observedBytes,ownWriteConfirmed=false)=>{
@@ -6012,7 +6015,7 @@ async function flushCurrentContextualQueue(job,allowDelayedRetry){
    const resolved=tokens.filter(t=>verifiedContextualAssociationResolved(next,t));
    const fresh=changed&&ownWriteConfirmed?captureFreshGenericAssociationReceipts({base,next,tokens:resolved,read:readVerifiedContextualLearning,active:allowed,serialize:serializeAutomaticMemory,beforeBytes:bytes,observedBytes,ownWriteConfirmed}):[];
    if(!allowed())return;
-   const stored=changed?exact:bytes;automaticMemory=next;automaticMemoryStoredBytes=stored;
+   const stored=changed?exact:bytes;if(changed&&ownWriteConfirmed)qaWrite?.commit({next,observedBytes,ownWriteConfirmed,allowed});automaticMemory=next;automaticMemoryStoredBytes=stored;
    const confirmed=await settleExactPendingAssociationBatch(resolved,t=>clearResolvedPendingVerifiedAssociation(pendingAssociationStorage(),next,t));
    if(!lease()||automaticMemory!==next||automaticMemoryStoredBytes!==stored)return;
    for(let i=queue.length-1;i>=0;i--)if(resolved.includes(queue[i]))queue.splice(i,1);
@@ -6143,16 +6146,17 @@ async function learnFinishedJob(job){
  const allowed=()=>baseAllowed()&&typedTokens.every(t=>readNativeTypedOccurrence(t)!==null)&&(!typedProofRows.length||(()=>{const checks=translationAssociationProposalsCurrent(doc,output,typedProofRows);return checks.length===typedProofRows.length&&checks.every(Boolean);})());
  if(!allowed()||!proposals.length&&!typedTokens.length){job.associationBatchState='no-current-proposals';return;}
  let batchReport=null,typedReport=null;
- const ordinary=proposals.length?await learnFinishedTranslations(savedState,proposals,{completed:true,allowed,completeBatch:true,sourceGuard:currentSource,onReport:r=>{batchReport=r;},verify:(source,translation,row)=>
+ const qaWrite=typeof authorizedFreshQaCapture==='function'&&authorizedFreshQaCapture(job)?freshQaAutomaticProvenance.stage(savedState,true):null;
+ const ordinary=proposals.length?await learnFinishedTranslations(savedState,proposals,{completed:true,allowed,completeBatch:true,sourceGuard:currentSource,onReport:r=>{batchReport=r;},onVerifiedRow:qaWrite?.observe,verify:(source,translation,row)=>
     verifyAutomaticRelation(source,translation,terms,maintenanceRenderingContext(doc,row.page,chamberScope,undefined,cassetteFeedContext,scope))}):savedState;
- const memory=typedTokens.length?learnNativeTypedOccurrenceTranslations(ordinary,typedTokens,{allowed,onReport:r=>{typedReport=r;}}):ordinary;
+ const memory=typedTokens.length?learnNativeTypedOccurrenceTranslations(ordinary,typedTokens,{allowed,onReport:r=>{typedReport=r;},onVerifiedRow:qaWrite?.observe}):ordinary;
  if(typedReport)batchReport=Object.fromEntries(Object.keys(typedReport).map(k=>[k,(batchReport?.[k]??0)+typedReport[k]]));
  if(!allowed())return;
  if(memory===savedState){if(batchReport){job.automaticBatchSummary={...batchReport,durableReadback:false,changed:false};job.associationBatchState='unchanged';}return;}
  try{
   // Existing CAS save performs independent readback. No changes to manual
   // corrections, source-bound bundled entries, storage cap or permission.
-  const exact=serializeAutomaticMemory(memory),readback=await vettedMemory.save({automatic:exact},{allowed,expected:{automatic:savedBytes,corrections:savedBasis.corrections,glossary:savedBasis.glossary}});if(readback?.data?.automatic!==exact)return;queueFolderBackup();if(allowed()&&automaticMemory===savedState){automaticMemory=memory;automaticMemoryStoredBytes=exact;refreshMemory();if(batchReport){job.automaticBatchSummary={...batchReport,durableReadback:true,changed:true};job.associationBatchState='readback-confirmed';}}}
+  const exact=serializeAutomaticMemory(memory),readback=await vettedMemory.save({automatic:exact},{allowed,expected:{automatic:savedBytes,corrections:savedBasis.corrections,glossary:savedBasis.glossary}});if(readback?.data?.automatic!==exact)return;queueFolderBackup();if(allowed()&&automaticMemory===savedState){qaWrite?.commit({next:memory,observedBytes:readback.data.automatic,ownWriteConfirmed:true,allowed});automaticMemory=memory;automaticMemoryStoredBytes=exact;refreshMemory();if(batchReport){job.automaticBatchSummary={...batchReport,durableReadback:true,changed:true};job.associationBatchState='readback-confirmed';}}}
  catch{/* Manual corrections and the current translation are untouched. */}
  }finally{if(job.contextualBatchSummary?.durableReadback===true)await finalizeIncrementalGenericCompletion(job);}
 }

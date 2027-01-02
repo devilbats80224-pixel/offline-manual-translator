@@ -236,7 +236,7 @@ export function readAutomaticMemory(json,{auditHistoricalShape=false}={}){
  }catch{return [];}
 }
 export const serializeAutomaticMemory=rows=>JSON.stringify({version:1,rows});
-export async function learnFinishedTranslations(base,proposals,{completed,verify,allowed=()=>true,completeBatch=false,onReport,sourceGuard}){
+export async function learnFinishedTranslations(base,proposals,{completed,verify,allowed=()=>true,completeBatch=false,onReport,sourceGuard,onVerifiedRow}){
  if(!completed||!allowed()||typeof verify!=='function'||!proposals?.length)return base;
  if(!Array.isArray(proposals))return base;
  let memory=base;
@@ -259,7 +259,7 @@ export async function learnFinishedTranslations(base,proposals,{completed,verify
   if(!verified){report.reproofRejected++;continue;}
   if(old&&equivalentVerifiedRinseOutcome(row.source,old.translation,row.translation)){report.alreadyBound++;continue;}
   if(old){const blocked={key,blocked:true,...(old.nativeActions?{nativeActions:old.nativeActions}:{})};if(memory===base)memory=base.slice();memory[position]=blocked;report.conflictBlocked++;continue;}
-  if(memory===base)memory=base.slice();index.set(key,memory.length);memory.push(addition);report.newPairs++;
+  if(memory===base)memory=base.slice();index.set(key,memory.length);memory.push(addition);report.newPairs++;onVerifiedRow?.(addition);
  }
  if(completeBatch&&allowed()&&typeof onReport==='function'){const oldKeys=new Set(base.map(r=>r.key));report.newPairs=memory.filter(r=>!r.blocked&&!oldKeys.has(r.key)).length;onReport(Object.freeze(report));}
  return memory;
@@ -276,7 +276,7 @@ export function verifiedContextualAssociationResolved(memory,token){
  if(r.existingGenericOnly)return !old||old.blocked===true||old.translation!==r.text||!!old.nativeActions?.some(a=>localNativeActionKey(a)===localNativeActionKey(r.nativeAction));
  return !!old&&(old.blocked===true||old.translation===r.text||!!r.genericSource&&equivalentVerifiedRinseOutcome(r.genericSource,old.translation,r.text));
 }
-function learnExactOccurrenceTranslations(base,tokens,read,{allowed=()=>true,onReport}={},contextual=false){
+function learnExactOccurrenceTranslations(base,tokens,read,{allowed=()=>true,onReport,onVerifiedRow}={},contextual=false){
  const report={input:tokens?.length??0,eligible:0,alreadyBound:0,duplicateOrHeld:0,reproofRejected:0,capacityHeld:0,newPairs:0,conflictBlocked:0};
  if(!Array.isArray(tokens)||!allowed())return base;
  let memory=base;
@@ -303,14 +303,14 @@ function learnExactOccurrenceTranslations(base,tokens,read,{allowed=()=>true,onR
   const changedMetadata=JSON.stringify(nativeActions)!==JSON.stringify(old?.nativeActions??[]);
   if(old?.blocked){if(changedMetadata){if(memory===base)memory=base.slice();memory[position]=updatedOld;}report.duplicateOrHeld++;continue;}
   if(old?.translation===r.text||old&&r.genericSource&&equivalentVerifiedRinseOutcome(r.genericSource,old.translation,r.text)){
-   if(changedMetadata&&old.translation===r.text){if(memory===base)memory=base.slice();memory[position]=updatedOld;}
+   if(changedMetadata&&old.translation===r.text){if(memory===base)memory=base.slice();memory[position]=updatedOld;onVerifiedRow?.(updatedOld);}
    report.alreadyBound++;continue;
   }
   if(old){
    const blocked={key:r.key,blocked:true,...metadata};if(memory===base)memory=base.slice();memory[position]=blocked;report.conflictBlocked++;continue;
   }
   const addition={key:r.key,translation:r.text,...metadata};
-  if(memory===base)memory=base.slice();index.set(r.key,memory.length);memory.push(addition);report.newPairs++;
+  if(memory===base)memory=base.slice();index.set(r.key,memory.length);memory.push(addition);report.newPairs++;onVerifiedRow?.(addition);
  }
  if(!live())return base;
  onReport?.(Object.freeze(report));return live()?memory:base;
