@@ -27,10 +27,12 @@ test('atomic exact catalogue source/target readback accepts physically fitting a
  const packet={pageNumber:g.page,view:[0,0,612,792],displayRotation:0,atomicPrimary:{group:'public-primary-'+g.edition+':'+g.page+':0',revision:1},rows:sources};
  const wire=atomicPrimaryWireRequest(g.edition,packet);assert.ok(wire);
  const small=structuredClone(packet);for(const row of small.rows)row.boxes[0].h=6;assert.ok(atomicPrimaryWireRequest(g.edition,small));
+ const multiple=structuredClone(packet);multiple.rows[0].boxes=Array.from({length:4},(_,i)=>({x:10,y:50+i*10,w:400,h:5}));assert.ok(atomicPrimaryWireRequest(g.edition,multiple));
+ const overlapMultiple=structuredClone(multiple);overlapMultiple.rows[0].boxes[1]=overlapMultiple.rows[0].boxes[0];assert.equal(atomicPrimaryWireRequest(g.edition,overlapMultiple),null);
  const proofs=[1,1.5].map(scale=>({scale,removed:[20,20],written:[20,20],finalDelta:[20,20]}));
  for(const size of [5,20]){
   const members=sources.map(r=>({rowIndex:r.rowIndex,sourceSHA:hash(r.original),targetSHA:hash(r.localized),scopes:1,boldSpans:1}));
-  const lines=sources.map(r=>({rowIndex:r.rowIndex,targetSHA:hash(r.localized),chars:r.localized.length,width:r.localized.length*size*.25,placement:{x:r.boxes[0].x+.75,y:r.boxes[0].y,size},advances:Array(r.localized.length).fill(250)}));
+  const lines=sources.map(r=>({rowIndex:r.rowIndex,targetSHA:hash(r.localized),chars:r.localized.length,width:r.localized.length*size*.25,placement:{x:r.boxes[0].x+2,y:r.boxes[0].y+1,size},advances:Array(r.localized.length).fill(250)}));
   const receipt={...packet.atomicPrimary,members,lines,sourceOnly:true,hostAdmitted:false,paintAuthority:false};assert.ok(atomicPrimaryWireProof(packet,g.edition,wire.scopes,proofs,receipt));
   const bad=structuredClone(receipt);bad.lines[0].placement.size=0;assert.equal(atomicPrimaryWireProof(packet,g.edition,wire.scopes,proofs,bad),null);
  }

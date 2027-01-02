@@ -82,8 +82,8 @@ export async function rasterizeAdaptiveStyledRows({rows,createCanvas,current,enc
      g.font=fontFor(part,size);g.fillStyle=part.ink;
      const m=g.measureText(part.text),metrics=new Map(Array.from(new Set(part.text)).map(ch=>[ch,g.measureText(ch).width/(size*4)])),advance=Array.from(part.text).reduce((n,ch)=>n+Math.round(metrics.get(ch)*1000),0)*size/1000;
      const width=Math.max(m.width/4,advance),start=at+part.advance*4;
-     if([m.width,m.actualBoundingBoxLeft,m.actualBoundingBoxRight,m.actualBoundingBoxAscent,m.actualBoundingBoxDescent].some(v=>!Number.isFinite(v))||[...metrics.values()].some(v=>!Number.isFinite(v)||v<.11||v>1.8)||Math.abs(width-part.width)>1e-7||
-      start-m.actualBoundingBoxLeft<2||start+Math.max(m.width,m.actualBoundingBoxRight,advance*4)>w-2||baseline-m.actualBoundingBoxAscent<2||baseline+m.actualBoundingBoxDescent>h-2||x+part.advance+advance>r||y-size*.2<b||y+size*.9>t||
+     if([m.width,m.actualBoundingBoxLeft,m.actualBoundingBoxRight,m.actualBoundingBoxAscent,m.actualBoundingBoxDescent].some(v=>!Number.isFinite(v))||[...metrics.values()].some(v=>!Number.isFinite(v)||v<0)||Math.abs(width-part.width)>1e-7||
+      start-m.actualBoundingBoxLeft<0||start+Math.max(m.width,m.actualBoundingBoxRight,advance*4)>w||baseline-m.actualBoundingBoxAscent<0||baseline+m.actualBoundingBoxDescent>h||x+part.advance+advance>r||y-size*.2<b||y+size*.9>t||
       !roleVisible(part.text,part,size,Math.max(m.width,m.actualBoundingBoxRight),h,baseline))return null;
      if(policy&&/[^\s]/u.test(part.text)){
       let sample;try{
@@ -97,7 +97,7 @@ export async function rasterizeAdaptiveStyledRows({rows,createCanvas,current,enc
      g.font=fontFor(part,size);g.fillStyle=part.ink;g.fillText(part.text,start,baseline);
      if(part.underlineOffset!==undefined){
       const l=start,t=baseline+size*4*part.underlineOffset,w0=width*4,h0=size*4*part.underlineThickness;
-      if(![l,t,w0,h0].every(Number.isFinite)||part.underlineOffset<.06||part.underlineThickness<=0||part.underlineThickness>.14||part.underlineOffset+part.underlineThickness>.31||l<2||l+w0>w-2||t<2||t+h0>h-2||w0<=0||h0<=0)return null;
+      if(![l,t,w0,h0].every(Number.isFinite)||part.underlineThickness<=0||l<0||l+w0>w||t<0||t+h0>h||w0<=0||h0<=0)return null;
       g.fillRect(l,t,w0,h0);underlines.push([l,t,w0,h0]);
      }
      for(const [ch,m] of metrics){if(combined.has(ch)&&combined.get(ch)!==m)conflicting=true;combined.set(ch,m);}
@@ -129,7 +129,7 @@ export async function rasterizeAdaptiveStyledRows({rows,createCanvas,current,enc
     else selectableRows.push(lineRow);
    }finally{if(canvas)canvas.width=canvas.height=1;}
   }
-  if(!current())return null;const result={rows:out,opticalTiles,actualTiles,pngs,selectableRows:selectablePossible&&selectableRows.length&&selectableRows.length<=192?selectableRows:null};adaptiveRasterCanvasCustody.set(result,used);return result;
+  if(!current())return null;const result={rows:out,opticalTiles,actualTiles,pngs,selectableRows:selectablePossible&&selectableRows.length?selectableRows:null};adaptiveRasterCanvasCustody.set(result,used);return result;
  }catch{return null;}
 }
 // Independently draw the same exact previously measured row layout.

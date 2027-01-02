@@ -7,22 +7,22 @@ import {extractNativePdfPageText} from './native-page-text.mjs';
 import {nativeItemOwnershipForPage} from './native-item-ownership.mjs';
 import {preparePublicReconstructedBodyReading,readPublicReconstructedBodyReading,sealPublicReconstructedBodyDocument,readPublicReconstructedPrimaryGroups} from './public-reconstructed-body-reading.mjs';
 import {prepareAtomicPrimarySourceOmission,prepareAtomicPrimaryVisibilityVariants} from './pdf-native-scoped-omission.mjs';
-import {boundedSourceSHA256 as textSHA} from './bounded-source-sha.mjs';
+import {exactSourceSHA256 as textSHA} from './bounded-source-sha.mjs';
 import {translationIssues} from './translation-quality.mjs';
 import {printedNumericInvariant} from './printed-literal-policy.mjs';
 import {admitsDomainSentence} from './domain-candidate-admission.mjs';
 const sha=async bytes=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),x=>x.toString(16).padStart(2,'0')).join('');
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b),hash=x=>typeof x==='string'&&/^[a-f0-9]{64}$/u.test(x);
-const finite=x=>typeof x==='number'&&Number.isFinite(x)&&Math.abs(x)<16384;
+const finite=x=>typeof x==='number'&&Number.isFinite(x);
 const plain=(x,keys)=>x&&Object.getPrototypeOf(x)===Object.prototype&&Reflect.ownKeys(x).length===keys.length&&keys.every(k=>Object.hasOwn(x,k)&&Object.hasOwn(Object.getOwnPropertyDescriptor(x,k),'value'));
 const dense=(x,min,max)=>Array.isArray(x)&&Object.getPrototypeOf(x)===Array.prototype&&x.length>=min&&x.length<=max&&Reflect.ownKeys(x).length===x.length+1&&Array.from({length:x.length},(_,i)=>Object.getOwnPropertyDescriptor(x,String(i))).every(d=>d&&Object.hasOwn(d,'value'));
 function requestSnapshot(r){
- if(!plain(r,['pageNumber','view','rows'])||!Number.isSafeInteger(r.pageNumber)||r.pageNumber<1||!dense(r.view,4,4)||!r.view.every(finite)||!dense(r.rows,2,4))return null;
+ if(!plain(r,['pageNumber','view','rows'])||!Number.isSafeInteger(r.pageNumber)||r.pageNumber<1||!dense(r.view,4,4)||!r.view.every(finite)||!dense(r.rows,2,Number.MAX_SAFE_INTEGER))return null;
  const rows=[];
  for(const x of r.rows){
-  if(!plain(x,['rowIndex','original','localized','boxes'])||!Number.isSafeInteger(x.rowIndex)||x.rowIndex<0||x.rowIndex>249||rows.length&&x.rowIndex!==rows.at(-1).rowIndex+1||
-    typeof x.original!=='string'||x.original.length>240||typeof x.localized!=='string'||x.localized.length>96||!dense(x.boxes,1,3))return null;
-  const boxes=[];for(const b of x.boxes){if(!plain(b,['x','y','w','h'])||![b.x,b.y,b.w,b.h,b.x+b.w,b.y+b.h].every(finite)||b.w<=0||b.h<8||b.h>18)return null;boxes.push({x:b.x,y:b.y,w:b.w,h:b.h});}
+  if(!plain(x,['rowIndex','original','localized','boxes'])||!Number.isSafeInteger(x.rowIndex)||x.rowIndex<0||rows.length&&x.rowIndex!==rows.at(-1).rowIndex+1||
+    typeof x.original!=='string'||!x.original.length||typeof x.localized!=='string'||!x.localized.length||!dense(x.boxes,1,Number.MAX_SAFE_INTEGER))return null;
+  const boxes=[];for(const b of x.boxes){if(!plain(b,['x','y','w','h'])||![b.x,b.y,b.w,b.h,b.x+b.w,b.y+b.h].every(finite)||b.w<=0||b.h<=0)return null;boxes.push({x:b.x,y:b.y,w:b.w,h:b.h});}
   rows.push({rowIndex:x.rowIndex,original:x.original,localized:x.localized,boxes});
  }
  return {pageNumber:r.pageNumber,view:r.view.slice(),rows};
