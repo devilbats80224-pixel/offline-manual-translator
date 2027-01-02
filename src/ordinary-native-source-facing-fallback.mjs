@@ -3,6 +3,28 @@
 // never invents source/target authority or moves another original object.
 import {buildNearPhotoLabelPlan,paintNearPhotoLabelPlan,nearPhotoLabelFont} from './local-photo-label-placement.mjs';
 const inBox=(q,w,h)=>Array.isArray(q)&&q.length===4&&q.every(Number.isSafeInteger)&&q[0]>=0&&q[1]>=0&&q[2]<=w&&q[3]<=h&&q[0]<q[2]&&q[1]<q[3],contains=(q,x,y)=>q[0]<=x&&x<q[2]&&q[1]<=y&&y<q[3],overlap=(a,b)=>a[0]<b[2]&&b[0]<a[2]&&a[1]<b[3]&&b[1]<a[3],same=(a,b)=>a.length===b.length&&a.every((v,i)=>v===b[i]),white=(a,k)=>a[k]===255&&a[k+1]===255&&a[k+2]===255&&a[k+3]===255;
+// A nonzero mask is not enough for a readable ideograph. Inspect the
+// actual already-drawn target glyph envelopes: a glyph with two-dimensional
+// structure at its own source-derived natural style may not collapse to a
+// one-coordinate line/dot. Distinct characters cannot all become the same
+// raster shape. No font-size, scale, area or coverage ratio is imposed.
+export function actualNativeFacingGlyphsReadable({plan,mask,width:w,height:h,metrics,nominal}={}){
+ try{
+  if(!metrics||!Number.isFinite(nominal)||nominal<=0||!mask||mask.length!==w*h*4)return false;
+  const f=nearPhotoLabelFont(plan.fontSize,plan.nativeSourceStyle),natural=nearPhotoLabelFont(nominal,plan.nativeSourceStyle),positions=plan.slots?.flatMap(slot=>slot.textLines.map((text,i)=>({text,x:slot.box[0]+plan.padding,baseline:slot.box[1]+plan.fontSize+i*plan.lineHeight})))??plan.lines.map((text,i)=>({text,x:plan.padding,baseline:plan.padding+plan.fontSize+i*plan.lineHeight})),shapes=new Map(),reference=new Map(),actual=new Map();
+  const measure=(ch,cache,font)=>{if(cache.has(ch))return cache.get(ch);metrics.font=font;const m=metrics.measureText(ch);cache.set(ch,m);return m;};
+  for(const {text,x,baseline} of positions){let prefix='';for(const ch of text){if(/\p{Script=Han}/u.test(ch)){
+    const a=measure(ch,actual,f),n=measure(ch,reference,natural);metrics.font=f;const origin=x+metrics.measureText(prefix).width;
+    const lx=Math.max(0,Math.floor(origin-a.actualBoundingBoxLeft)),rx=Math.min(w,Math.ceil(origin+a.actualBoundingBoxRight)),ty=Math.max(0,Math.floor(baseline-a.actualBoundingBoxAscent)),by=Math.min(h,Math.ceil(baseline+a.actualBoundingBoxDescent));
+    if(![lx,rx,ty,by].every(Number.isFinite)||lx>=rx||ty>=by)return false;
+    const cols=new Set(),rows=new Set();let l=rx,t=by,r=lx,b=ty;
+    for(let yy=ty;yy<by;yy++)for(let xx=lx;xx<rx;xx++)if(mask[(yy*w+xx)*4+3]){cols.add(xx);rows.add(yy);l=Math.min(l,xx);r=Math.max(r,xx+1);t=Math.min(t,yy);b=Math.max(b,yy+1);}
+    if(!cols.size||!rows.size||n.actualBoundingBoxLeft+n.actualBoundingBoxRight>1&&cols.size===1||n.actualBoundingBoxAscent+n.actualBoundingBoxDescent>1&&rows.size===1)return false;
+    let shape=(r-l)+'x'+(b-t)+':';for(let yy=t;yy<b;yy++)for(let xx=l;xx<r;xx++)shape+=mask[(yy*w+xx)*4+3]?'1':'0';if(!shapes.has(ch))shapes.set(ch,shape);
+   }prefix+=ch;}}
+  return shapes.size>0&&(shapes.size===1||new Set(shapes.values()).size>1);
+ }catch{return false;}
+}
 export function prepareOrdinaryNativeSourceFacingFallback({original,host,clean,width:w,height:h,protectedRects=[],candidates=[],createCanvas,current}={}){
  let measure;try{
   if(typeof current!=='function'||!current()||typeof createCanvas!=='function'||!Number.isSafeInteger(w*h*4)||![original,host,clean].every(a=>a instanceof Uint8ClampedArray&&a.length===w*h*4)||!Array.isArray(protectedRects)||protectedRects.some(q=>!inBox(q,w,h))||!Array.isArray(candidates))return null;
@@ -16,7 +38,7 @@ export function prepareOrdinaryNativeSourceFacingFallback({original,host,clean,w
   for(const n of plan){const c=byId.get(n.id);if(!current()||!c?.current()||!n.sourceFacing||!n.sourceAttached||!inBox(n.box,w,h)||protectedRects.some(q=>overlap(q,n.box)))continue;
    const [l,t,r,b]=n.box,dw=r-l,dh=b-t,local=createCanvas(dw,dh);let changed=[];try{
     const ctx=local.getContext('2d',{willReadFrequently:true});if(!paintNearPhotoLabelPlan(ctx,[{...n,box:[0,0,dw,dh]}],()=>current()&&c.current()))continue;
-    const mask=ctx.getImageData(0,0,dw,dh).data,box=[w,h,0,0];let bad=false;
+    const mask=ctx.getImageData(0,0,dw,dh).data,box=[w,h,0,0];if(!actualNativeFacingGlyphsReadable({plan:n,mask,width:dw,height:dh,metrics,nominal:c.nominal}))continue;let bad=false;
     for(let k=0;k<mask.length;k+=4){if(!mask[k+3])continue;const x=l+k/4%dw,y=t+Math.floor(k/4/dw),j=(y*w+x)*4;if(!white(original,j)||!white(pixels,j)){bad=true;break;}changed.push([j,k]);box[0]=Math.min(box[0],x);box[1]=Math.min(box[1],y);box[2]=Math.max(box[2],x+1);box[3]=Math.max(box[3],y+1);}
     if(bad||!changed.length||!inBox(box,w,h)||!current()||!c.current())continue;
     if(c.retained){let visible=false;for(let y=c.anchor[1];y<c.anchor[3]&&!bad;y++)for(let x=c.anchor[0];x<c.anchor[2];x++){const k=(y*w+x)*4;if(!same(original.subarray(k,k+4),pixels.subarray(k,k+4))){bad=true;break;}if(!white(original,k))visible=true;}if(!visible)bad=true;}

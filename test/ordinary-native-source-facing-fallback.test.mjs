@@ -15,3 +15,9 @@ test('one source-facing native fallback plans clear and explicitly retained sour
  const obstructed=host.slice();for(let y=0;y<H;y++)for(let x=0;x<W;x++)if(!(x>=20&&x<110&&y>=95&&y<115))mark(obstructed,x,y);assert.equal(m.prepareOrdinaryNativeSourceFacingFallback({...args,host:obstructed,candidates:[args.candidates[1]]}),null);
  live=false;assert.equal(m.prepareOrdinaryNativeSourceFacingFallback(args),null);
 });
+
+test('a physically collapsed Han mask cannot become a readable source-facing target solely because nonzero ink fits',async()=>{
+ const {actualNativeFacingGlyphsReadable}=await import('../src/ordinary-native-source-facing-fallback.mjs');assert.equal(typeof actualNativeFacingGlyphsReadable,'function');const {paintNearPhotoLabelPlan}=await import('../src/local-photo-label-placement.mjs');
+ const W=160,H=48,sourceStyle={ink:'#000000',bold:false,italic:false},ctx=createCanvas(W,H).getContext('2d'),metrics=createCanvas(1,1).getContext('2d');
+ for(const size of [15,.138]){ctx.clearRect(0,0,W,H);const plan={box:[0,0,W,H],fontSize:size,lineHeight:size*1.34,padding:4,lines:['譯：腔室'],nativeSourceStyle:sourceStyle};const painted=paintNearPhotoLabelPlan(ctx,[plan],()=>true);const mask=ctx.getImageData(0,0,W,H).data;assert.equal(painted&&actualNativeFacingGlyphsReadable({plan,mask,width:W,height:H,metrics,nominal:15}),size===15);}
+});
