@@ -29,29 +29,31 @@ export async function verifyGraphicFragmentSourceFixture(root,observe){
    const reviewedGroups=publicCompositedSourceGroups.filter(g=>g.kind==='strip-all'&&g.edition===m.sha256&&g.page===page&&g.rotation===base.rotation);
    const context={regions,paintReceipts,uprightNamed,textRegions,width,height,rotation:base.rotation,inventory,reviewedGroups};
    const prior=continuousGraphicStripAreas(context),plans=graphicFragmentAreas(context,prior),old=planImageCrops(regions,[],width,height,{groupedPlans:[...prior,...plans],groupContext:context});
-   const members=plans.flatMap(x=>x.members);assert.deepEqual(plans.map(x=>x.members.length),id==='foamtec-10'?[537,404,155,127,107,103,98,85,78]:[233]);assert.equal(new Set(members.map(x=>x.index)).size,members.length);assert.equal(members.length,id==='foamtec-10'?1694:233);
+   // Preserve all previously fingerprinted actual geometry while allowing
+   // additional physically valid contexts outside historic size gates.
+   const previous=plans.filter(p=>p.groupBox.w>=18&&p.groupBox.h>=6&&p.groupBox.w*p.groupBox.h<=width*height*.3&&Math.min(3.5,1440/Math.max(p.w,p.h))>=1.18);
+   const members=plans.flatMap(x=>x.members),previousMembers=previous.flatMap(x=>x.members);
+   assert.deepEqual(previous.map(x=>x.members.length),id==='foamtec-10'?[537,404,155,127,107,103,98,85,78]:[233]);assert.equal(new Set(members.map(x=>x.index)).size,members.length);assert.equal(previousMembers.length,id==='foamtec-10'?1694:233);
    for(const x of members){assert.deepEqual(x.anchor,regions[x.index].ownerFigure);assert.ok(!prior.some(p=>p.members.some(m=>m.index===x.index)));}
    const memberIdentitySHA=H(JSON.stringify(members.map(m=>[m.operatorIndex,m.ordinal]))),groupSHA=H(JSON.stringify(plans.map(p=>[p.x,p.y,p.w,p.h,p.members.map(m=>[m.operatorIndex,m.ordinal,m.anchor])])));
-   assert.equal(H(JSON.stringify(plans.slice(0,id==='foamtec-10'?8:plans.length).flatMap(p=>p.members.map(m=>[m.operatorIndex,m.ordinal])))),id==='foamtec-10'?'fede7ea11282b7e42c8e4e2f09964bc593cf47e622ddbfff5ab0ec29aaa9d454':'21ff40e3444548a9fad8f46d5bba3417162308b7595e547a6770eda2523cb280');
-   assert.equal(groupSHA,id==='foamtec-10'?'f40d115c90a6abd77fe0f88abc59e7c576e78b29b64bcacc3324e0496919c07f':'ba1ca9ddbb174e976dcb941c3145ae388552296c456dc9998666a64593741b1e');
+   assert.equal(H(JSON.stringify(previous.slice(0,id==='foamtec-10'?8:previous.length).flatMap(p=>p.members.map(m=>[m.operatorIndex,m.ordinal])))),id==='foamtec-10'?'fede7ea11282b7e42c8e4e2f09964bc593cf47e622ddbfff5ab0ec29aaa9d454':'21ff40e3444548a9fad8f46d5bba3417162308b7595e547a6770eda2523cb280');
+   assert.equal(H(JSON.stringify(previous.map(p=>[p.x,p.y,p.w,p.h,p.members.map(m=>[m.operatorIndex,m.ordinal,m.anchor])]))),id==='foamtec-10'?'f40d115c90a6abd77fe0f88abc59e7c576e78b29b64bcacc3324e0496919c07f':'ba1ca9ddbb174e976dcb941c3145ae388552296c456dc9998666a64593741b1e');
    observe?.(id,page,members.map(x=>[x.operatorIndex,x.ordinal]));
-   // All source geometry contexts, distinct from the eight-crop OCR budget.
    const all=graphicFragmentContextAreas(context,prior),none=wholePageGraphicFragmentPlan([],all,context);
    const allSHA=H(JSON.stringify(all.map(p=>[p.x,p.y,p.w,p.h,p.members.map(m=>[m.operatorIndex,m.ordinal,m.anchor])])));
-   assert.equal(allSHA,id==='foamtec-10'?'f40d115c90a6abd77fe0f88abc59e7c576e78b29b64bcacc3324e0496919c07f':groupSHA);
-   assert.deepEqual([none.candidateGroups,none.candidateMembers,none.scheduledMembers,none.heldGeometryMembers,none.observations.length],id==='foamtec-10'?[9,1694,1694,0,0]:[1,233,233,0,0]);
+   assert.equal(allSHA,groupSHA);assert.equal(none.candidateGroups,plans.length);assert.equal(none.candidateMembers,members.length);assert.equal(none.scheduledMembers,members.length);assert.equal(none.heldGeometryMembers,0);assert.equal(none.observations.length,0);
    let syntheticActualGeometryPositive=0;
    if(id==='foamtec-10'){
     // Real source paint positions, invented OCR words solely for a
     // geometry/refusal test. This does NOT assert actual words exist here.
-    const group=all[8];assert.equal(group.members.length,78);
+    const group=all.find(p=>p.members.some(m=>m.index===1869)&&p.members.some(m=>m.index===1875));assert.equal(group.members.length,78);
     const [a,b]=[1869,1875].map(i=>{assert.ok(group.members.some(m=>m.index===i));return regions[i];});
     const x=Math.min(a.x,b.x),y=Math.min(a.y,b.y),r=Math.max(a.x+a.w,b.x+b.w),t=Math.max(a.y+a.h,b.y+b.h),box={x,y,w:r-x,h:t-y};
     assert.equal(H(JSON.stringify(box)),'b2adf8088c075c4fc1865b80c5aa83c5740b073f2e435d7c13b78d931046ec7e');
     const mock={text:'CONTROL PANEL',confidence:96,bbox:{x0:x,y0:y,x1:r,y1:t}};
     assert.equal(imageTextCandidates([mock],{imageRegions:regions,textRegions}).labels.length,0);
     const q=wholePageGraphicFragmentPlan([mock],all,context),label=takeWholePageGraphicFragmentObservation(q.observations[0],context);
-    assert.equal(q.crops.length,9);assert.equal(q.priorityCrops.length,1);assert.equal(q.priorityCrops[0],group);
+    assert.equal(q.crops.length,all.length);assert.equal(q.priorityCrops.length,1);assert.equal(q.priorityCrops[0],group);
     assert.ok(label?.readingOnly&&label.sourceGroupedObservation&&label.graphicMemberIDs.length===2&&!label.figure&&!label.box);
     assert.equal(takeWholePageGraphicFragmentObservation(q.observations[0],context,[{rect:box}]),null);
     assert.equal(wholePageGraphicFragmentPlan([{...mock,confidence:84}],all,context).observations.length,0);

@@ -18,7 +18,7 @@ export function directEmbeddedImageOcrPlan({inventory,list,ops,raster,named,text
   // Potentially joined source fragments are not independent OCR images.
   // Adjacent one-pixel raster strips are source-composited even though their
   // rectangles do not overlap. Admit isolated small images, not partial art.
-  if(out.some((a,i)=>out.slice(i+1).some(b=>((a.height===1||b.height===1)&&a.x===b.x&&a.w===b.w&&(a.y+a.h===b.y||b.y+b.h===a.y))||((a.width===1||b.width===1)&&a.y===b.y&&a.h===b.h&&(a.x+a.w===b.x||b.x+b.w===a.x)))))return null;
+  if(out.some((a,i)=>out.slice(i+1).some(b=>((a.height===1||b.height===1)&&Math.abs(a.x-b.x)<1e-6&&Math.abs(a.w-b.w)<1e-6&&(Math.abs(a.y+a.h-b.y)<1e-6||Math.abs(b.y+b.h-a.y)<1e-6))||((a.width===1||b.width===1)&&Math.abs(a.y-b.y)<1e-6&&Math.abs(a.h-b.h)<1e-6&&(Math.abs(a.x+a.w-b.x)<1e-6||Math.abs(b.x+b.w-a.x)<1e-6)))))return null;
   return Object.freeze(out);
  }catch{return null;}
 }
@@ -83,6 +83,6 @@ export async function recognizeDirectEmbeddedImages(plan,{readImage,createCanvas
 // has its own disjoint source rectangle, OCR those local image crops, not
 // the already readable native page. Unknown vector/annotation/raster paint
 // cannot be silently skipped or counted as source-complete.
-export function ordinaryRasterOnlyOcrPlan({ordinary,inventory,imageRegions,textRegions,width,height}={}){
- return ordinary===true&&inventory?.vector===false&&inventory?.unboundRaster===false&&inventory?.annotation===false&&inventory?.annotationUnknown===false&&inventory?.annotationCount===0&&Array.isArray(imageRegions)&&imageRegions.length>0&&inventory.rasterCount===imageRegions.length&&Number.isFinite(width)&&Number.isFinite(height)&&width>0&&height>0&&imageRegions.every(r=>valid(r)&&r.x>=0&&r.y>=0&&r.x+r.w<=width&&r.y+r.h<=height)&&Array.isArray(textRegions)&&textRegions.length>0&&textRegions.every(valid)&&imageRegions.every((r,i)=>!textRegions.some(t=>intersects(r,t))&&!imageRegions.slice(i+1).some(q=>intersects(r,q)));
+export function ordinaryRasterOnlyOcrPlan({ordinary,inventory,imageRegions,textRegions,named,width,height}={}){
+ return ordinary===true&&inventory?.vector===false&&inventory?.unboundRaster===false&&inventory?.annotation===false&&inventory?.annotationUnknown===false&&inventory?.annotationCount===0&&Array.isArray(imageRegions)&&imageRegions.length>0&&inventory.rasterCount===imageRegions.length&&Array.isArray(named)&&named.length===imageRegions.length&&new Set(named.map(n=>n.operatorIndex)).size===named.length&&named.every(n=>Number.isSafeInteger(n.operatorIndex)&&Number.isSafeInteger(n.width)&&Number.isSafeInteger(n.height)&&n.width>1&&n.height>1&&imageRegions.filter(r=>same(r.ownerFigure,n.anchor)).length===1)&&imageRegions.every(r=>named.filter(n=>same(r.ownerFigure,n.anchor)).length===1)&&Number.isFinite(width)&&Number.isFinite(height)&&width>0&&height>0&&imageRegions.every(r=>valid(r)&&r.x>=0&&r.y>=0&&r.x+r.w<=width&&r.y+r.h<=height)&&Array.isArray(textRegions)&&textRegions.length>0&&textRegions.every(valid)&&imageRegions.every((r,i)=>!textRegions.some(t=>intersects(r,t))&&!imageRegions.slice(i+1).some(q=>intersects(r,q)));
 }

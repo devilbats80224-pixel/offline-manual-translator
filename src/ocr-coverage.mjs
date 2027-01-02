@@ -224,26 +224,26 @@ export function continuousGraphicStripAreas(context={}){
   if(!Number.isSafeInteger(row?.operatorIndex)||row.operatorIndex<=lastOperator||row.malformed!==false||!Number.isSafeInteger(row.expected)||row.expected<1||row.bound!==row.expected||index+row.bound>regions.length)return [];
   lastOperator=row.operatorIndex;
   for(let ordinal=0;ordinal<row.bound;ordinal++){
-   const r=regions[index],q=names.get(row.operatorIndex),eligible=row.bound===1&&q&&q.height===1&&Number.isSafeInteger(q.width)&&q.width>=28&&
-    same(r.ownerFigure,q.anchor)&&r.w>=28&&r.h>0&&r.h<=8&&r.x>=0&&r.y>=0&&r.x+r.w<=width&&r.y+r.h<=height;
-   mapped.push({r,index,operatorIndex:row.operatorIndex,ordinal,eligible:!!eligible,nativeWidth:q?.width});index++;
+   const r=regions[index],q=names.get(row.operatorIndex),axis=q?.height===1?'y':q?.width===1?'x':null,eligible=row.bound===1&&q&&axis&&Number.isSafeInteger(q.width)&&q.width>0&&Number.isSafeInteger(q.height)&&q.height>0&&
+    same(r.ownerFigure,q.anchor)&&r.x>=0&&r.y>=0&&r.x+r.w<=width&&r.y+r.h<=height;
+   mapped.push({r,index,operatorIndex:row.operatorIndex,ordinal,eligible:!!eligible,axis,nativeWidth:q?.width,nativeHeight:q?.height});index++;
   }
  }
  if(index!==regions.length)return [];
  const near=(a,b)=>Math.abs(a-b)<=1e-5;
- const relation=(a,b)=>a.eligible&&b.eligible&&a.nativeWidth===b.nativeWidth&&near(a.r.x,b.r.x)&&near(a.r.w,b.r.w)&&near(a.r.h,b.r.h)&&
-  (near(a.r.y+a.r.h,b.r.y)?1:near(b.r.y+b.r.h,a.r.y)?-1:0);
+ const relation=(a,b)=>a?.eligible&&b?.eligible&&a.axis===b.axis&&a.nativeWidth===b.nativeWidth&&a.nativeHeight===b.nativeHeight&&near(a.r.w,b.r.w)&&near(a.r.h,b.r.h)&&
+  (a.axis==='y'&&near(a.r.x,b.r.x)?(near(a.r.y+a.r.h,b.r.y)?1:near(b.r.y+b.r.h,a.r.y)?-1:0):a.axis==='x'&&near(a.r.y,b.r.y)?(near(a.r.x+a.r.w,b.r.x)?1:near(b.r.x+b.r.w,a.r.x)?-1:0):0);
  const groups=[];let run=[],direction=0;const occupied=new Set();
  const interiorOverlap=(a,b)=>Math.min(a.x+a.w,b.x+b.w)-Math.max(a.x,b.x)>1e-5&&Math.min(a.y+a.h,b.y+b.h)-Math.max(a.y,b.y)>1e-5;
  const addGroup=(run,reviewed=false)=>{
-  if(run.length>=4&&!run.some(q=>occupied.has(q.index))){
-   const members=run.map(q=>q.index),x=run[0].r.x,y=Math.min(...run.map(q=>q.r.y)),right=x+run[0].r.w,bottom=Math.max(...run.map(q=>q.r.y+q.r.h)),box={x,y,w:right-x,h:bottom-y};
+  if(run.length>=2&&!run.some(q=>occupied.has(q.index))){
+   const members=run.map(q=>q.index),x=run.reduce((v,q)=>Math.min(v,q.r.x),Infinity),y=run.reduce((v,q)=>Math.min(v,q.r.y),Infinity),right=run.reduce((v,q)=>Math.max(v,q.r.x+q.r.w),-Infinity),bottom=run.reduce((v,q)=>Math.max(v,q.r.y+q.r.h),-Infinity),box={x,y,w:right-x,h:bottom-y};
    const memberSet=new Set(members);
    // Do not merge across native text, another physical graphic owner or a
    // role boundary. Even a tiny unowned gap remains an unknown source.
-   if(box.h>=20&&area(box)<=width*height*.3&&!textRegions.some(r=>interiorOverlap(r,box))&&!regions.some((r,i)=>!memberSet.has(i)&&interiorOverlap(r,box))){
-    const l=Math.floor(x),t=Math.floor(y),r=Math.ceil(right),b=Math.ceil(bottom),zoom=Math.min(3,1440/Math.max(r-l,b-t));
-    if(zoom>=1.18){const plan=Object.freeze({x:l,y:t,w:r-l,h:b-t,zoom,mode:6,groupBox:Object.freeze(box),members:Object.freeze(run.map(q=>Object.freeze({index:q.index,operatorIndex:q.operatorIndex,ordinal:q.ordinal,anchor:Object.freeze(q.r.ownerFigure.slice())}))),readingOnly:true,reviewedGeometry:reviewed});
+   if(valid(box)&&!textRegions.some(r=>interiorOverlap(r,box))&&!regions.some((r,i)=>!memberSet.has(i)&&interiorOverlap(r,box))){
+    const l=Math.floor(x),t=Math.floor(y),r=Math.ceil(right),b=Math.ceil(bottom),zoom=Math.max(1,Math.min(3,1440/Math.max(r-l,b-t)));
+    if(Number.isSafeInteger(Math.ceil((r-l)*zoom)*Math.ceil((b-t)*zoom)*4)){const plan=Object.freeze({x:l,y:t,w:r-l,h:b-t,zoom,mode:6,groupBox:Object.freeze(box),members:Object.freeze(run.map(q=>Object.freeze({index:q.index,operatorIndex:q.operatorIndex,ordinal:q.ordinal,anchor:Object.freeze(q.r.ownerFigure.slice())}))),readingOnly:true,reviewedGeometry:reviewed});
       stripAreaProofs.set(plan,{seal,reviewedGroups,scanContext:context,scanWidth:width,scanHeight:height,scanRotation:rotation});groups.push(plan);for(const m of members)occupied.add(m);}
    }
   }
@@ -252,8 +252,8 @@ export function continuousGraphicStripAreas(context={}){
  // contiguous subset of a larger strip run; it is not a reason to OCR
  // already verified source again. Actual pixel proof remains separate.
  for(const group of reviewedGroups){
-  if(!dense(group?.owners)||group.owners.length<4)continue;
-  const found=group.owners.map(owner=>mapped.filter(q=>q.eligible&&q.operatorIndex===owner.operatorIndex&&q.ordinal===0&&same(q.r.ownerFigure,owner.anchor)&&owner.dimensions?.[0]===q.nativeWidth&&owner.dimensions?.[1]===1));
+  if(!dense(group?.owners)||group.owners.length<2)continue;
+  const found=group.owners.map(owner=>mapped.filter(q=>q.eligible&&q.operatorIndex===owner.operatorIndex&&q.ordinal===0&&same(q.r.ownerFigure,owner.anchor)&&owner.dimensions?.[0]===q.nativeWidth&&owner.dimensions?.[1]===q.nativeHeight));
   if(found.some(a=>a.length!==1))continue;
   const rows=found.map(a=>a[0]),d=relation(rows[0],rows[1]);
   if(!d||rows.some((q,i)=>q.index!==rows[0].index+i||i&&relation(rows[i-1],q)!==d))continue;
@@ -305,8 +305,8 @@ export function graphicFragmentContextAreas(context={},existing=[]){
   // Small disconnected marks remain unknown. Large compound images are
   // never stretched into a giant page crop; native text and other graphic
   // paint in the surrounding crop cannot become owner/paint authority.
-  if(w<18||h<6||area(box)>width*height*.3||existing.some(p=>overlap(p.groupBox,box)>0))continue;
-  const zoom=Math.min(3.5,1440/Math.max(w,h));if(zoom<1.18)continue;
+  if(!valid(box)||existing.some(p=>overlap(p.groupBox,box)>0))continue;
+  const zoom=Math.max(1,Math.min(3.5,1440/Math.max(w,h)));if(!Number.isSafeInteger(Math.ceil(w*zoom)*Math.ceil(h*zoom)*4))continue;
   const plan=Object.freeze({x,y,w,h,zoom,mode:6,groupBox:Object.freeze(box),members:Object.freeze(rows.map(q=>Object.freeze({index:q.index,operatorIndex:q.operatorIndex,ordinal:q.ordinal,anchor:Object.freeze(q.r.ownerFigure.slice())}))),readingOnly:true,fragmentGeometry:true});
   stripAreaProofs.set(plan,{seal,reviewedGroups:reviewed,fragment:true,context,width,height,rotation,reviewedRef:reviewedGroups,scanContext:context,scanWidth:width,scanHeight:height,scanRotation:rotation});out.push(plan);
  }
@@ -346,13 +346,13 @@ export function heldGraphicStripSpan(label,plan,context={}){
      Object.hasOwn(label,'readingOnly')&&!Object.hasOwn(Object.getOwnPropertyDescriptor(label,'readingOnly'),'value')||kind!=='label'||readingOnly!==undefined&&readingOnly!==false||
      typeof text!=='string'||!text.trim()||!/[A-Z]/iu.test(text)||normalize(text).length<2||labelKind(text)!=='label'||
      !Number.isFinite(confidence)||confidence<65||confidence>100||!r||Object.getPrototypeOf(r)!==Object.prototype||
-     !['x','y','w','h'].every(k=>Number.isFinite(stripData(r,k)))||!valid(r)||!Array.isArray(plan.members)||plan.members.length<(proof?.fragment?2:4)||plan.members.some(m=>!sameAnchor(regions[m.index]?.ownerFigure,m.anchor)))return null;
+     !['x','y','w','h'].every(k=>Number.isFinite(stripData(r,k)))||!valid(r)||!Array.isArray(plan.members)||plan.members.length<2||plan.members.some(m=>!sameAnchor(regions[m.index]?.ownerFigure,m.anchor)))return null;
   const b=plan.groupBox;
   if(r.x<b.x||r.y<b.y||r.x+r.w>b.x+b.w||r.y+r.h>b.y+b.h||textRegions.some(q=>overlap(q,r)>0))return null;
   const members=plan.members.filter(m=>overlap(r,regions[m.index])>1e-5);if(members.length<2)return null;
   // Coincident paint instances retain separate IDs but do not prove a label
   // crossing physically distinct source fragments.
-  if(proof.fragment&&(r.w<12||!members.some((a,i)=>members.slice(i+1).some(b=>{const qa=regions[a.index],qb=regions[b.index];return overlap(qa,qb)<Math.min(area(qa),area(qb))*.8;}))))return null;
+  if(proof.fragment&&(!members.some((a,i)=>members.slice(i+1).some(b=>{const qa=regions[a.index],qb=regions[b.index];return overlap(qa,qb)<Math.min(area(qa),area(qb));}))))return null;
   return {text,kind,confidence,rect:{x:r.x,y:r.y,w:r.w,h:r.h},readingOnly:true,sourceGroupedObservation:true,graphicMemberIDs:members.map(m=>[m.operatorIndex,m.ordinal])};
  }catch{return null;}
 }

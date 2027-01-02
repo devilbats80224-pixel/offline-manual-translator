@@ -52,7 +52,7 @@ test('same actual whole-page OCR row previously outside individual raster now be
  assert.equal(takeWholePageGraphicFragmentObservation(p.observations[0],f),null);
 });
 test('whole-page grouped attribution denies low confidence, reference/value/native/foreign/ambiguous evidence and cannot replace old owners',()=>{
- for(const bad of [row('CONTROL PANEL',12,21,32,6,84),row('FIG 2',12,21,32,6),row('CONTROL PANEL',0,21,32,6),row('CONTROL PANEL',12,21,4,6)]){
+ for(const bad of [row('CONTROL PANEL',12,21,32,6,84),row('FIG 2',12,21,32,6),row('CONTROL PANEL',0,21,32,6),row('CONTROL PANEL',11,21,2,6)]){
   const f=fixture();assert.equal(wholePageGraphicFragmentPlan([bad],graphicFragmentContextAreas(f),f).observations.length,0);
  }
  const o=row('CONTROL PANEL',12,21,32,6),f=fixture(),areas=graphicFragmentContextAreas(f);

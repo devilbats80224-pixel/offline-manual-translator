@@ -665,7 +665,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
         const ordinarySourceRecognition=(typeof __LITE__==='undefined'||!__LITE__)&&typeof inventoryEdition==='string'&&
           !hasReviewedNativeOcrPage(inventoryEdition,index,base.rotation)&&!hasAnyPublicImageReadingPage(inventoryEdition,index,base.rotation)&&
           !publicCompositedSourceGroups.some(g=>g.edition===inventoryEdition&&g.page===index&&g.rotation===base.rotation);
-        const splitNativeRaster=ordinaryRasterOnlyOcrPlan({ordinary:ordinarySourceRecognition,inventory:geometry.inventory,imageRegions,textRegions,width:canvas.width,height:canvas.height});
+        const splitNativeRaster=ordinaryRasterOnlyOcrPlan({ordinary:ordinarySourceRecognition,inventory:geometry.inventory,imageRegions,textRegions,named:geometry.uprightNamed,width:canvas.width,height:canvas.height});
         // Known native text must not be submitted to OCR again merely
         // because this page contains a composited or non-direct bitmap.
         // Unknown/vector paint and actually scanned pages keep source OCR.

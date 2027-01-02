@@ -508,3 +508,13 @@ test('every distinct partial raster gets its own remaining source mask and an ac
  const census=sourceCoverageCensus(inventory,{regions,plans:[...initialImagePlans,...plans],completed:3,actualCompletedPlans:[...initialImagePlans,plans[1]],quickDone:true,labels});
  assert.equal(census.regions[0].state,'scan-incomplete');assert.notEqual(census.regions[1].state,'scan-incomplete');assert.equal(census.regions[0].completed,1);assert.equal(census.regions[1].completed,2);
 });
+
+test('exact native horizontal or vertical contiguous strips admit every real source member independent of projected dimension and group size',async()=>{
+ const {continuousGraphicStripAreas,heldGraphicStripSpan,graphicFragmentContextAreas}=await import('../src/ocr-coverage.mjs');
+ const make=(regions,dim,width,height)=>({regions:regions.map(r=>({...r,ownerFigure:[r.x,r.y,r.x+r.w,r.y+r.h]})),paintReceipts:regions.map((_,i)=>({operatorIndex:i+1,bound:1,expected:1,malformed:false})),uprightNamed:regions.map((r,i)=>({operatorIndex:i+1,width:dim[0],height:dim[1],name:'strip'+i,anchor:[r.x,r.y,r.x+r.w,r.y+r.h]})),textRegions:[],width,height,rotation:0,inventory:{annotationUnknown:false,annotation:false,unboundRaster:false},reviewedGroups:[]});
+ const narrow=make([{x:10,y:10,w:5,h:2},{x:10,y:12,w:5,h:2}],[5,1],100,100),a=continuousGraphicStripAreas(narrow);assert.equal(a.length,1);assert.equal(a[0].members.length,2);
+ const observation=heldGraphicStripSpan({text:'FLOW',kind:'label',confidence:90,rect:{x:11,y:11,w:3,h:2}},a[0],narrow);assert.ok(observation?.readingOnly);assert.equal(observation.figure,undefined);
+ const wide=make([{x:0,y:0,w:900,h:1800},{x:900,y:0,w:900,h:1800}],[1,1800],2000,2000),b=continuousGraphicStripAreas(wide);assert.equal(b.length,1);assert.equal(b[0].zoom,1);assert.equal(b[0].members.length,2);
+ wide.regions[1].x+=1;assert.equal(continuousGraphicStripAreas(wide).length,0,'actual source gap cannot create a contiguous group');
+ const fragments=make([{x:10,y:10,w:4,h:3},{x:14,y:10,w:4,h:3}],[4,3],100,100);fragments.uprightNamed=[];const c=graphicFragmentContextAreas(fragments);assert.equal(c.length,1);assert.equal(c[0].members.length,2);
+});
