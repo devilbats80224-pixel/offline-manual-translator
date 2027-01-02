@@ -63,7 +63,7 @@ async function prepareMeasuredWholeGroup({doc,section,ordinal,body,ordinals,targ
   let valid=true;const cheap=()=>valid&&current()===true&&doc.sections[section.p-1]===section&&units.every((u,i)=>section.units[proof.members[i]]===u&&u.orig===sources[i]&&u.tr===originalTranslations[i])&&same(protect,protectedBoxes),live=()=>{try{return valid=Boolean(cheap()&&proof.current()&&a.current());}catch{return valid=false;}};
   const scopes=proof.rows.map(r=>r.scope),groups=proof.rows.map(r=>r.shows),hashes=reviewedSingletonSelectedRawSHAs(a.list,OPS,groups);
   const shows=proof.selectedShows.map(id=>trace.out.find(r=>r.i===id));if(!hashes||shows.some(r=>!r?.eligible||!rect(r.bounds))||!live())return hold('show');
-  const geometry=readOrdinarySourceSceneGeometry(a,new Set(proof.selectedRawIndices),viewport.viewBox,OPS),native=geometry?.native,rasters=geometry?.raster,links=geometry?.links;
+  const geometry=readOrdinarySourceSceneGeometry(a,new Set(proof.selectedRawIndices),viewport.viewBox,OPS,{onRefusal:r=>note('inventory-'+r+'-held')}),native=geometry?.native,rasters=geometry?.raster,links=geometry?.links;
   if(!native||!links?.current())return hold('inventory');
   const inline=ordinaryInlineEmphasisRequired({edition,page:section.p,proof})?bindOrdinaryInlineEmphasis({edition,page:section.p,proof,list:a.list,raw:a.raw,OPS,native}):null;
   if(inline===false)return hold('inline-emphasis-source');

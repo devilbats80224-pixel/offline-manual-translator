@@ -12,17 +12,21 @@ const freeze=v=>{if(v&&typeof v==='object'&&!Object.isFrozen(v)){Object.values(v
 // upright owners gives the same independent foreign geometry. If the full
 // source cannot be measured (or an orthogonal selection changes a vector's
 // retention role), keep the original exact selected calculation.
-export function readOrdinarySourceSceneGeometry(shared,selected,view,OPS){
+export function readOrdinarySourceSceneGeometry(shared,selected,view,OPS,{onRefusal}={}){
+ const hold=why=>{try{onRefusal?.(why);}catch{}return null;};
  try{
-  const {page,list,raw,annotations}=shared;if(!(selected instanceof Set)||!Array.isArray(view)||!currentOrdinaryVisualOperatorScene(shared,{page,list})||!same(view,shared.view.viewBox))return null;
-  if([...selected].some(i=>{const t=raw.items[i]?.transform;return Array.isArray(t)&&t[0]>0&&t[3]>0&&Math.abs(t[1])<=1e-6&&Math.abs(t[2])>1e-6;}))return null;
+  const {page,list,raw,annotations}=shared;if(!(selected instanceof Set)||!Array.isArray(view))return hold('input');
+  if(!currentOrdinaryVisualOperatorScene(shared,{page,list}))return hold('scene-current');
+  if(!same(view,shared.view.viewBox))return hold('view');
+  if([...selected].some(i=>{const t=raw.items[i]?.transform;return Array.isArray(t)&&t[0]>0&&t[3]>0&&Math.abs(t[1])<=1e-6&&Math.abs(t[2])>1e-6;}))return hold('selected-shear');
   let prior=cache.get(shared);
   if(!prior){const all=atomicSourceProtectedGeometry(raw,new Set(),list,view,OPS,opts),paints=[],raster=rasterBounds(list,OPS,{onRasterPaint:r=>paints.push(r)}),inventory=sourceGraphicInventory(list,OPS,raster,paints,annotations.length),links=captureOrdinarySourceLinkScopes(annotations,view,raw.items);
-   if(!links?.current()||!currentOrdinaryVisualOperatorScene(shared,{page,list}))return null;
+   if(!links?.current())return hold('link-scope');
+   if(!currentOrdinaryVisualOperatorScene(shared,{page,list}))return hold('scene-current');
    prior={OPS,view:view.slice(),all:all?freeze(all):null,raster:freeze(raster),inventory:freeze(inventory),links};cache.set(shared,prior);
   }
-  if(prior.OPS!==OPS||!same(prior.view,view)||!prior.links.current())return null;
+  if(prior.OPS!==OPS||!same(prior.view,view)||!prior.links.current())return hold('cache-current');
   const native=prior.all&&[...selected].every(i=>Number.isSafeInteger(i)&&upright(raw.items[i]))?prior.all.filter(r=>r.kind!=='native'||!selected.has(r.index)):atomicSourceProtectedGeometry(raw,selected,list,view,OPS,opts);
-  return native?Object.freeze({native,raster:prior.raster,inventory:prior.inventory,links:prior.links,current:()=>!!currentOrdinaryVisualOperatorScene(shared,{page,list})&&prior.links.current(),sourceOnly:true}):null;
- }catch{return null;}
+  return native?Object.freeze({native,raster:prior.raster,inventory:prior.inventory,links:prior.links,current:()=>!!currentOrdinaryVisualOperatorScene(shared,{page,list})&&prior.links.current(),sourceOnly:true}):hold('native');
+ }catch{return hold('exception');}
 }

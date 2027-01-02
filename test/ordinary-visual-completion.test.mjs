@@ -328,3 +328,13 @@ test('persisted ordinary visual evidence retains the exact closed local target r
  assert.equal(ordinaryVisualStageEvidence({stage:'local-multiline-target-fit-plan-held private'},10),null);
  assert.doesNotMatch(JSON.stringify(stages),/private|geometry/);
 });
+
+test('ordinary source lease and physical row first refusal stays closed, even after owner noise',async()=>{
+ const {ordinaryVisualStageEvidence,appendOrdinaryVisualStageEvidence}=await import('../src/ordinary-visual-completion.mjs'),stages=[];
+ const exact=['local-multiline-foreign-geometry-scene-current-held','local-multiline-foreign-geometry-link-scope-held','local-multiline-foreign-geometry-link-overlap-held','complete-supplement-inventory-cache-current-held','complete-supplement-physical-row-plan-held','complete-supplement-physical-row-fit-held'];
+ for(const [i,stage] of exact.entries()){const e=ordinaryVisualStageEvidence({stage,private:'never copy'},i);assert.deepEqual(e,{stage,elapsedMs:i});appendOrdinaryVisualStageEvidence(stages,e);}
+ for(let i=0;i<100;i++)appendOrdinaryVisualStageEvidence(stages,ordinaryVisualStageEvidence({stage:'ordinary-owner-2-attempted'},100+i));
+ assert.deepEqual(stages.slice(0,exact.length).map(e=>e.stage),exact);
+ assert.equal(ordinaryVisualStageEvidence({stage:'local-multiline-foreign-geometry-private-held'},0),null);
+ assert.doesNotMatch(JSON.stringify(stages),/private/);
+});

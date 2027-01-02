@@ -22,6 +22,9 @@ test('actual source scene protects a foreign skewed italic label, independent or
  const actual=readOrdinarySourceSceneGeometry(scene,new Set([i]),scene.view.viewBox,OPS);assert.ok(actual?.current(),'ordinary foreign sheared geometry must not block independent owner');
  const q=actual.native.find(p=>p.index===j)?.scope;assert.ok(q&&q[0]<r.transform[4]&&q[1]<r.transform[5]&&q[2]>r.transform[4]+r.width&&q[3]>r.transform[5]+r.height*.8);
  assert.equal(actual.native.some(p=>p.kind==='native'&&p.index===i),false);assert.equal(readOrdinarySourceSceneGeometry(scene,new Set([j]),scene.view.viewBox,OPS),null,'no sheared target authoring authority');
- assert.equal(readOrdinarySourceSceneGeometry({...scene},new Set([i]),scene.view.viewBox,OPS),null,'forged scene cannot admit foreign geometry');
+ const refused=[];const onRefusal=reason=>refused.push(reason);
+ assert.equal(readOrdinarySourceSceneGeometry({...scene},new Set([i]),scene.view.viewBox,OPS,{onRefusal}),null,'forged scene cannot admit foreign geometry');
+ assert.equal(readOrdinarySourceSceneGeometry(scene,new Set([j]),scene.view.viewBox,OPS,{onRefusal}),null);
+ assert.deepEqual(refused,['scene-current','selected-shear']);
  }finally{await closeAdaptivePreviewSourceSession(token);}});}finally{await direct.close();}
 });

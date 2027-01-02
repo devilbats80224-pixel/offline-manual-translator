@@ -437,7 +437,7 @@ export async function prepareNativeLocalMultilinePreview({unit,committedTarget=u
   const ids=groups.flat();if(ids.some((v,i)=>i&&v<=ids[i-1])||ordinaryScene&&!ordinaryVisualSelectedModeZeroShowsDisjoint(trace,ids))return null;
   if(ordinaryScene&&membership?.current()){note("source-lines-current");if(!current())return hold("source-current");}
   const marks=proveAtomicSelectedUnderlineMarks({list,OPS,trace,selectedShows:ids,view:viewport.viewBox});if(!marks||partialShared&&marks.length)return hold("marks");
-  const annotations=retainedSource?shared.annotations:await page.getAnnotations(),geometry=ordinaryScene&&readOrdinarySourceSceneGeometry(ordinaryScene,new Set(selectedRaw),viewport.viewBox,OPS),links=ordinaryScene?geometry?.links:capturePassivePreviewLinkScopes(annotations,viewport.viewBox);
+  const annotations=retainedSource?shared.annotations:await page.getAnnotations(),geometry=ordinaryScene&&readOrdinarySourceSceneGeometry(ordinaryScene,new Set(selectedRaw),viewport.viewBox,OPS,{onRefusal:reason=>note('foreign-geometry-'+reason+'-held')}),links=ordinaryScene?geometry?.links:capturePassivePreviewLinkScopes(annotations,viewport.viewBox);
   const native=ordinaryScene?geometry?.native:atomicSourceProtectedGeometry(raw,new Set(selectedRaw),list,viewport.viewBox,OPS,{fillGeometry:true,records:true,retainOrthogonalVectorText:true}),raster=ordinaryScene?geometry?.raster:rasterBounds(list,OPS);
   if(ordinaryScene&&!geometry)return hold("foreign-geometry");
   let area=[Math.min(...scopes.map(q=>q[0]))-2,Math.min(...scopes.map(q=>q[1]))-2,Math.max(...scopes.map(q=>q[2]))+2,Math.max(...scopes.map(q=>q[3]))+2];
@@ -446,7 +446,10 @@ export async function prepareNativeLocalMultilinePreview({unit,committedTarget=u
   // backing is preserved exactly, including genuine underline pixels.
   const foreign=[...(native??[]).filter(q=>q.kind!=='vector').map(q=>q.scope),...raster,...(trailingUrl?[trailingUrl.url.bounds]:[])];
   let vectors=(native??[]).filter(q=>q.kind==='vector').map(q=>q.scope);
-  if(!native||!links?.current()||!links.disjoint([area])||!current())return hold("foreign-geometry");
+  if(!native)return hold("foreign-geometry-native");
+  if(!links?.current())return hold("foreign-geometry-link-scope");
+  if(!links.disjoint([area]))return hold("foreign-geometry-link-overlap");
+  if(!current())return hold("foreign-geometry-source-current");
   const overlappingBacking=foreign.some(q=>scopes.some(s=>overlap(q,s)));
   // The independently current ordinary source scene already owns every
   // raw member and selected SHOW. Preserve its complete exact SKU token's
