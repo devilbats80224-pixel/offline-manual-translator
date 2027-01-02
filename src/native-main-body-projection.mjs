@@ -330,3 +330,19 @@ export function readNativeMainSplitReadingEvidence(proof,doc,body,page,hostCurre
   return current()?Object.freeze(groups):[];
  }catch{return [];}
 }
+
+// This is the already-authenticated current whole logical source reading.
+// It is not a physical frame row: inspection still requires original owner
+// placement, source preservation and native Save evidence independently.
+export function readNativeMainApprovedWholeReadingEvidence(proof,doc,body,page,hostCurrent){
+ try{
+  if(typeof hostCurrent!=='function'||hostCurrent()!==true||readNativeMainBodyProjection(proof,doc,body)!==proof||doc.sections[page-1]?.label!==body.label)return [];
+  let valid=true;const current=()=>{try{return valid=valid&&hostCurrent()===true&&readNativeMainBodyProjection(proof,doc,body)===proof&&hostCurrent()===true;}catch{return valid=false;}};
+  const groups=proof.groups.filter(g=>g.approvedNativeWholeSource===true).flatMap(g=>{
+   const indices=g.members.map(m=>m.ordinal-1),source=indices.map(n=>body.lines[n]).join(' '),target=proof.result[indices[0]];
+   if(g.members.some(m=>m.page!==page)||sha(source)!==g.sourceSHA||sha(target)!==g.targetSHA||!indices.every((n,i)=>body.unresolved?.[n]===true&&body.lines[n]===body.result[n]&&(i===0||proof.result[n]==='')))return [];
+   return [Object.freeze({page,indices:Object.freeze(indices),sourceSHA:g.sourceSHA,targetSHA:g.targetSHA,disposition:'reading-complete',sourceOnly:true,paintAuthority:false,automaticStore:false,saveAuthority:false,current})];
+  });
+  return current()?Object.freeze(groups):[];
+ }catch{return [];}
+}

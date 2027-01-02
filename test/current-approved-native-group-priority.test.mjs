@@ -100,3 +100,19 @@ test('mixed page commit keeps successful exact sibling drafts and retires only s
  const actual=run(checked,staleFallbackOwnerDraft,holdStaleFallbackOwner,()=>{}, {p:5});assert.deepEqual(actual.result,['譯文0','original 2','original 3','譯文3']);assert.deepEqual(actual.held,[false,true,true,false]);assert.deepEqual(units.map(u=>u.tr),['譯文0',null,null,'譯文3']);
  assert.ok(!app.includes("throw Error('備援譯文來源或詞庫已變動，請重新處理此頁。')"));
 });
+
+test('exact current Cornell and Lithius approved logical whole evidence is known while original physical placement is still held',async()=>{
+ const {readNativeMainApprovedWholeReadingEvidence}=await import('../src/native-main-body-projection.mjs'),{ordinaryVisualPageEvidence,ordinaryVisualPageComplete}=await import('../src/ordinary-visual-completion.mjs');
+ for(const [id,page,indices]of [['asml-cornell-stepper-training',9,[1,2]],['tel-lithius-pm',8,[11,12,13]]]){
+  const p=packs.find(x=>x.id===id),lines=p.nativeSkeleton[page-1].units.map(u=>u.orig),items=lines.map((str,i)=>({str,dir:'ltr',transform:[10,0,0,10,35,1200-i*20],width:Math.min(str.length*3,520),height:10,hasEOL:true,fontName:'F1'})),raw={items};
+  const section={p:page,label:'PDF 第 '+page+' 頁',view:{width:600,height:1400,rotation:0,viewBox:[0,0,600,1400],transform:[1,0,0,-1,0,1400]},units:items.map(item=>({text:item.str,orig:item.str,tr:null,boxes:[{...nativeLineSourceProjection([item]),noOverlay:false}]}))};
+  recordNativeItemOwnership(raw,section,new Map(section.units.map((u,i)=>[u.boxes[0],[i]])));
+  const sections=Array.from({length:p.pages},(_,i)=>i===page-1?section:{p:i+1,label:'PDF 第 '+(i+1)+' 頁',units:[]}),doc={fileDigest:p.rawSHA,sections,scannedPages:[],renderComparison(){throw Error('no paint');}};doc.nativeSourceItemAt=bindNativeItemOwnershipDocument(sections,p.rawSHA);
+  const profile='fab',terms=parseGlossary(defaultTerms(profile)),body={label:section.label,lines:lines.slice(),result:lines.slice(),unresolved:lines.map((_,i)=>indices.includes(i))},image={lines:[],result:[],unresolved:[]};
+  const frame={page,sourceSHA:p.rawSHA,rows:[],layout:[],overflow:[],current:()=>true,partial:false};let valid=true;
+  const projection=prepareNativeMainBodyProjection({doc,body,records:[],current:()=>valid,approvedWhole:{terms,profile,current:()=>valid,blocked:()=>false}});assert.ok(projection?.current(),id);
+  const groups=readNativeMainApprovedWholeReadingEvidence(projection,doc,body,page,()=>valid);assert.deepEqual(groups.flatMap(g=>g.indices),indices);assert.ok(groups.every(g=>g.paintAuthority===false&&g.saveAuthority===false));
+  const actual=ordinaryVisualPageEvidence(page,frame,body,image,0,[],groups,section,doc);assert.deepEqual(actual.bodyTranslationMissing.filter(n=>indices.includes(n)),[]);assert.deepEqual(actual.retainedPlacementPending,indices);assert.equal(ordinaryVisualPageComplete(frame,body,image,section,terms,doc),false);
+  assert.deepEqual(readNativeMainApprovedWholeReadingEvidence({...projection},doc,body,page,()=>true),[]);valid=false;assert.equal(groups[0].current(),false);
+ }
+});
