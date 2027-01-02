@@ -99,3 +99,13 @@ test('exact source-byte fast comparison checks each word/tail, refuses fast path
  const shared=new Uint8Array(new SharedArrayBuffer(65));assert.equal(fast(a,shared),null);
  let reads=0;Object.defineProperty(b,'byteOffset',{get(){reads++;throw Error('override');}});assert.equal(fast(a,b),null);assert.equal(reads,0);
 });
+
+test('independent small rendered owners need actual nonzero ink changes, not a fixed number of pixels or scopes',()=>{
+ const w=104,h=8,frame=()=>({w,h,pixels:new Uint8ClampedArray(w*h*4).fill(255),point:(x,y)=>[x,y]});
+ const original=frame(),clean=frame(),expected=frame(),candidate=frame(),scopes=[],used=[];
+ const mark=(f,x,y,n)=>{const k=(y*w+x)*4;f.pixels[k]=f.pixels[k+1]=f.pixels[k+2]=n;};
+ for(let i=0;i<25;i++){const x=i*4;scopes.push([x,0,x+3,4]);used.push(true);mark(original,x,1,200);mark(expected,x+1,2,180);mark(candidate,x+1,2,180);}
+ const x={original,clean,expected,candidate,scopes,protectedSource:[],used};const proof=proveNativeParagraphRenderScale(x);assert.ok(proof);assert.deepEqual(proof.omitted,Array(25).fill(1));assert.deepEqual(proof.written,Array(25).fill(1));
+ mark(candidate,102,6,0);assert.equal(proveNativeParagraphRenderScale(x),null);
+ mark(candidate,102,6,255);mark(original,0,1,255);assert.equal(proveNativeParagraphRenderScale(x),null);
+});

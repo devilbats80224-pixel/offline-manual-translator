@@ -104,8 +104,8 @@ function proveOwnedNativeRenderScale({original,clean,expected,candidate,scopes,p
  try{
   const frames=[original,clean,expected,candidate,...(compositor?[compositor.visible,compositor.mask]:[])],a=original;
   if(compositor&&frames.some(f=>{const d=f&&Object.getOwnPropertyDescriptor(f,'pixels');return !d||!Object.hasOwn(d,'value')||!reviewedFixedBytes(d.value,true);}))return hold('frame-fixed-bytes');
-  if(!independentNativeParagraphFrames(frames)||!Number.isSafeInteger(a?.w)||!Number.isSafeInteger(a.h)||a.w<1||a.h<1||a.w*a.h>maxPixels||
-    !Array.isArray(scopes)||scopes.length<minimum||scopes.length>24||newTargetScopes!==null&&(!compositor||!Array.isArray(newTargetScopes)||!newTargetScopes.length||newTargetScopes.length>24)||!Array.isArray(used)||used.length!==(newTargetScopes??scopes).length||used.some(v=>typeof v!=='boolean')||!used.some(Boolean)||!Array.isArray(protectedSource)||
+  if(!independentNativeParagraphFrames(frames)||!Number.isSafeInteger(a?.w)||!Number.isSafeInteger(a.h)||a.w<1||a.h<1||!Number.isSafeInteger(a.w*a.h*4)||
+    !Array.isArray(scopes)||scopes.length<minimum||newTargetScopes!==null&&(!compositor||!Array.isArray(newTargetScopes)||!newTargetScopes.length)||!Array.isArray(used)||used.length!==(newTargetScopes??scopes).length||used.some(v=>typeof v!=='boolean')||!used.some(Boolean)||!Array.isArray(protectedSource)||
     frames.some(f=>f?.w!==a.w||f.h!==a.h||!(f.pixels instanceof Uint8ClampedArray)||f.pixels.length!==a.w*a.h*4||typeof f.point!=='function'))return hold('frame-shape');
   const points=q=>[[q[0],q[1]],[q[0],q[3]],[q[2],q[1]],[q[2],q[3]]];
   const project=q=>{
@@ -128,7 +128,7 @@ function proveOwnedNativeRenderScale({original,clean,expected,candidate,scopes,p
   const parseBackground=(a,n)=>Array.isArray(a)&&a.length===n?a.map(v=>typeof v==='string'&&/^#[0-9a-f]{6}$/u.test(v)?[1,3,5].map(i=>parseInt(v.slice(i,i+2),16)):null):null,
    sourceBg=backgrounds?parseBackground(backgrounds.source,slots.length):null,targetBg=backgrounds?parseBackground(backgrounds.target,targetSlots.length):null,rawMask=backgrounds!==null;
   if(rawMask&&(!compositor||!sourceBg||!targetBg||sourceBg.some(v=>!v)||targetBg.some(v=>!v)))return hold('source-background-identity');
-  if(sourceInks!==null&&(!inks||inks.some((v,i)=>!v||(!rawMask&&(Math.max(...v)>200||Math.min(...v)>127))||(rawMask&&v.every((c,j)=>c===sourceBg[i][j])))))return hold('source-ink-identity');
+  if(sourceInks!==null&&(!inks||inks.some((v,i)=>!v||(!rawMask&&v.every(c=>c===255))||(rawMask&&v.every((c,j)=>c===sourceBg[i][j])))))return hold('source-ink-identity');
   const backgroundEqual=(p,k,bg)=>bg.every((v,i)=>p[k+i]===v);
   const backgroundCoverage=(p,k,ink,bg)=>{
    const ratios=[];for(let j=0;j<3;j++){const n=ink[j]-bg[j],v=p[k+j];if(v<Math.min(ink[j],bg[j])||v>Math.max(ink[j],bg[j]))return 0;if(n===0){if(v!==bg[j])return 0;}else ratios.push((v-bg[j])/n);}
@@ -136,11 +136,10 @@ function proveOwnedNativeRenderScale({original,clean,expected,candidate,scopes,p
   };
   // Exact authenticated source ink on strictly white, not a tolerance for
   // arbitrary colored artwork. All RGB channels must agree on one alpha
-  // after the only allowed integer rounding. At least 75% source ink is
-  // needed for the dark/foreground count, stronger than black's old floor.
+  // after the only allowed integer rounding. Strong-ink counts remain diagnostic;
+  // complete actual nonzero source and target changes are the acceptance.
   const coverage=(p,k,ink)=>{
-   const aa=ink.map((n,i)=>(255-p[k+i])/(255-n)),m=aa.reduce((a,b)=>a+b,0)/3;
-   return m>0&&m<=1&&ink.every((n,i)=>Math.abs(p[k+i]-(255-(255-n)*m))<=1)?m:0;
+   return backgroundCoverage(p,k,ink,[255,255,255]);
   };
   const [o,c,e,f,v,m]=frames.map(v=>v.pixels),removed=slots.map(()=>0),added=targetSlots.map(()=>0),omitted=slots.map(()=>0),written=targetSlots.map(()=>0);
   const exteriorHold=()=>{
@@ -199,6 +198,12 @@ function proveOwnedNativeRenderScale({original,clean,expected,candidate,scopes,p
     if(inks){if(!used[targetOwner])return hold('unused-target-slot');
      if(compositor){
       if(m[k]!==m[k+1]||m[k]!==m[k+2]||m[k]===255)return hold('authored-mask-coverage');
+      // The independently rendered black mask is the alpha coverage, not a
+      // dark-pixel popularity test. Every actual color channel must be
+      // physically possible at this alpha over the authenticated background
+      // for some legal RGB ink. Integer compositing may round by one.
+      const alpha=(255-m[k])/255,bg=rawMask?targetBg[targetOwner]:[255,255,255];
+      if(bg.some((b,j)=>e[k+j]<Math.floor(b*(1-alpha))||e[k+j]>Math.ceil(b*(1-alpha)+255*alpha)))return hold('authored-mask-color-impossible');
       if(rawMask?!backgroundEqual(c,k,targetBg[targetOwner]):low(c,k)!==255)return hold('target-clean-nonwhite');
       written[targetOwner]++;if(m[k]<=63)added[targetOwner]++;
      }else{const a=coverage(e,k,inks[targetOwner]);if(!a)return hold('target-ink-mixture');if(low(c,k)!==255)return hold('target-clean-nonwhite');written[targetOwner]++;if(a>=.75)added[targetOwner]++;}
@@ -207,10 +212,8 @@ function proveOwnedNativeRenderScale({original,clean,expected,candidate,scopes,p
     written[targetOwner]++;if(high(e,k)<128)added[targetOwner]++;}
    }
   }
-  if(slots.some((_,i)=>removed[i]<8))return hold('source-dark-count');
-  if(slots.some((_,i)=>omitted[i]<20))return hold('source-changed-count');
-  if(targetSlots.some((_,i)=>used[i]&&added[i]<8))return hold('target-dark-count');
-  if(targetSlots.some((_,i)=>used[i]&&written[i]<20))return hold('target-changed-count');
+  if(slots.some((_,i)=>omitted[i]===0))return hold('source-changed-count');
+  if(targetSlots.some((_,i)=>used[i]&&written[i]===0))return hold('target-changed-count');
   if(targetSlots.some((_,i)=>!used[i]&&(added[i]!==0||written[i]!==0)))return hold('unused-target-delta');
   return {removed,added,omitted,written,unused:used.filter(v=>!v).length,exteriorChanged:0,protectedChanged:0};
  }catch(e){return hold(['scope','geometry'].includes(e?.message)?'scope-'+e.message:'pixel-exception');}
@@ -218,7 +221,7 @@ function proveOwnedNativeRenderScale({original,clean,expected,candidate,scopes,p
 // Existing paragraph gate retains a minimum of two physical scopes.
 export function proveNativeParagraphRenderScale(input){return proveOwnedNativeRenderScale(input,2);}
 // Independently bound single-member reviewed native roles may have one
-// source line. All the same pixel thresholds and independence apply.
+// source line. The same actual source ink, geometry and independent target checks apply.
 export function proveNativeLogicalRoleRenderScale(input){return proveOwnedNativeRenderScale(input,1);}
 export function proveNativeLogicalRoleSourceInkRenderScale(input,sourceInks,onRefusal){if(!Array.isArray(sourceInks)){try{onRefusal?.('source-ink-identity');}catch{}return null;}return proveOwnedNativeRenderScale(input,1,sourceInks,onRefusal);}
 // Pixel comparison only. Caller must independently construct/decode the
@@ -485,7 +488,7 @@ export async function prepareReviewedSingletonJointCarrierInput({inputs,source,o
   if(currentRecords.some(r=>r.doc!==doc)||frozen.some((x,i)=>x.plan.page!==page||x.plan.edition!==edition||i&&x.plan.members[0]<=frozen[i-1].plan.members[0])||groups.some(g=>g.members[0].page!==page))return null;
   let valid=true;const live=()=>{try{return valid=valid&&!signal?.aborted&&inputs.length===frozen.length&&frozen.every((x,i)=>Object.getOwnPropertyDescriptor(inputs,String(i))?.value===x&&reviewedSingletonCarrierInputCurrent(x,source));}catch{return valid=false;}};
   const scopes=frozen.flatMap(x=>x.plan.scopes),indices=frozen.flatMap(x=>x.plan.rawIndices),selectedGroups=frozen.flatMap(x=>x.plan.omitted.binding.selectedOperatorGroups),selectedRaw=frozen.flatMap(x=>x.plan.omitted.binding.selectedRawSHAs);
-  if(scopes.length>24||new Set(indices).size!==indices.length||new Set(selectedGroups.flat()).size!==selectedGroups.flat().length||scopes.some((q,i)=>scopes.some((r,j)=>i!==j&&overlapScopes(q,r)))||!live())return null;
+  if(new Set(indices).size!==indices.length||new Set(selectedGroups.flat()).size!==selectedGroups.flat().length||scopes.some((q,i)=>scopes.some((r,j)=>i!==j&&overlapScopes(q,r)))||!live())return null;
   if(await jointHash(source)!==edition||!live())return null;
   task=open(source.slice());const pdf=await task.promise,p=await pdf.getPage(page),raw=await p.getTextContent(),list=await p.getOperatorList();
   if(!live()||p.rotate!==0||pdf.numPages!==doc.sections.length||!exact(p.view,doc.sections[page-1].view.viewBox))return null;
