@@ -96,7 +96,7 @@ export function nativeFigureCaptionPlan({source,target,box,items,opList,ops}={})
  const matched=[],stack=[];
  let transform=true,object=null;
  const {fnArray:f,argsArray:a}=opList;
- if(!f||!a||f.length!==a.length||f.length>60000)return null;
+ if(!f||!a||f.length!==a.length)return null;
  for(let i=0;i<f.length;i++){
    const op=f[i],args=a[i],v=args?.[0];
    if(op===ops.save||op===ops.paintFormXObjectBegin){stack.push(transform);

@@ -293,7 +293,7 @@ export async function verifyReviewedSingletonComposedSave({host,output,stampedSc
  try{
   const live=()=>!signal?.aborted&&current()===true&&reviewedSingletonHostCurrent(host);
   if(!live())return hold('source-current');
-  if(!(output instanceof Uint8Array)||!Array.isArray(stampedScopes)||stampedScopes.length>512||typeof open!=='function'||typeof createCanvas!=='function')return hold('input-bound');
+  if(!(output instanceof Uint8Array)||!Array.isArray(stampedScopes)||typeof open!=='function'||typeof createCanvas!=='function')return hold('input-bound');
   const candidate=host.read(),b=host.binding,page=b.pageNumber,sha=await hash(output);
   if(!live())return hold('source-current');
   if(await hash(candidate)!==b.finalSha)return hold('candidate-digest');
@@ -331,7 +331,7 @@ export function reviewedSingletonComposedPixels(x,y,protectedScopes,stamps,onRef
  try{
   if(!independentNativeParagraphFrames([x,y])||!Number.isSafeInteger(x.w)||!Number.isSafeInteger(x.h)||x.w<1||x.h<1||!Number.isSafeInteger(x.w*x.h*4)||x.w!==y.w||x.h!==y.h||x.pixels.length!==x.w*x.h*4||x.pixels.length!==y.pixels.length)return hold('pixel-shape');
   const valid=q=>Array.isArray(q)&&q.length===4&&q.every(Number.isFinite)&&q[0]<q[2]&&q[1]<q[3];
-  if(!Array.isArray(protectedScopes)||!protectedScopes.length||!protectedScopes.every(valid)||!Array.isArray(stamps)||stamps.length>512||!stamps.every(valid))return hold('pixel-geometry');
+  if(!Array.isArray(protectedScopes)||!protectedScopes.length||!protectedScopes.every(valid)||!Array.isArray(stamps)||!stamps.every(valid))return hold('pixel-geometry');
   const project=(q,halo=0)=>{const [l,t]=x.point(q[0],q[3]),[r,d]=x.point(q[2],q[1]);return [Math.floor(l)-halo,Math.floor(t)-halo,Math.ceil(r)+halo,Math.ceil(d)+halo];};
   const protectedPixels=protectedScopes.map(q=>project(q,1)),allowed=stamps.map(q=>project(q)),inside=(q,i,j)=>q[0]<=i&&i<q[2]&&q[1]<=j&&j<q[3];
   if(!protectedPixels.every(valid)||allowed.some(q=>!valid(q)||q[0]<0||q[1]<0||q[2]>x.w||q[3]>x.h))return hold('pixel-geometry');
@@ -457,7 +457,7 @@ export async function verifyReviewedMultiPageComposedSave({host,output,stampedPa
   const stamps=stampedPages.map(x=>({page:x.page,scopes:x.scopes.map(q=>q.slice())})),pages=host.binding.pages,candidate=host.read(),sha=await hash(output);
   if(!live()||await hash(candidate)!==host.binding.finalSha||stamps.some((x,i)=>x.page!==pages[i]))return false;
   const valid=q=>Array.isArray(q)&&q.length===4&&q.every(Number.isFinite)&&q[0]<q[2]&&q[1]<q[3],overlap=(a,z)=>a[0]<z[2]&&a[2]>z[0]&&a[1]<z[3]&&a[3]>z[1];
-  if(stamps.some((x,i)=>x.scopes.length>512||!x.scopes.every(valid)||x.scopes.some(q=>host.hosts[i].binding.scopes.some(s=>overlap(q,s)))))return false;
+  if(stamps.some((x,i)=>!x.scopes.every(valid)||x.scopes.some(q=>host.hosts[i].binding.scopes.some(s=>overlap(q,s)))))return false;
   if(sha!==host.binding.finalSha){
    const changed=stamps.filter(x=>x.scopes.length).map(x=>x.page);if(!changed.length)return false;
    const graph=changed.length===1?await proveNativeLogicalRoleCarrierPreservation({clean:candidate,cleanSha:host.binding.finalSha,candidate:output,selectedPage:changed[0],current:live}):await proveNativeMultiPageCarrierPreservation({clean:candidate,cleanSha:host.binding.finalSha,candidate:output,selectedPages:changed,current:live});

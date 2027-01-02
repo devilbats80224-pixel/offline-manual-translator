@@ -43,7 +43,7 @@ function attachMixedOccurrenceCarrier(doc,page,line,index){
 async function boundedCarrierStream(stream){
  if(!(stream instanceof PDFRawStream)||stream.dict.has(N('DecodeParms'))||stream.dict.has(N('F'))||stream.dict.has(N('FFilter'))||String(stream.dict.get(N('Filter')))!=='/FlateDecode')return null;
  const bytes=stream.getContents(),length=stream.dict.lookup(N('Length'));
- if(!bytes.length||bytes.length>65536||!(length instanceof PDFNumber)||length.asNumber()!==bytes.length||!globalThis.DecompressionStream)return null;
+ if(!bytes.length||!(length instanceof PDFNumber)||length.asNumber()!==bytes.length||!globalThis.DecompressionStream)return null;
  const reader=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate')).getReader();
  try{const out=new Uint8Array(65536);let at=0;while(true){const v=await reader.read();if(v.done)break;if(at+v.value.length>out.length){await reader.cancel();return null;}out.set(v.value,at);at+=v.value.length;}return Array.from(out.subarray(0,at),c=>String.fromCharCode(c)).join('');}
  finally{reader.releaseLock();}
@@ -158,7 +158,7 @@ export async function paintAtomicPrimaryMixedCandidate({plan,createCanvas,signal
   for(const line of lines){let canvas;try{
    if(!current())return null;const [L,,,T]=line.box,foreground=paintAtomicPrimaryForegroundLine(line,createCanvas);
    if(!foreground)return null;const {width:w,height:h}=foreground;canvas=foreground.canvas;
-   const png=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));if(!png||png.size>4*1024*1024||!current())return null;
+   const png=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));if(!png||!current())return null;
    const image=await doc.embedPng(await png.arrayBuffer());if(!current())return null;page.drawImage(image,{x:L,y:T-h/scale,width:w/scale,height:h/scale});
   }finally{if(canvas)canvas.width=canvas.height=1;}}
   // PDF-lib drawImage normalizes this annotation-free page and creates a

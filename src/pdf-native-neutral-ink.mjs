@@ -142,7 +142,7 @@ function relativeResetShowGroup(source,list,ops,resolveFont,rendererVersion){
 // OCR. The original glyph extent owns an actual selected-omission probe only.
 export function planNeutralNativeInk({source,box,items,list,ops,viewport,probe,top,bottom,width,height,resolveFont,rendererVersion}={}){
  try{
-  if(typeof source!=='string'||!source.trim()||source.length>240||!box||!Array.isArray(items)||items.length>60000||!list?.fnArray||list.fnArray.length>60000||!rectangle(probe,width,height)||!Number.isSafeInteger(width*height*4)||!Number.isFinite(top)||!Number.isFinite(bottom))return null;
+  if(typeof source!=='string'||!source.trim()||!box||!Array.isArray(items)||!list?.fnArray||!rectangle(probe,width,height)||!Number.isSafeInteger(width*height*4)||!Number.isFinite(top)||!Number.isFinite(bottom))return null;
   const matches=items.filter(i=>i?.str===source),item=matches[0],t=item?.transform;
   if(matches.length!==1||item.dir!=='ltr'||!Array.isArray(t)||t.length!==6||t.some(v=>!Number.isFinite(v))||t[0]<=0||t[3]<=0||Math.abs(t[1])>.02||Math.abs(t[2])>.02||!close(t[4],box.x,.2)||!close(t[5],box.y,.2)||!close(item.width,box.w,.5)||!close(item.height,box.h,.24))return null;
   const extent=(x,y,w,h)=>{

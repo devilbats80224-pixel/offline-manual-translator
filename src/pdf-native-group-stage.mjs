@@ -48,14 +48,14 @@ async function stageInkGroup({source,profile,adapters}={},parallel){
     ['inspectOriginal','writeIsolated','inspectDraft','readPlanes'].some(k=>typeof adapters[k]!=='function'))return null;
  const sealed=new Uint8Array(source);
  let intent;try{intent=structuredClone(profile);}catch{return null;}
- if(!sig(intent.sourceSha)||!Number.isSafeInteger(intent.pageNumber)||intent.pageNumber<1||intent.pageNumber>2048||
+ if(!sig(intent.sourceSha)||!Number.isSafeInteger(intent.pageNumber)||intent.pageNumber<1||
     !sig(intent.receipt?.sha256)||intent.receipt.streamRef!==intent.streamRef||
     !Array.isArray(intent.receipt.spans)||intent.receipt.spans.length<2||intent.receipt.spans.length>16)return null;
  try{
   const sourceSha=await digest(sealed);if(sourceSha!==intent.sourceSha)return null;
   const identity=Object.freeze({sourceSha,pageNumber:intent.pageNumber,streamRef:intent.streamRef});
   const raw=await adapters.inspectOriginal({pdfBytes:sealed.slice(),...identity});
-  if(!matches(identity,raw)||!(raw.decodedBytes instanceof Uint8Array)||raw.decodedBytes.length>65536)return null;
+  if(!matches(identity,raw)||!(raw.decodedBytes instanceof Uint8Array))return null;
   const decoded=new Uint8Array(raw.decodedBytes);
   if(await digest(decoded)!==intent.receipt.sha256)return null;
   const replacement=await prepareNativeInkGroupForReview({...intent,decodedBytes:decoded});

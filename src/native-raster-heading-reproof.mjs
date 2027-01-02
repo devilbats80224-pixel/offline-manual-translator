@@ -46,7 +46,7 @@ export function nativeRasterHeadingReproof({page,raw,list,OPS,viewport,rotation}
  const load=()=>sourcePromise??=(async()=>{
   const pageNumber=page?.pageNumber;
   if(rotation!==0||page?.rotate!==0||!Number.isSafeInteger(pageNumber)||pageNumber<1||!Array.isArray(raw?.items)||raw.items.length>1500||
-     !Array.isArray(list?.fnArray)||!Array.isArray(list?.argsArray)||list.fnArray.length>6000||list.fnArray.length!==list.argsArray.length)return null;
+     !Array.isArray(list?.fnArray)||!Array.isArray(list?.argsArray)||list.fnArray.length!==list.argsArray.length)return null;
   const initial=rawSeal(raw.items),operatorSeal=adjacentOperatorSnapshot(list)?.seal;
   if(!operatorSeal)return null;
   const actualRaw=await page.getTextContent(),actualList=await page.getOperatorList();

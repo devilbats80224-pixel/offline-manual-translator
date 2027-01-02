@@ -109,7 +109,7 @@ export function proveAtomicDefaultSourceRemoval({original:a,clean:b,candidate:c,
 // highlight, arbitrary nearby mark, or full-page fill.
 export function proveAtomicSelectedUnderlineMarks({list,OPS,trace,selectedShows,view}={}){
  try{
-  if(!list||!Array.isArray(list.fnArray)||!Array.isArray(list.argsArray)||list.fnArray.length!==list.argsArray.length||list.fnArray.length>6000||
+  if(!list||!Array.isArray(list.fnArray)||!Array.isArray(list.argsArray)||list.fnArray.length!==list.argsArray.length||
     !Array.isArray(trace?.out)||!Array.isArray(selectedShows)||!selectedShows.length||new Set(selectedShows).size!==selectedShows.length||!selectedShows.every(n=>Number.isSafeInteger(n)&&n>=0&&n<list.fnArray.length)||!valid(view))return null;
   const selected=new Set(selectedShows),identity=[1,0,0,1,0,0],stack=[],marks=[],seenShows=new Set(),seenPaths=new Set();
   let m=identity,black=true,stableGraphics=true,lastBegin=-1,lastEnd=-1,chainEnd=-1;

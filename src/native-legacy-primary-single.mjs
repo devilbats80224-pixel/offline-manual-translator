@@ -20,7 +20,7 @@ export function legacyPrimarySingleWire(edition,p){
  try{
   if(!hash(edition)||!data(p,['pageNumber','view','displayRotation','rows'])||!Number.isSafeInteger(p.pageNumber)||p.pageNumber<1||p.displayRotation!==0||!dense(p.view,4)||!p.view.every(num)||p.view[0]>=p.view[2]||p.view[1]>=p.view[3]||!dense(p.rows,1))return null;
   const r=p.rows[0];if(!data(r,['kind','rowIndex','original','localized','current','group','revision','boxes'])||r.kind!=='legacy-primary-single'||!Number.isSafeInteger(r.rowIndex)||r.rowIndex<0||r.rowIndex>249||!Number.isSafeInteger(r.revision)||r.revision<1||typeof r.original!=='string'||r.original.length>240||typeof r.localized!=='string'||r.localized.length>96||r.localized!==r.current||!/[\p{Script=Han}]/u.test(r.localized)||!dense(r.boxes,1))return null;
-  const b=r.boxes[0];if(!data(b,['x','y','w','h'])||![b.x,b.y,b.w,b.h].every(num)||b.w<8||b.h<8||b.h>18)return null;
+  const b=r.boxes[0];if(!data(b,['x','y','w','h'])||![b.x,b.y,b.w,b.h].every(num)||b.w<=0||b.h<=0)return null;
   const q=scoped(b);if(q[0]<p.view[0]||q[1]<p.view[1]||q[2]>p.view[2]||q[3]>p.view[3])return null;
   const entries=catalog.filter(e=>e.edition===edition&&e.page===p.pageNumber&&e.rotation===0&&e.nativeGroups===true);
   if(entries.length!==1)return null;const e=entries[0],pins=(e.legacyCompletePrimary??[]).filter(pin=>r.group==='public-legacy-complete-'+edition+':'+p.pageNumber+':'+pin.member&&e.members[pin.member]?.index===r.rowIndex&&pin.sourceSHA===sha(r.original)&&pin.targetSHA===sha(r.localized)&&e.members[pin.member].target===r.localized);

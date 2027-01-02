@@ -61,7 +61,7 @@ const ownerStamp=o=>JSON.stringify([o.role,o.sourceSHA,o.geometrySHA,o.indices,o
 function linePlan(doc,page,label,view,regions,inventory){
  try{
   const section=doc.sections?.[page-1],owners=nativeItemOwnershipForDocument(doc,page)?.rows,r=label?.rect,text=norm(label?.text);
-  if(!/^[a-f0-9]{64}$/u.test(doc.fileDigest??'')||!section||section.p!==page||view.rotation!==0||section.view.rotation!==0||!owners||!rect(r)||!text||text.length>512||label.kind!=='label'||label.readingOnly!==true||
+  if(!/^[a-f0-9]{64}$/u.test(doc.fileDigest??'')||!section||section.p!==page||view.rotation!==0||section.view.rotation!==0||!owners||!rect(r)||!text||label.kind!=='label'||label.readingOnly!==true||
    !Number.isFinite(label.confidence)||label.confidence<82||label.confidence>100||!inventory?.vector||inventory.annotationUnknown!==false||inventory.annotation!==false||inventory.unboundRaster!==false||
    inventory.rasterCount!==regions.length||!regions.every(rect)||regions.some(q=>overlap(q,{x:r.x-2,y:r.y-2,w:r.w+4,h:r.h+4})>0))return null;
   const rawRaster=doc.rasterAt?.(page);

@@ -26,7 +26,7 @@ export function encodeNativeUniformPalettePng({pixels,width,height,ink,current}=
   if(!nonzero||!equalReviewedFixedBytes(copyReviewedFixedBytes(pixels),sealed)||current()!==true)return null;
   const ihdr=new Uint8Array(13),d=new DataView(ihdr.buffer);d.setUint32(0,width);d.setUint32(4,height);ihdr[8]=8;ihdr[9]=6;
   const chunks=[magic,chunk('IHDR',ihdr),chunk('IDAT',zlibSync(scan,{level:6})),chunk('IEND',new Uint8Array(0))],length=chunks.reduce((n,b)=>n+b.length,0);
-  if(length>4*1024*1024||!equalReviewedFixedBytes(copyReviewedFixedBytes(pixels),sealed)||current()!==true)return null;
+  if(!Number.isSafeInteger(length)||!equalReviewedFixedBytes(copyReviewedFixedBytes(pixels),sealed)||current()!==true)return null;
   const png=new Uint8Array(length);let at=0;for(const b of chunks){png.set(b,at);at+=b.length;}
   return at===length&&current()===true&&equalReviewedFixedBytes(copyReviewedFixedBytes(pixels),sealed)?png:null;
  }catch{return null;}

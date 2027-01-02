@@ -20,7 +20,7 @@ test('ordinary exact matching crosses actual bounded transcript rather than 24 p
  const rows=fixture(),source=rows.map(r=>r.text).join('').replace(/\s/gu,'');
  assert.equal(matchBounded(rows,scope,source,{microIdentity:true})?.[0]?.at(-1),24);
  const long=Array.from({length:81},(_,i)=>({text:String(i).padStart(2,'0')+'ABCDE',eligible:true,bounds:[1,3,5,12]})),text=long.map(r=>r.text).join('');
- assert.equal(matchBounded(long,scope,text)?.[0]?.length,81);assert.equal(match(long,scope,text),null);
+ assert.equal(matchBounded(long,scope,text)?.[0]?.length,81);assert.equal(match(long,scope,text)?.[0]?.length,81);
  const foreign=long.map(r=>({...r}));foreign[28].bounds=[299,3,310,12];assert.equal(matchBounded(foreign,scope,text)?.length,0);
  assert.equal(matchBounded([...long,...long],scope,text)?.length,2);
  const fi=[{text:'\uFB01',eligible:true,bounds:[1,3,5,12]}];assert.equal(matchBounded(fi,scope,'fi',{ligatureFi:true})?.length,1);assert.equal(matchBounded(fi,scope,'fi')?.length,0);

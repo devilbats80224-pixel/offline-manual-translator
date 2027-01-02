@@ -40,7 +40,7 @@ export function legacyPrimaryMultiWire(edition,p){
   if(!hash(edition)||!data(p,['pageNumber','view','displayRotation','rows'])||!integer(p.pageNumber,1,24)||p.displayRotation!==0||!valid(p.view)||!dense(p.rows,1))return null;
   const r=p.rows[0];
   if(!data(r,['kind','rowIndex','original','localized','current','group','revision','anchorSHA','boxes'])||r.kind!=='legacy-primary-multiline'||!integer(r.rowIndex,0,249)||!integer(r.revision,1,Number.MAX_SAFE_INTEGER)||!hash(r.anchorSHA)||typeof r.original!=='string'||r.original.length<1||r.original.length>600||typeof r.localized!=='string'||r.localized.length<1||r.localized.length>300||r.localized!==r.current||!/[\p{Script=Han}]/u.test(r.localized)||/[\r\n\u2028\u2029]/u.test(r.localized)||!Array.isArray(r.boxes)||!integer(r.boxes.length,2,4)||!dense(r.boxes,r.boxes.length))return null;
-  if(r.boxes.some(b=>!data(b,['x','y','w','h'])||![b.x,b.y,b.w,b.h].every(num)||b.w<8||b.h<8||b.h>18||!inside(scoped(b),p.view)))return null;
+  if(r.boxes.some(b=>!data(b,['x','y','w','h'])||![b.x,b.y,b.w,b.h].every(num)||b.w<=0||b.h<=0||!inside(scoped(b),p.view)))return null;
   const e=catalog.filter(e=>e.edition===edition&&e.page===p.pageNumber&&e.rotation===0&&e.nativeGroups===true);if(e.length!==1)return null;
   const pins=(e[0].legacyCompletePrimary??[]).filter(pin=>r.group==='public-legacy-complete-'+edition+':'+p.pageNumber+':'+pin.member&&e[0].members[pin.member]?.index===r.rowIndex&&pin.sourceSHA===sha(r.original)&&pin.targetSHA===sha(r.localized)&&e[0].members[pin.member].target===r.localized);
   if(pins.length!==1)return null;
@@ -266,7 +266,6 @@ export async function prepareLegacyPrimaryMultiCandidate({source,sourceSha,reque
   }
   const frames=[],variants=[sealed,...soloClean.map(q=>q.bytes),clean.bytes,...soloVisible.map(q=>q.visiblePdf),visible.visiblePdf,final,...foregroundVariants];
   const pixelsPerRender=[1,1.5].reduce((sum,scale)=>sum+Math.ceil((wire.view[2]-wire.view[0])*scale)*Math.ceil((wire.view[3]-wire.view[1])*scale),0);
-  if(pixelsPerRender*4*variants.length>96*1024*1024||variants.reduce((sum,q)=>sum+q.length,0)>64*1024*1024){stage('legacy-multi-reopen-budget');return null;}
   for(const bytes of variants){const q=await readPage(open,bytes,wire.pageNumber,createCanvas,signal);if(!q||!current()){stage('legacy-multi-reopen-frame');return null;}frames.push(q);}
   const n=scopes.length,a=frames[0],b=frames[n+1],v=frames[2*n+2],f=frames[2*n+3];if(frames.some(q=>q.pages!==a.pages||q.rotation!==a.rotation||!same(q.view,a.view))){stage('legacy-multi-reopen-shape');return null;}const itemOwners=owner.o.indices.map(i=>raw.items[i]).filter(x=>x.str.trim()),remaining=a.items.filter(item=>!itemOwners.some(x=>same(item,[x.str,x.transform,x.width,x.height]))),added=[];let at=0;
   for(const item of f.items){if(at<b.items.length&&same(item,b.items[at]))at++;else added.push(item);}

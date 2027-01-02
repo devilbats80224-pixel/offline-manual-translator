@@ -64,7 +64,7 @@ export function recoverCanonicalRotatedShows({items,ids,trace,viewport:v,source}
   const candidates=trace.out.flatMap(r=>{const q=valid(r.bounds)&&project(r.bounds,v);return q&&raw.some(x=>inside(q,x.box,eps))?[{row:r,box:q,text:compact(r.text)}]:[];});
   if(!candidates.length||candidates.length>332||candidates.some(x=>!x.text||!x.row.ordinaryVisualEligible||x.row.style?.ink!=='#000000'))return null;
   const wanted=compact(source),memo=new Map(),shape=x=>JSON.stringify([x.text,x.box]);
-  const walk=(i,pos)=>{const key=i+':'+pos;if(memo.has(key))return memo.get(key);if(memo.size>6000)throw Error('source reconstruction budget');if(i===candidates.length)return pos===wanted.length?[[]]:[];
+  const walk=(i,pos)=>{const key=i+':'+pos;if(memo.has(key))return memo.get(key);if(i===candidates.length)return pos===wanted.length?[[]]:[];
    const x=candidates[i],out=[],add=rows=>{for(const row of rows){const stamp=JSON.stringify(row.map(j=>shape(candidates[j])));if(!out.some(v=>JSON.stringify(v.map(j=>shape(candidates[j])))===stamp))out.push(row);if(out.length>=2)break;}};
    if(wanted.startsWith(x.text,pos))add(walk(i+1,pos+x.text.length).map(row=>[i,...row]));if(out.length<2)add(walk(i+1,pos));memo.set(key,out);return out;
   };
@@ -268,7 +268,7 @@ const rotatedFont=font=>'"'+font+'","Noto Sans CJK TC","PingFang TC","Microsoft 
 export function fitRotatedOrdinarySourceBands({r,q,W,H,hard,other,committed,nominal,viewport,font,make,base,forbidden}={}){
  const white=(data,k)=>data[k]===255&&data[k+1]===255&&data[k+2]===255&&data[k+3]===255;let target=null;
  const bands=rotatedOrdinarySourceLineEnvelopes(r.supports);
- const anchors=r.literalAnchors??[];if((bands.length<2&&!anchors.length)||bands.length>24)return null;
+ const anchors=r.literalAnchors??[];if((bands.length<2&&!anchors.length))return null;
  const parts=r.target.match(/[^\s\p{Script=Han}]+|\p{Script=Han}|\s+/gu)??[],obstacles=[...hard,...other,...committed],layer=make(W,H),ctx=layer.getContext('2d',{willReadFrequently:true});ctx.fillStyle='#000000';ctx.textBaseline='alphabetic';
  const bound=[];
  for(const a of anchors){

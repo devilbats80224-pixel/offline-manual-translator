@@ -11,10 +11,10 @@ const nearBand=(a,b)=>a[1]-2<=b[3]&&a[3]+2>=b[1];
 export function bindNativeSplitRow({page,fragments,headingIndex,rowIndices,expectedHeading,expectedRow,graphics}={}){
  if(!page||typeof page.sourceSha!=='string'||!/^[a-f0-9]{64}$/u.test(page.sourceSha)||!Number.isSafeInteger(page.number)||
     page.number<1||page.number>400||page.rotation!==0||page.orderComplete!==true||
-    !finite(page.view)||page.view.length!==4||!area(page.view)||!Array.isArray(fragments)||fragments.length>512||
+    !finite(page.view)||page.view.length!==4||!area(page.view)||!Array.isArray(fragments)||
     !Array.isArray(rowIndices)||rowIndices.length<2||rowIndices.length>6||
     !Number.isSafeInteger(headingIndex)||!graphics||graphics.complete!==true||
-    !Array.isArray(graphics.regions)||graphics.regions.length>512)return null;
+    !Array.isArray(graphics.regions))return null;
  const wantHeading=text(expectedHeading),wantRow=text(expectedRow);
  if(!wantHeading||!wantRow||wantRow.length<12||wantHeading===wantRow)return null;
  const lookup=new Map();

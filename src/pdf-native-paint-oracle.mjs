@@ -51,7 +51,7 @@ export function reopenPdfInkPlanes(input){return reopenPartition(input,scales);}
 
 async function* reopenPartition({source,owned,omitted,retained,binding,sourceRect,paperRect,requiredScales,open,createCanvas,signal,onMemory,sourceCache,onPreparedReferences,timing=false}={},selected){
  const files=[source,owned,omitted,retained], pageNumber=binding?.pageNumber;
- if(!files.every(isPdf)||!Number.isSafeInteger(pageNumber)||pageNumber<1||pageNumber>2048||
+ if(!files.every(isPdf)||!Number.isSafeInteger(pageNumber)||pageNumber<1||
     !box(sourceRect)||paperRect!==undefined&&(!box(paperRect)||!encloses(sourceRect,paperRect))||!same(scales,requiredScales)||
     typeof open!=='function'||typeof createCanvas!=='function'||signal?.aborted)return;
  const payload=files.map(b=>b.slice()),target=sourceRect.slice(),paper=paperRect?.slice(),key=Object.freeze({...binding});
@@ -66,7 +66,7 @@ async function* reopenPartition({source,owned,omitted,retained,binding,sourceRec
    if(signal?.aborted)return;
    const task=open(bytes);held.push({task});
    const doc=await task.promise;
-   if(doc.numPages<pageNumber||doc.numPages>2048)return;
+   if(doc.numPages<pageNumber)return;
    if(held.length>1&&doc.numPages!==held[0].count)return;
    Object.assign(held.at(-1),{page:await doc.getPage(pageNumber),count:doc.numPages});
   }

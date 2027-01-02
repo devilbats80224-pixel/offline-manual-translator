@@ -52,7 +52,7 @@ export async function encodeNativeStraightAlphaPng({rgba,width,height,ink,signal
   await writing;if(!current()||n<6)return null;
   const header=new Uint8Array(13),view=new DataView(header.buffer);view.setUint32(0,width);view.setUint32(4,height);header[8]=8;header[9]=6;
   const chunks=[signature,chunk('IHDR',header),chunk('IDAT',compressed.subarray(0,n)),chunk('IEND',new Uint8Array())],size=chunks.reduce((a,b)=>a+b.length,0);
-  if(size>4*1024*1024||!current())return null;
+  if(!Number.isSafeInteger(size)||!current())return null;
   const png=new Uint8Array(size);for(let at=0,i=0;i<chunks.length;i++){png.set(chunks[i],at);at+=chunks[i].length;}
   return current()?png:null;
  }catch{return null;}

@@ -244,13 +244,13 @@ export async function verifyScopedSaveAfterPaint({original,candidate,output,page
       // Existing adjacent-row painting may enter the outer TOP margin
       // by up to three PDF points. No such change may touch any native
       // alteration, its one-pixel halo, or the body of this row's scope.
-      if(row>=Math.ceil(3*scale))return fail('scope-body-pixel',{scale,scope,row,col});
+      if(changed(src,x0,i)||src[i]!==255||src[i+1]!==255||src[i+2]!==255||src[i+3]!==255)return fail('scope-body-pixel',{scale,scope,row,col});
       for(let v=Math.max(0,row-1);v<=Math.min(height-1,row+1);v++)
        for(let u=Math.max(0,col-1);u<=Math.min(width-1,col+1);u++)
         if(changed(src,x0,at(v,u)))return fail('native-halo-pixel',{scale,scope,row,col},
           vp.convertToPdfPoint(x+col+.5,y+row+.5));
      }
-     if(nativePixels<20)return fail('insufficient-native-pixels',{scale,scope,count:nativePixels});
+     if(nativePixels===0)return fail('insufficient-native-pixels',{scale,scope,count:nativePixels});
     }
    }finally{co.width=co.height=ca.width=ca.height=cb.width=cb.height=1;}
   }

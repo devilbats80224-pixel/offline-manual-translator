@@ -98,7 +98,7 @@ export function matchOwnedShiftedNativeLineShows(rows,scope,b,raw,indices){
 export function matchOwnedAlignedMixedRunShows(rows,scope,b,raw,indices){
  try{
   const items=selectedRawItems(raw,indices,b?.text);
-  if(!items||items.length!==1||!rect(scope)||!Array.isArray(rows)||rows.length>6000)return null;
+  if(!items||items.length!==1||!rect(scope)||!Array.isArray(rows))return null;
   const owner=rawRect(items[0]),identity=compileNativeMicroUnitIdentity(b.text);
   if(!owner||!identity||!inside(owner,scope)||!inside(scope,owner))return null;
   const matches=[];
@@ -132,7 +132,7 @@ export function matchOwnedAlignedMixedRunShows(rows,scope,b,raw,indices){
 export function matchOwnedMixedBaselineLineShows(rows,scope,b,raw,indices){
  try{
   const items=selectedRawItems(raw,indices,b?.text)?.filter(r=>normal(r.str));
-  if(!items?.length||!rect(scope)||!Array.isArray(rows)||rows.length>6000||!Number.isFinite(b.y)||!Number.isFinite(b.h))return null;
+  if(!items?.length||!rect(scope)||!Array.isArray(rows)||!Number.isFinite(b.y)||!Number.isFinite(b.h))return null;
   const rs=items.map(rawRect),identity=compileNativeMicroUnitIdentity(b.text);if(rs.some(q=>!q)||!identity)return null;
   const eq=(a,b)=>Math.abs(a-b)<=.025,tot=normal(b.text),owned=new Set(indices),candidates=[];
   if(!eq(rs[0][0],scope[0])||!eq(rs.at(-1)[2],scope[2]))return null;

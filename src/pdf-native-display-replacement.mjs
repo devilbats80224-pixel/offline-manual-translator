@@ -559,7 +559,7 @@ export async function prepareAdaptiveOpticalTargetFilterSession({open,visible,vi
   stageCurrent=live;if(!live()||await hash(sealed)!==visibleSha||!stage('target-filter-open'))return null;
   task=open(copyReviewedFixedBytes(sealed));const pdf=await task.promise;page=await pdf.getPage(pageNumber);
   const items=(await page.getTextContent()).items.filter(i=>typeof i.str==='string'&&i.str.trim()).map(i=>[i.str,i.transform,i.width,i.height]),list=await page.getOperatorList(),vp=page.getViewport({scale}),w=Math.ceil(vp.width),h=Math.ceil(vp.height);
-  if(pdf.numPages!==expected.pages||page.rotate!==expected.rotation||!same(page.view,expected.view)||!same(items,expected.items)||!Array.isArray(list.fnArray)||!list.fnArray.length||list.fnArray.length>6000||!live()||w!==expected.renders?.[0]?.w||h!==expected.renders?.[0]?.h)return null;
+  if(pdf.numPages!==expected.pages||page.rotate!==expected.rotation||!same(page.view,expected.view)||!same(items,expected.items)||!Array.isArray(list.fnArray)||!list.fnArray.length||!live()||w!==expected.renders?.[0]?.w||h!==expected.renders?.[0]?.h)return null;
   const named=[],paints=[],rasters=rasterBounds(list,OPS,{onUprightNamed:r=>named.push(r),onRasterPaint:r=>paints.push(r)});
   if(rasters.length!==sourceRasterCount+opticalTiles.length||paints.some(r=>r.malformed||r.expected!==r.bound))return null;
   const indices=opticalTiles.map((tile,i)=>{
@@ -1355,7 +1355,6 @@ export async function prepareDisplayNativePageReplacement({source,sourceSha,page
    task=open(sealed.slice());const doc=await task.promise;check();const page=await doc.getPage(pageNumber);check();
    if(page.rotate!==displayRotation)return null;
    const viewport=page.getViewport({scale:2}),list=await page.getOperatorList();check();const raw=await page.getTextContent(),items=raw.items;check();
-   if(list.fnArray.length>6000||items.length>1500)return null;
    const lines=items.filter(i=>typeof i.str==='string').map(i=>i.str);
    const headingReproof=nativeRasterHeadingReproof({page,raw,list,OPS,viewport,rotation:displayRotation});
    if(targets.some(t=>t?.kind==='public-bom')){
@@ -1578,7 +1577,7 @@ export async function prepareTrailingUrlNativeReplacement({source,sourceSha,page
   if(!omitted||!live())return null;
   const plan=omitted.binding.plan,scope=plan.box;
   const protectedScope=Object.freeze([scope[0],scope[1],plan.urlEnd,scope[3]]);
-  if(plan.paintAuthority!==false||!plan.sourceOnly||!plan.traits||plan.prefixTarget.length>96)return null;
+  if(plan.paintAuthority!==false||!plan.sourceOnly||!plan.traits)return null;
   note('trailing-url-omission-raster');
   const before=await readPage(open,sealed,pageNumber,createCanvas,signal,true);if(!live())return null;
   const clean=await readPage(open,omitted.bytes,pageNumber,createCanvas,signal,true);if(!live())return null;
@@ -1648,7 +1647,7 @@ export async function prepareMixedTrailingUrlNativeReplacement({source,sourceSha
  const data=(o,keys)=>o&&Object.getPrototypeOf(o)===Object.prototype&&Reflect.ownKeys(o).length===keys.length&&keys.every(k=>{const d=Object.getOwnPropertyDescriptor(o,k);return d&&Object.hasOwn(d,'value');});
  const keys=['kind','rowIndex','original','target','box'],geometry=['x','y','w','h'];
  const targetShape=t=>data(t,keys)&&['trailing-url-prefix','display'].includes(t.kind)&&Number.isSafeInteger(t.rowIndex)&&t.rowIndex>=0&&t.rowIndex<=249&&
-   typeof t.original==='string'&&t.original.length>=2&&t.original.length<=240&&typeof t.target==='string'&&t.target.length<=96&&/[\p{Script=Han}]/u.test(t.target)&&
+   typeof t.original==='string'&&t.original.length>=2&&typeof t.target==='string'&&/[\p{Script=Han}]/u.test(t.target)&&
    data(t.box,geometry)&&geometry.every(k=>number(t.box[k]))&&t.box.w>0&&t.box.h>0;
  const dense=a=>Array.isArray(a)&&Object.getPrototypeOf(a)===Array.prototype&&Reflect.ownKeys(a).length===a.length+1&&Array.from({length:a.length},(_,i)=>Object.getOwnPropertyDescriptor(a,String(i))).every(d=>d&&Object.hasOwn(d,'value'));
  if(!(source instanceof Uint8Array)||Object.getPrototypeOf(source)!==Uint8Array.prototype||!/^[a-f0-9]{64}$/u.test(sourceSha??'')||

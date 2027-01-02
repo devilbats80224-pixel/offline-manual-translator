@@ -6,7 +6,7 @@ const rgb=x=>typeof x==='string'&&/^#[\da-f]{6}$/iu.test(x);
 const identity=x=>x?.length===6&&Array.from(x).every((v,i)=>exact(v,[1,0,0,1,0,0][i],.00001));
 export function sourceInkFont(list,indices,ops){
  const fn=list?.fnArray,args=list?.argsArray;
- if(!fn||!args||fn.length!==args.length||fn.length>60000)return null;
+ if(!fn||!args||fn.length!==args.length)return null;
  let state={ink:'#000000',font:null,mode:0,flat:true},stack=[],found=[];
  const wanted=new Set(indices),begin=new Set([ops.save,ops.paintFormXObjectBegin].filter(Number.isInteger)),end=new Set([ops.restore,ops.paintFormXObjectEnd].filter(Number.isInteger));
  const unknown=new Set([ops.setFillColor,ops.setFillColorN,ops.setFillColorSpace,ops.setFillCMYKColor].filter(Number.isInteger));
@@ -41,7 +41,7 @@ export function rotatedNativeAsciiSpaceSource(source,items,list,ops,viewport,rot
 // Advance bounds are NOT ink bounds; callers still need selected-show
 // omission, protected pixels, annotation and final output proof.
 export function uprightTrailingUrlSourcePlan({source,target,items,list,ops,rotation,annotations}={}){
- if(rotation!==0||!Array.isArray(annotations)||annotations.length||typeof source!=='string'||typeof target!=='string'||source.length>240||!Array.isArray(items)||!list||!ops)return null;
+ if(rotation!==0||!Array.isArray(annotations)||annotations.length||typeof source!=='string'||typeof target!=='string'||!Array.isArray(items)||!list||!ops)return null;
  const url=source.match(/https?:\/\/[a-z0-9.-]+(?:[:/?#][^\s<>"'，。：；!?]*)?$/iu)?.[0];
  if(!url||!source.endsWith(url)||source.split(url).length!==2||target.split(url).length!==2||!target.endsWith(url))return null;
  const lead=source.slice(0,-url.length),prefixTarget=target.slice(0,-url.length).trimEnd();

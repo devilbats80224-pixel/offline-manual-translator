@@ -330,7 +330,7 @@ export function mergeReviewedDamagedPreviewPixels(original,base,visible,width,he
  const hold=reason=>{try{onRefusal?.(reason);}catch{}return null;};try{
   if(!Number.isSafeInteger(width)||!Number.isSafeInteger(height)||width<1||height<1||!Number.isSafeInteger(width*height*4)||
    ![original,base,visible].every(x=>reviewedFixedBytes(x)&&x.length===width*height*4)||original===base||original===visible||base===visible||original.buffer===base.buffer||original.buffer===visible.buffer||base.buffer===visible.buffer||
-   !exactArray(protectedBoxes)||protectedBoxes.length>2048||identicalSourceClean!==null&&(!reviewedFixedBytes(identicalSourceClean)||identicalSourceClean.length!==original.length||typeof sourceDeletionAt!=='function'))return hold("input");
+   !exactArray(protectedBoxes)||identicalSourceClean!==null&&(!reviewedFixedBytes(identicalSourceClean)||identicalSourceClean.length!==original.length||typeof sourceDeletionAt!=='function'))return hold("input");
   const boxes=snapshotArray(protectedBoxes).map(q=>{const copy=snapshotArray(q);if(copy.length!==4||!copy.every(Number.isFinite)||copy[0]>=copy[2]||copy[1]>=copy[3])throw Error('protected-box');return copy;});
   const merged=copyReviewedFixedBytes(base);let changed=0;
   const pixelEqual=(a,b,i)=>a[i]===b[i]&&a[i+1]===b[i+1]&&a[i+2]===b[i+2]&&a[i+3]===b[i+3];

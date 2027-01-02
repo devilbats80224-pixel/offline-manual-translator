@@ -15,7 +15,7 @@ export function nativeWhiteProcedureRowPlan({source,box,items,opList,ops}={}){
    eq(i.transform[4],box.x,.15)&&eq(i.transform[5],box.y,.15)&&eq(i.width,box.w,.25)&&eq(i.height,box.h,.25));
  if(native.length!==1)return null;
  const {fnArray:f,argsArray:a}=opList;
- if(!f||!a||f.length!==a.length||f.length>60000)return null;
+ if(!f||!a||f.length!==a.length)return null;
  let top=true,fill=true,matrix=null;const stack=[],rows=[];
  for(let i=0;i<f.length;i++){
   const n=f[i],v=a[i]?.[0];

@@ -6,7 +6,7 @@
 import {reviewedFixedBytes,copyReviewedFixedBytes,equalReviewedFixedBytes} from './native-reviewed-fixed-bytes.mjs';
 const own=(x,k)=>{const d=x&&Object.getOwnPropertyDescriptor(x,k);return d&&Object.hasOwn(d,'value')?d.value:undefined;};
 const equal=(a,b)=>equalReviewedFixedBytes(new Uint8Array(a.buffer,a.byteOffset,a.byteLength),new Uint8Array(b.buffer,b.byteOffset,b.byteLength));
-const ownArray=q=>{if(!Array.isArray(q)||q.length>6000||Object.getPrototypeOf(q)!==Array.prototype||'toJSON' in q||Reflect.ownKeys(q).length!==q.length+1)return false;for(let i=0;i<q.length;i++){const d=Object.getOwnPropertyDescriptor(q,String(i));if(!d||!Object.hasOwn(d,'value'))return false;}return true;};
+const ownArray=q=>{if(!Array.isArray(q)||Object.getPrototypeOf(q)!==Array.prototype||'toJSON' in q||Reflect.ownKeys(q).length!==q.length+1)return false;for(let i=0;i<q.length;i++){const d=Object.getOwnPropertyDescriptor(q,String(i));if(!d||!Object.hasOwn(d,'value'))return false;}return true;};
 const shape=q=>ownArray(q)&&q.length===4&&q.every(Number.isFinite)&&q[0]<q[2]&&q[1]<q[3];
 const inside=(a,b)=>a[0]>=b[0]&&a[1]>=b[1]&&a[2]<=b[2]&&a[3]<=b[3];
 const overlap=(a,b)=>a[0]<b[2]&&a[2]>b[0]&&a[1]<b[3]&&a[3]>b[1];

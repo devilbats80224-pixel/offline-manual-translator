@@ -37,7 +37,7 @@ const hull=(path,m,advance)=>{
 // ET/restore scope, with no CTM, alpha, stroke, render-mode or other change.
 function splitClipStructure({unit,items,list,OPS,rotation}={}){
  try{
-  if(rotation!==90||!unit||unit.boxes?.length!==1||typeof unit.orig!=='string'||unit.orig.length>240||!Array.isArray(items)||items.length>1500)return null;
+  if(rotation!==90||!unit||unit.boxes?.length!==1||typeof unit.orig!=='string'||!Array.isArray(items))return null;
   const box=unit.boxes[0],pairs=[];
   for(let i=0;i+1<items.length;i++){
    const a=items[i],b=items[i+1],t=a.str;

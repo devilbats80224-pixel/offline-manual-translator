@@ -18,7 +18,7 @@ export function disjointFitWireRequest(edition,value){
    !hasPublicTechnicalPhrasePage(edition,value.pageNumber)||!data(value.nativeFit,['revision'])||!integer(value.nativeFit.revision,1,Number.MAX_SAFE_INTEGER)||!arr(value.rows,1))return null;
   const r=value.rows[0];
   if(!data(r,['rowIndex','original','localized','boxes'])||!integer(r.rowIndex,0,249)||typeof r.original!=='string'||r.original.length<2||r.original.length>85||
-   typeof r.localized!=='string'||r.localized.length<2||r.localized.length>96||!/[\p{Script=Han}]/u.test(r.localized)||!arr(r.boxes,1)||!data(r.boxes[0],['x','y','w','h']))return null;
+   typeof r.localized!=='string'||r.localized.length<2||!/[\p{Script=Han}]/u.test(r.localized)||!arr(r.boxes,1)||!data(r.boxes[0],['x','y','w','h']))return null;
   const b=r.boxes[0];if(![b.x,b.y,b.w,b.h].every(num)||b.w<=0||b.h<=0||!contains(value.view,[b.x,b.y,b.x+b.w,b.y+b.h]))return null;
   const sourceSHA=textSHA(r.original),targetSHA=textSHA(r.localized);if(!hash(sourceSHA)||!hash(targetSHA)||sourceSHA===targetSHA)return null;
   return {pageNumber:value.pageNumber,view:value.view.slice(),displayRotation:0,nativeFit:{revision:value.nativeFit.revision},rows:[{rowIndex:r.rowIndex,original:r.original,localized:r.localized,boxes:[{x:b.x,y:b.y,w:b.w,h:b.h}]}]};

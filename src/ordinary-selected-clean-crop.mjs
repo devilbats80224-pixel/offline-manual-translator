@@ -21,7 +21,7 @@ const proofs=new WeakMap();
 export async function prepareOrdinarySelectedCleanCrop({doc,section,source,edition,sourceSession,OPS,ordinals,readings,viewport,before,createCanvas,current,onStage}={}){
  try{
   const note=x=>{try{onStage?.(x);}catch{}},hold=x=>{note(x);return null;};
-  if(typeof current!=='function'||current()!==true||doc?.fileDigest!==edition||doc.sections?.[section?.p-1]!==section||typeof createCanvas!=='function'||!Array.isArray(ordinals)||!ordinals.length||ordinals.length>24||new Set(ordinals).size!==ordinals.length||ordinals.some((o,i)=>!Number.isSafeInteger(o)||o<0||i&&o<=ordinals[i-1]))return null;
+  if(typeof current!=='function'||current()!==true||doc?.fileDigest!==edition||doc.sections?.[section?.p-1]!==section||typeof createCanvas!=='function'||!Array.isArray(ordinals)||!ordinals.length||new Set(ordinals).size!==ordinals.length||ordinals.some((o,i)=>!Number.isSafeInteger(o)||o<0||i&&o<=ordinals[i-1]))return null;
   if(readings!==undefined&&(!Array.isArray(readings)||readings.length!==ordinals.length))return null;
   ordinals=freezes(ordinals);const selectedReadings=readings?.slice();
   const a=await acquireAdaptivePreviewSourcePage(sourceSession,{source,page:section.p,edition,doc});

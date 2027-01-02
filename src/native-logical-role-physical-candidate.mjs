@@ -116,7 +116,7 @@ function reviewedRoleTargetFlowAt(groups,measure,opticalRaster,allowBelowPreferr
 export function planRetainedNativeLiteralGroups({source,target,runs,placement,rightLimit,measure,neighborScopes=[]}={}){
  try{
   const normal=x=>x.normalize('NFC').replace(/\s/gu,''),literal=retainedLiteralAnchor;
-  if(typeof source!=='string'||typeof target!=='string'||source.length>300||target.length>300||!Array.isArray(runs)||runs.length<3||runs.length>24||runs.some((r,i)=>!r?.eligible||!box(r.bounds)||typeof r.text!=='string'||!r.text.trim()||!Number.isSafeInteger(r.i)||i&&r.i<=runs[i-1].i)||normal(runs.map(r=>r.text).join(''))!==normal(source)||typeof measure!=='function'||!Number.isFinite(rightLimit)||!Number.isFinite(placement?.y)||!Number.isFinite(placement?.size))return null;
+  if(typeof source!=='string'||typeof target!=='string'||!Array.isArray(runs)||runs.length<3||runs.some((r,i)=>!r?.eligible||!box(r.bounds)||typeof r.text!=='string'||!r.text.trim()||!Number.isSafeInteger(r.i)||i&&r.i<=runs[i-1].i)||normal(runs.map(r=>r.text).join(''))!==normal(source)||typeof measure!=='function'||!Number.isFinite(rightLimit)||!Number.isFinite(placement?.y)||!Number.isFinite(placement?.size))return null;
   const protectedLiteralSequence=x=>[x.match(/\d+(?:[.,]\d+)*/gu)??[],x.match(/[®™]/gu)??[],printedEngineeringLiteralRanges(x).map(([a,b])=>normal(x.slice(a,b)))];
   if(!same(protectedLiteralSequence(source),protectedLiteralSequence(target)))return null;
   const retained=runs.filter(r=>literal(r.text.trim()));if(retained.length<2||!retained.some(r=>/^[A-Z]/u.test(r.text.trim())))return null;
@@ -201,7 +201,7 @@ export function proveNativeLogicalRoleCarrierSequence(clean,visible,final,rows,o
   const additions=final.rawItems.slice(clean.rawItems.length);let at=0;
   for(const [i,row] of rows.entries()){
    const {localized,placement:p,measure}=row??{};
-   if(typeof localized!=='string'||!localized.trim()||localized.length>96||typeof measure!=='function'||![p?.x,p?.y,p?.size].every(Number.isFinite)||p.size<=0)return hold('carrier-row-shape');
+   if(typeof localized!=='string'||!localized.trim()||typeof measure!=='function'||![p?.x,p?.y,p?.size].every(Number.isFinite)||p.size<=0)return hold('carrier-row-shape');
    let text='',advance=0,first=null,last=null;
    while(at<additions.length&&text!==localized){
     const item=additions[at++];if(!Array.isArray(item)||item.length!==4)return hold('carrier-fragment-shape');

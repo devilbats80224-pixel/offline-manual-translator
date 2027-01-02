@@ -368,7 +368,7 @@ async function prepareAdaptiveSourcePhysical({sourceSession=null,source,sealed,l
   const sourceUnderlineHashes=marks.length?sourceUnderlineGroups.map(g=>g.length?reviewedSingletonSelectedRawSHAs(list,{showText:OPS.constructPath},[g])?.[0]:[]):null;
   if(marks.length&&(sourceUnderlineHashes.some(g=>!g)||authored.originalRefs>512))return hold('ordinary-primary-source-paint-operators-held');
   const sourceMicroUnitRows=lineShowGroups.flatMap((r,i)=>r.microUnits>0?[i]:[]);
-  if(sourceMicroUnitRows.length&&(marks.length||authored.originalRefs>512||trace.out.length>192))return hold('ordinary-primary-source-paint-operators-held');
+  if(sourceMicroUnitRows.length&&marks.length)return hold('ordinary-primary-source-paint-operators-held');
   const recoveredRawPlan=recoveredComplete&&authored.originalRefs<=512?captureAdaptiveRecoveredCompleteRawPlan({doc,section,physical:selectedRows[0].physical,source:sealed,sourceSha:edition,page:pg,raw,list,OPS,annotations,sourceShowGroups,sourceShowHashes,current:live,...(authoredInkPolicy?{authoredColorProof:authored}:{})}):null;
   if(recoveredComplete&&!recoveredRawPlan)return hold('ordinary-primary-source-transcript-held');
   const useCompleteRaw=!!recoveredRawPlan||trace.out.length>192&&typeof prepareCompleteRawOmission==='function'&&(!marks.length||ownerRole==='reviewed-native-paragraph-v1'||draftOnly)&&(!pairDisjointRaster||draftOnly)&&authored.originalRefs<=512;

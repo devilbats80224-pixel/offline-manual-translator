@@ -49,7 +49,7 @@ const receipts=new WeakMap();
 export async function prepareNativeFitDisjointSource({source,sourceSha,pageNumber,rowIndex,original,target,expectedBox,open,OPS,signal}={}){
  if(!(source instanceof Uint8Array)||Object.getPrototypeOf(source)!==Uint8Array.prototype||['length','buffer','byteLength','byteOffset','slice','constructor'].some(k=>Object.hasOwn(source,k))||source.length<14||!/^[a-f0-9]{64}$/u.test(sourceSha??'')||
   !Number.isSafeInteger(pageNumber)||pageNumber<1||!Number.isSafeInteger(rowIndex)||rowIndex<0||rowIndex>=250||
-  typeof original!=='string'||original.length<2||original.length>85||typeof target!=='string'||target.length<2||target.length>96||
+  typeof original!=='string'||original.length<2||typeof target!=='string'||target.length<2||
   !hasPublicTechnicalPhrasePage(sourceSha,pageNumber)||typeof open!=='function'||!OPS||signal?.aborted)return null;
  const sealed=source.slice(),current=()=>!signal?.aborted&&source.length===sealed.length&&sealed.every((x,i)=>source[i]===x);
  let task;
@@ -58,7 +58,7 @@ export async function prepareNativeFitDisjointSource({source,sourceSha,pageNumbe
   task=open(sealed.slice());const doc=await task.promise;if(pageNumber>doc.numPages||!current())return null;
   const page=await doc.getPage(pageNumber);if(page.rotate!==0)return null;
   const raw=await page.getTextContent(),list=await page.getOperatorList(),viewport=page.getViewport({scale:2});
-  if(raw.items.length>1500||list.fnArray.length>6000)return null;
+  if(list.fnArray.length>6000)return null;
   const {section}=await extractNativePdfPageText({pg:page,raw,view:page.getViewport({scale:1}),p:pageNumber,OPS});
   const unit=section?.units?.[rowIndex];
   if(!unit||unit.text!==original||unit.orig!==original||unit.boxes?.length!==1||unit.boxes[0].noOverlay===true||section.units.filter(x=>x.text===original).length!==1)return null;

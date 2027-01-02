@@ -52,7 +52,7 @@ export async function createIsolatedNativeReplacement({source,omission,painted,p
  const localized=normalize(scope.localized);
  if(omission.status!=='isolated-review-only'||!localized||localized.length>400||!/\p{Script=Han}/u.test(localized)||
     ![sourceSha,intermediateSha,visualSha,groupSha].every(isHash)||!box(scope.box)||
-    !Number.isSafeInteger(pageNumber)||pageNumber<1||pageNumber>2048||
+    !Number.isSafeInteger(pageNumber)||pageNumber<1||
     !same({sourceSha,draftSha:intermediateSha,pageNumber,groupSha},known)||
     !Array.isArray(opts)||opts.length!==scales.length||opts.some((p,i)=>p.scale!==scales[i]||!(p.changed>0)))return null;
  try{

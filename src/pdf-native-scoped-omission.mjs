@@ -319,7 +319,7 @@ export function captureOrdinaryVisualLogicalSourceTranscript(page,list,OPS,scene
 // Rotated ordinary preview reads the same parsed logical transcript in its
 // actual display orientation. No strict omission or native Save grant.
 export function captureRotatedOrdinaryLogicalSourceTranscript(page,list,OPS,{distinctGlyphGeometry=false}={}){
- try{return [90,180,270].includes(page?.rotate)&&Array.isArray(list?.fnArray)&&list.fnArray.length<=6000?capture(page,list,OPS,page.rotate,false,true,distinctGlyphGeometry===true,true):null;}catch{return null;}
+ try{return [90,180,270].includes(page?.rotate)&&Array.isArray(list?.fnArray)?capture(page,list,OPS,page.rotate,false,true,distinctGlyphGeometry===true,true):null;}catch{return null;}
 }
 export function captureBoundedNativeLogicalStyleTranscript(page,list,OPS){
  try{return page?.rotate===0&&Array.isArray(list?.fnArray)?capture(page,list,OPS,0,false,true):null;}
@@ -1287,7 +1287,7 @@ async function prepareNativeOwnerVisibility({source,sourceSha,pageNumber,targets
 // still be established; no caller may request arbitrary raw byte edits.
 export function atomicUnderlineRawFillSlots(decoded,marks){
  try{
-  if(!reviewedFixedBytes(decoded)||decoded.length>65536||!Array.isArray(marks)||!marks.length)return null;
+  if(!reviewedFixedBytes(decoded)||!Array.isArray(marks)||!marks.length)return null;
   const text=raw(decoded),tokens=tokenize(text);if(!tokens)return null;const used=new Set(),result=[];
   for(const mark of marks){
    if(mark?.sourceOnly!==true||mark.paintAuthority!==false||mark.ink!=='#000000'||!box(mark.bounds)||!Number.isSafeInteger(mark.pathIndex)||!Number.isSafeInteger(mark.showIndex)||!/^[a-f0-9]{64}$/u.test(mark.sourceSpanSHA??''))return null;

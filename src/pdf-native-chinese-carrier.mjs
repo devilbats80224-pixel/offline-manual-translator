@@ -247,7 +247,6 @@ export async function paintNativeCjkCandidate({omissionPdf,omissionSha,pageNumbe
    return visiblePdf?{visiblePdf,measure,placement:provedPlacement}:null;
   }
   const png=await new Promise((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(Error('no browser paint')),'image/png'));
-  if(png.size>4*1024*1024)return null;
   const doc=await PDFDocument.load(bytes,{updateMetadata:false,throwOnInvalidObject:true});
   if(doc.getPageCount()<pageNumber)return null;
   const img=await doc.embedPng(await png.arrayBuffer());
@@ -461,7 +460,6 @@ async function prepareScopedNativePaint({box,localized,placement,createCanvas,op
   if(r<l||b<t)return null;
   const ink=[scope[0]+l/opticalScale,scope[3]-(b+1)/opticalScale,scope[0]+(r+1)/opticalScale,scope[3]-t/opticalScale];
   const png=await new Promise((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(Error('no scoped paint')),'image/png'));
-  if(png.size>4*1024*1024)return null;
   return {png,scope,width,height,ink,lines:layout.lines,measure:layout.measure,localized,
     placement:{x,y:layout.lines[0].y,size:layout.size}};
  }catch{return null;}
@@ -880,7 +878,7 @@ async function paintDisplayNativeCjk({omissionPdf,omissionSha,pageNumber,display
       let maskCanvas;try{
        maskCanvas=createCanvas(width,height);const mg=maskCanvas.getContext('2d',{willReadFrequently:true}),data=mg.createImageData(width,height);data.data.set(owned);mg.putImageData(data,0,0);
        const actual=mg.getImageData(0,0,width,height).data;if(actual.length!==owned.length||actual.some((v,i)=>v!==owned[i]))return null;
-       const maskPNG=await new Promise(resolve=>maskCanvas.toBlob(resolve,'image/png'));if(!maskPNG||maskPNG.size>4*1024*1024||!current())return null;
+       const maskPNG=await new Promise(resolve=>maskCanvas.toBlob(resolve,'image/png'));if(!maskPNG||!current())return null;
        const maskDoc=await PDFDocument.load(omissionPdf.slice(),{updateMetadata:false,throwOnInvalidObject:true});if(!current()||maskDoc.getPageCount()!==doc.getPageCount())return null;
        const maskPage=maskDoc.getPage(pageNumber-1);if(maskPage.getRotation().angle!==0)return null;
        const maskImg=await maskDoc.embedPng(await maskPNG.arrayBuffer());if(!current())return null;
@@ -916,7 +914,7 @@ async function paintDisplayNativeCjk({omissionPdf,omissionSha,pageNumber,display
 function planBoundedNativeGlyphOutline({glyph,path,basis,advance,box,placement}={}){
  try{
   if(typeof glyph!=='string'||glyph.length!==1||typeof path!=='string'||path.length<8||path.length>16384||!rect(box)||
-     ![basis?.x,basis?.y,basis?.size,placement?.x,placement?.y,placement?.size,advance].every(boundedNumber)||basis.size<=0||basis.size>2048||!positivePdfSize(placement.size)||!positiveGlyphMetric(advance))return null;
+     ![basis?.x,basis?.y,basis?.size,placement?.x,placement?.y,placement?.size,advance].every(boundedNumber)||basis.size<=0||!positivePdfSize(placement.size)||!positiveGlyphMetric(advance))return null;
   const tokens=path.match(/[MCLZ]|[-+]?(?:\d+(?:\.\d*)?|\.\d+)/gu);if(!tokens||tokens.join('')!==path.replace(/\s/gu,'')||tokens.length>1536)return null;
   const scale=placement.size/basis.size,x=placement.x-basis.x*scale,y=placement.y+basis.y*scale;
   if(!displayGlyphInside(box,placement,advance*placement.size,placement.size,displayMatrix(0)))return null;

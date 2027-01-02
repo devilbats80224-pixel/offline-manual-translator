@@ -103,7 +103,7 @@ const sameMatrix=(a,b)=>a?.length===6&&b?.length===6&&a.every((v,i)=>close(v,b[i
 // The source result is an incomplete/label reading; no prose escalation.
 function evaluateRepeatedNativeGlyph({unit,items,list,OPS,rotation,resolveFont,resolvePath,kind}={},structural=false){
  try{
-  if(!['overprint','multi-clip'].includes(kind)||rotation!==90||unit?.boxes?.length!==1||unit.orig!==unit.text||typeof unit.orig!=='string'||unit.orig.length>240||!Array.isArray(items)||items.length>1500||!structural&&(typeof resolveFont!=='function'||typeof resolvePath!=='function'))return null;
+  if(!['overprint','multi-clip'].includes(kind)||rotation!==90||unit?.boxes?.length!==1||unit.orig!==unit.text||typeof unit.orig!=='string'||!Array.isArray(items)||!structural&&(typeof resolveFont!=='function'||typeof resolvePath!=='function'))return null;
   const pair=nativePair(unit,items),snap=adjacentOperatorSnapshot(list);
   if(!pair||!snap)return null;
   const rawSeal=()=>adjacentOperatorSnapshot({fnArray:items.map(()=>0),argsArray:items})?.seal,rawBound=rawSeal();

@@ -290,7 +290,7 @@ const ordinaryRenderedShowStateScenes=new WeakMap();
 const ordinaryAuthoredInkProofs=new WeakSet();
 function selectedAdaptiveShowStates(list,OPS,indices,ordinaryScene=null){
  try{
-  if(!Array.isArray(list?.fnArray)||!Array.isArray(list?.argsArray)||list.fnArray.length!==list.argsArray.length||list.fnArray.length>6000&&!ordinaryScene||
+  if(!Array.isArray(list?.fnArray)||!Array.isArray(list?.argsArray)||list.fnArray.length!==list.argsArray.length||
      !Array.isArray(indices)||!indices.length||new Set(indices).size!==indices.length)return null;
   const wanted=new Set(indices),found=new Map(),stack=[];
   const prior=ordinaryScene&&ordinaryRenderedShowStateScenes.get(ordinaryScene);

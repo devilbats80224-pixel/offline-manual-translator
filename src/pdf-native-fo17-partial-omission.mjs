@@ -100,7 +100,7 @@ async function untouchedPageContents(document){
   const raw=page.node.get(N('Contents')),refs=raw instanceof PDFArray?raw.asArray():[raw];
   if(!refs.length||refs.length>8||refs.some(ref=>!(ref instanceof PDFRef)))return null;
   const streams=[];
-  for(const ref of refs){const o=document.context.lookup(ref);if(!(o instanceof PDFRawStream)||o.getContents().length>512*1024)return null;streams.push([String(ref),await H(String(o.dict)),await H(o.getContents())]);}
+  for(const ref of refs){const o=document.context.lookup(ref);if(!(o instanceof PDFRawStream))return null;streams.push([String(ref),await H(String(o.dict)),await H(o.getContents())]);}
   rows.push([await H(String(page.node)),streams]);
  }
  return rows.length===3?rows:null;
