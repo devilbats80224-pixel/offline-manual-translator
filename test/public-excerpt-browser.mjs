@@ -166,7 +166,8 @@ try{
  assert.equal((await publicQueueSnapshot()).stage,'ready','pending source must recover when local provider is available');
  assert.deepEqual(await page.locator('#results pre[data-side=source]').allTextContents(),[novelPhrase]);
  const recovered=await page.locator('#results pre[data-side=translation]').allTextContents();
- assert.equal(recovered.length,1);for(const text of ['電漿蝕刻腔室','減少缺陷','缺陷分析','缺陷分類','真空密封'])assert.ok(recovered[0].includes(text));
+ const requiredRecoveredConcepts=['電漿蝕刻腔室','減少缺陷','缺陷分析','缺陷分類','真空密封'],recoveryDiagnostics={case:'public-source-current-provider-recovered',sourceSHA:createHash('sha256').update(novelPhrase).digest('hex'),rows:recovered.length,targets:recovered.map(text=>({sha:createHash('sha256').update(text).digest('hex'),length:text.length,hasHan:/\p{Script=Han}/u.test(text),concepts:requiredRecoveredConcepts.map((term,ordinal)=>({ordinal,termSHA:createHash('sha256').update(term).digest('hex'),present:text.includes(term)}))})),status:(await publicQueueSnapshot()).stage,referenceQueries:requests.length,previouslyVerifiedQueries:afterLearning,supplementalRequests:supplemental.length,blockedRequests:blocked.length};
+ assert.equal(recovered.length,1,JSON.stringify(recoveryDiagnostics));assert.ok(requiredRecoveredConcepts.every(text=>recovered[0].includes(text)),JSON.stringify(recoveryDiagnostics));
  assert.equal(requests.length,afterLearning);assert.deepEqual(supplemental,[]);assert.deepEqual(blocked,[]);
  await page.reload({timeout:90000});
  await choose(secondPublished);
