@@ -101,3 +101,17 @@ test('native local crop completion verifies exact translated local matrix and ca
  r.operatorListIdx=0;assert.equal(recoveredNativeDisplayCropTaskFinished(task,page,canvas,vp,filter,list,box),false);r.operatorListIdx=1;
  r.params.transform=null;assert.equal(recoveredNativeDisplayCropTaskFinished(task,page,canvas,vp,filter,list,box),false);assert.equal(recoveredNativeDisplayTaskFinished(task,page,canvas,vp,filter,list),true);
 });
+
+import unityWhitespace from './fixtures/unity3-shared-authored-space-source.json' with {type:'json'};
+test('actual Unity3 native row14/18/20 shared colon SHOWs trim printed blank advance without owning neighbor ink',()=>{
+ const expected=[[355,359,364,372,376,380],[415,420,428,432],[473,478,486,490,494]];
+ for(const [k,c] of unityWhitespace.cases.entries()){
+  const f=structuredClone(c),p=make(f);assert.ok(p?.current(),String(c.ordinal));
+  assert.deepEqual(p.entries.map(e=>e.operatorIndex),expected[k]);assert.deepEqual(p.foreign.map(e=>e.text),[':']);assert.equal(p.paintAuthority,false);assert.equal(p.saveAuthority,false);
+  const first=p.entries[0],second=p.entries[1],gap=[first.selectedBounds[2],first.selectedBounds[1],second.selectedBounds[0],first.selectedBounds[3]];
+  assert.ok(gap[2]>gap[0]);assert.ok(!p.entries.some(e=>e.selectedBounds[0]<gap[2]&&e.selectedBounds[2]>gap[0]));
+  const changed=structuredClone(c);changed.raw.push({str:'X',transform:[12,0,0,12,gap[0]+.2,f.box.y],width:Math.min(.5,gap[2]-gap[0]-.3),height:12,hasEOL:false});assert.equal(make(changed),null);
+  const noWhitespace=structuredClone(c);const a=noWhitespace.rows.find(r=>r.i===expected[k][0]),b=noWhitespace.rows.find(r=>r.i===expected[k][1]);a.text=a.text.trimEnd();b.text=b.text.trimStart();assert.equal(make(noWhitespace),null);
+  f.raw.push(changed.raw.at(-1));assert.equal(p.current(),false);f.raw.pop();assert.equal(p.current(),false);
+ }
+});

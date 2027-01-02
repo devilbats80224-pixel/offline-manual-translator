@@ -23,6 +23,7 @@ export function matchOwnedSharedShowLine(rows,scope,box,raw,indices,current=()=>
   for(const [i,v]of chosen.entries()){const x=normal(v.str),raised=i?pdfRaisedUnitExponentText(chosen[i-1],v):null,y=raised??x;pieces.push({index:indices[i],start:rawText.length,end:rawText.length+x.length,rawText:x,sourceText:y,rect:rawRect(v),raw:v});rawText+=x;canonical+=y;}
   if(canonical!==normal(box.text)||!rawText)return null;
   const remembered=new Set(indices);
+  const gapClear=gap=>rect(gap)&&!raw.some((v,i)=>!remembered.has(i)&&normal(v?.str)&&(!rawRect(v)||rectanglesOverlap(rawRect(v),gap)&&v.transform[5]>=gap[1]&&v.transform[5]<=gap[3]));
   if(raw.slice(indices[0],indices.at(-1)+1).some((v,j)=>normal(v?.str)&&!remembered.has(indices[0]+j)))return null;
   const adjacent=(start,dir,needle,show,selectedBounds)=>{
    if(!needle)return [];let text='',found=[];
@@ -46,7 +47,7 @@ export function matchOwnedSharedShowLine(rows,scope,box,raw,indices,current=()=>
      const currentText=joined.slice(off);if(currentText.length>=rawText.length){if(!currentText.startsWith(rawText))valid=false;break;}if(!rawText.startsWith(currentText)){valid=false;break;}
     }
     if(!valid||joined.slice(off,off+rawText.length)!==rawText)continue;
-    const suffix=joined.slice(off+rawText.length),entries=[];let consumed=0,foreign=[];
+    const suffix=joined.slice(off+rawText.length),entries=[];let consumed=0,foreign=[],gaps=[];
     if(!prefix&&!suffix)continue; // Whole SHOW routes remain unchanged.
     for(const row of used){
      const left=Math.max(row.start,off)-off,right=Math.min(row.end,off+rawText.length)-off;if(left>=right){valid=false;break;}
@@ -58,7 +59,21 @@ export function matchOwnedSharedShowLine(rows,scope,box,raw,indices,current=()=>
      // or displaced renderer run is not a continuation of the same item.
      const slices=[];for(const p of selected){
       const q=p.rect,g=row.show.bounds,crossLeft=p.start<left,crossRight=p.end>right,previous=used[used.indexOf(row)-1],next=used[used.indexOf(row)+1];
-      const joins=(a,b)=>a&&b&&Math.abs(a.bounds[2]-b.bounds[0])<=.25&&Math.abs(a.bounds[1]-b.bounds[1])<=.25&&Math.abs(a.bounds[3]-b.bounds[3])<=.25;
+      const joins=(a,b)=>{
+       if(!a||!b||Math.abs(a.bounds[1]-b.bounds[1])>.25||Math.abs(a.bounds[3]-b.bounds[3])>.25)return false;
+       if(Math.abs(a.bounds[2]-b.bounds[0])<=.25)return true;
+       // PDF's visible SHOW envelope trims the real blank advance. A
+       // selected raw item can span multiple SHOWs separated by that
+       // actual printed whitespace. The complete source spelling and
+       // exact raw-owner extent already bind both sides; permit a
+       // measured disjoint gap only at an authored whitespace boundary,
+       // inside this same raw owner, with no foreign raw baseline in it.
+       // Adjacent line metric envelopes may touch; the gap is never
+       // a selected SHOW, and later exact foreign pixel checks remain.
+       if(a.bounds[2]>=b.bounds[0]||q[0]>=a.bounds[2]||q[2]<=b.bounds[0]||!(/\s$/u.test(a.text)||/^\s/u.test(b.text)))return false;
+       const gap=[a.bounds[2],Math.max(a.bounds[1],b.bounds[1]),b.bounds[0],Math.min(a.bounds[3],b.bounds[3])];
+       if(!gapClear(gap))return false;gaps.push(gap);return true;
+      };
       if(q[1]<g[1]-.25||q[3]>g[3]+.25||(!crossLeft&&q[0]<g[0]-.25)||(!crossRight&&q[2]>g[2]+.25&&p.raw.str===p.raw.str.trimEnd())||crossLeft&&(!joins(previous?.show,row.show)||q[0]>=g[0]||q[2]<=g[0])||crossRight&&(!joins(row.show,next?.show)||q[2]<=g[2]||q[0]>=g[2])){valid=false;break;}
       const start=Math.max(p.start,left)-p.start,stop=Math.min(p.end,right)-p.start,sourceText=p.sourceText.slice(start,stop),rawText=p.rawText.slice(start,stop),bounds=[crossLeft?g[0]:q[0],q[1],crossRight?g[2]:q[2],q[3]];
       if(!rect(bounds)||sourceText.length!==rawText.length){valid=false;break;}
@@ -79,12 +94,12 @@ export function matchOwnedSharedShowLine(rows,scope,box,raw,indices,current=()=>
      entries.push({rowIndex:row.rowIndex,operatorIndex:row.show.i,fullText:row.show.text,rawText:selectedRaw,sourceText,roleText,selectedBounds,foreign:[...pre,...post],prefix:before,suffix:after});consumed+=right-left;
     }
     if(!valid||consumed!==rawText.length||!foreign.length||entries.some(e=>foreign.some(f=>rectanglesOverlap(e.selectedBounds,f.rect))))continue;
-    matches.push({entries,foreign});
+    matches.push({entries,foreign,gaps});
    }
   }
   if(matches.length!==1||!current())return null;
-  const {entries,foreign}=matches[0],stamp=JSON.stringify([box,scope,indices,chosen,entries.map(e=>rows[e.rowIndex]),foreign.map(x=>raw[x.index])]),refs=chosen.slice(),frefs=foreign.map(x=>raw[x.index]),showRefs=entries.map(e=>rows[e.rowIndex]);let live=true;
-  const active=()=>{try{return live=live&&current()===true&&indices.every((i,j)=>raw[i]===refs[j])&&entries.every((e,j)=>rows[e.rowIndex]===showRefs[j])&&foreign.every((x,j)=>raw[x.index]===frefs[j])&&JSON.stringify([box,scope,indices,chosen,entries.map(e=>rows[e.rowIndex]),foreign.map(x=>raw[x.index])])===stamp;}catch{return live=false;}};
+  const {entries,foreign,gaps}=matches[0],stamp=JSON.stringify([box,scope,indices,chosen,entries.map(e=>rows[e.rowIndex]),foreign.map(x=>raw[x.index])]),refs=chosen.slice(),frefs=foreign.map(x=>raw[x.index]),showRefs=entries.map(e=>rows[e.rowIndex]);let live=true;
+  const active=()=>{try{return live=live&&current()===true&&indices.every((i,j)=>raw[i]===refs[j])&&entries.every((e,j)=>rows[e.rowIndex]===showRefs[j])&&foreign.every((x,j)=>raw[x.index]===frefs[j])&&gaps.every(gapClear)&&JSON.stringify([box,scope,indices,chosen,entries.map(e=>rows[e.rowIndex]),foreign.map(x=>raw[x.index])])===stamp;}catch{return live=false;}};
   const sealed=Object.freeze({entries:Object.freeze(entries.map(e=>Object.freeze({...e,selectedBounds:Object.freeze(e.selectedBounds),foreign:Object.freeze(e.foreign.map(f=>Object.freeze({...f,rect:Object.freeze(f.rect)})))}))),foreign:Object.freeze(foreign.map(f=>Object.freeze({...f,rect:Object.freeze(f.rect)}))),scope:Object.freeze(union([scope,...entries.map(e=>e.selectedBounds)])),sourceText:box.text,current:active,sourceOnly:true,paintAuthority:false,saveAuthority:false});
   if(!active())return null;proofTokens.set(sealed,{rows,raw});return sealed;
  }catch{return null;}
