@@ -51,8 +51,12 @@ function isOrdinaryAuthoredOwnerRefusal(stage){
  const m=typeof stage==='string'&&/^local-authored-owner-(0|[1-9][0-9]*)-([a-z-]+)-held$/u.exec(stage);
  return !!m&&ordinaryAuthoredOwnerRefusalStage(Number(m[1]),m[2])===stage;
 }
+// No original strings, RGB values or absolute coordinates leave this closed observer.
+const physicalFirstRefusalReasons=new Set(['show-ineligible-exact','show-ineligible-overlap','show-eligible-scope-overlap','show-no-overlap','show-multiple','show-mode','show-raw-mismatch','show-prior-owner','protected-native','protected-raster','protected-link','protected-vector','protected-caller','protected-unclassified','recorded-unavailable','recorded-range-held','recorded-fringe-held','recorded-candidate-held','recorded-original-held','local-zero-support','local-multiple-support','local-foreign','local-vector','local-blocked','local-selected-ink','local-unclassified']);
+export function ordinaryPhysicalFirstRefusalStage(ordinal,reason){return Number.isSafeInteger(ordinal)&&ordinal>=0&&physicalFirstRefusalReasons.has(reason)?'ordinary-first-refusal-owner-'+ordinal+'-'+reason+'-held':null;}
+function physicalFirstRefusalCurrent(stage){const m=typeof stage==='string'&&/^ordinary-first-refusal-owner-(0|[1-9][0-9]*)-([a-z-]+)-held$/u.exec(stage);return !!m&&ordinaryPhysicalFirstRefusalStage(Number(m[1]),m[2])===stage;}
 const countedOwnerStage=/^ordinary-owner-(0|[1-9][0-9]*)-bom-(?:committed|natural-(?:reserved|committed|held)|(?:source|native-owner|link|geometry|separator|anchor|blocker|right|dimensions|white|fit|target|stamp|exception|neighbor)-held)$/u;
-export const isRetainedPhysicalStage=stage=>retainedPhysicalStages.has(stage)||typeof stage==='string'&&Number.isSafeInteger(Number(countedOwnerStage.exec(stage)?.[1]))||isOrdinaryAuthoredOwnerRefusal(stage)||typeof stage==='string'&&Number.isSafeInteger(Number((retainedOwnerRefusal.exec(stage)??retainedOwnerFringe.exec(stage))?.[1]));
+export const isRetainedPhysicalStage=stage=>retainedPhysicalStages.has(stage)||typeof stage==='string'&&Number.isSafeInteger(Number(countedOwnerStage.exec(stage)?.[1]))||isOrdinaryAuthoredOwnerRefusal(stage)||physicalFirstRefusalCurrent(stage)||typeof stage==='string'&&Number.isSafeInteger(Number((retainedOwnerRefusal.exec(stage)??retainedOwnerFringe.exec(stage))?.[1]));
 // Exact onHold reasons emitted by reflowOrdinaryLocalTarget and prefixed
 // by the actual local multiline caller. No arbitrary error/detail strings.
 export const ordinaryLocalTargetFitHoldStages=Object.freeze(['input','backdrop','source-vacancy','canvas','plan','ink-role','empty-run','alpha-outside','alpha-crop-edge','alpha-protected','alpha-source-stale','alpha-no-vacancy','exception'].map(reason=>'local-multiline-target-fit-'+reason+'-held'));

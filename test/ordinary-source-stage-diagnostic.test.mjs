@@ -60,3 +60,18 @@ test('adaptive final proof emits only the first closed owner stage and never rec
  assert.equal(seen.at(-1),'ui-layout-adaptive-final-other-held');
  assert.equal(finalAdaptiveGuardsCurrent([two],names,()=>{throw Error('observer unavailable')}),false);
 });
+
+test('first held physical owner observation is closed and reports actual source omission blocker without granting paint',async()=>{
+ const {ordinaryPhysicalFirstRefusalStage,isRetainedPhysicalStage}=await import('../src/ordinary-source-stage-diagnostic.mjs');
+ const {ordinaryVisualStageEvidence,appendOrdinaryVisualStageEvidence}=await import('../src/ordinary-visual-completion.mjs');
+ const {mergeCurrentOrdinarySelectedSource}=await import('../src/pdf-local-multiline-preview.mjs');
+ const w=3,h=2,clean=new Uint8ClampedArray(w*h*4).fill(255),original=clean.slice();original.set([0,0,0,255],4);
+ const seen=[],args={mounted:original,localOriginal:original,clean,host:original,width:w,height:h,supports:[[0,0,1,1]],foreignTextBlocked:(x,y)=>x===1&&y===0,onHold:(reason,detail)=>seen.push({reason,detail})};
+ assert.equal(mergeCurrentOrdinarySelectedSource(args),null);
+ assert.deepEqual(seen,[{reason:'local-outside',detail:{support:'local-zero-support',category:'local-foreign'}}]);
+ for(const reason of ['local-zero-support','local-foreign','show-ineligible-exact','protected-raster','protected-native','recorded-unavailable']){
+  const stage=ordinaryPhysicalFirstRefusalStage(10,reason),entries=[];assert.ok(isRetainedPhysicalStage(stage));appendOrdinaryVisualStageEvidence(entries,ordinaryVisualStageEvidence({stage},24));assert.deepEqual(entries,[{stage,elapsedMs:24}]);
+ }
+ assert.equal(ordinaryPhysicalFirstRefusalStage(10,'private-text-123'),null);assert.equal(ordinaryPhysicalFirstRefusalStage(-1,'local-foreign'),null);
+ assert.deepEqual(original,new Uint8ClampedArray([255,255,255,255,0,0,0,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255]));
+});

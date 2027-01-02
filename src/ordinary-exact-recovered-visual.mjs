@@ -4,7 +4,7 @@ import {acquireAdaptivePreviewSourcePage,currentOrdinaryVisualOperatorScene} fro
 import {readOrdinaryWhiteRenderedShowRoles} from './native-adaptive-authored-font.mjs';
 import approvedGeometry from './approved-native-target-geometry.json' with {type:'json'};
 import {readAcceptedNativeBodyOccurrence} from './reviewed-accepted-page-associations.mjs';
-import {ordinarySourceStage,isRetainedPhysicalStage} from './ordinary-source-stage-diagnostic.mjs';
+import {ordinarySourceStage,isRetainedPhysicalStage,ordinaryPhysicalFirstRefusalStage} from './ordinary-source-stage-diagnostic.mjs';
 import {selectCurrentIntactOrdinaryReading} from './ordinary-current-intact-reading.mjs';
 // Ordinary draft-only placement for exact authenticated recovered readings.
 // One selected-only source render, retained actual source/host pixels. No
@@ -334,7 +334,14 @@ export async function prepareOrdinaryExactRecoveredVisual({doc,section,page,raw,
     const shifted=scene&&matches?.length===0&&resolveOrdinaryRetainedShiftedLine({rows:trace.out,scope:q,line:b,raw:raw.items,indices:membership[j],view:viewport.viewBox,current:()=>current()&&scene.current()&&ownerRaw.current()});
     if(shifted){q=shifted.scope;matches=shifted.matches;}
     const actual=matches?.length===1?matches[0].map(k=>trace.out[k]):null;
-    if(!actual?.length||!ordinaryVisualSelectedModeZeroShowsDisjoint(trace,actual.map(r=>r.i))||compact(membership[j].map(k=>raw.items[k].str).join(''))!==compact(b.text)||actual.some(r=>!rect(r.bounds)||!r.eligible||used.has(r.i)))break;
+    const actualModeCurrent=!!actual?.length&&ordinaryVisualSelectedModeZeroShowsDisjoint(trace,actual.map(r=>r.i)),actualRawMatches=actualModeCurrent&&compact(membership[j].map(k=>raw.items[k].str).join(''))===compact(b.text);
+    if(!actual?.length||!actualModeCurrent||!actualRawMatches||actual.some(r=>!rect(r.bounds)||!r.eligible||used.has(r.i))){
+     const first=reason=>{const stage=ordinaryPhysicalFirstRefusalStage(i,reason);if(stage)note(stage);};
+     if(!actual?.length){const nearby=trace.out.filter(r=>rect(r.bounds)&&overlap(q,r.bounds));first(matches?.length>1?'show-multiple':nearby.some(r=>!r.eligible&&typeof r.text==='string'&&compact(r.text)===compact(b.text))?'show-ineligible-exact':nearby.some(r=>!r.eligible)?'show-ineligible-overlap':nearby.length?'show-eligible-scope-overlap':'show-no-overlap');}
+     else if(!actualModeCurrent)first('show-mode');
+     else if(!actualRawMatches)first('show-raw-mismatch');else first('show-prior-owner');
+     break;
+    }
     // A logical transcript does not necessarily carry the actual source
     // style. Only the independently resolved shifted owner can use the
     // existing source-authored SHOW role reader below; never infer ink.
