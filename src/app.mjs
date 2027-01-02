@@ -115,7 +115,7 @@ import {createPublicSentenceFallback,createExplicitPublicSentenceFallback,isExpl
 import {conditionScreen,exactBrandOrder} from './whole-source-operational-screen.mjs';
 import {automaticMemoryKey,captureAutomaticMemberMemory,readAutomaticMemory,serializeAutomaticMemory,learnFinishedTranslations,learnNativeTypedOccurrenceTranslations,learnVerifiedContextualTranslations,lookupCurrentAutomaticTranslation,detectAutomaticMemoryScopeForDocument,automaticRenderingScope,captureAutomaticSourceGraph,automaticReuseSourceEligible,newAutomaticProposals,newAutomaticBatchProposals,offerAutomaticProposal,automaticMemoryStatus} from './automatic-translation-memory.mjs';
 import {cassetteFeedProcedureContext,readCassetteFeedLimit} from './procedure-zh.mjs';
-import {verifiedPageDraft,refreshCatalogAtDraftBoundary} from './page-draft-revision.mjs';
+import {verifiedPageDraft,refreshCatalogAtDraftBoundary,runCurrentRevokedNativeDraft} from './page-draft-revision.mjs';
 import {knownFailedAnchorRetry} from './anchor-retry-proof.mjs';
 import {mixedVisualDraftPages,mixedVisualDraftReport,mixedNativeOutputIncompletePages,mixedFrameRetainsNativeReadings,currentOrdinarySaveRoute} from './mixed-visual-draft-route.mjs';
 import {promotePendingFullNativeUiTask,deferAutomaticProtectedNativePreview,waitCurrentPreviewResource,clearPdfDirectPreview,getPdfDirectPreview,currentSettledFullPreviewInputs,currentSettledMountedFallback,noteSettledMountedPdfPreview,getPdfPreviewOutput,verifyBackgroundPdfPage,noteNativeNormalPreviewFrame,nativeNormalPreviewUpgradeNeeded,admitNativeNormalPreviewFrame,claimNativeBodyOnlyFigureUpgrade,claimProvisionalFigureUpgrade,noteMountedBodyFigureUpgrade,captureCurrentBodyOnlyPreview,retainNativeBodyOnlyFrameOnRefusal,noteMountedNativeGraphicFrame,retainNativeGraphicFrameOnRefusal,promotePdfPreview,pdfPreviewSaveReserved,reservePdfPreviewForSave,readCompletedNativePreviewFile,noteMountedPreparedNativePreviewFile,currentMountedPreparedNativePreviewFile,captureLazyVisualDraftHandoff,claimLazyVisualDraftHandoff,captureMountedGraphicVisualDraftForSave,capturePdfVisualDraftFrameForSave,captureBundledVisualDraftFrameForSave,captureOrdinaryMixedNativeReuse,isCapturedVisualDraftFrame,narrowCapturedVisualDraftFrameCurrent,collectVisualDraftFramesInOrder,beginBackgroundPdfVisualBatch,backgroundPdfVisualBatchCurrent,finishBackgroundPdfVisualBatch,cancelBackgroundPdfVisualPages,captureBackgroundPdfVisualPage,readBackgroundPdfVisualPage,deferPdfPreviewSelection,currentPdfPreviewRecognitionPage,subscribePdfPreviewRecognitionPriority,notePdfPreviewRecognitionDeferred,capturePdfPageRenderGeneration,hasCommittedPdfPreviewPage,staleOriginalPdfPreview,originalPdfPreviewDisposition,currentSettledMountedOrdinaryVisualIntent,captureSettledMountedOrdinaryVisualSnapshot,captureSettledMountedOrdinaryVisualFrameForSave} from './pdf-preview-scope.mjs';
@@ -7508,9 +7508,22 @@ async function translateJobs(selection=jobs,{focusPage=0,bodyFigurePrefetch=null
         }
         let caution=false,review=false;
         if(!multi||current===j)status(j.file.name+'：翻譯第 '+(i+1)+' / '+j.doc.sections.length+' 頁或區塊。');
+        const retryDoc=j.doc,retrySelection=nativeSelectionEpoch;
+        const readRevocation=()=>({epoch:memoryEpoch,corrections,bootstrap:memoryBootstrap});
+        // Revalidate the original uninterrupted native document snapshot only
+        // on a real revoked vector. The current lexical revision is bound
+        // to the previously captured original native graph; no extra scan
+        // runs for the normal successful page path.
+        const revocationCurrent=()=>{
+          if(typeof __MOZILLA_ENGINE__==='undefined'||!__MOZILLA_ENGINE__||syntheticPublic||signal.aborted||cancelled||j.doc!==retryDoc||j.sections.length!==i||!bodyWorkOwners.has(j)||!(multi?jobs.includes(j):nativeSelectionEpoch===retrySelection)||!alternateDocumentContext)return false;
+          const revision=coverageRevision(j);
+          return pageSourceContextCurrent(captureImageCoverageContext(retryDoc,s.p,revision,alternateDocumentContext),retryDoc,s.p,revision);
+        };
+        const awaitRevocation=async next=>{await next.bootstrap;return !memoryPending&&memoryBootstrap===next.bootstrap;};
         if(!reusesAhead.has(i)){
           const allowAhead=(!earlySelectedRelation||relationBarrier.complete())&&canPair(i)&&!j.pageReuse&&i+1<stopAt;
-          bodyStage='page-draft';updateBodyProgress(bodyStage);await computePageDrafts(i,allowAhead?Math.max(1,draftWidthAt(i)):1);
+          bodyStage='page-draft';updateBodyProgress(bodyStage);
+          await runCurrentRevokedNativeDraft({firstAttempt:()=>computePageDrafts(i,allowAhead?Math.max(1,draftWidthAt(i)):1),retry:()=>{clearOrdinaryBodyFailure(j);return computePageDrafts(i,1);},readRevocation,revocationCurrent,awaitRevocation,signal});
         }
         let evidence=reusesAhead.get(i);reusesAhead.delete(i);
         const speculative=evidence.guarded;

@@ -91,3 +91,28 @@ test('true revision change reports only affected field labels, not private gloss
  assert.equal(await verifiedPageDraft(before,live,async()=>before,f=>seen.push(f)),null);
  assert.deepEqual(seen,[['glossary','catalogue'],['glossary','catalogue']]);assert.ok(!JSON.stringify(seen).includes('private'));
 });
+
+test('actual native vector losing current correction revision before transport return retries only the uncommitted selected page',async()=>{
+ const {readFile}=await import('node:fs/promises');const {createMozillaPageBatch,runOrderedMozillaOwners}=await import('../src/mozilla-owner-batch.mjs');
+ const mod=await import('../src/page-draft-revision.mjs'),app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8');
+ const a=app.indexOf('if(!reusesAhead.has(i)){',app.indexOf('let caution=false,review=false;')),b=app.indexOf('let evidence=reusesAhead.get(i);',a);assert.ok(a>=0&&b>a);
+ const invoke=new Function('ctx','return (async()=>{const {i,reusesAhead,earlySelectedRelation,relationBarrier,canPair,j,stopAt,draftWidthAt,updateBodyProgress,computePageDrafts,signal,readRevocation,revocationCurrent,awaitRevocation,runCurrentRevokedNativeDraft,clearOrdinaryBodyFailure}=ctx;let bodyStage;'+app.slice(a,b)+'})()');
+ for(const scenario of ['revoked','unchanged','changed-source','real-abort','repeated-revocation']){
+   const ctl=new AbortController(),firstPage={target:'already committed'},reusesAhead=new Map(),j={sections:[firstPage]},ctx={i:1,reusesAhead,earlySelectedRelation:false,relationBarrier:{complete:()=>true},canPair:()=>true,j,stopAt:8,draftWidthAt:()=>3,updateBodyProgress(){},signal:ctl.signal,runCurrentRevokedNativeDraft:mod.runCurrentRevokedNativeDraft,clearOrdinaryBodyFailure:()=>{}};
+   let revision={epoch:0,corrections:['old'],bootstrap:Promise.resolve()},sourceLive=true,attempts=[],waits=0;
+   ctx.readRevocation=()=>revision;ctx.revocationCurrent=()=>sourceLive&&!ctl.signal.aborted;ctx.awaitRevocation=async next=>{waits++;await next.bootstrap;return next===revision};
+   ctx.computePageDrafts=async(first,count)=>{
+    attempts.push([first,count]);const captured=revision;
+    const batch=createMozillaPageBatch(async rows=>{if(attempts.length===1||scenario==='repeated-revocation'){
+     if(scenario==='real-abort')ctl.abort();
+     if(scenario!=='unchanged')revision={epoch:captured.epoch+1,corrections:[],bootstrap:Promise.resolve()};
+     if(scenario==='changed-source')sourceLive=false;
+     if(scenario==='unchanged')throw new DOMException('Synthetic canceled transport','AbortError');
+    }return rows.map(()=>({ok:true,target:'新譯文'}));},{current:()=>sourceLive&&captured===revision,signal:ctl.signal,width:1});
+    try{const result=await runOrderedMozillaOwners([{text:'Owner'}],()=>batch.request('Owner',{source:{},context:{}}),{signal:ctl.signal,width:1});reusesAhead.set(first,{drafts:result});}finally{await batch.close();}
+   };
+   const p=invoke(ctx);if(scenario==='revoked'){await p;assert.deepEqual(attempts,[[1,3],[1,1]]);assert.equal(waits,1);assert.deepEqual(reusesAhead.get(1).drafts,['新譯文']);}
+   else{await assert.rejects(p,{name:'AbortError'});assert.deepEqual(attempts,scenario==='repeated-revocation'?[[1,3],[1,1]]:[[1,3]]);assert.equal(reusesAhead.size,0);}
+   assert.equal(j.sections[0],firstPage);
+ }
+});

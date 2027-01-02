@@ -23,3 +23,21 @@ export function refreshCatalogAtDraftBoundary(ahead,refresh){
  if(ahead.size)return false;
  refresh();return true;
 }
+
+// The native vector can refuse the whole stale ownership window *before*
+// returning a draft. The usual commit-time verifiedPageDraft cannot see
+// that case. Only a confirmed explicit memory revision, while the same
+// original source generation is still current, may take the normal single
+// current-page retry. A real cancel, unchanged failure or further churn
+// remains held. The failed vector's owner is already closed by its caller.
+export async function runCurrentRevokedNativeDraft({firstAttempt,retry,readRevocation,revocationCurrent,awaitRevocation,signal}){
+ const prior=readRevocation();
+ try{return await firstAttempt();}catch(error){
+  const next=readRevocation();
+  if(error?.name!=='AbortError'||signal?.aborted||!prior||!next||next.epoch<=prior.epoch||next.corrections===prior.corrections||next.bootstrap===prior.bootstrap||!revocationCurrent())throw error;
+  if(!await awaitRevocation(next)||signal?.aborted||!revocationCurrent())throw error;
+  const stable=readRevocation();if(stable.epoch!==next.epoch||stable.corrections!==next.corrections||stable.bootstrap!==next.bootstrap)throw error;
+  // Intentionally not recursive: a second invalidation stays held.
+  return retry();
+ }
+}

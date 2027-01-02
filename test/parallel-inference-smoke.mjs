@@ -84,7 +84,16 @@ try{
    const p=await context.newPage();const errors=[];p.on('pageerror',e=>errors.push(e.message));
    await p.goto(url,{timeout:90000});
    await p.locator('#file').setInputFiles({name:'synthetic-lane-evidence.pdf',mimeType:'application/pdf',buffer});
-   await expect(p.locator('#count')).toHaveText('正文 8 / 8',{timeout:45000});
+   await expect(p.locator('#count')).toHaveText('正文 8 / 8',{timeout:45000}).catch(async error=>{
+    // The fixture's generated source is not needed in a failure log. Capture
+    // actual stage, typed closed failure and wire event counts, so a future
+    // deliberate revocation is distinguishable from a genuine stalled lane.
+    if(!p.isClosed()){
+     const state=await p.evaluate(()=>{const tab=document.querySelector('.doc-tab'),parse=k=>{try{return JSON.parse(tab?.dataset[k]??'null')}catch{return null}},events={};for(const e of window.audit??[])events[e.type]=(events[e.type]??0)+1;return {count:document.querySelector('#count')?.textContent,stage:tab?.dataset.stage,bodyProgress:parse('bodyProgress'),bodyFailure:parse('bodyFailure'),native:window.nativeFixture,revocationObserved:!!window.revisionProbe,events};});
+     console.error(JSON.stringify({case:'parallel-inference',profile,expected:'正文 8 / 8',fail,cores,revoke,...state}));
+    }
+    throw error;
+   });
    const nativeModel=await p.evaluate(()=>window.nativeFixture);assert.equal(nativeModel,await p.locator('script[data-resource="mozilla-native-index"]').count()>0);
    if(!nativeModel||!fail)await expect(p.locator('#save')).toBeEnabled();
    // The final body count alone may be published just before the resource pool
