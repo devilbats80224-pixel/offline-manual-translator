@@ -427,3 +427,23 @@ test('immutable actual carrier metadata eliminates repeated shape serialization 
   assert.ok(strings>0);assert.equal(fallback(),false);mutable[0]=1;assert.equal(fallback(),false);
  }finally{JSON.stringify=old;}
 });
+
+test('independently sourced mounted scale beyond the old limit and actual PDF page beyond the old page count remain admissible',async()=>{
+ const {readFile}=await import('node:fs/promises'),code=await readFile(new URL('../src/pdf-adaptive-paragraph-carrier.mjs',import.meta.url),'utf8'),start=code.indexOf('export async function ensureAdaptiveParagraphPreviewScale('),end=code.indexOf('\n// Actual ordinary Preview host',start);
+ const source=new Uint8Array(8*1024*1024+1),owner={},scale=2.3,record={stage:'preview',expectedHost:new Map([[scale,{verified:true}]])};
+ // A private already independently verified scale must be reusable even
+ // beyond the old numeric gate; the actual public function refuses forgery.
+ const ensure=new Function('currentRecord',code.slice(start,end).replace('export async','async')+';return ensureAdaptiveParagraphPreviewScale;')((candidate,bytes)=>candidate===owner&&bytes===source?record:null);
+ const unused=()=>{throw Error('must reuse already verified scale');};
+ assert.equal(await ensure({candidate:owner,source,scale,open:unused,createCanvas:unused}),true);
+ assert.equal(await ensure({candidate:{},source,scale,open:unused,createCanvas:unused}),false);
+ assert.equal(await ensureAdaptiveParagraphPreviewScale({candidate:owner,source,scale,open:unused,createCanvas:unused}),false);
+ assert.equal(await ensure({candidate:owner,source,scale:Infinity,open:unused,createCanvas:unused}),false);
+ const {PDFDocument,StandardFonts,PDFName}=await import('pdf-lib'),{getDocument}=await import('pdfjs-dist/legacy/build/pdf.mjs'),{createCanvas}=await import('@napi-rs/canvas');
+ const {readReviewedVisiblePreviewPageAtScale}=await import('../src/pdf-native-display-replacement.mjs');
+ const pdf=await PDFDocument.create();for(let n=1;n<25;n++)pdf.addPage([30,30]);const page=pdf.addPage([30,30]),font=await pdf.embedFont(StandardFonts.Helvetica);page.drawText('A',{x:4,y:10,size:8,font});
+ pdf.catalog.set(PDFName.of('FixturePadding'),pdf.context.register(pdf.context.stream(new Uint8Array(8*1024*1024+1))));
+ const raw=new Uint8Array(await pdf.save()),open=bytes=>getDocument({data:bytes,useSystemFonts:true});assert.ok(raw.length>8*1024*1024);
+ const r=await readReviewedVisiblePreviewPageAtScale(open,raw,25,createCanvas,null,scale);
+ assert.ok(r);assert.equal(r.pages,25);assert.equal(r.renders[0].w,Math.ceil(30*scale));assert.ok(r.items.some(x=>x[0]==='A'));
+});

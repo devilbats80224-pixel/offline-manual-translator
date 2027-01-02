@@ -268,3 +268,11 @@ test('current counted sibling can measure a true right-hand writing band despite
  for(let y=0;y<H;y++)for(let x=0;x<W;x++)if(blocked(x,y)){const k=(y*W+x)*4;assert.deepEqual(fit.pixels.slice(k,k+4),pixels.slice(k,k+4));}
  const noRoom=ordinaryLocalVacantArea({...opts,allowCountedSiblingRightBand:true,foreign:[...foreign,[448,0,850,h]]});assert.equal(noRoom[2],450);
 });
+
+test('measured reverse vacancy is a legal alternative near a source anchored at the right/bottom, never over a real protected owner',()=>{
+ const w=160,h=100,before=createCanvas(w,h),origin=before.getContext('2d'),host=createCanvas(w,h).getContext('2d');
+ for(const g of [origin,host]){g.fillStyle='#fff';g.fillRect(0,0,w,h);g.fillStyle='#000';g.fillRect(125,0,3,h);g.fillRect(0,80,w,3);g.fillRect(25,0,3,h);g.fillRect(25,10,100,3);}
+ const viewport={scale:1,convertToViewportPoint:(x,y)=>[x,h-y],convertToPdfPoint:(x,y)=>[x,h-y]},area=[92,45,125,65],sourceScopes=[[94,47,122,63]],foreign=[[25,0,28,h],[0,0,w,20],[125,0,128,h],[28,87,125,90]];
+ const got=ordinaryLocalVacantArea({area,sourceScopes,viewport,before,host,foreign,nominalSize:15,allowAdjacentVacancy:true});
+ assert.ok(got[0]<area[0]&&got[0]>=28);assert.ok(got[3]>area[3]&&got[3]<=87);assert.ok(got[2]<=125);assert.ok(got[1]>=20);
+});

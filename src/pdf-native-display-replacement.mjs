@@ -138,7 +138,7 @@ export async function readReviewedVisiblePreviewPageAtScale(open,bytes,pageNumbe
 // original/clean document, native Save, or other source route uses this.
 export async function readReviewedVisibleGlyphLayerPagesAtScale({open,bytes,createCanvas,signal,scale,colored=false,current}={}){
  let task;try{
-  if(typeof open!=='function'||typeof createCanvas!=='function'||typeof current!=='function'||!reviewedFixedBytes(bytes)||!bytes.length||bytes.length>8*1024*1024||!Number.isFinite(scale)||scale<=0)return null;
+  if(typeof open!=='function'||typeof createCanvas!=='function'||typeof current!=='function'||!reviewedFixedBytes(bytes)||!bytes.length||!Number.isFinite(scale)||scale<=0)return null;
   const sealed=copyReviewedFixedBytes(bytes),numbers=colored===true?[1,2,2,3,4]:[1,2,2,3],count=colored===true?4:3;
   let valid=true;const live=async()=>{try{return valid=valid&&!signal?.aborted&&equalReviewedFixedBytes(bytes,sealed)&&await current()===true&&!signal?.aborted&&equalReviewedFixedBytes(bytes,sealed);}catch{return valid=false;}};
   if(!await live())return null;
@@ -427,7 +427,7 @@ export async function prepareAdaptiveAuthoredSourceFilterSession({open,source,pa
   const w=Math.ceil(vp.width),h=Math.ceil(vp.height);
   const {sourceShowGroups,sourceShowHashes,sourceOperatorCount,sourceShowOpCode}=proof;
   if(docsPages!==expected.pages||page.rotate!==expected.rotation||!same(page.view,expected.view)||!same(items,expected.items)||!live()||!actualViewportGeometry(w,h)||
-   !Array.isArray(sourceShowGroups)||!sourceShowGroups.length||sourceShowGroups.length>24||list.fnArray.length!==sourceOperatorCount||!same(reviewedSingletonSelectedRawSHAs(list,{showText:sourceShowOpCode},sourceShowGroups),sourceShowHashes))return null;
+   !Array.isArray(sourceShowGroups)||!sourceShowGroups.length||list.fnArray.length!==sourceOperatorCount||!same(reviewedSingletonSelectedRawSHAs(list,{showText:sourceShowOpCode},sourceShowGroups),sourceShowHashes))return null;
   const recovered=proof.ownerRole==='native-run-in-celsius-complete-source'||Boolean(ordinaryRecordedDisplay(proof)),displayBinding=native?.displayBinding;
   if(recovered&&(!retained||!displayBinding?.current()||proof.sourceUnderlineGroups?.flat().length))return null;
   const groups=(recovered?displayBinding.groups:sourceShowGroups).map(g=>g.slice()),flat=groups.flat(),displayCount=recovered?displayBinding.count:sourceOperatorCount;
@@ -705,7 +705,7 @@ async function readPageScales(open,bytes,pageNumber,createCanvas,signal,whiteBac
   stage('open');if(!sharedGlyphLayer&&!sharedAuthoredSource)task=open(new Uint8Array(bytes));const doc=sharedAuthoredSource?.pdf??sharedGlyphLayer?.doc??await task.promise,page=sharedAuthoredSource?.page??await doc.getPage(pageNumber);
   if(sharedAuthoredSource&&(!retainAuthored||!selectedPaintProof||page.pageNumber!==pageNumber||!sharedAuthoredSource.current()))return null;
   if(sharedGlyphLayer){sharedPage=page;if(page.pageNumber!==pageNumber||typeof page.cleanup!=='function')return null;}
-  if(doc.numPages>24||signal?.aborted)return null;
+  if(!Number.isSafeInteger(doc.numPages)||doc.numPages<1||!Number.isSafeInteger(pageNumber)||pageNumber<1||pageNumber>doc.numPages||signal?.aborted)return null;
   if(preparePage){stage('embedded-fonts');prepared=await preparePage(page);if(!prepared||typeof prepared.release!=='function')return null;}
   stage('native-text');const rawText=sharedAuthoredSource?.raw??await page.getTextContent(),all=rawText.items,native=all.filter(i=>typeof i.str==='string'&&i.str.trim());
   const items=native.map(i=>[i.str,i.transform,i.width,i.height]);
@@ -716,7 +716,7 @@ async function readPageScales(open,bytes,pageNumber,createCanvas,signal,whiteBac
    stage('source-paint-operator-rebind');
    const {sourceShowGroups,sourceShowHashes,sourceOperatorCount,sourceShowOpCode}=selectedPaintProof;
    const list=sharedAuthoredSource?.list??await page.getOperatorList();
-   if(!Array.isArray(sourceShowGroups)||!sourceShowGroups.length||sourceShowGroups.length>24||!Number.isSafeInteger(sourceOperatorCount)||sourceOperatorCount<1||sourceOperatorCount>6000||list.fnArray.length!==sourceOperatorCount||!Number.isSafeInteger(sourceShowOpCode))return null;
+   if(!Array.isArray(sourceShowGroups)||!sourceShowGroups.length||!Number.isSafeInteger(sourceOperatorCount)||sourceOperatorCount<1||list.fnArray.length!==sourceOperatorCount||!Number.isSafeInteger(sourceShowOpCode))return null;
    const raw=reviewedSingletonSelectedRawSnapshot(list,{showText:sourceShowOpCode},sourceShowGroups,Boolean(retainAuthored));
    if(!raw||!same(raw.hashes,sourceShowHashes))return null;
    if(retainAuthored)retainedOperators={list,raw:rawText,seal:raw.seal,current:raw.current};

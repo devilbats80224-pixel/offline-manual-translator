@@ -4,7 +4,7 @@ import {readAdaptiveTransparentTargetCoverage} from './pdf-native-display-replac
 // strokes and source removal against independently rendered frames.
 import {pdfWrapAtoms} from './layout-report.mjs';
 import {geometryFitSizes} from './geometry-fit-sizes.mjs';
-import {boundedSourceSHA256} from './bounded-source-sha.mjs';
+import {exactSourceSHA256} from './bounded-source-sha.mjs';
 import {readRecoveredAuthoredInkPolicy,recoveredAuthoredTargetRunsCurrent} from './pdf-adaptive-paragraph-style.mjs';
 import {reviewedFixedBytes,copyReviewedFixedBytes,equalReviewedFixedBytes} from './native-reviewed-fixed-bytes.mjs';
 import {recoveredOpticalSourceRowsCurrent} from './native-recovered-overlap-optical.mjs';
@@ -76,7 +76,7 @@ export function planAdaptivePdfParagraph({target,sourceScopes,page,protectedScop
   const base=union(sourceScopes),bounds=area??base;
   if(!rect(bounds)||!inside(base,bounds)||!inside(bounds,page))return null;
   const styleValid=s=>s&&typeof s.bold==="boolean"&&typeof s.italic==="boolean"&&typeof s.ink==="string"&&/^#[0-9a-f]{6}$/iu.test(s.ink);
-  if(!styleValid(baseStyle)||!Array.isArray(styles)||styles.length>128)return null;
+  if(!styleValid(baseStyle)||!Array.isArray(styles))return null;
   const underlineOk=s=>s.underlineOffset===undefined&&s.underlineThickness===undefined||finite(s.underlineOffset)&&finite(s.underlineThickness)&&s.underlineOffset>=.06&&s.underlineThickness>0&&s.underlineThickness<=.14&&s.underlineOffset+s.underlineThickness<=.31;
   let cursor=0;for(const s of styles){if(!s||!underlineOk(s)||!Number.isSafeInteger(s.start)||!Number.isSafeInteger(s.end)||s.start<cursor||s.start>=s.end||s.end>target.length||typeof s.bold!=='boolean'||typeof s.italic!=='boolean'||typeof s.ink!=='string'||!/^#[0-9a-f]{6}$/iu.test(s.ink))return null;cursor=s.end;}
   // Authored style follows characters through wrapping; a long emphasized
@@ -122,14 +122,14 @@ export function planAdaptivePdfParagraph({target,sourceScopes,page,protectedScop
     const [l,b,r,t]=base,left=Math.max(page[0]+.75,...protectedScopes.filter(q=>q[2]<=l&&q[1]<t&&q[3]>b).map(q=>q[2]+.75));
     const strip=[left,b,l,t];if(rect(strip)&&!protectedScopes.some(q=>overlap(q,strip))&&isVacant(strip)===true&&verifyVacancy(strip)===true)regions.push([left,b,r,t]);
    }
-   return authored?recoveredWritingAreas(regions,sourceScopes,protectedScopes,page):regions;})())for(const leading of [1.35,1.2,1.1]){
-    let at=0,top=ordinaryActualInkVacancy&&finite(ordinaryStartTop)?Math.min(region[3]-.75,ordinaryStartTop):region[3]-.75;const lines=[];
+   return authored?recoveredWritingAreas(regions,sourceScopes,protectedScopes,page):regions;})())for(const padding of ordinaryActualInkVacancy&&targetInkVacant?[.75,0]:[.75])for(const leading of [1.35,1.2,1.1]){
+    let at=0,top=ordinaryActualInkVacancy&&finite(ordinaryStartTop)?Math.min(region[3]-padding,ordinaryStartTop):region[3]-padding;const lines=[];
     while(at<atoms.length){
      if(current()!==true)return null;
      let best=null;const ordinaryCandidates=[];
      const rowEnd=requiredStarts.find(n=>n>at)??atoms.length;
      for(let end=at+1;end<=rowEnd;end++){
-      const m=fit(at,end,size);if(!m)return null;if(m.width>region[2]-region[0]-1.5)break;
+      const m=fit(at,end,size);if(!m)return null;if(m.width>region[2]-region[0]-2*padding)break;
       if(end!==atoms.length&&(opening.test(m.text)||closing.test(atoms[end])||/^\s/u.test(atoms[end])))continue;
       if(!m.text.trim()||!(m.width>0)||!(m.ascent+m.descent>0))continue;
       best={...m,next:end};if(ordinaryActualInkVacancy&&targetInkVacant)ordinaryCandidates.push(best);
@@ -140,11 +140,11 @@ export function planAdaptivePdfParagraph({target,sourceScopes,page,protectedScop
      // occupied target ink still has to pass current source/host vacancy.
      let ordinaryChosen=null;
      if(ordinaryActualInkVacancy&&targetInkVacant){
-      const rowBottom=region[1]+.75;let firstGap=null;
-      for(let gap=0;gap<=Math.max(0,Math.ceil(top-rowBottom))&&(firstGap===null||gap<=firstGap+Math.ceil(size));gap++){
+      const rowBottom=region[1]+padding;
+      for(let gap=0;gap<=Math.max(0,Math.ceil(top-rowBottom));gap++){
        for(const m of ordinaryCandidates.slice().reverse()){
-        const asc=Math.max(m.ascent,size*.9),desc=Math.max(m.descent,size*.2),y=top-asc-gap;let x=region[0]+.75-m.left;
-        let q=[x+m.left-.75,y-desc-.75,x+m.right+.75,y+asc+.75],ink=[x+m.left,y-m.descent,x+m.right,y+m.ascent];
+        const asc=padding?Math.max(m.ascent,size*.9):m.ascent,desc=padding?Math.max(m.descent,size*.2):m.descent,y=top-asc-gap;let x=region[0]+padding-m.left;
+        let q=[x+m.left-padding,y-desc-padding,x+m.right+padding,y+asc+padding],ink=[x+m.left,y-m.descent,x+m.right,y+m.ascent];
         // Original reading geometry may be genuinely staggered. If the
         // nominal left position is occupied, derive the first actual free
         // horizontal ink band from the same already-checked occupancy.
@@ -152,11 +152,12 @@ export function planAdaptivePdfParagraph({target,sourceScopes,page,protectedScop
          const dx=targetInkLeft(ink,region);if(finite(dx)&&dx>0){x+=dx;q=[q[0]+dx,q[1],q[2]+dx,q[3]];ink=[ink[0]+dx,ink[1],ink[2]+dx,ink[3]];}
         }
         if(!rect(q)||!inside(q,region)||protectedScopes.some(p=>overlap(p,q))||lines.some(l=>overlap(l.scope,q))||targetVacant&&targetVacant(q)!==true||!rect(ink)||targetInkVacant(ink)!==true)continue;
-        if(firstGap===null)firstGap=gap;if(!ordinaryChosen||m.next>ordinaryChosen.m.next)ordinaryChosen={m,x,y,q,desc};break;
+        if(!ordinaryChosen||m.next>ordinaryChosen.m.next)ordinaryChosen={m,x,y,q,desc};break;
        }
-       if(ordinaryChosen?.m.next===atoms.length)break;
+       // Once the longest measurable current line fits, no farther band can improve it.
+       if(ordinaryChosen?.m.next===best.next)break;
       }
-      if(!ordinaryChosen)break;const {m,x,y,q,desc}=ordinaryChosen,{next,...line}=m;lines.push({...line,x,y,size,scope:q});at=next;top=y-desc-Math.max(1.5,size*(leading-1));continue;
+      if(!ordinaryChosen)break;const {m,x,y,q,desc}=ordinaryChosen,{next,...line}=m;lines.push({...line,x,y,size,scope:q});at=next;top=y-desc-(padding?Math.max(2*padding,size*(leading-1)):size*(leading-1));continue;
      }
      const asc=Math.max(best.ascent,size*.9),desc=Math.max(best.descent,size*.2);
      const x=region[0]+.75-best.left,baseline=top-asc;let y=baseline,scope=null;
@@ -209,7 +210,7 @@ export function prepareAdaptiveParagraphVacancy(frames,authoredBackground=[255,2
   let valid=true;
   const unchanged=()=>{try{return valid=valid&&records.every(({pair,a,b,w,h,ap,bp,pa,pb,as,bs})=>ownData(pair,'before')===a&&ownData(pair,'clean')===b&&ownData(a,'w')===w&&ownData(b,'w')===w&&ownData(a,'h')===h&&ownData(b,'h')===h&&ownData(a,'point')===pa&&ownData(b,'point')===pb&&ownData(a,'pixels')===ap&&ownData(b,'pixels')===bp&&equalClamped(ap,as)&&equalClamped(bp,bs));}catch{return valid=false;}};
   return unchanged()?Object.freeze({current:unchanged,isVacant(q,sourceScopes=[]){
-   try{if(!rect(q)||!Array.isArray(sourceScopes)||sourceScopes.length>24||sourceScopes.some(s=>!rect(s))||!unchanged())return false;const ownScopes=sourceScopes.map(s=>s.slice()),sourceCurrent=()=>JSON.stringify(sourceScopes)===JSON.stringify(ownScopes);for(const {w,h,pa,pb,as,bs} of records){
+   try{if(!rect(q)||!Array.isArray(sourceScopes)||sourceScopes.some(s=>!rect(s))||!unchanged())return false;const ownScopes=sourceScopes.map(s=>s.slice()),sourceCurrent=()=>JSON.stringify(sourceScopes)===JSON.stringify(ownScopes);for(const {w,h,pa,pb,as,bs} of records){
     const project=r=>{const points=[[r[0],r[1]],[r[0],r[3]],[r[2],r[1]],[r[2],r[3]]].map(p=>{const v=pa(...p);if(!unchanged())throw Error('geometry');const w=pb(...p);if(!unchanged()||!Array.isArray(v)||v.length!==2||!v.every(finite)||JSON.stringify(v)!==JSON.stringify(w))throw Error('geometry');return v;});
     return [Math.floor(Math.min(...points.map(p=>p[0]))),Math.floor(Math.min(...points.map(p=>p[1]))),Math.ceil(Math.max(...points.map(p=>p[0]))),Math.ceil(Math.max(...points.map(p=>p[1])))];};
     const bounds=project(q),owned=ownScopes.map(project);
@@ -248,7 +249,7 @@ export function prepareAdaptiveParagraphPixelOccupancy({before,clean,beforeGeome
   const count=(sum,[l,t,r,d])=>sum[d*stride+r]-sum[t*stride+r]-sum[d*stride+l]+sum[t*stride+l];
   if(!current())return null;
   return Object.freeze({current,isVacant(q,sourceScopes=[]){try{
-   if(!valid||!Array.isArray(sourceScopes)||sourceScopes.length>24)return false;
+   if(!valid||!Array.isArray(sourceScopes))return false;
    const target=project(q);if(!insideFrame(target)||count(sums[1],target)!==0)return false;
    const owned=sourceScopes.map(project);if(owned.some(q=>!insideFrame(q)))return false;
    return unowned(target,owned).every(piece=>count(sums[0],piece)===0);
@@ -390,7 +391,7 @@ export function proveAdaptiveTargetLineReceipt(raw={}){
 }
 function aggregateAdaptivePhysicalRows(role,rawArgs){
  try{const args=captureAdaptiveRowArgs(rawArgs,true);if(!args)return null;const {original,clean,visible,receipts,scopes,sourceScopes,protectedScopes,authoredBackground,current}=args;
-  if(!Array.isArray(scopes)||!scopes.length||scopes.length>24||!Array.isArray(receipts)||receipts.length!==scopes.length||!Array.isArray(sourceScopes)||!Array.isArray(protectedScopes))return null;
+  if(!Array.isArray(scopes)||!scopes.length||!Array.isArray(receipts)||receipts.length!==scopes.length||!Array.isArray(sourceScopes)||!Array.isArray(protectedScopes))return null;
   const raw=role==='source'?{original,clean}:{original:clean,clean:visible},f=adaptiveSplitSourceFrames({...raw,authoredBackground,current});if(!f)return null;
   const [a,c]=f.records.map(r=>r.pixels),marker=new Uint8Array(f.W*f.H);let changed=0;
   const live=()=>f.live()&&receipts.every((r,i)=>{const p=adaptivePhysicalRows.get(r);return p?.role===role&&p.original===original&&p.clean===clean&&p.visible===visible&&JSON.stringify(p.scope)===JSON.stringify(scopes[i])&&JSON.stringify(p.sourceScopes)===JSON.stringify(sourceScopes)&&JSON.stringify(p.protectedScopes)===JSON.stringify(protectedScopes)&&JSON.stringify(p.background)===JSON.stringify(authoredBackground)&&p.live();})&&f.live();
@@ -562,27 +563,27 @@ export function clipAdaptivePreviewFrame({original,derived,scopes,protectedScope
 // must belong to the exact native line and the whole conservative support
 // must clear independently protected geometry. Larger actual overhang is
 // retained rather than silently cropped at a fixed pixel threshold.
-function deriveRecordedSourceScopes({sourceScopes,sourcePaintSupport,protectedScopes=[],page}={},limit){
+function deriveRecordedSourceScopes({sourceScopes,sourcePaintSupport,protectedScopes=[],page}={}){
  try{
-  if(!rect(page)||!Array.isArray(sourceScopes)||!sourceScopes.length||sourceScopes.length>24||!Array.isArray(sourcePaintSupport)||sourcePaintSupport.length!==sourceScopes.length||!Array.isArray(protectedScopes)||[...sourceScopes,...protectedScopes].some(q=>!rect(q)))return null;
+  if(!rect(page)||!Array.isArray(sourceScopes)||!sourceScopes.length||!Array.isArray(sourcePaintSupport)||sourcePaintSupport.length!==sourceScopes.length||!Array.isArray(protectedScopes)||[...sourceScopes,...protectedScopes].some(q=>!rect(q)))return null;
   const out=sourceScopes.map((q,i)=>{const group=sourcePaintSupport[i];
-   if(!Array.isArray(group)||!group.length||group.length>limit||group.some(r=>!rect(r)||!inside(r,page)||!overlap(r,q)||JSON.stringify(r)===JSON.stringify(page)))throw Error('recorded-source-support');
+   if(!Array.isArray(group)||!group.length||group.some(r=>!rect(r)||!inside(r,page)||!overlap(r,q)||JSON.stringify(r)===JSON.stringify(page)))throw Error('recorded-source-support');
    const scope=union([q,...group]);if(!inside(scope,page)||protectedScopes.some(p=>overlap(scope,p)))throw Error('recorded-source-protection');return scope;
   });
   return out;
  }catch{return null;}
 }
 
-export function deriveAdaptiveRecordedSourceScopes(args){return deriveRecordedSourceScopes(args,24);}
+export function deriveAdaptiveRecordedSourceScopes(args){return deriveRecordedSourceScopes(args);}
 // Recovered physical rows have independent exact source SHOW groups and an
-// existing whole-source 332 bound. Recorded display support must cover each
+// actual ordered source SHOW membership. Recorded display support must cover each
 // selected show, in exact order, before the ordinary envelope guards apply.
 export function deriveRecoveredRecordedSourceScopes(args={}){
  try{
   const groups=args.sourceShowGroups,support=args.sourcePaintSupport;
   if(!Array.isArray(groups)||!Array.isArray(support)||groups.length!==support.length||groups.some((g,i)=>!Array.isArray(g)||!g.length||!Array.isArray(support[i])||support[i].length!==g.length))return null;
-  const all=groups.flat();if(all.length>332||all.some((n,i)=>!Number.isSafeInteger(n)||n<0||i&&n<=all[i-1]))return null;
-  return deriveRecordedSourceScopes(args,332);
+  const all=groups.flat();if(all.some((n,i)=>!Number.isSafeInteger(n)||n<0||i&&n<=all[i-1]))return null;
+  return deriveRecordedSourceScopes(args);
  }catch{return null;}
 }
 
@@ -595,9 +596,9 @@ export function deriveRecoveredRecordedSourceScopes(args={}){
 export function deriveAdaptiveMeasuredSourceScopes({sourceScopes,sourcePaintSupport,protectedScopes=[],page,original,clean,current}={}){
  try{
   const w=ownData(original,'w'),h=ownData(original,'h'),a=ownData(original,'pixels'),b=ownData(clean,'pixels'),pa=ownData(original,'point'),pb=ownData(clean,'point');
-  if(!Number.isSafeInteger(w)||!Number.isSafeInteger(h)||w<1||h<1||!Number.isSafeInteger(w*h*4)||w!==ownData(clean,'w')||h!==ownData(clean,'h')||!reviewedFixedBytes(a,true)||!reviewedFixedBytes(b,true)||lengthGet.call(a)!==w*h*4||lengthGet.call(b)!==w*h*4||bufferGet.call(a)===bufferGet.call(b)||typeof pa!=='function'||typeof pb!=='function'||typeof current!=='function'||!rect(page)||!Array.isArray(sourceScopes)||!sourceScopes.length||sourceScopes.length>24||!Array.isArray(sourcePaintSupport)||sourcePaintSupport.length!==sourceScopes.length||!Array.isArray(protectedScopes)||protectedScopes.length>6000)return null;
-  if(sourceScopes.some((q,i)=>!rect(q)||!inside(q,page)||sourceScopes.some((v,j)=>i!==j&&overlap(q,v)))||protectedScopes.some(q=>!rect(q))||sourcePaintSupport.some(g=>!Array.isArray(g)||!g.length||g.length>24||g.some(q=>!rect(q)||!inside(q,page)||JSON.stringify(q)===JSON.stringify(page))))return null;
-  const aa=clampedCopy(a),bb=clampedCopy(b),geo=JSON.stringify([sourceScopes,sourcePaintSupport,protectedScopes,page]),geometrySha=boundedSourceSHA256(geo);
+  if(!Number.isSafeInteger(w)||!Number.isSafeInteger(h)||w<1||h<1||!Number.isSafeInteger(w*h*4)||w!==ownData(clean,'w')||h!==ownData(clean,'h')||!reviewedFixedBytes(a,true)||!reviewedFixedBytes(b,true)||lengthGet.call(a)!==w*h*4||lengthGet.call(b)!==w*h*4||bufferGet.call(a)===bufferGet.call(b)||typeof pa!=='function'||typeof pb!=='function'||typeof current!=='function'||!rect(page)||!Array.isArray(sourceScopes)||!sourceScopes.length||!Array.isArray(sourcePaintSupport)||sourcePaintSupport.length!==sourceScopes.length||!Array.isArray(protectedScopes))return null;
+  if(sourceScopes.some((q,i)=>!rect(q)||!inside(q,page)||sourceScopes.some((v,j)=>i!==j&&overlap(q,v)))||protectedScopes.some(q=>!rect(q))||sourcePaintSupport.some(g=>!Array.isArray(g)||!g.length||g.some(q=>!rect(q)||!inside(q,page)||JSON.stringify(q)===JSON.stringify(page))))return null;
+  const aa=clampedCopy(a),bb=clampedCopy(b),geo=JSON.stringify([sourceScopes,sourcePaintSupport,protectedScopes,page]),geometrySha=exactSourceSHA256(geo);
   if(!geometrySha)return null;
   let valid=true;const fixed=()=>ownData(original,'pixels')===a&&ownData(clean,'pixels')===b&&ownData(original,'point')===pa&&ownData(clean,'point')===pb&&ownData(original,'w')===w&&ownData(original,'h')===h&&ownData(clean,'w')===w&&ownData(clean,'h')===h&&JSON.stringify([sourceScopes,sourcePaintSupport,protectedScopes,page])===geo&&equalClamped(a,aa)&&equalClamped(b,bb);
   const live=()=>{try{return valid=valid&&fixed()&&current()===true&&fixed();}catch{return valid=false;}};

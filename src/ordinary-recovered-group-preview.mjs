@@ -86,7 +86,7 @@ async function prepareMeasuredWholeGroup({doc,section,ordinal,body,ordinals,targ
   // A whole proved logical owner may reflow into genuinely vacant paper;
   // independent printed-role rows retain their separate source anchors.
   // The exact projected source pixel crop never roundtrips PDF floats.
-  if(!proof.distinctTargetLines){const area=ordinaryLocalVacantArea({area:minimal,sourceScopes:scopes,viewport,before,host,foreign:protectedScopes,nominalSize:Math.min(...proof.rows.map(r=>r.h)),allowAuthoredColorVacancy:true,projectedPixels:true});if(area&&links.disjoint([toPDF(area)]))expanded=area;}
+  if(!proof.distinctTargetLines){const area=ordinaryLocalVacantArea({allowAdjacentVacancy:true,area:minimal,sourceScopes:scopes,viewport,before,host,foreign:protectedScopes,nominalSize:Math.min(...proof.rows.map(r=>r.h)),allowAuthoredColorVacancy:true,projectedPixels:true});if(area&&links.disjoint([toPDF(area)]))expanded=area;}
   const crop=ordinarySourceGroupCrop({minimal,expanded,rasters:rasters.map(project),pageSize:[before.width,before.height]});
   boundary('whole-vacancy-end');
   if(!crop||!links.disjoint(scopes))return hold('crop');
@@ -251,7 +251,7 @@ async function prepareMeasuredWholeGroup({doc,section,ordinal,body,ordinals,targ
   if(!plan&&supplement&&!proof.distinctTargetLines){
    const area=toPDF(crop),foreign=protectedScopes.filter(q=>overlap(q,area));
    const choices=foreign.flatMap(q=>[[Math.max(area[0],q[2]+.75),area[1],area[2],area[3]],[area[0],area[1],area[2],Math.min(area[3],q[1]-.75)]]).filter(rect);
-   for(const cand of choices){const ss=available.map(q=>[Math.max(q[0],cand[0]),Math.max(q[1],cand[1]),Math.min(q[2],cand[2]),Math.min(q[3],cand[3])]).filter(rect);if(ss.length&&ss.length<=24){plan=fit(ss,cand);if(plan?.complete)break;}}
+   for(const cand of choices){const ss=available.map(q=>[Math.max(q[0],cand[0]),Math.max(q[1],cand[1]),Math.min(q[2],cand[2]),Math.min(q[3],cand[3])]).filter(rect);if(ss.length){plan=fit(ss,cand);if(plan?.complete)break;}}
   }
   if(!plan?.complete||plan.lines.map(r=>r.text).join('')!==proof.target||!live())return hold('natural-fit');
   members=supplement?[[]]:[[],[]];const boundary=targets[0].length,offsets=[0,boundary+1];ctx.textBaseline='alphabetic';

@@ -669,7 +669,7 @@ export async function renderOrdinaryOwnedWhiteLabelPreview({doc,section,rows,ter
   // mounted full original/host planes; never rerender the larger region.
   const owned=union([project(scope,vp),[L+oldBounds[0],T+oldBounds[1],L+oldBounds[2],T+oldBounds[3]]]),toPdf=q=>{const a=vp.convertToPdfPoint(q[0],q[3]),z=vp.convertToPdfPoint(q[2],q[1]);return [a[0],a[1],z[0],z[1]];};
   const foreign=[...native.filter(r=>r.kind!=='vector').map(r=>r.scope),...raster,...linkProof.scopes,...fixedBoxes.map(toPdf)];
-  const vacancy=ordinaryLocalVacantArea({area:cropScope,sourceScopes:[toPdf(owned)],viewport:vp,before,host:after.getContext('2d'),foreign,nominalSize:b.h});
+  const vacancy=ordinaryLocalVacantArea({allowAdjacentVacancy:true,area:cropScope,sourceScopes:[toPdf(owned)],viewport:vp,before,host:after.getContext('2d'),foreign,nominalSize:b.h});
   let targetRect=rect;if(vacancy&&linkProof.disjoint([vacancy]))targetRect=union([rect,project(vacancy,vp)]);const [TL,TT,TR,TB]=targetRect,TW=TR-TL,TH=TB-TT;
   if(!inside(targetRect,[0,0,W,H])||!Number.isSafeInteger(TW*TH*4))return hold('target-crop');
   const readTarget=canvas=>canvas.getContext('2d',{willReadFrequently:true}).getImageData(TL,TT,TW,TH).data,wideOriginal=readTarget(before),wideClean=wideOriginal.slice(),wideHost=readTarget(after),originalWords=wordData(original),cleanWords=wordData(actualClean),wideOriginalWords=wordData(wideOriginal),wideCleanWords=wordData(wideClean),wideHostWords=wordData(wideHost);

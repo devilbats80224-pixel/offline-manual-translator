@@ -295,3 +295,19 @@ test('authentic clipped clean frame gets one exact occupancy plane, not repeated
  const altered=clip({original:before,derived:raw,scopes:source,retainVacancy:true});altered.frame.pixels[0]=254;assert.equal(fast({clip:altered,beforeGeometry:geometry,cleanGeometry:geometry}),null,'changed clipped bytes held');
  const plain=clip({original:before,derived:raw,scopes:source});assert.equal(fast({clip:plain,beforeGeometry:geometry,cleanGeometry:geometry}),null,'not an opted-in source clip');
 });
+
+test('ordinary measured target uses a wider available band beyond the first partial fit without shrinking, and all verified styled spans are retained',()=>{
+ const t='完整正文',span=Array.from({length:140},(_,i)=>({start:i,end:i+1,bold:i%2===0,italic:false,ink:'#000000'})),styleTarget='字'.repeat(span.length);
+ const base={target:t,sourceScopes:[[2,2,60,78]],page:[0,0,65,82],nominalSize:10,measure,baseStyle,isVacant:()=>true,current:()=>true,ordinaryActualInkVacancy:true};
+ const eligible=q=>q[3]<38||q[2]-q[0]<=10.1&&q[1]>51;
+ const p=planAdaptivePdfParagraph({...base,targetInkVacant:eligible});
+ assert.ok(p?.complete);assert.equal(p.size,10);assert.equal(p.targetLineCount,1);assert.ok(p.targetScopes[0][3]<40);
+ const all=planAdaptivePdfParagraph({...base,target:styleTarget,sourceScopes:[[2,2,600,600]],page:[0,0,620,620],styles:span,targetInkVacant:()=>true});
+ assert.ok(all?.complete);assert.equal(all.lines.flatMap(x=>x.runs).map(r=>r.text).join(''),styleTarget);
+});
+test('independent exact vacancy supports any number of actual source owner rows, with unchanged foreign and stale guards',()=>{
+ const frame=()=>({w:70,h:70,pixels:new Uint8ClampedArray(70*70*4).fill(255),point:(x,y)=>[x,y]}),a=frame(),b=frame(),scopes=Array.from({length:30},(_,i)=>[2,2+i*2,20,3+i*2]);
+ const args=[{before:a,clean:b}],q=[1,1,25,65];
+ assert.equal(prepareAdaptiveParagraphVacancy(args).isVacant(q,scopes),true);
+ b.pixels[4*(20*70+24)]=0;assert.equal(prepareAdaptiveParagraphVacancy(args).isVacant(q,scopes),false);
+});

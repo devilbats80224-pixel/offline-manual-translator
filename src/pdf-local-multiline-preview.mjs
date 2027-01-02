@@ -500,7 +500,7 @@ export async function prepareNativeLocalMultilinePreview({unit,committedTarget=u
   if(sourceRoleOnly)return ordinaryScene&&membership?.current()&&(mixed?.current?.()||(trailingUrl||inline?.length)&&ordinaryRoleProof?.current())&&current()?Object.freeze({current,sourceOnly:true,paintAuthority:false,saveAuthority:false,inlineAuthored:!!inline?.length}):null;
   const naturalOrdinary=!!(ordinaryScene&&membership?.current()&&!trailingUrl);
   if(naturalOrdinary){
-   const extended=ordinaryLocalVacantArea({area,sourceScopes:scopes,viewport,before,host:target,foreign:[...foreign,...(links.scopes??[])],nominalSize:Math.min(...boxes.map(b=>b.h)),allowAuthoredColorVacancy:true,allowCountedSiblingRightBand:countedSiblingCurrent?.()===true});
+   const extended=ordinaryLocalVacantArea({allowAdjacentVacancy:true,area,sourceScopes:scopes,viewport,before,host:target,foreign:[...foreign,...(links.scopes??[])],nominalSize:Math.min(...boxes.map(b=>b.h)),allowAuthoredColorVacancy:true,allowCountedSiblingRightBand:countedSiblingCurrent?.()===true});
    if(extended&&links.disjoint([extended]))area=extended;
   }
   const [l0,t0]=viewport.convertToViewportPoint(area[0],area[3]),[r0,b0]=viewport.convertToViewportPoint(area[2],area[1]),L=Math.floor(l0),T=Math.floor(t0),R=Math.ceil(r0),B=Math.ceil(b0),w=R-L,h=B-T;

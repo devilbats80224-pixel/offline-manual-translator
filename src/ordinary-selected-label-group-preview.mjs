@@ -55,7 +55,7 @@ export async function prepareOrdinarySelectedLabelGroupPreview({doc,section,sour
   const geometry=readOrdinarySourceSceneGeometry(a,new Set(proof.selectedRawIndices),viewport.viewBox,OPS),native=geometry?.native,rasters=geometry?.raster,links=geometry?.links;
   if(!native||!links?.current())return hold('occupancy');
   const foreign=[...native.filter(q=>q.kind!=='vector').map(q=>q.scope),...rasters,...links.scopes,...protect.map(unproject)];
-  const area=ordinaryLocalVacantArea({area:unproject(proof.rect),sourceScopes,viewport,before,host,foreign,nominalSize:Math.max(...units.map(u=>u.boxes[0].h))});
+  const area=ordinaryLocalVacantArea({allowAdjacentVacancy:true,area:unproject(proof.rect),sourceScopes,viewport,before,host,foreign,nominalSize:Math.max(...units.map(u=>u.boxes[0].h))});
   const [L,T,initialRight,B]=project(area),h=B-T;
   // A cohort can have a real photo beside its upper rows but a wider
   // vacant line below it. Keep actual photo geometry blocked per line,

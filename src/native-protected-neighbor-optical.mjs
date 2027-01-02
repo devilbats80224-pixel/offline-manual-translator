@@ -53,7 +53,7 @@ function captureFrame(r){
 // transcript inclusion check is used only for matching, never pixel waiver.
 function oneNeighbor({record,raw,list,OPS,trace,excluded}){
  const row=raw.items[record.index],q=record.scope,needle=text(row?.str);
- if(!needle||!rect(q)||!trace?.out||trace.out.length>6000)return null;
+ if(!needle||!rect(q)||!trace?.out)return null;
  const matches=[];
  for(let i=0;i<trace.out.length;i++){
   let joined='';const rows=[];
@@ -75,7 +75,7 @@ function oneNeighbor({record,raw,list,OPS,trace,excluded}){
 // eligible. A selected owner frame/candidate cannot invent a neighbor.
 export function captureNativeProtectedNeighborPlan({page,raw,list,view,OPS,sourceScopes,selectedRaw,selectedShows,sourceSha,pageNumber,current}={}){
  try{
-  if(page?.rotate!==0||page.pageNumber!==pageNumber||!Number.isSafeInteger(pageNumber)||pageNumber<1||pageNumber>24||!isHash(sourceSha)||!rect(view)||!Array.isArray(sourceScopes)||!sourceScopes.length||sourceScopes.length>24||sourceScopes.some(q=>!rect(q)||!inside(q,view))||!Array.isArray(raw?.items)||raw.items.length>6000||!Array.isArray(list?.fnArray)||list.fnArray.length>6000||!Array.isArray(selectedRaw)||!selectedRaw.length||!Array.isArray(selectedShows)||!selectedShows.length||typeof current!=='function'||!Number.isSafeInteger(OPS?.showText)||selectedRaw.some((n,i)=>!Number.isSafeInteger(n)||n<0||n>=raw.items.length||i&&n<=selectedRaw[i-1])||selectedShows.some((n,i)=>!Number.isSafeInteger(n)||n<0||n>=list.fnArray.length||list.fnArray[n]!==OPS.showText||i&&n<=selectedShows[i-1]))return null;
+  if(page?.rotate!==0||page.pageNumber!==pageNumber||!Number.isSafeInteger(pageNumber)||pageNumber<1||!isHash(sourceSha)||!rect(view)||!Array.isArray(sourceScopes)||!sourceScopes.length||sourceScopes.some(q=>!rect(q)||!inside(q,view))||!Array.isArray(raw?.items)||!Array.isArray(list?.fnArray)||!Array.isArray(selectedRaw)||!selectedRaw.length||!Array.isArray(selectedShows)||!selectedShows.length||typeof current!=='function'||!Number.isSafeInteger(OPS?.showText)||selectedRaw.some((n,i)=>!Number.isSafeInteger(n)||n<0||n>=raw.items.length||i&&n<=selectedRaw[i-1])||selectedShows.some((n,i)=>!Number.isSafeInteger(n)||n<0||n>=list.fnArray.length||list.fnArray[n]!==OPS.showText||i&&n<=selectedShows[i-1]))return null;
   const snap=adjacentOperatorSnapshot(list),rawRef=raw.items,rawStamp=sealData(rawRef),viewCopy=view.slice(),scopeCopy=sourceScopes.map(q=>q.slice()),rawCopy=selectedRaw.slice(),showCopy=selectedShows.slice(),opsStamp=sealData(OPS),selected=new Set(rawCopy),excluded=new Set(showCopy);
   if(!snap||!rawStamp||!opsStamp)return null;
   let valid=true;
@@ -86,7 +86,7 @@ export function captureNativeProtectedNeighborPlan({page,raw,list,view,OPS,sourc
   if(!complete||rawCopy.some(i=>!complete.some(r=>r.kind==='native'&&r.index===i&&scopeCopy.some(q=>intersects(r.scope,q)))))return null;
   const records=complete.filter(r=>r.kind!=='native'||!selected.has(r.index));
   const crossed=records?.filter(r=>r.kind==='native'&&rect(r.scope)&&scopeCopy.some(q=>intersects(r.scope,q)));
-  if(!crossed?.length||crossed.length>4)return null;
+  if(!crossed?.length)return null;
   const trace=captureBoundedNativeLogicalOmissionTranscript(page,list,OPS),neighbors=crossed.map(record=>oneNeighbor({record,raw,list,OPS,trace,excluded}));
   if(neighbors.some(r=>!r)||new Set(neighbors.flatMap(r=>r.indices)).size!==neighbors.flatMap(r=>r.indices).length||!live())return null;
   const plan=Object.freeze({sourceOnly:true,paintAuthority:false});
@@ -108,7 +108,7 @@ function rebind(plan,{page,raw,list,mode,ordinal,context,current,display,recordP
  // A raw native text metric is a conservative source identity, not
  // necessarily the renderer's complete antialiased glyph footprint. Use
  // only actual recorded BBoxes of these exact mapped native show ops.
- const record=recordProof?.record;if(!recordProof?.current()||!record||page.recordedBBoxes!==record||!Number.isSafeInteger(record.length)||record.length<display.fnArray.length||record.length>10000||!Number.isSafeInteger(w)||!Number.isSafeInteger(h))return held('rebind-ink-record');
+ const record=recordProof?.record;if(!recordProof?.current()||!record||page.recordedBBoxes!==record||!Number.isSafeInteger(record.length)||record.length<display.fnArray.length||!Number.isSafeInteger(w)||!Number.isSafeInteger(h))return held('rebind-ink-record');
  const readFootprint=i=>{
   if(record.isEmpty(i))return null;
   const q=[record.minX(i),record.minY(i),record.maxX(i),record.maxY(i)];
@@ -140,7 +140,7 @@ export async function prepareNativeProtectedNeighborSupport({plan,source,cleanPd
  let task,first=null,modeLabel='entry';const held=reason=>{first??=Object.freeze({mode:modeLabel,reason});return null;};
  try{
   const p=plans.get(plan);
-  if(!p||!p.structural()||![source,cleanPdf].every(v=>reviewedFixedBytes(v)&&v.length>13&&v.length<=8*1024*1024)||sourceSha!==p.sourceSha||!isHash(cleanSha)||pageNumber!==p.pageNumber||!Number.isSafeInteger(pageNumber)||pageNumber<1||pageNumber>24||!Number.isFinite(scale)||scale<=0||scale>1.8||typeof open!=='function'||typeof createCanvas!=='function'||typeof current!=='function')return held('input');
+  if(!p||!p.structural()||![source,cleanPdf].every(v=>reviewedFixedBytes(v)&&v.length>13)||sourceSha!==p.sourceSha||!isHash(cleanSha)||pageNumber!==p.pageNumber||!Number.isSafeInteger(pageNumber)||pageNumber<1||!Number.isFinite(scale)||scale<=0||typeof open!=='function'||typeof createCanvas!=='function'||typeof current!=='function')return held('input');
   const sourceBytes=copyReviewedFixedBytes(source),cleanBytes=copyReviewedFixedBytes(cleanPdf),ar=expectedOriginal?.renders,br=expectedClean?.renders,a=ar?.[0],b=br?.[0];
   const original=captureFrame(a),clean=captureFrame(b);
   if(!original||!clean||original.buffer===clean.buffer||ar.length!==1||br.length!==1||original.w!==clean.w||original.h!==clean.h||!same(original.transform,clean.transform)||!same(expectedOriginal.view,p.view)||!same(expectedClean.view,p.view)||!same(expectedOriginal.items,p.originalItems)||!same(expectedClean.items,p.cleanItems))return held('frame-identity');

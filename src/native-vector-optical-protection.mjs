@@ -282,7 +282,7 @@ export async function prepareNativeVectorRenderedSupport({plan,source,cleanPdf,s
  let task,firstRefusal=null,phase='entry-held';const held=reason=>{firstRefusal??=reason;return null;};
  try{
   const p=plans.get(plan),hash=async b=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',b)),v=>v.toString(16).padStart(2,'0')).join('');
-  if(!p||!p.structural()||![source,cleanPdf].every(v=>reviewedFixedBytes(v)&&v.length>13&&v.length<=8*1024*1024)||!Number.isSafeInteger(pageNumber)||pageNumber<1||pageNumber>24||!Number.isFinite(scale)||scale<=0||scale>1.8||typeof open!=='function'||typeof createCanvas!=='function'||typeof current!=='function')return held('entry-held');
+  if(!p||!p.structural()||![source,cleanPdf].every(v=>reviewedFixedBytes(v)&&v.length>13)||!Number.isSafeInteger(pageNumber)||pageNumber<1||!Number.isFinite(scale)||scale<=0||typeof open!=='function'||typeof createCanvas!=='function'||typeof current!=='function')return held('entry-held');
   const sourceBytes=copyReviewedFixedBytes(source),cleanBytes=copyReviewedFixedBytes(cleanPdf),a=expectedOriginal?.renders?.[0],b=expectedClean?.renders?.[0];
   if(!a||!b||expectedOriginal.renders.length!==1||expectedClean.renders.length!==1||!Number.isSafeInteger(a.w)||!Number.isSafeInteger(a.h)||a.w<1||a.h<1||a.w!==b.w||a.h!==b.h||!Number.isSafeInteger(a.w*a.h*4*(4+4*p.chosen.length))||!same(a.viewportTransform,b.viewportTransform)||!same(expectedOriginal.view,expectedClean.view)||!same(expectedOriginal.view,p.view)||!reviewedFixedBytes(a.pixels,true)||!reviewedFixedBytes(b.pixels,true))return held('frame-held');
   phase='hash-current-held';

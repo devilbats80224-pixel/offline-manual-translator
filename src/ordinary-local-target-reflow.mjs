@@ -32,7 +32,7 @@ const toPDF=(q,viewport)=>{const a=viewport.convertToPdfPoint(q[0],q[3]),b=viewp
 // Expand into a contiguous vacant strip only; never move starting anchor
 // to another paragraph/column or past an original mark, picture, or prior
 // committed text. Reads existing original/host pixels once per strip.
-export function ordinaryLocalVacantArea({area,sourceScopes,viewport,before,host,foreign=[],nominalSize,allowAuthoredColorVacancy=false,projectedPixels=false,allowCountedSiblingRightBand=false}={}){
+export function ordinaryLocalVacantArea({area,sourceScopes,viewport,before,host,foreign=[],nominalSize,allowAuthoredColorVacancy=false,projectedPixels=false,allowCountedSiblingRightBand=false,allowAdjacentVacancy=false}={}){
  try{
   if(!rect(area)||projectedPixels===true&&!area.every(Number.isSafeInteger)||!sourceScopes?.length||!sourceScopes.every(rect)||!before?.getContext||!host?.getImageData||!finite(nominalSize)||nominalSize<=0)return area;
   const [L,T,R,B]=projectedPixels===true?area:physical(area,viewport),[sl,st,sr,sb]=[
@@ -53,7 +53,7 @@ export function ordinaryLocalVacantArea({area,sourceScopes,viewport,before,host,
    backdrop=commonSourceBackdrop(a,b,sw,sh,sourceScopes.map(q=>{const r=physical(q,viewport);return [r[0]-sl,r[1]-st,r[2]-sl,r[3]-st];}), (x,y)=>protectedAt(x+sl,y+st));
   }
   const openPixel=(a,b,k)=>backgroundAt(a,k,backdrop)&&backgroundAt(b,k,backdrop);
-  let right=R,bottom=B;
+  let right=R,bottom=B,left=L,top=T;
   if(sr<rEdge){
    const l=Math.max(L,sr),t=Math.max(T,st),w=rEdge-l,h=Math.min(B,sb)-t,a=original.getImageData(l,t,w,h).data,b=host.getImageData(l,t,w,h).data;
    for(let x=0;x<w;x++){
@@ -75,8 +75,28 @@ export function ordinaryLocalVacantArea({area,sourceScopes,viewport,before,host,
     if(!open)break;bottom=Math.max(bottom,t+y+1);
    }
   }
-  if(!Number.isSafeInteger((right-L)*(bottom-T)*4))return area;
-  const extended=projectedPixels===true?[L,T,right,bottom]:toPDF([L,T,right,bottom],viewport);return rect(extended)?extended:area;
+  if(allowAdjacentVacancy){
+   // The source edge is the initial anchor, not the only legal origin.
+   // Search the contiguous actual vacancy toward the opposite writing
+   // edges. Never cross a foreign painted/protected strip, and never grant
+   // paint authority: final actual mask still proves every target cell.
+   if(sl>1&&Math.min(B,sb)>Math.max(T,st)){
+    const l=1,t=Math.max(T,st),w=sl-l,h=Math.min(B,sb)-t,a=original.getImageData(l,t,w,h).data,b=host.getImageData(l,t,w,h).data;
+    for(let x=w-1;x>=0;x--){
+     let open=true;for(let y=0;y<h;y++){const k=(y*w+x)*4;if(protectedAt(l+x,t+y)||!openPixel(a,b,k)){open=false;break;}}
+     if(!open)break;left=Math.min(left,l+x);
+    }
+   }
+   if(st>1&&right>left){
+    const t=1,w=right-left,h=st-t,a=original.getImageData(left,t,w,h).data,b=host.getImageData(left,t,w,h).data;
+    for(let y=h-1;y>=0;y--){
+     let open=true;for(let x=0;x<w;x++){const k=(y*w+x)*4;if(protectedAt(left+x,t+y)||!openPixel(a,b,k)){open=false;break;}}
+     if(!open)break;top=Math.min(top,t+y);
+    }
+   }
+  }
+  if(!Number.isSafeInteger((right-left)*(bottom-top)*4))return area;
+  const extended=projectedPixels===true?[left,top,right,bottom]:toPDF([left,top,right,bottom],viewport);return rect(extended)?extended:area;
  }catch{return area;}
 }
 // Already projected integer source crop is the minimum authenticated

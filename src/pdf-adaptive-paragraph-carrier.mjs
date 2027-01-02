@@ -27,7 +27,7 @@ const hashPrivate=async b=>{if(!reviewedFixedBytes(b))throw Error('fixed-hash');
 const digest=b=>hashPrivate(copyReviewedFixedBytes(b));
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 const hash=s=>typeof s==='string'&&/^[0-9a-f]{64}$/u.test(s);
-const bytes=b=>reviewedFixedBytes(b)&&lengthGet.call(b)>=14&&lengthGet.call(b)<=8*1024*1024;
+const bytes=b=>reviewedFixedBytes(b)&&lengthGet.call(b)>=14;
 const candidates=new WeakMap(),adaptivePlacementProofs=new WeakMap(),adaptivePlacementFrames=new WeakMap(),adaptiveGroupPlacementProofs=new WeakMap(),adaptiveGroupPlacementFrames=new WeakMap();
 const pixelSHA=async frame=>hashPrivate(copyReviewedFixedBytes(ownData(frame,'pixels'),true));
 const font='"PingFang TC","Microsoft JhengHei","Noto Sans CJK TC",sans-serif';
@@ -40,7 +40,7 @@ const font='"PingFang TC","Microsoft JhengHei","Noto Sans CJK TC",sans-serif';
 const adaptiveRasterCanvasCustody=new WeakMap(),recoveredCarrierCurrentContinuations=new WeakSet();
 export async function rasterizeAdaptiveStyledRows({rows,createCanvas,current,encodePNG=true,captureAlpha=false,authoredInkPolicy=null,authoredTargetPlan=null}){
  try{
-  if(!Array.isArray(rows)||!rows.length||rows.length>24||!scopedCjkGlyphCoverage(createCanvas)||!current())return null;
+  if(!Array.isArray(rows)||!rows.length||!scopedCjkGlyphCoverage(createCanvas)||!current())return null;
   const policy=authoredInkPolicy?readRecoveredAuthoredInkPolicy(authoredInkPolicy,rows.map(r=>r.localized).join('')):null;if(authoredInkPolicy&&!policy||policy&&captureAlpha)return null;
   if(policy){
    if(!authoredTargetPlan?.complete||!Object.isFrozen(authoredTargetPlan)||!Object.isFrozen(authoredTargetPlan.lines)||authoredTargetPlan.lines.length!==rows.length||authoredTargetPlan.lines.some((l,i)=>!same([l.scope,l.text,{x:l.x,y:l.y,size:l.size},l.runs],[rows[i].box,rows[i].localized,rows[i].placement,rows[i].runs]))||authoredTargetPlan.lines.map(r=>r.text).join('')!==policy.target||!recoveredAuthoredTargetRunsCurrent(authoredInkPolicy,policy.target,authoredTargetPlan.lines.flatMap(r=>r.runs)))return null;
@@ -115,7 +115,7 @@ export async function rasterizeAdaptiveStyledRows({rows,createCanvas,current,enc
      if(policy?.styleProjection==='authored-uniform-owner'&&policy.palette.length===1){
       const encoded=encodeNativeUniformPalettePng({pixels,width:w,height:h,ink:policy.palette[0],current});
       if(!encoded||!reviewedFixedBytes(encoded)||!current())return null;pngs.push(encoded);
-     }else{if(typeof canvas.toBlob!=='function')return null;const png=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));if(!png||png.size>4*1024*1024||!current())return null;const encoded=new Uint8Array(await png.arrayBuffer());if(!reviewedFixedBytes(encoded)||!encoded.length||encoded.length!==png.size||!current())return null;pngs.push(encoded);}
+     }else{if(typeof canvas.toBlob!=='function')return null;const png=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));if(!png||!current())return null;const encoded=new Uint8Array(await png.arrayBuffer());if(!reviewedFixedBytes(encoded)||!encoded.length||encoded.length!==png.size||!current())return null;pngs.push(encoded);}
     }
     opticalTiles.push({box:[l,b,l+w/4,b+h/4],width:w,height:h});
     const lineRow={box:row.box,localized:row.localized,placement:row.placement,measure:ch=>combined.get(ch)};
@@ -348,17 +348,17 @@ export async function prepareAdaptiveParagraphPreviewCandidate({source,sourceTok
  const observe=s=>{try{onStage?.(s);}catch{}};
  const stage=s=>{if(!guard())return false;observe(s);return guard();};
  try{
-  if(!bytes(source)||typeof previewScale!=='number'||!Number.isFinite(previewScale)||previewScale<=0||previewScale>1.8)return null;
+  if(!bytes(source)||typeof previewScale!=='number'||!Number.isFinite(previewScale)||previewScale<=0)return null;
   const sourceLease=captureOrdinaryAdaptiveSourceBytes(source),originalBytes=sourceLease?.read();if(!originalBytes||!sourceLease.current())return null;guard=sourceLease.current;
   // The token accessor invokes the original document current callback.
   // Bind exact caller bytes before that callback can restore/replace them.
   let sourceProof=readAdaptiveParagraphSource(sourceToken);if(!sourceLease.current()||!sourceProof)return null;
   if(!sourceLease.current()||!sourceProof||signal?.aborted||typeof open!=='function'||typeof createCanvas!=='function'||typeof sourceProof.current!=='function'||
      !hash(sourceProof.sourceSha)||!hash(sourceProof.targetSha)||!hash(sourceProof.cleanSha)||!bytes(sourceProof.cleanPdf)||
-     !Array.isArray(sourceProof.sourceScopes)||sourceProof.sourceScopes.length<1||sourceProof.sourceScopes.length>24||
+     !Array.isArray(sourceProof.sourceScopes)||sourceProof.sourceScopes.length<1||
      sourceProof.isolatedCount!==sourceProof.sourceScopes.length||typeof sourceProof.readIsolatedClean!=='function'||!Array.isArray(sourceProof.selectedItems)||!sourceProof.selectedItems.length||
      typeof sourceProof.target!=='string'||boundedSourceSHA256(sourceProof.target)!==sourceProof.targetSha||
-     !sourceProof.baseStyle||sourceProof.baseStyle.ink!=='#000000'&&!readRecoveredAuthoredInkPolicy(sourceProof.authoredInkPolicy,sourceProof.target)||!Number.isSafeInteger(sourceProof.page)||sourceProof.page<1||sourceProof.page>24)return null;
+     !sourceProof.baseStyle||sourceProof.baseStyle.ink!=='#000000'&&!readRecoveredAuthoredInkPolicy(sourceProof.authoredInkPolicy,sourceProof.target)||!Number.isSafeInteger(sourceProof.page)||sourceProof.page<1)return null;
   if(!sourceLease.current())return null;
   if(lengthGet.call(originalBytes)+lengthGet.call(sourceProof.cleanPdf)>16*1024*1024)return null;
   const cleanBytes=copyReviewedFixedBytes(sourceProof.cleanPdf);
@@ -602,7 +602,7 @@ export async function prepareAdaptiveParagraphSaveCandidate({previewCandidate,so
 // variants; never regenerate translation, typesetting, or a Save candidate.
 export async function ensureAdaptiveParagraphPreviewScale({candidate,source,scale,open,createCanvas,signal}={}){
  let sourceFilter,targetFilter;try{
-  const p=currentRecord(candidate,source);if(!p||p.stage!=='preview'||typeof scale!=='number'||!Number.isFinite(scale)||scale<=0||scale>1.8||typeof open!=='function'||typeof createCanvas!=='function'||signal?.aborted)return false;
+  const p=currentRecord(candidate,source);if(!p||p.stage!=='preview'||typeof scale!=='number'||!Number.isFinite(scale)||scale<=0||typeof open!=='function'||typeof createCanvas!=='function'||signal?.aborted)return false;
   if(p.expectedHost.has(scale))return true;
   if(p.direct||p.sourceProof.recoveredMeasured)return false;
   const current=()=>!signal?.aborted&&currentRecord(candidate,source)===p;
