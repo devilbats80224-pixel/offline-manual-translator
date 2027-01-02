@@ -33,3 +33,15 @@ test('actual current Fo35 last two independent counted source rows are offered d
  const valid=()=>structuredClone(s.units[26]);
  for(const mutation of [u=>u.tr=u.tr.replace('HT1000','HT1001'),u=>u.tr=u.tr.replace('(5)','(6)'),u=>u.boxes[0].noOverlay=true,u=>{u.orig='ordinary sentence HT1000';u.tr='普通句 HT1000';}]){const u=valid();mutation(u);assert.deepEqual(contiguousUniformBomGroups([u]),[]);}
 });
+
+test('actual Fo17 cleaning-swab quantity ranges form one measured native typography cohort, preserving exact ordered endpoints and codes',async()=>{
+ const {default:packs}=await import('../src/public-draft-result-pack.json',{with:{type:'json'}}),p=packs.find(v=>v.id==='foamtec-17'),units=structuredClone(p.nativeSkeleton[0].units),body=p.body[0];
+ for(const [i,u] of units.entries()){assert.equal(u.orig,body.lines[i]);u.tr=body.result[i];}
+ const selected=units.slice(25,29);
+ assert.deepEqual(contiguousUniformBomGroups(selected).map(g=>g.map(r=>units.indexOf(r.unit))),[[25,26,27,28]]);
+ const {countedBomReadingPair}=await import('../src/pdf-legacy-counted-bom.mjs');
+ assert.equal(countedBomReadingPair(selected[0].orig,selected[0].tr,selected[0].boxes[0])?.code,'HT1700');
+ for(const bad of [selected[0].tr.replace('20-25','20-26'),selected[0].tr.replace('20-25','25-20'),selected[0].tr.replace('HT1700','HT1701')])assert.equal(countedBomReadingPair(selected[0].orig,bad,selected[0].boxes[0]),null);
+ const group=contiguousUniformBomGroups(selected)[0];const plan=uniformBomGroupFit(group.map(({unit,box})=>({unit,boxes:[box],full:unit.tr})),(text,size)=>text.length*size*.6);
+ assert.ok(plan&&plan.rows.length===4&&plan.size>0);
+});
