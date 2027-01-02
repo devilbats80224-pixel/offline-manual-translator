@@ -7,7 +7,7 @@ import {shardIds,unitShardPlan,executeUnitShard,verifyUnitShardReceipts,unitWork
 const root=fileURLToPath(new URL('../',import.meta.url));
 test('all actual npm test files are assigned exactly once across every nonempty shard',()=>{
  const expected=globSync('test/*.test.mjs',{cwd:root}).sort();
- const plan=unitShardPlan(root);assert.equal(plan.length,8);assert.ok(plan.every(x=>x.length));
+ const plan=unitShardPlan(root);assert.deepEqual(plan[8],['test/maintenance-history-recipe.test.mjs']);assert.equal(plan.length,9);assert.ok(plan.every(x=>x.length));
  assert.deepEqual(plan.flat().sort(),expected);assert.equal(new Set(plan.flat()).size,expected.length);
  assert.deepEqual(unitShardPlan(root),plan);
 });
@@ -18,10 +18,11 @@ test('actually executed tiny shards issue receipts only on native success; aggre
   const identity={checkout:'a'.repeat(40),run:'123',attempt:'1'};
   const content='import test from "node:test";import assert from "node:assert/strict";test("actual unit",()=>assert.equal(1,1));\n';
   for(let i=0;i<8;i++)writeFileSync(join(dir,'case-'+i+'.test.mjs'),content);
+  writeFileSync(join(dir,'maintenance-history-recipe.test.mjs'),content);
   writeFileSync(join(dir,'not-unit.mjs'),'throw Error("not a unit");');
   const paths=shardIds.map(i=>{const d=join(artifacts,'ubuntu-unit-shard-1-'+i);mkdirSync(d);return join(d,'receipt.json');});
   for(const i of shardIds)executeUnitShard(tmp,i,identity,paths[i]);
-  assert.equal(verifyUnitShardReceipts(tmp,artifacts,identity).files,8);
+  assert.equal(verifyUnitShardReceipts(tmp,artifacts,identity).files,9);
   const original=readFileSync(paths[0],'utf8'),change=JSON.parse(original);
   for(const patch of [{id:1},{files:['test/case-1.test.mjs']},{checkout:'b'.repeat(40)},{run:'456'},{attempt:'2'},{status:'skipped'}]){
    writeFileSync(paths[0],JSON.stringify({...change,...patch}));assert.throws(()=>verifyUnitShardReceipts(tmp,artifacts,identity),/mismatch/);

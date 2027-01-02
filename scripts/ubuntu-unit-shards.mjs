@@ -7,13 +7,21 @@ import {spawnSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
 import {availableParallelism} from 'node:os';
 import assert from 'node:assert/strict';
-export const shardIds=Object.freeze([0,1,2,3,4,5,6,7]);
+const regularShardIds=Object.freeze([0,1,2,3,4,5,6,7]);
+// R23/R24 independently terminated the same hosted runner immediately after
+// case 186 inside this real package-recipe fixture. Isolate that actual
+// workload on its own VM; do not omit it or change any other assignment.
+const isolatedRecipeFile='test/maintenance-history-recipe.test.mjs';
+export const shardIds=Object.freeze([...regularShardIds,8]);
 export function unitShardPlan(root){
  const paths=readdirSync(join(root,'test'),{withFileTypes:true})
   .filter(x=>!x.name.startsWith('.')&&x.name.endsWith('.test.mjs'))
   .map(x=>'test/'+x.name).sort();
  assert.ok(paths.length>=shardIds.length,'Every shard must have actual unit files');
- const shards=shardIds.map(id=>paths.filter((_,i)=>i%shardIds.length===id));
+ assert.ok(paths.includes(isolatedRecipeFile),'The measured package-recipe unit must be included');
+ const shards=regularShardIds.map(id=>paths.filter((p,i)=>p!==isolatedRecipeFile&&i%regularShardIds.length===id));
+ shards.push([isolatedRecipeFile]);
+ assert.ok(shards.every(files=>files.length),'Every shard must have actual unit files');
  assert.deepEqual(shards.flat().sort(),paths);
  assert.equal(new Set(shards.flat()).size,paths.length);
  return shards;
@@ -64,7 +72,7 @@ if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
   assert.match(identity.checkout??'',/^[a-f0-9]{40}$/);for(const k of ['run','attempt'])assert.match(identity[k]??'',/^[1-9][0-9]*$/);
   const git=spawnSync('git',['rev-parse','HEAD'],{cwd:root,encoding:'utf8'});assert.equal(git.status,0);assert.equal(git.stdout.trim(),identity.checkout,'Exact current workflow checkout required');
   if(command==='run'){
-   assert.match(a??'',/^[0-7]$/);assert.ok(b);mkdirSync(resolve(b,'..'),{recursive:true});executeUnitShard(root,Number(a),identity,b);
+   assert.match(a??'',/^[0-8]$/);assert.ok(b);mkdirSync(resolve(b,'..'),{recursive:true});executeUnitShard(root,Number(a),identity,b);
   }else if(command==='verify'){
    assert.ok(a);assert.equal(b,undefined);console.log(JSON.stringify(verifyUnitShardReceipts(root,a,identity)));
   }else throw Error('Unknown unit shard command');

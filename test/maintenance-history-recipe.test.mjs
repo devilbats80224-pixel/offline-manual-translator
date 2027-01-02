@@ -11,7 +11,19 @@ import {packagerFixtureRead,verifiedPackagerSerifIdentity} from './packager-seri
 
 const pinnedFile='src/maintenance-headings.mjs';
 const files=path=>readFile(new URL('../'+path,import.meta.url),'utf8');
-async function buildIdentity(lite,overrides={},syntheticPublic=false,officePins={legacyOfficePins,legacyXlsCfbPins}){
+const defaultOfficePins=Object.freeze({legacyOfficePins,legacyXlsCfbPins});
+// This test file runs in one isolated worker with a read-only checkout.
+// Every hypothetical change below is an in-memory override; the unchanged
+// baseline is the very same source/package recipe for the same mode. Never
+// reuse a mutated variant or a different Office source pin.
+const baselineIdentities=new Map();
+function buildIdentity(lite,overrides={},syntheticPublic=false,officePins=defaultOfficePins){
+ if(Object.keys(overrides).length||officePins!==defaultOfficePins)return computeIdentity(lite,overrides,syntheticPublic,officePins);
+ const key=JSON.stringify([lite,syntheticPublic]);
+ if(!baselineIdentities.has(key))baselineIdentities.set(key,computeIdentity(lite,overrides,syntheticPublic,officePins));
+ return baselineIdentities.get(key);
+}
+async function computeIdentity(lite,overrides,syntheticPublic,officePins){
  const packager=await files('build.mjs');
  const first=packager.indexOf('const semanticFiles='),last=packager.indexOf('const auditedLegacyRecipe=');
  assert.ok(first>=0&&last>first,'exercise the exact semantic identity code in the real packager');
@@ -22,6 +34,14 @@ async function buildIdentity(lite,overrides={},syntheticPublic=false,officePins=
  });
  return await recipe;
 }
+test('identical immutable package-mode baseline shares one real computation while changed source never reuses it',async()=>{
+ const full=buildIdentity(false);assert.strictEqual(buildIdentity(false),full);
+ const lite=buildIdentity(true);assert.notStrictEqual(lite,full);
+ assert.notEqual(await full,await lite);
+ const file='src/maintenance-headings.mjs',source=await files(file);
+ const variant=buildIdentity(false,{[file]:source+'\n// independently changed rule'});
+ assert.notStrictEqual(variant,full);assert.notEqual(await variant,await full);
+});
 test('a maintenance heading wording-only edit changes the full and lite packaged semantic recipe and history key',async()=>{
  const current=await files(pinnedFile), prior=current.replace('不再使用雙氧水','不再使用過氧化氫');
  assert.notEqual(prior,current,'exercise the approved terminology change without changing source text or any cache data');
