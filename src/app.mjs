@@ -57,7 +57,8 @@ import {readOrdinaryFastPagePlacementObservation} from './ordinary-rendered-page
 import {localBodyFailureProbe,recordCommittedLocalBodyFailures} from './local-body-failure-observation.mjs';
 import {prepareContextBatchPage,contextBatchDraft,prepareReviewedConflictAssociation,beginReviewedConflictAssociationCommit} from './reviewed-pair-app-bridge.mjs';
 import {readReviewedPublicContextualSeedPage,beginReviewedPublicSeedCommit} from './reviewed-public-contextual-seed.mjs';
-import {readAcceptedPageAssociation,prepareAcceptedNativeBodyPage,readAcceptedNativeBodyOccurrence,prepareApprovedNativeRosterBodyReadings,readApprovedNativeRosterBodyReading,exactCurrentApprovedNativeBodyAuthority} from './reviewed-accepted-page-associations.mjs';
+import {readAcceptedPageAssociation,prepareAcceptedNativeBodyPage,readAcceptedNativeBodyOccurrence,exactCurrentApprovedNativeBodyAuthority} from './reviewed-accepted-page-associations.mjs';
+import {prepareApprovedNativeRosterBodyReadings,readApprovedNativeRosterBodyReading} from './current-approved-native-roster-body-reading.mjs';
 import {beginReviewedPairCommit} from './reviewed-pair-index.mjs';
 import {bundledReviewedPairIndex,matchesBundledApprovedCompleteNativeProse} from './reviewed-pair-bundled.mjs';
 import {captureOrdinaryVisualQueueGeneration,captureDocumentRenderGeneration,publishLazyPreparedDraftRows,currentDocumentExport,capturePageRenderGeneration,captureReviewedFigureInput,captureDerivedFigure,retainReviewedFigure,bindCommittedRenderFrame,bindCommittedRenderFramePair,committedRenderFrameGeneration,committedRenderFrameCurrent,committedRenderFramePairCurrent,committedRenderFramePairBound,combineMountedPageRenderGenerations,effectiveFigureInput,stagedFigurePreviewCurrent,retainStagedFigurePreview,clearStagedFigurePreviews,requireCurrentRenderGeneration,StaleRenderGenerationError} from './current-render-generation.mjs';

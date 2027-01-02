@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import pins from '../src/current-approved-native-roster-body-source.json' with {type:'json'};
 import pack from '../src/public-draft-result-pack.json' with {type:'json'};
-import {prepareApprovedNativeRosterBodyReadings,readApprovedNativeRosterBodyReading,prepareAcceptedNativeBodyPage,readAcceptedNativeBodyOccurrence} from '../src/reviewed-accepted-page-associations.mjs';
+import {prepareAcceptedNativeBodyPage,readAcceptedNativeBodyOccurrence} from '../src/reviewed-accepted-page-associations.mjs';
+import {prepareApprovedNativeRosterBodyReadings,readApprovedNativeRosterBodyReading} from '../src/current-approved-native-roster-body-reading.mjs';
 const fixture=p=>{
  const original=pack.find(x=>x.rawSHA===p.edition);
  const sections=structuredClone(original.nativeSkeleton),section=sections[p.page-1],doc={fileDigest:p.edition,sections},terms=new Map(),lines=section.units.map(u=>u.text);
