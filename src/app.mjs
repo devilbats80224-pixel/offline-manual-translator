@@ -1145,6 +1145,19 @@ function currentOrdinarySourceHeldForSave(j){
   });
  }catch{return [];}
 }
+// Automatic repaint/figure refresh is not a user cancellation. Join the
+// existing selected page producer while unrelated documents keep their own
+// live source and worker leases. Only mount its exact current frame.
+async function waitForAutomaticOrdinaryPreviewPage(j,page,run,uiCurrent){
+ const doc=j.doc;
+ while(sharedOrdinaryVisualRun===run&&j.doc===doc&&uiCurrent()){
+  const q=ordinaryVisualCompletionStates.get(j);
+  if(q?.doc===doc&&q.generation?.current()&&(q.frames.get(page)?.current()||q.attempted.has(page)))return true;
+  const changed=await Promise.race([run.promise.then(()=>false),run.waitSaveProgress().then(()=>true)]);
+  if(!changed)return false;
+ }
+ return false;
+}
 async function stopOrdinaryVisualCompletion(j,{finishCurrent=false}={}){
  // Save joins the already-dispatched current pages instead of throwing away
  // their work. Stop new admission; drain actual active workers, not all pages
@@ -4473,7 +4486,16 @@ async function renderComparisonPage({preserveVisible=false,retryGeneration=false
       ()=>{void renderComparisonPage({explicitSelection:true});});
     return;
   }
-  if(!fullSopOffline&&!__LITE__&&!syntheticPublic){await stopOrdinaryVisualCompletion(j);if(!uiCurrent()||pdfPreviewSaveReserved())return;if(imagesReady&&await mountOrdinaryVisualCompletionFrame(j,p,stage,uiCurrent,{explicitSelection})){scheduleOrdinaryVisualCompletion(j);return;}}
+  if(!fullSopOffline&&!__LITE__&&!syntheticPublic){
+    if(background&&sharedOrdinaryVisualRun){
+      await waitForAutomaticOrdinaryPreviewPage(j,p,sharedOrdinaryVisualRun,uiCurrent);
+      if(!uiCurrent()||pdfPreviewSaveReserved())return;
+      if(imagesReady&&await mountOrdinaryVisualCompletionFrame(j,p,stage,uiCurrent,{explicitSelection})){scheduleOrdinaryVisualCompletion(j);return;}
+      if(sharedOrdinaryVisualRun)return;
+    }
+    await stopOrdinaryVisualCompletion(j);if(!uiCurrent()||pdfPreviewSaveReserved())return;
+    if(imagesReady&&await mountOrdinaryVisualCompletionFrame(j,p,stage,uiCurrent,{explicitSelection})){scheduleOrdinaryVisualCompletion(j);return;}
+  }
   delete stage.dataset.visualDraftSnapshot;
   let finishSelectedPreview;const selectedPreviewDone=new Promise(resolve=>{finishSelectedPreview=resolve;});
   activeNativeUiRenderTicket=ticket;pendingInitialNativePreview={job:j,doc:j.doc,page:p,ticket,imagesReady,background:background===true,done:selectedPreviewDone,superseded:false};let pendingCanvases,normalReviewReady=false;
