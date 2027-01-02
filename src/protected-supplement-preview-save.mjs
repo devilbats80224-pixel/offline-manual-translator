@@ -1,3 +1,5 @@
+import{preparedDecorationRawEdits,preparedNativeRectangleMarks}from './protected-native-authored-decoration.mjs';
+import{tokenize}from './pdf-native-row-span-pilot.mjs';
 import {appendNativeLogicalRoleImageOperators} from './pdf-native-chinese-carrier.mjs';
 import {readAcceptedNativeBodyOccurrence} from './reviewed-accepted-page-associations.mjs';
 // Exact current ordinary group pixels captured once from its mounted preview.
@@ -85,7 +87,7 @@ export function combineProtectedSupplementReceipts(receipts){
   return Object.freeze({doc:receipts[0].doc,page:receipts[0].page,ordinals:Object.freeze(ordinals),owners:Object.freeze(owners),targets:Object.freeze(targets),lines:Object.freeze(lines),source:owners.map(o=>o.source).join(' '),target:lines.map(l=>l.text).join(''),layers:Object.freeze(receipts.slice()),current:live});
  }catch{return null;}
 }
-const readRows=async(open,bytes,page,defaultNormalization=false)=>{let task;try{task=open(bytes.slice(),{disableFontFace:true});const d=await task.promise,p=await d.getPage(page),t=await p.getTextContent(defaultNormalization?{}:{disableNormalization:true});return {pages:d.numPages,view:p.view,rotation:p.rotate,rows:t.items.filter(r=>typeof r.str==='string'&&r.str.trim()).map(r=>[r.str,r.transform,r.width,r.height])};}finally{await task?.destroy?.();}};
+const readRows=async(open,bytes,page,defaultNormalization=false,decorationOPS=null)=>{let task;try{task=open(bytes.slice(),{disableFontFace:true});const d=await task.promise,p=await d.getPage(page),t=await p.getTextContent(defaultNormalization?{}:{disableNormalization:true});return {pages:d.numPages,view:p.view,rotation:p.rotate,vectors:decorationOPS?preparedNativeRectangleMarks(await p.getOperatorList(),decorationOPS).map(m=>[m.ink,m.box]):null,rows:t.items.filter(r=>typeof r.str==='string'&&r.str.trim()).map(r=>[r.str,r.transform,r.width,r.height])};}finally{await task?.destroy?.();}};
 // Exact original parser tuple occurrence difference. Identical words are
 // distinct when physically located at different source coordinates. Preserve
 // order of every unchanged tuple and compare exact removed/added occurrences.
@@ -104,17 +106,19 @@ export async function applyProtectedSupplementPreview({source,output,receipt,sou
   const refs=p=>{const v=p.node.get(N('Contents'));return v instanceof PDFArray?v.asArray():[v];},raw=(d,r)=>{const v=d.context.lookup(r);return v instanceof PDFRawStream?decodePDFRawStream(v).decode():null;};
   const before=refs(originalPage),after=refs(omitted.getPage(receipt.page-1)),strict=refs(page);if(before.length!==1||after.length!==1||native.getPageCount()!==base.getPageCount())return null;
   const sourceStream=raw(base,before[0]),cleanStream=raw(omitted,after[0]);if(!sourceStream||!cleanStream)return null;
-  const replacements=omission.binding.protectedSupplementEdits;
-  const candidates=strict.map(ref=>({ref,bytes:raw(native,ref)})).filter(r=>r.bytes&&mergeProtectedSupplementEdits(sourceStream,r.bytes,cleanStream,replacements));
+  const decorations=nativePrepared?sourceReceipt.decorations??[]:[],decorationEdits=preparedDecorationRawEdits(sourceStream,decorations,tokenize);if(!decorationEdits||decorations.length&&receipt.decorations!==decorations)return null;
+  const replacements=[...omission.binding.protectedSupplementEdits,...decorationEdits],applyRaw=(src,edits)=>{let v=Array.from(src,x=>String.fromCharCode(x)).join('');for(const e of edits.slice().sort((a,b)=>b.offset-a.offset))v=v.slice(0,e.offset)+e.value+v.slice(e.offset+e.length);return Uint8Array.from(v,x=>x.charCodeAt(0));},cleanAll=decorations.length?applyRaw(sourceStream,replacements):cleanStream;
+  const candidates=strict.map(ref=>({ref,bytes:raw(native,ref)})).filter(r=>r.bytes&&mergeProtectedSupplementEdits(sourceStream,r.bytes,cleanAll,replacements));
   if(candidates.length!==1||!live())return null;
-  const chosen=candidates[0],merged=mergeProtectedSupplementEdits(sourceStream,chosen.bytes,cleanStream,replacements);if(!merged)return null;
+  const chosen=candidates[0],merged=mergeProtectedSupplementEdits(sourceStream,chosen.bytes,cleanAll,replacements);if(!merged)return null;
   const hashRaw=async d=>new Map(await Promise.all(d.context.enumerateIndirectObjects().filter(([,o])=>o instanceof PDFRawStream).map(async([r,o])=>[String(r),await H(o.getContents())])));
   const originalHashes=await hashRaw(native);
   native.context.assign(chosen.ref,native.context.flateStream(merged));
   const omittedStrict=await native.save({useObjectStreams:false}),omittedRead=await load(omittedStrict),omittedHashes=await hashRaw(omittedRead);if([...originalHashes].some(([r,h])=>r!==String(chosen.ref)&&omittedHashes.get(r)!==h)||await H(raw(omittedRead,chosen.ref))!==await H(merged))return null;
   const nativeDelta=omission.binding.protectedSupplementSearchDelta,defaultNormalization=nativeDelta?.normalization==='pdfjs-default';
-  const a=await readRows(open,omittedStrict,receipt.page,defaultNormalization);if(!live()||a.rotation!==0)return null;
-  const priorRows=await readRows(open,output,receipt.page,defaultNormalization),compact=s=>s.normalize('NFC').replace(/\s/gu,'');
+  const decorationOPS=decorations.length?OPS:null,a=await readRows(open,omittedStrict,receipt.page,defaultNormalization,decorationOPS);if(!live()||a.rotation!==0)return null;
+  const priorRows=await readRows(open,output,receipt.page,defaultNormalization,decorationOPS),compact=s=>s.normalize('NFC').replace(/\s/gu,'');
+  if(decorations.length){const keys=decorations.map(d=>JSON.stringify([d.ink,d.bounds]));if(keys.some(k=>priorRows.vectors.filter(v=>JSON.stringify(v)===k).length!==1)||!same(priorRows.vectors.filter(v=>!keys.includes(JSON.stringify(v))),a.vectors))return null;}
   if(defaultNormalization){const expected=protectedSupplementSearchableDelta(nativeDelta.original,nativeDelta.omitted),actual=protectedSupplementSearchableDelta(priorRows.rows,a.rows);if(!expected||!actual||!same(expected,actual))return null;}
   else{if(receipt.layers)return null;let priorText=compact(priorRows.rows.map(r=>r[0]).join(''));for(const t of receipt.targets){const needle=compact(t.original);if(!needle||priorText.split(needle).length!==2)return null;priorText=priorText.replace(needle,'');}if(compact(a.rows.map(r=>r[0]).join(''))!==priorText)return null;}
   const pdf=await load(omittedStrict),pageOut=pdf.getPage(receipt.page-1);

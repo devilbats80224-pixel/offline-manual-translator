@@ -1,3 +1,4 @@
+import{preparedDecorationTargetSegments}from './protected-native-authored-decoration.mjs';
 import {isCurrentIssuedAdjacentWordmark,readCurrentIssuedAdjacentWordmarkDelta} from './ordinary-adjacent-wordmark-custody.mjs';
 // One current source-native prepared output. Original selected SHOWs are
 // omitted independently, only approved target glyph foregrounds appended.
@@ -22,11 +23,11 @@ export function preparedNativeTargetSlots(boxes){
  const slots=[];for(const q of boxes){if(!rect(q))return null;let box=q.slice(),idx;while((idx=slots.findIndex(x=>overlap(x,box)))>=0)box=union([box,slots.splice(idx,1)[0]]);slots.push(box);}
  return slots.sort((a,b)=>b[3]-a[3]||a[0]-b[0]);
 }
-function fitSlots(ctx,text,slots,nominal,scale,style){
+function fitSlots(ctx,text,slots,nominal,scale,style,decorations=[]){
  const tokens=exactOrdinaryReadingLineTokens(text);
  const attempt=size=>{ctx.font=(style.bold?'bold ':'')+size*scale+'px '+font;let at=0;const rows=[];
  for(const q of slots){const capacity=Math.floor((q[3]-q[1])/(size*1.2));if(!capacity)continue;const lines=[],width=(q[2]-q[0])*scale;for(let i=0;i<capacity&&at<tokens.length;i++){let line='';while(at<tokens.length&&ctx.measureText(line+tokens[at]).width<=width)line+=tokens[at++];if(!line)break;lines.push(line);}const height=size*1.2*lines.length;
- for(const [i,t]of lines.entries()){const m=ctx.measureText(t),asc=m.actualBoundingBoxAscent/scale,desc=m.actualBoundingBoxDescent/scale;if(asc+desc>size*1.2)return null;rows.push({text:t,x:q[0],y:q[3]-(q[3]-q[1]-height)/2-i*1.2*size-(size*1.2-asc-desc)/2-asc,slot:q});}}
+ for(const [i,t]of lines.entries()){const m=ctx.measureText(t),asc=m.actualBoundingBoxAscent/scale,desc=m.actualBoundingBoxDescent/scale,offset=rows.reduce((sum,r)=>sum+r.text.length,0),decorDesc=decorations.reduce((max,d)=>{const seg=preparedDecorationTargetSegments(d,offset,t);return seg?Math.max(max,Math.max(d.offset*size,ctx.measureText(t.slice(seg.start,seg.end)).actualBoundingBoxDescent/scale)+d.thickness*size):max;},desc);if(asc+decorDesc>size*1.2)return null;rows.push({text:t,x:q[0],y:q[3]-(q[3]-q[1]-height)/2-i*1.2*size-(size*1.2-asc-decorDesc)/2-asc,slot:q});}}
  return at===tokens.length&&rows.map(r=>r.text).join('')===text?{size,rows}:null;};
  let low=0,high=nominal,best=attempt(high);if(best)return best;
  while(high-low>0.02){const n=(low+high)/2,r=attempt(n);if(r){low=n;best=r;}else high=n;}return best;
@@ -68,17 +69,18 @@ export async function prepareProtectedNativeArtifact({source,strict,plan,doc,sec
    // Existing qualified exact target geometry is source-bound. A fresh
    // source-only target must fit its own proved selected source vacancy.
    // Foreign geometry is checked against actual current source plan.
-   const styles=plan.styles?.get(o.ordinals[0])??[],ink=styles.length?exactApprovedTargetInkPlan(styles,paintText):null;stage="prepared-native-approved-style";if(!ink)return held();
+   const decorations=(plan.decorations??[]).filter(d=>d.ownerOrdinal===o.ordinals[0]),styles=plan.styles?.get(o.ordinals[0])??[],ink=styles.length?exactApprovedTargetInkPlan(styles,paintText):null;stage="prepared-native-approved-style";if(!ink)return held();
    const foreign=plan.foreignPaintScopes??[];stage="prepared-native-approved-foreign";if(!derived&&foreign.some(q=>overlap(q,box)))return held();
    const scale=4,w=Math.ceil((box[2]-box[0])*scale),h=Math.ceil((box[3]-box[1])*scale),canvas=createCanvas(w,h);
    try{
     const ctx=canvas.getContext('2d'),rawHeight=selected.map(t=>t.scope[3]-t.scope[1]),nominal=Math.max(...rawHeight)*.9;
-    const style={bold:styles.flat().every(r=>r.bold===true)},f=fitSlots(ctx,paintText,slots,nominal,scale,style);stage="prepared-native-approved-fit";if(!f)return held();
+    const style={bold:styles.flat().every(r=>r.bold===true)},f=fitSlots(ctx,paintText,slots,nominal,scale,style,decorations);stage="prepared-native-approved-fit";if(!f)return held();
     ctx.font=(style.bold?'bold ':'')+f.size*scale+'px '+font;ctx.textBaseline='alphabetic';
     let offset=0;for(const {text:t,x:rawX,y:ly,slot} of f.rows){
      const m=ctx.measureText(t),lx=partial?rawX+(slot[2]-slot[0]-m.width/scale)/2:rawX,x=(lx-box[0])*scale,y=(box[3]-ly)*scale,bound=[lx,ly-m.actualBoundingBoxDescent/scale,lx+m.width/scale,ly+m.actualBoundingBoxAscent/scale];if(!rect(bound)||bound[1]<slot[1]||bound[3]>slot[3])return held();
      const cuts=[0,t.length,...ink.spans.flatMap(s=>[s.start-offset,s.end-offset]).filter(n=>n>0&&n<t.length)].sort((a,b)=>a-b);
      for(let n=1;n<cuts.length;n++){const k=cuts[n-1],end=cuts[n];ctx.fillStyle=ink.spans.find(s=>s.start<=offset+k&&offset+k<s.end)?.ink??ink.base;ctx.fillText(t.slice(k,end),x+ctx.measureText(t.slice(0,k)).width,y);}
+     for(const d of decorations){const seg=preparedDecorationTargetSegments(d,offset,t);if(!seg)continue;const left=x+ctx.measureText(t.slice(0,seg.start)).width,right=x+ctx.measureText(t.slice(0,seg.end)).width,metric=ctx.measureText(t.slice(seg.start,seg.end)),th=d.thickness*f.size*scale,dy=y+Math.max(d.offset*f.size*scale,metric.actualBoundingBoxDescent);if(!(right>left&&th>0)||dy+th>h)return held();ctx.fillStyle=d.ink;ctx.fillRect(left,dy,right-left,th);}
      lines.push(Object.freeze({ownerOrdinal:o.ordinals[0],text:t,scope:Object.freeze(bound)}));offset+=t.length;
     }
     stage="prepared-native-approved-ink";if(offset!==paintText.length||!ctx.getImageData(0,0,w,h).data.some((v,i)=>i%4===3&&v>0))return held();

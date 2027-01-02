@@ -1,3 +1,4 @@
+import{bindPreparedNativeAuthoredDecorations}from './protected-native-authored-decoration.mjs';
 // Complete current approved source ownership, using the same live native
 // source scene as the actual direct renderer. No raster, translation,
 // source omission, target paint, or Save authority is minted by this plan.
@@ -16,6 +17,14 @@ import {readOrdinarySourceSceneGeometry} from './ordinary-source-scene-geometry.
 import {issueProtectedNativeSourceCustody} from './protected-native-source-custody.mjs';
 export {readProtectedNativeApprovedSourceReceipt} from './protected-native-source-custody.mjs';
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b),rect=q=>Array.isArray(q)&&q.length===4&&q.every(Number.isFinite)&&q[0]<q[2]&&q[1]<q[3],scope=b=>[b.x,b.y-b.h*.22,b.x+b.w,b.y+b.h*.88];
+// All callbacks here are synchronous source-only readers. The complete source
+// snapshot is checked once on entry; nested readback checks cannot interleave
+// an event loop edit. Never retain the fence across await or an external call.
+export function createSynchronousNativeSourceFence(fullCurrent){
+ let depth=0;const current=()=>depth>0||fullCurrent()===true;
+ const scoped=read=>{if(depth)return read()===true;if(fullCurrent()!==true)return false;depth++;try{return read()===true;}finally{depth--;}};
+ return Object.freeze({current,scoped});
+}
 export async function prepareProtectedNativeApprovedSourcePlan({doc,section,body,terms,context,source,sourceSession,OPS,current,blocked=()=>true,blockedGroup=blocked,requiredOrdinals=null,onStage}={}){
  try{
   if(current?.()!==true||doc.sections?.[section.p-1]!==section||!(terms instanceof Map)||typeof blocked!=='function'||typeof blockedGroup!=='function'||!Array.isArray(body?.lines)||!Array.isArray(body?.result)||body.lines.length!==section.units.length||body.result.length!==body.lines.length)return null;
@@ -23,7 +32,8 @@ export async function prepareProtectedNativeApprovedSourcePlan({doc,section,body
   const allOrdinals=units.map((_,i)=>i),wanted=requiredOrdinals??allOrdinals;if(!Array.isArray(wanted)||new Set(wanted).size!==wanted.length||wanted.some(n=>!Number.isSafeInteger(n)||n<0||n>=units.length))return null;
   const view=section.view,sections=doc.sections,termsStamp=()=>JSON.stringify([[...Map.prototype.entries.call(terms)],[...terms.userKeys??[]],[...terms.conflicts??[]]]),unitsStamp=()=>JSON.stringify([view?.viewBox,view?.rotation,units.map(u=>[u.orig,u.text,u.tr,u.boxes])]);
   const initialTerms=termsStamp(),initialUnits=unitsStamp();
-  let logicalValid=true;const logical=()=>{try{return logicalValid=logicalValid&&current()===true&&doc.fileDigest===edition&&doc.sections===sections&&doc.sections[page-1]===section&&section.view===view&&section.units===units&&units.length===refs.length&&refs.every((u,i)=>units[i]===u&&u.orig===bodyLines[i]&&u.text===u.orig)&&body.lines===bodyLines&&body.result===bodyResults&&status.current(wanted)&&JSON.stringify([bodyLines,bodyResults])===targetsStamp&&termsStamp()===initialTerms&&unitsStamp()===initialUnits;}catch{return logicalValid=false;}};
+  let logicalValid=true;const fullLogical=()=>{try{return logicalValid=logicalValid&&current()===true&&doc.fileDigest===edition&&doc.sections===sections&&doc.sections[page-1]===section&&section.view===view&&section.units===units&&units.length===refs.length&&refs.every((u,i)=>units[i]===u&&u.orig===bodyLines[i]&&u.text===u.orig)&&body.lines===bodyLines&&body.result===bodyResults&&status.current(wanted)&&JSON.stringify([bodyLines,bodyResults])===targetsStamp&&termsStamp()===initialTerms&&unitsStamp()===initialUnits;}catch{return logicalValid=false;}};
+  const fence=createSynchronousNativeSourceFence(fullLogical),logical=fence.current;
   if(!logical())return null;
   const groups=currentOrdinaryCompleteSupplementGroups({doc,section,body,terms,current:logical,blocked:u=>blocked(u),blockedGroup:u=>blockedGroup(u)}),authoritative=readCurrentApprovedNativeWholeGroups(doc,page),owners=[],taken=new Set();
   for(const g of groups){const issued=authoritative.find(a=>same(a.ordinals,g.ordinals)&&a.source===g.source&&a.expectedTarget===g.target&&a.current());if(!issued||!g.current()||g.ordinals.some(n=>taken.has(n)||!wanted.includes(n)))continue;
@@ -62,18 +72,19 @@ export async function prepareProtectedNativeApprovedSourcePlan({doc,section,body
    }
   }}
   if(new Set(selectedRaw).size!==selectedRaw.length||!logical())return null;
-  const sceneCurrent=()=>logical()&&owners.every(o=>o.current())&&scene.current()===true;
+  const sceneCurrent=()=>fence.scoped(()=>owners.every(o=>o.current())&&scene.current()===true);
   const actual=await readOrdinaryWhiteRenderedShowRoles({source,pageNumber:page,page:scene.page,list:scene.list,OPS,indices:selectedShows.slice().sort((a,b)=>a-b),edition,sourceSession,current:sceneCurrent,ordinaryAuthoredInk:true});if(!actual?.current()||actual.roles.length!==selectedShows.length)return null;
   const byShow=new Map();for(const r of actual.roles){const observed=trace.out.find(q=>q.i===r.index);if(!observed||!rect(observed.bounds))return null;byShow.set(r.index,Object.freeze({...r,bounds:Object.freeze(observed.bounds.slice()),units:observed.units}));}
   const preparedOwners=owners.map(o=>{const p=partials.get(o.ordinals[0]);return p?Object.freeze({...o,paintTarget:'及',partialSource:Object.freeze({full:p.full,fullScope:p.full.scope,retained:Object.freeze(p.retained.map(id=>byShow.get(id))),replace:byShow.get(p.replace)})}):o;});
   const styles=new Map(preparedOwners.map(o=>[o.ordinals[0],Object.freeze(targets.filter(t=>o.ordinals.includes(t.ordinal)).map(t=>Object.freeze(t.shows.map(id=>byShow.get(id)))))]));
+  const decorations=bindPreparedNativeAuthoredDecorations({owners:preparedOwners,styles,list:scene.list,OPS,annotations:scene.annotations});if(!decorations)return null;
   const geometry=readOrdinarySourceSceneGeometry(scene,new Set(selectedRaw),scene.view.viewBox,OPS);if(!geometry?.native||!geometry.links?.current())return null;
-  const freezeScopes=values=>Object.freeze(values.filter(rect).map(q=>Object.freeze(q.slice()))),foreignNativeShowScopes=freezeScopes(trace.out.filter(r=>!omitted.has(r.i)&&rect(r.bounds)).map(r=>r.bounds)),foreignVectorScopes=freezeScopes(geometry.native.filter(r=>r.kind==='vector').map(r=>r.scope)),foreignRasterScopes=freezeScopes(geometry.raster),sourceLinkScopes=freezeScopes(geometry.links.scopes);
+  const freezeScopes=values=>Object.freeze(values.filter(rect).map(q=>Object.freeze(q.slice()))),foreignNativeShowScopes=freezeScopes(trace.out.filter(r=>!omitted.has(r.i)&&rect(r.bounds)).map(r=>r.bounds)),foreignVectorScopes=freezeScopes(geometry.native.filter(r=>r.kind==='vector'&&!decorations.some(d=>d.index===r.index)).map(r=>r.scope)),foreignRasterScopes=freezeScopes(geometry.raster),sourceLinkScopes=freezeScopes(geometry.links.scopes);
   const foreignPaintScopes=Object.freeze([...foreignNativeShowScopes,...foreignVectorScopes,...foreignRasterScopes]),foreignScopes=Object.freeze([...foreignPaintScopes,...sourceLinkScopes]);
-  const frozenOwners=Object.freeze(preparedOwners),frozenTargets=Object.freeze(targets),ordinals=Object.freeze(preparedOwners.flatMap(o=>o.ordinals)),receipt=Object.freeze({doc,page,owners:frozenOwners,targets:frozenTargets,ordinals,source:preparedOwners.map(o=>o.source).join(' '),target:preparedOwners.map(o=>o.target).join(''),renderedTarget:preparedOwners.map(o=>o.paintTarget??o.target).join(''),current:()=>logical()&&preparedOwners.every(o=>o.current()),sourceOnly:true,paintAuthority:false,saveAuthority:false});
-  const planCurrent=()=>receipt.current()&&scene.current()&&actual.current()&&geometry.links.current();if(!planCurrent())return null;
+  const frozenOwners=Object.freeze(preparedOwners),frozenTargets=Object.freeze(targets),ordinals=Object.freeze(preparedOwners.flatMap(o=>o.ordinals)),receipt=Object.freeze({doc,page,decorations,owners:frozenOwners,targets:frozenTargets,ordinals,source:preparedOwners.map(o=>o.source).join(' '),target:preparedOwners.map(o=>o.target).join(''),renderedTarget:preparedOwners.map(o=>o.paintTarget??o.target).join(''),current:()=>fence.scoped(()=>preparedOwners.every(o=>o.current())),sourceOnly:true,paintAuthority:false,saveAuthority:false});
+  const planCurrent=()=>fence.scoped(()=>receipt.current()&&scene.current()&&actual.current()&&geometry.links.current());if(!planCurrent())return null;
   if(!issueProtectedNativeSourceCustody(receipt,logical))return null;
   try{onStage?.('protected-native-approved-source-plan-current');}catch{}
-  return planCurrent()?Object.freeze({receipt,owners:frozenOwners,targets:frozenTargets,styles,foreignScopes,foreignPaintScopes,foreignNativeShowScopes,foreignVectorScopes,foreignRasterScopes,sourceLinkScopes,current:planCurrent,logicalCurrent:logical,sourceOnly:true,paintAuthority:false,saveAuthority:false}):null;
+  return planCurrent()?Object.freeze({receipt,owners:frozenOwners,targets:frozenTargets,styles,decorations,foreignScopes,foreignPaintScopes,foreignNativeShowScopes,foreignVectorScopes,foreignRasterScopes,sourceLinkScopes,current:planCurrent,logicalCurrent:logical,sourceOnly:true,paintAuthority:false,saveAuthority:false}):null;
  }catch{return null;}
 }
