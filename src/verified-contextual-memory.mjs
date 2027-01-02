@@ -22,7 +22,7 @@ import {verifiedTaiwanTechnicalLabel} from './public-taiwan-technical-evidence.m
 const tokens=new WeakMap(),hex=x=>typeof x==='string'&&/^[a-f0-9]{64}$/u.test(x);
 const own=(o,k)=>{const d=o&&Object.getOwnPropertyDescriptor(o,k);return d&&Object.hasOwn(d,'value')?d:null;};
 const H=async s=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s))),b=>b.toString(16).padStart(2,'0')).join('');
-const completeSource=s=>typeof s==='string'&&s.length<=1400&&(s.match(/[A-Za-z]+/gu)??[]).length>=4&&!/[\u0000-\u001f\u007f\ufffd]/u.test(s)&&!/\b(?:password|passcode|api[- ]?key|secret token|private key|username|login credentials)\b|https?:\/\/|www\./iu.test(s);
+const completeSource=s=>typeof s==='string'&&(s.match(/[A-Za-z]+/gu)??[]).length>=4&&!/[\u0000-\u001f\u007f\ufffd]/u.test(s)&&!/\b(?:password|passcode|api[- ]?key|secret token|private key|username|login credentials)\b|https?:\/\/|www\./iu.test(s);
 const targetOK=(s,t)=>typeof t==='string'&&s!==t&&/\p{Script=Han}/u.test(t)&&admitsDomainSentence(s,t)&&printedNumericInvariant(s,t).exact&&!translationIssues(s,t,true).length;
 function captureTerms(terms,source){
  try{
@@ -73,7 +73,7 @@ async function sourceContext({doc,page,unit,profile,terms,context,sourceProof,re
   const label=verifiedTaiwanTechnicalLabel(source,context?.nativePageLines,terms);
   if(ordinal<0||!completeSource(source)&&!label||unit.text!==source||readNativeTypedRole(source)?.occurrenceOnly===true)return null;
   const lexical=captureTerms(terms,source),bytes=lexical&&contextBytes(doc,page,ordinal,context,profile,lexical.stamp,label);
-  if(!lexical||!bytes||bytes.key.length>65536||bytes.stamp.length>262144)return null;
+  if(!lexical||!bytes)return null;
   let valid=true;
   const sourceStill=()=>lexical.current()&&doc.fileDigest===edition&&doc.sections[page-1]===section&&section.units[ordinal]===unit&&unit.orig===source&&unit.text===source&&verifiedTaiwanTechnicalLabel(source,context?.nativePageLines,terms)===label&&contextBytes(doc,page,ordinal,context,profile,lexical.stamp,label)?.stamp===bytes.stamp;
   const base=()=>{if(!valid)return false;try{if(!sourceStill())return valid=false;const selected=current();if(!sourceStill()||selected!==true)return valid=false;const denied=blocked();return valid=sourceStill()&&denied===false;}catch{return valid=false;}};
@@ -186,7 +186,7 @@ export async function lookupVerifiedContextualMemory(memory,input,canonical=null
   if(!Array.isArray(memory)||!memory.length)return null;
   const {doc,page,unit,profile,terms,context}=input,ordinal=doc?.sections?.[page-1]?.units?.indexOf(unit),lexical=captureTerms(terms,unit?.orig??'');
   const label=verifiedTaiwanTechnicalLabel(unit?.orig,context?.nativePageLines,terms);
-  const keyBytes=lexical&&portableContextKey(doc,page,ordinal,context,profile,lexical.stamp,label);if(!keyBytes||keyBytes.length>65536)return null;
+  const keyBytes=lexical&&portableContextKey(doc,page,ordinal,context,profile,lexical.stamp,label);if(!keyBytes)return null;
   const key=await H(keyBytes);if(!lexical.current())return null;
   const hit=captureAutomaticMemoryHit(memory,key,input.readMemory??(()=>memory));if(!hit||canonical!==null&&hit.text!==canonical)return null;
   const r=await sourceContext({...input,current:()=>input.current()&&hit.current()&&input.current()});if(!r||r.key!==key||!r.activate())return null;
@@ -206,7 +206,7 @@ function groupContextBytes(doc,page,ordinals,source,context,profile,termStamp){
   if(context.nativeDocumentRef!==doc||context.nativeSectionRef!==section||context.nativePageUnits!==units||context.nativePageView!==section.view||context.nativePageRotation!==section.view?.rotation||
      context.documentDigest!==doc.fileDigest||context.sourcePage!==page||JSON.stringify(context.nativePageLines)!==JSON.stringify(lines)||JSON.stringify(context.nativeDocumentLines)!==JSON.stringify(first)||
      JSON.stringify(context.nativeAdjacentPageLines)!==JSON.stringify({prev:near(-1),next:near(1)})||context.maintenanceContext!==maintenanceContext(lines)||context.documentMaintenanceContext!==maintenanceContext(first))return null;
-  if(!completeSource(source)||!Array.isArray(ordinals)||!ordinals.length||ordinals.length>20||ordinals.some((i,k)=>!Number.isSafeInteger(i)||i<0||i>=units.length||k&&i!==ordinals[k-1]+1)||ordinals.map(i=>lines[i]).join(' ')!==source)return null;
+  if(!completeSource(source)||!Array.isArray(ordinals)||!ordinals.length||ordinals.some((i,k)=>!Number.isSafeInteger(i)||i<0||i>=units.length||k&&i!==ordinals[k-1]+1)||ordinals.map(i=>lines[i]).join(' ')!==source)return null;
   const a=ordinals[0],b=ordinals.at(-1),previous=lines[a-1]??doc.sections[page-2]?.units?.at(-1)?.orig??null,next=lines[b+1]??doc.sections[page]?.units?.[0]?.orig??null;
   if(previous===null&&(a!==0||page!==1)||next===null&&(b!==units.length-1||page!==doc.sections.length))return null;
   const norm=t=>typeof t==='string'?t.trim().replace(/\s+/gu,' '):null;
@@ -221,15 +221,15 @@ function groupContextBytes(doc,page,ordinals,source,context,profile,termStamp){
 // An equal-looking source from another owner or a raw replacement is held.
 function nativeWholeOwnerCurrent(doc,page,list,reviewedSingleton=false){
  try{
-  const roster=nativeItemOwnershipForDocument(doc,page),owners=list.map(n=>roster?.rows[n]),raw=owners.flatMap(o=>o?.indices??[]);
+  const roster=nativeItemOwnershipForDocument(doc,page),owners=list.map(n=>roster?.rows[n]),raw=owners.flatMap(o=>o?.indices??[]),memberSet=new Set(list),rawSet=new Set(raw);
   if(list.length<(reviewedSingleton?1:2)||owners.some(o=>o?.role!=='native-extraction-source-items-only'||!o.indices.length)||raw.some((n,i)=>!Number.isSafeInteger(n)||i&&n<=raw[i-1])||
-    roster.rows.some((o,i)=>!list.includes(i)&&o?.indices?.some(n=>raw.includes(n))))return null;
+    roster.rows.some((o,i)=>!memberSet.has(i)&&o?.indices?.some(n=>rawSet.has(n))))return null;
   const same=(a,b)=>a.length===b.length&&a.every((v,i)=>v===b[i]);
   const receipts=list.map(n=>nativeOwnedOrdinaryLineIndicesForDocument(doc,page,n));
   if(receipts.some((r,i)=>!r||!same(r.lines.flatMap(l=>l.indices),owners[i].indices)))return null;
   let valid=true;const current=()=>{if(!valid)return false;try{return valid=receipts.every((r,i)=>{
    const now=readNativeOwnedMultilineLineIndicesAndOwner(r,{doc,page,ordinal:list[i]});return now?.owner?.sourceSHA===owners[i].sourceSHA&&same(now.owner.indices,owners[i].indices);
-  })&&(()=>{const now=nativeItemOwnershipForDocument(doc,page);return !!now&&!now.rows.some((o,i)=>!list.includes(i)&&o?.indices?.some(n=>raw.includes(n)));})();}catch{return valid=false;}};
+  })&&(()=>{const now=nativeItemOwnershipForDocument(doc,page);return !!now&&!now.rows.some((o,i)=>!memberSet.has(i)&&o?.indices?.some(n=>rawSet.has(n)));})();}catch{return valid=false;}};
   return current()?current:null;
  }catch{return null;}
 }
@@ -246,7 +246,7 @@ export async function contextualParagraphRevisionKeys({doc,page,ordinals,source,
   // Reviewed singleton uses the exact ordinary member key in some routes.
   // Both source-qualified candidate forms stay within this one owner.
   if(lexical&&ordinals.length===1){const key=contextBytes(doc,page,ordinals[0],context,profile,lexical.stamp)?.key;if(key)candidates.push(key);}
-  return await Promise.all([...new Set(candidates.filter(k=>k.length<=65536))].map(H));
+  return await Promise.all([...new Set(candidates)].map(H));
  }catch{return [];}
 }
 async function exactGroupSourceContext({doc,page,ordinals,source,profile,terms,context,sourceProof,readRevision,current,blocked,nativeGroup}={},committedNative=null){
@@ -254,7 +254,7 @@ async function exactGroupSourceContext({doc,page,ordinals,source,profile,terms,c
   if(!doc?.renderComparison||!hex(doc.fileDigest)||!Number.isSafeInteger(page)||page<1||doc.scannedPages?.includes(page)||!['fab','litho'].includes(profile)||detectDocumentProfile(doc.sections)!==profile||
      [readRevision,current,blocked].some(f=>typeof f!=='function'))return null;
   const section=doc.sections[page-1],units=section?.units,edition=doc.fileDigest,lexical=captureTerms(terms,source),groupBytes=lexical&&groupContextBytes(doc,page,ordinals,source,context,profile,lexical.stamp);
-  if(!groupBytes||groupBytes.key.length>65536||groupBytes.stamp.length>262144)return null;
+  if(!groupBytes)return null;
   const list=Object.freeze(ordinals.slice()),refs=list.map(i=>units[i]),proof=doc.publicReconstructedBodyReadingAt?.(page);
   const match=readPublicReconstructedFullRawGroups(proof,{doc,page}).filter(g=>g.exactSupplementalWhole===true&&g.source===source&&g.ordinals.length===list.length&&g.ordinals.every((i,k)=>i===list[k]));
   if(match.length>1)return null;
@@ -266,7 +266,7 @@ async function exactGroupSourceContext({doc,page,ordinals,source,profile,terms,c
    (committedNative?.approved===true&&typeof committedNative.approvedTermsCurrent==='function'&&committedNative.current()===true||
     nativeGroup&&['native-reviewed-singleton','native-reviewed-complete-reading'].includes(nativeGroup.role)&&nativeSemanticGroupCurrent(nativeGroup,doc));
   const bytes=reviewedSingleton?{...groupBytes,key:portableContextKey(doc,page,list[0],context,profile,lexical.stamp)}:groupBytes;
-  if(!bytes.key||bytes.key.length>65536)return null;
+  if(!bytes.key)return null;
   const ownerCurrent=!match.length&&ordinary?nativeWholeOwnerCurrent(doc,page,list,reviewedSingleton):null;
   const group=match[0]??(ownerCurrent?{current:()=>ownerCurrent()&&ordinary.current()&&ownerCurrent()}:null);
   if(!group)return null;let valid=true,extra=()=>true,extraBound=false;

@@ -342,3 +342,32 @@ test('actual verified page CAS updates native decoder decision inventory before 
   assert.equal(resolveTrainedMozillaResult(source,await session.translate(source,scope(provenanceY,revoked)),scope(provenanceY,revoked)),old);
  }finally{configureLocalNativeActionInventory(()=>({automatic:[],corrections:[]}));}
 });
+
+test('full current contextual revision key includes long source and large exact owner group without weakening scope identity',async()=>{
+ const {contextualParagraphRevisionKeys}=await import('../src/verified-contextual-memory.mjs');
+ const long='Inspect the current component and preserve the original procedure context. '.repeat(1100);
+ const x=fixture({sourceText:long}),i=x.index;
+ const sourceArgs={doc:x.doc,page:1,ordinals:[i],source:long,profile:x.input.profile,terms:x.input.terms,context:x.input.context};
+ const keys=await contextualParagraphRevisionKeys(sourceArgs);assert.equal(keys.length,2);assert.ok(keys.every(k=>/^[a-f0-9]{64}$/u.test(k)));
+ const units=x.section.units;for(let n=0;n<23;n++){const s='Preserve the current native owner segment '+String.fromCharCode(65+n)+'.';units.push({orig:s,text:s});}
+ const lines=units.map(u=>u.orig),ctx={...x.input.context,nativePageLines:lines,nativeDocumentLines:lines,maintenanceContext:maintenanceContext(lines),documentMaintenanceContext:maintenanceContext(lines)};
+ const ordinals=Array.from({length:24},(_,n)=>i+n),group=ordinals.map(n=>lines[n]).join(' ');
+ const args={...sourceArgs,context:ctx,source:group,ordinals};
+ const complete=await contextualParagraphRevisionKeys(args);
+ assert.equal(complete.length,25,'every exact member and the full 24-member context key stay active');
+ assert.equal((await contextualParagraphRevisionKeys({...args,ordinals:ordinals.filter((_,n)=>n!==5)})).length,0);
+ assert.equal((await contextualParagraphRevisionKeys({...args,context:{...ctx,documentDigest:'e'.repeat(64)}})).length,0);
+});
+
+test('actual deterministic approved source continues to learn and reload with long current neighboring context',async()=>{
+ const note='Preventive maintenance procedure with intact current source context. '.repeat(4500);
+ const x=fixture({note});assert.ok(await sealTranslationAssociationPage(x));
+ const token=await prepareVerifiedContextualLearning(x.input,{entry:x.entry,target});assert.ok(token);
+ const stored=readAutomaticMemory(serializeAutomaticMemory(learnVerifiedContextualTranslations([],[token])));
+ assert.equal(stored.length,1);
+ const current=fixture({note}),hit=await lookupVerifiedContextualMemory(stored,current.input);
+ assert.equal(hit?.text,target);assert.ok(hit.current());
+ current.section.units[current.index-1].orig+='changed';
+ assert.equal(hit.current(),false);
+ assert.equal(await lookupVerifiedContextualMemory(stored,fixture({note:note+' foreign'}).input),null);
+});
