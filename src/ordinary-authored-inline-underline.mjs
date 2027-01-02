@@ -13,6 +13,22 @@ export function ordinaryAuthoredUnderlineCandidate({edition,page,source,target,b
   (sku(m)&&literalSpan(source,sku(m).code)&&literalSpan(source,sku(m).code)[0]===literalSpan(target,sku(m).code)?.[0]||warning(edition,page,source,target)&&m.ink==='#000000')));}
  catch{return false;}
 }
+// Reserve the exact current source/target owner's authored route before
+// competing ordinary visual carriers. This is routing only: an independently
+// verified source omission and actual target-mark placement are still
+// required, and no stale/foreign caller may use it to authorize paint.
+export function ordinaryAuthoredInlineRouteOwners({ordinary,edition,section,readings,marks,current}={}){
+ try{
+  const rows=new Map();
+  if(ordinary!==true||current?.()!==true||!section?.units||!Array.isArray(readings)||!Array.isArray(marks))return Object.freeze({owns:()=>false,sourceOnly:true,paintAuthority:false});
+  for(const r of readings){
+   if(!Number.isSafeInteger(r.ordinal)||section.units[r.ordinal]!==r.unit||r.unit.orig!==r.source||r.unit.tr!==r.target||r.current?.()!==true||!ordinaryAuthoredUnderlineCandidate({edition,page:section.p,source:r.source,target:r.target,boxes:r.unit.boxes,marks}))continue;
+   if(rows.has(r.ordinal))return Object.freeze({owns:()=>false,sourceOnly:true,paintAuthority:false});
+   rows.set(r.ordinal,r);
+  }
+  return Object.freeze({owns:i=>{try{const r=rows.get(i);return !!r&&current()===true&&section.units[i]===r.unit&&r.unit.orig===r.source&&r.unit.tr===r.target&&r.current()===true;}catch{return false;}},sourceOnly:true,paintAuthority:false});
+ }catch{return Object.freeze({owns:()=>false,sourceOnly:true,paintAuthority:false});}
+}
 // Exact filled rectangle immediately following selected authored SHOW, with
 // an unchanged literal (including source-proven prefix), or an independently
 // approved exact semantic warning span. Never claim a native link annotation.

@@ -10,10 +10,11 @@ test('source-only probe without a verified ordinary scene does not query legacy 
 });
 test('ordinary source-only mixed/URL proof does not enter the unrelated strict font parser if no admitted role exists',async()=>{
  const src=await readFile(new URL('../src/pdf-local-multiline-preview.mjs',import.meta.url),'utf8'),start=src.indexOf('const mixed=exactMixed||flexible;'),end=src.indexOf('const role=mixed?',start);assert.ok(start>=0&&end>start);
- let parses=0;const run=new Function('sourceRoleOnly','exactMixed','flexible','trailingUrl','ordinaryRoleProof','proveAdaptiveAuthoredShowFonts','hold','return (async()=>{const source={},edition="test",page={pageNumber:1},list={},OPS={},ids=[],raster=[],retainedSource=false,sourceSession=null,current=()=>true,ordinaryScene=false;'+src.slice(start,end)+'return authored;})()');
+ let parses=0;const run=new Function('sourceRoleOnly','exactMixed','flexible','trailingUrl','ordinaryRoleProof','proveAdaptiveAuthoredShowFonts','hold','requireOrdinaryAuthoredInline','return (async()=>{const source={},edition="test",page={pageNumber:1},list={},OPS={},ids=[],raster=[],retainedSource=false,sourceSession=null,current=()=>true,ordinaryScene=false;'+src.slice(start,end)+'return authored;})()');
  const hold=()=>null,parser=async()=>{parses++;return {legacy:true};};
  // Missing roles cannot pass the final source-role-only check in either version.
  const absent=await run(true,null,null,null,null,parser,hold);
  assert.equal(absent,null);assert.equal(parses,0);
- const proof={current:()=>true},mixed={current:()=>true};assert.equal(await run(true,mixed,null,null,proof,parser,hold),proof);
+ const proof={current:()=>true},mixed={current:()=>true};assert.equal(await run(true,mixed,null,null,proof,parser,hold,false),proof);
+ assert.equal(await run(true,mixed,null,null,proof,parser,hold,true),null);assert.equal(parses,0);
 });

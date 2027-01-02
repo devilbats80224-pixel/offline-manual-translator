@@ -373,7 +373,7 @@ export function ordinaryLocalCropAdmissible({area,pixelBounds,pageSize,shows,nat
  return shows.every(s=>Array.isArray(s?.bounds)&&s.bounds.length===4&&s.bounds.every(Number.isFinite)&&s.bounds[0]<s.bounds[2]&&s.bounds[1]<s.bounds[3]&&s.bounds[0]>=area[0]&&s.bounds[1]>=area[1]&&s.bounds[2]<=area[2]&&s.bounds[3]<=area[3]);
  }catch{return false;}
 }
-export async function prepareNativeLocalMultilinePreview({unit,committedTarget=unit?.tr,source,sourceSession=null,sourceDocument=null,sourceSection=null,sourceOrdinal=null,edition,page,list,OPS,before,target,viewport,current,createCanvas,onStage,context={maintenanceContext:true},ordinaryVisual=false,ordinaryCleanToken=null,sourceRoleOnly=false,onForeignOwnerPending}={}){
+export async function prepareNativeLocalMultilinePreview({unit,committedTarget=unit?.tr,source,sourceSession=null,sourceDocument=null,sourceSection=null,sourceOrdinal=null,edition,page,list,OPS,before,target,viewport,current,createCanvas,onStage,context={maintenanceContext:true},ordinaryVisual=false,ordinaryCleanToken=null,sourceRoleOnly=false,requireOrdinaryAuthoredInline=false,onForeignOwnerPending}={}){
  const made=[],note=p=>{try{onStage?.("local-multiline-"+p);}catch{}},hold=p=>{note(p+"-held");return null;};try{
   note("begin");
   const orig=unit?.orig;let translated=committedTarget,boxes=unit?.boxes;
@@ -467,7 +467,7 @@ export async function prepareNativeLocalMultilinePreview({unit,committedTarget=u
   const mixed=exactMixed||flexible;
   const inlineHint=ordinaryScene&&membership?.current()&&ordinaryAuthoredUnderlineCandidate({edition,page:page.pageNumber,source:orig,target:translated,boxes,marks:pdfVectorMarks(list,OPS)});
   const inline=inlineHint&&ordinaryRoleProof?.current()?bindOrdinaryAuthoredUnderline({edition,page:page.pageNumber,source:orig,target:translated,list,OPS,trace:trace.out,selected:ids,roles:ordinaryRoleProof.roles,annotations}):null;
-  if(inlineHint&&(!inline?.length||inline.some(m=>!native.some(q=>q.kind==='vector'&&q.index===m.index))))return hold('inline-authored-source');
+  if((inlineHint||requireOrdinaryAuthoredInline)&&(!inline?.length||inline.some(m=>!native.some(q=>q.kind==='vector'&&q.index===m.index))))return hold('inline-authored-source');
   if(inline?.length)vectors=native.filter(q=>q.kind==='vector'&&!inline.some(m=>m.index===q.index)).map(q=>q.scope);
 
   // The terminal source-only predicate admits mixed/URL roles exclusively.
@@ -475,7 +475,7 @@ export async function prepareNativeLocalMultilinePreview({unit,committedTarget=u
   if(sourceRoleOnly&&!mixed&&!trailingUrl&&!inline?.length)return hold("source-role-unadmitted");
   const authored=mixed||trailingUrl||inline?.length||partialShared?ordinaryRoleProof:await proveAdaptiveAuthoredShowFonts({source,sourceSha:edition,pageNumber:page.pageNumber,page,list,OPS,indices:ids,adaptiveDecorationResources:raster.length>0,sourceSession:retainedSource?sourceSession:null,current});
   const role=mixed?mixed.baseStyle:authored?.roles?.[0];
-  if(!role||!authored||authored.roles.length!==ids.length||authored.roles.some((r,i)=>r.index!==ids[i]||!mixed&&(r.ink!==role.ink||r.bold!==role.bold||r.italic!==role.italic))||!mixed&&!['#000000','#ff0000','#0000ff'].includes(role.ink)||!current())return hold('authored-roles');
+  if(!role||!authored||authored.roles.length!==ids.length||authored.roles.some((r,i)=>r.index!==ids[i]||!mixed&&(r.ink!==role.ink||r.bold!==role.bold||r.italic!==role.italic))||!mixed&&!inline?.length&&!['#000000','#ff0000','#0000ff'].includes(role.ink)||!current())return hold('authored-roles');
   if(mixed||trailingUrl||inline?.length||partialShared){current=()=>roleCurrent()&&(mixed?mixed.current():ordinaryRoleProof.current());if(mixed)note(flexible?'flexible-authored-current':numbered?'numbered-procedure-role-current':'mixed-sku-current');if(!current())return hold('source-current');}
   const rgb=role.ink.slice(1).match(/../g).map(v=>parseInt(v,16));
   for(const [i,g] of groups.entries()){
