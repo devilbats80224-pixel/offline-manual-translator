@@ -1,4 +1,4 @@
-import {hasFo13RightDiagramBacking,currentFo13DetachedNativeLabelAdmitted,captureFo13RightDiagramSourceBand} from './current-fo13-diagram-label-integrity.mjs';
+import {hasFo13RightDiagramBacking,currentFo13DetachedNativeLabelAdmitted,currentFo13LocalOriginalRecordRequired,captureFo13RightDiagramSourceBand} from './current-fo13-diagram-label-integrity.mjs';
 import {ordinaryLocalVacantArea,reflowOrdinaryLocalTarget} from './ordinary-local-target-reflow.mjs';
 import {readOrdinarySourceSceneGeometry} from './ordinary-source-scene-geometry.mjs';
 import {capturePassivePreviewLinkScopes} from './passive-preview-link-scope.mjs';
@@ -603,7 +603,8 @@ export async function renderOrdinaryOwnedWhiteLabelPreview({doc,section,rows,ter
   if(!oc||!cc)return hold('canvas');
   const complete=(task,canvas,filter,actual,background='white')=>{const r=task?._internalRenderTask;return r?.running===false&&r.cancelled===false&&r.graphicsReady===true&&r._pageIndex===page-1&&r.commonObjs===pg.commonObjs&&r.objs===pg.objs&&r.params?.canvas===canvas&&r.params.viewport===vp&&r.params.background===background&&same(r.params.transform,offset)&&r._operationsFilter===filter&&r.operatorList===actual&&actual?.lastChunk===true&&r.operatorListIdx===actual.fnArray.length&&actual.fnArray.length===actual.argsArray.length;};
   let originalTask,localRecorded=false;
-  if(literal&&!recorded){
+  const recordLocalFo13=currentFo13LocalOriginalRecordRequired({section,edition,row,owner,rasters:raster,recorded,current:()=>live()&&shared.current()});
+  if((literal||recordLocalFo13)&&!recorded){
    const localVp=pg.getViewport({scale,offsetX:-L,offsetY:-T}),expected=transform.slice();expected[4]-=L;expected[5]-=T;
    if(!same(localVp.transform,expected))return hold('source-literal-recorded-viewport');
    const start=beginAdaptiveRecordedRender({page:pg,canvas:c,viewport:localVp});if(!start)return hold('source-literal-recorded');
@@ -612,10 +613,11 @@ export async function renderOrdinaryOwnedWhiteLabelPreview({doc,section,rows,ter
    recorded=readAdaptiveRecordedOriginalFrame({page:pg,canvas:c,viewport:localVp});if(!recorded)return hold('source-literal-recorded');
    recordedBinding=hashes&&bindOrdinaryPreviewDisplayShows({sourceList:list,displayList:recorded.proof.display,ops:OPS,groups:[ids],hashes});if(!recordedBinding?.current())return hold('source-recorded-binding');
    for(const i of recordedBinding.groups[0]){const rec=recorded.proof.record;if(rec.isEmpty(i))return hold('source-recorded-empty');const q=[L+Math.floor(rec.minX(i)*w),T+Math.floor(rec.minY(i)*h),L+Math.ceil(rec.maxX(i)*w),T+Math.ceil(rec.maxY(i)*h)];if(!valid(q)||!inside(q,rect))return hold('source-recorded-disjoint');recordedEnvelope.push(q);}
-   localRecorded=true;
+   localRecorded=true;if(recordLocalFo13)note('original-crop-local-recorded-current');
   }else{originalTask=pg.render({canvas:c,viewport:vp,transform:offset,background:'white'});await originalTask.promise;}
   const localOriginal=oc.getImageData(0,0,w,h).data,readCrop=canvas=>canvas.getContext('2d',{willReadFrequently:true}).getImageData(L,T,w,h).data,original=readCrop(before);
-  if(!localRecorded&&!complete(originalTask,c,null,originalTask._internalRenderTask?.operatorList)||(!recorded||literal)&&!pixelEqual(localOriginal,original)||!live()||!shared.current())return hold('original-crop');
+  const originalRefusal=!localRecorded&&!complete(originalTask,c,null,originalTask._internalRenderTask?.operatorList)?'render-terminal':(!recorded||literal)&&!pixelEqual(localOriginal,original)?'renderer-parity':!live()||!shared.current()?'source-current':null;
+  if(originalRefusal){note('original-crop-'+originalRefusal+'-held');return hold('original-crop');}
   let binding=null,alpha=null,filterCurrent=true;
   const filter=(i,actual)=>{if(!filterCurrent)return false;if(!binding){binding=hashes&&bindOrdinaryPreviewDisplayShows({sourceList:list,displayList:actual,ops:OPS,groups:[ids],hashes});alpha=binding&&bindAdaptiveAlphaPaintFilter(binding.groups[0],binding.count,OPS.showText,cc);}
    if(!binding?.sameList(actual)||!alpha){filterCurrent=false;return false;}return alpha.filter(i,actual);};

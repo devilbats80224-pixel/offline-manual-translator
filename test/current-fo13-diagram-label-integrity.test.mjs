@@ -98,3 +98,18 @@ test('actual selected strict Fo13 diagram admits the exact native adjacent Inlet
  assert.equal(read({...args,row:{ordinal:13,unit:s.units[13],source:s.units[13].orig,target:b.result[13]}}),false);
  assert.equal(read({...args,row:{...row,unit:structuredClone(original)}}),false);
 });
+
+test('exact current right Internal source may locally record original SHOW only when mounted recording is absent',async()=>{
+ const {currentFo13LocalOriginalRecordRequired:record}=await import('../src/current-fo13-diagram-label-integrity.mjs');
+ const owner={doc:{fileDigest:p.rawSHA},page:5,ordinal:16,unit:s.units[16],source:b.lines[16],target:b.result[16]},row={ordinal:16,unit:owner.unit,source:owner.source,target:owner.target};
+ const diagram=[427.2499681,401.6949158,503.5999756,461.9949217],args={section:s,edition:p.rawSHA,row,owner,rasters:[diagram],recorded:null,current:()=>true};
+ assert.equal(record?.(args),true);
+ assert.equal(record({...args,recorded:{}}),false);
+ assert.equal(record({...args,current:()=>false}),false);
+ assert.equal(record({...args,rasters:[[143.4999847,398.6948726,219.8499852,458.994873]]}),false);
+ assert.equal(record({...args,row:{...row,unit:structuredClone(row.unit)}}),false);
+ assert.equal(record({...args,edition:'a'.repeat(64)}),false);
+ const code=await(await import('node:fs/promises')).readFile(new URL('../src/ordinary-rendered-page-preview.mjs',import.meta.url),'utf8');
+ assert.match(code,/if\(\(literal\|\|recordLocalFo13\)&&!recorded\)/u);
+ assert.match(code,/allowMismatch:!literal&&!!recorded\?\.proof.current\(\)&&!!recordedBinding\?\.current\(\)/u);
+});
