@@ -1,0 +1,123 @@
+{
+  "schema": "exact-verified-original-camera-toolbar-source-v1",
+  "id": "amat-p5000-arizona-pecvd",
+  "edition": "817bba0448a2bbb7a20093f96de575a743fc02c0f862f9fad0420417475dbbbc",
+  "page": 2,
+  "sourceBytes": 1125909,
+  "pageCount": 4,
+  "rotation": 0,
+  "owner": {
+    "xref": 10,
+    "operatorIndex": 154,
+    "ref": "10R",
+    "width": 1331,
+    "height": 749,
+    "box": [
+      56.7,
+      114.1,
+      376.4,
+      294.1
+    ],
+    "rgbaSHA": "1fed709cc9892b7c5ca19ac9c288fff96eaf81e8eb4792ada250c575563664f9",
+    "originalRGBSHA": "754d925ea919644fa26126ada3539d3e8cf32246a5f168938f3545c71091c011",
+    "rawAssetSHA": "8d90b5f0f7f1e26756bc4decd08942474cb248447700e1e6a2bc3766288f9425"
+  },
+  "priorSourceReviewSHA": "9d8437562e75989ee6721909b51002644482a9ef06f836b312c1d09ec47bc884",
+  "rows": [
+    {
+      "source": "System",
+      "target": "系統",
+      "sourceAssetBox": [
+        152,
+        5,
+        270,
+        41
+      ],
+      "sourceAssetCropSHA": "883a324b1d6f8a6e131221a59bbc7a25291f30a5d1a6bdd5170573ddbd2a4a1d"
+    },
+    {
+      "source": "Wafer",
+      "target": "晶圓",
+      "sourceAssetBox": [
+        274,
+        5,
+        399,
+        41
+      ],
+      "sourceAssetCropSHA": "22cc37e73af29880fc47e95a32a6ce516c90444dcbb45064416144ab5559a74f"
+    },
+    {
+      "source": "Chamber A",
+      "target": "腔室 A",
+      "sourceAssetBox": [
+        405,
+        6,
+        534,
+        42
+      ],
+      "sourceAssetCropSHA": "b7765d9fb5a2597b02fb6798fef8386eb6ef75975d49354dc3cfd0ab5669c15b"
+    },
+    {
+      "source": "Chamber B",
+      "target": "腔室 B",
+      "sourceAssetBox": [
+        538,
+        7,
+        669,
+        43
+      ],
+      "sourceAssetCropSHA": "680a6fb35ef959dcbf8c7f62c7a6a594456034663d043925c61613c3a4221dfa"
+    },
+    {
+      "source": "Recipe",
+      "target": "配方",
+      "sourceAssetBox": [
+        675,
+        6,
+        804,
+        43
+      ],
+      "sourceAssetCropSHA": "43540f17bd95705cb74d3a5640d117a5d2ac58d7697f8df5786eea61c2a0f949"
+    },
+    {
+      "source": "Control",
+      "target": "控制",
+      "sourceAssetBox": [
+        807,
+        6,
+        934,
+        42
+      ],
+      "sourceAssetCropSHA": "0975b5feba97937190886e1374599cb561e28ff326b8402914bfe6b12eb7515a"
+    },
+    {
+      "source": "Program",
+      "target": "程式",
+      "sourceAssetBox": [
+        936,
+        6,
+        1055,
+        42
+      ],
+      "sourceAssetCropSHA": "af6a8b4a11d420708abfc1c2a738fb28773c11d97080dcf5f852ea4f915b7b52"
+    },
+    {
+      "source": "Service",
+      "target": "維修服務",
+      "sourceAssetBox": [
+        1058,
+        5,
+        1177,
+        41
+      ],
+      "sourceAssetCropSHA": "c686e428c9dbf2e9a7a5d5207820ddc05fc50ddaeee00de4abd41db8d5626a9d"
+    }
+  ],
+  "sourceOnly": true,
+  "semanticApproved": false,
+  "automaticStore": false,
+  "paintAuthority": false,
+  "saveAuthority": false,
+  "complete": false,
+  "role": "original camera toolbar labels independently readable; preserve OEM controls and original photo; unreviewed other source controls remain held"
+}

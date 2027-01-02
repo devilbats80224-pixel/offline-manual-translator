@@ -458,3 +458,17 @@ test('Fo25 adjacent source coverage is exact and photo-only page five carries no
  p.named[0].anchor[0]++;assert.equal(r.current(),false);
  for(const page of [3,4])assert.equal(fresh.hasFreshReviewedGraphicSourcePage(e.edition,page),false);
 });
+test('exact Arizona PECVD p2 original toolbar adds eight source-owned adjacent camera rows without closing the unreviewed picture or replacing its 19 prior readings',async()=>{
+ const {readAZP2ToolbarSourceRoster}=await import('../src/az-pecvd-p2-toolbar-source-roster.mjs'),pin=readAZP2ToolbarSourceRoster(),x=fixture('amat-p5000-arizona-pecvd',2),revision=['current'];
+ assert.ok(pin);assert.deepEqual(pin.rows.map(r=>r.source),['System','Wafer','Chamber A','Chamber B','Recipe','Control','Program','Service']);
+ const r=fresh.readFreshReviewedGraphicSource({...x.req,revision});assert.ok(r?.current());const s=r.section;
+ assert.deepEqual(s.lines.slice(0,19),x.source.sourceReviewEvidence.sourceGraphicRows.map(q=>q.source));assert.deepEqual(s.result.slice(0,19),x.source.sourceReviewEvidence.sourceGraphicRows.map(q=>q.target));
+ assert.deepEqual(s.lines.slice(19),pin.rows.map(q=>q.source));assert.deepEqual(s.result.slice(19),pin.rows.map(q=>q.target));
+ const ui=fresh.readFreshReviewedUISourceCells(s,{doc:x.doc,page:2}),notes=fresh.readFreshReviewedGraphicNotes(s,{doc:x.doc,page:2}),coverage=fresh.readFreshReviewedGraphicSourceCoverage(s,{doc:x.doc,page:2,revision});
+ assert.ok(ui?.current()&&notes?.current()&&coverage?.current());assert.equal(ui.cameraControlAdjacent,true);assert.equal(ui.paintAuthority,false);assert.equal(ui.owners[0].operatorIndex,154);assert.equal(ui.owners[0].cells.length,8);assert.equal(notes.groups.flatMap(g=>g.rows).length,19);assert.equal(coverage.complete,false);assert.equal(s.imageReview.graphicSourceUnknown,1);
+ assert.equal(fresh.readFreshReviewedUISourceCells(structuredClone(s),{doc:x.doc,page:2}),null);assert.equal(fresh.readFreshReviewedGraphicSource({...x.req,revision,overridden:v=>v==='Chamber B'}),null);
+ assert.equal(readAZP2ToolbarSourceRoster({...pin,rows:pin.rows.map((r,i)=>i===3?{...r,target:'腔室 A'}:r)}),null);assert.equal(readAZP2ToolbarSourceRoster({...pin,owner:{...pin.owner,operatorIndex:11}}),null);
+ const actual=process.env.AZ_P2_TOOLBAR_ACTUAL_ASSET;
+ if(actual){const {readFile}=await import('node:fs/promises'),{createHash}=await import('node:crypto'),{createCanvas,loadImage}=await import('@napi-rs/canvas'),H=b=>createHash('sha256').update(b).digest('hex'),bytes=await readFile(actual);assert.equal(H(bytes),pin.owner.rawAssetSHA);const image=await loadImage(bytes),c=createCanvas(image.width,image.height),g=c.getContext('2d');g.drawImage(image,0,0);assert.equal(H(g.getImageData(0,0,c.width,c.height).data),pin.owner.rgbaSHA);for(const row of pin.rows){const [l,t,r,b]=row.sourceAssetBox;assert.equal(H(g.getImageData(l,t,r-l,b-t).data),row.sourceAssetCropSHA);}c.width=c.height=0;}
+ x.named[1].anchor[0]++;assert.equal(r.current(),false);assert.equal(ui.current(),false);assert.equal(fresh.readFreshReviewedGraphicSource({...x.req,revision}),null);
+});
