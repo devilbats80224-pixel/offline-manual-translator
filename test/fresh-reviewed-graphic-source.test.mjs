@@ -181,8 +181,8 @@ test('independently validated current UI source rows are admitted from exact who
  for(const s of candidates){
   const x=fixture(s.id,s.page),pack=packs.find(p=>p.rawSHA===s.edition),prior=readRecoveredReviewedPreviewPage(pack,s.page);assert.ok(prior?.record,s.id+':'+s.page);
   const req={...x.req,revision:['current-ui']},proof=fresh.readFreshReviewedGraphicSource(req);
-  const institution=s.id==='uic-kla-p7'&&[1,2,3].includes(s.page);
-  if(s.inventory.rasterCount!==s.objects.length||hasAnyPublicImageReadingPage(s.edition,s.page,0)&&!institution){assert.equal(proof,null,'incomplete owner roster and independently active current UI claims are still held');continue;}
+  const institution=s.id==='uic-kla-p7'&&[1,2,3].includes(s.page),currentScanPath=s.id==='yale-kla-p7'&&s.page===6;
+  if(s.inventory.rasterCount!==s.objects.length||hasAnyPublicImageReadingPage(s.edition,s.page,0)&&!institution&&!currentScanPath){assert.equal(proof,null,'incomplete owner roster and independently active current UI claims are still held');continue;}
   assert.ok(proof?.current(),s.id+':'+s.page);
   assert.deepEqual(proof.section.lines,[...s.sourceReviewEvidence.sourceGraphicRows.map(r=>r.source),...(institution?['UIC Nanotechnology UNIVERSITY OF ILLINOIS AT CHICAGO Core Facility COLLEGE OF ENGINEERING']:[])]);assert.deepEqual(proof.section.result,[...s.sourceReviewEvidence.sourceGraphicRows.map(r=>r.target),...(institution?['伊利諾大學芝加哥分校（UIC） 工程學院奈米科技核心設施']:[])]);
   assert.equal(proof.section.imageReview.unplaced,proof.section.lines.length,'no physical paint grant from old target metadata');
@@ -194,7 +194,7 @@ test('independently validated current UI source rows are admitted from exact who
   x.named[0].anchor[0]++;assert.equal(proof.current(),false);assert.equal(fresh.readFreshReviewedGraphicSource(req),null);x.named[0].anchor[0]--;assert.equal(proof.current(),false);
   pages++;rows+=proof.section.lines.length;
  }
- assert.equal(pages,23);assert.equal(rows,800);
+ assert.equal(pages,24);assert.equal(rows,821);
 });
 test('current exact reviewed original alignment diagrams, native caption overlay and equipment photos need no duplicate OCR or unknown graphic gate',async()=>{
  const {currentPhotoSourceDisposition}=await import('../src/retrospective-photo-reading.mjs');
@@ -544,4 +544,19 @@ test('Fo33 complete original photo roster bypasses broad OCR but still enters th
  const missingToken=recoverBulkPublicImageReadings(null,data.labels,e.edition,6,0);assert.equal(missingToken.held,1);assert.equal(missingToken.entries.length,0);assert.equal(missingToken.diagnostics[0].state,'held-native');
  assert.match(app,/preparePublicTechnicalImageSource\?\.\(index/);assert.match(app,/recoverBulkPublicImageReadings\(bulkLive\(\)\?bulkToken:null,data\.labels/);
  x.named[0].operatorIndex++;assert.equal(data.freshBulkSourceRoster.current(),false);
+});
+
+test('current exact original UI authority supersedes older target wording only on the same genuine original source cells',async()=>{
+ const {publicBulkImageClaims}=await import('../src/public-technical-image-claim.mjs'),{readCompactReviewedUIOriginalSource}=await import('../src/compact-reviewed-ui-original-source.mjs'),{imageCoverage}=await import('../src/upload-coverage.mjs');
+ const x=fixture('yale-kla-p7',6),e=x.source,record=readCompactReviewedUIOriginalSource(e),claims=publicBulkImageClaims(e.edition,e.page,e.rotation);assert.ok(record);assert.equal(claims.length,2);
+ const old=claims.find(c=>c.source==='Determine the scan path'),row=record.graphics.find(r=>r.source===old.source);assert.equal(old.target,'決定掃描路徑');assert.equal(row.target,'確定掃描路徑');
+ assert.equal(fresh.coveredOlderBulkUICells(claims,e.objects,record.graphics),false,'unbranded old-target mismatch cannot grant source authority');
+ assert.equal(fresh.coveredOlderBulkUICells(claims,e.objects,record.graphics,{sourceAuthority:e}),true);
+ assert.equal(fresh.coveredOlderBulkUICells(claims.slice(1),e.objects,record.graphics,{sourceAuthority:e}),false,'entire original alpha source group must remain present');
+ const p=fresh.readFreshReviewedGraphicSource({...x.req,revision:['current']});assert.ok(p?.current());assert.equal(p.section.result[p.section.lines.indexOf(old.source)],row.target);assert.ok(imageCoverage(x.doc,6,p.section,['current']).every(r=>r.ownerBound===true));assert.equal(p.paintAuthority,false);assert.equal(p.saveAuthority,false);
+ assert.equal(fresh.readFreshReviewedGraphicSource({...x.req,overridden:s=>s===old.source}),null);
+ for(const mutate of [a=>a[0].operatorIndex++,a=>a[0].source='Different operation',a=>a[0].page=5,a=>a[0].regionPixels=[0,0,2,2],a=>a[0].target='偽造未核准舊目標',a=>a.push({...a[0]})]){const a=structuredClone(claims);mutate(a);assert.equal(fresh.coveredOlderBulkUICells(a,e.objects,record.graphics,{sourceAuthority:e}),false);}
+ const wrong=structuredClone(record.graphics);wrong.find(r=>r.source===old.source).target=old.target;assert.equal(fresh.coveredOlderBulkUICells(claims,e.objects,wrong,{sourceAuthority:e}),false);
+ x.named[0].anchor[0]++;assert.equal(p.current(),false);
+ const y=fixture('yale-kla-p7',2),s=y.source,r=readCompactReviewedUIOriginalSource(s),c=publicBulkImageClaims(s.edition,s.page,s.rotation);assert.ok(r);const cancel=c.find(x=>x.source==='Cancel');assert.ok(cancel);const rest=c.filter(x=>x!==cancel);assert.equal(fresh.coveredOlderBulkUICells(rest,s.objects,r.graphics,{sourceAuthority:s}),true,'actual micro-unit source aliases retain exact same value and current source scope');assert.equal(fresh.coveredOlderBulkUICells(c,s.objects,r.graphics,{sourceAuthority:s}),false,'unproved protected owner remains held, no whole-source grant');assert.equal(fresh.readFreshReviewedGraphicSource(y.req),null);
 });

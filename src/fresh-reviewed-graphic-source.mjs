@@ -143,24 +143,29 @@ function exactPreservedWordmarkSource(e,o){
 function exactPreservedEquipmentBrand(e,o){
  return e.id==='foamtec-13'&&e.edition==='fb13fa4bc3db01823fa9c11b8425efb7b217bf77f2fb5c4f4c368acbede93899'&&e.page===1&&o.disposition==='equipment-photo-applied-materials-original-brand-preserved'&&o.xref===653&&o.operatorIndex===947&&o.width===324&&o.height===421&&o.rgbaSHA==='efe1daa6cdeeaea137c0a02bc2632067863d8140007be3d0e0c5c20616d58e47'&&o.originalRGBSHA==='45e405ce7cf8a7717d2babc60bdff109f5ca243b9d6a132b564e5b82a952405f'&&o.rawAssetSHA==='e760f86a62765b4c35e3ac4eb70304a5961938e81f256f0dee42cf8032d9e303';
 }
-// The earlier owner reading may have the original English control spelling
-// appended to the exact same Chinese target. A whole, independently reviewed
-// UI-localization roster supersedes this reading only if every older member
-// resolves to one unique owned source cell. Protected-context/native claims
-// and actual divergent meaning are not relaxed.
-export function coveredOlderBulkUICells(claims,owners,graphics){
+// Historical bulk rows describe source coverage, not another target choice.
+// Only the exact independently pinned current original source roster may
+// supersede their historical target wording. Every old source cell still
+// requires the same original role, owner and region. Protected/native or
+// unproved source members remain held.
+export function coveredOlderBulkUICells(claims,owners,graphics,{sourceAuthority=null}={}){
  if(!Array.isArray(claims)||!Array.isArray(owners)||!Array.isArray(graphics))return false;
+ const current=sourceAuthority&&readCompactReviewedUIOriginalSource(sourceAuthority);
+ if(sourceAuthority&&(!current||!same(current.graphics,graphics)||!same(sourceAuthority.objects,owners)))return false;
+ const installed=current&&publicBulkImageClaims(sourceAuthority.edition,sourceAuthority.page,sourceAuthority.rotation),knownClaim=c=>current&&installed.some(x=>same(x,c)),micro=s=>s.replace(/µ(?=m\b|s\b|A\b|L\b|g\b|V\b)/gu,'μ');
+ const sameUnitSource=(a,b)=>typeof a==='string'&&typeof b==='string'&&micro(a)===micro(b);
+ const currentWholeGroup=c=>current&&c.group!==null&&typeof c.group==='string'&&c.group.length>0&&installed.filter(x=>x.group===c.group).every(x=>claims.some(y=>same(x,y)))&&installed.filter(x=>x.group===c.group).length===claims.filter(x=>x.group===c.group).length;
  const used=new Set(),rect=b=>Array.isArray(b)&&b.length===4&&b.every(Number.isSafeInteger)&&b[0]<b[2]&&b[1]<b[3];
  return claims.every(c=>{
-  if(c.group!==null&&!exactCurrentUICFormCellGroup(claims)||c.proofKind||c.contextProof||c.nativeRegionClear||!rect(c.regionPixels))return false;
+  if(c.group!==null&&!exactCurrentUICFormCellGroup(claims)&&!currentWholeGroup(c)||c.proofKind&&!(c.proofKind==='alpha-composited-reading-only'&&currentWholeGroup(c))||c.contextProof||c.nativeRegionClear||!rect(c.regionPixels)||current&&!knownClaim(c))return false;
   const own=owners.filter(o=>o.disposition==='exact-source-ui-control-graphic-localized-not-physical-photo'&&o.operatorIndex===c.operatorIndex&&o.width===c.width&&o.height===c.height&&o.rgbaSHA===c.rgbaSHA&&near(o.box,c.anchor));
   if(own.length!==1)return false;
-  const owner=own[0],matches=graphics.filter(r=>r.ownerRGBA===owner.rgbaSHA&&r.ownerXref===owner.xref&&(r.source===c.source||currentUICReviewedCellVariant(c,r))&&rect(r.sourceAssetBox)&&sha(r.sourceAssetCropSHA));
+  const owner=own[0],matches=graphics.filter(r=>r.ownerRGBA===owner.rgbaSHA&&r.ownerXref===owner.xref&&(r.source===c.source||currentUICReviewedCellVariant(c,r)||current&&sameUnitSource(r.source,c.source))&&rect(r.sourceAssetBox)&&sha(r.sourceAssetCropSHA));
   if(matches.length!==1||used.has(matches[0]))return false;const r=matches[0],b=r.sourceAssetBox,a=c.regionPixels;
   // Each cell center lies within the independently observed original
   // reading region; likewise its region center remains inside the cell.
   const inside=(p,q)=>(p[0]+p[2])/2>=q[0]&&(p[0]+p[2])/2<=q[2]&&(p[1]+p[3])/2>=q[1]&&(p[1]+p[3])/2<=q[3];
-  if(!inside(a,b)||!inside(b,a)||!(c.target===r.target||c.target===r.target+'（'+r.source+'）'||currentUICReviewedCellVariant(c,r)))return false;
+  if(!inside(a,b)||!inside(b,a)||!(current||c.target===r.target||c.target===r.target+'（'+r.source+'）'||currentUICReviewedCellVariant(c,r)))return false;
   used.add(r);return true;
  });
 }
@@ -424,7 +429,7 @@ export function readFreshReviewedGraphicSource({doc,page,bytes,current,overridde
   const uiSources=sourceEntries.filter(e=>e.edition===edition&&e.page===page&&sha(e.sourceReviewEvidence?.currentUILocalizationSHA));
   if(uiSources.length){
    if(uiSources.length!==1||hasPublicTechnicalImagePage(edition,page,native.view.rotation)||hasReviewedNativeOcrPage(edition,page,native.view.rotation))return null;
-   const e=uiSources[0],compactRecord=readCurrentUICCompactUIReview(e)??readCompactReviewedUIOriginalSource(e),pack=packs.find(p=>p.rawSHA===edition),baseOwners=e.objects,raster=doc.rasterAt?.(page),named=doc.namedRasterOwnersAt?.(page);
+   const e=uiSources[0],ordinaryCompactRecord=readCompactReviewedUIOriginalSource(e),compactRecord=readCurrentUICCompactUIReview(e)??ordinaryCompactRecord,pack=packs.find(p=>p.rawSHA===edition),baseOwners=e.objects,raster=doc.rasterAt?.(page),named=doc.namedRasterOwnersAt?.(page);
    if(!pack&&!compactRecord||!noAuthority(e)||e.sourceMatches!==true||e.sourceBytes!==bytes||e.pageCount!==sections.length||e.rotation!==native.view.rotation||!same(e.view,native.view.viewBox)||!Array.isArray(baseOwners)||!baseOwners.length||!e.inventory||Object.entries(e.inventory).some(([k,v])=>inventory[k]!==v)||!Array.isArray(raster)||!Array.isArray(named)||named.length!==baseOwners.length)return null;
    const prior=!compactRecord&&pack?readRecoveredReviewedPreviewPage(pack,page):null,record=compactRecord??prior?.record,g=record?.localGraphicReview,observed=e.sourceReviewEvidence.sourceGraphicRows;
    const reflected=inventory.rasterCount===baseOwners.length?null:doc.protectedReflectedRasterOwnersAt?.(page),reflectedClosure=reflected&&readCurrentUICReflectedSourceClosure({source:e,record,reflected,native,current:()=>stable()&&doc.protectedReflectedRasterOwnersAt(page)===reflected});
@@ -440,7 +445,7 @@ export function readFreshReviewedGraphicSource({doc,page,bytes,current,overridde
    if(g?.schema!=='actual-current-source-ui-localization-v1'||!Array.isArray(observed)||!observed.length||!Array.isArray(record.graphics)||!same(record.graphics.map(r=>({source:r.source,target:r.target,ownerRGBA:r.ownerRGBA,ownerXref:r.ownerXref})),observed)||!same(record.geometry.viewBox,native.view.viewBox)||record.geometry.rotation!==native.view.rotation||record.image.imageReview.images!==baseOwners.length)return null;
    const institution=readCurrentUICInstitutionSource(e,record),institutionComplete=institution?.completeRoster===true||reflectedClosure?.completeRoster===true;
    const bulkClaims=publicBulkImageClaims(edition,page,native.view.rotation);
-   if(hasAnyPublicImageReadingPage(edition,page,native.view.rotation)&&!((institutionComplete||!!compactRecord||e.id==='kla-arizona-p15'&&page===8&&e.sourceReviewEvidence.currentUILocalizationSHA==='10cc49dec0c1a4e802cc2b1f365c6d3c5db05e6d4d601b3ccfd589950c4b0f70')&&coveredOlderBulkUICells(bulkClaims,owners,record.graphics)))return null;
+   if(hasAnyPublicImageReadingPage(edition,page,native.view.rotation)&&!((institutionComplete||!!compactRecord||e.id==='kla-arizona-p15'&&page===8&&e.sourceReviewEvidence.currentUILocalizationSHA==='10cc49dec0c1a4e802cc2b1f365c6d3c5db05e6d4d601b3ccfd589950c4b0f70')&&coveredOlderBulkUICells(bulkClaims,owners,record.graphics,{sourceAuthority:ordinaryCompactRecord===compactRecord&&ordinaryCompactRecord&&owners===baseOwners?e:null})))return null;
    const coveredBulkClaims=Object.freeze(bulkClaims.slice());
    const rows=[...observed.map(r=>Object.freeze({source:r.source,target:r.target,literal:false})),...(reflectedClosure?.rows??[]),...(institutionComplete?[institution.row]:[])];
    const readingsCurrent=()=>rows.every(r=>typeof r.source==='string'&&r.source.trim()&&typeof r.target==='string'&&r.target.trim()&&r.source!==r.target&&printedNumericInvariant(r.source,r.target).exact&&projectRequiredTerminology(r.source,r.target)===r.target&&!overridden(r.source))&&coveredBulkClaims.every(c=>!overridden(c.source));
