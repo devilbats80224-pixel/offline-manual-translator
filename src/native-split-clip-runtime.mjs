@@ -387,7 +387,7 @@ export function prepareOrdinaryExactRecoveredRoleReading({token,doc,page,unit,te
 export async function translateSplitClipLogicalInput(token,doc,page,unit,{terms,context,translate,current=()=>false,companionCurrent=()=>false,ordinaryRetainedReading=false,requiredRetainedReading=null}={}){
  try{
  const proof=readSplitClipNativeInput(token,doc,page,unit);
- if(!proof||proof.kind!=='damaged-ligature'||typeof translate!=='function'||!(terms instanceof Map)||!current())return null;
+ if(!proof||proof.kind!=='damaged-ligature'||typeof translate!=='function'||!(terms instanceof Map)||Object.getPrototypeOf(terms)!==Map.prototype||['keys','get','entries','values',Symbol.iterator].some(k=>Object.hasOwn(terms,k))||!current())return null;
  if(logicalDrafts.has(token)){const prior=logicalDrafts.get(token);return prior.terms===terms&&prior.context===context&&prior.ordinaryRetainedReading===ordinaryRetainedReading&&prior.requiredRetainedReading===requiredRetainedReading&&prior.live()?prior.promise:null;}
  const source=proof.source;
  let diagnosticValid=true;
