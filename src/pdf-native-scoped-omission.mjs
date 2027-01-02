@@ -134,6 +134,10 @@ export function ordinaryVisualForwardGlyphSpan(visualDirection,advance,paintStar
 function capture(page,list,OPS,displayRotation,allowHelveticaDefault=false,styleProof=false,glyphGeometry=false,ordinaryRotated=false,genericOwned=false,ordinarySignedAdvance=false,onRefusal=()=>{}){
  const refuse=reason=>{try{onRefusal(reason);}catch{}return null;};
  const out=[],modes=[],foreignPaint=[],stack=[];
+ // The exact already-owned ordinary source transcript needs per-glyph
+ // geometry only for an actual mixed SHOW ending in a candidate authored
+ // SKU rectangle. No extra page pass and no geometry on unrelated text.
+ const ordinarySuffixShows=genericOwned?new Set(pdfVectorMarks(list,OPS).filter(m=>m.ordinarySkuShow?.suffix).map(m=>m.ordinarySkuShow.show)):null;
  const display=displayRotation===undefined?null:page.getViewport({scale:1});
  const fontIds=allowHelveticaDefault&&new Set(list.fnArray.flatMap((op,i)=>op===OPS.setFont?[list.argsArray[i]?.[0]]:[]));
  const singleRenderedFont=fontIds&&fontIds.size===1&&typeof [...fontIds][0]==='string';
@@ -215,7 +219,7 @@ function capture(page,list,OPS,displayRotation,allowHelveticaDefault=false,style
     nativeOmissionUsesIdentityMatrix(s.font,s.fontId,singleRenderedFont===true);
   const style=styleProof&&s.ink&&typeof s.font?.name==='string'&&s.font.name&&s.font.missingFile===false?{ink:s.ink,font:s.font.name,...pdfFontTraits(s.font)}:null;
   let glyphs;
-  if(glyphGeometry&&eligible&&orientation&&b0===0&&c0===0&&b1===0&&c1===0){const factor=s.size*s.scale/100000;let cursor=0;glyphs=[];
+  if((glyphGeometry||ordinarySuffixShows?.has(i))&&eligible&&orientation&&b0===0&&c0===0&&b1===0&&c1===0){const factor=s.size*s.scale/100000;let cursor=0;glyphs=[];
    for(const g of glyph){if(typeof g==='number'){cursor-=g;continue;}const origin=x*a1+y*c1+x1,left=origin+cursor*factor*a0*a1,right=origin+(cursor+g.width)*factor*a0*a1;
     glyphs.push({text:g.unicode??'',left,right});cursor+=g.width+(s.spacing+(g.isSpace?s.word:0))*1000/s.size;}}
   // A different painted foreign SHOW can carry a stroke beyond its

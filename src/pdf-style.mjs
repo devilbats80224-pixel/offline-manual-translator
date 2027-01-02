@@ -466,10 +466,12 @@ export function pdfVectorMarks({fnArray,argsArray},ops){
     let j=i+(taggedSkuShow?3:2);
     const resetOps=new Set([ops.setFillRGBColor,ops.setFillGray,ops.setFont,ops.setCharSpacing,ops.setWordSpacing].filter(Number.isSafeInteger));
     while(j<fnArray.length&&resetOps.has(fnArray[j]))j++;
-    const following=argsArray[j]?.[0],code=argsArray[ordinaryShow]?.[0]?.map?.(g=>g?.unicode??'').join('');
+    const following=argsArray[j]?.[0],showText=argsArray[ordinaryShow]?.[0]?.map?.(g=>g?.unicode??'').join('');
+    const literal=showText?.match(/(?<![A-Za-z0-9_-])[A-Z]{2,8}[-_]?\d[A-Z0-9-]{0,20}$/u);
+    const code=literal?.[0],suffix=!!literal&&literal.index>0;
     if(fnArray[j]===ops.setTextMatrix&&following?.length===6&&following[1]===0&&following[2]===0&&following[3]>0&&Math.abs(following[4]-r)<=t-b&&following[5]>t&&
        /^[A-Z]{2,8}[-_]?\d[A-Z0-9-]{0,20}$/u.test(code??'')&&m.every((v,k)=>v===identity[k])){
-      Object.defineProperty(mark,'ordinarySkuShow',{value:Object.freeze({code,show:ordinaryShow,restart:j})});
+      Object.defineProperty(mark,'ordinarySkuShow',{value:Object.freeze({code,show:ordinaryShow,restart:j,...(suffix?{suffix:true}:{})})});
     }
   }
   // Some producers isolate the colored prefix and its even-odd fill

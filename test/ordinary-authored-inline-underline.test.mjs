@@ -242,3 +242,38 @@ test('FO17 exact tagged BOM/inline native SKU rectangle crosses only nonpainting
   assert.deepEqual(bindOrdinaryAuthoredUnderline({...f,target:'使用 OTHER123'}),[]);
  }
 });
+
+test('actual TEL Unity3/RIE7 mixed native SHOW suffix owns only its uniquely authored SKU underline',()=>{
+ const cases=[
+  {code:'HT4580D',text:'RECOMMENDED TO USE AN HT4580D',source:'RECOMMENDED TO USE AN HT4580D-10',target:'建議使用 HT4580D-10',box:[327.4800109863281,566.3400268554688,383.5799865722656,567.5399780273438],y:568.3800048828125,x0:190,edges:[327.42231333007817,336.59031333007817,343.93191333007815,351.5735133300781,359.2151133300781,366.8567133300781,374.49831333007813,383.5799133300781]},
+  {code:'HT5790S',text:'THE USE OF HT5790S',source:'THE USE OF HT5790S MiraWIPES',target:'使用 HT5790S 高纖無塵布',box:[151.55999755859375,651.1799926757812,206.22000122070312,652.3800048828125],y:653.219970703125,x0:108,edges:[151.52760122070313,160.69560122070314,168.03720122070314,175.67880122070312,183.32040122070313,190.96200122070312,198.60360122070313,206.1972012207031]}];
+ for(const row of cases){
+  const f=fixture({...row,left:row.x0});
+  const prefix=row.text.slice(0,-row.code.length);
+  f.trace[0].glyphs=[...Array.from(prefix,(text,i)=>({text,left:row.x0+i,right:row.x0+i+1})),...Array.from(row.code,(text,i)=>({text,left:row.edges[i],right:row.edges[i+1]}))];
+  const marks=pdfVectorMarks(f.list,OPS);assert.ok(ordinaryAuthoredUnderlineCandidate({...f,marks}));
+  const b=bindOrdinaryAuthoredUnderline(f);assert.equal(b?.length,1);assert.equal(f.target.slice(b[0].style.start,b[0].style.end),row.code);
+  assert.deepEqual([...bindOrdinaryAuthoredUnderlineDisplay(b,[[1]],{groups:[[1]]},f.list,OPS)],[3]);
+  assert.equal(bindOrdinaryAuthoredUnderline({...f,trace:[{...f.trace[0],glyphs:undefined}]}),null);
+  const wrong=structuredClone(f.trace);wrong[0].glyphs.at(-1).right+=10;assert.equal(bindOrdinaryAuthoredUnderline({...f,trace:wrong}),null);
+  assert.equal(bindOrdinaryAuthoredUnderline({...f,annotations:[{rect:row.box,subtype:'Link'}]}),null);
+  assert.deepEqual(bindOrdinaryAuthoredUnderline({...f,target:'使用 OTHER123'}),[]);
+ }
+});
+
+test('actual retained TEL native glyph-advance transcript proves all six authored trailing SKU source relations',{skip:!process.env.TEL_SUFFIX_SOURCE_METADATA},async()=>{
+ const {readFile}=await import('node:fs/promises'),{createHash}=await import('node:crypto');
+ const raw=await readFile(process.env.TEL_SUFFIX_SOURCE_METADATA);assert.equal(createHash('sha256').update(raw).digest('hex'),'fdb3c9c065b13ff436d104944877d25d8272de89c2e240ae19e296fadf6ed45d');
+ const docs=JSON.parse(raw),packs=JSON.parse(await readFile(new URL('../src/public-draft-result-pack.json',import.meta.url))),cases={'tel-unity-drm:3':7,'tel-rie-pc:7':6};let count=0;
+ for(const [key,doc]of Object.entries(docs)){
+  const [id,p]=key.split(':'),pack=packs.find(x=>x.id===id),body=pack.body[+p-1],line=cases[key];assert.equal(doc.sourceSHA,pack.rawSHA);
+  for(const v of doc.rows){
+   const code=v.show.text.match(/(?<![A-Za-z0-9_-])[A-Z]{2,8}\d[A-Z0-9-]*$/u)[0],source=body.lines[line],target=body.result[line],box=v.mark.box,y=v.show.bounds[1]+.22*(v.show.bounds[3]-v.show.bounds[1])/1.1;
+   const f=fixture({code,text:v.show.text,source,target,box,y,left:v.show.bounds[0]});f.edition=doc.sourceSHA;f.page=+p;f.trace[0]={...v.show,i:1};f.list.argsArray[5]=[Object.values(v.nextMatrix[0])];
+   const b=bindOrdinaryAuthoredUnderline(f);assert.equal(b?.length,1,code);assert.equal(target.slice(b[0].style.start,b[0].style.end),code);
+   assert.ok(b[0].sourceShowBox[0]>v.show.bounds[0]);assert.equal(bindOrdinaryAuthoredUnderline({...f,trace:[{...f.trace[0],glyphs:undefined}]}),null);
+   count++;
+  }
+ }
+ assert.equal(count,6);
+});

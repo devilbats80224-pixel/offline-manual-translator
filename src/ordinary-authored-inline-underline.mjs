@@ -24,14 +24,23 @@ export function bindOrdinaryAuthoredUnderline({edition,page,source,target,list,O
    const isWarning=warning(edition,page,source,target)&&m.ink==='#000000'&&r?.text==='!!!! IMPORTANT'&&same(m.box,[260.2799987792969,424.79998779296875,347.2200012207031,426.17999267578125]);
    if(!selected.includes(show)||!(from&&to&&from[0]===to[0]||isWarning))continue;
    const a=list.argsArray[m.pathIndex],glyphs=list.argsArray[show]?.[0],path=a?.[1]?.[0],box=m.box;
+   const suffix=m.ordinarySkuShow?.suffix===true;
+   let selectedShowBox=r?.bounds;
+   if(suffix){
+    // Exact source glyph advances, not a substring guess or the full SHOW
+    // rectangle: the actual trailing SKU must own both authored endpoints.
+    const native=r?.glyphs,chosen=native?.slice(-code.length),prefix=native?.slice(0,-code.length);
+    if(!Array.isArray(native)||!prefix?.length||native.map(g=>g.text).join('')!==r.text||chosen?.map(g=>g.text).join('')!==code||!r.text.endsWith(code)||!rect(r.bounds)||!chosen.every(g=>Number.isFinite(g.left)&&Number.isFinite(g.right)&&g.right>g.left)||!prefix.every(g=>Number.isFinite(g.left)&&Number.isFinite(g.right)&&g.right<=box[0]))return null;
+    selectedShowBox=[chosen[0].left,r.bounds[1],chosen.at(-1).right,r.bounds[3]];
+   }
    const gap=list.fnArray.slice(show+1,m.pathIndex),gapArgs=list.argsArray.slice(show+1,m.pathIndex);
    if(!same(gap,[OPS.endText])&&!same(gap,[OPS.endMarkedContent,OPS.endText]))return null;
-   if(!r?.eligible||!role||role.ink!==m.ink||role.text!==r.text||role.italic||!rect(r.bounds)||list.fnArray[show]!==OPS.showText||list.fnArray[m.pathIndex]!==OPS.constructPath||a?.[0]!==OPS.fill||!same(Array.from(a[2]??[]),box)||!same(Array.from(path??[]),[0,box[0],box[1],1,box[2],box[1],1,box[2],box[3],1,box[0],box[3],4])||glyphs?.filter(g=>typeof g!=='number').map(g=>g.unicode).join('')!==r.text||!isWarning&&r.text!==code||annotations.some(v=>rect(v.rect)&&overlap(v.rect,box)))return null;
+   if(!r?.eligible||!role||role.ink!==m.ink||role.text!==r.text||role.italic||!rect(r.bounds)||list.fnArray[show]!==OPS.showText||list.fnArray[m.pathIndex]!==OPS.constructPath||a?.[0]!==OPS.fill||!same(Array.from(a[2]??[]),box)||!same(Array.from(path??[]),[0,box[0],box[1],1,box[2],box[1],1,box[2],box[3],1,box[0],box[3],4])||glyphs?.filter(g=>typeof g!=='number').map(g=>g.unicode).join('')!==r.text||!isWarning&&!suffix&&r.text!==code||annotations.some(v=>rect(v.rect)&&overlap(v.rect,box)))return null;
    const height=(r.bounds[3]-r.bounds[1])/1.1,baseline=r.bounds[1]+.22*height,offset=(baseline-box[3])/height,thickness=(box[3]-box[1])/height;
-   if(!Number.isFinite(offset)||offset<=0||!Number.isFinite(thickness)||thickness<=0||!isWarning&&(m.boundSku?Math.abs(m.boundSku.baseY-baseline)>box[3]-box[1]:!m.ordinarySkuShow||m.ordinarySkuShow.show!==show||box[1]<r.bounds[1]||box[3]>=baseline||Math.abs(box[0]-r.bounds[0])>box[3]-box[1]||Math.abs(box[2]-r.bounds[2])>box[3]-box[1]))return null;
+   if(!Number.isFinite(offset)||offset<=0||!Number.isFinite(thickness)||thickness<=0||!isWarning&&(m.boundSku?Math.abs(m.boundSku.baseY-baseline)>box[3]-box[1]:!m.ordinarySkuShow||m.ordinarySkuShow.show!==show||box[1]<r.bounds[1]||box[3]>=baseline||Math.abs(box[0]-selectedShowBox[0])>box[3]-box[1]||Math.abs(box[2]-selectedShowBox[2])>box[3]-box[1]))return null;
    const start=isWarning?target.indexOf('重要'):to.index,end=start+(isWarning?'重要'.length:code.length);
    if(start<0||result.some(x=>x.style.start<end&&start<x.style.end))return null;
-   const binding=Object.freeze({show,index:m.pathIndex,sourceBox:Object.freeze(box.slice()),sourceShowBox:Object.freeze(r.bounds.slice()),sourceArgs:JSON.stringify(a),sourceGap:Object.freeze(gap.slice()),sourceGapArgs:JSON.stringify(gapArgs),style:Object.freeze({start,end,bold:role.bold,italic:false,ink:role.ink,underlineOffset:offset,underlineThickness:thickness}),sourceOnly:true,paintAuthority:false,saveAuthority:false});issuedOrdinaryUnderlineBindings.add(binding);result.push(binding);
+   const binding=Object.freeze({show,index:m.pathIndex,sourceBox:Object.freeze(box.slice()),sourceShowBox:Object.freeze(selectedShowBox.slice()),sourceArgs:JSON.stringify(a),sourceGap:Object.freeze(gap.slice()),sourceGapArgs:JSON.stringify(gapArgs),style:Object.freeze({start,end,bold:role.bold,italic:false,ink:role.ink,underlineOffset:offset,underlineThickness:thickness}),sourceOnly:true,paintAuthority:false,saveAuthority:false});issuedOrdinaryUnderlineBindings.add(binding);result.push(binding);
   }
   return Object.freeze(result);
  }catch{return null;}
