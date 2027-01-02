@@ -254,3 +254,21 @@ test('actual failed-owner route retains legacy exact bibliography when modern pu
  run(a.job,a.section,[{u:a.unit,a:a.failed}]);assert.deepEqual(typed.map(x=>x.discoverTerm).sort(),['defect analysis','defect classification','defect reduction','vacuum seal']);
  typed.length=0;run(a.job,a.section,[{u:a.unit,a:{untranslated:false}}]);assert.deepEqual(typed,[]);
 });
+
+test('current named Office owner has native source custody without a PDF page number',async()=>{
+ const {bindLocalStructuredOfficeSource}=await import('../src/office-source-registry.mjs');
+ const q='vacuum chamber calibration',a=input(),sent=[];
+ a.job.file={name:'ordinary.docx',size:456};a.job.doc.fileDigest='b'.repeat(64);
+ const rows=['Technical term: '+q,'Vendor P/N: HT179080D','Serial number: ZX-7781','Password: fiction'];
+ const units=rows.map(source=>({text:source,orig:source}));a.section={label:'Word 正文 · 1–4',units};a.job.doc.sections=[a.section];a.unit=units[0];a.originCurrent=()=>false;
+ assert.equal(prepareCurrentPublicResearch(a),null,'no authenticated native owner before bind');
+ bindLocalStructuredOfficeSource(a.job.doc,units.map((unit,i)=>({unit,source:rows[i],identity:i,native:true,current:()=>true,write:()=>true})),'docx');
+ assert.equal(a.section.p,undefined,'Office source sections do not have PDF geometry/page numbers');
+ const claim=prepareCurrentPublicResearch(a);assert.ok(claim);assert.equal(claim.query,q);
+ assert.equal(prepareCurrentPublicResearch({...a,unit:units[2]}),null);
+ assert.equal(prepareCurrentPublicResearch({...a,unit:units[3]}),null);
+ const discovery=createPublicResearchDiscovery({fetcher:async(url,opts)=>{sent.push({url,body:opts.body});return new Response('{}',{headers:{'content-type':'application/json'}});}});
+ await discovery.lookup(claim);assert.equal(sent.length,3);assert.ok(sent.every(x=>!JSON.stringify(x).includes('fiction')&&!JSON.stringify(x).includes('ZX-7781')&&!JSON.stringify(x).includes('ordinary.docx')));
+ const next=prepareCurrentPublicResearch(a);assert.ok(next);a.section.p=1;assert.equal(await discovery.lookup(next),null,'a fabricated PDF page revokes Office ownership');delete a.section.p;
+ const third=prepareCurrentPublicResearch(a);assert.ok(third);a.section.units=[...units];assert.equal(await discovery.lookup(third),null,'replaced native unit array revokes source custody');
+});

@@ -6,6 +6,7 @@ import {explicitOrdinaryPublicSource} from './public-ordinary-source-provenance.
 import {documentDisallowsEgress,textDisallowsEgress} from './document-egress-scope.mjs';
 import {Converter} from 'opencc-js/cn2t';
 import {exactSourceSHA256} from './bounded-source-sha.mjs';
+import {officeSourceContext} from './office-source.mjs';
 export const publicDiscoveryKey='paperflow.public-source-discovery.v1';
 const claims=new WeakMap(),publicReadings=new WeakMap(),readingAuthority=new WeakSet();
 const toTaiwan=Converter({from:'cn',to:'twp'});
@@ -35,10 +36,17 @@ export function prepareCurrentPublicResearch(input){
   const raw=unit?.text,named=namedSourceQuery(raw),q=named??safeQuery(raw);
   if(!q||named&&known?.has?.(named.toLowerCase())||failed?.untranslated!==true||typeof current!=='function'||typeof originCurrent!=='function')return null;
   const doc=job?.doc,sections=doc?.sections,digest=doc?.fileDigest,size=job?.file?.size;
+  // Office reader sections are native owner groups, not PDF pages. A
+  // named public field may use exact Office source custody without inventing
+  // a page number. Never extend the generic/public-PDF excerpt permission.
+  const sourcePage=section?.p,sectionIndex=sections?.indexOf(section)??-1;
+  const officeNamed=named!==null&&sourcePage===undefined?officeSourceContext(doc):null;
+  const currentOwner=()=>sectionIndex>=0&&sections[sectionIndex]===section&&section.p===sourcePage&&
+    (sourcePage===sectionIndex+1||officeNamed?.current(unit,section)===true)&&section.units.includes(unit);
   const live=()=>{
    try{return current()===true&&job.doc===doc&&doc.sections===sections&&doc.fileDigest===digest&&job.file.size===size&&
     (named!==null&&namedSourceQuery(unit.text)===named||originCurrent()===true&&!!explicitOrdinaryPublicSource(digest,size,sections.length))&&!documentDisallowsEgress(job)&&
-    sections[section.p-1]===section&&section.units.includes(unit)&&unit.text===raw&&unit.orig===raw;
+    currentOwner()&&unit.text===raw&&unit.orig===raw;
    }catch{return false;}
   };
   return live()?claim(q,live,()=>section.units.filter(u=>u!==unit).map(u=>u.text).join(" ")):null;
