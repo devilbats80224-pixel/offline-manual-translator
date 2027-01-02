@@ -1,3 +1,4 @@
+import {holdStaleFallbackOwner,revokeStaleFallbackOwnerDrafts,staleFallbackOwnerDraft} from '../src/current-fallback-owner-draft.mjs';
 import legacyOfficePins from '../src/legacy-office-pins.json' with {type:'json'};
 import legacyXlsCfbPins from '../src/legacy-xls-cfb-pins.json' with {type:'json'};
 import {coreDraftCataloguePlugin} from '../scripts/core-draft-catalog-pack.mjs';
@@ -40,10 +41,10 @@ test('footer source and digest dependencies are in both actual native worker ver
  // catalogue ordering; every independent source dependency must perturb it.
  const start=packager.indexOf("const recipe=createHash('sha256').update(JSON.stringify([");const end=packager.indexOf('const auditedLegacyRecipe=',start);assert.ok(start>=0&&end>start);
  const semanticFiles=await Promise.all([path('src/native-filename-footer.mjs'),path('src/bounded-source-sha.mjs')]),footer=await path('src/native-filename-footer-catalog.json'),layout=await path('src/layout.mjs');
- const inputs={trainedNative:false,trainedPublic:false,approvedNativeGroupExtentSHA:"test-current-source-extent",legacyOfficePins,legacyXlsCfbPins,createHash,readFile:async f=>path(f),lite:false,codec:[],mozilla:false,mozillaPins:null,lock:'lock',ocrAssets:[],nativeSerif:'serif',semanticFiles,canonicalFragmentDecoderSHA:'decoder',portions:[],positiveApprovedIndex:'positive',retiredSemanticFrameCustodySHA:createHash('sha256').update(await path('scripts/retired-semantic-frame-custody.mjs')).update(await path('src/current-qualified-semantic-revision-custody.json')).digest('hex'),publicTechnicalPack:'technical',publicReconstructedBodyPack:'reconstructed',reviewedCompleteNativePack:'complete',contextualBackfillPack:'contextual',nativeFilenameFooterPack:footer,reviewedLegacyProductRolePack:'legacy-product',historicalDraftCatalogueSHA:'historical',exactNaerApproved:'naer',layout,officeStart:layout.indexOf('function zip(buf){'),officePreview:layout.indexOf('  const preview=createOfficeOriginalLayoutPreview('),presentationStart:layout.indexOf('function presentation(buffer)'),presentationPreview:layout.indexOf(' const preview=createOfficeOriginalLayoutPreview('),nativeStart:layout.indexOf('async function pdf(buffer,'),b:layout.indexOf('  async function regionCanvas('),entryStart:layout.indexOf('export async function openLayout(file,progress,'),entryEnd:layout.indexOf('export async function openSopVerifiedRegion(')};
+ const inputs={trainedNative:false,trainedPublic:false,approvedNativeGroupExtentSHA:"test-current-source-extent",legacyOfficePins,legacyXlsCfbPins,createHash,readFile:async f=>path(f),lite:false,codec:[],mozilla:false,mozillaPins:null,lock:'lock',ocrAssets:[],nativeSerif:'serif',semanticFiles,canonicalFragmentDecoderSHA:'decoder',portions:[],positiveApprovedIndex:'positive',retiredSemanticFrameCustodySHA:createHash('sha256').update(await path('scripts/retired-semantic-frame-custody.mjs')).update(await path('src/current-qualified-semantic-revision-custody.json')).digest('hex'),publicTechnicalPack:'technical',publicReconstructedBodyPack:'reconstructed',reviewedCompleteNativePack:'complete',contextualBackfillPack:'contextual',currentContextualSeedSHA:createHash('sha256').update(await path('src/reviewed-public-contextual-seed.json')).digest('hex'),retiredContextualBundleSHA:createHash('sha256').update(await path('src/retired-bundled-contextual-memory-keys.json')).digest('hex'),nativeFilenameFooterPack:footer,reviewedLegacyProductRolePack:'legacy-product',historicalDraftCatalogueSHA:'historical',exactNaerApproved:'naer',layout,officeStart:layout.indexOf('function zip(buf){'),officePreview:layout.indexOf('  const preview=createOfficeOriginalLayoutPreview('),presentationStart:layout.indexOf('function presentation(buffer)'),presentationPreview:layout.indexOf(' const preview=createOfficeOriginalLayoutPreview('),nativeStart:layout.indexOf('async function pdf(buffer,'),b:layout.indexOf('  async function regionCanvas('),entryStart:layout.indexOf('export async function openLayout(file,progress,'),entryEnd:layout.indexOf('export async function openSopVerifiedRegion(')};
  const recipe=changed=>runInNewContext('(async()=>{'+packager.slice(start,end)+'return recipe;})()',{...inputs,...changed});
  const base=await recipe({});assert.notEqual(await recipe({nativeFilenameFooterPack:footer+'\n'}),base);for(const i of [0,1])assert.notEqual(await recipe({semanticFiles:semanticFiles.map((v,j)=>j===i?v+'\n':v)}),base);
- assert.notEqual(await recipe({reviewedLegacyProductRolePack:'changed'}),base);assert.notEqual(await recipe({retiredSemanticFrameCustodySHA:'changed'}),base);
+ assert.notEqual(await recipe({reviewedLegacyProductRolePack:'changed'}),base);assert.notEqual(await recipe({retiredSemanticFrameCustodySHA:'changed'}),base);assert.notEqual(await recipe({currentContextualSeedSHA:'changed'}),base);assert.notEqual(await recipe({retiredContextualBundleSHA:'changed'}),base);
 });
 test('fresh, restore and partial actual app branches preserve original footer without paint/hints and recheck live commit',async()=>{
  const app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8');
@@ -76,19 +77,19 @@ test('actual fresh page commit never yields between footer proof and result publ
  assert.ok(start>=0&&end>start);
  const overrideStart=app.indexOf('function reviewedMemoryOverride(j,u)'),overrideEnd=app.indexOf('function reviewedMemorySource(',overrideStart);assert.ok(overrideStart>0&&overrideEnd>overrideStart);
  const reviewedMemoryOverride=new Function('reviewedMemoryOverridePresent','corrections','memoryScopeFor','scopeFor','fileCorrectionScope',app.slice(overrideStart,overrideEnd)+'return reviewedMemoryOverride;')(reviewedMemoryOverridePresent,[],()=> 'fab:synthetic',()=> 'fab',fileCorrectionScope);
- const run=new Function('state','isOfficeSourceDocument','readOfficeSourceUnit','reviewedMemoryOverride','projectRequiredTerminology','return (async()=>{'+`
-  const {drafts,j,s,signal}=state,lines=[],texts=[],hints=[],unresolved=[];
+ const run=new Function('state','isOfficeSourceDocument','readOfficeSourceUnit','reviewedMemoryOverride','projectRequiredTerminology','holdStaleFallbackOwner','revokeStaleFallbackOwnerDrafts','staleFallbackOwnerDraft','return (async()=>{'+`
+  let {drafts}=state;const {j,s,signal}=state,lines=[],texts=[],hints=[],unresolved=[];
   const associationToken={},associationRows=state.associationRows;
   const evidence={reviewedCompleteAssociations:state.reviewedCompleteAssociations??null},reviewedCompleteAssociationReadings=state.reviewedCompleteAssociationReadings??new WeakMap();
   let keptOriginal=0,review=false,caution=false;
   const syntheticPublic=false,speculative=false,automaticPage=false,focus=true,i=0,fullSopOffline=false;
   const verifiedPublicSource=()=>false,terms=new Map();
   const clearReviewedContextualNative=()=>{},canonicalMiraWipeReading=(source,target)=>target,guardDomainSenseDraft=(source,a)=>a;
-  const proposeNativePaperSafetyLabel=()=>false,exactPrivateSlotsFor=()=>false,recordLearning=()=>{};
-  const observeBodyCommitPhase=(phase,page)=>{if(page!==state.s.p)throw Error('wrong page observation');state.phases.push(phase);};
+  const proposeNativePaperSafetyLabel=()=>false,exactPrivateSlotsFor=()=>false,recordLearning=()=>{},queuePublicMaintenance=(job,section,rows)=>{if(job!==state.j||section!==state.s||rows!==state.drafts)throw Error('wrong public maintenance scope');state.researchQueued=(state.researchQueued||0)+1;};
+  const updateBodyProgress=()=>{};const observeBodyCommitPhase=(phase,page)=>{if(page!==state.s.p)throw Error('wrong page observation');state.phases.push(phase);};
   const $=()=>({checked:false}),setTimeout=f=>{state.yields++;state.live=false;f();};
   `+app.slice(start,end)+'return entry;})()');
- const invoke=state=>run(state,isOfficeSourceDocument,readOfficeSourceUnit,reviewedMemoryOverride,projectRequiredTerminology);
+ const invoke=state=>run(state,isOfficeSourceDocument,readOfficeSourceUnit,reviewedMemoryOverride,projectRequiredTerminology,holdStaleFallbackOwner,revokeStaleFallbackOwnerDrafts,staleFallbackOwnerDraft);
  const setup=(footer,live=true)=>{
   const puts=[],units=Array.from({length:4},(_,i)=>({text:'source'+i,put:value=>puts.push([i,value])}));
   const state={live,yields:0,puts,phases:[],associationRows:[],signal:{aborted:false},s:{p:1,label:'page',units}};

@@ -150,7 +150,7 @@ const semanticFiles=[
 // Approved-domain relations are deliberately split into small source modules.
 // Include every static child in the same semantic identity, not just the
 // dispatcher; a wording correction in a child must invalidate old history.
-// Keep this graph limited to flat, local source modules. An unsupported
+// Keep this graph limited to flat, local static source modules and exact JSON data. An unsupported
 // module import form must fail the build instead of silently reusing old data.
 const domainRecipeSources=new Map();
 // Use the existing app bundler's actual JS parser rather than a textual
@@ -163,13 +163,14 @@ const domainGraph=await build({entryPoints:['approved-domain-relations'],bundle:
   api.onResolve({filter:new RegExp('.*')},args=>{
    if(args.kind==='entry-point'&&args.path==='approved-domain-relations')return {path:args.path,namespace:'sealed-domain'};
    if(args.kind==='dynamic-import')return {errors:[{text:'核准翻譯詞庫不可使用未封存的動態匯入'}]};
-   const child=args.kind==='import-statement'&&args.path.match(/^\.\/([a-z0-9-]+)\.mjs$/u);
-   return child?{path:child[1],namespace:'sealed-domain'}:{errors:[{text:'核准翻譯詞庫匯入格式未封存'}]};
+   const child=args.kind==='import-statement'&&args.path.match(/^\.\/([a-z0-9-]+)\.(mjs|json)$/u);
+   return child?{path:child[1]+(child[2]==='json'?'.json':''),namespace:'sealed-domain'}:{errors:[{text:'核准翻譯詞庫匯入格式未封存'}]};
   });
   api.onLoad({filter:new RegExp('.*'),namespace:'sealed-domain'},async args=>{
-   const body=await readFile('src/'+args.path+'.mjs','utf8');
+   const isJSON=args.path.endsWith('.json');
+   const body=await readFile('src/'+args.path+(isJSON?'':'.mjs'),'utf8');
    domainRecipeSources.set(args.path,body);
-   return {contents:body,loader:'js'};
+   return {contents:body,loader:isJSON?'json':'js'};
   });
  }
 }]});

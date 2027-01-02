@@ -10,6 +10,9 @@ test('actual semantic recipe bundle stays closed while ordinary visual continuat
  const run=new AsyncFunction('build','readFile',source.slice(begin,end)+'return [...domainRecipeSources.keys()].sort();');
  const modules=await run(build,(p,encoding)=>readFile(new URL(p,root),encoding));
  assert.ok(modules.includes('publisher-equipment-ui-relations'));
+ for(const name of ['reviewed-accepted-page-associations.json','positive-approved-semantic-reference-index.json'])assert.ok(modules.includes(name),name+' exact static source bytes');
+ await assert.rejects(run(build,(p,encoding)=>p==='src/approved-domain-relations.mjs'?Promise.resolve("import '../unsafe.json' with {type:'json'};"):readFile(new URL(p,root),encoding)),/匯入格式未封存/u);
+ await assert.rejects(run(build,(p,encoding)=>p==='src/approved-domain-relations.mjs'?Promise.resolve("import('./unsafe.json');"):readFile(new URL(p,root),encoding)),/動態匯入/u);
  assert.ok(!modules.includes('ordinary-reviewed-operational-continuation'));
  const listStart=source.indexOf('const semanticFiles=['),listEnd=source.indexOf('];',listStart);assert.ok(listStart>=0&&listEnd>listStart);
  const semanticFiles=new Function(source.slice(listStart,listEnd+2)+'return semanticFiles;')();
