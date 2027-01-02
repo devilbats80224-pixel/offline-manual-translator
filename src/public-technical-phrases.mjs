@@ -11,12 +11,14 @@ import {readPublicReconstructedPrimaryGroups} from './public-reconstructed-body-
 import {readNativeSeedLegacyOwnerMap} from './native-page-text.mjs';
 import {contextualPageDigest} from './private-contextual-reviewed-batch.mjs';
 import {translationIssues} from './translation-quality.mjs';
+import {exactBrandOrder} from './whole-source-operational-screen.mjs';
 import {printedNumericInvariant} from './printed-literal-policy.mjs';
 import {acceptsApprovedEtchText} from './etch-equipment-terms.mjs';
 import {boundedSourceSHA256} from './bounded-source-sha.mjs';
 import {captureAutomaticSourceGraph,detectAutomaticMemoryScopeForDocument} from './automatic-translation-memory.mjs';
 import {detectDocumentProfile} from './document-profile.mjs';
 import {acceptsApprovedBrandText} from './approved-consumable-brands.mjs';
+import {readAcceptedPageAssociation,readPositiveApprovedSense} from './reviewed-accepted-page-associations.mjs';
 const freeze=x=>{if(x&&typeof x==='object'){for(const v of Object.values(x))freeze(v);Object.freeze(x);}return x;};
 freeze(pack);
 const digest=async x=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(x))),v=>v.toString(16).padStart(2,'0')).join('');
@@ -42,9 +44,9 @@ export function completePublicProcedureCandidate(source,target){
  // remain mandatory and this is not a general semantic approval test.
  if(/\buntil\s+no\b|\buntil\b[^.;]{0,180}\bno longer\b/iu.test(source)&&
     !/直到[^。；]{0,100}(?:不再|不見|不看|看不見|無法|沒有|再也不|再也看不見)/u.test(target))return false;
- if(/\bmay not\b/iu.test(source)&&!/可能[^。；]{0,50}(?:不|無法)/u.test(target))return false;
+ if(/\bmay not\b/iu.test(source)&&!/(?:可能[^。；]{0,50}(?:不|無法)|不一定能|未必能)/u.test(target))return false;
  if(/\bwithout damaging\b/iu.test(source)&&!/不損傷/u.test(target))return false;
- if(/\bonly light pressure\b/iu.test(source)&&!/(?:僅|只)[^。；]{0,30}輕微壓力/u.test(target))return false;
+ if(/\bonly light pressure\b/iu.test(source)&&!/(?:僅|只)(?:[^。；]{0,30}輕微壓力|需輕壓)/u.test(target))return false;
  return printedNumericInvariant(source,target).exact&&!translationIssues(source,target,true).length&&
   acceptsApprovedEtchText(source,target)&&acceptsApprovedBrandText(source,target);
 }
@@ -182,6 +184,20 @@ export async function rebindLegacyPublicTechnicalGroups(groups,doc,section){
   return live(state)&&mapping.current()?out:[];
  }catch{return [];}
 }
+// The older technical phrase catalogue supplies a source group, not an
+// independent competing choice for an already approved exact native origin.
+function publicTechnicalUserOverride(source,terms){
+  const relevant=k=>typeof k!=='string'||!k.trim()||new RegExp('(?<![A-Za-z0-9])'+k.replace(/[.*+?^${}()|[\]\\]/gu,'\\$&')+'(?![A-Za-z0-9])','iu').test(source);
+  return [...(terms?.userKeys??[]),...(terms?.conflicts??[])].some(relevant);
+}
+export function currentPublicTechnicalNativeAuthority(source,{edition,page,sourceSHA,terms=null}={}){
+ try{
+  if(typeof source!=='string'||boundedSourceSHA256(source)!==sourceSHA)return null;
+  if(publicTechnicalUserOverride(source,terms))return null;
+  const a=readAcceptedPageAssociation({edition,page,kind:'body',source}),p=readPositiveApprovedSense(source,{edition,page,kind:'body'});
+  return a&&p?.scope==='exact-source-origin'&&p.targetSHA===a.targetSHA&&a.sourceSHA===sourceSHA&&a.translation===p.translation&&printedNumericInvariant(source,a.translation).exact&&!translationIssues(source,a.translation,true).length&&exactBrandOrder(source,a.translation)?a:null;
+ }catch{return null;}
+}
 const tokens=new WeakMap();
 // No work for unrelated editions/pages. Digest the detached complete native
 // page exactly once, then verify each whole source group before furnishing
@@ -208,8 +224,11 @@ export async function preparePublicTechnicalPhrasePage(doc,section,{overridden=(
    const collected=[];
    for(const r of g.rows){
     const unit=state.snapshot[r.index];
-    if(!unit||!ownerCurrent(section,r,terms)||unit.boxes.some(b=>b.noOverlay)||await digest(unit.text)!==r.sourceSHA||!live(state)||ownerGuard&&!ownerGuard()||await digest(r.target)!==r.targetSHA||!live(state)||ownerGuard&&!ownerGuard()||translationIssues(unit.text,r.target,true).length||!acceptsApprovedEtchText(unit.text,r.target)||!acceptsApprovedBrandText(unit.text,r.target)||g.completeProcedure===true&&!completePublicProcedureCandidate(unit.text,r.target)){collected.length=0;break;}
-    collected.push([state.rows[r.index],Object.freeze({text:r.target,group:g.group,sourceSHA:r.sourceSHA,targetSHA:r.targetSHA,sourceOnly:true,review:true,paintAuthority:false,ownerApproved:false})]);
+    if(!unit||!ownerCurrent(section,r,terms)||unit.boxes.some(b=>b.noOverlay)||await digest(unit.text)!==r.sourceSHA||!live(state)||ownerGuard&&!ownerGuard()||await digest(r.target)!==r.targetSHA||!live(state)||ownerGuard&&!ownerGuard()){collected.length=0;break;}
+    if(publicTechnicalUserOverride(unit.text,terms)){collected.length=0;break;}
+    const approved=currentPublicTechnicalNativeAuthority(unit.text,{edition:state.edition,page:state.p,sourceSHA:r.sourceSHA,terms}),target=approved?.translation??r.target,targetSHA=approved?.targetSHA??r.targetSHA;
+    if(translationIssues(unit.text,target,true).length||!acceptsApprovedEtchText(unit.text,target)||!acceptsApprovedBrandText(unit.text,target)||g.completeProcedure===true&&!completePublicProcedureCandidate(unit.text,target)){collected.length=0;break;}
+    collected.push([state.rows[r.index],Object.freeze({text:target,group:g.group,sourceSHA:r.sourceSHA,targetSHA,sourceOnly:true,review:true,paintAuthority:false,ownerApproved:false,...(approved?{currentNativeApprovedSource:true}:{})})]);
    }
    if(collected.length===g.rows.length&&!members.some(overridden)&&live(state)&&(!ownerGuard||ownerGuard()))for(const [u,r] of collected){readings.set(u,r);groupsByUnit.set(u,members);if(ownerGuard)ownerPins.set(u,ownerGuard);}
   }
@@ -270,6 +289,21 @@ export function bindPublicSplitClipPrimaryReadings(token,{doc,section,byUnit,blo
 }
 export function publicTechnicalPhraseReading(token,unit){
  try{const t=tokens.get(token);if(t?.ownerPins.has(unit)&&!t.ownerPins.get(unit)())return null;return t&&live(t.state)&&t.groupsByUnit.has(unit)&&(!t.primaryUnits.has(unit)||t.primaryCurrent())&&!t.groupsByUnit.get(unit).some(t.overridden)&&(!t.ownerPins.has(unit)||t.ownerPins.get(unit)())&&live(t.state)?t.readings.get(unit)??null:null;}catch{return null;}
+}
+// Current source-bound language selection, not physical placement/save
+// permission. A complete source row reaches exactly the native model action
+// even when its renderer has not yet established independent ownership.
+export async function dispatchCurrentPublicTechnicalNativeAction(token,unit,{terms,context,current,translate}={}){
+ const t=tokens.get(token),reading=publicTechnicalPhraseReading(token,unit);
+ if(!t||reading?.currentNativeApprovedSource!==true||typeof current!=='function'||typeof translate!=='function'||context?.nativeDocumentRef!==t.state.doc||context.nativeSectionRef!==t.state.section||context.nativePageUnits!==t.state.units||context.documentDigest!==t.state.edition||context.sourcePage!==t.state.p)return null;
+ const source=unit.text,ordinal=t.state.rows.indexOf(unit),lines=context.nativePageLines;
+ const live=()=>current()===true&&context.nativeDocumentRef===t.state.doc&&context.nativeSectionRef===t.state.section&&context.nativePageUnits===t.state.units&&context.documentDigest===t.state.edition&&context.sourcePage===t.state.p&&context.nativePageLines===lines&&Array.isArray(lines)&&lines.length===t.state.rows.length&&lines.every((v,i)=>v===t.state.rows[i].text)&&t.state.rows[ordinal]===unit&&t.state.units[ordinal]===unit&&unit.orig===source&&unit.text===source&&publicTechnicalPhraseReading(token,unit)===reading&&!publicTechnicalUserOverride(source,terms);
+ if(!live())return null;
+ const canonical=currentPublicTechnicalNativeAuthority(source,{edition:t.state.edition,page:t.state.p,sourceSHA:reading.sourceSHA,terms});
+ if(!canonical||canonical.targetSHA!==reading.targetSHA)return null;
+ const target=await translate(source,'primary');
+ if(!live()||target!==canonical.translation)throw Error('目前原始句義或用語已變更，請重新翻譯此頁。');
+ return Object.freeze({text:target,current:live,sourceOnly:true,paintAuthority:false,saveAuthority:false,automaticStore:false});
 }
 export function publicTechnicalPhraseForSource(token,source,context={},terms=null){
  try{

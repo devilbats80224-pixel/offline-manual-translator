@@ -102,8 +102,8 @@
       {
         "index": 9,
         "sourceSHA": "4d745a714164f1b46bfa8dccd3c471f32952b3eb781b9fc1d9119f4bf8dd3939",
-        "target": "之後",
-        "targetSHA": "ade39a88c14e55685a77f58f958227ed7d105394722293b106e8324979f5107b"
+        "target": "清潔後",
+        "targetSHA": "3a146d30e34e937e42cd17c908f4cb91a8dffe248f4d7ec061a0f66e46bddbbd"
       }
     ]
   },
@@ -134,8 +134,8 @@
       {
         "index": 16,
         "sourceSHA": "3978dc792cd3a2c8bf1039f79b8e68c58f3aef960e2b35ad6e430a79fe0cfc4d",
-        "target": "圖 9：預先擦拭 VAT 閥內部區域。",
-        "targetSHA": "c4e49ec0273e6137fa91b8427baad2b671a4c4d85cb74466770ab67782bdfea6"
+        "target": "圖 9：預先擦拭 VAT 閥的內部區域。",
+        "targetSHA": "c4ad6f6a778b8b36703c14864ed007b6fc41e6be97568099fded6e6137af838d"
       }
     ]
   },
@@ -382,8 +382,8 @@
       {
         "index": 23,
         "sourceSHA": "0e171d3bcea760d21be68628e21f391c7875f0ffdc8ab01d0e1ebfe43e024f82",
-        "target": "• (1) HT173228D 鑽石研磨頭（Diamond ScrubTIP®）；• (1) HT1732-50 UltraSOLV® 無塵泡棉清潔棉棒（Swabs）",
-        "targetSHA": "ddddb43c4cdffaa2b25c410a555fca73bc5dd7d34aff75cb5848d9b80b4950df"
+        "target": "• (1) HT173228D ScrubTIP® 鑽石研磨頭；• (1) HT1732-50 UltraSOLV® 無塵泡棉清潔棉棒",
+        "targetSHA": "70ae44912b6ebd871eb7cf124d4bb32bb12d83d0ec842c32a80d7c3ec34090c0"
       }
     ]
   },
@@ -430,8 +430,8 @@
       {
         "index": 16,
         "sourceSHA": "db7b53a90420805a94780dbd990d4a3e1ba8a88de64051cbba95db9f0a7a846a",
-        "target": "作業時間 2 hours（小時），使用 280 Grit 鑽石研磨墊（Diamond ScrubPAD）、UltraSOLV® 無塵清潔海綿、MiraSWABS® 超細纖維無塵清潔棉棒與 MiraWIPES® 高纖無塵布。",
-        "targetSHA": "2800890eb4fe52f8783a4c7413be249bbb1aa3109de2af161a7595b082787587"
+        "target": "作業時間 2 小時，使用 280 Grit 鑽石研磨墊（Diamond ScrubPAD）、UltraSOLV® 無塵清潔海綿、MiraSWABS® 超細纖維無塵清潔棉棒與 MiraWIPES® 高纖無塵布。",
+        "targetSHA": "77dcff1ca97c66641197cb13e46a67d73198ba6096971d003202c72d6ace6624"
       }
     ]
   },
@@ -516,8 +516,8 @@
       {
         "index": 6,
         "sourceSHA": "ebd2d0b0a974fc03b7512bc34f1a7c8745fea6b8d05929299610759f0a43a488",
-        "target": "將以 IPA 浸透的 MiraWIPE® 高纖無塵布放在加熱器下方，再將 HT4536DW-1 ScrubBELT® 清潔研磨帶從 FTPEN-1 腔室細部清潔工具（ScrubWRIGHT™ Pen 研磨筆）拆下。使用筆身在 MiraWIPE® 高纖無塵布上方帶動布料，盡可能擦拭除氣加熱器下方（見圖 67、68）。",
-        "targetSHA": "5e1eabc6a418b8d82e9d246fc9d89f72921e9bdd1827411943c64f1bff3b36c7"
+        "target": "將以 異丙醇（IPA） 浸透的 MiraWIPE® 高纖無塵布放在加熱器下方，再將 HT4536DW-1 ScrubBELT® 清潔研磨帶從 FTPEN-1 腔室細部清潔工具（ScrubWRIGHT™ Pen 研磨筆）拆下。使用筆身在 MiraWIPE® 高纖無塵布上方帶動布料，盡可能擦拭除氣加熱器下方（見圖 67、68）。",
+        "targetSHA": "13ddb1184219e2fae7a795933d98261b1131a837cb08cff16b16f5e1c4927d11"
       }
     ]
   },
@@ -532,8 +532,8 @@
       {
         "index": 7,
         "sourceSHA": "a2416d59a6f9bbf136f82b0015705d407f82f56b87c731f53264d6e4c9d4ee88",
-        "target": "Buffer 全部 PM 完成後，在關閉 Buffer 上蓋前，使用 HT5790S MiraWIPES® 高纖無塵布對所有關鍵區域及真空密封表面進行最後一次擦拭。",
-        "targetSHA": "f00e5fcdaa3a557bc949030182b2942a785d8c40be240a56401cf29012f965d4"
+        "target": "緩衝腔全部保養完成後，在關閉緩衝腔上蓋前，使用 HT5790S MiraWIPES® 高纖無塵布對所有關鍵區域及真空密封表面進行最後一次擦拭。",
+        "targetSHA": "a3e7a0f18e770acc6a31c40522e91b9c3fdff37b3d6d74c774e57775ad84f76a"
       }
     ]
   },
@@ -778,8 +778,8 @@
       {
         "index": 10,
         "sourceSHA": "1ec9b8d3cb98a2e10494aeb2f932fc266e6e82bf9d2d6052aaca1bc1c7355399",
-        "target": "完成後，使用 MiraWIPE® 高纖無塵布及 IPA 擦拭石英件，若可以則進行烘烤。",
-        "targetSHA": "ec57576d4c19ead06e034109545ad2125e75ccc179f4be2b637475e36a51f293"
+        "target": "完成後，使用 MiraWIPE® 高纖無塵布及 異丙醇（IPA） 擦拭石英件，若可以則進行烘烤。",
+        "targetSHA": "cf2faee6c83a625a81f306a2e534c479c62866d458d4c76f03e07294ffd0a90f"
       }
     ]
   },
@@ -1390,14 +1390,14 @@
       {
         "index": 6,
         "sourceSHA": "2183e28af47b9d1d4741bee4481bf8caee58f852bc472649401f58d048711dda",
-        "target": "由於 QUANTUM–X™ 製程腔室對微粒非常敏感，務必",
-        "targetSHA": "6087deb56ba33a17dc5ee633844e54ba87469cf2ae48532648d8eb7a2133fc34"
+        "target": "由於 QUANTUM–X™ 製程腔室對微粒非常敏感，務必完整遵循豐美國際的最終擦拭程序，",
+        "targetSHA": "294c3ba46a4cabd8e8bbbd9be7a5cf42f4303339a80683a101a14c268f252191"
       },
       {
         "index": 7,
         "sourceSHA": "2d3717d19385f1f29e7b5ec8bd0cb7b1720de47deb17a55a57e887d2f0dd65df",
-        "target": "完整遵循 Foamtec International 最終擦拭程序，以最大化機台復機效益。",
-        "targetSHA": "30636205e4d45fe42349b2a6f34db4b16ba7ac6b84e1799b4546807c800bed13"
+        "target": "以最大化機台復機效益。",
+        "targetSHA": "e5f518d99c3081245cf95483cc52c8c691c10aa392880d1749fe8f2a67f00fd8"
       }
     ]
   },
@@ -1636,8 +1636,8 @@
       {
         "index": 7,
         "sourceSHA": "eb0df1c5cb9fa418c7d8b0ed93abaf572297bb47e0f1bcdc12d5bc888a826d45",
-        "target": "4.4 氣體分配盒清潔：將 HT4580DC3-1 鑽石研磨盤（Diamond ScrubDISK®）裝到藍色 ErgoSCRUB® 手柄上，並搭配已在使用的同一塊 HT4754 UltraSOLV® 海綿使用。以輕至中等壓力作圓周運動，用 800 Grit 鑽石研磨盤（Diamond ScrubDISK®）刷洗氣體分配盒底面，去除沉積物。",
-        "targetSHA": "be8a37ff66a986efd44acd488231100e3dcdbe3585dfcdc26a4426f06f93b7a4"
+        "target": "4.4 氣體盒清潔：將 HT4580DC3-1 Diamond ScrubDISK® 研磨圓片裝到藍色 ErgoSCRUB® 手柄上，搭配正在使用的 HT4754 UltraSOLV® 海綿。使用 800 Grit Diamond ScrubDISK® 以輕至中度壓力畫圈擦洗氣體盒底面，移除沉積物。",
+        "targetSHA": "378d388286733e7a0c0d54414bc8cbac7cc69a3e20a41ef3bf86fc3f864b2e5e"
       }
     ]
   },
@@ -1670,14 +1670,14 @@
       {
         "index": 4,
         "sourceSHA": "a965709ec13fcc1d8e8ea182757bd03570f1b8db8cd71e98c61f9e92f114861b",
-        "target": "細部清潔：需要進一步清潔的區域，使用以異丙醇（IPA）或去離子水（DI Water）稍微潤濕的 800 Grit 鑽石研磨墊（Diamond ScrubPAD®）（HT4580D-10-1），刷洗靜電吸盤（ESC）邊緣周圍。使用 UltraSOLV® 海綿（HT4754），去除 800 Grit 鑽石研磨墊（Diamond ScrubPAD®）上的沉積物。",
-        "targetSHA": "dbde0d699be53d41b0194af8f78f682543f0c58b844d5cde2c3b18ebeb362d2d"
+        "target": "細部清潔：需要進一步清潔的區域，使用 IPA 或 DI Water（去離子水）稍微潤濕 800 Grit Diamond ScrubPAD®（HT4580D-10-1），刷洗 ESC 周圍邊緣。使用 UltraSOLV® 海綿（HT4754）卸除 800 Grit Diamond ScrubPAD® 上的沉積物。",
+        "targetSHA": "6bbe9e2e732f194ae1d1f4eff5ab5472b935b6f04e143907cd8dbb7fdfe2f358"
       },
       {
         "index": 5,
         "sourceSHA": "2f72d70c8359e9a8d0feb58ed6c34815984a44595859cdfb2afa0a2849fcf76b",
-        "target": "注意：800 Grit 鑽石研磨墊（Diamond ScrubPAD®）（HT4580D-10-1）是適合大面積清潔的工具。800 Grit 鑽石研磨墊（Diamond ScrubPAD®）可能無法去除所有區域 100% 的沉積物。很可能需要使用更細小、更精密的工具，才能完全去除角落及狹窄區域的所有沉積物。",
-        "targetSHA": "35205d34993cfc3ed1749a1e5f195bab11ffb121952c2da9dde9ac3da53af838"
+        "target": "注意：800 Grit Diamond ScrubPAD® 鑽石研磨墊（HT4580D-10-1）適合大面積清潔。800 Grit Diamond ScrubPAD® 鑽石研磨墊不一定能清除所有區域 100% 的沉積物。角落與狹窄區域很可能需要使用更細小、精密的工具，才能徹底清除沉積物。",
+        "targetSHA": "d85c8f4bd5eaa9fc32980d6e4ecf9ac8d1152dea5a6269510091fb0c3712097d"
       }
     ]
   },
@@ -1693,14 +1693,14 @@
       {
         "index": 3,
         "sourceSHA": "3cfcdad8f284c6fd5fd145d0fb75de14234817f8382ba03c817450c14e682e1e",
-        "target": "研磨帶（ScrubBELT®）組裝：找到研磨帶（ScrubBELT®）（HT4580DW-1）內側的紅色識別標記，插入 ScrubWRIGHT™ 細部清潔工具（FTPEN-1）的尖端。拉伸研磨帶（ScrubBELT®），直到它套合於 ScrubWRIGHT™；ScrubWRIGHT™ 採用彈簧加載設計，使其完全貼合。",
-        "targetSHA": "8b249fb2bd80383d05431bc93e598f6cdd21deaa7417bd2c4679c80a2ea99e81"
+        "target": "ScrubBELT® 組裝：找到 ScrubBELT®（HT4580DW-1）內部的紅色標記，插入 ScrubWRIGHT™（FTPEN-1）的尖端。拉伸 ScrubBELT® 直到它套合 ScrubWRIGHT™；ScrubWRIGHT™ 採彈簧加壓設計，可使其貼合。",
+        "targetSHA": "02eaa3185893907703c495e6c63243c2c8a96048352a4c4104fb5d2436b1e433"
       },
       {
         "index": 4,
         "sourceSHA": "eb2916714db67f2fbdbefa4aa3de41862870cd17e6634be02c844d914427dc8c",
-        "target": "靜電吸盤（ESC）邊緣周圍的角落及狹窄區域清潔：使用 ScrubWRIGHT™ 細部清潔工具（FTPEN-1）搭配 800 Grit 鑽石研磨帶（Diamond ScrubBELT®）（HT4580DW-1），清潔角落、狹窄區域及靜電吸盤（ESC）周圍邊緣。使用 ScrubWRIGHT™ 和研磨帶（ScrubBELT®）進行有效清潔時，僅施以輕微壓力。",
-        "targetSHA": "87ec188c4d0ebd1090512f3f9d648cde499b2084eca71e91fd8e627b683c1b7d"
+        "target": "ESC 周邊角落及狹窄區域清潔：使用 ScrubWRIGHT™（FTPEN-1）搭配 800 Grit Diamond ScrubBELT®（HT4580DW-1），清潔角落、狹窄區域及 ESC 周圍邊緣。使用 ScrubWRIGHT™ 與 ScrubBELT® 時僅需輕壓即可有效清潔。",
+        "targetSHA": "57be7546c18e532f6a15fb9f06fa374c5ea0c24351ea83ceca195ec765705d0f"
       }
     ]
   },
@@ -1733,8 +1733,8 @@
       {
         "index": 8,
         "sourceSHA": "c5a68bc5b2ec292abfd29c1f84acb392da63f464f7f38b39b4dd4df4cc0e93db",
-        "target": "4.5 靜電吸盤清潔：將 FTPEN 與 HT4580DW-1 鑽石研磨帶（Diamond ScrubBELT®）組裝後，用於清潔靜電吸盤（ESC）的邊緣。此工具組合可精準控制操作，去除 ESC 周邊的沉積物，而不損傷關鍵表面。",
-        "targetSHA": "7154a25650fffa504965518321c3667c672d77968235f25faf8029166417a64a"
+        "target": "4.5 ESC 清潔：將 FTPEN 與 HT4580DW-1 Diamond ScrubBELT® 組合，用來清潔靜電吸盤（ESC）的邊緣。此工具組合可精確控制，移除 ESC 周邊沉積物而不損傷關鍵表面。",
+        "targetSHA": "28cec4c1df86a5fac58375ffba5f965bd060eed69dea3151bd64c61f8e348cf1"
       }
     ]
   },

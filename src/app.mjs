@@ -125,7 +125,7 @@ import {lateVerifiedTermPlan,retryLateVerifiedTerms} from './late-verified-term-
 import {lateVerifiedKitDraftPlan,kitCatalogueCurrentForHistory} from './late-catalogue-kit-draft.mjs';
 import {revalidateReviewedPdfPage,captureReviewedMemorySource,reviewedMemoryOverridePresent,reviewedMemoryShouldRefresh} from './reviewed-memory-revalidation.mjs';
 import {readPublicReconstructedPrimaryGroups,readReviewedCompleteNativeGroup,readReviewedCompleteNativeSingleton,readReviewedCrossPageCurrent,publicReviewedCrossPageSourcePages,publicReviewedNativeGroupPages,publicReconstructedBodyPages,hasCurrentClosedNativeWholeRecipe} from './public-reconstructed-body-reading.mjs';
-import {preparePublicTechnicalPhrasePage,publicTechnicalPhraseReading,bindPublicSplitClipPrimaryReadings,commitPublicPrimaryBodyReadings,readPublicPrimaryBodyReading} from './public-technical-phrases.mjs';
+import {preparePublicTechnicalPhrasePage,publicTechnicalPhraseReading,dispatchCurrentPublicTechnicalNativeAction,bindPublicSplitClipPrimaryReadings,commitPublicPrimaryBodyReadings,readPublicPrimaryBodyReading} from './public-technical-phrases.mjs';
 import {hasPublicTechnicalImagePage,exactPublicTechnicalImageClaim,recoverPublicTechnicalImageLabel,publicTechnicalImageTarget,revalidatePublicTechnicalImageSection,reconcilePublicTechnicalImageAfterFresh,holdPublicTechnicalImageSection} from './public-technical-image.mjs';
 import {applyReviewedResult,applyPartialReviewedResult,readBundledDraftResult,readEarlyBundledDraft,readInstalledFragmentSourceSection,preloadCanonicalInstalledDraftFrames,retainedInstalledImageReading,retainedInstalledBodySource,readBundledFigureReadingDisposition,readVerifiedInstalledVisualArchive,hasCurrentVerifiedAdjacentArchiveImageReadings,readCurrentSourceDerivedArchiveRestorePage,readCurrentArchiveCoveredReadings,readCurrentSourceDerivedArchiveUnchangedRows,readCurrentSourceDerivedArchiveWorkspace,readCompleteCurrentArchiveWorkspaceEarly,readCurrentPartialSourceDerivedArchiveWorkspace,sameCurrentInstalledArchivePageOrigin} from './reviewed-results-pack.mjs';
 import {reviewedGraphicScope} from './source-graphic-inventory.mjs';
@@ -6792,7 +6792,7 @@ async function translateJobs(selection=jobs,{focusPage=0,bodyFigurePrefetch=null
         // historical alignment, including a one-member recovered group.
         // Do not discard a physically stronger current split/native owner.
         const acceptedBodyReadings=!syntheticPublic&&alternatePageContext?prepareAcceptedNativeBodyPage({doc:coverageDoc,section:s,terms,context:renderContext,
-         current:batchCurrent,blocked:(u,accepted)=>batchOverridden(u)||builtIn.has(u)||reviewedMemory.actions.has(u)||publicTechnicalPhraseReading(publicTechnical,u)||privateRows?.get(u)!=null||
+         current:batchCurrent,blocked:(u,accepted)=>batchOverridden(u)||builtIn.has(u)||reviewedMemory.actions.has(u)||((reading=>reading&&!reading.currentNativeApprovedSource)(publicTechnicalPhraseReading(publicTechnical,u)))||privateRows?.get(u)!=null||
            (!exactCurrentApprovedNativeBodyAuthority(accepted,{edition:coverageDoc.fileDigest,page:s.p,source:u.text})&&(batchReadings.has(u)||publicSeedReadings.has(u)||bundledBackfillReadings.has(u)||(()=>{const canonical=readApprovedDomainRelation(u.text,renderContext.nativePageLines,renderContext);return canonical!==null&&canonical!==accepted?.translation;})()))}):new Map();
         // A reviewed whole correction supersedes stale individual legacy
         // fragments before they reach a provider, without granting fragment
@@ -7144,6 +7144,15 @@ async function translateJobs(selection=jobs,{focusPage=0,bodyFigurePrefetch=null
             return {u,a,remembered:null,builtinText:null,autoHit:null,fallbackCurrent,reviewedConflictAssociation};
           }
           const technical=publicTechnicalPhraseReading(publicTechnical,u);
+          // If the exact current native source has no pre-admitted physical
+          // owner, its verified current source group still authorizes the
+          // same whole native language action. Do not strip the caption or
+          // substitute an older technical phrase. Physical placement remains
+          // independently held until the actual owner can be proved.
+          if(technical?.currentNativeApprovedSource===true&&typeof __TRAINED_MOZILLA_NATIVE__!=='undefined'&&__TRAINED_MOZILLA_NATIVE__&&!batchOverridden(u)){
+            const selected=await dispatchCurrentPublicTechnicalNativeAction(publicTechnical,u,{terms,context:renderContext,current:()=>batchCurrent()&&selectionCurrent()&&!batchOverridden(u),translate:(source,reason)=>translateDraft(source,lane,requestMeta('body',renderContext,u,reason))});
+            if(selected)return {u,a:{text:selected.text,caution:preserveInstruction(u.text),review:false,verifiedProcedure:false,sourceOnlyCandidate:true},remembered:null,builtinText:null,autoHit:null,fallbackCurrent:selected.current};
+          }
           if(technical)return {u,a:{text:technical.text,caution:preserveInstruction(u.text),review:true,verifiedProcedure:false,publicTechnicalToken:publicTechnical,pageBoundRecovery:true,primaryOnly:technical.primaryOnly===true},remembered:null,builtinText:null,autoHit:null};
           const domainReading=readApprovedDomainRelation(u.text,renderContext.nativePageLines,renderContext);
           if(domainReading!==null){
