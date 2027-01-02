@@ -7,10 +7,11 @@ import {readNativeSeedLegacyOwnerMap} from './native-page-text.mjs';
 const own=(o,k)=>{const d=Object.getOwnPropertyDescriptor(o,k);return d&&Object.hasOwn(d,'value')?d.value:undefined;};
 const dense=(a,n)=>Array.isArray(a)&&Object.getPrototypeOf(a)===Array.prototype&&own(a,'length')===n&&Reflect.ownKeys(a).length===n+1&&Array.from({length:n},(_,i)=>own(a,String(i))!==undefined).every(Boolean);
 const finite=v=>typeof v==='number'&&Number.isFinite(v);
-const byPage=new Map();
+const byPage=new Map(),sourceKeysByEdition=new Map();
 for(const record of catalog){
  const key=record.edition+':'+record.page+':'+record.index;
  if(byPage.has(key))throw Error('duplicate native filename footer');
+ const keys=sourceKeysByEdition.get(record.edition)??new Set();keys.add(record.sourceSHA);sourceKeysByEdition.set(record.edition,keys);
  byPage.set(key,Object.freeze({...record,...(record.retainedVariants?{retainedVariants:Object.freeze(record.retainedVariants.map(v=>Object.freeze({...v})))}:{})}));
 }
 // Candidate source identity only, used also by the independent actual QA
@@ -108,6 +109,13 @@ function recurringNativeFooter(source,context){
 }
 export function verifiedPublicFilenameFooterLiteral(source,context={}){
  try{
+  // Neither the direct, recurring nor legacy remap path may establish a
+  // literal outside the immutable reviewed edition+source relation. Do
+  // not reprove the entire native page graph for ordinary prose on every
+  // owner/group-current check. A positive match still needs the identical
+  // live native geometry, occurrence and original owner proofs below.
+  const edition=own(context,'documentDigest'),possible=sourceKeysByEdition.get(edition);
+  if(!possible||typeof source!=='string'||!/^.+\.(?:docx?|pdf|pptx?|xlsx?)(?: [1-9][0-9]*)?$/iu.test(source)||!possible.has(sha(source)))return false;
   if(exactFooterGraph(source,context)||recurringNativeFooter(source,context))return true;
   // An independently recovered native paragraph may have changed the page
   // graph while the original footer owner is byte-for-byte unchanged.

@@ -174,3 +174,22 @@ test('optional recurring document owner must return no match before independent 
  assert.equal(run(source,{...context,nativeDocumentRef:{fileDigest:context.documentDigest}}),false);
  assert.equal(verifiedPublicFilenameFooterLiteral(source,context),false,'unproved synthetic source still cannot admit');
 });
+
+test('ordinary blocked-group footer checks never reprove a full native legacy page unless the exact edition/source has footer authority',async()=>{
+ const {default:manuals}=await import('../src/public-draft-result-pack.json',{with:{type:'json'}});
+ const approved=manuals.find(m=>m.id==='tel-unity-drm'),p=catalog.find(r=>r.document===approved.id&&r.page===4);
+ const possible=approved.body[p.page-1].lines.find(s=>H(s)===p.sourceSHA);assert.ok(possible);
+ const code=(await readFile(new URL('../src/native-filename-footer.mjs',import.meta.url),'utf8')).replace(/^import .*;$/gm,'').replaceAll('export function ','function ');
+ let legacyCalls=0;
+ const verify=new Function('catalog','sha','nativeItemOwnershipForPage','captureNativeItemOwnershipRowForDocument','readNativeSeedLegacyOwnerMap',code+'return verifiedPublicFilenameFooterLiteral;')(catalog,H,()=>null,()=>null,()=>{legacyCalls++;return null;});
+ // Use the current same-edition source plus many genuinely unrelated
+ // body owners. The copied source skeleton is deliberately non-authority.
+ const lines=[...approved.body[p.page-1].lines.filter(s=>s!==possible),possible,'Other unknown manual.pdf'];
+ const units=lines.map(s=>({orig:s,text:s})),view={rotation:0},section={p:4,units,view},doc={fileDigest:p.edition,sections:[null,null,null,section]},ctx={documentDigest:p.edition,sourcePage:4,nativePageLines:lines,nativePageUnits:units,nativePageRotation:0,nativePageView:view,nativeSectionRef:section,nativeDocumentRef:doc};
+ const unknown=lines.flatMap((s,i)=>s!==possible&&!catalog.some(r=>r.edition===p.edition&&r.sourceSHA===H(s))?[i]:[]);
+ assert.ok(unknown.length>0);
+ for(let cycle=0;cycle<4;cycle++)for(const i of unknown)assert.equal(verify(lines[i],{...ctx,sourceOrdinal:i}),false);
+ assert.equal(legacyCalls,0,'irrelevant owners must not trigger repeated full page legacy/source reproof');
+ const i=lines.indexOf(possible);assert.equal(verify(possible,{...ctx,sourceOrdinal:i}),false);assert.equal(legacyCalls,1,'positive source identity still invokes actual legacy proof and cannot approve copied geometry');
+ assert.equal(verify(possible,{...ctx,documentDigest:'f'.repeat(64),sourceOrdinal:i}),false);assert.equal(legacyCalls,1,'foreign edition has no authority or legacy graph work');
+});
