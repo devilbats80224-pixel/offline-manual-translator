@@ -16,7 +16,7 @@ import {preparedNativePreviewPhases,ordinarySourceStage,ordinaryFastHoldStages,i
 import {readFreshReviewedGraphicNotes,readFreshReviewedUISourceCells,hasFreshReviewedUISourcePage,reviewedUISourceDecoderOptions} from './fresh-reviewed-graphic-source.mjs';
 import {geometryFitSizes} from './geometry-fit-sizes.mjs';
 import {prepareClosedWhiteCaption,closedCaptionFragmentParts,ordinaryIndependentStrokeFootprints} from './ordinary-closed-caption.mjs';
-import {preserveUntranslatedSourceTiles,captureCurrentPreservedLiteralPlacement} from './ordinary-source-literal-retention.mjs';
+import {preserveUntranslatedSourceTiles,captureCurrentPreservedLiteralPlacement,reserveCurrentPreservedLiteralPlacements} from './ordinary-source-literal-retention.mjs';
 import {hasReviewedVisiblePhotoCaption,hasReviewedVisibleNativeCaptionGroup,prepareReviewedVisiblePhotoCaption,currentReviewedVisibleCaptionBodyOwner} from './reviewed-visible-photo-caption.mjs';
 import {hasOrdinaryDirectFlatLabels,prepareOrdinaryDirectFlatLabels} from './ordinary-direct-flat-label-visual.mjs';
 import {prepareOrdinaryReviewedUIVisual,currentReviewedUIDisplayOwners,supersededReviewedUISourceFragment,currentReviewedUITinyFragment,reviewedUITinyFragmentInkCollapsed} from './ordinary-reviewed-ui-source-visual.mjs';
@@ -2640,6 +2640,20 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
         // Body-only or competing reviewed target paths may therefore reuse
         // source rasters, but never a generic/Save carrier or old paint.
         const sourcePlaneInputCurrent=()=>!!directOriginalLease&&!!uploadBytes&&uploadedEdition===inventoryEdition&&sections[s.p-1]===s&&originalPage.pageNumber===s.p&&sourceDoc.annotationStorage?.size===0&&readPdfDirectOriginalLease(directOriginalLease,{source:uploadBytes,edition:uploadedEdition})===sourceDoc;
+        // Current unchanged native printed identifiers already have their
+        // actual source ink. Protect them before any independent target owner
+        // measures vacancy; a late tile copy cannot undo a competing target.
+        const retainedLiteralSourceScopes=[];
+        if(direct&&!explicitSave&&!basePreviewOnly&&artworkControl.nativeOrdinaryVisualDraftOverlay===true&&nativeRegion&&canvasViewport?.rotation===0&&target?.canvas===directCanvases[1]&&!genericPageToken&&!scoped.length&&!displayRows.length&&sourcePlaneInputCurrent()){
+          const body=artworkControl.nativeRetainedOrdinaryBody?.[s.p-1],owners=nativeItemOwnershipForPage(s);
+          const current=()=>pendingCurrent()&&!artwork.stopped()&&target?.canvas===directCanvases[1]&&nativeRegion.page===s.p&&sections[s.p-1]===s&&originalPage.pageNumber===s.p&&sourcePlaneInputCurrent();
+          const ownerCurrent=(i,unit,prior)=>{const now=nativeItemOwnershipForPage(s)?.rows[i];return current()&&s.units[i]===unit&&!!now&&!!prior&&now.sourceSHA===prior.sourceSHA&&now.geometrySHA===prior.geometrySHA&&now.role===prior.role&&JSON.stringify(now.indices)===JSON.stringify(prior.indices);};
+          const retainedReadingCurrent=(i,unit,prior)=>ownerCurrent(i,unit,prior)&&artworkControl.nativeRetainedOrdinaryBody?.[s.p-1]===body&&artworkControl.nativeRetainedOrdinaryBlocked?.(s.p,i)===false;
+          for(const proof of reserveCurrentPreservedLiteralPlacements({units:s.units,rows:nativeRegion.rows,owners,body,before:directCanvases[0],target,current,ownerCurrent,retainedReadingCurrent})){
+            adaptiveNote('ordinary-literal-owner-'+proof.rowId+'-reserved-current');procedureGuards.push(()=>{const ok=proof.current();if(!ok)adaptiveNote('ordinary-literal-owner-'+proof.rowId+'-reserved-host-held');return ok;});nativeRegion.placements.push({rowId:proof.rowId,source:proof.source,translation:proof.translation,boxes:proof.boxes.map(q=>q.slice()),previewOnly:true,saveVerified:false});
+            for(const q of proof.boxes){nativeRegion.protectedPaint.push(q.slice());const [x,y]=canvasViewport.convertToPdfPoint(q[0],q[3]),[r,t]=canvasViewport.convertToPdfPoint(q[2],q[1]);retainedLiteralSourceScopes.push([x,y,r,t]);}
+          }
+        }
         const sourcePlaneRoute=previewSourcePlaneRoute({direct,selected:previewPage===s.p,save:explicitSave,generic:!!genericPageToken,sourceLease:!!directOriginalLease&&!!uploadBytes,viewport:canvasViewport,sourceCurrent:sourcePlaneInputCurrent});
         if(direct&&previewPage===s.p)uiLayoutPhase('ui-layout-source-plane-'+sourcePlaneRoute);
         const sourcePlaneContext=sourcePlaneRoute==='route-current'?{
@@ -4345,7 +4359,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
           if(!plan)return false;
           const parts=plan.cap?[plan.body,plan.cap]:[plan.body];
           annotationBoxes??=(await readOriginalDisplayAnnotations()).map(a=>a.rect).filter(a=>Array.isArray(a)&&a.length===4);
-          const blocked=[...photoRegions,...annotationBoxes,...vectorMarks.map(m=>m.box),...stampedRegions];
+          const blocked=[...photoRegions,...annotationBoxes,...vectorMarks.map(m=>m.box),...stampedRegions,...retainedLiteralSourceScopes];
           if(parts.some(a=>blocked.some(b=>Math.min(a[2]+.4,b[2])>Math.max(a[0]-.4,b[0])&&Math.min(a[3]+.4,b[3])>Math.max(a[1]-.4,b[1]))))return false;
           const p=await getTextFreeProof();if(!p)return false;
           const pix=parts.map(([l,b,r,t])=>{
@@ -4401,7 +4415,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
           if(!plan)return false;
           const parts=plan.tiles??[plan],{baseline,code}=plan;
           annotationBoxes??=(await readOriginalDisplayAnnotations()).map(a=>a.rect).filter(a=>a?.length===4);
-          const blocked=[...photoRegions,...annotationBoxes,...vectorMarks.map(x=>x.box),...stampedRegions];
+          const blocked=[...photoRegions,...annotationBoxes,...vectorMarks.map(x=>x.box),...stampedRegions,...retainedLiteralSourceScopes];
           if(parts.some(({rect})=>blocked.some(b=>
              Math.min(rect[2]+.2,b[2])>Math.max(rect[0]-.2,b[0])&&Math.min(rect[3]+.2,b[3])>Math.max(rect[1]-.2,b[1]))))return false;
           const proof=await getTextFreeProof();if(!proof)return false;
@@ -4487,7 +4501,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
           const proof=await getTextFreeProof();if(!proof)return false;
           annotationBoxes??=(await readOriginalDisplayAnnotations()).map(a=>a.rect).filter(a=>a?.length===4);
           const nearby=s.units.filter(u=>u!==t).flatMap(u=>u.boxes.map(b=>[b.x-.2,b.y-b.h*.22,b.x+b.w+.2,b.y+b.h*.86]));
-          const blocked=[...annotationBoxes,...nearby,...vectorMarks.filter(m=>m.ink!=='#ffffff').map(m=>m.box),...stampedRegions];
+          const blocked=[...annotationBoxes,...nearby,...vectorMarks.filter(m=>m.ink!=='#ffffff').map(m=>m.box),...stampedRegions,...retainedLiteralSourceScopes];
           const overlap=(a,b)=>Math.min(a[2],b[2])>Math.max(a[0],b[0])&&Math.min(a[3],b[3])>Math.max(a[1],b[1]);
           // A raster placement may surround the caption. Keep the entire
           // artwork during a second render which omits only these rebound
@@ -4823,7 +4837,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
             const proof=await getTextFreeProof();if(!proof)return groupHeld('source');await loadRenderedFontNames();
             const {pv,context,clean}=proof,px=pv.scale,selected=new Set(group.map(r=>r.unit)),independent=backgroundOrdinaryVisual||artworkControl.nativeOrdinaryVisualDraftOverlay===true;
             const annotations=(await readOriginalDisplayAnnotations()).map(a=>a.rect).filter(a=>Array.isArray(a)&&a.length===4);
-            const hard=[...photoRegions,...committedCaptions,...stampedRegions,...annotations,...vectorMarks.map(m=>m.box).filter(b=>Array.isArray(b)&&b.length===4)];
+            const hard=[...photoRegions,...committedCaptions,...stampedRegions,...retainedLiteralSourceScopes,...annotations,...vectorMarks.map(m=>m.box).filter(b=>Array.isArray(b)&&b.length===4)];
             const outside=s.units.filter(u=>!selected.has(u)).flatMap(u=>u.boxes.map(b=>[b.x,b.y-b.h*.22,b.x+b.w,b.y+b.h]));
             const m=document.createElement('canvas').getContext('2d');
             const opaqueWhite=d=>{for(let k=0;k<d.length;k+=4)if(d[k]!==255||d[k+1]!==255||d[k+2]!==255||d[k+3]!==255)return false;return true;};

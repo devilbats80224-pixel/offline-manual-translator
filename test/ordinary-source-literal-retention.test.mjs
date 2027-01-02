@@ -83,3 +83,17 @@ test('current retained printed identifier no-op is restored only from its exact 
  assert.equal(preserveUntranslatedSourceTiles({...args,body:{...body,unresolved:[true]}}).restored,0);
  assert.equal(preserveUntranslatedSourceTiles({...args,owners:{rows:[{...owner,sourceSHA:sha('other')}]}}).restored,0);assert.equal(draw,1);
 });
+
+test('a retained exact no-op literal is reserved before a translated sibling can consume its native vacancy',async()=>{
+ const {boundedSourceSHA256:sha}=await import('../src/bounded-source-sha.mjs'),retention=await import('../src/ordinary-source-literal-retention.mjs');
+ const code='HT4500-HARP1',unit={orig:code,text:code,tr:null},row={rowId:0,source:code,boxes:[[3,3,14,6]]},owner={role:'native-extraction-source-items-only',sourceSHA:sha(code),indices:[26]},body={lines:[code],result:[code],unresolved:[false]};
+ const original=new Uint8ClampedArray(132).fill(255);original.set([0,0,0,255],4);let host=original.slice(),active=true,painted=0;
+ const before={width:20,height:10,getContext:()=>({getImageData:()=>({data:original.slice()})})},target={canvas:{width:20,height:10},getImageData:()=>({data:host.slice()})};
+ const args={units:[unit],rows:[row],owners:{rows:[owner]},before,target,body,current:()=>active,ownerCurrent:()=>active,retainedReadingCurrent:()=>active};
+ const reservations=retention.reserveCurrentPreservedLiteralPlacements?.(args)??[];assert.equal(reservations.length,1);
+ const proof=reservations[0],foreign=[4,3,5,6],block=proof.boxes.some(q=>q[0]<foreign[2]&&q[2]>foreign[0]&&q[1]<foreign[3]&&q[3]>foreign[1]);
+ if(!block){host.fill(255);painted++;}
+ assert.equal(painted,0);assert.ok(proof.current());assert.equal(proof.paintAuthority,false);assert.equal(proof.saveAuthority,false);
+ assert.deepEqual(retention.reserveCurrentPreservedLiteralPlacements({...args,retainedReadingCurrent:()=>false}),[]);
+ host.fill(255);assert.equal(proof.current(),false);assert.deepEqual(retention.reserveCurrentPreservedLiteralPlacements(args),[]);
+});

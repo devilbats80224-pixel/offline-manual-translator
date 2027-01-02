@@ -84,3 +84,18 @@ export function captureCurrentPreservedLiteralPlacement({unit,row,sourceOwner,be
   return live()?Object.freeze({rowId:ordinal,source,translation:source,boxes:Object.freeze(rects),sourceOnly:true,paintAuthority:false,saveAuthority:false,current:live}):hold('host-current');
  }catch{return hold('exception');}
 }
+
+
+// An unchanged, explicitly resolved original identifier is already visible
+// in the current source plane. Reserve its real source geometry before
+// target paint, not a late competing copy over translated neighboring ink.
+export function reserveCurrentPreservedLiteralPlacements({units,rows,owners,body,before,target,current,ownerCurrent,retainedReadingCurrent}={}){
+ try{
+  if(!Array.isArray(units)||!Array.isArray(rows)||!Array.isArray(owners?.rows)||typeof ownerCurrent!=='function'||!current?.())return [];
+  return rows.flatMap(row=>{
+   const i=row.rowId,unit=units[i],sourceOwner=owners.rows[i];
+   const proof=captureCurrentPreservedLiteralPlacement({unit,row,sourceOwner,body,before,target,current:()=>current()&&ownerCurrent(i,unit,sourceOwner)===true,retainedReadingCurrent:()=>retainedReadingCurrent?.(i,unit,sourceOwner)===true});
+   return proof?.current()?[proof]:[];
+  });
+ }catch{return [];}
+}
