@@ -12,7 +12,7 @@ test('exact native archived Fig6 continuation and distinct Fig4 labels, old fals
  for(const x of r.slice(0,2)){assert.equal(readAcceptedPageAssociation({...scope,source:x.source}),null);assert.notEqual(readPositiveApprovedSense(x.source,scope)?.status,'approved-sense');}
  const whole=r.slice(0,2).map(x=>x.source).join(' ');assert.equal(currentFo13FigureWholeSource(whole,fo13FigureEdition,3),r[0].translation);assert.equal(currentFo13FigureWholeSource(whole,fo13FigureEdition,4),null);assert.equal(currentFo13FigureWholeSource(r[0].source,fo13FigureEdition,3),null);
  const section={p:3,units:r.slice(0,2).map(x=>({orig:x.source,text:x.source}))};assert.ok(hasCurrentClosedNativeWholeRecipe(section,fo13FigureEdition));assert.equal(hasCurrentClosedNativeWholeRecipe(section,'a'.repeat(64)),false);
- const label=readAcceptedPageAssociation({...scope,source:r[2].source});assert.equal(label,null,'this historical source-only label is not an eligible native model candidate');const repairs=currentFo13FigureBodyRepairs({edition:scope.edition,page:scope.page,lines:[r[2].source],targets:[r[2].translation]});assert.deepEqual(repairs,[{ordinals:[0],targets:['電源線\n訊號線\n歧管']}]);assert.deepEqual(currentFo13FigureBodyRepairs({edition:scope.edition,page:4,lines:[r[2].source],targets:[r[2].translation]}),[]);assert.equal(readPositiveApprovedSense(r[2].source,scope)?.status,'approved-scope-required','corrected source-only label remains held from native option until physical qualification');assert.equal(readAcceptedPageAssociation({...scope,page:4,source:r[2].source}),null);
+ const label=readAcceptedPageAssociation({...scope,source:r[2].source});assert.equal(label?.targetSHA,'10b8ee495be80f16460a3207640a45ab0ba37fcdbb1406f07a9ad00a60e9cf11');assert.equal(label?.translation,'電源線\n訊號線\n歧管');assert.equal(label?.paintAuthority,false);const repairs=currentFo13FigureBodyRepairs({edition:scope.edition,page:scope.page,lines:[r[2].source],targets:[r[2].translation]});assert.deepEqual(repairs,[{ordinals:[0],targets:['電源線\n訊號線\n歧管']}]);assert.deepEqual(currentFo13FigureBodyRepairs({edition:scope.edition,page:4,lines:[r[2].source],targets:[r[2].translation]}),[]);assert.equal(readPositiveApprovedSense(r[2].source,scope)?.status,'approved-sense');assert.equal(readPositiveApprovedSense(r[2].source,scope)?.targetSHA,label.targetSHA,'current source-only approval is available, retired incomplete figure frame is not');assert.equal(readAcceptedPageAssociation({...scope,page:4,source:r[2].source}),null);
 });
 test('restored historical body repairs the exact original adjacent caption and three labels before ordinary paint', async()=>{
  const {ordinaryRequiredBodyRepairPlan}=await import('../src/ordinary-visual-completion.mjs'),d=new URL('../src/',import.meta.url),name=readdirSync(d).find(n=>n.startsWith('public-draft-first-preview-plbdpk'));
@@ -70,4 +70,16 @@ test('actual Fo13 closed Fig6 owner keeps proven authored bold run-in prefix ins
  assert.ok(plan);assert.equal(target.slice(plan.styles[0].start,plan.styles[0].end),'圖 6');
  assert.equal(read({...args,page:4}),null);assert.equal(read({...args,target:target.replace('圖 6','圖 7')}),null);
  const changed=structuredClone(roles);changed[2].bold=true;assert.equal(read({...args,roles:changed}),null);
+});
+
+test('Fo13 Fig4 exact original three separate physical source labels cannot flatten, change owner or inherit old missing manifold',async()=>{
+ const {default:pack}=await import('../src/public-draft-result-pack.json',{with:{type:'json'}}),{prepareCurrentFo13SeparateFigureLabels}=await import('../src/current-fo13-figure-source.mjs'),d=pack.find(q=>q.rawSHA===fo13FigureEdition),doc={fileDigest:d.rawSHA,sections:structuredClone(d.nativeSkeleton)},section=doc.sections[2],ordinal=14,unit=section.units[ordinal],source=unit.orig,approved=readAcceptedPageAssociation({edition:d.rawSHA,page:3,kind:'body',source});
+ const membership={lines:[[46],[48],[50]],current:()=>true},args={doc,section,ordinal,unit,source,target:approved.translation,approved,membership},proof=prepareCurrentFo13SeparateFigureLabels(args);
+ assert.ok(proof?.current());assert.deepEqual(proof.targets,['電源線','訊號線','歧管']);assert.equal(proof.paintAuthority,false);
+ assert.equal(prepareCurrentFo13SeparateFigureLabels({...args,target:'電源線信號電纜'}),null);
+ assert.equal(prepareCurrentFo13SeparateFigureLabels({...args,ordinal:13}),null);
+ assert.equal(prepareCurrentFo13SeparateFigureLabels({...args,membership:{lines:[[46],[50],[48]],current:()=>true}}),null);
+ const prior=unit.boxes[1].y;unit.boxes[1].y+=1;assert.equal(proof.current(),false);unit.boxes[1].y=prior;assert.equal(proof.current(),false);
+ const code=readFileSync(new URL('../src/pdf-local-multiline-preview.mjs',import.meta.url),'utf8');assert.match(code,/separate\?reflowOrdinaryDistinctSourceRows/u);assert.match(code,/natural.lines.length!==separate.targets.length/u);
+ const layout=readFileSync(new URL('../src/layout.mjs',import.meta.url),'utf8');assert.match(layout,/ordinaryLocalVisual&&!separateFigureLabelOwner&&!lateLocalLedger/u);assert.match(layout,/separateLabelTargets:prepared.separateLabelTargets/u);
 });

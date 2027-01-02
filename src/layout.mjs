@@ -1,3 +1,4 @@
+import {isCurrentFo13SeparateFigureLabelOwner} from './current-fo13-figure-source.mjs';
 import {prepareOrdinarySelectedCleanCrop} from './ordinary-selected-clean-crop.mjs';
 import {currentFo13RightDiagramLabel,currentFo13RightDiagramOrdinals,currentFo13DetachedNativeLabelAdmitted,captureFo13RightDiagramSourceBand,fo13DiagramLabelEdition,withdrawFo13LabelPlacementRecords} from './current-fo13-diagram-label-integrity.mjs';
 import {printedLiteralPolicy} from './printed-literal-policy.mjs';
@@ -6060,7 +6061,10 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
             // raster lane rejects its neighboring artwork. Use the actual
             // source-owned white caption interior once, without replaying
             // the page or matching English line widths.
-            if(ordinaryLocalVisual&&!lateLocalLedger&&!exactOwnerLedger&&independentWhiteForeign&&!countedNaturalPending.has(unit)&&!ordinaryAuthoredUnderlineCandidate({edition:exactEdition,page:s.p,source,target:translation,boxes:unit.boxes,marks:vectorMarks})){
+            const separateFigureLabelOwner=isCurrentFo13SeparateFigureLabelOwner({edition:exactEdition,page:s.p,ordinal:rowId,source});
+            // A set of separately authored arrow labels cannot be treated
+            // as one prose paragraph in the generic white caption shortcut.
+            if(ordinaryLocalVisual&&!separateFigureLabelOwner&&!lateLocalLedger&&!exactOwnerLedger&&independentWhiteForeign&&!countedNaturalPending.has(unit)&&!ordinaryAuthoredUnderlineCandidate({edition:exactEdition,page:s.p,source,target:translation,boxes:unit.boxes,marks:vectorMarks})){
               const owner=nativeRegion.rows[rowId],unboxed=!/^Fig(?:ure)?\.?\s*\d/iu.test(source);
               const following=(localCover.localMultilineRows??[]).find(r=>r.ordinal===rowId+1&&r.current()&&s.units[r.ordinal]===r.unit&&r.unit.tr===r.target&&!nativeRegion.placements.some(p=>p.rowId===r.ordinal));
               const parts=following&&!ordinaryAuthoredUnderlineCandidate({edition:exactEdition,page:s.p,source:following.source,target:following.target,boxes:following.unit.boxes,marks:vectorMarks})&&closedCaptionFragmentParts({source,target:translation},following);
@@ -6118,7 +6122,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
               if(!live()||!retainedPreviewProtectedCurrent()||(priorPending&&!adaptivePreviewGuards.every(check=>check()))){host.putImageData(backup,prepared.x,prepared.y);adaptiveNote('local-multiline-host-protection-held');return false;}
             }
             for(let i=0;i<prepared.bounds.length;i++){const bounds=prepared.bounds[i];stampedRegions.push(bounds);directStampReceipts.set(bounds,{painted:tiles,box:tiles[i]});}
-            nativeRegion.placements.push({rowId,source,translation,boxes:prepared.retainedLiteralSearchBox?[...tiles,prepared.retainedLiteralSearchBox]:tiles,previewOnly:true,saveVerified:false});
+            nativeRegion.placements.push({rowId,source,translation,boxes:prepared.retainedLiteralSearchBox?[...tiles,prepared.retainedLiteralSearchBox]:tiles,...(prepared.separateLabelTargets?{separateLabelTargets:prepared.separateLabelTargets}:{}),previewOnly:true,saveVerified:false});
             for(let i=overflow.length-1;i>=0;i--)if(overflow[i]===priorPending||overflow[i].page===s.p&&overflow[i].source===source&&(!overflow[i].translation||overflow[i].translation===translation)&&!overflow[i].previewOnly)overflow.splice(i,1);
             if(priorPending){const i=layout.indexOf(priorPending);if(i>=0)layout.splice(i,1);}
             const record={page:s.p,kind:'native-local-multiline-preview',state:'preview-only',source,translation,previewOnly:true,saveVerified:false,reason:'完整譯文已在原位顯示；PDF 原位匯出尚未驗證。'};

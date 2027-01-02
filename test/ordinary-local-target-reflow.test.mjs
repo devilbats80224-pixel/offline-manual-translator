@@ -276,3 +276,15 @@ test('measured reverse vacancy is a legal alternative near a source anchored at 
  const got=ordinaryLocalVacantArea({area,sourceScopes,viewport,before,host,foreign,nominalSize:15,allowAdjacentVacancy:true});
  assert.ok(got[0]<area[0]&&got[0]>=28);assert.ok(got[3]>area[3]&&got[3]<=87);assert.ok(got[2]<=125);assert.ok(got[1]>=20);
 });
+
+test('actual Fo13 three arrow label supports keep each exact approved reading in its original distinct field',async()=>{
+ const {reflowOrdinaryDistinctSourceRows,separateNativeSourceWritingBands}=await import('../src/ordinary-local-target-reflow.mjs');
+ const targets=['電源線','訊號線','歧管'],target=targets.join(''),w=120,h=66,originalSupports=[[10,7,28,23],[10,25,92,41],[10,43,68,59]],supports=separateNativeSourceWritingBands(originalSupports,w,h),original=blank(w,h),clean=blank(w,h),host=blank(w,h),red=(x,y)=>x>=2&&x<9&&[14,32,50].includes(y);
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++)if(red(x,y))for(const a of [original,clean,host])a.set([255,0,0,255],(y*w+x)*4);
+ const args={segments:targets.map((target,i)=>({target,rows:[i],nominalSize:15})),target,supports,width:w,height:h,sourceOriginal:original,clean,clearedHost:host,baseStyle:style,nominalSize:15,blocked:red,current:()=>true,createCanvas,fontFamily:'"Noto Sans CJK TC",sans-serif',selectedAuthoredBacking:true,allowAuthoredColorVacancy:true};
+ const r=reflowOrdinaryDistinctSourceRows(args);assert.ok(r);assert.deepEqual(r.lines,targets);assert.equal(r.segmentBoxes.length,3);assert.ok(r.segmentBoxes[0][2]>originalSupports[0][2],'actual nearby whitespace is available rather than fixed original text width');
+ for(const [i,box] of r.segmentBoxes.entries()){let q=supports[i];assert.ok(box[0]>=q[0]&&box[1]>=q[1]&&box[2]<=q[2]&&box[3]<=q[3]);}
+ for(let i=0;i<r.targetProof.ink.length;i++)if(r.targetProof.ink[i]){const x=i%w,y=Math.floor(i/w);assert.equal(red(x,y),false);assert.equal(supports.filter(q=>x>=q[0]&&x<q[2]&&y>=q[1]&&y<q[3]).length,1);}
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++)if(red(x,y))assert.deepEqual(r.pixels.subarray((y*w+x)*4,(y*w+x)*4+4),host.subarray((y*w+x)*4,(y*w+x)*4+4));
+ assert.equal(reflowOrdinaryDistinctSourceRows({...args,blocked:(x,y)=>red(x,y)||y>=25&&y<41}),null);
+});

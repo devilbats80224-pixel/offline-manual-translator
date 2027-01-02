@@ -35,3 +35,25 @@ export function currentFo13FigureBodyRepairs({edition,page,lines,targets}={}){
  if(d.length===1&&targets[d[0]]==='電源線信號電纜')out.push({ordinals:d,targets:['電源線\n訊號線\n歧管']});
  return out;
 }
+
+// The actual original Fig4 has three independent arrow labels, although the
+// native text extraction groups their three physical rows into owner14.
+// The canonical reading's line breaks are meaningful here, not a generic
+// source/target paragraph line-count requirement.
+const fo13FigureLabelRows=Object.freeze([
+ Object.freeze({source:'Power cable',target:'電源線',raw:46,box:[386.4,570.47628,54.96923999999996,9.96]}),
+ Object.freeze({source:'Signal cable',target:'訊號線',raw:48,box:[386.4,558.95256,54.37960800000002,9.96]}),
+ Object.freeze({source:'Manifold',target:'歧管',raw:50,box:[386.3999999999999,547.4288399999999,37.700592000000086,9.96]})
+]);
+export function isCurrentFo13SeparateFigureLabelOwner({edition,page,ordinal,source}={}){
+ return edition===fo13FigureEdition&&page===3&&ordinal===14&&sha(source)===labelsSHA;
+}
+export function prepareCurrentFo13SeparateFigureLabels({doc,section,ordinal,source,target,unit,membership,approved}={}){
+ try{
+  const edition=doc?.fileDigest,page=section?.p,rows=fo13FigureLabelRows,boxes=unit?.boxes;
+  if(!isCurrentFo13SeparateFigureLabelOwner({edition,page,ordinal,source})||doc.sections?.[page-1]!==section||section.units?.[ordinal]!==unit||unit.orig!==source||unit.text!==source||typeof target!=='string'||target.replace(/\s+/gu,' ').trim()!==rows.map(r=>r.target).join(' ')||approved?.targetSHA!=='10b8ee495be80f16460a3207640a45ab0ba37fcdbb1406f07a9ad00a60e9cf11'||approved.sourceSHA!==labelsSHA||approved.translation!==rows.map(r=>r.target).join('\n')||!membership?.current())return null;
+  const refs=boxes.slice(),units=section.units,check=()=>doc.sections[page-1]===section&&section.units===units&&units[ordinal]===unit&&unit.boxes===boxes&&sha(JSON.stringify(units.map(u=>u.orig)))==='118c36bbcfd8337e92b4d29c19a88df48361270b6e12da5d1ba42d5a94558b41'&&units.every(u=>u.orig===u.text)&&boxes.length===rows.length&&rows.every((r,i)=>boxes[i]===refs[i]&&boxes[i].text===r.source&&boxes[i].noOverlay!==true&&JSON.stringify([boxes[i].x,boxes[i].y,boxes[i].w,boxes[i].h])===JSON.stringify(r.box)&&JSON.stringify(membership.lines[i])===JSON.stringify([r.raw]))&&membership.current();
+  let valid=true;const current=()=>{try{return valid=valid&&check();}catch{return valid=false;}};
+  return current()?Object.freeze({targets:Object.freeze(rows.map(r=>r.target)),current,sourceOnly:true,paintAuthority:false,saveAuthority:false}):null;
+ }catch{return null;}
+}

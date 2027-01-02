@@ -326,6 +326,20 @@ export function reflowOrdinaryLocalTarget({target,supports,width:w,height:h,sour
 // Preserve independently reviewed emphasis spans within one semantic whole.
 // Each span is fitted on its own actual backdrop; the first span's ink
 // becomes protected for subsequent spans. No original row-count obligation.
+// Separate original callout rows retain their reading-to-arrow relation
+// using measured row order, not fixed text boxes. Each row can use nearby
+// verified whitespace across the available crop. Actual source masks and
+// caller-protected art still decide which pixels are writable.
+export function separateNativeSourceWritingBands(supports,w,h){
+ try{
+  if(!Array.isArray(supports)||supports.length<2||!Number.isSafeInteger(w)||!Number.isSafeInteger(h)||w<3||h<3||supports.some(q=>!rect(q)||q[0]<0||q[1]<0||q[2]>w||q[3]>h))return null;
+  const centers=supports.map(q=>(q[1]+q[3])/2);
+  if(centers.some((v,i)=>i&&v<=centers[i-1]))return null;
+  const boundaries=[1,...centers.slice(1).map((v,i)=>Math.round((centers[i]+v)/2)),h-1];
+  const bands=centers.map((c,i)=>[1,boundaries[i],w-1,boundaries[i+1]]);
+  return bands.every((q,i)=>rect(q)&&q[1]<=centers[i]&&centers[i]<q[3])?bands:null;
+ }catch{return null;}
+}
 export function reflowOrdinaryMixedBackdropTarget(args={}){return reflowOrdinarySourceSegments(args,false);}
 export function reflowOrdinaryDistinctSourceRows(args={}){return reflowOrdinarySourceSegments(args,true);}
 function reflowOrdinarySourceSegments(args,distinct){
