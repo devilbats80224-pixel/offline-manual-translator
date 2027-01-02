@@ -6,6 +6,7 @@ import{PDFDocument,PDFName,PDFDict,PDFArray,PDFRef,PDFStream,PDFPageLeaf,degrees
 import {isCapturedVisualDraftFrame} from './pdf-preview-scope.mjs';
 import {copyVisualDraftSourceLinks,planVisualDraftSourceLinks} from './visual-draft-source-links.mjs';
 import {readReviewedArchiveSourceLiterals} from './visual-draft-source-literals.mjs';
+import {selectCurrentCaptionSearchRows} from './current-caption-search-carrier.mjs';
 const N=PDFName.of;
 const H=async x=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',x)),v=>v.toString(16).padStart(2,'0')).join('');
 const hex=(x,n)=>x.toString(16).toUpperCase().padStart(n,'0');
@@ -104,7 +105,8 @@ export async function composeCurrentVisualDraftPdf({frames,sourceSHA,current,nat
    const imageBytes=png.slice();if(await H(imageBytes)!==pngSHA||!live(f))return null;
    const retainedSourceLiterals=originalDoc?readReviewedArchiveSourceLiterals({frame:f,sourcePage:originalDoc.getPage(ordinalIndex-1),sourceSHA,current:()=>live(f)}):[];
    retainedSourceLiteralCount+=retainedSourceLiterals.length;
-   const rows=[...f.rows,...retainedSourceLiterals].map(row=>sourceRow(row,pw,ph));if(rows.some(x=>!x)||new Set(rows.map(x=>x.rowId)).size!==rows.length)return null;
+   const captionSearchRows=originalDoc?selectCurrentCaptionSearchRows({frame:f,sourcePage:originalDoc.getPage(ordinalIndex-1),sourceSHA,current:()=>live(f),captured:isCapturedVisualDraftFrame(f),retainedSourceLiterals}):[];
+   const rows=[...f.rows,...retainedSourceLiterals,...captionSearchRows].map(row=>sourceRow(row,pw,ph));if(rows.some(x=>!x)||new Set(rows.map(x=>x.rowId)).size!==rows.length)return null;
    const vw=r%180?h:w,vh=r%180?w:h,page=doc.addPage([w,h]);page.setRotation(degrees(r));
    const image=await doc.embedPng(imageBytes);if(!live(f))return null;
    const [dx,dy]=point(0,0,w,h,r);page.drawImage(image,{x:dx,y:dy,width:vw,height:vh,rotate:degrees(r)});
