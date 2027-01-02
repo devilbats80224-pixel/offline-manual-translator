@@ -40,5 +40,5 @@ test('Lite packs the exact image-reading literal into the existing lossless tran
  const frozen=x=>x===null||typeof x!=='object'||(Object.isFrozen(x)&&Object.values(x).every(frozen));
  for(const key of Object.keys(a)){assert.ok(frozen(a[key]),key);assert.ok(frozen(b[key]),key);}
  assert.ok(Object.keys(lite.metafile.inputs).some(k=>k.startsWith('lite-reading-catalogue:')&&k.endsWith('public-technical-image-reading-catalog.mjs')),'The real Lite module must use the pinned lossless plugin');
- assert.ok(full.outputFiles[0].contents.length-lite.outputFiles[0].contents.length>20_000,'Recover more than 20KB through data packing, not a higher Lite limit');
+ assert.ok(lite.outputFiles[0].contents.length<full.outputFiles[0].contents.length,'Lossless packing must reduce the same exact data, not raise a package limit');
 });

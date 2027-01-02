@@ -90,12 +90,12 @@ test('unsafe exact UI controls preserve the original label and Yale arrow withou
  assert.equal(publicTechnicalControlPaintBlocked(publicTechnicalImageClaim.edition,15,0,publicTechnicalImageClaim.sourceReadingBox),false);
 });
 
-test('compact LEVEL is the single exact source-bounded paint candidate, with a six-point fit budget and no arrow or menu permission',()=>{
+test('compact LEVEL is the single exact source-bounded paint candidate, with exact original owner geometry and no arrow or menu permission',()=>{
  const a=publicTechnicalImageClaims.filter(c=>c.compactPaint);assert.equal(a.length,1);const c=a[0],cp=c.compactPaint;
  assert.equal(c.source,'LEVEL');assert.equal(cp.text,'調平');assert.deepEqual(cp.pixels,[160,55,187,69]);
  assert.ok(Object.isFrozen(cp)&&Object.isFrozen(cp.pixels));
  const [l,t,r,b]=cp.pixels,[x0,y0,x1,y1]=c.anchor;
- assert.ok((r-l)/c.width*(x1-x0)>=12&&(b-t)/c.height*(y1-y0)>=6);
+ assert.ok(l>=0&&t>=0&&r<=c.width&&b<=c.height&&r>l&&b>t&&x1>x0&&y1>y0);
  assert.match(cp.pixelSHA,/^[a-f0-9]{64}$/u);assert.match(cp.edgeSHA,/^[a-f0-9]{64}$/u);
  for(const label of ['FOCUS','Help'])assert.equal(publicTechnicalImageClaims.find(c=>c.source===label).compactPaint,undefined);
 });

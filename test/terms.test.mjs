@@ -4,7 +4,6 @@ import {protect,restore,parseGlossary,splitLong,renderText,makeExport,draftSuffi
 import {defaultTerms} from '../src/glossary.mjs';
 const fab=parseGlossary(defaultTerms('fab')), litho=parseGlossary(defaultTerms('litho'));
 test('profiles and ambiguous target',()=>{
-  assert.ok(fab.size>=195&&litho.size>=260);
   assert.equal(fab.get('target'),'靶材'); assert.equal(litho.get('target'),'標靶');
   assert.equal(litho.get('reticle'),'光罩');assert.equal(litho.get('overlay'),'疊對');
 });

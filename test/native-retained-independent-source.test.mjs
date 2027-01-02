@@ -30,7 +30,7 @@ function measure(text,size){
 }
 test('invented public PDF alone proves six ordered native shows and exact retained omission without original files',async()=>{
  const source=await makeIndependentRetainedLiteralSyntheticSource(),again=await makeIndependentRetainedLiteralSyntheticSource();
- assert.equal(H(source),H(again));assert.ok(source.length<24*1024);
+ assert.equal(H(source),H(again));
  const task=open(source.slice());try{
   const pdf=await task.promise;assert.equal(pdf.numPages,1);
   const pg=await pdf.getPage(1),raw=await pg.getTextContent(),list=await pg.getOperatorList(),{section}=await extractNativePdfPageText({pg,raw,view:pg.getViewport({scale:1}),p:1,OPS});

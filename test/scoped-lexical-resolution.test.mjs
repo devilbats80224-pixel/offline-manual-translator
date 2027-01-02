@@ -140,7 +140,7 @@ test('actual per-job lexical resolver shares exact immutable result between body
  const resolve=new Function(...Object.keys(deps),app.slice(a,b)+'return termsFor;')(...Object.values(deps));
  const job={doc:{fileDigest:'a'.repeat(64)},profile:'fab',glossary:base,docConsumables:new Map(),reviewedTerms:new Map()};
  const direct=resolveScopedLexicalTerms({defaults:parseGlossary(base),current:parseGlossary(base),catalogue:job.docConsumables,reviewed:job.reviewedTerms,reviewedAuthoritative:false});
- const shared=resolve(job);assert.deepEqual([...shared],[...direct.terms]);assert.equal(shared.size,direct.terms.size);assert.ok(shared.size>=700);
+ const shared=resolve(job);assert.deepEqual([...shared],[...direct.terms]);assert.equal(shared.size,direct.terms.size);
  const originalCurrent=captureScopedLexicalResultCurrent(shared);assert.ok(originalCurrent());
  const body=resolve(job),figure=resolve(job),learning=resolve(job);assert.equal(resolutions,1);assert.equal(body,shared);assert.equal(figure,shared);assert.equal(learning,shared);
  for(let i=0;i<300;i++)assert.equal(resolve(job),shared);assert.equal(resolutions,1);

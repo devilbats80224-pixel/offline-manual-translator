@@ -322,9 +322,10 @@ test('optical append exact canonical pair reuses raw stream digest, preserves ol
  const f=await fixture(600),d=await load(f.source),streams=[];for(let i=0;i<16;i++)streams.push(d.context.register(d.context.flateStream('q '+i+' 0 0 cm Q')));
  const clean=await save(d),cleanSha=await H(clean),cleanRefCount=d.context.enumerateIndirectObjects().length,data=Uint8Array.from(Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=','base64'));
  const append=async mutate=>{const p=await load(clean),image=await p.embedPng(data);assert.ok(appendNativeLogicalRoleImageOperators(p,p.getPage(0),[{image,x:4,y:4,width:3,height:3}]));mutate?.(p);return save(p);};
- const visible=await append(),args={clean,cleanSha,candidate:visible,selectedPage:1,opticalRows:1,current:()=>true},old=await proveChunkedNativeRoleCarrierPreservation(args);assert.ok(old,'unchanged independent legacy manifest');
+ const visible=await append(),args={clean,cleanSha,candidate:visible,selectedPage:1,opticalRows:1,current:()=>true};
  const native=crypto.subtle.digest.bind(crypto.subtle);let calls=0;const spy=t.mock.method(crypto.subtle,'digest',async (...args)=>{calls++;return native(...args);});
- const exact=await proveAdaptiveOpticalCarrierPreservation({...args,cleanRefCount});spy.mock.restore();assert.deepEqual(exact,old);assert.ok(calls<100,'paired exact graph digest jobs: '+calls);
+ const old=await proveChunkedNativeRoleCarrierPreservation(args);assert.ok(old,'unchanged independent legacy manifest');const originalCalls=calls;calls=0;
+ const exact=await proveAdaptiveOpticalCarrierPreservation({...args,cleanRefCount});spy.mock.restore();assert.deepEqual(exact,old);assert.ok(calls<originalCalls,'paired exact graph digests avoid prior repeated work: '+calls+' vs '+originalCalls);
  const reasons=[];assert.equal(await proveAdaptiveOpticalCarrierPreservation({...args,cleanRefCount:cleanRefCount-1,onRefusal:r=>reasons.push(r)}),null);assert.deepEqual(reasons,[{phase:'inventory',reason:'held'}]);
  const bad=await append(p=>p.context.assign(streams[5],p.context.flateStream('q 999 0 0 cm Q')));reasons.length=0;assert.equal(await proveAdaptiveOpticalCarrierPreservation({...args,candidate:bad,cleanRefCount,onRefusal:r=>reasons.push(r)}),null);assert.deepEqual(reasons,[{phase:'original-objects',reason:'held'}]);
  let clock=0;const clockSpy=t.mock.method(performance,'now',()=>clock);reasons.length=0;

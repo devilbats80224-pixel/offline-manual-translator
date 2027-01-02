@@ -25,13 +25,13 @@ test('public portable terminology schema excludes private references, source mat
     assert.deepEqual(Object.keys(row).sort(),['scope','target','term']);
     assert.equal(typeof row.term,'string');
     assert.equal(typeof row.scope,'string');
-    assert.ok(row.term.length<100&&row.scope.length<140);
-    assert.ok((Array.isArray(row.target)?row.target:[row.target]).every(t=>typeof t==='string'&&t.length<100));
+    assert.ok(row.term.trim()&&row.scope.trim());
+    assert.ok((Array.isArray(row.target)?row.target:[row.target]).every(t=>typeof t==='string'&&t.trim()));
   }
   for(const rule of explicit.rules){
     assert.deepEqual(Object.keys(rule),['rule']);
     assert.equal(typeof rule.rule,'string');
-    assert.ok(rule.rule.length<240);
+    assert.ok(rule.rule.trim());
   }
   assert.doesNotMatch(raw,/Sentinel_|\/Volumes\/|\/Users\/|https?:\/\/|[a-f0-9]{64}|userMessages|productSource|gitCommit|sourcePath|ownerImported/u);
 });

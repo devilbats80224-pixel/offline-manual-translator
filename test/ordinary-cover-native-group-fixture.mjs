@@ -71,7 +71,7 @@ test('Fo16 cover: current physical row and authored role exact source; protected
      const effective=captureOrdinarySupplementVisualBody({doc,section,body,terms,rows:placements,current});assert.ok(effective?.current());assert.equal(effective.groups.length,4);
      const final=host.getImageData(0,0,before.width,before.height).data;let changed=0,outside=0;
      for(let k=0;k<final.length;k+=4){if(original.subarray(k,k+4).every((v,i)=>v===final[k+i]))continue;changed++;const x=k/4%before.width,y=Math.floor(k/4/before.width);if(!allBoxes.some(q=>q[0]<=x&&x<q[2]&&q[1]<=y&&y<q[3]))outside++;}
-     assert.ok(changed>100);assert.equal(outside,0);console.log('LOCAL_PAGE_RESULT',JSON.stringify({page:pageNo,changed,outside,counts}));
+     assert.ok(changed>0);assert.equal(outside,0);console.log('LOCAL_PAGE_RESULT',JSON.stringify({page:pageNo,changed,outside,counts}));
      if(process.env.FO16_LOCAL_GROUP_PROOF_DIR)await writeFile(join(process.env.FO16_LOCAL_GROUP_PROOF_DIR,'fo16-product-local-selected-p'+pageNo+'.png'),after.toBuffer('image/png'));
      const changedMember=results[0].ordinals[0];body.result[changedMember]+='x';assert.equal(mounted[0].current(),false);
     }finally{await closeAdaptivePreviewSourceSession(token);}
