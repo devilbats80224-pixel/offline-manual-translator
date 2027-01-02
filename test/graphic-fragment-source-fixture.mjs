@@ -28,7 +28,7 @@ export async function verifyGraphicFragmentSourceFixture(root,observe){
    assert.equal(regions.length,expected);
    const reviewedGroups=publicCompositedSourceGroups.filter(g=>g.kind==='strip-all'&&g.edition===m.sha256&&g.page===page&&g.rotation===base.rotation);
    const context={regions,paintReceipts,uprightNamed,textRegions,width,height,rotation:base.rotation,inventory,reviewedGroups};
-   const prior=continuousGraphicStripAreas(context),plans=graphicFragmentAreas(context,prior),old=planImageCrops(regions,[],width,height);
+   const prior=continuousGraphicStripAreas(context),plans=graphicFragmentAreas(context,prior),old=planImageCrops(regions,[],width,height,{groupedPlans:[...prior,...plans],groupContext:context});
    const members=plans.flatMap(x=>x.members);assert.deepEqual(plans.map(x=>x.members.length),id==='foamtec-10'?[537,404,155,127,107,103,98,85,78]:[233]);assert.equal(new Set(members.map(x=>x.index)).size,members.length);assert.equal(members.length,id==='foamtec-10'?1694:233);
    for(const x of members){assert.deepEqual(x.anchor,regions[x.index].ownerFigure);assert.ok(!prior.some(p=>p.members.some(m=>m.index===x.index)));}
    const memberIdentitySHA=H(JSON.stringify(members.map(m=>[m.operatorIndex,m.ordinal]))),groupSHA=H(JSON.stringify(plans.map(p=>[p.x,p.y,p.w,p.h,p.members.map(m=>[m.operatorIndex,m.ordinal,m.anchor])])));

@@ -452,38 +452,41 @@ function residualOwnerCrop(owner,hit){
   {x:left,y:known.y,w:known.x-left,h:known.h},
   {x:known.x+known.w,y:known.y,w:right-known.x-known.w,h:known.h}
  ].filter(valid);
- const eligible=sides.filter(q=>q.w>=28&&q.h>=20).sort((a,b)=>area(b)-area(a));
+ const eligible=[...sides].sort((a,b)=>area(b)-area(a));
  if(!eligible.length)return null;
- const scan=eligible[0],zoom=Math.min(3,1440/Math.max(scan.w,scan.h));
- if(zoom<1.18)return null;
+ const scan=eligible[0],zoom=Math.max(1,Math.min(3,1440/Math.max(scan.w,scan.h)));
  return {...scan,zoom,partialOwner:true,ownerBounds:{x:owner.x,y:owner.y,w:owner.w,h:owner.h},residualBounds:{...scan},excludedKnownBounds:known,
   unscannedResidualBounds:sides.filter(q=>q!==scan)};
 }
 function imageOwnerCrop(r,width,height){
  const x=Math.max(0,Math.floor(r.x-4)),y=Math.max(0,Math.floor(r.y-4));
  const w=Math.min(width,Math.ceil(r.x+r.w+4))-x,h=Math.min(height,Math.ceil(r.y+r.h+4))-y;
- if(w<28||h<20)return null;
- const zoom=Math.min(3,1440/Math.max(w,h));
- return zoom<1.18?null:{x,y,w,h,zoom};
+ if(w<=0||h<=0)return null;
+ const zoom=Math.max(1,Math.min(3,1440/Math.max(w,h)));
+ return {x,y,w,h,zoom};
 }
 // Unknown and partially read independent source owners all retain their
 // own crop plan. The executor reuses one allocated crop canvas.
-export function planImageCrops(regions,labels,width,height){
- const out=[],partial=[];
+export function planImageCrops(regions,labels,width,height,{groupedPlans=[],groupContext=null}={}){
+ const out=[],partial=[],grouped=new Set();
+ // The actual grouped crop already owns these exact source members. Do not
+ // recognize its component fragments independently, regardless of pixel size.
+ for(const p of groupedPlans){const proof=stripAreaProofs.get(p);if(currentStripSource(proof,groupContext)&&stripData(groupContext,'regions')===regions)for(const m of p.members)grouped.add(regions[m.index]);}
  const ordered=regions.filter(valid).sort((a,b)=>area(b)-area(a));
 
  const duplicate=item=>out.some(p=>overlap(p,item)/Math.max(area(p),area(item))>.89);
  for(const r of ordered){
-  if(r.w<28||r.h<20||area(r)>width*height*.92)continue;
+  if(grouped.has(r)||overlap(r,{x:0,y:0,w:width,h:height})<=0)continue;
+  // A nested raster is a composited source context, not a separately
+  // cropped independent image. The full-page/group read retains its pixels.
+  if(ordered.some(q=>q!==r&&area(q)>area(r)&&contains(q,r)))continue;
   const hit=labels.filter(x=>valid(x.rect)&&overlap(x.rect,r)>=area(x.rect)*.75);
   if(hit.length){
    // A recognized label covers its own ink, not the surrounding image.
    // Only prioritize substantial, isolated partially read source regions;
    // this is a scheduling heuristic, never evidence that other images
    // are complete or that empty OCR proves absence. Preserve prior scans.
-   if(r.w>=80&&r.h>=60&&r.x>=0&&r.y>=0&&r.x+r.w<=width&&r.y+r.h<=height&&
-      hit.reduce((n,x)=>n+overlap(x.rect,r),0)<area(r)*.35&&
-      !ordered.some(q=>q!==r&&overlap(q,r)>0))partial.push({r,hit});
+   if(r.x>=0&&r.y>=0&&r.x+r.w<=width&&r.y+r.h<=height&&!ordered.some(q=>q!==r&&overlap(q,r)>0))partial.push({r,hit});
    continue;
   }
   const item=imageOwnerCrop(r,width,height);
@@ -520,7 +523,7 @@ export function prepareUncoveredImageContinuation(context,{initialImagePlans,com
   const candidate=[];
   const ordered=regions.map((r,i)=>({r,i})).sort((a,b)=>area(b.r)-area(a.r)||a.i-b.i);
   for(const {r,i} of ordered){
-   if(groupCovered.has(i)||r.w<28||r.h<20||area(r)>width*height*.92||r.x<0||r.y<0||r.x+r.w>width||r.y+r.h>height||
+   if(groupCovered.has(i)||r.x<0||r.y<0||r.x+r.w>width||r.y+r.h>height||
      labels.some(x=>valid(x.rect)&&overlap(x.rect,r)>0)||completedPlans.some(p=>overlap(p,r)>0))continue;
    const p=imageOwnerCrop(r,width,height);
    if(!p||labels.some(x=>valid(x.rect)&&overlap(x.rect,p)>0)||completedPlans.some(q=>overlap(q,p)>0)||textRegions.some(q=>overlap(q,p)>0)||regions.some((q,j)=>j!==i&&overlap(q,p)>0)||
@@ -656,13 +659,17 @@ export function prepareMaskedOwnerGap(context,{initialImagePlans,completedPlans,
   let bound=0,last=-1,ownerBound=false;for(const r of receipts){if(!Number.isSafeInteger(r.operatorIndex)||r.operatorIndex<=last||r.malformed!==false||!Number.isSafeInteger(r.bound)||r.bound<1||r.bound!==r.expected)return null;last=r.operatorIndex;if(ownerIndex>=bound&&ownerIndex<bound+r.bound)ownerBound=true;bound+=r.bound;}
   if(!ownerBound||bound!==regions.length)return null;
   const known=labels.filter(r=>overlap(r.rect,owner)>0);if(known.length<2)return null;
-  const x=Math.ceil(owner.x),y=Math.ceil(owner.y),w=Math.floor(owner.x+owner.w)-x,h=Math.floor(owner.y+owner.h)-y,zoom=Math.min(3,1440/Math.max(w,h));
-  if(w<28||h<20||x<0||y<0||x+w>width||y+h>height||zoom<1.18)return null;
-  const W=Math.ceil(w*zoom),H=Math.ceil(h*zoom);if(W>1441||H>1441)return null;
+  const x=Math.ceil(owner.x),y=Math.ceil(owner.y),w=Math.floor(owner.x+owner.w)-x,h=Math.floor(owner.y+owner.h)-y,zoom=Math.max(1,Math.min(3,1440/Math.max(w,h)));
+  if(w<=0||h<=0||x<0||y<0||x+w>width||y+h>height)return null;
+  const W=Math.ceil(w*zoom),H=Math.ceil(h*zoom);if(!Number.isSafeInteger(W*H*4))return null;
   const maskInput=known.map(({rect:r})=>{const pad=Math.max(4,Math.ceil(r.h/2),Math.ceil(r.w*.06));return {x:r.x-pad,y:r.y-pad,w:r.w+2*pad,h:r.h+2*pad};});
   maskInput.push(...textRegions.filter(r=>overlap(r,owner)>0),old.residualBounds);
   const masks=maskInput.map(r=>{const l=Math.max(0,Math.floor((r.x-x)*zoom)),t=Math.max(0,Math.floor((r.y-y)*zoom)),R=Math.min(W,Math.ceil((r.x+r.w-x)*zoom)),B=Math.min(H,Math.ceil((r.y+r.h-y)*zoom));return {x:l,y:t,w:R-l,h:B-t};}).filter(valid).map(Object.freeze);
-  if(!masks.length||masks.reduce((n,r)=>n+area(r),0)>=W*H)return null;
+  if(!masks.length)return null;
+  const edges=[...new Set(masks.flatMap(r=>[r.x,r.x+r.w]))].sort((a,b)=>a-b);let covered=0;
+  for(let i=1;i<edges.length;i++){const L=edges[i-1],R=edges[i],spans=masks.filter(r=>r.x<R&&r.x+r.w>L).map(r=>[r.y,r.y+r.h]).sort((a,b)=>a[0]-b[0]);let y=0,b=0;
+   for(const [from,to] of spans){if(to<=b)continue;y+=to-Math.max(from,b);b=to;}covered+=(R-L)*y;}
+  if(covered>=W*H)return null;
   // Source seal covers physical object identities and values; false is
   // sticky. The observation input is rechecked separately at each await.
   const sourceCurrent=stickyHeldConfirmationCurrent(()=>{const fresh=stripSourceSeal(context,reviewed);return sourceGate()===true&&nativeOverlapViewStamp(view)===viewStamp&&stripData(context,'width')===width&&stripData(context,'height')===height&&stripData(context,'rotation')===0&&stripData(context,'reviewedGroups')===reviewed&&!!fresh&&fresh.graph===seal.graph&&fresh.refs.length===seal.refs.length&&fresh.refs.every((v,i)=>v===seal.refs[i]);});
@@ -752,9 +759,9 @@ export function planSuspectCrops(suspects,labels,width,height){
   const px=Math.max(5,Math.round(r.h*.75)),py=Math.max(4,Math.round(r.h*.5));
   const x=Math.max(0,Math.floor(r.x-px)),y=Math.max(0,Math.floor(r.y-py));
   const w=Math.min(width,Math.ceil(r.x+r.w+px))-x,h=Math.min(height,Math.ceil(r.y+r.h+py))-y;
-  if(w<18||h<6||w*h>width*height*.3)continue;
-  const crop={x,y,w,h,zoom:Math.min(3.5,1300/Math.max(w,h)),mode:7,contrast:true};
-  if(crop.zoom<1.2||out.some(p=>overlap(p,crop)>=Math.min(area(p),area(crop))*.78))continue;
+  if(w<=0||h<=0)continue;
+  const crop={x,y,w,h,zoom:Math.max(1,Math.min(3.5,1300/Math.max(w,h))),mode:7,contrast:true};
+  if(out.some(p=>overlap(p,crop)>=Math.min(area(p),area(crop))*.78))continue;
   out.push(crop);
  }
  return out;
@@ -780,17 +787,17 @@ export function planHeldImageLabelConfirmation(label,context){
     !confirmationDense(protectedRegions)||protectedRegions.length!==inventory.annotationCount||!protectedRegions.every(confirmationRect)||inventory.annotation!==Boolean(protectedRegions.length)||
     !Number.isSafeInteger(plannedCrops)||plannedCrops<0||completedCrops!==plannedCrops||!Number.isSafeInteger(suspectCrops)||suspectCrops<0||
     label.kind!=='label'||label.readingOnly||!valid(label.rect)||!Number.isFinite(label.confidence)||label.confidence<75||label.confidence>=82||
-    !/^[A-Za-z]{2,24}(?: [A-Za-z]{2,24}){0,2}$/u.test(label.text??''))return null;
+    !/^[A-Za-z]+(?: [A-Za-z]+)*$/u.test(label.text??''))return null;
  if(!confirmationDense(labels)||!confirmationDense(imageRegions)||!confirmationDense(textRegions)||!imageRegions.every(confirmationRect)||!textRegions.every(confirmationRect)||!labels.every(q=>confirmationRect(q.rect)))return null;
  const r=label.rect,owners=imageRegions.filter(q=>contains(q,r));
  if(owners.length!==1||imageRegions.some(q=>q!==owners[0]&&valid(q)&&overlap(q,r)>0))return null;
  const owner=owners[0],pad=Math.max(7,Math.ceil(r.h*.75));
  const x=Math.floor(r.x-pad),y=Math.floor(r.y-pad),w=Math.ceil(r.x+r.w+pad)-x,h=Math.ceil(r.y+r.h+pad)-y;
  const crop={x,y,w,h};
- if(w<28||h<20||w>256||h>96||x<0||y<0||x+w>width||y+h>height||!contains(owner,crop)||
+ if(w<=0||h<=0||x<0||y<0||x+w>width||y+h>height||!contains(owner,crop)||
     imageRegions.some(q=>q!==owner&&valid(q)&&overlap(q,crop)>0)||
     textRegions.some(q=>!valid(q)||overlap(q,crop)>0)||protectedRegions.some(q=>overlap(q,crop)>0)||labels.some(q=>q!==label&&(!valid(q.rect)||overlap(q.rect,crop)>0)))return null;
- const plan=Object.freeze({...crop,zoom:4,mode:7});
+ const plan=Object.freeze({...crop,zoom:Math.max(1,Math.min(4,1440/Math.max(w,h))),mode:7});
  heldConfirmationPlans.set(plan,{context,seal:confirmationSeal(context),label,owner});
  return plan;
 }

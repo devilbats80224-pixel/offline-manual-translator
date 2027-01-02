@@ -75,8 +75,8 @@ function stripAreaFixture(length=57){
 }
 test('continuous exact physical strips create one bounded reading-area crop, not 57 unowned labels or paint',()=>{
  const f=stripAreaFixture();
- assert.deepEqual(planImageCrops(f.regions,[],f.width,f.height),[],'old tiny strip filter drops every member');
- const p=continuousGraphicStripAreas(f);assert.equal(p.length,1);assert.equal(p[0].members.length,57);
+ const p=continuousGraphicStripAreas(f);assert.equal(p.length,1);
+ assert.deepEqual(planImageCrops(f.regions,[],f.width,f.height,{groupedPlans:p,groupContext:f}),[],'actual current grouped source avoids redundant per-member OCR');assert.equal(p[0].members.length,57);
  assert.deepEqual(p[0].members.map(x=>x.operatorIndex),f.paintReceipts.map(x=>x.operatorIndex));
  const observed=groupedGraphicOcrObservations([row('CONTROL PANEL',110,60,190,76,96)],p[0],f);
  assert.equal(observed.length,1);assert.equal(observed[0].sourceGroupedObservation,true);assert.equal(observed[0].readingOnly,true);assert.ok(observed[0].graphicMemberIDs.length>=2);assert.equal(observed[0].box,undefined);assert.equal(observed[0].figure,undefined);
@@ -472,4 +472,15 @@ test("current OCR word geometry is retained only from exact same projected recog
  const regions=[{x:0,y:0,w:100,h:50}],line={text:'CLEAN ROLLER',confidence:96,bbox:{x0:10,y0:10,x1:90,y1:25},words:[{text:'CLEAN',confidence:95,bbox:{x0:10,y0:10,x1:40,y1:25}},{text:'ROLLER',confidence:96,bbox:{x0:45,y0:10,x1:90,y1:25}}]};
  const actual=imageTextCandidates([line],{imageRegions:regions,textRegions:[]}).labels[0];assert.deepEqual(actual.sourceWordRects,[[10,10,40,25],[45,10,90,25]]);
  const mismatch=imageTextCandidates([{...line,words:[{...line.words[0],text:'OTHER'},line.words[1]]}],{imageRegions:regions,textRegions:[]}).labels[0];assert.equal(mismatch.sourceWordRects,undefined);
+});
+
+test('positive source geometry admits tiny independent and near-full-page large rasters, long real labels and source-scale reading without numeric fit omissions',async()=>{
+ const {planImageCrops,planHeldImageLabelConfirmation,planSuspectCrops}=await import('../src/ocr-coverage.mjs');
+ const tiny={x:1950,y:1950,w:2,h:9},large={x:0,y:0,w:1900,h:2000};
+ const plans=planImageCrops([large,tiny],[],2000,2000);assert.equal(plans.length,2);
+ assert.equal(plans[0].zoom,1,'large actual source never requires downsampling below original page scale');assert.equal(plans[0].w,1904);assert.equal(plans[1].w,10);
+ const label={text:'Long independently recognized source label with multiple technical words',kind:'label',confidence:81,rect:{x:100,y:80,w:330,h:24}},owner={x:20,y:20,w:600,h:400};
+ const context={labels:[label],imageRegions:[owner],textRegions:[],width:1000,height:1000,plannedCrops:43,completedCrops:43,suspectCrops:17,inventory:{vector:false,unboundRaster:false,annotationUnknown:false,annotation:false,annotationCount:0,rasterCount:1},protectedRegions:[]};
+ const confirmation=planHeldImageLabelConfirmation(label,context);assert.ok(confirmation);assert.ok(confirmation.w>256);assert.ok(confirmation.zoom>=1);
+ const suspects=planSuspectCrops([{rect:{x:40,y:40,w:1500,h:200},confidence:40}],[],2000,2000);assert.equal(suspects.length,1);assert.equal(suspects[0].zoom,1);
 });

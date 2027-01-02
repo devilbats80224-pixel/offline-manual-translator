@@ -683,7 +683,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
         }
         const stripCrops=stripAreas.filter(p=>!p.reviewedGeometry);
         const stripObservations=[];
-        const initialImagePlans=planImageCrops(imageRegions,first.labels,canvas.width,canvas.height);
+        const initialImagePlans=planImageCrops(imageRegions,first.labels,canvas.width,canvas.height,{groupedPlans:stripAreas,groupContext:stripContext});
         const suspectPlans=planSuspectCrops(first.suspects,first.labels,canvas.width,canvas.height);
         const crops=[
           ...suspectPlans,
@@ -810,7 +810,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
             const gate=await confirmLabel(index,label.text);
             if(!gate?.current?.()||shouldStop()||!sourceCurrent())continue;
             const live=stickyHeldConfirmationCurrent(()=>sourceCurrent()&&gate.current());
-            const confirmation=document.createElement('canvas');confirmation.width=plan.w*plan.zoom;confirmation.height=plan.h*plan.zoom;
+            const confirmation=document.createElement('canvas');confirmation.width=Math.ceil(plan.w*plan.zoom);confirmation.height=Math.ceil(plan.h*plan.zoom);
             const item={attempted:0,state:'source-held',priorConfidence:label.confidence,confirmedConfidence:null};
             try{
               // Distinct original source support: higher clip scale and

@@ -11,8 +11,8 @@ function fixture(){
  return {regions,paintReceipts,uprightNamed:[],textRegions:[],width:200,height:200,rotation:0,inventory:{annotationUnknown:false,annotation:false,unboundRaster:false,needsQuickScan:true}};
 }
 test('unseen fragmented raster label now gets one grouped source crop; exact members and literal/native exclusions preserved',()=>{
- const f=fixture();assert.equal(continuousGraphicStripAreas(f).length,0);assert.equal(planImageCrops(f.regions,[],f.width,f.height).length,0);
- const plans=graphicFragmentAreas(f);assert.equal(plans.length,1);const p=plans[0];assert.equal(p.members.length,11);assert.equal(new Set(p.members.map(m=>m.operatorIndex+':'+m.ordinal)).size,11);
+ const f=fixture();assert.equal(continuousGraphicStripAreas(f).length,0);
+ const plans=graphicFragmentAreas(f);assert.equal(planImageCrops(f.regions,[],f.width,f.height,{groupedPlans:plans,groupContext:f}).length,0);assert.equal(plans.length,1);const p=plans[0];assert.equal(p.members.length,11);assert.equal(new Set(p.members.map(m=>m.operatorIndex+':'+m.ordinal)).size,11);
  const out=groupedGraphicOcrObservations([row('CONTROL PANEL',12,21,32,6)],p,f);assert.equal(out.length,1);assert.equal(out[0].sourceGroupedObservation,true);assert.equal(out[0].readingOnly,true);assert.equal(out[0].box,undefined);assert.equal(out[0].figure,undefined);assert.ok(out[0].graphicMemberIDs.length>=2);
  for(const x of [row('CONTROL PANEL',12,21,32,6,80),row('FIG 2',12,21,32,6),row('CONTROL PANEL',0,21,32,6),row('CONTROL PANEL',10,21,3,6)])assert.deepEqual(groupedGraphicOcrObservations([x],p,f),[]);
  assert.deepEqual(groupedGraphicOcrObservations([row('CONTROL PANEL',12,21,32,6)],{...p},f),[]);
