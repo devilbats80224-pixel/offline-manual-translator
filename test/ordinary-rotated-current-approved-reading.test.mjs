@@ -21,3 +21,15 @@ test('wrong original scope, changed target, changed native draft, blocked and ob
  const reading=select(f);assert.ok(reading?.current());noteRenderUnitChange(f.unit);assert.equal(reading.current(),false);
  const stale=fixture(q),g=select(stale);assert.ok(g?.current());stale.row.result[0]='修改';assert.equal(g.current(),false);stale.row.result[0]=q.target;assert.equal(g.current(),false);
 });
+
+test('rotated singleton source refusal reports closed reason before paint, never raw source or target',()=>{
+ const select=runtime.selectCurrentRotatedOrdinaryReading,q=actual[0];
+ const verify=(alter,reason)=>{const f=fixture(q),seen=[];alter(f);assert.equal(select({...f,onStage:s=>seen.push(s)}),null);assert.deepEqual(seen,[reason]);};
+ verify(f=>{f.blocked=()=>true},'blocked');
+ verify(f=>{f.unit.tr='不同舊讀法'},'native-target');
+ verify(f=>{f.row.result[0]='不同譯法'},'approved-target');
+ verify(f=>{f.doc.fileDigest='f'.repeat(64)},'approved-scope');
+ verify(f=>{f.row.unresolved[0]=true},'reading-pending');
+ verify(f=>{f.unit.text='changed'},'source-owner');
+ const f=fixture(q),seen=[];assert.ok(select({...f,onStage:s=>seen.push(s)})?.current());assert.deepEqual(seen,[]);
+});

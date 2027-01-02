@@ -167,16 +167,26 @@ export function projectFreshRotatedRetainedBody({doc,section,row,groups,current,
 // for ordinary visual placement. A native draft mirror may deliberately be
 // unset while the approved reading already exists. Keep the actual owner
 // bind, original geometry and physical selected-only renderer separate.
-export function selectCurrentRotatedOrdinaryReading({doc,section,row,ordinal,unit,current,blocked}={}){
+export function selectCurrentRotatedOrdinaryReading({doc,section,row,ordinal,unit,current,blocked,onStage}={}){
+ const held=reason=>{try{onStage?.(reason);}catch{}return null;};
  try{
-  if(typeof current!=='function'||typeof blocked!=='function'||!current()||!Number.isSafeInteger(ordinal)||doc?.sections?.[section?.p-1]!==section||section.units?.[ordinal]!==unit||typeof unit?.orig!=='string'||unit.text!==unit.orig||row?.lines?.[ordinal]!==unit.orig||row.unresolved?.[ordinal]!==false||blocked(section.p,ordinal))return null;
+  if(typeof current!=='function'||typeof blocked!=='function'||!current())return held('source-lease');
+  if(!Number.isSafeInteger(ordinal)||doc?.sections?.[section?.p-1]!==section||section.units?.[ordinal]!==unit||typeof unit?.orig!=='string'||unit.text!==unit.orig||row?.lines?.[ordinal]!==unit.orig)return held('source-owner');
+  if(row.unresolved?.[ordinal]!==false)return held('reading-pending');
+  if(blocked(section.p,ordinal))return held('blocked');
   const source=unit.orig,target=row.result?.[ordinal],nativeTarget=unit.tr,edition=doc.fileDigest,page=section.p,rev=renderUnitRevision(unit);
-  if(typeof target!=='string'||target===source||!/\p{Script=Han}/u.test(target)||nativeTarget!==null&&nativeTarget!==target)return null;
-  const approved=()=>{const a=readAcceptedPageAssociation({edition,page,kind:'body',source}),p=readPositiveApprovedSense(source,{edition,page,kind:'body'});return a?.translation===target&&p?.scope==='exact-source-origin'&&p.translation===target&&p.targetSHA===a.targetSHA?a:null;};
-  const accepted=nativeTarget===null?approved():null;if(nativeTarget===null&&!accepted)return null;
+  if(typeof target!=='string'||target===source||!/\p{Script=Han}/u.test(target))return held('target-reading');
+  if(nativeTarget!==null&&nativeTarget!==target)return held('native-target');
+  const approved=(diagnose=false)=>{const a=readAcceptedPageAssociation({edition,page,kind:'body',source}),p=readPositiveApprovedSense(source,{edition,page,kind:'body'});
+   if(!a||p?.scope!=='exact-source-origin')return diagnose?held('approved-scope'):null;
+   if(a.translation!==target||p.translation!==target)return diagnose?held('approved-target'):null;
+   if(p.targetSHA!==a.targetSHA)return diagnose?held('approved-witness'):null;
+   return a;
+  };
+  const accepted=nativeTarget===null?approved(true):null;if(nativeTarget===null&&!accepted)return null;
   let stable=true;const live=()=>{try{return stable=stable&&current()===true&&doc.fileDigest===edition&&doc.sections[page-1]===section&&section.units[ordinal]===unit&&unit.orig===source&&unit.text===source&&unit.tr===nativeTarget&&renderUnitRevision(unit)===rev&&row.lines[ordinal]===source&&row.result[ordinal]===target&&row.unresolved[ordinal]===false&&!blocked(page,ordinal)&&(!accepted||approved()?.targetSHA===accepted.targetSHA&&approved()?.evidenceSHA===accepted.evidenceSHA);}catch{return stable=false;}};
-  return live()?Object.freeze({ordinals:[ordinal],source,target,current:live,...(accepted?{authority:'exact-current-approved-original-reading'}:{})}):null;
- }catch{return null;}
+  return live()?Object.freeze({ordinals:[ordinal],source,target,current:live,...(accepted?{authority:'exact-current-approved-original-reading'}:{})}):held('source-witness');
+ }catch{return held('source-exception');}
 }
 export function prepareRotatedOrdinarySourcePlan({doc,section,body,page,raw,list,OPS,viewport,current,blocked=()=>false,onStage}={}){
  const note=x=>{try{onStage?.(x);}catch{}};
@@ -186,7 +196,10 @@ export function prepareRotatedOrdinarySourcePlan({doc,section,body,page,raw,list
   if(!owners||!liveList||!trace||trace.modes.length){note('retained-physical-source-transcript-held');return null;}
   const row=body?.[section.p-1];if(!row||!Array.isArray(row.lines)||!Array.isArray(row.result)||row.lines.length!==section.units.length||!row.lines.every((s,i)=>s===section.units[i].orig))return null;
   const retained=readCurrentRetainedOrdinaryGroups({doc,page:section.p,body,current,blocked}),occupied=new Set(retained.flatMap(r=>r.indices)),groups=retained.filter(r=>r.disposition==='reading-complete').map(g=>({ordinals:g.indices,source:g.source,target:g.target,current:g.current,retained:true}));
-  for(let i=0;i<section.units.length;i++){if(occupied.has(i))continue;const u=section.units[i],reading=selectCurrentRotatedOrdinaryReading({doc,section,row,ordinal:i,unit:u,current,blocked});if(reading)groups.push(reading);}
+  for(let i=0;i<section.units.length;i++){
+   if(occupied.has(i)){if(!groups.some(g=>g.ordinals.includes(i)))note('retained-physical-owner-'+i+'-rotated-source-selection-occupied-held');continue;}
+   const u=section.units[i],reading=selectCurrentRotatedOrdinaryReading({doc,section,row,ordinal:i,unit:u,current,blocked,onStage:reason=>note('retained-physical-owner-'+i+'-rotated-source-selection-'+reason+'-held')});if(reading)groups.push(reading);
+  }
   const selected=[],held=[];
   for(const g of groups){
    const ids=g.ordinals.flatMap(n=>rawIndicesFor(section.units[n],owners.rows[n],raw.items)??[null]);
