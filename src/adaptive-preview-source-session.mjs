@@ -212,12 +212,12 @@ export function createAdaptivePreviewSourceSession({doc,source,page,edition,open
  try{
   if(!doc||doc.fileDigest!==edition||!(/^[a-f0-9]{64}$/u.test(edition??''))||!Number.isSafeInteger(page)||page<1||!reviewedFixedBytes(source)||source.length<14||typeof open!=='function'||!OPS||signal?.aborted)return null;
   const section=doc.sections?.[page-1],sections=doc.sections;if(!section||section.p!==page||section.view?.rotation!==0||page>sections.length)return null;
-  const borrowed=directLease?readPdfDirectOriginalLease(directLease,{source,edition}):null,large=source.length>8*1024*1024;
-  if(large&&(!ordinaryVisual||!borrowed||borrowed.numPages!==sections.length))return null;
-  // For a large ordinary-only borrowed source, the active direct identity
-  // independently compares every byte against its private fixed seal.
-  // Avoid copying 14+ MiB for every page; no non-borrowed path gets this.
-  const sealed=large?source:copyReviewedFixedBytes(source);
+  const borrowed=directLease?readPdfDirectOriginalLease(directLease,{source,edition}):null;
+  // Borrow only where the exact current direct parser independently holds
+  // its private byte seal. Otherwise use the normal owned immutable copy,
+  // regardless of PDF byte length.
+  if(borrowed&&borrowed.numPages!==sections.length)return null;
+  const sealed=ordinaryVisual&&borrowed?source:copyReviewedFixedBytes(source);
   if(directLease&&(!borrowed||!borrowedPage||borrowedPage.pageNumber!==page))return null;
   const token=Object.freeze({}),r={doc,source,sealed,page,edition,open,OPS,signal,section,sections,borrowed,borrowedPage,directLease,valid:true,closed:false,task:null,pending:null,artifact:null,ordinaryVisual:ordinaryVisual===true&&!!borrowed};
   const structure=()=>{try{return r.valid=r.valid&&!r.closed&&!signal?.aborted&&doc.fileDigest===edition&&doc.sections===sections&&sections[page-1]===section&&section.p===page;}catch{return r.valid=false;}};

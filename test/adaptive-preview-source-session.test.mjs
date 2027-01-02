@@ -196,3 +196,15 @@ test('ordinary raw-only live upload source retained independently of unavailable
  }finally{await direct.close();}
  assert.equal(rawReads,1);
 });
+
+test('large ordinary source can take the normal owned copy route without requiring an existing borrowed preview',async()=>{
+ const {PDFDocument}=await import('pdf-lib');
+ const d=await PDFDocument.create();d.addPage([240,120]);const b=await d.save();
+ const source=new Uint8Array(b.length+8*1024*1024);source.set(b);source.fill(32,b.length);
+ const edition=H(source),doc={fileDigest:edition,sections:[{p:1,view:{rotation:0}}]};
+ const open=()=>{throw Error('source lease admission must not parse');};
+ const token=createAdaptivePreviewSourceSession({doc,source,page:1,edition,open,OPS:{},ordinaryVisual:true});
+ assert.ok(token);assert.equal(readAdaptivePreviewSessionSource(token,{doc,page:1,edition}),source);
+ source[15]^=1;assert.equal(readAdaptivePreviewSessionSource(token,{doc,page:1,edition}),null);
+ await closeAdaptivePreviewSourceSession(token);
+});
