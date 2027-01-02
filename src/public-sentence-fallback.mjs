@@ -69,7 +69,7 @@ async function requestBackup(q,{fetcher,signal,accept=approvedBackupDraft,maxByt
  }catch{if(!signal?.aborted)onUnavailable('network');return null;}
  finally{clearTimeout(timer);signal?.removeEventListener('abort',stop);}
 }
-export function createPublicSentenceFallback({storage,fetcher=globalThis.fetch}={}){
+export function createPublicSentenceFallback({storage,fetcher=globalThis.fetch,online=()=>globalThis.navigator?.onLine!==false}={}){
  const docs=new Map();let tail=Promise.resolve(),last=0;
  return function fallback(input){
   const {failed,signal,onUnavailable=()=>{}}=input??{};
@@ -78,12 +78,15 @@ export function createPublicSentenceFallback({storage,fetcher=globalThis.fetch}=
   if(!probe||!(input.sections[input.page-1]?.units??[]).some(row=>typeof row?.text==='string'&&row.text.normalize('NFC').replace(/\s+/gu,' ').trim()===probe.query))return Promise.resolve(null);
   const q=probe.query,size=bytes(q);
   if(!safeBackupSentence(q))return Promise.resolve(null);
+  if(!online()){onUnavailable('network');return Promise.resolve(null);}
   const run=async()=>{
    if(signal?.aborted)return null;
+   if(!online()){onUnavailable('network');return null;}
    const seen=docs.get(input.documentDigest)??new Set();
    if(seen.has(q))return null;
    if(last)await new Promise(resolve=>setTimeout(resolve,Math.max(0,350-(Date.now()-last))));
    if(signal?.aborted)return null;
+   if(!online()){onUnavailable('network');return null;}
    if(!charge(storage,size)){onUnavailable('quota');return null;}
    seen.add(q);docs.set(input.documentDigest,seen);last=Date.now();
    return requestBackup(q,{fetcher,signal,onUnavailable:reason=>{if(reason==='quota')recordProviderQuota(storage);onUnavailable(reason);}});
@@ -113,7 +116,7 @@ export function approvedExplicitPublicDraft(q,raw){
    translationIssues(q,zh,true).length||!printedNumericInvariant(q,zh).exact||!conditionScreen(q,zh)||!exactBrandOrder(q,zh))return null;
  return zh;
 }
-export function createExplicitPublicSentenceFallback({storage,fetcher=globalThis.fetch,readOrigin}={}){
+export function createExplicitPublicSentenceFallback({storage,fetcher=globalThis.fetch,readOrigin,online=()=>globalThis.navigator?.onLine!==false}={}){
  const requests=new WeakMap();let running=0;const queue=[];
  const drain=()=>{while(running<3&&queue.length){const next=queue.shift();running++;Promise.resolve().then(next.call).then(next.resolve,next.reject).finally(()=>{running--;drain();});}};
  const bounded=call=>new Promise((resolve,reject)=>{queue.push({call,resolve,reject});drain();});
@@ -121,12 +124,11 @@ export function createExplicitPublicSentenceFallback({storage,fetcher=globalThis
   if(enabled!==true||!isExplicitPublicSentenceFailure(failed)||typeof readOrigin!=='function'||typeof current!=='function'||signal?.aborted)return null;
   let valid=true;
   const live=()=>{if(!valid)return false;try{return valid=current()===true&&!!readOrigin(job.doc,job.file)&&!documentDisallowsEgress(job)&&job.doc.sections[section.p-1]===section&&section.units.includes(unit)&&unit.text===source&&unit.orig===source&&!signal?.aborted;}catch{return valid=false;}};
-  if(!live()||!safeExplicitPublicSourceOwner(source))return null;
+  if(!live()||!online()||!safeExplicitPublicSourceOwner(source))return null;
   const state=requests.get(job)??{sent:new Map(),owners:new WeakSet()};if(state.owners.has(unit))return null;state.owners.add(unit);requests.set(job,state);
   const sent=state.sent;let request=sent.get(source);
   if(!request){
-   if(!charge(storage,bytes(source),{publicChars:[...source].length})||!live())return null;
-   request=bounded(()=>live()?requestBackup(source,{fetcher,signal,accept:approvedExplicitPublicDraft,maxBytes:256*1024,timeout:5000,onUnavailable:reason=>{if(reason==='quota')recordProviderQuota(storage);}}):null);
+   request=bounded(()=>live()&&online()&&charge(storage,bytes(source),{publicChars:[...source].length})?requestBackup(source,{fetcher,signal,accept:approvedExplicitPublicDraft,maxBytes:256*1024,timeout:5000,onUnavailable:reason=>{if(reason==='quota')recordProviderQuota(storage);}}):null);
    sent.set(source,request);
   }
   const target=await request;

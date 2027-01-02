@@ -38,3 +38,11 @@ test('requires a whole original sentence and enforces persisted byte quota acros
  assert.equal(await createPublicSentenceFallback({storage,fetcher})(input()),null);
  assert.equal(calls,0);
 });
+
+test('offline verified public excerpt never spends a quota or attempts a request; later real connection may continue',async()=>{
+ const storage=fresh(),unavailable=[];let online=false,calls=0;
+ const run=createPublicSentenceFallback({storage,online:()=>online,fetcher:async()=>{calls++;return mock('零件 AB-995 上的薄膜厚度為 30 nm。');}});
+ assert.equal(await run({...input(),onUnavailable:r=>unavailable.push(r)}),null);assert.deepEqual(unavailable,['network']);assert.equal(calls,0);
+ assert.equal(storage.getItem('paperflow.public-sentence-budget.v1'),null);
+ online=true;assert.equal(await run(input()),'零件 AB-995 上的薄膜厚度為 30 nm。');assert.equal(calls,1);
+});
