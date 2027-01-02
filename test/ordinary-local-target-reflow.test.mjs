@@ -254,3 +254,17 @@ test('distinct approved Fo12 source fields use separate actual clean backing and
  assert.equal(reflowOrdinaryDistinctSourceRows({...args,segments:[segments[1],segments[0],segments[2]]}),null);
  assert.equal(reflowOrdinaryDistinctSourceRows({...args,blocked:(x,y)=>mark(x,y)||y>=55&&y<92}),null);
 });
+
+test('current counted sibling can measure a true right-hand writing band despite a neighboring protected fringe',()=>{
+ const w=900,h=100,before=createCanvas(w,h),hostCanvas=createCanvas(w,h),host=hostCanvas.getContext('2d'),src=before.getContext('2d');
+ for(const g of [src,host]){g.fillStyle='#fff';g.fillRect(0,0,w,h);g.fillStyle='#000';g.fillRect(310,69,340,1);g.fillRect(850,0,8,h);}
+ const viewport={scale:1,convertToViewportPoint:(x,y)=>[x,h-y],convertToPdfPoint:(x,y)=>[x,h-y]},sourceScope=[136,30,448,53],area=[134,28,450,55],foreign=[[310,29,650,32],[850,0,858,h]];
+ const opts={area,sourceScopes:[sourceScope],viewport,before,host,foreign,nominalSize:20};
+ const old=ordinaryLocalVacantArea(opts),candidate=ordinaryLocalVacantArea({...opts,allowCountedSiblingRightBand:true});
+ assert.equal(old[2],450);assert.ok(candidate[2]>=800&&candidate[2]<=850);assert.equal(candidate[0],old[0]);assert.equal(candidate[3],old[3]);
+ const [L,T,R,B]=[Math.floor(candidate[0]),Math.floor(h-candidate[3]),Math.ceil(candidate[2]),Math.ceil(h-candidate[1])],W=R-L,H=B-T,pixels=src.getImageData(L,T,W,H).data,blocked=(x,y)=>foreign.some(q=>x+L>=q[0]&&x+L<q[2]&&y+T>=h-q[3]&&y+T<h-q[1]);
+ const fit=reflowOrdinaryLocalTarget({target:'• (20-25) HT1700 無塵泡棉清潔棉棒（UltraSOLV® Swabs）',supports:[[136-L,h-53-T,448-L,h-30-T]],width:W,height:H,sourceOriginal:pixels,clean:pixels.slice(),clearedHost:pixels.slice(),baseStyle:style,nominalSize:18,blocked,selectedAuthoredBacking:true,current:()=>true,createCanvas,fontFamily:'"Noto Sans CJK TC",sans-serif'});
+ assert.ok(fit);assert.ok(fit.size>=17,'this measured vacancy fits almost the actual intended nominal size, not the former tiny fit');
+ for(let y=0;y<H;y++)for(let x=0;x<W;x++)if(blocked(x,y)){const k=(y*W+x)*4;assert.deepEqual(fit.pixels.slice(k,k+4),pixels.slice(k,k+4));}
+ const noRoom=ordinaryLocalVacantArea({...opts,allowCountedSiblingRightBand:true,foreign:[...foreign,[448,0,850,h]]});assert.equal(noRoom[2],450);
+});

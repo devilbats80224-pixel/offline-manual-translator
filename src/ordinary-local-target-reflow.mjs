@@ -32,7 +32,7 @@ const toPDF=(q,viewport)=>{const a=viewport.convertToPdfPoint(q[0],q[3]),b=viewp
 // Expand into a contiguous vacant strip only; never move starting anchor
 // to another paragraph/column or past an original mark, picture, or prior
 // committed text. Reads existing original/host pixels once per strip.
-export function ordinaryLocalVacantArea({area,sourceScopes,viewport,before,host,foreign=[],nominalSize,allowAuthoredColorVacancy=false,projectedPixels=false}={}){
+export function ordinaryLocalVacantArea({area,sourceScopes,viewport,before,host,foreign=[],nominalSize,allowAuthoredColorVacancy=false,projectedPixels=false,allowCountedSiblingRightBand=false}={}){
  try{
   if(!rect(area)||projectedPixels===true&&!area.every(Number.isSafeInteger)||!sourceScopes?.length||!sourceScopes.every(rect)||!before?.getContext||!host?.getImageData||!finite(nominalSize)||nominalSize<=0)return area;
   const [L,T,R,B]=projectedPixels===true?area:physical(area,viewport),[sl,st,sr,sb]=[
@@ -57,7 +57,13 @@ export function ordinaryLocalVacantArea({area,sourceScopes,viewport,before,host,
   if(sr<rEdge){
    const l=Math.max(L,sr),t=Math.max(T,st),w=rEdge-l,h=Math.min(B,sb)-t,a=original.getImageData(l,t,w,h).data,b=host.getImageData(l,t,w,h).data;
    for(let x=0;x<w;x++){
-    let open=backdrop===16777215;for(let y=0;y<h;y++){const k=(y*w+x)*4,one=!protectedAt(l+x,t+y)&&openPixel(a,b,k);if(backdrop===16777215?!one:one){open=backdrop!==16777215;break;}}
+    // A current counted sibling has a positively identified adjacent-row
+    // role. Its foreign fringe can occupy only part of the actual source
+    // band's height. Admit the contiguous measured column as a candidate
+    // crop where any cell is vacant; the downstream glyph mask still checks
+    // EVERY actual target pixel against foreign geometry and original/host.
+    const wholeBand=backdrop===16777215&&!allowCountedSiblingRightBand;
+    let open=wholeBand;for(let y=0;y<h;y++){const k=(y*w+x)*4,one=!protectedAt(l+x,t+y)&&openPixel(a,b,k);if(wholeBand?!one:one){open=!wholeBand;break;}}
     if(!open)break;right=Math.max(right,l+x+1);
    }
   }

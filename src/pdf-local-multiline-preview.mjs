@@ -375,7 +375,7 @@ export function ordinaryLocalCropAdmissible({area,pixelBounds,pageSize,shows,nat
  return shows.every(s=>Array.isArray(s?.bounds)&&s.bounds.length===4&&s.bounds.every(Number.isFinite)&&s.bounds[0]<s.bounds[2]&&s.bounds[1]<s.bounds[3]&&s.bounds[0]>=area[0]&&s.bounds[1]>=area[1]&&s.bounds[2]<=area[2]&&s.bounds[3]<=area[3]);
  }catch{return false;}
 }
-export async function prepareNativeLocalMultilinePreview({unit,committedTarget=unit?.tr,source,sourceSession=null,sourceDocument=null,sourceSection=null,sourceOrdinal=null,edition,page,list,OPS,before,target,viewport,current,createCanvas,onStage,context={maintenanceContext:true},ordinaryVisual=false,ordinaryCleanToken=null,sourceRoleOnly=false,requireOrdinaryAuthoredInline=false,onForeignOwnerPending}={}){
+export async function prepareNativeLocalMultilinePreview({unit,committedTarget=unit?.tr,source,sourceSession=null,sourceDocument=null,sourceSection=null,sourceOrdinal=null,edition,page,list,OPS,before,target,viewport,current,createCanvas,onStage,context={maintenanceContext:true},ordinaryVisual=false,ordinaryCleanToken=null,sourceRoleOnly=false,requireOrdinaryAuthoredInline=false,countedSiblingCurrent=null,onForeignOwnerPending}={}){
  const made=[],note=p=>{try{onStage?.("local-multiline-"+p);}catch{}},ownerRefusal=p=>{if(requireOrdinaryAuthoredInline){const stage=ordinaryAuthoredOwnerRefusalStage(sourceOrdinal,p);if(stage)try{onStage?.(stage);}catch{}}},hold=p=>{ownerRefusal(p);note(p+"-held");return null;};try{
   note("begin");
   const orig=unit?.orig;let translated=committedTarget,boxes=unit?.boxes;
@@ -500,7 +500,7 @@ export async function prepareNativeLocalMultilinePreview({unit,committedTarget=u
   if(sourceRoleOnly)return ordinaryScene&&membership?.current()&&(mixed?.current?.()||(trailingUrl||inline?.length)&&ordinaryRoleProof?.current())&&current()?Object.freeze({current,sourceOnly:true,paintAuthority:false,saveAuthority:false,inlineAuthored:!!inline?.length}):null;
   const naturalOrdinary=!!(ordinaryScene&&membership?.current()&&!trailingUrl);
   if(naturalOrdinary){
-   const extended=ordinaryLocalVacantArea({area,sourceScopes:scopes,viewport,before,host:target,foreign:[...foreign,...(links.scopes??[])],nominalSize:Math.min(...boxes.map(b=>b.h)),allowAuthoredColorVacancy:true});
+   const extended=ordinaryLocalVacantArea({area,sourceScopes:scopes,viewport,before,host:target,foreign:[...foreign,...(links.scopes??[])],nominalSize:Math.min(...boxes.map(b=>b.h)),allowAuthoredColorVacancy:true,allowCountedSiblingRightBand:countedSiblingCurrent?.()===true});
    if(extended&&links.disjoint([extended]))area=extended;
   }
   const [l0,t0]=viewport.convertToViewportPoint(area[0],area[3]),[r0,b0]=viewport.convertToViewportPoint(area[2],area[1]),L=Math.floor(l0),T=Math.floor(t0),R=Math.ceil(r0),B=Math.ceil(b0),w=R-L,h=B-T;
