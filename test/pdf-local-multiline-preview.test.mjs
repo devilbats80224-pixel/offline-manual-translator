@@ -297,9 +297,15 @@ test('actual Fo18 canonical primary current terminology projection obtains local
  const {captureCurrentLocalMultilineReadings}=await import('../src/pdf-local-multiline-preview.mjs'),{boundedSourceSHA256:sha}=await import('../src/bounded-source-sha.mjs'),{projectRequiredTerminology}=await import('../src/required-chamber-terminology.mjs');
  const {default:pack}=await import('../src/public-draft-result-pack.json',{with:{type:'json'}}),{default:catalog}=await import('../src/public-reconstructed-body-catalog.json',{with:{type:'json'}});
  const p=pack.find(v=>v.id==='foamtec-18'),source=p.body[0].lines[6],old=catalog.find(v=>v.edition===p.rawSHA&&v.page===1).members.find(v=>v.index===6).target,terms=new Map(),target=projectRequiredTerminology(source,old,terms,{retainHeldReading:true});
- assert.notEqual(target,old);assert.match(target,/TXZ® 腔室/u);
+ assert.equal(target,old,'current exact canonical target already contains the required terminology');assert.match(target,/TXZ® 腔室/u);
  const unit={orig:source,text:source,tr:null,boxes:[{},{}]},section={p:1,units:[unit]},body={lines:[source],result:[target],unresolved:[false]},marker=Object.freeze({sourceSHA:sha(source),targetSHA:sha(old),text:old,sourceOnly:true,review:true,paintAuthority:false,ownerApproved:false,primaryOnly:true,literal:false}),args={section,body,readPrimary:()=>marker,current:()=>true};
- assert.equal(captureCurrentLocalMultilineReadings(args).length,0);
+ assert.equal(captureCurrentLocalMultilineReadings(args).length,1);
+ assert.equal(captureCurrentLocalMultilineReadings({...args,readPrimary:()=>({...marker,nativeOnly:true})}).length,0);
+ // Exact previous canonical wording before the current authenticated target revision.
+ const legacy=old.replace('TXZ® 腔室','TXZ® CHAMBER'),historical=Object.freeze({...marker,text:legacy,targetSHA:sha(legacy)});
+ const historicArgs={...args,readPrimary:()=>historical};
+ assert.equal(captureCurrentLocalMultilineReadings(historicArgs).length,0);
+ assert.equal(captureCurrentLocalMultilineReadings({...historicArgs,ordinaryTerms:terms})[0]?.target,target);
  const [r]=captureCurrentLocalMultilineReadings({...args,ordinaryTerms:terms});assert.ok(r?.current());assert.equal(r.target,target);assert.equal(unit.tr,null);
  body.result[0]=target.replace('腔室','其他');assert.equal(r.current(),false);assert.equal(captureCurrentLocalMultilineReadings({...args,ordinaryTerms:terms}).length,0);
 });
