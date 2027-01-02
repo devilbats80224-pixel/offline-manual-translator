@@ -18,3 +18,11 @@ test('exact current Fo12 approved source fragments supply separate unchanged nat
  const args={edition:p.rawSHA,page:1,lines:q.body.lines,current:()=>true},reading=readExactLocalNativeGroup(g,args);assert.ok(reading?.current());assert.equal(reading.layout,'separate-physical-rows');assert.equal(reading.paintAuthority,false);
  assert.equal(readExactLocalNativeGroup(g,{...args,edition:'a'.repeat(64)}),null);const changed=q.body.lines.slice();changed[17]='wrong';assert.equal(readExactLocalNativeGroup(g,{...args,lines:changed}),null);
 });
+
+test('whole source guard exposes only closed first refusal, without falsely admitting any page',async()=>{
+ const {prepareOrdinaryCompleteSupplementSource}=await import('../src/ordinary-complete-supplement-source.mjs'),{ordinaryVisualStageEvidence,appendOrdinaryVisualStageEvidence}=await import('../src/ordinary-visual-completion.mjs');const a=[];
+ assert.equal(await prepareOrdinaryCompleteSupplementSource({onRefusal:r=>a.push(r)}),null);assert.deepEqual(a,['input']);
+ const stages=[];for(const r of ['native-owner','physical-rows','show-ineligible','show-geometry','show-role','style']){const stage='complete-supplement-source-proof-'+r+'-held';const e=ordinaryVisualStageEvidence({stage,source:'private'},5);assert.deepEqual(e,{stage,elapsedMs:5});appendOrdinaryVisualStageEvidence(stages,e);}
+ for(let i=0;i<80;i++)appendOrdinaryVisualStageEvidence(stages,ordinaryVisualStageEvidence({stage:'ordinary-owner-2-attempted'},10+i));assert.equal(stages.filter(e=>e.stage.includes('source-proof')).length,6);
+ assert.equal(ordinaryVisualStageEvidence({stage:'complete-supplement-source-proof-secret-held'},0),null);
+});

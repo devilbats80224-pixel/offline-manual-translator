@@ -45,3 +45,12 @@ test('same visible native source tile does not call paint again',()=>{
  const unit={orig:'HT4500-HARP1',tr:'HT4500-HARP1'},row={rowId:0,source:unit.orig,boxes:[[3,3,14,6]]},a=new Uint8ClampedArray(132).fill(255),before={width:20,height:10,getContext:()=>({getImageData:()=>({data:a})})};let draw=0;
  const target={canvas:{width:20,height:10},getImageData:()=>({data:a.slice()}),drawImage:()=>draw++};assert.equal(preserveUntranslatedSourceTiles({units:[unit],rows:[row],before,target,protectedBoxes:[],current:()=>true}).restored,0);assert.equal(draw,0);
 });
+
+test('actual literal owner can fail with precise closed reading, source or host role, never generic English promotion',async()=>{
+ const {captureCurrentPreservedLiteralPlacement}=await import('../src/ordinary-source-literal-retention.mjs'),{boundedSourceSHA256:sha}=await import('../src/bounded-source-sha.mjs'),{ordinaryVisualStageEvidence}=await import('../src/ordinary-visual-completion.mjs');
+ const code='HT4500-HARP1',args={unit:{orig:code,text:code,tr:null},row:{rowId:26,source:code,boxes:[[0,0,1,1]]},sourceOwner:{role:'native-extraction-source-items-only',sourceSHA:sha(code),indices:[90]},body:{lines:{26:code},result:{26:code}},current:()=>true};const a=[];
+ assert.equal(captureCurrentPreservedLiteralPlacement({...args,onRefusal:r=>a.push(r)}),null);assert.deepEqual(a,['reading-current']);
+ assert.equal(captureCurrentPreservedLiteralPlacement({...args,sourceOwner:{...args.sourceOwner,sourceSHA:sha('wrong')},onRefusal:r=>a.push(r)}),null);assert.deepEqual(a,['reading-current','owner-current']);
+ assert.deepEqual(ordinaryVisualStageEvidence({stage:'ordinary-literal-owner-26-reading-current-held',source:'private'},5),{stage:'ordinary-literal-owner-26-reading-current-held',elapsedMs:5});
+ assert.equal(ordinaryVisualStageEvidence({stage:'ordinary-literal-owner-26-private-held'},5),null);
+});

@@ -52,20 +52,27 @@ export function preserveUntranslatedSourceTiles({units,rows,rawItems,owners,phys
 // though no translated glyphs were generated. Prove actual mounted source
 // ink and exact unchanged target crop; no copy/draw or new rendering here.
 // A literal with lost or overwritten ink remains a placement hold.
-export function captureCurrentPreservedLiteralPlacement({unit,row,sourceOwner,before,target,body,current}={}){
+export function captureCurrentPreservedLiteralPlacement({unit,row,sourceOwner,before,target,body,current,onRefusal}={}){
+ const hold=reason=>{try{onRefusal?.(reason);}catch{}return null;};
  try{
   const ordinal=row?.rowId,source=unit?.orig,role=printedLiteralPolicy(source);
-  const base=()=>current?.()===true&&Number.isSafeInteger(ordinal)&&ordinal>=0&&unit?.orig===source&&unit.text===source&&unit.tr===source&&row.source===source&&body?.lines?.[ordinal]===source&&body.result?.[ordinal]===source&&body.unresolved?.[ordinal]!==true&&role.preserve&&['part-number-form','standalone-structured-identifier'].includes(role.role)&&sourceOwner?.role==='native-extraction-source-items-only'&&sourceOwner.sourceSHA===sha(source)&&sourceOwner.indices?.length>0&&before?.width===target?.canvas?.width&&before?.height===target?.canvas?.height;
-  if(!base()||!Array.isArray(row.boxes)||!row.boxes.length)return null;
+  if(!role.preserve||!['part-number-form','standalone-structured-identifier'].includes(role.role))return null;
+  const owner=()=>current?.()===true&&Number.isSafeInteger(ordinal)&&ordinal>=0&&unit?.orig===source&&unit.text===source&&row.source===source&&sourceOwner?.role==='native-extraction-source-items-only'&&sourceOwner.sourceSHA===sha(source)&&sourceOwner.indices?.length>0;
+  const reading=()=>unit.tr===source&&body?.lines?.[ordinal]===source&&body.result?.[ordinal]===source&&body.unresolved?.[ordinal]!==true;
+  const canvas=()=>before?.width===target?.canvas?.width&&before?.height===target?.canvas?.height;
+  const base=()=>owner()&&reading()&&canvas();
+  if(!owner())return hold('owner-current');
+  if(!reading())return hold('reading-current');
+  if(!canvas()||!Array.isArray(row.boxes)||!row.boxes.length)return hold('geometry');
   const input=before.getContext('2d'),rects=row.boxes.map(q=>{if(!Array.isArray(q)||q.length!==4||!q.every(Number.isFinite)||q[0]<0||q[1]<0||q[2]>before.width||q[3]>before.height||q[0]>=q[2]||q[1]>=q[3])return null;return Object.freeze([Math.floor(q[0]),Math.floor(q[1]),Math.ceil(q[2]),Math.ceil(q[3])]);});
-  if(rects.some(q=>!q))return null;
+  if(rects.some(q=>!q))return hold('geometry');
   const take=(ctx,q)=>ctx.getImageData(q[0],q[1],q[2]-q[0],q[3]-q[1]).data;
   const expected=rects.map(q=>take(input,q)),equal=(a,b)=>a.length===b.length&&a.every((n,i)=>n===b[i]);
   // There must be real visible nonuniform source ink, not a blank rectangle
   // with metadata claiming a literal, and every original alpha must be opaque.
-  if(expected.some(a=>!(a instanceof Uint8ClampedArray)||!a.length||a.some((n,i)=>i%4===3&&n!==255)||!a.some((n,i)=>i%4!==3&&n!==a[i%4])))return null;
+  if(expected.some(a=>!(a instanceof Uint8ClampedArray)||!a.length||a.some((n,i)=>i%4===3&&n!==255)||!a.some((n,i)=>i%4!==3&&n!==a[i%4])))return hold('source-ink');
   const stamp=JSON.stringify(row.boxes);let valid=true;
   const live=()=>{try{return valid=valid&&base()&&JSON.stringify(row.boxes)===stamp&&rects.every((q,i)=>equal(expected[i],take(input,q))&&equal(expected[i],take(target,q)));}catch{return valid=false;}};
-  return live()?Object.freeze({rowId:ordinal,source,translation:source,boxes:Object.freeze(rects),sourceOnly:true,paintAuthority:false,saveAuthority:false,current:live}):null;
- }catch{return null;}
+  return live()?Object.freeze({rowId:ordinal,source,translation:source,boxes:Object.freeze(rects),sourceOnly:true,paintAuthority:false,saveAuthority:false,current:live}):hold('host-current');
+ }catch{return hold('exception');}
 }
