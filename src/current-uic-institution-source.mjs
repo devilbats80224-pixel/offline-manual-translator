@@ -1,4 +1,5 @@
 import compactUI from './compact-uic-current-ui-source.json' with {type:'json'};
+import associations from './reviewed-accepted-page-associations.json' with {type:'json'};
 import {readPositiveApprovedSense} from './reviewed-accepted-page-associations.mjs';
 // Exact current UIC residual source owners only. The independently verified
 // p7 institution reading provides semantic source custody for the same
@@ -47,7 +48,15 @@ export function readCurrentUICInstitutionSource(source,record){
   if(!p||source.edition!==edition||h(source)!==p[0]||source.sourceMatches!==true||source.sourceBytes!==reference.sourceBytes||source.pageCount!==reference.pageCount||source.rotation!==reference.rotation||!same(source.view,reference.view))return null;
   const lines=compact?['UIC Nanotechnology','UNIVERSITY OF ILLINOIS','AT CHICAGO','Core Facility','COLLEGE OF ENGINEERING']:referenceCatalogue?.section?.lines;
   if(compact){
-   const q=compactUI.reference,r=readInstitutionWordmarkRelation(reference.objects[0].rgbaSHA,lines),a=r&&readAcceptedPageAssociation({edition,page:7,kind:'image',source:r.lines.join(' ')});
+   const q=compactUI.reference,r=readInstitutionWordmarkRelation(reference.objects[0].rgbaSHA,lines);
+   // The graphic's independently reviewed exact p7 artwork note is not a
+   // standalone native model candidate. Its historical accepted source pair
+   // differs from p6 only in layout spacing; do not offer either as a model
+   // option. Bind this exact p7 origin, known source artwork and target to
+   // the local graphic source proof; all live owner and placement validation
+   // below remains separately required.
+   const candidates=r?associations.pairs.filter(pair=>pair.sourceSHA===sha(r.lines.join(' '))&&pair.targetSHA===sha(r.target)&&pair.translation===r.target&&pair.origins.some(o=>o.edition===edition&&o.page===7&&o.kind==='image'&&o.evidenceSHA===q.evidenceSHA)):[];
+   const a=candidates.length===1?{sourceSHA:candidates[0].sourceSHA,targetSHA:candidates[0].targetSHA,translation:candidates[0].translation,evidenceSHA:q.evidenceSHA}:null;
    if(compact.source!==source||compact.pin.sourceMetadataSHA!==p[0]||compact.pin.reviewEvidenceSHA!==p[1]||!compactHeader()||h(reference)!==q.sourceMetadataSHA||!hex(q.reviewEvidenceSHA)||reference.objects[0].rgbaSHA!==q.originalAssetSHA||a?.sourceSHA!==q.sourceSHA||a.targetSHA!==q.targetSHA||a.evidenceSHA!==q.evidenceSHA||a.translation!==r.target)return null;
   }else if(h(record)!==p[1]||record.sourceReviewSHA!==p[0]||record.beforeSHA!==p[2]||record.afterSHA!==p[3]||!validateRecoveredInstitutionWordmark({q:referenceRecord,source:reference,cat:referenceCatalogue}))return null;
   const [ro]=reference.objects,owners=source.objects.filter(o=>o.disposition==='exact-source-protected-raster-preserved-without-localization'&&ownerFields.every(k=>same(o[k],ro[k])));
