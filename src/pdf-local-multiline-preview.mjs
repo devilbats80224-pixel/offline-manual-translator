@@ -615,7 +615,7 @@ export async function prepareNativeLocalMultilinePreview({unit,committedTarget=u
    if(!sourceDeltaSupports)return hold('inline-authored-source-support');
    if(naturalOrdinary&&current()){
     const foreignTextBlocked=(x,y)=>foreignTextPixels.some(q=>contains(q,x,y));
-    const fringeInput={marks:inline,shows:allShows.map(show=>({box:pixelRegions([show.bounds])[0],ink:authored.roles.find(r=>r.index===show.i)?.ink})),mounted:snapshot.data,original:old,clean,host:host.data,width:w,height:h,blocked,retainedVector,foreignTextBlocked,current};
+    const fringeInput={marks:inline,shows:allShows.map(show=>({index:show.i,box:pixelRegions([show.bounds])[0],ink:authored.roles.find(r=>r.index===show.i)?.ink})),mounted:snapshot.data,original:old,clean,host:host.data,width:w,height:h,blocked,retainedVector,foreignTextBlocked,current};
     const authoredShowFringe=inline?.length&&ordinaryRoleProof?.current()?captureOrdinaryAuthoredShowFringe(fringeInput):null;
     let omissionHold=null;
     const mergeInput={mounted:snapshot.data,localOriginal:old,clean,host:host.data,width:w,height:h,supports:sourceDeltaSupports,blocked,retainedVector,authoredBacking:true,foreignTextBlocked,selectedInkAt:(x,y)=>selectedShowPixels.some(q=>contains(q,x,y)),onHold:(r,detail)=>{omissionHold=r;ownerRefusal('selected-omission-'+r);note('selected-omission-'+r+'-held');for(const fact of [detail?.support,detail?.category]){const stage=ordinaryPhysicalFirstRefusalStage(sourceOrdinal,fact);if(stage)try{onStage?.(stage);}catch{}}}};
@@ -631,7 +631,7 @@ export async function prepareNativeLocalMultilinePreview({unit,committedTarget=u
      if(recorded?.current()){
       const measured=recorded.ranges.map(r=>{const q=r.box.map((v,i)=>v-(i%2?T:L)),s=allShows.find(s=>s.i===r.show),role=authored.roles.find(r=>r.index===s?.i);return s&&role&&overlap(q,pixelRegions([s.bounds])[0])?{box:q,ink:role.ink}:null;});
       if(measured.length===allShows.length&&measured.every(Boolean)){
-       const measuredFringe=captureOrdinaryAuthoredShowFringe({...fringeInput,shows:[...fringeInput.shows,...measured],current:()=>current()&&recorded.current()});
+       const measuredFringe=captureOrdinaryAuthoredShowFringe({...fringeInput,recordedSelection:{proof:recorded,origin:[L,T]},current:()=>current()&&recorded.current()});
        const candidate=measuredFringe&&mergeCurrentOrdinarySelectedSource({...mergeInput,authoredShowFringe:measuredFringe});
        if(candidate&&recorded.verifyOriginal()&&current()){merged=candidate;note('selected-omission-recorded-show-current');}else observed(!measuredFringe?'recorded-fringe-held':!candidate?'recorded-candidate-held':'recorded-original-held');
       }else observed('recorded-range-held');

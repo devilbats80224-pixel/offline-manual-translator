@@ -165,6 +165,10 @@ export function readAdaptiveRecordedOriginalFrame({page,canvas,viewport}={}){
 // source/display SHOW pairing derives measured actual paint bounds; no
 // guessed glyph halo or second source rendering. The caller must still
 // independently verify original/clean/host pixels and foreign ownership.
+const issuedRecordedSelectedShowRanges=new WeakSet();
+export function currentRecordedOrdinarySelectedShowRanges(proof){
+ try{return issuedRecordedSelectedShowRanges.has(proof)&&proof.current()===true;}catch{return false;}
+}
 export function readRecordedOrdinarySelectedShowRanges({page,canvas,viewport,sourceList,OPS,groups,hashes}={}){
  try{
   const recorded=readAdaptiveRecordedOriginalFrame({page,canvas,viewport});
@@ -180,6 +184,6 @@ export function readRecordedOrdinarySelectedShowRanges({page,canvas,viewport,sou
   if(!ranges.length||new Set(ranges.map(r=>r.show)).size!==ranges.length)return null;
   const current=()=>recorded.proof.current()&&bound.current()&&canvas.width===w&&canvas.height===h&&viewStamp(viewport)===stamp;
   const verifyOriginal=()=>current()&&readAdaptiveRecordedOriginalFrame({page,canvas,viewport})?.proof===recorded.proof&&current();
-  return current()?Object.freeze({ranges:Object.freeze(ranges),current,verifyOriginal,sourceOnly:true,paintAuthority:false,saveAuthority:false}):null;
+  if(!current())return null;const receipt=Object.freeze({ranges:Object.freeze(ranges),current,verifyOriginal,sourceOnly:true,paintAuthority:false,saveAuthority:false});issuedRecordedSelectedShowRanges.add(receipt);return receipt;
  }catch{return null;}
 }

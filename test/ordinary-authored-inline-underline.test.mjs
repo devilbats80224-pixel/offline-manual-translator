@@ -463,3 +463,13 @@ test('full selected SHOW counterfactual preserves only independently unchanged n
  counter.canvas.pixels[(1*w+1)*4]=255;assert.equal(projectOrdinarySharedSelectedClean(opts),null,'changed independent proof invalidates retention');
  valid=false;assert.equal(projectOrdinarySharedSelectedClean(opts),null);
 });
+
+test('actual Fo03 p8 recorded selected SHOW327 fringe on retained white vector backing is not foreign vector ink',async()=>{
+ const {ordinaryRecordedVectorFringePixel}=await import('../src/ordinary-authored-inline-underline.mjs');
+ const clean=[255,255,255,255],ink=[0,0,0];
+ for(const shade of [252,235,233,254]){
+  const original=[shade,shade,shade,255],input={original,mounted:original.slice(),clean,host:original.slice(),ink};
+  assert.equal(ordinaryRecordedVectorFringePixel(input),true);
+  for(const q of [{clean:[0,0,0,255]},{host:[0,0,0,255]},{original:[0,80,160,255]},{mounted:[0,80,160,255],host:[0,80,160,255]},{clean:[255,255,255,0]},{ink:[255,0,0]}])assert.equal(ordinaryRecordedVectorFringePixel({...input,...q}),false);
+ }
+});

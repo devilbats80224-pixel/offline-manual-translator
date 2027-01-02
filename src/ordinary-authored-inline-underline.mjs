@@ -2,7 +2,7 @@ import {boundedSourceSHA256 as sha} from './bounded-source-sha.mjs';
 import {quantizedOrdinaryAuthoredInk} from './ordinary-selected-source-delta.mjs';
 import {pdfVectorMarks} from './pdf-style.mjs';
 import {readAcceptedPageAssociation} from './reviewed-accepted-page-associations.mjs';
-import {bindOrdinaryPreviewDisplayShows,recoveredNativeDisplayCropTaskFinished} from './native-recovered-display-binding.mjs';
+import {bindOrdinaryPreviewDisplayShows,recoveredNativeDisplayCropTaskFinished,currentRecordedOrdinarySelectedShowRanges} from './native-recovered-display-binding.mjs';
 import {bindAdaptiveRecoveredAlphaPaintFilter} from './pdf-native-display-replacement.mjs';
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b),rect=q=>Array.isArray(q)&&q.length===4&&q.every(Number.isFinite)&&q[0]<q[2]&&q[1]<q[3],overlap=(a,b)=>a[0]<b[2]&&b[0]<a[2]&&a[1]<b[3]&&b[1]<a[3];
 const issuedOrdinaryUnderlineBindings=new WeakSet();
@@ -285,18 +285,33 @@ export function proveOrdinarySharedAuthoredMarkDelta({marks,project,mounted,host
 // Accept only source-owned, opaque, independently omitted flat backing with
 // exactly the current mounted/host pixel. No arbitrary pixel allowance or
 // foreign/vector erasure; this does not authorize new target ink.
+// Actual source-only selected omission with independently retained white
+// vector backing. The conservative vector envelope is not foreign ink.
+// This arithmetic alone grants no authority: the caller must bind it to
+// the live operation record, exact source role and source/host crop.
+export function ordinaryRecordedVectorFringePixel({original,mounted,host,clean,ink}={}){
+ const eq=(a,b)=>a?.length===4&&b?.length===4&&Array.from(a).every((v,i)=>v===b[i]),paper=[255,255,255,255];
+ return eq(clean,paper)&&!eq(original,clean)&&eq(mounted,host)&&quantizedOrdinaryAuthoredInk(original,clean,ink)&&(eq(mounted,clean)||quantizedOrdinaryAuthoredInk(mounted,clean,ink));
+}
 const authoredShowFringes=new WeakMap();
-export function captureOrdinaryAuthoredShowFringe({marks,shows,mounted,original,clean,host,width:w,height:h,blocked,retainedVector,foreignTextBlocked,current}={}){
+export function captureOrdinaryAuthoredShowFringe({marks,shows,mounted,original,clean,host,width:w,height:h,blocked,retainedVector,foreignTextBlocked,current,recordedSelection=null}={}){
  try{
   if(current?.()!==true||!Number.isSafeInteger(w)||!Number.isSafeInteger(h)||w<=0||h<=0||![mounted,original,clean,host].every(p=>p instanceof Uint8ClampedArray&&p.length===w*h*4)||!Array.isArray(marks)||!marks.length||marks.some(m=>!issuedOrdinaryUnderlineBindings.has(m))||!Array.isArray(shows)||!shows.length||![blocked,retainedVector,foreignTextBlocked].every(f=>typeof f==='function'))return null;
-  const actual=shows.map(s=>({box:s.box,ink:s.ink?.match(/^#([a-f0-9]{2})([a-f0-9]{2})([a-f0-9]{2})$/u)?.slice(1).map(v=>parseInt(v,16))}));if(actual.some(s=>!rect(s.box)||!s.ink))return null;
+  const actual=shows.map(s=>({index:s.index,box:s.box,ink:s.ink?.match(/^#([a-f0-9]{2})([a-f0-9]{2})([a-f0-9]{2})$/u)?.slice(1).map(v=>parseInt(v,16))}));if(actual.some(s=>!rect(s.box)||!s.ink))return null;
+  const proof=recordedSelection?.proof,origin=recordedSelection?.origin,measured=[];
+  if(recordedSelection){
+   if(!currentRecordedOrdinarySelectedShowRanges(proof)||!Array.isArray(origin)||origin.length!==2||!origin.every(Number.isSafeInteger)||!proof.verifyOriginal())return null;
+   for(const r of proof.ranges){const s=actual.find(s=>s.index===r.show),q=r.box.map((v,i)=>v-origin[i%2]);if(!s||!rect(q)||q[0]>=s.box[2]||s.box[0]>=q[2]||q[1]>=s.box[3]||s.box[1]>=q[3])return null;measured.push({box:q,ink:s.ink});}
+   if(measured.length!==actual.length||new Set(actual.map(s=>s.index)).size!==actual.length)return null;
+  }
   const token=Object.freeze({sourceOnly:true,paintAuthority:false,saveAuthority:false});
   authoredShowFringes.set(token,{mounted,original,clean,host,w,h,current,allows:(x,y)=>{
-   if(!current()||blocked(x,y)||retainedVector(x,y)||foreignTextBlocked(x,y))return false;
+   if(!current()||blocked(x,y)||foreignTextBlocked(x,y))return false;
    const k=(y*w+x)*4,a=original.subarray(k,k+4),c=clean.subarray(k,k+4),m=mounted.subarray(k,k+4),j=host.subarray(k,k+4),paper=[255,255,255,255];
+   if(retainedVector(x,y))return !!proof&&currentRecordedOrdinarySelectedShowRanges(proof)&&measured.some(s=>s.box[0]<=x&&x<s.box[2]&&s.box[1]<=y&&y<s.box[3]&&ordinaryRecordedVectorFringePixel({original:a,mounted:m,clean:c,host:j,ink:s.ink}));
    const eq=(x,y)=>x.every((v,i)=>v===y[i]);
    if(!eq(c,paper)||eq(a,c)||!eq(m,j))return false;
-   return actual.some(s=>s.box[0]<=x&&x<s.box[2]&&s.box[1]<=y&&y<s.box[3]&&quantizedOrdinaryAuthoredInk(a,c,s.ink)&&(eq(m,c)||quantizedOrdinaryAuthoredInk(m,c,s.ink)));
+   return [...actual,...(proof&&currentRecordedOrdinarySelectedShowRanges(proof)?measured:[])].some(s=>s.box[0]<=x&&x<s.box[2]&&s.box[1]<=y&&y<s.box[3]&&quantizedOrdinaryAuthoredInk(a,c,s.ink)&&(eq(m,c)||quantizedOrdinaryAuthoredInk(m,c,s.ink)));
   }});return token;
  }catch{return null;}
 }
