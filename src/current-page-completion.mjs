@@ -1,3 +1,5 @@
+import {hasTranslationAssociationPageReceipt} from './translation-time-association.mjs';
+import {readAcceptedPageAssociation} from './reviewed-accepted-page-associations.mjs';
 import {readNativeRunInCelsiusPhysicalRows,readNativeRunInCelsiusPhysicalGroup} from './native-run-in-celsius-source.mjs';
 // One page's actual in-product source/read/association/Preview evidence.
 // Output is diagnostic state only, never translation, placement or storage authority.
@@ -56,7 +58,14 @@ function prepareCurrentNativePageObservation({doc,entry,page,current}={}){
    const wholePending=!recoveredPlaced&&((r.sourceSemanticGroupMembers??[]).length>1&&r.sourceSemanticGroupReading!=='whole-reading-screened'||(r.sourceGroupMemberOrdinals??[]).length>1&&r.sourceGroupReading!=='whole-reading-screened');
    const translated=r.state==='reading-screen-clear'&&!entry.unresolved?.[i]&&!wholePending&&han.test(targets[i]??'')&&sourceSHA!==targetSHA;
    const a=assoc?.rows[i],associated=a?.ordinal===i&&a.sourceSHA===sourceSHA&&a.targetSHA===targetSHA&&(['verified-current-relation','existing-reviewed-context'].includes(a.state)||a.state==='existing-reviewed-seed-context'&&!!a.reviewedContext);
-   const readingState=owned&&(literal||translated)?literal?'protected-literal':'reading-screen-clear':'held',associationState=owned&&translated&&associated?'verified-current':'held',
+   // Restored current archived readings do not run the fresh translation
+   // sealer. The already accepted exact source-origin association is still
+   // independently observable on a genuinely current native-owned row.
+   // This is read-only evidence: no new receipt, placement or Store. An
+   // explicit missing/held/malformed live row is not superseded.
+   const archived=association===null&&!hasTranslationAssociationPageReceipt(entry)&&owned&&translated?readAcceptedPageAssociation({edition,page,kind:'body',source:sources[i]}):null;
+   const acceptedArchived=archived?.sourceSHA===sourceSHA&&archived?.targetSHA===targetSHA&&archived?.translation===targets[i]&&archived?.edition===edition&&archived?.page===page;
+   const readingState=owned&&(literal||translated)?literal?'protected-literal':'reading-screen-clear':'held',associationState=owned&&translated&&(associated||acceptedArchived)?'verified-current':'held',
     placementState=owned&&translated&&(matchingPlacement(placement?.ordinary,edition,page,'row',[i],sourceSHA,targetSHA,recovered)||recoveredPlaced)?'verified-preview':'held';
    const state=!owned||!hex(sourceSHA)||!hex(targetSHA)?'source-held':literal?'protected-literal':!translated?'translation-held':associationState!=='verified-current'?'association-held':placementState==='verified-preview'?'verified-preview':'placement-held';
    groups.push({kind:'row',members:[i],sourceSHA,targetSHA,readingState,associationState,placementState,state,nextAction:nextAction(state)});

@@ -102,3 +102,28 @@ test('passive current-page audit exposes the exact entered/returned phase on ref
  assert.equal(await observeCurrentNativePageYielding(args,async()=>true),null);
  assert.deepEqual(phases,['coverage-entered','coverage-returned','association-entered']);
 });
+
+test('Fo13 actual current native-owned accepted page rows retain exact source association when restored archive has no live translation-time receipt; no placement or foreign grant',async()=>{
+ const {default:packs}=await import('../src/public-draft-result-pack.json',{with:{type:'json'}}),{readAcceptedPageAssociation}=await import('../src/reviewed-accepted-page-associations.mjs');
+ const pack=packs.find(p=>p.rawSHA==='fb13fa4bc3db01823fa9c11b8425efb7b217bf77f2fb5c4f4c368acbede93899');
+ // Actual closed 16492f79 selected native coverage lists these exact source
+ // hashes with association-held despite same-page independently accepted
+ // body pairs. The controlled diagnostic test never credits placement.
+ for(const page of [4,5]){
+  const raw=pack.body[page-1],entry={...raw,lines:raw.lines.slice(),result:raw.result.slice(),unresolved:raw.unresolved.slice()},section={p:page,units:entry.lines.map(text=>({orig:text,text}))},doc={fileDigest:pack.rawSHA,sections:Array.from({length:pack.pages},(_,i)=>i+1===page?section:{p:i+1})};
+  const eligible=entry.lines.map((source,i)=>{const a=readAcceptedPageAssociation({edition:doc.fileDigest,page,kind:'body',source});return a?.translation===entry.result[i]&&source!==entry.result[i]&&/\p{Script=Han}/u.test(entry.result[i]);});
+  assert.ok(eligible.filter(Boolean).length>=10);
+  const coverage={nativeItemScope:{unboundItemCount:1},rows:entry.lines.map((source,ordinal)=>({page,ordinal,state:source===entry.result[ordinal]?'exact-printed-literal':'reading-screen-clear',nativeSourceItems:{role:'native-extraction-source-items-only',sourceSHA:sha(source)}}))};
+  const args={doc,entry,page,current:()=>true,readCoverage:()=>coverage,readAssociation:()=>null,readParagraphs:()=>[],readPlacement:()=>null};
+  const view=()=>observeCurrentNativePage(args),r=view();
+  assert.equal(r.state,'source-held','unbound native owners remain held');
+  assert.equal(r.saveVerified,false);assert.equal(r.graphicAcceptance,'unknown');assert.equal(r.automaticPromotion,false);
+  for(const [i,e] of eligible.entries())if(e){const row=r.groups.find(g=>g.members[0]===i);assert.equal(row.associationState,'verified-current','exact accepted restored current row '+page+':'+i);assert.equal(row.placementState,'held');}
+  const i=eligible.indexOf(true),row=coverage.rows[i],source=entry.lines[i],target=entry.result[i];
+  entry.result[i]='其他不相關中文';assert.equal(view().groups[i].associationState,'held');entry.result[i]=target;
+  row.nativeSourceItems.sourceSHA=h;assert.equal(view().groups[i].state,'source-held');row.nativeSourceItems.sourceSHA=sha(source);
+  doc.fileDigest=h;assert.equal(view().groups[i].associationState,'held');doc.fileDigest=pack.rawSHA;
+  const explicit={edition:doc.fileDigest,page,rows:entry.lines.map((s,n)=>({ordinal:n,sourceSHA:sha(s),targetSHA:sha(entry.result[n]),state:'target-reproof-held'}))};
+  assert.equal(observeCurrentNativePage({...args,readAssociation:()=>explicit}).groups[i].associationState,'held','explicit live hold never overridden');
+ }
+});

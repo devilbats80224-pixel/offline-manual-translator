@@ -167,15 +167,17 @@ test('serialized reviewed damaged logical whole role is retained as history only
  const foreign=structuredClone(serialized);foreign[0].whole[0].sourceRole='foreign';assert.equal(historyAssociationEvidence(foreign,x.doc.fileDigest,entries),undefined);
 });
 test('immediate page observer reads only exact private current page association, no copy or other page',async()=>{
- const {readTranslationAssociationPageEvidence}=await import('../src/translation-time-association.mjs'),x=fixture();
+ const {readTranslationAssociationPageEvidence,hasTranslationAssociationPageReceipt}=await import('../src/translation-time-association.mjs'),x=fixture();
+ assert.equal(hasTranslationAssociationPageReceipt(x.entry),false);
  assert.equal(readTranslationAssociationPageEvidence(x.doc,x.entry,1),null);
  assert.equal(await sealTranslationAssociationPage(x),true);
+ assert.equal(hasTranslationAssociationPageReceipt(x.entry),true);
  const r=readTranslationAssociationPageEvidence(x.doc,x.entry,1);
  assert.deepEqual(r,readTranslationAssociationEvidence(x.doc,[x.entry])[0]);
  assert.equal(readTranslationAssociationPageEvidence(x.doc,{...x.entry},1),null);
  assert.equal(readTranslationAssociationPageEvidence({...x.doc},x.entry,1),null);
  assert.equal(readTranslationAssociationPageEvidence(x.doc,x.entry,2),null);
- x.entry.result[0]='foreign';assert.equal(readTranslationAssociationPageEvidence(x.doc,x.entry,1),null);
+ x.entry.result[0]='foreign';assert.equal(readTranslationAssociationPageEvidence(x.doc,x.entry,1),null);assert.equal(hasTranslationAssociationPageReceipt(x.entry),true);
 });
 
 test('complete source-owned page and history above former row/page caps remain valid, changed source is rejected',async()=>{

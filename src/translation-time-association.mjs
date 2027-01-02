@@ -221,6 +221,9 @@ export function readTranslationAssociationEvidence(doc,entries){
 }
 // Current page-only observer reads the exact existing private commit receipt.
 // It never adds a history brand or persists any candidate.
+// Distinguish a never-sealed archived page from an existing stale/held
+// time-of-translation record, without re-running or exposing that receipt.
+export const hasTranslationAssociationPageReceipt=entry=>receipts.has(entry);
 export function readTranslationAssociationPageEvidence(doc,entry,page){
  try{
   const r=receipts.get(entry);if(!r||r.doc!==doc||r.evidence.edition!==ownData(doc,'fileDigest')?.value||r.evidence.page!==page)return null;
