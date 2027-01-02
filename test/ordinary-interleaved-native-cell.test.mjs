@@ -54,3 +54,11 @@ test('ordinary local physical composition preserves exact native owner ordinals 
  assert.deepEqual(result.map(r=>r.ordinal),[17,19]);
  assert.deepEqual(result[0].memberOrdinals,[17,18]);assert.deepEqual(result[1].memberOrdinals,[19]);assert.deepEqual(result[0].indices,[0,1]);
 });
+
+test('authored native source-clean refusal carries exact selected omission reason and owner before target layout',async()=>{
+ const {ordinaryAuthoredOwnerRefusalStage}=await import('../src/ordinary-source-stage-diagnostic.mjs'),{ordinaryVisualStageEvidence}=await import('../src/ordinary-visual-completion.mjs');
+ for(const reason of ['local-outside','opacity','protected-backing','host-selected-current','source-coverage']){
+  const stage=ordinaryAuthoredOwnerRefusalStage(10,'selected-omission-'+reason);assert.equal(stage,'local-authored-owner-10-selected-omission-'+reason+'-held');assert.deepEqual(ordinaryVisualStageEvidence({stage,source:'private'},11),{stage,elapsedMs:11});
+ }
+ assert.equal(ordinaryAuthoredOwnerRefusalStage(10,'selected-omission-private'),null);
+});

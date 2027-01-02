@@ -579,7 +579,7 @@ export async function prepareNativeLocalMultilinePreview({unit,committedTarget=u
    if(naturalOrdinary&&current()){
     const foreignTextBlocked=(x,y)=>foreignTextPixels.some(q=>contains(q,x,y));
     const authoredShowFringe=inline?.length&&ordinaryRoleProof?.current()?captureOrdinaryAuthoredShowFringe({marks:inline,shows:allShows.map(show=>({box:pixelRegions([show.bounds])[0],ink:authored.roles.find(r=>r.index===show.i)?.ink})),mounted:snapshot.data,original:old,clean,host:host.data,width:w,height:h,blocked,retainedVector,foreignTextBlocked,current}):null;
-    merged=mergeCurrentOrdinarySelectedSource({mounted:snapshot.data,localOriginal:old,clean,host:host.data,width:w,height:h,supports:sourceDeltaSupports,blocked,retainedVector,authoredBacking:true,foreignTextBlocked,selectedInkAt:(x,y)=>selectedShowPixels.some(q=>contains(q,x,y)),authoredShowFringe,onHold:r=>note('selected-omission-'+r+'-held')});if(merged)note('selected-omission-source-current');
+    merged=mergeCurrentOrdinarySelectedSource({mounted:snapshot.data,localOriginal:old,clean,host:host.data,width:w,height:h,supports:sourceDeltaSupports,blocked,retainedVector,authoredBacking:true,foreignTextBlocked,selectedInkAt:(x,y)=>selectedShowPixels.some(q=>contains(q,x,y)),authoredShowFringe,onHold:r=>{ownerRefusal('selected-omission-'+r);note('selected-omission-'+r+'-held');}});if(merged)note('selected-omission-source-current');
    }
    if(!merged)merged=mixedInk?mergeOrdinaryMixedLocalSkuBacking({mounted:snapshot.data,localOriginal:old,clean,host:host.data,width:w,height:h,supports,roles:mixedSourceRoles,blocked}):mergeMountedNativeMultilinePixels({mounted:snapshot.data,localOriginal:old,clean,host:host.data,width:w,height:h,supports,ink:rgb,blocked,retainedVector});
   }
