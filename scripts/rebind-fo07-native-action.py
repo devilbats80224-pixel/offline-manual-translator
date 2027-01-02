@@ -1,7 +1,7 @@
 """Regenerate only the source-qualified Fo07 Step27 native action.
 
 Run with the existing approved SentencePiece environment and native encoder:
-python scripts/rebind-fo07-native-action.py OLD_INDEX SRC_VOCAB TGT_VOCAB NATIVE_ENCODER OUTPUT_DIRECTORY
+python scripts/rebind-fo07-native-action.py OLD_INDEX SRC_VOCAB TGT_VOCAB NATIVE_ENCODER OUTPUT_DIRECTORY [PRIOR_R4_MANIFEST]
 
 Produces a candidate index and manifest/receipt in an isolated directory.
 No model weights, original pages, frames, networks or release are touched.
@@ -9,13 +9,14 @@ No model weights, original pages, frames, networks or release are touched.
 import copy, hashlib, json, pathlib, subprocess, sys, unicodedata
 import sentencepiece as sp
 root = pathlib.Path(__file__).resolve().parents[1]
-old_path, source_vocab, target_vocab, encoder, output = map(pathlib.Path, sys.argv[1:])
+old_path, source_vocab, target_vocab, encoder, output = map(pathlib.Path, sys.argv[1:6])
 H = lambda x: hashlib.sha256(x).hexdigest()
 read = lambda p: json.loads(p.read_bytes())
 norm = lambda s: ' '.join(unicodedata.normalize('NFKC', s).split())
 def need(value, msg):
     if not value: raise ValueError(msg)
-manifest = read(root/'src/trained-mozilla-public-release-assets.json')
+manifest = read(pathlib.Path(sys.argv[6]) if len(sys.argv)>6 else root/'src/trained-mozilla-public-release-assets.json')
+need(manifest['releaseTag']=='trained-native-zh-hant-semiconductor-20270102-r4','exact historic R4 manifest required')
 old_bytes = old_path.read_bytes()
 for name,path in [('mozilla-native-index',old_path),('mozilla-srcvocab',source_vocab),('mozilla-trgvocab',target_vocab)]:
     raw=path.read_bytes();pin=manifest['assets'][name]

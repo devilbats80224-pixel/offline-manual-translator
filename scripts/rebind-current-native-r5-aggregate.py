@@ -1,12 +1,12 @@
 """Compile the exact source-approved Fo13 and technical source additions into
 the existing Fo07 R5 candidate. Reuse actual native tokenizer proof, model/
 vocabulary assets stay unchanged. Nothing is published.
-Args: FO07_INDEX TOKEN_PROOF SRC_VOCAB TGT_VOCAB NATIVE_ENCODER OUTPUT_DIR
+Args: FO07_INDEX TOKEN_PROOF SRC_VOCAB TGT_VOCAB NATIVE_ENCODER OUTPUT_DIR [PRIOR_R4_MANIFEST]
 """
 import copy,hashlib,json,pathlib,subprocess,sys,unicodedata
 import sentencepiece as sp
 root=pathlib.Path(__file__).resolve().parents[1]
-fo07,proof_path,src_vocab,tgt_vocab,encoder,out=map(pathlib.Path,sys.argv[1:])
+fo07,proof_path,src_vocab,tgt_vocab,encoder,out=map(pathlib.Path,sys.argv[1:7])
 H=lambda x:hashlib.sha256(x).hexdigest()
 read=lambda p:json.loads(p.read_bytes())
 norm=lambda x:' '.join(unicodedata.normalize('NFKC',x).split())
@@ -14,7 +14,8 @@ def need(x,m):
  if not x:raise ValueError(m)
 prior=read(fo07);idx=copy.deepcopy(prior)
 need(H(fo07.read_bytes())=='3851919c42f31e65e3c7bcb5acac5fd91bc925668ee2034cf8e9de82ddcbebd0','exact Fo07-only candidate pin')
-manifest=read(root/'src/trained-mozilla-public-release-assets.json')
+manifest=read(pathlib.Path(sys.argv[7]) if len(sys.argv)>7 else root/'src/trained-mozilla-public-release-assets.json')
+need(manifest['releaseTag']=='trained-native-zh-hant-semiconductor-20270102-r4','exact historic R4 manifest required')
 for key,path in [('mozilla-srcvocab',src_vocab),('mozilla-trgvocab',tgt_vocab)]:
  pin=manifest['assets'][key];need(H(path.read_bytes())==pin['sha256'] and path.stat().st_size==pin['bytes'],'vocab pin')
 sp_s=sp.SentencePieceProcessor(model_file=str(src_vocab));sp_t=sp.SentencePieceProcessor(model_file=str(tgt_vocab))
