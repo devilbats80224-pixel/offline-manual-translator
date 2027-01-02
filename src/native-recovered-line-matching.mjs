@@ -205,6 +205,16 @@ export function planCountedBomProtectedTop({left,right,top,bottom,baseline}={},b
   }return next>baseline?next:null;
  }catch{return null;}
 }
+// Same protected-edge rule in the opposite direction. A foreign next row
+// may conservatively intersect the trailing margin without containing any
+// of this owner's source ink. The caller must prove removed pixels unchanged.
+export function planCountedBomProtectedBottom({left,right,top,bottom,baseline}={},blockers){
+ try{if(![left,right,top,bottom,baseline].every(Number.isFinite)||left>=right||bottom>=baseline||baseline>=top||!Array.isArray(blockers)||blockers.some(q=>!rect(q)))return null;
+  let next=bottom;for(const [l,b,r,t] of blockers){if(l>=right||r<=left||b>=top||t<=bottom)continue;
+   if(t>=baseline||b>bottom)return null;next=Math.max(next,t);
+  }return next<baseline?next:null;
+ }catch{return null;}
+}
 export function countedBomTrimmedBandUnchanged(a,b){
  try{return ArrayBuffer.isView(a)&&ArrayBuffer.isView(b)&&a.length===b.length&&a.length>0&&a.length%4===0&&a.every((v,i)=>v===b[i]);}catch{return false;}
 }

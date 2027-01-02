@@ -30,7 +30,7 @@ import {readOrdinaryAdaptiveCoverOperation} from './ordinary-native-draft-owner.
 import {readAdjacentRawImageIdentity,adjacentWordmarkDimensions,bindAdjacentWordmarkArtwork,bindCompositeWordmarkArtwork,hasCompositeWordmark,planAdjacentWordmarkCaption} from './reviewed-adjacent-wordmark.mjs';
 import {spliceOrdinaryStampedPage} from './ordinary-stamped-source-splice.mjs';
 import {captureBoundedNativeLogicalOmissionTranscript} from './pdf-native-scoped-omission.mjs';
-import {readOwnedCountedSkuGlyphAnchor,planCountedBomProtectedTop,countedBomTrimmedBandUnchanged,collectIndependentCountedBomRows,fitIndependentCountedBomRows,countedBomRawOwnerScope,retainIndependentCountedBomOwners} from './native-recovered-line-matching.mjs';
+import {readOwnedCountedSkuGlyphAnchor,planCountedBomProtectedTop,planCountedBomProtectedBottom,countedBomTrimmedBandUnchanged,collectIndependentCountedBomRows,fitIndependentCountedBomRows,countedBomRawOwnerScope,retainIndependentCountedBomOwners} from './native-recovered-line-matching.mjs';
 import {prepareOrdinaryRecoveredGroupPreview,prepareOrdinaryCompleteSupplementPreview} from './ordinary-recovered-group-preview.mjs';
 import {readNativeRunInCelsiusPhysicalGroup} from './native-run-in-celsius-source.mjs';
 import {ordinaryAdjacentSelectedLabelCohorts,prepareOrdinarySelectedLabelGroupPreview} from './ordinary-selected-label-group-preview.mjs';
@@ -2006,7 +2006,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
     const hasDraftGraphic=p=>p===previewPage&&draftGraphicLease?.current()===true;
     const uiCheckpoint=previewPage!==null&&typeof artworkControl.uiCheckpoint==='function'?artworkControl.uiCheckpoint:null;
     const uiLayoutPhase=(phase,at)=>{ordinarySourceStage(phase);try{if(uiCheckpoint)artworkControl.uiLayoutPhase?.(phase,at);
-      if(visualLane&&(['ui-layout-enter','ui-layout-host-admitted','ui-layout-legacy-start','ui-layout-legacy-end','ui-layout-native-deferred','ui-layout-admission-end','ui-layout-compose-start','ui-layout-original-ready','ui-layout-ordinary-start','ui-layout-ordinary-remainder-start','ui-layout-ordinary-remainder-end','ui-layout-ordinary-initial-groups-start','ui-layout-ordinary-initial-groups-end','ui-layout-ordinary-row-loop-start','ui-layout-ordinary-row-loop-end','ui-layout-ordinary-end','ui-layout-compose-end','ui-layout-damaged-prepare-start','ui-layout-damaged-prepare-end','ui-layout-damaged-merge-start','ui-layout-damaged-merge-end'].includes(phase)||/^ui-layout-ordinary-bom-(?:group-eligible|fit-current|fit-held|held-(?:source|link|geometry|separator|anchor|blocker|right|dimensions|white|fit|target|stamp|exception))$/u.test(phase)))artworkControl.nativeVisualDraftObserve?.(Object.freeze({phase:'layout-stage',page:previewPage,stage:phase}));
+      if(visualLane&&(['ui-layout-enter','ui-layout-host-admitted','ui-layout-legacy-start','ui-layout-legacy-end','ui-layout-native-deferred','ui-layout-admission-end','ui-layout-compose-start','ui-layout-original-ready','ui-layout-ordinary-start','ui-layout-ordinary-remainder-start','ui-layout-ordinary-remainder-end','ui-layout-ordinary-initial-groups-start','ui-layout-ordinary-initial-groups-end','ui-layout-ordinary-row-loop-start','ui-layout-ordinary-row-loop-end','ui-layout-ordinary-end','ui-layout-compose-end','ui-layout-damaged-prepare-start','ui-layout-damaged-prepare-end','ui-layout-damaged-merge-start','ui-layout-damaged-merge-end'].includes(phase)||/^ui-layout-ordinary-bom-(?:group-eligible|fit-current|fit-held|held-(?:source|native-owner|link|geometry|separator|anchor|blocker|right|dimensions|white|fit|target|stamp|exception))$/u.test(phase)))artworkControl.nativeVisualDraftObserve?.(Object.freeze({phase:'layout-stage',page:previewPage,stage:phase}));
       }catch{/* passive only */}};
     if(uiCheckpoint)await uiCheckpoint();uiLayoutPhase('ui-layout-enter');
     const adaptiveUiPhases=new Set([...preparedNativePreviewPhases,...ordinaryFastHoldStages,'retained-literal-start','retained-literal-end','local-multiline-start','local-multiline-end','white-paragraph-start','white-paragraph-end','ordinary-fast-begin','ordinary-fast-original-frame-current','ordinary-fast-source-ready','ordinary-fast-target-ready','ordinary-fast-committed','ordinary-fast-layout-current','adaptive-owner-loop-enter','adaptive-source-readback','adaptive-read-original','adaptive-read-clean','adaptive-preview-source-clip-current','adaptive-preview-source-neighbor-start','adaptive-preview-source-neighbor-original-reused','adaptive-preview-source-neighbor-end','adaptive-preview-source-vector-start','adaptive-preview-source-vector-original-reused','adaptive-preview-source-vector-end','adaptive-preview-source-recorded-envelope-start','adaptive-preview-source-recorded-envelope-end','adaptive-preview-source-filter-start','adaptive-preview-source-filter-end','adaptive-preview-source-measured-start','adaptive-preview-source-measured-end','adaptive-target-fit','adaptive-target-fit-current','adaptive-target-visible','adaptive-preview-optical-graph','adaptive-preview-direct-glyph-rows','adaptive-preview-direct-glyph-layer','adaptive-preview-direct-glyph-layer-current','adaptive-preview-direct-physical','adaptive-preview-direct-current','adaptive-preview-direct-source-claimed-held','adaptive-preview-optical-graph-current','adaptive-preview-optical-image-copy-current','adaptive-preview-reopen','adaptive-preview-physical','adaptive-filtered-source-cohort-render','adaptive-filtered-source-cohort-current','adaptive-filtered-source-cohort-held','adaptive-filtered-source-cohort-decoration-held','adaptive-filtered-source-cohort-geometry-held','adaptive-filtered-source-whole-owner-decoration-held','adaptive-filtered-source-whole-owner-geometry-held','adaptive-filtered-source-whole-owner-page-held','adaptive-filtered-source-whole-owner-opacity-held','adaptive-filtered-source-whole-owner-protected-held','adaptive-filtered-source-whole-owner-unowned-held','adaptive-filtered-source-whole-owner-ambiguous-held','adaptive-filtered-source-whole-owner-outside-own-held','adaptive-filtered-source-whole-owner-blank-held','adaptive-filtered-source-partial-owner-render','adaptive-filtered-source-partial-owner-current','adaptive-filtered-source-partial-owner-row-current','adaptive-filtered-source-whole-owner-render','adaptive-filtered-source-whole-owner-render-held','adaptive-filtered-source-whole-owner-current','adaptive-filtered-source-whole-owner-row-current','adaptive-preview-isolated-source','adaptive-preview-isolated-target','adaptive-target-image-operator-current','adaptive-target-image-render','adaptive-target-image-current','adaptive-preview-resource-current','adaptive-owner-prepare-current','adaptive-owner-prepare-held','adaptive-owner-compose-current','adaptive-owner-compose-held','adaptive-owner-accepted','adaptive-owner-body-carry-current','adaptive-owner-body-carry-prior-frame-held','adaptive-owner-body-carry-owner-held','adaptive-owner-body-carry-artifact-held','adaptive-owner-body-carry-source-current-held','adaptive-owner-body-carry-protected-delta-held','adaptive-owner-body-carry-region-held','adaptive-owner-body-carry-prior-token-held']);
@@ -4822,14 +4822,16 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
                expected=part.wholeRun?tail.x-.28:tail.x+tail.w*m.measureText(part.suffix+' ').width/m.measureText(tail.text.trim()).width;
               }
               const prev=group[i-1]?.box,next=group[i+1]?.box;
-              const originalTop=prev?(prev.y+b.y)/2+b.h*.45:b.y+b.h-.8,bottom=next?(next.y+b.y)/2+b.h*.45:b.y-b.h*.24;
-              let top=originalTop;
+              const originalTop=prev?(prev.y+b.y)/2+b.h*.45:b.y+b.h-.8,originalBottom=next?(next.y+b.y)/2+b.h*.45:b.y-b.h*.24;
+              let top=originalTop,bottom=originalBottom;
               // Each exact glyph-anchored tail may start below an
               // actual preceding mark. Retain all hard scopes; separately
               // prove the rejected strip contains no removed text pixels.
               if(Number.isFinite(part.skuRight)){
                 const nextTop=planCountedBomProtectedTop({left:part.skuRight,right:b.x+b.w,top,bottom,baseline:b.y},[...hard,...outside]);
                 if(nextTop!==null)top=nextTop;
+                const nextBottom=planCountedBomProtectedBottom({left:part.skuRight,right:b.x+b.w,top,bottom,baseline:b.y},[...hard,...outside]);
+                if(nextBottom!==null)bottom=nextBottom;
               }
               const [guess]=pv.convertToViewportPoint(expected,b.y),[,yt]=pv.convertToViewportPoint(b.x,top),[,yb]=pv.convertToViewportPoint(b.x,bottom);
               // Choose a genuinely blank vertical separator around the exact
@@ -4851,6 +4853,10 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
               if(top<originalTop){
                 const originalY=Math.ceil(pv.convertToViewportPoint(b.x,originalTop)[1]),trimH=Y-originalY,trimW=originalEnd-X;
                 if(trimH<0||trimW<1||originalY<0||X<0||originalEnd>proof.proof.width||trimH>0&&!countedBomTrimmedBandUnchanged(context.getImageData(X,originalY,trimW,trimH).data,clean.context.getImageData(X,originalY,trimW,trimH).data))return groupHeld('blocker');
+              }
+              if(bottom>originalBottom){
+                const originalBottomY=Math.floor(pv.convertToViewportPoint(b.x,originalBottom)[1]),trimY=Y+H,trimH=originalBottomY-trimY,trimW=originalEnd-X;
+                if(trimH<0||trimW<1||trimY<0||X<0||originalBottomY>proof.proof.height||originalEnd>proof.proof.width||trimH>0&&!countedBomTrimmedBandUnchanged(context.getImageData(X,trimY,trimW,trimH).data,clean.context.getImageData(X,trimY,trimW,trimH).data))return groupHeld('blocker');
               }
               // Find the real white run, keeping even raster antialias at a
               // photo border untouched. A shorter safe tile is not failure
@@ -4902,7 +4908,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
                 const rowId=s.units.indexOf(r.unit);if(nativeRegion)nativeRegion.placements.push({rowId,source:r.unit.orig,translation:r.unit.tr,previewOnly:true,boxes:[pixelBox(rect)]});
                 const record={page:s.p,source:r.unit.orig,translation:r.unit.tr,kind:'native-ordinary-uniform-bom-preview',fontPoints:plan.size,previewOnly:true,saveVerified:false};
                 layout.push({...record,state:'preview-only'});overflow.push({...record,state:'unsupported-layout',reason:'原位預覽已統一清單字級；PDF 匯出尚未驗證。'});
-              }return true;
+              }return painted;
             }finally{for(const {canvas} of tiles)canvas.width=canvas.height=0;}
           };
           for(const group of contiguousUniformBomGroups(s.units)){

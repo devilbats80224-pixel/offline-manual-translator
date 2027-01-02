@@ -75,3 +75,25 @@ test('actual Fo35 final two counted owners independently prove the raw SKU glyph
   assert.equal(pg.recordedBBoxes,null,'source only; no original render or claimed target placement');
  }finally{await task.destroy();}
 });
+
+test('retained Fo17 p1 last counted owner can retreat only the proven foreign bottom fringe without moving its baseline',async()=>{
+ const {default:packs}=await import('../src/public-draft-result-pack.json',{with:{type:'json'}}),p=packs.find(x=>x.id==='foamtec-17'),u=p.nativeSkeleton[0].units;
+ const b=u[28].boxes[0],foreign=u[29].boxes[0],right=b.x+b.w;
+ assert.match(u[28].orig,/HT1714/u);assert.match(u[29].orig,/container/u);
+ const baseline=b.y,top=(u[27].boxes[0].y+b.y)/2+b.h*.45,bottom=b.y-b.h*.24;
+ const blocker=[foreign.x,foreign.y-foreign.h*.22,foreign.x+foreign.w,foreign.y+foreign.h];
+ const left=b.styleRuns.find(r=>r.text==='UltraSOLV').x;
+ assert.ok(blocker[0]<left&&blocker[2]>left&&blocker[1]<top&&blocker[3]>bottom);
+ assert.equal(bom.planCountedBomProtectedBottom({left,right,top,bottom,baseline},[blocker]),blocker[3]);
+ assert.equal(bom.planCountedBomProtectedBottom({left,right,top,bottom,baseline},[[blocker[0],blocker[1],blocker[2],baseline]]),null,'no source baseline removal');
+ assert.equal(bom.planCountedBomProtectedBottom({left,right,top,bottom,baseline},[[blocker[0],bottom+.1,blocker[2],bottom+.2]]),null,'no middle-plane clipping');
+ assert.equal(bom.countedBomTrimmedBandUnchanged(new Uint8Array([255,255,255,255]),new Uint8Array([0,255,255,255])),false,'selected text in removed fringe keeps row held');
+});
+
+test('actual BOM refusal and partial group fit survive later unrelated retained-layout progress',async()=>{
+ const {ordinaryVisualStageEvidence,appendOrdinaryVisualStageEvidence}=await import('../src/ordinary-visual-completion.mjs'),stages=[];
+ for(const [i,stage] of ['ui-layout-ordinary-bom-group-eligible','ui-layout-ordinary-bom-held-blocker','ui-layout-ordinary-bom-held-native-owner','ui-layout-ordinary-bom-fit-current'].entries())appendOrdinaryVisualStageEvidence(stages,ordinaryVisualStageEvidence({stage,private:'do not emit'},i));
+ for(let i=0;i<100;i++)appendOrdinaryVisualStageEvidence(stages,ordinaryVisualStageEvidence({stage:'ordinary-owner-2-attempted'},i+5));
+ assert.equal(stages.filter(x=>x.stage.startsWith('ui-layout-ordinary-bom-')).length,4);
+ assert.ok(stages.every(x=>Object.keys(x).sort().join(',')==='elapsedMs,stage'));
+});
