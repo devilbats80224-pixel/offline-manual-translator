@@ -206,7 +206,7 @@ test('oriented provenance refuses noncardinal, mirrored, duplicate, and multi-ru
  }
 });
 
-import {completeParagraphParts,translateNativeContinuedParagraph,continuedParagraphReadingCurrent} from '../src/source-semantic-group.mjs';
+import {completeParagraphParts,completeParagraphSentences,translateNativeContinuedParagraph,continuedParagraphReadingCurrent} from '../src/source-semantic-group.mjs';
 const paragraphLines=[
  'The red cover remains on the table throughout this procedure. The gray tray',
  'holds the clean parts in a separate area near the table. The yellow box is used',
@@ -234,7 +234,7 @@ test('closed native paragraph runs cross only exact same-column six-line source 
  assert.equal(readNativeAuthoredProseUnit(current,current.units[0])?.current(),true);
  assert.equal(groups.length,1);const g=groups[0];assert.deepEqual(g.members,[{page:1,ordinal:0},{page:1,ordinal:1}]);assert.equal(g.sourceProvenance,'native-item-bound');
  assert.equal(g.source,paragraphLines.join(' '));assert.equal(p.units.length,2);assert.deepEqual(p.units.map(u=>u.boxes.length),[6,1]);
- const parts=completeParagraphParts(g.source);assert.ok(parts);assert.equal(parts.join(''),g.source);assert.ok(parts.every(t=>t.length<=550));
+ const parts=completeParagraphParts(g.source);assert.ok(parts);assert.equal(parts.join(''),g.source);assert.deepEqual(parts,[g.source]);
  const target='紅色蓋板在整個程序期間留在桌上。灰色托盤將乾淨的零件放在桌旁的獨立區域。黃色盒子用於目視檢查時辨識已準備的零件。藍色標籤表示零件尚未檢查。白色標籤列有核准料號，從前方可看見。移動蓋板之前，請確認托盤保持穩定，並可從桌子前方清楚看見對位標記。指示燈持續亮著，直到電表讀值為 5 V。';
  assert.equal(parts.length,1,'synthetic complete paragraph has one bounded local request');
  let calls=0,live=true;
@@ -248,7 +248,7 @@ test('closed native paragraph runs cross only exact same-column six-line source 
  assert.ok(completeParagraphParts(negated));
  assert.equal(completeParagraphParts('Never move the cover before'),null);
  assert.equal(completeParagraphParts('checking the valve.'),null);
- assert.equal(completeParagraphParts('A '+('word '.repeat(120))+'end.'),null,'no mid-sentence truncation');
+ assert.equal(completeParagraphParts('A '+('word '.repeat(120))+'end.'),null,'not an admitted paragraph-start role, independent of length');
 });
 test('continued source refuses cross-column, distant page/heading, foreign font and unmatched native ownership',async()=>{
  for(const mutate of [
@@ -278,9 +278,9 @@ test('actual app shared grouped reader schedules complete source once, never pub
  const {nativeParagraphMemberEstablished,splitLong,renderText:actualRender}=await import('../src/core.mjs');
  const revision=['exact'],token=captureImageCoverageContext(d,1,revision,captureDocumentSourceContext(d)),terms=new Map();assert.ok(token);
  const target='紅色蓋板在整個程序期間留在桌上。灰色托盤將乾淨的零件放在桌旁的獨立區域。黃色盒子用於目視檢查時辨識已準備的零件。藍色標籤表示零件尚未檢查。白色標籤列有核准料號，從前方可看見。移動蓋板之前，請確認托盤保持穩定，並可從桌子前方清楚看見對位標記。指示燈持續亮著，直到電表讀值為 5 V。';
- const run=new Function('bindings', 'const {paragraphByUnit,paragraphPromises,coverageRevision,j,signal,coverageDoc,index,s,automaticRevision,terms,batchTerms,batchSession,batchSessionState,paragraphMemory,paragraphMemoryStamp,captureAutomaticMemberMemory,serializeAutomaticMemory,pageSourceContextCurrent,alternatePageContext,paragraphBlocked,currentAutomaticHit,nativeParagraphMemberEstablished,splitLong,completeParagraphParts,translateNativeContinuedParagraph,maintenance,renderText,translateDraft,requestMeta,renderContext,acceptsApprovedEtchText,acceptsApprovedBrandText,memoryOption,logicalGroupSourceBlocked,lookupVerifiedContextualGroupMemory}=bindings;let automaticMemory=bindings.automaticMemory;const historicalDraftPage=null;'+app.slice(start,end)+'return {draft:paragraphDraft,replaceMemory:value=>{automaticMemory=value;}};');
+ const run=new Function('bindings', 'const {paragraphByUnit,paragraphPromises,coverageRevision,j,signal,coverageDoc,index,s,automaticRevision,terms,batchTerms,batchSession,batchSessionState,paragraphMemory,paragraphMemoryStamp,captureAutomaticMemberMemory,serializeAutomaticMemory,pageSourceContextCurrent,alternatePageContext,paragraphBlocked,currentAutomaticHit,nativeParagraphMemberEstablished,splitLong,completeParagraphParts,completeParagraphSentences,noteImmediateSemanticComparison,translateNativeContinuedParagraph,maintenance,renderText,translateDraft,requestMeta,renderContext,acceptsApprovedEtchText,acceptsApprovedBrandText,memoryOption,logicalGroupSourceBlocked,lookupVerifiedContextualGroupMemory}=bindings;let automaticMemory=bindings.automaticMemory;const historicalDraftPage=null;'+app.slice(start,end)+'return {draft:paragraphDraft,replaceMemory:value=>{automaticMemory=value;}};');
  let calls=0,automaticHits=0,blocked=false;const memory=[];
- const bindings={paragraphByUnit:new Map(members.map(u=>[u,{group,members}])),paragraphPromises:new Map(),coverageRevision:()=>revision,j:{doc:d},signal:{aborted:false},coverageDoc:d,index:0,s:p,automaticRevision:revision.slice(),terms,batchTerms:'[]',batchSession:undefined,batchSessionState:'null',automaticMemory:memory,paragraphMemory:memory,paragraphMemoryStamp:serializeAutomaticMemory(memory),serializeAutomaticMemory,captureAutomaticMemberMemory,pageSourceContextCurrent,alternatePageContext:token,paragraphBlocked:()=>blocked,nativeParagraphMemberEstablished,splitLong,completeParagraphParts,currentAutomaticHit:async()=>{automaticHits++;return blocked?{text:'已核對'}:null;},translateNativeContinuedParagraph,maintenance:false,renderText:async(part,_terms,call)=>{calls++;assert.equal(part,group.source);await call(part,'primary');return {text:target};},translateDraft:async()=>null,requestMeta:()=>({}),renderContext:{},acceptsApprovedEtchText:()=>true,acceptsApprovedBrandText:()=>true,memoryOption:{checkbox:{checked:false}}};
+ const bindings={paragraphByUnit:new Map(members.map(u=>[u,{group,members}])),paragraphPromises:new Map(),coverageRevision:()=>revision,j:{doc:d},signal:{aborted:false},coverageDoc:d,index:0,s:p,automaticRevision:revision.slice(),terms,batchTerms:'[]',batchSession:undefined,batchSessionState:'null',automaticMemory:memory,paragraphMemory:memory,paragraphMemoryStamp:serializeAutomaticMemory(memory),serializeAutomaticMemory,captureAutomaticMemberMemory,pageSourceContextCurrent,alternatePageContext:token,paragraphBlocked:()=>blocked,nativeParagraphMemberEstablished,splitLong,completeParagraphParts,completeParagraphSentences,noteImmediateSemanticComparison:()=>{},currentAutomaticHit:async()=>{automaticHits++;return blocked?{text:'已核對'}:null;},translateNativeContinuedParagraph,maintenance:false,renderText:async(part,_terms,call)=>{calls++;assert.equal(part,group.source);await call(part,'primary');return {text:target};},translateDraft:async()=>null,requestMeta:()=>({}),renderContext:{},acceptsApprovedEtchText:()=>true,acceptsApprovedBrandText:()=>true,memoryOption:{checkbox:{checked:false}}};
  let parallelReader;
  const priorHit=bindings.currentAutomaticHit;
  bindings.currentAutomaticHit=async u=>{if(automaticHits===0)parallelReader.replaceMemory([{key:'b'.repeat(64),translation:'無關內容'}]);return priorHit(u);};
@@ -461,7 +461,7 @@ test('primary long paragraph plan preserves every closed sentence without arbitr
  const {completeParagraphSentences,completeParagraphParts}=await import('../src/source-semantic-group.mjs');
  const s=['Inspect the protective cover and confirm the mounting surface remains dry before beginning the maintenance operation.','Verify the pressure shown on the display and compare it against the approved value in the maintenance instruction.','Clean the exposed surface with a lint-free wipe and do not change the position of the aligned assembly.','Check the valve and confirm that all connections are secure without applying additional force to the fitting.','Record the observed value in the maintenance record before returning the equipment to the approved condition.','Remove the protective cover only after the authorized inspection has been completed and all conditions are confirmed.'].join(' ');
  assert.ok(s.length>550);const plan=completeParagraphSentences(s);assert.ok(plan.length>completeParagraphParts(s).length);assert.equal(plan.join(''),s);assert.equal(plan.length,6);assert.ok(plan.every(x=>x.trim().endsWith('.')));
- const app=await (await import('node:fs/promises')).readFile(new URL('../src/app.mjs',import.meta.url),'utf8');assert.match(app,/source\.length>550\?completeParagraphSentences\(source\):null/);assert.match(app,/if\(!wholeEngine&&a\.untranslated&&!pieces\.some\(isMarianBudgetHold\)\)a=await repairSemanticChunkDraft/);
+ const app=await (await import('node:fs/promises')).readFile(new URL('../src/app.mjs',import.meta.url),'utf8');assert.doesNotMatch(app,/source\.length>550\?completeParagraphSentences/);assert.match(app,/completeParagraphSentences\(source\)\?\?\[source\]/);assert.match(app,/if\(!wholeEngine&&a\.untranslated&&!pieces\.some\(isMarianBudgetHold\)\)a=await repairSemanticChunkDraft/);
 });
 
 test('hanging short ordered steps need exact sequential source, font and physical lines; no reviewed relation means no group provider',async()=>{
@@ -634,7 +634,7 @@ test('closed reviewed compound reach-and-wipe may have an unpunctuated terminal 
 test('authored full source over old total-character gate is partitioned into exact complete requests, without losing any text',()=>{
  const whole=Array.from({length:48},()=> 'The operator checks the original approved record before moving the cover. ').join('').trimEnd();
  const parts=completeParagraphParts(whole);
- assert.ok(whole.length>2400);assert.ok(parts?.length>4);assert.equal(parts.join(''),whole);assert.ok(parts.every(p=>p.length<=550));
+ assert.ok(whole.length>2400);assert.deepEqual(parts,[whole]);assert.equal(completeParagraphSentences(whole)?.length,48);
  assert.equal(completeParagraphParts(whole+' incomplete tail'),null);
 });
 test('whole exact conditional roles remain screened beyond arbitrary character and sentence counts',async()=>{
@@ -642,4 +642,24 @@ test('whole exact conditional roles remain screened beyond arbitrary character a
  const source=Array(65).fill('If you cannot find a 15 mm clamp, ask staff.').join(' '),target=Array(65).fill('如果找不到 15 mm 夾具，請詢問工作人員。').join('');
  assert.ok(source.length>2400);assert.equal(conditionScreen(source,target),true);
  assert.equal(conditionScreen(source,target.replace('找不到','找到')),false);
+});
+
+test('one independently-authored closed sentence beyond old character ceiling remains exact whole source, and open tail still refuses',()=>{
+ const long='Inspect the valve and verify '+Array.from({length:40},(_,i)=>'the original approved position and recorded condition of component '+(i+1)).join(', ')+' before returning equipment to the approved state.';
+ assert.ok(long.length>550);
+ assert.deepEqual(completeParagraphParts(long),[long]);
+ assert.deepEqual(completeParagraphSentences(long),[long]);
+ assert.equal(completeParagraphParts(long.replace(/\.$/u,' and')),null);
+});
+
+test('actual continued native reader sends whole source first and only splits on real tokenizer exhaustion, with immediate independent clause results',async()=>{
+ const {d,groups}=await continuedFixture(),group=groups[0],parts=completeParagraphSentences(group.source);
+ const targets=['紅色蓋板在整個程序期間留在桌上。','灰色托盤將乾淨的零件放在桌旁的獨立區域。','黃色盒子用於目視檢查時辨識已準備的零件。','藍色標籤表示零件尚未檢查。','白色標籤列有核准料號，從前方可看見。','移動蓋板之前，請確認托盤保持穩定，並可從桌子前方清楚看見對位標記。','指示燈持續亮著，直到電表讀值為 5 V。'];
+ assert.equal(parts.length,targets.length);
+ const requests=[],observed=[];
+ const reading=await translateNativeContinuedParagraph(group,d,{current:()=>true,translate:async part=>{
+  requests.push(part);return part===group.source?{text:part,untranslated:true,issue:'marian-input-token-limit'}:{text:targets[parts.indexOf(part)]};
+ },observeCapacityPart:result=>observed.push(result)});
+ assert.deepEqual(requests,[group.source,...parts]);assert.deepEqual(observed.map(r=>r.source),parts);
+ assert.ok(observed.every(r=>r.translated));assert.ok(reading);assert.equal(reading.text.replace(/\s+/gu,''),targets.join('').replace(/\s+/gu,''));assert.equal(reading.paintAuthority,false);
 });

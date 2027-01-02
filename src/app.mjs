@@ -2700,7 +2700,7 @@ async function restoreMainBodyGroups(j,body,priorIndependent=new Set()){
    if(!sourceCurrent()||!eligible(g)||groups.some(other=>other!==g&&g.members.some(m=>other.members.some(n=>m.page===n.page&&m.ordinal===n.ordinal))))continue;
    const caption=prepareClosedPublisherCaptionGroup({doc,group:g,context,current:sourceCurrent})??await prepareReviewedClosedFragmentGroup({doc,group:g,context,terms,current:sourceCurrent});
    let independent=false;
-   for(const m of g.members){const u=section.units[m.ordinal],parts=(u.text.length>550?completeParagraphSentences(u.text):null)??splitLong(u.text);
+   for(const m of g.members){const u=section.units[m.ordinal],parts=completeParagraphSentences(u.text)??[u.text];
     if((!caption||!closedPublisherCaptionMember(caption,u))&&await nativeParagraphMemberEstablished(u.text,terms,context)||!sourceCurrent()){independent=true;break;}
     if((!caption||!closedPublisherCaptionMember(caption,u))&&parts.length>1){let all=true;for(const part of parts){if(!await nativeParagraphMemberEstablished(part,terms,context)){all=false;break;}if(!sourceCurrent())break;}if(all||!sourceCurrent()){independent=true;break;}}
    }
@@ -7052,7 +7052,7 @@ async function translateJobs(selection=jobs,{focusPage=0,bodyFigurePrefetch=null
          const current=()=>batchCurrent()&&selectionCurrent()&&automaticMemory===memory&&serializeAutomaticMemory(memory)===stamp&&pageSourceContextCurrent(alternatePageContext,coverageDoc,s.p,coverageRevision(j))&&!logicalGroupSourceBlocked(g.source)&&!sourceConflictFor(g.source,catalog,terms)&&findScopedCorrection(correctionSnapshot,scope,g.source)===null&&findScopedCorrection(correctionSnapshot,exactScope,g.source)===null&&members.every(u=>u&&!paragraphBlocked(u,caption))&&(!caption||caption.current());
          if(!current())return false;
          for(const unit of members){
-          const source=unit.text,parts=(source.length>550?completeParagraphSentences(source):null)??splitLong(source);
+          const source=unit.text,parts=completeParagraphSentences(source)??[source];
           if((!caption||!closedPublisherCaptionMember(caption,unit))&&await nativeParagraphMemberEstablished(source,terms,renderContext)||!current())return false;
           if(parts.length>1){let allEstablished=true;for(const part of parts){if(!await nativeParagraphMemberEstablished(part,terms,renderContext)){allEstablished=false;break;}if(!current())return false;}if(allEstablished||!current())return false;}
           if(await currentAutomaticHit(unit)||!current())return false;
@@ -7072,7 +7072,7 @@ async function translateJobs(selection=jobs,{focusPage=0,bodyFigurePrefetch=null
          await prepareReconstructedBodyOwnerDrafts({doc:coverageDoc,section:s,terms,profile:j.profile,
           current:()=>batchCurrent()&&selectionCurrent()&&automaticMemory===rawMemory&&serializeAutomaticMemory(rawMemory)===rawMemoryStamp&&pageSourceContextCurrent(alternatePageContext,coverageDoc,s.p,coverageRevision(j)),
           blocked:(u,source)=>!!(paragraphByUnit.has(u)||splitClipOwners.has(u)||paragraphBlocked(u)||batchOwnerOverridden(u)||logicalGroupSourceBlocked(source)||findScopedCorrection(correctionSnapshot,scope,source)!==null||findScopedCorrection(correctionSnapshot,exactScope,source)!==null),
-          established:async u=>{const source=u.text,parts=(source.length>550?completeParagraphSentences(source):null)??splitLong(source);if(await nativeParagraphMemberEstablished(source,terms,renderContext))return true;if(parts.length<2)return false;for(const part of parts)if(!await nativeParagraphMemberEstablished(part,terms,renderContext))return false;return true;},
+          established:async u=>{const source=u.text,parts=completeParagraphSentences(source)??[source];if(await nativeParagraphMemberEstablished(source,terms,renderContext))return true;if(parts.length<2)return false;for(const part of parts)if(!await nativeParagraphMemberEstablished(part,terms,renderContext))return false;return true;},
           automatic:async u=>Boolean(await currentAutomaticHit(u))}):new Map();
         const rawFullEnabled=!syntheticPublic&&!__LITE__&&alternatePageContext&&scopeFor(j)===j.profile&&(coverageDoc.publicReconstructedBodyReadingAt?.(s.p)?.hasFullRawOwnerGroups===true||hasCurrentClosedNativeWholeRecipe(s,coverageDoc.fileDigest)||hasCurrentApprovedNativeWholeRecipe(coverageDoc,s.p));
         const rawFullMemory=rawFullEnabled?automaticMemory:null,rawFullStamp=rawFullEnabled?serializeAutomaticMemory(rawFullMemory):null,rawFullOwnerScope=memoryScopeFor(j),rawFullOwnerProfile=j.profile;
@@ -7128,7 +7128,7 @@ async function translateJobs(selection=jobs,{focusPage=0,bodyFigurePrefetch=null
            // boundary for every original member, including its exact
            // sentence chunks. No alternate, provider or learning occurs here.
            for(const unit of members){
-            const source=unit.text,parts=(source.length>550?completeParagraphSentences(source):null)??splitLong(source);
+            const source=unit.text,parts=completeParagraphSentences(source)??[source];
             if(group.role!=='native-reviewed-singleton'&&(!caption||!closedPublisherCaptionMember(caption,unit))&&await nativeParagraphMemberEstablished(source,terms,renderContext))return undefined;
             if(group.role!=='native-reviewed-singleton'&&(!caption||!closedPublisherCaptionMember(caption,unit))&&parts.length>1){
              let allEstablished=true;
@@ -7143,9 +7143,9 @@ async function translateJobs(selection=jobs,{focusPage=0,bodyFigurePrefetch=null
            const groupMemoryInput={doc:coverageDoc,page:s.p,ordinals:group.members.map(m=>m.ordinal),source:group.source,nativeGroup:group,profile:paragraphProfile,terms,context:renderContext,sourceProof:alternatePageContext,readRevision:()=>coverageRevision(j),current:paragraphCurrent,blocked:(unit,source)=>paragraphBlocked(unit,caption)||logicalGroupSourceBlocked(source)};
            const contextualWhole=paragraphMemory.length&&group.members.every(m=>m.page===s.p)&&memoryOption.checkbox.checked?await lookupVerifiedContextualGroupMemory(paragraphMemory,groupMemoryInput):null;
            if(!paragraphCurrent())throw Error('原始段落來源或用語已變更，請重新翻譯。');
-           const reading=await translateNativeContinuedParagraph(group,coverageDoc,{current:paragraphCurrent,maintenance,reviewedTerms:terms,reviewedProfile:paragraphProfile,reviewedScope:paragraphScope,reviewedContext:renderContext,
+           let capacityOrdinal=0;const reading=await translateNativeContinuedParagraph(group,coverageDoc,{current:paragraphCurrent,maintenance,reviewedTerms:terms,reviewedProfile:paragraphProfile,reviewedScope:paragraphScope,reviewedContext:renderContext,
             wholeReading:contextualWhole??historicalDraftPage?.readGroup(group,paragraphCurrent),translate:part=>renderText(part,terms,(x,reason)=>translateDraft(x,lane,requestMeta('body',renderContext,members[0],reason)),renderContext),
-            accept:text=>acceptsApprovedEtchText(group.source,text)&&acceptsApprovedBrandText(group.source,text),observeFailure:value=>{failure=value;}});
+            accept:text=>acceptsApprovedEtchText(group.source,text)&&acceptsApprovedBrandText(group.source,text),observeFailure:value=>{failure=value;},observeCapacityPart:part=>noteImmediateSemanticComparison(j,{kind:'body-group-capacity-clause-'+capacityOrdinal++,page:s.p,ordinal:group.members[0].ordinal,source:part.source,target:part.target,state:part.translated?'whole-reading-screened':'unresolved-source-retained',unresolved:!part.translated,ownerBound:false})});
            if(!paragraphCurrent())throw Error('原始段落來源或用語已變更，請重新翻譯。');
            return {reading,paragraphCurrent,paragraphReadCurrent,failure};
           })();

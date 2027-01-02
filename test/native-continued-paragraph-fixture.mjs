@@ -8,7 +8,7 @@ import {bindNativeItemOwnershipDocument,nativeItemOwnershipForDocument} from '..
 import {nativeParagraphMemberEstablished,parseGlossary,splitLong,renderText} from '../src/core.mjs';
 import {defaultTerms} from '../src/glossary.mjs';
 import {maintenanceContext} from '../src/translation-quality.mjs';
-import {nativeSemanticGroupsForPage,nativeSemanticGroupCurrent,completeParagraphParts,translateNativeContinuedParagraph,screenNativeSemanticGroup,commitContinuedParagraphReading} from '../src/source-semantic-group.mjs';
+import {nativeSemanticGroupsForPage,nativeSemanticGroupCurrent,completeParagraphParts,completeParagraphSentences,translateNativeContinuedParagraph,screenNativeSemanticGroup,commitContinuedParagraphReading} from '../src/source-semantic-group.mjs';
 import {conditionScreen} from '../src/whole-source-operational-screen.mjs';
 import {bindNativeParagraphPhysicalReading} from '../src/native-paragraph-physical-runtime.mjs';
 import {prepareReviewedNativeParagraphAdaptiveSource,prepareReviewedCompletePairAdaptiveSource,prepareOrdinaryDraftNativeParagraphAdaptiveSource,readAdaptiveParagraphSource} from '../src/native-ordinary-primary-adaptive-source.mjs';
@@ -194,12 +194,12 @@ export async function verifyNativeContinuedParagraphFixture(root){
     const reading=await translateNativeContinuedParagraph(group,doc,{current:()=>true,translate:part=>renderText(part,parseGlossary(defaultTerms('litho')),()=>{controlledCalls++;return null},{nativePageLines:section.units.map(u=>u.text),maintenanceContext:maintenanceContext(section.units.map(u=>u.text))}),observeFailure:value=>seen.push(value)});
     assert.equal(reading,null);assert.ok(controlledCalls>=1);assert.equal(seen.length,1);assert.equal(seen[0].stage,'local-renderer');
    }
-   const parts=completeParagraphParts(group.source);assert.ok(parts&&parts.length>=2&&parts.every(p=>p.length<=550));assert.equal(parts.join(''),group.source);requests+=parts.length;groups++;
+   const parts=completeParagraphParts(group.source);assert.deepEqual(parts,[group.source]);requests+=parts.length;groups++;
    if(indices.length>1){
     const terms=parseGlossary(defaultTerms('litho')),lines=section.units.map(u=>u.text),context={nativePageLines:lines,nativeDocumentLines:historicalSections.slice(0,2).flatMap(s=>s.units.map(u=>u.text)),nativeAdjacentPageLines:{prev:historicalSections[page-2]?{page:page-1,lines:historicalSections[page-2].units.map(u=>u.text)}:null,next:historicalSections[page]?{page:page+1,lines:historicalSections[page].units.map(u=>u.text)}:null},documentDigest:edition,sourcePage:page,maintenanceContext:maintenanceContext(lines)};
     let blocked=false;const establishedSources=[];
     for(const ordinal of indices){
-     const text=section.units[ordinal].text,parts=(text.length>550?completeParagraphParts(text):null)??splitLong(text);
+     const text=section.units[ordinal].text,parts=completeParagraphSentences(text)??[text];
      if(await nativeParagraphMemberEstablished(text,terms,context)){blocked=true;establishedSources.push(text);}
      if(parts.length>1){let all=true;for(const part of parts)if(!await nativeParagraphMemberEstablished(part,terms,context)){all=false;break;}if(all){blocked=true;establishedSources.push(...parts);}}
     }

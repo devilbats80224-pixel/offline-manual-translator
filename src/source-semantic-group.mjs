@@ -1,3 +1,4 @@
+import {actualMarianCapacityHold,recoverActualModelCapacity} from './actual-model-capacity-source.mjs';
 import {recoveredMaintenanceReading} from './recovered-maintenance-reading.mjs';
 import {nativeItemOwnershipForDocument} from './native-item-ownership.mjs';
 // Reading scope, not semantic approval or paint ownership. The only automatic
@@ -535,11 +536,11 @@ export function screenClosedSourceOnlyDraft(source,target,{maintenance=false}={}
 // singleton role may use this structural screen; never append punctuation
 // to source identity, target text, native transcript or provider input.
 function closedReviewedStandaloneLexicalBoundary(source){
- if(typeof source!=='string'||source.length>550||source.trim()!==source||/[\r\n]/u.test(source))return false;
+ if(typeof source!=='string'||source.trim()!==source||/[\r\n]/u.test(source))return false;
  const lexical=/^o [A-Z]/u.test(source)?source.slice(2):source;
  if(!lexical||/(?:\b(?:and|or|but|because|that|which|who|then|so|except|including|such|where|the|a|an|to|of|in|on|with|from|for|by|as|if|while|when|before|after|until|without|into|onto)|[,;:])$/iu.test(lexical.replace(/[.!?]$/u,'')))return false;
  const virtual=/[.!?]$/u.test(lexical)?lexical:lexical+'.';
- const sentences=completeParagraphSentences(virtual);if(!sentences||sentences.length>3)return false;
+ const sentences=completeParagraphSentences(virtual);if(!sentences)return false;
  const verb='(?:place|remove|replace|clean|maintain|follow|return|use|inspect|verify|ensure|run|perform|install|rinse|wipe|scrub|PM)';
  const command=new RegExp('^(?:(?:properly|effectively|carefully|thoroughly)\\s+)?'+verb+'\\b\\s+\\S','iu');
  const conditional=new RegExp('^(?:if|using)\\b[^,]{3,180},\\s*'+verb+'\\b\\s+\\S','iu');
@@ -573,14 +574,14 @@ export function screenRecoveredStructuredSourceOnlyDraft(source,target,{maintena
 const boundary=(left,right)=>/[.!?][ \t\r\n]*$/u.test(left)&&/^[ \t\r\n]*[A-Z\d]/u.test(right)&&
  (/\s$/u.test(left)||/^\s/u.test(right))&&!/\b(?:Fig|No|Dr|Mr|Mrs|Ms|vs|e\.g|i\.e|approx|min|sec)\.[ \t\r\n]*$/iu.test(left);
 // A closed whole-source paragraph has an exact ordered sentence plan.
-// Prefer grouping complete sentences up to the existing per-request limit;
-// never split an actual sentence or omit any original whitespace.
-export function completeParagraphSentences(source,limit=550){
+// Preserve all naturally closed sentences. Only the actual model token
+// contract can request smaller input; source admission has no char budget.
+export function completeParagraphSentences(source){
  try{
-  if(typeof source!=='string'||source.length<2||!Number.isSafeInteger(limit)||limit<80||limit>550||
+  if(typeof source!=='string'||source.length<2||
      !paragraphStart(source)||!closedProse(source)||typeof Intl.Segmenter!=='function')return null;
   const sentences=Array.from(new Intl.Segmenter('en',{granularity:'sentence'}).segment(source),x=>x.segment);
-  if(!sentences.length||sentences.join('')!==source||sentences.some((s,i)=>s.length>limit||!closedProse(s)||
+  if(!sentences.length||sentences.join('')!==source||sentences.some((s,i)=>!closedProse(s)||
      (i>0&&!boundary(sentences[i-1],s))))return null;
   return Object.freeze(sentences);
  }catch{return null;}
@@ -635,13 +636,10 @@ export async function recoverDistinctEmptyCompleteSource(source,draft,{current,t
 export function modelInputForOwnedSource(source,legacyPlan,whole=false){
  return whole===true&&typeof source==='string'&&source.trim()?Object.freeze([source]):legacyPlan();
 }
-export function completeParagraphParts(source,limit=550){
- try{
-  const sentences=completeParagraphSentences(source,limit);if(!sentences)return null;
-  const chunks=[];
-  for(const sentence of sentences){if(chunks.length&&chunks.at(-1).length+sentence.length<=limit)chunks[chunks.length-1]+=sentence;else chunks.push(sentence);}
-  return Object.freeze(chunks);
- }catch{return null;}
+export function completeParagraphParts(source){
+ // The whole original is the first real model request. A closed sentence
+ // plan establishes source grammar, not an estimated tokenizer budget.
+ return completeParagraphSentences(source)?Object.freeze([source]):null;
 }
 
 // Never infer a complete reading from independent chunks inside an open
@@ -930,7 +928,7 @@ export function reviewedShortStepTarget(group,doc,{profile,scope}={}){
 // Closed diagnostic vocabulary. This is an observation of the live renderer
 // and whole-source QA, never an inference or authority to accept a target.
 const paragraphFailureIssues=new Set(['draft-empty','draft-source-echo','draft-no-target-script','protected-anchor-unmatched','english-clause-left','changed-trademark','printed-numeric-order-screen','number-mismatch','number-unit-binding','printed-measurement-changed','printed-abrasive-grade-changed','missing-condition','missing-prohibition','printed-model-prose-echo','data-intent-unverified','whole-source-instruction-unverified','whole-source-group-unproved','marian-input-token-limit','marian-output-token-limit','mozilla-empty-target','source-context-conflict','inconsistent-procedure-source','mirawipe-material-role','native-continued-paragraph-reading-only']);
-export async function translateNativeContinuedParagraph(group,doc,{current,translate,maintenance=false,accept=()=>true,reviewedTerms,reviewedProfile,reviewedScope,reviewedContext,observeFailure,reviewedPinnedOnly=false,wholeReading=null}={}){
+export async function translateNativeContinuedParagraph(group,doc,{current,translate,maintenance=false,accept=()=>true,reviewedTerms,reviewedProfile,reviewedScope,reviewedContext,observeFailure,reviewedPinnedOnly=false,wholeReading=null,observeCapacityPart}={}){
  const singleton=group?.role==='native-reviewed-singleton',completeReview=group?.role==='native-reviewed-complete-reading',short=group?.role==='native-reviewed-short-step';
  if(!short&&!singleton&&!completeReview&&group?.role!=='native-continued-paragraph'||group.sourceProvenance!=='native-item-bound'||typeof current!=='function'||typeof translate!=='function'||typeof accept!=='function')return null;
  const legacyComplete=completeReview&&reviewedNativeCompleteGroupTarget(group,doc)?.legacyCompleteRole===true;
@@ -988,7 +986,12 @@ export async function translateNativeContinuedParagraph(group,doc,{current,trans
   if(!live())return null;
   if(recovered){parts=recovered.parts;drafts.splice(0,drafts.length,...recovered.drafts);}
  }
- let merged=composeSemanticChunkDraft(group.source,parts,drafts,{maintenance,current:live});
+ let capacityDraft=null;
+ if(!wholeEngine&&parts.length===1&&actualMarianCapacityHold(drafts[0])){
+  capacityDraft=await recoverActualModelCapacity(group.source,drafts[0],{current:live,translate,accept:(en,zh)=>clean(en,zh,maintenance),onPart:observeCapacityPart});
+  if(!live())return null;
+ }
+ let merged=capacityDraft??composeSemanticChunkDraft(group.source,parts,drafts,{maintenance,current:live});
  if(!wholeEngine&&merged.untranslated&&!drafts.some(d=>d.untranslated===true&&(d.issue==="marian-input-token-limit"||d.issue==="marian-output-token-limit")))merged=await repairSemanticChunkDraft(group.source,parts,drafts,{maintenance,current:live,translate:async part=>{
    const draft=await translate(part);return draft?.issue?{...draft,untranslated:true}:draft;
  }});
