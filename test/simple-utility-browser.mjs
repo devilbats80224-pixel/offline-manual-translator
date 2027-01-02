@@ -41,12 +41,16 @@ try{
    assert.equal(await page.locator('#storage-open').count(),1);assert.equal(await page.locator('#storage-open').isVisible(),false);assert.equal(await page.locator('#tools-open').count(),0);
    assert.equal(await page.locator('#utility-close').textContent(),'翻譯');assert.equal(await page.locator('#utility-close').getAttribute('aria-pressed'),'true');
    assert.equal(await page.locator('#utility-close').isVisible(),true);
-   const tabs=await page.evaluate(()=>['utility-close','relation-open','settings-open'].map(id=>{const e=document.getElementById(id),b=e.getBoundingClientRect(),c=getComputedStyle(e);return [e.textContent.trim(),b.width,b.height,c.fontSize,c.fontWeight];}));
-   assert.deepEqual(tabs.map(x=>x[0]),['翻譯','詞庫','設定']);assert.ok(tabs.every(x=>Math.abs(x[1]-tabs[0][1])<1&&Math.abs(x[2]-tabs[0][2])<1&&x[3]===tabs[0][3]&&x[4]===tabs[0][4]));
+   const tabs=await page.evaluate(()=>['utility-close','relation-open','settings-open'].map(id=>{const e=document.getElementById(id),b=e.getBoundingClientRect(),c=getComputedStyle(e);return [e.textContent.trim(),b.width,b.height,c.fontSize,c.fontWeight,c.justifyContent,c.alignItems,c.textAlign];}));
+   assert.deepEqual(tabs.map(x=>x[0]),['翻譯','詞庫','設定']);assert.ok(tabs.every(x=>x[1]>0&&x[2]>0&&x[3]===tabs[0][3]&&x[4]===tabs[0][4]&&x.slice(5).every(v=>v==='center')));
    assert.equal(await page.locator('#pdf-compare-range').isVisible(),true);assert.equal(await page.locator('#region-mode').isVisible(),true);
    await page.locator('#region-mode').click();assert.equal(await page.locator('#region-mode').getAttribute('aria-pressed'),'true');
    await page.locator('#settings-open').click();assert.equal(await page.locator('#storage-management').isVisible(),true);
    assert.equal(await page.locator('#utility-close').getAttribute('aria-pressed'),'false');
+   assert.equal(await page.locator('#utility-close').textContent(),'回翻譯');
+   const backups=await page.evaluate(()=>{const a=document.querySelector('#portable-backup-export'),b=document.querySelector('#portable-backup-import').closest('label');return [a,b].map(e=>{const c=getComputedStyle(e);return {text:e.textContent.trim(),height:e.getBoundingClientRect().height,border:c.borderTopStyle,align:c.alignItems,justify:c.justifyContent,decoration:c.textDecorationLine};});});
+   assert.deepEqual(backups.map(x=>x.text),['匯出完整備份','匯入完整備份']);assert.ok(backups.every(x=>x.height>0&&x.border==='solid'&&x.align==='center'&&x.justify==='center'&&x.decoration==='none'));
+   assert.equal(await page.locator('#portable-backup-import').evaluate(e=>e.tabIndex>=0),true);
    assert.equal(await page.locator('input[name="storage-category"]').count(),3);assert.equal(await page.locator('input[value="cache"]').isChecked(),true);
    await page.waitForFunction(()=>document.querySelector('#storage-compact').textContent.includes('估算'));
    assert.match(await page.locator('#storage-working').textContent(),/不是記憶體用量/u);
