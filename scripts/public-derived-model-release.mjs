@@ -44,19 +44,33 @@ export function buildPublicApprovedAuthority({pack,positive,index,resolveTarget=
 // approved target for the same original edition/page/body-source fingerprint.
 // A legacy phrase may be an independently sourced unmatched relation, but
 // must never be a competing target for an existing native source action.
-export function verifyPublicTechnicalNativeAuthority(technical,pack){
+export function verifyPublicTechnicalNativeAuthority(technical,pack,coverage=null){
  if(!Array.isArray(technical)||!Array.isArray(pack?.pairs))fail('invalid technical source authority');
  const scope=new Map();
  for(const p of pack.pairs)for(const o of p.origins??[]){if(o.kind!=='body')continue;const key=JSON.stringify([o.edition,o.page,p.sourceSHA]),rows=scope.get(key)??[];rows.push(p);scope.set(key,rows);}
- let exact=0,unmatched=0;
+ const covered=new Map();
+ if(coverage!==null){
+  if(coverage?.schema!=='current-reviewed-technical-native-whole-coverage-v1'||coverage.technicalSHA!==H(JSON.stringify(technical))||coverage.sourceOnly!==true||coverage.paintAuthority!==false||coverage.saveAuthority!==false||coverage.automaticStore!==false||!Array.isArray(coverage.proofs))fail('technical whole source coverage identity');
+  for(const q of coverage.proofs){
+   const {evidenceSHA,...core}=q,p=pack.pairs[q.pairOrdinal],g=technical.find(v=>v.group===q.group);
+   if(!g||H(JSON.stringify(g))!==q.groupSHA||q.edition!==g.edition||q.page!==g.page||!p||p.sourceSHA!==q.sourceSHA||p.targetSHA!==q.targetSHA||!p.origins.some(o=>JSON.stringify(o)===JSON.stringify(q.origin))||q.origin.edition!==g.edition||q.origin.page!==g.page||H(JSON.stringify(core))!==evidenceSHA||q.sourceOnly!==true||q.paintAuthority!==false||q.saveAuthority!==false||q.automaticStore!==false||!['exact-subsource-of-current-approved-whole','reviewed-raised-degree-complete-source'].includes(q.witness?.kind)||!Array.isArray(q.witness.members))fail('technical whole source coverage proof');
+   for(const m of q.witness.members){
+    const key=JSON.stringify([g.group,m.ordinal]),r=g.rows.find(v=>v.index===m.ordinal);
+    if(covered.has(key)||!r||r.sourceSHA!==m.sourceSHA||r.targetSHA!==m.targetSHA)fail('technical whole source member mismatch');
+    covered.set(key,m);
+   }
+  }
+ }
+ let exact=0,unmatched=0,wholeSourceCovered=0;
  for(const group of technical)for(const row of group.rows??[]){
   if(!hex(group.edition)||!Number.isSafeInteger(group.page)||!hex(row.sourceSHA)||!hex(row.targetSHA)||typeof row.target!=='string'||H(row.target)!==row.targetSHA)fail('invalid technical phrase source/target digest');
   const hits=scope.get(JSON.stringify([group.edition,group.page,row.sourceSHA]));
-  if(!hits?.length){unmatched++;continue;}
+  if(!hits?.length){unmatched++;if(coverage!==null){if(!covered.delete(JSON.stringify([group.group,row.index])))fail('missing current technical whole source coverage');wholeSourceCovered++;}continue;}
   if(hits.length!==1||hits[0].targetSHA!==row.targetSHA||hits[0].translation!==row.target)fail('technical/native current exact source target mismatch');
   exact++;
  }
- return Object.freeze({exact,unmatched});
+ if(coverage!==null&&covered.size)fail('obsolete technical whole source coverage member');
+ return Object.freeze(coverage===null?{exact,unmatched}:{exact,unmatched,wholeSourceCovered,uncovered:unmatched-wholeSourceCovered});
 }
 // Explicit archive-only runtime inputs must not ride along with a public
 // derived model. No original PDFs, raster pages, or draft readings are read
@@ -88,4 +102,4 @@ export function publicDerivedModelPlugin(authority){
   });
  }};
 }
-export async function readPublicDerivedAuthority(index,expected){const packRaw=await readFile('src/reviewed-accepted-page-associations.json'),positiveRaw=await readFile('src/positive-approved-semantic-reference-index.json');if(H(packRaw)!==expected.associationFileSHA||H(positiveRaw)!==expected.positiveIndexSHA)fail('pinned original source authority');const result=buildPublicApprovedAuthority({pack:JSON.parse(packRaw),positive:JSON.parse(positiveRaw),index});const technicalRaw=await readFile('src/public-technical-phrase-pack.json');result.receipt.currentTechnicalNativeAuthority=verifyPublicTechnicalNativeAuthority(JSON.parse(technicalRaw),result.pack);result.receipt.currentTechnicalPhraseSHA=H(technicalRaw);const extRaw=await readFile('src/approved-native-group-source-extent.json'),ext=JSON.parse(extRaw),wanted=new Set();for(const r of result.pack.pairs)for(const o of r.origins)if(o.kind==='body-group')wanted.add(JSON.stringify([o.edition,o.page,r.sourceSHA,r.targetSHA,o.evidenceSHA]));if(ext.associationFileSHA!==expected.associationFileSHA||ext.positiveIndexSHA!==expected.positiveIndexSHA||ext.schema!=='approved-native-body-group-source-extents-v1'||ext.rows.length!==wanted.size)fail('approved group extent authority');for(const r of ext.rows){if(!Number.isSafeInteger(r.characters)||r.characters<1||!wanted.delete(JSON.stringify([r.edition,r.page,r.sourceSHA,r.targetSHA,r.evidenceSHA])))fail('unapproved group extent');}if(wanted.size)fail('missing current group extent');result.receipt.approvedGroupOrigins=ext.rows.length;result.receipt.approvedGroupExtentSHA=H(extRaw);return result;}
+export async function readPublicDerivedAuthority(index,expected){const packRaw=await readFile('src/reviewed-accepted-page-associations.json'),positiveRaw=await readFile('src/positive-approved-semantic-reference-index.json');if(H(packRaw)!==expected.associationFileSHA||H(positiveRaw)!==expected.positiveIndexSHA)fail('pinned original source authority');const result=buildPublicApprovedAuthority({pack:JSON.parse(packRaw),positive:JSON.parse(positiveRaw),index});const technicalRaw=await readFile('src/public-technical-phrase-pack.json'),coverageRaw=await readFile('src/current-reviewed-technical-native-coverage.json'),coverage=JSON.parse(coverageRaw);if(coverage.associationFileSHA!==expected.associationFileSHA)fail('technical coverage source association pin');result.receipt.currentTechnicalNativeAuthority=verifyPublicTechnicalNativeAuthority(JSON.parse(technicalRaw),result.pack,coverage);result.receipt.currentTechnicalPhraseSHA=H(technicalRaw);result.receipt.currentTechnicalWholeCoverageSHA=H(coverageRaw);const extRaw=await readFile('src/approved-native-group-source-extent.json'),ext=JSON.parse(extRaw),wanted=new Set();for(const r of result.pack.pairs)for(const o of r.origins)if(o.kind==='body-group')wanted.add(JSON.stringify([o.edition,o.page,r.sourceSHA,r.targetSHA,o.evidenceSHA]));if(ext.associationFileSHA!==expected.associationFileSHA||ext.positiveIndexSHA!==expected.positiveIndexSHA||ext.schema!=='approved-native-body-group-source-extents-v1'||ext.rows.length!==wanted.size)fail('approved group extent authority');for(const r of ext.rows){if(!Number.isSafeInteger(r.characters)||r.characters<1||!wanted.delete(JSON.stringify([r.edition,r.page,r.sourceSHA,r.targetSHA,r.evidenceSHA])))fail('unapproved group extent');}if(wanted.size)fail('missing current group extent');result.receipt.approvedGroupOrigins=ext.rows.length;result.receipt.approvedGroupExtentSHA=H(extRaw);return result;}

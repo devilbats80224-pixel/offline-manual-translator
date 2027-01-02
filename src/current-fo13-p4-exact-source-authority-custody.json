@@ -1,0 +1,90 @@
+{
+  "schema": "current-fo13-p4-exact-source-authority-v1",
+  "overlaySHA": "d2b4ba3dfcc4dd551d6120f99ae97446156cc49c049a28701fb440278ae199ac",
+  "priorPackSHA": "48d65c08a56556a7803aab94556dd8074d40e5245823503b2422f86e5ab2e3fa",
+  "priorIndexSHA": "9cbecf440680527f0f3734deed4860427f3da724793ba422c6362fb82925f041",
+  "qualifiedLedgerSHA": "83d8d2c9f0277b920e0da6bc0a05daccf68477ef3ea28e103468e414500339c3",
+  "sourceCandidateSHA": "4ac34ab6843c69eb9e9287b74c6f0011ea7bdffe",
+  "sourceNativePackSHA": "936afb70e11d839f182a58d424284a97f4985044d1ebfb632812722d73a474e7",
+  "edition": "fb13fa4bc3db01823fa9c11b8425efb7b217bf77f2fb5c4f4c368acbede93899",
+  "page": 4,
+  "nativeSourceSHA": "28cde9fed66430928a25a4dff6023434ba19ad5cae4b870aeb4c40b71b5c3c88",
+  "sourceCount": 17,
+  "reviewSHA": "6d69c214d64cf19a717e3f506861a4523ed879fbcd639f1b89dabf48f6108b56",
+  "receiptSHA": "2a0577a118833616fe4f290c77c89b67b4ed54aa292335c98ac7c1dfb7af3913",
+  "actualBeforeSHA": "4671c1be189353c5dff89dd06efa6301ad2ec5b2297708af9565d35e7ede8b9d",
+  "actualAfterSHA": "3f9067878b7f0af7afb1ff1e2caa1c64df7770c79cd1086a208b0e5d436cbfea",
+  "actualSavedPDFSHA": "953330dd8284ee0fbcf33b5eeb144ea8e9d5203d9d385891c576a7d6ddbee3ff",
+  "actualReopenedTextSHA": "9bb995fc3e9e513b427c30bdfba9c2585514f102aa946607b99fdeb22adc5394",
+  "sourceOnly": true,
+  "paintAuthority": false,
+  "saveAuthority": false,
+  "automaticStore": false,
+  "rows": [
+    {
+      "ordinal": 11,
+      "sourceSHA": "ccb8167ccdf39dc59e4efe21b1adc055c83ed9cb646e0227bd5e85d20e4108b6",
+      "priorTargetSHA": "77a9b943aaf75d997c94fcf5c3a8924c2b86a33b0f6bd3c81fae98b62ed8a94d",
+      "targetSHA": "768460828611c2c9a164313ff6935a9b01ce24c8cae5a1f7c153691b6fcac8c3",
+      "target": "清潔出口時，重複步驟 5 與步驟 6 的相同操作。",
+      "priorOrigin": null,
+      "priorPairOrdinal": -1,
+      "existingPairOrdinal": -1,
+      "existingEquivalentOtherOrigins": [],
+      "evidenceSHA": "6d69c214d64cf19a717e3f506861a4523ed879fbcd639f1b89dabf48f6108b56"
+    },
+    {
+      "ordinal": 15,
+      "sourceSHA": "9bb725005055412c75a8e8d1fb5a0780595174ac8bbe5a24f768647bd4e4debe",
+      "priorTargetSHA": "76e519872dc2a5d79d67fce0b5c200dbbf0c1b9b12b75736a8cee132ec65884b",
+      "targetSHA": "1338c2d4c9e0eb6f27b869516a11d0d6ecf55d61d9ca311d0b6ad4de7c1aa8e5",
+      "target": "清潔前",
+      "priorOrigin": {
+        "edition": "fb13fa4bc3db01823fa9c11b8425efb7b217bf77f2fb5c4f4c368acbede93899",
+        "page": 4,
+        "kind": "body",
+        "evidenceSHA": "7292e9dec8f0a206f765d65c21916922acf57ca2282a28f10e44ea4af827a147"
+      },
+      "priorPairOrdinal": 444,
+      "existingPairOrdinal": 471,
+      "existingEquivalentOtherOrigins": [
+        {
+          "edition": "6b257c08507a149d252142216543f372a3c835b7af2f9fb9fba6625834a596e7",
+          "page": 1,
+          "kind": "body",
+          "evidenceSHA": "c0f813658e9d3a1db061939070b684e2d2aa40141eda298ad01c48eab8613ee9"
+        },
+        {
+          "edition": "74e5101041acbe79c79ffbb571f20b04756fec4f42e5b6223520d47c49321e03",
+          "page": 1,
+          "kind": "body",
+          "evidenceSHA": "dd17463c5774911f349f697e1a93267ecf9ffeb61918cc284ac93619e4784cb5"
+        },
+        {
+          "edition": "6b257c08507a149d252142216543f372a3c835b7af2f9fb9fba6625834a596e7",
+          "page": 8,
+          "kind": "body",
+          "evidenceSHA": "df5fc7736e00a517e04cc05780efe619018d6fcb1be4304f37525a294099e94c"
+        }
+      ],
+      "evidenceSHA": "6d69c214d64cf19a717e3f506861a4523ed879fbcd639f1b89dabf48f6108b56"
+    },
+    {
+      "ordinal": 16,
+      "sourceSHA": "7b68fe5510851da3d89100c569d3265e044d8656d95750c376b7a0972dea7330",
+      "priorTargetSHA": "ade39a88c14e55685a77f58f958227ed7d105394722293b106e8324979f5107b",
+      "targetSHA": "3a146d30e34e937e42cd17c908f4cb91a8dffe248f4d7ec061a0f66e46bddbbd",
+      "target": "清潔後",
+      "priorOrigin": {
+        "edition": "fb13fa4bc3db01823fa9c11b8425efb7b217bf77f2fb5c4f4c368acbede93899",
+        "page": 4,
+        "kind": "body",
+        "evidenceSHA": "7292e9dec8f0a206f765d65c21916922acf57ca2282a28f10e44ea4af827a147"
+      },
+      "priorPairOrdinal": 445,
+      "existingPairOrdinal": -1,
+      "existingEquivalentOtherOrigins": [],
+      "evidenceSHA": "6d69c214d64cf19a717e3f506861a4523ed879fbcd639f1b89dabf48f6108b56"
+    }
+  ]
+}
