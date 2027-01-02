@@ -18,6 +18,7 @@ import {conditionScreen,exactBrandOrder} from './whole-source-operational-screen
 import {acceptsApprovedEtchText} from './etch-equipment-terms.mjs';
 import {acceptsApprovedBrandText} from './approved-consumable-brands.mjs';
 import {projectRequiredTerminology} from './required-chamber-terminology.mjs';
+import {currentRequiredReadingEquivalent} from './current-required-reading-equivalence.mjs';
 import {boundedSourceSHA256} from './bounded-source-sha.mjs';
 const hex=v=>typeof v==='string'&&/^[a-f0-9]{64}$/u.test(v);
 const pairKey=(s,t)=>s+':'+t;
@@ -185,7 +186,7 @@ export function prepareAcceptedNativeBodyPage({doc,section,terms,context,current
    const approved=readAcceptedPageAssociation({edition,page,kind:'body',source:s}),positive=readPositiveApprovedSense(s,{edition,page,kind:'body'}),conjunction=closedPublisherPartConjunction(s,context,i,edition,page),r=approved?(conjunction?.targetSHA===approved.targetSHA&&positive?.scope==='exact-source-origin'&&positive.targetSHA===approved.targetSHA?Object.freeze({...approved,closedSourceRelation:conjunction.closedSourceRelation,relationProofSHA:conjunction.relationProofSHA}):approved):(!positive||positive.status!=='approved-sense'?conjunction:null),t=r?.translation;
    if(!r||(!r.closedSourceRelation&&(positive?.scope!=='exact-source-origin'||positive.targetSHA!==r.targetSHA))||blocked(u,r)||!live()||!/[\p{Script=Han}]/u.test(t)||s===t||
     !printedNumericInvariant(s,t).exact||translationIssues(s,t,true).length||!admitsDomainSentence(s,t)||!conditionScreen(s,t)||!exactBrandOrder(s,t)||
-    !acceptsApprovedEtchText(s,t)||!acceptsApprovedBrandText(s,t)||projectRequiredTerminology(s,t,terms)!==t)continue;
+    !acceptsApprovedEtchText(s,t)||!acceptsApprovedBrandText(s,t)||!currentRequiredReadingEquivalent(s,t,projectRequiredTerminology(s,t,terms),terms))continue;
    candidates.push([i,r]);
   }
   if(!candidates.length||!live())return out;

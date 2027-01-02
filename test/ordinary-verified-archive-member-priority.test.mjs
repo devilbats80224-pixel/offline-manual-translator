@@ -89,3 +89,14 @@ test('actual body candidate arbitration gives current exact original approval pr
   assert.equal(exactCurrentApprovedNativeBodyAuthority({...approved,targetSHA:'0'.repeat(64)},{edition:p.rawSHA,page,source:u.orig}),false);assert.equal(exactCurrentApprovedNativeBodyAuthority(approved,{edition:p.rawSHA,page:page+1,source:u.orig}),false);
  }
 });
+
+test('exact current source native IPA reading no longer held solely for optional approved chemical expansion',async()=>{
+ const {prepareAcceptedNativeBodyPage}=await import('../src/reviewed-accepted-page-associations.mjs'),{projectRequiredTerminology}=await import('../src/required-chamber-terminology.mjs');
+ for(const [id,page,index]of [['tel-oxs-appnote',3,3],['foamtec-26',7,7]]){
+  const p=packs.find(x=>x.id===id),s=structuredClone(p.nativeSkeleton[page-1]),sections=p.nativeSkeleton.map((x,i)=>i===page-1?s:structuredClone(x)),doc={fileDigest:p.rawSHA,sections,nativeSourceItemAt:bindNativeItemOwnershipDocument(sections,p.rawSHA)},u=s.units[index],lines=s.units.map(u=>u.orig),terms=new Map(),context={nativeDocumentRef:doc,nativeSectionRef:s,nativePageUnits:s.units,nativePageView:s.view,nativePageRotation:s.view.rotation,nativePageLines:lines,documentDigest:p.rawSHA,sourcePage:page,sourceOrdinal:index,maintenanceContext:true},approved=readAcceptedPageAssociation({edition:p.rawSHA,page,kind:'body',source:u.orig});
+  assert.notEqual(projectRequiredTerminology(u.orig,approved.translation,terms),approved.translation,'previous literal equality wrongly held the accepted IPA reading');
+  const items=[],bindings=new Map();for(const b of u.boxes){bindings.set(b,[items.length]);items.push({str:b.text,dir:'ltr',transform:[b.h,0,0,b.h,b.x,b.y],width:b.w,height:b.h,hasEOL:true,fontName:b.styleRuns[0].fontName});}recordNativeItemOwnership({items},s,bindings);
+  const args={doc,section:s,terms,context,current:()=>true,blocked:()=>false,ordinals:[index]},r=prepareAcceptedNativeBodyPage(args).get(u);assert.ok(r?.current(),id);assert.equal(r.text,approved.translation);assert.equal(r.paintAuthority,false);assert.equal(r.saveAuthority,false);
+  const override=new Map([['ipa','使用者自訂']]);override.userKeys=new Set(['ipa']);assert.equal(prepareAcceptedNativeBodyPage({...args,terms:override}).size,0);
+ }
+});

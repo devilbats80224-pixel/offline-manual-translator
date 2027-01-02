@@ -87,3 +87,10 @@ test('retired exact Fo23 caption expectation follows only a current separately a
  const corrected=readCleanDerivedPublisherConjunctionBody({doc,section:s,body});assert.equal(corrected.result[index],r.translation);assert.equal(H(corrected.result[index]),r.targetSHA);assert.notEqual(body.result[index],corrected.result[index]);assert.deepEqual(corrected.result.filter((_,i)=>i!==index),body.result.filter((_,i)=>i!==index));
  const unknown={...body,result:body.result.map((x,i)=>i===index?'任意替換':x)};assert.equal(readCleanDerivedPublisherConjunctionBody({doc,section:s,body:unknown}),unknown);
 });
+
+test('actual Fo26 current approved original chemical wording permits only its exact existing IPA semantic variant',async()=>{
+ const {cleanCurrentApprovedBodyTargetEquivalent}=await import('./clean-derived-current-source-proof.mjs'),{readAcceptedPageAssociation}=await import('../src/reviewed-accepted-page-associations.mjs'),{projectRequiredTerminology}=await import('../src/required-chamber-terminology.mjs');
+ const p=packs.find(x=>x.id==='foamtec-26'),page=7,source=p.nativeSkeleton[page-1].units[7].orig,a=readAcceptedPageAssociation({edition:p.rawSHA,page,kind:'body',source}),actual=projectRequiredTerminology(source,a.translation,new Map()),args={edition:p.rawSHA,page,source,expected:a.translation,actual};
+ assert.equal(H(actual.normalize('NFC').replace(/\s/gu,'')),'e625e3b7950edc63a8eeb6b03ff09a083c2048ddffa23d4df2638bd419f3dbba');assert.notEqual(actual,a.translation);assert.equal(cleanCurrentApprovedBodyTargetEquivalent(args),true);
+ for(const bad of [{...args,actual:actual.replace('100%','10%')},{...args,actual:actual.replace('IPA','DI Water')},{...args,actual:actual.replace('徹底','不徹底')},{...args,source:source+' changed'},{...args,edition:'f'.repeat(64)},{...args,page:6},{...args,expected:' arbitrary'}])assert.equal(cleanCurrentApprovedBodyTargetEquivalent(bad),false);
+});

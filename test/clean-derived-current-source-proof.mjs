@@ -1,6 +1,10 @@
 import {ordinaryVisualStageEvidence} from '../src/ordinary-visual-completion.mjs';
 import {bindNativeItemOwnershipDocument} from '../src/native-item-ownership.mjs';
-import {prepareAcceptedNativeBodyPage,readAcceptedPageAssociation} from '../src/reviewed-accepted-page-associations.mjs';
+import {prepareAcceptedNativeBodyPage,readAcceptedPageAssociation,readPositiveApprovedSense} from '../src/reviewed-accepted-page-associations.mjs';
+import {projectRequiredTerminology} from '../src/required-chamber-terminology.mjs';
+import {currentRequiredReadingEquivalent} from '../src/current-required-reading-equivalence.mjs';
+import {printedNumericInvariant} from '../src/printed-literal-policy.mjs';
+import {conditionScreen} from '../src/whole-source-operational-screen.mjs';
 import {createHash} from 'node:crypto';
 import {printedLiteralPolicy} from '../src/printed-literal-policy.mjs';
 import {PDFDocument,PDFName,PDFDict,PDFRawStream,decodePDFRawStream} from 'pdf-lib';
@@ -178,13 +182,25 @@ export function cleanOwnerMismatchDiagnostics(expected,actual,{edition,page,kind
  }
  return {alignment:ai===lines.length&&bi===source.length?'exact-source-intervals':'source-boundary-held',expectedOwners:lines.length,actualOwners:source.length,mismatches,retainedSourceMatches};
 }
+// Only a source-scoped current approved body target can use the same
+// explicit printed-variant equivalence as the product. Exact current
+// source/owner intervals still bind the complete actual document reading.
+export function cleanCurrentApprovedBodyTargetEquivalent({edition,page,source,expected,actual}){
+ const a=readAcceptedPageAssociation({edition,page,kind:'body',source}),p=readPositiveApprovedSense(source,{edition,page,kind:'body'});
+ if(!a||p?.scope!=='exact-source-origin'||p.targetSHA!==a.targetSHA||norm(expected)!==norm(a.translation)||!printedNumericInvariant(source,actual).exact||!conditionScreen(source,actual))return false;
+ const terms=new Map(),projected=projectRequiredTerminology(source,a.translation,terms);
+ return currentRequiredReadingEquivalent(source,a.translation,projected,terms)&&currentRequiredReadingEquivalent(source,actual,projected,terms);
+}
 export function verifyCleanDerivedPairs(a,actual,kind){
  const rows=kind==='body'?a?.body:kind==='image'?a?.images:null;
  need(registered.has(a)&&rows&&Object.keys(actual).length===a.pages,'clean current source reading page count',{kind,actual:Object.keys(actual).length});
  let count=0;for(const [i,r]of rows.entries()){const q=actual[i+1];need(q&&Array.isArray(q.source)&&Array.isArray(q.target),'clean current reading supplied',{kind,page:i+1});
   if(norm(q.source.join(' '))!==norm(r.lines.join(' ')))need(false,'clean source reading roster',{kind,page:i+1,expectedSourceSHA:H(norm(r.lines.join(' '))),actualSourceSHA:H(norm(q.source.join(' '))),ownerDiagnostics:cleanOwnerMismatchDiagnostics(r,q,{edition:a.sha,page:i+1,kind})});
   const actualTarget=norm(q.target.join(' ')),expectedTarget=norm(r.result.join(' '));
-  if(actualTarget!==expectedTarget)need(false,'clean exact approved whole reading',{kind,page:i+1,expectedTargetSHA:H(expectedTarget),actualTargetSHA:H(actualTarget),...cleanOwnerMismatchDiagnostics(r,q,{edition:a.sha,page:i+1,kind})});
+  if(actualTarget!==expectedTarget){
+   const equivalent=kind==='body'&&q.source.length===r.lines.length&&q.target.length===r.result.length&&r.lines.every((source,k)=>norm(source)===norm(q.source[k])&&(norm(r.result[k])===norm(q.target[k])||cleanCurrentApprovedBodyTargetEquivalent({edition:a.sha,page:i+1,source,expected:r.result[k],actual:q.target[k]})));
+   if(!equivalent)need(false,'clean exact approved whole reading',{kind,page:i+1,expectedTargetSHA:H(expectedTarget),actualTargetSHA:H(actualTarget),...cleanOwnerMismatchDiagnostics(r,q,{edition:a.sha,page:i+1,kind})});
+  }
   count+=r.lines.length;
  }return count;
 }
