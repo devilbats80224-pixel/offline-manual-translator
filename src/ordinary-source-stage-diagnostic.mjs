@@ -42,7 +42,7 @@ for(const phase of ['role-held','protected-held','current-held','source-current'
 for(const phase of ['role-current','role-held','plan-current','same-member-held','source-facing-held','style-held','tile-held','prepare-current','commit-current','commit-held'])retainedPhysicalStages.add('reviewed-ui-target-only-'+phase);
 retainedPhysicalStages.add('graphic-fragment-reviewed-ui-source-legibility-held');
 for(const reason of ['route-lease','route-generic','route-native','route-source','lease','absent','edition','page','section','source-seal','current','exception'])retainedPhysicalStages.add('retained-raw-cache-'+reason+'-held');
-const retainedOwnerRefusal=/^retained-physical-owner-(0|[1-9][0-9]*)-(no-reading|raw-owner|show-owner|show-style|shared-owner|current-reading-held|protected-source|mixed-color|target-fit)-held$/u;
+const retainedOwnerRefusal=/^retained-physical-owner-(0|[1-9][0-9]*)-(no-reading|raw-owner|show-owner|show-style|shared-owner|current-reading-held|protected-source|mixed-color|target-fit|rotated-source-selection-(?:occupied|blocked|source-owner|source-lease|reading-pending|target-reading|native-target|approved-scope|approved-target|approved-witness|source-witness|source-exception))-held$/u;
 const retainedOwnerFringe=/^retained-physical-owner-(0|[1-9][0-9]*)-source-fringe-current$/u;
 // Owner-local diagnostics are source ordinal plus closed reason only. No text,
 // coordinates, paths or arbitrary caller strings, and no authority.

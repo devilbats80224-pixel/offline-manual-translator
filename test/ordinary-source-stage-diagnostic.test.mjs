@@ -75,3 +75,18 @@ test('first held physical owner observation is closed and reports actual source 
  assert.equal(ordinaryPhysicalFirstRefusalStage(10,'private-text-123'),null);assert.equal(ordinaryPhysicalFirstRefusalStage(-1,'local-foreign'),null);
  assert.deepEqual(original,new Uint8ClampedArray([255,255,255,255,0,0,0,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255]));
 });
+
+test('rotated source selection closed per-owner reasons pass actual logger and evidence publisher, private values refused',async()=>{
+ const {ordinarySourceStage,isRetainedPhysicalStage}=await import('../src/ordinary-source-stage-diagnostic.mjs');
+ const {ordinaryVisualStageEvidence,appendOrdinaryVisualStageEvidence}=await import('../src/ordinary-visual-completion.mjs');
+ const flag='__paperflowSourceStageDiagnostics',orig=Object.getOwnPropertyDescriptor(globalThis,flag),info=console.info,seen=[],entries=[];
+ const cases=['occupied','blocked','source-owner','source-lease','reading-pending','target-reading','native-target','approved-scope','approved-target','approved-witness','source-witness','source-exception'].map(x=>'retained-physical-owner-11-rotated-source-selection-'+x+'-held');
+ try{Object.defineProperty(globalThis,flag,{value:true,configurable:true});console.info=(...a)=>seen.push(a);
+  for(const stage of cases){assert.equal(isRetainedPhysicalStage(stage),true);ordinarySourceStage(stage);appendOrdinaryVisualStageEvidence(entries,ordinaryVisualStageEvidence({stage},24));}
+  assert.deepEqual(seen,cases.map(stage=>['paperflow-source-stage',stage]));assert.deepEqual(entries,cases.map(stage=>({stage,elapsedMs:24})));
+  for(const stage of ['retained-physical-owner-11-rotated-source-selection-private-value-held','retained-physical-owner-11-rotated-source-selection-approved-scope-foreign-held','retained-physical-owner-9007199254740992-rotated-source-selection-approved-scope-held']){
+   assert.equal(isRetainedPhysicalStage(stage),false);ordinarySourceStage(stage);
+  }
+  assert.equal(seen.length,cases.length);
+ }finally{console.info=info;if(orig)Object.defineProperty(globalThis,flag,orig);else delete globalThis[flag];}
+});
