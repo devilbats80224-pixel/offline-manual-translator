@@ -973,6 +973,7 @@ function publishOrdinaryVisualCompletion(j,q,{validate=false}={}){
  // jobs may also present the exact first completed current frame, without
  // waiting for a later held page or manufacturing a native Save proof.
  const autoCurrent=()=>j===current&&ordinaryVisualCompletionStates.get(j)===q&&(!compareJob||compareJob===j)&&!cancelled&&!ordinarySaveWaitingJob&&!ordinarySaveHandoffPending&&!pdfPreviewSaveReserved()&&activeNativeUiRenderTicket===null;
+ if(earlyMountedArchivePresentations.has(j)&&transferCurrentEarlyArchivePresentation(j,q))setButtons();
  if(!j.previewWasOpened&&autoCurrent()&&!$('page-step').checked){
   const preferred=retainedPreviewFirst(j),archive=isAutomaticRetainedArchivePreview(j)&&q.complete.has(preferred)&&q.frames.get(preferred)?.current();
   const fresh=archive?null:readCompletedOrdinaryAutoMount({job:j,queue:q,preferred,allowFresh:!fullSopOffline&&!syntheticPublic&&!__LITE__&&!j.reviewedAtlas,current:autoCurrent,includes:page=>retainedPreviewIncludes(j,page)});
@@ -3772,7 +3773,7 @@ function currentIndependentMountedVisualDraft(j,current){
     const fresh=[...q.mountedVisualDraftFrames].filter(([page,f])=>currentFreshReviewedUIVisualFrame(j,q,page)===f&&q.strictPreviewPages.get(page)!==true).map(([,f])=>f).sort((a,b)=>a.page-b.page);
     if(fresh.some(f=>f.page===selected))return fresh;
    }
-   if(!q||q.doc!==doc||q.generation?.current()!==true||q.complete.size>=doc.sections.length||stage.dataset.ready!=='true'||stage.dataset.imagesReady!=='true'||stage.dataset.updating==='true'||Number($('pdf-compare-page').value)!==selected||!q.mountedVisualDraftFrames?.has(selected)||!hasCurrentVerifiedAdjacentArchiveImageReadings(prior,selected,j.imageSections[selected-1]))return [];
+   if(!q||q.doc!==doc||q.generation?.current()!==true||q.complete.size>=doc.sections.length||stage.dataset.ready!=='true'||stage.dataset.imagesReady!=='true'||stage.dataset.updating==='true'||Number($('pdf-compare-page').value)!==selected||stage.dataset.visualDraftSnapshot!=='true'||compareJob!==j||!q.mountedVisualDraftFrames?.has(selected))return [];
    const frames=[...q.mountedVisualDraftFrames].filter(([page,f])=>q.frames.get(page)===f&&q.complete.has(page)&&q.strictPreviewPages.get(page)!==true&&eligibleCurrentInstalledVisualArchive({job:j,prior,page,ordinaryVerifiedAdjacent:true})&&currentOrdinaryArchiveReader.proof(f,{page,body:j.sections[page-1],image:j.imageSections[page-1]})?.current()===true&&f?.current()===true).map(([,f])=>f).sort((a,b)=>a.page-b.page);
    return current()&&frames.some(f=>f.page===selected)?frames:[];
   }
@@ -5073,6 +5074,23 @@ async function prepareLazyDraftPage(j,page,{all=false,maxWidth,ordinaryGroupRefr
  return await restoreBundledDraftReading(j,prior,{explicitNativeAll:all&&!ordinaryGroupRefresh,ordinaryGroupRefresh})&&current();
 }
 let earlyDraftPreviewJob=null;
+const earlyMountedArchivePresentations=new WeakMap();
+// Only transfer the actual already-painted pair, from the same selected
+// ticket and immutable PNG receipts, once the current private reader has
+// independently admitted the exact live source/target page. No repaint,
+// source hydration, or native/complete Save authority is supplied here.
+function transferCurrentEarlyArchivePresentation(j,q){
+ try{
+  const held=earlyMountedArchivePresentations.get(j),stage=$('pdf-compare-stage'),p=held?.page,f=q?.frames.get(p);
+  if(!held||!f||current!==j||compareJob!==j||j.earlyDraft||compareTicket!==held.ticket||j.file!==held.file||j.bundledDraftPrior!==held.prior||stage!==held.stage||stage.dataset.page!==String(p)||Number($('pdf-compare-page').value)!==p||stage.dataset.ready!=='true'||stage.dataset.imagesReady!=='true'||stage.dataset.updating==='true'||stage.dataset.nativeProofDeferred!=='true'||stage.dataset.visualDraftSnapshot==='true'||stage.dataset.region==='true'||stage.dataset.renderPath||held.before!==$('pdf-compare-before')||held.after!==$('pdf-compare-after')||held.before.width!==f.canvasWidth||held.before.height!==f.canvasHeight||held.after.width!==f.canvasWidth||held.after.height!==f.canvasHeight||f.originalPNGSHA!==held.beforeSHA||f.pngSHA!==held.afterSHA||f.sourceSHA!==held.edition||f.archiveReceipt?.recipe!==held.prior.revision||q.doc!==j.doc||q.generation?.current()!==true||q.strictPreviewPages?.get(p)===true||!q.complete.has(p)||!eligibleCurrentInstalledVisualArchive({job:j,prior:held.prior,page:p,ordinaryVerifiedAdjacent:true})||!currentOrdinaryArchiveReader.proof(f,{page:p,body:j.sections[p-1],image:j.imageSections[p-1]})?.current()||!f.current())return false;
+  const pageGeneration=capturePdfPageRenderGeneration(j,p,undefined,{figureRevision:()=>coverageRevision(j)});
+  const generation=combineMountedPageRenderGenerations(pageGeneration,Object.freeze({current:()=>current===j&&compareJob===j&&compareTicket===held.ticket&&ordinaryVisualCompletionStates.get(j)===q&&q.generation?.current()===true&&q.frames.get(p)===f&&f.current()}));
+  if(!generation?.current())return false;
+  bindCommittedRenderFramePair(held.before,held.after,generation);
+  q.mountedVisualDraftFrames.set(p,f);stage.dataset.visualDraftSnapshot='true';stage.dataset.renderPath='visual-draft-snapshot';
+  earlyMountedArchivePresentations.delete(j);return true;
+ }catch{return false;}
+}
 async function openEarlyDraftPreview(j,page=1,{automatic=false}={}){
  const entry=j?.earlyDraft;if(!entry||!entry.current()||j.doc||current!==j||!jobs.includes(j))return false;
  if(!Number.isSafeInteger(page)||page<1||page>entry.prior.body.length)return false;
@@ -5089,8 +5107,11 @@ async function openEarlyDraftPreview(j,page=1,{automatic=false}={}){
  };
  let a,b;
  try{[a,b]=await Promise.all([decode('before'),decode('after')]);if(!active())return false;
-  for(const [id,img] of [['pdf-compare-before',a],['pdf-compare-after',b]]){const c=$(id);c.width=f.width;c.height=f.height;c.getContext('2d').drawImage(img,0,0);}
-  const stage=$('pdf-compare-stage');stage.dataset.ready='true';stage.dataset.page=String(page);stage.dataset.imagesReady='true';stage.dataset.updating='false';stage.dataset.nativeProofDeferred='true';stage.dataset.earlyDraft='true';
+  for(const [id,img] of [['pdf-compare-before',a],['pdf-compare-after',b]]){const c=document.createElement('canvas');c.id=id;c.width=f.width;c.height=f.height;c.getContext('2d').drawImage(img,0,0);$(id).replaceWith(c);}
+  const stage=$('pdf-compare-stage');for(const key of Object.keys(stage.dataset))delete stage.dataset[key];
+  earlyMountedArchivePresentations.delete(j);
+  if(completed?.current()&&readVerifiedInstalledVisualArchive(completed,{page,body:j.sections[page-1],image:j.imageSections[page-1]})?.current())earlyMountedArchivePresentations.set(j,Object.freeze({page,ticket,file:j.file,prior:entry.prior,stage,before:$('pdf-compare-before'),after:$('pdf-compare-after'),beforeSHA:completed.beforeSHA,afterSHA:completed.afterSHA,edition:completed.edition}));
+  stage.dataset.region='false';stage.dataset.ready='true';stage.dataset.page=String(page);stage.dataset.imagesReady='true';stage.dataset.updating='false';stage.dataset.nativeProofDeferred='true';stage.dataset.earlyDraft='true';
   $('pdf-compare').hidden=false;$('pdf-compare-page').replaceChildren(...entry.prior.body.map((_,i)=>new Option('第 '+(i+1)+' 頁',String(i+1))));$('pdf-compare-page').value=String(page);$('pdf-compare-range').value='0';applySplit();
   $('pdf-compare-note').textContent='同一原檔的既有繁中草稿預覽；'+(f.placementIncomplete===true?'部分文字尚未原位，完整譯文已可閱讀。':'圖字未確認處保留原圖。')+(completed?'已完成的同版頁可直接讀取；框選時讀取原稿位置。':'切頁或匯出時讀取原稿位置。');
   if(initial&&active())entry.initialPresentationCommitted=true;
@@ -5168,7 +5189,7 @@ async function materializeEarlyDraft(j,page=1,{openPreview=true,preserveCurrentP
   if(background&&entry.current())j.ordinaryAutomaticArchivePrior=j.bundledDraftPrior??j.lazyDraftPrior;
   const keep=preserveCurrentPreview&&current===j&&earlyDraftPreviewJob===j&&$('pdf-compare-stage').dataset.ready==='true'&&$('pdf-compare-stage').dataset.page===String(page);
   delete j.earlyDraft;if(earlyDraftPreviewJob===j){earlyDraftPreviewJob=null;delete $('pdf-compare-stage').dataset.earlyDraft;}
-  if(keep){compareJob=j;j.previewWasOpened=true;$('pdf-compare-stage').dataset.nativeProofDeferred='true';}else j.previewWasOpened=false;j.fullSopPage=page;return true;
+  if(keep){compareJob=j;j.previewWasOpened=true;$('pdf-compare-stage').dataset.nativeProofDeferred='true';if(earlyMountedArchivePresentations.has(j))transferCurrentEarlyArchivePresentation(j,ordinaryVisualCompletionStates.get(j));}else{earlyMountedArchivePresentations.delete(j);j.previewWasOpened=false;}j.fullSopPage=page;return true;
  }finally{if(!background)loading=false;if(!openPreview&&!preserveCurrentPreview&&j.doc&&current===j)closeComparison();redraw();if(openPreview&&j.doc&&current===j&&!j.error)await openPdfPreview(j,{automatic:false,background:false});else if(preserveCurrentPreview&&j.doc&&!j.error&&jobs.includes(j))scheduleOrdinaryVisualCompletion(j);}})();
  return entry.pending;
 }

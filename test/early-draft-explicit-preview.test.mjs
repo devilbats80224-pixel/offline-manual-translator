@@ -19,10 +19,11 @@ test('first explicit page-one click joins pending exact archive presentation, la
  const buildFn=new Function('frame','retainedPreviewFirst',`${source.slice(a,b)}
  ${source.slice(ga,gb)}
  const calls=[];let loading=false,current,compareTicket=0,earlyDraftPreviewJob=null,live=true,released=false,finish;
- const decoded=new Promise(resolve=>{finish=resolve;}),controls={};
+ const decoded=new Promise(resolve=>{finish=resolve;}),controls={},earlyMountedArchivePresentations=new WeakMap();
  const entry={current:()=>live,prior:{body:[{},{}],frame}};
  current={earlyDraft:entry};const jobs=[current];
- for(const id of ['pdf-compare-before','pdf-compare-after'])controls[id]={getContext:()=>({drawImage:()=>calls.push('mount')})};
+ for(const id of ['pdf-compare-before','pdf-compare-after'])controls[id]={replaceWith:node=>{controls[id]=node;}};
+ const document={createElement:()=>({getContext:()=>({drawImage:()=>calls.push('mount')}),replaceWith(node){controls[this.id]=node;}})};
  controls['pdf-compare-stage']={dataset:{}};controls['pdf-compare-page']={value:'1',replaceChildren(){}};controls['pdf-compare']={hidden:true};controls['pdf-compare-range']={};controls['pdf-compare-note']={};
  const $=id=>controls[id],applySplit=()=>{},Option=class{},scheduled=[],setTimeout=f=>scheduled.push(f),schedulePartialEarlyDraft=j=>{assertSame(j);calls.push('schedule-partial');},scheduleUnselectedPartialArchives=()=>calls.push('schedule-unselected'),assertSame=j=>{if(j!==current)throw Error('foreign schedule');},materializeEarlyDraft=(j,p)=>{calls.push('live:'+p);return false;};
  const createImageBitmap=async()=>{calls.push('decode');await decoded;return {width:2,height:2,close(){}};};

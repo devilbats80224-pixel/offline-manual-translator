@@ -20,7 +20,7 @@ test('cold completed-page draft dispatches one composition only for full current
 test('partial archived ordinary Save materializes source without opening completed page and region click never downloads',async()=>{
  const begin=actual.indexOf('async function materializeEarlyDraft('),end=actual.indexOf('async function addOne(',begin),body=actual.slice(begin,end);
  const calls=[],file={},entry={rawUpload:{},prior:{lazySource:{}},current:()=>true},j={file,earlyDraft:entry},jobs=[j];
- const run=new Function('j','jobs','calls',`let current=j,loading=false,earlyDraftPreviewJob=j;const $=()=>({dataset:{earlyDraft:'true'}}),setButtons=()=>{},status=()=>{},redraw=()=>calls.push('redraw'),closeComparison=()=>calls.push('close'),openPdfPreview=async()=>calls.push('open'),addOne=async()=>{j.doc={};calls.push('read-source');};${body};return materializeEarlyDraft(j,1,{openPreview:false});`);
+ const run=new Function('j','jobs','calls',`let current=j,loading=false,earlyDraftPreviewJob=j;const earlyMountedArchivePresentations=new WeakMap(),$=()=>({dataset:{earlyDraft:'true'}}),setButtons=()=>{},status=()=>{},redraw=()=>calls.push('redraw'),closeComparison=()=>calls.push('close'),openPdfPreview=async()=>calls.push('open'),addOne=async()=>{j.doc={};calls.push('read-source');};${body};return materializeEarlyDraft(j,1,{openPreview:false});`);
  assert.equal(await run(j,jobs,calls),true);assert.deepEqual(calls,['read-source','close','redraw']);
  const save=actual.slice(actual.indexOf("$('save').onclick=async()=>"),actual.indexOf('let draftHandoff=null',actual.indexOf("$('save').onclick=async()=>")));
  assert.match(save,/openPreview:!partialArchive/u);
