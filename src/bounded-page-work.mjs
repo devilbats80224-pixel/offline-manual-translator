@@ -5,10 +5,9 @@ const MiB=1024*1024,GiB=1024*MiB;
 const DEFAULT_COST=Object.freeze({bytes:64*MiB,work:1,known:false,decodedBytes:0});
 const safePositive=n=>Number.isFinite(n)&&n>0;
 const safeCost=c=>c&&safePositive(c.bytes)&&safePositive(c.work)&&typeof c.known==='boolean'?c:DEFAULT_COST;
-const maxNativeWidth=6;
 function resourceLimits({pages,bytes,cores,memory,maxWidth,capacityKind='page'}={}){
  const vector=capacityKind==='owner-vector',shared=capacityKind==='shared-visual'||capacityKind==='document'; // one serialized model transport, not additional model workers
- const valid=Number.isSafeInteger(pages)&&pages>=1&&safePositive(bytes),nativeCap=shared?Infinity:vector?8:maxNativeWidth,cap=maxWidth===undefined?nativeCap:Number.isSafeInteger(maxWidth)&&maxWidth>=1?Math.min(nativeCap,maxWidth):1;
+ const valid=Number.isSafeInteger(pages)&&pages>=1&&safePositive(bytes),nativeCap=vector?8:Infinity,cap=maxWidth===undefined?nativeCap:Number.isSafeInteger(maxWidth)&&maxWidth>=1?Math.min(nativeCap,maxWidth):1;
  const known=safePositive(memory),cpu=Number.isFinite(cores)?Math.max(1,Math.floor(cores/(vector||shared?1:2))):1;
  // Reserve source/parser copies on the same device, but do not classify an
  // entire PDF as the per-page active working set. Actual page costs below
@@ -27,10 +26,9 @@ export function chooseNativePagePreparationWidth(options={}){
 // Use available dimensions rather than fetching images solely for scheduling.
 export function estimateNativePageWork({section,raw,operatorList,OPS,inventory,namedRasters}={}){
  try{
-  const units=section?.units;if(!Array.isArray(units)||units.length>20000)return DEFAULT_COST;
-  let chars=0,boxes=0;for(const u of units){const s=u?.orig??u?.text;if(typeof s!=='string'||!Array.isArray(u.boxes))return DEFAULT_COST;chars+=s.length;boxes+=u.boxes.length;if(chars>2e6||boxes>50000)return DEFAULT_COST;}
+  const units=section?.units;if(!Array.isArray(units))return DEFAULT_COST;
+  let chars=0,boxes=0;for(const u of units){const s=u?.orig??u?.text;if(typeof s!=='string'||!Array.isArray(u.boxes))return DEFAULT_COST;chars+=s.length;boxes+=u.boxes.length;}
   const rawCount=Array.isArray(raw?.items)?raw.items.length:0,ops=operatorList?.fnArray,operatorCount=Array.isArray(ops)?ops.length:0;
-  if(rawCount>50000||operatorCount>200000)return DEFAULT_COST;
   let decodedBytes=0,known=false,rasters=0;const seen=new Set();
   const dimensions=(name,w,h)=>{if(!Number.isSafeInteger(w)||!Number.isSafeInteger(h)||w<1||h<1||w*h>64e6)return false;if(name&&seen.has(name))return true;if(name)seen.add(name);decodedBytes+=w*h*4;return decodedBytes<=512*MiB;};
   if(Array.isArray(ops)&&Array.isArray(operatorList.argsArray)&&ops.length===operatorList.argsArray.length&&OPS){
@@ -91,7 +89,7 @@ export function createAdaptivePageWorkController(options={}){
  return Object.freeze({available,observe,now,stop,current,snapshot:()=>{const stopped=!current();return Object.freeze({width,ceiling,budget,memoryEstimated:known,stopped});}});
 }
 export async function* boundedOrderedPageWork({first,last,width=1,prepare,controller=null,costAt,costOf,signal}={}){
- if(!Number.isSafeInteger(first)||!Number.isSafeInteger(last)||first>last||!Number.isSafeInteger(width)||width<1||width>6||typeof prepare!=='function')throw Error('invalid page preparation window');
+ if(!Number.isSafeInteger(first)||!Number.isSafeInteger(last)||first>last||!Number.isSafeInteger(width)||width<1||typeof prepare!=='function')throw Error('invalid page preparation window');
  if(controller){
   for(let p=first;p<=last;){if(signal?.aborted||!controller.current())throw abortError();const count=controller.available({first:p,last,costAt});if(count<1)throw abortError();
    const started=controller.now(),indices=Array.from({length:count},(_,i)=>p+i),tasks=indices.map(i=>Promise.resolve().then(()=>prepare(i)).then(value=>({ok:true,value}),error=>({ok:false,error})));

@@ -6690,7 +6690,7 @@ function createSelectedPageRelationBarrier({start,stop,early,current,prepare,ret
   try{
    if(width===1&&!controller){for(let index=from;index<stop;index++)await row(index);}
    else {
-    if(!Number.isSafeInteger(width)||width<1||width>6)throw Error('invalid relation preparation window');
+    if(!Number.isSafeInteger(width)||width<1)throw Error('invalid relation preparation window');
     for(let first=from;first<stop;){
      require();const count=controller?controller.available({first,last:stop-1,costAt}):Math.min(width,stop-first);if(count<1)throw new DOMException('已暫停','AbortError');
      const entered=controller?.now(),indices=Array.from({length:count},(_,i)=>first+i);

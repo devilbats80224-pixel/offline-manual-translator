@@ -45,3 +45,12 @@ test('shared page and document queues start from available device resources rath
  const unknown=createAdaptivePageWorkController({...base,capacityKind:'shared-visual',memory:undefined});assert.equal(unknown.available({first:0,last:99,costAt:()=>light}),1);
  const powerful=createAdaptivePageWorkController({...base,capacityKind:'shared-visual',cores:24,memory:32});assert.ok(powerful.snapshot().ceiling>6);assert.ok(powerful.available({first:0,last:99,costAt:()=>light})>6);
 });
+test('native page preparation grows beyond old six-slot cap only on measured adequate resources and keeps all pages in order',async()=>{
+ const base={pages:30,bytes:20e6,cores:24,memory:32,readPressure:()=>false,sampleLoopDelay:async()=>0};
+ const c=createAdaptivePageWorkController(base);
+ for(let i=0;i<20;i++)await c.observe({elapsedMs:20,costs:[light]});
+ assert.ok(c.available({first:0,last:29,costAt:()=>light})>6);
+ const seen=[];for await(const {page} of boundedOrderedPageWork({first:1,last:30,width:10,controller:c,costAt:()=>light,prepare:async p=>p}))seen.push(page);
+ assert.deepEqual(seen,Array.from({length:30},(_,i)=>i+1));
+ const heavy=estimateNativePageWork({section:{units:Array.from({length:20001},()=>({orig:'source',boxes:[{}]}))}});assert.ok(heavy.bytes>64*1024*1024);
+});
