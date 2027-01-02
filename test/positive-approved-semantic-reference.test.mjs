@@ -1,3 +1,4 @@
+import {currentFo20BrandWholeRevision as currentFo20} from '../src/current-fo20-brand-whole-semantic-revision.mjs';
 import test from 'node:test';import assert from 'node:assert/strict';import {readFile} from 'node:fs/promises';import {createHash}from'node:crypto';
 import pack from '../src/reviewed-accepted-page-associations.json' with {type:'json'};import positive from '../src/positive-approved-semantic-reference-index.json' with {type:'json'};
 import {readPositiveApprovedSense}from'../src/reviewed-accepted-page-associations.mjs';import {renderText,parseGlossary}from'../src/core.mjs';import {defaultTerms}from'../src/glossary.mjs';
@@ -5,8 +6,8 @@ const terms=()=>parseGlossary(defaultTerms('fab')),src='Using proper procedures 
 test('exact positive reference index binds current accepted pair order; no duplicated translation or negative candidates',async()=>{
  const raw=await readFile(new URL('../src/reviewed-accepted-page-associations.json',import.meta.url));
  assert.equal(positive.associationFileSHA,createHash('sha256').update(raw).digest('hex'));assert.equal(positive.associationLedgerSHA,pack.ledgerSHA);
- const bit=Buffer.from(positive.eligibleBits,'base64');assert.equal(Array.from(bit).reduce((n,v)=>n+v.toString(2).replace(/0/gu,'').length,0),3778);
- assert.equal(Object.keys(positive.canonicalRefs).length,3533);assert.equal(positive.scopeRequired.length,148);assert.equal(positive.pairCount,3828);assert.equal(positive.canonicalCountAudit,4570);assert.ok(Object.values(positive.canonicalRefs).every(i=>Number.isSafeInteger(i)&&i<pack.pairs.length&&(bit[i>>3]&(1<<(i%8)))));
+ const bit=Buffer.from(positive.eligibleBits,'base64');assert.equal(Array.from(bit).reduce((n,v)=>n+v.toString(2).replace(/0/gu,'').length,0),3779);
+ assert.equal(Object.keys(positive.canonicalRefs).length,3533);assert.equal(positive.scopeRequired.length,149);assert.equal(positive.pairCount,3828);assert.equal(positive.canonicalCountAudit,4570);assert.ok(Object.values(positive.canonicalRefs).every(i=>Number.isSafeInteger(i)&&i<pack.pairs.length&&(bit[i>>3]&(1<<(i%8)))));
  for(const i of [434,435,437]){assert.equal(bit[i>>3]&(1<<(i%8)),0);assert.equal(pack.pairs[i].origins.length,1);assert.equal(pack.pairs[i].origins[0].edition,'fb13fa4bc3db01823fa9c11b8425efb7b217bf77f2fb5c4f4c368acbede93899');assert.equal(pack.pairs[i].origins[0].page,3);}
  assert.equal(positive.paintAuthority,false);assert.equal(positive.saveAuthority,false);assert.equal(positive.automaticStore,false);assert.ok(!JSON.stringify(positive).includes(target));
 });
@@ -51,12 +52,12 @@ test('actual fresh source-owner custody installs complete approved meanings with
  assert.equal(fresh.proofs.length,5);
  let superseded=0,added=0;
  for(const row of fresh.proofs){const {evidenceSHA,...q}=row;assert.ok(verifyFreshSourceAssociationProof(q));assert.equal(H(JSON.stringify(q)),evidenceSHA);
-  const hit=readAcceptedPageAssociation(q);assert.equal(hit?.translation,q.target);assert.equal(hit?.evidenceSHA,evidenceSHA);assert.equal(hit?.paintAuthority,false);assert.equal(hit?.saveAuthority,false);assert.equal(hit?.automaticStore,false);
-  const sense=readPositiveApprovedSense(q.source,q);assert.equal(sense?.translation,q.target);assert.equal(sense?.scope,'exact-source-origin');assert.equal(sense?.candidateCount,1);
+  const corrected=q.sourceSHA===currentFo20.sourceSHA&&q.targetSHA===currentFo20.priorTargetSHA&&evidenceSHA===currentFo20.priorEvidenceSHA&&q.edition===currentFo20.edition&&q.page===currentFo20.page&&q.kind===currentFo20.kind;const effective=corrected?currentFo20.translation:q.target,effectiveEvidence=corrected?currentFo20.evidenceSHA:evidenceSHA;if(corrected)assert.equal(H(q.target),currentFo20.priorTargetSHA);const hit=readAcceptedPageAssociation(q);assert.equal(hit?.translation,effective);assert.equal(hit?.evidenceSHA,effectiveEvidence);assert.equal(hit?.paintAuthority,false);assert.equal(hit?.saveAuthority,false);assert.equal(hit?.automaticStore,false);
+  const sense=readPositiveApprovedSense(q.source,q);assert.equal(sense?.translation,effective);assert.equal(sense?.scope,'exact-source-origin');assert.equal(sense?.candidateCount,1);
   assert.equal(readAcceptedPageAssociation({...q,source:q.source+' extra'}),null);
   if(q.kind==='body-group')assert.notEqual(readAcceptedPageAssociation({...q,source:q.members[0].source})?.translation,q.target);
   if(q.superseded){superseded++;assert.ok(!acceptedReviewedContextualSeedsForPage(q.edition,q.page).some(s=>s.unitSha===q.sourceSHA&&s.targetSha===q.superseded.targetSHA));assert.ok(!pack.pairs.find(p=>p.sourceSHA===q.sourceSHA&&p.targetSHA===q.superseded.targetSHA).origins.some(o=>o.edition===q.edition&&o.page===q.page&&o.kind===q.kind));}
-  else{added++;assert.equal(readPositiveApprovedSense(q.source)?.translation,q.target);}
+  else{added++;assert.equal(readPositiveApprovedSense(q.source)?.translation,effective);}
   for(const bad of [{...q,sourceRosterSHA:'0'.repeat(64)},{...q,target:q.target+'錯'},{...q,members:q.members.map((m,i)=>i===0?{...m,membershipCurrent:false}:m)},{...q,paintAuthority:true}])assert.equal(verifyFreshSourceAssociationProof(bad),false);
  }
  assert.equal(added,4);assert.equal(superseded,1);

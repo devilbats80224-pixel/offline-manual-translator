@@ -5,6 +5,7 @@ import {isRetiredFo13FragmentAssociation,isSupersededFo13Page4Target} from './cu
 import {currentRitExitRevision} from './current-rit-exit-semantic-revision.mjs';
 import {currentFo07Step27Revision} from './current-fo07-step27-semantic-revision.mjs';
 import {currentFo20BrandWholeRevision} from './current-fo20-brand-whole-semantic-revision.mjs';
+import {currentFo22GritRevision,currentUtahFullTitleRecovery,currentUtahDuplicateTitleProof} from './current-r7-known-source-revisions.mjs';
 // Exact source-qualified lookup, derived from independently accepted page
 // snapshots. One bilingual pair, many source origins. No paint, save, or
 // automatic cross-document approval; an unseen context is not a match.
@@ -34,6 +35,7 @@ function index(){
   const k=pairKey(p.sourceSHA,p.targetSHA);
   if(!hex(p.sourceSHA)||!hex(p.targetSHA)||typeof p.translation!=='string'||pairs.has(k))throw Error('Duplicate or invalid accepted pair');
   pairs.set(k,p);pairIndices.set(k,index);
+  if(index===currentUtahFullTitleRecovery.retiredDuplicatePairOrdinal&&currentUtahDuplicateTitleProof(pack))continue;
   for(const o of p.origins){
    if(!hex(o.edition)||!hex(o.evidenceSHA)||!Number.isSafeInteger(o.page)||o.page<1||!['body','body-group','image'].includes(o.kind))throw Error('Invalid source origin');
    const k=pageKey(o.edition,o.page)+':'+o.kind+':'+p.sourceSHA, list=origins.get(k)??[];
@@ -66,7 +68,7 @@ const semanticCorrectionRows=Object.freeze([Object.freeze({
  sourceSHA:'3dd432d31bc41886cde56bedf5acdc522b7691331ce5dd3955d01fa5664610a9',priorTargetSHA:'2ed191e4250ea5e6995f8649ae9db6029e67afe72782a02f4537bcf021730b61',priorEvidenceSHA:'ca6d1cfee3d40f59e3a8801ebaa4663d3aedf418d6ed69fcf1406407ff1cb08f',
  targetSHA:'10b8ee495be80f16460a3207640a45ab0ba37fcdbb1406f07a9ad00a60e9cf11',translation:'電源線\n訊號線\n歧管',
  role:'fo13-native-three-figure-labels',evidenceSHA:'a7267ea4e9a5bc4d53a49f78fb7f396b085e1824ee3eddd8d7bb58f761ac6235'
-}),currentRitExitRevision,currentFo07Step27Revision,currentFo20BrandWholeRevision]);
+}),currentRitExitRevision,currentFo07Step27Revision,currentFo20BrandWholeRevision,currentFo22GritRevision]);
 const semanticCorrections=new Map(semanticCorrectionRows.map(r=>[pairKey(r.sourceSHA,r.priorTargetSHA),r]));
 function effectivePair(p,o=null,source=null){
  if(isRetiredFo13FragmentAssociation(p))return null;

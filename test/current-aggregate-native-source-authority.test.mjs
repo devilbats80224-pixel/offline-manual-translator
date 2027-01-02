@@ -48,5 +48,5 @@ test('all 41 old technical fragments exactly covered by current complete native 
  assert.equal(coverage.proofs.filter(r=>r.witness.kind==='reviewed-raised-degree-complete-source').reduce((n,r)=>n+r.witness.members.length,0),15);
  assert.equal(accepted.pairs.length,3828);
  const bits=Buffer.from(positive.eligibleBits,'base64');
- assert.equal([...bits].reduce((n,v)=>n+v.toString(2).replace(/0/g,'').length,0),3778);
+ assert.equal([...bits].reduce((n,v)=>n+v.toString(2).replace(/0/g,'').length,0),3779);
 });
