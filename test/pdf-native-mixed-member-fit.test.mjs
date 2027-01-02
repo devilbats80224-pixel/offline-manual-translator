@@ -43,7 +43,8 @@ test('actual generated mixed Type3 searchable bytes reopen exact spaces and dist
  const {verifyMixedCarrierOccurrenceReadback}=await import('../src/pdf-native-mixed-primary-carrier.mjs');
  const source=await readFile(new URL('../src/pdf-native-mixed-primary-carrier.mjs',import.meta.url),'utf8'),start=source.indexOf('function attachMixedOccurrenceCarrier('),end=source.indexOf('// Raw independently reopened proof',start);
  assert.ok(start>=0&&end>start);
- const attach=new Function('PDFDict','N','hex',source.slice(start,end)+'return attachMixedOccurrenceCarrier;')(PDFDict,PDFName.of,(v,n)=>v.toString(16).toUpperCase().padStart(n,'0'));
+ const {nativeType3LastCode,nativeType3CodeSpace}=await import('../src/pdf-native-type3-code-range.mjs');
+ const attach=new Function('PDFDict','N','hex','nativeType3LastCode','nativeType3CodeSpace',source.slice(start,end)+'return attachMixedOccurrenceCarrier;')(PDFDict,PDFName.of,(v,n)=>v.toString(16).toUpperCase().padStart(n,'0'),nativeType3LastCode,nativeType3CodeSpace);
  const make=(localized,wrongWidth=false)=>{let x=20;return {localized,placement:{x:20,y:50,size:10},box:[19,47,100,60],glyphs:[...localized].map((c,i)=>{
   const bold=i===2,advance=c==='A'?(bold?(wrongWidth?480:640):480):c===' '?250:900,r={text:c,bold,italic:false,advance,x};x+=advance*.01;return r;
  })};};

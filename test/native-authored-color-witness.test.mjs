@@ -105,17 +105,23 @@ test('single final direct Save raw image proof independently rejects wrong color
 
 test('actual PDF.js Type3 trims layout spaces but exact reopened font codes retain every Unicode and advance',async()=>{
  const {opts,tile}=await fixture(),{PDFName}=await import('pdf-lib'),{verifyReviewedDirectSaveImages}=await import('../src/native-authored-color-witness.mjs'),{proveReviewedDirectSaveNativeReadback}=await import('../src/native-logical-role-physical-candidate.mjs'),N=PDFName.of,hex=(v,n)=>v.toString(16).toUpperCase().padStart(n,'0');
- const row={localized:' 字  12 nm ',advances:[250,1000,250,250,500,500,250,500,500,250],placement:{x:30,y:35,size:10}},chars=Array.from(row.localized),names=chars.map((_,j)=>'g'+(j+1)),fk=N('LocalReviewedDirectText0'),ak=N('LocalReviewedDirectAlpha0'),text='q '+ak+' gs BT '+fk+' 10.00000 Tf 0 Tc 0 Tw 100 Tz 0 Tr 1 0 0 1 30.00000 35.00000 Tm <'+chars.map((_,j)=>hex(j+1,2)).join('')+'> Tj ET Q\n';
- async function make({wrongCode=false,wrongWidth=false,visible=false}={}){
+ const row={localized:' 字  12 nm ',advances:[250,1000,250,250,500,500,250,500,500,250],placement:{x:30,y:35,size:10}},fk=N('LocalReviewedDirectText0'),ak=N('LocalReviewedDirectAlpha0');
+ let chars,names,text;const bindText=()=>{chars=Array.from(row.localized);names=chars.map((_,j)=>'g'+(j+1));text='q '+ak+' gs BT '+fk+' 10.00000 Tf 0 Tc 0 Tw 100 Tz 0 Tr 1 0 0 1 30.00000 35.00000 Tm <'+chars.map((_,j)=>hex(j+1,2)).join('')+'> Tj ET Q\n';};bindText();
+ async function make({wrongCode=false,wrongWidth=false,visible=false,wrongRange=false}={}){
   const d=await PDFDocument.load(opts.actualVisible,{updateMetadata:false,throwOnInvalidObject:true}),page=d.getPage(0),res=page.node.Resources(),fonts=res.lookup(N('Font'))??d.context.obj({}),states=res.lookup(N('ExtGState'))??d.context.obj({}),widths=row.advances.slice();if(wrongWidth)widths[0]++;
   const entries=chars.map((ch,j)=>'<'+hex(j+1,2)+'> <'+hex(wrongCode&&j===1?0x4e00:ch.codePointAt(0),4)+'>').join('\n');
-  const cmap=d.context.register(d.context.flateStream('/CIDInit /ProcSet findresource begin\n12 dict begin\nbegincmap\n/CIDSystemInfo << /Registry (Adobe) /Ordering (UCS) /Supplement 0 >> def\n/CMapName /LocalTranslatedCjk def\n/CMapType 2 def\n1 begincodespacerange\n<01> <60>\nendcodespacerange\n'+chars.length+' beginbfchar\n'+entries+'\nendbfchar\nendcmap\nCMapName currentdict /CMap defineresource pop\nend\nend\n'));
+  const cmap=d.context.register(d.context.flateStream('/CIDInit /ProcSet findresource begin\n12 dict begin\nbegincmap\n/CIDSystemInfo << /Registry (Adobe) /Ordering (UCS) /Supplement 0 >> def\n/CMapName /LocalTranslatedCjk def\n/CMapType 2 def\n1 begincodespacerange\n'+(wrongRange?'<01> <60>':'<01> <FF>')+'\nendcodespacerange\n'+chars.length+' beginbfchar\n'+entries+'\nendbfchar\nendcmap\nCMapName currentdict /CMap defineresource pop\nend\nend\n'));
   fonts.set(fk,d.context.register(d.context.obj({Type:'Font',Subtype:'Type3',FontBBox:[0,-200,1000,900],FontMatrix:[.001,0,0,.001,0,0],CharProcs:Object.fromEntries(names.map((name,j)=>[name,d.context.register(d.context.flateStream(widths[j]+' 0 0 -200 1000 900 d1 150 100 30 500 re f'))])),Encoding:{Type:'Encoding',Differences:[1,...names.map(N)]},FirstChar:1,LastChar:names.length,Widths:widths,Resources:{},ToUnicode:cmap})));
   states.set(ak,d.context.register(d.context.obj({Type:'ExtGState',ca:visible?1:0,CA:0})));res.set(N('Font'),fonts);res.set(N('ExtGState'),states);page.node.get(N('Contents')).push(d.context.register(d.context.flateStream(text)));return d.save({useObjectStreams:false});
  }
  const good=await make(),args={clean:opts.clean,output:good,tiles:[tile],pageNumber:1,hiddenText:text,searchRows:[row],current:()=>true};assert.ok(await verifyReviewedDirectSaveImages(args));
  for(const delta of [{wrongCode:true},{wrongWidth:true},{visible:true}])assert.equal(await verifyReviewedDirectSaveImages({...args,output:await make(delta)}),null);
  const task=open(good.slice(),false);try{const doc=await task.promise,page=await doc.getPage(1),actual=(await page.getTextContent()).items.filter(i=>i.str).map(i=>[i.str,i.transform,i.width,i.height]);assert.equal(actual.length,1);assert.equal(actual[0][0],'字 12 nm');assert.equal(proveReviewedDirectSaveNativeReadback([],actual,[row]),true);}finally{await task.destroy();}
+ row.localized=Array.from({length:120},(_,i)=>String.fromCharCode(0x4e00+i)).join('');row.advances=Array(120).fill(25);bindText();
+ const long=await make(),longArgs={...args,output:long,hiddenText:text,searchRows:[row]};assert.ok(await verifyReviewedDirectSaveImages(longArgs));
+ assert.equal(await verifyReviewedDirectSaveImages({...longArgs,output:await make({wrongRange:true})}),null);
+ const jt=open(long.slice(),false);try{const pg=await(await jt.promise).getPage(1),items=(await pg.getTextContent()).items;assert.equal(items.map(q=>q.str).join(''),row.localized);}finally{await jt.destroy();}
+
 });
 
 test('one exact tiny glyph-only PDF independently preserves optical alpha/color and final source compositing at fractional scale',async()=>{

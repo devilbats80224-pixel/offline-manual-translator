@@ -1,3 +1,4 @@
+import {nativeType3LastCode,nativeType3CodeSpace} from './pdf-native-type3-code-range.mjs';
 import {fo13ProtectedTileGeometryCurrent} from './public-fo13-native-binding.mjs';
 import {reviewedFixedBytes,copyReviewedFixedBytes,equalReviewedFixedBytes} from './native-reviewed-fixed-bytes.mjs';
 import {readReviewedDamagedAuthoredInkRows,readReviewedDamagedCanvasRowAlpha,reviewedDamagedAuthoredInkRowsCurrent,readReviewedDamagedAuthoredInkSegments,reviewedDamagedAuthoredInkAdaptiveCurrent} from './native-logical-role-page-omission.mjs';
@@ -78,12 +79,12 @@ function attachProperties(doc,page,text,metrics,keys={fontKey,alphaKey}){
  const glyphs=[...new Set(text)];
  // A simple Type3 font has one-byte PDF character codes; the actual
  // format capacity is 255 nonzero codes, not a 96-character text limit.
- if(glyphs.length>255)return null;
+ if(glyphs.length>nativeType3LastCode)return null;
  const ids=new Map(glyphs.map((c,i)=>[c,i+1]));
  const names=glyphs.map((_,i)=>'g'+(i+1)),widths=glyphs.map(c=>metrics.get(c));
  const entries=glyphs.map(c=>'<'+hex(ids.get(c),2)+'> <'+hex(c.codePointAt(0),4)+'>').join('\n');
  const toUnicode=doc.context.register(doc.context.flateStream(
-  '/CIDInit /ProcSet findresource begin\n12 dict begin\nbegincmap\n/CIDSystemInfo << /Registry (Adobe) /Ordering (UCS) /Supplement 0 >> def\n/CMapName /LocalTranslatedCjk def\n/CMapType 2 def\n1 begincodespacerange\n<01> <FF>\nendcodespacerange\n'+
+  '/CIDInit /ProcSet findresource begin\n12 dict begin\nbegincmap\n/CIDSystemInfo << /Registry (Adobe) /Ordering (UCS) /Supplement 0 >> def\n/CMapName /LocalTranslatedCjk def\n/CMapType 2 def\n1 begincodespacerange\n'+nativeType3CodeSpace+'\nendcodespacerange\n'+
   glyphs.length+' beginbfchar\n'+entries+'\nendbfchar\nendcmap\nCMapName currentdict /CMap defineresource pop\nend\nend\n'));
  const charProcs=Object.fromEntries(names.map((name,i)=>[name,doc.context.register(doc.context.flateStream(widths[i]+' 0 0 -200 1000 900 d1 150 100 30 500 re f'))]));
  const ref=doc.context.register(doc.context.obj({Type:'Font',Subtype:'Type3',FontBBox:[0,-200,1000,900],FontMatrix:[.001,0,0,.001,0,0],
@@ -628,7 +629,7 @@ export async function buildReviewedDamagedDirectSave({result,token,clean,cleanSh
   const commands=[];
   for(const [i,row] of result.rows.entries()){
    const {localized,placement:p,advances,box}=row,chars=Array.from(localized);
-   if(!chars.length||!chars.every(ch=>reviewedLogicalVisibleGlyphSupported(ch,true))||!Array.isArray(advances)||advances.length!==chars.length||!displayGlyphInside(box,p,advances.reduce((a,b)=>a+b,0)*p.size/1000,p.size,displayMatrix(0)))return null;
+   if(!chars.length||chars.length>nativeType3LastCode||!chars.every(ch=>reviewedLogicalVisibleGlyphSupported(ch,true))||!Array.isArray(advances)||advances.length!==chars.length||!displayGlyphInside(box,p,advances.reduce((a,b)=>a+b,0)*p.size/1000,p.size,displayMatrix(0)))return null;
    // Distinct codes preserve each exact actual occurrence advance, even
    // when the same character occurs in different authored styles.
    const resources=page.node.Resources(),oldFonts=resources.lookup(N('Font')),oldStates=resources.lookup(N('ExtGState')),fk=N('LocalReviewedDirectText'+i),ak=N('LocalReviewedDirectAlpha'+i);
@@ -636,7 +637,7 @@ export async function buildReviewedDamagedDirectSave({result,token,clean,cleanSh
    const fonts=oldFonts.clone(doc.context),states=oldStates?.clone(doc.context)??doc.context.obj({}),props=resources.clone(doc.context),names=chars.map((_,j)=>'g'+(j+1)),procs=new Map();
    const charProcs=Object.fromEntries(names.map((name,j)=>{const w=advances[j];if(!procs.has(w))procs.set(w,doc.context.register(doc.context.flateStream(w+' 0 0 -200 1000 900 d1 150 100 30 500 re f')));return [name,procs.get(w)];}));
    const entries=chars.map((ch,j)=>'<'+hex(j+1,2)+'> <'+hex(ch.codePointAt(0),4)+'>').join('\n');
-   const cmap=doc.context.register(doc.context.flateStream('/CIDInit /ProcSet findresource begin\n12 dict begin\nbegincmap\n/CIDSystemInfo << /Registry (Adobe) /Ordering (UCS) /Supplement 0 >> def\n/CMapName /LocalTranslatedCjk def\n/CMapType 2 def\n1 begincodespacerange\n<01> <FF>\nendcodespacerange\n'+chars.length+' beginbfchar\n'+entries+'\nendbfchar\nendcmap\nCMapName currentdict /CMap defineresource pop\nend\nend\n'));
+   const cmap=doc.context.register(doc.context.flateStream('/CIDInit /ProcSet findresource begin\n12 dict begin\nbegincmap\n/CIDSystemInfo << /Registry (Adobe) /Ordering (UCS) /Supplement 0 >> def\n/CMapName /LocalTranslatedCjk def\n/CMapType 2 def\n1 begincodespacerange\n'+nativeType3CodeSpace+'\nendcodespacerange\n'+chars.length+' beginbfchar\n'+entries+'\nendbfchar\nendcmap\nCMapName currentdict /CMap defineresource pop\nend\nend\n'));
    fonts.set(fk,doc.context.register(doc.context.obj({Type:'Font',Subtype:'Type3',FontBBox:[0,-200,1000,900],FontMatrix:[.001,0,0,.001,0,0],CharProcs:charProcs,Encoding:{Type:'Encoding',Differences:[1,...names.map(N)]},FirstChar:1,LastChar:names.length,Widths:advances,Resources:{},ToUnicode:cmap})));
    states.set(ak,doc.context.register(doc.context.obj({Type:'ExtGState',ca:0,CA:0})));props.set(N('Font'),fonts);props.set(N('ExtGState'),states);page.node.set(N('Resources'),props);
    commands.push('q '+ak+' gs BT '+fk+' '+p.size.toFixed(5)+' Tf 0 Tc 0 Tw 100 Tz 0 Tr 1 0 0 1 '+p.x.toFixed(5)+' '+p.y.toFixed(5)+' Tm <'+chars.map((_,j)=>hex(j+1,2)).join('')+'> Tj ET Q');

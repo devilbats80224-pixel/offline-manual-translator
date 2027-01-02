@@ -22,7 +22,8 @@ async function verifyAtomicPrimaryResourceProjection(source,omitted){
  const code=await readFile(new URL('../src/pdf-native-mixed-primary-carrier.mjs',import.meta.url),'utf8');
  const extract=(start,end,keys,values)=>new Function(...keys,code.slice(code.indexOf(start),code.indexOf(end))+'return '+start.split('(')[0].replace('function ','')+';')(...values);
  const restore=extract('function restoreGeneratedEmptyAtomicAnnots(','// This is candidate construction',['PDFArray','N'],[PDFArray,N]);
- const attach=extract('function attachMixedOccurrenceCarrier(','// Raw independently reopened proof',['PDFDict','N','hex'],[PDFDict,N,(v,n)=>v.toString(16).toUpperCase().padStart(n,'0')]);
+ const {nativeType3LastCode,nativeType3CodeSpace}=await import('../src/pdf-native-type3-code-range.mjs');
+ const attach=extract('function attachMixedOccurrenceCarrier(','// Raw independently reopened proof',['PDFDict','N','hex','nativeType3LastCode','nativeType3CodeSpace'],[PDFDict,N,(v,n)=>v.toString(16).toUpperCase().padStart(n,'0'),nativeType3LastCode,nativeType3CodeSpace]);
  assert.equal(p.node.has(N('Annots')),false);
  const props=p.node.Resources().clone(d.context);props.set(N('XObject'),d.context.obj({}));p.node.set(N('Resources'),props);
  const lines=[];

@@ -1,3 +1,4 @@
+import {nativeType3LastCode,nativeType3CodeSpace} from './pdf-native-type3-code-range.mjs';
 // Render only a fresh private in-process source plan. Every line gets its
 // exact source scope and per-occurrence style/advance; no reflow across
 // members, no flat-font approximation, no current host publication.
@@ -20,15 +21,15 @@ function attachMixedOccurrenceCarrier(doc,page,line,index){
  if(oldFonts.has(fontKey)||oldStates.has(alphaKey))return null;
  const byPair=new Map(),ids=[],glyphs=[];
  for(const g of line.glyphs){
-  if(!Number.isSafeInteger(g.advance)||g.advance<110||g.advance>1800||typeof g.text!=='string'||g.text.length!==1)return null;
+  if(!Number.isSafeInteger(g.advance)||g.advance<0||typeof g.text!=='string'||g.text.length!==1)return null;
   const key=g.text+':'+g.advance;let code=byPair.get(key);
-  if(!code){code=glyphs.length+1;if(code>96)return null;byPair.set(key,code);glyphs.push({text:g.text,width:g.advance});}
+  if(!code){code=glyphs.length+1;if(code>nativeType3LastCode)return null;byPair.set(key,code);glyphs.push({text:g.text,width:g.advance});}
   ids.push(code);
  }
  if(!ids.length||line.glyphs.map(g=>g.text).join('')!==line.localized)return null;
  const names=glyphs.map((_,i)=>'g'+(i+1)),widths=glyphs.map(g=>g.width);
  const mapping=glyphs.map((g,i)=>'<'+hex(i+1,2)+'> <'+hex(g.text.codePointAt(0),4)+'>').join('\n');
- const toUnicode=doc.context.register(doc.context.flateStream('/CIDInit /ProcSet findresource begin\n12 dict begin\nbegincmap\n/CIDSystemInfo << /Registry (Adobe) /Ordering (UCS) /Supplement 0 >> def\n/CMapName /AtomicPrimaryCjk def\n/CMapType 2 def\n1 begincodespacerange\n<01> <60>\nendcodespacerange\n'+glyphs.length+' beginbfchar\n'+mapping+'\nendbfchar\nendcmap\nCMapName currentdict /CMap defineresource pop\nend\nend\n'));
+ const toUnicode=doc.context.register(doc.context.flateStream('/CIDInit /ProcSet findresource begin\n12 dict begin\nbegincmap\n/CIDSystemInfo << /Registry (Adobe) /Ordering (UCS) /Supplement 0 >> def\n/CMapName /AtomicPrimaryCjk def\n/CMapType 2 def\n1 begincodespacerange\n'+nativeType3CodeSpace+'\nendcodespacerange\n'+glyphs.length+' beginbfchar\n'+mapping+'\nendbfchar\nendcmap\nCMapName currentdict /CMap defineresource pop\nend\nend\n'));
  const charProcs=Object.fromEntries(names.map((name,i)=>[name,doc.context.register(doc.context.flateStream(widths[i]+' 0 0 -200 1000 900 d1 150 100 30 500 re f'))]));
  const ref=doc.context.register(doc.context.obj({Type:'Font',Subtype:'Type3',FontBBox:[0,-200,1000,900],FontMatrix:[.001,0,0,.001,0,0],CharProcs:charProcs,Encoding:{Type:'Encoding',Differences:[1,...names.map(N)]},FirstChar:1,LastChar:names.length,Widths:widths,Resources:{},ToUnicode:toUnicode}));
  const props=resources.clone(doc.context),fonts=oldFonts.clone(doc.context),states=oldStates.clone(doc.context);
@@ -49,7 +50,7 @@ async function boundedCarrierStream(stream){
  finally{reader.releaseLock();}
 }
 function actualCarrierUnicode(text,last){
- const lead='/CIDInit /ProcSet findresource begin\n12 dict begin\nbegincmap\n/CIDSystemInfo << /Registry (Adobe) /Ordering (UCS) /Supplement 0 >> def\n/CMapName /AtomicPrimaryCjk def\n/CMapType 2 def\n1 begincodespacerange\n<01> <60>\nendcodespacerange\n'+last+' beginbfchar\n',end='\nendbfchar\nendcmap\nCMapName currentdict /CMap defineresource pop\nend\nend\n';
+ const lead='/CIDInit /ProcSet findresource begin\n12 dict begin\nbegincmap\n/CIDSystemInfo << /Registry (Adobe) /Ordering (UCS) /Supplement 0 >> def\n/CMapName /AtomicPrimaryCjk def\n/CMapType 2 def\n1 begincodespacerange\n'+nativeType3CodeSpace+'\nendcodespacerange\n'+last+' beginbfchar\n',end='\nendbfchar\nendcmap\nCMapName currentdict /CMap defineresource pop\nend\nend\n';
  if(typeof text!=='string'||!text.startsWith(lead)||!text.endsWith(end))return null;
  const rows=text.slice(lead.length,-end.length).split('\n');if(rows.length!==last)return null;
  const map=new Map();for(const row of rows){const m=/^<([0-9A-F]{2})> <([0-9A-F]{4})>$/u.exec(row);if(!m)return null;const code=parseInt(m[1],16),char=parseInt(m[2],16);if(code<1||code>last||map.has(code)||char>=0xd800&&char<=0xdfff)return null;map.set(code,String.fromCharCode(char));}return map;
@@ -68,11 +69,11 @@ export async function verifyMixedCarrierOccurrenceReadback(bytes,pageNumber,line
    const f=fonts.lookup(N(match[2].slice(1))),a=states.lookup(N(match[1].slice(1)));
    if(!(f instanceof PDFDict)||String(f.get(N('Type')))!=='/Font'||String(f.get(N('Subtype')))!=='/Type3'||!(a instanceof PDFDict)||String(a.get(N('Type')))!=='/ExtGState'||String(a.get(N('ca')))!=='0'||String(a.get(N('CA')))!=='0')return false;
    const first=f.lookup(N('FirstChar')),last=f.lookup(N('LastChar')),widths=f.lookup(N('Widths')),encoding=f.lookup(N('Encoding')),procs=f.lookup(N('CharProcs'));
-   if(!(first instanceof PDFNumber)||first.asNumber()!==1||!(last instanceof PDFNumber)||!Number.isSafeInteger(last.asNumber())||last.asNumber()<1||last.asNumber()>96||!(widths instanceof PDFArray)||widths.size()!==last.asNumber()||!(encoding instanceof PDFDict)||!(procs instanceof PDFDict)||procs.keys().length!==last.asNumber())return false;
+   if(!(first instanceof PDFNumber)||first.asNumber()!==1||!(last instanceof PDFNumber)||!Number.isSafeInteger(last.asNumber())||last.asNumber()<1||last.asNumber()>nativeType3LastCode||!(widths instanceof PDFArray)||widths.size()!==last.asNumber()||!(encoding instanceof PDFDict)||!(procs instanceof PDFDict)||procs.keys().length!==last.asNumber())return false;
    const count=last.asNumber(),map=actualCarrierUnicode(await boundedCarrierStream(f.lookup(N('ToUnicode'))),count),differences=encoding.lookup(N('Differences'));
    if(!map||!(differences instanceof PDFArray)||differences.size()!==count+1||String(differences.get(0))!=='1')return false;
    const units=[];for(let j=0;j<count;j++){
-    const width=widths.get(j),name='g'+(j+1);if(!(width instanceof PDFNumber)||!Number.isSafeInteger(width.asNumber())||width.asNumber()<110||width.asNumber()>1800||String(differences.get(j+1))!=='/'+name)return false;
+    const width=widths.get(j),name='g'+(j+1);if(!(width instanceof PDFNumber)||!Number.isSafeInteger(width.asNumber())||width.asNumber()<0||String(differences.get(j+1))!=='/'+name)return false;
     const rawGlyph=await boundedCarrierStream(procs.lookup(N(name)));if(rawGlyph!==width.asNumber()+' 0 0 -200 1000 900 d1 150 100 30 500 re f')return false;units.push(width.asNumber());
    }
    const used=new Set();for(const [j,glyph] of line.glyphs.entries()){
