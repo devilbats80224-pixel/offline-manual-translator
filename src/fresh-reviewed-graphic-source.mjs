@@ -9,8 +9,9 @@ import {readOrdinaryGraphicLinkSource} from './source-graphic-inventory.mjs';
 // the ordinary renderer's responsibility; unknown or edited input is held.
 import catalogue from './public-embedded-image-draft-catalog.json' with {type:'json'};
 import partialPhotoSource from './fo13-partial-original-photo-source.json' with {type:'json'};
+import {readCompactFo13PartialPhotoSource} from './current-fo13-photo-source-custody.mjs';
 import coverSources from './current-reviewed-cover-graphic-source.json' with {type:'json'};
-import {projectReviewedCoverGraphicSource,hasCompactReviewedWordmarkSourcePage,readCompactReviewedWordmarkOriginalSource,readBundledEmbeddedImageDraftPage} from './public-embedded-image-draft-reading.mjs';
+import {projectReviewedCoverGraphicSource,hasCompactReviewedWordmarkSourcePage,readCompactReviewedWordmarkOriginalSource} from './public-embedded-image-draft-reading.mjs';
 import a1 from './current-photo-source-reading-a1.json' with {type:'json'};
 import a2 from './current-photo-source-reading-a1-second.json' with {type:'json'};
 import a3 from './current-photo-source-reading-a1-third.json' with {type:'json'};
@@ -226,14 +227,16 @@ export function readFreshReviewedGraphicSource({doc,page,bytes,current,overridde
   // unresolved source evidence; neither annotation nor image/Save authority
   // is inferred by this partial source roster.
   if(exactPartialPhotoPage(edition,page)&&origin&&native?.p===page&&native.view?.rotation===0&&inventory?.unboundRaster===false&&inventory.rasterCount===partialPhotoSource.owners.length){
-   const raster=doc.rasterAt?.(page),named=doc.namedRasterOwnersAt?.(page),partial=readBundledEmbeddedImageDraftPage({doc,page,bytes,current});
-   const owners=partial?.partialOriginalSource?.owners;
-   if(!owners||partial.partialOriginalSource.sourceComplete!==false||!Array.isArray(named)||named.length!==owners.length||!Array.isArray(raster)||raster.length!==owners.length||!owners.every(o=>named.filter(n=>n.operatorIndex===o.operatorIndex&&n.width===o.width&&n.height===o.height&&near(n.anchor,o.box)).length===1))return null;
-   const section=partial.section,stamp=JSON.stringify([section,inventory,raster,named]);let valid=true;
-   const live=()=>{try{return valid=valid&&partial.current()&&current()===true&&doc.sections===sections&&sections[page-1]===native&&doc.graphicInventoryAt(page)===inventory&&doc.rasterAt(page)===raster&&doc.namedRasterOwnersAt(page)===named&&JSON.stringify([section,inventory,raster,named])===stamp;}catch{return valid=false;}};
+   const partial=readCompactFo13PartialPhotoSource({doc,page,bytes,inventory,current});
+   if(!partial?.current())return null;
+   const owners=partial.owners,section=noteSection(page,owners.length,[]);
+   section.review=true;section.imageReview.graphicSourceUnknown=1;
+   section.result[0]='已核對 5 個原圖位置，無可辨識的待翻圖字；另有 2 張設備照片的警示文字因原圖解析度不足而無法辨讀，保留原圖，不推測內容。';
+   const stamp=JSON.stringify(section);let valid=true;
+   const live=()=>{try{return valid=valid&&partial.current()&&current()===true&&JSON.stringify(section)===stamp;}catch{return valid=false;}};
    if(!live())return null;
    sourceNotes.set(section,{doc,page,edition,revisionPin,groups:Object.freeze([]),rows:Object.freeze([]),reviewedCount:owners.filter(o=>o.role==='no-independent-readable-text-preserve').length,complete:false,live});
-   return Object.freeze({section,current:live,sourceOnly:true,partialOriginalSource:partial.partialOriginalSource,paintAuthority:false,saveAuthority:false,automaticStore:false});
+   return Object.freeze({section,current:live,sourceOnly:true,partialOriginalSource:partial,paintAuthority:false,saveAuthority:false,automaticStore:false});
   }
   const sourceLinks=inventory?.annotation===true?readOrdinaryGraphicLinkSource(inventory,edition,page):null;
   // An exact source-only reviewed photo roster can independently carry

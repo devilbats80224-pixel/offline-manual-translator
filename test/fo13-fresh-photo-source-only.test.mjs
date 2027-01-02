@@ -33,3 +33,12 @@ test('exact original passive link must stay live; foreign or missing link cannot
  f.annotations[0].unsafeUrl+='wrong';assert.equal(p.current(),false);f.annotations[0].unsafeUrl='http://www.foamtecintlwcc.com/';assert.equal(p.current(),false);
  const missing=fixture();missing.annotations.pop();assert.equal(currentPhotoSourceDisposition(missing.doc,3,862581,missing.inventory),null);
 });
+
+
+test('public derived source retains only exact compact photo identities and current native source digest, not omitted archive readings',async()=>{
+ const {readCompactFo13P3OriginalPhotoSource}=await import('../src/current-fo13-photo-source-custody.mjs'),{boundedSourceSHA256}=await import('../src/bounded-source-sha.mjs');
+ const compact=readCompactFo13P3OriginalPhotoSource(r.edition,3);assert.ok(compact);assert.equal(compact.sourceRowsSHA,boundedSourceSHA256(JSON.stringify(r.rows.map(x=>x.source))));assert.equal(compact.sourceRowsSHA,'118c36bbcfd8337e92b4d29c19a88df48361270b6e12da5d1ba42d5a94558b41');
+ assert.equal(compact.sourceRowsCount,r.rows.length);assert.equal(compact.owners.length,5);assert.equal(compact.sourceRows,undefined);assert.equal(compact.body,undefined);assert.equal(compact.paintAuthority,false);
+ for(let i=0;i<compact.owners.length;i++){const {sourceOwner:o}=r.originalOwners[i];assert.deepEqual(compact.owners[i],{key:o.key,operatorIndex:o.operatorIndex,box:o.box,matrix:o.matrix});}
+ const f=fixture(),proof=currentPhotoSourceDisposition(f.doc,3,862581,f.inventory);assert.ok(proof?.current());f.doc.sections[2].units[0].orig+=' changed';f.doc.sections[2].units[0].text=f.doc.sections[2].units[0].orig;assert.equal(proof.current(),false);assert.equal(currentPhotoSourceDisposition(f.doc,3,862581,f.inventory),null);
+});
