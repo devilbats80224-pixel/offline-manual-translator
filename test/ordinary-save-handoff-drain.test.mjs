@@ -88,3 +88,22 @@ test('exact partial mounted snapshot export precedes unrelated live preview drai
  const out=src.slice(c,src.indexOf('const reservation=reservePdfPreviewForSave(',c)+'const reservation=reservePdfPreviewForSave('.length);assert.ok(out.indexOf('saveIndependentMountedVisualDraft(')>=0&&out.indexOf('saveIndependentMountedVisualDraft(')<out.indexOf('reservePdfPreviewForSave('));assert.match(out,/if\(requireMountedPartial\).*throw new StaleRenderGenerationError/u);
  const click=src.slice(src.indexOf("$('save').onclick=async()=>{"));assert.match(click,/selectedOrdinaryJob&&!independentMounted/u);assert.match(click,/if\(sourceHeld.length&&!independentMounted&&!\(mixedCompletePlan\?\.partial&&mixedCompletePlan.current\(\)\)\)/u);assert.match(click,/if\(!independentMounted&&!mixedCompletePlan&&typeof stopOrdinaryVisualCompletion/u);assert.match(click,/if\(selectedOrdinaryJob&&!independentMounted&&!mixedCompletePlan\)/u);assert.ok(click.indexOf('if(mixedCompletePlan?.held)')<click.indexOf('waitForSelectedOrdinarySavePages(selectedOrdinaryJob)'));assert.ok(click.indexOf('if(mixedCompletePlan?.held)')<click.indexOf('stopOrdinaryVisualCompletion(selectedOrdinaryJob'));
 });
+
+test('shared visual run releases Save handoff and resumes exactly current ready unattempted siblings, not held or zero-progress pages',async()=>{
+ const src=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8'),a=src.indexOf(' })().catch(()=>{}).finally(async()=>{',src.indexOf('async function drainSharedOrdinaryVisualCompletion(')),b=src.indexOf('\n });\n await run.promise;',a);
+ assert.ok(a>=0&&b>a);const code=src.slice(a+' })().catch(()=>{}).finally(async()=>{'.length,b);
+ async function scenario({paused=true,progressed=false,notified=false,unprepared=false,held=false,foreign=false,handoff=false,reserved=false,ready=true,aborted=false}={}){
+  const jobs=[7,7,8,7].map(n=>({doc:{sections:Array.from({length:n},(_,i)=>({p:i+1}))}}));let wakes=0,placements=0;
+  const controller=new AbortController();if(aborted)controller.abort();const run={controller,pauseForSave:paused,progressed,resumeRequested:notified};
+  const prepared=new Map(jobs.map(j=>{const q={doc:j.doc,run,writes:Promise.resolve(),generation:{current:()=>!foreign},attempted:new Set(j.doc.sections.filter(s=>held||s.p<=6).map(s=>s.p))};return [j,{j,q,doc:j.doc,stable:()=>!foreign}];}));
+  if(unprepared)prepared.delete(jobs[0]);
+  const bindings={jobs,prepared,failed:new Set(),run,controller,ordinarySaveHandoffPending:handoff,activeNativeUiRenderTicket:null,pdfPreviewSaveReserved:()=>reserved,publishOrdinaryVisualCompletion:()=>{},scheduleUnselectedPartialArchives:()=>{},scheduleStrictNativePreviewPreparation:()=>{},ordinaryVisualCompletionEligible:()=>true,ordinaryCommittedPageReady:()=>ready,retainedPreviewIncludes:()=>true,scheduleOrdinaryVisualCompletion:()=>{wakes++;},scheduleNativePlacementVerification:()=>{placements++;},current:jobs[0]};
+  await new Function('b',`const {${Object.keys(bindings).join(',')}}=b;let sharedOrdinaryVisualRun=run,ordinarySharedVisualCeiling=1;return (async()=>{${code}})();`)(bindings);
+  assert.ok([...prepared.values()].every(e=>e.q.run===null));return wakes;
+ }
+ assert.equal(await scenario(),1,'Save already released with five ready unattempted pages');
+ assert.equal(await scenario({paused:false,progressed:true}),1,'normal drain after genuine new page progress');
+ assert.equal(await scenario({paused:false,notified:true}),1,'new event arrived during current drain');
+ assert.equal(await scenario({paused:false,notified:true,unprepared:true}),1,'new source became ready during current drain');
+ for(const patch of [{held:true},{foreign:true},{handoff:true},{reserved:true},{ready:false},{aborted:true},{paused:false,progressed:false},{paused:false,progressed:false,unprepared:true}])assert.equal(await scenario(patch),0,JSON.stringify(patch));
+});

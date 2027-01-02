@@ -1157,7 +1157,7 @@ async function stopOrdinaryVisualCompletion(j,{finishCurrent=false}={}){
 function scheduleOrdinaryVisualCompletion(j){
  if(ordinarySaveHandoffPending)return;
  if(strictNativePreparationRun||strictNativePreparationScheduled||scheduleStrictNativePreviewPreparation())return;
- if(sharedOrdinaryVisualRun){sharedOrdinaryVisualRun.notify?.();return;}
+ if(sharedOrdinaryVisualRun){sharedOrdinaryVisualRun.resumeRequested=true;sharedOrdinaryVisualRun.notify?.();return;}
  if(ordinaryVisualScheduled||activeNativeUiRenderTicket!==null||pdfPreviewSaveReserved()||!jobs.some(ordinaryVisualCompletionEligible))return;
  ordinaryVisualScheduled=true;setTimeout(()=>{ordinaryVisualScheduled=false;void drainSharedOrdinaryVisualCompletion();},0);
 }
@@ -1255,7 +1255,7 @@ async function drainSharedOrdinaryVisualCompletion(){
 
    },onPage:async(item,frame,{peak,elapsedMs})=>{
     const {j,doc,q,stable,live,history,stageEvidence}=item.entry,page=item.page;
-    if(!live())return;q.peak=Math.max(q.peak,peak);
+    if(!live())return;run.progressed=true;q.peak=Math.max(q.peak,peak);
     if(frame&&publishCurrentOrdinaryArchive(j,q,page,frame,elapsedMs))return;
     q.attempted.add(page);q.pendingImage?.set(page,Boolean(j.publicTechnicalImagePending?.has(page)));
     const currentTerms=termsFor(j),currentScope=memoryScopeFor(j),currentExactScope=fileCorrectionScope(scopeFor(j),doc.fileDigest),rawBody=j.sections[page-1],image=j.imageSections[page-1]??(!j.autoOcr&&!doc.illustratedPages?.length?{lines:[],result:[]}:null),verifiedArchive=readVerifiedInstalledVisualArchive(frame?.archiveReceipt,{page,body:rawBody,image});
@@ -1302,9 +1302,19 @@ async function drainSharedOrdinaryVisualCompletion(){
   }finally{await finishBackgroundPdfVisualBatch(batchToken);}
  })().catch(()=>{}).finally(async()=>{
   for(const {j,q} of prepared.values()){if(q.run===run)q.run=null;if(!run.pauseForSave)await q.writes.catch(()=>false);if(q.generation?.current())publishOrdinaryVisualCompletion(j,q);}
-  if(sharedOrdinaryVisualRun===run){sharedOrdinaryVisualRun=null;ordinarySharedVisualCeiling=null;scheduleUnselectedPartialArchives();scheduleStrictNativePreviewPreparation();}
-  if(!run.pauseForSave&&!ordinarySaveHandoffPending&&!controller.signal.aborted&&activeNativeUiRenderTicket===null&&!pdfPreviewSaveReserved()){
-   if(jobs.some(j=>ordinaryVisualCompletionEligible(j)&&!prepared.has(j)&&!failed.has(j)))scheduleOrdinaryVisualCompletion();
+  if(sharedOrdinaryVisualRun!==run)return;
+  sharedOrdinaryVisualRun=null;ordinarySharedVisualCeiling=null;scheduleUnselectedPartialArchives();scheduleStrictNativePreviewPreparation();
+  if(!ordinarySaveHandoffPending&&!controller.signal.aborted&&activeNativeUiRenderTicket===null&&!pdfPreviewSaveReserved()){
+   // A ready page may arrive while the old run is draining or paused for a
+   // now-released Save. A prepared job is not a fully attempted document.
+   // Retain genuine terminal holds; do not spin when no work could progress.
+   const pending=jobs.some(j=>{
+    if(!ordinaryVisualCompletionEligible(j)||failed.has(j))return false;
+    if(run.progressed!==true&&run.pauseForSave!==true&&run.resumeRequested!==true)return false;
+    const entry=prepared.get(j);if(!entry)return true;
+    return entry.doc===j.doc&&entry.stable()&&entry.q.generation?.current()===true&&entry.doc.sections.some(s=>retainedPreviewIncludes(j,s.p)&&ordinaryCommittedPageReady(j,s.p)&&!entry.q.attempted.has(s.p));
+   });
+   if(pending)scheduleOrdinaryVisualCompletion();
    else scheduleNativePlacementVerification(current);
   }
  });
