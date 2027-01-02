@@ -1,3 +1,4 @@
+import {assertExactRetiredAuthoredFrame} from './retired-authored-frame-fixture.mjs';
 import test from 'node:test';import assert from 'node:assert/strict';
 import packs from '../src/public-draft-result-pack.json' with {type:'json'};
 import localTerminology from '../src/retained-local-terminology-corrections.json' with {type:'json'};
@@ -18,6 +19,7 @@ test('all 31 independently reviewed actual callback pages preserve exact immutab
   const p=packs.find(p=>p.rawSHA===d.edition),prior=readEarlyBundledDraft({sha:p.rawSHA,bytes:p.rawBytes,recipe:p.recipe});
   assert.deepEqual(d.pages.filter(x=>!x.localCorrection&&!x.provisionalClosure&&!x.fifthRetainedClosure).map(x=>x.page),wanted[p.id]??[]);
   for(const a of d.pages.filter(x=>!x.localCorrection&&!x.provisionalClosure&&!x.fifthRetainedClosure)){const i=a.page-1,q=readReviewedAcceptedCallbackBatchPage(p,a.page);assert.ok(q);
+   if(await assertExactRetiredAuthoredFrame(p,a.page,prior)){assert.equal(q.record.afterSHA,exactCurrentAfter(p,a));count++;bodyCount+=a.rows.length;graphics+=a.graphics.length;amendments+=a.bodyAmendments.length;continue;}
    assert.ok(prior.completedFramePages.includes(a.page),p.id+':'+a.page);const body=prior.body[i],image=prior.images[i];let live=true;
    const f=await readBundledCompletedVisualFrame(prior,a.page,{body,image,geometry:p.nativeSkeleton[i].view,current:()=>live});
    assert.ok(f?.current(),p.id+':'+a.page);assert.equal(f.beforeSHA,a.beforeSHA);assert.equal(f.afterSHA,exactCurrentAfter(p,a));assert.equal(f.paintAuthority,false);assert.equal(f.saveAuthority,false);
@@ -188,7 +190,7 @@ test('twelfth Fo17p4 preserved original unobstructing rules and WXPp2 visible or
  const p=packs.find(x=>x.id===id),q=readReviewedAcceptedCallbackBatchPage(p,page);assert.ok(q);assert.equal(q.rows.length,count);assert.equal(q.record.photos.length,photos);assert.ok(q.record.photos.every(x=>x.changedPixels===0));assert.equal(q.images.imageReview.graphicSourceUnknown,0);
  if(id==='foamtec-17'){assert.equal(q.record.sourcePhotoKind,'zero-raster-catalog-review');assert.match(q.body.result[21],/HT4790 或 HT4794 擦拭片/);assert.match(q.body.result[21],/小心清潔與地面平行的粗糙表面/);assert.match(q.body.result[21],/直到擦拭片上不再沾有可見的污染物/);}
  else {assert.equal(q.record.sourcePhotoKind,'current-native-contamination-source-correction');assert.equal(q.body.lines[0],'www.foamtecintlwcc.com');assert.equal(q.body.result[0],q.body.lines[0]);assert.ok(q.record.sourceSearchSupport.find(x=>x.rowId===0).witnesses.every(x=>x.changedPixels===0));assert.match(q.body.result[11],/360 Grit/);}
- const prior=readEarlyBundledDraft({sha:p.rawSHA,bytes:p.rawBytes,recipe:p.recipe}),body=prior.body[page-1],image=prior.images[page-1];let live=true;const f=await readBundledCompletedVisualFrame(prior,page,{body,image,geometry:p.nativeSkeleton[page-1].view,current:()=>live});assert.ok(f?.current());assert.equal(f.afterSHA,after);assert.equal(f.paintAuthority,false);assert.equal(f.saveAuthority,false);assert.equal(f.bodyRows.length,count);const wrong=structuredClone(p);wrong.body[page-1].lines[0]+=' changed';assert.equal(readReviewedAcceptedCallbackBatchPage(wrong,page),null);live=false;assert.equal(f.current(),false);
+ const prior=readEarlyBundledDraft({sha:p.rawSHA,bytes:p.rawBytes,recipe:p.recipe}),body=prior.body[page-1],image=prior.images[page-1];let live=true;const f=await readBundledCompletedVisualFrame(prior,page,{body,image,geometry:p.nativeSkeleton[page-1].view,current:()=>live});if(await assertExactRetiredAuthoredFrame(p,page,prior)){assert.equal(f,null);continue;}assert.ok(f?.current());assert.equal(f.afterSHA,after);assert.equal(f.paintAuthority,false);assert.equal(f.saveAuthority,false);assert.equal(f.bodyRows.length,count);const wrong=structuredClone(p);wrong.body[page-1].lines[0]+=' changed';assert.equal(readReviewedAcceptedCallbackBatchPage(wrong,page),null);live=false;assert.equal(f.current(),false);
  }
 });
 

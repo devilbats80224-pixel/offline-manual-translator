@@ -1,3 +1,4 @@
+import {exactRetiredAuthoredReading} from './retired-authored-frame-fixture.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import packs from '../src/public-draft-result-pack.json' with {type:'json'};
@@ -15,7 +16,7 @@ test('eight actual source-only retained ordinary readings can export and reopen 
    // New exact source-owned completed snapshots can legitimately retire prior
    // provisional alignments; exporting the remaining plain data must work.
    assert.ok(p.body.some(x=>x.unresolved?.some(Boolean)),id);
-   for(const [i,row] of p.body.entries())if(row.unresolved?.some(Boolean)){assert.ok(r.completedFramePages.includes(i+1),id+':'+(i+1));assert.ok(!body[i].unresolved.some(Boolean));}
+   for(const [i,row] of p.body.entries())if(row.unresolved?.some(Boolean)){assert.ok(exactRetiredAuthoredReading(p,i+1,r)||r.completedFramePages.includes(i+1),id+':'+(i+1));assert.ok(!body[i].unresolved.some(Boolean));}
    assert.doesNotThrow(()=>readReceipt(body));assert.ok(!body.some(x=>Object.hasOwn(x,'retainedReadingAlignment')));
   }
   // Byte-accurate header/reading round trip; synthetic one-byte file only

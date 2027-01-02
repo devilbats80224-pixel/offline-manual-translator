@@ -1,3 +1,4 @@
+import {assertExactRetiredAuthoredFrame} from './retired-authored-frame-fixture.mjs';
 import {currentArchiveFramesFixture} from './unmounted-current-visual-draft-fixture.mjs';
 import test from'node:test';
 import assert from'node:assert/strict';
@@ -26,7 +27,9 @@ async function input(id){
 function publish(job,prior,proof){job.sections=proof.body;job.imageSections=proof.images;job.bundledDraftPrior=prior;job.bundledDraftRevision=prior.revision;job.reviewedPackCheck='draft';}
 test('exact authenticated URL visual archive resolves real current searchable Save for the four former standalone-native-item failures',async()=>{
  for(const [id,owners] of [['foamtec-31',2],['foamtec-32',1],['foamtec-35',5],['tel-unity-drm',5]]){
-  const {p,pin,prior,job,env}=await input(id),reading=prepareAuthenticatedFullSopArchiveReading(env);assert.ok(reading?.current(),id);publish(job,prior,reading);
+  const {p,pin,prior,job,env}=await input(id),reading=prepareAuthenticatedFullSopArchiveReading(env);
+  if(id==='tel-unity-drm'){assert.ok(await assertExactRetiredAuthoredFrame(p,3,prior));assert.equal(reading,null,'retired source-bound page prevents old full archive shortcut');assert.equal(eligibleFullSopVisualArchive({job,prior,authenticated:true,defaults:true}),false);await assert.rejects(readOrdinaryCurrentUrlArchive({...pin,pages:p.pages,ordinary:false,authenticatedSop:true}),/current URL archive page missing/u);continue;}
+  assert.ok(reading?.current(),id);publish(job,prior,reading);
   const eligible=()=>eligibleFullSopVisualArchive({job,prior,authenticated:true,defaults:true});
   assert.equal(eligible(),true);assert.equal(await readOrdinaryCurrentUrlArchive({...pin,pages:p.pages,ordinary:false}),null);
   const a=await readOrdinaryCurrentUrlArchive({...pin,pages:p.pages,ordinary:false,authenticatedSop:true});assert.ok(a,id);

@@ -1,3 +1,4 @@
+import {assertExactRetiredAuthoredFrame} from './retired-authored-frame-fixture.mjs';
 import test from 'node:test';import assert from 'node:assert/strict';
 import packs from '../src/public-draft-result-pack.json' with {type:'json'};
 import frames from '../src/public-draft-first-preview.mjs';
@@ -12,7 +13,7 @@ test('six real Fo29/TEL retained pages use exact actual body and graphic ink bou
   for(let page=1;page<=p.pages;page++){
    const q=readRetainedSearchablePage(p,page);
    if(!pages.includes(page)){
-    if(q){const f=frames.find(a=>a.edition===p.rawSHA&&a.page===page&&a.retainedSearchableProofSHA===q.proofSHA);assert.ok(f&&retainedSearchableFrameMatches(f,p));assert.ok(validateCompletedVisualFrameRecord(f,p));const v=await readBundledCompletedVisualFrame(r,page,{current:()=>true});assert.ok(v?.current());assert.equal(v.saveAuthority,false);assert.equal(v.paintAuthority,false);}
+    if(q){if(await assertExactRetiredAuthoredFrame(p,page,r))continue;const f=frames.find(a=>a.edition===p.rawSHA&&a.page===page&&a.retainedSearchableProofSHA===q.proofSHA);assert.ok(f&&retainedSearchableFrameMatches(f,p));assert.ok(validateCompletedVisualFrameRecord(f,p));const v=await readBundledCompletedVisualFrame(r,page,{current:()=>true});assert.ok(v?.current());assert.equal(v.saveAuthority,false);assert.equal(v.paintAuthority,false);}
     continue;
    }
    const f=frames.find(a=>a.edition===p.rawSHA&&a.page===page&&a.retainedSearchableProofSHA===q?.proofSHA);assert.ok(q&&f);assert.ok(retainedSearchableFrameMatches(f,p));assert.ok(validateCompletedVisualFrameRecord(f,p));
