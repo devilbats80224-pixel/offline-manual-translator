@@ -77,7 +77,7 @@ export function readClosedOcrWholeMeaning(source){
 }
 export function prepareOwnedOcrContextReadings(labels,{current=()=>true,overridden=()=>false}={}){
  const result=new Map();
- if(!Array.isArray(labels)||labels.length>1500||!current())return result;
+ if(!Array.isArray(labels)||!current())return result;
  const refs=labels.slice(),state=JSON.stringify(labels.map(x=>[x.text,x.kind,x.rect,x.box,x.figure,x.confidence,x.readingOnly,x.sourceGroupedObservation,x.bulkImageSourceHeld]));
  const live=()=>{try{return current()&&labels.length===refs.length&&refs.every((x,i)=>labels[i]===x)&&state===JSON.stringify(labels.map(x=>[x.text,x.kind,x.rect,x.box,x.figure,x.confidence,x.readingOnly,x.sourceGroupedObservation,x.bulkImageSourceHeld]));}catch{return false;}};
  const candidates=labels.filter(valid).sort((a,b)=>a.rect.y-b.rect.y||a.rect.x-b.rect.x),proposals=[];

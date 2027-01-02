@@ -29,17 +29,17 @@ export async function verifyGraphicFragmentSourceFixture(root,observe){
    const reviewedGroups=publicCompositedSourceGroups.filter(g=>g.kind==='strip-all'&&g.edition===m.sha256&&g.page===page&&g.rotation===base.rotation);
    const context={regions,paintReceipts,uprightNamed,textRegions,width,height,rotation:base.rotation,inventory,reviewedGroups};
    const prior=continuousGraphicStripAreas(context),plans=graphicFragmentAreas(context,prior),old=planImageCrops(regions,[],width,height);
-   const members=plans.flatMap(x=>x.members);assert.deepEqual(plans.map(x=>x.members.length),id==='foamtec-10'?[537,404,155,127,107,103,98,85]:[233]);assert.equal(new Set(members.map(x=>x.index)).size,members.length);assert.ok(plans.length<=8);
+   const members=plans.flatMap(x=>x.members);assert.deepEqual(plans.map(x=>x.members.length),id==='foamtec-10'?[537,404,155,127,107,103,98,85,78]:[233]);assert.equal(new Set(members.map(x=>x.index)).size,members.length);assert.equal(members.length,id==='foamtec-10'?1694:233);
    for(const x of members){assert.deepEqual(x.anchor,regions[x.index].ownerFigure);assert.ok(!prior.some(p=>p.members.some(m=>m.index===x.index)));}
    const memberIdentitySHA=H(JSON.stringify(members.map(m=>[m.operatorIndex,m.ordinal]))),groupSHA=H(JSON.stringify(plans.map(p=>[p.x,p.y,p.w,p.h,p.members.map(m=>[m.operatorIndex,m.ordinal,m.anchor])])));
-   assert.equal(memberIdentitySHA,id==='foamtec-10'?'fede7ea11282b7e42c8e4e2f09964bc593cf47e622ddbfff5ab0ec29aaa9d454':'21ff40e3444548a9fad8f46d5bba3417162308b7595e547a6770eda2523cb280');
-   assert.equal(groupSHA,id==='foamtec-10'?'c130c859c5a131dd1bc890c0ec644f8c06516dfe0099e646ed6c3280cb8049e2':'ba1ca9ddbb174e976dcb941c3145ae388552296c456dc9998666a64593741b1e');
+   assert.equal(H(JSON.stringify(plans.slice(0,id==='foamtec-10'?8:plans.length).flatMap(p=>p.members.map(m=>[m.operatorIndex,m.ordinal])))),id==='foamtec-10'?'fede7ea11282b7e42c8e4e2f09964bc593cf47e622ddbfff5ab0ec29aaa9d454':'21ff40e3444548a9fad8f46d5bba3417162308b7595e547a6770eda2523cb280');
+   assert.equal(groupSHA,id==='foamtec-10'?'f40d115c90a6abd77fe0f88abc59e7c576e78b29b64bcacc3324e0496919c07f':'ba1ca9ddbb174e976dcb941c3145ae388552296c456dc9998666a64593741b1e');
    observe?.(id,page,members.map(x=>[x.operatorIndex,x.ordinal]));
    // All source geometry contexts, distinct from the eight-crop OCR budget.
    const all=graphicFragmentContextAreas(context,prior),none=wholePageGraphicFragmentPlan([],all,context);
    const allSHA=H(JSON.stringify(all.map(p=>[p.x,p.y,p.w,p.h,p.members.map(m=>[m.operatorIndex,m.ordinal,m.anchor])])));
    assert.equal(allSHA,id==='foamtec-10'?'f40d115c90a6abd77fe0f88abc59e7c576e78b29b64bcacc3324e0496919c07f':groupSHA);
-   assert.deepEqual([none.candidateGroups,none.candidateMembers,none.scheduledMembers,none.heldGeometryMembers,none.observations.length],id==='foamtec-10'?[9,1694,1616,78,0]:[1,233,233,0,0]);
+   assert.deepEqual([none.candidateGroups,none.candidateMembers,none.scheduledMembers,none.heldGeometryMembers,none.observations.length],id==='foamtec-10'?[9,1694,1694,0,0]:[1,233,233,0,0]);
    let syntheticActualGeometryPositive=0;
    if(id==='foamtec-10'){
     // Real source paint positions, invented OCR words solely for a
@@ -51,7 +51,7 @@ export async function verifyGraphicFragmentSourceFixture(root,observe){
     const mock={text:'CONTROL PANEL',confidence:96,bbox:{x0:x,y0:y,x1:r,y1:t}};
     assert.equal(imageTextCandidates([mock],{imageRegions:regions,textRegions}).labels.length,0);
     const q=wholePageGraphicFragmentPlan([mock],all,context),label=takeWholePageGraphicFragmentObservation(q.observations[0],context);
-    assert.equal(q.crops.length,8);assert.equal(q.priorityCrops.length,1);assert.equal(q.priorityCrops[0],group);
+    assert.equal(q.crops.length,9);assert.equal(q.priorityCrops.length,1);assert.equal(q.priorityCrops[0],group);
     assert.ok(label?.readingOnly&&label.sourceGroupedObservation&&label.graphicMemberIDs.length===2&&!label.figure&&!label.box);
     assert.equal(takeWholePageGraphicFragmentObservation(q.observations[0],context,[{rect:box}]),null);
     assert.equal(wholePageGraphicFragmentPlan([{...mock,confidence:84}],all,context).observations.length,0);

@@ -67,17 +67,17 @@ test('whole-page grouped attribution denies low confidence, reference/value/nati
  let reads=0;const forged={...o};Object.defineProperty(forged,'bbox',{get(){reads++;return o.bbox;}});
  assert.equal(wholePageGraphicFragmentPlan([forged],areas,f).observations.length,0);assert.equal(reads,0);
 });
-test('geometry-only remainder stays held; observed remainder can take at most two of the existing eight crop slots',()=>{
+test('all distinct grouped source contexts are scheduled, observed ones first; no fixed eight-crop omission',()=>{
  const f=fixture(),base=f.regions.slice(0,10);
  f.regions=Array.from({length:12},(_,group)=>base.map((r,i)=>({...r,y:20+group*16,ownerFigure:[r.x,100+group*16,r.x+r.w,109+group*16]}))).flat();
  f.paintReceipts=f.regions.map((r,i)=>({operatorIndex:100+i,expected:1,bound:1,malformed:false}));f.height=240;
  const areas=graphicFragmentContextAreas(f),old=graphicFragmentAreas(f);
- assert.equal(areas.length,12);assert.equal(old.length,8);
- const no=wholePageGraphicFragmentPlan([],areas,f);assert.equal(no.crops.length,8);assert.equal(no.candidateMembers,120);assert.equal(no.heldGeometryMembers,40);assert.equal(no.observations.length,0);
+ assert.equal(areas.length,12);assert.equal(old.length,12);
+ const no=wholePageGraphicFragmentPlan([],areas,f);assert.equal(no.crops.length,12);assert.equal(no.candidateMembers,120);assert.equal(no.heldGeometryMembers,0);assert.equal(no.observations.length,0);
  const rows=[8,9,10].map(k=>row('CONTROL PANEL',12,21+k*16,32,6)),q=wholePageGraphicFragmentPlan(rows,areas,f);
- assert.equal(q.observations.length,3);assert.equal(q.crops.length,8);assert.equal(q.priorityCrops.length,2);assert.deepEqual(q.priorityCrops,areas.slice(8,10));
- assert.equal(q.heldGeometryMembers,40);assert.equal(q.scheduledMembers,80);
- assert.equal(wholePageGraphicFragmentPlan(new Array(1501).fill(null),areas,f).crops.length,8,'invalid observation cannot erase ordinary geometry scan');
+ assert.equal(q.observations.length,3);assert.equal(q.crops.length,12);assert.equal(q.priorityCrops.length,3);assert.deepEqual(q.priorityCrops,areas.slice(8,11));
+ assert.equal(q.heldGeometryMembers,0);assert.equal(q.scheduledMembers,120);
+ assert.equal(wholePageGraphicFragmentPlan(new Array(1501).fill(null),areas,f).crops.length,12,'invalid observation cannot erase ordinary geometry scan');
 });
 
 test('effective member source coverage requires a current genuine complete context, not a copied plan or missing member',()=>{

@@ -318,9 +318,9 @@ export function sourceCoverageCensus(inventory,{regions,plans,completed,quickDon
  if(ownerContinuation!==undefined){
   const {candidates,scheduled,completed:done,remaining,reason}=ownerContinuation??{};
   const extra=plans.filter(p=>p.sourceOwnerContinuation===true),completedExtra=made.filter(p=>p.sourceOwnerContinuation===true),ids=new Set(extra.map(p=>p.sourceOwnerIndex));
-  if([candidates,scheduled,done,remaining].every(x=>Number.isSafeInteger(x)&&x>=0)&&scheduled<=24&&done<=scheduled&&scheduled<=candidates&&candidates<=regions.length&&remaining===candidates-done&&
+  if([candidates,scheduled,done,remaining].every(x=>Number.isSafeInteger(x)&&x>=0)&&done<=scheduled&&scheduled<=candidates&&candidates<=regions.length&&remaining===candidates-done&&
     scheduled===extra.length&&done===completedExtra.length&&ids.size===extra.length&&extra.every(p=>Number.isSafeInteger(p.sourceOwnerIndex)&&p.sourceOwnerIndex>=0&&p.sourceOwnerIndex<regions.length&&contains(p,regions[p.sourceOwnerIndex]))&&
-    ['complete','batch-cap','time-cap','stale','ocr-held','observed-owner-held'].includes(reason)&&(reason!=='complete'||remaining===0))receipt.ownerContinuation=Object.freeze({candidates,scheduled,completed:done,remaining,reason});
+    ['complete','stale','ocr-held','observed-owner-held'].includes(reason)&&(reason!=='complete'||remaining===0))receipt.ownerContinuation=Object.freeze({candidates,scheduled,completed:done,remaining,reason});
  }
  const observation=takeNativeOverlapProjection(nativeOverlap,inventory,regions);
  sourceWorkReceipts.set(receipt,{inventory,regions,made,groupContext,observation,overlapSeal:observation?readingObservationSeal(currentNativeOverlapProjection(observation),labels):null,labels,ownerContinuation:receipt.ownerContinuation,graph:JSON.stringify(regions),planGraph:JSON.stringify(made),quickDone,planned:plans.length,completed,regionRows:rows,sourceWork:rows.map(r=>r.sourceWork)});

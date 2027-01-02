@@ -677,7 +677,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
           stripContext={regions:imageRegions,paintReceipts:geometry.paintReceipts,uprightNamed:geometry.uprightNamed,textRegions,width:canvas.width,height:canvas.height,rotation:base.rotation,inventory:geometry.inventory,reviewedGroups:reviewedStripGroups};
           stripAreas=continuousGraphicStripAreas(stripContext);
           const fragmentAreas=graphicFragmentContextAreas(stripContext,stripAreas);
-          legacyStripAreas=[...stripAreas,...fragmentAreas.slice(0,8)];
+          legacyStripAreas=[...stripAreas,...fragmentAreas];
           fragmentContext=wholePageGraphicFragmentPlan(rows,fragmentAreas,stripContext,first.labels);
           stripAreas.push(...fragmentContext.crops);
         }
@@ -694,7 +694,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
         const continuationSection=sections[index-1],continuationBinding=graphicInventory.get(index);
         const continuationInventory=currentGraphicInventory(continuationBinding,continuationSection);
         const continuationGraph=()=>JSON.stringify([geometry.raster,geometry.text,geometry.paintReceipts,geometry.inventory]);
-        const continuationSeal=initialImagePlans.length===12||initialImagePlans.some(p=>p.partialOwner===true)?continuationGraph():null;
+        const continuationSeal=stripContext?continuationGraph():null;
         const continuationSourceCurrent=stickyHeldConfirmationCurrent(()=>!!continuationSeal&&sections[index-1]===continuationSection&&
           imageGeometry.get(index)===geometry&&graphicInventory.get(index)===continuationBinding&&continuationInventory===geometry.inventory&&
           currentGraphicInventory(continuationBinding,continuationSection)===continuationInventory&&continuationGraph()===continuationSeal);
@@ -799,20 +799,19 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
           const graphicSourceSeal=sourceGraph();
           const sourceCurrent=stickyHeldConfirmationCurrent(()=>!!inventory&&sections[index-1]===section&&graphicInventory.get(index)===binding&&
             currentGraphicInventory(graphicInventory.get(index),sections[index-1])===inventory&&imageGeometry.get(index)===geometry&&sourceGraph()===graphicSourceSeal);
-          const annotationBoxes=sourceCurrent()&&currentLabels.some(q=>q.kind==='label'&&!q.readingOnly&&q.confidence>=75&&q.confidence<82)&&crops.length<12&&completedCrops===crops.length?await allFlatLabelAnnotationBoxes(page):null;
+          const annotationBoxes=sourceCurrent()&&currentLabels.some(q=>q.kind==='label'&&!q.readingOnly&&q.confidence>=75&&q.confidence<82)&&completedCrops===crops.length?await allFlatLabelAnnotationBoxes(page):null;
           const protectedRegions=sourceCurrent()?annotationBoxes?.map(rect):null;
           const context={labels:currentLabels,imageRegions,textRegions,inventory,protectedRegions,width:canvas.width,height:canvas.height,
             plannedCrops:crops.length,completedCrops,suspectCrops:crops.filter(p=>p.mode===7).length};
-          let eligibilityChecks=0;
-          for(const label of [...currentLabels].sort((a,b)=>b.confidence-a.confidence).slice(0,1500)){
+          const confirmationOutcomes=[],confirmedLives=[];
+          for(const label of [...currentLabels].sort((a,b)=>b.confidence-a.confidence)){
             if(shouldStop()||!sourceCurrent())break;
             const plan=planHeldImageLabelConfirmation(label,context);if(!plan)continue;
-            if(++eligibilityChecks>6)break;
             const gate=await confirmLabel(index,label.text);
             if(!gate?.current?.()||shouldStop()||!sourceCurrent())continue;
             const live=stickyHeldConfirmationCurrent(()=>sourceCurrent()&&gate.current());
             const confirmation=document.createElement('canvas');confirmation.width=plan.w*plan.zoom;confirmation.height=plan.h*plan.zoom;
-            labelConfirmation={attempted:0,state:'source-held',priorConfidence:label.confidence,confirmedConfidence:null};
+            const item={attempted:0,state:'source-held',priorConfidence:label.confidence,confirmedConfidence:null};
             try{
               // Distinct original source support: higher clip scale and
               // single-line OCR, never reuse the prior low-confidence row.
@@ -820,19 +819,20 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
               const render=page.render({canvas:confirmation,viewport:page.getViewport({scale:view.scale*plan.zoom}),transform:[1,0,0,1,-plan.x*plan.zoom,-plan.y*plan.zoom],background:'white'});
               const cancel=()=>render.cancel();signal?.addEventListener('abort',cancel,{once:true});
               try{if(signal?.aborted)cancel();await render.promise;}finally{signal?.removeEventListener('abort',cancel);}
-              if(shouldStop()||!live())labelConfirmation.state='stale';
+              if(shouldStop()||!live())item.state='stale';
               else{
                 observe?.('suspect-crop',index,crops.length+1,crops.length+1,confirmation.width*confirmation.height);
-                labelConfirmation.attempted=1;
+                item.attempted=1;
                 const reply=await recognize(confirmation,plan.mode);
                 const accepted=takeConfirmedImageLabel(plan,reply,context,()=>!shouldStop()&&live());
-                labelConfirmation.state=accepted.state;
-                if(accepted.row){confirmationCurrent=live;labelConfirmation.confirmedConfidence=accepted.row.confidence;rows.push(accepted.row);}
+                item.state=accepted.state;
+                if(accepted.row){confirmedLives.push(live);item.confirmedConfidence=accepted.row.confidence;rows.push(accepted.row);}
               }
-            }catch{labelConfirmation.state=shouldStop()?'stale':'source-held';}
+            }catch{item.state=shouldStop()?'stale':'source-held';}
             finally{confirmation.width=confirmation.height=0;}
-            break;
+            confirmationOutcomes.push(item);
           }
+          if(confirmationOutcomes.length){const first=confirmationOutcomes.find(q=>q.state==='confirmed')??confirmationOutcomes.at(-1);labelConfirmation={...first,attempted:confirmationOutcomes.reduce((n,q)=>n+q.attempted,0),outcomes:confirmationOutcomes};if(confirmedLives.length)confirmationCurrent=()=>confirmedLives.every(f=>f());}
         }
         if(!shouldStop()){
           observe?.('wordmark',index);

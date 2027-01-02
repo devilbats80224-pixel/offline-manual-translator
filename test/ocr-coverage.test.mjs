@@ -167,7 +167,7 @@ test('a distinct partially read raster receives a bounded current crop, not a co
  assert.equal(result.rejected.textLayer,1);
 });
 
-test('partial-owner recognition cannot overwrite an earlier label or exhaust old crop slots',async()=>{
+test('partial-owner recognition cannot overwrite an earlier label and remains scheduled past former crop slots',async()=>{
  const {distinctPartialOwnerRows}=await import('../src/ocr-coverage.mjs');
  const owner={x:20,y:20,w:200,h:120},labels=[{rect:{x:40,y:30,w:60,h:14}}];
  assert.deepEqual(distinctPartialOwnerRows([row('CONFLICT',39,30,100,44),row('NEW LABEL',50,80,110,95),row('FOREIGN',219,80,240,95)],labels,owner),
@@ -175,7 +175,7 @@ test('partial-owner recognition cannot overwrite an earlier label or exhaust old
  assert.equal(planImageCrops([owner,{...owner}],labels,400,200).length,0);
  const others=Array.from({length:12},(_,i)=>({x:250+(i%4)*100,y:20+Math.floor(i/4)*100,w:60,h:60}));
  const full=planImageCrops([owner,...others],labels,800,400);
- assert.equal(full.length,12);assert.ok(full.every(p=>!p.partialOwner));
+ assert.equal(full.length,13);assert.equal(full.filter(p=>p.partialOwner).length,1);
  assert.equal(planImageCrops([owner],[{rect:{x:25,y:25,w:190,h:110}}],400,200).length,0);
 });
 
@@ -247,9 +247,9 @@ test('a single bounded independent original owner confirmation cannot lower the 
  for(const [rows,state] of [[[ {...row,confidence:81} ],'confidence-held'],[[ {...row,text:'FOCUS'} ],'source-conflict'],[[row,row],'source-conflict'],[[ {...row,bbox:{...row.bbox,x0:0,x1:4}} ],'geometry-held']]){
   const p=planHeldImageLabelConfirmation(label,context);assert.equal(takeConfirmedImageLabel(p,rows,context,()=>true).state,state);
  }
- assert.equal(planHeldImageLabelConfirmation(label,{...context,plannedCrops:12,completedCrops:12}),null);
+ assert.ok(planHeldImageLabelConfirmation(label,{...context,plannedCrops:12,completedCrops:12}));
  assert.equal(planHeldImageLabelConfirmation(label,{...context,plannedCrops:4}),null);
- assert.equal(planHeldImageLabelConfirmation(label,{...context,suspectCrops:4}),null);
+ assert.ok(planHeldImageLabelConfirmation(label,{...context,suspectCrops:4}));
  assert.equal(planHeldImageLabelConfirmation(label,{...context,textRegions:[{x:98,y:78,w:5,h:5}]}),null);
  assert.equal(planHeldImageLabelConfirmation(label,{...context,imageRegions:[...imageRegions,{x:90,y:70,w:12,h:12}],inventory:{...context.inventory,rasterCount:2}}),null);
  for(const edit of [{vector:true},{unboundRaster:true},{annotationUnknown:true},{annotationCount:1},{rasterCount:2}])
@@ -303,32 +303,31 @@ test('exact graphic source fence detects same-reference native geometry drift af
  section.units[0].boxes[0].w=20;assert.equal(consumer(),false);
 });
 
-test('exact current uncovered owner queue continues only after original12, in bounded unique batches and leaves all remaining held',async()=>{
+test('exact current uncovered owner queue completes every distinct remaining source without arbitrary total or elapsed caps',async()=>{
  const {prepareUncoveredImageContinuation,planImageCrops}=await import('../src/ocr-coverage.mjs');
  const make=(count=40)=>{
   const regions=Array.from({length:count},(_,i)=>({x:10+i%8*60,y:10+Math.floor(i/8)*60,w:30,h:24,ownerFigure:[10+i%8*60,100+Math.floor(i/8)*60,40+i%8*60,124+Math.floor(i/8)*60]}));
   const context={regions,width:540,height:400,rotation:0,inventory:{rasterCount:count,vector:false,annotation:false,annotationUnknown:false,annotationCount:0,unboundRaster:false,needsQuickScan:true},paintReceipts:regions.map((_,operatorIndex)=>({operatorIndex,bound:1,expected:1,malformed:false})),uprightNamed:[],textRegions:[],reviewedGroups:[]};
-  const initial=planImageCrops(regions,[],context.width,context.height);return {context,initial};
+  const all=planImageCrops(regions,[],context.width,context.height);assert.equal(all.length,count);const initial=all.slice(0,12);return {context,initial};
  };
  function queue(f,current=()=>true,now=()=>0){return prepareUncoveredImageContinuation(f.context,{initialImagePlans:f.initial,completedPlans:f.initial,labels:[],current,now});}
  const f=make(),q=queue(f);assert.equal(f.initial.length,12);
- const first=q.takeBatch([]),second=[];assert.equal(first.length,12);for(const p of first){assert.equal(q.ready(p,[]),true);assert.equal(q.complete(p),true);}
- second.push(...q.takeBatch([]));assert.equal(second.length,12);for(const p of second){assert.equal(q.ready(p,[]),true);assert.equal(q.complete(p),true);}
- assert.deepEqual(q.takeBatch([]),[]);assert.equal(new Set([...first,...second].map(p=>p.sourceOwnerIndex)).size,24);
- assert.deepEqual(q.status(),{candidates:28,scheduled:24,completed:24,remaining:4,reason:'batch-cap'});
+ const completed=[];for(let next;(next=q.takeBatch([])).length;){assert.equal(next.length,1);for(const p of next){assert.equal(q.ready(p,[]),true);assert.equal(q.complete(p),true);completed.push(p);}}
+ assert.equal(new Set(completed.map(p=>p.sourceOwnerIndex)).size,28);
+ assert.deepEqual(q.status(),{candidates:28,scheduled:28,completed:28,remaining:0,reason:'complete'});
  const {sourceCoverageCensus,readGraphicSourceWork}=await import('../src/source-graphic-inventory.mjs');
- const census=sourceCoverageCensus(f.context.inventory,{regions:f.context.regions,plans:[...f.initial,...first,...second],completed:36,quickDone:true,labels:[],groupContext:f.context,ownerContinuation:q.status()});
+ const census=sourceCoverageCensus(f.context.inventory,{regions:f.context.regions,plans:[...f.initial,...completed],completed:40,quickDone:true,labels:[],groupContext:f.context,ownerContinuation:q.status()});
  assert.deepEqual(census.ownerContinuation,q.status());assert.equal(census.held,1);
- const work=readGraphicSourceWork(census,f.context.inventory);assert.equal(work.filter(v=>v==='uncovered-source-crop-pending').length,4);assert.equal(work.filter(v=>v==='individual-crop-completed').length,36);
- census.ownerContinuation={...census.ownerContinuation,remaining:0};assert.equal(readGraphicSourceWork(census,f.context.inventory),null);
- assert.equal(queue(make(5)),null,'ordinary/FOCUS partial budget does not trigger another pass');
+ const work=readGraphicSourceWork(census,f.context.inventory);assert.equal(work.filter(v=>v==='uncovered-source-crop-pending').length,0);assert.equal(work.filter(v=>v==='individual-crop-completed').length,40);
+ census.ownerContinuation={...census.ownerContinuation,remaining:1};assert.equal(readGraphicSourceWork(census,f.context.inventory),null);
+ assert.equal(queue(make(5)),null,'all source already covered does not trigger another pass');
  const stale=make(),a=queue(stale);const batch=a.takeBatch([]);stale.context.regions[15].ownerFigure[0]++;assert.equal(a.current(),false);stale.context.regions[15].ownerFigure[0]--;assert.equal(a.complete(batch[0]),false);assert.equal(a.status().reason,'stale');assert.deepEqual(a.takeBatch([]),[]);
  let active=true;const canceled=queue(make(),()=>active);const selected=canceled.takeBatch([]);active=false;assert.equal(canceled.complete(selected[0]),false);assert.equal(canceled.status().reason,'stale');
- let ms=0;const bounded=queue(make(),()=>true,()=>ms);bounded.takeBatch([]);ms=30001;assert.equal(bounded.current(),false);assert.equal(bounded.status().reason,'time-cap');assert.equal(bounded.sourceCurrent(),true,'scheduler expiry does not revoke previously accepted exact source');
+ let ms=0;const bounded=queue(make(),()=>true,()=>ms);const delayed=bounded.takeBatch([])[0];ms=30001;assert.equal(bounded.current(),true);assert.equal(bounded.complete(delayed),true);assert.equal(bounded.sourceCurrent(),true,'elapsed time alone cannot revoke exact current source');
  const vector=make();vector.context.inventory.vector=true;assert.equal(queue(vector),null);
  const padded=make(),r=padded.context.regions[39],label={rect:{x:r.x-3,y:r.y,w:2,h:2}};const paddingQueue=prepareUncoveredImageContinuation(padded.context,{initialImagePlans:padded.initial,completedPlans:padded.initial,labels:[label],current:()=>true,now:()=>0});assert.equal(paddingQueue.status().candidates,27);
  const mid=queue(make()),midBatch=mid.takeBatch([]);assert.equal(mid.ready(midBatch[0],[]),true);assert.equal(mid.complete(midBatch[0]),true);
- const next=midBatch[1];assert.equal(mid.ready(next,[{rect:{x:next.x,y:next.y,w:1,h:1}}]),false);assert.equal(mid.status().reason,'observed-owner-held');assert.equal(mid.sourceCurrent(),true);
+ const next=mid.takeBatch([])[0];assert.equal(mid.ready(next,[{rect:{x:next.x,y:next.y,w:1,h:1}}]),false);assert.equal(mid.status().reason,'observed-owner-held');assert.equal(mid.sourceCurrent(),true);
  const buffered=make(),producer=new AbortController();let liveSource=true;
  const eof=prepareUncoveredImageContinuation(buffered.context,{initialImagePlans:buffered.initial,completedPlans:buffered.initial,labels:[],current:()=>!producer.signal.aborted,sourceCurrent:()=>liveSource,now:()=>0});
  const bufferedPlan=eof.takeBatch([])[0];assert.equal(eof.ready(bufferedPlan,[]),true);assert.equal(eof.complete(bufferedPlan),true);
@@ -356,7 +355,7 @@ test('actual reader resumes only after exact complete first pass, guards new OCR
  assert.match(loop,/observe\?\.\([\s\S]*?if\(plan.sourceOwnerContinuation&&!ownerContinuation.ready\(plan,imageTextCandidates\(rows,settings\).labels\)\)break;\s*(?:\/\/[^\n]*\s*)?const ordinaryUnownedCrop=!plan.partialOwner&&!plan.maskedOwnerGap&&!plan.sourceOwnerContinuation&&!plan.readingOnly;\s*const ordinaryExactCrop=ordinaryUnownedCrop&&[\s\S]*?const recognized=await recognize\(crop,plan.mode,ordinaryExactCrop\);[\s\S]*?const projected=projectOcrRows\(recognized,plan\);\s*if\(plan.sourceOwnerContinuation\)\{[\s\S]*?currentOwnerContinuationRows\(projected,plan\)[\s\S]*?ownerContinuation.complete\(plan\)/u);
  assert.match(loop,/if\(!plan.sourceOwnerContinuation\)throw error;ownerContinuation.hold\(\);break;/u);
  assert.match(source,/ownerContinuation:ownerContinuation\?\.status\(\)/u);
- assert.match(source,/crops.length<12&&completedCrops===crops.length\?await allFlatLabelAnnotationBoxes/u);
+ assert.match(source,/completedCrops===crops.length\?await allFlatLabelAnnotationBoxes/u);
  const app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8');
  assert.match(app,/const consume=async\(index,data,sourcePrefetch=null\)/u);
  assert.match(app,/!sourcePrefetch\|\|sourcePrefetch.current\?\.\(\)===true/u);
@@ -466,7 +465,7 @@ test('surviving actual uncertain English is a distinct reading only, not owner o
  assert.equal(noWide.suspects.some(q=>q.confidence===12),false);
  const overflow=Array.from({length:1501},(_,i)=>row('LABEL',i*8,2,i*8+4,6,10));
  const bounded=imageTextCandidates(overflow,{imageRegions:[{x:0,y:0,w:15010,h:20}],textRegions:[],preserveUncertain:true});
- assert.equal(bounded.labels.length,1500);assert.equal(bounded.rejected.lowConfidence,1501);
+ assert.equal(bounded.labels.length,1501);assert.equal(bounded.rejected.lowConfidence,1501);
 });
 
 test("current OCR word geometry is retained only from exact same projected recognized label",()=>{
