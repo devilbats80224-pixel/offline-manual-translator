@@ -92,7 +92,7 @@ test('Chromium 145 default tone mapping is semantic standard own-data only; clos
 test('actual invented native black-owner pre-first-render route removes simulated LCD fringe without relaxing any pixel gate',async()=>{
  const {makeIndependentRetainedLiteralSyntheticSource}=await import('./native-retained-synthetic-source-fixture.mjs');
  const pdf=await import('pdfjs-dist/legacy/build/pdf.mjs'),{extractNativePdfPageText}=await import('../src/native-page-text.mjs'),{nativeItemOwnershipForPage}=await import('../src/native-item-ownership.mjs'),{readRetainedNativeUltraSolvBom}=await import('../src/supply-labels.mjs');
- const {prepareRetainedInitialPreviewPair,prepareRetainedSourceRasterContext}=await import('../src/native-retained-preview.mjs'),{proveNativeLogicalRoleSourceInkRenderScale}=await import('../src/native-paragraph-physical-runtime.mjs');
+ const {prepareRetainedInitialPreviewPair,prepareRetainedSourceRasterContext,reserveRetainedPreviewOwner,retainedPreviewOwnerRoute}=await import('../src/native-retained-preview.mjs'),{proveNativeLogicalRoleSourceInkRenderScale}=await import('../src/native-paragraph-physical-runtime.mjs');
  const w=40,h=30,point=(x,y)=>[x,y],scopes=[[2,2,25,15]],protectedSource=[[20,2,24,15]],used=[true];
  function canvas(forced={}){
   const pixels=new Uint8ClampedArray(w*h*4).fill(255),events=[];let attributes,ctx;
@@ -102,7 +102,7 @@ test('actual invented native black-owner pre-first-render route removes simulate
   const source=await makeIndependentRetainedLiteralSyntheticSource({foreignEditedInk}),task=pdf.getDocument({data:new Uint8Array(source),useSystemFonts:false,verbosity:pdf.VerbosityLevel.ERRORS});
   try{const page=await(await task.promise).getPage(1),raw=await page.getTextContent(),{section}=await extractNativePdfPageText({pg:page,raw,view:page.getViewport({scale:1}),p:1,OPS:pdf.OPS});
    const ordinal=section.units.findIndex(u=>readRetainedNativeUltraSolvBom(u.orig)),unit=section.units[ordinal],owner=nativeItemOwnershipForPage(section)?.rows[ordinal];assert.ok(owner);
-   await run({page,ordinal,expectedSource:unit.orig,target:readRetainedNativeUltraSolvBom(unit.orig),ownerGeometrySHA:owner.geometrySHA,OPS:pdf.OPS,current:()=>true});
+   await run({page,ordinal,unit,section,expectedSource:unit.orig,target:readRetainedNativeUltraSolvBom(unit.orig),ownerGeometrySHA:owner.geometrySHA,OPS:pdf.OPS,current:()=>true});
   }finally{await task.destroy();}
  }
  function compare(before,clean,why){
@@ -112,7 +112,19 @@ test('actual invented native black-owner pre-first-render route removes simulate
  await withPage(false,async args=>{
   const old=canvas(),oldClean=canvas(),why=[];old.render('source');assert.ok(prepareRetainedSourceRasterContext(old,oldClean));oldClean.render('clean');assert.equal(compare(old,oldClean,why),null);assert.equal(why.at(-1),'source-ink-mixture');
   const before=canvas(),after=canvas(),clean=canvas();
-  assert.equal(await prepareRetainedInitialPreviewPair({...args,before,after}),true);
+  const prepared=await prepareRetainedInitialPreviewPair({...args,before,after});assert.equal(prepared,true);
+  const {contiguousUniformBomGroups}=await import('../src/layout-report.mjs');
+  const {unit,section,ordinal,target}=args;unit.tr=target;
+  const oldGroups=contiguousUniformBomGroups(section.units);
+  assert.deepEqual(oldGroups.flatMap(g=>g.map(r=>r.unit)),[unit],'actual invented source is the one early competing counted stamp');
+  let live=true;const receipt=reserveRetainedPreviewOwner({prepared,units:section.units,ordinal,unit,current:()=>live});
+  assert.ok(receipt);
+  assert.deepEqual(contiguousUniformBomGroups(section.units.map((u,i)=>retainedPreviewOwnerRoute(receipt,u,i)==='reserved'?null:u)),[],'same owner must not be prepainted as generic counted group');
+  assert.equal(retainedPreviewOwnerRoute(receipt,unit,ordinal),'reserved');
+  assert.equal(retainedPreviewOwnerRoute(receipt,{orig:'foreign',tr:'旁邊'},ordinal+1),'ordinary');
+  assert.equal(reserveRetainedPreviewOwner({prepared:false,units:section.units,ordinal,unit,current:()=>true}),null);
+  unit.tr='其他';assert.equal(retainedPreviewOwnerRoute(receipt,unit,ordinal),'stale');unit.tr=target;
+  live=false;assert.equal(retainedPreviewOwnerRoute(receipt,unit,ordinal),'stale');
   before.render('source');assert.ok(prepareRetainedSourceRasterContext(before,clean));clean.render('clean');
   assert.deepEqual(compare(before,clean,[])?.removed,[25]);assert.deepEqual(before.events,['initialize','white','render']);
   assert.equal(before.getContext('2d').getContextAttributes().alpha,true);
@@ -128,6 +140,9 @@ test('actual invented native black-owner pre-first-render route removes simulate
  const {readFile}=await import('node:fs/promises'),layout=await readFile(new URL('../src/layout.mjs',import.meta.url),'utf8'),host=await readFile(new URL('./native-retained-independent-preview.mjs',import.meta.url),'utf8');
  const start=layout.indexOf('if(scopedPreview&&!accepted&&!scoped.length&&displayRows.every'),end=layout.indexOf('if(accepted&&fractional)',start);assert.ok(start>=0&&end>start);
  assert.match(layout.slice(start,end),/collectRetainedNativePreviewCandidates\(s\.units\)[\s\S]*?owner\?\.role==='native-extraction-source-items-only'[\s\S]*?await prepareRetainedInitialPreviewPair\(\{page:originalPage,[\s\S]*?if\(prepared===null\)return rejected;if\(!current\(\)\)return staleProcedure;/u);
+ assert.match(layout,/if\(prepared===true&&!explicitSave\)retainedPreviewReservation=reserveRetainedPreviewOwner/u);
+ assert.match(layout,/contiguousUniformBomGroups\(s\.units\.map\(\(u,i\)=>retainedPreviewOwnerRoute\(retainedPreviewReservation,u,i\)==='reserved'\?null:u\)\)/u);
+ assert.match(layout,/const retainedRoute=retainedPreviewOwnerRoute\(retainedPreviewReservation,t,rowId\);if\(retainedRoute==='stale'\)return staleProcedure;if\(retainedRoute==='reserved'\)/u);
  assert.match(host,/await prepareRetainedInitialPreviewPair\(\{page:pg,[^\n]*\n const sourceRender=pg\.render\(\{canvas:before,viewport,background:'white'\}\);/u);
 });
 

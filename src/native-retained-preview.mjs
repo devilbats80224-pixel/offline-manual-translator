@@ -18,6 +18,21 @@ export function collectRetainedNativePreviewCandidates(units){
  }
  return {recognized,candidates};
 }
+// Exact pre-first-render source admission reserves the selected owner for
+// the retained-native transaction. A generic counted stamp must never paint
+// the same owner before its independently proven source omission.
+export function reserveRetainedPreviewOwner({prepared,units,ordinal,unit,current}={}){
+ if(prepared!==true||!Array.isArray(units)||!Number.isSafeInteger(ordinal)||ordinal<0||units[ordinal]!==unit||typeof current!=='function')return null;
+ const source=unit?.orig,target=unit?.tr;
+ if(typeof target!=='string'||readRetainedNativeUltraSolvBom(source)!==target||source===target||unit.text!==source)return null;
+ let valid=true;
+ const live=()=>valid&&(valid=units[ordinal]===unit&&unit.orig===source&&unit.text===source&&unit.tr===target&&current()===true);
+ return live()?Object.freeze({ordinal,unit,current:live}):null;
+}
+export function retainedPreviewOwnerRoute(receipt,unit,ordinal){
+ if(!receipt||receipt.ordinal!==ordinal)return 'ordinary';
+ return receipt.unit===unit&&receipt.current()?'reserved':'stale';
+}
 const validPixelBox=q=>Array.isArray(q)&&q.length===4&&q.every(Number.isSafeInteger)&&q[0]>=0&&q[1]>=0&&q[0]<q[2]&&q[1]<q[3];
 const sameBox=(a,b)=>validPixelBox(a)&&validPixelBox(b)&&a.every((v,i)=>v===b[i]);
 const protectedKinds=new Set(['fixed','composite','raster','mixed','scoped','halo','stamp-unknown','protected-paint','multiple','unknown']);

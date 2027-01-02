@@ -55,7 +55,7 @@ import {prepareReviewedCompleteGroupAdaptiveFit} from './native-paragraph-physic
 import {createReviewedGenericCommitCollector,composeReviewedGenericCommittedFullOwnerPages} from './native-generic-commit-collector.mjs';
 import {captureReviewedGenericNativePage,prepareReviewedRectVectorNativePages,readReviewedGenericNativeVectorScopes,readReviewedGenericDisjointJoin,readReviewedGenericSamePageOutput,readReviewedGenericMixedOwnerOutput,renderReviewedGenericSamePagePreview} from './native-generic-stamped-page-verification.mjs';
 import {bindReviewedGenericOriginalDocument,reviewedGenericTextFreeFilter,captureReviewedGenericNativeSourceRaster,prepareReviewedGenericNativeTargetTile,bindReviewedGenericNativeTargetGroup,paintCanonicalReviewedGenericTarget} from './native-generic-target-tile.mjs';
-import {prepareRetainedInitialPreviewPair,prepareRetainedNativePreview,noteRetainedNativePreview,retainedNativePreviewStage,retainedNativePreviewDiagnostic,collectRetainedNativePreviewCandidates,partitionRetainedPreviewStampOwners,retainedProtectedKind} from './native-retained-preview.mjs';
+import {prepareRetainedInitialPreviewPair,reserveRetainedPreviewOwner,retainedPreviewOwnerRoute,prepareRetainedNativePreview,noteRetainedNativePreview,retainedNativePreviewStage,retainedNativePreviewDiagnostic,collectRetainedNativePreviewCandidates,partitionRetainedPreviewStampOwners,retainedProtectedKind} from './native-retained-preview.mjs';
 import {prepareNativeParagraphRuntimeSource,nativeParagraphPhysicalReadingCurrent,prepareReviewedSingletonCarrierInput,createReviewedSingletonPageCollection,createReviewedCompleteGroupPageCollection} from './native-paragraph-physical-runtime.mjs';
 import {beginReviewedSingletonHostDispatch,verifyReviewedSingletonHostCarrier,reviewedSingletonHostCurrent,reviewedSingletonHostPreviewMatches,sealReviewedSingletonFinalPreview,verifyReviewedSingletonComposedSave,reviewedSingletonReopenDiagnosticStage,reviewedSingletonReopenBoundDiagnostic,createReviewedSingletonCompositionTrace,composeReviewedSingletonHosts,readReviewedWorkerJoinParts,reviewedMultiPageHostCurrent,verifyReviewedMultiPageComposedSave} from './native-reviewed-singleton-carrier.mjs';
 import {disjointFitWireRequest} from './pdf-native-disjoint-fit-wire.mjs';
@@ -2321,7 +2321,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
         if(hasWork&&originalPage.rotate)rotatedWork=true;
         let sourcePlaneReuse=null,graphicOwnerReuse=null,graphicOwnerReuseAttempted=false,disposeOrdinarySourcePlanes=null,ordinaryHostClean=null,ordinaryHostCleanProof=null,ordinarySharedAdaptiveSource=null,ordinaryRetainedSceneCurrent=null;const preparedGraphicLayers=[];
         try {
-        let canvasViewport,target,scopedDirect,telProtectedPixels,adaptiveHostContextHeld=false;const urlProtectedPixels=[],directProtectedHalos=[];
+        let canvasViewport,target,scopedDirect,telProtectedPixels,adaptiveHostContextHeld=false,retainedPreviewReservation=null;const urlProtectedPixels=[],directProtectedHalos=[];
         const stampedRegions=[],stampOwners=new Map(),directStampReceipts=new WeakMap(),ordinaryAttempted=new Set(),ordinaryFastOwnerRefusal=new Map();let ordinaryCoverPainted=false;
         const ordinaryAttempt=ordinals=>{if(backgroundOrdinaryVisual)for(const ordinal of ordinals)if(Number.isSafeInteger(ordinal)&&ordinal>=0)ordinaryAttempted.add(ordinal);};
         let savedOwner=null,genericRaster=null;const genericPageToken=genericCollector&&genericPageTokens.get(s.p);
@@ -2381,6 +2381,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
                 const current=()=>pendingCurrent()&&!artwork.stopped()&&s.units[ordinal]===u&&u.orig===expectedSource&&u.text===expectedSource&&u.tr===target&&nativeItemOwnershipForPage(s)?.rows[ordinal]?.geometrySHA===owner.geometrySHA;
                 const prepared=await prepareRetainedInitialPreviewPair({page:originalPage,ordinal,expectedSource,target,ownerGeometrySHA:owner.geometrySHA,OPS:pdfjs.OPS,current,before,after});
                 if(prepared===null)return rejected;if(!current())return staleProcedure;
+                if(prepared===true&&!explicitSave)retainedPreviewReservation=reserveRetainedPreviewOwner({prepared,units:s.units,ordinal,unit:u,current});
               }
             }
           }
@@ -4912,7 +4913,8 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
               }return painted;
             }finally{for(const {canvas} of tiles)canvas.width=canvas.height=0;}
           };
-          for(const group of contiguousUniformBomGroups(s.units)){
+          if(retainedPreviewReservation&&!retainedPreviewReservation.current())return staleProcedure;
+          for(const group of contiguousUniformBomGroups(s.units.map((u,i)=>retainedPreviewOwnerRoute(retainedPreviewReservation,u,i)==='reserved'?null:u))){
             if(backgroundOrdinaryVisual)for(const row of group){const ordinal=s.units.indexOf(row.unit);if(ordinal>=0)adaptiveNote('ordinary-owner-'+ordinal+'-bom-attempted');}
             uiLayoutPhase('ui-layout-ordinary-bom-group-eligible');
             let ok=false;try{ok=await paintGroup(group);}catch{groupHeld('exception');/* legacy owner remains untouched */}
@@ -4922,6 +4924,10 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
         uiLayoutPhase('ui-layout-ordinary-initial-groups-end');
         uiLayoutPhase('ui-layout-ordinary-row-loop-start');
         if(carriedOrdinary?.state!=='current')for(const [rowId,t] of s.units.entries()) {
+          const retainedRoute=retainedPreviewOwnerRoute(retainedPreviewReservation,t,rowId);if(retainedRoute==='stale')return staleProcedure;if(retainedRoute==='reserved'){
+            const record={page:s.p,state:'unsupported-layout',kind:'native-retained-literal-save-pending',source:t.orig,translation:t.tr,reason:'目前原位預覽須獨立保留原生料號與字形；匯出尚未驗證。'};
+            overflow.push(record);layout.push(record);continue;
+          }
           if(uniformBomPainted.has(t))continue;
           const ownerTiming=kind=>{if(uiCheckpoint)uiLayoutPhase('ui-layout-ordinary-owner-'+kind,{ordinal:rowId});};
           const timedOwner=async(kind,operation)=>{if(!uiCheckpoint)return operation();ownerTiming(kind+'-start');try{return await operation();}finally{ownerTiming(kind+'-end');}};
@@ -5892,6 +5898,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
         // checks have passed. The additional owner must be independently
         // source-current and its entire selected crop still equal original.
         if(direct&&nativeRegion&&canvasViewport?.rotation===0&&Array.isArray(canvasViewport.transform)){
+          if(retainedPreviewReservation&&!retainedPreviewReservation.current())return staleProcedure;
           const {recognized,candidates}=collectRetainedNativePreviewCandidates(s.units);
           let retainedStage=exactOwnerLedger?'ledger-held':recognized.length?'target-not-current':'not-candidate',ownerGeometry=false,procedureCurrent=false,priorStamps=0,hardStamps=0,protectedKind='unknown';
           if(!exactOwnerLedger&&candidates.length===1){
