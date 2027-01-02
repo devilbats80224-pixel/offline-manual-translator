@@ -2624,7 +2624,11 @@ function refreshMainBodyProjection(record){
 }
 function mountMainBodyProjection(el,j,body){
  const page=j?.doc?.sections.find(s=>s.label===body.label)?.p,cross=publicReviewedCrossPageSourcePages.some(x=>x.edition===j?.doc?.fileDigest&&x.page===page);
- if(j!==current||!cross&&!nativeParagraphReadings.get(body)?.some(r=>['native-reviewed-complete-reading','native-reviewed-singleton'].includes(r.group?.role)||r.reviewedPinnedParagraph===true)&&!nativeSplitClipReadings.get(body)?.length&&!(body.unresolved?.some(Boolean)&&j.doc.publicReconstructedBodyReadingAt?.(page)?.hasRawNativeOwnerGroups===true))return null;
+ // The current exact approved whole-source projection is deliberately independent
+ // from historical raw reconstruction and legacy paragraph records. Mounting
+ // its existing reader does not itself grant source, target or paint authority.
+ const whole=body.unresolved?.some(Boolean)&&Number.isSafeInteger(page)&&hasCurrentApprovedNativeWholeRecipe(j?.doc,page);
+ if(j!==current||!cross&&!whole&&!nativeParagraphReadings.get(body)?.some(r=>['native-reviewed-complete-reading','native-reviewed-singleton'].includes(r.group?.role)||r.reviewedPinnedParagraph===true)&&!nativeSplitClipReadings.get(body)?.length&&!(body.unresolved?.some(Boolean)&&j.doc.publicReconstructedBodyReadingAt?.(page)?.hasRawNativeOwnerGroups===true))return null;
  const pre=el.querySelector(':scope > pre[data-side="translation"]');if(!pre)return null;
  const note=document.createElement('p');note.className='hint';note.dataset.nativeBodyGroupNotice='true';note.textContent='完整段落譯文已顯示於正文；各原始位置仍須獨立核對，不代表 PDF 已覆蓋。';note.hidden=true;pre.before(note);
  const record={j,body,pre,note,projection:null};visibleNativeMainBodyCards.set(pre,record);

@@ -4,8 +4,8 @@ import {readFile} from 'node:fs/promises';
 import packs from '../src/public-draft-result-pack.json' with {type:'json'};
 import {readEarlyBundledDraft} from '../src/reviewed-results-pack.mjs';
 import {recordNativeItemOwnership,nativeLineSourceProjection,bindNativeItemOwnershipDocument} from '../src/native-item-ownership.mjs';
-import {readCurrentApprovedNativeWholeGroups} from '../src/approved-native-group-source.mjs';
-import {prepareReconstructedFullRawDrafts,commitReconstructedFullRawDrafts,readCommittedExactSupplementalWhole} from '../src/native-main-body-projection.mjs';
+import {readCurrentApprovedNativeWholeGroups,hasCurrentApprovedNativeWholeRecipe} from '../src/approved-native-group-source.mjs';
+import {prepareReconstructedFullRawDrafts,commitReconstructedFullRawDrafts,readCommittedExactSupplementalWhole,prepareNativeMainBodyProjection} from '../src/native-main-body-projection.mjs';
 import {detectDocumentProfile} from '../src/document-profile.mjs';
 import {parseGlossary} from '../src/core.mjs';
 import {defaultTerms} from '../src/glossary.mjs';
@@ -41,4 +41,28 @@ test('actual application resolves exact current group before old paragraph and h
  const actual=s.slice(start,old),unit={text:'original'},proof={approvedCurrentGroup:true,current:()=>true};
  const read=new Function('fullRawDrafts','u',actual+'return null;');assert.equal(read(new Map([[unit,proof]]),unit)?.fullRawDraft,proof);
  assert.throws(()=>read(new Map([[unit,{...proof,current:()=>false}]]),unit));assert.equal(read(new Map([[unit,{...proof,approvedCurrentGroup:false}]]),unit),null);
+});
+
+
+test('actual DOM mount admits current independent approved whole source with no legacy paragraph, split or raw reconstruction dependency',async()=>{
+ const source=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8'),start=source.indexOf('function mountMainBodyProjection('),end=source.indexOf('// Reopening a workspace',start);
+ assert.ok(start>0&&end>start);
+ const p=packs.find(x=>x.id==='foamtec-33'),lines=p.nativeSkeleton[4].units.map(u=>u.orig);
+ const fixture=()=>{
+  const items=lines.map((str,i)=>({str,dir:'ltr',transform:[10,0,0,10,35,1200-i*20],width:Math.min(str.length*3,520),height:10,hasEOL:true,fontName:'F1'})),raw={items};
+  const section={p:5,label:'PDF 第 5 頁',view:{width:600,height:1400,rotation:0,viewBox:[0,0,600,1400],transform:[1,0,0,-1,0,1400]},units:items.map(item=>({text:item.str,orig:item.str,tr:null,boxes:[{...nativeLineSourceProjection([item]),noOverlay:false}]}))};
+  recordNativeItemOwnership(raw,section,new Map(section.units.map((u,i)=>[u.boxes[0],[i]])));
+  const sections=Array.from({length:13},(_,i)=>i===4?section:{p:i+1,label:'PDF 第 '+(i+1)+' 頁',units:[]}),doc={fileDigest:p.rawSHA,sections,scannedPages:[],renderComparison(){throw Error('no paint');}};doc.nativeSourceItemAt=bindNativeItemOwnershipDocument(sections,p.rawSHA);
+  const profile=detectDocumentProfile(sections),terms=parseGlossary(defaultTerms(profile)),body={label:section.label,lines:lines.slice(),result:lines.slice(),unresolved:lines.map((s,i)=>i>=13)};
+  const j={doc,sections:[body]},pre={before(n){this.note=n;}},el={querySelector(){return pre;}},cards=new Map(),paragraph=new Map(),split=new Map();let blocked=false,calls=0;
+  const refresh=r=>{calls++;const q=prepareNativeMainBodyProjection({doc,body,records:[],current:()=>true,approvedWhole:{terms,profile,current:()=>true,blocked:()=>blocked}});r.projection=q;return q;};
+  const mount=new Function('current','publicReviewedCrossPageSourcePages','nativeParagraphReadings','nativeSplitClipReadings','hasCurrentApprovedNativeWholeRecipe','document','visibleNativeMainBodyCards','refreshMainBodyProjection',source.slice(start,end)+'\nreturn mountMainBodyProjection;')(j,[],paragraph,split,hasCurrentApprovedNativeWholeRecipe,{createElement:()=>({dataset:{}})},cards,refresh);
+  return {doc,section,raw,body,j,pre,el,cards,mount,block(){blocked=true;},calls:()=>calls};
+ };
+ const x=fixture(),g=readCurrentApprovedNativeWholeGroups(x.doc,5).find(r=>r.ordinals.join(',')==='13,14,15');assert.ok(g?.current());assert.equal(g.sourceSHA,'8094e3d53cc01b2feee3eafbfc5ceecbbd37523c08678da576d4f121a0ad9ca0');
+ const actual=x.mount(x.el,x.j,x.body);assert.ok(actual?.current());assert.equal(x.calls(),1);assert.equal(x.cards.size,1);assert.equal(actual.result[13],g.expectedTarget);assert.deepEqual(actual.result.slice(14),['','']);assert.deepEqual(x.body.result.slice(13),lines.slice(13));assert.equal(actual.groups[0].approvedNativeWholeSource,true);
+ const done=fixture();done.body.unresolved.fill(false);assert.equal(done.mount(done.el,done.j,done.body),null);assert.equal(done.calls(),0);
+ const foreign=fixture();foreign.doc.fileDigest='a'.repeat(64);assert.equal(foreign.mount(foreign.el,foreign.j,foreign.body),null);assert.equal(foreign.calls(),0);
+ const stale=fixture();stale.raw.items[13].transform[4]++;assert.equal(stale.mount(stale.el,stale.j,stale.body),null);assert.equal(stale.calls(),1);
+ const override=fixture();override.block();assert.equal(override.mount(override.el,override.j,override.body),null);assert.equal(override.calls(),1);
 });
