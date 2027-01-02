@@ -116,3 +116,26 @@ test('exact current right Internal source may locally record original SHOW only 
  assert.match(code,/\(!recorded\|\|literal\|\|operationRecordOnly\)&&!pixelEqual\(localOriginal,original\)/u);
  assert.match(code,/allowMismatch:!literal&&!operationRecordOnly&&!!recorded\?\.proof.current\(\)&&!!recordedBinding\?\.current\(\)/u);
 });
+
+test('Fo13 p5 repeated actual Inlet and RPS roles bind exact source occurrence before model and preserve the equipment literal',async()=>{
+ const {readCurrentFo13DiagramSourceRole}=await import('../src/current-fo13-diagram-label-integrity.mjs'),{readApprovedDomainRelation}=await import('../src/approved-domain-relations.mjs'),{renderText,parseGlossary}=await import('../src/core.mjs'),{defaultTerms}=await import('../src/glossary.mjs'),{printedLiteralPolicy}=await import('../src/printed-literal-policy.mjs');
+ const doc={fileDigest:p.rawSHA,sections:p.nativeSkeleton},section=doc.sections[4],lines=b.lines,context={documentDigest:p.rawSHA,sourcePage:5,nativePageLines:lines,nativeSectionRef:section,nativeDocumentRef:doc,nativePageUnits:section.units,nativePageView:section.view,nativePageRotation:section.view.rotation,maintenanceContext:true};
+ let provider=0,call=()=>{provider++;throw Error('Exact confirmed diagram role cannot invoke model');};
+ const targets=new Map([[13,'進口'],[17,'RPS'],[20,'RPS'],[21,'入口']]);
+ for(const [ordinal,target] of targets){
+  const source=lines[ordinal],ctx={...context,sourceOrdinal:ordinal};
+  assert.equal(readCurrentFo13DiagramSourceRole(source,lines,ctx),target);
+  assert.equal(readApprovedDomainRelation(source,lines,ctx),target);
+  const got=await renderText(source,parseGlossary(defaultTerms('fab')),call,ctx);assert.equal(got.text,target);assert.equal(got.untranslated===true,false);
+  assert.equal(readCurrentFo13DiagramSourceRole(source,lines,{...ctx,sourcePage:4}),null);
+  assert.equal(readCurrentFo13DiagramSourceRole(source,lines,{...ctx,sourceOrdinal:null}),null);
+  assert.equal(readCurrentFo13DiagramSourceRole(source,lines,{...ctx,activeSourceUserOverride:true}),null);
+  assert.equal(readCurrentFo13DiagramSourceRole(source,lines.slice().reverse(),ctx),null);
+  const old=section.units[ordinal].boxes[0].x;section.units[ordinal].boxes[0].x=old+1;assert.equal(readCurrentFo13DiagramSourceRole(source,lines,ctx),null);section.units[ordinal].boxes[0].x=old;
+  if(source==='RPS')assert.equal(printedLiteralPolicy(source,ctx).approved,true);
+ }
+ assert.equal(provider,0);
+ const app=await(await import('node:fs/promises')).readFile(new URL('../src/app.mjs',import.meta.url),'utf8');
+ assert.match(app,/readApprovedDomainRelation\(u\.text,renderContext\.nativePageLines,\{\.\.\.renderContext,sourceOrdinal:s\.units\.indexOf\(u\),activeSourceUserOverride:batchOverridden\(u\)\}\)/u);
+ assert.match(app,/sourceOrdinal:partCount===1&&part===source\?ordinal:null/u);
+});

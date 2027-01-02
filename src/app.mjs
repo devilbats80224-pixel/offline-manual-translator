@@ -7236,7 +7236,7 @@ async function translateJobs(selection=jobs,{focusPage=0,bodyFigurePrefetch=null
             if(selected)return {u,a:{text:selected.text,caution:preserveInstruction(u.text),review:false,verifiedProcedure:false,sourceOnlyCandidate:true},remembered:null,builtinText:null,autoHit:null,fallbackCurrent:selected.current};
           }
           if(technical)return {u,a:{text:technical.text,caution:preserveInstruction(u.text),review:true,verifiedProcedure:false,publicTechnicalToken:publicTechnical,pageBoundRecovery:true,primaryOnly:technical.primaryOnly===true},remembered:null,builtinText:null,autoHit:null};
-          const domainReading=readApprovedDomainRelation(u.text,renderContext.nativePageLines,renderContext);
+          const domainReading=readApprovedDomainRelation(u.text,renderContext.nativePageLines,{...renderContext,sourceOrdinal:s.units.indexOf(u),activeSourceUserOverride:batchOverridden(u)});
           if(domainReading!==null){
             const batch=batchDraft(u,domainReading);if(batch)return batch;
             // A current source-bound rule remains authoritative. Reuse a
@@ -7328,7 +7328,7 @@ async function translateJobs(selection=jobs,{focusPage=0,bodyFigurePrefetch=null
               if(cancelled)throw new DOMException('已暫停','AbortError');
               if(authored&&(!authored.current()||!same()||!authored.current()))throw Error('原始段落來源或用語已變更，請重新翻譯。');
               let normalizedOfficeDraft=false;
-              const partDraft=await renderText(part,terms,async(x,reason)=>{const raw=await translateDraft(x,lane,requestMeta('body',renderContext,u,reason));if(x===source&&reason==='primary'&&typeof raw==='string')localPrimaryReading=raw;localModelObserved=true;if(j.doc.renderComparison||x!==part)return raw;const normalized=normalizeApprovedOfficeDraft(part,raw,terms);normalizedOfficeDraft ||= normalized!==raw;return normalized;},{...renderContext,bodyPrintedRole:partCount===1,authoredWholeSource:!!authored,modelFailureProbe,
+              const partDraft=await renderText(part,terms,async(x,reason)=>{const raw=await translateDraft(x,lane,requestMeta('body',renderContext,u,reason));if(x===source&&reason==='primary'&&typeof raw==='string')localPrimaryReading=raw;localModelObserved=true;if(j.doc.renderComparison||x!==part)return raw;const normalized=normalizeApprovedOfficeDraft(part,raw,terms);normalizedOfficeDraft ||= normalized!==raw;return normalized;},{...renderContext,sourceOrdinal:partCount===1&&part===source?ordinal:null,bodyPrintedRole:partCount===1,authoredWholeSource:!!authored,modelFailureProbe,
                verifiedFailedAnchorRetry:__LITE__||!j.doc.fileDigest?null:async query=>{
                 const skip=await knownFailedAnchorRetry({documentDigest:j.doc.fileDigest,engine:__ANCHOR_ENGINE__,query});
                 if(skip){j.avoidedAnchorRetries=(j.avoidedAnchorRetries??0)+1;$('progress').dataset.avoidedAnchorRetries=String(j.avoidedAnchorRetries);}
@@ -7569,7 +7569,7 @@ async function translateJobs(selection=jobs,{focusPage=0,bodyFigurePrefetch=null
            revisedResults[k]=u.text;revisedUnresolved[k]=false;stagedPuts.push(()=>u.put(null));continue;
           }
           const feed=readCassetteFeedLimit(u.text,j.cassetteFeedContext);
-          const relation=feed?.verifiedProcedure?feed.text:readApprovedDomainRelation(u.text,partialLines,partialContext);
+          const relation=feed?.verifiedProcedure?feed.text:readApprovedDomainRelation(u.text,partialLines,{...partialContext,sourceOrdinal:k,activeSourceUserOverride:reviewedMemoryOverride(j,u)});
           const foreignHome=renderUnscopedRobotAxisHomeDraft(u.text,partialContext);
           if(foreignHome)foreignHomeReview=true;
           const refreshedMemory=reviewedMemory.actions.get(u);

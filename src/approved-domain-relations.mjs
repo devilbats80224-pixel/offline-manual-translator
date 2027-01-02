@@ -1,3 +1,4 @@
+import {readCurrentFo13DiagramSourceRole} from './current-fo13-diagram-label-integrity.mjs';
 import {compileCurrentApprovedDomainSource} from './reviewed-accepted-page-associations.mjs';
 import {readCompletedDomeBeltPreparation} from './cleaning-context.mjs';
 import {readPrintedScotchDuration} from './native-typed-role-source.mjs';
@@ -118,6 +119,9 @@ const positiveRelationTrace=Symbol('internal-positive-relation-trace');
 export function readApprovedDomainRelation(source,lines,context={}){
  if(typeof source!=='string')return null;
  const positive=(family,target)=>{context[positiveRelationTrace]?.(family);return target;};
+ // The same printed word has two physically distinct verified label owners.
+ // An inactive old page-wide aggregate cannot suppress their current role.
+ const diagramRole=readCurrentFo13DiagramSourceRole(source,lines,context);if(diagramRole!==null)return positive('current-rps-native-diagram-role',diagramRole);
  const compiled=compileCurrentApprovedDomainSource(source,{edition:context.documentDigest,page:context.sourcePage,kind:context.sourceKind});
  if(compiled){if(context.activeSourceUserOverride===true||compiled.state==='known-current-held')return null;return positive('current-approved-source',compiled.target);}
  const incomplete=readRetainedIncompletePrintedSource(source,lines,context);if(incomplete!==null)return incomplete;

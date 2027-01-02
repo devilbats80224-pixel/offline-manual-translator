@@ -1,3 +1,4 @@
+import {boundedSourceSHA256 as sha} from './bounded-source-sha.mjs';
 // Exact native source label identities on the independently inspected right
 // duplicate RPS diagram (its decoded raster contains no lettering). This is
 // a NEGATIVE visible-source check; it never authorizes source edit or paint.
@@ -112,4 +113,24 @@ export function currentFo13DetachedNativeLabelAdmitted({section,edition,row}={})
 // this exact independently verified diagram owner; no source paint grant.
 export function currentFo13LocalOriginalRecordRequired({section,edition,row,owner,rasters,recorded,current}={}){
  try{return row?.source==='Internal'&&!recorded&&current?.()===true&&currentFo13DetachedNativeLabelAdmitted({section,edition,row})&&owner?.ordinal===row.ordinal&&owner.unit===row.unit&&owner.source===row.source&&owner.target===row.target&&hasFo13RightDiagramBacking(owner,rasters)&&current()===true;}catch{return false;}
+}
+
+// These native diagram roles are independently verified in the original
+// Fo13 p5 source. The identical printed Inlet words have distinct actual
+// occurrences; both approved Taiwan readings are local to their owners.
+// RPS is a retained equipment abbreviation, never an untranslated action.
+const exactDiagramRoles=new Map([
+ [13,{source:'Inlet',target:'進口',box:[144.72,462.72,19.871196000000026,9.96]}],
+ [17,{source:'RPS',target:'RPS',box:[457.2,424.32,16.047000000000025,9]}],
+ [20,{source:'RPS',target:'RPS',box:[173.88,419.4,16.046999999999997,9]}],
+ [21,{source:'Inlet',target:'入口',box:[428.16,465.12,19.871195999999998,9.96]}]
+]);
+export function readCurrentFo13DiagramSourceRole(source,lines,context={}){
+ try{
+  const {documentDigest,sourcePage,sourceOrdinal,nativeDocumentRef:doc,nativeSectionRef:section,nativePageUnits:units,nativePageView:view,nativePageRotation,activeSourceUserOverride}=context,r=exactDiagramRoles.get(sourceOrdinal);
+  if(!r||source!==r.source||activeSourceUserOverride===true||documentDigest!==fo13DiagramLabelEdition||doc?.fileDigest!==documentDigest||sourcePage!==5||doc.sections?.[4]!==section||section?.p!==5||section.units!==units||section.view!==view||nativePageRotation!==0||view?.rotation!==0||view.userUnit!==1||!same(view.viewBox,[0,0,612,792])||
+   !Array.isArray(lines)||!Array.isArray(units)||lines.length!==units.length||sha(JSON.stringify(lines))!=='561fa9dac7a2d9cc7f3dcf971ae4b8c21aea7aa4b19b6127c926a659447cac31'||!units.every((u,i)=>u.orig===lines[i]&&u.text===u.orig)||lines[sourceOrdinal]!==source)return null;
+  const u=units[sourceOrdinal],b=u.boxes?.[0];if(u.boxes.length!==1||!b||b.noOverlay===true||!same([b.x,b.y,b.w,b.h],r.box))return null;
+  return r.target;
+ }catch{return null;}
 }
