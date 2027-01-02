@@ -30,15 +30,25 @@ async function bounded(phase,ms,operation){
 async function waitAutomaticCatalogSource(pg){
  await pg.waitForFunction(()=>document.querySelector('.doc-tab')?.dataset.stage==='ready'&&!document.querySelector('#file').disabled&&!!document.querySelector('#results pre[data-side=translation]'),null,{timeout:65000});
 }
-async function verifyCatalogReuse(pg,seen){
+// Current catalog ownership is in Settings > local memory, not the hidden
+// legacy catalog-only action. Exercise the actual confirmed user operation.
+async function clearPublicCatalog(pg){
+ await openUtility(pg,'storage');
+ await pg.locator('input[name="storage-category"][value="memory"]').check();
+ pg.once('dialog',d=>d.accept());
+ await pg.locator('#storage-clear-selected').click();
+ await pg.waitForFunction(()=>document.querySelector('#storage-result').textContent.includes('已清除本機查證型錄資料。')&&!document.querySelector('#storage-clear-selected').disabled);
+ assert.equal(await pg.evaluate(()=>localStorage.getItem('paperflow.verified-public-catalog.v1')),null);
+ await pg.locator('#utility-close').click();
+}
+async function verifyCatalogReuse(pg,seen,{rememberedManual=false}={}){
   const tracePrefix='CATALOG_REUSE_STAGE:';
   const phase=name=>console.log(device+': '+name);
   pg.on('console',m=>{const t=m.text();if(t.startsWith(tracePrefix)&&/^CATALOG_REUSE_STAGE:[a-z0-9.-]+$/u.test(t))phase(t.slice(tracePrefix.length));});
   pg.once('crash',()=>phase('page-crash'));
 
   console.log('catalog coverage: three exact lookup candidates; full known source reuse across two files');
-  const clear=pg.locator('#public-catalog-clear');
-  if(await clear.isEnabled())await clear.dispatchEvent('click');
+  await clearPublicCatalog(pg);
   const priorFile=pg.locator('button.remove').first();
   if(await priorFile.count())await priorFile.click();
   const newPdf=async(lines)=>{
@@ -59,6 +69,8 @@ async function verifyCatalogReuse(pg,seen){
   await bounded('first-pdf-preview',25000,()=>pg.waitForFunction(
    ()=>document.querySelector('#pdf-compare-stage')?.dataset.ready==='true',null,{polling:250,timeout:20000}));
   phase('first-pdf-preview-complete');
+  assert.ok(seen.slice(before).every(r=>new URL(r.url).pathname!=='/wp-json/wp/v2/media'),
+   'Known translated model must not trigger another remote manual lookup');
   const queries=seen.slice(before).map(r=>new URL(r.url).searchParams.get('search')).filter(Boolean).sort();
   assert.deepEqual(queries,['HT4580D','HT99911111','HT99922222'].sort(),'Every failed SKU including the third must be queried; known translated model must not trigger preflight');
   for(const x of seen.slice(before)){
@@ -68,7 +80,8 @@ async function verifyCatalogReuse(pg,seen){
    assert.equal(x.cookie,undefined);
    assert.equal(x.referrer,undefined);
   }
-  assert.equal(await pg.locator('#public-manual-results a').count(),0,'Known translated model needs no remote manual discovery');
+  assert.deepEqual(await pg.locator('#public-manual-results a').evaluateAll(links=>links.map(a=>a.href)),rememberedManual?[source]:[],
+   'Only the exact previously retrieved manual may remain visible');
   const after=seen.length;
   if(process.env.TEST_FORCE_RETRY==='1'||process.env.TEST_FORCE_INFERENCE_RETRY==='1')await pg.evaluate(()=>sessionStorage.setItem('test-catalog-next-page','true'));
   await pg.reload({timeout:90000});
@@ -120,7 +133,8 @@ async function verifyCatalogReuse(pg,seen){
   if(process.env.TEST_FORCE_INFERENCE_RETRY==='1')assert.equal(await pg.evaluate(()=>sessionStorage.getItem('test-inference-silenced')),'yes','the candidate really had to recover the first lost post-probe inference');
  if(process.env.TEST_FORCE_RETRY==='1')assert.ok(await pg.evaluate(()=>sessionStorage.getItem('test-catalog-next-page')==='true'));
   assert.match(await pg.locator('#results').textContent(),/800 Grit 鑽石研磨墊/,'Second file uses prior verified term rather than a fresh guess');
-  assert.equal(await pg.locator('#public-manual-results a').count(),0,'Known translated model needs no remote manual discovery');
+  assert.deepEqual(await pg.locator('#public-manual-results a').evaluateAll(links=>links.map(a=>a.href)),rememberedManual?[source]:[],
+   'Only the exact previously retrieved manual may remain visible');
   assert.equal(seen.length,after,'Cached official manual link and exact verified spec reused after reload without requesting again');
   await pg.locator('button.remove').first().click();
   await assertTestWorkflowState(pg,'public-auto',true);await openUtility(pg,'tools');
@@ -260,7 +274,7 @@ try{
  await waitAutomaticCatalogSource(page);
  assert.equal(seen.length,3,'Reopening the same confidential source cannot send its data');
  await openAdvanced(page,'public-sku');
- await page.locator('#public-catalog-clear').click();
+ await clearPublicCatalog(page);
  assert.equal(await page.locator('#public-catalog-results li').count(),0);
  assert.equal(await page.evaluate(()=>localStorage.getItem('paperflow.verified-public-catalog.v1')),null);
  if(process.env.PUBLIC_SOURCE_PDF){
@@ -282,15 +296,12 @@ try{
   }
   console.log('catalog resume: start resume scenario');
   const beforeResume=seen.length;
+  await page.close();
   const pg=await ctx.newPage();
   await pg.goto(pageUrl,{timeout:90000});
   await openUtility(pg,'tools');
 
   await assertTestWorkflowState(pg,'public-auto',true);await openUtility(pg,'tools');
-  console.log('catalog resume: prepare offline engine');
-  await pg.locator('#prep').dispatchEvent('click');
-  await pg.waitForFunction(()=>document.querySelector('#status').textContent.includes('啟用'),null,{timeout:90000});
-  console.log('catalog resume: offline engine ready');
   await armRealStopAfterBody(pg);
   await pg.locator('#file').setInputFiles({name:'resume-private.pdf',mimeType:'application/pdf',buffer:Buffer.from(await resume.save())});
 
@@ -312,7 +323,7 @@ try{
   assert.match(await pg.locator('#results pre[data-side=translation]').nth(1).textContent(),/800 Grit 鑽石研磨墊/);
   assert.equal(seen.length,beforeResumeLookup+2,'One explicitly typed public SKU lookup and detail; automatic confidential continuation sends no document data');
   await openAdvanced(pg,'public-sku');
-  await pg.locator('#public-catalog-clear').click();
+  await clearPublicCatalog(pg);
   await pg.locator('button.remove').first().click();
   await assertTestWorkflowState(pg,'public-auto',true);await openUtility(pg,'tools');
   await assertTestWorkflowState(pg,'page-step',false);
@@ -348,7 +359,7 @@ try{
    assert.doesNotMatch(await pg.locator('#public-catalog-results').textContent(),/HT999000999/);
   }
   if(live!=='live'){
-   await verifyCatalogReuse(pg,seen);
+   await verifyCatalogReuse(pg,seen,{rememberedManual:true});
   }
   await pg.close();
  }
