@@ -628,5 +628,80 @@
       "role": "body",
       "evidenceSHA": "f819686a161dd34d6714cbffa3d986405e06c8545b415d66acc7ae335ddfe322"
     }
+  },
+  {
+    "id": "foamtec-25-p7-owner9-r12",
+    "ordinal": 3850,
+    "source": "Take saturated MiraSWABS® and wipe off build up from all the hard to reach areas throughout hot plate assembly (See Fig 18 & 19)",
+    "sourceSHA": "49d76e32879d31236890a4d6879d5f983c86e7d2c25f160d106a3a0653d3de1b",
+    "targetSHA": "a783d266fb70e6f9c62161176671acd7d63bfc65d6196baa41a7cb3f83ab66f8",
+    "scope": {
+      "kind": "verified-source-origin",
+      "profile": "fab",
+      "edition": "b77de5a6d48c50b209f2e2e325d121d181bf1f6c906e74eb5fbce2162891e7a3",
+      "page": 7,
+      "role": "body",
+      "evidenceSHA": "e116078f3101d876e2f2d8b4e2b98c4318e20f961ff32b8d1aff5b4998a3a6ae"
+    }
+  },
+  {
+    "id": "foamtec-25-p7-owner11-r12",
+    "ordinal": 3851,
+    "source": "IMPORTANT TO USE MiraWIPES® ALONG WITH THE MiraSWABS® AS THE SWABS WILL REMOVE LOOSE DEPOSITION FROM THE HARD TO REACH AREAS THROUGHOUT THE ETCH HOT PLATE",
+    "sourceSHA": "266db34fe908b985f29a1a0f9eb75da337c45e80b38e9da7447a9b3cb97d65b3",
+    "targetSHA": "a1f728daddc550c7956098b8fea42987b72686d6d220d6f9a9e934bfa16d0a6e",
+    "scope": {
+      "kind": "verified-source-origin",
+      "profile": "fab",
+      "edition": "b77de5a6d48c50b209f2e2e325d121d181bf1f6c906e74eb5fbce2162891e7a3",
+      "page": 7,
+      "role": "body",
+      "evidenceSHA": "f49bdd0426cd4578d7ca07309a6328fc38ab38275a868fcf1dfaddb867fbbfea"
+    }
+  },
+  {
+    "id": "foamtec-33-p2-owner12-r12",
+    "ordinal": 3852,
+    "source": "Ensure to leave pendulum valve stepper motor attached to valve body for the initial portion of PM procedure (See Fig 1)",
+    "sourceSHA": "e29fa42577399e66012ce8e198261446e972f270994455935510250b39472c0d",
+    "targetSHA": "5786acb419780507d657d709e6f84f9f5e3b689f201f1f4e4d8169036f443b32",
+    "scope": {
+      "kind": "verified-source-origin",
+      "profile": "fab",
+      "edition": "59d42b5af1b75860e635233d988bef6182cba92b07302a07b9a68f3d7009244a",
+      "page": 2,
+      "role": "body",
+      "evidenceSHA": "3574299daf59dfa45c9c4dd2c7bfc006660bc1142ee04b6d1e15507d4da43d79"
+    }
+  },
+  {
+    "id": "foamtec-33-p2-owner14-r12",
+    "ordinal": 3853,
+    "source": "Disassemble and remove all other VAT valve assemblies",
+    "sourceSHA": "69618a49c7f7b74c70b30db39ba219ae8c565f8cfb363339f2e918648802a3f9",
+    "targetSHA": "ffd30b45bf2acb3850a99b9784da154733a60c72b98daf87d836b782a7db7852",
+    "scope": {
+      "kind": "verified-source-origin",
+      "profile": "fab",
+      "edition": "59d42b5af1b75860e635233d988bef6182cba92b07302a07b9a68f3d7009244a",
+      "page": 2,
+      "role": "body",
+      "evidenceSHA": "62fafa56a045391a95ef6eb19a0a33471b0cb2161386e2d1da44ba30454e4147"
+    }
+  },
+  {
+    "id": "foamtec-22-p4-owner7-r12",
+    "ordinal": 3854,
+    "source": "For the corners and areas with heavy build up use the HT179028D 280 Grit ScrubTIP® Swab lightly dampened with DI water (See Fig 9)",
+    "sourceSHA": "39dc0a4d75f8c5f63d97791606f18ff0e14efbb1522a4f9890ccf96e46b091f4",
+    "targetSHA": "9b9d4c7c5c3386c6c91f1cbf07d60832db07b550848e6358da7ccdafd267272f",
+    "scope": {
+      "kind": "verified-source-origin",
+      "profile": "fab",
+      "edition": "f0d40bf22a3232151c25116b5c7320b775e0e84d4df0f60b9272a90547036c04",
+      "page": 4,
+      "role": "body",
+      "evidenceSHA": "b8a78fbf9191b12c6df137cbc9f242a7760469e20d502312d1483874267b5f26"
+    }
   }
 ]
