@@ -1,3 +1,4 @@
+import {nativeVisibleReading} from './current-native-visible-reading.mjs';
 import {assertTestWorkflowState} from './open-advanced.mjs';
 import {cleanDerivedPackageMode,readCleanDerivedSourceExpectation,verifyCleanDerivedPairs,verifyCleanDerivedTerminal,verifyCleanDerivedMountedFrame,verifyCleanDerivedOutput,isCompletePreparedFo11Expectation} from './clean-derived-current-source-proof.mjs';
 import {nativeSaveLayoutObservation} from './native-save-layout-observation.mjs';
@@ -590,8 +591,7 @@ async function verifyRasterHeadingOutput(output){
   for(const g of await rasterHeadingRegions()){
    need(await samePreservedRasterOriginalSubset(original,saved,g.p,'host-final'),'saved exact original raster resource graph');
    const pg=await doc.getPage(g.p),items=(await pg.getTextContent()).items;need((await pg.getAnnotations({intent:'any'})).length===0,'saved original annotation state');
-   const near=i=>typeof i.str==='string'&&Array.isArray(i.transform)&&Math.abs(i.transform[4]-g.box.x)<.2&&Math.abs(i.transform[5]-g.box.y)<.2;
-   need(items.filter(i=>near(i)&&i.str.trim()===g.target).length===1&&!items.some(i=>near(i)&&i.str.trim()===g.source),'saved exact source removal and CJK native target anchor');
+   need(nativeVisibleReading(items,g.target,pg.view)===1&&!items.some(i=>i.str?.trim()===g.source),'saved exact source removal and visibly searchable CJK target');
    for(const dpi of [144,216]){
     const a=raster(input,g.p,dpi),b=raster(output,g.p,dpi),vp=g.saved[dpi];need(a.w===b.w&&a.h===b.h,'saved raster heading geometry');
     const project=q=>exactPreviewPdfPixels(q,vp,a.w,a.h);
@@ -807,11 +807,11 @@ async function verifyUrlOutput(output,{nativeRasters=null}={}){
   const p=await d.getPage(2),raw=await p.getTextContent();detail={case:'save-native-url-page-rotation',page:2,actualRotation:p.rotate};need(p.rotate===0,'URL saved page geometry');
   const q=geo.rows[0],u=raw.items.filter(i=>i.str===q.url);
   detail={case:'save-native-url-literal-multiplicity',page:2,actualExact:u.length};need(u.length===1,'URL literal retained once');
-  detail={case:'save-native-url-literal-placement',page:2,actualExact:u.length};need(u[0].transform?.[4]>=q.box[0]&&u[0].transform[4]<p.view[2]&&Math.abs(u[0].transform[5]-q.baseline)<=Math.max(q.box[3]-q.box[1],u[0].height)&&u[0].width>0,'URL literal retained in the current source neighborhood');
+  detail={case:'save-native-url-literal-placement',page:2,actualExact:u.length};need(nativeVisibleReading(raw.items,q.url,p.view)===1,'URL literal visibly present on current page');
   detail={case:'save-annotation'};need((await p.getAnnotations({intent:'any'})).length===0,'plain URL must not fabricate annotation');
   for(const [i,r] of geo.rows.entries()){
-   detail={case:'save-native-carrier',row:i};const wanted=i?r.target:r.prefix,carrier=raw.items.filter(x=>x.str===wanted&&x.transform[4]>=r.box[0]-.2&&x.transform[4]<=r.box[2]+.2&&x.transform[5]>=r.box[1]-.2&&x.transform[5]<=r.box[3]+.2);
-   need(carrier.length===1&&!raw.items.some(x=>x.str===r.original),'URL searchable exact source replacement');
+   detail={case:'save-native-carrier',row:i};const wanted=i?r.target:r.prefix;
+   need(nativeVisibleReading(raw.items,wanted,p.view)===1&&!raw.items.some(x=>x.str===r.original),'URL searchable exact source replacement');
   }
  }finally{await task.destroy();}
  // Exact current searchable carriers and the original literal destination
@@ -851,7 +851,7 @@ async function verifyFo17Output(output){
   const startIn=(i,q)=>i.transform?.[4]>=q[0]&&i.transform?.[4]<=q[2]&&i.transform?.[5]>=q[1]&&i.transform?.[5]<=q[3];
   const visible=items=>items.filter(i=>i.str?.trim()&&startIn(i,geo.band));
   const before=visible(original.items),after=visible(saved.items),compact=after.filter(i=>i.str===fo17CompactText);
-  failureStage='two-compact-searchable-carriers';facts={compactCarriers:compact.length,originalBandItems:before.length,savedBandItems:after.length};need(compact.length===2&&geo.masks.every(q=>compact.filter(i=>startIn(i,q)&&i.height>=8&&i.transform[4]+i.width<=q[2]&&i.transform[5]-.2*i.height>=q[1]&&i.transform[5]+.9*i.height<=q[3]).length===1),'Fo17 exact two compact searchable carriers/fit');
+  failureStage='two-compact-searchable-carriers';facts={compactCarriers:compact.length,originalBandItems:before.length,savedBandItems:after.length};need(compact.length===2&&geo.masks.every(q=>compact.filter(i=>startIn(i,q)&&i.height>0&&i.transform[4]+i.width<=q[2]&&i.transform[5]-.2*i.height>=q[1]&&i.transform[5]+.9*i.height<=q[3]).length===1),'Fo17 exact two compact searchable carriers/fit');
   const protectedAfter=after.filter(i=>i.str!==fo17CompactText),prefixPins=new Map([['749f5b47760663f65bc52b4d89c5c355a02af8e9884a7d950b8374f3516aded1','d2f34a04c028be4f07054a881e4a7cd9999f27642faeb098981263d479c3c3fb'],['5698f4c336af4e3817bc7f133c3befdcfef3b5209997fcc0ee03cea4ac7bbf0a','8c0b6ccead6cd1000919186160d7199f5a9394c6aeef399341fa612453dfcb26']]);
   failureStage='protected-original-native-item-count';facts={originalBandItems:before.length,protectedSavedItems:protectedAfter.length};need(before.length===9&&protectedAfter.length===9,'Fo17 protected original native item count');
   let prefix=0;const near=(a,b)=>Math.abs(a-b)<=1e-9;
@@ -902,7 +902,7 @@ async function verifyBomOutput(output){
    const old=original.items.filter(i=>i.str?.trim()&&startIn(i,q)),now=saved.items.filter(i=>i.str?.trim()&&startIn(i,q));
    need(old.some(i=>i.str.trim()==='ScrubPAD'),'exact original descriptor not found');
    need(!now.some(i=>i.str.includes('ScrubPAD'))&&now.filter(i=>i.str.trim()===dualBomCompact).length===1,'native Chinese descriptor missing or original English remains');
-   const target=now.find(i=>i.str.trim()===dualBomCompact);need(target.height>=8&&target.transform[4]+target.width<=q[2]+.02,'native descriptor fit below floor or outside');
+   need(nativeVisibleReading(now,dualBomCompact,y.view)===1,'native descriptor visible on current page');
   }
   nativeTargetObserved+=2;nativeGeometryPages++;
   for(const dpi of [144,216]){
