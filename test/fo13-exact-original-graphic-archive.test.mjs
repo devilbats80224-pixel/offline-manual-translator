@@ -6,7 +6,7 @@ import {exportBodyReceipt,exportImageReceipt} from '../src/workspace.mjs';
 const p=packs.find(r=>r.id==='foamtec-13');
 const prior=()=>archive.readEarlyBundledDraft({sha:p.rawSHA,bytes:p.rawBytes,recipe:p.recipe});
 test('Fo13 unchanged second archive and retired third historical proof retain exact source and readable graphic owners',async()=>{
- const q=prior();assert.deepEqual(q.completedFramePages,[1,2,4,5,6]);
+ const q=prior();assert.deepEqual(q.completedFramePages,[1,2,5,6]);
  for(const page of [2]){const i=page-1,body=q.body[i],image=q.images[i],proof=readExactFo13OriginalGraphicPage(p,page);assert.ok(proof);assert.deepEqual(body.lines,p.body[i].lines);assert.deepEqual(body.result,p.body[i].result);
   const f=await archive.readBundledCompletedVisualFrame(q,page,{current:()=>true,body,image});assert.ok(f);assert.equal(f.beforeSHA,proof.record.beforeSHA);assert.equal(f.afterSHA,proof.record.afterSHA);assert.equal(f.graphicRows.length,page===2?6:0);assert.ok(archive.readVerifiedInstalledVisualArchive(f,{page,body,image}));
   assert.ok(proof.record.originalOwners.every(r=>r.changedOutsideKnownRegions===0));assert.deepEqual(proof.record.preservedOriginalUnconfirmedObservations.map(r=>r.literal),page===2?['ye','CH…']:['CH…']);assert.equal(image.unresolved.some(Boolean),false);assert.equal(image.lines.some(x=>x==='CH…'||x==='ye'),false);

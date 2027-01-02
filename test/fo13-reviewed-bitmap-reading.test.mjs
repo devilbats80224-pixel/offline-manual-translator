@@ -32,7 +32,7 @@ test('Fo13 source-backed local logo amendment preserves older body and source ev
  for(const mutate of [x=>x.images[0].result[0]='其他',x=>x.sourceWordmarkCaptionReview.sourceAsset.maskSHA='0'.repeat(64),x=>x.sourceWordmarkCaptionReview.paintAuthority=true,x=>x.sourceWordmarkCaptionReview.outsidePixels=1]){
   const copy=structuredClone(p);mutate(copy);assert.equal(validateInstalledWordmarkCaptionReview(copy),false);
  }
- const early=readEarlyBundledDraft({sha:p.rawSHA,bytes:p.rawBytes,recipe:p.recipe});assert.deepEqual(early.completedFramePages,[1,2,4,5,6]);assert.deepEqual(early.images[0].result,p.images[0].result);
+ const early=readEarlyBundledDraft({sha:p.rawSHA,bytes:p.rawBytes,recipe:p.recipe});assert.deepEqual(early.completedFramePages,[1,2,5,6]);assert.deepEqual(early.images[0].result,p.images[0].result);
 });
 import {validateExistingCompleteAdjacentGraphic} from '../src/reviewed-adjacent-graphic-label.mjs';
 import sourceRecords from '../src/current-photo-source-reading-a1-third.json' with{type:'json'};

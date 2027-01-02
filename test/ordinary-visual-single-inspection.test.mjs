@@ -89,10 +89,10 @@ test('actual Fo14 exact mounted recovered group reading plus independently place
  assert.equal(observation.complete,false);assert.deepEqual(observation.evidence.bodyTranslationMissing,[]);assert.deepEqual(observation.evidence.retainedMountedReadingComplete,[6,7]);assert.deepEqual(observation.evidence.bodyUnresolved,[6,7]);assert.deepEqual(observation.evidence.retainedPlacementPending,[6,7]);
  assert.equal(body.unresolved[6],true);assert.equal(frame.saveVerified,false);
 });
-test('Fo14 p7 current exact mounted singleton supersedes its old equivalent phrase, never unplaced raw p6 owner',async()=>{
+test('Fo14 p7 current exact mounted singleton matches the canonical approved phrase, never unplaced raw p6 owner',async()=>{
  const {readAcceptedPageAssociation,readPositiveApprovedSense}=await import('../src/reviewed-accepted-page-associations.mjs'),phrasePack=JSON.parse(await readFile(new URL('../src/public-technical-phrase-pack.json',import.meta.url),'utf8')),pack=JSON.parse(await readFile(new URL('../src/public-draft-result-pack.json',import.meta.url),'utf8')),edition='6b257c08507a149d252142216543f372a3c835b7af2f9fb9fba6625834a596e7',page=7,index=8;
  const section=structuredClone(pack.find(x=>x.rawSHA===edition).nativeSkeleton[page-1]),body={lines:section.units.map(u=>u.orig),result:section.units.map(u=>u.orig),unresolved:section.units.map((_,i)=>i===index)},source=body.lines[index],approved=readAcceptedPageAssociation({edition,page,kind:'body',source}),target=approved.translation,prior=phrasePack.find(g=>g.edition===edition&&g.page===page&&g.rows.some(r=>r.index===index));
- assert.equal(prior.rows.length,1);assert.notEqual(prior.rows[0].target,target);
+ assert.equal(prior.rows.length,1);assert.equal(prior.rows[0].target,target);
  const row={rowId:index,memberOrdinals:[index],source,translation:target,boxes:[[1,1,10,10]]},layout={page,state:'preview-only',kind:'ordinary-exact-recovered-placement',source,translation:target,previewOnly:true,saveVerified:false};
  let live=true;const frame={page,sourceSHA:edition,sourceOnly:true,saveVerified:false,rows:[row],layout:[layout],current:()=>live},doc={fileDigest:edition,sections:Array.from({length:page},(_,i)=>i===page-1?section:null)};
  const owners={rows:section.units.map((u,i)=>({role:'native-extraction-source-items-only',sourceSHA:sourceHash(u.orig),indices:[i]}))};
@@ -102,7 +102,7 @@ test('Fo14 p7 current exact mounted singleton supersedes its old equivalent phra
  assert.deepEqual(mod.read(frame,body,section),[index]);
  const opts={doc,page,frame,body,terms:new Map(),current:()=>live},projected=mod.project(opts);assert.ok(projected?.current());assert.equal(projected.effective.result[index],target);assert.equal(projected.effective.unresolved[index],false);assert.equal(body.result[index],source);assert.equal(body.unresolved[index],true);assert.equal(frame.saveVerified,false);
  assert.equal(mod.project({...opts,blocked:s=>s===source}),null);
- row.translation=prior.rows[0].target;layout.translation=row.translation;assert.equal(mod.project(opts),null);row.translation=layout.translation=target;
+ row.translation="4.5 靜電吸盤清潔：將 FTPEN 與 HT4580DW-1 鑽石研磨帶（Diamond ScrubBELT®）組裝後，用於清潔靜電吸盤（ESC）的邊緣。此工具組合可精準控制操作，去除 ESC 周邊的沉積物，而不損傷關鍵表面。";assert.notEqual(row.translation,target);layout.translation=row.translation;assert.equal(mod.project(opts),null);row.translation=layout.translation=target;
  frame.layout=[];assert.equal(mod.project(opts),null);frame.layout=[layout];
  frame.rows.push({...row});assert.equal(mod.project(opts),null);frame.rows.pop();
  const raw={...row,translation:source};frame.rows=[raw];frame.layout=[];assert.equal(mod.project(opts),null,'existing raw search row is not a mounted translation');frame.rows=[row];frame.layout=[layout];

@@ -104,7 +104,7 @@ test('current reusable archive retains original grit specification and same-mate
  const g='• (1) HT179080D-1 800 Grit Diamond ScrubTIP®',hit=readAcceptedPageAssociation({edition:f21,page:1,kind:'body',source:g});
  assert.match(hit.translation,/HT179080D-1 800 Grit/u);assert.match(hit.translation,/鑽石研磨頭/u);assert.equal(readAcceptedPageAssociation({edition:f21,page:1,kind:'body',source:g.replace('800','180')}),null);
  const step=manuals.find(x=>x.rawSHA===f07).body[15].lines.find(x=>x.startsWith('Place an IPA saturated MiraWIPE® underneath'));
- const ref=readAcceptedPageAssociation({edition:f07,page:16,kind:'body',source:step});assert.match(ref.translation,/MiraWIPE® 高纖無塵布/u);assert.match(ref.translation,/HT4536DW-1/u);assert.match(ref.translation,/FTPEN-1 在高纖無塵布上方/u);assert.equal(ref.automaticStore,false);
+ const ref=readAcceptedPageAssociation({edition:f07,page:16,kind:'body',source:step});assert.match(ref.translation,/MiraWIPE® 高纖無塵布/u);assert.match(ref.translation,/HT4536DW-1/u);assert.match(ref.translation,/FTPEN-1 作為工具置於 MiraWIPE® 高纖無塵布上/u);assert.equal(ref.translation.match(/MiraWIPE®/gu).length,2);assert.equal(ref.automaticStore,false);
 });
 test('new split source caption and Step 11 are indexed as joined owner groups, never the broken standalone source fragments',()=>{
  const f18='5964baa3d9536310530967c455013af7833e6d3edd608b4b9112623cdd044931',f20='d91b449cd105527989b10349ce1ebc5486de0777a5581ad6c44d63d6eb163286';

@@ -9,6 +9,7 @@ test('exact retired Fo28 cover remains immutable typed audit evidence and never 
  const retired=frames.filter(f=>!activeKeys.has(frameKey(f))).map(f=>[packs.find(p=>p.rawSHA===f.edition).id,f.page,H(JSON.stringify(f))]);
  const semanticRetired=[
  ['foamtec-13',3,'3467860b4111ef6c09e0d33feb171ae3276f37a4457c4356ebbf5f48f3f864a1'],
+ ['foamtec-13',4,'bd2f25e05098ea57cd3568f51f8b5ad69afe0cc661550294ddce9957ba07bfea'],
  ['rit-asml',5,'4f790bd866a3460180a21b40c84211071abf6a3bb77f361dc6349ab6827eb1d5'],
  ['uic-kla-p7',1,'d7732364624d1ac0d6994ae5cb26b38818ce22e613a90837473a2e790621bf90'],
  ['uic-kla-p7',2,'17eb47c0ccd7169d3ad9bcbc3d8824a7437f946b301dbcfb5ff069177cb69e51'],
