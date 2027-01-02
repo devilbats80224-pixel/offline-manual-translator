@@ -3,6 +3,7 @@ import {PDFDocument,StandardFonts,rgb} from 'pdf-lib';
 import assert from 'node:assert/strict';
 import {pathToFileURL} from 'node:url';
 import {resolve} from 'node:path';
+import {withOwnerGlyphStyle,assertSameSourcePixels} from './fixture-owner-glyph-style.mjs';
 const doc=await PDFDocument.create(),p=doc.addPage([612,792]),font=await doc.embedFont(StandardFonts.HelveticaBold);
 const x=66,h=10.98,ink=rgb(0,0,0),blue=rgb(0,.44,.75),code='HT4500-DGAS4',prefix='PM Kit P/N: ';
 const w=t=>font.widthOfTextAtSize(t,h);
@@ -22,26 +23,19 @@ try{
   await p.goto(pathToFileURL(resolve(process.env.PAPERFLOW_TEST_HTML??'dist/維修手冊_離線翻譯.html')).href);
   await p.locator('#file').setInputFiles({name:'cover-kit-underlines.pdf',mimeType:'application/pdf',buffer:bytes});
   await p.waitForFunction(()=>document.querySelector('#pdf-compare-stage').dataset.ready==='true',null,{timeout:25000});
-  const probe=await p.evaluate(({x,codeLeft,headingEnd})=>{
+  const probe=await p.evaluate(withOwnerGlyphStyle(({x,h,codeLeft,codeEnd,owner})=>{
    return ['before','after'].map(key=>{
     const v=document.querySelector('#pdf-compare-'+key),g=v.getContext('2d'),s=v.height/792;
-    function region(l,r,y,target,color){
-     const Y=Math.floor((792-y)*s),L=Math.floor(l*s),W=Math.ceil((r-l)*s);
-     const q=Array.from({length:target},(_,i)=>g.getImageData(L,Y+i-Math.floor(target/2),W,1).data);
-     const count=Math.max(...q.map(row=>Array.from({length:W},(_,i)=>{
-      const p=i*4;return color==='black'?row[p]<120&&row[p+1]<120&&row[p+2]<120:row[p+2]>row[p]+60&&row[p+2]>row[p+1]+35;
-     }).filter(Boolean).length));
-     return count;
-    }
-    const crop=g.getImageData(Math.ceil((codeLeft+1)*s),Math.floor((792-182)*s),Math.ceil((239-codeLeft)*s),Math.ceil(14*s)).data;
-    return {bar:region(x-1,headingEnd+1,197.82,3,'black'),tail:region(x+110,headingEnd,197.82,3,'black'),blue:region(codeLeft,239,170.69,3,'blue'),rule:region(50,375,213,3,'black'),
-      codeChecksum:Array.from(crop).reduce((a,n,i)=>(a+(n*(i+1))%65521)%4294967291,0)};
+    const rect=(l,hi,r,lo)=>[l*s,(792-hi)*s,r*s,(792-lo)*s];
+    const data=g.getImageData(0,0,v.width,v.height).data;
+    const get=(box)=>{const [l,t,r,b]=box.map(Math.round);return Array.from(g.getImageData(l,t,r-l,b-t).data);};
+    return {heading:owner({rgba:data,width:v.width,height:v.height,rect:rect(x-h,199.14+h,612,199.14-h/2),ink:'black',underline:true}),
+      code:get(rect(codeLeft+1,172.72+h,codeEnd+1,170.69-1)),rule:get(rect(50,214,375,212))};
    });
-  },{x,codeLeft,headingEnd:x+w(heading)});
-  assert.ok(probe[0].bar-probe[1].bar>25&&probe[1].bar>70&&probe[1].tail===0,label+' heading underline must end with translated glyphs '+JSON.stringify(probe));
-  assert.equal(probe[1].blue,probe[0].blue,label+' original exact SKU underline stays attached to unchanged SKU');
-  assert.equal(probe[1].codeChecksum,probe[0].codeChecksum,label+' exact original blue SKU glyphs and underline must remain in the source row');
-  assert.equal(probe[1].rule,probe[0].rule,label+' unrelated horizontal divider stays untouched');
+  }),{x,h,codeLeft,codeEnd:x+w(prefix+code)});
+  assert.ok(probe.every(v=>v.heading.attached),label+' heading underline follows actual rendered glyphs '+JSON.stringify(probe.map(v=>v.heading)));
+  assertSameSourcePixels(assert,probe[0].code,probe[1].code,label+' original blue SKU and underline stays untouched');
+  assertSameSourcePixels(assert,probe[0].rule,probe[1].rule,label+' unrelated horizontal divider stays untouched');
   assert.match(await p.locator('#results').textContent(),/料號：HT4500-DGAS4/u);
   await c.close();
  }
