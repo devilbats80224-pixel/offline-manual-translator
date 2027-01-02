@@ -100,3 +100,58 @@ test('actual typed search UI accepts any explicit named public manufacturer, no 
  assert.equal(catalog.apply(new Map(),[],entry.sha256).has('Oxford Instruments'),false);
  assert.deepEqual(learned,[]);
 });
+
+test('real provider response shape contributes exact bilingual span to usable screened draft, never approval',async()=>{
+ const {resolvePublicResearchReading}=await import('../src/public-research-discovery.mjs');
+ const {screenPublicReferenceReading}=await import('../src/core.mjs');
+ const a=input();a.unit.text=a.unit.orig='Inspect the impedance matching network in the plasma chamber.';
+ const calls=[];
+ const discovery=createPublicResearchDiscovery({fetcher:async(url)=>{
+  const u=new URL(url);calls.push(u);
+  if(u.hostname==='api.crossref.org')return new Response(JSON.stringify({message:{items:[]}}),{headers:{'content-type':'application/json'}});
+  assert.equal(u.searchParams.get('generator'),'search');assert.equal(u.searchParams.get('gsrsearch'),a.unit.text);
+  return new Response(JSON.stringify({query:{pages:[{pageid:314,ns:0,title:'Impedance matching network',langlinks:[{lang:'zh',title:'阻抗匹配网络'}],extract:'An impedance matching network may be used in a plasma chamber.'}]}}),{headers:{'content-type':'application/json'}});
+ }});
+ const claim=prepareCurrentPublicResearch(a);
+ const terms=new Map(),screen=raw=>screenPublicReferenceReading(a.unit.text,raw,terms,{fromPage:false});
+ const result=await resolvePublicResearchReading({receipt:claim,discovery,raw:'檢查電漿腔室中的 impedance matching network。',screen,current:()=>true,direct:async()=>null});
+ assert.equal(result?.text,'檢查電漿腔室中的 阻抗匹配網路。');
+ assert.equal(result.kind,'public-bilingual-reference');assert.equal(result.reviewOnly,true);assert.ok(!Object.hasOwn(result,'verifiedProcedure'));
+ const {tryTargetRepair}=await import('../src/upload-coverage.mjs');
+ const draft=await tryTargetRepair({source:a.unit.text,draft:{text:a.unit.text,untranslated:true},maintenance:false,eligible:true,current:()=>result.current(),alternate:()=>({text:result.text,issue:'public-research-reading-draft'}),accept:()=>true});
+ assert.equal(draft.untranslated,false);assert.equal(draft.review,true);assert.equal(draft.verifiedProcedure,false);assert.equal(draft.text,result.text);
+ assert.equal(calls.length,2);await discovery.lookup(claim);assert.equal(calls.length,2);
+ a.unit.text='changed';assert.equal(result.current(),false);
+});
+
+test('no source discovery result or slow unavailable provider never blocks independent usable direct translation',async()=>{
+ const {resolvePublicResearchReading}=await import('../src/public-research-discovery.mjs');
+ const a=input(),claim=prepareCurrentPublicResearch(a);
+ let finish;const waiting=new Promise(r=>finish=r);let directCalled=0;
+ const discovery=createPublicResearchDiscovery({fetcher:async()=>{await waiting;return new Response(JSON.stringify({query:{pages:[]}}),{headers:{'content-type':'application/json'}});}});
+ const result=await resolvePublicResearchReading({receipt:claim,discovery,raw:null,screen:value=>value==='先進電漿阻抗匹配網路'?value:null,current:()=>true,direct:async()=>{directCalled++;return '先進電漿阻抗匹配網路';}});
+ assert.equal(result?.text,'先進電漿阻抗匹配網路');assert.equal(result.kind,'direct-alternate');assert.equal(directCalled,1);
+ finish();await discovery.lookup(claim);
+ const noHit=createPublicResearchDiscovery({fetcher:async()=>new Response(JSON.stringify({query:{pages:[]}}),{headers:{'content-type':'application/json'}})});
+ const missing=await resolvePublicResearchReading({receipt:claim,discovery:noHit,raw:null,screen:()=>null,current:()=>true,direct:async()=>null});
+ assert.equal(missing,null,'never invent targets for truly unavailable sources');
+});
+
+test('retrieved title alone cannot translate a conflicting or contextless sense',async()=>{
+ const {resolvePublicResearchReading}=await import('../src/public-research-discovery.mjs');
+ const a=input();a.unit.text=a.unit.orig='Inspect the impedance matching network in the plasma chamber.';
+ const claim=prepareCurrentPublicResearch(a),discovery=createPublicResearchDiscovery({fetcher:async url=>new Response(JSON.stringify(new URL(url).hostname==='api.crossref.org'?{message:{items:[]}}:{query:{pages:[{pageid:314,ns:0,title:'Impedance matching network',langlinks:[{lang:'zh',title:'阻抗匹配网络'}],extract:'A network for radio frequency antenna broadcasting.'}]}}),{headers:{'content-type':'application/json'}})});
+ assert.equal(await resolvePublicResearchReading({receipt:claim,discovery,raw:'檢查 impedance matching network。',screen:v=>v.includes('網路')?v:null,current:()=>true}),null);
+});
+
+test('actual body pipeline tries local native and already-computed natural reading before online, and exposes only review draft',async()=>{
+ const {readFile}=await import('node:fs/promises');
+ const app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8');
+ const local=app.indexOf('const prior=a,local=typeof localPrimaryReading');
+ const native=app.indexOf('const native=await nativeFallback.translate(source,failed',local);
+ const online=app.indexOf('const online=await publicTechnicalReference',native);
+ const generic=app.indexOf('const assisted=await publicCatalog.researchReading',online);
+ assert.ok(local>0&&local<native&&native<online&&online<generic);
+ assert.match(app.slice(generic,generic+3000),/public-research-reading-draft/u);
+ assert.match(app.slice(generic,generic+3000),/if\(a!==prior\)\{fallbackCurrent=same;cacheableFresh=false;\}/u);
+});

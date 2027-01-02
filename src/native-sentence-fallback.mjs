@@ -6,7 +6,7 @@ const desktopChrome=()=>Boolean(globalThis.isSecureContext&&navigator.userAgentD
  !/Android|iPhone|iPad|iPod/iu.test(navigator.userAgent));
 export function createNativeSentenceFallback({isDesktopChrome=desktopChrome,
  isActivated=()=>globalThis.navigator?.userActivation?.isActive===true,capability=()=>globalThis.Translator}={}){
- let translator=null,starting=false,generation=0,used=0;
+ let translator=null,starting=false,generation=0;
  function supported(){try{return isDesktopChrome()&&typeof capability()?.availability==='function';}catch{return false;}}
  async function enable(){
   if(translator)return true;
@@ -20,13 +20,13 @@ export function createNativeSentenceFallback({isDesktopChrome=desktopChrome,
    const instance=await api.create(options);
    if(current!==generation){instance?.destroy?.();return false;}
    if(typeof instance?.translate!=='function')return false;
-   translator=instance;used=0;return true;
+   translator=instance;return true;
   }catch{return false;}finally{starting=false;}
  }
  function disable(){generation++;const old=translator;translator=null;try{old?.destroy?.();}catch{}}
  async function translate(text,failed,signal,provenance){
-  if(!translator||signal?.aborted||used>=12||!failed?.untranslated||failed?.issue?.startsWith('catalog-conflict:')||!safeBackupSentence(text))return null;
-  const current=translator;used++;
+  if(!translator||signal?.aborted||!failed?.untranslated||failed?.issue?.startsWith('catalog-conflict:')||!safeBackupSentence(text))return null;
+  const current=translator;
   const abort=new AbortController(),stop=()=>abort.abort();
   const timer=setTimeout(stop,1500);signal?.addEventListener('abort',stop,{once:true});
   try{

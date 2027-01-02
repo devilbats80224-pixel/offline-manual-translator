@@ -4,9 +4,11 @@
 // transmitted. Provider metadata is a candidate citation, never a glossary.
 import {explicitOrdinaryPublicSource} from './public-ordinary-source-provenance.mjs';
 import {documentDisallowsEgress,textDisallowsEgress} from './document-egress-scope.mjs';
+import {Converter} from 'opencc-js/cn2t';
 import {exactSourceSHA256} from './bounded-source-sha.mjs';
 export const publicDiscoveryKey='paperflow.public-source-discovery.v1';
-const claims=new WeakMap();
+const claims=new WeakMap(),publicReadings=new WeakMap(),readingAuthority=new WeakSet();
+const toTaiwan=Converter({from:'cn',to:'twp'});
 const normalize=s=>s.normalize('NFC').replace(/\s+/gu,' ').trim();
 const secret=/\b(?:passwords?|passcodes?|credentials?|private keys?|access tokens?|api[- ]?(?:keys?|tokens?)|secrets?|serial number|asset tag|employee id|lot id|wafer id|machine id|operator name|customer id)\b|序號|機台編號|資產編號|密碼|登入權杖|\b(?:https?:\/\/|www\.)|\.(?:docx?|pdf|xlsx?|pptx?|txt)\b|[\w+.-]+@[\w.-]+\.[a-z]{2,}|[\p{Cc}\p{Cf}<>\\]/iu;
 function safeQuery(raw){
@@ -14,7 +16,7 @@ function safeQuery(raw){
  const q=normalize(raw);
  return q&&/^[\p{L}\p{N}][\p{L}\p{N}\p{M}\s®™+&().,;:'’/–—-]*$/u.test(q)?q:null;
 }
-function claim(query,live){const receipt=Object.freeze({query});claims.set(receipt,{query,live});return receipt;}
+function claim(query,live,context=null){const receipt=Object.freeze({query});claims.set(receipt,{query,live,context});return receipt;}
 export function prepareNamedPublicResearch({query,explicit}={}){
  const q=safeQuery(query);
  return explicit===true&&q?claim(q,()=>true):null;
@@ -32,7 +34,7 @@ export function prepareCurrentPublicResearch(input){
     sections[section.p-1]===section&&section.units.includes(unit)&&unit.text===raw&&unit.orig===raw;
    }catch{return false;}
   };
-  return live()?claim(q,live):null;
+  return live()?claim(q,live,()=>section.units.filter(u=>u!==unit).map(u=>u.text).join(" ")):null;
  }catch{return null;}
 }
 const tokens=s=>new Set(s.toLowerCase().match(/[\p{L}\p{N}]+/gu)??[]);
@@ -50,11 +52,17 @@ const sources=[
    const title=titleOf(x?.title?.[0]),doi=x?.DOI;
    return title&&related(q,title)&&typeof doi==='string'&&doiPattern.test(doi)?[{title,url:'https://doi.org/'+encodeURI(doi),authority:'reference-only',provider:'crossref'}]:[];
   })},
- {id:'wikimedia',url:q=>'https://en.wikipedia.org/w/api.php?'+new URLSearchParams({action:'query',list:'search',srsearch:q,srnamespace:'0',srprop:'',format:'json',formatversion:'2',origin:'*'}),parse:(json,q)=>
-  (Array.isArray(json?.query?.search)?json.query.search:[]).flatMap(x=>{
+ {id:'wikimedia',url:q=>'https://en.wikipedia.org/w/api.php?'+new URLSearchParams({action:'query',generator:'search',gsrsearch:q,gsrnamespace:'0',prop:'langlinks|description|extracts',lllang:'zh',exintro:'1',explaintext:'1',exlimit:'max',format:'json',formatversion:'2',origin:'*'}),parse:(json,q)=>
+  (Array.isArray(json?.query?.pages)?json.query.pages:Array.isArray(json?.query?.search)?json.query.search:[]).flatMap(x=>{
    const title=titleOf(x?.title),id=x?.pageid;
-   return title&&related(q,title)&&Number.isSafeInteger(id)&&id>0?[{title,url:'https://en.wikipedia.org/?curid='+id,authority:'reference-only',provider:'wikimedia'}]:[];
+   if(!title||!related(q,title)||!Number.isSafeInteger(id)||id<=0||x?.missing||x?.ns!=null&&x.ns!==0)return [];
+   const row={title,url:'https://en.wikipedia.org/?curid='+id,authority:'reference-only',provider:'wikimedia'};
+   const label=x?.langlinks?.length===1&&x.langlinks[0]?.lang==='zh'?titleOf(x.langlinks[0].title):'';
+   if(label&&/^[\p{Script=Han}][\p{Script=Han}\p{N}\s·（）()-]*$/u.test(label)&&typeof x.extract==='string')
+    {const evidence=Object.freeze({term:title,target:toTaiwan(label),description:x.extract+' '+(x.description??'')});readingAuthority.add(evidence);publicReadings.set(row,evidence);}
+   return [row];
   })}
+
 ];
 async function retrieve(provider,q,fetcher,signal){
  const response=await fetcher(provider.url(q),{method:'GET',mode:'cors',credentials:'omit',referrerPolicy:'no-referrer',redirect:'error',cache:'no-store',signal});
@@ -83,7 +91,8 @@ export function loadPublicDiscovery(storage){
  return known;
 }
 export function createPublicResearchDiscovery({fetcher=globalThis.fetch,storage}={}){
- const known=loadPublicDiscovery(storage),pending=new Map(),lanes=new Map();let generation=0;
+ const known=loadPublicDiscovery(storage),pending=new Map(),lanes=new Map(),readingMemo=new Map();let generation=0;
+ const retain=(key,result)=>{known.set(key,result);try{storage?.setItem(publicDiscoveryKey,JSON.stringify([...known].filter(([,r])=>r.sources.length).map(([queryKey,r])=>({queryKey,sources:r.sources}))));}catch{}};
  // Each provider has an independent rate queue; a slow or unavailable provider
  // never prevents the other from serving subsequent claims. Concurrent queries
  // share a request and no document-size or item-count budget truncates work.
@@ -99,29 +108,91 @@ export function createPublicResearchDiscovery({fetcher=globalThis.fetch,storage}
   });
   lanes.set(provider.id,run.catch(()=>{}));return run;
  };
- const lookup=async receipt=>{
-  const source=claims.get(receipt);if(!source||!source.live())return null;
+ const start=source=>{
   const key=queryKey(source.query);
-  if(known.has(key))return known.get(key);
   let item=pending.get(key);
   if(!item){
    item={query:source.query,generation,live:[source.live],controller:new AbortController()};pending.set(key,item);
-   item.done=Promise.allSettled(sources.map(p=>dispatch(p,item))).then(results=>{
+   const requests=sources.map(p=>dispatch(p,item));
+   item.reading=requests[1].then(rows=>{
+    if(item.generation!==generation||!item.live.some(f=>f())||item.controller.signal.aborted)return [];
+    const result=rows.flatMap(row=>publicReadings.has(row)?[publicReadings.get(row)]:[]);
+    readingMemo.set(key,result);
+    // The current bilingual evidence must survive even if direct page work
+    // completes before the independent bibliographic provider settles.
+    if(rows.length)retain(key,Object.freeze({sources:Object.freeze([...new Map([...(known.get(key)?.sources??[]),...rows].map(r=>[r.url,Object.freeze(r)])).values()]),unavailable:Object.freeze([])}));
+    return result;
+   },()=>[]);
+   item.done=Promise.allSettled(requests).then(results=>{
     if(item.generation!==generation||!item.live.some(f=>f())||item.controller.signal.aborted)return null;
     const result=Object.freeze({sources:Object.freeze([...new Map(results.flatMap(r=>r.status==='fulfilled'?r.value:[]).map(r=>[r.url,Object.freeze(r)])).values()]),
      unavailable:Object.freeze(sources.filter((_,i)=>results[i].status==='rejected').map(p=>p.id))});
     if(result.unavailable.length!==sources.length){
-     known.set(key,result);
-     // Store public provider metadata and hashed query only. No raw passage,
-     // local owner, translation/approval fields, or authoritative term row.
-     try{storage?.setItem(publicDiscoveryKey,JSON.stringify([...known].filter(([,r])=>r.sources.length).map(([queryKey,r])=>({queryKey,sources:r.sources}))));}catch{}
+     retain(key,result);
     }
     return result;
    }).finally(()=>{if(pending.get(key)===item)pending.delete(key);});
   }else item.live.push(source.live);
-  const result=await item.done;return source.live()?result:null;
+  return item;
+ };
+ const lookup=async receipt=>{
+  const source=claims.get(receipt);if(!source||!source.live())return null;
+  const key=queryKey(source.query);if(known.has(key)&&!pending.has(key))return known.get(key);
+  const result=await start(source).done;return source.live()?result:null;
+ };
+ const lookupReading=async receipt=>{
+  const source=claims.get(receipt);if(!source||!source.live()||!source.context)return [];
+  const key=queryKey(source.query),rows=readingMemo.has(key)?readingMemo.get(key):await start(source).reading;
+  return source.live()?rows:[];
  };
  const cancel=()=>{generation++;for(const item of pending.values())item.controller.abort();pending.clear();};
- const clear=()=>{cancel();known.clear();try{storage?.removeItem(publicDiscoveryKey);}catch{}};
- return Object.freeze({lookup,cancel,clear,records:()=>[...known.values()].flatMap(r=>r.sources)});
+ const clear=()=>{cancel();known.clear();readingMemo.clear();try{storage?.removeItem(publicDiscoveryKey);}catch{}};
+ return Object.freeze({lookup,lookupReading,cancel,clear,records:()=>[...known.values()].flatMap(r=>r.sources)});
+}
+
+
+// A public linked bilingual title can contribute only its exact printed
+// source span and only when independent current source context corroborates
+// the public definition. It never supplies different action/measurement data.
+const common=new Set('the of a an and or is are to in on for at by from with as this that these those be was were it its can may will should must do not use using'.split(' '));
+const meaningful=s=>new Set([...tokens(s)].filter(w=>w.length>2&&!common.has(w)));
+const rxEscape=s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+function occurrence(term){return new RegExp('(?<![\\p{L}\\p{N}])'+rxEscape(term)+'(?![\\p{L}\\p{N}])','giu');}
+export async function resolvePublicResearchReading({receipt,discovery,raw,screen,direct,current}={}){
+ const source=claims.get(receipt),live=()=>{try{return typeof current==='function'&&current()===true&&(!source||source.live());}catch{return false;}};
+ if(!live()||typeof screen!=='function')return null;
+ const screened=(value,kind)=>{try{const text=typeof value==='string'&&value.trim()?screen(value,kind):null;return typeof text==='string'&&text&&live()?Object.freeze({text,kind,current:live,reviewOnly:true}):null;}catch{return null;}};
+ // Existing local output has precedence, no duplicate inference or web request.
+ const local=screened(raw,'direct-local');if(local)return local;
+ const assisted=async()=>{if(source&&discovery&&typeof discovery.lookupReading==='function'){
+  let candidates=[];try{candidates=await discovery.lookupReading(receipt);}catch{}
+  if(!live())return null;
+  let candidate=typeof raw==='string'?raw:'';
+  const accepted=new Map(),query=source.query,near=meaningful(query+' '+(source.context?.()??''));
+  for(const row of candidates){
+   if(!readingAuthority.has(row)||typeof row?.term!=='string'||typeof row.target!=='string'||typeof row.description!=='string')continue;
+   const term=normalize(row.term),re=occurrence(term),sourceMatches=[...query.matchAll(re)];
+   if(!sourceMatches.length)continue;
+   const termWords=meaningful(term),definition=meaningful(row.description);
+   if(![...near].some(w=>!termWords.has(w)&&definition.has(w)))continue;
+   const key=term.toLowerCase();
+   if(accepted.has(key)&&accepted.get(key)?.target!==row.target){accepted.set(key,null);continue;}
+   if(!accepted.has(key))accepted.set(key,{term,target:row.target,count:sourceMatches.length});
+  }
+  for(const row of [...accepted.values()].filter(Boolean).sort((a,b)=>b.term.length-a.term.length)){
+   if(normalize(query).toLowerCase()===row.term.toLowerCase()){
+    const directTitle=screened(row.target,'public-bilingual-reference');if(directTitle)return directTitle;
+   }
+   const re=occurrence(row.term);if([...candidate.matchAll(re)].length===row.count)candidate=candidate.replace(re,()=>row.target);
+  }
+  if(candidate!==raw){const assisted=screened(candidate,'public-bilingual-reference');if(assisted)return assisted;}
+ }
+ return null;};
+ // Direct local/consented alternate work is independent of the research
+ // provider. A useful direct reading never waits behind a slow citation,
+ // nor does a failed direct provider cancel useful research.
+ const alternate=async()=>{if(typeof direct==='function'&&live())try{return screened(await direct(),'direct-alternate');}catch{}return null;};
+ const first=assisted().catch(()=>null),second=alternate().catch(()=>null);
+ const winner=await Promise.race([first.then(r=>({r,other:second})),second.then(r=>({r,other:first}))]);
+ return winner.r??await winner.other;
 }

@@ -7330,7 +7330,7 @@ async function translateJobs(selection=jobs,{focusPage=0,bodyFigurePrefetch=null
             if(candidate&&live()){a={text:candidate,review:true,verifiedProcedure:false,untranslated:false,issue:'online-draft-memory'};cachedDraft=null;onlineReuseCurrent=live;}
           }
           if((!a||a.untranslated)&&alternatePageContext&&remembered===null&&builtinText===null&&autoHit===null&&!conflict)await noteLocalObservedDraftCandidates(j,{doc:coverageDoc,section:index,ordinal,unit:u,sourceProof:alternatePageContext,current:same,terms,maintenance});
-          const freshDraft=!a;let cacheableFresh=false,chunkCurrent=null,modelFailureProbe=null,localModelObserved=false;
+          const freshDraft=!a;let cacheableFresh=false,chunkCurrent=null,modelFailureProbe=null,localModelObserved=false,localPrimaryReading=null;
           if(freshDraft){modelFailureProbe=localBodyFailureProbe(coverageDoc,s,u,ordinal,automaticRevision);const pieces=[],authored=readNativeAuthoredProseUnit(s,u);
             const wholeEngine=typeof __MOZILLA_ENGINE__!=='undefined'&&__MOZILLA_ENGINE__;
             let parts=modelInputForOwnedSource(source,()=>((source.length>550?completeParagraphSentences(source):null)??splitLong(source)),!!authored||wholeEngine);
@@ -7338,7 +7338,7 @@ async function translateJobs(selection=jobs,{focusPage=0,bodyFigurePrefetch=null
               if(cancelled)throw new DOMException('已暫停','AbortError');
               if(authored&&(!authored.current()||!same()||!authored.current()))throw Error('原始段落來源或用語已變更，請重新翻譯。');
               let normalizedOfficeDraft=false;
-              const partDraft=await renderText(part,terms,async(x,reason)=>{const raw=await translateDraft(x,lane,requestMeta('body',renderContext,u,reason));localModelObserved=true;if(j.doc.renderComparison||x!==part)return raw;const normalized=normalizeApprovedOfficeDraft(part,raw,terms);normalizedOfficeDraft ||= normalized!==raw;return normalized;},{...renderContext,bodyPrintedRole:partCount===1,authoredWholeSource:!!authored,modelFailureProbe,
+              const partDraft=await renderText(part,terms,async(x,reason)=>{const raw=await translateDraft(x,lane,requestMeta('body',renderContext,u,reason));if(x===source&&reason==='primary'&&typeof raw==='string')localPrimaryReading=raw;localModelObserved=true;if(j.doc.renderComparison||x!==part)return raw;const normalized=normalizeApprovedOfficeDraft(part,raw,terms);normalizedOfficeDraft ||= normalized!==raw;return normalized;},{...renderContext,bodyPrintedRole:partCount===1,authoredWholeSource:!!authored,modelFailureProbe,
                verifiedFailedAnchorRetry:__LITE__||!j.doc.fileDigest?null:async query=>{
                 const skip=await knownFailedAnchorRetry({documentDigest:j.doc.fileDigest,engine:__ANCHOR_ENGINE__,query});
                 if(skip){j.avoidedAnchorRetries=(j.avoidedAnchorRetries??0)+1;$('progress').dataset.avoidedAnchorRetries=String(j.avoidedAnchorRetries);}
@@ -7378,6 +7378,17 @@ async function translateJobs(selection=jobs,{focusPage=0,bodyFigurePrefetch=null
           let fallbackCurrent=cachedDraft?same:chunkCurrent&&!a.untranslated?chunkCurrent:null;
           if(onlineReuseCurrent)fallbackCurrent=onlineReuseCurrent;
           if(a.nativeOldProcedureCell===true){const target=a.text;let valid=true;fallbackCurrent=()=>valid=valid&&same()&&readNativeOldProcedureCell(source,terms,renderContext)===target;}
+          // Existing local readings, including the independently enabled native
+          // browser translator, are exhausted before any public research.
+          if(!__LITE__&&!fullSopOffline&&!syntheticPublic&&!conflict&&a.untranslated&&remembered===null&&builtinText===null&&autoHit===null&&!lexicalLabel&&!panelLabel){
+           const prior=a,local=typeof localPrimaryReading==='string'?screenPublicReferenceReading(source,localPrimaryReading,terms,{fromPage:maintenance}):null;
+           if(local!==null)a=await tryTargetRepair({source,draft:a,maintenance,eligible:true,current:same,alternate:()=>({text:local,issue:'local-best-effort-reading-draft'}),accept:text=>acceptsApprovedEtchText(source,text)&&acceptsApprovedBrandText(source,text)});
+           if(a.untranslated)a=await tryTargetRepair({source,draft:a,maintenance,eligible:true,current:same,alternate:async failed=>{
+            const native=await nativeFallback.translate(source,failed,signal,requestMeta('body',renderContext,u,'native-alternate'));
+            return native?{text:canonicalMiraWipeReading(source,native),issue:'native-sentence-draft'}:null;
+           },accept:text=>acceptsApprovedEtchText(source,text)&&acceptsApprovedBrandText(source,text)});
+           if(a!==prior){fallbackCurrent=same;cacheableFresh=false;}
+          }
           // Public generic isolated terms only, after actual exact local
           // corpus/role/memory and model failure. No sentence, ID or adjacent
           // private content leaves this source job.
@@ -7396,19 +7407,27 @@ async function translateJobs(selection=jobs,{focusPage=0,bodyFigurePrefetch=null
             a={text:aligned,caution:false,review:true,untranslated:false,verifiedProcedure:false,issue:'public-sentence-draft'};fallbackCurrent=online.current;cacheableFresh=false;
            }
           }
-          if(!__LITE__&&!conflict&&Number.isInteger(s.p)&&!fullSopOffline&&a.untranslated&&a.issue!=='whole-source-group-unproved'&&(!isMozillaEmptyTarget(a)||eligibleAutomaticExcerptSource(source))){
+          if(!__LITE__&&!conflict&&Number.isInteger(s.p)&&!fullSopOffline&&a.untranslated&&a.issue!=='whole-source-group-unproved'){
             const document=coverageDoc,prior=a;
             a=await tryTargetRepair({source,draft:a,maintenance,eligible:remembered===null&&builtinText===null&&autoHit===null&&!lexicalLabel&&!panelLabel,current:same,
              alternate:async failed=>{
               if(beforeFreshBodyProvider){await beforeFreshBodyProvider();if(!same())return null;}
-              const native=await nativeFallback.translate(source,failed,signal,requestMeta('body',renderContext,u,'native-alternate'));
-              if(!same())return null;
-              const candidate=native??($('public-auto').checked&&$('public-sentence-enable').checked?(!eligibleAutomaticExcerptSource(source)&&verifiedPublicSource(document.fileDigest)?
-                await publicFallback({documentDigest:document.fileDigest,sections:document.sections,page:s.p,text:source,failed,signal,onUnavailable:reason=>{j.networkBackupNotice=reason;}}):
-                await automaticExcerptFallback({job:j,section:index,ordinal,unit:u,failed,current:same,terms,signal,onUnavailable:reason=>{j.networkBackupNotice=reason;}})):null);
-              return candidate?{text:canonicalMiraWipeReading(source,candidate),issue:native?'native-sentence-draft':'public-sentence-draft'}:null;
+              const live=()=>same()&&!reviewedMemoryOverride(j,u)&&!sourceConflictFor(source,j.docConsumables,terms);
+              const directKind='public-sentence-draft';
+              const assisted=await publicCatalog.researchReading({job:j,section:s,unit:u,failed,raw:localPrimaryReading,current:live,
+               originCurrent:()=>!!readOrdinaryPublicLayoutOrigin(document,j.file),
+               screen:(raw,kind)=>{if(kind==='direct-alternate')return raw;const fixed=screenPublicReferenceReading(source,raw,terms,{fromPage:maintenance});return fixed!==null&&printedNumericInvariant(source,fixed).exact&&!regionIssues(source,fixed,maintenance).length&&admitsDomainSentence(source,fixed)&&acceptsApprovedEtchText(source,fixed)&&acceptsApprovedBrandText(source,fixed)&&conditionScreen(source,fixed)&&exactBrandOrder(source,fixed)?fixed:null;},
+               direct:async()=>{
+                const candidate=$('public-auto').checked&&$('public-sentence-enable').checked?(!eligibleAutomaticExcerptSource(source)&&verifiedPublicSource(document.fileDigest)?
+                 await publicFallback({documentDigest:document.fileDigest,sections:document.sections,page:s.p,text:source,failed,signal,onUnavailable:reason=>{j.networkBackupNotice=reason;}}):
+                 await automaticExcerptFallback({job:j,section:index,ordinal,unit:u,failed,current:same,terms,signal,onUnavailable:reason=>{j.networkBackupNotice=reason;}})):null;
+                if(!candidate)return null;const checked=await tryTargetRepair({source,draft:failed,maintenance,eligible:true,current:live,alternate:()=>({text:canonicalMiraWipeReading(source,candidate),issue:directKind}),accept:text=>acceptsApprovedEtchText(source,text)&&acceptsApprovedBrandText(source,text)});return checked!==failed?checked.text:null;
+               }});
+              if(!assisted?.current())return null;
+              return {text:assisted.text,issue:assisted.kind==='direct-alternate'?directKind:assisted.kind==='public-bilingual-reference'?'public-research-reading-draft':'local-best-effort-reading-draft'};
+
              },accept:text=>acceptsApprovedEtchText(source,text)&&acceptsApprovedBrandText(source,text)});
-            if(a!==prior)fallbackCurrent=same;
+            if(a!==prior){fallbackCurrent=same;cacheableFresh=false;}
           }
           if(!__LITE__&&!conflict&&!j.doc.renderComparison&&!fullSopOffline&&a.untranslated&&$('public-auto').checked&&$('public-sentence-enable').checked){
             const source=u.text,document=coverageDoc,ordinal=s.units.indexOf(u),prior=a;
@@ -7424,7 +7443,7 @@ async function translateJobs(selection=jobs,{focusPage=0,bodyFigurePrefetch=null
             const context=await draftContext();if(fallbackCurrent())onlineDraftCandidate=makeOnlineDraft(context,a.text,terms);
           }
           const memoCommit=freshDraft&&cacheableFresh?{cache,cacheKey,memoArgs}:null;
-          return {u,a,onlineDraftCandidate,remembered,builtinText,autoHit,fallbackCurrent,memoCommit,automaticCurrent:automaticReading?.current,modelFailureProbe,localObservedFresh:freshDraft&&localModelObserved&&!a.untranslated&&!a.verifiedProcedure&&!a.sourceOnlyCandidate&&!String(a.issue??'').startsWith('public-')&&a.issue!=='online-draft-memory'&&remembered===null&&builtinText===null&&autoHit===null};
+          return {u,a,onlineDraftCandidate,remembered,builtinText,autoHit,fallbackCurrent,memoCommit,automaticCurrent:automaticReading?.current,modelFailureProbe,localObservedFresh:freshDraft&&localModelObserved&&!a.untranslated&&!a.verifiedProcedure&&!a.sourceOnlyCandidate&&!String(a.issue??'').startsWith('public-')&&a.issue!=='online-draft-memory'&&a.issue!=='local-best-effort-reading-draft'&&remembered===null&&builtinText===null&&autoHit===null};
         }
         const prepareOfficeStyle=officeContext?async(d,lane)=>{
          if(d.a.untranslated||d.a.issue||d.a.caution||d.a.sourceConflict||d.a.privateReviewedSlot||!officeCurrent(d.u))return d;

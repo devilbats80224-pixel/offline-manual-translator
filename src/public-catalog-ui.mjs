@@ -1,4 +1,4 @@
-import {createPublicResearchDiscovery,prepareCurrentPublicResearch,prepareNamedPublicResearch} from './public-research-discovery.mjs';
+import {createPublicResearchDiscovery,prepareCurrentPublicResearch,prepareNamedPublicResearch,resolvePublicResearchReading} from './public-research-discovery.mjs';
 import {deriveConsumableTerms} from './document-consumables.mjs';
 import {exportPublicLearned,importPublicLearned,markPublicPortableClear} from './public-portable-learning.mjs';
 import {naerEvidenceSource,publicMaintenanceTitleProof} from './public-maintenance-evidence.mjs';
@@ -300,7 +300,7 @@ export function initPublicCatalog($,{onLearned=()=>{},allowNetwork=true,allowSto
   for(const [key,value] of applyVerifiedChemicalTerms(sections,chemicals))if(!out.has(key)&&!out.conflicts.has(key))out.set(key,value);
   for(const [key,value] of applyCorroboratedPublicTerms(digest,sections,publicState.history,publicState.accepted))if(!out.has(key)&&!out.conflicts.has(key))out.set(key,value);
   return out;
-  },updateDocument,startFor,searchExcerpt,researchCurrent:input=>{if(!allowNetwork||!auto.checked)return null;return runDiscovery(prepareCurrentPublicResearch({...input,current:()=>auto.checked&&input.current()===true}));},forget:sections=>{
+  },updateDocument,startFor,searchExcerpt,researchReading:input=>{const receipt=allowNetwork&&auto.checked?prepareCurrentPublicResearch({...input,current:()=>auto.checked&&input.current()===true}):null;return resolvePublicResearchReading({...input,receipt,discovery:{lookupReading:claim=>{const reading=discovery.lookupReading(claim);void discovery.lookup(claim).then(()=>showDiscovery());return reading;}}});},researchCurrent:input=>{if(!allowNetwork||!auto.checked)return null;return runDiscovery(prepareCurrentPublicResearch({...input,current:()=>auto.checked&&input.current()===true}));},forget:sections=>{
   queuedDocuments.delete(sections);
   discardExcerpts(input=>input.sections===sections);
   if(activeExcerpt?.input.sections===sections)excerptEpoch++;
