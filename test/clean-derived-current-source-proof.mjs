@@ -1,0 +1,156 @@
+import {createHash} from 'node:crypto';
+import {PDFDocument,PDFName,PDFDict,PDFRawStream,decodePDFRawStream} from 'pdf-lib';
+import {getDocument,OPS,VerbosityLevel} from 'pdfjs-dist/legacy/build/pdf.mjs';
+import {extractNativePdfPageText} from '../src/native-page-text.mjs';
+import {rasterBounds} from '../src/pdf-image-bounds.mjs';
+import packs from '../src/public-draft-result-pack.json' with {type:'json'};
+import {readEarlyBundledDraft} from '../src/reviewed-results-pack.mjs';
+import {readRetainedSearchablePage} from '../src/retained-searchable-archive.mjs';
+import {readRecoveredReviewedPreviewPage} from '../src/recovered-reviewed-preview.mjs';
+import embeddedCatalog from '../src/public-embedded-image-draft-catalog.json' with {type:'json'};
+import source1 from '../src/current-photo-source-reading-a1.json' with {type:'json'};
+import source2 from '../src/current-photo-source-reading-a1-second.json' with {type:'json'};
+import source3 from '../src/current-photo-source-reading-a1-third.json' with {type:'json'};
+import {loadImage,createCanvas} from '@napi-rs/canvas';
+const H=x=>createHash('sha256').update(x).digest('hex'),N=PDFName.of;
+const norm=x=>String(x??'').normalize('NFC').replace(/\s/gu,'');
+const need=(ok,code,detail={})=>{if(!ok){const e=Error(code);e.archiveFailure={code,...detail};throw e;}};
+const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+const allSources=[...source1.entries,...source2.entries,...source3.entries];
+const open=data=>getDocument({data:new Uint8Array(data),verbosity:VerbosityLevel.ERRORS,isEvalSupported:false});
+const scope=box=>Array.isArray(box)&&box.length===4&&box.every(Number.isFinite)&&box[0]<box[2]&&box[1]<box[3];
+const positive=x=>Number.isSafeInteger(x)&&x>0;
+const numberEq=(a,b)=>a===b||Math.abs(a-b)<=1e-6; // existing source-catalog decimal projection precision, not a visual threshold
+const sameBox=(a,b)=>scope(a)&&scope(b)&&a.every((v,i)=>numberEq(v,b[i]));
+// The public package is positively identified by its checksum and build receipt.
+// An absent or contradictory receipt cannot silently select weaker archive tests.
+export function cleanDerivedPackageMode(html,receipt){
+ const marker=html.includes(Buffer.from('content="trained-mozilla-native-approved-derived"'));
+ if(!marker)return false;
+ need(receipt?.wholeManualOriginalsIncluded===false&&receipt?.wholePageFramesIncluded===false&&!html.includes(Buffer.from('data-core-frame-edition="')),'clean-derived package excludes full originals and frames');
+ return true;
+}
+function sourceOnlyOwners(p,page,record,view,rasters){
+ const g=record?.localGraphicReview,s=allSources.find(x=>x.edition===p.rawSHA&&x.page===page&&H(JSON.stringify(x))===record?.sourceReviewSHA);
+ const w=record?.width,h=record?.height,base=record?.geometry?.viewBox??p.nativeSkeleton[page-1]?.view?.viewBox;
+ const floatBox=b=>[b[0]/w,b[1]/h,b[2]/w,b[3]/h];
+ const owners=[];
+ const add=(box,regions=[],digest=null,kind='photo')=>{need(positive(w)&&positive(h)&&scope(box)&&box[0]>=0&&box[1]>=0&&box[2]<=w&&box[3]<=h&&regions.every(scope),'source protected owner geometry',{page});owners.push({kind,box:floatBox(box),regions:regions.map(floatBox),digest,sourceSize:[w,h]});};
+ if(g?.schema==='actual-current-source-owned-graphic-notes-v1')for(const o of g.preservedOwners)add(o.framePhotoBox,[],o.sourcePhotoRGBASHA);
+ else if(g?.schema==='actual-source-bound-adjacent-graphic-insert-v1'){
+  const source=embeddedCatalog.pages.find(x=>x.edition===p.rawSHA&&x.page===page&&H(JSON.stringify(x))===g.sourceCatalogPageSHA),photos=g.insertedGraphic?.preservedOwners;
+  need(source?.sourceOnly===true&&Array.isArray(photos)&&photos.every(o=>source.sourceOwners.some(r=>r.key.endsWith(':'+o.assetSHA)&&rasters.some(b=>sameBox(b,r.box)))),'exact original adjacent-note protected source owner',{page});
+  for(const o of photos)add(o.framePhotoBox,[],o.sourcePhotoRGBASHA);
+ }
+ else if(g?.schema==='actual-current-source-ui-localization-v1')for(const o of g.screenOwners.filter(o=>!o.noVisiblePaint)){
+  // The exact independent source-control reading roster, not the old target
+  // pixel image. Protect the source owner exterior of its reviewed label cells.
+  const matches=s?.objects?.filter(r=>r.xref===o.ownerXref&&r.rgbaSHA===o.assetSHA)??[],owner=matches.length===1?matches[0]:null,[l,t,r,b]=o.sourceFrameBox;
+  const cellRows=record.graphics.filter(r=>r.ownerXref===o.ownerXref&&(o.ownerOperatorIndex===undefined||r.ownerOperatorIndex===o.ownerOperatorIndex));
+  // Use original decoded owner geometry, never old translated placement.
+  const originalRegions=cellRows.flatMap(row=>{if(!owner||!scope(row.sourceAssetBox)||!positive(owner.width)||!positive(owner.height))return [];const [x,y,xx,yy]=row.sourceAssetBox;return [[l+x*(r-l)/owner.width,t+y*(b-t)/owner.height,l+xx*(r-l)/owner.width,t+yy*(b-t)/owner.height]];});
+  need(!cellRows.length||originalRegions.length===cellRows.length,'exact original UI source cell ownership',{page});add(o.sourceFrameBox,originalRegions,o.sourceFrameRGBA,'ui');
+ }
+ else if(record?.graphics?.kind==='native-raster-photo-native-caption-overlay'&&s){for(const o of record.graphics.owners)add(o.pixelBox,record.graphics.rows.flatMap(r=>[...r.sourceBoxes,...r.targetBoxes]));}
+ else if(Array.isArray(record?.photos))for(const o of record.photos)add(o.interiorPixelBox,o.localGraphicRects??[],o.sourceCropRGBASHA);
+ else if(record?.localInstitutionWordmark?.ownerRect)add(record.localInstitutionWordmark.ownerRect,[],record.localInstitutionWordmark.ownerBeforeSHA);
+ // Every positively identified raster from the original operator list is
+ // independently tied to source geometry. Unreviewed original raster roles
+ // remain held, not assumed decorative or granted paint authority.
+ const named=s?.objects??s?.owners;
+ if(named){need(named.every(o=>rasters.some(b=>sameBox(b,o.box))||o.disposition==='fully-transparent-source-annotation-asset-no-visible-paint'),'exact original raster owner geometry',{page});}
+ // Keep every true source photo which has no prior pixel-specific review.
+ // Existing owner geometry, normalized only; no historical target PNG used.
+ if(named&&scope(base)&&sameBox(base,view)&&positive(w)&&positive(h)){
+  const [l,b,r,t]=base;
+  for(const o of named){
+   if(o.disposition==='fully-transparent-source-annotation-asset-no-visible-paint')continue;
+   const box=[(o.box[0]-l)/(r-l),(t-o.box[3])/(t-b),(o.box[2]-l)/(r-l),(t-o.box[1])/(t-b)];
+   if(!scope(box)||box[0]<0||box[1]<0||box[2]>1||box[3]>1)continue;
+   if(owners.some(q=>box[0]<q.box[2]&&q.box[0]<box[2]&&box[1]<q.box[3]&&q.box[1]<box[3]))continue;
+   // A known control/caption may require a separate live physical proof.
+   // Do not blind-protect a selected source text region as a whole photograph.
+   if(/photo|photograph|wordmark|logo|original-artwork/i.test(o.disposition??'')&&!/localized|caption-overlay/i.test(o.disposition??''))owners.push({box,regions:[],digest:null,sourceSize:null});
+  }
+ }
+ return {owners,positivelyInvisible:(named??[]).filter(o=>o.disposition==='fully-transparent-source-annotation-asset-no-visible-paint'&&o.opaque===false&&o.nonOpaquePixels===o.width*o.height).map(o=>o.box)};
+}
+const registered=new WeakMap();
+export async function readCleanDerivedSourceExpectation({sha,bytes,pages,input}){
+ const p=packs.find(x=>x.rawSHA===sha);need(p?.rawBytes===bytes&&p.pages===pages&&input?.length===bytes&&H(input)===sha,'exact clean original fixture identity');
+ const prior=readEarlyBundledDraft({sha,bytes,recipe:p.recipe});need(prior&&prior.body.length===pages&&prior.images.length===pages&&prior.paintAuthority===false,'source-only current independently pinned readings');
+ const native=[];const task=open(input);
+ try{const doc=await task.promise;need(doc.numPages===pages,'exact original page count');for(let page=1;page<=pages;page++){
+  const pg=await doc.getPage(page),v=pg.getViewport({scale:1}),raw=await pg.getTextContent(),list=await pg.getOperatorList(),{section}=await extractNativePdfPageText({pg,raw,view:v,p:page,OPS,operatorList:list}),source=section.units.map(u=>u.orig);
+  const old=p.nativeSkeleton[page-1].units.map(u=>u.orig),body=prior.body[page-1];
+  // Exact ordered original source, not fixed line splitting. Current derived
+  // reading may use a documented effective raw source variant.
+  need(norm(source.join(' '))===norm(old.join(' '))||norm(source.join(' '))===norm(body.lines.join(' ')),'original native source roster differs from reviewed source',{page});
+  const rasters=rasterBounds(list,OPS),q=readRetainedSearchablePage(p,page)??readRecoveredReviewedPreviewPage(p,page),record=q?.record;
+  const {owners,positivelyInvisible}=sourceOnlyOwners(p,page,record,pg.view,rasters),[l,b,r,t]=pg.view;
+  const covered=rasters.filter(q=>{const box=[(q[0]-l)/(r-l),(t-q[3])/(t-b),(q[2]-l)/(r-l),(t-q[1])/(t-b)];return positivelyInvisible.some(b=>sameBox(b,q))||owners.some(o=>box[0]<o.box[2]&&o.box[0]<box[2]&&box[1]<o.box[3]&&o.box[1]<box[3]);}).length;
+  native.push({page,view:pg.view.slice(),rotation:pg.rotate,userUnit:pg.userUnit??1,annotations:annotationIdentity(await pg.getAnnotations({intent:'any'})),owners,rasters:rasters.length,unboundRaster:rasters.length-covered});
+  pg.cleanup();
+ }}finally{await task.destroy();}
+ const a=Object.freeze({sha,pages,body:prior.body,images:prior.images,native:Object.freeze(native),paintAuthority:false,saveAuthority:false});registered.set(a,{mounted:new Map(),inputSHA:sha});return a;
+}
+function annotationIdentity(anns){return anns.map(a=>JSON.stringify([a.subtype,a.url??a.unsafeUrl??null,a.dest??null,a.action??null,a.fieldName??null,a.annotationFlags??null])).sort();}
+export function verifyCleanDerivedPairs(a,actual,kind){
+ const rows=kind==='body'?a?.body:kind==='image'?a?.images:null;
+ need(registered.has(a)&&rows&&Object.keys(actual).length===a.pages,'clean current source reading page count',{kind,actual:Object.keys(actual).length});
+ let count=0;for(const [i,r]of rows.entries()){const q=actual[i+1];need(q&&Array.isArray(q.source)&&Array.isArray(q.target),'clean current reading supplied',{kind,page:i+1});
+  need(norm(q.source.join(' '))===norm(r.lines.join(' ')),'clean source reading roster',{kind,page:i+1,expectedSourceSHA:H(norm(r.lines.join(' '))),actualSourceSHA:H(norm(q.source.join(' ')))});
+  need(norm(q.target.join(' '))===norm(r.result.join(' ')),'clean exact approved whole reading',{kind,page:i+1,expectedTargetSHA:H(norm(r.result.join(' '))),actualTargetSHA:H(norm(q.target.join(' ')))});
+  count+=r.lines.length;
+ }return count;
+}
+export function verifyCleanDerivedTerminal(summary,evidence,pages){
+ need(Array.isArray(summary?.complete)&&Array.isArray(summary.held)&&Array.isArray(summary.pending)&&same([...summary.complete].sort((a,b)=>a-b),Array.from({length:pages},(_,i)=>i+1))&&!summary.held.length&&!summary.pending.length,'clean all pages current complete; held page cannot qualify',{complete:summary?.complete?.length??0,held:summary?.held??[],pending:summary?.pending??[]});
+ const closed=['bodyTranslationMissing','bodyReadingHeld','bodyRequiredReadingCorrections','bodyPlacementMissing','imageUnresolved','imageReadingHeld','imageRequiredReadingCorrections','imagePlacementMissing','holds'];
+ for(let page=1;page<=pages;page++){const e=evidence.find(x=>x.page===page);need(e?.rendered===true&&e.partial!==true&&e.imageReviewHeld===false&&closed.every(k=>Array.isArray(e[k])&&!e[k].length)&&/^[a-f0-9]{64}$/u.test(e.pngSHA??'')&&/^[a-f0-9]{64}$/u.test(e.originalPNGSHA??''),'clean current source/reading/position terminal proof',{page});}
+}
+async function pixels(bytes){const image=await loadImage(bytes),cv=createCanvas(image.width,image.height),ctx=cv.getContext('2d');ctx.drawImage(image,0,0);return {w:image.width,h:image.height,data:ctx.getImageData(0,0,image.width,image.height).data};}
+function compareProtected(before,after,owners,page,currentTargets=null){
+ need(before.w===after.w&&before.h===after.h,'current source canvas geometry',{page});
+ for(const o of owners){const rect=b=>[Math.floor(b[0]*before.w+Number.EPSILON*before.w),Math.floor(b[1]*before.h+Number.EPSILON*before.h),Math.ceil(b[2]*before.w-Number.EPSILON*before.w),Math.ceil(b[3]*before.h-Number.EPSILON*before.h)],box=rect(o.box),changes=o.regions.map(rect);need(scope(box),'current protected source owner',{page});
+  if(o.digest&&same(o.sourceSize,[before.w,before.h])){const hash=createHash('sha256');for(let y=box[1];y<box[3];y++)hash.update(before.data.subarray((y*before.w+box[0])*4,(y*before.w+box[2])*4));need(hash.digest('hex')===o.digest,'exact mounted original source photo/cell digest',{page});}
+  if(o.kind==='ui'&&!currentTargets)continue; // deferred to actual output-linked current target proof
+  if(o.kind==='ui')for(const b of currentTargets??[]){const q=[Math.max(box[0],b[0]),Math.max(box[1],b[1]),Math.min(box[2],b[2]),Math.min(box[3],b[3])];if(!scope(q))continue;
+   const start=(q[1]*before.w+q[0])*4,uniform=before.data.subarray(start,start+4);let blank=true;for(let y=q[1];y<q[3]&&blank;y++)for(let x=q[0];x<q[2];x++){const i=(y*before.w+x)*4;if(uniform.some((v,j)=>before.data[i+j]!==v)){blank=false;break;}}if(blank)changes.push(q);
+  }
+  for(let y=box[1];y<box[3];y++)for(let x=box[0];x<box[2];x++){if(changes.some(b=>x>=b[0]&&x<b[2]&&y>=b[1]&&y<b[3]))continue;const i=(y*before.w+x)*4;need(before.data[i]===after.data[i]&&before.data[i+1]===after.data[i+1]&&before.data[i+2]===after.data[i+2]&&before.data[i+3]===after.data[i+3],'protected original source owner changed',{page});}
+ }return owners.length;
+}
+export async function verifyCleanDerivedMountedFrame(a,actual,page,evidence){
+ const v=registered.get(a),old=a?.native[page-1],native=evidence?.nativeSelected;
+ need(v&&old?.page===page,'clean mounted current source identity',{page});
+ if(native){const d=evidence.flags,report=evidence.completion;need(d?.page===String(page)&&d.ready==='true'&&d.imagesReady==='true'&&d.updating!=='true'&&(/^[a-f0-9]{64}$/u.test(d.preparedNativeSHA??'')||report?.schema==='current-native-page-completion-v1'&&report.edition===a.sha&&report.page===page&&report.state==='native-reading-and-preview-proof-observed'),'clean native selected current prepared/source placement proof',{page});}
+ else need(evidence?.page===page&&evidence.rendered===true&&!evidence.partial,'clean mounted current frame lease',{page});
+ const beforeBytes=Buffer.from(actual.before,'base64'),afterBytes=Buffer.from(actual.after,'base64'),before=await pixels(beforeBytes),after=await pixels(afterBytes);
+ if(!native)need(H(beforeBytes)===evidence.originalPNGSHA&&H(afterBytes)===evidence.pngSHA,'actual mounted frame differs from committed current source result',{page});
+ const protectedRows=compareProtected(before,after,old.owners,page);v.mounted.set(page,{before,after,evidence});return {rows:a.body[page-1].lines.length+a.images[page-1].lines.length,protectedRows};
+}
+function targetReading(r,joint){return r.result.filter(t=>typeof t==='string'&&norm(t)&&!/^本頁|^已核對原照片/u.test(t)).every(t=>joint.includes(norm(t)));}
+export async function verifyCleanDerivedOutput(a,input,output){
+ const v=registered.get(a);need(v&&H(input)===v.inputSHA&&v.mounted.size===a.pages,'clean independent current mount roster');const pdf=await PDFDocument.load(output,{updateMetadata:false}),raw=open(output);let originalTask=null,rows=0,protectedRows=0;
+ try{const d=await raw.promise;need(pdf.getPageCount()===a.pages&&d.numPages===a.pages,'clean reopened exact page count');for(const info of a.native){const page=info.page,m=v.mounted.get(page),pg=await d.getPage(page),p=pdf.getPage(page-1);if(m.evidence.flags?.preparedNativeSHA)need(H(output)===m.evidence.flags.preparedNativeSHA,'Save differs from actual prepared native artifact',{page});need(same([pg.view,pg.rotate,pg.userUnit??1],[info.view,info.rotation,info.userUnit]),'clean reopened original source geometry',{page});need(same(annotationIdentity(await pg.getAnnotations({intent:'any'})),info.annotations),'clean reopened original annotation destinations',{page});
+  const tc=(await pg.getTextContent()).items.filter(x=>typeof x.str==='string'),joint=norm(tc.map(x=>x.str).join(' '));need(targetReading(a.body[page-1],joint)&&targetReading(a.images[page-1],joint),'clean reopened all confirmed target readings searchable',{page});
+  const originalViewport=pg.getViewport({scale:m.after.w/pg.getViewport({scale:1}).width}),targetBoxes=[];
+  const items=tc.map(i=>({i,text:norm(i.str)}));let text='',segments=[];for(const v of items){segments.push([text.length,text.length+v.text.length,v.i]);text+=v.text;}
+  for(const target of a.images[page-1].result){const s=norm(target);if(!s||! /\p{Script=Han}/u.test(s))continue;let at=text.indexOf(s);while(at>=0){for(const [l,r,i]of segments){if(l>=at+s.length||r<=at||!Array.isArray(i.transform)||!Number.isFinite(i.width)||!Number.isFinite(i.height))continue;const x=i.transform[4],y=i.transform[5],q=originalViewport.convertToViewportRectangle([x,y,x+i.width,y+i.height]);targetBoxes.push([Math.floor(Math.min(q[0],q[2])),Math.floor(Math.min(q[1],q[3])),Math.ceil(Math.max(q[0],q[2])),Math.ceil(Math.max(q[1],q[3]))]);}at=text.indexOf(s,at+s.length);}}
+  need(info.unboundRaster===0,'clean independently unbound original raster owner remains held',{page,unbound:info.unboundRaster});
+  compareProtected(m.before,m.after,info.owners,page,targetBoxes);
+  const xs=p.node.Resources()?.lookup(N('XObject')),images=xs instanceof PDFDict?xs.entries().map(([,r])=>pdf.context.lookup(r)).filter(x=>x instanceof PDFRawStream&&String(x.dict.get(N('Subtype')))==='/Image'):[];
+  const full=images.filter(im=>im.dict.lookup(N('Width'))?.asNumber()===m.after.w&&im.dict.lookup(N('Height'))?.asNumber()===m.after.h);
+  if(full.length===1&&images.length===1){const rgb=decodePDFRawStream(full[0]).decode();need(rgb.length===m.after.w*m.after.h*3,'clean visual PDF exact current canvas geometry',{page});let mismatch=false;for(let i=0,j=0;i<m.after.data.length;i+=4,j+=3)if(m.after.data[i]!==rgb[j]||m.after.data[i+1]!==rgb[j+1]||m.after.data[i+2]!==rgb[j+2]||m.after.data[i+3]!==255){mismatch=true;break;}need(!mismatch,'clean visual PDF differs from actual current mounted frame',{page});}
+  else{ // Genuine native output must still render live current source geometry;
+        // do not substitute old archived pixels or claim visual draft authority.
+   const base=pg.getViewport({scale:1}),viewport=pg.getViewport({scale:m.after.w/base.width}),render=async p=>{const cv=createCanvas(m.after.w,m.after.h),ctx=cv.getContext('2d');await p.render({canvasContext:ctx,viewport,canvas:cv}).promise;return {w:cv.width,h:cv.height,data:ctx.getImageData(0,0,cv.width,cv.height).data};};originalTask??=open(input);const sourcePage=await (await originalTask.promise).getPage(page),[originalNow,actual]=await Promise.all([render(sourcePage),render(pg)]);
+   // Same independently rendered source owner at actual output scale; do not
+   // compare different rendering engines or text typography pixel-for-pixel.
+   compareProtected(originalNow,actual,info.owners.map(o=>({...o,digest:null})),page,targetBoxes);sourcePage.cleanup();
+  }
+  rows+=a.body[page-1].lines.length+a.images[page-1].lines.length;protectedRows+=info.owners.length;pg.cleanup();
+ }}finally{await raw.destroy();if(originalTask)await originalTask.destroy();}
+ return {rows,protectedRows,pages:a.pages};
+}

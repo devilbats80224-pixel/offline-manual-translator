@@ -1,0 +1,42 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {createHash} from 'node:crypto';
+import packs from '../src/public-draft-result-pack.json' with {type:'json'};
+import {cleanDerivedPackageMode,readCleanDerivedSourceExpectation,verifyCleanDerivedPairs,verifyCleanDerivedTerminal} from './clean-derived-current-source-proof.mjs';
+const H=x=>createHash('sha256').update(x).digest('hex');
+test('clean derived proof requires actual public artifact marker and excludes raw source and page frame assets',()=>{
+ const clean=Buffer.from('<meta name="paperflow-engine-candidate" content="trained-mozilla-native-approved-derived">'),receipt={wholeManualOriginalsIncluded:false,wholePageFramesIncluded:false};
+ assert.ok(cleanDerivedPackageMode(clean,receipt));assert.equal(cleanDerivedPackageMode(Buffer.from('private artifact'),receipt),false);
+ for(const r of [null,{...receipt,wholeManualOriginalsIncluded:true},{...receipt,wholePageFramesIncluded:true}])assert.throws(()=>cleanDerivedPackageMode(clean,r),/excludes full originals and frames/);
+ assert.throws(()=>cleanDerivedPackageMode(Buffer.concat([clean,Buffer.from('data-core-frame-edition="')]),receipt),/excludes full originals and frames/);
+});
+test('clean current terminal proof cannot accept held, pending, incomplete source/reading/position or outdated frame',()=>{
+ const pages=2,summary={complete:[1,2],held:[],pending:[]},closed=['bodyTranslationMissing','bodyReadingHeld','bodyRequiredReadingCorrections','bodyPlacementMissing','imageUnresolved','imageReadingHeld','imageRequiredReadingCorrections','imagePlacementMissing','holds'];
+ const evidence=[1,2].map(page=>({page,rendered:true,partial:false,imageReviewHeld:false,pngSHA:'a'.repeat(64),originalPNGSHA:'b'.repeat(64),...Object.fromEntries(closed.map(k=>[k,[]]))}));
+ assert.doesNotThrow(()=>verifyCleanDerivedTerminal(summary,evidence,pages));
+ for(const bad of [{...summary,complete:[1],held:[2]},{...summary,complete:[1],pending:[2]},{...summary,complete:[1,1]}])assert.throws(()=>verifyCleanDerivedTerminal(bad,evidence,pages),/all pages current complete/);
+ for(const k of closed){const e=structuredClone(evidence);e[1][k]=[0];assert.throws(()=>verifyCleanDerivedTerminal(summary,e,pages),/terminal proof/);}
+ assert.throws(()=>verifyCleanDerivedTerminal(summary,[evidence[0],{...evidence[1],partial:true}],pages),/terminal proof/);
+ assert.throws(()=>verifyCleanDerivedTerminal(summary,[evidence[0],{...evidence[1],imageReviewHeld:true}],pages),/terminal proof/);
+});
+test('clean harness chooses positive package identity before old archive admission, source/current actual mounts and output remain mandatory',async()=>{
+ const src=await readFile(new URL('./public-technical-phrase-browser.mjs',import.meta.url),'utf8');
+ assert.ok(src.indexOf('actual package digest')<src.indexOf('const scopedArchive=cleanDerived?null'));
+ assert.match(src,/rasterArchive=!cleanDerived&&currentCompleteRasterArchiveLane/u);
+ assert.match(src,/readCleanDerivedSourceExpectation\(\{sha:row.sha256,bytes:row.bytes,pages:row.pages,input\}\)/u);
+ assert.match(src,/verifyCleanDerivedTerminal\(closed.summary,closed.evidence,row.pages\)/u);
+ assert.match(src,/verifyCleanDerivedMountedFrame\(cleanExpected,actual,page,evidence\)/u);
+ assert.match(src,/verifyCleanDerivedOutput\(cleanExpected,input,output\)/u);
+ assert.ok(src.indexOf('const output=await downloaded(p,view')<src.indexOf('verifyCleanDerivedOutput(cleanExpected,input,output)'));
+});
+const fixtures=process.env.CLEAN_DERIVED_SOURCE_FIXTURES;
+test('actual original UIC all seven source pages provision independently when four old visual frames retired; unbound source owner remains explicit',{skip:!fixtures},async()=>{
+ const p=packs.find(x=>x.id==='uic-kla-p7'),input=await readFile(fixtures+'/uic-kla-p7.pdf');
+ assert.equal(H(input),p.rawSHA);
+ const a=await readCleanDerivedSourceExpectation({sha:p.rawSHA,bytes:p.rawBytes,pages:p.pages,input});
+ assert.equal(a.pages,7);assert.deepEqual(a.native.map(x=>x.rasters),[2,3,8,6,6,4,1]);assert.ok(a.native[3].unboundRaster>0);
+ const pairs=rows=>Object.fromEntries(rows.map((r,i)=>[i+1,{source:r.lines,target:r.result}]));
+ for(const kind of ['body','image']){const rows=kind==='body'?a.body:a.images,current=pairs(rows);assert.equal(verifyCleanDerivedPairs(a,current,kind),rows.reduce((n,r)=>n+r.lines.length,0));const wrong=structuredClone(current);wrong[2].target[0]='錯誤';assert.throws(()=>verifyCleanDerivedPairs(a,wrong,kind),/exact approved whole reading/);}
+ await assert.rejects(readCleanDerivedSourceExpectation({sha:p.rawSHA,bytes:p.rawBytes,pages:p.pages,input:Buffer.from('foreign')}),/fixture identity/);
+});
