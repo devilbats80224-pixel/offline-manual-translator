@@ -30,6 +30,29 @@ import {rasterBounds} from './pdf-image-bounds.mjs';
 const rect=q=>Array.isArray(q)&&q.length===4&&q.every(Number.isFinite)&&q[0]<q[2]&&q[1]<q[3],same=(a,b)=>JSON.stringify(a)===JSON.stringify(b),eq=(a,b)=>a.length===b.length&&a.every((v,i)=>v===b[i]),compact=s=>s.normalize('NFC').replace(/\s/gu,''),contains=(q,x,y)=>q[0]<=x&&x<q[2]&&q[1]<=y&&y<q[3],overlap=(a,b)=>a[0]<b[2]&&a[1]<b[3]&&b[0]<a[2]&&b[1]<a[3],union=qs=>[Math.min(...qs.map(q=>q[0])),Math.min(...qs.map(q=>q[1])),Math.max(...qs.map(q=>q[2])),Math.max(...qs.map(q=>q[3]))];
 const project=(q,v)=>{const a=v.convertToViewportPoint(q[0],q[3]),b=v.convertToViewportPoint(q[2],q[1]);return [Math.floor(a[0]),Math.floor(a[1]),Math.ceil(b[0]),Math.ceil(b[1])];};
 const scope=b=>[b.x,b.y-b.h*.22,b.x+b.w,b.y+b.h*.88];
+// The source rectangle is an anchor, not a fixed target box. Expand only
+// into actually vacant adjacent strips, to the measured target extent.
+export function expandOrdinaryReadingSpace({initial,width,height,wantedWidth,wantedHeight,writable}={}){
+ if(!rect(initial)||!initial.every(Number.isSafeInteger)||!Number.isSafeInteger(width)||!Number.isSafeInteger(height)||initial[0]<0||initial[1]<0||initial[2]>width||initial[3]>height||typeof writable!=='function')return initial;
+ const q=initial.slice(),column=x=>{for(let y=q[1];y<q[3];y++)if(!writable(x,y))return false;return true;},row=y=>{for(let x=q[0];x<q[2];x++)if(!writable(x,y))return false;return true;};
+ // Prefer the native reading direction, then actual whitespace on the opposite side.
+ const wantW=Math.max(q[2]-q[0],Math.ceil(wantedWidth)||0),wantH=typeof wantedHeight==='function'?wantedHeight:()=>wantedHeight;
+ while(q[2]-q[0]<wantW){if(q[2]<width&&column(q[2]))q[2]++;else if(q[0]>0&&column(q[0]-1))q[0]--;else break;}
+ const needH=Math.max(q[3]-q[1],Math.ceil(wantH(q[2]-q[0]))||0);
+ while(q[3]-q[1]<needH){if(q[3]<height&&row(q[3]))q[3]++;else if(q[1]>0&&row(q[1]-1))q[1]--;else break;}
+ return q;
+}
+// Adjacent source-photo caption uses measured ink dimensions and nearest
+// actual free rectangle. No fixed gap list, fixed caption width or font.
+export function nearestOrdinaryVacantBox({source,width,height,boxWidth,boxHeight,writable}={}){
+ if(!rect(source)||![width,height,boxWidth,boxHeight].every(Number.isSafeInteger)||boxWidth<1||boxHeight<1||boxWidth>width||boxHeight>height||typeof writable!=='function')return null;
+ const stride=width+1,free=new Uint32Array(stride*(height+1));for(let y=0;y<height;y++){let row=0;for(let x=0;x<width;x++){row+=Number(!writable(x,y));const k=(y+1)*stride+x+1;free[k]=free[k-stride]+row;}}
+ const originX=(source[0]+source[2]-boxWidth)/2,originY=(source[1]+source[3]-boxHeight)/2;let best=Infinity,answer=null;
+ for(let t=0;t+boxHeight<=height;t++){const y=Math.abs(t-originY);if(y>best)continue;const b=t+boxHeight;
+  for(let l=0;l+boxWidth<=width;l++){const cost=y+Math.abs(l-originX);if(cost>=best)continue;const r=l+boxWidth;if(free[b*stride+r]-free[b*stride+l]-free[t*stride+r]+free[t*stride+l]===0){answer=[l,t,r,b];best=cost;}}
+ }return answer;
+}
+
 // Natural CJK line wrapping keeps each printed ASCII identifier/brand
 // intact. Never split a SKU to satisfy a source-derived display width.
 export function exactOrdinaryReadingLineTokens(text){
@@ -423,33 +446,35 @@ export async function prepareOrdinaryExactRecoveredVisual({doc,section,page,raw,
     // remain physically printed, with its complete translation in genuine
     // adjacent white space. This branch never erases source or raster.
     if(r.lines.length===1&&r.ordinals.length===1&&/^(?:Before|After)$/u.test(r.reading.source)&&/^(?:清潔前|清潔後|之前|之後)$/u.test(r.reading.text)){
-     const [l,t,rr,b]=r.scope,mid=(l+rr)/2,ww=Math.ceil(64*viewport.scale),hh=Math.ceil(14*viewport.scale),left=Math.round(mid-ww/2);
-     for(const gap of [14,16,18,20,22,24,26].map(x=>Math.ceil(x*viewport.scale))){const top=t-gap,q=[left,top,left+ww,top+hh];if(q[0]<0||q[1]<0||q[2]>W||q[3]>H||hard.some(x=>overlap(x,q)))continue;
-      let clear=true;for(let y=top;y<top+hh&&clear;y++)for(let x=left;x<left+ww;x++){const k=(y*W+x)*4;if(!white(old.data,k)||!white(output.data,k)||otherCommittedAt(x,y)){clear=false;break;}}if(!clear)continue;
-      const c=make(ww,hh),ctx=c.getContext('2d',{willReadFrequently:true});ctx.font=8*viewport.scale+'px "'+font+'"';ctx.fillStyle='#141414';ctx.textBaseline='middle';ctx.textAlign='center';ctx.fillText(r.reading.text,ww/2,hh/2);const mask=ctx.getImageData(0,0,ww,hh).data;let n=0,box=[W,H,0,0];for(let k=0;k<mask.length;k+=4){if(!mask[k+3])continue;const x=left+k/4%ww,y=top+Math.floor(k/4/ww);n++;box=[Math.min(box[0],x),Math.min(box[1],y),Math.max(box[2],x+1),Math.max(box[3],y+1)];}
-      if(n<30||!rect(box))continue;for(let k=0;k<mask.length;k+=4){if(!mask[k+3])continue;const x=left+k/4%ww,y=top+Math.floor(k/4/ww),j=(y*W+x)*4;for(let c=0;c<3;c++)output.data[j+c]=Math.round((mask[k+c]*mask[k+3]+255*(255-mask[k+3]))/255);}
-      committed.push(box);placements.push({ordinal:r.ordinal,ordinals:r.ordinals.slice(),source:r.reading.source,target:r.reading.text,boxes:[box],size:8,sourcePixels:0,targetPixels:n,sourceSupports:r.supports.map(q=>q.slice()),adjacentGraphicCaption:true,originalRetained:true});break;
+     const size=Math.min(...r.lines.map(l=>l.q[3]-l.q[1]))*.9,measure=make(1,1).getContext('2d');measure.font=size+'px "'+font+'"';
+     const m=measure.measureText(r.reading.text),ww=Math.ceil(m.actualBoundingBoxLeft+m.actualBoundingBoxRight)+2,hh=Math.ceil(m.actualBoundingBoxAscent+m.actualBoundingBoxDescent)+2;
+     const q=nearestOrdinaryVacantBox({source:r.scope,width:W,height:H,boxWidth:ww,boxHeight:hh,writable:(x,y)=>{const k=(y*W+x)*4;return !protectedAt(x,y)&&!otherCommittedAt(x,y)&&white(old.data,k)&&white(output.data,k);}});
+     if(q){const [left,top]=q,c=make(ww,hh),ctx=c.getContext('2d',{willReadFrequently:true});ctx.font=size+'px "'+font+'"';ctx.fillStyle='#141414';ctx.textBaseline='alphabetic';ctx.fillText(r.reading.text,1+m.actualBoundingBoxLeft,1+m.actualBoundingBoxAscent);
+      const mask=ctx.getImageData(0,0,ww,hh).data;let n=0,box=[W,H,0,0];for(let k=0;k<mask.length;k+=4){if(!mask[k+3])continue;const x=left+k/4%ww,y=top+Math.floor(k/4/ww);n++;box=[Math.min(box[0],x),Math.min(box[1],y),Math.max(box[2],x+1),Math.max(box[3],y+1)];}
+      if(n&&rect(box)){for(let k=0;k<mask.length;k+=4){if(!mask[k+3])continue;const x=left+k/4%ww,y=top+Math.floor(k/4/ww),j=(y*W+x)*4;for(let c=0;c<3;c++)output.data[j+c]=Math.round((mask[k+c]*mask[k+3]+255*(255-mask[k+3]))/255);}
+       committed.push(box);placements.push({ordinal:r.ordinal,ordinals:r.ordinals.slice(),source:r.reading.source,target:r.reading.text,boxes:[box],size:size/viewport.scale,sourcePixels:0,targetPixels:n,sourceSupports:r.supports.map(q=>q.slice()),adjacentGraphicCaption:true,originalRetained:true});}
      }
      if(placements.some(p=>p.ordinal===r.ordinal))continue;
     }
     ownerHeld(r.ordinal,'protected-source');continue;
    }
    const base=output.data.slice();for(const [j,k]of deltas[i])base.set(cleaned.subarray(k,k+4),j);
-   const derived=protectedApprovedOccurrences?currentApprovedNativeTargetGeometry(r.reading.authority,{doc,section,viewport}):null,initial=derived?union([r.scope,...derived]):r.scope,sample=[...cleaned.subarray(deltas[i][0][1],deltas[i][0][1]+4)],flat=sample[3]===255&&deltas[i].every(([,k])=>eq(cleaned.subarray(k,k+4),sample)),shortCaption=r.lines.length===1&&r.ordinals.length===1&&Array.from(r.reading.source).length<=16&&Array.from(r.reading.text).length<=10&&flat;
-   // Small labels may use adjacent independently blank solid backing.
-   // Source support remains fixed. Every target pixel still must equal
-   // the actual independently selected backing and avoid protected ink.
-   const pad=shortCaption?Math.ceil(8*viewport.scale):0,q=[Math.max(0,initial[0]-pad),Math.max(0,initial[1]-pad),Math.min(W,initial[2]+pad),Math.min(H,initial[3]+pad)],[l,t,rr,b]=q,ww=rr-l,hh=b-t,layer=make(ww,hh),ctx=layer.getContext('2d',{willReadFrequently:true});const color=r.targetInk?.base??r.lines[0].style.ink;if(!r.targetInk&&r.lines.some(l=>l.style.ink!==color)){ownerHeld(r.ordinal,'mixed-color');continue;}const rgb=color.slice(1).match(/../g).map(s=>parseInt(s,16));
-   const min=8*viewport.scale,origNominal=Math.min(...r.lines.map(l=>l.q[3]-l.q[1]))*.9,nominal=shortCaption?Math.max(min,origNominal):origNominal,other=rows.filter(x=>x!==r).flatMap(x=>x.supports);let target;
-   if(shortCaption)note('short-caption-current');
+   const derived=protectedApprovedOccurrences?currentApprovedNativeTargetGeometry(r.reading.authority,{doc,section,viewport}):null,initial=derived?union([r.scope,...derived]):r.scope,sample=[...cleaned.subarray(deltas[i][0][1],deltas[i][0][1]+4)],flat=sample[3]===255&&deltas[i].every(([,k])=>eq(cleaned.subarray(k,k+4),sample)),centeredLabel=r.lines.length===1&&r.ordinals.length===1&&flat;
+   const color=r.targetInk?.base??r.lines[0].style.ink;if(!r.targetInk&&r.lines.some(l=>l.style.ink!==color)){ownerHeld(r.ordinal,'mixed-color');continue;}const rgb=color.slice(1).match(/../g).map(s=>parseInt(s,16));
+   const nominal=Math.min(...r.lines.map(l=>l.q[3]-l.q[1]))*.9,other=rows.filter(x=>x!==r).flatMap(x=>x.supports);let target;
+   const sameBacking=(x,y)=>{const j=(y*W+x)*4;return !protectedAt(x,y)&&!other.some(q=>contains(q,x,y))&&!committed.some(q=>contains(q,x,y))&&(flat?eq(base.subarray(j,j+4),sample):white(base,j));};
+   const measure=make(1,1).getContext('2d');measure.font=(r.lines.every(l=>l.styles.every(s=>s.bold))?'bold ':'')+nominal+'px "'+font+'"';
+   const fullWidth=measure.measureText(r.reading.text).width+2,lineHeight=Math.ceil(nominal*1.2),q=expandOrdinaryReadingSpace({initial,width:W,height:H,wantedWidth:fullWidth,wantedHeight:width=>Math.ceil(fullWidth/Math.max(1,width-2))*lineHeight+2,writable:sameBacking}),[l,t,rr,b]=q,ww=rr-l,hh=b-t,layer=make(ww,hh),ctx=layer.getContext('2d',{willReadFrequently:true});
+   if(!same(q,initial))note('measured-adjacent-vacancy-current');
+   if(centeredLabel)note('single-owner-caption-current');
    ctx.fillStyle=color;ctx.textBaseline='alphabetic';
-   for(let size=nominal;size>=min;size-=viewport.scale*.5){ctx.font=(r.lines.every(l=>l.styles.every(s=>s.bold))?'bold ':'')+size+'px "'+font+'"';const lines=[];let line='';for(const ch of exactOrdinaryReadingLineTokens(r.reading.text)){if(line&&ctx.measureText(line+ch).width>ww-2){lines.push(line);line=ch;}else line+=ch;}if(line)lines.push(line);const lh=Math.ceil(size*1.2),height=lh*lines.length;if(!lines.length||height>hh||lines.join('')!==r.reading.text||lines.some(s=>ctx.measureText(s).width>ww-2||/^[\p{P}\s]+$/u.test(s)))continue;
-    ctx.clearRect(0,0,ww,hh);const boxes=[];let offset=0;for(const [n,s]of lines.entries()){const m=ctx.measureText(s),x=shortCaption?Math.floor((ww-m.width)/2):1,y=Math.floor((hh-height)/2+size+lh*n);if(r.targetInk?.spans.length){const cuts=[0,s.length,...r.targetInk.spans.flatMap(v=>[v.start-offset,v.end-offset]).filter(v=>v>0&&v<s.length)].sort((a,b)=>a-b);for(let i=1;i<cuts.length;i++){const k=cuts[i-1],end=cuts[i];ctx.fillStyle=r.targetInk.spans.find(v=>v.start<=offset+k&&offset+k<v.end)?.ink??color;ctx.fillText(s.slice(k,end),x+ctx.measureText(s.slice(0,k)).width,y);}}else{ctx.fillStyle=color;ctx.fillText(s,x,y);}offset+=s.length;boxes.push([l+Math.floor(x-m.actualBoundingBoxLeft),t+Math.floor(y-m.actualBoundingBoxAscent),l+Math.ceil(x+m.actualBoundingBoxRight),t+Math.ceil(y+m.actualBoundingBoxDescent)]);}
-    const mask=ctx.getImageData(0,0,ww,hh).data,ink=[];let bad=false;for(let k=0;k<mask.length;k+=4){if(!mask[k+3])continue;const x=l+k/4%ww,y=t+Math.floor(k/4/ww),j=(y*W+x)*4;if(protectedAt(x,y)||other.some(q=>contains(q,x,y))||committed.some(q=>contains(q,x,y))||!(shortCaption?eq(base.subarray(j,j+4),sample):white(base,j))||!boxes.some(q=>contains(q,x,y))){bad=true;break;}ink.push([j,mask[k+3],...(r.targetInk?.spans.length?[mask[k],mask[k+1],mask[k+2]]:rgb)]);}
-    if(!bad&&ink.length>=30&&boxes.every(rect)){target={ink,boxes,size,lines:lines.map((text,i)=>({text,box:boxes[i]}))};break;}
+   for(let size=nominal;size>0;size-=viewport.scale*.5){ctx.font=(r.lines.every(l=>l.styles.every(s=>s.bold))?'bold ':'')+size+'px "'+font+'"';const lines=[];let line='';for(const ch of exactOrdinaryReadingLineTokens(r.reading.text)){if(line&&ctx.measureText(line+ch).width>ww-2){lines.push(line);line=ch;}else line+=ch;}if(line)lines.push(line);const lh=Math.ceil(size*1.2),height=lh*lines.length;if(!lines.length||height>hh||lines.join('')!==r.reading.text||lines.some(s=>ctx.measureText(s).width>ww-2||/^[\p{P}\s]+$/u.test(s)))continue;
+    ctx.clearRect(0,0,ww,hh);const boxes=[];let offset=0;for(const [n,s]of lines.entries()){const m=ctx.measureText(s),x=centeredLabel?Math.max(1,Math.min(ww-m.width-1,Math.floor((initial[0]+initial[2])/2-l-m.width/2))):Math.max(1,Math.min(ww-m.width-1,initial[0]-l+1)),y=Math.floor(Math.max(size,Math.min(hh-height+size,initial[1]-t+size))+lh*n);if(r.targetInk?.spans.length){const cuts=[0,s.length,...r.targetInk.spans.flatMap(v=>[v.start-offset,v.end-offset]).filter(v=>v>0&&v<s.length)].sort((a,b)=>a-b);for(let i=1;i<cuts.length;i++){const k=cuts[i-1],end=cuts[i];ctx.fillStyle=r.targetInk.spans.find(v=>v.start<=offset+k&&offset+k<v.end)?.ink??color;ctx.fillText(s.slice(k,end),x+ctx.measureText(s.slice(0,k)).width,y);}}else{ctx.fillStyle=color;ctx.fillText(s,x,y);}offset+=s.length;boxes.push([l+Math.floor(x-m.actualBoundingBoxLeft),t+Math.floor(y-m.actualBoundingBoxAscent),l+Math.ceil(x+m.actualBoundingBoxRight),t+Math.ceil(y+m.actualBoundingBoxDescent)]);}
+    const mask=ctx.getImageData(0,0,ww,hh).data,ink=[];let bad=false;for(let k=0;k<mask.length;k+=4){if(!mask[k+3])continue;const x=l+k/4%ww,y=t+Math.floor(k/4/ww),j=(y*W+x)*4;if(protectedAt(x,y)||other.some(q=>contains(q,x,y))||committed.some(q=>contains(q,x,y))||!(flat?eq(base.subarray(j,j+4),sample):white(base,j))||!boxes.some(q=>contains(q,x,y))){bad=true;break;}ink.push([j,mask[k+3],...(r.targetInk?.spans.length?[mask[k],mask[k+1],mask[k+2]]:rgb)]);}
+    if(!bad&&ink.length>0&&boxes.every(q=>rect(q)&&q[0]>=l&&q[1]>=t&&q[2]<=rr&&q[3]<=b)){target={ink,boxes,size,lines:lines.map((text,i)=>({text,box:boxes[i]}))};break;}
    }
    if(!target){ownerHeld(r.ordinal,'target-fit');continue;}
-   for(const [k,a,...rgb]of target.ink){for(let c=0;c<3;c++)base[k+c]=Math.round((rgb[c]*a+(shortCaption?sample[c]:255)*(255-a))/255);}
+   for(const [k,a,...rgb]of target.ink){for(let c=0;c<3;c++)base[k+c]=Math.round((rgb[c]*a+(flat?sample[c]:255)*(255-a))/255);}
    output.data.set(base);committed.push(...target.boxes);placements.push({ordinal:r.ordinal,ordinals:r.ordinals.slice(),source:r.reading.source,target:r.reading.text,boxes:target.boxes,size:target.size/viewport.scale,sourcePixels:deltas[i].length,targetPixels:target.ink.length,sourceSupports:r.supports.map(q=>q.slice()),...(protectedApprovedOccurrences?{protectedApprovedAuthority:r.reading.authority,protectedSourceRows:r.lines.map(l=>({ordinal:l.ordinal,scope:l.pdfScope,original:l.text,shows:l.ids})),protectedTargetLines:target.lines.map(l=>({text:l.text,box:l.box}))}:{})});
   }
   ordinarySourceStage('shared-target-end');

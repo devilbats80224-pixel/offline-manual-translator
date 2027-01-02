@@ -297,8 +297,8 @@ export function reflowOrdinaryLocalTarget({target,supports,width:w,height:h,sour
    x0+=dx;x1+=dx;y0+=dy;y1+=dy;
   }
   boundary('local-mask-end');
-  note(count>=8&&current()?'complete':'empty-run');
-  return count>=8&&current()?{pixels:out,count,box:[x0,y0,x1,y1],lines:plan.lines.map(l=>l.text),size:plan.size,sourceLineCount:plan.sourceLineCount,targetLineCount:plan.targetLineCount,...(inkCoverage?{targetProof:{plan,ink:inkCoverage}}:{})}:null;
+  note(count>0&&current()?'complete':'empty-run');
+  return count>0&&current()?{pixels:out,count,box:[x0,y0,x1,y1],lines:plan.lines.map(l=>l.text),size:plan.size,sourceLineCount:plan.sourceLineCount,targetLineCount:plan.targetLineCount,...(inkCoverage?{targetProof:{plan,ink:inkCoverage}}:{})}:null;
  }catch{note('exception');return null;}
 }
 
