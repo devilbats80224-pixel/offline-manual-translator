@@ -315,6 +315,12 @@ export function readRetainedOrdinaryProtectedGeometry({scene,raw,selected,list,v
   return geometry&&Array.isArray(raster)&&raster.every(rect)?Object.freeze({geometry,raster,current:()=>true}):null;
  }catch{return null;}
 }
+// Keep the exact first failed predicate for each selected source owner. A
+// genuine cross-renderer fallback independently replaces those decisions;
+// never report an earlier candidate's refusal as a final owner failure.
+export function createRetainedOwnerDeltaRefusals(){
+ const invalid=new Set(),reasons=new Map();return Object.freeze({invalid,refuse(i,reason){invalid.add(i);if(!reasons.has(i))reasons.set(i,reason);},reason:i=>reasons.get(i)??'protected-source-no-delta',reset(){invalid.clear();reasons.clear();}});
+}
 export async function prepareOrdinaryExactRecoveredVisual({doc,section,page,raw,list,OPS,byUnit,terms,body=null,selectedOrdinals=null,readPlacedTail=null,readPrimary=()=>null,approvedReadings=[],protectedApprovedOccurrences=null,mountedCurrent=null,sourceSession=null,source:sourceBytes=null,viewport,before,host,createCanvas,annotations=[],protectedBoxes=[],postCommit=()=>true,font='Noto Sans CJK TC',blocked,current,onStage}={}){
  const note=x=>{try{onStage?.(x);}catch{}},hold=x=>{const stage='retained-physical-'+(x.startsWith('source-exterior-pixel-')?'source-exterior':x)+'-held';if(isRetainedPhysicalStage(stage))note(stage);note(x);return null;},held=[],made=[],ownerHeld=(ordinal,stage,ordinals)=>{held.push({ordinal,stage,...(ordinals?{ordinals}:{})});note('retained-physical-owner-'+ordinal+'-'+stage+'-held');};
  try{
@@ -446,7 +452,8 @@ export async function prepareOrdinaryExactRecoveredVisual({doc,section,page,raw,
   // alpha-only transaction; foreign text/raster/annotations are protected
   // geometrically as well. Vector envelopes do not substitute for actual
   // painted ink on independently white target pixels.
-  const foreignNative=geometry.filter(r=>r.kind==='native').map(r=>project(r.scope,viewport)),nonNativeHard=[...geometry.filter(r=>r.kind!=='native'&&r.kind!=='vector').map(r=>r.scope),...raster,...annotations.map(a=>a.rect)].map(q=>project(q,viewport)).concat(protectedBoxes),hard=[...foreignNative,...nonNativeHard],protectedAt=(x,y)=>hard.some(q=>contains(q,x,y));
+  const foreignNative=geometry.filter(r=>r.kind==='native').map(r=>project(r.scope,viewport)),otherHard=geometry.filter(r=>r.kind!=='native'&&r.kind!=='vector').map(r=>project(r.scope,viewport)),rasterHard=raster.map(q=>project(q,viewport)),linkHard=annotations.map(a=>project(a.rect,viewport)),nonNativeHard=[...otherHard,...rasterHard,...linkHard,...protectedBoxes],hard=[...foreignNative,...nonNativeHard],protectedAt=(x,y)=>hard.some(q=>contains(q,x,y));
+  const protectionReason=(x,y)=>[[foreignNative,'protected-native'],[rasterHard,'protected-raster'],[linkHard,'protected-link'],[protectedBoxes,'protected-caller']].find(([boxes])=>boxes.some(q=>contains(q,x,y)))?.[1]??'protected-unclassified';
   // Vector envelopes are protected for the exceptional source fringe only:
   // unlike the normal selected-only delta, no source envelope ambiguity
   // may be resolved in an overlapping nontext authored mark.
@@ -465,7 +472,7 @@ export async function prepareOrdinaryExactRecoveredVisual({doc,section,page,raw,
   ordinarySourceStage('shared-selected-render-end');
   if(failed||!binding?.current()||!alpha?.complete()||!recoveredNativeDisplayTaskFinished(task,page,clean,lv,filter,display)||!live())return hold('selected-render');
   ordinarySourceStage('shared-source-delta-enter');
-  const cleaned=g.getImageData(0,0,w,h).data,deltas=rows.map(()=>[]),invalid=new Set(),fringeCaches=rows.map(()=>new Map());let outside=0,samples=[];
+  const cleaned=g.getImageData(0,0,w,h).data,deltas=rows.map(()=>[]),refusals=createRetainedOwnerDeltaRefusals(),invalid=refusals.invalid,ownerDeltaHeld=(i)=>{const stage=ordinaryPhysicalFirstRefusalStage(rows[i].ordinal,refusals.reason(i));if(stage)note(stage);},fringeCaches=rows.map(()=>new Map());let outside=0,samples=[];
   const sourceProtectedAt=(i,x,y)=>{
    if(!protectedAt(x,y))return false;if(!scene||protectedApprovedOccurrences||!scene.current()||!ownerRaw.current()||!protectedGeometry.current())return true;
    const r=rows[i],inkHex=r.lines[0].style.ink;if(r.targetInk?.spans.length||r.lines.some(l=>l.style.ink!==inkHex))return true;
@@ -473,7 +480,7 @@ export async function prepareOrdinaryExactRecoveredVisual({doc,section,page,raw,
    return !retainedNativeFringeComponent({x,y,width:W,height:H,old:old.data,clean:cleaned,host:prior.data,supports:r.supports,foreign:(a,b)=>foreignNative.some(q=>contains(q,a,b)),blocked:(a,b)=>fringeHard.some(q=>contains(q,a,b))||other.some(q=>contains(q,a,b)),ink,cache:fringeCaches[i]});
   };
   for(let k=0;k<cleaned.length;k+=4){const x=L+k/4%w,y=T+Math.floor(k/4/w),j=(y*W+x)*4;if(eq(cleaned.subarray(k,k+4),old.data.subarray(j,j+4)))continue;
-   const own=rows.flatMap((r,i)=>r.supports.some(q=>contains(q,x,y))?[i]:[]);if(own.length!==1){outside++;if(samples.length<8)samples.push([x,y,[...old.data.subarray(j,j+4)],[...cleaned.subarray(k,k+4)]]);continue;}if(sourceProtectedAt(own[0],x,y)||cleaned[k+3]!==255||!eq(prior.data.subarray(j,j+4),old.data.subarray(j,j+4))&&!eq(prior.data.subarray(j,j+4),cleaned.subarray(k,k+4))){invalid.add(own[0]);continue;}deltas[own[0]].push([j,k]);}
+   const own=rows.flatMap((r,i)=>r.supports.some(q=>contains(q,x,y))?[i]:[]);if(own.length!==1){outside++;if(samples.length<8)samples.push([x,y,[...old.data.subarray(j,j+4)],[...cleaned.subarray(k,k+4)]]);continue;}if(sourceProtectedAt(own[0],x,y)){refusals.refuse(own[0],protectionReason(x,y));continue;}if(cleaned[k+3]!==255){refusals.refuse(own[0],'protected-source-opacity');continue;}if(!eq(prior.data.subarray(j,j+4),old.data.subarray(j,j+4))&&!eq(prior.data.subarray(j,j+4),cleaned.subarray(k,k+4))){refusals.refuse(own[0],'protected-source-host');continue;}deltas[own[0]].push([j,k]);}
   if(outside){
    // An independently retained original may have been rasterized by a
    // different browser/OS. Never consume its unrelated differences.
@@ -483,15 +490,15 @@ export async function prepareOrdinaryExactRecoveredVisual({doc,section,page,raw,
    // Foreign geometry remains hard, and every actual changed source pixel
    // must be an opaque grayscale-antialiased blend of source ink/backing.
    const blend=retainedSourceInkBlend;
-   invalid.clear();for(const [i,r]of rows.entries()){deltas[i].length=0;const q=union(r.supports),others=rows.filter(x=>x!==r).flatMap(x=>x.supports),inkHex=r.lines[0].style.ink;if(r.targetInk?.spans.length||r.lines.some(l=>l.style.ink!==inkHex)||others.some(s=>r.supports.some(x=>overlap(s,x)))){invalid.add(i);continue;}const ink=inkHex.slice(1).match(/../g).map(x=>parseInt(x,16));let backing=null,bad=false,count=0;
-    for(let y=Math.max(0,q[1]);y<Math.min(H,q[3])&&!bad;y++)for(let x=Math.max(0,q[0]);x<Math.min(W,q[2]);x++){if(!r.supports.some(s=>contains(s,x,y)))continue;const k=(y*W+x)*4,p=old.data.subarray(k,k+4),b=cleaned.subarray(k,k+4),h=prior.data.subarray(k,k+4);if(b[3]!==255||backing&&!eq(backing,b)){bad=true;break;}if(!backing)backing=Array.from(b);if(eq(p,b))continue;if(sourceProtectedAt(i,x,y)||!blend(p,b,ink)||!eq(h,p)&&!eq(h,b)){bad=true;break;}deltas[i].push([k,k]);count++;}
+   refusals.reset();for(const [i,r]of rows.entries()){deltas[i].length=0;const q=union(r.supports),others=rows.filter(x=>x!==r).flatMap(x=>x.supports),inkHex=r.lines[0].style.ink;if(r.targetInk?.spans.length||r.lines.some(l=>l.style.ink!==inkHex)){refusals.refuse(i,'protected-source-mixed-ink');continue;}if(others.some(s=>r.supports.some(x=>overlap(s,x)))){refusals.refuse(i,'protected-source-shared-owner');continue;}const ink=inkHex.slice(1).match(/../g).map(x=>parseInt(x,16));let backing=null,bad=false,count=0;
+    for(let y=Math.max(0,q[1]);y<Math.min(H,q[3])&&!bad;y++)for(let x=Math.max(0,q[0]);x<Math.min(W,q[2]);x++){if(!r.supports.some(s=>contains(s,x,y)))continue;const k=(y*W+x)*4,p=old.data.subarray(k,k+4),b=cleaned.subarray(k,k+4),h=prior.data.subarray(k,k+4);if(b[3]!==255){refusals.refuse(i,'protected-source-opacity');bad=true;break;}if(backing&&!eq(backing,b)){refusals.refuse(i,'protected-source-backing');bad=true;break;}if(!backing)backing=Array.from(b);if(eq(p,b))continue;if(sourceProtectedAt(i,x,y)){refusals.refuse(i,protectionReason(x,y));bad=true;break;}if(!blend(p,b,ink)){refusals.refuse(i,'protected-source-ink');bad=true;break;}if(!eq(h,p)&&!eq(h,b)){refusals.refuse(i,'protected-source-host');bad=true;break;}deltas[i].push([k,k]);count++;}
     // All actual old ink in the source scope must belong to this exact
     // selected support, or to an independently protected foreign item.
     if(!bad&&backing&&count){const fringe=collectRetainedSelectedSourceFringe({width:W,height:H,scope:r.scope,supports:r.supports,other:others,old:old.data,clean:cleaned,host:prior.data,backing,ink,selected:deltas[i],protectedAt});
-     if(!fringe)bad=true;else if(fringe.deltas.length){for(const delta of fringe.deltas)deltas[i].push(delta);for(const support of fringe.supports)r.supports.push(support);note('retained-physical-owner-'+r.ordinal+'-source-fringe-current');}}
-    if(bad||!count){invalid.add(i);deltas[i].length=0;}
+     if(!fringe){refusals.refuse(i,'protected-source-fringe');bad=true;}else if(fringe.deltas.length){for(const delta of fringe.deltas)deltas[i].push(delta);for(const support of fringe.supports)r.supports.push(support);note('retained-physical-owner-'+r.ordinal+'-source-fringe-current');}}
+    if(bad||!count){refusals.refuse(i,'protected-source-no-delta');deltas[i].length=0;}
    }
-   if(invalid.size===rows.length){note('source-exterior-samples-'+JSON.stringify(samples));return hold('source-exterior-pixel-'+outside);}note('retained-cross-renderer-owned-source-current');
+   if(invalid.size===rows.length){for(const i of invalid)ownerDeltaHeld(i);note('source-exterior-samples-'+JSON.stringify(samples));return hold('source-exterior-pixel-'+outside);}note('retained-cross-renderer-owned-source-current');
   }else note('selected-clean-current');
   ordinarySourceStage('shared-source-delta-end');
   ordinarySourceStage('shared-target-enter');
@@ -512,7 +519,7 @@ export async function prepareOrdinaryExactRecoveredVisual({doc,section,page,raw,
      }
      if(placements.some(p=>p.ordinal===r.ordinal))continue;
     }
-    ownerHeld(r.ordinal,'protected-source');continue;
+    ownerDeltaHeld(i);ownerHeld(r.ordinal,'protected-source');continue;
    }
    const base=output.data.slice();for(const [j,k]of deltas[i])base.set(cleaned.subarray(k,k+4),j);
    const derived=protectedApprovedOccurrences?currentApprovedNativeTargetGeometry(r.reading.authority,{doc,section,viewport}):null,initial=derived?union([r.scope,...derived]):r.scope,sample=[...cleaned.subarray(deltas[i][0][1],deltas[i][0][1]+4)],flat=sample[3]===255&&deltas[i].every(([,k])=>eq(cleaned.subarray(k,k+4),sample)),centeredLabel=r.lines.length===1&&r.ordinals.length===1&&flat;

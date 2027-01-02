@@ -9,3 +9,10 @@ test('ordinary current source admission diagnoses first exact source/geometry/re
  for(const [reason,change] of cases){const x=input();change(x);assert.equal(check(x),reason);const stage=ordinaryAuthoredOwnerRefusalStage(7,reason);assert.equal(stage,'local-authored-owner-7-'+reason+'-held');assert.ok(isRetainedPhysicalStage(stage));assert.equal(ordinaryVisualStageEvidence({stage},5)?.stage,stage);}
  for(const reason of ['native-owners','operator-current','logical-source','paint-mode']){const s='retained-physical-source-transcript-'+reason+'-held';assert.ok(isRetainedPhysicalStage(s));assert.equal(ordinaryVisualStageEvidence({stage:s},9)?.stage,s);}
 });
+
+test('retained selected source delta exposes final exact refusal after cross-renderer retry, with no source/pixel authority',async()=>{
+ const {ordinaryPhysicalFirstRefusalStage}=await import('../src/ordinary-source-stage-diagnostic.mjs'),{createRetainedOwnerDeltaRefusals}=await import('../src/ordinary-exact-recovered-visual.mjs');
+ const record=createRetainedOwnerDeltaRefusals?.();assert.ok(record);
+ for(const reason of ['protected-native','protected-raster','protected-link','protected-vector','protected-caller','protected-unclassified','protected-source-opacity','protected-source-host','protected-source-mixed-ink','protected-source-shared-owner','protected-source-backing','protected-source-ink','protected-source-fringe','protected-source-no-delta']){const stage=ordinaryPhysicalFirstRefusalStage(18,reason);assert.ok(isRetainedPhysicalStage(stage));assert.equal(ordinaryVisualStageEvidence({stage},5)?.stage,stage);}
+ record.refuse(0,'protected-native');record.refuse(0,'protected-source-host');assert.ok(record.invalid.has(0));assert.equal(record.reason(0),'protected-native');assert.equal(record.reason(1),'protected-source-no-delta');record.reset();assert.equal(record.invalid.size,0);record.refuse(0,'protected-source-backing');assert.equal(record.reason(0),'protected-source-backing','actual cross-renderer retry supplies final reason, not obsolete first attempt');
+});
