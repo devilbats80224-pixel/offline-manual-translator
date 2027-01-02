@@ -3733,17 +3733,17 @@ function currentCompleteMixedMountedVisualPlan(j,current){
     siblings.push(Object.freeze({page:p,frame,body,image,archive:true}));continue;
    }
    const sibling=q.currentFreshCompleteInspectionInputs?.get(p);
-   if(!currentFreshOrdinaryInspection(q,j,p,sibling))return Object.freeze({held:true});
+   if(!currentFreshOrdinaryInspection(q,j,p,sibling))return Object.freeze({held:true,reason:'sibling-inspection-held',page:p});
    const direct=q.currentDirectMountedSnapshots?.get(p),captured=direct?.fresh===sibling&&direct.source===display&&sourceDisplayCurrent(display,p)&&direct.proof.current()&&direct.frame.current()?direct:null;
    if(q.mountedVisualDraftFrames?.get(p)===frame||!sourceDisplayCurrent(display,p))siblings.push(Object.freeze({page:p,frame,body,image,fresh:sibling}));
    else if(captured)siblings.push(Object.freeze({page:p,frame:captured.frame,body,image,fresh:sibling,direct:captured}));
-   else return Object.freeze({held:true});
+   else return Object.freeze({held:true,reason:'sibling-mounted-held',page:p});
   }
   const live=()=>current()&&j.doc===doc&&j.glossary===activeGlossary(j)&&q.complete.size===doc.sections.length&&currentFreshOrdinaryInspection(q,j,page,fresh)&&siblings.every(siblingCurrent);
   const mounted=()=>live()&&compareJob===j&&compareTicket===ticket&&stage===$('pdf-compare-stage')&&stage.dataset.page===String(page)&&Number($('pdf-compare-page').value)===page&&stage.dataset.ready==='true'&&stage.dataset.imagesReady==='true'&&stage.dataset.updating!=='true'&&before===$('pdf-compare-before')&&after===$('pdf-compare-after');
   const existing=mounted()&&stage.dataset.visualDraftSnapshot==='true'&&q.mountedVisualDraftFrames?.get(page)===fresh.frame;
   const intent=existing||!mounted()?null:currentSettledMountedOrdinaryVisualIntent(j,page,{before,after,figureRevision:()=>coverageRevision(j),current:mounted});
-  if(!existing&&!intent)return Object.freeze({held:true});
+  if(!existing&&!intent)return Object.freeze({held:true,reason:'selected-mounted-held',page});
   const chosenDirect=q.currentDirectMountedSnapshots?.get(page),selectedSnapshot=!existing&&chosenDirect?.fresh===fresh&&chosenDirect.source===q.currentNonSnapshotDisplays?.get(page)&&chosenDirect.source.ticket===ticket&&sourceDisplayCurrent(chosenDirect.source,page)&&chosenDirect.frame.current()&&chosenDirect.proof.current()?chosenDirect:null;
   return Object.freeze({page,fresh,siblings:Object.freeze(siblings),existing:!!existing,intent,selectedSnapshot,current:()=>mounted()&&(existing?q.mountedVisualDraftFrames?.get(page)===fresh.frame:intent.current()&&(!selectedSnapshot||q.currentDirectMountedSnapshots?.get(page)===selectedSnapshot&&selectedSnapshot.frame.current()&&selectedSnapshot.proof.current()))});
  }catch{return null;}
@@ -3756,6 +3756,18 @@ function currentIndependentMountedVisualDraft(j,current){
   // privately owned visual proof qualifies; strict native input remains.
   if(j.bundledDraftRevision&&j.reviewedPackCheck==='draft'){
    const q=ordinaryVisualCompletionStates.get(j),prior=j.bundledDraftPrior,stage=$('pdf-compare-stage'),selected=Number(stage.dataset.page);
+   // A completely assessed queue may still lack independent physical
+   // custody for an unrelated sibling. A genuine current selected snapshot
+   // then remains eligible for the existing explicitly partial writer ONLY;
+   // never borrow the failed sibling, rerender it, or imply complete output.
+   if(q?.doc===doc&&q.generation?.current()===true&&q.complete.size===doc.sections.length&&q.currentFreshCompleteInspectionInputs?.has(selected)&&stage.dataset.ready==='true'&&stage.dataset.imagesReady==='true'&&stage.dataset.updating!=='true'&&stage.dataset.visualDraftSnapshot==='true'&&Number($('pdf-compare-page').value)===selected&&compareJob===j&&current()){
+    const mixed=currentCompleteMixedMountedVisualPlan(j,current);
+    if(mixed?.held&&['sibling-inspection-held','sibling-mounted-held'].includes(mixed.reason)&&mixed.page!==selected){
+     const fresh=q.currentFreshCompleteInspectionInputs.get(selected),frame=q.mountedVisualDraftFrames?.get(selected);
+     if(fresh?.frame===frame&&q.frames.get(selected)===frame&&q.strictPreviewPages?.get(selected)!==true&&currentFreshOrdinaryInspection(q,j,selected,fresh)&&isCapturedVisualDraftFrame(frame)&&eligibleCurrentMountedVisualDraftReading({frame,evidence:fresh.evidence,body:fresh.inputs?.body??fresh.rawBody,image:fresh.image,section:fresh.section,edition:doc.fileDigest,page:selected})&&current())return [frame];
+    }
+   }
+
    if(q?.currentFreshUIFrameProofs?.size&&q.complete.size<doc.sections.length&&stage.dataset.ready==='true'&&stage.dataset.imagesReady==='true'&&stage.dataset.updating!=='true'&&stage.dataset.visualDraftSnapshot==='true'&&Number($('pdf-compare-page').value)===selected&&compareJob===j&&current()&&currentFreshReviewedUIVisualFrame(j,q,selected)===q.mountedVisualDraftFrames?.get(selected)){
     const fresh=[...q.mountedVisualDraftFrames].filter(([page,f])=>currentFreshReviewedUIVisualFrame(j,q,page)===f&&q.strictPreviewPages.get(page)!==true).map(([,f])=>f).sort((a,b)=>a.page-b.page);
     if(fresh.some(f=>f.page===selected))return fresh;
@@ -8552,8 +8564,11 @@ $('save').onclick=async()=>{
  const selectedOrdinaryJob=current,selectedDoc=selectedOrdinaryJob?.doc,independentMounted=currentIndependentMountedVisualDraft(selectedOrdinaryJob,()=>current===selectedOrdinaryJob&&selectedOrdinaryJob?.doc===selectedDoc).length>0;
  if(ordinarySaveHandoffPending||ordinarySaveWaitingJob||current?.ordinaryExactFigureReadiness?.blocked(current.imageSections)&&!independentMounted||fullSopOffline&&!partialSopFreshPagesReady(current))return;
  delete $('save').dataset.exportFailure;delete $('save').dataset.exportStage;delete $('save').dataset.completeArchiveHold;
- const mixedCompletePlan=currentCompleteMixedMountedVisualPlan(selectedOrdinaryJob,()=>current===selectedOrdinaryJob&&selectedOrdinaryJob?.doc===selectedDoc);
- if(mixedCompletePlan?.held){$('save').dataset.exportStage='visual-draft-frame-held';$('save').dataset.exportFailure='exception';status('目前選定的原位畫面尚未完整核對，已保留現有結果。',true);return;}
+ let mixedCompletePlan=currentCompleteMixedMountedVisualPlan(selectedOrdinaryJob,()=>current===selectedOrdinaryJob&&selectedOrdinaryJob?.doc===selectedDoc);
+ if(mixedCompletePlan?.held){
+  if(independentMounted&&['sibling-inspection-held','sibling-mounted-held'].includes(mixedCompletePlan.reason))mixedCompletePlan=null;
+  else{$('save').dataset.exportStage='visual-draft-frame-held';$('save').dataset.exportFailure='exception';$('save').dataset.completeArchiveHold=mixedCompletePlan.reason;status('目前選定的原位畫面尚未完整核對，已保留現有結果。',true);return;}
+ }
  if(selectedOrdinaryJob&&!independentMounted&&!mixedCompletePlan){ordinarySaveWaitingJob=selectedOrdinaryJob;try{if(!await waitForSelectedOrdinarySavePages(selectedOrdinaryJob)||current!==selectedOrdinaryJob)return;}finally{ordinarySaveWaitingJob=null;}}
  const sourceHeld=currentOrdinarySourceHeldForSave(selectedOrdinaryJob);
  if(sourceHeld.length&&!independentMounted){

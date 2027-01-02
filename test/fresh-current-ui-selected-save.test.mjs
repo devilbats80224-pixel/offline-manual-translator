@@ -73,10 +73,10 @@ test('complete mixed plan owns exact selected live display plus independently ve
  const make=(sop=false)=>new Function(...deps,code+'return currentCompleteMixedMountedVisualPlan;')(new WeakMap([[j,q]]),sop,false,false,k=>nodes[k],1,j,({page})=>archiveEligible.has(page),{proof:f=>frames.includes(f)?{current:()=>true}:null},()=>j.glossary,(_j,p,{current})=>intentCurrent?{current}:null,()=>0);
  const read=make(),plan=read(j,()=>active);
  assert.ok(plan?.current());assert.equal(plan.page,2);assert.deepEqual(plan.siblings.map(o=>o.page),[1,3]);
- q.frames.set(1,{...frames[0]});assert.equal(plan.current(),false);assert.deepEqual(read(j,()=>active),{held:true});q.frames.set(1,frames[0]);
+ q.frames.set(1,{...frames[0]});assert.equal(plan.current(),false);assert.deepEqual(read(j,()=>active),{held:true,reason:'sibling-inspection-held',page:1});q.frames.set(1,frames[0]);
  q.strictPreviewPages.set(3,true);assert.equal(read(j,()=>active),null);q.strictPreviewPages.clear();
- nodes['pdf-compare-stage'].dataset.ready='false';assert.deepEqual(read(j,()=>active),{held:true});nodes['pdf-compare-stage'].dataset.ready='true';
- intentCurrent=false;assert.deepEqual(read(j,()=>active),{held:true});intentCurrent=true;
+ nodes['pdf-compare-stage'].dataset.ready='false';assert.deepEqual(read(j,()=>active),{held:true,reason:'selected-mounted-held',page:2});nodes['pdf-compare-stage'].dataset.ready='true';
+ intentCurrent=false;assert.deepEqual(read(j,()=>active),{held:true,reason:'selected-mounted-held',page:2});intentCurrent=true;
  // A second genuinely current completed fresh page can reuse its exact
  // independently inspected background frame only when not previously shown
  // via a differing direct mount. Previously shown direct owns its immutable
@@ -86,12 +86,28 @@ test('complete mixed plan owns exact selected live display plus independently ve
  q.pageEvidence.set(1,siblingEvidence);q.currentFreshCompleteInspectionInputs.set(1,siblingFresh);
  const unseen=read(j,()=>active);assert.ok(unseen?.current());assert.equal(unseen.siblings[0].frame,frames[0]);
  const display={body:body[0],image:image[0],section:doc.sections[0],glossary:j.glossary,repairs:j.repairs,ticket:0};
- q.currentNonSnapshotDisplays=new Map([[1,display]]);assert.equal(unseen.current(),false);assert.deepEqual(read(j,()=>active),{held:true});
+ q.currentNonSnapshotDisplays=new Map([[1,display]]);assert.equal(unseen.current(),false);assert.deepEqual(read(j,()=>active),{held:true,reason:'sibling-mounted-held',page:1});
  const captured={page:1,current:()=>true},direct={source:display,fresh:siblingFresh,frame:captured,proof:{current:()=>true}};
  q.currentDirectMountedSnapshots=new Map([[1,direct]]);
  const both=read(j,()=>active);assert.ok(both?.current());assert.equal(both.siblings[0].frame,captured);
  q.currentDirectMountedSnapshots.set(1,{...direct});assert.equal(both.current(),false);q.currentDirectMountedSnapshots.set(1,direct);
- j.imageSections[0]={};assert.equal(both.current(),false);assert.deepEqual(read(j,()=>active),{held:true});j.imageSections[0]=display.image;
+ j.imageSections[0]={};assert.equal(both.current(),false);assert.deepEqual(read(j,()=>active),{held:true,reason:'sibling-inspection-held',page:1});j.imageSections[0]=display.image;
  q.currentNonSnapshotDisplays.delete(1);q.mountedVisualDraftFrames=new Map([[1,frames[0]]]);assert.equal(read(j,()=>active).siblings[0].frame,frames[0]);
  assert.equal(make(true)(j,()=>active),null);active=false;assert.equal(plan.current(),false);
+});
+
+test('complete queue with a stale sibling can independently Save only genuinely mounted selected ordinary current source; full valid and selected-held routes unchanged',()=>{
+ const fragment=section('function currentIndependentMountedVisualDraft(','async function saveIndependentMountedVisualDraft(');
+ let selected=2,live=true,reading=true,reason='sibling-inspection-held',fullValid=false;
+ const doc={renderComparison:true,fileDigest:'a'.repeat(64),sections:[{p:1},{p:2},{p:3}]},j={doc,sections:[{},{},{}],imageSections:[{},{},{}],bundledDraftRevision:'r',reviewedPackCheck:'draft',bundledDraftPrior:{}};
+ const frames=doc.sections.map(({p})=>({page:p,current:()=>live})),e=[{},{},{}],q={doc,generation:{current:()=>live},complete:new Set([1,2,3]),strictPreviewPages:new Map(),frames:new Map(frames.map(f=>[f.page,f])),mountedVisualDraftFrames:new Map([[1,frames[0]],[2,frames[1]]]),pageEvidence:new Map(e.map((v,i)=>[i+1,v])),currentFreshCompleteInspectionInputs:new Map([[2,{frame:frames[1],rawBody:j.sections[1],image:j.imageSections[1],evidence:e[1],section:doc.sections[1]}]])};
+ const $=id=>id==='pdf-compare-stage'?{dataset:{ready:'true',imagesReady:'true',updating:'false',visualDraftSnapshot:'true',page:String(selected)}}:{value:String(selected)};
+ const deps=['__LITE__','fullSopOffline','syntheticPublic','ordinaryVisualCompletionStates','$','compareJob','currentFreshReviewedUIVisualFrame','currentCompleteMixedMountedVisualPlan','currentFreshOrdinaryInspection','isCapturedVisualDraftFrame','eligibleCurrentMountedVisualDraftReading'];
+ const make=(sop=false)=>new Function(...deps,fragment+'return currentIndependentMountedVisualDraft;')(false,sop,false,new WeakMap([[j,q]]),$,j,()=>null,()=>fullValid?{}:{held:true,reason,page:1},(_q,_j,p,f)=>live&&p===2&&f===q.currentFreshCompleteInspectionInputs.get(2),f=>frames.includes(f),()=>reading);
+ const read=make();assert.deepEqual(read(j,()=>live),[frames[1]]);
+ reason='selected-mounted-held';assert.deepEqual(read(j,()=>live),[]);reason='sibling-mounted-held';assert.deepEqual(read(j,()=>live),[frames[1]]);
+ fullValid=true;assert.deepEqual(read(j,()=>live),[]);fullValid=false;reading=false;assert.deepEqual(read(j,()=>live),[]);reading=true;
+ selected=1;assert.deepEqual(read(j,()=>live),[]);selected=2;q.strictPreviewPages.set(2,true);assert.deepEqual(read(j,()=>live),[]);q.strictPreviewPages.clear();
+ q.mountedVisualDraftFrames.set(2,{...frames[1]});assert.deepEqual(read(j,()=>live),[]);q.mountedVisualDraftFrames.set(2,frames[1]);live=false;assert.deepEqual(read(j,()=>live),[]);live=true;
+ assert.deepEqual(make(true)(j,()=>live),[]);
 });
