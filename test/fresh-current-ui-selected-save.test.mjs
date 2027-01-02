@@ -62,20 +62,36 @@ test('mounted independent partial Save never force-hydrates unrelated lazy nativ
 });
 
 test('complete mixed plan owns exact selected live display plus independently verified installed siblings, not a background substitute',()=>{
- const code=section('function currentCompleteMixedMountedVisualPlan(','function currentIndependentMountedVisualDraft(');
+ const code=section('function currentFreshOrdinaryInspection(','function currentIndependentMountedVisualDraft(');
  const doc={renderComparison(){},sections:[{p:1},{p:2},{p:3}]},body=[{},{},{}],image=[{},{},{}],prior={};
  const j={doc,sections:body,imageSections:image,bundledDraftPrior:prior,reviewedPackCheck:'draft',glossary:'g'};
  const frames=doc.sections.map(({p})=>({page:p,current:()=>true})),evidence={},fresh={frame:frames[1],rawBody:body[1],image:image[1],section:doc.sections[1],proof:{current:()=>true},evidence};
  const q={doc,generation:{current:()=>true},complete:new Set([1,2,3]),strictPreviewPages:new Map(),frames:new Map(frames.map(f=>[f.page,f])),pageEvidence:new Map([[2,evidence]]),currentFreshCompleteInspectionInputs:new Map([[2,fresh]])};
  const nodes={'pdf-compare-stage':{dataset:{page:'2',ready:'true',imagesReady:'true'}},'pdf-compare-page':{value:'2'},'pdf-compare-before':{},'pdf-compare-after':{}};
- let intentCurrent=true,active=true;
+ let intentCurrent=true,active=true;const archiveEligible=new Set([1,3]);
  const deps=['ordinaryVisualCompletionStates','fullSopOffline','syntheticPublic','__LITE__','$','compareTicket','compareJob','eligibleCurrentInstalledVisualArchive','currentOrdinaryArchiveReader','activeGlossary','currentSettledMountedOrdinaryVisualIntent','coverageRevision'];
- const make=(sop=false)=>new Function(...deps,code+'return currentCompleteMixedMountedVisualPlan;')(new WeakMap([[j,q]]),sop,false,false,k=>nodes[k],1,j,({page})=>page!==2,{proof:f=>frames.includes(f)?{current:()=>true}:null},()=>j.glossary,(_j,p,{current})=>intentCurrent?{current}:null,()=>0);
+ const make=(sop=false)=>new Function(...deps,code+'return currentCompleteMixedMountedVisualPlan;')(new WeakMap([[j,q]]),sop,false,false,k=>nodes[k],1,j,({page})=>archiveEligible.has(page),{proof:f=>frames.includes(f)?{current:()=>true}:null},()=>j.glossary,(_j,p,{current})=>intentCurrent?{current}:null,()=>0);
  const read=make(),plan=read(j,()=>active);
  assert.ok(plan?.current());assert.equal(plan.page,2);assert.deepEqual(plan.siblings.map(o=>o.page),[1,3]);
- q.frames.set(1,{...frames[0]});assert.equal(plan.current(),false);assert.equal(read(j,()=>active),null);q.frames.set(1,frames[0]);
+ q.frames.set(1,{...frames[0]});assert.equal(plan.current(),false);assert.deepEqual(read(j,()=>active),{held:true});q.frames.set(1,frames[0]);
  q.strictPreviewPages.set(3,true);assert.equal(read(j,()=>active),null);q.strictPreviewPages.clear();
  nodes['pdf-compare-stage'].dataset.ready='false';assert.deepEqual(read(j,()=>active),{held:true});nodes['pdf-compare-stage'].dataset.ready='true';
  intentCurrent=false;assert.deepEqual(read(j,()=>active),{held:true});intentCurrent=true;
+ // A second genuinely current completed fresh page can reuse its exact
+ // independently inspected background frame only when not previously shown
+ // via a differing direct mount. Previously shown direct owns its immutable
+ // captured source frame or stays held, never borrows its background.
+ archiveEligible.delete(1);
+ const siblingEvidence={},siblingFresh={frame:frames[0],rawBody:body[0],image:image[0],section:doc.sections[0],proof:{current:()=>true},evidence:siblingEvidence};
+ q.pageEvidence.set(1,siblingEvidence);q.currentFreshCompleteInspectionInputs.set(1,siblingFresh);
+ const unseen=read(j,()=>active);assert.ok(unseen?.current());assert.equal(unseen.siblings[0].frame,frames[0]);
+ const display={body:body[0],image:image[0],section:doc.sections[0],glossary:j.glossary,repairs:j.repairs,ticket:0};
+ q.currentNonSnapshotDisplays=new Map([[1,display]]);assert.equal(unseen.current(),false);assert.deepEqual(read(j,()=>active),{held:true});
+ const captured={page:1,current:()=>true},direct={source:display,fresh:siblingFresh,frame:captured,proof:{current:()=>true}};
+ q.currentDirectMountedSnapshots=new Map([[1,direct]]);
+ const both=read(j,()=>active);assert.ok(both?.current());assert.equal(both.siblings[0].frame,captured);
+ q.currentDirectMountedSnapshots.set(1,{...direct});assert.equal(both.current(),false);q.currentDirectMountedSnapshots.set(1,direct);
+ j.imageSections[0]={};assert.equal(both.current(),false);assert.deepEqual(read(j,()=>active),{held:true});j.imageSections[0]=display.image;
+ q.currentNonSnapshotDisplays.delete(1);q.mountedVisualDraftFrames=new Map([[1,frames[0]]]);assert.equal(read(j,()=>active).siblings[0].frame,frames[0]);
  assert.equal(make(true)(j,()=>active),null);active=false;assert.equal(plan.current(),false);
 });

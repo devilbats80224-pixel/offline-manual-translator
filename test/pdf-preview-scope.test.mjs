@@ -1126,11 +1126,14 @@ test('settled actual direct ordinary canvas can be encoded once under the curren
  assert.equal(scope.noteSettledMountedPdfPreview(job,1,{...opts,frame,pdf:frame.pdf,canvases:frame.canvases,generation:frame.generation}),true);
  assert.equal(scope.currentSettledMountedOrdinaryVisualIntent(job,1,{...args,before:create()}),null);
  const intent=scope.currentSettledMountedOrdinaryVisualIntent(job,1,args);assert.ok(intent?.current());
+ let sourceLive=true;const savedSibling=await scope.captureSettledMountedOrdinaryVisualSnapshot({job,intent,body,current:()=>sourceLive});
+ assert.ok(savedSibling?.current());assert.equal(savedSibling.reusedCurrentPreview,true);assert.equal(calls,1);
  assert.equal(await scope.captureSettledMountedOrdinaryVisualFrameForSave({job,intent,current:()=>true}),null);
  const lease=scope.reservePdfPreviewForSave(job,{current:()=>true},()=>true);assert.ok(lease);assert.equal(await lease.ready(),true);
  try{
   const snapped=await scope.captureSettledMountedOrdinaryVisualFrameForSave({job,intent,reservation:lease,body,current:()=>true});
   assert.ok(snapped?.current());assert.equal(snapped.reusedCurrentPreview,true);assert.equal(calls,1);assert.equal(snapped.rows[0].translation,'戴防護具');
   live=false;assert.equal(snapped.current(),false);assert.equal(await scope.captureSettledMountedOrdinaryVisualFrameForSave({job,intent,reservation:lease,body,current:()=>true}),null);
+  assert.ok(savedSibling.current(),'actual captured sibling stays source-current after selection retires');sourceLive=false;assert.equal(savedSibling.current(),false);sourceLive=true;assert.equal(savedSibling.current(),false,'stale source cannot revive captured frame');
  }finally{lease.release();}
 });

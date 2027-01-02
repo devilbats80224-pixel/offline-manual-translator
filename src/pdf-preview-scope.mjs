@@ -309,6 +309,20 @@ export function currentSettledMountedOrdinaryVisualIntent(job,page,{before,after
   const token=Object.freeze({page,current:live,sourceOnly:true,paintAuthority:false,saveAuthority:false});settledOrdinaryVisualIntents.set(token,{job,doc,page,section,body,before,after,cached,regionSeal,live});return token;
  }catch{return null;}
 }
+// Preserve the actually mounted direct canvas while it is still visible.
+// The resulting immutable byte frame remains source-current after changing
+// the selected page; captureCurrent is required throughout the encode and
+// never substitutes a background frame or claims native Save authority.
+export async function captureSettledMountedOrdinaryVisualSnapshot({job,intent,body,current}={}){
+ try{
+  const r=settledOrdinaryVisualIntents.get(intent),doc=job?.doc;
+  if(!r||r.job!==job||r.doc!==doc||typeof current!=='function'||!current()||!r.live()||savePreviewReservation)return null;
+  let valid=true;const live=()=>{try{return valid=valid&&current()===true&&job.doc===doc&&doc.sections[r.page-1]===r.section&&job.sections[r.page-1]===r.body;}catch{return valid=false;}};
+  const captureCurrent=()=>live()&&!savePreviewReservation&&r.live();
+  const frame=await r.cached.promise;if(!frame||frame.pdf?.direct!==true||frame.pdf.blob!==null||frame.canvases?.[0]!==r.before||frame.canvases?.[1]!==r.after||!frame.generation?.current()||!captureCurrent())return null;
+  return await snapshotCurrentVisualDraftFrame({frame,regionSeal:r.regionSeal,section:r.section,body:body??r.body,edition:doc.fileDigest,page:r.page,live,reusedCurrentPreview:true,captureCurrent});
+ }catch{return null;}
+}
 export async function captureSettledMountedOrdinaryVisualFrameForSave({job,intent,reservation,body,current}={}){
  try{
   const r=settledOrdinaryVisualIntents.get(intent),lease=draftSaveLeases.get(reservation),doc=job?.doc;
