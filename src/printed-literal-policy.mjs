@@ -65,10 +65,11 @@ const ritTeosPageRows=Object.freeze([26,24,20,14,33,33,26,27]);
 const yaleAttributionSource=Object.freeze({7:'cddb41fc19905f3b5ad7cc6b69547774b7b6d806523ff165d90bcf6c3482f4b6',18:'189bf8a86f61559543bcdd58229f8435f4e0587cf7a0ae597fe6a5dc67a832d6',20:'3aa3b2304d1d299ec05cfb4c45abcfc78598a34ab792448c844e3a629a3a4055',21:'c39d24930e7c8644f2f5a941e1b8222580beecf16130a2ae2fa40cb8d393bf7f'});
 export function verifiedInstitutionHeaderLiteral(source,{documentDigest=null,sourcePage=null,sourceOrdinal=null,nativePageLines=null,nativeSectionRef=null,nativePageUnits=null}={}){
  if(!Number.isSafeInteger(sourceOrdinal))return false;
- if(documentDigest==='74d40a3588a7d5680a89357920155c187bb904dede174113593b8ba2abbe0a7c'&&sourcePage===1&&Object.hasOwn(yaleAttributionSource,sourceOrdinal)){
+ const yalePage=sourcePage===1&&Object.hasOwn(yaleAttributionSource,sourceOrdinal)?{count:22,roster:'7b5f8210c6d44edab8278ca2a2a11724283bb01ceb2616466b0199a22b2214ac'}:sourcePage===2&&sourceOrdinal===7?{count:21,roster:'01688389fa06138368f6f4dd8a6b1d757c2b9a5098c7596f44fa9c1086f8c9ad'}:null;
+ if(documentDigest==='74d40a3588a7d5680a89357920155c187bb904dede174113593b8ba2abbe0a7c'&&yalePage){
   try{
-   if(!Array.isArray(nativePageLines)||nativePageLines.length!==22||nativePageLines[sourceOrdinal]!==source||boundedSourceSHA256(source)!==yaleAttributionSource[sourceOrdinal]||boundedSourceSHA256(JSON.stringify(nativePageLines))!=='7b5f8210c6d44edab8278ca2a2a11724283bb01ceb2616466b0199a22b2214ac')return false;
-   if(nativeSectionRef||nativePageUnits){const row=nativeItemOwnershipForPage(nativeSectionRef)?.rows[sourceOrdinal];if(nativeSectionRef?.p!==1||nativeSectionRef.units!==nativePageUnits||nativePageUnits?.length!==22||nativePageUnits.some((u,i)=>u.orig!==nativePageLines[i]||u.text!==u.orig)||row?.role!=='native-extraction-source-items-only'||!row.indices?.length||row.sourceSHA!==yaleAttributionSource[sourceOrdinal])return false;}
+   if(!Array.isArray(nativePageLines)||nativePageLines.length!==yalePage.count||nativePageLines[sourceOrdinal]!==source||boundedSourceSHA256(source)!==yaleAttributionSource[sourceOrdinal]||boundedSourceSHA256(JSON.stringify(nativePageLines))!==yalePage.roster)return false;
+   if(nativeSectionRef||nativePageUnits){const row=nativeItemOwnershipForPage(nativeSectionRef)?.rows[sourceOrdinal];if(nativeSectionRef?.p!==sourcePage||nativeSectionRef.units!==nativePageUnits||nativePageUnits?.length!==yalePage.count||nativePageUnits.some((u,i)=>u.orig!==nativePageLines[i]||u.text!==u.orig)||row?.role!=='native-extraction-source-items-only'||!row.indices?.length||row.sourceSHA!==yaleAttributionSource[sourceOrdinal])return false;}
    return true;
   }catch{return false;}
  }
