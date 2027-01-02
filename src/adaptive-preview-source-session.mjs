@@ -1,4 +1,4 @@
-import {capturePassivePreviewLinkScopes} from './passive-preview-link-scope.mjs';
+import {capturePassivePreviewLinkScopes,captureOrdinarySourceLinkScopes} from './passive-preview-link-scope.mjs';
 // One exact selected native-page source reader. The opaque session is
 // local to the actual adaptive Preview owner loop. It does not grant
 // semantic/paint/Save authority or retain a browser cache across uploads.
@@ -127,11 +127,11 @@ export async function readAdaptiveUploadSourcePage({directLease,source,edition,p
   let retained=false;
   if(pg.rotate===0&&rawCurrent?.()===true&&Array.isArray(raw?.items)&&Array.isArray(annotations)&&Array.isArray(list?.fnArray)){
    const operator=list.fnArray.length<=6000?adjacentOperatorSnapshot(list,{retainCurrent:true}):null,strictOperatorCurrent=operator&&captureAdjacentOperatorCurrent(list,operator),ordinaryScene=strictOperatorCurrent?null:captureOrdinaryChunkedOperatorScene(list),rawOperatorCurrent=strictOperatorCurrent??ordinaryScene?.current,proofRows=nativeItemOwnershipForPage(independent)?.rows;
-   const items=raw.items,viewBox=view.viewBox,transform=view.transform,listFn=own(list,'fnArray'),listArgs=own(list,'argsArray'),viewportFields=['rotation','scale','userUnit','offsetX','offsetY','width','height'].map(k=>[k,own(view,k)]),metadata=ownSourceGraphCurrent([viewBox,transform]),linkProof=capturePassivePreviewLinkScopes(annotations,viewBox),extractedCurrent=proofRows&&uploadNativeSectionCurrent(independent,view,proofRows,page);
+   const items=raw.items,viewBox=view.viewBox,transform=view.transform,listFn=own(list,'fnArray'),listArgs=own(list,'argsArray'),viewportFields=['rotation','scale','userUnit','offsetX','offsetY','width','height'].map(k=>[k,own(view,k)]),metadata=ownSourceGraphCurrent([viewBox,transform]),strictLinkProof=capturePassivePreviewLinkScopes(annotations,viewBox),linkProof=strictLinkProof??captureOrdinarySourceLinkScopes(annotations,viewBox,items),extractedCurrent=proofRows&&uploadNativeSectionCurrent(independent,view,proofRows,page);
    if(rawOperatorCurrent&&metadata&&linkProof?.current()&&extractedCurrent&&proofRows.some(r=>r?.role==='native-extraction-source-items-only'&&r.indices?.length)){
     let valid=true;const structural=()=>{if(!valid)return false;try{return valid=pg.pageNumber===page&&pg.rotate===0&&own(raw,'items')===items&&own(view,'viewBox')===viewBox&&own(view,'transform')===transform&&viewportFields.every(([k,v])=>Object.is(own(view,k),v))&&rawCurrent()&&metadata()&&linkProof.current()&&own(list,'fnArray')===listFn&&own(list,'argsArray')===listArgs&&rawOperatorCurrent()&&extractedCurrent();}catch{return valid=false;}};
     if(current()&&structural()){
-     const data=Object.freeze({task:null,pdf,page:pg,raw,list,view,annotations,independent,proofRows,operatorSeal:operator?.seal??null,ordinarySceneOnly:!!ordinaryScene,operatorChunkCount:ordinaryScene?.chunkCount??1});
+     const data=Object.freeze({task:null,pdf,page:pg,raw,list,view,annotations,independent,proofRows,operatorSeal:operator?.seal??null,ordinarySceneOnly:!!ordinaryScene||!strictLinkProof,operatorChunkCount:ordinaryScene?.chunkCount??1});
      pages.set(page,Object.freeze({edition,sections,data,structural}));retained=true;
     }
    }
@@ -255,7 +255,7 @@ export async function acquireAdaptivePreviewSourcePage(token,{source,page,editio
    }
    const raw=await pg.getTextContent(),list=await pg.getOperatorList(),view=pg.getViewport({scale:1}),annotations=await pg.getAnnotations({intent:'any'});
    const operator=adjacentOperatorSnapshot(list,{retainCurrent:true}),rawCurrent=operator&&captureAdjacentOperatorCurrent(list,operator);if(!rawCurrent||!Array.isArray(raw?.items)||!Array.isArray(annotations)||!same(view.viewBox,r.section.view.viewBox)||!r.current())return null;
-   const items=raw.items,viewBox=view.viewBox,transform=view.transform,listFn=own(list,'fnArray'),listArgs=own(list,'argsArray'),viewportFields=['rotation','scale','userUnit','offsetX','offsetY','width','height'].map(k=>[k,own(view,k)]),metadata=ownSourceGraphCurrent([raw,viewBox,transform]),linkProof=capturePassivePreviewLinkScopes(annotations,viewBox);
+   const items=raw.items,viewBox=view.viewBox,transform=view.transform,listFn=own(list,'fnArray'),listArgs=own(list,'argsArray'),viewportFields=['rotation','scale','userUnit','offsetX','offsetY','width','height'].map(k=>[k,own(view,k)]),metadata=ownSourceGraphCurrent([raw,viewBox,transform]),linkProof=capturePassivePreviewLinkScopes(annotations,viewBox)??(r.ordinaryVisual?captureOrdinarySourceLinkScopes(annotations,viewBox,items):null);
    if(!metadata||!linkProof?.current())return null;
    const exact=()=>own(raw,'items')===items&&own(view,'viewBox')===viewBox&&own(view,'transform')===transform&&viewportFields.every(([k,v])=>Object.is(own(view,k),v))&&metadata()&&linkProof.current()&&own(list,'fnArray')===listFn&&own(list,'argsArray')===listArgs&&rawCurrent();
    const ex=await extractNativePdfPageText({pg,raw,view,p:page,OPS:r.OPS}),independent=ex?.section,proofRows=independent&&nativeItemOwnershipForPage(independent)?.rows;
