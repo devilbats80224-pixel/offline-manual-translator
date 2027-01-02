@@ -12,3 +12,8 @@ test('PPTX part resolution is local-only and constrained to the expected part di
  for(const b of ['https://example.invalid/slide1.xml','../word/document.xml','slides/%2e%2e/settings.xml','slides/slide1.xml?x','../../slides/slide.xml'])
   assert.throws(()=>pptxPart('ppt/presentation.xml',b,'ppt/slides/'));
 });
+test('all actual unique PPTX slides remain ordered beyond old 400 cutoff',()=>{
+ const ids=Array.from({length:402},(_,i)=>'r'+(i+1)),m=new Map(ids.map((id,i)=>[id,'slides/slide'+(i+1)+'.xml']));
+ const slides=orderedPptxSlides(ids.toReversed(),m);assert.equal(slides.length,402);assert.equal(slides[0],'ppt/slides/slide402.xml');assert.equal(slides.at(-1),'ppt/slides/slide1.xml');
+ assert.throws(()=>orderedPptxSlides([...ids,ids[0]],m));
+});

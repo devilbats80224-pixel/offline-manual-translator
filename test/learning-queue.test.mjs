@@ -20,3 +20,11 @@ test('technical identifiers can be grouped without treating every code or versio
  assert.equal(pendingTermHints('fab','Visit https://fake.invalid/AB-123 and inspect figure 5.',new Map()).length,0);
  assert.equal(pendingTermHints('fab','Wait 5 min; rev 2.',new Map()).length,0);
 });
+test('distinct evidence and original source are never silently truncated at arbitrary record, example, source or identifier counts',()=>{
+ const source='Actual original context '.repeat(40)+'END-OF-CONTEXT',hints=Array.from({length:401},(_,i)=>({scope:'fab',kind:'translation',reason:'missing-source',source:source+' '+i}));
+ let rows=addLearningHints([],hints,{file:'first.pdf',page:1});assert.equal(rows.length,401);
+ for(let n=2;n<=6;n++)rows=addLearningHints(rows,[hints[0]],{file:'source'+n+'.pdf',page:n});
+ assert.equal(rows[0].examples.length,6);assert.equal(rows[400].source,hints[400].source);
+ assert.deepEqual(readLearningQueue(serializeLearningQueue(rows)),rows);
+ const terms=Array.from({length:9},(_,i)=>'HT-'+(1000+i)).join(' ');assert.equal(pendingTermHints('fab',terms,new Map()).length,9);
+});

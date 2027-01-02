@@ -14,6 +14,6 @@ export async function acceptedSopOpen(event,parent,selfOrigin,{contextualNonce=n
  }else if(contextualNonce!==null)return false; // opt-in sessions never silently ignore a requested pack
  return event.source===parent&&validSopParent(event.origin,selfOrigin)&&event.ports.length===1&&
   d?.type==='sop:open-pdf:v1'&&typeof d.nonce==='string'&&/^[a-f0-9]{32}$/u.test(d.nonce)&&
-  Number.isSafeInteger(d.page)&&d.page>0&&d.file instanceof Blob&&d.file.size>=5&&d.file.size<=125*1024*1024&&
+  Number.isSafeInteger(d.page)&&d.page>0&&d.file instanceof Blob&&d.file.size>=5&&
   await d.file.slice(0,5).text()==='%PDF-';
 }

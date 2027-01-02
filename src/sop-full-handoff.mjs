@@ -1,6 +1,6 @@
 import {validSopParent} from './sop-pdf-bridge.mjs';
 const identity=x=>typeof x==='string'&&/^[a-f0-9]{32}$/u.test(x);
-const validPage=(p,max=10000)=>Number.isSafeInteger(p)&&p>=1&&p<=max;
+const validPage=(p,max)=>Number.isSafeInteger(p)&&p>=1&&(max===undefined||p<=max);
 export function fullSopParent(parent,origin){
  try{return validSopParent(parent.location.origin??origin,origin)&&/^\/sop-browser\/(?:index\.html)?$/u.test(parent.location.pathname);}
  catch{return false;}
@@ -30,7 +30,7 @@ export function acceptedFullSopEnvelope(e,{parent,origin,nonce,localOnly,regionO
   e.ports?.length===1&&typeof e.ports[0]?.postMessage==='function'&&d&&typeof d==='object'&&
   (Object.keys(d).sort().join()==='file,id,nonce,page,type'||(regionOnly&&Object.keys(d).sort().join()==='file,id,mode,nonce,page,type'&&d.mode==='region-only')||(pageFocus&&Object.keys(d).sort().join()==='file,id,mode,nonce,page,type'&&d.mode==='page-focus')||ownerSlot||contextual)&&d.type==='sop:full-open:v1'&&
   identity(nonce)&&d.nonce===nonce&&identity(d.id)&&validPage(d.page)&&
-  d.file instanceof File&&d.file.type==='application/pdf'&&d.file.size>=5&&d.file.size<=125*1024*1024);
+  d.file instanceof File&&d.file.type==='application/pdf'&&d.file.size>=5);
 }
 const pdfHeader=[0x25,0x50,0x44,0x46,0x2d];
 const noRead=Symbol('header unavailable');
