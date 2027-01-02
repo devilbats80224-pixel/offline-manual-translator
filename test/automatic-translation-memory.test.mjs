@@ -254,12 +254,12 @@ test('actual approved-domain renderer reuses an independently verified durable a
    const earlierDraft={u:earlier,a:{text:'其他文字',review:false,caution:false},remembered:null,builtinText:null,autoHit:null};
    // Extract the actual commit loop, not its exact optional receipt field list.
    // A newly added independent observation receipt must not bypass this test.
-   const loopHeader=/for\(let ordinal=0;ordinal<drafts\.length;ordinal\+\+\)\{/gu,headers=[...app.slice(checkEnd).matchAll(loopHeader)];
+   const loopHeader=/for\(let ordinal=0;ordinal<drafts\.length;ordinal\+\+\)\{[\s\S]*?const \{u,a:draft,[^{}\r\n]+\}=drafts\[ordinal\];/gu,headers=[...app.slice(checkEnd).matchAll(loopHeader)];
    assert.equal(headers.length,1,'actual draft commit loop must be unique');
    const loopStart=checkEnd+headers[0].index,loopEnd=app.indexOf('if(!focus&&exactPrivateSlotsFor(j))',loopStart);
    assert.ok(loopStart>0&&loopEnd>loopStart);
    const {staleFallbackOwnerDraft,holdStaleFallbackOwner}=await import('../src/current-fallback-owner-draft.mjs');
-   const bindings={s,staleFallbackOwnerDraft,holdStaleFallbackOwner,updateBodyProgress:()=>{},observeBodyCommitPhase:(phase,page)=>{assert.equal(page,s.p);assert.equal(phase,'owner-commit-end');phases.push(phase);},drafts:[earlierDraft,actualDraft],evidence:{officeCurrent:null,association:null},isOfficeSourceDocument,readOfficeSourceUnit,j,$:()=>({checked:false,dataset:{}}),publicPageCurrent:true,publicPageDrafts:[],syntheticPublic:false,speculative:false,focus:false,i:0,associationToken:null,associationRows:[],
+   const bindings={s,staleFallbackOwnerDraft,holdStaleFallbackOwner,updateBodyProgress:()=>{throw Error('unexpected stale owner')},nativeLabelReadings:[],nativeStepReadings:[],reviewedMemoryPage:false,contextBatchPage:false,paragraphPage:false,splitClipDrafts:[],footerPageDrafts:[],labelGroupDrafts:[],knownPrivateHeldDrafts:[],observeBodyCommitPhase:(phase,page)=>{assert.equal(page,s.p);assert.equal(phase,'owner-commit-end');phases.push(phase);},drafts:[earlierDraft,actualDraft],evidence:{officeCurrent:null,association:null},isOfficeSourceDocument,readOfficeSourceUnit,j,$:()=>({checked:false,dataset:{}}),publicPageCurrent:true,publicPageDrafts:[],syntheticPublic:false,speculative:false,focus:false,i:0,associationToken:null,associationRows:[],
     liveReader:(job,{row})=>{assert.equal(job,j);observed.push([row[0],row[1],row[2].text,row[3],row[4]]);},
     clearReviewedContextualNative:()=>{},reviewedMemoryOverride,projectRequiredTerminology,terms,canonicalMiraWipeReading,guardDomainSenseDraft,publicTechnicalPhraseReading:()=>null,proposeNativePaperSafetyLabel:()=>false,
     isReviewedCorrection:()=>false,memoryOption,lines:[],texts:[],unresolved:[],semanticOnly:[],hints:[],corrections:[],memoryScopeFor:()=>same};
