@@ -73,3 +73,21 @@ test('actual Fo29 current whole-source approved group consumes its individual na
  const dirty=clean.slice();dirty[((618-T)*w+602-L)*4]=40;assert.equal(clearOrdinaryAuthoredGroupUnderline({...args,clean:dirty}),null,'unproven backing held');
  assert.equal(bindOrdinaryWholeAuthoredUnderlines({...f,target:target.replace('粒子缺陷','任意')}),null);assert.equal(bindOrdinaryWholeAuthoredUnderlines({...f,target:target+'粒子缺陷'}),null);assert.equal(bindOrdinaryWholeAuthoredUnderlines({...f,annotations:[{rect:box,subtype:'Link'}]}),null);
 });
+
+test('actual Fo17 bottom paragraph has separate source-owned HT4790 and HT4794 Wiper paths, neither mark may remain behind',async()=>{
+ const {bindOrdinaryAuthoredUnderline,ordinaryUnderlineTargetStyles}=await import('../src/ordinary-authored-inline-underline.mjs');
+ const {default:pack}=await import('../src/public-draft-result-pack.json',{with:{type:'json'}}),p=pack.find(x=>x.id==='foamtec-17'),source=p.body[3].lines[21];
+ const {readAcceptedPageAssociation}=await import('../src/reviewed-accepted-page-associations.mjs');
+ const edition=p.rawSHA,page=4,target=readAcceptedPageAssociation({edition,page,kind:'body',source}).translation;
+ const fnArray=new Array(808).fill(OPS.dependency),argsArray=new Array(808).fill(null),trace=[],roles=[],selected=[];
+ const definitions=[[787,790,'HT4790',[268.9800109863281,121.08000183105469,310.260009765625,121.86000061035156]],[804,807,'HT4794 Wiper',[328.6199951171875,121.08000183105469,404.5199890136719,121.86000061035156]]];
+ for(const [show,path,text,box] of definitions){const [l,b,r,t]=box,ink='#0070c0';fnArray[show-1]=OPS.setFillRGBColor;argsArray[show-1]=[ink];fnArray[show]=OPS.showText;argsArray[show]=[[...text].map(unicode=>({unicode}))];fnArray[show+1]=OPS.endMarkedContent;fnArray[show+2]=OPS.endText;fnArray[path]=OPS.constructPath;argsArray[path]=[OPS.fill,[[0,l,b,1,r,b,1,r,t,1,l,t,4]],box];trace.push({i:show,text,eligible:true,bounds:[l,122.87999725341797-.22*12,r,122.87999725341797+.88*12]});roles.push({index:show,text,ink,bold:false,italic:false});selected.push(show);}
+ const list={fnArray,argsArray},input={edition,page,source,target,list,OPS,trace,roles,selected,annotations:[]};
+ const result=bindOrdinaryAuthoredUnderline(input);assert.deepEqual(result?.map(x=>x.index),[790,807]);assert.deepEqual(result.map(x=>target.slice(x.style.start,x.style.end)),['HT4790','HT4794 擦拭片']);
+ const styles=ordinaryUnderlineTargetStyles({ink:'#000000',bold:false,italic:false},[],result,target);assert.deepEqual(styles.filter(x=>x.underlineOffset!==undefined).map(x=>target.slice(x.start,x.end)),['HT4790','HT4794 擦拭片']);
+ assert.equal(bindOrdinaryAuthoredUnderline({...input,selected:[787]}),null);
+ assert.equal(bindOrdinaryAuthoredUnderline({...input,trace:trace.map(r=>r.i===804?{...r,text:'HT4794'}:r)}),null);
+ assert.equal(bindOrdinaryAuthoredUnderline({...input,target:target.replace('HT4794 擦拭片','HT4795 擦拭片')})?.some(r=>r.index===807)??false,false);
+ assert.equal(bindOrdinaryAuthoredUnderline({...input,annotations:[{rect:definitions[1][3],subtype:'Link'}]}),null);
+ assert.equal(ordinaryAuthoredUnderlineCandidate({edition,page,source,target:target.replace('HT4794 擦拭片','HT4795 擦拭片'),boxes:p.nativeSkeleton[3].units[21].boxes,marks:definitions.map(([show,path,text,box])=>({pathIndex:path,box,ink:'#0070c0'}))}),false);
+});
