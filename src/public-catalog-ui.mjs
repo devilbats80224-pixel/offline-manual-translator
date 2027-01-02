@@ -6,7 +6,7 @@ import {currentPublicTechnicalReference,publicTechnicalReferenceDisplay,publicTe
 import {prepareVerifiedPublicExcerpt} from './verified-public-query.mjs';
 import {applyCorroboratedPublicTerms,checkedMaintenanceDiscovery,excerptLookupIdentity,loadPublicResearchState,publicAcceptedEvidenceKey,publicCandidateEvidenceKey,publicEvidenceKey,publicQueryKey,researchVerifiedPublicExcerpt,savePublicResearchState} from './public-excerpt-research.mjs';
 import {builtInOemSources,researchOemContext} from './oem-context-source.mjs';
-import {approvedChemicalIds,applyVerifiedChemicalTerms,cleanChemicalIdentities,lookupChemicalIdentity,publicChemicalKey} from './public-chemical-identity.mjs';
+import {approvedChemicalIds,applyVerifiedChemicalTerms,currentFailedChemicalBinding,cleanChemicalIdentities,lookupChemicalIdentity,publicChemicalKey} from './public-chemical-identity.mjs';
 import {activePublicCatalog,applyCatalogFacts,discoverPublicManuals,mergeVerifiedCatalog,publicCatalogKey,publicManualHistoryKey,renderablePublicManualHistory,renderablePublicRows,searchPublicCatalog,suggestPublicQueries,validModel,validSku} from './public-catalog.mjs';
 export function initPublicCatalog($,{onLearned=()=>{},allowNetwork=true,allowStorage=true,fixedAutomatic=false}={}){
  let rows=[],manualHistory=[],chemicals=[],publicState={history:[],accepted:[]},busy=false,activeExcerpt=null,excerptEpoch=0,currentSections=null;
@@ -123,7 +123,9 @@ export function initPublicCatalog($,{onLearned=()=>{},allowNetwork=true,allowSto
      }
     }
     if(identities.some(x=>x.status==='fulfilled'&&x.value)){
+     const priorIds=new Set(chemicals.map(x=>x.cas));
      chemicals=cleanChemicalIdentities([...chemicals,...identities.flatMap(x=>x.status==='fulfilled'&&x.value?[x.value]:[])]);
+     const live=ordinaryTyped.get(sections);if(automatic&&auto.checked&&live?.digest&&live.casBindings?.some(b=>!priorIds.has(b.cas)&&chemicals.some(x=>x.cas===b.cas)&&currentFailedChemicalBinding(sections,b)))onLearned(live.digest,sections);
      if(allowStorage)try{localStorage.setItem(publicChemicalKey,JSON.stringify(chemicals));feedback.push('公開化學品身分已補入本機詞庫');}
      catch{feedback.push('已查證；瀏覽器未允許保存，這次開啟仍有效');}
     }else if(casIds.length)feedback.push('未查證到可用的化學品身分，翻譯照常');
@@ -166,7 +168,7 @@ export function initPublicCatalog($,{onLearned=()=>{},allowNetwork=true,allowSto
    // sections at dispatch. Manual evidence lookup remains independent.
    const conflicts=fields.skus.length?deriveConsumableTerms(sections).conflicts:new Set();
    const skus=fields.skus.filter(x=>!attempted.has(x)&&!conflicts.has(x.toLowerCase())).slice(0,2),models=fields.models.filter(x=>!attempted.has(x)&&!knownModels.has(x)).slice(0,1);
-   const casIds=(typed?.onlyTyped?[]:approvedChemicalIds(sections,chemicals.map(x=>x.cas))).filter(x=>!attempted.has(x)).slice(0,1);
+   const casIds=(typed?.onlyTyped?[...new Set((typed.casBindings??[]).filter(b=>currentFailedChemicalBinding(sections,b)&&!chemicals.some(c=>c.cas===b.cas)).map(b=>b.cas))]:approvedChemicalIds(sections,chemicals.map(x=>x.cas))).filter(x=>!attempted.has(x)).slice(0,1);
    if(!skus.length&&!models.length&&!casIds.length){queuedDocuments.delete(sections);continue;}
    void begin({skus,models,casIds,automatic:true,sections});
    return;
@@ -174,15 +176,15 @@ export function initPublicCatalog($,{onLearned=()=>{},allowNetwork=true,allowSto
  };
  const startFor=(sections,typed)=>{if(allowNetwork&&auto.checked&&Array.isArray(sections)){
   if(typed){
-   let skus=(typed.skus??[]).filter(x=>validSku(x)===x),models=(typed.models??[]).filter(x=>validModel(x)===x);
+   let skus=(typed.skus??[]).filter(x=>validSku(x)===x),models=(typed.models??[]).filter(x=>validModel(x)===x),casBindings=(typed.casBindings??[]).filter(b=>currentFailedChemicalBinding(sections,b));
    const digest=/^[a-f0-9]{64}$/u.test(typed.documentDigest??'')?typed.documentDigest:null,prior=ordinaryTyped.get(sections);
-   if(typed.onlyTyped&&prior?.onlyTyped&&prior.digest===digest){skus=[...new Set([...prior.skus,...skus])];models=[...new Set([...prior.models,...models])];}
-   if(!prior||prior.onlyTyped!==Boolean(typed.onlyTyped)||prior.digest!==digest||JSON.stringify(prior.skus)!==JSON.stringify(skus)||JSON.stringify(prior.models)!==JSON.stringify(models)){
+   if(typed.onlyTyped&&prior?.onlyTyped&&prior.digest===digest){skus=[...new Set([...prior.skus,...skus])];models=[...new Set([...prior.models,...models])];casBindings=[...(prior.casBindings??[]),...casBindings.filter(b=>!(prior.casBindings??[]).some(x=>x.cas===b.cas&&x.unit===b.unit))];}
+   if(!prior||prior.onlyTyped!==Boolean(typed.onlyTyped)||prior.digest!==digest||JSON.stringify(prior.skus)!==JSON.stringify(skus)||JSON.stringify(prior.models)!==JSON.stringify(models)||casBindings.some(b=>!(prior.casBindings??[]).some(x=>x.cas===b.cas&&x.unit===b.unit&&x.text===b.text))){
     const bindings=[];
     if(digest)for(const [si,section] of sections.entries())for(const [ui,unit] of (section.units??[]).entries())for(const sku of skus){
      if(typeof unit.text==='string'&&new RegExp('(?<![A-Z0-9-])'+sku+'(?![A-Z0-9-])','iu').test(unit.text))bindings.push({sku,si,section,ui,unit,text:unit.text});
     }
-    ordinaryTyped.set(sections,{skus,models,digest,bindings,onlyTyped:Boolean(typed.onlyTyped)});
+    ordinaryTyped.set(sections,{skus,models,digest,bindings,casBindings,onlyTyped:Boolean(typed.onlyTyped)});
    }
   }
   queuedDocuments.add(sections);drain();

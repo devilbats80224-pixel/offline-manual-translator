@@ -10,15 +10,38 @@ export const publicChemicalKey='paperflow.verified-public-chemical-identity.v1';
 const evidenceUrl=cid=>source+'/compound/'+cid;
 export function approvedChemicalIds(sections,known=[]){
  const checked=new Set(known),ids=new Set();
- for(const section of (Array.isArray(sections)?sections:[]).slice(0,50)){
-  for(const unit of (section.units??[]).slice(0,2000)){
-   const text=String(unit?.text??'').slice(0,1500).normalize('NFKC');
+ for(const section of (Array.isArray(sections)?sections:[])){
+  for(const unit of (section.units??[])){
+   const text=String(unit?.text??'').normalize('NFKC');
    for(const match of text.matchAll(/\bCAS(?:[ \t]+(?:RN|No\.?))?[ \t]*[:#]?[ \t]*(\d{2,7}-\d{2}-\d)(?![\w-])/gi)){
     const id=match[1];if(registry.has(id)&&!checked.has(id))ids.add(id);
    }
   }
  }
  return [...ids];
+}
+// Fallback-only chemical evidence. A printed public CAS and its exact
+// failed chemical-name owner must share the actual source section. A normal
+// approved identifier or unrelated failed sentence does not request PubChem.
+export function failedChemicalBindings(sections,failedUnits,known=[]){
+ const unresolved=new Set(failedUnits),result=[];
+ for(const [si,section] of (Array.isArray(sections)?sections:[]).entries()){
+  const ids=approvedChemicalIds([section],known);
+  for(const [ui,unit] of (section.units??[]).entries()){
+   if(!unresolved.has(unit)||typeof unit.text!=='string')continue;
+   const text=unit.text.normalize('NFKC').toLowerCase();
+   for(const cas of ids){
+    const aliases=registry.get(cas).aliases;
+    if(!aliases.some(alias=>new RegExp('(?<![a-z0-9])'+alias+'(?![a-z0-9])','u').test(text))&&!approvedChemicalIds([{units:[unit]}]).includes(cas))continue;
+    result.push({cas,si,ui,section,unit,text:unit.text});
+   }
+  }
+ }
+ return result;
+}
+export function currentFailedChemicalBinding(sections,b){
+ try{return sections[b.si]===b.section&&b.section.units[b.ui]===b.unit&&b.unit.text===b.text&&failedChemicalBindings(sections,[b.unit]).some(x=>x.cas===b.cas&&x.unit===b.unit);}
+ catch{return false;}
 }
 function publicIdentity(cas,item){
  const anchor=registry.get(cas);

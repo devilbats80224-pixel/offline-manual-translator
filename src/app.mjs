@@ -114,6 +114,7 @@ import {createPortableBackup,readPortableBackup,authorizePortableMemory} from '.
 import {createCoreWorkflowState,retireObsoleteCoreWorkflowPreferences,normalizeAutomaticGlossary,automaticGlossaryForProfile,createAutomaticStorageProtection} from './automatic-workflow.mjs';
 import {normalizeApprovedOfficeDraft,staleOfficeAliasDraft,officePublicDraftSense} from './office-draft-recovery.mjs';
 import {createOrdinaryEquipmentLookup,ordinaryEquipmentPlan,ordinaryProvider,ordinarySearchLink,supportsOrdinaryBatch} from './ordinary-equipment-lookup.mjs';
+import {failedChemicalBindings} from './public-chemical-identity.mjs';
 import {publicDiscoveryKey} from './public-research-discovery.mjs';
 import {createPublicTechnicalReferenceLookup,readLocalPublicTechnicalReference,publicTechnicalReferenceKey} from './public-technical-reference.mjs';
 import {createNativeSentenceFallback} from './native-sentence-fallback.mjs';
@@ -336,7 +337,8 @@ const startPublicFor=(job,failed=[])=>{
  const plan=ordinaryEquipmentPlan({...job,doc:{...job.doc,sections:[{units:failed.map(d=>d.u)}]}}),known=termsFor(job);
  const skus=plan.filter(x=>x.kind==='catalog-part'&&!known.has(x.query.toLowerCase())).map(x=>x.query),
  models=plan.filter(x=>x.kind==='catalog-model'&&!known.has(x.query.toLowerCase())).map(x=>x.query);
- if(skus.length||models.length)publicCatalog.startFor(job.doc.sections,{documentDigest:job.doc.fileDigest,skus,models,onlyTyped:true});
+ const casBindings=failedChemicalBindings(job.doc.sections,failed.map(d=>d.u));
+ if(skus.length||models.length||casBindings.length)publicCatalog.startFor(job.doc.sections,{documentDigest:job.doc.fileDigest,skus,models,casBindings,onlyTyped:true});
 };
 function fillBundledReference(){
  const fab=parseGlossary(defaultTerms('fab')).size, litho=parseGlossary(defaultTerms('litho')).size;
