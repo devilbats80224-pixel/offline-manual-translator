@@ -132,7 +132,7 @@ test('selected fresh partial writer preserves omitted original source pages and 
  assert.match(app,/out.retainedOriginalDraftPages.join\('、'\)/u);
 });
 
-test('fresh clean-derived selected complete frame retains partial Save despite unrelated held graphic sibling',()=>{
+test('fresh clean-derived selected complete frame retains partial Save despite unrelated held graphic sibling',async()=>{
  const fragment=section('function currentIndependentMountedVisualDraft(','async function saveIndependentMountedVisualDraft(');
  let selected=2,live=true,reading=true;
  const doc={renderComparison:true,fileDigest:'a'.repeat(64),sections:[{p:1},{p:2},{p:3}]},j={doc,sections:[{},{},{}],imageSections:[{publicImageSourceReadings:[{}]},{},{}],reviewedPackCheck:'miss'};
@@ -141,7 +141,15 @@ test('fresh clean-derived selected complete frame retains partial Save despite u
  const stage={dataset:{ready:'true',imagesReady:'true',updating:'false',visualDraftSnapshot:'true',page:'2'}},$=id=>id==='pdf-compare-stage'?stage:{value:String(selected)};
  const run=new Function('__LITE__','fullSopOffline','syntheticPublic','ordinaryVisualCompletionStates','$','compareJob','currentFreshOrdinaryInspection','isCapturedVisualDraftFrame','eligibleCurrentMountedVisualDraftReading','currentOrdinaryMountedVisualDraftFrames',fragment+'return currentIndependentMountedVisualDraft;')(false,false,false,new WeakMap([[j,q]]),$,j,(_q,_j,p,f)=>live&&p===2&&f===fresh&&j.imageSections[1]===fresh.image,x=>x===frame,()=>reading,()=>[]);
  assert.deepEqual(run(j,()=>live),[frame]);
- reading=false;assert.deepEqual(run(j,()=>live),[]);reading=true;
+ // A public logical bundled draft need not have a raw installed frame.
+ // It must use the exact same current selected fresh physical receipt.
+ j.bundledDraftRevision='current-derived';j.reviewedPackCheck='draft';j.bundledDraftPrior={};assert.deepEqual(run(j,()=>live),[frame]);
+ const admission=section('function documentSaveAvailable(','// The batch owns its entire lifetime');
+ const enabled=new Function('strictNativePreparationReady','currentIndependentMountedVisualDraft','ordinaryVisualCompletionStates','current','loading','queuedExport','running','activeBatch','readyDocument','syntheticPublic',admission+'return documentSaveAvailable;')(()=>false,run,new WeakMap([[j,q]]),j,false,null,null,null,()=>false,false);assert.equal(enabled(j),true);
+ const reservation=section('async function reserveDocumentExport(','function requireDocumentExportIntent('),context={},generation={current:()=>live,context},reserve=()=>new Function('documentSaveAvailable','current','activeBatch','nativeSelectionEpoch','captureDocumentRenderGeneration','requireCurrentRenderGeneration','jobs','cancelled','readyDocument','ordinaryVisualCompletionStates','currentIndependentMountedVisualDraft','syntheticPublic','outputCoverageCurrent','coverageRevision','running','loading','queuedExport',reservation+'return reserveDocumentExport;')(enabled,j,null,1,()=>generation,()=>{},[j],false,()=>false,new WeakMap([[j,q]]),run,false,()=>live,()=>1,false,false,null);
+ const bundledIntent=await reserve()();assert.ok(bundledIntent?.current());assert.equal(bundledIntent.context,context);
+ j.bundledDraftRevision=null;j.reviewedPackCheck='miss';assert.equal(enabled(j),true);const cleanIntent=await reserve()();assert.ok(cleanIntent?.current());
+ reading=false;assert.equal(cleanIntent.current(),false);assert.equal(await reserve()(),null);assert.equal(enabled(j),false);assert.deepEqual(run(j,()=>live),[]);reading=true;
  j.imageSections[1]={};assert.deepEqual(run(j,()=>live),[]);j.imageSections[1]=fresh.image;
  q.strictPreviewPages.set(2,true);assert.deepEqual(run(j,()=>live),[]);q.strictPreviewPages.clear();
  q.mountedVisualDraftFrames.set(2,{...frame});assert.deepEqual(run(j,()=>live),[]);q.mountedVisualDraftFrames.set(2,frame);

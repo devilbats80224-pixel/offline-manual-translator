@@ -47,3 +47,14 @@ test('ready ordinary exact owners take one composition and skip only the post-pa
  assert.match(app,/ordinaryReadyCover=.*imagesReady&&!bodyOnly\?prepareOrdinaryAdaptivePreviewCover/u);
  assert.match(app,/const deferNativeProof=!ordinaryReady&&/u);assert.match(app,/if\(!audit\|\|currentMountedPreparedNativePreviewFile\(j\)\)return; \/\/ The mounted issued artifact already has independent source\/physical proof/u);
 });
+
+
+test('new current independently completed selected checkpoint replaces prior mounted snapshot without native reprocessing or stale frame export',async()=>{
+ const lo=app.indexOf('function refreshMountedOrdinarySnapshot('),hi=app.indexOf('function refreshPdfPreviewProgress(',lo);assert.ok(lo>=0&&hi>lo);
+ const j={doc:{}},stage={dataset:{ready:'true',page:'2',visualDraftSnapshot:'true',updating:'false'}},selection={value:'2'},old={page:2,current:()=>true},next={page:2,current:()=>true},final={page:2,current:()=>true},q={generation:{current:()=>true},frames:new Map([[2,next]]),mountedVisualDraftFrames:new Map([[2,old]])},states=new WeakMap([[j,q]]),tasks=[],buttons=[];
+ const mount=(job,page,node,current)=>new Promise(resolve=>tasks.push({page,current,finish:()=>{if(!current())return resolve(false);q.mountedVisualDraftFrames.set(page,q.frames.get(page));node.dataset.updating='false';resolve(true);}}));
+ const run=new Function('current','compareJob','ordinaryVisualCompletionStates','$','cancelled','ordinarySaveHandoffPending','ordinarySaveWaitingJob','pdfPreviewSaveReserved','activeNativeUiRenderTicket','mountOrdinaryVisualCompletionFrame','setButtons','let compareTicket=1;'+app.slice(lo,hi)+'return refreshMountedOrdinarySnapshot;')(j,j,states,id=>id==='pdf-compare-stage'?stage:selection,false,false,null,()=>false,null,mount,()=>buttons.push(stage.dataset.updating));
+ assert.equal(run(j,q),true);assert.equal(stage.dataset.updating,'true');assert.equal(tasks.length,1);assert.equal(run(j,q),true);assert.equal(tasks.length,1);
+ q.frames.set(2,final);assert.equal(run(j,q),true);assert.equal(tasks.length,2);assert.equal(tasks[0].current(),false);tasks[0].finish();tasks[1].finish();await Promise.resolve();assert.equal(q.mountedVisualDraftFrames.get(2),final);assert.equal(stage.dataset.updating,'false');assert.equal(run(j,q),false);
+ selection.value='1';q.frames.set(2,next);assert.equal(run(j,q),false);assert.equal(tasks.length,2);assert.match(app,/refreshMountedOrdinarySnapshot\(j,q\);\n if\(fullSopOffline/u);
+});
