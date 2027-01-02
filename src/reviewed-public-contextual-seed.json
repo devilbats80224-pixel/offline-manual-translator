@@ -284,12 +284,42 @@
     {
       "scope": "fab:document-f0d40bf22a3232151c25116b5c7320b775e0e84d4df0f60b9272a90547036c04",
       "edition": "f0d40bf22a3232151c25116b5c7320b775e0e84d4df0f60b9272a90547036c04",
+      "page": 4,
+      "unitSha": "39dc0a4d75f8c5f63d97791606f18ff0e14efbb1522a4f9890ccf96e46b091f4",
+      "targetSha": "9b9d4c7c5c3386c6c91f1cbf07d60832db07b550848e6358da7ccdafd267272f",
+      "pageSha": "d6b2c7934480cc851fbc1afa24b8bf08266b045dca80dcf17eaf93b810b2feb2",
+      "reviewSha": "6c1c2fbd61ebd7a781a5dc43a5f2bceaee32830ee0334466a151a4c05bb1d4c5",
+      "translation": "針對角落及沉積物較厚的區域，使用去離子水稍微沾濕的 HT179028D 280 Grit 研磨頭（ScrubTIP® Swab）。（見圖 9）"
+    },
+    {
+      "scope": "fab:document-f0d40bf22a3232151c25116b5c7320b775e0e84d4df0f60b9272a90547036c04",
+      "edition": "f0d40bf22a3232151c25116b5c7320b775e0e84d4df0f60b9272a90547036c04",
       "page": 5,
       "unitSha": "c9f3771051b7e3c3c0791e5aea3084b2209cd866d95c59a2e5072c4dc248822c",
       "targetSha": "3114b36d3ae156a1f631a5889cd027a653d0c4057ddc6aa35f3a33c04b7d3881",
       "pageSha": "5cd57f6404b27107e8fafc13fd19c2a27e525f341aa6368ada130f93b56f03bb",
       "reviewSha": "a43b1f1dc7b0a1df1ad5d1ef95b8549ddd955a58a8fb98920f1e2d8f72c8499d",
       "translation": "依照步驟 5 至 9，繼續刷洗腔室所有部位，直到所有製程殘留物去除。務必徹底清潔各通道開口區域。（見圖 12）"
+    },
+    {
+      "scope": "fab:document-b77de5a6d48c50b209f2e2e325d121d181bf1f6c906e74eb5fbce2162891e7a3",
+      "edition": "b77de5a6d48c50b209f2e2e325d121d181bf1f6c906e74eb5fbce2162891e7a3",
+      "page": 7,
+      "unitSha": "49d76e32879d31236890a4d6879d5f983c86e7d2c25f160d106a3a0653d3de1b",
+      "targetSha": "a783d266fb70e6f9c62161176671acd7d63bfc65d6196baa41a7cb3f83ab66f8",
+      "pageSha": "d5d3c34d24dc946028605ceff50561bf4ac6801e098c562656a1386cde7b4242",
+      "reviewSha": "d370177bc01cc9087304695ff067198978cd4044f6990e9b43be33b59424873a",
+      "translation": "取充分浸濕的 MiraSWABS® 無塵棉棒，擦除整個加熱板總成內所有難以觸及區域的沉積物。（見圖 18 & 19）"
+    },
+    {
+      "scope": "fab:document-b77de5a6d48c50b209f2e2e325d121d181bf1f6c906e74eb5fbce2162891e7a3",
+      "edition": "b77de5a6d48c50b209f2e2e325d121d181bf1f6c906e74eb5fbce2162891e7a3",
+      "page": 7,
+      "unitSha": "266db34fe908b985f29a1a0f9eb75da337c45e80b38e9da7447a9b3cb97d65b3",
+      "targetSha": "a1f728daddc550c7956098b8fea42987b72686d6d220d6f9a9e934bfa16d0a6e",
+      "pageSha": "d5d3c34d24dc946028605ceff50561bf4ac6801e098c562656a1386cde7b4242",
+      "reviewSha": "39d7950efe52af87cd699925ff7db7086e94c9744b064f33975a4a933487e749",
+      "translation": "務必搭配使用 MiraWIPES® 高纖無塵布與 MiraSWABS® 無塵棉棒，因為棉棒可清除整個蝕刻機加熱板難以觸及區域內鬆動的沉積物。"
     },
     {
       "scope": "fab:document-dc6fb99874c296f7c1da9aec8709c98fc355fa925f63466d8fbe76a14b5aac7b",
@@ -660,6 +690,26 @@
       "pageSha": "d44990730d795b276f284a288bb9a4b1f908e122756dc52a0cb4f6258198b846",
       "reviewSha": "7f401f878f195e745a04b557415ceb0134f49a2130d17fb925d4417081ea9a01",
       "translation": "3. 進行 6-inch 晶圓處理時，只需將晶圓放入晶圓匣，載入前不需要進行晶圓定向。"
+    },
+    {
+      "scope": "fab:document-59d42b5af1b75860e635233d988bef6182cba92b07302a07b9a68f3d7009244a",
+      "edition": "59d42b5af1b75860e635233d988bef6182cba92b07302a07b9a68f3d7009244a",
+      "page": 2,
+      "unitSha": "e29fa42577399e66012ce8e198261446e972f270994455935510250b39472c0d",
+      "targetSha": "5786acb419780507d657d709e6f84f9f5e3b689f201f1f4e4d8169036f443b32",
+      "pageSha": "4649e0e4fc1056fb7d908029c7218fc7b41f14c5c786043eea1135d13059a764",
+      "reviewSha": "402d9eaaf75691d03300f1c777d96f0c13ba0945496b5ea0d1df6f5e83a0919d",
+      "translation": "在保養程序的初始階段，務必將擺動式閥門的步進馬達留在閥體上（見圖 1）。"
+    },
+    {
+      "scope": "fab:document-59d42b5af1b75860e635233d988bef6182cba92b07302a07b9a68f3d7009244a",
+      "edition": "59d42b5af1b75860e635233d988bef6182cba92b07302a07b9a68f3d7009244a",
+      "page": 2,
+      "unitSha": "69618a49c7f7b74c70b30db39ba219ae8c565f8cfb363339f2e918648802a3f9",
+      "targetSha": "ffd30b45bf2acb3850a99b9784da154733a60c72b98daf87d836b782a7db7852",
+      "pageSha": "4649e0e4fc1056fb7d908029c7218fc7b41f14c5c786043eea1135d13059a764",
+      "reviewSha": "f39e96ca959e05780e5338548aa1c67926ef19764e59f55abd75ac359ff548c0",
+      "translation": "拆卸並移除 VAT 閥門的所有其他組件。"
     },
     {
       "scope": "fab:document-59d42b5af1b75860e635233d988bef6182cba92b07302a07b9a68f3d7009244a",
