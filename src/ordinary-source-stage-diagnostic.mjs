@@ -38,7 +38,17 @@ retainedPhysicalStages.add('graphic-fragment-reviewed-ui-source-legibility-held'
 for(const reason of ['route-lease','route-generic','route-native','route-source','lease','absent','edition','page','section','source-seal','current','exception'])retainedPhysicalStages.add('retained-raw-cache-'+reason+'-held');
 const retainedOwnerRefusal=/^retained-physical-owner-(0|[1-9][0-9]*)-(no-reading|raw-owner|show-owner|show-style|shared-owner|current-reading-held|protected-source|mixed-color|target-fit)-held$/u;
 const retainedOwnerFringe=/^retained-physical-owner-(0|[1-9][0-9]*)-source-fringe-current$/u;
-export const isRetainedPhysicalStage=stage=>retainedPhysicalStages.has(stage)||typeof stage==='string'&&Number.isSafeInteger(Number((retainedOwnerRefusal.exec(stage)??retainedOwnerFringe.exec(stage))?.[1]));
+// Owner-local diagnostics are source ordinal plus closed reason only. No text,
+// coordinates, paths or arbitrary caller strings, and no authority.
+const authoredOwnerReasons=new Set(['semantic','viewport','source-role-scene','trace','source-role-membership','source-height','raw-line','show-match','show-identity','source-current','marks','foreign-geometry','foreign-geometry-native','foreign-geometry-link-scope','foreign-geometry-link-overlap','foreign-geometry-source-current','inline-authored-source','source-role-unadmitted','authored-roles','authored-alias','crop-geometry','shared-mark-source-current','shared-mark-source-delta','shared-show-clean','inline-authored-clean','inline-authored-source-support','local-original','local-clean','host-conflict','natural-delta','natural-ink-fit','target-fit','target-current','exception','mark-delta-input','mark-delta-mark-geometry','mark-delta-mark-owner','mark-delta-blocked','mark-delta-retained-vector','mark-delta-foreign-text','mark-delta-backing','mark-delta-ink','mark-delta-host-current','mark-delta-current','mark-delta-mark-coverage','mark-delta-exception','mark-delta-no-text-plane']);
+export function ordinaryAuthoredOwnerRefusalStage(ordinal,reason){
+ return Number.isSafeInteger(ordinal)&&ordinal>=0&&authoredOwnerReasons.has(reason)?'local-authored-owner-'+ordinal+'-'+reason+'-held':null;
+}
+function isOrdinaryAuthoredOwnerRefusal(stage){
+ const m=typeof stage==='string'&&/^local-authored-owner-(0|[1-9][0-9]*)-([a-z-]+)-held$/u.exec(stage);
+ return !!m&&ordinaryAuthoredOwnerRefusalStage(Number(m[1]),m[2])===stage;
+}
+export const isRetainedPhysicalStage=stage=>retainedPhysicalStages.has(stage)||isOrdinaryAuthoredOwnerRefusal(stage)||typeof stage==='string'&&Number.isSafeInteger(Number((retainedOwnerRefusal.exec(stage)??retainedOwnerFringe.exec(stage))?.[1]));
 // Exact onHold reasons emitted by reflowOrdinaryLocalTarget and prefixed
 // by the actual local multiline caller. No arbitrary error/detail strings.
 export const ordinaryLocalTargetFitHoldStages=Object.freeze(['input','backdrop','source-vacancy','canvas','plan','ink-role','empty-run','alpha-outside','alpha-crop-edge','alpha-protected','alpha-source-stale','alpha-no-vacancy','exception'].map(reason=>'local-multiline-target-fit-'+reason+'-held'));

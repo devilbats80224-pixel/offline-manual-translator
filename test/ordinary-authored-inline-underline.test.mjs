@@ -319,3 +319,20 @@ test('actual Fo27p2 doubly marked SKU row uses each exact target token, not the 
  assert.equal(bindOrdinaryAuthoredUnderline({...f,annotations:[{rect:rows[0].box,subtype:'Link'}]}),null);
  const styles=ordinaryUnderlineTargetStyles({ink:'#000000',bold:false,italic:false},[],bound,target);assert.deepEqual(styles.filter(r=>r.underlineOffset!==undefined).map(r=>target.slice(r.start,r.end)),['HT4536D','HT4754']);
 });
+
+test('shared authored mark refusal reports exact owner and closed first physical reason without changing authority',async()=>{
+ const {proveOrdinarySharedAuthoredMarkDelta}=await import('../src/ordinary-authored-inline-underline.mjs');
+ const {ordinaryAuthoredOwnerRefusalStage,isRetainedPhysicalStage}=await import('../src/ordinary-source-stage-diagnostic.mjs');
+ const {ordinaryVisualStageEvidence,appendOrdinaryVisualStageEvidence}=await import('../src/ordinary-visual-completion.mjs');
+ const f=fixture({code:'HT4790',source:'Use HT4790',target:'使用 HT4790'});
+ const marks=bindOrdinaryAuthoredUnderline(f);assert.equal(marks?.length,1);
+ const w=3,h=3,markFree=new Uint8ClampedArray(w*h*4).fill(255),noText=markFree.slice(),pixel=(1*w+1)*4;
+ noText.set([0,112,192,255],pixel);
+ const seen=[],args={marks,project:()=>[1,1,2,2],mounted:noText.slice(),host:noText.slice(),noText,markFree,width:w,height:h,supports:[[0,0,3,3]],blocked:()=>false,retainedVector:()=>false,foreignTextBlocked:()=>false,current:()=>true,onRefusal:r=>seen.push(r)};
+ assert.ok(proveOrdinarySharedAuthoredMarkDelta(args));assert.deepEqual(seen,[]);
+ for(const [reason,change] of [['foreign-text',{foreignTextBlocked:()=>true}],['retained-vector',{retainedVector:()=>true}],['blocked',{blocked:()=>true}],['host-current',{host:markFree}],['mark-coverage',{noText:markFree}]]){
+  seen.length=0;assert.equal(proveOrdinarySharedAuthoredMarkDelta({...args,...change}),null);assert.deepEqual(seen,[reason]);
+  const stage=ordinaryAuthoredOwnerRefusalStage(7,'mark-delta-'+reason);assert.ok(isRetainedPhysicalStage(stage));const entries=[];appendOrdinaryVisualStageEvidence(entries,ordinaryVisualStageEvidence({stage},12));assert.deepEqual(entries,[{stage,elapsedMs:12}]);
+ }
+ assert.equal(ordinaryAuthoredOwnerRefusalStage(7,'raw private text'),null);assert.equal(ordinaryAuthoredOwnerRefusalStage(-1,'show-match'),null);
+});
