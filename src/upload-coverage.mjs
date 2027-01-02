@@ -215,20 +215,25 @@ export function ordinaryStoredQualityNeedsCheck(source,target,context){
  if(reading.state==='quality-screen'&&reading.issues.length===1&&reading.issues[0]==='printed-numeric-order-screen'&&sameThicknessPartRoles(source,target))return false;
  return ['quality-screen','missing-target','target-needs-role-review','unchanged-needs-role-review'].includes(reading.state);
 }
-export async function revalidateOrdinaryStoredDraft({source,target,context,proof,current,approved=false,repair,accept}){
- if(approved||!ordinaryStoredQualityNeedsCheck(source,target,context))return null;
+export async function revalidateOrdinaryStoredDraft({source,target,context,proof,current,approved=false,repair,accept,onStage}){
+ if(approved){onStage?.('approved-current');return null;}
+ if(!ordinaryStoredQualityNeedsCheck(source,target,context)){onStage?.('stored-screen-clear');return null;}
+ onStage?.('stored-screen-needs-repair');
  const held=()=>({text:source,untranslated:true,review:true,verifiedProcedure:false,issue:'stored-draft-quality-held'});
- if(!current()||!boundDraftSourceCurrent(proof,source))return held();
+ if(!current()||!boundDraftSourceCurrent(proof,source)){onStage?.('source-proof-held');return held();}
  const record=sourceContexts.get(proof.token),key=record.page+':'+proof.ordinal;
  let attempts=storedAttempts.get(record.whole);if(!attempts){attempts=new Set();storedAttempts.set(record.whole,attempts);}
  // Only a complete native prose row is eligible for new local inference.
  // Unknown isolated IDs, fragments and protected printed roles stay held.
- if(typeof repair!=='function'||printedLiteralPolicy(source,{...context,maintenanceContext:context.maintenance}).preserve||
-    !/[.!?]$/u.test(source.trim())||(source.match(/[A-Za-z]{2,}/gu)?.length??0)<4||attempts.has(key))return held();
- attempts.add(key);
- let fixed;try{fixed=await repair(source);}catch{return held();}
+ if(typeof repair!=='function'){onStage?.('local-repair-unavailable');return held();}
+ if(printedLiteralPolicy(source,{...context,maintenanceContext:context.maintenance}).preserve){onStage?.('source-literal-held');return held();}
+ if(!/[.!?]$/u.test(source.trim())||(source.match(/[A-Za-z]{2,}/gu)?.length??0)<4){onStage?.('source-role-held');return held();}
+ if(attempts.has(key)){onStage?.('owner-already-attempted');return held();}
+ attempts.add(key);onStage?.('local-repair-start');
+ let fixed;try{fixed=await repair(source);}catch{onStage?.('local-repair-threw');return held();}
  if(!current()||!boundDraftSourceCurrent(proof,source)||!fixed||fixed.untranslated||fixed.issue||typeof fixed.text!=='string'||
-    screenReading(source,fixed.text,context).state!=='reading-screen-clear'||!accept(fixed.text)||!admitsDomainSentence(source,fixed.text)||!current()||!boundDraftSourceCurrent(proof,source))return held();
+    screenReading(source,fixed.text,context).state!=='reading-screen-clear'||!accept(fixed.text)||!admitsDomainSentence(source,fixed.text)||!current()||!boundDraftSourceCurrent(proof,source)){onStage?.('local-repair-result-held');return held();}
+ onStage?.('local-repair-result-current');
  return {text:fixed.text,review:true,caution:fixed.caution===true,verifiedProcedure:fixed.verifiedProcedure===true,untranslated:false};
 }
 // Fresh OCR observation is in-memory only; a deserialized section cannot

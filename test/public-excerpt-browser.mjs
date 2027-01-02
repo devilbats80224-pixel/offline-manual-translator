@@ -51,7 +51,12 @@ try{
  // claim that the current model fails to translate this known public phrase.
  if(unsupportedProvider){
   await installFixtureTranslationReply(ctx);
-  await ctx.addInitScript(()=>{if(sessionStorage.getItem('fixture-provider-recovered'))return;globalThis.fixtureUnsupportedTranslationCalls=0;const send=Worker.prototype.postMessage;Worker.prototype.postMessage=function(m,...args){const reply=globalThis.fixtureTranslationReply(m,text=>{if(text==='Safety check')return '安全檢查';globalThis.fixtureUnsupportedTranslationCalls++;return 'unverified word sequence';});if(reply.handled){queueMicrotask(()=>this.dispatchEvent(new MessageEvent('message',{data:{type:'result',id:m.id,value:reply.value}})));return;}return send.call(this,m,...args);};});
+  await ctx.addInitScript(()=>{if(sessionStorage.getItem('fixture-provider-recovered')){
+   globalThis.fixtureRecoveredWorkerSends={prepare:0,translate:0,'translate-batch':0,'native-inventory':0};
+   const send=Worker.prototype.postMessage;
+   Worker.prototype.postMessage=function(m,...args){if(Object.hasOwn(globalThis.fixtureRecoveredWorkerSends,m?.type))globalThis.fixtureRecoveredWorkerSends[m.type]++;return send.call(this,m,...args);};
+   return;
+  }globalThis.fixtureUnsupportedTranslationCalls=0;const send=Worker.prototype.postMessage;Worker.prototype.postMessage=function(m,...args){const reply=globalThis.fixtureTranslationReply(m,text=>{if(text==='Safety check')return '安全檢查';globalThis.fixtureUnsupportedTranslationCalls++;return 'unverified word sequence';});if(reply.handled){queueMicrotask(()=>this.dispatchEvent(new MessageEvent('message',{data:{type:'result',id:m.id,value:reply.value}})));return;}return send.call(this,m,...args);};});
  }
 
  // Synthetic file only: treat its exact binary SHA as registered. This is
@@ -166,7 +171,9 @@ try{
  assert.equal((await publicQueueSnapshot()).stage,'ready','pending source must recover when local provider is available');
  assert.deepEqual(await page.locator('#results pre[data-side=source]').allTextContents(),[novelPhrase]);
  const recovered=await page.locator('#results pre[data-side=translation]').allTextContents();
- const requiredRecoveredConcepts=['電漿蝕刻腔室','減少缺陷','缺陷分析','缺陷分類','真空密封'],recoveryDiagnostics={case:'public-source-current-provider-recovered',sourceSHA:createHash('sha256').update(novelPhrase).digest('hex'),rows:recovered.length,targets:recovered.map(text=>({sha:createHash('sha256').update(text).digest('hex'),length:text.length,hasHan:/\p{Script=Han}/u.test(text),concepts:requiredRecoveredConcepts.map((term,ordinal)=>({ordinal,termSHA:createHash('sha256').update(term).digest('hex'),present:text.includes(term)}))})),status:(await publicQueueSnapshot()).stage,referenceQueries:requests.length,previouslyVerifiedQueries:afterLearning,supplementalRequests:supplemental.length,blockedRequests:blocked.length};
+ const requiredRecoveredConcepts=['電漿蝕刻腔室','減少缺陷','缺陷分析','缺陷分類','真空密封'],recoveryDiagnostics={case:'public-source-current-provider-recovered',sourceSHA:createHash('sha256').update(novelPhrase).digest('hex'),rows:recovered.length,targets:recovered.map(text=>({sha:createHash('sha256').update(text).digest('hex'),length:text.length,hasHan:/\p{Script=Han}/u.test(text),concepts:requiredRecoveredConcepts.map((term,ordinal)=>({ordinal,termSHA:createHash('sha256').update(term).digest('hex'),present:text.includes(term)}))})),status:(await publicQueueSnapshot()).stage,referenceQueries:requests.length,previouslyVerifiedQueries:afterLearning,supplementalRequests:supplemental.length,blockedRequests:blocked.length,
+    blockedRouteTypes:blocked.map(r=>typeof r==='object'?{method:r.method,origin:r.origin,pathSHA:createHash('sha256').update(r.path).digest('hex')}:{method:'previous-stage',urlSHA:createHash('sha256').update(r).digest('hex')}),
+    recoveredRoute:await page.evaluate(()=>{const tab=document.querySelector('.doc-tab'),status=document.querySelector('#status');let stored,engine;try{stored=JSON.parse(tab?.dataset.storedRecoveryTrace??'null');engine=JSON.parse(localStorage.getItem('paperflow.engine-diagnostic.v1')??'null');}catch{}return {restored:tab?.dataset.historyRestored==='true',pack:tab?.dataset.reviewedPackCheck??null,bundled:tab?.dataset.bundledDraftCheck??null,processing:tab?.dataset.processing??null,stored,engine:engine?{stage:engine.stage,error:engine.error,recovery:engine.recovery}:null,enginePhase:status?.dataset.enginePhase??null,workerSends:globalThis.fixtureRecoveredWorkerSends??null};})};
  assert.equal(recovered.length,1,JSON.stringify(recoveryDiagnostics));assert.ok(requiredRecoveredConcepts.every(text=>recovered[0].includes(text)),JSON.stringify(recoveryDiagnostics));
  assert.equal(requests.length,afterLearning);assert.deepEqual(supplemental,[]);assert.deepEqual(blocked,[]);
  await page.reload({timeout:90000});
