@@ -400,7 +400,7 @@ export function ordinaryLocalCropAdmissible({area,pixelBounds,pageSize,shows,nat
  }catch{return false;}
 }
 export async function prepareNativeLocalMultilinePreview({unit,committedTarget=unit?.tr,source,sourceSession=null,sourceDocument=null,sourceSection=null,sourceOrdinal=null,edition,page,list,OPS,before,target,viewport,current,createCanvas,onStage,context={maintenanceContext:true},ordinaryVisual=false,ordinaryCleanToken=null,sourceRoleOnly=false,requireOrdinaryAuthoredInline=false,countedSiblingCurrent=null,onForeignOwnerPending}={}){
- const made=[],note=p=>{try{onStage?.("local-multiline-"+p);}catch{}},ownerRefusal=p=>{if(requireOrdinaryAuthoredInline){const stage=ordinaryAuthoredOwnerRefusalStage(sourceOrdinal,p);if(stage)try{onStage?.(stage);}catch{}}},hold=p=>{ownerRefusal(p);note(p+"-held");return null;};try{
+ const made=[],note=p=>{try{onStage?.("local-multiline-"+p);}catch{}},ownerRefusal=p=>{if(requireOrdinaryAuthoredInline||ordinaryVisual===true){const stage=ordinaryAuthoredOwnerRefusalStage(sourceOrdinal,p);if(stage)try{onStage?.(stage);}catch{}}},hold=p=>{ownerRefusal(p);note(p+"-held");return null;};try{
   note("begin");
   const orig=unit?.orig;let translated=committedTarget,boxes=unit?.boxes;
   // Reuse the actual adjacent native owner's current translation. An open

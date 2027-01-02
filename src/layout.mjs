@@ -14,7 +14,7 @@ import {openLegacyLayout,legacyOfficeOutputExtension} from './legacy-office-layo
 import {captureScopedNeighborSourceOwner,restoreScopedNeighborSourceClearance} from './scoped-neighbor-source-clearance.mjs';
 import {ordinaryAuthoredUnderlineCandidate,ordinaryAuthoredInlineRouteOwners} from './ordinary-authored-inline-underline.mjs';
 import {classifyOrdinaryLinkedInlineSkuRoute,bindOrdinaryLinkedInlineSku,proveOrdinaryLinkedSkuCrop,prepareOrdinaryLinkedSkuAnnotationRelocation} from './ordinary-linked-inline-sku.mjs';
-import {preparedNativePreviewPhases,ordinarySourceStage,ordinaryFastHoldStages,isRetainedPhysicalStage,atomicOrdinarySupplementBoundaryPhase,finalAdaptiveGuardsCurrent} from './ordinary-source-stage-diagnostic.mjs';
+import {preparedNativePreviewPhases,ordinarySourceStage,ordinaryFastHoldStages,isRetainedPhysicalStage,atomicOrdinarySupplementBoundaryPhase,finalAdaptiveGuardsCurrent,ordinaryAuthoredOwnerRefusalStage} from './ordinary-source-stage-diagnostic.mjs';
 import {readFreshReviewedGraphicNotes,readFreshReviewedUISourceCells,hasFreshReviewedUISourcePage,reviewedUISourceDecoderOptions} from './fresh-reviewed-graphic-source.mjs';
 import {geometryFitSizes} from './geometry-fit-sizes.mjs';
 import {prepareClosedWhiteCaption,closedCaptionFragmentParts,ordinaryIndependentStrokeFootprints} from './ordinary-closed-caption.mjs';
@@ -6065,6 +6065,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
         const independentWhiteForeign=independentWhiteStrokes&&Array.isArray(photoRegions)?[...independentWhiteStrokes.map(r=>physical(r.box,1)),...photoRegions.map(q=>physical(q,1))].filter(b=>b[0]<b[2]&&b[1]<b[3]):null;
         const paintLocalReading=async(reading,sourceBytes,sourceSession,priorPending=null,allowDependency=true)=>{
             const {ordinal:rowId,unit,source,target:translation}=reading;
+            const localOwnerHeld=reason=>{const stage=ordinaryAuthoredOwnerRefusalStage(rowId,reason);if(stage)adaptiveNote(stage);return false;};
             if(linkedInlineRouteOwns(rowId)){adaptiveNote('ordinary-inline-owner-source-held');return false;}
             if(s.units[rowId]!==unit||!reading.current()||nativeRegion.placements.some(p=>p.rowId===rowId||p.memberOrdinals?.includes(rowId))){adaptiveNote('local-multiline-owner-skipped');return false;}
             const live=()=>pendingCurrent()&&!artwork.stopped()&&(ordinaryLocalOperation?ordinaryLocalOperation.current():localCover.current())&&reading.current()&&s.units[rowId]===unit&&!nativeRegion.placements.some(p=>p.rowId===rowId||p.memberOrdinals?.includes(rowId));
@@ -6124,20 +6125,21 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
               }
             }
             const prepared=await prepareNativeLocalMultilinePreview({unit,committedTarget:translation,requireOrdinaryAuthoredInline:authoredInlineRouteOwns(rowId),ordinaryVisual:ordinaryLocalVisual,ordinaryCleanToken:ordinaryHostCleanProof?.token,countedSiblingCurrent:countedNaturalPending.get(unit)?.current,source:sourceBytes,sourceSession,sourceDocument:sourceOwnerDocument,sourceSection:s,sourceOrdinal:rowId,edition:exactEdition,page:originalPage,list:opList,OPS:pdfjs.OPS,before,target:host,viewport:canvasViewport,current:live,onStage:adaptiveNote,onForeignOwnerPending:dependency=>{if(allowDependency&&ordinaryLocalVisual&&!exactOwnerLedger&&dependency.current()&&!dependency.committed(nativeRegion.placements))foreignDependentLocalOwners.set(rowId,{reading,pending:priorPending,dependency});},createCanvas:(w,h)=>Object.assign(document.createElement('canvas'),{width:w,height:h})});
-            if(!prepared||!prepared.current()||!live())return false;
+            if(!prepared)return false;if(!prepared.current()||!live())return localOwnerHeld('prepared-current');
             const tiles=prepared.boxes,hard=retainedPreviewHardBoxes();
             if(tiles.some(a=>hard.some(b=>a[0]<b[2]&&b[0]<a[2]&&a[1]<b[3]&&b[1]<a[3]))){
-              if(!ordinaryLocalVisual||lateLocalLedger){adaptiveNote('local-multiline-prior-overlap-held');return false;}
+              if(!ordinaryLocalVisual||lateLocalLedger){adaptiveNote('local-multiline-prior-overlap-held');return localOwnerHeld('prior-overlap');}
               const p=prepared.imageData,hostPixels=host.getImageData(prepared.x,prepared.y,p.width,p.height).data,originalPixels=before.getContext('2d').getImageData(prepared.x,prepared.y,p.width,p.height).data;
-              if(ordinaryRetainedOverlapConflict({original:originalPixels,host:hostPixels,next:p.data,width:p.width,height:p.height,x:prepared.x,y:prepared.y,priorText:hard,protectedBoxes:retainedPreviewHardBoxes(false)})){adaptiveNote('local-multiline-prior-overlap-held');return false;}
+              if(ordinaryRetainedOverlapConflict({original:originalPixels,host:hostPixels,next:p.data,width:p.width,height:p.height,x:prepared.x,y:prepared.y,priorText:hard,protectedBoxes:retainedPreviewHardBoxes(false)})){adaptiveNote('local-multiline-prior-overlap-held');return localOwnerHeld('prior-overlap');}
             }
             if(lateLocalLedger){
-              if(!commitProtectedLocalMultilinePreview({prepared,host,ledger:lateLocalLedger,current:live,verify:retainedPreviewProtectedCurrent})){adaptiveNote('local-multiline-host-protection-held');return false;}
+              if(!commitProtectedLocalMultilinePreview({prepared,host,ledger:lateLocalLedger,current:live,verify:retainedPreviewProtectedCurrent})){adaptiveNote('local-multiline-host-protection-held');return localOwnerHeld('commit-transaction');}
               lateLocalCommitted=true;
             }else{
               const backup=host.getImageData(prepared.x,prepared.y,prepared.imageData.width,prepared.imageData.height);
               host.putImageData(prepared.imageData,prepared.x,prepared.y);
-              if(!live()||!retainedPreviewProtectedCurrent()||(priorPending&&!adaptivePreviewGuards.every(check=>check()))){host.putImageData(backup,prepared.x,prepared.y);adaptiveNote('local-multiline-host-protection-held');return false;}
+              const ownerCommitRefusal=!live()?'commit-current':!retainedPreviewProtectedCurrent()?'commit-protected-owner':priorPending&&!adaptivePreviewGuards.every(check=>check())?'commit-prior-guard':null;
+              if(ownerCommitRefusal){host.putImageData(backup,prepared.x,prepared.y);adaptiveNote('local-multiline-host-protection-held');return localOwnerHeld(ownerCommitRefusal);}
             }
             for(let i=0;i<prepared.bounds.length;i++){const bounds=prepared.bounds[i];stampedRegions.push(bounds);directStampReceipts.set(bounds,{painted:tiles,box:tiles[i]});}
             nativeRegion.placements.push({rowId,source,translation,boxes:prepared.retainedLiteralSearchBox?[...tiles,prepared.retainedLiteralSearchBox]:tiles,...(prepared.separateLabelTargets?{separateLabelTargets:prepared.separateLabelTargets}:{}),previewOnly:true,saveVerified:false});
