@@ -64,7 +64,7 @@ function cachedJSON(row){return {query:{pages:[{pageid:row.pageid,ns:0,title:row
 export function cleanPublicTechnicalReferences(rows){
  if(!Array.isArray(rows))return [];
  const out=new Map();
- for(const x of rows.slice(0,500)){
+ for(const x of rows){
   if(!x||!allowedQuery(x.query)||!Number.isSafeInteger(x.pageid)||x.pageid<=0||typeof x.raw!=='string'||!/^\p{Script=Han}{2,24}$/u.test(x.raw)||!Array.isArray(x.publicAnchors))continue;
   const matched=roles.filter(r=>r.terms.test(x.query));if(matched.length!==1)continue;
   const role=matched[0],publicAnchors=[...new Set(x.publicAnchors.filter(w=>role.context.includes(w)&&!words(x.query).includes(w)))].sort();

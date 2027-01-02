@@ -50,7 +50,7 @@ function publicIdentity(cas,item){
 }
 export function cleanChemicalIdentities(rows){
  const unique=new Map();
- for(const row of (Array.isArray(rows)?rows:[]).slice(-30)){
+ for(const row of (Array.isArray(rows)?rows:[])){
   const value=publicIdentity(row?.cas,{CID:row?.cid,MolecularFormula:row?.formula,Title:row?.title});
   if(value&&row.source===value.source)unique.set(value.cas,value);
  }

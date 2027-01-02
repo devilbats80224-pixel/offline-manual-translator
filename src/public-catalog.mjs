@@ -61,7 +61,7 @@ export async function searchPublicCatalog({sku,approved,signal},fetcher=globalTh
 export function renderablePublicRows(rows){
  if(!Array.isArray(rows))return [];
  const out=new Map();
- for(const x of rows.slice(-100)){
+ for(const x of rows){
   if(!x||validSku(x.sku)!==x.sku||!x.sku||x.source!==productLink(x.sku))continue;
   if(['KIT','DISK'].includes(x.kind)){const typed=typedCatalogueProductCurrent(x);if(typed)out.set(x.sku,{sku:x.sku,source:x.source,...typed});continue;}
   if(['sourceEvidence','sourceSHA','productId','sourceRecordSHA','scope','family'].some(k=>Object.hasOwn(x,k)))continue;

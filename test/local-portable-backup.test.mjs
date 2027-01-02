@@ -219,3 +219,10 @@ test('explicit chosen complete backup restores after a clear, unlike stale autom
  await receiving.importPortable(backup,{restoreCleared:true});state=await receiving.exportPortable();
  assert.equal(state.cleared,false);assert.equal(parseGlossary(JSON.parse(state.data.glossary).terms).get('alpha'),'甲');
 });
+test('all independently shaped public catalogue records survive local portable transfer, with foreign source still rejected',async()=>{
+ const {importPublicLearned,exportPublicLearned}=await import('../src/public-portable-learning.mjs');
+ const catalog=Array.from({length:501},(_,i)=>{const sku='HT'+String(1000+i);return {sku,grit:800,material:'diamond',zh:'800 Grit 鑽石研磨墊',source:'https://www.foamtecintlwcc.com/product/'+sku.toLowerCase()+'/'};});
+ const rows=new Map(),storage={getItem:k=>rows.get(k)??null,setItem:(k,v)=>rows.set(k,v),removeItem:k=>rows.delete(k)};
+ importPublicLearned(storage,{catalog:[...catalog,{...catalog[0],source:'https://foreign.invalid/'}]});
+ const out=exportPublicLearned(storage);assert.deepEqual(out.catalog,catalog);
+});

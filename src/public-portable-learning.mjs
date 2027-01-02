@@ -13,24 +13,24 @@ export function markPublicPortableClear(storage,kind){
  storage.setItem(clearingKey,JSON.stringify(flags));
 }
 export function publicLearnedDTO(value={}){
- const array=key=>{const x=value?.[key]??[];if(!Array.isArray(x)||x.length>500)throw new DOMException('公開查證備份格式不符。','DataError');return x;};
+ const array=key=>{const x=value?.[key]??[];if(!Array.isArray(x))throw new DOMException('公開查證備份格式不符。','DataError');return x;};
  return {catalog:renderablePublicRows(array('catalog')),chemicals:cleanChemicalIdentities(array('chemicals')),manuals:renderablePublicManualHistory(array('manuals')),history:cleanPublicResearch(array('history')),accepted:cleanAcceptedPublicEvidence(array('accepted')),technical:cleanPublicTechnicalReferences(array('technical')),cleared:clearDTO(value?.cleared)};
 }
 export function exportPublicLearned(storage){
  const state=loadPublicResearchState(storage);
  return publicLearnedDTO({catalog:read(storage,publicCatalogKey,[]),chemicals:read(storage,publicChemicalKey,[]),manuals:read(storage,publicManualHistoryKey,[]),...state,technical:loadPublicTechnicalReferences(storage),cleared:read(storage,clearingKey,{})});
 }
-const combine=(existing,incoming,key,max)=>[...existing,...incoming.filter(x=>!existing.some(y=>key(y)===key(x)))].slice(0,max);
+const combine=(existing,incoming,key)=>{const out=new Map(existing.map(x=>[key(x),x]));for(const x of incoming)if(!out.has(key(x)))out.set(key(x),x);return [...out.values()];};
 export function importPublicLearned(storage,raw,{restoreCleared=false}={}){
  const incoming=publicLearnedDTO(raw),local=exportPublicLearned(storage);
  const {cleared}=local,addMemory=restoreCleared||!cleared.memory,addCache=restoreCleared||!cleared.cache;
  const merged=publicLearnedDTO({
-  catalog:combine(local.catalog,addMemory?incoming.catalog:[],x=>x.sku,100),
-  chemicals:combine(local.chemicals,addMemory?incoming.chemicals:[],x=>x.cas,30),
-  manuals:combine(local.manuals,addCache?incoming.manuals:[],x=>x.model,50),
-  history:combine(local.history,addCache&&addMemory?incoming.history:[],x=>x.queryKey,32),
+  catalog:combine(local.catalog,addMemory?incoming.catalog:[],x=>x.sku),
+  chemicals:combine(local.chemicals,addMemory?incoming.chemicals:[],x=>x.cas),
+  manuals:combine(local.manuals,addCache?incoming.manuals:[],x=>x.model),
+  history:combine(local.history,addCache&&addMemory?incoming.history:[],x=>x.queryKey),
   // Citation entries remain candidates, never new independent authority.
-  technical:combine(local.technical,addMemory&&addCache?incoming.technical:[],x=>x.query,500),
+  technical:combine(local.technical,addMemory&&addCache?incoming.technical:[],x=>x.query),
   accepted:cleanAcceptedPublicEvidence([...local.accepted,...(addMemory&&addCache?incoming.accepted:[])]),
   cleared:{memory:cleared.memory||incoming.cleared.memory,cache:cleared.cache||incoming.cleared.cache}
  });

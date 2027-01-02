@@ -59,7 +59,7 @@ export function cleanPublicResearch(rows){
 }
 export function cleanAcceptedPublicEvidence(rows){
  const accepted=new Map();
- for(const row of (Array.isArray(rows)?rows:[]).slice(-256)){
+ for(const row of (Array.isArray(rows)?rows:[])){
   const clean=cleanPublicRecord(row);
   if(!clean)continue;
   const {learned=[],matches,...base}=clean;
@@ -74,9 +74,8 @@ export function cleanAcceptedPublicEvidence(rows){
    if(!accepted.has(id))accepted.set(id,{...base,matches:[term]});
   }
  }
- // Source/term allowlists currently bound this well below 128 distinct entries.
  // A citation with no corroborated wording can never occupy a vocabulary slot.
- return [...accepted.values()].slice(0,128);
+ return [...accepted.values()];
 }
 function loadEvidence(storage,key){
  try{const rows=JSON.parse(storage.getItem(key)||'[]');return Array.isArray(rows)?rows:[];}catch{return [];}
