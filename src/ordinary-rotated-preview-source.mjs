@@ -368,6 +368,12 @@ export function captureRotatedOwnerHostCurrent({originalSource,initialHost,stamp
   return current()?Object.freeze({current,markCommitted}):null;
  }catch{return null;}
 }
+export function recordRotatedPhysicalOwnerRefusal(held,ordinals,reason,onStage){
+ const stage=reason==='target-fit'?'target-fit':reason==='invalid-selected-delta'||reason==='no-selected-ink'?'protected-source':null;
+ if(!stage)return;
+ held.push({ordinals,stage});
+ for(const ordinal of ordinals)try{onStage?.('retained-physical-owner-'+ordinal+'-rotated-physical-'+reason+'-held');}catch{}
+}
 export async function prepareRotatedOrdinaryVisualPreview({plan,page,list,OPS,viewport,before,host,createCanvas,font='Noto Sans CJK TC',annotations=[],onStage}={}){
  const note=x=>{try{onStage?.(x);}catch{}},hold=x=>{note(x);return null;};
  const equal=(a,b)=>a.length===b.length&&a.every((v,i)=>v===b[i]),white=(data,k)=>data[k]===255&&data[k+1]===255&&data[k+2]===255&&data[k+3]===255;
@@ -387,7 +393,7 @@ export async function prepareRotatedOrdinaryVisualPreview({plan,page,list,OPS,vi
   const {changed,invalid,fringePixels}=delta;
   const output=host.createImageData(W,H);output.data.set(prior.data);const placements=[],held=plan.held.slice(),committed=[],targetInkOffsets=[];
   for(const [i,r]of plan.selected.entries()){
-   if(invalid.has(i)||!changed[i].length){held.push({ordinals:r.ordinals,stage:'protected-source'});continue;}
+   if(invalid.has(i)||!changed[i].length){recordRotatedPhysicalOwnerRefusal(held,r.ordinals,invalid.has(i)?'invalid-selected-delta':'no-selected-ink',note);continue;}
    const base=output.data.slice();for(const k of changed[i])base.set(cleaned.subarray(k,k+4),k);
    const q=r.scope,sourceBands=rotatedOrdinarySourceLineEnvelopes(r.supports),sourceHeights=sourceBands.map(s=>s[3]-s[1]).filter(h=>Number.isFinite(h)&&h>0).sort((a,b)=>a-b),nominal=sourceHeights[Math.floor(sourceHeights.length/2)]??q[3]-q[1];let target=null;
    const other=plan.selected.filter(x=>x!==r).map(x=>x.scope),forbidden=(x,y)=>blocked(x,y)||other.some(r=>contains(r,x,y))||committed.some(r=>contains(r,x,y));
@@ -408,7 +414,7 @@ export async function prepareRotatedOrdinaryVisualPreview({plan,page,list,OPS,vi
     }if(target)break;
    }
    if(!target)target=fitRotatedOrdinarySourceBands({r,q,W,H,hard,other,committed,nominal,viewport,font,make,base,forbidden});
-   if(!target){held.push({ordinals:r.ordinals,stage:'target-fit'});continue;}
+   if(!target){recordRotatedPhysicalOwnerRefusal(held,r.ordinals,'target-fit',note);continue;}
    for(const [k,a]of target.ink){base[k]=base[k+1]=base[k+2]=255-a;targetInkOffsets.push(k);}
    output.data.set(base);committed.push(...target.boxes);placements.push({ordinal:r.ordinals[0],ordinals:r.ordinals.slice(),source:r.source,target:r.target,boxes:target.boxes,size:target.size/viewport.scale,sourcePixels:changed[i].length,sourceFringePixels:fringePixels[i],targetPixels:target.ink.length});
   }

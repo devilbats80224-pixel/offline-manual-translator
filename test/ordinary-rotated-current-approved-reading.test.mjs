@@ -33,3 +33,16 @@ test('rotated singleton source refusal reports closed reason before paint, never
  verify(f=>{f.unit.text='changed'},'source-owner');
  const f=fixture(q),seen=[];assert.ok(select({...f,onStage:s=>seen.push(s)})?.current());assert.deepEqual(seen,[]);
 });
+
+test('rotated physical refused selected source emits exact per-owner delta and target-fit reason without granting paint',async()=>{
+ const {isRetainedPhysicalStage}=await import('../src/ordinary-source-stage-diagnostic.mjs');
+ const {ordinaryVisualStageEvidence,appendOrdinaryVisualStageEvidence}=await import('../src/ordinary-visual-completion.mjs');
+ const held=[],reported=[],entries=[];
+ for(const [reason,stage] of [['invalid-selected-delta','protected-source'],['no-selected-ink','protected-source'],['target-fit','target-fit']]){
+  runtime.recordRotatedPhysicalOwnerRefusal?.(held,[10,11],reason,s=>{reported.push(s);assert.ok(isRetainedPhysicalStage(s));appendOrdinaryVisualStageEvidence(entries,ordinaryVisualStageEvidence({stage:s},7));});
+  assert.deepEqual(held.at(-1),{ordinals:[10,11],stage});
+ }
+ assert.deepEqual(reported,['invalid-selected-delta','no-selected-ink','target-fit'].flatMap(reason=>[10,11].map(i=>'retained-physical-owner-'+i+'-rotated-physical-'+reason+'-held')));
+ assert.deepEqual(entries,reported.map(stage=>({stage,elapsedMs:7})));
+ runtime.recordRotatedPhysicalOwnerRefusal?.(held,[10],'private-untrusted-source',s=>reported.push(s));assert.equal(reported.length,6);assert.equal(held.length,3);
+});
