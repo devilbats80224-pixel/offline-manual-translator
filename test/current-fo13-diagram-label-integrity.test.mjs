@@ -112,5 +112,7 @@ test('exact current right Internal source may locally record original SHOW only 
  assert.equal(record({...args,edition:'a'.repeat(64)}),false);
  const code=await(await import('node:fs/promises')).readFile(new URL('../src/ordinary-rendered-page-preview.mjs',import.meta.url),'utf8');
  assert.match(code,/if\(\(literal\|\|recordLocalFo13\)&&!recorded\)/u);
- assert.match(code,/allowMismatch:!literal&&!!recorded\?\.proof.current\(\)&&!!recordedBinding\?\.current\(\)/u);
+ assert.match(code,/readAdaptiveRecordedPageOperationProof\(\{page:pg,viewport:vp\}\)/u);
+ assert.match(code,/\(!recorded\|\|literal\|\|operationRecordOnly\)&&!pixelEqual\(localOriginal,original\)/u);
+ assert.match(code,/allowMismatch:!literal&&!operationRecordOnly&&!!recorded\?\.proof.current\(\)&&!!recordedBinding\?\.current\(\)/u);
 });

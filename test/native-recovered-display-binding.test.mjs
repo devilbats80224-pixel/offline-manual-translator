@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {bindRecoveredNativeDisplayShows as bind,captureRecoveredRecordedBBoxes} from '../src/native-recovered-display-binding.mjs';
+import {bindRecoveredNativeDisplayShows as bind,captureRecoveredRecordedBBoxes,beginAdaptiveRecordedRender,finishAdaptiveRecordedOriginalFrame,readAdaptiveRecordedPageOperationProof,readAdaptiveRecordedOriginalFrame} from '../src/native-recovered-display-binding.mjs';
 import {reviewedSingletonSelectedRawSHAs as hashes} from '../src/pdf-native-scoped-omission.mjs';
 const ops={dependency:13,showText:14,paintImageXObject:6,paintInlineImageXObject:7,paintImageMaskXObject:8,paintImageXObjectRepeat:9,paintInlineImageXObjectGroup:10,paintImageMaskXObjectGroup:11,paintImageMaskXObjectRepeat:12};
 const glyph=s=>[[{unicode:s,width:500,fontChar:s,isSpace:false}]];
@@ -37,7 +37,12 @@ test('actual pinned worker affine path fold preserves exact selected native and 
  let task,canvas;try{
   task=open(source);const pg=await (await task.promise).getPage(1),list=await pg.getOperatorList(),vp=pg.getViewport({scale:1}),shows=list.fnArray.flatMap((n,i)=>n===OPS.showText?[i]:[]);
   assert.equal(shows.length,2);const vectorIndex=list.fnArray.findIndex((n,i)=>n===OPS.constructPath&&list.fnArray[i-2]===OPS.save&&list.fnArray[i-1]===OPS.transform&&list.fnArray[i+1]===OPS.restore);assert.ok(vectorIndex>=0,'genuine source quartet');
-  canvas=createCanvas(220,100);const render=pg.render({canvas,viewport:vp,background:'white',recordOperations:true});await render.promise;const display=render._internalRenderTask.operatorList;assert.equal(list.fnArray.length-display.fnArray.length,3,'actual worker folded exactly 3 operands');
+  canvas=createCanvas(220,100);const start=beginAdaptiveRecordedRender({page:pg,canvas,viewport:vp});assert.ok(start);const render=pg.render({canvas,viewport:vp,background:'white',recordOperations:true});await render.promise;const display=render._internalRenderTask.operatorList;
+  assert.ok(finishAdaptiveRecordedOriginalFrame(start,render));
+  const originalProof=readAdaptiveRecordedOriginalFrame({page:pg,canvas,viewport:vp}),detached=createCanvas(20,10),localVp=pg.getViewport({scale:1,offsetX:-10,offsetY:-20});
+  assert.ok(originalProof?.proof.current());assert.equal(readAdaptiveRecordedOriginalFrame({page:pg,canvas:detached,viewport:vp}),null);assert.equal(beginAdaptiveRecordedRender({page:pg,canvas:detached,viewport:localVp}),null);
+  const operations=readAdaptiveRecordedPageOperationProof({page:pg,viewport:vp});assert.equal(operations,originalProof.proof);assert.equal(operations.paintAuthority,false);assert.equal(Object.hasOwn(operations,'pixels'),false);assert.equal(readAdaptiveRecordedPageOperationProof({page:pg,viewport:localVp}),null);assert.equal(readAdaptiveRecordedPageOperationProof({page:{recordedBBoxes:pg.recordedBBoxes},viewport:vp}),null);detached.width=detached.height=1;
+  assert.equal(list.fnArray.length-display.fnArray.length,3,'actual worker folded exactly 3 operands');
   const groups=[[shows[1]]],rawHashes=hashes(list,OPS,groups),args={sourceList:list,displayList:display,ops:OPS,groups,hashes:rawHashes};
   const receipt=bind(args);assert.ok(receipt,'actual transformed path and selected SHOW exact');assert.equal(receipt.current(),true);
   const record=captureRecoveredRecordedBBoxes(pg,pg.recordedBBoxes,display.fnArray.length);assert.ok(record?.current());assert.equal(pg.recordedBBoxes.isEmpty(receipt.groups[0][0]),false);
@@ -50,7 +55,7 @@ test('actual pinned worker affine path fold preserves exact selected native and 
   let held=null;const support=await prepareNativeVectorRenderedSupport({plan,source,cleanPdf:clean,sourceSha:H(source),cleanSha:H(clean),pageNumber:1,expectedOriginal:original,expectedClean:numericClean,open,createCanvas,scale:1,current,onRefusal:r=>{held=r;}});assert.ok(support,'actual independent original and clean retained vector: '+held);
   const final=new Uint8Array(numericClean.renders[0].pixels);assert.equal(nativeProtectedVectorTargetCurrent(support,{target:final,current}),true);
   const vectorCell=final.findIndex((x,i)=>i%4===0&&x!==final[i+1]&&x!==255);assert.ok(vectorCell>=0);final[vectorCell]=255;assert.equal(nativeProtectedVectorTargetCurrent(support,{target:final,current}),false,'actual foreign vector ink remains protected');
-  display.argsArray[showIndex][0][0].width+=1;assert.equal(receipt.current(),false);display.argsArray[showIndex][0][0].width-=1;assert.equal(receipt.current(),false,'observed mutation/restore invalidates both raw seals');
+  display.argsArray[showIndex][0][0].width+=1;assert.equal(receipt.current(),false);assert.equal(readAdaptiveRecordedPageOperationProof({page:pg,viewport:vp}),null);display.argsArray[showIndex][0][0].width-=1;assert.equal(receipt.current(),false,'observed mutation/restore invalidates both raw seals');assert.equal(readAdaptiveRecordedPageOperationProof({page:pg,viewport:vp}),null);
  }finally{if(canvas)canvas.width=canvas.height=1;await task?.destroy().catch(()=>{});}
 });
 

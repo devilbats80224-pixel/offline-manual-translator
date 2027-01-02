@@ -131,6 +131,16 @@ export function finishAdaptiveRecordedRender(token,task){
  }catch{return null;}
 }
 
+// The page's recorder belongs to its exact first full viewport, not any
+// later crop/canvas. A caller can reuse the branded operator proof alone
+// when the same original page/viewport is independently live. This grants
+// no mounted-pixel authority; source crop parity must be proved separately.
+export function readAdaptiveRecordedPageOperationProof({page,viewport}={}){
+ try{
+  const r=page&&adaptiveRecordedPages.get(page),stamp=viewStamp(viewport);
+  return r&&stamp&&r.stamp===stamp&&own(page,'recordedBBoxes')===r.record&&r.current()?r:null;
+ }catch{return null;}
+}
 // A normal direct original is itself a genuine recorded renderer frame.
 // The private receipt binds its actual task, viewport, page and all pixels;
 // only that unchanged canvas can avoid a second original-page render.
