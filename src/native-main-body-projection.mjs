@@ -61,7 +61,7 @@ export async function prepareReconstructedBodyOwnerDrafts({doc,section,terms,pro
 // Local whole-source drafts are explicitly provisional. They cannot mint a row
 // translation, physical receipt, association or history entry. A complete raw
 // owner set is necessary even when its earlier logical slices omitted glyphs.
-const fullRawDraftTokens=new WeakMap(),fullRawDraftBodies=new WeakMap(),usedFullRawDrafts=new WeakSet(),pendingCanonicalViews=new WeakMap();
+const fullRawDraftTokens=new WeakMap(),fullRawDraftBodies=new WeakMap(),usedFullRawDrafts=new WeakSet(),pendingCanonicalViews=new WeakMap(),exactSupplementalReceipts=new WeakMap();
 function currentClosedRecipeTerms(g,terms,profile,source){
  if(g?.approvedCurrentGroup===true){const relevant=k=>typeof k!=='string'||!k.trim()||source.toLowerCase().includes(k.toLowerCase());return ![...(terms.userKeys??[]),...(terms.conflicts??[])].some(relevant)&&projectRequiredTerminology(g.source,g.expectedTarget,terms)===g.expectedTarget;}
  if(g?.currentClosedSemantic!==true)return compatibleReviewedParagraphTerms(terms,profile,source);
@@ -184,8 +184,15 @@ export function readCommittedExactSupplementalWhole({doc,body,ordinals}={}){
  try{const value=fullRawDraftBodies.get(body);if(!value||value.doc!==doc||!value.current()||!Array.isArray(ordinals))return null;
   const found=value.states.filter(s=>s.exactSupplementalWhole&&!s.canonical&&s.ordinals.length===ordinals.length&&s.ordinals.every((i,k)=>i===ordinals[k]));
   if(found.length!==1)return null;const state=found[0],current=()=>value.current()&&state.live();
-  return current()?Object.freeze({source:state.source,target:state.target,ordinals:state.ordinals,sourceSHA:state.rawSourceSHA,current,sourceOnly:true,paintAuthority:false,automaticStore:false}):null;
+  if(!current())return null;const receipt=Object.freeze({source:state.source,target:state.target,ordinals:state.ordinals,sourceSHA:state.rawSourceSHA,current,sourceOnly:true,paintAuthority:false,automaticStore:false});
+  exactSupplementalReceipts.set(receipt,{doc,body,value,state});return receipt;
  }catch{return null;}
+}
+// Reuse only the genuine receipt just enumerated from the exact committed
+// original body. A clone, another owner, stale revision or replacement
+// source cannot skip the actual live semantic source proof.
+export function readCurrentCommittedSupplementalReceipt(receipt,{doc,body,ordinals}={}){
+ try{const r=exactSupplementalReceipts.get(receipt);return r&&r.doc===doc&&r.body===body&&r.value===fullRawDraftBodies.get(body)&&Array.isArray(ordinals)&&receipt.ordinals.length===ordinals.length&&receipt.ordinals.every((i,k)=>i===ordinals[k])&&receipt.current()?receipt:null;}catch{return null;}
 }
 export function readCommittedExactSupplementalGroups({doc,body}={}){
  try{const value=fullRawDraftBodies.get(body);if(!value||value.doc!==doc||!value.current())return Object.freeze([]);

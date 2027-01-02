@@ -14,7 +14,7 @@ import {automaticReuseSourceEligible,captureCurrentAutomaticRelationKey,captureC
 import {readNativeTypedRole} from './native-typed-role-source.mjs';
 import {captureNativeRecoveredCurrentOwner,captureReviewedRecoveredNativeTarget,proveReviewedRecoveredNativeTarget} from './reviewed-recovered-native-target.mjs';
 import {readPublicReconstructedFullRawGroups} from './public-reconstructed-body-reading.mjs';
-import {readCommittedExactSupplementalWhole} from './native-main-body-projection.mjs';
+import {readCommittedExactSupplementalWhole,readCurrentCommittedSupplementalReceipt} from './native-main-body-projection.mjs';
 import {detectDocumentProfile} from './document-profile.mjs';
 import {readPendingVerifiedAssociationCandidates} from './pending-verified-association.mjs';
 import {verifiedTaiwanTechnicalLabel} from './public-taiwan-technical-evidence.mjs';
@@ -325,11 +325,17 @@ export async function lookupVerifiedContextualGroupMemory(memory,input){
   return Object.freeze({text:lease.text,current:r.live,sourceOnly:true,paintAuthority:false,automaticStore:false});
  }catch{return null;}
 }
-export async function prepareVerifiedContextualGroupLearning(input,{body,target,immediateReading=null}={}){
+export async function prepareVerifiedContextualGroupLearning(input,{body,target,immediateReading=null,committedSupplemental=null}={}){
  try{
   const immediate=immediateReading?currentImmediateNativeWholeCandidate(immediateReading,input.doc,input.page):null;
-  const native=(immediateReading?(immediate?[immediate]:[]):currentNativeWholeContextualLearningRows(input.doc,body,input.page)).filter(g=>g.source===input.source&&g.target===target&&g.ordinals.length===input.ordinals.length&&g.ordinals.every((n,i)=>n===input.ordinals[i]));
-  const supplemental=immediateReading?null:readCommittedExactSupplementalWhole({doc:input.doc,body,ordinals:input.ordinals}),committed=supplemental??(native.length===1?native[0]:null);
+  const supplemental=immediateReading?null:committedSupplemental===null?readCommittedExactSupplementalWhole({doc:input.doc,body,ordinals:input.ordinals}):readCurrentCommittedSupplementalReceipt(committedSupplemental,{doc:input.doc,body,ordinals:input.ordinals});
+  if(committedSupplemental!==null&&!supplemental)return null;
+  // The exact committed supplemental role already takes precedence in this
+  // route. Do not enumerate unrelated native whole candidates only to
+  // discard all of them. The selected original group and its independent
+  // local source/target semantic proof still run at every required boundary.
+  const native=supplemental?[]:(immediateReading?(immediate?[immediate]:[]):currentNativeWholeContextualLearningRows(input.doc,body,input.page)).filter(g=>g.source===input.source&&g.target===target&&g.ordinals.length===input.ordinals.length&&g.ordinals.every((n,i)=>n===input.ordinals[i]));
+  const committed=supplemental??(native.length===1?native[0]:null);
   if(!committed||committed.source!==input.source||committed.target!==target||!committed.current())return null;
   const r=await exactGroupSourceContext(input,supplemental?null:committed);
   if(!r||!committed.current()||!targetOK(input.source,target)||!(committed.approved===true&&typeof committed.approvedTermsCurrent==='function'&&committed.approvedTermsCurrent(input.terms)&&committed.current()&&r.live()&&committed.approvedTermsCurrent(input.terms)||await r.prove(target))||!committed.current()||!r.live())return null;

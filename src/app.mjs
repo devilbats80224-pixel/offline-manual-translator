@@ -5785,7 +5785,7 @@ async function collectCommittedContextualPage(job,entry,page,sourceProof,revisio
   if(!current()||!group.current())return;
   const immediate=immediateContextualTokens.get(job)?.get('group:'+page+':'+group.ordinals.join(','));if(immediate?.target===group.target&&readVerifiedContextualLearning(immediate.token)){if(!queue.includes(immediate.token))queue.push(immediate.token);continue;}
   const groupBlocked=(u,source)=>blocked(u)||!!sourceConflictFor(source,catalog,terms)||reviewedMemoryOverridePresent(refs,scope,exactScope,source)||reviewedMemoryOverridePresent(activePrivateEntriesFor(job),scope,exactScope,source)||findScopedCorrection(refs,scope,source)!==null||findScopedCorrection(refs,exactScope,source)!==null;
-  const token=await prepareVerifiedContextualGroupLearning({doc,page,ordinals:group.ordinals,source:group.source,profile,terms,context,sourceProof,readRevision:()=>coverageRevision(job),current,blocked:groupBlocked},{body:entry,target:group.target});
+  const token=await prepareVerifiedContextualGroupLearning({doc,page,ordinals:group.ordinals,source:group.source,profile,terms,context,sourceProof,readRevision:()=>coverageRevision(job),current,blocked:groupBlocked},{body:entry,target:group.target,...(group.sourceOnly===true?{committedSupplemental:group}:{})});
   if(token&&current()&&group.current())queue.push(token);
  }
 }
