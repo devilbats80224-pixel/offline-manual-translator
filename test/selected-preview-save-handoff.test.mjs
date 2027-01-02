@@ -35,3 +35,13 @@ test('actual scheduler admits changed source but not already mounted prepared na
  const strictCode=app.slice(app.indexOf('function strictNativePageReady('),app.indexOf('function strictNativePreparationReady('));const strict=new Function('currentMountedPreparedNativePreviewFile','activeGlossary','ordinaryCommittedPageReady','previewPageWaitingForImages',strictCode+';return strictNativePageReady;')(gate,()=>j.glossary,()=>true,()=>false);
  assert.equal(eligible(j),false);assert.equal(strict(j,1),false);mounted=false;assert.equal(eligible(j),true);assert.equal(strict(j,1),true);
 });
+
+test('all assessed current UI selection keeps a separately valid whole visual plan ahead of partial writer',async()=>{
+ const doc={renderComparison(){}},j={doc},frame={page:4},gen={doc,current:()=>true};
+ const exactPartial={kind:'partial'},wholePlan={partial:false,current:()=>true};
+ const events=[],stop=Error('joined-plan-reservation');
+ const run=make(null,1,j,()=>[frame],async(_j,_g,_live,_obs,frames)=>{assert.deepEqual(frames,[frame]);events.push('partial');return exactPartial;},()=>{events.push('whole-reservation');throw stop;},()=>{},waitCurrentPreviewResource,StaleRenderGenerationError,()=>null,()=>null,false,()=>({dataset:{}}));
+ assert.equal(await run(j,gen,()=>true,()=>{},null,true,null),exactPartial);
+ await assert.rejects(run(j,gen,()=>true,()=>{},null,false,wholePlan),e=>e===stop);
+ assert.deepEqual(events,['partial','whole-reservation']);
+});

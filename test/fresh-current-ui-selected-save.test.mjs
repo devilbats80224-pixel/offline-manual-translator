@@ -25,13 +25,17 @@ test('complete source-reviewed current UI frame can mount and Save without waiti
 test('selected current mounted private frames permit the existing partial Save only; missing or held selection cannot borrow sibling proof',()=>{
  const fragment=section('function currentIndependentMountedVisualDraft(','async function saveIndependentMountedVisualDraft('),admission=section('function documentSaveAvailable(','// The batch owns its entire lifetime');
  let live=true,selected=2;const doc={renderComparison:true,sections:[{p:1},{p:2},{p:3},{p:4}]},j={doc,sections:[{},{}],imageSections:[{},{}],bundledDraftRevision:'r',reviewedPackCheck:'draft',ordinaryExactFigureReadiness:{blocked:()=>true}};
- const f1={page:1},f2={page:2},q={doc,complete:new Set([1,2]),currentFreshUIFrameProofs:new Map([[1,{}],[2,{}]]),mountedVisualDraftFrames:new Map([[1,f1],[2,f2]]),strictPreviewPages:new Map()};
+ const f1={page:1},f2={page:2},q={doc,generation:{current:()=>live},complete:new Set([1,2]),currentFreshUIFrameProofs:new Map([[1,{}],[2,{}]]),mountedVisualDraftFrames:new Map([[1,f1],[2,f2]]),strictPreviewPages:new Map()};
  const $=id=>id==='pdf-compare-stage'?{dataset:{ready:'true',imagesReady:'true',updating:'false',visualDraftSnapshot:'true',page:String(selected)}}:{value:String(selected)};
- const read=new Function('__LITE__','fullSopOffline','syntheticPublic','ordinaryVisualCompletionStates','$','compareJob','currentFreshReviewedUIVisualFrame',fragment+'return currentIndependentMountedVisualDraft;')(false,false,false,new WeakMap([[j,q]]),$,j,(_j,_q,p)=>live?[f1,f2][p-1]:null);
+ const read=new Function('__LITE__','fullSopOffline','syntheticPublic','ordinaryVisualCompletionStates','$','compareJob','currentFreshReviewedUIVisualFrame','currentCompleteMixedMountedVisualPlan',fragment+'return currentIndependentMountedVisualDraft;')(false,false,false,new WeakMap([[j,q]]),$,j,(_j,_q,p)=>live?[f1,f2][p-1]:null,()=>null);
  assert.deepEqual(read(j,()=>true),[f1,f2]);
  const enabled=new Function('strictNativePreparationReady','currentIndependentMountedVisualDraft','current','loading','queuedExport','running','activeBatch','readyDocument','syntheticPublic',admission+'return documentSaveAvailable;')(()=>false,read,j,false,null,null,null,()=>false,false);
  assert.equal(enabled(j),true);
  j.ordinaryExactFigureReadiness={blocked:()=>false};j.ordinaryReconstructedReadingPending=new Set([3]);assert.equal(enabled(j),true);
+ // Actual UIC4 selected verified UI snapshot remains exact after the
+ // unrelated queue becomes completely assessed (7/7 actual).
+ q.complete.add(3);q.complete.add(4);
+ assert.deepEqual(read(j,()=>true),[f1,f2]);assert.equal(enabled(j),true);
  selected=3;assert.deepEqual(read(j,()=>true),[]);assert.equal(enabled(j),false);selected=2;
  q.strictPreviewPages.set(2,true);assert.deepEqual(read(j,()=>true),[]);assert.equal(enabled(j),false);q.strictPreviewPages.clear();
  live=false;assert.deepEqual(read(j,()=>true),[]);assert.equal(enabled(j),false);

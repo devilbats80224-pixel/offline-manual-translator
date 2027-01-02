@@ -3789,7 +3789,11 @@ function currentIndependentMountedVisualDraft(j,current){
     }
    }
 
-   if(q?.currentFreshUIFrameProofs?.size&&q.complete.size<doc.sections.length&&stage.dataset.ready==='true'&&stage.dataset.imagesReady==='true'&&stage.dataset.updating!=='true'&&stage.dataset.visualDraftSnapshot==='true'&&Number($('pdf-compare-page').value)===selected&&compareJob===j&&current()&&currentFreshReviewedUIVisualFrame(j,q,selected)===q.mountedVisualDraftFrames?.get(selected)){
+   // The selected fresh UI frame owns its exact source regardless of
+   // whether unrelated sibling pages are pending or already assessed.
+   // A separately valid joint plan still wins at export; otherwise only
+   // these individually mounted frames enter the explicit partial writer.
+   if(q?.currentFreshUIFrameProofs?.size&&q.doc===doc&&q.generation?.current()===true&&stage.dataset.ready==='true'&&stage.dataset.imagesReady==='true'&&stage.dataset.updating!=='true'&&stage.dataset.visualDraftSnapshot==='true'&&Number($('pdf-compare-page').value)===selected&&compareJob===j&&current()&&currentFreshReviewedUIVisualFrame(j,q,selected)===q.mountedVisualDraftFrames?.get(selected)){
     const fresh=[...q.mountedVisualDraftFrames].filter(([page,f])=>currentFreshReviewedUIVisualFrame(j,q,page)===f&&q.strictPreviewPages.get(page)!==true).map(([,f])=>f).sort((a,b)=>a.page-b.page);
     if(fresh.some(f=>f.page===selected))return fresh;
    }
@@ -3825,7 +3829,7 @@ async function exportResult(j,generation,writeCurrent=()=>generation?.current(),
     observe('native-preview-artifact-current-held');throw new StaleRenderGenerationError();
   }
   const mounted=currentIndependentMountedVisualDraft(j,()=>generation?.current()===true&&writeCurrent()===true);
-  if(mounted.length)return saveIndependentMountedVisualDraft(j,generation,writeCurrent,observe,mounted);
+  if(mounted.length&&!mixedCompletePlan)return saveIndependentMountedVisualDraft(j,generation,writeCurrent,observe,mounted);
   if(requireMountedPartial){observe('visual-draft-frame-held');throw new StaleRenderGenerationError();}
   // Capture the exact selected UI task before reserving the existing renderer.
   // Its renderer release is not yet the UI mount. Await this same task's
@@ -8718,7 +8722,7 @@ $('save').onclick=async()=>{
     requireDocumentExportIntent(intent);
     setButtons();status('在本機儲存現有譯文 '+j.file.name+'…');
     requireDocumentExportIntent(intent);
-    const out=await exportResult(j,generation,intent.current,observe,draftHandoff,independentMounted,mixedCompletePlan);
+    const out=await exportResult(j,generation,intent.current,observe,draftHandoff,independentMounted&&!mixedCompletePlan,mixedCompletePlan);
     const observeOutput=stage=>{if(out&&typeof out==='object')observe(stage);};
     observeOutput('native-export-result-ready');
     requireDocumentExportIntent(intent);
