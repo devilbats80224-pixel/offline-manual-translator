@@ -31,6 +31,6 @@ test('native worker exact fingerprint includes approved semantic and local nativ
  const recipe=await readFile(new URL('../build.mjs',import.meta.url),'utf8'),wf=recipe.indexOf('const nativeWorkerFiles='),wl=recipe.indexOf('if(new Set(nativeWorkerFiles)',wf);
  for(const trainedPublic of [true,false]){
   const exact=runInNewContext(recipe.slice(wf,wl)+'\n nativeWorkerFiles;',{trainedPublic});
-  for(const path of ['src/current-fo07-step27-semantic-revision.mjs','src/current-fo20-brand-whole-semantic-revision.mjs','src/current-r7-known-source-revisions.mjs','src/local-native-action-format.mjs','src/local-native-action-source.mjs','src/current-fo13-diagram-label-integrity.mjs','src/pdf-native-type3-code-range.mjs','src/approved-interleaved-native-source.mjs','src/native-interleaved-cell-source.mjs','src/public-local-native-group-reading.json'])assert.equal(exact.filter(x=>x===path).length,1,path);
+  for(const path of ['src/current-fo07-step27-semantic-revision.mjs','src/current-fo20-brand-whole-semantic-revision.mjs','src/current-r7-known-source-revisions.mjs','src/local-native-action-format.mjs','src/local-native-action-source.mjs','src/current-fo13-diagram-label-integrity.mjs','src/pdf-native-type3-code-range.mjs','src/approved-interleaved-native-source.mjs','src/native-interleaved-cell-source.mjs','src/public-local-native-group-reading.json','src/approved-native-compact-group-source-extent.json'])assert.equal(exact.filter(x=>x===path).length,1,path);
  }
 });
