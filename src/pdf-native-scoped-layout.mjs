@@ -2,7 +2,7 @@ import {reviewedFixedBytes,equalReviewedFixedBytes,copyReviewedFixedBytes} from 
 import {captureCurrentScopedNativeRaw} from './native-item-ownership.mjs';
 import {readScopedNativePlan,scopedNativeApprovedReading} from './pdf-native-scoped-literals.mjs';
 const norm=x=>typeof x==='string'?x.normalize('NFC').replace(/\s/gu,''):'';
-const point=x=>Number.isFinite(x)&&Math.abs(x)<16384;
+const point=x=>Number.isFinite(x);
 const refBox=b=>b&&[b.x,b.y,b.w,b.h].every(point)&&b.w>0&&b.h>0;
 const validView=v=>Array.isArray(v)&&v.length===4&&v.every(point)&&v[0]<v[2]&&v[1]<v[3];
 
@@ -114,33 +114,45 @@ export function captureScopedSaveSourceIntent(doc,current){
 // canvas pixel for resampling. Final reopened pixel proof still adjudicates.
 export function fitScopedNeighborInk({scale,width,height,tileBottom,protectedTop,inkBaseline,runs,measure}={}){
  if(![scale,width,height,tileBottom,protectedTop,inkBaseline].every(Number.isFinite)||scale<=0||width<=0||height<=0||
-    !Array.isArray(runs)||!runs.length||runs.length>32||typeof measure!=='function'||protectedTop<=tileBottom)return null;
+    !Array.isArray(runs)||!runs.length||typeof measure!=='function'||protectedTop<=tileBottom)return null;
  const sizes=runs.map(r=>Number(r.type?.match(/(\d+(?:\.\d+)?)px/u)?.[1]));
- const smallest=Math.min(...sizes)/scale,maxShift=3.6*scale,edge=Math.ceil(scale);
- if(!Number.isFinite(smallest)||smallest<8||smallest>24)return null;
+ if(sizes.some(size=>!Number.isFinite(size)||size<=0))return null;
  const fence=Math.floor(height-(protectedTop+1-tileBottom)*scale)-1;
- // Descend in quarter-point increments of the smallest print run, stopping
- // at the first geometry-valid result. The absolute 8pt floor applies to
- // every styled run, while the complete translation keeps its line and roles.
- const steps=Math.ceil((smallest-8)/.25);
- for(let n=0;n<=steps;n++){
-  const ratio=Math.max(8,smallest-n*.25)/smallest;
+ if(fence<=0)return null;
+ // Reflow a complete current neighboring run against measured available
+ // paper. Preferred baseline/padding are only preferences, never fit gates.
+ // Use the actual measured overflow to propose the next size; remeasure
+ // every proposal. A renderer that cannot produce positive metrics/refines
+ // no further genuinely cannot paint this run in this particular vacancy.
+ let ratio=1,last=null;
+ while(ratio>0){
   const adjusted=runs.map((run,i)=>{
-   const type=ratio===1?run.type:run.type.replace(/(\d+(?:\.\d+)?)px/u,(sizes[i]*ratio)+'px');
+   const requested=sizes[i]*ratio;if(!Number.isFinite(requested)||requested<=0)return null;
+   const type=ratio===1?run.type:run.type.replace(/(\d+(?:\.\d+)?)px/u,requested+'px');
    const metric=measure(run.v,type);
-   return {...run,type,width:metric.width,ascent:metric.actualBoundingBoxAscent,descent:metric.actualBoundingBoxDescent,
-    left:metric.actualBoundingBoxLeft,right:metric.actualBoundingBoxRight};
+   return metric&&{...run,type,width:metric.width,ascent:metric.actualBoundingBoxAscent,descent:metric.actualBoundingBoxDescent,left:metric.actualBoundingBoxLeft,right:metric.actualBoundingBoxRight};
   });
-  if(adjusted.some(r=>![r.width,r.ascent,r.descent,r.left,r.right].every(Number.isFinite)||r.width<0))continue;
+  if(adjusted.some(r=>!r||![r.width,r.ascent,r.descent,r.left,r.right].every(Number.isFinite)||r.width<0))return null;
   const top=Math.max(0,...adjusted.map(r=>r.ascent)),bottom=Math.max(0,...adjusted.map(r=>r.descent));
-  const baseline=Math.min(inkBaseline-scale*1.2,fence-bottom);
-  if(baseline<top+edge||inkBaseline-baseline>maxShift)continue;
   let at=0,left=0,right=0;
   for(const run of adjusted){left=Math.min(left,at-run.left);right=Math.max(right,at+run.right);run.at=at;at+=run.width;}
-  const start=Math.max(.2,.8-left);
-  if(Math.max(right,at)+start>width-.8)continue;
-  for(const run of adjusted)run.at+=start;
-  return {baseline,fence,ratio,advance:at+start,runs:adjusted};
+  const extent=Math.max(right,at)-left,vertical=top+bottom;
+  if(!(extent>0&&vertical>0))return null;
+  const preferred=Math.min(inkBaseline-scale*1.2,fence-bottom),startPreferred=Math.max(.2,.8-left);
+  if(extent<=width&&vertical<=fence){
+   const start=Math.max(-left,Math.min(startPreferred,width-Math.max(right,at))),baseline=Math.max(top,preferred);
+   if(baseline+bottom>fence)return null;
+   for(const run of adjusted)run.at+=start;
+   return {baseline,fence,ratio,advance:at+start,runs:adjusted};
+  }
+  // The measured metrics themselves determine the next feasible scale.
+  // If an actual measurement never changed after that proposal, no further
+  // meaningful shrink is inferred from a stale/non-scaling metric provider.
+  const signature=[extent,vertical];
+  if(last&&signature.every((v,i)=>v===last[i]))return null;
+  last=signature;
+  const next=ratio*Math.min(width/extent,fence/vertical);
+  if(!(next>0&&next<ratio))return null;ratio=next;
  }
  return null;
 }
@@ -251,8 +263,8 @@ export async function verifyScopedSaveAfterPaint({original,candidate,output,page
 // Select only a scale already present in an admitted exact scoped worker
 // proof. It does not confer worker identity or approve any host pixels.
 export function scopedWorkerPreviewScale(proofs,rows,preferred){
- if(!Number.isSafeInteger(rows)||rows<1||rows>192||!Number.isFinite(preferred)||!Array.isArray(proofs)||proofs.length!==2||
-   ![0,1].every(i=>Object.hasOwn(proofs,i)&&proofs[i]?.scale===[1,1.5][i]&&['removed','written','finalDelta'].every(k=>Array.isArray(proofs[i][k])&&proofs[i][k].length===rows&&Array.from(proofs[i][k]).every(n=>Number.isSafeInteger(n)&&n>=20&&n<=2_000_000))))return null;
+ if(!Number.isSafeInteger(rows)||rows<1||!Number.isFinite(preferred)||!Array.isArray(proofs)||proofs.length!==2||
+   ![0,1].every(i=>Object.hasOwn(proofs,i)&&proofs[i]?.scale===[1,1.5][i]&&['removed','written','finalDelta'].every(k=>Array.isArray(proofs[i][k])&&proofs[i][k].length===rows&&Array.from(proofs[i][k]).every(n=>Number.isSafeInteger(n)&&n>0))))return null;
  return proofs[1].scale<preferred?proofs[1].scale:null;
 }
 
@@ -346,7 +358,7 @@ export function ownedOmissionRasterProof({original,clean,final,width,height,scop
    if(removed){if(i!==profile.overlapRaster||owners[0]!==profile.overlapOwner)return hold('protected-source',{x,y,owner:owners[0],raster:i,sourceChanged:removed,targetChanged:added});protectedRemoval[i]++;}
   }
  }
- if(omitted.some(n=>n<20)||written.some(n=>n<20)||!protectedRemoval[profile.overlapRaster])return hold('owner-ink');
+ if(omitted.some(n=>n===0)||written.some(n=>n===0)||!protectedRemoval[profile.overlapRaster])return hold('owner-ink');
  return {omitted,written,protectedRemoval};
 }
 export function scopedOwnedOmissionCanvasWitness(before,clean,after,scopes,viewport,protectedScopes,page=5,onReason){

@@ -12,7 +12,7 @@ test('typed mixed member preserves every ordered target character and bold occur
  assert.ok(r.lines.every(q=>!q.localized.includes('Control')||q.localized.includes('Control B')));
 });
 test('protected literal spans and complete target cannot be fitted by scope expansion, row swap, or nonpositive size',()=>{
- for(const patch of [{scopes:[[20,60,21,74],[20,44,21,58]]},{spans:[{start:9,end:3,bold:true,italic:false}]},{scopes:input.scopes.toReversed(),placements:input.placements.toReversed()},{placements:input.placements.map(p=>({...p,size:0}))},{measure:()=>({width:100,left:0,right:100,ascent:10,descent:5})},{target:'選取😀'}])assert.equal(fitMixedNativeMember({...input,...patch}),null);
+ for(const patch of [{scopes:[[20,60,20,74],[20,44,20,58]]},{spans:[{start:9,end:3,bold:true,italic:false}]},{scopes:input.scopes.toReversed(),placements:input.placements.toReversed()},{placements:input.placements.map(p=>({...p,size:0}))},{measure:()=>({width:100,left:0,right:100,ascent:10,descent:5})},{target:'選取😀'}])assert.equal(fitMixedNativeMember({...input,...patch}),null);
 });
 
 import {readFile} from 'node:fs/promises';
@@ -101,4 +101,10 @@ test('atomic foreground helper copies exact crop and does not redraw or scale gl
   canvas.getContext=()=>({clearRect(){},fillText(){paints++;},getImageData:get,putImageData(v,x,y,dx,dy,dw,dh){copied={v,x,y,dx,dy,dw,dh};}});return canvas;};
  const actual=paintAtomicPrimaryForegroundLine(line,factory);assert.ok(actual);assert.equal(paints,1);assert.equal(reads,1);assert.equal(creates.length,2);assert.deepEqual([actual.width,actual.height,copied.x,copied.y,copied.dx,copied.dy,copied.dw,copied.dh,copied.v.width,copied.v.height],[40,40,-24,-24,24,24,40,40,88,88]);assert.equal(copied.v.data[((24+39)*88+24)*4+3],255);
  outside=true;assert.equal(paintAtomicPrimaryForegroundLine(line,factory),null);outside=false;foreign=true;assert.equal(paintAtomicPrimaryForegroundLine(line,factory),null);
+});
+
+test('mixed current owner measures a nearby anchor and each of four source scopes without fixed original coordinate or arbitrary box limit',()=>{
+ const a={...input,scopes:[[20,70,160,84],[20,54,160,68],[20,38,160,52],[20,22,160,36]],placements:[{x:19,y:90,size:12},{x:21,y:57,size:12},{x:20,y:41,size:12},{x:21,y:24,size:12}]};
+ const r=fitMixedNativeMember(a);assert.ok(r);assert.equal(r.lines.map(q=>q.localized).join(''),a.target);assert.equal(r.paintAuthority,false);assert.equal(r.lines.length,4);
+ assert.ok(r.lines[0].placement.y<a.placements[0].y);assert.ok(r.lines.every(q=>q.placement.x>=q.box[0]&&q.placement.y>=q.box[1]&&q.placement.y<=q.box[3]));
 });
