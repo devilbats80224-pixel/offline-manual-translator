@@ -782,7 +782,7 @@ export function readCompletedNativePreviewFile(job,generation){
   return out&&generation.current()&&r.fullGeneration.current()?{blob:out.blob,layout:structuredClone(out.layout),overflow:[],laidOutPages:1}:null;
  }catch{return null;}
 }
-export function getPdfDirectPreview(job,page,allocate,{shouldStop,allocateTarget,nativeScopedPreview=false,imageCurrent,background=false,nativeReviewedDamagedCover=null,nativeOrdinaryAdaptiveCover=null,nativeOrdinaryAdaptiveObserve=null,refreshNativeOrdinaryAdaptiveCover=null,nativeNormalPreviewReady=null,bodyOnly=false,priorBodyPreview=null,figureRevision=null,uiCurrent=null,uiPhase=null,prioritizeRecognition=false,nativeBasePreviewOnly=false,nativeOrdinaryVisualDraftOverlay=false}={}){
+export function getPdfDirectPreview(job,page,allocate,{shouldStop,allocateTarget,nativeScopedPreview=false,imageCurrent,background=false,nativeReviewedDamagedCover=null,nativeOrdinaryAdaptiveCover=null,nativeOrdinaryAdaptiveObserve=null,refreshNativeOrdinaryAdaptiveCover=null,nativeNormalPreviewReady=null,bodyOnly=false,priorBodyPreview=null,figureRevision=null,uiCurrent=null,uiPhase=null,prioritizeRecognition=false,nativeBasePreviewOnly=false,nativeOrdinaryVisualDraftOverlay=false,retainedOrdinaryBlocked=null,retainedOrdinaryTerms=null,retainedOrdinarySplitReadings=[]}={}){
  cancelBackgroundVerification();
  if(savePreviewReservation)return Promise.resolve(null);
  pdfPreviewSections(job.doc.sections??job.sections,page);
@@ -905,7 +905,18 @@ export function getPdfDirectPreview(job,page,allocate,{shouldStop,allocateTarget
     selectedFinal=captureSelectedOrdinaryFrameProof(pdf,canvases,()=>job.doc===scope[0]&&generation.current()===true&&currentDamagedPreviewCover(deliveredAdaptive),phase=>visible?.observe(phase));
     return !!selectedFinal;
    };
-   const output=await job.doc.export(bodyOnly?[]:previewImageNotes(job,page,figure),job.repairs,page,canvases,{signal,shouldStop:()=>signal.aborted||stopped(),allocateTarget,nativeScopedPreview,nativeReviewedCurrent:generation.current,nativePriorBodyPreview:priorBodyPreview,nativePriorOrdinaryBase:priorOrdinaryBase,nativeGraphicReuseGlossary:typeof job.glossary==='string'?job.glossary:null,nativeBodyOnlyPreview:bodyOnly,nativeBasePreviewOnly,nativeOrdinaryVisualDraftOverlay:value.visualDraftOverlay,...(value.visualDraftOverlay&&!localHost&&deliveredAdaptive&&!deliveredDamaged?{nativeOrdinarySelectedFinalFrame:captureSelectedFinal}:{}),...(uiCheckpoint?{uiCheckpoint,uiLayoutPhase:visible.observe}:{}),nativeReviewedDamagedCover:deliveredDamaged,nativeOrdinaryAdaptiveCover:deliveredAdaptive,nativeOrdinaryAdaptiveObserve:note,...(managedNormal?{nativeNormalPreviewRevision:normalRevision,nativeNormalPreviewReady:notifyNormal}:{})});visible?.observe('ui-direct-export-end');return output;
+   // Foreground and background consume the same live retained ordinary source
+   // reading. Bind only this selected page to the current native generation,
+   // before any owner measures target vacancy. No retained frame/paint authority.
+   const retainedDoc=job.doc,retainedBody=job.sections,retainedPage=retainedBody[page-1],retainedSection=retainedDoc.sections?.[page-1],retainedUnits=retainedSection?.units;
+   const retainedControl=value.visualDraftOverlay&&!nativeBasePreviewOnly&&typeof retainedOrdinaryBlocked==='function'&&retainedPage&&Array.isArray(retainedUnits)?{
+    nativeRetainedOrdinaryBody:retainedBody,nativeRetainedOrdinaryTerms:retainedOrdinaryTerms,nativeRetainedOrdinarySplitReadings:retainedOrdinarySplitReadings,
+    nativeRetainedOrdinaryBlocked:(p,i)=>{try{
+     if(p!==page||!Number.isSafeInteger(i)||i<0||!selectedCurrent()||job.doc!==retainedDoc||job.sections!==retainedBody||retainedBody[p-1]!==retainedPage||retainedDoc.sections[p-1]!==retainedSection||retainedSection.units!==retainedUnits)return true;
+     const unit=retainedUnits[i];return !unit||retainedOrdinaryBlocked(unit)!==false||!selectedCurrent()||retainedUnits[i]!==unit;
+    }catch{return true;}}
+   }:{};
+   const output=await job.doc.export(bodyOnly?[]:previewImageNotes(job,page,figure),job.repairs,page,canvases,{signal,shouldStop:()=>signal.aborted||stopped(),allocateTarget,nativeScopedPreview,nativeReviewedCurrent:generation.current,nativePriorBodyPreview:priorBodyPreview,nativePriorOrdinaryBase:priorOrdinaryBase,nativeGraphicReuseGlossary:typeof job.glossary==='string'?job.glossary:null,nativeBodyOnlyPreview:bodyOnly,nativeBasePreviewOnly,nativeOrdinaryVisualDraftOverlay:value.visualDraftOverlay,...retainedControl,...(value.visualDraftOverlay&&!localHost&&deliveredAdaptive&&!deliveredDamaged?{nativeOrdinarySelectedFinalFrame:captureSelectedFinal}:{}),...(uiCheckpoint?{uiCheckpoint,uiLayoutPhase:visible.observe}:{}),nativeReviewedDamagedCover:deliveredDamaged,nativeOrdinaryAdaptiveCover:deliveredAdaptive,nativeOrdinaryAdaptiveObserve:note,...(managedNormal?{nativeNormalPreviewRevision:normalRevision,nativeNormalPreviewReady:notifyNormal}:{})});visible?.observe('ui-direct-export-end');return output;
   },null,visible).catch(e=>{for(const canvas of canvases)if(canvas)canvas.width=canvas.height=1;throw e;});
   if(!generation.current()){
    visible?.observe('ui-direct-generation-held');

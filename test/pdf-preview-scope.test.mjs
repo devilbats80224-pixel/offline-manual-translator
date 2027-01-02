@@ -1150,3 +1150,22 @@ test('Fo12 explicitly reserved original identifier keeps its genuine unchanged s
  const blank=afterPixels.slice();blank.set([255,255,255,255],(3*width+15)*4);assert.deepEqual(collectVisualDraftSearchRows({...args,beforePixels:blank,afterPixels:blank}).map(r=>r.rowId),[]);
  const cropped={...literal,boxes:[[14,1,20,7]]};assert.deepEqual(collectVisualDraftSearchRows({...args,region:{...args.region,placements:[label,cropped]}}).map(r=>r.rowId),[0]);
 });
+
+test('ordinary foreground forwards the exact retained source reading and protects an original literal before its neighboring label paint',async()=>{
+ const scope=await import('../src/pdf-preview-scope.mjs'),{readEarlyBundledDraft}=await import('../src/reviewed-results-pack.mjs'),{default:packs}=await import('../src/public-draft-result-pack.json',{with:{type:'json'}});
+ const p=packs.find(x=>x.id==='foamtec-12'),body=readEarlyBundledDraft({sha:p.rawSHA,bytes:p.rawBytes,recipe:p.recipe}).body[0];
+ assert.equal(body.lines[26],'HT4500-HARP1');assert.equal(body.result[26],body.lines[26]);assert.equal(body.unresolved[26],false);
+ const {captureCurrentPreservedLiteralPlacement}=await import('../src/ordinary-source-literal-retention.mjs'),{boundedSourceSHA256:sha}=await import('../src/bounded-source-sha.mjs');
+ const units=body.lines.map((text,i)=>({orig:text,text,tr:i===26?null:body.result[i]})),section={p:1,units},terms=new Map(),split=[],literal=units[26];
+ const source=new Uint8ClampedArray(16).fill(255);source.set([0,0,0,255],4);let current=true,blocked=false,control,proof;
+ const job={doc:{sections:[section],export:async(_i,_r,page,_c,o)=>{
+   control=o;assert.ok(o.nativeRetainedOrdinaryBody===job.sections);assert.equal(o.nativeRetainedOrdinaryTerms,terms);assert.equal(o.nativeRetainedOrdinarySplitReadings,split);assert.equal(o.nativeRetainedOrdinaryBlocked(page,26),false);
+   proof=captureCurrentPreservedLiteralPlacement({unit:literal,row:{rowId:26,source:literal.orig,boxes:[[0,0,2,2]]},sourceOwner:{role:'native-extraction-source-items-only',sourceSHA:sha(literal.orig),indices:[90]},before:{width:2,height:2,getContext:()=>({getImageData:()=>({data:source.slice()})})},target:{canvas:{width:2,height:2},getImageData:()=>({data:source.slice()})},body:o.nativeRetainedOrdinaryBody[0],current:()=>current,retainedReadingCurrent:()=>!o.nativeRetainedOrdinaryBlocked(page,26)});
+   assert.ok(proof?.current());return {direct:true};
+ }},sections:[body],imageSections:[],repairs:[]};
+ const frame=await scope.getPdfDirectPreview(job,1,()=>[{},{}],{nativeOrdinaryVisualDraftOverlay:true,retainedOrdinaryBlocked:u=>u!==literal||blocked,retainedOrdinaryTerms:terms,retainedOrdinarySplitReadings:split});
+ assert.ok(frame?.pdf.direct);assert.ok(proof?.current());
+ assert.equal(control.nativeRetainedOrdinaryBlocked(2,26),true);assert.equal(control.nativeRetainedOrdinaryBlocked(1,25),true);
+ blocked=true;assert.equal(proof.current(),false);
+ blocked=false;job.sections=[{...body}];current=false;assert.equal(control.nativeRetainedOrdinaryBlocked(1,26),true);
+});
