@@ -125,9 +125,12 @@ async function context(){
  await c.route(/^https?:/u,r=>{const q=r.request(),url=new URL(q.url());if(isFo17&&!fo17Archive&&q.method()==='GET'&&url.origin===base&&!url.search&&(url.pathname==='/retained-independent/'&&q.isNavigationRequest()||url.pathname==='/independent.mjs'||retainedAsset(url.pathname)))return r.continue();if(q.method()==='GET'&&q.isNavigationRequest()&&url.origin===base&&(['/','/sop-browser/','/offline-manual-translator/sop-full.html'].includes(url.pathname)||isFo13&&url.pathname==='/fo13-independent-proof/'))return r.continue();outward++;return r.abort();});
  await c.routeWebSocket('**/*',async socket=>{outward++;await socket.close();});await c.addInitScript(installPreviewSchedulingTrace,fixedPreviewPhases);await c.addInitScript(()=>{window.__qaSaveInput={pointerdown:0,click:0};for(const type of ['pointerdown','click'])document.addEventListener(type,e=>{if(e.isTrusted&&e.target?.closest?.('#save'))window.__qaSaveInput[type]++;},true);});if(isMit)await c.addInitScript(installMitStyleTrace);if(oxsArchive||rasterArchive){await c.addInitScript(installPublisherInferenceWitness);await c.addInitScript(()=>{window.__qaOxsInference=[];new MutationObserver(ms=>{for(const x of ms)if(x.target.getAttribute(x.attributeName)!==null&&window.__qaOxsInference.length<64)window.__qaOxsInference.push(x.attributeName);}).observe(document,{subtree:true,attributes:true,attributeFilter:['data-engine-phase','data-ocr-work']});});}return c;
 }
-async function disableLookup(view){
- await assertTestWorkflowState(view,'public-auto',true);
- await assertTestWorkflowState(view,'public-sentence-enable',true);
+async function disableLookup(view,{offlineOnly=false}={}){
+ // Normal public tools use the immutable always-on workflow. A genuine
+ // authenticated SOP child is deliberately isolated: no automatic public
+ // lookup or storage authority, while source reading/export still run.
+ await assertTestWorkflowState(view,'public-auto',!offlineOnly);
+ await assertTestWorkflowState(view,'public-sentence-enable',!offlineOnly);
 }
 async function pagePairs(view,selector){
  return await view.locator(selector+' > section').evaluateAll(xs=>Object.fromEntries(xs.map(x=>{
@@ -1183,7 +1186,7 @@ try{
    await p.waitForFunction(()=>window.qaSopTerminal!==null,null,{timeout:120000});
    need(await p.evaluate(()=>window.qaSopTerminal)==='sop:full-accepted:v1','actual SOP file handoff rejected');
    view=p.frames().find(f=>f.url()===base+'/offline-manual-translator/sop-full.html');need(view,'actual SOP receiver');
-   await disableLookup(view);if(isUrl)await verifyUrlCanvasContext(view);
+   stage='actual-sop-immutable-offline-workflow';await disableLookup(view,{offlineOnly:true});if(isUrl)await verifyUrlCanvasContext(view);
    stage='actual-sop-reading-start-or-current-archive';
    const startState=await startSopCurrentReading(view);console.log(JSON.stringify({stage:'sop-reading-start',lane,document:docId,startState}));
   }
