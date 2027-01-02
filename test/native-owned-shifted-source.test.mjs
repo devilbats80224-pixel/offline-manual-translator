@@ -296,3 +296,27 @@ test('actual original high registered marks and linked footnote rebind source gr
   }finally{await task.destroy();}
  }
 });
+
+test('actual Fo12 current retained parent line admits unique raised trademark SHOW only with exact raw ownership',async()=>{
+ const {resolveOrdinaryRetainedShiftedLine:resolve}=await import('../src/ordinary-exact-recovered-visual.mjs');
+ const b={text:'AMAT Producer® Heater PM Kit',x:65.99645999999998,y:165.24118,w:191.02013399999996,h:13.49891999999998},q=[65.99645999999998,162.2714176,257.01659399999994,177.1202296];
+ const items=[{str:'AMAT Producer',transform:[10.98,0,0,10.98,65.99645999999998,165.24118],height:10.98,width:94.56353999999999},{str:'® ',transform:[7.98,0,0,7.98,160.56,170.7601],height:7.98,width:11.462610000000005},{str:'Heater PM Kit',transform:[10.98,0,0,10.98,172.02261000000001,165.2401],height:10.98,width:84.99398399999994}];
+ const shows=[{i:487,text:'AMAT Producer',bounds:[65.99646075057984,162.82558008575438,160.58696080703734,174.90357958221435],eligible:true},{i:491,text:'®',bounds:[160.55999755859375,169.0045013141632,168.2527175769806,177.78250133514405],eligible:true},{i:495,text:' Heater PM Kit ',bounds:[172.02261533546448,162.82449714660643,257.0165957920075,174.9024966430664],eligible:true}];
+ const args={rows:shows,scope:q,line:b,raw:items,indices:[0,1,2],view:[0,0,612,792],current:()=>true};
+ assert.equal(matching.matchBoundedNativeLineShows(shows,q,b.text,{microIdentity:true}).length,0);
+ const resolved=resolve?.(args);assert.ok(resolved);assert.deepEqual(resolved.matches,[[0,1,2]]);assert.equal(resolved.scope[3],177.7825);
+ assert.equal(resolve({...args,indices:[0,2]}),null);
+ assert.equal(resolve({...args,current:()=>false}),null);
+ assert.equal(resolve({...args,raw:[...items,{...items[1]}]}),null);
+ assert.equal(resolve({...args,rows:shows.map((r,i)=>i===1?{...r,bounds:[...r.bounds.slice(0,3),184]}:r)}),null);
+});
+
+test('shifted retained source styling requires exact current authored roles for the complete selected SHOW sequence',async()=>{
+ const {readOrdinaryRetainedShiftedStyle:read}=await import('../src/ordinary-exact-recovered-visual.mjs');
+ const lines=[{ids:[487,491,495]}],roles=lines[0].ids.map(index=>({index,ink:'#000000',bold:false,italic:false}));let live=true;
+ const proof={roles,current:()=>live};assert.deepEqual(read?.(proof,lines),[roles]);
+ assert.equal(read({...proof,roles:roles.slice(0,2)},lines),null);assert.equal(read({...proof,roles:[...roles,{index:496,ink:'#000000'}]},lines),null);
+ assert.equal(read({...proof,roles:[roles[0],{...roles[1],ink:'#ff0000'},roles[2]]},lines),null);
+ assert.equal(read({...proof,roles:roles.map(r=>({...r,ink:'unknown'}))},lines),null);
+ live=false;assert.equal(read(proof,lines),null);
+});

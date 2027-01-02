@@ -20,7 +20,7 @@ import {conditionScreen,exactBrandOrder} from './whole-source-operational-screen
 import {readSplitClipNativeInput} from './native-split-clip-runtime.mjs';
 import {nativeItemOwnershipForPage,nativeOwnedLineIndicesForPage,nativeOwnedPrimaryLineIndicesForDocument,captureOrdinaryCurrentNativeOwnerRaw} from './native-item-ownership.mjs';
 import {ordinaryVisualTracePaintModesAllowed,ordinaryVisualSelectedModeZeroShowsDisjoint,captureBoundedNativeLogicalStyleTranscript,captureOrdinaryVisualLogicalSourceTranscript,ordinarySelectedShowHashes,reviewedSingletonSelectedRawSHAs} from './pdf-native-scoped-omission.mjs';
-import {matchBoundedNativeLineShows,matchRecoveredPhysicalLineShows} from './native-recovered-line-matching.mjs';
+import {matchBoundedNativeLineShows,matchRecoveredPhysicalLineShows,matchOwnedShiftedNativeLineShows} from './native-recovered-line-matching.mjs';
 import {bindOrdinaryPreviewDisplayShows,recoveredNativeDisplayTaskFinished} from './native-recovered-display-binding.mjs';
 import {bindAdaptiveGroupedAlphaPaintFilter,bindAdaptiveAlphaPaintFilter,bindAdaptiveRecoveredAlphaPaintFilter} from './pdf-native-display-replacement.mjs';
 import {adjacentOperatorSnapshot,captureAdjacentOperatorCurrent} from './rotated-native-frame.mjs';
@@ -62,6 +62,29 @@ export function matchOrdinaryRecoveredLatinLine(rows,scope,original){
  const direct=matchBoundedNativeLineShows(rows,scope,original);if(direct?.length)return direct;
  if(!Array.isArray(rows)||typeof original!=='string'||!rows.some(r=>/[\uFB00-\uFB06]/u.test(r?.text??'')))return direct;
  return matchBoundedNativeLineShows(rows.map(r=>({...r,text:typeof r.text==='string'?r.text.replace(/[\uFB00-\uFB06]/gu,ch=>ch.normalize('NFKC')):r.text})),scope,original);
+}
+// Ordinary retained native line: a real raised/lowered printed literal can
+// extend the precise source owner only after independent raw/SHOW proof.
+// This adds no style, paint or Save authority.
+export function resolveOrdinaryRetainedShiftedLine({rows,scope,line,raw,indices,view,current}={}){
+ try{
+  if(current?.()!==true||!rect(scope)||!rect(view))return null;
+  let refusal,detail;const old=matchBoundedNativeLineShows(rows,scope,line.text,{microIdentity:true,onRefusal:(a,b)=>{refusal=a;detail=b;}});
+  if(old?.length!==0||refusal!=='m7'||detail!=='n10')return null;
+  const proof=matchOwnedShiftedNativeLineShows(rows,scope,line,raw,indices),q=proof?.scope;
+  return q&&rect(q)&&q[0]>=view[0]&&q[1]>=view[1]&&q[2]<=view[2]&&q[3]<=view[3]&&current()===true?proof:null;
+ }catch{return null;}
+}
+// Consume only the actually returned source-authored role sequence. A
+// stale, missing or foreign role cannot be replaced with a guessed style.
+export function readOrdinaryRetainedShiftedStyle(proof,lines){
+ try{
+  if(proof?.current()!==true||!Array.isArray(proof.roles)||!Array.isArray(lines)||!lines.length)return null;
+  const ids=lines.flatMap(l=>l.ids).sort((a,b)=>a-b);
+  if(!ids.length||new Set(ids).size!==ids.length||!same(ids,proof.roles.map(r=>r.index)))return null;
+  const table=new Map(proof.roles.map(r=>[r.index,r])),styles=lines.map(l=>l.ids.map(i=>table.get(i)));
+  return styles.every(line=>line.length&&line.every(v=>v&&/^#[0-9a-f]{6}$/iu.test(v.ink)&&typeof v.bold==='boolean'&&typeof v.italic==='boolean')&&new Set(line.map(v=>v.ink)).size===1)&&proof.current()===true?styles:null;
+ }catch{return null;}
 }
 export function retainedSourceInkBlend(p,b,ink){if(!p||!b||!ink||p.length!==4||b.length!==4||ink.length!==3||[...p,...b,...ink].some(x=>!Number.isInteger(x)||x<0||x>255)||p[3]!==255||b[3]!==255)return false;const channel=[0,1,2].sort((x,y)=>Math.abs(ink[y]-b[y])-Math.abs(ink[x]-b[x]))[0],den=ink[channel]-b[channel];if(Math.abs(den)<20)return false;const a=(p[channel]-b[channel])/den;if(a<0||a>1)return false;return [0,1,2].every(c=>Math.abs(p[c]-Math.round(b[c]+a*(ink[c]-b[c])))<=1);}
 // Source SHOW bounds describe advance/baseline, not all visible glyph ink.
@@ -251,11 +274,17 @@ export async function prepareOrdinaryExactRecoveredVisual({doc,section,page,raw,
    if(owner?.role!=='native-extraction-source-items-only'){note('retained-physical-source-role-held');return {hold:'raw-owner'};}
    if(!membership||membership.length!==u.boxes.length||!same(membership.flat(),owner.indices)){note('retained-physical-source-membership-held');return {hold:'raw-owner'};}
    const lines=[];for(const [j,b]of u.boxes.entries()){
-    const q=scope(b),matches=matchOrdinaryRecoveredLatinLine(trace.out,q,b.text),actual=matches?.length===1?matches[0].map(k=>trace.out[k]):null;
+    let q=scope(b),matches=matchOrdinaryRecoveredLatinLine(trace.out,q,b.text);
+    const shifted=scene&&matches?.length===0&&resolveOrdinaryRetainedShiftedLine({rows:trace.out,scope:q,line:b,raw:raw.items,indices:membership[j],view:viewport.viewBox,current:()=>current()&&scene.current()&&ownerRaw.current()});
+    if(shifted){q=shifted.scope;matches=shifted.matches;}
+    const actual=matches?.length===1?matches[0].map(k=>trace.out[k]):null;
     if(!actual?.length||!ordinaryVisualSelectedModeZeroShowsDisjoint(trace,actual.map(r=>r.i))||compact(membership[j].map(k=>raw.items[k].str).join(''))!==compact(b.text)||actual.some(r=>!rect(r.bounds)||!r.eligible||used.has(r.i)))break;
-    if(actual.some(r=>!r.style))return {hold:'show-style'};
-    const inks=new Set(actual.map(r=>r.style.ink));if(inks.size!==1||!/^#[0-9a-f]{6}$/iu.test(actual[0].style.ink))return {hold:'show-style'};
-    const ids=actual.map(r=>r.i),supports=actual.map(r=>project(r.bounds,viewport));lines.push({ids,supports,pdfScope:q,ordinal:i,q:project(q,viewport),style:actual[0].style,styles:actual.map(r=>r.style),text:b.text});
+    // A logical transcript does not necessarily carry the actual source
+    // style. Only the independently resolved shifted owner can use the
+    // existing source-authored SHOW role reader below; never infer ink.
+    const needsSourceRole=!!shifted&&actual.some(r=>!r.style);
+    if(!needsSourceRole){if(actual.some(r=>!r.style))return {hold:'show-style'};const inks=new Set(actual.map(r=>r.style.ink));if(inks.size!==1||!/^#[0-9a-f]{6}$/iu.test(actual[0].style.ink))return {hold:'show-style'};}
+    const ids=actual.map(r=>r.i),supports=actual.map(r=>project(r.bounds,viewport));lines.push({ids,supports,pdfScope:q,ordinal:i,q:project(q,viewport),style:actual[0].style,styles:actual.map(r=>r.style),text:b.text,needsSourceRole});
    }
    if(lines.length!==u.boxes.length||requireDamaged&&(!proof.operators.every(n=>lines.some(r=>r.ids.includes(n)))||proof.rawIndices.some(n=>!owner.indices.includes(n))))return {hold:'show-owner'};
    return {lines,raw:owner.indices};
@@ -308,6 +337,18 @@ export async function prepareOrdinaryExactRecoveredVisual({doc,section,page,raw,
   if(!rows.length){const first=held[0]?.stage,stage='retained-physical-'+first+'-held';if(isRetainedPhysicalStage(stage))note(stage);return hold('no-source-owners');}
   let actualRoles=null;
   if(protectedApprovedOccurrences){const ids=rows.flatMap(r=>r.ids).sort((a,b)=>a-b);actualRoles=await readOrdinaryWhiteRenderedShowRoles({source:sourceBytes,pageNumber:section.p,page,list,OPS,indices:ids,edition:doc.fileDigest,sourceSession,current,ordinaryAuthoredInk:true});if(!actualRoles?.current())return hold('selected-source-roles');const table=new Map(actualRoles.roles.map(r=>[r.index,r]));for(const r of rows)for(const l of r.lines){l.styles=l.ids.map(i=>table.get(i));if(l.styles.some(v=>!v))return hold('selected-source-style');l.style=l.styles[0];}for(const r of rows){r.targetInk=exactApprovedTargetInkPlan(r.lines.map(l=>l.ids.map((id,k)=>({text:trace.out.find(q=>q.i===id)?.text,ink:l.styles[k].ink}))),r.reading.text);if(!r.targetInk)return hold('selected-source-style');}}
+  const shiftedRoleProofs=[];
+  for(let index=rows.length-1;index>=0;index--){
+   const r=rows[index];if(!r.lines.some(l=>l.needsSourceRole))continue;
+   const ids=r.ids.slice().sort((a,b)=>a-b),proof=await readOrdinaryWhiteRenderedShowRoles({source:sourceBytes,pageNumber:section.p,page,list,OPS,indices:ids,edition:doc.fileDigest,sourceSession,current:()=>current()&&scene?.current()&&ownerRaw.current()&&r.reading.current(),ordinaryAuthoredInk:true});
+   const styles=readOrdinaryRetainedShiftedStyle(proof,r.lines);
+   if(!styles){
+    ownerHeld(r.ordinal,'show-style',r.ordinals);rows.splice(index,1);r.ids.forEach(id=>used.delete(id));r.raw.forEach(id=>allRaw.delete(id));continue;
+   }
+   for(const [i,l]of r.lines.entries()){l.styles=styles[i];l.style=styles[i][0];}
+   shiftedRoleProofs.push(proof);
+  }
+  if(!rows.length)return hold('no-source-owners');
   const ownerGroups=rows.flatMap(r=>r.lines.map(l=>l.ids)).sort((a,b)=>a[0]-b[0]),groups=protectedApprovedOccurrences?[ownerGroups.flat().sort((a,b)=>a-b)]:ownerGroups,hashes=scene?ordinarySelectedShowHashes(scene,{page,list,OPS,groups}):reviewedSingletonSelectedRawSHAs(list,OPS,groups);
   if(!hashes)return hold('show-hash');
   const geometry=atomicSourceProtectedGeometry(raw,allRaw,list,viewport.viewBox,OPS,{fillGeometry:true,records:true,retainOrthogonalVectorText:true}),raster=rasterBounds(list,OPS);
@@ -318,7 +359,7 @@ export async function prepareOrdinaryExactRecoveredVisual({doc,section,page,raw,
   // painted ink on independently white target pixels.
   const hard=[...geometry.filter(r=>r.kind!=='vector').map(r=>r.scope),...raster,...annotations.map(a=>a.rect)].map(q=>project(q,viewport)).concat(protectedBoxes),protectedAt=(x,y)=>hard.some(q=>contains(q,x,y));
   const W=before.width,H=before.height,old=before.getContext('2d').getImageData(0,0,W,H),prior=host.getImageData(0,0,W,H),make=(w,h)=>{const c=createCanvas(w,h);if(!c||c===before||c===host.canvas||made.includes(c)||c.width!==w||c.height!==h)throw Error('canvas');made.push(c);return c;};let active=true;
-  const live=()=>{try{return active=active&&current()&&ownerRaw.current()&&opCurrent()&&(scene?scene.current()&&(!protectedApprovedOccurrences||actualRoles?.current()):JSON.stringify(raw.items)===stamp)&&rows.every(r=>r.reading.current());}catch{return active=false;}};
+  const live=()=>{try{return active=active&&current()&&ownerRaw.current()&&opCurrent()&&(scene?scene.current()&&(!protectedApprovedOccurrences||actualRoles?.current())&&shiftedRoleProofs.every(p=>p.current()):JSON.stringify(raw.items)===stamp)&&rows.every(r=>r.reading.current());}catch{return active=false;}};
   // One shared selected-only clean plane at the exact retained display
   // viewport (zero original redraws). Offset crops can change raster
   // sampling and therefore cannot certify unchanged foreign pixels.
