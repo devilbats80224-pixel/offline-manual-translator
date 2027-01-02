@@ -6,7 +6,7 @@ const deferred=()=>{let resolve,reject;const promise=new Promise((a,b)=>{resolve
 const flush=()=>new Promise(resolve=>setImmediate(resolve));
 const need=()=>{assert.equal(typeof image.createDocumentOCRSession,'function');return image.createDocumentOCRSession;};
 
-test('single same-document lane reuses one worker across bands; every region and mode are submitted in order',async()=>{
+test('single same-document lane reuses one worker across all source pages; every region and mode are submitted in order',async()=>{
  const session=need();let opens=0,closes=0;const hits=[];
  for(const [last,regionCount] of [[10,29],[13,39]]){
   const owner=session(async()=>{opens++;return {recognize:async(c,mode)=>{hits.push([last,c,mode]);return c;},close:()=>{closes++;}};});
@@ -30,7 +30,7 @@ test('single same-document lane reuses one worker across bands; every region and
  }
 });
 
-test('two bounded lanes stay separate, balance the final band and close only the acquired workers',async()=>{
+test('two admitted lanes stay separate, balance available source work and close only the acquired workers',async()=>{
  const opens=[],stops=[],visited=[],emitted=[];
  const owner=need()(async lane=>{opens.push(lane);return {recognize:async x=>[lane,x],close:()=>stops.push(lane)};});
  try{
@@ -43,10 +43,8 @@ test('two bounded lanes stay separate, balance the final band and close only the
  assert.deepEqual(visited.map(x=>x[1]).sort((a,b)=>a-b),pages,'every source page gets exactly one recognition');
  assert.deepEqual(opens.sort(),[0,1]);assert.deepEqual(stops.sort(),[0,1]);
  assert.notEqual(visited.find(x=>x[1]===1)[0],visited.find(x=>x[1]===2)[0]);
- for(const [start,end] of [[1,8],[9,13]]){
-  const counts=[0,1].map(lane=>visited.filter(([l,page])=>l===lane&&page>=start&&page<=end).length);
-  assert.ok(counts.every(n=>n>0));assert.ok(Math.abs(counts[0]-counts[1])<=1,'equal-cost pages remain balanced within each bounded band');
- }
+ const counts=[0,1].map(lane=>visited.filter(([l])=>l===lane).length);
+ assert.ok(counts.every(n=>n>0));assert.ok(Math.abs(counts[0]-counts[1])<=1,'equal-cost pages remain balanced across the actual source set');
 });
 
 test('a slow first page does not idle the other OCR lane or permit unordered publication',async()=>{
@@ -60,8 +58,8 @@ test('a slow first page does not idle the other OCR lane or permit unordered pub
   await flush();
   const slow=started.find(([,page])=>page===1);assert.ok(slow);
   const fast=started.find(([,page])=>page===2);assert.ok(fast);assert.notEqual(slow[0],fast[0]);
-  assert.deepEqual(started.filter(([lane])=>lane===fast[0]).map(([,page])=>page),[2,3,4,5,6,7,8],'healthy lane continues through the same bounded band');
-  assert.equal(started.some(([,page])=>page===9),false,'the next band waits for this one');
+  assert.deepEqual(started.filter(([lane])=>lane===fast[0]).map(([,page])=>page),[2,3,4,5,6,7,8,9],'healthy lane continues through every available page while the earlier lane is genuinely occupied');
+  assert.equal(started.some(([,page])=>page===9),true,'no arbitrary band boundary strands a healthy lane');
   assert.deepEqual(emitted,[],'no later page is published before its predecessor finishes');
  }finally{gate.resolve();await work;}
  assert.deepEqual(started.map(([,page])=>page).sort((a,b)=>a-b),Array.from({length:9},(_,i)=>i+1));
@@ -126,7 +124,7 @@ test('changed crop during inference, empty or oversized result cannot seed a lat
  await owner.recognize(0,big,11,true);assert.equal(calls,4);owner.close();
 });
 
-test('actual illustrated render prewarms same bounded lazy lane; recognition follows render and same boot only',async()=>{
+test('actual illustrated render prewarms same admitted lazy lane; recognition follows render and same boot only',async()=>{
  const boot=deferred(),render=deferred(),events=[];let opened=0,closed=0;
  const owner=need()(async lane=>{opened++;events.push(['open',lane]);return boot.promise;});const boots=[];
  const work=(async()=>{
@@ -136,7 +134,7 @@ test('actual illustrated render prewarms same bounded lazy lane; recognition fol
   return owner.recognize(0,'unchanged-source-image',11);
  })();
  await flush();assert.deepEqual(events,[['render-start'],['open',0]]);
- assert.equal(opened,1);assert.equal(owner.prepare(4),false);
+ assert.equal(opened,1);assert.equal(owner.prepare(-1),false);assert.equal(owner.prepare(0.5),false);
  boot.resolve({recognize:async(c,mode)=>{events.push(['recognize',c,mode]);return [{text:'same'}];},close:()=>closed++});
  await flush();assert.equal(events.length,2);assert.deepEqual(boots,['start',true]);
  render.resolve();assert.deepEqual(await work,[{text:'same'}]);
