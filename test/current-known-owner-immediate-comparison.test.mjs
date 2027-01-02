@@ -1,3 +1,4 @@
+import {readApprovedNativeRosterBodyReading} from '../src/current-approved-native-roster-body-reading.mjs';
 import test from 'node:test';import assert from 'node:assert/strict';import {readFile} from 'node:fs/promises';
 import packs from '../src/public-draft-result-pack.json' with {type:'json'};
 import {recordNativeItemOwnership,nativeLineSourceProjection,bindNativeItemOwnershipDocument} from '../src/native-item-ownership.mjs';
@@ -15,7 +16,7 @@ function fixture(id,page){
 }
 function completion(x){
  const notes=[],reads=[],job={doc:x.doc};const c=app.indexOf('async function completeIndependentOwner(d)'),d=app.indexOf('return {units:s.units,revision,resolveDraft,completeIndependentOwner',c);assert.ok(c>=0&&d>c);
- const bindings={focus:false,syntheticPublic:false,coverageDoc:x.doc,s:x.section,index:x.section.p-1,batchCurrent:()=>true,selectionCurrent:()=>true,readAcceptedNativeBodyOccurrence,readPendingExactApprovedWholeComparison,alternatePageContext:{},j:job,liveReader:(_j,row)=>reads.push(row),noteImmediateSemanticComparison:(_j,row)=>notes.push(row)};
+ const bindings={focus:false,syntheticPublic:false,coverageDoc:x.doc,s:x.section,index:x.section.p-1,batchCurrent:()=>true,selectionCurrent:()=>true,readAcceptedNativeBodyOccurrence,readApprovedNativeRosterBodyReading,readPendingExactApprovedWholeComparison,alternatePageContext:{},j:job,liveReader:(_j,row)=>reads.push(row),noteImmediateSemanticComparison:(_j,row)=>notes.push(row)};
  const run=new Function(...Object.keys(bindings),app.slice(c,d)+'return completeIndependentOwner;')(...Object.values(bindings));return {run,notes,reads};
 }
 test('actual approved native independent reading-only owner emits current comparison before siblings or page Save, without learning/retranslation',async()=>{

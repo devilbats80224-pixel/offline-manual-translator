@@ -1,3 +1,4 @@
+import {readReviewedOriginalRasterPartitionLabel} from '../src/reviewed-original-raster-partition-source.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {validateExactGraphicFragmentGroup} from '../src/exact-graphic-fragment-intake.mjs';
@@ -241,8 +242,8 @@ test('current original Cornell screenshot groups are admitted before corrupt OCR
   // fall through to the generic model, even when OCR spelling was wrong.
   const app=readFileSync(new URL('../src/app.mjs',import.meta.url),'utf8'),begin=app.indexOf('if(fragmentIntake&&!fragmentIntake.current())throw Error('),end=app.indexOf('if(x.lowConfidenceSourceObservation===true)',begin);
   assert.ok(begin>0&&end>begin&&app.indexOf('prepareCurrentExactGraphicFragmentIntake({doc:coverageDoc')<app.indexOf('const ocrContext=captureOcrSourceContext(data.labels);',app.indexOf('prepareCurrentExactGraphicFragmentIntake({doc:coverageDoc')));
-  const run=new Function('fragmentIntake','data','alternateSourceCurrent','observeGraphic','const lines=[],result=[],unresolved=[],closedOcrGuards=[],publicImageOcrObservations=[];let unplaced=0,sourceObservationUncertain=0,provider=0;for(const x of data.labels){'+app.slice(begin,end)+'provider++;}return {lines,result,unresolved,publicImageOcrObservations,sourceObservationUncertain,provider};');
-  const produced=run(intake,{labels:[row]},()=>true,()=>{});assert.deepEqual(produced.lines,[row.text]);assert.deepEqual(produced.result,[intake.reading(row).target]);assert.deepEqual(produced.unresolved,[false]);assert.deepEqual(produced.publicImageOcrObservations,[]);assert.equal(produced.sourceObservationUncertain,0);assert.equal(produced.provider,0);
+  const run=new Function('fragmentIntake','data','alternateSourceCurrent','observeGraphic','reviewedPartitionReading','const lines=[],result=[],unresolved=[],closedOcrGuards=[],publicImageOcrObservations=[];let unplaced=0,sourceObservationUncertain=0,provider=0;for(const x of data.labels){'+app.slice(begin,end)+'provider++;}return {lines,result,unresolved,publicImageOcrObservations,sourceObservationUncertain,provider};');
+  const produced=run(intake,{labels:[row]},()=>true,()=>{},x=>readReviewedOriginalRasterPartitionLabel(x,doc,page));assert.deepEqual(produced.lines,[row.text]);assert.deepEqual(produced.result,[intake.reading(row).target]);assert.deepEqual(produced.unresolved,[false]);assert.deepEqual(produced.publicImageOcrObservations,[]);assert.equal(produced.sourceObservationUncertain,0);assert.equal(produced.provider,0);
   const full={...malformed,box:project(g.sourceScopePixels)},straddle={...full,box:[full.box[0],full.box[1]-20,full.box[2],full.box[3]]};
   const fullIntake=prepareCurrentExactGraphicFragmentIntake({...args,labels:[full,straddle,unbound]});assert.ok(fullIntake?.consumed(full));assert.ok(fullIntake.labels.includes(straddle));assert.ok(fullIntake.labels.includes(unbound));assert.equal(fullIntake.consumed(straddle),false);
   const toolbar=claim.groups.find(q=>q.fragments.some(f=>f.source==='Accept')),toolbarBox=project(toolbar.sourceScopePixels),toolbarNoise={...malformed,text:'Accept ) Exit ) Print ) Cud Hdl, Mat HA1) Stop)',box:toolbarBox};

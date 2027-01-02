@@ -348,8 +348,9 @@ test('exact current uncovered owner queue completes every distinct remaining sou
 
 test('actual reader resumes only after exact complete first pass, guards new OCR at dispatch and before result, and publishes held count',async()=>{
  const {readFile}=await import('node:fs/promises'),source=await readFile(new URL('../src/layout.mjs',import.meta.url),'utf8');
- const begin=source.indexOf('const initialImagePlans=planImageCrops'),end=source.indexOf('let labelConfirmation=',begin);
+ const begin=source.indexOf('const initialImagePlans=partition?partitionPending.flatMap'),end=source.indexOf('let labelConfirmation=',begin);
  assert.ok(begin>=0&&end>begin);const loop=source.slice(begin,end);
+ assert.match(loop,/partition\?partitionPending\.flatMap[\s\S]*?:planImageCrops\(imageRegions,first.labels/u);
  assert.match(loop,/completedCrops===crops.length&&stripContext&&continuationCurrent\(\)/u);
  assert.match(loop,/const labels=imageTextCandidates\(rows,settings\).labels;[\s\S]*?initialImagePlans,completedPlans,labels,current:continuationCurrent,sourceCurrent:continuationSourceCurrent/u);
  assert.match(loop,/const next=ownerContinuation\?\.takeBatch[\s\S]*?crops.push\(\.\.\.next\)/u);

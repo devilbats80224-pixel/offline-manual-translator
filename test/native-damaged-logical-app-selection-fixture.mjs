@@ -46,7 +46,7 @@ export async function verifyNativeDamagedAppGroup({doc,section,tokens,terms,firs
   }
  }
  let providers=0;
- const env={fullSopOffline:false,syntheticPublic:false,__LITE__:false,ordinaryRetainedSingles:null,splitClipOwners:positive.owners,splitClipUnits:new Set(positive.byUnit.keys()),splitClipCurrent:()=>true,splitClipByUnit:positive.byUnit,splitClipHeldPhysicalDraft,coverageDoc:doc,s:section,
+ const env={exactRosterReadings:new Map(),fullSopOffline:false,syntheticPublic:false,__LITE__:false,ordinaryRetainedSingles:null,splitClipOwners:positive.owners,splitClipUnits:new Set(positive.byUnit.keys()),splitClipCurrent:()=>true,splitClipByUnit:positive.byUnit,splitClipHeldPhysicalDraft,coverageDoc:doc,s:section,
   readSplitClipNativeInput,readAdjacentLogicalIntactMember,batchOverridden:()=>false,sourceConflictFor:()=>null,catalog:null,terms,findScopedCorrection:()=>null,correctionSnapshot:[],scope:'synthetic',exactScope:'synthetic-exact',
   translateAdjacentLogicalReading,renderContext,translateDraft:async()=>{providers++;throw Error('group must not invoke provider');},requestMeta:()=>null,
   translateSplitClipLogicalInput,readSplitClipLogicalOutcome,readSplitClipLogicalIdentity,readAdjacentLogicalDraft};
