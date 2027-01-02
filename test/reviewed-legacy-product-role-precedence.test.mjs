@@ -47,7 +47,7 @@ test('same terms in a changed or foreign source, user correction, and current so
  const exact=await revalidateReviewedPdfPage(input(edition,page,units));units[row.ordinal].text+=' changed';assert.equal(exact.current(),false);
 });
 
-test('exact product role supersession data is part of the retained semantic recipe',async()=>{const build=await readFile(new URL('../build.mjs',import.meta.url),'utf8');assert.match(build,/const reviewedLegacyProductRolePack=await readFile\('src\/reviewed-legacy-product-role-supersessions\.json'/u);assert.match(build,/const recipe=createHash[\s\S]*?contextualBackfillPack,nativeFilenameFooterPack,reviewedLegacyProductRolePack,/u);});
+test('exact product role supersession data is part of the retained semantic recipe',async()=>{const build=await readFile(new URL('../build.mjs',import.meta.url),'utf8');assert.match(build,/const reviewedLegacyProductRolePack=await readFile\('src\/reviewed-legacy-product-role-supersessions\.json'/u);assert.match(build,/const recipe=createHash[\s\S]*?contextualBackfillPack,currentContextualSeedSHA,retiredContextualBundleSHA,nativeFilenameFooterPack,reviewedLegacyProductRolePack,/u);});
 
 test('exact authored warning pair is re-proved as a whole; no single fragment or peer override can promote it',async()=>{
  const g=data.groups[0],{edition,page}=g,units=unitsFor(edition,page),r=await revalidateReviewedPdfPage(input(edition,page,units));

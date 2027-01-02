@@ -49,7 +49,7 @@ test('repeated comparison can join only the adjacent unique complete continuatio
  const first='Figure below shows how much more deposition the Foamtec International MiraWIPE® can remove from a critical surface compared to the standard fab wiper, making the MiraWIPE® FINAL WIPE PROCEDURE the most CRITICAL';
  const end='STEP of the PM procedure (See Fig 18a & 18b)';
  const rows=[first,end];
- assert.match(readApprovedDomainRelation(first,rows),/豐美泰克國際.*高纖無塵布.*最重要的$/u);
+ assert.match(readApprovedDomainRelation(first,rows),/豐美國際.*高纖無塵布.*最重要的$/u);
  assert.equal(readApprovedDomainRelation(end,rows),'保養步驟（見圖 18a、18b）。');
  for(const scope of [[first,'Other row',end],[first],[first,end,first,end]]) {
   assert.equal(readApprovedDomainRelation(first,scope),null);

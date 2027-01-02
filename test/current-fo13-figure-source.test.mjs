@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync,readdirSync} from 'node:fs';
 import {createHash} from 'node:crypto';
-import {currentFo13FigureWholeSource,isAuditOnlyIncompleteFo13FigureFrame,fo13FigureEdition} from '../src/current-fo13-figure-source.mjs';
+import {currentFo13FigureBodyRepairs,currentFo13FigureWholeSource,isAuditOnlyIncompleteFo13FigureFrame,fo13FigureEdition} from '../src/current-fo13-figure-source.mjs';
 import {readAcceptedPageAssociation,readPositiveApprovedSense} from '../src/reviewed-accepted-page-associations.mjs';
 import {hasCurrentClosedNativeWholeRecipe} from '../src/public-reconstructed-body-reading.mjs';
 test('exact native archived Fig6 continuation and distinct Fig4 labels, old false-complete frame is audit only',()=>{
@@ -12,7 +12,7 @@ test('exact native archived Fig6 continuation and distinct Fig4 labels, old fals
  for(const x of r.slice(0,2)){assert.equal(readAcceptedPageAssociation({...scope,source:x.source}),null);assert.notEqual(readPositiveApprovedSense(x.source,scope)?.status,'approved-sense');}
  const whole=r.slice(0,2).map(x=>x.source).join(' ');assert.equal(currentFo13FigureWholeSource(whole,fo13FigureEdition,3),r[0].translation);assert.equal(currentFo13FigureWholeSource(whole,fo13FigureEdition,4),null);assert.equal(currentFo13FigureWholeSource(r[0].source,fo13FigureEdition,3),null);
  const section={p:3,units:r.slice(0,2).map(x=>({orig:x.source,text:x.source}))};assert.ok(hasCurrentClosedNativeWholeRecipe(section,fo13FigureEdition));assert.equal(hasCurrentClosedNativeWholeRecipe(section,'a'.repeat(64)),false);
- const label=readAcceptedPageAssociation({...scope,source:r[2].source});assert.equal(label.translation,'電源線\n訊號線\n歧管');assert.equal(label.paintAuthority,false);assert.equal(readPositiveApprovedSense(r[2].source,scope)?.status,'approved-scope-required','corrected source-only label remains held from native option until physical qualification');assert.equal(readAcceptedPageAssociation({...scope,page:4,source:r[2].source}),null);
+ const label=readAcceptedPageAssociation({...scope,source:r[2].source});assert.equal(label,null,'this historical source-only label is not an eligible native model candidate');const repairs=currentFo13FigureBodyRepairs({edition:scope.edition,page:scope.page,lines:[r[2].source],targets:[r[2].translation]});assert.deepEqual(repairs,[{ordinals:[0],targets:['電源線\n訊號線\n歧管']}]);assert.deepEqual(currentFo13FigureBodyRepairs({edition:scope.edition,page:4,lines:[r[2].source],targets:[r[2].translation]}),[]);assert.equal(readPositiveApprovedSense(r[2].source,scope)?.status,'approved-scope-required','corrected source-only label remains held from native option until physical qualification');assert.equal(readAcceptedPageAssociation({...scope,page:4,source:r[2].source}),null);
 });
 test('restored historical body repairs the exact original adjacent caption and three labels before ordinary paint', async()=>{
  const {ordinaryRequiredBodyRepairPlan}=await import('../src/ordinary-visual-completion.mjs'),d=new URL('../src/',import.meta.url),name=readdirSync(d).find(n=>n.startsWith('public-draft-first-preview-plbdpk'));

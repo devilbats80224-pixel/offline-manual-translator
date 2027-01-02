@@ -56,10 +56,10 @@ test('actual RIT whole approved native reading enters existing independent share
  const args={edition:p.rawSHA,page:5,source,targets,terms:new Map()};
  assert.ok(readExactApprovedLocalDraftVector(g,args));
  const code=await readFile(new URL('../src/ordinary-complete-supplement-source.mjs',import.meta.url),'utf8');
- const found=code.match(/approvedWholePixelTargetSHA:([^,]+),current:live/),final=code.match(/exactApprovedNativeVisual:([^,]+),distinctTargetLines/);
+ const found=code.match(/approvedWholePixelTargetSHA:([^,]+),current:live/),final=code.match(/exactApprovedNativeVisual:([^\n]+?),distinctTargetLines/);
  assert.ok(found&&final,'selected native visual proof must carry only the independently accepted exact target');
  const prepare=new Function('exactCurrentDraft','sha','target','g','return '+found[1]);
- const physical=new Function('group','localProof','sha','target','return '+final[1]);
+ const physical=new Function('group','localProof','sha','target','compound','retainedSuffix','return '+final[1]);
  const issued=prepare(readExactApprovedLocalDraftVector(g,args),sourceSHA,approved.translation,g);
  assert.equal(issued,approved.targetSHA);assert.equal(prepare(false,sourceSHA,approved.translation,g),null);
  const proof={approvedWholePixelTargetSHA:issued,current:()=>true};
