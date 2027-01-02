@@ -39,7 +39,8 @@ test('actual automatic document queue skips selected page, missing cover and unc
  const report=p=>({schema:'current-native-page-completion-v1',edition:doc.fileDigest,page:p,state:'placement-held',groups:[{kind:'row',members:[0],sourceSHA:sha(j.sections[p-1].lines[0]),targetSHA:sha(j.sections[p-1].result[0]),readingState:'reading-screen-clear',associationState:'verified-current',placementState:'held',state:'placement-held',nextAction:'await-current-placement-proof'}],graphicAcceptance:'unknown',saveVerified:false,automaticPromotion:false});
  const cover={current:()=>true,rows:[{ordinal:0,source:'source 2',target:'譯文 2'}]},nativeDocumentPlacementQueues=new WeakMap(),timers=[],calls=[],controls={'pdf-compare-stage':{dataset:{ready:'true'}},'pdf-compare-page':{value:'1'},'page-step':{checked:false},count:{dataset:{}},'native-placement-progress':{textContent:''}};
  const bindings={currentMountedPreparedNativePreviewFile,sharedOrdinaryVisualRun:null,ordinaryVisualCompletionStates:new WeakMap(),scheduleOrdinaryVisualCompletion:job=>assert.equal(job,j),nativeDocumentPlacementQueues,current:j,compareJob:j,loading:false,cancelled:false,compareTicket:0,__LITE__:false,syntheticPublic:false,activeNativeUiRenderTicket:null,$:id=>controls[id],hasSourceReviewedRaster:()=>false,pdfPreviewSaveReserved:()=>false,coverageRevision:()=>['terms'],activeGlossary:()=>j.glossary,matchMedia:()=>({matches:false}),prepareOrdinaryAdaptivePreviewCover:(_j,p)=>p===2?cover:null,inspectCurrentNativePageCompletion:(_j,p)=>report(p),hasCurrentPlacementWork,claimBackgroundPlacementAttempt,liveReaderOutput:()=>({after(){}}),document:{createElement:()=>({})},setTimeout:f=>timers.push(f),verifyBackgroundPdfPage:async(_j,p,_a,opts)=>{if(!opts.begin())return {state:'held'};assert.equal(opts.current(),true);calls.push(p);return {state:'held'};}};
- const qf=new Function('b','const {currentMountedPreparedNativePreviewFile,sharedOrdinaryVisualRun,ordinaryVisualCompletionStates,scheduleOrdinaryVisualCompletion,nativeDocumentPlacementQueues,current,compareJob,loading,cancelled,compareTicket,__LITE__,syntheticPublic,activeNativeUiRenderTicket,$,hasSourceReviewedRaster,pdfPreviewSaveReserved,coverageRevision,activeGlossary,matchMedia,prepareOrdinaryAdaptivePreviewCover,inspectCurrentNativePageCompletion,hasCurrentPlacementWork,claimBackgroundPlacementAttempt,liveReaderOutput,document,setTimeout,verifyBackgroundPdfPage}=b;'+app.slice(start,end)+'return {nativePlacementQueue,queueNativePlacementVerification,drainNativePlacementVerification,showNativePlacementQueue,refreshNativePlacementPassive:typeof refreshNativePlacementPassive==="function"?refreshNativePlacementPassive:null};')(bindings);
+ const {initialPdfPreviewPage}=await import('../src/ordinary-retained-preview-plan.mjs');bindings.previewReadyCount=job=>job.sections.length;bindings.initialPdfPreviewPage=initialPdfPreviewPage;
+ const qfFactory=new Function('b','const {previewReadyCount,initialPdfPreviewPage,currentMountedPreparedNativePreviewFile,sharedOrdinaryVisualRun,ordinaryVisualCompletionStates,scheduleOrdinaryVisualCompletion,nativeDocumentPlacementQueues,current,compareJob,loading,cancelled,compareTicket,__LITE__,syntheticPublic,activeNativeUiRenderTicket,$,hasSourceReviewedRaster,pdfPreviewSaveReserved,coverageRevision,activeGlossary,matchMedia,prepareOrdinaryAdaptivePreviewCover,inspectCurrentNativePageCompletion,hasCurrentPlacementWork,claimBackgroundPlacementAttempt,liveReaderOutput,document,setTimeout,verifyBackgroundPdfPage}=b;'+app.slice(start,end)+'return {nativePlacementQueue,queueNativePlacementVerification,drainNativePlacementVerification,showNativePlacementQueue,refreshNativePlacementPassive:typeof refreshNativePlacementPassive==="function"?refreshNativePlacementPassive:null};');const qf=qfFactory(bindings);
  for(const page of [1,2,3])qf.queueNativePlacementVerification(j,page,report(page));
  const q=qf.nativePlacementQueue(j);assert.deepEqual([...q.pending],[1,2,3]);assert.equal(timers.length,1);
  await qf.drainNativePlacementVerification(j,q);assert.deepEqual(calls,[2]);await qf.drainNativePlacementVerification(j,q);assert.deepEqual(calls,[2]);await qf.drainNativePlacementVerification(j,q);assert.equal(q.pending.size,0);
@@ -64,6 +65,25 @@ test('actual automatic document queue skips selected page, missing cover and unc
  Object.defineProperty(controls.count,'dataset',{configurable:true,get(){throw Error('display unavailable');}});
  qf.queueNativePlacementVerification(j,2,changed);await qf.drainNativePlacementVerification(j,q);
  assert.equal(q.active,false);assert.deepEqual(calls,[2,2]);assert.equal(q.pending.size,0);
+ // A protected initial automatic frame has not bound compareJob while its
+ // own figures settle. That exact intended page may not launch a detached
+ // duplicate, but other current pages remain eligible.
+ const implicitCalls=[],implicitTimers=[],implicitQ=new WeakMap();
+ const implicit=qfFactory({...bindings,compareJob:null,nativeDocumentPlacementQueues:implicitQ,setTimeout:f=>implicitTimers.push(f),prepareOrdinaryAdaptivePreviewCover:(_j,p)=>({current:()=>true,rows:[{ordinal:0,source:j.sections[p-1].lines[0],target:j.sections[p-1].result[0]}]}),verifyBackgroundPdfPage:async(_j,p,_a,opts)=>{implicitCalls.push(p);return {state:'held'};}});
+ j.previewWasOpened=false;j.historyPage=2;
+ implicit.queueNativePlacementVerification(j,2,report(2));implicit.queueNativePlacementVerification(j,1,report(1));const iq=implicit.nativePlacementQueue(j);
+ await implicit.drainNativePlacementVerification(j,iq);assert.deepEqual(implicitCalls,[1]);
+ await implicit.drainNativePlacementVerification(j,iq);assert.deepEqual(implicitCalls,[1]);assert.deepEqual([...iq.pending],[2]);
+ // Changing the pending actual first-page intent releases old page2; a
+ // closed/previously-opened preview likewise no longer reserves that page.
+ j.historyPage=3;await implicit.drainNativePlacementVerification(j,iq);assert.deepEqual(implicitCalls,[1,2]);
+ implicit.queueNativePlacementVerification(j,3,report(3));await implicit.drainNativePlacementVerification(j,iq);assert.deepEqual(implicitCalls,[1,2]);
+ j.previewWasOpened=true;await implicit.drainNativePlacementVerification(j,iq);assert.deepEqual(implicitCalls,[1,2,3]);
+ for(const inactive of [{loading:true},{cancelled:true},{current:{}}]){
+  const inactiveQueue=qfFactory({...bindings,compareJob:null,...inactive,nativeDocumentPlacementQueues:new WeakMap(),verifyBackgroundPdfPage:async()=>{throw Error('inactive may not launch');}});
+  inactiveQueue.queueNativePlacementVerification(j,1,report(1));await inactiveQueue.drainNativePlacementVerification(j,inactiveQueue.nativePlacementQueue(j));
+ }
+
 
 });
 

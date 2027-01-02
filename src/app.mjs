@@ -192,7 +192,7 @@ import {pendingVerifiedAssociationCount,retainPendingVerifiedAssociation,clearRe
 import {verifiedContextualAssociationResolved} from './automatic-translation-memory.mjs';
 import {choosePublicResearchExcerpts,preflightPublicMaintenanceQueries} from './public-excerpt-research.mjs';
 import {verifiedPublicSource,verifiedCanonicalPublicSourceOrigin} from './verified-public-query.mjs';
-import {retainedPreviewPagePlan,retainedPreviewIncludes,retainedPreviewFirst,retainedPreviewCount} from './ordinary-retained-preview-plan.mjs';
+import {retainedPreviewPagePlan,retainedPreviewIncludes,retainedPreviewFirst,retainedPreviewCount,initialPdfPreviewPage} from './ordinary-retained-preview-plan.mjs';
 import {WorkerMessageHandler} from 'pdfjs-dist/legacy/build/pdf.worker.mjs';
 
 import {createSameHostNativeReproof} from './pdf-native-host-reproof.mjs';
@@ -3228,7 +3228,12 @@ async function drainNativePlacementVerification(j,q){
  if(q.active||nativeDocumentPlacementQueues.get(j)!==q||j!==current||j.doc!==q.doc||loading||cancelled||pdfPreviewSaveReserved()||$('page-step').checked)return;
  const stage=$('pdf-compare-stage'),selected=compareJob===j?Number($('pdf-compare-page').value):null;
  if(activeNativeUiRenderTicket!==null)return;
- const page=[...q.pending].find(p=>p!==selected);if(!page){if(selected!==null)q.pending.delete(selected);showNativePlacementQueue(j,q);return;}
+ // A protected first automatic preview may wait for its own image before
+ // compareJob is assigned. Do not privately render then discard that same
+ // intended visible page. Other pages still run through the detached queue.
+ const ready=selected===null&&!j.previewWasOpened?previewReadyCount(j):0;
+ const intendedPage=ready>0?initialPdfPreviewPage(j,ready):null;
+ const page=[...q.pending].find(p=>p!==selected&&p!==intendedPage);if(!page){if(selected!==null)q.pending.delete(selected);showNativePlacementQueue(j,q);return;}
  q.pending.delete(page);
  const doc=j.doc,entry=j.sections[page-1],section=doc.sections[page-1],revision=coverageRevision(j),ticket=compareTicket;
  if(!entry||!section||!revision||j.glossary!==activeGlossary(j)){scheduleNativePlacementVerification(j);return;}
@@ -4526,7 +4531,7 @@ function openPdfPreview(j,{automatic=false,background=automatic}={}){
   if(j!==current||loading||!previewReadyCount(j)||syntheticPublic&&(!finished(j)||!syntheticFixtureCurrent(j)))return;
   const existing=compareJob===j&&!$('pdf-compare').hidden;
   if(automatic&&existing&&background)return;
-  if(automatic&&background&&!existing){const page=Math.min(previewReadyCount(j),Math.max(j.fullSopPage??j.historyPage??retainedPreviewFirst(j,1),1)),explicitSop=fullSopOffline&&j.fullSopPage===page;if(deferAutomaticProtectedNativePreview(j,page,{automatic,background,explicitSop,imagesPending:previewPageWaitingForImages(j,page)}))return;}
+  if(automatic&&background&&!existing){const page=initialPdfPreviewPage(j,previewReadyCount(j)),explicitSop=fullSopOffline&&j.fullSopPage===page;if(deferAutomaticProtectedNativePreview(j,page,{automatic,background,explicitSop,imagesPending:previewPageWaitingForImages(j,page)}))return;}
   if(automatic&&background&&isAutomaticRetainedArchivePreview(j)&&ordinaryVisualCompletionEligible(j)&&!ordinaryVisualCompletionStates.get(j)?.frames.get(retainedPreviewFirst(j))?.current()){scheduleOrdinaryVisualCompletion(j);return;}
   compareJob=j;j.previewWasOpened=true;$('pdf-compare').hidden=false;
   $('pdf-compare-range').value=automatic?'0':'50';applySplit();
@@ -4540,7 +4545,7 @@ function openPdfPreview(j,{automatic=false,background=automatic}={}){
   $('pdf-compare-page').replaceChildren(...j.doc.sections.map((_,i)=>new Option('第 '+(i+1)+' 頁',String(i+1))));
   const visible=automatic?0:[...document.querySelectorAll('#results > section')].findIndex(x=>x.getBoundingClientRect().bottom>0);
   syncPdfPreviewOptions(j);
-  $('pdf-compare-page').value=String(Math.min(previewReadyCount(j),Math.max(j.fullSopPage??j.historyPage??retainedPreviewFirst(j,visible+1),1)));
+  $('pdf-compare-page').value=String(initialPdfPreviewPage(j,previewReadyCount(j),visible+1));
   const explicitSop=fullSopOffline&&j.fullSopPage===Number($('pdf-compare-page').value);
   if(j.fullSopPage===Number($('pdf-compare-page').value))j.fullSopPage=null;
   // The incoming SOP page is an exact native route, but an automatic

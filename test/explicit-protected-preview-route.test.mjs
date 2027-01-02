@@ -1,3 +1,4 @@
+import {initialPdfPreviewPage} from '../src/ordinary-retained-preview-plan.mjs';
 import {isAutomaticRetainedArchivePreview} from '../src/partial-archive-preparation-budget.mjs';
 import test from 'node:test';import assert from 'node:assert/strict';import {readFile} from 'node:fs/promises';
 const app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8'),layout=await readFile(new URL('../src/layout.mjs',import.meta.url),'utf8');
@@ -46,7 +47,7 @@ test('actual SOP automatic selected native Preview yields to accepted Save; expl
   const entered=Promise.withResolvers(),released=Promise.withResolvers();let signal,aborted=false,route;
   const job={fullSopPage:1,doc:{fileDigest:'invented-unseen-edition',sections:[{p:1,units:[unit]}],async export(_images,_repairs,_page,cs,control){signal=control.signal;signal.addEventListener('abort',()=>{aborted=true;},{once:true});entered.resolve();await released.promise;return {direct:!!cs};}},sections:[{lines:[unit.orig],result:[unit.tr]}],imageSections:[],repairs:[],glossary:'g',revision:['g']};
   const select={value:'1',replaceChildren(){}},elements={'pdf-compare':{hidden:true},'pdf-compare-range':{},'pdf-compare-page':select};
-  const env={isAutomaticRetainedArchivePreview,deferAutomaticProtectedNativePreview,previewPageWaitingForImages:()=>false,current:job,loading:false,syntheticPublic:false,compareJob:null,fullSopOffline:true,$:id=>elements[id],previewReadyCount:()=>1,applySplit(){},syncPdfPreviewOptions(){},Option:class{},document:{querySelectorAll:()=>[]},renderComparisonPage:options=>{route=options;return getPdfDirectPreview(job,1,()=>[{},{}],{...options,uiCurrent:()=>true});}};
+  const env={initialPdfPreviewPage,isAutomaticRetainedArchivePreview,deferAutomaticProtectedNativePreview,previewPageWaitingForImages:()=>false,current:job,loading:false,syntheticPublic:false,compareJob:null,fullSopOffline:true,$:id=>elements[id],previewReadyCount:()=>1,applySplit(){},syncPdfPreviewOptions(){},Option:class{},document:{querySelectorAll:()=>[]},renderComparisonPage:options=>{route=options;return getPdfDirectPreview(job,1,()=>[{},{}],{...options,uiCurrent:()=>true});}};
   const open=new Function(...Object.keys(env),app.slice(a,z)+'return openPdfPreview;')(...Object.values(env));
   const prior=open(job,{automatic});prior.catch(()=>{});await entered.promise;
   const reserve=reservePdfPreviewForSave(job,captureDocumentRenderGeneration(job,j=>j.revision),()=>true);assert.ok(reserve);let settled=false;

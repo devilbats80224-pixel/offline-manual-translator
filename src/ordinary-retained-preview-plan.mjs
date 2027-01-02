@@ -10,3 +10,8 @@ export function retainedPreviewPagePlan({sha,bytes,documentPages,pages,verifyOri
 export const retainedPreviewIncludes=(job,page)=>!job?.retainedPreviewPlan||job.retainedPreviewPlan.pages.includes(page);
 export const retainedPreviewFirst=(job,fallback=1)=>job?.retainedPreviewPlan?.pages[0]??fallback;
 export const retainedPreviewCount=(job,doc)=>job?.retainedPreviewPlan?.pages.length??doc.sections.length;
+// Scheduling identity only: both initial visible preview and its detached
+// competitor must reserve exactly the same source page.
+export function initialPdfPreviewPage(job,readyCount,fallback=1){
+ return Math.min(readyCount,Math.max(job.fullSopPage??job.historyPage??retainedPreviewFirst(job,fallback),1));
+}

@@ -1,6 +1,6 @@
 import {deferAutomaticProtectedNativePreview} from '../src/pdf-preview-scope.mjs';
 import {isAutomaticRetainedArchivePreview} from '../src/partial-archive-preparation-budget.mjs';
-import {retainedPreviewFirst} from '../src/ordinary-retained-preview-plan.mjs';
+import {retainedPreviewFirst,initialPdfPreviewPage} from '../src/ordinary-retained-preview-plan.mjs';
 import assert from 'node:assert/strict';import {test} from 'node:test';import {MessageChannel} from 'node:worker_threads';import {once} from 'node:events';import {build} from 'esbuild';import {readFileSync} from 'node:fs';import {registerHooks} from 'node:module';
 import {bytes,edition,examples,config} from './public-synthetic-semantic-fixture.mjs';
 import {publicSyntheticEnabled,createPublicSyntheticBinding} from '../src/public-synthetic-semantic-session.mjs';
@@ -75,7 +75,7 @@ test('paired request order is canonical after exact own-data identity checks',as
 // independently guarded render abandoned it, leaving later clicks stranded.
 test('actual synthetic preview handler has no pre-ACK side effects and renders after parent activation',()=>{
  const src=readFileSync(new URL('../src/app.mjs',import.meta.url),'utf8'),a=src.indexOf('function openPdfPreview(j'),b=src.indexOf("$('pdf-compare-open').onclick",a);assert(a>=0&&b>a);
- const body=src.slice(a,b),run=new Function('syntheticPublic','Option','retainedPreviewFirst','isAutomaticRetainedArchivePreview','deferAutomaticProtectedNativePreview',`
+ const body=src.slice(a,b),run=new Function('syntheticPublic','Option','retainedPreviewFirst','initialPdfPreviewPage','isAutomaticRetainedArchivePreview','deferAutomaticProtectedNativePreview',`
  let live=false,complete=true,rendered=0,promoted=0,compareJob=null,loading=false;const fullSopOffline=false;
  const current={doc:{sections:[{}]}},nodes={'pdf-compare':{hidden:true},'pdf-compare-range':{},'pdf-compare-page':{replaceChildren(){}},'pdf-compare-stage':{dataset:{ready:'true'}}};
  const $=id=>nodes[id],previewReadyCount=()=>1,applySplit=()=>{},syncPdfPreviewOptions=()=>{},promotePdfPreview=()=>promoted++,renderComparisonPage=()=>rendered++;
@@ -86,8 +86,8 @@ test('actual synthetic preview handler has no pre-ACK side effects and renders a
  live=true;complete=false;openPdfPreview(current);const incomplete=snapshot();
  complete=true;openPdfPreview(current);return [before,incomplete,snapshot()];`);
  const closed={opened:false,bound:false,rendered:0,promoted:0,everOpened:false},opened={opened:true,bound:true,rendered:1,promoted:0,everOpened:true};
- assert.deepEqual(run(true,class{},retainedPreviewFirst,isAutomaticRetainedArchivePreview,deferAutomaticProtectedNativePreview),[closed,closed,opened]);
- assert.deepEqual(run(false,class{},retainedPreviewFirst,isAutomaticRetainedArchivePreview,deferAutomaticProtectedNativePreview),[opened,{...opened,promoted:1},{...opened,promoted:2}],'ordinary page retains completed frame and explicit open protects pending same-page work');
+ assert.deepEqual(run(true,class{},retainedPreviewFirst,initialPdfPreviewPage,isAutomaticRetainedArchivePreview,deferAutomaticProtectedNativePreview),[closed,closed,opened]);
+ assert.deepEqual(run(false,class{},retainedPreviewFirst,initialPdfPreviewPage,isAutomaticRetainedArchivePreview,deferAutomaticProtectedNativePreview),[opened,{...opened,promoted:1},{...opened,promoted:2}],'ordinary page retains completed frame and explicit open protects pending same-page work');
 });
 
 test('actual user document-tab click keeps automatic split presentation but synchronously promotes same-page Preview',()=>{
