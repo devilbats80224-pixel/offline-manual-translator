@@ -1,5 +1,8 @@
 // Current source-derived visual archive in ordinary or authenticated whole-SOP preview. No native Save authority.
 import {createHash} from 'node:crypto';
+import {readFileSync} from 'node:fs';
+import frameManifest from '../src/public-draft-first-preview-manifest.json' with {type:'json'};
+import {currentAuthoredInlineSourceScope,retiredAuthoredInlineVisualFrame} from '../src/current-authored-inline-frame-revision.mjs';
 import {PDFDocument,PDFName,PDFDict,PDFRawStream,decodePDFRawStream} from 'pdf-lib';
 import {getDocument,VerbosityLevel} from 'pdfjs-dist/legacy/build/pdf.mjs';
 import packs from '../src/public-draft-result-pack.json' with {type:'json'};
@@ -124,7 +127,10 @@ function cropDigest(pixels,width,box){
 }
 async function protectedPhotoProof(archive,original,target){
  const p=issued.get(archive),{f}=archive;need(p?.proof.current()&&f.current(),'current ordinary archive photo receipt');
- const owners=protectedPhotoOwners(p.q.record,f);need(owners.length>0,'no protected source photo');
+ return protectedPhotoPixels(p.q.record,f,original,target);
+}
+function protectedPhotoPixels(record,f,original,target){
+ const owners=protectedPhotoOwners(record,f);need(owners.length>0,'no protected source photo');
  for(const photo of owners){
   const b=photo.interiorPixelBox,allowed=photo.localGraphicRects??[];let changed=0,protectedChanged=0;
   need(Array.isArray(b)&&b.length===4&&b.every(Number.isInteger)&&b[0]>=0&&b[1]>=0&&b[2]<=f.width&&b[3]<=f.height&&b[0]<b[2]&&b[1]<b[3],'exact photo geometry absent');
@@ -137,6 +143,25 @@ async function protectedPhotoProof(archive,original,target){
   need(changed===photo.changedPixels&&protectedChanged===0,'ordinary actual protected photo exterior changed');
  }
  return owners.length;
+}
+// Historical raw archive remains an independent source-photo audit fixture
+// after actual visual review retired its authored marks. Its exact retained
+// source and PNGs may be checked, but it MUST NOT become current/mounted/Save
+// custody. No historical frame is returned to a caller.
+export async function verifyRetiredOrdinaryUrlPhotoArchive({sha,bytes,pages}={}){
+ const pack=packs.find(x=>x.rawSHA===sha),page=2,scope=pack&&currentAuthoredInlineSourceScope(pack,page);
+ if(!scope||pack.rawBytes!==bytes||pack.pages!==pages)return null;
+ const q=readRetainedSearchablePage(pack,page),draft=readEarlyBundledDraft({sha,bytes,recipe:pack.recipe});
+ need(q&&q.proofSHA===scope.proofSHA&&draft&&!draft.completedFramePages.includes(page),'historical source current custody refused');
+ need(await readBundledCompletedVisualFrame(draft,page,{current:()=>true,body:draft.body[page-1],image:draft.images[page-1]})===null,'retired bitmap cannot mount');
+ const shard=frameManifest.shards.find(x=>x.edition===sha),records=shard&&JSON.parse(readFileSync(new URL('../src/'+shard.file,import.meta.url),'utf8')),f=records?.find(x=>x.page===page);
+ need(f&&retiredAuthoredInlineVisualFrame(f,pack,H(JSON.stringify(f)))&&q.record.beforeSHA===scope.beforeSHA&&q.record.afterSHA===scope.afterSHA,'exact retired source/photo frame identity absent');
+ const before=Buffer.from(f.before,'base64'),after=Buffer.from(f.after,'base64');
+ need(H(before)===scope.beforeSHA&&H(after)===scope.afterSHA&&JSON.stringify(q.body.result)===JSON.stringify(draft.body[page-1].result)&&JSON.stringify(q.images.result)===JSON.stringify(draft.images[page-1].result),'retired source reading or PNG changed');
+ const known=publicTrailingUrlRows(sha),pairs=known?.map(row=>findCurrentUrlPair({edition:sha,row,body:{source:q.body.lines,target:q.body.result}}));
+ need(pairs?.length&&JSON.stringify(f.rows)===JSON.stringify(q.rows)&&pairs.every(v=>v&&f.rows.filter(r=>r.rowId===v.index&&r.memberOrdinals?.length===1&&r.source===v.source&&r.translation===v.target&&r.boxes.length).length===1),'historical current approved URL reading missing');
+ const original=await pngPixels(before,f.width,f.height),target=await pngPixels(after,f.width,f.height),protectedRows=protectedPhotoPixels(q.record,f,original,target);
+ return Object.freeze({protectedRows,sourceOnly:true,retired:true,currentMount:false,saveAuthority:false});
 }
 export async function verifyOrdinaryUrlMountedFrame(archive,actual){
  const p=issued.get(archive),{f}=archive;need(p?.proof.current()&&f.current(),'current ordinary archive mount receipt');
