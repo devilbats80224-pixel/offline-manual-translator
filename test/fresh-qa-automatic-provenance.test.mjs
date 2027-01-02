@@ -38,3 +38,23 @@ test('actual app observes only verified ordinary, typed and contextual learners 
  assert.match(learner,/if\(!verified\)\{report\.reproofRejected\+\+;continue;\}[\s\S]*?memory\.push\(addition\);report\.newPairs\+\+;onVerifiedRow\?\.\(addition\)/u);
  assert.equal((app.match(/qaWrite\?\.commit\(/gu)??[]).length,2);
 });
+test('real durable readback reconstructs every row; same exact source-CAS serialization remains admitted but unknown data does not',()=>{
+ const p=make(),base=[seed],next=[seed,row],stage=p.stage(base,true);stage.observe(row);
+ assert.ok(stage.commit({next,observedBytes:serialize(next),ownWriteConfirmed:true,allowed:safe}));
+ const clone=JSON.parse(JSON.stringify(next));
+ assert.ok(p.current(clone,true),'real readback has exact bytes and no object identity');
+ assert.equal(p.current([...clone,other],true),false);
+ const stage2=p.stage(clone,true),blocked={key:row.key,blocked:true};
+ stage2.observe(blocked,{nonAuthority:true});const next2=[clone[0],blocked];
+ assert.ok(stage2.commit({next:next2,observedBytes:serialize(next2),ownWriteConfirmed:true,allowed:safe}));
+ assert.ok(p.current(JSON.parse(JSON.stringify(next2)),true));
+ assert.equal(p.current([{...seed},row],true),false,'cannot reactivate conflict');
+ assert.equal(p.current(JSON.parse(JSON.stringify(next2)),false),false,'normal product guard unchanged');
+});
+test('blocked is non-authority: explicit same-run source conflict callback required; unauthenticated or newly invented block rejects',()=>{
+ for(const [blocked,old,observed] of [[{key:seed.key,blocked:true},[seed],false],[{key:row.key,blocked:true},[seed],true],[{key:seed.key,blocked:true,translation:'改寫'},[seed],true]]){
+  const p=make(),stage=p.stage(old,true);if(observed)stage.observe(blocked,{nonAuthority:true});
+  const next=blocked.key===seed.key?[blocked]:[seed,blocked];
+  assert.equal(stage.commit({next,observedBytes:serialize(next),ownWriteConfirmed:true,allowed:safe}),false);
+ }
+});

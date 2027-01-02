@@ -258,7 +258,7 @@ export async function learnFinishedTranslations(base,proposals,{completed,verify
   if(!allowed()||!editionAllowed(row.scope,row.source,sourceGuard))return base;
   if(!verified){report.reproofRejected++;continue;}
   if(old&&equivalentVerifiedRinseOutcome(row.source,old.translation,row.translation)){report.alreadyBound++;continue;}
-  if(old){const blocked={key,blocked:true,...(old.nativeActions?{nativeActions:old.nativeActions}:{})};if(memory===base)memory=base.slice();memory[position]=blocked;report.conflictBlocked++;continue;}
+  if(old){const blocked={key,blocked:true,...(old.nativeActions?{nativeActions:old.nativeActions}:{})};if(memory===base)memory=base.slice();memory[position]=blocked;report.conflictBlocked++;onVerifiedRow?.(blocked,{nonAuthority:true});continue;}
   if(memory===base)memory=base.slice();index.set(key,memory.length);memory.push(addition);report.newPairs++;onVerifiedRow?.(addition);
  }
  if(completeBatch&&allowed()&&typeof onReport==='function'){const oldKeys=new Set(base.map(r=>r.key));report.newPairs=memory.filter(r=>!r.blocked&&!oldKeys.has(r.key)).length;onReport(Object.freeze(report));}
@@ -301,13 +301,13 @@ function learnExactOccurrenceTranslations(base,tokens,read,{allowed=()=>true,onR
   const metadata={...(nativeActions.length?{nativeActions}:{}),...(pendingNativeActions.length?{pendingNativeActions}:{})};
   const updatedOld=old?{key:r.key,...(old.blocked?{blocked:true}:{translation:old.translation}),...metadata}:null;
   const changedMetadata=JSON.stringify(nativeActions)!==JSON.stringify(old?.nativeActions??[]);
-  if(old?.blocked){if(changedMetadata){if(memory===base)memory=base.slice();memory[position]=updatedOld;}report.duplicateOrHeld++;continue;}
+  if(old?.blocked){if(changedMetadata){if(memory===base)memory=base.slice();memory[position]=updatedOld;onVerifiedRow?.(updatedOld,{nonAuthority:true});}report.duplicateOrHeld++;continue;}
   if(old?.translation===r.text||old&&r.genericSource&&equivalentVerifiedRinseOutcome(r.genericSource,old.translation,r.text)){
    if(changedMetadata&&old.translation===r.text){if(memory===base)memory=base.slice();memory[position]=updatedOld;onVerifiedRow?.(updatedOld);}
    report.alreadyBound++;continue;
   }
   if(old){
-   const blocked={key:r.key,blocked:true,...metadata};if(memory===base)memory=base.slice();memory[position]=blocked;report.conflictBlocked++;continue;
+   const blocked={key:r.key,blocked:true,...metadata};if(memory===base)memory=base.slice();memory[position]=blocked;report.conflictBlocked++;onVerifiedRow?.(blocked,{nonAuthority:true});continue;
   }
   const addition={key:r.key,translation:r.text,...metadata};
   if(memory===base)memory=base.slice();index.set(r.key,memory.length);memory.push(addition);report.newPairs++;onVerifiedRow?.(addition);
