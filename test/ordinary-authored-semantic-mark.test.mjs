@@ -1,0 +1,52 @@
+import test from 'node:test';import assert from 'node:assert/strict';import{OPS}from'pdfjs-dist/legacy/build/pdf.mjs';
+import {ordinaryAuthoredUnderlineCandidate}from'../src/ordinary-authored-inline-underline.mjs';
+const source='MiraWIPES® are the KEY STEP for DEFECT REDUCTION and IMPROVED TOOL RECOVERY',target='使用高纖無塵布（MiraWIPES®）是減少缺陷並改善復機的關鍵步驟。';
+const marks=[
+ {pathIndex:531,box:[292.739990234375,399.6000061035156,355.0199890136719,400.8599853515625],ink:'#000000'},
+ {pathIndex:541,box:[381.29998779296875,399.6000061035156,431.2799987792969,400.8599853515625],ink:'#0070c0'},
+ {pathIndex:550,box:[145.1999969482422,383.82000732421875,225.05999755859375,385.0799865722656],ink:'#0070c0'},
+ {pathIndex:563,box:[256.9800109863281,383.82000732421875,443.5799865722656,385.0799865722656],ink:'#0070c0'},
+ {pathIndex:513,box:[132.36000061035156,374.4599914550781,456.3599853515625,419.4599914550781],ink:'#ffff00'},
+ {pathIndex:516,box:[157.44000244140625,399,381.29998779296875,414.7200012207031],ink:'#ffff00'},
+ {pathIndex:543,box:[225.05999755859375,383.2799987792969,256.9800109863281,399],ink:'#ffff00'}
+];
+test('actual three source semantic banner roles reserve exact natural translated emphasis, not unrelated yellow area',()=>{
+ const edition='288d7fb5a12303647d36b8100f719010ce415eb258279bc975275d7723ef76b3',f={edition,page:7,source,target,boxes:[{x:132,y:402,w:324,h:25}],marks};
+ assert.ok(ordinaryAuthoredUnderlineCandidate(f));
+ assert.equal(ordinaryAuthoredUnderlineCandidate({...f,target:target.replace('改善復機','任意修改')}),false);
+ assert.equal(ordinaryAuthoredUnderlineCandidate({...f,marks:marks.filter(m=>m.pathIndex!==541)}),false);
+ assert.equal(ordinaryAuthoredUnderlineCandidate({...f,marks:marks.map(m=>m.pathIndex===563?{...m,ink:'#ff0000'}:m)}),false);
+ assert.equal(ordinaryAuthoredUnderlineCandidate({...f,edition:'a'.repeat(64)}),false);
+});
+
+test('exact original yellow banner marks bind selected source SHOWs and coalesce DEFECT/REDUCTION to one natural target role',async()=>{
+ const {bindOrdinaryAuthoredUnderline,bindOrdinaryAuthoredUnderlineDisplay,ordinaryUnderlineTargetStyles,verifyOrdinaryAuthoredUnderlineClean}=await import('../src/ordinary-authored-inline-underline.mjs');
+ const edition='288d7fb5a12303647d36b8100f719010ce415eb258279bc975275d7723ef76b3',f={edition,page:7,source,target,boxes:[{x:132,y:402,w:324,h:25}],marks};
+ const fnArray=new Array(565).fill(OPS.dependency),argsArray=new Array(565).fill(null),trace=[],roles=[],selected=[];
+ const defs=[[529,' are theKEY STEP',531,401.760009765625],[539,'DEFECT ',541,401.760009765625],[548,'REDUCTION',550,385.9800109863281],[561,'IMPROVED TOOL RECOVERY',563,385.9800109863281]];
+ for(const m of marks){
+  const [l,b,r,t]=m.box;fnArray[m.pathIndex]=OPS.constructPath;argsArray[m.pathIndex]=[OPS.fill,[[0,l,b,1,r,b,1,r,t,1,l,t,4]],m.box];
+  if(m.ink==='#ffff00'){fnArray[m.pathIndex-1]=OPS.setFillRGBColor;argsArray[m.pathIndex-1]=[m.ink];}
+ }
+ for(const [i,text,path,y]of defs){const m=marks.find(z=>z.pathIndex===path),[l,b,r,t]=m.box,h=13.020000457763672;
+  fnArray[i-1]=OPS.setFillRGBColor;argsArray[i-1]=[m.ink];fnArray[i]=OPS.showText;argsArray[i]=[[...text].map(unicode=>({unicode}))];fnArray[i+1]=OPS.endText;
+  trace.push({i,text,eligible:true,bounds:[i===529?238:l,y-.22*h,r,y+.88*h]});roles.push({index:i,text,ink:m.ink,bold:true,italic:false});selected.push(i);
+ }
+ const list={fnArray,argsArray},input={...f,list,OPS,trace,roles,selected,annotations:[]};const b=bindOrdinaryAuthoredUnderline(input);assert.equal(b?.length,4);
+ assert.deepEqual(b.map(q=>target.slice(q.style.start,q.style.end)),['關鍵步驟','減少缺陷','減少缺陷','改善復機']);
+ assert.deepEqual([...bindOrdinaryAuthoredUnderlineDisplay(b,[selected],{groups:[selected]},list,OPS)],marks.slice(0,4).map(x=>x.pathIndex));
+ const styles=ordinaryUnderlineTargetStyles({ink:'#000000',bold:true,italic:false},[],b,target);
+ assert.deepEqual(styles.filter(x=>x.underlineOffset!==undefined).map(x=>target.slice(x.start,x.end)).sort(),['改善復機','減少缺陷','關鍵步驟'].sort());
+ assert.equal(bindOrdinaryAuthoredUnderline({...input,selected:selected.filter(i=>i!==539)}),null);
+ assert.equal(bindOrdinaryAuthoredUnderline({...input,annotations:[{rect:marks[1].box,subtype:'Link'}]}),null);
+ // Independently omitted mark ink over exact yellow source backing; preserve
+ // every unrelated source pixel. An altered red line or changed backing fails.
+ const w=80,h=20,paper=[255,255,0,255],clean=new Uint8ClampedArray(w*h*4);for(let k=0;k<clean.length;k+=4)clean.set(paper,k);const old=clean.slice();
+ const boxes=[[2,2,10,3],[15,2,24,3],[2,6,12,7],[24,6,36,7]],project=q=>boxes[marks.slice(0,4).findIndex(m=>JSON.stringify(m.box)===JSON.stringify(q))]??[1,1,50,15];
+ for(const [i,q]of boxes.entries())for(let x=q[0];x<q[2];x++)old.set(i===0?[0,0,0,255]:[0,112,192,255],(q[1]*w+x)*4);
+ const args={marks:b,project,mounted:old,original:old,clean,host:old,merged:clean,width:w,height:h,blocked:()=>false,current:()=>true};
+ assert.equal(verifyOrdinaryAuthoredUnderlineClean(args),'current');
+ const foreign=clean.slice();foreign.set([255,0,0,255],(2*w+15)*4);assert.equal(verifyOrdinaryAuthoredUnderlineClean({...args,clean:foreign,merged:foreign}),'protected');
+ assert.equal(verifyOrdinaryAuthoredUnderlineClean({...args,blocked:(x,y)=>x===15&&y===2}),'protected');
+ assert.equal(verifyOrdinaryAuthoredUnderlineClean({...args,current:()=>false}),'scope');
+});

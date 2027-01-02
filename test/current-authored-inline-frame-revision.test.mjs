@@ -27,3 +27,10 @@ test('Fo12 complete approved heater cover reading remains; exact visually reject
  assert.ok(q);assert.equal(q.record.beforeSHA,'69ec0a5459a53814beb76582999ab133ec03436219297f267c467a2f3b3d28cb');assert.equal(q.record.afterSHA,'63da170727a8bce493742e2a3366d54f2b8a79c50a829424af764147ef860a88');
  assert.equal(draft.completedFramePages.includes(1),false);assert.deepEqual(draft.body[0].result,q.body.result);assert.deepEqual(draft.images[0].result,q.images.result);assert.ok(draft.completedFramePages.includes(2));
 });
+
+test('Fo03p8 and Fo29p6 retain approved authored semantic reading but retire only exact visually misplaced old bitmap',()=>{
+ for(const [id,page,after] of [['foamtec-03',8,'2617d9f7ab6392256444376ff035c49b97162c87f71d342f97d8c10eda0dabc8'],['foamtec-29',6,'bd1c929a4ab552966ef1cab74c38e6331c7a984e90da902a04f5b2b5c1cea1a5']]){
+  const pack=packs.find(p=>p.id===id),q=readRetainedSearchablePage(pack,page),draft=readEarlyBundledDraft({sha:pack.rawSHA,bytes:pack.rawBytes,recipe:pack.recipe});
+  assert.equal(q.record.afterSHA,after);assert.ok(currentAuthoredInlineSourceScope(pack,page));assert.equal(draft.completedFramePages.includes(page),false);assert.deepEqual(draft.body[page-1].result,q.body.result);assert.deepEqual(draft.images[page-1].result,q.images.result);
+ }
+});

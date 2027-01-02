@@ -468,7 +468,14 @@ export async function prepareNativeLocalMultilinePreview({unit,committedTarget=u
   const inlineHint=ordinaryScene&&membership?.current()&&ordinaryAuthoredUnderlineCandidate({edition,page:page.pageNumber,source:orig,target:translated,boxes,marks:pdfVectorMarks(list,OPS)});
   const inline=inlineHint&&ordinaryRoleProof?.current()?bindOrdinaryAuthoredUnderline({edition,page:page.pageNumber,source:orig,target:translated,list,OPS,trace:trace.out,selected:ids,roles:ordinaryRoleProof.roles,annotations}):null;
   if((inlineHint||requireOrdinaryAuthoredInline)&&(!inline?.length||inline.some(m=>!native.some(q=>q.kind==='vector'&&q.index===m.index))))return hold('inline-authored-source');
-  if(inline?.length)vectors=native.filter(q=>q.kind==='vector'&&!inline.some(m=>m.index===q.index)).map(q=>q.scope);
+  if(inline?.length){
+   // Only the exact source-authenticated authored flat yellow fills are
+   // backing for these marked cells. They are not foreign line artwork.
+   // The independently rendered clean backing must still be identical
+   // at every selected source/target pixel; all other vectors remain.
+   const authoredBackdrop=new Set(inline.flatMap(m=>m.backgroundIndices??[]));
+   vectors=native.filter(q=>q.kind==='vector'&&!inline.some(m=>m.index===q.index)&&!authoredBackdrop.has(q.index)).map(q=>q.scope);
+  }
 
   // The terminal source-only predicate admits mixed/URL roles exclusively.
   // Do not invoke the strict PDF/font parser when that predicate is impossible.

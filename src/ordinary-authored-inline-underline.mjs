@@ -1,3 +1,4 @@
+import {boundedSourceSHA256 as sha} from './bounded-source-sha.mjs';
 import {quantizedOrdinaryAuthoredInk} from './ordinary-selected-source-delta.mjs';
 import {pdfVectorMarks} from './pdf-style.mjs';
 import {readAcceptedPageAssociation} from './reviewed-accepted-page-associations.mjs';
@@ -7,9 +8,20 @@ const warningEdition='59d42b5af1b75860e635233d988bef6182cba92b07302a07b9a68f3d70
 const literalSpan=(s,code)=>{if(typeof s!=='string')return null;const hits=[...s.matchAll(/(?<![A-Za-z0-9-])[A-Z][A-Z0-9-]*\d[A-Z0-9-]*(?![A-Za-z0-9-])/gu)].filter(m=>m[0]===code||m[0].startsWith(code+'-'));return hits.length===1?hits[0]:null;};
 const sku=m=>m.boundSku??m.ordinarySkuShow;
 const warning=(edition,page,source,target)=>edition===warningEdition&&page===10&&source==='!!!! IMPORTANT !!!!'&&readAcceptedPageAssociation({edition,page,kind:'body',source})?.translation===target;
+// Exact reviewed semantic source marks. Source/target hashes, selected
+// real path/glyph identities and flat authored backing are source evidence
+// only; the actual omission/host and natural target paint still prove ink.
+const semanticAuthoredScopes=Object.freeze([{"id":"foamtec-03","edition":"7aa52f4996f7c78b6d61d3768cba3408fa5bb1f2b7af23d18c473ad967b6c451","page":8,"ordinal":4,"sourceSHA":"0e5d5b9b97e5310707a7a7208bb3cac5986d28657a1902fe7d780b7569e7b659","targetSHA":"82c26a8c8d1fa445c8f44bb4b97924de730fe992ba207d2c6ebf967697b90120","marks":[{"index":80,"show":77,"showSHA":"d7bdf2251ffd45813a715ccb7041eb588b9eda6b8ebd83cecdedaf1ac3f5745a","sourcePart":"IMPORTANT NOTE","targetSpan":"\u91cd\u8981\u63d0\u793a","group":"80","box":[238.55999755859375,632.4000244140625,368.2799987792969,633.780029296875],"ink":"#0070c0"}],"backdrop":"#ffffff","backgrounds":[]},{"id":"foamtec-03","edition":"7aa52f4996f7c78b6d61d3768cba3408fa5bb1f2b7af23d18c473ad967b6c451","page":8,"ordinal":6,"sourceSHA":"fccf1278cd1dd9d4caa11cb7666c6e420818c185d1dd66ba6fb1d4eb28dbb394","targetSHA":"17a32f80ff29ff528a5b30cc09960f368ebe8875ee0d7f5b6d3c2870f2858555","marks":[{"index":133,"show":130,"showSHA":"559e564939d122d77f8c57ea4169f95446e560d05c1039268bdf386556fe46fa","sourcePart":"PARTICLE DEFECTS","targetSpan":"\u7c92\u5b50\u7f3a\u9677","group":"133","box":[277.20001220703125,575.0399780273438,394.6199951171875,576.239990234375],"ink":"#0070c0"}],"backdrop":"#ffffff","backgrounds":[]},{"id":"foamtec-03","edition":"7aa52f4996f7c78b6d61d3768cba3408fa5bb1f2b7af23d18c473ad967b6c451","page":8,"ordinal":12,"sourceSHA":"9e6fb1e0590da6e6cf3782df5db34425867aa41c887e9a06ffa87ca779820ca4","targetSHA":"17d6e226db4c3614afe110ce4b762497201dc5f31330fa3ba0a75d4e7f339217","marks":[{"index":449,"show":446,"showSHA":"8ed7973d7a5b84109aec66357c6ab7b9ee1d6098a75d1644f1f9133150ce2ff3","sourcePart":"KEY STEP","targetSpan":"\u95dc\u9375\u6b65\u9a5f","group":"449","box":[299.3399963378906,252.24000549316406,365.4599914550781,253.5],"ink":"#000000"},{"index":464,"show":461,"showSHA":"0c8c7a669f3b316f9e4c4dbadac71171b886c009e1ebdee54cb85332aa407730","sourcePart":"DEFECT","targetSpan":"\u6e1b\u5c11\u7f3a\u9677","group":"defect","box":[387.8999938964844,252.24000549316406,437.94000244140625,253.5],"ink":"#0070c0"},{"index":475,"show":472,"showSHA":"827af25e3f1f39e940cdf9567d8a6fd9adf9b5d0bc3c18ca9e374a445e054411","sourcePart":"REDUCTION","targetSpan":"\u6e1b\u5c11\u7f3a\u9677","group":"defect","box":[152.94000244140625,236.52000427246094,232.8000030517578,237.77999877929688],"ink":"#0070c0"},{"index":494,"show":491,"showSHA":"2cbf254426791cf73671d89a7268e9a46e300e01ef5d9b27e8028ab91294104e","sourcePart":"IMPROVED TOOL RECOVERY","targetSpan":"\u6539\u5584\u5fa9\u6a5f","group":"494","box":[264.6600036621094,236.52000427246094,451.32000732421875,237.77999877929688],"ink":"#0070c0"}],"backdrop":"#ffff00","backgrounds":[{"index":419,"box":[126.66000366210938,229.8000030517578,477.6600036621094,271.67999267578125],"ink":"#ffff00"},{"index":422,"box":[133.0800018310547,251.63999938964844,471.17999267578125,267.3599853515625],"ink":"#ffff00"},{"index":466,"box":[133.0800018310547,234.17999267578125,471.17999267578125,251.63999938964844],"ink":"#ffff00"}]},{"id":"foamtec-29","edition":"91eb5db343ef5edb6a86c3f819850d2d954cc346af6355730a68e53f92c68cb4","page":6,"ordinal":13,"sourceSHA":"d7bdf2251ffd45813a715ccb7041eb588b9eda6b8ebd83cecdedaf1ac3f5745a","targetSHA":"09fe2c62fb9aecef131583c89797c0b5b37e0c790c71a94c9ae2a1ec43521407","marks":[{"index":262,"show":260,"showSHA":"d7bdf2251ffd45813a715ccb7041eb588b9eda6b8ebd83cecdedaf1ac3f5745a","sourcePart":"IMPORTANT NOTE","targetSpan":"\u91cd\u8981\u63d0\u793a","group":"262","box":[238.86000061035156,424.5,368.5799865722656,425.8800048828125],"ink":"#0070c0"}],"backdrop":"#ffffff","backgrounds":[]},{"id":"foamtec-29","edition":"91eb5db343ef5edb6a86c3f819850d2d954cc346af6355730a68e53f92c68cb4","page":6,"ordinal":15,"sourceSHA":"6e38a75479db58e2b208b245be3de80de44f6b745d8ea9332d942022145dfce7","targetSHA":"80d28474e5653c51a84d6239141d90b59c18737f24350f1a5a77e0e4518ed799","marks":[{"index":304,"show":302,"showSHA":"eb0677d6762d3cd42dab563f06eaed81adec28d339cb8ed737c7a3478443507d","sourcePart":"PARTICLE DEFECTS","targetSpan":"\u7c92\u5b50\u7f3a\u9677","group":"304","box":[397.3800048828125,383.1600036621094,514.8599853515625,384.3599853515625],"ink":"#0070c0"}],"backdrop":"#ffffff","backgrounds":[]},{"id":"foamtec-29","edition":"91eb5db343ef5edb6a86c3f819850d2d954cc346af6355730a68e53f92c68cb4","page":6,"ordinal":22,"sourceSHA":"9e6fb1e0590da6e6cf3782df5db34425867aa41c887e9a06ffa87ca779820ca4","targetSHA":"17d6e226db4c3614afe110ce4b762497201dc5f31330fa3ba0a75d4e7f339217","marks":[{"index":560,"show":558,"showSHA":"87a076dda9f59a91b79a8045c15d5523c58b007513f494f024b13d1870bb3e22","sourcePart":"KEY STEP","targetSpan":"\u95dc\u9375\u6b65\u9a5f","group":"560","box":[292.0199890136719,91.5,354.29998779296875,92.76000213623047],"ink":"#000000"},{"index":570,"show":568,"showSHA":"0c8c7a669f3b316f9e4c4dbadac71171b886c009e1ebdee54cb85332aa407730","sourcePart":"DEFECT","targetSpan":"\u6e1b\u5c11\u7f3a\u9677","group":"defect","box":[380.5799865722656,91.5,430.55999755859375,92.76000213623047],"ink":"#0070c0"},{"index":579,"show":577,"showSHA":"827af25e3f1f39e940cdf9567d8a6fd9adf9b5d0bc3c18ca9e374a445e054411","sourcePart":"REDUCTION","targetSpan":"\u6e1b\u5c11\u7f3a\u9677","group":"defect","box":[144.47999572753906,75.72000122070312,224.33999633789062,76.9800033569336],"ink":"#0070c0"},{"index":592,"show":590,"showSHA":"2cbf254426791cf73671d89a7268e9a46e300e01ef5d9b27e8028ab91294104e","sourcePart":"IMPROVED TOOL RECOVERY","targetSpan":"\u6539\u5584\u5fa9\u6a5f","group":"592","box":[256.260009765625,75.72000122070312,442.8599853515625,76.9800033569336],"ink":"#0070c0"}],"backdrop":"#ffff00","backgrounds":[{"index":541,"box":[131.63999938964844,66.36000061035156,455.6400146484375,111.36000061035156],"ink":"#ffff00"},{"index":545,"box":[156.72000122070312,90.9000015258789,380.5799865722656,106.62000274658203],"ink":"#ffff00"},{"index":572,"box":[224.33999633789062,75.18000030517578,256.260009765625,90.9000015258789],"ink":"#ffff00"}]},{"id":"tel-rie-pc","edition":"288d7fb5a12303647d36b8100f719010ce415eb258279bc975275d7723ef76b3","page":7,"ordinal":12,"sourceSHA":"9e6fb1e0590da6e6cf3782df5db34425867aa41c887e9a06ffa87ca779820ca4","targetSHA":"17d6e226db4c3614afe110ce4b762497201dc5f31330fa3ba0a75d4e7f339217","marks":[{"index":531,"show":529,"showSHA":"87a076dda9f59a91b79a8045c15d5523c58b007513f494f024b13d1870bb3e22","sourcePart":"KEY STEP","targetSpan":"\u95dc\u9375\u6b65\u9a5f","group":"531","box":[292.739990234375,399.6000061035156,355.0199890136719,400.8599853515625],"ink":"#000000"},{"index":541,"show":539,"showSHA":"0c8c7a669f3b316f9e4c4dbadac71171b886c009e1ebdee54cb85332aa407730","sourcePart":"DEFECT","targetSpan":"\u6e1b\u5c11\u7f3a\u9677","group":"defect","box":[381.29998779296875,399.6000061035156,431.2799987792969,400.8599853515625],"ink":"#0070c0"},{"index":550,"show":548,"showSHA":"827af25e3f1f39e940cdf9567d8a6fd9adf9b5d0bc3c18ca9e374a445e054411","sourcePart":"REDUCTION","targetSpan":"\u6e1b\u5c11\u7f3a\u9677","group":"defect","box":[145.1999969482422,383.82000732421875,225.05999755859375,385.0799865722656],"ink":"#0070c0"},{"index":563,"show":561,"showSHA":"2cbf254426791cf73671d89a7268e9a46e300e01ef5d9b27e8028ab91294104e","sourcePart":"IMPROVED TOOL RECOVERY","targetSpan":"\u6539\u5584\u5fa9\u6a5f","group":"563","box":[256.9800109863281,383.82000732421875,443.5799865722656,385.0799865722656],"ink":"#0070c0"}],"backdrop":"#ffff00","backgrounds":[{"index":513,"box":[132.36000061035156,374.4599914550781,456.3599853515625,419.4599914550781],"ink":"#ffff00"},{"index":516,"box":[157.44000244140625,399,381.29998779296875,414.7200012207031],"ink":"#ffff00"},{"index":543,"box":[225.05999755859375,383.2799987792969,256.9800109863281,399],"ink":"#ffff00"}]}].map(Object.freeze));
+function currentSemanticAuthoredScope({edition,page,source,target,marks}){
+ try{
+  const q=semanticAuthoredScopes.find(v=>v.edition===edition&&v.page===page&&v.sourceSHA===sha(source)&&v.targetSHA===sha(target));if(!q||!Array.isArray(marks))return null;
+  const exact=r=>marks.filter(m=>m.pathIndex===r.index&&m.ink===r.ink&&same(m.box,r.box)).length===1;
+  return q.marks.every(exact)&&q.backgrounds.every(exact)?q:null;
+ }catch{return null;}
+}
 // Routing only: a geometric candidate is never itself authority to erase.
 export function ordinaryAuthoredUnderlineCandidate({edition,page,source,target,boxes,marks}={}){
- try{if(/^Fig(?:ure)?\.?\s*\d/iu.test(source))return false;return marks.some(m=>rect(m.box)&&boxes.some(b=>m.box[0]<b.x+b.w&&m.box[2]>b.x&&m.box[1]<b.y&&m.box[3]>b.y-b.h&&
+ try{if(/^Fig(?:ure)?\.?\s*\d/iu.test(source))return false;if(currentSemanticAuthoredScope({edition,page,source,target,marks}))return true;return marks.some(m=>rect(m.box)&&boxes.some(b=>m.box[0]<b.x+b.w&&m.box[2]>b.x&&m.box[1]<b.y&&m.box[3]>b.y-b.h&&
   (sku(m)&&literalSpan(source,sku(m).code)&&literalSpan(source,sku(m).code)[0]===literalSpan(target,sku(m).code)?.[0]||warning(edition,page,source,target)&&m.ink==='#000000')));}
  catch{return false;}
 }
@@ -34,19 +46,24 @@ export function ordinaryAuthoredInlineRouteOwners({ordinary,edition,section,read
 // approved exact semantic warning span. Never claim a native link annotation.
 export function bindOrdinaryAuthoredUnderline({edition,page,source,target,list,OPS,trace,selected,roles,annotations=[]}={}){
  try{
-  const result=[];
-  for(const m of pdfVectorMarks(list,OPS)){
-   const show=m.ordinarySkuShow?.show??m.pathIndex-2,r=trace.find(x=>x.i===show),role=roles.find(x=>x.index===show),code=sku(m)?.code,from=code&&literalSpan(source,code),to=code&&literalSpan(target,code);
+  const result=[],sourceMarks=pdfVectorMarks(list,OPS),semanticScope=currentSemanticAuthoredScope({edition,page,source,target,marks:sourceMarks});
+  for(const m of sourceMarks){
+   const semantic=semanticScope?.marks.find(v=>v.index===m.pathIndex);
+   const show=semantic?.show??m.ordinarySkuShow?.show??m.pathIndex-2,r=trace.find(x=>x.i===show),role=roles.find(x=>x.index===show),code=sku(m)?.code,from=code&&literalSpan(source,code),to=code&&literalSpan(target,code);
    const isWarning=warning(edition,page,source,target)&&m.ink==='#000000'&&r?.text==='!!!! IMPORTANT'&&same(m.box,[260.2799987792969,424.79998779296875,347.2200012207031,426.17999267578125]);
-   if(!selected.includes(show)||!(from&&to&&from[0]===to[0]||isWarning))continue;
+   if(!selected.includes(show)||!(from&&to&&from[0]===to[0]||isWarning||semantic))continue;
    const a=list.argsArray[m.pathIndex],glyphs=list.argsArray[show]?.[0],path=a?.[1]?.[0],box=m.box;
-   const printedTail=m.ordinarySkuShow?.printedTail;
+   const printedTail=!semantic&&m.ordinarySkuShow?.printedTail;
    if(printedTail){
     const tailShow=m.ordinarySkuShow.tailShow,tail=trace.find(v=>v.i===tailShow),tailRaw=list.argsArray[tailShow]?.[0]?.filter(g=>typeof g!=='number').map(g=>g.unicode).join('');
     if(!selected.includes(tailShow)||list.fnArray[tailShow]!==OPS.showText||!tail?.eligible||tail.text!==tailRaw||!tail.text.startsWith(printedTail)||from?.[0]!==code+printedTail||to?.[0]!==code+printedTail)return null;
    }
-   const suffix=m.ordinarySkuShow?.suffix===true;
+   const suffix=!semantic&&m.ordinarySkuShow?.suffix===true;
    let selectedShowBox=r?.bounds;
+   if(semantic){
+    if(!r?.eligible||sha(r.text)!==semantic.showSHA||!r.text.includes(semantic.sourcePart)||!rect(r.bounds)||!r.text.trim()||box[0]>=r.bounds[2]||box[2]<=r.bounds[0])return null;
+    selectedShowBox=[Math.max(box[0],r.bounds[0]),r.bounds[1],Math.min(box[2],r.bounds[2]),r.bounds[3]];
+   }
    if(suffix){
     // Exact source glyph advances, not a substring guess or the full SHOW
     // rectangle: the actual trailing SKU must own both authored endpoints.
@@ -56,13 +73,14 @@ export function bindOrdinaryAuthoredUnderline({edition,page,source,target,list,O
    }
    const gap=list.fnArray.slice(show+1,m.pathIndex),gapArgs=list.argsArray.slice(show+1,m.pathIndex);
    if(!same(gap,[OPS.endText])&&!same(gap,[OPS.endMarkedContent,OPS.endText]))return null;
-   if(!r?.eligible||!role||role.ink!==m.ink||role.text!==r.text||role.italic||!rect(r.bounds)||list.fnArray[show]!==OPS.showText||list.fnArray[m.pathIndex]!==OPS.constructPath||a?.[0]!==OPS.fill||!same(Array.from(a[2]??[]),box)||!same(Array.from(path??[]),[0,box[0],box[1],1,box[2],box[1],1,box[2],box[3],1,box[0],box[3],4])||glyphs?.filter(g=>typeof g!=='number').map(g=>g.unicode).join('')!==r.text||!isWarning&&!suffix&&r.text!==code||annotations.some(v=>rect(v.rect)&&overlap(v.rect,box)))return null;
+   if(!r?.eligible||!role||role.ink!==m.ink||role.text!==r.text||role.italic||!rect(r.bounds)||list.fnArray[show]!==OPS.showText||list.fnArray[m.pathIndex]!==OPS.constructPath||a?.[0]!==OPS.fill||!same(Array.from(a[2]??[]),box)||!same(Array.from(path??[]),[0,box[0],box[1],1,box[2],box[1],1,box[2],box[3],1,box[0],box[3],4])||glyphs?.filter(g=>typeof g!=='number').map(g=>g.unicode).join('')!==r.text||!semantic&&!isWarning&&!suffix&&r.text!==code||annotations.some(v=>rect(v.rect)&&overlap(v.rect,box)))return null;
    const height=(r.bounds[3]-r.bounds[1])/1.1,baseline=r.bounds[1]+.22*height,offset=(baseline-box[3])/height,thickness=(box[3]-box[1])/height;
-   if(!Number.isFinite(offset)||offset<=0||!Number.isFinite(thickness)||thickness<=0||!isWarning&&(m.boundSku?Math.abs(m.boundSku.baseY-baseline)>box[3]-box[1]:!m.ordinarySkuShow||m.ordinarySkuShow.show!==show||box[1]<r.bounds[1]||box[3]>=baseline||Math.abs(box[0]-selectedShowBox[0])>box[3]-box[1]||Math.abs(box[2]-selectedShowBox[2])>box[3]-box[1]))return null;
-   const start=isWarning?target.indexOf('重要'):to.index,end=start+(isWarning?'重要'.length:code.length);
-   if(start<0||result.some(x=>x.style.start<end&&start<x.style.end))return null;
-   const binding=Object.freeze({show,index:m.pathIndex,sourceBox:Object.freeze(box.slice()),sourceShowBox:Object.freeze(selectedShowBox.slice()),sourceArgs:JSON.stringify(a),sourceGap:Object.freeze(gap.slice()),sourceGapArgs:JSON.stringify(gapArgs),style:Object.freeze({start,end,bold:role.bold,italic:false,ink:role.ink,underlineOffset:offset,underlineThickness:thickness}),sourceOnly:true,paintAuthority:false,saveAuthority:false});issuedOrdinaryUnderlineBindings.add(binding);result.push(binding);
+   if(!Number.isFinite(offset)||offset<=0||!Number.isFinite(thickness)||thickness<=0||!semantic&&!isWarning&&(m.boundSku?Math.abs(m.boundSku.baseY-baseline)>box[3]-box[1]:!m.ordinarySkuShow||m.ordinarySkuShow.show!==show||box[1]<r.bounds[1]||box[3]>=baseline||Math.abs(box[0]-selectedShowBox[0])>box[3]-box[1]||Math.abs(box[2]-selectedShowBox[2])>box[3]-box[1]))return null;
+   const span=semantic?.targetSpan??(isWarning?'重要':code),start=semantic||isWarning?target.indexOf(span):to.index,end=start+span.length;
+   if(start<0||semantic&&(target.lastIndexOf(span)!==start||box[1]<r.bounds[1]||box[3]>=baseline)||result.some(x=>x.style.start<end&&start<x.style.end&&!(semantic&&x.semanticGroup===semantic.group&&x.style.start===start&&x.style.end===end&&x.style.ink===role.ink)))return null;
+   const binding=Object.freeze({show,index:m.pathIndex,sourceBox:Object.freeze(box.slice()),sourceShowBox:Object.freeze(selectedShowBox.slice()),sourceArgs:JSON.stringify(a),sourceGap:Object.freeze(gap.slice()),sourceGapArgs:JSON.stringify(gapArgs),...(semantic?{semanticGroup:semantic.group,backdrop:semanticScope.backdrop,backgroundIndices:Object.freeze(semanticScope.backgrounds.map(r=>r.index))}:{}),style:Object.freeze({start,end,bold:role.bold,italic:false,ink:role.ink,underlineOffset:offset,underlineThickness:thickness}),sourceOnly:true,paintAuthority:false,saveAuthority:false});issuedOrdinaryUnderlineBindings.add(binding);result.push(binding);
   }
+  if(semanticScope&&result.filter(v=>v.semanticGroup!==undefined).length!==semanticScope.marks.length)return null;
   return Object.freeze(result);
  }catch{return null;}
 }
@@ -88,13 +106,13 @@ export function extendOrdinaryAuthoredUnderlineDeltaSupports({supports,marks,pro
   if(current?.()!==true||!Number.isSafeInteger(w)||!Number.isSafeInteger(h)||w<=0||h<=0||![mounted,original,clean,host].every(p=>p instanceof Uint8ClampedArray&&p.length===w*h*4)||!Array.isArray(supports)||!supports.length||supports.some(q=>!valid(q))||!Array.isArray(marks)||!marks.length||marks.some(m=>!issuedOrdinaryUnderlineBindings.has(m))||typeof project!=='function')return null;
   const extra=[],cache=new Map();
   for(const m of marks){
-   const q=project(m.sourceBox),show=project(m.sourceShowBox),ink=m.style.ink.match(/^#([a-f0-9]{2})([a-f0-9]{2})([a-f0-9]{2})$/u)?.slice(1).map(v=>parseInt(v,16));if(!valid(q)||!ink)return null;
+   const paper=m.backdrop==='#ffff00'?[255,255,0,255]:white;const q=project(m.sourceBox),show=project(m.sourceShowBox),ink=m.style.ink.match(/^#([a-f0-9]{2})([a-f0-9]{2})([a-f0-9]{2})$/u)?.slice(1).map(v=>parseInt(v,16));if(!valid(q)||!ink)return null;
    for(let y=q[1];y<q[3];y++){
     let run=null;
     for(let x=q[0];x<q[2];x++){
      const k=(y*w+x)*4,delta=!eq(color(original,k),color(clean,k)),outside=!supports.some(b=>inside(b,x,y));
      if(delta&&outside){
-      if(blocked(x,y)||retainedVector(x,y)||extra.some(b=>inside(b,x,y))||!eq(color(mounted,k),color(original,k))||!eq(color(host,k),color(original,k))||!eq(color(clean,k),white)||!(quantizedOrdinaryAuthoredInk(color(original,k),color(clean,k),ink)||valid(show)&&inside(show,x,y)&&exactSameAuthoredShowAndMarkColor(color(original,k),ink,cache)))return null;
+      if(blocked(x,y)||retainedVector(x,y)||extra.some(b=>inside(b,x,y))||!eq(color(mounted,k),color(original,k))||!eq(color(host,k),color(original,k))||!eq(color(clean,k),paper)||!(quantizedOrdinaryAuthoredInk(color(original,k),color(clean,k),ink)||valid(show)&&inside(show,x,y)&&exactSameAuthoredShowAndMarkColor(color(original,k),ink,cache,paper)))return null;
       if(run===null)run=x;
      }else if(run!==null){extra.push(Object.freeze([run,y,x,y+1]));run=null;}
     }
@@ -172,18 +190,18 @@ function sourceAlphaColors(ink,background){
 // rounded channels between those two native paint operations, even when the
 // ink is identical. Authenticate exactly two same-role quantized layers only
 // inside their shared source projection; never widen to an arbitrary color.
-function exactSameAuthoredShowAndMarkColor(pixel,ink,cache){
- const paper=[255,255,255,255],key=ink.join(',');
+function exactSameAuthoredShowAndMarkColor(pixel,ink,cache,paper=[255,255,255,255]){
+ const key=ink.join(',')+'@'+paper.join(',');
  if(!cache.has(key))cache.set(key,sourceAlphaColors(ink,paper));
  return cache.get(key).some(back=>quantizedOrdinaryAuthoredInk(pixel,back,ink));
 }
-function exactAuthoredOrderedColor(pixel,mark,shows,x,y,cache,ownShow){
- const paper=[255,255,255,255],ink=inkRGB(mark.style.ink);if(!ink)return false;
+function exactAuthoredOrderedColor(pixel,mark,shows,x,y,cache,ownShow,paper=[255,255,255,255]){
+ const ink=inkRGB(mark.style.ink);if(!ink)return false;
  if(quantizedOrdinaryAuthoredInk(pixel,paper,ink))return true;
- if(rect(ownShow)&&ownShow[0]<=x&&x<ownShow[2]&&ownShow[1]<=y&&y<ownShow[3]&&exactSameAuthoredShowAndMarkColor(pixel,ink,cache))return true;
+ if(rect(ownShow)&&ownShow[0]<=x&&x<ownShow[2]&&ownShow[1]<=y&&y<ownShow[3]&&exactSameAuthoredShowAndMarkColor(pixel,ink,cache,paper))return true;
  for(const show of shows){if(!rect(show.box)||!Number.isSafeInteger(show.index)||show.index===mark.show||!(show.box[0]<=x&&x<show.box[2]&&show.box[1]<=y&&y<show.box[3]))continue;const other=inkRGB(show.ink);if(!other||other.join(',')===ink.join(','))continue;
   if(quantizedOrdinaryAuthoredInk(pixel,paper,other))return true;
-  const [first,last]=show.index<mark.index?[other,ink]:[ink,other],key=first.join(',');if(!cache.has(key))cache.set(key,sourceAlphaColors(first,paper));
+  const [first,last]=show.index<mark.index?[other,ink]:[ink,other],key=first.join(',')+'@'+paper.join(',');if(!cache.has(key))cache.set(key,sourceAlphaColors(first,paper));
   if(cache.get(key).some(b=>pixel.every((v,i)=>v===b[i])||quantizedOrdinaryAuthoredInk(pixel,b,last)))return true;
  }
  return false;
@@ -192,21 +210,21 @@ export function verifyOrdinaryAuthoredUnderlineClean({marks,shows=[],project,mou
  try{
   const valid=q=>rect(q)&&q.every(Number.isSafeInteger)&&q[0]>=0&&q[1]>=0&&q[2]<=w&&q[3]<=h,eq=(a,b)=>a.length===b.length&&a.every((v,i)=>v===b[i]),paper=[255,255,255,255],pixel=(a,k)=>a.subarray(k,k+4);
   if(current?.()!==true||!Number.isSafeInteger(w)||!Number.isSafeInteger(h)||w<=0||h<=0||![mounted,original,clean,host,merged].every(a=>a instanceof Uint8ClampedArray&&a.length===w*h*4)||!Array.isArray(marks)||!marks.length||marks.some(m=>!issuedOrdinaryUnderlineBindings.has(m))||typeof project!=='function'||typeof blocked!=='function')return 'scope';
-  const cache=new Map();for(const mark of marks){const q=project(mark.sourceBox),ownShow=project(mark.sourceShowBox);if(!valid(q))return 'scope';let changed=0;
+  const cache=new Map();for(const mark of marks){const q=project(mark.sourceBox),ownShow=project(mark.sourceShowBox),back=mark.backdrop==='#ffff00'?[255,255,0,255]:paper;if(!valid(q))return 'scope';let changed=0;
    for(let y=q[1];y<q[3];y++)for(let x=q[0];x<q[2];x++){
     const k=(y*w+x)*4,a=pixel(original,k),b=pixel(mounted,k),c=pixel(clean,k),j=pixel(host,k),z=pixel(merged,k);
     if(blocked(x,y)){
-     if(eq(a,paper)&&eq(a,b)&&eq(a,c)&&eq(a,j)&&eq(a,z))continue;
+     if(eq(a,back)&&eq(a,b)&&eq(a,c)&&eq(a,j)&&eq(a,z))continue;
      return 'protected';
     }
-    if(!eq(c,paper))return 'protected';
+    if(!eq(c,back))return 'protected';
     // The actual selected SHOW/mark combination may antialias differently
     // in the local crop and mounted viewport. The exact original paint
     // order and source-owned roles must represent both colors, with
     // independent omission and unchanged mounted host; never use a
     // generic tolerance or accept a protected/foreign ink difference.
     if(!eq(a,b)){
-     if(eq(a,c)||eq(b,c)||!eq(b,j)||!eq(z,c)||!exactAuthoredOrderedColor(a,mark,shows,x,y,cache,ownShow)||!exactAuthoredOrderedColor(b,mark,shows,x,y,cache,ownShow))return 'protected';
+     if(eq(a,c)||eq(b,c)||!eq(b,j)||!eq(z,c)||!exactAuthoredOrderedColor(a,mark,shows,x,y,cache,ownShow,back)||!exactAuthoredOrderedColor(b,mark,shows,x,y,cache,ownShow,back))return 'protected';
     }
     if(!eq(a,c)){if(!eq(z,c))return 'uncleared';changed++;}
    }
