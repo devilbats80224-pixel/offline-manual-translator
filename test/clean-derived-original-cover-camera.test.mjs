@@ -37,3 +37,21 @@ test('exact Fo26, Fo35 and Unity original no-independent-camera-reading source o
   f.named[0].anchor[0]++;assert.equal(q.current(),false);assert.equal(readFreshReviewedGraphicSource(f.req),null);assert.equal(currentRetrospectivePhotoExpectedReading(r.image,exact),r.image);
  }
 });
+
+test('Arizona p4 exact original transparent annotation raster and two passive links survive archive omission', {skip:!process.env.ARIZONA_ORIGINAL}, async()=>{
+ const {getDocument,OPS,VerbosityLevel}=await import('pdfjs-dist/legacy/build/pdf.mjs'),{createHash}=await import('node:crypto'),{rasterBounds}=await import('../src/pdf-image-bounds.mjs'),{sourceGraphicInventory,readOrdinaryGraphicLinkSource}=await import('../src/source-graphic-inventory.mjs'),{extractNativePdfPageText}=await import('../src/native-page-text.mjs');
+ const e=photos.entries.find(x=>x.id==='kla-arizona-p15'&&x.page===4),p=packs.find(r=>r.rawSHA===e.edition),r=recovered.find(x=>x.edition===e.edition&&x.page===4);
+ const source=readFileSync(process.env.ARIZONA_ORIGINAL),edition=createHash('sha256').update(source).digest('hex');
+ assert.equal(edition,e.edition);assert.equal(source.length,e.sourceBytes);assert.equal(r.photoOnly,true);assert.equal(r.graphics.length,0);assert.equal(r.image.imageReview.labels,0);assert.equal(e.objects[1].disposition,'fully-transparent-source-annotation-asset-no-visible-paint');
+ const task=getDocument({data:new Uint8Array(source),verbosity:VerbosityLevel.ERRORS,disableFontFace:true,fontExtraProperties:true});
+ try{
+  const pdf=await task.promise,pg=await pdf.getPage(4),raw=await pg.getTextContent(),list=await pg.getOperatorList(),annotations=await pg.getAnnotations({intent:'any'}),view=pg.getViewport({scale:1}),{section}=await extractNativePdfPageText({pg,raw,view,p:4,OPS,operatorList:list}),receipts=[],named=[],rasters=rasterBounds(list,OPS,{onRasterPaint:x=>receipts.push(x),onUprightNamed:x=>named.push(x)}),inventory=sourceGraphicInventory(list,OPS,rasters,receipts,annotations.length,{items:raw.items,viewBox:view.viewBox,rotation:view.rotation,annotations,edition,page:4});
+  assert.deepEqual(inventory,e.inventory);assert.equal(readOrdinaryGraphicLinkSource(inventory,edition,4)?.linkCount,2);
+  const doc={fileDigest:edition,sections:Array.from({length:p.pages},(_,i)=>i===3?section:null),graphicInventoryAt:()=>inventory,rasterAt:()=>rasters,namedRasterOwnersAt:()=>named},req={doc,page:4,bytes:source.length,current:()=>true,overridden:()=>false};
+  const q=readFreshReviewedGraphicSource(req),proof=currentPhotoSourceDisposition(doc,4,source.length,inventory);
+  assert.ok(proof?.current());assert.equal(proof.sourceTransparentAnnotationOwner,true);assert.ok(q?.current());assert.equal(q.section.imageReview.labels,0);assert.equal(q.section.imageReview.images,2);assert.equal(q.section.imageReview.graphicSourceUnknown,0);assert.equal(q.paintAuthority,false);assert.equal(q.saveAuthority,false);
+  assert.deepEqual(currentRetrospectivePhotoExpectedReading(p.images[3],proof).result,q.section.result);
+  assert.equal(currentPhotoSourceDisposition({...doc,graphicInventoryAt:()=>({...inventory})},4,source.length,{...inventory}),null);
+  annotations[0].rect[0]++;assert.equal(proof.current(),false);assert.equal(q.current(),false);assert.equal(currentPhotoSourceDisposition(doc,4,source.length,inventory),null);
+ }finally{await task.destroy();}
+});
