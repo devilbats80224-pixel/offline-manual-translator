@@ -339,7 +339,7 @@ export function bindOrdinaryAuthoredBackdropSegments({edition,page,members,sourc
  }catch{return false;}
 }
 export async function prepareOrdinaryCompleteSupplementSource({doc,section,body,ordinals,target,terms=null,source,edition,sourceSession,OPS,current,preparedReading=null,onRefusal}={}){
- const hold=reason=>{try{onRefusal?.(reason);}catch{}return null;};
+ const hold=(reason,position)=>{try{onRefusal?.(reason,position);}catch{}return null;};
  try{
   if(typeof current!=='function'||current()!==true||typeof target!=='string'||!target||doc?.fileDigest!==edition||doc.sections?.[section?.p-1]!==section||
    !Array.isArray(ordinals)||ordinals.length<1||ordinals.length>section.units.length||ordinals.some((n,i)=>!Number.isSafeInteger(n)||n<0||i&&n!==ordinals[i-1]+1)||!body||!Array.isArray(body.lines)||!Array.isArray(body.result))return hold("input");
@@ -408,11 +408,11 @@ export async function prepareOrdinaryCompleteSupplementSource({doc,section,body,
    }
   }
   const interleaved=localProof?.candidate?.interleavedCell,actualRows=interleaved?composeInterleavedOwnedCellRows(physical,a.raw.items,interleaved):local?localPhysicalRows(physical,a.raw.items):physical;if(!actualRows)return hold("physical-rows");
-  for(const {b,indices,joined,ordinal} of actualRows){
+  for(const [physicalRow,{b,indices,joined,ordinal}] of actualRows.entries()){
     let scope=[b.x,b.y-b.h*.22,b.x+b.w,b.y+b.h*.88],refusal,detail,matched=matchBoundedNativeLineShows(trace.out,scope,b.text,{microIdentity:true,onRefusal:(x,y)=>{refusal=x;detail=y;}});
     if(matched?.length===0&&refusal==='m7'&&detail==='n10'){const shifted=matchOwnedShiftedNativeLineShows(trace.out,scope,b,a.raw.items,indices)??matchOwnedAlignedMixedRunShows(trace.out,scope,b,a.raw.items,indices);if(shifted){scope=shifted.scope;matched=shifted.matches;}}
     const fi=(local||group[0]?.approvedCurrentGroup===true)&&matched?.length===0?matchOwnedNativeFiLigatureLineShows(trace.out,scope,b,a.raw.items,indices):null;if(fi)matched=fi.matches;
-    if(matched?.length!==1){return hold(refusal==="m7"&&detail==="n08"?"show-ineligible":refusal==="m7"&&detail==="n10"?"show-geometry":"show-identity");}
+    if(matched?.length!==1){return hold(refusal==="m7"&&detail==="n08"?"show-ineligible":refusal==="m7"&&detail==="n10"?"show-geometry":"show-identity",{ordinal,physicalRow});}
     rows.push(Object.freeze({scope:freeze(scope),original:b.text,ordinal,indices:freeze(indices),shows:freeze(matched[0].map(k=>trace.out[k].i)),fiLigature:!!fi,h:b.h,y:b.y}));
   }
   const chosen=rows.flatMap(r=>r.shows);if(!chosen.length||selected.some((n,i)=>i&&n<=selected[i-1])||chosen.some((n,i)=>i&&n<=chosen[i-1])||!logicalCurrent())return hold("show-order");

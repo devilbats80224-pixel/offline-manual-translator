@@ -37,3 +37,10 @@ test('whole group actual closed refusals survive sanitized evidence, including p
  assert.equal(stages.length,causes.length);
  assert.equal(ordinaryVisualStageEvidence({stage:'complete-supplement-secret-held'},7),null);
 });
+
+test('actual whole source native line refusal reports exact source owner and physical line ordinal without source text',async()=>{
+ const {ordinaryVisualStageEvidence}=await import('../src/ordinary-visual-completion.mjs');
+ const stage='complete-supplement-source-proof-show-identity-owner-17-line-0-held';
+ assert.deepEqual(ordinaryVisualStageEvidence({stage,source:'private',target:'private'},9),{stage,elapsedMs:9});
+ assert.equal(ordinaryVisualStageEvidence({stage:stage.replace('17','private')},9),null);
+});

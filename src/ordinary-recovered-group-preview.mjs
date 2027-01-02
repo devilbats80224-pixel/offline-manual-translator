@@ -52,7 +52,7 @@ async function prepareMeasuredWholeGroup({doc,section,ordinal,body,ordinals,targ
  try{
   if(typeof current!=='function'||current()!==true||!host?.canvas||host.canvas===before||before.width!==host.canvas.width||before.height!==host.canvas.height||!Array.isArray(protectedBoxes)||protectedBoxes.some(q=>!rect(q))||!scopedCjkGlyphCoverage(createCanvas))return hold('input');
   boundary('whole-source-enter');
-  const protect=protectedBoxes.map(q=>q.slice()),proof=supplement?await prepareOrdinaryCompleteSupplementSource({doc,section,body,ordinals,target,terms,preparedReading,source,edition,sourceSession,OPS,current,onRefusal:r=>note('source-proof-'+r+'-held')}):await prepareOrdinaryRecoveredGroupSource({doc,section,ordinal,source,edition,sourceSession,OPS,current});
+  const protect=protectedBoxes.map(q=>q.slice()),proof=supplement?await prepareOrdinaryCompleteSupplementSource({doc,section,body,ordinals,target,terms,preparedReading,source,edition,sourceSession,OPS,current,onRefusal:(r,p)=>{note('source-proof-'+r+'-held');if(Number.isSafeInteger(p?.ordinal)&&p.ordinal>=0&&Number.isSafeInteger(p.physicalRow)&&p.physicalRow>=0)note('source-proof-'+r+'-owner-'+p.ordinal+'-line-'+p.physicalRow+'-held');}}):await prepareOrdinaryRecoveredGroupSource({doc,section,ordinal,source,edition,sourceSession,OPS,current});
   boundary('whole-source-end');
   if(!proof?.current()||(supplement?readOrdinaryCompleteSupplementSource(proof.token):readOrdinaryRecoveredGroupSource(proof.token))!==proof)return hold('source');
   const units=proof.members.map(n=>section.units[n]),targets=supplement?[proof.target]:proof.memberTargets,sources=units.map(u=>u.orig),readingSources=supplement?[proof.qaSource??proof.source]:sources,originalTranslations=units.map(u=>u.tr);
