@@ -9,7 +9,7 @@ const catalog=JSON.parse(readFileSync(new URL('../src/public-embedded-image-draf
 const recovered=JSON.parse(readFileSync(new URL('../src/recovered-reviewed-preview-data.mjs',import.meta.url),'utf8').split('export default ')[1].trim().replace(/;$/u,''));
 const omitted={...catalog,pages:[],assets:[],legacyWordmarkFullSourceReviews:[]};
 const hook=registerHooks({load(url,context,next){if(url.endsWith('/public-embedded-image-draft-catalog.json'))return {format:'json',source:JSON.stringify(omitted),shortCircuit:true};if(url.endsWith('/recovered-reviewed-preview-data.mjs'))return {format:'module',source:'export default Object.freeze([]);',shortCircuit:true};return next(url,context);}});
-const {readFreshReviewedGraphicSource}=await import('../src/fresh-reviewed-graphic-source.mjs');const {currentPhotoSourceDisposition}=await import('../src/retrospective-photo-reading.mjs');hook.deregister();const {currentRetrospectivePhotoExpectedReading}=await import('./clean-derived-current-source-proof.mjs');
+const {readFreshReviewedGraphicSource}=await import('../src/fresh-reviewed-graphic-source.mjs');const {currentPhotoSourceDisposition}=await import('../src/retrospective-photo-reading.mjs');hook.deregister();const {currentRetrospectivePhotoExpectedReading,currentReviewedPhotoStatusExpectedReading}=await import('./clean-derived-current-source-proof.mjs');
 function fresh(e){const p=packs.find(r=>r.rawSHA===e.edition),objects=e.owners??e.objects,sections=structuredClone(p.nativeSkeleton),raster=objects.map(o=>o.box.slice()),named=objects.map(o=>({operatorIndex:o.operatorIndex,width:o.width,height:o.height,anchor:o.box.slice()})),inventory={...e.inventory};let valid=true;
  const doc={fileDigest:e.edition,sections,rasterAt:()=>raster,namedRasterOwnersAt:()=>named,graphicInventoryAt:()=>inventory};
  return {req:{doc,page:e.page,bytes:e.sourceBytes,current:()=>valid,overridden:()=>false},named,raster,inventory,stop:()=>valid=false};}
@@ -54,4 +54,17 @@ test('Arizona p4 exact original transparent annotation raster and two passive li
   assert.equal(currentPhotoSourceDisposition({...doc,graphicInventoryAt:()=>({...inventory})},4,source.length,{...inventory}),null);
   annotations[0].rect[0]++;assert.equal(proof.current(),false);assert.equal(q.current(),false);assert.equal(currentPhotoSourceDisposition(doc,4,source.length,inventory),null);
  }finally{await task.destroy();}
+});
+
+test('R17 exact current photo status for Fo10, Fo23, Fo26 and Fo34: no independent readable photo text, not old unverified note',()=>{
+ for(const [id,page,count] of [['foamtec-10',6,2],['foamtec-23',3,4],['foamtec-26',3,2],['foamtec-34',3,2]]){
+  const e=photos.entries.find(x=>x.id===id&&x.page===page),p=packs.find(x=>x.rawSHA===e.edition),image=p.images[page-1],f=fresh(e),photo=currentPhotoSourceDisposition(f.req.doc,page,e.sourceBytes,f.inventory),scope={doc:f.req.doc,page,bytes:e.sourceBytes,photo};
+  assert.ok(photo?.current());assert.equal(photo.reviewedCount,count);assert.equal(photo.printedLiteralRows,undefined);
+  const actual=readFreshReviewedGraphicSource(f.req);assert.ok(actual?.current());assert.deepEqual(actual.section.result,['已核對原照片可辨內容，保留原圖。']);
+  assert.deepEqual(currentReviewedPhotoStatusExpectedReading(image,scope).result,actual.section.result);
+  const changed={...image,result:['未知照片內容']};assert.equal(currentReviewedPhotoStatusExpectedReading(changed,scope),changed);
+  const wrong={...image,imageReview:{...image.imageReview,images:count+1}};assert.equal(currentReviewedPhotoStatusExpectedReading(wrong,scope),wrong);
+  const label={...image,lines:['Chamber'],result:['腔室'],imageReview:{...image.imageReview,labels:1}};assert.equal(currentReviewedPhotoStatusExpectedReading(label,scope),label);
+  f.named[0].anchor[0]++;assert.equal(photo.current(),false);assert.equal(currentReviewedPhotoStatusExpectedReading(image,scope),image);
+ }
 });
