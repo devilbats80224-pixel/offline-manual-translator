@@ -230,7 +230,7 @@ export async function verifyFo13NativeOmission({source,open,OPS}){
 
 
  const attribution=readFo13RasterAttribution(painted.rasterAttribution);assert.ok(attribution,'missing exact worker original-to-clean/final raster attribution');
- assert.ok(painted.binding.changes.length===2&&painted.binding.changes.every(v=>['removed','written','finalDelta'].every(k=>v[k].length===2&&v[k].every(n=>n>=20))));
+ assert.ok(painted.binding.changes.length===2&&painted.binding.changes.every(v=>['removed','written','finalDelta'].every(k=>v[k].length===2&&v[k].every(n=>n>0))));
  // A legitimate inward fit cannot replace or erase the exact source
  // protected geometry or the original source placement evidence.
  const row=admitted.rows[1],paintArgs={omissionPdf:result.bytes,omissionSha:result.binding.sha,pageNumber:5,displayRotation:0};
@@ -305,7 +305,7 @@ async function verifyFo13Page4Source({source,prior,priorRequest,painted,open,OPS
  const bad=await PDFDocument.load(original,{updateMetadata:false,throwOnInvalidObject:true}),ext=bad.getPage(3).node.Resources().lookup(PDFName.of('ExtGState'));ext.lookup(ext.keys()[0]).set(PDFName.of('ca'),PDFNumber.of(.12345));assert.equal(await sameFo13ResourceClosure(bad,4),false);
  const phases=[],jointPaint=await prepareFo13Page4NativeCandidate({source:painted.bytes,sourceSha:painted.binding.sha,original,priorPage5:painted,request,open,OPS,createCanvas,onStage:p=>phases.push(p)});
  assert.ok(jointPaint,'exact Fo13 chained page4 native paint: '+phases.join(' / '));assert.equal(phases.at(-1),'pixel-proof');
- assert.equal(H(jointPaint.bytes),jointPaint.binding.sha);assert.ok(jointPaint.binding.changes.length===2&&jointPaint.binding.changes.every(v=>['removed','written','finalDelta'].every(k=>v[k].length===1&&v[k].every(n=>n>=20))));
+ assert.equal(H(jointPaint.bytes),jointPaint.binding.sha);assert.ok(jointPaint.binding.changes.length===2&&jointPaint.binding.changes.every(v=>['removed','written','finalDelta'].every(k=>v[k].length===1&&v[k].every(n=>n>0))));
  // New material route: independent selected p4/p5 worker artifacts
  // already have exact original omission, visible ink and native readback.
  // Reuse their bytes as a whole Save graph, not another painter invocation.

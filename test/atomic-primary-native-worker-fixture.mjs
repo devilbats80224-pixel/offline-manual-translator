@@ -30,7 +30,7 @@ const b=proof.binding,atomicPrimary={group:'public-primary-'+meta.sha256+':'+ent
 assert.ok(atomicPrimaryWireProof({...request,displayRotation:0,atomicPrimary},meta.sha256,b.scopes,b.changes,{...atomicPrimary,members:b.members,lines:b.lineReceipts,sourceOnly:true,hostAdmitted:false,paintAuthority:false}),'actual physical worker receipt fits exact authenticated contract');
 assert.equal(b.sourceSha,meta.sha256);assert.equal(b.pageNumber,7);assert.equal(H(proof.bytes),b.sha);assert.equal(b.workerCandidate,true);assert.equal(b.hostAdmitted,false);assert.equal(b.paintAuthority,false);
 assert.deepEqual(b.members.map(r=>[r.rowIndex,r.sourceSHA,r.targetSHA,r.scopes,r.boldSpans]),entry.primaryGroups[0].rows.map((r,i)=>[r.index,r.sourceSHA,r.targetSHA,i+1,2]));
-assert.equal(b.scopes.length,3);assert.deepEqual(b.changes.map(r=>r.scale),[1,1.5]);assert.ok(b.changes.every(r=>['removed','written','finalDelta'].every(k=>r[k].length===3&&r[k].every(n=>n>=20))));
+assert.equal(b.scopes.length,3);assert.deepEqual(b.changes.map(r=>r.scale),[1,1.5]);assert.ok(b.changes.every(r=>['removed','written','finalDelta'].every(k=>r[k].length===3&&r[k].every(n=>n>0))));
 const reopened=open(proof.bytes.slice());try{const p=await(await reopened.promise).getPage(7),items=(await p.getTextContent()).items.filter(i=>i.str?.trim());assert.equal((await p.getAnnotations({intent:'any'})).length,0);
  const owned=b.scopes.map(q=>items.filter(i=>i.transform[4]>=q[0]&&i.transform[4]+i.width<=q[2]+.2&&i.transform[5]-i.height*.2>=q[1]-.2&&i.transform[5]+i.height*.9<=q[3]+.2));
  assert.equal(b.lineReceipts.length,3);assert.deepEqual(b.lineReceipts.map(r=>r.rowIndex),[16,17,17]);

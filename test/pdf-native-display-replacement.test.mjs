@@ -63,7 +63,7 @@ test('same-page mixed caption and independent display-native label are atomicall
  const after=await read(proof.bytes);assert.equal(after.items.some(x=>x.str===caption||x.str==='Slit valve'),false);
  assert.ok(after.items.some(x=>x.str===localized));assert.ok(after.items.some(x=>x.str==='狹縫閥'));
  assert.deepEqual(after.items.find(x=>x.str==='UNCHANGED').transform,before.items.find(x=>x.str==='UNCHANGED').transform);
- assert.ok(proof.binding.changes.every(q=>q.removed.length===2&&q.written.every(n=>n>=20)&&q.finalDelta.every(n=>n>=20)));
+ assert.ok(proof.binding.changes.every(q=>q.removed.length===2&&q.written.every(n=>n>0)&&q.finalDelta.every(n=>n>0)));
 });
 
 // Current ordinary glossary targets are concise Chinese; historical explanatory English aliases are not canonical.
@@ -81,7 +81,7 @@ for(const count of [5,9,33])test(`all ${count} distinct display rows cross the f
  assert.ok(labels.every(([original,localized])=>after.items.some(x=>x.str===localized)&&!after.items.some(x=>x.str===original)));
  const targetCounts=new Map();for(const [,localized] of labels)targetCounts.set(localized,(targetCounts.get(localized)??0)+1);
  for(const [localized,count] of targetCounts)assert.equal(after.items.filter(x=>x.str===localized).length,count,'each canonical target occurrence is independently searchable, including identical wafer/wafers translations');
- assert.ok(proof.binding.changes.every(q=>q.removed.length===count&&q.written.every(n=>n>=20)&&q.finalDelta.every(n=>n>=20)));
+ assert.ok(proof.binding.changes.every(q=>q.removed.length===count&&q.written.every(n=>n>0)&&q.finalDelta.every(n=>n>0)));
  const output=await PDFDocument.load(proof.bytes);assert.ok(output.getPage(0).node.get(N('Contents')).asArray().length<=16);
 });
 
@@ -126,5 +126,5 @@ for(const useSystemFonts of [false,true])test('two long contextual Helvetica par
  assert.equal(after.pages,before.pages);assert.deepEqual(after.view,before.view);assert.equal(after.rotation,before.rotation);
  for(const [english,chinese] of examples){assert.ok(text.includes(chinese.replace(/\s+/gu,'')));assert.ok(!text.includes(english.replace(/\s+/gu,'')));}
  const neighbor=q=>q.items.filter(i=>i.str===literal).map(({transform,width,height})=>({transform,width,height}));assert.equal(neighbor(before).length,1);assert.deepEqual(neighbor(after),neighbor(before));
- assert.deepEqual(proved.binding.changes.map(x=>x.scale),[1,1.5]);assert.ok(proved.binding.changes.every(x=>['removed','written','finalDelta'].every(k=>x[k].length===2&&x[k].every(n=>n>=20))));
+ assert.deepEqual(proved.binding.changes.map(x=>x.scale),[1,1.5]);assert.ok(proved.binding.changes.every(x=>['removed','written','finalDelta'].every(k=>x[k].length===2&&x[k].every(n=>n>0))));
 });

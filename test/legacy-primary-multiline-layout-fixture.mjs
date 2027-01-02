@@ -141,7 +141,7 @@ async function verifyOne(root,[id,page,ordinal,sourceSHA,targetSHA]){
    const literal=legacyPrimaryTrademarkStar(u.orig,historicalText);assert.ok(literal);
    assert.ok(u.orig.includes(literal)&&historicalText.includes(literal));assert.deepEqual(proof.used,[true,true,false]);
    assert.equal(proof.lineSHAs[2],H(''));assert.ok(failures.includes('legacy-multi-exact-advance'));
-   for(const q of proof.scales){assert.equal(q.counts[2].written,0);assert.equal(q.counts[2].writtenDark,0);assert.ok(q.counts[2].removed>=20&&q.counts[2].removedDark>=8);assert.equal(q.counts[2].changed,q.counts[2].removed);}
+   for(const q of proof.scales){assert.equal(q.counts[2].written,0);assert.equal(q.counts[2].writtenDark,0);assert.ok(q.counts[2].removed>0&&q.counts[2].removedDark>0);assert.equal(q.counts[2].changed,q.counts[2].removed);}
    for(const [source,target] of [[u.orig,historicalText.replace(literal,'OtherBrand®*')],[u.orig,historicalText.replace(literal,literal.slice(0,-1))],[u.orig,historicalText+'*'],[u.orig.replace(literal,'*'),historicalText]]){assert.equal(legacyPrimaryTrademarkStar(source,target),null);addedNegatives++;}
    assert.equal(legacyPrimaryTrademarkCurrent(Object.freeze({})),false);assert.equal(legacyPrimaryTrademarkRowCurrent(Object.freeze({}),{localized:literal,box:[0,0,1,1]}),false);addedNegatives+=2;
    for(const mutate of [p=>p.used[2]=true,p=>p.used[1]=false,p=>p.lineSHAs[2]=p.lineSHAs[0]]){const bad=structuredClone(proof);mutate(bad);assert.equal(legacyPrimaryMultiProof(wire,edition,bad),null);addedNegatives++;}

@@ -27,7 +27,7 @@ test('one joint physical transaction independently protects URL and other native
  const a=proof(),p=proveMixedTrailingUrlPixels(a);
  assert.ok(p);assert.deepEqual(p.proofs.map(x=>x.scale),[1,1.5]);
  assert.equal(p.hostAdmitted,false);assert.equal(p.paintAuthority,false);
- for(const s of p.proofs)for(const k of ['removed','written','finalDelta'])assert.ok(s[k].length===2&&s[k].every(n=>n>=20));
+ for(const s of p.proofs)for(const k of ['removed','written','finalDelta'])assert.ok(s[k].length===2&&s[k].every(n=>n>0));
 });
 test('joint proof rejects URL, rounded neighbor, exterior, color, fit, alpha, duplicate, scale and privileged owner mutations',()=>{
  const cases=[

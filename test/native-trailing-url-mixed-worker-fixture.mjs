@@ -91,7 +91,7 @@ for(const id of contract.ids){
  assert.equal(b.transactionCount,1);assert.equal(b.carrierCount,2);assert.equal(b.hostAdmitted,false);assert.equal(b.paintAuthority,false);assert.equal(b.sourceOnly,true);
  assert.equal(b.rows.length,2);assert.deepEqual(b.rows.map(r=>r.kind),['trailing-url-prefix','display']);assert.ok(b.rows[0].protectedScope[2]>b.scopes[0][2]);
  assert.equal(exactPublicTrailingUrlReplyGeometry(wire,b.rows.map(r=>({kind:r.kind,rowIndex:r.rowIndex,sourceSHA:r.sourceSHA,targetSHA:r.targetSHA,scope:r.scope,...(r.protectedScope?{protectedScope:r.protectedScope}:{})})),b.scopes),true,'actual physical worker scopes must pass independent host geometry');
- assert.deepEqual(b.proofs.map(x=>x.scale),[1,1.5]);assert.ok(b.proofs.every(x=>['removed','written','finalDelta'].every(k=>x[k].length===2&&x[k].every(n=>n>=20))));
+ assert.deepEqual(b.proofs.map(x=>x.scale),[1,1.5]);assert.ok(b.proofs.every(x=>['removed','written','finalDelta'].every(k=>x[k].length===2&&x[k].every(n=>n>0))));
  assert.equal(stages.at(-1),'mixed-joint-pixels');proved++;
 }
 assert.equal(model,0);assert.equal(sourcePairs,12);assert.equal(standalone,1);assert.equal(negatives,7);

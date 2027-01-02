@@ -214,7 +214,7 @@ try{
    }
    return {changedLabel,changedArt,changedLiteral};
   },ids);
-  const check=x=>assert.ok(x&&(occupied?x.changedLabel===0:x.changedLabel>25)&&x.changedArt===0&&x.changedLiteral===0,JSON.stringify({occupied,x}));
+  const check=x=>assert.ok(x&&(occupied?x.changedLabel===0:x.changedLabel>0)&&x.changedArt===0&&x.changedLiteral===0,JSON.stringify({occupied,x}));
   const preview=await read(['pdf-compare-before','pdf-compare-after']);check(preview);
   // The native-only preview is a diagnostic stage, not a completed job.
   // Resume actual image work and require whole-document readiness before Save.

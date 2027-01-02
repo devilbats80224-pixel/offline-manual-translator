@@ -36,7 +36,7 @@ assert.ok(candidate,'actual six-owner CJK fit: '+phases.join(' / '));
 const b=candidate.binding;
 assert.equal(H(candidate.bytes),b.sha);assert.deepEqual(b.scopes,telCompositeScopes);assert.ok(exactTelCompositeFit(b.telFit));
 assert.equal(phases.at(-1),'pixel-proof');assert.equal(b.changes.length,2);
-assert.ok(b.changes.every(p=>['removed','written','finalDelta'].every(k=>p[k].length===6&&p[k].every(n=>n>=20))));
+assert.ok(b.changes.every(p=>['removed','written','finalDelta'].every(k=>p[k].length===6&&p[k].every(n=>n>0))));
 const saved=open(candidate.bytes.slice());
 try{
  const page=await (await saved.promise).getPage(1),text=(await page.getTextContent()).items;

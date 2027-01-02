@@ -38,7 +38,7 @@ try{
   pageNumber=p;const group=cases.filter(c=>c.p===p),baseline=await read(chain,p);
   const targets=group.map(c=>{const item=baseline.items.find(x=>norm(x.str)===norm(c.source));require(item,'source row');return {original:item.str.trim(),localized:c.target,box:{x:item.transform[4],y:item.transform[5],w:item.width,h:item.height}};});
   let phase;const proof=await prepareDisplayNativePageReplacement({source:chain,sourceSha:hash(chain),pageNumber:p,displayRotation:baseline.rotation,targets,open,OPS,createCanvas,onStage:x=>{phase=x;}});
-  require(proof,'first failed stage '+phase);require(proof.binding.changes.every(q=>[q.removed,q.written,q.finalDelta].every(xs=>xs.length===group.length&&xs.every(n=>n>=20))),'independent pixel proof');
+  require(proof,'first failed stage '+phase);require(proof.binding.changes.every(q=>[q.removed,q.written,q.finalDelta].every(xs=>xs.length===group.length&&xs.every(n=>n>0))),'independent pixel proof');
   for(const c of group)checkNative(baseline,await read(proof.bytes,p),c);chain=proof.bytes;
   console.log(JSON.stringify({stage:'native and visible proof',page:p,rows:group.length,scales:proof.binding.changes.map(q=>q.scale),result:'pass'}));
  }

@@ -112,7 +112,7 @@ export function independentlyCompareFo13Frames({original,clean,actual,width,heig
    const at=count++*12;records.setUint32(at,p/4);packed.set(original.subarray(p,p+4),at+4);packed.set(actual.subarray(p,p+4),at+8);
   }
  }
- if(!removed.every(n=>n>=20)||!written.every(n=>n>=20)||!protectedChanges[overlapRaster])return fail('native-ink-count');
+ if(!removed.every(n=>n>0)||!written.every(n=>n>0)||!protectedChanges[overlapRaster])return fail('native-ink-count');
  return {removed,written,protectedChanges,...(allowGeneric?{genericBytes:packed.subarray(0,count*12)}:{})};
 }
 

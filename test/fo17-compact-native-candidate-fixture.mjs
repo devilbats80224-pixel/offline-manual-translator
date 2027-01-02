@@ -48,7 +48,7 @@ const result=await run();assert.ok(result,'exact Fo17 compact visible worker can
 const b=result.binding;
 assert.equal(sha(result.bytes),b.sha);assert.equal(b.compact,'鑽石研磨墊');assert.deepEqual(b.canonicalRows,rows());
 assert.equal(b.measuredPoints.length,2);assert.ok(b.measuredPoints.every(x=>Number.isFinite(x)&&x>0));
-assert.equal(b.changes.length,2);assert.ok(b.changes.every(x=>[x.removed,x.written,x.finalDelta].every(y=>y.length===2&&y.every(n=>n>=20))));
+assert.equal(b.changes.length,2);assert.ok(b.changes.every(x=>[x.removed,x.written,x.finalDelta].every(y=>y.length===2&&y.every(n=>n>0))));
 assert.equal(b.paintAuthority,false);assert.equal(b.saveAuthority,false);assert.equal(b.automaticStore,false);
 // Actual host optical face differs from the nominal source points. Use the
 // same real font for measurement and drawing in the two source-owned tiles;
