@@ -1,3 +1,4 @@
+import {nativeCountedItemGroup,readNativeCountedItemBoundaries} from './pdf-legacy-counted-bom.mjs';
 import {matchOwnedSharedShowLine,readNativeSharedShowOwnerSource} from './native-shared-show-owner-source.mjs';
 import {ordinaryAuthoredUnderlineCandidate,bindOrdinaryAuthoredUnderline,bindOrdinaryAuthoredUnderlineDisplay,ordinaryUnderlineTargetStyles,extendOrdinaryAuthoredUnderlineDeltaSupports,captureOrdinaryAuthoredShowFringe,readOrdinaryAuthoredShowFringe,verifyOrdinaryAuthoredUnderlineClean,proveOrdinarySharedAuthoredMarkDelta} from './ordinary-authored-inline-underline.mjs';
 import {defaultRecipeReferenceSource} from './publisher-profilometer-ui-relations.mjs';
@@ -631,7 +632,9 @@ export async function prepareNativeLocalMultilinePreview({unit,committedTarget=u
    // Native text/links remain hard obstacles. A genuine selected authored
    // label may overlay its own original photograph, not any neighboring art.
    const targetBlocked=(x,y)=>foreignTextPixels.some(q=>contains(q,x,y))||blocked(x,y)&&!supports.some(q=>contains(q,x,y));
-   const natural=reflowOrdinaryLocalTarget({target:translated,supports,width:w,height:h,sourceOriginal:snapshot.data,clean,clearedHost:merged.pixels,baseStyle:mixed?.baseStyle??{ink:role.ink,bold:role.bold,italic:role.italic},styles:inline?.length?ordinaryUnderlineTargetStyles(mixed?.baseStyle??{ink:role.ink,bold:role.bold,italic:role.italic},mixed?.spans??[],inline,translated):mixed?.spans??[],nominalSize:Math.min(...boxes.map(b=>b.h))*viewport.scale,blocked:targetBlocked,selectedAuthoredBacking:true,allowAuthoredColorVacancy:true,current,onHold:r=>note('target-fit-'+r+'-held'),createCanvas:(W,H)=>{if(W!==w||H!==h)throw Error('target canvas');return make();},fontFamily:'"PingFang TC","Microsoft JhengHei","Noto Sans CJK TC",sans-serif'});
+   const itemGroup=nativeCountedItemGroup(orig,boxes),itemBreaks=itemGroup?readNativeCountedItemBoundaries({source:orig,target:translated,boxes}):null;
+   if(itemGroup&&!itemBreaks?.current())return hold('target-fit');
+   const natural=reflowOrdinaryLocalTarget({target:translated,requiredLineStarts:itemBreaks?.breaks??[],supports,width:w,height:h,sourceOriginal:snapshot.data,clean,clearedHost:merged.pixels,baseStyle:mixed?.baseStyle??{ink:role.ink,bold:role.bold,italic:role.italic},styles:inline?.length?ordinaryUnderlineTargetStyles(mixed?.baseStyle??{ink:role.ink,bold:role.bold,italic:role.italic},mixed?.spans??[],inline,translated):mixed?.spans??[],nominalSize:Math.min(...boxes.map(b=>b.h))*viewport.scale,blocked:targetBlocked,selectedAuthoredBacking:true,allowAuthoredColorVacancy:true,current,onHold:r=>note('target-fit-'+r+'-held'),createCanvas:(W,H)=>{if(W!==w||H!==h)throw Error('target canvas');return make();},fontFamily:'"PingFang TC","Microsoft JhengHei","Noto Sans CJK TC",sans-serif'});
    if(!natural)return hold('target-fit');
    mixedTarget=natural;lines=natural.lines;glyphs=true;note('natural-target-current');
   }else{

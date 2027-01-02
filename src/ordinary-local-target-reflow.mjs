@@ -91,7 +91,7 @@ export function ordinarySourceGroupCrop({minimal,expanded,rasters,pageSize}={}){
 // Existing paragraph planner works in y-up coordinates. It measures real
 // glyph metrics once per style/size and changes line count as needed,
 // before any actual target paint happens.
-export function reflowOrdinaryLocalTarget({target,supports,width:w,height:h,sourceOriginal,clean,clearedHost,baseStyle,styles=[],nominalSize,blocked=()=>false,current,createCanvas,fontFamily,selectedAuthoredBacking=false,allowAuthoredColorVacancy=false,protectedVector=()=>false,startY=null,minimumSize=null,includeTargetProof=false,requiredBackdrop=null,onHold=null,onBoundary=null}={}){
+export function reflowOrdinaryLocalTarget({target,supports,width:w,height:h,sourceOriginal,clean,clearedHost,baseStyle,styles=[],nominalSize,blocked=()=>false,current,createCanvas,fontFamily,selectedAuthoredBacking=false,allowAuthoredColorVacancy=false,protectedVector=()=>false,startY=null,minimumSize=null,includeTargetProof=false,requiredBackdrop=null,requiredLineStarts=[],onHold=null,onBoundary=null}={}){
  const boundary=stage=>{ordinarySourceStage(stage);try{onBoundary?.(stage);}catch{}};
  const diagnostic=requiredBackdrop!==null&&Object.getOwnPropertyDescriptor(globalThis,'__paperflowSourceStageDiagnostics')?.value===true;
  let writableCount=0,blockedCount=0,measuredCount=0;
@@ -169,7 +169,7 @@ export function reflowOrdinaryLocalTarget({target,supports,width:w,height:h,sour
   const font=(size,style)=>(style.italic?'italic ':'')+(style.bold?'bold ':'')+size+'px '+fontFamily;
   const measure=(text,size,style)=>{g.font=font(size,style);const m=g.measureText(text);return {width:m.width,left:m.actualBoundingBoxLeft,right:m.actualBoundingBoxRight,ascent:m.actualBoundingBoxAscent,descent:m.actualBoundingBoxDescent};};
   boundary('local-plan-enter');
-  const fit=sourceScopes=>planAdaptivePdfParagraph({target,sourceScopes:sourceScopes.map(up),page,area:[1,1,w-1,h-1],nominalSize,minSize:finite(minimumSize)?Math.min(nominalSize,minimumSize):Math.min(nominalSize,8),maxCharsPerLine:target.length,measure,baseStyle,styles,isVacant:q=>actualVacant(q,true),targetInkVacant:q=>actualVacant(q),targetInkLeft:selectedAuthoredBacking?targetInkLeft:null,current,memoizedMeasurement:true,ordinaryActualInkVacancy:selectedAuthoredBacking,ordinaryStartTop:finite(startY)?h-startY:null});
+  const fit=sourceScopes=>planAdaptivePdfParagraph({target,sourceScopes:sourceScopes.map(up),page,area:[1,1,w-1,h-1],nominalSize,minSize:finite(minimumSize)?Math.min(nominalSize,minimumSize):Math.min(nominalSize,8),maxCharsPerLine:target.length,measure,baseStyle,styles,isVacant:q=>actualVacant(q,true),targetInkVacant:q=>actualVacant(q),targetInkLeft:selectedAuthoredBacking?targetInkLeft:null,current,memoizedMeasurement:true,ordinaryActualInkVacancy:selectedAuthoredBacking,ordinaryStartTop:finite(startY)?h-startY:null,requiredLineStarts});
   let plan=fit(supports),measured=null;
   const measuredSafeRectangles=()=>{
    if(measured)return measured;

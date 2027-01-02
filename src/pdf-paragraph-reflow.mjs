@@ -64,7 +64,7 @@ function recoveredWritingAreas(regions,sourceScopes,protectedScopes,page){
  return [...new Map(options.map(q=>[JSON.stringify(q),q])).values()];
 }
 export function planAdaptivePdfParagraph({target,sourceScopes,page,protectedScopes=[],area=null,
-  nominalSize,minSize=Math.min(8,nominalSize*.85),measure,styles=[],baseStyle,isVacant=()=>false,verifyVacancy=null,targetVacant=null,targetInkVacant=null,targetInkLeft=null,current=()=>false,memoizedMeasurement=false,fullVacantOwnerArea=false,authoredInkPolicy=null,ordinaryActualInkVacancy=false,ordinaryStartTop=null}={}){
+  nominalSize,minSize=Math.min(8,nominalSize*.85),measure,styles=[],baseStyle,isVacant=()=>false,verifyVacancy=null,targetVacant=null,targetInkVacant=null,targetInkLeft=null,current=()=>false,memoizedMeasurement=false,fullVacantOwnerArea=false,authoredInkPolicy=null,ordinaryActualInkVacancy=false,ordinaryStartTop=null,requiredLineStarts=[]}={}){
  try{
   if(typeof target!=='string'||target.length<1||target.trim()!==target||
    /[\r\n\u2028\u2029]/u.test(target)||!rect(page)||!Array.isArray(sourceScopes)||
@@ -85,6 +85,8 @@ export function planAdaptivePdfParagraph({target,sourceScopes,page,protectedScop
   const atoms=pdfWrapAtoms(target);
   if(!atoms.length||atoms.join('')!==target)return null;
   const offsets=[0];for(const a of atoms)offsets.push(offsets.at(-1)+a.length);
+  if(!Array.isArray(requiredLineStarts)||requiredLineStarts.some((n,i)=>!Number.isSafeInteger(n)||n<=0||n>=target.length||!offsets.includes(n)||i>0&&n<=requiredLineStarts[i-1]))return null;
+  const requiredStarts=requiredLineStarts.map(n=>offsets.indexOf(n));
   const styleAt=(from,to)=>{
    const runs=[];let p=from;
    while(p<to){const s=styles.find(s=>s.start<=p&&p<s.end),next=styles.find(s=>s.start>p);
@@ -125,7 +127,8 @@ export function planAdaptivePdfParagraph({target,sourceScopes,page,protectedScop
     while(at<atoms.length){
      if(current()!==true)return null;
      let best=null;const ordinaryCandidates=[];
-     for(let end=at+1;end<=atoms.length;end++){
+     const rowEnd=requiredStarts.find(n=>n>at)??atoms.length;
+     for(let end=at+1;end<=rowEnd;end++){
       const m=fit(at,end,size);if(!m)return null;if(m.width>region[2]-region[0]-1.5)break;
       if(end!==atoms.length&&(opening.test(m.text)||closing.test(atoms[end])||/^\s/u.test(atoms[end])))continue;
       if(!m.text.trim()||!(m.width>0)||!(m.ascent+m.descent>0))continue;

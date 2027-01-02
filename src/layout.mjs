@@ -4845,7 +4845,10 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
               options.sort((a,z)=>Math.abs(a-guess)-Math.abs(z-guess));if(!options.length)return groupHeld('separator');
               const X=options[0]+1,[left]=pv.convertToPdfPoint(X,Y);
               if(left<=b.x||left>b.x+b.w-3)return groupHeld('anchor');
-              let right=Math.min(v[2]-10,b.x+b.w+140);
+              // Actual page edge plus protected geometry and the exact white backing
+              // below determine the available tail. Do not impose the old
+              // source-width extension cap on a longer approved reading.
+              let right=v[2];
               if([...hard,...outside].some(([l,lo,r,hi])=>l<left&&r>left&&lo<top&&hi>bottom))return groupHeld('blocker');
               for(const [l,lo,r,hi] of [...hard,...outside])if(l>=left&&lo<top&&hi>bottom)right=Math.min(right,l-.5);
               if(right<b.x+b.w-1)return groupHeld('right');
@@ -5165,7 +5168,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
                 const inkBox={...box,x:left,w:box.x+box.w-left,styleRuns:box.styleRuns.slice(part.run)};
                 const baseCw=Math.ceil((inkBox.w+.4)*scale),ch=Math.ceil(inkBox.h*1.12*scale);
                 const tailRect=width=>({x:left,y:box.y-box.h*.22,width:width/scale,height:ch/scale});
-                const fullOrdinary=backgroundOrdinaryVisual&&direct&&!explicitSave&&!basePreviewOnly&&!genericPageToken&&canvasViewport?.rotation===0&&!!nativeRegion&&!!directCanvases?.[0];
+                const fullOrdinary=(backgroundOrdinaryVisual||artworkControl.nativeOrdinaryVisualDraftOverlay===true)&&direct&&!explicitSave&&!basePreviewOnly&&!genericPageToken&&canvasViewport?.rotation===0&&!!nativeRegion&&!!directCanvases?.[0];
                 const source=t.orig,translation=t.tr,boxValues=[box.x,box.y,box.w,box.h],live=()=>pendingCurrent()&&!artwork.stopped()&&s.units[rowId]===t&&t.orig===source&&t.tr===translation&&t.boxes.length===1&&t.boxes[0]===box&&[box.x,box.y,box.w,box.h].every((v,i)=>v===boxValues[i]);
                 const crop=(ctx,[l,z,r,b])=>l>=0&&z>=0&&r<=ctx.canvas.width&&b<=ctx.canvas.height&&r>l&&b>z?ctx.getImageData(l,z,r-l,b-z).data:null;
                 let cw=baseCw,readOriginal,readCurrent,fullTailCurrent=false;
@@ -5188,7 +5191,8 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
                   let chosen;
                   const fit=(text,preferredOnly=false)=>fitLargestMeasuredRatio(q=>{
                     m.font=styleFont(box.h*q,style);const metric=m.measureText(text),w=metric.width;
-                    const inside=!fullOrdinary||Number.isFinite(metric.actualBoundingBoxAscent)&&Number.isFinite(metric.actualBoundingBoxDescent)&&metric.actualBoundingBoxAscent<=ch*.79&&metric.actualBoundingBoxDescent<=ch*.21;
+                    const baseline=ch-box.h*.22*scale;
+                    const inside=!fullOrdinary||Number.isFinite(metric.actualBoundingBoxAscent)&&Number.isFinite(metric.actualBoundingBoxDescent)&&metric.actualBoundingBoxAscent<=baseline&&metric.actualBoundingBoxDescent<=ch-baseline;
                     return inside&&w>0&&w<=cw-.8?{ratio:q}:null;
                   },{preferredOnly})?.ratio;
                   if(fullOrdinary){
@@ -5223,7 +5227,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
                     if(cw>baseCw){g.fillStyle='#fff';g.fillRect(0,0,cw,ch);}
                     g.drawImage(style.background,style.left,style.top,style.width,style.height,0,0,baseCw,ch);
                     g.font=styleFont(box.h*chosen[1],style);g.fillStyle=style.ink;g.textBaseline='alphabetic';
-                    g.fillText(chosen[0],.2,ch*.79);
+                    g.fillText(chosen[0],.2,fullOrdinary?ch-box.h*.22*scale:ch*.79);
                     if(await stamp(c,tailRect(cw))){
                       if(fullOrdinary&&fullTailCurrent&&live()){
                         const tailBox=pixelBox(tailRect(cw)),prefixLeft=pixelBox({...tailRect(cw),x:box.x})[0],prefixBox=[prefixLeft,tailBox[1],tailBox[0],tailBox[3]];

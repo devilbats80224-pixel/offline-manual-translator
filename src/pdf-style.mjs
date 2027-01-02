@@ -523,9 +523,10 @@ export function pdfKitSkuPlan(marks,box,source,translation){
  return {prefix:'料號：',x,w:candidates[0].box[0]-x-.75,code:match[1]};
 }
 export function pdfSupplyAnchor(runs,source,translation){
- const line=t=>t.match(/^([•●]\s*\(\d+\)\s+)([A-Z][A-Z0-9-]*\d[A-Z0-9-]*)\s+(.+)$/u);
+ const line=t=>t.match(/^([•●]\s*\(\d+(?:-\d+)?\)\s+)([A-Z][A-Z0-9-]*\d[A-Z0-9-]*)\s+(.+)$/u);
  const s=line(source),v=line(translation);
  if(!s||!v||s[1]!==v[1]||s[2]!==v[2]||!/\p{Script=Han}/u.test(v[3]))return null;
+ const range=s[1].match(/\((\d+)-(\d+)\)/u);if(range&&BigInt(range[1])>BigInt(range[2]))return null;
  const code=s[2],prefix=s[1]+code;
  const combined=runs.findIndex(r=>r?.text.trim().startsWith(code+' '));
  if(combined>=0)return {code,prefix,description:v[3],wholeRun:false,run:combined,suffix:code};
