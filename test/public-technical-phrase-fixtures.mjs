@@ -117,7 +117,7 @@ console.log(JSON.stringify({deterministicProtectedSource:await verifyDeterminist
 console.log(JSON.stringify({nativeRasterHeadingReproofSource:await verifyNativeRasterHeadingReproofSource(root)}));
 console.log(JSON.stringify({preservedRasterResourceSource:await verifyPreservedRasterResourceSource(root)}));
 const protectedOperational=await verifyProtectedOperationalFixture(root);assert.equal(protectedOperational.positive,7);console.log(JSON.stringify({protectedOperational}));
-const reviewedPairSource=await verifyReviewedPairSourceFixture(root);assert.equal(reviewedPairSource.actualVerifiedRelations,2);console.log(JSON.stringify({reviewedPairSource}));
+const reviewedPairSource=await verifyReviewedPairSourceFixture(root);assert.equal(reviewedPairSource.actualVerifiedRelations,0);assert.equal(reviewedPairSource.actualExactSourceReadings,2);console.log(JSON.stringify({reviewedPairSource}));
 const novelReviewedPair=await verifyNovelReviewedPairPdf();assert.equal(novelReviewedPair.novelActualPdf,1);console.log(JSON.stringify({novelReviewedPair}));
 const nativeOcrProof=await verifyReviewedNativeOcrFixture(root);console.log(JSON.stringify({nativeOcrProof}));
 const ritHeaderProof=await verifyRitInstitutionHeaderFixture(root);console.log(JSON.stringify({ritHeaderProof}));

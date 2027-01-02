@@ -164,3 +164,9 @@ test('one exact native source artifact retains independent current targets, poli
  const foreign=make();assert.ok(capture(foreign,{current:()=>true}));assert.equal(sourceCaptures,2);
  const unsupported=make();const renderer=unsupported.renderComparison;delete unsupported.renderComparison;Object.setPrototypeOf(unsupported,{renderComparison:renderer});assert.ok(capture(unsupported,{current:()=>true}));assert.ok(capture(unsupported,{current:()=>true}));assert.equal(sourceCaptures,4);
 });
+
+test('two current original Fo08 native body source readings remain exact-source only and cannot become generic candidate records',async()=>{
+ const {verifyCurrentSourceScopedPairReading:verify}=await import('./reviewed-pair-source-fixture.mjs'),{default:packs}=await import('../src/public-draft-result-pack.json',{with:{type:'json'}}),{parseGlossary}=await import('../src/core.mjs'),{defaultTerms}=await import('../src/glossary.mjs');
+ const d=packs.find(x=>x.id==='foamtec-08'),page=2,lines=d.nativeSkeleton[page-1].units.map(u=>u.orig),terms=parseGlossary(defaultTerms('fab')),context={documentScope:'fab:amat-endura-degas',nativePageLines:lines,maintenanceContext:true,documentDigest:d.rawSHA,sourcePage:page};
+ for(const [sourceSHA,targetSHA] of [['cc159ebcffa49357ada25651abd6f01775a65d2df872fc83da4c7b42978e738b','3daeba33482fb4debc1f2d0864f41dc7c39fcac5f521e72f81e02d2ff8784c4b'],['0532339c197e79ef0a5c664de8a31e59f0a31734b02f410bd25518751b81e328','b2e2ee5772f81e8f1c4dd4e14070424a3c9a14ac29ffb840edf4eb9fdffe9cf5']]){const s=lines.find(s=>H(s)===sourceSHA);assert.ok(s);assert.equal(H(await verify(s,terms,context,()=>assert.fail('unneeded provider'),sourceSHA,targetSHA)),targetSHA);}
+});

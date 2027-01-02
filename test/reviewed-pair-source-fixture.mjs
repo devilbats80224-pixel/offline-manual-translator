@@ -1,3 +1,5 @@
+import {readAcceptedPageAssociation,readPositiveApprovedSense,prepareAcceptedNativeBodyPage} from '../src/reviewed-accepted-page-associations.mjs';
+import {bindNativeItemOwnershipDocument} from '../src/native-item-ownership.mjs';
 // Two exact actual previous native/body QA witnesses, not synthetic evidence
 // of an approved memory. The existing deterministic canonical verifier must
 // independently succeed on the unchanged original and current bundled terms.
@@ -22,6 +24,12 @@ const pins=[
  [11,35,38,'0532339c197e79ef0a5c664de8a31e59f0a31734b02f410bd25518751b81e328','b2e2ee5772f81e8f1c4dd4e14070424a3c9a14ac29ffb840edf4eb9fdffe9cf5','91227475ca58f930000bd55967fbe139abfde730022c34d632d6ac0d59bdbdeb']
 ];
 const normal=s=>s.normalize('NFC').replace(/\s+/gu,' ').trim();
+export async function verifyCurrentSourceScopedPairReading(source,terms,context,provider,sourceSHA,targetSHA){
+ assert.equal(H(source),sourceSHA);const scope={edition:context.documentDigest,page:context.sourcePage,kind:'body',source};
+ const relation=readAcceptedPageAssociation(scope),sense=readPositiveApprovedSense(source,scope),r=await renderText(source,terms,provider,context);
+ assert.equal(r.sourceOnlyCandidate,true);assert.equal(r.positiveApprovedSense,'exact-source-origin');assert.equal(r.verifiedProcedure,false);assert.equal(H(r.text),targetSHA);assert.equal(relation?.targetSHA,targetSHA);assert.equal(sense?.scope,'exact-source-origin');assert.equal(sense.targetSHA,targetSHA);assert.equal(relation.paintAuthority,false);assert.equal(relation.saveAuthority,false);assert.equal(relation.automaticStore,false);
+ assert.equal(automaticReuseSourceEligible(context.documentScope,source),true);assert.equal(await verifyAutomaticRelation(source,r.text,terms,context),false);assert.equal(readAcceptedPageAssociation({...scope,edition:'0'.repeat(64)}),null);return r.text;
+}
 export async function verifyReviewedPairSourceFixture(root){
  const file=path.join(root,'fixtures','foamtec-08.pdf');assert.equal(await realpath(file),file);
  const bytes=await readFile(file);assert.equal(H(bytes),edition);
@@ -37,29 +45,30 @@ export async function verifyReviewedPairSourceFixture(root){
   }
   sections.push((await extractNativePdfPageText({pg,raw,view,p,OPS})).section);
  }
- const doc={fileDigest:edition,sections,renderComparison(){}},live=captureReviewedPairDocument(doc,{current:()=>true});assert.ok(live);assert.equal(live.scope,scope);
+ const doc={fileDigest:edition,sections,renderComparison(){},nativeSourceItemAt:bindNativeItemOwnershipDocument(sections,edition)},live=captureReviewedPairDocument(doc,{current:()=>true});assert.ok(live);assert.equal(live.scope,scope);
  const terms=parseGlossary(defaultTerms(live.profile)),nativePageLines=sections[1].units.map(u=>u.orig),ctx={documentScope:scope,nativePageLines,maintenanceContext:true,documentDigest:edition,sourcePage:2},provider=()=>{calls++;throw Error('unexpected provider');};
- const entries=[],memo=new Map();
+ const entries=[],memo=new Map(),sourceProofs=[];const section=sections[1],nativeContext={...ctx,nativeDocumentRef:doc,nativeSectionRef:section,nativePageUnits:section.units,nativePageView:section.view,nativePageRotation:section.view.rotation};
  for(const [ordinal,start,end,sourceSHA,targetSHA,nativeAnchorSHA] of pins){
   const u=sections[1].units[ordinal-1],span=items.slice(start,end+1);assert.equal(H(u.orig),sourceSHA);assert.equal(normal(span.map(i=>i.text).join(' ')),normal(u.orig));
   assert.equal(J({start,end,itemsSha:J(span),boxes:span.map(({x,y,w,h})=>[x,y,w,h])}),nativeAnchorSHA);
-  const r=await renderText(u.orig,terms,provider,ctx);assert.equal(H(r.text),targetSHA);assert.equal(automaticReuseSourceEligible(scope,u.orig),true);assert.equal(await verifyAutomaticRelation(u.orig,r.text,terms,ctx),true);
+  const target=await verifyCurrentSourceScopedPairReading(u.orig,terms,ctx,provider,sourceSHA,targetSHA);
+  const admission={doc,section,terms,context:nativeContext,current:()=>true,blocked:()=>false,ordinals:[ordinal-1]},proof=prepareAcceptedNativeBodyPage(admission).get(u);assert.ok(proof?.current());assert.equal(proof.text,target);assert.equal(proof.paintAuthority,false);assert.equal(proof.saveAuthority,false);assert.equal(proof.automaticStore,false);
+  assert.equal(prepareAcceptedNativeBodyPage({...admission,blocked:()=>true}).get(u),undefined);sourceProofs.push(proof);
   const row={edition,page:2,ordinal,sourceSHA,targetSHA,target:null,sourceNativeSHA,sourceGeometrySHA,nativeAnchorSHA,role:'complete-native-prose',state:'verified-relation',reviewEvidenceSHA,unit:u};entries.push(row);memo.set(ordinal,row);
  }
  const compiled=await compileReviewedPairRecords(live,entries,{verifySourceReview:async(record,source,unit)=>{
   const r=memo.get(record.ordinal);if(!r||r.unit!==unit||H(source)!==r.sourceSHA||Object.keys(r).some(k=>k!=='unit'&&record[k]!==r[k]))return null;
   const rendered=await renderText(source,terms,provider,ctx);return H(rendered.text)===record.targetSHA&&await verifyAutomaticRelation(source,rendered.text,terms,ctx)?{state:record.state,text:rendered.text}:null;
  }});
- assert.equal(compiled.records.length,2);assert.equal(compiled.held,0);assert.equal(compiled.automaticStore,false);
- const trusted=r=>compiled.records.some(x=>J(x)===J(r))?r.state:null,index=await buildReviewedPairIndex(compiled.records,{verifyReview:trusted}),units=entries.map(r=>r.unit);
- const out=await lookupReviewedPairs(index,live,units,{verifyRelation:async(s,sha)=>{const r=await renderText(s,terms,provider,ctx);return H(r.text)===sha&&await verifyAutomaticRelation(s,r.text,terms,ctx)?r.text:null;}});
- assert.equal(out.length,2);assert.ok(out.every((r,i)=>r.targetSHA===entries[i].targetSHA&&r.current()&&!r.automaticStore&&!r.paintAuthority));
+ // These two exact source occurrences currently have no generic-learning
+ // authority. The actual generic compiler must refuse both proposed rows;
+ // separately the native source-scoped proof above remains valid.
+ assert.equal(compiled.records.length,0);assert.equal(compiled.held,2);assert.equal(compiled.automaticStore,false);
+ const units=entries.map(r=>r.unit),index=await buildReviewedPairIndex(compiled.records,{verifyReview:()=>null});
+ assert.deepEqual(await lookupReviewedPairs(index,live,units,{verifyRelation:()=>true}),[]);
  assert.deepEqual(await lookupReviewedPairs(index,live,units),[]);
- const held=await buildReviewedPairIndex(compiled.records.map(r=>({...r,state:'source-only'})),{verifyReview:()=> 'source-only'});
- assert.deepEqual(await lookupReviewedPairs(held,live,units,{verifyRelation:()=>true}),[]);
- const forged=await buildReviewedPairIndex(compiled.records.map(r=>({...r,contextSHA:'0'.repeat(64)})),{verifyReview:trusted});assert.equal(forged.records,0);
- const b=sections[1].units[8].boxes[0],x=b.x;b.x+=.01;assert.ok(out.every(r=>r.current()===false));b.x=x;
- assert.equal(calls,0);return {actualVerifiedRelations:2,negative:4,providerCalls:calls,automaticStore:false,paintAuthority:false};
+ for(const r of sourceProofs){const b=r.unit.boxes[0],x=b.x;b.x+=.01;assert.equal(r.current(),false);b.x=x;assert.equal(r.current(),false);}
+ assert.equal(calls,0);return {actualVerifiedRelations:0,actualExactSourceReadings:2,negative:4,providerCalls:calls,automaticStore:false,paintAuthority:false};
  }finally{await task.destroy();}
 }
 
