@@ -6,7 +6,8 @@ import {reconstructedPrintedRoleScreen} from './reconstructed-printed-role.mjs';
 import {screenReading} from "./upload-coverage.mjs";
 import {admitsDomainSentence} from "./domain-candidate-admission.mjs";
 import {projectRequiredTerminology} from './required-chamber-terminology.mjs';
-import {readAcceptedPageAssociation} from './reviewed-accepted-page-associations.mjs';
+import {readAcceptedPageAssociation,readPositiveApprovedSense} from './reviewed-accepted-page-associations.mjs';
+import {detectDocumentProfile} from './document-profile.mjs';
 import {readPublicReconstructedNativeOwnerGroups,readPublicReconstructedFullRawGroups} from './public-reconstructed-body-reading.mjs';
 import {captureReviewedReconstructedTermIntent} from './reconstructed-history-reading.mjs';
 import {defaultTerms} from './glossary.mjs';
@@ -71,6 +72,17 @@ function currentClosedRecipeTerms(g,terms,profile,source){
  const baseline=parseGlossary(defaultTerms(profile)),checked=new Map(terms);
  for(const [key,value] of [['nitride passivation layer','氮化物鈍化層'],['wet wipe','濕擦']])if(checked.get(key)===value){if(baseline.has(key))checked.set(key,baseline.get(key));else checked.delete(key);}
  return compatibleReviewedParagraphTerms(checked,profile,source);
+}
+// The generic mask ambiguity screen is a request for semantic evidence,
+// not evidence that the exact approved target is wrong. Only the actual
+// current native whole source and its unique lithographic scope can answer
+// it. No generated, alternate target or unrelated origin enters this path.
+function currentApprovedWholeScreen(g,source,target,doc,page,profile){
+ const reading=screenReading(source,target,{maintenance:true});
+ if(reading.state==='reading-screen-clear')return true;
+ if(reading.state!=='quality-screen'||reading.issues.length!==1||reading.issues[0]!=='mask-sense-unconfirmed'||g.approvedCurrentGroup!==true||g.expectedTarget!==target||profile!=='litho'||!/光罩/u.test(target)||detectDocumentProfile(doc.sections)!=='litho'||g.current()!==true)return false;
+ const canonical=g.logicalSource??g.source,scope={edition:doc.fileDigest,page,kind:'body-group'},a=readAcceptedPageAssociation({...scope,source:canonical}),p=readPositiveApprovedSense(canonical,scope);
+ return a?.translation===target&&a.targetSHA===sha(target)&&p?.scope==='exact-source-origin'&&p.targetSHA===a.targetSHA&&g.current()===true;
 }
 export async function prepareReconstructedFullRawDrafts({doc,section,terms,profile,current,committedCurrent,committedWholeCurrent,currentApprovedGroup,blocked,blockedApprovedGroup=blocked,established,automatic,translate,lookupWhole,onCanonicalReady}={}){
  const selected=new Map();
@@ -143,7 +155,7 @@ export async function prepareReconstructedFullRawDrafts({doc,section,terms,profi
    }catch{continue;}
    const qaSource=g.approvedCurrentGroup===true&&typeof g.qaSource==='string'?g.qaSource:readingSource;
    const exactLiteral=canonical&&literal&&literalCurrent()&&draft?.text===readingSource&&screenReading(readingSource,draft.text,{maintenance:true}).state==='exact-printed-literal';
-   if(!live()||!draft||draft.untranslated||draft.issue||typeof draft.text!=='string'||g.currentClosedSemantic===true&&(draft.verifiedProcedure!==true||draft.review||draft.text!==g.expectedTarget)||g.exactSupplementalWhole&&!printedNumericInvariant(qaSource,draft.text).exact||(!exactLiteral&&(draft.text===readingSource||!admitsDomainSentence(qaSource,draft.text)||screenReading(qaSource,draft.text,{maintenance:true}).state!=='reading-screen-clear'||logicalRole&&!reconstructedPrintedRoleScreen(prior.source,draft.text)?.accepted))||!live())continue;
+   if(!live()||!draft||draft.untranslated||draft.issue||typeof draft.text!=='string'||g.currentClosedSemantic===true&&(draft.verifiedProcedure!==true||draft.review||draft.text!==g.expectedTarget)||g.exactSupplementalWhole&&!printedNumericInvariant(qaSource,draft.text).exact||(!exactLiteral&&(draft.text===readingSource||!admitsDomainSentence(qaSource,draft.text)||!currentApprovedWholeScreen(g,qaSource,draft.text,doc,page,profile)||logicalRole&&!reconstructedPrintedRoleScreen(prior.source,draft.text)?.accepted))||!live())continue;
    const token=Object.freeze({current:live,sourceOnly:true,paintAuthority:false,automaticStore:false,approvedCurrentGroup:g.approvedCurrentGroup===true});
    const state={doc,section,units,members,approvedCurrentGroup:g.approvedCurrentGroup===true,exactSupplementalWhole:g.exactSupplementalWhole===true,source:readingSource,target:draft.text,ordinals:g.ordinals,canonical,prior:canonical?prior:null,
     role:canonical?logicalRole.role:null,rawSourceSHA:g.sourceSHA,live,passive,pending:()=>!committed,commit(){committed=true;}};
