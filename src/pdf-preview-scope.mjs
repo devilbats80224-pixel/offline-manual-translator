@@ -701,6 +701,24 @@ export function cachedForegroundSupplementalOwnersMounted({cover,page,nativeRegi
   })&&currentDamagedPreviewCover(cover);
  }catch{return false;}
 }
+// Foreground quick preview can deliberately leave native owners for the
+// dedicated current-source painter. A delivered adaptive signature is not
+// evidence that this exact owner was painted. Only check caches that still
+// contain the actual deferred source record; completed frames and a genuine
+// previous dedicated worker result are never repainted for this reason.
+export function cachedForegroundDeferredNativeOwnersMounted({frame,region,section,body,edition,page,readRetainedGroups=()=>[]}={}){
+ try{
+  const layout=frame?.pdf?.layout??[],overflow=frame?.pdf?.overflow??[],deferred=r=>r?.page===page&&r.kind==='native-ordinary-current-source-pending'&&r.state==='unsupported-layout';
+  if(![...layout,...overflow].some(deferred))return true;
+  const [before,after]=frame.canvases,w=before.width,h=before.height;
+  if(before===after||after.width!==w||after.height!==h||frame.generation.current()!==true)return false;
+  const read=c=>c.getContext('2d',{willReadFrequently:true}).getImageData(0,0,w,h).data;
+  const rows=collectVisualDraftSearchRows({region,section,edition,beforePixels:read(before),afterPixels:read(after),width:w,height:h});
+  if(!rows||frame.generation.current()!==true)return false;
+  const report=currentVisualDraftReport({section,body,rows,layout,overflow,page,retainedGroups:readRetainedGroups()});
+  return ![...report.layout,...report.overflow].some(deferred);
+ }catch{return false;}
+}
 // Each exact cached render owns its finite authored phase history. A
 // subsequent same-page, same-generation caller receives that actual
 // history and future phases, not the stale comparison ticket's callback.
@@ -1303,7 +1321,11 @@ export async function captureBackgroundPdfVisualPage({job,page,allocate,figureRe
   let frame=null,regionSeal=null,reused=false,captureCurrent=operating,finalCapture=null;const ordinaryOriginal={};
   if(cached&&!cached.pending&&cached.generation.current()===true&&cached.draftRegionSeal?.current()===true&&cached.scope[0]===doc&&cached.scope[1]===body&&cached.scope[2]===figure&&cached.scope[3]===job.repairs&&cached.scope[4]===job.glossary&&cached.scope[5]===true&&cached.scope[11]===false&&cached.scope[13]===false&&cached.visualDraftOverlay===true&&deliveredAdaptiveOwnersCover(expectedCover,cached.deliveredAdaptiveSignature,page)&&cachedForegroundSupplementalOwnersMounted({cover:expectedCover,page,nativeRegion:cached.draftRegionSeal.value,nativeSection:section,body})){
    const f=await cached.promise;
-   if(f?.pdf?.direct===true&&f.pdf.blob===null&&operating()&&state.cache.get(page)===cached&&cached.generation.current()===true&&cached.draftRegionSeal.current()===true){publishStage('ordinary-cache-foreground-current');frame=f;regionSeal=cached.draftRegionSeal;reused=true;signature=cached.deliveredAdaptiveSignature;captureCurrent=()=>operating()&&directFrames.get(job)===state&&state.cache.get(page)===cached&&cached.generation.current()===true&&regionSeal.current()===true;}
+   if(f?.pdf?.direct===true&&f.pdf.blob===null&&operating()&&state.cache.get(page)===cached&&cached.generation.current()===true&&cached.draftRegionSeal.current()===true){
+    const readRetainedGroups=()=>readCurrentRetainedOrdinaryGroups({doc,page,body:job.sections,current:operating,blocked:typeof retainedOrdinaryBlocked==='function'?(_p,i)=>retainedOrdinaryBlocked(section.units[i]):()=>true});
+    if(cachedForegroundDeferredNativeOwnersMounted({frame:f,region:cached.draftRegionSeal.value,section,body,edition,page,readRetainedGroups})&&operating()&&state.cache.get(page)===cached&&cached.draftRegionSeal.current()===true){publishStage('ordinary-cache-foreground-current');frame=f;regionSeal=cached.draftRegionSeal;reused=true;signature=cached.deliveredAdaptiveSignature;captureCurrent=()=>operating()&&directFrames.get(job)===state&&state.cache.get(page)===cached&&cached.generation.current()===true&&regionSeal.current()===true;}
+    else publishStage('ordinary-cache-foreground-deferred-source-held');
+   }
   }
   if(!frame){
    signature=deliveredAdaptiveOwnerSignature(cover,page);

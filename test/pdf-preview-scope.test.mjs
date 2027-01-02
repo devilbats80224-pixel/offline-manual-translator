@@ -1204,3 +1204,24 @@ test('figure upgrade accepts independently verified reflow in nearby whitespace 
   if(variant==='reflow'){assert.notDeepEqual(next.pdf.nativeRegion.placements[0].boxes,old.pdf.nativeRegion.placements[0].boxes);assert.deepEqual(next.canvases[1].getContext('2d').getImageData(9,7,2,2).data,old.canvases[1].getContext('2d').getImageData(9,7,2,2).data);}
  }
 });
+
+test('foreground exact native source pending cannot bypass the one real background painter; painted current owners are reused',async()=>{
+ const scope=await import('../src/pdf-preview-scope.mjs'),{createCanvas}=await import('@napi-rs/canvas');
+ const allocate=()=>Array.from({length:2},()=>{const c=createCanvas(28,22);c.toBlob=cb=>cb(new Blob([c.toBuffer('image/png')],{type:'image/png'}));return c;});
+ // R16 Fo10/Fo23 terminal structure: no unresolved reading, a current
+ // native ordinary source pending marker, and a partial foreground cache.
+ for(const alreadyPainted of [false,true]){
+  const units=['Install cover.','Clean chamber.','HT1234'].map(orig=>({orig,text:orig,tr:null})),section={p:1,view:{viewBox:[0,0,28,22],rotation:0},units},body={lines:units.map(u=>u.orig),result:['安裝外蓋。','清潔腔室。','HT1234'],unresolved:[false,false,false]};
+  let foreground=0,background=0;const seen=[];
+  const frame=(canvases,paint)=>{for(const c of canvases){const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,28,22);g.fillStyle='#000';for(let i=0;i<3;i++)g.fillRect(1,1+i*7,6,2);}const g=canvases[1].getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,28,7);g.fillStyle='#000';g.fillRect(2,3,12,2);if(paint){g.fillStyle='#fff';g.fillRect(0,7,28,7);g.fillStyle='#000';g.fillRect(2,10,10,2);}
+   const rows=units.map((u,rowId)=>({rowId,source:u.orig,boxes:[[0,rowId*7,20,rowId*7+6]]})),placements=[{rowId:0,source:body.lines[0],translation:body.result[0],boxes:[[0,0,20,6]]},...(paint?[{rowId:1,source:body.lines[1],translation:body.result[1],boxes:[[0,7,20,13]]}]:[])];
+   const pending={page:1,rowId:1,source:body.lines[1],translation:body.result[1],state:'unsupported-layout',kind:'native-ordinary-current-source-pending'};
+   return {direct:true,blob:null,nativeRegion:{width:28,height:22,rows,placements,protectedPaint:[]},layout:[pending],overflow:[pending]};};
+  const doc={fileDigest:'7'.repeat(64),sections:[section],async export(_im,_r,_p,canvases){foreground++;return frame(canvases,alreadyPainted);},openVisualDraftPageWorker(){return {close:async()=>{},async exportPage(_p,_n,_r,canvases){background++;return frame(canvases,true);}};}};
+  const job={doc,sections:[body],imageSections:[],repairs:[],glossary:'g'},figureRevision=()=>['g'];
+  const cached=await scope.getPdfDirectPreview(job,1,allocate,{nativeScopedPreview:true,nativeOrdinaryVisualDraftOverlay:true,figureRevision});assert.ok(cached?.generation.current());assert.equal(foreground,1);
+  const args={job,page:1,allocate,figureRevision,current:()=>true,workerObserve:event=>seen.push(event.stage)};
+  const mounted=await scope.captureBackgroundPdfVisualPage(args);assert.ok(mounted?.current());assert.equal(background,alreadyPainted?0:1);assert.equal(mounted.reusedCurrentPreview,alreadyPainted);assert.equal(mounted.rows.find(r=>r.rowId===1)?.translation,body.result[1]);assert.equal(mounted.overflow.length,0);
+  assert.equal(seen.includes('ordinary-source-painter-dispatch'),!alreadyPainted);assert.equal(await scope.captureBackgroundPdfVisualPage(args),mounted);assert.equal(background,alreadyPainted?0:1);
+ }
+});

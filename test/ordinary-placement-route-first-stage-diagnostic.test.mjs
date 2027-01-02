@@ -3,7 +3,7 @@ import {ordinaryAuthoredOwnerExceptionStage,ordinaryLocalExceptionKind,isRetaine
 import {ordinaryVisualStageEvidence,appendOrdinaryVisualStageEvidence} from '../src/ordinary-visual-completion.mjs';
 test('body placement diagnostic retains exact cache/painter route and closed owner exception without source data',()=>{
  const source=readFileSync(new URL('../src/pdf-preview-scope.mjs',import.meta.url),'utf8'),local=readFileSync(new URL('../src/pdf-local-multiline-preview.mjs',import.meta.url),'utf8');
- const routes=['ordinary-cache-background-current','ordinary-cache-foreground-current','ordinary-source-painter-dispatch','ordinary-source-painter-returned'];
+ const routes=['ordinary-cache-background-current','ordinary-cache-foreground-current','ordinary-cache-foreground-deferred-source-held','ordinary-source-painter-dispatch','ordinary-source-painter-returned'];
  for(const stage of routes){assert.ok(source.includes("publishStage('"+stage+"')"));assert.equal(ordinaryVisualStageEvidence({stage},4)?.stage,stage);}
  assert.ok(local.includes('ordinaryAuthoredOwnerExceptionStage(sourceOrdinal,ordinaryLocalExceptionKind(error),lastCheckpoint)'));
  assert.equal(ordinaryLocalExceptionKind(new TypeError('private message')),'type-error');
