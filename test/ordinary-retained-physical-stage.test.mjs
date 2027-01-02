@@ -23,3 +23,11 @@ test('a newly admitted leased ordinary scene does not invalidate already proven 
  doc.fileDigest='b'.repeat(64);assert.equal(seal(),false);doc.fileDigest='a'.repeat(64);assert.equal(seal(),false);
  scene=true;const changed=sealRetainedOrdinaryMountedLogical(args);assert.ok(changed?.());reading=false;assert.equal(changed(),false);
 });
+
+test('complete source selected crop first foreign-pixel rejection is closed and retained without private coordinates or content',()=>{
+ for(const r of ['unowned','protected','host-current','alpha','fallback-delta','fallback-role','fallback-current']){
+  const stage='complete-supplement-foreign-source-'+r+'-held';
+  assert.deepEqual(ordinaryVisualStageEvidence({stage,raw:'private',pixel:[1,2,3]},8),{stage,elapsedMs:8});
+ }
+ assert.equal(ordinaryVisualStageEvidence({stage:'complete-supplement-foreign-source-private-pixel-123-held'},8),null);
+});

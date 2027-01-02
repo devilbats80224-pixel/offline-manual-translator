@@ -153,7 +153,11 @@ async function prepareMeasuredWholeGroup({doc,section,ordinal,body,ordinals,targ
      edgeDeltas.push({k,x,y,ids:adjacent.map(r=>r.i)});continue;
     }
    }
-   if(!inSupport||foreign&&!sharedApproved.has(k)||!eq(original.data.subarray(k,k+4),prior.data.subarray(k,k+4))||cleaned[k+3]!==255){foreignHeld=true;break;}
+   if(!inSupport||foreign&&!sharedApproved.has(k)||!eq(original.data.subarray(k,k+4),prior.data.subarray(k,k+4))||cleaned[k+3]!==255){
+    // First exact reason only. Never expose source text, location or pixel
+    // values. The subsequent independent fallback remains unchanged.
+    note('foreign-source-'+(!inSupport?'unowned':foreign&&!sharedApproved.has(k)?'protected':!eq(original.data.subarray(k,k+4),prior.data.subarray(k,k+4))?'host-current':'alpha')+'-held');foreignHeld=true;break;
+   }
    base.set(cleaned.subarray(k,k+4),k);removed++;
   }
   if(!foreignHeld&&edgeDeltas.length){
@@ -165,10 +169,10 @@ async function prepareMeasuredWholeGroup({doc,section,ordinal,body,ordinals,targ
   if(foreignHeld||!removed){
    fallbackRoles??=await readFallbackRoles();
    const inkRows=fallbackRoles?.current()?proof.rows.map(r=>{const actual=r.shows.map(id=>trace.out.find(x=>x.i===id)),colors=r.shows.map(id=>fallbackRoles.roles.find(x=>x.index===id)?.ink);return actual.every(x=>x?.bounds)&&colors.length&&colors.every(c=>c&&c===colors[0])?{scope:project(r.scope),supports:actual.map(x=>project(x.bounds)),ink:colors[0]}:null;}):[];
-   if(inkRows.length!==proof.rows.length||inkRows.some(r=>!r)||!live()||a.terminal()!==true)return hold(foreignHeld?'foreign-source-pixel':'empty');
+   if(inkRows.length!==proof.rows.length||inkRows.some(r=>!r)||!live()||a.terminal()!==true){note('foreign-source-'+(inkRows.length!==proof.rows.length||inkRows.some(r=>!r)?'fallback-role':'fallback-current')+'-held');return hold(foreignHeld?'foreign-source-pixel':'empty');}
    const fallbackClean=productCleared.length?new Uint8ClampedArray(cleaned):cleaned;for(const mark of productCleared)for(const k of mark.offsets)fallbackClean.set(original.data.subarray(k,k+4),k);
    const delta=reconcileRetainedSelectedSourceCrop({original:original.data,clean:fallbackClean,width:w,height:h,L,T,rows:inkRows,protectedPixels:[...hard,...native.filter(r=>r.kind==='vector').map(r=>project(r.scope))]});
-   if(!delta||!fallbackRoles.current()||!live())return hold(foreignHeld?'foreign-source-pixel':'empty');
+   if(!delta||!fallbackRoles.current()||!live()){note('foreign-source-'+(!delta?'fallback-delta':!fallbackRoles.current()?'fallback-role':'fallback-current')+'-held');return hold(foreignHeld?'foreign-source-pixel':'empty');}
    base.set(prior.data);removed=0;
    for(let k=0;k<delta.pixels.length;k+=4){if(inlineOffsets.has(k)||eq(delta.pixels.subarray(k,k+4),original.data.subarray(k,k+4)))continue;if(!eq(prior.data.subarray(k,k+4),original.data.subarray(k,k+4)))return hold('source-host');base.set(delta.pixels.subarray(k,k+4),k);removed++;}
    retainedForeign=delta.ignoredExteriorPixels;note('retained-owner-source-current');
