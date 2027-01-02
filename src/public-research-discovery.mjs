@@ -46,6 +46,9 @@ function related(query,title){
 }
 const titleOf=s=>typeof s==='string'&&!/[<>\p{Cc}\p{Cf}]/u.test(s)?normalize(s):'';
 const doiPattern=/^10\.\d{4,9}\/[A-Za-z0-9][A-Za-z0-9._;()/:-]*$/u;
+const publicCitationUrl=raw=>{
+ try{const u=new URL(raw);if(u.protocol!=='https:'||u.username||u.password||u.port||!u.hostname.includes('.')||u.hostname.endsWith('.local')||u.hostname.endsWith('.localhost')||/^\d+(?:\.\d+){3}$/u.test(u.hostname)||textDisallowsEgress(raw))return null;u.hash='';return u.href;}catch{return null;}
+};
 const sources=[
  {id:'crossref',url:q=>'https://api.crossref.org/works?'+new URLSearchParams({'query.bibliographic':q,rows:'6',select:'DOI,title'}),parse:(json,q)=>
   (Array.isArray(json?.message?.items)?json.message.items:[]).flatMap(x=>{
@@ -62,10 +65,12 @@ const sources=[
     {const evidence=Object.freeze({term:title,target:toTaiwan(label),description:x.extract+' '+(x.description??'')});readingAuthority.add(evidence);publicReadings.set(row,evidence);}
    return [row];
   })}
-
+ ,{id:'tavily',url:()=> 'https://api.tavily.com/search',request:q=>({method:'POST',headers:{'Content-Type':'application/json','X-Tavily-Access-Mode':'keyless'},body:JSON.stringify({query:q})}),parse:(json,q)=>
+  (Array.isArray(json?.results)?json.results:[]).flatMap(x=>{const title=titleOf(x?.title),url=publicCitationUrl(x?.url);return title&&url&&related(q,title)?[{title,url,authority:'reference-only',provider:'tavily'}]:[];})}
 ];
 async function retrieve(provider,q,fetcher,signal){
- const response=await fetcher(provider.url(q),{method:'GET',mode:'cors',credentials:'omit',referrerPolicy:'no-referrer',redirect:'error',cache:'no-store',signal});
+ const response=await fetcher(provider.url(q),{method:'GET',...provider.request?.(q),mode:'cors',credentials:'omit',referrerPolicy:'no-referrer',redirect:'error',cache:'no-store',signal});
+ if(provider.id==='tavily'&&response.status===429){const error=Error('optional keyless search rate limited');error.rateLimited=true;throw error;}
  if(!response.ok||!/^application\/json\b/iu.test(response.headers.get('content-type')??''))throw Error('public research unavailable');
  return provider.parse(await response.json(),q);
 }
@@ -78,6 +83,7 @@ function cleanCitation(row){
   try{if(!url.startsWith('https://doi.org/')||!doiPattern.test(decodeURI(url.slice('https://doi.org/'.length))))return null;}
   catch{return null;}
  }
+ if(p==='tavily'&&publicCitationUrl(url)!==url)return null;
  if(!sources.some(x=>x.id===p))return null;
  return Object.freeze({title,url,authority:'reference-only',provider:p});
 }
@@ -91,7 +97,7 @@ export function loadPublicDiscovery(storage){
  return known;
 }
 export function createPublicResearchDiscovery({fetcher=globalThis.fetch,storage}={}){
- const known=loadPublicDiscovery(storage),pending=new Map(),lanes=new Map(),readingMemo=new Map();let generation=0;
+ const known=loadPublicDiscovery(storage),pending=new Map(),lanes=new Map(),readingMemo=new Map();let generation=0,keylessLimited=false;
  const retain=(key,result)=>{known.set(key,result);try{storage?.setItem(publicDiscoveryKey,JSON.stringify([...known].filter(([,r])=>r.sources.length).map(([queryKey,r])=>({queryKey,sources:r.sources}))));}catch{}};
  // Each provider has an independent rate queue; a slow or unavailable provider
  // never prevents the other from serving subsequent claims. Concurrent queries
@@ -100,10 +106,14 @@ export function createPublicResearchDiscovery({fetcher=globalThis.fetch,storage}
   const prior=lanes.get(provider.id)??Promise.resolve();
   const run=prior.then(async()=>{
    if(item.generation!==generation||!item.live.some(f=>f()))return [];
+   // A rate-limited keyless lane stays unavailable for this application session.
+   // Never retry, route around quota, or require a provider account to continue.
+   if(provider.id==='tavily'&&keylessLimited)throw Error('optional keyless search unavailable');
    // Network watchdog is per request (not a source acceptance criterion).
    const c=new AbortController(),abort=()=>c.abort(),timer=setTimeout(abort,15000);
    if(item.controller.signal.aborted)abort();else item.controller.signal.addEventListener('abort',abort,{once:true});
    try{if(c.signal.aborted)return [];return await retrieve(provider,item.query,fetcher,c.signal);}
+   catch(error){if(provider.id==='tavily'&&error.rateLimited)keylessLimited=true;throw error;}
    finally{clearTimeout(timer);item.controller.signal.removeEventListener('abort',abort);}
   });
   lanes.set(provider.id,run.catch(()=>{}));return run;

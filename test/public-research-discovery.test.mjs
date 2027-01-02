@@ -33,11 +33,11 @@ test('independent citation discovery shares requests; one provider failure canno
  }});
  const claim=prepareNamedPublicResearch({query:'Oxford Instruments PlasmaPro 100',explicit:true});
  const a=discovery.lookup(claim),b=discovery.lookup(claim);release();
- const [x,y]=await Promise.all([a,b]);assert.deepEqual(x,y);assert.equal(sent.length,2);
+ const [x,y]=await Promise.all([a,b]);assert.deepEqual(x,y);assert.equal(sent.length,3);
  assert.deepEqual(x.sources.map(r=>[r.authority,r.url]),[['reference-only','https://en.wikipedia.org/?curid=123']]);
  assert.deepEqual(x.unavailable,['crossref']);assert.ok(sent.every(([,opt])=>opt.credentials==='omit'&&opt.referrerPolicy==='no-referrer'));
  assert.ok(!JSON.stringify(x).includes('target'));
- await discovery.lookup(claim);assert.equal(sent.length,2);
+ await discovery.lookup(claim);assert.equal(sent.length,3);
  assert.equal(await discovery.lookup(Object.freeze({query:'private sent'})),null);
 });
 test('stale source or newly restricted source does not transmit, and stale active result is discarded',async()=>{
@@ -54,13 +54,13 @@ test('public metadata survives reopening, never raw query or translation approva
  let calls=0;const fetcher=async url=>{calls++;return new Response(JSON.stringify(new URL(url).hostname==='api.crossref.org'?{message:{items:[{DOI:'10.1234/test',title:['Advanced plasma impedance matching network for processing']}]}}:{query:{search:[]}}),{headers:{'content-type':'application/json'}});};
  const claim=prepareCurrentPublicResearch(input());
  const first=createPublicResearchDiscovery({fetcher,storage});const r=await first.lookup(claim);
- assert.equal(r.sources.length,1);assert.equal(calls,2);
+ assert.equal(r.sources.length,1);assert.equal(calls,3);
  const raw=JSON.parse([...db.values()][0]);assert.match(raw[0].queryKey,/^[a-f0-9]{64}$/u);
  assert.deepEqual(Object.keys(raw[0]).sort(),['queryKey','sources']);
  assert.deepEqual(Object.keys(raw[0].sources[0]).sort(),['authority','provider','title','url']);
  assert.equal(raw[0].sources[0].authority,'reference-only');
  first.cancel();assert.equal(db.size,1);
- const second=createPublicResearchDiscovery({fetcher,storage});assert.equal((await second.lookup(claim)).sources.length,1);assert.equal(calls,2);
+ const second=createPublicResearchDiscovery({fetcher,storage});assert.equal((await second.lookup(claim)).sources.length,1);assert.equal(calls,3);
  second.clear();assert.equal(db.size,0);
 });
 
@@ -95,7 +95,7 @@ test('actual typed search UI accepts any explicit named public manufacturer, no 
  }})){const original=Object.getOwnPropertyDescriptor(globalThis,k);t.after(()=>{if(original)Object.defineProperty(globalThis,k,original);else delete globalThis[k];});Object.defineProperty(globalThis,k,{configurable:true,value:v});}
  const learned=[];const catalog=initPublicCatalog($,{onLearned:(...x)=>learned.push(x)});
  $('public-discovery-query').value='Oxford Instruments';await $('public-discovery-submit').onclick();
- assert.equal(sent.length,2);assert.equal($('public-discovery-results').children.length,1);
+ assert.equal(sent.length,3);assert.equal($('public-discovery-results').children.length,1);
  assert.equal(new URL($('public-discovery-web').href).searchParams.get('q'),'Oxford Instruments');
  assert.equal(catalog.apply(new Map(),[],entry.sha256).has('Oxford Instruments'),false);
  assert.deepEqual(learned,[]);
@@ -108,6 +108,7 @@ test('real provider response shape contributes exact bilingual span to usable sc
  const calls=[];
  const discovery=createPublicResearchDiscovery({fetcher:async(url)=>{
   const u=new URL(url);calls.push(u);
+  if(u.hostname==='api.tavily.com')return new Response(JSON.stringify({results:[]}),{headers:{'content-type':'application/json'}});
   if(u.hostname==='api.crossref.org')return new Response(JSON.stringify({message:{items:[]}}),{headers:{'content-type':'application/json'}});
   assert.equal(u.searchParams.get('generator'),'search');assert.equal(u.searchParams.get('gsrsearch'),a.unit.text);
   return new Response(JSON.stringify({query:{pages:[{pageid:314,ns:0,title:'Impedance matching network',langlinks:[{lang:'zh',title:'阻抗匹配网络'}],extract:'An impedance matching network may be used in a plasma chamber.'}]}}),{headers:{'content-type':'application/json'}});
@@ -120,7 +121,7 @@ test('real provider response shape contributes exact bilingual span to usable sc
  const {tryTargetRepair}=await import('../src/upload-coverage.mjs');
  const draft=await tryTargetRepair({source:a.unit.text,draft:{text:a.unit.text,untranslated:true},maintenance:false,eligible:true,current:()=>result.current(),alternate:()=>({text:result.text,issue:'public-research-reading-draft'}),accept:()=>true});
  assert.equal(draft.untranslated,false);assert.equal(draft.review,true);assert.equal(draft.verifiedProcedure,false);assert.equal(draft.text,result.text);
- assert.equal(calls.length,2);await discovery.lookup(claim);assert.equal(calls.length,2);
+ assert.equal(calls.length,3);await discovery.lookup(claim);assert.equal(calls.length,3);
  a.unit.text='changed';assert.equal(result.current(),false);
 });
 
@@ -154,4 +155,41 @@ test('actual body pipeline tries local native and already-computed natural readi
  assert.ok(local>0&&local<native&&native<online&&online<generic);
  assert.match(app.slice(generic,generic+3000),/public-research-reading-draft/u);
  assert.match(app.slice(generic,generic+3000),/if\(a!==prior\)\{fallbackCurrent=same;cacheableFresh=false;\}/u);
+});
+
+test('optional keyless general web search sends only eligible query; retains public cited href as evidence, never target',async()=>{
+ const sent=[],db=new Map(),storage={getItem:k=>db.get(k),setItem:(k,v)=>db.set(k,v)};
+ const q='Edwards nEXT 85 turbopump',claim=prepareNamedPublicResearch({query:q,explicit:true});
+ const discovery=createPublicResearchDiscovery({storage,fetcher:async(url,opts)=>{
+  sent.push({url,opts});
+  const results=[{title:'Edwards nEXT 85 turbopump official documentation',url:'https://www.edwardsvacuum.com/en/product/next',content:'NOT STORED',target:'WRONG'},
+   {title:q,url:'http://www.example.org/insecure'},{title:q,url:'https://example.org@localhost/unsafe'},{title:q,url:'https://127.0.0.1/private'},{title:'Unrelated article',url:'https://example.org/irrelevant'}];
+  return new Response(JSON.stringify(new URL(url).hostname==='api.tavily.com'?{results}:{}),{headers:{'content-type':'application/json'}});
+ }});
+ const r=await discovery.lookup(claim),web=sent.find(x=>x.url==='https://api.tavily.com/search');
+ assert.deepEqual(r.sources,[{title:'Edwards nEXT 85 turbopump official documentation',url:'https://www.edwardsvacuum.com/en/product/next',authority:'reference-only',provider:'tavily'}]);
+ assert.equal(web.opts.method,'POST');assert.equal(web.opts.headers['X-Tavily-Access-Mode'],'keyless');assert.deepEqual(JSON.parse(web.opts.body),{query:q});assert.equal(web.opts.credentials,'omit');assert.equal(web.opts.referrerPolicy,'no-referrer');assert.equal(web.opts.redirect,'error');assert.ok(!('Authorization' in web.opts.headers));
+ const retained=[...db.values()][0];assert.doesNotMatch(retained,/NOT STORED|WRONG/);
+ await discovery.lookup(claim);assert.equal(sent.length,3);
+ const reopened=createPublicResearchDiscovery({storage,fetcher:()=>assert.fail('citation already available')});assert.deepEqual((await reopened.lookup(claim)).sources,r.sources);
+});
+test('keyless 429 disables only keyless lane for current session; no retries, independent sources continue',async()=>{
+ const hosts=[];
+ const discovery=createPublicResearchDiscovery({fetcher:async(url)=>{
+  const host=new URL(url).hostname;hosts.push(host);
+  if(host==='api.tavily.com')return new Response('{}',{status:429,headers:{'content-type':'application/json','Retry-After':'900'}});
+  return new Response(JSON.stringify(host==='api.crossref.org'?{message:{items:[{DOI:'10.1234/test',title:['Oxford Instruments vacuum']}]}}:{}),{headers:{'content-type':'application/json'}});
+ }});
+ const a=prepareNamedPublicResearch({query:'Oxford Instruments vacuum',explicit:true}),b=prepareNamedPublicResearch({query:'Oxford Instruments plasma',explicit:true});
+ const r=await discovery.lookup(a);assert.equal(r.sources.length,1);assert.deepEqual(r.unavailable,['tavily']);
+ const next=await discovery.lookup(b);assert.equal(next.sources.length,1);assert.deepEqual(next.unavailable,['tavily']);
+ assert.equal(hosts.filter(x=>x==='api.tavily.com').length,1);assert.equal(hosts.filter(x=>x==='api.crossref.org').length,2);
+});
+test('optional keyless CORS failure does not delay direct local translation or give false authority',async()=>{
+ const {resolvePublicResearchReading}=await import('../src/public-research-discovery.mjs');
+ const a=input(),claim=prepareCurrentPublicResearch(a);
+ const discovery=createPublicResearchDiscovery({fetcher:async url=>{if(new URL(url).hostname==='api.tavily.com')throw new TypeError('CORS failed');return new Response('{}',{headers:{'content-type':'application/json'}});}});
+ const direct=await resolvePublicResearchReading({receipt:claim,discovery,raw:null,screen:x=>x==='先進電漿阻抗匹配網路'?x:null,current:()=>true,direct:async()=> '先進電漿阻抗匹配網路'});
+ assert.equal(direct?.text,'先進電漿阻抗匹配網路');assert.equal(direct.reviewOnly,true);
+ assert.deepEqual((await discovery.lookup(claim)).unavailable,['tavily']);
 });
