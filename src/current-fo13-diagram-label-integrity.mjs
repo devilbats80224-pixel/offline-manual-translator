@@ -111,5 +111,5 @@ export function currentFo13DetachedNativeLabelAdmitted({section,edition,row}={})
 // parser's recorded render. Request one local recorded original only for
 // this exact independently verified diagram owner; no source paint grant.
 export function currentFo13LocalOriginalRecordRequired({section,edition,row,owner,rasters,recorded,current}={}){
- try{return !recorded&&current?.()===true&&currentFo13DetachedNativeLabelAdmitted({section,edition,row})&&owner?.ordinal===row.ordinal&&owner.unit===row.unit&&owner.source===row.source&&owner.target===row.target&&hasFo13RightDiagramBacking(owner,rasters)&&current()===true;}catch{return false;}
+ try{return row?.source==='Internal'&&!recorded&&current?.()===true&&currentFo13DetachedNativeLabelAdmitted({section,edition,row})&&owner?.ordinal===row.ordinal&&owner.unit===row.unit&&owner.source===row.source&&owner.target===row.target&&hasFo13RightDiagramBacking(owner,rasters)&&current()===true;}catch{return false;}
 }

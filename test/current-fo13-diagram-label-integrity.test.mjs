@@ -104,6 +104,7 @@ test('exact current right Internal source may locally record original SHOW only 
  const owner={doc:{fileDigest:p.rawSHA},page:5,ordinal:16,unit:s.units[16],source:b.lines[16],target:b.result[16]},row={ordinal:16,unit:owner.unit,source:owner.source,target:owner.target};
  const diagram=[427.2499681,401.6949158,503.5999756,461.9949217],args={section:s,edition:p.rawSHA,row,owner,rasters:[diagram],recorded:null,current:()=>true};
  assert.equal(record?.(args),true);
+ const inlet={doc:{fileDigest:p.rawSHA},page:5,ordinal:21,unit:s.units[21],source:b.lines[21],target:b.result[21]};assert.equal(record({...args,owner:inlet,row:{ordinal:21,unit:inlet.unit,source:inlet.source,target:inlet.target}}),false,'actual prior Inlet rendered correctly on normal route; do not replace original recording');
  assert.equal(record({...args,recorded:{}}),false);
  assert.equal(record({...args,current:()=>false}),false);
  assert.equal(record({...args,rasters:[[143.4999847,398.6948726,219.8499852,458.994873]]}),false);
