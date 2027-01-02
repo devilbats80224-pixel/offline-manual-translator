@@ -78,3 +78,12 @@ test('actual Fo10 tiled aggregate and Fo26 current raised source are proved befo
   }finally{await open.destroy();}
  }
 });
+
+test('retired exact Fo23 caption expectation follows only a current separately approved source correction with actual native ownership',async()=>{
+ const {readCleanDerivedPublisherConjunctionBody}=await import('./clean-derived-current-source-proof.mjs'),{readRecoveredReviewedPreviewPage}=await import('../src/recovered-reviewed-preview.mjs'),{readRetainedSearchablePage}=await import('../src/retained-searchable-archive.mjs'),{bindNativeItemOwnershipDocument,recordNativeItemOwnership}=await import('../src/native-item-ownership.mjs'),{readAcceptedPageAssociation}=await import('../src/reviewed-accepted-page-associations.mjs');
+ const p=packs.find(x=>x.id==='foamtec-23'),page=3,index=9,s=structuredClone(p.nativeSkeleton[page-1]),sections=p.nativeSkeleton.map((x,i)=>i===page-1?s:structuredClone(x)),doc={fileDigest:p.rawSHA,sections,nativeSourceItemAt:bindNativeItemOwnershipDocument(sections,p.rawSHA)},u=s.units[index],prior=readRecoveredReviewedPreviewPage(p,page)??readRetainedSearchablePage(p,page),body=prior.body,r=readAcceptedPageAssociation({edition:p.rawSHA,page,kind:'body',source:u.orig});
+ assert.equal(r.semanticCorrection,true);assert.equal(H(body.result[index]),r.priorTargetSHA);assert.equal(readCleanDerivedPublisherConjunctionBody({doc,section:s,body}),body,'caller source shape cannot replace prior expectation');
+ const items=[],bindings=new Map();for(const b of u.boxes){bindings.set(b,[items.length]);items.push({str:b.text,dir:'ltr',transform:[b.h,0,0,b.h,b.x,b.y],width:b.w,height:b.h,hasEOL:true,fontName:b.styleRuns[0].fontName});}recordNativeItemOwnership({items},s,bindings);
+ const corrected=readCleanDerivedPublisherConjunctionBody({doc,section:s,body});assert.equal(corrected.result[index],r.translation);assert.equal(H(corrected.result[index]),r.targetSHA);assert.notEqual(body.result[index],corrected.result[index]);assert.deepEqual(corrected.result.filter((_,i)=>i!==index),body.result.filter((_,i)=>i!==index));
+ const unknown={...body,result:body.result.map((x,i)=>i===index?'任意替換':x)};assert.equal(readCleanDerivedPublisherConjunctionBody({doc,section:s,body:unknown}),unknown);
+});

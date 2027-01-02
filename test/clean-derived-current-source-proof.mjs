@@ -1,6 +1,6 @@
 import {ordinaryVisualStageEvidence} from '../src/ordinary-visual-completion.mjs';
 import {bindNativeItemOwnershipDocument} from '../src/native-item-ownership.mjs';
-import {prepareAcceptedNativeBodyPage} from '../src/reviewed-accepted-page-associations.mjs';
+import {prepareAcceptedNativeBodyPage,readAcceptedPageAssociation} from '../src/reviewed-accepted-page-associations.mjs';
 import {createHash} from 'node:crypto';
 import {printedLiteralPolicy} from '../src/printed-literal-policy.mjs';
 import {PDFDocument,PDFName,PDFDict,PDFRawStream,decodePDFRawStream} from 'pdf-lib';
@@ -103,14 +103,16 @@ export async function readCleanDerivedSourceExpectation({sha,bytes,pages,input})
 // A previous whole ID conjunction retained as English is not an
 // approved no-translation literal when the exact current publisher relation
 // and physically bound source owner authorize a translated conjunction.
+// Likewise an explicitly superseded exact prior SHA is no longer the correct
+// oracle when its independently approved current source correction is re-proved.
 export function readCleanDerivedPublisherConjunctionBody({doc,section,body}){
  if(!doc||!section||body.lines.length!==section.units.length||body.lines.some((s,i)=>s!==section.units[i].orig))return body;
- const source=section.units.map(u=>u.orig),ordinals=source.flatMap((s,i)=>body.result[i]===s&&/^([A-Z]{2,}[0-9][A-Z0-9-]*) and ([A-Z]{2,}[0-9][A-Z0-9-]*)$/u.test(s)?[i]:[]);
+ const source=section.units.map(u=>u.orig),ordinals=source.flatMap((s,i)=>{const a=readAcceptedPageAssociation({edition:doc.fileDigest,page:section.p,kind:'body',source:s});return body.result[i]===s&&/^([A-Z]{2,}[0-9][A-Z0-9-]*) and ([A-Z]{2,}[0-9][A-Z0-9-]*)$/u.test(s)||a?.semanticCorrection===true&&a.priorTargetSHA===H(body.result[i])?[i]:[];});
  if(!ordinals.length)return body;
  const context={nativeDocumentRef:doc,nativeSectionRef:section,nativePageUnits:section.units,nativePageView:section.view,nativePageRotation:section.view?.rotation,documentDigest:doc.fileDigest,sourcePage:section.p,nativePageLines:source};
  const approved=prepareAcceptedNativeBodyPage({doc,section,terms:new Map(),context,ordinals,current:()=>true,blocked:()=>false});
  const result=body.result.slice();let changed=false;
- for(const i of ordinals){const row=approved.get(section.units[i]);if(row?.closedSourceRelation==='publisher-part-conjunction'&&row.current()===true&&row.paintAuthority===false&&row.saveAuthority===false){result[i]=row.target;changed=true;}}
+ for(const i of ordinals){const row=approved.get(section.units[i]);if((row?.closedSourceRelation==='publisher-part-conjunction'||row?.semanticCorrection===true&&row.priorTargetSHA===H(body.result[i]))&&row.current()===true&&row.paintAuthority===false&&row.saveAuthority===false){result[i]=row.target;changed=true;}}
  return changed?Object.freeze({...body,result:Object.freeze(result)}):body;
 }
 export async function readCleanDerivedPageSourceExpectation(p,body,pg,page){
