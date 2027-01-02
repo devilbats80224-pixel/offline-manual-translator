@@ -90,3 +90,14 @@ test('independently owned contiguous raw item can cross native SHOW spelling bou
  for(const edited of [rows.map((r,i)=>i===1?{...r,bounds:[400,586.61998046875,558.0252146484377,599.81998046875]}:r),rows.map((r,i)=>i===1?{...r,bounds:[337.5000146484375,583,558.0252146484377,596]}:r),rows.map((r,i)=>i===1?{...r,text:'WRONG'}:r),[...rows,...rows]])assert.equal(resolve(edited),null);
  assert.equal(resolve(rows,raw.map((r,i)=>i===0?{...r,str:'X'}:r)),null);assert.equal(resolve(rows,raw.map((r,i)=>i===0?{...r,transform:[12,0,0,12,126.0528,589.26]}:r)),null);assert.equal(resolve(rows,raw,box,[0,2]),null);raw[2].str+='X';assert.equal(p.current(),false);
 });
+
+test('native local crop completion verifies exact translated local matrix and cannot repurpose full-frame recorder',async()=>{
+ const {recoveredNativeDisplayTaskFinished,recoveredNativeDisplayCropTaskFinished}=await import('../src/native-recovered-display-binding.mjs');
+ const page={pageNumber:2,objs:{},commonObjs:{}},canvas={width:638,height:70},vp={width:928,height:1200},list={lastChunk:true,fnArray:[1],argsArray:[null]},filter=()=>true,box={L:187,T:293,R:825,B:363};
+ const r={running:false,cancelled:false,graphicsReady:true,_pageIndex:1,commonObjs:page.commonObjs,objs:page.objs,params:{canvas,viewport:vp,background:'white',transform:[1,0,0,1,-187,-293]},_operationsFilter:filter,operatorList:list,operatorListIdx:1},task={_internalRenderTask:r};
+ assert.equal(recoveredNativeDisplayTaskFinished(task,page,canvas,vp,filter,list),false);assert.equal(recoveredNativeDisplayCropTaskFinished(task,page,canvas,vp,filter,list,box),true);
+ assert.equal(recoveredNativeDisplayCropTaskFinished(task,page,canvas,vp,filter,list,{...box,L:188}),false);
+ r.params.transform[4]++;assert.equal(recoveredNativeDisplayCropTaskFinished(task,page,canvas,vp,filter,list,box),false);r.params.transform[4]--;
+ r.operatorListIdx=0;assert.equal(recoveredNativeDisplayCropTaskFinished(task,page,canvas,vp,filter,list,box),false);r.operatorListIdx=1;
+ r.params.transform=null;assert.equal(recoveredNativeDisplayCropTaskFinished(task,page,canvas,vp,filter,list,box),false);assert.equal(recoveredNativeDisplayTaskFinished(task,page,canvas,vp,filter,list),true);
+});

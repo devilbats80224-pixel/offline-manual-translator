@@ -1,5 +1,5 @@
 import {matchOwnedSharedShowLine,readNativeSharedShowOwnerSource} from './native-shared-show-owner-source.mjs';
-import {ordinaryAuthoredUnderlineCandidate,bindOrdinaryAuthoredUnderline,bindOrdinaryAuthoredUnderlineDisplay,ordinaryUnderlineTargetStyles,extendOrdinaryAuthoredUnderlineDeltaSupports,captureOrdinaryAuthoredShowFringe,readOrdinaryAuthoredShowFringe,verifyOrdinaryAuthoredUnderlineClean} from './ordinary-authored-inline-underline.mjs';
+import {ordinaryAuthoredUnderlineCandidate,bindOrdinaryAuthoredUnderline,bindOrdinaryAuthoredUnderlineDisplay,ordinaryUnderlineTargetStyles,extendOrdinaryAuthoredUnderlineDeltaSupports,captureOrdinaryAuthoredShowFringe,readOrdinaryAuthoredShowFringe,verifyOrdinaryAuthoredUnderlineClean,proveOrdinarySharedAuthoredMarkDelta} from './ordinary-authored-inline-underline.mjs';
 import {defaultRecipeReferenceSource} from './publisher-profilometer-ui-relations.mjs';
 import {readOrdinarySourceSceneGeometry} from './ordinary-source-scene-geometry.mjs';
 import {acquireAdaptivePreviewSourcePage,readAdaptivePreviewSessionSource,currentOrdinaryVisualOperatorScene} from './adaptive-preview-source-session.mjs';
@@ -8,7 +8,7 @@ import {acquireAdaptivePreviewSourcePage,readAdaptivePreviewSessionSource,curren
 import {ordinaryVisualTracePaintModesAllowed,ordinaryVisualSelectedModeZeroShowsDisjoint,captureBoundedNativeLogicalOmissionTranscript,captureOrdinaryVisualLogicalSourceTranscript,ordinarySelectedShowHashes,reviewedSingletonSelectedRawSHAs} from './pdf-native-scoped-omission.mjs';
 import {matchBoundedNativeLineShows,matchOwnedShiftedNativeLineShows,matchOwnedMixedBaselineLineShows,matchOwnedNativeFiLigatureLineShows} from './native-recovered-line-matching.mjs';
 import {compileNativeMicroUnitIdentity} from './native-micro-unit-identity.mjs';
-import {bindRecoveredNativeDisplayShows,bindOrdinaryPreviewDisplayShows,readAdaptiveRecordedOriginalFrame,recoveredNativeDisplayTaskFinished} from './native-recovered-display-binding.mjs';
+import {bindRecoveredNativeDisplayShows,bindOrdinaryPreviewDisplayShows,readAdaptiveRecordedOriginalFrame,recoveredNativeDisplayTaskFinished,recoveredNativeDisplayCropTaskFinished} from './native-recovered-display-binding.mjs';
 import {bindAdaptiveAlphaPaintFilter,bindAdaptiveGroupedAlphaPaintFilter} from './pdf-native-display-replacement.mjs';
 import {proveAdaptiveAuthoredShowFonts,readOrdinaryWhiteRenderedShowRoles,readOrdinaryExactSkuInkSpans,readOrdinaryExactRunInHeadingSpans,readOrdinaryNumberedProcedureSpans,readOrdinaryFlexibleAuthoredSpans} from './native-adaptive-authored-font.mjs';
 import {atomicSourceProtectedGeometry,proveAtomicSelectedUnderlineMarks} from './pdf-native-atomic-removal-proof.mjs';
@@ -524,7 +524,29 @@ export async function prepareNativeLocalMultilinePreview({unit,committedTarget=u
    urlBefore=readUrl(originalCtx);if(!eq(urlBefore,readUrl(target)))return hold('mounted-source');
   }
   const host=read(target);let old,clean,merged;
-  const sharedClean=!inline?.length&&!trailingUrl&&ordinaryScene&&ordinarySharedCleanCrop(ordinaryCleanToken,{scene:ordinaryScene,page,list,viewport,L,T,R,B});
+  const sharedCrop=()=>ordinaryScene&&ordinarySharedCleanCrop(ordinaryCleanToken,{scene:ordinaryScene,page,list,viewport,L,T,R,B});
+  let sharedClean=!inline?.length&&!trailingUrl&&sharedCrop(),sharedSupports=supports,sharedSelected=selectedShowPixels;
+  if(partialShared&&inline?.length&&!trailingUrl&&ordinaryScene){
+   // Never omit an individual shared SHOW as a translated owner. This
+   // bounded all-text-free original source plane is a backing witness only.
+   // The one independently source-bound authored path may be omitted and
+   // projected solely to its real delta plus the selected source slice.
+   const textOps=new Set([OPS.showText,OPS.showSpacedText,OPS.nextLineShowText,OPS.nextLineSetSpacingShowText]);
+   const localNoText=async omitMark=>{
+    const c=make(),g=c.getContext('2d',{alpha:attrs?.alpha??true,colorSpace:attrs?.colorSpace??'srgb',willReadFrequently:true});let binding=null,paths=null,valid=true,seen=new Set(),display=null;
+    const filter=(i,actual)=>{display??=actual;if(!binding){binding=bindOrdinaryPreviewDisplayShows({sourceList:list,displayList:actual,ops:OPS,groups,hashes});paths=binding&&bindOrdinaryAuthoredUnderlineDisplay(inline,groups,binding,actual,OPS);}if(!binding?.sameList(actual)||!paths||actual!==display){valid=false;return false;}if(omitMark&&paths.has(i)){seen.add(i);return false;}return !textOps.has(actual.fnArray[i]);};
+    const task=page.render({canvas:c,viewport,transform:[1,0,0,1,-L,-T],background:'white',operationsFilter:filter});await task.promise;
+    if(!valid||!binding?.current()||!current()||!display||!recoveredNativeDisplayCropTaskFinished(task,page,c,viewport,filter,display,{L,T,R,B})||omitMark&&seen.size!==paths.size)return null;
+    return g.getImageData(0,0,w,h).data;
+   };
+   const markFree=await localNoText(true);
+   if(!markFree||!current()||!eq(read(originalCtx).data,snapshot.data)||!eq(read(target).data,host.data))return hold('shared-mark-source-current');
+   const foreignTextBlocked=(x,y)=>foreignTextPixels.some(q=>contains(q,x,y)),prove=noText=>noText&&proveOrdinarySharedAuthoredMarkDelta({marks:inline,project:q=>pixelRegions([q])[0],mounted:snapshot.data,host:host.data,noText,markFree,width:w,height:h,supports,blocked,retainedVector,foreignTextBlocked,current});
+   let proof=prove(sharedCrop());
+   if(!proof){const noText=await localNoText(false);if(!current()||!eq(read(originalCtx).data,snapshot.data)||!eq(read(target).data,host.data))return hold('shared-mark-source-current');proof=prove(noText);}
+   if(!proof)return hold('shared-mark-source-delta');
+   sharedClean=markFree;sharedSupports=proof.supports;sharedSelected=[...selectedShowPixels,...proof.runs];note('shared-mark-source-current');
+  }
   if(!partialShared&&!mixedInk&&sharedClean&&current()){
    // The strict merge rejects any delta outside the selected source supports
    // (including a neighbouring glyph). Shared clean never uses the weaker
@@ -533,8 +555,8 @@ export async function prepareNativeLocalMultilinePreview({unit,committedTarget=u
    if(merged){old=snapshot.data;clean=sharedClean;note('shared-clean-current');}
   }
   if(!merged&&naturalOrdinary&&sharedClean&&current()){
-   const isolated=projectOrdinarySharedSelectedClean({mounted:snapshot.data,clean:sharedClean,host:host.data,width:w,height:h,supports,selectedShows:selectedShowPixels,foreign:[...foreignTextPixels,...protectedPixels],sharedSourceOwners:sharedShowSources,onHold:(reason,cell)=>{if(partialShared){note('shared-show-projection-'+reason+'-held');if(reason==='foreign-current'&&typeof onForeignOwnerPending==='function'){const dependency=captureOrdinaryForeignOwnerDependency({doc:sourceDocument,section:sourceSection,ordinal:sourceOrdinal,sharedSources:sharedShowSources,native,raster,links:links.scopes??[],project:pixelRegions,cell,current});if(dependency)onForeignOwnerPending(dependency);}}}});
-   if(isolated){const actual=mergeCurrentOrdinarySelectedSource({mounted:snapshot.data,localOriginal:snapshot.data,clean:isolated,host:host.data,width:w,height:h,supports,blocked,retainedVector,onHold:reason=>{if(partialShared)note('shared-show-host-'+reason+'-held');}});if(actual){merged=actual;old=snapshot.data;clean=isolated;note('shared-selected-clean-current');}}
+   const isolated=projectOrdinarySharedSelectedClean({mounted:snapshot.data,clean:sharedClean,host:host.data,width:w,height:h,supports:sharedSupports,selectedShows:sharedSelected,foreign:[...foreignTextPixels,...protectedPixels],sharedSourceOwners:sharedShowSources,onHold:(reason,cell)=>{if(partialShared){note('shared-show-projection-'+reason+'-held');if(reason==='foreign-current'&&typeof onForeignOwnerPending==='function'){const dependency=captureOrdinaryForeignOwnerDependency({doc:sourceDocument,section:sourceSection,ordinal:sourceOrdinal,sharedSources:sharedShowSources,native,raster,links:links.scopes??[],project:pixelRegions,cell,current});if(dependency)onForeignOwnerPending(dependency);}}}});
+   if(isolated){const actual=mergeCurrentOrdinarySelectedSource({mounted:snapshot.data,localOriginal:snapshot.data,clean:isolated,host:host.data,width:w,height:h,supports:sharedSupports,blocked,retainedVector,onHold:reason=>{if(partialShared)note('shared-show-host-'+reason+'-held');}});if(actual){merged=actual;old=snapshot.data;clean=isolated;note('shared-selected-clean-current');}}
   }
   if(partialShared&&!merged){if(!sharedClean)note('shared-show-clean-token-held');return hold('shared-show-clean');}
   if(!merged){

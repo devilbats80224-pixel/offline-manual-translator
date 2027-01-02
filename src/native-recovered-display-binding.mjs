@@ -68,6 +68,18 @@ export function recoveredNativeDisplayTaskFinished(task,page,canvas,vp,filter,li
  try{const r=task?._internalRenderTask;return !!r&&r.running===false&&r.cancelled===false&&r.graphicsReady===true&&r._pageIndex===page.pageNumber-1&&r.commonObjs===page.commonObjs&&r.objs===page.objs&&r.params?.canvas===canvas&&r.params.viewport===vp&&r.params.background==='white'&&r.params.transform===null&&r._operationsFilter===filter&&r.operatorList===list&&list?.lastChunk===true&&r.operatorListIdx===list.fnArray.length&&list.fnArray.length===list.argsArray.length;}catch{return false;}
 }
 
+// A completed bounded local source crop has a real translation transform,
+// unlike the separately authenticated full-frame recorder above. Do not
+// weaken that full-frame contract, accept arbitrary scale, or infer the
+// actual crop from caller-provided pixels.
+export function recoveredNativeDisplayCropTaskFinished(task,page,canvas,vp,filter,list,{L,T,R,B}={}){
+ try{
+  if(![L,T,R,B].every(Number.isSafeInteger)||L<0||T<0||R<=L||B<=T||R>Math.ceil(vp.width)||B>Math.ceil(vp.height)||canvas.width!==R-L||canvas.height!==B-T)return false;
+  const r=task?._internalRenderTask,transform=[1,0,0,1,-L,-T];
+  return !!r&&r.running===false&&r.cancelled===false&&r.graphicsReady===true&&r._pageIndex===page.pageNumber-1&&r.commonObjs===page.commonObjs&&r.objs===page.objs&&r.params?.canvas===canvas&&r.params.viewport===vp&&r.params.background==='white'&&equal(r.params.transform,transform)&&r._operationsFilter===filter&&r.operatorList===list&&list?.lastChunk===true&&r.operatorListIdx===list.fnArray.length&&list.fnArray.length===list.argsArray.length;
+ }catch{return false;}
+}
+
 // PDF.js completes recordOperations before its real render promise settles.
 // Capture only that actual BBoxReader's bounded raw buffer, before a
 // subsequent source/stage callback; observed replacement/mutation is sticky.

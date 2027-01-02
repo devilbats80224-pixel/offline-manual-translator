@@ -192,3 +192,30 @@ test('actual retained two-mark Fo10 selected omission crop clears both authored 
  assert.equal(extendOrdinaryAuthoredUnderlineDeltaSupports({...args,blocked:(x,y)=>blocked(x,y)||x===608&&y===25}),null);
  const foreign=planes.host.slice();foreign[(25*w+608)*4]=255;assert.equal(extendOrdinaryAuthoredUnderlineDeltaSupports({...args,host:foreign}),null);
 });
+
+test('actual shared Fo09 authored paths use only independently clear source mark deltas; selected slices retain all foreign host pixels',{skip:!process.env.FO09_SHARED_MARK_ACTUAL_PLANES},async()=>{
+ const {readFile}=await import('node:fs/promises'),{createHash}=await import('node:crypto'),{createCanvas,loadImage}=await import('@napi-rs/canvas'),
+ {proveOrdinarySharedAuthoredMarkDelta,verifyOrdinaryAuthoredUnderlineClean}=await import('../src/ordinary-authored-inline-underline.mjs'),{projectOrdinarySharedSelectedClean,mergeCurrentOrdinarySelectedSource}=await import('../src/pdf-local-multiline-preview.mjs'),{matchOwnedSharedShowLine}=await import('../src/native-shared-show-owner-source.mjs'),{default:sharedFixture}=await import('./fixtures/native-shared-show-owner-source-current.json',{with:{type:'json'}});
+ const dir=process.env.FO09_SHARED_MARK_ACTUAL_PLANES,H=b=>createHash('sha256').update(b).digest('hex'),manifest=JSON.parse(await readFile(dir+'/bounded-six-sku-actual-witness.json'));assert.equal(manifest.results.length,2);
+ for(const r of manifest.results){
+  const v=r.witness,[w,h]=v.size,[L,T]=v.origin,planes={};assert.deepEqual(r.renders.map(x=>[x.width,x.height,x.omission]),[[w,h,true],[w,h,true]]);
+  for(const [k,suffix,sha] of [['noText','no-text-original',v.originalNoTextSHA],['markFree','mark-only-clean',v.omittedMarksSHA],['mounted','mounted',v.mountedSHA],['host','host',v.hostSHA]]){const image=await loadImage(await readFile(dir+'/foamtec-09-p'+r.page+'-owner'+r.ordinal+'-'+suffix+'.png')),c=createCanvas(w,h),g=c.getContext('2d');g.drawImage(image,0,0);planes[k]=g.getImageData(0,0,w,h).data;assert.equal(H(planes[k]),sha);c.width=c.height=0;}
+  const q=v.inline[0],code=r.page===2?'HT4532A':'HT4790',full=r.page===2?code+'-10':code,f=fixture({code,source:'Use '+full,target:'使用 '+full,page:r.page,box:q.sourceBox,y:q.sourceShowBox[1]+.22*(q.sourceShowBox[3]-q.sourceShowBox[1])/1.1});f.trace[0].bounds=q.sourceShowBox;const marks=bindOrdinaryAuthoredUnderline(f);assert.equal(marks.length,1);
+  const project=q=>[Math.floor(q[0]*1200/792)-L,Math.floor((792-q[3])*1200/792)-T,Math.ceil(q[2]*1200/792)-L,Math.ceil((792-q[1])*1200/792)-T],inside=(q,x,y)=>q[0]<=x&&x<q[2]&&q[1]<=y&&y<q[3],blocked=(x,y)=>v.protectedPixels.some(q=>inside(q,x,y)),retainedVector=(x,y)=>v.vectorPixels.some(q=>inside(q,x,y)),foreignTextBlocked=(x,y)=>v.foreignTextPixels.some(q=>inside(q,x,y));
+  assert.deepEqual(project(marks[0].sourceBox),q.projected);let current=true;const args={...planes,width:w,height:h,marks,project,supports:v.supports,blocked,retainedVector,foreignTextBlocked,current:()=>current};
+  const proof=proveOrdinarySharedAuthoredMarkDelta(args);assert.ok(proof);assert.deepEqual(proof.counts,[r.page===2?148:127]);
+  const at=[proof.runs[0][0],proof.runs[0][1]],alter=planes.host.slice();alter[(at[1]*w+at[0])*4]=255;
+  assert.equal(proveOrdinarySharedAuthoredMarkDelta({...args,blocked:(x,y)=>blocked(x,y)||x===at[0]&&y===at[1]}),null);assert.equal(proveOrdinarySharedAuthoredMarkDelta({...args,host:alter}),null);assert.equal(proveOrdinarySharedAuthoredMarkDelta({...args,marks:[{...marks[0]}]}),null);
+  // The actual Fo09 source run authenticated its real shared SHOW slice
+  // before capturing these private planes. Separately exercise the common
+  // projection's branded-current dependency using an existing independent
+  // exact raw fixture, never granting a new source from raster geometry.
+  assert.ok(v.sharedShowSources.length&&v.sharedShowSources.every(s=>s.entries.length));const raw=structuredClone(sharedFixture.cases[0]),token=matchOwnedSharedShowLine(raw.rows,raw.scope,raw.box,raw.raw,raw.indices,()=>current);assert.ok(token?.current());
+  const proj={mounted:planes.mounted,clean:planes.markFree,host:planes.host,width:w,height:h,supports:proof.supports,selectedShows:[...v.selectedShowPixels,...proof.runs],foreign:[...v.protectedPixels,...v.foreignTextPixels],sharedSourceOwners:[token]};
+  const isolated=projectOrdinarySharedSelectedClean(proj);assert.ok(isolated);const merged=mergeCurrentOrdinarySelectedSource({mounted:planes.mounted,localOriginal:planes.mounted,clean:isolated,host:planes.host,width:w,height:h,supports:proof.supports,blocked,retainedVector});assert.ok(merged);
+  assert.equal(verifyOrdinaryAuthoredUnderlineClean({marks,project,mounted:planes.mounted,original:planes.mounted,clean:isolated,host:planes.host,merged:merged.pixels,width:w,height:h,blocked,current:()=>current}),'current');
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++)if(blocked(x,y)||foreignTextBlocked(x,y)||retainedVector(x,y)){const k=(y*w+x)*4;assert.deepEqual(merged.pixels.subarray(k,k+4),planes.host.subarray(k,k+4));}
+  if(r.page===2){assert.equal(projectOrdinarySharedSelectedClean({...proj,host:planes.mounted}),null,'actual foreign envelope already clean only in current host');}
+  current=false;assert.equal(proveOrdinarySharedAuthoredMarkDelta(args),null);assert.equal(projectOrdinarySharedSelectedClean(proj),null);
+ }
+});

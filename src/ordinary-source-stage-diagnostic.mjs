@@ -28,6 +28,7 @@ retainedPhysicalStages.add('retained-raw-cache-reopened-current');
 for(const s of ['reviewed-visible-native-caption-group-current','reviewed-visible-native-caption-group-held'])retainedPhysicalStages.add(s);
 for(const stage of ['local-multiline-shared-show-slice-current','local-multiline-shared-show-clean-held','local-multiline-shared-show-neighbor-current'])retainedPhysicalStages.add(stage);
 retainedPhysicalStages.add('local-multiline-shared-show-clean-token-held');
+for(const stage of ['local-multiline-shared-mark-source-current','local-multiline-shared-mark-source-current-held','local-multiline-shared-mark-source-delta-held'])retainedPhysicalStages.add(stage);
 for(const reason of ['input','source-current','foreign-envelope','foreign-current','source-delta','selected-delta','source-coverage','exception'])retainedPhysicalStages.add('local-multiline-shared-show-projection-'+reason+'-held');
 for(const reason of ['local-outside','opacity','protected-backing','host-selected-current','source-coverage','exception'])retainedPhysicalStages.add('local-multiline-shared-show-host-'+reason+'-held');
 for(const phase of ['role-held','protected-held','current-held','source-current','source-held','fit-held','prepared'])retainedPhysicalStages.add('reviewed-ui-inner-panel-'+phase);
