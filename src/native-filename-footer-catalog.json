@@ -538,7 +538,17 @@
     "sourceNativeSHA": "123ed08c1ae2fc12338284ec8d57c8650b472a772c1e8f4b09d847bd2c601e30",
     "sourceGeometrySHA": "55630935be0587d2d56311968320628f7c071f53fe4243c0735e9f9a362946a9",
     "sourceAnchorSHA": "4bacf331c0694fd6472b6b60c6771b23f406986372feb4d3147de4477c6c42bd",
-    "nativeGraphSHA": "f77b6dde858d7772fe9257287b81fa848842b06dddbba303907f4667af93f9c6"
+    "nativeGraphSHA": "f77b6dde858d7772fe9257287b81fa848842b06dddbba303907f4667af93f9c6",
+    "retainedVariants": [
+      {
+        "count": 16,
+        "pageLinesSHA": "b09884aea0d2e43ac9e1e1fb1ae05713f3545f574d4d466e7bb892e3b6f119d3",
+        "prevSHA": "c34f8a57975ec9db8a9dc7a692a2e11bf8465a5a33c0e1b9336dc84bec387ff9",
+        "nextSHA": "e21f0c2d445ca8dbe770b14cac70617d3f0697f36f9bb7bcee8ef3a048e278df",
+        "nativeGraphSHA": "d2c5b85fe3646a1137f12a8e192198bf764d1af61a05925eb1424d4aef90d498",
+        "currentActualSourceCaptureSHA": "7c68da378f79b5988e00b8af977cadc3304bc678f72219106f7d8537ff6251ec"
+      }
+    ]
   },
   {
     "document": "foamtec-28",

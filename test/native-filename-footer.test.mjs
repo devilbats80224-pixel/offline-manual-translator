@@ -193,3 +193,9 @@ test('ordinary blocked-group footer checks never reprove a full native legacy pa
  const i=lines.indexOf(possible);assert.equal(verify(possible,{...ctx,sourceOrdinal:i}),false);assert.equal(legacyCalls,1,'positive source identity still invokes actual legacy proof and cannot approve copied geometry');
  assert.equal(verify(possible,{...ctx,documentDigest:'f'.repeat(64),sourceOrdinal:i}),false);assert.equal(legacyCalls,1,'foreign edition has no authority or legacy graph work');
 });
+
+test('Fo28 page2 same independently reviewed original footer survives the actual sixteen-unit native regrouping',async()=>{
+ const {default:packs}=await import('../src/public-draft-result-pack.json',{with:{type:'json'}}),p=packs.find(x=>x.id==='foamtec-28'),s=p.nativeSkeleton[1],lines=s.units.map(u=>u.orig),i=3,source=lines[i],context={documentDigest:p.rawSHA,sourcePage:2,sourceOrdinal:i,nativePageLines:lines,nativePageUnits:s.units,nativePageRotation:s.view.rotation,nativePageView:s.view};
+ assert.equal(lines.length,16);assert.equal(publicFilenameFooterSource(source,context)?.sourceSHA,'6d79f60ff6300033748b33e0606e85e32d079979ac1cb917023cfabf99316327');assert.equal(verifiedPublicFilenameFooterLiteral(source,context),true);
+ const other=structuredClone(s.units);other[i].boxes[0].x+=1;assert.equal(verifiedPublicFilenameFooterLiteral(source,{...context,nativePageUnits:other}),false);assert.equal(verifiedPublicFilenameFooterLiteral(source,{...context,documentDigest:'a'.repeat(64)}),false);assert.equal(verifiedPublicFilenameFooterLiteral('Open '+source,context),false);assert.equal(verifiedPublicFilenameFooterLiteral(source,{...context,nativePageLines:lines.map((x,j)=>j===4?x+' altered':x)}),false);
+});
