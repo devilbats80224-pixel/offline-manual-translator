@@ -5,7 +5,24 @@ import {readAcceptedPageAssociation} from './reviewed-accepted-page-associations
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b),rect=q=>Array.isArray(q)&&q.length===4&&q.every(Number.isFinite)&&q[0]<q[2]&&q[1]<q[3],overlap=(a,b)=>a[0]<b[2]&&b[0]<a[2]&&a[1]<b[3]&&b[1]<a[3];
 const issuedOrdinaryUnderlineBindings=new WeakSet();
 const warningEdition='59d42b5af1b75860e635233d988bef6182cba92b07302a07b9a68f3d7009244a';
-const literalSpan=(s,code)=>{if(typeof s!=='string')return null;const hits=[...s.matchAll(/(?<![A-Za-z0-9-])[A-Z][A-Z0-9-]*\d[A-Z0-9-]*(?![A-Za-z0-9-])/gu)].filter(m=>m[0]===code||m[0].startsWith(code+'-'));return hits.length===1?hits[0]:null;};
+const literalSpans=(s,code)=>{if(typeof s!=='string')return [];const hits=[...s.matchAll(/(?<![A-Za-z0-9-])[A-Z][A-Z0-9-]*\d[A-Z0-9-]*(?![A-Za-z0-9-])/gu)].filter(m=>m[0]===code||m[0].startsWith(code+'-'));return hits;};
+// A repeated immutable identifier can own multiple independently proved
+// source marks only when every occurrence exists unchanged in source/target.
+function literalMarkOccurrences(source,target,marks){
+ const byCode=new Map(),byMark=new Map();
+ for(const m of marks){const code=sku(m)?.code;if(code){if(!byCode.has(code))byCode.set(code,[]);byCode.get(code).push(m);}}
+ for(const [code,rows] of byCode){
+  const from=literalSpans(source,code),to=literalSpans(target,code);
+  if(!from.length||from.length!==to.length||rows.length!==from.length||from.some((q,i)=>q[0]!==to[i][0]))continue;
+  if(rows.length>1){
+   if(from.some(q=>q[0]!==from[0][0])||rows.some(m=>!Number.isSafeInteger(m.ordinarySkuShow?.show??m.pathIndex-2)))continue;
+   rows.sort((a,b)=>(a.ordinarySkuShow?.show??a.pathIndex-2)-(b.ordinarySkuShow?.show??b.pathIndex-2));
+   if(new Set(rows.map(m=>m.ordinarySkuShow?.show??m.pathIndex-2)).size!==rows.length)continue;
+  }
+  rows.forEach((m,i)=>byMark.set(m,{from:from[i],to:to[i]}));
+ }
+ return byMark;
+}
 const sku=m=>m.boundSku??m.ordinarySkuShow;
 const warning=(edition,page,source,target)=>edition===warningEdition&&page===10&&source==='!!!! IMPORTANT !!!!'&&readAcceptedPageAssociation({edition,page,kind:'body',source})?.translation===target;
 // Exact reviewed semantic source marks. Source/target hashes, selected
@@ -21,8 +38,9 @@ function currentSemanticAuthoredScope({edition,page,source,target,marks}){
 }
 // Routing only: a geometric candidate is never itself authority to erase.
 export function ordinaryAuthoredUnderlineCandidate({edition,page,source,target,boxes,marks}={}){
- try{if(/^Fig(?:ure)?\.?\s*\d/iu.test(source))return false;if(currentSemanticAuthoredScope({edition,page,source,target,marks}))return true;return marks.some(m=>rect(m.box)&&boxes.some(b=>m.box[0]<b.x+b.w&&m.box[2]>b.x&&m.box[1]<b.y&&m.box[3]>b.y-b.h&&
-  (sku(m)&&literalSpan(source,sku(m).code)&&literalSpan(source,sku(m).code)[0]===literalSpan(target,sku(m).code)?.[0]||warning(edition,page,source,target)&&m.ink==='#000000')));}
+ try{if(currentSemanticAuthoredScope({edition,page,source,target,marks}))return true;
+ const scoped=marks.filter(m=>rect(m.box)&&boxes.some(b=>m.box[0]<b.x+b.w&&m.box[2]>b.x&&m.box[1]<b.y&&m.box[3]>b.y-b.h));
+ return literalMarkOccurrences(source,target,scoped).size>0||scoped.some(m=>warning(edition,page,source,target)&&m.ink==='#000000');}
  catch{return false;}
 }
 // Reserve the exact current source/target owner's authored route before
@@ -46,10 +64,10 @@ export function ordinaryAuthoredInlineRouteOwners({ordinary,edition,section,read
 // approved exact semantic warning span. Never claim a native link annotation.
 export function bindOrdinaryAuthoredUnderline({edition,page,source,target,list,OPS,trace,selected,roles,annotations=[]}={}){
  try{
-  const result=[],sourceMarks=pdfVectorMarks(list,OPS),semanticScope=currentSemanticAuthoredScope({edition,page,source,target,marks:sourceMarks});
+  const result=[],sourceMarks=pdfVectorMarks(list,OPS),semanticScope=currentSemanticAuthoredScope({edition,page,source,target,marks:sourceMarks}),literalOwners=literalMarkOccurrences(source,target,sourceMarks.filter(m=>selected.includes(m.ordinarySkuShow?.show??m.pathIndex-2)));
   for(const m of sourceMarks){
    const semantic=semanticScope?.marks.find(v=>v.index===m.pathIndex);
-   const show=semantic?.show??m.ordinarySkuShow?.show??m.pathIndex-2,r=trace.find(x=>x.i===show),role=roles.find(x=>x.index===show),code=sku(m)?.code,from=code&&literalSpan(source,code),to=code&&literalSpan(target,code);
+   const show=semantic?.show??m.ordinarySkuShow?.show??m.pathIndex-2,r=trace.find(x=>x.i===show),role=roles.find(x=>x.index===show),code=sku(m)?.code,{from,to}=literalOwners.get(m)??{};
    const isWarning=warning(edition,page,source,target)&&m.ink==='#000000'&&r?.text==='!!!! IMPORTANT'&&same(m.box,[260.2799987792969,424.79998779296875,347.2200012207031,426.17999267578125]);
    if(!selected.includes(show)||!(from&&to&&from[0]===to[0]||isWarning||semantic))continue;
    const a=list.argsArray[m.pathIndex],glyphs=list.argsArray[show]?.[0],path=a?.[1]?.[0],box=m.box;
@@ -80,7 +98,7 @@ export function bindOrdinaryAuthoredUnderline({edition,page,source,target,list,O
    if(start<0||semantic&&(target.lastIndexOf(span)!==start||box[1]<r.bounds[1]||box[3]>=baseline)||result.some(x=>x.style.start<end&&start<x.style.end&&!(semantic&&x.semanticGroup===semantic.group&&x.style.start===start&&x.style.end===end&&x.style.ink===role.ink)))return null;
    const binding=Object.freeze({show,index:m.pathIndex,sourceBox:Object.freeze(box.slice()),sourceShowBox:Object.freeze(selectedShowBox.slice()),sourceArgs:JSON.stringify(a),sourceGap:Object.freeze(gap.slice()),sourceGapArgs:JSON.stringify(gapArgs),...(semantic?{semanticGroup:semantic.group,backdrop:semanticScope.backdrop,backgroundIndices:Object.freeze(semanticScope.backgrounds.map(r=>r.index))}:{}),style:Object.freeze({start,end,bold:role.bold,italic:false,ink:role.ink,underlineOffset:offset,underlineThickness:thickness}),sourceOnly:true,paintAuthority:false,saveAuthority:false});issuedOrdinaryUnderlineBindings.add(binding);result.push(binding);
   }
-  if(semanticScope&&result.filter(v=>v.semanticGroup!==undefined).length!==semanticScope.marks.length)return null;
+  if(semanticScope&&result.filter(v=>v.semanticGroup!==undefined).length!==semanticScope.marks.length||[...literalOwners.keys()].some(m=>!result.some(v=>v.index===m.pathIndex)))return null;
   return Object.freeze(result);
  }catch{return null;}
 }

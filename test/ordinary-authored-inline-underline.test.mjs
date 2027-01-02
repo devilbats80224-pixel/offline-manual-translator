@@ -287,3 +287,23 @@ test('actual Fo12 native FTPEN prefix underline belongs to the unchanged adjacen
  assert.deepEqual(bindOrdinaryAuthoredUnderline({...f,target:f.target.replace('FTPEN-1','FTPEN-2')}),[]);
  assert.equal(bindOrdinaryAuthoredUnderline({...f,annotations:[{rect:f.list.argsArray[3][2],subtype:'Link'}]}),null);
 });
+
+test('actual Fo17p4 two separately authored HT1714 SHOW paths relocate to both exact natural target occurrences',()=>{
+ const source='Next use IPA dampened HT1714 swabs to clean bottom curved corner surfaces along the entire length of the o-ring groove. Continue use of HT1714 swabs until contamination is no longer visible.',target='接著以 異丙醇（IPA） 沾濕 HT1714 無塵棉棒，沿 O-ring 溝槽的全長清潔底部弧形角落表面。持續使用 HT1714 棉棒，直到看不見污染物。';
+ const dims=[{show:446,path:449,box:[239.52000427246094,427.9800109863281,280.79998779296875,428.760009765625],y:429.78},{show:475,path:478,box:[432.6600036621094,413.5199890136719,473.94000244140625,414.29998779296875],y:415.32}];
+ const list={fnArray:new Array(484).fill(OPS.dependency),argsArray:new Array(484).fill(null)}, trace=[],roles=[],selected=[],boxes=[];
+ for(const d of dims){const [l,b,r,t]=d.box,h=10.98,ink='#0070c0',i=d.show,p=d.path;list.fnArray[i-1]=OPS.setFillRGBColor;list.argsArray[i-1]=[ink];list.fnArray[i]=OPS.showText;list.argsArray[i]=[[...'HT1714'].map(unicode=>({unicode}))];list.fnArray[i+1]=OPS.endMarkedContent;list.fnArray[i+2]=OPS.endText;list.fnArray[p]=OPS.constructPath;list.argsArray[p]=[OPS.fill,[[0,l,b,1,r,b,1,r,t,1,l,t,4]],d.box];list.fnArray[p+1]=OPS.beginText;list.fnArray[p+2]=OPS.beginMarkedContentProps;list.fnArray[p+3]=OPS.setTextMatrix;list.argsArray[p+3]=[[h,0,0,h,r,d.y]];trace.push({i,text:'HT1714',eligible:true,bounds:[l,d.y-.22*h,r,d.y+.88*h]});roles.push({index:i,text:'HT1714',ink,bold:false,italic:false});selected.push(i);boxes.push({x:l,y:d.y,w:r-l,h});}
+ const f={edition:'da6e0490784f56777ec6ae6275dee72acaa074d0554eeaffaf82fa67a25bb680',page:4,source,target,list,OPS,trace,roles,selected,boxes,annotations:[]};
+ const b=bindOrdinaryAuthoredUnderline(f);assert.equal(b?.length,2);assert.deepEqual(b.map(m=>m.index),[449,478]);assert.deepEqual(b.map(m=>m.style.start),[target.indexOf('HT1714'),target.lastIndexOf('HT1714')]);assert.deepEqual(b.map(m=>target.slice(m.style.start,m.style.end)),['HT1714','HT1714']);
+ assert.deepEqual([...bindOrdinaryAuthoredUnderlineDisplay(b,[[446],[475]],{groups:[[446],[475]]},list,OPS)],[449,478]);
+ assert.deepEqual(bindOrdinaryAuthoredUnderline({...f,target:target.replace('持續使用 HT1714','持續使用 HT1700')}),[]);assert.deepEqual(bindOrdinaryAuthoredUnderline({...f,selected:[446]}),[]);
+ assert.equal(bindOrdinaryAuthoredUnderline({...f,annotations:[{rect:dims[1].box,subtype:'Link'}]}),null);
+});
+
+test('actual Fig28b authored SKU mark is an ordinary native source owner, while original figure border and unrelated markup remain foreign',()=>{
+ const f=fixture({code:'HT5790S',source:'Fig 28b: Particles picked up using HT5790S MiraWIPES® after completely wiping with current fab wiper',target:'圖 28b：廠內原有的擦拭布擦完後，再用 HT5790S MiraWIPES® 高纖無塵布擦下的微粒。',page:7,box:[481.260009765625,509.2799987792969,527.1599731445312,509.8800048828125],y:510.7799987792969,h:10.020000457763672});
+ f.edition='288d7fb5a12303647d36b8100f719010ce415eb258279bc975275d7723ef76b3';
+ const marks=pdfVectorMarks(f.list,OPS);assert.ok(ordinaryAuthoredUnderlineCandidate({...f,marks}));const b=bindOrdinaryAuthoredUnderline(f);assert.equal(b?.length,1);assert.equal(f.target.slice(b[0].style.start,b[0].style.end),'HT5790S');
+ assert.equal(bindOrdinaryAuthoredUnderline({...f,annotations:[{rect:marks[0].box,subtype:'Link'}]}),null);
+ const s=ordinaryUnderlineTargetStyles({ink:'#000000',bold:false,italic:false},[],b,f.target);assert.deepEqual(s.filter(v=>v.underlineOffset!==undefined).map(v=>f.target.slice(v.start,v.end)),['HT5790S']);
+});
