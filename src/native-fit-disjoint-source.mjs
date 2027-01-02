@@ -58,7 +58,6 @@ export async function prepareNativeFitDisjointSource({source,sourceSha,pageNumbe
   task=open(sealed.slice());const doc=await task.promise;if(pageNumber>doc.numPages||!current())return null;
   const page=await doc.getPage(pageNumber);if(page.rotate!==0)return null;
   const raw=await page.getTextContent(),list=await page.getOperatorList(),viewport=page.getViewport({scale:2});
-  if(list.fnArray.length>6000)return null;
   const {section}=await extractNativePdfPageText({pg:page,raw,view:page.getViewport({scale:1}),p:pageNumber,OPS});
   const unit=section?.units?.[rowIndex];
   if(!unit||unit.text!==original||unit.orig!==original||unit.boxes?.length!==1||unit.boxes[0].noOverlay===true||section.units.filter(x=>x.text===original).length!==1)return null;

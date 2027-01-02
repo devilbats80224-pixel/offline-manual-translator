@@ -42,19 +42,19 @@ export async function proveDisjointNativeIccRasterSource({source,sourceSha,pageN
   const imageTable=resources.lookup(N('XObject')),colorTable=resources.lookup(N('ColorSpace')),stateTable=resources.lookup(N('ExtGState'));
   if(!(imageTable instanceof PDFDict)||!(colorTable instanceof PDFDict)||!(stateTable instanceof PDFDict)||imageTable.keys().length<1||colorTable.keys().length!==1||stateTable.keys().length!==1)return null;
   const colors=colorTable.lookup(colorTable.keys()[0]);if(!(colors instanceof PDFArray)||colors.size()!==2||s(colors.get(0))!=='/ICCBased'||!(colors.get(1) instanceof PDFRef))return null;
-  const icc=colors.lookup(1);if(!(icc instanceof PDFRawStream)||!same(keys(icc.dict),['/Alternate','/Filter','/Length','/N'])||s(icc.dict.get(N('Alternate')))!=='/DeviceRGB'||s(icc.dict.get(N('Filter')))!=='/FlateDecode'||!number(icc.dict.get(N('N')),3)||!number(icc.dict.get(N('Length')),icc.getContents().length)||icc.getContents().length<1||icc.getContents().length>65536)return null;
-  const profile=await readBoundedNativeContentStream(icc);if(!profile||profile.length<128||new DataView(profile.buffer,profile.byteOffset,profile.byteLength).getUint32(0)!==profile.length||String.fromCharCode(...profile.subarray(16,20))!=='RGB '||String.fromCharCode(...profile.subarray(36,40))!=='acsp'||!live())return null;
+  const icc=colors.lookup(1);if(!(icc instanceof PDFRawStream)||!same(keys(icc.dict),['/Alternate','/Filter','/Length','/N'])||s(icc.dict.get(N('Alternate')))!=='/DeviceRGB'||s(icc.dict.get(N('Filter')))!=='/FlateDecode'||!number(icc.dict.get(N('N')),3)||!number(icc.dict.get(N('Length')),icc.getContents().length)||icc.getContents().length<1)return null;
+  const profile=await readBoundedNativeContentStream(icc,{genericOwned:true,current:live});if(!profile||profile.length<128||new DataView(profile.buffer,profile.byteOffset,profile.byteLength).getUint32(0)!==profile.length||String.fromCharCode(...profile.subarray(16,20))!=='RGB '||String.fromCharCode(...profile.subarray(36,40))!=='acsp'||!live())return null;
   const images=Object.values(w.graphics.images),states=Object.values(w.graphics.extStates);
   if(images.length!==imageTable.keys().length||states.length!==1||images.some(x=>x.colorSpace!=='ICC3RGB'||x.mask!==false||x.smask!==false||x.imageMask!==false||x.alternate!==false)||!same(states[0],{Type:'ExtGState',OPM:1,OP:false,op:false,SA:false,SM:states[0].SM})||!Number.isFinite(states[0].SM)||states[0].SM<0||states[0].SM>1)return null;
   const imageFacts=[];
   for(const key of imageTable.keys()){
-   const ref=imageTable.get(key),image=imageTable.lookup(key);if(!(ref instanceof PDFRef)||!(image instanceof PDFRawStream)||!(image.dict.get(N('ColorSpace')) instanceof PDFRef)||image.dict.lookup(N('ColorSpace'))!==colors||s(image.dict.get(N('Filter')))!=='/DCTDecode'||!number(image.dict.get(N('Length')),image.getContents().length)||image.getContents().length<1||image.getContents().length>512*1024)return null;
+   const ref=imageTable.get(key),image=imageTable.lookup(key);if(!(ref instanceof PDFRef)||!(image instanceof PDFRawStream)||!(image.dict.get(N('ColorSpace')) instanceof PDFRef)||image.dict.lookup(N('ColorSpace'))!==colors||s(image.dict.get(N('Filter')))!=='/DCTDecode'||!number(image.dict.get(N('Length')),image.getContents().length)||image.getContents().length<1)return null;
    imageFacts.push([s(key),s(ref),await hash(image.getContents())]);
   }
   // Raw direct Do sequence, independently rendered named upright raster
   // placements. Reject Form/group/annotation/inline/mask/repeat pathways or
   // an incomplete transform stack. No geometry inferred from image count.
-  const raw=tokenize(Array.from(w.decodedBytes,v=>String.fromCharCode(v)).join(''));
+  const raw=tokenize(Array.from(w.decodedBytes,v=>String.fromCharCode(v)).join(''),{genericOwned:true});
   const directWords=new Set(['BT','CS','Do','ET','J','M','Q','S','SCN','T*','TD','TJ','Tc','Tf','Tj','Tm','Tw','W','cm','cs','d','f','g','gs','h','i','j','l','m','n','q','re','s','scn','w']);
   const colorAliases=new Set(['/DeviceRGB','/DeviceGray',...colorTable.keys().map(s)]);
   if(!raw||raw.some((t,i)=>t.kind==='word'&&(!directWords.has(t.word)||['CS','cs'].includes(t.word)&&!colorAliases.has(raw[i-1]?.word)||['SCN','scn'].includes(t.word)&&raw[i-1]?.kind!=='number')))return null;

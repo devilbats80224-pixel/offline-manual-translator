@@ -20,9 +20,9 @@ const fields=['/Ascent','/CapHeight','/Descent','/FontBBox','/FontFamily','/Font
 const exactTableNames=['OS/2','hhea','fpgm','prep','cvt '];
 function tables(bytes){
  try{
-  if(!fixed(bytes)||bytes.length<12||bytes.length>512*1024)return null;
+  if(!fixed(bytes)||bytes.length<12)return null;
   const d=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength),n=d.getUint16(4),t=new Map(),ranges=[];
-  if(d.getUint32(0)!==0x00010000||!n||n>128||12+n*16>bytes.length)return null;
+  if(d.getUint32(0)!==0x00010000||!n||12+n*16>bytes.length)return null;
   for(let i=0;i<n;i++){const p=12+i*16,k=String.fromCharCode(...bytes.subarray(p,p+4)),o=d.getUint32(p+8),l=d.getUint32(p+12);
    if(t.has(k)||!l||o<12+n*16||o+l>bytes.length||ranges.some(([a,b])=>o<b&&a<o+l))return null;
    t.set(k,bytes.slice(o,o+l));ranges.push([o,o+l]);}
@@ -34,7 +34,7 @@ function tables(bytes){
 }
 async function descriptorResources(source,pageNumber,names){
  const pdf=await PDFDocument.load(source,{updateMetadata:false,throwOnInvalidObject:true}),page=pdf.getPage(pageNumber-1),fonts=page.node.Resources()?.lookup(N('Font'));
- if(!(fonts instanceof PDFDict)||fonts.keys().length>32)return null;
+ if(!(fonts instanceof PDFDict))return null;
  const rows=[];
  for(const k of fonts.keys()){
   const root=fonts.lookup(k);if(!(root instanceof PDFDict))continue;

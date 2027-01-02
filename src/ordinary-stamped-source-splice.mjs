@@ -46,7 +46,7 @@ function actualExtraStampBlocks(doc,page,extra,sourcePage){
  const old=sourcePage.node.Resources().lookup(N('XObject')),xs=page.node.Resources().lookup(N('XObject'));
  if(!(xs instanceof PDFDict))return [];
  const pattern=new RegExp('(?:^|\\n)q\\n1 0 0 1 '+num+' '+num+' cm\\n1 0 0 1 0 0 cm\\n'+num+' 0 0 '+num+' 0 0 cm\\n1 0 0 1 0 0 cm\\n(/Image-\\d+) Do\\nQ(?=\\n|$)','gu'),out=[];
- for(const ref of extra){const data=raw(doc,ref);if(data.length>512*1024)return [];for(const m of ascii(data).matchAll(pattern)){
+ for(const ref of extra){const data=raw(doc,ref);for(const m of ascii(data).matchAll(pattern)){
   const k=N(m[5].slice(1)),o=xs.lookup(k);if(old?.has(k)||!(o instanceof PDFRawStream)||String(o.dict.get(N('Subtype')))!=='/Image')continue;
   out.push({box:{x:Number(m[1]),y:Number(m[2]),width:Number(m[3]),height:Number(m[4])},name:m[5]});
  }}return out;
@@ -61,7 +61,7 @@ export async function spliceOrdinaryStampedPage({source,sourceSHA,output,pageNum
   if(snap.some((r,i)=>!intersects(r.scope,boxes[i])||snap.some((q,j)=>i!==j&&(intersects(r.scope,q.scope)||intersects(boxes[i],boxes[j])))))return null;
   const a=await load(original),c=await load(candidate);if(!live()||a.getPageCount()!==c.getPageCount()||pageNumber>a.getPageCount())return null;
   const p=a.getPage(pageNumber-1),page=c.getPage(pageNumber-1),ar=refs(p),cr=refs(page),media=page.getMediaBox();
-  if(p.getRotation().angle!==0||page.getRotation().angle!==0||!same(p.getMediaBox(),media)||!same(p.getCropBox(),page.getCropBox())||ar.length!==1||cr.length<2||cr.length>32||[...ar,...cr].some(r=>!(r instanceof PDFRef))||new Set(cr.map(String)).size!==cr.length||boxes.some(q=>!contained(q,[media.x,media.y,media.x+media.width,media.y+media.height]))||!originalResourceSubset(a,c,p,page))return null;
+  if(p.getRotation().angle!==0||page.getRotation().angle!==0||!same(p.getMediaBox(),media)||!same(p.getCropBox(),page.getCropBox())||ar.length!==1||cr.length<2||[...ar,...cr].some(r=>!(r instanceof PDFRef))||new Set(cr.map(String)).size!==cr.length||boxes.some(q=>!contained(q,[media.x,media.y,media.x+media.width,media.y+media.height]))||!originalResourceSubset(a,c,p,page))return null;
   const sourceBytes=raw(a,ar[0]),matches=cr.filter(r=>equalReviewedFixedBytes(raw(c,r),sourceBytes));if(matches.length!==1||c.getPages().flatMap(refs).filter(r=>String(r)===String(matches[0])).length!==1||!onlyOneContentRef(c,matches[0]))return null;
   const chosen=matches[0],stamps=actualExtraStampBlocks(c,page,cr.filter(r=>r!==chosen),p),used=new Set();
   for(const r of snap){const hit=stamps.filter(s=>same(s.box,r.stampBox));if(hit.length!==1||used.has(hit[0].name))return null;used.add(hit[0].name);}

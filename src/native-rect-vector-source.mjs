@@ -16,7 +16,7 @@ const provenance=new WeakSet();
 export function exactRectVectorSourceWitness({list,OPS,view,annotationCount,allowInvisibleText=false}={}){
  try{
   const fnArray=own(list,'fnArray'),argsArray=own(list,'argsArray');
-  if(annotationCount!==0||typeof allowInvisibleText!=='boolean'||!box(view)||!dense(fnArray)||!dense(argsArray)||fnArray.length!==argsArray.length||fnArray.length<1||fnArray.length>6000)return null;
+  if(annotationCount!==0||typeof allowInvisibleText!=='boolean'||!box(view)||!dense(fnArray)||!dense(argsArray)||fnArray.length!==argsArray.length||fnArray.length<1)return null;
   const names=new Map([...textOps,...graphicOps].map(k=>[OPS[k],k]).filter(([n])=>Number.isInteger(n)));
   if(!Number.isInteger(OPS.constructPath)||!Number.isInteger(OPS.fill)||!Number.isInteger(OPS.eoFill))return null;
   const stack=[],marked=[],rects=[],records=[];let m=[1,0,0,1,0,0],ink='#000000',inText=false,mode=0;

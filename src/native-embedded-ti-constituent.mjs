@@ -16,9 +16,9 @@ export function verifiedEmbeddedBoldTi(font,glyph){
   if(font?.fontExtraProperties!==true||glyph?.originalCharCode!==0x19f||glyph.width!==585||
      typeof glyph.fontChar!=='string'||glyph.fontChar.length!==1||!(font.toFontChar instanceof Map))return false;
   const data=font.data;
-  if(!(data instanceof Uint8Array)||Object.getPrototypeOf(data)!==Uint8Array.prototype||data.length<1024||data.length>2*1024*1024)return false;
+  if(!(data instanceof Uint8Array)||Object.getPrototypeOf(data)!==Uint8Array.prototype||data.length<12)return false;
   const v=new DataView(data.buffer,data.byteOffset,data.byteLength),u16=a=>v.getUint16(a),s16=a=>v.getInt16(a),u32=a=>v.getUint32(a);
-  if(u32(0)!==0x00010000||u16(4)<5||u16(4)>32||12+16*u16(4)>data.length)return false;
+  if(u32(0)!==0x00010000||u16(4)<5||12+16*u16(4)>data.length)return false;
   const table=new Map();
   for(let i=0;i<u16(4);i++){
    const a=12+16*i,tag=String.fromCharCode(...data.slice(a,a+4)),start=u32(a+8),length=u32(a+12);
@@ -28,7 +28,7 @@ export function verifiedEmbeddedBoldTi(font,glyph){
   const c=table.get('cmap'),head=table.get('head'),loc=table.get('loca'),glyf=table.get('glyf'),maxp=table.get('maxp');
   if(!c||!head||!loc||!glyf||!maxp||c.length<16||head.length<54||maxp.length<6||s16(head.start+50)!==1)return false;
   const total=u16(maxp.start+4);
-  if(total<=0x225||total>16000||loc.length<(total+1)*4||u16(c.start)!==0||u16(c.start+2)!==1||
+  if(total<=0x225||loc.length<(total+1)*4||u16(c.start)!==0||u16(c.start+2)!==1||
      u16(c.start+4)!==3||u16(c.start+6)!==1)return false;
   const format=c.start+u32(c.start+8);
   if(format<c.start+12||format+16>c.start+c.length||u16(format)!==4)return false;
