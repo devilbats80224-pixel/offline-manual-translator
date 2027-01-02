@@ -247,6 +247,17 @@ test('mixed authored palette and exact nonwhite local backing support only selec
  assert.equal(reconcileOrdinaryLocalOwnerInk({...args,sourceAllowed:(x,y)=>x!==5}),null);
 });
 
+test('authenticated selected source ink may be sparse or dense without a fixed pixel count or coverage ratio',()=>{
+ const w=5,h=5,blank=()=>new Uint8ClampedArray(w*h*4).fill(255);
+ for(const count of [1,20])for(const [color,read,palette] of [[[255,0,0,255],reconcileOrdinaryWhiteLabelSourceInk,undefined],[[0,102,204,255],reconcileOrdinaryLocalOwnerInk,['#0066cc']]]){
+  const clean=blank(),local=clean.slice();for(let k=0;k<count;k++)local.set(color,k*4);
+  const args={localOriginal:local,localClean:clean,mounted:local.slice(),w,h,palette,sourceAllowed:(x,y)=>y*w+x<count,extraAllowed:()=>false};
+  const result=read(args);assert.ok(result,`exact source count ${count}`);assert.equal(result.localCount,count);assert.equal(result.hostCount,count);assert.deepEqual(result.pixels,clean);assert.equal(result.paintAuthority,false);
+  assert.equal(read({...args,sourceAllowed:(x,y)=>y*w+x<count-1}),null,'foreign ownership still rejects even one pixel');
+  assert.equal(read({...args,localOriginal:clean,mounted:clean}),null,'no demonstrated source change');
+ }
+});
+
 test('authenticated local owner host merges only selected pixel delta while preserving earlier neighbor exactly',()=>{
  const original=new Uint8ClampedArray(24).fill(255),rendered=original.slice(),host=original.slice();
  rendered.set([0,51,204,255],4);host.set([51,50,49,255],16);

@@ -454,7 +454,7 @@ export function reconcileOrdinaryWhiteLabelSourceInk({localOriginal,localClean,m
   for(let k=0;k<lo.length;k++)if(lo[k]!==lc[k]){
    const x=k%w,y=Math.floor(k/w),i=k*4;if(!red(localOriginal,i)||!opaqueWhite(localClean,i)||!sourceAllowed(x,y))return null;mask[k]=1;localCount++;
   }
-  if(localCount<8||localCount>w*h*.65)return null;
+  if(!localCount)return null;
   for(let k=0;k<lo.length;k++){
    const x=k%w,y=Math.floor(k/w),i=k*4,changed=lo[k]!==mo[k];let selected=mask[k]===1;
    if(changed){mismatchCount++;if(!allowMismatch)return null;
@@ -473,7 +473,7 @@ export function reconcileOrdinaryWhiteLabelSourceInk({localOriginal,localClean,m
    }
    if(selected&&red(mounted,i)){out.set([255,255,255,255],i);hostCount++;bounds=[Math.min(bounds[0],x),Math.min(bounds[1],y),Math.max(bounds[2],x+1),Math.max(bounds[3],y+1)];}
   }
-  if(hostCount<8||hostCount>w*h*.65||!valid(bounds))return null;
+  if(!hostCount||!valid(bounds))return null;
   return Object.freeze({pixels:out,localCount,hostCount,extraCount,mismatchCount,bounds:Object.freeze(bounds),sourceOnly:true,paintAuthority:false});
  }catch{return null;}
 }
@@ -484,13 +484,13 @@ export function reconcileOrdinaryWhiteLabelSourceInk({localOriginal,localClean,m
 // does not authorize a rectangle fill or advance native Save authority.
 export function reconcileOrdinaryLocalOwnerInk({localOriginal,localClean,mounted,w,h,palette,allowMismatch=false,sourceAllowed,extraAllowed}={}){
  try{
-  if(!Number.isSafeInteger(w)||!Number.isSafeInteger(h)||w<1||h<1||![localOriginal,localClean,mounted].every(a=>reviewedFixedBytes(a,true)&&a.length===w*h*4)||!Array.isArray(palette)||!palette.length||palette.length>8||palette.some(s=>!/^#[0-9a-f]{6}$/u.test(s))||typeof sourceAllowed!=='function'||typeof extraAllowed!=='function')return null;
+  if(!Number.isSafeInteger(w)||!Number.isSafeInteger(h)||w<1||h<1||![localOriginal,localClean,mounted].every(a=>reviewedFixedBytes(a,true)&&a.length===w*h*4)||!Array.isArray(palette)||!palette.length||palette.some(s=>!/^#[0-9a-f]{6}$/u.test(s))||typeof sourceAllowed!=='function'||typeof extraAllowed!=='function')return null;
   const inks=palette.map(s=>[1,3,5].map(i=>parseInt(s.slice(i,i+2),16))),lo=wordData(localOriginal),lc=wordData(localClean),mo=wordData(mounted),mask=new Uint8Array(w*h),out=new Uint8ClampedArray(copyReviewedFixedBytes(mounted,true));let localCount=0,hostCount=0,mismatchCount=0,bounds=[w,h,0,0];
   // Exact measured source foreground over its unchanged backing (at most
   // one integer rounding level per channel, no free color tolerance).
   const composited=(p,i)=>{if(p[i+3]!==255||localClean[i+3]!==255)return false;return inks.some(ink=>{let low=0,high=1;for(let c=0;c<3;c++){const b=localClean[i+c],d=ink[c]-b,x=p[i+c]-b;if(!d){if(x!==0)return false;continue;}const a=(x-.51)/d,z=(x+.51)/d;low=Math.max(low,Math.min(a,z));high=Math.min(high,Math.max(a,z));if(high<low)return false;}return high>=Math.max(low,0)&&high>0;});};
   for(let k=0;k<lo.length;k++)if(lo[k]!==lc[k]){const x=k%w,y=Math.floor(k/w),i=k*4;if(!sourceAllowed(x,y)||localOriginal[i+3]!==255||localClean[i+3]!==255)return null;mask[k]=1;localCount++;}
-  if(localCount<8||localCount>w*h*.65)return null;
+  if(!localCount)return null;
   for(let k=0;k<lo.length;k++){
    const x=k%w,y=Math.floor(k/w),i=k*4;let selected=mask[k]===1;
    if(lo[k]!==mo[k]){mismatchCount++;if(!allowMismatch)return null;
@@ -500,7 +500,7 @@ export function reconcileOrdinaryLocalOwnerInk({localOriginal,localClean,mounted
    }
    if(selected&&mo[k]!==lc[k]){out.set(localClean.subarray(i,i+4),i);hostCount++;bounds=[Math.min(bounds[0],x),Math.min(bounds[1],y),Math.max(bounds[2],x+1),Math.max(bounds[3],y+1)];}
   }
-  return hostCount>=8&&hostCount<=w*h*.65&&valid(bounds)?Object.freeze({pixels:out,localCount,hostCount,mismatchCount,bounds:Object.freeze(bounds),sourceOnly:true,paintAuthority:false}):null;
+  return hostCount>0&&valid(bounds)?Object.freeze({pixels:out,localCount,hostCount,mismatchCount,bounds:Object.freeze(bounds),sourceOnly:true,paintAuthority:false}):null;
  }catch{return null;}
 }
 // Narrow local Preview-only native equipment label. An opaque raster/vector
