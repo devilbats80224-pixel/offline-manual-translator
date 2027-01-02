@@ -71,7 +71,7 @@ function currentClosedRecipeTerms(g,terms,profile,source){
  for(const [key,value] of [['nitride passivation layer','氮化物鈍化層'],['wet wipe','濕擦']])if(checked.get(key)===value){if(baseline.has(key))checked.set(key,baseline.get(key));else checked.delete(key);}
  return compatibleReviewedParagraphTerms(checked,profile,source);
 }
-export async function prepareReconstructedFullRawDrafts({doc,section,terms,profile,current,committedCurrent,committedWholeCurrent,blocked,blockedApprovedGroup=blocked,established,automatic,translate,lookupWhole,onCanonicalReady}={}){
+export async function prepareReconstructedFullRawDrafts({doc,section,terms,profile,current,committedCurrent,committedWholeCurrent,currentApprovedGroup,blocked,blockedApprovedGroup=blocked,established,automatic,translate,lookupWhole,onCanonicalReady}={}){
  const selected=new Map();
  try{
   if(!doc||!section||doc.sections?.[section.p-1]!==section||!(terms instanceof Map)||[current,committedCurrent,blocked,established,automatic,translate].some(f=>typeof f!=='function')||current()!==true)return selected;
@@ -118,7 +118,8 @@ export async function prepareReconstructedFullRawDrafts({doc,section,terms,profi
    const passive=()=>structural()&&members.every(u=>u.text===u.orig&&rawNativeOwnerUnresolved(u));
    const sourceLive=()=>{if(!valid)return false;try{
     const invoke=f=>passive()&&f()===true&&passive();
-    return valid=invoke(committed?(g.exactSupplementalWhole&&typeof committedWholeCurrent==='function'?committedWholeCurrent:committedCurrent):current)&&invoke(g.current)&&(!literal||invoke(literalCurrent))&&intents.every(f=>invoke(f))&&members.every(u=>invoke(()=>admissionBlocked(u,u.orig)===false)&&invoke(()=>admissionBlocked(u,g.source)===false)&&(!logicalRole||invoke(()=>admissionBlocked(u,prior.source)===false)))&&passive();
+    const lifecycle=g.approvedCurrentGroup===true&&typeof currentApprovedGroup==='function'?()=>currentApprovedGroup(g):committed?(g.exactSupplementalWhole&&typeof committedWholeCurrent==='function'?committedWholeCurrent:committedCurrent):current;
+    return valid=invoke(lifecycle)&&invoke(g.current)&&(!literal||invoke(literalCurrent))&&intents.every(f=>invoke(f))&&members.every(u=>invoke(()=>admissionBlocked(u,u.orig)===false)&&invoke(()=>admissionBlocked(u,g.source)===false)&&(!logicalRole||invoke(()=>admissionBlocked(u,prior.source)===false)))&&passive();
    }catch{return valid=false;}};
    const live=()=>{if(!sourceLive())return false;try{return valid=(!lookupLease||lookupLease.current())&&sourceLive();}catch{return valid=false;}};
    if(!live())continue;
@@ -142,7 +143,7 @@ export async function prepareReconstructedFullRawDrafts({doc,section,terms,profi
    const exactLiteral=canonical&&literal&&literalCurrent()&&draft?.text===readingSource&&screenReading(readingSource,draft.text,{maintenance:true}).state==='exact-printed-literal';
    if(!live()||!draft||draft.untranslated||draft.issue||typeof draft.text!=='string'||g.currentClosedSemantic===true&&(draft.verifiedProcedure!==true||draft.review||draft.text!==g.expectedTarget)||g.exactSupplementalWhole&&!printedNumericInvariant(readingSource,draft.text).exact||(!exactLiteral&&(draft.text===readingSource||!admitsDomainSentence(readingSource,draft.text)||screenReading(readingSource,draft.text,{maintenance:true}).state!=='reading-screen-clear'||logicalRole&&!reconstructedPrintedRoleScreen(prior.source,draft.text)?.accepted))||!live())continue;
    const token=Object.freeze({current:live,sourceOnly:true,paintAuthority:false,automaticStore:false,approvedCurrentGroup:g.approvedCurrentGroup===true});
-   const state={doc,section,units,members,exactSupplementalWhole:g.exactSupplementalWhole===true,source:readingSource,target:draft.text,ordinals:g.ordinals,canonical,prior:canonical?prior:null,
+   const state={doc,section,units,members,approvedCurrentGroup:g.approvedCurrentGroup===true,exactSupplementalWhole:g.exactSupplementalWhole===true,source:readingSource,target:draft.text,ordinals:g.ordinals,canonical,prior:canonical?prior:null,
     role:canonical?logicalRole.role:null,rawSourceSHA:g.sourceSHA,live,passive,pending:()=>!committed,commit(){committed=true;}};
    fullRawDraftTokens.set(token,state);for(const u of members)selected.set(u,token);
   }
@@ -173,18 +174,22 @@ export function commitReconstructedFullRawDrafts({doc,body,tokens}={}){
   const states=tokens.map(t=>fullRawDraftTokens.get(t));if(states.some(s=>!s||s.doc!==doc||!s.live())||new Set(states.flatMap(s=>s.ordinals)).size!==states.reduce((n,s)=>n+s.ordinals.length,0))return false;
   const section=states[0].section,lines=body.lines,result=body.result,unresolved=body.unresolved;
   if(!Array.isArray(lines)||!Array.isArray(result)||!Array.isArray(unresolved)||lines.length!==section.units.length||result.length!==lines.length||unresolved.length!==lines.length||states.some(s=>s.section!==section))return false;
-  const snapshot=JSON.stringify([lines,result,unresolved]),passive=()=>body.lines===lines&&body.result===result&&body.unresolved===unresolved&&JSON.stringify([lines,result,unresolved])===snapshot&&states.every(s=>s.passive()&&s.ordinals.every(i=>section.units[i].orig===lines[i]&&result[i]===lines[i]&&unresolved[i]===true));
+  const snapshot=JSON.stringify([lines,result,unresolved]),bodyCurrent=()=>body.lines===lines&&body.result===result&&body.unresolved===unresolved&&JSON.stringify([lines,result,unresolved])===snapshot,passiveState=s=>bodyCurrent()&&s.passive()&&s.ordinals.every(i=>section.units[i].orig===lines[i]&&result[i]===lines[i]&&unresolved[i]===true),passive=()=>states.every(passiveState);
   if(!passive())return false;
   for(const state of states)state.commit();
   let valid=true;const current=()=>{try{return valid=valid&&passive()&&states.every(s=>s.live())&&passive();}catch{return valid=false;}};
   if(!current())return false;
-  fullRawDraftBodies.set(body,{doc,current,states});for(const token of tokens)usedFullRawDrafts.add(token);return true;
+  // Whole-card display may remain atomic, but exact disjoint committed
+  // supplemental owners have their own sticky source custody. Revoking
+  // one related owner does not erase another independently verified source.
+  const stateLeases=new Map(states.map(s=>{let valid=true;return [s,()=>{try{return valid=valid&&passiveState(s)&&s.live()&&passiveState(s);}catch{return valid=false;}}];}));
+  fullRawDraftBodies.set(body,{doc,current,states,stateLeases});for(const token of tokens)usedFullRawDrafts.add(token);return true;
  }catch{return false;}
 }
 export function readCommittedExactSupplementalWhole({doc,body,ordinals}={}){
- try{const value=fullRawDraftBodies.get(body);if(!value||value.doc!==doc||!value.current()||!Array.isArray(ordinals))return null;
+ try{const value=fullRawDraftBodies.get(body);if(!value||value.doc!==doc||!Array.isArray(ordinals))return null;
   const found=value.states.filter(s=>s.exactSupplementalWhole&&!s.canonical&&s.ordinals.length===ordinals.length&&s.ordinals.every((i,k)=>i===ordinals[k]));
-  if(found.length!==1)return null;const state=found[0],current=()=>value.current()&&state.live();
+  if(found.length!==1||!found[0].approvedCurrentGroup&&!value.current())return null;const state=found[0],current=()=>state.approvedCurrentGroup?value.stateLeases.get(state)?.()===true:value.current()&&state.live();
   if(!current())return null;const receipt=Object.freeze({source:state.source,target:state.target,ordinals:state.ordinals,sourceSHA:state.rawSourceSHA,current,sourceOnly:true,paintAuthority:false,automaticStore:false});
   exactSupplementalReceipts.set(receipt,{doc,body,value,state});return receipt;
  }catch{return null;}
@@ -196,9 +201,9 @@ export function readCurrentCommittedSupplementalReceipt(receipt,{doc,body,ordina
  try{const r=exactSupplementalReceipts.get(receipt);return r&&r.doc===doc&&r.body===body&&r.value===fullRawDraftBodies.get(body)&&Array.isArray(ordinals)&&receipt.ordinals.length===ordinals.length&&receipt.ordinals.every((i,k)=>i===ordinals[k])&&receipt.current()?receipt:null;}catch{return null;}
 }
 export function readCommittedExactSupplementalGroups({doc,body}={}){
- try{const value=fullRawDraftBodies.get(body);if(!value||value.doc!==doc||!value.current())return Object.freeze([]);
-  const out=value.states.filter(s=>s.exactSupplementalWhole&&!s.canonical).map(s=>readCommittedExactSupplementalWhole({doc,body,ordinals:s.ordinals}));
-  return out.every(Boolean)&&value.current()?Object.freeze(out):Object.freeze([]);
+ try{const value=fullRawDraftBodies.get(body);if(!value||value.doc!==doc)return Object.freeze([]);
+  const out=value.states.filter(s=>s.exactSupplementalWhole&&!s.canonical).map(s=>readCommittedExactSupplementalWhole({doc,body,ordinals:s.ordinals})).filter(Boolean);
+  return Object.freeze(out.filter(r=>r.current()));
  }catch{return Object.freeze([]);}
 }
 export function readReconstructedFullRawDraftSection({doc,body,canonical=false}={}){

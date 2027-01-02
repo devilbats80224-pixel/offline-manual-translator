@@ -9,6 +9,7 @@ import {prepareReconstructedFullRawDrafts,commitReconstructedFullRawDrafts,readC
 import {detectDocumentProfile} from '../src/document-profile.mjs';
 import {parseGlossary} from '../src/core.mjs';
 import {defaultTerms} from '../src/glossary.mjs';
+import {holdStaleFallbackOwner,revokeStaleFallbackOwnerDrafts} from '../src/current-fallback-owner-draft.mjs';
 
 function fixture(){
  const p=packs.find(x=>x.id==='tel-rie-pc'),b=readEarlyBundledDraft({sha:p.rawSHA,bytes:p.rawBytes,recipe:p.recipe}).body[0];
@@ -39,8 +40,8 @@ test('actual application resolves exact current group before old paragraph and h
  const start=s.indexOf('const currentWhole=fullRawDrafts.get(u)'),old=s.indexOf('const recoveredHistorical=recoveredHistoricalOwners.get(u)',start),paragraph=s.indexOf('const grouped=await paragraphDraft(u,lane)',start);
  assert.ok(start>0&&old>start&&paragraph>old);
  const actual=s.slice(start,old),unit={text:'original'},proof={approvedCurrentGroup:true,current:()=>true};
- const read=new Function('fullRawDrafts','u',actual+'return null;');assert.equal(read(new Map([[unit,proof]]),unit)?.fullRawDraft,proof);
- assert.throws(()=>read(new Map([[unit,{...proof,current:()=>false}]]),unit));assert.equal(read(new Map([[unit,{...proof,approvedCurrentGroup:false}]]),unit),null);
+ const read=new Function('holdStaleFallbackOwner','fullRawDrafts','u',actual+'return null;').bind(null,holdStaleFallbackOwner);assert.equal(read(new Map([[unit,proof]]),unit)?.fullRawDraft,proof);
+ assert.equal(read(new Map([[unit,{...proof,current:()=>false}]]),unit).a.issue,'current-source-owner-held');assert.equal(read(new Map([[unit,{...proof,approvedCurrentGroup:false}]]),unit),null);
 });
 
 
@@ -65,4 +66,37 @@ test('actual DOM mount admits current independent approved whole source with no 
  const foreign=fixture();foreign.doc.fileDigest='a'.repeat(64);assert.equal(foreign.mount(foreign.el,foreign.j,foreign.body),null);assert.equal(foreign.calls(),0);
  const stale=fixture();stale.raw.items[13].transform[4]++;assert.equal(stale.mount(stale.el,stale.j,stale.body),null);assert.equal(stale.calls(),1);
  const override=fixture();override.block();assert.equal(override.mount(override.el,override.j,override.body),null);assert.equal(override.calls(),1);
+});
+
+test('Fo16 page five approved whole owners survive unrelated prior-page memory changes, only relevant stale group is held', async()=>{
+ const p=packs.find(x=>x.id==='foamtec-16'),page=5,original=p.nativeSkeleton[page-1].units.map(u=>u.orig),items=original.map((str,i)=>({str,dir:'ltr',transform:[10,0,0,10,35,1200-i*20],width:Math.min(str.length*3,520),height:10,hasEOL:true,fontName:'F1'})),raw={items};
+ const section={p:page,label:'PDF 第 5 頁',view:{width:600,height:1400,rotation:0,viewBox:[0,0,600,1400],transform:[1,0,0,-1,0,1400]},units:items.map(item=>({text:item.str,orig:item.str,tr:null,boxes:[{...nativeLineSourceProjection([item]),noOverlay:false}]}))};
+ recordNativeItemOwnership(raw,section,new Map(section.units.map((u,i)=>[u.boxes[0],[i]])));
+ const sections=Array.from({length:p.pages},(_,i)=>i===page-1?section:{p:i+1,label:'PDF 第 '+(i+1)+' 頁',units:[]}),doc={fileDigest:p.rawSHA,sections,scannedPages:[],renderComparison(){throw Error('no paint');}};doc.nativeSourceItemAt=bindNativeItemOwnershipDocument(sections,p.rawSHA);
+ const profile='fab',terms=parseGlossary(defaultTerms(profile)),body={label:section.label,lines:original.slice(),result:original.slice(),unresolved:original.map(()=>true)};
+ const groups=readCurrentApprovedNativeWholeGroups(doc,page);assert.deepEqual(groups.map(g=>g.ordinals),[[5,6],[9,10,11,12],[14,15]]);
+ let unrelatedMemory='old',related=false,secondRelated=false;
+ const selected=await prepareReconstructedFullRawDrafts({doc,section,terms,profile,current:()=>unrelatedMemory==='old',committedCurrent:()=>unrelatedMemory==='old',committedWholeCurrent:()=>unrelatedMemory==='old',currentApprovedGroup:(g)=>(!related||g.ordinals[0]!==5)&&(!secondRelated||g.ordinals[0]!==9),blocked:()=>false,blockedApprovedGroup:()=>false,established:async()=>false,automatic:async()=>false,translate:()=>assert.fail('approved source never inferred')});
+ assert.equal(selected.size,8);const g1=selected.get(section.units[5]),g2=selected.get(section.units[9]),g3=selected.get(section.units[14]);unrelatedMemory='learned-other-page';
+ assert.ok(g1.current());assert.ok(g2.current());assert.ok(g3.current());
+ related=true;assert.equal(g1.current(),false);assert.equal(g2.current(),true);assert.equal(g3.current(),true);
+ assert.equal(commitReconstructedFullRawDrafts({doc,body,tokens:[g2,g3]}),true);
+ assert.equal(readCommittedExactSupplementalWhole({doc,body,ordinals:[5,6]}),null);assert.equal(readCommittedExactSupplementalWhole({doc,body,ordinals:[9,10,11,12]})?.target,groups[1].expectedTarget);
+ secondRelated=true;assert.equal(readCommittedExactSupplementalWhole({doc,body,ordinals:[9,10,11,12]}),null);assert.equal(readCommittedExactSupplementalWhole({doc,body,ordinals:[14,15]})?.target,groups[2].expectedTarget);
+});
+
+test('mixed page commit keeps successful exact sibling drafts and retires only stale owner source/target authority',async()=>{
+ const app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8');
+ const units=['original 1','original 2','original 3','original 4'].map(text=>({text,orig:text,tr:null,put(v){this.tr=v}}));
+ const group={},bad=()=>false,good=()=>true;
+ const drafts=units.map((u,i)=>({u,a:{text:'譯文'+i,review:false},remembered:null,builtinText:null,autoHit:null,fallbackCurrent:i===1?bad:good,...(i===1||i===2?{fullRawDraft:group}:{}),onlineDraftCandidate:{target:'舊詞義'}}));
+ const observed=[],checked=revokeStaleFallbackOwnerDrafts(drafts,(n)=>observed.push(n));
+ assert.deepEqual(observed,[1,2]);assert.deepEqual(checked.map(d=>d.a.text),['譯文0','original 2','original 3','譯文3']);assert.ok(checked[1].a.untranslated);assert.ok(checked[2].a.untranslated);assert.equal(checked[1].onlineDraftCandidate,undefined);assert.equal(checked[2].fullRawDraft,undefined);assert.equal(checked[0],drafts[0]);assert.equal(checked[3],drafts[3]);
+ // Actual owner commit loop consumes these exact sanitized drafts and
+ // preserves successful siblings.
+ const start=app.indexOf('for(let ordinal=0;ordinal<drafts.length;ordinal++){'),end=app.indexOf('if(evidence.officeCurrent',start),head=app.slice(start,end);assert.ok(start>0&&end>start);
+ const {staleFallbackOwnerDraft}=await import('../src/current-fallback-owner-draft.mjs');
+ const run=new Function('drafts','staleFallbackOwnerDraft','holdStaleFallbackOwner','updateBodyProgress','s', 'const lines=[],result=[],held=[];'+head+' u.put(draft.untranslated?null:draft.text); lines.push(u.text);result.push(draft.text);held.push(Boolean(draft.untranslated));}return {lines,result,held};');
+ const actual=run(checked,staleFallbackOwnerDraft,holdStaleFallbackOwner,()=>{}, {p:5});assert.deepEqual(actual.result,['譯文0','original 2','original 3','譯文3']);assert.deepEqual(actual.held,[false,true,true,false]);assert.deepEqual(units.map(u=>u.tr),['譯文0',null,null,'譯文3']);
+ assert.ok(!app.includes("throw Error('備援譯文來源或詞庫已變動，請重新處理此頁。')"));
 });
