@@ -162,3 +162,13 @@ test('exact approved Fo13 p5 two target rows use genuine protected-aware geometr
  assert.ok(fo13ProtectedTileGeometryCurrent(rows[1]));
  for(const bad of [{...rows[1],inkExclusion:[rows[1].box.slice()]},{...rows[1],inkExclusion:[],placement:{...rows[1].placement,y:rows[1].box[1]+.1}},{...rows[1],fo13ProtectedTileGeometry:rows[0].fo13ProtectedTileGeometry}]){assert.equal(fo13ProtectedTileGeometryCurrent(bad),false);assert.equal(await paintDisplayNativeCjkCandidate({...args,rows:[rows[0],bad]}),null);}
 });
+
+test('native searchable carrier keeps complete long current rows and actual Type3 code inventory beyond old 96 limit',async()=>{
+ const {appendDisplayScopedPageCarriers}=await import('../src/pdf-native-chinese-carrier.mjs'),{getDocument}=await import('pdfjs-dist/legacy/build/pdf.mjs');
+ const d=await PDFDocument.create(),p=d.addPage([1000,150]);p.node.set(N('Resources'),d.context.obj({Font:{}}));
+ p.node.set(N('Contents'),d.context.obj([d.context.register(d.context.flateStream('q Q'))]));
+ const visiblePdf=await d.save(),localized=Array.from({length:120},(_,i)=>String.fromCharCode(0x4e00+i)).join(''),box=[20,20,950,120];
+ const out=await appendDisplayScopedPageCarriers({visiblePdf,visibleSha:sha(visiblePdf),pageNumber:1,displayRotation:0,rows:[{box,localized,placement:{x:25,y:60,size:6},measure:()=>1}]});
+ assert.ok(out);
+ const job=getDocument({data:out.slice(),disableFontFace:true,useSystemFonts:false});try{const page=await(await job.promise).getPage(1);const text=(await page.getTextContent()).items.map(v=>v.str).join('');assert.equal(text,localized);}finally{await job.destroy();}
+});

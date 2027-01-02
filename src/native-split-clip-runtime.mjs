@@ -9,7 +9,7 @@ import {adjacentOperatorSnapshot} from './rotated-native-frame.mjs';
 import {extractNativePdfPageText} from './native-page-text.mjs';
 import {nativeSourceGraph} from './source-graphic-inventory.mjs';
 import {nativeAssociationGraphOwn,captureDocumentSourceContext,captureImageCoverageContext,pageSourceContextCurrent,ownPageSourceContextCurrent,screenReading} from './upload-coverage.mjs';
-import {boundedSourceSHA256} from './bounded-source-sha.mjs';
+import {exactSourceSHA256 as boundedSourceSHA256} from './bounded-source-sha.mjs';
 import {bindNativeRecoveredTranslationAuthority} from './native-recovered-translation-authority.mjs';
 import {createOptionalPdfArtworkWait} from './pdf-optional-artwork.mjs';
 import {parseGlossary,renderText} from './core.mjs';
@@ -44,7 +44,7 @@ const canonicalGraph=s=>{
 };
 const identicalCandidate=(a,b)=>!!a&&!!b&&a.source===b.source&&a.originalSource===b.originalSource&&a.geometry===b.geometry&&same(a.rawIndices,b.rawIndices)&&same(a.operators,b.operators)&&same(a.glyphChars,b.glyphChars);
 const damagedLexical=s=>s.replace(/\s/gu,'').replace(/[\uFB00-\uFB06]/gu,c=>c.normalize('NFKC'));
-const splits=u=>typeof u.orig==='string'&&u.orig.length>2&&u.orig.length<=240&&u.orig.length%2===0&&u.orig.slice(0,u.orig.length/2)===u.orig.slice(u.orig.length/2)&&u.boxes?.length===1;
+const splits=u=>typeof u.orig==='string'&&u.orig.length>2&&u.orig.length%2===0&&u.orig.slice(0,u.orig.length/2)===u.orig.slice(u.orig.length/2)&&u.boxes?.length===1;
 const damaged=u=>typeof u.orig==='string'&&u.orig.length<=4096&&u.orig.includes('\ufffd')&&u.text===u.orig;
 export function mayHaveSplitClipNativeRows(section){
  return Array.isArray(section?.units)&&(section.view?.rotation===90&&section.units.some(splits)||section.view?.rotation===0&&section.units.some(damaged));
@@ -84,7 +84,7 @@ function damagedStream(list,OPS){
 }
 export function captureSplitClipNativePage({section,items,list,OPS}={}){
  try{
-  if(!mayHaveSplitClipNativeRows(section)||!nativeAssociationGraphOwn({fileDigest:'source',sections:[section]})||!Array.isArray(items)||items.length>1500)return null;
+  if(!mayHaveSplitClipNativeRows(section)||!nativeAssociationGraphOwn({fileDigest:'source',sections:[section]})||!Array.isArray(items))return null;
   const stream=section.view.rotation===0?damagedStream(list,OPS):null;
   const selected=section.units.flatMap((unit,ordinal)=>{
    if(section.view.rotation===0){const c=damaged(unit)?damagedStructure(section,unit,items,stream):null;return c?[Object.freeze({ordinal,unit,c,kind:'damaged-ligature'})]:[];}
@@ -131,7 +131,7 @@ export function currentNativeRotatedClipCandidate(doc,section,unit){
 }
 export async function prepareSplitClipNativeInputs({candidate,doc,section,edition,source,OPS,open,revision,readRevision,current=()=>false,signal}={}){
  const r=candidates.get(candidate);
- if(!r||r.doc!==doc||r.edition!==edition||r.section!==section||doc?.fileDigest!==edition||!/^[a-f0-9]{64}$/u.test(edition??'')||!(source instanceof Uint8Array)||!source.length||source.length>60*1024*1024||
+ if(!r||r.doc!==doc||r.edition!==edition||r.section!==section||doc?.fileDigest!==edition||!/^[a-f0-9]{64}$/u.test(edition??'')||!(source instanceof Uint8Array)||!source.length||
    typeof open!=='function'||typeof readRevision!=='function'||signal?.aborted)return [];
  const page=section.p,whole=captureDocumentSourceContext(doc),context=captureImageCoverageContext(doc,page,revision,whole);
  let active=true,graphBound=false;
@@ -172,14 +172,13 @@ export async function prepareSplitClipNativeInputs({candidate,doc,section,editio
    // original worker. Keep typed arrays for the reviewed glyph-shape helper.
    for(const [id,chars] of ligatureStream.needed){
     if(!neededFonts.has(id))continue;
-    if(chars.size>128||fonts.size>=32)throw Error('source font proof budget');
     const font=await wait(artwork.read(pg.commonObjs,id));fonts.set(id,font);
     if(font.loadedName!==id||font.disableFontFace!==true)continue;
     const glyphs=new Map();paths.set(font,glyphs);
     for(const ch of chars){
-     if(typeof ch!=='string'||ch.length>8)throw Error('source glyph identity');
+     if(typeof ch!=='string')throw Error('source glyph identity');
      const obj=await wait(artwork.read(pg.commonObjs,font.loadedName+'_path_'+ch));
-     if(!obj?.path||obj.path.length>4096||!ArrayBuffer.isView(obj.path))throw Error('source glyph path');
+     if(!obj?.path||!ArrayBuffer.isView(obj.path))throw Error('source glyph path');
      glyphs.set(ch,obj.path.slice());
     }
    }
@@ -203,7 +202,7 @@ export async function prepareSplitClipNativeInputs({candidate,doc,section,editio
     const glyphs=new Map();
     for(const ch of fresh.glyphChars){
      const path=await wait(artwork.read(pg.commonObjs,font.loadedName+'_path_'+ch));
-     if(!path?.path||!ArrayBuffer.isView(path.path)||path.path.length>8192){glyphs.clear();break;}
+     if(!path?.path||!ArrayBuffer.isView(path.path)){glyphs.clear();break;}
      glyphs.set(ch,path.path.slice());
     }
     if(glyphs.size!==fresh.glyphChars.length||!live())continue;
@@ -219,10 +218,10 @@ export async function prepareSplitClipNativeInputs({candidate,doc,section,editio
    let glyphs=paths.get(font);if(!glyphs){glyphs=new Map();paths.set(font,glyphs);}
    let complete=true;
    for(const ch of fresh.glyphChars){
-    if(typeof ch!=='string'||ch.length>8){complete=false;break;}
+    if(typeof ch!=='string'){complete=false;break;}
     if(glyphs.has(ch))continue;
     const path=await wait(artwork.read(pg.commonObjs,font.loadedName+'_path_'+ch));
-    if(!path?.path||path.path.length>8192){complete=false;break;}
+    if(!path?.path){complete=false;break;}
     glyphs.set(ch,Object.freeze(Array.from(path.path)));
    }
    if(!complete||!live())continue;
@@ -436,7 +435,7 @@ export async function translateSplitClipLogicalInput(token,doc,page,unit,{terms,
  const comparisonRelation=!relation?await prepareComparisonCaptionRelation(token,doc,page,unit,proof,{terms,context,current,companionCurrent}):null;
  if(comparisonRelation)relation=comparisonRelation;
  const deterministic=archiveReading??comparisonRelation??(relation?.mergedOwnerVariant?relation:null)??(maintenance?recoveredMaintenanceReading(source):relation);
- if(source.includes('\ufffd')||!deterministic&&(source.length>550||(source.match(/[A-Za-z]{2,}/gu)?.length??0)<4||completeParagraphParts(source)?.length!==1)){attempt.state='source-not-admissible';return null;}
+ if(source.includes('\ufffd')||!deterministic&&((source.match(/[A-Za-z]{2,}/gu)?.length??0)<4||completeParagraphParts(source)?.length!==1)){attempt.state='source-not-admissible';return null;}
  const section=doc.sections[page-1],lines=section.units.map(u=>u.text);
  if(!same(context?.nativePageLines,lines)||context.documentDigest!==doc.fileDigest||context.sourcePage!==page||lines[proof.ordinal]!==unit.orig){attempt.state='source-context-held';return null;}
  const termStamp=JSON.stringify([...terms]),contextStamp=()=>JSON.stringify([context.nativePageLines,context.nativeAdjacentPageLines,context.nativeDocumentLines,context.maintenanceContext,context.documentMaintenanceContext,context.chamberScope,context.cassetteFeedContext,context.documentScope,context.documentDigest,context.sourcePage]),contextBytes=contextStamp(),logicalLines=lines.slice();logicalLines[proof.ordinal]=source;
@@ -493,7 +492,7 @@ const adjacentLogicalReadings=new WeakMap();
 function adjacentClaimsSnapshot(claims){
  if(!Array.isArray(claims)||Object.getPrototypeOf(claims)!==Array.prototype)return null;
  const length=Object.getOwnPropertyDescriptor(claims,'length')?.value;
- if(!Number.isSafeInteger(length)||length<1||length>32||Reflect.ownKeys(claims).length!==length+1)return null;
+ if(!Number.isSafeInteger(length)||length<1||Reflect.ownKeys(claims).length!==length+1)return null;
  const refs=[];
  for(let i=0;i<length;i++){
   const d=Object.getOwnPropertyDescriptor(claims,String(i));
@@ -534,7 +533,7 @@ function structuredHangingLeading(a,lines,source,members){
 }
 function logicalAdjacentProjection(doc,page,first,claims,count=2){
  try{
-  if(!nativeAssociationGraphOwn(doc)||!Number.isSafeInteger(page)||!Number.isSafeInteger(first)||first<0||![2,3].includes(count)||!Array.isArray(claims)||claims.length>32)return null;
+  if(!nativeAssociationGraphOwn(doc)||!Number.isSafeInteger(page)||!Number.isSafeInteger(first)||first<0||![2,3].includes(count)||!Array.isArray(claims))return null;
   const s=doc.sections[page-1],v=s?.view,units=s?.units;if(s?.p!==page||v?.rotation!==0||!Array.isArray(units)||first+count>units.length||v.viewBox?.[0]!==0||v.viewBox?.[1]!==0)return null;
   const owners=nativeItemOwnershipForPage(s),members=units.slice(first,first+count),[a,b]=members,indices=[],logical=[],bindings=[];
   const map=new Map();
@@ -542,7 +541,7 @@ function logicalAdjacentProjection(doc,page,first,claims,count=2){
   let corrected=0;
   for(const [k,u] of members.entries()){
    const owner=owners?.rows[first+k];
-   if(!owner||owner.role!=='native-extraction-source-items-only'||owner.sourceSHA!==boundedSourceSHA256(u.orig)||u.orig!==u.text||!Array.isArray(u.boxes)||!u.boxes.length||u.boxes.length>8||u.boxes.some(x=>!logicalBoxOK(x,v)))return null;
+   if(!owner||owner.role!=='native-extraction-source-items-only'||owner.sourceSHA!==boundedSourceSHA256(u.orig)||u.orig!==u.text||!Array.isArray(u.boxes)||!u.boxes.length||u.boxes.some(x=>!logicalBoxOK(x,v)))return null;
    if(owner.indices.some(n=>indices.length&&n<=indices.at(-1)))return null;
    indices.push(...owner.indices);
    let text=u.orig;
