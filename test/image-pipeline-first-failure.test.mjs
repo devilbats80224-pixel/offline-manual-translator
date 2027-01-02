@@ -23,3 +23,10 @@ test('actual browser failure projection only reads a closed receipt, including r
  assert.deepEqual(read({imagePipelineFailure:JSON.stringify({stage:'source-reading',kind:'type-error',reason:'private original source'})}),{stage:'source-reading',kind:'type-error'});
  assert.equal(read({imagePipelineFailure:JSON.stringify({stage:'private source',kind:'error'})}),null);
 });
+
+test('opening job without document or error receipt does not evaluate absent failure custody',async()=>{
+ const src=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8');const statement=src.split('\n').find(l=>l.includes('b.dataset.imagePipelineFailure=JSON.stringify(j.imagePipelineFailure.receipt)'));assert.ok(statement);
+ const project=new Function('j','b',statement);const doc={},other={},receipt={stage:'figure-translation',kind:'error',page:2};
+ for(const job of [{},{doc},{imagePipelineFailure:{doc:undefined,receipt}},{doc,imagePipelineFailure:{doc:other,receipt}}]){const button={dataset:{}};project(job,button);assert.equal(button.dataset.imagePipelineFailure,undefined);}
+ const button={dataset:{}};project({doc,imagePipelineFailure:{doc,receipt}},button);assert.equal(button.dataset.imagePipelineFailure,JSON.stringify(receipt));
+});

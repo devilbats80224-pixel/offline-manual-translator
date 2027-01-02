@@ -2058,7 +2058,7 @@ function showQueue(){
     if(j.reviewedPackCheck)b.dataset.reviewedPackCheck=j.reviewedPackCheck;if(j.bundledDraftCheck)b.dataset.bundledDraftCheck=j.bundledDraftCheck;
     if(j.postBodyAftercare)b.dataset.postBodyAftercare=JSON.stringify(j.postBodyAftercare);
     if(j.bodyProgress&&j.bodyProgress.doc===j.doc)b.dataset.bodyProgress=JSON.stringify(j.bodyProgress.receipt);
-    if(j.imagePipelineFailure?.doc===j.doc)b.dataset.imagePipelineFailure=JSON.stringify(j.imagePipelineFailure.receipt);
+    if(j.doc&&j.imagePipelineFailure&&j.imagePipelineFailure.doc===j.doc)b.dataset.imagePipelineFailure=JSON.stringify(j.imagePipelineFailure.receipt);
     if(bodyFailure){b.dataset.bodyFailure=JSON.stringify(bodyFailure);b.dataset.visualPrepare='body-'+bodyFailure.stage+'-held';}
     else if(figureFailure){b.dataset.figureFailure=JSON.stringify(figureFailure);b.dataset.visualPrepare='ocr-'+figureFailure.stage+'-held';}
     else if(j.ordinaryVisualPrepare&&j.ordinaryVisualPrepare.doc===j.doc){b.dataset.visualPrepare=j.ordinaryVisualPrepare.state;b.dataset.visualPrepareMs=String(j.ordinaryVisualPrepare.elapsed);}
