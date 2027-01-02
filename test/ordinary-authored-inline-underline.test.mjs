@@ -450,6 +450,16 @@ test('full selected SHOW counterfactual preserves only independently unchanged n
  assert.equal(projectOrdinarySharedSelectedClean({...opts,selectedShows:[[3,1,4,2],[3,2,4,3]]}),null,'actual selected ink outside nominal scope cannot be retained');
  assert.ok(readOrdinarySharedRetainedText(proof,{mounted,clean:clean.pixels,host,width:w,height:h,selectedFullShowOmitted:counter.pixels}));
  assert.equal(readOrdinarySharedRetainedText(proof,{mounted,clean:clean.pixels,host,width:w,height:h,selectedFullShowOmitted:full.pixels}),null);
+ // The actual foreign native envelope overlaps an apparent selected SHOW
+ // support, but the independently omitted full selected SHOW proves its
+ // visible nonselected ink is unchanged. This must be retained, not erased.
+ const overlap={...opts,selectedShows:[[1,1,4,2],[3,2,4,3],[6,1,7,2]],foreign:[[1,1,2,2]]};
+ assert.equal(projectOrdinarySharedSelectedClean({...overlap,selectedFullShowOmitted:undefined}),null);
+ const preserved=projectOrdinarySharedSelectedClean(overlap);assert.ok(preserved);assert.deepEqual(preserved.subarray((1*w+1)*4,(1*w+1)*4+4),mounted.subarray((1*w+1)*4,(1*w+1)*4+4));assert.equal(readOrdinarySharedRetainedCells(preserved)(1,1),true);
+ assert.equal(projectOrdinarySharedSelectedClean({...overlap,foreign:[[3,1,4,2]]}),null,'actual selected ink under a truly protected envelope cannot be erased');
+ const changedHost=host.slice();changedHost[(1*w+1)*4]=99;assert.equal(projectOrdinarySharedSelectedClean({...overlap,host:changedHost}),null,'changed host cannot claim retained source via old proof');
+ const liveRoute=await (await import('node:fs/promises')).readFile(new URL('../src/pdf-local-multiline-preview.mjs',import.meta.url),'utf8');assert.match(liveRoute,/\['selected-delta','foreign-current'\]\.includes\(projectionRefusal\)&&renderSelectedFullShowOmission/u);
+
  counter.canvas.pixels[(1*w+1)*4]=255;assert.equal(projectOrdinarySharedSelectedClean(opts),null,'changed independent proof invalidates retention');
  valid=false;assert.equal(projectOrdinarySharedSelectedClean(opts),null);
 });

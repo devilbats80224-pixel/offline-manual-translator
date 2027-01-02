@@ -339,6 +339,11 @@ export function projectOrdinarySharedSelectedClean({mounted,clean,host,width:w,h
    // ordinary non-shared source projection's strict envelope behavior.
    if(foreign.some(q=>localSkuContains(q,x,y))&&!sourceMarkVacant?.(x,y)){
     if(shared&&localSkuSame(host,clean,k))continue;
+    // The exact all-text and selected-SHOW counterfactual retain this
+    // same visible nonselected ink. It may lie inside a conservative
+    // selected envelope. Keep its original/host bytes and block target
+    // ink there; the proof grants no clearance or foreign paint authority.
+    if(retention?.allows(x,y)){retained.add(y*w+x);continue;}
     return fail('foreign-current',{x,y});
    }
    if(!selectedShows.some(q=>localSkuContains(q,x,y))){if(retention?.allows(x,y)){retained.add(y*w+x);continue;}return fail('selected-delta',{x,y});}
@@ -592,7 +597,7 @@ export async function prepareNativeLocalMultilinePreview({unit,committedTarget=u
   if(!merged&&naturalOrdinary&&sharedClean&&current()){
    let projectionRefusal=null;const projectArgs={mounted:snapshot.data,clean:sharedClean,host:host.data,width:w,height:h,supports:sharedSupports,selectedShows:sharedSelected,foreign:[...foreignTextPixels,...protectedPixels],sharedSourceOwners:sharedShowSources,sourceMarkProof,onHold:(reason,cell)=>{projectionRefusal=reason;if(partialShared){note('shared-show-projection-'+reason+'-held');if(reason==='selected-delta'){const fullShows=pixelRegions(trace.out.filter(s=>ids.includes(s.i)).map(s=>s.bounds));for(const fact of ordinarySelectedDeltaObservation({cell,mounted:snapshot.data,clean:sharedClean,width:w,height:h,fullShows,fullTextMarkFree:sharedFullTextMarkFree}))note('shared-show-projection-'+fact);}if(reason==='foreign-current'&&typeof onForeignOwnerPending==='function'){const dependency=captureOrdinaryForeignOwnerDependency({doc:sourceDocument,section:sourceSection,ordinal:sourceOrdinal,sharedSources:sharedShowSources,native,raster,links:links.scopes??[],project:pixelRegions,cell,current});if(dependency)onForeignOwnerPending(dependency);}}}};
    let isolated=projectOrdinarySharedSelectedClean(projectArgs);
-   if(!isolated&&projectionRefusal==='selected-delta'&&renderSelectedFullShowOmission&&current()){
+   if(!isolated&&['selected-delta','foreign-current'].includes(projectionRefusal)&&renderSelectedFullShowOmission&&current()){
     // One bounded exact source counterfactual only on a genuine selected
     // delta hold. The full SHOW omission is never a paintable backing.
     const selectedFullShowOmitted=await renderSelectedFullShowOmission();
