@@ -6,9 +6,9 @@ import {readFileSync,readdirSync} from 'node:fs';
 const digits=/^\d+$/u;
 export function unitFileEvent(event,root=process.cwd()){
  const d=event?.data,phase=event?.type==='test:dequeue'?'start':event?.type==='test:complete'?'end':null;
- if(!phase||typeof d?.file!=='string'||d.name!==basename(d.file)||d.line!==1||d.column!==1)return null;
+ if(!phase||typeof d?.file!=='string'||d.line!==1||d.column!==1)return null;
  const file=relative(root,resolve(root,d.file)).split(sep).join('/');
- if(!/^test\/[^/\\]+\.test\.mjs$/u.test(file))return null;
+ if(!/^test\/[^/\\]+\.test\.mjs$/u.test(file)||![basename(d.file),file,d.file].includes(d.name))return null;
  return {phase,file,...(phase==='end'&&Number.isFinite(d.details?.duration_ms)?{durationMs:Math.round(d.details.duration_ms)}:{})};
 }
 export function sampleOwnUnitWorkerMemory(active,{pid=process.pid,root=process.cwd(),read=(p)=>readFileSync(p,'utf8'),list=readdirSync}={}){
