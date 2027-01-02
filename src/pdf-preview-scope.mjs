@@ -435,7 +435,8 @@ function captureSelectedOrdinaryFrameProof(pdf,canvases,inputCurrent,observe=()=
    return true;
   }catch{return refuse('current-exception');}};
   if(d.value()!==true)return held('current-native');
-  return current()?Object.freeze({pdf,canvases,current}):null;
+  const readPlacedRows=(section,edition)=>current()?collectVisualDraftSearchRows({region:region.value,section,edition,beforePixels:pixels[0],afterPixels:pixels[1],width,height}):null;
+  return current()?Object.freeze({pdf,canvases,current,readPlacedRows}):null;
  }catch{return held('capture-exception');}
 }
 function selectedOrdinaryFrameCurrent(pdf,canvases){
@@ -443,9 +444,9 @@ function selectedOrdinaryFrameCurrent(pdf,canvases){
  return proof?.canvases===canvases&&proof.current()===true;
 }
 // Only a genuinely mounted native body-only frame can protect its actual
-// prior native owner footprints when images arrive. The new candidate must
-// keep all previously placed source and target regions byte-identical; new
-// unrelated occurrences are allowed. No frame count/geometry fit authority.
+// prior native owner footprints when images arrive. A genuinely proved
+// new source-owned reflow can move target ink; an unproved legacy result
+// may only retain the already mounted exact physical owner.
 function nativeBodyFootprints(frame){
  try{
   const region=frame.pdf.nativeRegion,rows=region?.rows,placements=region?.placements??[],before=frame.canvases[0],after=frame.canvases[1],width=before.width,height=before.height;
@@ -460,7 +461,7 @@ function nativeBodyFootprints(frame){
   for(const r of placements){
    const members=r.memberOrdinals??[r.rowId];if(!Array.isArray(members)||!members.length||!members.every(Number.isSafeInteger)||!Array.isArray(r.boxes)||!r.boxes.length)return null;
    const sourceRows=members.map(i=>rows.find(q=>q.rowId===i));if(sourceRows.some(q=>!q||!Array.isArray(q.boxes)||!q.boxes.length))return null;
-   const identity=JSON.stringify([r.rowId,r.source,r.translation,r.memberOrdinals??null]);
+   const identity=JSON.stringify([r.rowId,r.source,r.translation,members]);
    if(seen.has(identity))return null;seen.add(identity);
    const boxes=[...r.boxes,...sourceRows.flatMap(q=>q.boxes)].map(box);
    out.push(Object.freeze({identity,boxes:Object.freeze(boxes)}));
@@ -468,11 +469,24 @@ function nativeBodyFootprints(frame){
   return Object.freeze(out);
  }catch{return null;}
 }
-function bodyFootprintsEqual(old,frame,before,after){
+function bodyFootprintsCurrent(old,frame,before,after){
  try{
   const prior=old.bodyFootprints,proposed=nativeBodyFootprints(frame),nextBefore=frame.canvases[0],nextAfter=frame.canvases[1];
   if(!prior||!proposed)return false;
   if(!prior.length)return true;
+  // The current selected renderer has independently verified source/target
+  // ownership, protected original and actual compositing before it released
+  // its native lease. The immutable frame receipt binds those exact pixels;
+  // compare actual visible owner identity, not the prior target geometry.
+  const physical=selectedOrdinaryFrameProofs.get(frame.pdf);
+  if(physical?.canvases===frame.canvases){
+   const visible=physical.readPlacedRows(old.doc.sections?.[old.page-1],old.doc.fileDigest);
+   if(!Array.isArray(visible))return false;
+   const identities=new Set(visible.map(r=>JSON.stringify([r.rowId,r.source,r.translation,r.memberOrdinals??[r.rowId]])));
+   return prior.every(r=>identities.has(r.identity))&&physical.current();
+  }
+  // An old result without independent current source/target proof is not
+  // free to invent reflow. Only exact prior mounted physical custody remains.
   if(nextBefore.width!==before.width||nextBefore.height!==before.height||nextAfter.width!==after.width||nextAfter.height!==after.height)return false;
   const same=(x,y,q)=>{
    const [a,b,r,z]=q,w=r-a,h=z-b,one=x.getContext('2d',{willReadFrequently:true})?.getImageData(a,b,w,h)?.data,two=y.getContext('2d',{willReadFrequently:true})?.getImageData(a,b,w,h)?.data;
@@ -516,7 +530,7 @@ export function admitNativeNormalPreviewFrame(job,page,frame,before,after){
  try{
   const next=normalFrameMeta.get(frame),old=mountedNormalFrames.get(before);
   if(old?.bodyOnly&&next&&!next.bodyOnly&&old.after===after&&old.job===job&&next.job===job&&old.doc===job.doc&&next.doc===job.doc&&old.page===page&&next.page===page&&mountedStableBodyOnly(job,page,before,after)===old){
-   if(old.regionSeal?.current()!==true||old.bodyFootprints?.length&&next.regionSeal?.current()!==true||frame.generation.current()!==true||!bodyFootprintsEqual(old,frame,before,after)||frame.generation.current()!==true||mountedStableBodyOnly(job,page,before,after)!==old){old.attemptedInput=next.inputGeneration;return false;}
+   if(old.regionSeal?.current()!==true||old.bodyFootprints?.length&&next.regionSeal?.current()!==true||frame.generation.current()!==true||!bodyFootprintsCurrent(old,frame,before,after)||frame.generation.current()!==true||mountedStableBodyOnly(job,page,before,after)!==old){old.attemptedInput=next.inputGeneration;return false;}
   }
   if(!next?.revision||!old||old.after!==after||next.job!==job||old.job!==job||next.doc!==job.doc||old.doc!==job.doc||next.page!==page||old.page!==page||old.revision===next.revision||old.frame.generation.current()!==true||!committedRenderFrameCurrent(before,old.generation)||!committedRenderFrameCurrent(after,old.generation))return true;
   if(frame.generation.current()!==true)return false;

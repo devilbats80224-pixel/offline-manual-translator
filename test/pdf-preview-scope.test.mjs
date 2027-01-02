@@ -1185,3 +1185,22 @@ test('every newly painted current owner can publish its real progressive frame b
  let closed=0;const doc={fileDigest:'c'.repeat(64),sections:[section],openVisualDraftPageWorker({current}){let active=true;return {close:async()=>{active=false;closed++;},async exportPage(_p,_notes,_repairs,canvases,control){for(const c of canvases){const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,20,24);}const g=canvases[1].getContext('2d');g.fillStyle='#000';const pdf={direct:true,blob:null,nativeOrdinaryAdaptiveCurrent:()=>active&&current(),nativeRegion:{width:20,height:24,rows,placements,protectedPaint:[]}};for(let i=0;i<units.length;i++){g.fillRect(1,i*6+1,4,2);placements.push({...rows[i],translation:units[i].tr});assert.equal(await control.nativeOrdinaryProgressFrame(pdf),true);assert.equal(await control.nativeOrdinaryProgressFrame(pdf),false);}return pdf;}};}};
  const job={doc,sections:[body],imageSections:[],repairs:[],glossary:'g'},final=await scope.captureBackgroundPdfVisualPage({job,page:1,allocate,figureRevision:()=>['g'],current:()=>true,onProgress:f=>published.push(f)});assert.deepEqual(published.map(f=>f.rows.length),[1,2,3,4]);assert.ok(published.every(f=>f.partial&&f.saveVerified===false&&f.current()));assert.ok(final?.current()&&scope.isCapturedVisualDraftFrame(final));assert.equal(final.rows.length,4);assert.equal(closed,1);
 });
+
+test('figure upgrade accepts independently verified reflow in nearby whitespace and rejects missing, foreign or unproved ownership',async()=>{
+ const scope=await import('../src/pdf-preview-scope.mjs'),{createCanvas}=await import('@napi-rs/canvas'),{bindCommittedRenderFrame}=await import('../src/current-render-generation.mjs');
+ for(const variant of ['reflow','missing','foreign','unproved','blank']){
+  const unit={orig:'Clean cover.',text:'Clean cover.',tr:'清潔外蓋。',boxes:[{x:1,y:7,w:4,h:2,text:'Clean cover.'}]},section={p:1,view:{viewBox:[0,0,12,10],rotation:0},units:[unit]},body={lines:[unit.orig],result:[unit.tr]},row={rowId:0,source:unit.orig,boxes:[[0,1,5,4]]},cover={page:1,rows:[],current:()=>true},allocate=()=>[createCanvas(12,10),createCanvas(12,10)];
+  const doc={fileDigest:'a'.repeat(64),sections:[section],hasEnglish:true,renderComparison(){},nativeNormalPreviewRevision:()=>null,async export(_notes,_r,_p,cv,control){
+   for(const c of cv){const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,12,10);g.fillStyle='#134c88';g.fillRect(9,7,2,2);}cv[0].getContext('2d').fillStyle='#000';cv[0].getContext('2d').fillRect(1,2,2,1);
+   const first=control.nativeBodyOnlyPreview,box=first?[0,1,5,4]:[4,1,9,5],g=cv[1].getContext('2d');g.fillStyle=first?'#000':'#303030';if(variant!=='blank'||first)g.fillRect(first?1:5,2,first?2:3,1);
+   const placement={...row,translation:!first&&variant==='foreign'?'外來錯譯':unit.tr,boxes:[box]},pdf={direct:true,blob:null,layout:[],overflow:[],nativeRegion:{page:1,width:12,height:10,rows:[row],placements:!first&&variant==='missing'?[]:[placement]}};
+   if(!first&&variant!=='unproved'){pdf.nativeOrdinaryAdaptiveCurrent=()=>control.nativeReviewedCurrent()===true;assert.equal(control.nativeOrdinarySelectedFinalFrame(pdf),true);}
+   return pdf;
+  }};
+  const job={doc,sections:[body],imageSections:[],repairs:[],glossary:'g'},opts={nativeNormalPreviewReady:()=>{},uiCurrent:()=>true,nativeOrdinaryVisualDraftOverlay:true};
+  const old=await scope.getPdfDirectPreview(job,1,allocate,{...opts,bodyOnly:true});for(const c of old.canvases)bindCommittedRenderFrame(c,old.generation);assert.ok(scope.noteNativeNormalPreviewFrame(job,1,old,...old.canvases));const token=scope.captureCurrentBodyOnlyPreview(job,1,...old.canvases);assert.ok(token);
+  job.imageSections[0]={lines:['FIG'],result:['圖']};const next=await scope.getPdfDirectPreview(job,1,allocate,{...opts,priorBodyPreview:token,nativeOrdinaryAdaptiveCover:cover});assert.ok(next?.generation.current());
+  assert.equal(scope.admitNativeNormalPreviewFrame(job,1,next,...old.canvases),variant==='reflow',variant);
+  if(variant==='reflow'){assert.notDeepEqual(next.pdf.nativeRegion.placements[0].boxes,old.pdf.nativeRegion.placements[0].boxes);assert.deepEqual(next.canvases[1].getContext('2d').getImageData(9,7,2,2).data,old.canvases[1].getContext('2d').getImageData(9,7,2,2).data);}
+ }
+});
