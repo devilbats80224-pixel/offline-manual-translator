@@ -1,7 +1,5 @@
 import {isNativeDecorationOnlyInventory} from './source-graphic-inventory.mjs';
 export const graphicDraftReasonCodes=Object.freeze(["not-attempted","draft-role-held","draft-budget-held","draft-current-held","draft-semantic-held","draft-geometry-held","draft-trusted-kind-held","draft-trusted-current-target-held","draft-candidate"]);
-export const maxOcrPlacementCandidates=24;
-export const maxOcrPaintedLabels=12;
 export const noConfirmedImageText='本頁無可確認的圖中文字。';
 // A private current source census can resolve a historical unknown-graphic
 // flag only when there is genuinely no raster, annotation, or unbound
@@ -29,7 +27,7 @@ export function imagePlacementDecision(entry, translated, trusted, candidateCoun
  if(!entry.box||!entry.figure)return result("anchor-blocked","missing-source-anchor");
  if(entry.text.length>85)return result("anchor-blocked","source-label-length");
  if(translated.text.length>70)return result("anchor-blocked","target-label-length");
- return candidateCount>=maxOcrPlacementCandidates?result("budget-deferred","candidate-budget"):result("candidate","trusted-candidate");
+ return result("candidate","trusted-candidate");
 }
 export function imagePlacementDisposition(entry,translated,trusted,candidateCount){return imagePlacementDecision(entry,translated,trusted,candidateCount).placement;}
 export function ocrPlacementBlock({page,source,translation,box,figure,current,rotation}){

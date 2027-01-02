@@ -8299,7 +8299,7 @@ async function translateImages(j,prefetch=null,{focusPage=0,focusBody=null,bodyI
         const closedOcrReadings=closedOcrBaseAllowed&&!bulkRecovery?prepareOwnedOcrContextReadings(data.labels,{current:alternateSourceCurrent,overridden:closedOcrOverride}):closedOcrBulkCurrent?prepareOwnedOcrContextReadings(data.labels,{current:closedOcrBulkCurrent,overridden:closedOcrBulkOverride}):new Map();
         let alternateAccepted=false,acceptedNativeOcrReading=null;
         const imageDraftProposals=[],localObservedFigureRows=[];
-        const lines=[],result=[],unresolved=[],labelBoxes=[],draftPreviewLabels=[],graphicRepairCommits=[],publicImageSourceReadings=[],publicImageOcrObservations=[],observations=[],nativeDuplicateGuards=[],nativeTitleGuards=[],closedOcrGuards=[];let untranslated=0,unplaced=0,deferred=0,sourceObservationUncertain=0,retainedVectorLowConfidence=0;
+        const lines=[],result=[],unresolved=[],labelBoxes=[],draftPreviewLabels=[],graphicRepairCommits=[],publicImageSourceReadings=[],publicImageOcrObservations=[],observations=[],nativeDuplicateGuards=[],nativeTitleGuards=[],closedOcrGuards=[];let untranslated=0,unplaced=0,sourceObservationUncertain=0,retainedVectorLowConfidence=0;
         if(data.wordmark){lines.push(data.wordmark.source);result.push(data.wordmark.translation);unresolved.push(false);observations.push({ordinal:0,source:data.wordmark.source,target:data.wordmark.translation,ownerBound:!!data.wordmark.anchor,placement:'existing-wordmark-reading',unresolved:false});}
         imageFailurePhase='source-reading';if(typeof pipelineTiming!=='undefined')readingTiming=pipelineTiming?.begin(index,'reading');
         // Resolve the current ordinary figure owners as one bounded local
@@ -8531,7 +8531,6 @@ async function translateImages(j,prefetch=null,{focusPage=0,focusBody=null,bodyI
             // source-owner path, with the original label retained for Save.
             if(focus)previewReason='draft-role-held';
             else if(typeof trusted!=='string'||!trusted)previewReason='draft-trusted-kind-held';
-            else if(labelBoxes.length+draftPreviewLabels.filter(t=>!labelBoxes.some(r=>r.i===t.ordinal)).length>24)previewReason='draft-budget-held';
             else if(!alternateSourceCurrent())previewReason='draft-current-held';
             else{
              const current=()=>j.doc===coverageDoc&&activeGlossary(j)===stamp&&pageSourceContextCurrent(coverageContext,coverageDoc,index,coverageRevision(j))&&ocrSourceContextCurrent(ocrContext,data.labels);
@@ -8539,7 +8538,6 @@ async function translateImages(j,prefetch=null,{focusPage=0,focusBody=null,bodyI
              previewReason=preview.reason==='draft-semantic-held'&&trusted!==tr.text?'draft-trusted-current-target-held':preview.reason;if(preview.token){draftPreviewLabels.push(preview.token);placement='preview-draft-candidate';}
             }
           }
-          else if(placement==='budget-deferred')deferred++;
           else{
            // Novel current screen-clear ordinary labels may be painted in Preview
            // only. Keep the reading held for Save/review and never create a
@@ -8549,7 +8547,7 @@ async function translateImages(j,prefetch=null,{focusPage=0,focusBody=null,bodyI
            const verifiedProcedureDraft=()=>ordinaryFigureSource&&verifiedGraphicProcedureDraftCurrent(x,rawDraft,tr,maintenance);
            const vectorExactTrusted=!!vectorOwner&&typeof trusted==='string'&&trusted===tr.text&&!tr.untranslated&&!tr.caution&&!tr.sourceConflict;
            const draftEligible=tr.issue!=='public-sentence-draft'&&tr.issue!=='online-draft-memory'&&(ordinaryFigureDraft||verifiedProcedureDraft()||vectorExactTrusted);
-           const draftResult=trusted&&!vectorExactTrusted||!draftEligible?{token:null,reason:"draft-role-held"}:labelBoxes.length+draftPreviewLabels.filter(t=>!labelBoxes.some(r=>r.i===t.ordinal)).length>=24?{token:null,reason:"draft-budget-held"}:!alternateSourceCurrent()?{token:null,reason:"draft-current-held"}:focus?{token:null,reason:"draft-role-held"}:prepareGraphicDraftPreviewWithReason({entry:x,draft:tr,labels:data.labels,ordinal:lines.length,maintenance,repairDraft:graphicRepairDraft,screenedDraft:ordinaryFigureDraft?rawDraft:null,trustedVectorTarget:vectorExactTrusted?trusted:null,current:()=>draftCurrent()&&(ordinaryFigureDraft||verifiedProcedureDraft()||vectorExactTrusted&&readVectorGraphicOwner(x,{doc:coverageDoc,page:index,labels:data.labels})===vectorOwner)});
+           const draftResult=trusted&&!vectorExactTrusted||!draftEligible?{token:null,reason:"draft-role-held"}:!alternateSourceCurrent()?{token:null,reason:"draft-current-held"}:focus?{token:null,reason:"draft-role-held"}:prepareGraphicDraftPreviewWithReason({entry:x,draft:tr,labels:data.labels,ordinal:lines.length,maintenance,repairDraft:graphicRepairDraft,screenedDraft:ordinaryFigureDraft?rawDraft:null,trustedVectorTarget:vectorExactTrusted?trusted:null,current:()=>draftCurrent()&&(ordinaryFigureDraft||verifiedProcedureDraft()||vectorExactTrusted&&readVectorGraphicOwner(x,{doc:coverageDoc,page:index,labels:data.labels})===vectorOwner)});
            const draft=draftResult.token;previewReason=draftResult.reason;
            if(draft){draftPreviewLabels.push(draft);if(graphicRepairDraft)graphicRepairCommits.push({repairDraft:graphicRepairDraft,entry:x,labels:data.labels,ordinal:lines.length});placement='preview-draft-candidate';}
            if(x.kind==='label'&&!tr.untranslated&&tr.text!==x.text&&/\p{Script=Han}/u.test(tr.text))unplaced++;
@@ -8582,7 +8580,7 @@ async function translateImages(j,prefetch=null,{focusPage=0,focusBody=null,bodyI
         if(untranslated){lines.push('另有 '+untranslated+' 段圖中文字尚未譯出。');result.push('圖中文字尚未確認；已保留原圖。');unresolved.push(false);}
         if(publicImageRecovery&&publicImageSourceReadings.length&&publicImageLive()){j.publicTechnicalImagePending.delete(index);publicImagePhase('source-reading-committed');}
         const graphicSourceUnknown=graphicSourceUnknownAt(j.doc.fileDigest,index)+(bulkRecovery?.held??0);
-        const imageReview={images:data.imageCount,labels,uncertain:unsure,untranslated,...(nativeDuplicateGuards.length?{nativeDuplicate:nativeDuplicateGuards.length}:{}),...(unplaced?{unplaced}:{}),...(deferred?{deferred}:{}),...(graphicSourceUnknown?{graphicSourceUnknown}:{})};
+        const imageReview={images:data.imageCount,labels,uncertain:unsure,untranslated,...(nativeDuplicateGuards.length?{nativeDuplicate:nativeDuplicateGuards.length}:{}),...(unplaced?{unplaced}:{}),...(graphicSourceUnknown?{graphicSourceUnknown}:{})};
         const section={label,lines,result,unresolved,imageReview,review:true,caution:false,...(publicImageSourceReadings.length?{publicImageSourceReadings}:{}),...(publicImageOcrObservations.length?{publicImageOcrObservations}:{}),...(data.wordmark?.anchor?{imageAnchor:data.wordmark.anchor,verifiedWordmark:data.wordmark.verifiedPlacement===true}:{}),...(labelBoxes.length?{labelBoxes}:{})};
         requireConfirmation();
         const recorded=alternateSourceCurrent()&&recordImageCoverage(j.doc,index,section,observations,{context:coverageContext,revision:coverageRevision(j),diagnostics:{empty,uncertainRows,sourceHeld,untranslated},graphicRepairCommits});

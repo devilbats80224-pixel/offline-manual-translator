@@ -123,7 +123,6 @@ import {rotatedNativeFrame,rotatedTerminalNativeFrame,sameRotatedTerminalCursor,
 import {rotatedRasterOcrFrame,verifiedExclusiveRasterInk,parsedRasterGroupIdentity} from './rotated-raster-ocr-frame.mjs';
 import {verifiedRasterGlyphMask,verifiedRasterGroupInkMask,verifiedRasterWordmarkWindow,composeRasterGlyphOverlay} from './rotated-raster-glyph-mask.mjs';
 import {reviewedRasterWitnesses,validCurrentRasterWitness,reviewedWordmarkLines,reviewedEmbeddedOwner} from './private-reviewed-raster-association.mjs';
-import {maxOcrPlacementCandidates,maxOcrPaintedLabels} from './image-review.mjs';
 import {nativeBlackLabelOp,opaquePaperAfterGlyphRemoval,nativeWhiteIslandBudget,isNativePaperSafetyLabel,nativePaperSafetyLabel,nativeFigureCaptionPlan,nativeCaptionCropProof,nativeFigureCaptionFit} from './native-white-island.mjs';
 import {readExactSampleRemovalInterlock} from './operation-bindings.mjs';
 import {nativeWhiteProcedureRowPlan,sameNativeWhiteProcedureRow,nativeWhiteProcedureCropProof,nativeWhiteProcedureMaxPixels,bindNativeWhiteProcedureRow,nativeWhiteProcedureAnnotationBoxes,settleNativeWhiteProcedureAttempt} from './native-white-procedure-row.mjs';
@@ -601,7 +600,6 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
       const prior=reviewedRotatedLabels.get(pageNo)??[];
       const at=prior.findIndex(q=>q.box.every((v,i)=>Math.abs(v-box[i])<.5));
       if(at>=0&&(prior[at].text!==source||prior[at].cropSha!==observedCropSha))return null;
-      if(at<0&&prior.length>=maxOcrPlacementCandidates)return null;
       reviewedRotatedLabels.set(pageNo,at<0?[...prior,approved]:prior.map((x,i)=>i===at?approved:x));
       return {source,translation,box:[...box],figure:[...figure]};
     }finally{c.width=c.height=0;await task.destroy();}
@@ -2306,7 +2304,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
         if(displayRows.some(r=>['legacy-primary-multiline','legacy-primary-single','disjoint-fit','atomic-primary','public-bom','fo17-compact','fo13-two-line','fo13-page4','trailing-url-prefix','trailing-url-companion','reviewed-singleton'].includes(r.kind)&&!r.current()))return staleProcedure;
         const canvasNativeRows=[...scoped,...displayRows];
         const page=out?.getPage(s.p-1),v=s.view.viewBox;
-        const notes=ocrNotes[s.p-1],mark=notes?.imageAnchor,trustedLabelBoxes=notes?.labelBoxes??null,draftRows=hasDraftGraphic(s.p)?draftGraphicLease.rows:[],labelBoxes=draftRows.length?[...(trustedLabelBoxes??[]).map(t=>draftRows.find(d=>d.i===t.i)??t),...draftRows.filter(d=>!(trustedLabelBoxes??[]).some(t=>t.i===d.i))].slice(0,backgroundOrdinaryVisual?undefined:maxOcrPlacementCandidates):trustedLabelBoxes??[];
+        const notes=ocrNotes[s.p-1],mark=notes?.imageAnchor,trustedLabelBoxes=notes?.labelBoxes??null,draftRows=hasDraftGraphic(s.p)?draftGraphicLease.rows:[],labelBoxes=draftRows.length?[...(trustedLabelBoxes??[]).map(t=>draftRows.find(d=>d.i===t.i)??t),...draftRows.filter(d=>!(trustedLabelBoxes??[]).some(t=>t.i===d.i))]:trustedLabelBoxes??[];
         const priorVectorOwners=[];let exactFragmentLease=null;
         const draftBinding=previewPage===s.p?graphicDraftBindingObservation(notes,draftRows.length?draftGraphicLease:null):null,draftAttempts=[];
         if(draftBinding)layout.push({page:s.p,state:'diagnostic',kind:'graphic-preview-draft-boundary',binding:draftBinding,attempts:draftAttempts});
@@ -3857,10 +3855,15 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
           adaptiveNote('graphic-fragment-attempt');
           exactFragmentLease=notes.publicImageSourceReadings?.length?prepareCompositedGraphicFragmentLease({edition:exactEdition,page:s.p,originalPage,operatorList:opList,OPS:pdfjs.OPS,section:notes,current:fragmentCurrent,sourceToken:await preparePublicTechnicalImageSource(s.p,{signal:artworkControl.signal,shouldStop:()=>!fragmentCurrent()})}):await prepareExactGraphicFragmentLease({edition:exactEdition,page:s.p,originalPage,operatorList:opList,OPS:pdfjs.OPS,artwork,section:notes,current:fragmentCurrent,createCanvas:(width,height)=>Object.assign(document.createElement('canvas'),{width,height}),readCanonicalSource,onStage:adaptiveNote});
         }
-        let paintedImageLabels=0, triedImageLabels=0;
+        // Cooperatively yield by actual elapsed work, never omit eligible owners.
+        let lastImageYield=performance.now();
+        const imageOwnerCurrent=async()=>{
+          if(performance.now()-lastImageYield>=8){await new Promise(r=>setTimeout(r,0));lastImageYield=performance.now();}
+          return pendingCurrent()&&!artwork.stopped();
+        };
         for(const candidate of labelBoxes){
           if(exactGraphicFragmentOwnsOcrCandidate(exactFragmentLease,candidate))continue;
-          if(backgroundOrdinaryVisual&&triedImageLabels>0&&triedImageLabels%maxOcrPlacementCandidates===0){await new Promise(r=>setTimeout(r,0));if(!pendingCurrent()||artwork.stopped())break;}
+          if(!await imageOwnerCurrent())break;
           const {i,box,figure}=candidate,previewDraft=draftRows.includes(candidate),draftCurrent=previewDraft?()=>pendingCurrent()&&!artwork.stopped()&&ocrNotes[s.p-1]===notes&&draftGraphicLease.current():null;
           const source=notes.lines[i],translation=notes.result[i];
           let outer=null,conflictingStamp=false;const noteDraft=(reason,backdrop=null)=>{if(previewDraft&&draftBinding){const last=reason==='placed'?layout.at(-1):null,sourceMask=last?.state==='ocr-image-text-replaced'&&last.previewDraft===true&&last.tightMask===true&&last.source===source&&last.translation===translation&&last.sourceBox===box&&Number.isSafeInteger(last.sourceMaskPixels)&&last.sourceMaskPixels>0?{kind:candidate.sourceKind==='vector'?'vector':'raster',mode:last.sourceMaskMode,pixels:last.sourceMaskPixels}:null;draftAttempts.push({ordinal:i+1,reason,backdrop,outer,conflictingStamp,...(sourceMask?{sourceMask}:{})});}};
@@ -3870,25 +3873,19 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
             overflow.push(record);layout.push(record);noteDraft('reviewed-control-preserve-original');continue;
           }
           const figCurrent=previewDraft&&candidate.sourceKind==='vector'&&draftCurrent()?figure:photoRegions.find(q=>q.every((x,j)=>Math.abs(x-figure[j])<.5));
-          if(++triedImageLabels>maxOcrPlacementCandidates&&!backgroundOrdinaryVisual||paintedImageLabels>=maxOcrPaintedLabels&&!backgroundOrdinaryVisual){
-            const record={page:s.p,state:'image-caption-unplaced',blocker:'budget-deferred',source,translation,sourceBox:box,
-              reason:'本頁已達圖字排版上限；此段未試排，不能視作無法安全回填。'};
-            overflow.push(record);layout.push(record);noteDraft('budget-deferred');continue;
-          }
           let rotatedBlocker;
           const noteRotatedBlocker=why=>{rotatedBlocker=why;return false;};
           if(!previewDraft&&[90,180,270].includes(originalPage.rotate??0)&&
             await runProtectedImageOwner(()=>replaceRotatedOcrLabel(source,translation,box,figCurrent,figure,noteRotatedBlocker)
-              .catch(()=>noteRotatedBlocker('rotated-render-error')))){paintedImageLabels++;continue;}
+              .catch(()=>noteRotatedBlocker('rotated-render-error')))){continue;}
           const block=ocrPlacementBlock({page:s.p,source,translation,box,figure,current:figCurrent,rotation:originalPage.rotate??0});
           if(block){if(rotatedBlocker)block.geometryProofStage=rotatedBlocker;overflow.push(block);layout.push(block);noteDraft(block.blocker);continue;}
           let flatBlocker,flatSourceProof,flatBackdropReason=null;
           const noteFlatBlocker=(why,detail)=>{flatBlocker=why;if(why==='flat-backdrop'||why==='flat-tight-source-held'||why==='flat-tight-host-held')flatBackdropReason=detail?.reason??null;else flatSourceProof=detail;return false;};
-          if(await runProtectedImageOwner(()=>replaceFlatOcrLabel(source,translation,box,figCurrent,noteFlatBlocker,draftCurrent,previewDraft?candidate.frame:null,previewDraft?candidate.neighbors:null,previewDraft?candidate.words:[],candidate.sourceKind==='vector'?'vector':'raster',candidate.paperWordFit===true).catch(()=>noteFlatBlocker('flat-render-error')),previewDraft?(state,conflict)=>{outer=state;conflictingStamp=conflict===true;}:null)){paintedImageLabels++;noteDraft('placed');continue;}
+          if(await runProtectedImageOwner(()=>replaceFlatOcrLabel(source,translation,box,figCurrent,noteFlatBlocker,draftCurrent,previewDraft?candidate.frame:null,previewDraft?candidate.neighbors:null,previewDraft?candidate.words:[],candidate.sourceKind==='vector'?'vector':'raster',candidate.paperWordFit===true).catch(()=>noteFlatBlocker('flat-render-error')),previewDraft?(state,conflict)=>{outer=state;conflictingStamp=conflict===true;}:null)){noteDraft('placed');continue;}
           const context=document.createElement('canvas').getContext('2d');
           const already=selected.some(r=>matchingOcrRepair(r,box,figure));
           const newlyPainted=!previewDraft&&!already&&await runProtectedImageOwner(()=>paintNearCaption(source,translation,figCurrent,context,'ocr-image-caption',box).catch(()=>false));
-          if(newlyPainted)paintedImageLabels++;
           const near=already||newlyPainted;
           const record={page:s.p,state:'image-caption-unplaced',source,translation,
             reason:near?'有鄰近補譯，但原圖仍顯示英文；不算原位翻譯。':'無法安全覆蓋原圖；繁中保留於對照閱讀。',
@@ -3900,19 +3897,17 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
         {
           const lease=exactFragmentLease;
           if(lease?.current())for(const fragment of lease.rows){
-            if(backgroundOrdinaryVisual&&triedImageLabels>0&&triedImageLabels%maxOcrPlacementCandidates===0)await new Promise(r=>setTimeout(r,0));
-            if(!lease.current())break;
+            if(!await imageOwnerCurrent()||!lease.current())break;
             const {source,target:translation,box,figure,frame,words,neighbors,ordinal,fragmentIndex}=fragment;
             const figCurrent=photoRegions.find(q=>q.every((v,i)=>Math.abs(v-figure[i])<.5));
             const blocked=ocrPlacementBlock({page:s.p,source,translation,box,figure,current:figCurrent,rotation:originalPage.rotate??0});
             let reason=fragment.preserveOriginal===true?'reviewed-disabled-control-preserve-original':blocked?.blocker??null;
             const composited=readCurrentCompositedGraphicFragment(fragment,exactEdition,s.p,originalPage.rotate??0);
             if(!composited&&publicTechnicalControlPaintBlocked(exactEdition,s.p,originalPage.rotate??0,box))reason='reviewed-control-preserve-original';
-            if(++triedImageLabels>maxOcrPlacementCandidates&&!backgroundOrdinaryVisual||paintedImageLabels>=maxOcrPaintedLabels&&!backgroundOrdinaryVisual)reason='budget-deferred';
             const note=why=>{reason=why;return false;};
             const placed=!reason&&await runProtectedImageOwner(()=>replaceFlatOcrLabel(source,translation,box,figCurrent,note,lease.current,frame,neighbors,words,'raster',true,fragment).catch(()=>note('flat-render-error')));
             if(placed){
-              adaptiveNote('graphic-fragment-placed');paintedImageLabels++;
+              adaptiveNote('graphic-fragment-placed');
               const record=layout.at(-1);
               if(record?.state==='ocr-image-text-replaced'&&record.source===source&&record.translation===translation){record.sourceFragmentOnly=true;record.sourceRowOrdinal=ordinal;record.fragmentIndex=fragmentIndex;if(fragment.controlRole)record.sourceControlRole=fragment.controlRole;
                 if(composited&&readCurrentCompositedGraphicFragment(fragment,exactEdition,s.p,originalPage.rotate??0)===composited){

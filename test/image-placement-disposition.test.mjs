@@ -10,11 +10,9 @@ test('an OCR label with translated text remains pending when no verified placeme
  assert.equal(result(safe,translation,false),'unverified');
  assert.equal(result({...safe,box:null}),'anchor-blocked');
 });
-test('the 13th candidate can be attempted; the 25th is explicitly deferred',()=>{
- assert.equal(result(safe,translation,true,11),'candidate');
- assert.equal(result(safe,translation,true,12),'candidate');
- assert.equal(result(safe,translation,true,23),'candidate');
- assert.equal(result(safe,translation,true,24),'budget-deferred');
+test('all distinct source-bound eligible candidates proceed independently of prior count',()=>{
+ const count=35,placed=[];for(let i=0;i<count;i++){const y=6+i*15, candidate={...safe,box:[5,y,25,y+7],figure:[0,0,100,count*15]};assert.equal(result(candidate,translation,true,placed.length),'candidate');placed.push(candidate);}
+ assert.equal(placed.length,count);assert.equal(result({...placed.at(-1),figure:null},translation,true,count),'anchor-blocked');assert.equal(result(placed.at(-1),translation,false,count),'unverified');
 });
 test('untouched identifiers do not count as missed translation and explicit reading-only labels do',()=>{
  assert.equal(result({...safe,kind:'reference'}, {text:'RE-12'}),'retained-reference');

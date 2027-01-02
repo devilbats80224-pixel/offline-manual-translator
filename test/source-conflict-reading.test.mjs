@@ -86,18 +86,23 @@ test('all five known disputed manufacturer rows and adjacent overview continuati
 });
 test('full, restored, partial, OCR, saved OCR and manual region call the source-conflict route; old hard-English shortcut is absent',async()=>{
  const app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8');
- for(const [a,b] of [['const contradicted=sourceConflictFor','const target=restoredRow.result[k];'],['const conflict=sourceConflictFor(u.text,j.docConsumables,terms);','revisedResults[k]=result'],['async function refreshConflictImageSection','function documentMaintenanceFor'],['const conflict=sourceConflictFor(u.text,catalog,terms);','const cacheKey=JSON.stringify'],['const rawDraft=x.kind','if(!tr.sourceConflict'],['async function renderPatch','async function recognizeRegion']]){
+ for(const [a,b] of [['const contradicted=sourceConflictFor','const target=restoredRow.result[k];'],['const conflict=sourceConflictFor(u.text,j.docConsumables,terms);','revisedResults[k]=result'],['async function refreshConflictImageSection','function documentMaintenanceFor'],['const conflict=sourceConflictFor(u.text,catalog,terms);','const cacheKey=JSON.stringify'],['const rawDraft=x.kind','finishRawFigureCandidate(rawFigureAttempt'],['async function renderPatch','async function recognizeRegion']]){
   const first=app.indexOf(a),last=app.indexOf(b,first);assert.ok(first>=0&&last>first,a+' → '+b);assert.match(app.slice(first,last),/readPrintedConflict\(/u,a+' → '+b);
  }
  assert.doesNotMatch(app,/conflict\?\{text:(?:u|x)\.text,.*untranslated:true/u);
- const learning=app.match(/if\((!draft\.reviewedMemoryRefresh&&!a\.sourceInstitutionHeader&&!a\.privateReviewedSlot&&!a\.publicTechnicalToken&&!a\.sourceConflict&&!a\.nativeContinuedParagraph&&!a\.nativeSplitClip&&!a\.nativeRawReconstructedBody&&!a\.sourceFilenameFooter&&!a\.reviewedPair&&!a\.nativeClosedLabelGroup&&!a\.nativeClosedStepBody&&!a\.nativeOldProcedureCell&&\$\('learning-collect'\)\.checked)\)\{/u);
- assert.ok(learning,'all existing, context-batch and continued-paragraph exclusions must guard learning');
- const mayLearn=new Function('draft','a','$','return '+learning[1]);
- assert.equal(mayLearn({}, {},()=>({checked:true})),true);
- assert.equal(mayLearn({reviewedMemoryRefresh:true},{},()=>({checked:true})),false);
- for(const guard of ['sourceInstitutionHeader','privateReviewedSlot','publicTechnicalToken','sourceConflict','nativeContinuedParagraph','nativeSplitClip','nativeRawReconstructedBody','sourceFilenameFooter','reviewedPair','nativeClosedLabelGroup','nativeClosedStepBody','nativeOldProcedureCell'])
-  assert.equal(mayLearn({}, {[guard]:true},()=>({checked:true})),false,guard);
- assert.equal(mayLearn({}, {},()=>({checked:false})),false);
+ // Historical pending collection is retired; live association admission still
+ // requires current verified semantics, no source conflict and genuine commit.
+ assert.doesNotMatch(app,/\$\('learning-collect'\)\.checked/u);
+ assert.doesNotMatch(app,/appendLearning(?:Hint|Queue)\(/u);
+ const offer=app.match(/if\((!isOfficeSourceDocument\(j\.doc\)&&a\.verifiedProcedure===true&&!a\.pageBoundRecovery&&!a\.review&&!a\.issue&&remembered===null&&builtinText===null&&autoHit===null&&\s*j\.automaticScope&&memoryOption\.checkbox\.checked)\)\s*offerAutomaticProposal/u);
+ assert.ok(offer,'current automatic association starts only with verified current ordinary target');
+ const mayOffer=new Function('j','a','remembered','builtinText','autoHit','memoryOption','isOfficeSourceDocument','return '+offer[1]);
+ const invoke=(a,remembered=null)=>mayOffer({doc:{},automaticScope:'scope'},a,remembered,null,null,{checkbox:{checked:true}},()=>false);
+ assert.equal(invoke({verifiedProcedure:true}),true);
+ assert.equal(invoke({verifiedProcedure:true,review:true,sourceConflict:true,issue:'source-role-disagreement'}),false);
+ assert.equal(invoke({verifiedProcedure:true,pageBoundRecovery:true}),false);
+ assert.equal(invoke({verifiedProcedure:true},'existing'),false);
+ assert.match(app,/a\.sourceConflict===true&&a\.review===true&&a\.verifiedProcedure===true&&a\.issue==='source-role-disagreement'&&!a\.untranslated&&reviewedConflictAssociation\?\.receipt\.text===a\.text/u);
  assert.match(app,/let tr=figureNumericDraftCurrent\(x\.text,guardDomainSenseDraft\(x\.text,rawDraft\)\)/u);
  assert.match(app,/!tr\.sourceConflict&&/u);
  assert.match(app,/!sourceConflictFor\(x\.source,job\.docConsumables,terms\)/u);

@@ -86,3 +86,14 @@ test('combined candidate retains same-text same-page native slot and distinct ra
  assert.throws(()=>readCorrections(JSON.stringify({...doc,reviewedSlots:[...doc.reviewedSlots,picture]})),/重複/u);
  assert.equal(findScopedCorrection(entries,scope,native.source),null);
 });
+
+test('reviewed source roster and merged visual captions retain every distinct owner past prior limits',async()=>{
+ const entries=Array.from({length:35},(_,i)=>({...base,source:'Instructions '+i,association:{...base.association,unitSha:hash('Instructions '+i),box:[42,80+i*72,55,130+i*72],figure:[38,70+i*72,62,150+i*72]}}));
+ const other=Array.from({length:510},()=>native);
+ const seen=[];const doc={fileDigest:edition,sections:[{view:{rotation:90}}],prepareReviewedRotatedRasterSlot:async q=>{seen.push(q);return q;}};
+ const reviewed=await resolveReviewedRasterPage([...other,...entries],doc,1);
+ assert.equal(seen.length,35);assert.equal(reviewed.labelBoxes.length,35);
+ const prior={lines:['Other'],result:['其他'],labelBoxes:[{i:0,box:[100,92,130,102],figure:[90,90,140,104]}]};
+ assert.equal(combineReviewedRasterNotes(prior,reviewed).labelBoxes.length,36);
+ assert.equal(await resolveReviewedRasterPage(entries,{...doc,fileDigest:'f'.repeat(64)},1),null);
+});

@@ -49,7 +49,7 @@ test('actual app Preview dispatch no longer strands a clean current verified pro
  const binding={x,rawDraft,tr,vectorOwner:null,conflict:null,domainReading:null,approvedEquipment:null,remembered:null,cursorReading:null,lexicalLabel:null,j:{},terms:new Map(),bulkClaimOverride:()=>false,maintenanceContext:()=>true,localLines:[],trusted:null,labelBoxes:[],draftPreviewLabels:[],alternateSourceCurrent:()=>true,focus:null,data:{labels:[x]},lines:[],draftCurrent:()=>true,verifiedGraphicProcedureDraftCurrent,prepareGraphicDraftPreviewWithReason,graphicDraftInwardHostFrame,previewReason:null,graphicRepairDraft:null};
  const invoke=b=>new Function(...Object.keys(b),app.slice(sourceStart,sourceEnd)+app.slice(dispatchStart,dispatchEnd)+'return {draft,previewReason};')(...Object.values(b));
  assert.ok(invoke(binding).draft);assert.equal(invoke({...binding,rawDraft:{...rawDraft,sourceOnlyCandidate:true},tr:{...tr,sourceOnlyCandidate:true}}).draft,null);
- assert.equal(invoke({...binding,alternateSourceCurrent:()=>false}).previewReason,"draft-current-held");let checks=0;const focus={...binding,focus:true,alternateSourceCurrent:()=>{checks++;return false;}};assert.equal(invoke(focus).previewReason,"draft-current-held");assert.equal(checks,1);assert.equal(invoke({...focus,labelBoxes:Array(24).fill({})}).previewReason,"draft-budget-held");assert.equal(checks,1);
+ assert.equal(invoke({...binding,alternateSourceCurrent:()=>false}).previewReason,"draft-current-held");let checks=0;const focus={...binding,focus:true,alternateSourceCurrent:()=>{checks++;return false;}};assert.equal(invoke(focus).previewReason,"draft-current-held");assert.equal(checks,1);assert.equal(invoke({...focus,labelBoxes:Array(30).fill({})}).previewReason,"draft-current-held");assert.equal(checks,2);assert.ok(invoke({...binding,labelBoxes:Array(30).fill({})}).draft);
 });
 
 test("protected preview closed rejection reason never grants source or target authority",()=>{
@@ -188,10 +188,11 @@ test('legacy trusted row can coexist with independent current screen-clean targe
 });
 
 test('actual trusted candidate dispatch reports precise first reason and attempts independently screen-clean target',async()=>{
- const {readFile}=await import('node:fs/promises'),app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8'),start=app.indexOf("if(placement==='candidate'){"),end=app.indexOf("else if(placement==='budget-deferred')",start);assert.ok(start>0&&end>start);
+ const {readFile}=await import('node:fs/promises'),app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8'),start=app.indexOf("if(placement==='candidate'){"),end=app.indexOf("\n          else{\n           // Novel current",start);assert.ok(start>0&&end>start);
  const x=label('Roller'),tr={text:'滾輪',review:false},doc={},stamp={};
  const run=extra=>{const bind={placement:'candidate',previewReason:'not-attempted',x,tr,trusted:'轉輪',lines:[],labelBoxes:[],draftPreviewLabels:[],focus:false,alternateSourceCurrent:()=>true,j:{doc},coverageDoc:doc,stamp,index:1,activeGlossary:()=>stamp,pageSourceContextCurrent:()=>true,coverageContext:null,coverageRevision:()=>null,ocrSourceContextCurrent:()=>true,ocrContext:null,data:{labels:[x]},maintenanceContext:()=>true,localLines:[],prepareGraphicDraftPreviewWithReason,...extra};return new Function(...Object.keys(bind),app.slice(start,end)+'return {previewReason,placement,labelBoxes,draftPreviewLabels};')(...Object.values(bind));};
  const ready=run({});assert.equal(ready.placement,'preview-draft-candidate');assert.equal(ready.previewReason,'draft-candidate');assert.equal(ready.labelBoxes.length,1);assert.equal(ready.draftPreviewLabels.length,1);
+ const previous=Array.from({length:32},(_,i)=>({i}));const beyond=run({labelBoxes:previous.slice(),lines:Array(32).fill('old')});assert.equal(beyond.previewReason,'draft-candidate');assert.equal(beyond.labelBoxes.length,33);
  assert.equal(run({focus:true}).previewReason,'draft-role-held');assert.equal(run({trusted:{}}).previewReason,'draft-trusted-kind-held');assert.equal(run({alternateSourceCurrent:()=>false}).previewReason,'draft-current-held');assert.equal(run({tr:{...tr,review:true}}).previewReason,'draft-trusted-current-target-held');
 });
 

@@ -48,7 +48,7 @@ export const validReviewedRasterWords=(source,translation)=>
  typeof source==='string'&&/^[\p{L}\d*＊][^\r\n]{1,84}$/u.test(source)&&
  typeof translation==='string'&&/^[^\r\n]{1,70}$/u.test(translation)&&/\p{Script=Han}/u.test(translation);
 export async function resolveReviewedRasterPage(entries,doc,page){
- if(!Array.isArray(entries)||entries.length>500||typeof doc?.prepareReviewedRotatedRasterSlot!=='function'||
+ if(!Array.isArray(entries)||typeof doc?.prepareReviewedRotatedRasterSlot!=='function'||
   !hex.test(doc.fileDigest??'')||!Number.isSafeInteger(page)||!doc.sections?.[page-1]||!globalThis.crypto?.subtle)return null;
  const accepted=[];
  for(const row of entries){
@@ -58,7 +58,6 @@ export async function resolveReviewedRasterPage(entries,doc,page){
   const p=await doc.prepareReviewedRotatedRasterSlot({sourceSha:a.edition,page,rotation:a.rotation,source:row.source,translation:row.translation,
    cropSha:a.cropSha,cropWitnesses:a.cropWitnesses,box:a.box,figure:a.figure,inwardPad:a.inwardPad,glyphInk:a.glyphInk,rasterGroup:a.rasterGroup,rasterGroupSignature:a.rasterGroupSignature,wordmarkLines:a.wordmarkLines,embeddedOwner:a.embeddedOwner}).catch(()=>null);
   if(p)accepted.push(p);
-  if(accepted.length===12)break;
  }
  if(!accepted.length)return null;
  return {label:'PDF 第 '+page+' 頁 · 圖片辨識待校（'+accepted.length+' 段）',
@@ -70,5 +69,5 @@ export function combineReviewedRasterNotes(prior,reviewed){
  if(!prior)return reviewed;
  const kept=(prior.labelBoxes??[]).filter(o=>!reviewed.labelBoxes.some(v=>v.box.every((x,j)=>Math.abs(x-o.box[j])<.5)));
  return {...prior,lines:[...reviewed.lines,...prior.lines],result:[...reviewed.result,...prior.result],
-  labelBoxes:[...reviewed.labelBoxes,...kept.map(o=>({...o,i:o.i+reviewed.lines.length}))].slice(0,24)};
+  labelBoxes:[...reviewed.labelBoxes,...kept.map(o=>({...o,i:o.i+reviewed.lines.length}))]};
 }
