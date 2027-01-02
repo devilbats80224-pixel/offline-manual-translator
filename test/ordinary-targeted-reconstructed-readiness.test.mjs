@@ -49,3 +49,14 @@ test('actual original Fo18 current primary target exact user terminology is ordi
   body[0].result[6]=body[0].result[6].replace('腔室','其他');assert.equal(source.ordinaryReconstructedPrimaryPagesCurrent({doc,prior,body,pages,ordinaryTerms:terms}),false);
  }finally{await task.destroy();}
 });
+
+test('retired Fo03p8 physical bitmap does not invalidate the unique currently approved same-source reading or require a historical wording',async()=>{
+ const {default:packs}=await import('../src/public-draft-result-pack.json',{with:{type:'json'}}),{readEarlyBundledDraft}=await import('../src/reviewed-results-pack.mjs'),source=await import('../src/ordinary-reviewed-group-source-plan.mjs'),{readAcceptedPageAssociation,exactCurrentApprovedNativeBodyAuthority}=await import('../src/reviewed-accepted-page-associations.mjs');
+ const pack=packs.find(p=>p.id==='foamtec-03'),prior=readEarlyBundledDraft({sha:pack.rawSHA,bytes:pack.rawBytes,recipe:pack.recipe}),page=8,i=14;
+ const sections=pack.nativeSkeleton.map((s,k)=>({p:k+1,units:s.units.map(u=>({orig:u.orig,text:u.orig}))})),doc={fileDigest:pack.rawSHA,lazyNativeGeometry:true,sections},body=structuredClone(prior.body),actual=body[page-1].result[i],orig=sections[page-1].units[i].orig,approved=readAcceptedPageAssociation({edition:pack.rawSHA,page,kind:'body',source:orig});
+ assert.equal(prior.completedFramePages.includes(page),false);assert.equal(approved.translation,actual);assert.ok(exactCurrentApprovedNativeBodyAuthority(approved,{edition:pack.rawSHA,page,source:orig}));
+ assert.equal(source.pendingOrdinaryReconstructedPrimaryPages({doc,prior}).includes(page),false);assert.equal(source.ordinaryReconstructedPrimaryPagesCurrent({doc,prior,body,pages:new Set([page])}),true);
+ body[page-1].result[i]='錯誤譯文';assert.equal(source.ordinaryReconstructedPrimaryPagesCurrent({doc,prior,body,pages:new Set([page])}),false);body[page-1].result[i]=actual;body[page-1].unresolved[i]=true;assert.equal(source.ordinaryReconstructedPrimaryPagesCurrent({doc,prior,body,pages:new Set([page])}),false);body[page-1].unresolved[i]=false;
+ sections[page-1].units[i].orig+=' altered';assert.equal(source.ordinaryReconstructedPrimaryPagesCurrent({doc,prior,body,pages:new Set([page])}),false);
+ assert.equal(source.ordinaryReconstructedPrimaryPagesCurrent({doc:{...doc,fileDigest:'a'.repeat(64)},prior,body,pages:new Set([page])}),false);
+});

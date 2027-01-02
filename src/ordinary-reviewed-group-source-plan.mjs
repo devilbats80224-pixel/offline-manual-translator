@@ -22,7 +22,8 @@ export function planOrdinaryReviewedGroupSource({doc,knownPages,prepared,deferre
 // the existing native source proof has actually been assembled. Completed
 // source-derived archive pages independently retain their current reading.
 import catalogue from './public-reconstructed-body-catalog.json' with {type:'json'};
-import {retainedInstalledBodySource} from './reviewed-results-pack.mjs';
+import {retainedInstalledBodySource,retainedInstalledBodyDraft} from './reviewed-results-pack.mjs';
+import {readAcceptedPageAssociation,exactCurrentApprovedNativeBodyAuthority} from './reviewed-accepted-page-associations.mjs';
 import {boundedSourceSHA256 as sha} from './bounded-source-sha.mjs';
 import {readPublicReconstructedPrimaryGroups,currentPublicReconstructedSupplementalReading} from './public-reconstructed-body-reading.mjs';
 import {projectRequiredTerminology} from './required-chamber-terminology.mjs';
@@ -35,12 +36,23 @@ for(const g of catalogue){
  const rows=[...(g.primaryGroups??[]).flatMap(x=>x.rows??[]),...(g.legacyCompletePrimary??[]).flatMap(x=>{const member=g.members?.[x.member];return member?.sourceSHA===x.sourceSHA&&member.targetSHA===x.targetSHA?[{...member,conditional:true}]:[];})];
  if(rows.length){let pages=primaryByEdition.get(g.edition);if(!pages)primaryByEdition.set(g.edition,pages=[]);pages.push({page:g.page,pageCount:g.pageCount,rows});}
 }
+// Reading authority is independent of retired/active physical frames.
+// A unique current exact original source approval can be a different natural
+// wording than the older conditional reconstructed primary. The immutable
+// installed reading and positive approval must agree, and a live edited,
+// unresolved or altered source/target is never admitted by this route.
+function currentApprovedInstalledPrimaryReading({prior,edition,page,ordinal,source,target,unresolved}){
+ try{
+  const installed=retainedInstalledBodyDraft(prior,edition,page,ordinal,source),approved=readAcceptedPageAssociation({edition,page,kind:'body',source});
+  return installed?.unresolved===false&&unresolved===false&&installed.target===target&&approved?.translation===target&&exactCurrentApprovedNativeBodyAuthority(approved,{edition,page,source})&&printedNumericInvariant(source,target).exact&&conditionScreen(source,target)&&exactBrandOrder(source,target)&&!translationIssues(source,target,true).length;
+ }catch{return false;}
+}
 export function pendingOrdinaryReconstructedPrimaryPages({doc,prior,archiveCurrent=()=>false,blocked=()=>false}={}){
  try{
   if(!doc||doc.lazyNativeGeometry!==true||!Array.isArray(doc.sections)||typeof archiveCurrent!=='function'||typeof blocked!=='function')return [];
   return (primaryByEdition.get(doc.fileDigest)??[]).filter(g=>{
    const s=doc.sections[g.page-1],body=prior?.body?.[g.page-1];if(g.pageCount!==doc.sections.length||s?.p!==g.page||!body||archiveCurrent(g.page)===true)return false;
-   return g.rows.some(r=>{const u=s.units?.[r.index],source=u?.orig,target=body.result?.[r.index];return typeof source==='string'&&source===u.text&&retainedInstalledBodySource(prior,doc.fileDigest,g.page,r.index,source)&&sha(source)===r.sourceSHA&&typeof target==='string'&&sha(target)!==r.targetSHA&&!blocked(source);});
+   return g.rows.some(r=>{const u=s.units?.[r.index],source=u?.orig,target=body.result?.[r.index];return typeof source==='string'&&source===u.text&&retainedInstalledBodySource(prior,doc.fileDigest,g.page,r.index,source)&&sha(source)===r.sourceSHA&&typeof target==='string'&&sha(target)!==r.targetSHA&&!blocked(source)&&!currentApprovedInstalledPrimaryReading({prior,edition:doc.fileDigest,page:g.page,ordinal:r.index,source,target,unresolved:body.unresolved?.[r.index]??false});});
   }).map(g=>g.page).sort((a,b)=>a-b);
  }catch{return [];}
 }
@@ -56,10 +68,12 @@ export function ordinaryReconstructedPrimaryPagesCurrent({doc,prior,body,pages,o
   for(const page of pages){
    const g=records.find(x=>x.page===page),s=doc.sections[page-1],b=body[page-1],proof=doc.publicReconstructedBodyReadingAt?.(page);
    const primary=readPublicReconstructedPrimaryGroups(proof,{edition:doc.fileDigest,section:s,sections:doc.sections});
-   if(!g||!s||!b||!proof)return false;
+   if(!g||!s||!b)return false;
    for(const r of g.rows){
     const source=s.units[r.index]?.orig,target=b.result?.[r.index];
     if(!retainedInstalledBodySource(prior,doc.fileDigest,page,r.index,source)||b.lines?.[r.index]!==source||sha(source)!==r.sourceSHA)return false;
+    if(currentApprovedInstalledPrimaryReading({prior,edition:doc.fileDigest,page,ordinal:r.index,source,target,unresolved:b.unresolved?.[r.index]??false}))continue;
+    if(!proof)return false;
     const admitted=primary?.some(q=>q.rows.some(x=>x.index===r.index&&x.sourceSHA===r.sourceSHA&&x.targetSHA===r.targetSHA));
     if(admitted&&sha(target)===r.targetSHA)continue;
     // Ordinary current reading may differ only by the independently
