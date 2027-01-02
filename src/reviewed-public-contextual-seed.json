@@ -154,6 +154,16 @@
     {
       "scope": "fab:document-7aa52f4996f7c78b6d61d3768cba3408fa5bb1f2b7af23d18c473ad967b6c451",
       "edition": "7aa52f4996f7c78b6d61d3768cba3408fa5bb1f2b7af23d18c473ad967b6c451",
+      "page": 1,
+      "unitSha": "9b4439f4cfb2f732292e2ced14fc63e5046cf4cac66d5d8a5e2f2e888963453e",
+      "targetSha": "37ba65d4fe0200ad0e282a1957a2606cafb577f69e5e3981f39d38a2073605a2",
+      "pageSha": "bb8326fd0eacc8c758653ddab7cfe02ef586b8ec132d5f77f77d3ecbce425f86",
+      "reviewSha": "4282c07dcbcce12525c2559af32d181a6cc7f5a6123826b83c609093e1956ba4",
+      "translation": "效益：省去拆卸、更換 HDP 圓頂的高額成本，並減少機台停機時間。"
+    },
+    {
+      "scope": "fab:document-7aa52f4996f7c78b6d61d3768cba3408fa5bb1f2b7af23d18c473ad967b6c451",
+      "edition": "7aa52f4996f7c78b6d61d3768cba3408fa5bb1f2b7af23d18c473ad967b6c451",
       "page": 7,
       "unitSha": "9f43ebf7828f4bff35f28e49836ebe0cba9d01be5d9903548eadec897560c3fc",
       "targetSha": "aa59296375e63e574732e411147807b38ec2e9830d5ba588f70f81e9773719db",

@@ -264,7 +264,7 @@ test('actual fresh app path reads exact source-bound memo and writes only after 
  const commit=app.slice(c,d);
  assert.match(commit,/u.put\(a.text\);[\s\S]*?rememberSourceBoundDraft/);
  assert.match(commit,/memoCommit&&a===draft&&u.tr===a.text/);
- assert.match(body,/cacheableFresh=pieces.length===1&&!pieces.some/);
+ assert.match(body,/cacheableFresh=!capacityDraft&&pieces.length===1&&!pieces.some/);
  assert.match(body,/composeSemanticChunkDraft\(source,parts,pieces,\{maintenance,current:chunkCurrent\}\)/);
  assert.match(body,/a.issue!=='whole-source-group-unproved'/);
  assert.match(body,/fallbackCurrent=cachedDraft\?same:chunkCurrent&&!a.untranslated\?chunkCurrent:null/);

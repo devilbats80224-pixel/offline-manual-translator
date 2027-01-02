@@ -39,11 +39,29 @@ test('a crop binds through the viewport transform to a unique original raster an
 test('actual manual patch route receives and returns all lines beyond old source and target truncation',async()=>{
  const {readFileSync}=await import('node:fs'),app=readFileSync(new URL('../src/app.mjs',import.meta.url),'utf8'),shell=readFileSync(new URL('../src/shell.html',import.meta.url),'utf8');
  const start=app.indexOf('async function renderPatch(source,j)'),end=app.indexOf('async function recognizeRegion(',start);assert.ok(start>=0&&end>start);
- const seen=[],renderPatch=new Function('termsFor','activeGlossary','modelInputForOwnedSource','sourceConflictFor','renderText','splitLong',app.slice(start,end)+'\nreturn renderPatch;')(()=>new Map(),()=>'',x=>[x],()=>false,async piece=>{seen.push(piece);return {text:'繁中 '+piece};},x=>[x]);
+ const {actualMarianCapacityHold}=await import('../src/actual-model-capacity-source.mjs');
+ const seen=[],renderPatch=new Function('actualMarianCapacityHold','termsFor','activeGlossary','modelInputForOwnedSource','sourceConflictFor','renderText','splitLong',app.slice(start,end)+'\nreturn renderPatch;')(actualMarianCapacityHold,()=>new Map(),()=>'',x=>[x],()=>false,async piece=>{seen.push(piece);return {text:'繁中 '+piece};},x=>[x]);
  const lines=Array.from({length:40},(_,i)=>'Read the entire original operation source line '+i+' with complete visible content.');
  const source=lines.join('\n');assert.ok(source.length>1400);
  const result=await renderPatch(source,{});assert.deepEqual(seen,lines);assert.equal(result.translation,lines.map(x=>'繁中 '+x).join('\n'));assert.ok(result.translation.length>2200);
  await assert.rejects(renderPatch(' \n ',{}),/沒有可翻譯文字/);
  assert.doesNotMatch(shell,/<textarea id="region-(?:source|translation)"[^>]*maxlength/u);
  assert.doesNotMatch(app,/r\.translation\.slice\(0,2200\)|\.join\('\\n'\)\.slice\(0,1400\)|jobs\.length>=LIMIT|entries\.length>LIMIT/u);
+});
+
+test('actual manual patch uses one complete source before true model capacity split and retains exact unresolved clause',async()=>{
+ const {readFileSync}=await import('node:fs'),app=readFileSync(new URL('../src/app.mjs',import.meta.url),'utf8');
+ const start=app.indexOf('async function renderPatch(source,j)'),end=app.indexOf('async function recognizeRegion(',start);assert.ok(start>=0&&end>start);
+ const {actualMarianCapacityHold,recoverActualModelCapacity}=await import('../src/actual-model-capacity-source.mjs');
+ const {modelInputForOwnedSource}=await import('../src/source-semantic-group.mjs');
+ const {printedNumericInvariant}=await import('../src/printed-literal-policy.mjs');
+ const {translationIssues:regionIssues}=await import('../src/translation-quality.mjs');
+ const {admitsDomainSentence}=await import('../src/domain-candidate-admission.mjs');
+ const {conditionScreen,exactBrandOrder}=await import('../src/whole-source-operational-screen.mjs');
+ const {acceptsApprovedEtchText}=await import('../src/etch-equipment-terms.mjs');
+ const {acceptsApprovedBrandText}=await import('../src/approved-consumable-brands.mjs');
+ const calls=[],j={},source='Inspect the panel. Check the indicator.',hold={text:source,untranslated:true,issue:'marian-input-token-limit'};
+ const run=new Function('termsFor','activeGlossary','modelInputForOwnedSource','sourceConflictFor','renderText','actualMarianCapacityHold','recoverActualModelCapacity','printedNumericInvariant','regionIssues','maintenanceContext','admitsDomainSentence','conditionScreen','exactBrandOrder','acceptsApprovedEtchText','acceptsApprovedBrandText','compareJob','cancelled',app.slice(start,end)+'\nreturn renderPatch;')(
+  ()=>new Map(),()=>'',modelInputForOwnedSource,()=>false,async piece=>{calls.push(piece);return piece.trim()==='Inspect the panel.'?{text:'檢查面板。'}:hold;},actualMarianCapacityHold,recoverActualModelCapacity,printedNumericInvariant,regionIssues,()=>false,admitsDomainSentence,conditionScreen,exactBrandOrder,acceptsApprovedEtchText,acceptsApprovedBrandText,j,false);
+ const out=await run(source,j);assert.deepEqual(calls,[source,'Inspect the panel. ','Check the indicator.']);assert.equal(out.translation,'檢查面板。 Check the indicator.');assert.equal(out.review,true);
 });
