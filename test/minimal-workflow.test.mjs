@@ -16,3 +16,12 @@ test('dictionary has a direct search, process selection and add-term entry; raw 
  for(const id of ['relation-search','relation-process','relation-add'])assert.match(shell,new RegExp('id="'+id+'"','u'));
  assert.doesNotMatch(shell,/<textarea\b(?=[^>]*\bid="terms")(?!(?:[^>]*\bhidden(?:\s|>)))[^>]*>/u,'Raw glossary textarea is not a user-facing settings editor');
 });
+
+test('chooser advertises installed image and ebook formats, not unsupported formats',async()=>{
+ const {documentInputAccept,documentFormatAccepted,supportedDocumentFormats}=await import('../src/document-formats.mjs');
+ const chooser=shell.match(/<label id="drop">([\s\S]*?)<\/label>/u)?.[1];
+ assert.ok(chooser);assert.match(chooser,/圖片 · EPUB/u);
+ for(const ext of ['png','jpg','jpeg','webp','bmp','gif','tif','tiff','epub'])assert.ok(documentFormatAccepted(ext)&&documentInputAccept.split(',').includes('.'+ext));
+ assert.deepEqual(documentInputAccept.split(','),supportedDocumentFormats.map(ext=>'.'+ext));
+ assert.equal(documentFormatAccepted('zip'),false);
+});
