@@ -383,3 +383,25 @@ function reflowOrdinarySourceSegments(args,distinct){
   return current()?{pixels,count,box,segmentBoxes,lines,size,sourceLineCount:supports.length,targetLineCount:lines.length,targetProof:{plan:Object.freeze({complete:true,size,sourceLineCount:supports.length,targetLineCount:lines.length,lines:Object.freeze(planLines)}),ink}}:null;
  }catch{return null;}
 }
+
+// A native printed trademark footnote marker may be omitted by the text
+// extractor as non-word punctuation. It is still source-authored and must
+// move with its unique unchanged trademark, rather than remain detached.
+// This returns a source-only projection, never independent paint authority.
+export function ordinarySourceTrademarkMarker({source,target,raw,rows,owned,groups,current}={}){
+ try{
+  if(current?.()!==true||typeof source!=='string'||typeof target!=='string'||!Array.isArray(raw)||!Array.isArray(rows)||!Array.isArray(owned)||!Array.isArray(groups)||groups.length!==1)return null;
+  const literal=source.match(/(?:^|\s)([A-Za-z][A-Za-z0-9-]*[®™])$/u)?.[1];if(!literal||source.indexOf(literal)!==source.lastIndexOf(literal)||target.includes('*'))return null;
+  const pos=target.indexOf(literal);if(pos<0||pos!==target.lastIndexOf(literal))return null;
+  const indices=owned.flat(),selected=groups[0],last=indices.at(-1),lastShow=rows.find(r=>r.i===selected.at(-1)),a=raw[last],m=raw[last+1];
+  if(!lastShow?.eligible||lastShow.text!==literal.at(-1)||a?.str!==literal.at(-1)||m?.str!=='*'||typeof a.fontName!=='string'||typeof m.fontName!=='string'||a.hasEOL||!Array.isArray(a.transform)||!Array.isArray(m.transform)||a.transform.length!==6||m.transform.length!==6||!a.transform.every(Number.isFinite)||!m.transform.every(Number.isFinite)||a.transform.slice(0,4).some((v,i)=>v!==m.transform[i])||a.transform[5]!==m.transform[5]||a.transform[4]+a.width!==m.transform[4]||!(m.width>0&&m.height>0))return null;
+  const rowIndex=rows.indexOf(lastShow),show=rows[rowIndex+1],b=lastShow.bounds,q=show?.bounds;
+  if(!show?.eligible||show.text!=='*'||!Array.isArray(b)||!Array.isArray(q)||q.length!==4||!q.every(Number.isFinite)||!b.every(Number.isFinite)||q[1]>=b[3]||b[1]>=q[3]||q[0]<b[0]||q[0]>m.transform[4]+m.width||q[2]<=b[2]||q[2]<=q[0]||selected.includes(show.i))return null;
+  const insert=pos+literal.length,visualTarget=target.slice(0,insert)+'*'+target.slice(insert);
+  return Object.freeze({rawIndex:last+1,show,insert,visualTarget,sourceOnly:true,paintAuthority:false,saveAuthority:false,current:()=>current()===true&&raw[last]===a&&raw[last+1]===m&&rows[rowIndex]===lastShow&&rows[rowIndex+1]===show});
+ }catch{return null;}
+}
+export function trademarkMarkerTargetStyles(styles,marker,markStyle){
+ if(!Array.isArray(styles)||!marker?.current()||!markStyle)return null;
+ const i=marker.insert;return [...styles.flatMap(s=>s.start<i&&s.end>i?[{...s,end:i},{...s,start:i+1,end:s.end+1}]:[{...s,start:s.start>=i?s.start+1:s.start,end:s.end>i?s.end+1:s.end}]),{start:i,end:i+1,ink:markStyle.ink,bold:markStyle.bold,italic:markStyle.italic}].sort((a,b)=>a.start-b.start);
+}

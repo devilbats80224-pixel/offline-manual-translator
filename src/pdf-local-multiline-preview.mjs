@@ -35,7 +35,7 @@ import {captureReviewedReconstructedTermIntent} from './reconstructed-history-re
 import {nativeOwnedOrdinaryLineIndicesForDocument,readNativeOwnedMultilineLineIndicesAndOwner,nativeItemOwnershipForPage,captureNativeItemOwnershipRowsForDocument} from './native-item-ownership.mjs';
 import {reconcileOrdinaryLocalOwnerInk,mergeOrdinaryLocalOwnerHost,ordinaryPreviewVacancyIndex} from './ordinary-rendered-page-preview.mjs';
 import {planAdaptivePdfParagraph} from './pdf-paragraph-reflow.mjs';
-import {ordinaryLocalVacantArea,reflowOrdinaryLocalTarget,reflowOrdinaryDistinctSourceRows,separateNativeSourceWritingBands} from './ordinary-local-target-reflow.mjs';
+import {ordinaryLocalVacantArea,reflowOrdinaryLocalTarget,reflowOrdinaryDistinctSourceRows,separateNativeSourceWritingBands,ordinarySourceTrademarkMarker,trademarkMarkerTargetStyles} from './ordinary-local-target-reflow.mjs';
 import {createOrdinaryVisualBoundaryCheck} from './ordinary-visual-boundary.mjs';
 const eq=(a,b)=>a.length===b.length&&a.every((v,i)=>v===b[i]);
 const white=(p,i)=>p[i]===255&&p[i+1]===255&&p[i+2]===255&&p[i+3]===255;
@@ -460,6 +460,18 @@ export async function prepareNativeLocalMultilinePreview({unit,committedTarget=u
   }
   const partialShared=sharedShowSources.length>0;if(partialShared){const initialCurrent=current;current=()=>initialCurrent()&&sharedShowSources.every(p=>readNativeSharedShowOwnerSource(p));if(!current())return hold('source-current');note('shared-show-slice-current');}
   const ids=groups.flat();if(ids.some((v,i)=>i&&v<=ids[i-1])||ordinaryScene&&!ordinaryVisualSelectedModeZeroShowsDisjoint(trace,ids))return null;
+  const trademarkMarker=ordinaryScene&&membership?.current()&&!partialShared&&!trailingUrl&&ordinarySourceTrademarkMarker({source:orig,target:translated,raw:items,rows:trace.out,owned:rawLines,groups,current});
+  const markerOwner=trademarkMarker&&nativeItemOwnershipForPage(sourceSection);
+  let markerStyle=null;
+  if(trademarkMarker?.current()){
+   // Only an unassigned source literal may join its independently proven
+   // preceding trademark. A foreign body owner must keep its own glyph.
+   if(!markerOwner||markerOwner.rows.some(r=>r?.indices.includes(trademarkMarker.rawIndex))||!ordinaryVisualSelectedModeZeroShowsDisjoint(trace,[...ids,trademarkMarker.show.i]))return hold('trademark-marker-source');
+   const markerProof=await readOrdinaryWhiteRenderedShowRoles({source,edition,pageNumber:page.pageNumber,page,list,OPS,indices:[trademarkMarker.show.i],sourceSession,current,ordinaryAuthoredInk:true});
+   if(!markerProof?.current()||markerProof.roles.length!==1||markerProof.roles[0].text!=='*'||markerProof.roles[0].renderedFont!==items[trademarkMarker.rawIndex].fontName)return hold('trademark-marker-source');
+   markerStyle=markerProof.roles[0];const markerCurrent=current;current=()=>markerCurrent()&&trademarkMarker.current()&&markerProof.current();
+   selectedRaw.push(trademarkMarker.rawIndex);const q=trademarkMarker.show.bounds;scopes[0]=[Math.min(scopes[0][0],q[0]),Math.min(scopes[0][1],q[1]),Math.max(scopes[0][2],q[2]),Math.max(scopes[0][3],q[3])];
+  }
   note("source-lines-current");if(!current())return hold("source-current");
   const marks=proveAtomicSelectedUnderlineMarks({list,OPS,trace,selectedShows:ids,view:viewport.viewBox});if(!marks||partialShared&&marks.length)return hold("marks");
   const annotations=retainedSource?shared.annotations:await page.getAnnotations(),geometry=ordinaryScene&&readOrdinarySourceSceneGeometry(ordinaryScene,new Set(selectedRaw),viewport.viewBox,OPS,{onRefusal:reason=>note('foreign-geometry-'+reason+'-held')}),links=ordinaryScene?geometry?.links:capturePassivePreviewLinkScopes(annotations,viewport.viewBox);
@@ -522,6 +534,10 @@ export async function prepareNativeLocalMultilinePreview({unit,committedTarget=u
   // creating a canvas, rendering, or granting any placement authority.
   if(sourceRoleOnly)return ordinaryScene&&membership?.current()&&(mixed?.current?.()||(trailingUrl||inline?.length)&&ordinaryRoleProof?.current())&&current()?Object.freeze({current,sourceOnly:true,paintAuthority:false,saveAuthority:false,inlineAuthored:!!inline?.length}):null;
   const naturalOrdinary=!!(ordinaryScene&&membership?.current()&&!trailingUrl);
+  if(markerStyle){
+   if(!naturalOrdinary||!mixed?.current()||inline?.length||markerStyle.ink!==role.ink||authored.roles.some(r=>r.ink!==role.ink)||!current())return hold('trademark-marker-source');
+   groups[0].push(trademarkMarker.show.i);allShows.push(trademarkMarker.show);note('trademark-marker-source-current');
+  }
   if(naturalOrdinary){
    const extended=ordinaryLocalVacantArea({allowAdjacentVacancy:true,area,sourceScopes:scopes,viewport,before,host:target,foreign:[...foreign,...(links.scopes??[])],nominalSize:Math.min(...boxes.map(b=>b.h)),allowAuthoredColorVacancy:true,allowCountedSiblingRightBand:countedSiblingCurrent?.()===true});
    if(extended&&links.disjoint([extended]))area=extended;
@@ -696,7 +712,7 @@ export async function prepareNativeLocalMultilinePreview({unit,committedTarget=u
    const separateFigure=isCurrentFo13SeparateFigureLabelOwner({edition,page:page.pageNumber,ordinal:sourceOrdinal,source:orig});
    const separate=separateFigure&&prepareCurrentFo13SeparateFigureLabels({doc:sourceDocument,section:sourceSection,ordinal:sourceOrdinal,source:orig,target:translated,unit,membership,approved:readAcceptedPageAssociation({edition,page:page.pageNumber,kind:'body',source:orig})});
    if(separateFigure&&(!separate?.current()||mixed?.spans?.length||inline?.length))return hold('separate-figure-label-source');
-   const fitArgs={target:translated,requiredLineStarts:itemBreaks?.breaks??[],supports,width:w,height:h,sourceOriginal:snapshot.data,clean,clearedHost:merged.pixels,baseStyle:mixed?.baseStyle??{ink:role.ink,bold:role.bold,italic:role.italic},styles:inline?.length?ordinaryUnderlineTargetStyles(mixed?.baseStyle??{ink:role.ink,bold:role.bold,italic:role.italic},mixed?.spans??[],inline,translated):mixed?.spans??[],nominalSize:Math.min(...boxes.map(b=>b.h))*viewport.scale,blocked:targetBlocked,selectedAuthoredBacking:true,allowAuthoredColorVacancy:true,current,onHold:r=>note('target-fit-'+r+'-held'),createCanvas:(W,H)=>{if(W!==w||H!==h)throw Error('target canvas');return make();},fontFamily:'"PingFang TC","Microsoft JhengHei","Noto Sans CJK TC",sans-serif'};
+   const fitArgs={target:markerStyle?trademarkMarker.visualTarget:translated,requiredLineStarts:itemBreaks?.breaks??[],supports,width:w,height:h,sourceOriginal:snapshot.data,clean,clearedHost:merged.pixels,baseStyle:mixed?.baseStyle??{ink:role.ink,bold:role.bold,italic:role.italic},styles:markerStyle?trademarkMarkerTargetStyles(mixed?.spans??[],trademarkMarker,markerStyle):inline?.length?ordinaryUnderlineTargetStyles(mixed?.baseStyle??{ink:role.ink,bold:role.bold,italic:role.italic},mixed?.spans??[],inline,translated):mixed?.spans??[],nominalSize:Math.min(...boxes.map(b=>b.h))*viewport.scale,blocked:targetBlocked,selectedAuthoredBacking:true,allowAuthoredColorVacancy:true,current,onHold:r=>note('target-fit-'+r+'-held'),createCanvas:(W,H)=>{if(W!==w||H!==h)throw Error('target canvas');return make();},fontFamily:'"PingFang TC","Microsoft JhengHei","Noto Sans CJK TC",sans-serif'};
    const bands=separate&&separateNativeSourceWritingBands(supports,w,h);
    if(separate&&!bands)return hold('separate-figure-label-target');
    const labelBlocked=(x,y)=>{if(targetBlocked(x,y))return true;if(supports.some(q=>contains(q,x,y)))return false;const k=(y*w+x)*4;return !white(snapshot.data,k)||!white(clean,k)||!white(merged.pixels,k);};
@@ -704,6 +720,8 @@ export async function prepareNativeLocalMultilinePreview({unit,committedTarget=u
    const natural=separate?reflowOrdinaryDistinctSourceRows({...fitArgs,supports:labelSupports,writingBands:bands,blocked:labelBlocked,target:separate.targets.join(''),segments:separate.targets.map((target,i)=>({target,rows:[i],nominalSize:boxes[i].h*viewport.scale})),styles:[],requiredLineStarts:[],current:()=>current()&&separate.current()}):reflowOrdinaryLocalTarget(fitArgs);
    if(!natural||separate&&(natural.lines.length!==separate.targets.length||natural.lines.some((text,i)=>text!==separate.targets[i])||natural.segmentBoxes?.length!==separate.targets.length))return hold(separate?'separate-figure-label-target':'target-fit');
    if(separate){separateLabelTargets=Object.freeze(separate.targets.map((text,i)=>Object.freeze({text,box:Object.freeze(natural.segmentBoxes[i].map((v,k)=>v+(k%2?T:L)))})));note('separate-figure-label-target-current');}
+   if(markerStyle&&natural.lines.join('')!==trademarkMarker.visualTarget)return hold('trademark-marker-target');
+   if(markerStyle&&!natural.lines.some(line=>line.includes('*')&&/[®™]\*/u.test(line)))return hold('trademark-marker-target');
    mixedTarget=natural;lines=natural.lines;glyphs=true;note('natural-target-current');
   }else{
   const c=make(),g=c.getContext('2d');const font=(size,bold=role.bold)=>(role.italic?'italic ':'')+(bold?'bold ':'')+size+'px "PingFang TC","Microsoft JhengHei","Noto Sans CJK TC",sans-serif';
