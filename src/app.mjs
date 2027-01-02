@@ -7108,7 +7108,7 @@ async function translateJobs(selection=jobs,{focusPage=0,bodyFigurePrefetch=null
           // Public generic isolated terms only, after actual exact local
           // corpus/role/memory and model failure. No sentence, ID or adjacent
           // private content leaves this source job.
-          if(!__LITE__&&!fullSopOffline&&!syntheticPublic&&!conflict&&coverageDoc.renderComparison&&a.untranslated&&$('public-auto').checked){
+          if(!__LITE__&&!fullSopOffline&&!syntheticPublic&&!conflict&&coverageDoc.renderComparison&&a.untranslated&&a.issue!=='mozilla-native-source-held'&&$('public-auto').checked){
            if(beforeFreshBodyProvider){await beforeFreshBodyProvider();if(!same())throw Error('原始頁面或詞庫已變更，請重新翻譯。');}
            const online=await publicTechnicalReference({job:j,section:s,unit:u,source,terms,failed:a,signal,enabled:true,
             current:()=>same()&&$('public-auto').checked&&!reviewedMemoryOverride(j,u)&&!sourceConflictFor(source,j.docConsumables,terms),

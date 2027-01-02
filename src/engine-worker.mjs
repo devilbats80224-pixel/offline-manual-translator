@@ -29,5 +29,5 @@ addEventListener('message',async ({data})=>{
    const session=await start;if(typeof session.translateBatch!=='function')throw Error('本機引擎不支援批次翻譯。');
    const value=await session.translateBatch(data.sources,data.nativeScopes===undefined?undefined:{nativeScopes:data.nativeScopes});postMessage({type:'result',id:data.id,value});
   }
- }catch(e){const code=['MARIAN_INPUT_TOKEN_LIMIT','MARIAN_OUTPUT_TOKEN_LIMIT','MARIAN_TARGET_TOKEN_CONFLICT','MARIAN_MODEL_CONTRACT','MOZILLA_EMPTY_TARGET'].includes(e?.code)?e.code:null;postMessage({type:'result',id:data.id,error:String(e.message||e).slice(0,240),...(code?{errorCode:code}:{})});}
+ }catch(e){const code=['MARIAN_INPUT_TOKEN_LIMIT','MARIAN_OUTPUT_TOKEN_LIMIT','MARIAN_TARGET_TOKEN_CONFLICT','MARIAN_MODEL_CONTRACT','MOZILLA_EMPTY_TARGET','MOZILLA_NATIVE_SOURCE_HELD'].includes(e?.code)?e.code:null;postMessage({type:'result',id:data.id,error:String(e.message||e).slice(0,240),...(code?{errorCode:code}:{})});}
 });

@@ -44,4 +44,5 @@ test('real trained-native session dispatches only mandatory source-owned term sl
  const [two]=await session.translateBatch([{source,scope}]);assert.equal(resolveTrainedMozillaResult(source,two,scope),target);assert.equal(two.completedOwners.length,5);assert.equal(calls,2);assert.equal(raw,0);
  await assert.rejects(()=>session.translate(source,current({custom:['vacuum seal','不同自訂譯法']}).scope),e=>e.code==='MOZILLA_NATIVE_SOURCE_HELD');
  await assert.rejects(()=>session.translate(source+' changed',scope),e=>e.code==='MOZILLA_NATIVE_SOURCE_HELD');assert.equal(calls,2);assert.equal(raw,0);
+ const mixed=await session.translateBatch([{source:source+' changed',scope},{source,scope}]);assert.equal(mixed[0].code,'MOZILLA_NATIVE_SOURCE_HELD');assert.equal(mixed[0].ok,false);assert.equal(resolveTrainedMozillaResult(source,mixed[1],scope),target);assert.equal(calls,3);assert.equal(raw,0);
 });

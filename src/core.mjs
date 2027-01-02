@@ -771,11 +771,11 @@ export function marianBudgetHeldDraft(source,error){
 }
 export function isMarianBudgetHold(draft){return draft?.untranslated===true&&(draft.issue==='marian-input-token-limit'||draft.issue==='marian-output-token-limit');}
 export function localGenerationHeldDraft(source,error){
- const issue=error?.code==='MOZILLA_EMPTY_TARGET'?'mozilla-empty-target':error?.code==='MOZILLA_VECTOR_ITEM_HELD'?'mozilla-vector-item-held':null;
+ const issue=error?.code==='MOZILLA_EMPTY_TARGET'?'mozilla-empty-target':error?.code==='MOZILLA_VECTOR_ITEM_HELD'?'mozilla-vector-item-held':error?.code==='MOZILLA_NATIVE_SOURCE_HELD'?'mozilla-native-source-held':null;
  return marianBudgetHeldDraft(source,error)??(issue?{text:source,caution:preserveInstruction(source),review:true,untranslated:true,verifiedProcedure:false,issue}:null);
 }
 export function isMozillaEmptyTarget(draft){return draft?.untranslated===true&&draft.issue==='mozilla-empty-target';}
-export function isMozillaVectorItemHeld(draft){return draft?.untranslated===true&&draft.issue==='mozilla-vector-item-held';}
+export function isMozillaVectorItemHeld(draft){return draft?.untranslated===true&&['mozilla-vector-item-held','mozilla-native-source-held'].includes(draft.issue);}
 
 // A separately printed Step label and its complete right-column action are
 // distinct native owners. Reuse exact closed grammar without joining placement

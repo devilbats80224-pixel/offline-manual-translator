@@ -111,7 +111,7 @@ export function currentGraphicRepairOwner(repairDraft,{entry,labels,source,targe
  return !!proof&&proof.entry===entry&&proof.labels===labels&&proof.source===source&&proof.target===target&&proof.retryKind===retryKind&&proof.outputOrdinal===ordinal&&(!section||proof.committedSection===section)&&proof.live();
 }
 export async function tryTargetRepair({source,draft,maintenance,eligible,current,alternate,accept,previewGraphicRepair=null}){
- if(!eligible||!draft?.untranslated||draft.verifiedProcedure||draft.privateReviewedSlot||draft.sourceConflict||['structured-safety-list-review','dense-technical-exclusion-list'].includes(draft.issue)||!current())return draft;
+ if(!eligible||!draft?.untranslated||draft.verifiedProcedure||draft.privateReviewedSlot||draft.sourceConflict||['structured-safety-list-review','dense-technical-exclusion-list','mozilla-native-source-held'].includes(draft.issue)||!current())return draft;
  // The existing native/public sentence fallback only admits a real failed
  // draft (untranslated=true). Quality-only observations remain review flags.
  if(printedLiteralPolicy(source,{maintenanceContext:maintenance}).preserve||!/[A-Za-z]{2,}/u.test(source))return draft;

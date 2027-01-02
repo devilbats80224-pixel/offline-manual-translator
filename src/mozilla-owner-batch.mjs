@@ -81,7 +81,7 @@ export function createMozillaPageBatch(send,{signal,current=()=>true,width=MOZIL
    let value;try{value=await send(rows.map(r=>({text:r.text,provenance:r.meta})));}catch(e){rejectAll(rows,e);return;}
    if(!live()){rejectAll(rows,abortError());return;}
    if(!Array.isArray(value)||value.length!==rows.length){rejectAll(rows,Error('Mozilla vector response extent mismatch'));return;}
-   for(let i=0;i<rows.length;i++){const r=rows[i],v=value[i];if(v?.ok===true&&typeof v.target==='string'&&v.target.trim())r.resolve(v.target);else{const e=Error('Mozilla candidate item refused');if(v?.code==='MOZILLA_EMPTY_TARGET'||v?.code==='MOZILLA_VECTOR_ITEM_HELD')e.code=v.code;r.reject(e);}}
+   for(let i=0;i<rows.length;i++){const r=rows[i],v=value[i];if(v?.ok===true&&typeof v.target==='string'&&v.target.trim())r.resolve(v.target);else{const e=Error('Mozilla candidate item refused');if(v?.code==='MOZILLA_EMPTY_TARGET'||v?.code==='MOZILLA_VECTOR_ITEM_HELD'||v?.code==='MOZILLA_NATIVE_SOURCE_HELD')e.code=v.code;r.reject(e);}}
   }).catch(e=>rejectAll(rows,e));
  };
  const close=()=>{closed=true;if(timer!==null){clearTimeout(timer);timer=null;}rejectAll(pending.splice(0),abortError());};
