@@ -14,14 +14,17 @@ function canonical(g,r){
  const t=readTrainedNativeCanonicalTarget(ref);
  return typeof t==='string'&&readTrainedNativeCanonicalOrigin({...ref,edition:o.edition,page:o.page,role:o.kind,evidenceSHA:o.evidenceSHA})===t?t:null;
 }
-test('all authenticated whole source origins in technical phrase pack expose only current R4 native approved target',()=>{
+test('all authenticated whole source origins in technical phrase pack expose only current valid R4 native approved target',async()=>{
+ const {default:archive}=await import('../src/public-draft-result-pack.json',{with:{type:'json'}}),{translationIssues}=await import('../src/translation-quality.mjs');
  const mismatches=[];let matches=0;
- for(const g of technical)for(const r of g.rows){const t=canonical(g,r);if(t===null)continue;matches++;if(r.targetSHA!==H(t)||r.target!==t)mismatches.push({group:g.group,ordinal:r.index,expected:H(t),actual:r.targetSHA});}
+ for(const g of technical)for(const r of g.rows){const t=canonical(g,r);if(t===null)continue;matches++;if(r.targetSHA!==H(t)||r.target!==t){const source=archive.find(a=>a.rawSHA===g.edition)?.nativeSkeleton[g.page-1]?.units[r.index]?.orig;
+  // Never require a real known erroneous native choice to remain present.
+  // Only the independently exact current original may reject an otherwise
+  // current model action on genuine source integrity grounds.
+  if(g.group==='fo07-p16-step27'&&H(source)===r.sourceSHA&&translationIssues(source,t,true).includes('changed-trademark')&&!translationIssues(source,r.target,true).includes('changed-trademark'))continue;
+  mismatches.push({group:g.group,ordinal:r.index,expected:H(t),actual:r.targetSHA});}}
  assert.ok(matches>0);
- // This single R4 pair is a genuine current model authority defect, not a
- // permission to dispatch its missing printed MiraWIPE® occurrence. Its
- // independently verified complete technical phrase remains source authority.
- assert.deepEqual(mismatches,[{group:'fo07-p16-step27',ordinal:4,expected:'11ecf733f4260d48774681e0b39a45d42c0692a7ff35a9cbd9dd9bea71b33bc1',actual:'63d95dbbac4022075a1574558d9b6917207276e26443d9d9b22983177de1d002'}]);
+ assert.deepEqual(mismatches,[]);
 });
 test('official Fo33 exact source technical route rejects observed old alternate target',()=>{
  const g=technical.find(g=>g.group==='foamtec33-3-17'),r=g.rows[0];
@@ -71,7 +74,7 @@ test('exact retained current Fo07 trademark completeness holds wrong R4 pair; TE
  for(const id of ['fo07-p16-step27','tel-oxs-appnote-complete-procedure-4-5','tel-oxs-appnote-complete-procedure-5-4']){
   const g=technical.find(x=>x.group===id),saved=archive.find(x=>x.rawSHA===g.edition),doc={fileDigest:saved.rawSHA,sections:structuredClone(saved.nativeSkeleton),renderComparison(){}},section=doc.sections[g.page-1],token=await preparePublicTechnicalPhrasePage(doc,section);
   for(const r of g.rows){const u=section.units[r.index],actual=publicTechnicalPhraseReading(token,u);assert.equal(actual?.targetSHA,r.targetSHA,id+' '+r.index);
-   if(id==='fo07-p16-step27'){assert.equal((u.text.match(/MiraWIPE®/g)||[]).length,2);assert.equal((r.target.match(/MiraWIPE®/g)||[]).length,2);assert.ok(translationIssues(u.text,canonical(g,r),true).includes('changed-trademark'));assert.equal(currentPublicTechnicalNativeAuthority(u.text,{edition:g.edition,page:g.page,sourceSHA:r.sourceSHA}),null);assert.notEqual(actual.currentNativeApprovedSource,true);}
+   if(id==='fo07-p16-step27'){assert.equal((u.text.match(/MiraWIPE®/g)||[]).length,2);assert.equal((r.target.match(/MiraWIPE®/g)||[]).length,2);const native=canonical(g,r),candidate=currentPublicTechnicalNativeAuthority(u.text,{edition:g.edition,page:g.page,sourceSHA:r.sourceSHA});if(native!==r.target){assert.ok(translationIssues(u.text,native,true).includes('changed-trademark'));assert.equal(candidate,null);assert.notEqual(actual.currentNativeApprovedSource,true);}else{assert.equal(candidate?.translation,r.target);assert.equal(actual.currentNativeApprovedSource,true);}}
    else{assert.equal(actual.currentNativeApprovedSource,true);assert.equal(completePublicProcedureCandidate(u.text,r.target),true);}
   }
  }
