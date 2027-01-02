@@ -195,6 +195,33 @@ export function readOwnedCountedSkuGlyphAnchor(rows,scope,b,raw,indices,source,t
 }
 
 
+// Exact native raw owner can independently prove a separated SKU/description
+// item even when a raised registered glyph makes the whole SHOW matcher
+// conservative. The existing raster blank-separator check is still required.
+export function readOwnedCountedSkuRawBoundary(b,raw,indices,source,target){
+ try{
+  const pair=countedBomReadingPair(source,target,b),items=selectedRawItems(raw,indices,source);
+  if(!pair||b.text!==source||!items)return null;
+  const words=items.filter(r=>normal(r.str)),hits=words.flatMap((r,i)=>normal(r.str)===pair.code?[i]:[]);
+  if(hits.length!==1)return null;const i=hits[0],sku=words[i],tail=words[i+1];
+  if(!tail||normal(words.slice(0,i+1).map(r=>r.str).join(''))!==normal(pair.sourcePrefix))return null;
+  const a=rawRect(sku),z=rawRect(tail);
+  if(!a||!z||a[0]<b.x||z[2]>b.x+b.w+.25||a[2]>=z[0]||Math.abs(sku.transform[5]-b.y)>.025||Math.abs(tail.transform[5]-b.y)>.025)return null;
+  return {code:pair.code,prefix:pair.targetPrefix,description:pair.description,skuRight:a[2],tailLeft:z[0],expected:(a[2]+z[0])/2};
+ }catch{return null;}
+}
+// A trimmed portion is not painted. If the all-text-free plane differs
+// because it removed a neighboring owner, only a *selected-current* local
+// omission can prove the discarded band contains no selected source pixels.
+export function countedBomSelectedTrimBandCurrent({band,selectedRect,current,readOriginal,readSelected}={}){
+ try{
+  if(!rect(band)||!rect(selectedRect)||![...band,...selectedRect].every(Number.isSafeInteger)||typeof current!=='function'||current()!==true||typeof readOriginal!=='function'||typeof readSelected!=='function')return false;
+  const q=[Math.max(band[0],selectedRect[0]),Math.max(band[1],selectedRect[1]),Math.min(band[2],selectedRect[2]),Math.min(band[3],selectedRect[3])];
+  if(!rect(q))return current()===true; // independently bounded complete selected crop
+  const [x,y,r,b]=q,w=r-x,h=b-y,a=readOriginal(x,y,w,h),z=readSelected(x-selectedRect[0],y-selectedRect[1],w,h);
+  return a?.length===w*h*4&&countedBomTrimmedBandUnchanged(a,z)&&current()===true;
+ }catch{return false;}
+}
 // A top boundary may retreat below a foreign horizontal source mark only.
 // The caller must independently prove the removed band contains no source
 // glyph delta and the retained background is the existing exact white proof.

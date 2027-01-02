@@ -97,3 +97,39 @@ test('actual BOM refusal and partial group fit survive later unrelated retained-
  assert.equal(stages.filter(x=>x.stage.startsWith('ui-layout-ordinary-bom-')).length,4);
  assert.ok(stages.every(x=>Object.keys(x).sort().join(',')==='elapsedMs,stage'));
 });
+test('actual Fo17 raised-trademark rows recover the same exact independent raw SKU separator when whole SHOW matching is unavailable',async()=>{
+ const {default:packs}=await import('../src/public-draft-result-pack.json',{with:{type:'json'}}),p=packs.find(x=>x.id==='foamtec-17'),read=bom.readOwnedCountedSkuRawBoundary??(()=>null);
+ for(const i of [25,26,27,28]){
+  const u=p.nativeSkeleton[0].units[i],b=u.boxes[0],runs=b.styleRuns,brand=runs[2],swabs=runs[3],bullet={text:'•',x:b.x,y:b.y,w:5.52};
+  // Exact retained native raw occurrence geometry: trademark is separately
+  // raised, and does not merge the preceding independent SKU item.
+  const mark={text:'® ',x:brand.x+brand.w,y:b.y+5.52,w:swabs.x-brand.x-brand.w};
+  const items=[bullet,runs[0],runs[1],brand,mark,swabs].map(r=>({str:r.text,transform:[12,0,0,12,r.x,r.y??b.y],width:r.w,height:r===mark?7.98:12})),indices=items.map((_,i)=>i);
+  const q=read(b,items,indices,u.orig,p.body[0].result[i]);assert.equal(q?.code,runs[1].text);assert.equal(q.skuRight,runs[1].x+runs[1].w);assert.equal(q.tailLeft,brand.x);assert.ok(q.skuRight<q.tailLeft);
+  assert.equal(read(b,items,indices.slice(1),u.orig,p.body[0].result[i]),null);
+  assert.equal(read(b,items,indices,u.orig,p.body[0].result[i].replace(q.code,'HT9999')),null);
+  const stale=structuredClone(items);stale[3].transform[4]=stale[2].transform[4]+stale[2].width-1;assert.equal(read(b,stale,indices,u.orig,p.body[0].result[i]),null);
+ }
+});
+test('actual preceding-row foreign ink in a trimmed BOM band is not selected ink; only exact independently omitted selected row may prove this',()=>{
+ const read=bom.countedBomSelectedTrimBandCurrent??(()=>false),W=14,H=9,original=new Uint8ClampedArray(W*H*4).fill(255),allClean=original.slice(),selectedClean=original.slice();
+ const ink=(p,x,y)=>p.set([0,0,0,255],(y*W+x)*4);
+ // The retained actual Fo17 rows25/26 have preceding ink in the
+ // proposed leading band and a real blank separator before own text.
+ ink(original,5,1);ink(selectedClean,5,1);ink(original,6,5);
+ const crop={rect:[0,0,W,H],current:()=>true,clean:{getContext:()=>({getImageData:()=>({data:selectedClean})})}};
+ assert.equal(bom.countedBomTrimmedBandUnchanged(original.subarray(0,W*3*4),allClean.subarray(0,W*3*4)),false);
+ const get=(x,y,w,h)=>{const out=new Uint8ClampedArray(w*h*4);for(let row=0;row<h;row++)out.set(original.subarray(((y+row)*W+x)*4,((y+row)*W+x+w)*4),row*w*4);return out;};
+ const readSelected=(x,y,w,h)=>{const out=new Uint8ClampedArray(w*h*4);for(let row=0;row<h;row++)out.set(selectedClean.subarray(((y+row)*W+x)*4,((y+row)*W+x+w)*4),row*w*4);return out;};
+ assert.equal(read({band:[0,0,W,3],selectedRect:crop.rect,current:crop.current,readOriginal:get,readSelected}),true);
+ assert.equal(read({band:[0,0,W,6],selectedRect:crop.rect,current:crop.current,readOriginal:get,readSelected}),false,'actual selected source ink cannot be trimmed');
+ assert.equal(read({band:[0,0,W,3],selectedRect:crop.rect,current:()=>false,readOriginal:get,readSelected}),false);
+});
+test('owner-local counted diagnostics retain only a closed actual source or fit reason',async()=>{
+ const {ordinaryVisualStageEvidence,appendOrdinaryVisualStageEvidence}=await import('../src/ordinary-visual-completion.mjs'),stages=[];
+ const values=['ordinary-owner-25-bom-blocker-held','ordinary-owner-26-bom-fit-held','ordinary-owner-27-bom-committed'];
+ for(const [i,stage] of values.entries())appendOrdinaryVisualStageEvidence(stages,ordinaryVisualStageEvidence({stage,raw:'not emitted'},i));
+ for(let i=0;i<60;i++)appendOrdinaryVisualStageEvidence(stages,ordinaryVisualStageEvidence({stage:'ordinary-owner-2-attempted'},i+8));
+ for(const stage of values)assert.ok(stages.some(x=>x.stage===stage));
+ assert.notEqual(ordinaryVisualStageEvidence({stage:'ordinary-owner-25-bom-private-text-held'},1)?.stage,'ordinary-owner-25-bom-private-text-held');
+});

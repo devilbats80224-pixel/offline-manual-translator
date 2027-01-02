@@ -1,3 +1,4 @@
+import {prepareOrdinarySelectedCleanCrop} from './ordinary-selected-clean-crop.mjs';
 import {currentFo13RightDiagramLabel,unchangedFo13LabelSourceBand,fo13DiagramLabelEdition,withdrawFo13LabelPlacementRecords} from './current-fo13-diagram-label-integrity.mjs';
 import {printedLiteralPolicy} from './printed-literal-policy.mjs';
 import {prepareProtectedNativeArtifact,completePreparedNativePlacements,capturePreparedNativeGraphicLayer} from './protected-native-prepared-artifact.mjs';
@@ -31,7 +32,7 @@ import {readOrdinaryAdaptiveCoverOperation} from './ordinary-native-draft-owner.
 import {readAdjacentRawImageIdentity,adjacentWordmarkDimensions,bindAdjacentWordmarkArtwork,bindCompositeWordmarkArtwork,hasCompositeWordmark,planAdjacentWordmarkCaption} from './reviewed-adjacent-wordmark.mjs';
 import {spliceOrdinaryStampedPage} from './ordinary-stamped-source-splice.mjs';
 import {captureBoundedNativeLogicalOmissionTranscript} from './pdf-native-scoped-omission.mjs';
-import {readOwnedCountedSkuGlyphAnchor,planCountedBomProtectedTop,planCountedBomProtectedBottom,countedBomTrimmedBandUnchanged,collectIndependentCountedBomRows,fitIndependentCountedBomRows,countedBomRawOwnerScope,retainIndependentCountedBomOwners} from './native-recovered-line-matching.mjs';
+import {readOwnedCountedSkuGlyphAnchor,readOwnedCountedSkuRawBoundary,countedBomSelectedTrimBandCurrent,planCountedBomProtectedTop,planCountedBomProtectedBottom,countedBomTrimmedBandUnchanged,collectIndependentCountedBomRows,fitIndependentCountedBomRows,countedBomRawOwnerScope,retainIndependentCountedBomOwners} from './native-recovered-line-matching.mjs';
 import {prepareOrdinaryRecoveredGroupPreview,prepareOrdinaryCompleteSupplementPreview} from './ordinary-recovered-group-preview.mjs';
 import {readNativeRunInCelsiusPhysicalGroup} from './native-run-in-celsius-source.mjs';
 import {ordinaryAdjacentSelectedLabelCohorts,prepareOrdinarySelectedLabelGroupPreview} from './ordinary-selected-label-group-preview.mjs';
@@ -4821,6 +4822,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
             const m=document.createElement('canvas').getContext('2d');
             const opaqueWhite=d=>{for(let k=0;k<d.length;k+=4)if(d[k]!==255||d[k+1]!==255||d[k+2]!==255||d[k+3]!==255)return false;return true;};
             const rows=await collectIndependentCountedBomRows(group,async ({unit,box:b},i)=>{
+              const ordinal=s.units.indexOf(unit),ownerHeld=reason=>{adaptiveNote('ordinary-owner-'+ordinal+'-bom-'+reason+'-held');return groupHeld(reason);};
               const runs=styledRuns(b),owner=nativeItemOwnershipForPage(s)?.rows[s.units.indexOf(unit)];
               let part,expected;
               // Prefer actual authored SKU end / following glyph start even
@@ -4831,18 +4833,19 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
                bomRaw??=(await readOriginalRaw()).items;
                bomTrace??=captureBoundedNativeLogicalOmissionTranscript(originalPage,opList,pdfjs.OPS,{glyphGeometry:true});
                part=readOwnedCountedSkuGlyphAnchor(bomTrace?.out,[b.x,b.y-b.h*.22,b.x+b.w,b.y+b.h*.88],b,bomRaw,owner.indices,unit.orig,unit.tr);
+               part??=readOwnedCountedSkuRawBoundary(b,bomRaw,owner.indices,unit.orig,unit.tr);
               }
               if(part)expected=part.expected;
               else{
                // The independent ordinary lane needs the exact selected
                // raw-source owner even if a legacy styled-run separator is
                // used. Group size never supplies missing source authority.
-               if(independent&&(!owner||!countedBomRawOwnerScope(bomRaw,owner.indices,unit.orig)))return groupHeld('native-owner');
+               if(independent&&(!owner||!countedBomRawOwnerScope(bomRaw,owner.indices,unit.orig)))return ownerHeld('native-owner');
                // Keep the existing originally-supported exact bullet route
                // as a fallback; markerless/legacy rows require the
                // independent glyph boundary above.
                part=pdfSupplyAnchor(runs,unit.orig,unit.tr);
-               if(!part)return groupHeld('link');
+               if(!part)return ownerHeld('link');
                const tail=runs[part.run];m.font=(tail.italic?'italic ':'')+(tail.bold?'bold ':'')+b.h*px+'px '+family;
                expected=part.wholeRun?tail.x-.28:tail.x+tail.w*m.measureText(part.suffix+' ').width/m.measureText(tail.text.trim()).width;
               }
@@ -4862,36 +4865,48 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
               // Choose a genuinely blank vertical separator around the exact
               // native link boundary rather than repainting any SKU glyph.
               const Y=Math.ceil(yt),H=Math.floor(yb)-Y,L=Math.floor(guess-2.8*px),R=Math.ceil(guess+2.8*px);
-              if(L<0||Y<0||R>proof.proof.width||Y+H>proof.proof.height||H<5)return groupHeld('geometry');
+              if(L<0||Y<0||R>proof.proof.width||Y+H>proof.proof.height||H<5)return ownerHeld('geometry');
               const orig=context.getImageData(L,Y,R-L,H).data,bg=clean.context.getImageData(L,Y,R-L,H).data,options=[];
               for(let x=1;x<R-L-1;x++){let blank=true;for(let y=0;y<H&&blank;y++){let k=(y*(R-L)+x)*4;for(let c=0;c<4;c++)if(orig[k+c]!==bg[k+c]){blank=false;break;}}if(blank&&(!Number.isFinite(part.skuRight)||(()=>{const [left]=pv.convertToPdfPoint(L+x,Y),[right]=pv.convertToPdfPoint(L+x+1,Y);return left>=part.skuRight&&right<=part.tailLeft;})()))options.push(L+x);}
-              options.sort((a,z)=>Math.abs(a-guess)-Math.abs(z-guess));if(!options.length)return groupHeld('separator');
+              options.sort((a,z)=>Math.abs(a-guess)-Math.abs(z-guess));if(!options.length)return ownerHeld('separator');
               const X=options[0]+1,[left]=pv.convertToPdfPoint(X,Y);
-              if(left<=b.x||left>b.x+b.w-3)return groupHeld('anchor');
+              if(left<=b.x||left>b.x+b.w-3)return ownerHeld('anchor');
               // Actual page edge plus protected geometry and the exact white backing
               // below determine the available tail. Do not impose the old
               // source-width extension cap on a longer approved reading.
               let right=v[2];
-              if([...hard,...outside].some(([l,lo,r,hi])=>l<left&&r>left&&lo<top&&hi>bottom))return groupHeld('blocker');
+              if([...hard,...outside].some(([l,lo,r,hi])=>l<left&&r>left&&lo<top&&hi>bottom))return ownerHeld('blocker');
               for(const [l,lo,r,hi] of [...hard,...outside])if(l>=left&&lo<top&&hi>bottom)right=Math.min(right,l-.5);
-              if(right<b.x+b.w-1)return groupHeld('right');
+              if(right<b.x+b.w-1)return ownerHeld('right');
               const [xr]=pv.convertToViewportPoint(right,b.y);let W=Math.floor(xr)-X;
-              if(W<5||X+W>proof.proof.width)return groupHeld('dimensions');
+              if(W<5||X+W>proof.proof.width)return ownerHeld('dimensions');
               const originalEnd=Math.ceil(pv.convertToViewportPoint(b.x+b.w+.4,b.y)[0]);
+              const preservedTrim=async(x,y,w,h)=>{
+                if(countedBomTrimmedBandUnchanged(context.getImageData(x,y,w,h).data,clean.context.getImageData(x,y,w,h).data))return true;
+                if(!independent||!owner||!sourcePlaneInputCurrent()||!Number.isFinite(part.skuRight))return false;
+                const ordinal=s.units.indexOf(unit),sourceBytes=borrowAdaptivePreviewSource({directLease:directOriginalLease,source:uploadBytes,edition:exactEdition,owner:sourceDoc})??new Uint8Array(documentBuffer.slice(0));
+                ordinarySharedAdaptiveSource??=createAdaptivePreviewSourceSession({doc:sourceOwnerDocument,source:sourceBytes,page:s.p,edition:exactEdition,open:(data,extra)=>pdfjs.getDocument({...pipePDF(),...extra,data}),OPS:pdfjs.OPS,signal:artworkControl.signal,directLease:directOriginalLease,borrowedPage:originalPage,ordinaryVisual:true});
+                const live=()=>pendingCurrent()&&!artwork.stopped()&&sourcePlaneInputCurrent()&&s.units[ordinal]===unit&&nativeItemOwnershipForPage(s)?.rows[ordinal]?.geometrySHA===owner.geometrySHA;
+                const selected=await prepareOrdinarySelectedCleanCrop({doc:sourceOwnerDocument,section:s,source:sourceBytes,edition:exactEdition,sourceSession:ordinarySharedAdaptiveSource,OPS:pdfjs.OPS,ordinals:[ordinal],viewport:pv,before:proof.proof,createCanvas:(w,h)=>Object.assign(document.createElement('canvas'),{width:w,height:h}),current:live,onStage:adaptiveNote});
+                if(!selected?.current()||selected.rows?.length!==1||selected.rows[0].ordinal!==ordinal)return false;
+                try{return countedBomSelectedTrimBandCurrent({band:[x,y,x+w,y+h],selectedRect:selected.rect,current:selected.current,readOriginal:(x,y,w,h)=>context.getImageData(x,y,w,h).data,readSelected:(x,y,w,h)=>selected.clean.getContext('2d').getImageData(x,y,w,h).data});}
+                finally{selected.clean.width=selected.clean.height=1;}
+              };
+
               if(top<originalTop){
                 const originalY=Math.ceil(pv.convertToViewportPoint(b.x,originalTop)[1]),trimH=Y-originalY,trimW=originalEnd-X;
-                if(trimH<0||trimW<1||originalY<0||X<0||originalEnd>proof.proof.width||trimH>0&&!countedBomTrimmedBandUnchanged(context.getImageData(X,originalY,trimW,trimH).data,clean.context.getImageData(X,originalY,trimW,trimH).data))return groupHeld('blocker');
+                if(trimH<0||trimW<1||originalY<0||X<0||originalEnd>proof.proof.width||trimH>0&&!await preservedTrim(X,originalY,trimW,trimH))return ownerHeld('blocker');
               }
               if(bottom>originalBottom){
                 const originalBottomY=Math.floor(pv.convertToViewportPoint(b.x,originalBottom)[1]),trimY=Y+H,trimH=originalBottomY-trimY,trimW=originalEnd-X;
-                if(trimH<0||trimW<1||trimY<0||X<0||originalBottomY>proof.proof.height||originalEnd>proof.proof.width||trimH>0&&!countedBomTrimmedBandUnchanged(context.getImageData(X,trimY,trimW,trimH).data,clean.context.getImageData(X,trimY,trimW,trimH).data))return groupHeld('blocker');
+                if(trimH<0||trimW<1||trimY<0||X<0||originalBottomY>proof.proof.height||originalEnd>proof.proof.width||trimH>0&&!await preservedTrim(X,trimY,trimW,trimH))return ownerHeld('blocker');
               }
               // Find the real white run, keeping even raster antialias at a
               // photo border untouched. A shorter safe tile is not failure
               // if it still contains the full source tail and fits the group.
               const backing=clean.context.getImageData(X,Y,W,H).data,original=context.getImageData(X,Y,W,H).data,span=W;
               for(let x=0;x<span;x++){let blank=true;for(let y=0;y<H&&blank;y++){const k=(y*span+x)*4;for(let c=0;c<4;c++)if(backing[k+c]!==255||X+x>=originalEnd&&original[k+c]!==255){blank=false;break;}}if(!blank){W=x;break;}}
-              if(W<5||X+W<originalEnd-1)return groupHeld('white');
+              if(W<5||X+W<originalEnd-1)return ownerHeld('white');
               const compact=compactVerifiedCountedBomDisplay(unit.orig,unit.tr)??preferredVerifiedDiamondRow(unit.orig,unit.tr)??preferredVerifiedUltraSolvRow(unit.orig,unit.tr)??compactPdfHeading(unit.orig,unit.tr);
               const texts=[unit.tr,compact].filter(Boolean).map(t=>t.slice(part.prefix.length).trim());
               return {unit,b,part,texts,X,Y,W,H,left,bottom:pv.convertToPdfPoint(X,Y+H)[1],width:W/px,height:H/px,baseline:pv.convertToViewportPoint(left,b.y)[1]-Y};
@@ -4909,6 +4924,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
             // when a foreign neighbour prevents a particular row.
             if(!independent&&rows.length!==group.length)return false;
             const plan=fitIndependentCountedBomRows(rows,(t,size,r)=>{m.font=size*px+'px '+family;const q=m.measureText(t);return q.width<=r.W-2&&q.actualBoundingBoxAscent+q.actualBoundingBoxDescent+2<r.H;});
+            for(const r of rows)if(!plan?.selected.some(x=>x.row===r))adaptiveNote('ordinary-owner-'+s.units.indexOf(r.unit)+'-bom-fit-held');
             if(!plan||!independent&&plan.selected.length!==group.length||!pendingCurrent()||artwork.stopped())return groupHeld('fit');
             const tiles=[];
             for(const {row:r,text} of plan.selected){
@@ -4933,7 +4949,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
               }):currentTiles;
               let painted=false;
               for(const {r,canvas,rect} of protectedTiles){if(!pendingCurrent()||artwork.stopped())break;if(!await stamp(canvas,rect)){groupHeld('stamp');continue;}painted=true;uniformBomPainted.add(r.unit);
-                const rowId=s.units.indexOf(r.unit);if(nativeRegion)nativeRegion.placements.push({rowId,source:r.unit.orig,translation:r.unit.tr,previewOnly:true,boxes:[pixelBox(rect)]});
+                const rowId=s.units.indexOf(r.unit);adaptiveNote('ordinary-owner-'+rowId+'-bom-committed');if(nativeRegion)nativeRegion.placements.push({rowId,source:r.unit.orig,translation:r.unit.tr,previewOnly:true,boxes:[pixelBox(rect)]});
                 const record={page:s.p,source:r.unit.orig,translation:r.unit.tr,kind:'native-ordinary-uniform-bom-preview',fontPoints:plan.size,previewOnly:true,saveVerified:false};
                 layout.push({...record,state:'preview-only'});overflow.push({...record,state:'unsupported-layout',reason:'原位預覽已統一清單字級；PDF 匯出尚未驗證。'});
               }return painted;
