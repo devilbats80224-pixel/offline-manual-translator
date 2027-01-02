@@ -371,3 +371,14 @@ test('actual deterministic approved source continues to learn and reload with lo
  assert.equal(hit.current(),false);
  assert.equal(await lookupVerifiedContextualMemory(stored,fixture({note:note+' foreign'}).input),null);
 });
+
+test('actual current native owner with a complete three-word instruction and no stop punctuation enters contextual durable association without weakening role/neighbor proof',async()=>{
+ const sourceText='Load the wafer',targetText='裝載晶圓（wafer）。',local=(note)=>{const x=fixture({sourceText,targetText,...(note?{note}:{})});x.input.context.automaticMemoryScope=null;return x;},x=local();
+ assert.ok(await sealTranslationAssociationPage(x));
+ const token=await prepareVerifiedContextualLearning(x.input,{entry:x.entry,target:targetText});assert.ok(token);
+ const memory=readAutomaticMemory(serializeAutomaticMemory(learnVerifiedContextualTranslations([],[token])));
+ assert.equal(memory.length,1);
+ const lookup=await lookupVerifiedContextualMemory(memory,local().input);assert.equal(lookup?.text,targetText);
+ const foreign=local('Unrelated native operating context');
+ assert.equal(await lookupVerifiedContextualMemory(memory,foreign.input),null);
+});

@@ -1,3 +1,4 @@
+import {completeVerifiedRelationSource} from './verified-relation-source.mjs';
 import {cleanLocalNativeActions} from './local-native-action-format.mjs';
 import {exactSourceSHA256 as nativeSourceSHA} from './bounded-source-sha.mjs';
 import {unrelatedDomainSenseIssues,isUnrelatedDomainSenseIssue,equipmentModelSpans} from './domain-source-sense.mjs';
@@ -60,7 +61,7 @@ function check(item,{retainInactiveSense=false}={}){
  const pendingNativeActions=item.pendingNativeActions===undefined?null:cleanLocalNativeActions(item.pendingNativeActions);
  if(item.nativeActions!==undefined&&(!nativeActions||nativeActions.some(a=>a.sourceSHA!==nativeSourceSHA(source)))||item.pendingNativeActions!==undefined&&(!pendingNativeActions||pendingNativeActions.some(a=>a.sourceSHA!==nativeSourceSHA(source))))throw Error('核准原生來源不符。');
  const original=association||modelBound||nativeActions||pendingNativeActions?source:normalize(source),zh=modelBound?translation:normalize(translation);
- if(association?.version!==2&&(original.match(/[A-Za-z]+/gu)??[]).length<4)throw Error('短詞請存術語詞庫；確切句子才收入修正記憶。');
+ if(!association&&!completeVerifiedRelationSource(original))throw Error('獨立詞語請使用已核對的來源角色或術語詞庫；來源完整語意才收入修正記憶。');
  // Whitespace-normalized storage must not hide a changed printed model span.
  if(!retainInactiveSense&&unrelatedDomainSenseIssues(source,translation).includes('printed-equipment-model-identity')||!/[\p{Script=Han}]/u.test(zh)||quality(original,zh).length)throw Error('修正未通過數字、條件或動作核對，請先對照原文。');
  return {scope,source:original,translation:zh,...(association?{association}:{}),...(nativeActions?{nativeActions}:{}),...(pendingNativeActions?{pendingNativeActions}:{})};

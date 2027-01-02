@@ -1,3 +1,4 @@
+import {completeVerifiedRelationSource} from './verified-relation-source.mjs';
 import retiredBundled from './retired-bundled-contextual-memory-keys.json' with {type:'json'};
 import {boundedSourceSHA256} from './bounded-source-sha.mjs';
 import {cleanLocalNativeActions,mergeLocalNativeActions,localNativeActionKey} from './local-native-action-format.mjs';
@@ -19,7 +20,6 @@ const sha=/^[a-f0-9]{64}$/u;
 const norm=s=>s.trim().replace(/\s+/gu,' ');
 const quality=(source,target,scope)=>admitsDomainSentence(source,target)&&!translationIssues(source,target,true).length&&(!editionScope.test(scope??'')||printedNumericInvariant(source,target).exact);
 const acceptable=t=>typeof t==='string'&&/\p{Script=Han}/u.test(t);
-const sensitive=/\b(?:password|passcode|api[- ]?key|secret token|private key|username|login credentials)\b|(?:https?:\/\/|www\.)/iu;
 const extraTitles=[
  ['fab:tel-g5-rie-pc',/^TFT-LCD G5 TEL RIE-PC CHAMBER(?: PLATE (?:&|AND) WALL CLEAN(?: PM PROCEDURE(?:\s*\(CONT[’']?D\))?)?)?[:.]?$/iu],
  ['litho:kla-tencor-p15',/^KLA Tencor P15 (?:Step|Stylus) Profilometer(?: (?:SOP|Operating Procedures?))?[:.]?$/iu],
@@ -65,7 +65,6 @@ function editionAllowed(scope,source,guard){
  return !!r&&r.scope===scope&&r.sources.has(source)&&guard();
 }
 export const automaticRenderingScope=scope=>editionScope.test(scope??'')?null:scope;
-const completeLocalSource=source=>typeof source==='string'&&/[.!?]$/u.test(source.trim())&&!/[\ufffd\u0000-\u0008]/u.test(source);
 function exactEditionSource(document,scope){
  try{
   const m=editionScope.exec(scope??''),sections=document?.sections;
@@ -133,8 +132,7 @@ function disambiguatedHome(source){
  return navigation?!/\b(?:axis|axes|robot|loader|motion|stage)\b/iu.test(s):
    !/\b(?:home (?:page|screen|tab)|website|browser)\b/iu.test(s);
 }
-const admissible=(scope,source)=>readNativeTypedRole(source)?.occurrenceOnly!==true&&(recognized(scope)||editionScope.test(scope??'')&&completeLocalSource(source))&&typeof source==='string'&&source.length<=420&&!sensitive.test(source)&&!scopeOfTitle(norm(source.normalize('NFKC')))&&disambiguatedHome(source)&&
- (source.match(/[A-Za-z]+/gu)??[]).length>=4;
+const admissible=(scope,source)=>readNativeTypedRole(source)?.occurrenceOnly!==true&&(recognized(scope)||editionScope.test(scope??''))&&completeVerifiedRelationSource(source)&&!scopeOfTitle(norm(source.normalize('NFKC')))&&disambiguatedHome(source);
 export const automaticReuseSourceEligible=(scope,source)=>admissible(scope,source);
 export const newAutomaticProposals=()=>({rows:[],seen:new Set()});
 export const newAutomaticBatchProposals=newAutomaticProposals;

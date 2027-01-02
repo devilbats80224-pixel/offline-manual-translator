@@ -1,3 +1,4 @@
+import {completeVerifiedRelationSource} from './verified-relation-source.mjs';
 import {projectLocalSopApproval} from './local-sop-approved-projection.mjs';
 import {holdStaleFallbackOwner,revokeStaleFallbackOwnerDrafts,staleFallbackOwnerDraft} from './current-fallback-owner-draft.mjs';
 import {readCurrentRitApprovedContextualMember} from './current-rit-approved-owner-split.mjs';
@@ -3089,7 +3090,7 @@ function card(s,j=null){
    warning.textContent=(conflictRows.some((v,i)=>v&&s.unresolved?.[i])?'料號資料有不同品名或規格，中文仍需核對：':'料號資料有不同品名或規格，品名依原文翻譯，料號與數值照錄，請核對：')+conflicts.join('、')+'。';
    el.querySelector('h3').after(warning);
   }
-  if(j&&s.lines.some(line=>(line.match(/[A-Za-z]+/gu)??[]).length>=4)){
+  if(j&&s.lines.some(completeVerifiedRelationSource)){
     const scope=memoryScopeFor(j),retained=memoryReviewCardCustody.read(j,s,scope);
     if(retained){el.append(retained.node);return el;}
     const details=document.createElement('details');
@@ -3103,7 +3104,7 @@ function card(s,j=null){
       const translation=document.createElement('textarea');translation.setAttribute('aria-label','已校對的繁中譯文');
       const hint=document.createElement('p');hint.className='hint';hint.setAttribute('role','status');
       const confirm=document.createElement('button');confirm.type='button';confirm.textContent='記住已校對譯文';
-      for(const [i,line] of s.lines.entries())if((line.match(/[A-Za-z]+/gu)??[]).length>=4)selector.add(new Option(line,String(i)));
+      for(const [i,line] of s.lines.entries())if(completeVerifiedRelationSource(line))selector.add(new Option(line,String(i)));
       const select=()=>{translation.value=s.result[Number(selector.value)]??'';hint.textContent='適用範圍：'+(memoryScopeFor(j).includes(':document-')?'僅同一份原檔':memoryScopeFor(j))+'。僅在遇到相同原文時沿用。';};
       selector.addEventListener('change',select);
       confirm.addEventListener('click',async()=>{

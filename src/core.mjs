@@ -1,3 +1,4 @@
+import {completeVerifiedRelationSource} from './verified-relation-source.mjs';
 import {readPositiveApprovedSense,prepareAcceptedNativeBodyPage} from './reviewed-accepted-page-associations.mjs';
 import {printedAbrasiveGradeSpans,rebindPrintedAbrasiveGrades,repairPrintedAbrasiveGrades} from './printed-abrasive-grade.mjs';
 import {ordinaryExcerptLocalDraft,ordinaryExcerptRole,acceptsOrdinaryExcerptRoleTarget} from './ordinary-excerpt-roles.mjs';
@@ -1583,7 +1584,7 @@ export async function verifyAutomaticRelation(source,candidate,terms,options={})
  const edition=scope.match(/^(?:fab|litho):edition-local-([a-f0-9]{64})$/u);
  // Exact-edition automatic reuse is still a deterministic two-probe
  // relation. It cannot certify a model draft or an arbitrary title.
- if(edition&&(options.documentDigest!==edition[1]||!/[.!?]$/u.test(source.trim())||/[\ufffd\u0000-\u0008]/u.test(source)||!printedNumericInvariant(source,candidate).exact))return false;
+ if(edition&&(options.documentDigest!==edition[1]||!completeVerifiedRelationSource(source)||!printedNumericInvariant(source,candidate).exact))return false;
  const prove=async(map,ctx)=>{
   let invoked=false;
   try{
