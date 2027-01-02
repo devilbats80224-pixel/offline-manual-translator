@@ -24,6 +24,19 @@ test('actual exact reviewed RIE original crop roles own only three real rasters;
  // scheduling without a completed current scan must remain held.
  const coverage=sourceCoverageCensus(f.inventory,{regions:f.regions,plans,completed:0,quickDone:true,labels});assert.equal(coverage.regions.length,22);assert.equal(coverage.held,1);assert.equal(coverage.completed,0);
 });
+test('exact current immutable original native owner reading roster and all original raster owners are the source authority, not historical native text-box byte equality',()=>{
+ const f=fixture(),adjusted=fixture();
+ // New parser may group the same source in a slightly different text-box
+ // geometry. Original image source identity and independent role remain
+ // exact; no target/paint claim follows from admission.
+ adjusted.section.units[0].boxes[0].x+=0.01;
+ const proof=readReviewedOriginalRasterPartition(adjusted);assert.ok(proof);assert.equal(proof.knownRows.length,3);assert.equal(proof.pending.length,19);
+ assert.equal(proof.paintAuthority,false);assert.equal(proof.saveAuthority,false);
+ adjusted.section.units[0].boxes[0].x+=1;assert.equal(proof.current(),false);
+ const wrongOperator=fixture();wrongOperator.named[0].operatorIndex+=1;assert.equal(readReviewedOriginalRasterPartition(wrongOperator),null);
+ const wrongSource=fixture();wrongSource.section.units[0].orig+=' different';wrongSource.section.units[0].text=wrongSource.section.units[0].orig;assert.equal(readReviewedOriginalRasterPartition(wrongSource),null);
+ assert.ok(readReviewedOriginalRasterPartition(f));
+});
 test('missing/extra/foreign original raster or changed source text, stale edition, or unknown annotation never suppresses whole-page OCR or grants source/paint authority',()=>{
  const f=fixture(),proof=readReviewedOriginalRasterPartition(f),labels=reviewedOriginalRasterPartitionLabels(proof,f.view);assert.ok(proof);
  assert.equal(readReviewedOriginalRasterPartition({...f,edition:'a'.repeat(64)}),null);assert.equal(readReviewedOriginalRasterPartition({...f,raster:f.raster.slice(1)}),null);

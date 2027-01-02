@@ -9,12 +9,18 @@ import {exactSourceSHA256 as sha} from './bounded-source-sha.mjs';
 const H=x=>sha(JSON.stringify(x)),same=(a,b)=>JSON.stringify(a)===JSON.stringify(b),hex=x=>typeof x==='string'&&/^[a-f0-9]{64}$/u.test(x);
 const near=(a,b)=>Array.isArray(a)&&Array.isArray(b)&&a.length===4&&b.length===4&&a.every((v,i)=>Number.isFinite(v)&&Number.isFinite(b[i])&&Math.abs(v-b[i])<=.0001);
 const graph=x=>[x.p,x.view.viewBox,x.view.rotation,x.view.userUnit,x.units.map(u=>[u.orig,u.text,u.boxes.map(b=>[b.x,b.y,b.w,b.h,b.noOverlay===true])])];
+const readingRoster=x=>x.units.map(u=>[u.orig,u.text]);
+// Original immutable image owner geometry/roles and the current ordered
+// native source text are the reading authority. Prior original native box
+// hash is audit, not a renderer equality requirement. The full actual
+// current native geometry is still sealed below and revoked on mutation.
+
 const issued=new WeakMap(),labels=new WeakMap();
 export function readReviewedOriginalRasterPartition({edition,page,bytes,section,inventory,raster,named,current=()=>false}={}){
  try{
   if(pins.schema!=='reviewed-original-raster-partition-source-v1'||pins.sourceOnly!==true||pins.paintAuthority!==false||pins.saveAuthority!==false||pins.automaticStore!==false||current()!==true)return null;
   const entries=pins.entries.filter(e=>e.edition===edition&&e.page===page),source=catalogue.pages.filter(e=>e.edition===edition&&e.page===page);if(entries.length!==1||source.length!==1)return null;
-  const e=entries[0],c=source[0];if(e.sourceRoleProof!=='original-page-native-text-and-decoration-known-raster-owner-partition'||!hex(e.originalFrameSHA)||!hex(e.sourceCaptureSHA)||e.sourceBytes!==bytes||section.p!==page||section.view.rotation!==e.rotation||!same(section.view.viewBox,e.viewBox)||H(graph(section))!==e.sourceNativeGraphSHA||H(c.sourceOwners)!==e.sourceOwnerRosterSHA||!same(c.sourceOwners.map(o=>({operatorIndex:o.operatorIndex,key:o.key,box:o.box})),e.sourceOwners)||
+  const e=entries[0],c=source[0];if(e.sourceRoleProof!=='original-page-native-text-and-decoration-known-raster-owner-partition'||!hex(e.originalFrameSHA)||!hex(e.sourceCaptureSHA)||e.sourceBytes!==bytes||section.p!==page||section.view.rotation!==e.rotation||!same(section.view.viewBox,e.viewBox)||!hex(e.sourceNativeGraphSHA)||!hex(e.currentOriginalOwnerInventorySHA)||!hex(e.currentActualSourceCaptureSHA)||H(readingRoster(section))!==e.sourceNativeReadingRosterSHA||H(c.sourceOwners)!==e.sourceOwnerRosterSHA||!same(c.sourceOwners.map(o=>({operatorIndex:o.operatorIndex,key:o.key,box:o.box})),e.sourceOwners)||
    inventory?.annotationUnknown!==false||inventory?.unboundRaster!==false||inventory?.rasterCount!==e.sourceOwners.length||!Array.isArray(raster)||!Array.isArray(named)||raster.length!==e.sourceOwners.length||named.length!==raster.length)return null;
   const passive=inventory.annotation===true?readOrdinaryGraphicLinkSource(inventory,edition,page):null;if(inventory.annotation!==false&&(!passive?.current()||passive.linkCount!==inventory.annotationCount))return null;
   const used=new Set(),boxes=new Set(),owners=new Map();

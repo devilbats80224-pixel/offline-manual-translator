@@ -301,7 +301,10 @@
           "sourceCropRGBASHA": "a8df284694ffbd16788087369140cbe03922c35507b1f1a0b98c4df08c26e68c",
           "sourceCropPNGSHA": "9177a03bdeccb67423d0eb5a3bedc8beab8dd20a22943a36e6feff9a7fa7768a"
         }
-      ]
+      ],
+      "sourceNativeReadingRosterSHA": "381b3c37452676c07f76bdec222462800499ea7107d051eb619fc292daff6e5e",
+      "currentOriginalOwnerInventorySHA": "546679c4086ab3309c2f65791fb87741d4e37268c41d63ac58f5f462e19faa5d",
+      "currentActualSourceCaptureSHA": "32aa4cbe9949e4531d8b009ef295810ab06f4b1cd20fbcfb78a0662ab4d4a1e0"
     }
   ]
 }
