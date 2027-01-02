@@ -1,0 +1,27 @@
+// Exact current source-owner reading correction. Existing whole approval
+// is authoritative; members are presentation boundaries, not new pairs.
+import packs from './public-draft-result-pack.json' with {type:'json'};
+import catalogue from './public-local-native-group-reading.json' with {type:'json'};
+import {readAcceptedPageAssociation,readPositiveApprovedSense} from './reviewed-accepted-page-associations.mjs';
+import {projectRequiredTerminology} from './required-chamber-terminology.mjs';
+import {boundedSourceSHA256 as sha} from './bounded-source-sha.mjs';
+const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+export function currentRitApprovedOwnerSplit({edition,page,lines,targets,terms}={}){
+ try{
+  const g=catalogue.groups.find(r=>r.id==='reticle-contiguous-numbered-step-9');
+  if(!g||g.edition!==edition||g.page!==page||!(terms instanceof Map)||!Array.isArray(lines)||!Array.isArray(targets)||targets.length!==lines.length)return null;
+  const b=packs.find(p=>p.rawSHA===edition)?.body[page-1],ids=g.ordinals;
+  if(!b||!same(lines,b.lines)||!same(ids.map(n=>sha(lines[n])),g.sourceSHA)||!same(ids.map(n=>sha(b.result[n])),g.currentDraftMemberTargetSHA)||!same(g.priorTargets.map(sha),g.priorTargetSHA))return null;
+  const source=ids.map(n=>lines[n]).join(' '),scope={edition,page,kind:'body-group'},a=readAcceptedPageAssociation({...scope,source}),positive=readPositiveApprovedSense(source,scope);
+  if(!a||a.targetSHA!==g.currentApprovedWholeTargetSHA||sha(a.translation)!==a.targetSHA||positive?.scope!=='exact-source-origin'||positive.targetSHA!==a.targetSHA||[...(terms.userKeys??[]),...(terms.conflicts??[])].some(k=>typeof k!=='string'||!k.trim()||source.toLowerCase().includes(k.toLowerCase())))return null;
+  const actual=ids.map(n=>targets[n]),prior=ids.map(n=>b.result[n]),project=v=>v.map((t,i)=>projectRequiredTerminology(lines[ids[i]],t,terms,{nativePageLines:lines,retainHeldReading:true}));
+  if(![prior,project(prior),g.priorTargets,project(g.priorTargets)].some(v=>same(v,actual)))return null;
+  // The independently approved target's motion continues at the exact
+  // existing next source boundary. Never duplicate the verb or invent a
+  // translation for either fragment. The ordinary ownership and physical
+  // placement transaction separately proves both native rows.
+  const anchor='以 45 度角',at=a.translation.indexOf(anchor);
+  if(at<=0||a.translation.lastIndexOf(anchor)!==at||!a.translation.slice(0,at).endsWith('，')||projectRequiredTerminology(source,a.translation,terms)!==a.translation)return null;
+  return Object.freeze({ordinals:Object.freeze(ids.slice()),targets:Object.freeze([a.translation.slice(0,at),a.translation.slice(at)])});
+ }catch{return null;}
+}

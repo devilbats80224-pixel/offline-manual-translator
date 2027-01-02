@@ -1,3 +1,4 @@
+import {currentRitApprovedOwnerSplit} from './current-rit-approved-owner-split.mjs';
 import {ordinaryFastHoldStages} from './ordinary-source-stage-diagnostic.mjs';
 import {currentFo13FigureBodyRepairs} from './current-fo13-figure-source.mjs';
 import {currentRequiredReadingEquivalent} from './current-required-reading-equivalence.mjs';
@@ -73,7 +74,7 @@ function ordinaryRequiredBodyUnresolved(body){
 export function ordinaryRequiredBodyRepairPlan({body,terms,blocked=()=>false,edition=null,page=null}={}){
  try{if(!(terms instanceof Map)||!Array.isArray(body?.lines)||!Array.isArray(body.result)||body.lines.length!==body.result.length)return [];const unresolved=ordinaryRequiredBodyUnresolved(body);if(!unresolved)return [];
   const changes=[],grouped=new Set();
-  for(const r of currentFo13FigureBodyRepairs({edition,page,lines:body.lines,targets:body.result})){
+  for(const r of [...currentFo13FigureBodyRepairs({edition,page,lines:body.lines,targets:body.result}),currentRitApprovedOwnerSplit({edition,page,lines:body.lines,targets:body.result,terms})].filter(Boolean)){
    if(r.ordinals.some(n=>unresolved.read(n)!==false||blocked(body.lines[n],n)))continue;
    const source=r.ordinals.map(n=>body.lines[n]).join(' '),target=r.targets.join('');
    const relevant=set=>set instanceof Set&&[...set].some(k=>typeof k==='string'&&k.trim()&&source.toLowerCase().includes(k.trim().toLowerCase()));
