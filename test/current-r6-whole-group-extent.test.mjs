@@ -1,0 +1,32 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {existsSync,readFileSync} from 'node:fs';
+import {createHash} from 'node:crypto';
+import extents from '../src/approved-native-group-source-extent.json' with {type:'json'};
+import sources from '../src/public-draft-result-pack.json' with {type:'json'};
+import manifest from '../src/trained-mozilla-public-release-assets.json' with {type:'json'};
+import revisionRaw from '../src/reviewed-accepted-page-associations.json' with {type:'json'};
+import {currentFo20BrandWholeRevision as revision} from '../src/current-fo20-brand-whole-semantic-revision.mjs';
+import {readAcceptedPageAssociation,readTrainedNativeCanonicalOrigin} from '../src/reviewed-accepted-page-associations.mjs';
+import {matchApprovedGroupExtents} from '../src/approved-native-group-source.mjs';
+import {readPublicDerivedAuthority} from '../scripts/public-derived-model-release.mjs';
+const H=x=>createHash('sha256').update(x).digest('hex');
+test('Fo20 current approved group retains exact original extent and adopts only the independently approved effective brand target',()=>{
+ const units=sources.find(x=>x.rawSHA===revision.edition).nativeSkeleton[revision.page-1].units.map(u=>u.orig),rows=extents.rows.filter(r=>r.edition===revision.edition&&r.page===revision.page),m=matchApprovedGroupExtents(units,rows).find(r=>r.ref.sourceSHA===revision.sourceSHA);
+ assert.ok(m);assert.deepEqual(m.ordinals,revision.memberOrdinals);assert.equal(m.source.length,m.ref.characters);assert.equal(H(m.source),revision.sourceSHA);
+ const current=readAcceptedPageAssociation({edition:revision.edition,page:revision.page,kind:revision.kind,source:m.source});
+ assert.equal(m.ref.targetSHA,current.targetSHA);assert.equal(m.ref.evidenceSHA,current.evidenceSHA);
+ const ref={pairOrdinal:revision.pairOrdinal,edition:revision.edition,page:revision.page,role:revision.kind,...m.ref};
+ assert.equal(readTrainedNativeCanonicalOrigin(ref),current.translation);
+ assert.equal(readTrainedNativeCanonicalOrigin({...ref,targetSHA:revision.priorTargetSHA,evidenceSHA:revision.priorEvidenceSHA}),null);
+ assert.equal(readTrainedNativeCanonicalOrigin({...ref,page:revision.page+1}),null);
+ assert.equal(revisionRaw.pairs[revision.pairOrdinal].targetSHA,revision.priorTargetSHA,'historical source proof unchanged');
+ const foreign=units.slice();foreign[m.ordinals[0]]+=' altered';assert.equal(matchApprovedGroupExtents(foreign,rows).some(r=>r.ref.sourceSHA===revision.sourceSHA),false);
+});
+const file=process.env.R6_EXACT_NATIVE_INDEX??('model-cache/trained-mozilla-public/'+manifest.assets['mozilla-native-index'].file);
+test('exact pinned R6 native asset passes complete real public-derived source preflight', {skip:!existsSync(file)},async()=>{
+ const raw=readFileSync(file),pin=manifest.assets['mozilla-native-index'];assert.equal(raw.length,pin.bytes);assert.equal(H(raw),pin.sha256);
+ const a=await readPublicDerivedAuthority(JSON.parse(raw),manifest);
+ assert.equal(a.receipt.approvedGroupOrigins,extents.rows.length);assert.equal(a.receipt.approvedGroupExtentSHA,H(readFileSync('src/approved-native-group-source-extent.json')));
+ assert.equal(a.pack.pairs[revision.pairOrdinal].targetSHA,revision.targetSHA);assert.equal(a.pack.pairs[revision.pairOrdinal].origins[0].evidenceSHA,revision.evidenceSHA);assert.equal(a.receipt.wholeManualOriginalsIncluded,false);assert.equal(a.receipt.wholePageFramesIncluded,false);
+});
