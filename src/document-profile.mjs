@@ -21,16 +21,16 @@ const titleModels=[
  {group:'litho',pattern:/^(?:(?:KLA[- ]?)?Tencor\s+)P[- ]?(?:7|16|17)\s+(?:Stylus\s+)?Profilometer(?:\s+(?:SOP|Operating Procedures?))?$/iu},
  {group:'fab',pattern:/^(?:(?:AMAT|Applied Materials)\s+)?Endura[®™]?(?:\s+PVD)?\s+(?:Degas|Preclean)\s+Chamber(?:\s+(?:PM\s+)?(?:SOP|Procedures?))?$/iu},
 ];
-function titleProfile(sections){
- const titleLines=sections.slice(0,3).flatMap(s=>s.units.slice(0,35).map(u=>u.text)).join('\n').normalize('NFKC').split('\n');
+function titleProfile(text){
+ const titleLines=text.split(/\r?\n/u);
  const found=new Set(titleModels.filter(({pattern})=>titleLines.some(line=>pattern.test(line.trim().replace(/\s+/gu,' ')))).map(x=>x.group));
  return found.size===1?[...found][0]:found.size>1?'mixed':null;
 }
 export function detectDocumentProfile(sections){
- const text=sections.slice(0,80).flatMap(s=>s.units.slice(0,120).map(u=>u.text)).join('\n').slice(0,250_000).normalize('NFKC');
+ const text=sections.flatMap(s=>s.units.map(u=>u.text)).join('\n').normalize('NFKC');
  const hits=rules=>rules.reduce((n,p)=>n+Number(p.test(text)),0);
  const a=hits(litho), b=hits(film);
- const title=titleProfile(sections);
+ const title=titleProfile(text);
  if(title==='mixed')return 'fab';
  if(title==='fab'&&!(a>=3&&a>b+1))return 'fab';
  if(title==='litho'&&!(b>=2&&b>a))return 'litho';

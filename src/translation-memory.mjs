@@ -29,12 +29,14 @@ export function namedCorrectionHeading(raw){
 }
 export function detectCorrectionScope(sections,profile){
  if(profile!=='fab')return profile;
- const headings=sections.slice(0,3).flatMap(s=>s.units.slice(0,35)).flatMap(u=>u.text.split(/\r?\n/u));
- const modules=new Set();
- for(const heading of headings){
-   const scope=namedCorrectionHeading(heading);if(scope)modules.add(scope);
+ // The already parsed document is the authority. A later title can revoke
+ // a named scope; a mixed document uses the exact-file scope at the caller.
+ let named=null;
+ for(const section of sections)for(const unit of section.units)for(const heading of unit.text.split(/\r?\n/u)){
+   const scope=namedCorrectionHeading(heading);
+   if(scope){if(named&&named!==scope)return profile;named=scope;}
  }
- return modules.size===1?[...modules][0]:profile;
+ return named??profile;
 }
 export const memoryKey='paperflow.private-corrections.v1';
 function check(item,{retainInactiveSense=false}={}){

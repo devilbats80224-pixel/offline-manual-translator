@@ -138,3 +138,17 @@ test('verified explicit corrections retain more than the previous 500 rows witho
  const next=rememberCorrection(restored,{...rows[0],translation:'檢查樣品 0 的腔室與護罩。'});assert.equal(next.length,501);assert.equal(next[0].translation,'檢查樣品 0 的腔室與護罩。');
  assert.throws(()=>rememberCorrection(restored,{...rows[0],translation:'檢查樣品 99 的護罩與腔室。'}),/核對/);
 });
+
+test('named correction scope considers every parsed source heading, not the first pages or rows',async()=>{
+ const {detectCorrectionScope,fileCorrectionScope,findScopedCorrection}=await import('../src/translation-memory.mjs');
+ const page=(...lines)=>({units:lines.map(text=>({text}))});
+ const degas='AMAT Endura Degas Chamber PM Procedure',preclean='AMAT Endura Preclean Chamber PM Procedure';
+ const neutral=()=>page('Follow the referenced document.');
+ const learned=rememberCorrection([],{scope:'fab:amat-endura-degas',source:en,translation:zh});
+ for(const sections of [[page(degas),neutral(),neutral(),page(preclean)],[page(degas,...Array(34).fill('Ordinary text.'),preclean)]]){
+  const scope=detectCorrectionScope(sections,'fab');
+  assert.equal(scope,'fab');
+  assert.equal(findScopedCorrection(learned,fileCorrectionScope(scope,'a'.repeat(64)),en),null);
+ }
+ assert.equal(detectCorrectionScope([neutral(),neutral(),neutral(),page(preclean)],'fab'),'fab:amat-endura-preclean');
+});

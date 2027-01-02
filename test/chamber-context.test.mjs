@@ -18,3 +18,9 @@ test('matches explicit Endura module headings and never guesses from brand, file
  assert.equal(detectDocumentChamber([degas,page('AMAT Endura Buffer Chamber')],'fab'),null);
  assert.equal(chamberContexts.length,2);
 });
+
+test('a later conflicting chamber heading cannot inherit the first chamber scope',()=>{
+ const page=(...lines)=>({units:lines.map(text=>({text}))});
+ const degas='AMAT Endura Degas Chamber PM Procedure';
+ assert.equal(detectDocumentChamber([page(degas,...Array(34).fill('Ordinary text.'),'AMAT Endura Preclean Chamber — service notes')],'fab'),null);
+});
