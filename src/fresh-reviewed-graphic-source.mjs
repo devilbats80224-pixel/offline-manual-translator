@@ -254,6 +254,17 @@ export function readFreshReviewedGraphicSource({doc,page,bytes,current,overridde
    sourceNotes.set(section,{doc,page,edition,revisionPin,groups:Object.freeze([]),rows:proof.rows,reviewedCount:proof.reviewedCount,localPhotoClaim:proof.claim,tiledSource:proof.tiledSource,live});
    return Object.freeze({section,current:live,sourceOnly:true,paintAuthority:false,saveAuthority:false,automaticStore:false});
   }
+  // Source geometry is invariant under genuine orthogonal display
+  // rotation. Admit only the exact reviewed original owner roster before
+  // the upright-only families; the actual rotated wordmark renderer later
+  // still owns its distinct visual placement/protection proof.
+  if(origin&&native?.p===page&&native.view?.rotation!==0&&hasCompactReviewedWordmarkSourcePage(edition,page)){
+   const compact=readCompactReviewedWordmarkOriginalSource({doc,page,bytes,current,overridden});
+   if(!compact?.current())return null;
+   const {section,rows,reviewedCount,current:live}=compact;
+   sourceNotes.set(section,{doc,page,edition,revisionPin,groups:Object.freeze([]),rows,reviewedCount,live});
+   return Object.freeze({section,current:live,sourceOnly:true,paintAuthority:false,saveAuthority:false,automaticStore:false});
+  }
   const sourceLinks=inventory?.annotation===true?readOrdinaryGraphicLinkSource(inventory,edition,page):null;
   // An exact source-only reviewed photo roster can independently carry
   // its original passive header link. It does not need a stale target frame

@@ -145,26 +145,39 @@ function completeWordmarkSourceReview(doc,page,bytes,r,section,named,raster,curr
 const compactWordmarkEntry= (edition,page)=>{
  if(compactWordmarkRoles.schema!=='compact-approved-wordmark-original-role-v1'||compactWordmarkRoles.sourceOnly!==true||compactWordmarkRoles.paintAuthority!==false||compactWordmarkRoles.saveAuthority!==false||compactWordmarkRoles.automaticStore!==false)return null;
  const entries=compactWordmarkRoles.entries.filter(e=>e.edition===edition&&e.page===page);
- return entries.length===1?entries[0]:null;
+ if(entries.length===1)return entries[0];
+ // Exact independent orthogonal source review already exists. Its
+ // original owner identities and current approved image associations are
+ // sufficient without loading old OCR rows or an old translated frame.
+ if(entries.length||orthogonalSourceReview.sourceOnly!==true||orthogonalSourceReview.edition!==edition||!orthogonalSourceReview.sourceCompletePages?.includes(page))return null;
+ const matches=orthogonalSourceReview.pages.filter(e=>e.edition===edition&&e.page===page&&[90,180,270].includes(e.rotation)&&isSHA(e.originalFrameSHA));
+ return matches.length===1?matches[0]:null;
 };
 export const hasCompactReviewedWordmarkSourcePage=(edition,page)=>!!compactWordmarkEntry(edition,page);
 export function readCompactReviewedWordmarkOriginalSource({doc,page,bytes,current,overridden}={}){
  try{
-  const e=compactWordmarkEntry(doc?.fileDigest,page),native=doc?.sections?.[page-1],named=doc?.namedRasterOwnersAt?.(page),raster=doc?.rasterAt?.(page),inv=doc?.graphicInventoryAt?.(page);
-  if(!e||!native||native.view?.rotation!==0||typeof current!=='function'||typeof overridden!=='function'||current()!==true||
-    !verifiedCanonicalPublicSourceOrigin(doc.fileDigest,bytes,doc.sections.length)||!Array.isArray(named)||!Array.isArray(raster)||!inv||
-    ![e.sourceMetadataSHA,e.actualCaptureSHA,e.actualReceiptSHA].every(isSHA)||e.approved?.length!==adjacentWordmarkRows.length)return null;
+  const e=compactWordmarkEntry(doc?.fileDigest,page),native=doc?.sections?.[page-1],upright=doc?.namedRasterOwnersAt?.(page),raster=doc?.rasterAt?.(page),inv=doc?.graphicInventoryAt?.(page);
+  const rotated=!!e&&[90,180,270].includes(e.rotation),orthogonal=rotated?doc?.orthogonalRasterOwnersAt?.(page):null;
+  if(!e||!native||native.view?.rotation!==(e.rotation??0)||typeof current!=='function'||typeof overridden!=='function'||current()!==true||
+    !verifiedCanonicalPublicSourceOrigin(doc.fileDigest,bytes,doc.sections.length)||!Array.isArray(upright)||!Array.isArray(raster)||!inv||
+    (rotated?!Array.isArray(orthogonal)||!isSHA(e.originalFrameSHA):![e.sourceMetadataSHA,e.actualCaptureSHA,e.actualReceiptSHA].every(isSHA)||e.approved?.length!==adjacentWordmarkRows.length))return null;
+  const named=rotated?[...upright,...orthogonal.flatMap(o=>{const m=o?.matrix;if(!Array.isArray(m)||m.length!==6||!m.every(Number.isFinite)||Math.abs(m[0])>=1e-7||Math.abs(m[3])>=1e-7)return [];const [a,b,c,d,e,f]=m,x=[e,e+a,e+c,e+a+c],y=[f,f+b,f+d,f+b+d];return [{...o,anchor:[Math.min(...x),Math.min(...y),Math.max(...x),Math.max(...y)],orthogonal:true}];})]:upright;
+  // This is the already independently reviewed source census, not a
+  // reconstructed OCR observation or new translation authority.
+  const sourceOwners=rotated?e.owners.map(o=>({key:'rgba:'+o.width+'x'+o.height+':'+o.rgbaSHA,operatorIndex:o.operatorIndex,box:o.box,matrix:o.matrix})):e.sourceOwners;
+  const namedCurrent=()=>doc.namedRasterOwnersAt?.(page)===upright&&(!rotated||doc.orthogonalRasterOwnersAt?.(page)===orthogonal);
   const clocks=e.originalClockRows??[];
   const approved=()=>Array.isArray(clocks)&&clocks.every(c=>!overridden(c.text))&&adjacentWordmarkRows.every((row,i)=>{
    if(overridden(row.source))return false;
-   const a=readAcceptedPageAssociation({edition:e.edition,page,kind:'image',source:row.source}),p=readPositiveApprovedSense(row.source,{edition:e.edition,page,kind:'image'}),pin=e.approved[i];
+   const a=readAcceptedPageAssociation({edition:e.edition,page,kind:'image',source:row.source}),p=readPositiveApprovedSense(row.source,{edition:e.edition,page,kind:'image'}),pin=e.approved?.[i];
+   if(rotated)return !!a&&a.sourceSHA===boundedSourceSHA256(row.source)&&a.targetSHA===boundedSourceSHA256(row.translation)&&isSHA(a.evidenceSHA)&&a.translation===row.translation&&p?.scope==='exact-source-origin'&&p.targetSHA===a.targetSHA;
    return a?.sourceSHA===pin.sourceSHA&&a.targetSHA===pin.targetSHA&&a.evidenceSHA===pin.evidenceSHA&&a.translation===row.translation&&p?.scope==='exact-source-origin'&&p.targetSHA===pin.targetSHA;
   });
   if(!approved())return null;
   const rows=[...clocks.map(c=>Object.freeze({source:c.text,target:c.text,literal:true})),...adjacentWordmarkRows.map(r=>Object.freeze({source:r.source,target:r.translation,literal:false}))],label='PDF 第 '+page+' 頁 · 圖片辨識';
   const reading={label,lines:rows.map(r=>r.source),result:rows.map(r=>r.target),unresolved:rows.map(()=>false),review:false,caution:false,imageReview:{images:e.owners.length,labels:rows.length,uncertain:0,untranslated:0,unplaced:rows.filter(r=>!r.literal).length,graphicSourceUnknown:1}};
-  const ownerStamp=JSON.stringify([named,raster,inv]),check=()=>current()===true&&doc.sections[page-1]===native&&doc.fileDigest===e.edition&&doc.namedRasterOwnersAt?.(page)===named&&doc.rasterAt?.(page)===raster&&doc.graphicInventoryAt?.(page)===inv&&JSON.stringify([named,raster,inv])===ownerStamp&&approved();
-  if(!completeWordmarkSourceReview(doc,page,bytes,{wordmarkFullSourceReview:e,sourceOwners:e.sourceOwners,unmatched:0,rotation:0},reading,named,raster,check))return null;
+  const ownerStamp=JSON.stringify([upright,orthogonal,raster,inv]),check=()=>current()===true&&doc.sections[page-1]===native&&native.view?.rotation===(e.rotation??0)&&doc.fileDigest===e.edition&&namedCurrent()&&doc.rasterAt?.(page)===raster&&doc.graphicInventoryAt?.(page)===inv&&JSON.stringify([upright,orthogonal,raster,inv])===ownerStamp&&approved();
+  if(!completeWordmarkSourceReview(doc,page,bytes,{wordmarkFullSourceReview:e,sourceOwners,unmatched:0,rotation:e.rotation??0},reading,named,raster,check,namedCurrent))return null;
   const section={...reading,imageReview:{...reading.imageReview,graphicSourceUnknown:0}},sectionStamp=JSON.stringify(section);let valid=true;
   const live=()=>{try{return valid=valid&&check()&&JSON.stringify(section)===sectionStamp;}catch{return valid=false;}};
   return live()?Object.freeze({section,rows:Object.freeze(rows),reviewedCount:e.owners.length,current:live,sourceOnly:true,paintAuthority:false,saveAuthority:false,automaticStore:false}):null;

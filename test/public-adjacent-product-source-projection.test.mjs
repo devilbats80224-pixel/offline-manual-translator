@@ -164,3 +164,16 @@ test('orthogonal original whole graphic roster closes only independently reviewe
 });
 
 test('rotated mounted adjacent caption retains actual raw source and target rectangle geometry',()=>{const v={convertToPdfPoint:(x,y)=>[y/2,x/2]};assert.deepEqual(visual.actualAdjacentArtworkPdfRect(v,[80,20,240,120]),[10,40,60,120]);assert.equal(visual.actualAdjacentArtworkPdfRect(v,[80,20,40,120]),null);});
+
+test('fresh derived current orthogonal original graphic roster reuses eight independently approved scopes without archived OCR or target frame',async()=>{
+ const {hasFreshReviewedGraphicSourcePage,readFreshReviewedGraphicSource,readFreshReviewedGraphicSourceCoverage}=await import('../src/fresh-reviewed-graphic-source.mjs');
+ const approved=[1,2,3,4,5,7,8,9];
+ const make=page=>{const req=rotateFixture(page),p=orthogonalReview.pages.find(x=>x.page===page),inv=p?.inventory??{vector:true,annotation:false,annotationCount:0,annotationUnknown:false,rasterCount:7,tiny:1,unboundRaster:false,needsQuickScan:true};req.doc.graphicInventoryAt=()=>inv;return req;};
+ const run=req=>readFreshReviewedGraphicSource({doc:req.doc,page:req.page,bytes:req.bytes,current:req.current,overridden:()=>false,revision:[1]});
+ for(const page of approved){const req=make(page);assert.equal(hasFreshReviewedGraphicSourcePage(req.doc.fileDigest,page),true);const r=run(req);assert.ok(r?.current(),'current exact source roster page '+page);assert.equal(r.section.imageReview.graphicSourceUnknown,0);assert.equal(r.section.imageReview.labels,3);assert.deepEqual(r.section.lines,['Foamtec International','Wilshire Contamination Control Division','cleaning critical surfaces']);assert.equal(r.paintAuthority,false);assert.equal(r.saveAuthority,false);
+ const coverage=readFreshReviewedGraphicSourceCoverage(r.section,{doc:req.doc,page,revision:[1]});assert.ok(coverage?.current());assert.equal(coverage.reviewedCount,7);assert.equal(coverage.complete,true);
+ req.orthogonal[0].matrix[4]++;assert.equal(r.current(),false);assert.equal(run(req),null);}
+ for(const page of [6,10,11]){const req=make(page);assert.equal(hasFreshReviewedGraphicSourcePage(req.doc.fileDigest,page),false);assert.equal(run(req),null);}
+ for(const mutate of [req=>req.doc.fileDigest='a'.repeat(64),req=>req.doc.sections[req.page-1].view.rotation=0,req=>req.orthogonal.push({...req.orthogonal[0]}),req=>req.raster[0][0]++,req=>req.current=()=>false]){const req=make(1);mutate(req);assert.equal(run(req),null);}
+ const req=make(1);assert.equal(readFreshReviewedGraphicSource({doc:req.doc,page:1,bytes:req.bytes,current:()=>true,overridden:s=>s==='Foamtec International',revision:[1]}),null);
+});
