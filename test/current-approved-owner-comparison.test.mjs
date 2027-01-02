@@ -21,3 +21,21 @@ test('26 actual fresh R15 owner differences are exact deterministic current term
   for(const wrong of [{ownerBound:false},{unresolved:true},{edition:'0'.repeat(64)},{page:9999},{evidenceSHA:'0'.repeat(64)},{source:source+'!'}, {target:source},{target:target+'錯'}])assert.equal(compareCurrentApprovedOwnerProjection({...args,...wrong}),null);
  }
 });
+import reviewed from '../scripts/current-reviewed-owner-semantic-equivalence.json' with {type:'json'};
+test('actual R15 observed five same-role UI, product, figure and warning readings are scoped comparison evidence only',()=>{
+ const exact=new Map([
+ ['LEVEL','調平（LEVEL）'],['STATS','統計（STATS）'],
+ ['Figure 2.16 Contact Scan Stylus Tip','圖 2.16 接觸式掃描觸針尖端'],
+ ['Damage can occur with steps higher than the bevel height.','階高超過倒角高度時，可能造成損壞。'],
+ ['UltraSOLV® ScrubPAD','UltraSOLV® 清潔研磨墊（ScrubPAD）']
+ ]);
+ assert.equal(reviewed.length,5);
+ for(const r of reviewed){
+  const source=[...exact.keys()].find(s=>sha(s)===r.sourceSHA),target=exact.get(source);assert.equal(sha(target),r.observedTargetSHA);
+  const scope={edition:r.edition,page:r.page,kind:r.kind,source};
+  const current=readAcceptedPageAssociation(scope);assert.equal(current.targetSHA,r.approvedTargetSHA);assert.equal(current.evidenceSHA,r.approvedEvidenceSHA);
+  const input={...scope,target,profile:'fab',evidenceSHA:r.approvedEvidenceSHA,ownerBound:true,unresolved:false,state:'reading-screen-clear'};
+  assert.equal(compareCurrentApprovedOwnerProjection(input)?.state,'same-current-source-reviewed-equivalent-reading');
+  for(const bad of [{page:r.page+20},{edition:'0'.repeat(64)},{target:target+'錯'},{source:'different source'},{ownerBound:false},{unresolved:true}])assert.equal(compareCurrentApprovedOwnerProjection({...input,...bad}),null);
+ }
+});
