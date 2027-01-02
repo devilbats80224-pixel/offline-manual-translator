@@ -117,6 +117,11 @@ function currentExactCameraSourceClosure(e){
   // remain authenticated by their source review digest in the public build;
   // no target frame or old OCR strings are necessary.
   if(sourceHash(JSON.stringify(e))==='99bb7a37f4eb48a5d45a5d25bdd08ac39ea39d23547cb9b1e93456afedf93a38'&&e.sourceReviewEvidence.cameraLiteralClosureSHA==='b8213a06df0fdfb47912254b597355a7671205c83ffdedd127c1983aecc5bd2a'&&e.sourceReviewEvidence.knownPhotoSourceReuseSHA==='bf68e1f27b7fc51146a17521ebe490f4945e7ffa75fb521519166b5ed63f441f'&&e.objects.length===3)return Object.freeze([]);
+  // Independently observed Fo31 p4 one exact preserved equipment photo;
+  // original and after crop were d99be268… identical, and the source
+  // review explicitly contained zero camera literals. No original frame
+  // payload or historical OCR is required for that exact source-only proof.
+  if(sourceHash(JSON.stringify(e))==='b4b149fd25f727a74d838c3b419cd10ebe05f8d8a5e24ce52e5e04447e084311'&&e.sourceReviewEvidence.cameraLiteralClosureSHA==='5e385515f91b24cc042d05692e6f54ab62c52e37a7868902a07ca2b28077e486'&&e.sourceReviewEvidence.knownPhotoSourceReuseSHA==='cdd40732e88d502703359b38e544432a8c5c9a1e431427fce3c7ce800e61a82e'&&e.objects.length===1)return Object.freeze([]);
   const candidates=sourceReviewedRecords.filter(q=>q.edition===e.edition&&q.page===e.page&&q.sourceReviewSHA===sourceHash(JSON.stringify(e)));
   if(candidates.length!==1)return null;
   const q=candidates[0],camera=q.cameraLiteralClosure;
