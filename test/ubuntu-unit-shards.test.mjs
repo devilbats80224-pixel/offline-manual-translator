@@ -47,3 +47,16 @@ test('unit workers follow actual CPU and available memory, never a fixed worker 
  assert.equal(unitWorkerConcurrency({cpu:12,availableBytes:96*GiB,files:3}),3);
  assert.equal(unitWorkerConcurrency({cpu:2,availableBytes:0,files:5}),1);
 });
+
+test('actual unit file activity and verified own worker RSS observation are closed and passive',async()=>{
+ const {unitFileEvent,sampleOwnUnitWorkerMemory}=await import('../scripts/unit-worker-observation.mjs');
+ const file='test/example.test.mjs',path=join(root,file),event={type:'test:dequeue',data:{name:'example.test.mjs',file:path,line:1,column:1,secret:'never logged'}};
+ assert.deepEqual(unitFileEvent(event,root),{phase:'start',file});
+ assert.deepEqual(unitFileEvent({...event,type:'test:complete',data:{...event.data,details:{duration_ms:15.9,secret:'ignore'}}},root),{phase:'end',file,durationMs:16});
+ for(const other of [{...event,data:{...event.data,name:'private content'}},{...event,data:{...event.data,file:'/unrelated/example.test.mjs'}},{...event,type:'test:pass'}])assert.equal(unitFileEvent(other,root),null);
+ const reads=[],fixtures=new Map([['/proc/5/task/5/children','8 9 10'],['/proc/8/status','PPid:\t5\nVmRSS:\t123 kB\nVmHWM:\t234 kB'],['/proc/8/cmdline','node\0'+path+'\0hidden'],['/proc/9/status','PPid:\t6\nVmRSS:\t1 kB\nVmHWM:\t2 kB'],['/proc/10/status','PPid:\t5\nVmRSS:\t123 kB\nVmHWM:\t234 kB'],['/proc/10/cmdline','node\0/unrelated/test.test.mjs\0hidden']]);
+ const read=p=>{reads.push(p);if(!fixtures.has(p))throw Error('missing');return fixtures.get(p);};
+ assert.deepEqual(sampleOwnUnitWorkerMemory(new Set([file]),{pid:5,root,list:()=>['5','bad'],read}),[{file,rssKB:123,peakKB:234}]);
+ assert.equal(reads.includes('/proc/9/cmdline'),false,'foreign process command cannot be read');
+ assert.deepEqual(sampleOwnUnitWorkerMemory(new Set([file]),{pid:5,root,list:()=>{throw Error('no proc');},read}),[]);
+});

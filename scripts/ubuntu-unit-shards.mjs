@@ -56,7 +56,8 @@ export function executeUnitShard(root,id,identity,output){
  console.log('Unit shard '+id+': '+files.length+' exact test files; available CPU='+cpu+', memory bytes='+availableBytes+', workers='+workers);
  // Native runner retains all assigned files, with resource-derived workers.
  const env={...process.env};delete env.NODE_TEST_CONTEXT;
- const result=spawnSync(process.execPath,['--test','--test-concurrency='+workers,'--test-reporter=tap',...files],{cwd:root,stdio:'inherit',env});
+ const observer=fileURLToPath(new URL('./unit-worker-observation.mjs',import.meta.url));
+ const result=spawnSync(process.execPath,['--test','--test-concurrency='+workers,'--test-reporter=tap','--test-reporter-destination=stdout','--test-reporter='+observer,'--test-reporter-destination=stderr',...files],{cwd:root,stdio:'inherit',env});
  if(result.error)throw result.error;
  assert.equal(result.signal,null,'Unit shard interrupted by '+result.signal);
  assert.equal(result.status,0,'Unit shard failed; inspect first failing TAP case above');
