@@ -41,3 +41,12 @@ test('current UI explicit selection, automatic source admission, and contextual 
  assert.match(auto,/&&completeVerifiedRelationSource\(source\)&&/u);assert.match(context,/import \{completeVerifiedRelationSource as completeSource\}/u);
  assert.match(core,/options\.documentDigest!==edition\[1\]\|\|!completeVerifiedRelationSource\(source\)/u);assert.match(manual,/!association&&!completeVerifiedRelationSource\(original\)/u);
 });
+
+test('shared approved learning eligibility participates in native worker and current semantic fingerprints, while source-only host rosters remain outside the native worker',()=>{
+ const recipe=fs.readFileSync(new URL('../build.mjs',import.meta.url),'utf8');
+ const worker=recipe.slice(recipe.indexOf('const nativeWorkerFiles='),recipe.indexOf('const nativeWorkerVersion='));
+ const semantic=recipe.slice(recipe.indexOf('const semanticFiles='),recipe.indexOf('const portions='));
+ assert.equal(worker.split("'src/verified-relation-source.mjs'").length-1,1);
+ for(const source of ['verified-relation-source','current-approved-native-roster-body-reading','reviewed-original-raster-partition-source','current-approved-native-roster-body-source.json','reviewed-original-raster-partition-source.json'])assert.ok(semantic.includes("'"+source+"'"),source);
+ for(const source of ['current-approved-native-roster-body-reading','reviewed-original-raster-partition-source'])assert.ok(!worker.includes("'src/"+source+".mjs'"),source);
+});
