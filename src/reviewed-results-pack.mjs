@@ -1,6 +1,7 @@
 import {currentAuthoredInlineFrameRevisions,currentAuthoredInlineSourceScope,retiredAuthoredInlineVisualFrame} from './current-authored-inline-frame-revision.mjs';
 import {isAuditOnlyIncompleteFo13FigureFrame,currentFo13Page4SourceOwnerMatches,currentFo13FigureBodyRepairs} from './current-fo13-figure-source.mjs';
 import {currentRitExitRevision,currentRitExitSourceOwnerMatches,retiredRitExitVisualFrame} from './current-rit-exit-semantic-revision.mjs';
+import {currentFo07Step27Revision,currentFo07Step27SourceOwnerMatches,retiredFo07Step27VisualFrame} from './current-fo07-step27-semantic-revision.mjs';
 import {readCurrentUICInstitutionEditionPage,isAuditOnlyIncompleteUICInstitutionFrame} from './current-uic-institution-source.mjs';
 import {readCurrentRaisedMarkSourceVariant} from './current-raised-mark-source-variant.mjs';
 import {projectCurrentSourceScreenToolbar} from './current-source-screen-toolbar.mjs';
@@ -324,6 +325,19 @@ function installedReadingResult(value,pack,packs,frames,currentSourceVariants=[]
     value.body[revision.page-1]=body;value.images[revision.page-1]=structuredClone(q.images);
     const proof=retainedBodyEvidence.get(value);proof.targets[revision.page-1]=Object.freeze([...body.result]);proof.flags[revision.page-1]=Object.freeze(body.unresolved.slice());
    }
+   // Fo07 Step27 retained source has a second genuine trademark. Keep
+   // the other current readings and retire only the exact older bitmap.
+   const fo07=currentFo07Step27Revision;
+   if(currentFo07Step27SourceOwnerMatches(pack)){
+    const q=readRetainedSearchablePage(pack,fo07.page),s=q?.body?.lines?.[fo07.ordinal],old=q?.body?.result?.[fo07.ordinal];
+    const exact=q?.proofSHA===fo07.currentRetainedProofSHA&&q.record.beforeSHA===fo07.beforeSHA&&q.record.afterSHA===fo07.afterSHA&&boundedSourceSHA256(s)===fo07.sourceSHA&&boundedSourceSHA256(old)===fo07.priorTargetSHA;
+    const groups=exact?readOrdinaryArchiveProjectedGroups(q.body):null;
+    const body=!exact?null:groups?.length?cloneCurrentOrdinaryArchiveProjectionWithSingletonEdits(q.body,[{ordinal:fo07.ordinal,source:s,oldTarget:old,target:fo07.translation}]):cloneCurrentOrdinaryArchiveProjection(q.body);
+    if(!body)throw Error('exact-fo07-step27-source-correction-held');
+    if(!groups?.length)body.result[fo07.ordinal]=fo07.translation;
+    value.body[fo07.page-1]=body;value.images[fo07.page-1]=structuredClone(q.images);
+    const proof=retainedBodyEvidence.get(value);proof.targets[fo07.page-1]=Object.freeze([...body.result]);proof.flags[fo07.page-1]=Object.freeze(body.unresolved.slice());
+   }
    // Exact installed Fo13 ordinal 11 correction preserves all other source
    // readings. Its old frame is audit-only and no paint authority is granted.
    if(currentFo13Page4SourceOwnerMatches(pack)){
@@ -342,7 +356,7 @@ function installedReadingResult(value,pack,packs,frames,currentSourceVariants=[]
     value.body[scope.page-1]=body;value.images[scope.page-1]=structuredClone(q.images);
     const proof=retainedBodyEvidence.get(value);proof.targets[scope.page-1]=Object.freeze([...body.result]);proof.flags[scope.page-1]=Object.freeze(body.unresolved?.slice()??body.lines.map(()=>false));
    }
-   const active=installed.filter(f=>!retiredRitExitVisualFrame(f,pack)&&!retiredAuthoredInlineVisualFrame(f,pack));
+   const active=installed.filter(f=>!retiredRitExitVisualFrame(f,pack)&&!retiredFo07Step27VisualFrame(f,pack)&&!retiredAuthoredInlineVisualFrame(f,pack));
    registerCompletedVisualFrames(value,pack,variants.size?active.filter(f=>!variants.has(f.page)||!variants.get(f.page)?.requiresFreshVisual&&completedFrameHeader(f,pack)&&readSourceDerivedPage(pack,f.page,f)?.effectiveSourceVariant):active);
   }
   // Source-derived installed graphic readings can intentionally refine the

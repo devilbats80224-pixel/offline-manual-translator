@@ -3,6 +3,7 @@ import {readPublisherShortLabelRelation} from './publisher-short-labels-relation
 import {readNativeRunInCelsiusPhysicalRows} from './native-run-in-celsius-source.mjs';
 import {isRetiredFo13FragmentAssociation,isSupersededFo13Page4Target} from './current-fo13-figure-source.mjs';
 import {currentRitExitRevision} from './current-rit-exit-semantic-revision.mjs';
+import {currentFo07Step27Revision} from './current-fo07-step27-semantic-revision.mjs';
 // Exact source-qualified lookup, derived from independently accepted page
 // snapshots. One bilingual pair, many source origins. No paint, save, or
 // automatic cross-document approval; an unseen context is not a match.
@@ -64,7 +65,7 @@ const semanticCorrectionRows=Object.freeze([Object.freeze({
  sourceSHA:'3dd432d31bc41886cde56bedf5acdc522b7691331ce5dd3955d01fa5664610a9',priorTargetSHA:'2ed191e4250ea5e6995f8649ae9db6029e67afe72782a02f4537bcf021730b61',priorEvidenceSHA:'ca6d1cfee3d40f59e3a8801ebaa4663d3aedf418d6ed69fcf1406407ff1cb08f',
  targetSHA:'10b8ee495be80f16460a3207640a45ab0ba37fcdbb1406f07a9ad00a60e9cf11',translation:'電源線\n訊號線\n歧管',
  role:'fo13-native-three-figure-labels',evidenceSHA:'a7267ea4e9a5bc4d53a49f78fb7f396b085e1824ee3eddd8d7bb58f761ac6235'
-}),currentRitExitRevision]);
+}),currentRitExitRevision,currentFo07Step27Revision]);
 const semanticCorrections=new Map(semanticCorrectionRows.map(r=>[pairKey(r.sourceSHA,r.priorTargetSHA),r]));
 function effectivePair(p,o=null,source=null){
  if(isRetiredFo13FragmentAssociation(p))return null;
@@ -87,6 +88,11 @@ export function readAcceptedPageAssociation({edition,page,kind,source}={}){
 // Retain the historical record for audit, never offer its superseded target
 // alongside the current positive authority in this exact original scope.
 export function isSupersededCurrentNativeBodyTarget({edition,page,source,targetSHA}={}){
+ const f=currentFo07Step27Revision;
+ if(edition===f.edition&&page===f.page&&boundedSourceSHA256(source)===f.sourceSHA&&[f.priorTargetSHA,f.historicalWrongVisibleTargetSHA].includes(targetSHA)){
+  const a=readAcceptedPageAssociation({edition,page,kind:'body',source});
+  return a?.targetSHA===f.targetSHA&&a.evidenceSHA===f.evidenceSHA;
+ }
  if(isSupersededFo13Page4Target({edition,page,sourceSHA:boundedSourceSHA256(source),targetSHA}))return true;
  if(edition!=='817bba0448a2bbb7a20093f96de575a743fc02c0f862f9fad0420417475dbbbc'||page!==3||boundedSourceSHA256(source)!=='05a88cacecc6a24e15d0127b0f9d14c6dabfe8b3373b397026e18e4eeaa127f3'||targetSHA!=='63bccceac3ce049fcf8fdb4e1f524519b1272d06e1427503f9c1c7d2a1a4e258')return false;
  const a=readAcceptedPageAssociation({edition,page,kind:'body',source}),p=readPositiveApprovedSense(source,{edition,page,kind:'body'});

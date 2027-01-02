@@ -3,16 +3,17 @@ import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import technical from '../src/public-technical-phrase-pack.json' with {type:'json'};
 import pack from '../src/reviewed-accepted-page-associations.json' with {type:'json'};
+import archives from '../src/public-draft-result-pack.json' with {type:'json'};
 import positive from '../src/positive-approved-semantic-reference-index.json' with {type:'json'};
-import {readTrainedNativeCanonicalTarget,readTrainedNativeCanonicalOrigin} from '../src/reviewed-accepted-page-associations.mjs';
+import {readTrainedNativeCanonicalTarget,readTrainedNativeCanonicalOrigin,readAcceptedPageAssociation} from '../src/reviewed-accepted-page-associations.mjs';
 const H=s=>createHash('sha256').update(s).digest('hex'),norm=s=>H(s.normalize('NFC').replace(/\s/gu,''));
 const active=Buffer.from(positive.eligibleBits,'base64');
 function canonical(g,r){
  const owners=pack.pairs.flatMap((p,i)=>!!(active[i>>3]&(1<<(i%8)))&&p.sourceSHA===r.sourceSHA?p.origins.filter(o=>o.edition===g.edition&&o.page===g.page&&o.kind==='body').map(o=>({p,i,o})):[]);
  if(owners.length!==1)return null;
- const {p,i,o}=owners[0],ref={pairOrdinal:i,sourceSHA:p.sourceSHA,targetSHA:p.targetSHA};
+ const {p,i,o}=owners[0],source=archives.find(a=>a.rawSHA===g.edition)?.nativeSkeleton[g.page-1]?.units[r.index]?.orig,a=source&&H(source)===r.sourceSHA?readAcceptedPageAssociation({edition:o.edition,page:o.page,kind:o.kind,source}):null,ref={pairOrdinal:i,sourceSHA:p.sourceSHA,targetSHA:a?.targetSHA??p.targetSHA};
  const t=readTrainedNativeCanonicalTarget(ref);
- return typeof t==='string'&&readTrainedNativeCanonicalOrigin({...ref,edition:o.edition,page:o.page,role:o.kind,evidenceSHA:o.evidenceSHA})===t?t:null;
+ return typeof t==='string'&&readTrainedNativeCanonicalOrigin({...ref,edition:o.edition,page:o.page,role:o.kind,evidenceSHA:a?.evidenceSHA??o.evidenceSHA})===t?t:null;
 }
 test('all authenticated whole source origins in technical phrase pack expose only current valid R4 native approved target',async()=>{
  const {default:archive}=await import('../src/public-draft-result-pack.json',{with:{type:'json'}}),{translationIssues}=await import('../src/translation-quality.mjs');
