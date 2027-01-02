@@ -58,8 +58,21 @@ const pureNumber=/^(?:[-+−±]?(?:\d+(?:\.\d+)?|\.\d+)(?:\s*[%°℃″′])?)(?
 // an arbitrary bare acronym, a translated relation, or any paint/store.
 const ritTeosEdition='5b3e3c74885d505247a36a98916158e555458e61ebc71aae0d40313e8023fbe7';
 const ritTeosPageRows=Object.freeze([26,24,20,14,33,33,26,27]);
-export function verifiedInstitutionHeaderLiteral(source,{documentDigest=null,sourcePage=null,sourceOrdinal=null,nativePageLines=null}={}){
- if(source!=='RIT'||!Number.isSafeInteger(sourceOrdinal))return false;
+// The same source-preserving institution attribution route also covers
+// the four independently reviewed personal-name owners on the original
+// Yale title/author/contact roster. These are identities, not prose or
+// approved translation pairs. Match only the source-bound exact occurrence.
+const yaleAttributionSource=Object.freeze({7:'cddb41fc19905f3b5ad7cc6b69547774b7b6d806523ff165d90bcf6c3482f4b6',18:'189bf8a86f61559543bcdd58229f8435f4e0587cf7a0ae597fe6a5dc67a832d6',20:'3aa3b2304d1d299ec05cfb4c45abcfc78598a34ab792448c844e3a629a3a4055',21:'c39d24930e7c8644f2f5a941e1b8222580beecf16130a2ae2fa40cb8d393bf7f'});
+export function verifiedInstitutionHeaderLiteral(source,{documentDigest=null,sourcePage=null,sourceOrdinal=null,nativePageLines=null,nativeSectionRef=null,nativePageUnits=null}={}){
+ if(!Number.isSafeInteger(sourceOrdinal))return false;
+ if(documentDigest==='74d40a3588a7d5680a89357920155c187bb904dede174113593b8ba2abbe0a7c'&&sourcePage===1&&Object.hasOwn(yaleAttributionSource,sourceOrdinal)){
+  try{
+   if(!Array.isArray(nativePageLines)||nativePageLines.length!==22||nativePageLines[sourceOrdinal]!==source||boundedSourceSHA256(source)!==yaleAttributionSource[sourceOrdinal]||boundedSourceSHA256(JSON.stringify(nativePageLines))!=='7b5f8210c6d44edab8278ca2a2a11724283bb01ceb2616466b0199a22b2214ac')return false;
+   if(nativeSectionRef||nativePageUnits){const row=nativeItemOwnershipForPage(nativeSectionRef)?.rows[sourceOrdinal];if(nativeSectionRef?.p!==1||nativeSectionRef.units!==nativePageUnits||nativePageUnits?.length!==22||nativePageUnits.some((u,i)=>u.orig!==nativePageLines[i]||u.text!==u.orig)||row?.role!=='native-extraction-source-items-only'||!row.indices?.length||row.sourceSHA!==yaleAttributionSource[sourceOrdinal])return false;}
+   return true;
+  }catch{return false;}
+ }
+ if(source!=='RIT')return false;
  // The independently reviewed original ASML reticle figure contains two
  // rotated printed school marks, not separate words to infer/paint. Bind
  // the exact current whole-page source roster and the actual printed rows;
@@ -115,7 +128,7 @@ export function printedLiteralPolicy(source,{maintenanceContext=false,nativePage
  if(!role&&documentDigest==='fb13fa4bc3db01823fa9c11b8425efb7b217bf77f2fb5c4f4c368acbede93899'&&sourcePage===5&&Number.isSafeInteger(sourceOrdinal)&&readRpsDiagramLiteralRole(source,nativePageLines,sourceOrdinal)===source)role='verified-native-equipment-diagram-literal';
  if(!role&&verifiedScopedCorpusEquipmentLiteral(source,{nativeDocumentRef,nativeSectionRef,nativePageUnits,nativePageLines,documentDigest,sourcePage,sourceOrdinal}))role='verified-scope-equipment-title';
  if(!role&&verifiedNativePairedEquipmentModel(source,{documentDigest,sourcePage,sourceOrdinal,nativePageLines,nativePageUnits,nativePageRotation,nativePageView,nativeSectionRef}))role='verified-native-paired-equipment-model';
- if(!role&&verifiedInstitutionHeaderLiteral(source,{documentDigest,sourcePage,sourceOrdinal,nativePageLines}))role='verified-institution-header';
+ if(!role&&verifiedInstitutionHeaderLiteral(source,{documentDigest,sourcePage,sourceOrdinal,nativePageLines,nativeSectionRef,nativePageUnits}))role='verified-institution-header';
  if(!role&&verifiedPublicFilenameFooterLiteral(source,{documentDigest,sourcePage,sourceOrdinal,nativePageLines,nativePageUnits,nativePageRotation,nativePageView,nativeSectionRef,nativeDocumentRef}))role='verified-public-filename-footer';
  if(!role&&verifiedNativeChamberSuffixLiteral(source,{sourcePage,sourceOrdinal,nativePageLines,nativePageUnits,nativePageRotation,nativePageView,nativeSectionRef}))role='verified-native-chamber-letter-suffix';
  if(!role&&unscopedPrintedSymbol(source)){role='unscoped-symbol';approved=false;}
