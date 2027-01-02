@@ -2,7 +2,7 @@ import test from 'node:test';import assert from 'node:assert/strict';
 import {renderablePublicRows,mergeVerifiedCatalog,applyCatalogFacts,verifiedCatalogReadingRecords} from '../src/public-catalog.mjs';
 import {readTypedCatalogueProduct,typedCatalogueProductCurrent} from '../src/public-catalog-product-types.mjs';
 import {boundedSourceSHA256} from '../src/bounded-source-sha.mjs';
-import {reviewedCorpusTerms,verifiedReviewedCorpusLexicalOccurrence} from '../src/verified-corpus-terms.mjs';
+import {reviewedCorpusTerms,verifiedReviewedCorpusLexicalOccurrence,reviewedCorpusRelationRows} from '../src/verified-corpus-terms.mjs';
 const origin='https://www.foamtecintlwcc.com',link=sku=>origin+'/product/'+sku.toLowerCase()+'/';
 const pad={sku:'HT4580D',grit:800,material:'diamond',zh:'800 號鑽石研磨墊',source:link('HT4580D')};
 const tip={sku:'HT179080',grit:800,material:'silicon carbide',zh:'800 號碳化矽研磨頭',source:link('HT179080'),kind:'TIP'};
@@ -30,10 +30,13 @@ test('verified corpus displays exact graded SKU with Grit without contaminating 
  assert.notEqual(amat.get('ht4536d-10'),amat.get('ht4536ds-10'));
 });
 
-test('exact historical edition lexical occurrence proves old and current spelling but not another grade/page/SKU',()=>{
+test('exact current edition lexical occurrence admits only approved Grit spelling, not obsolete grade/page/SKU',()=>{
  const sections=[{units:[{text:'AMAT P5000 CVD CHAMBER'}]}],edition='055856c92056b76851d49f2ca0d54e52104967bdfb3f41f4062098bb4cd91e39',key='ht4540s-10';
- for(const label of ['400 號開槽式碳化矽研磨墊','400 Grit 開槽式碳化矽研磨墊'])assert.equal(verifiedReviewedCorpusLexicalOccurrence(sections,edition,1,key,label),'amat-p5000-cvd');
+ assert.equal(verifiedReviewedCorpusLexicalOccurrence(sections,edition,1,key,'400 Grit 開槽式碳化矽研磨墊'),'amat-p5000-cvd');
+ assert.equal(verifiedReviewedCorpusLexicalOccurrence(sections,edition,1,key,'400 號開槽式碳化矽研磨墊'),null);
  assert.equal(verifiedReviewedCorpusLexicalOccurrence(sections,edition,1,key,'360 Grit 開槽式碳化矽研磨墊'),null);
  assert.equal(verifiedReviewedCorpusLexicalOccurrence(sections,edition,2,key,'400 Grit 開槽式碳化矽研磨墊'),null);
  assert.equal(verifiedReviewedCorpusLexicalOccurrence(sections,edition,1,'ht4536d-10','400 Grit 開槽式碳化矽研磨墊'),null);
 });
+
+test('active reviewed corpus relation list contains only Grit for all exact graded HT SKU descriptors, not alternate historical 號 entries',()=>{const rows=reviewedCorpusRelationRows(),grades=rows.filter(r=>/^ht\d[a-z0-9]*(?:-[a-z0-9]+)*$/u.test(r.source)&&/^(?:\d{2,4}) Grit /u.test(r.target));assert.ok(grades.length>=30);assert.equal(rows.filter(r=>/^ht\d[a-z0-9]*(?:-[a-z0-9]+)*$/u.test(r.source)&&/^\d{2,4} 號/u.test(r.target)).length,0);assert.ok(grades.some(r=>r.source==='ht4528d'&&r.target==='280 Grit 鑽石研磨墊'));});

@@ -228,10 +228,10 @@ const groups=[
  {
   "ft1301": "帶蓋清潔桶",
   "ht4754": "UltraSOLV® 海綿墊",
-  "ht4536d-10-1": "360 號鑽石研磨墊",
-  "ht4580d-10-1": "800 號鑽石研磨墊",
-  "ht4580dc3-1": "800 號鑽石研磨盤",
-  "ht4580dw-1": "800 號鑽石研磨帶",
+  "ht4536d-10-1": "360 Grit 鑽石研磨墊",
+  "ht4580d-10-1": "800 Grit 鑽石研磨墊",
+  "ht4580dc3-1": "800 Grit 鑽石研磨盤",
+  "ht4580dw-1": "800 Grit 鑽石研磨帶",
   "ht5790s-ehs": "預浸超純水的 MiraSAT™ 無塵擦拭布",
   "ft901": "ErgoSCRUB® 研磨盤手柄",
   "ftpen-1": "ScrubWRIGHT® 研磨筆身",
@@ -313,9 +313,9 @@ const groups=[
    "slit valve": "狹縫閥",
    "spare part": "備品",
    "ht4754": "UltraSOLV® 海綿墊",
-   "ht4536d-10-1": "360 號鑽石研磨墊",
-   "ht4536d": "360 號鑽石研磨墊",
-   "ht4513pd-10-1": "1350 號鑽石研磨墊",
+   "ht4536d-10-1": "360 Grit 鑽石研磨墊",
+   "ht4536d": "360 Grit 鑽石研磨墊",
+   "ht4513pd-10-1": "1350 Grit 鑽石研磨墊",
    "ht5790s-25": "MiraWIPES® 無塵擦拭布",
    "ht5790s": "MiraWIPES® 無塵擦拭布"
   },
@@ -333,15 +333,15 @@ const groups=[
    "baffle": "擋板",
    "di water": "去離子水",
    "ipa / isopropyl alcohol": "異丙醇（IPA）",
-   "ht4532a-10": "320 號 UltraSOLV® 研磨墊",
-   "ht4580a-10": "800 號 UltraSOLV® 研磨墊",
-   "ht4520pa-10": "2000 號 UltraSOLV® 研磨墊",
+   "ht4532a-10": "320 Grit UltraSOLV® 研磨墊",
+   "ht4580a-10": "800 Grit UltraSOLV® 研磨墊",
+   "ht4520pa-10": "2000 Grit UltraSOLV® 研磨墊",
    "ht4754": "UltraSOLV® 海綿墊",
    "ht4790-5": "UltraSOLV® 無塵布",
-   "ht4580d-10": "800 號 UltraSOLV® 鑽石研磨墊",
+   "ht4580d-10": "800 Grit UltraSOLV® 鑽石研磨墊",
    "ht174813pd": "研磨頭（ScrubTIP®）",
    "ht179060": "研磨頭（ScrubTIP®）",
-   "ht4536d-10": "360 號 UltraSOLV® 鑽石研磨墊"
+   "ht4536d-10": "360 Grit UltraSOLV® 鑽石研磨墊"
   }
  ],
  [
@@ -381,11 +381,11 @@ const groups=[
    "chamber wall": "腔壁",
    "final wipe": "最後一道擦拭",
    "tool recovery": "機台恢復運轉",
-   "ht4580d": "800 號鑽石研磨墊（ScrubPAD）",
+   "ht4580d": "800 Grit 鑽石研磨墊（ScrubPAD）",
    "ht4790": "UltraSOLV® 擦拭布",
    "ht4754": "UltraSOLV® 海綿墊",
    "ftpen-1": "ScrubWRIGHT™ 研磨筆",
-   "ht4580dw-5": "800 號鑽石研磨帶（ScrubBelt®）",
+   "ht4580dw-5": "800 Grit 鑽石研磨帶（ScrubBelt®）",
    "ht5790s-5": "MiraWIPES® 無塵擦拭布",
    "ht5790s": "MiraWIPES® 無塵擦拭布"
   },
@@ -407,7 +407,7 @@ const groups=[
    "o-ring groove": "O 型環溝槽",
    "sealing surface": "密封面",
    "ht4754": "UltraSOLV® 海綿墊",
-   "ht4528d-10-1": "280 號鑽石研磨墊",
+   "ht4528d-10-1": "280 Grit 鑽石研磨墊",
    "ht5790s-25": "MiraWIPES® 無塵擦拭布"
   }
  ],
@@ -428,11 +428,11 @@ const groups=[
    "pump-down": "抽真空",
    "final wipe": "最後一道擦拭",
    "ht4754": "UltraSOLV® 海綿墊",
-   "ht4528d-10": "280 號鑽石研磨墊",
-   "ht4528d": "280 號鑽石研磨墊",
-   "ht4580d-10": "800 號鑽石研磨墊",
-   "ht4580d": "800 號鑽石研磨墊",
-   "ht179028d": "280 號 ScrubTIP® 研磨棒",
+   "ht4528d-10": "280 Grit 鑽石研磨墊",
+   "ht4528d": "280 Grit 鑽石研磨墊",
+   "ht4580d-10": "800 Grit 鑽石研磨墊",
+   "ht4580d": "800 Grit 鑽石研磨墊",
+   "ht179028d": "280 Grit ScrubTIP® 研磨棒",
    "ht1000": "CleanWIPE® 清潔拭子",
    "ht5790s-25": "MiraWIPE® 無塵擦拭布",
    "ht5790s": "MiraWIPE® 高纖無塵布"
@@ -531,9 +531,9 @@ const groups=[
    "center hole": "中央孔",
    "ht4500-dgas4": "除氣腔室保養套件",
    "ht9423": "CushionPAD® 緩衝墊",
-   "ht4536d-10-1": "360 號鑽石研磨墊",
-   "ht4536d": "360 號鑽石研磨墊",
-   "ht4536dw-1": "360 號鑽石研磨帶",
+   "ht4536d-10-1": "360 Grit 鑽石研磨墊",
+   "ht4536d": "360 Grit 鑽石研磨墊",
+   "ht4536dw-1": "360 Grit 鑽石研磨帶",
    "ftpen-1": "ScrubWRIGHT™ 研磨筆身",
    "ht4754": "UltraSOLV® 海綿墊",
    "ht1732-5": "UltraSOLV® 清潔拭子",
@@ -618,9 +618,9 @@ const groups=[
    "wet wipe": "濕擦",
    "re-adhesion": "再次附著",
    "final wiping": "最後一道擦拭",
-   "ht4536ds-10": "360 號開槽式鑽石研磨墊",
-   "ht4536d-10": "360 號鑽石研磨墊",
-   "ht4540s-10": "400 號開槽式碳化矽研磨墊",
+   "ht4536ds-10": "360 Grit 開槽式鑽石研磨墊",
+   "ht4536d-10": "360 Grit 鑽石研磨墊",
+   "ht4540s-10": "400 Grit 開槽式碳化矽研磨墊",
    "ht4790": "UltraSOLV® 擦拭布",
    "ht5790s": "MiraWIPE® 無塵擦拭布",
    "ht1700": "UltraSOLV® 清潔拭子",
@@ -744,8 +744,8 @@ const groups=[
   "https://www.foamtecintlwcc.com/wp-content/uploads/2026/06/tel-oxs-app-note-by-foamtec-international.pdf",
   {
    "load lock": "裝載室",
-   "ht4580d-10-1": "800 號鑽石研磨墊",
-   "ht4580dw-1": "800 號鑽石研磨帶",
+   "ht4580d-10-1": "800 Grit 鑽石研磨墊",
+   "ht4580dw-1": "800 Grit 鑽石研磨帶",
    "ftpen-1": "ScrubWRIGHT™ 研磨筆身",
    "ht4754": "UltraSOLV® 海綿墊",
    "ht5291k": "黑色 PolyCHECK® 檢查用擦拭布",
@@ -799,8 +799,8 @@ const groups=[
    "electrostatic chuck": "靜電吸盤",
    "load lock": "裝載室",
    "loose deposition": "鬆動的沉積物",
-   "ht4580d-10-1": "800 號鑽石研磨墊",
-   "ht4580dw-1": "800 號鑽石研磨帶",
+   "ht4580d-10-1": "800 Grit 鑽石研磨墊",
+   "ht4580dw-1": "800 Grit 鑽石研磨帶",
    "ftpen-1": "ScrubWRIGHT™ 研磨筆身",
    "ht4754": "UltraSOLV® 海綿墊",
    "ht5291k-5": "黑色 PolyCHECK® 檢查用擦拭布",
@@ -995,21 +995,14 @@ export function reviewedCorpusScopeId(sections){
 // Reprove a lexical value from its exact independently documented
 // corpus edition, page and unique live equipment scope. This is not a
 // general glossary match or a permission to publish a target sentence.
-// Preserve historical edition records as exact evidence. Only an existing
-// reviewed HT SKU's bounded graded abrasive label may change display spelling;
-// do not rewrite arbitrary numbers, machine titles, part/serial numbers or
-// any unverified user glossary entry.
-function reviewedSkuGradeDisplay(key,value){
- if(!/^ht\d[a-z0-9]*(?:-[a-z0-9]+)*$/u.test(key)||typeof value!=='string')return value;
- const m=value.match(/^(\d{2,4}) 號\s*((?:UltraSOLV® |ScrubTIP® )?(?:開槽式)?(?:鑽石|碳化矽|氧化鋁)?研磨(?:墊|盤|帶|頭|棒)(?:（Scrub(?:PAD|Belt®|TIP®)）)?)$/u);
- return m?m[1]+' Grit '+m[2]:value;
-}
+// Each reviewed graded HT descriptor now stores the current printed Grit
+// reading directly; obsolete 號 spellings are not a second lookup option.
 export function verifiedReviewedCorpusLexicalOccurrence(sections,edition,page,key,value){
  try{
   if(!/^[a-f0-9]{64}$/u.test(edition??'')||!Number.isSafeInteger(page)||page<1||
      typeof key!=='string'||!key.length||typeof value!=='string'||!value.length)return null;
   const id=reviewedCorpusScopeId(sections);if(!id)return null;
-  const found=groups.filter(row=>row[0]===id&&row[4]?.sha256===edition&&row[4].pages?.[key]?.includes(page)&&Object.hasOwn(row[3],key)&&(row[3][key]===value||reviewedSkuGradeDisplay(key,row[3][key])===value));
+  const found=groups.filter(row=>row[0]===id&&row[4]?.sha256===edition&&row[4].pages?.[key]?.includes(page)&&Object.hasOwn(row[3],key)&&row[3][key]===value);
   return found.length===1?id:null;
  }catch{return null;}
 }
@@ -1017,8 +1010,7 @@ export function reviewedCorpusTerms(sections,documentDigest){
  const id=reviewedCorpusScopeId(sections);if(!id)return new Map();
  const seen=new Map(),conflicts=new Set();
  for(const [candidate,,,entries] of groups)if(candidate===id){
-  for(const [key,rawValue] of Object.entries(entries)){
-   const value=reviewedSkuGradeDisplay(key,rawValue);
+  for(const [key,value] of Object.entries(entries)){
    if(seen.has(key)&&seen.get(key)!==value)conflicts.add(key);
    else seen.set(key,value);
   }
