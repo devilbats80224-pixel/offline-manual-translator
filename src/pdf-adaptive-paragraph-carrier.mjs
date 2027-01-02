@@ -589,7 +589,7 @@ export async function prepareAdaptiveParagraphSaveCandidate({previewCandidate,so
    finalAt=null;
   }
   if(!stage('adaptive-save-resource-proof'))return null;
-  const candidateSha=await digest(final),graph=await proveNativeOriginalResourcePreservation({source:originalBytes,sourceSha:sourceProof.sourceSha,candidate:final,selectedPage:sourceProof.page,current});
+  const candidateSha=await digest(final),graph=await proveNativeOriginalResourcePreservation({fullCurrentGraph:true,source:originalBytes,sourceSha:sourceProof.sourceSha,candidate:final,selectedPage:sourceProof.page,current});
   if(!graph||graph.candidateSHA!==candidateSha||!current())return null;
   const candidate=Object.freeze({bytes:final,binding:Object.freeze({...previewCandidate.binding,sha:candidateSha,proof:Object.freeze(proof),directCanvas:false,stage:'save'}),sourceOnly:true,paintAuthority:false,physicalAcceptance:'save-candidate-held'});
   candidates.set(candidate,{stage:'save',source,originalBytes,bytes:copyReviewedFixedBytes(final),current,expectedHost,items:JSON.stringify(finalRead.items),target:p.target,valid:true,preview:true,previewSurfaces:new Set(p.previewSurfaces),composedSurfaces:new Set(p.composedSurfaces),save:false});return candidate;

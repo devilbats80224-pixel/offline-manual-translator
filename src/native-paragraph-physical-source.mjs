@@ -114,7 +114,7 @@ export async function prepareNativeParagraphPhysicalSource({source,sourceSha,doc
   const omitted=singleton?await prepareReviewedNativeSingletonSourceOmission({...args,doc:original,group:members[0]}):complete?await prepareReviewedCompleteGroupSourceOmission({...args,doc,group}):await prepareDisplayBoundPageOmission(args);
   if(!current()||!omitted||omitted.binding.sourceSha!==sourceSha||omitted.binding.pageNumber!==shape.page||!same(omitted.binding.scopes,shape.scopes)||
      !Number.isSafeInteger(omitted.binding.operators)||omitted.binding.operators<shape.lines.length||await sha(omitted.bytes)!==omitted.binding.sha||!current())return null;
-  if(rasterProof||complete){const graph=await proveNativeOriginalResourcePreservation({source:sealed,sourceSha,candidate:omitted.bytes,selectedPage:shape.page,current});if(graph?.candidateSHA!==omitted.binding.sha||!current())return null;}
+  if(rasterProof||complete){const graph=await proveNativeOriginalResourcePreservation({fullCurrentGraph:true,source:sealed,sourceSha,candidate:omitted.bytes,selectedPage:shape.page,current});if(graph?.candidateSHA!==omitted.binding.sha||!current())return null;}
   await task.destroy();task=null;if(!current())return null;
   const protectedConflicts=shape.scopes.flatMap((q,i)=>protectedSource.some(r=>overlap(q,r))?[i]:[]);
   const plan=freeze({edition:sourceSha,page:shape.page,members:shape.ordinals.slice(),lines:shape.lines.map(b=>({x:b.x,y:b.y,w:b.w,h:b.h})),

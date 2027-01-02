@@ -123,7 +123,7 @@ export async function prepareReviewedSingletonEffectiveStyle({source,plan,open,O
   if(!Array.isArray(groups)||groups.length!==plan.lines.length||groups.some(g=>!Array.isArray(g)||!g.length||g.some(i=>!Number.isSafeInteger(i)||i<0))||new Set(groups.flat()).size!==plan.omitted.binding.operators)return null;
   let valid=true;const live=()=>{try{return valid=valid&&!signal?.aborted&&nativeParagraphPhysicalSourceCurrent(plan)&&equal(source,sealed);}catch{return valid=false;}};
   if(await sha(sealed)!==plan.edition||!live())return null;
-  const graph=await proveNativeOriginalResourcePreservation({source:sealed,sourceSha:plan.edition,candidate:plan.omitted.bytes,selectedPage:plan.page,current:live});
+  const graph=await proveNativeOriginalResourcePreservation({fullCurrentGraph:true,source:sealed,sourceSha:plan.edition,candidate:plan.omitted.bytes,selectedPage:plan.page,current:live});
   if(!graph||!live())return null;
   task=open(sealed.slice(),{disableFontFace:true,fontExtraProperties:true});const pdf=await task.promise,page=await pdf.getPage(plan.page),list=await page.getOperatorList();
   if(!live()||page.rotate!==0)return null;

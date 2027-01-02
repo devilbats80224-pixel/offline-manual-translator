@@ -352,3 +352,18 @@ test('current owned source graph session compares every actual object, regardles
  const candidate=await save(visible);assert.ok(await role.prove(candidate));
  const stale=await load(candidate);stale.context.lookup(f.refs[0]).set(N('Ordinal'),stale.context.obj(-1));assert.equal(await role.prove(await save(stale)),null);
 });
+
+test('actual optical append keeps a complete current large graph and every source-owned image without old ref/row gates',async()=>{
+ const {proveAdaptiveOpticalCarrierPreservation}=await import('../src/native-original-resource-preservation.mjs');
+ const {appendNativeLogicalRoleImageOperators}=await import('../src/pdf-native-chinese-carrier.mjs');
+ const f=await fixture(1100),d=await load(f.source);
+ for(let i=2;i<25;i++){const p=d.addPage([200,30]);p.node.set(N('Contents'),d.context.obj([d.context.register(d.context.flateStream('q Q'))]));p.node.set(N('Resources'),d.context.obj({Font:{}}));}
+ const clean=await save(d),cleanSha=await H(clean),x=await load(clean),png=Uint8Array.from(Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=','base64')),rows=[];
+ for(let i=0;i<26;i++)rows.push({image:await x.embedPng(png),x:i*3,y:4,width:1,height:1});
+ assert.ok(appendNativeLogicalRoleImageOperators(x,x.getPage(24),rows));const candidate=await save(x);
+ const args={clean,cleanSha,candidate,selectedPage:25,opticalRows:26,current:()=>true};
+ const proof=await proveAdaptiveOpticalCarrierPreservation(args);assert.ok(proof);assert.ok(proof.originalRefs>1024);assert.equal(proof.nonselectedPages,24);
+ assert.equal(await proveAdaptiveOpticalCarrierPreservation({...args,opticalRows:25}),null);
+ const changed=await load(candidate);changed.context.lookup(f.refs[0]).set(N('Ordinal'),changed.context.obj(-1));
+ assert.equal(await proveAdaptiveOpticalCarrierPreservation({...args,candidate:await save(changed)}),null);
+});

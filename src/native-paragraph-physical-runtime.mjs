@@ -498,7 +498,7 @@ export async function prepareReviewedSingletonJointCarrierInput({inputs,source,o
   const targets=groups.flatMap(g=>doc.sections[page-1].units[g.members[0].ordinal].boxes.map(b=>({original:b.text,scope:[b.x,b.y-b.h*.22,b.x+b.w,b.y+b.h*.88]})));
   const omitted=await prepareReviewedNativeSingletonJointSourceOmission({source,sourceSha:edition,doc,groups,open,OPS,pageNumber:page,targets,displayRotation:0});
   if(!omitted||!exact(omitted.binding.scopes,scopes)||!exact(omitted.binding.selectedOperatorGroups,selectedGroups)||!exact(omitted.binding.selectedRawSHAs,selectedRaw)||await jointHash(omitted.bytes)!==omitted.binding.sha||!live())return null;
-  const graph=await proveNativeOriginalResourcePreservation({source,sourceSha:edition,candidate:omitted.bytes,selectedPage:page,current:live});
+  const graph=await proveNativeOriginalResourcePreservation({fullCurrentGraph:true,source,sourceSha:edition,candidate:omitted.bytes,selectedPage:page,current:live});
   if(!graph||!live())return null;
   await task.destroy();task=null;if(!live())return null;
   const data=immutable({edition,page,groups:frozen.map(x=>({ordinal:x.plan.members[0],target:x.target,lines:x.plan.lines,scopes:x.plan.scopes,style:x.style})),scopes,protectedSource,omitted,sourceOnly:true,paintAuthority:false,physicalAcceptance:'held'});
