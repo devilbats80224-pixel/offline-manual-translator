@@ -48,3 +48,15 @@ test('Fo27 p2 exact mounted and reopened historical SKU underline defect retires
  assert.deepEqual(draft.body[page-1].result,q.body.result);assert.deepEqual(draft.images[page-1].result,q.images.result);
  assert.match(draft.body[1].result[8],/HT4536D.*HT4754/u);assert.ok(draft.completedFramePages.includes(1));assert.ok(draft.completedFramePages.includes(3));
 });
+
+test('latest independently rejected Fo03 p1 title and Unity p1 BOM frames cannot mask current physical repair',async()=>{
+ for(const [id,page,after] of [['foamtec-03',1,'0d37fcf029f16b60510abb7a51f09e49f971fa29b2e9892d14a4c7d39792f94a'],['tel-unity-drm',1,'8d130900861f682b07efe425fa2606de5151d7fe4b0e36250b5d96a6f2d8e2d4']]){
+  const pack=packs.find(p=>p.id===id),q=readRetainedSearchablePage(pack,page),draft=readEarlyBundledDraft({sha:pack.rawSHA,bytes:pack.rawBytes,recipe:pack.recipe});
+  assert.equal(q.record.afterSHA,after);
+  assert.equal(draft.completedFramePages.includes(page),false);
+  assert.ok(currentAuthoredInlineSourceScope(pack,page));
+  assert.equal(await readBundledCompletedVisualFrame(draft,page,{current:()=>true,body:draft.body[page-1],image:draft.images[page-1]}),null);
+  assert.deepEqual(draft.body[page-1].result,q.body.result);assert.deepEqual(draft.images[page-1].result,q.images.result);
+  assert.ok(draft.completedFramePages.includes(2));
+ }
+});
