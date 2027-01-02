@@ -401,15 +401,27 @@ test('actual app shared grouped reader schedules complete source once, never pub
  const alignedRun=run(alignedBindings);assert.deepEqual(await Promise.all(aligned.p.units.map(u=>alignedRun.draft(u,0))),[undefined,undefined]);
  assert.equal(calls,1);
  assert.match(app,/if\(readings.length\)nativeParagraphReadings.set\(entry,Object.freeze\(readings\)\)/);
- const guard=app.match(/if\((!draft\.reviewedMemoryRefresh&&!a\.sourceInstitutionHeader[^\n]+?\$\('learning-collect'\)\.checked)\)\{/);
- assert.ok(guard,'actual automatic-learning gate');
- const eligible=new Function('draft','a','$','return '+guard[1]);
- assert.equal(eligible({},{},()=>({checked:true})),true);
- assert.equal(eligible({reviewedMemoryRefresh:true},{},()=>({checked:true})),false);
- for(const flag of ['sourceInstitutionHeader','privateReviewedSlot','publicTechnicalToken','sourceConflict','nativeContinuedParagraph','nativeSplitClip','sourceFilenameFooter','reviewedPair','nativeClosedLabelGroup','nativeClosedStepBody','nativeOldProcedureCell']){
-   assert.equal(eligible({},{[flag]:true},()=>({checked:true})),false,flag+' may not enter general automatic learning');
- }
- assert.equal(eligible({},{},()=>({checked:false})),false);
+ // Current workflow no longer exposes the old optional general collection
+ // switch. The actual proposal gate requires a newly verified procedure,
+ // exact ordinary scope, absent earlier memory, and active memory. The
+ // grouped source-only members above must never enter this generic route.
+ const guard=app.match(/if\((!isOfficeSourceDocument\(j\.doc\)[\s\S]+?memoryOption\.checkbox\.checked)\)\s*offerAutomaticProposal/);
+ assert.ok(guard,'actual automatic verified procedure proposal gate');
+ const eligible=new Function('a','j','memoryOption','remembered','builtinText','autoHit','isOfficeSourceDocument','return '+guard[1]);
+ const j={doc:d,automaticScope:'fab:synthetic'},memoryOption={checkbox:{checked:true}};
+ const admits=(a,options={})=>Boolean(eligible(a,options.j??j,options.memoryOption??memoryOption,options.remembered??null,options.builtinText??null,options.autoHit??null,()=>options.office===true));
+ assert.equal(admits({verifiedProcedure:true}),true);
+ for(const value of values)assert.equal(admits(value.a),false,'actual grouped source-only member may not become generic verified learning');
+ for(const a of [{},{verifiedProcedure:false,sourceOnlyCandidate:true},{verifiedProcedure:true,pageBoundRecovery:true},{verifiedProcedure:true,review:true},{verifiedProcedure:true,issue:'held'}])assert.equal(admits(a),false);
+ const yes={verifiedProcedure:true};assert.equal(admits(yes,{j:{doc:d}}),false);assert.equal(admits(yes,{memoryOption:{checkbox:{checked:false}}}),false);assert.equal(admits(yes,{office:true}),false);
+ for(const k of ['remembered','builtinText','autoHit'])assert.equal(admits(yes,{[k]:'既有核對'}),false);
+ // Actual contextual path retains independently verified whole relations
+ // while source-only member candidates require their own complete proof.
+ const enabledStart=app.indexOf('function contextualLearningEnabled(job)'),enabledEnd=app.indexOf('async function collectCommittedContextualPage',enabledStart);assert.ok(enabledStart>=0&&enabledEnd>enabledStart);
+ const contextual=new Function('fullSopOffline','syntheticPublic','memoryOption','cancelled','jobs',app.slice(enabledStart,enabledEnd)+'return contextualLearningEnabled;');
+ const job={doc:{renderComparison:true}};assert.equal(contextual(false,false,memoryOption,false,[job])(job),true);assert.equal(contextual(false,false,{checkbox:{checked:false}},false,[job])(job),false);
+ assert.equal(contextual(false,true,memoryOption,false,[job])(job),false);assert.equal(contextual(false,false,memoryOption,false,[])(job),false);
+
 });
 
 test('one synchronous current paragraph proof reads each complete native page snapshot and owner only once',async()=>{

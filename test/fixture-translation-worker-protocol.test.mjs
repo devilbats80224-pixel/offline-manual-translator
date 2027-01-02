@@ -32,12 +32,12 @@ test('all existing deterministic browser fixture worker handlers honor actual na
   const start=code.indexOf(marker)+marker.length,end=code.indexOf(classStub?'   }};':'  };',start);assert.ok(start>=marker.length&&end>start,file);
   const window={syntheticWipeCalls:[],fixtureModelCalls:[],knownModelQueries:[],fixtureWorkerPhases:[],__txtWorkerCalls:0,storedRepairCalls:0};const replies=[];
   const owner={onmessage:e=>replies.push(e.data.value),dispatchEvent:e=>replies.push(e.data.value)};
-  const handle=new Function('m','a','window','globalThis','queueMicrotask','send','MessageEvent','staleSource','correctedTarget',code.slice(start,end));
-  const send=m=>handle.call(owner,m,[],window,{fixtureTranslationReply},f=>f(),()=>{},class {constructor(_type,opts){Object.assign(this,opts);}},source,target);
-  send({type:'prepare',id:1});assert.equal(replies.shift(),true,file);const snapshot=createLocalNativeActionSnapshot();send({type:'native-inventory',snapshot,id:11});assert.equal(replies.shift(),snapshot.revision,file);
-  send({type:'translate',id:2,text:'Safety check',nativeScope:null});assert.equal(resolveTrainedMozillaResult('Safety check',replies.shift(),null),'安全檢查',file);
-  send({type:'translate-batch',id:3,sources:[source],nativeScopes:[null]});const vector=replies.shift();assert.equal(vector.length,1,file);assert.equal(resolveTrainedMozillaResult(source,vector[0],null),target,file);assert.equal(vector[0].exactNativeAction,false,file);
-  send({type:'translate',id:4,text:source});assert.equal(replies.shift(),target,file);
+  const handle=new Function('m','a','window','globalThis','queueMicrotask','send','MessageEvent','staleSource','correctedTarget','delayed',code.slice(start,end));
+  const send=async m=>{handle.call(owner,m,[],window,{fixtureTranslationReply},f=>f(),()=>{},class {constructor(_type,opts){Object.assign(this,opts);}},source,target,Promise.resolve());await Promise.resolve();};
+  await send({type:'prepare',id:1});assert.equal(replies.shift(),true,file);const snapshot=createLocalNativeActionSnapshot();await send({type:'native-inventory',snapshot,id:11});assert.equal(replies.shift(),snapshot.revision,file);
+  await send({type:'translate',id:2,text:'Safety check',nativeScope:null});assert.equal(resolveTrainedMozillaResult('Safety check',replies.shift(),null),'安全檢查',file);
+  await send({type:'translate-batch',id:3,sources:[source],nativeScopes:[null]});const vector=replies.shift();assert.equal(vector.length,1,file);assert.equal(resolveTrainedMozillaResult(source,vector[0],null),target,file);assert.equal(vector[0].exactNativeAction,false,file);
+  await send({type:'translate',id:4,text:source});assert.equal(replies.shift(),target,file);
  }
 });
 

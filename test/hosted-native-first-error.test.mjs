@@ -27,10 +27,11 @@ test('whole browser cleanup runs every cleanup and does not hide either original
 });
 test('native Save registers both terminal waiters even when clicking fails before download or app error',async()=>{
  const text=await readFile(new URL('./hosted-native-lazy-browser.mjs',import.meta.url),'utf8'),start=text.indexOf('async function saveNative('),end=text.indexOf('export async function exerciseHostedNativeLazy',start);
- const run=new Function('makeNativeWorkerBrowserFixture','localizedA',text.slice(start,end)+'\nreturn saveNative;')(async()=>new Uint8Array([1]),'synthetic target');
+ const {assertTestWorkflowState}=await import('./open-advanced.mjs');
+ const run=new Function('makeNativeWorkerBrowserFixture','localizedA','assertTestWorkflowState',text.slice(start,end)+'\nreturn saveNative;')(async()=>new Uint8Array([1]),'synthetic target',assertTestWorkflowState);
  const primary=Error('actual click failure');let readyCalls=0,rejectDownload,rejectPage,clicks=0;
  const page={
-  locator:id=>id==='#save'?{click:()=>{clicks++;throw primary;}}:id==='#file'?{setInputFiles:async()=>{}}:{evaluate:async()=>{}},
+  locator:id=>id==='#save'?{click:()=>{clicks++;throw primary;}}:id==='#file'?{setInputFiles:async()=>{}}:id==='#workflow-state'?{evaluate:async(fn,key)=>fn({dataset:{defaults:JSON.stringify({'public-auto':true,'public-sentence-enable':true})}},key)}:{evaluate:async()=>{}},
   waitForEvent:()=>new Promise((_,reject)=>{rejectDownload=reject;}),
   waitForFunction:()=>++readyCalls===1?Promise.resolve():new Promise((_,reject)=>{rejectPage=reject;}),
   evaluate:async()=>null

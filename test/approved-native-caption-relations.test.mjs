@@ -55,7 +55,7 @@ test('four exact retained actual maintenance units resolve without a fresh model
   const q=packs.find(x=>x.id===id),row=q.body[p-1],source=row.lines[i],terms=parseGlossary(defaultTerms('fab')),ctx={nativePageLines:row.lines,maintenanceContext:true,documentMaintenanceContext:true,sourcePage:p,documentDigest:q.rawSHA};
   const target=id==='mit-lam-rainbow'?'注意：蝕刻製程完成後，必須在去除光阻前先進行排放式沖洗。若未進行排放式沖洗，就難以去除晶圓上的光阻。6 英吋晶圓的濕式鈍化可編入製程程式。':row.result[i];
   const r=await renderText(source,terms,()=>assert.fail('known complete source needs no provider'),ctx);
-  assert.equal(r.text,target);assert.equal(r.verifiedProcedure,true);assert.equal(conditionScreen(source,target),true);assert.equal(printedNumericInvariant(source,target).exact,true);assert.equal(await verifySavedProcedure(source,target,terms,ctx),true);
+  assert.equal(r.text,target);assert.equal(r.verifiedProcedure,false);assert.equal(r.sourceOnlyCandidate,true);assert.equal(r.positiveApprovedSense,'exact-source-origin');assert.equal(conditionScreen(source,target),true);assert.equal(printedNumericInvariant(source,target).exact,true);assert.equal(await verifySavedProcedure(source,target,terms,ctx),false);
   assert.equal(await verifySavedProcedure(source,target+' 切勿執行。',terms,ctx),false);
  }
 });

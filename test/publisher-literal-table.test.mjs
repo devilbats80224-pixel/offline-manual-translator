@@ -63,7 +63,9 @@ test('actual Fo11 compound SKU label preserves both printed identifiers but tran
  const pin=bundledReviewedPairSourcePins().find(r=>r.edition===row.rawSHA&&r.page===1&&r.ordinal===33&&r.role==='short-label');
  assert.equal(printedLiteralPolicy(source,context).approved,false);assert.equal(readApprovedDomainRelation(source,lines),target);
  const out=await renderText(source,terms,no,context);assert.equal(out.text,target);assert.equal(printedNumericInvariant(source,target).exact,true);
- assert.equal(await reproveContextBatchRelation(source,pin.targetSHA,terms,context,pin),target);
+ const {readPositiveApprovedSense}=await import('../src/reviewed-accepted-page-associations.mjs');
+ const approved=readPositiveApprovedSense(source,{edition:row.rawSHA,page:1,kind:'body'});assert.equal(approved?.translation,target);assert.equal(approved?.targetSHA,pin.targetSHA);assert.equal(out.sourceOnlyCandidate,true);assert.equal(out.verifiedProcedure,false);
+ assert.equal(await reproveContextBatchRelation(source,pin.targetSHA,terms,context,pin),null,'a historical role reproof is not newly verified procedure authority');
  assert.equal(await reproveContextBatchRelation(source,'0'.repeat(64),terms,context,pin),null);
  assert.equal(await reproveContextBatchRelation('HT1700 and HT1702',pin.targetSHA,terms,context,pin),null);
  assert.equal(printedNumericInvariant(source,'HT1700 及 HT1702').exact,false);

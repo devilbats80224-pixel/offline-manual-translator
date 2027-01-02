@@ -14,6 +14,16 @@
     {
       "scope": "fab:document-288d7fb5a12303647d36b8100f719010ce415eb258279bc975275d7723ef76b3",
       "edition": "288d7fb5a12303647d36b8100f719010ce415eb258279bc975275d7723ef76b3",
+      "page": 2,
+      "unitSha": "b8edd694e47e56b79af862ed595e49533c87c868c49a0d429b0d10e639ccab70",
+      "targetSha": "cb0e716796e4741014d7c18c5e69dc7da668722b23523474ea213668611aa420",
+      "pageSha": "92c5dc9a2a19d5084797fb1ec9245b24680fef09917a76e53e295bacba15fd57",
+      "reviewSha": "f32a1b9f72a2a31ab7693dc0501eea67f9126b1cdd38f4bdd9fb810345e90047",
+      "translation": "刷洗前，先拆除腔室上蓋與下電極（圖 1-4）。"
+    },
+    {
+      "scope": "fab:document-288d7fb5a12303647d36b8100f719010ce415eb258279bc975275d7723ef76b3",
+      "edition": "288d7fb5a12303647d36b8100f719010ce415eb258279bc975275d7723ef76b3",
       "page": 3,
       "unitSha": "6c1586f63886228c05210bdd0bfa02001cc6ba98a3a637e466b3ed6d1f63054d",
       "targetSha": "595fcb29765e15192814b11a6b1302f88b254f1b7463afbe56334bc192baad9a",
@@ -152,6 +162,16 @@
       "translation": "取 HT4790 UltraSOLV® 無塵泡棉擦拭布，對摺成四分之一大小，並將新的去離子水加到表面（見圖 14）。"
     },
     {
+      "scope": "fab:document-e0d1ddd1ce70631d6b9eec37859238098472c962a8028444de849a10c5d07acf",
+      "edition": "e0d1ddd1ce70631d6b9eec37859238098472c962a8028444de849a10c5d07acf",
+      "page": 7,
+      "unitSha": "d634f726216c5406656c4e155932d55c9cfa33e716535e6bdfcd34d2a53790e8",
+      "targetSha": "813f9049ae4fc68408fbafd59ae4ae5d2f40cfcbd78a558aafcad0eee837ff0b",
+      "pageSha": "d722bf16dcfe01517b170972694b5f58c7e7f9c33b7cb7d8d0c1c6b21b43c6d7",
+      "reviewSha": "1b808a7dbaf7e267b8202fbe9e044b47023dfee5396ba0bc72ab981ef06d1a10",
+      "translation": "繼續採用相同技術，每次擦拭減速柱時使用 UltraSOLV® 泡棉擦拭布的新區域。視需要重新摺疊並更換擦拭布。"
+    },
+    {
       "scope": "fab:document-1d868d583cf795292b20658601aab07d0e36960c072ca77d3ed3755e3b4338f4",
       "edition": "1d868d583cf795292b20658601aab07d0e36960c072ca77d3ed3755e3b4338f4",
       "page": 1,
@@ -274,6 +294,16 @@
     {
       "scope": "fab:document-9c0cd91bef50a834fa9d6a4d501840527ef10d81ce1041571d9ec88535e9c784",
       "edition": "9c0cd91bef50a834fa9d6a4d501840527ef10d81ce1041571d9ec88535e9c784",
+      "page": 3,
+      "unitSha": "6672e7a32411e73d6e89cedd80d45e219097d29db28e8c9e350ed0f02ebf2fee",
+      "targetSha": "b54d16116cdb804f0aca642328f1fa64a4d11014e90ccdc12312ff7cb2433fa0",
+      "pageSha": "b0bc2d1f14e1b9544bc5d3ad27d78415979bea3e77764c948d79dbc58836739e",
+      "reviewSha": "adcb4f29592be1843f0b320611efa75e8f0ec6d5d150ad78fc1cd43a583a646d",
+      "translation": "使用 UltraSOLV® 無塵清潔海綿完成至少 15 minutes 的初步擦拭後，從去離子水容器取出濕潤的 360 Grit 鑽石研磨墊（Diamond ScrubPAD），開始刷洗金屬蝕刻腔室及靜電吸盤（e-chuck）底部（見圖 5）。"
+    },
+    {
+      "scope": "fab:document-9c0cd91bef50a834fa9d6a4d501840527ef10d81ce1041571d9ec88535e9c784",
+      "edition": "9c0cd91bef50a834fa9d6a4d501840527ef10d81ce1041571d9ec88535e9c784",
       "page": 5,
       "unitSha": "ad8ce6782bbf3e347001e63727168de619c72ec1db6a214c82248e289ceeac5c",
       "targetSha": "5004f3384baced3895d8b0baf17218833e3338c71b8e0306769e01a511f0db25",
@@ -392,6 +422,26 @@
       "translation": "WXP 腔室 PM 的刷洗階段只能使用去離子水（DI WATER）作為溶劑。"
     },
     {
+      "scope": "fab:document-e39aad0ef6b51cc4a807fc5705a3cc2367cd511fea639813693fff9104ed5ee3",
+      "edition": "e39aad0ef6b51cc4a807fc5705a3cc2367cd511fea639813693fff9104ed5ee3",
+      "page": 1,
+      "unitSha": "4f85ee75fa974367667e328cfef410c10c99d8430c263def82ada215bbffc592",
+      "targetSha": "fdb60bcb14bfc4871ffc715c718e881235647087602868e3ba195a1b9e91989f",
+      "pageSha": "f7c116134793fbe98cea52c038627871e3fd3379912e60fc6f21d4e47e9596aa",
+      "reviewSha": "6c977adae908aecf9d5459ffa3872b9e2c2094d15f5a29dd20b9234fab92a5f0",
+      "translation": "使用碳化矽研磨墊與乙醇（或同等最終擦拭溶劑）清潔 2+ hours，使用 100+ wipes（片擦拭布）。機台復機：以晶圓進行調理（conditioning wafers），需 6 至 8 hours。"
+    },
+    {
+      "scope": "fab:document-27a4f231981ad978c7444bee3bb00f7639e58ea40c6e3ae715046323bec72b1b",
+      "edition": "27a4f231981ad978c7444bee3bb00f7639e58ea40c6e3ae715046323bec72b1b",
+      "page": 1,
+      "unitSha": "6f856f508c60e57fbffd48216105fa5608044dfd4e877490e54ce8e919182bba",
+      "targetSha": "114e7e34cce937a5bb04d39525a190283a7aa4fa9e8e1fb67985c2afdbfe577f",
+      "pageSha": "b592a14ac17a18ae9be9cd1c18e35c0f937e0eb0d8e06c63e5582d1ba069c00e",
+      "reviewSha": "c8e7eed35654437d12c89dcb73d5253241a0226faa69a73aa8c218fdfbf30167",
+      "translation": "1. 從硬碟或 A 磁碟機選取所需配方。"
+    },
+    {
       "scope": "fab:document-0aa5585ccffa3e70552d4dbcc369b586236a35f64cf7c2db72a8575f43b1ff5a",
       "edition": "0aa5585ccffa3e70552d4dbcc369b586236a35f64cf7c2db72a8575f43b1ff5a",
       "page": 1,
@@ -430,6 +480,26 @@
       "pageSha": "c36561bc7b79eefb3d0d761f3f46207bf104acabf9f90bf10e389b2ddc580033",
       "reviewSha": "786c63d41081a51b6b977df4bbc55ebfe71579167de9cd919e2712acbe6eb35a",
       "translation": "使用 HT174813PD 研磨頭（ScrubTIP®s）即可輕鬆清潔擋板。研磨頭（ScrubTIPs®）亦可有效去除「扇形區域（fan sector）」狹小空間內鬆動的殘留物。切記使用新的 UltraSOLV® 無塵研磨墊（ScrubPAD）清潔擋板兩面。"
+    },
+    {
+      "scope": "fab:document-3b4c5d049ec50a503afe9a433796409d278b45cea4843f46334073a5c8fe1db4",
+      "edition": "3b4c5d049ec50a503afe9a433796409d278b45cea4843f46334073a5c8fe1db4",
+      "page": 5,
+      "unitSha": "3c4dc00f0c414ebd76a4267075976f800bf3c996ebf889cf354d0a6775c291e7",
+      "targetSha": "680f293ec2dae853300180d81456cc9805120ebdf41c42cc928ff700095f651c",
+      "pageSha": "8a38125d3619589e834f2a924cd9bdf43a7f8a266c1d6df0a0463b5154364dd7",
+      "reviewSha": "83bca065ebaa8edc074d4d02f6fb283596c62500abb5e0023fc82662d9f88873",
+      "translation": "蝕刻腔室已準備好使用 MIRAWIPE 高纖無塵布及異丙醇（IPA）進行最後一道擦拭。"
+    },
+    {
+      "scope": "fab:document-27a4f231981ad978c7444bee3bb00f7639e58ea40c6e3ae715046323bec72b1b",
+      "edition": "27a4f231981ad978c7444bee3bb00f7639e58ea40c6e3ae715046323bec72b1b",
+      "page": 1,
+      "unitSha": "0c1b81b5117468edd8a6ca0617b3ea9df1cac5fe5dec6ad9a9d25051880a1e2b",
+      "targetSha": "7a204d044c13eac778cd3fe52e25f6a68b8a499e0991952d40fe1ff7909246a5",
+      "pageSha": "d44990730d795b276f284a288bb9a4b1f908e122756dc52a0cb4f6258198b846",
+      "reviewSha": "f052fcb91f9e969e073b9862576fa59bc0508c455dc27480cc1516e996999bd6",
+      "translation": "e. 開啟製程氣體並使其穩定，接著開啟 RF 射頻電源，製程隨即開始。"
     },
     {
       "scope": "fab:document-5b3e3c74885d505247a36a98916158e555458e61ebc71aae0d40313e8023fbe7",
@@ -495,11 +565,91 @@
       "scope": "fab:document-27a4f231981ad978c7444bee3bb00f7639e58ea40c6e3ae715046323bec72b1b",
       "edition": "27a4f231981ad978c7444bee3bb00f7639e58ea40c6e3ae715046323bec72b1b",
       "page": 1,
+      "unitSha": "ae4fe2355f1ff6dc8642b9d3233d8e665f6a1366969c9a3795c94fd0676bf20d",
+      "targetSha": "1f1eb9369254051e48d98d534119c7229c0f3838f92877bade7949071c51fe85",
+      "pageSha": "d44990730d795b276f284a288bb9a4b1f908e122756dc52a0cb4f6258198b846",
+      "reviewSha": "12781abf4a11c1258eeeb8d5d6459d37ffefc6e9c54c55e69df91cf4d9b8cbee",
+      "translation": "地點：ICL"
+    },
+    {
+      "scope": "fab:document-27a4f231981ad978c7444bee3bb00f7639e58ea40c6e3ae715046323bec72b1b",
+      "edition": "27a4f231981ad978c7444bee3bb00f7639e58ea40c6e3ae715046323bec72b1b",
+      "page": 1,
+      "unitSha": "33d861ba327d3f51f912cd8ebea82e829d4cdcf02a423243931a739c729ff541",
+      "targetSha": "abc282ed23c95d3501703d118ea6e717312990051b09979520446c3be4720a90",
+      "pageSha": "d44990730d795b276f284a288bb9a4b1f908e122756dc52a0cb4f6258198b846",
+      "reviewSha": "f7189f29cce73a36b7ec19b5ca670e23ab25af09a2f119a5542a1b1e41994a34",
+      "translation": "b. 系統初始化後，傳送手臂會從裝載用晶圓匣取出晶圓，並將晶圓送往光學感測器，以定位晶圓的平邊方向。"
+    },
+    {
+      "scope": "fab:document-27a4f231981ad978c7444bee3bb00f7639e58ea40c6e3ae715046323bec72b1b",
+      "edition": "27a4f231981ad978c7444bee3bb00f7639e58ea40c6e3ae715046323bec72b1b",
+      "page": 1,
+      "unitSha": "29c0b1163140eb33a85fa94b4698790af171acc67130dd19e80af8e4ee798988",
+      "targetSha": "94654c7991ffeab771541acb86cd863b6085bf370c97c24b6b3dedbb483c6c4c",
+      "pageSha": "d44990730d795b276f284a288bb9a4b1f908e122756dc52a0cb4f6258198b846",
+      "reviewSha": "abc0d3052854aad7492a1ea030bad63461fc6f04c6e33c02d73ebbe2ec1e6c49",
+      "translation": "c. 晶圓完成定向後，會被送至入口端真空裝載室，並抽氣至適當的傳送壓力。"
+    },
+    {
+      "scope": "fab:document-27a4f231981ad978c7444bee3bb00f7639e58ea40c6e3ae715046323bec72b1b",
+      "edition": "27a4f231981ad978c7444bee3bb00f7639e58ea40c6e3ae715046323bec72b1b",
+      "page": 1,
+      "unitSha": "fea527ed1ab15e855715f7c7e8d377f1e043dd89d729b49e3dbdf5fd8e08b43d",
+      "targetSha": "11898bfc99812f8cd6966967c698679371982cae24a770105e78cc37287ba899",
+      "pageSha": "d44990730d795b276f284a288bb9a4b1f908e122756dc52a0cb4f6258198b846",
+      "reviewSha": "eb64dee036ed6b445753af89b484e5f14a96c64f743198f32f7d8d62e4fc9c5d",
+      "translation": "d. 達到適當的傳送壓力後，晶圓才會被送入腔室進行製程處理。"
+    },
+    {
+      "scope": "fab:document-27a4f231981ad978c7444bee3bb00f7639e58ea40c6e3ae715046323bec72b1b",
+      "edition": "27a4f231981ad978c7444bee3bb00f7639e58ea40c6e3ae715046323bec72b1b",
+      "page": 1,
+      "unitSha": "b0eb0c574f69c09a187e734169680f612347655a5ab672d1fd7b007d52f2e247",
+      "targetSha": "5cb51268a9136a5865f8e4949e039274abcb30d49d3395059e483b70b5c6fc01",
+      "pageSha": "d44990730d795b276f284a288bb9a4b1f908e122756dc52a0cb4f6258198b846",
+      "reviewSha": "8840ae01cbec83e1ca4eb95e6f5378ee355eb7d46e82705076f23eadfbd465ba",
+      "translation": "g. 晶圓會從出口端（電漿）真空裝載室送至沖洗站進行濕式鈍化處理，接著旋轉甩乾，再放入出口端的儲存晶圓匣。"
+    },
+    {
+      "scope": "fab:document-27a4f231981ad978c7444bee3bb00f7639e58ea40c6e3ae715046323bec72b1b",
+      "edition": "27a4f231981ad978c7444bee3bb00f7639e58ea40c6e3ae715046323bec72b1b",
+      "page": 1,
       "unitSha": "af78f769c6aa7a6a1eb0a145b6db9fc4d6430753329e204c14977a255ba55b89",
       "targetSha": "e049320f2920c4e0d155d8965fb13a425f5ab7fc8747932e77bfaeba381dced9",
       "pageSha": "d44990730d795b276f284a288bb9a4b1f908e122756dc52a0cb4f6258198b846",
       "reviewSha": "c997f547c4d559c5039850da85a1ad5c35a0837c4fc76607595e3b440e85fc22",
       "translation": "I 注意：製程進行期間，如果 ALARM（警報）警示閃爍，製程可能會中止。請選擇警報畫面（此指令位於畫面底部）。如果警報文字呈紅色，製程將中止（紅色為硬性警報）；如果文字呈白色，製程將繼續運作（白色為軟性警報），這表示製程期間發生了非關鍵性故障。"
+    },
+    {
+      "scope": "fab:document-27a4f231981ad978c7444bee3bb00f7639e58ea40c6e3ae715046323bec72b1b",
+      "edition": "27a4f231981ad978c7444bee3bb00f7639e58ea40c6e3ae715046323bec72b1b",
+      "page": 1,
+      "unitSha": "6831673fadd6ebe58f5a020df5771c6cd5932c1fd7164e4a7636784ed2e9a3b2",
+      "targetSha": "fe1cde20c6691621e8955fe1626f04253ee639be72d085a2339e0e6f2fa867c9",
+      "pageSha": "d44990730d795b276f284a288bb9a4b1f908e122756dc52a0cb4f6258198b846",
+      "reviewSha": "fe6612607902a9fad0fc770fc4c306b8095cb372a919057e788f22f54d764f77",
+      "translation": "4. 將晶圓匣放置於入口端升降台上。載入前不必先對晶圓進行定向，系統會自動完成定向。"
+    },
+    {
+      "scope": "fab:document-27a4f231981ad978c7444bee3bb00f7639e58ea40c6e3ae715046323bec72b1b",
+      "edition": "27a4f231981ad978c7444bee3bb00f7639e58ea40c6e3ae715046323bec72b1b",
+      "page": 1,
+      "unitSha": "c5c222b1086ea41bcb7297a9be0d08b3f8edb6ff9c1af695a11785b7ef40ec36",
+      "targetSha": "efb2952b3517e458d10cbdaa3a8796e22846cceff96c348f492f5c396ff540ed",
+      "pageSha": "d44990730d795b276f284a288bb9a4b1f908e122756dc52a0cb4f6258198b846",
+      "reviewSha": "19b2c22f2960667601f82e9419040566fefff9e5ddda97c4654d7767da0623f1",
+      "translation": "前往 STATUS（狀態）頁面監控制程："
+    },
+    {
+      "scope": "fab:document-27a4f231981ad978c7444bee3bb00f7639e58ea40c6e3ae715046323bec72b1b",
+      "edition": "27a4f231981ad978c7444bee3bb00f7639e58ea40c6e3ae715046323bec72b1b",
+      "page": 1,
+      "unitSha": "1dea92badd4b51b6591c5de62a6531c0cb07c218ecc7d554b55c8420d0a77202",
+      "targetSha": "86852a9cc5557a6f8dce4a8da6bd8b0be11f5adf8ae7038be53af06fb5e6e4d4",
+      "pageSha": "d44990730d795b276f284a288bb9a4b1f908e122756dc52a0cb4f6258198b846",
+      "reviewSha": "7f401f878f195e745a04b557415ceb0134f49a2130d17fb925d4417081ea9a01",
+      "translation": "3. 進行 6-inch 晶圓處理時，只需將晶圓放入晶圓匣，載入前不需要進行晶圓定向。"
     },
     {
       "scope": "fab:document-59d42b5af1b75860e635233d988bef6182cba92b07302a07b9a68f3d7009244a",
@@ -510,6 +660,26 @@
       "pageSha": "9c115b360abe082830f5843840906dceaa0bb1fff95ffdfc4120f2f4c2316105",
       "reviewSha": "15b20dd36fac6ac877dce6be6aa7ff0ad36680ea6096e40c0dd9ea9e5bec67c8",
       "translation": "遵循適當的程序及指引，將擺動式閥門步進馬達裝回 VAT 65 擺動式閥門。"
+    },
+    {
+      "scope": "fab:document-b77de5a6d48c50b209f2e2e325d121d181bf1f6c906e74eb5fbce2162891e7a3",
+      "edition": "b77de5a6d48c50b209f2e2e325d121d181bf1f6c906e74eb5fbce2162891e7a3",
+      "page": 1,
+      "unitSha": "c341c7fe1027f9487e8019198223ad7af0b9cfe1564d41c7e7c4d139cd0226f3",
+      "targetSha": "1338c2d4c9e0eb6f27b869516a11d0d6ecf55d61d9ca311d0b6ad4de7c1aa8e5",
+      "pageSha": "9072b07d280eee714fbb6b97768649750d8c141d4c21617cc9d05085928263a2",
+      "reviewSha": "5640c55d4388ba31ae105e1353df019a231c826f6ddac021e44e5577581539a1",
+      "translation": "清潔前"
+    },
+    {
+      "scope": "fab:document-b77de5a6d48c50b209f2e2e325d121d181bf1f6c906e74eb5fbce2162891e7a3",
+      "edition": "b77de5a6d48c50b209f2e2e325d121d181bf1f6c906e74eb5fbce2162891e7a3",
+      "page": 1,
+      "unitSha": "ecf363917bcb92685e9518eb1163a951e00f8a38851da0ce8d8b41b2fde88202",
+      "targetSha": "b067ed2e8a7694c92875039a639fb8e025b57cea39bba36d95bfb31a25b01b53",
+      "pageSha": "9072b07d280eee714fbb6b97768649750d8c141d4c21617cc9d05085928263a2",
+      "reviewSha": "d56e9f39f576c8b2a977a88a0b03d33dfe35aea5e2b4b655175bff22f1eee1a9",
+      "translation": "電極背面累積的殘留物"
     },
     {
       "scope": "litho:document-311eb23235d25c57912cfc20ee2da7ae811d9ce074e8abdb2bb16e2fa25973d9",
@@ -580,6 +750,26 @@
       "pageSha": "f0ae9922454418ff6a22dae930bd8e2aa3b94c3e7bac5f593086a00de6511904",
       "reviewSha": "6aba6ba73562fbca9b7c39b84c70125a6c91ea33c1f19039f6e26355e1274561",
       "translation": "修訂日期：05/22/2022"
+    },
+    {
+      "scope": "fab:document-f0d40bf22a3232151c25116b5c7320b775e0e84d4df0f60b9272a90547036c04",
+      "edition": "f0d40bf22a3232151c25116b5c7320b775e0e84d4df0f60b9272a90547036c04",
+      "page": 1,
+      "unitSha": "cc4c057a35f154f8443a9437600d4756360c373753fc46f1561c42bd3f86090e",
+      "targetSha": "129c0ce8871d53fcfe601e9c29ded54e00d782176f3ee002a30243de9fa85da8",
+      "pageSha": "71d4c0cd4c36e73a19ebdc5926834860f899ff16b5d21d554fa1571a0eb3dd7c",
+      "reviewSha": "633b5f93e97e76a930d0f2ac264febe00d156ec21b0532f428fdaaae7cc2d80d",
+      "translation": "未包含於保養套件內"
+    },
+    {
+      "scope": "fab:document-59d42b5af1b75860e635233d988bef6182cba92b07302a07b9a68f3d7009244a",
+      "edition": "59d42b5af1b75860e635233d988bef6182cba92b07302a07b9a68f3d7009244a",
+      "page": 1,
+      "unitSha": "85842dbf07e455db77ef9afad3fb8bdd08bbcd04293ce78db068085cc940a0b9",
+      "targetSha": "47dec4a33525ec4223bf4125078b18656bca21bdc0f128e3309cbb3124dd5903",
+      "pageSha": "9c200c5ef656e2add371d1d37e8d0b0dc22a906c4f2ab9aad8518ecfc6490256",
+      "reviewSha": "7843bcf68b03992b93b9d65facec7df7fa9b5b8137e7af6ac622ae57b45692cd",
+      "translation": "LAM 9600 金屬蝕刻機台，或同等設備"
     },
     {
       "scope": "fab:document-6b257c08507a149d252142216543f372a3c835b7af2f9fb9fba6625834a596e7",

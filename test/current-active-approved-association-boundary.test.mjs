@@ -17,5 +17,11 @@ test('all current historical-excluded source scopes and seeds are absent from ac
    assert.ok(!acceptedReviewedContextualSeedsForPage(o.edition,o.page).some(s=>s.unitSha===p.sourceSHA&&s.targetSha===p.targetSHA));
   }
  }
- assert.equal(excluded,49);assert.equal(checked,170);assert.deepEqual(negatives,[]);
+ assert.equal(excluded,48);assert.equal(checked,165);assert.deepEqual(negatives,[]);
+});
+
+test('R9 reinstates only the exact seven Fo03 continued-heading source scopes with the current approved target',()=>{
+ const p=pack.pairs[99];assert.ok(eligible(99));assert.equal(p.sourceSHA,H("PM PROCEDURE USING FOAMTEC'S PM KIT (CONT’D):"));assert.equal(p.targetSHA,H('使用豐美國際保養套件的保養程序（續）：'));
+ assert.deepEqual(p.origins.map(o=>o.page).sort((a,b)=>a-b),[3,4,5,6,7,8,9]);
+ for(const o of p.origins){const d=docs.find(x=>x.rawSHA===o.edition);assert.equal(d?.id,'foamtec-03');const source=d.body[o.page-1].lines.find(s=>H(s)===p.sourceSHA);const current=readPositiveApprovedSense(source,o);assert.equal(current?.scope,'exact-source-origin');assert.equal(current?.targetSHA,p.targetSHA);}
 });
