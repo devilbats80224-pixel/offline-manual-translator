@@ -1,3 +1,4 @@
+import {hasFo13RightDiagramBacking} from './current-fo13-diagram-label-integrity.mjs';
 import {ordinaryLocalVacantArea,reflowOrdinaryLocalTarget} from './ordinary-local-target-reflow.mjs';
 import {readOrdinarySourceSceneGeometry} from './ordinary-source-scene-geometry.mjs';
 import {capturePassivePreviewLinkScopes} from './passive-preview-link-scope.mjs';
@@ -553,7 +554,7 @@ export async function renderOrdinaryOwnedWhiteLabelPreview({doc,section,rows,ter
   const marks=proveAtomicSelectedUnderlineMarks({list,OPS,trace,selectedShows:ids,view:view.viewBox}),linkProof=capturePassivePreviewLinkScopes(shared.annotations,view.viewBox);
   if(!marks||marks.length||!linkProof?.current()||!linkProof.disjoint([scope]))return hold('source-protection');
   const {native,raster,inventory}=ordinaryGeometry(shared,new Set(line.indices),view.viewBox,OPS);
-  if(!native||inventory.unboundRaster!==false||inventory.rasterCount!==raster.length||(shortLabel&&!raster.some(q=>overlap(q,scope))&&!native.some(q=>q.kind==='vector'&&overlap(q.scope,scope))))return hold('source-graphics');
+  if(!native||inventory.unboundRaster!==false||inventory.rasterCount!==raster.length||(shortLabel&&!raster.some(q=>overlap(q,scope))&&!native.some(q=>q.kind==='vector'&&overlap(q.scope,scope))&&!hasFo13RightDiagramBacking(owner,raster)))return hold('source-graphics');
   // Actual source font/ink, only regular uniform red labels; no mixed,
   // underline, symbolic, black paragraph or caller-chosen palette lane.
   const authored=await proveAdaptiveAuthoredShowFonts({source,sourceSha:edition,pageNumber:page,page:pg,list,OPS,indices:ids,adaptiveDecorationResources:!shifted,retainOriginalMode:false,retainOriginalTargets:[{scope,original:b.text}],sourceSession,current:live});

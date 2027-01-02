@@ -1,3 +1,4 @@
+import {currentFo13RightDiagramLabel,unchangedFo13LabelSourceBand,fo13DiagramLabelEdition,withdrawFo13LabelPlacementRecords} from './current-fo13-diagram-label-integrity.mjs';
 import {printedLiteralPolicy} from './printed-literal-policy.mjs';
 import {prepareProtectedNativeArtifact,completePreparedNativePlacements,capturePreparedNativeGraphicLayer} from './protected-native-prepared-artifact.mjs';
 import {prepareProtectedNativeApprovedSourcePlan} from './protected-native-approved-source-plan.mjs';
@@ -6375,6 +6376,45 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
               }
             }
 
+          }
+        }
+        // A placement record is not visible ink. In the exact current Fo13
+        // duplicate diagram, two independently native source labels were
+        // still present although the ordinary frame claimed them placed.
+        // Negative source-only check of the mounted original glyph band;
+        // retry only the existing authenticated native local label painter.
+        if(direct&&!explicitSave&&!basePreviewOnly&&!exactOwnerLedger&&!genericPageToken&&artworkControl.nativeOrdinaryVisualDraftOverlay===true&&exactEdition===fo13DiagramLabelEdition&&s.p===5&&nativeRegion&&canvasViewport?.rotation===0&&target?.canvas===directCanvases[1]){
+          const body=artworkControl.nativeRetainedOrdinaryBody?.[s.p-1]??localCover?.body,owners=nativeItemOwnershipForPage(s)?.rows;
+          const live=()=>pendingCurrent()&&!artwork.stopped()&&sourcePlaneInputCurrent()&&target?.canvas===directCanvases[1]&&nativeRegion.page===s.p&&sections[s.p-1]===s;
+          for(const ordinal of [16,21]){
+            const unit=s.units[ordinal],row=nativeRegion.rows[ordinal],owner=owners?.[ordinal],scope=currentFo13RightDiagramLabel({edition:exactEdition,page:s.p,ordinal,source:unit?.orig,target:unit?.tr,box:unit?.boxes?.[0]});
+            if(!live()||!scope||unit.boxes.length!==1||row?.source!==scope.source||row.boxes?.length!==1||body?.lines?.[ordinal]!==scope.source||body.result?.[ordinal]!==scope.target||body.unresolved?.[ordinal]===true||artworkControl.nativeRetainedOrdinaryBlocked?.(s.p,ordinal)!==false||owner?.role!=='native-extraction-source-items-only'||owner.sourceSHA!==boundedSourceSHA256(scope.source)||!owner.indices?.length)continue;
+            const falseRows=nativeRegion.placements.filter(p=>p.rowId===ordinal&&(!p.memberOrdinals||p.memberOrdinals.length===1&&p.memberOrdinals[0]===ordinal)&&p.source===scope.source&&p.translation===scope.target);
+            if(nativeRegion.placements.some(p=>p.memberOrdinals?.includes(ordinal)&&!falseRows.includes(p)))continue;
+            const [l,t,r,b]=row.boxes[0],w=r-l,h=b-t;if(![l,t,r,b].every(Number.isSafeInteger)||l<0||t<0||r>target.canvas.width||b>target.canvas.height||w<=0||h<=0)continue;
+            const before=directCanvases[0],original=before.getContext('2d').getImageData(l,t,w,h).data,currentPixels=target.getImageData(l,t,w,h).data;
+            if(!unchangedFo13LabelSourceBand({before:original,after:currentPixels,width:w,height:h}))continue;
+            adaptiveNote('fo13-right-diagram-source-label-still-visible');
+            const candidate=localCover?.rows?.find(q=>q.ordinal===ordinal&&q.unit===unit&&q.ordinaryDraftOwner&&q.source===scope.source&&q.target===scope.target);
+            const other=nativeRegion.placements.filter(p=>!falseRows.includes(p));
+            const hard=collectReviewedPreviewHardFootprints({stampedRegions,placements:other,protectedPaint:nativeRegion.protectedPaint,displayRows,compositeProtected,directProtectedHalos,fo13PageRasters:fo13Page?fo13PageRasters:[],mixedScopes:displayPage?.mixedScopes??[],scoped,scopedRanges:scopedDirect?.ranges??[],bands:[],physical});
+            let fixed=null;
+            if(candidate&&localCover.current()&&ordinarySharedAdaptiveSource){
+              const candidateCurrent=()=>{const now=nativeItemOwnershipForPage(s)?.rows[ordinal];return live()&&localCover.current()&&s.units[ordinal]===unit&&!!now&&now.sourceSHA===owner.sourceSHA&&now.geometrySHA===owner.geometrySHA&&now.role===owner.role&&JSON.stringify(now.indices)===JSON.stringify(owner.indices);};
+              fixed=await renderOrdinaryOwnedWhiteLabelPreview({doc:sourceOwnerDocument,section:s,rows:[candidate],terms:localCover.terms,sourceSession:ordinarySharedAdaptiveSource,before,after:target.canvas,viewport:canvasViewport,protectedBoxes:hard,createCanvas:(w,h)=>Object.assign(document.createElement('canvas'),{width:w,height:h}),OPS:pdfjs.OPS,current:candidateCurrent,postCommit:retainedPreviewProtectedCurrent,signal:artworkControl.signal,onStage:adaptiveNote});
+            }
+            if(!live())return staleProcedure;
+            // Withdraw only the contradicted singleton metadata. A different
+            // source owner, group or unchanged printed literal is untouched.
+            if(!withdrawFo13LabelPlacementRecords({ordinal,scope,page:s.p,placements:nativeRegion.placements,falseRows,body,layout,overflow}))return staleProcedure;
+            if(fixed?.current()&&fixed.placements?.length===1){
+              nativeRegion.placements.push(...fixed.placements);adaptivePreviewGuards.push(fixed.current);adaptiveGuardNames.set(fixed.current,'ordinary-overlay');ordinaryCoverPainted=true;
+              layout.push({page:s.p,rowId:ordinal,source:scope.source,translation:scope.target,state:'preview-only',kind:'native-ordinary-confirmed-diagram-label',previewOnly:true,saveVerified:false});
+              adaptiveNote('fo13-right-diagram-source-label-repaired');
+            }else{
+              overflow.push({page:s.p,rowId:ordinal,source:scope.source,translation:scope.target,state:'unsupported-layout',kind:'native-ordinary-current-source-pending',reason:'原始圖示文字仍可見；中文待實體原位核對。'});
+              adaptiveNote('fo13-right-diagram-source-label-held');
+            }
           }
         }
         // Preserve the existing closed single-owner renderer refusal on a
