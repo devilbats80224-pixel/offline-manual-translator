@@ -90,3 +90,15 @@ test('rotated source selection closed per-owner reasons pass actual logger and e
   assert.equal(seen.length,cases.length);
  }finally{console.info=info;if(orig)Object.defineProperty(globalThis,flag,orig);else delete globalThis[flag];}
 });
+
+test('final ordinary source failure split survives the production logger and evidence publisher without private details',async()=>{
+ const {ordinarySourceStage,isRetainedPhysicalStage}=await import('../src/ordinary-source-stage-diagnostic.mjs');
+ const {ordinaryVisualStageEvidence,appendOrdinaryVisualStageEvidence}=await import('../src/ordinary-visual-completion.mjs');
+ const flag='__paperflowSourceStageDiagnostics',orig=Object.getOwnPropertyDescriptor(globalThis,flag),info=console.info,seen=[],entries=[];
+ const cases=['ordinary-final-source-session-terminal-held','ordinary-final-source-retained-scene-held'];
+ try{Object.defineProperty(globalThis,flag,{value:true,configurable:true});console.info=(...a)=>seen.push(a);
+  for(const stage of cases){assert.ok(isRetainedPhysicalStage(stage));ordinarySourceStage(stage);appendOrdinaryVisualStageEvidence(entries,ordinaryVisualStageEvidence({stage},24));}
+  assert.deepEqual(seen,cases.map(stage=>['paperflow-source-stage',stage]));assert.deepEqual(entries,cases.map(stage=>({stage,elapsedMs:24})));
+  assert.equal(isRetainedPhysicalStage('ordinary-final-source-private-held'),false);
+ }finally{console.info=info;if(orig)Object.defineProperty(globalThis,flag,orig);else delete globalThis[flag];}
+});
