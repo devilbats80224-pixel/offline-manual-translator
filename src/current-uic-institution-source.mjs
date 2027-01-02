@@ -1,5 +1,4 @@
 import compactUI from './compact-uic-current-ui-source.json' with {type:'json'};
-import associations from './reviewed-accepted-page-associations.json' with {type:'json'};
 import {readPositiveApprovedSense} from './reviewed-accepted-page-associations.mjs';
 // Exact current UIC residual source owners only. The independently verified
 // p7 institution reading provides semantic source custody for the same
@@ -55,9 +54,10 @@ export function readCurrentUICInstitutionSource(source,record){
    // option. Bind this exact p7 origin, known source artwork and target to
    // the local graphic source proof; all live owner and placement validation
    // below remains separately required.
-   const candidates=r?associations.pairs.filter(pair=>pair.sourceSHA===sha(r.lines.join(' '))&&pair.targetSHA===sha(r.target)&&pair.translation===r.target&&pair.origins.some(o=>o.edition===edition&&o.page===7&&o.kind==='image'&&o.evidenceSHA===q.evidenceSHA)):[];
-   const a=candidates.length===1?{sourceSHA:candidates[0].sourceSHA,targetSHA:candidates[0].targetSHA,translation:candidates[0].translation,evidenceSHA:q.evidenceSHA}:null;
-   if(compact.source!==source||compact.pin.sourceMetadataSHA!==p[0]||compact.pin.reviewEvidenceSHA!==p[1]||!compactHeader()||h(reference)!==q.sourceMetadataSHA||!hex(q.reviewEvidenceSHA)||reference.objects[0].rgbaSHA!==q.originalAssetSHA||a?.sourceSHA!==q.sourceSHA||a.targetSHA!==q.targetSHA||a.evidenceSHA!==q.evidenceSHA||a.translation!==r.target)return null;
+   // The compact public source receipt is independently approved and
+   // hash-bound. Retired model alternatives are intentionally absent from
+   // public derived associations; artwork custody must not depend on them.
+   if(compact.source!==source||compact.pin.sourceMetadataSHA!==p[0]||compact.pin.reviewEvidenceSHA!==p[1]||!compactHeader()||h(q)!=='f7336d351b861ee6f4951dc3c10b3a5439464614d471a4331b782788b764259a'||h(reference)!==q.sourceMetadataSHA||reference.objects[0].rgbaSHA!==q.originalAssetSHA||!r||sha(r.lines.join(' '))!==q.sourceSHA||sha(r.target)!==q.targetSHA)return null;
   }else if(h(record)!==p[1]||record.sourceReviewSHA!==p[0]||record.beforeSHA!==p[2]||record.afterSHA!==p[3]||!validateRecoveredInstitutionWordmark({q:referenceRecord,source:reference,cat:referenceCatalogue}))return null;
   const [ro]=reference.objects,owners=source.objects.filter(o=>o.disposition==='exact-source-protected-raster-preserved-without-localization'&&ownerFields.every(k=>same(o[k],ro[k])));
   if(owners.length!==1)return null;

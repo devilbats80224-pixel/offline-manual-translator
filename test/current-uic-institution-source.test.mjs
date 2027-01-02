@@ -38,3 +38,16 @@ test('source compiler preserves exact original archive custody while transport o
 });
 
  test('current UIC institution source and its graphic source dependencies invalidate semantic recipe',async()=>{const {readFile}=await import('node:fs/promises');const recipe=await readFile(new URL('../build.mjs',import.meta.url),'utf8');const section=recipe.slice(recipe.indexOf('const semanticFiles='),recipe.indexOf('const domainRecipeSources='));for(const name of ['current-uic-institution-source','fresh-reviewed-graphic-source','recovered-institution-wordmark'])assert.ok(section.includes("'"+name+"'"),name);});
+
+test('compact public UIC source-owned artwork survives sanitizing inactive model candidate; no learned or physical authority',async()=>{
+ const {default:a}=await import('../src/reviewed-accepted-page-associations.json',{with:{type:'json'}});
+ const {default:c}=await import('../src/compact-uic-current-ui-source.json',{with:{type:'json'}});
+ const {readCurrentUICCompactUIReview}=await import('../src/current-uic-institution-source.mjs');
+ const index=a.pairs.findIndex(x=>x.sourceSHA===c.reference.sourceSHA&&x.targetSHA===c.reference.targetSHA);assert.ok(index>=0);
+ const old=a.pairs[index];a.pairs[index]={...old,translation:'',origins:[]};
+ try{
+   const s=source.entries.find(e=>e.edition===edition&&e.page===1),r=readCurrentUICCompactUIReview(s);
+   assert.ok(r);const x=readCurrentUICInstitutionSource(s,r);assert.ok(x);assert.equal(x.sourceOnly,true);assert.equal(x.automaticStore,false);assert.equal(x.paintAuthority,false);assert.equal(x.saveAuthority,false);
+   const ref=c.reference;const before=ref.evidenceSHA;try{ref.evidenceSHA='0'.repeat(64);assert.equal(readCurrentUICInstitutionSource(s,r),null);}finally{ref.evidenceSHA=before;}
+ }finally{a.pairs[index]=old;}
+});
