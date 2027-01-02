@@ -527,3 +527,21 @@ test('retired Fo12 cover frame retains all nine exact source-owned current graph
  const changed=structuredClone(retained);changed.result[0]+='改';assert.equal(fresh.rebindRetainedReviewedUISource({...args,retained:changed}),null);
  x.named[4].anchor[0]++;assert.equal(proof.current(),false);
 });
+
+test('Fo33 complete original photo roster bypasses broad OCR but still enters the actual native bulk source worker',async()=>{
+ const {readFile}=await import('node:fs/promises'),{publicBulkImageClaims}=await import('../src/public-technical-image-claim.mjs'),{recoverBulkPublicImageReadings}=await import('../src/public-technical-image-bulk.mjs');
+ const app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8'),from=app.indexOf('async function scanImageRange('),to=app.indexOf('function appendImageSection(',from),x=fixture('foamtec-33',6),terms=new Map(),job={doc:x.doc,file:{size:x.req.bytes},docConsumables:{},reviewedPhotoOnly:new Map(),reviewedWordmarks:new Map()};
+ const e=x.source,claims=publicBulkImageClaims(e.edition,e.page,0);assert.equal(claims.length,1);assert.equal(claims[0].sourceReadRotation,180);
+ assert.equal(fresh.coveredReviewedNativeBulkSource(e,claims),true);
+ for(const bad of [{...claims[0],sourceReadRotation:0},{...claims[0],regionRGBAsha:'f'.repeat(64)},{...claims[0],target:'incorrect'}])assert.equal(fresh.coveredReviewedNativeBulkSource(e,[bad]),false);
+ assert.equal(fresh.coveredReviewedNativeBulkSource({...e,objects:e.objects.slice(1)},claims),false);
+ x.doc.scanIllustrations=()=>{assert.fail('exact complete current source must not be rescanned');};
+ const env={readFreshReviewedGraphicSource:fresh.readFreshReviewedGraphicSource,hasFreshReviewedGraphicSourcePage:fresh.hasFreshReviewedGraphicSourcePage,hasFreshReviewedUISourcePage:fresh.hasFreshReviewedUISourcePage,hasFreshReviewedAdjacentBulkSourcePage:fresh.hasFreshReviewedAdjacentBulkSourcePage,readBundledEmbeddedImageDraftPage:()=>assert.fail('old OCR cannot preempt current source'),termsFor:()=>terms,bulkSourceFence:()=>({current:()=>true,overridden:()=>false}),reviewedMemoryOverridePresent:()=>false,activePrivateEntriesFor:()=>[],fileCorrectionScope:()=> 'scope',activeGlossary:()=> 'default',catalogStamp:()=>'',current:job,fullSopOffline:false,syntheticPublic:false,corrections:[],cancelled:false,
+  $:id=>({value:id==='profile'?'auto':'default',dataset:{}}),defaultTerms:()=> 'default',hasScopedCorrections:()=>false,memoryScopeFor:()=> 'scope',scopeFor:()=> 'scope',exactPrivateSlotsFor:()=>false,coverageRevision:()=>['current'],reviewedNativeOcrPage:()=>false,isPublicTechnicalImagePage:()=>false,bulkClaimAt:(_,i)=>publicBulkImageClaims(e.edition,i,0),graphicSourceUnknownAt:()=>0,reviewedWordmarkPageMaySkipScan:()=>false};
+ const scan=new Function(...Object.keys(env),app.slice(from,to)+'return scanImageRange;')(...Object.values(env));let data;
+ await scan(job,6,6,(p,d)=>{assert.equal(p,6);data=d},()=>false,{signal:new AbortController().signal});
+ assert.ok(data?.freshBulkSourceRoster?.current());assert.equal(data.freshSourceReading,undefined);assert.equal(data.imageCount,3);assert.deepEqual(data.labels,[]);
+ const missingToken=recoverBulkPublicImageReadings(null,data.labels,e.edition,6,0);assert.equal(missingToken.held,1);assert.equal(missingToken.entries.length,0);assert.equal(missingToken.diagnostics[0].state,'held-native');
+ assert.match(app,/preparePublicTechnicalImageSource\?\.\(index/);assert.match(app,/recoverBulkPublicImageReadings\(bulkLive\(\)\?bulkToken:null,data\.labels/);
+ x.named[0].operatorIndex++;assert.equal(data.freshBulkSourceRoster.current(),false);
+});

@@ -8090,7 +8090,13 @@ async function scanImageRange(job,first,last,consume,shouldStop,ocr,lane=0,force
   const mark=wordmarks?.get(i);return reviewedWordmarkPageMaySkipScan(mark,job.doc.graphicInventoryAt?.(i))?mark:null;
  };
  for(let page=first;page<=last&&!stopped();){
-  const fresh=freshReadAt(page);if(fresh?.current()){await consume(page++,{freshSourceReading:fresh});continue;}
+  const fresh=freshReadAt(page);if(fresh?.current()){
+   // The exact full original roster is known; do not OCR the protected
+   // photos. Preserve the normal later native bulk crop worker and its
+   // source marker/held state (no prepared target or paint authority here).
+   const data=fresh.nativeBulkSourceOnly===true?{freshBulkSourceRoster:fresh,labels:[],rejected:{},imageCount:fresh.section.imageReview.images}:{freshSourceReading:fresh};
+   await consume(page++,data);continue;
+  }
   const section=savedAt(page);
   if(section){await consume(page++,{savedSection:section});continue;}
   const mark=markAt(page);
@@ -8171,7 +8177,8 @@ async function translateImages(j,prefetch=null,{focusPage=0,focusBody=null,bodyI
         const continuationPageContext=ownerContinuationCurrent?captureImageCoverageContext(imageJobDocument,index,imageJobRevision,imageDocumentContext):null;
         const continuationSelection=ownerContinuationCurrent?{selected:current,epoch:nativeSelectionEpoch}:null;
         const ownerContinuationLive=ownerContinuationCurrent&&stickyHeldConfirmationCurrent(()=>!stopped()&&(!sourcePrefetch||sourcePrefetch.current?.()===true)&&imageWorkCurrent()&&current===continuationSelection.selected&&nativeSelectionEpoch===continuationSelection.epoch&&j.doc===imageJobDocument&&ownerContinuationCurrent()&&pageSourceContextCurrent(continuationPageContext,imageJobDocument,index,coverageRevision(j)));
-        const requireConfirmation=()=>{if(confirmationCurrent&&(data!==confirmationRecord||!confirmationCurrent())||ownerContinuationLive&&!ownerContinuationLive())throw Error('原始圖字辨識範圍或用語已變動，請重新辨識。');};
+        const freshBulkSourceRoster=data.freshBulkSourceRoster;
+        const requireConfirmation=()=>{if(confirmationCurrent&&(data!==confirmationRecord||!confirmationCurrent())||ownerContinuationLive&&!ownerContinuationLive()||freshBulkSourceRoster&&(!freshBulkSourceRoster.current()||freshBulkSourceRoster.nativeBulkSourceOnly!==true||!readFreshReviewedGraphicSourceCoverage(freshBulkSourceRoster.section,{doc:j.doc,page:index,revision:coverageRevision(j)})?.current()))throw Error('原始圖字辨識範圍或用語已變動，請重新辨識。');};
         requireConfirmation();
         if(confirmationCurrent&&(data.savedSection||reviewedNativeOcrPage(j,index)||isPublicTechnicalImagePage(j,index)||bulkClaimAt(j,index).length||graphicSourceUnknownAt(j.doc.fileDigest,index)))throw Error('原始圖字辨識範圍或用語已變動，請重新辨識。');
         const reviewedRevisit=!focus&&index<start&&reviewedNativeOcrPage(j,index);
