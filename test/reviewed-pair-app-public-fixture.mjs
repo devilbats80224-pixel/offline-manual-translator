@@ -346,7 +346,7 @@ export async function verifyReviewedPairAppPublicFixture(root,{occurrenceOnly=fa
      let provider=0;const rendered=await renderText(u.orig,terms,()=>{provider++;throw Error('Exact reading must not infer');},{...context,sourceOrdinal:r.ordinal-1});
      assert.equal(provider,0);assert.equal(H(rendered.text),expected);assert.equal(Boolean(rendered.issue||rendered.untranslated),false);
      const begin=app.indexOf('          const acceptedBody=acceptedBodyReadings.get(u);'),end=app.indexOf('          const recoveredHistorical=',begin);assert.ok(begin>=0&&end>begin);
-     const select=new Function('acceptedBodyReadings','u','conflict','preserveInstruction',app.slice(begin,end));const actual=select(new Map([[u,approved]]),u,false,()=>false);
+     const select=new Function('acceptedBodyReadings','u','conflict','preserveInstruction','const fullRawDrafts=new Map();'+app.slice(begin,end));const actual=select(new Map([[u,approved]]),u,false,()=>false);
      assert.equal(H(actual.a.text),expected);assert.equal(actual.a.sourceOnlyCandidate,true);assert.equal(actual.a.verifiedProcedure,false);assert.equal(actual.autoHit,null);assert.ok(actual.fallbackCurrent());assert.equal(select(new Map([[u,approved]]),u,true,()=>false),undefined);
      assert.equal(prepareAcceptedNativeBodyPage({...input,current:()=>false}).has(u),false);
      assert.equal(prepareAcceptedNativeBodyPage({...input,blocked:()=>true}).has(u),false);

@@ -166,3 +166,13 @@ test('complete ordered equipment emphasis supports the actual number of verified
  assert.equal(result?.length,30);assert.deepEqual(result.map(r=>target.slice(r.start,r.end)),names.map(n=>n+' 晶圓步進式曝光機'));
  assert.equal(reviewedEquipmentEmphasisRanges(src,target,[...spans.slice(0,29),spans[0]]),null);
 });
+
+test('all nine retained original style-owner pins use exact approved target successors while preserving the same emphasis spans',async()=>{
+ const {contextualEmphasisFixturePins:pins,currentContextualEmphasisFixtureTarget:resolve}=await import('./contextual-emphasis-source-fixture.mjs'),{default:packs}=await import('../src/public-draft-result-pack.json',{with:{type:'json'}}),{createHash}=await import('node:crypto');const H=s=>createHash('sha256').update(s).digest('hex');
+ const atoms={'amat-wxp-wxz-correct:6:12':'THOROUGH AND EFFECTIVE FINAL WIPE-DOWN','foamtec-03:8:9':'CRITICAL','foamtec-27:5:8':'SCRUB – WIPE – RINSE','foamtec-20:1:18':'2.5 HOURS','foamtec-02:4:11':'THOROUGH AND EFFECTIVELY WIPEDOWN'};
+ let changed=0;for(const pin of pins){const [id,page,ordinal,edition,sourceSHA,oldTargetSHA]=pin,d=packs.find(x=>x.id===id),s=d.nativeSkeleton[page-1],lines=s.units.map(u=>u.orig),source=lines.find(x=>H(x)===sourceSHA),adj=d.nativeSkeleton.slice(Math.max(0,page-2),page+1).flatMap(x=>x.units.map(u=>u.orig));assert.ok(source);
+  const a=resolve(pin,source,lines,adj);assert.equal(H(a.target),a.expectedTargetSHA);
+  if(a.expectedTargetSHA!==oldTargetSHA){const atom=atoms[[id,page,ordinal].join(':')],map=contextualEmphasisMapper(source,a.target,{edition,page,nativePageLines:lines,nativeAdjacentPageLines:adj});assert.ok(atom);const targetSpan=map(atom);assert.ok(targetSpan);assert.equal(H(targetSpan),a.expectedSpanSHA);assert.equal(contextualEmphasisMapper(source,a.target,{edition,page,nativePageLines:[],nativeAdjacentPageLines:adj})(atom),null);changed++;}
+ }
+ assert.equal(changed,5);
+});

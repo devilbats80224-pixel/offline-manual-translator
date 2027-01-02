@@ -11,7 +11,7 @@ import {extractNativePdfPageText,readNativeSeedLegacyOwnerMap} from '../src/nati
 import {indexPdfPageFonts} from '../src/pdf-preview-fonts.mjs';
 import {pdfFontTraits,pdfEmphasisPlan} from '../src/pdf-style.mjs';
 import {bindContextualEmphasisRow} from '../src/pdf-contextual-emphasis.mjs';
-import {projectRequiredTerminology} from '../src/required-chamber-terminology.mjs';
+import {readAcceptedPageAssociation,readPositiveApprovedSense} from '../src/reviewed-accepted-page-associations.mjs';
 import {readApprovedDomainRelation} from '../src/approved-domain-relations.mjs';
 import {contextualPageDigest} from '../src/private-contextual-reviewed-batch.mjs';
 const H=x=>createHash('sha256').update(x).digest('hex'),J=x=>H(JSON.stringify(x));
@@ -26,6 +26,25 @@ const pins=Object.freeze([
  ['kla-tencor-utah',7,16,'f534328bd2d1f3bbb1f85bcb0f025110e3f38e5dc238742ef100488ecfe1a793','266bb8bb278a8d6766870cf0165f98500945dd817502c10eb7dafeac7fad33fa','30dc92802566957f09703bfa825f2cca2a9268e0f6f6bb331f37d6831db90191','41f610ee2bcdd0f5d1f8393275402aab5fb439be6420832941b0cb3b47dce181','f63c31800a9fc8c55917a27c785438eb219ddcbf69da2b6598a2945a5d3f65c3','6ce012fd1056714b493ab0a7b473923e52b597bdb7cde60a0d97ef6f54e60c4d',false],
  ['foamtec-02',4,11,'0aa5585ccffa3e70552d4dbcc369b586236a35f64cf7c2db72a8575f43b1ff5a','1f44e363cd8c2cb6c5f91b237976e845b01a67a8ec3be55a042602b722d7ed60','4aa201b6a9401633d85543b4d21475d927002419c8d0af6ceb98278306267955','ad2940597fcd654068e8ecacf34d7588c670bdce620b2ec90635261ddc5b75fd','138e703ab7d80a72072e4fb7427fb55fdbb090b7bd4672d5d5fb051f717ef2bb','6e9d5e8ff142a5e45f8a2ef221ee3be334ca7cd6902325ee684a2b8e8f3ade2e',true],
 ]);
+export const contextualEmphasisFixturePins=pins;
+const exactCurrentTargets=Object.freeze({
+ 'fc26d33fead50a55300f2336e2729a6a775d18c9a94a64ab71d6f16b2f31773d':Object.freeze(['f496796423ec6a920008f61da86eea25d7b156b2b9e1c717c2e1a562d6bb7116','86f73f300adde784fb7d9ee24cd969ff7b992e194286eaef63e88986ec142801','ipa']),
+ '1a1d7aaee9c3d2477868869bc586614cb3414f44dd7f6c0c06752a80e224114f':Object.freeze(['3853d56411dd6924e8d70f93515daf69d8984b8d84b00ee59be89ac3199ea4bf','2617d9f7ab6392256444376ff035c49b97162c87f71d342f97d8c10eda0dabc8','brand']),
+ '2db3a001b138725f7f8217d0962b9478ffd6909392ce79dd7f1ef2d0302fd5c0':Object.freeze(['46a2bbb75442bc0eb0b41cda62e91ca231b6a8329b4b014fee30b0d5f992655f','0e287ebe769113e04e46073c7c6be99742a6e7051773a239b9a52040311a41e8','required']),
+ '2e461dd8280b5d2b13a6e7a8e37dfbcb259f551c405f93a4e366d56284be14fa':Object.freeze(['c6694a835ff4f8b10f479e245248d35a331532fc7a812a03814d3c6867437604','71dc7a52e5277c7d8d537300a165a53dd0425728b0cac27a2e7459102fcc83e4','duration']),
+ '1f44e363cd8c2cb6c5f91b237976e845b01a67a8ec3be55a042602b722d7ed60':Object.freeze(['810ea1cb12fd469dade771fc956cfa9eeb5763bdfb0beaf9643899c10a266fb9','bc9e89d748d0b295be30f41621ea57ca4f2788f0e5ba37d9e47aa49dc451ca31','ipa']),
+});
+export function currentContextualEmphasisFixtureTarget(pin,source,nativePageLines,nativeAdjacentPageLines){
+ const [id,page,,edition,sourceSHA,priorTargetSHA,,,spanSHA]=pin;assert.equal(H(source),sourceSHA);
+ const target=id==='kla-tencor-utah'?'8. 修訂紀錄':readApprovedDomainRelation(source,nativePageLines,{documentDigest:edition,sourcePage:page,nativeAdjacentPageLines}),successor=exactCurrentTargets[sourceSHA];
+ if(!successor){assert.equal(H(target),priorTargetSHA);return {target,expectedTargetSHA:priorTargetSHA,expectedSpanSHA:spanSHA};}
+ const [expectedTargetSHA,evidenceSHA,role]=successor,scope={edition,page,kind:'body',source},approved=readAcceptedPageAssociation(scope),positive=readPositiveApprovedSense(source,scope);assert.ok(approved);assert.equal(positive?.scope,'exact-source-origin');assert.equal(approved.sourceSHA,sourceSHA);assert.equal(approved.targetSHA,expectedTargetSHA);assert.equal(approved.evidenceSHA,evidenceSHA);assert.equal(approved.translation,target);assert.equal(H(target),expectedTargetSHA);assert.equal(approved.paintAuthority,false);assert.equal(approved.saveAuthority,false);assert.equal(approved.automaticStore,false);
+ if(role==='ipa')assert.equal(H(target.replace('異丙醇（IPA）','IPA')),priorTargetSHA);
+ else if(role==='brand')assert.equal(H(target.replace('豐美國際','豐美泰克國際（Foamtec International）')),priorTargetSHA);
+ else if(role==='required'){assert.equal(H('繼續對 金屬蝕刻 Chamber 其餘部分重複步驟 5 至 8 所述的刷洗、擦拭、沖洗程序。重點是不得讓濕潤的沉積物乾在 Chamber 內壁上。'),priorTargetSHA);assert.ok(target.includes('刷洗、擦拭、沖洗')&&target.includes('步驟 5 至 8')&&target.includes('不得讓濕潤的沉積物乾在腔室內壁上'));}
+ else{assert.equal(H('2.5 HOURS，豐美泰克保養套件搭配去離子水。'),priorTargetSHA);assert.equal(H('2.5 HOURS'),spanSHA);assert.equal(target,'2.5 小時，使用豐美國際保養套件搭配去離子水。');}
+ return {target,expectedTargetSHA,expectedSpanSHA:role==='duration'?'c56671125c9f132090b31011462effa27dd176513c9859e3bc29e48d73b00dc3':spanSHA};
+}
 export async function verifyContextualEmphasisSourceFixture(root,{only=null}={}){
  if(only!==null&&(!Array.isArray(only)||only.length!==1||!pins.some(p=>p[0]===only[0])))throw Error('unknown exact local fixture subset');
  let positive=0,negative=0;
@@ -45,15 +64,7 @@ export async function verifyContextualEmphasisSourceFixture(root,{only=null}={})
     const section=sections[p-1],u=section.units[ordinal-1],source=u.orig;
     assert.equal(H(source),sourceSHA);assert.equal(await contextualPageDigest(section),pageSHA);assert.equal(J(u.boxes.map(b=>[b.x,b.y,b.w,b.h,b.noOverlay===true])),geometry);
     const nativePageLines=section.units.map(x=>x.orig),nativeAdjacentPageLines=sections.slice(Math.max(0,p-2),p+1).flatMap(q=>q.units.map(x=>x.orig));
-    const rawTarget=id==='kla-tencor-utah'?'8. 修訂紀錄':readApprovedDomainRelation(source,nativePageLines,{documentDigest:edition,sourcePage:p,nativeAdjacentPageLines});
-    const currentFo27=id==='foamtec-27'&&p===5&&ordinal===8&&sourceSHA==='2db3a001b138725f7f8217d0962b9478ffd6909392ce79dd7f1ef2d0302fd5c0';
-    // Historical approved target hash remains in the pin. The same current
-    // source has an independently verified complete required-terminology
-    // projection; preserve the original source/style/geometry checks.
-    if(currentFo27){assert.equal(H('繼續對 金屬蝕刻 Chamber 其餘部分重複步驟 5 至 8 所述的刷洗、擦拭、沖洗程序。重點是不得讓濕潤的沉積物乾在 Chamber 內壁上。'),targetSHA);assert.equal(H(rawTarget),'6a307cc1860d6d7756b554bb2f0b03ef9adc4f27adc8a47bd63f52cf193a55d9');}
-    const currentFo20=id==='foamtec-20'&&p===1&&ordinal===18&&sourceSHA==='2e461dd8280b5d2b13a6e7a8e37dfbcb259f551c405f93a4e366d56284be14fa';
-    if(currentFo20){assert.equal(H('2.5 HOURS，豐美泰克保養套件搭配去離子水。'),targetSHA);assert.equal(H('2.5 HOURS'),spanSHA);assert.equal(rawTarget,'2.5 小時，使用豐美國際保養套件搭配去離子水。');}
-    const target=currentFo27?projectRequiredTerminology(source,rawTarget):rawTarget,expectedTargetSHA=currentFo27?'46a2bbb75442bc0eb0b41cda62e91ca231b6a8329b4b014fee30b0d5f992655f':currentFo20?'c6694a835ff4f8b10f479e245248d35a331532fc7a812a03814d3c6867437604':targetSHA,expectedSpanSHA=currentFo20?'c56671125c9f132090b31011462effa27dd176513c9859e3bc29e48d73b00dc3':spanSHA;
+    const {target,expectedTargetSHA,expectedSpanSHA}=currentContextualEmphasisFixtureTarget(rows.find(r=>r[1]===p&&r[2]===ordinal),source,nativePageLines,nativeAdjacentPageLines);
     assert.equal(H(target),expectedTargetSHA);u.put(target);
     const {pg,lookup}=loaded.get(p),runs=u.boxes.flatMap(b=>b.styleRuns.map(r=>({...r,...pdfFontTraits(pg.commonObjs.get(lookup(r)))})));
     let revision=0;const binding=bindContextualEmphasisRow({sections,section,unit:u,ordinal,revision:()=>revision,current:()=>true});assert.ok(binding?.current());
