@@ -82,6 +82,8 @@ export async function verifyDeterministicProtectedSourceFixture(root){
   }finally{await task.destroy();}
  }
  assert.equal(positive,8);assert.equal(provider,0);assert.equal(negatives,32);
- assert.deepEqual(association,{generic:3,typed:2,held:0,sourceOnly:2,negatives:14,provider:0,observed:7,readback:5,reopenedHits:2});
+ // All seven current scoped owners independently reproduce their approved
+ // reading; none asserts generic/native memory learning authority.
+ assert.deepEqual(association,{generic:0,typed:0,held:0,sourceOnly:7,negatives:14,provider:0,observed:7,readback:0,reopenedHits:0});
  return {positive,negatives,provider,association:{...association,inMemoryOnly:true},sourceOnly:true,paintAuthority:false,automaticStore:false};
 }

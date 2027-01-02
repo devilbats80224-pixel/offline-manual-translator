@@ -77,7 +77,14 @@ export async function verifyDeterministicNativeAssociations(doc,selected,reopen)
  const learn=new Function(...Object.keys(env),app.slice(learnStart,learnEnd)+'return learnFinishedJob;')(...Object.values(env));
  await learn(job);const readback=await instance().start(),stored=memory.readAutomaticMemory(readback.data.automatic);
  assert.equal(stored.length,generic+typed);assert.equal(updates,generic+typed?2:1);
- assert.equal(job.associationBatchState,generic+typed?'readback-confirmed':'no-current-proposals');
+ // An approved exact-source reading is not itself a durable proposal.
+ // If no generic proposal or typed candidate even reaches admission, the
+ // correct early stage is not-eligible, not a hypothetical failed write.
+ const candidateRows=selectedRows.filter(r=>{const role=readNativeTypedRole(r.u.text);return role&&!memory.automaticReuseSourceEligible(scope,r.u.text)&&role.target===r.target;});
+ if(!generic&&!typed&&!job.autoProposals.rows.length&&!candidateRows.length){
+  assert.ok(selectedRows.length>0&&selectedRows.every(r=>r.exactOnly&&!r.eligible&&!r.typed));
+  assert.equal(job.associationBatchState,'not-eligible');assert.equal(stored.length,0);assert.equal(updates,1,'only initial seed; no association write');
+ }else assert.equal(job.associationBatchState,generic+typed?'readback-confirmed':'no-current-proposals');
  for(const r of selectedRows){
   if(r.exactOnly){assert.equal(await memory.getAutomaticTranslation(stored,scope,r.u.text,()=>true,memory.captureAutomaticSourceGraph(doc,scope)),null);const actual=readNativeTypedRole(r.u.text)?await prepareNativeTypedOccurrence({doc,page:r.page+1,unit:r.u,profile,terms,context:r.context,sourceContext:r.token,readRevision:()=>revision,current:()=>true,blocked:()=>false}):null;assert.equal(actual&&lookupNativeTypedOccurrence(stored,actual),null);}
   if(r.eligible)assert.equal(await memory.getAutomaticTranslation(stored,scope,r.u.text,(s,t)=>verifyAutomaticRelation(s,t,terms,r.context),memory.captureAutomaticSourceGraph(doc,scope)),r.target);
