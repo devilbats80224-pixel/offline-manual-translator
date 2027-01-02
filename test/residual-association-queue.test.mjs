@@ -119,3 +119,7 @@ test('output-only change during active semantic build reuses one promise; output
  assert.equal(audit(input),running);assert.deepEqual((await running).actualOutput,{overflow:0,layoutRows:2});
  mutate=true;assert.equal(await audit(input),null);assert.equal(published.at(-1),null);
 });
+test('residual audit covers original page rosters above old total-page threshold and does not grant authority to foreign output',async()=>{
+ const x=fixture();for(let i=2;i<=401;i++){const text='Unresolved instruction.';x.doc.sections.push({p:i,units:[{text,orig:text,boxes:[{x:1,y:20,w:30,h:10}]}]});x.sections.push({lines:[text],result:[text],unresolved:[true]});}
+ const q=await buildResidualAssociationQueue(x);assert.ok(q);assert.equal(q.rows.length,407);assert.equal(q.rows.at(-1).page,401);assert.equal(q.rows.at(-1).authority,null);assert.equal(q.rows.at(-1).stage,'semantic');
+});

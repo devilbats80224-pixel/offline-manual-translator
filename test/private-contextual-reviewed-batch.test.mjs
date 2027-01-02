@@ -224,3 +224,15 @@ test('exact current contextual source digest preserves dense native page identit
  units.at(-1).text='changed source';assert.notEqual(await contextualPageDigest(section),before);
  units.at(-1).boxes[0].w=0;assert.equal(await contextualPageDigest(section),null);
 });
+test('approved local source-scoped batch retains all genuine rows beyond old page and item limits',async()=>{
+ const f=await fixture();const entries=[];
+ for(let page=1;page<=501;page++){
+  const e=await createContextualReviewEntry({scope,source,translation:target,association:{edition,page,rotation:0,pageSha:await contextualPageDigest(f.section),boxes:[[40,180,300,12]],neighbors:[sha(f.section.units[0].text),sha(f.section.units[2].text)]}});
+  assert.ok(e);entries.push(e);
+ }
+ const pack=await contextualReviewPack(entries);assert.ok(pack);let count=0;
+ const accepted=await admitContextualReviewPack({raw:JSON.stringify(pack),existing:[],confirm:s=>(count=s.count,true)});
+ assert.equal(count,501);assert.equal(accepted.length,501);assert.equal((await resolve(accepted,f.doc)).get(f.u),target);
+ assert.deepEqual(await admitContextualReviewPack({raw:JSON.stringify(pack),existing:accepted,confirm:()=>true}),[]);
+ const bad=structuredClone(pack);bad.entries.at(-1).association.targetSha='f'.repeat(64);assert.equal(await admitContextualReviewPack({raw:JSON.stringify(bad),existing:[],confirm:()=>{assert.fail('invalid source cannot prompt');}}),null);
+});

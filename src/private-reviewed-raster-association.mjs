@@ -10,7 +10,7 @@ export function reviewedRasterAssociation(value,scope){
   ![edition,unitSha,approvalSha].every(x=>typeof x==='string'&&hex.test(x))||
   (embeddedOwner?cropSha!==undefined||cropWitnesses!==undefined:(cropSha===undefined)===(cropWitnesses===undefined))||cropSha!==undefined&&(typeof cropSha!=='string'||!hex.test(cropSha))||
   cropWitnesses!==undefined&&!reviewedRasterWitnesses(cropWitnesses)||
-  !Number.isInteger(page)||page<1||page>400||![90,180,270].includes(rotation)||!rect(box)||!rect(figure)||
+  !Number.isInteger(page)||page<1||![90,180,270].includes(rotation)||!rect(box)||!rect(figure)||
   (scope!=='fab:document-'+edition&&scope!=='litho:document-'+edition)||
   inwardPad!==undefined&&(!Array.isArray(inwardPad)||inwardPad.length!==4||inwardPad.some(x=>!Number.isFinite(x)||x<.5||x>2.4))||
   glyphInk!==undefined&&(!Array.isArray(glyphInk)||glyphInk.length!==3||glyphInk.some(x=>!Number.isInteger(x)||x<0||x>255))||

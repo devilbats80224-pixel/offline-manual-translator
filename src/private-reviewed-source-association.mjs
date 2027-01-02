@@ -24,7 +24,7 @@ export const sourceSlotBinding=(value,scope)=>{
  if(!value||Object.keys(value).length!==keys.length||!keys.every(k=>own(value,k)))return null;
  const {version,state,edition,page,rotation,role,unitSha,approvalSha,boxes,neighbors}=value;
  if(version!==1||state!=='owner-approved'||![edition,unitSha,approvalSha].every(x=>typeof x==='string'&&tag.test(x))||
-  !Number.isSafeInteger(page)||page<1||page>400||rotation!==0||!roles.has(role)||!Array.isArray(boxes)||!boxes.length||boxes.length>8||
+  !Number.isSafeInteger(page)||page<1||rotation!==0||!roles.has(role)||!Array.isArray(boxes)||!boxes.length||
   !boxes.every(box)||!Array.isArray(neighbors)||neighbors.length!==2||!neighbors.some(x=>typeof x==='string')||
   !neighbors.every(x=>x===null||typeof x==='string'&&tag.test(x))||
   (scope!=='fab:document-'+edition&&scope!=='litho:document-'+edition))return null;
@@ -49,7 +49,7 @@ async function canonicalReading(row,source,terms,options){
 // No model, source download, implicit admission or weaker text-only route.
 export async function resolveReviewedSourcePage({entries,doc,section,scope,terms,options,overridden=()=>false}={}){
  const out=new Map();
- if(!Array.isArray(entries)||entries.length>500||!tag.test(doc?.fileDigest??'')||!Array.isArray(doc.sections)||
+ if(!Array.isArray(entries)||!tag.test(doc?.fileDigest??'')||!Array.isArray(doc.sections)||
   section?.view?.rotation!==0||!Number.isSafeInteger(section?.p)||doc.sections[section.p-1]!==section||
   !section.units?.length||!globalThis.crypto?.subtle)return out;
  const eligible=entries.filter(e=>e?.scope===scope&&e.association?.edition===doc.fileDigest&&e.association.page===section.p);
@@ -59,7 +59,7 @@ export async function resolveReviewedSourcePage({entries,doc,section,scope,terms
  const pageSha=contextual?await contextualPageDigest(section):null;
  for(const entry of eligible){
   const bind=sourceSlotBinding(entry.association,entry.scope);
-  if(!bind||bind.rotation!==section.view.rotation||typeof entry.source!=='string'||!entry.source||entry.source.length>1400||typeof entry.translation!=='string'||entry.translation.length>2200)continue;
+  if(!bind||bind.rotation!==section.view.rotation||typeof entry.source!=='string'||!entry.source||typeof entry.translation!=='string')continue;
   const found=table.get(entry.source)??[];found.push([entry,bind]);table.set(entry.source,found);
  }
  const matches=new Map();

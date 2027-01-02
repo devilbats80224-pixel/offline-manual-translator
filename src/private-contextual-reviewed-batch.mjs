@@ -18,20 +18,20 @@ const geometry=(u,target=true)=>Array.isArray(u?.boxes)&&u.boxes.length>0&&(!tar
 // quantized identically to existing reviewed slots, never a filename key.
 export async function contextualPageDigest(section){
  if(!Array.isArray(section?.units)||!section.units.length||section.view?.rotation!==0)return null;
- const parts=[];for(const u of section.units){const g=geometry(u,false);if(typeof u.text!=='string'||u.text.length>2000||!g||!g.every(box))return null;parts.push([u.text,g.map(quant),u.boxes.map(b=>b.noOverlay===true)]);}
+ const parts=[];for(const u of section.units){const g=geometry(u,false);if(typeof u.text!=='string'||!g||!g.every(box))return null;parts.push([u.text,g.map(quant),u.boxes.map(b=>b.noOverlay===true)]);}
  return digest(JSON.stringify(parts));
 }
 export function contextualSlotBinding(value,scope,state='owner-approved'){
  const owner=state==='owner-approved';if(!exactKeys(value,owner?storedKeys:keys))return null;
  const {version,role,edition,page,rotation,unitSha,targetSha,pageSha,reviewSha,boxes,neighbors}=value;
  if(version!==2||value.state!==state||role!=='contextual'||rotation!==0||![edition,unitSha,targetSha,pageSha,reviewSha].every(hash)||
-    owner&&![value.batchSha,value.approvalSha].every(hash)||!Number.isSafeInteger(page)||page<1||page>400||
+    owner&&![value.batchSha,value.approvalSha].every(hash)||!Number.isSafeInteger(page)||page<1||
     !Array.isArray(boxes)||!boxes.length||!boxes.every(box)||!Array.isArray(neighbors)||neighbors.length!==2||
     !neighbors.some(hash)||!neighbors.every(x=>x===null||hash(x))||!['fab:document-','litho:document-'].some(p=>scope===p+edition))return null;
  return {version,state,role,edition,page,rotation,unitSha,targetSha,pageSha,reviewSha,boxes:boxes.map(v=>v.slice()),neighbors:neighbors.slice(),
   ...(owner?{batchSha:value.batchSha,approvalSha:value.approvalSha}:{})};
 }
-function exactDraft(source,target){return typeof source==='string'&&source.length>0&&source.length<=1400&&typeof target==='string'&&target.length<=2200&&target===target.trim().replace(/\s+/gu,' ')&&
+function exactDraft(source,target){return typeof source==='string'&&source.length>0&&typeof target==='string'&&target===target.trim().replace(/\s+/gu,' ')&&
  /\p{Script=Han}/u.test(target)&&source!==target&&!translationIssues(source,target,true).length&&acceptsApprovedEtchText(source,target)&&acceptsApprovedBrandText(source,target);}
 const bindingData=(scope,b)=>[scope,b.edition,b.page,b.rotation,b.unitSha,b.targetSha,b.pageSha,b.boxes.map(quant),b.neighbors];
 const approvalData=(scope,b)=>[contextualPackSchema,b.batchSha,b.reviewSha,...bindingData(scope,b)];
@@ -47,13 +47,13 @@ export async function createContextualReviewEntry({scope,source,translation,asso
  return {scope,source,translation,association:b};
 }
 export async function contextualReviewPack(entries){
- if(!Array.isArray(entries)||!entries.length||entries.length>500)return null;
+ if(!Array.isArray(entries)||!entries.length)return null;
  const clean=[];for(const e of entries){if(!exactKeys(e,['scope','source','translation','association']))return null;const b=contextualSlotBinding(e.association,e.scope,'reviewer-confirmed');if(!b||!exactDraft(e.source,e.translation)||await digest(e.source)!==b.unitSha||await digest(e.translation)!==b.targetSha||await digest(JSON.stringify(bindingData(e.scope,b)))!==b.reviewSha)return null;clean.push({scope:e.scope,source:e.source,translation:e.translation,association:b});}
  if(new Set(clean.map(rowKey)).size!==clean.length)return null;
  return {schema:contextualPackSchema,batchSha:await digest(JSON.stringify(clean)),entries:clean};
 }
 export async function admitContextualReviewPack({raw,existing,confirm}={}){
- if(typeof raw!=='string'||raw.length>2_000_000||!Array.isArray(existing)||typeof confirm!=='function')return null;
+ if(typeof raw!=='string'||!Array.isArray(existing)||typeof confirm!=='function')return null;
  let value;try{value=JSON.parse(raw);}catch{return null;}
  if(!exactKeys(value,['schema','batchSha','entries'])||value.schema!==contextualPackSchema||!hash(value.batchSha))return null;
  const pack=await contextualReviewPack(value.entries);if(!pack||pack.batchSha!==value.batchSha)return null;
@@ -64,7 +64,6 @@ export async function admitContextualReviewPack({raw,existing,confirm}={}){
   const prior=contextualSlotBinding(old.association,old.scope);
   if(!prior||old.source!==e.source||old.translation!==e.translation||prior.reviewSha!==e.association.reviewSha||JSON.stringify(bindingData(old.scope,prior))!==JSON.stringify(bindingData(e.scope,e.association))||prior.approvalSha!==await digest(JSON.stringify(approvalData(old.scope,prior))))return null;
  }else additions.push(e);}
- if(existing.length+additions.length>500)return null;
  const summary=Object.freeze({count:pack.entries.length,newCount:additions.length,documents:new Set(pack.entries.map(e=>e.association.edition)).size,batchSha:pack.batchSha});
  if(await confirm(summary)!==true)return null;
  // Return fresh copies only; mutable input/review state is never stored.
@@ -116,7 +115,7 @@ function captureSeedSourcePage(doc,section){
  const records=[];
  function row(u){
   const text=data(u,'text'),orig=data(u,'orig'),boxes=data(u,'boxes');
-  if(typeof text!=='string'||text.length>2000||!dense(boxes)||!boxes.length)return null;
+  if(typeof text!=='string'||!dense(boxes)||!boxes.length)return null;
   const b=boxes.map(x=>({ref:x,v:['x','y','w','h','noOverlay'].map(k=>Object.getOwnPropertyDescriptor(x,k))}));
   if(b.some(x=>x.v.some((d,i)=>i<4?!d||!own(d,'value'):d&&!own(d,'value'))))return null;
   const rect=b.map(x=>x.v.slice(0,4).map(d=>d.value));if(!rect.every(box))return null;
@@ -139,7 +138,7 @@ function captureSeedSourcePage(doc,section){
 }
 export async function verifyReviewedContextualSeedPageBindings(rows,{doc,section,ordinals}={}){
  const out=new Map();try{
-  if(!Array.isArray(rows)||!rows.length||rows.length>500||!doc||typeof doc!=='object')return out;
+  if(!Array.isArray(rows)||!rows.length||!doc||typeof doc!=='object')return out;
   let pages=contextualSeedPages.get(doc);if(!pages){pages=new Map();contextualSeedPages.set(doc,pages);}
   const key=section?.p;if(!pages.has(key))pages.set(key,captureSeedSourcePage(doc,section));
   const a=pages.get(key);if(!a||a.section!==section||!a.fixed())return out;

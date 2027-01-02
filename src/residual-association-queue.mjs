@@ -16,7 +16,7 @@ const data=(o,k)=>{const d=o&&Object.getOwnPropertyDescriptor(o,k);return d&&Obj
 const plain=o=>o&&[Object.prototype,null].includes(Object.getPrototypeOf(o));
 const coordinate=n=>typeof n==='number'&&Number.isFinite(n)&&Math.abs(n)<=16384;
 const footprint=u=>{
- const boxes=data(u,'boxes');if(!arr(boxes)||!boxes.length||boxes.length>64)return null;
+ const boxes=data(u,'boxes');if(!arr(boxes)||!boxes.length)return null;
  const out=[];for(const b of boxes){
   const [x,y,w,h]=['x','y','w','h'].map(k=>data(b,k));
   if(!plain(b)||![x,y,w,h,x+w,y+h].every(coordinate)||w<=0||h<=0)return null;
@@ -29,11 +29,11 @@ const geometry=u=>!!footprint(u)&&supported(u)&&u.boxes.every(supported);
 // semantic groups are still held: existing reading proof is not paint proof.
 function footprintCollisions(units){
  const boxes=units.flatMap((u,n)=>(footprint(u)??[]).map(b=>({n,b}))).sort((a,b)=>a.b[0]-b.b[0]||a.b[2]-b.b[2]);
- const overlap=new Set(),active=[];let comparisons=0;
+ const overlap=new Set(),active=[];
  for(const row of boxes){
   for(let i=active.length-1;i>=0;i--)if(active[i].b[2]<=row.b[0])active.splice(i,1);
   for(const other of active){
-   if(++comparisons>200000)return new Set(boxes.map(x=>x.n)); // bounded ambiguity: hold, not accept.
+   if(overlap.has(row.n)&&overlap.has(other.n))continue; // already known collisions
    if(other.n!==row.n&&Math.min(other.b[3],row.b[3])>Math.max(other.b[1],row.b[1])){overlap.add(other.n);overlap.add(row.n);}
   }
   active.push(row);
@@ -47,9 +47,9 @@ const outputStamp=s=>s?JSON.stringify([s.lines,s.result,s.unresolved]):null;
 const primaryReportGuards=new WeakMap();
 export async function buildResidualAssociationQueue({doc,sections,revision,readRevision,current,maintenance=false}={}){
  try{
-  if(!hash(doc?.fileDigest)||!arr(doc.sections)||doc.sections.length>400||!arr(sections)||sections.length>400||!arr(revision)||typeof current!=='function'||typeof readRevision!=='function'||current()!==true)return null;
+  if(!hash(doc?.fileDigest)||!arr(doc.sections)||!arr(sections)||!arr(revision)||typeof current!=='function'||typeof readRevision!=='function'||current()!==true)return null;
   const snapshot=doc.sections.slice(),resultRefs=sections.slice(),rev=revision.slice(),revStamp=revisionStamp(revision),edition=doc.fileDigest,whole=captureDocumentSourceContext(doc);
-  if(!whole||snapshot.reduce((n,s)=>n+s.units.length,0)>25000||resultRefs.reduce((n,s)=>n+Math.max(s?.lines?.length??0,s?.result?.length??0),0)>25000)return null;
+  if(!whole)return null;
   const stamps=resultRefs.map(outputStamp),tokens=snapshot.map(s=>captureImageCoverageContext(doc,s.p,revision,whole));
   if(tokens.some(t=>!t))return null;
   const revisionCurrent=()=>{const now=readRevision();return arr(now)&&now.length===rev.length&&now.every((v,i)=>v===rev[i])&&revisionStamp(now)===revStamp;};
@@ -99,7 +99,7 @@ export async function buildResidualAssociationQueue({doc,sections,revision,readR
     if(complete)batches.push({groupSHA:r.groupSHA,edition,page:i+1,revisionSHA,members:members.map(x=>({ordinal:x.ordinal,sourceSHA:x.sourceSHA,targetSHA:x.targetSHA,anchorSHA:x.anchorSHA,authority:x.authority}))});
     else for(const x of members)if(x&&x.authority||x&&r.member.length>1&&x.stage!=='source'&&x.route!=='physical-identity-collision'&&x.route!=='unsupported-native-footprint'){x.authority=null;x.stage='explicit-hold';x.route='complete-group-reproof';}
    }
-   rows.push(...pageRows.map(({member,...r})=>({...r,actionState:r.stage==='physical'?'reproof-complete-physical-pending':r.stage==='source'?'source-reproof-pending':r.stage==='semantic'?'contextual-review-pending':'explicitly-held'})));
+   for(const {member,...r} of pageRows)rows.push({...r,actionState:r.stage==='physical'?'reproof-complete-physical-pending':r.stage==='source'?'source-reproof-pending':r.stage==='semantic'?'contextual-review-pending':'explicitly-held'});
    if(!live())return null;
   }
   // Extra output pages remain explicit source unknown, never silently lost.

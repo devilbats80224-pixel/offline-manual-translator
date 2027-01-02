@@ -364,9 +364,9 @@ const readingBox=b=>denseOwnDataArray(b)&&b.length===4&&b.every(Number.isFinite)
 const readingRect=r=>r&&['x','y','w','h'].every(k=>Number.isFinite(ownValue(r,k)))&&r.w>0&&r.h>0;
 function readingObservationSeal(overlap,labels){
  try{
-  if(!denseOwnDataArray(overlap)||!denseOwnDataArray(labels)||overlap.length>1000||labels.length>1000)return null;
+  if(!denseOwnDataArray(overlap)||!denseOwnDataArray(labels))return null;
   const read=(row,strict)=>{const t=ownValue(row,'text'),c=ownValue(row,'confidence'),r=ownValue(row,'rect'),b=ownValue(row,'box');
-   if(typeof t!=='string'||!t.trim()||t.length>4096||!readingRect(r)||strict&&(!Number.isFinite(c)||!readingBox(b)))throw Error('source observation');
+   if(typeof t!=='string'||!t.trim()||!readingRect(r)||strict&&(!Number.isFinite(c)||!readingBox(b)))throw Error('source observation');
    return [t,c,[r.x,r.y,r.w,r.h],readingBox(b)?b.slice():null,ownValue(row,'nativeMatch')];};
   return JSON.stringify([overlap.map(r=>read(r,true)),labels.map(r=>read(r,false))]);
  }catch{return null;}
