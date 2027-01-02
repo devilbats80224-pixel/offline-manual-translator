@@ -585,6 +585,12 @@ export function exactNativeAdvanceDecimal(value){
   return result.length<=80&&/^-?\d+(?:\.\d+)?$/u.test(result)&&Number(result)===value?result:null;
  }catch{return null;}
 }
+// Exact previously approved protected owner advance is available before
+// staging the edited PDF. Other source routes retain their prior policy.
+export function protectedNativeInitialAdvanceDecimals(values,fixed,protectedExact){
+ const precise=protectedExact?values.map(exactNativeAdvanceDecimal):null,exact=!!precise?.every(Boolean)&&precise.some((v,i)=>v!==fixed[i]);
+ return {decimals:exact?precise:fixed,exact};
+}
 // An exact retry is permitted only when all nonselected run fields except
 // their measured geometry are bit-for-bit identical. Encoding the original
 // numeric advance again is not tolerance: the terminal readback remains
@@ -1092,11 +1098,18 @@ export async function prepareSourceBoundPageOmission({source,sourceSha,open,OPS,
   const values=selected.map(i=>-before.out[i].units),fixed=values.map(v=>v.toFixed(9));
   const numeric=async decimals=>{const result=await stage(sealed,pageNumber,witness.decodedSha,[...edits.map((e,j)=>({...e,value:'['+decimals[j]+'] TJ'})),...vectorEdits],scopedOriginalSha,seventh,witness.preservedRasterResourceClosure??null,witness.soleOverprintModeResourceClosure??null,adaptiveChunked?originalWitness.originalRefs:null,decorated?witness.adaptiveDecorationResourceClosure:null,soleScope?.foreignPreservedSymbolicFonts===true,generic,generic?genericCurrent:()=>true);check();
    const readback=result&&await read(open,OPS,result.bytes,pageNumber,displayRotation,allowHelveticaDefault,seventh,styleProof,decorated,generic);check();return {result,readback};};
-  let {result:omission,readback:after}=await numeric(fixed),exactAdvance=false,appliedDecimals=fixed;
+  // The exact current protected approved owner source already supplies each
+  // original advance. Encode its lossless native decimal first instead of
+  // creating a rounded intermediate that must reopen and then be repaired.
+  // Terminal independent searchable/geometry readback below is unchanged.
+  const initialAdvance=protectedNativeInitialAdvanceDecimals(values,fixed,protectedExact),protectedFirst=initialAdvance.exact;
+  let exactAdvance=protectedFirst,appliedDecimals=initialAdvance.decimals;
+  if(protectedFirst)note('numeric-omission-exact-advance-first');
+  let {result:omission,readback:after}=await numeric(appliedDecimals);
   const expectedRuns=before.out.filter((r,i)=>r.text&&!selected.includes(i)).map(({i,...r})=>r);
   const runs=q=>q?.out.filter(r=>r.text).map(({i,...r})=>r);
   const baseExact=q=>q&&q.pages===before.pages&&same(q.view,before.view)&&q.rotation===before.rotation&&normal(q.items.map(v=>v[0]).join(''))===expectedText;
-  if((exactLegacy||exactOrdinaryAdvance||recovered||shiftedExact||protectedExact)&&baseExact(after)&&!same(runs(after),expectedRuns)){
+  if(!protectedFirst&&(exactLegacy||exactOrdinaryAdvance||recovered||shiftedExact||protectedExact)&&baseExact(after)&&!same(runs(after),expectedRuns)){
    const precise=nativeOmissionExactAdvanceRetry({actual:runs(after),expected:expectedRuns,values,fixed});
    if(precise){
     note('numeric-omission-exact-advance');({result:omission,readback:after}=await numeric(precise));exactAdvance=true;appliedDecimals=precise;

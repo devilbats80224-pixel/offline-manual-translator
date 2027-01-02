@@ -1,3 +1,4 @@
+import{memoSynchronousNativeSourceRead}from './native-synchronous-source-read-fence.mjs';
 import {readPublisherShortLabelRelation} from './publisher-short-labels-relations.mjs';
 import {readNativeRunInCelsiusPhysicalRows} from './native-run-in-celsius-source.mjs';
 import {isRetiredFo13FragmentAssociation} from './current-fo13-figure-source.mjs';
@@ -148,7 +149,7 @@ const issuedAcceptedNativeOccurrences=new WeakMap();
 export function readAcceptedNativeBodyOccurrence(entry,{doc,section}={}){
  try{const r=issuedAcceptedNativeOccurrences.get(entry);return r&&(!doc||r.doc===doc)&&(!section||r.section===section)&&entry.current()===true?entry:null;}catch{return null;}
 }
-export function prepareAcceptedNativeBodyPage({doc,section,terms,context,current=()=>false,blocked=()=>true,ordinals=null}={}){
+export function prepareAcceptedNativeBodyPage({doc,section,terms,context,current=()=>false,blocked=()=>true,ordinals=null,sourceReadFence=null}={}){
  const out=new Map();try{
   const edition=doc?.fileDigest,page=section?.p,units=section?.units,lines=context?.nativePageLines;
   if(!Array.isArray(units)||!Array.isArray(lines)||lines.length!==units.length||doc.sections?.[page-1]!==section||
@@ -157,9 +158,9 @@ export function prepareAcceptedNativeBodyPage({doc,section,terms,context,current
     !(terms instanceof Map)||Object.getPrototypeOf(terms)!==Map.prototype||typeof current!=='function'||typeof blocked!=='function'||!current())return out;
   const source=units.map(u=>u.orig),refs=units.slice(),lineRef=lines,termsStamp=JSON.stringify([...Map.prototype.entries.call(terms)]);
   const policyStamp=()=>JSON.stringify([...[terms.userKeys??[],terms.conflicts??[]].map(keys=>[...keys])]),initialPolicy=policyStamp();
-  let valid=true;const live=()=>{try{return valid=valid&&current()===true&&doc.fileDigest===edition&&doc.sections[page-1]===section&&section.units===units&&context.nativePageLines===lineRef&&
+  let valid=true;const fullLive=()=>{try{return valid=valid&&current()===true&&doc.fileDigest===edition&&doc.sections[page-1]===section&&section.units===units&&context.nativePageLines===lineRef&&
     units.length===refs.length&&lines.length===source.length&&refs.every((u,i)=>units[i]===u&&u.orig===source[i]&&u.text===source[i]&&lines[i]===source[i])&&
-    JSON.stringify([...Map.prototype.entries.call(terms)])===termsStamp&&policyStamp()===initialPolicy;}catch{return valid=false;}};
+    JSON.stringify([...Map.prototype.entries.call(terms)])===termsStamp&&policyStamp()===initialPolicy;}catch{return valid=false;}};const live=()=>memoSynchronousNativeSourceRead(sourceReadFence,fullLive);
   const selected=ordinals??source.map((_,i)=>i),candidates=[],occurrences=new Map();for(const [i,s] of source.entries()){const ns=occurrences.get(s)??[];ns.push(i);occurrences.set(s,ns);}
   if(!Array.isArray(selected)||new Set(selected).size!==selected.length||!selected.every(i=>Number.isSafeInteger(i)&&i>=0&&i<source.length)||!live())return out;
   for(const i of selected){
@@ -185,8 +186,8 @@ export function prepareAcceptedNativeBodyPage({doc,section,terms,context,current
    const indices=occurrences.get(source[i]);if(indices.length<2||repeated.has(source[i]))continue;
    const proofs=indices.map(n=>owners?.get(n)),used=new Set(),geometries=new Set();
    const exact=proofs.every(p=>{const o=p?.owner;if(!o||o.role!=='native-extraction-source-items-only'||o.sourceSHA!==r.sourceSHA||!o.indices?.length||!hex(o.geometrySHA)||geometries.has(o.geometrySHA)||o.indices.some(n=>!Number.isSafeInteger(n)||used.has(n))||!p.current())return false;geometries.add(o.geometrySHA);o.indices.forEach(n=>used.add(n));return true;});
-   let witness=exact;const current=()=>{try{return witness=witness&&live()&&proofs.every(p=>p.current());}catch{return witness=false;}};
-   repeated.set(source[i],current);
+   let witness=exact;const check=()=>{try{return witness=witness&&live()&&proofs.every(p=>p.current());}catch{return witness=false;}};
+   repeated.set(source[i],()=>memoSynchronousNativeSourceRead(sourceReadFence,check));
   }
   for(const [i,r] of candidates){
    const u=units[i],repeat=occurrences.get(source[i]).length>1,repeatCurrent=repeated.get(source[i]);

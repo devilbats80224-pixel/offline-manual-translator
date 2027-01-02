@@ -26,5 +26,7 @@ export function exactReviewedOcrScriptBlock(bytes,pins=packagedReviewedOcrPins){
   seen.add(name);
  }
  if(seen.size!==Object.keys(pins).length)throw Error('reviewed OCR incomplete resource inventory');
- return body;
+ // The reviewed browser consumer must see the same actual completed OCR
+ // package boundary; returning only validated asset tags is still incomplete.
+ return body+last;
 }

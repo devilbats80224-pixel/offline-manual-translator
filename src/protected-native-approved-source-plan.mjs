@@ -17,14 +17,8 @@ import {readOrdinarySourceSceneGeometry} from './ordinary-source-scene-geometry.
 import {issueProtectedNativeSourceCustody} from './protected-native-source-custody.mjs';
 export {readProtectedNativeApprovedSourceReceipt} from './protected-native-source-custody.mjs';
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b),rect=q=>Array.isArray(q)&&q.length===4&&q.every(Number.isFinite)&&q[0]<q[2]&&q[1]<q[3],scope=b=>[b.x,b.y-b.h*.22,b.x+b.w,b.y+b.h*.88];
-// All callbacks here are synchronous source-only readers. The complete source
-// snapshot is checked once on entry; nested readback checks cannot interleave
-// an event loop edit. Never retain the fence across await or an external call.
-export function createSynchronousNativeSourceFence(fullCurrent){
- let depth=0;const current=()=>depth>0||fullCurrent()===true;
- const scoped=read=>{if(depth)return read()===true;if(fullCurrent()!==true)return false;depth++;try{return read()===true;}finally{depth--;}};
- return Object.freeze({current,scoped});
-}
+import{createSynchronousNativeSourceFence}from './native-synchronous-source-read-fence.mjs';
+export{createSynchronousNativeSourceFence}from './native-synchronous-source-read-fence.mjs';
 export async function prepareProtectedNativeApprovedSourcePlan({doc,section,body,terms,context,source,sourceSession,OPS,current,blocked=()=>true,blockedGroup=blocked,requiredOrdinals=null,onStage}={}){
  try{
   if(current?.()!==true||doc.sections?.[section.p-1]!==section||!(terms instanceof Map)||typeof blocked!=='function'||typeof blockedGroup!=='function'||!Array.isArray(body?.lines)||!Array.isArray(body?.result)||body.lines.length!==section.units.length||body.result.length!==body.lines.length)return null;
@@ -35,17 +29,19 @@ export async function prepareProtectedNativeApprovedSourcePlan({doc,section,body
   let logicalValid=true;const fullLogical=()=>{try{return logicalValid=logicalValid&&current()===true&&doc.fileDigest===edition&&doc.sections===sections&&doc.sections[page-1]===section&&section.view===view&&section.units===units&&units.length===refs.length&&refs.every((u,i)=>units[i]===u&&u.orig===bodyLines[i]&&u.text===u.orig)&&body.lines===bodyLines&&body.result===bodyResults&&status.current(wanted)&&JSON.stringify([bodyLines,bodyResults])===targetsStamp&&termsStamp()===initialTerms&&unitsStamp()===initialUnits;}catch{return logicalValid=false;}};
   const fence=createSynchronousNativeSourceFence(fullLogical),logical=fence.current;
   if(!logical())return null;
-  const groups=currentOrdinaryCompleteSupplementGroups({doc,section,body,terms,current:logical,blocked:u=>blocked(u),blockedGroup:u=>blockedGroup(u)}),authoritative=readCurrentApprovedNativeWholeGroups(doc,page),owners=[],taken=new Set();
+  const owners=[],taken=new Set();
+  const admitted=fence.scoped(()=>{const groups=currentOrdinaryCompleteSupplementGroups({doc,section,body,terms,current:logical,blocked:u=>blocked(u),blockedGroup:u=>blockedGroup(u)}),authoritative=readCurrentApprovedNativeWholeGroups(doc,page);
   for(const g of groups){const issued=authoritative.find(a=>same(a.ordinals,g.ordinals)&&a.source===g.source&&a.expectedTarget===g.target&&a.current());if(!issued||!g.current()||g.ordinals.some(n=>taken.has(n)||!wanted.includes(n)))continue;
    const owner=Object.freeze({ordinals:Object.freeze(g.ordinals.slice()),source:g.source,target:g.target,current:()=>logical()&&issued.current()&&g.current()});if(!owner.current())continue;owners.push(owner);owner.ordinals.forEach(n=>taken.add(n));
   }
   const contextCurrent=context??{nativeDocumentRef:doc,nativeSectionRef:section,nativePageUnits:units,nativePageView:section.view,nativePageRotation:section.view.rotation,documentDigest:edition,sourcePage:page,nativePageLines:bodyLines};
-  const available=prepareAcceptedNativeBodyPage({doc,section,terms,context:contextCurrent,current:logical,ordinals:wanted.filter(n=>!taken.has(n)),blocked:(u,r)=>{const i=units.indexOf(u);return blocked(u,r)||i<0||bodyLines[i]!==u.orig||bodyResults[i]!==r.translation||status.at(i)===true||u.tr!=null&&u.tr!==r.translation;}});
+  const available=prepareAcceptedNativeBodyPage({doc,section,terms,context:contextCurrent,current:logical,sourceReadFence:fence,ordinals:wanted.filter(n=>!taken.has(n)),blocked:(u,r)=>{const i=units.indexOf(u);return blocked(u,r)||i<0||bodyLines[i]!==u.orig||bodyResults[i]!==r.translation||status.at(i)===true||u.tr!=null&&u.tr!==r.translation;}});
   for(const a of available.values()){const n=a.ordinal;if(!readAcceptedNativeBodyOccurrence(a,{doc,section})||taken.has(n))continue;
    const live=()=>logical()&&a.current()&&bodyResults[n]===a.target&&status.at(n)!==true&&(a.unit.tr==null||a.unit.tr===a.target);
    if(!live())continue;owners.push(Object.freeze({ordinals:Object.freeze([n]),source:a.source,target:a.target,authority:a,current:live}));taken.add(n);
   }
-  if(!owners.length||requiredOrdinals&&wanted.some(n=>!taken.has(n))||!logical())return null;
+  return true;});
+  if(!admitted||!owners.length||requiredOrdinals&&wanted.some(n=>!taken.has(n))||!logical())return null;
   owners.sort((a,b)=>a.ordinals[0]-b.ordinals[0]);
   const scene=await acquireAdaptivePreviewSourcePage(sourceSession,{doc,source,page,edition});if(!scene?.current()||!currentOrdinaryVisualOperatorScene(scene,{page:scene.page,list:scene.list})||!logical())return null;
   const trace=captureOrdinaryVisualLogicalSourceTranscript(scene.page,scene.list,OPS,scene);if(!ordinaryVisualTracePaintModesAllowed(trace,true))return null;
