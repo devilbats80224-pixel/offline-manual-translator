@@ -763,5 +763,20 @@
       "role": "body",
       "evidenceSHA": "36337708dfc38ac734468eaf9f74f3b9c10b2245a5cd25aedfccb1763ae5528a"
     }
+  },
+  {
+    "id": "foamtec-13-p3-fig6-whole-r14",
+    "ordinal": 3859,
+    "source": "Fig 6: Inlet wiping areas throughout Top-to-Down & Back-to-Front manner, with focus on cleaning the plasma ignition head. Employ a rotating motion of the swab head while doing so.",
+    "sourceSHA": "b77478a84a64cd148e06b4746d7ba73e232779d411b92385c94c2f332e061110",
+    "targetSHA": "18965ccaf4f41484d1596c5b14352f807278bdeb168bed624ff0cfe502a42fa1",
+    "scope": {
+      "kind": "verified-source-origin",
+      "profile": "fab",
+      "edition": "fb13fa4bc3db01823fa9c11b8425efb7b217bf77f2fb5c4f4c368acbede93899",
+      "page": 3,
+      "role": "body-group",
+      "evidenceSHA": "de494584a84c5e1888a2478e55f397360567a29e68408ec69f6789dc1add8bdc"
+    }
   }
 ]
