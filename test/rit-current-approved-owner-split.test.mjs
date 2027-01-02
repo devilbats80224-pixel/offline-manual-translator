@@ -45,3 +45,30 @@ test('projected group split cannot be minted by cloned, stale, changed-source or
  const stale=cloneCurrentOrdinaryArchiveProjection(old);stale.lines[7]+=' foreign';assert.equal(splitCurrentRitInstalledWholeOwner(stale,options),null);
  assert.ok(splitCurrentRitInstalledWholeOwner(old,options));
 });
+
+test('actual restore direct caption reader cannot overwrite the already approved two-owner reading with historical fragmented wording',async()=>{
+ const {readApprovedDomainRelation,readApprovedPublisherRelationIR}=await import('../src/approved-domain-relations.mjs');
+ const {readCurrentRitApprovedContextualMember}=await import('../src/current-rit-approved-owner-split.mjs');
+ const {readFileSync}=await import('node:fs');
+ const {ordinaryVisualPageEvidence}=await import('../src/ordinary-visual-completion.mjs');
+ const body=readEarlyBundledDraft({sha:pack.rawSHA,bytes:pack.rawBytes,recipe:pack.recipe}).body[4];
+ const section={p:5,units:body.lines.map(t=>({orig:t,text:t}))},document={fileDigest:pack.rawSHA,sections:[{},{},{},{},section]},ctx={documentDigest:pack.rawSHA,sourcePage:5,nativePageLines:body.lines,nativePageUnits:section.units,nativeDocumentRef:document,nativeSectionRef:section};
+ // Mirrors the actual directReviewed precedence in restoreBundledDraftReading.
+ const app=readFileSync(new URL('../src/app.mjs',import.meta.url),'utf8'),from=app.indexOf('const feed=readCassetteFeedLimit(u.text,j.cassetteFeedContext),relation=',app.indexOf('async function restoreBundledDraftReading(')),end=app.indexOf(';',from);
+ assert.ok(from>=0&&end>from);
+ const direct=new Function('u','j','k','context','readCassetteFeedLimit','readApprovedDomainRelation','readCurrentRitApprovedContextualMember',app.slice(from,end)+';return relation;');
+ const restore=(c,lines=body.lines)=>[9,10].map(i=>direct({text:lines[i]},{},i,{...c,nativePageLines:lines},()=>null,readApprovedDomainRelation,readCurrentRitApprovedContextualMember));
+ const current=restore(ctx);
+ assert.deepEqual(current,body.result.slice(9,11));
+ assert.equal(current.join(''),readAcceptedPageAssociation({edition:pack.rawSHA,page:5,kind:'body-group',source}).translation);
+ // The row-level historical reconstruction really fails current reading QA.
+ const historical=restore({}),status=targets=>{const b={...body,result:[...body.result]};[9,10].forEach((n,i)=>b.result[n]=targets[i]);const rows=[9,10].map(i=>({rowId:i,source:b.lines[i],translation:b.result[i],boxes:[[0,0,10,10]]}));return ordinaryVisualPageEvidence(5,{sourceSHA:pack.rawSHA,page:5,rows},b,{lines:[],result:[]},0).bodyReadingHeld.includes(9);};
+ assert.equal(status(historical.map((v,i)=>i?v.replace('45 degree 的角度','45 度角'):v)),true);
+ assert.equal(status(current),false);
+ assert.deepEqual(restore({...ctx,documentDigest:'f'.repeat(64)}),historical);
+ assert.deepEqual(restore({...ctx,sourcePage:6}),historical);
+ const foreign=body.lines.slice();foreign[8]+=' changed';assert.deepEqual(restore({...ctx,nativePageLines:foreign},foreign),historical);
+ assert.deepEqual(restore({...ctx,nativeDocumentRef:{...document,sections:[{},{},{},{},{...section}]}}),historical);
+ // No independent fragment is promoted to a generic positive publisher IR.
+ assert.equal(readApprovedPublisherRelationIR(body.lines[9],body.lines,ctx).target,historical[0]);
+});

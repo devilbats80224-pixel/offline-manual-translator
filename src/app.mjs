@@ -1,3 +1,4 @@
+import {readCurrentRitApprovedContextualMember} from './current-rit-approved-owner-split.mjs';
 import {localNativeActionKey} from './local-native-action-format.mjs';
 import {configureLocalNativeActionInventory,captureLocalNativeActionOwner} from './local-native-action-source.mjs';
 import {tagImagePipelineFailure,readImagePipelineFailure} from './ocr-first-failure.mjs';
@@ -4976,7 +4977,7 @@ async function restoreBundledDraftReading(j,prior,{explicitNativeAll=false,works
     continue;
    }
    const special=publicTechnicalPhraseReading(technical,u);
-   const feed=readCassetteFeedLimit(u.text,j.cassetteFeedContext),relation=feed?.verifiedProcedure?feed.text:readApprovedDomainRelation(u.text,context.nativePageLines,context);
+   const feed=readCassetteFeedLimit(u.text,j.cassetteFeedContext),relation=feed?.verifiedProcedure?feed.text:readCurrentRitApprovedContextualMember(u.text,context.nativePageLines,{...context,sourceOrdinal:k})??readApprovedDomainRelation(u.text,context.nativePageLines,context);
    const directReviewed=special?.text??(relation!==null?projectRequiredTerminology(u.text,canonicalMiraWipeReading(u.text,relation),termMap):null),seed=directReviewed===null?seeds.get(u):null;
    const rawReviewed=directReviewed??(seed?.current()===true?seed.text:null);
    const currentReviewed=typeof rawReviewed==='string'?projectRequiredTerminology(u.text,rawReviewed,termMap,{retainHeldReading:true}):null;
