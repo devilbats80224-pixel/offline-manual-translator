@@ -126,7 +126,7 @@ export async function readCleanDerivedSourceExpectation({sha,bytes,pages,input})
  try{const doc=await task.promise;need(doc.numPages===pages,'exact original page count');for(let page=1;page<=pages;page++){
   const pg=await doc.getPage(page),r=await readCleanDerivedPageSourceExpectation(p,prior.body[page-1],pg,page);native.push(r.native);currentBody[page-1]=r.body;pg.cleanup();
  }}finally{await task.destroy();}
- const a=Object.freeze({sha,pages,body:Object.freeze(currentBody),images:prior.images,native:Object.freeze(native),paintAuthority:false,saveAuthority:false});registered.set(a,{mounted:new Map(),inputSHA:sha});return a;
+ const a=Object.freeze({sha,pages,body:Object.freeze(currentBody),images:prior.images,native:Object.freeze(native),paintAuthority:false,saveAuthority:false});registered.set(a,{mounted:new Map(),verifiedBodyReading:new Map(),inputSHA:sha});return a;
 }
 // The same actual source-only page admission used by the full clean proof.
 // It cannot mint a mounted result or authorize Save.
@@ -247,7 +247,12 @@ export function verifyCleanDerivedPairs(a,actual,kind){
    const groups=kind==='body'?cleanApprovedNativeWholeEquivalent({edition:a.sha,page:i+1,expected:r,actual:q,groups:a.native[i]?.approvedWholeGroups}):new Set();
    const equivalent=kind==='body'&&q.source.length===r.lines.length&&q.target.length===r.result.length&&r.lines.every((source,k)=>norm(source)===norm(q.source[k])&&(groups.has(k)||norm(r.result[k])===norm(q.target[k])||cleanCurrentApprovedBodyTargetEquivalent({edition:a.sha,page:i+1,source,expected:r.result[k],actual:q.target[k]})));
    if(!equivalent)need(false,'clean exact approved whole reading',{kind,page:i+1,expectedTargetSHA:H(expectedTarget),actualTargetSHA:H(actualTarget),...cleanOwnerMismatchDiagnostics(r,q,{edition:a.sha,page:i+1,kind})});
+   // The same independently validated exact current whole target must be
+   // present when reopening the saved file. Do not revert to old per-row
+   // boundary or optional approved terminology after the actual read proof.
+   if(kind==='body'){const expectedResult=q.target.slice();for(const g of a.native[i]?.approvedWholeGroups??[]){if(!g.ordinals.every(n=>groups.has(n)))continue;const start=g.ordinals[0];expectedResult[start]=g.ordinals.map(n=>q.target[n]).join('');for(const n of g.ordinals.slice(1))expectedResult[n]='';}registered.get(a).verifiedBodyReading.set(i+1,Object.freeze({result:Object.freeze(expectedResult)}));}
   }
+  if(kind==='body'&&actualTarget===expectedTarget)registered.get(a).verifiedBodyReading.delete(i+1);
   count+=r.lines.length;
  }return count;
 }
@@ -295,7 +300,7 @@ function targetReading(r,joint){return r.result.filter(t=>typeof t==='string'&&n
 export async function verifyCleanDerivedOutput(a,input,output){
  const v=registered.get(a);need(v&&H(input)===v.inputSHA&&v.mounted.size===a.pages,'clean independent current mount roster');const pdf=await PDFDocument.load(output,{updateMetadata:false}),raw=open(output);let originalTask=null,rows=0,protectedRows=0;
  try{const d=await raw.promise;need(pdf.getPageCount()===a.pages&&d.numPages===a.pages,'clean reopened exact page count');for(const info of a.native){const page=info.page,m=v.mounted.get(page),pg=await d.getPage(page),p=pdf.getPage(page-1);if(m.evidence.flags?.preparedNativeSHA)need(H(output)===m.evidence.flags.preparedNativeSHA,'Save differs from actual prepared native artifact',{page});need(same([pg.view,pg.rotate,pg.userUnit??1],[info.view,info.rotation,info.userUnit]),'clean reopened original source geometry',{page});need(same(annotationIdentity(await pg.getAnnotations({intent:'any'})),info.annotations),'clean reopened original annotation destinations',{page});
-  const tc=(await pg.getTextContent()).items.filter(x=>typeof x.str==='string'),joint=norm(tc.map(x=>x.str).join(' '));need(targetReading(a.body[page-1],joint)&&targetReading(a.images[page-1],joint),'clean reopened all confirmed target readings searchable',{page});
+  const tc=(await pg.getTextContent()).items.filter(x=>typeof x.str==='string'),joint=norm(tc.map(x=>x.str).join(' '));need(targetReading(v.verifiedBodyReading.get(page)??a.body[page-1],joint)&&targetReading(a.images[page-1],joint),'clean reopened all confirmed target readings searchable',{page});
   const originalViewport=pg.getViewport({scale:m.after.w/pg.getViewport({scale:1}).width}),targetBoxes=[];
   const items=tc.map(i=>({i,text:norm(i.str)}));let text='',segments=[];for(const v of items){segments.push([text.length,text.length+v.text.length,v.i]);text+=v.text;}
   for(const target of a.images[page-1].result){const s=norm(target);if(!s||! /\p{Script=Han}/u.test(s))continue;let at=text.indexOf(s);while(at>=0){for(const [l,r,i]of segments){if(l>=at+s.length||r<=at||!Array.isArray(i.transform)||!Number.isFinite(i.width)||!Number.isFinite(i.height))continue;const x=i.transform[4],y=i.transform[5],q=originalViewport.convertToViewportRectangle([x,y,x+i.width,y+i.height]);targetBoxes.push([Math.floor(Math.min(q[0],q[2])),Math.floor(Math.min(q[1],q[3])),Math.ceil(Math.max(q[0],q[2])),Math.ceil(Math.max(q[1],q[3]))]);}at=text.indexOf(s,at+s.length);}}
