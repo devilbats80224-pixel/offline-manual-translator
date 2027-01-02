@@ -1,3 +1,4 @@
+import {hasCompactReviewedOriginalGraphicRoster,readCompactReviewedOriginalGraphicRoster} from './compact-reviewed-original-graphic-rosters.mjs';
 import compactVectorRoles from './compact-reviewed-vector-wordmark-source.json' with {type:'json'};
 import {readAcceptedPageAssociation,readPositiveApprovedSense} from './reviewed-accepted-page-associations.mjs';
 import {hasCompactTiledOrPhotoSource,readCompactTiledOrPhotoSource} from './compact-reviewed-tiled-and-photo-source.mjs';
@@ -102,7 +103,7 @@ function compactVectorSource(edition,page){
  }catch{return null;}
 }
 const exactPartialPhotoPage=(edition,page)=>edition===partialPhotoSource.edition&&page===partialPhotoSource.page;
-export const hasFreshReviewedGraphicSourcePage=(edition,page)=>hasCompactTiledOrPhotoSource(edition,page)||exactPartialPhotoPage(edition,page)||hasCompactReviewedWordmarkSourcePage(edition,page)||hasReviewedZeroRasterVectorSourcePage(edition,page)||sourceNoteKeys.has(edition+':'+page)||hasCurrentPhotoSourceDispositionPage(edition,page)||!!compactVectorSource(edition,page);
+export const hasFreshReviewedGraphicSourcePage=(edition,page)=>hasCompactReviewedOriginalGraphicRoster(edition,page)||hasCompactTiledOrPhotoSource(edition,page)||exactPartialPhotoPage(edition,page)||hasCompactReviewedWordmarkSourcePage(edition,page)||hasReviewedZeroRasterVectorSourcePage(edition,page)||sourceNoteKeys.has(edition+':'+page)||hasCurrentPhotoSourceDispositionPage(edition,page)||!!compactVectorSource(edition,page);
 const sourceNotes=new WeakMap();
 const az2Toolbar=readAZP2ToolbarSourceRoster(),az2Lower=readAZP2LowerSourceRoster(),isAZP2Toolbar=(edition,page)=>!!az2Toolbar&&az2Toolbar.edition===edition&&az2Toolbar.page===page;
 const reconciledAZP3=readAZP3OriginalUISourceRoster(),isReconciledAZP3=(edition,page)=>!!reconciledAZP3&&reconciledAZP3.edition===edition&&reconciledAZP3.page===page;
@@ -296,9 +297,11 @@ export function readFreshReviewedGraphicSource({doc,page,bytes,current,overridde
   // its original passive header link. It does not need a stale target frame
   // or an unrelated catalogue row to establish annotation custody.
   const linkedPhoto=sourceLinks?.current()===true?currentPhotoSourceDisposition(doc,page,bytes,inventory):null;
-  const reviewedLinks=sourceLinks?.current()===true&&(sourceEntries.some(e=>e.edition===edition&&e.page===page&&e.sourceMatches===true&&e.inventory?.annotation===true&&e.inventory.annotationCount===sourceLinks.linkCount)||linkedPhoto?.current()===true&&linkedPhoto.sourcePhotoPassiveLinkCount===sourceLinks.linkCount);
-  if(!origin||native?.p!==page||native.view?.rotation!==0||!inventory||inventory.annotation!==false&&!reviewedLinks||inventory.annotationUnknown!==false||inventory.unboundRaster!==false)return null;
   const stable=()=>current()===true&&(!sourceLinks||sourceLinks.current())&&doc.fileDigest===edition&&doc.sections===sections&&sections[page-1]===native&&doc.graphicInventoryAt(page)===inventory;
+  const specializedOriginal=sourceEntries.some(e=>e.edition===edition&&e.page===page&&(Array.isArray(e.sourceReviewEvidence?.sourceGraphicRows)||sha(e.sourceReviewEvidence?.currentUILocalizationSHA)))||hasCompactReviewedWordmarkSourcePage(edition,page)||hasCompactTiledOrPhotoSource(edition,page)||!!compactVectorSource(edition,page);
+  const reviewedOriginal=!specializedOriginal&&hasCompactReviewedOriginalGraphicRoster(edition,page)&&(inventory?.annotation===false||sourceLinks?.current()===true)?readCompactReviewedOriginalGraphicRoster({doc,page,bytes,current:stable,overridden}):null;
+  const reviewedLinks=sourceLinks?.current()===true&&(sourceEntries.some(e=>e.edition===edition&&e.page===page&&e.sourceMatches===true&&e.inventory?.annotation===true&&e.inventory.annotationCount===sourceLinks.linkCount)||linkedPhoto?.current()===true&&linkedPhoto.sourcePhotoPassiveLinkCount===sourceLinks.linkCount||reviewedOriginal?.current()===true);
+  if(!origin||native?.p!==page||native.view?.rotation!==0||!inventory||inventory.annotation!==false&&!reviewedLinks||inventory.annotationUnknown!==false||inventory.unboundRaster!==false)return null;
   const compact=readCompactReviewedWordmarkOriginalSource({doc,page,bytes,current:stable,overridden});
   if(compact?.current()){
    const {section,rows,reviewedCount,current:live}=compact;
@@ -338,6 +341,22 @@ export function readFreshReviewedGraphicSource({doc,page,bytes,current,overridde
    section=correctReviewedCameraLiteralReading(section,photo)??section;
    const stamp=JSON.stringify(section);let valid=true;const live=()=>{try{return valid=valid&&stable()&&photo.current()&&JSON.stringify(section)===stamp&&rows.every(r=>!overridden(r.source));}catch{return valid=false;}};
    if(!live())return null;sourceNotes.set(section,{doc,page,edition,revisionPin,groups:Object.freeze([]),rows:Object.freeze(rows.map(r=>Object.freeze({...r,literal:true}))),reviewedCount:photo.reviewedCount,live});
+   return Object.freeze({section,current:live,sourceOnly:true,paintAuthority:false,saveAuthority:false,automaticStore:false});
+  }
+  // Independently reviewed original source metadata survives clean derived distribution.
+  // Its source-only graph is authoritative for recognition, never paint or Save.
+  if(reviewedOriginal?.current()){
+   const {owners,unreadable,rows}=reviewedOriginal,section=noteSection(page,owners.length,rows);
+   if(unreadable.length){
+    section.imageReview.sourceUnreadable=unreadable.length;
+    section.imageReview.sourceUnreadableNote='有 '+unreadable.length+' 個原圖位置的細小／遮蔽文字無法可靠辨讀，保留原圖，不推測內容。';
+    section.label+=' · '+section.imageReview.sourceUnreadableNote;
+    if(!rows.length)section.result[0]=section.imageReview.sourceUnreadableNote;
+   }
+   const stamp=JSON.stringify(section);let valid=true;
+   const live=()=>{try{return valid=valid&&reviewedOriginal.current()&&JSON.stringify(section)===stamp;}catch{return valid=false;}};
+   if(!live())return null;
+   sourceNotes.set(section,{doc,page,edition,revisionPin,groups:Object.freeze([]),rows,reviewedCount:owners.length-unreadable.length,...(unreadable.length?{complete:false,readableComplete:true,sourceUnreadable:unreadable.length,preservedUnreadable:unreadable}:{}),live});
    return Object.freeze({section,current:live,sourceOnly:true,paintAuthority:false,saveAuthority:false,automaticStore:false});
   }
   const vector=compactVectorSource(edition,page);
@@ -527,5 +546,5 @@ export function hasCurrentFreshReviewedGraphicLiteral(section,{doc,page,index,so
 // Source-resolution exception is tied to current private exact original
 // roster and unchanged source-only note, never a caller-provided count.
 export function readCurrentPreservedUnreadableGraphicSource(section,{doc,page}={}){
- try{const r=sourceNotes.get(section);return r?.doc===doc&&r.page===page&&r.readableComplete===true&&r.complete===false&&r.rows.length===0&&r.sourceUnreadable===section.imageReview?.sourceUnreadable&&r.live()?Object.freeze({owners:r.preservedUnreadable,current:r.live,sourceOnly:true,paintAuthority:false,saveAuthority:false,automaticStore:false}):null;}catch{return null;}
+ try{const r=sourceNotes.get(section);return r?.doc===doc&&r.page===page&&r.readableComplete===true&&r.complete===false&&r.sourceUnreadable===section.imageReview?.sourceUnreadable&&r.live()?Object.freeze({owners:r.preservedUnreadable,current:r.live,sourceOnly:true,paintAuthority:false,saveAuthority:false,automaticStore:false}):null;}catch{return null;}
 }
