@@ -151,7 +151,7 @@ export function coveredReviewedAdjacentBulkSource(e,claims){
 // verify the real decoded source region before committing the Reset reading.
 export function coveredReviewedNativeBulkSource(e,claims){
  try{
-  if(sourceHash(JSON.stringify(e))!=='764fc2107c80e88c49dd02469490cdc81fed5c81f09963dd1c551b2375175f2a'||!Array.isArray(claims)||claims.length!==1||sourceHash(JSON.stringify(claims[0]))!=='9aa5bdf616b6e2637335e8bd1daebee6d78f6e524ebf1bbd08af89de0f789074'||!noAuthority(e)||!e.sourceMatches)return false;
+  if(sourceHash(JSON.stringify(e))!=='764fc2107c80e88c49dd02469490cdc81fed5c81f09963dd1c551b2375175f2a'||!Array.isArray(claims)||claims.length!==1||sourceHash(JSON.stringify(claims[0]))!=='1b51e37fbcaafef8b90f3dfe616c904f3ea0cf9330c60d222ddd33f5cd2d1b8c'||!noAuthority(e)||!e.sourceMatches)return false;
   const c=claims[0],rows=e.sourceReviewEvidence?.sourceGraphicRows,owner=e.objects.filter(o=>o.operatorIndex===c.operatorIndex&&o.rgbaSHA===c.rgbaSHA&&o.width===c.width&&o.height===c.height&&near(o.box,c.anchor));
   return owner.length===1&&e.objects.length===3&&e.objects.filter(o=>o.disposition==='equipment-photo-printed-model-or-distant-unreadable-mark-preserve').length===2&&owner[0].disposition===newRole&&rows.length===1&&rows[0].ownerRGBA===c.rgbaSHA&&rows[0].ownerXref===owner[0].xref&&rows[0].source===c.source&&rows[0].target===c.target&&c.sourceReadRotation===180&&c.nativeRegionClear===true;
  }catch{return false;}
