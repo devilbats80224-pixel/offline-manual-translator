@@ -69,6 +69,6 @@ export async function clearTestLocalHistory(page){
  await openUtility(page,'storage');
  await page.locator('input[name="storage-category"][value="history"]').check();
  page.once('dialog',d=>d.accept());await page.locator('#storage-clear-selected').click();
- await page.waitForFunction(()=>/已將文件紀錄移至本機回收區/u.test(document.getElementById('storage-result').textContent));
+ await page.waitForFunction(()=>/已將文件紀錄移至回收區。|已移至本機回收區；備份尚未同步。/u.test(document.getElementById('storage-result').textContent));
  await page.locator('#utility-close').click();
 }
