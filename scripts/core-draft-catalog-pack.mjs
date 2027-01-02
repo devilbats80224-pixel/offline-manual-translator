@@ -1,3 +1,4 @@
+import {retiredAuthoredInlineVisualFrame} from '../src/current-authored-inline-frame-revision.mjs';
 import {isAuditOnlyIncompleteFo13FigureFrame} from '../src/current-fo13-figure-source.mjs';
 import {retiredRitExitVisualFrame} from '../src/current-rit-exit-semantic-revision.mjs';
 // Lossless full-product transport for actual source-only draft data. JSON
@@ -49,6 +50,7 @@ export function bindCoreDraftRecipe({packs,frames,manifest,recipe}){
    if(!v&&isAuditOnlyRetiredSemanticFrame(f,p))return [];
    if(retiredRitExitVisualFrame(f,p)){need(v&&hash(v.bodyStamp)===f.bodySHA&&hash(v.imageStamp)===f.imageSHA&&hash(v.before)===f.beforeSHA&&hash(v.after)===f.afterSHA,'exact retired RIT semantic frame custody');return [];}
    need(v&&hash(v.bodyStamp)===f.bodySHA&&hash(v.imageStamp)===f.imageSHA&&hash(v.before)===f.beforeSHA&&hash(v.after)===f.afterSHA,'complete frame exact source/target/geometry/PNG');
+   if(retiredAuthoredInlineVisualFrame(f,p)){need(retiredAuthoredInlineVisualFrame(f,p,hash(JSON.stringify(f))),'exact retired authored inline frame custody');return [];}
    if(isAuditOnlyIncompleteFo13FigureFrame(f)){need(isAuditOnlyIncompleteFo13FigureFrame(f,hash(JSON.stringify(f))),'exact incomplete Fo13 figure source frame custody');return [];}
    if(isAuditOnlyIncompleteUICInstitutionFrame(f)){need(isAuditOnlyIncompleteUICInstitutionFrame(f,hash(JSON.stringify(f))),'exact incomplete institution source frame custody');return [];}
    if(f.retainedCombinedProofSHA!==undefined||f.retainedSearchableProofSHA!==undefined)archiveOrigins[p.rawSHA]=p.recipe;

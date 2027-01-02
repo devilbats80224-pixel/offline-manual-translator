@@ -1,3 +1,4 @@
+import {currentAuthoredInlineFrameRevisions,currentAuthoredInlineSourceScope,retiredAuthoredInlineVisualFrame} from './current-authored-inline-frame-revision.mjs';
 import {isAuditOnlyIncompleteFo13FigureFrame} from './current-fo13-figure-source.mjs';
 import {currentRitExitRevision,currentRitExitSourceOwnerMatches,retiredRitExitVisualFrame} from './current-rit-exit-semantic-revision.mjs';
 import {readCurrentUICInstitutionEditionPage,isAuditOnlyIncompleteUICInstitutionFrame} from './current-uic-institution-source.mjs';
@@ -323,7 +324,17 @@ function installedReadingResult(value,pack,packs,frames,currentSourceVariants=[]
     value.body[revision.page-1]=body;value.images[revision.page-1]=structuredClone(q.images);
     const proof=retainedBodyEvidence.get(value);proof.targets[revision.page-1]=Object.freeze([...body.result]);proof.flags[revision.page-1]=Object.freeze(body.unresolved.slice());
    }
-   const active=installed.filter(f=>!retiredRitExitVisualFrame(f,pack));
+   // Exact retired physical frames carry source-only approved reading, not
+   // current bitmap authority. Preserve the independent retained projection
+   // even if the compiler omits the obsolete frame transport.
+   for(const candidate of currentAuthoredInlineFrameRevisions){
+    const scope=currentAuthoredInlineSourceScope(pack,candidate.page);if(!scope)continue;
+    const q=readRetainedSearchablePage(pack,scope.page),body=q?.proofSHA===scope.proofSHA&&q.record.beforeSHA===scope.beforeSHA&&q.record.afterSHA===scope.afterSHA?cloneCurrentOrdinaryArchiveProjection(q.body):null;
+    if(!body)throw Error('exact-reviewed-physical-retained-reading-held');
+    value.body[scope.page-1]=body;value.images[scope.page-1]=structuredClone(q.images);
+    const proof=retainedBodyEvidence.get(value);proof.targets[scope.page-1]=Object.freeze([...body.result]);proof.flags[scope.page-1]=Object.freeze(body.unresolved?.slice()??body.lines.map(()=>false));
+   }
+   const active=installed.filter(f=>!retiredRitExitVisualFrame(f,pack)&&!retiredAuthoredInlineVisualFrame(f,pack));
    registerCompletedVisualFrames(value,pack,variants.size?active.filter(f=>!variants.has(f.page)||!variants.get(f.page)?.requiresFreshVisual&&completedFrameHeader(f,pack)&&readSourceDerivedPage(pack,f.page,f)?.effectiveSourceVariant):active);
   }
   // Source-derived installed graphic readings can intentionally refine the
