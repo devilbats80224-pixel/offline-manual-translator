@@ -1,3 +1,4 @@
+import {pdfSkuMarkOverlapsAnnotation} from './pdf-style.mjs';
 import {PDFName,PDFDict,PDFArray,PDFNumber,PDFString,PDFHexString,PDFRef} from 'pdf-lib';
 // A source link is attached to exactly one printed identifier. Its authored
 // vector must not be treated as unrelated decoration merely because its link
@@ -32,6 +33,21 @@ export function bindOrdinaryLinkedInlineSku({candidate,source,target,rawItems,op
   return Object.freeze({code,index:own[0],baseY,sourceBox:Object.freeze(markBox.slice()),sourceLinkBox:Object.freeze(link.rect.slice()),linkId:link.id,linkUrl:link.url,ink:mark.ink,previewOnly:true,saveAuthority:false});
  }catch{return null;}
 }
+
+// Distinguish real clickable native source owners before competitors paint.
+// Reservation is not paint/save authority; every actual mark and destination
+// must bind again during the protected native transaction.
+export function classifyOrdinaryLinkedInlineSkuRoute({candidates,height,source,target,rawItems,operators,OPS,annotations,current}={}){
+ const result=(kind,bindings=[])=>Object.freeze({kind,bindings:Object.freeze(bindings),sourceOnly:true,paintAuthority:false,saveAuthority:false});
+ try{
+  if(current?.()!==true||!Array.isArray(candidates)||!Array.isArray(annotations))return result('held');
+  const linked=candidates.filter(m=>annotations.some(a=>rect(a.rect)&&pdfSkuMarkOverlapsAnnotation(m,a.rect,height)));
+  if(!linked.length)return result('none');
+  const bindings=linked.map(candidate=>bindOrdinaryLinkedInlineSku({candidate,source,target,rawItems,operators,OPS,annotations}));
+  return bindings.every(Boolean)&&new Set(bindings.map(b=>b.linkId)).size===bindings.length&&current()===true?result('linked',bindings):result('held');
+ }catch{return result('held');}
+}
+
 export function proveOrdinaryLinkedSkuCrop({binding,original,omitted,host,width,height,sourceRect}={}){
  if(!binding?.previewOnly||binding.saveAuthority!==false||!rect(sourceRect)||!Number.isSafeInteger(width)||!Number.isSafeInteger(height)||width<1||height<1||![original,omitted,host].every(a=>a instanceof Uint8ClampedArray&&a.length===width*height*4))return null;
  let changed=0;

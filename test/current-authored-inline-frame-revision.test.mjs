@@ -34,3 +34,8 @@ test('Fo03p8 and Fo29p6 retain approved authored semantic reading but retire onl
   assert.equal(q.record.afterSHA,after);assert.ok(currentAuthoredInlineSourceScope(pack,page));assert.equal(draft.completedFramePages.includes(page),false);assert.deepEqual(draft.body[page-1].result,q.body.result);assert.deepEqual(draft.images[page-1].result,q.images.result);
  }
 });
+
+test('Fo19p6 exact old misplaced real URI underline does not become current bitmap; all approved body and image reading retained',()=>{
+ const pack=packs.find(p=>p.id==='foamtec-19'),page=6,q=readRetainedSearchablePage(pack,page),draft=readEarlyBundledDraft({sha:pack.rawSHA,bytes:pack.rawBytes,recipe:pack.recipe});
+ assert.equal(q.record.afterSHA,'872f885ce948bc1ba353d430f12a08f11ed11372cbe39d4656762c5a0df251a6');assert.ok(currentAuthoredInlineSourceScope(pack,page));assert.equal(draft.completedFramePages.includes(page),false);assert.deepEqual(draft.body[page-1].result,q.body.result);assert.deepEqual(draft.images[page-1].result,q.images.result);
+});

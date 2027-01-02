@@ -41,3 +41,29 @@ test('actual native PDF link relocation keeps original URI/ref and only moves Re
  const saved=await doc.save(),opened=await PDFDocument.load(saved),p=opened.getPage(0),a=p.node.Annots(),d=opened.context.lookup(a.get(0),PDFDict),second=opened.context.lookup(a.get(1),PDFDict),readRect=q=>Array.from({length:4},(_,i)=>q.lookup(n('Rect'),PDFArray).lookup(i,PDFNumber).asNumber());
  assert.equal(a.get(0).objectNumber,ref.objectNumber);assert.deepEqual(readRect(d),target);assert.deepEqual(readRect(second),[400,700,450,720]);assert.equal(d.lookup(n('A'),PDFDict).lookup(n('URI'),PDFString).decodeText(),url);assert.equal(d.lookup(n('Border'),PDFArray).size(),3);
 });
+
+test('actual tagged Fo19p6 source-linked SKU is routed separately from unlinked ordinary emphasis and held on ambiguous source',async()=>{
+ const {classifyOrdinaryLinkedInlineSkuRoute}=await import('../src/ordinary-linked-inline-sku.mjs');
+ const {pdfInlineSkuMarks}=await import('../src/pdf-style.mjs');
+ const box={x:134.99999999999994,y:557.7601,w:285.33342000000005,h:13.499900000000007},run={text:code,x:303.29999999999995,y:box.y,w:47.96400000000017},mark={box:[303.29998779296875,555.9600219726562,351.239990234375,556.739990234375],ink,pathIndex:192,ordinarySkuShow:{code,show:189}};
+ const source='Ensure to wipe down all shields and spare parts placed back on the buffer lid using additional IPA dampened HT5790S MiraWIPES®',target='務必使用額外的 IPA 沾濕的 HT5790S MiraWIPES® 高纖無塵布，擦拭所有放回 Buffer 上蓋 的遮罩及備用零件。';
+ const rawItems=[{str:code,width:47.964,height:12,transform:[12,0,0,12,run.x,box.y]}],annotation={subtype:'Link',rect:[303.3,555.276,351.258,570.168],id:'39R',url,unsafeUrl:url,flags:4},annotations=[annotation];
+ const operators={fnArray:new Array(193).fill(0),argsArray:new Array(193).fill(null)},q=mark.box;
+ operators.fnArray[185]=OPS.setFillRGBColor;operators.argsArray[185]=[ink];operators.fnArray[189]=OPS.showText;operators.argsArray[189]=[[...code].map(unicode=>({unicode}))];operators.fnArray[192]=OPS.constructPath;operators.argsArray[192]=[OPS.fill,[[0,q[0],q[1],1,q[2],q[1],1,q[2],q[3],1,q[0],q[3],4]],q];
+ const candidates=pdfInlineSkuMarks([mark],[run],box,target);assert.equal(candidates.length,1);
+ const args={candidates,height:box.h,source,target,rawItems,operators,OPS,annotations,current:()=>true};
+ const route=classifyOrdinaryLinkedInlineSkuRoute(args);assert.equal(route.kind,'linked');assert.equal(route.bindings[0].linkId,'39R');assert.equal(route.bindings[0].index,192);assert.equal(route.bindings[0].linkUrl,url);assert.equal(route.paintAuthority,false);
+ assert.equal(classifyOrdinaryLinkedInlineSkuRoute({...args,annotations:[]}).kind,'none');assert.equal(classifyOrdinaryLinkedInlineSkuRoute({...args,annotations:[annotation,annotation]}).kind,'held');assert.equal(classifyOrdinaryLinkedInlineSkuRoute({...args,annotations:[{...annotation,unsafeUrl:'https://foreign.example'}]}).kind,'held');assert.equal(classifyOrdinaryLinkedInlineSkuRoute({...args,target:'錯誤料號'}).kind,'held');assert.equal(classifyOrdinaryLinkedInlineSkuRoute({...args,current:()=>false}).kind,'held');
+});
+
+test('production native linked SKU route precedes both generic stamp and unlinked local authored painter',async()=>{
+ const {readFile}=await import('node:fs/promises'),src=await readFile(new URL('../src/layout.mjs',import.meta.url),'utf8');
+ const reserve=src.slice(src.indexOf('const linkedInlineRoutes=new Map()'),src.indexOf('if(atomicSupplement)uiLayoutPhase'));
+ assert.ok(reserve.includes('classifyOrdinaryLinkedInlineSkuRoute')&&reserve.includes('||linkedInlineRouteOwns(ordinal)'));
+ const legacy=src.slice(src.indexOf('const ordinaryPendingReading='),src.indexOf('const ownerTarget=target,ownerArrays='));
+ assert.ok(legacy.includes('!linkedInlineRouteOwns(rowId)')&&legacy.includes('!linkedInlineRouteCurrent(rowId)'));
+ assert.ok(src.includes('filter(m=>m.provenCombined&&!overlaps(m))')&&src.includes('if(!proof){m.linkedPreviewHeld=true;continue;}')&&src.includes('reserved.length!==linked.length'));
+ const local=src.slice(src.indexOf('const paintLocalReading='),src.indexOf('const host=directCanvases[1].getContext',src.indexOf('const paintLocalReading=')));
+ assert.ok(local.includes('if(linkedInlineRouteOwns(rowId))'));
+ assert.ok(src.includes('linkAnnotation.apply(targetLinkBox)')&&src.includes('sourceLinkId:linkedPreview.linkId'));
+});
