@@ -29,7 +29,7 @@ export function bindOrdinaryAuthoredUnderline({edition,page,source,target,list,O
    if(!Number.isFinite(offset)||offset<=0||!Number.isFinite(thickness)||thickness<=0||!isWarning&&(m.boundSku?Math.abs(m.boundSku.baseY-baseline)>box[3]-box[1]:!m.ordinarySkuShow||m.ordinarySkuShow.show!==show||box[1]<r.bounds[1]||box[3]>=baseline||Math.abs(box[0]-r.bounds[0])>box[3]-box[1]||Math.abs(box[2]-r.bounds[2])>box[3]-box[1]))return null;
    const start=isWarning?target.indexOf('重要'):to.index,end=start+(isWarning?'重要'.length:code.length);
    if(start<0||result.some(x=>x.style.start<end&&start<x.style.end))return null;
-   const binding=Object.freeze({show,index:m.pathIndex,sourceBox:Object.freeze(box.slice()),sourceArgs:JSON.stringify(a),style:Object.freeze({start,end,bold:role.bold,italic:false,ink:role.ink,underlineOffset:offset,underlineThickness:thickness}),sourceOnly:true,paintAuthority:false,saveAuthority:false});issuedOrdinaryUnderlineBindings.add(binding);result.push(binding);
+   const binding=Object.freeze({show,index:m.pathIndex,sourceBox:Object.freeze(box.slice()),sourceShowBox:Object.freeze(r.bounds.slice()),sourceArgs:JSON.stringify(a),style:Object.freeze({start,end,bold:role.bold,italic:false,ink:role.ink,underlineOffset:offset,underlineThickness:thickness}),sourceOnly:true,paintAuthority:false,saveAuthority:false});issuedOrdinaryUnderlineBindings.add(binding);result.push(binding);
   }
   return Object.freeze(result);
  }catch{return null;}
@@ -54,15 +54,15 @@ export function extendOrdinaryAuthoredUnderlineDeltaSupports({supports,marks,pro
  try{
   const valid=q=>rect(q)&&q.every(Number.isSafeInteger)&&q[0]>=0&&q[1]>=0&&q[2]<=w&&q[3]<=h,inside=(q,x,y)=>q[0]<=x&&x<q[2]&&q[1]<=y&&y<q[3],color=(p,k)=>p.subarray(k,k+4),white=[255,255,255,255],eq=(a,b)=>a.length===b.length&&a.every((v,i)=>v===b[i]);
   if(current?.()!==true||!Number.isSafeInteger(w)||!Number.isSafeInteger(h)||w<=0||h<=0||![mounted,original,clean,host].every(p=>p instanceof Uint8ClampedArray&&p.length===w*h*4)||!Array.isArray(supports)||!supports.length||supports.some(q=>!valid(q))||!Array.isArray(marks)||!marks.length||marks.some(m=>!issuedOrdinaryUnderlineBindings.has(m))||typeof project!=='function')return null;
-  const extra=[];
+  const extra=[],cache=new Map();
   for(const m of marks){
-   const q=project(m.sourceBox),ink=m.style.ink.match(/^#([a-f0-9]{2})([a-f0-9]{2})([a-f0-9]{2})$/u)?.slice(1).map(v=>parseInt(v,16));if(!valid(q)||!ink)return null;
+   const q=project(m.sourceBox),show=project(m.sourceShowBox),ink=m.style.ink.match(/^#([a-f0-9]{2})([a-f0-9]{2})([a-f0-9]{2})$/u)?.slice(1).map(v=>parseInt(v,16));if(!valid(q)||!ink)return null;
    for(let y=q[1];y<q[3];y++){
     let run=null;
     for(let x=q[0];x<q[2];x++){
      const k=(y*w+x)*4,delta=!eq(color(original,k),color(clean,k)),outside=!supports.some(b=>inside(b,x,y));
      if(delta&&outside){
-      if(blocked(x,y)||retainedVector(x,y)||extra.some(b=>inside(b,x,y))||!eq(color(mounted,k),color(original,k))||!eq(color(host,k),color(original,k))||!eq(color(clean,k),white)||!quantizedOrdinaryAuthoredInk(color(original,k),color(clean,k),ink))return null;
+      if(blocked(x,y)||retainedVector(x,y)||extra.some(b=>inside(b,x,y))||!eq(color(mounted,k),color(original,k))||!eq(color(host,k),color(original,k))||!eq(color(clean,k),white)||!(quantizedOrdinaryAuthoredInk(color(original,k),color(clean,k),ink)||valid(show)&&inside(show,x,y)&&exactSameAuthoredShowAndMarkColor(color(original,k),ink,cache)))return null;
       if(run===null)run=x;
      }else if(run!==null){extra.push(Object.freeze([run,y,x,y+1]));run=null;}
     }
@@ -109,9 +109,20 @@ function sourceAlphaColors(ink,background){
  const edges=new Set([0,1]);for(let i=0;i<3;i++){const d=ink[i]-background[i];if(!d)continue;for(let v=Math.min(ink[i],background[i]);v<Math.max(ink[i],background[i]);v++){const a=(v+.5-background[i])/d;if(a>0&&a<1)edges.add(a);}}
  const ordered=[...edges].sort((a,b)=>a-b),colors=new Map();for(let i=0;i<ordered.length;i++)for(const a of i+1<ordered.length?[ordered[i],(ordered[i]+ordered[i+1])/2]:[ordered[i]]){const p=[...ink.map((v,j)=>Math.round(background[j]+a*(v-background[j]))),255];colors.set(p.join(','),p);}return [...colors.values()];
 }
-function exactAuthoredOrderedColor(pixel,mark,shows,x,y,cache){
+// The original selected SHOW and its immediately following independently
+// bound path can overlap their fractional display envelopes. Canvas stores
+// rounded channels between those two native paint operations, even when the
+// ink is identical. Authenticate exactly two same-role quantized layers only
+// inside their shared source projection; never widen to an arbitrary color.
+function exactSameAuthoredShowAndMarkColor(pixel,ink,cache){
+ const paper=[255,255,255,255],key=ink.join(',');
+ if(!cache.has(key))cache.set(key,sourceAlphaColors(ink,paper));
+ return cache.get(key).some(back=>quantizedOrdinaryAuthoredInk(pixel,back,ink));
+}
+function exactAuthoredOrderedColor(pixel,mark,shows,x,y,cache,ownShow){
  const paper=[255,255,255,255],ink=inkRGB(mark.style.ink);if(!ink)return false;
  if(quantizedOrdinaryAuthoredInk(pixel,paper,ink))return true;
+ if(rect(ownShow)&&ownShow[0]<=x&&x<ownShow[2]&&ownShow[1]<=y&&y<ownShow[3]&&exactSameAuthoredShowAndMarkColor(pixel,ink,cache))return true;
  for(const show of shows){if(!rect(show.box)||!Number.isSafeInteger(show.index)||show.index===mark.show||!(show.box[0]<=x&&x<show.box[2]&&show.box[1]<=y&&y<show.box[3]))continue;const other=inkRGB(show.ink);if(!other||other.join(',')===ink.join(','))continue;
   if(quantizedOrdinaryAuthoredInk(pixel,paper,other))return true;
   const [first,last]=show.index<mark.index?[other,ink]:[ink,other],key=first.join(',');if(!cache.has(key))cache.set(key,sourceAlphaColors(first,paper));
@@ -123,7 +134,7 @@ export function verifyOrdinaryAuthoredUnderlineClean({marks,shows=[],project,mou
  try{
   const valid=q=>rect(q)&&q.every(Number.isSafeInteger)&&q[0]>=0&&q[1]>=0&&q[2]<=w&&q[3]<=h,eq=(a,b)=>a.length===b.length&&a.every((v,i)=>v===b[i]),paper=[255,255,255,255],pixel=(a,k)=>a.subarray(k,k+4);
   if(current?.()!==true||!Number.isSafeInteger(w)||!Number.isSafeInteger(h)||w<=0||h<=0||![mounted,original,clean,host,merged].every(a=>a instanceof Uint8ClampedArray&&a.length===w*h*4)||!Array.isArray(marks)||!marks.length||marks.some(m=>!issuedOrdinaryUnderlineBindings.has(m))||typeof project!=='function'||typeof blocked!=='function')return 'scope';
-  const cache=new Map();for(const mark of marks){const q=project(mark.sourceBox);if(!valid(q))return 'scope';let changed=0;
+  const cache=new Map();for(const mark of marks){const q=project(mark.sourceBox),ownShow=project(mark.sourceShowBox);if(!valid(q))return 'scope';let changed=0;
    for(let y=q[1];y<q[3];y++)for(let x=q[0];x<q[2];x++){
     const k=(y*w+x)*4,a=pixel(original,k),b=pixel(mounted,k),c=pixel(clean,k),j=pixel(host,k),z=pixel(merged,k);
     if(blocked(x,y)){
@@ -137,7 +148,7 @@ export function verifyOrdinaryAuthoredUnderlineClean({marks,shows=[],project,mou
     // independent omission and unchanged mounted host; never use a
     // generic tolerance or accept a protected/foreign ink difference.
     if(!eq(a,b)){
-     if(eq(a,c)||eq(b,c)||!eq(b,j)||!eq(z,c)||!exactAuthoredOrderedColor(a,mark,shows,x,y,cache)||!exactAuthoredOrderedColor(b,mark,shows,x,y,cache))return 'protected';
+     if(eq(a,c)||eq(b,c)||!eq(b,j)||!eq(z,c)||!exactAuthoredOrderedColor(a,mark,shows,x,y,cache,ownShow)||!exactAuthoredOrderedColor(b,mark,shows,x,y,cache,ownShow))return 'protected';
     }
     if(!eq(a,c)){if(!eq(z,c))return 'uncleared';changed++;}
    }

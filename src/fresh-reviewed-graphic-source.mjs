@@ -1,6 +1,6 @@
 import {readCurrentUICCompactUIReview,readCurrentUICInstitutionSource,readCurrentUICReflectedSourceClosure,currentUICReviewedCellVariant,exactCurrentUICFormCellGroup} from './current-uic-institution-source.mjs';
 import {readAZP3OriginalUISourceRoster} from './az-pecvd-p3-original-ui-source-roster.mjs';
-import {readAZP2ToolbarSourceRoster} from './az-pecvd-p2-toolbar-source-roster.mjs';
+import {readAZP2ToolbarSourceRoster,readAZP2LowerSourceRoster} from './az-pecvd-p2-toolbar-source-roster.mjs';
 import {hasReviewedZeroRasterVectorSourcePage,readReviewedZeroRasterVectorDisposition} from './current-zero-raster-vector-reading.mjs';
 import {readOrdinaryGraphicLinkSource} from './source-graphic-inventory.mjs';
 // Reviewed original owner readings, never an archived target frame. An exact
@@ -72,7 +72,7 @@ function retainedVectorSource(edition,page){
 }
 export const hasFreshReviewedGraphicSourcePage=(edition,page)=>hasCompactReviewedWordmarkSourcePage(edition,page)||hasReviewedZeroRasterVectorSourcePage(edition,page)||sourceNoteKeys.has(edition+':'+page)||hasCurrentPhotoSourceDispositionPage(edition,page)||!!retainedVectorSource(edition,page);
 const sourceNotes=new WeakMap();
-const az2Toolbar=readAZP2ToolbarSourceRoster(),isAZP2Toolbar=(edition,page)=>!!az2Toolbar&&az2Toolbar.edition===edition&&az2Toolbar.page===page;
+const az2Toolbar=readAZP2ToolbarSourceRoster(),az2Lower=readAZP2LowerSourceRoster(),isAZP2Toolbar=(edition,page)=>!!az2Toolbar&&az2Toolbar.edition===edition&&az2Toolbar.page===page;
 const reconciledAZP3=readAZP3OriginalUISourceRoster(),isReconciledAZP3=(edition,page)=>!!reconciledAZP3&&reconciledAZP3.edition===edition&&reconciledAZP3.page===page;
 const legacyRole='exact-existing-wordmark-reading',newRole='original-visible-graphic-reading-adjacent-target';
 const protectedRoles=new Set(['source-photo-preserve-original','original-camera-date-literal-preserve','verified-no-independent-readable-text','equipment-photo-printed-identifiers-and-distant-unreadable-marks-preserve','equipment-photo-printed-model-or-distant-unreadable-mark-preserve','equipment-photo-no-independent-readable-text']);
@@ -363,13 +363,17 @@ export function readFreshReviewedGraphicSource({doc,page,bytes,current,overridde
   // a replacement photo or permission to bless still-unreviewed controls.
   const toolbar=isAZP2Toolbar(edition,page)?az2Toolbar:null,toolbarOwner=toolbar&&visible.find(({o})=>Object.entries(toolbar.owner).every(([k,v])=>same(o[k],v)))?.o;
   if(toolbar&&!toolbarOwner)return null;
-  const toolbarRows=toolbar?toolbar.rows.map(r=>({source:r.source,target:r.target,owner:toolbarOwner})):[],allRows=[...rows,...toolbarRows];
+  const toolbarRows=toolbar?toolbar.rows.map(r=>({source:r.source,target:r.target,owner:toolbarOwner,cell:r})):[],lower=toolbar?az2Lower:null;
+  if(toolbar&&!lower)return null;
+  const lowerRows=lower?lower.rows.map(r=>({source:r.source,target:r.target,owner:visible.find(({o})=>o.xref===r.ownerXref&&lower.owners.some(p=>Object.entries(p).every(([k,v])=>same(o[k],v))))?.o,cell:r})):[];
+  if(lowerRows.some(r=>!r.owner))return null;
+  const supplemental=[...toolbarRows,...lowerRows],allRows=[...rows,...supplemental];
   const requiredReadings=rows===observedRows?allRows:[...observedRows,...allRows];
   const currentReadings=()=>requiredReadings.every(r=>!overridden(r.source)&&(!r.source.includes('…')||exactPartialSourceReading(e,r,native)));
   if(!currentReadings())return null;
   const section=noteSection(page,owners.length,allRows);
   if(toolbar){section.review=true;section.imageReview.graphicSourceUnknown=1;}
-  const toolbarUI=toolbar?Object.freeze([Object.freeze({operatorIndex:toolbarOwner.operatorIndex,ref:toolbarOwner.ref,width:toolbarOwner.width,height:toolbarOwner.height,anchor:Object.freeze(toolbarOwner.box.slice()),rgbaSHA:toolbarOwner.rgbaSHA,originalRGBSHA:toolbarOwner.originalRGBSHA,cells:Object.freeze(toolbar.rows.map((r,i)=>Object.freeze({ordinal:rows.length+i,source:r.source,target:r.target,assetBox:Object.freeze(r.sourceAssetBox.slice()),assetCropSHA:r.sourceAssetCropSHA})))})]):null;
+  const toolbarUI=toolbar?Object.freeze(visible.flatMap(({o})=>{const cells=supplemental.flatMap((r,i)=>r.owner===o?[Object.freeze({ordinal:rows.length+i,source:r.source,target:r.target,assetBox:Object.freeze(r.cell.sourceAssetBox.slice()),assetCropSHA:r.cell.sourceAssetCropSHA})]:[]);return cells.length?[Object.freeze({operatorIndex:o.operatorIndex,ref:o.ref,width:o.width,height:o.height,anchor:Object.freeze(o.box.slice()),rgbaSHA:o.rgbaSHA,originalRGBSHA:o.originalRGBSHA,cells:Object.freeze(cells)})]:[];})):null;
   const ownerStamp=JSON.stringify([raster,named,inventory]),stamp=JSON.stringify(section);let valid=true;
   const live=()=>{try{return valid=valid&&stable()&&doc.rasterAt(page)===raster&&doc.namedRasterOwnersAt(page)===named&&JSON.stringify([raster,named,inventory])===ownerStamp&&JSON.stringify(section)===stamp&&currentReadings();}catch{return valid=false;}};
   if(!live())return null;

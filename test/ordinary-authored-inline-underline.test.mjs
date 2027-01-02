@@ -155,3 +155,40 @@ test('actual Fo10 FT901 second authored mark binds despite independently transfo
  assert.equal(bindOrdinaryAuthoredUnderline({...f,trace:[{...f.trace[0],bounds:[box[0]-5,...f.trace[0].bounds.slice(1)]}]}),null);
  assert.equal(bindOrdinaryAuthoredUnderline({...f,annotations:[{rect:box,subtype:'Link'}]}),null);
 });
+
+test('actual FT901 source endpoint permits exact same-source SHOW then underline two-layer quantization, only in their shared source scope',async()=>{
+ const {extendOrdinaryAuthoredUnderlineDeltaSupports}=await import('../src/ordinary-authored-inline-underline.mjs'),{quantizedOrdinaryAuthoredInk}=await import('../src/ordinary-selected-source-delta.mjs');
+ const f=fixture({code:'FT901',source:'Use FT901',target:'使用 FT901',page:2,box:[483.29998779296875,568.7999877929688,516.1799926757812,569.5800170898438],y:570.5999755859375});
+ f.trace[0].bounds=[483.300009765625,567.9599755859375,516.187209765625,581.1599755859374];
+ const binding=bindOrdinaryAuthoredUnderline(f)[0],w=10,h=8,original=new Uint8ClampedArray(w*h*4).fill(255),clean=original.slice(),at=(x,y)=>(y*w+x)*4,p=[232,242,250,255],project=q=>q===binding.sourceBox?[3,3,7,5]:[3,1,7,5];
+ original.set(p,at(6,4));const mounted=original.slice(),host=original.slice(),args={supports:[[1,1,9,4]],marks:[binding],project,mounted,original,clean,host,width:w,height:h,current:()=>true};
+ assert.equal(quantizedOrdinaryAuthoredInk(p,[255,255,255,255],[0,112,192]),false);
+ assert.deepEqual(extendOrdinaryAuthoredUnderlineDeltaSupports(args),[[1,1,9,4],[6,4,7,5]]);
+ assert.equal(extendOrdinaryAuthoredUnderlineDeltaSupports({...args,project:q=>q===binding.sourceBox?[3,3,7,5]:[3,1,6,5]}),null,'not within actual selected SHOW');
+ assert.equal(extendOrdinaryAuthoredUnderlineDeltaSupports({...args,blocked:(x,y)=>x===6&&y===4}),null);
+ assert.equal(extendOrdinaryAuthoredUnderlineDeltaSupports({...args,retainedVector:(x,y)=>x===6&&y===4}),null);
+ assert.equal(extendOrdinaryAuthoredUnderlineDeltaSupports({...args,marks:[{...binding}]}),null,'no caller-authored binding');
+ const changed=host.slice();changed.set([0,0,0,255],at(6,4));assert.equal(extendOrdinaryAuthoredUnderlineDeltaSupports({...args,host:changed}),null);
+ const altered=original.slice();altered.set([255,0,0,255],at(6,4));assert.equal(extendOrdinaryAuthoredUnderlineDeltaSupports({...args,original:altered,mounted:altered,host:altered}),null);
+});
+
+test('actual retained two-mark Fo10 selected omission crop clears both authored sources with no new rendering',{skip:!process.env.FO10_TWO_MARK_ACTUAL_PLANES},async()=>{
+ const {readFile}=await import('node:fs/promises'),{createHash}=await import('node:crypto'),{createCanvas,loadImage}=await import('@napi-rs/canvas'),
+ {extendOrdinaryAuthoredUnderlineDeltaSupports,captureOrdinaryAuthoredShowFringe,verifyOrdinaryAuthoredUnderlineClean}=await import('../src/ordinary-authored-inline-underline.mjs'),{mergeCurrentOrdinarySelectedSource}=await import('../src/pdf-local-multiline-preview.mjs');
+ const dir=process.env.FO10_TWO_MARK_ACTUAL_PLANES,H=b=>createHash('sha256').update(b).digest('hex'),r=JSON.parse(await readFile(dir+'/bounded-six-sku-actual-witness.json')).results[0],v=r.witness,[w,h]=v.size,[L,T]=v.origin,planes={};
+ assert.deepEqual(r.renders.map(x=>[x.width,x.height,x.omission]),[[754,82,false],[754,82,true]]);
+ for(const [k,sha] of [['original',v.oldSHA],['clean',v.cleanSHA],['mounted',v.mountedSHA],['host',v.hostSHA]]){const im=await loadImage(await readFile(dir+'/foamtec-10-p2-owner8-local-'+k+'.png')),c=createCanvas(w,h),g=c.getContext('2d');g.drawImage(im,0,0);planes[k]=g.getImageData(0,0,w,h).data;assert.equal(H(planes[k]),sha);c.width=c.height=0;}
+ const rows=[{code:'HT4528DC3',box:[162.4199981689453,568.7999877929688,225.60000610351562,569.5800170898438],bounds:[162.42001464843753,567.9600146484374,225.6072146484375,581.1600146484375]}, {code:'FT901',box:[483.29998779296875,568.7999877929688,516.1799926757812,569.5800170898438],bounds:[483.300009765625,567.9599755859375,516.187209765625,581.1599755859374]}];
+ const marks=rows.map(q=>{const f=fixture({code:q.code,source:'Use '+q.code,target:'使用 '+q.code,page:2,box:q.box,y:570.5999755859375});f.trace[0].bounds=q.bounds;return bindOrdinaryAuthoredUnderline(f)[0];});assert.ok(marks.every(Boolean));
+ const project=q=>[Math.floor(q[0]*1200/792)-L,Math.floor((792-q[3])*1200/792)-T,Math.ceil(q[2]*1200/792)-L,Math.ceil((792-q[1])*1200/792)-T],inside=(q,x,y)=>q[0]<=x&&x<q[2]&&q[1]<=y&&y<q[3];
+ assert.deepEqual(marks.map(m=>project(m.sourceBox)),v.inline.map(m=>m.projected));
+ const blocked=(x,y)=>v.protectedPixels.some(q=>inside(q,x,y)),retainedVector=(x,y)=>v.vectorPixels.some(q=>inside(q,x,y)),foreignTextBlocked=(x,y)=>v.foreignTextPixels.some(q=>inside(q,x,y)),current=()=>true;
+ const args={...planes,width:w,height:h,supports:v.supports,marks,project,blocked,retainedVector,current};
+ const supports=extendOrdinaryAuthoredUnderlineDeltaSupports(args);assert.ok(supports);assert.ok(supports.some(q=>inside(q,608,25)));
+ const shows=v.selectedShowPixels.map(box=>({box,ink:marks.some(m=>JSON.stringify(project(m.sourceShowBox))===JSON.stringify(box))?'#0070c0':'#000000'}));
+ const fringe=captureOrdinaryAuthoredShowFringe({...planes,width:w,height:h,marks,shows,blocked,retainedVector,foreignTextBlocked,current});
+ const merged=mergeCurrentOrdinarySelectedSource({mounted:planes.mounted,localOriginal:planes.original,clean:planes.clean,host:planes.host,width:w,height:h,supports,blocked,retainedVector,authoredBacking:true,foreignTextBlocked,selectedInkAt:(x,y)=>v.selectedShowPixels.some(q=>inside(q,x,y)),authoredShowFringe:fringe});
+ assert.ok(merged);assert.equal(verifyOrdinaryAuthoredUnderlineClean({...planes,merged:merged.pixels,width:w,height:h,marks,project,shows:[{index:marks[0].index+1,box:v.selectedShowPixels[8],ink:'#000000'}],blocked,current}),'current');
+ assert.equal(extendOrdinaryAuthoredUnderlineDeltaSupports({...args,blocked:(x,y)=>blocked(x,y)||x===608&&y===25}),null);
+ const foreign=planes.host.slice();foreign[(25*w+608)*4]=255;assert.equal(extendOrdinaryAuthoredUnderlineDeltaSupports({...args,host:foreign}),null);
+});
