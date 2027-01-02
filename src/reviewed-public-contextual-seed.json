@@ -365,6 +365,16 @@
       "scope": "fab:document-f0d40bf22a3232151c25116b5c7320b775e0e84d4df0f60b9272a90547036c04",
       "edition": "f0d40bf22a3232151c25116b5c7320b775e0e84d4df0f60b9272a90547036c04",
       "page": 5,
+      "unitSha": "52b5620576dab9f1c3c21e7fa561fde0d72650780b9477fa00359b01a00dd7f6",
+      "targetSha": "440b1af7940abbc69c1959b9c37e268295ea7832ed8bb29eb5d038835932c504",
+      "pageSha": "5cd57f6404b27107e8fafc13fd19c2a27e525f341aa6368ada130f93b56f03bb",
+      "reviewSha": "b09a03c683064e50a716f4de3dbecb95d1564d68c059e354e18e177c5d787595",
+      "translation": "刷洗期間定期以 UltraSOLV® 無塵清潔海綿擦拭腔室。當海綿已累積大量製程殘留物時，在去離子水中擰擠海綿，清除沾附的殘留物。（見圖 10 & 11）"
+    },
+    {
+      "scope": "fab:document-f0d40bf22a3232151c25116b5c7320b775e0e84d4df0f60b9272a90547036c04",
+      "edition": "f0d40bf22a3232151c25116b5c7320b775e0e84d4df0f60b9272a90547036c04",
+      "page": 5,
       "unitSha": "c9f3771051b7e3c3c0791e5aea3084b2209cd866d95c59a2e5072c4dc248822c",
       "targetSha": "3114b36d3ae156a1f631a5889cd027a653d0c4057ddc6aa35f3a33c04b7d3881",
       "pageSha": "5cd57f6404b27107e8fafc13fd19c2a27e525f341aa6368ada130f93b56f03bb",
