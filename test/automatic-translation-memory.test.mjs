@@ -247,8 +247,9 @@ test('actual approved-domain renderer reuses an independently verified durable a
    }
    const gateStart=app.indexOf('const automaticPage=drafts.some('),gateEnd=app.indexOf(';',gateStart)+1;
    const checkStart=app.indexOf('if(automaticPage&&drafts.some(',gateEnd),checkEnd=app.indexOf(';',checkStart)+1;
-   const gate=gateStart<0||checkStart<0?'':app.slice(gateStart,gateEnd)+app.slice(checkStart,checkEnd);
-   const writes=[],observed=[],phases=[];u.put=text=>writes.push(text);
+   const revokeStart=app.lastIndexOf('drafts=revokeStaleFallbackOwnerDrafts(',gateStart),revokeEnd=app.indexOf(';',revokeStart)+1;assert.ok(revokeStart>=0);
+   const gate=gateStart<0||checkStart<0?'':app.slice(revokeStart,revokeEnd)+app.slice(gateStart,gateEnd)+app.slice(checkStart,checkEnd);
+   const writes=[],observed=[],phases=[],holds=[];u.put=text=>writes.push(text);
    const earlier={text:'Unrelated earlier row',put:text=>writes.push(text)};
    const actualDraft={u,a:draft.a??{text:draft.autoHit,verifiedProcedure:true,review:false,caution:true},remembered:null,builtinText:null,...draft};
    const earlierDraft={u:earlier,a:{text:'其他文字',review:false,caution:false},remembered:null,builtinText:null,autoHit:null};
@@ -258,13 +259,19 @@ test('actual approved-domain renderer reuses an independently verified durable a
    assert.equal(headers.length,1,'actual draft commit loop must be unique');
    const loopStart=checkEnd+headers[0].index,loopEnd=app.indexOf('if(!focus&&exactPrivateSlotsFor(j))',loopStart);
    assert.ok(loopStart>0&&loopEnd>loopStart);
-   const {staleFallbackOwnerDraft,holdStaleFallbackOwner}=await import('../src/current-fallback-owner-draft.mjs');
-   const bindings={s,staleFallbackOwnerDraft,holdStaleFallbackOwner,updateBodyProgress:()=>{throw Error('unexpected stale owner')},nativeLabelReadings:[],nativeStepReadings:[],reviewedMemoryPage:false,contextBatchPage:false,paragraphPage:false,splitClipDrafts:[],footerPageDrafts:[],labelGroupDrafts:[],knownPrivateHeldDrafts:[],observeBodyCommitPhase:(phase,page)=>{assert.equal(page,s.p);assert.equal(phase,'owner-commit-end');phases.push(phase);},drafts:[earlierDraft,actualDraft],evidence:{officeCurrent:null,association:null},isOfficeSourceDocument,readOfficeSourceUnit,j,$:()=>({checked:false,dataset:{}}),publicPageCurrent:true,publicPageDrafts:[],syntheticPublic:false,speculative:false,focus:false,i:0,associationToken:null,associationRows:[],
+   const {staleFallbackOwnerDraft,holdStaleFallbackOwner,revokeStaleFallbackOwnerDrafts}=await import('../src/current-fallback-owner-draft.mjs');
+   const bindings={s,immediateWholeOwners:new Set(),staleFallbackOwnerDraft,holdStaleFallbackOwner,revokeStaleFallbackOwnerDrafts,updateBodyProgress:(kind,page,ordinal)=>holds.push([kind,page,ordinal]),nativeLabelReadings:[],nativeStepReadings:[],reviewedMemoryPage:false,contextBatchPage:false,paragraphPage:false,splitClipDrafts:[],footerPageDrafts:[],labelGroupDrafts:[],knownPrivateHeldDrafts:[],observeBodyCommitPhase:(phase,page)=>{assert.equal(page,s.p);assert.equal(phase,'owner-commit-end');phases.push(phase);},drafts:[earlierDraft,actualDraft],evidence:{officeCurrent:null,association:null},isOfficeSourceDocument,readOfficeSourceUnit,j,$:()=>({checked:false,dataset:{}}),publicPageCurrent:true,publicPageDrafts:[],syntheticPublic:false,speculative:false,focus:false,i:0,associationToken:null,associationRows:[],
     liveReader:(job,{row})=>{assert.equal(job,j);observed.push([row[0],row[1],row[2].text,row[3],row[4]]);},
     clearReviewedContextualNative:()=>{},reviewedMemoryOverride,projectRequiredTerminology,terms,canonicalMiraWipeReading,guardDomainSenseDraft,publicTechnicalPhraseReading:()=>null,proposeNativePaperSafetyLabel:()=>false,
     isReviewedCorrection:()=>false,memoryOption,lines:[],texts:[],unresolved:[],semanticOnly:[],hints:[],corrections:[],memoryScopeFor:()=>same};
    const commit=new Function(...Object.keys(bindings),'return (async()=>{let review=false,caution=false,keptOriginal=0;'+gate+app.slice(loopStart,loopEnd)+'})()');
-   try{await commit(...Object.values(bindings));}catch(e){assert.deepEqual(writes,[]);assert.deepEqual(observed,[]);assert.deepEqual(phases,[]);assert.equal(j.autoMemoryHits,undefined);throw e;}
+   try{await commit(...Object.values(bindings));}catch(e){throw new Error(postMutate+': '+e.message,{cause:e});}
+   if(!['none','unrelated-ledger'].includes(postMutate)){
+    assert.deepEqual(writes,['其他文字']);
+    assert.deepEqual(observed,[[0,0,earlier.text,'其他文字',false],[0,1,u.text,u.text,true]]);
+    assert.deepEqual(phases,['owner-commit-end']);assert.ok(holds.some(h=>h[2]===1));assert.equal(j.autoMemoryHits??0,0);
+    return writes;
+   }
    assert.equal(j.autoMemoryHits,1);assert.deepEqual(phases,['owner-commit-end']);
    assert.deepEqual(observed,[[0,0,earlier.text,'其他文字',false],[0,1,row,translation,false]]);
    return writes;
@@ -292,7 +299,7 @@ test('actual approved-domain renderer reuses an independently verified durable a
  for(const mutate of ['source','scope','revision','digest','distant-title','distant-orig','reorder','prior-distant-orig'])await assert.rejects(()=>generic({mutate}),/查證資料在翻譯中更新/u,mutate);
  for(const postMutate of ['source','digest','title','orig','reorder','scope','terms','correction','checkbox','ledger','blocked-ledger','removed-ledger']){
   const options={postMutate,automaticMemory:genericMemory.map(r=>({...r}))};
-  await assert.rejects(()=>generic(options),/查證資料在翻譯中更新/u,postMutate);
+  assert.deepEqual(await generic(options),['其他文字'],postMutate);
  }
  assert.deepEqual(await generic({postMutate:'none'}),['其他文字',translation]);
  assert.deepEqual(await generic({postMutate:'unrelated-ledger'}),['其他文字',translation]);

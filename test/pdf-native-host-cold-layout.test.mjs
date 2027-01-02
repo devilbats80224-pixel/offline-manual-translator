@@ -74,7 +74,7 @@ async function fixture({equivalent=false,pageNumber=3,dropFirst=false,unsupporte
   }};
  }});
  function makeDoc(allow,{onHost}={}){
-  const review=createSameHostNativeReproof({open:standard,createCanvas:canvas,OPS:pdfjs.OPS});
+  const review=createSameHostNativeReproof({open:standard,createCanvas:canvas,OPS:pdfjs.OPS,onPhase:phase=>(stats.hostPhases??=[]).push(phase)});
   return openLayout(new File([source],'generated-local.pdf'),undefined,{identify:true,allowOcr:true,
    nativeReplacementProducer:async input=>{
     if(unsupported)return null;
@@ -122,7 +122,7 @@ test('ordinary package cold route retains the known cross-render guard; local op
    }else if(equal){
     assert.ok(verified);assert.equal(f.stats.host,0);assert.ok(!(frames.canvases[1] instanceof OffscreenCanvas));
    }else{
-    assert.ok(verified,JSON.stringify({hostAttempts:f.stats.host,staged:allocated.allocated,dirty:allocated.dirtyStages}));assert.equal(f.stats.host,1);assert.equal(allocated.allocated,1);
+    assert.ok(verified,JSON.stringify({hostAttempts:f.stats.host,staged:allocated.allocated,dirty:allocated.dirtyStages,hostPhases:f.stats.hostPhases}));assert.equal(f.stats.host,1);assert.equal(allocated.allocated,1);
     assert.ok(frames.canvases[1] instanceof OffscreenCanvas&&allocated.dirtyStages>0);
     const result=scan(...frames.canvases,[86,193,805,243]);
     assert.ok(result.inside>0&&result.neighbor>0);assert.equal(result.outside,0);

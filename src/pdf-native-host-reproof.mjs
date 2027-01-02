@@ -7,7 +7,7 @@ import {matchesNativeReviewDeadline} from './pdf-native-review-budget.mjs';
 import {boundedNativeWorkerRequest} from './pdf-native-ordinary-worker-request.mjs';
 
 const attemptedJobs=new WeakSet();
-const maxSource=8*1024*1024,maxArchive=8*1024*1024,minRemaining=300;
+const maxSource=8*1024*1024,minRemaining=300;
 const hash=async bytes=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('');
 const same=(a,b)=>Array.isArray(a)&&Array.isArray(b)&&a.length===b.length&&a.every((v,i)=>v===b[i]);
 const keys=(o,allowed)=>o&&typeof o==='object'&&Object.keys(o).every(k=>allowed.includes(k));
@@ -69,7 +69,7 @@ export function createSameHostNativeReproof({open,createCanvas,OPS,onPhase}={}){
     onPhase:phase=>note('host-'+phase),
     onFractional:r=>{edge=r;note('host-fractional-proved');}});
    if(!alive()||!edge||!candidate||candidate.binding.finalSha!==lock.finalSha||
-      peakArchive>maxArchive||edge.view.width!==view.width||edge.view.height!==view.height||
+      edge.view.width!==view.width||edge.view.height!==view.height||
       !same(edge.view.transform,view.transform)||!same(edge.view.scope,view.scope))return null;
    note('host-candidate-matched');
    // Constrain the output to private preview placement. Do not rebrand the
@@ -108,7 +108,7 @@ export function createSameHostNativeReproof({open,createCanvas,OPS,onPhase}={}){
      const pixels=copyAndPaintFractionalNativeRegion({...args,shouldStop:stop});
      if(!pixels||stop())return null;
      signal.addEventListener('abort',dispose,{once:true});
-     timer=setTimeout(dispose,remaining());
+     const left=remaining();if(Number.isFinite(left))timer=setTimeout(dispose,left);
      staged=true;note('host-stage-painted');
      // No canvas access until an explicit same-view synchronous handoff.
      // Revalidate the whole frame: even exterior changes in the live source

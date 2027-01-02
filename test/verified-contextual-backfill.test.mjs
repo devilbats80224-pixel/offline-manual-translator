@@ -58,7 +58,7 @@ test('default-on cold ledger of exact built-in backfill does not constitute a pr
  const add=code.slice(code.indexOf('async function addOne('),code.indexOf('const raw=await prepareDeferredPdfUpload(file)'));
  assert.match(add,/hasOnlyBundledVerifiedContextualMemory\(automaticMemory\)/u);
  assert.equal((code.match(/hasOnlyBundledVerifiedContextualMemory\(automaticMemory\)/gu)??[]).length,3);
- const capture=code.slice(code.indexOf('const publisherPageCapture=createCanonicalPublisherCapture('),code.indexOf('function scheduleCanonicalPageCapture('));assert.match(capture,/hasOnlyBundledVerifiedContextualMemory\(automaticMemory\)/u);assert.match(capture,/verifiedCanonicalPublicSourceOrigin/u);
+ const capture=code.slice(code.indexOf('function canonicalPublisherEligibilityReason('),code.indexOf('function scheduleCanonicalPageCapture('));assert.match(capture,/hasOnlyBundledVerifiedContextualMemory\(automaticMemory\)/u);assert.match(capture,/verifiedCanonicalPublicSourceOrigin/u);
  assert.match(code,/retainedDraftOverridePlan\(\{edition:doc.fileDigest/u);
 });
 test('all 134 retired bundled exact key-target records are removed from active memory and durable migration, while local alternate and user block stay',async()=>{

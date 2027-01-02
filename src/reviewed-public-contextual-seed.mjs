@@ -16,7 +16,7 @@ import {admitsDomainSentence} from './domain-candidate-admission.mjs';
 import {printedNumericInvariant} from './printed-literal-policy.mjs';
 import {maintenanceContext,translationIssues} from './translation-quality.mjs';
 import {recordPriorReviewedSeedPage,recordPriorReviewedSeedUnit,reviewedPairEligibilityObservationEnabled} from './local-model-request-observation.mjs';
-import {boundedSourceSHA256} from './bounded-source-sha.mjs';
+import {exactSourceSHA256} from './bounded-source-sha.mjs';
 const hex=v=>typeof v==='string'&&/^[a-f0-9]{64}$/u.test(v);
 const fields=['scope','edition','page','unitSha','targetSha','pageSha','reviewSha','translation'];
 const key=r=>JSON.stringify([r.edition,r.page,r.unitSha]);
@@ -27,7 +27,7 @@ const seedReceipts=new WeakMap(),committedSeedAssociations=new WeakMap();
 // native source boxes and both neighbors independently reprove this binding.
 // Leave the historic row intact for provenance; no inherited paint authority.
 export function currentReviewedPublicSeedBinding(r){
- if(r?.edition==='27a4f231981ad978c7444bee3bb00f7639e58ea40c6e3ae715046323bec72b1b'&&r.page===1&&r.scope==='fab:document-'+r.edition&&r.unitSha==='e05993064adc5028dd852cb959d0de806e526f5d9831ba8fb84b902b21fe20d2'&&r.targetSha==='f7dd735324009cc9ec9a50f9e53299f38a4e7492ac4c52b5a91a9b2cb628a5ec'&&r.pageSha==='b592a14ac17a18ae9be9cd1c18e35c0f937e0eb0d8e06c63e5582d1ba069c00e'&&r.reviewSha==='ebd82d8c577dceaee97b790e885892271dfa8558440826bcaa37e74e855a9a70'&&boundedSourceSHA256(r.translation)===r.targetSha)return Object.freeze({...r,pageSha:'d44990730d795b276f284a288bb9a4b1f908e122756dc52a0cb4f6258198b846',reviewSha:'4b66ee8df2c5653838d78c0147f74074523f505b38207995f28cdc7b0b9a1b2b'});
+ if(r?.edition==='27a4f231981ad978c7444bee3bb00f7639e58ea40c6e3ae715046323bec72b1b'&&r.page===1&&r.scope==='fab:document-'+r.edition&&r.unitSha==='e05993064adc5028dd852cb959d0de806e526f5d9831ba8fb84b902b21fe20d2'&&r.targetSha==='f7dd735324009cc9ec9a50f9e53299f38a4e7492ac4c52b5a91a9b2cb628a5ec'&&r.pageSha==='b592a14ac17a18ae9be9cd1c18e35c0f937e0eb0d8e06c63e5582d1ba069c00e'&&r.reviewSha==='ebd82d8c577dceaee97b790e885892271dfa8558440826bcaa37e74e855a9a70'&&exactSourceSHA256(r.translation)===r.targetSha)return Object.freeze({...r,pageSha:'d44990730d795b276f284a288bb9a4b1f908e122756dc52a0cb4f6258198b846',reviewSha:'4b66ee8df2c5653838d78c0147f74074523f505b38207995f28cdc7b0b9a1b2b'});
  return r;
 }
 
@@ -35,7 +35,7 @@ function compiled(){
  if(checked!==null)return checked;
  const index=new Map(),seen=new Set();if(pack?.schema!=='reviewed-public-contextual-seed-v1'||!Array.isArray(pack.rows))return checked=false;
  for(const r of pack.rows){
-  if(Object.keys(r).length!==fields.length||fields.some(k=>!Object.hasOwn(r,k))||![r.edition,r.unitSha,r.targetSha,r.pageSha,r.reviewSha].every(hex)||!['fab:document-','litho:document-'].some(s=>r.scope===s+r.edition)||!Number.isSafeInteger(r.page)||r.page<1||r.page>400||typeof r.translation!=='string'||r.translation.length>2200||!/[\p{Script=Han}]/u.test(r.translation)||boundedSourceSHA256(r.translation)!==r.targetSha||seen.has(key(r)))return checked=false;
+  if(Object.keys(r).length!==fields.length||fields.some(k=>!Object.hasOwn(r,k))||![r.edition,r.unitSha,r.targetSha,r.pageSha,r.reviewSha].every(hex)||!['fab:document-','litho:document-'].some(s=>r.scope===s+r.edition)||!Number.isSafeInteger(r.page)||r.page<1||typeof r.translation!=='string'||!/[\p{Script=Han}]/u.test(r.translation)||exactSourceSHA256(r.translation)!==r.targetSha||seen.has(key(r)))return checked=false;
   seen.add(key(r));if(!hasCurrentApprovedAssociationBinding({edition:r.edition,page:r.page,kind:'body',sourceSHA:r.unitSha,targetSHA:r.targetSha})||isSupersededFo13Page4Target({edition:r.edition,page:r.page,sourceSHA:r.unitSha,targetSHA:r.targetSha}))continue;const row=Object.freeze({...currentReviewedPublicSeedBinding(r)}),k=r.edition+':'+r.page,list=index.get(k)??[];list.push(row);index.set(k,list);
  }
  return checked=index;
@@ -138,7 +138,7 @@ export async function readReviewedPublicContextualSeedPage({doc,section,scope,pr
      const now=readRevision();return postValid=fixed()&&rowFixed()&&Array.isArray(now)&&now.length===expected.length&&expected.every((v,k)=>Object.is(own(now,String(k)),v));
     }catch{return postValid=false;}};
     const begin=()=>{if(!rowLive())return null;const finish=targets.begin(i,target);if(!finish)return null;reserved=true;return placed=>finish(placed)&&postCurrent();};
-    const contextSHA=boundedSourceSHA256(JSON.stringify(['reviewed-public-contextual-seed-v1',seed.scope,edition,page,i,seed.unitSha,seed.pageSha,seed.reviewSha]));
+    const contextSHA=exactSourceSHA256(JSON.stringify(['reviewed-public-contextual-seed-v1',seed.scope,edition,page,i,seed.unitSha,seed.pageSha,seed.reviewSha]));
     seedReceipts.set(receipt,{doc,unit,page,ordinal:i,source:unit.orig,target,sourceSHA:seed.unitSha,targetSHA:seed.targetSha,reviewEvidenceSHA:seed.reviewSha,contextSHA,begin,postCurrent});
    }
   }
