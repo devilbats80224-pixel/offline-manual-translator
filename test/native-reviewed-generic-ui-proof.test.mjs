@@ -108,3 +108,14 @@ test('exact vector rectangle and one-pixel halo agree with original in every ind
  q=setup();q.protectedScopes=[];assert.equal(genericUiPopplerPixels(q),false,'vector scope cannot be excluded');
  q=setup();q.selected=[{scope:[2,16,31,28]}];assert.equal(genericUiPopplerPixels(q),false,'overlapping source scope');
 });
+test('diagnostic report parses all actual logical pages/owners/tiles without retired arbitrary maxima and without granting source authority',()=>{
+ const sha='a'.repeat(64),box=[1,2,3,4],tiles=Array.from({length:26},(_,tile)=>({tile,used:true,fragmentSHA:sha,stableLineSHA:sha,bounds:box,scope:box}));
+ const row=ordinal=>({ordinal,sourceSHA:sha,targetSHA:sha,tiles});
+ const rows=Array.from({length:193},(_,ordinal)=>row(ordinal));
+ const pages=Array.from({length:5},(_,i)=>({page:i+1,ordinals:rows.map(x=>x.ordinal),rows}));
+ const report={kind:'native-reviewed-generic-save-boundary',state:'diagnostic',mode:'mixed',pages,finalSHA:sha};
+ assert.equal(readGenericUiSaveReport([report],sha,1,5),report);
+ assert.throws(()=>readGenericUiSaveReport([report],sha,1,4),/generic-report-page/);
+ const foreign=structuredClone(report);foreign.pages[0].rows[0].sourceSHA='incorrect';assert.throws(()=>readGenericUiSaveReport([foreign],sha,1,5),/generic-report-owner/);
+ const duplicate=structuredClone(report);duplicate.pages[0].ordinals[1]=duplicate.pages[0].ordinals[0];assert.throws(()=>readGenericUiSaveReport([duplicate],sha,1,5),/generic-report-page/);
+});

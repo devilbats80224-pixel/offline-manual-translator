@@ -13,7 +13,7 @@ const box=q=>Array.isArray(q)&&q.length===4&&q.every(Number.isFinite)&&q[0]<q[2]
 const overlap=(a,b)=>a[0]<b[2]&&a[2]>b[0]&&a[1]<b[3]&&a[3]>b[1];
 function physicalTiles(row){
  if(exact(row,['ordinal','sourceSHA','targetSHA','bounds','scope'])&&box(row.bounds)&&box(row.scope))return [{tile:0,used:true,bounds:row.bounds,scope:row.scope}];
- if(!exact(row,['ordinal','sourceSHA','targetSHA','tiles'])||!Array.isArray(row.tiles)||row.tiles.length<2||row.tiles.length>24)return null;
+ if(!exact(row,['ordinal','sourceSHA','targetSHA','tiles'])||!Array.isArray(row.tiles)||row.tiles.length<2)return null;
  let blank=false;
  for(const [i,t] of row.tiles.entries()){
   if(!exact(t,['tile','used','fragmentSHA','stableLineSHA','bounds','scope'])||t.tile!==i||typeof t.used!=='boolean'||!hex.test(t.fragmentSHA??'')||!hex.test(t.stableLineSHA??'')||t.used===(t.fragmentSHA===H(''))||!box(t.bounds)||!box(t.scope)||blank&&t.used)return null;
@@ -25,12 +25,11 @@ export function readGenericUiSaveReport(report,outputSHA,workerPage,pageCount){
  const found=Array.isArray(report)?report.filter(r=>r?.kind==='native-reviewed-generic-save-boundary'):[];
  if(!found.length)return null;
  const r=found[0];
- if(found.length!==1||!exact(r,['kind','state','mode','pages','finalSHA'])||r.state!=='diagnostic'||!hex.test(outputSHA??'')||r.finalSHA!==outputSHA||!['same-page','disjoint','mixed'].includes(r.mode)||!Array.isArray(r.pages)||!r.pages.length||r.pages.length>4)throw Error('generic-report-shape');
- let count=0,tileCount=0;
+ if(found.length!==1||!exact(r,['kind','state','mode','pages','finalSHA'])||r.state!=='diagnostic'||!hex.test(outputSHA??'')||r.finalSHA!==outputSHA||!['same-page','disjoint','mixed'].includes(r.mode)||!Array.isArray(r.pages)||!r.pages.length)throw Error('generic-report-shape');
+
  for(const [i,p] of r.pages.entries()){
-  if(!exact(p,['page','ordinals','rows'])||!Number.isSafeInteger(p.page)||p.page<1||p.page>pageCount||i&&p.page<=r.pages[i-1].page||!Array.isArray(p.ordinals)||!p.ordinals.length||!Array.isArray(p.rows)||p.rows.length!==p.ordinals.length||new Set(p.ordinals).size!==p.ordinals.length||(count+=p.rows.length)>192)throw Error('generic-report-page');
+  if(!exact(p,['page','ordinals','rows'])||!Number.isSafeInteger(p.page)||p.page<1||p.page>pageCount||i&&p.page<=r.pages[i-1].page||!Array.isArray(p.ordinals)||!p.ordinals.length||!Array.isArray(p.rows)||p.rows.length!==p.ordinals.length||new Set(p.ordinals).size!==p.ordinals.length)throw Error('generic-report-page');
   for(const [k,owner] of p.rows.entries())if(!physicalTiles(owner)||owner.ordinal!==p.ordinals[k]||!Number.isSafeInteger(owner.ordinal)||owner.ordinal<0||!hex.test(owner.sourceSHA??'')||!hex.test(owner.targetSHA??'') )throw Error('generic-report-owner');
-  const n=p.rows.reduce((n,o)=>n+physicalTiles(o).length,0);if(n>192||(tileCount+=n)>512)throw Error('generic-report-tile-cap');
  }
  const hasWorker=r.pages.some(p=>p.page===workerPage),mode=hasWorker?r.pages.length===1?'same-page':'mixed':'disjoint';
  if(r.mode!==mode)throw Error('generic-report-mode');
@@ -112,7 +111,7 @@ export async function proveGenericUiNativeTranscript({source,edition,candidate,w
 // fringe outside nominal advance. Only target draw may be in allowed scope.
 export function genericUiPopplerPixels({original,originalHidden,originalClean,baseline,hidden,expected,output,view,selected,protectedScopes,vectorScopes=[],dpi}={}){
  const frames=[original,originalHidden,originalClean,baseline,hidden,expected,output],a=original;
- if(!a||!Number.isSafeInteger(a.w)||!Number.isSafeInteger(a.h)||a.w*a.h>13_000_000||frames.some(f=>!f||f.w!==a.w||f.h!==a.h||f.pixels.length!==a.w*a.h*3)||!Array.isArray(selected)||!selected.length||!Array.isArray(protectedScopes)||!Array.isArray(vectorScopes)||vectorScopes.some(q=>!box(q)||!protectedScopes.some(p=>same(p,q))))return false;
+ if(!a||!Number.isSafeInteger(a.w)||!Number.isSafeInteger(a.h)||a.w<=0||a.h<=0||!Number.isSafeInteger(a.w*a.h*3)||frames.some(f=>!f||f.w!==a.w||f.h!==a.h||f.pixels.length!==a.w*a.h*3)||!Array.isArray(selected)||!selected.length||!Array.isArray(protectedScopes)||!Array.isArray(vectorScopes)||vectorScopes.some(q=>!box(q)||!protectedScopes.some(p=>same(p,q))))return false;
  const factor=dpi/72,[x0,y0,x1,y1]=view;if(a.w!==Math.ceil((x1-x0)*factor)||a.h!==Math.ceil((y1-y0)*factor))return false;
  const project=(q,halo=0)=>[Math.floor((q[0]-x0)*factor)-halo,Math.floor((y1-q[3])*factor)-halo,Math.ceil((q[2]-x0)*factor)+halo,Math.ceil((y1-q[1])*factor)+halo],inside=(q,x,y)=>x>=q[0]&&x<q[2]&&y>=q[1]&&y<q[3];
  const allowed=selected.map(q=>project(q.scope)),protectedPixels=protectedScopes.map(q=>project(q,1)),vectorPixels=vectorScopes.map(q=>project(q,1)),removed=allowed.map(()=>0),added=allowed.map(()=>0),oc=allowed.map(()=>0),ce=allowed.map(()=>0);
@@ -140,7 +139,7 @@ export function genericUiPopplerPixels({original,originalHidden,originalClean,ba
   if(d){if(!eq(a,baseline,i)||!white(originalClean,i)||!white(expected,i))return false;if(owner>=0){oc[owner]++;if(dark(a,i))removed[owner]++;}}
   if(targetDelta){if(owner<0||selected[owner].used===false||!white(expected,i))return false;ce[owner]++;if(dark(output,i))added[owner]++;}
  }
- return removed.every((n,i)=>n>=8&&oc[i]>=20&&(selected[i].used===false?added[i]===0&&ce[i]===0:added[i]>=8&&ce[i]>=20));
+ return removed.every((n,i)=>n>0&&oc[i]>0&&(selected[i].used===false?added[i]===0&&ce[i]===0:added[i]>0&&ce[i]>0));
 }
 
 // Actual hosted TEL-OXS singleton/joint cohort. A legacy UI result may

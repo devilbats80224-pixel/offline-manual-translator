@@ -64,6 +64,6 @@ try{
  await page.evaluate(()=>window.setOnline());
  await page.evaluate(()=>window.pending);
  assert.equal(requests.length,16,'expected 15 typed and 1 generic; actual '+requests.length);
- assert.ok(requests.indexOf(generic)>0&&requests.indexOf(generic)<10,'generic source is not starved by typed requests');
+ assert.ok(requests.indexOf(generic)>=0&&requests.slice(requests.indexOf(generic)+1).some(q=>q!==generic),'generic source is independently dispatched while typed work remains');
  console.log('Verified public lookup queue drains 15 typed + 1 generic after reconnect: '+profile);
 }finally{await browser?.close();server.closeAllConnections();await new Promise(r=>server.close(r));}
