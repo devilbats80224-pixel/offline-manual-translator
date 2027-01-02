@@ -1005,6 +1005,56 @@
           "65c74c15a686187bb6bbf9958f494fc6b80068034a659a9ad44991b08c58f2d2"
         ]
       }
+    },
+    {
+      "id": "cover-interleaved-native-three-cell-values",
+      "edition": "1d868d583cf795292b20658601aab07d0e36960c072ca77d3ed3755e3b4338f4",
+      "page": 1,
+      "ordinals": [
+        16,
+        17,
+        18
+      ],
+      "sourceSHA": [
+        "787879fb8217fccaca0c1e33c2da846ffcf177cebff0e074d8ff4b7f6ea3df13",
+        "cc7e4412564ba8a761bd32ab4cc6086bac3c2c9e580367e0b0eb32a4316f9154",
+        "a52b4d8cce34b6f50e74155ecc9770e22c73128115857162e8e67367747a3ab6"
+      ],
+      "source": [
+        "Aluminum Fluoride Applied Materials® Producer® HARP™ Heat Assem",
+        "er",
+        "bly"
+      ],
+      "targetLines": [
+        "氟化鋁",
+        "Applied Materials® Producer® HARP™",
+        "加熱器組件"
+      ],
+      "layout": "separate-physical-rows",
+      "priorTargetSHA": [
+        "bd9236cfa7d05cf57fe97689ad81ab52bae1136c39f1fec5cee1e1275f63d688",
+        "65993cd607c85103427368ce09719c5520d923b06e338c517152dc8134c4e4da",
+        "eccbbc2cdaf3bd3aec44ec694cedb48ede440266d0caea43fd1807f0375ca2fd"
+      ],
+      "priorTargets": [
+        "氟化鋁\nApplied Materials® Producer® HARP™\n加熱",
+        "器",
+        "組件"
+      ],
+      "interleavedCell": {
+        "members": [
+          16,
+          17,
+          18
+        ],
+        "fragmentSHA": [
+          "527b8e2e9fefce9bb7f376b7644b3214d9c7349a6c3c88ba9559a5cf52d30f77",
+          "cc7e4412564ba8a761bd32ab4cc6086bac3c2c9e580367e0b0eb32a4316f9154",
+          "a52b4d8cce34b6f50e74155ecc9770e22c73128115857162e8e67367747a3ab6"
+        ],
+        "operatorRawSHA": "959b4db558851f0aa1b2b0ae06440414888c33f0e82a6917d249165ea0573d19",
+        "visibleRawSHA": "07593155293c735bb62b8cd92e4fc28a1182f3d83f275e91c2466b1a1cbb46b7"
+      }
     }
   ]
 }

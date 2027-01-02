@@ -1,0 +1,20 @@
+import test from 'node:test';import assert from 'node:assert/strict';import{boundedSourceSHA256 as sha}from'../src/bounded-source-sha.mjs';
+test('Fo12 cover exact source fragment physical cell merges Heater Assembly without shrinking other two table fields',async()=>{
+ const {composeInterleavedOwnedCellRows}=await import('../src/ordinary-complete-supplement-source.mjs');
+ const y=394.96,h=12,raw=[{str:'Aluminum Fluoride',transform:[12,0,0,12,234,424.14],width:113.222,height:12},{str:'Applied Materials® Producer® HARP™',transform:[12,0,0,12,234,409.258],width:228.819,height:12},{str:'Heat',transform:[12,0,0,12,234.03599999999997,y],width:28.05300000000001,height:h},{str:'Assem',transform:[12,0,0,12,278.528,y],width:39.627999999999965,height:h},{str:'er',transform:[12,0,0,12,262.146,y],width:12.259000000000004,height:h},{str:'bly',transform:[12,0,0,12,318.19100000000003,y],width:17.87599999999998,height:h}];
+ const box=(text,x,y,w,h)=>({text,orig:text,x,y,w,h}),physical=[{ordinal:16,b:box('Aluminum Fluoride',234,424.14,113.222,12),indices:[0]},{ordinal:16,b:box('Applied Materials® Producer® HARP™',234,409.258,228.819,13.5),indices:[1]},{ordinal:16,b:box('Heat Assem',234.03599999999997,y,84.12000000000003,h),indices:[2,3]},{ordinal:17,b:box('er',262.146,y,12.259000000000004,h),indices:[4]},{ordinal:18,b:box('bly',318.19100000000003,y,17.87599999999998,h),indices:[5]}];
+ const spec={members:[16,17,18],fragmentSHA:['Heat Assem','er','bly'].map(sha),operatorRawSHA:sha('HeatAssemerbly'),visibleRawSHA:sha('HeaterAssembly')};
+ const r=composeInterleavedOwnedCellRows(physical,raw,spec);assert.equal(r?.length,3);assert.deepEqual(r.slice(0,2),physical.slice(0,2));assert.equal(r[2].b.text,'Heat Assem er bly');assert.deepEqual(r[2].indices,[2,3,4,5]);assert.equal(r[2].b.x,raw[2].transform[4]);assert.equal(r[2].b.x+r[2].b.w,raw[5].transform[4]+raw[5].width);
+ assert.equal(composeInterleavedOwnedCellRows(physical,raw,{...spec,visibleRawSHA:sha('Heat Assembly')}),null);
+ assert.equal(composeInterleavedOwnedCellRows(physical,raw.map((q,i)=>i===4?{...q,transform:[12,0,0,12,250,y]}:q),spec),null);
+ assert.equal(composeInterleavedOwnedCellRows(physical,[...raw,{str:'foreign',transform:[12,0,0,12,275,y],width:3,height:h}],spec),null);
+ assert.equal(composeInterleavedOwnedCellRows(physical,raw.map((q,i)=>i===4?{...q,str:'xx'}:q),spec),null);
+});
+
+test('exact current Fo12 approved source fragments supply separate unchanged native table values, not one condensed paragraph',async()=>{
+ const {default:packs}=await import('../src/public-draft-result-pack.json',{with:{type:'json'}}),{default:catalogue}=await import('../src/public-local-native-group-reading.json',{with:{type:'json'}}),{readRetainedSearchablePage}=await import('../src/retained-searchable-archive.mjs'),{readExactLocalNativeGroup}=await import('../src/local-native-group-reading.mjs');
+ const p=packs.find(x=>x.id==='foamtec-12'),q=readRetainedSearchablePage(p,1),g=catalogue.groups.find(x=>x.id==='cover-interleaved-native-three-cell-values');
+ assert.deepEqual(g.source,g.ordinals.map(i=>q.body.lines[i]));assert.deepEqual(g.priorTargets,g.ordinals.map(i=>q.body.result[i]));assert.deepEqual(g.priorTargetSHA,g.priorTargets.map(sha));assert.equal(g.targetLines.join(''),g.priorTargets.join('').replace(/\n/gu,''));assert.deepEqual(g.targetLines,['氟化鋁','Applied Materials® Producer® HARP™','加熱器組件']);
+ const args={edition:p.rawSHA,page:1,lines:q.body.lines,current:()=>true},reading=readExactLocalNativeGroup(g,args);assert.ok(reading?.current());assert.equal(reading.layout,'separate-physical-rows');assert.equal(reading.paintAuthority,false);
+ assert.equal(readExactLocalNativeGroup(g,{...args,edition:'a'.repeat(64)}),null);const changed=q.body.lines.slice();changed[17]='wrong';assert.equal(readExactLocalNativeGroup(g,{...args,lines:changed}),null);
+});
