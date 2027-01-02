@@ -66,12 +66,12 @@ function quantizedSeparateWhiteAuthoredInk(p,ink){
 }
 export function clearOrdinarySelectedProductUnderline({binding,original,prior,base,clean,width:w,height:h,L,T,project,projectExact,blocked,current}={}){
  try{if(!current()||![original,prior,base,clean].every(a=>a instanceof Uint8ClampedArray&&a.length===w*h*4))return null;
-  const box=project(binding.sourceBox),[l,t,r,b]=box.map((v,i)=>v-(i%2?T:L)),color=binding.ink.slice(1).match(/../gu).map(v=>parseInt(v,16)),white=[255,255,255,255],offsets=[];
+  const box=project(binding.sourceBox),[l,t,r,b]=box.map((v,i)=>v-(i%2?T:L)),color=binding.ink.slice(1).match(/../gu).map(v=>parseInt(v,16)),white=[255,255,255,255],paper=binding.backdrop==='#ffff00'?[255,255,0,255]:white,offsets=[];
   if(l<0||t<0||r>w||b>h||l>=r||t>=b)return null;
   const exact=typeof projectExact==='function'?projectExact(binding.sourceBox):null,endpoints=rect(exact)&&same(box,exact.map((v,i)=>i<2?Math.floor(v):Math.ceil(v)))&&exact[2]-exact[0]>exact[3]-exact[1];
   const fractionalEndpoint=(x,y)=>endpoints&&x<exact[2]&&x+1>exact[0]&&y<exact[3]&&y+1>exact[1]&&(x<exact[0]||x+1>exact[2]);
   for(let y=t;y<b;y++)for(let x=l;x<r;x++){const k=(y*w+x)*4,old=original.subarray(k,k+4),after=clean.subarray(k,k+4);if(same(old,after))continue;
-   if(blocked(L+x,T+y)||!same(old,prior.subarray(k,k+4))||!same(old,base.subarray(k,k+4))||!same(after,white)||!quantizedOrdinaryAuthoredInk(old,after,color)&&!(fractionalEndpoint(L+x,T+y)&&quantizedSeparateWhiteAuthoredInk(old,color)))return null;offsets.push(k);}
+   if(blocked(L+x,T+y)||!same(old,prior.subarray(k,k+4))||!same(old,base.subarray(k,k+4))||!same(after,paper)||!quantizedOrdinaryAuthoredInk(old,after,color)&&!(paper===white&&fractionalEndpoint(L+x,T+y)&&quantizedSeparateWhiteAuthoredInk(old,color)))return null;offsets.push(k);}
   return offsets.length&&current()?Object.freeze({box:Object.freeze(box),offsets:Object.freeze(offsets),removed:offsets.length}):null;
  }catch{return null;}
 }

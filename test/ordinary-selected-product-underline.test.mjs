@@ -40,10 +40,12 @@ test('actual whole-source omission and existing measured target reflow share exa
  const {readFile}=await import('node:fs/promises'),{ordinaryVisualStageEvidence}=await import('../src/ordinary-visual-completion.mjs');
  const s=await readFile(new URL('../src/ordinary-recovered-group-preview.mjs',import.meta.url),'utf8');
  assert.match(s,/bindOrdinarySelectedProductUnderlines\(\{list:a\.list,OPS,trace,selectedShows:proof\.selectedShows/u);
- assert.match(s,/productDisplay\.map|productUnderlines\.map\(x=>bindOrdinarySelectedProductUnderlineDisplay/u);
+ assert.match(s,/legacyUnderlines\.map\(x=>bindOrdinarySelectedProductUnderlineDisplay/u);
+ assert.match(s,/bindOrdinaryAuthoredUnderlineDisplay\(authoredUnderlines,groups,binding,list,OPS\)/u);
+ assert.match(s,/bindOrdinaryWholeAuthoredUnderlines/u);
  assert.match(s,/productOmitted\.size!==productUnderlines\.length/u);
  assert.match(s,/clearOrdinarySelectedProductUnderline\(\{binding,original:original\.data,prior:prior\.data,base,clean:cleaned/u);
- assert.match(s,/styles=mergeOrdinarySelectedProductUnderlineStyles/u);
+ assert.match(s,/ordinaryUnderlineTargetStyles\(proof\.stylePlan\.baseStyle,existingStyles,productUnderlines,proof\.target\):mergeOrdinarySelectedProductUnderlineStyles/u);
  assert.deepEqual(ordinaryVisualStageEvidence({stage:'complete-supplement-product-underline-source-pixels-held'},17),{stage:'complete-supplement-product-underline-source-pixels-held',elapsedMs:17});
 });
 test('actual Fo18p5 source right fractional vector edge uses two separately quantized premultiplied contributions, never interior or foreign',()=>{
@@ -62,4 +64,12 @@ test('actual Fo18p5 source right fractional vector edge uses two separately quan
  const red=original.slice();red.set([204,243,226,255],edge);assert.equal(clearOrdinarySelectedProductUnderline({...args,original:red,prior:red.slice(),base:red.slice()}),null);
  assert.equal(clearOrdinarySelectedProductUnderline({...args,blocked:(x,y)=>x===555&&y===1044}),null);
  const differentClean=clean.slice();differentClean.set([255,254,255,255],edge);assert.equal(clearOrdinarySelectedProductUnderline({...args,clean:differentClean}),null);
+});
+
+test('same whole-source omission clears an independently authenticated yellow semantic mark without overwriting its authored background',()=>{
+ const w=8,h=4,base=new Uint8ClampedArray(w*h*4),paper=[255,255,0,255];for(let i=0;i<base.length;i+=4)base.set(paper,i);const original=base.slice(),clean=base.slice(),q=[2,1,6,2],ink=[0,112,192,255];for(let x=q[0];x<q[2];x++)original.set(ink,(q[1]*w+x)*4);
+ const binding={sourceBox:q,ink:'#0070c0',backdrop:'#ffff00'},args={binding,original,prior:original.slice(),base:original.slice(),clean,width:w,height:h,L:0,T:0,project:x=>x,projectExact:x=>x,blocked:()=>false,current:()=>true};
+ const p=clearOrdinarySelectedProductUnderline(args);assert.equal(p?.removed,4);
+ assert.equal(clearOrdinarySelectedProductUnderline({...args,binding:{...binding,backdrop:'#ffffff'}}),null);
+ assert.equal(clearOrdinarySelectedProductUnderline({...args,blocked:(x,y)=>x===3&&y===1}),null);
 });

@@ -102,6 +102,35 @@ export function bindOrdinaryAuthoredUnderline({edition,page,source,target,list,O
   return Object.freeze(result);
  }catch{return null;}
 }
+// The same source mark owner must survive a complete multi-member reading.
+// Reuse the source-bound SHOW/shape/role proof, not an old painted line.
+// The exact approved member semantic span must map unambiguously into the
+// independently current whole target; the target may naturally reflow.
+export function bindOrdinaryWholeAuthoredUnderlines({edition,page,source,target,list,OPS,trace,selected,roles,annotations=[],members=[]}={}){
+ try{
+  if(!Array.isArray(members)||typeof target!=='string'||!Array.isArray(selected))return null;
+  const marks=pdfVectorMarks(list,OPS),out=bindOrdinaryAuthoredUnderline({edition,page,source,target,list,OPS,trace,selected,roles,annotations});
+  if(!out)return null;
+  const result=out.slice();
+  for(const m of members){
+   const scope=currentSemanticAuthoredScope({edition,page,source:m.source,target:m.target,marks});
+   if(!scope)continue;
+   const ids=scope.marks.map(r=>r.show);
+   if(ids.some(i=>!selected.includes(i)))return null;
+   const bound=bindOrdinaryAuthoredUnderline({edition,page,source:m.source,target:m.target,list,OPS,trace,selected:ids,roles,annotations});
+   if(!bound?.length)return null;
+   for(const q of bound){
+    const span=m.target.slice(q.style.start,q.style.end),start=target.indexOf(span),end=start+span.length;
+    if(!span||start<0||target.lastIndexOf(span)!==start)return null;
+    const old=result.find(x=>x.index===q.index);
+    if(old){if(old.style.start!==start||old.style.end!==end||old.style.ink!==q.style.ink)return null;continue;}
+    if(result.some(x=>x.style.start<end&&start<x.style.end&&!(x.semanticGroup===q.semanticGroup&&q.semanticGroup!==undefined&&x.style.start===start&&x.style.end===end&&x.style.ink===q.style.ink)))return null;
+    const remapped=Object.freeze({...q,style:Object.freeze({...q.style,start,end})});issuedOrdinaryUnderlineBindings.add(remapped);result.push(remapped);
+   }
+  }
+  return Object.freeze(result);
+ }catch{return null;}
+}
 export function bindOrdinaryAuthoredUnderlineDisplay(marks,sourceGroups,displayBinding,actual,OPS){
  try{const mapped=new Map(sourceGroups.flatMap((g,n)=>g.map((i,j)=>[i,displayBinding.groups[n][j]]))),out=new Set();
  for(const m of marks){const show=mapped.get(m.show),i=show+1+m.sourceGap.length;if(!Number.isSafeInteger(i)||out.has(i)||!same(actual.fnArray.slice(show+1,i),m.sourceGap)||JSON.stringify(actual.argsArray.slice(show+1,i))!==m.sourceGapArgs||actual.fnArray[i]!==OPS.constructPath||JSON.stringify(actual.argsArray[i])!==m.sourceArgs)return null;out.add(i);}return out;

@@ -50,3 +50,12 @@ test('exact original yellow banner marks bind selected source SHOWs and coalesce
  assert.equal(verifyOrdinaryAuthoredUnderlineClean({...args,blocked:(x,y)=>x===15&&y===2}),'protected');
  assert.equal(verifyOrdinaryAuthoredUnderlineClean({...args,current:()=>false}),'scope');
 });
+
+test('actual Fo29 current whole-source approved group consumes its individual native semantic owner and restores target mark in the complete natural sentence',async()=>{
+ const {bindOrdinaryWholeAuthoredUnderlines,bindOrdinaryAuthoredUnderlineDisplay}=await import('../src/ordinary-authored-inline-underline.mjs');
+ const edition='91eb5db343ef5edb6a86c3f819850d2d954cc346af6355730a68e53f92c68cb4',page=6,memberSource='IS A CRITICAL STEP TO EFFECTIVELY REMOVING PARTICLE DEFECTS',memberTarget='是有效去除下列設備粒子缺陷的關鍵步驟：',source='THE USE OF HT5790S MiraWIPES® DURING FINAL WIPE PROCEDURE '+memberSource+' FROM THE LAM 9400',target='在最終擦拭程序中使用 HT5790S MiraWIPES® 高纖無塵布，'+memberTarget+' LAM 9400。',text='ELY REMOVING PARTICLE DEFECTS',box=[397.3800048828125,383.1600036621094,514.8599853515625,384.3599853515625],ink='#0070c0',fnArray=new Array(305).fill(OPS.dependency),argsArray=new Array(305).fill(null);
+ fnArray[301]=OPS.setFillRGBColor;argsArray[301]=[ink];fnArray[302]=OPS.showText;argsArray[302]=[[...text].map(unicode=>({unicode}))];fnArray[303]=OPS.endText;fnArray[304]=OPS.constructPath;argsArray[304]=[OPS.fill,[[0,box[0],box[1],1,box[2],box[1],1,box[2],box[3],1,box[0],box[3],4]],box];
+ const list={fnArray,argsArray},trace=[{i:302,text,eligible:true,bounds:[328,381.7,514.8599853515625,396.0]}],roles=[{index:302,text,ink,bold:true,italic:false}],selected=[302],members=[{source:memberSource,target:memberTarget}],f={edition,page,source,target,list,OPS,trace,selected,roles,annotations:[],members};
+ const b=bindOrdinaryWholeAuthoredUnderlines(f);assert.equal(b?.length,1);assert.equal(b[0].index,304);assert.equal(target.slice(b[0].style.start,b[0].style.end),'粒子缺陷');assert.deepEqual([...bindOrdinaryAuthoredUnderlineDisplay(b,[[302]],{groups:[[302]]},list,OPS)],[304]);
+ assert.equal(bindOrdinaryWholeAuthoredUnderlines({...f,target:target.replace('粒子缺陷','任意')}),null);assert.equal(bindOrdinaryWholeAuthoredUnderlines({...f,target:target+'粒子缺陷'}),null);assert.equal(bindOrdinaryWholeAuthoredUnderlines({...f,annotations:[{rect:box,subtype:'Link'}]}),null);
+});
