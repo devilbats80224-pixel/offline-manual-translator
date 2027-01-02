@@ -47,3 +47,11 @@ test('selective settings inventory removes only clicked exact local record and c
  assert.equal($('local-memory-list').children.length,1);
  await $('local-memory-list').children[0].children[1].onclick();assert.deepEqual(removed,['beta']);assert.equal(rows[0].action.id,'alpha');
 });
+
+test('mobile header centers navigation; complete backup is the first visible settings action',async()=>{
+ const html=await readFile(new URL('../src/shell.html',import.meta.url),'utf8');
+ assert.match(html,/\.app-header \.utility-toolbar button\{display:inline-flex;align-items:center;justify-content:center;text-align:center;/u);
+ const start=html.indexOf('<section id="storage-management"'),a=html.indexOf('id="portable-backup-export"',start),b=html.indexOf('id="portable-backup-import"',start),c=html.indexOf('<fieldset class="storage-choices">',start);
+ assert.ok(start<a&&a<b&&b<c);assert.match(html,/匯出完整備份<\/button>/u);assert.match(html,/匯入完整備份<input id="portable-backup-import"/u);
+ assert.equal((html.match(/id="portable-backup-export"/gu)??[]).length,1);assert.equal((html.match(/id="portable-backup-import"/gu)??[]).length,1);
+});
