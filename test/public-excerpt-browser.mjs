@@ -93,7 +93,11 @@ try{
  const publicQueueSnapshot=()=>page.evaluate(()=>{const q=document.querySelector('#public-excerpt-status');return {state:q?.dataset.researchState??null,pending:q?.dataset.pending??null,status:q?.textContent??'',document:document.querySelector('#status')?.textContent??'',stage:document.querySelector('.doc-tab')?.dataset.stage??''};});
  async function waitPublicQueue(label){
   await page.waitForFunction(()=>{const s=document.querySelector('.doc-tab')?.dataset.stage;return ['ready','error','held'].includes(s)&&document.querySelector('#stop').disabled;},null,{timeout:0});
-  const admitted=await publicQueueSnapshot();assert.equal(admitted.stage,'ready',label+' document did not settle ready');
+  const admitted=await publicQueueSnapshot();
+  // Only this controlled unsupported-transport branch may be honestly
+  // pending. It must actually enter the genuine public query path and
+  // restore a complete local translation after the provider recovers.
+  assert.ok(['ready','held'].includes(admitted.stage),label+' document did not settle as a usable draft or pending local inference: '+JSON.stringify(admitted));
   if(!admitted.state||!admitted.status){
    const actual=await page.evaluate(()=>[...document.querySelectorAll('#results pre[data-side]')].map(n=>({side:n.dataset.side,text:n.textContent??''})));
    const ownerObservations=actual.map(r=>({side:r.side,readingSHA:createHash('sha256').update(r.text).digest('hex'),length:r.text.length,hasChinese:/\p{Script=Han}/u.test(r.text),equalsFixtureSource:r.text.trim()===novelPhrase||r.text.trim()===phrase}));
@@ -154,6 +158,17 @@ try{
  await page.evaluate(()=>sessionStorage.setItem('fixture-provider-recovered','true'));
  await page.reload({timeout:90000});
  assert.match(await page.locator('#public-excerpt-results').textContent(),/國家教育研究院/u);
+ // Provider recovered: the exact same pending source now has to settle
+ // ready and show the complete verified current local translation, without
+ // repeating its four previously captured source inquiries.
+ await choose(novelPublished);
+ await page.waitForFunction(()=>{const s=document.querySelector('.doc-tab')?.dataset.stage;return ['ready','error','held'].includes(s)&&document.querySelector('#stop').disabled;},null,{timeout:0});
+ assert.equal((await publicQueueSnapshot()).stage,'ready','pending source must recover when local provider is available');
+ assert.deepEqual(await page.locator('#results pre[data-side=source]').allTextContents(),[novelPhrase]);
+ const recovered=await page.locator('#results pre[data-side=translation]').allTextContents();
+ assert.equal(recovered.length,1);for(const text of ['電漿蝕刻腔室','減少缺陷','缺陷分析','缺陷分類','真空密封'])assert.ok(recovered[0].includes(text));
+ assert.equal(requests.length,afterLearning);assert.deepEqual(supplemental,[]);assert.deepEqual(blocked,[]);
+ await page.reload({timeout:90000});
  await choose(secondPublished);
  await page.locator('.doc-tab[data-stage=ready]').waitFor({timeout:65000});
  const translated=await page.locator('#results').innerText();

@@ -136,7 +136,7 @@ test('complete mounted exact archive Save click preserves source identities rath
   active=false;assert.equal(currentCompleteInstalledArchiveFrames({job,queue:q,prior,current}),null);assert.equal(actualGuard(job,current),null);
  }
  const app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8'),click=app.slice(app.indexOf("$('save').onclick=async()=>"),app.indexOf('let draftHandoff=null')+2500);
- assert.match(click,/if\(current\?\.lazyDraftPrior&&!independentMounted&&!mixedCompletePlan&&!currentCompleteArchiveFrames\(current,/u);assert.ok(click.indexOf('if(mixedCompletePlan?.held)')<click.indexOf('if(current?.lazyDraftPrior'));assert.match(click,/if\(mixedCompletePlan\?\.held\)\{[^]*?else\{[^{}]*return;\}/u);
+ assert.match(click,/if\(current\?\.lazyDraftPrior&&!independentMounted&&!mixedCompletePlan&&!completeReadOnlyPdf\?\.current\(\)&&!currentCompleteArchiveFrames\(current,/u);assert.match(click,/completeReadOnlyPdf=activeBatch\?\.multiDocument&&!documentWorkActive\(selectedOrdinaryJob\)\?currentReadOnlyCompletePdfSave\(selectedOrdinaryJob,/u);assert.ok(click.indexOf('if(mixedCompletePlan?.held)')<click.indexOf('if(current?.lazyDraftPrior'));assert.match(click,/if\(mixedCompletePlan\?\.held\)\{[^]*?else\{[^{}]*return;\}/u);
  const exp=app.slice(app.indexOf('async function exportResult('),app.indexOf('const visualCandidate='));
  assert.match(exp,/const completedArchive=currentCompleteArchiveFrames\(j,/u);assert.ok(exp.indexOf('const completedArchive=')<exp.indexOf('const preparedNative='));
 });
