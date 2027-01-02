@@ -473,6 +473,12 @@ jobs:
         if: matrix.runner == 'ubuntu-24.04'
         timeout-minutes: 4
         run: set -o pipefail; (node test/automatic-excerpt-browser.mjs desktop && node test/automatic-ordinary-lookup-browser.mjs desktop && node test/automatic-portable-browser.mjs desktop && node test/plain-text-packaged-browser.mjs desktop) 2>&1 | tee automatic-default-desktop.log
+      - name: Actual centered mobile settings and complete portable backup merge on two profiles
+        id: complete-backup-two-profiles
+        if: ${{ !cancelled() && steps.integrity.outcome == 'success' && steps.chromium.outcome == 'success' && matrix.runner == 'ubuntu-24.04' }}
+        run: |
+          set -o pipefail
+          PAPERFLOW_SETTINGS_PROOF_DIR="$RUNNER_TEMP/complete-backup-two-profiles" node test/settings-complete-backup-browser.mjs 2>&1 | tee complete-backup-two-profiles.log || { printf '### Complete portable backup or settings acceptance failed\nExpected: centered controls, real native preview, receiver and imported local terms plus history retained, immutable built-in terms unchanged, zero external requests. Actual first assertion or source stage:\n' >> "$GITHUB_STEP_SUMMARY"; grep -m 1 -A 8 -E 'AssertionError|Error:|expect\(' complete-backup-two-profiles.log >> "$GITHUB_STEP_SUMMARY" || true; exit 1; }
       - name: Actual native common document source preview on desktop
         id: native-common-preview-desktop
         if: ${{ !cancelled() && steps.integrity.outcome == 'success' && steps.chromium.outcome == 'success' && matrix.runner == 'ubuntu-24.04' }}
