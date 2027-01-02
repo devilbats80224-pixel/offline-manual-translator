@@ -37,3 +37,12 @@ test('actual Fo13 p4 English step references are repaired in exact current sourc
  const changed=structuredClone(p);changed.nativeSkeleton[3].units[11].boxes[0].x+=1;assert.equal(currentFo13Page4SourceOwnerMatches(changed),false);
 
 });
+
+test('corrected Fo13 p4 source and existing strict native descriptor pin same current text; historical English seed is not effective',async()=>{
+ const {default:p}=await import('../src/public-technical-phrase-pack.json',{with:{type:'json'}}),{fo13Page4Target,fo13Page4Source,exactFo13Page4Request}=await import('../src/public-fo13-native-binding.mjs'),{isSupersededCurrentNativeBodyTarget}=await import('../src/reviewed-accepted-page-associations.mjs');
+ const scope=p.find(r=>r.edition===fo13FigureEdition&&r.page===4).rows[0],source='Repeat the same step, Step 5, and Step 6 on the outlet cleaning.';
+ assert.equal(scope.sourceSHA,fo13Page4Source);assert.equal(scope.targetSHA,fo13Page4Target);assert.equal(scope.target,'清潔出口時，重複步驟 5 與步驟 6 的相同操作。');
+ const request={pageNumber:4,view:[0,0,612,792],displayRotation:0,rows:[{kind:'fo13-page4',rowIndex:11,original:source,localized:scope.target,current:scope.target,boxes:[{x:117.00719999999998,y:99.94128,w:361.8404160000001,h:11.04}]}]};
+ assert.ok(exactFo13Page4Request(fo13FigureEdition,request,fo13FigureEdition));const old=structuredClone(request);old.rows[0].localized=old.rows[0].current='清潔出口時，重複 Step 5 與 Step 6 的相同操作。';assert.equal(exactFo13Page4Request(fo13FigureEdition,old,fo13FigureEdition),false);
+ const targetSHA='77a9b943aaf75d997c94fcf5c3a8924c2b86a33b0f6bd3c81fae98b62ed8a94d';assert.ok(isSupersededCurrentNativeBodyTarget({edition:fo13FigureEdition,page:4,source,targetSHA}));assert.equal(isSupersededCurrentNativeBodyTarget({edition:fo13FigureEdition,page:5,source,targetSHA}),false);
+});

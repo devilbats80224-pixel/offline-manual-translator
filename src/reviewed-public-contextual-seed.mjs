@@ -1,3 +1,4 @@
+import {isSupersededFo13Page4Target} from './current-fo13-figure-source.mjs';
 // Code-packaged exact prior public-manual context approvals, not a transport
 // file and not private owner-approved corrections. No raw source, geometry,
 // neighbors, reviewer notes or images are included in the packaged seed.
@@ -35,7 +36,7 @@ function compiled(){
  const index=new Map(),seen=new Set();if(pack?.schema!=='reviewed-public-contextual-seed-v1'||!Array.isArray(pack.rows)||pack.rows.length>500)return checked=false;
  for(const r of pack.rows){
   if(Object.keys(r).length!==fields.length||fields.some(k=>!Object.hasOwn(r,k))||![r.edition,r.unitSha,r.targetSha,r.pageSha,r.reviewSha].every(hex)||!['fab:document-','litho:document-'].some(s=>r.scope===s+r.edition)||!Number.isSafeInteger(r.page)||r.page<1||r.page>400||typeof r.translation!=='string'||r.translation.length>2200||!/[\p{Script=Han}]/u.test(r.translation)||boundedSourceSHA256(r.translation)!==r.targetSha||seen.has(key(r)))return checked=false;
-  seen.add(key(r));const row=Object.freeze({...currentReviewedPublicSeedBinding(r)}),k=r.edition+':'+r.page,list=index.get(k)??[];list.push(row);index.set(k,list);
+  seen.add(key(r));if(isSupersededFo13Page4Target({edition:r.edition,page:r.page,sourceSHA:r.unitSha,targetSHA:r.targetSha}))continue;const row=Object.freeze({...currentReviewedPublicSeedBinding(r)}),k=r.edition+':'+r.page,list=index.get(k)??[];list.push(row);index.set(k,list);
  }
  return checked=index;
 }

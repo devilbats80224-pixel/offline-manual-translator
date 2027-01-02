@@ -69,7 +69,10 @@ test('restored page whose exact group becomes stale reverts only its old native 
 test('role-v8 contextual technical groups preserve reviewed temperature glyphs, prose and excluded edition hold',async()=>{
  const groups=pack.filter(g=>g.group.includes('-role-v8-'));
  const {createHash}=await import('node:crypto');const H=v=>createHash('sha256').update(JSON.stringify(v)).digest('hex');
- assert.equal(H(groups),'2485837cd3d4faaab5cfe727dbc05a5f5922a1a714802a5e918e753da81e1349'); // exact prior role-v8 set, excluding one superseded single caption
+ assert.equal(H(groups),'6f5548f6c99dfb93f5312155674b78ee5ef630c2f515ff117769a15ec8bde6f0'); // current exact role-v8 set, one Fo13 Step reference corrected
+ const historical=structuredClone(groups),corrected=historical.find(g=>g.group==='foamtec-13-role-v8-4-12').rows[0];
+ assert.equal(corrected.target,'清潔出口時，重複步驟 5 與步驟 6 的相同操作。');corrected.target='清潔出口時，重複 Step 5 與 Step 6 的相同操作。';corrected.targetSHA='77a9b943aaf75d997c94fcf5c3a8924c2b86a33b0f6bd3c81fae98b62ed8a94d';
+ assert.equal(H(historical),'2485837cd3d4faaab5cfe727dbc05a5f5922a1a714802a5e918e753da81e1349'); // all other source/target groups byte-identical
  assert.equal(groups.some(g=>g.group==='foamtec-21-role-v8-8-10'),false);
  const approvedCaptions=[["foamtec-21-reviewed-caption-8-10-11","b6a892a22efd0892084f45f1182eb7c975498a184656891b88e607a846811783"],["foamtec-20-reviewed-caption-5-13-15","5f7c84a959891adec4cee0536badba5f2012d6395b6a8c169806a07a91acd0d9"]];
  for(const [id,sha] of approvedCaptions){const g=pack.find(v=>v.group===id);assert.ok(g);assert.equal(H(g),sha);}

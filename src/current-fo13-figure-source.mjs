@@ -9,6 +9,9 @@ const labelsSHA='3dd432d31bc41886cde56bedf5acdc522b7691331ce5dd3955d01fa5664610a
 export function currentFo13FigureWholeSource(source,edition,page){return edition===fo13FigureEdition&&page===3&&sha(source)===wholeSHA?caption:null;}
 export function isRetiredFo13FragmentAssociation(p){const i=fragments.indexOf(p?.sourceSHA);return i>=0&&p.targetSHA===['18965ccaf4f41484d1596c5b14352f807278bdeb168bed624ff0cfe502a42fa1','07a072b9db7a07b5df1f29a9d56edb668471e1f0c663bffa9d9d27e1dbf878df'][i]&&p.origins?.length===1&&p.origins[0].edition===fo13FigureEdition&&p.origins[0].page===3&&p.origins[0].kind==='body'&&p.origins[0].evidenceSHA===after;}
 const p4SourceSHA='ccb8167ccdf39dc59e4efe21b1adc055c83ed9cb646e0227bd5e85d20e4108b6',p4Old='清潔出口時，重複 Step 5 與 Step 6 的相同操作。',p4Current='清潔出口時，重複步驟 5 與步驟 6 的相同操作。';
+export function isSupersededFo13Page4Target({edition,page,sourceSHA,targetSHA}={}){
+ return edition===fo13FigureEdition&&page===4&&sourceSHA===p4SourceSHA&&targetSHA==='77a9b943aaf75d997c94fcf5c3a8924c2b86a33b0f6bd3c81fae98b62ed8a94d';
+}
 export function currentFo13Page4SourceOwnerMatches(pack){
  try{const u=pack.nativeSkeleton[3].units,b=pack.body[3];return pack.rawSHA===fo13FigureEdition&&pack.allowReadingOnly===true&&sha(JSON.stringify(u))==='2db0456946abe4357d10b119d32722e27c4e6db14ec16960ff2bdfc3c29f25be'&&sha(JSON.stringify(u[11]))==='9ea72b80d8ffc203ea342282a37969735d99d1e78fa9c3ade0a5a3a2a1f3c958'&&currentFo13FigureBodyRepairs({edition:pack.rawSHA,page:4,lines:b.lines,targets:b.result}).length===1;}catch{return false;}
 }

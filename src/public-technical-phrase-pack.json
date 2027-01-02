@@ -946,8 +946,8 @@
       {
         "index": 11,
         "sourceSHA": "ccb8167ccdf39dc59e4efe21b1adc055c83ed9cb646e0227bd5e85d20e4108b6",
-        "target": "清潔出口時，重複 Step 5 與 Step 6 的相同操作。",
-        "targetSHA": "77a9b943aaf75d997c94fcf5c3a8924c2b86a33b0f6bd3c81fae98b62ed8a94d"
+        "target": "清潔出口時，重複步驟 5 與步驟 6 的相同操作。",
+        "targetSHA": "768460828611c2c9a164313ff6935a9b01ce24c8cae5a1f7c153691b6fcac8c3"
       }
     ]
   },
