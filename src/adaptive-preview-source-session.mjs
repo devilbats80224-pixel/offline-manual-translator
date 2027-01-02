@@ -159,7 +159,13 @@ export function readRetainedAdaptiveUploadPageScene({directLease,source,edition,
   const pdf=readPdfDirectOriginalLease(directLease,{source,edition}),saved=pdf&&uploadPages.get(pdf)?.get(page?.pageNumber);
   if(!saved||saved.edition!==edition||saved.data.page!==page||saved.data.independent!==section||!saved.structural())return null;
   let valid=true;const current=()=>{try{return valid=valid&&saved.structural()&&readPdfDirectOriginalLease(directLease,{source,edition})===pdf;}catch{return valid=false;}};
-  return current()?Object.freeze({raw:saved.data.raw,list:saved.data.list,annotations:saved.data.annotations,current,sourceOnly:true,paintAuthority:false,saveAuthority:false}):null;
+  if(!current())return null;
+  // The initial registry already sealed the complete native owner and
+  // operator scene under this exact original upload parser. Ordinary
+  // preview consumers may use that same graph before opening any owner
+  // source session. No independent raw/operator parse or Save authority.
+  const scene=Object.freeze({...saved.data,current,terminal:current,leaseCurrent:current,sourceOnly:true,paintAuthority:false,saveAuthority:false});
+  ordinaryOperatorScenes.add(scene);return scene;
  }catch{return null;}
 }
 // Ordinary-only source metadata. This does not retain image/paint resources,

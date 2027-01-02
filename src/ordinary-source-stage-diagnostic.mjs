@@ -41,8 +41,8 @@ for(const reason of ['local-outside','opacity','protected-backing','host-selecte
 for(const phase of ['role-held','protected-held','current-held','source-current','source-held','fit-held','prepared'])retainedPhysicalStages.add('reviewed-ui-inner-panel-'+phase);
 for(const phase of ['role-current','role-held','plan-current','same-member-held','source-facing-held','style-held','tile-held','prepare-current','commit-current','commit-held'])retainedPhysicalStages.add('reviewed-ui-target-only-'+phase);
 retainedPhysicalStages.add('graphic-fragment-reviewed-ui-source-legibility-held');
-for(const route of ['shared-session','retained-page-scene','retained-raw-scene','no-retained-scene'])retainedPhysicalStages.add('retained-physical-final-route-'+route);
-for(const reason of ['session-absent','acquire-absent','current','page','operator','viewport'])retainedPhysicalStages.add('retained-physical-source-scene-'+reason+'-held');
+for(const route of ['shared-session','retained-page-scene','retained-raw-scene','no-retained-scene'])for(const phase of ['early','final'])retainedPhysicalStages.add('retained-physical-'+phase+'-route-'+route);
+for(const reason of ['session-absent','acquire-absent','retained-input','current','page','operator','viewport'])retainedPhysicalStages.add('retained-physical-source-scene-'+reason+'-held');
 for(const reason of ['legacy-seal','legacy-current'])retainedPhysicalStages.add('retained-physical-source-transcript-'+reason+'-held');
 for(const phase of ['ordinary-final-source-session-terminal-held','ordinary-final-source-retained-scene-held'])retainedPhysicalStages.add(phase);
 for(const reason of ['revoked','closed','signal','document-graph','section','source-bytes','direct-lease','retained-structural','fresh-source-graph','fresh-extracted','acquire','exception','unclassified'])retainedPhysicalStages.add('ordinary-final-source-session-'+reason+'-held');

@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
-import {createAdaptivePreviewSourceSession,readAdaptivePreviewSessionSource,acquireAdaptivePreviewSourcePage,closeAdaptivePreviewSourceSession,readAdaptiveUploadSourcePage,retainedAdaptiveUploadPage,canShareAdaptiveUploadSource,readRetainedAdaptiveUploadPageRaw,readRetainedAdaptiveUploadPageScene} from '../src/adaptive-preview-source-session.mjs';
+import {createAdaptivePreviewSourceSession,readAdaptivePreviewSessionSource,acquireAdaptivePreviewSourcePage,closeAdaptivePreviewSourceSession,readAdaptiveUploadSourcePage,retainedAdaptiveUploadPage,canShareAdaptiveUploadSource,readRetainedAdaptiveUploadPageRaw,readRetainedAdaptiveUploadPageScene,currentOrdinaryVisualOperatorScene} from '../src/adaptive-preview-source-session.mjs';
 import {pdfDirectSourceSession} from '../src/pdf-preview-session.mjs';
 import {extractNativePdfPageText} from '../src/native-page-text.mjs';
 import {readRetainedAdaptiveAuthoredSourcePageAtScale,prepareAdaptiveAuthoredSourceFilterSession} from '../src/pdf-native-display-replacement.mjs';
-import {reviewedSingletonSelectedRawSHAs} from '../src/pdf-native-scoped-omission.mjs';
+import {reviewedSingletonSelectedRawSHAs,captureOrdinaryVisualLogicalSourceTranscript} from '../src/pdf-native-scoped-omission.mjs';
 import {proveAdaptiveAuthoredShowFonts} from '../src/native-adaptive-authored-font.mjs';
 const H=b=>createHash('sha256').update(b).digest('hex');
 test('actual selected source parser/IR reused across owners and independent original/filter rasters, with exact outline parity and finally custody',async()=>{
@@ -56,6 +56,13 @@ test('actual selected source parser/IR reused across owners and independent orig
   assert.equal(now.opens,1);assert.equal(now.text,1);assert.equal(now.ops,1);assert.equal(now.destroy,0);
   await direct.withDocument(async(pdf,lease)=>{
   assert.ok(lease);const page=await pdf.getPage(1),vp=page.getViewport({scale}),canvas=createCanvas(Math.ceil(vp.width),Math.ceil(vp.height));await page.render({canvas,viewport:vp,background:'white'}).promise;
+  const retained=readRetainedAdaptiveUploadPageScene({directLease:lease,source,edition,page,section:doc.sections[0]});
+  assert.ok(retained?.current());assert.equal(currentOrdinaryVisualOperatorScene(retained,{page,list:uploaded.list}),retained,'existing exact initial source scene available to early ordinary consumer without starting a source session');
+  assert.equal(retained.independent,doc.sections[0]);assert.equal(retained.raw,uploaded.raw);assert.equal(retained.list,uploaded.list);
+  assert.ok(captureOrdinaryVisualLogicalSourceTranscript(page,retained.list,OPS,retained)?.out.length);
+  assert.equal(currentOrdinaryVisualOperatorScene({...retained},{page,list:uploaded.list}),null);
+  assert.equal(currentOrdinaryVisualOperatorScene(retained,{page,list:{...uploaded.list}}),null);
+  assert.equal(now.text,1);assert.equal(now.ops,1);
   const token=savedToken=createAdaptivePreviewSourceSession({doc,source,page:1,edition,open:newOpen,OPS,directLease:lease,borrowedPage:page});assert.ok(token);
   try{
    assert.equal(readAdaptivePreviewSessionSource(token,{doc,page:1,edition}),source);assert.equal(readAdaptivePreviewSessionSource(token,{doc:{},page:1,edition}),null);
@@ -89,7 +96,7 @@ test('actual selected source parser/IR reused across owners and independent orig
    assert.equal(H(recovered.renders[0].pixels),H(before.renders[0].pixels));assert.deepEqual(recovered.renders[0].sourcePaintSupport,actual.renders[0].sourcePaintSupport);
    assert.equal(await readRetainedAdaptiveAuthoredSourcePageAtScale(newOpen,source,1,createCanvas,null,scale*.9,recoveredProof,current,undefined,token),null,'prior recorder at another scale held rather than falsely mapped');
    assert.equal(now.destroy,0,'borrowed selected source never destroys actual comparison reader');
-   const box=first.independent.units[0].boxes[0],x=box.x;box.x+=1;assert.equal(await proveAdaptiveAuthoredShowFonts({source,sourceSha:edition,pageNumber:1,page:first.page,list:first.list,OPS,indices:shows,current,sourceSession:token}),null,'stale cached source cannot authorize another owner');assert.equal(await acquireAdaptivePreviewSourcePage(token,{source,page:1,edition,doc}),null);box.x=x;assert.equal(await acquireAdaptivePreviewSourcePage(token,{source,page:1,edition,doc}),null,'observed extracted owner mutation remains held');assert.equal(retainedAdaptiveUploadPage({directLease:lease,source,edition,page,section:doc.sections[0]}),false);
+   const box=first.independent.units[0].boxes[0],x=box.x;box.x+=1;assert.equal(currentOrdinaryVisualOperatorScene(retained,{page,list:uploaded.list}),null,'same initial scene loses its actual source owner');assert.equal(await proveAdaptiveAuthoredShowFonts({source,sourceSha:edition,pageNumber:1,page:first.page,list:first.list,OPS,indices:shows,current,sourceSession:token}),null,'stale cached source cannot authorize another owner');assert.equal(await acquireAdaptivePreviewSourcePage(token,{source,page:1,edition,doc}),null);box.x=x;assert.equal(currentOrdinaryVisualOperatorScene(retained,{page,list:uploaded.list}),null,'equal restored source cannot revive revoked retained scene');assert.equal(await acquireAdaptivePreviewSourcePage(token,{source,page:1,edition,doc}),null,'observed extracted owner mutation remains held');assert.equal(retainedAdaptiveUploadPage({directLease:lease,source,edition,page,section:doc.sections[0]}),false);
    const fresh=createAdaptivePreviewSourceSession({doc,source,page:1,edition,open:newOpen,OPS,directLease:lease,borrowedPage:page});assert.ok(fresh);try{assert.equal(await acquireAdaptivePreviewSourcePage(fresh,{source,page:1,edition,doc}),null,'same initial observed stale owner cannot trigger a new extraction');source[0]^=1;assert.equal(await acquireAdaptivePreviewSourcePage(fresh,{source,page:1,edition,doc}),null);source[0]^=1;assert.equal(await acquireAdaptivePreviewSourcePage(fresh,{source,page:1,edition,doc}),null);}finally{await closeAdaptivePreviewSourceSession(fresh);}
   }finally{await closeAdaptivePreviewSourceSession(token);}
  });}finally{await direct.close();}
