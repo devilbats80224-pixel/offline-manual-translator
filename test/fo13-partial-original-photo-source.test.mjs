@@ -19,3 +19,14 @@ test('Fo13 actual retained seven immutable original owner occurrences reuse only
  raster[2][0]++;assert.equal(r.current(),false);raster[2][0]--;assert.equal(r.current(),false);
  const newProof=readBundledEmbeddedImageDraftPage(req);assert.ok(newProof?.current());current=false;assert.equal(newProof.current(),false);
 });
+
+import {hasFreshReviewedGraphicSourcePage,readFreshReviewedGraphicSource,readFreshReviewedGraphicSourceCoverage} from '../src/fresh-reviewed-graphic-source.mjs';
+test('fresh ordinary or SOP source reading preserves five verified photos and exactly two unreadable warnings, never complete',()=>{
+ const make=()=>{const raster=original.owners.map(o=>o.box.slice()),named=original.owners.map(o=>({operatorIndex:o.operatorIndex,width:o.width,height:o.height,anchor:o.box.slice()})),inventory={rasterCount:7,unboundRaster:false,annotation:true},sections=Array.from({length:6},(_,i)=>({p:i+1,view:{rotation:0}})),doc={fileDigest:original.edition,sections,rasterAt:()=>raster,namedRasterOwnersAt:()=>named,graphicInventoryAt:()=>inventory};return {doc,raster,named,inventory};};
+ const fresh=f=>readFreshReviewedGraphicSource({doc:f.doc,page:5,bytes:862581,revision:[1],current:()=>true,overridden:()=>false});
+ assert.equal(hasFreshReviewedGraphicSourcePage(original.edition,5),true);
+ const f=make(),r=fresh(f);assert.ok(r?.current());assert.equal(r.section.review,true);assert.equal(r.section.imageReview.graphicSourceUnknown,1);assert.equal(r.partialOriginalSource.sourceComplete,false);assert.equal(r.paintAuthority,false);assert.equal(r.saveAuthority,false);assert.match(r.section.result[0],/2 張.*無法辨讀/);
+ const coverage=readFreshReviewedGraphicSourceCoverage(r.section,{doc:f.doc,page:5,revision:[1]});assert.ok(coverage?.current());assert.equal(coverage.complete,false);assert.equal(coverage.reviewedCount,5);assert.deepEqual(coverage.rows,[]);assert.equal(readFreshReviewedGraphicSourceCoverage(r.section,{doc:f.doc,page:5,revision:[2]}),null);
+ f.named[0].operatorIndex++;assert.equal(r.current(),false);f.named[0].operatorIndex--;assert.equal(r.current(),false);
+ for(const change of [q=>q.named.pop(),q=>q.named[0].width++,q=>q.inventory.unboundRaster=true,q=>q.raster[0][0]++,q=>q.doc.fileDigest='a'.repeat(64)]){const q=make();change(q);assert.equal(fresh(q),null);}
+});
