@@ -31,7 +31,7 @@ test('all exact current independently approved compact Fo04 source extents resol
    assert.ok(found?.current(),'exact native owner group page '+page+' ordinal '+r.ordinals[0]);
    assert.equal(H(found.source),r.sourceSHA);assert.equal(H(found.expectedTarget),r.targetSHA);assert.equal(found.paintAuthority,false);assert.equal(found.sourceOnly,true);total++;}
  }
- assert.equal(total,19);
+ assert.equal(total,22);
 });
 test('compact route fails changed, absent and foreign source custody, and revokes changed previously issued member',()=>{
  const page=1,r=roster.rows.find(x=>x.page===page),match=doc=>readCurrentApprovedNativeWholeGroups(doc,page).find(g=>g.sourceSHA===r.sourceSHA);
