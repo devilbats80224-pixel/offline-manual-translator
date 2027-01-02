@@ -25,6 +25,7 @@ import {bindOrdinaryPreviewDisplayShows,recoveredNativeDisplayTaskFinished} from
 import {bindAdaptiveGroupedAlphaPaintFilter,bindAdaptiveAlphaPaintFilter,bindAdaptiveRecoveredAlphaPaintFilter} from './pdf-native-display-replacement.mjs';
 import {adjacentOperatorSnapshot,captureAdjacentOperatorCurrent} from './rotated-native-frame.mjs';
 import {atomicSourceProtectedGeometry} from './pdf-native-atomic-removal-proof.mjs';
+import {readOrdinarySourceSceneGeometry} from './ordinary-source-scene-geometry.mjs';
 import {rasterBounds} from './pdf-image-bounds.mjs';
 const rect=q=>Array.isArray(q)&&q.length===4&&q.every(Number.isFinite)&&q[0]<q[2]&&q[1]<q[3],same=(a,b)=>JSON.stringify(a)===JSON.stringify(b),eq=(a,b)=>a.length===b.length&&a.every((v,i)=>v===b[i]),compact=s=>s.normalize('NFC').replace(/\s/gu,''),contains=(q,x,y)=>q[0]<=x&&x<q[2]&&q[1]<=y&&y<q[3],overlap=(a,b)=>a[0]<b[2]&&a[1]<b[3]&&b[0]<a[2]&&b[1]<a[3],union=qs=>[Math.min(...qs.map(q=>q[0])),Math.min(...qs.map(q=>q[1])),Math.max(...qs.map(q=>q[2])),Math.max(...qs.map(q=>q[3]))];
 const project=(q,v)=>{const a=v.convertToViewportPoint(q[0],q[3]),b=v.convertToViewportPoint(q[2],q[1]);return [Math.floor(a[0]),Math.floor(a[1]),Math.ceil(b[0]),Math.ceil(b[1])];};
@@ -237,6 +238,24 @@ export function sealRetainedOrdinaryMountedLogical({sourceCurrent,current,doc,se
   return ()=>{try{return valid=Boolean(valid&&current()===true&&doc.fileDigest===edition&&doc.sections[section.p-1]===section&&section.units===units&&readings.every(r=>r.current()===true));}catch{return valid=false;}};
  }catch{return null;}
 }
+// The genuine ordinary scene already owns the exact foreign geometry and
+// independent raster/link inventory. Reuse its conservative affine source
+// protection; selected shear is still refused unless an existing selected
+// author proof is supplied by a different renderer. Legacy strict admission
+// deliberately remains unchanged.
+export function readRetainedOrdinaryProtectedGeometry({scene,raw,selected,list,view,OPS,annotations}={}){
+ try{
+  if(!(selected instanceof Set)||!Array.isArray(annotations)||annotations.some(a=>!rect(a.rect)))return null;
+  if(scene){
+   if(scene.raw!==raw||scene.list!==list||!Array.isArray(scene.annotations)||!same(annotations.map(a=>a.rect),scene.annotations.map(a=>a.rect)))return null;
+   const proof=readOrdinarySourceSceneGeometry(scene,selected,view,OPS);
+   if(!proof?.current()||!Array.isArray(proof.raster)||proof.raster.some(r=>!rect(r)))return null;
+   return Object.freeze({geometry:proof.native,raster:proof.raster,current:proof.current});
+  }
+  const geometry=atomicSourceProtectedGeometry(raw,selected,list,view,OPS,{fillGeometry:true,records:true,retainOrthogonalVectorText:true}),raster=rasterBounds(list,OPS);
+  return geometry&&Array.isArray(raster)&&raster.every(rect)?Object.freeze({geometry,raster,current:()=>true}):null;
+ }catch{return null;}
+}
 export async function prepareOrdinaryExactRecoveredVisual({doc,section,page,raw,list,OPS,byUnit,terms,body=null,selectedOrdinals=null,readPlacedTail=null,readPrimary=()=>null,approvedReadings=[],protectedApprovedOccurrences=null,mountedCurrent=null,sourceSession=null,source:sourceBytes=null,viewport,before,host,createCanvas,annotations=[],protectedBoxes=[],postCommit=()=>true,font='Noto Sans CJK TC',blocked,current,onStage}={}){
  const note=x=>{try{onStage?.(x);}catch{}},hold=x=>{const stage='retained-physical-'+(x.startsWith('source-exterior-pixel-')?'source-exterior':x)+'-held';if(isRetainedPhysicalStage(stage))note(stage);note(x);return null;},held=[],made=[],ownerHeld=(ordinal,stage,ordinals)=>{held.push({ordinal,stage,...(ordinals?{ordinals}:{})});note('retained-physical-owner-'+ordinal+'-'+stage+'-held');};
  try{
@@ -351,15 +370,16 @@ export async function prepareOrdinaryExactRecoveredVisual({doc,section,page,raw,
   if(!rows.length)return hold('no-source-owners');
   const ownerGroups=rows.flatMap(r=>r.lines.map(l=>l.ids)).sort((a,b)=>a[0]-b[0]),groups=protectedApprovedOccurrences?[ownerGroups.flat().sort((a,b)=>a-b)]:ownerGroups,hashes=scene?ordinarySelectedShowHashes(scene,{page,list,OPS,groups}):reviewedSingletonSelectedRawSHAs(list,OPS,groups);
   if(!hashes)return hold('show-hash');
-  const geometry=atomicSourceProtectedGeometry(raw,allRaw,list,viewport.viewBox,OPS,{fillGeometry:true,records:true,retainOrthogonalVectorText:true}),raster=rasterBounds(list,OPS);
-  if(!geometry||!Array.isArray(raster)||raster.some(r=>!rect(r))||annotations.some(a=>!rect(a.rect)))return hold('protected-inventory');
+  const protectedGeometry=readRetainedOrdinaryProtectedGeometry({scene,raw,selected:allRaw,list,view:viewport.viewBox,OPS,annotations});
+  if(!protectedGeometry?.current())return hold('protected-inventory');
+  const {geometry,raster}=protectedGeometry;
   // All actual non-text/raster/link pixels are preserved by the selected
   // alpha-only transaction; foreign text/raster/annotations are protected
   // geometrically as well. Vector envelopes do not substitute for actual
   // painted ink on independently white target pixels.
   const hard=[...geometry.filter(r=>r.kind!=='vector').map(r=>r.scope),...raster,...annotations.map(a=>a.rect)].map(q=>project(q,viewport)).concat(protectedBoxes),protectedAt=(x,y)=>hard.some(q=>contains(q,x,y));
   const W=before.width,H=before.height,old=before.getContext('2d').getImageData(0,0,W,H),prior=host.getImageData(0,0,W,H),make=(w,h)=>{const c=createCanvas(w,h);if(!c||c===before||c===host.canvas||made.includes(c)||c.width!==w||c.height!==h)throw Error('canvas');made.push(c);return c;};let active=true;
-  const live=()=>{try{return active=active&&current()&&ownerRaw.current()&&opCurrent()&&(scene?scene.current()&&(!protectedApprovedOccurrences||actualRoles?.current())&&shiftedRoleProofs.every(p=>p.current()):JSON.stringify(raw.items)===stamp)&&rows.every(r=>r.reading.current());}catch{return active=false;}};
+  const live=()=>{try{return active=active&&current()&&ownerRaw.current()&&opCurrent()&&protectedGeometry.current()&&(scene?scene.current()&&(!protectedApprovedOccurrences||actualRoles?.current())&&shiftedRoleProofs.every(p=>p.current()):JSON.stringify(raw.items)===stamp)&&rows.every(r=>r.reading.current());}catch{return active=false;}};
   // One shared selected-only clean plane at the exact retained display
   // viewport (zero original redraws). Offset crops can change raster
   // sampling and therefore cannot certify unchanged foreign pixels.

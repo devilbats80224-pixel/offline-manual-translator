@@ -6,6 +6,7 @@ import {createHash} from 'node:crypto';
 import {pdfDirectSourceSession,beginPdfUploadIdentity} from '../src/pdf-preview-session.mjs';
 import {readAdaptiveUploadSourcePage,createAdaptivePreviewSourceSession,acquireAdaptivePreviewSourcePage,closeAdaptivePreviewSourceSession} from '../src/adaptive-preview-source-session.mjs';
 import {readOrdinarySourceSceneGeometry} from '../src/ordinary-source-scene-geometry.mjs';
+import {readRetainedOrdinaryProtectedGeometry} from '../src/ordinary-exact-recovered-visual.mjs';
 import {atomicSourceProtectedGeometry} from '../src/pdf-native-atomic-removal-proof.mjs';
 test('actual source scene protects a foreign skewed italic label, independent ordinary source owner can proceed',async()=>{
  const d=await PDFDocument.create({updateMetadata:false}),p=d.addPage([480,300]),font=await d.embedFont(StandardFonts.Helvetica),ctx=d.context;
@@ -21,7 +22,11 @@ test('actual source scene protects a foreign skewed italic label, independent or
  assert.equal(atomicSourceProtectedGeometry(scene.raw,new Set([i]),scene.list,scene.view.viewBox,OPS,opts),null,'strict original native gate remains held');
  const actual=readOrdinarySourceSceneGeometry(scene,new Set([i]),scene.view.viewBox,OPS);assert.ok(actual?.current(),'ordinary foreign sheared geometry must not block independent owner');
  const q=actual.native.find(p=>p.index===j)?.scope;assert.ok(q&&q[0]<r.transform[4]&&q[1]<r.transform[5]&&q[2]>r.transform[4]+r.width&&q[3]>r.transform[5]+r.height*.8);
- assert.equal(actual.native.some(p=>p.kind==='native'&&p.index===i),false);assert.equal(readOrdinarySourceSceneGeometry(scene,new Set([j]),scene.view.viewBox,OPS),null,'no sheared target authoring authority');
+ assert.equal(actual.native.some(p=>p.kind==='native'&&p.index===i),false);
+ const args={scene,raw:scene.raw,selected:new Set([i]),list:scene.list,view:scene.view.viewBox,OPS,annotations:scene.annotations};
+ const retained=readRetainedOrdinaryProtectedGeometry(args);assert.ok(retained?.current());assert.deepEqual(retained.geometry,actual.native);assert.deepEqual(retained.raster,actual.raster);
+ assert.equal(readRetainedOrdinaryProtectedGeometry({...args,selected:new Set([j])}),null,'selected shear remains held');assert.equal(readRetainedOrdinaryProtectedGeometry({...args,raw:{...scene.raw}}),null,'wrong raw custody');
+ assert.equal(readRetainedOrdinaryProtectedGeometry({...args,scene:null}),null,'legacy strict gate still held');assert.equal(readOrdinarySourceSceneGeometry(scene,new Set([j]),scene.view.viewBox,OPS),null,'no sheared target authoring authority');
  const refused=[];const onRefusal=reason=>refused.push(reason);
  assert.equal(readOrdinarySourceSceneGeometry({...scene},new Set([i]),scene.view.viewBox,OPS,{onRefusal}),null,'forged scene cannot admit foreign geometry');
  assert.equal(readOrdinarySourceSceneGeometry(scene,new Set([j]),scene.view.viewBox,OPS,{onRefusal}),null);
