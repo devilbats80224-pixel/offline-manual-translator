@@ -224,7 +224,7 @@ export async function revalidateOrdinaryStoredDraft({source,target,context,proof
  // Only a complete native prose row is eligible for new local inference.
  // Unknown isolated IDs, fragments and protected printed roles stay held.
  if(typeof repair!=='function'||printedLiteralPolicy(source,{...context,maintenanceContext:context.maintenance}).preserve||
-    !/[.!?]$/u.test(source.trim())||(source.match(/[A-Za-z]{2,}/gu)?.length??0)<4||attempts.has(key)||attempts.size>=12)return held();
+    !/[.!?]$/u.test(source.trim())||(source.match(/[A-Za-z]{2,}/gu)?.length??0)<4||attempts.has(key))return held();
  attempts.add(key);
  let fixed;try{fixed=await repair(source);}catch{return held();}
  if(!current()||!boundDraftSourceCurrent(proof,source)||!fixed||fixed.untranslated||fixed.issue||typeof fixed.text!=='string'||

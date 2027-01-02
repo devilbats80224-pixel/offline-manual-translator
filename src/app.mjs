@@ -2033,7 +2033,7 @@ const fullSopDocumentImageReview=(j,fullPage)=>Boolean(fullSopOffline&&!__LITE__
 const originalOnlyCurrent=j=>j?.originalOnlySource===j?.doc&&originalNativeReadingCurrent(j.doc,j.sections)&&!j.incomplete&&!j.imageSections?.length&&!j.autoOcr;
 const readyDocument=j=>Boolean(j?.doc&&!j.error&&!awaitingImages(j)&&(j.originalOnlySource?originalOnlyCurrent(j):finished(j)||j.doc.hasEnglish===false&&ocrReady(j)));
 async function saveRepeat(j,{fromSnapshot=false}={}){
- if(fullSopOffline||j.storedQualityHeld||!$('repeat-enabled').checked||!readyDocument(j)||j.error||j.resumed||j.publicResultRevision||j.catalogMixed)return false;
+ if(fullSopOffline||j.storedQualityHeld||!$('repeat-enabled').checked||!readyDocument(j)||j.error||(j.resumed&&!j.storedDraftRepaired)||j.publicResultRevision||j.catalogMixed)return false;
  if(fromSnapshot&&automaticImageReview(j)&&!ocrReady(j))return false;
  const stamp=activeGlossary(j);
  if(j.doc.hasEnglish!==false&&j.glossary!==stamp||(j.autoOcr||fromSnapshot&&ocrReady(j))&&j.imageGlossary!==stamp)return;
@@ -3195,13 +3195,16 @@ function reviewedMemorySource(j,section,terms,current=()=>true){
 }
 // Recheck only ordinary saved PDF drafts; current reviewed/owner readings
 // keep their independent authority and established physical gates.
-async function recheckStoredOrdinary(j,section,u,ordinal,target,terms,context,approved,token,current,signal){
+async function recheckStoredOrdinary(j,section,u,ordinal,target,terms,context,approved,token,current,signal,{coldOwnerRecovery=false}={}){
  if(!j.doc.renderComparison)return null;
  const doc=j.doc,source=u.text,revision=()=>coverageRevision(j);
  const same=()=>current()&&j.doc===doc&&section.units[ordinal]===u&&u.text===source&&pageSourceContextCurrent(token,doc,section.p,revision());
  const sourceContext={maintenance:context.maintenanceContext,documentDigest:doc.fileDigest,sourcePage:section.p,sourceOrdinal:ordinal,nativePageLines:context.nativePageLines,nativePageUnits:section.units,nativePageRotation:section.view?.rotation,nativePageView:section.view};
  return revalidateOrdinaryStoredDraft({source,target,context:sourceContext,proof:{token,doc,page:section.p,ordinal,revision},current:same,approved,
-  repair:(session||signal)&&!reviewedMemoryOverride(j,u)?async text=>{
+  // A user-selected automatic reopen of a previously failed exact owner can
+  // start the local engine once even when neither an active session nor a
+  // running translation batch exists. This is local draft repair only.
+  repair:(session||signal||coldOwnerRecovery===true)&&!reviewedMemoryOverride(j,u)?async text=>{
    const pieces=modelInputForOwnedSource(text,()=>[text],true),drafts=[];
    const renderPart=(part,count)=>renderText(part,terms,(x,reason)=>translateOnDemand(x,signal,requestMeta('restore',context,u,reason)),{...context,sourceOrdinal:count===1?ordinal:null,bodyPrintedRole:count===1});
    for(const part of pieces){if(!same())return null;drafts.push(await renderPart(part,pieces.length));}
@@ -5788,13 +5791,14 @@ async function addOne(file,receipt=[],glossary='',imageSections=[],imageGlossary
        const approved=Boolean(provePublicResult&&j.publicResultRevision)||relation===target||canonicalMiraWipeReading(u.text,builtin.get(u))===target||
         isReviewedCorrection(corrections,memoryScopeFor(j),u.text,target)||Boolean(refreshedMemory&&!refreshedMemory.draft.untranslated&&refreshedMemory.draft.text===target)||
         Boolean(preserveInstruction(u.text)&&await verifySavedProcedure(u.text,target,restoreTerms,restoredContext));
-       const repaired=await recheckStoredOrdinary(j,sourcePage,u,k,target,restoreTerms,restoredContext,approved,storedToken,()=>receiptCurrent()&&j.doc===reviewedDoc&&reviewedMemory.current());
+       const coldOwnerRecovery=automatic&&!fullSopOffline&&!syntheticPublic&&!cancelled&&(originalReceipt.unresolved?.[k]===true||target===u.text||!/\p{Script=Han}/u.test(target));
+       const repaired=await recheckStoredOrdinary(j,sourcePage,u,k,target,restoreTerms,restoredContext,approved,storedToken,()=>!cancelled&&receiptCurrent()&&j.doc===reviewedDoc&&reviewedMemory.current(),undefined,{coldOwnerRecovery});
        if(repaired){
         storedChecked=true;
         if(!receiptCurrent()||storedToken&&!pageSourceContextCurrent(storedToken,j.doc,sourcePage.p,coverageRevision(j)))throw Error('原始頁面或用語已變更，請重新翻譯。');
         restoredRow.result[k]=repaired.text;(restoredRow.unresolved??=restoredRow.lines.map(()=>false))[k]=repaired.untranslated;restoredRow.review=true;
         restoredRow.caution ||= repaired.caution;provePublicResult=null;j.publicResultRevision=undefined;
-        if(repaired.untranslated)j.storedQualityHeld=true;
+        if(repaired.untranslated)j.storedQualityHeld=true;else j.storedDraftRepaired=true;
        }
        }
       if(restoredRow.unresolved?.[k]){j.incomplete=(j.incomplete??0)+1;keepOriginal();}
@@ -5902,7 +5906,7 @@ async function addFiles(files,{fullSopPage=0,nativeHostPreview=null,previewPlans
   const eligible=added.filter(j=>j.doc);
   if(eligible.every(readyDocument)){
     if(eligible.every(originalOnlyCurrent)){status('原文無需翻譯；直接預覽或儲存原格式，未進行辨識或翻譯。');return;}
-    for(const job of eligible){startPublicFor(job);queuePublicMaintenance(job);if(job.historyLegacy||job.officeDraftRefreshed||job.resumed&&!job.historyRestored)await saveHistory(job);}
+    for(const job of eligible){startPublicFor(job);queuePublicMaintenance(job);if(job.historyLegacy||job.officeDraftRefreshed||job.storedDraftRepaired||job.resumed&&!job.historyRestored)await saveHistory(job);if(job.storedDraftRepaired)await saveRepeat(job);}
     status(eligible.some(j=>j.sourceConflictReconciled)?'已沿用核對過的頁面；品名依原文翻譯，料號與數值照錄，請查看需要核對的段落。':eligible.every(j=>j.bundledDraftRevision)?'已直接沿用內建同版正文與圖字草稿，未重新翻譯或辨識。未確認圖字仍保留原圖。':eligible.every(j=>j.publicResultRevision)?(eligible.some(j=>j.incomplete)?'已套用網站已校對內容；有些段落仍需完成中文核對，請查看提示。':'已直接顯示網站內建的已校對譯文，未重新翻譯或辨識。'):'已沿用這份原檔上次的本機翻譯結果，未重新翻譯或辨識。仍有未確認的內容時，請核對原文。');
     for(const job of eligible)if(/^[a-f0-9]{64}$/u.test(job.doc?.fileDigest??'')){
       job.associationBatchTerminalCurrent=captureAssociationBatchTerminalCurrent(job);

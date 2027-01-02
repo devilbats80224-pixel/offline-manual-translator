@@ -383,3 +383,25 @@ test('actual figure owner compares before unrelated unresolved label and does no
   labels[1].box[0]=999;assert.equal(readImmediateGraphicReading(receipt,args),null);labels[1].box[0]=9;assert.equal(readImmediateGraphicReading(receipt,args),null);assert.equal(imageCoverage(x.doc,1,x.section,x.revision)[0].state,'reading-screen-clear','committed exact page owns its transferred screen without retaining the temporary OCR roster');
  }finally{release();await result;}
 });
+
+test('cold automatic restored owner performs one local recovery for the exact previously failed public source, not unrelated source rows',async()=>{
+ const {readFile}=await import('node:fs/promises'),{renderText}=await import('../src/core.mjs'),{modelInputForOwnedSource,composeSemanticChunkDraft,repairSemanticChunkDraft}=await import('../src/source-semantic-group.mjs'),{recoverActualModelCapacity}=await import('../src/actual-model-capacity-source.mjs'),{canonicalMiraWipeReading}=await import('../src/approved-domain-relations.mjs'),{acceptsApprovedEtchText}=await import('../src/etch-equipment-terms.mjs'),{acceptsApprovedBrandText}=await import('../src/approved-consumable-brands.mjs');
+ const source='Plasma etch chamber: defect reduction, defect analysis, defect classification, and vacuum seal.',target='電漿蝕刻腔室 減少缺陷、 缺陷分析、 缺陷分類及 真空密封。',app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8'),begin=app.indexOf('async function recheckStoredOrdinary('),end=app.indexOf('const uploadOutputReceipts=',begin);assert.ok(begin>=0&&end>begin);
+ const make=()=>{const f=boundFixture(source),section=f.doc.sections[0],u=section.units[0],job={doc:f.doc},proof=f.proof(),terms=new Map(),context={maintenanceContext:false,nativePageLines:section.units.map(x=>x.text)};let calls=0,allowed=true,overridden=false;
+ const bindings={session:null,coverageRevision:()=>proof.revision(),pageSourceContextCurrent,revalidateOrdinaryStoredDraft,reviewedMemoryOverride:()=>overridden,modelInputForOwnedSource,renderText,translateOnDemand:async text=>{calls++;assert.equal(text,source);return target;},requestMeta:()=>null,recoverActualModelCapacity,composeSemanticChunkDraft,repairSemanticChunkDraft,canonicalMiraWipeReading,acceptsApprovedEtchText,acceptsApprovedBrandText,__MOZILLA_ENGINE__:true};
+ const run=new Function(...Object.keys(bindings),app.slice(begin,end)+'return recheckStoredOrdinary;')(...Object.values(bindings));
+ return {f,section,u,job,proof,terms,context,calls:()=>calls,stop:()=>allowed=false,override:()=>overridden=true,run:(prior=source,coldOwnerRecovery=true,approved=false)=>run(job,section,u,0,prior,terms,context,approved,proof.token,()=>allowed,undefined,{coldOwnerRecovery})};};
+ const cold=make(),result=await cold.run();assert.equal(result.untranslated,false);assert.equal(result.text,target);assert.equal(cold.calls(),1);assert.equal(cold.section.units[1].text,source);assert.equal((await cold.run()).untranslated,true);assert.equal(cold.calls(),1);
+ const warm=make();assert.equal((await warm.run(source,false)).untranslated,true);assert.equal(warm.calls(),0);
+ const good=make();assert.equal(await good.run(target),null);assert.equal(good.calls(),0);
+ const approved=make();assert.equal(await approved.run(source,true,true),null);assert.equal(approved.calls(),0);
+ const stale=make();stale.stop();assert.equal((await stale.run()).untranslated,true);assert.equal(stale.calls(),0);
+ const user=make();user.override();assert.equal((await user.run()).untranslated,true);assert.equal(user.calls(),0);
+});
+
+test('all distinct stored source owners remain eligible beyond old arbitrary twelve-row limit without repeating a source owner',async()=>{
+ const source='The panel is visible with the indicator.',target='面板與指示器清楚可見。',units=Array.from({length:15},(_,i)=>({text:source,orig:source,boxes:[{x:1,y:10+i*15,w:50,h:12}]})),doc={fileDigest:'a'.repeat(64),renderComparison(){},sections:[{p:1,units}]},whole=captureDocumentSourceContext(doc),revision=['exact current terms'],proof=captureImageCoverageContext(doc,1,revision,whole);let calls=0;
+ assert.ok(proof);const run=ordinal=>revalidateOrdinaryStoredDraft({source,target:source,context:{maintenance:true},current:()=>true,proof:{token:proof,doc,page:1,ordinal,revision:()=>revision},repair:async()=>{calls++;return {text:target,untranslated:false};},accept:()=>true});
+ for(let i=0;i<units.length;i++)assert.equal((await run(i)).text,target);
+ assert.equal(calls,15);assert.equal((await run(14)).untranslated,true);assert.equal(calls,15);
+});
