@@ -36,3 +36,16 @@ test('same immutable upload session can borrow native source-only raw graph afte
  }finally{await direct.close();await foreign.close();}
  assert.equal(opens,3);assert.equal(rawReads,2,'one actual production raw read and one explicitly independent test witness only');
 });
+
+test('genuine current reopened ordinary scene admits exact original per-line native membership without pretending the parser raw object is original',async()=>{
+ const {readRetainedOrdinarySceneLineMembership}=await import('../src/ordinary-exact-recovered-visual.mjs'),{bindNativeItemOwnershipDocument}=await import('../src/native-item-ownership.mjs');
+ const d=await PDFDocument.create(),font=await d.embedFont(StandardFonts.Helvetica),p=d.addPage([240,120]);p.drawText('Synthetic retained source',{x:24,y:80,size:12,font});p.drawText('Protected adjacent source',{x:24,y:38,size:12,font});
+ const source=new Uint8Array(await d.save()),edition=H(source),sections=[{p:1}],open=data=>getDocument({data:new Uint8Array(data),disableFontFace:true,useSystemFonts:false,verbosity:VerbosityLevel.ERRORS}),direct=pdfDirectSourceSession({sourceBytes:source,readEdition:()=>edition,openSource:open}),doc={fileDigest:edition,sections},counts={paint:0};let origin,scene,token;
+ try{
+  await direct.withDocument(async(_pdf,lease)=>{origin=await sourceSessions.readAdaptiveUploadSourcePage({directLease:lease,source,edition,page:1,sections,OPS});assert.ok(origin);sections[0]=origin.extracted.section;doc.nativeSourceItemAt=bindNativeItemOwnershipDocument(sections,edition);});await direct.close();
+  await direct.withDocument(async(pdf,lease)=>{const page=await pdf.getPage(1);page.render=()=>{counts.paint++;assert.fail('source membership does not render');};token=sourceSessions.createAdaptivePreviewSourceSession({doc,source,page:1,edition,open,OPS,directLease:lease,borrowedPage:page,ordinaryVisual:true});assert.ok(token);scene=await sourceSessions.acquireAdaptivePreviewSourcePage(token,{doc,source,page:1,edition});assert.ok(scene?.current());assert.notEqual(scene.raw,origin.raw);assert.equal(nativeOwnedLineIndicesForPage(sections[0],0,scene.raw),null,'legacy raw identity rejects legitimate reopened scene');
+   const args={doc,section:sections[0],scene,ordinal:0};assert.deepEqual(readRetainedOrdinarySceneLineMembership(args),[[0]]);assert.deepEqual(readRetainedOrdinarySceneLineMembership({...args,ordinal:1}),[[1]]);assert.equal(readRetainedOrdinarySceneLineMembership({...args,scene:{...scene}}),null);assert.equal(readRetainedOrdinarySceneLineMembership({...args,doc:{...doc,nativeSourceItemAt:()=>null}}),null);
+   const item=scene.raw.items[0],old=item.str;item.str+=' foreign';assert.equal(readRetainedOrdinarySceneLineMembership(args),null);item.str=old;assert.equal(readRetainedOrdinarySceneLineMembership(args),null);assert.equal(counts.paint,0);await sourceSessions.closeAdaptivePreviewSourceSession(token);
+  });
+ }finally{if(token)await sourceSessions.closeAdaptivePreviewSourceSession(token);await direct.close();}
+});

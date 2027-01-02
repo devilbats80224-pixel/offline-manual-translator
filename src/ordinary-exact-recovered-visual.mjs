@@ -18,7 +18,7 @@ import {printedNumericInvariant} from './printed-literal-policy.mjs';
 import {admitsDomainSentence} from './domain-candidate-admission.mjs';
 import {conditionScreen,exactBrandOrder} from './whole-source-operational-screen.mjs';
 import {readSplitClipNativeInput} from './native-split-clip-runtime.mjs';
-import {nativeItemOwnershipForPage,nativeOwnedLineIndicesForPage,nativeOwnedPrimaryLineIndicesForDocument,captureOrdinaryCurrentNativeOwnerRaw} from './native-item-ownership.mjs';
+import {nativeItemOwnershipForPage,nativeOwnedLineIndicesForPage,nativeOwnedPrimaryLineIndicesForDocument,captureOrdinaryCurrentNativeOwnerRaw,captureNativeOwnedOrdinaryLineMemberships,readNativeOwnedMultilineLineIndicesAndOwner} from './native-item-ownership.mjs';
 import {ordinaryVisualTracePaintModesAllowed,ordinaryVisualSelectedModeZeroShowsDisjoint,captureBoundedNativeLogicalStyleTranscript,captureOrdinaryVisualLogicalSourceTranscript,ordinarySelectedShowHashes,reviewedSingletonSelectedRawSHAs} from './pdf-native-scoped-omission.mjs';
 import {matchBoundedNativeLineShows,matchRecoveredPhysicalLineShows,matchOwnedShiftedNativeLineShows} from './native-recovered-line-matching.mjs';
 import {bindOrdinaryPreviewDisplayShows,recoveredNativeDisplayTaskFinished} from './native-recovered-display-binding.mjs';
@@ -228,6 +228,20 @@ export function ordinarySupplementOffer(reading,{section,placements,atomicRemain
 export function matchesProtectedApprovedSceneOccurrence(expected,independent,physical=null){
  try{return !!expected&&!!independent&&expected.sourceSHA===independent.sourceSHA&&same(expected.indices,independent.indices)&&(physical?independent.current()===true&&physical.current()===true&&expected.geometrySHA===independent.anchorSHA&&same(physical.rows,independent.rows):expected.geometrySHA===independent.geometrySHA&&expected.role===independent.role);}catch{return false;}
 }
+// Reopened parser raw object identity/font handles are not the original
+// extraction identity. Both privately issued native owners must agree on
+// exact source/geometry/order, including every independent raw line in the
+// selected live ordinary source scene. No legacy raw identity is weakened.
+export function readRetainedOrdinarySceneLineMembership({doc,section,scene,ordinal}={}){
+ try{
+  if(!scene||doc?.sections?.[section?.p-1]!==section||!currentOrdinaryVisualOperatorScene(scene,{page:scene.page,list:scene.list})||!scene.current())return null;
+  const prior=captureNativeOwnedOrdinaryLineMemberships(doc,section.p,[ordinal])?.get(ordinal),p=prior&&readNativeOwnedMultilineLineIndicesAndOwner(prior,{doc,page:section.p,ordinal}),independent=scene.proofRows[ordinal],unit=section.units[ordinal],other=scene.independent.units[ordinal];
+  if(!p||!matchesProtectedApprovedSceneOccurrence(p.owner,independent)||unit?.orig!==other?.orig||unit?.text!==other?.text||!Array.isArray(other?.boxes)||!same(unit.boxes.map(box=>[box.text,box.orig,box.x,box.y,box.w,box.h,box.noOverlay]),other.boxes.map(box=>[box.text,box.orig,box.x,box.y,box.w,box.h,box.noOverlay])))return null;
+  const originalLines=p.receipt.lines.map(q=>q.indices),actual=nativeOwnedLineIndicesForPage(scene.independent,ordinal,scene.raw);
+  if(!actual||!same(originalLines,actual)||!same(actual.flat(),independent.indices)||!prior.current()||!scene.current()){scene.terminal();return null;}
+  return actual;
+ }catch{return null;}
+}
 export function currentApprovedNativeTargetPdfGeometry(entry,{doc,section,viewport}={}){
  try{const a=readAcceptedNativeBodyOccurrence(entry,{doc,section});if(!a||!viewport||viewport.rotation!==0)return null;
   const hits=approvedGeometry.rows.filter(r=>r.edition===doc.fileDigest&&r.page===section.p&&r.ordinal===a.ordinal&&r.sourceSHA===a.sourceSHA&&r.targetSHA===a.targetSHA&&r.evidenceSHA===a.evidenceSHA&&same(r.geometry.viewBox,viewport.viewBox)&&r.geometry.rotation===viewport.rotation&&r.geometry.userUnit===(viewport.userUnit??1));
@@ -311,7 +325,7 @@ export async function prepareOrdinaryExactRecoveredVisual({doc,section,page,raw,
     }
     return {lines,raw:a.nativeOwner.indices};
    }
-   const token=byUnit.get(u),proof=readSplitClipNativeInput(token,doc,section.p,u),owner=owners.rows[i],membership=nativeOwnedLineIndicesForPage(section,i,ownerRaw.raw);
+   const token=byUnit.get(u),proof=readSplitClipNativeInput(token,doc,section.p,u),owner=owners.rows[i],membership=scene?readRetainedOrdinarySceneLineMembership({doc,section,scene,ordinal:i}):nativeOwnedLineIndicesForPage(section,i,ownerRaw.raw);
    if(requireDamaged&&!proof){note('retained-physical-source-token-held');return {hold:'raw-owner'};}
    if(owner?.role!=='native-extraction-source-items-only'){note('retained-physical-source-role-held');return {hold:'raw-owner'};}
    if(!membership||membership.length!==u.boxes.length||!same(membership.flat(),owner.indices)){note('retained-physical-source-membership-held');return {hold:'raw-owner'};}
