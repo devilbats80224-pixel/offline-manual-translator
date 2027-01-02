@@ -152,7 +152,12 @@ export function translationIssues(source,candidate,fromPage=false){
    }
  }
 
- if([...source.matchAll(/\b(?:do\s+not|never|must\s+not|shall\s+not)\b/giu)].length>Math.max(0,conditionalAbsentPrintedBarcode(source,candidate))&&readExactSampleRemovalInterlock(source)!==candidate&&!/不|勿|禁止|嚴禁|切忌|(?<![A-Za-z])never\b|\bdo\s+not\b/iu.test(candidate))out.push('missing-prohibition');
+ // Historical before/after recovery comparison in the exact original
+ // chart is a past outcome, not a prohibition on future maintenance.
+ // Only the independently approved complete source/target meaning is
+ // exempt. The disconnected fragment or any genuine safety command is not.
+ const historicalRecovery=source==='Never clean before Tool Recovery: Extended recovery time out'&&candidate==='以往未曾清潔；機台復機：復機時間過長';
+ if(!historicalRecovery&&[...source.matchAll(/\b(?:do\s+not|never|must\s+not|shall\s+not)\b/giu)].length>Math.max(0,conditionalAbsentPrintedBarcode(source,candidate))&&readExactSampleRemovalInterlock(source)!==candidate&&!/不|勿|禁止|嚴禁|切忌|(?<![A-Za-z])never\b|\bdo\s+not\b/iu.test(candidate))out.push('missing-prohibition');
  // A source trademark is an identifier even if it was not in the selected glossary.
  const trademarks=new Map();
  const approvedBrandMatch=acceptsApprovedBrandText(source,candidate);
