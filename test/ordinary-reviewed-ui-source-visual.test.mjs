@@ -491,7 +491,14 @@ test('UIC original roughness rows with fractional source projection include thei
  const viewport={rotation:0,convertToViewportPoint:(x,y)=>[x*1200/792,(792-y)*1200/792]},before=createCanvas(928,1200),host=createCanvas(928,1200),g=before.getContext('2d'),h=host.getContext('2d');
  const actualBefore=process.env.UIC_ROW_BAND_ACTUAL_BEFORE,actualAfter=process.env.UIC_ROW_BAND_ACTUAL_AFTER;
  if(actualBefore&&actualAfter){const a=await readFile(actualBefore),b=await readFile(actualAfter);assert.equal(hash(a),'3a9a7f8f7c4f247bde1cd4029fff3315c1b74470bd719dc158e07f3721d6f983');assert.equal(hash(b),'16f63504fc603e0757e1d87ec776efccfa8497eca0522836ddcceaaa4d6ca556');g.drawImage(await loadImage(a),0,0);h.drawImage(await loadImage(b),0,0);}
- else {g.fillStyle='#f0f0f0';g.fillRect(0,0,928,1200);for(const c of cells){const q=currentReviewedUICellBox(owner,c,viewport);g.fillStyle='#111';g.font='7px sans-serif';g.fillText(c.source,q[0]+3,q[3]-1);}g.fillRect(290,679,2,1);h.drawImage(before,0,0);}
+ else {
+  // Synthetic source ink is a fixed raster, not OS-dependent fallback font
+  // metrics. The original-source actual branch above still proves the real
+  // glyphs; this branch isolates fractional row custody and foreign pixels.
+  g.fillStyle='#f0f0f0';g.fillRect(0,0,928,1200);
+  for(const c of cells){const q=currentReviewedUICellBox(owner,c,viewport);g.fillStyle='#111';for(let x=q[0]+3;x+2<q[2]-2;x+=4){g.fillRect(x,q[1]+2,1,Math.max(1,q[3]-q[1]-4));g.fillRect(x+1,q[1]+2,2,1);}}
+  g.fillRect(290,679,2,1);h.drawImage(before,0,0);
+ }
  const initial=h.getImageData(0,0,928,1200).data.slice(),boxes=[],rows=[];
  for(const cell of cells){
   assert.equal(reviewedUINaturalTargetRole({proof,owner,cell}),'reviewed-authored-ui-expanded-parameter-table-row');
