@@ -26,3 +26,11 @@ test('native worker excludes the host graphic producer and its source-only data,
  // A new worker consumer cannot actually import the host producer at all.
  await assert.rejects(build({...options,entryPoints:undefined,stdin:{contents:'import {readFreshReviewedGraphicSource} from "./fresh-reviewed-graphic-source.mjs"; console.log(readFreshReviewedGraphicSource())',resolveDir:new URL('../src/',import.meta.url).pathname},plugins:[nativeWorkerHostGraphicFence()],logLevel:'silent'}),/Native worker cannot import the host graphic source producer/);
 });
+
+test('native worker exact fingerprint includes approved semantic and local native action source dependencies',async()=>{
+ const recipe=await readFile(new URL('../build.mjs',import.meta.url),'utf8'),wf=recipe.indexOf('const nativeWorkerFiles='),wl=recipe.indexOf('if(new Set(nativeWorkerFiles)',wf);
+ for(const trainedPublic of [true,false]){
+  const exact=runInNewContext(recipe.slice(wf,wl)+'\n nativeWorkerFiles;',{trainedPublic});
+  for(const path of ['src/current-fo07-step27-semantic-revision.mjs','src/local-native-action-format.mjs','src/local-native-action-source.mjs'])assert.equal(exact.filter(x=>x===path).length,1,path);
+ }
+});
