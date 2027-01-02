@@ -50,7 +50,7 @@ import {readOrdinaryFastPagePlacementObservation} from './ordinary-rendered-page
 import {localBodyFailureProbe,recordCommittedLocalBodyFailures} from './local-body-failure-observation.mjs';
 import {prepareContextBatchPage,contextBatchDraft,prepareReviewedConflictAssociation,beginReviewedConflictAssociationCommit} from './reviewed-pair-app-bridge.mjs';
 import {readReviewedPublicContextualSeedPage,beginReviewedPublicSeedCommit} from './reviewed-public-contextual-seed.mjs';
-import {readAcceptedPageAssociation,prepareAcceptedNativeBodyPage} from './reviewed-accepted-page-associations.mjs';
+import {readAcceptedPageAssociation,prepareAcceptedNativeBodyPage,exactCurrentApprovedNativeBodyAuthority} from './reviewed-accepted-page-associations.mjs';
 import {beginReviewedPairCommit} from './reviewed-pair-index.mjs';
 import {bundledReviewedPairIndex,matchesBundledApprovedCompleteNativeProse} from './reviewed-pair-bundled.mjs';
 import {captureOrdinaryVisualQueueGeneration,captureDocumentRenderGeneration,publishLazyPreparedDraftRows,currentDocumentExport,capturePageRenderGeneration,captureReviewedFigureInput,captureDerivedFigure,retainReviewedFigure,bindCommittedRenderFrame,bindCommittedRenderFramePair,committedRenderFrameGeneration,committedRenderFrameCurrent,committedRenderFramePairCurrent,committedRenderFramePairBound,combineMountedPageRenderGenerations,effectiveFigureInput,stagedFigurePreviewCurrent,retainStagedFigurePreview,clearStagedFigurePreviews,requireCurrentRenderGeneration,StaleRenderGenerationError} from './current-render-generation.mjs';
@@ -6750,8 +6750,8 @@ async function translateJobs(selection=jobs,{focusPage=0,bodyFigurePrefetch=null
         // historical alignment, including a one-member recovered group.
         // Do not discard a physically stronger current split/native owner.
         const acceptedBodyReadings=!syntheticPublic&&alternatePageContext?prepareAcceptedNativeBodyPage({doc:coverageDoc,section:s,terms,context:renderContext,
-         current:batchCurrent,blocked:(u,accepted)=>batchOverridden(u)||batchReadings.has(u)||publicSeedReadings.has(u)||bundledBackfillReadings.has(u)||builtIn.has(u)||reviewedMemory.actions.has(u)||publicTechnicalPhraseReading(publicTechnical,u)||privateRows?.get(u)!=null||
-           (()=>{const canonical=readApprovedDomainRelation(u.text,renderContext.nativePageLines,renderContext);return canonical!==null&&canonical!==accepted?.translation;})()}):new Map();
+         current:batchCurrent,blocked:(u,accepted)=>batchOverridden(u)||builtIn.has(u)||reviewedMemory.actions.has(u)||publicTechnicalPhraseReading(publicTechnical,u)||privateRows?.get(u)!=null||
+           (!exactCurrentApprovedNativeBodyAuthority(accepted,{edition:coverageDoc.fileDigest,page:s.p,source:u.text})&&(batchReadings.has(u)||publicSeedReadings.has(u)||bundledBackfillReadings.has(u)||(()=>{const canonical=readApprovedDomainRelation(u.text,renderContext.nativePageLines,renderContext);return canonical!==null&&canonical!==accepted?.translation;})()))}):new Map();
         // A reviewed whole correction supersedes stale individual legacy
         // fragments before they reach a provider, without granting fragment
         // learning authority or overriding genuine user/current source roles.

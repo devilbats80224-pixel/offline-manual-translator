@@ -90,6 +90,13 @@ export function isSupersededCurrentNativeBodyTarget({edition,page,source,targetS
  const a=readAcceptedPageAssociation({edition,page,kind:'body',source}),p=readPositiveApprovedSense(source,{edition,page,kind:'body'});
  return a?.targetSHA==='468ff5e111c9d7ecfa663155d13be53b3881f0cc7823fdf6ac0a76f6359346bd'&&p?.scope==='exact-source-origin'&&p.targetSHA===a.targetSHA;
 }
+// This is an admission decision, not a generated-target filter. A unique
+// current exact original source approval may outrank a packaged older reading
+// or general publisher rule. The caller still proves current native ownership
+// and preserves private/user/source conflicts and stronger native roles.
+export function exactCurrentApprovedNativeBodyAuthority(approved,{edition,page,source}={}){
+ try{const a=readAcceptedPageAssociation({edition,page,kind:'body',source}),p=readPositiveApprovedSense(source,{edition,page,kind:'body'});return !!a&&p?.scope==='exact-source-origin'&&p.targetSHA===a.targetSHA&&approved?.sourceSHA===a.sourceSHA&&approved.targetSHA===a.targetSHA&&approved.translation===a.translation&&approved.evidenceSHA===a.evidenceSHA&&approved.edition===edition&&approved.page===page&&approved.kind==='body';}catch{return false;}
+}
 // Page-scoped approved whole target candidates for exact retained native
 // owner-vector reconstruction. These are only candidate target prefixes;
 // callers still rebind the complete current source SHA and approved origin.

@@ -70,3 +70,22 @@ test('current proven compact member groups win over omitted/older archive only, 
   assert.ok(ids.every(i=>!prepareApprovedWholeNativeCorrectionMembers({...args,compactBlocked:u=>u===s.units[ids[0]]}).has(s.units[i])));s.units[ids[1]].orig=s.units[ids[1]].text='changed';assert.equal(out.get(s.units[ids[0]]).current(),false);
  }
 });
+
+test('actual body candidate arbitration gives current exact original approval priority over older packaged/generic same source, not private native roles',async()=>{
+ const {readFile}=await import('node:fs/promises'),{createHash}=await import('node:crypto'),H=x=>createHash('sha256').update(x.normalize('NFC').replace(/\s/gu,'')).digest('hex');
+ const {prepareAcceptedNativeBodyPage,exactCurrentApprovedNativeBodyAuthority}=await import('../src/reviewed-accepted-page-associations.mjs'),{readApprovedDomainRelation}=await import('../src/approved-domain-relations.mjs');
+ const app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8'),from=app.indexOf('current:batchCurrent,blocked:(u,accepted)=>batchOverridden(u)||builtIn.has(u)||reviewedMemory.actions.has(u)||publicTechnicalPhraseReading'),to=app.indexOf('}):new Map();',from);assert.ok(from>=0&&to>from);
+ const callback=app.slice(from,to).split('blocked:')[1];assert.ok(callback.startsWith('(u,accepted)=>'));
+ const previous=callback.replace('!exactCurrentApprovedNativeBodyAuthority(accepted,{edition:coverageDoc.fileDigest,page:s.p,source:u.text})&&','true&&');assert.notEqual(previous,callback);
+ for(const [id,page,index,oldSHA]of [['uic-kla-p7',1,12,'acb6ac2cc5c816d9fbd935704d6059af1bb71829e57624f727673add5084d51c'],['foamtec-29',2,8,'2b0c67cb645ac9175000f814d41aeabbfe2e41ad570fc86d5ae46d578351ebad']]){
+  const p=packs.find(x=>x.id===id),s=structuredClone(p.nativeSkeleton[page-1]),sections=p.nativeSkeleton.map((x,i)=>i===page-1?s:structuredClone(x)),doc={fileDigest:p.rawSHA,sections,nativeSourceItemAt:bindNativeItemOwnershipDocument(sections,p.rawSHA)},u=s.units[index],lines=s.units.map(u=>u.orig),terms=parseGlossary(glossarySeed),context={nativeDocumentRef:doc,nativeSectionRef:s,nativePageUnits:s.units,nativePageView:s.view,nativePageRotation:s.view.rotation,nativePageLines:lines,documentDigest:p.rawSHA,sourcePage:page,sourceOrdinal:index,maintenanceContext:true};
+  const approved=readAcceptedPageAssociation({edition:p.rawSHA,page,kind:'body',source:u.orig});assert.ok(exactCurrentApprovedNativeBodyAuthority(approved,{edition:p.rawSHA,page,source:u.orig}));assert.notEqual(H(approved.translation),oldSHA);assert.equal(H(readApprovedDomainRelation(u.orig,lines,context)),oldSHA);
+  const hits=new Map([[u,{text:readApprovedDomainRelation(u.orig,lines,context)}]]),empty=new Map(),vars={batchOverridden:()=>false,builtIn:empty,reviewedMemory:{actions:empty},publicTechnicalPhraseReading:()=>null,publicTechnical:null,privateRows:empty,exactCurrentApprovedNativeBodyAuthority,coverageDoc:doc,s,batchReadings:hits,publicSeedReadings:hits,bundledBackfillReadings:hits,readApprovedDomainRelation,renderContext:context};
+  const bind=(src,extra={})=>new Function(...Object.keys(vars),'return '+src)(...Object.values({...vars,...extra}));const args={doc,section:s,terms,context,current:()=>true,ordinals:[index]};
+  assert.equal(prepareAcceptedNativeBodyPage({...args,blocked:bind(callback)}).size,0,'no private live native owner cannot mint authority');
+  const items=[],bindings=new Map();for(const b of u.boxes){bindings.set(b,[items.length]);items.push({str:b.text,dir:'ltr',transform:[b.h,0,0,b.h,b.x,b.y],width:b.w,height:b.h,hasEOL:true,fontName:b.styleRuns[0].fontName});}recordNativeItemOwnership({items},s,bindings);
+  assert.equal(prepareAcceptedNativeBodyPage({...args,blocked:bind(previous)}).size,0,'old generic/packaged priority wrongly preempted current source');const r=prepareAcceptedNativeBodyPage({...args,blocked:bind(callback)}).get(u);assert.ok(r?.current(),id);assert.equal(r.target,approved.translation);assert.equal(r.paintAuthority,false);assert.equal(r.saveAuthority,false);
+  for(const extra of [{batchOverridden:()=>true},{builtIn:hits},{reviewedMemory:{actions:hits}},{publicTechnicalPhraseReading:()=>({})},{privateRows:hits}])assert.equal(prepareAcceptedNativeBodyPage({...args,blocked:bind(callback,extra)}).size,0);
+  assert.equal(exactCurrentApprovedNativeBodyAuthority({...approved,targetSHA:'0'.repeat(64)},{edition:p.rawSHA,page,source:u.orig}),false);assert.equal(exactCurrentApprovedNativeBodyAuthority(approved,{edition:p.rawSHA,page:page+1,source:u.orig}),false);
+ }
+});
