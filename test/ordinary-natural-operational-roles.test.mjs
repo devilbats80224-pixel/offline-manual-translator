@@ -74,3 +74,13 @@ test('natural Taiwan existence conditions and ensuring wet deposits do not dry p
   for(const phrase of ['可以讓濕潤的沉積物乾在腔室內壁','將沉積物留在腔室內壁',''])assert.equal(conditionScreen(source,base+phrase+'（見圖 '+figure+'）。'),false);
  }
 });
+
+test('actual Unity all-capital publisher brand source keeps same trademark identities in canonical mixed-case traditional reading',async()=>{
+ const {default:p}=await import('../src/public-draft-result-pack.json',{with:{type:'json'}}),{readAcceptedPageAssociation}=await import('../src/reviewed-accepted-page-associations.mjs');const b=p.find(x=>x.id==='tel-unity-drm'),source=b.body[2].lines[7],target=readAcceptedPageAssociation({edition:b.rawSHA,page:3,kind:'body',source})?.translation??b.body[2].result[7];
+ assert.ok(exactBrandOrder(source,target));
+ assert.equal(exactBrandOrder(source,target.replace('UltraSOLV®','ScrubTIP®')),false);
+ assert.equal(exactBrandOrder(source,target.replace('ScrubTIP®','ScrubTIP™')),false);
+ assert.equal(exactBrandOrder(source,target.replace('ScrubTIP®','')),false);
+ assert.equal(exactBrandOrder(source,target+' ScrubTIP®'),false);
+ assert.equal(exactBrandOrder('Use UNKNOWN®','使用 Unknown®'),false,'no new arbitrary identity alias');
+});

@@ -712,7 +712,11 @@ export function conditionScreen(source,target,adjacent=null){
  const exactFind=conditionalFindInability(source,target);
  return exactFind>0&&sourceCount===targetCount+exactFind;
 }
-const canonicalBrandToken=printed=>{const canonical=approvedBrandTerm(printed);return canonical&&canonical.toLowerCase()===printed.toLowerCase()?canonical:printed;};
+// Publisher all-capital typography can represent the same reviewed
+// consumable identity as its mixed-case trademark spelling. Match only
+// established complete branded tokens and preserve each actual trademark.
+const exactCaseBrandNames=new Map([['ultrasolv','UltraSOLV'],['scrubtip','ScrubTIP']]);
+const canonicalBrandToken=printed=>{const m=printed.match(/^([A-Za-z]+)([®™℠])$/u),known=m&&exactCaseBrandNames.get(m[1].toLowerCase());if(known)return known+m[2];const canonical=approvedBrandTerm(printed);return canonical&&canonical.toLowerCase()===printed.toLowerCase()?canonical:printed;};
 export const exactBrandOrder=(source,target)=>{
  const tokenRows=t=>Array.from(t.matchAll(/(?<![A-Za-z0-9-])[A-Za-z][A-Za-z0-9-]{1,}[®™℠](?![A-Za-z0-9-])/gu),m=>({at:m.index,token:canonicalBrandToken(m[0])})),left=tokenRows(source),right=tokenRows(target),tokens=rows=>rows.map(r=>r.token),a=tokens(left),b=tokens(right);
  // English equipment + attachment is naturally modifier-first Chinese.
