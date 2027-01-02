@@ -174,10 +174,11 @@ export function extendOrdinaryAuthoredUnderlineDeltaSupports({supports,marks,pro
 // Render only the existing bounded no-text/source-mark planes with the
 // same exact source owner and verified display binding. The private receipt
 // is deliberately issued by this actual render path, not by a pixel caller.
-const sharedAuthoredMarkPlanes=new WeakMap();
-export async function renderOrdinarySharedAuthoredMarkPlane({marks,page,list,OPS,groups,hashes,canvas,context:g,viewport,box,omitMark,current}={}){
+const sharedAuthoredMarkPlanes=new WeakMap(),sharedAuthoredMarkVacancy=new WeakMap();
+export function readOrdinarySharedAuthoredMarkVacancy(proof,{mounted,clean,host,width,height}={}){const p=sharedAuthoredMarkVacancy.get(proof);return p&&p.mounted===mounted&&p.clean===clean&&p.host===host&&p.width===width&&p.height===height&&p.current()?p.allows:null;}
+export async function renderOrdinarySharedAuthoredMarkPlane({marks,page,list,OPS,groups,hashes,canvas,context:g,viewport,box,omitMark,preserveText=false,current}={}){
  try{
-  if(current?.()!==true||!Array.isArray(marks)||!marks.length||marks.some(m=>!issuedOrdinaryUnderlineBindings.has(m))||g?.canvas!==canvas||typeof omitMark!=='boolean')return null;
+  if(current?.()!==true||!Array.isArray(marks)||!marks.length||marks.some(m=>!issuedOrdinaryUnderlineBindings.has(m))||g?.canvas!==canvas||typeof omitMark!=='boolean'||typeof preserveText!=='boolean')return null;
   const {L,T,R,B}=box;
   if(![L,T,R,B].every(Number.isSafeInteger)||canvas.width!==R-L||canvas.height!==B-T)return null;
   const markRefs=marks.slice(),groupStamp=JSON.stringify(groups),hashStamp=JSON.stringify(hashes),viewStamp=()=>JSON.stringify([viewport.width,viewport.height,viewport.scale,viewport.rotation,viewport.transform,viewport.viewBox]),view=viewStamp(),boxStamp=JSON.stringify(box);
@@ -189,7 +190,7 @@ export async function renderOrdinarySharedAuthoredMarkPlane({marks,page,list,OPS
    if(!binding){binding=bindOrdinaryPreviewDisplayShows({sourceList:list,displayList:actual,ops:OPS,groups,hashes});paths=binding&&bindOrdinaryAuthoredUnderlineDisplay(marks,groups,binding,actual,OPS);}
    if(!binding?.sameList(actual)||!paths||actual!==display){valid=false;return false;}
    if(paths.has(i)){seen.add(i);return !omitMark;}
-   return !textOps.has(actual.fnArray[i]);
+   return preserveText||!textOps.has(actual.fnArray[i]);
   };
   const task=page.render({canvas,viewport,transform:[1,0,0,1,-L,-T],background:'white',operationsFilter:filter});
   await task.promise;
@@ -198,28 +199,34 @@ export async function renderOrdinarySharedAuthoredMarkPlane({marks,page,list,OPS
   const pixels=g.getImageData(0,0,canvas.width,canvas.height).data;
   if(!(pixels instanceof Uint8ClampedArray)||pixels.length!==canvas.width*canvas.height*4)return null;
   const sealed=pixels.slice(),live=()=>finished()&&sealed.every((v,i)=>v===pixels[i])&&g.getImageData(0,0,canvas.width,canvas.height).data.every((v,i)=>v===sealed[i]);
-  sharedAuthoredMarkPlanes.set(pixels,{marks,page,list,OPS,groups,hashes,viewport,box:boxStamp,omitMark,current,live});
+  sharedAuthoredMarkPlanes.set(pixels,{marks,page,list,OPS,groups,hashes,viewport,box:boxStamp,omitMark,preserveText,current,live});
   return pixels;
  }catch{return null;}
 }
 function currentSharedAuthoredMarkPair(marks,noText,markFree,current){
  try{
   const a=sharedAuthoredMarkPlanes.get(noText),b=sharedAuthoredMarkPlanes.get(markFree);
-  return !!a&&!!b&&a!==b&&a.omitMark===false&&b.omitMark===true&&a.marks===marks&&b.marks===marks&&a.current===current&&b.current===current&&['page','list','OPS','groups','hashes','viewport','box'].every(k=>a[k]===b[k])&&a.live()&&b.live()&&current()===true;
+  return !!a&&!!b&&a!==b&&a.omitMark===false&&b.omitMark===true&&!a.preserveText&&!b.preserveText&&a.marks===marks&&b.marks===marks&&a.current===current&&b.current===current&&['page','list','OPS','groups','hashes','viewport','box'].every(k=>a[k]===b[k])&&a.live()&&b.live()&&current()===true;
  }catch{return false;}
 }
 
+// Compare an independently rendered exact authored path omission retaining ALL
+// text to its text-free counterpart. A nominal foreign text envelope may
+// overlap the actual selected path, but no visible text may be removed there.
+function currentSharedAuthoredMarkTextVacancy(marks,markFree,fullTextMarkFree,current){
+ try{const a=sharedAuthoredMarkPlanes.get(markFree),b=sharedAuthoredMarkPlanes.get(fullTextMarkFree);return !!a&&!!b&&a!==b&&a.omitMark&&b.omitMark&&!a.preserveText&&b.preserveText&&a.marks===marks&&b.marks===marks&&a.current===current&&b.current===current&&['page','list','OPS','groups','hashes','viewport','box'].every(k=>a[k]===b[k])&&a.live()&&b.live()&&current()===true;}catch{return false;}
+}
 // Independent completed local no-text source crop with only its exact
 // authored path omitted. Prove every actual source mark delta before
 // using that plane for a partial shared SHOW. No foreign ink, unrelated
 // backing change, arbitrary mark envelope, or guessed white restoration.
-export function proveOrdinarySharedAuthoredMarkDelta({marks,project,mounted,host,noText,markFree,width:w,height:h,supports,blocked,retainedVector,foreignTextBlocked,current,onRefusal}={}){
+export function proveOrdinarySharedAuthoredMarkDelta({marks,project,mounted,host,noText,markFree,width:w,height:h,supports,blocked,retainedVector,foreignTextBlocked,fullTextMarkFree,hardBlocked,current,onRefusal}={}){
  const refuse=reason=>{try{onRefusal?.(reason);}catch{}return null;};
  try{
   const valid=q=>rect(q)&&q.every(Number.isSafeInteger)&&q[0]>=0&&q[1]>=0&&q[2]<=w&&q[3]<=h,inside=(q,x,y)=>q[0]<=x&&x<q[2]&&q[1]<=y&&y<q[3],eq=(a,b)=>a.length===b.length&&a.every((v,i)=>v===b[i]),paper=[255,255,255,255];
   if(current?.()!==true||!Number.isSafeInteger(w)||!Number.isSafeInteger(h)||w<=0||h<=0||![mounted,host,noText,markFree].every(p=>p instanceof Uint8ClampedArray&&p.length===w*h*4)||!Array.isArray(marks)||!marks.length||marks.some(m=>!issuedOrdinaryUnderlineBindings.has(m))||!Array.isArray(supports)||!supports.length||supports.some(q=>!valid(q))||typeof project!=='function'||![blocked,retainedVector,foreignTextBlocked].every(f=>typeof f==='function'))return refuse('input');
   const actual=marks.map(m=>({box:project(m.sourceBox),ink:inkRGB(m.style.ink)})),counts=actual.map(()=>0),runs=[],extra=[];
-  let exactPairedPlane=null;
+  let exactPairedPlane=null;const exactTextVacancy=typeof hardBlocked==='function'&&currentSharedAuthoredMarkTextVacancy(marks,markFree,fullTextMarkFree,current),clearCells=new Set();
   if(actual.some(m=>!valid(m.box)||!m.ink)||actual.some((m,i)=>actual.slice(i+1).some(n=>overlap(m.box,n.box))))return refuse('mark-geometry');
   for(let y=0;y<h;y++){
    let run=-1,out=-1;
@@ -228,16 +235,22 @@ export function proveOrdinarySharedAuthoredMarkDelta({marks,project,mounted,host
     if(changed){
      const own=actual.flatMap((m,i)=>inside(m.box,x,y)?[i]:[]),a=noText.subarray(k,k+4),b=markFree.subarray(k,k+4);
      if(own.length!==1)return refuse('mark-owner');
-     if(blocked(x,y))return refuse('blocked');
+     const foreign=blocked(x,y)||foreignTextBlocked(x,y);
      if(retainedVector(x,y))return refuse('retained-vector');
-     if(foreignTextBlocked(x,y))return refuse('foreign-text');
+     if(foreign){
+      // The actual source path is uniquely bound; the full-text omission
+      // must expose the same backing, otherwise a genuine visible foreign
+      // glyph is here. Never use this for a raster/link/vector obstacle.
+      if(!exactTextVacancy||hardBlocked(x,y)||!eq(b,fullTextMarkFree.subarray(k,k+4))||!eq(a,mounted.subarray(k,k+4))||!eq(a,host.subarray(k,k+4)))return refuse(blocked(x,y)?'blocked':'foreign-text');
+      clearCells.add(y*w+x);
+     }
      if(!eq(b,paper))return refuse('backing');
      if(!quantizedOrdinaryAuthoredInk(a,b,actual[own[0]].ink)){
       // Exact same-source omission is stronger than a mathematical one-alpha
       // model of renderer endpoint rounding. Only the complete paired task
       // witness and an unchanged mounted/host mark pixel may use this path.
       exactPairedPlane??=currentSharedAuthoredMarkPair(marks,noText,markFree,current);
-      if(!exactPairedPlane||a[3]!==255||!eq(a,mounted.subarray(k,k+4))||!eq(a,host.subarray(k,k+4)))return refuse('ink');
+      if(!(exactPairedPlane||exactTextVacancy&&eq(b,fullTextMarkFree.subarray(k,k+4)))||a[3]!==255||!eq(a,mounted.subarray(k,k+4))||!eq(a,host.subarray(k,k+4)))return refuse('ink');
      }
      if(!eq(mounted.subarray(k,k+4),host.subarray(k,k+4)))return refuse('host-current');
      counts[own[0]]++;if(run<0)run=x;
@@ -246,7 +259,7 @@ export function proveOrdinarySharedAuthoredMarkDelta({marks,project,mounted,host
     if(outside&&out<0)out=x;else if(!outside&&out>=0){extra.push(Object.freeze([out,y,x,y+1]));out=-1;}
    }
   }
-  if(!current())return refuse('current');if(!counts.every(n=>n>0))return refuse('mark-coverage');return Object.freeze({runs:Object.freeze(runs),supports:Object.freeze([...supports,...extra]),counts:Object.freeze(counts),sourceOnly:true,paintAuthority:false,saveAuthority:false});
+  if(!current())return refuse('current');if(!counts.every(n=>n>0))return refuse('mark-coverage');const proof=Object.freeze({runs:Object.freeze(runs),supports:Object.freeze([...supports,...extra]),counts:Object.freeze(counts),sourceOnly:true,paintAuthority:false,saveAuthority:false});sharedAuthoredMarkVacancy.set(proof,{mounted,clean:markFree,host,width:w,height:h,current,allows:(x,y)=>{const k=(y*w+x)*4;return current()===true&&clearCells.has(y*w+x)&&eq(noText.subarray(k,k+4),mounted.subarray(k,k+4))&&eq(noText.subarray(k,k+4),host.subarray(k,k+4))&&eq(markFree.subarray(k,k+4),fullTextMarkFree.subarray(k,k+4));}});return proof;
  }catch{return refuse('exception');}
 }
 // The source text interval can be narrower than the independently selected
@@ -333,7 +346,7 @@ export function verifyOrdinaryAuthoredUnderlineClean({marks,shows=[],project,mou
    for(let y=q[1];y<q[3];y++)for(let x=q[0];x<q[2];x++){
     const k=(y*w+x)*4,a=pixel(original,k),b=pixel(mounted,k),c=pixel(clean,k),j=pixel(host,k),z=pixel(merged,k);
     if(blocked(x,y)){
-     if(eq(a,back)&&eq(a,b)&&eq(a,c)&&eq(a,j)&&eq(a,z))continue;
+     if(eq(a,b)&&eq(a,c)&&eq(a,j)&&eq(a,z))continue;
      return 'protected';
     }
     if(!eq(c,back))return 'protected';

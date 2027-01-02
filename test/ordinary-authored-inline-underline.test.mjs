@@ -105,6 +105,10 @@ test('exact Fo09 p3 projected underline envelope retains untouched protected pap
  assert.equal(verifyOrdinaryAuthoredUnderlineClean(args),'current');
  for(const k of ['original','clean','mounted','host','merged']){const changed=args[k].slice();set(changed,11,3,[0,0,0,255]);assert.equal(verifyOrdinaryAuthoredUnderlineClean({...args,[k]:changed}),'protected');}
  assert.equal(verifyOrdinaryAuthoredUnderlineClean({...args,blocked:()=>true}),'protected');
+ // The neighboring glyph is visible in the conservative mark bounding box,
+ // but remains identical in every plane and hence isn't selected for removal.
+ const unchangedForeign=Object.fromEntries(['original','clean','mounted','host','merged'].map(k=>{const a=args[k].slice();set(a,11,3,[0,0,0,255]);return [k,a];}));
+ assert.equal(verifyOrdinaryAuthoredUnderlineClean({...args,...unchangedForeign}),'current');
  assert.equal(verifyOrdinaryAuthoredUnderlineClean({...args,current:()=>false}),'scope');
 });
 
@@ -338,7 +342,7 @@ test('shared authored mark refusal reports exact owner and closed first physical
 });
 
 test('Unity3 actual retained endpoint colors require exact paired source omission, not a relaxed RGB rule',async()=>{
- const {renderOrdinarySharedAuthoredMarkPlane,proveOrdinarySharedAuthoredMarkDelta}=await import('../src/ordinary-authored-inline-underline.mjs');
+ const {renderOrdinarySharedAuthoredMarkPlane,proveOrdinarySharedAuthoredMarkDelta,readOrdinarySharedAuthoredMarkVacancy}=await import('../src/ordinary-authored-inline-underline.mjs');
  const {reviewedSingletonSelectedRawSHAs}=await import('../src/pdf-native-scoped-omission.mjs');
  const {quantizedOrdinaryAuthoredInk}=await import('../src/ordinary-selected-source-delta.mjs');
  const f=fixture({code:'HT4790',source:'Use HT4790',target:'使用 HT4790'}),marks=bindOrdinaryAuthoredUnderline(f);
@@ -349,12 +353,12 @@ test('Unity3 actual retained endpoint colors require exact paired source omissio
  const samples=[[46,137,203,255],[232,242,250,255],[23,124,197,255]];
  assert.ok(samples.every(p=>!quantizedOrdinaryAuthoredInk(p,[255,255,255,255],[0,112,192])));
  const painted=paper.slice();samples.forEach((p,i)=>painted.set(p,((1*w)+i+1)*4));
- let valid=true,finished=true;
+ let valid=true,finished=true,foreignInk=false;
  const current=()=>valid;
  const page={pageNumber:1,objs:{},commonObjs:{},render(params){
   const pass=display.fnArray.map((_,i)=>params.operationsFilter(i,display));
-  assert.equal(pass[1],false); // every text operation omitted in both planes
   params.canvas.pixels.set(pass[3]?painted:paper);
+  if(pass[1]&&foreignInk)params.canvas.pixels.set([0,0,0,255],((1*w)+2)*4);
   return {promise:Promise.resolve(),_internalRenderTask:{running:!finished,cancelled:false,graphicsReady:true,_pageIndex:0,objs:this.objs,commonObjs:this.commonObjs,params,_operationsFilter:params.operationsFilter,operatorList:display,operatorListIdx:display.fnArray.length}};
  }};
  const render=async(omitMark,other={})=>{
@@ -372,6 +376,36 @@ test('Unity3 actual retained endpoint colors require exact paired source omissio
  assert.equal(proveOrdinarySharedAuthoredMarkDelta({...args,blocked:()=>true}),null);
  assert.equal(proveOrdinarySharedAuthoredMarkDelta({...args,foreignTextBlocked:()=>true}),null);
  assert.equal(proveOrdinarySharedAuthoredMarkDelta({...args,retainedVector:()=>true}),null);
+ // R10 actual owner7 now refuses the nominal foreign envelope. An exact
+ // independent source omission retaining all text distinguishes actual
+ // visible foreign ink from a conservative raw rectangle's empty edge.
+ // Actual retained source metadata SHA112da321... owner8 raw111 upper
+ // envelope y514.2; owner7 HT1748/HT1790 marks begin y514.5. They are
+ // physically disjoint in source space but project into the same raster
+ // row at actual R10 viewport 928×1200. Do not confuse this with visible ink.
+ const projectActual=([L,T,R,B])=>[Math.floor(L*1200/792),Math.floor((792-B)*1200/792),Math.ceil(R*1200/792),Math.ceil((792-T)*1200/792)];
+ const actualNeighbor=projectActual([209.04,501,557.916,514.2]);
+ assert.deepEqual(actualNeighbor,[316,420,846,441]);
+ for(const authored of [[417.6000061035156,514.5,464.70001220703125,515.7000122070312],[510.8999938964844,514.5,558,515.7000122070312]]){
+  assert.ok(authored[1]>514.2);const p=projectActual(authored);assert.equal(p[3],421);assert.ok(p[0]<actualNeighbor[2]&&p[2]>actualNeighbor[0]&&p[3]>actualNeighbor[1]);
+ }
+ const full=await render(true,{preserveText:true}),foreign=(x,y)=>y===1&&x===2;
+ const overlaps={...args,blocked:foreign,foreignTextBlocked:foreign,hardBlocked:()=>false,fullTextMarkFree:full.pixels};
+ assert.equal(proveOrdinarySharedAuthoredMarkDelta({...overlaps,fullTextMarkFree:undefined}),null);
+ const resolved=proveOrdinarySharedAuthoredMarkDelta(overlaps);assert.ok(resolved);
+ const admission={mounted:args.mounted,clean:args.markFree,host:args.host,width:w,height:h};
+ const vacant=readOrdinarySharedAuthoredMarkVacancy(resolved,admission);assert.ok(vacant(2,1));assert.equal(vacant(1,1),false);
+ assert.equal(readOrdinarySharedAuthoredMarkVacancy({...resolved},admission),null);
+ const {projectOrdinarySharedSelectedClean,mergeCurrentOrdinarySelectedSource}=await import('../src/pdf-local-multiline-preview.mjs'),{matchOwnedSharedShowLine}=await import('../src/native-shared-show-owner-source.mjs'),{default:sharedFixture}=await import('./fixtures/native-shared-show-owner-source-current.json',{with:{type:'json'}});
+ const raw=structuredClone(sharedFixture.cases[0]),token=matchOwnedSharedShowLine(raw.rows,raw.scope,raw.box,raw.raw,raw.indices,current);assert.ok(token?.current());
+ const input={mounted:args.mounted,clean:args.markFree,host:args.host,width:w,height:h,supports:resolved.supports,selectedShows:resolved.runs,foreign:[[2,1,3,2]],sharedSourceOwners:[token]};
+ assert.equal(projectOrdinarySharedSelectedClean(input),null);
+ assert.equal(projectOrdinarySharedSelectedClean({...input,sourceMarkProof:{...resolved}}),null);
+ const isolated=projectOrdinarySharedSelectedClean({...input,sourceMarkProof:resolved});assert.deepEqual(isolated,paper);
+ const cleared=mergeCurrentOrdinarySelectedSource({...input,localOriginal:input.mounted,clean:isolated,blocked:(x,y)=>foreign(x,y)&&!vacant(x,y)});assert.deepEqual(cleared.pixels,paper);
+ assert.equal(proveOrdinarySharedAuthoredMarkDelta({...overlaps,hardBlocked:foreign}),null);
+ foreignInk=true;const visible=await render(true,{preserveText:true});assert.equal(proveOrdinarySharedAuthoredMarkDelta({...overlaps,fullTextMarkFree:visible.pixels}),null);foreignInk=false;
+ assert.equal(proveOrdinarySharedAuthoredMarkDelta({...overlaps,fullTextMarkFree:full.pixels.slice()}),null);
  finished=false;assert.equal((await render(true)).pixels,null);finished=true;
  n.canvas.pixels.set([1,2,3,255],24);assert.equal(proveOrdinarySharedAuthoredMarkDelta(args),null,'changed original plane invalidates actual task witness');
  valid=false;assert.equal(proveOrdinarySharedAuthoredMarkDelta(args),null);
