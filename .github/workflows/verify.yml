@@ -2185,7 +2185,10 @@ jobs:
       - name: Exact reviewed photo source owners and visible body holds
         if: matrix.lane == 'raster-foam25-ordinary'
         timeout-minutes: 3
+        env:
+          FO25_UNIFORM_SOURCE: fixed-public-fixtures/fixtures/foamtec-25.pdf
         run: |
+          node --test test/ordinary-uniform-authored-local-source.test.mjs
           node test/retrospective-photo-source-fo28-remaining.mjs fixed-public-fixtures/fixtures
           node test/fo25-mixed-original-photo-source.mjs fixed-public-fixtures/fixtures/foamtec-25.pdf fixed-public-fixtures/fixtures/foamtec-27.pdf
           node test/current-reviewed-cover-graphic-source-fixture.mjs fixed-public-fixtures/fixtures
