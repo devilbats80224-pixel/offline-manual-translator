@@ -43,3 +43,14 @@ test('all existing deterministic browser fixture worker handlers honor actual na
 
 import {createLocalNativeActionSnapshot} from '../src/local-native-action-format.mjs';
 test('test-only synthetic model acknowledges current inventory protocol, without authorizing any target',()=>{ const snapshot=createLocalNativeActionSnapshot();const fail=()=>{throw Error('inventory cannot infer')};assert.deepEqual(fixtureTranslationReply({type:'native-inventory',snapshot},fail),{handled:true,value:snapshot.revision});assert.throws(()=>fixtureTranslationReply({type:'native-inventory',snapshot:{...snapshot,revision:'wrong'}},fail),/invalid synthetic inventory/);});
+
+test('public bibliography unsupported-source fixture completes only engine health, then returns genuinely unsupported owner with no authority',async()=>{
+ const {readFile}=await import('node:fs/promises'),code=await readFile(new URL('./public-excerpt-browser.mjs',import.meta.url),'utf8'),marker='Worker.prototype.postMessage=function(m,...args){';
+ const start=code.indexOf(marker)+marker.length,end=code.indexOf('};});',start);assert.ok(start>=marker.length&&end>start);
+ const state={fixtureTranslationReply,fixtureUnsupportedTranslationCalls:0},replies=[],owner={dispatchEvent:e=>replies.push(e.data.value)};
+ const handle=new Function('m','args','globalThis','queueMicrotask','send','MessageEvent',code.slice(start,end));
+ const run=m=>handle.call(owner,m,[],state,f=>f(),()=>assert.fail('unexpected real allocation'),class{constructor(_type,opts){Object.assign(this,opts);}});
+ run({type:'translate',id:1,text:'Safety check',nativeScope:null});const health=replies.shift();assert.equal(resolveTrainedMozillaResult('Safety check',health,null),'安全檢查');assert.equal(health.exactNativeAction,false);assert.equal(state.fixtureUnsupportedTranslationCalls,0);
+ const source='Plasma etch chamber: defect reduction, defect analysis, defect classification, and vacuum seal.';
+ run({type:'translate-batch',id:2,sources:[source],nativeScopes:[null]});const [unsupported]=replies.shift();assert.equal(resolveTrainedMozillaResult(source,unsupported,null),'unverified word sequence');assert.equal(unsupported.exactNativeAction,false);assert.equal(unsupported.provisional,true);assert.equal(state.fixtureUnsupportedTranslationCalls,1);
+});

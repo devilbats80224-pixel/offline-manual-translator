@@ -51,7 +51,7 @@ try{
  // claim that the current model fails to translate this known public phrase.
  if(unsupportedProvider){
   await installFixtureTranslationReply(ctx);
-  await ctx.addInitScript(()=>{if(sessionStorage.getItem('fixture-provider-recovered'))return;globalThis.fixtureUnsupportedTranslationCalls=0;const send=Worker.prototype.postMessage;Worker.prototype.postMessage=function(m,...args){const reply=globalThis.fixtureTranslationReply(m,()=>{globalThis.fixtureUnsupportedTranslationCalls++;return 'unverified word sequence';});if(reply.handled){queueMicrotask(()=>this.dispatchEvent(new MessageEvent('message',{data:{type:'result',id:m.id,value:reply.value}})));return;}return send.call(this,m,...args);};});
+  await ctx.addInitScript(()=>{if(sessionStorage.getItem('fixture-provider-recovered'))return;globalThis.fixtureUnsupportedTranslationCalls=0;const send=Worker.prototype.postMessage;Worker.prototype.postMessage=function(m,...args){const reply=globalThis.fixtureTranslationReply(m,text=>{if(text==='Safety check')return '安全檢查';globalThis.fixtureUnsupportedTranslationCalls++;return 'unverified word sequence';});if(reply.handled){queueMicrotask(()=>this.dispatchEvent(new MessageEvent('message',{data:{type:'result',id:m.id,value:reply.value}})));return;}return send.call(this,m,...args);};});
  }
 
  // Synthetic file only: treat its exact binary SHA as registered. This is
