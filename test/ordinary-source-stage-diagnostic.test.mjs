@@ -102,3 +102,15 @@ test('final ordinary source failure split survives the production logger and evi
   assert.equal(isRetainedPhysicalStage('ordinary-final-source-private-held'),false);
  }finally{console.info=info;if(orig)Object.defineProperty(globalThis,flag,orig);else delete globalThis[flag];}
 });
+
+test('retained recovery source route reports only closed scene acquisition and legacy operator proof refusals',async()=>{
+ const {ordinarySourceStage,isRetainedPhysicalStage}=await import('../src/ordinary-source-stage-diagnostic.mjs');
+ const {ordinaryVisualStageEvidence,appendOrdinaryVisualStageEvidence}=await import('../src/ordinary-visual-completion.mjs');
+ const flag='__paperflowSourceStageDiagnostics',orig=Object.getOwnPropertyDescriptor(globalThis,flag),info=console.info,seen=[],entries=[];
+ const cases=['retained-physical-final-route-shared-session','retained-physical-final-route-retained-page-scene','retained-physical-final-route-retained-raw-scene','retained-physical-final-route-no-retained-scene','retained-physical-source-scene-session-absent-held','retained-physical-source-scene-acquire-absent-held','retained-physical-source-scene-current-held','retained-physical-source-scene-page-held','retained-physical-source-scene-operator-held','retained-physical-source-scene-viewport-held','retained-physical-source-transcript-legacy-seal-held','retained-physical-source-transcript-legacy-current-held'];
+ try{Object.defineProperty(globalThis,flag,{value:true,configurable:true});console.info=(...a)=>seen.push(a);
+  for(const stage of cases){assert.ok(isRetainedPhysicalStage(stage));ordinarySourceStage(stage);appendOrdinaryVisualStageEvidence(entries,ordinaryVisualStageEvidence({stage},24));}
+  assert.deepEqual(seen,cases.map(stage=>['paperflow-source-stage',stage]));assert.deepEqual(entries,cases.map(stage=>({stage,elapsedMs:24})));
+  assert.equal(isRetainedPhysicalStage('retained-physical-final-route-private-token'),false);
+ }finally{console.info=info;if(orig)Object.defineProperty(globalThis,flag,orig);else delete globalThis[flag];}
+});

@@ -6437,6 +6437,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
               return live()?Object.freeze({ordinal,source,target:translation,current:live}):null;
             }catch{return null;}};
             adaptiveNote('retained-physical-enter');
+            adaptiveNote('retained-physical-final-route-'+(ordinarySharedAdaptiveSource?'shared-session':retainedPageScene?'retained-page-scene':retainedRawScene?'retained-raw-scene':'no-retained-scene'));
             const recovered=await prepareOrdinaryExactRecoveredVisual({doc:sourceOwnerDocument,section:s,page:originalPage,raw:await readOriginalRaw(),list:opList,OPS:pdfjs.OPS,byUnit,terms:artworkControl.nativeRetainedOrdinaryTerms,body:artworkControl.nativeRetainedOrdinaryBody,selectedOrdinals:ordinals,readPlacedTail,sourceSession:ordinarySharedAdaptiveSource,source:ordinarySharedAdaptiveSource?readAdaptivePreviewSessionSource(ordinarySharedAdaptiveSource,{doc:sourceOwnerDocument,page:s.p,edition:exactEdition}):null,viewport:canvasViewport,before:directCanvases[0],host:target,createCanvas:(w,h)=>Object.assign(document.createElement('canvas'),{width:w,height:h}),annotations:await readOriginalAnnotations(),blocked,current,onStage:adaptiveNote});
             if(recovered)adaptiveNote('retained-physical-prepared');
             if(recovered?.current()&&recovered.commit()&&recovered.current()){
