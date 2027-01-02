@@ -4,17 +4,21 @@ import {resolveTrainedMozillaResult} from '../src/trained-mozilla-product-author
 
 test('public fallback and consent deliberately unverified model replies use the exact selected wire',async()=>{
  for(const file of ['public-sentence-fallback-browser.mjs','consented-excerpts-browser.mjs']){
-  const source=await readFile(new URL(file,import.meta.url),'utf8'),first=source.indexOf("if(m?.type==='translate'){"),last=source.indexOf('queueMicrotask',first);
-  assert.ok(first>=0&&last>first);const response=new Function('m',source.slice(first,last)+'return value;}') ;
+  const source=await readFile(new URL(file,import.meta.url),'utf8');
+  const {fixtureTranslationReply}=await import('./fixture-translation-worker-protocol.mjs');
+  assert.match(source,/await installFixtureTranslationReply\(ctx\)/u);
+  const first=source.indexOf('const reply=globalThis.fixtureTranslationReply('),last=source.indexOf('if(reply.handled)',first);
+  assert.ok(first>=0&&last>first);
+  const response=new Function('m','globalThis',source.slice(first,last)+'return reply.value;');
+  const invoke=m=>response(m,{fixtureTranslationReply});
   const text='unverified word sequence',msg={type:'translate',text:'Synthetic sentence',nativeScope:null};
   assert.throws(()=>resolveTrainedMozillaResult(msg.text,text,null),/trained native result unavailable/);
-  const actual=response(msg);assert.equal(resolveTrainedMozillaResult(msg.text,actual,null),text);assert.equal(actual.exactNativeAction,false);
-  assert.equal(response({type:'translate',text:msg.text}),text);
-  assert.equal(resolveTrainedMozillaResult('Safety check',response({type:'translate',text:'Safety check',nativeScope:null}),null),'安全檢查');
-  const start=source.indexOf("if(m?.type==='translate-batch'){"),end=source.indexOf('queueMicrotask',start);assert.ok(start>=0&&end>start);const batch=new Function('m',source.slice(start,end)+'return value;}');
-  const sources=[msg.text,'Safety check'],native=batch({type:'translate-batch',sources,nativeScopes:[null,null]});
+  const actual=invoke(msg);assert.equal(resolveTrainedMozillaResult(msg.text,actual,null),text);assert.equal(actual.exactNativeAction,false);
+  assert.equal(invoke({type:'translate',text:msg.text}),text);
+  assert.equal(resolveTrainedMozillaResult('Safety check',invoke({type:'translate',text:'Safety check',nativeScope:null}),null),'安全檢查');
+  const sources=[msg.text,'Safety check'],native=invoke({type:'translate-batch',sources,nativeScopes:[null,null]});
   assert.deepEqual(native.map((r,i)=>resolveTrainedMozillaResult(sources[i],r,null)),[text,'安全檢查']);assert.ok(native.every(r=>r.exactNativeAction===false&&r.provisional===true));
-  assert.deepEqual(batch({type:'translate-batch',sources}),[{ok:true,target:text},{ok:true,target:'安全檢查'}]);
+  assert.deepEqual(invoke({type:'translate-batch',sources}),[{ok:true,target:text},{ok:true,target:'安全檢查'}]);
  }
 });
 test('streaming fixture interrupts actual model data and leaves the later required model asset unreceived for both engines',async()=>{

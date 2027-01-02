@@ -53,7 +53,8 @@ test('fresh, restore and partial actual app branches preserve original footer wi
  assert.match(app,/if\(currentFilenameFooter\(j,u,renderContext,s\.units\.indexOf\(u\),terms,correctionSnapshot\)\)[\s\S]*?sourceFilenameFooter:true,sourceFooterCurrent\},remembered:null,builtinText:null,autoHit:null/);
  assert.match(app,/if\(currentFilenameFooter\(j,u,partialContext,k,terms\)\)\{[\s\S]*?footerCurrent\.push[\s\S]*?revisedResults\[k\]=u\.text;revisedUnresolved\[k\]=false;stagedPuts\.push\(\(\)=>u\.put\(null\)\);continue;/);
  assert.match(app,/footerCurrent\.some\(check=>!check\(\)\)/);
- assert.match(app,/!a\.sourceFilenameFooter&&!a\.reviewedPair&&!a\.nativeClosedLabelGroup&&!a\.nativeClosedStepBody&&!a\.nativeOldProcedureCell&&\$\('learning-collect'\)/);
+ assert.doesNotMatch(app,/\$\('learning-collect'\)\.checked/u);
+ assert.match(app,/if\(draft\.sourceFilenameFooter\)\{[\s\S]*?u\.put\(null\);\s*\}else if\(draft\.sourceInstitutionHeader\)/u);
  assert.match(app,/if\(draft\.sourceFilenameFooter\)\{[\s\S]*?draft\.sourceFooterCurrent\?\.\(\)[\s\S]*?u\.put\(null\)/);
 });
 test('actual independent no-model CI resolver excludes full footer data and retains previous no-role behavior',async()=>{

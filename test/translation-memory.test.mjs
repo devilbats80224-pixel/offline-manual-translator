@@ -103,10 +103,10 @@ test('only a potentially applicable verified scope can block prepared previews',
  assert.equal(hasScopedCorrections(memory,'fab:amat-endura-preclean'),false);
 });
 
-test('actual explicit correction editors distinguish retained session-only approval from a rejected durable or busy save',async()=>{
+test('actual explicit correction editors distinguish verified durable approval from a rejected or busy save',async()=>{
  const {readFile}=await import('node:fs/promises');
  const source=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8');
- const functions=source.slice(source.indexOf('async function saveCorrections('),source.indexOf('memoryOption.checkbox.onchange='));
+ const functions=source.slice(source.indexOf('async function saveCorrections('),source.indexOf("$('memory-clear').onclick="));
  const region=source.slice(source.indexOf("$('region-remember').onclick="),source.indexOf("$('region-save').onclick="));
  const entry={scope:'fab:document-'+'a'.repeat(64),source:en,translation:zh};
  const simulate=({checked,pending=false,reject=false})=>{
@@ -120,7 +120,7 @@ test('actual explicit correction editors distinguish retained session-only appro
   `)(...Object.values(env));
  };
  const off=simulate({checked:false});
- assert.match(await off.save(),/本次已記住.*未保存到瀏覽器/u);
+ assert.match(await off.save(),/未保存到瀏覽器；請重新核對/u);
  assert.deepEqual(off.active(),[entry]);
  const busy=simulate({checked:false,pending:true});
  assert.match(await busy.save(),/請重新核對/u);

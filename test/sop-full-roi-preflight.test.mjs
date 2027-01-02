@@ -32,9 +32,10 @@ test('full shell requires an offline connect boundary',()=>{
  assert.match(html,/connect-src blob: data:;/u);
  assert.doesNotMatch(html,/example\.invalid/u);
 });
-test('SOP crop text cannot persist even if standalone write preference is on',()=>{
+test('SOP crop text cannot persist even when ordinary memory is always on',async()=>{
  let writes=0;
  const ctx={fullSopOffline:true,corrections:[],memoryOption:{checkbox:{checked:true}},localCache:{clear(){}},refreshMemory(){},localStorage:{setItem(){writes++;}},memoryKey:'test',serializeCorrections:()=>''};
- runInNewContext('async '+fn('saveCorrections', 'memoryOption.checkbox.onchange')+'; saveCorrections(["private crop"])',ctx);
+ const saved=await runInNewContext('async '+fn('saveCorrections', '// Explicit edits')+'; saveCorrections(["private crop"])',ctx);
+ assert.equal(saved,false);assert.deepEqual(ctx.corrections,[]);
  assert.equal(writes,0);
 });

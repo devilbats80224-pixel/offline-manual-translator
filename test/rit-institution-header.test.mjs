@@ -38,7 +38,7 @@ test('current ordinary, restore and partial reuse bind the exact source ordinal 
  assert.match(app,/verifiedInstitutionHeaderLiteral\(u\.text,\{\.\.\.renderContext,sourceOrdinal:s\.units\.indexOf\(u\)\}\)[\s\S]*?sourceInstitutionHeader:true\},remembered:null,builtinText:null,autoHit:null/);
  assert.match(app,/verifiedInstitutionHeaderLiteral\(u\.text,\{\.\.\.restoredContext,sourceOrdinal:k\}\)[\s\S]*?restoredRow\.result\[k\]=u\.text;[\s\S]*?put\(u,null\);continue;/);
  assert.match(app,/verifiedInstitutionHeaderLiteral\(u\.text,\{\.\.\.partialContext,sourceOrdinal:k\}\)[\s\S]*?revisedResults\[k\]=u\.text;revisedUnresolved\[k\]=false;stagedPuts\.push\(\(\)=>u\.put\(null\)\);continue;/);
- assert.match(app,/if\(!draft\.reviewedMemoryRefresh&&!a\.sourceInstitutionHeader&&!a\.privateReviewedSlot/);
+ assert.doesNotMatch(app,/\$\('learning-collect'\)\.checked/u);
  assert.match(app,/if\(draft\.sourceInstitutionHeader\)\{[\s\S]*?sourceOrdinal:lines\.length[\s\S]*?u\.put\(null\);\s*\}\s*else if\(draft\.primaryOnly/);
 });
 

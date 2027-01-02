@@ -53,7 +53,9 @@ test('fresh, restored, partial and warm consumers use the same current source-bo
  assert.match(app,/if\(receipt\[i\]!==originalReceipt\|\|!reviewedMemory.current\(\)\|\|restoreLabelCurrent.some\(check=>!check\(\)\)\)[\s\S]*?receipt\[i\]=restoredRow;\s*for\(const commit of stagedPuts\)commit\(\)/u);
  assert.match(app,/saved\.sourceCurrent\(\)\?saved:null/u);
  assert.equal([...app.matchAll(/overridden:u=>reviewedMemoryOverride\(j,u\)/gu)].length,4);
- assert.match(app,/if\(!draft\.reviewedMemoryRefresh&&!a\.sourceInstitutionHeader/u);
+ assert.doesNotMatch(app,/\$\('learning-collect'\)\.checked/u);
+ assert.match(app,/refreshedReviewed\.draft,remembered:null,builtinText:refreshedReviewed\.draft\.untranslated\?null:refreshedReviewed\.draft\.text,autoHit:null/u);
+ assert.match(app,/verifiedProcedure===true&&!a\.pageBoundRecovery&&!a\.review&&!a\.issue&&remembered===null&&builtinText===null&&autoHit===null[\s\S]*?offerAutomaticProposal/u);
  assert.match(app,/verifiedProcedure===true&&!a\.pageBoundRecovery/u);
 });
 

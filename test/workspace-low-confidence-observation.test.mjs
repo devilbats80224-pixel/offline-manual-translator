@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import {makeWorkspace,readWorkspace,readReceipt} from '../src/workspace.mjs';
 import {readPublicImageOcrObservations} from '../src/public-image-ocr-observations.mjs';
 const raw=readFileSync(new URL('../src/app.mjs',import.meta.url),'utf8');
-const start=raw.indexOf('const lines=[],result=[],unresolved=[],hints=[],labelBoxes=[],draftPreviewLabels=[]');
+const start=raw.indexOf('const lines=[],result=[],unresolved=[],labelBoxes=[],draftPreviewLabels=[]');
 const init=raw.slice(start,raw.indexOf('\n',start));
 const preparedStart=raw.indexOf('const takeFigurePrepared=',start);
 assert.ok(preparedStart>start);
