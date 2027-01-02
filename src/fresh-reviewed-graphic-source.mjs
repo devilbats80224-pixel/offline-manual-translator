@@ -245,6 +245,7 @@ export function readFreshReviewedGraphicSource({doc,page,bytes,current,overridde
    if(rows.some(r=>overridden(r.source)))return null;
    let section=noteSection(page,photo.reviewedCount,rows);
    if(photo.sourcePhotoRedCallouts&&!rows.length){section.lines[0]='本頁無可確認的獨立待譯圖字。';section.result[0]='原始設備照片、紅框和箭頭完整保留。';}
+   if(photo.sourcePhotoIdentifiersAndDistantBackground&&!rows.length){section.lines[0]='本頁無可確認的獨立待譯圖字。';section.result[0]='原設備照片中的機型、品牌及無法可靠讀取的遠處標籤原樣保留。';}
    if(photo.sourcePhotoDistantBackgroundOnly&&!rows.length)section.result[0]='已沿用既有辨識，未確認的圖形來源保留原圖。';
    if(photo.sourceNativeTextAndEquipmentPhotosOnly&&!rows.length)section.result[0]='本頁僅有原生文字與設備照片，無須另行翻譯的圖中文字。';
    section=correctReviewedCameraLiteralReading(section,photo)??section;

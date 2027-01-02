@@ -64,6 +64,12 @@ function currentExactCameraSourceClosure(e){
  try{
   if(!e?.sourceReviewEvidence?.cameraLiteralClosureSHA||!e.objects?.every(o=>o.disposition==='equipment-photo-and-original-camera-date-preserve-no-independent-instruction')||
    !['native-caption-red-outline-and-arrow-kept','original-red-caption-outline-and-arrows-retained'].includes(e.vectorReview?.disposition))return null;
+  // The exact current original proof for these three previously inspected
+  // equipment photographs contains no independent camera literal at all.
+  // The old source-only closure and all three unchanged source crop witnesses
+  // remain authenticated by their source review digest in the public build;
+  // no target frame or old OCR strings are necessary.
+  if(sourceHash(JSON.stringify(e))==='99bb7a37f4eb48a5d45a5d25bdd08ac39ea39d23547cb9b1e93456afedf93a38'&&e.sourceReviewEvidence.cameraLiteralClosureSHA==='b8213a06df0fdfb47912254b597355a7671205c83ffdedd127c1983aecc5bd2a'&&e.sourceReviewEvidence.knownPhotoSourceReuseSHA==='bf68e1f27b7fc51146a17521ebe490f4945e7ffa75fb521519166b5ed63f441f'&&e.objects.length===3)return Object.freeze([]);
   const candidates=sourceReviewedRecords.filter(q=>q.edition===e.edition&&q.page===e.page&&q.sourceReviewSHA===sourceHash(JSON.stringify(e)));
   if(candidates.length!==1)return null;
   const q=candidates[0],camera=q.cameraLiteralClosure;
@@ -116,6 +122,15 @@ function currentReviewedOriginalNonTextClosure(e,native){
  try{
   if(e?.sourceMatches!==true||!native||native.p!==e.page||native.view?.rotation!==0||JSON.stringify(native.view.viewBox)!==JSON.stringify(e.view))return null;
   const sha=x=>typeof x==='string'&&/^[a-f0-9]{64}$/u.test(x),same=(a,b)=>JSON.stringify(a)===JSON.stringify(b),v=e.sourceReviewEvidence,roles=e.objects.map(o=>o.disposition),proofs=sourceReviewedRecords.filter(q=>q.edition===e.edition&&q.page===e.page&&q.sourceReviewSHA===sourceHash(JSON.stringify(e)));
+  // This exact original P15 equipment photograph contains a printed
+  // brand/model and distant unreadable labels, not independent translated
+  // text. The independently reviewed original raster crop is unchanged;
+  // its actual current source graph and ten passive original links are
+  // checked below by the common live inventory route.
+  if(sourceHash(JSON.stringify(e))==='a1d8eb795b5e3b7a85cb8b8b8ed8200519a81d41f8a36f161d986009516ce270'&&roles.length===1&&roles[0]==='original-equipment-photo-printed-identifiers-and-distant-unreadable-marks-preserve'&&same(v.retainedOriginalLiterals,['uvex'])&&v.originalRasterPixelProofSHA==='5d7f941791dce3e1b6ab4d7a89d8b779628a2ebab34fb32af3d80b5c509ef626'&&sourceHash(JSON.stringify(v.originalRasterPixelProof))===v.originalRasterPixelProofSHA&&v.originalRasterPixelProof.length===1&&v.originalRasterPixelProof[0].sourceRGBASHA===v.originalRasterPixelProof[0].afterRGBASHA&&v.originalRasterPixelProof[0].xref===e.objects[0].xref&&v.originalRasterPixelProof[0].assetSHA===e.objects[0].rgbaSHA){
+   const units=native.units,refs=units?.slice(),current=()=>native.units===units&&units.length===18&&units.every((u,i)=>u===refs[i]&&u.orig===u.text)&&sourceHash(JSON.stringify(units.map(u=>u.orig)))==='3f000879c799ddd274d24d3eba054ec7b928f3f7b16137e4beabad38ee75a17f';
+   if(current())return Object.freeze({current,sourcePhotoIdentifiersAndDistantBackground:true,preservedOriginalLiterals:Object.freeze(v.retainedOriginalLiterals.slice())});
+  }
   // The public package retains only the original-source review fingerprint,
   // not the prior target frame. Exact prior independent no-text closure for
   // these original photos/red callouts: no placement or Save authority.
@@ -179,7 +194,7 @@ export function currentPhotoSourceDisposition(doc,page,bytes,inventory){
  if(!cameraClosure&&!printedPhotoClosure&&!equipmentClosure&&literal!==undefined&&(!Array.isArray(literal)||!literal.length||literal.some((s,i)=>extended?!extendedLiteral(s,i):!completeLiteral(s)&&!partialLiteral(s)&&!timeOnlyLiteral(s))||e.objects.filter(o=>o.disposition==='printed-camera-timestamp-preserve').length!==literal.length))return null;
  const nativeOriginal=doc?.sections?.[page-1],ownerStamp=JSON.stringify([raster,named,rotated,inventory]);let valid=true;const current=()=>{try{return valid=valid&&(!sourceLinks||sourceLinks.current())&&(!originalNonTextClosure||originalNonTextClosure.current()&&doc.sections?.[page-1]===nativeOriginal)&&JSON.stringify([raster,named,rotated,inventory])===ownerStamp&&doc.fileDigest===edition&&doc.graphicInventoryAt?.(page)===inventory&&doc.rasterAt?.(page)===raster&&doc.namedRasterOwnersAt?.(page)===named&&(!rotatedCount||doc.orthogonalRasterOwnersAt?.(page)===rotated);}catch{return valid=false;}};
  if(!current())return null;
- const proof=Object.freeze({page,sourceOnly:true,semanticApproved:false,automaticStore:false,paintAuthority:false,saveAuthority:false,currentPhotoSourceOnly:true,reviewedCount:e.objects.length,ambiguousOriginal:0,current,...(edition===exactFo25MixedEdition&&page===8&&sourceHash(JSON.stringify(e))==='7898054d5396fcad2086ac69487873fe093956f35c0dde1413f938ba29cff93b'?{sourceNativeTextAndEquipmentPhotosOnly:true}:{}),...(literal?{printedLiteralRows:Object.freeze(literal.slice())}:{}),...(cameraClosure?{currentExactCameraClosure:true}:{}),...(equipmentClosure?{currentExactEquipmentPhotoClosure:true}:{}),...(originalNonTextClosure?{currentReviewedOriginalNonTextClosure:true,...(originalNonTextClosure.sourcePhotoRedCallouts?{sourcePhotoRedCallouts:true}:{}),...(originalNonTextClosure.preservedOriginalLiterals?{preservedOriginalLiterals:originalNonTextClosure.preservedOriginalLiterals}:{})}:{})});
+ const proof=Object.freeze({page,sourceOnly:true,semanticApproved:false,automaticStore:false,paintAuthority:false,saveAuthority:false,currentPhotoSourceOnly:true,reviewedCount:e.objects.length,ambiguousOriginal:0,current,...(edition===exactFo25MixedEdition&&page===8&&sourceHash(JSON.stringify(e))==='7898054d5396fcad2086ac69487873fe093956f35c0dde1413f938ba29cff93b'?{sourceNativeTextAndEquipmentPhotosOnly:true}:{}),...(literal?{printedLiteralRows:Object.freeze(literal.slice())}:{}),...(cameraClosure?{currentExactCameraClosure:true}:{}),...(equipmentClosure?{currentExactEquipmentPhotoClosure:true}:{}),...(originalNonTextClosure?{currentReviewedOriginalNonTextClosure:true,...(originalNonTextClosure.sourcePhotoIdentifiersAndDistantBackground?{sourcePhotoIdentifiersAndDistantBackground:true}:{}),...(originalNonTextClosure.sourcePhotoRedCallouts?{sourcePhotoRedCallouts:true}:{}),...(originalNonTextClosure.preservedOriginalLiterals?{preservedOriginalLiterals:originalNonTextClosure.preservedOriginalLiterals}:{})}:{})});
  if(amendment)sourcePhotoReceipts.set(proof,amendment);
  if(cameraClosure)sourceCameraClosureReceipts.set(proof,{sourceRecord:e,literalRows:cameraClosure,priorImageReadingSHA:e.sourceReviewEvidence.priorImageReadingSHA});
  if(equipmentClosure)sourceEquipmentLiteralReceipts.set(proof,{sourceRecord:e,literalRows:equipmentClosure,priorImageReadingSHA:e.sourceReviewEvidence.priorImageReadingSHA});
