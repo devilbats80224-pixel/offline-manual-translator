@@ -70,7 +70,7 @@ test('ordinary native selected fast path retains exact source, completeness and 
  assert.match(body,/const allowAhead=\(!earlySelectedRelation\|\|relationBarrier\.complete\(\)\)&&canPair\(i\)/u);
  assert.match(body,/if\(\(!earlySelectedRelation\|\|relationBarrier\.complete\(\)\)&&!focus[^\n]*consumeReadySelectedFigureDuringBody/u);
  const research=app.slice(app.indexOf('function queuePublicMaintenance('),app.indexOf('const contextualLearningQueues='));
- assert.match(research,/documentDisallowsEgress\(job\)/u);assert.match(research,/a\?\.untranslated===true/u);assert.match(research,/if\(!failed\.length\)return/u);assert.match(research,/researchCurrent\(\{job,section,unit:u,failed:a,current:.*job\.doc===doc/u);
+ assert.match(research,/documentDisallowsEgress\(job\)/u);assert.match(research,/a\?\.untranslated===true/u);assert.match(research,/if\(!failed\.length\)return/u);assert.match(research,/researchCurrent\(\{job,section,unit:u,failed:a,known,current:\(\)=>jobs\.includes\(job\)&&job\.doc===doc&&!cancelled,\s*originCurrent:\(\)=>!!readOrdinaryPublicLayoutOrigin\(doc,job\.file\)/u);
  assert.match(body,/if\(!clear\)await relationBarrier\.all\(\);[\s\S]*?if\(!relationCurrent\(\)\|\|associationToken&&!currentAssociation\(\)\)[\s\S]*?queuePublicMaintenance\(j,s,drafts\)/u);
  assert.match(body,/if\(!clear\)await relationBarrier\.all\(\);/u);
  assert.match(body,/selectedCurrent=\(\)=>[^\n]*currentAssociation\(\)/u);

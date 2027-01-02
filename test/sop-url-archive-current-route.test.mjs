@@ -62,7 +62,7 @@ test('Fo10 exact current reading source admits one private current archive mount
  assert.equal(f.archiveReceipt.paintAuthority,false);assert.equal(f.archiveReceipt.saveAuthority,false);
  for(const id of ['foamtec-11','foamtec-17']){const b=await input(id);assert.equal(prepareAuthenticatedFullSopArchiveReading(b.env),null,id);publish(b.job,b.prior,b.prior);assert.equal(eligibleFullSopVisualArchive({job:b.job,prior:b.prior,authenticated:true,defaults:true}),false,id);}
  const app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8'),start=app.indexOf('async function mountOrdinaryVisualCompletionFrame'),end=app.indexOf('function refreshPdfPreviewProgress',start),mount=app.slice(start,end);assert.match(mount,/stage\.dataset\.visualDraftSnapshot='true'/);
- const runner=await readFile(new URL('./public-technical-phrase-browser.mjs',import.meta.url),'utf8');assert.match(runner,/ordinary:!isSop,authenticatedSop:isSop/);assert.match(runner,/else if\(isFo17\)await verifyFo17Output\(output\);else if\(isBom\)await verifyBomOutput\(output\)/);
+ const runner=await readFile(new URL('./public-technical-phrase-browser.mjs',import.meta.url),'utf8');assert.match(runner,/ordinary:!isSop,authenticatedSop:isSop/);assert.match(runner,/if\(cleanExpected\)\{const proof=await verifyCleanDerivedOutput\(cleanExpected,input,output\)/);assert.match(runner,/else if\(isFo17\)await verifyFo17Output\(output\);else if\(isBom&&!completePreparedFo11\)await verifyBomOutput\(output\)/);
 });
 
 test('actual canonical paired-reservation and atomic primary native source intents never select generic authenticated SOP archive',async()=>{
