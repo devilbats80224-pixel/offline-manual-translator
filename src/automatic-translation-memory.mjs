@@ -1,3 +1,5 @@
+import retiredBundled from './retired-bundled-contextual-memory-keys.json' with {type:'json'};
+import {boundedSourceSHA256} from './bounded-source-sha.mjs';
 import {cleanLocalNativeActions,mergeLocalNativeActions,localNativeActionKey} from './local-native-action-format.mjs';
 import {readNativeTypedOccurrence} from './native-typed-occurrence-memory.mjs';
 import {readNativeTypedRole} from './native-typed-role-source.mjs';
@@ -195,14 +197,26 @@ export function captureAutomaticMemoryHit(memory,key,readMemory=()=>memory){
    const hits=rows.filter(r=>Object.getOwnPropertyDescriptor(r??{},'key')?.value===key);
    if(hits.length!==1)return null;
    const r=hits[0],text=Object.getOwnPropertyDescriptor(r,'translation')?.value;
-   return !r.blocked&&acceptable(text)?text:null;
+   return !r.blocked&&!isRetiredBundledContextualRow(r)&&acceptable(text)?text:null;
   };
   const text=row(memory);if(text===null)return null;
   let valid=true;const current=()=>{try{return valid=valid&&row(readMemory())===text;}catch{return valid=false;}};
   return current()?Object.freeze({text,current}):null;
  }catch{return null;}
 }
-export function readAutomaticMemory(json){
+const retiredBundleKeys=new Set(retiredBundled.schema==='retired-bundled-contextual-memory-keys-v1'?retiredBundled.rows.map(r=>r.key+':'+r.targetSHA):[]);
+const isRetiredBundledContextualRow=r=>!!r&&!r.blocked&&typeof r.translation==='string'&&retiredBundleKeys.has(r.key+':'+boundedSourceSHA256(r.translation));
+// Remove only an exact previously bundled automatic key+obsolete target.
+// User custom glossary/corrections are separate; differing local targets
+// and explicit conflict blocks stay intact. Preserve independent local
+// native-action metadata without retaining its obsolete display reading.
+export function retireBundledHistoricalAutomaticRows(rows){
+ let retired=0;const current=[];
+ for(const r of rows){if(!isRetiredBundledContextualRow(r)){current.push(r);continue;}retired++;if(r.nativeActions||r.pendingNativeActions){const {translation,...metadata}=r;current.push({...metadata,blocked:true});}}
+ return {rows:retired?current:rows,retired};
+}
+export function readAutomaticMemory(json,{auditHistoricalShape=false}={}){
+
  try{
   if(typeof json!=='string')return [];
   const {version,rows}=JSON.parse(json);
@@ -219,7 +233,7 @@ export function readAutomaticMemory(json){
    if(Object.keys(row).length!==fields||!acceptable(row.translation))return [];
    entries.push({key:row.key,translation:row.translation,...metadata});
   }
-  return entries;
+  return auditHistoricalShape?entries:retireBundledHistoricalAutomaticRows(entries).rows;
  }catch{return [];}
 }
 export const serializeAutomaticMemory=rows=>JSON.stringify({version:1,rows});

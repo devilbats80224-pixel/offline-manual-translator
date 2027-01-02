@@ -4,7 +4,8 @@
 import pack from './verified-contextual-backfill.json' with {type:'json'};
 import {bundledReviewedPairSourcePins} from './reviewed-pair-bundled.mjs';
 import {boundedSourceSHA256} from './bounded-source-sha.mjs';
-import {readAutomaticMemory,serializeAutomaticMemory} from './automatic-translation-memory.mjs';
+import {hasCurrentApprovedAssociationBinding} from './reviewed-accepted-page-associations.mjs';
+import {readAutomaticMemory,serializeAutomaticMemory,retireBundledHistoricalAutomaticRows} from './automatic-translation-memory.mjs';
 const hex=s=>typeof s==='string'&&/^[a-f0-9]{64}$/u.test(s);
 const keyOf=r=>JSON.stringify([r.edition,r.page,r.ordinal,r.sourceSHA,r.targetSHA,r.contextSHA,r.reviewEvidenceSHA]);
 const allowedState=new Set(['verified-relation','context-verified-relation','approved-complete','page-local-context-verified']);
@@ -12,13 +13,14 @@ const fields=['key','translation','edition','page','ordinal','sourceSHA','target
 let verified=null,verifiedPageRows=null,verifiedKeyTargets=null;const emptyPage=Object.freeze([]);
 function verifiedRows(){
  if(verified)return verified;
- if(pack.schema!=='approved-contextual-backfill-v1'||!Array.isArray(pack.rows)||pack.rows.length!==421)return null;
+ if(pack.schema!=='approved-contextual-backfill-v1'||!Array.isArray(pack.rows))return null;
  const source=new Map(bundledReviewedPairSourcePins().filter(r=>r.role==='complete-native-prose'&&allowedState.has(r.state)).map(r=>[keyOf(r),r]));
  const keys=new Set(),rows=[],pages=new Map();
  for(const r of pack.rows){
   if(Object.keys(r).length!==fields.length||fields.some(k=>!Object.hasOwn(r,k))||![r.key,r.edition,r.sourceSHA,r.targetSHA,r.contextSHA,r.reviewEvidenceSHA].every(hex)||keys.has(r.key)||
     typeof r.translation!=='string'||r.translation.length>760||!/[\p{Script=Han}]/u.test(r.translation)||boundedSourceSHA256(r.translation)!==r.targetSHA||!source.has(keyOf(r)))return null;
   const prior=source.get(keyOf(r));if(prior.target!==null&&prior.target!==r.translation)return null;
+  if(!hasCurrentApprovedAssociationBinding({edition:r.edition,page:r.page,kind:'body',sourceSHA:r.sourceSHA,targetSHA:r.targetSHA}))continue;
   keys.add(r.key);const row=Object.freeze({key:r.key,translation:r.translation});rows.push(row);
   const k=r.edition+':'+r.page,list=pages.get(k)??[];
   list.push(Object.freeze({ordinal:r.ordinal,row}));pages.set(k,list);
@@ -46,23 +48,23 @@ export function hasOnlyBundledVerifiedContextualMemory(rows){
 // existing different/blocked key is held, never overwritten by a seed.
 export function appendVerifiedContextualBackfill(rows){
  const admitted=verifiedRows();if(!admitted||!Array.isArray(rows))return null;
- const serialized=serializeAutomaticMemory(rows);if(JSON.stringify(readAutomaticMemory(serialized))!==JSON.stringify(rows))return null;
- const seen=new Map(rows.map(r=>[r.key,r])),next=rows.slice();
- const report={schema:'contextual-backfill-v1',eligible:admitted.length,inserted:0,alreadyBound:0,conflictHeld:0,capacityHeld:0,durableReadback:false,changed:false};
+ const serialized=serializeAutomaticMemory(rows);if(JSON.stringify(readAutomaticMemory(serialized,{auditHistoricalShape:true}))!==JSON.stringify(rows))return null;
+ const cleaned=retireBundledHistoricalAutomaticRows(rows),seen=new Map(cleaned.rows.map(r=>[r.key,r])),next=cleaned.rows.slice();
+ const report={schema:'contextual-backfill-v1',eligible:admitted.length,retired:cleaned.retired,inserted:0,alreadyBound:0,conflictHeld:0,capacityHeld:0,durableReadback:false,changed:false};
  for(const r of admitted){
   const old=seen.get(r.key);if(old){if(!old.blocked&&old.translation===r.translation)report.alreadyBound++;else report.conflictHeld++;continue;}
   next.push(r);seen.set(r.key,r);report.inserted++;
  }
- return {rows:report.inserted?next:rows,report:Object.freeze(report)};
+ return {rows:report.inserted?next:cleaned.rows,report:Object.freeze(report)};
 }
 export async function installVerifiedContextualBackfill(store,record,{allowed}={}){
  try{
   if(record?.cleared!==false||typeof allowed!=='function'||!allowed())return null;
   const data=record.data,prior=data?.automatic??'',corrections=data?.corrections??'',glossary=data?.glossary??'';
   if(typeof prior!=='string'||typeof corrections!=='string'||typeof glossary!=='string')return null;
-  const existing=prior?readAutomaticMemory(prior):[];if(prior&&serializeAutomaticMemory(existing)!==prior)return null;
+  const existing=prior?readAutomaticMemory(prior,{auditHistoricalShape:true}):[];if(prior&&serializeAutomaticMemory(existing)!==prior)return null;
   const merged=appendVerifiedContextualBackfill(existing);if(!merged||!allowed())return null;
-  if(!merged.report.inserted)return {record,report:Object.freeze({...merged.report,durableReadback:true})};
+  if(!merged.report.inserted&&!merged.report.retired)return {record,report:Object.freeze({...merged.report,durableReadback:true})};
   const exact=serializeAutomaticMemory(merged.rows),current=()=>allowed()&&record.cleared===false&&record.data===data&&(data.automatic??'')===prior&&(data.corrections??'')===corrections&&(data.glossary??'')===glossary;
   if(!current())return null;
   const next=await store.save({automatic:exact},{allowed:current,expected:{automatic:prior,corrections,glossary}});

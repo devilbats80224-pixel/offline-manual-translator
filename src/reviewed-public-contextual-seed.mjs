@@ -3,7 +3,7 @@ import {isSupersededFo13Page4Target} from './current-fo13-figure-source.mjs';
 // file and not private owner-approved corrections. No raw source, geometry,
 // neighbors, reviewer notes or images are included in the packaged seed.
 import pack from './reviewed-public-contextual-seed.json' with {type:'json'};
-import {acceptedReviewedContextualSeedsForPage} from './reviewed-accepted-page-associations.mjs';
+import {acceptedReviewedContextualSeedsForPage,hasCurrentApprovedAssociationBinding} from './reviewed-accepted-page-associations.mjs';
 import {verifyReviewedContextualSeedPageBindings} from './private-contextual-reviewed-batch.mjs';
 import {captureNativeItemOwnershipRowsForDocument} from './native-item-ownership.mjs';
 import {ownPageSourceContextCurrent,sealedOwnPageSourceContextCurrent} from './upload-coverage.mjs';
@@ -33,10 +33,10 @@ export function currentReviewedPublicSeedBinding(r){
 
 function compiled(){
  if(checked!==null)return checked;
- const index=new Map(),seen=new Set();if(pack?.schema!=='reviewed-public-contextual-seed-v1'||!Array.isArray(pack.rows)||pack.rows.length>500)return checked=false;
+ const index=new Map(),seen=new Set();if(pack?.schema!=='reviewed-public-contextual-seed-v1'||!Array.isArray(pack.rows))return checked=false;
  for(const r of pack.rows){
   if(Object.keys(r).length!==fields.length||fields.some(k=>!Object.hasOwn(r,k))||![r.edition,r.unitSha,r.targetSha,r.pageSha,r.reviewSha].every(hex)||!['fab:document-','litho:document-'].some(s=>r.scope===s+r.edition)||!Number.isSafeInteger(r.page)||r.page<1||r.page>400||typeof r.translation!=='string'||r.translation.length>2200||!/[\p{Script=Han}]/u.test(r.translation)||boundedSourceSHA256(r.translation)!==r.targetSha||seen.has(key(r)))return checked=false;
-  seen.add(key(r));if(isSupersededFo13Page4Target({edition:r.edition,page:r.page,sourceSHA:r.unitSha,targetSHA:r.targetSha}))continue;const row=Object.freeze({...currentReviewedPublicSeedBinding(r)}),k=r.edition+':'+r.page,list=index.get(k)??[];list.push(row);index.set(k,list);
+  seen.add(key(r));if(!hasCurrentApprovedAssociationBinding({edition:r.edition,page:r.page,kind:'body',sourceSHA:r.unitSha,targetSHA:r.targetSha})||isSupersededFo13Page4Target({edition:r.edition,page:r.page,sourceSHA:r.unitSha,targetSHA:r.targetSha}))continue;const row=Object.freeze({...currentReviewedPublicSeedBinding(r)}),k=r.edition+':'+r.page,list=index.get(k)??[];list.push(row);index.set(k,list);
  }
  return checked=index;
 }

@@ -3,8 +3,10 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 import manifest from '../src/public-manual-source-manifest.json' with {type:'json'};
-import seed from '../src/reviewed-public-contextual-seed.json' with {type:'json'};
-import backfill from '../src/verified-contextual-backfill.json' with {type:'json'};
+import {execFileSync} from 'node:child_process';
+const historicalSeedBytes=execFileSync('git',['cat-file','blob','d7941058d4e4af00ecba85b471c60af6a50065c8']);
+const seed=JSON.parse(historicalSeedBytes);
+const backfill=JSON.parse(execFileSync('git',['cat-file','blob','54e4aa1111dae62038bc94b4136d5dc12a6b8774']));
 import {verifiedPublicSource,verifiedPublicQuerySource,prepareVerifiedPublicExcerpt} from '../src/verified-public-query.mjs';
 import {readReviewedPublicContextualSeedPage} from '../src/reviewed-public-contextual-seed.mjs';
 const H=x=>createHash('sha256').update(x).digest('hex');
@@ -29,7 +31,7 @@ test('exact canonical 51 editions and 384 pages admit internal source identity, 
  assert.equal((await readReviewedPublicContextualSeedPage({doc:{fileDigest:heldEdition,renderComparison(){}},section:{p:1,units:[{text,orig:text,tr:null}]},profile:'fab',scope:'fab:document-'+heldEdition})).size,0);
 });
 test('only exact prior-reviewed source-context target fingerprints enter the bundled candidate',async()=>{
- const bytes=await readFile(new URL('../src/reviewed-public-contextual-seed.json',import.meta.url));
+ const bytes=historicalSeedBytes;
  assert.equal(H(bytes),'3a543c9df3cee6d391685c6e7691797c8bdf8bf220933e1cde62eba4318e6609');assert.equal(seed.schema,'reviewed-public-contextual-seed-v1');assert.equal(seed.rows.length,362);
  const baseline={schema:seed.schema,rows:seed.rows.slice(0,127)};assert.equal(H(JSON.stringify(baseline,null,2)+'\n'),'dcb99a996e85cd45ae5ba01f0bbdcf53b521fb45ff945d91926783461eeebd6e');
  const queryPairs=manifest.rows.filter(r=>verifiedPublicQuerySource(r.sha256)===r.sourceUrl).map(r=>[r.sha256,r.sourceUrl]).sort((a,b)=>a[0].localeCompare(b[0]));

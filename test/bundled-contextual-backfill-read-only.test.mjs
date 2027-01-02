@@ -6,7 +6,7 @@ import * as backfill from '../src/verified-contextual-backfill.mjs';
 
 const app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8');
 const AsyncFunction=Object.getPrototypeOf(async function(){}).constructor;
-test('all 421 immutable backfill entries are page-scoped exact and read-only, never require installing a local ledger',()=>{
+test('all 287 current approved immutable backfill entries are page-scoped exact and read-only, never require installing a local ledger',()=>{
  assert.equal(typeof backfill.readBundledVerifiedContextualBackfillPage,'function','approved packaged data must be directly readable without browser-local memory');
  const pages=new Set(pack.rows.map(r=>r.edition+':'+r.page));const seen=[];
  for(const k of pages){const [edition,page]=k.split(':'),rows=backfill.readBundledVerifiedContextualBackfillPage(edition,+page),expected=pack.rows.filter(r=>r.edition===edition&&r.page===+page);
@@ -14,7 +14,7 @@ test('all 421 immutable backfill entries are page-scoped exact and read-only, ne
   assert.ok(Object.isFrozen(rows)&&rows.every(v=>Object.isFrozen(v)&&Object.isFrozen(v.row)));seen.push(...rows.map(v=>v.row.key));
   assert.equal(backfill.readBundledVerifiedContextualBackfillPage(edition,+page),rows);
  }
- assert.equal(new Set(seen).size,421);assert.deepEqual(backfill.readBundledVerifiedContextualBackfillPage('0'.repeat(64),1),[]);assert.deepEqual(backfill.readBundledVerifiedContextualBackfillPage(pack.rows[0].edition,0),[]);
+ assert.equal(new Set(seen).size,287);assert.deepEqual(backfill.readBundledVerifiedContextualBackfillPage('0'.repeat(64),1),[]);assert.deepEqual(backfill.readBundledVerifiedContextualBackfillPage(pack.rows[0].edition,0),[]);
 });
 test('ordinary preflight calls exact existing contextual proof even when memory off; current manual, batch, seed and local blocked targets cannot be overridden',async()=>{
  const a=pack.rows.find(r=>pack.rows.filter(k=>k.edition===r.edition&&k.page===r.page&&k.ordinal===r.ordinal).length===1),row={key:a.key,translation:a.translation},u={},v={},units=Array(a.ordinal).fill(v);units[a.ordinal-1]=u;

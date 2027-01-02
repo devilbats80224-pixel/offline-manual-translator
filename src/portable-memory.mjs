@@ -13,7 +13,7 @@ export function portableMemoryDTO(raw){
  const {corrections='',automatic='',glossary=''}=raw.data;
  if(typeof corrections!=='string'||typeof automatic!=='string'||typeof glossary!=='string')throw invalid();
  const c=rows(corrections),a=automatic?readAutomaticMemory(automatic):[];
- if(automatic){const shape=JSON.parse(automatic);if(shape?.version!==1||!Array.isArray(shape.rows)||shape.rows.length!==a.length)throw invalid();}
+ if(automatic){const shape=JSON.parse(automatic);if(shape?.version!==1||!Array.isArray(shape.rows)||shape.rows.length!==readAutomaticMemory(automatic,{auditHistoricalShape:true}).length)throw invalid();}
  const drafts=raw.data.drafts===undefined?undefined:raw.data.drafts?serializeOnlineDraftMemory(readOnlineDraftMemory(raw.data.drafts)):'';
  let g='';if(glossary){const x=JSON.parse(glossary);if(!['auto','fab','litho'].includes(x?.preset)||typeof x.terms!=='string')throw invalid();g=JSON.stringify({preset:x.preset,terms:x.terms});}
  const recycle=validateLocalMemoryRecycle(raw.recycle),correctionTombstones=validateCorrectionTombstones(raw.correctionTombstones);

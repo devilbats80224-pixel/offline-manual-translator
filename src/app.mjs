@@ -627,7 +627,7 @@ function validateVettedPayload(value){
  let glossary='';
  if(value?.glossary){const parsed=JSON.parse(value.glossary);if(!['auto','fab','litho'].includes(parsed?.preset)||typeof parsed.terms!=='string')throw Error('本機詞庫格式不符。');glossary=JSON.stringify({preset:parsed.preset,terms:parsed.terms});}
  return {corrections:clean(value?.corrections,raw=>readCorrections(raw,{contextual:'trusted-local'}),serializeCorrections),
-  automatic:clean(value?.automatic,raw=>{const input=JSON.parse(raw),rows=readAutomaticMemory(raw);if(input?.version!==1||!Array.isArray(input.rows)||input.rows.length!==rows.length)throw Error('本機自動句庫格式不符。');return rows;},serializeAutomaticMemory),drafts:clean(value?.drafts,readOnlineDraftMemory,serializeOnlineDraftMemory),glossary};
+  automatic:clean(value?.automatic,raw=>{const input=JSON.parse(raw),history=readAutomaticMemory(raw,{auditHistoricalShape:true});if(input?.version!==1||!Array.isArray(input.rows)||input.rows.length!==history.length)throw Error('本機自動句庫格式不符。');return readAutomaticMemory(raw);},serializeAutomaticMemory),drafts:clean(value?.drafts,readOnlineDraftMemory,serializeOnlineDraftMemory),glossary};
 }
 const vettedMemory=fullSopOffline?null:createDurableMemory({move:indexedMemoryIO(globalThis.indexedDB),seed:legacyVettedPayload,validate:validateVettedPayload});
 const protectStorageOnce=createAutomaticStorageProtection();
@@ -5977,7 +5977,7 @@ async function flushCurrentContextualQueue(job,allowDelayedRetry){
   // it against the actual existing local record before clearing intent.
   if(next===base){try{const durable=await vettedMemory.start(),data=durable?.data;if(!allowed()||durable.cleared||data?.corrections!==basis.corrections||data?.glossary!==basis.glossary)return;
    if(data.automatic===bytes){await publish(false,data.automatic);return;}
-   const fresh=readAutomaticMemory(data.automatic);if(typeof data.automatic!=='string'||data.automatic!==''&&serializeAutomaticMemory(fresh)!==data.automatic)return;
+   const fresh=readAutomaticMemory(data.automatic);if(typeof data.automatic!=='string'||data.automatic!==''&&serializeAutomaticMemory(readAutomaticMemory(data.automatic,{auditHistoricalShape:true}))!==data.automatic)return;
    automaticMemory=fresh;automaticMemoryStoredBytes=data.automatic;continue;
    }catch{return;}}
   try{
@@ -5989,7 +5989,7 @@ async function flushCurrentContextualQueue(job,allowDelayedRetry){
    const durable=await vettedMemory.start(),data=durable?.data;
    if(!allowed()||durable.cleared||data?.corrections!==basis.corrections||data?.glossary!==basis.glossary)return;
    if(data.automatic===exact){await publish(true,data.automatic);return;}
-   const fresh=readAutomaticMemory(data.automatic);if(typeof data.automatic!=='string'||data.automatic!==''&&serializeAutomaticMemory(fresh)!==data.automatic)return;
+   const fresh=readAutomaticMemory(data.automatic);if(typeof data.automatic!=='string'||data.automatic!==''&&serializeAutomaticMemory(readAutomaticMemory(data.automatic,{auditHistoricalShape:true}))!==data.automatic)return;
    automaticMemory=fresh;automaticMemoryStoredBytes=data.automatic;
   }catch{return;}
  }
