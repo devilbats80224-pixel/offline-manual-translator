@@ -31,3 +31,16 @@ test('sparse current visual replaces exactly one native page, retaining other ac
  // Inter-page annotation would carry a reference to the replaced native page.
  const p=original.getPage(0),annotation=original.context.register(original.context.obj({Type:'Annot',Subtype:'Link',Rect:[1,1,2,2],Dest:[original.getPage(1).ref,PDFName.of('Fit')]}));p.node.set(PDFName.of('Annots'),original.context.obj([annotation]));const linked=await original.save();assert.equal(await composeCurrentVisualDraftPdf({...args,nativeBase:{...nativeBase,bytes:linked,sha:H(linked)}}),null);
 });
+test('explicit visual draft on actual last page of more than 2048 pages retains every other original page and no false Save proof',async()=>{
+ const {composeCurrentVisualDraftPdf}=await import('../src/visual-draft-pdf.mjs'),count=2049,base=await PDFDocument.create();
+ for(let n=1;n<=count;n++)base.addPage([300,400]);
+ const bytes=await base.save(),sourceSHA=H(bytes),f={...frame(),page:count},nativeBase={bytes,sha:H(bytes),sourceSHA,pageCount:count,current:()=>true};
+ const result=await composeCurrentVisualDraftPdf({frames:[f],sourceSHA,current:()=>true,nativeBase});assert.ok(result);assert.equal(result.pageCount,count);assert.equal(result.saveVerified,false);assert.equal(result.nativePages.length,count-1);assert.deepEqual(result.visualPages,[count]);
+ const reopened=await PDFDocument.load(result.bytes);assert.equal(reopened.getPageCount(),count);
+});
+test('visual draft keeps long complete searchable translation with all original owner boxes beyond old 8000/64 gates',async()=>{
+ const {composeCurrentVisualDraftPdf}=await import('../src/visual-draft-pdf.mjs'),f=frame(),row=f.rows[0],long='甲乙'.repeat(4001);
+ f.rows=[{...row,translation:long,boxes:Array.from({length:65},()=>[25,35,170,56])}];
+ const r=await composeCurrentVisualDraftPdf({frames:[f],sourceSHA:'a'.repeat(64),current:()=>true});assert.ok(r);assert.equal(r.selectableRows,1);assert.equal(r.saveVerified,false);
+ const task=getDocument({data:new Uint8Array(r.bytes),verbosity:VerbosityLevel.ERRORS});try{const d=await task.promise,p=await d.getPage(1),text=(await p.getTextContent()).items.map(x=>x.str??'').join('');assert.equal(text.replace(/\s/gu,''),long);}finally{await task.destroy();}
+});

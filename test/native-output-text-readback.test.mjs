@@ -31,3 +31,10 @@ test('current, abort, mutation, cleanup faults cannot yield a native reading',as
  assert.equal(await read({...args,current:()=>valid,open:stale}),null);
  const lostCleanup=data=>{const task=open(data);return {promise:task.promise,destroy:async()=>{await task.destroy();throw Error('cleanup held');}};};assert.equal(await read({...args,open:lostCleanup}),null);
 });
+test('actual native last page remains independently searchable beyond old 2048 document page gate without reading earlier page text',async()=>{
+ const large=await PDFDocument.create(),f=await large.embedFont(StandardFonts.Helvetica),count=2049;
+ for(let n=1;n<=count;n++){const p=large.addPage([612,792]);if(n===count)p.drawText('Exact final native page',{x:30,y:600,font:f});}
+ const original=await large.save(),roster=Array.from({length:count},(_,i)=>({p:i+1,view:{viewBox:[0,0,612,792],rotation:0}}));let wanted=[];
+ const reader=data=>{const task=open(data);return {promise:task.promise.then(d=>({numPages:d.numPages,getPage:n=>{wanted.push(n);return d.getPage(n);}})),destroy:()=>task.destroy()};};
+ const result=await read({bytes:original,sections:roster,pages:[count],current:()=>true,open:reader});assert.ok(result);assert.deepEqual(wanted,[count]);assert.equal(result.pages[0].text,'Exact final native page');
+});

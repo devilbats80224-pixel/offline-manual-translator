@@ -6,7 +6,7 @@ import{PDFDocument,PDFName,PDFDict,PDFArray,PDFRef,PDFStream,PDFPageLeaf,degrees
 import {isCapturedVisualDraftFrame} from './pdf-preview-scope.mjs';
 import {copyVisualDraftSourceLinks,planVisualDraftSourceLinks} from './visual-draft-source-links.mjs';
 import {readReviewedArchiveSourceLiterals} from './visual-draft-source-literals.mjs';
-const N=PDFName.of,limit=512*1024*1024;
+const N=PDFName.of;
 const H=async x=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',x)),v=>v.toString(16).padStart(2,'0')).join('');
 const hex=(x,n)=>x.toString(16).toUpperCase().padStart(n,'0');
 const unicode=s=>Array.from({length:s.length},(_,i)=>hex(s.charCodeAt(i),4)).join('');
@@ -14,7 +14,7 @@ const ascii=s=>Uint8Array.from(s,x=>x.charCodeAt(0));
 const exactDigest=s=>typeof s==='string'&&/^[a-f0-9]{64}$/u.test(s);
 const finite=(x,lo,hi)=>Number.isFinite(x)&&x>=lo&&x<=hi;
 function pngGeometry(bytes,w,h){
- if(!(bytes instanceof Uint8Array)||bytes.length<33||bytes.length>32*1024*1024||![137,80,78,71,13,10,26,10].every((v,i)=>bytes[i]===v))return false;
+ if(!(bytes instanceof Uint8Array)||bytes.length<33||![137,80,78,71,13,10,26,10].every((v,i)=>bytes[i]===v))return false;
  const v=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
  return v.getUint32(8)===13&&[73,72,68,82].every((x,i)=>bytes[12+i]===x)&&v.getUint32(16)===w&&v.getUint32(20)===h;
 }
@@ -30,10 +30,10 @@ export function attachSearchFont(doc,page,segment,id){
  fonts.set(fontKey,ref);resources.set(N('Font'),fonts);return {key:fontKey,encoded:[...segment].map(c=>hex(map.get(c),2)).join('')};
 }
 function sourceRow(row,w,h){
- if(!row||!(Number.isSafeInteger(row.rowId)||typeof row.rowId==='string'&&row.rowId.length<=80)||typeof row.source!=='string'||typeof row.translation!=='string'||!row.translation.trim()||row.translation.length>8000||/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/u.test(row.translation)||!Array.isArray(row.boxes)||!row.boxes.length||row.boxes.length>64)return null;
+ if(!row||!(Number.isSafeInteger(row.rowId)||typeof row.rowId==='string')||typeof row.source!=='string'||typeof row.translation!=='string'||!row.translation.trim()||/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/u.test(row.translation)||!Array.isArray(row.boxes)||!row.boxes.length)return null;
  const boxes=row.boxes;
  if(boxes.some(b=>!Array.isArray(b)||b.length!==4||!finite(b[0],0,w)||!finite(b[2],0,w)||!finite(b[1],0,h)||!finite(b[3],0,h)||b[2]<=b[0]||b[3]<=b[1]))return null;
- return {rowId:row.rowId,text:row.translation.replace(/[\r\n\t]+/gu,' '),box:[Math.min(...boxes.map(b=>b[0])),Math.min(...boxes.map(b=>b[1])),Math.max(...boxes.map(b=>b[2])),Math.max(...boxes.map(b=>b[3]))]};
+ return {rowId:row.rowId,text:row.translation.replace(/[\r\n\t]+/gu,' '),box:boxes.reduce((a,b)=>[Math.min(a[0],b[0]),Math.min(a[1],b[1]),Math.max(a[2],b[2]),Math.max(a[3],b[3])],boxes[0])};
 }
 // Copy only retained native page graphs. An internal page/destination link
 // must not recursively pull a removed original page (and its old text) into
@@ -52,10 +52,10 @@ function independentNativePageGraph(base,page){
 }
 export async function composeCurrentVisualDraftPdf({frames,sourceSHA,current,nativeBase,originalSource,allowOriginalLinkFallback=false,onStage}={}){
  const note=(stage,page=null,detail={})=>{try{if(typeof onStage==='function')onStage(Object.freeze({stage,...(Number.isSafeInteger(page)?{page}:{}),...detail}));}catch{}};
- if(!Array.isArray(frames)||!frames.length||frames.length>2048||!exactDigest(sourceSHA)||typeof current!=='function')return null;
+ if(!Array.isArray(frames)||!frames.length||!exactDigest(sourceSHA)||typeof current!=='function')return null;
  const snapshot=frames.slice(),mixed=nativeBase!==undefined;
  const baseBytes=mixed?nativeBase?.bytes:null,baseSHA=mixed?nativeBase?.sha:null,baseCount=mixed?nativeBase?.pageCount:snapshot.length,baseCurrent=mixed?nativeBase?.current:null;
- if(mixed&&(!(baseBytes instanceof Uint8Array)||baseBytes.length<14||baseBytes.length>limit||!exactDigest(baseSHA)||nativeBase.sourceSHA!==sourceSHA||!Number.isSafeInteger(baseCount)||baseCount<snapshot.length||baseCount>2048||typeof baseCurrent!=='function'))return null;
+ if(mixed&&(!(baseBytes instanceof Uint8Array)||baseBytes.length<14||!exactDigest(baseSHA)||nativeBase.sourceSHA!==sourceSHA||!Number.isSafeInteger(baseCount)||baseCount<snapshot.length||typeof baseCurrent!=='function'))return null;
  // Real captured frames own immutable source/target PNG seals and sticky
  // page leases. Check the current document and each frame at admission, at
  // its own work boundaries, and once again for every frame before publication.
@@ -85,7 +85,7 @@ export async function composeCurrentVisualDraftPdf({frames,sourceSHA,current,nat
    }else{linkPlans.set(p,plan);if(plan.length)note('source-link-placement-verified',p,{sourceAnnotations:plan.length});}
   }
   for(const p of heldOriginalPages)byPage.delete(p);
-  const nativePages=[],visualPages=[...byPage.keys()].sort((a,b)=>a-b),copies=new Map(),sourceLinks=[];let total=0,selectableRows=0,retainedSourceLiteralCount=0;
+  const nativePages=[],visualPages=[...byPage.keys()].sort((a,b)=>a-b),copies=new Map(),sourceLinks=[];let selectableRows=0,retainedSourceLiteralCount=0;
   if(mixed){
    const sealed=baseBytes.slice();if(await H(sealed)!==baseSHA||!live())return null;
    const base=await PDFDocument.load(sealed,{updateMetadata:false,throwOnInvalidObject:true});if(!live()||base.getPageCount()!==baseCount)return null;
@@ -95,14 +95,13 @@ export async function composeCurrentVisualDraftPdf({frames,sourceSHA,current,nat
     else if(!heldOriginalPages.includes(p)){if(!independentNativePageGraph(base,basePage)){note('native-page-graph-held',p);return null;}nativePages.push(p);}
    }
    if(nativePages.length){const pages=await doc.copyPages(base,nativePages.map(p=>p-1));if(!live()||pages.length!==nativePages.length)return null;nativePages.forEach((p,i)=>copies.set(p,pages[i]));}
-   total=sealed.length;
   }
   if(heldOriginalPages.length){const pages=await doc.copyPages(originalDoc,heldOriginalPages.map(p=>p-1));if(!live()||pages.length!==heldOriginalPages.length)return null;heldOriginalPages.forEach((p,i)=>{copies.set(p,pages[i]);nativePages.push(p);});nativePages.sort((a,b)=>a-b);}
   for(let ordinalIndex=1;ordinalIndex<=baseCount;ordinalIndex++){
    const f=byPage.get(ordinalIndex);if(!f){if(!live()||!copies.has(ordinalIndex))return null;doc.addPage(copies.get(ordinalIndex));continue;}
    const {page:ordinal,width:w,height:h,rotation:r,canvasWidth:pw,canvasHeight:ph,png,pngSHA}=f;
-   if(!live(f)||ordinal!==ordinalIndex||!finite(w,1,14400)||!finite(h,1,14400)||![0,90,180,270].includes(r)||!Number.isSafeInteger(pw)||!Number.isSafeInteger(ph)||pw<1||ph<1||!Number.isSafeInteger(pw*ph*4)||!pngGeometry(png,pw,ph)||!exactDigest(pngSHA)||!Array.isArray(f.rows)||f.rows.length>3000)return null;
-   total+=png.length;if(total>limit)return null;const imageBytes=png.slice();if(await H(imageBytes)!==pngSHA||!live(f))return null;
+   if(!live(f)||ordinal!==ordinalIndex||!finite(w,1,14400)||!finite(h,1,14400)||![0,90,180,270].includes(r)||!Number.isSafeInteger(pw)||!Number.isSafeInteger(ph)||pw<1||ph<1||!Number.isSafeInteger(pw*ph*4)||!pngGeometry(png,pw,ph)||!exactDigest(pngSHA)||!Array.isArray(f.rows))return null;
+   const imageBytes=png.slice();if(await H(imageBytes)!==pngSHA||!live(f))return null;
    const retainedSourceLiterals=originalDoc?readReviewedArchiveSourceLiterals({frame:f,sourcePage:originalDoc.getPage(ordinalIndex-1),sourceSHA,current:()=>live(f)}):[];
    retainedSourceLiteralCount+=retainedSourceLiterals.length;
    const rows=[...f.rows,...retainedSourceLiterals].map(row=>sourceRow(row,pw,ph));if(rows.some(x=>!x)||new Set(rows.map(x=>x.rowId)).size!==rows.length)return null;

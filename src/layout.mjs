@@ -333,7 +333,7 @@ export const pipePDF=()=>({isEvalSupported:false,useWasm:true,useWorkerFetch:fal
 export async function readNativeOutputText({bytes,pages,sections,current,signal,open}={}){
  let task=null,result=null,active=true;
  const n=reviewedFixedByteLength(bytes);
- if(!Number.isSafeInteger(n)||n<14||n>512*1024*1024||!Array.isArray(sections)||!sections.length||sections.length>2048||typeof current!=='function'||typeof open!=='function')return null;
+ if(!Number.isSafeInteger(n)||n<14||!Array.isArray(sections)||!sections.length||typeof current!=='function'||typeof open!=='function')return null;
  const refs=sections.slice(),selected=pages===undefined?refs.map((_,i)=>i+1):Array.isArray(pages)?pages.slice():null;
  if(!selected?.length||selected.length>refs.length||selected.some((p,i)=>!Number.isSafeInteger(p)||p<1||p>refs.length||i>0&&p<=selected[i-1]))return null;
  const expected=selected.map(p=>{const section=refs[p-1],view=section?.view,v=view?.viewBox,r=view?.rotation??0;return {p,section,view,v,r,box:Array.isArray(v)?v.slice():null};});
