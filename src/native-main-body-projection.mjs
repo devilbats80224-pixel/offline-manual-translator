@@ -141,8 +141,9 @@ export async function prepareReconstructedFullRawDrafts({doc,section,terms,profi
     else if(g.currentClosedSemantic===true&&g.plainTermsRole==='fo13-figure-caption')draft={text:g.expectedTarget,verifiedProcedure:true};
     else draft=await translate(g.source,live,g);
    }catch{continue;}
+   const qaSource=g.approvedCurrentGroup===true&&typeof g.qaSource==='string'?g.qaSource:readingSource;
    const exactLiteral=canonical&&literal&&literalCurrent()&&draft?.text===readingSource&&screenReading(readingSource,draft.text,{maintenance:true}).state==='exact-printed-literal';
-   if(!live()||!draft||draft.untranslated||draft.issue||typeof draft.text!=='string'||g.currentClosedSemantic===true&&(draft.verifiedProcedure!==true||draft.review||draft.text!==g.expectedTarget)||g.exactSupplementalWhole&&!printedNumericInvariant(readingSource,draft.text).exact||(!exactLiteral&&(draft.text===readingSource||!admitsDomainSentence(readingSource,draft.text)||screenReading(readingSource,draft.text,{maintenance:true}).state!=='reading-screen-clear'||logicalRole&&!reconstructedPrintedRoleScreen(prior.source,draft.text)?.accepted))||!live())continue;
+   if(!live()||!draft||draft.untranslated||draft.issue||typeof draft.text!=='string'||g.currentClosedSemantic===true&&(draft.verifiedProcedure!==true||draft.review||draft.text!==g.expectedTarget)||g.exactSupplementalWhole&&!printedNumericInvariant(qaSource,draft.text).exact||(!exactLiteral&&(draft.text===readingSource||!admitsDomainSentence(qaSource,draft.text)||screenReading(qaSource,draft.text,{maintenance:true}).state!=='reading-screen-clear'||logicalRole&&!reconstructedPrintedRoleScreen(prior.source,draft.text)?.accepted))||!live())continue;
    const token=Object.freeze({current:live,sourceOnly:true,paintAuthority:false,automaticStore:false,approvedCurrentGroup:g.approvedCurrentGroup===true});
    const state={doc,section,units,members,approvedCurrentGroup:g.approvedCurrentGroup===true,exactSupplementalWhole:g.exactSupplementalWhole===true,source:readingSource,target:draft.text,ordinals:g.ordinals,canonical,prior:canonical?prior:null,
     role:canonical?logicalRole.role:null,rawSourceSHA:g.sourceSHA,live,passive,pending:()=>!committed,commit(){committed=true;}};
@@ -277,10 +278,10 @@ export function prepareNativeMainBodyProjection({doc,body,records,current,splitP
    const {terms,profile,blocked}=approvedWhole,stamp=()=>JSON.stringify([[...terms],[...terms.userKeys??[]],[...terms.conflicts??[]]]),initial=stamp();
    for(const g of [...readCurrentApprovedNativeWholeGroups(doc,page),...readCurrentApprovedInterleavedNativeWholeGroups(doc,page)]){
     if(g.ordinals.some(i=>occupied.has(i)||!rawOwnerUnresolved(i)))continue;
-    const logical=g.logicalSource??g.source,sources=[g.source,logical,...g.ordinals.map(i=>lines[i])],intents=sources.map(source=>captureReviewedReconstructedTermIntent(terms,source));
-    if(intents.some(f=>!f)||sources.some(source=>!currentClosedRecipeTerms(g,terms,profile,source))||!printedNumericInvariant(logical,g.expectedTarget).exact||!admitsDomainSentence(logical,g.expectedTarget))continue;
+    const logical=g.logicalSource??g.source,qaSource=g.approvedCurrentGroup===true&&typeof g.qaSource==='string'?g.qaSource:logical,sources=[g.source,logical,...g.ordinals.map(i=>lines[i])],intents=sources.map(source=>captureReviewedReconstructedTermIntent(terms,source));
+    if(intents.some(f=>!f)||sources.some(source=>!currentClosedRecipeTerms(g,terms,profile,source))||!printedNumericInvariant(qaSource,g.expectedTarget).exact||!admitsDomainSentence(qaSource,g.expectedTarget))continue;
     let valid=true;const live=()=>{if(!valid)return false;try{
-     const exact=()=>bodyCurrent()&&stamp()===initial&&g.ordinals.every(rawOwnerUnresolved)&&g.ordinals.map(i=>lines[i]).join(' ')===g.source;
+     const exact=()=>bodyCurrent()&&stamp()===initial&&g.ordinals.every(rawOwnerUnresolved)&&sha(g.ordinals.map(i=>lines[i]).join(' '))===(g.actualRawSourceSHA??g.sourceSHA);
      const invoke=f=>exact()&&f()===true&&exact();
      return valid=invoke(current)&&invoke(approvedWhole.current)&&invoke(g.current)&&intents.every(f=>invoke(f))&&g.ordinals.every(i=>invoke(()=>blocked(units[i],lines[i])===false)&&invoke(()=>blocked(units[i],g.source)===false)&&invoke(()=>blocked(units[i],logical)===false))&&exact();
     }catch{return valid=false;}};
@@ -296,7 +297,7 @@ export function prepareNativeMainBodyProjection({doc,body,records,current,splitP
   }
   for(const {g} of wholeSelected){
    results[g.ordinals[0]]=g.expectedTarget;for(const i of g.ordinals.slice(1))results[i]='';
-   groups.push(Object.freeze({members:Object.freeze(g.ordinals.map(i=>Object.freeze({page,ordinal:i+1}))),sourceSHA:g.sourceSHA,targetSHA:sha(g.expectedTarget),approvedNativeWholeSource:true}));
+   groups.push(Object.freeze({members:Object.freeze(g.ordinals.map(i=>Object.freeze({page,ordinal:i+1}))),sourceSHA:g.sourceSHA,actualRawSourceSHA:g.actualRawSourceSHA??g.sourceSHA,targetSHA:sha(g.expectedTarget),approvedNativeWholeSource:true}));
   }
   for(const {proof} of selected){
    results[proof.ordinals[0]]=proof.text;for(const i of proof.ordinals.slice(1))results[i]='';
@@ -341,8 +342,8 @@ export function readNativeMainApprovedWholeReadingEvidence(proof,doc,body,page,h
   let valid=true;const current=()=>{try{return valid=valid&&hostCurrent()===true&&readNativeMainBodyProjection(proof,doc,body)===proof&&hostCurrent()===true;}catch{return valid=false;}};
   const groups=proof.groups.filter(g=>g.approvedNativeWholeSource===true).flatMap(g=>{
    const indices=g.members.map(m=>m.ordinal-1),source=indices.map(n=>body.lines[n]).join(' '),target=proof.result[indices[0]];
-   if(g.members.some(m=>m.page!==page)||sha(source)!==g.sourceSHA||sha(target)!==g.targetSHA||!indices.every((n,i)=>body.unresolved?.[n]===true&&body.lines[n]===body.result[n]&&(i===0||proof.result[n]==='')))return [];
-   return [Object.freeze({page,indices:Object.freeze(indices),sourceSHA:g.sourceSHA,targetSHA:g.targetSHA,disposition:'reading-complete',sourceOnly:true,paintAuthority:false,automaticStore:false,saveAuthority:false,current})];
+   if(g.members.some(m=>m.page!==page)||sha(source)!==(g.actualRawSourceSHA??g.sourceSHA)||sha(target)!==g.targetSHA||!indices.every((n,i)=>body.unresolved?.[n]===true&&body.lines[n]===body.result[n]&&(i===0||proof.result[n]==='')))return [];
+   return [Object.freeze({page,indices:Object.freeze(indices),sourceSHA:g.sourceSHA,actualRawSourceSHA:g.actualRawSourceSHA??g.sourceSHA,targetSHA:g.targetSHA,disposition:'reading-complete',sourceOnly:true,paintAuthority:false,automaticStore:false,saveAuthority:false,current})];
   });
   return current()?Object.freeze(groups):[];
  }catch{return [];}

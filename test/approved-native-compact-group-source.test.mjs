@@ -43,3 +43,11 @@ test('compact route fails changed, absent and foreign source custody, and revoke
  x.raw.items[r.ordinals[0]].str=x.lines[r.ordinals[0]];assert.equal(g.current(),false);
  const stale=fixture(page,{nonCardinal:true});stale.doc.fileDigest='0'.repeat(64);assert.equal(match(stale.doc),undefined);
 });
+test('compact whole reading projects canonical source from exact damaged raw owners without pretending visual placement',async()=>{
+ const {prepareNativeMainBodyProjection,readNativeMainApprovedWholeReadingEvidence}=await import('../src/native-main-body-projection.mjs'),x=fixture(1,{nonCardinal:true}),g=readCurrentApprovedNativeWholeGroups(x.doc,1).find(g=>g.ordinals[0]===0),body={label:x.section.label,lines:x.lines.slice(),result:x.lines.slice(),unresolved:x.lines.map(()=>true)};
+ assert.ok(g&&g.source!==g.ordinals.map(n=>x.lines[n]).join(' '));
+ const projection=prepareNativeMainBodyProjection({doc:x.doc,body,records:[],current:()=>true,approvedWhole:{terms:new Map(),profile:'fab',current:()=>true,blocked:()=>false}});
+ assert.ok(projection?.current());assert.equal(projection.result[g.ordinals[0]],g.expectedTarget);assert.equal(projection.raw[g.ordinals[0]],x.lines[g.ordinals[0]]);assert.deepEqual(body.result,x.lines);assert.ok(body.unresolved.every(Boolean));
+ const e=readNativeMainApprovedWholeReadingEvidence(projection,x.doc,body,1,()=>true).find(r=>r.indices[0]===g.ordinals[0]);assert.ok(e?.current());assert.equal(e.sourceSHA,g.sourceSHA);assert.equal(e.actualRawSourceSHA,g.actualRawSourceSHA);assert.equal(e.paintAuthority,false);
+ x.raw.items[0].str+='!';assert.equal(projection.current(),false);
+});

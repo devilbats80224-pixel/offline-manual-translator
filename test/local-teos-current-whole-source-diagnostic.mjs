@@ -1,0 +1,20 @@
+import {readFile} from 'node:fs/promises';
+import {createHash} from 'node:crypto';
+import {getDocument,OPS,VerbosityLevel} from 'pdfjs-dist/legacy/build/pdf.mjs';
+import {extractNativePdfPageText} from '../src/native-page-text.mjs';
+import {nativeItemOwnershipForDocument,bindNativeItemOwnershipDocument,captureNativeOwnedOrdinaryLineMemberships} from '../src/native-item-ownership.mjs';
+import {readCurrentApprovedNativeWholeGroups,matchApprovedGroupExtents} from '../src/approved-native-group-source.mjs';
+import {prepareReconstructedFullRawDrafts} from '../src/native-main-body-projection.mjs';
+import {readAcceptedPageAssociation,readPositiveApprovedSense} from '../src/reviewed-accepted-page-associations.mjs';
+import {detectDocumentProfile} from '../src/document-profile.mjs';import {parseGlossary} from '../src/core.mjs';import {defaultTerms} from '../src/glossary.mjs';
+import {projectRequiredTerminology} from '../src/required-chamber-terminology.mjs';
+import ext from '../src/approved-native-group-source-extent.json' with {type:'json'};
+const H=x=>createHash('sha256').update(x).digest('hex'),bytes=new Uint8Array(await readFile(process.argv[2])),edition=H(bytes);if(edition!=='5b3e3c74885d505247a36a98916158e555458e61ebc71aae0d40313e8023fbe7')throw Error('wrong source');
+const task=getDocument({data:bytes,disableFontFace:true,useSystemFonts:false,isEvalSupported:false,verbosity:VerbosityLevel.ERRORS});
+try{const pdf=await task.promise,pg=await pdf.getPage(2),raw=await pg.getTextContent(),{section}=await extractNativePdfPageText({pg,raw,view:pg.getViewport({scale:1}),p:2,OPS}),sections=Array.from({length:pdf.numPages},(_,n)=>n===1?section:{p:n+1,units:[]});
+ const doc={fileDigest:edition,sections,scannedPages:[],renderComparison(){}};doc.nativeSourceItemAt=bindNativeItemOwnershipDocument(sections,edition);
+ const ord=[7,8,9],sources=section.units.map(u=>u.orig),r=ext.rows.find(x=>x.edition===edition&&x.page===2&&x.sourceSHA===H(ord.map(n=>sources[n]).join(' '))),full=readCurrentApprovedNativeWholeGroups(doc,2),g=full.find(x=>x.sourceSHA===r?.sourceSHA),census=nativeItemOwnershipForDocument(doc,2),members=captureNativeOwnedOrdinaryLineMemberships(doc,2,ord),profile=detectDocumentProfile([section]),terms=parseGlossary(defaultTerms(profile)),source=ord.map(n=>sources[n]).join(' '),a=readAcceptedPageAssociation({edition,page:2,kind:'body-group',source}),pos=readPositiveApprovedSense(source,{edition,page:2,kind:'body-group'});
+ let blocked=0,automatic=0,model=0;
+ const tokens=await prepareReconstructedFullRawDrafts({doc,section,terms,profile,current:()=>true,committedCurrent:()=>true,committedWholeCurrent:()=>true,currentApprovedGroup:()=>true,blocked:()=>false,blockedApprovedGroup:()=>{blocked++;return false;},established:async()=>false,automatic:async()=>{automatic++;return false;},translate:async()=>{model++;return {text:''};}});
+ console.log(JSON.stringify({actualOriginalSourceSHA:edition,exactGroupExtent:!!r,exactSourceAssociation:!!a,positiveScope:pos?.scope,groupLive:g?.current()??false,nativeMemberRole:ord.map(n=>census?.rows[n]?.role??null),nativeMemberIndices:ord.map(n=>census?.rows[n]?.indices??[]),memberships:ord.map(n=>!!members?.get(n)),memberCount:section.units.length,allGroupCount:full.length,ordinaryCurrentTermsTargetExact:!!a&&projectRequiredTerminology(source,a.translation,terms)===a.translation,independentMember:ord.map(n=>!!readAcceptedPageAssociation({edition,page:2,kind:'body',source:sources[n]})),tokenSelected:ord.map(n=>!!tokens.get(section.units[n])),model,blocked,automatic}));
+}finally{await task.destroy();}

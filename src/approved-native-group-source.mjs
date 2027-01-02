@@ -1,3 +1,4 @@
+import {nativeRaisedDegreeGroups} from './native-raised-degree-groups.mjs';
 import {hasCurrentApprovedInterleavedNativeRecipe} from './approved-interleaved-native-source.mjs';
 // Current approved whole-source group, independent of any prior page image
 // or unapproved draft. The stored roster contains only source extent/hash;
@@ -42,6 +43,26 @@ export function matchApprovedGroupExtents(sources,rows){
  const found=[];for(let i=0;i<sources.length;i++)for(const [characters,refs]of byLength){const end=ends.get(start[i]+characters+1);if(end===undefined||end<=i+1)continue;const source=sources.slice(i,end).join(' '),h=sha(source),ref=refs.get(h);if(ref)found.push({source,ref,ordinals:Array.from({length:end-i},(_,k)=>i+k)});}
  return found.filter((r,i)=>!found.some((q,j)=>i!==j&&(q.ref.sourceSHA===r.ref.sourceSHA||q.ordinals.some(n=>r.ordinals.includes(n)))));
 }
+// The semantic source remains the exact approved raw spelling (including
+// a separately extracted raised o). Only an actual native typography role
+// can project that physical unit to Celsius for numeric/reading validation.
+// Neither a plain-letter guess nor a changed original source normalizes.
+function approvedGroupRaisedDegreeQa(section,ordinals,owners,source){
+ const raw=ordinals.map(n=>section.units[n].orig);if(raw.join(' ')!==source)return null;
+ const roles=nativeRaisedDegreeGroups(section),claims=new Map();
+ for(const role of roles){
+  const ids=role.memberOrdinals,start=ordinals.indexOf(ids[0]);
+  if(start<0||ids.some((n,i)=>ordinals[start+i]!==n))continue;
+  if(role.role==='raised-celsius-unit'&&ids.length===3&&raw[start].endsWith(role.temperature)&&raw[start+1]==='o'&&/^C(?:$|[.,;:!?\s])/u.test(raw[start+2])&&owners[start].indices.includes(role.rawOrdinals[0])&&same(owners[start+1].indices,[role.rawOrdinals[1]])&&owners[start+2].indices.includes(role.rawOrdinals[2]))
+   claims.set(start,{role,count:3,text:raw[start]+'°'+raw[start+2]});
+  else if(role.role==='redundant-raised-celsius-mark'&&ids.length===2&&raw[start].endsWith(role.temperature+' degrees C')&&raw[start+1]==='o'&&same(owners[start].indices,[role.rawOrdinals[0]])&&same(owners[start+1].indices,[role.rawOrdinals[1]]))
+   claims.set(start,{role,count:2,text:raw[start].replace(/ degrees C$/u,'°C')});
+ }
+ if(!claims.size)return null;const projected=[];
+ for(let i=0;i<raw.length;i++){const r=claims.get(i);if(r){projected.push(r.text);i+=r.count-1;}else projected.push(raw[i]);}
+ const qaSource=projected.join(' '),witnesses=[...claims.values()].map(r=>r.role);
+ return Object.freeze({qaSource,current:()=>{const actual=nativeRaisedDegreeGroups(section);return witnesses.every(r=>actual.includes(r));}});
+}
 export function readCurrentApprovedNativeWholeGroups(doc,page){
  try{
   if(typeof doc?.renderComparison!=='function'||doc.scannedPages?.includes(page)||!hasCurrentApprovedNativeWholeRecipe(doc,page))return [];
@@ -57,8 +78,9 @@ export function readCurrentApprovedNativeWholeGroups(doc,page){
     owners=sourceOnly?.owners??ordinals.map(n=>readNativeOwnedMultilineLineIndicesAndOwner(memberships.get(n),{doc,page,ordinal:n})?.owner),raw=owners.flatMap(o=>o?.indices??[]);
    const readApproved=()=>{const a=readAcceptedPageAssociation({edition,page,kind:'body-group',source}),p=readPositiveApprovedSense(source,{edition,page,kind:'body-group'});return a&&p?.scope==='exact-source-origin'&&a.sourceSHA===ref.sourceSHA&&a.targetSHA===ref.targetSHA&&a.evidenceSHA===ref.evidenceSHA&&p.targetSHA===ref.targetSHA?a:null;};
    const a=readApproved();if(!a||owners.some((o,i)=>!o||o.sourceSHA!==sha(sources[ordinals[i]])||(!sourceOnly&&!same(o,census.rows[ordinals[i]])))||!raw.length||new Set(raw).size!==raw.length||(!m.compact&&raw.some((n,i)=>i&&n<=raw[i-1]))||census.rows.some((o,i)=>!ordinals.includes(i)&&o?.indices?.some(n=>raw.includes(n))))continue;
-   let valid=true;const current=()=>{try{return valid=valid&&doc.fileDigest===edition&&doc.sections===sections&&sections[page-1]===section&&section.units===units&&ordinals.every((n,i)=>units[n]===members[i]&&units[n].orig===sources[n]&&units[n].text===sources[n]&&(sourceOnly||memberships.get(n).current()))&&(!sourceOnly||sourceOnly.current())&&readApproved()?.targetSHA===a.targetSHA&&(m.compact?sha(JSON.stringify(units.map(u=>u.orig)))===ref.rosterSHA&&units.every(u=>u.text===u.orig):ordinals.map(n=>units[n].orig).join(' ')===source);}catch{return valid=false;}};
-   if(current())out.push(Object.freeze({prior:null,ordinals,source,sourceSHA:ref.sourceSHA,sourceOnly:true,paintAuthority:false,automaticStore:false,contiguous:true,exactSupplementalWhole:true,currentClosedSemantic:true,approvedCurrentGroup:true,expectedTarget:a.translation,approvedEvidenceSHA:a.evidenceSHA,requestOwner:Object.freeze({orig:source,text:source}),current}));
+   const raised=approvedGroupRaisedDegreeQa(section,ordinals,owners,source),actualRawSourceSHA=sha(ordinals.map(n=>sources[n]).join(' '));
+   let valid=true;const current=()=>{try{return valid=valid&&(!raised||raised.current())&&doc.fileDigest===edition&&doc.sections===sections&&sections[page-1]===section&&section.units===units&&ordinals.every((n,i)=>units[n]===members[i]&&units[n].orig===sources[n]&&units[n].text===sources[n]&&(sourceOnly||memberships.get(n).current()))&&(!sourceOnly||sourceOnly.current())&&readApproved()?.targetSHA===a.targetSHA&&(m.compact?sha(JSON.stringify(units.map(u=>u.orig)))===ref.rosterSHA&&units.every(u=>u.text===u.orig):ordinals.map(n=>units[n].orig).join(' ')===source);}catch{return valid=false;}};
+   if(current())out.push(Object.freeze({prior:null,ordinals,source,sourceSHA:ref.sourceSHA,actualRawSourceSHA,...(raised?{qaSource:raised.qaSource}:{}),sourceOnly:true,paintAuthority:false,automaticStore:false,contiguous:true,exactSupplementalWhole:true,currentClosedSemantic:true,approvedCurrentGroup:true,expectedTarget:a.translation,approvedEvidenceSHA:a.evidenceSHA,requestOwner:Object.freeze({orig:source,text:source}),current}));
   }return Object.freeze(out);
  }catch{return [];}
 }
