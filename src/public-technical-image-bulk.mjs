@@ -256,11 +256,16 @@ export function verifiedBulkAdjacentControlReadings(token,section,edition,page,r
  if(rotation!==0)return [];
  const claims=pageClaims(edition,page,rotation),members=verifiedBulkSavedMembers(token,section,edition,page,rotation,()=>false),out=[];
  for(const group of partition(claims)){
-  const root=group[0];if(!root||!adjacentControlGroups.has(root.group)||group.length!==groupSizes[root.group]||group.some(c=>c.proofKind||!same(c.anchor,root.anchor)||c.rgbaSHA!==root.rgbaSHA||c.operatorIndex!==root.operatorIndex))continue;
+  const root=group[0];if(!root)continue;
+  // Explicitly reviewed standalone native control (not every clear
+  // source crop or technical photograph). The actual crop and full
+  // original raster owner were independently authenticated above.
+  const standalone=root.nativeControlAdjacentReading===true&&root.nativeRegionClear===true&&!root.group&&group.length===1&&claims.filter(c=>same(c.anchor,root.anchor)).length===1;
+  if(!standalone&&(!adjacentControlGroups.has(root.group)||group.length!==groupSizes[root.group])||group.some(c=>c.proofKind||!same(c.anchor,root.anchor)||c.rgbaSHA!==root.rgbaSHA||c.operatorIndex!==root.operatorIndex))continue;
   const staged=group.map(c=>members.find(m=>m.c===c));
   if(staged.some(m=>!m||!Number.isInteger(m.i)||section.lines[m.i]!==m.c.source||section.result[m.i]!==m.c.target||section.unresolved?.[m.i]!==false||section.lines.filter(v=>v===m.c.source).length!==1))continue;
   const rows=staged.map(({c,i})=>Object.freeze({page,ordinal:i,source:c.source,translation:c.target,sourceBox:c.sourceReadingBox,anchor:c.anchor}));
-  out.push(Object.freeze({id:root.group,anchor:root.anchor,members:Object.freeze(rows)}));
+  out.push(Object.freeze({id:standalone?root.sourceSHA:root.group,anchor:root.anchor,members:Object.freeze(rows)}));
  }
  return Object.freeze(out);
 }

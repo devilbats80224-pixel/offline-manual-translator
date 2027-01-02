@@ -30,3 +30,18 @@ test('group caption has distinct measured per-field boxes and preserves both sou
  for(let i=0;i<pixels.length;i+=4)if(pixels.subarray(i,i+4).some((v,j)=>v!==old[i+j])){const x=i/4%W,y=Math.floor(i/4/W),n=receipt.lineBoxes.findIndex(q=>x>=q[0]&&x<q[2]&&y>=q[1]&&y<q[3]);assert.ok(n>=0);changed[n]++;assert.ok(!(x>=figure[0]&&x<figure[2]&&y>=figure[1]&&y<figure[3]));}
  assert.ok(changed.every(n=>n>0));
 });
+
+test('actual Fo33 inverted Reset crop admits a single source-proved adjacent bilingual control without modifying the original',async()=>{
+ const token={},code=(await readFile(new URL('../src/public-technical-image-bulk.mjs',import.meta.url),'utf8')).replace(/^import .*;$/gm,'').replace(/export /g,'');
+ const api=new Function('catalog','groupSizes','publicGraphicSourceUnknown','publicGraphicHeldRegions','publicImageProtectedContexts','readVerifiedPublicImageOwner','readPublicImageOcrObservations',code+';return verifiedBulkAdjacentControlReadings;')(catalog,groupSizes,publicGraphicSourceUnknown,publicGraphicHeldRegions,publicImageProtectedContexts,(t,c)=>t===token&&catalog.includes(c),readPublicImageOcrObservations);
+ const c=catalog.find(c=>c.document==='foamtec-33'&&c.page===6&&c.source==='Reset');
+ assert.equal(c.sourceReadRotation,180);assert.equal(c.operatorIndex,474);assert.equal(c.nativeRegionClear,true);
+ const notes={lines:[c.source],result:[c.target],unresolved:[false],publicImageSourceReadings:[{i:0,owner:c.rgbaSHA,box:c.sourceReadingBox.slice()}]};
+ const args=[c.edition,c.page,c.rotation],found=api(token,notes,...args);
+ assert.equal(found.length,1);assert.deepEqual(found[0].members.map(x=>[x.source,x.translation,x.sourceBox,x.anchor]),[[c.source,c.target,c.sourceReadingBox,c.anchor]]);
+ assert.deepEqual(api({},notes,...args),[]);
+ assert.deepEqual(api(token,{...notes,result:['錯誤']},...args),[]);
+ assert.deepEqual(api(token,{...notes,publicImageSourceReadings:[{i:0,owner:'0'.repeat(64),box:c.sourceReadingBox}]},...args),[]);
+ const other=catalog.find(c=>c.document==='foamtec-18'&&c.source==='100% IPA');
+ assert.deepEqual(api(token,{lines:[other.source],result:[other.target],unresolved:[false],publicImageSourceReadings:[{i:0,owner:other.rgbaSHA,box:other.sourceReadingBox}]},other.edition,other.page,other.rotation),[]);
+});
