@@ -89,3 +89,14 @@ test('protected operational source fixture selects only exact current parser pag
  }
  assert.equal(migrated,3);
 });
+
+test('seven exact retained original operational roles prefer the approved current source target without claiming generic verification',async()=>{
+ const {protectedOperationalFixtureSpecs:specs,verifyProtectedOperationalCurrentTarget:verify}=await import('./protected-operational-relations-fixture.mjs');
+ const {default:packs}=await import('../src/public-draft-result-pack.json',{with:{type:'json'}}),{createHash}=await import('node:crypto');
+ const {parseGlossary}=await import('../src/core.mjs'),{defaultTerms}=await import('../src/glossary.mjs'),{maintenanceContext}=await import('../src/translation-quality.mjs');
+ const H=x=>createHash('sha256').update(x).digest('hex');let successors=0;
+ for(const spec of specs){const [id,edition,page,,sourceSHA,targetSHA]=spec,d=packs.find(x=>x.id===id),lines=d.nativeSkeleton[page-1].units.map(u=>u.orig),source=lines.find(s=>H(s)===sourceSHA),near=n=>d.nativeSkeleton[n-1]?{page:n,lines:d.nativeSkeleton[n-1].units.map(u=>u.orig)}:null,ctx={documentDigest:edition,sourcePage:page,nativePageLines:lines,nativeAdjacentPageLines:{prev:near(page-1),next:near(page+1)},maintenanceContext:maintenanceContext(lines)};assert.ok(source);
+  const target=await verify(spec,source,lines,ctx,parseGlossary(defaultTerms('fab')),()=>assert.fail('unneeded provider'));if(target!==targetSHA)successors++;
+ }
+ assert.equal(successors,1);
+});

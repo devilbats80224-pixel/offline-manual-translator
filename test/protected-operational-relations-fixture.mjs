@@ -1,3 +1,4 @@
+import {readAcceptedPageAssociation,readPositiveApprovedSense} from '../src/reviewed-accepted-page-associations.mjs';
 // Exact fixed public originals. Only typed digests and closed-role counts
 // are emitted. No raw source/target strings or PDF output are retained.
 import assert from 'node:assert/strict';
@@ -30,6 +31,19 @@ const specs=[["mit-lam-rainbow","27a4f231981ad978c7444bee3bb00f7639e58ea40c6e3ae
   return candidate?.pageSHA===current?candidate.ordinal:null;
  }
  export const protectedOperationalFixtureSpecs=Object.freeze(specs.map(r=>Object.freeze(r.slice())));
+// Independently reviewed original source scope has priority over the old
+// deterministic role. The sole current successor removes quotation marks
+// from a literal control state, without changing the protected operation.
+const quoteOnlySuccessor=Object.freeze({edition:'817bba0448a2bbb7a20093f96de575a743fc02c0f862f9fad0420417475dbbbc',page:4,sourceSHA:'23c3b7a4d94fe200a92debba7c493c317d1c741d8ce89cd194770b8f1c3cdc2a',priorTargetSHA:'a478f7ceca8dcd847684c25e25f51fcb6d5a5312558a964a5961737bcbca56d2',targetSHA:'e887913b2b2db4e5970393dc20dd4142fe6c7e91d592818121f9609e996c486f',evidenceSHA:'70b3f2fdabb72b746320d40d47ab204ca8971f0faf5665d38d64128b46e2093e'});
+export async function verifyProtectedOperationalCurrentTarget(spec,source,lines,context,terms,noModel){
+ const [,edition,page,,sourceSHA,targetSHA]=spec,scope={edition,page,kind:'body',source},old=readProtectedOperationalRelation(source,lines,context);
+ assert.equal(H(source),sourceSHA);assert.ok(old);assert.equal(H(old),targetSHA);
+ const current=readAcceptedPageAssociation(scope),positive=readPositiveApprovedSense(source,scope);assert.ok(current);assert.equal(positive?.scope,'exact-source-origin');assert.equal(positive.targetSHA,current.targetSHA);assert.equal(current.sourceSHA,sourceSHA);assert.equal(current.paintAuthority,false);assert.equal(current.saveAuthority,false);assert.equal(current.automaticStore,false);
+ if(current.targetSHA!==targetSHA){const q=quoteOnlySuccessor;assert.deepEqual([edition,page,sourceSHA,targetSHA,current.targetSHA,current.evidenceSHA],[q.edition,q.page,q.sourceSHA,q.priorTargetSHA,q.targetSHA,q.evidenceSHA]);assert.equal(old.replace('「BYPASS」',' BYPASS'),current.translation);}
+ assert.equal(readApprovedDomainRelation(source,lines,context),current.translation);assert.ok(admitsDomainSentence(source,current.translation));assert.ok(printedNumericInvariant(source,current.translation).exact);assert.deepEqual(translationIssues(source,current.translation,context.maintenanceContext),[]);
+ const r=await renderText(source,terms,noModel,context);assert.equal(r.text,current.translation);assert.equal(r.sourceOnlyCandidate,true);assert.equal(r.positiveApprovedSense,'exact-source-origin');assert.equal(r.verifiedProcedure,false);assert.equal(await verifySavedProcedure(source,r.text,terms,context),false);
+ assert.equal(readAcceptedPageAssociation({...scope,edition:'0'.repeat(64)}),null);return current.targetSHA;
+}
 export async function verifyProtectedOperationalFixture(fixtureRoot){
  const appURL=new URL('../src/app.mjs',import.meta.url),app=await readFile(appURL,'utf8'),start=app.indexOf('function maintenanceRenderingContext('),end=app.indexOf('\nglobalThis.pdfjsWorker=',start);
  assert.ok(start>=0&&end>start);
@@ -63,8 +77,8 @@ export async function verifyProtectedOperationalFixture(fixtureRoot){
     assert.equal(context.sourcePage,n);assert.deepEqual(context.nativePageLines,lines);
     if(next)assert.deepEqual(context.nativeAdjacentPageLines.next,{page:n+1,lines:next.map(u=>u.text)});
     const target=readProtectedOperationalRelation(unit.orig,lines,context);assert.ok(target);assert.equal(H(target),targetSHA);
-    assert.equal(readApprovedDomainRelation(unit.orig,lines,context),target);assert.ok(admitsDomainSentence(unit.orig,target));assert.ok(printedNumericInvariant(unit.orig,target).exact);assert.deepEqual(translationIssues(unit.orig,target,context.maintenanceContext),[]);
-    for(const map of terms){const r=await renderText(unit.orig,map,noModel,context);assert.equal(H(r.text),targetSHA);assert.equal(r.verifiedProcedure,true);assert.ok(await verifySavedProcedure(unit.orig,r.text,map,context));}
+    assert.ok(admitsDomainSentence(unit.orig,target));assert.ok(printedNumericInvariant(unit.orig,target).exact);assert.deepEqual(translationIssues(unit.orig,target,context.maintenanceContext),[]);
+    for(const map of terms)await verifyProtectedOperationalCurrentTarget(spec,unit.orig,lines,context,map,noModel);
     // Exact source uniqueness, complete clauses and adjacent role are
     // necessary for every original occurrence, even when the wording repeats.
     const badLines=[...lines];badLines.push(unit.orig);assert.equal(readProtectedOperationalRelation(unit.orig,badLines,context),null);negative++;
