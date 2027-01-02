@@ -3223,8 +3223,14 @@ async function recheckStoredOrdinary(j,section,u,ordinal,target,terms,context,ap
    const pieces=modelInputForOwnedSource(text,()=>[text],true),drafts=[];
    const renderPart=(part,count)=>renderText(part,terms,async(x,reason)=>{
     onStage?.(session?'model-request-warm':'model-request-cold');
-    try{const value=await translateOnDemand(x,signal,requestMeta('restore',context,u,reason));onStage?.('model-response');return value;}
-    catch(error){onStage?.('model-request-failed');throw error;}
+    // Reopening the exact current ordinary source is still a real body
+    // owner, not a generic translation request. Supply the same already
+    // verified lexical/source context as fresh body reading; transformed
+    // subparts and stale/foreign contexts cannot inherit this authority.
+    const exactCurrentOwner=x===source&&same()&&context.nativeDocumentRef===doc&&context.nativeSectionRef===section&&context.nativePageUnits===section.units&&context.sourcePage===section.p&&context.documentDigest===doc.fileDigest&&u.orig===source;
+    const provenance=exactCurrentOwner?requestMeta('body',{...context,nativeActiveTerms:terms},u,reason):requestMeta('restore',context,u,reason);
+    try{const value=await translateOnDemand(x,signal,provenance);onStage?.('model-response');return value;}
+    catch(error){onStage?.(error?.code==='MOZILLA_NATIVE_SOURCE_HELD'?'model-request-native-source-held':error?.code==='MOZILLA_EMPTY_TARGET'?'model-request-empty-target':'model-request-failed');throw error;}
    },{...context,sourceOrdinal:count===1?ordinal:null,bodyPrintedRole:count===1});
    for(const part of pieces){if(!same())return null;drafts.push(await renderPart(part,pieces.length));}
    const accept=(en,zh)=>printedNumericInvariant(en,zh).exact&&!regionIssues(en,zh,context.maintenanceContext).length&&admitsDomainSentence(en,zh)&&conditionScreen(en,zh)&&exactBrandOrder(en,zh)&&acceptsApprovedEtchText(en,zh)&&acceptsApprovedBrandText(en,zh);

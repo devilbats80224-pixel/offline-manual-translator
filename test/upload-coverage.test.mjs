@@ -405,3 +405,28 @@ test('all distinct stored source owners remain eligible beyond old arbitrary twe
  for(let i=0;i<units.length;i++)assert.equal((await run(i)).text,target);
  assert.equal(calls,15);assert.equal((await run(14)).untranslated,true);assert.equal(calls,15);
 });
+
+test('exact recovered public owner uses the same current native source and four independently verified terms as a fresh source, not an unscoped model request',async()=>{
+ const {readFile}=await import('node:fs/promises'),{renderText,parseGlossary}=await import('../src/core.mjs'),{defaultTerms}=await import('../src/glossary.mjs'),{applyCorroboratedPublicTerms}=await import('../src/public-excerpt-research.mjs'),{resolveScopedLexicalTerms}=await import('../src/scoped-lexical-resolution.mjs'),{trainedMozillaNativeScope}=await import('../src/trained-mozilla-product-authority.mjs'),{bindVerifiedPublicNativeTerms}=await import('../src/trained-mozilla-public-term-actions.mjs'),{requestMeta}=await import('../src/local-model-request-observation.mjs'),{modelInputForOwnedSource,composeSemanticChunkDraft,repairSemanticChunkDraft}=await import('../src/source-semantic-group.mjs'),{recoverActualModelCapacity}=await import('../src/actual-model-capacity-source.mjs'),{canonicalMiraWipeReading}=await import('../src/approved-domain-relations.mjs'),{acceptsApprovedEtchText}=await import('../src/etch-equipment-terms.mjs'),{acceptsApprovedBrandText}=await import('../src/approved-consumable-brands.mjs');
+ const source='Plasma etch chamber: defect reduction, defect analysis, defect classification, and vacuum seal.',target='電漿蝕刻腔室 減少缺陷、 缺陷分析、 缺陷分類及 真空密封。',edition='1bf30f9d194cda0d8a5fc50c148cb735560b0ff50e4353f53737cfd8c7002b82';
+ const app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8'),begin=app.indexOf('async function recheckStoredOrdinary('),end=app.indexOf('const uploadOutputReceipts=',begin);
+ const owner={orig:source,text:source,boxes:[{x:1,y:2,w:3,h:4}]},section={p:1,units:[owner]},doc={fileDigest:edition,renderComparison(){},sections:[section]},revision=['terms-current'],whole=captureDocumentSourceContext(doc),token=captureImageCoverageContext(doc,1,revision,whole);
+ const defaults=parseGlossary(defaultTerms('fab')),catalogue=applyCorroboratedPublicTerms(edition,doc.sections,[]),terms=resolveScopedLexicalTerms({defaults,current:new Map(defaults),catalogue,reviewed:new Map()}).terms;
+ const context={maintenanceContext:false,documentDigest:edition,sourcePage:1,nativePageLines:[source],nativePageUnits:section.units,nativeDocumentRef:doc,nativeSectionRef:section};
+ const expectedRows=[{en:'defect reduction',row:31283},{en:'defect analysis',row:31264},{en:'defect classification',row:31267},{en:'vacuum seal',row:134350}],model={encodeNativeTarget:s=>Array.from(s,c=>c.codePointAt(0)),decodeNativeTarget:a=>String.fromCodePoint(...a)},native={spans:Array.from(source,(_,i)=>({start:i,end:i+1,id:i+2})),ids:Array.from(source,(_,i)=>i+2)};
+ const normal=trainedMozillaNativeScope(source,requestMeta('body',{...context,nativeActiveTerms:terms},owner,'primary'));assert.deepEqual(normal.publicNativeTermWitness.rows,expectedRows);
+ let observed=null,calls=0,live=true;
+ const bindings={session:null,coverageRevision:()=>revision,pageSourceContextCurrent,revalidateOrdinaryStoredDraft,reviewedMemoryOverride:()=>false,modelInputForOwnedSource,renderText,requestMeta,recoverActualModelCapacity,composeSemanticChunkDraft,repairSemanticChunkDraft,canonicalMiraWipeReading,acceptsApprovedEtchText,acceptsApprovedBrandText,__MOZILLA_ENGINE__:true,translateOnDemand:async(wire,_signal,meta)=>{
+  calls++;assert.equal(wire,source);observed=trainedMozillaNativeScope(wire,meta);
+  if(JSON.stringify(observed?.publicNativeTermWitness?.rows)!==JSON.stringify(expectedRows))throw Object.assign(Error('actual scoped term action absent'),{code:'MOZILLA_NATIVE_SOURCE_HELD'});
+  const bound=bindVerifiedPublicNativeTerms(source,native,model,observed,[],[]);assert.deepEqual(bound.actions.map(a=>a.approvedTarget),['減少缺陷','缺陷分析','缺陷分類','真空密封']);return target;
+ }};
+ globalThis.__MOZILLA_ENGINE__=true;globalThis.__TRAINED_MOZILLA_NATIVE__=true;
+ try{
+  const run=new Function(...Object.keys(bindings),app.slice(begin,end)+'return recheckStoredOrdinary;')(...Object.values(bindings));
+  const result=await run({doc},section,owner,0,source,terms,context,false,token,()=>live,undefined,{coldOwnerRecovery:true});
+  assert.deepEqual(observed?.publicNativeTermWitness?.rows,expectedRows);assert.equal(result.text,target);assert.equal(result.untranslated,false);assert.equal(calls,1);
+  assert.equal(trainedMozillaNativeScope(source,requestMeta('restore',context,owner,'primary'))?.publicNativeTermWitness,undefined);
+  live=false;assert.equal((await run({doc},section,owner,0,source,terms,context,false,token,()=>live,undefined,{coldOwnerRecovery:true})).untranslated,true);assert.equal(calls,1);
+ }finally{delete globalThis.__MOZILLA_ENGINE__;delete globalThis.__TRAINED_MOZILLA_NATIVE__;}
+});
