@@ -46,10 +46,10 @@ function conditionalFindInability(source,target){
   const en=/^if\s+(you|we)\s+(?:cannot|can['’]t)\s+find\b/iu;
   const zh=/^(?:如果|若|假如|倘若)\s*(?:(?:您|你|我們)\s*)?找不到/u;
   if(!/\b(?:cannot|can['’]t)\s+find\b/iu.test(source)||!target.includes('找不到')||
-     source.length>2400||target.length>4800||typeof Intl.Segmenter!=='function')return 0;
+     typeof Intl.Segmenter!=='function')return 0;
   const sentences=(lang,s)=>Array.from(new Intl.Segmenter(lang,{granularity:'sentence'}).segment(s),v=>v.segment.trim()).filter(Boolean);
   const left=sentences('en',source),right=sentences('zh-Hant',target);
-  if(!left.length||left.length!==right.length||left.length>64)return 0;
+  if(!left.length||left.length!==right.length)return 0;
   let count=0,expected=0;
   for(const [i,a] of left.entries()){
    const b=right[i],prefix=a.match(en),alias=b.match(zh),occurrences=[...b.matchAll(/找不到/gu)].length;
@@ -85,11 +85,11 @@ function conditionalNoVariationPreference(source,target){
   const en=/^if\s+(you|we)\s+do\s+not\s+want\s+any\s+variations?\s*,\s*set\s+(?:the\s+)?increment\s+to\s+zero[.]$/iu;
   const opposite=/^if\s+(?:you|we)\s+(?:do\s+)?want\s+any\s+variations?\s*,\s*set\s+(?:the\s+)?increment\s+to\s+zero[.]$/iu;
   const zh=/^(?:如果|若|假如|倘若)\s*(?:(您|你|我們)\s*)?不希望有任何變異[，,]\s*請?(?:將)?增量設(?:定)?(?:為|成)零。$/u;
-  if(source.length>2400||target.length>4800||!target.includes('不希望')||!/\bif\s+(?:you|we)\s+(?:do\s+not\s+|(?:do\s+)?)want\s+any\s+variations?\b/iu.test(source)||typeof Intl.Segmenter!=='function')return 0;
+  if(!target.includes('不希望')||!/\bif\s+(?:you|we)\s+(?:do\s+not\s+|(?:do\s+)?)want\s+any\s+variations?\b/iu.test(source)||typeof Intl.Segmenter!=='function')return 0;
   const sentences=(lang,s)=>Array.from(new Intl.Segmenter(lang,{granularity:'sentence'}).segment(s),v=>v.segment.trim()).filter(Boolean);
   const left=sentences('en',source),right=sentences('zh-Hant',target);
   const pairedIntent=left.some(a=>en.test(a))&&target.includes('不希望');
-  if(!left.length||left.length!==right.length||left.length>64)return pairedIntent?-1:0;
+  if(!left.length||left.length!==right.length)return pairedIntent?-1:0;
   let expected=0,count=0,mismatch=false;
   for(const [i,a] of left.entries()){
    const b=right[i],from=a.match(en),to=b.match(zh),desires=[...b.matchAll(/不希望/gu)].length;
@@ -110,10 +110,10 @@ function conditionalNoVariationPreference(source,target){
 // condition anchors and sentence order independent of punctuation style.
 function completedWhenAfterCondition(source,target){
  try{
-  if(!/\bwhen\b/iu.test(source)||!/後[，,]/u.test(target)||source.length>2400||target.length>4800||typeof Intl.Segmenter!=='function')return 0;
+  if(!/\bwhen\b/iu.test(source)||!/後[，,]/u.test(target)||typeof Intl.Segmenter!=='function')return 0;
   const sentences=(lang,s)=>Array.from(new Intl.Segmenter(lang,{granularity:'sentence'}).segment(s),v=>v.segment.trim()).filter(Boolean);
   const left=sentences('en',source),right=sentences('zh-Hant',target);
-  if(!left.length||left.length!==right.length||left.length>64)return 0;
+  if(!left.length||left.length!==right.length)return 0;
   const anchorPairs=[
    [/\bchamber\b/iu,/(?:腔室|腔體)/u],
    [/\bturbo\s+pump\b/iu,/渦輪(?:分子)?(?:泵|幫浦)/u],
@@ -195,9 +195,9 @@ function necessaryMarkerWidthCondition(source,target){
  try{
   const sourceRole=/(?:^|[，,:;])\s*(?:(?:expand(?:ing)?|increas(?:e|ing)|widen(?:ing)?)\s+(?:the\s+)?width\s+of\s+(?:the\s+)?(?:bar|marker|line)\s+if\s+necessary|if\s+necessary\s*,?\s*(?:expand|increase|widen)\s+(?:the\s+)?width\s+of\s+(?:the\s+)?(?:bar|marker|line))\b/giu;
   const targetRole=/(?:^|[，,。；;])\s*(?:必要時|有需要時|視需要|若有必要時|如有必要時)\s*(?:可\s*)?(?:加大|擴大|增加)\s*(?:標記線|量測線|測量線|游標條|游標線)\s*(?:的\s*)?寬度(?=\s*(?:[。；，,;！？!?]|$))/gu;
-  if(![...source.matchAll(sourceRole)].length||source.length>2400||target.length>4800||typeof Intl.Segmenter!=='function')return 0;
+  if(![...source.matchAll(sourceRole)].length||typeof Intl.Segmenter!=='function')return 0;
   const parts=(lang,text)=>Array.from(new Intl.Segmenter(lang,{granularity:'sentence'}).segment(text),v=>v.segment.trim()).filter(Boolean);
-  const en=parts('en',source),zh=parts('zh-Hant',target);if(en.length!==zh.length||en.length>64)return 0;
+  const en=parts('en',source),zh=parts('zh-Hant',target);if(en.length!==zh.length)return 0;
   let count=0;
   for(let i=0;i<en.length;i++){
    const a=[...en[i].matchAll(sourceRole)],b=[...zh[i].matchAll(targetRole)];
@@ -216,9 +216,9 @@ function verificationQuestionIfCount(source,target){
  try{
   const en=/^\s*(?:\d+(?:\.\d+)*[.)]\s*)?(?:check|verify|determine)\s+if\s+([^,;.!?]+)[.!?]?$/iu;
   const zh=/^\s*(?:\d+(?:\.\d+)*[.)]\s*)?(?:請\s*)?(?:確認|檢查|判斷)\s*([^，；。！？]+?)是否\s*([^，；。！？]+)[。！？]?$/u;
-  if(source.length>2400||target.length>4800||!source.match(/\b(?:check|verify|determine)\s+if\b/iu)||!target.includes('是否')||typeof Intl.Segmenter!=='function'||!printedNumericInvariant(source,target).exact||!exactBrandOrder(source,target))return 0;
+  if(!source.match(/\b(?:check|verify|determine)\s+if\b/iu)||!target.includes('是否')||typeof Intl.Segmenter!=='function'||!printedNumericInvariant(source,target).exact||!exactBrandOrder(source,target))return 0;
   const parts=(lang,text)=>Array.from(new Intl.Segmenter(lang,{granularity:'sentence'}).segment(text),v=>v.segment.trim()).filter(Boolean);
-  const left=parts('en',source),right=parts('zh-Hant',target);if(left.length!==right.length||left.length>64)return 0;
+  const left=parts('en',source),right=parts('zh-Hant',target);if(left.length!==right.length)return 0;
   let count=0;
   for(const [i,a] of left.entries()){
    const b=right[i],m=a.match(en),n=b.match(zh),srcIf=[...a.matchAll(/\bif\b/giu)].length,realIf=[...b.matchAll(/(?:如果|若|假如|倘若)/gu)].length;
@@ -276,7 +276,7 @@ function navigationStepVerificationInquiry(source,target,adjacent){
 
 function completedUiWhenCondition(source,target){
  try{
-  if(!/\bwhen\s+(?:(?:you|the\s+operator)\s+(?:are|is)\s+)?finished\b/iu.test(source)||!/(?:完成|結束)後/u.test(target)||source.length>2400||target.length>4800||typeof Intl.Segmenter!=='function')return 0;
+  if(!/\bwhen\s+(?:(?:you|the\s+operator)\s+(?:are|is)\s+)?finished\b/iu.test(source)||!/(?:完成|結束)後/u.test(target)||typeof Intl.Segmenter!=='function')return 0;
   const lines=(lang,s)=>Array.from(new Intl.Segmenter(lang,{granularity:'sentence'}).segment(s),r=>r.segment.trim()).filter(Boolean);
   const en=lines('en',source),zh=lines('zh-Hant',target);if(en.length!==zh.length)return 0;let count=0;
   const controls=/\b(?:Accept|Exit|Apply|Next|Main Menu)\b/g;
@@ -294,9 +294,9 @@ function completedUiWhenCondition(source,target){
 // action in the same actual sentence. Do not convert arbitrary if clauses.
 function exactOptionalIfAliasCount(source,target){
  try{
-  if(source.length>2400||target.length>4800||typeof Intl.Segmenter!=='function')return 0;
+  if(typeof Intl.Segmenter!=='function')return 0;
   const parts=(lang,s)=>Array.from(new Intl.Segmenter(lang,{granularity:'sentence'}).segment(s),v=>v.segment.trim()).filter(Boolean),left=parts('en',source),right=parts('zh-Hant',target);
-  if(!left.length||left.length!==right.length||left.length>64)return 0;
+  if(!left.length||left.length!==right.length)return 0;
   const actions=[[/\b(?:use|used|using)\b/iu,/(?:使用|採用|運用)/u],[/\brecommend\b/iu,/建議/u],[/\bremove\b/iu,/(?:清除|去除|移除)/u],[/\bedit\b/iu,/(?:編輯|修改)/u],[/\bcover\b/iu,/覆蓋/u],[/\b(?:increase|expanding|expand|widen)\b/iu,/(?:增加|加大|擴大)/u]];
   const aliases={needed:/(?:如有需要|有需要時|必要時)/gu,necessary:/(?:必要時|如有需要|有需要時)/gu,desired:/(?:視需要|如有需要|依需要)/gu,available:/如有可用/gu};let count=0;
   for(const [i,a]of left.entries()){const b=right[i],hits=[...a.matchAll(/\bif\s+(needed|necessary|desired|available)\b/giu)];if(hits.length!==1||[...a.matchAll(/\bif\b/giu)].length!==1||[...b.matchAll(/(?:如果|若|假如|倘若)/gu)].length||[...b.matchAll(aliases[hits[0][1].toLowerCase()])].length!==1||!actions.some(([u,v])=>u.test(a)&&v.test(b))||!printedNumericInvariant(a,b).exact||!exactBrandOrder(a,b)||operationalPolarity(a,false)!==operationalPolarity(b,true))continue;count++;}
@@ -309,7 +309,6 @@ function exactOptionalIfAliasCount(source,target){
 // infer unspecified cleaning from a bare finished-with-equipment phrase.
 function exactCompletedOperationPrefix(source,target){
  try{
-  if(source.length>2400||target.length>4800)return 0;
   const a=source.match(/^(?:(?:step\s+)?\d+(?:\.\d+)*[.:)]?\s+)?when\s+([^,]{2,240}),\s*\S/iu),b=target.match(/^([^，,。；]{2,180}後)[，,]\s*\S/u);if(!a||!b)return 0;
   const condition=a[1],zh=b[1];if(/\b(?:not|never|before|unless|until|if|while)\b/iu.test(condition)||/(?:尚未|仍未|還未|沒有|不得|不必|未完成|未清除|未去除|之前|以前|完成前)/u.test(zh)||/(?:當|之時|期間|同時)/u.test(zh))return 0;
   const roles=[[/\b(?:scrub|scrubbed|scrubbing)\b/iu,/刷洗/u],[/\b(?:clean|cleaned|cleaning)\b/iu,/清潔|清洗/u],[/\b(?:wipe|wiped|wiping|wipe[- ]down)\b/iu,/擦拭/u],[/\bPM\b/u,/(?:PM|保養)/u],[/\breinstalled\b/iu,/(?:裝回|重新安裝)/u],[/\bscan\b/iu,/掃描/u],[/\bdeposition\b/iu,/沉積/u],[/\bremoved\b/iu,/(?:去除|清除|移除)/u]];

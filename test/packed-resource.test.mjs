@@ -18,3 +18,13 @@ test('missing, duplicated, reordered or malformed chunks reject instead of decod
   assert.throws(()=>decodePackedResource(wrong,decode));
  }
 });
+test('complete installed packed resource beyond old 160MiB has exact ordered chunks, not a guessed allocation size',()=>{
+ const chunk=1536*1024,total=161*1024*1024,count=Math.ceil(total/chunk),full='A'.repeat(4*chunk/3),tail=total%chunk||chunk;
+ const parts=Array.from({length:count},(_,i)=>({dataset:{resource:'large',resourceIndex:String(i),resourceBytes:String(total)},textContent:i===count-1?'A'.repeat(4*Math.ceil(tail/3)):full}));
+ const materialized=decodePackedResource(parts,s=>new Uint8Array(s===full?chunk:tail));assert.equal(materialized.byteLength,total);assert.equal(materialized[total-1],0);
+ // A claimed size/ordering disagreement is rejected before decoding any
+ // chunk; the native allocator is not called to test unproved input.
+ let calls=0;const invalid=[...parts];
+ invalid[invalid.length-1]={...invalid.at(-1),dataset:{...invalid.at(-1).dataset,resourceIndex:'0'}};
+ assert.throws(()=>decodePackedResource(invalid,()=>{calls++;return new Uint8Array()}));assert.equal(calls,0);
+});

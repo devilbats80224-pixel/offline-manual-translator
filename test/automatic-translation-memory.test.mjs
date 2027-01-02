@@ -368,3 +368,12 @@ test('automatic hit currentness is scoped to exact durable source key across unr
  stored.rows=base;const revoked=captureAutomaticMemoryHit(base,key,()=>stored.rows);stored.rows=[];assert.equal(revoked.current(),false);
  stored.rows=base;const blocked=captureAutomaticMemoryHit(base,key,()=>stored.rows);stored.rows=[{key,blocked:true}];assert.equal(blocked.current(),false);
 });
+test('complete whole approved relation may own every actual ordered source member beyond old 24 member gate',async()=>{
+ const {validWholeRelationOrdinals}=await import('../src/translation-time-association.mjs');
+ const ids=Array.from({length:27},(_,i)=>({sourceSHA:String(i)})),members=ids.map((_,i)=>i);
+ assert.equal(validWholeRelationOrdinals(members,ids),true);
+ assert.equal(validWholeRelationOrdinals([...members,27],ids),false);
+ assert.equal(validWholeRelationOrdinals([...members,26],ids),false);
+ assert.equal(validWholeRelationOrdinals(members.toReversed(),ids),false);
+ const malicious=[...members];Object.defineProperty(malicious,0,{get(){throw Error('getter not allowed')}});assert.equal(validWholeRelationOrdinals(malicious,ids),false);
+});

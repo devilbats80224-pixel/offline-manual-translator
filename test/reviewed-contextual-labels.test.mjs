@@ -41,3 +41,9 @@ test('TOC dot-leader roles preserve exact source figure/page numbers and never a
  assert.equal(readReviewedContextualLabel('XY Button',terms(),['Figure 8, Recipe Editor','XY Button','Line Cursors']),'XY 按鈕');
  assert.equal(readReviewedContextualLabel('XY Button',terms(),['Recipe Editor','XY Button','Wrong']),null);
 });
+test('exact current TOC labels with long authored leaders and actual extended page indices are not truncated',()=>{
+ const recipe='Set up a Scan Recipe '+'.'.repeat(260)+' 1234',figure='Figure 1234, XY Window ........ 1235',lines=['Table of Contents','Start Program ........ 1233',recipe,figure,'Figure 1235, Scan Window ........... 1236'];
+ assert.equal(readReviewedContextualLabel(recipe,terms(),lines),'設定掃描配方 ······ 1234');
+ assert.equal(readReviewedContextualLabel(figure,terms(),lines),'圖 1234：XY 視窗 ······ 1235');
+ assert.equal(readReviewedContextualLabel(recipe,terms(),['Unrelated',recipe]),null);
+});

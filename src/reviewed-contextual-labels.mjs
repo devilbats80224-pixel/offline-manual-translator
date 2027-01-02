@@ -12,11 +12,11 @@ const figures=new Map([['Scan Window','掃描視窗'],['XY Window','XY 視窗'],
 const fixtureOnly=typeof __LITE__!=='undefined'&&__LITE__;
 export const reviewedContextualLabelRoles=Object.freeze(fixtureOnly?[]:[...staticRoles.values()].map(x=>x[0]).concat(['context-scan-recipe-toc-heading','context-figure-toc-heading']));
 const shape=source=>{
- if(fixtureOnly||typeof source!=='string'||source.length>240||/[\x00-\x1f\x7f\u2028\u2029]/u.test(source))return null;
+ if(fixtureOnly||typeof source!=='string'||/[\x00-\x1f\x7f\u2028\u2029]/u.test(source))return null;
  const s=source.trim(),fixed=staticRoles.get(s);if(fixed)return {role:fixed[0],text:fixed[1]};
- let m=s.match(/^Set up a Scan Recipe\s*\.{6,}\s*(\d{1,3})$/u);
+ let m=s.match(/^Set up a Scan Recipe\s*\.{6,}\s*(\d+)$/u);
  if(m)return {role:'context-scan-recipe-toc-heading',text:'設定掃描配方 ······ '+m[1]};
- m=s.match(/^Figure (\d{1,3}), (Scan Window|XY Window|Analysis Window|Recipe Editor)\s*\.{6,}\s*(\d{1,3})$/u);
+ m=s.match(/^Figure (\d+), (Scan Window|XY Window|Analysis Window|Recipe Editor)\s*\.{6,}\s*(\d+)$/u);
  if(m)return {role:'context-figure-toc-heading',text:'圖 '+m[1]+'：'+figures.get(m[2])+' ······ '+m[3]};
  return null;
 };
@@ -24,7 +24,7 @@ export function exactReviewedContextualLabel(source,target,role){
  const v=shape(source);return Boolean(v&&v.role===role&&v.text===target);
 }
 const ownStrings=lines=>Array.isArray(lines)&&lines.length>1&&Array.from({length:lines.length},(_,i)=>Object.getOwnPropertyDescriptor(lines,String(i))).every(d=>d&&Object.hasOwn(d,'value')&&typeof d.value==='string');
-const tocLine=s=>/^[^.!?]{2,160}\s*\.{6,}\s*\d{1,3}$/u.test(s);
+const tocLine=s=>/^[^.!?]{2,}\s*\.{6,}\s*\d+$/u.test(s);
 const norm=s=>s.trim().toLowerCase().replace(/\s+/gu,' ');
 const userConflict=(source,target,terms)=>{
  if(!(terms instanceof Map))return false;
@@ -47,7 +47,7 @@ export function readReviewedContextualLabel(source,terms,lines){
  switch(v.role){
   case 'context-duration-field-label':valid=/\bDI water\b/iu.test(prev)&&/\bIPA\b/u.test(prev)&&/\b\d+(?:\.\d+)?\s+(?:minutes?|hours?|seconds?)\b/iu.test(next);break;
   case 'context-scan-speed-setting-label':valid=prev==='Scan Length'&&next==='Sampling Rate';break;
-  case 'context-current-method-heading':valid=/^[A-Za-z][A-Za-z0-9®™ -]{1,60}\s+Method$/u.test(next)&&next!=='Current Method';break;
+  case 'context-current-method-heading':valid=/^[A-Za-z][A-Za-z0-9®™ -]+\s+Method$/u.test(next)&&next!=='Current Method';break;
   case 'context-reduced-recovery-outcome':valid=/\bTool Recovery[:：]?$/iu.test(prev)&&/^Defects?\s*[:：]/iu.test(next);break;
   case 'context-caution-signal':valid=/^(?:Do not|Never)\s+\S.{4,}[.!]?$/u.test(next);break;
   case 'context-xy-button-label':valid=(prev==='Line Cursors'&&/^Figure \d+, (?:Analysis Window|Recipe Editor)$/u.test(next))||(next==='Line Cursors'&&/^Figure \d+, (?:Analysis Window|Recipe Editor)$/u.test(prev));break;

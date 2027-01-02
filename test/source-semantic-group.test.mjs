@@ -637,3 +637,9 @@ test('authored full source over old total-character gate is partitioned into exa
  assert.ok(whole.length>2400);assert.ok(parts?.length>4);assert.equal(parts.join(''),whole);assert.ok(parts.every(p=>p.length<=550));
  assert.equal(completeParagraphParts(whole+' incomplete tail'),null);
 });
+test('whole exact conditional roles remain screened beyond arbitrary character and sentence counts',async()=>{
+ const {conditionScreen}=await import('../src/whole-source-operational-screen.mjs');
+ const source=Array(65).fill('If you cannot find a 15 mm clamp, ask staff.').join(' '),target=Array(65).fill('如果找不到 15 mm 夾具，請詢問工作人員。').join('');
+ assert.ok(source.length>2400);assert.equal(conditionScreen(source,target),true);
+ assert.equal(conditionScreen(source,target.replace('找不到','找到')),false);
+});

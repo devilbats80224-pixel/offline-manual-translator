@@ -50,6 +50,9 @@ const rowDataOwn=(entry,rows)=>{
 // A source-only group is recorded separately from its physical rows. The
 // member rows may still be original/unplaced; no target split is invented.
 // Only private live readers authenticate the independently reviewed target.
+export function validWholeRelationOrdinals(ordinals,identities){
+ return Array.isArray(identities)&&cleanArray(ordinals)&&ordinals.length>0&&ordinals.every((n,i)=>Number.isSafeInteger(n)&&n>=0&&n<identities.length&&(i===0||n>ordinals[i-1]));
+}
 async function sealApprovedWholeRelations({doc,section,entry,identities,pageSHA,approvedAssociations,committedReadings,splitProjection,live}){
  const page=section.p,approved=currentApprovedCompleteAssociationReadings(approvedAssociations,doc,page),committed=arraySnapshot(committedReadings);
  if(!committed)return [];
@@ -58,7 +61,7 @@ async function sealApprovedWholeRelations({doc,section,entry,identities,pageSHA,
  for(const a of candidates){
   if(!live()||!committed.current())return [];
   const ordinals=a.ordinals,source=a.source,target=a.text;
-  if(!cleanArray(ordinals)||!ordinals.length||ordinals.length>24||ordinals.some((n,i)=>!Number.isSafeInteger(n)||n<0||n>=identities.length||i>0&&n<=ordinals[i-1])||
+  if(!validWholeRelationOrdinals(ordinals,identities)||
     typeof source!=='string'||typeof target!=='string'||target===source||!a.current())continue;
   const members=Object.freeze(ordinals.map(ordinal=>Object.freeze({ordinal,sourceSHA:identities[ordinal].sourceSHA})));
   const [sourceSHA,targetSHA]=await Promise.all([hash(source),hash(target)]);
