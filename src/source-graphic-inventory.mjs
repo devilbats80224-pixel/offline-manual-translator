@@ -250,16 +250,17 @@ export function isNativeDecorationOnlyInventory(inventory){return nativeDecorati
 // inspected original p3/p4. Compute once during the existing PDF.js source
 // extraction, not a second PDF parse or render. Opaque old frame bytes are
 // neither required nor imported to the public product.
-const reviewedMixedPhotoEdition='b77de5a6d48c50b209f2e2e325d121d181bf1f6c906e74eb5fbce2162891e7a3';
-const mixedPhotoPathPins=new Map([[3,[21,'d5ad509ec8ff2438f4e12fc4d7031406d186f03b91af47f20fae9383ace29bc2',4]],[4,[24,'f156813057137af78d4dd2b3a8338934a3e6fc79eb1c1c4cbe154309b0529559',4]],[6,[41,'bb392d9a627102f9ba3e83c3343ac44144d0654669f2bc726d1c861be6ad2dc0',3]],[7,[27,'b914f7262cc75673ec430fdc3b2bd6b1f5d1312031861001446720e1feb31b62',4]]]);
+const reviewedMixedFo25Edition='b77de5a6d48c50b209f2e2e325d121d181bf1f6c906e74eb5fbce2162891e7a3';
+const mixedPhotoPathPins=new Map([[reviewedMixedFo25Edition+':3',[21,'d5ad509ec8ff2438f4e12fc4d7031406d186f03b91af47f20fae9383ace29bc2',4]],[reviewedMixedFo25Edition+':4',[24,'f156813057137af78d4dd2b3a8338934a3e6fc79eb1c1c4cbe154309b0529559',4]],[reviewedMixedFo25Edition+':6',[41,'bb392d9a627102f9ba3e83c3343ac44144d0654669f2bc726d1c861be6ad2dc0',3]],[reviewedMixedFo25Edition+':7',[27,'b914f7262cc75673ec430fdc3b2bd6b1f5d1312031861001446720e1feb31b62',4]],['9c0cd91bef50a834fa9d6a4d501840527ef10d81ce1041571d9ec88535e9c784:5',[24,'0b7bc12576283a94e36d64551a0b798a2d3601f138e0501ce2658e7fcc58cfd7',4]]]);
 const reviewedMixedPhotoPaths=new WeakMap();
 export function readReviewedMixedPhotoPathFingerprint(inventory,edition,page){const p=reviewedMixedPhotoPaths.get(inventory);return p?.edition===edition&&p.page===page?p:null;}
 function bindReviewedMixedPhotoPathFingerprint(inventory,list,ops,nativePage){
  try{
-  if(nativePage?.edition!==reviewedMixedPhotoEdition||nativePage.rotation!==0||inventory.rasterCount!==mixedPhotoPathPins.get(nativePage.page)?.[2]||!inventory.vector||inventory.annotation!==false||inventory.annotationCount!==0||inventory.annotationUnknown||inventory.unboundRaster||!mixedPhotoPathPins.has(nativePage.page))return;
+  const key=nativePage?.edition+':'+nativePage?.page;
+  if(!mixedPhotoPathPins.has(key)||nativePage.rotation!==0||inventory.rasterCount!==mixedPhotoPathPins.get(key)?.[2]||!inventory.vector||inventory.annotation!==false||inventory.annotationCount!==0||inventory.annotationUnknown||inventory.unboundRaster)return;
   const names=Object.fromEntries(Object.entries(ops).map(([k,n])=>[n,k])),rows=[];let fill=null,stroke=null;
   for(const [i,n] of list.fnArray.entries()){const key=names[n],a=list.argsArray[i];if(key==='setFillRGBColor')fill=a;if(key==='setStrokeRGBColor')stroke=a;if(key==='constructPath'||vectorPaintNames.includes(key))rows.push({i,key,a,fill,stroke});}
-  const [count,expected]=mixedPhotoPathPins.get(nativePage.page),pathSHA=exactSourceSHA256(JSON.stringify(rows));
+  const [count,expected]=mixedPhotoPathPins.get(key),pathSHA=exactSourceSHA256(JSON.stringify(rows));
   if(rows.length!==count||pathSHA!==expected||rows.some(r=>r.key!=='constructPath'))return;
   reviewedMixedPhotoPaths.set(inventory,Object.freeze({edition:nativePage.edition,page:nativePage.page,pathCount:count,pathSHA,sourceOnly:true,paintAuthority:false,saveAuthority:false}));
  }catch{/* Incomplete source proof remains a normal graphic scan. */}

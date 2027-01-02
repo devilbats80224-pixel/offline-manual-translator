@@ -2187,9 +2187,9 @@ jobs:
         timeout-minutes: 3
         run: |
           node test/retrospective-photo-source-fo28-remaining.mjs fixed-public-fixtures/fixtures
-          node test/fo25-mixed-original-photo-source.mjs fixed-public-fixtures/fixtures/foamtec-25.pdf
+          node test/fo25-mixed-original-photo-source.mjs fixed-public-fixtures/fixtures/foamtec-25.pdf fixed-public-fixtures/fixtures/foamtec-27.pdf
           node test/current-reviewed-cover-graphic-source-fixture.mjs fixed-public-fixtures/fixtures
-          node test/current-compact-wordmark-source-fixture.mjs fixed-public-fixtures/fixtures/foamtec-17.pdf fixed-public-fixtures/fixtures/foamtec-25.pdf
+          node test/current-compact-wordmark-source-fixture.mjs fixed-public-fixtures/fixtures/foamtec-17.pdf fixed-public-fixtures/fixtures/foamtec-25.pdf fixed-public-fixtures/fixtures/foamtec-31.pdf fixed-public-fixtures/fixtures/foamtec-32.pdf
       - name: Actual compact UIC source roles without original frames
         if: matrix.lane == 'raster-uic-ordinary'
         run: node test/current-compact-uic-source-fixture.mjs fixed-public-fixtures/fixtures/uic-kla-p7.pdf

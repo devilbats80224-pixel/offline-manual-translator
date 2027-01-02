@@ -154,14 +154,15 @@ export function readCompactReviewedWordmarkOriginalSource({doc,page,bytes,curren
   if(!e||!native||native.view?.rotation!==0||typeof current!=='function'||typeof overridden!=='function'||current()!==true||
     !verifiedCanonicalPublicSourceOrigin(doc.fileDigest,bytes,doc.sections.length)||!Array.isArray(named)||!Array.isArray(raster)||!inv||
     ![e.sourceMetadataSHA,e.actualCaptureSHA,e.actualReceiptSHA].every(isSHA)||e.approved?.length!==adjacentWordmarkRows.length)return null;
-  const approved=()=>adjacentWordmarkRows.every((row,i)=>{
+  const clocks=e.originalClockRows??[];
+  const approved=()=>Array.isArray(clocks)&&clocks.every(c=>!overridden(c.text))&&adjacentWordmarkRows.every((row,i)=>{
    if(overridden(row.source))return false;
    const a=readAcceptedPageAssociation({edition:e.edition,page,kind:'image',source:row.source}),p=readPositiveApprovedSense(row.source,{edition:e.edition,page,kind:'image'}),pin=e.approved[i];
    return a?.sourceSHA===pin.sourceSHA&&a.targetSHA===pin.targetSHA&&a.evidenceSHA===pin.evidenceSHA&&a.translation===row.translation&&p?.scope==='exact-source-origin'&&p.targetSHA===pin.targetSHA;
   });
   if(!approved())return null;
-  const rows=adjacentWordmarkRows.map(r=>Object.freeze({source:r.source,target:r.translation,literal:false})),label='PDF 第 '+page+' 頁 · 圖片辨識';
-  const reading={label,lines:rows.map(r=>r.source),result:rows.map(r=>r.target),unresolved:rows.map(()=>false),review:false,caution:false,imageReview:{images:e.owners.length,labels:rows.length,uncertain:0,untranslated:0,unplaced:rows.length,graphicSourceUnknown:1}};
+  const rows=[...clocks.map(c=>Object.freeze({source:c.text,target:c.text,literal:true})),...adjacentWordmarkRows.map(r=>Object.freeze({source:r.source,target:r.translation,literal:false}))],label='PDF 第 '+page+' 頁 · 圖片辨識';
+  const reading={label,lines:rows.map(r=>r.source),result:rows.map(r=>r.target),unresolved:rows.map(()=>false),review:false,caution:false,imageReview:{images:e.owners.length,labels:rows.length,uncertain:0,untranslated:0,unplaced:rows.filter(r=>!r.literal).length,graphicSourceUnknown:1}};
   const ownerStamp=JSON.stringify([named,raster,inv]),check=()=>current()===true&&doc.sections[page-1]===native&&doc.fileDigest===e.edition&&doc.namedRasterOwnersAt?.(page)===named&&doc.rasterAt?.(page)===raster&&doc.graphicInventoryAt?.(page)===inv&&JSON.stringify([named,raster,inv])===ownerStamp&&approved();
   if(!completeWordmarkSourceReview(doc,page,bytes,{wordmarkFullSourceReview:e,sourceOwners:e.sourceOwners,unmatched:0,rotation:0},reading,named,raster,check))return null;
   const section={...reading,imageReview:{...reading.imageReview,graphicSourceUnknown:0}},sectionStamp=JSON.stringify(section);let valid=true;

@@ -13,7 +13,7 @@ import {readCompactReviewedWordmarkOriginalSource} from '../src/public-embedded-
 import {hasFreshReviewedGraphicSourcePage,readFreshReviewedGraphicSource,readFreshReviewedGraphicSourceCoverage} from '../src/fresh-reviewed-graphic-source.mjs';
 import {adjacentWordmarkRows} from '../src/reviewed-adjacent-wordmark.mjs';
 const H=data=>createHash('sha256').update(data).digest('hex');
-assert.equal(process.argv.length,4);
+assert.ok(process.argv.length>2);
 for(const file of process.argv.slice(2)){
  const source=await readFile(file),edition=H(source),e=compact.entries.find(x=>x.edition===edition&&x.page===1);assert.ok(e);
  const task=getDocument({data:new Uint8Array(source),verbosity:VerbosityLevel.ERRORS});
@@ -25,7 +25,7 @@ for(const file of process.argv.slice(2)){
   const doc={fileDigest:edition,sections,graphicInventoryAt:()=>inventory,namedRasterOwnersAt:()=>named,rasterAt:()=>raster};
   let active=true,blocked=false;const args={doc,page:1,bytes:source.length,current:()=>active,overridden:()=>blocked,revision:['actual-source']};
   assert.ok(hasFreshReviewedGraphicSourcePage(edition,1));const result=readCompactReviewedWordmarkOriginalSource(args);assert.ok(result?.current());
-  const rows=adjacentWordmarkRows.map(r=>r.source);assert.deepEqual(result.section.lines,rows);assert.deepEqual(result.section.result,adjacentWordmarkRows.map(r=>r.translation));assert.equal(result.section.imageReview.graphicSourceUnknown,0);assert.equal(result.section.imageReview.unplaced,3);
+  const clocks=(e.originalClockRows??[]).map(c=>c.text),rows=[...clocks,...adjacentWordmarkRows.map(r=>r.source)];assert.deepEqual(result.section.lines,rows);assert.deepEqual(result.section.result,[...clocks,...adjacentWordmarkRows.map(r=>r.translation)]);assert.deepEqual(result.rows.filter(r=>r.literal).map(r=>r.source),clocks);assert.equal(result.section.imageReview.graphicSourceUnknown,0);assert.equal(result.section.imageReview.unplaced,3);
   assert.equal(result.paintAuthority,false);assert.equal(result.saveAuthority,false);assert.equal(result.automaticStore,false);
   const fresh=readFreshReviewedGraphicSource(args);assert.ok(fresh?.current());assert.deepEqual(fresh.section.lines,rows);assert.ok(readFreshReviewedGraphicSourceCoverage(fresh.section,{doc,page:1,revision:args.revision})?.current());
   assert.equal(readCompactReviewedWordmarkOriginalSource({...args,bytes:source.length+1}),null);
@@ -35,6 +35,6 @@ for(const file of process.argv.slice(2)){
   assert.equal(readCompactReviewedWordmarkOriginalSource({...args,doc:{...doc,graphicInventoryAt:()=>({...inventory,annotationUnknown:true})}}),null);
   blocked=true;assert.equal(result.current(),false);assert.equal(fresh.current(),false);assert.equal(readCompactReviewedWordmarkOriginalSource(args),null);blocked=false;assert.equal(result.current(),false);
   const next=readCompactReviewedWordmarkOriginalSource(args);assert.ok(next?.current());const old=named[0].anchor[0];named[0].anchor[0]++;assert.equal(next.current(),false);named[0].anchor[0]=old;assert.equal(next.current(),false);
-  console.log(JSON.stringify({edition,rows:3,currentOwners:named.length,vector:inventory.vector,sourceOnly:true,paintAuthority:false,saveAuthority:false}));
+  console.log(JSON.stringify({edition,rows:rows.length,currentOwners:named.length,vector:inventory.vector,sourceOnly:true,paintAuthority:false,saveAuthority:false}));
  }finally{await task.destroy();}
 }

@@ -7932,7 +7932,7 @@ async function scanImageRange(job,first,last,consume,shouldStop,ocr,lane=0,force
  // worker. A normal producer EOF closes that worker before the downstream
  // ordered consumption; this is not a source or correction change.
  const knownReadingDocument=job.doc,knownReadingFile=job.file,knownReadingScope=memoryScopeFor(job),knownReadingRevision=coverageRevision(job);
- const knownReadingCurrent=()=>{try{const revision=coverageRevision(job);return !cancelled&&job.doc===knownReadingDocument&&job.file===knownReadingFile&&memoryScopeFor(job)===knownReadingScope&&Array.isArray(knownReadingRevision)&&Array.isArray(revision)&&knownReadingRevision.length===revision.length&&knownReadingRevision.every((v,i)=>Object.is(v,revision[i]))&&!fullSopOffline&&!syntheticPublic&&$('profile').value==='auto'&&$('terms').value===defaultTerms('auto')&&!hasScopedCorrections(corrections,memoryScopeFor(job))&&!exactPrivateSlotsFor(job);}catch{return false;}};
+ const knownReadingCurrent=()=>{try{const revision=coverageRevision(job);return !cancelled&&job.doc===knownReadingDocument&&job.file===knownReadingFile&&memoryScopeFor(job)===knownReadingScope&&Array.isArray(knownReadingRevision)&&Array.isArray(revision)&&knownReadingRevision.length===revision.length&&knownReadingRevision.every((v,i)=>Object.is(v,revision[i]))&&!syntheticPublic&&$('profile').value==='auto'&&$('terms').value===defaultTerms('auto')&&!hasScopedCorrections(corrections,memoryScopeFor(job))&&!exactPrivateSlotsFor(job);}catch{return false;}};
  const freshReadMemo=new Map();
  const freshReadAt=i=>{
   if(stopped()||forceFresh||reviewedNativeOcrPage(job,i)||isPublicTechnicalImagePage(job,i)||bulkClaimAt(job,i).length&&!hasFreshReviewedUISourcePage(job.doc.fileDigest,i)&&!hasFreshReviewedAdjacentBulkSourcePage(job.doc.fileDigest,i)||!knownReadingCurrent()||!job.doc.graphicInventoryAt?.(i)||!hasFreshReviewedGraphicSourcePage(job.doc.fileDigest,i))return null;
@@ -7942,7 +7942,7 @@ async function scanImageRange(job,first,last,consume,shouldStop,ocr,lane=0,force
   }
   const proof=freshReadMemo.get(i);return proof?.current()?proof:null;
  };
- const bundledReadAt=i=>!stopped()&&!forceFresh&&!reviewedNativeOcrPage(job,i)&&!isPublicTechnicalImagePage(job,i)&&!bulkClaimAt(job,i).length&&knownReadingCurrent()?readBundledEmbeddedImageDraftPage({doc:job.doc,page:i,bytes:job.file.size,current:knownReadingCurrent}):null;
+ const bundledReadAt=i=>!fullSopOffline&&!stopped()&&!forceFresh&&!reviewedNativeOcrPage(job,i)&&!isPublicTechnicalImagePage(job,i)&&!bulkClaimAt(job,i).length&&knownReadingCurrent()?readBundledEmbeddedImageDraftPage({doc:job.doc,page:i,bytes:job.file.size,current:knownReadingCurrent}):null;
  if(forceFresh||!reusable&&!reviewed?.size&&!wordmarks?.size&&!Array.from({length:last-first+1},(_,i)=>first+i).some(i=>freshReadAt(i)||bundledReadAt(i)))return await run(first,last);
  const savedAt=i=>job.pageReuse?.current&&!job.pageReuse.current()?null:reviewedNativeOcrPage(job,i)||isPublicTechnicalImagePage(job,i)&&job.publicTechnicalImagePending?.has(i)?null:reusable?.[i-1];
  const photoOnlyAt=i=>reviewedNativeOcrPage(job,i)||isPublicTechnicalImagePage(job,i)||bulkClaimAt(job,i).length?null:reviewed?.get(i);
