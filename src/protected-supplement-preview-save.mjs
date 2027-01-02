@@ -110,9 +110,9 @@ export async function applyProtectedSupplementPreview({source,output,receipt,sou
   const sourceStream=raw(base,before[0]),cleanStream=raw(omitted,after[0]);if(!sourceStream||!cleanStream)return null;
   const decorations=nativePrepared?sourceReceipt.decorations??[]:[],decorationEdits=preparedDecorationRawEdits(sourceStream,decorations,tokenize);if(!decorationEdits||decorations.length&&receipt.decorations!==decorations)return null;
   const replacements=[...omission.binding.protectedSupplementEdits,...decorationEdits],applyRaw=(src,edits)=>{let v=Array.from(src,x=>String.fromCharCode(x)).join('');for(const e of edits.slice().sort((a,b)=>b.offset-a.offset))v=v.slice(0,e.offset)+e.value+v.slice(e.offset+e.length);return Uint8Array.from(v,x=>x.charCodeAt(0));},cleanAll=decorations.length?applyRaw(sourceStream,replacements):cleanStream;
-  const candidates=strict.map(ref=>({ref,bytes:raw(native,ref)})).filter(r=>r.bytes&&mergeProtectedSupplementEdits(sourceStream,r.bytes,cleanAll,replacements));
+  const candidates=strict.flatMap(ref=>{const bytes=raw(native,ref),merged=bytes&&mergeProtectedSupplementEdits(sourceStream,bytes,cleanAll,replacements);return merged?[{ref,merged}]:[];});
   if(candidates.length!==1||!live())return null;
-  const chosen=candidates[0],merged=mergeProtectedSupplementEdits(sourceStream,chosen.bytes,cleanAll,replacements);if(!merged)return null;
+  const chosen=candidates[0],merged=chosen.merged;
   const hashRaw=async d=>new Map(await Promise.all(d.context.enumerateIndirectObjects().filter(([,o])=>o instanceof PDFRawStream).map(async([r,o])=>[String(r),await H(o.getContents())])));
   const originalHashes=await hashRaw(native);
   native.context.assign(chosen.ref,native.context.flateStream(merged));
@@ -124,7 +124,10 @@ export async function applyProtectedSupplementPreview({source,output,receipt,sou
   if(defaultNormalization){const expected=protectedSupplementSearchableDelta(nativeDelta.original,nativeDelta.omitted),actual=protectedSupplementSearchableDelta(priorRows.rows,a.rows);if(!expected||!actual||!same(expected,actual))return null;}
   else{if(receipt.layers)return null;let priorText=compact(priorRows.rows.map(r=>r[0]).join(''));for(const t of receipt.targets){const needle=compact(t.original);if(!needle||priorText.split(needle).length!==2)return null;priorText=priorText.replace(needle,'');}if(compact(a.rows.map(r=>r[0]).join(''))!==priorText)return null;}
   timing('strict-merge-current');
-  const pdf=await load(omittedStrict),pageOut=pdf.getPage(receipt.page-1);
+  // The independently reopened strict graph above is still untouched.
+  // Its raw stream checks and PDF.js source readback remain independent;
+  // reuse this exact parsed writer and still independently reopen final bytes.
+  const pdf=omittedRead,pageOut=pdf.getPage(receipt.page-1);
   const append=[];for(const layer of layers){const [x,y,X,Y]=layer.box;if(!rect(layer.box))return null;const image=await pdf.embedPng(layer.png);if(nativePrepared)append.push({image,x,y,width:X-x,height:Y-y});else pageOut.drawImage(image,{x,y,width:X-x,height:Y-y});}if(nativePrepared&&!appendNativeLogicalRoleImageOperators(pdf,pageOut,append))return null;
   const resources=pageOut.node.Resources(),cloned=resources.clone(pdf.context),fonts=resources.lookup(N('Font'));if(!(fonts instanceof PDFDict))return null;cloned.set(N('Font'),fonts.clone(pdf.context));pageOut.node.set(N('Resources'),cloned);
   const commands=[];let id=0;

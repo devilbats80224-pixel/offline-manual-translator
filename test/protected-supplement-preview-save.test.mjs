@@ -24,3 +24,25 @@ test('exact native searchable row difference preserves physical repeats separate
 test('all current disjoint retained source-owner deltas combine once in original source order; duplicate source owner cannot substitute elsewhere',async()=>{
  const {combineProtectedSupplementReceipts}=await import('../src/protected-supplement-preview-save.mjs'),doc={},mk=(n,t)=>({doc,page:1,current:()=>true,owners:[{ordinals:[n],source:'same',target:t,current:()=>true}],targets:[{ordinal:n,shows:[n+100]}],lines:[{ownerOrdinal:n,text:t}],target:t});const x=mk(2,'甲'),y=mk(0,'乙'),r=combineProtectedSupplementReceipts([x,y]);assert.ok(r);assert.deepEqual(r.ordinals,[0,2]);assert.equal(r.target,'乙甲');assert.deepEqual(r.layers,[x,y]);assert.equal(combineProtectedSupplementReceipts([x,mk(2,'另')]),null);assert.equal(combineProtectedSupplementReceipts([x,{...y,targets:[{ordinal:2,shows:[102]}]}]),null);
 });
+
+test('actual strict composition chooses exact unique merged bytes once, reuses checked source graph for next write and independently reopens its exact output',async()=>{
+ const {readFile}=await import('node:fs/promises'),{PDFDocument,PDFName,PDFArray,PDFRawStream,decodePDFRawStream,StandardFonts}=await import('pdf-lib');
+ const app=await readFile(new URL('../src/protected-supplement-preview-save.mjs',import.meta.url),'utf8'),a=app.search(/const candidates=strict\.(?:flatMap|map)/u),z=app.indexOf('const hashRaw=',a);
+ assert.ok(a>0&&z>a);
+ const run=new Function('strict','raw','native','sourceStream','cleanAll','replacements','mergeProtectedSupplementEdits','live',app.slice(a,z)+'return {ref:chosen.ref,merged};');
+ const b=x=>Buffer.from(x),source=b('old OWN-A old OWN-B old'),strict=b('old OWN-A old NATIVE-B old'),clean=b('old OWN-X old OWN-B old'),edits=[{offset:4,length:5,value:'OWN-X'}],native=new Map([['right',strict],['foreign',b('unrelated')],['twin',strict]]);let calls=0;
+ const merge=(...args)=>{calls++;return mergeProtectedSupplementEdits(...args);};
+ const found=run(['foreign','right'],(d,r)=>d.get(r),native,source,clean,edits,merge,()=>true);assert.equal(found.ref,'right');assert.equal(Buffer.from(found.merged).toString(),'old OWN-X old NATIVE-B old');assert.equal(calls,2,'each strict candidate merge evaluated once, unique winner reused');
+ calls=0;assert.equal(run(['right','twin'],(d,r)=>d.get(r),native,source,clean,edits,merge,()=>true),null);assert.equal(calls,2,'duplicate valid candidates remain rejected');assert.equal(run(['right'],(d,r)=>d.get(r),native,source,clean,edits,merge,()=>false),null);
+ // Actual independent PDF graph readback is already fresh: after checking
+ // decoded raw source stream, use precisely that untouched parsed object.
+ const seed=await PDFDocument.create(),page=seed.addPage([200,200]),font=await seed.embedFont(StandardFonts.Helvetica);page.drawText('Original',{x:10,y:40,font});const omittedStrict=await seed.save({useObjectStreams:false});
+ const load=x=>PDFDocument.load(x,{updateMetadata:false,throwOnInvalidObject:true}),omittedRead=await load(omittedStrict),refs=p=>{const c=p.node.get(PDFName.of('Contents'));return c instanceof PDFArray?c.asArray():[c];};
+ const rawStreams=d=>new Map(d.context.enumerateIndirectObjects().filter(([,x])=>x instanceof PDFRawStream).map(([r,x])=>[String(r),Buffer.from(x.getContents()).toString('hex')]));
+ const original=rawStreams(omittedRead),rawSource=Buffer.from(decodePDFRawStream(omittedRead.context.lookup(refs(omittedRead.getPage(0))[0])).decode());assert.ok(rawSource.length>0);
+ const w=app.match(/const pdf=(?:await load\(omittedStrict\)|omittedRead),pageOut=pdf.getPage\(receipt.page-1\);/u)?.[0];assert.ok(w);
+ let reopens=0;const writer=await new Function('load','omittedStrict','omittedRead','receipt','return (async()=>{'+w+'return pdf;})()')(async x=>{reopens++;return load(x);},omittedStrict,omittedRead,{page:1});assert.equal(reopens,0,'already independently parsed exact same bytes need no second parser');assert.equal(writer,omittedRead);
+ const baseline=await load(omittedStrict),append=async d=>{const f=await d.embedFont(StandardFonts.Helvetica);d.getPage(0).drawText('Target',{x:10,y:60,font:f});return d.save({useObjectStreams:false});};
+ const expected=await append(baseline),actual=await append(writer);assert.deepEqual(actual,expected);
+ const final=await load(actual),finalRaw=rawStreams(final);for(const [ref,bytes]of original)assert.equal(finalRaw.get(ref),bytes,'independent final reopen preserves original raw streams');
+});
