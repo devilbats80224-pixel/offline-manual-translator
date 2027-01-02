@@ -85,12 +85,13 @@ test('actual fresh page commit never yields between footer proof and result publ
   const verifiedPublicSource=()=>false,terms=new Map();
   const clearReviewedContextualNative=()=>{},canonicalMiraWipeReading=(source,target)=>target,guardDomainSenseDraft=(source,a)=>a;
   const proposeNativePaperSafetyLabel=()=>false,exactPrivateSlotsFor=()=>false,recordLearning=()=>{};
+  const observeBodyCommitPhase=(phase,page)=>{if(page!==state.s.p)throw Error('wrong page observation');state.phases.push(phase);};
   const $=()=>({checked:false}),setTimeout=f=>{state.yields++;state.live=false;f();};
   `+app.slice(start,end)+'return entry;})()');
  const invoke=state=>run(state,isOfficeSourceDocument,readOfficeSourceUnit,reviewedMemoryOverride,projectRequiredTerminology);
  const setup=(footer,live=true)=>{
   const puts=[],units=Array.from({length:4},(_,i)=>({text:'source'+i,put:value=>puts.push([i,value])}));
-  const state={live,yields:0,puts,associationRows:[],signal:{aborted:false},s:{p:1,label:'page',units}};
+  const state={live,yields:0,puts,phases:[],associationRows:[],signal:{aborted:false},s:{p:1,label:'page',units}};
   state.j={doc:{sections:[state.s]}};
   state.drafts=units.map((u,i)=>({u,a:{text:u.text,caution:false,review:false,...(footer&&i===1?{sourceFilenameFooter:true,sourceFooterCurrent:()=>state.live}:{})},remembered:null,builtinText:null,autoHit:null}));
   return state;
