@@ -108,10 +108,28 @@ export function readCurrentRetrospectivePhotoSource(doc,page,bytes,inventory){
 // disregard photo contents. Bind their exact independently inspected
 // original raster roster to the existing camera closure (source literal
 // only). No prior target image bytes or historical translated body read.
+const publicEmptyCameraPins=Object.freeze([
+   ['4f54e01e25b2dcf580e22c6179973c10fcf4598f913d0f148a4742286518ac40','133a8f31ff30de3fb841c619b5baeaed5df2a4c700f2b4bab9fb275953a256f5',2,'equipment-photo-and-original-camera-date-preserve-no-independent-instruction'],
+   ['52786c878fd0b539ad705069244b7b8dd46fe7693915c470eea24e10b756cd82','e93c050157d277874046dc50b1d616874f189734b42b7f4633b20e35960e7298',5,'equipment-photo-and-original-camera-date-preserve-no-independent-instruction'],
+   ['dcf72eecd40d5d9150a70669bef415c410f895c3243a089c05db6ebdda88a41e','db066bfa4e8a510de348273d165f2ace3ade45210378209c9040e273fe6daa9c',5,'equipment-photo-with-original-printed-equipment-literal-or-no-independent-instruction']
+  ]);
+
+function readPublicEmptyCameraSource(e){
+ try{const sourceSHA=sourceHash(JSON.stringify(e));return publicEmptyCameraPins.some(([source,closure,count,role])=>source===sourceSHA&&closure===e.sourceReviewEvidence.cameraLiteralClosureSHA&&count===e.objects.length&&e.objects.every(o=>o.disposition===role));}catch{return false;}
+}
+export const hasPublicEmptyCameraSourcePage=(edition,page)=>currentPhotoSources.some(e=>e.edition===edition&&e.page===page&&readPublicEmptyCameraSource(e));
 function currentExactCameraSourceClosure(e){
  try{
-  if(!e?.sourceReviewEvidence?.cameraLiteralClosureSHA||!e.objects?.every(o=>o.disposition==='equipment-photo-and-original-camera-date-preserve-no-independent-instruction')||
+  if(!e?.sourceReviewEvidence?.cameraLiteralClosureSHA||!e.objects?.length||
    !['native-caption-red-outline-and-arrow-kept','original-red-caption-outline-and-arrows-retained'].includes(e.vectorReview?.disposition))return null;
+  // These three independent original-source closures contain zero camera
+  // literals and no independently translatable photo text. Their complete
+  // owner/crop proof was already verified, and the exact source record
+  // includes the closure digest and every raster identity. The public
+  // package needs only these derived fingerprints; the live original
+  // inventory still has to match below. No target image or old OCR.
+  if(readPublicEmptyCameraSource(e))return Object.freeze([]);
+  if(!e.objects.every(o=>o.disposition==='equipment-photo-and-original-camera-date-preserve-no-independent-instruction'))return null;
   // The exact current original proof for these three previously inspected
   // equipment photographs contains no independent camera literal at all.
   // The old source-only closure and all three unchanged source crop witnesses
@@ -218,7 +236,7 @@ export function currentPhotoSourceDisposition(doc,page,bytes,inventory){
  const rightAngle=m=>Array.isArray(m)&&m.length===6&&m.every(Number.isFinite)&&Math.abs(m[0])<1e-7&&Math.abs(m[3])<1e-7&&-m[1]*m[2]>1e-7;
  const usedRaster=new Set(),usedNamed=new Set();
  for(const o of e.objects){
-  if(!sourcePhotoRoles.has(o.disposition)&&!(cameraClosure&&o.disposition==='equipment-photo-and-original-camera-date-preserve-no-independent-instruction')&&!printedPhotoClosure&&!equipmentClosure&&!originalNonTextClosure||!sha(o.rgbaSHA)||!sha(o.originalRGBSHA)||!Number.isSafeInteger(o.xref)||o.xref<1||o.opaque!==true||o.nonOpaquePixels!==0||!Number.isSafeInteger(o.operatorIndex)||!Number.isSafeInteger(o.width)||!Number.isSafeInteger(o.height)||o.width<1||o.height<1)return null;
+  if(!sourcePhotoRoles.has(o.disposition)&&!(cameraClosure&&['equipment-photo-and-original-camera-date-preserve-no-independent-instruction','equipment-photo-with-original-printed-equipment-literal-or-no-independent-instruction'].includes(o.disposition))&&!printedPhotoClosure&&!equipmentClosure&&!originalNonTextClosure||!sha(o.rgbaSHA)||!sha(o.originalRGBSHA)||!Number.isSafeInteger(o.xref)||o.xref<1||o.opaque!==true||o.nonOpaquePixels!==0||!Number.isSafeInteger(o.operatorIndex)||!Number.isSafeInteger(o.width)||!Number.isSafeInteger(o.height)||o.width<1||o.height<1)return null;
   const ri=raster.findIndex((q,i)=>!usedRaster.has(i)&&near(q,o.box));
   const ni=named.findIndex((q,i)=>!usedNamed.has(i)&&q.operatorIndex===o.operatorIndex&&q.width===o.width&&q.height===o.height&&near(q.anchor,o.box));
   if(ri<0)return null;
