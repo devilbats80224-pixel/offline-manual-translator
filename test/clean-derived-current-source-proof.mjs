@@ -12,6 +12,8 @@ import {PDFDocument,PDFName,PDFDict,PDFRawStream,decodePDFRawStream} from 'pdf-l
 import {getDocument,OPS,VerbosityLevel} from 'pdfjs-dist/legacy/build/pdf.mjs';
 import {extractNativePdfPageText} from '../src/native-page-text.mjs';
 import {rasterBounds,namedOrthogonalRasterPlacements} from '../src/pdf-image-bounds.mjs';
+import {sourceGraphicInventory} from '../src/source-graphic-inventory.mjs';
+import {currentPhotoSourceDisposition,hasCurrentRetrospectivePhotoSourcePage} from '../src/retrospective-photo-reading.mjs';
 import {readCurrentApprovedNativeWholeGroups} from '../src/approved-native-group-source.mjs';
 import {exactStripCompositeSource} from '../src/reviewed-adjacent-graphic-label.mjs';
 import {fo10TiledRasterPartition,verifyFo10TiledCover} from '../src/fo10-tiled-cover-source.mjs';
@@ -123,11 +125,11 @@ const registered=new WeakMap();
 export async function readCleanDerivedSourceExpectation({sha,bytes,pages,input}){
  const p=packs.find(x=>x.rawSHA===sha);need(p?.rawBytes===bytes&&p.pages===pages&&input?.length===bytes&&H(input)===sha,'exact clean original fixture identity');
  const prior=readEarlyBundledDraft({sha,bytes,recipe:p.recipe});need(prior&&prior.body.length===pages&&prior.images.length===pages&&prior.paintAuthority===false,'source-only current independently pinned readings');
- const native=[],currentBody=prior.body.slice();const task=open(input);
+ const native=[],currentBody=prior.body.slice(),currentImages=prior.images.slice();const task=open(input);
  try{const doc=await task.promise;need(doc.numPages===pages,'exact original page count');for(let page=1;page<=pages;page++){
-  const pg=await doc.getPage(page),r=await readCleanDerivedPageSourceExpectation(p,prior.body[page-1],pg,page);native.push(r.native);currentBody[page-1]=r.body;pg.cleanup();
+  const pg=await doc.getPage(page),r=await readCleanDerivedPageSourceExpectation(p,prior.body[page-1],pg,page);native.push(r.native);currentBody[page-1]=r.body;currentImages[page-1]=currentRetrospectivePhotoExpectedReading(currentImages[page-1],r.retrospectivePhotoSource);pg.cleanup();
  }}finally{await task.destroy();}
- const a=Object.freeze({sha,pages,body:Object.freeze(currentBody),images:prior.images,native:Object.freeze(native),paintAuthority:false,saveAuthority:false});registered.set(a,{mounted:new Map(),verifiedBodyReading:new Map(),inputSHA:sha});return a;
+ const a=Object.freeze({sha,pages,body:Object.freeze(currentBody),images:Object.freeze(currentImages),native:Object.freeze(native),paintAuthority:false,saveAuthority:false});registered.set(a,{mounted:new Map(),verifiedBodyReading:new Map(),inputSHA:sha});return a;
 }
 // The same actual source-only page admission used by the full clean proof.
 // It cannot mint a mounted result or authorize Save.
@@ -146,6 +148,13 @@ export function readCleanDerivedPublisherConjunctionBody({doc,section,body}){
  for(const i of ordinals){const row=approved.get(section.units[i]);if((row?.closedSourceRelation==='publisher-part-conjunction'||row?.semanticCorrection===true&&row.priorTargetSHA===H(body.result[i]))&&row.current()===true&&row.paintAuthority===false&&row.saveAuthority===false){result[i]=row.target;changed=true;}}
  return changed?Object.freeze({...body,result:Object.freeze(result)}):body;
 }
+// The prior image note is a generated status, not translatable photo text.
+// Only the same independently re-proved current original photo disposition
+// may revise this exact no-readable-text status. Other labels stay strict.
+export function currentRetrospectivePhotoExpectedReading(image,source){
+ if(source?.retrospectivePhotoSourceOnly!==true||source.current()!==true||source.paintAuthority!==false||source.saveAuthority!==false||image?.lines?.length!==1||image.lines[0]!=='本頁無可確認的圖中文字。'||image.result?.length!==1||image.imageReview?.labels!==0||image.imageReview?.images!==source.reviewedCount||image.unresolved?.some(Boolean))return image;
+ return Object.freeze({...image,result:Object.freeze(['已核對原照片可辨內容，保留原圖。']),imageReview:Object.freeze({...image.imageReview,graphicSourceUnknown:0})});
+}
 export async function readCleanDerivedPageSourceExpectation(p,body,pg,page){
  const v=pg.getViewport({scale:1}),raw=await pg.getTextContent(),list=await pg.getOperatorList(),{section}=await extractNativePdfPageText({pg,raw,view:v,p:page,OPS,operatorList:list}),source=section.units.map(u=>u.orig);
  const old=p.nativeSkeleton[page-1].units.map(u=>u.orig),variant=readCurrentRaisedMarkSourceVariant(p,section);
@@ -159,7 +168,7 @@ export async function readCleanDerivedPageSourceExpectation(p,body,pg,page){
  sourceDoc.nativeSourceItemAt=bindNativeItemOwnershipDocument(sourceSections,p.rawSHA);
  body=readCleanDerivedPublisherConjunctionBody({doc:sourceDoc,section,body});
  const approvedWholeGroups=readCurrentApprovedNativeWholeGroups(sourceDoc,page).filter(g=>g.current()&&g.sourceOnly===true&&g.paintAuthority===false).map(g=>Object.freeze({ordinals:g.ordinals,sourceSHA:g.sourceSHA,targetSHA:H(g.expectedTarget),evidenceSHA:g.approvedEvidenceSHA}));
- const rasterReceipts=[],rasters=rasterBounds(list,OPS,{onRasterPaint:r=>rasterReceipts.push(r)}),q=readRetainedSearchablePage(p,page)??readRecoveredReviewedPreviewPage(p,page),record=q?.record;
+ const rasterReceipts=[],retrospectiveNeeded=hasCurrentRetrospectivePhotoSourcePage(p.rawSHA,page),retrospectiveNamed=[],rasters=rasterBounds(list,OPS,{onRasterPaint:r=>rasterReceipts.push(r),...(retrospectiveNeeded?{onUprightNamed:r=>retrospectiveNamed.push(r)}:{})}),q=readRetainedSearchablePage(p,page)??readRecoveredReviewedPreviewPage(p,page),record=q?.record;
  let tiledPartition=null;
  if(record?.tiledCoverReview){
   need(verifyFo10TiledCover(raw,section),'exact tiled current original source owner',{page});
@@ -175,8 +184,15 @@ export async function readCleanDerivedPageSourceExpectation(p,body,pg,page){
  // Count uncovered tiles through their real aggregate source owner, not
  // whether a tile sits on the border of a separately reviewed inner crop.
  const partition=tiledPartition??stripPartition,unboundRaster=partition?partition.filter(o=>!covered(o.box)).reduce((n,o)=>n+o.count,0):rasters.filter(o=>!covered(o)).length;
- const native={page,view:pg.view.slice(),rotation:pg.rotate,userUnit:pg.userUnit??1,annotations:annotationIdentity(await pg.getAnnotations({intent:'any'})),approvedWholeGroups:Object.freeze(approvedWholeGroups),owners,rasters:rasters.length,unboundRaster};
- return {native,body,requiresFreshVisual:variant?.requiresFreshVisual===true};
+ const originalAnnotations=await pg.getAnnotations({intent:'any'});let retrospectivePhotoSource=null;
+ if(retrospectiveNeeded){
+  const inventory=sourceGraphicInventory(list,OPS,rasters,rasterReceipts,originalAnnotations.length,section),named=retrospectiveNamed;
+  const photoSections=Array.from({length:p.pages},(_,i)=>i===page-1?section:null),photoDoc={fileDigest:p.rawSHA,sections:photoSections,graphicInventoryAt:n=>n===page?inventory:null,rasterAt:n=>n===page?rasters:null,namedRasterOwnersAt:n=>n===page?named:null};
+  const photo=currentPhotoSourceDisposition(photoDoc,page,p.rawBytes,inventory);
+  retrospectivePhotoSource=photo?.retrospectivePhotoSourceOnly===true&&photo.current()?photo:null;
+ }
+ const native={page,view:pg.view.slice(),rotation:pg.rotate,userUnit:pg.userUnit??1,annotations:annotationIdentity(originalAnnotations),approvedWholeGroups:Object.freeze(approvedWholeGroups),owners,rasters:rasters.length,unboundRaster};
+ return {native,body,requiresFreshVisual:variant?.requiresFreshVisual===true,retrospectivePhotoSource};
 }
 
 function annotationIdentity(anns){return anns.map(a=>JSON.stringify([a.subtype,a.url??a.unsafeUrl??null,a.dest??null,a.action??null,a.fieldName??null,a.annotationFlags??null])).sort();}

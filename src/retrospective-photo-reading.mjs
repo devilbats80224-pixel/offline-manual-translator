@@ -54,8 +54,40 @@ export function readExactReviewedMixedPhotoSource(doc,page,bytes,inventory){
   if(!current())return null;return Object.freeze({page,sourceOnly:true,semanticApproved:false,automaticStore:false,paintAuthority:false,saveAuthority:false,currentPhotoSourceOnly:true,reviewedCount:pin.rasterCount,ambiguousOriginal:0,current,sourcePhotoDistantBackgroundOnly:edition===exactFo25MixedEdition,retrospectiveBodySemanticHold:Object.freeze(pin.held.slice())});
  }catch{return null;}
 }
+// The older independent exact-source photo reviews are useful before OCR,
+// not merely as a later coverage annotation. Only unambiguous preserved
+// original photo/background roles enter this path; a printed control,
+// unconfirmed identifier, wordmark or approval mark needs its own proof.
+const retrospectiveNoIndependentTextRoles=new Set([
+ 'equipment-photo-distant-unreadable-background-preserve',
+ 'equipment-photo-no-readable-procedure-text',
+ 'photographic-no-independently-readable-procedural-text',
+ 'exact-camera-raster-strip-no-readable-text-preserve',
+ 'exact-photo-edge-strip-preserve',
+ 'equipment-photo-existing-unreadable-or-bilingual-background-preserve',
+ 'printed-warning-label-tiny-unreadable-preserve-original'
+]);
+const eligibleRetrospectivePhoto=e=>valid(e)&&e.objects.every(o=>retrospectiveNoIndependentTextRoles.has(o.disposition));
+const retrospectiveSourcePhotoKeys=new Set(entries.filter(eligibleRetrospectivePhoto).map(e=>e.edition+':'+e.page));
 const currentPhotoKeys=new Set(currentPhotoSources.map(e=>e.edition+':'+e.page));
-export const hasCurrentPhotoSourceDispositionPage=(edition,page)=>currentPhotoKeys.has(edition+':'+page)||!!exactReviewedMixedSourcePin(edition,page);
+export const hasCurrentRetrospectivePhotoSourcePage=(edition,page)=>retrospectiveSourcePhotoKeys.has(edition+':'+page)&&!currentPhotoKeys.has(edition+':'+page)&&!exactReviewedMixedSourcePin(edition,page);
+export const hasCurrentPhotoSourceDispositionPage=(edition,page)=>currentPhotoKeys.has(edition+':'+page)||!!exactReviewedMixedSourcePin(edition,page)||retrospectiveSourcePhotoKeys.has(edition+':'+page);
+export function readCurrentRetrospectivePhotoSource(doc,page,bytes,inventory){
+ try{
+  const same=(x,y)=>Array.isArray(x)&&Array.isArray(y)&&x.length===y.length&&x.every((v,i)=>v===y[i]);
+  const edition=doc?.fileDigest,matches=entries.filter(e=>e.edition===edition&&e.page===page&&e.sourceBytes===bytes&&eligibleRetrospectivePhoto(e));
+  if(matches.length!==1)return null;const e=matches[0];
+  const sections=doc.sections,native=sections?.[page-1],units=native?.units,view=native?.view;
+  if(!Array.isArray(sections)||sections.length!==e.pageCount||native?.p!==page||!Array.isArray(units)||units.some(u=>typeof u.orig!=='string'||u.orig!==u.text)||view?.rotation!==e.rotation||!Array.isArray(view.viewBox)||!same(view.viewBox,e.view)||!inventory||doc.graphicInventoryAt?.(page)!==inventory)return null;
+  // Existing audited original digest, source-owner roster and photo-only
+  // classifications are the source authority. Never borrow the old frame.
+  const disposition=readRetrospectiveReviewedPhotoDisposition(doc,page,{bytes,inventory});
+  if(!disposition||disposition.reviewedCount!==e.objects.length||disposition.ambiguousOriginal!==0)return null;
+  const raster=doc.rasterAt(page),named=doc.namedRasterOwnersAt(page),stamp=JSON.stringify([inventory,raster,named]),refs=units.slice(),sources=units.map(u=>u.orig);
+  let validCurrent=true;const current=()=>{try{return validCurrent=validCurrent&&doc.fileDigest===edition&&doc.sections===sections&&sections.length===e.pageCount&&sections[page-1]===native&&native.p===page&&native.units===units&&units.length===refs.length&&refs.every((u,i)=>units[i]===u&&u.orig===sources[i]&&u.text===sources[i])&&native.view===view&&view.rotation===e.rotation&&same(view.viewBox,e.view)&&doc.graphicInventoryAt(page)===inventory&&doc.rasterAt(page)===raster&&doc.namedRasterOwnersAt(page)===named&&JSON.stringify([inventory,raster,named])===stamp;}catch{return validCurrent=false;}};
+  return current()?Object.freeze({...disposition,currentPhotoSourceOnly:true,retrospectivePhotoSourceOnly:true,current}):null;
+ }catch{return null;}
+}
 // Newer reviewed source-camera records are not a generic permission to
 // disregard photo contents. Bind their exact independently inspected
 // original raster roster to the existing camera closure (source literal
@@ -153,6 +185,7 @@ function currentReviewedOriginalNonTextClosure(e,native){
 export function currentPhotoSourceDisposition(doc,page,bytes,inventory){
  const exactMixed=readExactReviewedMixedPhotoSource(doc,page,bytes,inventory);if(exactMixed)return exactMixed;
  const edition=doc?.fileDigest,e=currentPhotoSources.find(r=>r.edition===edition&&r.sourceBytes===bytes&&r.page===page);
+ if(!e)return exactReviewedMixedSourcePin(edition,page)?null:readCurrentRetrospectivePhotoSource(doc,page,bytes,inventory);
  const sha=x=>typeof x==='string'&&/^[a-f0-9]{64}$/u.test(x),cameraClosure=currentExactCameraSourceClosure(e),printedPhotoClosure=currentExactPrintedPhotoClosure(e,sha),equipmentClosure=currentExactEquipmentPhotoLiteralClosure(e),originalNonTextClosure=currentReviewedOriginalNonTextClosure(e,doc?.sections?.[page-1]);
  if(!e||sourceOnlyPhotoReview.schema!=='exact-current-photo-source-reading-only-v1'||additionalSourcePhotoReview.schema!=='exact-current-photo-source-reading-only-v1'||batchSourcePhotoReview.schema!=='exact-current-photo-source-reading-only-v1'||soleReviewed.schema!=='exact-current-photo-source-reading-only-v1'||cameraCorrections.schema!=='exact-source-current-camera-literal-reading-correction-proposal-v1'||nativeContamination.schema!=='exact-source-no-independent-photo-text-with-old-native-ocr-v1'||e.sourceOnly!==true||e.semanticApproved!==false||e.paintAuthority!==false||e.saveAuthority!==false||e.automaticStore!==false||e.rotation!==0||!e.objects.length||e.vectorReview?.disposition!=='native-callout-outline-arrow-underline-only'&&!cameraClosure&&!printedPhotoClosure&&!equipmentClosure&&!originalNonTextClosure||!Number.isSafeInteger(e.vectorReview.count)||e.vectorReview.count<1||!sha(e.vectorReview.sourcePathSHA))return null;
  const sourceLinks=inventory?.annotation===true&&e.inventory?.annotation===true?readOrdinaryGraphicLinkSource(inventory,edition,page):null;
