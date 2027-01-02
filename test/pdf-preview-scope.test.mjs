@@ -1225,3 +1225,28 @@ test('foreground exact native source pending cannot bypass the one real backgrou
   assert.equal(seen.includes('ordinary-source-painter-dispatch'),!alreadyPainted);assert.equal(await scope.captureBackgroundPdfVisualPage(args),mounted);assert.equal(background,alreadyPainted?0:1);
  }
 });
+
+test('a revoked ordinary batch source worker cannot poison the next independently current page',async()=>{
+ const scope=await import('../src/pdf-preview-scope.mjs'),{createCanvas}=await import('@napi-rs/canvas');
+ const allocate=()=>Array.from({length:2},()=>{const c=createCanvas(12,10);c.toBlob=cb=>cb(new Blob([c.toBuffer('image/png')],{type:'image/png'}));return c;});
+ const sections=Array.from({length:3},(_,i)=>({p:i+1,view:{viewBox:[0,0,12,10],rotation:0},units:[{orig:'Source '+i,text:'Source '+i,tr:'譯文'+i,boxes:[{x:0,y:1,w:10,h:2,text:'Source '+i}]}]}));
+ const work=[],closed=[];let opened=0;
+ const doc={fileDigest:'b'.repeat(64),sections,openVisualDraftPageWorker({current}){const id=++opened;let live=true;return {close:async()=>{live=false;closed.push(id);},async exportPage(page,notes,repairs,canvases,control){
+  work.push([id,page]);if(!live||!current()||control.shouldStop())return null;
+  if(page===1){live=false;return null;}
+  const unit=sections[page-1].units[0];for(const c of canvases){const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,12,10);}const g=canvases[1].getContext('2d');g.fillStyle='#000';g.fillRect(1,1,3,2);
+  return {direct:true,blob:null,nativeRegion:{width:12,height:10,rows:[{rowId:0,source:unit.orig,boxes:[[0,0,10,4]]}],placements:[{rowId:0,source:unit.orig,translation:unit.tr,boxes:[[0,0,10,4]]}]}};
+ }};}};
+ const job={doc,sections:sections.map(s=>({lines:[s.units[0].orig],result:[s.units[0].tr]})),imageSections:[],repairs:[],glossary:'g'};
+ const batch=scope.beginBackgroundPdfVisualBatch({job,current:()=>true,maximumWorkers:1});assert.ok(batch);
+ const page=(p,more={})=>scope.captureBackgroundPdfVisualPage({job,page:p,allocate,figureRevision:()=>['g'],current:()=>true,batchToken:batch,...more});
+ try{
+  assert.equal(await page(1),null);assert.equal(scope.readBackgroundPdfVisualPage(job,1),null);
+  assert.equal(await page(2,{pageCurrent:()=>false}),null);
+  assert.equal(await page(2,{job:{...job}}),null);
+  const frame=await page(2);assert.ok(frame?.current());assert.equal(frame.rows[0].translation,'譯文1');
+  assert.deepEqual(work,[[1,1],[2,2]]);assert.deepEqual(closed,[1]);assert.equal(scope.readBackgroundPdfVisualPage(job,1),null);
+  assert.ok((await page(3))?.current());assert.deepEqual(work,[[1,1],[2,2],[2,3]]);
+ }finally{await scope.finishBackgroundPdfVisualBatch(batch);}
+ assert.deepEqual(closed,[1,2]);
+});
