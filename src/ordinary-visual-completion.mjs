@@ -1,3 +1,4 @@
+import {ordinaryFastHoldStages} from './ordinary-source-stage-diagnostic.mjs';
 import {currentFo13FigureBodyRepairs} from './current-fo13-figure-source.mjs';
 import {currentRequiredReadingEquivalent} from './current-required-reading-equivalence.mjs';
 export {currentRequiredReadingEquivalent} from './current-required-reading-equivalence.mjs';
@@ -414,11 +415,16 @@ export function ordinaryVisualPageComplete(frame,body,image,nativeSection,terms=
 // Bounded, content-free evidence of actual completed or held page work.
 // The visible document remains the authority; these observations only identify
 // the next source/placement work without needing another full render.
+// Closed diagnostic route only, never arbitrary layout strings or source
+// text. A reported owner hold remains held and its exact observed kind
+// explains which independent ordinary/native preview route refused it.
+const visualHoldKinds=new Set(['native-ordinary-current-source-pending','native-protected-owner-conflict','native-ordinary-fast-save-pending','native-local-multiline-preview','public-primary-body-reading-only','native-preview-proof-deferred','native-complete-mixed-sku-pending','native-separated-trademark-footer-preview','native-reviewed-supplement-held','native-paper-safety-unplaced','ordinary-native-carrier-deferred','native-ordinary-body-source-held','native-ordinary-current-protected-source','fo13-native-proof-pending','tel-composite-adjacent-source-protected','fo17-compact-adjacent-source-protected']);
+export const ordinaryVisualHoldKind=value=>visualHoldKinds.has(value)?value:null;
 function visualEvidenceFromBlocks(page,frame,body,image,elapsedMs,stages,retainedReading,blocks,nativeSection){
  const unknown=(section)=>Array.isArray(section?.lines)?section.lines.flatMap((s,i)=>section.unresolved?.[i]===true&&/[A-Za-z]/u.test(s)?[i]:[]):[];
  const match=(section,r)=>{if(!Array.isArray(section?.lines)||typeof r?.source!=='string')return [];return section.lines.flatMap((s,i)=>s===r.source&&section.result?.[i]===r.translation?[i]:[]);};
  const state=r=>['search-pending','output-reading-pending','unsupported-layout','image-overlap','style-unresolved','unresolved','image-caption-unplaced','native-paper-safety-unplaced'].includes(r?.state)?r.state:'other';
- const holdCount=blocks.holds.length,holds=blocks.holds.slice(0,256).map(r=>({state:state(r),body:match(body,r).slice(0,256),image:match(image,r).slice(0,256)}));
+ const holdCount=blocks.holds.length,holds=blocks.holds.slice(0,256).map(r=>({state:state(r),body:match(body,r).slice(0,256),image:match(image,r).slice(0,256),...(ordinaryVisualHoldKind(r.kind)?{kind:ordinaryVisualHoldKind(r.kind)}:{}),...(ordinaryFastHoldStages.includes(r.ordinaryFastStage)?{ordinaryFastStage:r.ordinaryFastStage}:{})}));
  const bodyUnknown=Array.isArray(body?.result)&&body.lines?.length===body.result.length?blocks.bodyUnknown:unknown(body),imageUnknown=Array.isArray(image?.result)&&image.lines?.length===image.result.length?blocks.imageUnknown:unknown(image),covered=[...blocks.coverage.search].sort((a,b)=>a-b),placed=blocks.bodyPlaced;
  const retained=Array.isArray(retainedReading)?retainedReading.filter(g=>g?.current?.()===true&&g.page===page&&Array.isArray(g.indices)&&g.indices.every(i=>bodyUnknown.includes(i))):[],known=new Set(),review=new Set(),literal=new Set(),placement=new Set();
  for(const g of retained){const set=g.disposition==='reading-complete'?known:g.disposition==='reading-needs-review'?review:g.disposition==='literal'?literal:null;if(!set)continue;for(const i of g.indices){set.add(i);if(!blocks.coverage.matched.get(i))placement.add(i);}}

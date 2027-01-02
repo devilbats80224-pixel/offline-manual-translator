@@ -134,3 +134,10 @@ test('Fo20 exact current native whole approved target may move word boundaries w
  assert.deepEqual([...cleanApprovedNativeWholeEquivalent(args)],ids);
  for(const changes of [{groups:[]},{groups:[{...g,evidenceSHA:'f'.repeat(64)}]},{edition:'f'.repeat(64)},{page:5},{actual:{...q,target:q.target.map((s,i)=>i===7?s.replace('完整遵循','') :s)}},{actual:{...q,target:q.target.map((s,i)=>i===7?s.replace('Foamtec International','') :s)}},{actual:{...q,source:q.source.map((s,i)=>i===6?s+' changed':s)}},{expected:{...e,result:e.result.map((s,i)=>i===6?'任意翻譯':s)}}])assert.equal(cleanApprovedNativeWholeEquivalent({...args,...changes}).size,0);
 });
+
+test('native selected refusal reports only required current flags and first closed owner proof stage',async()=>{
+ const {cleanNativeSelectedProofDiagnostic}=await import('./clean-derived-current-source-proof.mjs'),edition='a'.repeat(64),page=1,secret='private raw text';
+ const result=cleanNativeSelectedProofDiagnostic(edition,page,{flags:{page:'1',ready:'true',imagesReady:'true',updating:'false',extra:secret},completion:{schema:'current-native-page-completion-v1',edition,page,state:'placement-held',groups:[{kind:'row',members:[20,secret],state:'placement-held',readingState:'reading-screen-clear',associationState:'verified-current',placementState:'held',source:secret}]}});
+ assert.deepEqual(result,{pageCurrent:true,ready:true,imagesReady:true,updating:false,preparedNativeSHA:false,completionSchema:true,completionEdition:true,completionPage:true,completionState:'placement-held',firstHeldGroup:{kind:'row',members:[20],state:'placement-held',readingState:'reading-screen-clear',associationState:'verified-current',placementState:'held'}});assert(!JSON.stringify(result).includes(secret));
+ const {ordinaryVisualHoldKind}=await import('../src/ordinary-visual-completion.mjs');assert.equal(ordinaryVisualHoldKind('native-ordinary-current-source-pending'),'native-ordinary-current-source-pending');assert.equal(ordinaryVisualHoldKind(secret),null);
+});

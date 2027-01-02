@@ -1,4 +1,5 @@
-import {ordinaryVisualStageEvidence} from '../src/ordinary-visual-completion.mjs';
+import {ordinaryFastHoldStages} from '../src/ordinary-source-stage-diagnostic.mjs';
+import {ordinaryVisualStageEvidence,ordinaryVisualHoldKind} from '../src/ordinary-visual-completion.mjs';
 import {bindNativeItemOwnershipDocument} from '../src/native-item-ownership.mjs';
 import {prepareAcceptedNativeBodyPage,readAcceptedPageAssociation,readPositiveApprovedSense} from '../src/reviewed-accepted-page-associations.mjs';
 import {projectRequiredTerminology} from '../src/required-chamber-terminology.mjs';
@@ -265,7 +266,7 @@ function cleanTerminalHeldPage(page,evidence){
  const ordinal=x=>Number.isSafeInteger(x)&&x>=0,ordinals=v=>Array.isArray(v)?v.filter(ordinal):[];
  const owners=Object.fromEntries(terminalClosedFields.filter(k=>k!=='holds'&&Array.isArray(e[k])&&e[k].length).map(k=>[k,{count:e[k].length,firstOrdinal:ordinals(e[k])[0]??null}]));
  const holdStates=new Set(['search-pending','output-reading-pending','unsupported-layout','image-overlap','style-unresolved','unresolved','image-caption-unplaced','native-paper-safety-unplaced','other']);
- const h=Array.isArray(e.holds)?e.holds.find(x=>holdStates.has(x?.state)):null,firstHold=h?{state:h.state,body:ordinals(h.body),image:ordinals(h.image)}:null;
+ const h=Array.isArray(e.holds)?e.holds.find(x=>holdStates.has(x?.state)):null,firstHold=h?{state:h.state,body:ordinals(h.body),image:ordinals(h.image),...(ordinaryVisualHoldKind(h.kind)?{kind:ordinaryVisualHoldKind(h.kind)}:{}),...(ordinaryFastHoldStages.includes(h.ordinaryFastStage)?{ordinaryFastStage:h.ordinaryFastStage}:{})}:null;
  const stages=Array.isArray(e.stages)?e.stages.map(x=>ordinaryVisualStageEvidence(x,x?.elapsedMs)).filter(Boolean):[],firstStage=stages.find(s=>s.stage.endsWith('-held'))??stages[0]??null;
  const digest=x=>typeof x==='string'&&/^[a-f0-9]{64}$/u.test(x)?x:null;
  return {page,observed:true,rendered:e.rendered===true,partial:e.partial===true,imageReviewHeld:e.imageReviewHeld===true,owners,holdCount:Array.isArray(e.holds)?e.holds.length:null,firstHold,firstStage,pngSHA:digest(e.pngSHA),originalPNGSHA:digest(e.originalPNGSHA)};
@@ -287,10 +288,16 @@ function compareProtected(before,after,owners,page,currentTargets=null){
   for(let y=box[1];y<box[3];y++)for(let x=box[0];x<box[2];x++){if(changes.some(b=>x>=b[0]&&x<b[2]&&y>=b[1]&&y<b[3]))continue;const i=(y*before.w+x)*4;need(before.data[i]===after.data[i]&&before.data[i+1]===after.data[i+1]&&before.data[i+2]===after.data[i+2]&&before.data[i+3]===after.data[i+3],'protected original source owner changed',{page});}
  }return owners.length;
 }
+export function cleanNativeSelectedProofDiagnostic(edition,page,evidence){
+ const d=evidence?.flags,report=evidence?.completion,states=new Set(['source-held','translation-held','association-held','placement-held','verified-preview','protected-literal','native-reading-and-preview-proof-observed']);
+ const known=(value,allowed)=>allowed.includes(value)?value:null,first=Array.isArray(report?.groups)?report.groups.find(g=>states.has(g?.state)&&!['verified-preview','protected-literal','native-reading-and-preview-proof-observed'].includes(g.state)):null;
+ const members=first&&Array.isArray(first.members)?first.members.filter(n=>Number.isSafeInteger(n)&&n>=0):[];
+ return {pageCurrent:d?.page===String(page),ready:d?.ready==='true',imagesReady:d?.imagesReady==='true',updating:d?.updating==='true',preparedNativeSHA:/^[a-f0-9]{64}$/u.test(d?.preparedNativeSHA??''),completionSchema:report?.schema==='current-native-page-completion-v1',completionEdition:report?.edition===edition,completionPage:report?.page===page,completionState:states.has(report?.state)?report.state:null,firstHeldGroup:first?{kind:known(first.kind,['row','whole']),members,state:first.state,readingState:known(first.readingState,['held','protected-literal','reading-screen-clear','whole-reading-screened']),associationState:known(first.associationState,['held','verified-current']),placementState:known(first.placementState,['held','verified-preview'])}:null};
+}
 export async function verifyCleanDerivedMountedFrame(a,actual,page,evidence){
  const v=registered.get(a),old=a?.native[page-1],native=evidence?.nativeSelected;
  need(v&&old?.page===page,'clean mounted current source identity',{page});
- if(native){const d=evidence.flags,report=evidence.completion;need(d?.page===String(page)&&d.ready==='true'&&d.imagesReady==='true'&&d.updating!=='true'&&(/^[a-f0-9]{64}$/u.test(d.preparedNativeSHA??'')||report?.schema==='current-native-page-completion-v1'&&report.edition===a.sha&&report.page===page&&report.state==='native-reading-and-preview-proof-observed'),'clean native selected current prepared/source placement proof',{page});}
+ if(native){const d=evidence.flags,report=evidence.completion;need(d?.page===String(page)&&d.ready==='true'&&d.imagesReady==='true'&&d.updating!=='true'&&(/^[a-f0-9]{64}$/u.test(d.preparedNativeSHA??'')||report?.schema==='current-native-page-completion-v1'&&report.edition===a.sha&&report.page===page&&report.state==='native-reading-and-preview-proof-observed'),'clean native selected current prepared/source placement proof',{page,nativeSelectedProof:cleanNativeSelectedProofDiagnostic(a.sha,page,evidence)});}
  else need(evidence?.page===page&&evidence.rendered===true&&!evidence.partial,'clean mounted current frame lease',{page});
  const beforeBytes=Buffer.from(actual.before,'base64'),afterBytes=Buffer.from(actual.after,'base64'),before=await pixels(beforeBytes),after=await pixels(afterBytes);
  if(!native)need(H(beforeBytes)===evidence.originalPNGSHA&&H(afterBytes)===evidence.pngSHA,'actual mounted frame differs from committed current source result',{page});
