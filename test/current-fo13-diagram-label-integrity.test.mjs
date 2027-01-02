@@ -29,3 +29,24 @@ test('actual false singleton metadata withdrawn without removing correct left co
  assert.ok(withdrawFo13LabelPlacementRecords({ordinal:16,scope,page:5,placements,falseRows:[right],body:b,layout,overflow}));assert.deepEqual(placements,[left,inlet,leftInlet]);assert.deepEqual(layout.map(r=>r.rowId),[19,21,21]);assert.equal(overflow[0].rowId,19);
  assert.ok(withdrawFo13LabelPlacementRecords({ordinal:21,scope:currentFo13RightDiagramLabel(input(21)),page:5,placements,falseRows:[inlet],body:b,layout,overflow}));assert.deepEqual(placements,[left,leftInlet]);assert.equal(layout.at(-1).page,4);
 });
+test('actual Fo13 right native Inlet/Inside cannot gain searchable target from unrelated fringe; left peers remain distinct',async()=>{
+ const {collectVisualDraftSearchRows}=await import('../src/pdf-preview-scope.mjs');
+ const W=928,H=1200,original=new Uint8ClampedArray(W*H*4).fill(255),after=original.slice(),rects=new Map([[16,[683,527,726,545]],[21,[648,480,679,499]],[19,[254,546,298,563]],[13,[219,483,250,503]]]);
+ const ink=(pixels,x,y)=>{const k=(y*W+x)*4;pixels[k]=pixels[k+1]=pixels[k+2]=0;};
+ const rows=[],placements=[];for(const [i,q] of rects){
+  const [l,t,r,b]=q;for(let y=t+4;y<b-3;y++)for(let x=l+3;x<r-4;x++)ink(original,x,y);
+  rows.push({rowId:i,source:s.units[i].orig,boxes:[q]});placements.push({rowId:i,source:s.units[i].orig,translation:p.body[4].result[i],boxes:[q]});
+ }
+ after.set(original);
+ // Same actual right source glyph bands remain wholly unmodified. Inlet
+ // candidate gets a changed unrelated preceding fringe; right Internal
+ // claimed target points to a changed left counterpart in false metadata.
+ ink(original,650,480);after[(480*W+650)*4]=255;after[(480*W+650)*4+1]=255;after[(480*W+650)*4+2]=255;
+ for(const i of [19,13]){const [l,t,r,b]=rects.get(i);for(let y=t+4;y<b-3;y++)for(let x=l+3;x<r-4;x++){const k=(y*W+x)*4;after.set([255,255,255,255],k);}ink(after,l+4,t+6);}
+ placements.find(x=>x.rowId===16).boxes=[rects.get(19)];
+ const region={page:5,width:W,height:H,rows,placements},read=()=>collectVisualDraftSearchRows({region,section:{...s,p:5},edition:p.rawSHA,beforePixels:original,afterPixels:after,width:W,height:H});
+ assert.deepEqual(read().filter(q=>q.translation!==q.source).map(q=>q.rowId),[13,19]);
+ // Real replacement target in the true original right region is not held.
+ for(const i of [16,21]){const [l,t,r,b]=rects.get(i);for(let y=t+4;y<b-3;y++)for(let x=l+3;x<r-4;x++){const k=(y*W+x)*4;after.set([255,255,255,255],k);}ink(after,l+9,t+10);placements.find(x=>x.rowId===i).boxes=[rects.get(i)];}
+ assert.deepEqual(read().filter(q=>q.translation!==q.source).map(q=>q.rowId),[13,16,19,21]);
+});

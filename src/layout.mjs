@@ -4594,6 +4594,29 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
         // selected source cohort, before ordinary singleton painting can
         // consume a member. The same parsed source lease is reused below.
         const earlyLabelCover=artworkControl.nativeOrdinaryAdaptiveCover;
+        // The two exact native right-diagram labels are independent owners,
+        // not the corresponding words in the left diagram. Attempt their
+        // existing white-label selected-SHOW writer before a generic
+        // placement record can consume either owner. This is source proof
+        // and a real local painter, never a raster or search-only promotion.
+        if(direct&&!explicitSave&&!basePreviewOnly&&!exactOwnerLedger&&!genericPageToken&&artworkControl.nativeOrdinaryVisualDraftOverlay===true&&exactEdition===fo13DiagramLabelEdition&&s.p===5&&nativeRegion&&canvasViewport?.rotation===0&&earlyLabelCover?.current()&&sourcePlaneInputCurrent()){
+          const body=artworkControl.nativeRetainedOrdinaryBody?.[s.p-1]??earlyLabelCover.body,owners=nativeItemOwnershipForPage(s)?.rows;
+          for(const ordinal of [16,21]){
+            const unit=s.units[ordinal],owner=owners?.[ordinal],candidate=earlyLabelCover.rows.find(q=>q.ordinal===ordinal&&q.unit===unit&&q.ordinaryDraftOwner&&!q.group&&!q.recoveredRunIn&&!q.reviewedCompletePair),scope=currentFo13RightDiagramLabel({edition:exactEdition,page:s.p,ordinal,source:unit?.orig,target:candidate?.target,box:unit?.boxes?.[0]});
+            const live=()=>{const now=nativeItemOwnershipForPage(s)?.rows[ordinal];return pendingCurrent()&&!artwork.stopped()&&sourcePlaneInputCurrent()&&earlyLabelCover.current()===true&&s.units[ordinal]===unit&&!!scope&&!!now&&!!owner&&now.sourceSHA===owner.sourceSHA&&now.geometrySHA===owner.geometrySHA&&now.role===owner.role&&JSON.stringify(now.indices)===JSON.stringify(owner.indices)&&body?.lines?.[ordinal]===scope.source&&body.result?.[ordinal]===scope.target&&body.unresolved?.[ordinal]!==true&&artworkControl.nativeRetainedOrdinaryBlocked?.(s.p,ordinal)===false;};
+            if(!live()||nativeRegion.placements.some(p=>p.rowId===ordinal||p.memberOrdinals?.includes(ordinal))||owner.role!=='native-extraction-source-items-only'||owner.sourceSHA!==boundedSourceSHA256(scope.source)||!owner.indices?.length){adaptiveNote('fo13-right-diagram-source-label-early-owner-held');continue;}
+            adaptiveNote('fo13-right-diagram-source-label-early-attempted');
+            const sourceBytes=borrowAdaptivePreviewSource({directLease:directOriginalLease,source:uploadBytes,edition:exactEdition,owner:sourceDoc})??new Uint8Array(documentBuffer.slice(0));
+            ordinarySharedAdaptiveSource??=createAdaptivePreviewSourceSession({doc:sourceOwnerDocument,source:sourceBytes,page:s.p,edition:exactEdition,open:(data,extra)=>pdfjs.getDocument({...pipePDF(),...extra,data}),OPS:pdfjs.OPS,signal:artworkControl.signal,directLease:directOriginalLease,borrowedPage:originalPage,ordinaryVisual:true});
+            const hard=collectReviewedPreviewHardFootprints({stampedRegions,placements:nativeRegion.placements,protectedPaint:nativeRegion.protectedPaint,displayRows,compositeProtected,directProtectedHalos,fo13PageRasters:fo13Page?fo13PageRasters:[],mixedScopes:displayPage?.mixedScopes??[],scoped,scopedRanges:scopedDirect?.ranges??[],bands:[],physical});
+            const fixed=await renderOrdinaryOwnedWhiteLabelPreview({doc:sourceOwnerDocument,section:s,rows:[candidate],terms:earlyLabelCover.terms,sourceSession:ordinarySharedAdaptiveSource,before:directCanvases[0],after:target.canvas,viewport:canvasViewport,protectedBoxes:hard,createCanvas:(w,h)=>Object.assign(document.createElement('canvas'),{width:w,height:h}),OPS:pdfjs.OPS,current:live,postCommit:()=>!displayRows.length||verifyProtectedOwners(),signal:artworkControl.signal,onStage:adaptiveNote});
+            if(!fixed?.current()||fixed.placements?.length!==1){adaptiveNote('fo13-right-diagram-source-label-early-paint-held');continue;}
+            nativeRegion.placements.push(...fixed.placements);uniformBomPainted.add(unit);adaptivePreviewGuards.push(fixed.current);adaptiveGuardNames.set(fixed.current,'ordinary-overlay');ordinaryCoverPainted=true;
+            layout.push({page:s.p,rowId:ordinal,source:scope.source,translation:scope.target,state:'preview-only',kind:'native-ordinary-confirmed-diagram-label',previewOnly:true,saveVerified:false});
+            adaptiveNote('fo13-right-diagram-source-label-repaired');
+          }
+        }
+
         uiLayoutPhase('ui-layout-ordinary-remainder-start');
         const atomicBoundary=atomicOrdinaryCandidate?inspectAtomicOrdinaryProtectedBoundary({displayPage,displayRows,atomicStart,scopedDirect,ownerFootprints,verifyProtectedOwners,width:target.canvas.width,height:target.canvas.height}):null;
         if(atomicBoundary&&!atomicBoundary.protectedCurrent){if(scopedDiagnostic?.displayTrace)scopedDiagnostic.displayTrace.host={page:s.p,stage:'pre-body-witness-held'};return rejected;}

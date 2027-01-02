@@ -1,3 +1,4 @@
+import {currentFo13SourceLabelStillVisible} from './current-fo13-diagram-label-integrity.mjs';
 import {readProtectedNativePreparedArtifact,readLogicalProtectedNativePreparedArtifact} from './protected-native-prepared-artifact.mjs';
 import {readCurrentRetainedOrdinaryGroups} from './retained-reading-alignment.mjs';
 import {readReviewedSingletonFinalPreview} from './native-reviewed-singleton-carrier.mjs';
@@ -976,7 +977,7 @@ export function getPdfDirectPreview(job,page,allocate,{shouldStop,allocateTarget
 // contains exact current painted placements; original unplaced text is
 // selectable only when its source pixels are unchanged in the mounted
 // frame. Never duplicate the old English for any replaced owner/member.
-export function collectVisualDraftSearchRows({region,section,beforePixels,afterPixels,width,height}={}){
+export function collectVisualDraftSearchRows({region,section,edition,beforePixels,afterPixels,width,height}={}){
  try{
   if(!region||region.width!==width||region.height!==height||!Number.isSafeInteger(width)||!Number.isSafeInteger(height)||width<1||height<1||!Number.isSafeInteger(width*height*4)||
    !(beforePixels instanceof Uint8ClampedArray)||!(afterPixels instanceof Uint8ClampedArray)||beforePixels.length!==width*height*4||afterPixels.length!==beforePixels.length||
@@ -1009,7 +1010,13 @@ export function collectVisualDraftSearchRows({region,section,beforePixels,afterP
    if(old){if(old.source!==p.source||old.translation!==p.translation||JSON.stringify(old.memberOrdinals)!==JSON.stringify(members))return null;old.boxes.push(...target);}
    else placed.set(p.rowId,{rowId:p.rowId,source:p.source,translation:p.translation,memberOrdinals:[...members],boxes:[...target]});
   }
-  for(const p of placed.values()){const v=visual(p.boxes);if(v.changed&&v.ink)result.push(Object.freeze({...p,memberOrdinals:Object.freeze(p.memberOrdinals),boxes:Object.freeze(p.boxes)}));}
+  for(const p of placed.values()){
+   // A matching target string elsewhere does not translate this exact
+   // native source occurrence. Refuse independently contradicted claims
+   // at final row capture even when the optional repair lane was absent.
+   const original=sourceRows.get(p.rowId);
+   if(p.memberOrdinals.length===1&&original?.boxes.length===1&&currentFo13SourceLabelStillVisible({edition,page:section.p,ordinal:p.rowId,unit:section.units[p.rowId],target:p.translation,sourceBox:original.boxes[0],beforePixels,afterPixels,width,height}))continue;
+   const v=visual(p.boxes);if(v.changed&&v.ink)result.push(Object.freeze({...p,memberOrdinals:Object.freeze(p.memberOrdinals),boxes:Object.freeze(p.boxes)}));}
   for(const p of sourceRows.values())if(!used.has(p.rowId)&&p.source.trim()&&p.boxes.length){const v=visual(p.boxes);if(!v.changed&&v.ink)result.push(Object.freeze({...p,translation:p.source,boxes:Object.freeze(p.boxes)}));}
   return Object.freeze(result.sort((a,b)=>a.rowId-b.rowId));
  }catch{return null;}
@@ -1133,7 +1140,7 @@ async function snapshotCurrentVisualDraftFrame({frame,regionSeal,section,body,ed
   const currentFrame=()=>live()&&captureCurrent()===true&&frame.generation.current()===true&&regionSeal.current()===true&&(!frame.pdf.nativeOrdinaryAdaptiveCurrent||selectedOrdinaryFrameCurrent(frame.pdf,frame.canvases)||frame.pdf.nativeOrdinaryAdaptiveCurrent()===true)&&(!frame.pdf.nativeReviewedDamagedCurrent||frame.pdf.nativeReviewedDamagedCurrent()===true);
   if(!currentFrame())return null;
   const read=c=>c.getContext('2d',{willReadFrequently:true}).getImageData(0,0,canvasWidth,canvasHeight).data,
-    beforePixels=read(before),afterPixels=read(after),rows=collectVisualDraftSearchRows({region:regionSeal.value,section,beforePixels,afterPixels,width:canvasWidth,height:canvasHeight});
+    beforePixels=read(before),afterPixels=read(after),rows=collectVisualDraftSearchRows({region:regionSeal.value,section,edition,beforePixels,afterPixels,width:canvasWidth,height:canvasHeight});
   if(!rows||typeof after.toBlob!=='function'||typeof before.toBlob!=='function')return null;
   // The ordinary capture owns both canvases and cannot publish until its
   // exact boundary check. Same immutable original RGBA permits original PNG

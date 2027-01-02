@@ -46,3 +46,17 @@ export function withdrawFo13LabelPlacementRecords({ordinal,scope,page,placements
  for(const records of [layout,overflow])for(let i=records.length-1;i>=0;i--)if(ownRecord(records[i]))records.splice(i,1);
  return true;
 }
+
+// A final immutable visual frame can have an otherwise valid placement
+// record whose box contains a different owner's changed ink. Use the pinned
+// native source rectangle, never the claimed target rectangle, for this
+// source-negative witness. The caller has already captured the real pair.
+export function currentFo13SourceLabelStillVisible({edition,page,ordinal,unit,target,sourceBox,beforePixels,afterPixels,width,height}={}){
+ const scope=currentFo13RightDiagramLabel({edition,page,ordinal,source:unit?.orig,target,box:unit?.boxes?.[0]});
+ if(!scope||unit.boxes.length!==1||!Array.isArray(sourceBox)||sourceBox.length!==4||!sourceBox.every(Number.isSafeInteger)||!Number.isSafeInteger(width)||!Number.isSafeInteger(height)||beforePixels?.length!==width*height*4||afterPixels?.length!==beforePixels.length)return false;
+ const [l,t,r,b]=sourceBox,w=r-l,h=b-t;
+ if(l<0||t<0||r>width||b>height||w<=0||h<=0)return false;
+ const before=new Uint8ClampedArray(w*h*4),after=new Uint8ClampedArray(before.length);
+ for(let y=0;y<h;y++){const start=((t+y)*width+l)*4,end=start+w*4;before.set(beforePixels.subarray(start,end),y*w*4);after.set(afterPixels.subarray(start,end),y*w*4);}
+ return !!unchangedFo13LabelSourceBand({before,after,width:w,height:h});
+}
