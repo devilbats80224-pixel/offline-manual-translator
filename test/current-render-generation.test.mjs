@@ -812,3 +812,17 @@ test('one mounted before/after pair checks a combined physical/source lease once
  bindCommittedRenderFrame(b,callback);bindCommittedRenderFrame(a,callback);replace=true;reads=0;
  assert.equal(committedRenderFramePairCurrent(b,a,callback),false,'first actual canvas rebound during callback');assert.equal(reads,1);
 });
+
+test('all independently ready current source figures may stage ahead regardless of page count',async()=>{
+ const {captureImageCoverageContext,recordImageCoverage}=await import('../src/upload-coverage.mjs');
+ const {retainStagedFigurePreview,stagedFigurePreviewCurrent,clearStagedFigurePreviews,effectiveFigureInput}=await import('../src/current-render-generation.mjs');
+ const {job}=unseen(),doc=job.doc;doc.fileDigest='a'.repeat(64);job.imageSections.length=1;
+ for(let p=doc.sections.length+1;p<=13;p++)doc.sections.push({p,units:[{text:'A panel is visible.',orig:'A panel is visible.',tr:null,boxes:[{x:1,y:10,w:32,h:10}]}]});
+ const section=()=>({label:'image',lines:['AFTER'],result:['之後'],unresolved:[false],imageReview:{images:1,labels:1,uncertain:0,untranslated:0,unplaced:1}});
+ const observations=[{ordinal:0,source:'AFTER',target:'之後',ownerBound:false,placement:'unplaced'}],revision=()=>job.revision,options={current:()=>true,revision};
+ const staged=[];
+ for(let p=3;p<=13;p++){const s=section();assert.equal(recordImageCoverage(doc,p,s,observations,{context:captureImageCoverageContext(doc,p,revision()),revision:revision(),diagnostics:{empty:null,uncertainRows:0,sourceHeld:0,untranslated:0}}),true);assert.equal(retainStagedFigurePreview(job,p,s,options),true,'ready page '+p);staged.push(s);}
+ for(let p=3;p<=13;p++){assert.equal(stagedFigurePreviewCurrent(job,p),true);assert.equal(effectiveFigureInput(job,p),staged[p-3]);}
+ assert.equal(job.imageSections.length,1);clearStagedFigurePreviews(job);
+ for(let p=3;p<=13;p++){assert.equal(stagedFigurePreviewCurrent(job,p),false);assert.equal(retainStagedFigurePreview(job,p,staged[p-3],options),false);}
+});

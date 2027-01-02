@@ -54,7 +54,7 @@ export function retainStagedFigurePreview(job,page,section,{current,revision}={}
   if(!live())return false;
   let pages=stagedPreviewFigures.get(job);if(!pages)stagedPreviewFigures.set(job,pages=new Map());
   for(const [p,slot] of pages)if(job.imageSections[p-1]!==undefined){pages.delete(p);}else if(!slot.current()){retiredStagedFigureSections.add(slot.section);pages.delete(p);}
-  if(retiredStagedFigureSections.has(section)||pages.has(page)||pages.size>=8)return false;
+  if(retiredStagedFigureSections.has(section)||pages.has(page))return false;
   pages.set(page,{section,current:live});return true;
  }catch{return false;}
 }

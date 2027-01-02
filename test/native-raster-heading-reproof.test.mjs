@@ -23,3 +23,11 @@ test('new source-backed tile requires actual old and new dark neutral ink, white
  c.pixels[123]=200;assert.equal(preservedRasterHeadingPixels(a,b,c,scope),false);c.pixels[123]=255;
  assert.equal(preservedRasterHeadingPixels(a,b,b,scope),false);
 });
+
+test('native raster heading positive source and target ink needs no fixed pixel minimum',()=>{
+ const frame=()=>({w:12,h:12,pixels:new Uint8ClampedArray(12*12*4).fill(255),point:(x,y)=>[x,y]});
+ const a=frame(),b=frame(),c=frame(),scope=[0,0,12,12];a.pixels.fill(0,0,3);c.pixels.fill(0,40,43);
+ assert.equal(preservedRasterHeadingPixels(a,b,c,scope),true);
+ assert.equal(preservedRasterHeadingPixels(a,b,b,scope),false);
+ c.pixels[40]=200;assert.equal(preservedRasterHeadingPixels(a,b,c,scope),false);
+});

@@ -603,7 +603,7 @@ export function composeAdaptiveOpticalImage({isolated,clean,scope,background,aut
   const aa=copyReviewedFixedBytes(a,true),bb=copyReviewedFixedBytes(b,true),scopeCopy=scope.slice(),bg=background.slice(),p1=point(scopeCopy[0],scopeCopy[1]),p2=point(scopeCopy[2],scopeCopy[3]);if(!same(p1,otherPoint(scopeCopy[0],scopeCopy[1]))||!same(p2,otherPoint(scopeCopy[2],scopeCopy[3]))||!same(scope,scopeCopy)||!same(background,bg))return null;
   const q=[Math.floor(Math.min(p1[0],p2[0])),Math.floor(Math.min(p1[1],p2[1])),Math.ceil(Math.max(p1[0],p2[0])),Math.ceil(Math.max(p1[1],p2[1]))],out=new Uint8ClampedArray(aa);let changed=0;
   for(let k=0;k<bb.length;k+=4){if(bg.every((z,j)=>bb[k+j]===z))continue;const x=k/4%w,y=Math.floor(k/4/w);if(x<q[0]||x>=q[2]||y<q[1]||y>=q[3]||bb[k+3]!==255||bg.some((z,j)=>aa[k+j]!==z))return null;out.set(bb.subarray(k,k+4),k);changed++;}
-  return (authoredInkPolicy?!!readRecoveredAuthoredInkPolicy(authoredInkPolicy,authoredTarget)&&changed>0:changed>=20)&&own(clean,'pixels')===a&&own(isolated,'pixels')===b&&own(clean,'point')===point&&own(isolated,'point')===otherPoint&&same(scope,scopeCopy)&&same(background,bg)&&equalReviewedFixedBytes(copyReviewedFixedBytes(a,true),aa)&&equalReviewedFixedBytes(copyReviewedFixedBytes(b,true),bb)?{w,h,pixels:out,point}:null;
+  return changed>0&&(!authoredInkPolicy||!!readRecoveredAuthoredInkPolicy(authoredInkPolicy,authoredTarget))&&own(clean,'pixels')===a&&own(isolated,'pixels')===b&&own(clean,'point')===point&&own(isolated,'point')===otherPoint&&same(scope,scopeCopy)&&same(background,bg)&&equalReviewedFixedBytes(copyReviewedFixedBytes(a,true),aa)&&equalReviewedFixedBytes(copyReviewedFixedBytes(b,true),bb)?{w,h,pixels:out,point}:null;
  }catch{return null;}
 }
 // Only this verified image session owns minting capability. Consumers can
@@ -624,8 +624,8 @@ async function exactUniformIsolatedImage(bytes,tile,ink,current){
   if(!shape(image,'/DeviceRGB')||!shape(mask,'/DeviceGray')||mask.dict.has(N('SMask'))||!current())return false;
   const rgb=decodePDFRawStream(image).decode(),alpha=decodePDFRawStream(mask).decode(),palette=ink.slice(1).match(/../g).map(x=>parseInt(x,16));
   if(rgb.length!==tile.width*tile.height*3||alpha.length!==tile.width*tile.height)return false;
-  let opaque=0;for(let i=0;i<alpha.length;i++)if(alpha[i]){if(palette.some((z,j)=>rgb[i*3+j]!==z))return false;if(alpha[i]>=192)opaque++;}
-  return opaque>=8&&current();
+  let visible=false;for(let i=0;i<alpha.length;i++)if(alpha[i]){if(palette.some((z,j)=>rgb[i*3+j]!==z))return false;visible=true;}
+  return visible&&current();
  }catch{return false;}
 }
 async function mintExactTransparentTarget({frame,baseline,white,page,viewport,w,h,scope,background,owner,policy,target,row,ink,createCanvas,whiteCanvas,current}){
@@ -798,7 +798,7 @@ function delta(a,b,scopes,onRefusal){
   if(owners.length!==1)return held(owners.length?'shared':'foreign');
   counts[owners[0]]++;
  }
- return counts.every(n=>n>=20)?counts:held('ink-count');
+ return counts.every(n=>n>0)?counts:held('ink-count');
 }
 // Additional exact protection for a native heading over a preserved image.
 // Ordinary delta already proved the entire exterior unchanged. Here even
@@ -823,7 +823,7 @@ export function preservedRasterHeadingPixels(before,clean,visible,scope){
    if(Math.max(v[k],v[k+1],v[k+2])<128)added++;
   }
  }
- return removed>=8&&added>=8;
+ return removed>0&&added>0;
 }
 function sameFrame(a,b){return a.w===b.w&&a.h===b.h&&a.pixels.length===b.pixels.length&&a.pixels.every((v,i)=>v===b.pixels[i]);}
 export function carrierOwner(item,rows,rotation){
@@ -1798,7 +1798,7 @@ export function atomicPrimaryDeltaEvidence(a,b,scopes){
    const x=k/4%a.w,y=Math.floor(k/4/a.w),owner=regions.flatMap(([L,T,R,B],i)=>x>=L&&x<R&&y>=T&&y<B?[i]:[]);
    if(owner.length===1)owned[owner[0]]++;else if(owner.length===0)outside++;else shared++;
   }
-  return {state:outside?'foreign':shared?'shared':owned.some(n=>n<20)?'ink-count':'pass',outside,shared,owned};
+  return {state:outside?'foreign':shared?'shared':owned.some(n=>n===0)?'ink-count':'pass',outside,shared,owned};
  }catch{return {state:'shape',outside:0,shared:0,owned:[]};}
 }
 // Ordinary renderer independently proves actual white-source removal and
@@ -1817,7 +1817,7 @@ function atomicDefaultVisibleInk(a,b,scopes){
     if(hiA<128&&loB>=244)removed++;
     if(loA>=244&&hiB<128)added++;
    }
-   if(removed<8||added<8)return false;
+   if(removed===0||added===0)return false;
   }
   return true;
  }catch{return false;}

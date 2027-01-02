@@ -75,12 +75,12 @@ export function atomicPrimaryHostRasterEvidence(value){
    const safe={scale:r.scale};
    for(const k of ['defaultOmission','defaultCandidate']){
     const d=r[k];if(!data(d,['state','outside','shared','owned'])||!['shape','foreign','shared','ink-count','pass'].includes(d.state)||!int(d.outside,0,2_000_000)||!int(d.shared,0,2_000_000)||!dense(d.owned,d.state==='shape'?0:2,d.state==='shape'?0:12)||d.owned.some(n=>!int(n,0,2_000_000))||d.outside+d.shared+d.owned.reduce((a,b)=>a+b,0)>2_000_000)return null;
-    if(d.state==='shape'?(d.outside!==0||d.shared!==0):d.state!==(d.outside?'foreign':d.shared?'shared':d.owned.some(n=>n<20)?'ink-count':'pass'))return null;
+    if(d.state==='shape'?(d.outside!==0||d.shared!==0):d.state!==(d.outside?'foreign':d.shared?'shared':d.owned.some(n=>n===0)?'ink-count':'pass'))return null;
     safe[k]={state:d.state,outside:d.outside,shared:d.shared,owned:d.owned.slice()};
    }
    if(Object.hasOwn(r,'sourceRemoval')){
     const e=r.sourceRemoval;
-    if(!data(e,['fringe','sourceChroma','unexplainedExterior'])||!dense(e.fringe,safe.defaultCandidate.owned.length)||e.fringe.some(n=>!int(n,0,2_000_000))||!int(e.sourceChroma,0,2_000_000)||e.unexplainedExterior!==0||safe.defaultOmission.shared!==0||safe.defaultCandidate.shared!==0||safe.defaultOmission.owned.length!==safe.defaultCandidate.owned.length||safe.defaultCandidate.owned.some(n=>n<20)||safe.defaultOmission.owned.some(n=>n<20)||e.fringe.reduce((a,b)=>a+b,0)!==safe.defaultCandidate.outside||safe.defaultOmission.outside!==safe.defaultCandidate.outside||(i===1&&safe.defaultCandidate.outside!==0)||e.sourceChroma>safe.defaultOmission.outside+safe.defaultOmission.owned.reduce((a,b)=>a+b,0))return null;
+    if(!data(e,['fringe','sourceChroma','unexplainedExterior'])||!dense(e.fringe,safe.defaultCandidate.owned.length)||e.fringe.some(n=>!int(n,0,2_000_000))||!int(e.sourceChroma,0,2_000_000)||e.unexplainedExterior!==0||safe.defaultOmission.shared!==0||safe.defaultCandidate.shared!==0||safe.defaultOmission.owned.length!==safe.defaultCandidate.owned.length||safe.defaultCandidate.owned.some(n=>n===0)||safe.defaultOmission.owned.some(n=>n===0)||e.fringe.reduce((a,b)=>a+b,0)!==safe.defaultCandidate.outside||safe.defaultOmission.outside!==safe.defaultCandidate.outside||(i===1&&safe.defaultCandidate.outside!==0)||e.sourceChroma>safe.defaultOmission.outside+safe.defaultOmission.owned.reduce((a,b)=>a+b,0))return null;
     safe.sourceRemoval={fringe:e.fringe.slice(),sourceChroma:e.sourceChroma,unexplainedExterior:0};
    }out.push(safe);
   }return out;

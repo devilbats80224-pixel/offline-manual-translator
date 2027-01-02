@@ -32,7 +32,7 @@ test('ordinary renderer stays unmodified and only outline proof forces explicit 
 test('typed raster diagnostic contains counts only and rejects impossible or accessor payloads',()=>{
  const f=fixtures();ink(f.defaultClean,0,0,1,1);const a=atomicPrimaryDeltaEvidence(f.defaultOriginal,f.defaultClean,scopes),b=atomicPrimaryDeltaEvidence(f.defaultOriginal,f.defaultCandidate,scopes);
  const evidence=[1,1.5].map(scale=>({scale,defaultOmission:a,defaultCandidate:b}));assert.deepEqual(atomicPrimaryHostRasterEvidence(evidence),evidence);
- for(const mutate of [x=>x[0].defaultCandidate.state='foreign',x=>x[0].defaultOmission.outside=0,x=>x[0].defaultCandidate.owned[0]=1,x=>x[1].defaultCandidate.owned[0]=2_000_000,x=>x[0].defaultOmission.raw='no',x=>x[0].scale=3,x=>x.reverse()]){const x=structuredClone(evidence);mutate(x);assert.equal(atomicPrimaryHostRasterEvidence(x),null);}
+ for(const mutate of [x=>x[0].defaultCandidate.state='foreign',x=>x[0].defaultOmission.outside=0,x=>x[0].defaultCandidate.owned[0]=0,x=>x[1].defaultCandidate.owned[0]=2_000_000,x=>x[0].defaultOmission.raw='no',x=>x[0].scale=3,x=>x.reverse()]){const x=structuredClone(evidence);mutate(x);assert.equal(atomicPrimaryHostRasterEvidence(x),null);}
  let calls=0;const v=structuredClone(evidence);Object.defineProperty(v[0].defaultOmission,'outside',{get(){calls++;return 1;},enumerable:true});assert.equal(atomicPrimaryHostRasterEvidence(v),null);assert.equal(calls,0);
  assert.equal(atomicPrimaryHostStage('host-default-final-pixels-one-held'),'host-default-final-pixels-one-held');assert.equal(atomicPrimaryHostStage('host-outline-clean-render-held'),'host-outline-clean-render-held');assert.equal(atomicPrimaryHostStage('foreign pixels raw'),'unknown');
 });
@@ -101,7 +101,7 @@ test('RIT current preview failure reports the first typed independent exterior r
   [{hostStage:'host-proved',rasterEvidence:[valid[0]]},'raster-evidence-invalid'],
   [{hostStage:'host-proved',rasterEvidence:[{...valid[0],defaultCandidate:{state:'shared',outside:0,shared:1,owned:[40,40]}},valid[1]]},'candidate-shared'],
   [{hostStage:'host-proved',rasterEvidence:[valid[0],{...valid[1],defaultCandidate:{state:'foreign',outside:1,shared:0,owned:[40,40]}}]},'candidate-exterior-unproved'],
-  [{hostStage:'host-proved',rasterEvidence:[{...valid[0],defaultCandidate:{state:'ink-count',outside:0,shared:0,owned:[1,40]}},valid[1]]},'candidate-ink-unproved'],
+  [{hostStage:'host-proved',rasterEvidence:[{...valid[0],defaultCandidate:{state:'ink-count',outside:0,shared:0,owned:[0,40]}},valid[1]]},'candidate-ink-unproved'],
  ];
  for(const [diag,reason] of cases){const summary=atomicIndependentRasterFailure(diag);assert.equal(summary.case,'atomic-independent-renderer-exterior');assert.equal(summary.page,7);assert.equal(summary.actual.reason,reason);assert.doesNotMatch(JSON.stringify(summary),/private source string/);}
  const summary=atomicIndependentRasterFailure(cases.find(([,reason])=>reason==='candidate-exterior-unproved')[0]);assert.deepEqual(summary.actual,{reason:'candidate-exterior-unproved',hostStage:'host-proved',scale:1.5,state:'foreign',outside:1,shared:0});
@@ -132,4 +132,18 @@ test('atomic preview wait exposes only closed browser error category and latest 
  ]){
   const r=atomicPreviewWaitFailure({error,phase:'wait-current-preview',stages,state});assert.deepEqual(r,{case:'atomic-preview-stage',page:7,phase:'wait-current-preview',reason:category,lastHostStage:'host-carrier-plan',ticket:2});assert.doesNotMatch(JSON.stringify(r),/private source string/);
  }
+});
+
+test('authenticated per-owner source and target ink is independent of raster pixel count',()=>{
+ const original=frame(),clean=frame(),candidate=frame();
+ for(const x of [2,18]){ink(original,x,2,1,2);ink(candidate,x+5,7,1,2);}
+ const f={outlineOriginal:original,outlineClean:clean,outlineCandidate:candidate,defaultOriginal:copy(original),defaultClean:copy(clean),defaultCandidate:copy(candidate),scopes};
+ const a=atomicPrimaryDeltaEvidence(original,clean,scopes),b=atomicPrimaryDeltaEvidence(original,candidate,scopes);
+ assert.deepEqual(a,{state:'pass',outside:0,shared:0,owned:[2,2]});
+ assert.deepEqual(b,{state:'pass',outside:0,shared:0,owned:[4,4]});
+ assert.equal(proveAtomicPrimaryHostRenderScale(f),'pass');
+ assert.ok(atomicPrimaryHostRasterEvidence([1,1.5].map(scale=>({scale,defaultOmission:a,defaultCandidate:b}))));
+ const foreign=copy(candidate);ink(foreign,0,0,1,1);assert.equal(proveAtomicPrimaryHostRenderScale({...f,defaultCandidate:foreign}),'default-final');
+ const one=copy(clean);ink(one,7,7,1,2);assert.equal(proveAtomicPrimaryHostRenderScale({...f,outlineCandidate:one}),'foreground');
+ assert.equal(proveAtomicPrimaryHostRenderScale({...f,defaultCandidate:copy(original)}),'default-final');
 });

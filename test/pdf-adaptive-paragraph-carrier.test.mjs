@@ -447,3 +447,11 @@ test('independently sourced mounted scale beyond the old limit and actual PDF pa
  const r=await readReviewedVisiblePreviewPageAtScale(open,raw,25,createCanvas,null,scale);
  assert.ok(r);assert.equal(r.pages,25);assert.equal(r.renders[0].w,Math.ceil(30*scale));assert.ok(r.items.some(x=>x[0]==='A'));
 });
+
+test('independently isolated exact current target image is not rejected for a small real visible native footprint',()=>{
+ const frame=()=>({w:20,h:20,pixels:new Uint8ClampedArray(1600).fill(255),point:(x,y)=>[x,20-y]}),a=frame(),b=frame(),q=[3,10,12,16],bg=[255,255,255,255],index=(5*20+4)*4;
+ assert.equal(composeAdaptiveOpticalImage({isolated:b,clean:a,scope:q,background:bg}),null);
+ b.pixels.fill(0,index,index+3);assert.ok(composeAdaptiveOpticalImage({isolated:b,clean:a,scope:q,background:bg}));
+ b.pixels[0]=0;assert.equal(composeAdaptiveOpticalImage({isolated:b,clean:a,scope:q,background:bg}),null);b.pixels[0]=255;
+ a.pixels[index]=0;assert.equal(composeAdaptiveOpticalImage({isolated:b,clean:a,scope:q,background:bg}),null);
+});
