@@ -194,7 +194,7 @@ import {repeatKey,repeatKeyCandidates,repeatPageProofs,repeatAutomaticScope,find
 import {learningKey,addLearningHints,pendingTermHints,readLearningQueue,serializeLearningQueue} from './learning-queue.mjs';
 import {pendingVerifiedAssociationCount,retainPendingVerifiedAssociation,clearResolvedPendingVerifiedAssociation,clearPendingVerifiedAssociations} from './pending-verified-association.mjs';
 import {verifiedContextualAssociationResolved} from './automatic-translation-memory.mjs';
-import {choosePublicResearchExcerpts,preflightPublicMaintenanceQueries} from './public-excerpt-research.mjs';
+import {choosePublicResearchExcerpts} from './public-excerpt-research.mjs';
 import {verifiedPublicSource,verifiedCanonicalPublicSourceOrigin} from './verified-public-query.mjs';
 import {retainedPreviewPagePlan,retainedPreviewIncludes,retainedPreviewFirst,retainedPreviewCount,initialPdfPreviewPage} from './ordinary-retained-preview-plan.mjs';
 import {WorkerMessageHandler} from 'pdfjs-dist/legacy/build/pdf.worker.mjs';
@@ -320,14 +320,14 @@ if(usesPrivatePortableModel()&&!fullSopOffline){
 }
 const publicCatalog=initPublicCatalog($,{onLearned:queueVerifiedTermRetry,allowNetwork:!fullSopOffline,allowStorage:!contextualSopReceiver,fixedAutomatic:true});
 const lateEvidenceJobs=new Map();
-const startPublicFor=job=>{
- if(fullSopOffline||!job?.doc||documentDisallowsEgress(job))return;
- const plan=ordinaryEquipmentPlan(job),known=termsFor(job);
- publicCatalog.startFor(job.doc.sections,{
-  documentDigest:job.doc.fileDigest,
-  skus:plan.filter(x=>x.kind==='catalog-part'&&!known.has(x.query.toLowerCase())).map(x=>x.query),
-  models:plan.filter(x=>x.kind==='catalog-model'&&!known.has(x.query.toLowerCase())).map(x=>x.query)
- });
+const startPublicFor=(job,failed=[])=>{
+ if(fullSopOffline||!job?.doc||!failed.length||documentDisallowsEgress(job))return;
+ // A provider lookup is fallback work, not upload preflight. Only a currently
+ // unresolved owner may contribute an equipment identifier to this lane.
+ const plan=ordinaryEquipmentPlan({...job,doc:{...job.doc,sections:[{units:failed.map(d=>d.u)}]}}),known=termsFor(job);
+ const skus=plan.filter(x=>x.kind==='catalog-part'&&!known.has(x.query.toLowerCase())).map(x=>x.query),
+ models=plan.filter(x=>x.kind==='catalog-model'&&!known.has(x.query.toLowerCase())).map(x=>x.query);
+ if(skus.length||models.length)publicCatalog.startFor(job.doc.sections,{documentDigest:job.doc.fileDigest,skus,models,onlyTyped:true});
 };
 function fillBundledReference(){
  const fab=parseGlossary(defaultTerms('fab')).size, litho=parseGlossary(defaultTerms('litho')).size;
@@ -506,7 +506,7 @@ function refreshOrdinaryEquipment(){
  }
  box.hidden=!$('ordinary-network-results').childElementCount;
  drawOrdinaryBatch();
- if($('public-auto').checked&&!running&&!ordinaryUI.ticket&&waitingOrdinary(ordinaryUI).length&&navigator.onLine!==false)queueMicrotask(()=>runOrdinaryBatch(ordinaryUI));
+ // General equipment discovery is explicit here; automatic fallback runs only after failed translation.
 }
 function showOrdinaryResult(item,result){
  const row=document.createElement('li'),provider=ordinaryProvider(item);
@@ -5834,9 +5834,19 @@ if(!__LITE__&&!fullSopOffline&&!syntheticPublic)Object.defineProperty(window,'re
  if(checkpointPage)for(const plan of plans.values())if(!publisherPageCapture.registerCheckpoint(plan,checkpointPage))return false;
  await addFiles([...plans.keys()],{previewPlans:plans});return true;
 }});
-function queuePublicMaintenance(job){
- if(fullSopOffline||documentDisallowsEgress(job)||!$('public-auto').checked||$('page-step').checked)return;
- for(const term of preflightPublicMaintenanceQueries(job.doc.fileDigest,job.doc.sections))void publicCatalog.searchExcerpt(term);
+function queuePublicMaintenance(job,section,drafts=[]){
+ if(fullSopOffline||syntheticPublic||!section||!drafts.length||documentDisallowsEgress(job)||!$('public-auto').checked)return;
+ const failed=drafts.filter(({a,remembered,builtinText,autoHit,reviewedPairReceipt,priorSeedReceipt})=>a?.untranslated===true&&remembered==null&&builtinText==null&&autoHit==null&&!reviewedPairReceipt&&!priorSeedReceipt&&!a.sourceConflict&&!a.pageBoundRecovery&&
+  !a.historicalSourceOnly&&!a.privateReviewedSlot&&!a.publicTechnicalToken&&!a.sourceFilenameFooter&&!a.reviewedPair&&!a.nativeContinuedParagraph&&!a.nativeSplitClip&&!a.nativeRawReconstructedBody&&!a.nativeClosedLabelGroup&&!a.nativeClosedStepBody&&!a.nativeOldProcedureCell);
+ if(!failed.length)return;
+ startPublicFor(job,failed);
+ const doc=job.doc;
+ for(const {u,a} of failed)void publicCatalog.researchCurrent({job,section,unit:u,failed:a,current:()=>jobs.includes(job)&&job.doc===doc&&!cancelled,
+  originCurrent:()=>!!readOrdinaryPublicLayoutOrigin(doc,job.file)});
+ // Existing independently reviewed terminology evidence is retained. Its
+ // specialized term discovery still has a source-bound result path, but
+ // generic bibliographic discovery above is no longer subject to its budget.
+ if(verifiedPublicSource(doc.fileDigest))for(const candidate of choosePublicResearchExcerpts(doc.fileDigest,doc.sections,section.p,failed))if(candidate.discoverTerm)void publicCatalog.searchExcerpt(candidate);
 }
 // A translated page is already independently sealed before this call.
 // Keep only private current proofs until the next existing inference batch
@@ -7691,11 +7701,7 @@ async function translateJobs(selection=jobs,{focusPage=0,bodyFigurePrefetch=null
         if(syntheticPublic){const selected=publicSyntheticRows(j.syntheticBinding,s);if(!selected||selected.length!==2||drafts.filter(d=>d.a?.syntheticSemantic).length!==2||selected.some(r=>!drafts.some(d=>d.u===s.units[r.index]&&d.a.syntheticSemantic&&d.a.text===r.target)))throw Error('Synthetic complete source held');}
         const semanticOnly=[],nativeLabelReadings=[],nativeStepReadings=[],labelGroupDrafts=drafts.filter(d=>d.a.nativeClosedLabelGroup||d.a.nativeClosedStepBody);
         if(labelGroupDrafts.some(d=>!d.fallbackCurrent?.()&&!drafts.some(r=>r.u===d.u&&r.a?.issue==='current-source-owner-held')))throw Error("原始標籤來源或用語已變更。");
-        if(!fullSopOffline&&Number.isInteger(s.p)&&verifiedPublicSource(j.doc.fileDigest)){
-          const excerptCandidates=choosePublicResearchExcerpts(j.doc.fileDigest,j.doc.sections,s.p,drafts.filter(({a})=>!a.historicalSourceOnly&&!a.privateReviewedSlot&&!a.publicTechnicalToken&&!a.sourceFilenameFooter&&!a.reviewedPair&&!a.nativeContinuedParagraph&&!a.nativeSplitClip&&!a.nativeRawReconstructedBody&&!a.nativeClosedLabelGroup&&!a.nativeClosedStepBody&&!a.nativeOldProcedureCell));
-          if(excerptCandidates.length&&beforeFreshBodyProvider){await beforeFreshBodyProvider();if(!relationCurrent()||associationToken&&!currentAssociation())throw Error('原始頁面或詞庫已變更，請重新翻譯。');}
-          for(const candidate of excerptCandidates)void publicCatalog.searchExcerpt(candidate);
-        }
+        queuePublicMaintenance(j,s,drafts);
 
         const publicPageDrafts=drafts.filter(({a})=>a.publicTechnicalToken);
         let publicPageCurrent=publicPageDrafts.every(({u,a})=>publicTechnicalPhraseReading(a.publicTechnicalToken,u)?.text===a.text&&!guardDomainSenseDraft(u.text,a).issue);
