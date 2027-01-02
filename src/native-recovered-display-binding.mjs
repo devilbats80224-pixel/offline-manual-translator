@@ -47,7 +47,7 @@ export function bindOrdinaryPreviewDisplayShows({sourceList,displayList,ops,grou
   let displays=ordinaryDisplayPairs.get(sourceList);if(!displays){displays=new WeakMap();ordinaryDisplayPairs.set(sourceList,displays);}
   let pair=displays.get(displayList);
   if(!pair){
-   const a=adjacentOperatorSnapshot(sourceList,{retainCurrent:true,genericOwned:true}),b=adjacentOperatorSnapshot(displayList,{retainCurrent:true,genericOwned:true});
+   const a=adjacentOperatorSnapshot(sourceList,{retainCurrent:true,genericOwned:true,completeCurrentGraph:true}),b=adjacentOperatorSnapshot(displayList,{retainCurrent:true,genericOwned:true,completeCurrentGraph:true});
    if(!a||!b)return null;
    const state=(list,fold=false)=>{const p=fold?projectPdfjsDisplayPathFolds(list,ops):{list,orig:list.fnArray.map((_,i)=>i)};if(!p)return null;const orig=[],fnArray=[],argsArray=[];for(const [i,n] of p.list.fnArray.entries())if(!skip.has(n)){orig.push(p.orig[i]);fnArray.push(n);argsArray.push(p.list.argsArray[i]);}return {orig,seal:adjacentOperatorSnapshot({fnArray,argsArray},{genericOwned:true})?.seal};};
    let sa=state(a.list),sb=state(b.list);if(!sa?.seal||sa.seal!==sb?.seal){sa=state(a.list,true);sb=state(b.list,true);}if(!sa?.seal||sa.seal!==sb?.seal)return null;
@@ -186,4 +186,25 @@ export function readRecordedOrdinarySelectedShowRanges({page,canvas,viewport,sou
   const verifyOriginal=()=>current()&&readAdaptiveRecordedOriginalFrame({page,canvas,viewport})?.proof===recorded.proof&&current();
   if(!current())return null;const receipt=Object.freeze({ranges:Object.freeze(ranges),current,verifyOriginal,sourceOnly:true,paintAuthority:false,saveAuthority:false});issuedRecordedSelectedShowRanges.add(receipt);return receipt;
  }catch{return null;}
+}
+
+// The actual PDF.js operator stream may arrive slowly under device load.
+// Preserve its complete source/display identity and cancellation, not an
+// elapsed-time admission cap. Only the current actual caller owns the task;
+// closing/settling the render always releases any scheduled continuation.
+export function waitForCurrentNativeDisplayOperators(task,current,onRefusal=()=>{},schedule=fn=>setTimeout(fn,0),cancelScheduled=id=>clearTimeout(id)){
+ if(!task||typeof current!=='function'||typeof task.cancel!=='function'||typeof schedule!=='function'||typeof cancelScheduled!=='function')return null;
+ let closed=false,timer=null;
+ const close=()=>{closed=true;if(timer!==null){cancelScheduled(timer);timer=null;}};
+ task.onContinue=resume=>{
+  if(closed)return;
+  const wait=()=>{
+   timer=null;if(closed)return;
+   let valid=false;try{valid=current()===true&&task._internalRenderTask?.cancelled!==true;}catch{}
+   if(!valid||typeof resume!=='function'){close();try{onRefusal();}finally{task.cancel();}return;}
+   if(task._internalRenderTask?.operatorList?.lastChunk===true){resume();return;}
+   timer=schedule(wait);
+  };wait();
+ };
+ return close;
 }

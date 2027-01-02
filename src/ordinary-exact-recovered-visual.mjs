@@ -21,7 +21,7 @@ import {readSplitClipNativeInput} from './native-split-clip-runtime.mjs';
 import {nativeItemOwnershipForPage,nativeOwnedLineIndicesForPage,nativeOwnedPrimaryLineIndicesForDocument,captureOrdinaryCurrentNativeOwnerRaw,captureNativeOwnedOrdinaryLineMemberships,readNativeOwnedMultilineLineIndicesAndOwner} from './native-item-ownership.mjs';
 import {ordinaryVisualTracePaintModesAllowed,ordinaryVisualSelectedModeZeroShowsDisjoint,captureBoundedNativeLogicalStyleTranscript,captureOrdinaryVisualLogicalSourceTranscript,ordinarySelectedShowHashes,reviewedSingletonSelectedRawSHAs} from './pdf-native-scoped-omission.mjs';
 import {matchBoundedNativeLineShows,matchRecoveredPhysicalLineShows,matchOwnedShiftedNativeLineShows} from './native-recovered-line-matching.mjs';
-import {bindOrdinaryPreviewDisplayShows,recoveredNativeDisplayTaskFinished} from './native-recovered-display-binding.mjs';
+import {bindOrdinaryPreviewDisplayShows,recoveredNativeDisplayTaskFinished,waitForCurrentNativeDisplayOperators} from './native-recovered-display-binding.mjs';
 import {bindAdaptiveGroupedAlphaPaintFilter,bindAdaptiveAlphaPaintFilter,bindAdaptiveRecoveredAlphaPaintFilter} from './pdf-native-display-replacement.mjs';
 import {adjacentOperatorSnapshot,captureAdjacentOperatorCurrent} from './rotated-native-frame.mjs';
 import {atomicSourceProtectedGeometry} from './pdf-native-atomic-removal-proof.mjs';
@@ -458,7 +458,7 @@ export async function prepareOrdinaryExactRecoveredVisual({doc,section,page,raw,
   const clean=make(w,h),g=clean.getContext('2d',{willReadFrequently:true}),lv=viewport;let binding,alpha,display,failed=false,task;
   const filter=(i,actual)=>{if(failed)return false;if(!binding){display=actual;binding=bindOrdinaryPreviewDisplayShows({sourceList:list,displayList:actual,ops:OPS,groups,hashes});alpha=binding&&(protectedApprovedOccurrences?bindAdaptiveRecoveredAlphaPaintFilter(binding.groups.flat(),binding.count,OPS.showText,g):binding.groups.length===1?bindAdaptiveAlphaPaintFilter(binding.groups[0],binding.count,OPS.showText,g):bindAdaptiveGroupedAlphaPaintFilter(binding.groups,binding.count,OPS.showText,g));}if(!binding?.sameList(actual)||!alpha){failed=true;return false;}return alpha.filter(i,actual);};
   ordinarySourceStage('shared-selected-render-enter');
-  try{task=page.render({canvas:clean,viewport:lv,background:'white',operationsFilter:filter});task.onContinue=resume=>{const deadline=Date.now()+3000;const wait=()=>{if(task._internalRenderTask?.operatorList?.lastChunk===true){resume();return;}if(Date.now()>deadline){failed=true;task.cancel();return;}setTimeout(wait,0);};wait();};await task.promise;}finally{alpha?.restore();}
+  try{task=page.render({canvas:clean,viewport:lv,background:'white',operationsFilter:filter});const closeWait=waitForCurrentNativeDisplayOperators(task,current,()=>{failed=true;});try{await task.promise;}finally{closeWait?.();}}finally{alpha?.restore();}
   ordinarySourceStage('shared-selected-render-end');
   if(failed||!binding?.current()||!alpha?.complete()||!recoveredNativeDisplayTaskFinished(task,page,clean,lv,filter,display)||!live())return hold('selected-render');
   ordinarySourceStage('shared-source-delta-enter');

@@ -4,7 +4,7 @@ import {nativeLineSourceProjection,nativeItemOwnershipForPage} from './native-it
 import {readCurrentRetainedOrdinaryGroups,retainedCanonicalSourceGroups,projectRetainedDraftAlignmentPage} from './retained-reading-alignment.mjs';
 import {captureRotatedOrdinaryLogicalSourceTranscript,reviewedSingletonSelectedRawSHAs} from './pdf-native-scoped-omission.mjs';
 import {adjacentOperatorSnapshot,captureAdjacentOperatorCurrent} from './rotated-native-frame.mjs';
-import {bindOrdinaryPreviewDisplayShows,recoveredNativeDisplayTaskFinished} from './native-recovered-display-binding.mjs';
+import {bindOrdinaryPreviewDisplayShows,recoveredNativeDisplayTaskFinished,waitForCurrentNativeDisplayOperators} from './native-recovered-display-binding.mjs';
 import {bindAdaptiveGroupedAlphaPaintFilter,bindAdaptiveAlphaPaintFilter,bindAdaptiveRecoveredAlphaPaintFilter} from './pdf-native-display-replacement.mjs';
 import {rasterBounds} from './pdf-image-bounds.mjs';
 import {geometryFontSizeAttempts} from './pdf-native-chinese-carrier.mjs';
@@ -348,7 +348,7 @@ export async function prepareRotatedOrdinaryVisualPreview({plan,page,list,OPS,vi
   const blocked=(x,y)=>hard.some(q=>contains(q,x,y)),make=(w,h)=>{const c=createCanvas(w,h);if(!c||c===before||c===host.canvas||made.includes(c)||c.width!==w||c.height!==h)throw Error('canvas');made.push(c);return c;};
   const clean=make(W,H),g=clean.getContext('2d',{willReadFrequently:true});let binding,alpha,display,failed=false,task;
   const filter=(i,actual)=>{if(failed)return false;if(!binding){display=actual;binding=bindOrdinaryPreviewDisplayShows({sourceList:list,displayList:actual,ops:OPS,groups:plan.groupsOfShows,hashes:plan.hashes});alpha=binding&&(binding.groups.some(q=>q.length>24)?bindAdaptiveRecoveredAlphaPaintFilter(binding.groups.flat(),binding.count,OPS.showText,g):binding.groups.length===1?bindAdaptiveAlphaPaintFilter(binding.groups[0],binding.count,OPS.showText,g):bindAdaptiveGroupedAlphaPaintFilter(binding.groups,binding.count,OPS.showText,g));}if(!binding?.sameList(actual)||!alpha){failed=true;return false;}return alpha.filter(i,actual);};
-  try{task=page.render({canvas:clean,viewport,background:'white',operationsFilter:filter});task.onContinue=resume=>{const deadline=Date.now()+3000;const wait=()=>{if(task._internalRenderTask?.operatorList?.lastChunk===true){resume();return;}if(Date.now()>deadline){failed=true;task.cancel();return;}setTimeout(wait,0);};wait();};await task.promise;}finally{alpha?.restore();}
+  try{task=page.render({canvas:clean,viewport,background:'white',operationsFilter:filter});const closeWait=waitForCurrentNativeDisplayOperators(task,current,()=>{failed=true;});try{await task.promise;}finally{closeWait?.();}}finally{alpha?.restore();}
   if(failed||!binding?.current()||!alpha?.complete()||!recoveredNativeDisplayTaskFinished(task,page,clean,viewport,filter,display)||!plan.current())return hold('renderer');
   const cleaned=g.getImageData(0,0,W,H).data,delta=classifyRotatedOrdinarySourceDelta({width:W,height:H,selected:plan.selected,hard,old:old.data,cleaned});
   if(!delta)return hold('foreign-source-pixel');

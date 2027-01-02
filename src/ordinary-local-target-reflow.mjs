@@ -195,7 +195,7 @@ export function reflowOrdinaryLocalTarget({target,supports,width:w,height:h,sour
   const font=(size,style)=>(style.italic?'italic ':'')+(style.bold?'bold ':'')+size+'px '+fontFamily;
   const measure=(text,size,style)=>{g.font=font(size,style);const m=g.measureText(text);return {width:m.width,left:m.actualBoundingBoxLeft,right:m.actualBoundingBoxRight,ascent:m.actualBoundingBoxAscent,descent:m.actualBoundingBoxDescent};};
   boundary('local-plan-enter');
-  const fit=sourceScopes=>planAdaptivePdfParagraph({target,sourceScopes:sourceScopes.map(up),page,area:[1,1,w-1,h-1],nominalSize,minSize:finite(minimumSize)?Math.min(nominalSize,minimumSize):Math.min(nominalSize,8),maxCharsPerLine:target.length,measure,baseStyle,styles,isVacant:q=>actualVacant(q,true),targetInkVacant:q=>actualVacant(q),targetInkLeft:selectedAuthoredBacking?targetInkLeft:null,current,memoizedMeasurement:true,ordinaryActualInkVacancy:selectedAuthoredBacking,ordinaryStartTop:finite(startY)?h-startY:null,requiredLineStarts});
+  const fit=sourceScopes=>planAdaptivePdfParagraph({target,sourceScopes:sourceScopes.map(up),page,area:[1,1,w-1,h-1],nominalSize,minSize:finite(minimumSize)?Math.min(nominalSize,minimumSize):Math.min(nominalSize,8),measure,baseStyle,styles,isVacant:q=>actualVacant(q,true),targetInkVacant:q=>actualVacant(q),targetInkLeft:selectedAuthoredBacking?targetInkLeft:null,current,memoizedMeasurement:true,ordinaryActualInkVacancy:selectedAuthoredBacking,ordinaryStartTop:finite(startY)?h-startY:null,requiredLineStarts});
   let plan=fit(supports),measured=null;
   const measuredSafeRectangles=()=>{
    if(measured)return measured;

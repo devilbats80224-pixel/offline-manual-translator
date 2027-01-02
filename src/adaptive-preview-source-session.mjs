@@ -58,11 +58,17 @@ function uploadNativeSectionCurrent(section,view,proofRows,page){
 // one proof buffer. Split its exact own-data graph into independently
 // bounded chunks while binding every original array entry and order.
 // This is ordinary source custody only, never strict native authority.
-function captureOrdinaryChunkedOperatorScene(list){
+function captureOrdinaryChunkedOperatorScene(list,OPS){
  try{
   const fn=own(list,'fnArray'),args=own(list,'argsArray');if(!Array.isArray(fn)||!Array.isArray(args)||fn.length!==args.length||!fn.length)return null;
   const count=fn.length,chunks=[];const add=(start,end)=>{
-   const view={fnArray:fn.slice(start,end),argsArray:args.slice(start,end)},snap=adjacentOperatorSnapshot(view,{retainCurrent:true}),current=snap&&captureAdjacentOperatorCurrent(view,snap);
+   const view={fnArray:fn.slice(start,end),argsArray:args.slice(start,end)};
+   // A single large genuine SHOW operand cannot be divided into different
+   // source operators. Keep its exact actual data graph, rather than
+   // dropping it because a chunk-size budget is smaller than that SHOW.
+   // Other oversized operator kinds retain their existing strict route.
+   const ordinarySingleShow=end-start===1&&Number.isSafeInteger(OPS?.showText)&&fn[start]===OPS.showText;
+   const snap=adjacentOperatorSnapshot(view,{retainCurrent:true})??(ordinarySingleShow?adjacentOperatorSnapshot(view,{retainCurrent:true,genericOwned:true,completeCurrentGraph:true}):null),current=snap&&captureAdjacentOperatorCurrent(view,snap);
    if(current){chunks.push({start,end,view,current});return true;}
    if(end-start<=1)return false;const mid=start+Math.floor((end-start)/2);return add(start,mid)&&add(mid,end);
   };
@@ -126,7 +132,7 @@ export async function readAdaptiveUploadSourcePage({directLease,source,edition,p
   if(!current())return null;
   let retained=false;
   if(pg.rotate===0&&rawCurrent?.()===true&&Array.isArray(raw?.items)&&Array.isArray(annotations)&&Array.isArray(list?.fnArray)){
-   const operator=list.fnArray.length<=6000?adjacentOperatorSnapshot(list,{retainCurrent:true}):null,strictOperatorCurrent=operator&&captureAdjacentOperatorCurrent(list,operator),ordinaryScene=strictOperatorCurrent?null:captureOrdinaryChunkedOperatorScene(list),rawOperatorCurrent=strictOperatorCurrent??ordinaryScene?.current,proofRows=nativeItemOwnershipForPage(independent)?.rows;
+   const operator=list.fnArray.length<=6000?adjacentOperatorSnapshot(list,{retainCurrent:true}):null,strictOperatorCurrent=operator&&captureAdjacentOperatorCurrent(list,operator),ordinaryScene=strictOperatorCurrent?null:captureOrdinaryChunkedOperatorScene(list,OPS),rawOperatorCurrent=strictOperatorCurrent??ordinaryScene?.current,proofRows=nativeItemOwnershipForPage(independent)?.rows;
    const items=raw.items,viewBox=view.viewBox,transform=view.transform,listFn=own(list,'fnArray'),listArgs=own(list,'argsArray'),viewportFields=['rotation','scale','userUnit','offsetX','offsetY','width','height'].map(k=>[k,own(view,k)]),metadata=ownSourceGraphCurrent([viewBox,transform]),strictLinkProof=capturePassivePreviewLinkScopes(annotations,viewBox),linkProof=strictLinkProof??captureOrdinarySourceLinkScopes(annotations,viewBox,items),extractedCurrent=proofRows&&uploadNativeSectionCurrent(independent,view,proofRows,page);
    if(rawOperatorCurrent&&metadata&&linkProof?.current()&&extractedCurrent&&proofRows.some(r=>r?.role==='native-extraction-source-items-only'&&r.indices?.length)){
     let valid=true;const structural=()=>{if(!valid)return false;try{return valid=pg.pageNumber===page&&pg.rotate===0&&own(raw,'items')===items&&own(view,'viewBox')===viewBox&&own(view,'transform')===transform&&viewportFields.every(([k,v])=>Object.is(own(view,k),v))&&rawCurrent()&&metadata()&&linkProof.current()&&own(list,'fnArray')===listFn&&own(list,'argsArray')===listArgs&&rawOperatorCurrent()&&extractedCurrent();}catch{return valid=false;}};

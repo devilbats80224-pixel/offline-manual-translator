@@ -443,7 +443,7 @@ function nativeTextFrame(source,items,list,ops,viewport,rotation,upright,allowAd
 // counterfactual must differ only in its filter, not another graph. Unknown
 // or oversized source state stays held. The seal is never a log payload.
 const retainedAdjacentOperatorSnapshots=new WeakMap();
-export function adjacentOperatorSnapshot(list,{retainCurrent=false,genericOwned=false}={}){
+export function adjacentOperatorSnapshot(list,{retainCurrent=false,genericOwned=false,completeCurrentGraph=false}={}){
  try{
   // Copy own data descriptors before any source geometry reads. In
   // particular Array.from/map would invoke an accessor in a nested array.
@@ -495,7 +495,7 @@ export function adjacentOperatorSnapshot(list,{retainCurrent=false,genericOwned=
   // Only the explicitly retained exact source operator artifact holds the
   // already constructed private canonical graph. The public detached copy
   // is not the currentness witness and cannot mutate this private encoding.
-  if(retainCurrent===true)retainedAdjacentOperatorSnapshots.set(snapshot,{source:list,fn,args,fc,ac,seal:snapshot.seal,claimed:false});
+  if(retainCurrent===true)retainedAdjacentOperatorSnapshots.set(snapshot,{source:list,fn,args,fc,ac,seal:snapshot.seal,claimed:false,completeCurrentGraph:genericOwned===true&&completeCurrentGraph===true});
   return snapshot;
  }catch{return null;}
 }
@@ -522,22 +522,22 @@ export function captureAdjacentOperatorCurrent(list,snapshot){
     if((Object.getPrototypeOf(list)!==Object.prototype&&Object.getPrototypeOf(list)!==null)||own(list,'fnArray')!==saved.fn||own(list,'argsArray')!==saved.args)return valid=false;
     let nodes=0,chars=0;
     const equal=(value,encoded,depth=0)=>{
-     if(++nodes>65536||depth>8)return false;
+     if(!Number.isSafeInteger(++nodes)||!saved.completeCurrentGraph&&(nodes>65536||depth>8))return false;
      if(encoded===null||typeof encoded==='boolean')return value===encoded;
-     if(typeof encoded==='string'){chars+=encoded.length;return chars<=262144&&value===encoded;}
+     if(typeof encoded==='string'){chars+=encoded.length;return Number.isSafeInteger(chars)&&(saved.completeCurrentGraph||chars<=262144)&&value===encoded;}
      if(typeof encoded==='number')return Object.is(value,encoded);
      const tag=encoded[0],entries=encoded[1];
      if(tag==='undefined')return value===undefined;
      if(tag==='negative-zero')return Object.is(value,-0);
      if(tag==='array'){
       if(!Array.isArray(value)||Object.getPrototypeOf(value)!==Array.prototype)return false;
-      const n=own(value,'length');if(!Number.isSafeInteger(n)||n<0||n>65536||n!==entries.length||intrinsicKeys(value).length!==n+1)return false;
+      const n=own(value,'length');if(!Number.isSafeInteger(n)||n<0||!saved.completeCurrentGraph&&n>65536||n!==entries.length||intrinsicKeys(value).length!==n+1)return false;
       for(let i=0;i<n;i++)if(!equal(own(value,String(i)),entries[i],depth+1))return false;
       return true;
      }
      if(types.has(tag)){
       if(!ArrayBuffer.isView(value)||Object.getPrototypeOf(value)!==types.get(tag))return false;
-      const n=typedLength.call(value);if(n>65536||n!==entries.length||intrinsicKeys(value).length!==n)return false;
+      const n=typedLength.call(value);if(!saved.completeCurrentGraph&&n>65536||n!==entries.length||intrinsicKeys(value).length!==n)return false;
       for(let i=0;i<n;i++)if(!equal(own(value,String(i)),entries[i],depth+1))return false;
       return true;
      }
@@ -546,7 +546,7 @@ export function captureAdjacentOperatorCurrent(list,snapshot){
       // The original canonical object keys were sorted and string-only.
       // Compare the exact descriptors directly; insertion order was never
       // semantic, and equal own-key count excludes every unknown key.
-      for(const [key,entry] of entries){chars+=key.length;const q=Object.getOwnPropertyDescriptor(value,key);if(chars>262144||!q?.enumerable||!Object.hasOwn(q,'value')||!equal(q.value,entry,depth+1))return false;}
+      for(const [key,entry] of entries){chars+=key.length;const q=Object.getOwnPropertyDescriptor(value,key);if(!Number.isSafeInteger(chars)||!saved.completeCurrentGraph&&chars>262144||!q?.enumerable||!Object.hasOwn(q,'value')||!equal(q.value,entry,depth+1))return false;}
       return true;
      }
      return false;

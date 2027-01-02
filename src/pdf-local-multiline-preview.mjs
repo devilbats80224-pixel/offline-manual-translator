@@ -764,7 +764,7 @@ export async function prepareNativeLocalMultilinePreview({unit,committedTarget=u
   if(!glyphs||!lines)return hold('target-fit');if(!current())return hold('target-current');
   const rendered=mixedTarget?.pixels??merged.pixels.slice();let ink=mixedTarget?.count??0,[x0,y0,x1,y1]=mixedTarget?.box??[w,h,0,0];
   for(let k=0;!mixedTarget&&k<rendered.length;k+=4){const a=glyphs[k+3];if(!a)continue;const x=(k/4)%w,y=Math.floor(k/4/w);if(x<1||y<1||x>=w-1||y>=h-1||blocked(x,y)||rgb.some((v,i)=>glyphs[k+i]!==v)||!white(clean,k)||!white(merged.pixels,k))return hold('target-backing');for(let i=0;i<3;i++)rendered[k+i]=Math.round((rgb[i]*a+255*(255-a))/255);ink++;x0=Math.min(x0,x);y0=Math.min(y0,y);x1=Math.max(x1,x+1);y1=Math.max(y1,y+1);}
-  if(ink<30||!current()||!eq(read(target).data,host.data))return hold('host-current');
+  if(!ink||!current()||!eq(read(target).data,host.data))return hold('host-current');
   const imageData=target.createImageData(w,h);imageData.data.set(rendered);
   const boxesOut=separateLabelTargets?[[L+merged.box[0],T+merged.box[1],L+merged.box[2],T+merged.box[3]],...separateLabelTargets.map(q=>q.box)]:[merged.box,[x0,y0,x1,y1]].map(q=>[L+q[0],T+q[1],L+q[2],T+q[3]]),bounds=boxesOut.map(q=>{const [x,y]=viewport.convertToPdfPoint(q[0],q[3]),[X,Y]=viewport.convertToPdfPoint(q[2],q[1]);return [x,y,X,Y];});
   if(trailingUrl){
@@ -1017,7 +1017,7 @@ export async function prepareOrdinaryWhiteParagraphPreview({readings,doc,section
     const authoredInk=row.style.ink??ordinaryInk??'#000000',baseStyle={bold:row.style.bold,italic:row.style.italic??false,ink:authoredInk},styles=row.style.ordinaryInkSpans??(row.style.prefix?[{start:0,end:row.style.prefix.length,bold:true,italic:false,ink:authoredInk}]:[]);
     const measure=(text,size,style)=>{g.font=`${style.italic?'italic ':''}${style.bold?'bold ':''}${size*viewport.scale}px ${font}`;const q=g.measureText(text);return {width:q.width/viewport.scale,left:q.actualBoundingBoxLeft/viewport.scale,right:q.actualBoundingBoxRight/viewport.scale,ascent:q.actualBoundingBoxAscent/viewport.scale,descent:q.actualBoundingBoxDescent/viewport.scale};};
     const protectedScopes=[...foreign,...protectedBoxes.map(toPDF)],vacant=q=>fieldIndex.index(clipProject(q,viewport));
-    const plan=planOrdinaryBackedParagraph({target,sourceScopes:[area],page:viewport.viewBox,protectedScopes,nominalSize:Math.min(...row.lines.map(l=>l.box.h)),maxCharsPerLine:Math.min(3000,target.length),measure,baseStyle,styles,isVacant:vacant,targetInkVacant:q=>fieldIndex.cleanIndex?.(clipProject(q,viewport))===true,current:active,memoizedMeasurement:true,fullVacantOwnerArea:true},naturalBackground);
+    const plan=planOrdinaryBackedParagraph({target,sourceScopes:[area],page:viewport.viewBox,protectedScopes,nominalSize:Math.min(...row.lines.map(l=>l.box.h)),measure,baseStyle,styles,isVacant:vacant,targetInkVacant:q=>fieldIndex.cleanIndex?.(clipProject(q,viewport))===true,current:active,memoizedMeasurement:true,fullVacantOwnerArea:true},naturalBackground);
     if(plan?.complete&&plan.lines.map(l=>l.text).join('')===target){const grown=rectUnion([area,...plan.targetScopes]),candidate=clipProject(grown,viewport);if(cropAllowed(candidate,grown)){natural=plan;rect=candidate;[L,T,R,B]=rect;w=R-L;h=B-T;note('natural-fit-current');}}
    }
   }

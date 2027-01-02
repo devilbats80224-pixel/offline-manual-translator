@@ -13,7 +13,7 @@ import {prepareOrdinaryCompleteSupplementSource,readOrdinaryCompleteSupplementSo
 import {acquireAdaptivePreviewSourcePage} from './adaptive-preview-source-session.mjs';
 import {captureOrdinaryVisualLogicalSourceTranscript,reviewedSingletonSelectedRawSHAs,readOrdinaryAffineVisualSource} from './pdf-native-scoped-omission.mjs';
 import {readNativeSharedShowOwnerSource} from './native-shared-show-owner-source.mjs';
-import {bindOrdinaryPreviewDisplayShows,recoveredNativeDisplayTaskFinished} from './native-recovered-display-binding.mjs';
+import {bindOrdinaryPreviewDisplayShows,recoveredNativeDisplayTaskFinished,waitForCurrentNativeDisplayOperators} from './native-recovered-display-binding.mjs';
 import {bindAdaptiveGroupedAlphaPaintFilter,bindAdaptiveAlphaPaintFilter} from './pdf-native-display-replacement.mjs';
 import {planAdaptivePdfParagraph} from './pdf-paragraph-reflow.mjs';
 import {scopedCjkGlyphCoverage} from './pdf-native-chinese-carrier.mjs';
@@ -97,7 +97,7 @@ async function prepareMeasuredWholeGroup({doc,section,ordinal,body,ordinals,targ
   const filter=(i,list)=>{if(failed)return false;if(!binding){display=list;binding=bindOrdinaryPreviewDisplayShows({sourceList:a.list,displayList:list,ops:OPS,groups,hashes});alpha=binding&&(supplement&&binding.groups.length===1&&binding.groups[0].length<=24?bindAdaptiveAlphaPaintFilter(binding.groups[0],binding.count,OPS.showText,g):bindAdaptiveGroupedAlphaPaintFilter(binding.groups,binding.count,OPS.showText,g));}if(!binding?.sameList(list)||!alpha){failed=true;return false;}if(inline&&inlineDisplay===null){inlineDisplay=bindOrdinaryInlineEmphasisDisplay(inline,list,OPS,binding.groups.flat());if(inlineDisplay===null){failed=true;return false;}}if(productUnderlines.length&&productDisplay===null){const mapped=authoredUnderlines.length?bindOrdinaryAuthoredUnderlineDisplay(authoredUnderlines,groups,binding,list,OPS):new Set();if(!mapped){failed=true;return false;}productDisplay=[...legacyUnderlines.map(x=>bindOrdinarySelectedProductUnderlineDisplay(x,list,OPS,binding.groups.flat())),...mapped];if(productDisplay.some(x=>x===null)||new Set(productDisplay).size!==productDisplay.length){failed=true;return false;}}const allow=alpha.filter(i,list);if(productDisplay?.includes(i)){productOmitted.add(i);return false;}if(inline&&i===inlineDisplay){inlineOmitted=true;return false;}return allow;};
   const lv=a.page.getViewport({scale:viewport.scale,offsetX:-L,offsetY:-T});let task;
   boundary('whole-selected-render-enter');
-  try{task=a.page.render({canvas:clean,viewport:lv,background:'white',operationsFilter:filter});task.onContinue=resume=>{const deadline=Date.now()+3000;const wait=()=>{if(task._internalRenderTask?.operatorList?.lastChunk===true){resume();return;}if(Date.now()>deadline){failed=true;task.cancel();return;}setTimeout(wait,0);};wait();};await task.promise;}finally{alpha?.restore();}
+  try{task=a.page.render({canvas:clean,viewport:lv,background:'white',operationsFilter:filter});const closeWait=waitForCurrentNativeDisplayOperators(task,cheap,()=>{failed=true;});try{await task.promise;}finally{closeWait?.();}}finally{alpha?.restore();}
   boundary('whole-selected-render-end');
   if(failed||inline&&!inlineOmitted||productOmitted.size!==productUnderlines.length||!binding?.current()||!alpha?.complete()||!recoveredNativeDisplayTaskFinished(task,a.page,clean,lv,filter,display)||!live()){return hold('renderer');}
   boundary('whole-source-delta-enter');
@@ -133,7 +133,7 @@ async function prepareMeasuredWholeGroup({doc,section,ordinal,body,ordinals,targ
     const [l,t,r,bottom]=b,c=createCanvas(r-l,bottom-t),ctx=c.getContext('2d',{willReadFrequently:true}),v=a.page.getViewport({scale:viewport.scale,offsetX:-l,offsetY:-t});if(c===before||c===host.canvas||made.includes(c)||c.width!==r-l||c.height!==bottom-t)return hold('shared-native-crop');made.push(c);
     let bind=null,mask=null,list0=null,failed0=false,job;const f=(i,list)=>{if(failed0)return false;if(!bind){list0=list;bind=bindOrdinaryPreviewDisplayShows({sourceList:a.list,displayList:list,ops:OPS,groups:groups0,hashes:hash0});mask=bind&&(bind.groups.length===1?bindAdaptiveAlphaPaintFilter(bind.groups[0],bind.count,OPS.showText,ctx):bindAdaptiveGroupedAlphaPaintFilter(bind.groups,bind.count,OPS.showText,ctx));}if(!bind?.sameList(list)||!mask){failed0=true;return false;}return mask.filter(i,list);};
     boundary('whole-shared-native-counterfactual-enter');
-    try{job=a.page.render({canvas:c,viewport:v,background:'white',operationsFilter:f});job.onContinue=resume=>{const wait=()=>{if(!cheap()){failed0=true;job.cancel();return;}if(job._internalRenderTask?.operatorList?.lastChunk===true){resume();return;}setTimeout(wait,0);};wait();};await job.promise;}finally{mask?.restore();}
+    try{job=a.page.render({canvas:c,viewport:v,background:'white',operationsFilter:f});const closeWait=waitForCurrentNativeDisplayOperators(job,cheap,()=>{failed0=true;});try{await job.promise;}finally{closeWait?.();}}finally{mask?.restore();}
     boundary('whole-shared-native-counterfactual-end');
     if(failed0||!mask?.complete()||!bind?.current()||!recoveredNativeDisplayTaskFinished(job,a.page,c,v,f,list0)||!live())return hold('shared-native-renderer');
     const foreign=ctx.getImageData(0,0,c.width,c.height).data;

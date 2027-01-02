@@ -24,11 +24,15 @@ test('actual synthetic native source has one complete colored SKU and a large au
  const font=await makeFont('Regular'),boldFont=await makeFont('Bold');p.node.set(N('Resources'),ctx.obj({Font:{F1:font,F2:boldFont}}));
  p.node.set(N('Contents'),ctx.register(ctx.flateStream('BT /F1 5 Tf 50 275 Td 0 Tr (iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii) Tj ET\nBT /F1 22 Tf 50 230 Td (AMAT CMP) Tj ET\nBT /F2 12 Tf 50 190 Td 1 0 0 rg (Inspect) Tj /F1 12 Tf 0 0 0 rg ( the ) Tj 0 .439215686 .752941177 rg (HT1700) Tj 0 0 0 rg ( after use.) Tj ET\nBT /F1 12 Tf 50 150 Td (Clean ) Tj 0 .439215686 .752941177 rg (HT1700) Tj 0 0 0 rg ( after use.) Tj ET\nBT /F1 12 Tf 50 105 Td (Clean ) Tj 0 .439215686 .752941177 rg (HT1700) Tj 0 0 0 rg (-5 after use.) Tj ET\nBT /F1 12 Tf 50 60 Td (\\225 ) Tj /F2 12 Tf (ScrubCLEAN\\256 Sponge) Tj /F1 12 Tf ( \\226 Effectively cleans Lexan panels.) Tj ET\nBT /F2 12 Tf 50 28 Td (Fig 6b:) Tj /F1 12 Tf ( wipe using ) Tj 0 .439215686 .752941177 rg (HT5790S) Tj 0 0 0 rg ( cleaner.) Tj ET\nBT /F1 12 Tf 50 10 Td (Use ) Tj /F2 12 Tf (LIGHTLY DAMPENED) Tj /F1 12 Tf ( ) Tj 0 .439215686 .752941177 rg (HT4754) Tj 0 0 0 rg ( sponge.) Tj ET')));
  const p2=d.addPage([480,300]);p2.node.set(N('Resources'),ctx.obj({Font:{F1:font}}));p2.node.set(N('Contents'),ctx.register(ctx.flateStream('BT /F1 12 Tf 30 250 Td 2 Tr (Nonzero authored mode) Tj ET\nBT /F1 12 Tf 30 210 Td 3 Tr (Invisible foreign bullet) Tj ET\nBT /F1 12 Tf 30 180 Td 0 Tr (Clean HT1700 after use.) Tj ET\nBT /F1 12 Tf 30 100 Td 3 Tr ET')));
+ // Long, real mode-zero native SHOWs, not a mocked role or a rendered
+ // private file. The complete unchanged long SKU keeps authored color.
+ const longPrefix='Inspect surface. '.repeat(340),longSKU='HT'+'A'.repeat(34)+'7',longTarget='檢查表面的實際狀態。'.repeat(340)+longSKU+'。';
+ const p3=d.addPage([12000,300]);p3.node.set(N('Resources'),ctx.obj({Font:{F1:font}}));p3.node.set(N('Contents'),ctx.register(ctx.flateStream('BT /F1 3 Tf 30 200 Td 0 Tr 0 0 0 rg '+'('+longPrefix+') Tj'+' 0 .439215686 .752941177 rg ('+longSKU+') Tj ET')));
  const source=new Uint8Array(await d.save()),edition=createHash('sha256').update(source).digest('hex'),identity=beginPdfUploadIdentity(source);assert.equal(await identity.digest,edition);
  const open=(data,extra={})=>getDocument({data:new Uint8Array(data),verbosity:VerbosityLevel.ERRORS,disableFontFace:false,fontExtraProperties:true,...extra});
  const direct=pdfDirectSourceSession({open:()=>open(source),sourceBytes:source,readEdition:()=>edition,uploadIdentity:identity.token,openSource:open});let doc,invisibleTrace;
  try{
- await direct.withDocument(async(pdf,lease)=>{const sections=[{p:1},{p:2}];doc={fileDigest:edition,sections};for(const p of [1,2]){const a=await readAdaptiveUploadSourcePage({directLease:lease,source,edition,page:p,sections,OPS});assert.ok(a?.retained);sections[p-1]=a.extracted.section;}doc.nativeSourceItemAt=bindNativeItemOwnershipDocument(sections,edition);});
+ await direct.withDocument(async(pdf,lease)=>{const sections=[{p:1},{p:2},{p:3}];doc={fileDigest:edition,sections};for(const p of [1,2,3]){const a=await readAdaptiveUploadSourcePage({directLease:lease,source,edition,page:p,sections,OPS});assert.ok(a?.retained);sections[p-1]=a.extracted.section;}doc.nativeSourceItemAt=bindNativeItemOwnershipDocument(sections,edition);});
  await direct.withDocumentShared(async(pdf,lease)=>{const page=await pdf.getPage(1),session=createAdaptivePreviewSourceSession({doc,source,page:1,edition,open,OPS,directLease:lease,borrowedPage:page,ordinaryVisual:true});assert.ok(session);try{
  const a=await acquireAdaptivePreviewSourcePage(session,{doc,source,page:1,edition});assert.ok(a?.current()); const scene=currentOrdinaryVisualOperatorScene(a,{page,list:a.list});assert.ok(scene);
  const section=doc.sections[0],hd=section.units.find(u=>u.orig==='AMAT CMP'),row=section.units.find(u=>u.orig==='Clean HT1700 after use.');assert.ok(hd&&row);assert.ok(hd.boxes[0].h>20);assert.ok(resolveLocalNativeLineMembership({doc,section,ordinal:section.units.indexOf(hd),unit:hd,raw:a.raw})?.current());
@@ -112,6 +116,20 @@ test('actual synthetic native source has one complete colored SKU and a large au
    assert.equal(captureOrdinaryVisualLogicalSourceTranscript(page,a.list,OPS,{...a}),null,'caller clone never admits ordinary source');
   }finally{await closeAdaptivePreviewSourceSession(session);}
  });
- }finally{await direct.close();}
+ await direct.withDocumentShared(async(pdf,lease)=>{
+  const page=await pdf.getPage(3),session=createAdaptivePreviewSourceSession({doc,source,page:3,edition,open,OPS,directLease:lease,borrowedPage:page,ordinaryVisual:true});assert.ok(session);
+  try{const a=await acquireAdaptivePreviewSourcePage(session,{doc,source,page:3,edition});assert.ok(a?.current());assert.equal(a.ordinarySceneOnly,true,'large actual single SHOW uses complete ordinary source custody without native authority');
+   const trace=captureOrdinaryVisualLogicalSourceTranscript(page,a.list,OPS,a),picked=trace.out.filter(row=>row.eligible&&row.text.trim()),sourceText=picked.map(r=>r.text).join('');
+   assert.ok(sourceText.length>3000&&longTarget.length>3000);assert.equal(sourceText,longPrefix+longSKU);
+   const roles=await readOrdinaryWhiteRenderedShowRoles({source,edition,pageNumber:3,page,list:a.list,OPS,indices:picked.map(r=>r.i),sourceSession:session,current:()=>true,ordinaryAuthoredInk:true});assert.ok(roles?.current());
+   const plan=readOrdinaryExactSkuInkSpans({source:sourceText,target:longTarget,roleProof:roles});
+   assert.ok(plan?.current(),'long authenticated native source/target and exact SKU must not fail by character count');assert.deepEqual(plan.spans.map(r=>[longTarget.slice(r.start,r.end),r.ink]),[[longSKU,'#0070c0']]);
+   assert.equal(readOrdinaryExactSkuInkSpans({source:sourceText,target:longTarget.replace(longSKU,longSKU+'8'),roleProof:roles}),null);
+   assert.equal(readOrdinaryExactSkuInkSpans({source:sourceText+' foreign',target:longTarget,roleProof:roles}),null);
+   assert.equal(readOrdinaryExactSkuInkSpans({source:sourceText,target:longTarget,roleProof:{...roles}}),null);
+   const glyph=a.list.argsArray[picked[0].i][0].find(g=>g&&typeof g==='object'&&typeof g.unicode==='string'),beforeGlyph=glyph.unicode;assert.ok(glyph);glyph.unicode='X';assert.equal(a.terminal(),false,'mutated actual large operator must revoke exact source');glyph.unicode=beforeGlyph;assert.equal(a.terminal(),false,'restored mutation cannot create new authority');
+  }finally{await closeAdaptivePreviewSourceSession(session);}
+ });
+}finally{await direct.close();}
  assert.equal(ordinaryVisualTracePaintModesAllowed(invisibleTrace,true),false,'closed source lease cannot admit old invisible mode');
 });

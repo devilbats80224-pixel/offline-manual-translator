@@ -143,7 +143,7 @@ function authoredOriginalTargetsStamp(targets){
   if(!dense(targets)||targets.length<1)return null;
   const rows=Array.from({length:targets.length},(_,i)=>{
    const r=own(targets,String(i));if(!r||Object.getPrototypeOf(r)!==Object.prototype||Reflect.ownKeys(r).length!==2)throw Error('target-row');
-   const text=own(r,'original'),scope=own(r,'scope');if(typeof text!=='string'||!text||text.length>300||!dense(scope)||scope.length!==4)throw Error('target-scope');
+   const text=own(r,'original'),scope=own(r,'scope');if(typeof text!=='string'||!text||!dense(scope)||scope.length!==4)throw Error('target-scope');
    const q=Array.from({length:4},(_,j)=>own(scope,String(j)));if(!q.every(Number.isFinite)||q[0]>=q[2]||q[1]>=q[3])throw Error('target-box');
    return [text,q];
   });
@@ -367,7 +367,7 @@ export async function readOrdinaryWhiteRenderedShowRoles({source,pageNumber,page
 export function readOrdinaryExactSkuInkSpans({source,target,roleProof}={}){
  try{
   if(!ordinaryAuthoredInkProofs.has(roleProof)||!roleProof.current()||
-     typeof source!=='string'||typeof target!=='string'||source.length<1||target.length>3000||
+     typeof source!=='string'||typeof target!=='string'||source.length<1||
      !/\p{Script=Han}/u.test(target)||!printedNumericInvariant(source,target).exact)return null;
   const roles=roleProof.roles;
   if(!Array.isArray(roles)||!roles.length||roles.some(r=>r.italic||typeof r.text!=='string'||!/^#[0-9a-f]{6}$/u.test(r.ink)))return null;
@@ -376,7 +376,6 @@ export function readOrdinaryExactSkuInkSpans({source,target,roleProof}={}){
   // code unit in order; never derive the SKU boundary from a concatenation
   // of adjacent SHOWs, nor otherwise normalize or replace any literal.
   const joined=roles.map(r=>r.text).join(''),inkByShow=roles.flatMap(r=>Array.from({length:r.text.length},()=>r.ink)),sourceColors=[],sourceBold=[],boldByShow=roles.flatMap(r=>Array.from({length:r.text.length},()=>r.bold)),covered=new Set(),boldCovered=new Set(),spans=[];
-  if(joined.length>3000)return null;
   let at=0;
   for(let i=0;i<source.length;i++){if(/\s/u.test(source[i])){sourceColors.push(null);sourceBold.push(false);continue;}while(at<joined.length&&/\s/u.test(joined[at]))at++;if(joined[at]!==source[i])return null;sourceColors.push(inkByShow[at]);sourceBold.push(boldByShow[at++]);}
   while(at<joined.length&&/\s/u.test(joined[at]))at++;
@@ -424,7 +423,7 @@ export function readOrdinaryExactSkuInkSpans({source,target,roleProof}={}){
    procedureEmphasis=true;
   }
   if(sourceBold.some((b,i)=>b&&!boldCovered.has(i)))return null;
-  const tokens=s=>[...s.matchAll(/(?<![A-Za-z0-9-])[A-Z][A-Z0-9-]{2,31}(?![A-Za-z0-9-])/gu)].filter(m=>/\d/u.test(m[0]));
+  const tokens=s=>[...s.matchAll(/(?<![A-Za-z0-9-])[A-Z][A-Z0-9-]+(?![A-Za-z0-9-])/gu)].filter(m=>/\d/u.test(m[0]));
   const from=tokens(source),to=tokens(target),values=rows=>rows.map(m=>m[0]);
   if(!same(values(from),values(to))||new Set(values(from)).size!==from.length)return null;
   for(const [i,word] of from.entries()){
@@ -448,8 +447,8 @@ export function readOrdinaryExactSkuInkSpans({source,target,roleProof}={}){
 export function readOrdinaryExactRunInHeadingSpans({source,target,roleProof}={}){
  try{
   if(!ordinaryAuthoredInkProofs.has(roleProof)||!roleProof.current()||typeof source!=='string'||typeof target!=='string'||!printedNumericInvariant(source,target).exact)return null;
-  const numbered=source.match(/^(\d+(?:\.\d+)+)\s+([A-Za-z][A-Za-z /&()-]{1,80}?)\s+[-–—]\s+\S/u);
-  const a=numbered??source.match(/^([•●])\s+([A-Za-z][A-Za-z0-9®™ /&()-]{1,80}?)\s+[-–—]\s+\S/u),b=numbered?target.match(/^(\d+(?:\.\d+)+)\s+([\p{Script=Han} A-Za-z]{1,80}?)[－–—：:]\s*\S/u):target.match(/^([•●])\s+([^－–—：:]{1,150}?)[－–—：:]\s*\S/u);
+  const numbered=source.match(/^(\d+(?:\.\d+)+)\s+([A-Za-z][A-Za-z /&()-]+?)\s+[-–—]\s+\S/u);
+  const a=numbered??source.match(/^([•●])\s+([A-Za-z][A-Za-z0-9®™ /&()-]+?)\s+[-–—]\s+\S/u),b=numbered?target.match(/^(\d+(?:\.\d+)+)\s+([\p{Script=Han} A-Za-z]+?)[－–—：:]\s*\S/u):target.match(/^([•●])\s+([^－–—：:]+?)[－–—：:]\s*\S/u);
   if(!a||!b||a[1]!==b[1]||!/\p{Script=Han}/u.test(b[2]))return null;
   // A branded bullet carries its entire independently printed product
   // heading unchanged, followed by its Chinese gloss. The bullet and
@@ -468,7 +467,7 @@ export function readOrdinaryExactRunInHeadingSpans({source,target,roleProof}={})
 // span. No arbitrary font reconstruction or generic native authority.
 export function projectNumberedProcedureAuthoredStyles({source,target,runs,adjacent=null}={}){
  try{
-  if(typeof source!=='string'||typeof target!=='string'||source.length>3000||target.length>3000||
+  if(typeof source!=='string'||typeof target!=='string'||
      !Array.isArray(runs)||!runs.length||runs.some(r=>r.ink!=='#000000'||r.italic!==false||typeof r.bold!=='boolean'||typeof r.text!=='string')||
      !printedNumericInvariant(source,target).exact)return null;
   const number=source.match(/^(\d+(?:\.\d+)+|\d+[.)])\s+/u);
@@ -543,13 +542,12 @@ export function projectProfilometerDefaultRecipeAuthoredStyles({source,target,ru
 }
 export function readOrdinaryFlexibleAuthoredSpans({source,target,roleProof,nativePageLines,edition,page}={}){
  try{
-  if(!ordinaryAuthoredInkProofs.has(roleProof)||!roleProof.current()||typeof source!=='string'||typeof target!=='string'||source.length<1||source.length>3000||target.length>3000||
+  if(!ordinaryAuthoredInkProofs.has(roleProof)||!roleProof.current()||typeof source!=='string'||typeof target!=='string'||source.length<1||
    !/\p{Script=Han}/u.test(target)||!printedNumericInvariant(source,target).exact||guardDomainSenseDraft(source,{text:target}).issue||translationIssues(source,target,true).length||
    !admitsDomainSentence(source,target)||!conditionScreen(source,target)||!exactBrandOrder(source,target)||!acceptsApprovedEtchText(source,target)||!acceptsApprovedBrandText(source,target))return null;
   const roles=roleProof.roles;
   if(!Array.isArray(roles)||!roles.length||roles.some(r=>typeof r.text!=='string'||typeof r.bold!=='boolean'||typeof r.italic!=='boolean'||!/^#[0-9a-f]{6}$/u.test(r.ink)||r.ink==='#ffffff'))return null;
   const joined=roles.map(r=>r.text).join(''),showStyles=roles.flatMap(r=>Array.from({length:r.text.length},()=>({bold:r.bold,italic:r.italic,ink:r.ink}))),styles=[],weights=new Map();
-  if(joined.length>3000)return null;
   let pos=0;
   for(let i=0;i<source.length;i++){
    if(/\s/u.test(source[i])){styles.push(null);continue;}
