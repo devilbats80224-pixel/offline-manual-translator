@@ -1,3 +1,4 @@
+import {verifyCurrentMitGasOwnerSource} from './verify-current-mit-gas-owner-source.mjs';
 import {recoverCurrentUtahPositiveTitle} from './recover-current-utah-positive-title.mjs';
 // Explicit local audited corpus input; never auto-approve new associations.
 // Source text remains in existing authorized evidence, target text remains
@@ -16,6 +17,7 @@ const census=await read('all-approved-semantic-default-audit-receipt.json'),inde
 if(independent.eligibleRelationshipsCovered!==census.trainEligibleCurrentPairs||independent.reservedHeldoutOverlap!==0||independent.newPublicCandidatesIncluded!==0)throw Error('Exact current source independent audit required');
 const baseline=await readLines('all-current-association-audit.jsonl'),canon=await readLines('raw-model-canonical-known-probe-plan.jsonl'),clusters=await read('all-approved-ambiguity-clusters.json');
 if(baseline.length!==census.currentAssociationPairs||baseline.filter(x=>x.status==='verified-train-eligible').length!==independent.eligibleRelationshipsCovered||canon.length!==independent.canonicalInputs)throw Error('Original exact audit count mismatch');
+let latestMitScopeKey=null;
 const current=[],newKeys=new Set(),retiredCanonicalKeys=new Set(),scopeOnlyKeys=new Set(),pairKey=x=>x.sourceSHA+':'+x.targetSHA,originKey=o=>[o.edition,o.page,o.kind,o.evidenceSHA].join(':'),oldByPair=new Map(baseline.map(x=>[pairKey(x),x])),currentByPair=new Map(pack.pairs.map(x=>[pairKey(x),x]));
 if(oldByPair.size!==baseline.length||currentByPair.size!==pack.pairs.length)throw Error('Duplicate audited relationship');
 const finalSHA=H(packBytes);
@@ -58,6 +60,9 @@ if(census.associationSHA!==finalSHA){
   proofsByOrigin.set(pairKey(q)+':'+originKey(origin),q);proofByPair.set(pairKey(q),q.source);
  }
  for(const q of [...custody[3].proofs,...(custody[3].scopeTransfers??[])]){if(!verifyQualifiedSemanticRevision(q))throw Error('Current qualified semantic revision proof');const p=currentByPair.get(pairKey(q)),origin={edition:q.edition,page:q.page,kind:q.kind,evidenceSHA:q.evidenceSHA};if(!p||p.translation!==q.target||!p.origins.some(o=>originKey(o)===originKey(origin))||(q.scopeOnly===true?!currentByPair.has(pairKey(q.retired))||currentByPair.get(pairKey(q.retired)).origins.some(o=>o.edition===q.edition&&o.page===q.page&&o.kind===q.kind):currentByPair.has(pairKey(q.retired)))||pack.seeds.some(s=>s.edition===q.edition&&s.page===q.page&&s.unitSha===q.sourceSHA&&s.targetSha===q.retired.targetSHA))throw Error('Current qualified semantic revision supersession unbound');proofsByOrigin.set(pairKey(q)+':'+originKey(origin),q);proofByPair.set(pairKey(q),q.source);}
+ const mit=JSON.parse(await readFile('src/current-mit-gas-owner-source-approval.json','utf8')),mitDocs=JSON.parse(await readFile('src/public-draft-result-pack.json','utf8')),mitProof=await verifyCurrentMitGasOwnerSource(mit,pack,mitDocs);
+ if(!mitProof)throw Error('MIT exact current independently qualified gas-list owner');
+ const mitKey=pairKey(mit),mitOrigin={edition:mit.edition,page:mit.page,kind:mit.kind,evidenceSHA:mit.evidenceSHA};proofsByOrigin.set(mitKey+':'+originKey(mitOrigin),mit);proofByPair.set(mitKey,mitProof.source);scopeOnlyKeys.add(N(mitProof.source));latestMitScopeKey=mit.canonicalSourceKey;
  for(const x of baseline){if(!currentByPair.has(pairKey(x))){const r=retired.get(pairKey(x));if(!r||r.translation!==x.target)throw Error('Prior approved relationship disappeared without exact correction custody');retiredCanonicalKeys.add(N(x.source));}}
  for(const p of pack.pairs){const k=pairKey(p),old=oldByPair.get(k);const oldOrigins=new Set((old?.origins??[]).map(originKey));for(const o of p.origins)if(!oldOrigins.has(originKey(o))&&!proofsByOrigin.has(k+':'+originKey(o)))throw Error('Current new origin not independently source-bound');
   if(old){current.push(old);continue;}
@@ -84,5 +89,5 @@ for(const k of new Set(current.filter(x=>newKeys.has(pairKey(x))).map(x=>N(x.sou
 const originalCanonHashes=new Set([...originalCanon.keys()].map(H));const actualCanonicalCount=canon.length-[...retiredCanonicalKeys].filter(k=>originalCanon.has(k)&&!by.has(k)).length+Object.keys(refs).filter(k=>!originalCanonHashes.has(k)).length;
 const bits=Buffer.alloc(Math.ceil(pack.pairs.length/8));for(const i of eligible)bits[i>>3]|=1<<(i%8);
 const baseResult={schema:'exact-current-positive-reference-index-v1',associationFileSHA:finalSHA,associationLedgerSHA:pack.ledgerSHA,sourceOnly:true,paintAuthority:false,saveAuthority:false,automaticStore:false,pairCount:pack.pairs.length,eligibleBits:bits.toString('base64'),canonicalRefs:refs,scopeRequired:[...scope],canonicalCountAudit:actualCanonicalCount,knownReferenceCount:Object.keys(refs).length};
-const result=recoverCurrentUtahPositiveTitle(pack,baseResult),approvedCount=[...Buffer.from(result.eligibleBits,'base64')].reduce((n,v)=>n+v.toString(2).replace(/0/g,'').length,0);
+const recovered=recoverCurrentUtahPositiveTitle(pack,baseResult),mitKey=latestMitScopeKey,result={...recovered,scopeRequired:[...recovered.scopeRequired.filter(k=>k!==mitKey),...(recovered.scopeRequired.includes(mitKey)?[mitKey]:[])]},approvedCount=[...Buffer.from(result.eligibleBits,'base64')].reduce((n,v)=>n+v.toString(2).replace(/0/g,'').length,0);
 await writeFile(resolve(outFile),JSON.stringify(result)+'\n');console.log({references:Object.keys(refs).length,eligible:approvedCount,held:pack.pairs.length-approvedCount,scopeRequired:result.scopeRequired.length,newRelationships:newKeys.size,retiredRelationships:baseline.length-(current.length-newKeys.size),indexSHA:H(JSON.stringify(result)+'\n')});

@@ -2,11 +2,19 @@
 // approval; only a unique effective positive source binding can enter either
 // bundled contextual lookup. Retired automatic keys contain hashes only.
 import {readFile,writeFile} from 'node:fs/promises';
-import {hasCurrentApprovedAssociationBinding} from '../src/reviewed-accepted-page-associations.mjs';
+import {hasCurrentApprovedAssociationBinding,acceptedReviewedContextualSeedsForPage} from '../src/reviewed-accepted-page-associations.mjs';
 import {createHash} from 'node:crypto';
+import {currentReviewedPublicSeedBinding} from '../src/reviewed-public-contextual-seed.mjs';
 const H=x=>createHash('sha256').update(x).digest('hex');
 export function compileCurrentActiveContextualSources(seed,backfill,priorRetired=[]){
- const seedRows=seed.rows.filter(r=>hasCurrentApprovedAssociationBinding({edition:r.edition,page:r.page,kind:'body',sourceSHA:r.unitSha,targetSHA:r.targetSha}));
+ const seedRows=seed.rows.filter(r=>{
+  if(!hasCurrentApprovedAssociationBinding({edition:r.edition,page:r.page,kind:'body',sourceSHA:r.unitSha,targetSHA:r.targetSha}))return false;
+  const current=currentReviewedPublicSeedBinding(r);
+  // An identical canonical owner/page/context proof already comes from the
+  // shared approved source pack. Keep distinct current physical evidence,
+  // not a second copy of the exact same semantic/geometry seed.
+  return !acceptedReviewedContextualSeedsForPage(current.edition,current.page).some(x=>x.unitSha===current.unitSha&&x.targetSha===current.targetSha&&x.pageSha===current.pageSha&&x.reviewSha===current.reviewSha);
+ });
  const active=[],retired=new Map(priorRetired.map(r=>[r.key+':'+r.targetSHA,r]));
  for(const r of backfill.rows){
   if(hasCurrentApprovedAssociationBinding({edition:r.edition,page:r.page,kind:'body',sourceSHA:r.sourceSHA,targetSHA:r.targetSHA}))active.push(r);

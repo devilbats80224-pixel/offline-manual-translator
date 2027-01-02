@@ -2,66 +2,6 @@
   "schema": "reviewed-public-contextual-seed-v1",
   "rows": [
     {
-      "scope": "litho:document-4f74d88ed8030adbb936d67c044069529dcc050c03f96acb92bef320d00b4e5f",
-      "edition": "4f74d88ed8030adbb936d67c044069529dcc050c03f96acb92bef320d00b4e5f",
-      "page": 4,
-      "unitSha": "ddc7fcaf8512c524eb5f00fe5fb585aa90f87eecc4095377a7da43f03dc17662",
-      "targetSha": "3ec98f79e2afff5600701f3b28d9a288940dcba442dc2792be7bf21c8820fb9a",
-      "pageSha": "0045ebadd64cc41f9d91a238f48ca636e55f50f7663d3b35859c328b53faef67",
-      "reviewSha": "d9d158aa8eaa2659be08f7c6ac64dbd8e1faee8cfc8aa0c424b51fd57565d174",
-      "translation": "正面標記應蝕刻至 120nm 深，背面標記應蝕刻至 160nm 深。"
-    },
-    {
-      "scope": "litho:document-4f74d88ed8030adbb936d67c044069529dcc050c03f96acb92bef320d00b4e5f",
-      "edition": "4f74d88ed8030adbb936d67c044069529dcc050c03f96acb92bef320d00b4e5f",
-      "page": 7,
-      "unitSha": "c83353e9c9b9f9201ca5d1c8b44fbb762b6e7e6f82268b0f5cf638ffbeed6480",
-      "targetSha": "a3c5ff353ab7029b366fee72ccf5999a3618c02bdfa635b98135493c04145d7d",
-      "pageSha": "43957d93e382388a13c62929a402a2a562aca7c38dd31f04c846ab79abea4e50",
-      "reviewSha": "3f8a1fa30307daae29be61c9528558522e816b1a553a349c47afa62f3e610323",
-      "translation": "為光罩上每個要曝光的影像命名，並指定影像大小與位置。"
-    },
-    {
-      "scope": "litho:document-4f74d88ed8030adbb936d67c044069529dcc050c03f96acb92bef320d00b4e5f",
-      "edition": "4f74d88ed8030adbb936d67c044069529dcc050c03f96acb92bef320d00b4e5f",
-      "page": 7,
-      "unitSha": "de68fff8545f370bdde8c54ec01524273024d697a377031efd54ac9d62ae48d0",
-      "targetSha": "ad6a4f2d6dd430d15309777132dfa7b3d190dfac17428b166f1bd96dc0152cea",
-      "pageSha": "43957d93e382388a13c62929a402a2a562aca7c38dd31f04c846ab79abea4e50",
-      "reviewSha": "9b4afc38f1ecc17f061b436df12e123a076f72bf35cf13adb231424f4f633892",
-      "translation": "預設光罩 ID（Default Reticle ID）：光罩上的條碼，必須與要使用的光罩相符。星號可用作萬用字元。輸入條碼資訊後按 <Enter>。"
-    },
-    {
-      "scope": "fab:document-165a2166ea9a43845734524ad03aeea8474becbdb2cded4d0d540d30cae1e48b",
-      "edition": "165a2166ea9a43845734524ad03aeea8474becbdb2cded4d0d540d30cae1e48b",
-      "page": 1,
-      "unitSha": "7466d4e5b1468d96b48beb92c342c705e439679370f708427c5f01d86daf8151",
-      "targetSha": "63395466be0cba43b79a538db7a84f53c18f85f7b41c85e68a59cc9aac8132bb",
-      "pageSha": "53174afbf4b65e7e5ef23eae23e9e2711dd4259cd1d452394c384285d6544605",
-      "reviewSha": "c44c5415bfb71e7d9ddc3df29ca9d4fe420fe6bd171f1fa45c03e08a97ed1af8",
-      "translation": "AMAT CMP（化學機械研磨）"
-    },
-    {
-      "scope": "fab:document-165a2166ea9a43845734524ad03aeea8474becbdb2cded4d0d540d30cae1e48b",
-      "edition": "165a2166ea9a43845734524ad03aeea8474becbdb2cded4d0d540d30cae1e48b",
-      "page": 1,
-      "unitSha": "8e669c4f936819bafe0ac98736ee7049f0e8dd3b561aa1953550db11f590726b",
-      "targetSha": "10699b3623304eb325b8ba18f2f8f8c85337923dd780e1a30791487a22aefdfa",
-      "pageSha": "53174afbf4b65e7e5ef23eae23e9e2711dd4259cd1d452394c384285d6544605",
-      "reviewSha": "f23118e7975107a650f2e1b3e24e4a45d10e14180f1c31d8779786663d747da9",
-      "translation": "• 使用 Scotch-Brite™ 和／或陶瓷刮刀清潔 CMP 機台。"
-    },
-    {
-      "scope": "fab:document-762f9b40602d95fa60be69bd7094c1480b1be0c69bebaa07485eb61db71a16d3",
-      "edition": "762f9b40602d95fa60be69bd7094c1480b1be0c69bebaa07485eb61db71a16d3",
-      "page": 3,
-      "unitSha": "5b6efccce9fb6703d3b63577f32e3acd7cd020f5f2e1e1e0d093d0500682da2c",
-      "targetSha": "f7ffb21659a584a8b7fb308dd1f4e4ddebc64850d2ebec9cf1bf2ca3085cb148",
-      "pageSha": "dca27db4479c99ca96d72c079ec1b258eb38b378e5ea0d16cf10bf7dd290037d",
-      "reviewSha": "2f23736a66b6f6bd0885968b0a90502036aa53be757122cc0fbda919ef6039a8",
-      "translation": "表 1，預設製程配方參數 ...................................................................................................................7"
-    },
-    {
       "scope": "fab:document-d206f100d3cb7a3fb0a4dcc83fff9445fd30f68af1dc46c418e5686e5506d3fb",
       "edition": "d206f100d3cb7a3fb0a4dcc83fff9445fd30f68af1dc46c418e5686e5506d3fb",
       "page": 3,
@@ -192,16 +132,6 @@
       "translation": "步進曝光機利用光束以掠入射角（通常約 6 degrees）橫越晶粒位置，使焦點對準晶圓表面。使用的光波長不一，可能包含雷射光源，但精細對焦通常採寬頻光，以盡量降低與薄膜堆疊的交互作用。即使如此仍存在一定交互作用，不同薄膜可能得到不同最佳焦點值。使用 AS200 或 ASML 時應一律進行焦點測試；5X 通常因 DOF 很大而不需要這些測試。"
     },
     {
-      "scope": "fab:document-4431086f75505db82509604209c2d959cff6cc6fc897aa3b67170e91cb85fc61",
-      "edition": "4431086f75505db82509604209c2d959cff6cc6fc897aa3b67170e91cb85fc61",
-      "page": 6,
-      "unitSha": "215a8ce3d3c2e4101a6c5fb47dc07b8e2bafd434c50b0650ad1c0c98b319d509",
-      "targetSha": "86f2c9255a38c031b16156a7cbede2c3275261c1cbc058f5a6bcdd141f3f6e05",
-      "pageSha": "3287ac65b99e85a87a4563544208db879cbf82fd163f9c535c1821876f1d9cc2",
-      "reviewSha": "b01c0cba7319c464eda041278fa7effd122536b68f6bd54ee0404ce8035cd4c1",
-      "translation": "若任何孔洞仍有殘留沉積物，取用 800 Grit 鑽石研磨頭（Diamond ScrubTIP®），插入孔洞並刷洗至無沉積物（見圖 17）。"
-    },
-    {
       "scope": "fab:document-7aa52f4996f7c78b6d61d3768cba3408fa5bb1f2b7af23d18c473ad967b6c451",
       "edition": "7aa52f4996f7c78b6d61d3768cba3408fa5bb1f2b7af23d18c473ad967b6c451",
       "page": 1,
@@ -214,62 +144,12 @@
     {
       "scope": "fab:document-7aa52f4996f7c78b6d61d3768cba3408fa5bb1f2b7af23d18c473ad967b6c451",
       "edition": "7aa52f4996f7c78b6d61d3768cba3408fa5bb1f2b7af23d18c473ad967b6c451",
-      "page": 6,
-      "unitSha": "49e312400b04a397507a677f0fb91593cd14aadb0a1cf58afdfebc78f539a160",
-      "targetSha": "c12981b5279b3ff48ff502ef434e92efd65264fe91c98e8f66b0b89a7d0de83f",
-      "pageSha": "412564c6ed5b9426e9ffe183973d8629cfc6efa6ce0a5b126b108f2cd02fab97",
-      "reviewSha": "1f1522f5f09c4d23edebe9f5475610fdd6e1ccfe5ae23c5e90da5d2ed1652a3d",
-      "translation": "完成 HDP 圓頂刷洗並妥善清潔圓頂邊緣後，準備進行圓頂的最終擦拭程序："
-    },
-    {
-      "scope": "fab:document-7aa52f4996f7c78b6d61d3768cba3408fa5bb1f2b7af23d18c473ad967b6c451",
-      "edition": "7aa52f4996f7c78b6d61d3768cba3408fa5bb1f2b7af23d18c473ad967b6c451",
       "page": 7,
       "unitSha": "9f43ebf7828f4bff35f28e49836ebe0cba9d01be5d9903548eadec897560c3fc",
       "targetSha": "aa59296375e63e574732e411147807b38ec2e9830d5ba588f70f81e9773719db",
       "pageSha": "0326decfb97fb0813c833ec6e1b7cd6274c4e0d4ad705ffcdb9fd134e2056846",
       "reviewSha": "106b86e92763fc7eb7f4828c2360090b191ea9c50f60ef77a44f80352413723f",
       "translation": "取 HT4790 UltraSOLV® 無塵泡棉擦拭布，對摺成四分之一大小，並將新的去離子水加到表面（見圖 14）。"
-    },
-    {
-      "scope": "fab:document-40328dda117a2b4d8c16b962d95bfd19b81482e5a6d7b556da4692ab63972589",
-      "edition": "40328dda117a2b4d8c16b962d95bfd19b81482e5a6d7b556da4692ab63972589",
-      "page": 2,
-      "unitSha": "6346928d3fa6cefa2f4c7503687991e072517ce2e045e2ed570886ad692b5dd7",
-      "targetSha": "550cde4dc436c850ef2d10330adf85dc32dae6b9658c6b82b76769f5d6de1793",
-      "pageSha": "d0e0de4dca95db320d9e0e014833549248fde1ed1549dbe3e6c0b44a3555f66d",
-      "reviewSha": "9e8e0b18789fb379e392c2d2ed24297c4d4bd8b4d39d3dd3683e889b341da7cc",
-      "translation": "將 HT6638 管路塞（Pipe Plugs）插入上蓋周邊的孔洞，防止去離子水滲入孔洞（見圖 2）。"
-    },
-    {
-      "scope": "fab:document-47ebfb3224f0748255fbe6187fd5daa26be55b5535c892d8fcaee0adb8b9abef",
-      "edition": "47ebfb3224f0748255fbe6187fd5daa26be55b5535c892d8fcaee0adb8b9abef",
-      "page": 2,
-      "unitSha": "d39f89b82a4e3041032a0a6bd67a9a2c3ceac8f78067ed00a946000162338430",
-      "targetSha": "d9a6d842f82c95f24732037bc41f17ac5cc79dbf80e00d0f33b8a793d30a5a64",
-      "pageSha": "6db702ac4ce34d2bd4d1f992c0f72edccba0505aed1854750df24f34707f3e68",
-      "reviewSha": "9613a6cc2c14fac9b766df5b9c130364081020a67e8def83bb729d49c2ebee3c",
-      "translation": "小心將 (6) 至 (8) 片標準無塵室擦拭布放置於 Degas 腔室底部、Degas 加熱器下方的周圍。（見圖 5）"
-    },
-    {
-      "scope": "fab:document-47ebfb3224f0748255fbe6187fd5daa26be55b5535c892d8fcaee0adb8b9abef",
-      "edition": "47ebfb3224f0748255fbe6187fd5daa26be55b5535c892d8fcaee0adb8b9abef",
-      "page": 8,
-      "unitSha": "8f3eb065c52607b90927523237e59e83ee5cff2cba3df07c0090e7722a73e94f",
-      "targetSha": "a54e39f7e98a9e10cec4019cf1ffef7174cc7833059cf591a556cc255e41379c",
-      "pageSha": "4dbd2abcca618f13574220af16a679db9c6b0449bd12f05862ff0d8c510e0da5",
-      "reviewSha": "a123e2c6a69f0670cd1a822ccf074a15424a7fde47b020acec3b71d77233fdc3",
-      "translation": "此特性使 MiraWIPE® 高纖無塵布更能有效清除微粒。"
-    },
-    {
-      "scope": "fab:document-47ebfb3224f0748255fbe6187fd5daa26be55b5535c892d8fcaee0adb8b9abef",
-      "edition": "47ebfb3224f0748255fbe6187fd5daa26be55b5535c892d8fcaee0adb8b9abef",
-      "page": 14,
-      "unitSha": "a165e36612113a79d934fe41c7498008d28ab97da04b9f0528231ec109ed11e3",
-      "targetSha": "1d2bde07499945bc337d60b756768b778fcd2995a7e1db54d4acaf674bedb794",
-      "pageSha": "bcfe09cdff01615129a04ee6d1cabe5cf98860bd5a7680949dbe5fa1211f1e72",
-      "reviewSha": "cddadcf23f6cc626d4d804267aec54886ff34b34c2d7d6cfdd7b9832daca316e",
-      "translation": "若先前未拆下並清潔冷卻環，則須額外使用 360 GRIT 鑽石研磨墊（DIAMOND ScrubPAD），才能有效清除製程沉積物。（見圖 43）"
     },
     {
       "scope": "fab:document-1d868d583cf795292b20658601aab07d0e36960c072ca77d3ed3755e3b4338f4",
@@ -354,16 +234,6 @@
     {
       "scope": "fab:document-f0d40bf22a3232151c25116b5c7320b775e0e84d4df0f60b9272a90547036c04",
       "edition": "f0d40bf22a3232151c25116b5c7320b775e0e84d4df0f60b9272a90547036c04",
-      "page": 2,
-      "unitSha": "0e3ae028a081272bdf097d29c6740ffaaa8ee090f64e39a8ef43b71fd7c05d72",
-      "targetSha": "7190185be017b5ae042dcc9297f0b26de8e6faf77070651753c57dc887e446d5",
-      "pageSha": "90a571442a08d3e4e7749e3e555db0e120bdbc73edc7e6650f8121aa5ed154ee",
-      "reviewSha": "65e4e96184cc1eb3c5c32fe3c0bb6a797a3ff084016d7e800dd3c0a3c291fe79",
-      "translation": "將去離子水沾濕的無塵室擦拭布放入腔室內。讓腔室浸潤約 15 minutes（分鐘），期間從腔室上蓋拆下氣體分配盤（shower head）。（見圖 2）"
-    },
-    {
-      "scope": "fab:document-f0d40bf22a3232151c25116b5c7320b775e0e84d4df0f60b9272a90547036c04",
-      "edition": "f0d40bf22a3232151c25116b5c7320b775e0e84d4df0f60b9272a90547036c04",
       "page": 3,
       "unitSha": "4f72c1e6e78e0b495e6da56052d334602c8c316d36a8fbbb2ff3ae37099183e4",
       "targetSha": "e8283d704fedb7a218cddb9a75753becb1c6b4e1604a7f7654c66b357d97cd13",
@@ -392,26 +262,6 @@
       "translation": "依照步驟 5 至 9，繼續刷洗腔室所有部位，直到所有製程殘留物去除。務必徹底清潔各通道開口區域。（見圖 12）"
     },
     {
-      "scope": "fab:document-f0d40bf22a3232151c25116b5c7320b775e0e84d4df0f60b9272a90547036c04",
-      "edition": "f0d40bf22a3232151c25116b5c7320b775e0e84d4df0f60b9272a90547036c04",
-      "page": 7,
-      "unitSha": "402010c121d66d53447511b004133d82bb07e9d3e065af2e1beda0437de06e3f",
-      "targetSha": "aff47ad54629ed7d2a8c637418c789583865f5910688a7f20b5b642a499f8887",
-      "pageSha": "293a3226d2bde7cb0a2d3d65d9963304fbb5c9a22df91860af1c8c2173b7d7d1",
-      "reviewSha": "a8a22d2bcb693f382d428caf8ab03069790b33000e5f5fc7b33d71192858278d",
-      "translation": "依照步驟重新安裝腔室零件，並使製程機台恢復生產。"
-    },
-    {
-      "scope": "fab:document-dc6fb99874c296f7c1da9aec8709c98fc355fa925f63466d8fbe76a14b5aac7b",
-      "edition": "dc6fb99874c296f7c1da9aec8709c98fc355fa925f63466d8fbe76a14b5aac7b",
-      "page": 3,
-      "unitSha": "981ee2631d41bce004f435f385e6ebf6e23efd46920297f83daf9f81ec59311b",
-      "targetSha": "b285a9e2f864afdb1b86d4641abcf4c968712fd88f03f309bea978d8e1a0551f",
-      "pageSha": "5ddc9a46c42b1a5a897afb2b2c795cbaca9704a79eb35c1f7c396cadc7ecfeab",
-      "reviewSha": "306a70d291127dbba91565b2c4f816f24e53edd4664d6e5400f36e7d9e170156",
-      "translation": "以 UltraSOLV® 無塵清潔海綿進行至少 20 minutes 的初次擦拭後，從去離子水容器取出濕潤的 360 Grit 鑽石研磨墊（Diamond ScrubPAD），開始刷洗金屬蝕刻腔室（見圖 4）。"
-    },
-    {
       "scope": "fab:document-dc6fb99874c296f7c1da9aec8709c98fc355fa925f63466d8fbe76a14b5aac7b",
       "edition": "dc6fb99874c296f7c1da9aec8709c98fc355fa925f63466d8fbe76a14b5aac7b",
       "page": 6,
@@ -424,62 +274,12 @@
     {
       "scope": "fab:document-9c0cd91bef50a834fa9d6a4d501840527ef10d81ce1041571d9ec88535e9c784",
       "edition": "9c0cd91bef50a834fa9d6a4d501840527ef10d81ce1041571d9ec88535e9c784",
-      "page": 1,
-      "unitSha": "bae786c90299bb49b3b38c5ddf2208391726557a5c59ed5231de23f8e5aad866",
-      "targetSha": "1afbb183dba1a956b6f8b1ceccb3e3a75549a17a2ed7359b09a7c86b2afe6f7c",
-      "pageSha": "233d0669c06170992e8515fc9d646a7f04c5639bbde94fd9d34500d60838c1e9",
-      "reviewSha": "1d07321e2eca746f103c766b545fe48ebf2e39d1472cfb52795cfd61fe8321e4",
-      "translation": "腔室、狹縫閥、吸盤及相關零件"
-    },
-    {
-      "scope": "fab:document-9c0cd91bef50a834fa9d6a4d501840527ef10d81ce1041571d9ec88535e9c784",
-      "edition": "9c0cd91bef50a834fa9d6a4d501840527ef10d81ce1041571d9ec88535e9c784",
-      "page": 2,
-      "unitSha": "c9442c92efb5d42b8a9d44ab948b9df9f2bee1d117f7374a3ebc6612e8c18b6d",
-      "targetSha": "a048d9e85508253ee772bc3e3fb36d9a0456ac1ad996ff71a239cb1a1f012869",
-      "pageSha": "6a44eec929e03394214a14a13667b9ff169fc010ab277d8806fc764967b74762",
-      "reviewSha": "a6becbe81de1cf2efa460f516fce2611612e5a75c69a54f33ef25f8351fe7534",
-      "translation": "使用海綿盡可能清除沉積物（見圖 2 & 3）。"
-    },
-    {
-      "scope": "fab:document-9c0cd91bef50a834fa9d6a4d501840527ef10d81ce1041571d9ec88535e9c784",
-      "edition": "9c0cd91bef50a834fa9d6a4d501840527ef10d81ce1041571d9ec88535e9c784",
       "page": 5,
       "unitSha": "ad8ce6782bbf3e347001e63727168de619c72ec1db6a214c82248e289ceeac5c",
       "targetSha": "5004f3384baced3895d8b0baf17218833e3338c71b8e0306769e01a511f0db25",
       "pageSha": "3b7c8597fc49129b851a92c39b77eedcf1d3c8c7275a61eab38bb63df22f0a43",
       "reviewSha": "4ca2d16531bb9b347668b50c77285e3e3c590e66d1385a28ccfd0c3e948e51f0",
       "translation": "可清除靜電吸盤（e-chuck）陶瓷環上的沉積物，或清除現行程序通常也會刷洗的其他零件上的沉積物（見圖 12 & 13）。"
-    },
-    {
-      "scope": "fab:document-91eb5db343ef5edb6a86c3f819850d2d954cc346af6355730a68e53f92c68cb4",
-      "edition": "91eb5db343ef5edb6a86c3f819850d2d954cc346af6355730a68e53f92c68cb4",
-      "page": 3,
-      "unitSha": "856ea6182498e57d77c370308a5a7eed29e20d3c8449abb431348be5f1eee21c",
-      "targetSha": "3c37102e937900bdd80298c60cca6caa72da70b5b11716bc7539175abe52b0fc",
-      "pageSha": "62d1ce9fcac58f1be7276c85573e162feede67489895290fa73a7691d84fba56",
-      "reviewSha": "98d0f41f55536c5331b88d52b78b7b401393cb5d7a5e447035af2456de53c368",
-      "translation": "可視需要降低腔室本體溫度，以減緩去離子水快速蒸發。（見圖 3）"
-    },
-    {
-      "scope": "fab:document-91eb5db343ef5edb6a86c3f819850d2d954cc346af6355730a68e53f92c68cb4",
-      "edition": "91eb5db343ef5edb6a86c3f819850d2d954cc346af6355730a68e53f92c68cb4",
-      "page": 4,
-      "unitSha": "cead5008e3002523c51cb5fcafef9b2d7384eac0b87537e0fa1a2ba7cde402ac",
-      "targetSha": "e6addf1f5f791f60f53a744554f424e6ccc4de4738d898d403b1b5bf71cbac8f",
-      "pageSha": "52e0e51f88b9cba24999f8b0df99dd45f58b85d7deebd869179ba9392b73df46",
-      "reviewSha": "97d408c9a7255472d1f0b009ac6b3799eac90c9d2aa2ead28d576fd9fd674b3d",
-      "translation": "LAM 多晶矽蝕刻腔室上的聚合物沉積層不應太厚。刷洗時應使用輕柔的力道，並僅刷洗短時間。"
-    },
-    {
-      "scope": "fab:document-91eb5db343ef5edb6a86c3f819850d2d954cc346af6355730a68e53f92c68cb4",
-      "edition": "91eb5db343ef5edb6a86c3f819850d2d954cc346af6355730a68e53f92c68cb4",
-      "page": 6,
-      "unitSha": "55c69e397bd9d739335f8ee9595644ecaf3fe8f338983c1f4aec44958cec4889",
-      "targetSha": "4f6d84c7e9366dc7644099f67ff1d8e79ae51ed5f041ccd1771f3d0c33d939f6",
-      "pageSha": "b7f05de46e6b5d8f7fa27e3ce4b3b59624d23bc17e4272c408ada8e34d361e60",
-      "reviewSha": "1612a1f16396e9a165ef45f9c07a2877d7774e2cbb25fb3c56a5543f307ef531",
-      "translation": "LAM 多晶矽蝕刻機 PM 的濕式刷洗部分，應於 < 1hr 內完成。"
     },
     {
       "scope": "fab:document-59d42b5af1b75860e635233d988bef6182cba92b07302a07b9a68f3d7009244a",
@@ -502,26 +302,6 @@
       "translation": "以去離子水沾濕 HT4528D 研磨墊（ScrubPAD），刷洗整個 VAT 閥中手可觸及的所有區域。（見圖 19）若設計允許，將手伸過轉接歧管，刷洗 VAT 閥後部部分尚未清潔的區域。（見圖 20）"
     },
     {
-      "scope": "fab:document-f534328bd2d1f3bbb1f85bcb0f025110e3f38e5dc238742ef100488ecfe1a793",
-      "edition": "f534328bd2d1f3bbb1f85bcb0f025110e3f38e5dc238742ef100488ecfe1a793",
-      "page": 7,
-      "unitSha": "99c40ab405926cb5ad1def9cff4d7ce624f8f8abfff4e85f655347fcb949d08e",
-      "targetSha": "70d0c1b33626ba4be4e1d36dd7caaff6fda083f227da2728f9afebff0c500659",
-      "pageSha": "f63c31800a9fc8c55917a27c785438eb219ddcbf69da2b6598a2945a5d3f65c3",
-      "reviewSha": "e314d9c0947efb002e688b11d396238bd017979cf5a9f548fb73880625078c76",
-      "translation": "日期"
-    },
-    {
-      "scope": "litho:document-311eb23235d25c57912cfc20ee2da7ae811d9ce074e8abdb2bb16e2fa25973d9",
-      "edition": "311eb23235d25c57912cfc20ee2da7ae811d9ce074e8abdb2bb16e2fa25973d9",
-      "page": 1,
-      "unitSha": "4b30273d9c1a6c1e983fcd82b55ba0d68fdb41a7f80f5d9e6f727b8042073bc5",
-      "targetSha": "54846d9afcdf8a54786050b8b315ea325f0e02e72415329e68f5db2b7a045d9d",
-      "pageSha": "7045584e15952de5e36e752b84f443db9fd6d347b4db4fe4007f528b7f9090b9",
-      "reviewSha": "de6e62460bb91e1ec38295060eeb59ef1fc8162ef15297a6670a735da4e5f34a",
-      "translation": "一般說明－ASML PAS 5500/200 為 5x 縮小倍率的 i-line 步進曝光機，配置為使用 6 inch 光罩對 6 inch 晶圓進行曝光。系統解析度為 350nm，可變數值孔徑為 0.48-0.60。晶圓上的最大曝光視場尺寸為 22x22mm。"
-    },
-    {
       "scope": "litho:document-311eb23235d25c57912cfc20ee2da7ae811d9ce074e8abdb2bb16e2fa25973d9",
       "edition": "311eb23235d25c57912cfc20ee2da7ae811d9ce074e8abdb2bb16e2fa25973d9",
       "page": 9,
@@ -534,72 +314,12 @@
     {
       "scope": "fab:document-1e08aa896827a0c5a06e2613b4bb6e219e44bd714dcf86987429a4cc84d64122",
       "edition": "1e08aa896827a0c5a06e2613b4bb6e219e44bd714dcf86987429a4cc84d64122",
-      "page": 4,
-      "unitSha": "3f6ec757b52b5be4c9aebba959516eedd093ba3b85f32f23e55e1b731cd49043",
-      "targetSha": "97e913c8e2c840d0b3350358d9239eb7168a3f5f8e847556554704f409357572",
-      "pageSha": "1f22a7c71f37767893b5e80f1804ea7a3a136762ff93fe5e0f6f1c38771613b9",
-      "reviewSha": "ee4cf5deb0e11d5727233a1c5672dc38223b2a392915faf990e321fe18dff995",
-      "translation": "取以丙酮（Acetone）稍微沾濕的 MiraWIPE 高纖無塵布，開始由上而下、由後往前擦拭 Cleantrack Coater 各區域。"
-    },
-    {
-      "scope": "fab:document-1e08aa896827a0c5a06e2613b4bb6e219e44bd714dcf86987429a4cc84d64122",
-      "edition": "1e08aa896827a0c5a06e2613b4bb6e219e44bd714dcf86987429a4cc84d64122",
       "page": 14,
       "unitSha": "b90052d08f5368463faf9e0f701955bf124cb51e25aa96fa5f91673dcbad59b1",
       "targetSha": "56f1cd2a475f0c9651649a4f0d88ad672f87121b334f203aaa4b63fa1e071f34",
       "pageSha": "c0004ba70d383e35a1bb7263c35f5354b0766beb04ad55ebdb4ea1fd91d7f25b",
       "reviewSha": "c4776547ddeca12cfaed72c4c9040914715f5afbe3cd30ab4ca92f2c82ed54e2",
       "translation": "圖 45：使用 MiraWIPE 高纖無塵布清潔 PRA Robot 末端執行器。"
-    },
-    {
-      "scope": "fab:document-1e08aa896827a0c5a06e2613b4bb6e219e44bd714dcf86987429a4cc84d64122",
-      "edition": "1e08aa896827a0c5a06e2613b4bb6e219e44bd714dcf86987429a4cc84d64122",
-      "page": 17,
-      "unitSha": "83365b3b070da1d7ed4681c2fe0a2157ed3f4892109a81fb4934023ebf2c1c37",
-      "targetSha": "9efe1cb0a9f5c83c778d4808c7deab12b74bf79c4c7da142b55ba489fa4e9d9d",
-      "pageSha": "dcd04fe214ed8d572fdfe6569f8e5d76d8eeab2f6bea39ca12760e5e9c3749da",
-      "reviewSha": "ddd841290d50a2d257dd4abf9e1bfb5e2b3c18940fe913d2b895ef4bf92d3d06",
-      "translation": "從 TEL Lithius Cleantrack 外部最上方開始，取稍微沾濕的 MiraWIPE 高纖無塵布，以單次由左至右（或由右至左）的動作清潔外部面板。必要時重新折疊及更換 MiraWIPE 高纖無塵布。"
-    },
-    {
-      "scope": "fab:document-6b257c08507a149d252142216543f372a3c835b7af2f9fb9fba6625834a596e7",
-      "edition": "6b257c08507a149d252142216543f372a3c835b7af2f9fb9fba6625834a596e7",
-      "page": 8,
-      "unitSha": "4d745a714164f1b46bfa8dccd3c471f32952b3eb781b9fc1d9119f4bf8dd3939",
-      "targetSha": "3a146d30e34e937e42cd17c908f4cb91a8dffe248f4d7ec061a0f66e46bddbbd",
-      "pageSha": "5ac33bd903879470c4be23cc463c0eb62b92da9aada51007c24b282f2ff38080",
-      "reviewSha": "6a5100c2d03d4a590a46d98d20bc4299dff333ca10618cc91a6dfb7227291a4c",
-      "translation": "清潔後"
-    },
-    {
-      "scope": "fab:document-f0d40bf22a3232151c25116b5c7320b775e0e84d4df0f60b9272a90547036c04",
-      "edition": "f0d40bf22a3232151c25116b5c7320b775e0e84d4df0f60b9272a90547036c04",
-      "page": 2,
-      "unitSha": "58c672ce4fccc48c4e9f446ba17ac1bf9227117673c88e1d9bfb20102a01fef0",
-      "targetSha": "cb6b1bc9b187319390d904164227ceab4bd456c4d9a109aaf5fccba3de9d450d",
-      "pageSha": "90a571442a08d3e4e7749e3e555db0e120bdbc73edc7e6650f8121aa5ed154ee",
-      "reviewSha": "d495be883ba806668f0483bd1a1436de0c5a4c506e275ecb3fdf6af0803ac52a",
-      "translation": "在製程機台旁備置一個裝有去離子水的容器，將 HT4528D 280 Grit 鑽石研磨墊（Diamond ScrubPAD）及 HT4754 UltraSOLV® 無塵清潔海綿放入容器內。（見圖 1）"
-    },
-    {
-      "scope": "fab:document-b77de5a6d48c50b209f2e2e325d121d181bf1f6c906e74eb5fbce2162891e7a3",
-      "edition": "b77de5a6d48c50b209f2e2e325d121d181bf1f6c906e74eb5fbce2162891e7a3",
-      "page": 5,
-      "unitSha": "e3c24ccf15d8d34b15a16dd39c643b85a539b937a898a9eb6f26be3cefb60742",
-      "targetSha": "48dc3e0ea30a255244d4d6c25af625efc2eccd78ba1745d949c1f90668583870",
-      "pageSha": "cbd3f79049e7b666ac3bad3e5aa933272eb392fa5222c9b50cd52603b1a8171f",
-      "reviewSha": "ae50b18ab4431d7021bbf7e06d57008438092a0eea30c0cba5403bf64a5ee197",
-      "translation": "使用 HT4536DW 360 Grit 鑽石研磨帶（Diamond ScrubBELT®）搭配 FTPEN-1 腔室細部清潔研磨筆（ScrubWRIGHT™ Pen），清潔難以觸及的區域周圍，例如通常非常髒污的「導引銷（guide pins）」。（見圖 13）"
-    },
-    {
-      "scope": "litho:document-4f74d88ed8030adbb936d67c044069529dcc050c03f96acb92bef320d00b4e5f",
-      "edition": "4f74d88ed8030adbb936d67c044069529dcc050c03f96acb92bef320d00b4e5f",
-      "page": 3,
-      "unitSha": "3e3ec904f282df85a444e268ebb3cad499881c8d0a5d817c5b48edf32251915c",
-      "targetSha": "ee0175959a46a5f965f04fb27c6fcc5707aca00f63005025dfa35ca319966412",
-      "pageSha": "0a6f6f2629e459b31d88a80dfefad1682d83e36fcdbdeea3dca7c8b424b4f267",
-      "reviewSha": "7de973fb18dec8e72e5ba654e6f9f7dea0aa77448623d3f68df13caa8a1ddb5a",
-      "translation": "Results/Stepper（結果／步進曝光機）：可檢視在晶圓上定義的陣列。"
     },
     {
       "scope": "litho:document-00f31ba740ad48291f44630b04535e649f3be106ac801ed7151176736abeb042",
@@ -640,16 +360,6 @@
       "pageSha": "0742fce58eba54bc25cb2294d4156d1947e384de473148a3d4791fb63640ddf3",
       "reviewSha": "f1a86af2643b127af3c8ec2135a0ef21ba20a7887871ea5cbe92a3c792a15512",
       "translation": "注意：進行任何使用鑽石研磨墊（Diamond ScrubPAD®）或鑽石研磨盤（Diamond ScrubDISK®）的清潔作業時，另一隻手必須使用 HT4754 UltraSOLV® 無塵清潔海綿。"
-    },
-    {
-      "scope": "fab:document-6b257c08507a149d252142216543f372a3c835b7af2f9fb9fba6625834a596e7",
-      "edition": "6b257c08507a149d252142216543f372a3c835b7af2f9fb9fba6625834a596e7",
-      "page": 8,
-      "unitSha": "43741a50d2c9faf34ada0013ebf7fdb36c82589d4e66b4c21a974f06b2900f1a",
-      "targetSha": "0078d0f221efbf9d8ea9519efe8589cd2cdb870fdfb9ad74215fc797048e4572",
-      "pageSha": "5ac33bd903879470c4be23cc463c0eb62b92da9aada51007c24b282f2ff38080",
-      "reviewSha": "5891d75b1b315cee913c21df68311136912de9229d14a51d5d73e6d5d2aee0dc",
-      "translation": "搭配 UltraSOLV® ScrubPAD 研磨墊及海綿使用，MiraSAT 能鬆脫、捕捉並去除牢固附著的污染物，因而減少擦拭布用量、危害廢棄物及設備復機時間。"
     },
     {
       "scope": "fab:document-74e5101041acbe79c79ffbb571f20b04756fec4f42e5b6223520d47c49321e03",
@@ -702,26 +412,6 @@
       "translation": "ASML PAS 5500/300C DUV Wafer Stepper 是 1990 年代後期的設備，採用 10W 氪氟（KrF）準分子雷射光源。具 4X 縮小投影鏡頭，具有可變數值孔徑（N.A.）及稱為 AERIAL 的可程式光源形狀調整系統。"
     },
     {
-      "scope": "fab:document-e0d1ddd1ce70631d6b9eec37859238098472c962a8028444de849a10c5d07acf",
-      "edition": "e0d1ddd1ce70631d6b9eec37859238098472c962a8028444de849a10c5d07acf",
-      "page": 2,
-      "unitSha": "64f8c96f20fb34fbf4db73e58dbfe8d335a7577f3c96bd5a9730fa8c35c9bc6f",
-      "targetSha": "3113b373362cf65b70c29f3b2ec2303a9067710f21d7b08fa19d27fb29189d25",
-      "pageSha": "9c3c8df3cda60a35e6c97224456823f3956075a6d7a09da5ecbd41e5a84204bf",
-      "reviewSha": "3929d276e8974be32584ba5dad649f9d66c08945856854aa0e7c461776aec1b2",
-      "translation": "將一個裝有去離子水的小容器放在大塑膠袋內，備置於 AMAT 減速柱（Decel Column）旁。"
-    },
-    {
-      "scope": "litho:document-311eb23235d25c57912cfc20ee2da7ae811d9ce074e8abdb2bb16e2fa25973d9",
-      "edition": "311eb23235d25c57912cfc20ee2da7ae811d9ce074e8abdb2bb16e2fa25973d9",
-      "page": 1,
-      "unitSha": "3cc60694e81fedf681b247be5ba628e1abdfc094261ce0a4a7c1059dba48318d",
-      "targetSha": "4733e3302dc93f06f1793f6045043b92d36293558848ff07064a4181771b7bf5",
-      "pageSha": "7045584e15952de5e36e752b84f443db9fd6d347b4db4fe4007f528b7f9090b9",
-      "reviewSha": "738b8d92de09dd4a6f19f0ed6a00fa3c23f5c11456c2a4dc6894037175cf08ea",
-      "translation": "疊對（overlay）能力優於 50nm。特定設計的所有微影層級都包含在單一的步進曝光工作內。"
-    },
-    {
       "scope": "litho:document-311eb23235d25c57912cfc20ee2da7ae811d9ce074e8abdb2bb16e2fa25973d9",
       "edition": "311eb23235d25c57912cfc20ee2da7ae811d9ce074e8abdb2bb16e2fa25973d9",
       "page": 9,
@@ -742,56 +432,6 @@
       "translation": "使用 HT174813PD 研磨頭（ScrubTIP®s）即可輕鬆清潔擋板。研磨頭（ScrubTIPs®）亦可有效去除「扇形區域（fan sector）」狹小空間內鬆動的殘留物。切記使用新的 UltraSOLV® 無塵研磨墊（ScrubPAD）清潔擋板兩面。"
     },
     {
-      "scope": "fab:document-165a2166ea9a43845734524ad03aeea8474becbdb2cded4d0d540d30cae1e48b",
-      "edition": "165a2166ea9a43845734524ad03aeea8474becbdb2cded4d0d540d30cae1e48b",
-      "page": 1,
-      "unitSha": "f6e3eefeb22b5acb26a6ec4a0f119fce4f7ffca325f45443e0c68a5c3f35f53b",
-      "targetSha": "58eb8e5787a680647e82f42dd3f9c50922d93c4805b66aa1403ad2a7c4a8e11e",
-      "pageSha": "53174afbf4b65e7e5ef23eae23e9e2711dd4259cd1d452394c384285d6544605",
-      "reviewSha": "bd8146945eaa0d7126bc5ee28156bd29345039e63e4048b6b673b6637ebd81e9",
-      "translation": "• 新的拋光墊難以黏貼在潮濕的表面上。"
-    },
-    {
-      "scope": "fab:document-165a2166ea9a43845734524ad03aeea8474becbdb2cded4d0d540d30cae1e48b",
-      "edition": "165a2166ea9a43845734524ad03aeea8474becbdb2cded4d0d540d30cae1e48b",
-      "page": 1,
-      "unitSha": "657946d5e2270b3dd172913f68b5cb3ed740e7f6c8d1194d34a0037fcadb47a4",
-      "targetSha": "9b4fd6ea2f532142e54f5cbddbd275355c89b13f1488ba893c4a6065b9705b1a",
-      "pageSha": "53174afbf4b65e7e5ef23eae23e9e2711dd4259cd1d452394c384285d6544605",
-      "reviewSha": "1151b488d0f7e366c2149aee1175999ffbe6951e93ccc8e69919437d54cd3e65",
-      "translation": "• UltraSOLV® Sponge 海綿：有效擦乾 CMP 基座。"
-    },
-    {
-      "scope": "fab:document-fc1db5e63dbbd88707c247779d1a218aec441c8764069e7e9646553e3f3d0e1f",
-      "edition": "fc1db5e63dbbd88707c247779d1a218aec441c8764069e7e9646553e3f3d0e1f",
-      "page": 2,
-      "unitSha": "cfb80cfe523c0073f0733fa420c3a106bd5924620ac49d462c4976cf9c20a529",
-      "targetSha": "e59a21a9a97f7349fcbdca1951c6bfbe4fab4adbc154c10c65a7a044f77ccaf3",
-      "pageSha": "45ee256ef0638fc5f364565816f34d0bb66700540a2aa9b573fe76b99d81bfbc",
-      "reviewSha": "7a6810bd10ea56aa774eba7efa0a7cca64b7e5c3e1c65c4a8128b511acbe6680",
-      "translation": "從金屬蝕刻腔室內取出所有必要零件。"
-    },
-    {
-      "scope": "fab:document-4431086f75505db82509604209c2d959cff6cc6fc897aa3b67170e91cb85fc61",
-      "edition": "4431086f75505db82509604209c2d959cff6cc6fc897aa3b67170e91cb85fc61",
-      "page": 1,
-      "unitSha": "c341c7fe1027f9487e8019198223ad7af0b9cfe1564d41c7e7c4d139cd0226f3",
-      "targetSha": "1338c2d4c9e0eb6f27b869516a11d0d6ecf55d61d9ca311d0b6ad4de7c1aa8e5",
-      "pageSha": "115da028c826fbc30026edc401ddc66c9e77823175ae5d516ac71ee94f5f3532",
-      "reviewSha": "fa6fcc4c9f01bf80e6663933f7a52238df5a6de1eb09d041449aa8921ab2c8b9",
-      "translation": "清潔前"
-    },
-    {
-      "scope": "fab:document-009de74c2d94476e98ae357461c258600b53cdc404b2430caf2502e713240f73",
-      "edition": "009de74c2d94476e98ae357461c258600b53cdc404b2430caf2502e713240f73",
-      "page": 1,
-      "unitSha": "caa50583645b445b3cf5090766aacf9e1172135181229499dca5942da3d948de",
-      "targetSha": "0f45040ceb2637d98b110cf61bda1bd958c8998232e9ddb8812edaf1959bd508",
-      "pageSha": "09974e9d7fc869617724c9011b81f6b72a7b63506700303b4f23d16a96deac5c",
-      "reviewSha": "281ed95a4c70d9359b6e5409442bd30749e94ae818f2caee9cd4731bd96172be",
-      "translation": "AMAT XGEN 300 - CVD 多晶矽腔室濕式刷洗保養"
-    },
-    {
       "scope": "fab:document-5b3e3c74885d505247a36a98916158e555458e61ebc71aae0d40313e8023fbe7",
       "edition": "5b3e3c74885d505247a36a98916158e555458e61ebc71aae0d40313e8023fbe7",
       "page": 1,
@@ -810,16 +450,6 @@
       "pageSha": "18b22af58cef41bc6812da71b80fa0d98172db66be3e3ebd4973982defb2baa0",
       "reviewSha": "9cdf51a0a87f2f9142f914babb7693a601a0550372ac2855e81d02d295cee640",
       "translation": "不適用"
-    },
-    {
-      "scope": "fab:document-5b3e3c74885d505247a36a98916158e555458e61ebc71aae0d40313e8023fbe7",
-      "edition": "5b3e3c74885d505247a36a98916158e555458e61ebc71aae0d40313e8023fbe7",
-      "page": 2,
-      "unitSha": "ff1608d8a5845b256140f3199cb1c26bde0129de540575f61f066113be1c99fb",
-      "targetSha": "cafeb7bb86da3ff7d1bb7aa8c4e9a86954fb09c9f71c66602c47dd40570e4c23",
-      "pageSha": "3365581888882b5fd6b81fc82622b4a19e098b0865a75cf47d29380a96a0af7f",
-      "reviewSha": "f3423b7cb4eb3f6188e730730582c818246b2632cdae7808e156204d45401ed3",
-      "translation": "修訂日期：11/07/2018"
     },
     {
       "scope": "fab:document-5b3e3c74885d505247a36a98916158e555458e61ebc71aae0d40313e8023fbe7",
@@ -872,366 +502,6 @@
       "translation": "I 注意：製程進行期間，如果 ALARM（警報）警示閃爍，製程可能會中止。請選擇警報畫面（此指令位於畫面底部）。如果警報文字呈紅色，製程將中止（紅色為硬性警報）；如果文字呈白色，製程將繼續運作（白色為軟性警報），這表示製程期間發生了非關鍵性故障。"
     },
     {
-      "scope": "litho:document-00f31ba740ad48291f44630b04535e649f3be106ac801ed7151176736abeb042",
-      "edition": "00f31ba740ad48291f44630b04535e649f3be106ac801ed7151176736abeb042",
-      "page": 5,
-      "unitSha": "e3d90fa1c9a92d6bf2fdfd6de1fd5dc9556c6a08d043b1557452f41868a4bb88",
-      "targetSha": "8b776b78dd2f6e5ad35600e6052a301c2d0730090c5c9b1d74ef900fdc2dd086",
-      "pageSha": "07327e508487b638cff47fd8651e2d7878791838d66140a423515a22856e6b23",
-      "reviewSha": "5c807a0d83262c7b28d3754a736a4cfa83a384a342b3a245405e9c5fbfa04b5c",
-      "translation": "GCA 5X 基準對準標記"
-    },
-    {
-      "scope": "litho:document-00f31ba740ad48291f44630b04535e649f3be106ac801ed7151176736abeb042",
-      "edition": "00f31ba740ad48291f44630b04535e649f3be106ac801ed7151176736abeb042",
-      "page": 5,
-      "unitSha": "652bf3f00050b979fed74336338ca153b2e5c4ae38fdfbb88cebe31bb4368b4e",
-      "targetSha": "c1c76e8a75b49d8d9bf6d64f2a63f255a59e885ecbf19b3839e9a50cdcd3ab10",
-      "pageSha": "07327e508487b638cff47fd8651e2d7878791838d66140a423515a22856e6b23",
-      "reviewSha": "98e575c2ce746c59424e3d2529eb8f9a282f820ecbdd220fd6c900e6d4d453c2",
-      "translation": "（未依實際比例繪製）"
-    },
-    {
-      "scope": "litho:document-00f31ba740ad48291f44630b04535e649f3be106ac801ed7151176736abeb042",
-      "edition": "00f31ba740ad48291f44630b04535e649f3be106ac801ed7151176736abeb042",
-      "page": 5,
-      "unitSha": "30b81a8d6430992430e53745bc016d15612f53c60766350000b54dab87c6c356",
-      "targetSha": "bfbbf30dc505b68070c11df42357512cdd588ada6851a0904014e91bf619979f",
-      "pageSha": "07327e508487b638cff47fd8651e2d7878791838d66140a423515a22856e6b23",
-      "reviewSha": "2504469767d8c5412830b70445b7d57d219fa0d441b13f5fa92d09d83b1d2780",
-      "translation": "CAD 中的圖層通常用來製作同一元件製程所需的不同曝光光罩。元件 CAD 的所有圖層都應位於同一個單元內，並共用相同的座標空間；不可為同一元件的不同圖層分別建立單元。CAD 資料匯出成 GDSII 檔案後，所有圖層名稱都會遺失，因此務必確認各曝光光罩對應的 GDS 圖層編號。也務必確認最上層單元的名稱，也就是包含 CAD 中所有子單元的單元名稱。單元名稱應簡短，僅使用英文字母及數字。"
-    },
-    {
-      "scope": "litho:document-00f31ba740ad48291f44630b04535e649f3be106ac801ed7151176736abeb042",
-      "edition": "00f31ba740ad48291f44630b04535e649f3be106ac801ed7151176736abeb042",
-      "page": 5,
-      "unitSha": "de8c30b1cf4e5f6d1a11acf6669d217e58faee55e2797b97b89a7db47cbafe8c",
-      "targetSha": "deacdcf9301196b2c7122a6c74da534f9dc6e6a65f0e7ea2982a189dc906dec3",
-      "pageSha": "07327e508487b638cff47fd8651e2d7878791838d66140a423515a22856e6b23",
-      "reviewSha": "a3d3122ac7117649f662c471ff7f1adb7281ff31d36705d5d992ec5db7eb7790",
-      "translation": "單元的原點，也就是座標（0, 0），將成為曝光光罩的中心。務必確認原點正是你希望作為光罩中心的位置。在將 CAD 資料匯出成 GDSII 之前，可以在 CAD 中移動原點。也務必確認所有對準標記相對於原點的位置。"
-    },
-    {
-      "scope": "litho:document-00f31ba740ad48291f44630b04535e649f3be106ac801ed7151176736abeb042",
-      "edition": "00f31ba740ad48291f44630b04535e649f3be106ac801ed7151176736abeb042",
-      "page": 6,
-      "unitSha": "11f6c2d7494a948590c781e8e91f34bc17a2dd4a4a1c8a8c57688b097c96d460",
-      "targetSha": "5d623bc3b1d69b1972f119461e407a0e7b6dad9e00fd9bc152141a9620804ee0",
-      "pageSha": "a798cf9f31da80f1fd8e14aecd1f3de1fdc12c9d14bc73bb94624522f5c51f90",
-      "reviewSha": "9f561e0d7c2e8f90403d94ae830e3ccc78191a2bd7ec367477381bba0f7d1d54",
-      "translation": "GCA 對準標記"
-    },
-    {
-      "scope": "litho:document-00f31ba740ad48291f44630b04535e649f3be106ac801ed7151176736abeb042",
-      "edition": "00f31ba740ad48291f44630b04535e649f3be106ac801ed7151176736abeb042",
-      "page": 7,
-      "unitSha": "397003c58c4945b63a1525aebe5be05efacdf72764e904dfbc3729c20664bf56",
-      "targetSha": "3bf27315abcd5180d54f6bcad67ba6e03eb3a69daf8c2d6a810c1bbfea44db28",
-      "pageSha": "6d74b3742e4dff48fb5ae1b6a3dfa82f31841fa5fc3eef623e3438f85ab96f08",
-      "reviewSha": "d9d74766fda8d60bcb31ea26b608990bf3598ca50754a59575ec6ff72b177754",
-      "translation": "建議的 GCA 對準標記配置"
-    },
-    {
-      "scope": "litho:document-00f31ba740ad48291f44630b04535e649f3be106ac801ed7151176736abeb042",
-      "edition": "00f31ba740ad48291f44630b04535e649f3be106ac801ed7151176736abeb042",
-      "page": 7,
-      "unitSha": "6dc1a0493c079808c3f0f9b5d85f248d2fb3d62aea0075fcdd801893c6233cf7",
-      "targetSha": "711409b22f2d75129521b53d9dcfd4f5eddbd613dee484391bbc5d18567de2e6",
-      "pageSha": "6d74b3742e4dff48fb5ae1b6a3dfa82f31841fa5fc3eef623e3438f85ab96f08",
-      "reviewSha": "9d3c18c13728bebc2eaa5494c008440a503c0fc06c498ce53ba050898970e187",
-      "translation": "Y 應等於零。"
-    },
-    {
-      "scope": "litho:document-00f31ba740ad48291f44630b04535e649f3be106ac801ed7151176736abeb042",
-      "edition": "00f31ba740ad48291f44630b04535e649f3be106ac801ed7151176736abeb042",
-      "page": 8,
-      "unitSha": "312733ae76f23a11ae0a6a93afc5372694c5ab24b9a68513bcff803acceb1360",
-      "targetSha": "1ed9cf36bf207c58dc55b9f17e3671737577644294f3ff975b3064a59e3d317e",
-      "pageSha": "c6391dd57ec004d2b3e0143fc8ef899b20bc4caaf70a602fdf9b074218d72f2a",
-      "reviewSha": "c97829753b3ad86730d18a79beb8d98eabef42c82639d11ceda50c10fc35f61b",
-      "translation": "AS200 還可以使用 μDFAS 系統進行自動對準。這套系統採用暗場照明方式，安裝於曝光透鏡底部的偏軸位置。DFAS 標記提供 GDS 格式，可從 AS200 網頁上的 AS200.zip 檔案下載。檔案中的 MASK_BLANK 單元可以忽略，因為光罩寫入機的邊框資料已包含這些資料。通常使用 DFAS_SOLID_POS 標記即可取得良好效果，但標記必須具有清晰的垂直邊緣。建議進行乾式蝕刻，深度至少為數百奈米。以薄膜沉積方式製作的標記也可以使用，但邊緣高度及反射率是產生良好訊號強度的重要因素。"
-    },
-    {
-      "scope": "litho:document-00f31ba740ad48291f44630b04535e649f3be106ac801ed7151176736abeb042",
-      "edition": "00f31ba740ad48291f44630b04535e649f3be106ac801ed7151176736abeb042",
-      "page": 8,
-      "unitSha": "a2968db21c8d569a73446763190ce5efb2563c6518f64695b46f24c4e70ad34f",
-      "targetSha": "bd3e26c2323180b3a9258d19f9a393d15d229474fb68e68a91c038177426b85b",
-      "pageSha": "c6391dd57ec004d2b3e0143fc8ef899b20bc4caaf70a602fdf9b074218d72f2a",
-      "reviewSha": "72769a678397734f6bedebfc3c8e1fca162607693cc5dd222a81e1301569edc4",
-      "translation": "DFAS 實心標記"
-    },
-    {
-      "scope": "fab:document-74d40a3588a7d5680a89357920155c187bb904dede174113593b8ba2abbe0a7c",
-      "edition": "74d40a3588a7d5680a89357920155c187bb904dede174113593b8ba2abbe0a7c",
-      "page": 1,
-      "unitSha": "338c684266161b232c2a0d3c2cffcdc99343aa5f5b4e3d7eb7aeef97b4424b1a",
-      "targetSha": "d6f54d828959f0a0f9593758b78c17c42896ae1a7cf40945a72da9468b28e352",
-      "pageSha": "eaae168fc3dc604a5247ea9040f9758e20911b003e19fba361beeb2aa32ae93a",
-      "reviewSha": "497bffce48cd1160f3a99efa1f4b1303d4ed311431981fcdd2faebc9993e860f",
-      "translation": "SOP 負責人"
-    },
-    {
-      "scope": "fab:document-74d40a3588a7d5680a89357920155c187bb904dede174113593b8ba2abbe0a7c",
-      "edition": "74d40a3588a7d5680a89357920155c187bb904dede174113593b8ba2abbe0a7c",
-      "page": 1,
-      "unitSha": "2b6fa09c3b22a1200f959b8fff034367406be5c27d51a11a758e396f218804f8",
-      "targetSha": "1da182e987ba9e3b701380e50897e7f836a204e7421f54dcad1bff36ff896da7",
-      "pageSha": "eaae168fc3dc604a5247ea9040f9758e20911b003e19fba361beeb2aa32ae93a",
-      "reviewSha": "7322b9515162faa5657d4e651b829e39815ee130d0f3367c4356b6d7091a94c5",
-      "translation": "KLA P-7 接觸式表面輪廓儀的標準操作程序。KLA P-7 是一種接觸式探針輪廓儀，可量測最長達 150 mm 的掃描長度，以及小於 10 nm 的段差高度。探針尖端半徑為 2 μm，斜角為 60°。此系統非常適合量測薄膜段差高度、表面粗糙度及蝕刻深度。此系統不適合特別柔軟的基板（探針可能損傷樣品）、超過 440 μm 的段差高度（會損壞探針），以及圖案特徵寬度小於 2 μm 的段差量測（探針無法進入該圖案）。"
-    },
-    {
-      "scope": "fab:document-74d40a3588a7d5680a89357920155c187bb904dede174113593b8ba2abbe0a7c",
-      "edition": "74d40a3588a7d5680a89357920155c187bb904dede174113593b8ba2abbe0a7c",
-      "page": 2,
-      "unitSha": "338c684266161b232c2a0d3c2cffcdc99343aa5f5b4e3d7eb7aeef97b4424b1a",
-      "targetSha": "d6f54d828959f0a0f9593758b78c17c42896ae1a7cf40945a72da9468b28e352",
-      "pageSha": "f1588fba812863f649cca2fbe69cc4e3208d426ea52c4119fd9a1673f4c97a83",
-      "reviewSha": "90c7328f76caaced9f8b18598c233486f4d60f0fef9f814bd97b6ad5df5758d5",
-      "translation": "SOP 負責人"
-    },
-    {
-      "scope": "fab:document-74d40a3588a7d5680a89357920155c187bb904dede174113593b8ba2abbe0a7c",
-      "edition": "74d40a3588a7d5680a89357920155c187bb904dede174113593b8ba2abbe0a7c",
-      "page": 2,
-      "unitSha": "b673bccdc2fc39d41b1ae42cda01620f932aaef5aa835ae6c40fec016774773b",
-      "targetSha": "ad4dd25bfc79d1436aa79c317484e2f8b250097685b9039c757d53d9306f2913",
-      "pageSha": "f1588fba812863f649cca2fbe69cc4e3208d426ea52c4119fd9a1673f4c97a83",
-      "reviewSha": "6b55800da2e7dbecb51db8230290828c594d6b1f21af7cb53702cf84800ddc6a",
-      "translation": "1. 進行預約，並透過 FOM 登入設備，以啟用系統。"
-    },
-    {
-      "scope": "fab:document-74d40a3588a7d5680a89357920155c187bb904dede174113593b8ba2abbe0a7c",
-      "edition": "74d40a3588a7d5680a89357920155c187bb904dede174113593b8ba2abbe0a7c",
-      "page": 3,
-      "unitSha": "338c684266161b232c2a0d3c2cffcdc99343aa5f5b4e3d7eb7aeef97b4424b1a",
-      "targetSha": "d6f54d828959f0a0f9593758b78c17c42896ae1a7cf40945a72da9468b28e352",
-      "pageSha": "27b658443b81f72d2a261b625ec2a05534f9ba3c8e150bb0180ba3b39a529b6b",
-      "reviewSha": "ddbec4c4fee8f3032d478bd51aa164c412d475c337c63950f2812cefea0d93b1",
-      "translation": "SOP 負責人"
-    },
-    {
-      "scope": "fab:document-74d40a3588a7d5680a89357920155c187bb904dede174113593b8ba2abbe0a7c",
-      "edition": "74d40a3588a7d5680a89357920155c187bb904dede174113593b8ba2abbe0a7c",
-      "page": 3,
-      "unitSha": "57ba12669658525246e79eb03885b100a55d96d0db3facaf1276bf4b6f6980d1",
-      "targetSha": "710d5bd355180876b3b7907c7fc5763e816f5d1ebcdce07e5c1a44027528f027",
-      "pageSha": "27b658443b81f72d2a261b625ec2a05534f9ba3c8e150bb0180ba3b39a529b6b",
-      "reviewSha": "eb3b21f6337804eae53e14d5798b73f3588fcd46016da840b16f12cf7c4a5252",
-      "translation": "c. 顯示位置（Show position）：決定 XY 畫面中的原點是掃描的起點、中心點或終點。"
-    },
-    {
-      "scope": "fab:document-74d40a3588a7d5680a89357920155c187bb904dede174113593b8ba2abbe0a7c",
-      "edition": "74d40a3588a7d5680a89357920155c187bb904dede174113593b8ba2abbe0a7c",
-      "page": 3,
-      "unitSha": "88d339de89b4f005b5c34604f33264f9584ba0527e1d33868c62a0193bdea4ab",
-      "targetSha": "7896ea4a98c425ca28831bb510c16583da0db93a82659c83a85850ec609aa072",
-      "pageSha": "27b658443b81f72d2a261b625ec2a05534f9ba3c8e150bb0180ba3b39a529b6b",
-      "reviewSha": "483306c9932b0030a87d56563433ce043ab571cbe3a474a05272eabd1a603897",
-      "translation": "d. 掃描速度（Scan speed）：較快的速度可縮短掃描時間，但會犧牲資料解析度及部分精度。"
-    },
-    {
-      "scope": "fab:document-74d40a3588a7d5680a89357920155c187bb904dede174113593b8ba2abbe0a7c",
-      "edition": "74d40a3588a7d5680a89357920155c187bb904dede174113593b8ba2abbe0a7c",
-      "page": 3,
-      "unitSha": "af6df5dc0cec740f711e832164d2ef233588ac57d794e87185d81bf8fd2c5f7b",
-      "targetSha": "90ce739e82e179b0a4cb185f0b538551aa6e7d308c347229dfbc3ae78d94daef",
-      "pageSha": "27b658443b81f72d2a261b625ec2a05534f9ba3c8e150bb0180ba3b39a529b6b",
-      "reviewSha": "345e42f49150f0f1f2e1b5b95d1f1b276dba4873ea081cb54dc160e6da98a83f",
-      "translation": "e. 取樣率（Sampling rate）：較高的取樣率可提高資料解析度，但超過 200 Hz 時可能引入雜訊。"
-    },
-    {
-      "scope": "fab:document-74d40a3588a7d5680a89357920155c187bb904dede174113593b8ba2abbe0a7c",
-      "edition": "74d40a3588a7d5680a89357920155c187bb904dede174113593b8ba2abbe0a7c",
-      "page": 3,
-      "unitSha": "0a1a98f2639b67a24f2e59498c5263e49199c87c589cea16115b2dc0c976daff",
-      "targetSha": "cc3929946c4f053daaa7b16aca6a692a4f8a689cae349ab8ac61d5ad42bbe905",
-      "pageSha": "27b658443b81f72d2a261b625ec2a05534f9ba3c8e150bb0180ba3b39a529b6b",
-      "reviewSha": "1d72068535777d85d7a2cb6e4e2fd0d9c1be13d314ab44a9c965a16d4bfdf8db",
-      "translation": "g. 施加力（Applied Force）：最大為 2.00 mg；對於光阻等較柔軟的基板，請使用 0.50 mg。"
-    },
-    {
-      "scope": "fab:document-74d40a3588a7d5680a89357920155c187bb904dede174113593b8ba2abbe0a7c",
-      "edition": "74d40a3588a7d5680a89357920155c187bb904dede174113593b8ba2abbe0a7c",
-      "page": 4,
-      "unitSha": "338c684266161b232c2a0d3c2cffcdc99343aa5f5b4e3d7eb7aeef97b4424b1a",
-      "targetSha": "d6f54d828959f0a0f9593758b78c17c42896ae1a7cf40945a72da9468b28e352",
-      "pageSha": "74407bb8fb6c9067a318bd0b9dde645bfd5bd65c32799239693e30c4df248b92",
-      "reviewSha": "5d3ab37c490adb7f23a3151f0869e972dbaca8d47ffc575a7847fea2eb9aeddd",
-      "translation": "SOP 負責人"
-    },
-    {
-      "scope": "fab:document-74d40a3588a7d5680a89357920155c187bb904dede174113593b8ba2abbe0a7c",
-      "edition": "74d40a3588a7d5680a89357920155c187bb904dede174113593b8ba2abbe0a7c",
-      "page": 5,
-      "unitSha": "338c684266161b232c2a0d3c2cffcdc99343aa5f5b4e3d7eb7aeef97b4424b1a",
-      "targetSha": "d6f54d828959f0a0f9593758b78c17c42896ae1a7cf40945a72da9468b28e352",
-      "pageSha": "93bc14514767347812c6f21f8e0ab52b5d803fa4249c83fcc5cc83eb94f96391",
-      "reviewSha": "9b71061d85e2af10210bd0065af4035a3bc3c0be91838229d9ef8b97b7d6d38b",
-      "translation": "SOP 負責人"
-    },
-    {
-      "scope": "fab:document-74d40a3588a7d5680a89357920155c187bb904dede174113593b8ba2abbe0a7c",
-      "edition": "74d40a3588a7d5680a89357920155c187bb904dede174113593b8ba2abbe0a7c",
-      "page": 6,
-      "unitSha": "338c684266161b232c2a0d3c2cffcdc99343aa5f5b4e3d7eb7aeef97b4424b1a",
-      "targetSha": "d6f54d828959f0a0f9593758b78c17c42896ae1a7cf40945a72da9468b28e352",
-      "pageSha": "15ab75bea15ee27a9250ec9956371957b7796cb02ab3b408fd44f524ae155ada",
-      "reviewSha": "42dd16ce88aa0a1664cf128d8bcfebf10117788a829f689515af04c1e46da20c",
-      "translation": "SOP 負責人"
-    },
-    {
-      "scope": "fab:document-74d40a3588a7d5680a89357920155c187bb904dede174113593b8ba2abbe0a7c",
-      "edition": "74d40a3588a7d5680a89357920155c187bb904dede174113593b8ba2abbe0a7c",
-      "page": 6,
-      "unitSha": "066ad741636b8f8c8555944442862804ddf449d6d38c5ad07754d7c4c94a4143",
-      "targetSha": "468c629c27220788bc186c1afdeab15903ca942e5269fb6c7907d2cfe46f53c5",
-      "pageSha": "15ab75bea15ee27a9250ec9956371957b7796cb02ab3b408fd44f524ae155ada",
-      "reviewSha": "f772833c1c98e75f351d81e679966dd69aa5b11005b3f4410380bf53a9ac659c",
-      "translation": "另請再次確認掃描長度，確保掃描的起點與終點均不會超出樣品邊緣。"
-    },
-    {
-      "scope": "fab:document-74d40a3588a7d5680a89357920155c187bb904dede174113593b8ba2abbe0a7c",
-      "edition": "74d40a3588a7d5680a89357920155c187bb904dede174113593b8ba2abbe0a7c",
-      "page": 8,
-      "unitSha": "338c684266161b232c2a0d3c2cffcdc99343aa5f5b4e3d7eb7aeef97b4424b1a",
-      "targetSha": "d6f54d828959f0a0f9593758b78c17c42896ae1a7cf40945a72da9468b28e352",
-      "pageSha": "732d87292f8380b7849af64b644307b033351a78debdf778e7a21a5cfb890602",
-      "reviewSha": "474e95d4ab96b4cdec0c0f43124b3dc4ceb5c878f9b5186096af357e2deb6c04",
-      "translation": "SOP 負責人"
-    },
-    {
-      "scope": "litho:document-4f74d88ed8030adbb936d67c044069529dcc050c03f96acb92bef320d00b4e5f",
-      "edition": "4f74d88ed8030adbb936d67c044069529dcc050c03f96acb92bef320d00b4e5f",
-      "page": 3,
-      "unitSha": "6399c11847d0c8fff1b597f55151ada3576539237a737c4099e6855b23585d68",
-      "targetSha": "c5e23c3cd97675a0b88aaad6fb6c98b4645c1154257699ac125ec58bb491f565",
-      "pageSha": "0a6f6f2629e459b31d88a80dfefad1682d83e36fcdbdeea3dca7c8b424b4f267",
-      "reviewSha": "bd992d3a5f647d7b9dd07a47e5ce5b24196b80a680b8ab1bcd51b41ddcb4f7b8",
-      "translation": "單元矩陣（Cell Matrix）：可選擇由 C（電腦）或 O（操作者）決定陣列配置位置。"
-    },
-    {
-      "scope": "litho:document-4f74d88ed8030adbb936d67c044069529dcc050c03f96acb92bef320d00b4e5f",
-      "edition": "4f74d88ed8030adbb936d67c044069529dcc050c03f96acb92bef320d00b4e5f",
-      "page": 4,
-      "unitSha": "3884eecfdd515d7250bca11068b336914b266edb83588ca9bc1c84fb7cb01fb0",
-      "targetSha": "f9d60c36ee37d9c02b137ce333c02b046de84f1891b2028e4b4ae7b11a40b24e",
-      "pageSha": "0045ebadd64cc41f9d91a238f48ca636e55f50f7663d3b35859c328b53faef67",
-      "reviewSha": "b9f63d03fd8101f2e212f8876f50fc97e4c7409f1fd950563f954163b297e2ea",
-      "translation": "在此設定製程中晶圓上各對準標記的位置。建議至少在畫面中的深灰色區域內放置兩個標記，以便進行光學預對準。"
-    },
-    {
-      "scope": "litho:document-4f74d88ed8030adbb936d67c044069529dcc050c03f96acb92bef320d00b4e5f",
-      "edition": "4f74d88ed8030adbb936d67c044069529dcc050c03f96acb92bef320d00b4e5f",
-      "page": 4,
-      "unitSha": "da07b681ff2e51641bf239f49e977c2a0ae73577bef6519437532062c471266d",
-      "targetSha": "84eeac2c65d43de5ea2e5c205a212d7501901db3cc2b9be606a1d18a8e9bbb5f",
-      "pageSha": "0045ebadd64cc41f9d91a238f48ca636e55f50f7663d3b35859c328b53faef67",
-      "reviewSha": "520e640886ee6903557f98681d95b4a099d4e1a50a80c8cbe1895ec3bce56d96",
-      "translation": "標記規格（Mark Specification）：使用 W（晶圓）或 C（單元）方式定義標記位置。"
-    },
-    {
-      "scope": "litho:document-4f74d88ed8030adbb936d67c044069529dcc050c03f96acb92bef320d00b4e5f",
-      "edition": "4f74d88ed8030adbb936d67c044069529dcc050c03f96acb92bef320d00b4e5f",
-      "page": 6,
-      "unitSha": "76787368beebd524b2f7251244413c3a734aa3dd3aa40f20262dbc02efc1afbe",
-      "targetSha": "35d049ef73ed4f6680de57434798a77cecd997c14b6e78d0373a8158a91f2f60",
-      "pageSha": "2ca4c3d4e9eee7320720c6c146b585323163371967866ac7e6ee4c783e089880",
-      "reviewSha": "f10e3435e2ae14bf8825db9eeb786977ad7d694968576ef5792d0a37e4e577f6",
-      "translation": "在新畫面中，選擇要使用的標記。按一下各對準標記即可選取或取消選取。"
-    },
-    {
-      "scope": "litho:document-4f74d88ed8030adbb936d67c044069529dcc050c03f96acb92bef320d00b4e5f",
-      "edition": "4f74d88ed8030adbb936d67c044069529dcc050c03f96acb92bef320d00b4e5f",
-      "page": 15,
-      "unitSha": "268c7f2bdd162e919264c5fa162b134ef4624415b808e067c01b51ee4d37bf0d",
-      "targetSha": "0c726e8f68c5354918c94638455451a9e8cfae0ce3da24907a0c0b215425591e",
-      "pageSha": "3b30516990a4897528b79f99b15e1605d4f094b3fc268f0f67343806ea890682",
-      "reviewSha": "579035b631232a2f7af6fdd8ae1bd66e0417af65c7e37e7db073e45d47600393",
-      "translation": "若需要建立資料夾，請使用你的 NetID 作為資料夾名稱。"
-    },
-    {
-      "scope": "fab:document-762f9b40602d95fa60be69bd7094c1480b1be0c69bebaa07485eb61db71a16d3",
-      "edition": "762f9b40602d95fa60be69bd7094c1480b1be0c69bebaa07485eb61db71a16d3",
-      "page": 5,
-      "unitSha": "6ecf051f117200b4ef6c2784ff2fbe5c78a6e63bbb01ca499f57206c6c875634",
-      "targetSha": "ca2726734d61aa782c3e8a183bc2249d4a2d5ebf3bb97d4226b748c8499eda18",
-      "pageSha": "80cfaaaf8b979149ffdb860db844902bc9d34c3a94d568d36e808faf3fc453fd",
-      "reviewSha": "86e9eec2094f7f959442e4c1abd1433b4b54cb5548c9501041668bb5d6651714",
-      "translation": "掃描完成後，系統會進入「分析」（Analysis）視窗。"
-    },
-    {
-      "scope": "fab:document-762f9b40602d95fa60be69bd7094c1480b1be0c69bebaa07485eb61db71a16d3",
-      "edition": "762f9b40602d95fa60be69bd7094c1480b1be0c69bebaa07485eb61db71a16d3",
-      "page": 5,
-      "unitSha": "8ed11e5bd93770e46f245b0d2613d189b9b3b06eb1b6ec7f39dcf0e75036d8ab",
-      "targetSha": "05e7d7cea5722447dde00def22fb90a5c2e78a410e62098fcd5d85182c08f6a7",
-      "pageSha": "80cfaaaf8b979149ffdb860db844902bc9d34c3a94d568d36e808faf3fc453fd",
-      "reviewSha": "ae6b0e694bc5676ee8c753a085feffa3a6228c5c394ed6f5bedb22e87e2c1ccd",
-      "translation": "A = 3.5\" 軟式磁碟、C = 硬碟、E = ZIP 磁碟。"
-    },
-    {
-      "scope": "fab:document-762f9b40602d95fa60be69bd7094c1480b1be0c69bebaa07485eb61db71a16d3",
-      "edition": "762f9b40602d95fa60be69bd7094c1480b1be0c69bebaa07485eb61db71a16d3",
-      "page": 6,
-      "unitSha": "87e47d42b4be32d2c2e15516fa92295c39cbbe8468cf6403ad7384e853e56a0b",
-      "targetSha": "2389ad1b3f1e5c2cf6a63cade91b3ae3e3160c629d6930f7e721b3b3c8ad7718",
-      "pageSha": "bdadf8edf80d4f871f941c8d6546c78591a911c149a3b5be59bbdd8ef68cb18f",
-      "reviewSha": "7c18caba63ec660f64e9f2bd02d98b7df261e1e027e8f52fc82c3a1286ee458d",
-      "translation": "晶圓影像"
-    },
-    {
-      "scope": "fab:document-f534328bd2d1f3bbb1f85bcb0f025110e3f38e5dc238742ef100488ecfe1a793",
-      "edition": "f534328bd2d1f3bbb1f85bcb0f025110e3f38e5dc238742ef100488ecfe1a793",
-      "page": 4,
-      "unitSha": "6ecf051f117200b4ef6c2784ff2fbe5c78a6e63bbb01ca499f57206c6c875634",
-      "targetSha": "ca2726734d61aa782c3e8a183bc2249d4a2d5ebf3bb97d4226b748c8499eda18",
-      "pageSha": "684d57d2533e9743d3fe2e93f06573d29f3384aa272a5cded40df764a6a7da27",
-      "reviewSha": "6c27025e5db6e4621a01babd24a0f401b9e52b898f7b134227d8b4dde13e02fa",
-      "translation": "掃描完成後，系統會進入「分析」（Analysis）視窗。"
-    },
-    {
-      "scope": "fab:document-f534328bd2d1f3bbb1f85bcb0f025110e3f38e5dc238742ef100488ecfe1a793",
-      "edition": "f534328bd2d1f3bbb1f85bcb0f025110e3f38e5dc238742ef100488ecfe1a793",
-      "page": 4,
-      "unitSha": "8ed11e5bd93770e46f245b0d2613d189b9b3b06eb1b6ec7f39dcf0e75036d8ab",
-      "targetSha": "05e7d7cea5722447dde00def22fb90a5c2e78a410e62098fcd5d85182c08f6a7",
-      "pageSha": "684d57d2533e9743d3fe2e93f06573d29f3384aa272a5cded40df764a6a7da27",
-      "reviewSha": "d8569ec60dd4ff3eaf3450c4319b13b48655bc9fac08efcbaead6f45dfa7189a",
-      "translation": "A = 3.5\" 軟式磁碟、C = 硬碟、E = ZIP 磁碟。"
-    },
-    {
-      "scope": "fab:document-f534328bd2d1f3bbb1f85bcb0f025110e3f38e5dc238742ef100488ecfe1a793",
-      "edition": "f534328bd2d1f3bbb1f85bcb0f025110e3f38e5dc238742ef100488ecfe1a793",
-      "page": 5,
-      "unitSha": "87e47d42b4be32d2c2e15516fa92295c39cbbe8468cf6403ad7384e853e56a0b",
-      "targetSha": "2389ad1b3f1e5c2cf6a63cade91b3ae3e3160c629d6930f7e721b3b3c8ad7718",
-      "pageSha": "26d4cdbbb12b1977a53da9e09c52d322639b1d4adddd5f7ec30d68042e1f5592",
-      "reviewSha": "39362f9235d802c6b6d4707ad2e7d31a967e943c2fec4b5088b7d4f3dd50450b",
-      "translation": "晶圓影像"
-    },
-    {
-      "scope": "fab:document-c3282c495a90aff9f9ef0e6d472a6d5ef61a4e5c272e3e3e30b8fd5284609fb3",
-      "edition": "c3282c495a90aff9f9ef0e6d472a6d5ef61a4e5c272e3e3e30b8fd5284609fb3",
-      "page": 6,
-      "unitSha": "14b5480230826abb55913b6f1a427591336bde7fbdd8027552fd4c0561e4ab7b",
-      "targetSha": "e54b3d10d90018f070519c5153bcf54b42df4dd57fb6cf527da82e3ce6546332",
-      "pageSha": "c35b6f36fabbeda5278a58a679b043b83134cd68fdedd398db83e28dfed630ac",
-      "reviewSha": "d9c18d9164f283fad4ef131d871b74d789702bfe88691db107df77f4079e48b0",
-      "translation": "最終異丙醇（IPA）擦拭程序："
-    },
-    {
-      "scope": "fab:document-8fa2fec27191a146a9feb853a75358577f2d98c53d8b8761e81326b3e7785869",
-      "edition": "8fa2fec27191a146a9feb853a75358577f2d98c53d8b8761e81326b3e7785869",
-      "page": 2,
-      "unitSha": "5e2616aa238d9849e6209f4a2766684dd75088c698434e08ba7093efe06770e0",
-      "targetSha": "190d6d1adea58a7a6ec3dd07325ae1f009a01ec6dd5eb460ea022540ca5789d0",
-      "pageSha": "473223d18f68bbb00c680953f3ae70d78885de8ea6246965c073e3986b4799e4",
-      "reviewSha": "aabce85141f064065f58225e5edd9dfbc15d7528a15fd5214a812218b67b133f",
-      "translation": "遵循適當的程序及安全指引，停機、解除真空，並做好緩衝模組上蓋的保養準備。"
-    },
-    {
       "scope": "fab:document-59d42b5af1b75860e635233d988bef6182cba92b07302a07b9a68f3d7009244a",
       "edition": "59d42b5af1b75860e635233d988bef6182cba92b07302a07b9a68f3d7009244a",
       "page": 9,
@@ -1240,286 +510,6 @@
       "pageSha": "9c115b360abe082830f5843840906dceaa0bb1fff95ffdfc4120f2f4c2316105",
       "reviewSha": "15b20dd36fac6ac877dce6be6aa7ff0ad36680ea6096e40c0dd9ea9e5bec67c8",
       "translation": "遵循適當的程序及指引，將擺動式閥門步進馬達裝回 VAT 65 擺動式閥門。"
-    },
-    {
-      "scope": "fab:document-1e08aa896827a0c5a06e2613b4bb6e219e44bd714dcf86987429a4cc84d64122",
-      "edition": "1e08aa896827a0c5a06e2613b4bb6e219e44bd714dcf86987429a4cc84d64122",
-      "page": 1,
-      "unitSha": "2317a3acbcccae6ddb14e65e1952d1884edb44cc19bdf736bbf23e5d81b7b8a8",
-      "targetSha": "50f26a0a37b77704113d07c39434d9513665b894473d6d7e251ea1ce522e4b50",
-      "pageSha": "648490b63e99297c7a320b741126bf6d09c9d68b2f912c92aed1fcd62334a5d4",
-      "reviewSha": "7e0fb0449ab8dab562e0694df847b9e904674f98f66ca4f4fe795c02ab715f31",
-      "translation": "光阻殘留物"
-    },
-    {
-      "scope": "fab:document-1e08aa896827a0c5a06e2613b4bb6e219e44bd714dcf86987429a4cc84d64122",
-      "edition": "1e08aa896827a0c5a06e2613b4bb6e219e44bd714dcf86987429a4cc84d64122",
-      "page": 5,
-      "unitSha": "bcf524c60b2b9855a0aafcc7af5a6e8898209aab59d622b52ae24e14084ebd5b",
-      "targetSha": "90a741fff8e758b3052f85e48a4ecefce9c60f9bbee6078e2aa9f1f6b63afa83",
-      "pageSha": "1a07c57bcf94d840a333f62c1a9816499ed08091743d4cf5f49b3f4b644b5418",
-      "reviewSha": "2ae0337f7c74b109dbd28aebfb2d6e0790e35457e039fe2434c5239a1145a8cf",
-      "translation": "如何潤濕 MiraWIPE 高纖無塵布：http://www.foamtecintlwcc.com/video/lightly-dampen-mirawipe"
-    },
-    {
-      "scope": "fab:document-1e08aa896827a0c5a06e2613b4bb6e219e44bd714dcf86987429a4cc84d64122",
-      "edition": "1e08aa896827a0c5a06e2613b4bb6e219e44bd714dcf86987429a4cc84d64122",
-      "page": 10,
-      "unitSha": "a57842ea9bb4f7a730f0ddc539a8d6d3b6234d52611c9bfc5343ef0de8ddccc1",
-      "targetSha": "45f38bc286f437b67c455003c6422338374a89bc31b959ce2dcdad3a8830f489",
-      "pageSha": "fe06c064eda042cf74f258f2d485a4ef93c1263f93e6c447f92880d5347da7d9",
-      "reviewSha": "be7b2fbc2fe9b713e143347ddd3dd0a9b9fd48ae1e66047c2898ae71bab71860",
-      "translation": "將 FS750 UltraMOP 泡棉頭安裝在 FT812C MiniMOP 握柄上，為烘烤爐清潔準備好 MiniMOP 握柄。"
-    },
-    {
-      "scope": "fab:document-1e08aa896827a0c5a06e2613b4bb6e219e44bd714dcf86987429a4cc84d64122",
-      "edition": "1e08aa896827a0c5a06e2613b4bb6e219e44bd714dcf86987429a4cc84d64122",
-      "page": 10,
-      "unitSha": "bcf524c60b2b9855a0aafcc7af5a6e8898209aab59d622b52ae24e14084ebd5b",
-      "targetSha": "90a741fff8e758b3052f85e48a4ecefce9c60f9bbee6078e2aa9f1f6b63afa83",
-      "pageSha": "fe06c064eda042cf74f258f2d485a4ef93c1263f93e6c447f92880d5347da7d9",
-      "reviewSha": "af97e3d39bcb3264974fe1fa5bf468230f0671da8a6089026286e602233240b3",
-      "translation": "如何潤濕 MiraWIPE 高纖無塵布：http://www.foamtecintlwcc.com/video/lightly-dampen-mirawipe"
-    },
-    {
-      "scope": "fab:document-1e08aa896827a0c5a06e2613b4bb6e219e44bd714dcf86987429a4cc84d64122",
-      "edition": "1e08aa896827a0c5a06e2613b4bb6e219e44bd714dcf86987429a4cc84d64122",
-      "page": 10,
-      "unitSha": "9d17de4cdf9460761bf7272db465b155f57830dfb29708ce0b2b103bd5db6096",
-      "targetSha": "191f7f56de1c72a37a0048ef12a32dcae82cd993a67756c86b0dd6b976fe76cb",
-      "pageSha": "fe06c064eda042cf74f258f2d485a4ef93c1263f93e6c447f92880d5347da7d9",
-      "reviewSha": "412604a861c317c6951544de1d9e2d0323acded8c19d23ed88372164690b61fa",
-      "translation": "圖 33：FS750 UltraMOP 泡棉頭"
-    },
-    {
-      "scope": "fab:document-1e08aa896827a0c5a06e2613b4bb6e219e44bd714dcf86987429a4cc84d64122",
-      "edition": "1e08aa896827a0c5a06e2613b4bb6e219e44bd714dcf86987429a4cc84d64122",
-      "page": 10,
-      "unitSha": "cb07ca9519a3c3cabe0b3bc22ad2d6b89ccb1d0216c7f60f4609b2a590b54308",
-      "targetSha": "65bd7ac04eb3a870ba3983b73672aef83fd685d7d9c304d7f389ea27b7dc7da2",
-      "pageSha": "fe06c064eda042cf74f258f2d485a4ef93c1263f93e6c447f92880d5347da7d9",
-      "reviewSha": "6f45b4deaf5e3e6d495cfc762558c2271d76bcfbb989dd95075ae30d1e137951",
-      "translation": "圖 33：將 MiraWIPE 高纖無塵布覆在 MiniMOP 清潔頭上"
-    },
-    {
-      "scope": "fab:document-1e08aa896827a0c5a06e2613b4bb6e219e44bd714dcf86987429a4cc84d64122",
-      "edition": "1e08aa896827a0c5a06e2613b4bb6e219e44bd714dcf86987429a4cc84d64122",
-      "page": 12,
-      "unitSha": "3cbc5d4163f0c0428ccb7c0840eaa266368d8fc5f7f9c18a67a14ebc63592aa7",
-      "targetSha": "b68beff7b76e5367cde582e215617c5c96ba24a41a7f00610fd9115eac929327",
-      "pageSha": "da0007568529f938cb34f02eeea25a2028a7e36a18a53dbc9060acef0745cf08",
-      "reviewSha": "2e3de745d5535906097f3b00356bfd1efa4673e05abb4629344dcc96e5e61f6a",
-      "translation": "使用手電筒或 UV 紫外線燈，仔細檢查 TEL Cleantrack 烘烤爐各處是否有可見微粒。下一個步驟將使用 HT1716 UltraSOLV 12” 清潔拭子，直接去除任何可見微粒。"
-    },
-    {
-      "scope": "fab:document-1e08aa896827a0c5a06e2613b4bb6e219e44bd714dcf86987429a4cc84d64122",
-      "edition": "1e08aa896827a0c5a06e2613b4bb6e219e44bd714dcf86987429a4cc84d64122",
-      "page": 12,
-      "unitSha": "f640294a371364a568aed56286c31b7ded8c6d72ca3c1dd5295ba487ae9e7910",
-      "targetSha": "28277fca418eb39fdf71bef33c4385e64d7ef353b1c7974ecec4329ab6d43ba3",
-      "pageSha": "da0007568529f938cb34f02eeea25a2028a7e36a18a53dbc9060acef0745cf08",
-      "reviewSha": "0be6a35be990daf5134a31cf7f6c0cfda338edad2a358912cd3fa16d87eba493",
-      "translation": "必要時更換 FS750 MiniMOP 清潔頭。"
-    },
-    {
-      "scope": "fab:document-1e08aa896827a0c5a06e2613b4bb6e219e44bd714dcf86987429a4cc84d64122",
-      "edition": "1e08aa896827a0c5a06e2613b4bb6e219e44bd714dcf86987429a4cc84d64122",
-      "page": 12,
-      "unitSha": "a434f52060194adf068834705b7ee99e186df16127164046c9f17419a176598b",
-      "targetSha": "398806f75cc7712a7a15bba31aee9bbb1a8b5bd46646d8af6001af48925272cf",
-      "pageSha": "da0007568529f938cb34f02eeea25a2028a7e36a18a53dbc9060acef0745cf08",
-      "reviewSha": "50f264ea027f37d6ee0265f77bfbffd2ed57b51521aa9833c8afd83a93881732",
-      "translation": "圖 38：TEL Cleantrack 烘烤爐中殘留的微粒"
-    },
-    {
-      "scope": "fab:document-1e08aa896827a0c5a06e2613b4bb6e219e44bd714dcf86987429a4cc84d64122",
-      "edition": "1e08aa896827a0c5a06e2613b4bb6e219e44bd714dcf86987429a4cc84d64122",
-      "page": 12,
-      "unitSha": "e9fbfdf4f944e97478bafe5bc82e20147cfa9b87f19ef55f986c34940e9b9073",
-      "targetSha": "99f88bf16bca6d0848cd4ea16e35b2446bfb5df8f25999e81f417483638656d2",
-      "pageSha": "da0007568529f938cb34f02eeea25a2028a7e36a18a53dbc9060acef0745cf08",
-      "reviewSha": "b0ddb9100bf7695826af58923a2eb09dffd5a5f53ad142e38856a4e136b0d43c",
-      "translation": "圖 39：HT1716 UltraSOLV 12” 清潔拭子"
-    },
-    {
-      "scope": "fab:document-1e08aa896827a0c5a06e2613b4bb6e219e44bd714dcf86987429a4cc84d64122",
-      "edition": "1e08aa896827a0c5a06e2613b4bb6e219e44bd714dcf86987429a4cc84d64122",
-      "page": 16,
-      "unitSha": "223eec4cb5284b4efff1e73c6bedef794ddd420f2e219f479dec229b81dc305a",
-      "targetSha": "4113a0cc8995fb5cd5d77128c9456d94b115ca1fd4a4652769c7d066864907e6",
-      "pageSha": "45e7b1f7fe4dfe602b4428025cb0805fe2ff0c9e4736a6277327a0a75f7f79c0",
-      "reviewSha": "c8b7189bc1223bf651e3c5912b70f9bd9c671ddd180e43f6abd20e7daa57871c",
-      "translation": "TEL Lithius Clean Track – 外部清潔"
-    },
-    {
-      "scope": "fab:document-1e08aa896827a0c5a06e2613b4bb6e219e44bd714dcf86987429a4cc84d64122",
-      "edition": "1e08aa896827a0c5a06e2613b4bb6e219e44bd714dcf86987429a4cc84d64122",
-      "page": 16,
-      "unitSha": "bcf524c60b2b9855a0aafcc7af5a6e8898209aab59d622b52ae24e14084ebd5b",
-      "targetSha": "90a741fff8e758b3052f85e48a4ecefce9c60f9bbee6078e2aa9f1f6b63afa83",
-      "pageSha": "45e7b1f7fe4dfe602b4428025cb0805fe2ff0c9e4736a6277327a0a75f7f79c0",
-      "reviewSha": "f624d9c4967fbde0651423ed4f2c28f93282cb81ecf5daab55f79b90ba1216c9",
-      "translation": "如何潤濕 MiraWIPE 高纖無塵布：http://www.foamtecintlwcc.com/video/lightly-dampen-mirawipe"
-    },
-    {
-      "scope": "fab:document-1e08aa896827a0c5a06e2613b4bb6e219e44bd714dcf86987429a4cc84d64122",
-      "edition": "1e08aa896827a0c5a06e2613b4bb6e219e44bd714dcf86987429a4cc84d64122",
-      "page": 17,
-      "unitSha": "223eec4cb5284b4efff1e73c6bedef794ddd420f2e219f479dec229b81dc305a",
-      "targetSha": "4113a0cc8995fb5cd5d77128c9456d94b115ca1fd4a4652769c7d066864907e6",
-      "pageSha": "dcd04fe214ed8d572fdfe6569f8e5d76d8eeab2f6bea39ca12760e5e9c3749da",
-      "reviewSha": "74c8de65557c5eda7af0f734be346134d58e681295e766667bb6ec8b6c40b4dc",
-      "translation": "TEL Lithius Clean Track – 外部清潔"
-    },
-    {
-      "scope": "fab:document-1e08aa896827a0c5a06e2613b4bb6e219e44bd714dcf86987429a4cc84d64122",
-      "edition": "1e08aa896827a0c5a06e2613b4bb6e219e44bd714dcf86987429a4cc84d64122",
-      "page": 17,
-      "unitSha": "bcf524c60b2b9855a0aafcc7af5a6e8898209aab59d622b52ae24e14084ebd5b",
-      "targetSha": "90a741fff8e758b3052f85e48a4ecefce9c60f9bbee6078e2aa9f1f6b63afa83",
-      "pageSha": "dcd04fe214ed8d572fdfe6569f8e5d76d8eeab2f6bea39ca12760e5e9c3749da",
-      "reviewSha": "fa8d422fe7327c050a7ad8b8e08c3172a05dca5e9ddbcebdf81fef504dabaebe",
-      "translation": "如何潤濕 MiraWIPE 高纖無塵布：http://www.foamtecintlwcc.com/video/lightly-dampen-mirawipe"
-    },
-    {
-      "scope": "fab:document-1e08aa896827a0c5a06e2613b4bb6e219e44bd714dcf86987429a4cc84d64122",
-      "edition": "1e08aa896827a0c5a06e2613b4bb6e219e44bd714dcf86987429a4cc84d64122",
-      "page": 17,
-      "unitSha": "94c3f1415d2061d05e4cce4d33e43e26a5ad7ebcf6e89acace6e8b84240a629c",
-      "targetSha": "3a146d30e34e937e42cd17c908f4cb91a8dffe248f4d7ec061a0f66e46bddbbd",
-      "pageSha": "dcd04fe214ed8d572fdfe6569f8e5d76d8eeab2f6bea39ca12760e5e9c3749da",
-      "reviewSha": "6a4d1a03dbc27505ebd9f9d8afad286240e00ef24d8f77905178602c05dc129d",
-      "translation": "清潔後"
-    },
-    {
-      "scope": "fab:document-817bba0448a2bbb7a20093f96de575a743fc02c0f862f9fad0420417475dbbbc",
-      "edition": "817bba0448a2bbb7a20093f96de575a743fc02c0f862f9fad0420417475dbbbc",
-      "page": 1,
-      "unitSha": "73379a4afe3d4eab2a98a00b8e6998cd021aea50e77cc4789b69f49c2e3f2b47",
-      "targetSha": "30e3e3d85b0214dfe33d88f509b4dd623779036896f72be85e1ae7d545f3c913",
-      "pageSha": "48e308cd9b33d23185d3037e6c5a5ae9255dea739e7901313767f5ddeb5b529e",
-      "reviewSha": "341273a60089071990a85b94c7b1a20f2d724de6d5676cd911c61feec7182eef",
-      "translation": "2: 使用觸控筆進入 Wafer>Monitor Wafers。需要時開啟機門。"
-    },
-    {
-      "scope": "fab:document-817bba0448a2bbb7a20093f96de575a743fc02c0f862f9fad0420417475dbbbc",
-      "edition": "817bba0448a2bbb7a20093f96de575a743fc02c0f862f9fad0420417475dbbbc",
-      "page": 4,
-      "unitSha": "0dc9fcb348bcafa6a61e8ff276f762f5ef12280a36e2d874e150cb5c02b16740",
-      "targetSha": "f46ace6f9eb55f2f14f21c5416bd4cad0d5af0f48f8207a74726c9fb0a460d9a",
-      "pageSha": "4fa617bceb4154e78297d4ccf5dfcbc4319dcf497dac0a341220de54f4f117d2",
-      "reviewSha": "fe42c2d10bbac0a48da0bf915adba4d4bf65943dc1260778a20a2c5682e299e6",
-      "translation": "21. 在 Wafer>Monitor Wafers 中鬆開夾具。"
-    },
-    {
-      "scope": "fab:document-817bba0448a2bbb7a20093f96de575a743fc02c0f862f9fad0420417475dbbbc",
-      "edition": "817bba0448a2bbb7a20093f96de575a743fc02c0f862f9fad0420417475dbbbc",
-      "page": 4,
-      "unitSha": "9916812d94ac8b78d2a5cd40923280756c5ae884e8fbbcc7e20450a162a77f45",
-      "targetSha": "345b3b6c49efde7b1963130b609d205cce6107b5055b91c635c3256c17b75517",
-      "pageSha": "4fa617bceb4154e78297d4ccf5dfcbc4319dcf497dac0a341220de54f4f117d2",
-      "reviewSha": "e4983a07364f849b4a897e378ac422121a5de968318b82ea47aca52b990ee10c",
-      "translation": "23. 在 Wafer>Monitor Wafers 中關閉機門。"
-    },
-    {
-      "scope": "fab:document-40328dda117a2b4d8c16b962d95bfd19b81482e5a6d7b556da4692ab63972589",
-      "edition": "40328dda117a2b4d8c16b962d95bfd19b81482e5a6d7b556da4692ab63972589",
-      "page": 1,
-      "unitSha": "c341c7fe1027f9487e8019198223ad7af0b9cfe1564d41c7e7c4d139cd0226f3",
-      "targetSha": "1338c2d4c9e0eb6f27b869516a11d0d6ecf55d61d9ca311d0b6ad4de7c1aa8e5",
-      "pageSha": "e460fc98de44022663565d7bd34dcf354bb64cc4cc5d21faf36fe582d7ef085f",
-      "reviewSha": "3a7b573f9d1625dcc99c7ec612b5044b5a7be3493703563cb66891fb00efb910",
-      "translation": "清潔前"
-    },
-    {
-      "scope": "fab:document-40328dda117a2b4d8c16b962d95bfd19b81482e5a6d7b556da4692ab63972589",
-      "edition": "40328dda117a2b4d8c16b962d95bfd19b81482e5a6d7b556da4692ab63972589",
-      "page": 2,
-      "unitSha": "8d67e4f4cb1a17a70c3efa1e4a77cf6ccd55899c73e5826b6709a6ea08038dc7",
-      "targetSha": "7f80ebb14914cd9c7dadbcf98e594f1d22c02687002ec284479ec40b4e43ff47",
-      "pageSha": "d0e0de4dca95db320d9e0e014833549248fde1ed1549dbe3e6c0b44a3555f66d",
-      "reviewSha": "d28e85585f3577f83d089ce83ff8b155e8bd548d47736507739af390ddb072c6",
-      "translation": "遵循所有安全程序及指引，從機台內拆除完成保養所需拆卸的零件。"
-    },
-    {
-      "scope": "fab:document-1d868d583cf795292b20658601aab07d0e36960c072ca77d3ed3755e3b4338f4",
-      "edition": "1d868d583cf795292b20658601aab07d0e36960c072ca77d3ed3755e3b4338f4",
-      "page": 1,
-      "unitSha": "3c1ee23d0ea5078ba34c1ba0ac9c0732e04a11dcb6318710b23f890f96c8c961",
-      "targetSha": "9756962437326ecfea8632fbf26c99adcf5156aaad282cfb6fa40f59481aa89e",
-      "pageSha": "d8f6bf68f1389a64a001726a74d2c70cf245a2226158a9d329a4091a8c9d7371",
-      "reviewSha": "7fc3aa19975bdfb692c5c93147996d116d1148f63f850b343cc25388a5dd57aa",
-      "translation": "保養套件料號："
-    },
-    {
-      "scope": "fab:document-1d868d583cf795292b20658601aab07d0e36960c072ca77d3ed3755e3b4338f4",
-      "edition": "1d868d583cf795292b20658601aab07d0e36960c072ca77d3ed3755e3b4338f4",
-      "page": 1,
-      "unitSha": "090f7179b328884800554c3d2dfe870c80ec462d891e3ba8d793a00ceae31c47",
-      "targetSha": "5c64bd7abb0804aa662891eb78088b9f4f71cbe84ca8b8776603994c7a607fe8",
-      "pageSha": "d8f6bf68f1389a64a001726a74d2c70cf245a2226158a9d329a4091a8c9d7371",
-      "reviewSha": "32b37d7619256fbe435fcc5e6c5b172fc0cf6f135ac2a930c35cd64de1f6b4ad",
-      "translation": "AMAT 加熱器保養前"
-    },
-    {
-      "scope": "fab:document-1d868d583cf795292b20658601aab07d0e36960c072ca77d3ed3755e3b4338f4",
-      "edition": "1d868d583cf795292b20658601aab07d0e36960c072ca77d3ed3755e3b4338f4",
-      "page": 1,
-      "unitSha": "7e321a8205cb3b8d816b2cc396b3994155322722da914a8331c40549de585fbe",
-      "targetSha": "4bc99d207c1e22c650f9566d8cf42937825ebe10041df8025f531100fb33efc9",
-      "pageSha": "d8f6bf68f1389a64a001726a74d2c70cf245a2226158a9d329a4091a8c9d7371",
-      "reviewSha": "c704560d1a6f465bc84e3c01cf6f1f40f9bdb900cdfe91df959fc1257fd8ac0a",
-      "translation": "保養後"
-    },
-    {
-      "scope": "fab:document-b77de5a6d48c50b209f2e2e325d121d181bf1f6c906e74eb5fbce2162891e7a3",
-      "edition": "b77de5a6d48c50b209f2e2e325d121d181bf1f6c906e74eb5fbce2162891e7a3",
-      "page": 2,
-      "unitSha": "a4d653130fb4f2b226c0749d53c49048ee97fc115b91dc27ebddb3121504484f",
-      "targetSha": "8706037d0857dccb6943aeba330a7bcc952a0596af2c0717e491261bbdcb5ad5",
-      "pageSha": "9d3356e5be2058a657589813983b0ee13d6db29f092b9394f9138edb9a2574c4",
-      "reviewSha": "cd1e4fabdaa0c9efbbadf9964d18e1c062ab4ab5f45ebe2d5bd2266af3b7eea5",
-      "translation": "將 HT9423 泡棉防護墊 放在平坦且堅固的工作區，以在清潔過程中保護加熱板（見圖 1）。"
-    },
-    {
-      "scope": "litho:document-311eb23235d25c57912cfc20ee2da7ae811d9ce074e8abdb2bb16e2fa25973d9",
-      "edition": "311eb23235d25c57912cfc20ee2da7ae811d9ce074e8abdb2bb16e2fa25973d9",
-      "page": 1,
-      "unitSha": "1fa07002810211826773f1686c9153f97d1ebc8c2f8b1090e8ce40b779ac19e0",
-      "targetSha": "8c6fb9572c7ea8481e435e8074e9965eb8cfb655bd336c23c02d4ac1da958406",
-      "pageSha": "7045584e15952de5e36e752b84f443db9fd6d347b4db4fe4007f528b7f9090b9",
-      "reviewSha": "acd0f7f30afb84dca3c88409776763176b2758b171d64769bb501313409d6434",
-      "translation": "修訂日期：05/23/2022"
-    },
-    {
-      "scope": "litho:document-311eb23235d25c57912cfc20ee2da7ae811d9ce074e8abdb2bb16e2fa25973d9",
-      "edition": "311eb23235d25c57912cfc20ee2da7ae811d9ce074e8abdb2bb16e2fa25973d9",
-      "page": 1,
-      "unitSha": "a683c5c5349f6f7fb903ba8a9e7e55d0ba1b8f03579f95be83f4954c33e81098",
-      "targetSha": "190b16ffcdce91e43a4082053f10e701c8a46c78d5281152771cf7e09655a791",
-      "pageSha": "7045584e15952de5e36e752b84f443db9fd6d347b4db4fe4007f528b7f9090b9",
-      "reviewSha": "09f5272f583532bdbf04c4813bc2cabea62c3bbdc821e52e2e8b35a14e1b9402",
-      "translation": "不適用"
-    },
-    {
-      "scope": "litho:document-311eb23235d25c57912cfc20ee2da7ae811d9ce074e8abdb2bb16e2fa25973d9",
-      "edition": "311eb23235d25c57912cfc20ee2da7ae811d9ce074e8abdb2bb16e2fa25973d9",
-      "page": 2,
-      "unitSha": "32aaef91c5a4fee44fe3741fedc52ef1f29ff6d63d9a298d6a51dd7c8c480461",
-      "targetSha": "4e98f5ae416cd0de780157c68aadedabcb0a488256c9bdd653cf2d344e0953c5",
-      "pageSha": "32d9e5d533f3c8d24bed1eef4bc9b8d159068ea67c0ab357708a1ed5fa25546c",
-      "reviewSha": "5b837b4f2586d9514be71aa516a53a9f39cc7b2baeef2b3e514222795fd00c74",
-      "translation": "修訂日期：05/22/2022"
-    },
-    {
-      "scope": "litho:document-311eb23235d25c57912cfc20ee2da7ae811d9ce074e8abdb2bb16e2fa25973d9",
-      "edition": "311eb23235d25c57912cfc20ee2da7ae811d9ce074e8abdb2bb16e2fa25973d9",
-      "page": 2,
-      "unitSha": "f153d6fefd897f95d111735d00716a8c108a9960664d86f01f7312d9d332cfac",
-      "targetSha": "7dcfd5f9bb4ef4eed04d8fe097e0d5abb732c8c4f8c21e242f55deba7b4e3469",
-      "pageSha": "32d9e5d533f3c8d24bed1eef4bc9b8d159068ea67c0ab357708a1ed5fa25546c",
-      "reviewSha": "323d88e38a66fa144b40e87c1db7c99d33565d5de91ec76c5994e1745f12cee0",
-      "translation": "← 光罩條碼"
     },
     {
       "scope": "litho:document-311eb23235d25c57912cfc20ee2da7ae811d9ce074e8abdb2bb16e2fa25973d9",
@@ -1592,146 +582,6 @@
       "translation": "修訂日期：05/22/2022"
     },
     {
-      "scope": "litho:document-311eb23235d25c57912cfc20ee2da7ae811d9ce074e8abdb2bb16e2fa25973d9",
-      "edition": "311eb23235d25c57912cfc20ee2da7ae811d9ce074e8abdb2bb16e2fa25973d9",
-      "page": 11,
-      "unitSha": "32aaef91c5a4fee44fe3741fedc52ef1f29ff6d63d9a298d6a51dd7c8c480461",
-      "targetSha": "4e98f5ae416cd0de780157c68aadedabcb0a488256c9bdd653cf2d344e0953c5",
-      "pageSha": "9fc4e6e18b700e05bce387301ba4e48186ce258c31c82e9ae339813512044558",
-      "reviewSha": "169a574bb5efb6857d93ff907234b11fb5c7494c1fc73c3def82934437bd934c",
-      "translation": "修訂日期：05/22/2022"
-    },
-    {
-      "scope": "fab:document-47ebfb3224f0748255fbe6187fd5daa26be55b5535c892d8fcaee0adb8b9abef",
-      "edition": "47ebfb3224f0748255fbe6187fd5daa26be55b5535c892d8fcaee0adb8b9abef",
-      "page": 1,
-      "unitSha": "c341c7fe1027f9487e8019198223ad7af0b9cfe1564d41c7e7c4d139cd0226f3",
-      "targetSha": "1338c2d4c9e0eb6f27b869516a11d0d6ecf55d61d9ca311d0b6ad4de7c1aa8e5",
-      "pageSha": "e67aa246ccb2f88d049469e9601eada77d3d41dc3fe6f66b7178a2f05014b511",
-      "reviewSha": "de4a5dc705fc0d463d02fc49c7bf8b17889e466f6539469f7a56f8119f60c2ed",
-      "translation": "清潔前"
-    },
-    {
-      "scope": "fab:document-47ebfb3224f0748255fbe6187fd5daa26be55b5535c892d8fcaee0adb8b9abef",
-      "edition": "47ebfb3224f0748255fbe6187fd5daa26be55b5535c892d8fcaee0adb8b9abef",
-      "page": 1,
-      "unitSha": "94c3f1415d2061d05e4cce4d33e43e26a5ad7ebcf6e89acace6e8b84240a629c",
-      "targetSha": "3a146d30e34e937e42cd17c908f4cb91a8dffe248f4d7ec061a0f66e46bddbbd",
-      "pageSha": "e67aa246ccb2f88d049469e9601eada77d3d41dc3fe6f66b7178a2f05014b511",
-      "reviewSha": "51cd1267cf606bcc9b5407ad594c0973c22ea192b0affa5e8e6e24c9a60a3847",
-      "translation": "清潔後"
-    },
-    {
-      "scope": "fab:document-5964baa3d9536310530967c455013af7833e6d3edd608b4b9112623cdd044931",
-      "edition": "5964baa3d9536310530967c455013af7833e6d3edd608b4b9112623cdd044931",
-      "page": 1,
-      "unitSha": "c341c7fe1027f9487e8019198223ad7af0b9cfe1564d41c7e7c4d139cd0226f3",
-      "targetSha": "1338c2d4c9e0eb6f27b869516a11d0d6ecf55d61d9ca311d0b6ad4de7c1aa8e5",
-      "pageSha": "a93bbc6b1ce20e508cd4ad6fe8fbbc8ae06f24ea5d37fcc9826b52140db3302b",
-      "reviewSha": "5bea36ab17bda8be3c7d502cf361263ceeb825fe1796ae4f5527e087b4617711",
-      "translation": "清潔前"
-    },
-    {
-      "scope": "fab:document-5964baa3d9536310530967c455013af7833e6d3edd608b4b9112623cdd044931",
-      "edition": "5964baa3d9536310530967c455013af7833e6d3edd608b4b9112623cdd044931",
-      "page": 1,
-      "unitSha": "c31e2e7d6046d4f52970e9768ed6791c137f80ad035d6cec6852330aadcd3d72",
-      "targetSha": "8d368428e9ca200768cbf8e62ce46bc3abb9669cbfb44d9156193b4b31e7fac7",
-      "pageSha": "a93bbc6b1ce20e508cd4ad6fe8fbbc8ae06f24ea5d37fcc9826b52140db3302b",
-      "reviewSha": "eef8063d9213aa0ecff5b0be080b95bfabff939ff51ac9b65376fe66df464e26",
-      "translation": "TDMAT 製程沉積物"
-    },
-    {
-      "scope": "fab:document-dc6fb99874c296f7c1da9aec8709c98fc355fa925f63466d8fbe76a14b5aac7b",
-      "edition": "dc6fb99874c296f7c1da9aec8709c98fc355fa925f63466d8fbe76a14b5aac7b",
-      "page": 1,
-      "unitSha": "c341c7fe1027f9487e8019198223ad7af0b9cfe1564d41c7e7c4d139cd0226f3",
-      "targetSha": "1338c2d4c9e0eb6f27b869516a11d0d6ecf55d61d9ca311d0b6ad4de7c1aa8e5",
-      "pageSha": "c43d5460a290e6c9d25cc0826ad5f041c5d899fd8c174a4927cb6cf4d3329ea3",
-      "reviewSha": "b79c0b73c5eb90bd15c4e8488520ee2c8d2657eb6414bdde10230289672b35c1",
-      "translation": "清潔前"
-    },
-    {
-      "scope": "fab:document-9c0cd91bef50a834fa9d6a4d501840527ef10d81ce1041571d9ec88535e9c784",
-      "edition": "9c0cd91bef50a834fa9d6a4d501840527ef10d81ce1041571d9ec88535e9c784",
-      "page": 1,
-      "unitSha": "c341c7fe1027f9487e8019198223ad7af0b9cfe1564d41c7e7c4d139cd0226f3",
-      "targetSha": "1338c2d4c9e0eb6f27b869516a11d0d6ecf55d61d9ca311d0b6ad4de7c1aa8e5",
-      "pageSha": "233d0669c06170992e8515fc9d646a7f04c5639bbde94fd9d34500d60838c1e9",
-      "reviewSha": "cf78147c59ebb644a101a7ed478d1b4e83b0fb4b2083690ae949332dda6a7d5d",
-      "translation": "清潔前"
-    },
-    {
-      "scope": "fab:document-91eb5db343ef5edb6a86c3f819850d2d954cc346af6355730a68e53f92c68cb4",
-      "edition": "91eb5db343ef5edb6a86c3f819850d2d954cc346af6355730a68e53f92c68cb4",
-      "page": 1,
-      "unitSha": "124521793308e077991c210b60bd1f2d9b6e4139363abf5f46467f5ebf0397c9",
-      "targetSha": "4b37b53483688e1172634c02fd5dbc42f2aee85c2fddcde20a916a1f99282a48",
-      "pageSha": "b55ebb59edb23d1d2b69bc018623ea160f1ebbaa11db658c06192f74943b2d79",
-      "reviewSha": "39c8a5ec0e2d98771c3a583c9ea7676e1b4aba42e5fc75ebfaed50b24f809bbe",
-      "translation": "濕式刷洗"
-    },
-    {
-      "scope": "fab:document-91eb5db343ef5edb6a86c3f819850d2d954cc346af6355730a68e53f92c68cb4",
-      "edition": "91eb5db343ef5edb6a86c3f819850d2d954cc346af6355730a68e53f92c68cb4",
-      "page": 1,
-      "unitSha": "2765b2e18b855727ced281c3a55d9fd62767386a7ff2f10c1691f4159b6f4e59",
-      "targetSha": "96b5aee50504e95ba05cf97aa38691878e57a29baf5c7c4214faeab00e65d884",
-      "pageSha": "b55ebb59edb23d1d2b69bc018623ea160f1ebbaa11db658c06192f74943b2d79",
-      "reviewSha": "f9051e2ea0665d6bede9a0c6f501551faa6a21bf18224659434d89a68f2bb27b",
-      "translation": "多晶矽蝕刻殘留物"
-    },
-    {
-      "scope": "fab:document-91eb5db343ef5edb6a86c3f819850d2d954cc346af6355730a68e53f92c68cb4",
-      "edition": "91eb5db343ef5edb6a86c3f819850d2d954cc346af6355730a68e53f92c68cb4",
-      "page": 1,
-      "unitSha": "65807eaf9d770404e9a25c246142660af9cd68d037a4270944e785519185dab2",
-      "targetSha": "9b82939c576ac7d5c478e7b44e56340a1f48cc6d596ec0033ad1e4277940f2db",
-      "pageSha": "b55ebb59edb23d1d2b69bc018623ea160f1ebbaa11db658c06192f74943b2d79",
-      "reviewSha": "1b2667300c066b4a89305dd52fa4512887e9afd13888b5836aacbd40921e5cc9",
-      "translation": "「微粒表現非常差」"
-    },
-    {
-      "scope": "fab:document-91eb5db343ef5edb6a86c3f819850d2d954cc346af6355730a68e53f92c68cb4",
-      "edition": "91eb5db343ef5edb6a86c3f819850d2d954cc346af6355730a68e53f92c68cb4",
-      "page": 9,
-      "unitSha": "ae975c9c8d4c54d3bfecf5c27fca66bdab81d71f00790fbca1d253fc3e84f865",
-      "targetSha": "a25e2ce0a23f1c992a8ddee6725af09e4bd2a2f8b645eeb0385a263cb21dcf35",
-      "pageSha": "39fbb07792c057133c0a17c044c9a2a627cd31121a0e3d0b5ec43e1f464f1256",
-      "reviewSha": "23acb5665c8e4630eca9a2d2382d4a4e7ddcc5ed518d02958b0edf72b1286403",
-      "translation": "圖 21：已拆除的腔室上部。"
-    },
-    {
-      "scope": "fab:document-c044b568e506cb860df010c9dc283fcc44587e9f0a73510e56ed851748ec69fe",
-      "edition": "c044b568e506cb860df010c9dc283fcc44587e9f0a73510e56ed851748ec69fe",
-      "page": 1,
-      "unitSha": "c341c7fe1027f9487e8019198223ad7af0b9cfe1564d41c7e7c4d139cd0226f3",
-      "targetSha": "1338c2d4c9e0eb6f27b869516a11d0d6ecf55d61d9ca311d0b6ad4de7c1aa8e5",
-      "pageSha": "0ab51e46118bd993594a08f4434455e0a81de3344273e0467cd6e149e9413bbe",
-      "reviewSha": "986c9b719e72e105392d03501fdbeffdaae3c6a0d4fccee325ba88f3ac4939b4",
-      "translation": "清潔前"
-    },
-    {
-      "scope": "fab:document-288d7fb5a12303647d36b8100f719010ce415eb258279bc975275d7723ef76b3",
-      "edition": "288d7fb5a12303647d36b8100f719010ce415eb258279bc975275d7723ef76b3",
-      "page": 1,
-      "unitSha": "c341c7fe1027f9487e8019198223ad7af0b9cfe1564d41c7e7c4d139cd0226f3",
-      "targetSha": "1338c2d4c9e0eb6f27b869516a11d0d6ecf55d61d9ca311d0b6ad4de7c1aa8e5",
-      "pageSha": "d4c80f272af2d13e304e4299afbea81e6e8cc88e111d1fae2b7ef662b65543c5",
-      "reviewSha": "3345251be96ba62468f7484ca00c55a39afaa782567acbcb70267645ea9e867f",
-      "translation": "清潔前"
-    },
-    {
-      "scope": "fab:document-5f4259f3ac252a76195ab765034c46370c07c71a645c0828a7129cd0d799f630",
-      "edition": "5f4259f3ac252a76195ab765034c46370c07c71a645c0828a7129cd0d799f630",
-      "page": 1,
-      "unitSha": "e39f74b38d8a23bdfa9d22ece05d0b91144d65fe38d58c82934662c6c51efbe5",
-      "targetSha": "76eaef21fbc848f0ba038b6b9cd077c5ce7021cfdefd0c584be35444731f98ca",
-      "pageSha": "8505f4bd3155ccac5ed6dba4dd6c4ef8c474aa4fce10e9a92a4f5c8df24f8c7f",
-      "reviewSha": "a586b2b4dd648ee0bc7c644cabbf8de747594b280188fcb0c451f9c6add8e3f2",
-      "translation": "具有陶瓷、陽極氧化鋁及聚醯胺表面的 TEL DRM 蝕刻設備"
-    },
-    {
       "scope": "fab:document-6b257c08507a149d252142216543f372a3c835b7af2f9fb9fba6625834a596e7",
       "edition": "6b257c08507a149d252142216543f372a3c835b7af2f9fb9fba6625834a596e7",
       "page": 2,
@@ -1740,16 +590,6 @@
       "pageSha": "9956215b76f0d41b59632d09b22b0e865555c0c309f4e1f6a5394f060e40dec3",
       "reviewSha": "578d1ae121656a844fd0a44f4ae31b1dbb2e84785f897d4a0288abfb6a943148",
       "translation": "注意：可將水桶放在桶蓋上，讓底部更加穩固；將桶蓋牢固扣在水桶上方時，也可防止液體溢漏。"
-    },
-    {
-      "scope": "fab:document-6b257c08507a149d252142216543f372a3c835b7af2f9fb9fba6625834a596e7",
-      "edition": "6b257c08507a149d252142216543f372a3c835b7af2f9fb9fba6625834a596e7",
-      "page": 8,
-      "unitSha": "8d85129c7b2556d3347ff9687e10882fc43a7f21f16376e5ecbc56b6b68bb542",
-      "targetSha": "2ac183ae5e6417a979699781807b85cec09d6cadb6dfc0c7ebea7397d03ed982",
-      "pageSha": "5ac33bd903879470c4be23cc463c0eb62b92da9aada51007c24b282f2ff38080",
-      "reviewSha": "b5b3b5a9acf4fd8b798c86d026dbdc070ee9124a9e12a5d1ab7bf104d19579e1",
-      "translation": "Foamtec HPM 方法"
     }
   ]
 }

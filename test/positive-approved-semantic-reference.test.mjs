@@ -6,8 +6,8 @@ const terms=()=>parseGlossary(defaultTerms('fab')),src='Using proper procedures 
 test('exact positive reference index binds current accepted pair order; no duplicated translation or negative candidates',async()=>{
  const raw=await readFile(new URL('../src/reviewed-accepted-page-associations.json',import.meta.url));
  assert.equal(positive.associationFileSHA,createHash('sha256').update(raw).digest('hex'));assert.equal(positive.associationLedgerSHA,pack.ledgerSHA);
- const bit=Buffer.from(positive.eligibleBits,'base64');assert.equal(Array.from(bit).reduce((n,v)=>n+v.toString(2).replace(/0/gu,'').length,0),3779);
- assert.equal(Object.keys(positive.canonicalRefs).length,3533);assert.equal(positive.scopeRequired.length,149);assert.equal(positive.pairCount,3828);assert.equal(positive.canonicalCountAudit,4570);assert.ok(Object.values(positive.canonicalRefs).every(i=>Number.isSafeInteger(i)&&i<pack.pairs.length&&(bit[i>>3]&(1<<(i%8)))));
+ const bit=Buffer.from(positive.eligibleBits,'base64');assert.equal(Array.from(bit).reduce((n,v)=>n+v.toString(2).replace(/0/gu,'').length,0),3780);
+ assert.equal(Object.keys(positive.canonicalRefs).length,3533);assert.equal(positive.scopeRequired.length,150);assert.equal(positive.pairCount,3829);assert.equal(positive.canonicalCountAudit,4570);assert.ok(Object.values(positive.canonicalRefs).every(i=>Number.isSafeInteger(i)&&i<pack.pairs.length&&(bit[i>>3]&(1<<(i%8)))));
  for(const i of [434,435,437]){assert.equal(bit[i>>3]&(1<<(i%8)),0);assert.equal(pack.pairs[i].origins.length,1);assert.equal(pack.pairs[i].origins[0].edition,'fb13fa4bc3db01823fa9c11b8425efb7b217bf77f2fb5c4f4c368acbede93899');assert.equal(pack.pairs[i].origins[0].page,3);}
  assert.equal(positive.paintAuthority,false);assert.equal(positive.saveAuthority,false);assert.equal(positive.automaticStore,false);assert.ok(!JSON.stringify(positive).includes(target));
 });
