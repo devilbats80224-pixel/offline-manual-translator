@@ -1,3 +1,4 @@
+import {currentReviewedPublicGraphicTarget} from '../src/current-public-graphic-target.mjs';
 import test from 'node:test';import assert from 'node:assert/strict';import {readFile} from 'node:fs/promises';
 import {publicImageReadingCatalog as catalog,publicImageReadingGroups as groupSizes,publicGraphicSourceUnknown,publicGraphicHeldRegions,publicImageProtectedContexts} from '../src/public-technical-image-reading-catalog.mjs';
 import {readPublicImageOcrObservations} from '../src/public-image-ocr-observations.mjs';
@@ -5,7 +6,7 @@ import {verifiedBulkAdjacentPhotoReadings} from '../src/public-technical-image-b
 test('only verified actual photo label roles are eligible, foreign/edited/duplicate/unknown control remains held',async()=>{
  const token={},code=(await readFile(new URL('../src/public-technical-image-bulk.mjs',import.meta.url),'utf8')).replace(/^import .*;$/gm,'').replace(/export /g,'');
  const readVerifiedPublicImageOwner=(t,c)=>t===token&&catalog.includes(c);
- const api=new Function('catalog','groupSizes','publicGraphicSourceUnknown','publicGraphicHeldRegions','publicImageProtectedContexts','readVerifiedPublicImageOwner','readPublicImageOcrObservations',code+';return verifiedBulkAdjacentPhotoReadings;')(catalog,groupSizes,publicGraphicSourceUnknown,publicGraphicHeldRegions,publicImageProtectedContexts,readVerifiedPublicImageOwner,readPublicImageOcrObservations);
+ const api=new Function('currentReviewedPublicGraphicTarget','catalog','groupSizes','publicGraphicSourceUnknown','publicGraphicHeldRegions','publicImageProtectedContexts','readVerifiedPublicImageOwner','readPublicImageOcrObservations',code+';return verifiedBulkAdjacentPhotoReadings;')(currentReviewedPublicGraphicTarget,catalog,groupSizes,publicGraphicSourceUnknown,publicGraphicHeldRegions,publicImageProtectedContexts,readVerifiedPublicImageOwner,readPublicImageOcrObservations);
  const claims=catalog.filter(c=>c.photoAdjacentReading===true);assert.deepEqual(claims.map(c=>c.source).sort(),['100% IPA','4\", Flexible Medium Tip','99% IPA','CushionPAD','TOP']);
  for(const c of claims){
   const section={lines:[c.source],result:[c.target],unresolved:[false],publicImageSourceReadings:[{i:0,owner:c.rgbaSHA,box:c.sourceReadingBox.slice()}]};

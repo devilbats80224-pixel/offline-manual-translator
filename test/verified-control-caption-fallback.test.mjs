@@ -1,3 +1,4 @@
+import {currentReviewedPublicGraphicTarget} from '../src/current-public-graphic-target.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
@@ -8,15 +9,16 @@ import {placeVerifiedAdjacentPhotoReadings} from '../src/local-photo-label-place
 
 test('complete exact UI field group admits a linked bilingual caption, never an unverified or ambiguous field',async()=>{
  const token={},code=(await readFile(new URL('../src/public-technical-image-bulk.mjs',import.meta.url),'utf8')).replace(/^import .*;$/gm,'').replace(/export /g,'');
- const api=new Function('catalog','groupSizes','publicGraphicSourceUnknown','publicGraphicHeldRegions','publicImageProtectedContexts','readVerifiedPublicImageOwner','readPublicImageOcrObservations',code+';return verifiedBulkAdjacentControlReadings;')(catalog,groupSizes,publicGraphicSourceUnknown,publicGraphicHeldRegions,publicImageProtectedContexts,(t,c)=>t===token&&catalog.includes(c),readPublicImageOcrObservations);
- const claims=catalog.filter(c=>c.group==='uic-form-fields'),c=claims[0],section={lines:claims.map(c=>c.source),result:claims.map(c=>c.target),unresolved:claims.map(()=>false),publicImageSourceReadings:claims.map((c,i)=>({i,owner:c.rgbaSHA,box:c.sourceReadingBox.slice()}))};
+ const api=new Function('currentReviewedPublicGraphicTarget','catalog','groupSizes','publicGraphicSourceUnknown','publicGraphicHeldRegions','publicImageProtectedContexts','readVerifiedPublicImageOwner','readPublicImageOcrObservations',code+';return verifiedBulkAdjacentControlReadings;')(currentReviewedPublicGraphicTarget,catalog,groupSizes,publicGraphicSourceUnknown,publicGraphicHeldRegions,publicImageProtectedContexts,(t,c)=>t===token&&catalog.includes(c),readPublicImageOcrObservations);
+ const claims=catalog.filter(c=>c.group==='uic-form-fields'),c=claims[0],section={lines:claims.map(c=>c.source),result:claims.map(currentReviewedPublicGraphicTarget),unresolved:claims.map(()=>false),publicImageSourceReadings:claims.map((c,i)=>({i,owner:c.rgbaSHA,box:c.sourceReadingBox.slice()}))};
  const args=[c.edition,c.page,c.rotation];
- const out=api(token,section,...args);assert.equal(out.length,1);assert.deepEqual(out[0].members.map(r=>[r.source,r.translation]),claims.map(c=>[c.source,c.target]));assert.deepEqual(out[0].anchor,c.anchor);
+ const out=api(token,section,...args);assert.equal(out.length,1);assert.deepEqual(out[0].members.map(r=>[r.source,r.translation]),claims.map(c=>[c.source,currentReviewedPublicGraphicTarget(c)]));assert.deepEqual(out[0].anchor,c.anchor);
  assert.deepEqual(api({},section,...args),[]);
- for(const mutate of [s=>s.result[0]='錯誤',s=>s.unresolved[1]=true,s=>s.publicImageSourceReadings.pop(),s=>s.publicImageSourceReadings[2].owner='0'.repeat(64),s=>s.lines.push(c.source)&&s.result.push(c.target)&&s.unresolved.push(false)]){
+ const historic={...section,result:claims.map(c=>c.target)};assert.ok(historic.result.some((t,i)=>t!==section.result[i]));assert.deepEqual(api(token,historic,...args),[]);
+ for(const mutate of [s=>s.result[0]='錯誤',s=>s.unresolved[1]=true,s=>s.publicImageSourceReadings.pop(),s=>s.publicImageSourceReadings[2].owner='0'.repeat(64),s=>s.lines.push(c.source)&&s.result.push(currentReviewedPublicGraphicTarget(c))&&s.unresolved.push(false)]){
   const wrong=structuredClone(section);mutate(wrong);assert.deepEqual(api(token,wrong,...args),[]);
  }
- const hazard=catalog.filter(c=>c.group==='yale-stylus-safety-diagram'),h=hazard[0];assert.deepEqual(api(token,{lines:hazard.map(c=>c.source),result:hazard.map(c=>c.target),unresolved:hazard.map(()=>false),publicImageSourceReadings:hazard.map((c,i)=>({i,owner:c.rgbaSHA,box:c.sourceReadingBox.slice()}))},h.edition,h.page,h.rotation),[]);
+ const hazard=catalog.filter(c=>c.group==='yale-stylus-safety-diagram'),h=hazard[0];assert.deepEqual(api(token,{lines:hazard.map(c=>c.source),result:hazard.map(currentReviewedPublicGraphicTarget),unresolved:hazard.map(()=>false),publicImageSourceReadings:hazard.map((c,i)=>({i,owner:c.rgbaSHA,box:c.sourceReadingBox.slice()}))},h.edition,h.page,h.rotation),[]);
 });
 
 test('group caption has distinct measured per-field boxes and preserves both source and neighbor',()=>{
@@ -33,7 +35,7 @@ test('group caption has distinct measured per-field boxes and preserves both sou
 
 test('actual Fo33 inverted Reset crop admits a single source-proved adjacent bilingual control without modifying the original',async()=>{
  const token={},code=(await readFile(new URL('../src/public-technical-image-bulk.mjs',import.meta.url),'utf8')).replace(/^import .*;$/gm,'').replace(/export /g,'');
- const api=new Function('catalog','groupSizes','publicGraphicSourceUnknown','publicGraphicHeldRegions','publicImageProtectedContexts','readVerifiedPublicImageOwner','readPublicImageOcrObservations',code+';return verifiedBulkAdjacentControlReadings;')(catalog,groupSizes,publicGraphicSourceUnknown,publicGraphicHeldRegions,publicImageProtectedContexts,(t,c)=>t===token&&catalog.includes(c),readPublicImageOcrObservations);
+ const api=new Function('currentReviewedPublicGraphicTarget','catalog','groupSizes','publicGraphicSourceUnknown','publicGraphicHeldRegions','publicImageProtectedContexts','readVerifiedPublicImageOwner','readPublicImageOcrObservations',code+';return verifiedBulkAdjacentControlReadings;')(currentReviewedPublicGraphicTarget,catalog,groupSizes,publicGraphicSourceUnknown,publicGraphicHeldRegions,publicImageProtectedContexts,(t,c)=>t===token&&catalog.includes(c),readPublicImageOcrObservations);
  const c=catalog.find(c=>c.document==='foamtec-33'&&c.page===6&&c.source==='Reset');
  assert.equal(c.sourceReadRotation,180);assert.equal(c.operatorIndex,474);assert.equal(c.nativeRegionClear,true);
  const notes={lines:[c.source],result:[c.target],unresolved:[false],publicImageSourceReadings:[{i:0,owner:c.rgbaSHA,box:c.sourceReadingBox.slice()}]};

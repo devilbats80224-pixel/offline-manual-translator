@@ -1,3 +1,4 @@
+import {currentReviewedPublicGraphicTarget} from '../src/current-public-graphic-target.mjs';
 import test from 'node:test';import assert from 'node:assert/strict';import {readFile} from 'node:fs/promises';
 import packs from '../src/public-draft-result-pack.json' with {type:'json'};
 import {publicImageReadingCatalog,publicImageReadingGroups,publicGraphicHeldRegions,publicImageProtectedContexts,publicGraphicSourceUnknown} from '../src/public-technical-image-reading-catalog.mjs';
@@ -13,8 +14,8 @@ test('exact retained Yale/Arizona raster reading shapes serialize all 10/41 inde
  const token={};
  // Controlled source-reader seam only: exact installed catalogue claims,
  // not a new physical proof or a source PDF download.
- const revalidateBulk=new Function('catalog','groupSizes','publicGraphicSourceUnknown','publicGraphicHeldRegions','publicImageProtectedContexts','readVerifiedPublicImageOwner','readPublicImageOcrObservations',bulk+';return revalidateBulkImageSection;')(publicImageReadingCatalog,publicImageReadingGroups,publicGraphicSourceUnknown,publicGraphicHeldRegions,publicImageProtectedContexts,(t,c)=>t===token&&publicImageReadingCatalog.includes(c),readPublicImageOcrObservations);
- const revalidateSingle=new Function('publicTechnicalImageClaim','publicTechnicalImageClaims','readVerifiedPublicImageOwner','readPublicImageOcrObservations',single+';return revalidatePublicTechnicalImageSection;')(publicTechnicalImageClaim,publicTechnicalImageClaims,(t,c)=>t===token&&publicTechnicalImageClaims.includes(c),readPublicImageOcrObservations);
+ const revalidateBulk=new Function('currentReviewedPublicGraphicTarget','catalog','groupSizes','publicGraphicSourceUnknown','publicGraphicHeldRegions','publicImageProtectedContexts','readVerifiedPublicImageOwner','readPublicImageOcrObservations',bulk+';return revalidateBulkImageSection;')(currentReviewedPublicGraphicTarget,publicImageReadingCatalog,publicImageReadingGroups,publicGraphicSourceUnknown,publicGraphicHeldRegions,publicImageProtectedContexts,(t,c)=>t===token&&publicImageReadingCatalog.includes(c),readPublicImageOcrObservations);
+ const revalidateSingle=new Function('currentReviewedPublicGraphicTarget','publicTechnicalImageClaim','publicTechnicalImageClaims','readVerifiedPublicImageOwner','readPublicImageOcrObservations',single+';return revalidatePublicTechnicalImageSection;')(currentReviewedPublicGraphicTarget,publicTechnicalImageClaim,publicTechnicalImageClaims,(t,c)=>t===token&&publicTechnicalImageClaims.includes(c),readPublicImageOcrObservations);
  for(const [id,count] of [['yale-kla-p7',10],['amat-p5000-arizona-pecvd',41]]){
   const q=packs.find(x=>x.id===id),prior=readEarlyBundledDraft({sha:q.rawSHA,bytes:q.rawBytes,recipe:q.recipe});assert.ok(prior);
   const images=prior.images.map((x,i)=>{
