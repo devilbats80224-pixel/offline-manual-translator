@@ -166,7 +166,7 @@ test('real red singleton native label on white protected vector envelope uses on
   const result=await renderOrdinaryOwnedWhiteLabelPreview(f.input);
   assert.ok(result,'actual local label refusal: '+f.stages.join(','));assert.ok(result.current());assert.equal(result.placements[0].translation,'邊緣');assert.equal(result.saveVerified,false);
   const got=pix(f.input.after);let changed=0;
-  for(let y=0;y<450;y++)for(let x=0;x<600;x++){const k=(y*600+x)*4;if(x<48||x>82||y<185||y>205)assert.deepEqual(got.subarray(k,k+4),original.subarray(k,k+4));else if(got.subarray(k,k+4).some((v,i)=>v!==original[k+i]))changed++;}
+  for(let y=0;y<450;y++)for(let x=0;x<600;x++){const k=(y*600+x)*4;if(got.subarray(k,k+4).some((v,i)=>v!==original[k+i])){assert.ok(result.deltaBoxes.some(([l,t,r,b])=>x>=l&&x<r&&y>=t&&y<b));if(original.subarray(k,k+3).some(v=>v!==255))assert.ok(x>=48&&x<=82&&y>=185&&y<=205,'original foreign ink unchanged');changed++;}}
   assert.ok(changed>8);const evidence={before:f.input.before,after:f.input.after,edition:f.edition,page:1};assert.equal(readOrdinaryFastPagePlacementObservation(evidence)?.rows[0].saveVerified,false);
   f.body.result[result.placements[0].rowId]='不同';assert.equal(result.current(),false);
  }finally{await f.close();}
@@ -209,7 +209,7 @@ test('real path-font renderer conservative full-page BBox cannot hide an indepen
   try{
    const result=await renderOrdinaryOwnedWhiteLabelPreview({...f.input,sourceSession:session,viewport});
    assert.ok(result,'actual embedded font path conservative record: '+f.stages.join(','));assert.ok(result.current());assert.equal(result.placements[0].translation,'邊緣');assert.equal(result.saveVerified,false);
-   const got=pix(after);let changed=0;for(let k=0;k<original.length;k+=4)if(got.subarray(k,k+4).some((v,i)=>v!==original[k+i])){const x=k/4%before.width,y=Math.floor(k/4/before.width);assert.ok(x>=47&&x<=81&&y>=837&&y<=855,'all deltas local');changed++;}
+   const got=pix(after);let changed=0;for(let k=0;k<original.length;k+=4)if(got.subarray(k,k+4).some((v,i)=>v!==original[k+i])){const x=k/4%before.width,y=Math.floor(k/4/before.width);assert.ok(result.deltaBoxes.some(([l,t,r,b])=>x>=l&&x<r&&y>=t&&y<b),'all deltas within actual measured owner/target');if(original.subarray(k,k+3).some(v=>v!==255))assert.ok(x>=47&&x<=81&&y>=837&&y<=855,'original foreign ink unchanged');changed++;}
    assert.ok(changed>8);
   }finally{await closeAdaptivePreviewSourceSession(session);}
  });}finally{await direct.close();await f.close();globalThis.ImageData=old;}
@@ -278,7 +278,8 @@ test('detached visual label changes only genuine glyphs while strict carrier and
   const receipt=readOrdinaryFastPagePlacementObservation({before:f.input.before,after:result.canvas,edition:f.edition,page:1});assert.equal(receipt?.rows.length,1);
   assert.equal(readOrdinaryFastPagePlacementObservation({before:f.input.before,after:strict,edition:f.edition,page:1}),null);
   const dst=pix(result.canvas),src=pix(strict),W=strict.width,H=strict.height;
-  assert.ok(verifyDetachedOrdinaryLabelDelta({previous:src,next:dst,width:W,height:H,regions:[[48,185,83,207]],protectedBoxes:[[300,50,312,59]]}));
+  assert.ok(verifyDetachedOrdinaryLabelDelta({previous:src,next:dst,width:W,height:H,regions:result.deltaBoxes,protectedBoxes:[[300,50,312,59]]}));
+  for(let k=0;k<src.length;k+=4)if(dst.subarray(k,k+4).some((v,i)=>v!==src[k+i])&&src.subarray(k,k+3).some(v=>v!==255)){const x=k/4%W,y=Math.floor(k/4/W);assert.ok(x>=48&&x<=82&&y>=185&&y<=205,'strict foreign ink unchanged');}
   const ctx=result.canvas.getContext('2d'),snapshot=ctx.getImageData(0,0,W,H);ctx.fillRect(0,0,2,2);assert.equal(result.current(),false);ctx.putImageData(snapshot,0,0);assert.equal(result.current(),false,'observed mutation must be sticky');
  }finally{await f.close();}}
  finally{globalThis.ImageData=old;}

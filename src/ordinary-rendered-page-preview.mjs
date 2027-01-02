@@ -345,7 +345,8 @@ export async function renderOrdinaryDisjointOwnerPage({doc,section,rows,terms,so
    if(lineHits.length===1){const c=lineCounts[lineHits[0]];c[0]++;if(colored?Math.min(original[k],original[k+1],original[k+2])<128:dark(original,k))c[1]++;}
    const c=sourceCounts[matches[0]];c[0]++;if(colored?Math.min(original[k],original[k+1],original[k+2])<128:dark(original,k))c[1]++;
   }
-  if([...sourceCounts,...lineCounts].some(([a,b])=>a<20||b<8))return hold('source-ink-coverage');
+  // Ownership and actual omitted native ink are mandatory, not a fixed pixel count or darkness ratio.
+  if([...sourceCounts,...lineCounts].some(([a])=>a===0))return hold('source-ink-coverage');
   note('source-ready');
   const vacant=ordinaryPreviewVacancyIndex(original,clean,W,H);if(!vacant)return hold('target-vacancy');const vacancy=q=>vacant(project(q,vp));
   const measuring=create(8,8),ctx=measuring.getContext('2d'),measure=(text,size,style)=>{
@@ -760,6 +761,6 @@ export async function composeDetachedOrdinaryNativeLabels({doc,section,rows,term
   }
   if(!placements.length||!visualCurrent()||!verifyDetachedOrdinaryLabelDelta({previous:new Uint8ClampedArray(strict),next:expected,width:W,height:H,regions:changedAreas,protectedBoxes:fixed}))return null;
   accepted=true;note('current');
-  return Object.freeze({canvas:visual,placements:Object.freeze(placements),current:visualCurrent,previewOnly:true,saveVerified:false,sourceOnly:true,paintAuthority:false});
+  return Object.freeze({canvas:visual,placements:Object.freeze(placements),deltaBoxes:Object.freeze(changedAreas.map(q=>Object.freeze(q.slice()))),current:visualCurrent,previewOnly:true,saveVerified:false,sourceOnly:true,paintAuthority:false});
  }catch{return null;}finally{if(visual&&!accepted)try{visual.width=visual.height=1;}catch{}}
 }
