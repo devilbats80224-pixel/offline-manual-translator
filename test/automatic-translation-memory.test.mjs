@@ -377,3 +377,11 @@ test('complete whole approved relation may own every actual ordered source membe
  assert.equal(validWholeRelationOrdinals(members.toReversed(),ids),false);
  const malicious=[...members];Object.defineProperty(malicious,0,{get(){throw Error('getter not allowed')}});assert.equal(validWholeRelationOrdinals(malicious,ids),false);
 });
+
+test('complete long document scope is inspected rather than rejected by arbitrary size',async()=>{
+ const m=await import('../src/automatic-translation-memory.mjs');
+ const first={units:[{text:'AMAT P5000 PE-CVD SOP'}]},blank={units:[{text:'Ordinary material'}]},large={units:[{text:'Ordinary material\n'.repeat(180005)}]};
+ const sections=[first,...Array(1201).fill(blank),large];
+ assert.equal(m.detectAutomaticMemoryScope(sections),same);
+ assert.equal(m.detectAutomaticMemoryScope([...sections,{units:[{text:'P5000 Chamber A TEOS SOP'}]}]),null,'late conflicting title still rejects');
+});

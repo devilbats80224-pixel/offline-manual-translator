@@ -97,3 +97,11 @@ test('reviewed source roster and merged visual captions retain every distinct ow
  assert.equal(combineReviewedRasterNotes(prior,reviewed).labelBoxes.length,36);
  assert.equal(await resolveReviewedRasterPage(entries,{...doc,fileDigest:'f'.repeat(64)},1),null);
 });
+test('reviewed raster source words have no arbitrary character limit; actual source occurrence still required by the caller',async()=>{
+ const {validReviewedRasterWords}=await import('../src/private-reviewed-raster-association.mjs');
+ const source='Clean the roller and inspect the entire surface for any remaining particles before continuing.';
+ const target='清潔滾輪並檢查整個表面是否有殘留微粒，再繼續操作。'.repeat(4);
+ assert.ok(source.length>85&&target.length>70);assert.equal(validReviewedRasterWords(source,target),true);
+ assert.equal(validReviewedRasterWords(source+'\nforeign',target),false);
+ assert.equal(validReviewedRasterWords(source,target+'\nforeign'),false);
+});

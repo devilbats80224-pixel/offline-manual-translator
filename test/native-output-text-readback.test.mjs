@@ -38,3 +38,12 @@ test('actual native last page remains independently searchable beyond old 2048 d
  const reader=data=>{const task=open(data);return {promise:task.promise.then(d=>({numPages:d.numPages,getPage:n=>{wanted.push(n);return d.getPage(n);}})),destroy:()=>task.destroy()};};
  const result=await read({bytes:original,sections:roster,pages:[count],current:()=>true,open:reader});assert.ok(result);assert.deepEqual(wanted,[count]);assert.equal(result.pages[0].text,'Exact final native page');
 });
+test('current native output reader keeps every PDF.js text item across old length and item thresholds',async()=>{
+ const many=Array.from({length:32001},(_,i)=>({str:'row '+i}));many.push({str:'a'.repeat(16001)});
+ // Actual reader protocol fixture: the document is genuinely opened above;
+ // substitute only the selectable text payload at the PDF.js receiver seam.
+ // Existing tests separately verify physical source PDF and mutation guards.
+ const reader=data=>{const task=open(data);return {promise:task.promise.then(d=>({numPages:d.numPages,getPage:async n=>{const page=await d.getPage(n);return {view:page.view,rotate:page.rotate,cleanup:()=>page.cleanup(),getTextContent:async()=>({items:many})};}})),destroy:()=>task.destroy()};};
+ const result=await read({...args,pages:[1],open:reader});assert.ok(result);assert.deepEqual(result.pages[0].items,many.map(x=>x.str));
+ many.at(-1).str=null;assert.equal(await read({...args,pages:[1],open:reader}),null);
+});

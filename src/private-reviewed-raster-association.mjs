@@ -45,8 +45,8 @@ const wordmarkLineShape=rows=>Array.isArray(rows)&&rows.length===2&&rows.every(x
 export const reviewedWordmarkLines=(rows,translation)=>wordmarkLineShape(rows)&&rows.join('')===translation?rows.slice():null;
 const digest=async s=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s))),x=>x.toString(16).padStart(2,'0')).join('');
 export const validReviewedRasterWords=(source,translation)=>
- typeof source==='string'&&/^[\p{L}\d*＊][^\r\n]{1,84}$/u.test(source)&&
- typeof translation==='string'&&/^[^\r\n]{1,70}$/u.test(translation)&&/\p{Script=Han}/u.test(translation);
+ typeof source==='string'&&/^[\p{L}\d*＊][^\r\n]+$/u.test(source)&&
+ typeof translation==='string'&&/^[^\r\n]+$/u.test(translation)&&/\p{Script=Han}/u.test(translation);
 export async function resolveReviewedRasterPage(entries,doc,page){
  if(!Array.isArray(entries)||typeof doc?.prepareReviewedRotatedRasterSlot!=='function'||
   !hex.test(doc.fileDigest??'')||!Number.isSafeInteger(page)||!doc.sections?.[page-1]||!globalThis.crypto?.subtle)return null;

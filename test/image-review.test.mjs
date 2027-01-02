@@ -45,6 +45,7 @@ test("closed placement first reason preserves exact prior admission ordering",()
  assert.deepEqual(imagePlacementDecision(entry,draft,null,0),{placement:"unverified",reason:"no-trusted-label"});
  assert.deepEqual(imagePlacementDecision({...entry,confidence:81},draft,draft.text,0),{placement:"unverified",reason:"confidence-below-placement"});
  assert.deepEqual(imagePlacementDecision({...entry,box:null},draft,draft.text,0),{placement:"anchor-blocked",reason:"missing-source-anchor"});
- assert.deepEqual(imagePlacementDecision({...entry,text:"A".repeat(86)},draft,draft.text,0),{placement:"anchor-blocked",reason:"source-label-length"});
+ assert.deepEqual(imagePlacementDecision({...entry,text:"Clean the roller and inspect the entire surface for any remaining particles before continuing."},draft,draft.text,0),{placement:"candidate",reason:"trusted-candidate"});
+ assert.deepEqual(imagePlacementDecision(entry,{text:"清潔滾輪，確認所有相關表面沒有殘留微粒，再依照原設備手冊的要求確認已完成清潔。".repeat(3)},draft.text,0),{placement:"candidate",reason:"trusted-candidate"});
  assert.deepEqual(imagePlacementDecision(entry,draft,draft.text,0),{placement:"candidate",reason:"trusted-candidate"});
 });

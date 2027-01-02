@@ -258,3 +258,10 @@ test('current independent graphic owner candidates are retained beyond 24 in bou
  assert.equal(graphicDraftPhysicalObservation(observation,[{ordinal:52,reason:'placed'}]),null);
  notes.result[50]='錯誤';assert.equal(lease.current(),false);notes.result[50]='清潔滾輪 5 mm';assert.equal(lease.current(),false);
 });
+
+test('a whole dense original label can enter independent measured geometry without character or candidate count gates',()=>{
+ const source='Clean the roller and inspect the entire surface for any remaining particles before continuing.',text='清潔滾輪並檢查整個表面是否有殘留微粒，再繼續操作。';
+ const entry=label(source),draft=target(text),args={entry,draft,labels:[entry],ordinal:0,maintenance:true,current:()=>true};
+ assert.ok(source.length>85);assert.ok(prepareGraphicDraftPreview(args));
+ assert.equal(prepareGraphicDraftPreview({...args,labels:[entry,label('foreign')]}),null);
+});

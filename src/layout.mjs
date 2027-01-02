@@ -348,17 +348,15 @@ export async function readNativeOutputText({bytes,pages,sections,current,signal,
   task=open(copyReviewedFixedBytes(sealed));
   const document=await task.promise;
   if(!live()||document.numPages!==refs.length)return null;
-  const out=[];let total=0,totalItems=0;
+  const out=[];
   for(const x of expected){
    const page=await document.getPage(x.p);
    if(!live()||!Array.isArray(page.view)||page.view.length!==4||x.box.some((v,i)=>page.view[i]!==v)||page.rotate!==x.r)return null;
    const content=await page.getTextContent({includeMarkedContent:false});
-   if(!live()||!Array.isArray(content?.items)||content.items.length>32000)return null;
+   if(!live()||!Array.isArray(content?.items))return null;
    const items=[];
    for(const item of content.items){
-    if(typeof item?.str!=='string'||item.str.length>16000)return null;
-    total+=item.str.length;totalItems++;
-    if(total>2000000||totalItems>200000)return null;
+    if(typeof item?.str!=='string')return null;
     items.push(item.str);
    }
    const text=items.join(' ').normalize('NFC').replace(/\s+/gu,' ').trim();
@@ -557,8 +555,8 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
     if(wordmarkLines!==undefined&&(!lines||!rasterGroup&&!embedded||!glyphInk))return null;
     const rect=q=>Array.isArray(q)&&q.length===4&&q.every(Number.isFinite)&&q[0]<q[2]&&q[1]<q[3];
     if(!Number.isSafeInteger(pageNo)||pageNo<1||pageNo>sections.length||![90,180,270].includes(rotation)||
-      typeof source!=='string'||!(/^[\p{L}\d*＊][^\r\n]{1,84}$/u.test(source))||
-      typeof translation!=='string'||!/^[^\r\n]{1,70}$/u.test(translation)||!/\p{Script=Han}/u.test(translation)||
+      typeof source!=='string'||!(/^[\p{L}\d*＊][^\r\n]+$/u.test(source))||
+      typeof translation!=='string'||!/^[^\r\n]+$/u.test(translation)||!/\p{Script=Han}/u.test(translation)||
       !rect(box)||!rect(figure)||!/^[a-f0-9]{64}$/u.test(sourceSha??'')||
       (embedded?cropSha!==undefined||cropWitnesses!==undefined:(cropSha===undefined)===(cropWitnesses===undefined))||cropSha!==undefined&&!/^[a-f0-9]{64}$/u.test(cropSha)||
       cropWitnesses!==undefined&&!reviewedRasterWitnesses(cropWitnesses)||
@@ -963,7 +961,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
   // Canonical visible-page evidence. The producer, filename, trailer and
   // metadata may differ; the extracted text and painted page must still agree.
   async function snapshotPageContent(onProgress){
-    if(!globalThis.crypto?.subtle||sections.length>120)return null;
+    if(!globalThis.crypto?.subtle)return null;
     const task=pdfjs.getDocument({...pipePDF(),data:new Uint8Array(documentBuffer.slice(0))});
     const digests=[];
     try {
@@ -3769,7 +3767,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
         }
         async function addNearCaption(t,context,rowId){
           const source=t.orig.trim();
-          if((originalPage.rotate??0)!==0||source.length>85||t.tr.length>70||!/[\p{Script=Han}]/u.test(t.tr))return false;
+          if((originalPage.rotate??0)!==0||!/[\p{Script=Han}]/u.test(t.tr))return false;
           const looksLikeLabel=/\b(?:before|after)\b/iu.test(source)
             ||(source===source.toUpperCase()&&/\b(?:chamber|degas|heater|view|section|detail)\b/iu.test(source));
           if(!looksLikeLabel||/[.!?]/u.test(source)||/^(?:do|press|remove|apply|clean|install|run)\b/iu.test(source))return false;
@@ -3780,7 +3778,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
         const selected=manual.map(note=>({...note,...pdfRepairRegion(note,s.view,photoRegions)}));
         for(const {source,translation,sourceBox,figure} of selected){
           const text=translation.trim();
-          const eligible=(originalPage.rotate??0)===0&&figure&&text.length<=70&&!/[\r\n]/u.test(text)&&/\p{Script=Han}/u.test(text);
+          const eligible=(originalPage.rotate??0)===0&&figure&&!/[\r\n]/u.test(text)&&/\p{Script=Han}/u.test(text);
           if(eligible){
             const center=(sourceBox[0]+sourceBox[2])/2;
             const placement=[center,figure[1],center,figure[3]];

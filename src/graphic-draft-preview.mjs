@@ -17,7 +17,7 @@ const overlaps=(a,b)=>a[0]<b[2]&&a[2]>b[0]&&a[1]<b[3]&&a[3]>b[1];
 const contains=(outer,inner)=>inner.every((v,i)=>i<2?v>=outer[i]:v<=outer[i]);
 const flags=['untranslated','caution','review','sourceConflict','issue','retryKind'];
 const clear=(o,k)=>{const d=o&&Object.getOwnPropertyDescriptor(o,k);return !d||'value' in d&&(d.value===undefined||d.value===null||d.value===false);};
-const dense=x=>Array.isArray(x)&&x.length<=1500&&Array.from({length:x.length},(_,i)=>Object.getOwnPropertyDescriptor(x,String(i))).every(d=>d&&'value' in d);
+const dense=x=>{if(!Array.isArray(x))return false;for(let i=0;i<x.length;i++){const d=Object.getOwnPropertyDescriptor(x,String(i));if(!d||!('value' in d))return false;}return true;};
 function rect(x){const q=own(x,'rect');const values=['x','y','w','h'].map(k=>own(q,k));return values.every(Number.isFinite)&&values[2]>0&&values[3]>0?[values[0],values[1],values[0]+values[2],values[1]+values[3]]:null;}
 // The 1.6pt preferred breathing room is not source ownership. Retain the
 // whole observed source box and use only available space inside the owning
@@ -30,7 +30,7 @@ function geometry(entry,labels){
  const sx=(b[2]-b[0])/(r[2]-r[0]),sy=(b[3]-b[1])/(r[3]-r[1]);
  const neighbors=[],wordRefs=own(entry,'sourceWordRects');
  const project=rr=>[b[0]+(rr[0]-r[0])*sx,b[3]-(rr[3]-r[1])*sy,b[0]+(rr[2]-r[0])*sx,b[3]-(rr[1]-r[1])*sy];
- if(wordRefs!==undefined&&(!dense(wordRefs)||!wordRefs.length||wordRefs.length>85||wordRefs.some(q=>!box(q)||!contains(r,q))))return null;
+ if(wordRefs!==undefined&&(!dense(wordRefs)||!wordRefs.length||wordRefs.some(q=>!box(q)||!contains(r,q))))return null;
  const words=wordRefs?wordRefs.map(q=>project(q).map((v,i)=>i<2?Math.max(b[i],v):Math.min(b[i],v))):[];
  if(words.some(q=>!box(q)||!contains(b,q)))return null;
  for(const other of labels)if(other!==entry){
@@ -66,7 +66,7 @@ function cleanDraft(entry,draft,maintenance,repairDraft=null,labels=null,ordinal
  const source=own(entry,'text'),target=own(draft,'text'),c=own(entry,'confidence');
  const screened=screenedDraft!==null&&readScreenedWholeDraft(screenedDraft,draft,source);
  if(own(entry,'kind')!=='label'||!['readingOnly','sourceGroupedObservation','bulkImageSourceHeld','maskedOwnerGapReading','lowConfidenceSourceObservation'].every(k=>clear(entry,k))||
-    !Number.isFinite(c)||c<82||c>100||typeof source!=='string'||typeof target!=='string'||source.length<2||source.length>85||target.length>70||/[\r\n\uFFFD\uFFFC]/u.test(source+target)||target===source||! /\p{Script=Han}/u.test(target)||
+    !Number.isFinite(c)||c<82||c>100||typeof source!=='string'||typeof target!=='string'||source.length<2||/[\r\n\uFFFD\uFFFC]/u.test(source+target)||target===source||! /\p{Script=Han}/u.test(target)||
     !(repairDraft===null?flags.every(k=>trustedPreview&&k==='review'||screened&&(k==='review'||k==='retryKind')||clear(draft,k)):currentGraphicRepair(entry,draft,repairDraft,labels,ordinal))||translationIssues(source,target,maintenance).length||!printedNumericInvariant(source,target).exact||!acceptsApprovedEtchText(source,target)||!acceptsApprovedBrandText(source,target))return null;
  return {source,target,confidence:c};
 }
@@ -136,7 +136,7 @@ export function graphicDraftBindingObservation(section,delivered=null){
 const physicalReasons=new Set(['placed','reviewed-control-preserve-original','budget-deferred','figure-mismatch','rotated-page','text-unverified','box-outside-figure','flat-backdrop','flat-draft-current-held','flat-draft-exterior-held','flat-draft-owner-held','flat-draft-protected-held','flat-draft-target-held','flat-font-fit','flat-owner-boundary','flat-pixel-size','flat-protected-overlap','flat-small-ink-color-held','flat-small-ink-geometry-held','flat-small-normalized-white-held','flat-small-owner-held','flat-small-proof-budget-held','flat-small-target-held','flat-small-white-held','flat-source-proof','flat-source-size','flat-stamp-held','flat-render-error','flat-protected-owner-held','flat-small-normalized-alpha','flat-small-normalized-dark-background','flat-small-normalized-detached-ink','flat-small-normalized-dimensions','flat-small-normalized-edge','flat-small-normalized-ink-density-or-contrast','flat-small-normalized-lighter-pigment','flat-small-normalized-mixed-pigment','flat-tight-source-held','flat-tight-host-held','flat-tight-target-held','flat-tight-exterior-held','flat-tight-current-held','other-held']);
 const backdropReasons=new Set(['alpha','dark-background','detached-ink','dimensions','edge','ink-density-or-contrast','lighter-pigment','mixed-pigment','foreign-background','background-unresolved','foreign-ink','ink-unresolved','connected-foreign','unowned-component','word-ink-unresolved']);
 export function graphicDraftPhysicalObservation(binding,attempts){
- if(!binding||!Array.isArray(binding.ordinals)||binding.ordinals.length<1||binding.ordinals.length>1500||new Set(binding.ordinals).size!==binding.ordinals.length||binding.ordinals.some(n=>!Number.isSafeInteger(n)||n<1||n>1500)||!['bound','held'].includes(binding.binding)||!['current','not-current'].includes(binding.lease)||binding.binding==='held'&&binding.lease==='current'||!Array.isArray(attempts)||attempts.length>binding.ordinals.length)return null;
+ if(!binding||!Array.isArray(binding.ordinals)||binding.ordinals.length<1||new Set(binding.ordinals).size!==binding.ordinals.length||binding.ordinals.some(n=>!Number.isSafeInteger(n)||n<1)||!['bound','held'].includes(binding.binding)||!['current','not-current'].includes(binding.lease)||binding.binding==='held'&&binding.lease==='current'||!Array.isArray(attempts)||attempts.length>binding.ordinals.length)return null;
  const rows=[];for(const r of attempts){
   if(!r||!binding.ordinals.includes(r.ordinal)||rows.some(q=>q.ordinal===r.ordinal)||binding.lease!=='current')return null;
   rows.push({ordinal:r.ordinal,reason:physicalReasons.has(r.reason)?r.reason:'other-held',backdrop:backdropReasons.has(r.backdrop)?r.backdrop:null,outer:['committed','held','stale','invalid','cancelled'].includes(r.outer)?r.outer:null,conflictingStamp:r.conflictingStamp===true,...(r.reason==='placed'&&r.sourceMask&&['raster','vector'].includes(r.sourceMask.kind)&&['tight','varied'].includes(r.sourceMask.mode)&&Number.isSafeInteger(r.sourceMask.pixels)&&r.sourceMask.pixels>0&&r.sourceMask.pixels<=350000?{sourceMask:{kind:r.sourceMask.kind,mode:r.sourceMask.mode,pixels:r.sourceMask.pixels}}:{})});

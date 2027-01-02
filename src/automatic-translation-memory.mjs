@@ -34,17 +34,16 @@ const similarTitle=[
 const recognized=s=>isNamedCorrectionScope(s)||extraTitles.some(([scope])=>scope===s);
 const scopeOfTitle=title=>namedCorrectionHeading(title)??extraTitles.find(([,pattern])=>pattern.test(title))?.[0];
 function scopeInspection(sections){
- if(!Array.isArray(sections)||!sections.length||sections.length>1200)return null;
- let front=null, seen=null, count=0;
+ if(!Array.isArray(sections)||!sections.length)return null;
+ let front=null, seen=null;
  for(const [page,section] of sections.entries()){
   const units=section?.units;
   if(!Array.isArray(units))return null;
   for(const [unit,item] of units.entries()){
    // Do not silently certify a document if its scan could not finish.
    const text=item?.text;
-   if(typeof text!=='string'||text.length>120000)return null;
+   if(typeof text!=='string')return null;
    for(const chunk of text.split(/\r?\n/u)){
-    if(++count>180000)return null;
     if(chunk.length>180)continue;
     const title=norm(chunk.normalize('NFKC'));
     const scope=scopeOfTitle(title);

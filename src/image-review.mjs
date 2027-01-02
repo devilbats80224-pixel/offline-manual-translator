@@ -25,8 +25,6 @@ export function imagePlacementDecision(entry, translated, trusted, candidateCoun
  if(entry.confidence<82)return result("unverified","confidence-below-placement");
  if(!/\p{Script=Han}/u.test(translated.text))return result("unverified","no-target-han");
  if(!entry.box||!entry.figure)return result("anchor-blocked","missing-source-anchor");
- if(entry.text.length>85)return result("anchor-blocked","source-label-length");
- if(translated.text.length>70)return result("anchor-blocked","target-label-length");
  return result("candidate","trusted-candidate");
 }
 export function imagePlacementDisposition(entry,translated,trusted,candidateCount){return imagePlacementDecision(entry,translated,trusted,candidateCount).placement;}
