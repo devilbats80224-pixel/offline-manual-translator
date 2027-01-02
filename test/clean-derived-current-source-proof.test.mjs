@@ -124,3 +124,13 @@ test('actual exact TEOS and TEL RIE originals independently bind every raster an
   const prior=readEarlyBundledDraft({sha:p.rawSHA,bytes:p.rawBytes,recipe:p.recipe}),task=getDocument({data:new Uint8Array(input),verbosity:VerbosityLevel.ERRORS});try{const pg=await(await task.promise).getPage(page),r=await readCleanDerivedPageSourceExpectation(p,prior.body[page-1],pg,page);assert.equal(r.native.rasters,rasters);assert.equal(r.native.owners.length,owners);assert.equal(r.native.unboundRaster,0);}finally{await task.destroy();}
  }
 });
+
+test('Fo20 exact current native whole approved target may move word boundaries without accepting unapproved or missing meaning',async()=>{
+ const {cleanApprovedNativeWholeEquivalent}=await import('./clean-derived-current-source-proof.mjs'),{readEarlyBundledDraft}=await import('../src/reviewed-results-pack.mjs'),{readAcceptedPageAssociation}=await import('../src/reviewed-accepted-page-associations.mjs'),{default:publicPhrases}=await import('../src/public-technical-phrase-pack.json',{with:{type:'json'}});
+ const p=packs.find(x=>x.id==='foamtec-20'),page=6,e=readEarlyBundledDraft({sha:p.rawSHA,bytes:p.rawBytes,recipe:p.recipe}).body[page-1],ids=[6,7],source=ids.map(i=>e.lines[i]).join(' '),a=readAcceptedPageAssociation({edition:p.rawSHA,page,kind:'body-group',source}),q={source:e.lines.slice(),target:e.result.slice()},rows=publicPhrases.find(x=>x.group==='foamtec-20-role-v8-6-7').rows;
+ for(const r of rows)q.target[r.index]=r.target;
+ assert.equal(H(q.target[6].replace(/\s/gu,'')),'96c51bac85d0ee0ad037f9b044df354d55a83a109060eb919a8f81da23f09d3a');assert.equal(H(q.target[7].replace(/\s/gu,'')),'9e38054f4520c356f717ebf1d4ac29c7d0f529883b2b11355e8bc6f792ebd33a');assert.equal(q.target.slice(6,8).join(''),a.translation);
+ const g={ordinals:ids,sourceSHA:a.sourceSHA,targetSHA:a.targetSHA,evidenceSHA:a.evidenceSHA},args={edition:p.rawSHA,page,expected:e,actual:q,groups:[g]};
+ assert.deepEqual([...cleanApprovedNativeWholeEquivalent(args)],ids);
+ for(const changes of [{groups:[]},{groups:[{...g,evidenceSHA:'f'.repeat(64)}]},{edition:'f'.repeat(64)},{page:5},{actual:{...q,target:q.target.map((s,i)=>i===7?s.replace('完整遵循','') :s)}},{actual:{...q,target:q.target.map((s,i)=>i===7?s.replace('Foamtec International','') :s)}},{actual:{...q,source:q.source.map((s,i)=>i===6?s+' changed':s)}},{expected:{...e,result:e.result.map((s,i)=>i===6?'任意翻譯':s)}}])assert.equal(cleanApprovedNativeWholeEquivalent({...args,...changes}).size,0);
+});

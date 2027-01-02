@@ -11,6 +11,7 @@ import {PDFDocument,PDFName,PDFDict,PDFRawStream,decodePDFRawStream} from 'pdf-l
 import {getDocument,OPS,VerbosityLevel} from 'pdfjs-dist/legacy/build/pdf.mjs';
 import {extractNativePdfPageText} from '../src/native-page-text.mjs';
 import {rasterBounds,namedOrthogonalRasterPlacements} from '../src/pdf-image-bounds.mjs';
+import {readCurrentApprovedNativeWholeGroups} from '../src/approved-native-group-source.mjs';
 import {exactStripCompositeSource} from '../src/reviewed-adjacent-graphic-label.mjs';
 import {fo10TiledRasterPartition,verifyFo10TiledCover} from '../src/fo10-tiled-cover-source.mjs';
 import {readCurrentRaisedMarkSourceVariant} from '../src/current-raised-mark-source-variant.mjs';
@@ -153,9 +154,10 @@ export async function readCleanDerivedPageSourceExpectation(p,body,pg,page){
  const sourceCurrent=norm(source.join(' '))===norm(old.join(' '))||norm(source.join(' '))===norm(body.lines.join(' '));
  if(variant){need(variant.sourceOnly===true&&variant.paintAuthority===false&&variant.saveAuthority===false&&variant.requiresFreshVisual===true&&same(variant.body.lines,source),'exact current raised source variant',{page});body=variant.body;}
  else need(sourceCurrent,'original native source roster differs from reviewed source',{page});
- const sourceSections=Array.from({length:page},(_,i)=>i===page-1?section:null),sourceDoc={fileDigest:p.rawSHA,sections:sourceSections};
+ const sourceSections=Array.from({length:page},(_,i)=>i===page-1?section:null),sourceDoc={fileDigest:p.rawSHA,sections:sourceSections,renderComparison(){throw Error('source-only fixture');}};
  sourceDoc.nativeSourceItemAt=bindNativeItemOwnershipDocument(sourceSections,p.rawSHA);
  body=readCleanDerivedPublisherConjunctionBody({doc:sourceDoc,section,body});
+ const approvedWholeGroups=readCurrentApprovedNativeWholeGroups(sourceDoc,page).filter(g=>g.current()&&g.sourceOnly===true&&g.paintAuthority===false).map(g=>Object.freeze({ordinals:g.ordinals,sourceSHA:g.sourceSHA,targetSHA:H(g.expectedTarget),evidenceSHA:g.approvedEvidenceSHA}));
  const rasterReceipts=[],rasters=rasterBounds(list,OPS,{onRasterPaint:r=>rasterReceipts.push(r)}),q=readRetainedSearchablePage(p,page)??readRecoveredReviewedPreviewPage(p,page),record=q?.record;
  let tiledPartition=null;
  if(record?.tiledCoverReview){
@@ -172,7 +174,7 @@ export async function readCleanDerivedPageSourceExpectation(p,body,pg,page){
  // Count uncovered tiles through their real aggregate source owner, not
  // whether a tile sits on the border of a separately reviewed inner crop.
  const partition=tiledPartition??stripPartition,unboundRaster=partition?partition.filter(o=>!covered(o.box)).reduce((n,o)=>n+o.count,0):rasters.filter(o=>!covered(o)).length;
- const native={page,view:pg.view.slice(),rotation:pg.rotate,userUnit:pg.userUnit??1,annotations:annotationIdentity(await pg.getAnnotations({intent:'any'})),owners,rasters:rasters.length,unboundRaster};
+ const native={page,view:pg.view.slice(),rotation:pg.rotate,userUnit:pg.userUnit??1,annotations:annotationIdentity(await pg.getAnnotations({intent:'any'})),approvedWholeGroups:Object.freeze(approvedWholeGroups),owners,rasters:rasters.length,unboundRaster};
  return {native,body,requiresFreshVisual:variant?.requiresFreshVisual===true};
 }
 
@@ -219,6 +221,22 @@ export function cleanCurrentApprovedBodyTargetEquivalent({edition,page,source,ex
  const terms=new Map(),projected=projectRequiredTerminology(source,a.translation,terms);
  return currentRequiredReadingEquivalent(source,a.translation,projected,terms)&&currentRequiredReadingEquivalent(source,actual,projected,terms);
 }
+// Account for a current approved complete native semantic group, even when
+// its translated words are broken at different original member boundaries.
+// The prior oracle must itself be an approved whole or exact approved
+// separate member vector, and only the whole current canonical target is
+// admissible. A changed or untranslated unrelated owner never disappears.
+export function cleanApprovedNativeWholeEquivalent({edition,page,expected,actual,groups=[]}){
+ if(expected.lines.length!==actual.source.length||expected.result.length!==actual.target.length||!expected.lines.every((s,i)=>s===actual.source[i]))return new Set();
+ const out=new Set();
+ for(const g of groups){
+  const ids=g.ordinals;if(!Array.isArray(ids)||ids.length<2||ids.some((n,i)=>!Number.isSafeInteger(n)||n<0||n>=expected.lines.length||i&&n!==ids[i-1]+1||out.has(n)))continue;
+  const source=ids.map(i=>actual.source[i]).join(' '),prior=ids.map(i=>expected.result[i]).join(''),target=ids.map(i=>actual.target[i]).join(''),scope={edition,page,kind:'body-group'},a=readAcceptedPageAssociation({...scope,source}),p=readPositiveApprovedSense(source,scope);
+  if(!a||p?.scope!=='exact-source-origin'||a.evidenceSHA!==g.evidenceSHA||a.sourceSHA!==g.sourceSHA||a.targetSHA!==g.targetSHA||p.targetSHA!==g.targetSHA||norm(target)!==norm(a.translation)||!printedNumericInvariant(source,a.translation).exact||!conditionScreen(source,a.translation))continue;
+  if(norm(prior)!==norm(a.translation)&&ids.some(i=>{const s=expected.lines[i],r=readAcceptedPageAssociation({edition,page,kind:'body',source:s}),v=readPositiveApprovedSense(s,{edition,page,kind:'body'});return !r||v?.scope!=='exact-source-origin'||r.targetSHA!==v.targetSHA||norm(r.translation)!==norm(expected.result[i]);}))continue;
+  ids.forEach(i=>out.add(i));
+ }return out;
+}
 export function verifyCleanDerivedPairs(a,actual,kind){
  const rows=kind==='body'?a?.body:kind==='image'?a?.images:null;
  need(registered.has(a)&&rows&&Object.keys(actual).length===a.pages,'clean current source reading page count',{kind,actual:Object.keys(actual).length});
@@ -226,7 +244,8 @@ export function verifyCleanDerivedPairs(a,actual,kind){
   if(norm(q.source.join(' '))!==norm(r.lines.join(' ')))need(false,'clean source reading roster',{kind,page:i+1,expectedSourceSHA:H(norm(r.lines.join(' '))),actualSourceSHA:H(norm(q.source.join(' '))),ownerDiagnostics:cleanOwnerMismatchDiagnostics(r,q,{edition:a.sha,page:i+1,kind})});
   const actualTarget=norm(q.target.join(' ')),expectedTarget=norm(r.result.join(' '));
   if(actualTarget!==expectedTarget){
-   const equivalent=kind==='body'&&q.source.length===r.lines.length&&q.target.length===r.result.length&&r.lines.every((source,k)=>norm(source)===norm(q.source[k])&&(norm(r.result[k])===norm(q.target[k])||cleanCurrentApprovedBodyTargetEquivalent({edition:a.sha,page:i+1,source,expected:r.result[k],actual:q.target[k]})));
+   const groups=kind==='body'?cleanApprovedNativeWholeEquivalent({edition:a.sha,page:i+1,expected:r,actual:q,groups:a.native[i]?.approvedWholeGroups}):new Set();
+   const equivalent=kind==='body'&&q.source.length===r.lines.length&&q.target.length===r.result.length&&r.lines.every((source,k)=>norm(source)===norm(q.source[k])&&(groups.has(k)||norm(r.result[k])===norm(q.target[k])||cleanCurrentApprovedBodyTargetEquivalent({edition:a.sha,page:i+1,source,expected:r.result[k],actual:q.target[k]})));
    if(!equivalent)need(false,'clean exact approved whole reading',{kind,page:i+1,expectedTargetSHA:H(expectedTarget),actualTargetSHA:H(actualTarget),...cleanOwnerMismatchDiagnostics(r,q,{edition:a.sha,page:i+1,kind})});
   }
   count+=r.lines.length;
