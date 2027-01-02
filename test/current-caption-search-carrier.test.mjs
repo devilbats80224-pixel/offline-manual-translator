@@ -40,3 +40,12 @@ test('native PDF independently extracts exact whole-caption Chinese and preserve
  assert.equal(old.selectableRows,1);assert.equal(next.selectableRows,2);
  const task=getDocument({data:new Uint8Array(next.bytes),verbosity:VerbosityLevel.ERRORS});try{const pdf=await task.promise,read=await (await pdf.getPage(1)).getTextContent(),str=read.items.map(i=>i.str).join(' ');for(const [,target]of wordmarks)assert.ok(str.includes(target),str);assert.ok(str.includes('12V'));assert.ok(!str.includes('Foamtec International'));}finally{await task.destroy();}
 });
+test('R17 actual direct in-image UI source-owner cells are native searchable, same printed word on distinct cells remains two owners',()=>{
+ const src={...layout('reviewed-ui-source-cell',[168.96,397.3200000000001,184.8,403.9200000000001],[['START','開始']])[0],state:'ocr-image-text-replaced',sourceRowOrdinal:9,sourceOperatorIndex:1727,sourceBox:[169.2321582733813,396.9441498559078,185.10841726618705,403.68291066282427],anchor:[110.49,147.61,496.68,422.71000000000004]};
+ const adjacent={...src,kind:'reviewed-ui-adjacent-source-cell',state:'image-caption',sourceRowOrdinal:21,sourceBox:[220,400,230,409],box:[308.88000000000005,528.6600000000001,430.32000000000005,541.2]};
+ const output=run(frame([src,adjacent]));assert.equal(output.length,2);assert.deepEqual(output.map(x=>x.translation),['開始','開始']);
+ assert.equal(run(frame([src,{...src}])).length,1,'same exact owner does not duplicate');
+ assert.equal(run(frame([src,{...src,box:[210,397,225,405]}])).length,0,'conflicting positions for the exact same source owner cannot create a search carrier');
+ assert.equal(run(frame([{...src,sourceOperatorIndex:undefined}])).length,0);
+ assert.equal(run(frame([{...src,kind:undefined,sourceFragmentOnly:true,semanticApproved:false,fragmentIndex:0}])).length,0,'unverified fragment is not promoted to a whole native owner');
+});
