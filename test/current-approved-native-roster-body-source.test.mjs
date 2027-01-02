@@ -39,3 +39,18 @@ test('actual ordinary owner dispatcher prioritizes authenticated roster reading 
  assert.match(app,/if\(rosterReading\?\.current\(\)&&!groupOwner&&!conflict\)return \{u,a:\{text:rosterReading\.text,[^\n]*sourceOnlyCandidate:true[^\n]*acceptedCurrentBodyReceipt:rosterReading/u);
  assert.match(app,/readAcceptedNativeBodyOccurrence\(d\.acceptedCurrentBodyReceipt,\{doc:coverageDoc,section:s\}\)\?\?readApprovedNativeRosterBodyReading/u);
 });
+
+test('current exact source-bound damaged owner is excluded from unrelated generic neighboring regrouping, but no unrelated raw owner is reserved',()=>{
+ const app=fs.readFileSync(new URL('../src/app.mjs',import.meta.url),'utf8'),affected=new Map([[6,7],[7,8],[8,18]]);let count=0;
+ for(const pin of pins.entries.filter(x=>x.edition==='6b257c08507a149d252142216543f372a3c835b7af2f9fb9fba6625834a596e7'&&affected.has(x.page))){
+  const f=fixture(pin),index=affected.get(pin.page),u=f.section.units[index],exactRosterReadings=prepareApprovedNativeRosterBodyReadings(f);assert.ok(u.orig.includes('\ufffd'));assert.ok(exactRosterReadings.get(u)?.current());
+  const unowned=f.section.units.find((_,i)=>!pin.rows.some(r=>r.ordinal===i));assert.ok(unowned);assert.equal(exactRosterReadings.has(unowned),false);
+  // First actual predicate in the currently extracted generic grouping
+  // admission. The previous path could not see the current independent
+  // roster (all other generic predicates may be false).
+  const blocked=kind=>{const code=app.match(new RegExp('const '+kind+'=u=>([^|]+)\\|\\|','u'))?.[1];assert.ok(code);return new Function('exactRosterReadings','u','return '+code)(exactRosterReadings,u);};
+  assert.equal(blocked('logicalGroupBlocked'),true);assert.equal(blocked('intactLogicalSourceBlocked'),true);
+  assert.equal(readAcceptedNativeBodyOccurrence(exactRosterReadings.get(u),f),null);
+  count++;
+ }assert.equal(count,3);
+});

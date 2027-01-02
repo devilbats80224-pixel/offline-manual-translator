@@ -5,6 +5,11 @@ import {portableMemoryDTO,consumePortableMemory,mergePortableMemory} from './por
 import {consumeContextualFolderRestore} from './private-contextual-reviewed-batch.mjs';
 import {validateLocalMemoryRecycle,validateCorrectionTombstones,guardCorrectionPatch,guardLocalDraftPatch,guardAutomaticPatch} from './local-memory-recycle.mjs';
 export const durableMemoryName='paperflow-vetted-memory-v1';
+// Opaque evidence from the actual guarded native CAS and its independent
+// exact own readback. Never issued by a load, import, rebase or later read.
+const ownAutomaticMemoryReadbacks=new WeakMap();
+export function readOwnAutomaticMemoryReadback(token){const receipt=ownAutomaticMemoryReadbacks.get(token);return receipt??null;}
+
 const store='memory', key='vetted', version=1;
 // Imported backup retains all source/action metadata but does not mint a new
 // locally verified action. Existing reproof/explicit confirmation promotes it.
@@ -77,11 +82,12 @@ export function createDurableMemory({move,seed,validate}){
   }),
   // Read-only backup and recycle listings must not adopt another tab's write CAS.
   peek:()=>enqueue(async()=>{const record=await move();return record===undefined?null:checked(record);}),
-  save:(patch,{allowed=()=>true,approvedCorrection,expected=null}={})=>enqueue(async()=>{
+  save:(patch,{allowed=()=>true,approvedCorrection,expected=null,onOwnAutomaticReadback=null}={})=>enqueue(async()=>{
    if(!allowed())throw new DOMException('Local memory permission changed.','AbortError');
    if(!state)throw Error('Memory not ready');
    if(patch?.corrections!==undefined&&(state.correctionTombstones?.length||state.recycle?.some(x=>x.kind==='correction')))await guardCorrectionPatch(patch.corrections,state,approvedCorrection);
    try{
+    let ownAutomatic=null;
     const committed=await move(old=>{
      if(!allowed())throw new DOMException('Local memory permission changed.','AbortError');
      const current=checked(old);
@@ -89,9 +95,19 @@ export function createDurableMemory({move,seed,validate}){
      if(patch?.automatic!==undefined)guardAutomaticPatch(patch.automatic,current);
      if(current.revision!==state.revision)throw Error('Memory changed in another tab');
      if(expected!==null&&(!expected||typeof expected!=='object'||Object.keys(expected).some(k=>!Object.hasOwn(current.data,k)||current.data[k]!==expected[k])))throw Error('Memory payload changed in another tab');
-     return {...current,revision:current.revision+1,cleared:false,data:validate({...current.data,...patch})};
+     const next={...current,revision:current.revision+1,cleared:false,data:validate({...current.data,...patch})};
+     if(typeof onOwnAutomaticReadback==='function'&&Object.keys(patch).length===1&&typeof patch.automatic==='string'&&next.data.automatic===patch.automatic&&
+       expected&&['automatic','corrections','glossary'].every(k=>Object.hasOwn(expected,k)&&typeof expected[k]==='string'&&expected[k]===current.data[k])&&expected.automatic!==patch.automatic)
+      ownAutomatic=Object.freeze({beforeAutomatic:expected.automatic,afterAutomatic:patch.automatic,beforeRevision:current.revision,afterRevision:next.revision});
+     return next;
     });
-    return await read(checked(committed));
+    const candidate=checked(committed),readback=await read(candidate);
+    if(ownAutomatic&&readback.revision===ownAutomatic.afterRevision&&readback.revision===candidate.revision&&readback.data.automatic===ownAutomatic.afterAutomatic&&
+      JSON.stringify(readback)===JSON.stringify(candidate)){
+     const token=Object.freeze({});ownAutomaticMemoryReadbacks.set(token,ownAutomatic);
+     try{onOwnAutomaticReadback(token);}catch{/* Readback observer cannot alter the successful durable transaction. */}
+    }
+    return readback;
    }catch(e){try{await recover();}catch{}throw e;}
   }),
   changeRecycle:(transform,{allowed=()=>true,backupFence=null}={})=>enqueue(async()=>{

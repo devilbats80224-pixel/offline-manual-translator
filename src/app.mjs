@@ -6061,7 +6061,7 @@ async function flushCurrentContextualQueue(job,allowDelayedRetry){
   const base=automaticMemory,bytes=automaticMemoryStoredBytes,basis=automaticMemoryBasis;
   if(!basis)return;const allowed=()=>lease()&&automaticMemory===base&&automaticMemoryStoredBytes===bytes&&automaticMemoryBasis===basis;
   if(!allowed())return;let report;
-  const qaWrite=typeof authorizedFreshQaCapture==='function'&&authorizedFreshQaCapture(job)?freshQaAutomaticProvenance.stage(base,true):null;
+  const qaWrite=typeof authorizedFreshQaCapture==='function'&&authorizedFreshQaCapture(job)?freshQaAutomaticProvenance.stage(base,true,bytes):null;
   const next=learnVerifiedContextualTranslations(base,tokens,{allowed,onReport:r=>{report=r;},onVerifiedRow:qaWrite?.observe});
   if(!allowed())return;capacity=!!report?.capacityHeld;
   const exact=serializeAutomaticMemory(next);
@@ -6070,7 +6070,7 @@ async function flushCurrentContextualQueue(job,allowDelayedRetry){
    const resolved=tokens.filter(t=>verifiedContextualAssociationResolved(next,t));
    const fresh=changed&&ownWriteConfirmed?captureFreshGenericAssociationReceipts({base,next,tokens:resolved,read:readVerifiedContextualLearning,active:allowed,serialize:serializeAutomaticMemory,beforeBytes:bytes,observedBytes,ownWriteConfirmed}):[];
    if(!allowed())return;
-   const stored=changed?exact:bytes;if(changed&&ownWriteConfirmed)qaWrite?.commit({next,observedBytes,ownWriteConfirmed,allowed});automaticMemory=next;automaticMemoryStoredBytes=stored;
+   const stored=changed?exact:bytes;automaticMemory=next;automaticMemoryStoredBytes=stored;
    const confirmed=await settleExactPendingAssociationBatch(resolved,t=>clearResolvedPendingVerifiedAssociation(pendingAssociationStorage(),next,t));
    if(!lease()||automaticMemory!==next||automaticMemoryStoredBytes!==stored)return;
    for(let i=queue.length-1;i>=0;i--)if(resolved.includes(queue[i]))queue.splice(i,1);
@@ -6093,7 +6093,7 @@ async function flushCurrentContextualQueue(job,allowDelayedRetry){
    automaticMemory=fresh;automaticMemoryStoredBytes=data.automatic;continue;
    }catch{return;}}
   try{
-   const readback=await vettedMemory.save({automatic:exact},{allowed,expected:{automatic:bytes,corrections:basis.corrections,glossary:basis.glossary}});
+   const readback=await vettedMemory.save({automatic:exact},{allowed,expected:{automatic:bytes,corrections:basis.corrections,glossary:basis.glossary},onOwnAutomaticReadback:qaWrite?receipt=>qaWrite.commitOwnReadback({next,receipt}):null});
    if(readback?.data?.automatic===exact&&allowed()){await publish(true,readback.data.automatic,true);return;}
   }catch{}
   if(!allowed())return;
@@ -6201,7 +6201,7 @@ async function learnFinishedJob(job){
  const allowed=()=>baseAllowed()&&typedTokens.every(t=>readNativeTypedOccurrence(t)!==null)&&(!typedProofRows.length||(()=>{const checks=translationAssociationProposalsCurrent(doc,output,typedProofRows);return checks.length===typedProofRows.length&&checks.every(Boolean);})());
  if(!allowed()||!proposals.length&&!typedTokens.length){job.associationBatchState='no-current-proposals';return;}
  let batchReport=null,typedReport=null;
- const qaWrite=typeof authorizedFreshQaCapture==='function'&&authorizedFreshQaCapture(job)?freshQaAutomaticProvenance.stage(savedState,true):null;
+ const qaWrite=typeof authorizedFreshQaCapture==='function'&&authorizedFreshQaCapture(job)?freshQaAutomaticProvenance.stage(savedState,true,savedBytes):null;
  const ordinary=proposals.length?await learnFinishedTranslations(savedState,proposals,{completed:true,allowed,completeBatch:true,sourceGuard:currentSource,onReport:r=>{batchReport=r;},onVerifiedRow:qaWrite?.observe,verify:(source,translation,row)=>
     verifyAutomaticRelation(source,translation,terms,maintenanceRenderingContext(doc,row.page,chamberScope,undefined,cassetteFeedContext,scope))}):savedState;
  const memory=typedTokens.length?learnNativeTypedOccurrenceTranslations(ordinary,typedTokens,{allowed,onReport:r=>{typedReport=r;},onVerifiedRow:qaWrite?.observe}):ordinary;
@@ -6211,7 +6211,7 @@ async function learnFinishedJob(job){
  try{
   // Existing CAS save performs independent readback. No changes to manual
   // corrections, source-bound bundled entries, storage cap or permission.
-  const exact=serializeAutomaticMemory(memory),readback=await vettedMemory.save({automatic:exact},{allowed,expected:{automatic:savedBytes,corrections:savedBasis.corrections,glossary:savedBasis.glossary}});if(readback?.data?.automatic!==exact)return;queueFolderBackup();if(allowed()&&automaticMemory===savedState){qaWrite?.commit({next:memory,observedBytes:readback.data.automatic,ownWriteConfirmed:true,allowed});automaticMemory=memory;automaticMemoryStoredBytes=exact;refreshMemory();if(batchReport){job.automaticBatchSummary={...batchReport,durableReadback:true,changed:true};job.associationBatchState='readback-confirmed';}}}
+  const exact=serializeAutomaticMemory(memory),readback=await vettedMemory.save({automatic:exact},{allowed,expected:{automatic:savedBytes,corrections:savedBasis.corrections,glossary:savedBasis.glossary},onOwnAutomaticReadback:qaWrite?receipt=>qaWrite.commitOwnReadback({next:memory,receipt}):null});if(readback?.data?.automatic!==exact)return;queueFolderBackup();if(allowed()&&automaticMemory===savedState){automaticMemory=memory;automaticMemoryStoredBytes=exact;refreshMemory();if(batchReport){job.automaticBatchSummary={...batchReport,durableReadback:true,changed:true};job.associationBatchState='readback-confirmed';}}}
  catch{/* Manual corrections and the current translation are untouched. */}
  }finally{if(job.contextualBatchSummary?.durableReadback===true)await finalizeIncrementalGenericCompletion(job);}
 }
@@ -7087,13 +7087,13 @@ async function translateJobs(selection=jobs,{focusPage=0,bodyFigurePrefetch=null
          findScopedCorrection(correctionSnapshot,scope,source)!==null||findScopedCorrection(correctionSnapshot,exactScope,source)!==null||
          !compatibleReviewedParagraphTerms(terms,j.profile,source)||[...(terms.userKeys??[])].some(k=>typeof k!=='string'||!k.length||source.toLowerCase().includes(k.toLowerCase()));
         bindPublicSplitClipPrimaryReadings(publicTechnical,{doc:coverageDoc,section:s,byUnit:splitClipByUnit,blocked:splitClipTechnicalBlocked,current:splitClipCurrent});
-        const logicalGroupBlocked=u=>ordinaryRetainedSingles?.has(u)||splitClipOwners.has(u)||publicTechnicalPhraseReading(publicTechnical,u)?.splitClipPrimary===true||batchOverridden(u)||(()=>{const t=splitClipByUnit.get(u),r=t&&readSplitClipNativeInput(t,coverageDoc,s.p,u);return !r||r.kind!=='damaged-ligature'||logicalGroupSourceBlocked(r.source);})();
+        const logicalGroupBlocked=u=>exactRosterReadings.get(u)?.current()===true||ordinaryRetainedSingles?.has(u)||splitClipOwners.has(u)||publicTechnicalPhraseReading(publicTechnical,u)?.splitClipPrimary===true||batchOverridden(u)||(()=>{const t=splitClipByUnit.get(u),r=t&&readSplitClipNativeInput(t,coverageDoc,s.p,u);return !r||r.kind!=='damaged-ligature'||logicalGroupSourceBlocked(r.source);})();
         const logicalGroupClaims=[...splitClipByUnit.values()];
         // The intact neighbor of a damaged group is not automatically a
         // candidate. Preserve every earlier source/owner/batch/correction
         // authority, then independently preflight its complete ordinary
         // reading and automatic memory before assigning any group owner.
-        const intactLogicalSourceBlocked=u=>syntheticTargets.has(u)||recoveredTargets.has(u)||publicSeedReadings.has(u)||bundledBackfillReadings.has(u)||historicalDraftReadings.has(u)||recoveredHistoricalOwners.has(u)||batchOverridden(u)||logicalGroupSourceBlocked(u.orig)||builtIn.has(u)||reviewedMemory.actions.has(u)||batchReadings.has(u)||privateRows?.get(u)!=null||
+        const intactLogicalSourceBlocked=u=>exactRosterReadings.get(u)?.current()===true||syntheticTargets.has(u)||recoveredTargets.has(u)||publicSeedReadings.has(u)||bundledBackfillReadings.has(u)||historicalDraftReadings.has(u)||recoveredHistoricalOwners.has(u)||batchOverridden(u)||logicalGroupSourceBlocked(u.orig)||builtIn.has(u)||reviewedMemory.actions.has(u)||batchReadings.has(u)||privateRows?.get(u)!=null||
           publicTechnicalPhraseReading(publicTechnical,u)||readApprovedDomainRelation(u.text,renderContext.nativePageLines,renderContext)!==null||verifiedRecoveryForPdfUnit(s,u,coverageDoc.fileDigest)||
           currentFilenameFooter(j,u,renderContext,s.units.indexOf(u),terms,correctionSnapshot)||verifiedInstitutionHeaderLiteral(u.text,{...renderContext,sourceOrdinal:s.units.indexOf(u)});
         const groupMemory=automaticMemory,groupMemoryStamp=logicalGroupClaims.length?serializeAutomaticMemory(groupMemory):null;

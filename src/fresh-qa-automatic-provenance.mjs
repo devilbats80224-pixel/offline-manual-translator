@@ -1,3 +1,4 @@
+import {readOwnAutomaticMemoryReadback} from './local-durable-memory.mjs';
 // Test-only authority for existing automatic-memory CAS outputs. Ordinary
 // product readers never use this ledger unless the exact fresh canonical QA
 // hook attests the selected job. No stored/imported proof can mint a row.
@@ -14,16 +15,17 @@ export function createFreshQaAutomaticProvenance({bundled,serialize}={}){
    return ledgerBytes===serialize(rows)&&stamps.size===rows.length&&rows.every(r=>stamps.get(r.key)===stamp(r));
   }catch{return false;}
  };
- const stage=(base,authorized)=>{
-  if(!current(base,authorized))return null;
+ const stage=(base,authorized,expectedBytes=serialize(base))=>{
+  if(!current(base,authorized)||expectedBytes!==serialize(base)&&!(expectedBytes===''&&base.length===0))return null;
   const observed=new Map(),observedPositiveKeys=new Set();
   let closed=false;
   return Object.freeze({
    observe(row,{nonAuthority:conflict=false}={}){if(closed)return;if(positive(row)&&!conflict){observed.set(row,stamp(row));observedPositiveKeys.add(row.key);}else if(conflict&&nonAuthority(row))observed.set(row,stamp(row));},
-   commit({next,observedBytes,ownWriteConfirmed,allowed}={}){
+   commitOwnReadback({next,receipt}={}){
     try{
      if(closed)return false;closed=true;
-     if(ownWriteConfirmed!==true||allowed?.()!==true||!current(base,authorized)||!Array.isArray(next)||serialize(next)!==observedBytes)return false;
+     const own=readOwnAutomaticMemoryReadback(receipt);
+     if(!own||own.beforeAutomatic!==expectedBytes||own.afterRevision!==own.beforeRevision+1||!current(base,authorized)||!Array.isArray(next)||serialize(next)!==own.afterAutomatic)return false;
      const oldByKey=new Map(base.map(r=>[r.key,r])),nextByKey=new Map(next.map(r=>[r.key,r]));
      if(nextByKey.size!==next.length||base.some(r=>!nextByKey.has(r.key)))return false;
      for(const r of next){
@@ -33,8 +35,8 @@ export function createFreshQaAutomaticProvenance({bundled,serialize}={}){
       if(nonAuthority(r)){if(!old&&!observedPositiveKeys.has(r.key))return false;continue;}
       if(!positive(r)||old&&(old.blocked||old.translation!==r.translation))return false;
      }
-     if(allowed()!==true||!current(base,authorized))return false;
-     ledgerBytes=observedBytes;stamps=stampsFor(next);return true;
+     if(!current(base,authorized))return false;
+     ledgerBytes=own.afterAutomatic;stamps=stampsFor(next);return true;
     }catch{return false;}
    }
   });
