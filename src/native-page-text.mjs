@@ -1,7 +1,7 @@
 import {mayHaveFo10TiledCover,projectFo10TiledCover,verifyFo10TiledCover} from './fo10-tiled-cover-source.mjs';
 import {mayHaveAuthoredLayoutMarkers,projectAuthoredLayoutMarkers,verifyAuthoredLayoutMarkerProjection} from './native-authored-layout-marker.mjs';
 import {nativeAuthoredOutlinePrefixes,isNativeOutlineMeasuredContinuation} from './native-outline-prefix.mjs';
-import {nativeLineSourceProjection,recordNativeItemOwnership,nativeItemOwnershipForPage,nativeOwnedLineIndicesForPage,captureNativeRawGraphLease} from './native-item-ownership.mjs';
+import {nativeLineSourceProjection,recordNativeItemOwnership,nativeItemOwnershipForPage,nativeOwnedLineIndicesForPage,readNativeOwnedLineMembershipBatch,captureNativeRawGraphLease} from './native-item-ownership.mjs';
 import {nativeTemperatureRangeSource} from './native-temperature-range-source.mjs';
 import {recordNativeRaisedDegreeGroups} from './native-raised-degree-groups.mjs';
 import {recoverNativeRunInCelsiusSourceRows,recordNativeRunInCelsiusSourceGroups,nativeRunInCelsiusSourceGroups} from './native-run-in-celsius-source.mjs';
@@ -211,25 +211,28 @@ function readNativePreviousOwnerMap(raw,section,projection){
   let valid=true;
   const current=()=>{if(!valid||record.invalid)return false;try{
    if(!groupsCurrent())return valid=false;
-   const a=nativeItemOwnershipForPage(legacy),b=nativeItemOwnershipForPage(section);
-   if(!a||!b||a.itemCount!==prior.itemCount||b.itemCount!==now.itemCount)return valid=false;
-   // The source-recovery lease already rechecks the full original raw
-   // item graph; do not rehash every selected raw line on each read.
-   return valid=[...selectedPairs].every(([{from,to,stamp},lines])=>signature(a.rows[from])===stamp&&signature(b.rows[to])===stamp&&
-     JSON.stringify(nativeOwnedLineIndicesForPage(legacy,from,raw))===lines&&JSON.stringify(nativeOwnedLineIndicesForPage(section,to,raw))===lines)&&groupsCurrent();
+   const pairs=[...selectedPairs],a=pairs.length?readNativeOwnedLineMembershipBatch(legacy,pairs.map(([p])=>p.from),raw):null,b=pairs.length?readNativeOwnedLineMembershipBatch(section,pairs.map(([p])=>p.to),raw):null;
+   const ca=pairs.length?a?.census:nativeItemOwnershipForPage(legacy),cb=pairs.length?b?.census:nativeItemOwnershipForPage(section);
+   if(!ca||!cb||ca.itemCount!==prior.itemCount||cb.itemCount!==now.itemCount)return valid=false;
+   // Every selected row remains exact, but each of the two authenticated
+   // source projections reads its whole owner census only once per check.
+   return valid=pairs.every(([{from,to,stamp},lines])=>signature(ca.rows[from])===stamp&&signature(cb.rows[to])===stamp&&
+     JSON.stringify(a.lines.get(from))===lines&&JSON.stringify(b.lines.get(to))===lines)&&groupsCurrent();
   }catch{return valid=false;}};
   const map=ordinals=>{
    if(!Array.isArray(ordinals)||!ordinals.length||ordinals.length>20||ordinals.some((n,k)=>!Number.isSafeInteger(n)||n<0||k&&n!==ordinals[k-1]+1)||!current())return null;
    const claims=ordinals.map(n=>byOld.get(n)),selected=claims.map(p=>p?.to);
    if(selected.some((n,i)=>!Number.isSafeInteger(n)||i&&n!==selected[i-1]+1))return null;
-   const a=nativeItemOwnershipForPage(legacy),b=nativeItemOwnershipForPage(section);
+   const a=readNativeOwnedLineMembershipBatch(legacy,claims.map(p=>p.from),raw),b=readNativeOwnedLineMembershipBatch(section,claims.map(p=>p.to),raw);
    if(!a||!b)return null;
+   const checked=new Map();
    for(const p of claims){
-    const x=nativeOwnedLineIndicesForPage(legacy,p.from,raw),y=nativeOwnedLineIndicesForPage(section,p.to,raw);
-    if(!x||!y||JSON.stringify(x)!==JSON.stringify(y)||signature(a.rows[p.from])!==p.stamp||signature(b.rows[p.to])!==p.stamp)return null;
+    const x=a.lines.get(p.from),y=b.lines.get(p.to),lines=JSON.stringify(x);
+    if(!x||!y||lines!==JSON.stringify(y)||signature(a.census.rows[p.from])!==p.stamp||signature(b.census.rows[p.to])!==p.stamp)return null;
+    checked.set(p,lines);
    }
    if(!groupsCurrent()||!current())return null;
-   for(const p of claims)if(!selectedPairs.has(p))selectedPairs.set(p,JSON.stringify(nativeOwnedLineIndicesForPage(legacy,p.from,raw)));
+   for(const [p,lines] of checked)if(!selectedPairs.has(p))selectedPairs.set(p,lines);
    return current()?Object.freeze(selected):null;
   };
   return current()?Object.freeze({legacy,map,current,sourceOnly:true,paintAuthority:false}):null;

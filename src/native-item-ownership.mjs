@@ -206,18 +206,31 @@ export function nativeItemOwnershipForPage(section){
 
 // Exact same-extraction native owner line membership, including singleton.
 export function nativeOwnedLineIndicesForPage(section,ordinal,raw){
+ return readNativeOwnedLineMembershipBatch(section,[ordinal],raw)?.lines.get(ordinal)??null;
+}
+// A single synchronous read of the real private extraction. All selected
+// raw runs still get the same exact per-owner hash, object, source geometry
+// and line-item membership check. Reuse a whole-page census only INSIDE
+// this call; no caller-supplied or async cached page can authorize a row.
+export function readNativeOwnedLineMembershipBatch(section,ordinals,raw){
  try{
-  const r=evidence.get(section),p=nativeItemOwnershipForPage(section),row=r?.rows[ordinal],owner=p?.rows[ordinal],original=r?.nativeRaw;
-  if(!Number.isSafeInteger(ordinal)||ordinal<0||owner?.role!=='native-extraction-source-items-only'||!row||!original||original.raw!==raw||own(raw,'items')!==original.items||!plainArray(original.items)||original.items.length!==p.itemCount)return null;
-  const lines=[];
-  for(let i=0;i<row.boxReceipts.length;i++){
-   const b=row.boxReceipts[i],runs=b.indices.map(n=>own(original.items,String(n))),fields=runs.map(v=>runFields(v));
-   if(!same(b.multilineRawRefs??b.sourceRawRefs,runs)||fields.some(v=>!v)||boundedSourceSHA256(JSON.stringify(fields))!==b.runSHA||b.runSHA!==owner.lineItemSHAs[i]||
-      lineBytes({...nativeLineSourceProjection(runs),noOverlay:false})!==b.bytes)return null;
-   lines.push(Object.freeze(b.indices.slice()));
+  if(!Array.isArray(ordinals)||ordinals.some(n=>!Number.isSafeInteger(n)||n<0)||new Set(ordinals).size!==ordinals.length)return null;
+  const r=evidence.get(section),census=nativeItemOwnershipForPage(section),original=r?.nativeRaw;
+  if(!census||!original||original.raw!==raw||own(raw,'items')!==original.items||!plainArray(original.items)||original.items.length!==census.itemCount)return null;
+  const selected=new Map();
+  for(const ordinal of ordinals){
+   const row=r.rows[ordinal],owner=census.rows[ordinal];
+   if(owner?.role!=='native-extraction-source-items-only'||!row)continue;
+   const lines=[];let valid=true;
+   for(let i=0;i<row.boxReceipts.length;i++){
+    const b=row.boxReceipts[i],runs=b.indices.map(n=>own(original.items,String(n))),fields=runs.map(v=>runFields(v));
+    if(!same(b.multilineRawRefs??b.sourceRawRefs,runs)||fields.some(v=>!v)||boundedSourceSHA256(JSON.stringify(fields))!==b.runSHA||b.runSHA!==owner.lineItemSHAs[i]||
+       lineBytes({...nativeLineSourceProjection(runs),noOverlay:false})!==b.bytes){valid=false;break;}
+    lines.push(Object.freeze(b.indices.slice()));
+   }
+   const full=lines.flat();if(valid&&lines.length&&same(full,owner.indices)&&new Set(full).size===full.length)selected.set(ordinal,Object.freeze(lines));
   }
-  const full=lines.flat();if(!lines.length||!same(full,owner.indices)||new Set(full).size!==full.length)return null;
-  return Object.freeze(lines);
+  return Object.freeze({census,lines:selected,sourceOnly:true,paintAuthority:false});
  }catch{return null;}
 }
 
