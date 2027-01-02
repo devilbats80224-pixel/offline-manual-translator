@@ -92,3 +92,12 @@ test('actual native overlap receipt: protected neighbor is not waived; only conf
   assert.equal(visual.exactApprovedNativeSharedPixel({...args,ink:[250,0,0]}),false);
  }
 });
+
+test('first retained-source crop refusal identifies actual closed reason and coordinate without granting exterior paint',async()=>{
+ const a=fixture(),error=[];a.at(a.original,1,1,[0,80,160,255]);
+ assert.equal(visual.reconcileRetainedSelectedSourceCrop({...a,onRefusal:e=>error.push(e)}),null);
+ assert.deepEqual(error,[{reason:'unowned-original-ink',x:1,y:1,row:0}]);
+ const b=fixture(),fail=[];b.protectedPixels.push([2,1,3,2]);
+ assert.equal(visual.reconcileRetainedSelectedSourceCrop({...b,onRefusal:e=>fail.push(e)}),null);assert.deepEqual(fail,[{reason:'protected-owner',x:2,y:1,row:0}]);
+ const {ordinaryVisualStageEvidence}=await import('../src/ordinary-visual-completion.mjs');assert.equal(ordinaryVisualStageEvidence({stage:'complete-supplement-foreign-source-delta-protected-owner-x-2-y-1-row-0-held'},1).stage,'complete-supplement-foreign-source-delta-protected-owner-x-2-y-1-row-0-held');
+});

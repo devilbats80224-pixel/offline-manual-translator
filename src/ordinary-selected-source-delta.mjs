@@ -27,23 +27,25 @@ export function quantizedOrdinaryAuthoredInk(p,b,ink){
  // channel can fall exactly on a half-unit and round away from the other.
  return [lo,(lo+hi)/2,hi].some(a=>ink.every((v,i)=>Math.round(b[i]+a*(v-b[i]))===p[i]));
 }
-export function reconcileRetainedSelectedSourceCrop({original,clean,width:w,height:h,L=0,T=0,rows,protectedPixels=[]}={}){
+export function reconcileRetainedSelectedSourceCrop({original,clean,width:w,height:h,L=0,T=0,rows,protectedPixels=[],onRefusal}={}){
+ const refuse=(reason,x,y,row)=>{try{onRefusal?.({reason,...(int(x)&&int(y)&&int(row)?{x,y,row}:{})});}catch{}return null;};
  try{
   if(!inputs(original,clean,w,h,L,T,protectedPixels)||!Array.isArray(rows)||!rows.length)return null;
   const crop=[L,T,L+w,T+h],rows0=rows.map(r=>({...r,ink:typeof r?.ink==='string'&&/^#[0-9a-f]{6}$/iu.test(r.ink)?r.ink.slice(1).match(/../gu).map(x=>parseInt(x,16)):null}));
   if(rows0.some(r=>!r.ink||!rect(r.scope)||!inside(r.scope,crop)||!Array.isArray(r.supports)||!r.supports.length||r.supports.some(q=>!rect(q)||!inside(q,crop))))return null;
   for(let i=0;i<rows0.length;i++)if(rows0.slice(i+1).some(b=>rows0[i].supports.some(a=>b.supports.some(q=>overlap(a,q)))))return null;
   const pixels=original.slice(),counts=[],blocked=(x,y)=>protectedPixels.some(q=>contains(q,x,y)),at=(x,y)=>((y-T)*w+x-L)*4;
-  for(const r of rows0){
+  for(const [row,r] of rows0.entries()){
    const sample=at(r.supports[0][0],r.supports[0][1]),backing=Array.from(clean.subarray(sample,sample+4));if(backing[3]!==255)return null;
    const owner=(x,y)=>r.supports.some(q=>contains(q,x,y)),other=(x,y)=>rows0.some(q=>q!==r&&q.supports.some(s=>contains(s,x,y)));
    const bounds=[Math.min(r.scope[0],...r.supports.map(q=>q[0])),Math.min(r.scope[1],...r.supports.map(q=>q[1])),Math.max(r.scope[2],...r.supports.map(q=>q[2])),Math.max(r.scope[3],...r.supports.map(q=>q[3]))];let count=0;
    for(let y=bounds[1];y<bounds[3];y++)for(let x=bounds[0];x<bounds[2];x++){
     const k=at(x,y),flat=p=>backing.every((v,i)=>p[k+i]===v);
-    if(!owner(x,y)){if(contains(r.scope,x,y)&&!blocked(x,y)&&!other(x,y)&&!flat(original))return null;continue;}
-    if(!flat(clean))return null;
+    if(!owner(x,y)){if(contains(r.scope,x,y)&&!blocked(x,y)&&!other(x,y)&&!flat(original))return refuse('unowned-original-ink',x,y,row);continue;}
+    if(!flat(clean))return refuse('nonflat-clean',x,y,row);
     if(flat(original))continue;
-    if(blocked(x,y)||!quantizedOrdinaryAuthoredInk(original.subarray(k,k+4),backing,r.ink))return null;
+    if(blocked(x,y))return refuse('protected-owner',x,y,row);
+    if(!quantizedOrdinaryAuthoredInk(original.subarray(k,k+4),backing,r.ink))return refuse('authored-ink',x,y,row);
     pixels.set(backing,k);count++;
    }
    if(!count)return null;counts.push(count);
