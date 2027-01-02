@@ -184,8 +184,8 @@ if(mozilla)semanticFiles.push('engine-mozilla-core','mozilla-model-result','mozi
 if(syntheticPublic)semanticFiles.push('semantic-contextual-review-contract','domain-candidate-admission','private-semantic-reading','public-synthetic-semantic-session','public-synthetic-semantic-config');
 // Source-only graphic relations also participate in semantic invalidation.
 // Include the exact compact metadata, without importing host graphics into the worker.
-for(const name of ['compact-reviewed-ui-original-source','compact-pecvd-original-adjacent-source','compact-reviewed-tiled-and-photo-source','preserved-unreadable-original-graphic'])if(!semanticFiles.includes(name))semanticFiles.push(name);
-for(const name of ['compact-reviewed-ui-original-source.json','compact-pecvd-original-adjacent-source.json','approved-native-compact-group-source-extent.json','compact-reviewed-vector-wordmark-source.json']){
+for(const name of ['compact-reviewed-ui-original-source','compact-pecvd-original-adjacent-source','compact-reviewed-tiled-and-photo-source','preserved-unreadable-original-graphic','compact-reviewed-original-graphic-rosters'])if(!semanticFiles.includes(name))semanticFiles.push(name);
+for(const name of ['compact-reviewed-ui-original-source.json','compact-pecvd-original-adjacent-source.json','approved-native-compact-group-source-extent.json','compact-reviewed-vector-wordmark-source.json','compact-reviewed-original-graphic-rosters.json']){
  domainRecipeSources.set(name,await readFile('src/'+name,'utf8'));
  if(!semanticFiles.includes(name))semanticFiles.push(name);
 }
