@@ -266,7 +266,7 @@ export function readOrdinaryReviewedRetainedGroupClaims({doc,section,body,terms,
    // placement. Require real source-region structure; a metadata-only
    // semantic review must not schedule work on already clear fragments.
    const exactSeparateCurrent=(ids,row)=>Array.isArray(row.memberTargets)&&same(ids.map(i=>body.result[i]),row.memberTargets)&&ids.every(i=>Array.isArray(refs[i]?.boxes)&&refs[i].boxes.length>0&&refs[i].boxes.every(b=>[b.x,b.y,b.w,b.h].every(Number.isFinite)&&b.w>0&&b.h>0));
-   const occupied=(ids,row)=>records.some(x=>x.g.rows.some(r=>ids.includes(r.index))&&!(same(x.g.rows.map(r=>r.index),ids)&&sha(row.source)===x.g.sourceSHA&&sha(row.translation)===x.g.targetSHA))||[...recordsOut,...installedGroups,...localCatalogue.groups.filter(g=>g.edition===edition&&g.page===section.p)].some(x=>x.ordinals.some(n=>ids.includes(n))&&!exactCurrentApprovedGroup(x,ids,row.source,row.translation));
+   const occupied=(ids,row)=>records.some(x=>x.g.rows.some(r=>ids.includes(r.index))&&!(exactSeparateCurrent(ids,row)&&same(x.g.rows.map(r=>r.index),ids)&&sha(row.source)===x.g.sourceSHA&&sha(row.translation)===x.g.targetSHA))||[...recordsOut,...installedGroups,...localCatalogue.groups.filter(g=>g.edition===edition&&g.page===section.p)].some(x=>x.ordinals.some(n=>ids.includes(n))&&!exactCurrentApprovedGroup(x,ids,row.source,row.translation));
    // Some approved complete semantic groups were independently mounted as
    // separate physical archive rows. Join only consecutive singleton owners
    // whose exact targets spell an existing scoped whole target, including its
