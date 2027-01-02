@@ -28,6 +28,7 @@ import {retainedDraftOverridePlan,captureRetainedDamagedSourceDraftPlan} from '.
 import {prepareBundledHistoricalDraftPage} from './public-historical-draft-reading.mjs';
 import {createAdaptivePageWorkController,nativePageWorkCost,readBrowserPagePressure} from './bounded-page-work.mjs';
 import {eligibleCurrentMountedVisualDraftReading} from './current-mounted-visual-draft-save.mjs';
+import {captureCurrentCompleteVisualSave} from './current-complete-visual-save.mjs';
 import {ordinaryCommittedPageReady,captureOrdinaryHeldAttemptInput,reopenChangedOrdinaryHeldAttempts,runSharedOrdinaryVisualCompletion,inspectOrdinaryVisualPage,ordinaryVisualPartialEvidence,ordinaryVisualStageEvidence,appendOrdinaryVisualStageEvidence,ordinaryRequiredBodyRepairPlan,applyOrdinaryRequiredBodyRepairs,captureOrdinaryMountedRecoveredVisualBody,currentRequiredReadingEquivalent,createOrdinaryVisualBoundaryCheck} from './ordinary-visual-completion.mjs';
 import {resolveOrdinaryArchiveMountRoute,canMountCompletedArchiveBeforeNativeHydration,canMountCurrentCapturedOrdinaryBeforeNativeHydration,readCompletedOrdinaryAutoMount} from './ordinary-archive-mount-route.mjs';
 import {createCurrentOrdinaryArchiveReader,commitCurrentOrdinaryArchiveFrame} from './ordinary-current-archive-reader.mjs';
@@ -3900,6 +3901,25 @@ async function exportResult(j,generation,writeCurrent=()=>generation?.current(),
   if(mountedPreparedSHA){
     if(preparedDirect?.preparedNativeCurrent&&mountedPreparedSHA===preparedDirect.preparedNativeSHA&&generation.current()&&writeCurrent()){observe('native-preview-artifact-reused');return preparedDirect;}
     observe('native-preview-artifact-current-held');throw new StaleRenderGenerationError();
+  }
+  // A freshly completed strict/native sibling can already have the exact
+  // same source-owned current preview. Native routing is not authority to
+  // replace it with different text. Only a true pre-existing prepared native
+  // artifact above, or a missing current proof below, needs the old route.
+  if(!fullSopOffline&&!syntheticPublic&&!__LITE__&&!j.reviewedAtlas){
+    const doc=j.doc,q=ordinaryVisualCompletionStates.get(j),page=Number(stage.dataset.page),ticket=compareTicket;
+    const completeVisual=captureCurrentCompleteVisualSave({job:j,queue:q,queueCurrent:()=>ordinaryVisualCompletionStates.get(j)===q,current:()=>generation?.current()===true&&writeCurrent()===true,mountedCurrent:()=>compareJob===j&&compareTicket===ticket&&stage===$('pdf-compare-stage')&&stage.dataset.ready==='true'&&stage.dataset.imagesReady==='true'&&stage.dataset.updating!=='true'&&Number(stage.dataset.page)===page&&Number($('pdf-compare-page').value)===page,mountedFrame:()=>q?.mountedVisualDraftFrames?.get(page)??q?.currentDirectMountedSnapshots?.get(page)?.frame,selectedPage:page,isCapturedFrame:isCapturedVisualDraftFrame});
+    if(completeVisual){
+      observe('visual-draft-mounted-independent');
+      const originalSource=await currentVisualOriginalSource(j,doc,completeVisual.current);
+      if(!originalSource||!completeVisual.current())throw new StaleRenderGenerationError();
+      const {composeCurrentVisualDraftPdf}=await import('./visual-draft-pdf.mjs');observe('visual-draft-pdf-compose-entered');
+      finalQaObserveFrames(doc.fileDigest,completeVisual.frames);const draft=await composeCurrentVisualDraftPdf({frames:completeVisual.frames,sourceSHA:doc.fileDigest,current:completeVisual.current,originalSource,allowOriginalLinkFallback:true,onStage:visualDraftSourceLinkObserver()});
+      if(!draft?.visualDraft||draft.saveVerified!==false||!completeVisual.current()){observe('visual-draft-compose-held');throw Error('目前原位畫面或原始連結尚未完整核對，不再重新處理原稿。');}
+      const report=mixedVisualDraftReport({layout:[],overflow:[]},completeVisual.frames,null,draft.sourceLinkRefusals);
+      observe('visual-draft-current');
+      return {blob:new Blob([draft.bytes],{type:'application/pdf'}),...report,visualDraft:true,mixedVisualDraft:draft.mixedVisualDraft===true,retainedOriginalDraftPages:draft.heldOriginalPages??[],saveVerified:false,selectableRows:draft.selectableRows};
+    }
   }
   const mounted=currentIndependentMountedVisualDraft(j,()=>generation?.current()===true&&writeCurrent()===true);
   if(mounted.length&&!mixedCompletePlan)return saveIndependentMountedVisualDraft(j,generation,writeCurrent,observe,mounted);
