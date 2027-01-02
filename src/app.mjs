@@ -1,3 +1,4 @@
+import {projectLocalSopApproval} from './local-sop-approved-projection.mjs';
 import {holdStaleFallbackOwner,revokeStaleFallbackOwnerDrafts,staleFallbackOwnerDraft} from './current-fallback-owner-draft.mjs';
 import {readCurrentRitApprovedContextualMember} from './current-rit-approved-owner-split.mjs';
 import {localNativeActionKey} from './local-native-action-format.mjs';
@@ -629,7 +630,7 @@ function validateVettedPayload(value){
  return {corrections:clean(value?.corrections,raw=>readCorrections(raw,{contextual:'trusted-local'}),serializeCorrections),
   automatic:clean(value?.automatic,raw=>{const input=JSON.parse(raw),history=readAutomaticMemory(raw,{auditHistoricalShape:true});if(input?.version!==1||!Array.isArray(input.rows)||input.rows.length!==history.length)throw Error('本機自動句庫格式不符。');return readAutomaticMemory(raw);},serializeAutomaticMemory),drafts:clean(value?.drafts,readOnlineDraftMemory,serializeOnlineDraftMemory),glossary};
 }
-const vettedMemory=fullSopOffline?null:createDurableMemory({move:indexedMemoryIO(globalThis.indexedDB),seed:legacyVettedPayload,validate:validateVettedPayload});
+const vettedMemory=fullSopOffline?null:createDurableMemory({move:indexedMemoryIO(globalThis.indexedDB,{projectApproved:projectLocalSopApproval}),seed:legacyVettedPayload,validate:validateVettedPayload});
 const protectStorageOnce=createAutomaticStorageProtection();
 async function memoryProtection(){
  let persisted=false;try{persisted=(await navigator.storage?.persisted?.())===true;}catch{}

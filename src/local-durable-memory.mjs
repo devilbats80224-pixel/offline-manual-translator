@@ -20,7 +20,7 @@ function dormantNativeActions(record){
 const folderId=x=>typeof x==='string'&&/^[a-f0-9-]{36}$/u.test(x),sha=x=>typeof x==='string'&&/^[a-f0-9]{64}$/u.test(x);
 function checkedFences(raw){if(raw===undefined)return [];if(!Array.isArray(raw)||!raw.every(x=>folderId(x.folderId)&&Number.isSafeInteger(x.floor)&&x.floor>=1&&sha(x.beforeDigest))||new Set(raw.map(x=>x.folderId)).size!==raw.length)throw Error('Invalid recycle backup fence');return raw.map(({folderId,floor,beforeDigest})=>({folderId,floor,beforeDigest}));}
 
-export function indexedMemoryIO(factory){
+export function indexedMemoryIO(factory,{projectApproved}={}){
  const open=()=>new Promise((ok,no)=>{
   if(!factory){no(Error('IndexedDB unavailable'));return;}
   const probe=factory.open(durableMemoryName,version);
@@ -36,13 +36,15 @@ export function indexedMemoryIO(factory){
   const db=await open();
   try{return await new Promise((ok,no)=>{
    const tx=db.transaction(store,update?'readwrite':'readonly');
-   const os=tx.objectStore(store),read=os.get(key);let value,problem;
+   const os=tx.objectStore(store),read=os.get(key);let value,problem,changedProjection=false;
    read.onsuccess=()=>{
     value=read.result;
-    if(update)try{const next=update(value);if(next!==undefined){os.put(next,key);value=next;}}
+    if(update)try{const next=update(value);if(next!==undefined){os.put(next,key);value=next;}
+     if(typeof projectApproved==='function'&&value!==undefined){const receipt=os.get('sop-approved');receipt.onsuccess=()=>{try{if(next!==undefined||receipt.result?.revision!==value.revision){os.put(projectApproved(value,receipt.result),'sop-approved');changedProjection=true;}}catch(e){problem=e;tx.abort();}};}
+    }
     catch(e){problem=e;tx.abort();}
    };
-   tx.oncomplete=()=>ok(value);
+   tx.oncomplete=()=>{if(changedProjection&&typeof window!=='undefined')try{const channel=new BroadcastChannel('paperflow-local-approved-revision-v1');channel.postMessage(value.revision);channel.close();}catch{}ok(value);};
    tx.onabort=tx.onerror=()=>no(problem??Error('IndexedDB transaction failed'));
   });}finally{db.close();}
  };
