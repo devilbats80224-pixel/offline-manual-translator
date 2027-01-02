@@ -182,6 +182,13 @@ for(const name of ['approved-interleaved-native-source','native-interleaved-cell
 semanticFiles.push('approved-native-group-source','mozilla-operational-equivalence','visual-draft-source-links','visual-draft-source-literals','image-document-layout','local-image-encode','local-tiff-image','local-bmp-image','epub-document-layout','legacy-office-layout','legacy-xls-native','legacy-ppt-native','legacy-doc-native');
 if(mozilla)semanticFiles.push('engine-mozilla-core','mozilla-model-result','mozilla-literal-rebind','mozilla-owner-batch');if(trainedNative)semanticFiles.push('portable-private-model','trained-mozilla-action-selection','trained-mozilla-native-session','trained-mozilla-native-paired-role','trained-mozilla-native-equipment-state','trained-mozilla-public-optical-role','trained-mozilla-public-term-actions','trained-mozilla-product-authority','engine-trained-mozilla-core');
 if(syntheticPublic)semanticFiles.push('semantic-contextual-review-contract','domain-candidate-admission','private-semantic-reading','public-synthetic-semantic-session','public-synthetic-semantic-config');
+// Source-only graphic relations also participate in semantic invalidation.
+// Include the exact compact metadata, without importing host graphics into the worker.
+for(const name of ['compact-reviewed-ui-original-source','compact-pecvd-original-adjacent-source','compact-reviewed-tiled-and-photo-source'])if(!semanticFiles.includes(name))semanticFiles.push(name);
+for(const name of ['compact-reviewed-ui-original-source.json','compact-pecvd-original-adjacent-source.json']){
+ domainRecipeSources.set(name,await readFile('src/'+name,'utf8'));
+ if(!semanticFiles.includes(name))semanticFiles.push(name);
+}
 const portions=await Promise.all(semanticFiles.map(n=>domainRecipeSources.get(n)??readFile('src/'+n+'.mjs','utf8')));
 const publicTechnicalPack=await readFile('src/public-technical-phrase-pack.json','utf8');
 const publicReconstructedBodyPack=await readFile('src/public-reconstructed-body-catalog.json','utf8');
