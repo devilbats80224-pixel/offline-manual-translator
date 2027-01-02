@@ -1,0 +1,471 @@
+{
+  "nativeIndexSHA": "a6ccb751d91fcdb281e5f5f79eba6f0b7bc0120696353f03416059dc584847d1",
+  "rows": [
+    {
+      "pairOrdinal": 3848,
+      "native": {
+        "ids": [
+          7663,
+          303,
+          23679,
+          554,
+          1032,
+          280,
+          1553,
+          1220,
+          15744,
+          308,
+          910,
+          277,
+          2250,
+          280,
+          1857,
+          4203,
+          1037,
+          20769
+        ],
+        "spans": [
+          {
+            "id": 7663,
+            "start": 0,
+            "end": 8
+          },
+          {
+            "id": 303,
+            "start": 8,
+            "end": 9
+          },
+          {
+            "id": 23679,
+            "start": 9,
+            "end": 19
+          },
+          {
+            "id": 554,
+            "start": 19,
+            "end": 24
+          },
+          {
+            "id": 1032,
+            "start": 24,
+            "end": 29
+          },
+          {
+            "id": 280,
+            "start": 29,
+            "end": 33
+          },
+          {
+            "id": 1553,
+            "start": 33,
+            "end": 40
+          },
+          {
+            "id": 1220,
+            "start": 40,
+            "end": 45
+          },
+          {
+            "id": 15744,
+            "start": 45,
+            "end": 54
+          },
+          {
+            "id": 308,
+            "start": 54,
+            "end": 59
+          },
+          {
+            "id": 910,
+            "start": 59,
+            "end": 66
+          },
+          {
+            "id": 277,
+            "start": 66,
+            "end": 69
+          },
+          {
+            "id": 2250,
+            "start": 69,
+            "end": 76
+          },
+          {
+            "id": 280,
+            "start": 76,
+            "end": 80
+          },
+          {
+            "id": 1857,
+            "start": 80,
+            "end": 88
+          },
+          {
+            "id": 4203,
+            "start": 88,
+            "end": 91
+          },
+          {
+            "id": 1037,
+            "start": 91,
+            "end": 92
+          },
+          {
+            "id": 20769,
+            "start": 92,
+            "end": 97
+          }
+        ]
+      },
+      "action": {
+        "kind": "approved-scoped-source",
+        "ordinal": 3848,
+        "sourceTokenIds": [
+          7663,
+          303,
+          23679,
+          554,
+          1032,
+          280,
+          1553,
+          1220,
+          15744,
+          308,
+          910,
+          277,
+          2250,
+          280,
+          1857,
+          4203,
+          1037,
+          20769
+        ],
+        "nativeTargetTokenIds": [
+          274,
+          9099,
+          287,
+          1988,
+          357,
+          26064,
+          283,
+          4506,
+          8357,
+          605,
+          274,
+          3882,
+          3601,
+          9316,
+          2741,
+          1414,
+          275,
+          332,
+          1009,
+          578,
+          1157,
+          2454,
+          578,
+          394,
+          276
+        ],
+        "baseSourceSHA": "9b4439f4cfb2f732292e2ced14fc63e5046cf4cac66d5d8a5e2f2e888963453e",
+        "baseSourceTokenIds": [
+          7663,
+          303,
+          23679,
+          554,
+          1032,
+          280,
+          1553,
+          1220,
+          15744,
+          308,
+          910,
+          277,
+          2250,
+          280,
+          1857,
+          4203,
+          1037,
+          20769
+        ],
+        "targetSHA": "37ba65d4fe0200ad0e282a1957a2606cafb577f69e5e3981f39d38a2073605a2",
+        "targetRef": {
+          "kind": "pair",
+          "pairOrdinal": 3848,
+          "sourceSHA": "9b4439f4cfb2f732292e2ced14fc63e5046cf4cac66d5d8a5e2f2e888963453e",
+          "targetSHA": "37ba65d4fe0200ad0e282a1957a2606cafb577f69e5e3981f39d38a2073605a2",
+          "scopeRequired": true
+        },
+        "sourceEvidenceRefs": [
+          {
+            "edition": "7aa52f4996f7c78b6d61d3768cba3408fa5bb1f2b7af23d18c473ad967b6c451",
+            "page": 1,
+            "kind": "body",
+            "evidenceSHA": "77ee3c49da76e4d041190524d3390bccc28d05bb3eaf92c2bd2e891f284badb5"
+          }
+        ],
+        "glossaryProfiles": []
+      },
+      "oneMeaning": 1,
+      "negativeCases": 4
+    },
+    {
+      "pairOrdinal": 3849,
+      "native": {
+        "ids": [
+          4203,
+          1037,
+          20769,
+          17425,
+          25249,
+          4654,
+          6178,
+          4654,
+          6178,
+          856,
+          399,
+          1500,
+          303,
+          278,
+          16827,
+          322,
+          314,
+          287,
+          287,
+          292,
+          9262,
+          5449,
+          314,
+          1037
+        ],
+        "spans": [
+          {
+            "id": 4203,
+            "start": 0,
+            "end": 2
+          },
+          {
+            "id": 1037,
+            "start": 2,
+            "end": 3
+          },
+          {
+            "id": 20769,
+            "start": 3,
+            "end": 8
+          },
+          {
+            "id": 17425,
+            "start": 8,
+            "end": 11
+          },
+          {
+            "id": 25249,
+            "start": 11,
+            "end": 14
+          },
+          {
+            "id": 4654,
+            "start": 14,
+            "end": 17
+          },
+          {
+            "id": 6178,
+            "start": 17,
+            "end": 21
+          },
+          {
+            "id": 4654,
+            "start": 21,
+            "end": 24
+          },
+          {
+            "id": 6178,
+            "start": 24,
+            "end": 28
+          },
+          {
+            "id": 856,
+            "start": 28,
+            "end": 30
+          },
+          {
+            "id": 399,
+            "start": 30,
+            "end": 31
+          },
+          {
+            "id": 1500,
+            "start": 31,
+            "end": 32
+          },
+          {
+            "id": 303,
+            "start": 32,
+            "end": 33
+          },
+          {
+            "id": 278,
+            "start": 33,
+            "end": 34
+          },
+          {
+            "id": 16827,
+            "start": 34,
+            "end": 36
+          },
+          {
+            "id": 322,
+            "start": 36,
+            "end": 37
+          },
+          {
+            "id": 314,
+            "start": 37,
+            "end": 38
+          },
+          {
+            "id": 287,
+            "start": 38,
+            "end": 39
+          },
+          {
+            "id": 287,
+            "start": 39,
+            "end": 40
+          },
+          {
+            "id": 292,
+            "start": 40,
+            "end": 41
+          },
+          {
+            "id": 9262,
+            "start": 41,
+            "end": 43
+          },
+          {
+            "id": 5449,
+            "start": 43,
+            "end": 45
+          },
+          {
+            "id": 314,
+            "start": 45,
+            "end": 46
+          },
+          {
+            "id": 1037,
+            "start": 46,
+            "end": 47
+          }
+        ]
+      },
+      "action": {
+        "kind": "approved-scoped-source",
+        "ordinal": 3849,
+        "sourceTokenIds": [
+          4203,
+          1037,
+          20769,
+          17425,
+          25249,
+          4654,
+          6178,
+          4654,
+          6178,
+          856,
+          399,
+          1500,
+          303,
+          278,
+          16827,
+          322,
+          314,
+          287,
+          287,
+          292,
+          9262,
+          5449,
+          314,
+          1037
+        ],
+        "nativeTargetTokenIds": [
+          8357,
+          605,
+          274,
+          3882,
+          3601,
+          7701,
+          2321,
+          6050,
+          3642,
+          275,
+          6050,
+          3642,
+          3595,
+          725,
+          287,
+          751,
+          577,
+          294,
+          292,
+          278,
+          278,
+          305,
+          9518,
+          4144,
+          292,
+          605
+        ],
+        "baseSourceSHA": "396e34459807a845abd662f3b7f1d7b036550a7ed9b3da2feef1ceba14e597da",
+        "baseSourceTokenIds": [
+          4203,
+          1037,
+          20769,
+          17425,
+          25249,
+          4654,
+          6178,
+          4654,
+          6178,
+          856,
+          399,
+          1500,
+          303,
+          278,
+          16827,
+          322,
+          314,
+          287,
+          287,
+          292,
+          9262,
+          5449,
+          314,
+          1037
+        ],
+        "targetSHA": "b553a1733c4b22715434167b0078049f467b2c60bd1094036c89261661c2a445",
+        "targetRef": {
+          "kind": "pair",
+          "pairOrdinal": 3849,
+          "sourceSHA": "396e34459807a845abd662f3b7f1d7b036550a7ed9b3da2feef1ceba14e597da",
+          "targetSHA": "b553a1733c4b22715434167b0078049f467b2c60bd1094036c89261661c2a445",
+          "scopeRequired": true
+        },
+        "sourceEvidenceRefs": [
+          {
+            "edition": "7aa52f4996f7c78b6d61d3768cba3408fa5bb1f2b7af23d18c473ad967b6c451",
+            "page": 1,
+            "kind": "body",
+            "evidenceSHA": "f819686a161dd34d6714cbffa3d986405e06c8545b415d66acc7ae335ddfe322"
+          }
+        ],
+        "glossaryProfiles": []
+      },
+      "oneMeaning": 1,
+      "negativeCases": 4
+    }
+  ],
+  "sourceOnly": true
+}
