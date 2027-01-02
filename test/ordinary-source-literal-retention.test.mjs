@@ -27,3 +27,21 @@ test('retain independently unchanged source literals and a separated unowned hea
  assert.equal(held.restored,0);
  assert.equal(preserveUntranslatedSourceTiles({units,rows,rawItems,owners,physical:toBox,before,target,protectedBoxes:[],current:()=>false}).restored,0);
 });
+
+test('exact Fo12 native standalone BOM literal is already visible and can be placed/search-covered without repaint or generic English acceptance',async()=>{
+ const {captureCurrentPreservedLiteralPlacement}=await import('../src/ordinary-source-literal-retention.mjs'),{boundedSourceSHA256:sha}=await import('../src/bounded-source-sha.mjs');
+ const code='HT4500-HARP1',unit={orig:code,text:code,tr:code},row={rowId:26,source:code,boxes:[[3,3,14,6]]},sourceOwner={sourceSHA:sha(code),role:'native-extraction-source-items-only',indices:[26]},source=new Uint8ClampedArray(11*3*4).fill(255);source.set([0,0,0,255],4);let host=source.slice(),live=true;
+ const before={width:20,height:10,getContext:()=>({getImageData:()=>({data:source.slice()})})},target={canvas:{width:20,height:10},getImageData:()=>({data:host.slice()})};
+ const args={unit,row,sourceOwner,before,target,body:{lines:{26:code},result:{26:code},unresolved:{26:false}},current:()=>live};
+ const proof=captureCurrentPreservedLiteralPlacement(args);assert.ok(proof?.current());assert.equal(proof.source,code);assert.deepEqual(proof.boxes,row.boxes);assert.equal(proof.paintAuthority,false);assert.equal(proof.saveAuthority,false);
+ assert.equal(captureCurrentPreservedLiteralPlacement({...args,sourceOwner:{...sourceOwner,sourceSHA:sha('wrong')}}),null);
+ assert.equal(captureCurrentPreservedLiteralPlacement({...args,unit:{orig:'open chamber',text:'open chamber',tr:'open chamber'},row:{...row,source:'open chamber'},sourceOwner:{...sourceOwner,sourceSHA:sha('open chamber')},body:{lines:{26:'open chamber'},result:{26:'open chamber'}}}),null);
+ assert.equal(captureCurrentPreservedLiteralPlacement({...args,body:{...args.body,unresolved:{26:true}}}),null);
+ host[4]=255;assert.equal(proof.current(),false);assert.equal(captureCurrentPreservedLiteralPlacement(args),null);
+ host=source.slice();live=false;assert.equal(captureCurrentPreservedLiteralPlacement(args),null);
+});
+
+test('same visible native source tile does not call paint again',()=>{
+ const unit={orig:'HT4500-HARP1',tr:'HT4500-HARP1'},row={rowId:0,source:unit.orig,boxes:[[3,3,14,6]]},a=new Uint8ClampedArray(132).fill(255),before={width:20,height:10,getContext:()=>({getImageData:()=>({data:a})})};let draw=0;
+ const target={canvas:{width:20,height:10},getImageData:()=>({data:a.slice()}),drawImage:()=>draw++};assert.equal(preserveUntranslatedSourceTiles({units:[unit],rows:[row],before,target,protectedBoxes:[],current:()=>true}).restored,0);assert.equal(draw,0);
+});

@@ -14,7 +14,7 @@ import {preparedNativePreviewPhases,ordinarySourceStage,ordinaryFastHoldStages,i
 import {readFreshReviewedGraphicNotes,readFreshReviewedUISourceCells,hasFreshReviewedUISourcePage,reviewedUISourceDecoderOptions} from './fresh-reviewed-graphic-source.mjs';
 import {geometryFitSizes} from './geometry-fit-sizes.mjs';
 import {prepareClosedWhiteCaption,closedCaptionFragmentParts,ordinaryIndependentStrokeFootprints} from './ordinary-closed-caption.mjs';
-import {preserveUntranslatedSourceTiles} from './ordinary-source-literal-retention.mjs';
+import {preserveUntranslatedSourceTiles,captureCurrentPreservedLiteralPlacement} from './ordinary-source-literal-retention.mjs';
 import {hasReviewedVisiblePhotoCaption,hasReviewedVisibleNativeCaptionGroup,prepareReviewedVisiblePhotoCaption,currentReviewedVisibleCaptionBodyOwner} from './reviewed-visible-photo-caption.mjs';
 import {hasOrdinaryDirectFlatLabels,prepareOrdinaryDirectFlatLabels} from './ordinary-direct-flat-label-visual.mjs';
 import {prepareOrdinaryReviewedUIVisual,currentReviewedUIDisplayOwners,supersededReviewedUISourceFragment,currentReviewedUITinyFragment,reviewedUITinyFragmentInkCollapsed} from './ordinary-reviewed-ui-source-visual.mjs';
@@ -6359,6 +6359,16 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
           if(current()){
             const literalRetention=preserveUntranslatedSourceTiles({units:s.units,rows:nativeRegion.rows,rawItems:raw?.items,owners,physical,before:directCanvases[0],target,protectedBoxes:[...nativeRegion.placements.flatMap(p=>p.boxes??[]),...nativeRegion.protectedPaint],current});
             if(literalRetention.restored||literalRetention.held)layout.push({page:s.p,kind:'ordinary-source-literal-retention',state:'diagnostic',restored:literalRetention.restored,overlapHeld:literalRetention.held});
+            const body=artworkControl.nativeRetainedOrdinaryBody?.[s.p-1]??earlyLabelCover?.body;
+            for(const row of nativeRegion.rows){
+              const i=row.rowId,unit=s.units[i];if(nativeRegion.placements.some(p=>p.rowId===i||p.memberOrdinals?.includes(i)))continue;
+              const proof=captureCurrentPreservedLiteralPlacement({unit,row,sourceOwner:owners?.rows?.[i],before:directCanvases[0],target,body,current:()=>{const now=nativeItemOwnershipForPage(s)?.rows[i],prior=owners?.rows?.[i];return current()&&s.units[i]===unit&&!!now&&!!prior&&now.sourceSHA===prior.sourceSHA&&now.geometrySHA===prior.geometrySHA&&now.role===prior.role&&JSON.stringify(now.indices)===JSON.stringify(prior.indices);}});
+              if(proof?.current()){
+                procedureGuards.push(proof.current);
+                nativeRegion.placements.push({rowId:i,source:proof.source,translation:proof.translation,boxes:proof.boxes.map(q=>q.slice()),previewOnly:true,saveVerified:false});
+              }
+            }
+
           }
         }
         // Preserve the existing closed single-owner renderer refusal on a
