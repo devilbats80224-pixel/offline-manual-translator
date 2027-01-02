@@ -100,3 +100,17 @@ test('exact current source native IPA reading no longer held solely for optional
   const override=new Map([['ipa','使用者自訂']]);override.userKeys=new Set(['ipa']);assert.equal(prepareAcceptedNativeBodyPage({...args,terms:override}).size,0);
  }
 });
+
+test('UIC exact current approved native group outranks the actual outdated built-in reviewed fragments at real app admission',async()=>{
+ const {lookupReviewedPdfPage}=await import('../src/reviewed-pdf-reuse.mjs'),{createHash}=await import('node:crypto'),{readFile}=await import('node:fs/promises'),H=x=>createHash('sha256').update(x.normalize('NFC').replace(/\s/gu,'')).digest('hex');
+ const p=packs.find(x=>x.id==='uic-kla-p7'),page=5,s=structuredClone(p.nativeSkeleton[page-1]),sections=p.nativeSkeleton.map((x,i)=>i===page-1?s:structuredClone(x)),doc={fileDigest:p.rawSHA,sections,nativeSourceItemAt:bindNativeItemOwnershipDocument(sections,p.rawSHA)},ids=[6,7,8],lines=s.units.map(u=>u.orig),g=compactApprovedSeparateWholeMembers(p.rawSHA,page,lines).find(r=>r.rows.some(x=>x.ordinal===6)),builtIn=await lookupReviewedPdfPage(p.rawSHA,page,s.units);
+ assert.deepEqual(ids.map(i=>H(builtIn.get(s.units[i]))),['fb18d5c5f48aa4313612f9f7103fb1caba5ef4c8bc992526727df38e132f8970','62764f5852cef1ab7ae74bda41837ef7907228f3eb3644b9cf1e61e63eade6cd','438e72fd795485842cc040f472104424d13962ddfe887b1c2bee4fc7ea7c7a6f']);
+ const items=[],bindings=new Map();for(const u of s.units)for(const b of u.boxes){bindings.set(b,[items.length]);items.push({str:b.text,dir:'ltr',transform:[b.h,0,0,b.h,b.x,b.y],width:b.w,height:b.h,hasEOL:true,fontName:b.styleRuns?.[0]?.fontName??'f'});}recordNativeItemOwnership({items},s,bindings);
+ const app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8'),start=app.indexOf('compactBlocked:(u,whole,target)=>'),end=app.indexOf('}):new Map();',start),expr=app.slice(start+'compactBlocked:'.length,end);
+ const corrections=()=>null,empty=()=>false,terms=parseGlossary(glossarySeed),actions=new Map(),privateRows=new Map(),acceptedBodyReadings=new Map();
+ const fn=new Function('builtIn','batchOwnerOverridden','sourceConflictFor','catalog','terms','reviewedMemoryOverridePresent','privateEntriesFor','j','scope','exactScope','findScopedCorrection','correctionSnapshot','reviewedMemory','publicTechnicalPhraseReading','publicTechnical','privateRows','acceptedBodyReadings','return '+expr)(builtIn,empty,empty,null,terms,empty,()=>[],null,'fab','exact',corrections,null,{actions},empty,null,privateRows,acceptedBodyReadings);
+ const args={doc,section:s,terms,current:()=>true};
+ assert(ids.every(i=>!prepareApprovedWholeNativeCorrectionMembers({...args,compactBlocked:u=>builtIn.has(u)}).has(s.units[i])),'old app prevented exact current group');
+ const out=prepareApprovedWholeNativeCorrectionMembers({...args,compactBlocked:fn});assert.deepEqual(ids.map(i=>out.get(s.units[i])?.text),g.rows.map(r=>r.target));
+ actions.set(s.units[6],true);assert(ids.every(i=>!prepareApprovedWholeNativeCorrectionMembers({...args,compactBlocked:fn}).has(s.units[i])),'explicit current reviewed action still wins');
+});
