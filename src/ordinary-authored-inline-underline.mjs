@@ -3,6 +3,7 @@ import {quantizedOrdinaryAuthoredInk} from './ordinary-selected-source-delta.mjs
 import {pdfVectorMarks} from './pdf-style.mjs';
 import {readAcceptedPageAssociation} from './reviewed-accepted-page-associations.mjs';
 import {bindOrdinaryPreviewDisplayShows,recoveredNativeDisplayCropTaskFinished} from './native-recovered-display-binding.mjs';
+import {bindAdaptiveRecoveredAlphaPaintFilter} from './pdf-native-display-replacement.mjs';
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b),rect=q=>Array.isArray(q)&&q.length===4&&q.every(Number.isFinite)&&q[0]<q[2]&&q[1]<q[3],overlap=(a,b)=>a[0]<b[2]&&b[0]<a[2]&&a[1]<b[3]&&b[1]<a[3];
 const issuedOrdinaryUnderlineBindings=new WeakSet();
 const warningEdition='59d42b5af1b75860e635233d988bef6182cba92b07302a07b9a68f3d7009244a';
@@ -176,37 +177,41 @@ export function extendOrdinaryAuthoredUnderlineDeltaSupports({supports,marks,pro
 // is deliberately issued by this actual render path, not by a pixel caller.
 const sharedAuthoredMarkPlanes=new WeakMap(),sharedAuthoredMarkVacancy=new WeakMap();
 export function readOrdinarySharedAuthoredMarkVacancy(proof,{mounted,clean,host,width,height}={}){const p=sharedAuthoredMarkVacancy.get(proof);return p&&p.mounted===mounted&&p.clean===clean&&p.host===host&&p.width===width&&p.height===height&&p.current()?p.allows:null;}
-export async function renderOrdinarySharedAuthoredMarkPlane({marks,page,list,OPS,groups,hashes,canvas,context:g,viewport,box,omitMark,preserveText=false,current}={}){
+export async function renderOrdinarySharedAuthoredMarkPlane({marks,page,list,OPS,groups,hashes,canvas,context:g,viewport,box,omitMark,preserveText=false,omitSelectedShows=false,current}={}){
  try{
-  if(current?.()!==true||!Array.isArray(marks)||!marks.length||marks.some(m=>!issuedOrdinaryUnderlineBindings.has(m))||g?.canvas!==canvas||typeof omitMark!=='boolean'||typeof preserveText!=='boolean')return null;
+  if(current?.()!==true||!Array.isArray(marks)||!marks.length||marks.some(m=>!issuedOrdinaryUnderlineBindings.has(m))||g?.canvas!==canvas||typeof omitMark!=='boolean'||typeof preserveText!=='boolean'||typeof omitSelectedShows!=='boolean'||omitSelectedShows&&(!omitMark||!preserveText))return null;
   const {L,T,R,B}=box;
   if(![L,T,R,B].every(Number.isSafeInteger)||canvas.width!==R-L||canvas.height!==B-T)return null;
   const markRefs=marks.slice(),groupStamp=JSON.stringify(groups),hashStamp=JSON.stringify(hashes),viewStamp=()=>JSON.stringify([viewport.width,viewport.height,viewport.scale,viewport.rotation,viewport.transform,viewport.viewBox]),view=viewStamp(),boxStamp=JSON.stringify(box);
   const exactRequest=()=>marks.length===markRefs.length&&markRefs.every((m,i)=>marks[i]===m)&&JSON.stringify(groups)===groupStamp&&JSON.stringify(hashes)===hashStamp&&viewStamp()===view&&JSON.stringify(box)===boxStamp;
   const textOps=new Set([OPS.showText,OPS.showSpacedText,OPS.nextLineShowText,OPS.nextLineSetSpacingShowText]);
-  let binding=null,paths=null,valid=true,seen=new Set(),display=null;
+  let binding=null,paths=null,alpha=null,valid=true,seen=new Set(),display=null;
   const filter=(i,actual)=>{
    display??=actual;
-   if(!binding){binding=bindOrdinaryPreviewDisplayShows({sourceList:list,displayList:actual,ops:OPS,groups,hashes});paths=binding&&bindOrdinaryAuthoredUnderlineDisplay(marks,groups,binding,actual,OPS);}
-   if(!binding?.sameList(actual)||!paths||actual!==display){valid=false;return false;}
+   if(!binding){binding=bindOrdinaryPreviewDisplayShows({sourceList:list,displayList:actual,ops:OPS,groups,hashes});paths=binding&&bindOrdinaryAuthoredUnderlineDisplay(marks,groups,binding,actual,OPS);alpha=omitSelectedShows&&binding?bindAdaptiveRecoveredAlphaPaintFilter(binding.groups.flat().sort((a,b)=>a-b),binding.count,OPS.showText,g):null;}
+   if(!binding?.sameList(actual)||!paths||actual!==display||omitSelectedShows&&!alpha){valid=false;return false;}
+   // Existing exact alpha filter preserves glyph advance/text state and
+   // restores alpha before every following original operation. Never skip
+   // selected SHOWs; that could shift otherwise retained foreign glyphs.
+   if(omitSelectedShows&&!alpha.filter(i,actual)){valid=false;return false;}
    if(paths.has(i)){seen.add(i);return !omitMark;}
    return preserveText||!textOps.has(actual.fnArray[i]);
   };
   const task=page.render({canvas,viewport,transform:[1,0,0,1,-L,-T],background:'white',operationsFilter:filter});
-  await task.promise;
-  const finished=()=>valid&&exactRequest()&&binding?.current()&&current()&&display&&seen.size===paths?.size&&paths.size===marks.length&&recoveredNativeDisplayCropTaskFinished(task,page,canvas,viewport,filter,display,box);
+  try{await task.promise;}finally{alpha?.restore();}
+  const finished=()=>valid&&exactRequest()&&binding?.current()&&current()&&display&&seen.size===paths?.size&&paths.size===marks.length&&(!omitSelectedShows||alpha?.complete())&&recoveredNativeDisplayCropTaskFinished(task,page,canvas,viewport,filter,display,box);
   if(!finished())return null;
   const pixels=g.getImageData(0,0,canvas.width,canvas.height).data;
   if(!(pixels instanceof Uint8ClampedArray)||pixels.length!==canvas.width*canvas.height*4)return null;
   const sealed=pixels.slice(),live=()=>finished()&&sealed.every((v,i)=>v===pixels[i])&&g.getImageData(0,0,canvas.width,canvas.height).data.every((v,i)=>v===sealed[i]);
-  sharedAuthoredMarkPlanes.set(pixels,{marks,page,list,OPS,groups,hashes,viewport,box:boxStamp,omitMark,preserveText,current,live});
+  sharedAuthoredMarkPlanes.set(pixels,{marks,page,list,OPS,groups,hashes,viewport,box:boxStamp,omitMark,preserveText,omitSelectedShows,current,live});
   return pixels;
  }catch{return null;}
 }
 function currentSharedAuthoredMarkPair(marks,noText,markFree,current){
  try{
   const a=sharedAuthoredMarkPlanes.get(noText),b=sharedAuthoredMarkPlanes.get(markFree);
-  return !!a&&!!b&&a!==b&&a.omitMark===false&&b.omitMark===true&&!a.preserveText&&!b.preserveText&&a.marks===marks&&b.marks===marks&&a.current===current&&b.current===current&&['page','list','OPS','groups','hashes','viewport','box'].every(k=>a[k]===b[k])&&a.live()&&b.live()&&current()===true;
+  return !!a&&!!b&&a!==b&&a.omitMark===false&&b.omitMark===true&&!a.preserveText&&!b.preserveText&&!a.omitSelectedShows&&!b.omitSelectedShows&&a.marks===marks&&b.marks===marks&&a.current===current&&b.current===current&&['page','list','OPS','groups','hashes','viewport','box'].every(k=>a[k]===b[k])&&a.live()&&b.live()&&current()===true;
  }catch{return false;}
 }
 
@@ -214,7 +219,20 @@ function currentSharedAuthoredMarkPair(marks,noText,markFree,current){
 // text to its text-free counterpart. A nominal foreign text envelope may
 // overlap the actual selected path, but no visible text may be removed there.
 function currentSharedAuthoredMarkTextVacancy(marks,markFree,fullTextMarkFree,current){
- try{const a=sharedAuthoredMarkPlanes.get(markFree),b=sharedAuthoredMarkPlanes.get(fullTextMarkFree);return !!a&&!!b&&a!==b&&a.omitMark&&b.omitMark&&!a.preserveText&&b.preserveText&&a.marks===marks&&b.marks===marks&&a.current===current&&b.current===current&&['page','list','OPS','groups','hashes','viewport','box'].every(k=>a[k]===b[k])&&a.live()&&b.live()&&current()===true;}catch{return false;}
+ try{const a=sharedAuthoredMarkPlanes.get(markFree),b=sharedAuthoredMarkPlanes.get(fullTextMarkFree);return !!a&&!!b&&a!==b&&a.omitMark&&b.omitMark&&!a.preserveText&&b.preserveText&&!a.omitSelectedShows&&!b.omitSelectedShows&&a.marks===marks&&b.marks===marks&&a.current===current&&b.current===current&&['page','list','OPS','groups','hashes','viewport','box'].every(k=>a[k]===b[k])&&a.live()&&b.live()&&current()===true;}catch{return false;}
+}
+// All text is retained in one exact independently rendered mark-free
+// crop. A second counterfactual omits every full selected SHOW, including
+// shared foreign slices (never used as actual paint). Only unchanged
+// visible cells in BOTH planes can belong to retained nonselected ink.
+export function readOrdinarySharedRetainedText(proof,{mounted,clean,host,width:w,height:h,selectedFullShowOmitted}={}){
+ try{
+  const p=sharedAuthoredMarkVacancy.get(proof),a=p&&sharedAuthoredMarkPlanes.get(p.fullTextMarkFree),b=sharedAuthoredMarkPlanes.get(selectedFullShowOmitted);
+  if(!p||p.mounted!==mounted||p.clean!==clean||p.host!==host||p.width!==w||p.height!==h||!a||!b||a===b||!a.omitMark||!b.omitMark||!a.preserveText||!b.preserveText||a.omitSelectedShows||!b.omitSelectedShows||!['marks','page','list','OPS','groups','hashes','viewport','box','current'].every(k=>a[k]===b[k]))return null;
+  const current=()=>p.current()===true&&currentSharedAuthoredMarkTextVacancy(p.marks,clean,p.fullTextMarkFree,p.current)&&b.live();
+  if(!current())return null;
+  return Object.freeze({current,allows:(x,y)=>{const k=(y*w+x)*4,at=(r)=>r.subarray(k,k+4),m=at(mounted),eq=r=>m.every((v,i)=>v===r[i]);return m[3]===255&&!eq(at(clean))&&eq(at(host))&&eq(at(p.fullTextMarkFree))&&eq(at(selectedFullShowOmitted));}});
+ }catch{return null;}
 }
 // Independent completed local no-text source crop with only its exact
 // authored path omitted. Prove every actual source mark delta before
@@ -259,7 +277,7 @@ export function proveOrdinarySharedAuthoredMarkDelta({marks,project,mounted,host
     if(outside&&out<0)out=x;else if(!outside&&out>=0){extra.push(Object.freeze([out,y,x,y+1]));out=-1;}
    }
   }
-  if(!current())return refuse('current');if(!counts.every(n=>n>0))return refuse('mark-coverage');const proof=Object.freeze({runs:Object.freeze(runs),supports:Object.freeze([...supports,...extra]),counts:Object.freeze(counts),sourceOnly:true,paintAuthority:false,saveAuthority:false});sharedAuthoredMarkVacancy.set(proof,{mounted,clean:markFree,host,width:w,height:h,current,allows:(x,y)=>{const k=(y*w+x)*4;return current()===true&&clearCells.has(y*w+x)&&eq(noText.subarray(k,k+4),mounted.subarray(k,k+4))&&eq(noText.subarray(k,k+4),host.subarray(k,k+4))&&eq(markFree.subarray(k,k+4),fullTextMarkFree.subarray(k,k+4));}});return proof;
+  if(!current())return refuse('current');if(!counts.every(n=>n>0))return refuse('mark-coverage');const proof=Object.freeze({runs:Object.freeze(runs),supports:Object.freeze([...supports,...extra]),counts:Object.freeze(counts),sourceOnly:true,paintAuthority:false,saveAuthority:false});sharedAuthoredMarkVacancy.set(proof,{mounted,clean:markFree,host,width:w,height:h,current,marks,fullTextMarkFree,allows:(x,y)=>{const k=(y*w+x)*4;return current()===true&&clearCells.has(y*w+x)&&eq(noText.subarray(k,k+4),mounted.subarray(k,k+4))&&eq(noText.subarray(k,k+4),host.subarray(k,k+4))&&eq(markFree.subarray(k,k+4),fullTextMarkFree.subarray(k,k+4));}});return proof;
  }catch{return refuse('exception');}
 }
 // The source text interval can be narrower than the independently selected

@@ -410,3 +410,46 @@ test('Unity3 actual retained endpoint colors require exact paired source omissio
  n.canvas.pixels.set([1,2,3,255],24);assert.equal(proveOrdinarySharedAuthoredMarkDelta(args),null,'changed original plane invalidates actual task witness');
  valid=false;assert.equal(proveOrdinarySharedAuthoredMarkDelta(args),null);
 });
+
+
+test('full selected SHOW counterfactual preserves only independently unchanged native text and protects its cells',async()=>{
+ const {renderOrdinarySharedAuthoredMarkPlane,proveOrdinarySharedAuthoredMarkDelta,readOrdinarySharedRetainedText}=await import('../src/ordinary-authored-inline-underline.mjs');
+ const {projectOrdinarySharedSelectedClean,readOrdinarySharedRetainedCells}=await import('../src/pdf-local-multiline-preview.mjs');
+ const {reviewedSingletonSelectedRawSHAs}=await import('../src/pdf-native-scoped-omission.mjs'),{matchOwnedSharedShowLine}=await import('../src/native-shared-show-owner-source.mjs'),{default:fixtureData}=await import('./fixtures/native-shared-show-owner-source-current.json',{with:{type:'json'}});
+ const f=fixture(),marks=bindOrdinaryAuthoredUnderline(f),groups=[[1]],hashes=reviewedSingletonSelectedRawSHAs(f.list,OPS,groups),display={...structuredClone(f.list),lastChunk:true};
+ // Independent foreign SHOW follows the exact authored decoration before the
+ // end of the rendered list; selected SHOW is the original index 1.
+ f.list.fnArray.push(OPS.showText);f.list.argsArray.push([[{unicode:'X'}]]);display.fnArray.push(OPS.showText);display.argsArray.push([[{unicode:'X'}]]);
+ const w=8,h=4,box={L:0,T:0,R:w,B:h},viewport={width:w,height:h},paper=new Uint8ClampedArray(w*h*4).fill(255),stamp=(a,x,y,rgb)=>a.set([...rgb,255],(y*w+x)*4);
+ let valid=true;const current=()=>valid;
+ const page={pageNumber:1,objs:{},commonObjs:{},render(params){
+  params.canvas.pixels.set(paper);let textAdvance=0;
+  for(let i=0;i<display.fnArray.length;i++){
+   if(!params.operationsFilter(i,display))continue;
+   if(i===1){textAdvance++;if(params.canvas.context.globalAlpha!==0){stamp(params.canvas.pixels,3,1,[0,0,0]);stamp(params.canvas.pixels,6,1,[0,0,0]);}}
+   if(i===3)stamp(params.canvas.pixels,3,2,[0,112,192]);
+   if(i===6&&params.canvas.context.globalAlpha!==0)stamp(params.canvas.pixels,textAdvance,1,[0,0,0]);
+  }
+  return {promise:Promise.resolve(),_internalRenderTask:{running:false,cancelled:false,graphicsReady:true,_pageIndex:0,objs:this.objs,commonObjs:this.commonObjs,params,_operationsFilter:params.operationsFilter,operatorList:display,operatorListIdx:display.fnArray.length}};
+ }};
+ const render=async(omitMark,preserveText=false,omitSelectedShows=false)=>{
+  const canvas={width:w,height:h,pixels:paper.slice()},context={canvas,globalAlpha:1,getImageData:()=>({data:canvas.pixels.slice()})};canvas.context=context;
+  return {canvas,pixels:await renderOrdinarySharedAuthoredMarkPlane({marks,page,list:f.list,OPS,groups,hashes,canvas,context,viewport,box,omitMark,preserveText,omitSelectedShows,current})};
+ };
+ const noText=await render(false),clean=await render(true),full=await render(true,true),counter=await render(true,true,true);assert.ok(counter.pixels);
+ const mounted=full.pixels.slice();stamp(mounted,3,2,[0,112,192]);const host=mounted.slice();
+ const supports=[[0,0,w,h]],proof=proveOrdinarySharedAuthoredMarkDelta({marks,project:()=>[3,2,4,3],mounted,host,noText:noText.pixels,markFree:clean.pixels,width:w,height:h,supports,blocked:()=>false,retainedVector:()=>false,foreignTextBlocked:()=>false,hardBlocked:()=>false,fullTextMarkFree:full.pixels,current});assert.ok(proof);
+ const raw=structuredClone(fixtureData.cases[0]),token=matchOwnedSharedShowLine(raw.rows,raw.scope,raw.box,raw.raw,raw.indices,current);assert.ok(token?.current());
+ const base={mounted,clean:clean.pixels,host,width:w,height:h,supports,selectedShows:[[3,1,4,2],[3,2,4,3],[6,1,7,2]],sharedSourceOwners:[token],sourceMarkProof:proof};
+ assert.equal(projectOrdinarySharedSelectedClean(base),null,'old path holds the foreign retained cell');
+ const opts={...base,selectedFullShowOmitted:counter.pixels},out=projectOrdinarySharedSelectedClean(opts);assert.ok(out);assert.deepEqual(out.subarray((1*w+1)*4,(1*w+1)*4+4),mounted.subarray((1*w+1)*4,(1*w+1)*4+4));
+ assert.equal(out[(1*w+3)*4],255);assert.equal(out[(1*w+6)*4],255);
+ const retained=readOrdinarySharedRetainedCells(out);assert.equal(retained(1,1),true);assert.equal(retained(3,1),false);
+ assert.equal(readOrdinarySharedRetainedCells(out.slice()),null);
+ assert.equal(projectOrdinarySharedSelectedClean({...opts,selectedFullShowOmitted:counter.pixels.slice()}),null);
+ assert.equal(projectOrdinarySharedSelectedClean({...opts,selectedShows:[[3,1,4,2],[3,2,4,3]]}),null,'actual selected ink outside nominal scope cannot be retained');
+ assert.ok(readOrdinarySharedRetainedText(proof,{mounted,clean:clean.pixels,host,width:w,height:h,selectedFullShowOmitted:counter.pixels}));
+ assert.equal(readOrdinarySharedRetainedText(proof,{mounted,clean:clean.pixels,host,width:w,height:h,selectedFullShowOmitted:full.pixels}),null);
+ counter.canvas.pixels[(1*w+1)*4]=255;assert.equal(projectOrdinarySharedSelectedClean(opts),null,'changed independent proof invalidates retention');
+ valid=false;assert.equal(projectOrdinarySharedSelectedClean(opts),null);
+});
