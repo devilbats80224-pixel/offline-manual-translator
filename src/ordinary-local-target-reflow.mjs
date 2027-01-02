@@ -230,7 +230,7 @@ export function reflowOrdinaryLocalTarget({target,supports,width:w,height:h,sour
   if(!plan?.complete||plan.lines.map(l=>l.text).join('')!==target||!current()){note('plan');return null;}
   const runs=plan.lines.flatMap(l=>l.runs.map(r=>({r,x:l.x+r.advance,y:h-l.y,size:l.size}))),colors=[...new Set(runs.filter(q=>q.r.text.trim()).map(q=>q.r.ink))],out=clearedHost.slice();
   if(!colors.length){note('ink-role');return null;}
-  const inkCoverage=includeTargetProof===true?new Uint8Array(w*h):null;let count=0,x0=w,y0=h,x1=0,y1=0;
+  const inkCoverage=includeTargetProof===true?new Uint8Array(w*h):null;let count=0,x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;
   const mixedMasks=requiredBackdrop!==null||selectedAuthoredBacking?[]:null;let initialConflict=false;
   const writeInk=(k,alpha,rgb)=>{for(let c=0;c<3;c++)out[k+c]=Math.round((rgb[c]*alpha+out[k+c]*(255-alpha))/255);if(inkCoverage)inkCoverage[k/4]=1;count++;};
   // The coverage mask is monochrome independent of authored ink. Draw
@@ -241,20 +241,34 @@ export function reflowOrdinaryLocalTarget({target,supports,width:w,height:h,sour
   for(const ink of colors){
    const rgb=ink.match(/^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/iu)?.slice(1).map(x=>parseInt(x,16));
    if(!rgb||!rgb.some(v=>v<255)||!current()){note('ink-role');return null;}
-   g.clearRect(0,0,w,h);g.fillStyle='#000000';g.textAlign='left';g.textBaseline='alphabetic';
-   const roleRuns=runs.filter(q=>q.r.ink===ink&&q.r.text.trim());for(const {r,x,y,size} of roleRuns){g.font=font(size,r);g.fillText(r.text,x,y);if(r.underlineOffset!==undefined)g.fillRect(x,y+size*r.underlineOffset,r.width,size*r.underlineThickness);}
-   const coverage=g.getImageData(0,0,w,h).data;
-   for(const {r,x,y,size} of roleRuns){const m=measure(r.text,size,r),l=Math.max(0,Math.floor(x-m.left)-1),t=Math.max(0,Math.floor(y-m.ascent)-1),rr=Math.min(w,Math.ceil(x+m.right)+1),b=Math.min(h,Math.ceil(y+m.descent)+1);let inked=false;
-    for(let yy=t;yy<b&&!inked;yy++)for(let xx=l;xx<rr;xx++)if(coverage[(yy*w+xx)*4+3]){inked=true;break;}
+   const roleRuns=runs.filter(q=>q.r.ink===ink&&q.r.text.trim());
+   const paint=(ctx,W,H,pad)=>{ctx.clearRect(0,0,W,H);ctx.fillStyle='#000000';ctx.textAlign='left';ctx.textBaseline='alphabetic';for(const {r,x,y,size} of roleRuns){ctx.font=font(size,r);ctx.fillText(r.text,x+pad,y+pad);if(r.underlineOffset!==undefined)ctx.fillRect(x+pad,y+pad+size*r.underlineOffset,r.width,size*r.underlineThickness);}return ctx.getImageData(0,0,W,H).data;};
+   let pad=0,W=w,H=h,coverage=paint(g,W,H,pad);
+   const touchesEdge=()=>{for(let x=0;x<W;x++)if(coverage[x*4+3]||coverage[((H-1)*W+x)*4+3])return true;for(let y=0;y<H;y++)if(coverage[y*W*4+3]||coverage[(y*W+W-1)*4+3])return true;return false;};
+   // Target alpha must be complete, but a target-only canvas edge is not a
+   // physical source boundary. If a browser glyph spills through it, render
+   // that same role on a transparent larger mask and recover all samples.
+   // The measured physical vacancy below still determines actual placement.
+   while(touchesEdge()&&mixedMasks&&current()){
+    // A visible part already wider/taller than the physical writing plane
+    // cannot fit by moving the complete alpha. This is actual geometry,
+    // not a guess about glyph size or an arbitrary allocation ceiling.
+    let l=W,t=H,r=0,b=0;for(let k=0;k<coverage.length;k+=4)if(coverage[k+3]){const x=k/4%W,y=Math.floor(k/4/W);l=Math.min(l,x);t=Math.min(t,y);r=Math.max(r,x+1);b=Math.max(b,y+1);}
+    if(r-l>w-2||b-t>h-2){note('alpha-no-vacancy');note('alpha-outside');return null;}
+    pad=pad?pad*2:Math.ceil(Math.max(1,...roleRuns.map(q=>q.size)));W=w+2*pad;H=h+2*pad;
+    if(!Number.isSafeInteger(W*H*4)){note('canvas');return null;}
+    const expanded=createCanvas(W,H),ctx=expanded?.getContext('2d',{willReadFrequently:true});if(!ctx||expanded===maskCanvas||expanded.width!==W||expanded.height!==H){note('canvas');return null;}
+    coverage=paint(ctx,W,H,pad);
+   }
+   if(touchesEdge()){note('alpha-crop-edge');note('alpha-outside');return null;}
+   for(const {r,x,y,size} of roleRuns){const m=measure(r.text,size,r),l=Math.max(0,Math.floor(x+pad-m.left)-1),t=Math.max(0,Math.floor(y+pad-m.ascent)-1),rr=Math.min(W,Math.ceil(x+pad+m.right)+1),b=Math.min(H,Math.ceil(y+pad+m.descent)+1);let inked=false;
+    for(let yy=t;yy<b&&!inked;yy++)for(let xx=l;xx<rr;xx++)if(coverage[(yy*W+xx)*4+3]){inked=true;break;}
     if(!inked){note('empty-run');return null;}
    }
-   for(let k=0;k<coverage.length;k+=4){const alpha=coverage[k+3];if(!alpha)continue;const x=k/4%w,y=Math.floor(k/4/w);
-    // A mask touching the crop boundary could already be clipped. Never
-    // translate partial alpha or infer nonexistent exterior glyph pixels.
-    if(x<1||y<1||x>=w-1||y>=h-1){note('alpha-crop-edge');note('alpha-outside');return null;}
-    const writable=targetWritable(x,y,k);
-    if(mixedMasks){mixedMasks.push(k,alpha,rgb);initialConflict ||= !writable;}
-    else{if(!writable){note('alpha-protected');note('alpha-outside');return null;}writeInk(k,alpha,rgb);}
+   for(let k=0;k<coverage.length;k+=4){const alpha=coverage[k+3];if(!alpha)continue;const x=k/4%W-pad,y=Math.floor(k/4/W)-pad,inside=x>=1&&y>=1&&x<w-1&&y<h-1;
+    const at=(y*w+x)*4,writable=inside&&targetWritable(x,y,at);
+    if(mixedMasks){mixedMasks.push(x,y,alpha,rgb);initialConflict ||= !writable;}
+    else{if(!writable){note(inside?'alpha-protected':'alpha-crop-edge');note('alpha-outside');return null;}writeInk(at,alpha,rgb);}
     x0=Math.min(x0,x);y0=Math.min(y0,y);x1=Math.max(x1,x+1);y1=Math.max(y1,y+1);
    }
   }
@@ -270,7 +284,7 @@ export function reflowOrdinaryLocalTarget({target,supports,width:w,height:h,sour
      const loX=q[0]-x0,hiX=q[2]-x1,loY=q[1]-y0,hiY=q[3]-y1;
      return loX<=hiX&&loY<=hiY?[[Math.max(loX,Math.min(hiX,0)),Math.max(loY,Math.min(hiY,0))]]:[];
     }).sort((a,b)=>Math.abs(a[0])+Math.abs(a[1])-Math.abs(b[0])-Math.abs(b[1]));
-    const fitsMask=([x,y])=>{for(let i=0;i<mixedMasks.length;i+=3){const k=mixedMasks[i],px=k/4%w+x,py=Math.floor(k/4/w)+y;if(px<1||py<1||px>=w-1||py>=h-1||!targetWritable(px,py,(py*w+px)*4))return false;}return true;};
+    const fitsMask=([x,y])=>{for(let i=0;i<mixedMasks.length;i+=4){const px=mixedMasks[i]+x,py=mixedMasks[i+1]+y;if(px<1||py<1||px>=w-1||py>=h-1||!targetWritable(px,py,(py*w+px)*4))return false;}return true;};
     let safe=candidates.find(fitsMask);
     if(!safe&&current()){
      // Multiple translated lines need not fit inside one original line's
@@ -280,7 +294,7 @@ export function reflowOrdinaryLocalTarget({target,supports,width:w,height:h,sour
      // between lines/runs available to protected source. No new paint,
      // sampling threshold, fixed offset/scale or clipped glyph authority.
      const sourceRows=new Map(),vacantRows=new Map();
-     for(let i=0;i<mixedMasks.length;i+=3){const p=mixedMasks[i]/4,y=Math.floor(p/w),x=p%w;let row=sourceRows.get(y);if(!row){row=new Set();sourceRows.set(y,row);}row.add(x);}
+     for(let i=0;i<mixedMasks.length;i+=4){const x=mixedMasks[i],y=mixedMasks[i+1];let row=sourceRows.get(y);if(!row){row=new Set();sourceRows.set(y,row);}row.add(x);}
      const runs=[...sourceRows].map(([y,points])=>{const spans=[];for(const x of [...points].sort((a,b)=>a-b)){const last=spans.at(-1);if(last&&x===last[1])last[1]++;else spans.push([x,x+1]);}return [y,spans];});
      const rowVacancies=y=>{
       if(vacantRows.has(y))return vacantRows.get(y);
@@ -313,7 +327,7 @@ export function reflowOrdinaryLocalTarget({target,supports,width:w,height:h,sour
     const shift=q=>Object.freeze([q[0]+dx,q[1]-dy,q[2]+dx,q[3]-dy]);
     plan=Object.freeze({...plan,lines:Object.freeze(plan.lines.map(l=>Object.freeze({...l,x:l.x+dx,y:l.y-dy,scope:shift(l.scope)})))});
    }
-   for(let i=0;i<mixedMasks.length;i+=3){const k=mixedMasks[i]+(dy*w+dx)*4;writeInk(k,mixedMasks[i+1],mixedMasks[i+2]);}
+   for(let i=0;i<mixedMasks.length;i+=4){const k=((mixedMasks[i+1]+dy)*w+mixedMasks[i]+dx)*4;writeInk(k,mixedMasks[i+2],mixedMasks[i+3]);}
    x0+=dx;x1+=dx;y0+=dy;y1+=dy;
   }
   boundary('local-mask-end');

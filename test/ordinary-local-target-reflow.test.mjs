@@ -299,3 +299,14 @@ test('three exact native table fields use genuine adjacent whitespace with origi
  for(let i=0;i<got.targetProof.ink.length;i++)if(got.targetProof.ink[i]){const x=i%w,y=Math.floor(i/w);assert.ok(writingBands.filter(q=>x>=q[0]&&x<q[2]&&y>=q[1]&&y<q[3]).length===1);assert.equal(mark(x,y),false);}
  const blocked=(x,y)=>mark(x,y)||y>=writingBands[0][1]&&y<writingBands[0][3];assert.equal(reflowOrdinaryDistinctSourceRows({...args,writingBands,blocked}),null);
 });
+
+test('complete selected target alpha can cross temporary crop edge then move into real protected-source vacancy without clipping',()=>{
+ const width=210,height=52,target='HT1700 及 HT1701',supports=[[3,8,145,30]],sourceOriginal=blank(width,height),clean=sourceOriginal.slice(),host=clean.slice();
+ const blocked=(x,y)=>x>=185||y>=42;for(let y=0;y<height;y++)for(let x=0;x<width;x++)if(blocked(x,y))for(const a of [sourceOriginal,clean,host])a.set([0,0,0,255],(y*width+x)*4);
+ const args={target,supports,width,height,sourceOriginal,clean,clearedHost:host,baseStyle:style,nominalSize:17,selectedAuthoredBacking:true,includeTargetProof:true,blocked,current:()=>true,createCanvas,fontFamily:'"Noto Sans CJK TC",sans-serif'};
+ const normal=reflowOrdinaryLocalTarget(args);assert.ok(normal);let expanded=0;
+ const displaced=(W,H)=>{if(W>width&&H>height)expanded++;const c=createCanvas(W,H),g=c.getContext('2d'),draw=g.fillText.bind(g);g.fillText=(t,x,y,...rest)=>draw(t,x-12,y,...rest);return c;};
+ const got=reflowOrdinaryLocalTarget({...args,createCanvas:displaced});assert.ok(got);assert.ok(expanded>0,'actual clipping recovered from a larger transparent target-only surface');assert.equal(got.lines.join(''),target);assert.equal(got.count,normal.count);assert.equal(got.size,normal.size);
+ for(let y=0;y<height;y++)for(let x=0;x<width;x++)if(blocked(x,y)){const k=(y*width+x)*4;assert.deepEqual(got.pixels.slice(k,k+4),host.slice(k,k+4));assert.equal(got.targetProof.ink[k/4],0);}
+ assert.equal(reflowOrdinaryLocalTarget({...args,current:()=>false,createCanvas:displaced}),null);
+});

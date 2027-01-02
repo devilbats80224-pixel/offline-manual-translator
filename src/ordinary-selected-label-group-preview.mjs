@@ -73,7 +73,7 @@ export async function prepareOrdinarySelectedLabelGroupPreview({doc,section,sour
    clean.set(cleaned.subarray(j,j+4),k);base.set(cleaned.subarray(j,j+4),k);
   }
   const supports=sourceScopes.map(q=>{const [l,t,r,b]=project(q);return [l-L,t-T,r-L,b-T];});
-  const make=(W,H)=>{if(W!==w||H!==h)throw Error('size');const c=createCanvas(w,h);if(c===before||c===host.canvas||made.includes(c)||c.width!==w||c.height!==h)throw Error('canvas');made.push(c);return c;};
+  const make=(W,H)=>{const c=createCanvas(W,H);if(c===before||c===host.canvas||made.includes(c)||c.width!==W||c.height!==H)throw Error('canvas');made.push(c);return c;};
   const plans=[];let startY=null;
   for(const [i,t] of targets.entries()){
    const baseline=units[i].boxes[0].y,actualBase=proof.rows[i].raw.map(n=>a.raw.items[n]).filter(r=>Math.abs(r.transform[5]-baseline)<=.025).map(r=>r.height),nominalSize=(actualBase.length?Math.max(...actualBase):units[i].boxes[0].h)*viewport.scale;
