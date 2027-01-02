@@ -1,3 +1,4 @@
+import top from '../src/current-fo13-p2-top-source-authority.json' with {type:'json'};
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
@@ -28,7 +29,7 @@ test('all current historical-excluded source scopes and seeds are absent from ac
  [3300,3,'428cb8f76afa2c2aa95a7544f5732c34cacda5de38d4f98ba969339e694a4333'],
  [3747,7,'7bf7e27edfe4733486c6ae4ea8d9b9abdf83aca1a4f485abbd37c79f7526ac68']
  ];
- const reinstated=new Set(restored.map(r=>r[0]));assert.deepEqual(excluded,priorExcluded.filter(i=>!reinstated.has(i)));
+ const reinstated=new Set([...restored.map(r=>r[0]),top.pairOrdinal]);assert.deepEqual(excluded,priorExcluded.filter(i=>!reinstated.has(i)));
  let restoredAvailable=0;
  for(const [i,page,evidenceSHA] of restored){
   assert.ok(eligible(i));const p=pack.pairs[i];assert.equal(p.origins.length,1);const [o]=p.origins;
@@ -37,6 +38,13 @@ test('all current historical-excluded source scopes and seeds are absent from ac
   const d=docs.find(x=>x.rawSHA===o.edition),source=d?.images?.[page-1]?.lines?.find(s=>typeof s==='string'&&H(s)===p.sourceSHA);
   if(source){restoredAvailable++;assert.equal(readAcceptedPageAssociation({...o,source})?.targetSHA,p.targetSHA);assert.equal(readPositiveApprovedSense(source,o)?.targetSHA,p.targetSHA);}
  }
+ // R17/R21 exact original native arrow Top reactivated, never broad term approval.
+ const topPair=pack.pairs[top.pairOrdinal],scope={edition:top.edition,page:top.page,kind:top.role,source:'Top'};
+ assert.equal(top.pairOrdinal,420);assert.ok(eligible(top.pairOrdinal));assert.deepEqual(topPair.origins,[{edition:top.edition,page:2,kind:'body',evidenceSHA:top.evidenceSHA}]);assert.equal(topPair.sourceSHA,top.sourceSHA);assert.equal(topPair.targetSHA,top.targetSHA);
+ assert.ok(hasCurrentApprovedAssociationBinding({...scope,sourceSHA:top.sourceSHA,targetSHA:top.targetSHA}));
+ assert.equal(readAcceptedPageAssociation(scope)?.targetSHA,top.targetSHA);assert.equal(readPositiveApprovedSense('Top',scope)?.scope,'exact-source-origin');
+ assert.equal(readAcceptedPageAssociation({...scope,edition:'0'.repeat(64)}),null);assert.equal(readAcceptedPageAssociation({...scope,kind:'image'}),null);assert.equal(readAcceptedPageAssociation({...scope,page:3}),null);assert.equal(readPositiveApprovedSense('Top')?.status,'approved-scope-required');
+ const topDoc=docs.find(d=>d.rawSHA===top.edition);assert.ok(topDoc?.nativeSkeleton[top.page-1].units.some(u=>H(u.orig)===top.sourceSHA)||topDoc?.body[top.page-1].lines.some(u=>H(u)===top.sourceSHA));restoredAvailable++;
  assert.equal(checked+restoredAvailable,165,'all available formerly excluded source scopes independently examined');assert.deepEqual(negatives,[]);
 });
 
