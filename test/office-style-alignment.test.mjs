@@ -25,3 +25,9 @@ test('same numeric value and protected current term reappear exactly; missing or
  assert.equal(restoreOfficeStyleMarkers(p,'這是'+a+'重要的'+c+b+'，於。'),null);
  assert.equal(prepareOfficeStyleMarkerPlan(s,'這是重要的，於25 nm。',new Map()),null);
 });
+test('complete exact Office styling can be located across every current native run and >24 exact markers without truncating',()=>{
+ const count=130,source=Array.from({length:count},(_,i)=>({text:'Check the bracket. ',style:i%2?'bold':'plain'})),part='檢查支架。',target=part.repeat(count);
+ const plan=prepareOfficeStyleMarkerPlan(source,target,new Map());assert.ok(plan);assert.equal(plan.groups.length,count);assert.equal(plan.seq.length,count-1);
+ const exact=source.map((_,i)=>part+(plan.seq[i]?.id??'')).join('');assert.ok(exact.length>2200);
+ assert.deepEqual(restoreOfficeStyleMarkers(plan,exact),Array(count).fill(part));assert.equal(restoreOfficeStyleMarkers(plan,exact.replace(plan.seq[5].id,plan.seq[4].id)),null);
+});

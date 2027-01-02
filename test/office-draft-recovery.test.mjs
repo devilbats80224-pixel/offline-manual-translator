@@ -86,3 +86,8 @@ test('XLSX layout-warning fixture contains a current verified widening row',asyn
  const xlsx=file.slice(file.indexOf('const xlsxSrc='),file.indexOf('const imageOne='));
  assert.ok(xlsx.includes('<c r="F1" t="inlineStr"><is><t>'+source+'</t></is></c>'),'XLSX has no guaranteed current widening row');
 });
+test('unique exact approved calibration alias in whole long Office prose is normalized without a fixed source length',()=>{
+ const source='A calibration label. '+'The record contains a label. '.repeat(15),raw='校準標籤。'+'記錄包含標籤。'.repeat(15);
+ assert.ok(source.length>320);assert.equal(normalizeApprovedOfficeDraft(source,raw,terms),raw.replace('校準','校正'));
+ assert.equal(normalizeApprovedOfficeDraft(source+'A calibration label.',raw,terms),raw);
+});

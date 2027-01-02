@@ -10,7 +10,7 @@ const inputAliases=[
  {term:'calibration',approved:'校正',aliases:['校準','校准']},
 ];
 export function normalizeApprovedOfficeDraft(source,raw,terms){
- if(typeof raw!=='string'||typeof source!=='string'||preserveInstruction(source)||source.length>320)return raw;
+ if(typeof raw!=='string'||typeof source!=='string'||preserveInstruction(source))return raw;
  let result=officePublicDraftSense(source,raw,terms);
  if(!inputAliases.some(({term})=>source.toLowerCase().includes(term)))return result;
  const spans=tokens(source,terms);
@@ -34,7 +34,7 @@ export function normalizeApprovedOfficeDraft(source,raw,terms){
 // these rows, on demand, without touching any successfully restored text.
 export function staleOfficeAliasDraft(source,target,terms){
  if(typeof target!=='string'||target===source||!/[A-Za-z]{2,}/u.test(target.replace(/（[^）]*）|\([^)]*\)/gu,' '))||
-   preserveInstruction(source)||source.length>320)return false;
+   preserveInstruction(source))return false;
  if(!inputAliases.some(({term})=>source.toLowerCase().includes(term)))return false;
  const spans=tokens(source,terms);
  return inputAliases.some(({term,approved})=>{
@@ -58,7 +58,7 @@ const publicReadingHints=[
  {term:'microgrid',source:/\bmicrogrid\b/giu,context:/\b(?:photoluminescent|optical|microscopy|patterned|marker|bookmark)\b/iu,exclude:/\b(?:electric|electrical|energy|power|voltage|distribution|grid connection|island)\b/iu,wrong:['微電網'],target:'微型網格（microgrid）'},
 ];
 export function officePublicDraftSense(source,raw,terms){
- if(typeof raw!=='string'||typeof source!=='string'||preserveInstruction(source)||source.length>320)return raw;
+ if(typeof raw!=='string'||typeof source!=='string'||preserveInstruction(source))return raw;
  let result=raw;
  for(const row of publicReadingHints){
   if(terms.has(row.term)||[...source.matchAll(row.source)].length!==1||row.exclude?.test(source)||row.context&&!row.context.test(source)||result.includes(row.target))continue;

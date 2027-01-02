@@ -10,7 +10,7 @@ const markerRoot=/Q[ \-]*Z[ \-]*X|C[ \-]*D[ \-]*X[ \-]*Z|X[ \-]*Z[ \-]*Q/iu;
 const exactWhole=(source,target,maintenance)=>typeof target==='string'&&target.trim()&&target!==source&&han.test(target)&&!markerRoot.test(target)&&
  printedNumericInvariant(source,target).exact&&!translationIssues(source,target,maintenance).length&&admitsDomainSentence(source,target);
 function groupsOf(runs){
- if(!Array.isArray(runs)||runs.length<2||runs.length>64)return null;
+ if(!Array.isArray(runs)||runs.length<2)return null;
  const groups=[];let end=0;
  for(const r of runs){
   if(typeof r?.text!=='string'||typeof r.style!=='string')return null;
@@ -18,7 +18,7 @@ function groupsOf(runs){
   else groups.push({text:r.text,style:r.style,count:1,start:end,end:end+r.text.length});
   end+=r.text.length;
  }
- return groups.length>=2&&groups.length<=8&&groups.every(g=>g.text.trim())?groups:null;
+ return groups.length>=2&&groups.every(g=>g.text.trim())?groups:null;
 }
 const flatten=(groups,parts)=>groups.flatMap((g,i)=>Array.from({length:g.count},(_,n)=>n===0?parts[i]:''));
 const exactSpan=(source,target,maintenance)=>{
@@ -30,7 +30,7 @@ const exactSpan=(source,target,maintenance)=>{
 function sourcePlan(runs,target,terms,maintenance){
  const groups=groupsOf(runs);if(!groups)return null;
  const source=groups.map(g=>g.text).join('');
- if(typeof target!=='string'||source.length>550||target.length>1100||markerRoot.test(source)||!exactWhole(source,target,maintenance))return null;
+ if(typeof target!=='string'||markerRoot.test(source)||!exactWhole(source,target,maintenance))return null;
  // A style boundary inside a lexical atom or protected term is not a
  // semantic boundary. Retain original native text instead.
  if(groups.slice(1).some(g=>/[\p{L}\p{N}]/u.test(source[g.start-1]??'')&&/[\p{L}\p{N}]/u.test(source[g.start]??'')||/[\uD800-\uDBFF\u200D]/u.test(source[g.start-1]??'')||/[\uDC00-\uDFFF\p{M}\u200D]/u.test(source[g.start]??'')))return null;
@@ -67,12 +67,12 @@ export function prepareOfficeStyleMarkerPlan(runs,target,terms,maintenance=false
   }
   wire+=source.slice(pos,g.end);if(i<groups.length-1)marker('boundary','');
  }
- if(seq.length<1||seq.length>24||wire.length>1600)return null;
+ if(seq.length<1)return null;
  return Object.freeze({wire,source,target,groups:Object.freeze(groups.map(Object.freeze)),seq:Object.freeze(seq),maintenance});
 }
 export function restoreOfficeStyleMarkers(plan,raw){
- if(!plan||typeof raw!=='string'||raw.length>2200)return null;
- const rx=/QZXMN {0,3}AB {0,3}\d{4} {0,3}CDXZQ/gu,matches=[...raw.matchAll(rx)];
+ if(!plan||typeof raw!=='string')return null;
+ const rx=/QZXMN {0,3}AB {0,3}\d{4,} {0,3}CDXZQ/gu,matches=[...raw.matchAll(rx)];
  if(matches.length!==plan.seq.length||matches.some((m,i)=>m[0].replace(/ /gu,'')!==plan.seq[i].id))return null;
  // No fuzzy marker repair or prose normalization.
  const rest=raw.replace(rx,'');if(markerRoot.test(rest)||/\bAB[ \-]*\d{3,}\b/iu.test(rest))return null;
