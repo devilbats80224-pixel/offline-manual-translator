@@ -90,8 +90,8 @@ export async function prepareProtectedNativeArtifact({source,strict,plan,doc,sec
    }finally{canvas.width=canvas.height=1;}
   }
   if(!exactBoundary()||graphics.some(g=>!g.current()))return held();note('prepared-native-approved-targets-current');
-  stage="prepared-native-approved-compose";ordinal=null;const composed=Object.freeze({...receipt,lines:Object.freeze(lines),layers:Object.freeze([...layers,...graphics])});
-  const bytes=await applyProtectedSupplementPreview({source,output:strict,receipt:composed,sourceReceipt:receipt,open,OPS,current:live,nativePrepared:true});if(!bytes||!exactBoundary()||graphics.some(g=>!g.current()))return held();
+  note('prepared-native-approved-compose-start');stage="prepared-native-approved-compose";ordinal=null;const composed=Object.freeze({...receipt,lines:Object.freeze(lines),layers:Object.freeze([...layers,...graphics])});
+  const bytes=await applyProtectedSupplementPreview({source,output:strict,receipt:composed,sourceReceipt:receipt,open,OPS,current:live,nativePrepared:true,onStage:note});if(!bytes||!exactBoundary()||graphics.some(g=>!g.current()))return held();
   note('prepared-native-approved-reopen-current');const digest=await H(bytes);if(!exactBoundary())return null;
   const token=Object.freeze({}),blob=new Blob([bytes],{type:'application/pdf'}),layout=Object.freeze([...strictLayout.map(r=>Object.freeze({...r})),...graphics.flatMap(g=>g.rows),...receipt.owners.map(o=>Object.freeze({page:section.p,kind:'native-prepared-approved-owner',state:'placed',source:o.source,translation:o.target,saveVerified:true}))]),protectedSupplementRows=Object.freeze(receipt.owners.map(o=>Object.freeze({page:section.p,ordinals:o.ordinals,source:o.source,target:o.target,current:o.current})));
   const readCurrent=()=>doc.sections[section.p-1]===section&&receipt.current()===true;

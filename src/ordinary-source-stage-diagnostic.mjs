@@ -1,3 +1,5 @@
+// Actual native prepared PDF milestones, monotonic UI observation only.
+export const preparedNativePreviewPhases=Object.freeze(['prepared-native-approved-source-start','prepared-native-approved-source-current','prepared-native-approved-targets-current','prepared-native-approved-compose-start','prepared-native-approved-omission-start','prepared-native-approved-omission-current','prepared-native-approved-strict-merge-current','prepared-native-approved-target-write-current','prepared-native-approved-target-reopen-current','prepared-native-approved-reopen-current','prepared-native-approved-mounted']);
 // Closed first-failure names for the final adaptive proof and its exact selected
 // frame custody. They report which existing predicate refused, not authority.
 const adaptiveGuardRoles=Object.freeze(['atomic-supplement','atomic-primary-protected','recovered-group','selected-label','exact-recovered','wordmark','product-caption','reviewed-caption','ordinary-overlay','ordinary-fast','ordinary-carrier','adaptive-owner','adaptive-operation','retained-recovered','protected-row','caption','other']);
@@ -50,7 +52,7 @@ const stages=new Set([...ordinaryFastHoldStages,...retainedPhysicalStages,...ord
 export function ordinarySourceStage(stage){
  try{
   const opt=Object.getOwnPropertyDescriptor(globalThis,'__paperflowSourceStageDiagnostics');
-  if(opt?.value!==true||typeof stage!=='string'||!stages.has(stage)&&!isRetainedPhysicalStage(stage))return;
+  if(opt?.value!==true||typeof stage!=='string'||!stages.has(stage)&&!isRetainedPhysicalStage(stage)&&!preparedNativePreviewPhases.includes(stage))return;
   console.info('paperflow-source-stage',stage);
  }catch{/* Passive observation only; never changes route or current proof. */}
 }

@@ -97,11 +97,13 @@ export function protectedSupplementSearchableDelta(before,after){
   return same(x.sameRows,y.sameRows)?Object.freeze({removed:Object.freeze(x.changed),added:Object.freeze(y.changed)}):null;
  }catch{return null;}
 }
-export async function applyProtectedSupplementPreview({source,output,receipt,sourceReceipt=null,open,OPS,current,nativePrepared=false}={}){
+export async function applyProtectedSupplementPreview({source,output,receipt,sourceReceipt=null,open,OPS,current,nativePrepared=false,onStage=null}={}){
  try{
   const exactBoundary=()=>current()===true&&(nativePrepared?sourceReceipt?.current()===true:receipt.current()===true),live=()=>current()===true&&(!nativePrepared?receipt.current()===true:true),layers=receipt.layers??[receipt];if(!exactBoundary()||!(await Promise.all(layers.map(async r=>await H(r.png)===r.pngSHA))).every(Boolean))return null;
+  const timing=phase=>{try{if(nativePrepared)onStage?.('prepared-native-approved-'+phase);}catch{}};timing('omission-start');
   const original=source.slice(),sourceSha=await H(original),omission=await prepareProtectedSupplementOriginalOmission({source:original,sourceSha,receipt:nativePrepared?sourceReceipt:receipt,open,OPS,current:live});
   if(!exactBoundary()||!omission?.binding||omission.binding.sourceSha!==sourceSha||omission.binding.pageNumber!==receipt.page||await H(omission.bytes)!==omission.binding.sha)return null;
+  timing('omission-current');
   const load=b=>PDFDocument.load(b,{updateMetadata:false,throwOnInvalidObject:true}),native=await load(output),base=await load(original),omitted=await load(omission.bytes),page=native.getPage(receipt.page-1),originalPage=base.getPage(receipt.page-1);
   const refs=p=>{const v=p.node.get(N('Contents'));return v instanceof PDFArray?v.asArray():[v];},raw=(d,r)=>{const v=d.context.lookup(r);return v instanceof PDFRawStream?decodePDFRawStream(v).decode():null;};
   const before=refs(originalPage),after=refs(omitted.getPage(receipt.page-1)),strict=refs(page);if(before.length!==1||after.length!==1||native.getPageCount()!==base.getPageCount())return null;
@@ -121,6 +123,7 @@ export async function applyProtectedSupplementPreview({source,output,receipt,sou
   if(decorations.length){const keys=decorations.map(d=>JSON.stringify([d.ink,d.bounds]));if(keys.some(k=>priorRows.vectors.filter(v=>JSON.stringify(v)===k).length!==1)||!same(priorRows.vectors.filter(v=>!keys.includes(JSON.stringify(v))),a.vectors))return null;}
   if(defaultNormalization){const expected=protectedSupplementSearchableDelta(nativeDelta.original,nativeDelta.omitted),actual=protectedSupplementSearchableDelta(priorRows.rows,a.rows);if(!expected||!actual||!same(expected,actual))return null;}
   else{if(receipt.layers)return null;let priorText=compact(priorRows.rows.map(r=>r[0]).join(''));for(const t of receipt.targets){const needle=compact(t.original);if(!needle||priorText.split(needle).length!==2)return null;priorText=priorText.replace(needle,'');}if(compact(a.rows.map(r=>r[0]).join(''))!==priorText)return null;}
+  timing('strict-merge-current');
   const pdf=await load(omittedStrict),pageOut=pdf.getPage(receipt.page-1);
   const append=[];for(const layer of layers){const [x,y,X,Y]=layer.box;if(!rect(layer.box))return null;const image=await pdf.embedPng(layer.png);if(nativePrepared)append.push({image,x,y,width:X-x,height:Y-y});else pageOut.drawImage(image,{x,y,width:X-x,height:Y-y});}if(nativePrepared&&!appendNativeLogicalRoleImageOperators(pdf,pageOut,append))return null;
   const resources=pageOut.node.Resources(),cloned=resources.clone(pdf.context),fonts=resources.lookup(N('Font'));if(!(fonts instanceof PDFDict))return null;cloned.set(N('Font'),fonts.clone(pdf.context));pageOut.node.set(N('Resources'),cloned);
@@ -128,7 +131,9 @@ export async function applyProtectedSupplementPreview({source,output,receipt,sou
   for(const {text,scope:[l,b,r,t]} of receipt.lines){const chars=[...text];for(let start=0;start<chars.length;start+=120){const part=chars.slice(start,start+120).join('');while(cloned.lookup(N('Font')).has(N('VisualDraftSearch'+id)))id++;const f=attachSearchFont(pdf,pageOut,part,id++);if(!f)return null;const size=(t-b)*.78,px=l+(r-l)*start/chars.length,scale=(r-l)/chars.length/size*100;if(!(size>0&&scale>0))return null;commands.push('q BT '+f.key+' '+size.toFixed(6)+' Tf '+scale.toFixed(8)+' Tz 3 Tr 1 0 0 1 '+px.toFixed(6)+' '+(b+(t-b-size)*.5).toFixed(6)+' Tm <'+f.encoded+'> Tj ET Q\n');}}
   const ref=pdf.context.register(pdf.context.flateStream(new TextEncoder().encode(commands.join('')))),contents=pageOut.node.get(N('Contents'));pageOut.node.set(N('Contents'),pdf.context.obj([...(contents instanceof PDFArray?contents.asArray():[contents]),ref]));
   const bytes=await pdf.save({useObjectStreams:false});if(!live())return null;const finalGraph=await load(bytes),finalHashes=await hashRaw(finalGraph);if([...omittedHashes].some(([r,h])=>finalHashes.get(r)!==h))return null;
+  timing('target-write-current');
   const reopened=await readRows(open,bytes,receipt.page,defaultNormalization),suffix=reopened.rows.slice(a.rows.length),norm=s=>s.normalize('NFC').replace(/\s/gu,'');
+  timing('target-reopen-current');
   return exactBoundary()&&reopened.pages===a.pages&&same(reopened.view,a.view)&&reopened.rotation===a.rotation&&same(reopened.rows.slice(0,a.rows.length),a.rows)&&norm(suffix.map(r=>r[0]).join(''))===norm(nativePrepared?receipt.renderedTarget??receipt.target:receipt.target)?bytes:null;
  }catch{return null;}
 }
