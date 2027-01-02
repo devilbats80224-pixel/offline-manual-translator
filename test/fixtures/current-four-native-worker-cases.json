@@ -1303,5 +1303,110 @@
       "role": "body-group",
       "evidenceSHA": "6e2465ff21e149b5bd23c2858cba83d18e5d1d455a5c866cbfebe5f77a80e0eb"
     }
+  },
+  {
+    "id": "r16-verified-origin-3892-f0d40bf22a32-p5",
+    "ordinal": 3892,
+    "source": "Wipe the chamber periodically with the UltraSOLV® Sponge during the scrub process. When the sponge becomes loaded up with process residue wring it out in the DI water (See Fig 10 & 11)",
+    "sourceSHA": "52b5620576dab9f1c3c21e7fa561fde0d72650780b9477fa00359b01a00dd7f6",
+    "targetSHA": "440b1af7940abbc69c1959b9c37e268295ea7832ed8bb29eb5d038835932c504",
+    "scope": {
+      "kind": "verified-source-origin",
+      "profile": "fab",
+      "edition": "f0d40bf22a3232151c25116b5c7320b775e0e84d4df0f60b9272a90547036c04",
+      "page": 5,
+      "role": "body",
+      "evidenceSHA": "6ed051a4e85b57075e8f0146ab5bc0b36c5f08995172eb6c8689fd3661e9e828"
+    }
+  },
+  {
+    "id": "r16-verified-origin-3747-762f9b40602d-p7",
+    "ordinal": 3747,
+    "source": "Level",
+    "sourceSHA": "1709305c9fa966d14f56f0da3c3614bbc10adcf53d72f90341bb96d24afcfca3",
+    "targetSHA": "968dd036cbb1eb2b073ae010d7f1712864a1574aac3e7b9f0481c24f262e9713",
+    "scope": {
+      "kind": "verified-source-origin",
+      "profile": "fab",
+      "edition": "762f9b40602d95fa60be69bd7094c1480b1be0c69bebaa07485eb61db71a16d3",
+      "page": 7,
+      "role": "image",
+      "evidenceSHA": "7bf7e27edfe4733486c6ae4ea8d9b9abdf83aca1a4f485abbd37c79f7526ac68"
+    }
+  },
+  {
+    "id": "r16-verified-origin-2700-4f74d88ed803-p2",
+    "ordinal": 2700,
+    "source": "Wafer Layout",
+    "sourceSHA": "7fdd71ff5110d0a7c08a7d00427d13a64a0b883c588006d7af3cab01797a9a95",
+    "targetSHA": "bc6adc113e030a8f34765967fa6f4d1df875c5d81381fd0e3268e8e2a0dbae4f",
+    "scope": {
+      "kind": "verified-source-origin",
+      "profile": "litho",
+      "edition": "4f74d88ed8030adbb936d67c044069529dcc050c03f96acb92bef320d00b4e5f",
+      "page": 2,
+      "role": "image",
+      "evidenceSHA": "7aee23d5ed758f5669f4cb81d0936eaa2f9cfa4f060b8b5340dd2781e5f640ab"
+    }
+  },
+  {
+    "id": "r16-verified-origin-2753-4f74d88ed803-p5",
+    "ordinal": 2753,
+    "source": "Selection",
+    "sourceSHA": "ca4067071fcf618543805e3d94af63144b21f4fae9eade2408f1c24f7e5214e9",
+    "targetSHA": "583a950868b96a5cf80f8a8b304bd70811591461ff43fe7fd3e959b4b95949dc",
+    "scope": {
+      "kind": "verified-source-origin",
+      "profile": "litho",
+      "edition": "4f74d88ed8030adbb936d67c044069529dcc050c03f96acb92bef320d00b4e5f",
+      "page": 5,
+      "role": "image",
+      "evidenceSHA": "4012d3a84056256a2b44ad50154fec1bf9e4b2a2e82b2c3f2b18681dbd4edaaa"
+    }
+  },
+  {
+    "id": "r16-verified-origin-2771-4f74d88ed803-p14",
+    "ordinal": 2771,
+    "source": "Reticle Data",
+    "sourceSHA": "dd02165c07f3db8004c4c4ae2f034fe4a5d4f6f155594b62d3f9271f08cffeda",
+    "targetSHA": "1f35fe6d6d4d37324c6749cf1ed520f3c075596707668fb1440fe30404f65a79",
+    "scope": {
+      "kind": "verified-source-origin",
+      "profile": "litho",
+      "edition": "4f74d88ed8030adbb936d67c044069529dcc050c03f96acb92bef320d00b4e5f",
+      "page": 14,
+      "role": "image",
+      "evidenceSHA": "d673aad20836c13edd5266ac7a981aeb5bcb805759f30b312bca243a8a354687"
+    }
+  },
+  {
+    "id": "r16-verified-origin-2800-4f74d88ed803-p13",
+    "ordinal": 2800,
+    "source": "Selection",
+    "sourceSHA": "ca4067071fcf618543805e3d94af63144b21f4fae9eade2408f1c24f7e5214e9",
+    "targetSHA": "a50371cbc2410337cb94cc0a1a9efa1656dd53ccf1415344ae6587d583497d64",
+    "scope": {
+      "kind": "verified-source-origin",
+      "profile": "litho",
+      "edition": "4f74d88ed8030adbb936d67c044069529dcc050c03f96acb92bef320d00b4e5f",
+      "page": 13,
+      "role": "image",
+      "evidenceSHA": "e3b35ffa06638de4220471efc529895e0f3563a9b490b736ae638b368ba54393"
+    }
+  },
+  {
+    "id": "r16-verified-origin-3300-74d40a3588a7-p3",
+    "ordinal": 3300,
+    "source": "Start",
+    "sourceSHA": "e4bb9f1ece9af9264a3b9e3913bbdb2cf497457167b14ced5f85688bfde74644",
+    "targetSHA": "bf7b9cbc809bac7204dca77a6570e054940be1055ea8a18f87608afd45ee94b0",
+    "scope": {
+      "kind": "verified-source-origin",
+      "profile": "litho",
+      "edition": "74d40a3588a7d5680a89357920155c187bb904dede174113593b8ba2abbe0a7c",
+      "page": 3,
+      "role": "image",
+      "evidenceSHA": "428cb8f76afa2c2aa95a7544f5732c34cacda5de38d4f98ba969339e694a4333"
+    }
   }
 ]
