@@ -39,7 +39,7 @@ test('selected current mounted private frames permit the existing partial Save o
  selected=3;assert.deepEqual(read(j,()=>true),[]);assert.equal(enabled(j),false);selected=2;
  q.strictPreviewPages.set(2,true);assert.deepEqual(read(j,()=>true),[]);assert.equal(enabled(j),false);q.strictPreviewPages.clear();
  live=false;assert.deepEqual(read(j,()=>true),[]);assert.equal(enabled(j),false);
- assert.match(app,/if\(sourceHeld.length&&!independentMounted&&!\(mixedCompletePlan\?\.partial&&mixedCompletePlan.current\(\)\)\)/u);
+ assert.match(app,/if\(sourceHeld.length&&!independentMounted&&!completeReadOnlyPdf\?\.current\(\)&&!\(mixedCompletePlan\?\.partial&&mixedCompletePlan.current\(\)\)\)/u);
  assert.match(app,/if\(requireMountedPartial\).*throw new StaleRenderGenerationError/u);
 });
 
@@ -49,7 +49,7 @@ test('mounted independent partial Save never force-hydrates unrelated lazy nativ
  assert.ok(start>=0&&end>start);
  const guard=click.slice(start,end).replace(/\{\s*$/u,'');
  let calls=0,job={doc:{},lazyDraftPrior:{}};
- const check=new Function('current','independentMounted','currentCompleteArchiveFrames','selectedOrdinaryJob','selectedDoc','mixedCompletePlan',guard+' return true; return false;');
+ const check=new Function('current','independentMounted','currentCompleteArchiveFrames','selectedOrdinaryJob','selectedDoc','mixedCompletePlan','completeReadOnlyPdf',guard+' return true; return false;');
  const complete=()=>{calls++;return false;};
  // Actual UIC receipt: all seven terminal before click; selected1/2
  // current, held3/4, installed5/6/7. Lazy all hydration had advanced
