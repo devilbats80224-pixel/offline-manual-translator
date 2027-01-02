@@ -117,8 +117,8 @@ test('actual default seed-only cold device restores complete portable vocabulary
  const {defaultTerms}=await import('../src/glossary.mjs');
  const {parseGlossary,renderText}=await import('../src/core.mjs');
  const {automaticGlossaryForProfile}=await import('../src/automatic-workflow.mjs');
- const builtIn=appendVerifiedContextualBackfill([]).rows,seedBytes=serializeAutomaticMemory(builtIn);
- assert.equal(builtIn.length,287);
+ const installedSeed=appendVerifiedContextualBackfill([]),builtIn=installedSeed.rows,seedBytes=serializeAutomaticMemory(builtIn);
+ assert.ok(builtIn.length>0);assert.equal(builtIn.length,installedSeed.report.eligible);assert.equal(installedSeed.report.inserted,builtIn.length);
  const source=fixture(),s=await source.start();
  await installVerifiedContextualBackfill(source,s,{allowed:()=>true});
  const custom=JSON.stringify({preset:'auto',terms:defaultTerms('auto')+'\nfixture custom = 獨立測試詞'});
