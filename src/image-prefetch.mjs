@@ -319,6 +319,10 @@ export function createOrderedImageCommitBuffer({next,commit,readPressure=readBro
    if(page===expected){commit(page,section,scan);if(next()!==page+1)throw Error('圖字頁面順序不一致，請重新辨識。');drain();return;}
    staged.set(page,{section,scan,current});
   },
+  replaceCurrent(page,prior,section,scan,current){
+   const r=staged.get(page);if(!r||r.section!==prior||r.current()!==true||typeof current!=='function'||current()!==true)return false;
+   staged.set(page,{section,scan,current});return true;
+  },
   clear(){staged.clear();}
  });
 }

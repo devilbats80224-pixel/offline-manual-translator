@@ -538,3 +538,12 @@ test('resource-confirmed OCR may use more than four worker lanes without changin
  assert.ok(peak>4);assert.ok(workers.size>4);assert.deepEqual(calls.sort((a,b)=>a-b),Array.from({length:18},(_,i)=>i+1));assert.deepEqual(emitted,calls);
  }finally{await ocr.close();}assert.equal(closed.size,workers.size);
 });
+
+test('pending original UI source refinement replaces only the same current staged page and keeps earlier siblings',async()=>{
+ const {createOrderedImageCommitBuffer}=await import('../src/image-prefetch.mjs');let next=1,live=true;const committed=[],first={rows:['first']},prior={rows:['known'],unknown:1},resolved={rows:['known','proved'],unknown:0};
+ const b=createOrderedImageCommitBuffer({next:()=>next,commit:(p,s)=>{committed.push([p,s]);next++;}});b.store(2,prior,null,()=>live);
+ assert.equal(b.replaceCurrent(2,{...prior},resolved,null,()=>true),false);assert.equal(b.replaceCurrent(2,prior,resolved,null,()=>false),false);
+ assert.equal(b.replaceCurrent(2,prior,resolved,null,()=>live),true);assert.equal(b.replaceCurrent(2,prior,{rows:['foreign']},null,()=>true),false);
+ b.store(1,first,null,()=>true);assert.deepEqual(committed,[[1,first],[2,resolved]]);assert.equal(b.replaceCurrent(2,resolved,prior,null,()=>true),false);
+ b.store(4,prior,null,()=>live);live=false;assert.equal(b.replaceCurrent(4,prior,resolved,null,()=>true),false);
+});

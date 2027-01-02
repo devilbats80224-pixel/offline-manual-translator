@@ -13,7 +13,7 @@ import {hasExactGraphicFragmentPage,readExactCurrentGraphicSourceDraft,prepareCu
 import {publicAppCachePolicy} from './public-app-cache.mjs';
 import {unchangedNativeVisualPage} from './unchanged-native-visual-page.mjs';
 import {readFreshRotatedRetainedSource,projectFreshRotatedRetainedBody} from './ordinary-rotated-preview-source.mjs';
-import {readFreshReviewedGraphicSource,readFreshReviewedGraphicSourceCoverage,readFreshReviewedUISourceCells,hasFreshReviewedGraphicSourcePage,hasFreshReviewedUISourcePage,hasFreshReviewedAdjacentBulkSourcePage,rebindRetainedReviewedUISource} from './fresh-reviewed-graphic-source.mjs';
+import {readFreshReviewedGraphicSource,resolvePendingReviewedOriginalUIReading,readFreshReviewedGraphicSourceCoverage,readFreshReviewedUISourceCells,hasFreshReviewedGraphicSourcePage,hasFreshReviewedUISourcePage,hasFreshReviewedAdjacentBulkSourcePage,rebindRetainedReviewedUISource} from './fresh-reviewed-graphic-source.mjs';
 import {createOrdinaryExactPublicFigureReadiness,retireCurrentWorkspaceArchiveImagePending} from './ordinary-exact-public-figure-readiness.mjs';
 import {readRetrospectiveReviewedPhotoDisposition,correctReviewedCameraLiteralReading,reconcileReviewedNativeContamination} from './retrospective-photo-reading.mjs';
 import {readReviewedZeroRasterVectorDisposition,clearReviewedZeroRasterVectorImageReview} from './current-zero-raster-vector-reading.mjs';
@@ -8347,7 +8347,25 @@ async function translateImages(j,prefetch=null,{focusPage=0,focusBody=null,bodyI
          const f=data.freshSourceReading,section=f.section,proof=readFreshReviewedGraphicSourceCoverage(section,{doc:j.doc,page:index,revision:coverageRevision(j)});
          if(focus||reviewedRevisit||!f.current()||!proof?.current())throw Error('原始圖字來源已變動。');
          for(const [ordinal,row]of proof.rows.entries()){const unresolved=row.unresolved===true,state=row.literal&&!unresolved?'exact-printed-literal':screenReading(row.source,row.target,{unresolved}).state;noteImmediateSemanticComparison(j,{kind:'image',page:index,ordinal,source:row.source,target:row.target,state,unresolved,ownerBound:true});}
-         store(index,section,null,()=>!stopped()&&f.current()&&proof.current());return;
+         const currentFresh=()=>!stopped()&&f.current()&&proof.current();
+         const followCurrent=()=>!cancelled&&!ocr.signal.aborted&&(early?early.durableCurrent():!stopped())&&f.current()&&proof.current();
+         store(index,section,null,f.pendingOriginalUIReading===true?followCurrent:currentFresh);
+         if(f.pendingOriginalUIReading===true&&followCurrent()){
+          // Show authenticated siblings immediately. The remaining original
+          // region uses the existing native owner worker without old target
+          // replay or duplicate page OCR. Failure leaves only that role held.
+          if(staged.has(index)&&retainStagedFigurePreview(j,index,section,{current:followCurrent,revision:()=>coverageRevision(j)}))offerProgressivePreview(j);
+          let token=null;try{token=await j.doc.preparePublicTechnicalImageSource?.(index,{signal:ocr.signal,shouldStop:()=>!followCurrent()});}catch{/* unknown original role remains explicit */}
+          const settled=followCurrent()&&resolvePendingReviewedOriginalUIReading(section,{doc:j.doc,page:index,revision:coverageRevision(j),token});
+          if(settled?.current()){
+           const next=settled.section,nextCurrent=()=>followCurrent()&&settled.current();
+           let installed=false;
+           if(j.imageSections[index-1]===section&&nextCurrent()){j.imageSections[index-1]=next;installed=true;}
+           else installed=staged.replaceCurrent(index,section,next,null,nextCurrent);
+           if(installed){for(const [offset,row]of settled.acquired.entries())noteImmediateSemanticComparison(j,{kind:'image',page:index,ordinal:proof.rows.length+offset,source:row.source,target:row.target,state:screenReading(row.source,row.target).state,unresolved:false,ownerBound:true});if(j.sections[index-1])publishCurrentNativePageCompletion(j,index);if(current===j)redraw();scheduleOrdinaryVisualCompletion(j);}
+          }
+         }
+         return;
         }
         if(data.savedSection){
          if(reviewedRevisit)return; // Old page remains held until an original scan proves the exact reading.
