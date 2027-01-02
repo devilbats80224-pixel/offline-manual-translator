@@ -34,14 +34,14 @@
 ## 本機開發與測試
 `npm ci --ignore-scripts` → `bash scripts/fetch-model.sh`（含 OCR 資源）→ `npm run build`。只有**建置**才會取得公開模型；開啟生成的 HTML 不下載。模型和 WASM 的原始 SHA-256 固定在 `assets.sha256.json`，OCR 套件與資源指紋固定於建置腳本，包含上游授權聲明。完整離線產品含 OCR。產出於 `dist/`。
 
-既有輕量版仍獨立建置：`npm run build -- --lite` 以核准的獨立來源版本重建 `維修手冊_輕量翻譯.html`，保留小於 5 MB 的門檻及原冷啟動瀏覽器驗收。`--ci-test-fixture` 僅建立完整產品的 CI 內部無模型測試，不是輕量版，也不會取代它。
+既有輕量版仍獨立建置：`npm run build -- --lite` 以核准的獨立來源版本重建 `維修手冊_輕量翻譯.html`，保留獨立的來源、實際大小紀錄與原冷啟動瀏覽器驗收，不以固定檔案大小拒絕有效封裝。`--ci-test-fixture` 僅建立完整產品的 CI 內部無模型測試，不是輕量版，也不會取代它。
 
 `npm test` 檢查資格、術語/數字保護及安全匯出。在已有 Chrome 的 Mac，例如 `CHROME_PATH="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" node test/format-smoke.mjs`。CI 用同一份 SHA-256 產物在 Windows、macOS、Linux 的冷啟動 Chromium 驗證網頁載入後斷網與原格式匯出；只用自行生成的資料。公開手冊的逐份改進、整本與跨廠商驗收依 [驗收方式](docs/ACCEPTANCE.md)，不把快檢當成完整驗收。
 
 術語來源見 [詞庫與出處](docs/TERMS.md)。模型：[OPUS-MT 英文→中文](https://huggingface.co/Helsinki-NLP/opus-mt-en-zh)（原模型 Apache-2.0），[Xenova ONNX 版本](https://huggingface.co/Xenova/opus-mt-en-zh/tree/046f55aec303cdee3e0318604406d4df20f1e8ea)。使用 Transformers.js、ONNX Runtime Web、OpenCC-JS、PDF.js、pdf-lib、fflate。手冊、測試產出、內部資料和模型二進位不進 Git。
 
 ## 批次與本機記憶
-一次可匯入最多 6 份、合計 125 MB，逐份翻譯，切換文件不會停止進度。譯好的區塊會立即顯示；同一術語設定下，本批重複的原句會沿用已翻的結果。按「存本機工作快照」才會另存 `.paperflow`，內容包含原始文件、已完成譯文與術語表。開啟快照可繼續，無自動儲存、無連網。長文件也可在選檔前勾選「每次先翻一頁／區塊」，先核對並存快照，再從下一頁接續。請視快照為和原文相同的機密等級。
+可一次匯入多份文件；依裝置實際資源調度，切換文件不會停止進度。譯好的區塊會立即顯示；同一術語設定下，本批重複的原句會沿用已翻的結果。按「存本機工作快照」才會另存 `.paperflow`，內容包含原始文件、已完成譯文與術語表。開啟快照可繼續，無自動儲存、無連網。長文件已完成的區塊可先核對及另存快照。請視快照為和原文相同的機密等級。
 
 PowerPoint、Word 和 Excel 請使用 .pptx、.docx、.xlsx；舊版 .ppt、.doc、.xls 請先另存為新版格式。
 
