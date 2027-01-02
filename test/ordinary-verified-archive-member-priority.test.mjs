@@ -52,3 +52,21 @@ test('current original PECVD owner supersedes exact prior target without globall
  const p=packs.find(x=>x.id==='amat-p5000-arizona-pecvd'),source=p.nativeSkeleton[2].units[7].orig,args={edition:p.rawSHA,page:3,source,targetSHA:'63bccceac3ce049fcf8fdb4e1f524519b1272d06e1427503f9c1c7d2a1a4e258'},a=readAcceptedPageAssociation({...args,kind:'body'});
  assert.equal(isSupersededCurrentNativeBodyTarget(args),true);for(const v of [{...args,targetSHA:a.targetSHA},{...args,edition:'0'.repeat(64)},{...args,page:2},{...args,source:source+' changed'}])assert.equal(isSupersededCurrentNativeBodyTarget(v),false);
 });
+
+test('all compact exact prior member boundaries project only through current approved whole authority, no archived target strings',async()=>{
+ const {default:catalog}=await import('../src/compact-approved-separate-whole-members.json',{with:{type:'json'}}),{createHash}=await import('node:crypto'),H=x=>createHash('sha256').update(x).digest('hex');
+ assert.equal(catalog.entries.length,80);assert.equal(new Set(catalog.entries.map(r=>r.edition+':'+r.page)).size,51);assert.equal(catalog.paintAuthority,false);assert.equal(catalog.saveAuthority,false);
+ for(const key of new Set(catalog.entries.map(r=>r.edition+':'+r.page))){const [edition,n]=key.split(':'),page=+n,p=packs.find(x=>x.rawSHA===edition),lines=p.nativeSkeleton[page-1].units.map(u=>u.orig),expected=catalog.entries.filter(x=>x.edition===edition&&x.page===page),actual=compactApprovedSeparateWholeMembers(edition,page,lines);
+  assert.equal(actual.length,expected.length,key);for(const r of actual){const e=expected.find(q=>q.sourceSHA===r.sourceSHA);assert.ok(e);assert.equal(H(r.target),e.targetSHA);assert.equal(r.rows.map(x=>x.target).join(e.separator),r.target);assert.deepEqual(r.rows.map(x=>({sourceSHA:H(x.source),targetSHA:H(x.target),characters:x.target.length})),e.members);assert.equal(Object.hasOwn(e,'target'),false);assert.equal(Object.hasOwn(e.members[0],'target'),false);assert.equal(compactApprovedSeparateWholeMembers(edition,page,lines.map((s,i)=>i===r.rows[0].ordinal?s+' changed':s)).some(q=>q.sourceSHA===r.sourceSHA),false);}
+ }
+});
+
+test('current proven compact member groups win over omitted/older archive only, retain real native source and explicit override',async()=>{
+ for(const [id,page,ids]of [['uic-kla-p7',1,[13,14]],['kla-arizona-p15',4,[29,30]],['foamtec-20',5,[12,13]]]){
+  const p=packs.find(x=>x.id===id),s=structuredClone(p.nativeSkeleton[page-1]),sections=p.nativeSkeleton.map((x,i)=>i===page-1?s:structuredClone(x)),doc={fileDigest:p.rawSHA,sections,nativeSourceItemAt:bindNativeItemOwnershipDocument(sections,p.rawSHA)},terms=parseGlossary(glossarySeed),args={doc,section:s,terms,current:()=>true,archiveBlocked:()=>true,compactBlocked:()=>false},lines=s.units.map(u=>u.orig),source=ids.map(i=>lines[i]).join(' '),g=compactApprovedSeparateWholeMembers(p.rawSHA,page,lines).find(r=>r.source===source);
+  assert.ok(g,id);assert.equal(prepareApprovedWholeNativeCorrectionMembers(args).size,0,'caller archive-shaped row has no native source custody');
+  const items=[],bindings=new Map();for(const i of ids)for(const b of s.units[i].boxes){bindings.set(b,[items.length]);items.push({str:b.text,dir:'ltr',transform:[b.h,0,0,b.h,b.x,b.y],width:b.w,height:b.h,hasEOL:true,fontName:b.styleRuns[0].fontName});}recordNativeItemOwnership({items},s,bindings);
+  const out=prepareApprovedWholeNativeCorrectionMembers(args);assert.ok(ids.every(i=>out.get(s.units[i])?.current()),id);assert.deepEqual(ids.map(i=>out.get(s.units[i]).text),g.rows.map(r=>r.target));assert.ok(ids.every(i=>out.get(s.units[i]).paintAuthority===false&&out.get(s.units[i]).saveAuthority===false));
+  assert.ok(ids.every(i=>!prepareApprovedWholeNativeCorrectionMembers({...args,compactBlocked:u=>u===s.units[ids[0]]}).has(s.units[i])));s.units[ids[1]].orig=s.units[ids[1]].text='changed';assert.equal(out.get(s.units[ids[0]]).current(),false);
+ }
+});

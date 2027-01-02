@@ -339,26 +339,24 @@ function prepareApprovedCrossPageArchiveMembers({doc,section,terms,current,block
 // packaging intentionally excludes historical frame/whole-page archives.
 // Only the already approved whole target is stored elsewhere; these are
 // its actual reviewed member boundaries and source/target fingerprints.
-const compactSeparateWholeMemberPins=Object.freeze([Object.freeze({
- edition:'817bba0448a2bbb7a20093f96de575a743fc02c0f862f9fad0420417475dbbbc',page:3,
- sourceSHA:'80b2a340fa92cb160b09a0fff740fdf1c4dc5eed46776564c6b554e426511f02',targetSHA:'d07e592d2e4662bca6e88721a98153bc1dc33c5e5e6a78963620dac4af0ef306',evidenceSHA:'eb74e3c45d4c7d4566cfb125ced5e45935156bdb8e3f7b8b683b3d1b775c0ebe',
- members:Object.freeze([
-  Object.freeze({sourceSHA:'44c2b3977b3172cf348f9124d2dde3064e84a100f6fb35854cf63b8177fe6cca',targetSHA:'02325f1cb51776e333ec63428a5a9942330b46dd7b6c442f6923f5f0e0af157a',characters:36}),
-  Object.freeze({sourceSHA:'05e3eaf2f90773d6f2852408111a08707c01b9a0d94e9080d7bbfb11c4fb3c42',targetSHA:'26948390f5c367325ef3d0b318652eaa8954494d7c460dea4ca686895af3cf90',characters:29})])})]);
+import compactSeparateWholeMembers from './compact-approved-separate-whole-members.json' with {type:'json'};
+const compactSeparateWholeMemberPins=compactSeparateWholeMembers.entries;
 export function compactApprovedSeparateWholeMembers(edition,page,lines){
  try{
   const out=[];
+  if(compactSeparateWholeMembers.schema!=='exact-reviewed-current-separate-whole-member-boundaries-v1'||compactSeparateWholeMembers.sourceOnly!==true||compactSeparateWholeMembers.paintAuthority!==false||compactSeparateWholeMembers.saveAuthority!==false||compactSeparateWholeMembers.automaticStore!==false||!Array.isArray(lines))return out;
   for(const p of compactSeparateWholeMemberPins.filter(r=>r.edition===edition&&r.page===page)){
    const count=p.members.length,matches=[];for(let i=0;i+count<=lines.length;i++){const parts=lines.slice(i,i+count);if(parts.every((s,k)=>sha(s)===p.members[k].sourceSHA)&&sha(parts.join(' '))===p.sourceSHA)matches.push(i);}
    if(matches.length!==1)continue;const start=matches[0],source=lines.slice(start,start+count).join(' '),scope={edition,page,kind:'body-group'},a=readAcceptedPageAssociation({...scope,source}),positive=readPositiveApprovedSense(source,scope);
    if(!a||a.evidenceSHA!==p.evidenceSHA||a.targetSHA!==p.targetSHA||positive?.scope!=='exact-source-origin'||positive.targetSHA!==p.targetSHA||sha(a.translation)!==p.targetSHA)continue;
-   let offset=0;const rows=p.members.map((m,k)=>{const ordinal=start+k,target=a.translation.slice(offset,offset+m.characters);offset+=m.characters;return sha(target)===m.targetSHA?{ordinal,source:lines[ordinal],sourceSHA:m.sourceSHA,target}:null;});
+   if(!['',' '].includes(p.separator)||!/[a-f0-9]{64}/u.test(p.priorReviewSHA)||p.members.some(m=>!Number.isSafeInteger(m.characters)||m.characters<1))continue;
+   let offset=0;const rows=p.members.map((m,k)=>{const ordinal=start+k;if(k){if(a.translation.slice(offset,offset+p.separator.length)!==p.separator)return null;offset+=p.separator.length;}const target=a.translation.slice(offset,offset+m.characters);offset+=m.characters;const single=readAcceptedPageAssociation({edition,page,kind:'body',source:lines[ordinal]});return sha(target)===m.targetSHA&&(!single||single.targetSHA===m.targetSHA)?{ordinal,source:lines[ordinal],sourceSHA:m.sourceSHA,target}:null;});
    if(offset!==a.translation.length||rows.some(r=>!r))continue;
-   out.push({source,sourceSHA:p.sourceSHA,target:a.translation,targetSHA:p.targetSHA,rows});
-  }return out;
+   out.push({source,sourceSHA:p.sourceSHA,target:a.translation,targetSHA:p.targetSHA,rows,compact:true});
+  }return out.filter((g,i)=>!out.some((h,j)=>i!==j&&g.rows.some(r=>h.rows.some(q=>q.ordinal===r.ordinal))));
  }catch{return [];}
 }
-export function prepareApprovedWholeNativeCorrectionMembers({doc,section,terms,current,blocked=()=>false,archiveBlocked=blocked}={}){
+export function prepareApprovedWholeNativeCorrectionMembers({doc,section,terms,current,blocked=()=>false,archiveBlocked=blocked,compactBlocked=archiveBlocked}={}){
  try{
   const out=new Map();
   if(current?.()!==true||doc?.sections?.[section.p-1]!==section||!(terms instanceof Map))return out;
@@ -368,7 +366,7 @@ export function prepareApprovedWholeNativeCorrectionMembers({doc,section,terms,c
   const candidates=legacy?[{...legacy,legacy:true}]:[...compact,...archiveRows.filter(r=>!compact.some(c=>c.source===r.source&&c.target===r.translation)).map(r=>({source:r.source,sourceSHA:sha(r.source),target:r.translation,targetSHA:sha(r.translation),rows:r.memberOrdinals.map((ordinal,i)=>({ordinal,source:lines[ordinal],sourceSHA:sha(lines[ordinal]),target:r.memberTargets[i]}))}))];
   const termStamp=JSON.stringify([...terms]),policyStamp=()=>JSON.stringify([[...terms.userKeys??[]],[...terms.conflicts??[]]]),policy=policyStamp();
   for(const c of candidates){
-   const ids=c.rows.map(r=>r.ordinal),units=ids.map(i=>refs[i]),source=units.map(u=>u?.orig).join(' '),intent=captureReviewedReconstructedTermIntent(terms,source),scope={edition,page,kind:'body-group'},wholeCurrent=()=>readAcceptedPageAssociation({...scope,source}),positiveCurrent=()=>readPositiveApprovedSense(source,scope),deny=c.legacy?blocked:archiveBlocked;
+   const ids=c.rows.map(r=>r.ordinal),units=ids.map(i=>refs[i]),source=units.map(u=>u?.orig).join(' '),intent=captureReviewedReconstructedTermIntent(terms,source),scope={edition,page,kind:'body-group'},wholeCurrent=()=>readAcceptedPageAssociation({...scope,source}),positiveCurrent=()=>readPositiveApprovedSense(source,scope),deny=c.legacy?blocked:c.compact?compactBlocked:archiveBlocked;
    if(units.some(u=>out.has(u))||source!==c.source||sha(source)!==c.sourceSHA||!intent||wholeCurrent()?.targetSHA!==c.targetSHA||(!c.legacy&&(positiveCurrent()?.scope!=='exact-source-origin'||positiveCurrent()?.targetSHA!==c.targetSHA))||projectRequiredTerminology(source,c.target,terms)!==c.target||!printedNumericInvariant(source,c.target).exact||translationIssues(source,c.target,true).length||!admitsDomainSentence(source,c.target)||!conditionScreen(source,c.target)||!exactBrandOrder(source,c.target)||!acceptsApprovedEtchText(source,c.target)||!acceptsApprovedBrandText(source,c.target))continue;
    const memberships=captureNativeOwnedOrdinaryLineMemberships(doc,page,ids);if(!memberships||ids.some(i=>!memberships.has(i)))continue;
    const owners=ids.map(i=>readNativeOwnedMultilineLineIndicesAndOwner(memberships.get(i),{doc,page,ordinal:i})?.owner);if(owners.some((o,i)=>!o||o.sourceSHA!==c.rows[i].sourceSHA))continue;
