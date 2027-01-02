@@ -1,3 +1,4 @@
+import {installFixtureTranslationReply} from './fixture-translation-worker-protocol.mjs';
 import {openUtility} from './open-advanced.mjs';
 import assert from 'node:assert/strict';
 import {createServer} from 'node:http';
@@ -26,6 +27,7 @@ try{
  for(const mode of ['valid','mixed-valid','changed','no-hit','reversed','opt-out','legacy-off']){
   const accepted=['valid','legacy-off'].includes(mode),mixedAccepted=mode==='mixed-valid',qualified=accepted||mixedAccepted,input=accepted?complete:mode==='changed'?altered:original,sha=createHash('sha256').update(accepted?complete:original).digest('hex');
   const ctx=await browser.newContext({...profile==='ios-webkit'?devices['iPhone 13']:profile==='android-chromium'?devices['Pixel 7']:{},serviceWorkers:'block'});
+ await installFixtureTranslationReply(ctx);
   await ctx.addInitScript(({d,profile})=>{
    if(profile!=='desktop')window.Translator={availability(){throw Error('mobile cannot activate native pack');}};
    const hash=crypto.subtle.digest.bind(crypto.subtle);
@@ -38,10 +40,9 @@ try{
     // This boundary scenario mocks deterministic model failure, not inference
     // health (covered by its own mandatory compiled worker suite). Mock the
     // matching prepare handshake to avoid decoding the full pack per context.
-    if(m?.type==='prepare'){queueMicrotask(()=>this.dispatchEvent(new MessageEvent('message',{data:{type:'result',id:m.id,value:true}})));return;}
-    if(m?.type==='translate'){const text=m.text==='Safety check'?'安全檢查':'unverified word sequence',value=Object.hasOwn(m,'nativeScope')?{text,exactNativeAction:false}:text;queueMicrotask(()=>this.dispatchEvent(new MessageEvent('message',{data:{type:'result',id:m.id,value}})));return;}
-    if(m?.type==='translate-batch'){const native=Object.hasOwn(m,'nativeScopes'),value=m.sources.map(source=>{const text=source==='Safety check'?'安全檢查':'unverified word sequence';return native?{text,exactNativeAction:false,provisional:true}:{ok:true,target:text};});queueMicrotask(()=>this.dispatchEvent(new MessageEvent('message',{data:{type:'result',id:m.id,value}})));return;}
-    return send.call(this,m,...a);
+    const reply=globalThis.fixtureTranslationReply(m,text=>text==='Safety check'?'安全檢查':'unverified word sequence');
+   if(reply.handled){queueMicrotask(()=>this.dispatchEvent(new MessageEvent('message',{data:{type:'result',id:m.id,value:reply.value}})));return;}
+   return send.call(this,m,...a);
    };
   },{d:sha,profile});
   let calls=0;

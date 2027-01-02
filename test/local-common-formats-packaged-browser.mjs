@@ -1,3 +1,4 @@
+import {installFixtureTranslationReply} from './fixture-translation-worker-protocol.mjs';
 import assert from 'node:assert/strict';
 import {createServer} from 'node:http';
 import {createReadStream} from 'node:fs';
@@ -88,6 +89,7 @@ try{
  context=await browser.newContext({...ios?devices['iPhone 13']:profile==='android-chromium'?devices['Pixel 7']:{},acceptDownloads:true,serviceWorkers:'block'});
  const outward=[],errors=[];
  await context.route(/^https?:/u,r=>r.request().isNavigationRequest()&&r.request().url()===origin?r.continue():(outward.push(new URL(r.request().url()).origin),r.abort()));
+ await installFixtureTranslationReply(context);
  await context.addInitScript(()=>{
   Object.defineProperty(navigator,'onLine',{get:()=>false,configurable:true});
   const state=window.__nativeDocumentWork={translate:0,sourceReads:0,odfParses:0,xlsParses:0,docParses:0};
@@ -97,8 +99,8 @@ try{
   // A translation request is recorded and rejected; actual built-in Wafer
   // relationship must provide the target. No test-controlled target output.
   const post=Worker.prototype.postMessage;Worker.prototype.postMessage=function(m,...args){
-   if(m?.type==='prepare'){queueMicrotask(()=>this.dispatchEvent(new MessageEvent('message',{data:{type:'result',id:m.id,value:true}})));return;}
-   if(m?.type==='translate'){state.translate++;queueMicrotask(()=>this.dispatchEvent(new MessageEvent('message',{data:{type:'result',id:m.id,error:'Known source unexpectedly entered model inference'}})));return;}
+   if(m?.type==='prepare'||m?.type==='native-inventory'){const reply=globalThis.fixtureTranslationReply(m,()=>{throw Error('known source fixture must not infer')});queueMicrotask(()=>this.dispatchEvent(new MessageEvent('message',{data:{type:'result',id:m.id,value:reply.value}})));return;}
+   if(m?.type==='translate'||m?.type==='translate-batch'){state.translate++;queueMicrotask(()=>this.dispatchEvent(new MessageEvent('message',{data:{type:'result',id:m.id,error:'Known source unexpectedly entered model inference'}})));return;}
    return post.call(this,m,...args);
   };
  });

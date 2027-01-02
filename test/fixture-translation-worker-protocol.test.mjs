@@ -26,7 +26,7 @@ test('actual late-reference browser fixture accepts native safety and vector wir
 
 test('all existing deterministic browser fixture worker handlers honor actual native single and vector replies without minting authority',async()=>{
  const {readFile}=await import('node:fs/promises');
- const cases=[['controlled-wipe-packaged-browser.mjs','Synthetic source','Synthetic source'],['native-white-procedure-render-browser.mjs','Synthetic source','unverified output'],['procedure-dimension-browser.mjs','Hold the pump','將幫浦維持在 15 °C，共 40 分鐘。'],['scoped-shared-reuse-render-smoke.mjs','Synthetic source','unverified output'],['plain-text-packaged-browser.mjs','Synthetic source','Synthetic source'],['native-sentence-fallback-browser.mjs','Synthetic source','Synthetic corrected target']];
+ const cases=[['controlled-wipe-packaged-browser.mjs','Synthetic source','Synthetic source'],['native-white-procedure-render-browser.mjs','Synthetic source','unverified output'],['procedure-dimension-browser.mjs','Hold the pump','將幫浦維持在 15 °C，共 40 分鐘。'],['scoped-shared-reuse-render-smoke.mjs','Synthetic source','unverified output'],['plain-text-packaged-browser.mjs','Synthetic source','Synthetic source'],['native-sentence-fallback-browser.mjs','Synthetic source','Synthetic corrected target'],['public-sentence-fallback-browser.mjs','Synthetic source','unverified word sequence'],['consented-excerpts-browser.mjs','Synthetic source','unverified word sequence']];
  for(const [file,source,target] of cases){
   const code=await readFile(new URL(file,import.meta.url),'utf8'),classStub=code.includes('postMessage(m){'),marker=classStub?'postMessage(m){':'Worker.prototype.postMessage=function(m,...a){';
   const start=code.indexOf(marker)+marker.length,end=code.indexOf(classStub?'   }};':'  };',start);assert.ok(start>=marker.length&&end>start,file);
@@ -34,9 +34,12 @@ test('all existing deterministic browser fixture worker handlers honor actual na
   const owner={onmessage:e=>replies.push(e.data.value),dispatchEvent:e=>replies.push(e.data.value)};
   const handle=new Function('m','a','window','globalThis','queueMicrotask','send','MessageEvent','staleSource','correctedTarget',code.slice(start,end));
   const send=m=>handle.call(owner,m,[],window,{fixtureTranslationReply},f=>f(),()=>{},class {constructor(_type,opts){Object.assign(this,opts);}},source,target);
-  send({type:'prepare',id:1});assert.equal(replies.shift(),true,file);
+  send({type:'prepare',id:1});assert.equal(replies.shift(),true,file);const snapshot=createLocalNativeActionSnapshot();send({type:'native-inventory',snapshot,id:11});assert.equal(replies.shift(),snapshot.revision,file);
   send({type:'translate',id:2,text:'Safety check',nativeScope:null});assert.equal(resolveTrainedMozillaResult('Safety check',replies.shift(),null),'安全檢查',file);
   send({type:'translate-batch',id:3,sources:[source],nativeScopes:[null]});const vector=replies.shift();assert.equal(vector.length,1,file);assert.equal(resolveTrainedMozillaResult(source,vector[0],null),target,file);assert.equal(vector[0].exactNativeAction,false,file);
   send({type:'translate',id:4,text:source});assert.equal(replies.shift(),target,file);
  }
 });
+
+import {createLocalNativeActionSnapshot} from '../src/local-native-action-format.mjs';
+test('test-only synthetic model acknowledges current inventory protocol, without authorizing any target',()=>{ const snapshot=createLocalNativeActionSnapshot();const fail=()=>{throw Error('inventory cannot infer')};assert.deepEqual(fixtureTranslationReply({type:'native-inventory',snapshot},fail),{handled:true,value:snapshot.revision});assert.throws(()=>fixtureTranslationReply({type:'native-inventory',snapshot:{...snapshot,revision:'wrong'}},fail),/invalid synthetic inventory/);});

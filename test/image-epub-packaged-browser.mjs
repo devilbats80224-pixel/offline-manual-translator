@@ -1,3 +1,4 @@
+import {installFixtureTranslationReply} from './fixture-translation-worker-protocol.mjs';
 import assert from 'node:assert/strict';
 import {createServer} from 'node:http';import {createReadStream} from 'node:fs';import {readFile} from 'node:fs/promises';import {once} from 'node:events';
 import {createHash} from 'node:crypto';import {chromium,webkit,devices,expect} from '@playwright/test';
@@ -43,6 +44,7 @@ try{
  browser=await (ios?webkit:chromium).launch(ios?{}:{executablePath:process.env.CHROME_PATH});
  context=await browser.newContext({...ios?devices['iPhone 13']:profile==='android-chromium'?devices['Pixel 7']:{},acceptDownloads:true,serviceWorkers:'block'});
  const outward=[],errors=[];await context.route(/^https?:/u,r=>r.request().isNavigationRequest()&&r.request().url()===origin?r.continue():(outward.push(new URL(r.request().url()).origin),r.abort()));
+ await installFixtureTranslationReply(context);
  await context.addInitScript(()=>{
   Object.defineProperty(navigator,'onLine',{get:()=>false,configurable:true});
   const state=window.__imageDocumentWork={sourceReads:0,epubParses:0,ocr:0,ocrReplies:0,translation:0,targetPaint:0,draw:0,sourceDecode:0};
@@ -57,8 +59,8 @@ try{
   globalThis.Worker=new Proxy(Native,{construct(target,args,newTarget){
    const worker=Reflect.construct(target,args,newTarget),post=worker.postMessage;
    worker.postMessage=function(m,...rest){
-    if(m?.type==='prepare'){queueMicrotask(()=>worker.dispatchEvent(new MessageEvent('message',{data:{type:'result',id:m.id,value:true}})));return;}
-    if(m?.type==='translate'){state.translation++;queueMicrotask(()=>worker.dispatchEvent(new MessageEvent('message',{data:{type:'result',id:m.id,error:'Known source unexpectedly entered model inference'}})));return;}
+    if(m?.type==='prepare'||m?.type==='native-inventory'){const reply=globalThis.fixtureTranslationReply(m,()=>{throw Error('known source fixture must not infer')});queueMicrotask(()=>worker.dispatchEvent(new MessageEvent('message',{data:{type:'result',id:m.id,value:reply.value}})));return;}
+    if(m?.type==='translate'||m?.type==='translate-batch'){state.translation++;queueMicrotask(()=>worker.dispatchEvent(new MessageEvent('message',{data:{type:'result',id:m.id,error:'Known source unexpectedly entered model inference'}})));return;}
     if(m?.action==='recognize')state.ocr++;return post.call(this,m,...rest);
    };
    worker.addEventListener('message',({data})=>{if(data?.action==='recognize'&&data?.status==='resolve')state.ocrReplies++;});return worker;

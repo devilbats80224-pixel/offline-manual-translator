@@ -55,6 +55,7 @@ try{
       terminated:false,
       postMessage(data){
        if(data.type==='prepare'){this.native=data.resources?.includes('mozilla-native-index')===true;window.nativeFixture ||= this.native;setTimeout(()=>{if(!this.terminated)this.onmessage({data:{type:'result',id:data.id,value:true}});},0);return;}
+       if(data.type==='native-inventory'){const reply=globalThis.fixtureTranslationReply(data,()=>{throw Error('inventory must not infer')});queueMicrotask(()=>{if(!this.terminated)this.onmessage({data:{type:'result',id:data.id,value:reply.value}});});return;}
        if(data.type!=='translate'&&data.type!=='translate-batch')return;
        const sources=data.type==='translate-batch'?data.sources:[data.text],error=aux&&fail;
        if(this.native&&data.type==='translate-batch')window.audit.push({name,owner,type:'vector-start',count:sources.length});
