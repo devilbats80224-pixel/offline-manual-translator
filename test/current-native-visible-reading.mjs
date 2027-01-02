@@ -16,3 +16,10 @@ export function nativeVisibleReading(items,target,view){
  }).join('');
  return text.split(norm(target)).length-1;
 }
+
+// Exact approved whole source members must be replaced with their exact
+// visible targets once. Real original/page/preview identity and original
+// resource preservation are checked by the caller, not by this predicate.
+export function exactCurrentNativeMemberReplacement(items,rows,view){
+ return Array.isArray(rows)&&rows.length>0&&rows.every(r=>typeof r?.original==='string'&&typeof r?.localized==='string'&&r.original!==r.localized&&nativeVisibleReading(items,r.localized,view)===1&&nativeVisibleReading(items,r.original,view)===0);
+}
