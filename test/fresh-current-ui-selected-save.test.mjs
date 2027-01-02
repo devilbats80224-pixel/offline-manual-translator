@@ -131,3 +131,21 @@ test('selected fresh partial writer preserves omitted original source pages and 
  assert.match(exp,/original-source-page-held/u);assert.match(exp,/saveVerified:false/u);
  assert.match(app,/out.retainedOriginalDraftPages.join\('、'\)/u);
 });
+
+test('fresh clean-derived selected complete frame retains partial Save despite unrelated held graphic sibling',()=>{
+ const fragment=section('function currentIndependentMountedVisualDraft(','async function saveIndependentMountedVisualDraft(');
+ let selected=2,live=true,reading=true;
+ const doc={renderComparison:true,fileDigest:'a'.repeat(64),sections:[{p:1},{p:2},{p:3}]},j={doc,sections:[{},{},{}],imageSections:[{publicImageSourceReadings:[{}]},{},{}],reviewedPackCheck:'miss'};
+ const frame={page:2,current:()=>live},evidence={},fresh={frame,rawBody:j.sections[1],image:j.imageSections[1],section:doc.sections[1],evidence,inputs:{body:j.sections[1]}};
+ const q={doc,generation:{current:()=>live},complete:new Set([2]),strictPreviewPages:new Map(),frames:new Map([[2,frame]]),mountedVisualDraftFrames:new Map([[2,frame]]),pageEvidence:new Map([[2,evidence]]),currentFreshCompleteInspectionInputs:new Map([[2,fresh]])};
+ const stage={dataset:{ready:'true',imagesReady:'true',updating:'false',visualDraftSnapshot:'true',page:'2'}},$=id=>id==='pdf-compare-stage'?stage:{value:String(selected)};
+ const run=new Function('__LITE__','fullSopOffline','syntheticPublic','ordinaryVisualCompletionStates','$','compareJob','currentFreshOrdinaryInspection','isCapturedVisualDraftFrame','eligibleCurrentMountedVisualDraftReading','currentOrdinaryMountedVisualDraftFrames',fragment+'return currentIndependentMountedVisualDraft;')(false,false,false,new WeakMap([[j,q]]),$,j,(_q,_j,p,f)=>live&&p===2&&f===fresh&&j.imageSections[1]===fresh.image,x=>x===frame,()=>reading,()=>[]);
+ assert.deepEqual(run(j,()=>live),[frame]);
+ reading=false;assert.deepEqual(run(j,()=>live),[]);reading=true;
+ j.imageSections[1]={};assert.deepEqual(run(j,()=>live),[]);j.imageSections[1]=fresh.image;
+ q.strictPreviewPages.set(2,true);assert.deepEqual(run(j,()=>live),[]);q.strictPreviewPages.clear();
+ q.mountedVisualDraftFrames.set(2,{...frame});assert.deepEqual(run(j,()=>live),[]);q.mountedVisualDraftFrames.set(2,frame);
+ stage.dataset.updating='true';assert.deepEqual(run(j,()=>live),[]);stage.dataset.updating='false';
+ selected=1;assert.deepEqual(run(j,()=>live),[]);selected=2;
+ live=false;assert.deepEqual(run(j,()=>live),[]);
+});

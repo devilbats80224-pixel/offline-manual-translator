@@ -3804,6 +3804,15 @@ function currentIndependentMountedVisualDraft(j,current){
    const frames=[...q.mountedVisualDraftFrames].filter(([page,f])=>q.frames.get(page)===f&&q.complete.has(page)&&q.strictPreviewPages.get(page)!==true&&eligibleCurrentInstalledVisualArchive({job:j,prior,page,ordinaryVerifiedAdjacent:true})&&currentOrdinaryArchiveReader.proof(f,{page,body:j.sections[page-1],image:j.imageSections[page-1]})?.current()===true&&f?.current()===true).map(([,f])=>f).sort((a,b)=>a.page-b.page);
    return current()&&frames.some(f=>f.page===selected)?frames:[];
   }
+  // Fresh clean-derived output has no installed archive to authenticate.
+  // The selected, physically complete current frame owns its own source
+  // independently of unrelated pending or held siblings (including their
+  // graphic source markers). Reuse only this frame as explicit partial PDF.
+  const q=ordinaryVisualCompletionStates.get(j);
+  if(q?.doc===doc&&q.generation?.current()===true&&q.complete.size<doc.sections.length&&q.currentFreshCompleteInspectionInputs?.size){
+   const stage=$('pdf-compare-stage'),selected=Number(stage.dataset.page),fresh=q.currentFreshCompleteInspectionInputs.get(selected),frame=q.mountedVisualDraftFrames?.get(selected);
+   if(stage.dataset.ready==='true'&&stage.dataset.imagesReady==='true'&&stage.dataset.updating!=='true'&&stage.dataset.visualDraftSnapshot==='true'&&Number($('pdf-compare-page').value)===selected&&compareJob===j&&fresh?.frame===frame&&q.frames.get(selected)===frame&&q.strictPreviewPages?.get(selected)!==true&&doc.requiresCurrentNativePreview?.(selected)!==true&&currentFreshOrdinaryInspection(q,j,selected,fresh)&&isCapturedVisualDraftFrame(frame)&&eligibleCurrentMountedVisualDraftReading({frame,evidence:fresh.evidence,body:fresh.inputs?.body??fresh.rawBody,image:fresh.image,section:fresh.section,edition:doc.fileDigest,page:selected})&&current())return [frame];
+  }
   if(j.historyVisualPages>0||j.imageSections.some(e=>e?.publicImageSourceReadings?.length))return [];
   return currentOrdinaryMountedVisualDraftFrames(j,null,[],current);
  }catch{return [];}
