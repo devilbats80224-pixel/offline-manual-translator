@@ -3,7 +3,9 @@ import {printedLiteralPolicy} from '../src/printed-literal-policy.mjs';
 import {PDFDocument,PDFName,PDFDict,PDFRawStream,decodePDFRawStream} from 'pdf-lib';
 import {getDocument,OPS,VerbosityLevel} from 'pdfjs-dist/legacy/build/pdf.mjs';
 import {extractNativePdfPageText} from '../src/native-page-text.mjs';
-import {rasterBounds} from '../src/pdf-image-bounds.mjs';
+import {rasterBounds,namedOrthogonalRasterPlacements} from '../src/pdf-image-bounds.mjs';
+import {fo10TiledRasterPartition,verifyFo10TiledCover} from '../src/fo10-tiled-cover-source.mjs';
+import {readCurrentRaisedMarkSourceVariant} from '../src/current-raised-mark-source-variant.mjs';
 import packs from '../src/public-draft-result-pack.json' with {type:'json'};
 import {readEarlyBundledDraft} from '../src/reviewed-results-pack.mjs';
 import {readRetainedSearchablePage} from '../src/retained-searchable-archive.mjs';
@@ -31,13 +33,20 @@ export function cleanDerivedPackageMode(html,receipt){
  need(receipt?.wholeManualOriginalsIncluded===false&&receipt?.wholePageFramesIncluded===false&&!html.includes(Buffer.from('data-core-frame-edition="')),'clean-derived package excludes full originals and frames');
  return true;
 }
-function sourceOnlyOwners(p,page,record,view,rasters){
+function sourceOnlyOwners(p,page,record,view,rasters,tiledPartition=null){
  const g=record?.localGraphicReview,s=allSources.find(x=>x.edition===p.rawSHA&&x.page===page&&H(JSON.stringify(x))===record?.sourceReviewSHA);
  const w=record?.width,h=record?.height,base=record?.geometry?.viewBox??p.nativeSkeleton[page-1]?.view?.viewBox;
  const floatBox=b=>[b[0]/w,b[1]/h,b[2]/w,b[3]/h];
  const owners=[];
  const add=(box,regions=[],digest=null,kind='photo')=>{need(positive(w)&&positive(h)&&scope(box)&&box[0]>=0&&box[1]>=0&&box[2]<=w&&box[3]<=h&&regions.every(scope),'source protected owner geometry',{page});owners.push({kind,box:floatBox(box),regions:regions.map(floatBox),digest,sourceSize:[w,h]});};
- if(g?.schema==='actual-current-source-owned-graphic-notes-v1')for(const o of g.preservedOwners)add(o.framePhotoBox,[],o.sourcePhotoRGBASHA);
+ if(tiledPartition){
+  const review=record?.tiledCoverReview,protectedRows=review?.protected;
+  need(same(review?.partition,tiledPartition)&&Array.isArray(protectedRows)&&protectedRows.every(o=>scope(o.pixelBox)&&o.changedPixels===0&&/^[a-f0-9]{64}$/u.test(o.sourceRGBA??'')&&o.sourceRGBA===o.targetRGBA)&&tiledPartition.every(q=>protectedRows.filter(o=>o.role===q.role).length===1),'exact tiled original protected source custody',{page});
+  // Independently verified original regions, not a borrowed target bitmap.
+  // The current source-before vs target-after and independently reopened
+  // original compare still run; no cross-renderer pixel identity assumed.
+  for(const o of protectedRows)add(o.pixelBox);
+ }else if(g?.schema==='actual-current-source-owned-graphic-notes-v1')for(const o of g.preservedOwners)add(o.framePhotoBox,[],o.sourcePhotoRGBASHA);
  else if(g?.schema==='actual-source-bound-adjacent-graphic-insert-v1'){
   const source=embeddedCatalog.pages.find(x=>x.edition===p.rawSHA&&x.page===page&&H(JSON.stringify(x))===g.sourceCatalogPageSHA),photos=g.insertedGraphic?.preservedOwners;
   need(source?.sourceOnly===true&&Array.isArray(photos)&&photos.every(o=>source.sourceOwners.some(r=>r.key.endsWith(':'+o.assetSHA)&&rasters.some(b=>sameBox(b,r.box)))),'exact original adjacent-note protected source owner',{page});
@@ -59,7 +68,7 @@ function sourceOnlyOwners(p,page,record,view,rasters){
  // independently tied to source geometry. Unreviewed original raster roles
  // remain held, not assumed decorative or granted paint authority.
  const named=s?.objects??s?.owners;
- if(named){need(named.every(o=>rasters.some(b=>sameBox(b,o.box))||o.disposition==='fully-transparent-source-annotation-asset-no-visible-paint'),'exact original raster owner geometry',{page});}
+ if(named){need(tiledPartition?same(named.map(o=>o.box),tiledPartition.map(o=>o.box)):named.every(o=>rasters.some(b=>sameBox(b,o.box))||o.disposition==='fully-transparent-source-annotation-asset-no-visible-paint'),'exact original raster owner geometry',{page});}
  // Keep every true source photo which has no prior pixel-specific review.
  // Existing owner geometry, normalized only; no historical target PNG used.
  if(named&&scope(base)&&sameBox(base,view)&&positive(w)&&positive(h)){
@@ -80,21 +89,40 @@ const registered=new WeakMap();
 export async function readCleanDerivedSourceExpectation({sha,bytes,pages,input}){
  const p=packs.find(x=>x.rawSHA===sha);need(p?.rawBytes===bytes&&p.pages===pages&&input?.length===bytes&&H(input)===sha,'exact clean original fixture identity');
  const prior=readEarlyBundledDraft({sha,bytes,recipe:p.recipe});need(prior&&prior.body.length===pages&&prior.images.length===pages&&prior.paintAuthority===false,'source-only current independently pinned readings');
- const native=[];const task=open(input);
+ const native=[],currentBody=prior.body.slice();const task=open(input);
  try{const doc=await task.promise;need(doc.numPages===pages,'exact original page count');for(let page=1;page<=pages;page++){
-  const pg=await doc.getPage(page),v=pg.getViewport({scale:1}),raw=await pg.getTextContent(),list=await pg.getOperatorList(),{section}=await extractNativePdfPageText({pg,raw,view:v,p:page,OPS,operatorList:list}),source=section.units.map(u=>u.orig);
-  const old=p.nativeSkeleton[page-1].units.map(u=>u.orig),body=prior.body[page-1];
-  // Exact ordered original source, not fixed line splitting. Current derived
-  // reading may use a documented effective raw source variant.
-  need(norm(source.join(' '))===norm(old.join(' '))||norm(source.join(' '))===norm(body.lines.join(' ')),'original native source roster differs from reviewed source',{page});
-  const rasters=rasterBounds(list,OPS),q=readRetainedSearchablePage(p,page)??readRecoveredReviewedPreviewPage(p,page),record=q?.record;
-  const {owners,positivelyInvisible}=sourceOnlyOwners(p,page,record,pg.view,rasters),[l,b,r,t]=pg.view;
-  const covered=rasters.filter(q=>{const box=[(q[0]-l)/(r-l),(t-q[3])/(t-b),(q[2]-l)/(r-l),(t-q[1])/(t-b)];return positivelyInvisible.some(b=>sameBox(b,q))||owners.some(o=>box[0]<o.box[2]&&o.box[0]<box[2]&&box[1]<o.box[3]&&o.box[1]<box[3]);}).length;
-  native.push({page,view:pg.view.slice(),rotation:pg.rotate,userUnit:pg.userUnit??1,annotations:annotationIdentity(await pg.getAnnotations({intent:'any'})),owners,rasters:rasters.length,unboundRaster:rasters.length-covered});
-  pg.cleanup();
+  const pg=await doc.getPage(page),r=await readCleanDerivedPageSourceExpectation(p,prior.body[page-1],pg,page);native.push(r.native);currentBody[page-1]=r.body;pg.cleanup();
  }}finally{await task.destroy();}
- const a=Object.freeze({sha,pages,body:prior.body,images:prior.images,native:Object.freeze(native),paintAuthority:false,saveAuthority:false});registered.set(a,{mounted:new Map(),inputSHA:sha});return a;
+ const a=Object.freeze({sha,pages,body:Object.freeze(currentBody),images:prior.images,native:Object.freeze(native),paintAuthority:false,saveAuthority:false});registered.set(a,{mounted:new Map(),inputSHA:sha});return a;
 }
+// The same actual source-only page admission used by the full clean proof.
+// It cannot mint a mounted result or authorize Save.
+export async function readCleanDerivedPageSourceExpectation(p,body,pg,page){
+ const v=pg.getViewport({scale:1}),raw=await pg.getTextContent(),list=await pg.getOperatorList(),{section}=await extractNativePdfPageText({pg,raw,view:v,p:page,OPS,operatorList:list}),source=section.units.map(u=>u.orig);
+ const old=p.nativeSkeleton[page-1].units.map(u=>u.orig),variant=readCurrentRaisedMarkSourceVariant(p,section);
+ // Verified current parser owner/raised marking relation may change the
+ // source roster and its approved target. The prior visual frame is not
+ // current and is never admitted; this only supplies the expected reading.
+ const sourceCurrent=norm(source.join(' '))===norm(old.join(' '))||norm(source.join(' '))===norm(body.lines.join(' '));
+ if(variant){need(variant.sourceOnly===true&&variant.paintAuthority===false&&variant.saveAuthority===false&&variant.requiresFreshVisual===true&&same(variant.body.lines,source),'exact current raised source variant',{page});body=variant.body;}
+ else need(sourceCurrent,'original native source roster differs from reviewed source',{page});
+ const rasters=rasterBounds(list,OPS),q=readRetainedSearchablePage(p,page)??readRecoveredReviewedPreviewPage(p,page),record=q?.record;
+ let tiledPartition=null;
+ if(record?.tiledCoverReview){
+  need(verifyFo10TiledCover(raw,section),'exact tiled current original source owner',{page});
+  tiledPartition=fo10TiledRasterPartition(namedOrthogonalRasterPlacements(list,OPS).map(r=>[r.operatorIndex,r.width,r.height,r.matrix]));
+  need(tiledPartition&&same(tiledPartition,record.tiledCoverReview.partition)&&tiledPartition.reduce((n,r)=>n+r.count,0)===rasters.length,'exact tiled current original operator partition',{page});
+ }
+ const {owners,positivelyInvisible}=sourceOnlyOwners(p,page,record,pg.view,rasters,tiledPartition),[l,b,r,t]=pg.view;
+ const covered=box=>{const normalized=[(box[0]-l)/(r-l),(t-box[3])/(t-b),(box[2]-l)/(r-l),(t-box[1])/(t-b)];return positivelyInvisible.some(q=>sameBox(q,box))||owners.some(o=>normalized[0]<o.box[2]&&o.box[0]<normalized[2]&&normalized[1]<o.box[3]&&o.box[1]<normalized[3]);};
+ // The certified tile partition owns every native operator exactly once.
+ // Count uncovered tiles through their real aggregate source owner, not
+ // whether a tile sits on the border of a separately reviewed inner crop.
+ const unboundRaster=tiledPartition?tiledPartition.filter(o=>!covered(o.box)).reduce((n,o)=>n+o.count,0):rasters.filter(o=>!covered(o)).length;
+ const native={page,view:pg.view.slice(),rotation:pg.rotate,userUnit:pg.userUnit??1,annotations:annotationIdentity(await pg.getAnnotations({intent:'any'})),owners,rasters:rasters.length,unboundRaster};
+ return {native,body,requiresFreshVisual:variant?.requiresFreshVisual===true};
+}
+
 function annotationIdentity(anns){return anns.map(a=>JSON.stringify([a.subtype,a.url??a.unsafeUrl??null,a.dest??null,a.action??null,a.fieldName??null,a.annotationFlags??null])).sort();}
 // Diagnostics only. Equal normalized source streams allow comparison of
 // common source-owner intervals even when the browser segments them

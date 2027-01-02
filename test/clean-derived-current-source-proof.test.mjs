@@ -53,3 +53,25 @@ test('clean target mismatch logs only actual aligned source-owner hashes and no 
  assert.equal(cleanOwnerMismatchDiagnostics(e,{...a,source:['foreign']}).alignment,'pair-count');
  assert.equal(cleanOwnerMismatchDiagnostics(e,{...a,source:a.source.map((x,i)=>i===0?'foreign':x)}).alignment,'source-roster-mismatch');
 });
+
+test('actual Fo10 tiled aggregate and Fo26 current raised source are proved before clean Preview or Save, with no historical visual authority',{skip:!fixtures},async()=>{
+ const {getDocument,VerbosityLevel}=await import('pdfjs-dist/legacy/build/pdf.mjs');
+ const {readCleanDerivedPageSourceExpectation}=await import('./clean-derived-current-source-proof.mjs');
+ const {readEarlyBundledDraft}=await import('../src/reviewed-results-pack.mjs');
+ for(const [id,page] of [['foamtec-10',1],['foamtec-26',6]]){
+  const p=packs.find(x=>x.id===id),input=await readFile(fixtures+'/'+id+'.pdf');assert.equal(H(input),p.rawSHA);
+  const prior=readEarlyBundledDraft({sha:p.rawSHA,bytes:p.rawBytes,recipe:p.recipe});assert.ok(prior);
+  const open=getDocument({data:new Uint8Array(input),verbosity:VerbosityLevel.ERRORS});try{const doc=await open.promise,pg=await doc.getPage(page),actual=await readCleanDerivedPageSourceExpectation(p,prior.body[page-1],pg,page);
+   if(id==='foamtec-10'){
+    assert.equal(actual.native.rasters,2332);assert.equal(actual.native.unboundRaster,0);assert.equal(actual.native.owners.length,6);assert.equal(actual.requiresFreshVisual,false);
+    assert.equal(actual.body.lines.length,28);
+   }else{
+    assert.equal(actual.requiresFreshVisual,true);assert.equal(actual.body.lines.length,17);
+    assert.equal(H(JSON.stringify(actual.body.lines)),'a1470d2e2ae57b95b071c1ee9399119d89acf482dc8c9e886774d04e5cd76155');
+    assert.equal(H(JSON.stringify(actual.body.result)),'880870415d5d67c2d5b16467e31c8cc38bbd2a91c03dcd2e054c179279ce4361');
+    const wrong={...p,body:p.body.map((b,i)=>i===page-1?{...b,result:b.result.map((s,j)=>j===10?'foreign target':s)}:b)};
+    await assert.rejects(readCleanDerivedPageSourceExpectation(wrong,prior.body[page-1],pg,page),/original native source roster differs/);
+   }
+  }finally{await open.destroy();}
+ }
+});

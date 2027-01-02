@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';import {readFile} from 'node:fs/promises';import {createHash} from 'node:crypto';import {resolve,join,dirname,basename} from 'node:path';import {pathToFileURL} from 'node:url';import {chromium} from '@playwright/test';import {getDocument,VerbosityLevel,OPS} from 'pdfjs-dist/legacy/build/pdf.mjs';
 import {extractNativePdfPageText} from '../src/native-page-text.mjs';import {readPositiveApprovedSense} from '../src/reviewed-accepted-page-associations.mjs';import {installPublisherInferenceWitness} from './publisher-inference-witness.mjs';
 const [rootArg,pkgArg]=process.argv.slice(2),root=resolve(rootArg),pkg=resolve(pkgArg),H=x=>createHash('sha256').update(x).digest('hex'),norm=s=>s.normalize('NFC').replace(/\s/gu,'');
-const manifest=await readFile(join(root,'manifest.json'));assert.equal(H(manifest),'18712042fed9d8f5d6cf903f365b2892f6be934f14910747b55de0e0e498a5');
+const manifest=await readFile(join(root,'manifest.json'));assert.equal(H(manifest),'18712042fed9d8f5d6cf903f365b2892f6be934f14910747b55de0e0e0e498a5');
 const fixture=JSON.parse(manifest).rows.find(r=>r.id==='foamtec-13'),source=await readFile(join(root,'fixtures','foamtec-13.pdf'));assert.equal(H(source),fixture.sha256);assert.equal(source.length,fixture.bytes);
 const html=await readFile(pkg),sums=(await readFile(join(dirname(pkg),'SHA256SUMS'),'utf8')).split(/\r?\n/u);assert.ok(sums.includes(H(html)+'  '+basename(pkg)));assert.equal(html.includes(Buffer.from('data-core-frame-edition="')),false);
 const proof=JSON.parse(await readFile(join(dirname(pkg),'approved-derived-model-release.json')));assert.equal(proof.wholeManualOriginalsIncluded,false);assert.equal(proof.wholePageFramesIncluded,false);
