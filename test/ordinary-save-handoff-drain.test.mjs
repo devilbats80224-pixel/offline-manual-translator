@@ -79,7 +79,7 @@ test('exact partial mounted snapshot export precedes unrelated live preview drai
  const src=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8');
  const a=src.indexOf('function currentIndependentMountedVisualDraft('),b=src.indexOf('async function saveIndependentMountedVisualDraft(',a),c=src.indexOf('async function exportResult(',b);
  const doc={renderComparison:true},j={doc,imageSections:[]},frame={page:2};let readCalls=0;
- const route=new Function('__LITE__','fullSopOffline','syntheticPublic','currentOrdinaryMountedVisualDraftFrames',src.slice(a,b)+'return currentIndependentMountedVisualDraft;')(false,false,false,(_j,page,protectedPages,current)=>{readCalls++;assert.equal(page,null);assert.deepEqual(protectedPages,[]);return current()?[frame]:[];});
+ const route=new Function('__LITE__','fullSopOffline','syntheticPublic','ordinaryVisualCompletionStates','currentOrdinaryMountedVisualDraftFrames',src.slice(a,b)+'return currentIndependentMountedVisualDraft;')(false,false,false,new WeakMap(),(_j,page,protectedPages,current)=>{readCalls++;assert.equal(page,null);assert.deepEqual(protectedPages,[]);return current()?[frame]:[];});
  assert.deepEqual(route(j,()=>true),[frame]);assert.equal(readCalls,1);assert.deepEqual(route(j,()=>false),[]);
  j.imageSections=[{publicImageSourceReadings:[{}]}];assert.deepEqual(route(j,()=>true),[]);j.imageSections=[];
  j.historyVisualPages=1;assert.deepEqual(route(j,()=>true),[]);delete j.historyVisualPages;

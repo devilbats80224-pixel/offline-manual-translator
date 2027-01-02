@@ -7335,6 +7335,7 @@ async function translateJobs(selection=jobs,{focusPage=0,bodyFigurePrefetch=null
            const prior=a,local=typeof localPrimaryReading==='string'?screenPublicReferenceReading(source,localPrimaryReading,terms,{fromPage:maintenance}):null;
            if(local!==null)a=await tryTargetRepair({source,draft:a,maintenance,eligible:true,current:same,alternate:()=>({text:local,issue:'local-best-effort-reading-draft'}),accept:text=>acceptsApprovedEtchText(source,text)&&acceptsApprovedBrandText(source,text)});
            if(a.untranslated)a=await tryTargetRepair({source,draft:a,maintenance,eligible:true,current:same,alternate:async failed=>{
+            if(beforeFreshBodyProvider){await beforeFreshBodyProvider();if(!same())throw Error('原始頁面或詞庫已變更，請重新翻譯。');}
             const native=await nativeFallback.translate(source,failed,signal,requestMeta('body',renderContext,u,'native-alternate'));
             return native?{text:canonicalMiraWipeReading(source,native),issue:'native-sentence-draft'}:null;
            },accept:text=>acceptsApprovedEtchText(source,text)&&acceptsApprovedBrandText(source,text)});
