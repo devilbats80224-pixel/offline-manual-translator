@@ -293,9 +293,10 @@ export function sourceGraphicInventory(operatorList,ops,raster,paintReceipts=[],
 // assertion that an OCR engine happened to return zero.
 const intersects=(a,b)=>Math.min(a.x+a.w,b.x+b.w)>Math.max(a.x,b.x)&&Math.min(a.y+a.h,b.y+b.h)>Math.max(a.y,b.y);
 const sourceWorkReceipts=new WeakMap();
-export function sourceCoverageCensus(inventory,{regions,plans,completed,quickDone,labels,uncertainRows=0,groupContext=null,ownerContinuation,nativeOverlap=null}){
+export function sourceCoverageCensus(inventory,{regions,plans,completed,actualCompletedPlans,quickDone,labels,uncertainRows=0,groupContext=null,ownerContinuation,nativeOverlap=null}){
  if(![regions,plans,labels].every(Array.isArray)||!Number.isInteger(completed)||completed<0||completed>plans.length||typeof quickDone!=='boolean')throw new RangeError('Source scan receipt invalid');
- const made=plans.slice(0,completed);
+ const made=actualCompletedPlans??plans.slice(0,completed);
+ if(!Array.isArray(made)||made.length!==completed||new Set(made).size!==made.length||made.some(p=>!plans.includes(p)))throw new RangeError('Source scan completion receipt invalid');
  const contextCovered=quickDone?currentGraphicContextCropMembers(made,groupContext,regions,inventory):new Set();
  const contains=(p,r)=>p.x<=r.x&&p.y<=r.y&&p.x+p.w>=r.x+r.w&&p.y+p.h>=r.y+r.h;
  const rows=regions.map((r,index)=>{

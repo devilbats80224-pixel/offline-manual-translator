@@ -328,6 +328,7 @@ test('exact current uncovered owner queue completes every distinct remaining sou
  const padded=make(),r=padded.context.regions[39],label={rect:{x:r.x-3,y:r.y,w:2,h:2}};const paddingQueue=prepareUncoveredImageContinuation(padded.context,{initialImagePlans:padded.initial,completedPlans:padded.initial,labels:[label],current:()=>true,now:()=>0});assert.equal(paddingQueue.status().candidates,27);
  const mid=queue(make()),midBatch=mid.takeBatch([]);assert.equal(mid.ready(midBatch[0],[]),true);assert.equal(mid.complete(midBatch[0]),true);
  const next=mid.takeBatch([])[0];assert.equal(mid.ready(next,[{rect:{x:next.x,y:next.y,w:1,h:1}}]),false);assert.equal(mid.status().reason,'observed-owner-held');assert.equal(mid.sourceCurrent(),true);
+ const failed=mid.takeBatch([])[0];assert.equal(mid.reject(failed),true);const afterFailure=mid.takeBatch([])[0];assert.ok(afterFailure);assert.notEqual(afterFailure.sourceOwnerIndex,failed.sourceOwnerIndex);assert.equal(mid.complete(afterFailure),true);assert.equal(mid.status().reason,'ocr-held');
  const buffered=make(),producer=new AbortController();let liveSource=true;
  const eof=prepareUncoveredImageContinuation(buffered.context,{initialImagePlans:buffered.initial,completedPlans:buffered.initial,labels:[],current:()=>!producer.signal.aborted,sourceCurrent:()=>liveSource,now:()=>0});
  const bufferedPlan=eof.takeBatch([])[0];assert.equal(eof.ready(bufferedPlan,[]),true);assert.equal(eof.complete(bufferedPlan),true);
@@ -350,12 +351,12 @@ test('actual reader resumes only after exact complete first pass, guards new OCR
  const begin=source.indexOf('const initialImagePlans=planImageCrops'),end=source.indexOf('let labelConfirmation=',begin);
  assert.ok(begin>=0&&end>begin);const loop=source.slice(begin,end);
  assert.match(loop,/completedCrops===crops.length&&stripContext&&continuationCurrent\(\)/u);
- assert.match(loop,/const labels=imageTextCandidates\(rows,settings\).labels;[\s\S]*?initialImagePlans,completedPlans:crops.slice\(\),labels,current:continuationCurrent,sourceCurrent:continuationSourceCurrent/u);
+ assert.match(loop,/const labels=imageTextCandidates\(rows,settings\).labels;[\s\S]*?initialImagePlans,completedPlans,labels,current:continuationCurrent,sourceCurrent:continuationSourceCurrent/u);
  assert.match(loop,/const next=ownerContinuation\?\.takeBatch[\s\S]*?crops.push\(\.\.\.next\)/u);
- assert.match(loop,/observe\?\.\([\s\S]*?if\(plan.sourceOwnerContinuation&&!ownerContinuation.ready\(plan,imageTextCandidates\(rows,settings\).labels\)\)break;\s*(?:\/\/[^\n]*\s*)?const ordinaryUnownedCrop=!plan.partialOwner&&!plan.maskedOwnerGap&&!plan.sourceOwnerContinuation&&!plan.readingOnly;\s*const ordinaryExactCrop=ordinaryUnownedCrop&&[\s\S]*?const recognized=await recognize\(crop,plan.mode,ordinaryExactCrop\);[\s\S]*?const projected=projectOcrRows\(recognized,plan\);\s*if\(plan.sourceOwnerContinuation\)\{[\s\S]*?currentOwnerContinuationRows\(projected,plan\)[\s\S]*?ownerContinuation.complete\(plan\)/u);
- assert.match(loop,/if\(!plan.sourceOwnerContinuation\)throw error;ownerContinuation.hold\(\);break;/u);
+ assert.match(loop,/observe\?\.\([\s\S]*?if\(plan.sourceOwnerContinuation&&!ownerContinuation.ready\(plan,imageTextCandidates\(rows,settings\).labels\)\)continue;\s*(?:\/\/[^\n]*\s*)?const ordinaryUnownedCrop=!plan.partialOwner&&!plan.maskedOwnerGap&&!plan.sourceOwnerContinuation&&!plan.readingOnly;\s*const ordinaryExactCrop=ordinaryUnownedCrop&&[\s\S]*?const recognized=await recognize\(crop,plan.mode,ordinaryExactCrop\);[\s\S]*?const projected=projectOcrRows\(recognized,plan\);\s*if\(plan.sourceOwnerContinuation\)\{[\s\S]*?currentOwnerContinuationRows\(projected,plan\)[\s\S]*?ownerContinuation.complete\(plan\)/u);
+ assert.match(loop,/if\(!plan.sourceOwnerContinuation\)throw error;if\(!ownerContinuation.reject\(plan\)\)break;/u);
  assert.match(source,/ownerContinuation:ownerContinuation\?\.status\(\)/u);
- assert.match(source,/completedCrops===crops.length\?await allFlatLabelAnnotationBoxes/u);
+ assert.match(source,/initialImagePlans.every\(p=>actualCompletedPlans.includes\(p\)\)\?await allFlatLabelAnnotationBoxes/u);
  const app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8');
  assert.match(app,/const consume=async\(index,data,sourcePrefetch=null\)/u);
  assert.match(app,/!sourcePrefetch\|\|sourcePrefetch.current\?\.\(\)===true/u);
@@ -483,4 +484,27 @@ test('positive source geometry admits tiny independent and near-full-page large 
  const context={labels:[label],imageRegions:[owner],textRegions:[],width:1000,height:1000,plannedCrops:43,completedCrops:43,suspectCrops:17,inventory:{vector:false,unboundRaster:false,annotationUnknown:false,annotation:false,annotationCount:0,rasterCount:1},protectedRegions:[]};
  const confirmation=planHeldImageLabelConfirmation(label,context);assert.ok(confirmation);assert.ok(confirmation.w>256);assert.ok(confirmation.zoom>=1);
  const suspects=planSuspectCrops([{rect:{x:40,y:40,w:1500,h:200},confidence:40}],[],2000,2000);assert.equal(suspects.length,1);assert.equal(suspects[0].zoom,1);
+});
+
+test('every distinct partial raster gets its own remaining source mask and an actual failed owner does not erase independent completed work',async()=>{
+ const {planImageCrops,prepareMaskedOwnerGap,maskedOwnerGapFrame,acceptMaskedOwnerGapRows,appendMaskedOwnerGapLabels,bindOwnerContinuationRecord,takeOwnerContinuationRecord}=await import('../src/ocr-coverage.mjs');
+ const {sourceCoverageCensus}=await import('../src/source-graphic-inventory.mjs');
+ const regions=[20,380].map(x=>({x,y:20,w:300,h:220,ownerFigure:[x,20,x+300,240]}));
+ const labels=regions.map(({x})=>({text:'KNOWN LABEL',kind:'label',confidence:99,rect:{x:x+30,y:60,w:50,h:20}}));
+ const inventory={vector:true,annotation:false,annotationCount:0,annotationUnknown:false,unboundRaster:false,rasterCount:2,needsQuickScan:true};
+ const context={regions,paintReceipts:regions.map((_,i)=>({operatorIndex:i+3,expected:1,bound:1,malformed:false})),uprightNamed:[],textRegions:[],width:720,height:280,rotation:0,inventory,reviewedGroups:[]};
+ const view={width:720,height:280,rotation:0,scale:1,transform:[1,0,0,-1,0,280],viewBox:[0,0,720,280]},initialImagePlans=planImageCrops(regions,labels,720,280);
+ assert.equal(initialImagePlans.length,2);assert.ok(initialImagePlans.every(p=>p.partialOwner));
+ let live=true;const current=()=>live,args={initialImagePlans,completedPlans:initialImagePlans.slice(),labels,view,current,sourceCurrent:current};
+ const plans=initialImagePlans.map(ownerPlan=>prepareMaskedOwnerGap(context,{...args,ownerPlan}));assert.ok(plans.every(Boolean));assert.deepEqual(plans.map(p=>p.sourceOwnerIndex),[0,1]);
+ for(const p of plans)assert.ok(maskedOwnerGapFrame(p,view,labels));
+ const rows=plans.map((p,i)=>[{text:i?'SECOND MISSING LABEL':'FIRST MISSING LABEL',confidence:99,bbox:{x0:130*p.zoom,y0:45*p.zoom,x1:200*p.zoom,y1:59*p.zoom}}]);
+ const receipts=plans.map((p,i)=>acceptMaskedOwnerGapRows(p,rows[i],labels));assert.ok(receipts.every(r=>r?.rows.length===1));
+ assert.equal(appendMaskedOwnerGapLabels([receipts[0],receipts[0]],labels.slice()),null);
+ const final=labels.slice();assert.deepEqual(appendMaskedOwnerGapLabels(receipts,final),{added:2,held:0});assert.deepEqual(final.slice(-2).map(r=>r.text),['FIRST MISSING LABEL','SECOND MISSING LABEL']);assert.ok(final.slice(-2).every(r=>r.readingOnly&&!r.figure));
+ const record={labels:final,sourceCoverage:{maskedOwnerGap:{completed:2,readingOnly:true}}};assert.equal(bindOwnerContinuationRecord(record,current,receipts.slice(0,1)),false);assert.ok(bindOwnerContinuationRecord(record,current,receipts));const guard=takeOwnerContinuationRecord(record);assert.equal(guard(),true);live=false;assert.equal(guard(),false);
+ // The first mask fails, second completes: actual identity, not prefix count,
+ // determines coverage. The first source remains explicitly incomplete.
+ const census=sourceCoverageCensus(inventory,{regions,plans:[...initialImagePlans,...plans],completed:3,actualCompletedPlans:[...initialImagePlans,plans[1]],quickDone:true,labels});
+ assert.equal(census.regions[0].state,'scan-incomplete');assert.notEqual(census.regions[1].state,'scan-incomplete');assert.equal(census.regions[0].completed,1);assert.equal(census.regions[1].completed,2);
 });

@@ -690,7 +690,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
           ...initialImagePlans,
           ...stripCrops
         ];
-        const crop=document.createElement('canvas');let completedCrops=0,partialOwnerHeld=0,ownerContinuation=null,offeredContinuation=false,maskedGapResult=null;
+        const crop=document.createElement('canvas');let completedCrops=0,partialOwnerHeld=0,ownerContinuation=null,offeredContinuation=false;const maskedGapResults=[],actualCompletedPlans=[],failedGapPlans=new Set();
         const continuationSection=sections[index-1],continuationBinding=graphicInventory.get(index);
         const continuationInventory=currentGraphicInventory(continuationBinding,continuationSection);
         const continuationGraph=()=>JSON.stringify([geometry.raster,geometry.text,geometry.paintReceipts,geometry.inventory]);
@@ -707,9 +707,12 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
                 offeredContinuation=true;
                 if(completedCrops===crops.length&&stripContext&&continuationCurrent()){
                   const labels=imageTextCandidates(rows,settings).labels;
-                  const gap=prepareMaskedOwnerGap(stripContext,{initialImagePlans,completedPlans:crops.slice(),labels,view,current:continuationCurrent,sourceCurrent:continuationSourceCurrent});
-                  if(gap)crops.push(gap);
-                  else ownerContinuation=prepareUncoveredImageContinuation(stripContext,{initialImagePlans,completedPlans:crops.slice(),labels,current:continuationCurrent,sourceCurrent:continuationSourceCurrent});
+                  const completedPlans=actualCompletedPlans.slice();
+                  ownerContinuation=prepareUncoveredImageContinuation(stripContext,{initialImagePlans,completedPlans,labels,current:continuationCurrent,sourceCurrent:continuationSourceCurrent});
+                  for(const ownerPlan of initialImagePlans.filter(p=>p.partialOwner===true)){
+                    const gap=prepareMaskedOwnerGap(stripContext,{initialImagePlans,completedPlans,labels,view,current:continuationCurrent,sourceCurrent:continuationSourceCurrent,ownerPlan});
+                    if(gap)crops.push(gap);
+                  }
                 }
               }
               if(i===crops.length){
@@ -719,7 +722,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
               }
             }
             const plan=crops[i];
-            if(plan.sourceOwnerContinuation&&!ownerContinuation.ready(plan,imageTextCandidates(rows,settings).labels))break;
+            if(plan.sourceOwnerContinuation&&!ownerContinuation.ready(plan,imageTextCandidates(rows,settings).labels))continue;
             try{
             crop.width=Math.ceil(plan.w*plan.zoom);crop.height=Math.ceil(plan.h*plan.zoom);
             observe?.('crop-render',index,i+1,crops.length,crop.width*crop.height);
@@ -738,7 +741,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
               if(shouldStop())break;
               if(plan.maskedOwnerGap){
                 const live=maskedOwnerGapFrame(plan,view,imageTextCandidates(rows,settings).labels);
-                if(!live)break;
+                if(!live){failedGapPlans.add(plan);continue;}
                 ctx.save();try{ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle='#fff';for(const r of live.masks)ctx.fillRect(r.x,r.y,r.w,r.h);}finally{ctx.restore();}
               }
             }else if(ordinarySourceRecognition&&(initialImagePlans.includes(plan)||suspectPlans.includes(plan)||plan.sourceOwnerContinuation)){
@@ -766,26 +769,26 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
               ctx.putImageData(frame,0,0);
             }
             observe?.(plan.mode===7?'suspect-crop':'image-crop',index,i+1,crops.length,crop.width*crop.height);
-            if(plan.sourceOwnerContinuation&&!ownerContinuation.ready(plan,imageTextCandidates(rows,settings).labels))break;
+            if(plan.sourceOwnerContinuation&&!ownerContinuation.ready(plan,imageTextCandidates(rows,settings).labels))continue;
             // Independent/special source evidence always uses its own actual OCR.
             const ordinaryUnownedCrop=!plan.partialOwner&&!plan.maskedOwnerGap&&!plan.sourceOwnerContinuation&&!plan.readingOnly;
             const ordinaryExactCrop=ordinaryUnownedCrop&&(initialImagePlans.includes(plan)&&!plan.contrast&&(plan.mode===undefined||plan.mode===11)||ordinarySourceRecognition&&suspectPlans.includes(plan)&&plan.mode===7);
             const recognized=await recognize(crop,plan.mode,ordinaryExactCrop);
             if(plan.maskedOwnerGap){
               const accepted=acceptMaskedOwnerGapRows(plan,recognized,imageTextCandidates(rows,settings).labels);
-              if(!accepted)break;
-              maskedGapResult=accepted;
-              partialOwnerHeld+=accepted.held;completedCrops++;continue;
+              if(!accepted){failedGapPlans.add(plan);continue;}
+              maskedGapResults.push(accepted);
+              partialOwnerHeld+=accepted.held;completedCrops++;actualCompletedPlans.push(plan);continue;
             }
             const projected=projectOcrRows(recognized,plan);
             if(plan.sourceOwnerContinuation){
-              if(!currentOwnerContinuationRows(projected,plan)){ownerContinuation.hold();break;}
+              if(!currentOwnerContinuationRows(projected,plan)){if(!ownerContinuation.reject(plan))break;continue;}
               if(!ownerContinuation.complete(plan))break;
             }
             if((typeof __LITE__==='undefined'||!__LITE__)&&plan.readingOnly)stripObservations.push(...groupedGraphicOcrObservations(projected,plan,stripContext,fragmentContext?.priorityCrops.includes(plan)===true).map(label=>({label,priority:fragmentContext?.priorityCrops.includes(plan)===true})));
             else if(plan.partialOwner===true){const distinct=distinctPartialOwnerRows(projected,imageTextCandidates(rows,settings).labels,plan.ownerBounds,plan.residualBounds);rows.push(...distinct.rows);partialOwnerHeld+=distinct.held;}
-            else rows.push(...projected);completedCrops++;
-            }catch(error){if(plan.maskedOwnerGap)break;if(!plan.sourceOwnerContinuation)throw error;ownerContinuation.hold();break;}
+            else rows.push(...projected);completedCrops++;actualCompletedPlans.push(plan);
+            }catch(error){if(plan.maskedOwnerGap){failedGapPlans.add(plan);continue;}if(!plan.sourceOwnerContinuation)throw error;if(!ownerContinuation.reject(plan))break;}
           }
         }finally{crop.width=crop.height=0;}
         let labelConfirmation=null,confirmationCurrent=null;
@@ -799,10 +802,10 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
           const graphicSourceSeal=sourceGraph();
           const sourceCurrent=stickyHeldConfirmationCurrent(()=>!!inventory&&sections[index-1]===section&&graphicInventory.get(index)===binding&&
             currentGraphicInventory(graphicInventory.get(index),sections[index-1])===inventory&&imageGeometry.get(index)===geometry&&sourceGraph()===graphicSourceSeal);
-          const annotationBoxes=sourceCurrent()&&currentLabels.some(q=>q.kind==='label'&&!q.readingOnly&&q.confidence>=75&&q.confidence<82)&&completedCrops===crops.length?await allFlatLabelAnnotationBoxes(page):null;
+          const annotationBoxes=sourceCurrent()&&currentLabels.some(q=>q.kind==='label'&&!q.readingOnly&&q.confidence>=75&&q.confidence<82)&&initialImagePlans.every(p=>actualCompletedPlans.includes(p))?await allFlatLabelAnnotationBoxes(page):null;
           const protectedRegions=sourceCurrent()?annotationBoxes?.map(rect):null;
           const context={labels:currentLabels,imageRegions,textRegions,inventory,protectedRegions,width:canvas.width,height:canvas.height,
-            plannedCrops:crops.length,completedCrops,suspectCrops:crops.filter(p=>p.mode===7).length};
+            plannedCrops:crops.length-failedGapPlans.size,completedCrops,suspectCrops:crops.filter(p=>p.mode===7).length};
           const confirmationOutcomes=[],confirmedLives=[];
           for(const label of [...currentLabels].sort((a,b)=>b.confidence-a.confidence)){
             if(shouldStop()||!sourceCurrent())break;
@@ -923,16 +926,17 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
           }
           // Seal the complete final reading array after all normal label
           // deduplication. This source-only projection cannot mint a figure.
-          if(maskedGapResult){const projected=appendMaskedOwnerGapLabels(maskedGapResult,labels);if(!projected)throw Error('原始圖字辨識範圍已變動，請重新辨識。');partialOwnerHeld+=projected.held;}
+          if(maskedGapResults.length){const projected=appendMaskedOwnerGapLabels(maskedGapResults,labels);if(!projected)throw Error('原始圖字辨識範圍已變動，請重新辨識。');partialOwnerHeld+=projected.held;}
           if(confirmationCurrent&&!confirmationCurrent()||ownerContinuation?.status().completed&&!ownerContinuation.sourceCurrent()||!sealVectorGraphicOwners(nativeOcrSourceDocument(),index,labels))throw Error('原始圖字辨識範圍已變動，請重新辨識。');
           observe?.('ready',index);
-          const sourceCoverage=sourceCoverageCensus(geometry.inventory,{regions:imageRegions,plans:crops,completed:completedCrops,quickDone:true,labels,nativeOverlap:projectNativeOverlap(found,view),groupContext:stripContext,ownerContinuation:ownerContinuation?.status(),uncertainRows:(found.rejected.lowConfidence??0)+(found.rejected.unverified??0)+partialOwnerHeld});
+          const sourceCoverage=sourceCoverageCensus(geometry.inventory,{regions:imageRegions,plans:crops,completed:completedCrops,actualCompletedPlans,quickDone:true,labels,nativeOverlap:projectNativeOverlap(found,view),groupContext:stripContext,ownerContinuation:ownerContinuation?.status(),uncertainRows:(found.rejected.lowConfidence??0)+(found.rejected.unverified??0)+partialOwnerHeld});
           if(fragmentContext)sourceCoverage.fragmentGeometry={candidateGroups:fragmentContext.candidateGroups,candidateMembers:fragmentContext.candidateMembers,scheduledMembers:fragmentContext.scheduledMembers,heldGeometryMembers:fragmentContext.heldGeometryMembers,wholePageCandidates:fragmentContext.observations.length,wholePageAppended};
-          if(maskedGapResult)sourceCoverage.maskedOwnerGap=Object.freeze({completed:1,readingOnly:true});
+          if(maskedGapResults.length)sourceCoverage.maskedOwnerGap=Object.freeze({completed:maskedGapResults.length,readingOnly:true});
+          if(failedGapPlans.size)sourceCoverage.maskedOwnerGapHeld=failedGapPlans.size;
           const result={...found,labels,wordmark,imageCount:imageRegions.length,sourceCoverage,sourceCoverageHeld:sourceCoverage.held,...(labelConfirmation?{labelConfirmation}:{})};
-          if(confirmationCurrent&&!bindHeldConfirmationRecord(result,confirmationCurrent)||(ownerContinuation?.status().completed||maskedGapResult)&&!bindOwnerContinuationRecord(result,maskedGapResult?maskedGapResult.sourceCurrent:ownerContinuation.sourceCurrent,maskedGapResult))throw Error('原始圖字辨識範圍已變動，請重新辨識。');
+          if(confirmationCurrent&&!bindHeldConfirmationRecord(result,confirmationCurrent)||(ownerContinuation?.status().completed||maskedGapResults.length)&&!bindOwnerContinuationRecord(result,()=>maskedGapResults.every(g=>g.sourceCurrent())&&(!ownerContinuation?.status().completed||ownerContinuation.sourceCurrent()),maskedGapResults))throw Error('原始圖字辨識範圍已變動，請重新辨識。');
           await consume(index,result);
-          if(ownerContinuation?.status().completed&&!ownerContinuation.sourceCurrent()||maskedGapResult&&!maskedGapResult.sourceCurrent())throw Error('原始圖字辨識範圍已變動，請重新辨識。');
+          if(ownerContinuation?.status().completed&&!ownerContinuation.sourceCurrent()||maskedGapResults.some(g=>!g.sourceCurrent()))throw Error('原始圖字辨識範圍已變動，請重新辨識。');
         }
       }finally{canvas.width=canvas.height=0;page.cleanup();}
     }

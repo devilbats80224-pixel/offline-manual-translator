@@ -531,7 +531,7 @@ export function prepareUncoveredImageContinuation(context,{initialImagePlans,com
    candidate.push(Object.freeze({...p,sourceOwnerIndex:i,sourceOwnerContinuation:true}));
   }
   if(!candidate.length)return null;
-  let live=true,reason='pending',offset=0,done=0,scheduled=0,heldObserved=0,batch=[];
+  let live=true,reason='pending',offset=0,done=0,scheduled=0,heldObserved=0,heldFailures=0,batch=[];
   const retire=why=>{live=false;reason=why;return false;};
   const sourceCurrent=stickyHeldConfirmationCurrent(()=>{
    const fresh=stripSourceSeal(context,reviewed??[]);
@@ -551,25 +551,26 @@ export function prepareUncoveredImageContinuation(context,{initialImagePlans,com
    current:check,sourceCurrent,
    takeBatch(latestLabels){
     if(!check()||batch.length)return [];
-    if(offset===candidate.length){reason=heldObserved?'observed-owner-held':'complete';return [];}
+    if(offset===candidate.length){reason=heldFailures?'ocr-held':heldObserved?'observed-owner-held':'complete';return [];}
     if(!stripDense(latestLabels))return retire('stale'),[];
     while(offset<candidate.length&&!batch.length){
      const p=candidate[offset++];
      if(latestLabels.some(x=>valid(x.rect)&&overlap(x.rect,p)>0)){heldObserved++;continue;}
      batch.push(p);
     }
-    if(!batch.length){reason='observed-owner-held';return [];}
+    if(!batch.length){reason=heldFailures?'ocr-held':'observed-owner-held';return [];}
     scheduled+=batch.length;return batch.slice();
    },
    ready(p,latestLabels){
     if(!check()||batch[0]!==p||!stripDense(latestLabels))return retire(reason==='pending'?'stale':reason);
-    if(latestLabels.some(x=>valid(x.rect)&&overlap(x.rect,p)>0))return retire('observed-owner-held');
+    if(latestLabels.some(x=>valid(x.rect)&&overlap(x.rect,p)>0)){batch.shift();heldObserved++;reason='observed-owner-held';return false;}
     return true;
    },
    complete(p){
     if(!check()||batch[0]!==p)return retire(reason==='pending'?'stale':reason);
     batch.shift();done++;return true;
    },
+   reject(p){if(!check()||batch[0]!==p)return retire('stale');batch.shift();heldFailures++;reason='ocr-held';return true;},
    hold(){if(live)retire('ocr-held');},
    status(){return {candidates:candidate.length,scheduled,completed:done,remaining:candidate.length-done,reason};}
   });
@@ -586,13 +587,13 @@ export function currentOwnerContinuationRows(rows,plan){
 // across the consumer's exact source/revision checks and awaited reading.
 const ownerContinuationRecords=new WeakMap(),usedOwnerContinuationRecords=new WeakSet();
 export function bindOwnerContinuationRecord(record,current,gapResult){
- if(!record||!(record.sourceCoverage?.ownerContinuation?.completed||record.sourceCoverage?.maskedOwnerGap?.completed===1)||ownerContinuationRecords.has(record)||usedOwnerContinuationRecords.has(record)||typeof current!=='function')return false;
- const gap=record.sourceCoverage.maskedOwnerGap?maskedGapResults.get(gapResult):null;
- if(record.sourceCoverage.maskedOwnerGap&&(!gap?.projection||usedMaskedGapResults.has(gapResult)||current!==gapResult.sourceCurrent||gap.projection.labels!==record.labels||!gap.projection.current()))return false;
+ if(!record||!(record.sourceCoverage?.ownerContinuation?.completed||record.sourceCoverage?.maskedOwnerGap?.completed>0)||ownerContinuationRecords.has(record)||usedOwnerContinuationRecords.has(record)||typeof current!=='function')return false;
+ const results=record.sourceCoverage.maskedOwnerGap?(Array.isArray(gapResult)?gapResult:[gapResult]):[],gaps=results.map(r=>maskedGapResults.get(r));
+ if(record.sourceCoverage.maskedOwnerGap&&(results.length!==record.sourceCoverage.maskedOwnerGap.completed||new Set(results).size!==results.length||gaps.some((g,i)=>!g?.projection||usedMaskedGapResults.has(results[i])||g.projection.labels!==record.labels||!g.projection.current())||!Array.isArray(gapResult)&&current!==gapResult.sourceCurrent))return false;
  const labels=record.labels,stamp=JSON.stringify([labels,record.sourceCoverage.ownerContinuation,record.sourceCoverage.maskedOwnerGap]);
- const live=stickyHeldConfirmationCurrent(()=>current()&&(!gap||gap.projection.current())&&record.labels===labels&&JSON.stringify([record.labels,record.sourceCoverage.ownerContinuation,record.sourceCoverage.maskedOwnerGap])===stamp);
+ const live=stickyHeldConfirmationCurrent(()=>current()&&gaps.every(g=>g.projection.current())&&record.labels===labels&&JSON.stringify([record.labels,record.sourceCoverage.ownerContinuation,record.sourceCoverage.maskedOwnerGap])===stamp);
  if(!live())return false;
- if(record.sourceCoverage.maskedOwnerGap)usedMaskedGapResults.add(gapResult);ownerContinuationRecords.set(record,live);return true;
+ for(const r of results)usedMaskedGapResults.add(r);ownerContinuationRecords.set(record,live);return true;
 }
 export function takeOwnerContinuationRecord(record){
  if(!record||typeof record!=='object')return null;
@@ -648,17 +649,17 @@ const gapLabelStamp=labels=>{
   out.push([text,confidence,kind,v,stripData(r,'readingOnly')===true]);
  }return JSON.stringify(out);
 };
-export function prepareMaskedOwnerGap(context,{initialImagePlans,completedPlans,labels,view,current,sourceCurrent:sourceGate=current}={}){
+export function prepareMaskedOwnerGap(context,{initialImagePlans,completedPlans,labels,view,current,sourceCurrent:sourceGate=current,ownerPlan=null}={}){
  try{
   if(typeof current!=='function'||typeof sourceGate!=='function'||current()!==true||sourceGate()!==true||!stripDense(initialImagePlans)||!stripDense(completedPlans)||!initialImagePlans.every(p=>completedPlans.includes(p)))return null;
-  const prior=initialImagePlans.filter(p=>p.partialOwner===true);if(prior.length!==1)return null;
-  const old=prior[0],stamp=gapLabelStamp(labels),reviewed=stripData(context,'reviewedGroups'),seal=stripSourceSeal(context,reviewed),regions=stripData(context,'regions'),receipts=stripData(context,'paintReceipts'),inventory=stripData(context,'inventory'),textRegions=stripData(context,'textRegions'),width=stripData(context,'width'),height=stripData(context,'height');
+  const prior=initialImagePlans.filter(p=>p.partialOwner===true);if(ownerPlan?!prior.includes(ownerPlan):prior.length!==1)return null;
+  const old=ownerPlan??prior[0],stamp=gapLabelStamp(labels),reviewed=stripData(context,'reviewedGroups'),seal=stripSourceSeal(context,reviewed),regions=stripData(context,'regions'),receipts=stripData(context,'paintReceipts'),inventory=stripData(context,'inventory'),textRegions=stripData(context,'textRegions'),width=stripData(context,'width'),height=stripData(context,'height');
   const viewStamp=nativeOverlapViewStamp(view),affine=stripData(view,'transform');if(!stamp||!seal||!viewStamp||affine[0]<=0||affine[1]!==0||affine[2]!==0||affine[3]>=0||Math.ceil(view.width)!==width||Math.ceil(view.height)!==height||stripData(context,'rotation')!==0||inventory?.annotationUnknown!==false||inventory.annotation!==false||inventory.annotationCount!==0||inventory.unboundRaster!==false||inventory.rasterCount!==regions.length||!regions.every(valid)||!textRegions.every(valid)||!Number.isSafeInteger(width)||!Number.isSafeInteger(height)||!partialOwnerSourceCropFrame(old,{scale:1,width,height}))return null;
   const matches=regions.filter(r=>['x','y','w','h'].every(k=>r[k]===old.ownerBounds[k]));if(matches.length!==1)return null;const owner=matches[0],ownerIndex=regions.indexOf(owner);
   if(!Array.isArray(owner.ownerFigure)||owner.ownerFigure.length!==4||!owner.ownerFigure.every(Number.isFinite)||regions.some(r=>r!==owner&&overlap(r,owner)>0))return null;
   let bound=0,last=-1,ownerBound=false;for(const r of receipts){if(!Number.isSafeInteger(r.operatorIndex)||r.operatorIndex<=last||r.malformed!==false||!Number.isSafeInteger(r.bound)||r.bound<1||r.bound!==r.expected)return null;last=r.operatorIndex;if(ownerIndex>=bound&&ownerIndex<bound+r.bound)ownerBound=true;bound+=r.bound;}
   if(!ownerBound||bound!==regions.length)return null;
-  const known=labels.filter(r=>overlap(r.rect,owner)>0);if(known.length<2)return null;
+  const known=labels.filter(r=>overlap(r.rect,owner)>0);if(!known.length)return null;
   const x=Math.ceil(owner.x),y=Math.ceil(owner.y),w=Math.floor(owner.x+owner.w)-x,h=Math.floor(owner.y+owner.h)-y,zoom=Math.max(1,Math.min(3,1440/Math.max(w,h)));
   if(w<=0||h<=0||x<0||y<0||x+w>width||y+h>height)return null;
   const W=Math.ceil(w*zoom),H=Math.ceil(h*zoom);if(!Number.isSafeInteger(W*H*4))return null;
@@ -707,28 +708,33 @@ export function acceptMaskedOwnerGapRows(plan,rows,labels){
 // returned scope authenticates new gap rows only, never other OCR output.
 export function appendMaskedOwnerGapLabels(result,labels){
  try{
-  const rec=maskedGapResults.get(result);if(!rec||rec.projection||usedMaskedGapResults.has(result)||!rec.proof.sourceCurrent()||!stripDense(labels)||labels.some(x=>stripData(x,'maskedOwnerGapReading')===true))return null;
-  const p=rec.proof,classified=imageTextCandidates(result.rows,{imageRegions:stripData(p.context,'regions'),textRegions:stripData(p.context,'textRegions')}),[a,_,__,d,e,f]=stripData(p.view,'transform');
-  const added=[];let overlaps=0;
-  for(const x of classified.labels){const r=x.rect;
-   if(labels.some(y=>valid(stripData(y,'rect'))&&overlap(r,stripData(y,'rect'))>0)||added.some(y=>overlap(r,y.rect)>0)){overlaps++;continue;}
-   const l=(r.x-e)/a,right=(r.x+r.w-e)/a,b=(r.y+r.h-f)/d,t=(r.y-f)/d,box=[l,b,right,t];
-   if(!box.every(Number.isFinite)||right<=l||t<=b)return null;
-   added.push(Object.freeze({...x,rect:Object.freeze({...r}),readingOnly:true,maskedOwnerGapReading:true,box:Object.freeze(box)}));
+  const results=Array.isArray(result)?result:[result],records=results.map(r=>maskedGapResults.get(r));
+  if(!results.length||new Set(results).size!==results.length||records.some((r,i)=>!r||r.projection||usedMaskedGapResults.has(results[i])||!r.proof.sourceCurrent())||!stripDense(labels)||labels.some(x=>stripData(x,'maskedOwnerGapReading')===true))return null;
+  // Exactly one completed masked residual per distinct source owner. No
+  // second OCR result may replace the same physical source or its labels.
+  if(new Set(records.map(r=>r.proof.owner)).size!==records.length||records.some(r=>r.proof.context!==records[0].proof.context))return null;
+  const added=[];let held=0;
+  for(const [i,rec] of records.entries()){
+   const p=rec.proof,classified=imageTextCandidates(results[i].rows,{imageRegions:stripData(p.context,'regions'),textRegions:stripData(p.context,'textRegions')}),[a,_,__,d,e,f]=stripData(p.view,'transform');
+   held+=(classified.rejected.lowConfidence??0)+(classified.rejected.unverified??0);
+   for(const x of classified.labels){const r=x.rect;
+    if(labels.some(y=>valid(stripData(y,'rect'))&&overlap(r,stripData(y,'rect'))>0)||added.some(y=>overlap(r,y.rect)>0)){held++;continue;}
+    const l=(r.x-e)/a,right=(r.x+r.w-e)/a,b=(r.y+r.h-f)/d,t=(r.y-f)/d,box=[l,b,right,t];
+    if(!box.every(Number.isFinite)||right<=l||t<=b)return null;
+    added.push(Object.freeze({...x,rect:Object.freeze({...r}),readingOnly:true,maskedOwnerGapReading:true,box:Object.freeze(box)}));
+   }
   }
-  if(!rec.proof.sourceCurrent())return null;
-  // Freeze and bind the original final array's exact identities and
-  // complete own-data graph after legitimate overlap filtering. No caller
-  // can substitute, add, remove or mutate a new reading or grant a figure.
-  const existing=labels.slice();labels.push(...added);
+  if(records.some(r=>!r.proof.sourceCurrent()))return null;
+  const length=labels.length;for(const row of added)labels.push(row);
   const sealContext={regions:labels,paintReceipts:[],uprightNamed:[],textRegions:[],inventory:{}},reviewed=[],seal=stripSourceSeal(sealContext,reviewed);
-  if(!seal){labels.splice(existing.length);return null;}
-  const current=stickyHeldConfirmationCurrent(()=>{const now=stripSourceSeal(sealContext,reviewed);return rec.proof.sourceCurrent()&&!!now&&now.graph===seal.graph&&now.refs.length===seal.refs.length&&now.refs.every((v,i)=>v===seal.refs[i]);});
-  if(!current()){labels.splice(existing.length);return null;}
-  rec.projection={labels,current};
-  return Object.freeze({added:added.length,held:overlaps+(classified.rejected.lowConfidence??0)+(classified.rejected.unverified??0)});
+  if(!seal){labels.splice(length);return null;}
+  const current=stickyHeldConfirmationCurrent(()=>{const now=stripSourceSeal(sealContext,reviewed);return records.every(r=>r.proof.sourceCurrent())&&!!now&&now.graph===seal.graph&&now.refs.length===seal.refs.length&&now.refs.every((v,i)=>v===seal.refs[i]);});
+  if(!current()){labels.splice(length);return null;}
+  for(const rec of records)rec.projection={labels,current};
+  return Object.freeze({added:added.length,held});
  }catch{return null;}
 }
+
 // New partial-owner scans may discover another line but cannot replace an
 // independently observed initial label or give an overlapping fragment an
 // implied owner. Keep every overlap unresolved for the current source census.
