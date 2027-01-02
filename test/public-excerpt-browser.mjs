@@ -76,11 +76,17 @@ try{
  });
  const page=await ctx.newPage();await page.goto(origin,{timeout:90000});
  const choose=bytes=>page.locator('#file').setInputFiles({name:'do-not-send-name.pdf',mimeType:'application/pdf',buffer:bytes});
+ const publicQueueSnapshot=()=>page.evaluate(()=>{const q=document.querySelector('#public-excerpt-status');return {state:q?.dataset.researchState??null,pending:q?.dataset.pending??null,status:q?.textContent??'',document:document.querySelector('#status')?.textContent??'',stage:document.querySelector('.doc-tab')?.dataset.stage??''};});
+ async function waitPublicQueue(label){
+  await page.waitForFunction(()=>{const s=document.querySelector('.doc-tab')?.dataset.stage;return ['ready','error','held'].includes(s)&&document.querySelector('#stop').disabled;},null,{timeout:0});
+  const admitted=await publicQueueSnapshot();assert.equal(admitted.stage,'ready',label+' document did not settle ready');
+  assert.ok(admitted.state&&admitted.status,label+' actual failed source did not enter bibliography: '+JSON.stringify({admitted,requests,blocked}));
+  await page.waitForFunction(()=>{const q=document.querySelector('#public-excerpt-status');return q?.dataset.researchState==='idle'&&q.dataset.pending==='0';},null,{timeout:0});
+  return publicQueueSnapshot();
+ }
  await choose(published);
- await page.waitForFunction(k=>Boolean(localStorage.getItem(k)),key,{timeout:60000}).catch(async error=>{
-  throw Error('公開短段自動查證：預期可信來源入庫；實際 '+await page.locator('#public-excerpt-status').textContent()+' / '+await page.locator('#status').textContent(),{cause:error});
- });
- await page.locator('.doc-tab[data-stage=ready]').waitFor({timeout:65000});
+ const firstQueue=await waitPublicQueue('公開短段自動查證');
+ assert.ok(await page.evaluate(k=>Boolean(localStorage.getItem(k)),key),'expected independent reference readback: '+JSON.stringify({firstQueue,requests,blocked}));
  assert.deepEqual(requests,[{query:phrase,method:'GET',body:null,referer:undefined}]);
  const records=await page.evaluate(k=>JSON.parse(localStorage.getItem(k)),key);
  assert.ok(records.some(r=>r.matches.includes('graphite electrode')));
@@ -92,12 +98,9 @@ try{
  assert.equal(requests.length,1,'selecting the same filename with a changed, unverified document must not query');
  await page.reload({timeout:90000});
  await choose(novelPublished);
- await page.waitForFunction(k=>{
-  const terms=JSON.parse(localStorage.getItem(k)??'[]').flatMap(r=>r.learned??[]);
-  return [['defect reduction',31283],['defect analysis',31264],['defect classification',31267],['vacuum seal',134350]].every(([en,row])=>terms.some(x=>x.en===en&&x.row===row));
- },key,{timeout:60000}).catch(async error=>{
-  throw Error('公開新術語查證：預期機械術語原始列及公開文獻共同證實；實際 '+await page.locator('#public-excerpt-status').textContent()+' / '+await page.locator('#status').textContent(),{cause:error});
- });
+ const termQueue=await waitPublicQueue('公開新術語查證');
+ const terms=await page.evaluate(k=>JSON.parse(localStorage.getItem(k)??'[]').flatMap(r=>r.learned??[]),key);
+ assert.ok([['defect reduction',31283],['defect analysis',31264],['defect classification',31267],['vacuum seal',134350]].every(([en,row])=>terms.some(x=>x.en===en&&x.row===row)),'expected all four independent term references: '+JSON.stringify({termQueue,terms,requests,blocked}));
  for(const q of [novelQuery,...additionalTerms.map(x=>x+' semiconductor wafer plasma etch')]){
   assert.deepEqual(requests.filter(r=>r.query===q),[{query:q,method:'GET',body:null,referer:undefined}]);
  }

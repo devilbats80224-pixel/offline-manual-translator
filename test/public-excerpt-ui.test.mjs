@@ -37,7 +37,7 @@ test('the website searches and learns a public term without a click, then reopen
  assert.equal(mem.has(publicEvidenceKey),false);
 });
 
-test('a slow lookup does not drop the next public passage; duplicates and unverified documents never spend the budget',async(t)=>{
+test('a slow lookup does not drop the next public passage; duplicates and unverified documents never dispatch',async(t)=>{
  const mem=new Map(),elements=new Map(),sent=[];
  const el=()=>({checked:false,textContent:'',children:[],addEventListener(){},replaceChildren(...nodes){this.children=nodes;},append(...nodes){this.children.push(...nodes);}});
  const $=id=>elements.get(id)??(elements.set(id,el()),elements.get(id));
@@ -61,7 +61,7 @@ test('a slow lookup does not drop the next public passage; duplicates and unveri
  assert.deepEqual(sent,[phrases[0]],'only one outbound lookup may be in flight');
  release.resolve();
  await Promise.all([first,second,same,third,unverified]);
- assert.deepEqual(sent,phrases.slice(0,2),'next valid passage is kept and the per-source cap still holds');
+ assert.deepEqual(sent,phrases,'every distinct valid passage is kept; duplicate and unverified source never dispatch');
 });
 
 test('disabling automatic search discards queued passages and the active response cannot repopulate the glossary',async(t)=>{

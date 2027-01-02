@@ -239,3 +239,18 @@ test('ordinary failed named source publishes actual Crossref result immediately 
  }finally{release();}
  const final=await pending;assert.equal(final.sources.length,1);assert.deepEqual(final.unavailable,['tavily']);assert.equal(done,true);
 });
+
+test('actual failed-owner route retains legacy exact bibliography when modern public admission is absent and requests all distinct typed terms',async()=>{
+ const {readFile}=await import('node:fs/promises'),{choosePublicResearchExcerpts}=await import('../src/public-excerpt-research.mjs');
+ const app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8'),start=app.indexOf('function queuePublicMaintenance(job,section,drafts=[]){'),end=app.indexOf('// A translated page',start),sent=[],typed=[];
+ let acceptModern=false;
+ const run=new Function('fullSopOffline','syntheticPublic','documentDisallowsEgress','$','startPublicFor','jobs','cancelled','publicCatalog','readOrdinaryPublicLayoutOrigin','verifiedPublicSource','choosePublicResearchExcerpts','termsFor',app.slice(start,end)+'return queuePublicMaintenance;')(
+  false,false,()=>false,()=>({checked:true}),()=>{},[],false,{researchCurrent:x=>{if(acceptModern){sent.push(x);return Promise.resolve();}return null;},searchExcerpt:x=>typed.push(x)},()=>acceptModern,()=>true,choosePublicResearchExcerpts,()=>new Map());
+ const a=input(),phrase='Inspect the graphite electrode in the oxide etch chamber.';
+ a.job.doc.fileDigest='1bf30f9d194cda0d8a5fc50c148cb735560b0ff50e4353f53737cfd8c7002b82';a.unit.text=a.unit.orig=phrase;
+ run(a.job,a.section,[{u:a.unit,a:a.failed}]);assert.equal(sent.length,0);assert.deepEqual(typed.map(x=>[x.text,x.discoverTerm]),[[phrase,undefined]]);
+ typed.length=0;acceptModern=true;run(a.job,a.section,[{u:a.unit,a:a.failed}]);assert.equal(sent.length,1);assert.equal(typed.length,0,'same exact source query should not use both routes');
+ acceptModern=false;sent.length=0;a.unit.text=a.unit.orig='Plasma etch chamber: defect reduction, defect analysis, defect classification, and vacuum seal.';
+ run(a.job,a.section,[{u:a.unit,a:a.failed}]);assert.deepEqual(typed.map(x=>x.discoverTerm).sort(),['defect analysis','defect classification','defect reduction','vacuum seal']);
+ typed.length=0;run(a.job,a.section,[{u:a.unit,a:{untranslated:false}}]);assert.deepEqual(typed,[]);
+});

@@ -26,10 +26,11 @@ export function initPublicCatalog($,{onLearned=()=>{},allowNetwork=true,allowSto
  };
  const restoreTechnicalReferences=()=>{technicalReferences.clear();if(allowStorage)try{for(const r of publicTechnicalReferenceDisplay(localStorage))technicalReferences.set(r.query+'|'+r.role,r);}catch{}};
  restoreTechnicalReferences();
- const triedExcerpts=new Set(),excerptBudget=new Map(),pendingExcerpts=new Map();
+ const triedExcerpts=new Set(),pendingExcerpts=new Map();
  const servedDocuments=new Map();let excerptTurn=0;
  const discardExcerpts=(predicate=()=>true)=>{
   for(const [id,item] of pendingExcerpts)if(predicate(item.input)){pendingExcerpts.delete(id);item.resolve('cancelled');}
+  observeExcerptQueue();
  };
  const fromDocument=new Map(),attempts=new WeakMap(),queuedDocuments=new Set(),ordinaryTyped=new WeakMap();
  if(allowStorage)try{manualHistory=renderablePublicManualHistory(JSON.parse(localStorage.getItem(publicManualHistoryKey)||'[]'));}catch{}
@@ -197,12 +198,9 @@ export function initPublicCatalog($,{onLearned=()=>{},allowNetwork=true,allowSto
   }
   queuedDocuments.add(sections);drain();
  }};
- const maxFor=candidate=>candidate?16:2;
- const budgetKey=(input,candidate)=>input.documentDigest+'|'+(candidate?'term':'general');
  const learnedAlready=(input,candidate)=>candidate&&[...publicState.history,...publicState.accepted].some(record=>record.learned?.some(x=>x.en===candidate.en&&x.row===candidate.row&&x.scope===candidate.scope));
  const runExcerpt=async (input,probe,candidate)=>{
-  const budget=budgetKey(input,candidate);
-  if(!auto.checked||(excerptBudget.get(budget)??0)>=maxFor(candidate)||learnedAlready(input,candidate))return;
+  if(!auto.checked||learnedAlready(input,candidate))return;
   if(globalThis.navigator?.onLine===false)return 'offline';
   const startedEpoch=excerptEpoch;
   try{
@@ -210,8 +208,6 @@ export function initPublicCatalog($,{onLearned=()=>{},allowNetwork=true,allowSto
    if(!auto.checked||excerptEpoch!==startedEpoch||!key||triedExcerpts.has(key)||publicState.history.some(r=>r.queryKey===key))return;
    if(globalThis.navigator?.onLine===false)return 'offline';
    triedExcerpts.add(key);
-   excerptBudget.set(budget,(excerptBudget.get(budget)??0)+1);
-   if(activeExcerpt)activeExcerpt.counted=true;
    const line=$('public-excerpt-status');
    line.textContent='正在背景查公開文獻，翻譯照常。';
    const record=await researchVerifiedPublicExcerpt(input);
@@ -224,7 +220,12 @@ export function initPublicCatalog($,{onLearned=()=>{},allowNetwork=true,allowSto
    if(record.matches.length||record.learned?.length)onLearned(input.documentDigest,input.sections);
   }catch{if(auto.checked&&excerptEpoch===startedEpoch)$('public-excerpt-status').textContent='公開文獻查詢暫不可用，翻譯照常。';}
  };
+ function observeExcerptQueue(){
+  const line=$('public-excerpt-status');
+  if(line?.dataset){line.dataset.researchState=activeExcerpt?'running':pendingExcerpts.size?(globalThis.navigator?.onLine===false?'offline':'queued'):'idle';line.dataset.pending=String(pendingExcerpts.size);}
+ }
  const showExcerptQueue=()=>{
+  observeExcerptQueue();
   const line=$('public-excerpt-status');
   if(pendingExcerpts.size)line.textContent=globalThis.navigator?.onLine===false
    ?'等網路恢復：'+pendingExcerpts.size+' 筆公開文獻尚未查詢，翻譯照常。'
@@ -235,8 +236,8 @@ export function initPublicCatalog($,{onLearned=()=>{},allowNetwork=true,allowSto
   if(globalThis.navigator?.onLine===false){showExcerptQueue();return;}
   // Give the least recently served verified edition the next turn. Within
   // that edition alternate the typed and generic lanes when both have work.
-  // The verified source registry bounds editions; per-edition lane budgets
-  // bound retained work independently of the number of uploaded copies.
+  // Exact query identity deduplicates retained work. Every distinct
+  // independently admitted source remains queued; no fixed per-edition count.
   let selected;
   for(const [id,item] of pendingExcerpts){
    const prior=servedDocuments.get(item.input.documentDigest);
@@ -246,7 +247,7 @@ export function initPublicCatalog($,{onLearned=()=>{},allowNetwork=true,allowSto
   if(!selected)return;
   const {id,item}=selected;
   pendingExcerpts.delete(id);
-  activeExcerpt={id,...item};
+  activeExcerpt={id,...item};observeExcerptQueue();
   servedDocuments.set(item.input.documentDigest,{turn:++excerptTurn,typed:Boolean(item.candidate)});
   const epoch=excerptEpoch;
   void runExcerpt(item.input,item.probe,item.candidate).catch(()=>{
@@ -255,7 +256,7 @@ export function initPublicCatalog($,{onLearned=()=>{},allowNetwork=true,allowSto
    activeExcerpt=null;
    if(result==='offline'&&auto.checked&&excerptEpoch===epoch)pendingExcerpts.set(id,item);
    else item.resolve(result);
-   drainExcerpts();
+   observeExcerptQueue();drainExcerpts();
   });
  };
  globalThis.addEventListener?.('online',drainExcerpts);
@@ -268,23 +269,16 @@ export function initPublicCatalog($,{onLearned=()=>{},allowNetwork=true,allowSto
   const id=input.documentDigest+'\n'+excerptLookupIdentity(probe,candidate);
   if(activeExcerpt?.id===id)return activeExcerpt.done;
   if(pendingExcerpts.has(id))return pendingExcerpts.get(id).done;
-  const key=budgetKey(input,candidate);
-  let reserved=(excerptBudget.get(key)??0)+Number(activeExcerpt&&budgetKey(activeExcerpt.input,activeExcerpt.candidate)===key&&!activeExcerpt.counted);
-  for(const item of pendingExcerpts.values())if(budgetKey(item.input,item.candidate)===key)reserved++;
-  if(reserved>=maxFor(candidate)){
-   $('public-excerpt-status').textContent='這份手冊已達本輪公開文獻查詢上限；其餘項目尚未查詢，翻譯照常。';
-   return 'deferred-limit';
-  }
   let resolve;
   const done=new Promise(r=>{resolve=r;});
   pendingExcerpts.set(id,{input,probe,candidate,done,resolve});
-  if(activeExcerpt||globalThis.navigator?.onLine===false)showExcerptQueue();
+  showExcerptQueue();
   drainExcerpts();
   return done;
  };
- clear.onclick=()=>{if(!allowNetwork||!allowStorage||busy)return;try{markPublicPortableClear(localStorage,'all');localStorage.removeItem(publicCatalogKey);localStorage.removeItem(publicManualHistoryKey);localStorage.removeItem(publicChemicalKey);localStorage.removeItem(publicEvidenceKey);localStorage.removeItem(publicAcceptedEvidenceKey);localStorage.removeItem(publicCandidateEvidenceKey);localStorage.removeItem(publicTechnicalReferenceKey);rows=[];manualHistory=[];chemicals=[];publicState={history:[],accepted:[]};technicalReferences.clear();discardExcerpts();excerptEpoch++;triedExcerpts.clear();excerptBudget.clear();servedDocuments.clear();excerptTurn=0;$('public-excerpt-status').textContent='';queuedDocuments.clear();if(currentSections)attempts.delete(currentSections);showManuals([]);discovery.clear();showDiscovery();paint();status.textContent='已清除本機查證型錄與公開來源紀錄。';}catch{status.textContent='瀏覽器未允許清除；未變更紀錄。';}};
+ clear.onclick=()=>{if(!allowNetwork||!allowStorage||busy)return;try{markPublicPortableClear(localStorage,'all');localStorage.removeItem(publicCatalogKey);localStorage.removeItem(publicManualHistoryKey);localStorage.removeItem(publicChemicalKey);localStorage.removeItem(publicEvidenceKey);localStorage.removeItem(publicAcceptedEvidenceKey);localStorage.removeItem(publicCandidateEvidenceKey);localStorage.removeItem(publicTechnicalReferenceKey);rows=[];manualHistory=[];chemicals=[];publicState={history:[],accepted:[]};technicalReferences.clear();discardExcerpts();excerptEpoch++;triedExcerpts.clear();servedDocuments.clear();excerptTurn=0;$('public-excerpt-status').textContent='';queuedDocuments.clear();if(currentSections)attempts.delete(currentSections);showManuals([]);discovery.clear();showDiscovery();paint();status.textContent='已清除本機查證型錄與公開來源紀錄。';}catch{status.textContent='瀏覽器未允許清除；未變更紀錄。';}};
  paint();showDiscovery();
- const resetQueries=()=>{technicalReferences.clear();discovery.cancel();showDiscovery();discardExcerpts();excerptEpoch++;triedExcerpts.clear();excerptBudget.clear();servedDocuments.clear();excerptTurn=0;queuedDocuments.clear();if(currentSections)attempts.delete(currentSections);};
+ const resetQueries=()=>{technicalReferences.clear();discovery.cancel();showDiscovery();discardExcerpts();excerptEpoch++;triedExcerpts.clear();servedDocuments.clear();excerptTurn=0;queuedDocuments.clear();if(currentSections)attempts.delete(currentSections);};
  const clearOwnedPublic=kind=>{if(!allowNetwork||!allowStorage||busy)return false;try{
   if(kind==='cache'){
    markPublicPortableClear(localStorage,'cache');
@@ -309,7 +303,7 @@ export function initPublicCatalog($,{onLearned=()=>{},allowNetwork=true,allowSto
   for(const [key,value] of applyVerifiedChemicalTerms(sections,chemicals))if(!out.has(key)&&!out.conflicts.has(key))out.set(key,value);
   for(const [key,value] of applyCorroboratedPublicTerms(digest,sections,publicState.history,publicState.accepted))if(!out.has(key)&&!out.conflicts.has(key))out.set(key,value);
   return out;
-  },updateDocument,startFor,searchExcerpt,researchReading:input=>{const receipt=allowNetwork&&auto.checked?prepareCurrentPublicResearch({...input,current:()=>auto.checked&&input.current()===true}):null;return resolvePublicResearchReading({...input,receipt,discovery:{lookupReading:claim=>{const reading=discovery.lookupReading(claim);void discovery.lookup(claim,()=>showDiscovery()).then(()=>showDiscovery());return reading;}}});},researchCurrent:input=>{if(!allowNetwork||!auto.checked)return null;return runDiscovery(prepareCurrentPublicResearch({...input,current:()=>auto.checked&&input.current()===true}));},forget:sections=>{
+  },updateDocument,startFor,searchExcerpt,researchReading:input=>{const receipt=allowNetwork&&auto.checked?prepareCurrentPublicResearch({...input,current:()=>auto.checked&&input.current()===true}):null;return resolvePublicResearchReading({...input,receipt,discovery:{lookupReading:claim=>{const reading=discovery.lookupReading(claim);void discovery.lookup(claim,()=>showDiscovery()).then(()=>showDiscovery());return reading;}}});},researchCurrent:input=>{if(!allowNetwork||!auto.checked)return null;const claim=prepareCurrentPublicResearch({...input,current:()=>auto.checked&&input.current()===true});return claim?runDiscovery(claim):null;},forget:sections=>{
   queuedDocuments.delete(sections);
   discardExcerpts(input=>input.sections===sections);
   if(activeExcerpt?.input.sections===sections)excerptEpoch++;

@@ -99,22 +99,25 @@ export function savePublicResearchState(storage,state,record){
   return true;
  }catch{return false;}
 }
-export function choosePublicResearchExcerpts(documentDigest,sections,page,drafts,limit=3){
- if(!Number.isSafeInteger(limit)||limit<1)return [];
+export function choosePublicResearchExcerpts(documentDigest,sections,page,drafts,limit=undefined){
+ if(limit!==undefined&&(!Number.isSafeInteger(limit)||limit<1))return [];
  const ranked=new Map();
  for(const {u,a} of drafts??[]){
   const input={documentDigest,sections,page,text:u?.text};
   const excerpt=prepareVerifiedPublicExcerpt(input);
   if(!excerpt||useful(excerpt.query).size<2)continue;
   const recheck=bilingual.some(([en])=>phrase(excerpt.query,en));
-  const discover=findMaintenanceEvidenceTerms(excerpt.query,sections,page).find(e=>!bilingual.some(([en])=>en===e.en));
-  if(!discover&&!recheck&&!a?.review&&!a?.untranslated)continue;
-  const score=(discover?150:recheck?100:0)+(a?.untranslated?30:0)+Math.min(useful(excerpt.query).size,24);
-  const key=discover?'term:'+discover.en:'excerpt:'+norm(excerpt.query);
-  const previous=ranked.get(key);
-  if(!previous||score>previous.score)ranked.set(key,{score,input:discover?{...input,discoverTerm:discover.en}:input});
+  const discoveries=findMaintenanceEvidenceTerms(excerpt.query,sections,page).filter(e=>!bilingual.some(([en])=>en===e.en));
+  if(!discoveries.length&&!recheck&&!a?.review&&!a?.untranslated)continue;
+  for(const discover of discoveries.length?discoveries:[null]){
+   const score=(discover?150:recheck?100:0)+(a?.untranslated?30:0)+useful(excerpt.query).size;
+   const key=discover?'term:'+discover.en:'excerpt:'+norm(excerpt.query);
+   const previous=ranked.get(key);
+   if(!previous||score>previous.score)ranked.set(key,{score,input:discover?{...input,discoverTerm:discover.en}:input});
+  }
  }
- return [...ranked.values()].sort((a,b)=>b.score-a.score).slice(0,Math.min(limit,4)).map(x=>x.input);
+ const result=[...ranked.values()].sort((a,b)=>b.score-a.score).map(x=>x.input);
+ return limit===undefined?result:result.slice(0,limit);
 }
 export function choosePublicResearchExcerpt(documentDigest,sections,page,drafts){
  return choosePublicResearchExcerpts(documentDigest,sections,page,drafts,1)[0]??null;

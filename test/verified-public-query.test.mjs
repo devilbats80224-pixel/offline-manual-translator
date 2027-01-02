@@ -70,13 +70,14 @@ test('two independently verified public PM editions can automatically research d
  const rows=phrases.map(text=>({u:{text},a:{untranslated:true}}));
  const duplicate={u:{text:phrases[0].toUpperCase()},a:{untranslated:true}};
  const privateLine={u:{text:'The technician uses the access password internal_example for lookup.'},a:{untranslated:true}};
- const units=[...rows,duplicate,privateLine].map(x=>x.u);
+ const privateSerial={u:{text:'Record the machine serial number ZX7781 before equipment inspection.'},a:{untranslated:true}},restricted={u:{text:'Confidential chamber inspection procedure for internal use only.'},a:{untranslated:true}};
+ const units=[...rows,duplicate,privateLine,privateSerial,restricted].map(x=>x.u);
  const sections=[{units}];
  for(const [documentDigest,basename] of scopes){
   const proof=prepareVerifiedPublicExcerpt({documentDigest,sections,page:1,text:phrases[0]});
   assert.ok(proof?.publicSource.endsWith('/'+basename));
-  assert.deepEqual(choosePublicResearchExcerpts(documentDigest,sections,1,[...rows,duplicate,privateLine]).map(r=>r.text).sort(),[...phrases].sort());
-  assert.equal(prepareVerifiedPublicExcerpt({documentDigest,sections,page:1,text:privateLine.u.text}),null);
+  assert.deepEqual(choosePublicResearchExcerpts(documentDigest,sections,1,[...rows,duplicate,privateLine,privateSerial,restricted]).map(r=>r.text).sort(),[...phrases].sort());
+  assert.equal(prepareVerifiedPublicExcerpt({documentDigest,sections,page:1,text:privateLine.u.text}),null);assert.equal(prepareVerifiedPublicExcerpt({documentDigest,sections,page:1,text:privateSerial.u.text}),null);assert.equal(prepareVerifiedPublicExcerpt({documentDigest,sections,page:1,text:restricted.u.text}),null);
  }
  assert.deepEqual(choosePublicResearchExcerpts('f'.repeat(64),sections,1,rows),[]);
 });
@@ -91,4 +92,12 @@ test('admits Arizona P15 paragraphs only for the byte-exact public edition and s
  const unsafe=['Use the password TEST-ONLY-123 before scan.','Contact operator@example.test for scan access.','Read local-run.pdf for the job.'];
  for(const phrase of unsafe)assert.equal(prepareVerifiedPublicExcerpt({...input,text:phrase,sections:[{units:[{text:phrase}]}]}),null);
  assert.equal(prepareVerifiedPublicExcerpt({...input,text:'Some unrelated synthetic instructions.'}),null);
+});
+
+
+test('actual failed public source chooser retains all distinct eligible rows above former default count',async()=>{
+ const {choosePublicResearchExcerpts}=await import('../src/public-excerpt-research.mjs');
+ const documentDigest='288d7fb5a12303647d36b8100f719010ce415eb258279bc975275d7723ef76b3',units=Array.from({length:19},(_,i)=>({text:'Review semiconductor chamber reference item '+(i+1)+' for inspection.'})),sections=[{units}],rows=units.map(u=>({u,a:{untranslated:true}}));
+ assert.equal(choosePublicResearchExcerpts(documentDigest,sections,1,[...rows,rows[0]]).length,units.length);
+ assert.deepEqual(new Set(choosePublicResearchExcerpts(documentDigest,sections,1,rows).map(x=>x.text)),new Set(units.map(x=>x.text)));
 });

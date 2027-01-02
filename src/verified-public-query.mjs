@@ -1,5 +1,6 @@
 import canonicalPublicManifest from './public-manual-source-manifest.json' with {type:'json'};
 import {boundedSourceSHA256} from './bounded-source-sha.mjs';
+import {textDisallowsEgress} from './document-egress-scope.mjs';
 // Preflight only: no network transport. The digest must come from the local
 // original reader, never from a provided filename, HTTP form, or UI claim.
 const sources=new Map([
@@ -135,12 +136,12 @@ export const verifiedPublicSource=digest=>canonicalSources.get(digest)??null;
 // External public query scope stays exactly the independently reviewed original 21.
 export const verifiedPublicQuerySource=digest=>sources.get(digest)??null;
 const normalize=(value)=>value.normalize('NFC').replace(/\s+/gu,' ').trim();
-const forbidden=/\b(?:passwords?|passcodes?|credentials?|private keys?|access tokens?|api[- ]?keys?)\b|[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F\u202A-\u202E\u2066-\u2069]|\b(?:https?:\/\/|www\.)|\.(?:docx?|pdf|xlsx?|pptx?|txt)\b|[\w+.-]+@[\w.-]+\.[a-z]{2,}/iu;
+const forbidden=/\b(?:passwords?|passcodes?|credentials?|private keys?|access tokens?|api[- ]?keys?|secrets?|serial number|asset tag|employee id|lot id|wafer id|machine id|operator name|customer id)\b|序號|機台編號|資產編號|密碼|登入權杖|[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F\u202A-\u202E\u2066-\u2069]|\b(?:https?:\/\/|www\.)|\.(?:docx?|pdf|xlsx?|pptx?|txt)\b|[\w+.-]+@[\w.-]+\.[a-z]{2,}/iu;
 // This returns only a short passage actually present in the proved public source.
 // It does not publish the passage, authorize other editions, or infer ownership.
 export function prepareVerifiedPublicExcerpt({documentDigest,sections,page,text}={}){
  const publicSource=sources.get(documentDigest);
- if(!publicSource||!Number.isInteger(page)||page<1||!Array.isArray(sections)||page>sections.length||typeof text!=='string'||text.length>720||forbidden.test(text))return null;
+ if(!publicSource||!Number.isInteger(page)||page<1||!Array.isArray(sections)||page>sections.length||typeof text!=='string'||text.length>720||forbidden.test(text)||textDisallowsEgress(text))return null;
  const query=normalize(text);
  const words=query.match(/[\p{L}\p{N}]+(?:[-’'][\p{L}\p{N}]+)*/gu)??[];
  if(query.length<12||query.length>360||words.length<2||words.length>45)return null;

@@ -5861,13 +5861,18 @@ function queuePublicMaintenance(job,section,drafts=[]){
   !a.historicalSourceOnly&&!a.privateReviewedSlot&&!a.publicTechnicalToken&&!a.sourceFilenameFooter&&!a.reviewedPair&&!a.nativeContinuedParagraph&&!a.nativeSplitClip&&!a.nativeRawReconstructedBody&&!a.nativeClosedLabelGroup&&!a.nativeClosedStepBody&&!a.nativeOldProcedureCell);
  if(!failed.length)return;
  startPublicFor(job,failed);
- const doc=job.doc,known=termsFor(job);
- for(const {u,a} of failed)void publicCatalog.researchCurrent({job,section,unit:u,failed:a,known,current:()=>jobs.includes(job)&&job.doc===doc&&!cancelled,
-  originCurrent:()=>!!readOrdinaryPublicLayoutOrigin(doc,job.file)});
- // Existing independently reviewed terminology evidence is retained. Its
- // specialized term discovery still has a source-bound result path, but
- // generic bibliographic discovery above is no longer subject to its budget.
- if(verifiedPublicSource(doc.fileDigest))for(const candidate of choosePublicResearchExcerpts(doc.fileDigest,doc.sections,section.p,failed))if(candidate.discoverTerm)void publicCatalog.searchExcerpt(candidate);
+ const doc=job.doc,known=termsFor(job),modern=new Set();
+ for(const {u,a} of failed){
+  const dispatched=publicCatalog.researchCurrent({job,section,unit:u,failed:a,known,current:()=>jobs.includes(job)&&job.doc===doc&&!cancelled,
+   originCurrent:()=>!!readOrdinaryPublicLayoutOrigin(doc,job.file)});
+  if(dispatched)modern.add(u.text);
+ }
+ // Distinct independently verified technical term candidates keep their
+ // exact specialized reference path. A legacy exact registered excerpt
+ // whose newer generic origin/claim is unavailable still needs its own
+ // authorized public bibliography; do not dispatch the same generic
+ // query twice when the modern route already admitted it.
+ if(verifiedPublicSource(doc.fileDigest))for(const candidate of choosePublicResearchExcerpts(doc.fileDigest,doc.sections,section.p,failed))if(candidate.discoverTerm||!modern.has(candidate.text))void publicCatalog.searchExcerpt(candidate);
 }
 // A translated page is already independently sealed before this call.
 // Keep only private current proofs until the next existing inference batch

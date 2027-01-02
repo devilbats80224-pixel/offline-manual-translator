@@ -29,9 +29,9 @@ try{
  browser=await (ios?webkit:chromium).launch(ios?{}:{executablePath:process.env.CHROME_PATH});
  const profile=ios?devices['iPhone 13']:selected==='android-chromium'?devices['Pixel 7']:{};
  const c=await browser.newContext({...profile,serviceWorkers:'block'});
- const requests=[],publicModelQueries=[],errors=[];let workerStarts=0,sourcePhase="initial";
+ const requests=[],publicModelQueries=[],nearMissModelQueries=[],errors=[];let workerStarts=0,sourcePhase="initial";
  await c.addInitScript(installKnownReuseWorkerWitness);
- await c.route(/^https?:/u,r=>{
+ await c.route(/^https?:/u,async r=>{
   const req=r.request(),u=new URL(req.url());
   if(req.url()===url&&req.isNavigationRequest())return r.continue();
   // The independently printed AMAT P5000 header explicitly permits its
@@ -39,6 +39,15 @@ try{
   const keys=[...u.searchParams.keys()].sort().join(',');
   if(req.method()==='GET'&&u.origin==='https://www.foamtecintlwcc.com'&&u.pathname==='/wp-json/wp/v2/media'&&keys==='_fields,per_page,search'&&u.searchParams.get('search')==='amat-p5000'&&u.searchParams.get('per_page')==='20'&&u.searchParams.get('_fields')==='slug,source_url,mime_type'&&req.postData()===null){
    publicModelQueries.push('AMAT P5000');return r.abort();
+  }
+  // The intentionally unmatched HOT PLATE source has an independently
+  // printed public LAM 2300 model, not a valid graphite-electrode scope.
+  // If the actual unresolved owner requests literature, only that exact
+  // model identifier may leave it. No raw source, title, filename or
+  // credential is allowed, and an empty mocked response cannot admit terms.
+  if(['near-miss-scope','known-graphite-scope'].includes(sourcePhase)&&req.method()==='GET'&&u.origin==='https://www.foamtecintlwcc.com'&&u.pathname==='/wp-json/wp/v2/media'&&keys==='_fields,per_page,search'&&u.searchParams.get('search')==='lam-2300'&&u.searchParams.get('per_page')==='20'&&u.searchParams.get('_fields')==='slug,source_url,mime_type'&&req.postData()===null){
+   const headers=await req.allHeaders();assert.equal(headers.referer,undefined);assert.equal(headers.cookie,undefined);assert.equal(headers.authorization,undefined);
+   nearMissModelQueries.push({phase:sourcePhase,model:'LAM 2300'});return r.fulfill({contentType:'application/json',headers:{'access-control-allow-origin':'*'},body:'[]'});
   }
   requests.push({phase:sourcePhase,method:req.method(),provider:u.origin,path:u.pathname,queryKeys:[...u.searchParams.keys()].sort().join(','),querySHA:createHash('sha256').update(u.search).digest('hex')});return r.abort();
  });
@@ -229,9 +238,12 @@ try{
    const lines=i===0?['LAM 2300 EXELAN FLEX','OXIDE ETCH '+hardware]:i===1?['LAM 2300 EXELAN '+hardware+' PM PROCEDURE:']:['Fixture only'];
    for(const [j,line] of lines.entries())pg.drawText(line,{x:25,y:300-j*32,font,size:12});
   }
-  sourcePhase="near-miss-scope";await p.locator('#file').setInputFiles({name:'same-vendor-near-miss.pdf',mimeType:'application/pdf',buffer:Buffer.from(await lam.save())});
+  sourcePhase=hardware==='HOT PLATE'?'near-miss-scope':'known-graphite-scope';await p.locator('#file').setInputFiles({name:'same-vendor-near-miss.pdf',mimeType:'application/pdf',buffer:Buffer.from(await lam.save())});
   await p.waitForFunction(()=>!document.querySelector('#file').disabled&&document.querySelector('.doc-tab'),null,{timeout:15000});
   assert.equal(await p.locator('.doc-tab').getAttribute('data-reviewed-terms'),String(want),hardware+' scope in shipped bundle');
+  await p.locator('.doc-tab[data-stage=ready]').waitFor({timeout:0});
+  assert.equal(await p.locator('.doc-tab').getAttribute('data-reviewed-terms'),String(want),hardware+' actual completed owner scope cannot be changed by public search');
+  if(hardware==='HOT PLATE')assert.ok(!(await p.evaluate(()=>JSON.parse(localStorage.getItem('paperflow.public-manual-sources.v1')??'[]'))).some(r=>r.model==='LAM 2300'),'empty exact model search must not become published source authority');
  }
  await assertTestWorkflowState(p,'auto-start',true);
  // Prove a byte-different re-save reuses the result and a one-page
@@ -319,6 +331,7 @@ try{
  assert.equal(await p.locator('#pdf-compare-stage').getAttribute('data-render-path'),'pdf','90-degree original must keep the supported PDF preview fallback');
  assert.equal(await p.evaluate(()=>{const a=document.querySelector('#pdf-compare-before'),b=document.querySelector('#pdf-compare-after');return a.height>a.width&&a.height===b.height&&a.width===b.width;}),true,'rotated fallback preserves source orientation and matching geometry');
  assert.deepEqual(requests,[]);assert.deepEqual(publicModelQueries,[],'Approved complete AMAT P5000 source requires no public preflight');
+ assert.ok(nearMissModelQueries.every(q=>q.model==='LAM 2300'));assert.equal(new Set(nearMissModelQueries.map(q=>q.phase)).size,nearMissModelQueries.length,'same unresolved model within one current fixture must not query twice');console.log(JSON.stringify({stage:'near-miss-scoped-public-lookup',queries:nearMissModelQueries,wrongScopePromotion:false}));
  assert.deepEqual(errors,[]);
  console.log('Verified cleaning phrases: '+selected+', new PDF, known headings and procedure text reused, '+Math.round(performance.now()-t)+' ms, zero model initialization, zero public lookups for approved complete source');
 }finally{await browser?.close();await new Promise(r=>server.close(r));}
