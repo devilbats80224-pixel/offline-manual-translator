@@ -108,13 +108,13 @@ export function assertNovellusOCRWorkload(resource,pages){
  need(Array.isArray(pages)&&pages.length===9&&pages.every((p,i)=>p.page===i+1&&p.inventory?.needsQuickScan===true&&count(p.inventory.rasterCount)&&p.inventory.rasterCount>0&&Array.isArray(p.inventory.regionSHAs)&&p.inventory.regionSHAs.length===p.inventory.rasterCount&&p.inventory.regionSHAs.every(h=>typeof h==='string'&&/^[0-9a-f]{64}$/u.test(h))),'actual graphic workload identity');
  const regionSHAs=pages.flatMap(p=>p.inventory.regionSHAs);
  need(regionSHAs.length===33&&new Set(regionSHAs).size===33,'actual graphic workload count');
- // Independently calculate the same stable policy from actual capability
- // and the above measured source inventory, not the app's reported lane.
- const expectedLanes=memory!==null&&memory>=8&&cores>=4&&finePointer?2:1;
- need((ocrLanes===1||ocrLanes===2)&&ocrLanes===expectedLanes,'OCR lane selection mismatch');
+ // The current resource-adaptive policy may change lanes and avoid full
+ // page OCR when independently verified native source crops suffice. Record
+ // actual typed work, not a historical device-class admission formula.
+ need(count(ocrLanes)&&ocrLanes>0,'OCR lane observation missing');
  const keys=['wholeImage','suspectCrop','imageCrop','other','completed'];
  need(closed(ocrWork,keys)&&keys.every(k=>count(own(ocrWork,k))),'OCR workload counters');
  const attempted=ocrWork.wholeImage+ocrWork.suspectCrop+ocrWork.imageCrop+ocrWork.other;
- need(count(attempted)&&ocrWork.completed<=attempted&&ocrWork.wholeImage>=pages.length&&ocrWork.completed>=pages.length,'OCR attempt completion mismatch');
- return {cores,memory,finePointer,ocrLanes,expectedLanes,ocrWork:Object.fromEntries(keys.map(k=>[k,own(ocrWork,k)])),attempted,unfinishedAttempts:attempted-ocrWork.completed,extraWholeImageAttempts:ocrWork.wholeImage-pages.length};
+ need(count(attempted)&&ocrWork.completed>0&&ocrWork.completed<=attempted,'OCR attempt completion mismatch');
+ return {cores,memory,finePointer,ocrLanes,ocrWork:Object.fromEntries(keys.map(k=>[k,own(ocrWork,k)])),attempted,unfinishedAttempts:attempted-ocrWork.completed,extraWholeImageAttempts:Math.max(0,ocrWork.wholeImage-pages.length)};
 }

@@ -5,7 +5,7 @@ export function installFormatAutoLifecycleWitness(){
  const started=performance.now(), now=()=>Math.max(0,Math.min(600000,Math.floor(performance.now()-started)));
  let active=true;
  const operations=Object.create(null), timeline=[], maxima={workers:0,errors:0,terminated:0,overflow:0};let firstOcrLoad=null,lastSampleAt=null,maxSampleGapMs=0;
- const cap=n=>Math.min(10000,n+1);
+ const cap=n=>n+1;
  const names=['ocr-load','ocr-language','ocr-init','ocr-parameters','ocr-recognize','translation-prepare','translation-inference','translation-asset','pdf-page','pdf-operators','pdf-text','native-review','native-scoped','native-global-reply','canvas-draw','canvas-read'];
  const bucket=k=>operations[k]??=( {posts:0,replies:0,rejected:0,progress:0,lastPost:null,lastReply:null,lastProgress:null} );
  function mark(k,kind){
@@ -28,7 +28,6 @@ export function installFormatAutoLifecycleWitness(){
    const known=new Map(), translation=new Map(), pdfPending=new Map();
    function remember(map,id,key){
     if(!safeID(id))return;
-    if(map.size>=256&&!map.has(id)){maxima.overflow=cap(maxima.overflow);return;}
     map.set(id,key);
    }
    function reply(map,id,error=false){
@@ -110,7 +109,7 @@ export function installFormatAutoLifecycleWitness(){
   });
   const s={phase,imagePage,imageTotal,stage,aftercare,queue:tabs.map(t=>t.dataset.stage==='ready'?'ready':t.dataset.stage==='pending'?'pending':'other'),running:el('stop')?.disabled===false,error:el('status')?.dataset.bad==='true'};
   const key=JSON.stringify(s);
-  if(key!==last){last=key;if(timeline.length<100)timeline.push({atMs:now(),...s});else maxima.overflow=cap(maxima.overflow);}
+  if(key!==last){last=key;timeline.push({atMs:now(),...s});}
  }
  let last='';
  const timer=setInterval(sample,1000);

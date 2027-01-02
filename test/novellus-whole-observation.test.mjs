@@ -32,16 +32,17 @@ test('live actual coverage cannot silently omit body or graphic source or mint s
  for(const bad of [{...c,body:132},{...c,graphicSourceUnknown:8},{...c,imageObserved:5},{...c,imageCounts:{}},{...c,semanticAccepted:true},{...c,visualAccepted:true},{...c,counts:{'reading-screen-clear':132,'foreign-output-row':1}}])assert.throws(()=>assertLiveCoverage(bad,133,9,4));
 });
 
-test('actual Novellus graphic workload requires a complete typed execution observation and exact eligible desktop lane',async()=>{
+test('actual Novellus graphic workload accepts dynamic lanes and direct source crops with exact typed execution observation',async()=>{
  const {assertNovellusOCRWorkload}=await import('./novellus-whole-observation.mjs');
  const {readFileSync}=await import('node:fs');
  const pins=JSON.parse(readFileSync(new URL('./novellus-whole-source-pins.json',import.meta.url)));
  const pages=pins.pages.map((p,i)=>({page:i+1,inventory:{needsQuickScan:true,rasterCount:p.rasterRegionSHAs.length,regionSHAs:p.rasterRegionSHAs}}));
  const good={ocrLanes:2,cores:4,memory:8,finePointer:true,ocrWork:{wholeImage:9,suspectCrop:12,imageCrop:17,other:0,completed:38}};
- const result=assertNovellusOCRWorkload(good,pages);assert.equal(result.attempted,38);assert.equal(result.extraWholeImageAttempts,0);assert.equal(result.expectedLanes,2);
- const limited={...good,cores:2,ocrLanes:1};assert.equal(assertNovellusOCRWorkload(limited,pages).expectedLanes,1);
+ const result=assertNovellusOCRWorkload(good,pages);assert.equal(result.attempted,38);assert.equal(result.extraWholeImageAttempts,0);assert.equal(result.ocrLanes,2);
+ const limited={...good,cores:2,ocrLanes:1};assert.equal(assertNovellusOCRWorkload(limited,pages).ocrLanes,1);
  const extra={...good,ocrWork:{...good.ocrWork,wholeImage:10,completed:38}};assert.equal(assertNovellusOCRWorkload(extra,pages).extraWholeImageAttempts,1);
- for(const change of [{ocrLanes:null},{ocrLanes:0},{ocrLanes:3},{ocrLanes:1},{ocrWork:null},{ocrWork:{...good.ocrWork,completed:39}},{ocrWork:{...good.ocrWork,completed:8}},{ocrWork:{...good.ocrWork,wholeImage:8}},{ocrWork:{...good.ocrWork,raw:'private'}},{ocrWork:{...good.ocrWork,imageCrop:-1}},{memory:null},{finePointer:false},{cores:NaN}])assert.throws(()=>assertNovellusOCRWorkload({...good,...change},pages));
+ const dynamic={...good,ocrLanes:4,ocrWork:{wholeImage:0,suspectCrop:4,imageCrop:17,other:0,completed:21},memory:null,finePointer:false};assert.equal(assertNovellusOCRWorkload(dynamic,pages).ocrLanes,4);assert.equal(assertNovellusOCRWorkload(dynamic,pages).extraWholeImageAttempts,0);
+ for(const change of [{ocrLanes:null},{ocrLanes:0},{ocrWork:null},{ocrWork:{...good.ocrWork,completed:39}},{ocrWork:{...good.ocrWork,completed:0}},{ocrWork:{...good.ocrWork,raw:'private'}},{ocrWork:{...good.ocrWork,imageCrop:-1}},{cores:NaN}])assert.throws(()=>assertNovellusOCRWorkload({...good,...change},pages));
  assert.throws(()=>assertNovellusOCRWorkload(good,pages.slice(1)));
  assert.throws(()=>assertNovellusOCRWorkload(good,pages.map((p,i)=>i===0?{...p,inventory:{...p.inventory,rasterCount:2}}:p)));
 });

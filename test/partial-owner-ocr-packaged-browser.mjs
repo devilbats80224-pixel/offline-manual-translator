@@ -233,7 +233,7 @@ try{
     const bytes=Uint8Array.from(atob(source),c=>c.charCodeAt(0)),urls=[],canvases=[];let task;
     const moduleURL=code=>{const u=URL.createObjectURL(new Blob([code],{type:'text/javascript'}));urls.push(u);return u;};
     try{
-     if(await sha(bytes)!==edition||plans.length>2)throw Error('source crop custody');
+     if(await sha(bytes)!==edition||!Array.isArray(plans))throw Error('source crop custody');
      const workerURL=moduleURL(workerModule),worker=await import(workerURL),pdfjs=await import(moduleURL(pdfModule));
      globalThis.pdfjsWorker={WorkerMessageHandler:worker.WorkerMessageHandler};
      pdfjs.GlobalWorkerOptions.workerSrc=workerURL;
@@ -245,11 +245,11 @@ try{
      const result=[];
      for(const q of plans){
       const width=Math.ceil(q.w*q.zoom),height=Math.ceil(q.h*q.zoom);
-      if(![q.x,q.y,q.w,q.h].every(Number.isSafeInteger)||q.x<0||q.y<0||q.x+q.w>2200||q.y+q.h>2200||q.zoom<1.18||q.zoom>4||width>1441||height>1441)throw Error('source crop bounds');
+      if(![q.x,q.y,q.w,q.h].every(Number.isSafeInteger)||q.x<0||q.y<0||q.x+q.w>first.width||q.y+q.h>first.height||!Number.isFinite(q.zoom)||q.zoom<=0||!Number.isSafeInteger(width)||!Number.isSafeInteger(height)||width<=0||height<=0||!Number.isSafeInteger(width*height*4))throw Error('source crop bounds');
       const c=document.createElement('canvas');canvases.push(c);c.width=width;c.height=height;
       await pg.render({canvas:c,viewport:pg.getViewport({scale:scale*q.zoom}),transform:[1,0,0,1,-q.x*q.zoom,-q.y*q.zoom],background:'white'}).promise;
       if(q.testMasks){
-       if(!Array.isArray(q.testMasks)||q.testMasks.length>256||q.testMasks.some(r=>![r.x,r.y,r.w,r.h].every(Number.isSafeInteger)||r.x<0||r.y<0||r.w<=0||r.h<=0||r.x+r.w>width||r.y+r.h>height))throw Error('masked owner exact bounds');
+       if(!Array.isArray(q.testMasks)||q.testMasks.some(r=>![r.x,r.y,r.w,r.h].every(Number.isSafeInteger)||r.x<0||r.y<0||r.w<=0||r.h<=0||r.x+r.w>width||r.y+r.h>height))throw Error('masked owner exact bounds');
        const g=c.getContext('2d');g.save();try{g.setTransform(1,0,0,1,0,0);g.fillStyle='#fff';for(const r of q.testMasks)g.fillRect(r.x,r.y,r.w,r.h);}finally{g.restore();}
       }
       result.push(await sha(c.getContext('2d').getImageData(0,0,width,height).data));c.width=c.height=0;

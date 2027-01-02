@@ -10,7 +10,7 @@ export function installPublisherInferenceWitness(g=globalThis){
  Object.defineProperty(g,'__observeLocalModelRequests',{value:true});
  const states=new Map(),bound=new WeakMap();
  const clock=()=>Math.floor(g.performance.now());
- const inc=(s,k)=>{s[k]=Math.min(10_000,s[k]+1);};
+ const inc=(s,k)=>{s[k]=s[k]+1;};
  class ObservedWorker extends Native{
   constructor(uri,options){
    super(uri,options);
@@ -35,7 +35,7 @@ export function installPublisherInferenceWitness(g=globalThis){
    const result=super.postMessage(message,...rest),entry=bound.get(this);
    if(!entry||!['prepare','translate'].includes(message?.type)||!Number.isSafeInteger(message.id))return result;
    const {s,pending}=entry,kind=message.type;
-   if(pending.size<16)pending.set(message.id,{kind,at:clock()});
+   pending.set(message.id,{kind,at:clock()});
    inc(s,kind==='prepare'?'prepares':'requests');
    return result;
   }

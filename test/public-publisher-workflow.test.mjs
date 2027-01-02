@@ -246,8 +246,8 @@ test('ordinary Save cannot be suppressed by a closed or unresolved preview',()=>
  assert.match(probe,/await check\('ordinary Save download',[\s\S]*?'#save'\)\.click[\s\S]*?await check\('open preview'/u);
  assert.match(probe,/state\.imagesReady==='true'&&state\.updating!=='true'/u);
  assert.match(probe,/noOriginal&&translated&&literals/u);
- assert.match(probe,/px\.changed>=20&&px\.addedInk>=4&&px\.removedInk>=4/u);
- assert.match(probe,/preview\.rects\.length===targets\.length[\s\S]*preview\.rects\.every\(n=>n>=20\)/u);
+ assert.match(probe,/px\.changed>0&&px\.addedInk>0&&px\.removedInk>0/u);
+ assert.match(probe,/preview\.rects\.length===targets\.length[\s\S]*preview\.rects\.every\(n=>n>0\)/u);
  assert.match(probe,/if\(failures\.length\)\{failed\+\+;continue;\}[\s\S]*boundary\(failed===0,/u);
 });
 

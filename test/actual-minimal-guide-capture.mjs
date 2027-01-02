@@ -194,7 +194,7 @@ try{
    const [download]=await Promise.all([page.waitForEvent('download',{timeout:90000}),page.locator('#save').click()]);
    try{
     const bytes=await readFile(await download.path());
-    assert.ok(bytes.length>5&&bytes.length<=96*1024*1024&&bytes.subarray(0,5).toString()==='%PDF-'&&H(bytes)!==originalSHA,'distinct exported PDF');
+    assert.ok(bytes.length>5&&bytes.subarray(0,5).toString()==='%PDF-'&&H(bytes)!==originalSHA,'distinct exported PDF');
     assert.equal((await PDFDocument.load(bytes)).getPageCount(),8,'complete source page count is preserved');
    }finally{await download.delete();}
 

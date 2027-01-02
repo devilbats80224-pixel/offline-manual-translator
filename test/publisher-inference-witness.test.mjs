@@ -62,3 +62,12 @@ test('selected body observation reports only the first requested card timestamp,
  t=340;results.children.push(row);callback();
  assert.ok(stopped);assert.deepEqual(g.__publisherSelectedBodyWitness(),{pageNumber:2,selectedBodyCardFirstObservedMs:240});
 });
+
+test('publisher witness keeps every actually pending current worker request regardless of admission concurrency',()=>{
+ class FakeWorker extends EventTarget{postMessage(){}terminate(){}}
+ const g={Worker:FakeWorker,performance:{now:()=>1}};installPublisherInferenceWitness(g);const w=new g.Worker('blob:local',{name:'offline-translation'});
+ for(let id=0;id<25;id++)w.postMessage({type:'translate',id});
+ assert.equal(g.__publisherInferenceWitness()[0].pending,25);
+ for(let id=0;id<25;id++)w.dispatchEvent(new MessageEvent('message',{data:{id,type:'result'}}));
+ assert.equal(g.__publisherInferenceWitness()[0].pending,0);assert.equal(g.__publisherInferenceWitness()[0].replies,25);
+});
