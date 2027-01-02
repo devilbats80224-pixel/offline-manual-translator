@@ -142,9 +142,9 @@ export function readApprovedNativeCaptionRelation(t,ctx){
  if((m=b.match(/^(\d+ Grit) (Diamond ScrubTIP[®™]?) used to effectively clean view port$/iu)))
   return p+'使用 '+m[1]+' 鑽石研磨頭（'+m[2]+'）有效清潔觀察窗。';
  if((m=b.match(/^(Foamtec International) products staged for source chamber clean$/iu)))
-  return p+'為清潔 Source Chamber 備妥的豐美泰克國際（'+m[1]+'）用品。';
+  return p+'為清潔源腔室備妥的豐美國際用品。';
  if((m=b.match(/^(Foamtec International) (UltraSOLV[®™]?) Sponge pre-wiping decel column[.]?$/iu)))
-  return p+'使用豐美泰克國際（'+m[1]+'）的 '+m[2]+' 無塵清潔海綿預先擦拭減速柱。';
+  return p+'使用豐美國際的 '+m[2]+' 無塵清潔海綿預先擦拭減速柱。';
  if(/^Process buildup on (?:the )?edge of Heater$/iu.test(b))
   return p+'加熱器邊緣的製程沉積物。';
  if(/^Process buildup on the edge of heater missed during initial scrub of Degas Chamber$/iu.test(b))

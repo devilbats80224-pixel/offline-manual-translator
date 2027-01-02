@@ -92,6 +92,29 @@ function effectivePair(p,o=null,source=null){
  return Object.freeze({...p,translation:c.translation,targetSHA:c.targetSHA,semanticCorrection:c});
 }
 
+// Compile exactly one current approved source relation before any generic
+// domain grammar is consulted. This is source text authority only; it never
+// creates a native owner, paint/Save receipt or user override.
+export function compileCurrentApprovedDomainSource(source,{edition,page,kind}={}){
+ try{
+  if(typeof source!=='string'||!source.trim()||!positiveIndex())return null;
+  const s=boundedSourceSHA256(source),ix=index(),kinds=['body','body-group','image'];
+  if(hex(edition)&&Number.isSafeInteger(page)&&page>0){
+   const wanted=kinds.includes(kind)?[kind]:kinds,choices=new Map();let known=false;
+   for(const role of wanted){const key=pageKey(edition,page)+':'+role+':'+s,rows=ix.origins.get(key)??[];
+    if(rows.length||ix.inactiveOriginKeys.has(key))known=true;
+    if(rows.length>1)return Object.freeze({state:'known-current-held'});
+    if(rows.length===1){const {p,o}=rows[0],effective=effectivePair(p,o,source);if(!effective||!targetCurrent(effective))return Object.freeze({state:'known-current-held'});
+     choices.set(effective.targetSHA,effective.translation);}
+   }
+   if(known)return choices.size===1?Object.freeze({state:'approved-current-scope',target:choices.values().next().value}):Object.freeze({state:'known-current-held'});
+  }
+  return null;
+ }catch{return Object.freeze({state:'known-current-held'});}
+}
+export function hasCurrentApprovedAssociationBinding({edition,page,kind,sourceSHA,targetSHA}={}){
+ try{if(!positiveIndex()||!hex(edition)||!hex(sourceSHA)||!hex(targetSHA)||!Number.isSafeInteger(page))return false;const rows=index().origins.get(pageKey(edition,page)+':'+kind+':'+sourceSHA);if(rows?.length!==1)return false;const {p,o}=rows[0],effective=effectivePair(p,o);return !!effective&&targetCurrent(effective)&&effective.targetSHA===targetSHA;}catch{return false;}
+}
 export function readAcceptedPageAssociation({edition,page,kind,source}={}){
  const s=boundedSourceSHA256(source);if(!s||!hex(edition)||!Number.isSafeInteger(page)||!positiveIndex())return null;
  const list=index().origins.get(pageKey(edition,page)+':'+kind+':'+s);

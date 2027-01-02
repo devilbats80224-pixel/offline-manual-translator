@@ -84,7 +84,7 @@ export function readRepeatedMaintenanceRelation(t,ctx){
  }
  if((m=t.match(/^THE USE OF THE (HT\d+[A-Z0-9-]* UltraSOLV[®™]?) FOAM WIPER WILL GREATLY REDUCE BACKSIDE PARTICLE PROBLEMS \(SEE FIG (\d+[a-z]?)\)$/iu))&&ctx?.prev==='NOTE:'&&ctx.next?.includes(m[1])&&ctx.next2?.startsWith('Fig '+m[2]+':')&&ctx.next2.includes(m[1]))return '使用 '+m[1]+' 泡棉擦拭布可大幅減少背面微粒問題（見圖 '+m[2]+'）。';
  if((m=t.match(comparison))&&hit(ctx?.next,comparisonEnd))
-  return '下圖顯示，與廠內一般擦拭布相比，豐美泰克國際（'+m[1]+'）的 '+m[2]+' 高纖無塵布能從關鍵表面清除更多沉積物，因此使用 '+m[3]+' 高纖無塵布進行最後一道擦拭，是最重要的';
+  return '下圖顯示，與廠內一般擦拭布相比，豐美國際的 '+m[2]+' 高纖無塵布能從關鍵表面清除更多沉積物，因此使用 '+m[3]+' 高纖無塵布進行最後一道擦拭，是最重要的';
  if((m=t.match(comparisonEnd))&&hit(ctx?.prev,comparison))
   return '保養步驟（見圖 '+formatFigures(m[1])+'）。';
  if((m=t.match(new RegExp('^'+figurePrefix+'Loaded (Diamond ScrubPAD[®™]?)$','iu')))&&m[1]&&

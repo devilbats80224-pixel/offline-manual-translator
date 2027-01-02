@@ -1,3 +1,4 @@
+import {compileCurrentApprovedDomainSource} from './reviewed-accepted-page-associations.mjs';
 import {readCompletedDomeBeltPreparation} from './cleaning-context.mjs';
 import {readPrintedScotchDuration} from './native-typed-role-source.mjs';
 import {readReviewedSupplierMaintenanceRole} from './reviewed-supplier-maintenance-roles.mjs';
@@ -117,6 +118,8 @@ const positiveRelationTrace=Symbol('internal-positive-relation-trace');
 export function readApprovedDomainRelation(source,lines,context={}){
  if(typeof source!=='string')return null;
  const positive=(family,target)=>{context[positiveRelationTrace]?.(family);return target;};
+ const compiled=compileCurrentApprovedDomainSource(source,{edition:context.documentDigest,page:context.sourcePage,kind:context.sourceKind});
+ if(compiled){if(context.activeSourceUserOverride===true||compiled.state==='known-current-held')return null;return positive('current-approved-source',compiled.target);}
  const incomplete=readRetainedIncompletePrintedSource(source,lines,context);if(incomplete!==null)return incomplete;
  const heading=renderRetainedEnduraMaintenanceTitle(source,lines);if(heading!==null)return positive('verified-maintenance-heading',heading);
  const home=renderRobotAxisHomeClearance(source);

@@ -1034,7 +1034,7 @@ async function renderTextInternal(source,terms,call,{maintenanceContext:fromPage
   const relevantUserOrConflict=[...(terms.userKeys??[]),...(terms.conflicts??[])].some(k=>typeof k==='string'&&k&&new RegExp('(?<![A-Za-z0-9])'+literal(k)+'(?![A-Za-z0-9])','iu').test(source));
   const exactModel=exactCatalogModelLabel(source);
   if(exactModel!==null)return {text:exactModel,caution:false,review:false};
-  const reviewedDomain=readApprovedDomainRelation(source,nativePageLines,{documentDigest,sourcePage,nativeAdjacentPageLines,documentScope});
+  const reviewedDomain=readApprovedDomainRelation(source,nativePageLines,{documentDigest,sourcePage,nativeAdjacentPageLines,documentScope,activeSourceUserOverride:relevantUserOrConflict});
   if(reviewedDomain!==null&&!(relevantUserOrConflict&&readCurrentProfilometerToolbarRecipe(source,nativePageLines,{edition:documentDigest,page:sourcePage})))return {text:reviewedDomain,caution:preserveInstruction(source),review:false,verifiedProcedure:true};
   const nativeOccurrence=readNativeTypedRole(source);
   if(nativeOccurrence?.occurrenceOnly===true&&!(terms.userKeys instanceof Set&&[...terms.userKeys].some(k=>typeof k==='string'&&k&&source.toLowerCase().includes(k.toLowerCase())))&&
