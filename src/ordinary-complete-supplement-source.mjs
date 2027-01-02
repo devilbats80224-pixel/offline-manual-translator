@@ -345,6 +345,12 @@ export function bindOrdinaryAuthoredBackdropSegments({edition,page,members,sourc
 export function currentClosedFo13SupplementReading({group,edition,page,target,terms}={}){
  try{return group?.currentClosedSemantic===true&&group.plainTermsRole==='fo13-figure-caption'&&group.prior===null&&group.sourceOnly===true&&group.paintAuthority===false&&group.automaticStore===false&&group.exactSupplementalWhole===true&&group.sourceSHA===sha(group.source)&&group.current()===true&&typeof target==='string'&&target===group.expectedTarget&&currentFo13FigureWholeSource(group.source,edition,page)===target&&!sourceHasUserKey(group.source,terms)&&projectRequiredTerminology(group.source,target,terms)===target;}catch{return false;}
 }
+// Independently current Fo13 native Fig6 caption has a separate authored
+// figure prefix and regular following prose. Use the exact run-in proof
+// already used by local headings, not historical catalogue style authority.
+export function currentClosedFo13CaptionStylePlan({edition,page,source,target,roles}={}){
+ try{return typeof target==='string'&&currentFo13FigureWholeSource(source,edition,page)===target?exactLocalHeadingStylePlan(source,target,roles):null;}catch{return null;}
+}
 export async function prepareOrdinaryCompleteSupplementSource({doc,section,body,ordinals,target,terms=null,source,edition,sourceSession,OPS,current,preparedReading=null,onRefusal}={}){
  const hold=(reason,position)=>{try{onRefusal?.(reason,position);}catch{}return null;};
  try{
@@ -435,7 +441,7 @@ export async function prepareOrdinaryCompleteSupplementSource({doc,section,body,
   if(runLiteral&&!uniform&&!rolePlan)return hold("literal-style");
   const flexible=(local||group[0]?.approvedCurrentGroup===true)&&!uniform&&!runLiteral?readOrdinaryFlexibleAuthoredSpans({source:whole,target,roleProof:authored}):null;
   const flexiblePlan=flexible?.current()&&Array.isArray(flexible.spans)?Object.freeze({baseStyle:flexible.baseStyle,styles:flexible.spans}):null;
-  const stylePlan=uniform?Object.freeze({baseStyle:Object.freeze({ink:first.ink,bold:first.bold,italic:first.italic}),styles:Object.freeze([])}):(local||group[0]?.approvedCurrentGroup===true)?(exactLocalHeadingStylePlan(whole,target,authored.roles)??exactLocalNumberedAssemblyHeadingStylePlan(whole,target,authored.roles,rows.some(r=>r.fiLigature))??rolePlan??flexiblePlan):null;
+  const stylePlan=uniform?Object.freeze({baseStyle:Object.freeze({ink:first.ink,bold:first.bold,italic:first.italic}),styles:Object.freeze([])}):closedFo13?currentClosedFo13CaptionStylePlan({edition,page:section.p,source:whole,target,roles:authored.roles}):(local||group[0]?.approvedCurrentGroup===true)?(exactLocalHeadingStylePlan(whole,target,authored.roles)??exactLocalNumberedAssemblyHeadingStylePlan(whole,target,authored.roles,rows.some(r=>r.fiLigature))??rolePlan??flexiblePlan):null;
   if(!stylePlan||!authored.current()){return hold("style");}
   const live=()=>{try{return valid=Boolean(logicalCurrent()&&a.current()&&memberships.every(m=>m.current())&&authored.current());}catch{return valid=false;}};
   const backdropSegments=bindOrdinaryAuthoredBackdropSegments({edition,page:section.p,members,sources,target,rows});

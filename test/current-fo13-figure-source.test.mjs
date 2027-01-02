@@ -58,3 +58,16 @@ test('actual closed Fo13 Fig6 whole source recipe remains current without an old
  assert.equal(read({...args,group:{...group,expectedTarget:b.result[12]}}),false);
  const custom=new Map();Object.defineProperty(custom,'userKeys',{value:new Set(['swab'])});assert.equal(read({...args,terms:custom}),false);
 });
+test('actual Fo13 closed Fig6 owner keeps proven authored bold run-in prefix instead of rejecting mixed current style',async()=>{
+ const {default:packs}=await import('../src/public-draft-result-pack.json',{with:{type:'json'}}),p=packs.find(x=>x.rawSHA===fo13FigureEdition),b=p.body[2],source=b.lines.slice(11,13).join(' '),target=currentFo13FigureWholeSource(source,p.rawSHA,3),units=p.nativeSkeleton[2].units.slice(11,13);
+ const native=units.flatMap(u=>u.boxes.flatMap(b=>b.styleRuns));
+ // Same actual native source topology from the retained skeleton: first Fig
+ // label uses a distinct authored face, every following caption run one face.
+ assert.equal(native[0].text,'Fig 6');assert.notEqual(native[0].fontName,native[1].fontName);assert.ok(native.slice(1).every(r=>r.fontName===native[1].fontName));
+ const roles=native.map((r,i)=>({text:r.text,bold:i===0,italic:false,ink:'#000000'}));
+ const {currentClosedFo13CaptionStylePlan:read}=await import('../src/ordinary-complete-supplement-source.mjs');
+ const args={edition:p.rawSHA,page:3,source,target,roles};const plan=read?.(args);
+ assert.ok(plan);assert.equal(target.slice(plan.styles[0].start,plan.styles[0].end),'圖 6');
+ assert.equal(read({...args,page:4}),null);assert.equal(read({...args,target:target.replace('圖 6','圖 7')}),null);
+ const changed=structuredClone(roles);changed[2].bold=true;assert.equal(read({...args,roles:changed}),null);
+});
