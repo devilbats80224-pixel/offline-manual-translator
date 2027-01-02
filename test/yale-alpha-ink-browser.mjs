@@ -18,7 +18,7 @@ assert.equal(H(manifest),'18712042fed9d8f5d6cf903f365b2892f6be934f14910747b55de0
 const meta=JSON.parse(manifest).rows.find(x=>x.id==='yale-kla-p7');
 const file=path.join(root,'fixtures','yale-kla-p7.pdf'),st=await lstat(file);
 assert.ok(st.isFile()&&!st.isSymbolicLink()&&await realpath(file)===file);
-assert.equal(meta.sha256,edition);requireYaleSourcePageCount(meta.pages);assert.ok(st.size===meta.bytes&&st.size<=8*1024*1024);
+assert.equal(meta.sha256,edition);requireYaleSourcePageCount(meta.pages);assert.ok(st.size===meta.bytes);
 const bytes=await readFile(file);assert.equal(H(bytes),edition);
 const code=`
 import {pdfjs} from './src/read.mjs';

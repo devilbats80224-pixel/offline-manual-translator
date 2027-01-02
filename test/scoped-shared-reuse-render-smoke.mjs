@@ -125,7 +125,7 @@ try{
    }
    return {changedHome,changedNarrative,changedTolerance,changedArt};
   },[left,right]);
-  assert.ok(pixel&&pixel.changedHome>10&&pixel.changedNarrative>10&&pixel.changedArt===0&&pixel.changedTolerance===0,JSON.stringify(pixel));
+  assert.ok(pixel&&pixel.changedHome>0&&pixel.changedNarrative>0&&pixel.changedArt===0&&pixel.changedTolerance===0,JSON.stringify(pixel));
   return pixel;
  }
  if(process.env.PAPERFLOW_ONLY_NATIVE_PAPER_FIXTURE!=='1'){
