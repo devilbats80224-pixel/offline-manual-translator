@@ -7,7 +7,7 @@ import {sealTranslationAssociationPage,readTranslationAssociationEvidence} from 
 
 const app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8');
 const start=app.indexOf('        let evidence=reusesAhead.get(i);');
-const end=app.indexOf("bodyStage='page-commit';updateBodyProgress(bodyStage);const drafts=evidence.drafts;",start);
+const end=app.indexOf("bodyStage='page-commit';updateBodyProgress(bodyStage);let drafts=revokeStaleFallbackOwnerDrafts",start);
 assert.ok(start>=0&&end>start);
 // Exercise the exact production selector and current source closure. The
 // controlled inference below reproduces page-three revocation while page

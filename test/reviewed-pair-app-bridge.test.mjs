@@ -195,11 +195,12 @@ test('actual active SOP raw wrong-sense exact private slot reserves the fallback
   assert.equal(conflictCalls,expected?0:1);
   if(expected){assert.equal(draft.a.text,source);assert.equal(draft.a.untranslated,true);assert.equal(draft.a.issue,'active-owner-known-held');assert.equal(draft.a.pageBoundRecovery,true);assert.ok(draft.fallbackCurrent());assert.ok(conflictDraft.fallbackCurrent());await Promise.resolve();
    const active=j.sessionContextualEntries;active.pop();assert.equal(draft.fallbackCurrent(),false);assert.equal(conflictDraft.fallbackCurrent(),false);active.push(entry);assert.equal(draft.fallbackCurrent(),false);assert.equal(conflictDraft.fallbackCurrent(),false);
+   const {revokeStaleFallbackOwnerDrafts}=await import('../src/current-fallback-owner-draft.mjs');const revoked=revokeStaleFallbackOwnerDrafts([draft,conflictDraft]);assert.ok(revoked.every(d=>d.a.text===source&&d.a.untranslated===true&&d.a.issue==='current-source-owner-held'&&!d.fallbackCurrent));
   }else{assert.equal(conflictDraft,'ordinary conflict draft');}
 
  }
  const commitStart=app.indexOf('        const knownPrivateHeldDrafts='),publish=app.indexOf('        j.sections.push(entry);',commitStart),seal=app.indexOf('await sealTranslationAssociationPage(',commitStart);assert.ok(commitStart>0&&seal>commitStart&&publish>seal);
- assert.match(app.slice(seal,publish),/if\(!knownPrivateHeldCurrent\(\)\)throw Error/u);
+ assert.match(app.slice(commitStart,seal),/drafts=revokeStaleFallbackOwnerDrafts\(drafts/);assert.doesNotMatch(app.slice(seal,publish),/if\(!knownPrivateHeldCurrent\(\)\)throw Error/u);
 
 });
 

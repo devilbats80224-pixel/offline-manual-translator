@@ -259,7 +259,7 @@ test('actual fresh app path reads exact source-bound memo and writes only after 
  assert.match(body,/readSourceBoundDraft\(cache,cacheKey,memoArgs\)/);
  assert.doesNotMatch(body,/cache\.set\(cacheKey,a\)/);
  assert.doesNotMatch(body,/rememberSourceBoundDraft\(/);
- const c=app.indexOf('for(const {u,a:draft,remembered,builtinText,autoHit,fallbackCurrent',b),d=app.indexOf('if(!focus&&exactPrivateSlotsFor(j))',c);
+ const c=app.indexOf('for(let ordinal=0;ordinal<drafts.length;ordinal++){',b),d=app.indexOf('if(!focus&&exactPrivateSlotsFor(j))',c);
  assert.ok(c>b&&d>c,'exact later publication scope boundary');
  const commit=app.slice(c,d);
  assert.match(commit,/u.put\(a.text\);[\s\S]*?rememberSourceBoundDraft/);

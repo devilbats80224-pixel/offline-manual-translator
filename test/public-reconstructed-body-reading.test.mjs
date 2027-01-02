@@ -513,7 +513,7 @@ test('actual full raw owner draft recovers omitted glyphs once and remains provi
  // Execute the actual product's OUTER page commit lexical scope, not a
  // manually assembled direct helper invocation. coverageDoc exists only
  // inside preparePageDraft and must never be referenced at this call site.
- const app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8'),a=app.indexOf('        const fullRawTokens=[...new Set(drafts.map(d=>d.fullRawDraft).filter(Boolean))];'),b=app.indexOf('        if(labelGroupDrafts.some',a);
+ const app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8'),a=app.indexOf('        const fullRawTokens=[...new Set(drafts.map(d=>d.fullRawDraft).filter(Boolean))].filter(token=>token.current());'),b=app.indexOf('        if(labelGroupDrafts.some',a);
  assert.ok(a>=0&&b>a);
  const commitBlock=new Function('drafts','j','entry','commitReconstructedFullRawDrafts',app.slice(a,b)),appDrafts=units.map(u=>({u,fullRawDraft:drafts.get(u)}));
  assert.throws(()=>commitBlock(appDrafts,{doc:{...doc}},body,main.commitReconstructedFullRawDrafts),/原始整組文字或用語已變更/u,'foreign outer document must still be held');
