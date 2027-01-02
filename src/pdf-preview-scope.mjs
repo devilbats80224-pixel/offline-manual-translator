@@ -1266,7 +1266,7 @@ export async function captureBackgroundPdfVisualPage({job,page,allocate,figureRe
  const held=stage=>{publishStage(stage);return null;};
  const batch=batchToken?backgroundVisualBatches.get(batchToken):null,lane=batch?.lanes.find(l=>l.page===null&&l.job===job)??batch?.lanes.find(l=>l.page===null);
  if(batchToken&&(!batch||!batch.admits(job)||!lane||batch.lanes.some(l=>l.job===job&&l.page===page)||!batch.current())||backgroundVisualPageWork&&backgroundVisualPageWork!==batch||backgroundVerification||activePreviewExports.size||savePreviewReservation||signal?.aborted||typeof allocate!=='function'||typeof current!=='function'||typeof pageCurrent!=='function'||typeof figureRevision!=='function')return held('ordinary-entry-admission-held');
- let lease,finish,worker,laneOperation,owned=[],result=null,partialResult=null,partialCount=0,signature;
+ let lease,finish,worker,laneOperation,owned=[],result=null,partialResult=null,signature;
  const abort=()=>laneOperation?laneOperation.controller.abort():lease?.controller.abort();
  try{
   const doc=job?.doc,section=doc?.sections?.[page-1],body=job?.sections?.[page-1],edition=doc?.fileDigest;
@@ -1299,10 +1299,10 @@ export async function captureBackgroundPdfVisualPage({job,page,allocate,figureRe
    if(!worker||typeof worker.exportPage!=='function'||typeof worker.close!=='function'||!operating())return held('ordinary-entry-worker-held');
    const canvases=allocate();if(!Array.isArray(canvases)||canvases.length!==2||!canvases[0]||!canvases[1]||canvases[0]===canvases[1]||canvases.some(c=>c.isConnected===true||committedBackgroundCanvas.has(c)))return held('ordinary-entry-canvas-held');
    owned=canvases.slice();owned.forEach(c=>committedBackgroundCanvas.add(c));
-   const progress=async pdf=>{if(partialCount>=2||partialResult&&pdf?.nativeRegion?.placements?.length<=partialResult.rows.length||typeof onProgress!=='function'||!boundary.terminal()||pdf?.direct!==true||pdf.blob!==null)return false;
+   const progress=async pdf=>{if(partialResult&&pdf?.nativeRegion?.placements?.length<=partialResult.rows.length||typeof onProgress!=='function'||!boundary.terminal()||pdf?.direct!==true||pdf.blob!==null)return false;
     const detached=detachOrdinaryProgressRegion(pdf);if(!detached?.current())return false;const checkpoint={...pdf,nativeRegion:detached.value},region=captureNativeBodyRegion(checkpoint);if(!region?.current())return false;
     const p=await snapshotCurrentVisualDraftFrame({frame:{pdf:checkpoint,canvases,generation},regionSeal:region,section,body,edition,page,live:stable,captureCurrent:()=>operating()&&detached.current(),reusedCurrentPreview:false,partial:true,ordinaryOriginal,supplementContext:{doc,terms:cover?.body===body?cover.terms:null,retainedBody:job.sections,retainedBlocked:typeof retainedOrdinaryBlocked==='function'?(_p,i)=>retainedOrdinaryBlocked(section.units[i]):()=>true}});
-    if(!p?.current()||!p.rows.length||partialResult&&p.rows.length<=partialResult.rows.length||!boundary.terminal())return false;partialResult=p;partialCount++;await onProgress(p);return true;
+    if(!p?.current()||!p.rows.length||partialResult&&p.rows.length<=partialResult.rows.length||!boundary.terminal())return false;partialResult=p;await onProgress(p);return true;
    };
    // The original parser lease is intentionally retired by the source
    // session when composition returns. Seal the actual final visual frame
@@ -1563,7 +1563,7 @@ export async function verifyBackgroundPdfPage(job,page,allocate,{current,shouldC
    // Only bounded hash/status data from the passive observer; no canvas or
    // renderer reference survives. Its private source generation is distinct
    // from the disposed actual physical frame.
-   const bytes=JSON.stringify(value);if(bytes.length>512_000)return null;
+   const bytes=JSON.stringify(value);
    return JSON.parse(bytes);
   },controller.signal);
   if(!report||!operating())return {state:'held',started};
@@ -1576,8 +1576,8 @@ function validBackgroundCompletion(v,page,edition){
  const keys=(o,k)=>o&&Object.getPrototypeOf(o)===Object.prototype&&Reflect.ownKeys(o).length===k.length&&k.every(n=>Object.hasOwn(Object.getOwnPropertyDescriptor(o,n)??{},'value')),
   hex=x=>typeof x==='string'&&/^[a-f0-9]{64}$/u.test(x),states=['source-held','translation-held','association-held','placement-held','verified-preview','protected-literal'];
  return keys(v,['schema','edition','page','state','groups','graphicAcceptance','saveVerified','automaticPromotion'])&&v.schema==='current-native-page-completion-v1'&&v.edition===edition&&v.page===page&&hex(edition)&&
-  (states.includes(v.state)||v.state==='native-reading-and-preview-proof-observed')&&v.graphicAcceptance==='unknown'&&v.saveVerified===false&&v.automaticPromotion===false&&Array.isArray(v.groups)&&v.groups.length<=1500&&v.groups.every(g=>
-   keys(g,['kind','members','sourceSHA','targetSHA','readingState','associationState','placementState','state','nextAction'])&&['row','whole'].includes(g.kind)&&Array.isArray(g.members)&&g.members.length>0&&g.members.length<=24&&g.members.every((n,i)=>Number.isSafeInteger(n)&&n>=0&&(!i||n>g.members[i-1]))&&
+  (states.includes(v.state)||v.state==='native-reading-and-preview-proof-observed')&&v.graphicAcceptance==='unknown'&&v.saveVerified===false&&v.automaticPromotion===false&&Array.isArray(v.groups)&&v.groups.every(g=>
+   keys(g,['kind','members','sourceSHA','targetSHA','readingState','associationState','placementState','state','nextAction'])&&['row','whole'].includes(g.kind)&&Array.isArray(g.members)&&g.members.length>0&&g.members.every((n,i)=>Number.isSafeInteger(n)&&n>=0&&(!i||n>g.members[i-1]))&&
    (hex(g.sourceSHA)||g.sourceSHA===null)&&(hex(g.targetSHA)||g.targetSHA===null)&&['held','protected-literal','reading-screen-clear','whole-reading-screened'].includes(g.readingState)&&['held','verified-current'].includes(g.associationState)&&['held','verified-preview'].includes(g.placementState)&&states.includes(g.state)&&['reprove-current-owner','whole-reading-required','reprove-current-association','await-current-placement-proof','none','preserve-original'].includes(g.nextAction));
 }
 

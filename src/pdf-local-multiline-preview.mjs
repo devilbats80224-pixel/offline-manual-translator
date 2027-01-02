@@ -385,7 +385,7 @@ export async function prepareNativeLocalMultilinePreview({unit,committedTarget=u
   const next=Number.isSafeInteger(sourceOrdinal)&&sourceSection?.units?.[sourceOrdinal]===unit?sourceSection.units[sourceOrdinal+1]:null;
   const adjacent=next?.orig===next?.text&&typeof next?.tr==='string'?{source:next.orig,target:next.tr}:null;
 
-  if(!current()||page.rotate!==0||!source||!/^[a-f0-9]{64}$/u.test(edition)||typeof orig!=='string'||typeof translated!=='string'||orig===translated||!/[\p{Script=Han}]/u.test(translated)||!Array.isArray(boxes)||boxes.length<1||boxes.length>(ordinaryVisual?24:6)||boxes.some(b=>b.noOverlay||!b.text||!Number.isFinite(b.h)||b.h<6||!ordinaryVisual&&b.h>20)||boxes.map(b=>b.text).join(' ')!==orig||!printedNumericInvariant(orig,translated).exact||translationIssues(orig,translated,context.maintenanceContext).length||!admitsDomainSentence(orig,translated,context)||!conditionScreen(orig,translated,adjacent)||!exactBrandOrder(orig,translated)||!acceptsApprovedEtchText(orig,translated)||!acceptsApprovedBrandText(orig,translated,context))return hold("semantic");
+  if(!current()||page.rotate!==0||!source||!/^[a-f0-9]{64}$/u.test(edition)||typeof orig!=='string'||typeof translated!=='string'||orig===translated||!/[\p{Script=Han}]/u.test(translated)||!Array.isArray(boxes)||boxes.length<1||boxes.some(b=>b.noOverlay||!b.text||!Number.isFinite(b.h)||b.h<=0)||boxes.map(b=>b.text).join(' ')!==orig||!printedNumericInvariant(orig,translated).exact||translationIssues(orig,translated,context.maintenanceContext).length||!admitsDomainSentence(orig,translated,context)||!conditionScreen(orig,translated,adjacent)||!exactBrandOrder(orig,translated)||!acceptsApprovedEtchText(orig,translated)||!acceptsApprovedBrandText(orig,translated,context))return hold("semantic");
   // Ordinary complete uniform authored-color text, not heading, table,
   // diagram, overlapping original glyphs or arbitrary colored authored art.
   if(before===target.canvas||before.width!==target.canvas.width||before.height!==target.canvas.height||(!Number.isFinite(viewport.scale)||viewport.scale<=0)||viewport.rotation!==0)return hold("viewport");
@@ -402,9 +402,8 @@ export async function prepareNativeLocalMultilinePreview({unit,committedTarget=u
   const membership=sourceDocument?.fileDigest===edition?resolveLocalNativeLineMembership({doc:sourceDocument,section:sourceSection,ordinal:sourceOrdinal,unit,raw}):null;
   if(sourceRoleOnly&&!membership?.current())return hold("source-role-membership");
   if(membership){const callerCurrent=current;current=()=>callerCurrent()&&membership.current();}
-  // A larger ordinary heading is admissible only from the genuine current
-  // source scene and exact raw owner; the same strict native height limit
-  // remains in every other route. No source or graphic protection is relaxed.
+  // Only finite positive source geometry; actual raw membership, SHOW
+  // identity and foreign backing proof determine eligibility at every size.
   if(boxes.some(b=>!ordinaryLocalSourceLineHeightAllowed(b,membership?.current()&&ordinaryScene?ordinaryScene:null)))return hold("source-height");
   // Independently reviewed exact printed URL rows keep the original URL
   // and its graphic mark in place. The ordinary local writer may omit only
@@ -438,7 +437,7 @@ export async function prepareNativeLocalMultilinePreview({unit,committedTarget=u
   }
   const partialShared=sharedShowSources.length>0;if(partialShared){const initialCurrent=current;current=()=>initialCurrent()&&sharedShowSources.every(p=>readNativeSharedShowOwnerSource(p));if(!current())return hold('source-current');note('shared-show-slice-current');}
   const ids=groups.flat();if(ids.some((v,i)=>i&&v<=ids[i-1])||ordinaryScene&&!ordinaryVisualSelectedModeZeroShowsDisjoint(trace,ids))return null;
-  if(ordinaryScene&&membership?.current()){note("source-lines-current");if(!current())return hold("source-current");}
+  note("source-lines-current");if(!current())return hold("source-current");
   const marks=proveAtomicSelectedUnderlineMarks({list,OPS,trace,selectedShows:ids,view:viewport.viewBox});if(!marks||partialShared&&marks.length)return hold("marks");
   const annotations=retainedSource?shared.annotations:await page.getAnnotations(),geometry=ordinaryScene&&readOrdinarySourceSceneGeometry(ordinaryScene,new Set(selectedRaw),viewport.viewBox,OPS,{onRefusal:reason=>note('foreign-geometry-'+reason+'-held')}),links=ordinaryScene?geometry?.links:capturePassivePreviewLinkScopes(annotations,viewport.viewBox);
   const native=ordinaryScene?geometry?.native:atomicSourceProtectedGeometry(raw,new Set(selectedRaw),list,viewport.viewBox,OPS,{fillGeometry:true,records:true,retainOrthogonalVectorText:true}),raster=ordinaryScene?geometry?.raster:rasterBounds(list,OPS);
@@ -857,12 +856,11 @@ export function ordinaryWhiteParagraphCandidates(readings){
  const grouped=[];for(let i=0;i<readings.length;i++){const a=readings[i],b=readings[i+1];if(adjacentWhiteRows(a,b)){grouped.push([a,b]);i++;}else grouped.push([a]);}return grouped;
 }
 const ordinaryVisualSceneGeometry=new WeakMap(),ordinaryWhiteSceneVacancy=new WeakMap();
-// Only the independently current ordinary scene can admit a large authored
-// heading. Its actual viewport/crop, SHOW and target geometry still bound
-// the work. Keep the legacy/strict local source height and reject degenerate
-// source heights (not an excuse to infer a damaged printed line).
+// Actual viewport/crop, SHOW and target geometry bound the work in both
+// modes. A current source scene must be live; no positive source point
+// size is prohibited merely because of an old font range.
 export function ordinaryLocalSourceLineHeightAllowed(box,ordinaryScene){
- return Number.isFinite(box?.h)&&(ordinaryScene?box.h>0&&ordinaryScene.current()===true:box.h>=6&&box.h<=20);
+ return Number.isFinite(box?.h)&&box.h>0&&(!ordinaryScene||ordinaryScene.current()===true);
 }
 
 // The ordinary paragraph transaction already owns the real text-free
@@ -894,7 +892,7 @@ export async function prepareOrdinaryWhiteParagraphPreview({readings,doc,section
   const typed=readings.length===1&&(ordinaryNumericFigureSource(readings[0].source)||typedFigureSource(readings[0].source)&&readAcceptedPageAssociation({edition,page:section.p,kind:'body',source:readings[0].source})?.translation===readings[0].target);
   const selected=[],ids=[],lines=[],members=[];
   for(const reading of readings){
-   const unit=reading.unit,member=resolveLocalNativeLineMembership({doc,section,ordinal:reading.ordinal,unit,raw});if(!member?.current()||!Array.isArray(unit.boxes)||unit.boxes.length<1||!ordinaryScene&&unit.boxes.length>6||unit.boxes.some(b=>b.noOverlay||!b.text||!ordinaryLocalSourceLineHeightAllowed(b,ordinaryScene))||unit.boxes.map(b=>b.text).join(' ')!==reading.source)return hold('owner');
+   const unit=reading.unit,member=resolveLocalNativeLineMembership({doc,section,ordinal:reading.ordinal,unit,raw});if(!member?.current()||!Array.isArray(unit.boxes)||unit.boxes.length<1||unit.boxes.some(b=>b.noOverlay||!b.text||!ordinaryLocalSourceLineHeightAllowed(b,ordinaryScene))||unit.boxes.map(b=>b.text).join(' ')!==reading.source)return hold('owner');
    const row={reading,member,lines:[]};members.push(row);
    for(const [i,b] of unit.boxes.entries()){
     let q=scope(b),identity=compileNativeMicroUnitIdentity(b.text),refusal,detail,m=identity&&matchBoundedNativeLineShows(trace.out,q,b.text,{microIdentity:true,onRefusal:(a,b)=>{refusal=a;detail=b;}});if((typed||ordinaryScene)&&m?.length===0&&refusal==='m7'&&detail==='n10'&&member.current()){const shifted=matchOwnedShiftedNativeLineShows(trace.out,q,b,raw.items,member.lines[i])??(ordinaryScene?matchOwnedMixedBaselineLineShows(trace.out,q,b,raw.items,member.lines[i]):null);if(shifted){q=shifted.scope;m=shifted.matches;}}const fi=ordinaryScene&&member.current()&&m?.length===0?matchOwnedNativeFiLigatureLineShows(trace.out,q,b,raw.items,member.lines[i]):null;if(fi)m=fi.matches;if(!identity||identity.unitCount>0||m?.length!==1)return hold('show-match');

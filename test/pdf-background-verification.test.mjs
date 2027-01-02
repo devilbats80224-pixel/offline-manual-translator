@@ -47,3 +47,9 @@ test('foreign connected or reused canvases, no cover, output blob and forged raw
  x.setBehavior(async()=>({direct:true,blob:{},nativeOrdinaryAdaptiveCurrent:()=>true}));assert.equal((await verifyBackgroundPdfPage(x.job,2,allocate,x.args)).state,'held');
  const y=fixture();assert.equal((await verifyBackgroundPdfPage(y.job,2,allocate,{...y.args,observe:()=>({...y.report,raw:'private'})})).state,'held');
 });
+
+test('complete current native observation retains all actual closed owner statuses without arbitrary group, member or byte quota',async()=>{
+ const f=fixture(),row=f.report.groups[0],report={...f.report,groups:Array.from({length:1501},(_,i)=>({...row,kind:i===0?'whole':'row',members:i===0?Array.from({length:25},(_,j)=>j):[24+i]}))};
+ assert.ok(JSON.stringify(report).length>512000);const out=await verifyBackgroundPdfPage(f.job,2,allocate,{...f.args,observe:()=>report});assert.equal(out.state,'observed-current-input');assert.equal(out.report.groups.length,1501);assert.equal(out.report.groups[0].members.length,25);assert.equal(out.current(),true);assert.equal(out.report.saveVerified,false);
+ const g=fixture(),bad={...report,groups:[{...row,members:[1,1]},...report.groups.slice(1)]};assert.equal((await verifyBackgroundPdfPage(g.job,2,allocate,{...g.args,observe:()=>bad})).state,'held');
+});
