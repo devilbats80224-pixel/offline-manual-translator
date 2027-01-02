@@ -33,6 +33,7 @@ retainedPhysicalStages.add('local-multiline-shared-show-clean-token-held');
 for(const phase of ['separate-figure-label-source-held','separate-figure-label-target-held','separate-figure-label-target-current'])retainedPhysicalStages.add('local-multiline-'+phase);
 for(const stage of ['local-multiline-shared-mark-source-current','local-multiline-shared-mark-source-current-held','local-multiline-shared-mark-source-delta-held'])retainedPhysicalStages.add(stage);
 for(const reason of ['input','source-current','foreign-envelope','foreign-current','source-delta','selected-delta','source-coverage','exception'])retainedPhysicalStages.add('local-multiline-shared-show-projection-'+reason+'-held');
+for(const fact of ['full-show-envelope','outside-full-show-envelope','text-plane-retained','text-plane-clean','text-plane-other','text-plane-unavailable'])retainedPhysicalStages.add('local-multiline-shared-show-projection-selected-delta-'+fact);
 for(const reason of ['local-outside','opacity','protected-backing','host-selected-current','source-coverage','exception'])retainedPhysicalStages.add('local-multiline-shared-show-host-'+reason+'-held');
 for(const phase of ['role-held','protected-held','current-held','source-current','source-held','fit-held','prepared'])retainedPhysicalStages.add('reviewed-ui-inner-panel-'+phase);
 for(const phase of ['role-current','role-held','plan-current','same-member-held','source-facing-held','style-held','tile-held','prepare-current','commit-current','commit-held'])retainedPhysicalStages.add('reviewed-ui-target-only-'+phase);

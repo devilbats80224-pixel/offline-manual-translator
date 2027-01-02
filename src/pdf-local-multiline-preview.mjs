@@ -338,12 +338,25 @@ export function projectOrdinarySharedSelectedClean({mounted,clean,host,width:w,h
     if(shared&&localSkuSame(host,clean,k))continue;
     return fail('foreign-current',{x,y});
    }
-   if(!selectedShows.some(q=>localSkuContains(q,x,y)))return fail('selected-delta');
+   if(!selectedShows.some(q=>localSkuContains(q,x,y)))return fail('selected-delta',{x,y});
    result.set(clean.subarray(k,k+4),k);counts[owners[0]]++;
   }
   if(!current())return fail('source-current');
   return counts.every(n=>n>0)?result:fail('source-coverage');
  }catch{return fail('exception');}
+}
+// Passive classification of the first rejected actual cell. Full SHOW
+// envelopes include unselected slices: neither envelope nor text-plane
+// equality grants paint authority or proves glyph ownership.
+export function ordinarySelectedDeltaObservation({cell,mounted,clean,width:w,height:h,fullShows,fullTextMarkFree}={}){
+ try{
+  const x=cell?.x,y=cell?.y;
+  if(!Number.isSafeInteger(w)||!Number.isSafeInteger(h)||!Number.isSafeInteger(x)||!Number.isSafeInteger(y)||x<0||y<0||x>=w||y>=h||![mounted,clean].every(a=>a instanceof Uint8ClampedArray&&a.length===w*h*4)||!Array.isArray(fullShows)||!fullShows.every(q=>Array.isArray(q)&&q.length===4&&q.every(Number.isFinite)))return [];
+  const k=(y*w+x)*4;if(localSkuSame(mounted,clean,k))return [];
+  const envelope=fullShows.some(q=>localSkuContains(q,x,y))?'full-show-envelope':'outside-full-show-envelope';
+  const plane=!(fullTextMarkFree instanceof Uint8ClampedArray)||fullTextMarkFree.length!==mounted.length?'unavailable':localSkuSame(fullTextMarkFree,mounted,k)?'retained':localSkuSame(fullTextMarkFree,clean,k)?'clean':'other';
+  return ['selected-delta-'+envelope,'selected-delta-text-plane-'+plane];
+ }catch{return [];}
 }
 // A failed selected-only projection cannot erase a neighboring native
 // owner's original ink. If its actual collision belongs uniquely to one
@@ -537,7 +550,7 @@ export async function prepareNativeLocalMultilinePreview({unit,committedTarget=u
   }
   const host=read(target);let old,clean,merged;
   const sharedCrop=()=>ordinaryScene&&ordinarySharedCleanCrop(ordinaryCleanToken,{scene:ordinaryScene,page,list,viewport,L,T,R,B});
-  let sharedClean=!inline?.length&&!trailingUrl&&sharedCrop(),sharedSupports=supports,sharedSelected=selectedShowPixels,sourceMarkVacant=null,sourceMarkProof=null;
+  let sharedClean=!inline?.length&&!trailingUrl&&sharedCrop(),sharedSupports=supports,sharedSelected=selectedShowPixels,sourceMarkVacant=null,sourceMarkProof=null,sharedFullTextMarkFree=null;
   if(partialShared&&inline?.length&&!trailingUrl&&ordinaryScene){
    // Never omit an individual shared SHOW as a translated owner. This
    // bounded all-text-free original source plane is a backing witness only.
@@ -555,7 +568,7 @@ export async function prepareNativeLocalMultilinePreview({unit,committedTarget=u
    // Reuse the existing shared text-free frame; when actual source envelopes
    // overlap, the alternate omission retains every original text operation.
    // No extra full-page render or invented color/coordinate tolerance.
-   const fullTextMarkFree=overlapsText?await localNoText(true,true):null;
+   const fullTextMarkFree=overlapsText?await localNoText(true,true):null;sharedFullTextMarkFree=fullTextMarkFree;
    if(!current()||!eq(read(originalCtx).data,snapshot.data)||!eq(read(target).data,host.data))return hold('shared-mark-source-current');
    let lastMarkRefusal='no-text-plane';const foreignTextBlocked=(x,y)=>foreignTextPixels.some(q=>contains(q,x,y)),prove=noText=>noText&&proveOrdinarySharedAuthoredMarkDelta({marks:inline,project:q=>pixelRegions([q])[0],mounted:snapshot.data,host:host.data,noText,markFree,width:w,height:h,supports,blocked,retainedVector,foreignTextBlocked,fullTextMarkFree,hardBlocked,current,onRefusal:r=>{lastMarkRefusal=r;}});
    let proof=prove(sharedCrop());
@@ -572,7 +585,7 @@ export async function prepareNativeLocalMultilinePreview({unit,committedTarget=u
    if(merged){old=snapshot.data;clean=sharedClean;note('shared-clean-current');}
   }
   if(!merged&&naturalOrdinary&&sharedClean&&current()){
-   const isolated=projectOrdinarySharedSelectedClean({mounted:snapshot.data,clean:sharedClean,host:host.data,width:w,height:h,supports:sharedSupports,selectedShows:sharedSelected,foreign:[...foreignTextPixels,...protectedPixels],sharedSourceOwners:sharedShowSources,sourceMarkProof,onHold:(reason,cell)=>{if(partialShared){note('shared-show-projection-'+reason+'-held');if(reason==='foreign-current'&&typeof onForeignOwnerPending==='function'){const dependency=captureOrdinaryForeignOwnerDependency({doc:sourceDocument,section:sourceSection,ordinal:sourceOrdinal,sharedSources:sharedShowSources,native,raster,links:links.scopes??[],project:pixelRegions,cell,current});if(dependency)onForeignOwnerPending(dependency);}}}});
+   const isolated=projectOrdinarySharedSelectedClean({mounted:snapshot.data,clean:sharedClean,host:host.data,width:w,height:h,supports:sharedSupports,selectedShows:sharedSelected,foreign:[...foreignTextPixels,...protectedPixels],sharedSourceOwners:sharedShowSources,sourceMarkProof,onHold:(reason,cell)=>{if(partialShared){note('shared-show-projection-'+reason+'-held');if(reason==='selected-delta'){const fullShows=pixelRegions(trace.out.filter(s=>ids.includes(s.i)).map(s=>s.bounds));for(const fact of ordinarySelectedDeltaObservation({cell,mounted:snapshot.data,clean:sharedClean,width:w,height:h,fullShows,fullTextMarkFree:sharedFullTextMarkFree}))note('shared-show-projection-'+fact);}if(reason==='foreign-current'&&typeof onForeignOwnerPending==='function'){const dependency=captureOrdinaryForeignOwnerDependency({doc:sourceDocument,section:sourceSection,ordinal:sourceOrdinal,sharedSources:sharedShowSources,native,raster,links:links.scopes??[],project:pixelRegions,cell,current});if(dependency)onForeignOwnerPending(dependency);}}}});
    if(isolated){const actual=mergeCurrentOrdinarySelectedSource({mounted:snapshot.data,localOriginal:snapshot.data,clean:isolated,host:host.data,width:w,height:h,supports:sharedSupports,blocked:(x,y)=>blocked(x,y)&&!sourceMarkVacant?.(x,y),retainedVector,onHold:reason=>{if(partialShared)note('shared-show-host-'+reason+'-held');}});if(actual){merged=actual;old=snapshot.data;clean=isolated;note('shared-selected-clean-current');}}
   }
   if(partialShared&&!merged){if(!sharedClean)note('shared-show-clean-token-held');return hold('shared-show-clean');}

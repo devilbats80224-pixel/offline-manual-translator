@@ -115,3 +115,18 @@ test('actual Unity3 native row14/18/20 shared colon SHOWs trim printed blank adv
   f.raw.push(changed.raw.at(-1));assert.equal(p.current(),false);f.raw.pop();assert.equal(p.current(),false);
  }
 });
+
+test('selected-delta refusal retains exact first private cell and reports closed source-plane classes without admitting it',async()=>{
+ const {ordinarySelectedDeltaObservation}=await import('../src/pdf-local-multiline-preview.mjs');
+ const w=20,h=8,mounted=new Uint8ClampedArray(w*h*4).fill(255),clean=mounted.slice(),host=mounted.slice(),index=(3*w+6)*4;
+ mounted.set([0,0,0,255],index);host.set([0,0,0,255],index);
+ const holds=[],args={mounted,clean,host,width:w,height:h,supports:[[5,1,14,6]],selectedShows:[[7,2,13,5]],foreign:[],onHold:(reason,cell)=>holds.push({reason,cell})};
+ assert.equal(projectOrdinarySharedSelectedClean(args),null);assert.deepEqual(holds,[{reason:'selected-delta',cell:{x:6,y:3}}]);
+ const base={cell:holds[0].cell,mounted,clean,width:w,height:h,fullShows:[[5,2,13,5]]};
+ assert.deepEqual(ordinarySelectedDeltaObservation({...base,fullTextMarkFree:mounted.slice()}),['selected-delta-full-show-envelope','selected-delta-text-plane-retained']);
+ assert.deepEqual(ordinarySelectedDeltaObservation({...base,fullShows:[[7,2,13,5]],fullTextMarkFree:clean.slice()}),['selected-delta-outside-full-show-envelope','selected-delta-text-plane-clean']);
+ const altered=mounted.slice();altered[index]=128;
+ assert.deepEqual(ordinarySelectedDeltaObservation({...base,fullTextMarkFree:altered}),['selected-delta-full-show-envelope','selected-delta-text-plane-other']);
+ assert.deepEqual(ordinarySelectedDeltaObservation(base),['selected-delta-full-show-envelope','selected-delta-text-plane-unavailable']);
+ assert.deepEqual(ordinarySelectedDeltaObservation({...base,cell:{x:-1,y:3}}),[]);
+});
