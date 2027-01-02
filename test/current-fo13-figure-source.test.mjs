@@ -83,3 +83,17 @@ test('Fo13 Fig4 exact original three separate physical source labels cannot flat
  const code=readFileSync(new URL('../src/pdf-local-multiline-preview.mjs',import.meta.url),'utf8');assert.match(code,/separate\?reflowOrdinaryDistinctSourceRows/u);assert.match(code,/natural.lines.length!==separate.targets.length/u);
  const layout=readFileSync(new URL('../src/layout.mjs',import.meta.url),'utf8');assert.match(layout,/ordinaryLocalVisual&&!separateFigureLabelOwner&&!lateLocalLedger/u);assert.match(layout,/separateLabelTargets:prepared.separateLabelTargets/u);
 });
+
+test('actual Fo13 current three labels are reserved for distinct rows before generic shared white and adaptive layout',async()=>{
+ const {isCurrentFo13SeparateFigureLabelOwner}=await import('../src/current-fo13-figure-source.mjs');
+ const {default:pack}=await import('../src/public-draft-result-pack.json',{with:{type:'json'}}),d=pack.find(q=>q.rawSHA===fo13FigureEdition),section=d.nativeSkeleton[2],owner=section.units[14];
+ assert.equal(isCurrentFo13SeparateFigureLabelOwner({edition:d.rawSHA,page:3,ordinal:14,source:owner.orig}),true);
+ assert.equal(isCurrentFo13SeparateFigureLabelOwner({edition:d.rawSHA,page:3,ordinal:13,source:section.units[13].orig}),false);
+ const layout=readFileSync(new URL('../src/layout.mjs',import.meta.url),'utf8');
+ const local=readFileSync(new URL('../src/pdf-local-multiline-preview.mjs',import.meta.url),'utf8');
+ assert.match(layout,/const requiresSeparateArrowRows\s*=/u);
+ assert.match(layout,/if\(requiresSeparateArrowRows\(reading\.ordinal\)\)\{\s*await paintLocalReading\(reading,sourceBytes,sourceSession\);/u);
+ assert.match(layout,/if\(group\.some\(r=>requiresSeparateArrowRows\(r\.ordinal\)\)\)continue;/u);
+ assert.match(layout,/const fastRows=adaptiveCover\.rows\.filter\(r=>!requiresSeparateArrowRows\(r\.ordinal\)/u);
+ assert.match(local,/if\(readings\.some\(r=>isCurrentFo13SeparateFigureLabelOwner\(/u);
+});

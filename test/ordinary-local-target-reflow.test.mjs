@@ -310,3 +310,22 @@ test('complete selected target alpha can cross temporary crop edge then move int
  for(let y=0;y<height;y++)for(let x=0;x<width;x++)if(blocked(x,y)){const k=(y*width+x)*4;assert.deepEqual(got.pixels.slice(k,k+4),host.slice(k,k+4));assert.equal(got.targetProof.ink[k/4],0);}
  assert.equal(reflowOrdinaryLocalTarget({...args,current:()=>false,createCanvas:displaced}),null);
 });
+
+test('actual Fig4 source row geometry keeps power, signal and manifold independently near their source arrow',async()=>{
+ const {reflowOrdinaryDistinctSourceRows,separateNativeSourceWritingBands}=await import('../src/ordinary-local-target-reflow.mjs');
+ const {default:pack}=await import('../src/public-draft-result-pack.json',{with:{type:'json'}}),document=pack.find(d=>d.rawSHA==='fb13fa4bc3db01823fa9c11b8425efb7b217bf77f2fb5c4f4c368acbede93899'),boxes=document.nativeSkeleton[2].units[14].boxes;
+ const scale=928/document.nativeSkeleton[2].view.width||928/612,targets=['電源線','訊號線','歧管'];
+ const left=boxes[0].x-3,top=Math.max(...boxes.map(b=>b.y+b.h))+2;
+ const supports=boxes.map(b=>[Math.floor((b.x-left)*scale),Math.floor((top-b.y-b.h)*scale),Math.ceil((b.x+b.w-left)*scale),Math.ceil((top-b.y+b.h*.22)*scale)]);
+ const w=Math.max(...supports.map(b=>b[2]))+50,h=Math.max(...supports.map(b=>b[3]))+6;
+ const clean=blank(w,h),original=clean.slice(),host=clean.slice(),mark=x=>x===1||x===w-2;
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++)if(mark(x))for(const a of [clean,original,host])a.set([255,0,0,255],(y*w+x)*4);
+ const target=targets.join(' '),args={target,supports,width:w,height:h,sourceOriginal:original,clean,clearedHost:host,baseStyle:style,nominalSize:boxes[0].h*scale,blocked:mark,current:()=>true,createCanvas,fontFamily:'"Noto Sans CJK TC",sans-serif',selectedAuthoredBacking:true,allowAuthoredColorVacancy:true};
+ const flattened=reflowOrdinaryLocalTarget(args);assert.ok(flattened);assert.ok(flattened.targetLineCount<targets.length,'ordinary prose can legitimately combine words, not these separate arrow roles');
+ const bands=separateNativeSourceWritingBands(supports,w,h);
+ const labelSupports=supports.map((q,i)=>[q[0],Math.max(q[1],bands[i][1]),q[2],Math.min(q[3],bands[i][3])]);
+ const distinct=reflowOrdinaryDistinctSourceRows({...args,supports:labelSupports,target:targets.join(''),segments:targets.map((target,i)=>({target,rows:[i],nominalSize:boxes[i].h*scale})),writingBands:bands});
+ assert.ok(distinct);assert.deepEqual(distinct.lines,targets);
+ for(const [i,box] of distinct.segmentBoxes.entries()){const band=bands[i];assert.ok(box[1]>=band[1]&&box[3]<=band[3]);if(i)assert.ok(box[1]>=distinct.segmentBoxes[i-1][3]);}
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++)if(mark(x))assert.deepEqual(distinct.pixels.slice((y*w+x)*4,(y*w+x)*4+4),host.slice((y*w+x)*4,(y*w+x)*4+4));
+});

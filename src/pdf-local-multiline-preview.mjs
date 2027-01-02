@@ -693,7 +693,8 @@ export async function prepareNativeLocalMultilinePreview({unit,committedTarget=u
    const bands=separate&&separateNativeSourceWritingBands(supports,w,h);
    if(separate&&!bands)return hold('separate-figure-label-target');
    const labelBlocked=(x,y)=>{if(targetBlocked(x,y))return true;if(supports.some(q=>contains(q,x,y)))return false;const k=(y*w+x)*4;return !white(snapshot.data,k)||!white(clean,k)||!white(merged.pixels,k);};
-   const natural=separate?reflowOrdinaryDistinctSourceRows({...fitArgs,supports:bands,blocked:labelBlocked,target:separate.targets.join(''),segments:separate.targets.map((target,i)=>({target,rows:[i],nominalSize:boxes[i].h*viewport.scale})),styles:[],requiredLineStarts:[],current:()=>current()&&separate.current()}):reflowOrdinaryLocalTarget(fitArgs);
+   const labelSupports=separate?supports.map((q,i)=>[q[0],Math.max(q[1],bands[i][1]),q[2],Math.min(q[3],bands[i][3])]):null;
+   const natural=separate?reflowOrdinaryDistinctSourceRows({...fitArgs,supports:labelSupports,writingBands:bands,blocked:labelBlocked,target:separate.targets.join(''),segments:separate.targets.map((target,i)=>({target,rows:[i],nominalSize:boxes[i].h*viewport.scale})),styles:[],requiredLineStarts:[],current:()=>current()&&separate.current()}):reflowOrdinaryLocalTarget(fitArgs);
    if(!natural||separate&&(natural.lines.length!==separate.targets.length||natural.lines.some((text,i)=>text!==separate.targets[i])||natural.segmentBoxes?.length!==separate.targets.length))return hold(separate?'separate-figure-label-target':'target-fit');
    if(separate){separateLabelTargets=Object.freeze(separate.targets.map((text,i)=>Object.freeze({text,box:Object.freeze(natural.segmentBoxes[i].map((v,k)=>v+(k%2?T:L)))})));note('separate-figure-label-target-current');}
    mixedTarget=natural;lines=natural.lines;glyphs=true;note('natural-target-current');
@@ -903,6 +904,7 @@ export async function prepareOrdinaryWhiteParagraphPreview({readings,doc,section
  const made=[],note=p=>{try{onStage?.('white-paragraph-'+p);}catch{}},hold=p=>{note(p+'-held');return null;};
  try{
   if(!Array.isArray(readings)||!readings.length||readings.length>2||readings.length===2&&!adjacentWhiteRows(...readings)||!doc||doc.fileDigest!==edition||doc.sections?.[section?.p-1]!==section||!sourceSession||page?.pageNumber!==section.p||!cleanProof?.clean?.canvas||!cleanProof?.pv||!before||!host||before===host.canvas||before.width!==host.canvas.width||before.height!==host.canvas.height||viewport.rotation!==0||!Number.isFinite(viewport.scale)||viewport.scale<=0||!Array.isArray(protectedBoxes)||!protectedBoxes.every(whiteRect)||typeof createCanvas!=='function'||typeof current!=='function')return hold('input');
+  if(readings.some(r=>isCurrentFo13SeparateFigureLabelOwner({edition,page:section.p,ordinal:r.ordinal,source:r.source})))return hold('separate-figure-label-local-owner');
   const source=readAdaptivePreviewSessionSource(sourceSession,{doc,page:section.p,edition});if(!source)return hold('source-current');
   const fixedProtected=JSON.stringify(protectedBoxes);
   // A genuine primary or reviewed *single* source reading can be placed
