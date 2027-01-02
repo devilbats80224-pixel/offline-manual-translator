@@ -94,3 +94,33 @@ test('actual Fo26 current approved original chemical wording permits only its ex
  assert.equal(H(actual.normalize('NFC').replace(/\s/gu,'')),'e625e3b7950edc63a8eeb6b03ff09a083c2048ddffa23d4df2638bd419f3dbba');assert.notEqual(actual,a.translation);assert.equal(cleanCurrentApprovedBodyTargetEquivalent(args),true);
  for(const bad of [{...args,actual:actual.replace('100%','10%')},{...args,actual:actual.replace('IPA','DI Water')},{...args,actual:actual.replace('徹底','不徹底')},{...args,source:source+' changed'},{...args,edition:'f'.repeat(64)},{...args,page:6},{...args,expected:' arbitrary'}])assert.equal(cleanCurrentApprovedBodyTargetEquivalent(bad),false);
 });
+
+test('TEOS p4 aggregate native strips require each exact original raster operator, not a fictitious aggregate XObject',async()=>{
+ const {cleanOriginalStripOwners}=await import('./clean-derived-current-source-proof.mjs'),{default:records}=await import('../src/current-photo-source-reading-a1-third.json',{with:{type:'json'}}),{OPS}=await import('pdfjs-dist/legacy/build/pdf.mjs');
+ const p=packs.find(x=>x.id==='amat-p5000-rit-teos'),s=records.entries.find(x=>x.edition===p.rawSHA&&x.page===4),list={fnArray:Array(s.compositeRasterProof.operatorCount),argsArray:Array(s.compositeRasterProof.operatorCount)},values=[];
+ for(const o of s.objects)for(const [i,k,b,t]of o.parts){list.fnArray[i]=k===0?OPS.paintImageXObject:OPS.paintInlineImageXObject;list.argsArray[i]=k===0?['native',o.width,1]:[{width:o.width,height:1}];values.push({i,box:[o.box[0],b,o.box[2],t]});}
+ values.sort((a,b)=>a.i-b.i);const rasters=values.map(o=>o.box),receipts=values.map(o=>({operatorIndex:o.i,expected:1,bound:1,malformed:false}));
+ assert(!s.objects.every(o=>rasters.some(b=>JSON.stringify(b)===JSON.stringify(o.box))),'old one-XObject expectation rejects genuine strip source');
+ assert.deepEqual(cleanOriginalStripOwners(s,list,OPS,rasters,receipts).map(o=>o.count),[233,230]);
+ const wrong=structuredClone(rasters);wrong[4][1]+=.1;assert.equal(cleanOriginalStripOwners(s,list,OPS,wrong,receipts),null);assert.equal(cleanOriginalStripOwners(s,list,OPS,rasters.slice(1),receipts),null);
+ const bad=structuredClone(list);bad.fnArray[values[0].i]=OPS.paintImageMaskXObject;assert.equal(cleanOriginalStripOwners(s,bad,OPS,rasters,receipts),null);
+});
+
+test('TEL RIE original typed graphic exception keeps only independently proven local rects',async()=>{
+ const {cleanProtectedLocalGraphicRects}=await import('./clean-derived-current-source-proof.mjs'),{readRetainedSearchablePage}=await import('../src/retained-searchable-archive.mjs'),p=packs.find(x=>x.id==='tel-rie-pc'),q=readRetainedSearchablePage(p,1).record;
+ const owners=q.photos.filter(o=>o.localGraphicRects);assert.equal(owners.length,2);
+ for(const o of owners){
+  assert(!o.localGraphicRects.every(Array.isArray),'old coordinate-only expectation rejects genuine typed source');
+  assert.deepEqual(cleanProtectedLocalGraphicRects(o),o.localGraphicRects.map(x=>x.rect));
+  for(const bad of [{...o.localGraphicRects[0],rect:[0,0,1,1]},{...o.localGraphicRects[0],positionEvidenceSHA:'foreign'},{...o.localGraphicRects[0],afterCropRGBASHA:o.localGraphicRects[0].sourceCropRGBASHA}])assert.equal(cleanProtectedLocalGraphicRects({...o,localGraphicRects:[bad]}),null);
+ }
+ assert.deepEqual(cleanProtectedLocalGraphicRects(q.photos.find(o=>!o.localGraphicRects)),[]);
+});
+
+test('actual exact TEOS and TEL RIE originals independently bind every raster and protected owner before any preview',{skip:!fixtures},async()=>{
+ const {getDocument,VerbosityLevel}=await import('pdfjs-dist/legacy/build/pdf.mjs'),{readCleanDerivedPageSourceExpectation}=await import('./clean-derived-current-source-proof.mjs'),{readEarlyBundledDraft}=await import('../src/reviewed-results-pack.mjs');
+ for(const [id,page,rasters,owners]of [['amat-p5000-rit-teos',4,463,2],['tel-rie-pc',1,22,22]]){
+  const p=packs.find(x=>x.id===id),input=await readFile(fixtures+'/'+id+'.pdf');assert.equal(H(input),p.rawSHA);
+  const prior=readEarlyBundledDraft({sha:p.rawSHA,bytes:p.rawBytes,recipe:p.recipe}),task=getDocument({data:new Uint8Array(input),verbosity:VerbosityLevel.ERRORS});try{const pg=await(await task.promise).getPage(page),r=await readCleanDerivedPageSourceExpectation(p,prior.body[page-1],pg,page);assert.equal(r.native.rasters,rasters);assert.equal(r.native.owners.length,owners);assert.equal(r.native.unboundRaster,0);}finally{await task.destroy();}
+ }
+});

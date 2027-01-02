@@ -11,6 +11,7 @@ import {PDFDocument,PDFName,PDFDict,PDFRawStream,decodePDFRawStream} from 'pdf-l
 import {getDocument,OPS,VerbosityLevel} from 'pdfjs-dist/legacy/build/pdf.mjs';
 import {extractNativePdfPageText} from '../src/native-page-text.mjs';
 import {rasterBounds,namedOrthogonalRasterPlacements} from '../src/pdf-image-bounds.mjs';
+import {exactStripCompositeSource} from '../src/reviewed-adjacent-graphic-label.mjs';
 import {fo10TiledRasterPartition,verifyFo10TiledCover} from '../src/fo10-tiled-cover-source.mjs';
 import {readCurrentRaisedMarkSourceVariant} from '../src/current-raised-mark-source-variant.mjs';
 import packs from '../src/public-draft-result-pack.json' with {type:'json'};
@@ -32,6 +33,30 @@ const scope=box=>Array.isArray(box)&&box.length===4&&box.every(Number.isFinite)&
 const positive=x=>Number.isSafeInteger(x)&&x>0;
 const numberEq=(a,b)=>a===b||Math.abs(a-b)<=1e-6; // existing source-catalog decimal projection precision, not a visual threshold
 const sameBox=(a,b)=>scope(a)&&scope(b)&&a.every((v,i)=>numberEq(v,b[i]));
+// Exact original strip membership. The caller already proved the entire
+// original input SHA; these are the independently observed native paint
+// operators, not inferred aggregate geometry or translated pixels.
+export function cleanOriginalStripOwners(source,list,ops,rasters,receipts){
+ if(!exactStripCompositeSource(source)||list.fnArray.length!==source.compositeRasterProof.operatorCount||rasters.length!==source.compositeRasterProof.paintCount||H(JSON.stringify(receipts))!==source.compositeRasterProof.operatorReceiptSHA)return null;
+ const bounds=new Map(receipts.map((r,i)=>[r.operatorIndex,rasters[i]])),out=[];
+ for(const owner of source.objects){
+  for(const [i,kind,b,t]of owner.parts){
+   const op=list.fnArray[i],args=list.argsArray[i],w=kind===0?args?.[1]:args?.[0]?.width,h=kind===0?args?.[2]:args?.[0]?.height;
+   if(op!==(kind===0?ops.paintImageXObject:ops.paintInlineImageXObject)||w!==owner.width||h!==1||!sameBox(bounds.get(i),[owner.box[0],b,owner.box[2],t]))return null;
+  }
+  out.push({box:owner.box,count:owner.parts.length});
+ }
+ return out;
+}
+// The retained archive already authenticates exact source-local graphic
+// exceptions. Preserve the typed physical rect and reject unexplained or
+// foreign exceptions instead of treating the receipt itself as coordinates.
+export function cleanProtectedLocalGraphicRects(owner){
+ if(owner?.localGraphicRects===undefined)return [];
+ const rows=owner.localGraphicRects,box=owner.interiorPixelBox,hex=x=>typeof x==='string'&&/^[a-f0-9]{64}$/u.test(x);
+ if(!Array.isArray(rows)||!rows.length||!scope(box)||rows.some(o=>!scope(o?.rect)||o.rect[0]<box[0]||o.rect[1]<box[1]||o.rect[2]>box[2]||o.rect[3]>box[3]||!positive(o.changedPixels)||![o.sourceCropRGBASHA,o.afterCropRGBASHA,o.positionEvidenceSHA].every(hex)||o.sourceCropRGBASHA===o.afterCropRGBASHA))return null;
+ return rows.map(o=>o.rect);
+}
 // The public package is positively identified by its checksum and build receipt.
 // An absent or contradictory receipt cannot silently select weaker archive tests.
 export function cleanDerivedPackageMode(html,receipt){
@@ -40,7 +65,7 @@ export function cleanDerivedPackageMode(html,receipt){
  need(receipt?.wholeManualOriginalsIncluded===false&&receipt?.wholePageFramesIncluded===false&&!html.includes(Buffer.from('data-core-frame-edition="')),'clean-derived package excludes full originals and frames');
  return true;
 }
-function sourceOnlyOwners(p,page,record,view,rasters,tiledPartition=null){
+function sourceOnlyOwners(p,page,record,view,rasters,tiledPartition=null,stripPartition=null){
  const g=record?.localGraphicReview,s=allSources.find(x=>x.edition===p.rawSHA&&x.page===page&&H(JSON.stringify(x))===record?.sourceReviewSHA);
  const w=record?.width,h=record?.height,base=record?.geometry?.viewBox??p.nativeSkeleton[page-1]?.view?.viewBox;
  const floatBox=b=>[b[0]/w,b[1]/h,b[2]/w,b[3]/h];
@@ -69,13 +94,13 @@ function sourceOnlyOwners(p,page,record,view,rasters,tiledPartition=null){
   need(!cellRows.length||originalRegions.length===cellRows.length,'exact original UI source cell ownership',{page});add(o.sourceFrameBox,originalRegions,o.sourceFrameRGBA,'ui');
  }
  else if(record?.graphics?.kind==='native-raster-photo-native-caption-overlay'&&s){for(const o of record.graphics.owners)add(o.pixelBox,record.graphics.rows.flatMap(r=>[...r.sourceBoxes,...r.targetBoxes]));}
- else if(Array.isArray(record?.photos))for(const o of record.photos)add(o.interiorPixelBox,o.localGraphicRects??[],o.sourceCropRGBASHA);
+ else if(Array.isArray(record?.photos))for(const o of record.photos){const regions=cleanProtectedLocalGraphicRects(o);need(regions!==null,'exact original local graphic owner receipt',{page});add(o.interiorPixelBox,regions,o.sourceCropRGBASHA);}
  else if(record?.localInstitutionWordmark?.ownerRect)add(record.localInstitutionWordmark.ownerRect,[],record.localInstitutionWordmark.ownerBeforeSHA);
  // Every positively identified raster from the original operator list is
  // independently tied to source geometry. Unreviewed original raster roles
  // remain held, not assumed decorative or granted paint authority.
  const named=s?.objects??s?.owners;
- if(named){need(tiledPartition?same(named.map(o=>o.box),tiledPartition.map(o=>o.box)):named.every(o=>rasters.some(b=>sameBox(b,o.box))||o.disposition==='fully-transparent-source-annotation-asset-no-visible-paint'),'exact original raster owner geometry',{page});}
+ if(named){const partition=tiledPartition??stripPartition;need(partition?same(named.map(o=>o.box),partition.map(o=>o.box)):named.every(o=>rasters.some(b=>sameBox(b,o.box))||o.disposition==='fully-transparent-source-annotation-asset-no-visible-paint'),'exact original raster owner geometry',{page});}
  // Keep every true source photo which has no prior pixel-specific review.
  // Existing owner geometry, normalized only; no historical target PNG used.
  if(named&&scope(base)&&sameBox(base,view)&&positive(w)&&positive(h)){
@@ -131,19 +156,22 @@ export async function readCleanDerivedPageSourceExpectation(p,body,pg,page){
  const sourceSections=Array.from({length:page},(_,i)=>i===page-1?section:null),sourceDoc={fileDigest:p.rawSHA,sections:sourceSections};
  sourceDoc.nativeSourceItemAt=bindNativeItemOwnershipDocument(sourceSections,p.rawSHA);
  body=readCleanDerivedPublisherConjunctionBody({doc:sourceDoc,section,body});
- const rasters=rasterBounds(list,OPS),q=readRetainedSearchablePage(p,page)??readRecoveredReviewedPreviewPage(p,page),record=q?.record;
+ const rasterReceipts=[],rasters=rasterBounds(list,OPS,{onRasterPaint:r=>rasterReceipts.push(r)}),q=readRetainedSearchablePage(p,page)??readRecoveredReviewedPreviewPage(p,page),record=q?.record;
  let tiledPartition=null;
  if(record?.tiledCoverReview){
   need(verifyFo10TiledCover(raw,section),'exact tiled current original source owner',{page});
   tiledPartition=fo10TiledRasterPartition(namedOrthogonalRasterPlacements(list,OPS).map(r=>[r.operatorIndex,r.width,r.height,r.matrix]));
   need(tiledPartition&&same(tiledPartition,record.tiledCoverReview.partition)&&tiledPartition.reduce((n,r)=>n+r.count,0)===rasters.length,'exact tiled current original operator partition',{page});
  }
- const {owners,positivelyInvisible}=sourceOnlyOwners(p,page,record,pg.view,rasters,tiledPartition),[l,b,r,t]=pg.view;
+ const stripSource=allSources.find(x=>x.edition===p.rawSHA&&x.page===page&&H(JSON.stringify(x))===record?.sourceReviewSHA&&x.compositeRasterProof);
+ const stripPartition=stripSource?cleanOriginalStripOwners(stripSource,list,OPS,rasters,rasterReceipts):null;
+ if(stripSource)need(stripPartition,'exact original strip owner operator geometry',{page});
+ const {owners,positivelyInvisible}=sourceOnlyOwners(p,page,record,pg.view,rasters,tiledPartition,stripPartition),[l,b,r,t]=pg.view;
  const covered=box=>{const normalized=[(box[0]-l)/(r-l),(t-box[3])/(t-b),(box[2]-l)/(r-l),(t-box[1])/(t-b)];return positivelyInvisible.some(q=>sameBox(q,box))||owners.some(o=>normalized[0]<o.box[2]&&o.box[0]<normalized[2]&&normalized[1]<o.box[3]&&o.box[1]<normalized[3]);};
  // The certified tile partition owns every native operator exactly once.
  // Count uncovered tiles through their real aggregate source owner, not
  // whether a tile sits on the border of a separately reviewed inner crop.
- const unboundRaster=tiledPartition?tiledPartition.filter(o=>!covered(o.box)).reduce((n,o)=>n+o.count,0):rasters.filter(o=>!covered(o)).length;
+ const partition=tiledPartition??stripPartition,unboundRaster=partition?partition.filter(o=>!covered(o.box)).reduce((n,o)=>n+o.count,0):rasters.filter(o=>!covered(o)).length;
  const native={page,view:pg.view.slice(),rotation:pg.rotate,userUnit:pg.userUnit??1,annotations:annotationIdentity(await pg.getAnnotations({intent:'any'})),owners,rasters:rasters.length,unboundRaster};
  return {native,body,requiresFreshVisual:variant?.requiresFreshVisual===true};
 }
